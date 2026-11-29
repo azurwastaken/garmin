@@ -244,7 +244,11 @@ it("takes a day's entries from its own month's file, a neighbour's only without 
   expect(days([november, december])).toEqual(['3 2026-12-02'])
   // Without December's file, November's grid is all there is of its first days
   expect(days([november])).toEqual(['2 2026-12-01'])
-  // The same entry in both grids, on a day of its own month: once
-  const both = { month: '2026-12', json: { calendarItems: [entry(2, '2026-12-01')] } }
-  expect(days([november, both])).toEqual(['2 2026-12-01'])
+  // An entry moved across months, each file dating it in its own month: one row (the id is the key)
+  const moved = days([
+    { month: '2026-11', json: { calendarItems: [entry(4, '2026-11-30')] } },
+    { month: '2026-12', json: { calendarItems: [entry(4, '2026-12-02')] } },
+  ])
+  expect(moved).toHaveLength(1)
+  expect(moved[0]).toMatch(/^4 /u)
 })

@@ -1,4 +1,4 @@
-import { symlinkSync, writeFileSync } from 'node:fs'
+import { symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { expect, layer } from '@effect/vitest'
@@ -7,6 +7,7 @@ import { Effect } from 'effect'
 import { dataDir, put, testLayer } from '../../test/fixtures.ts'
 import { fakeGarmin, inHours, json, jwt, type FakeRequest } from '../../test/garmin.ts'
 import { Garmin } from '../app.ts'
+import { MAX_GPX_BYTES } from '../races/race.ts'
 
 import { GarminCourses } from './courses.ts'
 import { GarminSession } from './session.ts'
@@ -18,8 +19,10 @@ let devices: Array<Record<string, unknown>> = [
   { deviceId: 3640, productDisplayName: 'Forerunner 965', courseCapable: true },
   { deviceId: 12, productDisplayName: 'Index S2', courseCapable: false },
 ]
-// A device whose messages Garmin refuses, and a course it then says it does not know
+// A device whose messages Garmin refuses, a save it answers without an id, and a course it then
+// says it does not know
 let refusing: number | null = null
+let anonymous = false
 let forgetting = false
 let nextId = 500
 
@@ -42,6 +45,7 @@ const handle = ({ method, url, body }: FakeRequest): Response => {
     return json(devices)
   }
   if (method === 'POST' && path === '/course-service/course') {
+    if (anonymous) return json({})
     nextId += 1
     const saved = {
       ...(JSON.parse(body) as Record<string, unknown>),
@@ -162,6 +166,10 @@ layer(TestLayer, { excludeTestServices: true })('GarminCourses', (it) => {
       expect(yield* refused('gpx/missing.gpx')).toBe('No file data/gpx/missing.gpx.')
       expect(yield* refused('gpx/broken.gpx')).toBe('data/gpx/broken.gpx: un point hors du globe')
       expect(yield* refused('no-such-race-2030')).toBe('No file data/races/no-such-race-2030.gpx.')
+      // A sparse file one byte over the limit: refused before it is read
+      yield* put('gpx/huge.gpx', '')
+      truncateSync(join(root, 'gpx', 'huge.gpx'), MAX_GPX_BYTES + 1)
+      expect(yield* refused('gpx/huge.gpx')).toBe('data/gpx/huge.gpx: over 20 MB, not a course.')
       expect(writes()).toEqual([])
     })
   )
@@ -194,7 +202,7 @@ layer(TestLayer, { excludeTestServices: true })('GarminCourses', (it) => {
         private: true,
         elevation_source: 3,
         elevations_kept: true,
-        sent_to: [3640],
+        devices: [3640],
         queued: [{ device_id: 3640, status: 'new' }],
       })
       expect(yield* created.list).toMatchObject([{ course_id: id, name: LOOP.name, private: true }])
@@ -210,6 +218,12 @@ layer(TestLayer, { excludeTestServices: true })('GarminCourses', (it) => {
   it.effect('says what was done when a step after the save fails', () =>
     Effect.gen(function* () {
       const created = yield* GarminCourses
+      // Garmin saves it but answers without its id
+      anonymous = true
+      expect(yield* failure(created.create({ ...LOOP, name: 'Anonymous' }))).toBe(
+        'Garmin answered the save without a courseId.'
+      )
+      anonymous = false
       // A second watch refuses the message: the first one has the course
       devices = [...devices, { deviceId: 4000, courseCapable: true }]
       refusing = 4000

@@ -102,7 +102,9 @@ export class GarminCourses extends Context.Service<
             return yield* new CourseError({ message: `${shown} is outside data/.` })
           }
           if (Number((yield* fs.stat(real)).size) > MAX_GPX_BYTES) {
-            return yield* new CourseError({ message: `${shown}: over 20 MB, not a course.` })
+            return yield* new CourseError({
+              message: `${shown}: over ${MAX_GPX_BYTES / 1024 / 1024} MB, not a course.`,
+            })
           }
           const fixes = Result.flatMap(parseGpx(yield* fs.readFileString(real)), plausible)
           const track = Result.isSuccess(fixes) ? trackOf(fixes.success) : undefined
@@ -172,14 +174,14 @@ export class GarminCourses extends Context.Service<
         const deviceIds = yield* capableDevices
         const save: WriteRequest = { method: 'POST', path: COURSE, body: payload }
         const fromGpx = fixes.filter((fix) => fix.ele !== null).length
+        const withAltitude = payload.geoPoints.filter((point) => point.elevation !== null).length
         const summary = {
           name,
           gpx: `data/${where.success}`,
           activity: input.activity,
           points: fixes.length,
           distance_m: Math.round(payload.distanceMeter),
-          // fillGaps fills every missing altitude once the GPX has one
-          elevations: { from_gpx: fromGpx, filled: fromGpx === 0 ? 0 : fixes.length - fromGpx },
+          elevations: { from_gpx: fromGpx, filled: withAltitude - fromGpx },
           devices: deviceIds,
         }
         if (input.dry_run === true) {
@@ -199,18 +201,16 @@ export class GarminCourses extends Context.Service<
           return yield* new CourseError({ message: 'Garmin answered the save without a courseId.' })
         }
         const id = saved.courseId
-        const sent: Array<number> = []
-        for (const device of deviceIds) {
-          yield* send(messageRequest({ courseId: id, courseName: name }, device)).pipe(
+        yield* Effect.forEach(deviceIds, (device, i) =>
+          send(messageRequest({ courseId: id, courseName: name }, device)).pipe(
             Effect.mapError(
               (error) =>
                 new CourseError({
-                  message: `${createdNote(id, name, sent)}, but sending it to ${device} failed: ${error.message}`,
+                  message: `${createdNote(id, name, deviceIds.slice(0, i))}, but sending it to ${device} failed: ${error.message}`,
                 })
             )
           )
-          sent.push(device)
-        }
+        )
         const [back, queuedNow] = yield* Effect.all([courseById(id), queued(id)]).pipe(
           Effect.mapError(
             (error) =>
@@ -225,7 +225,6 @@ export class GarminCourses extends Context.Service<
           private: back.rulePK === PRIVATE,
           elevation_source: back.elevationSource ?? null,
           elevations_kept: elevationsKept(payload.geoPoints, back.geoPoints ?? []),
-          sent_to: deviceIds,
           queued: queuedNow,
         }
       })

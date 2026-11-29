@@ -78,6 +78,7 @@ export const coursePayload = (
     courseName: course.name,
     activityTypePk: ACTIVITY_TYPE_PK[course.activity],
     rulePK: PRIVATE,
+    // The source the courses made on Connect carry (the account's own; Connect's web template)
     sourceTypeId: 3,
     coordinateSystem: 'WGS84',
     geoPoints: fixes.map((fix, i) => point(fix, i)),
