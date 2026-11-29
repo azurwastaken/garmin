@@ -1,5 +1,5 @@
 import { Bvh, Html, OrbitControls } from '@react-three/drei'
-import { Canvas, events, useFrame, useLoader, type ThreeEvent } from '@react-three/fiber'
+import { Canvas, events, useLoader, type ThreeEvent } from '@react-three/fiber'
 import {
   memo,
   Suspense,
@@ -36,7 +36,7 @@ import {
 import type { BodyPin } from '#src/journal/history.ts'
 
 // The body map's 3D view, in the browser only (routes/body.tsx loads it lazily, never on the
-// server): the anatomy model as a hologram, its structures hovered and clicked, the pains pinned.
+// server): the anatomy model drawn in ink, its structures hovered and clicked, the pains pinned.
 // The model keeps the identity transform, so a hit point is the model-space point a note stores.
 
 const MODEL_URL = '/anatomy/runner.glb'
@@ -75,10 +75,12 @@ const useMediaQuery = (query: string) => {
   )
 }
 
-// One material's look: its colour and its strength (how much it covers what is behind)
+// One material's look: its colour, its strength (how much it covers what is behind) and its fill
+// (how much the faces seen straight on are tinted, against the contour's full strength)
 interface HoloLook {
   readonly color: string
   readonly opacity: number
+  readonly fill: number
 }
 
 const VERTEX = /* glsl */ `
@@ -91,24 +93,27 @@ void main() {
   gl_Position = projectionMatrix * position_;
 }`
 
-// Fresnel: the edges drawn, the faces seen straight on stay faint (an ink drawing on the page);
-// a slow scan line across
+// An ink drawing: the contour, where the surface turns away, in a hairline at the look's strength;
+// the faces seen straight on only tinted by its fill, so the layers behind read through
 const FRAGMENT = /* glsl */ `
 uniform vec3 color;
 uniform float opacity;
-uniform float time;
+uniform float fill;
 varying vec3 vNormal;
 varying vec3 vView;
 void main() {
-  float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 2.0);
-  float scan = 0.92 + 0.08 * sin(gl_FragCoord.y * 0.6 - time * 2.5);
-  gl_FragColor = vec4(color, clamp((0.05 + 0.95 * rim) * opacity * scan, 0.0, 1.0));
+  float contour = smoothstep(0.6, 0.97, 1.0 - abs(dot(normalize(vNormal), normalize(vView))));
+  gl_FragColor = vec4(color, clamp(mix(fill, 1.0, contour) * opacity, 0.0, 1.0));
   #include <colorspace_fragment>
 }`
 
-const holoMaterial = (look: HoloLook, time: { value: number }) =>
+const holoMaterial = (look: HoloLook) =>
   new ShaderMaterial({
-    uniforms: { color: { value: new Color(look.color) }, opacity: { value: look.opacity }, time },
+    uniforms: {
+      color: { value: new Color(look.color) },
+      opacity: { value: look.opacity },
+      fill: { value: look.fill },
+    },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     transparent: true,
@@ -171,13 +176,11 @@ function Model({
   heat,
   worked,
   palette,
-  reduced,
   onHover,
   onPick,
 }: Pick<SceneProps, 'catalog' | 'shown' | 'selected' | 'heat' | 'worked' | 'onPick'> & {
   readonly hovered: { readonly id: string; readonly point: BodyPoint } | null
   readonly palette: ScenePalette
-  readonly reduced: boolean
   readonly onHover: (hovered: { readonly id: string; readonly point: BodyPoint } | null) => void
 }) {
   // Meshopt-compressed (EXT_meshopt_compression, KHR_mesh_quantization)
@@ -200,32 +203,37 @@ function Model({
     return found
   }, [scene])
 
-  const time = useMemo(() => ({ value: 0 }), [])
-  useFrame((_, delta) => {
-    if (!reduced) time.value += delta
-  })
-
   // One material per look, made when first needed, all disposed with the scene
   const [materials] = useState(() => new Map<string, ShaderMaterial>())
   useEffect(() => () => materials.forEach((material) => material.dispose()), [materials])
   const materialOf = (look: HoloLook) => {
-    const key = `${look.color}|${look.opacity}`
+    const key = `${look.color}|${look.opacity}|${look.fill}`
     const known = materials.get(key)
     if (known !== undefined) return known
-    const made = holoMaterial(look, time)
+    const made = holoMaterial(look)
     materials.set(key, made)
     return made
   }
-  const lookOf = (id: string) => {
-    if (id === selected || id === hovered?.id) return { color: palette.highlight, opacity: 1 }
+  // What is pointed at, hurts or is worked is filled too, to read as a volume among the contours
+  const lookOf = (id: string): HoloLook => {
+    if (id === selected || id === hovered?.id) {
+      return { color: palette.highlight, opacity: 1, fill: 0.3 }
+    }
     const pain = heat.get(id)
-    if (pain !== undefined) return { color: palette.pain[painLevel(pain)], opacity: 0.9 }
+    if (pain !== undefined) {
+      return { color: palette.pain[painLevel(pain)], opacity: 0.9, fill: 0.35 }
+    }
     const role = worked?.get(id)
     if (role !== undefined) {
-      return { color: palette.worked[role], opacity: role === 'primary' ? 0.85 : 0.55 }
+      // Many at once and stacked: a lighter fill than a single structure's
+      return { color: palette.worked[role], opacity: role === 'primary' ? 0.85 : 0.55, fill: 0.12 }
     }
     const kind = structureOf(catalog, id)?.kind
-    return { color: palette.base, opacity: kind === undefined ? 0.4 : TISSUE_GLOW[kind] }
+    return {
+      color: palette.base,
+      opacity: kind === undefined ? 0.4 : TISSUE_GLOW[kind],
+      fill: 0.04,
+    }
   }
 
   const pointOf = (event: ThreeEvent<PointerEvent | MouseEvent>): BodyPoint => [
@@ -328,7 +336,8 @@ export default function BodyScene({
       dpr={[1, 2]}
       camera={{ position: [0, 0.68, 2.6], fov: 32, near: 0.01, far: 20 }}
       events={visibleOnly}
-      frameloop={reduced ? 'demand' : 'always'}
+      // Nothing moves by itself: a frame when asked (the controls ask for their damping's frames)
+      frameloop="demand"
       onPointerMissed={() => hover(null)}
     >
       <color attach="background" args={[palette.stage]} />
@@ -349,7 +358,6 @@ export default function BodyScene({
             heat={heat}
             worked={worked}
             palette={palette}
-            reduced={reduced}
             onHover={hover}
             onPick={onPick}
           />
