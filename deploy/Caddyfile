@@ -17,6 +17,10 @@
 		-Server
 	}
 
-	# No `encode`: compressing would buffer the MCP's event stream
+	# Compressed: only the static bundles and the body map's model (1 MB chunks, a 5.8 MB model),
+	# never the rest: compressing would buffer the MCP's event stream
+	@static path /assets/* /anatomy/*
+	encode @static zstd gzip
+
 	reverse_proxy app:3000
 }
