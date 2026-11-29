@@ -26,6 +26,8 @@ import {
 import { HIGH_MG, MIN_NIGHTS } from '../caffeine/sleep.ts'
 import { clock } from '../components/format.ts'
 import { addDays, mondayOf, parisToday } from '../days.ts'
+import { COURSE_ACTIVITIES } from '../garmin/course-builder.ts'
+import { GarminCourses } from '../garmin/courses.ts'
 import { GarminLogin } from '../garmin/login.ts'
 import { buildWorkout, findExercises, WorkoutSchema } from '../garmin/workout-builder.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
@@ -53,7 +55,7 @@ import { SLEEP_PERIODS } from './periods.ts'
 // The Garmin data and the watch's workouts: each procedure an MCP tool (its name), an OpenAPI
 // operation (under /api) and an RPC call (under /rpc). The tools' names and inputs are the MCP's.
 
-const DATA_MODEL = `Data: the user's Garmin history (watch, scale): every activity from its FIT file (laps, per-second samples) and Garmin Connect's summary, plus daily wellness (sleep, HRV, resting HR, body battery, readiness), weigh-ins and the Garmin calendar's planned workouts. Synced from Garmin Connect every 3 hours (sync_status tells when). The SQL is read-only; the workout tools (create_workout, schedule_workout, unschedule_workout, delete_workout) write to the Garmin calendar and refresh planned_workouts right after; log_note adds a note to the user's journal; log_caffeine logs a drink with caffeine and delete_caffeine removes one logged by mistake; log_meal logs when the user ate and delete_meal removes a meal logged by mistake; body_history reads the pains pinned on the web app's 3D body map; add_race and plan_race write the user's target races and their plans; set_nutrition_plan writes the nutrition plan agreed with the user; set_supplements writes the supplements the user takes; set_strength_program writes the strength programme, schedule_strength places a week's strength sessions and pushes them to the Garmin calendar; sleep_insights analyses the nights (bedtime and duration against recovery, the window they point to, tonight's advice).
+const DATA_MODEL = `Data: the user's Garmin history (watch, scale): every activity from its FIT file (laps, per-second samples) and Garmin Connect's summary, plus daily wellness (sleep, HRV, resting HR, body battery, readiness), weigh-ins and the Garmin calendar's planned workouts. Synced from Garmin Connect every 3 hours (sync_status tells when). The SQL is read-only; the workout tools (create_workout, schedule_workout, unschedule_workout, delete_workout) write to the Garmin calendar and refresh planned_workouts right after; create_course puts a private course (a route to follow) from a GPX of data/ on Garmin Connect and sends it to the watch, delete_course removes one; log_note adds a note to the user's journal; log_caffeine logs a drink with caffeine and delete_caffeine removes one logged by mistake; log_meal logs when the user ate and delete_meal removes a meal logged by mistake; body_history reads the pains pinned on the web app's 3D body map; add_race and plan_race write the user's target races and their plans; set_nutrition_plan writes the nutrition plan agreed with the user; set_supplements writes the supplements the user takes; set_strength_program writes the strength programme, schedule_strength places a week's strength sessions and pushes them to the Garmin calendar; sleep_insights analyses the nights (bedtime and duration against recovery, the window they point to, tonight's advice).
 Conventions: timestamps ISO 8601 UTC text, start_local local wall time, day YYYY-MM-DD (local). Metres, seconds, m/s, bpm, kg. Cadence is steps/min on foot, rpm on a bike.
 Tables and views:
 - activities: one row per Garmin Connect activity (id = its activity id). sport (Connect's type: running, trail_running, cycling, lap_swimming, hiking, strength_training…), name, start_time, start_local, day, elapsed_s, moving_s, distance_m, ascent_m, descent_m, avg_hr, max_hr, avg_speed, max_speed, avg_cadence, max_cadence, avg_power, max_power, norm_power, calories, training_load (Garmin's EPOC load), aerobic_te / anaerobic_te (training effect 0-5), te_label (TEMPO, BASE…), vo2max, rpe (0-10) and feel (0-100) entered after it, hr_z1_s…hr_z5_s (seconds in the watch's HR zones), hr_zone_bounds (JSON: the zones' top bounds [z0, z1…z5]), workout_name (the structured workout run, as in planned_workouts.name), gear, device, start_lat/start_lon, polyline (Google encoded, precision 5).
@@ -1009,6 +1011,80 @@ const findExercisesTool = tool({
     ),
   }))
 
+// --- The courses on the watch: routes to follow, from a GPX (these change the real account too)
+
+const createCourse = tool({
+  name: 'create_course',
+  title: 'Send a course to the watch',
+  description: `Create a private course (a route the watch guides along, with its elevation profile) in the user's Garmin Connect account from a GPX, and send it to each watch that takes courses, as Connect's "send to device" does. ${WATCH}
+gpx: a race's slug (list_races: its course) or a .gpx file of data/, e.g. data/gpx/2026-08-04-boucle-parents-4-6-km.gpx (data/gpx holds the user's runs exported as GPX). The path must stay inside data/. The GPX's own altitudes are kept (a point without one gets its neighbours'); without any, Garmin computes them. A course with the same name already on Connect is refused (delete it first).
+dry_run: true reads the GPX and the watches and returns the exact requests, sending nothing. Returns the course id, its distance, whether Garmin kept the altitudes, the watches it was sent to and the device messages queued for them.`,
+  method: 'POST',
+  path: '/courses',
+  tags: ['courses'],
+  readOnly: false,
+  openWorld: true,
+})
+  .input(
+    standard(
+      Schema.Struct({
+        gpx: Schema.String.annotate({
+          description: "A race's slug, or a .gpx file of data/ (data/gpx/…, data/races/…)",
+        }),
+        name: Schema.String.check(Schema.isPattern(/\S/u)).annotate({
+          description:
+            'The course\'s name on Connect and the watch, e.g. "Boucle des parents 4,6 km"',
+        }),
+        activity: Schema.Literals(COURSE_ACTIVITIES),
+        dry_run: opt(
+          Schema.Boolean.annotate({ description: 'Return the requests without sending them' })
+        ),
+      })
+    )
+  )
+  .handler(({ input, context }) =>
+    context.run(GarminCourses.use((courses) => courses.create(input)))
+  )
+
+const listCourses = tool({
+  name: 'list_courses',
+  title: 'List the courses',
+  description:
+    "The courses of the user's Garmin Connect account, newest first: course_id, name, activity, private or not, distance, elevation gain, created. Read-only.",
+  method: 'GET',
+  path: '/courses',
+  tags: ['courses'],
+  readOnly: true,
+  openWorld: true,
+}).handler(async ({ context }) => ({
+  courses: await context.run(GarminCourses.use((courses) => courses.list)),
+}))
+
+const deleteCourse = tool({
+  name: 'delete_course',
+  title: 'Delete a course',
+  description: `Delete one course from the user's Garmin Connect account. Name it exactly: its course_id (list_courses) and its exact name, checked against Garmin before anything is deleted. One course per call, never by pattern. A course created seconds ago can answer "rate limiting" (Garmin's lock while it prepares the course): try again in a minute. ${WATCH} dry_run: true returns the request without sending it.`,
+  method: 'DELETE',
+  path: '/courses/{course_id}',
+  tags: ['courses'],
+  readOnly: false,
+  destructive: true,
+  idempotent: true,
+  openWorld: true,
+})
+  .input(
+    standard(
+      Schema.Struct({
+        course_id: Id,
+        name: Schema.String.annotate({ description: "The course's exact name" }),
+        dry_run: opt(Schema.Boolean),
+      })
+    )
+  )
+  .handler(({ input, context }) =>
+    context.run(GarminCourses.use((courses) => courses.remove(input)))
+  )
+
 // The public API: the MCP's tools, /api's operations, /rpc's calls
 export const garmin = {
   activities: { list: listActivities, get: getActivity, compare: compareRuns },
@@ -1050,4 +1126,5 @@ export const garmin = {
     list: listWorkouts,
   },
   exercises: { find: findExercisesTool },
+  courses: { create: createCourse, list: listCourses, delete: deleteCourse },
 }

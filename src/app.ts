@@ -4,6 +4,7 @@ import { Anatomy } from './anatomy/anatomy.ts'
 import { Auth } from './auth.ts'
 import { Caffeine } from './caffeine/caffeine.ts'
 import { GarminApi } from './garmin/api.ts'
+import { GarminCourses } from './garmin/courses.ts'
 import { GarminLogin } from './garmin/login.ts'
 import { GarminSession } from './garmin/session.ts'
 import { GarminSync } from './garmin/sync.ts'
@@ -31,8 +32,13 @@ import { WithingsSync } from './withings/sync.ts'
 export { Storage } from './ingest.ts'
 
 // The Garmin account: its session (a file of its own), the API, the sync into data/ and SQLite,
-// the login (web and CLI), the workouts written to its calendar (the MCP's)
-export const Garmin = Layer.merge(GarminLogin.layer, GarminWorkouts.layer).pipe(
+// the login (web and CLI), the workouts written to its calendar and the courses sent to the watch
+// (the MCP's)
+export const Garmin = Layer.mergeAll(
+  GarminLogin.layer,
+  GarminWorkouts.layer,
+  GarminCourses.layer
+).pipe(
   Layer.provideMerge(GarminSync.layer),
   Layer.provideMerge(GarminApi.layer),
   Layer.provideMerge(GarminSession.layer),
