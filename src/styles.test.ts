@@ -230,6 +230,8 @@ describe('the HUD on a phone', () => {
     const labels = Number(/zIndexRange=\{\[(\d+)/u.exec(bodyScene)?.[1])
     expect(others.length).toBeGreaterThan(0)
     expect(bar).toBeGreaterThan(Math.max(...others, labels))
+    // MapLibre's cooperative-gesture overlay is at 99999: the map keeps it inside
+    expect(at(PHONE, '.race-map-canvas', 'isolation')).toBe('isolate')
   })
 
   it('sizes every field at 16px on touch, after every font set on one (iOS zooms under 16px)', () => {

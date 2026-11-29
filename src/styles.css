@@ -1539,6 +1539,8 @@ p.renfo-warn {
   .race-map-canvas {
     height: min(60vh, 480px);
     height: min(60svh, 480px);
+    /* MapLibre's "two fingers" overlay (z-index 99999) stays inside the map, under the tab bar */
+    isolation: isolate;
   }
   .body-stage {
     height: min(62vh, 560px);
