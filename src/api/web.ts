@@ -7,7 +7,8 @@ import { Nutrition } from '../nutrition/nutrition.ts'
 import { type GrantView, OAuth } from '../oauth/oauth.ts'
 import { SlugSchema } from '../races/race.ts'
 import { Races } from '../races/races.ts'
-import { boundsOf } from '../races/terrarium.ts'
+import { Terrain } from '../races/terrain.ts'
+import { boundsOf, demFor, orthoFor } from '../races/terrarium.ts'
 import { Stats } from '../stats.ts'
 import { Strength } from '../strength/strength.ts'
 import { WithingsSession } from '../withings/session.ts'
@@ -187,9 +188,26 @@ export const web = {
       context.run(Stats.use((stats) => stats.activities(input.sport)))
     ),
 
+  // An activity, and for its 3D map (when it has a route) the elevation tiles and the aerial photos
+  // of its area, as a race's
   activity: base
     .input(standard(Schema.Struct({ id: Schema.Int.check(Schema.isGreaterThan(0)) })))
-    .handler(({ input, context }) => context.run(Stats.use((stats) => stats.activity(input.id)))),
+    .handler(({ input, context }) =>
+      context.run(
+        Effect.gen(function* () {
+          const activity = yield* Stats.use((stats) => stats.activity(input.id))
+          if (activity === null) return null
+          const { bounds } = activity
+          if (bounds === null) return { ...activity, dem: null, ortho: null }
+          const terrain = yield* Terrain
+          return {
+            ...activity,
+            dem: demFor(yield* terrain.areas, bounds),
+            ortho: orthoFor(yield* terrain.photos, bounds),
+          }
+        })
+      )
+    ),
 
   sleep: base
     .input(standard(Schema.Struct({ days: Schema.Literals(SLEEP_PERIODS) })))

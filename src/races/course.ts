@@ -82,7 +82,7 @@ export const fillGaps = (d: ReadonlyArray<number>, values: ReadonlyArray<number 
 }
 
 // The positions every `step` from 0, the total last
-const positions = (total: number, step: number) => {
+export const positions = (total: number, step: number) => {
   const at = Array.from({ length: Math.floor(total / step) + 1 }, (_, k) => k * step)
   if (total - (at.at(-1) ?? 0) > 1e-6) at.push(total)
   return at
@@ -112,7 +112,7 @@ export const climb = (profile: Profile, from = 0, to = profile.length - 1) => {
 }
 
 // The indices of the points that move forward: a repeated point or a watch standing still is one
-const advancing = (d: ReadonlyArray<number>) => {
+export const advancing = (d: ReadonlyArray<number>) => {
   const kept: Array<number> = []
   for (const [i, value] of d.entries()) {
     if (kept.length === 0 || value > (d[kept.at(-1) ?? 0] ?? 0)) kept.push(i)

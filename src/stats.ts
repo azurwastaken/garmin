@@ -1,6 +1,7 @@
 import { between, desc, sql, type SQL } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
+import { type ActivityTrackPoint, activityTrack } from './activity-track.ts'
 import { Anatomy, readableCatalog } from './anatomy/anatomy.ts'
 import { INSIGHT_MIN_DAYS } from './api/periods.ts'
 import {
@@ -19,6 +20,7 @@ import { mean, present, round } from './numbers.ts'
 import { dayType } from './nutrition/day-type.ts'
 import { Nutrition, sessionsOn, z4Floor } from './nutrition/nutrition.ts'
 import { decode, type Point } from './polyline.ts'
+import type { Bounds } from './races/terrarium.ts'
 import { journal } from './schema.ts'
 import {
   firstDayRead,
@@ -273,6 +275,10 @@ export interface ActivityView {
   readonly decoupling_pct: number | null
   readonly zones: Zones | null
   readonly route: ReadonlyArray<Point>
+  // The route for the 3D map, every 25 m with the watch's altitude and time (activity-track.ts),
+  // and its box; empty and null without a route
+  readonly track: ReadonlyArray<ActivityTrackPoint>
+  readonly bounds: Bounds | null
   readonly minutes: ReadonlyArray<Minute>
   readonly splits: ReadonlyArray<Split>
   readonly laps: ReadonlyArray<Lap>
@@ -674,7 +680,10 @@ export class Stats extends Context.Service<
 
       const activity = Effect.fn('Stats.activity')(function* (id: number) {
         const [row] = yield* all<
-          Omit<ActivityView, 'on_foot' | 'zones' | 'route' | 'minutes' | 'splits' | 'laps'> & {
+          Omit<
+            ActivityView,
+            'on_foot' | 'zones' | 'route' | 'track' | 'bounds' | 'minutes' | 'splits' | 'laps'
+          > & {
             on_foot: number
             polyline: string | null
             hr_z1_s: number | null
@@ -713,6 +722,8 @@ export class Stats extends Context.Service<
           ...rest
         } = row
         const zoned = [z1, z2, z3, z4, z5].some((value) => value !== null && value > 0)
+        const route = polyline === null ? [] : decode(polyline)
+        const mapped = activityTrack(route, samples)
         return {
           ...rest,
           on_foot: onFoot === 1,
@@ -720,7 +731,9 @@ export class Stats extends Context.Service<
           zones: zoned
             ? { z1_s: z1 ?? 0, z2_s: z2 ?? 0, z3_s: z3 ?? 0, z4_s: z4 ?? 0, z5_s: z5 ?? 0 }
             : null,
-          route: polyline === null ? [] : decode(polyline),
+          route,
+          track: mapped?.track ?? [],
+          bounds: mapped?.bounds ?? null,
           minutes: minutesOf(samples),
           splits: kmSplits(samples),
           laps,
