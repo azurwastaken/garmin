@@ -13,6 +13,11 @@ const css = readFileSync(new URL('styles.css', import.meta.url), 'utf8').replace
   ''
 )
 const oauth = readFileSync(new URL('oauth/http.ts', import.meta.url), 'utf8')
+const shell = readFileSync(new URL('routes/__root.tsx', import.meta.url), 'utf8')
+const bodyScene = readFileSync(new URL('components/body-scene.tsx', import.meta.url), 'utf8')
+const manifest = JSON.parse(
+  readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8')
+) as Record<string, unknown>
 
 // The `--name: #rrggbb` pairs of a block of CSS
 const tokens = (text: string): Record<string, string> =>
@@ -201,5 +206,83 @@ describe('the HUD motion', () => {
     for (const declaration of outsideKeyframes.filter((d) => d.property === 'opacity')) {
       expect(Number(declaration.value), declaration.within.join(' › ')).not.toBe(0)
     }
+  })
+})
+
+describe('the HUD on a phone', () => {
+  const PHONE = '@media (max-width: 720px)'
+  const COARSE = '@media (pointer: coarse)'
+  const at = (prelude: string, selector: string, property: string) =>
+    outsideKeyframes.find(
+      (d) => d.within.includes(prelude) && d.within.at(-1) === selector && d.property === property
+    )?.value ?? ''
+
+  it('keeps the tab bar and the fullscreen map’s controls clear of the notch and home indicator', () => {
+    expect(at(PHONE, '.tabs', 'padding')).toContain('env(safe-area-inset-bottom)')
+    expect(at(PHONE, '.tabs', 'min-height')).toContain('env(safe-area-inset-bottom)')
+    const corners = outsideKeyframes.filter((d) =>
+      d.within.at(-1)?.startsWith('.maplibregl-pseudo-fullscreen')
+    )
+    for (const side of ['top', 'bottom', 'left', 'right']) {
+      const corner = corners.find((d) => d.property === side)
+      expect(corner?.value, side).toBe(`env(safe-area-inset-${side})`)
+      expect(corner?.within, side).toHaveLength(1)
+    }
+  })
+
+  it('leaves MapLibre’s attribution toggle (a summary drawn as an icon) at its own size', () => {
+    const sized = outsideKeyframes
+      .filter((d) => d.within.includes(COARSE) && /^min-(?:height|width)$/u.test(d.property))
+      .flatMap((d) => (d.within.at(-1) ?? '').split(/,(?![^(]*\))/u))
+      .filter((selector) => selector.includes('summary'))
+    expect(sized.length).toBeGreaterThan(0)
+    for (const selector of sized) {
+      expect(selector).toContain(':not(.maplibregl-ctrl-attrib-button)')
+    }
+  })
+
+  it('puts the tab bar above everything the page stacks, the 3D view’s labels included', () => {
+    const bar = Number(at(PHONE, '.tabs', 'z-index'))
+    const others = outsideKeyframes
+      .filter((d) => d.property === 'z-index' && d.within.at(-1) !== '.tabs')
+      .map((d) => Number(d.value))
+    const labels = Number(/zIndexRange=\{\[(\d+)/u.exec(bodyScene)?.[1])
+    expect(others.length).toBeGreaterThan(0)
+    expect(bar).toBeGreaterThan(Math.max(...others, labels))
+    // MapLibre's cooperative-gesture overlay is at 99999: the map keeps it inside
+    expect(at(PHONE, '.race-map-canvas', 'isolation')).toBe('isolate')
+  })
+
+  it('sizes every field at 16px on touch, after every font set on one (iOS zooms under 16px)', () => {
+    const fields = /\b(?:input|select|textarea)\b/u
+    const sixteen = outsideKeyframes.findIndex(
+      (d) =>
+        d.within.includes(COARSE) &&
+        fields.test(d.within.at(-1) ?? '') &&
+        d.property === 'font-size' &&
+        d.value === '16px'
+    )
+    expect(sixteen).toBeGreaterThan(-1)
+    const later = outsideKeyframes
+      .slice(sixteen + 1)
+      .filter((d) => fields.test(d.within.at(-1) ?? '') && /^font(?:-size)?$/u.test(d.property))
+    expect(later).toEqual([])
+  })
+
+  it('never asks a grid column for more than a card holds at 375px', () => {
+    // 375 − 2 × 16 (the phone gutters) − 2 × 16 (a card's padding)
+    const card = 375 - 2 * 16 - 2 * 16
+    for (const d of outsideKeyframes.filter((x) => x.property === 'grid-template-columns')) {
+      for (const [, px] of d.value.matchAll(/minmax\((\d+)px/gu)) {
+        expect(Number(px), `${d.within.join(' › ')}: ${d.value}`).toBeLessThanOrEqual(card)
+      }
+    }
+  })
+
+  it('gives the browser and the home screen the page’s colour', () => {
+    const page = color('page')
+    expect(/const THEME = '(#[0-9a-f]{6})'/u.exec(shell)?.[1]).toBe(page)
+    expect(manifest['theme_color']).toBe(page)
+    expect(manifest['background_color']).toBe(page)
   })
 })

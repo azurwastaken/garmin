@@ -257,49 +257,51 @@ function Race() {
             {prediction.passings.length === 0 ? (
               <p className="note">Aucun pour l’instant (Claude peut les ajouter : add_race).</p>
             ) : (
-              <table className="hud-table">
-                <thead>
-                  <tr>
-                    <th className="num">km</th>
-                    <th>Point</th>
-                    <th className="num">Passage</th>
-                    <th className="num">Barrière</th>
-                    <th className="num">Marge</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {prediction.passings.map((passing) => (
-                    <tr key={`${passing.kind}-${passing.km}`}>
-                      <td className="num">{fmt(passing.km, 1)}</td>
-                      <td>
-                        {passing.kind === 'aid'
-                          ? `${passing.name}${passing.offers === null ? '' : ` (${passing.offers})`}`
-                          : `Barrière${passing.name === null ? '' : ` · ${passing.name}`}`}
-                      </td>
-                      <td className="num">
-                        {passing.kind === 'aid'
-                          ? (passing.clock ?? duration(passing.at_s))
-                          : (passing.timing?.clock ?? duration(passing.at_s))}
-                      </td>
-                      <td className="num">{passing.kind === 'cutoff' ? passing.cutoff : ''}</td>
-                      <td className="num">
-                        {passing.kind === 'cutoff' && passing.timing !== null ? (
-                          <span
-                            className={
-                              passing.timing.margin_s < 1800 ? 'status bad' : 'status good'
-                            }
-                          >
-                            {passing.timing.margin_s < 0 ? '−' : ''}
-                            {duration(Math.abs(passing.timing.margin_s))}
-                          </span>
-                        ) : (
-                          ''
-                        )}
-                      </td>
+              <div className="table-wrap">
+                <table className="hud-table">
+                  <thead>
+                    <tr>
+                      <th className="num">km</th>
+                      <th>Point</th>
+                      <th className="num">Passage</th>
+                      <th className="num">Barrière</th>
+                      <th className="num">Marge</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {prediction.passings.map((passing) => (
+                      <tr key={`${passing.kind}-${passing.km}`}>
+                        <td className="num">{fmt(passing.km, 1)}</td>
+                        <td>
+                          {passing.kind === 'aid'
+                            ? `${passing.name}${passing.offers === null ? '' : ` (${passing.offers})`}`
+                            : `Barrière${passing.name === null ? '' : ` · ${passing.name}`}`}
+                        </td>
+                        <td className="num">
+                          {passing.kind === 'aid'
+                            ? (passing.clock ?? duration(passing.at_s))
+                            : (passing.timing?.clock ?? duration(passing.at_s))}
+                        </td>
+                        <td className="num">{passing.kind === 'cutoff' ? passing.cutoff : ''}</td>
+                        <td className="num">
+                          {passing.kind === 'cutoff' && passing.timing !== null ? (
+                            <span
+                              className={
+                                passing.timing.margin_s < 1800 ? 'status bad' : 'status good'
+                              }
+                            >
+                              {passing.timing.margin_s < 0 ? '−' : ''}
+                              {duration(Math.abs(passing.timing.margin_s))}
+                            </span>
+                          ) : (
+                            ''
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
           <section className="hud-panel">

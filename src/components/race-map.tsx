@@ -1,4 +1,4 @@
-import type { GeoJSONSource, MapMovementEvent } from 'maplibre-gl'
+import type { GeoJSONSource, MapMovementEvent, MapTouchEvent, MapWheelEvent } from 'maplibre-gl'
 import { useEffect, useRef, useState } from 'react'
 
 import type { Bounds, Dem, Ortho } from '../races/terrarium.ts'
@@ -15,6 +15,8 @@ import {
   RELIEF,
   reliefStops,
   SHADING,
+  touchMovesMap,
+  wheelMovesMap,
 } from './race-scene.ts'
 
 // A race's course in 3D, on its elevation tiles (MapLibre GL, in the browser only: loaded once the
@@ -50,8 +52,13 @@ const ORBIT_STEP = 45
 const PHOTO_LAYERS = ['photos', 'photo-shade'] as const
 // Where the visitor's ground is remembered, per browser
 const GROUND_KEY = 'garmin.race-map.ground'
-// The visitor's hand on the map: it stops a flight or an orbit before the next frame overrides it
-const INPUTS = ['mousedown', 'touchstart', 'wheel'] as const
+// On a touch screen one finger scrolls the page over the map and two move it: MapLibre's own
+// help, in French
+const GESTURES_FR = {
+  'CooperativeGesturesHandler.WindowsHelpText': 'Ctrl + molette pour zoomer la carte',
+  'CooperativeGesturesHandler.MacHelpText': '⌘ + molette pour zoomer la carte',
+  'CooperativeGesturesHandler.MobileHelpText': 'Deux doigts pour déplacer la carte',
+}
 // The flight: 12 s a 10 km, between 20 s and 2 min
 const flightMs = (km: number) => Math.min(120_000, Math.max(20_000, km * 1200))
 
@@ -217,6 +224,8 @@ export function RaceMap({
         ],
         fitBoundsOptions: { padding: 48 },
         attributionControl: { compact: true },
+        cooperativeGestures: window.matchMedia('(pointer: coarse)').matches,
+        locale: GESTURES_FR,
         style: {
           version: 8,
           sources: {
@@ -414,11 +423,21 @@ export function RaceMap({
       live.on('error', (event) => console.warn('race map', event.error))
       map.current = live
     }
-    start().catch((error: unknown) => {
-      console.warn('race map', error)
-      setState('failed')
-    })
+    // MapLibre, the elevation and the photos only once the map nears the screen (mobile data)
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        near.disconnect()
+        start().catch((error: unknown) => {
+          console.warn('race map', error)
+          setState('failed')
+        })
+      },
+      { rootMargin: '200px' }
+    )
+    near.observe(element)
     return () => {
+      near.disconnect()
       removed = true
       created?.remove()
       map.current = null
@@ -498,15 +517,29 @@ export function RaceMap({
       cancelAnimationFrame(id)
       setMotion('still')
     }
+    // A click, or a gesture MapLibre acts on, stops the flight or the orbit; a one-finger scroll
+    // (or a plain wheel) under cooperative gestures does not
+    const cooperative = () => live.cooperativeGestures.isEnabled()
+    const grab = (event: MapTouchEvent) => {
+      if (touchMovesMap(cooperative(), event.originalEvent.touches.length)) halt()
+    }
+    const spin = ({ originalEvent: wheel }: MapWheelEvent) => {
+      const bypassed = live.cooperativeGestures.isBypassed(wheel)
+      if (wheelMovesMap(cooperative(), wheel.ctrlKey, bypassed)) halt()
+    }
     // Keys, the compass and the zoom buttons move the map with their event; our own frames without
     const interrupt = (event: MapMovementEvent) => {
       if (event.originalEvent !== undefined) halt()
     }
-    for (const input of INPUTS) live.on(input, halt)
+    live.on('mousedown', halt)
+    live.on('touchstart', grab)
+    live.on('wheel', spin)
     live.on('movestart', interrupt)
     return () => {
       cancelAnimationFrame(id)
-      for (const input of INPUTS) live.off(input, halt)
+      live.off('mousedown', halt)
+      live.off('touchstart', grab)
+      live.off('wheel', spin)
       live.off('movestart', interrupt)
     }
     // The setup's deps: a rebuilt map stops the motion (the rerun finds no map)
@@ -547,7 +580,7 @@ export function RaceMap({
           ref={container}
           className="race-map-canvas"
           role="region"
-          aria-label="Carte 3D du parcours : glisser pour déplacer, clic droit ou Ctrl pour incliner et tourner, Maj + flèches pour pivoter"
+          aria-label="Carte 3D du parcours : glisser pour déplacer, clic droit ou Ctrl pour incliner et tourner, Maj + flèches pour pivoter ; au tactile, deux doigts pour déplacer, zoomer et pivoter, trois pour incliner"
         />
         {state === 'failed' ? (
           <p className="note">
@@ -619,9 +652,16 @@ export function RaceMap({
           </span>
         </div>
       </div>
+      {/* One wording per pointer, swapped in CSS (pointer: coarse): the map renders on the server */}
       <p className="race-map-hint">
-        Clic droit + glisser (ou Ctrl + glisser), deux doigts au tactile : pivoter et incliner · Maj
-        + ← → sur la carte sélectionnée · la boussole remet le nord et à plat
+        <span className="hint-mouse">
+          Clic droit + glisser (ou Ctrl + glisser) : pivoter et incliner · Maj + ← → sur la carte
+          sélectionnée
+        </span>
+        <span className="hint-touch">
+          Deux doigts : déplacer, zoomer, pivoter · trois doigts : incliner
+        </span>{' '}
+        · la boussole remet le nord et à plat
       </p>
     </>
   )
