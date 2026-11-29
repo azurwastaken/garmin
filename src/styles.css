@@ -1580,7 +1580,7 @@ p.renfo-warn {
   .meal-list button.secondary,
   .meal-last button.secondary,
   .body-page label.body-check,
-  details > summary {
+  details > summary:not(.maplibregl-ctrl-attrib-button) {
     min-height: 44px;
   }
   .hud-button.turn,
