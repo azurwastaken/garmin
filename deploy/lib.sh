@@ -79,16 +79,19 @@ check() {
 	fi
 }
 
-# remote <host> <script> [args...]: the script run as root on the host, fed over ssh
+# remote <host> <script> [args...]: the script run as root on the host, sent over ssh. The remote
+# shell reads all of it first and runs it as `bash -c`: run from stdin (`bash -s`), any command in
+# it that reads stdin (docker compose exec, apt) would swallow the rest of the script.
 remote() {
-	local to=$1 script=$2
+	local to=$1 script=$2 command
 	shift 2
+	# shellcheck disable=SC2016
+	command='sudo bash -c "$(cat)" remote'$(printf ' %q' "$@")
 	if $dry_run; then
-		printf '+ ssh %q sudo bash -s --' "$to"
-		printf ' %q' "$@"
-		printf ' < %q\n' "$script"
+		printf "+ ssh %q '%s' < %q\n" "$to" "$command" "$script"
 	else
-		ssh "$to" sudo bash -s -- "$@" <"$script"
+		# shellcheck disable=SC2029 # the arguments are quoted here on purpose, for the remote shell
+		ssh "$to" "$command" <"$script"
 	fi
 }
 

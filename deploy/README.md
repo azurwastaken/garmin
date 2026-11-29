@@ -183,6 +183,10 @@ Push to `jarvis`, wait for CI, then:
 deploy/deploy.sh jarvis-vps          # or --build, from the fork's checkout on the VPS
 ```
 
+`deploy.sh` sends `compose.yaml`, the `Caddyfile`, `backup.sh` and `.env` each time. Compose
+recreates a container whose settings changed, but a Caddyfile edit alone needs
+`ssh jarvis-vps sudo docker compose --project-directory /opt/jarvis exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+
 It backs up first (the migrations run at boot, so this backup is the way back across a schema
 change), pulls, starts, and waits up to 3 minutes for the healthcheck. If the new image isn't
 healthy, it starts the previous image again (by its ID, retagged `jarvis-app:rollback`) and exits
@@ -223,7 +227,9 @@ sudo chown -R 1000:1000 data session && sudo chmod -R u=rwX,go= data session
 sudo docker compose up -d
 ```
 
-Once `/garmin` looks right, delete the `*.before-restore` directories. (The tiles weren't in the
+Once `/garmin` looks right, delete the `*.before-restore` directories. The archive's Garmin and
+Withings tokens may be older than the last refresh, and a refresh token works once: if `/garmin`
+shows either logged out, log in again there. (The tiles weren't in the
 backup: move `data.before-restore/terrain` and `ortho` back if you still have them.)
 
 ## Tailscale-only

@@ -50,9 +50,10 @@ backup(source, to).then(() => {
 # snapshot <path in the container> <file here>
 snapshot() {
 	local inside="/tmp/jarvis-backup.$$.db" status=0
-	{ run docker compose exec -T app node -e "$SNAPSHOT_JS" "$1" "$inside" &&
+	# </dev/null: exec forwards stdin, which may be the rest of a script being read (deploy.sh's)
+	{ run docker compose exec -T app node -e "$SNAPSHOT_JS" "$1" "$inside" </dev/null &&
 		run docker compose cp "app:$inside" "$2"; } || status=$?
-	run docker compose exec -T app rm -f "$inside" "$inside-wal" "$inside-shm"
+	run docker compose exec -T app rm -f "$inside" "$inside-wal" "$inside-shm" </dev/null
 	return "$status"
 }
 
