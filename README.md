@@ -331,7 +331,7 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
   0700 directory), each rotated refresh token saved before its access token is used. The
   developer app's secret comes from the environment, never from a file the app writes.
 - **One password** guards the app.
-  - It is chosen on `/setup` (12 characters at least) and changed on `/password`.
+  - It is chosen on `/setup` (any length) and changed on `/password`.
   - Only its scrypt hash is kept (`PASSWORD_PATH`).
   - Changing it logs out every other browser, the MCP and every OAuth grant.
   - Logging out ends every browser's session, a copied cookie included.

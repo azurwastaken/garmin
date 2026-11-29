@@ -41,7 +41,7 @@ layer(Auth.layer.pipe(Layer.provideMerge(passwordDir)), { excludeTestServices: t
         const auth = yield* Auth
         expect(yield* auth.hasPassword).toBe(false)
         expect(yield* auth.verifyBearer(PASSWORD, 'a')).toBe('wrong')
-        expect(yield* auth.setup('too short')).toBe('short')
+        expect(yield* auth.setup('')).toBe('empty')
         const session = yield* auth.setup(PASSWORD)
         expect(session).toMatchObject({ maxAge: 30 * 86_400 })
         expect(yield* auth.hasPassword).toBe(true)
@@ -107,7 +107,7 @@ layer(Auth.layer.pipe(Layer.provideMerge(passwordDir)), { excludeTestServices: t
         const auth = yield* Auth
         const before = yield* auth.issueSession
         expect(yield* auth.change('not it', 'a brand new password', 'e')).toBe('wrong')
-        expect(yield* auth.change(PASSWORD, 'short', 'e')).toBe('short')
+        expect(yield* auth.change(PASSWORD, '', 'e')).toBe('empty')
         const after = yield* auth.change(PASSWORD, 'a brand new password', 'e')
         if (typeof after === 'string') throw new TypeError(after)
         expect(yield* auth.verifySession(before.value)).toBe(false)
