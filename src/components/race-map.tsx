@@ -15,6 +15,8 @@ import {
   RELIEF,
   reliefStops,
   SHADING,
+  touchMovesMap,
+  wheelMovesMap,
 } from './race-scene.ts'
 
 // A race's course in 3D, on its elevation tiles (MapLibre GL, in the browser only: loaded once the
@@ -517,13 +519,13 @@ export function RaceMap({
     }
     // A click, or a gesture MapLibre acts on, stops the flight or the orbit; a one-finger scroll
     // (or a plain wheel) under cooperative gestures does not
-    const free = () => !live.cooperativeGestures.isEnabled()
+    const cooperative = () => live.cooperativeGestures.isEnabled()
     const grab = (event: MapTouchEvent) => {
-      if (free() || event.originalEvent.touches.length > 1) halt()
+      if (touchMovesMap(cooperative(), event.originalEvent.touches.length)) halt()
     }
-    const spin = (event: MapWheelEvent) => {
-      const wheel = event.originalEvent
-      if (free() || wheel.ctrlKey || live.cooperativeGestures.isBypassed(wheel)) halt()
+    const spin = ({ originalEvent: wheel }: MapWheelEvent) => {
+      const bypassed = live.cooperativeGestures.isBypassed(wheel)
+      if (wheelMovesMap(cooperative(), wheel.ctrlKey, bypassed)) halt()
     }
     // Keys, the compass and the zoom buttons move the map with their event; our own frames without
     const interrupt = (event: MapMovementEvent) => {

@@ -93,6 +93,13 @@ export type Mode = Exclude<Motion, 'still'>
 export const pressed = (motion: Motion, mode: Mode, reduced: boolean): Motion | 'step' =>
   motion === mode || (reduced && motion !== 'still') ? 'still' : reduced ? 'step' : mode
 
+// Whether the visitor's hand moves the map, so stops a flight or an orbit. Under cooperative
+// gestures (touch screens) one finger scrolls the page and a plain wheel too: the map takes two
+// fingers, and Ctrl or the platform's bypass key with the wheel.
+export const touchMovesMap = (cooperative: boolean, touches: number) => !cooperative || touches > 1
+export const wheelMovesMap = (cooperative: boolean, ctrl: boolean, bypassed: boolean) =>
+  !cooperative || ctrl || bypassed
+
 export const middle = (bounds: Bounds): Center => [
   (bounds[0] + bounds[2]) / 2,
   (bounds[1] + bounds[3]) / 2,

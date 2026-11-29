@@ -1378,7 +1378,7 @@ p.renfo-warn {
   :root {
     --tab-bar: 60px;
   }
-  /* scrollIntoView (the body's pain form) stops above the tab bar */
+  /* Focus and anchor scrolls stop above the tab bar */
   html {
     scroll-padding-bottom: calc(var(--tab-bar) + env(safe-area-inset-bottom));
   }
@@ -1508,7 +1508,8 @@ p.renfo-warn {
   .body-page .body-readout,
   .body-tip,
   .renfo-legend,
-  .moments dt {
+  .moments dt,
+  .maplibregl-ctrl-attrib {
     font-size: 13px;
   }
   .chart .tick,

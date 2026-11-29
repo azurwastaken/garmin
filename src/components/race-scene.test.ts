@@ -11,6 +11,8 @@ import {
   orbitCamera,
   pressed,
   reliefStops,
+  touchMovesMap,
+  wheelMovesMap,
 } from './race-scene.ts'
 
 const COLORS = ['#000001', '#000002', '#000003', '#000004', '#000005']
@@ -149,4 +151,27 @@ describe('groundOf', () => {
     expect(groundOf(null, false)).toBe('relief')
     expect(groundOf('satellite', false)).toBe('relief')
   })
+})
+
+describe('which hand on the map stops a flight or an orbit', () => {
+  it.each<[boolean, number, boolean]>([
+    [false, 1, true],
+    [true, 1, false],
+    [true, 2, true],
+    [true, 3, true],
+  ])('a touch (cooperative: %s, %i fingers) moves the map: %s', (cooperative, touches, moves) => {
+    expect(touchMovesMap(cooperative, touches)).toBe(moves)
+  })
+
+  it.each<[boolean, boolean, boolean, boolean]>([
+    [false, false, false, true],
+    [true, false, false, false],
+    [true, true, false, true],
+    [true, false, true, true],
+  ])(
+    'a wheel (cooperative: %s, ctrl: %s, bypass key: %s) moves the map: %s',
+    (cooperative, ctrl, bypassed, moves) => {
+      expect(wheelMovesMap(cooperative, ctrl, bypassed)).toBe(moves)
+    }
+  )
 })
