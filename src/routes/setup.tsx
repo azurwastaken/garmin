@@ -19,7 +19,7 @@ function Setup() {
   // Own keys only: not `__proto__` and the like
   const message = error !== undefined && Object.hasOwn(ERRORS, error) ? ERRORS[error] : undefined
   return (
-    <div className="shell" style={{ maxWidth: 460, paddingTop: '12vh' }}>
+    <div className="shell" style={{ maxWidth: 408, paddingTop: '12vh' }}>
       <div className="card">
         <h1>Garmin</h1>
         <p className="sub">

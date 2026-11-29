@@ -10,7 +10,6 @@ import {
   useSyncExternalStore,
 } from 'react'
 import {
-  AdditiveBlending,
   type BufferGeometry,
   Color,
   DoubleSide,
@@ -76,7 +75,7 @@ const useMediaQuery = (query: string) => {
   )
 }
 
-// One material's look: its colour and its strength (it adds its light to what is behind)
+// One material's look: its colour and its strength (how much it covers what is behind)
 interface HoloLook {
   readonly color: string
   readonly opacity: number
@@ -92,7 +91,8 @@ void main() {
   gl_Position = projectionMatrix * position_;
 }`
 
-// Fresnel: the edges glow, the faces seen straight on stay faint; a slow scan line across
+// Fresnel: the edges drawn, the faces seen straight on stay faint (an ink drawing on the page);
+// a slow scan line across
 const FRAGMENT = /* glsl */ `
 uniform vec3 color;
 uniform float opacity;
@@ -102,7 +102,7 @@ varying vec3 vView;
 void main() {
   float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 2.0);
   float scan = 0.92 + 0.08 * sin(gl_FragCoord.y * 0.6 - time * 2.5);
-  gl_FragColor = vec4(color * (0.35 + 1.1 * rim) * scan, clamp((0.12 + rim) * opacity, 0.0, 1.0));
+  gl_FragColor = vec4(color, clamp((0.05 + 0.95 * rim) * opacity * scan, 0.0, 1.0));
   #include <colorspace_fragment>
 }`
 
@@ -114,7 +114,6 @@ const holoMaterial = (look: HoloLook, time: { value: number }) =>
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
-    blending: AdditiveBlending,
   })
 
 // How much each tissue shows when nothing is pinned on it: bones the brightest core
@@ -291,7 +290,6 @@ function Pins({
             color={color}
             transparent
             opacity={0.35}
-            blending={AdditiveBlending}
             depthWrite={false}
             depthTest={false}
           />

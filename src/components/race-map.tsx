@@ -210,7 +210,7 @@ export function RaceMap({
           ? {}
           : { bounds: [...dem.bounds] as [number, number, number, number] }),
       }
-      const accent = color('--accent', '#22d3ee')
+      const accent = color('--accent', '#0a0a0a')
       const shade = color(...SHADING.shade)
       const light = color(...SHADING.light)
       created = new maplibre.Map({
@@ -252,7 +252,7 @@ export function RaceMap({
             {
               id: 'ground',
               type: 'background',
-              paint: { 'background-color': color('--page', '#030a10') },
+              paint: { 'background-color': color('--page', '#f5f5f3') },
             },
             {
               id: 'tint',
@@ -323,11 +323,11 @@ export function RaceMap({
                 'line-color': accent,
                 'line-width': 12,
                 'line-blur': 8,
-                'line-opacity': 0.35,
+                'line-opacity': 0.12,
               },
             },
             {
-              // The page's dark under every mark, so the glow and the ground never touch the grade
+              // The page's paper under every mark, so the halo and the ground never touch the grade
               // colors. On the relief, src/styles.test.ts checks each mark at 3:1 on every ground
               // color; the photos have no palette to check, any color under the sun, so there this
               // casing is the whole contrast: 1.5 px of --page each side of the line, at least
@@ -336,7 +336,7 @@ export function RaceMap({
               type: 'line',
               source: 'route',
               layout: { 'line-join': 'round', 'line-cap': 'round' },
-              paint: { 'line-color': color('--page', '#030a10'), 'line-width': 7 },
+              paint: { 'line-color': color('--page', '#f5f5f3'), 'line-width': 7 },
             },
             {
               id: 'route',
@@ -345,21 +345,21 @@ export function RaceMap({
               layout: { 'line-join': 'round', 'line-cap': 'round' },
               paint: {
                 'line-width': 4,
-                // Down, flat, up amber, steep red: the theme's series and status tokens
+                // Down teal, flat plum, up ochre, steep orange: the theme's series and status tokens
                 'line-color': [
                   'interpolate',
                   ['linear'],
                   ['get', 'grade'],
                   -12,
-                  color('--series-1', '#3b82f6'),
+                  color('--series-1', '#0f6b67'),
                   -3,
-                  color('--series-3', '#10b981'),
+                  color('--series-3', '#a3307f'),
                   3,
-                  color('--series-3', '#10b981'),
+                  color('--series-3', '#a3307f'),
                   10,
-                  color('--warning-ink', '#fbbf24'),
+                  color('--warning-ink', '#8a5a00'),
                   20,
-                  color('--critical', '#ef4444'),
+                  color('--critical', '#b5370b'),
                 ],
               },
             },
@@ -369,7 +369,7 @@ export function RaceMap({
               source: 'cuts',
               paint: {
                 'circle-radius': 4,
-                'circle-color': color('--page', '#030a10'),
+                'circle-color': color('--page', '#f5f5f3'),
                 'circle-stroke-color': accent,
                 'circle-stroke-width': 2,
               },
@@ -388,9 +388,9 @@ export function RaceMap({
           ],
           terrain: { source: 'dem', exaggeration: EXAGGERATION },
           sky: {
-            'sky-color': color('--page', '#030a10'),
-            'horizon-color': color('--grid', '#0e3340'),
-            'fog-color': color('--page', '#030a10'),
+            'sky-color': color('--page', '#f5f5f3'),
+            'horizon-color': color('--grid', '#e2e2de'),
+            'fog-color': color('--page', '#f5f5f3'),
             'sky-horizon-blend': 0.6,
             'horizon-fog-blend': 0.7,
             'fog-ground-blend': 0.75,

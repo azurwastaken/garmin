@@ -1,56 +1,77 @@
-/* The web app: one sheet, a dark HUD (glowing cyan on near-black). Every color is an opaque token,
-   so src/styles.test.ts can hold text at 4.5:1 and marks at 3:1 on every surface. */
+/* The web app: one sheet, ink on paper (after an editorial, Swiss-style page: a warm off-white,
+   near-black type, hairlines, square corners, a serif for headings and a grotesque for the rest).
+   Every color is an opaque token, so src/styles.test.ts can hold text at 4.5:1 and marks at 3:1
+   on every surface. */
+/* The two typefaces, served by the app itself (public/fonts, SIL OFL): nothing leaves for a font
+   service */
+@font-face {
+  font-family: 'Newsreader';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/newsreader.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/archivo.woff2') format('woff2');
+}
 :root {
-  color-scheme: dark;
-  --page: #03060b;
-  /* The backdrop: a glow at the top and a grid of lines */
-  --page-glow: #081521;
-  --grid-line: #0b1a27;
-  --surface: #08111b;
-  /* A card's gradient runs from --card-top to --surface, with an inset --card-glow */
-  --card-top: #0a1621;
-  --card-glow: #0c1a26;
-  --ink: #e8f7ff;
-  --ink-2: #a9cadb;
-  --muted: #8aabbd;
-  --grid: #17324a;
-  --axis: #2f6f93;
-  --ring: #2c7d9c;
-  --series-1: #22d3ee;
-  --series-1-ink: #03060b;
-  --series-2: #f9a8d4;
-  --series-2-ink: #03060b;
-  --series-3: #a78bfa;
-  --series-3-ink: #03060b;
-  --series-4: #e7e5e4;
-  --series-4-ink: #03060b;
-  /* HR zones: one cyan, ordinal, more is lighter */
-  --zone-1: #1a7088;
-  --zone-2: #1690ad;
-  --zone-3: #1aa3c2;
-  --zone-4: #4cd0e8;
-  --zone-5: #a8f0fb;
-  --zone-1-ink: #ffffff;
-  --zone-2-ink: #03060b;
-  --zone-3-ink: #03060b;
-  --zone-4-ink: #03060b;
-  --zone-5-ink: #03060b;
-  --good: #a3e635;
-  --critical: #ff5470;
-  --warning-ink: #fbbf24;
-  --accent: #3fe0ff;
-  --accent-ink: #03060b;
-  /* The race map's ground: an altitude ramp, low to high, and the hillshade's shade and light. Each
-     stays dark enough for every route color at 3:1 (src/components/race-scene.ts holds the same) */
-  --relief-1: #0a1d2b;
-  --relief-2: #0e3036;
-  --relief-3: #1f3d32;
-  --relief-4: #38432f;
-  --relief-5: #4a4438;
-  --relief-shade: #030a1c;
-  --relief-light: #2a4852;
+  color-scheme: light;
+  --page: #f5f5f3;
+  /* Fields, tooltips and sheets: a white a step above the page */
+  --surface: #ffffff;
+  /* A hover, a code span, a selected row */
+  --wash: #ebebe8;
+  --ink: #0a0a0a;
+  --ink-2: #3a3a3a;
+  --muted: #636363;
+  /* Chart gridlines and soft rules; --line for the hairlines between things */
+  --grid: #e2e2de;
+  --line: #c9c9c5;
+  /* A chart's axis; a field's or a control's boundary */
+  --axis: #8a8a86;
+  --ring: #0a0a0a;
+  --series-1: #0f6b67;
+  --series-1-ink: #ffffff;
+  --series-2: #2f5bd3;
+  --series-2-ink: #ffffff;
+  --series-3: #a3307f;
+  --series-3-ink: #ffffff;
+  --series-4: #86847e;
+  --series-4-ink: #0a0a0a;
+  /* HR zones: one teal, ordinal, more is darker */
+  --zone-1: #52908b;
+  --zone-2: #3f8682;
+  --zone-3: #256f6b;
+  --zone-4: #165753;
+  --zone-5: #0b3b38;
+  --zone-1-ink: #0a0a0a;
+  --zone-2-ink: #0a0a0a;
+  --zone-3-ink: #ffffff;
+  --zone-4-ink: #ffffff;
+  --zone-5-ink: #ffffff;
+  --good: #3b6d11;
+  --critical: #b5370b;
+  --warning-ink: #8a5a00;
+  --accent: #0a0a0a;
+  --accent-ink: #f5f5f3;
+  /* The race map's ground: an altitude ramp on paper, low to high, and the hillshade's shade and
+     light. Each stays light enough for every route color at 3:1 (src/components/race-scene.ts
+     holds the same) */
+  --relief-1: #f2f1ec;
+  --relief-2: #e9e6dd;
+  --relief-3: #e0dcd1;
+  --relief-4: #d8d3c6;
+  --relief-5: #d1cbbe;
+  --relief-shade: #cdc7ba;
+  --relief-light: #ffffff;
+  --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--sans);
 }
 
 * {
@@ -59,110 +80,149 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background:
-    radial-gradient(ellipse 80% 50% at 50% 0, var(--page-glow), transparent 70%),
-    repeating-linear-gradient(0deg, var(--grid-line) 0 1px, transparent 1px 32px),
-    repeating-linear-gradient(90deg, var(--grid-line) 0 1px, transparent 1px 32px), var(--page);
+  background: var(--page);
   color: var(--ink);
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 a {
-  color: var(--accent);
+  color: var(--ink);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line);
+}
+a:hover {
+  text-decoration-color: var(--ink);
 }
 .shell {
-  max-width: 1080px;
+  max-width: 1200px;
   margin: 0 auto;
-  /* Clear of a notch in landscape (viewport-fit=cover); 20px everywhere else */
-  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 64px
-    max(20px, env(safe-area-inset-left));
+  /* Clear of a notch in landscape (viewport-fit=cover); 24px everywhere else */
+  padding: max(0px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 96px
+    max(24px, env(safe-area-inset-left));
 }
+/* The top bar: the name on the left, the pages on the right, one hairline under them */
 .top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 20px;
-  margin-bottom: 24px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--grid);
+  gap: 8px 28px;
+  min-height: 64px;
+  margin-bottom: 56px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
 }
 .top .brand {
-  font-family: var(--mono);
-  font-weight: 700;
-  font-size: 15px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 450;
+  letter-spacing: -0.02em;
+  text-transform: lowercase;
   margin-right: auto;
-  color: var(--accent);
+  color: var(--ink);
   text-decoration: none;
-  text-shadow: 0 0 12px var(--accent);
 }
 .top nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 2px 18px;
 }
 .top nav a {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13.5px;
+  text-transform: lowercase;
   color: var(--ink-2);
   text-decoration: none;
-  padding: 6px 10px;
-  border: 1px solid transparent;
+  padding: 4px 0;
+  box-shadow: inset 0 -1px 0 transparent;
 }
 .top nav a:hover {
   color: var(--ink);
-  border-color: var(--grid);
+  box-shadow: inset 0 -1px 0 var(--line);
 }
-.top nav a[data-status='active'],
-.tabs [data-status='active'],
-.sheet [data-status='active'] {
-  color: var(--accent);
-  border-color: var(--ring);
-  background: var(--surface);
+.top nav a[data-status='active'] {
+  color: var(--ink);
+  box-shadow: inset 0 -1px 0 var(--ink);
 }
 .top form button {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: inherit;
+  font-size: 13.5px;
+  text-transform: lowercase;
   background: none;
   border: 0;
+  padding: 4px 0;
   color: var(--muted);
   cursor: pointer;
 }
+.top form button:hover {
+  color: var(--ink);
+}
 
+/* A page's title: the serif, lowercase, set tight; the line under it, the serif too */
 h1 {
-  font-family: var(--mono);
-  font-size: 22px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  margin: 0 0 4px;
+  font-family: var(--serif);
+  font-size: clamp(36px, 5vw, 54px);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-transform: lowercase;
+  margin: 0 0 12px;
+}
+h1 + .sub {
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  max-width: 640px;
+  margin: 0 0 40px;
 }
 h2 {
-  font-family: var(--mono);
-  font-size: 13px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--serif);
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-transform: lowercase;
   color: var(--ink);
-  margin: 0 0 2px;
+  margin: 0 0 4px;
 }
-/* Card titles carry units ("HRV (ms)", "(min/km)"): their case kept */
+/* A card's title: a small label behind a square, its case kept (it carries units: "HRV (ms)") */
 .card h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0;
   text-transform: none;
+  margin: 0 0 10px;
+}
+.card h2::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: var(--ink);
+  transform: translateY(-1px);
 }
 .sub {
-  color: var(--ink-2);
+  color: var(--muted);
   font-size: 13px;
-  margin: 0 0 14px;
+  margin: 0 0 18px;
+}
+.card .sub {
+  margin: -4px 0 12px;
 }
 .muted {
   color: var(--muted);
 }
 .grid {
   display: grid;
-  gap: 14px;
+  gap: 32px 28px;
 }
 .cols-4 {
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -173,82 +233,61 @@ h2 {
 .cols-2 {
   grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
 }
-/* A HUD panel: its frame drawn under it (cut corners, a 1px line, a glow), the card itself never
-   clipped so a chart's tooltip can overflow it */
+/* A card: no box, a rule over it, as a column of a newspaper. Never clipped, so a chart's
+   tooltip can overflow it */
 .card {
   position: relative;
-  isolation: isolate;
-  padding: 16px;
-}
-.card::before,
-.card::after {
-  content: '';
-  position: absolute;
-  clip-path: polygon(
-    0 12px,
-    12px 0,
-    100% 0,
-    100% calc(100% - 12px),
-    calc(100% - 12px) 100%,
-    0 100%
-  );
-}
-.card::before {
-  inset: 0;
-  z-index: -2;
-  background: var(--ring);
-}
-.card::after {
-  inset: 1px;
-  z-index: -1;
-  background: linear-gradient(var(--card-top), var(--surface));
-  box-shadow: inset 0 0 24px var(--card-glow);
+  padding: 14px 0 0;
+  border-top: 1px solid var(--ink);
 }
 section {
-  margin-top: 26px;
+  margin-top: 64px;
+}
+.grid > section {
+  margin-top: 0;
 }
 
 .tile .label {
-  font-family: var(--mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 12.5px;
 }
 .tile .value {
-  font-family: var(--mono);
-  font-size: 28px;
-  font-weight: 600;
-  margin-top: 2px;
+  font-family: var(--serif);
+  font-size: 40px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums;
+  margin-top: 6px;
 }
 .tile .value small {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink-2);
-  margin-left: 3px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+  margin-left: 4px;
 }
 .tile .delta {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--muted);
-  margin-top: 2px;
+  margin-top: 6px;
 }
 
+/* A state in words, a square of its color before it (never a color alone) */
 .status {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
-  font-family: var(--mono);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 500;
 }
 .status::before {
   content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  flex: none;
+  width: 7px;
+  height: 7px;
   background: currentColor;
-  box-shadow: 0 0 6px currentColor;
+  transform: translateY(-1px);
 }
 .status.good {
   color: var(--good);
@@ -263,23 +302,24 @@ section {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 th {
   text-align: left;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
   color: var(--muted);
-  font-weight: 500;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--grid);
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--ink);
+  white-space: nowrap;
 }
 td {
-  padding: 7px 8px;
+  padding: 11px 12px 11px 0;
   border-bottom: 1px solid var(--grid);
   font-variant-numeric: tabular-nums;
+}
+:is(th, td):last-child {
+  padding-right: 0;
 }
 td.num,
 th.num {
@@ -288,40 +328,41 @@ th.num {
 tr:last-child td {
   border-bottom: 0;
 }
+tbody tr:hover td {
+  background: var(--wash);
+}
 
 form.stack {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   max-width: 360px;
 }
 label {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   font-size: 13px;
   color: var(--ink-2);
 }
 input {
   font: inherit;
-  padding: 9px 11px;
-  border-radius: 2px;
+  padding: 10px 12px;
+  border-radius: 0;
   border: 1px solid var(--axis);
-  background: var(--page);
+  background: var(--surface);
   color: var(--ink);
 }
 input:focus {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 1px;
 }
+/* Buttons as the page's: filled ink, or a hairline frame */
 button.primary,
 button.secondary {
   font: inherit;
-  font-family: var(--mono);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 9px 14px;
-  border-radius: 2px;
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 11px 16px;
+  border-radius: 0;
   cursor: pointer;
   border: 0;
 }
@@ -329,10 +370,20 @@ button.primary {
   background: var(--accent);
   color: var(--accent-ink);
 }
+button.primary:hover:not(:disabled) {
+  background: var(--ink-2);
+}
 button.secondary {
   background: transparent;
   color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--axis);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+button.secondary:hover:not(:disabled) {
+  background: var(--wash);
+}
+:is(button.primary, button.secondary):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 button:disabled {
   opacity: 0.55;
@@ -343,13 +394,13 @@ button:disabled {
   font-size: 13px;
 }
 .note {
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--ink-2);
 }
 ol.steps {
   padding-left: 18px;
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--ink-2);
 }
 ol.steps li {
@@ -358,16 +409,17 @@ ol.steps li {
 code {
   font-family: var(--mono);
   font-size: 12px;
-  background: var(--page);
+  background: var(--wash);
   padding: 1px 5px;
-  border-radius: 2px;
-  box-shadow: 0 0 0 1px var(--ring);
 }
 .row {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
   flex-wrap: wrap;
+}
+ul {
+  padding-left: 18px;
 }
 
 /* Charts */
@@ -385,7 +437,7 @@ code {
   stroke-width: 1;
 }
 .chart .baseline {
-  stroke: var(--axis);
+  stroke: var(--ink);
   stroke-width: 1;
 }
 .chart .tick {
@@ -400,12 +452,12 @@ code {
 }
 .chart .line {
   fill: none;
-  stroke-width: 2;
+  stroke-width: 1.75;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 .chart .crosshair {
-  stroke: var(--axis);
+  stroke: var(--ink);
   stroke-width: 1;
 }
 .chart .hit {
@@ -414,14 +466,14 @@ code {
 }
 .chart .mark:hover,
 .chart .mark.on {
-  filter: brightness(1.12);
+  filter: brightness(0.85);
 }
 .legend {
   display: flex;
-  gap: 14px;
-  font-size: 12px;
+  gap: 16px;
+  font-size: 12.5px;
   color: var(--ink-2);
-  margin: 0 0 8px;
+  margin: 0 0 10px;
 }
 .legend span {
   display: inline-flex;
@@ -429,20 +481,16 @@ code {
   gap: 6px;
 }
 .legend i {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
+  width: 9px;
+  height: 9px;
   display: inline-block;
 }
 .tooltip {
   position: absolute;
   pointer-events: none;
   background: var(--surface);
-  box-shadow:
-    0 0 0 1px var(--ring),
-    0 4px 14px var(--page);
-  border-radius: 2px;
-  padding: 7px 9px;
+  box-shadow: 0 0 0 1px var(--ink);
+  padding: 8px 10px;
   font-size: 12px;
   white-space: nowrap;
   transform: translate(-50%, calc(-100% - 10px));
@@ -458,7 +506,7 @@ code {
   gap: 6px;
 }
 .tooltip .r b {
-  font-weight: 650;
+  font-weight: 600;
   color: var(--ink);
 }
 .tooltip .r span {
@@ -467,12 +515,11 @@ code {
 .tooltip .key {
   width: 10px;
   height: 2px;
-  border-radius: 1px;
   display: inline-block;
 }
 details.table-view {
-  margin-top: 8px;
-  font-size: 12px;
+  margin-top: 10px;
+  font-size: 12.5px;
 }
 details.table-view summary {
   color: var(--muted);
@@ -501,10 +548,9 @@ details.table-view summary {
   height: 28px;
 }
 .segmented .part {
-  border-radius: 4px;
   min-width: 2px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 28px;
   padding: 0 7px;
   overflow: hidden;
@@ -512,7 +558,7 @@ details.table-view summary {
   font-variant-numeric: tabular-nums;
 }
 .segmented .part.on {
-  filter: brightness(1.12);
+  filter: brightness(0.85);
 }
 .segmented .part:focus-visible {
   outline: 2px solid var(--ink);
@@ -520,17 +566,14 @@ details.table-view summary {
 }
 .segmented .readout {
   min-height: 20px;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
-/* The period filter, one row above the charts */
+/* The period filter: a row of framed choices, the chosen one filled */
 .periods {
   display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 2px;
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--ring);
+  padding-left: 1px;
+  margin-bottom: 20px;
 }
 /* Many choices (the sports): on several rows */
 .periods.wrap {
@@ -538,64 +581,71 @@ details.table-view summary {
   flex-wrap: wrap;
   width: fit-content;
   max-width: 100%;
-  margin-bottom: 4px;
 }
 .periods a {
-  padding: 5px 11px;
-  border-radius: 2px;
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.04em;
+  margin: 0 0 -1px -1px;
+  padding: 7px 12px;
+  font-size: 13px;
   color: var(--ink-2);
   text-decoration: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.periods a:hover {
+  color: var(--ink);
+  background: var(--wash);
 }
 .periods a.on {
-  background: var(--page);
-  color: var(--accent);
-  font-weight: 600;
-  box-shadow: 0 0 0 1px var(--ring);
+  position: relative;
+  background: var(--ink);
+  color: var(--page);
+  box-shadow: inset 0 0 0 1px var(--ink);
 }
 .heading {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: flex-end;
+  gap: 12px 24px;
   flex-wrap: wrap;
 }
 
 /* The page's one headline number */
 .hero {
-  font-family: var(--mono);
-  font-size: 52px;
-  font-weight: 650;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
+  font-family: var(--serif);
+  font-size: 64px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums;
 }
 .hero small {
-  font-size: 18px;
-  font-weight: 500;
-  color: var(--ink-2);
-  margin-left: 4px;
+  font-family: var(--sans);
+  font-size: 16px;
+  letter-spacing: 0;
+  color: var(--muted);
+  margin-left: 6px;
 }
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 12px 18px;
-  margin-top: 14px;
+  gap: 16px 24px;
+  margin-top: 18px;
 }
 .facts .label {
-  font-size: 12px;
-  color: var(--ink-2);
+  font-size: 12.5px;
+  color: var(--muted);
 }
 .facts .value {
-  font-size: 17px;
-  font-weight: 600;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums;
 }
 .facts .value small {
+  font-family: var(--sans);
   font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-2);
-  margin-left: 2px;
+  color: var(--muted);
+  margin-left: 3px;
 }
 td a {
   color: inherit;
@@ -609,9 +659,9 @@ td a:hover {
 }
 .stack-charts h3 {
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
   color: var(--ink-2);
-  margin: 14px 0 4px;
+  margin: 18px 0 6px;
 }
 .stack-charts h3:first-child {
   margin-top: 4px;
@@ -619,15 +669,13 @@ td a:hover {
 
 .legend i.line {
   height: 2px;
-  border-radius: 1px;
 }
 .legend i.band {
   opacity: 0.18;
 }
 .chart svg:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 4px;
-  border-radius: 4px;
 }
 
 .sr-only {
@@ -639,17 +687,17 @@ td a:hover {
   white-space: nowrap;
 }
 
-/* The boot-in: panels arrive in turn, only for whoever has not asked to reduce motion */
+/* The arrival: the panels fade in, in turn, only for whoever has not asked to reduce motion */
 @keyframes boot {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   section,
   .card {
-    animation: boot 0.4s ease-out calc(var(--i, 0) * 70ms) backwards;
+    animation: boot 0.5s ease-out calc(var(--i, 0) * 60ms) backwards;
   }
 }
 .grid > :nth-child(2) {
@@ -668,11 +716,9 @@ td a:hover {
   flex: none;
   overflow: visible;
 }
-.gauge .ring {
-  filter: drop-shadow(0 0 6px currentColor);
-}
 .verdict {
   align-items: flex-start;
+  gap: 18px;
 }
 .verdict-text {
   flex: 1 1 100px;
@@ -684,85 +730,67 @@ td a:hover {
   gap: 2px;
 }
 
-/* --- Races (préparateur de course, routes/races.*): a HUD on the shared tokens. Only .hud and
-   .race-* selectors, so the app's theme stays the source of every color. --- */
-.hud {
-  --hud-mono: var(--mono, ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace);
-  --hud-glow:
-    0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
-    0 0 18px color-mix(in srgb, var(--accent) 18%, transparent);
-}
-.hud h1 {
-  font-size: 26px;
-  letter-spacing: 0.01em;
-}
-.hud-kicker,
-.hud-title,
-.hud-fact .label,
-.hud-table th,
-.hud-readout,
-.hud-button,
-.hud-legend,
-.race-marker {
-  font-family: var(--hud-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
+/* --- Races (préparateur de course, routes/races.*): on the shared tokens. Only .hud and .race-*
+   selectors, so the app's theme stays the source of every color. --- */
 .hud-kicker {
-  color: var(--accent);
-  font-size: 11px;
-  margin: 0 0 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0 0 10px;
+}
+.hud-kicker::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: var(--ink);
+  transform: translateY(-1px);
 }
 .hud-panel {
   position: relative;
-  margin-top: 18px;
-  padding: 16px;
-  background: var(--surface);
-  border-radius: 4px;
-  box-shadow: var(--hud-glow);
-}
-/* Corner brackets */
-.hud-panel::before,
-.hud-panel::after {
-  content: '';
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--accent);
-  pointer-events: none;
-}
-.hud-panel::before {
-  top: -2px;
-  left: -2px;
-  border-right: 0;
-  border-bottom: 0;
-}
-.hud-panel::after {
-  right: -2px;
-  bottom: -2px;
-  border-left: 0;
-  border-top: 0;
+  margin-top: 40px;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--ink);
 }
 .hud-title {
-  font-size: 12px;
-  color: var(--accent);
-  margin: 0 0 10px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+.hud-title::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: var(--ink);
+  transform: translateY(-1px);
 }
 .hud-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 12px 18px;
+  gap: 16px 24px;
 }
 .hud-fact .label {
-  font-size: 10px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 .hud-fact .value {
-  font-family: var(--hud-mono);
-  font-size: 20px;
-  font-weight: 600;
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .hud-map {
   padding: 0;
@@ -788,19 +816,20 @@ td a:hover {
 }
 .race-map-hint {
   margin: 0;
-  padding: 8px 14px 0;
-  font-size: 11px;
+  padding: 10px 0 0;
+  font-size: 12px;
   color: var(--muted);
 }
 .hud-button {
-  font-size: 11px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
   padding: 7px 12px;
-  border-radius: 3px;
-  border: 1px solid var(--accent);
-  background: color-mix(in srgb, var(--page) 80%, transparent);
-  color: var(--accent);
+  border-radius: 0;
+  border: 1px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 /* ↺ ↻: a glyph, not a word, so a size up on the same height */
 .hud-button.turn {
@@ -808,10 +837,10 @@ td a:hover {
   padding: 3px 10px;
 }
 .hud-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 18%, var(--page));
+  background: var(--wash);
 }
 .hud-button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 /* Satellite | Relief: one control, the ground shown filled */
@@ -821,28 +850,20 @@ td a:hover {
 .hud-toggle .hud-button + .hud-button {
   margin-left: -1px;
 }
-.hud-toggle .hud-button:first-child {
-  border-radius: 3px 0 0 3px;
-}
-.hud-toggle .hud-button:last-child {
-  border-radius: 0 3px 3px 0;
-}
-.hud-button[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
+.hud-button[aria-pressed='true'],
 .hud-button[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--accent);
+  background: var(--ink);
+  color: var(--page);
 }
 .hud-legend {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--ink-2);
   padding: 5px 8px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--page) 75%, transparent);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .hud-legend i {
   display: inline-block;
@@ -852,47 +873,35 @@ td a:hover {
 }
 .hud-readout {
   margin: 0;
-  padding: 8px 14px;
-  font-size: 11px;
-  color: var(--accent);
+  padding: 10px 0;
+  font-size: 12.5px;
+  color: var(--ink);
   border-top: 1px solid var(--grid);
   font-variant-numeric: tabular-nums;
 }
 .race-marker {
-  font-size: 10px;
+  font-size: 11px;
+  font-weight: 500;
   padding: 3px 6px;
-  border-radius: 2px;
   white-space: nowrap;
   color: var(--ink);
-  background: color-mix(in srgb, var(--page) 85%, transparent);
-  border: 1px solid var(--accent);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--surface);
+  border: 1px solid var(--ink);
 }
 .race-marker.cutoff {
   border-color: var(--critical);
   color: var(--critical);
 }
-.hud-table th {
-  font-size: 10px;
-}
-.hud-table td {
-  font-family: var(--hud-mono);
-  font-size: 12px;
-}
 .hud-table td.num {
   white-space: nowrap;
 }
 .hud-table .hud-notes {
-  font-family: inherit;
   color: var(--ink-2);
   max-width: 280px;
 }
 .hud-kind {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 11.5px;
   padding: 2px 6px;
-  border-radius: 2px;
   border: 1px solid currentColor;
 }
 .hud-kind.climb {
@@ -910,35 +919,23 @@ td a:hover {
 }
 .hud-gels {
   columns: 2;
-  font-family: var(--hud-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--ink-2);
   margin: 0;
 }
-.hud .chart .line {
-  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent));
-}
-@media (prefers-reduced-motion: reduce) {
-  .hud-button {
-    box-shadow: none;
-  }
-}
 /* --- end Races --- */
-/* --- /body: the body map (routes/body.tsx), a hologram on the sheet's variables. Only .body-*
+/* --- /body: the body map (routes/body.tsx), an ink drawing on the sheet's variables. Only .body-*
    classes. --- */
 .body-page .body-label,
 .body-page legend,
 .body-page .body-readout,
 .body-tip {
-  font-family: var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 .body-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
-  gap: 16px;
+  gap: 28px;
   align-items: start;
 }
 @media (max-width: 820px) {
@@ -951,40 +948,9 @@ td a:hover {
   top: 12px;
   height: min(78vh, 720px);
   min-height: 420px;
-  border-radius: 14px;
   overflow: hidden;
   background: var(--page);
-  box-shadow:
-    0 0 0 1px var(--ring),
-    inset 0 0 60px color-mix(in srgb, var(--accent) 12%, transparent);
-}
-/* Scan lines over the stage, and its corner brackets */
-.body-stage::before,
-.body-stage::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.body-stage::before {
-  background: repeating-linear-gradient(
-    0deg,
-    color-mix(in srgb, var(--accent) 5%, transparent) 0 1px,
-    transparent 1px 4px
-  );
-}
-.body-stage::after {
-  inset: 10px;
-  --bracket: color-mix(in srgb, var(--accent) 55%, transparent);
-  background:
-    linear-gradient(var(--bracket), var(--bracket)) left top / 24px 1px no-repeat,
-    linear-gradient(var(--bracket), var(--bracket)) left top / 1px 24px no-repeat,
-    linear-gradient(var(--bracket), var(--bracket)) right top / 24px 1px no-repeat,
-    linear-gradient(var(--bracket), var(--bracket)) right top / 1px 24px no-repeat,
-    linear-gradient(var(--bracket), var(--bracket)) left bottom / 24px 1px no-repeat,
-    linear-gradient(var(--bracket), var(--bracket)) left bottom / 1px 24px no-repeat,
-    linear-gradient(var(--bracket), var(--bracket)) right bottom / 24px 1px no-repeat,
-    linear-gradient(var(--bracket), var(--bracket)) right bottom / 1px 24px no-repeat;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .body-stage canvas {
   cursor: crosshair;
@@ -994,11 +960,10 @@ td a:hover {
 }
 .body-readout {
   position: absolute;
-  left: 20px;
+  left: 16px;
   bottom: 14px;
   margin: 0;
-  color: var(--accent);
-  text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--ink);
   pointer-events: none;
 }
 .body-readout .body-label {
@@ -1007,55 +972,54 @@ td a:hover {
 .body-tip {
   white-space: nowrap;
   padding: 3px 8px;
-  border-radius: 4px;
   color: var(--ink);
-  background: color-mix(in srgb, var(--page) 80%, transparent);
-  box-shadow: 0 0 0 1px var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--ink);
   transform: translate(10px, -50%);
 }
 .body-side {
   display: grid;
-  gap: 12px;
+  gap: 28px;
 }
 .body-side .card {
   margin: 0;
 }
 .body-page fieldset {
   border: 0;
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 4px 14px;
 }
 .body-page legend {
   color: var(--muted);
   padding: 0;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 .body-page label.body-check {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--ink);
 }
 .body-page .body-check input {
   padding: 0;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--ink);
 }
 .body-page input[type='range'] {
   padding: 0;
-  accent-color: var(--accent);
+  accent-color: var(--ink);
 }
 .body-page select,
 .body-page textarea {
   font: inherit;
-  padding: 9px 11px;
-  border-radius: 8px;
+  padding: 10px 12px;
+  border-radius: 0;
   border: 1px solid var(--axis);
-  background: var(--page);
+  background: var(--surface);
   color: var(--ink);
 }
 .body-page form.stack {
@@ -1069,54 +1033,40 @@ td a:hover {
 }
 .body-panel-head h2 {
   margin: 0;
-  text-transform: none;
 }
 .body-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 2px;
+  gap: 0;
 }
 .body-list button {
   width: 100%;
   text-align: left;
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--ink);
   background: transparent;
   border: 0;
-  border-radius: 6px;
-  padding: 5px 8px;
+  border-bottom: 1px solid var(--grid);
+  padding: 7px 0;
   cursor: pointer;
 }
 .body-list button:hover,
 .body-list button:focus-visible {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  outline: 1px solid var(--accent);
+  background: var(--wash);
+  outline: none;
 }
 .body-structures {
   max-height: 320px;
   overflow-y: auto;
 }
 .body-credits {
-  margin-top: 20px;
+  margin-top: 24px;
 }
 .body-credits p {
   margin: 2px 0;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .body-stage::before {
-    animation: body-scan 6s linear infinite;
-  }
-}
-@keyframes body-scan {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: 0 40px;
-  }
 }
 /* --- end /body --- */
 
@@ -1142,18 +1092,17 @@ p.renfo-warn {
 }
 .renfo-slots li,
 .renfo-flags li {
-  padding: 8px 0;
+  padding: 10px 0;
   border-top: 1px solid var(--grid);
 }
 .renfo-legend {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--ink-2);
 }
 .renfo-swatch {
   display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
+  width: 9px;
+  height: 9px;
   margin: 0 4px 0 8px;
   vertical-align: -1px;
 }
@@ -1173,10 +1122,10 @@ p.renfo-warn {
   background: var(--critical);
 }
 .renfo-session {
-  margin-top: 14px;
+  margin-top: 18px;
 }
 .renfo-progress {
-  margin-top: 14px;
+  margin-top: 18px;
 }
 .renfo-empty .hero {
   margin: 0;
@@ -1197,53 +1146,71 @@ p.renfo-warn {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
   gap: 8px;
-  margin: 12px 0 8px;
+  margin: 14px 0 10px;
 }
 .cafe-quick button.secondary {
   display: grid;
   gap: 2px;
-  min-height: 48px;
+  min-height: 52px;
   text-align: left;
-  text-transform: none;
-  letter-spacing: 0;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.cafe-quick button.secondary:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--ink);
 }
 .cafe-quick small {
   font-weight: 400;
-  color: var(--ink-2);
+  color: var(--muted);
 }
-.cafe-other summary {
+.cafe-other summary,
+.meal-other summary {
   display: flex;
   align-items: center;
   min-height: 44px;
   cursor: pointer;
-  color: var(--accent);
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
 }
 .cafe-other form.stack {
   max-width: none;
 }
-.cafe select {
+.cafe select,
+.meals select {
   font: inherit;
-  padding: 9px 11px;
-  border-radius: 2px;
+  padding: 10px 12px;
+  border-radius: 0;
   border: 1px solid var(--axis);
-  background: var(--page);
+  background: var(--surface);
   color: var(--ink);
 }
-.cafe-list {
+.cafe-list,
+.meal-list {
   list-style: none;
   margin: 8px 0 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  gap: 0;
 }
-.cafe-list li {
+.cafe-list li,
+.meal-list li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 13.5px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--grid);
 }
-.cafe-list button.secondary {
+.cafe-list li {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+.meal-list li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.cafe-list button.secondary,
+.meal-last button.secondary,
+.meal-list button.secondary {
   min-height: 36px;
   padding: 6px 10px;
 }
@@ -1262,64 +1229,29 @@ p.renfo-warn {
   min-height: 48px;
   min-width: 160px;
 }
-.meal-other summary {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  cursor: pointer;
-  color: var(--accent);
-}
-.meals select {
-  font: inherit;
-  padding: 9px 11px;
-  border-radius: 2px;
-  border: 1px solid var(--axis);
-  background: var(--page);
-  color: var(--ink);
-}
 .meal-last {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
-.meal-list {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-}
-.meal-list li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.meal-last button.secondary,
-.meal-list button.secondary {
-  min-height: 36px;
-  padding: 6px 10px;
-}
 /* --- end meals --- */
 /* --- /nutrition: the supplements by moment and the peak weight's levers --- */
 .moments {
   display: grid;
-  gap: 10px;
-  margin: 0 0 10px;
+  gap: 0;
+  margin: 0 0 12px;
 }
 .moments div {
   display: grid;
   grid-template-columns: 9.5em 1fr;
-  gap: 2px 10px;
+  gap: 2px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--grid);
 }
 .moments dt {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-2);
+  font-size: 12.5px;
+  color: var(--muted);
 }
 .moments dd {
   grid-column: 2;
@@ -1330,11 +1262,10 @@ p.renfo-warn {
   margin: 0;
   padding-left: 1.4em;
   display: grid;
-  gap: 12px;
+  gap: 14px;
 }
 .levers li::marker {
-  font-family: var(--mono);
-  color: var(--ink-2);
+  color: var(--muted);
 }
 .lever-head {
   display: flex;
@@ -1346,6 +1277,7 @@ p.renfo-warn {
 .lever-head h3 {
   margin: 0;
   font-size: 14px;
+  font-weight: 500;
 }
 .levers .note {
   margin: 4px 0 0;
@@ -1397,16 +1329,36 @@ p.renfo-warn {
     scroll-padding-bottom: calc(var(--tab-bar) + env(safe-area-inset-bottom));
   }
   .shell {
-    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-      calc(var(--tab-bar) + 24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    padding: max(0px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      calc(var(--tab-bar) + 32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
   .top {
-    margin-bottom: 16px;
-    padding-bottom: 8px;
+    min-height: 52px;
+    margin-bottom: 32px;
+    padding: 8px 0;
   }
   .top nav,
   .top form {
     display: none;
+  }
+  section {
+    margin-top: 48px;
+  }
+  .grid {
+    gap: 28px 20px;
+  }
+  .tile .value {
+    font-size: 34px;
+  }
+  .hero {
+    font-size: 52px;
+  }
+  h1 + .sub {
+    font-size: 17px;
+    margin-bottom: 28px;
+  }
+  h2 {
+    font-size: 24px;
   }
   /* The tab bar: above the 3D view's labels (z-index ≤ 10), the charts' tooltips and the map's
      controls; under MapLibre's fullscreen */
@@ -1418,9 +1370,8 @@ p.renfo-warn {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     min-height: calc(var(--tab-bar) + env(safe-area-inset-bottom));
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    background: var(--surface);
-    border-top: 1px solid var(--ring);
-    box-shadow: 0 -6px 18px var(--page);
+    background: var(--page);
+    border-top: 1px solid var(--line);
   }
   .tabs :is(a, button),
   .sheet :is(a, button) {
@@ -1428,21 +1379,28 @@ p.renfo-warn {
     align-items: center;
     justify-content: center;
     min-width: 0;
-    font:
-      500 13px/1.2 system-ui,
-      -apple-system,
-      'Segoe UI',
-      sans-serif;
+    font: 400 13px/1.2 var(--sans);
+    text-transform: lowercase;
     color: var(--ink-2);
     text-decoration: none;
     background: none;
-    border: 1px solid transparent;
+    border: 0;
     cursor: pointer;
+  }
+  .tabs [data-status='active'] {
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: inset 0 2px 0 var(--ink);
+  }
+  .sheet [data-status='active'] {
+    color: var(--ink);
+    font-weight: 600;
+    background: var(--wash);
   }
   .sheet:popover-open {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 4px;
+    gap: 0;
     position: fixed;
     inset: auto 0 calc(var(--tab-bar) + env(safe-area-inset-bottom));
     width: auto;
@@ -1451,10 +1409,10 @@ p.renfo-warn {
     color: var(--ink);
     background: var(--surface);
     border: 0;
-    border-top: 1px solid var(--ring);
+    border-top: 1px solid var(--ink);
   }
   .sheet::backdrop {
-    background: color-mix(in srgb, var(--page) 60%, transparent);
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
   }
   .sheet a,
   .sheet button {
@@ -1471,19 +1429,19 @@ p.renfo-warn {
   details.table-view {
     overflow-x: auto;
     background:
-      linear-gradient(to right, var(--surface) 40%, transparent) left center / 28px 100% no-repeat
+      linear-gradient(to right, var(--page) 40%, transparent) left center / 28px 100% no-repeat
         local,
-      linear-gradient(to left, var(--surface) 40%, transparent) right center / 28px 100% no-repeat
+      linear-gradient(to left, var(--page) 40%, transparent) right center / 28px 100% no-repeat
         local,
       radial-gradient(
           farthest-side at 0 50%,
-          color-mix(in srgb, var(--accent) 45%, transparent),
+          color-mix(in srgb, var(--ink) 18%, transparent),
           transparent
         )
         left center / 12px 100% no-repeat scroll,
       radial-gradient(
           farthest-side at 100% 50%,
-          color-mix(in srgb, var(--accent) 45%, transparent),
+          color-mix(in srgb, var(--ink) 18%, transparent),
           transparent
         )
         right center / 12px 100% no-repeat scroll;
@@ -1511,8 +1469,6 @@ p.renfo-warn {
   .hud-button,
   .hud-legend,
   .hud-readout,
-  .hud-table th,
-  .hud-table td,
   .hud-kind,
   .hud-gels,
   .race-map-hint,
@@ -1534,7 +1490,7 @@ p.renfo-warn {
     flex-wrap: wrap;
   }
   .hud-fact .value {
-    font-size: 17px;
+    font-size: 21px;
   }
   /* A date stays on one line; the table scrolls instead */
   .table-wrap :is(th, td):first-child {
@@ -1548,7 +1504,7 @@ p.renfo-warn {
   /* The map's buttons under it, not over a small map */
   .race-map-bar {
     position: static;
-    padding: 10px 12px 0;
+    padding: 10px 0 0;
   }
   .race-map-canvas {
     height: min(60vh, 480px);

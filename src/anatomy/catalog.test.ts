@@ -115,8 +115,8 @@ describe('the scene palette', () => {
   it("reads the sheet's variables, trimmed", () => {
     const sheet = (page: string): Record<string, string> => ({
       '--page': page,
-      '--accent': ' #3fe0ff',
-      '--ink': '#e8f7ff ',
+      '--ink': '#0a0a0a ',
+      '--series-1': ' #0f6b67',
       '--good': '#a3e635',
       '--warning-ink': '#fbbf24',
       '--critical': ' #ff5470',
@@ -126,10 +126,10 @@ describe('the scene palette', () => {
     const style = (page: string) => ({
       getPropertyValue: (name: string) => sheet(page)[name] ?? '',
     })
-    expect(readPalette(style(' #03060b'))).toEqual({
-      stage: '#03060b',
-      base: '#3fe0ff',
-      highlight: '#e8f7ff',
+    expect(readPalette(style(' #f5f5f3'))).toEqual({
+      stage: '#f5f5f3',
+      base: '#0a0a0a',
+      highlight: '#0f6b67',
       pain: { low: '#a3e635', mid: '#fbbf24', high: '#ff5470' },
       worked: { primary: '#f9a8d4', secondary: '#a78bfa' },
     })

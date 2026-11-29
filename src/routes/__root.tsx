@@ -13,7 +13,7 @@ import css from '../styles.css?url'
 
 // The browser's and the home screen's colour: the sheet's --page (src/styles.test.ts holds them
 // equal, the manifest's too)
-const THEME = '#03060b'
+const THEME = '#f5f5f3'
 
 // The document shell: the nav (but on the login and first-password pages) and the pages. Added to
 // a phone's home screen it opens standalone as Jarvis (public/manifest.webmanifest), with no
@@ -27,11 +27,19 @@ export const Route = createRootRoute({
       { name: 'theme-color', content: THEME },
       { name: 'mobile-web-app-capable', content: 'yes' },
       { name: 'apple-mobile-web-app-capable', content: 'yes' },
-      { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
+      { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
       { name: 'apple-mobile-web-app-title', content: 'Jarvis' },
       { title: 'Jarvis' },
     ],
     links: [
+      // The two typefaces (styles.css's @font-face), fetched with the sheet rather than after it
+      ...['/fonts/archivo.woff2', '/fonts/newsreader.woff2'].map((href) => ({
+        rel: 'preload',
+        href,
+        as: 'font',
+        type: 'font/woff2',
+        crossOrigin: 'anonymous' as const,
+      })),
       { rel: 'stylesheet', href: css },
       { rel: 'manifest', href: '/manifest.webmanifest' },
       { rel: 'icon', href: '/icon.svg', type: 'image/svg+xml' },

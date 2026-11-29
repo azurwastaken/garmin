@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { RELIEF, SHADING } from './components/race-scene.ts'
 
-// The HUD stays readable: text 4.5:1 and marks 3:1 (WCAG 2) on every surface it sits on, status
+// The sheet stays readable: text 4.5:1 and marks 3:1 (WCAG 2) on every surface it sits on, status
 // hues apart from the series (CIEDE2000), the OAuth pages on the same tokens, and motion only for
 // whoever has not asked to reduce it
 
@@ -111,12 +111,12 @@ const outsideKeyframes = declarations(css).filter(
 )
 
 const TEXTS = ['ink', 'ink-2', 'muted', 'good', 'critical', 'warning-ink', 'accent']
-const SURFACES = ['page', 'page-glow', 'grid-line', 'surface', 'card-top', 'card-glow']
+const SURFACES = ['page', 'surface', 'wash']
 const SERIES = ['series-1', 'series-2', 'series-3', 'series-4']
 const ZONES = ['zone-1', 'zone-2', 'zone-3', 'zone-4', 'zone-5']
 const STATUSES = ['good', 'critical', 'warning-ink']
 
-describe('the HUD palette', () => {
+describe('the palette', () => {
   it('keeps text at 4.5:1 on every surface and on every fill', () => {
     for (const text of TEXTS) {
       for (const surface of SURFACES) {
@@ -132,7 +132,7 @@ describe('the HUD palette', () => {
 
   it('keeps marks and control boundaries at 3:1', () => {
     for (const mark of [...SERIES, ...ZONES, 'ring', 'axis']) {
-      for (const surface of ['surface', 'card-top', 'page']) {
+      for (const surface of ['surface', 'page']) {
         expect(contrast(mark, surface), `--${mark} on --${surface}`).toBeGreaterThanOrEqual(3)
       }
     }
@@ -187,7 +187,7 @@ describe('the HUD palette', () => {
   })
 })
 
-describe('the HUD motion', () => {
+describe('the motion', () => {
   it('moves only under prefers-reduced-motion: no-preference', () => {
     const moving = outsideKeyframes.filter((d) => /^(?:animation|transition)/u.test(d.property))
     expect(moving.length).toBeGreaterThan(0)
@@ -209,7 +209,7 @@ describe('the HUD motion', () => {
   })
 })
 
-describe('the HUD on a phone', () => {
+describe('the sheet on a phone', () => {
   const PHONE = '@media (max-width: 720px)'
   const COARSE = '@media (pointer: coarse)'
   const at = (prelude: string, selector: string, property: string) =>

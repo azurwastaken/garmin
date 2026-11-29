@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Jarvis: a HUD ring and a pulse, on the app's --page; everything inside the maskable safe
-       zone (a 205px radius) -->
-  <rect width="512" height="512" fill="#03060b"/>
-  <circle cx="256" cy="256" r="172" fill="none" stroke="#3fe0ff" stroke-width="16"/>
-  <circle cx="256" cy="256" r="136" fill="none" stroke="#1690ad" stroke-width="8" stroke-dasharray="36 14"/>
-  <polyline points="128,262 196,262 222,214 252,318 284,170 310,262 384,262" fill="none" stroke="#a8f0fb" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Jarvis: a pulse drawn in ink on the app's --page, the square of the pages' titles at its end
+       in the first series' teal; everything inside the maskable safe zone (a 205px radius) -->
+  <rect width="512" height="512" fill="#f5f5f3"/>
+  <polyline points="112,272 184,272 212,216 246,328 282,168 312,272 360,272" fill="none" stroke="#0a0a0a" stroke-width="18" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="4"/>
+  <rect x="372" y="257" width="30" height="30" fill="#0f6b67"/>
 </svg>

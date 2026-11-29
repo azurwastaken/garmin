@@ -155,7 +155,8 @@ export const PAIN_COLOR_VAR = {
   mid: '--warning-ink',
   high: '--critical',
 } as const satisfies Record<PainLevel, `--${string}`>
-// The muscles a strength session works, apart from the pains' hues and the model's cyan
+// The muscles a strength session works, apart from the pains' hues, the model's ink and its teal
+// highlight
 export const WORKED_COLOR_VAR = {
   primary: '--series-2',
   secondary: '--series-3',
@@ -163,7 +164,8 @@ export const WORKED_COLOR_VAR = {
 // Metres: 6 mm at 0, 18 mm at 10
 export const pinRadius = (pain: number) => 0.006 + pain * 0.0012
 
-// The 3D scene's colours, from the sheet's variables (the HUD: a dark stage, the model glows)
+// The 3D scene's colours, from the sheet's variables (the page as the stage, the model drawn in
+// ink, what is pointed at in the first series' teal)
 export interface ScenePalette {
   // The canvas' background
   readonly stage: string
@@ -179,8 +181,8 @@ export const readPalette = (style: Pick<CSSStyleDeclaration, 'getPropertyValue'>
   const read = (name: string) => style.getPropertyValue(name).trim()
   return {
     stage: read('--page'),
-    base: read('--accent'),
-    highlight: read('--ink'),
+    base: read('--ink'),
+    highlight: read('--series-1'),
     pain: {
       low: read(PAIN_COLOR_VAR.low),
       mid: read(PAIN_COLOR_VAR.mid),

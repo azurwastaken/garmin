@@ -11,15 +11,15 @@ export type Center = readonly [lon: number, lat: number]
 // The ground, low to high, and its shading: CSS token and fallback (src/styles.test.ts holds every
 // one at 3:1 under the course's marks, and each fallback to the sheet's value)
 export const RELIEF = [
-  ['--relief-1', '#0a1d2b'],
-  ['--relief-2', '#0e3036'],
-  ['--relief-3', '#1f3d32'],
-  ['--relief-4', '#38432f'],
-  ['--relief-5', '#4a4438'],
+  ['--relief-1', '#f2f1ec'],
+  ['--relief-2', '#e9e6dd'],
+  ['--relief-3', '#e0dcd1'],
+  ['--relief-4', '#d8d3c6'],
+  ['--relief-5', '#d1cbbe'],
 ] as const
 export const SHADING = {
-  shade: ['--relief-shade', '#030a1c'],
-  light: ['--relief-light', '#2a4852'],
+  shade: ['--relief-shade', '#cdc7ba'],
+  light: ['--relief-light', '#ffffff'],
 } as const
 
 // The ground under the course: the aerial photos draped on the relief, or the relief tinted by
