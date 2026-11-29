@@ -26,9 +26,10 @@ import {
   exportActivity,
   exportBody,
   exportDaily,
-  plannedFromCalendar,
+  plannedFromMonths,
   type ActivitySummary,
   type BodyRow,
+  type CalendarMonth,
   type DailyRow,
 } from './connect.ts'
 import { Database, type DatabaseError } from './db.ts'
@@ -77,7 +78,7 @@ type Kind =
   | { readonly kind: 'journal' }
   | { readonly kind: 'caffeine' }
   | { readonly kind: 'meals' }
-  | { readonly kind: 'calendar' }
+  | { readonly kind: 'calendar'; readonly month: string }
   | { readonly kind: 'workout'; readonly id: number }
   | { readonly kind: 'export' }
 
@@ -95,7 +96,8 @@ const classify = (path: string): Kind | null => {
   if (/^journal\/\d{4}\/[^/]+\.json$/u.test(path)) return { kind: 'journal' }
   if (/^caffeine\/\d{4}\/[^/]+\.json$/u.test(path)) return { kind: 'caffeine' }
   if (/^meals\/\d{4}\/[^/]+\.json$/u.test(path)) return { kind: 'meals' }
-  if (/^connect\/calendar\/\d{4}-\d{2}\.json$/u.test(path)) return { kind: 'calendar' }
+  match = /^connect\/calendar\/(\d{4}-\d{2})\.json$/u.exec(path)
+  if (match?.[1] !== undefined) return { kind: 'calendar', month: match[1] }
   match = /^connect\/workouts\/(\d+)\.json$/u.exec(path)
   if (match) return { kind: 'workout', id: Number(match[1]) }
   if (/^export\/.+\.json$/u.test(path)) return { kind: 'export' }
@@ -577,24 +579,20 @@ export class Ingest extends Context.Service<
             const json = yield* readJson(file.path).pipe(Effect.option)
             if (Option.isSome(json)) workouts.set(file.kind.id, json.value)
           }
-          const rows = new Map<number, typeof plannedWorkouts.$inferInsert>()
-          for (const file of files.filter((f) => f.kind?.kind === 'calendar')) {
+          const months: Array<CalendarMonth> = []
+          for (const file of files) {
+            if (file.kind?.kind !== 'calendar') continue
             const json = yield* readJson(file.path).pipe(Effect.option)
-            if (Option.isNone(json)) continue
-            for (const row of plannedFromCalendar(json.value, (id) => workouts.get(id))) {
-              if (row.id !== undefined) rows.set(row.id, row)
-            }
+            if (Option.isSome(json)) months.push({ month: file.kind.month, json: json.value })
           }
+          const rows = plannedFromMonths(months, (id) => workouts.get(id))
           yield* use((db) =>
             db.transaction((tx) => {
               tx.delete(plannedWorkouts).run()
-              if (rows.size > 0)
-                tx.insert(plannedWorkouts)
-                  .values([...rows.values()])
-                  .run()
+              if (rows.length > 0) tx.insert(plannedWorkouts).values(rows).run()
             })
           )
-          planned = rows.size
+          planned = rows.length
           for (const file of changed) {
             if (file.kind?.kind === 'calendar' || file.kind?.kind === 'workout') {
               yield* done(file, null)

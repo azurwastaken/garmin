@@ -826,3 +826,30 @@ export const plannedFromCalendar = (
     ]
   })
 }
+
+// A calendar month's file as the ingest read it: its month (YYYY-MM, from its path) and its JSON
+export interface CalendarMonth {
+  readonly month: string
+  readonly json: unknown
+}
+
+// shortcut: a day's own month wins even when a neighbour's file is newer; upgrade if the sync ever
+// stops covering every month a tool wrote
+const owns = (month: string, day: string, filed: ReadonlySet<string>) =>
+  day.slice(0, 7) === month || !filed.has(day.slice(0, 7))
+
+// The calendar's scheduled workouts from its month files. Garmin answers a month with its grid, the
+// weeks around it too: a day's entries come from its own month's file (what a refresh of that month
+// fetched), from a neighbour's only when its month has no file
+export const plannedFromMonths = (
+  months: ReadonlyArray<CalendarMonth>,
+  workout: (id: number) => unknown
+): Array<PlannedWorkout & { readonly id: number }> => {
+  const filed = new Set(months.map((file) => file.month))
+  const rows = months.flatMap(({ month, json }) =>
+    plannedFromCalendar(json, workout).flatMap((row) =>
+      row.id !== undefined && owns(month, row.day, filed) ? [{ ...row, id: row.id }] : []
+    )
+  )
+  return [...new Map(rows.map((row) => [row.id, row])).values()]
+}
