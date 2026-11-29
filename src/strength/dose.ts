@@ -14,3 +14,7 @@ export const doseLabel = (exercise: {
   ]
     .filter((part) => part !== null)
     .join(' · ')
+
+// An exercise's id in the logbook: its home variant's is its own (a backpack is not dumbbells)
+export const runId = (exercise: { readonly id: string; readonly instead_of: string | null }) =>
+  exercise.instead_of === null ? exercise.id : `${exercise.id}_maison`

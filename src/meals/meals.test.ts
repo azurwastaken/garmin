@@ -12,6 +12,7 @@ import { addDays } from '../days.ts'
 import { Ingest, Storage } from '../ingest.ts'
 import { Nutrition } from '../nutrition/nutrition.ts'
 import { Stats } from '../stats.ts'
+import { Logbook } from '../strength/logbook.ts'
 import { Strength } from '../strength/strength.ts'
 
 import { mealPath } from './meal.ts'
@@ -21,6 +22,7 @@ const TestLayer = testLayer(
   Meals.layer.pipe(
     Layer.provideMerge(Stats.layer),
     Layer.provideMerge(Strength.layer),
+    Layer.provideMerge(Logbook.layer),
     Layer.provideMerge(Nutrition.layer),
     Layer.provideMerge(Anatomy.layer),
     Layer.provideMerge(Storage)

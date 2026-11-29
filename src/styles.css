@@ -1131,6 +1131,226 @@ p.renfo-warn {
   margin: 0;
   color: var(--muted);
 }
+/* A link that starts something, drawn as the filled button */
+a.cta {
+  display: inline-block;
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 11px 16px;
+  margin: 4px 0 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+a.cta:hover {
+  background: var(--ink-2);
+}
+a.cta:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+button.small {
+  padding: 6px 10px;
+  font-size: 12.5px;
+}
+/* A button that reads as a link (a quiet action under the page) */
+button.link {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+textarea {
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: 0;
+  border: 1px solid var(--axis);
+  background: var(--surface);
+  color: var(--ink);
+  resize: vertical;
+}
+textarea:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.renfo-home .cta {
+  margin-top: 12px;
+}
+.renfo-home-list,
+.renfo-log {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  font-size: 13.5px;
+}
+.renfo-home-list li {
+  padding: 6px 0;
+  border-top: 1px solid var(--grid);
+}
+.renfo-log > li {
+  padding: 12px 0;
+  border-top: 1px solid var(--grid);
+}
+.renfo-log ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+/* The session player (components/session-player.tsx): one column, the clock in the serif */
+.seance-page .player {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.player h1 {
+  margin-bottom: 8px;
+}
+.player-block {
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 24px 0 6px;
+}
+.player-name {
+  font-size: clamp(32px, 7vw, 46px);
+}
+.player-target {
+  font-family: var(--serif);
+  font-size: 22px;
+  color: var(--ink-2);
+  margin: 0 0 12px;
+}
+.player-clock {
+  font-family: var(--serif);
+  font-size: clamp(72px, 22vw, 128px);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums lining-nums;
+  margin: 8px 0 18px;
+}
+.player-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.player-progress {
+  flex: 1 0 100%;
+  height: 3px;
+  background: var(--grid);
+}
+.player-progress i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+.player-tools {
+  display: flex;
+  gap: 16px;
+  margin-left: auto;
+  font-size: 13px;
+}
+.player-plan {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.player-plan li {
+  padding: 12px 0;
+  border-top: 1px solid var(--grid);
+}
+.player-start {
+  margin: 12px 0 28px;
+  min-width: 200px;
+}
+.player-inputs {
+  display: grid;
+  gap: 14px;
+  margin: 18px 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--ink);
+}
+.player-actions {
+  margin: 18px 0 8px;
+}
+.player-actions button.primary {
+  min-width: 160px;
+}
+.player-next {
+  margin-top: 28px;
+}
+.player-more {
+  margin-top: 18px;
+  font-size: 13.5px;
+}
+.player-totals {
+  margin: 18px 0 24px;
+}
+.player label {
+  margin: 0 0 14px;
+}
+.stepper {
+  display: grid;
+  gap: 6px;
+}
+.stepper-label {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.stepper-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stepper-row input {
+  width: 96px;
+  text-align: center;
+  font-family: var(--serif);
+  font-size: 24px;
+  padding: 6px 8px;
+}
+.stepper-row button.secondary {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  font-size: 22px;
+}
+.stepper-unit {
+  color: var(--muted);
+  font-size: 13px;
+  min-width: 28px;
+}
+.effort {
+  display: flex;
+  gap: 0;
+}
+.effort button.secondary {
+  flex: 1;
+}
+.effort button.secondary + button.secondary {
+  margin-left: -1px;
+}
+.effort button[aria-pressed='true'],
+.effort button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--accent-ink);
+}
+.machine summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.machine label {
+  margin-top: 10px;
+}
 /* --- Café (components/caffeine.tsx, routes/cafe.tsx): on the shared tokens --- */
 .cafe-head {
   display: flex;
@@ -1545,6 +1765,7 @@ p.renfo-warn {
   .hud-button,
   button.primary,
   button.secondary,
+  a.cta,
   .body-list button,
   .cafe-list button.secondary,
   .meal-list button.secondary,

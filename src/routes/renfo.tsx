@@ -1,5 +1,5 @@
-import { CatchBoundary, ClientOnly, createFileRoute, Link } from '@tanstack/react-router'
-import { lazy, Suspense, useMemo } from 'react'
+import { CatchBoundary, ClientOnly, createFileRoute, Link, useRouter } from '@tanstack/react-router'
+import { lazy, Suspense, useMemo, useState } from 'react'
 
 import { type Catalog, isShown, type Layer } from '#src/anatomy/catalog.ts'
 import { api } from '#src/api/client.ts'
@@ -7,17 +7,25 @@ import { LineChart, StackedColumns, shortDay } from '#src/components/charts.tsx'
 import { dayLabel, fmt, longDay } from '#src/components/format.ts'
 import { useCatalog } from '#src/components/use-catalog.ts'
 import { heatOf } from '#src/journal/history.ts'
-import { doseLabel } from '#src/strength/dose.ts'
+import { doseLabel, runId } from '#src/strength/dose.ts'
 import type { Progression } from '#src/strength/history.ts'
+import { EQUIPMENT_LABEL, kgLabel, type LoadAdvice } from '#src/strength/loads.ts'
 import type { PainFlag } from '#src/strength/pain.ts'
 import type { SessionPlan, Variant } from '#src/strength/program.ts'
-import type { NextSession, StrengthView, WeekProposal } from '#src/strength/strength.ts'
+import type {
+  HomeSessionView,
+  LoggedView,
+  NextSession,
+  StrengthView,
+  WeekProposal,
+} from '#src/strength/strength.ts'
 
-// Strength training for a runner: the next session and how to start it on the watch, the week
-// placed around the runs, the pain rule against the journal's pains, the muscles the week works on
-// the body map, the sessions done and each exercise's progression, the programme of the phase.
-// The programme is data/strength/program.json (the MCP's set_strength_program); schedule_strength
-// pushes the week to the watch.
+// Strength training for a runner: the next session, to follow here set after set (the session
+// player, /renfo/seance) or on the watch; the week placed around the runs, the pain rule against
+// the journal's pains, the muscles the week works on the body map, the home sessions with a chair,
+// the sessions done (the logbook and the watch) and each exercise's progression, the programme of
+// the phase with each exercise's next load. The programme is data/strength/program.json (the
+// MCP's set_strength_program); schedule_strength pushes the week to the watch.
 export const Route = createFileRoute('/renfo')({
   // ?variant=maison: the home variants; the gym by default
   validateSearch: (search: Record<string, unknown>): { variant?: 'maison' } =>
@@ -39,7 +47,7 @@ const muscles = (ids: ReadonlyArray<string>, labels: Readonly<Record<string, str
   [...new Set(ids.map((id) => sideless(labels[id] ?? id)))].join(', ')
 
 const WATCH_HOW =
-  'Sur la montre : activité Renfo (Musculation), puis Entraînements et la séance du jour ; une séance au calendrier est aussi proposée à l’ouverture de l’activité ce jour-là. La montre compte les répétitions, corrige-les après chaque série.'
+  'Ici : « Commencer » guide la séance série après série et note répétitions et charges. Sur la montre : activité Renfo (Musculation), puis Entraînements et la séance du jour ; la montre compte les répétitions, corrige-les après chaque série.'
 
 function Renfo() {
   const view = Route.useLoaderData()
@@ -72,7 +80,7 @@ function Renfo() {
         </nav>
       </div>
       <div className="grid cols-3">
-        <NextCard next={view.next} empty={view.history.total === 0} />
+        <NextCard next={view.next} empty={view.history.total === 0} variant={variant} />
         <WeekCard
           title="Cette semaine"
           proposal={view.weeks[0]}
@@ -87,15 +95,49 @@ function Renfo() {
         />
       </div>
       <PainSection view={view} />
+      <HomeSection sessions={view.home} />
       <BodySection view={view} />
       <HistorySection view={view} />
-      <ProgramSection plans={view.plans} labels={view.labels} saved={view.saved} />
+      <ProgramSection
+        plans={view.plans}
+        labels={view.labels}
+        saved={view.saved}
+        loads={view.loads}
+        variant={variant}
+      />
       <Evidence />
     </main>
   )
 }
 
-function NextCard({ next, empty }: { readonly next: NextSession | null; readonly empty: boolean }) {
+// The player's link for a programme session or a home one
+function Start({
+  source,
+  id,
+  variant,
+  label = '▶ Commencer',
+}: {
+  readonly source: 'program' | 'home'
+  readonly id: string
+  readonly variant: Variant
+  readonly label?: string
+}) {
+  return (
+    <Link to="/renfo/seance" search={{ source, id, variant }} className="cta">
+      {label}
+    </Link>
+  )
+}
+
+function NextCard({
+  next,
+  empty,
+  variant,
+}: {
+  readonly next: NextSession | null
+  readonly empty: boolean
+  readonly variant: Variant
+}) {
   return (
     <div className="card">
       <h2>Prochaine séance</h2>
@@ -108,6 +150,14 @@ function NextCard({ next, empty }: { readonly next: NextSession | null; readonly
             <br />
             {next.title}
           </p>
+          {next.session === null ? null : (
+            <Start
+              source="program"
+              id={next.session}
+              variant={variant}
+              label="▶ Commencer la séance"
+            />
+          )}
           <p className="note">
             {next.from === 'calendar'
               ? 'Au calendrier Garmin : la montre l’a à sa prochaine synchronisation.'
@@ -257,6 +307,124 @@ function PainSection({ view }: { readonly view: StrengthView }) {
   )
 }
 
+function HomeSection({ sessions }: { readonly sessions: ReadonlyArray<HomeSessionView> }) {
+  return (
+    <section>
+      <h2>À la maison, sans matériel</h2>
+      <p className="sub">
+        Des séances complètes avec une chaise pour seul accessoire : échauffement, séries guidées,
+        étirements. Les répétitions vont au carnet, comme à la salle.
+      </p>
+      <div className="grid cols-2">
+        {sessions.map((session) => (
+          <div className="card renfo-home" key={session.id}>
+            <h2>
+              {session.name}{' '}
+              <span className="muted">
+                · {fmt(session.minutes)} min
+                {session.format === 'circuit' ? ` · circuit, ${session.rounds} tours` : ''}
+              </span>
+            </h2>
+            <p className="note">{session.focus}</p>
+            {session.exercises.length === 0 ? (
+              <p className="note muted">{session.drills} postures guidées, chronométrées.</p>
+            ) : (
+              <ul className="renfo-home-list">
+                {session.exercises.map((exercise) => (
+                  <li key={exercise.id}>
+                    {exercise.name} <span className="muted">· {exercise.dose}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {session.flags.length > 0 ? (
+              <p className="renfo-warn">
+                Règle des 3/10 : {session.flags.map((flag) => flag.exercise).join(', ')} à régresser
+                (le détail s’affiche pendant la séance).
+              </p>
+            ) : null}
+            <Start source="home" id={session.id} variant="maison" />
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function Logbook({ logged }: { readonly logged: ReadonlyArray<LoggedView> }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const remove = (time: string) => {
+    if (!window.confirm('Supprimer cette séance du carnet ?')) return
+    setBusy(time)
+    setError(null)
+    api.web
+      .strengthDelete({ time })
+      .then(() => router.invalidate())
+      .catch(() => setError('La séance n’a pas été supprimée, réessaie.'))
+      .finally(() => setBusy(null))
+  }
+  return (
+    <div className="card">
+      <h2>Carnet</h2>
+      <p className="note">Les séances suivies ici, série par série.</p>
+      <ul className="renfo-log">
+        {logged.map((session) => (
+          <li key={session.time}>
+            <div className="row">
+              <strong>
+                {dayLabel(session.day)} · {session.title}
+              </strong>
+              <span className="muted">
+                {fmt(session.minutes)} min
+                {session.volume_kg > 0 ? ` · ${fmt(session.volume_kg)} kg soulevés` : ''}
+              </span>
+              <button
+                type="button"
+                className="secondary small"
+                onClick={() => remove(session.time)}
+                disabled={busy === session.time}
+                aria-label={`Supprimer la séance du ${dayLabel(session.day)}`}
+              >
+                Supprimer
+              </button>
+            </div>
+            <ul className="note">
+              {session.exercises.map((exercise, index) => (
+                // A fixed list: an exercise may come back later in the session
+                <li key={index}>
+                  {exercise.name} : {exercise.summary}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      {error === null ? null : <p className="error">{error}</p>}
+    </div>
+  )
+}
+
+// The next load in words: "22,5 kg par main · haltères", the body weight, a test set
+const adviceLabel = (advice: LoadAdvice) =>
+  advice.kg === null
+    ? advice.step_kg === null
+      ? EQUIPMENT_LABEL[advice.equipment]
+      : `à tester · ${EQUIPMENT_LABEL[advice.equipment]}`
+    : `${kgLabel(advice.kg)}${advice.per_hand ? ' par main' : ''} · ${EQUIPMENT_LABEL[advice.equipment]}`
+
+function AdviceCell({ advice }: { readonly advice: LoadAdvice | undefined }) {
+  if (advice === undefined) return '–'
+  return (
+    <>
+      <strong>{adviceLabel(advice)}</strong>
+      <br />
+      <span className="note muted">{advice.why}</span>
+    </>
+  )
+}
+
 const SCENE_LAYERS: ReadonlySet<Layer> = new Set(['muscle', 'tendon', 'ligament', 'bone'])
 
 function BodySection({ view }: { readonly view: StrengthView }) {
@@ -361,7 +529,7 @@ const measureOf = (progression: Progression) => {
 
 function HistorySection({ view }: { readonly view: StrengthView }) {
   const { history } = view
-  if (history.total === 0) {
+  if (history.total === 0 && view.logged.length === 0) {
     return (
       <section>
         <h2>Historique</h2>
@@ -374,8 +542,8 @@ function HistorySection({ view }: { readonly view: StrengthView }) {
             {view.next === null
               ? 'Rien de prévu pour l’instant.'
               : `Prochaine : ${longDay(view.next.day)}, ${view.next.title}.`}{' '}
-            {WATCH_HOW} Chaque séance enregistrée arrive ici à la synchronisation (séries,
-            répétitions, charges), avec la progression de chaque exercice.
+            {WATCH_HOW} Chaque séance arrive ici (séries, répétitions, charges), avec la progression
+            de chaque exercice et la charge conseillée pour la suivante.
           </p>
         </div>
       </section>
@@ -448,6 +616,11 @@ function HistorySection({ view }: { readonly view: StrengthView }) {
           </div>
         )}
       </div>
+      {view.logged.length === 0 ? null : (
+        <div className="renfo-progress">
+          <Logbook logged={view.logged} />
+        </div>
+      )}
       {history.progressions.length === 0 ? null : (
         <div className="grid cols-2 renfo-progress">
           {history.progressions.map((progression) => {
@@ -479,10 +652,14 @@ function ProgramSection({
   plans,
   labels,
   saved,
+  loads,
+  variant,
 }: {
   readonly plans: ReadonlyArray<SessionPlan>
   readonly labels: Readonly<Record<string, string>>
   readonly saved: boolean
+  readonly loads: Readonly<Record<string, LoadAdvice>>
+  readonly variant: Variant
 }) {
   return (
     <section>
@@ -499,6 +676,7 @@ function ProgramSection({
             Séance {plan.session.id} · {plan.session.name}
           </h2>
           <p className="note">{plan.session.focus}</p>
+          <Start source="program" id={plan.session.id} variant={variant} />
           <div className="table-wrap">
             <table>
               <thead>
@@ -506,6 +684,7 @@ function ProgramSection({
                   <th scope="col">Exercice</th>
                   <th scope="col">Dose</th>
                   <th scope="col">Charge</th>
+                  <th scope="col">Charge conseillée</th>
                   <th scope="col">Muscles</th>
                   <th scope="col">Sur la montre</th>
                 </tr>
@@ -520,6 +699,9 @@ function ProgramSection({
                     </td>
                     <td>{doseLabel(exercise)}</td>
                     <td>{exercise.load}</td>
+                    <td>
+                      <AdviceCell advice={loads[runId(exercise)]} />
+                    </td>
                     <td>
                       {muscles(exercise.primary, labels)}
                       <br />

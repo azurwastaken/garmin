@@ -2,6 +2,7 @@ import { Schema } from 'effect'
 
 import { EXERCISES } from '../garmin/workout-builder.ts'
 
+import { EQUIPMENT, type Equipment, equipmentOf } from './loads.ts'
 import { MODEL_MUSCLES_AND_TENDONS } from './structures.ts'
 
 // The strength programme agreed with the coach, without I/O: data/strength/program.json (the
@@ -94,6 +95,18 @@ const ExerciseJson = Schema.Struct({
   ),
   per_side: Schema.Boolean.annotate({ description: 'Each set once per leg or side' }),
   rest_s: IntBetween(0, 600),
+  equipment: Schema.optionalKey(
+    Schema.Literals(EQUIPMENT).annotate({
+      description:
+        "What the load is on, when the load cue does not name it (haltère, barre, machine, poulie, sac à dos, élastique, poids du corps): the session player's load steps and advice",
+    })
+  ),
+  start_bw: Schema.optionalKey(
+    Schema.Finite.check(Schema.isBetween({ minimum: 0.01, maximum: 2 })).annotate({
+      description:
+        "The first session's load as a share of the body weight (each hand's for dumbbells), when the load cue gives no kg",
+    })
+  ),
   primary: Schema.Array(StructureIdJson).check(Schema.isMinLength(1)),
   secondary: Schema.Array(StructureIdJson),
   // Only in these phases (pogo hops once the knee is quiet); every phase without it
@@ -176,7 +189,7 @@ type Bilateral = {
 
 // A muscle or tendon of both legs (or both sides of the trunk): its two ids, the name checked by
 // the type (the right one by the schema, the model being symmetric)
-const both = (...names: ReadonlyArray<Bilateral>): Array<StructureId> =>
+export const both = (...names: ReadonlyArray<Bilateral>): Array<StructureId> =>
   names.flatMap((name): Array<StructureId> => [`${name}_l`, `${name}_r` as StructureId])
 
 const QUADS = both('vastus_medialis', 'vastus_lateralis', 'vastus_intermedius', 'rectus_femoris')
@@ -288,6 +301,7 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       },
       per_side: true,
       rest_s: 120,
+      start_bw: 0.1,
       primary: [...QUADS, ...both('gluteus_maximus')],
       secondary: both(
         'adductor_magnus',
@@ -346,6 +360,8 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       },
       per_side: false,
       rest_s: 120,
+      equipment: 'barbell',
+      start_bw: 0.5,
       primary: [...HAMSTRINGS, ...both('gluteus_maximus')],
       secondary: both(
         'adductor_magnus',
@@ -391,6 +407,7 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       },
       per_side: false,
       rest_s: 90,
+      start_bw: 0.4,
       primary: [...both('soleus'), ...both('calcaneal_tendon')],
       secondary: [...GASTROCNEMIUS, ...both('tibialis_posterior')],
       cue: 'Genoux à 90°, montée et descente en 3 s, amplitude complète.',
@@ -491,6 +508,7 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       dose: { sets: 3, reps: 10, tempo: '1-2-1', load: 'Poulie ou élastique moyen' },
       per_side: true,
       rest_s: 45,
+      start_bw: 0.08,
       primary: [...OBLIQUES, ...both('transversus_abdominis')],
       secondary: both('rectus_abdominis', 'quadratus_lumborum'),
       cue: 'Bras tendus devant la poitrine, 2 s, sans laisser le tronc tourner vers la poulie.',
@@ -545,6 +563,9 @@ export interface Prescribed {
   readonly tempo: string | null
   readonly load: string
   readonly rest_s: number
+  // What the load is on (see loads.ts), and the first load as a share of the body weight
+  readonly equipment: Equipment
+  readonly start_bw: number | null
   readonly cue: string
   readonly regression: string
   readonly primary: ReadonlyArray<string>
@@ -565,18 +586,26 @@ const doseFor = (exercise: Exercise, phase: Phase): Dose =>
 const prescribe = (exercise: Exercise, phase: Phase, variant: Variant): Prescribed => {
   const dose = doseFor(exercise, phase)
   const home = variant === 'maison' ? exercise.maison : null
+  const load = home?.load ?? dose.load
+  const garminKey = home?.garmin ?? exercise.garmin
   return {
     id: exercise.id,
     name: home?.name ?? exercise.name,
-    garmin: home?.garmin ?? exercise.garmin,
+    garmin: garminKey,
     instead_of: home === null ? null : exercise.name,
     sets: Math.max(1, Math.round(dose.sets * phase.volume)),
     reps: dose.reps ?? null,
     seconds: dose.seconds ?? null,
     per_side: exercise.per_side,
     tempo: dose.tempo ?? null,
-    load: home?.load ?? dose.load,
+    load,
     rest_s: exercise.rest_s,
+    equipment: equipmentOf({
+      equipment: home === null ? exercise.equipment : null,
+      load,
+      garmin: garminKey,
+    }),
+    start_bw: home === null ? (exercise.start_bw ?? null) : null,
     cue: exercise.cue,
     regression: exercise.regression,
     primary: exercise.primary,

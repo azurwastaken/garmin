@@ -12,6 +12,8 @@ import {
 import type { DrinkKind, Instant } from './caffeine/intake.ts'
 import type { NoteBody } from './journal/note.ts'
 import type { MealKind } from './meals/meal.ts'
+import type { Effort, Equipment } from './strength/loads.ts'
+import type { LogSource } from './strength/log.ts'
 
 // The schema; `pnpm db:generate <name>` writes its next migration into drizzle/. Every row is
 // rebuilt from the raw files of data/ (see ingest.ts), so a column can always be added and filled
@@ -162,6 +164,45 @@ export const strengthSets = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.activity_id, table.idx] }),
     index('strength_sets_exercise').on(table.category, table.exercise_name),
+  ]
+)
+
+// The sets of the sessions done in the web app's session player, one file per session in
+// data/strength/log/ (see strength/log.ts); rebuilt whenever one of them changes or goes
+export const strengthLog = sqliteTable(
+  'strength_log',
+  {
+    // The instant the session started, its key
+    session_time: text().$type<Instant>().notNull(),
+    idx: integer().notNull(),
+    // Its day in Paris
+    day: text().notNull(),
+    finished: text().notNull(),
+    // program (the programme's session A, B…) or home (a home session: chaise-jambes…)
+    source: text().$type<LogSource>().notNull(),
+    session: text().notNull(),
+    title: text().notNull(),
+    // The exercise's id (the programme's or the home session's) and its French name
+    exercise: text().notNull(),
+    name: text().notNull(),
+    set_no: integer().notNull(),
+    // left, right or null
+    side: text().$type<'left' | 'right'>(),
+    reps: integer(),
+    // Each hand's for dumbbells
+    weight_kg: real(),
+    seconds: integer(),
+    // easy (3 reps or more left), right (1-2), hard (none)
+    effort: text().$type<Effort>(),
+    target_reps: integer(),
+    target_seconds: integer(),
+    target_kg: real(),
+    equipment: text().$type<Equipment>().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.session_time, table.idx] }),
+    index('strength_log_day').on(table.day),
+    index('strength_log_exercise').on(table.exercise),
   ]
 )
 

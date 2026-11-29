@@ -10,12 +10,14 @@ import { Ingest, Storage } from './ingest.ts'
 import { Nutrition } from './nutrition/nutrition.ts'
 import { DEFAULT_PLAN } from './nutrition/plan.ts'
 import { minutesOf, sleepAverages, Stats, withClock, type SleepNight } from './stats.ts'
+import { Logbook } from './strength/logbook.ts'
 import { DEFAULT_PROGRAM, phaseOn } from './strength/program.ts'
 import { Strength } from './strength/strength.ts'
 
 const TestLayer = testLayer(
   Stats.layer.pipe(
     Layer.provideMerge(Strength.layer),
+    Layer.provideMerge(Logbook.layer),
     Layer.provideMerge(Nutrition.layer),
     Layer.provideMerge(Anatomy.layer),
     Layer.provideMerge(Storage)

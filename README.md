@@ -213,9 +213,12 @@ token: `--header "Authorization: Bearer <password>"`.
   halving the sets, Mont-Blanc's eccentric work), each exercise's doses (sets, reps or seconds,
   tempo, load cue), its Garmin catalog key (exact, or the closest one, the real exercise named in
   the step's note), its muscles as the anatomy model's structures (checked against the model),
-  its regression and a home variant. Without the file, the runner's programme of 2026-11-24.
+  its regression and a home variant, and optionally what the load is on and the first load as a
+  share of the body weight. Without the file, the runner's programme of 2026-11-24.
 - `strength_history`: the sessions per week against the target, each exercise's progression
-  (top load, Epley's estimated 1RM, volume, seconds held), the last session's sets.
+  (top load, Epley's estimated 1RM, volume, seconds held), the last session's sets, and the
+  logbook's last sessions: the watch's sets and the ones typed in the web app's session player,
+  the player's winning on the same day.
 - `schedule_strength`: a week's sessions placed around its runs (never the day before a quality
   session or a long run, best right after the quality session, 48 h apart), the pain rule (a
   structure pinned at 3/10 or more in 14 days regresses the exercise that loads it), then pushed
@@ -370,6 +373,8 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `races/<slug>.gpx`, `.json`, `.plan.json`  | a race's course, its facts, its plan (read on each request, not in SQL)        | `add_race`   |
 | `nutrition/plan.json`                      | the nutrition plan (read on each request, not in SQL)                          | the MCP      |
 | `strength/program.json`                    | the strength programme (read on each request, not in SQL)                      | the MCP      |
+| `strength/log/YYYY/<instant>.json`         | one session followed in the session player: each set's reps, kg, seconds, feel | the web app  |
+| `strength/machines.json`                   | each machine's settings (seat, pin) and load step (not in SQL)                 | the web app  |
 | `nutrition/supplements.json`               | the supplements taken (read on each request, not in SQL)                       | the MCP      |
 | `terrain/<area>/{z}/{x}/{y}.png`           | local elevation tiles (terrarium) and their `tiles.json`, served at `/terrain` | by hand      |
 | `export/<zip>/…`                           | the export's wellness JSON files, as extracted                                 | export       |
@@ -399,6 +404,9 @@ Tables and views:
   `WITHOUT ROWID`.
 - `strength_sets`: a strength session's active sets in order: the exercise as Garmin's catalog
   keys, reps, weight, duration; Garmin Connect's (as corrected there) over the FIT file's.
+- `strength_log`: the sets of the sessions followed in the web app's session player, one file a
+  session in `data/strength/log/`: the exercise, the set and side, reps, kg (each hand's for
+  dumbbells), seconds, how it felt (easy, right, hard), and what was advised.
 - `daily`: one row per day.
   - Recovery: sleep (times, stages, score), overnight HRV and its status, resting HR, body
     battery.
@@ -458,8 +466,11 @@ src/
                         without I/O; nutrition.ts (the files, the view)
   strength/             the strength programme (program.ts), the week's placement (schedule.ts),
                         the sets from Connect and FIT (sets.ts), the history (history.ts), the
-                        pain rule (pain.ts), a session as a workout (workout.ts), all without I/O;
-                        strength.ts (the programme's file, the week, the page's view)
+                        pain rule (pain.ts), a session as a workout (workout.ts), the next loads
+                        (loads.ts), the home sessions with a chair (home.ts), a session as the
+                        player's steps (steps.ts), the logbook's files and rows (log.ts), all
+                        without I/O; strength.ts (the programme's file, the week, the page's view,
+                        the player's session), logbook.ts (the logbook's and machines' files)
   anatomy/              the body map's model: its catalog, search and checks (catalog.ts), the
                         files in DATA_DIR/anatomy served read-only (anatomy.ts)
   routes/               TanStack Start pages and endpoints
@@ -511,14 +522,27 @@ src/
     `/anatomy/structures.json`; without it the page says so. Its credits (CC BY-SA) are on the
     page.
 - `/renfo`: strength training, at the gym or at home.
-  - The next session and how to start it on the watch; this week's and next week's sessions placed
+  - The next session, to follow here or on the watch; this week's and next week's sessions placed
     around the runs, the days set aside and why.
+  - `/renfo/seance`, the session player, as a coach app runs a session: a warm-up, then set after
+    set the target (reps or a timed hold, tempo) and the load to put on, the reps and kg typed with
+    − and +, how it felt (easy, right, hard), the rest counted down with three beeps and the next
+    set under it; per side, left then right. The load moves set by set with the last one, the
+    screen stays on, a reload resumes the session; the end goes to the logbook, with a note.
+  - The next load of each exercise, by double progression: every set at the reps without a hard
+    one, one step up (a bar's 2.5 kg, a dumbbell's 2, a machine's 5 or its own step); a set two
+    reps short, one step down; else the same. New reps are carried by the estimated 1RM and the
+    cue's reps in reserve; a first time starts from the cue's kg, else a share of the body weight,
+    else a test set. The pain rule holds a step up. Each machine keeps its settings (seat, pin).
+  - At home, with nothing but a chair: legs (the tendon-friendly session A, a wall sit for the
+    knee), hips and core, a 20-minute circuit, upper body, and a quarter of an hour of mobility,
+    each guided the same way and logged.
   - The 3/10 rule: the exercises that load a structure pinned at 3/10 or more in 14 days, and
     their regressions.
   - What the week works on the 3D model (primary and secondary muscles), the pains over it.
-  - Sessions per week against 2, each exercise's progression, the last session; without any, how
-    to start.
-  - The programme's sessions with the phase's doses, tempo, load and muscles.
+  - Sessions per week against 2, each exercise's progression, the last session and the logbook
+    (each session deletable); without any, how to start.
+  - The programme's sessions with the phase's doses, tempo, load, next load and muscles.
 - `/nutrition`: weight and nutrition, over 90 days or a year.
   - Today's target: the day's type (rest, easy, quality, long) from the planned or done session,
     its kcal, the protein, carbs per hour during a long run.

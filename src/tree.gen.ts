@@ -40,6 +40,7 @@ import { Route as OauthTokenRouteImport } from './routes/oauth/token.ts'
 import { Route as OrthoSplatRouteImport } from './routes/ortho.$.ts'
 import { Route as RacesIndexRouteImport } from './routes/races.index.tsx'
 import { Route as RacesSlugRouteImport } from './routes/races.$slug.tsx'
+import { Route as RenfoSeanceRouteImport } from './routes/renfo_.seance.tsx'
 import { Route as RpcSplatRouteImport } from './routes/rpc.$.ts'
 import { Route as TerrainSplatRouteImport } from './routes/terrain.$.ts'
 import { Route as WithingsCallbackRouteImport } from './routes/withings/callback.ts'
@@ -200,6 +201,11 @@ const RacesSlugRoute = RacesSlugRouteImport.update({
   path: '/races/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RenfoSeanceRoute = RenfoSeanceRouteImport.update({
+  id: '/renfo_/seance',
+  path: '/renfo/seance',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RpcSplatRoute = RpcSplatRouteImport.update({
   id: '/rpc/$',
   path: '/rpc/$',
@@ -251,6 +257,7 @@ export interface FileRoutesByFullPath {
   '/oauth/token': typeof OauthTokenRoute
   '/ortho/$': typeof OrthoSplatRoute
   '/races/$slug': typeof RacesSlugRoute
+  '/renfo/seance': typeof RenfoSeanceRoute
   '/rpc/$': typeof RpcSplatRoute
   '/terrain/$': typeof TerrainSplatRoute
   '/withings/callback': typeof WithingsCallbackRoute
@@ -288,6 +295,7 @@ export interface FileRoutesByTo {
   '/oauth/token': typeof OauthTokenRoute
   '/ortho/$': typeof OrthoSplatRoute
   '/races/$slug': typeof RacesSlugRoute
+  '/renfo/seance': typeof RenfoSeanceRoute
   '/rpc/$': typeof RpcSplatRoute
   '/terrain/$': typeof TerrainSplatRoute
   '/withings/callback': typeof WithingsCallbackRoute
@@ -326,6 +334,7 @@ export interface FileRoutesById {
   '/oauth/token': typeof OauthTokenRoute
   '/ortho/$': typeof OrthoSplatRoute
   '/races/$slug': typeof RacesSlugRoute
+  '/renfo_/seance': typeof RenfoSeanceRoute
   '/rpc/$': typeof RpcSplatRoute
   '/terrain/$': typeof TerrainSplatRoute
   '/withings/callback': typeof WithingsCallbackRoute
@@ -365,6 +374,7 @@ export interface FileRouteTypes {
     | '/oauth/token'
     | '/ortho/$'
     | '/races/$slug'
+    | '/renfo/seance'
     | '/rpc/$'
     | '/terrain/$'
     | '/withings/callback'
@@ -402,6 +412,7 @@ export interface FileRouteTypes {
     | '/oauth/token'
     | '/ortho/$'
     | '/races/$slug'
+    | '/renfo/seance'
     | '/rpc/$'
     | '/terrain/$'
     | '/withings/callback'
@@ -439,6 +450,7 @@ export interface FileRouteTypes {
     | '/oauth/token'
     | '/ortho/$'
     | '/races/$slug'
+    | '/renfo_/seance'
     | '/rpc/$'
     | '/terrain/$'
     | '/withings/callback'
@@ -477,6 +489,7 @@ export interface RootRouteChildren {
   OauthTokenRoute: typeof OauthTokenRoute
   OrthoSplatRoute: typeof OrthoSplatRoute
   RacesSlugRoute: typeof RacesSlugRoute
+  RenfoSeanceRoute: typeof RenfoSeanceRoute
   RpcSplatRoute: typeof RpcSplatRoute
   TerrainSplatRoute: typeof TerrainSplatRoute
   WithingsCallbackRoute: typeof WithingsCallbackRoute
@@ -704,6 +717,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RacesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/renfo_/seance': {
+      id: '/renfo_/seance'
+      path: '/renfo/seance'
+      fullPath: '/renfo/seance'
+      preLoaderRoute: typeof RenfoSeanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rpc/$': {
       id: '/rpc/$'
       path: '/rpc/$'
@@ -765,6 +785,7 @@ const rootRouteChildren: RootRouteChildren = {
   OauthTokenRoute: OauthTokenRoute,
   OrthoSplatRoute: OrthoSplatRoute,
   RacesSlugRoute: RacesSlugRoute,
+  RenfoSeanceRoute: RenfoSeanceRoute,
   RpcSplatRoute: RpcSplatRoute,
   TerrainSplatRoute: TerrainSplatRoute,
   WithingsCallbackRoute: WithingsCallbackRoute,

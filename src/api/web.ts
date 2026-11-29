@@ -1,6 +1,7 @@
 import { Effect, Option, Schema } from 'effect'
 
 import { Caffeine } from '../caffeine/caffeine.ts'
+import { InstantSchema } from '../caffeine/intake.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { Nutrition } from '../nutrition/nutrition.ts'
@@ -10,6 +11,8 @@ import { Races } from '../races/races.ts'
 import { Terrain } from '../races/terrain.ts'
 import { boundsOf, demFor, orthoFor } from '../races/terrarium.ts'
 import { Stats } from '../stats.ts'
+import { ExerciseId, LOG_SOURCES, SessionLogJson } from '../strength/log.ts'
+import { Logbook } from '../strength/logbook.ts'
 import { Strength } from '../strength/strength.ts'
 import { WithingsSession } from '../withings/session.ts'
 import { type WithingsStatus, withingsStatus, WithingsSync } from '../withings/sync.ts'
@@ -225,6 +228,58 @@ export const web = {
     .input(standard(Schema.Struct({ variant: Schema.Literals(['gym', 'maison']) })))
     .handler(({ input, context }) =>
       context.run(Strength.use((strength) => strength.view(input.variant)))
+    ),
+
+  // The session player: a session's steps, its exercises and their next loads; null when there is
+  // no session of that id
+  strengthRun: base
+    .input(
+      standard(
+        Schema.Struct({
+          source: Schema.Literals(LOG_SOURCES),
+          id: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]{1,40}$/u)),
+          variant: Schema.Literals(['gym', 'maison']),
+        })
+      )
+    )
+    .handler(({ input, context }) =>
+      context.run(Strength.use((strength) => strength.run(input.source, input.id, input.variant)))
+    ),
+
+  // A session done in the player, into the logbook (its file, then its rows)
+  strengthSave: base
+    .input(standard(SessionLogJson))
+    .handler(({ input, context }) => context.run(Logbook.use((logbook) => logbook.save(input)))),
+
+  // A session of the logbook removed, by its time
+  strengthDelete: base
+    .input(standard(Schema.Struct({ time: InstantSchema })))
+    .handler(({ input, context }) =>
+      context.run(Logbook.use((logbook) => logbook.remove(input.time)))
+    ),
+
+  // A machine's settings (its seat, its pin; its load steps), empty to forget them
+  strengthMachine: base
+    .input(
+      standard(
+        Schema.Struct({
+          exercise: ExerciseId,
+          note: Schema.NullOr(Text(200)),
+          step_kg: Schema.NullOr(
+            Schema.Finite.check(Schema.isBetween({ minimum: 0.25, maximum: 25 }))
+          ),
+        })
+      )
+    )
+    .handler(({ input, context }) =>
+      context.run(
+        Logbook.use((logbook) =>
+          logbook.setMachine(input.exercise, {
+            note: input.note === null || input.note.trim() === '' ? null : input.note.trim(),
+            step_kg: input.step_kg,
+          })
+        )
+      )
     ),
 
   races: base.handler(({ context }) => context.run(Races.use((races) => races.list))),
