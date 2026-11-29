@@ -22,6 +22,11 @@ const useWidth = (fallback: number) => {
   return [setElement, width] as const
 }
 
+// A finger leaves the chart as soon as it lifts: the readout stays until the next tap
+const keptOnTouch = (clear: () => void) => (event: React.PointerEvent) => {
+  if (event.pointerType !== 'touch') clear()
+}
+
 // One tab stop per chart: the left and right arrows step through its marks (the first press lands
 // on `start`, the latest mark with data), Home and End jump. With a modifier, the key is the
 // browser's (Alt+← goes back).
@@ -219,7 +224,7 @@ export function StackedColumns<Row>({
                 width={band}
                 height={plotH}
                 onPointerEnter={() => setHover(index)}
-                onPointerLeave={() => setHover(null)}
+                onPointerLeave={keptOnTouch(() => setHover(null))}
               />
             </g>
           )
@@ -532,7 +537,8 @@ export function LineChart({
           width={W}
           height={H}
           onPointerMove={onMove}
-          onPointerLeave={() => setHover(null)}
+          onPointerDown={onMove}
+          onPointerLeave={keptOnTouch(() => setHover(null))}
         />
       </svg>
       {hovered !== undefined && hover !== null ? (
@@ -712,7 +718,7 @@ export function RangeColumns({
                 width={band}
                 height={plotH}
                 onPointerEnter={() => setHover(index)}
-                onPointerLeave={() => setHover(null)}
+                onPointerLeave={keptOnTouch(() => setHover(null))}
               />
             </g>
           )
@@ -819,7 +825,7 @@ export function SegmentedBar({
               tabIndex={0}
               aria-label={describe(part)}
               onPointerEnter={() => setHover(part.key)}
-              onPointerLeave={() => setHover(null)}
+              onPointerLeave={keptOnTouch(() => setHover(null))}
               onFocus={() => setHover(part.key)}
               onBlur={() => setHover(null)}
             >

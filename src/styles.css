@@ -72,7 +72,9 @@ a {
 .shell {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 20px 20px 64px;
+  /* Clear of a notch in landscape (viewport-fit=cover); 20px everywhere else */
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 64px
+    max(20px, env(safe-area-inset-left));
 }
 .top {
   display: flex;
@@ -113,7 +115,9 @@ a {
   color: var(--ink);
   border-color: var(--grid);
 }
-.top nav a[data-status='active'] {
+.top nav a[data-status='active'],
+.tabs [data-status='active'],
+.sheet [data-status='active'] {
   color: var(--accent);
   border-color: var(--ring);
   background: var(--surface);
@@ -167,7 +171,7 @@ h2 {
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
 }
 .cols-2 {
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
 }
 /* A HUD panel: its frame drawn under it (cut corners, a 1px line, a glow), the card itself never
    clipped so a chart's tooltip can overflow it */
@@ -1355,3 +1359,255 @@ p.renfo-warn {
   }
 }
 /* --- end /nutrition --- */
+
+/* --- Phones (routes/__root.tsx's tab bar and sheet): the layout by width, the touch by pointer.
+   Last in the sheet, so each rule here wins over the one it adjusts. --- */
+/* /body and /renfo in one column: the stage scrolls with the page */
+@media (max-width: 820px) {
+  .body-stage {
+    position: relative;
+    top: auto;
+  }
+}
+.tabs,
+.sheet,
+.hint-touch {
+  display: none;
+}
+@media (max-width: 720px) {
+  :root {
+    --tab-bar: 60px;
+  }
+  /* scrollIntoView (the body's pain form) stops above the tab bar */
+  html {
+    scroll-padding-bottom: calc(var(--tab-bar) + env(safe-area-inset-bottom));
+  }
+  .shell {
+    padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      calc(var(--tab-bar) + 24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .top {
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+  }
+  .top nav,
+  .top form {
+    display: none;
+  }
+  /* The tab bar: above the 3D view's labels (z-index ≤ 10), the charts' tooltips and the map's
+     controls; under MapLibre's fullscreen */
+  .tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 11;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    min-height: calc(var(--tab-bar) + env(safe-area-inset-bottom));
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--surface);
+    border-top: 1px solid var(--ring);
+    box-shadow: 0 -6px 18px var(--page);
+  }
+  .tabs :is(a, button),
+  .sheet :is(a, button) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    font:
+      500 13px/1.2 system-ui,
+      -apple-system,
+      'Segoe UI',
+      sans-serif;
+    color: var(--ink-2);
+    text-decoration: none;
+    background: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+  }
+  .sheet:popover-open {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    position: fixed;
+    inset: auto 0 calc(var(--tab-bar) + env(safe-area-inset-bottom));
+    width: auto;
+    margin: 0;
+    padding: 12px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
+    color: var(--ink);
+    background: var(--surface);
+    border: 0;
+    border-top: 1px solid var(--ring);
+  }
+  .sheet::backdrop {
+    background: color-mix(in srgb, var(--page) 60%, transparent);
+  }
+  .sheet a,
+  .sheet button {
+    justify-content: flex-start;
+    padding: 0 12px;
+  }
+  .sheet form {
+    grid-column: 1 / -1;
+    display: grid;
+  }
+  /* Tables and the charts' table views scroll in their own frame; a shadow on the side that
+     hides more (the covers scroll with the content, the shadows stay) */
+  .table-wrap,
+  details.table-view {
+    overflow-x: auto;
+    background:
+      linear-gradient(to right, var(--surface) 40%, transparent) left center / 28px 100% no-repeat
+        local,
+      linear-gradient(to left, var(--surface) 40%, transparent) right center / 28px 100% no-repeat
+        local,
+      radial-gradient(
+          farthest-side at 0 50%,
+          color-mix(in srgb, var(--accent) 45%, transparent),
+          transparent
+        )
+        left center / 12px 100% no-repeat scroll,
+      radial-gradient(
+          farthest-side at 100% 50%,
+          color-mix(in srgb, var(--accent) 45%, transparent),
+          transparent
+        )
+        right center / 12px 100% no-repeat scroll;
+  }
+  code,
+  .body-credits {
+    overflow-wrap: anywhere;
+  }
+  /* Readable on a phone: no text under 13px (the charts' ticks at 12, in a drawn axis) */
+  th,
+  small,
+  .tile .label,
+  .tile .delta,
+  .legend,
+  .tooltip,
+  details.table-view,
+  .segmented .part,
+  .periods a,
+  .facts .label,
+  .facts .value small,
+  code,
+  .hud-kicker,
+  .hud-title,
+  .hud-fact .label,
+  .hud-button,
+  .hud-legend,
+  .hud-readout,
+  .hud-table th,
+  .hud-table td,
+  .hud-kind,
+  .hud-gels,
+  .race-map-hint,
+  .race-marker,
+  .body-page .body-label,
+  .body-page legend,
+  .body-page .body-readout,
+  .body-tip,
+  .renfo-legend,
+  .moments dt {
+    font-size: 13px;
+  }
+  .chart .tick,
+  .chart .endlabel {
+    font-size: 12px;
+  }
+  .legend {
+    flex-wrap: wrap;
+  }
+  .hud-fact .value {
+    font-size: 17px;
+  }
+  /* A date stays on one line; the table scrolls instead */
+  .table-wrap :is(th, td):first-child {
+    white-space: nowrap;
+  }
+  /* A date or time field's own width never pushes past its column */
+  :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* The map's buttons under it, not over a small map */
+  .race-map-bar {
+    position: static;
+    padding: 10px 12px 0;
+  }
+  .race-map-canvas {
+    height: min(60vh, 480px);
+    height: min(60svh, 480px);
+  }
+  .body-stage {
+    height: min(62vh, 560px);
+    height: min(62svh, 560px);
+    min-height: 320px;
+  }
+  .renfo-stage {
+    height: min(56vh, 480px);
+    height: min(56svh, 480px);
+    min-height: 300px;
+  }
+}
+@media (pointer: coarse) {
+  /* iOS zooms into a field under 16px; (0,1,1), as the `font: inherit` it follows */
+  :is(input, select, textarea, .body-page select) {
+    font-size: 16px;
+  }
+  :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    min-height: 44px;
+  }
+  /* Fingers: 44px targets */
+  .top .brand,
+  .top nav a,
+  .sheet a,
+  .periods a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .top form button,
+  .sheet button,
+  .hud-button,
+  button.primary,
+  button.secondary,
+  .body-list button,
+  .cafe-list button.secondary,
+  .meal-list button.secondary,
+  .meal-last button.secondary,
+  .body-page label.body-check,
+  details > summary {
+    min-height: 44px;
+  }
+  .hud-button.turn,
+  .body-page label.body-check {
+    min-width: 44px;
+  }
+  /* min-*: maplibre-gl.css comes later, with the same specificity */
+  .maplibregl-ctrl-group button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* One finger scrolls the page past the 3D view (OrbitControls sets an inline `none`), two
+     turn and zoom it; a tap still picks */
+  .body-stage div:has(> div > canvas) {
+    touch-action: pan-y !important;
+  }
+  /* The keyboard is up: the tab bar out of its way */
+  body:has(
+      input:not([type='checkbox'], [type='radio'], [type='range']):focus,
+      textarea:focus,
+      select:focus
+    )
+    .tabs {
+    display: none;
+  }
+  .hint-touch {
+    display: inline;
+  }
+  .hint-mouse {
+    display: none;
+  }
+}
+/* --- end phones --- */

@@ -268,7 +268,7 @@ function PanelView({
   }
   if (panel.tag === 'pin') {
     const pin = pins.find((candidate) => candidate.time === panel.time)
-    return pin === undefined ? null : <PinNote pin={pin} onClose={onClose} />
+    return pin === undefined ? null : <PinNote key={pin.time} pin={pin} onClose={onClose} />
   }
   return (
     <p className="note card">
@@ -276,6 +276,15 @@ function PanelView({
       couches pour atteindre les structures profondes.
     </p>
   )
+}
+
+// In one column (≤ 820 px) the form opens under the model: brought into view, then
+const reveal = (element: HTMLElement | null) => {
+  if (element === null || !window.matchMedia('(max-width: 820px)').matches) return
+  element.scrollIntoView({
+    block: 'start',
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  })
 }
 
 const todayInParis = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })
@@ -334,7 +343,7 @@ function PainForm({
   }
 
   return (
-    <section className="card body-form">
+    <section ref={reveal} className="card body-form">
       <div className="body-panel-head">
         <h2>{structureLabel(structure.french, side)}</h2>
         <button type="button" className="secondary" onClick={onClose}>
@@ -433,7 +442,7 @@ const where = (pin: BodyPin) => pin.names?.label ?? pin.body.structure
 function PinNote({ pin, onClose }: { readonly pin: BodyPin; readonly onClose: () => void }) {
   const moments = pin.body.when.map((moment) => PAIN_WHEN_LABEL[moment]).join(', ')
   return (
-    <section className="card body-form">
+    <section ref={reveal} className="card body-form">
       <div className="body-panel-head">
         <h2>{where(pin)}</h2>
         <button type="button" className="secondary" onClick={onClose}>
