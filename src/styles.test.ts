@@ -217,9 +217,28 @@ describe('the HUD on a phone', () => {
       (d) => d.within.includes(prelude) && d.within.at(-1) === selector && d.property === property
     )?.value ?? ''
 
-  it('keeps the tab bar clear of the home indicator', () => {
+  it('keeps the tab bar and the fullscreen map’s controls clear of the notch and home indicator', () => {
     expect(at(PHONE, '.tabs', 'padding')).toContain('env(safe-area-inset-bottom)')
     expect(at(PHONE, '.tabs', 'min-height')).toContain('env(safe-area-inset-bottom)')
+    const corners = outsideKeyframes.filter((d) =>
+      d.within.at(-1)?.startsWith('.maplibregl-pseudo-fullscreen')
+    )
+    for (const side of ['top', 'bottom', 'left', 'right']) {
+      const corner = corners.find((d) => d.property === side)
+      expect(corner?.value, side).toBe(`env(safe-area-inset-${side})`)
+      expect(corner?.within, side).toHaveLength(1)
+    }
+  })
+
+  it('leaves MapLibre’s attribution toggle (a summary drawn as an icon) at its own size', () => {
+    const sized = outsideKeyframes
+      .filter((d) => d.within.includes(COARSE) && /^min-(?:height|width)$/u.test(d.property))
+      .flatMap((d) => (d.within.at(-1) ?? '').split(/,(?![^(]*\))/u))
+      .filter((selector) => selector.includes('summary'))
+    expect(sized.length).toBeGreaterThan(0)
+    for (const selector of sized) {
+      expect(selector).toContain(':not(.maplibregl-ctrl-attrib-button)')
+    }
   })
 
   it('puts the tab bar above everything the page stacks, the 3D view’s labels included', () => {
