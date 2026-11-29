@@ -180,7 +180,8 @@ token: `--header "Authorization: Bearer <password>"`.
 
 - `add_race`: a target race from its GPX (a track or a route; without altitudes, they are read
   from the elevation tiles), with its start time, aid stations and cutoffs; with its slug, its
-  facts or course replaced.
+  facts or course replaced. A course written starts the download of its map area from IGN (see
+  `/races` below).
 - `list_races`, `get_race`: the course cut into climbs, descents and flats (km-effort, grades), and
   the predicted times: your best run of the year carried to the race's grade-adjusted distance,
   then the passing times at each aid station and cutoff, and the gels on the timeline.
@@ -376,7 +377,8 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `strength/log/YYYY/<instant>.json`         | one session followed in the session player: each set's reps, kg, seconds, feel | the web app  |
 | `strength/machines.json`                   | each machine's settings (seat, pin) and load step (not in SQL)                 | the web app  |
 | `nutrition/supplements.json`               | the supplements taken (read on each request, not in SQL)                       | the MCP      |
-| `terrain/<area>/{z}/{x}/{y}.png`           | local elevation tiles (terrarium) and their `tiles.json`, served at `/terrain` | by hand      |
+| `terrain/<area>/{z}/{x}/{y}.png`           | one area's relief tiles (terrarium) and its `tiles.json`, served at `/terrain` | the app      |
+| `ortho/<area>/{z}/{x}/{y}.jpg`             | one area's aerial photos and its `tiles.json`, served at `/ortho`              | the app      |
 | `export/<zip>/…`                           | the export's wellness JSON files, as extracted                                 | export       |
 | `anatomy/runner.glb`, `structures.json`    | the body map's 3D model and its catalog (CC BY-SA 4.0, see its README)         | by hand      |
 | `garmin.db`                                | SQLite, rebuilt from the above                                                 | ingest       |
@@ -444,8 +446,10 @@ src/
                         handlers.ts (/mcp, /api, /rpc), client.ts (the pages' typed client)
   oauth/                the MCP's OAuth server: schema, service, consent page, metadata
   races/                the races: gpx.ts, course.ts (profile, segments), pacing.ts, race.ts (the
-                        files and get_race's view), terrarium.ts (elevation tiles), all without
-                        I/O; races.ts and terrain.ts (data/races, data/terrain, AWS tiles)
+                        files and get_race's view), terrarium.ts (elevation tiles), area.ts (a
+                        map area's box, zooms and IGN tiles), all without I/O; races.ts, terrain.ts
+                        (data/races, data/terrain, data/ortho, AWS tiles) and areas.ts (the
+                        areas downloaded from IGN)
   app.ts                the app's layers, composed once: Storage, Garmin, Withings, Services, App
   main.ts               the Node platform and runMain, for the CLIs and one-off scripts
   schema.ts, db.ts      drizzle schema and the SQLite connection, migrated at startup
@@ -493,7 +497,11 @@ src/
   - Each run's pace, and the longest run.
   - VO2max and race predictions.
 - `/activities`, `/activities/$id`: every activity, then one in full.
-  - Its numbers and its route (drawn from its polyline, no map tiles).
+  - Its numbers and its route: flat (drawn from its polyline, no map tiles), or in 3D on its
+    relief as a race's course, from this server's tiles only. Inside an area already there (a
+    race's, an earlier run's), 3D at once; elsewhere « Voir en 3D » has the server download the
+    area's IGN relief and photos first (IGN then receives a rectangle around the run, from the
+    server), one click per place.
   - Its pace, HR and altitude on one crosshair.
   - Its kilometres and laps.
 - `/sleep`: over 30, 90 or 365 nights, or all of them.
@@ -508,8 +516,15 @@ src/
   - The stages and the schedule night by night.
   - HRV against its baseline, and body battery.
 - `/races`, `/races/$slug`: the races you prepare, a GPX upload, then one race:
-  - Its course in 3D on its relief (MapLibre, the elevation tiles of `data/terrain/` or AWS
-    Terrain Tiles, no basemap vendor), colored by grade, with a flight along it.
+  - Its course in 3D on its relief (MapLibre, no basemap vendor), colored by grade, with a flight
+    along it; on IGN's aerial photos (Satellite, the default) or the relief tinted by altitude.
+  - Its map area: when a course is written (the upload, `add_race`), the server downloads IGN's
+    relief (RGE ALTI, 1 to 5 m) and aerial photos (BD ORTHO) around it, from the open
+    Géoplateforme (Licence Ouverte 2.0, no key), into `data/terrain/` and `data/ortho/`: 2 to 5 km
+    past the course each side, z8 to z15 for the relief and z16 for the photos, a zoom less for a
+    big ultra (1 500 and 5 000 tiles at most). Past the border, AWS Terrain Tiles fill the relief
+    and the photos stop. Until it is there the map stands on AWS's 30 m relief, and the page
+    shows the download's progress (or offers it again).
   - Its profile, one cursor with the map.
   - The plan per segment, the passing times, the cutoffs' margins and the gels.
 - `/body`: the body map, a 3D anatomical model (react-three-fiber) to click where it hurts.

@@ -9,10 +9,12 @@ import { fakeGarmin } from '../../test/garmin.ts'
 import { gpxText, syntheticCourse, terrariumPng } from '../../test/races.ts'
 import { Ingest, Storage } from '../ingest.ts'
 
+import { Areas, type AreaProgress } from './areas.ts'
 import { parseGpx } from './gpx.ts'
 import { FactsInputSchema, type FactsInput, type Slug } from './race.ts'
 import { Races } from './races.ts'
 import { Terrain } from './terrain.ts'
+import type { Bounds } from './terrarium.ts'
 
 // The elevation tiles AWS would serve: 1 200 m, rising 1 m a pixel eastwards; or no data
 let noData = false
@@ -24,8 +26,26 @@ const aws = fakeGarmin(
     )
 )
 
+// The map areas' builds asked (areas.test.ts builds them): none run here
+const builds: Array<{ readonly area: string; readonly bbox: Bounds }> = []
+const areas = Layer.succeed(
+  Areas,
+  Areas.of({
+    build: (area, bbox) =>
+      Effect.sync((): AreaProgress => {
+        builds.push({ area, bbox })
+        return { area, phase: 'queued', done: 0, total: 0, error: null }
+      }),
+    progress: () => Effect.succeed(null),
+  })
+)
+
 const TestLayer = testLayer(
-  Races.layer.pipe(Layer.provideMerge(Terrain.layer), Layer.provideMerge(Storage)),
+  Races.layer.pipe(
+    Layer.provideMerge(areas),
+    Layer.provideMerge(Terrain.layer),
+    Layer.provideMerge(Storage)
+  ),
   aws.layer
 )
 
@@ -59,6 +79,11 @@ layer(TestLayer, { excludeTestServices: true })('Races', (it) => {
       })
       expect(race.dem.area).toBeNull()
       expect(race.ortho).toBeNull()
+      // Its map area asked for, around the course's own box
+      expect(builds).toEqual([
+        { area: 'race-sans-altitudes-2027', bbox: [6.87, 45.92, 6.87, expect.any(Number)] },
+      ])
+      expect(builds[0]?.bbox[3]).toBeCloseTo(45.92 + 9000 / 111_195, 3)
 
       // No data in the tiles: refused, nothing written
       noData = true
@@ -230,6 +255,12 @@ layer(TestLayer, { excludeTestServices: true })('Races', (it) => {
           .update('avec-altitudes-2027' as Slug, { facts: facts('Avec altitudes') })
           .pipe(Effect.flip)
         expect(repaired.message).toMatch(/renvoie le GPX/u)
+        // Facts alone replaced: the course and its area stay
+        const asked = builds.length
+        yield* races.update('printemps-2027' as Slug, {
+          facts: FactsInputSchema.make({ name: 'Printemps', date: '2027-03-02' }),
+        })
+        expect(builds.length).toBe(asked)
         expect(listed.find((r) => r.slug === 'avec-altitudes-2027')).toMatchObject({
           _tag: 'Broken',
           problem: expect.stringMatching(/^races\/avec-altitudes-2027\.json : /u),

@@ -7,9 +7,11 @@ import {
   decodePng,
   demFor,
   type Dem,
+  encodePng,
   type Ortho,
   orthoFile,
   orthoFor,
+  putTerrarium,
   terrainFile,
   terrariumAt,
   tileOf,
@@ -24,6 +26,31 @@ describe('terrarium tiles', () => {
     expect(terrariumAt(raster, 10.5, 20.5)).toBeCloseTo(1012.5, 6)
     // Between four pixels, bilinear
     expect(terrariumAt(raster, 11, 21)).toBeCloseTo(1000 + 10.5 + 20.5 / 8, 6)
+  })
+
+  it('writes a PNG that reads back byte for byte', () => {
+    // A ramp, a ridge, noise and a no-data hole: every filter gets its rows
+    const rgb = new Uint8Array(256 * 256 * 3)
+    for (let p = 0; p < 256 * 256; p += 1) {
+      const x = p % 256
+      const y = Math.floor(p / 256)
+      const metres =
+        x > 200 && y > 200
+          ? -32768
+          : 900 + 2 * x - Math.abs(y - 128) + ((x * 7919 + y * 104729) % 13) / 10
+      putTerrarium(rgb, p, Math.round(metres * 10) / 10)
+    }
+    const png = encodePng({ width: 256, height: 256, rgb })
+    const raster = decodePng(png)
+    expect(raster?.rgb).toEqual(rgb)
+    if (raster === null) throw new Error('not decoded')
+    expect(terrariumAt(raster, 10.5, 128.5)).toBeCloseTo(
+      900 + 20 + ((10 * 7919 + 128 * 104729) % 13) / 10,
+      2
+    )
+    expect(terrariumAt(raster, 220.5, 220.5)).toBeNull()
+    // The rows filtered: well under the 197 KB of raw pixels
+    expect(png.length).toBeLessThan(120_000)
   })
 
   it('refuses another size, or what is not a PNG', () => {

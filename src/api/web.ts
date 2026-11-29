@@ -17,6 +17,7 @@ import { Strength } from '../strength/strength.ts'
 import { WithingsSession } from '../withings/session.ts'
 import { type WithingsStatus, withingsStatus, WithingsSync } from '../withings/sync.ts'
 
+import { areas } from './areas.ts'
 import { base, standard } from './base.ts'
 import { NUTRITION_SPANS, RUNS_SPANS, SLEEP_PERIODS } from './periods.ts'
 
@@ -317,6 +318,9 @@ export const web = {
       )
     )
   ),
+
+  // A race's or a past run's map area of IGN relief and photos: its download and its progress
+  ...areas,
 
   // The applications allowed on the MCP through OAuth (see oauth/oauth.ts)
   access: base.handler(({ context }) =>

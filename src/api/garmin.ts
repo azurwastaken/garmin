@@ -577,7 +577,7 @@ const getRace = tool({
 const addRace = tool({
   name: 'add_race',
   title: 'Add or update a race',
-  description: `Add a target race from its GPX text (a track or a route; without altitudes they are read from the elevation tiles: a local area of data/terrain holding the course, else AWS Terrain Tiles), with its facts: name, date, start time, aid stations (km, name, what they offer) and cutoffs (km, clock time). Its slug is its name and year; a taken slug is refused. With slug: that race's facts are replaced (send them all), and its course too when gpx is given (a plan whose segments then moved is not applied until plan_race again). Returns the race as get_race.`,
+  description: `Add a target race from its GPX text (a track or a route; without altitudes they are read from the elevation tiles: a local area of data/terrain holding the course, else AWS Terrain Tiles), with its facts: name, date, start time, aid stations (km, name, what they offer) and cutoffs (km, clock time). Its slug is its name and year; a taken slug is refused. With slug: that race's facts are replaced (send them all), and its course too when gpx is given (a plan whose segments then moved is not applied until plan_race again). A course written starts downloading, in the background, the race page's map area from IGN (relief and aerial photos around the course, a few minutes). Returns the race as get_race.`,
   method: 'POST',
   path: '/races',
   tags: ['races'],

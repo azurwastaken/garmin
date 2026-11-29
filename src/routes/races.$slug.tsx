@@ -3,13 +3,16 @@ import mapCss from 'maplibre-gl/dist/maplibre-gl.css?url'
 import { useMemo, useState } from 'react'
 
 import { api } from '#src/api/client.ts'
+import { AreaStatus, useAreaDownload } from '#src/components/area-download.tsx'
 import { LineChart } from '#src/components/charts.tsx'
 import { duration, fmt, longDay, pace } from '#src/components/format.ts'
 import { type MapMark, pointAt, RaceMap, type TrackPoint } from '#src/components/race-map.tsx'
 import type { SegmentView } from '#src/races/race.ts'
 
 // One race: its numbers, the course in 3D on its relief, the profile (one cursor with the map),
-// and the plan per segment with the predicted times, the passing times and the fuelling
+// and the plan per segment with the predicted times, the passing times and the fuelling. Until the
+// server has the course's area of IGN relief and photos (downloaded when the course was written),
+// the map stands on AWS's relief, and the page offers the download with its progress.
 
 export const Route = createFileRoute('/races/$slug')({
   loader: async ({ params }) => {
@@ -54,6 +57,22 @@ function Fact({ label, value }: { readonly label: string; readonly value: string
     <div className="hud-fact">
       <div className="label">{label}</div>
       <div className="value">{value}</div>
+    </div>
+  )
+}
+
+// The download of the course's area, while the relief is still AWS's
+function RaceArea({ slug }: { readonly slug: string }) {
+  const { progress, busy, start } = useAreaDownload({ race: slug })
+  return (
+    <div className="race-area">
+      <button type="button" className="secondary" onClick={start} disabled={busy}>
+        Télécharger le relief et les photos IGN
+      </button>
+      <AreaStatus
+        progress={progress}
+        idle="Le relief vient pour l’instant des tuiles d’AWS, à 30 m. IGN donne le relief au mètre et les photos aériennes autour du parcours : téléchargés une fois sur ce serveur."
+      />
     </div>
   )
 }
@@ -123,6 +142,7 @@ function Race() {
       </section>
 
       <section className="hud-panel hud-map">
+        {dem.area === null ? <RaceArea slug={view.slug} /> : null}
         <RaceMap
           track={track}
           cuts={cuts}

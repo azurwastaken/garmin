@@ -1,10 +1,10 @@
-import { inflateSync } from 'node:zlib'
+import { crc32, deflateSync, inflateSync } from 'node:zlib'
 
 import { ELEVATION_RANGE, type LatLon } from './gpx.ts'
 
 // Elevation tiles, without I/O: terrarium-encoded PNGs (elevation = R·256 + G + B/256 − 32768),
-// the tile under a point, the DEM and the aerial photos for a race, and the files data/terrain and
-// data/ortho serve.
+// read and written, the tile under a point, the DEM and the aerial photos for a race, and the files
+// data/terrain and data/ortho serve.
 
 const SIZE = 256
 
@@ -87,6 +87,84 @@ export const decodePng = (bytes: Uint8Array): Raster | null => {
     rgb.set(raw.subarray(from, from + 3), p * 3)
   }
   return { width: SIZE, height: SIZE, rgb }
+}
+
+// A PNG chunk: its length, type, data and CRC
+const chunk = (type: string, data: Uint8Array) => {
+  const out = new Uint8Array(12 + data.length)
+  const view = new DataView(out.buffer)
+  view.setUint32(0, data.length)
+  out.set(new TextEncoder().encode(type), 4)
+  out.set(data, 8)
+  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)))
+  return out
+}
+
+// A raster as a 256 × 256, 8-bit RGB PNG. Each row takes the filter whose bytes sum smallest as
+// signed values (libpng's heuristic): a relief's smooth rows deflate to a third of their size.
+export const encodePng = (raster: Raster) => {
+  const stride = SIZE * 3
+  const { rgb } = raster
+  const raw = new Uint8Array(SIZE * (stride + 1))
+  const candidate = new Uint8Array(stride)
+  const best = new Uint8Array(stride)
+  for (let y = 0; y < SIZE; y += 1) {
+    const row = y * stride
+    let bestFilter = 0
+    let bestCost = Number.POSITIVE_INFINITY
+    for (let filter = 0; filter <= 4; filter += 1) {
+      let cost = 0
+      for (let x = 0; x < stride; x += 1) {
+        const value = rgb[row + x] ?? 0
+        const left = x >= 3 ? (rgb[row + x - 3] ?? 0) : 0
+        const up = y > 0 ? (rgb[row + x - stride] ?? 0) : 0
+        const corner = x >= 3 && y > 0 ? (rgb[row + x - stride - 3] ?? 0) : 0
+        const predicted =
+          filter === 1
+            ? left
+            : filter === 2
+              ? up
+              : filter === 3
+                ? (left + up) >> 1
+                : filter === 4
+                  ? paeth(left, up, corner)
+                  : 0
+        const byte = (value - predicted) & 0xff
+        candidate[x] = byte
+        cost += byte < 128 ? byte : 256 - byte
+      }
+      if (cost < bestCost) {
+        bestCost = cost
+        bestFilter = filter
+        best.set(candidate)
+      }
+    }
+    raw[y * (stride + 1)] = bestFilter
+    raw.set(best, y * (stride + 1) + 1)
+  }
+  const header = new Uint8Array(13)
+  const view = new DataView(header.buffer)
+  view.setUint32(0, SIZE)
+  view.setUint32(4, SIZE)
+  // 8 bits, RGB, deflate, adaptive filtering, not interlaced
+  header.set([8, 2, 0, 0, 0], 8)
+  return new Uint8Array(
+    Buffer.concat([
+      Uint8Array.from(SIGNATURE),
+      chunk('IHDR', header),
+      chunk('IDAT', deflateSync(raw, { level: 9 })),
+      chunk('IEND', new Uint8Array()),
+    ])
+  )
+}
+
+// The terrarium pixel of an altitude (m), into rgb at pixel p
+export const putTerrarium = (rgb: Uint8Array, p: number, metres: number) => {
+  const value = metres + 32768
+  const whole = Math.floor(value)
+  rgb[p * 3] = whole >> 8
+  rgb[p * 3 + 1] = whole & 0xff
+  rgb[p * 3 + 2] = Math.floor((value - whole) * 256)
 }
 
 // The tile (x, y) at zoom z holding a point, and the point's pixel in it (Web Mercator, XYZ)

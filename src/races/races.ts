@@ -17,6 +17,8 @@ import { addDays, parisToday } from '../days.ts'
 import { Database, type DatabaseError } from '../db.ts'
 import { writeAtomic } from '../files.ts'
 
+import { raceArea } from './area.ts'
+import { Areas } from './areas.ts'
 import {
   type Course,
   courseOf,
@@ -51,6 +53,8 @@ import { type Dem, demFor, type Ortho, orthoFor } from './terrarium.ts'
 // The races (data/races/, the source of truth, as data/journal): written here, then read and
 // computed on each request, never copied into SQLite (a plan written shows at once, and
 // `ingest --rebuild` has nothing to rebuild). The prediction reads the user's runs of the last year.
+// A course written (a new race, or its GPX replaced) starts the download of its map area: IGN's
+// relief and photos around it (areas.ts), in the background. A race's GPX is a public course.
 
 export type ListedRace =
   | ({ readonly _tag: 'Race' } & RaceSummary)
@@ -99,6 +103,7 @@ export class Races extends Context.Service<
       const fs = yield* FileSystem.FileSystem
       const { use } = yield* Database
       const terrain = yield* Terrain
+      const areas = yield* Areas
       const dataDir = yield* Config.String('DATA_DIR')
       const lock = yield* Semaphore.make(1)
 
@@ -270,7 +275,7 @@ export class Races extends Context.Service<
           if (Result.isFailure(course)) {
             return yield* new RaceError({ reason: 'gpx', message: course.failure })
           }
-          return stored
+          return { ...stored, course: course.success }
         })
 
       // A GPX's text as stored, and where its altitudes come from: as given when it has some,
@@ -293,6 +298,7 @@ export class Races extends Context.Service<
           if (stored !== null) yield* write(paths.gpx, stored.text ?? gpx ?? '')
           const file: RaceFacts = { ...facts, elevation }
           yield* write(paths.facts, `${JSON.stringify(file, null, 2)}\n`)
+          if (stored !== null) yield* areas.build(raceArea(slug), totals(stored.course).bbox)
           return slug
         })
 

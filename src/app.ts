@@ -15,6 +15,7 @@ import { Platform } from './main.ts'
 import { Meals } from './meals/meals.ts'
 import { Nutrition } from './nutrition/nutrition.ts'
 import { OAuth } from './oauth/oauth.ts'
+import { Areas } from './races/areas.ts'
 import { Races } from './races/races.ts'
 import { Terrain } from './races/terrain.ts'
 import { Reader } from './reader.ts'
@@ -54,10 +55,11 @@ export const Withings = WithingsSync.layer.pipe(
 )
 
 // Everything the server runs: Garmin, Withings, the MCP's and the web pages' queries, the journal,
-// the caffeine tracker, the meal log, the races (their files and the elevation tiles), the
-// nutrition plan and the weight trend, the strength programme, its sessions and logbook, the anatomy model
-// of the body map, the password and the MCP's OAuth server. A layer is built once however many
-// parts use it: Storage is one SQLite connection, the only writer.
+// the caffeine tracker, the meal log, the races (their files, the elevation tiles, and the map
+// areas downloaded from IGN), the nutrition plan and the weight trend, the strength programme, its
+// sessions and logbook, the anatomy model of the body map, the password and the MCP's OAuth
+// server. A layer is built once however many parts use it: Storage is one SQLite connection, the
+// only writer.
 export const Services = Layer.mergeAll(
   Garmin,
   Withings,
@@ -66,7 +68,7 @@ export const Services = Layer.mergeAll(
   Journal.layer,
   Caffeine.layer,
   Meals.layer,
-  Races.layer.pipe(Layer.provideMerge(Terrain.layer)),
+  Races.layer.pipe(Layer.provideMerge(Areas.layer), Layer.provideMerge(Terrain.layer)),
   Auth.layer,
   OAuth.layer
 ).pipe(

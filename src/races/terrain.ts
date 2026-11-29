@@ -20,15 +20,16 @@ import {
   tileOf,
 } from './terrarium.ts'
 
-// The elevation tiles: the local areas of data/terrain (IGN, served read-only at /terrain) and
-// AWS's, for the race page's 3D map and for a GPX without altitudes; and the aerial photos the map
-// drapes on them, the areas of data/ortho (IGN, served read-only at /ortho).
+// The elevation tiles: the local areas of data/terrain (IGN's, downloaded by areas.ts or made by
+// hand, served read-only at /terrain) and AWS's, for the 3D maps and for a GPX without altitudes;
+// and the aerial photos the map drapes on them, the areas of data/ortho (IGN's, served read-only
+// at /ortho).
 
 export class TerrainError extends Schema.TaggedError<TerrainError>()('TerrainError', {
   message: Schema.String,
 }) {}
 
-// An area's tiles.json (TileJSON 3), as the terrain and ortho pipelines write it
+// An area's tiles.json (TileJSON 3), as areas.ts writes it
 const AreaJson = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   attribution: Schema.String,

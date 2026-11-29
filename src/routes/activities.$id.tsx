@@ -1,8 +1,9 @@
 import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import mapCss from 'maplibre-gl/dist/maplibre-gl.css?url'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { api } from '#src/api/client.ts'
+import { AreaStatus, useAreaDownload } from '#src/components/area-download.tsx'
 import { LineChart, RouteMap, SegmentedBar } from '#src/components/charts.tsx'
 import { duration, fmt, hours, localTime, longDay, pace, sport } from '#src/components/format.ts'
 import { zoneParts } from '#src/components/parts.ts'
@@ -63,25 +64,10 @@ function Fact({
 const NONE: ReadonlyArray<never> = []
 
 // The route is drawn flat with no tiles at all, so nothing about where you run leaves the app.
-// The 3D map needs elevation tiles: from this server when an area of data/terrain holds the route
-// (shown at once), else from AWS's public ones, which then learn the area: only once asked, and
-// that choice remembered per browser (as the race map's ground)
-const THREE_D_KEY = 'garmin.activity-map.3d'
-const stored3d = () => {
-  try {
-    return window.localStorage.getItem(THREE_D_KEY) === 'yes'
-  } catch {
-    return false
-  }
-}
-const store3d = (on: boolean) => {
-  try {
-    if (on) window.localStorage.setItem(THREE_D_KEY, 'yes')
-    else window.localStorage.removeItem(THREE_D_KEY)
-  } catch {
-    // A private window, site data refused: asked again next time
-  }
-}
+// The 3D map stands on this server's own tiles only: shown at once when a local area holds the
+// route (a race's, an earlier run's). Elsewhere "Voir en 3D" asks the server to download the
+// area's IGN relief and photos (races/areas.ts): IGN then receives a rectangle around the run,
+// from the server, never from the browser. Each new place is asked for by its own click.
 
 const INTENSITY: Record<string, string> = {
   active: 'effort',
@@ -107,15 +93,8 @@ function Activity() {
   const cursor = mapCursor === null ? undefined : a.track[mapCursor]
   const mappable = a.track.length > 1 && a.dem !== null && a.bounds !== null
   const local = a.dem !== null && a.dem.area !== null
-  // Flat on the server and the first render; the browser's choice once the page is there
-  const [asked3d, setAsked3d] = useState(false)
-  useEffect(() => setAsked3d(stored3d()), [])
-  const choose3d = (on: boolean) => {
-    store3d(on)
-    setAsked3d(on)
-    if (!on) setMapHover(null)
-  }
-  const threeD = mappable && (local || asked3d)
+  const threeD = mappable && local
+  const area = useAreaDownload({ activity: a.id }, mappable && !local)
   const hoverChart = (index: number | null) => {
     setMapHover(null)
     setChartHover(index)
@@ -203,8 +182,8 @@ function Activity() {
         <div className="heading">
           <h2>{threeD ? 'Tracé en 3D' : 'Tracé'}</h2>
           {mappable && !local ? (
-            <button type="button" className="secondary" onClick={() => choose3d(!threeD)}>
-              {threeD ? 'Vue à plat' : 'Voir en 3D'}
+            <button type="button" className="secondary" onClick={area.start} disabled={area.busy}>
+              Voir en 3D
             </button>
           ) : null}
         </div>
@@ -238,10 +217,12 @@ function Activity() {
           <>
             <RouteMap points={a.route} title={`Tracé de ${a.name ?? 'l’activité'}`} />
             {mappable && !local ? (
-              <p className="note muted">
-                La 3D charge le relief depuis les tuiles d’altitude publiques d’AWS : elles
-                apprennent la zone du parcours. Ce choix est gardé sur ce navigateur.
-              </p>
+              <div className="race-area">
+                <AreaStatus
+                  progress={area.progress}
+                  idle="La 3D télécharge une fois, depuis le serveur, le relief et les photos IGN de la zone : IGN (et AWS hors de France) reçoit un rectangle autour de la sortie."
+                />
+              </div>
             ) : null}
           </>
         )}

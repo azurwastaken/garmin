@@ -202,8 +202,8 @@ healthy, it starts the previous image again (by its ID, retagged `jarvis-app:rol
 - `garmin.db` and `auth.db` as snapshots made by the running app's container (node:sqlite's
   `backup()`, checked with `integrity_check`, run as uid 1000 so no root-owned `-shm` is ever left
   beside the live database);
-- `data/` without `terrain/` and `ortho/`: the map tiles are downloaded again when a race page needs
-  them;
+- `data/` without `terrain/` and `ortho/`: the map tiles are downloaded again from IGN, by the
+  race and activity pages;
 - `session/` (the password, the tokens), `.env` and `withings.env`.
 
 `backup.sh --dry-run` prints what it would do. The backups live on the same disk: copy them
