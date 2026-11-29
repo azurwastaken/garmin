@@ -87,6 +87,13 @@ garmin:
 
 Every push to `main` that passes CI pushes `:latest` and `:<sha>`.
 
+## 🛰️ Deploy to a VPS
+
+[`deploy/`](deploy/README.md) moves a Mac's install to an Ubuntu or Debian VPS: a compose file
+with Caddy for HTTPS on your domain (or Tailscale only), and scripts run from the Mac that
+bootstrap the VPS, copy the data and the session over ssh, deploy with a rollback, and back up
+every night. A fork's pushes to `jarvis` build `ghcr.io/<owner>/garmin:jarvis` for amd64 and arm64.
+
 ## ⚖️ Connect Withings (optional)
 
 1. **Create a developer app** on [developer.withings.com](https://developer.withings.com/dashboard/)
