@@ -105,12 +105,13 @@ describe('parseGpx', () => {
       expect([xml.slice(0, 60), refused(xml)]).toEqual([xml.slice(0, 60), reason])
   })
 
+  // Quadratic on 20 MB would take hours; 2 s leaves room for a shared CI runner (1.1 s seen)
   it('stays linear on 20 MB of junk', () => {
     for (const junk of ['<trkpt ', '<!--', '<ele>', 'a'.repeat(7)]) {
       const xml = `<gpx>${junk.repeat(Math.floor((20 * 1024 * 1024) / junk.length))}`
       const started = performance.now()
       expect(refused(xml)).not.toBeNull()
-      expect(performance.now() - started).toBeLessThan(1000)
+      expect(performance.now() - started).toBeLessThan(2000)
     }
   })
 
