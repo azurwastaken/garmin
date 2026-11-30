@@ -1447,6 +1447,94 @@ textarea:focus {
 .place strong {
   font-weight: 600;
 }
+/* An animation until tapped (the exercises' page): its still and a play mark */
+.demo-start {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+.demo-start img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--surface);
+  border: 1px solid var(--grid);
+}
+.demo-play {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+/* A drawn move (components/move-figure.tsx): ink on the stage, the far limbs lighter */
+.move {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--surface);
+  border: 1px solid var(--grid);
+}
+.move :is(path, circle) {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.move-limb,
+.move-trunk {
+  stroke: var(--ink);
+}
+.move-limb.far {
+  stroke: var(--axis);
+}
+.move-trunk {
+  stroke-width: 0.1;
+}
+.move-trunk.above {
+  stroke-width: 0.06;
+}
+.move .move-head {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 0.035;
+}
+.move .move-face {
+  fill: var(--ink);
+  stroke: none;
+}
+.move-prop {
+  stroke: var(--muted);
+  stroke-width: 0.025;
+}
+.move-cable {
+  stroke: var(--series-2);
+  stroke-width: 0.015;
+  stroke-dasharray: 0.05 0.03;
+}
+.move-floor {
+  stroke: var(--line);
+  stroke-width: 0.015;
+}
+.move-figure.ghost {
+  opacity: 0.28;
+}
+.demo.compact .move {
+  max-width: 320px;
+  margin: 4px 0 8px;
+}
+.player-plan div.still {
+  line-height: 0;
+  border: 0;
+  background: none;
+}
 /* --- Café (components/caffeine.tsx, routes/cafe.tsx): on the shared tokens --- */
 .cafe-head {
   display: flex;

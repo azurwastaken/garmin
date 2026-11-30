@@ -14,7 +14,7 @@ import { dayType, type DoneSession, type PlannedSession } from '../nutrition/day
 import { sessionsOn, z4Floor } from '../nutrition/nutrition.ts'
 import { journal, strengthLog } from '../schema.ts'
 
-import { type Demo, demoOf } from './demos.ts'
+import { type Demo, demoOf, drillDemo } from './demos.ts'
 import { doseLabel, runId } from './dose.ts'
 import {
   type LastSession,
@@ -58,7 +58,7 @@ import {
   type Variant,
 } from './program.ts'
 import { placeSessions, type WeekDay, type WeekPlacement } from './schedule.ts'
-import { homeSteps, programSteps, sessionMinutes, type Step } from './steps.ts'
+import { GYM_WARMUP, homeSteps, programSteps, sessionMinutes, type Step } from './steps.ts'
 import { strengthWorkout } from './workout.ts'
 
 // The Renfo page's and the coach's answer: the programme (its file in data/, read on each request,
@@ -151,6 +151,68 @@ export interface SessionRun {
   readonly note: string | null
   readonly steps: ReadonlyArray<Step>
   readonly exercises: Readonly<Record<string, RunExercise>>
+}
+
+// An exercise of the library: how it is done and shown, where it is done
+export interface LibraryEntry {
+  readonly id: string
+  readonly name: string
+  readonly cue: string
+  readonly where: ReadonlyArray<string>
+  readonly demo: Demo | null
+}
+
+// Every exercise the app runs, each once: the programme's at the gym and at home, the home
+// sessions', the warm-ups' and stretches'
+export const libraryOf = (program: StrengthProgram, day: string): Array<LibraryEntry> => {
+  const entries = new Map<
+    string,
+    { name: string; cue: string; where: Array<string>; demo: Demo | null }
+  >()
+  const add = (id: string, name: string, cue: string, where: string, demo: Demo | null) => {
+    const known = entries.get(id)
+    if (known === undefined) entries.set(id, { name, cue, where: [where], demo })
+    else if (!known.where.includes(where)) known.where.push(where)
+  }
+  for (const variant of ['gym', 'maison'] as const) {
+    for (const session of program.sessions) {
+      for (const exercise of sessionPlan(program, session.id, day, variant)?.exercises ?? []) {
+        add(
+          runId(exercise),
+          exercise.name,
+          exercise.cue,
+          `Séance ${session.id} · ${variant === 'gym' ? 'salle' : 'maison'}`,
+          demoOf(
+            runId(exercise),
+            exercise.name,
+            exercise.garmin.match === 'exact' ? exercise.garmin : null
+          )
+        )
+      }
+    }
+  }
+  for (const session of HOME_SESSIONS) {
+    for (const exercise of session.exercises) {
+      add(
+        exercise.id,
+        exercise.name,
+        exercise.cue,
+        session.name,
+        demoOf(exercise.id, exercise.name, null)
+      )
+    }
+  }
+  for (const [where, drills] of [
+    ['Échauffement à la salle', GYM_WARMUP],
+    ...HOME_SESSIONS.flatMap((session) => [
+      [`Échauffement · ${session.name}`, session.warmup] as const,
+      [`Étirements · ${session.name}`, session.cooldown] as const,
+    ]),
+  ] as const) {
+    for (const drill of drills)
+      add(`drill:${drill.name}`, drill.name, drill.cue, where, drillDemo(drill.name))
+  }
+  return [...entries].map(([id, entry]) => ({ id, ...entry }))
 }
 
 // A home session as the Renfo page lists it
@@ -537,6 +599,8 @@ export class Strength extends Context.Service<
     ) => Effect.Effect<StrengthHistory, StrengthError | DatabaseError>
     readonly view: (variant: Variant) => Effect.Effect<StrengthView, StrengthError | DatabaseError>
     readonly today: Effect.Effect<StrengthToday | null, StrengthError | DatabaseError>
+    // Every exercise the app runs, with how it is shown done
+    readonly library: Effect.Effect<ReadonlyArray<LibraryEntry>, StrengthError>
     // A session for the player: the programme's (A, B… as the phase asks it that day, or the next
     // phase's in a recovery week) or a home session; null when there is none of that id
     readonly run: (
@@ -1021,7 +1085,13 @@ export class Strength extends Context.Service<
         } satisfies SessionRun
       })
 
-      return Strength.of({ program, setProgram, week, history, view, today, run })
+      const library = Effect.gen(function* () {
+        const today = yield* parisToday
+        const current = (yield* program).program
+        return libraryOf(current, shownDayOf(current, today))
+      })
+
+      return Strength.of({ program, setProgram, week, history, view, today, run, library })
     })
   )
 }

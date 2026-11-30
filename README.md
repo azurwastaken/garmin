@@ -554,7 +554,13 @@ src/
     from, looping without sound), or of the closest one Garmin animates with a line on what
     differs; else a link to a video search. The server fetches an animation from Garmin's public
     catalog the first time it is shown and keeps it in `data/demos/` (left out of the backups):
-    the browser asks nobody else. The next exercise plays small during the rest.
+    the browser asks nobody else. The next exercise plays small during the rest. Garmin's
+    strength, yoga, pilates and mobility catalogs animate 382 exercises; the few none comes close
+    to (the dead bug, the Nordic curl, the Pallof press, the step-down, chair dips, Y-T-W, some
+    stretches) are drawn by the app itself, a line figure in profile or seen from above, its feet
+    and hands placed where they go (`strength/moves.ts`).
+  - `/renfo/exercices`: every exercise the sessions use, warm-ups and stretches included, each
+    with its animation (tapped to play) and how to do it.
   - The next load of each exercise, by double progression: every set at the reps without a hard
     one, one step up (a bar's 2.5 kg, a dumbbell's 2, a machine's 5 or its own step); a set two
     reps short, one step down; else the same. New reps are carried by the estimated 1RM and the

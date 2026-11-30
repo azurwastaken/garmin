@@ -1,4 +1,4 @@
-import type { Demo } from './demos.ts'
+import { type Demo, drillDemo } from './demos.ts'
 import type { Drill, HomeSession } from './home.ts'
 import type { Prescribed } from './program.ts'
 
@@ -52,7 +52,6 @@ export const GYM_WARMUP: ReadonlyArray<Drill> = [
     cue: 'Une dizaine de chaque, lents, l’amplitude qui grandit.',
     seconds: 60,
     per_side: false,
-    demo: 'SQUAT/SQUAT',
   },
   {
     name: 'Montées sur pointes et sautillements',
@@ -82,7 +81,7 @@ const drillSteps = (block: Block, drills: ReadonlyArray<Drill>): Array<Step> =>
       tempo: null,
       rest_s: DRILL_SWITCH_S,
       logged: false,
-      demo: drill.demo === undefined ? null : { key: drill.demo, note: null, search: '' },
+      demo: drillDemo(drill.name),
     }))
   )
 

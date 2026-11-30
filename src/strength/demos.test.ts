@@ -6,10 +6,12 @@ import { testLayer } from '../../test/fixtures.ts'
 import { fakeGarmin, json } from '../../test/garmin.ts'
 
 import { DemoMedia, demoFile, demoResponse, orderClips, rangeOf } from './demo-media.ts'
-import { DEMOS, demoOf, isAnimated } from './demos.ts'
+import { DEMOS, DRILL_DEMOS, demoOf, drillDemo, isAnimated } from './demos.ts'
 import { runId } from './dose.ts'
 import { HOME_SESSIONS } from './home.ts'
+import { isMove } from './moves.ts'
 import { DEFAULT_PROGRAM, sessionPlan } from './program.ts'
+import { GYM_WARMUP } from './steps.ts'
 
 describe('the demonstrations', () => {
   it('show every exercise of the programme, at the gym and at home, and of the home sessions', () => {
@@ -29,24 +31,39 @@ describe('the demonstrations', () => {
     ]
     expect(ids.filter((id) => !Object.hasOwn(DEMOS, id))).toEqual([])
     for (const [id, demo] of Object.entries(DEMOS)) {
-      // An animation Garmin has, or a search to open
-      if (demo.key === null) expect(demo.search, id).not.toBe('')
+      // Garmin's animation, else the app's own drawing: never only a search
+      if (demo.key === null) expect(demo.move === null ? null : isMove(demo.move), id).toBe(true)
       else expect(isAnimated(demo.key), id).toBe(true)
+    }
+  })
+
+  it('show every warm-up and stretch too, all but the bike', () => {
+    const drills = [
+      ...GYM_WARMUP,
+      ...HOME_SESSIONS.flatMap((session) => [...session.warmup, ...session.cooldown]),
+    ]
+    expect(
+      drills.filter((drill) => drillDemo(drill.name) === null).map((drill) => drill.name)
+    ).toEqual(['Vélo, rameur ou elliptique, facile'])
+    for (const demo of Object.values(DRILL_DEMOS)) {
+      expect(demo.key === null ? demo.move !== null : isAnimated(demo.key)).toBe(true)
     }
   })
 
   it('falls back to the exercise’s own Garmin key when animated, else a search for its name', () => {
     expect(demoOf('new_one', 'Pompes', { category: 'PUSH_UP', exercise_name: 'PUSH_UP' })).toEqual({
       key: 'PUSH_UP/PUSH_UP',
+      move: null,
       note: null,
       search: '',
     })
     expect(demoOf('new_one', 'Fente', { category: 'LUNGE', exercise_name: 'NOPE' })).toEqual({
       key: null,
+      move: null,
       note: null,
       search: 'Fente exercice',
     })
-    expect(demoOf('dead_bug', 'Dead bug', null).search).toBe('dead bug exercise')
+    expect(demoOf('dead_bug', 'Dead bug', null).move).toBe('dead_bug')
   })
 })
 

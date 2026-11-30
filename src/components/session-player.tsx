@@ -18,6 +18,7 @@ import type { Step } from '#src/strength/steps.ts'
 import type { RunExercise, SessionRun } from '#src/strength/strength.ts'
 
 import { duration, fmt } from './format.ts'
+import { MoveFigure } from './move-figure.tsx'
 
 // The session player: a session step by step as a coach app runs it. Each set shows its target
 // and the load to put on; the reps, the load and how it felt are typed in one tap each; the rest
@@ -345,18 +346,22 @@ const useReducedMotion = () => {
 
 // Garmin's animation of the movement, looping without sound, its five angles under it (the one
 // chosen remembered per exercise in this browser); else a link to a video search, opened apart
-function DemoView({
+export function DemoView({
   demo,
   name,
   compact = false,
+  lazy = false,
 }: {
   readonly demo: Demo | null
   readonly name: string
   readonly compact?: boolean
+  // A list of many: still until tapped (a video is 5 MB)
+  readonly lazy?: boolean
 }) {
   const key = demo?.key ?? null
   const [clip, setClip] = useState(0)
   const [missing, setMissing] = useState<ReadonlySet<number>>(new Set())
+  const [started, setStarted] = useState(!lazy)
   const reduced = useReducedMotion()
   useEffect(() => {
     if (key === null) return
@@ -365,6 +370,37 @@ function DemoView({
     setMissing(new Set())
   }, [key])
   if (demo === null) return null
+  if (!started && (key !== null || demo.move !== null)) {
+    return (
+      <figure className="demo">
+        <button
+          type="button"
+          className="demo-start"
+          onClick={() => setStarted(true)}
+          aria-label={`Voir l’animation : ${name}`}
+        >
+          {key === null ? (
+            demo.move === null ? null : (
+              <MoveFigure id={demo.move} label={name} still />
+            )
+          ) : (
+            <img src={clipUrl(key, 0, 'jpg')} alt="" loading="lazy" />
+          )}
+          <span className="demo-play">▶</span>
+        </button>
+      </figure>
+    )
+  }
+  if (key === null && demo.move !== null) {
+    return (
+      <figure className={compact ? 'demo compact' : 'demo'}>
+        <MoveFigure id={demo.move} label={name} />
+        {demo.note === null || compact ? null : (
+          <figcaption className="note">{demo.note}</figcaption>
+        )}
+      </figure>
+    )
+  }
   if (key === null) {
     return demo.search === '' || compact ? null : (
       <p className="note demo-search">
@@ -1005,9 +1041,19 @@ function Overview({
             return (
               <li
                 key={exercise.id}
-                className={exercise.demo.key === null ? undefined : 'with-still'}
+                className={
+                  exercise.demo.key === null && exercise.demo.move === null
+                    ? undefined
+                    : 'with-still'
+                }
               >
-                {exercise.demo.key === null ? null : (
+                {exercise.demo.key === null ? (
+                  exercise.demo.move === null ? null : (
+                    <div className="still">
+                      <MoveFigure id={exercise.demo.move} label={exercise.name} still />
+                    </div>
+                  )
+                ) : (
                   <img
                     className="still"
                     src={clipUrl(exercise.demo.key, 0, 'jpg')}

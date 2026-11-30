@@ -247,6 +247,11 @@ export const web = {
       context.run(Strength.use((strength) => strength.run(input.source, input.id, input.variant)))
     ),
 
+  // Every exercise the app runs, with how it is shown done (the exercises' page)
+  strengthLibrary: base.handler(({ context }) =>
+    context.run(Strength.use((strength) => strength.library))
+  ),
+
   // A session done in the player, into the logbook (its file, then its rows)
   strengthSave: base
     .input(standard(SessionLogJson))

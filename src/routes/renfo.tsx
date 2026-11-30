@@ -704,6 +704,9 @@ function ProgramSection({
   return (
     <section>
       <h2>Le programme</h2>
+      <p className="note">
+        <Link to="/renfo/exercices">Tous les exercices, montrés en animation →</Link>
+      </p>
       <p className="sub">
         {saved
           ? 'Celui convenu avec le coach (data/strength/program.json).'

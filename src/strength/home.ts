@@ -1,4 +1,3 @@
-import type { AnimatedKey } from './demos.ts'
 import { both, type StructureId } from './program.ts'
 
 // Complete sessions to do at home with nothing but a chair, without I/O: a warm-up, the work and a
@@ -17,8 +16,6 @@ export interface Drill {
   readonly cue: string
   readonly seconds: number
   readonly per_side: boolean
-  // Garmin's animation of it, when there is one
-  readonly demo?: AnimatedKey
 }
 
 export interface HomeExercise {
@@ -70,13 +67,12 @@ const CORE = both('rectus_abdominis', 'transversus_abdominis')
 const ERECTORS = both('iliocostalis_lumborum', 'longissimus_thoracis', 'multifidus_lumborum')
 const HIP_FLEXORS = both('iliacus', 'psoas_major')
 
-const drill = (
-  name: string,
-  seconds: number,
-  cue: string,
-  per_side = false,
-  demo?: AnimatedKey
-): Drill => ({ name, cue, seconds, per_side, ...(demo === undefined ? {} : { demo }) })
+const drill = (name: string, seconds: number, cue: string, per_side = false): Drill => ({
+  name,
+  cue,
+  seconds,
+  per_side,
+})
 
 const CHAIR = 'Une chaise solide, sans roulettes, dossier contre un mur : elle ne doit pas glisser.'
 
@@ -515,7 +511,7 @@ export const HOME_SESSIONS: ReadonlyArray<HomeSession> = [
         'Une main sur le dossier, la jambe balance détendue, de plus en plus haut.',
         true
       ),
-      drill('Squats lents', 45, 'Une dizaine, descente 3 s, sans charge.', false, 'SQUAT/SQUAT'),
+      drill('Squats lents', 45, 'Une dizaine, descente 3 s, sans charge.'),
       drill('Montées sur pointes', 30, 'Deux pieds, souple.'),
     ],
     exercises: [splitSquat, stepUp, wallSit, singleLegRdl, calfRaise, soleusRaise],
@@ -526,13 +522,7 @@ export const HOME_SESSIONS: ReadonlyArray<HomeSession> = [
         'Une main sur le dossier, le talon vers la fesse, genoux serrés.',
         true
       ),
-      drill(
-        'Ischios, talon sur la chaise',
-        30,
-        'Jambe tendue, dos droit, penche-toi.',
-        true,
-        'WARM_UP/STANDING_HAMSTRING_STRETCH'
-      ),
+      drill('Ischios, talon sur la chaise', 30, 'Jambe tendue, dos droit, penche-toi.', true),
       drill('Mollets contre le mur', 30, 'Jambe arrière tendue, talon au sol.', true),
     ],
   },
@@ -551,13 +541,7 @@ export const HOME_SESSIONS: ReadonlyArray<HomeSession> = [
         true
       ),
       drill('Fentes latérales lentes', 45, 'D’un côté puis de l’autre, le buste droit.'),
-      drill(
-        'Bird dog',
-        45,
-        'À quatre pattes, bras et jambe opposés s’allongent, 2 s.',
-        false,
-        'WARM_UP/OPPOSITE_ARM_AND_LEG_BALANCE'
-      ),
+      drill('Bird dog', 45, 'À quatre pattes, bras et jambe opposés s’allongent, 2 s.', false),
     ],
     exercises: [sidePlankAbduction, copenhagen, chairBridge, hipAirplane, deadBug, plank, superman],
     cooldown: [
@@ -579,14 +563,8 @@ export const HOME_SESSIONS: ReadonlyArray<HomeSession> = [
     rounds: 3,
     round_rest_s: 90,
     warmup: [
-      drill(
-        'Jumping jacks ou marche rapide',
-        60,
-        'De quoi chauffer et respirer plus fort.',
-        false,
-        'CARDIO/JUMPING_JACKS'
-      ),
-      drill('Rotations du buste', 30, 'Debout, bras détendus, de plus en plus loin.'),
+      drill('Jumping jacks ou marche rapide', 60, 'De quoi chauffer et respirer plus fort.', false),
+      drill('Fentes avant alternées', 45, 'Lentes, le genou arrière frôle le sol, le buste droit.'),
     ],
     exercises: [
       chairSquat,
@@ -655,13 +633,7 @@ export const HOME_SESSIONS: ReadonlyArray<HomeSession> = [
         'Une main sur la chaise, le bassin avance, fessier serré.',
         true
       ),
-      drill(
-        'Ischios, talon sur la chaise',
-        45,
-        'Jambe tendue, dos droit, penche-toi.',
-        true,
-        'WARM_UP/STANDING_HAMSTRING_STRETCH'
-      ),
+      drill('Ischios, talon sur la chaise', 45, 'Jambe tendue, dos droit, penche-toi.', true),
       drill('Pigeon au sol', 60, 'Le tibia avant en travers, le buste descend.', true),
       drill(
         'Rotation thoracique à quatre pattes',
