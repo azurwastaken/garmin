@@ -72,7 +72,15 @@ const optional = (form: FormData, name: string) => {
   return typeof value === 'string' && value !== '' ? value : undefined
 }
 
-export function CafeCard({ today }: { readonly today: CaffeineToday }) {
+// The day's caffeine and its quick buttons; compact (the home page): without the method's note
+// nor the custom drink, which /cafe keeps
+export function CafeCard({
+  today,
+  compact = false,
+}: {
+  readonly today: CaffeineToday
+  readonly compact?: boolean
+}) {
   const router = useRouter()
   // The intake the last tap saved: undoable while it is still today's
   const [last, setLast] = useState<CaffeineIntake | null>(null)
@@ -142,12 +150,14 @@ export function CafeCard({ today }: { readonly today: CaffeineToday }) {
           ? `Seuil passé : le dernier café était conseillé avant ${today.cutoff.clock}`
           : `Dernier café conseillé avant ${today.cutoff.clock}`}
       </p>
-      <p className="note">
-        Estimations (demi-vie moyenne {HALF_LIFE_H} h, EFSA 2015). Seuil affiché : un café filtre (
-        {STANDARD_COFFEE_MG} mg) bu avant {today.cutoff.clock} n'en laisse que {BEDTIME_LEFT_MG} mg
-        au coucher. Repère des études : {fmt(RULE_HOURS, 1)} h avant le coucher, soit{' '}
-        {today.rule_cutoff.clock} (Gardiner et al. 2023).
-      </p>
+      {compact ? null : (
+        <p className="note">
+          Estimations (demi-vie moyenne {HALF_LIFE_H} h, EFSA 2015). Seuil affiché : un café filtre
+          ({STANDARD_COFFEE_MG} mg) bu avant {today.cutoff.clock} n'en laisse que {BEDTIME_LEFT_MG}{' '}
+          mg au coucher. Repère des études : {fmt(RULE_HOURS, 1)} h avant le coucher, soit{' '}
+          {today.rule_cutoff.clock} (Gardiner et al. 2023).
+        </p>
+      )}
 
       <form className="cafe-quick" onSubmit={quick} aria-label="Ajouter une boisson">
         {QUICK.map((kind) => (
@@ -164,33 +174,35 @@ export function CafeCard({ today }: { readonly today: CaffeineToday }) {
           </button>
         ))}
       </form>
-      <details className="cafe-other">
-        <summary>Autre…</summary>
-        <form className="stack" onSubmit={other}>
-          <label>
-            Boisson
-            <select name="kind" defaultValue="custom">
-              {DRINK_KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {DRINKS[kind].label}
-                  {DRINKS[kind].mg === null ? '' : ` (${DRINKS[kind].mg} mg)`}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Caféine en mg (vide : celle du catalogue)
-            <input name="mg" type="number" inputMode="numeric" min={1} max={1000} step={1} />
-          </label>
-          <label>
-            Heure (vide : maintenant)
-            <input name="time" type="time" />
-          </label>
-          <button className="primary" type="submit" disabled={pending}>
-            Ajouter
-          </button>
-        </form>
-      </details>
+      {compact ? null : (
+        <details className="cafe-other">
+          <summary>Autre…</summary>
+          <form className="stack" onSubmit={other}>
+            <label>
+              Boisson
+              <select name="kind" defaultValue="custom">
+                {DRINK_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {DRINKS[kind].label}
+                    {DRINKS[kind].mg === null ? '' : ` (${DRINKS[kind].mg} mg)`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Caféine en mg (vide : celle du catalogue)
+              <input name="mg" type="number" inputMode="numeric" min={1} max={1000} step={1} />
+            </label>
+            <label>
+              Heure (vide : maintenant)
+              <input name="time" type="time" />
+            </label>
+            <button className="primary" type="submit" disabled={pending}>
+              Ajouter
+            </button>
+          </form>
+        </details>
+      )}
 
       {undo === undefined ? null : (
         <p>
@@ -211,7 +223,9 @@ export function CafeCard({ today }: { readonly today: CaffeineToday }) {
       )}
 
       {today.intakes.length === 0 ? (
-        <p className="note">Rien de noté aujourd'hui.</p>
+        compact ? null : (
+          <p className="note">Rien de noté aujourd'hui.</p>
+        )
       ) : (
         <ul className="cafe-list" aria-label="Aujourd'hui">
           {today.intakes.map((intake) => (

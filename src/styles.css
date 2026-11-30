@@ -1653,6 +1653,145 @@ textarea:focus {
 }
 /* --- end /nutrition --- */
 
+/* --- / (the home page) --- */
+/* This morning beside today, each a column of cards */
+.home-lead {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 48px 56px;
+  align-items: start;
+}
+.home-lead > div {
+  display: grid;
+  gap: 28px;
+  align-content: start;
+}
+.home-lead > div > .sub {
+  margin: -24px 0 0;
+}
+.home-garmin {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.home-sub .status {
+  font-family: var(--sans);
+  font-size: 13.5px;
+}
+/* A row of figures: four across, two in a column or on a phone */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px 24px;
+}
+.home-morning .figures {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.figures .tile .value {
+  font-size: 36px;
+}
+.home-plan + .home-plan {
+  margin-top: 18px;
+}
+.home-plan-title {
+  font-weight: 500;
+  margin: 0 0 6px;
+}
+.home-plan .place {
+  margin: 10px 0 2px;
+}
+.home-plan details {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.home-volume {
+  margin-top: 40px;
+}
+/* The races to come: how many days to go, large, over the race */
+.races-ahead {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 28px 28px;
+}
+.race-ahead {
+  display: grid;
+  gap: 4px;
+  text-decoration: none;
+}
+.race-ahead:hover .race-ahead-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.race-ahead-count {
+  font-family: var(--serif);
+  font-size: 44px;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums;
+}
+.race-ahead-name {
+  font-weight: 500;
+  font-size: 15px;
+  margin-top: 4px;
+}
+.race-ahead-facts {
+  color: var(--muted);
+  font-size: 13px;
+}
+/* The latest activities: one line each, the numbers aligned; two lines on a phone */
+.recent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+.recent li {
+  border-top: 1px solid var(--line);
+}
+.recent li:first-child {
+  border-top-color: var(--ink);
+}
+.recent-row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+  gap: 4px 20px;
+  align-items: baseline;
+  padding: 12px 0;
+  text-decoration: none;
+}
+.recent-row:hover {
+  background: var(--wash);
+}
+.recent-day {
+  color: var(--muted);
+  font-size: 13px;
+}
+.recent-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.recent-name small {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12.5px;
+  margin-left: 8px;
+}
+.recent-facts {
+  display: flex;
+  gap: 18px;
+  font-size: 13px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.home-totals {
+  margin-top: 56px;
+  color: var(--muted);
+}
+/* --- end / --- */
+
 /* --- Phones (routes/__root.tsx's tab bar and sheet): the layout by width, the touch by pointer.
    Last in the sheet, so each rule here wins over the one it adjusts. --- */
 /* /body and /renfo in one column: the stage scrolls with the page */
@@ -1946,3 +2085,39 @@ textarea:focus {
   }
 }
 /* --- end phones --- */
+/* The home page on a phone: figures two by two, an activity on two lines */
+@media (max-width: 720px) {
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 16px;
+  }
+  .figures .tile .value {
+    font-size: 30px;
+  }
+  /* A race on a row: the days to go, then the race */
+  .races-ahead {
+    gap: 0;
+  }
+  .races-ahead .card {
+    padding: 12px 0;
+  }
+  .race-ahead {
+    grid-template-columns: 5.2rem minmax(0, 1fr);
+    gap: 2px 12px;
+    align-items: baseline;
+  }
+  .race-ahead-count {
+    grid-row: span 3;
+    font-size: 30px;
+  }
+  .race-ahead-name {
+    margin-top: 0;
+  }
+  .recent-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .recent-facts {
+    flex-wrap: wrap;
+    gap: 4px 14px;
+  }
+}

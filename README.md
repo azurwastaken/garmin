@@ -488,12 +488,17 @@ src/
 <details>
 <summary><b>🌐 Web pages</b></summary>
 
-- `/`: the connection at a glance, then today: the night against its 28-day normal (green, orange
-  or red, and why), the planned workout, the day's planned burn and the plan's protein, your
-  journal; a strength session planned today, with its exercises. The last 7 days against the 7 before, the last night, hours per week by sport, and HRV,
-  resting HR and sleep over 28 days.
-  Under today, the Café card: one tap per usual drink, the day's mg, what is left now and at
-  bedtime, the cut-off for the last coffee, and a warning after a short night.
+- `/`: the day first, dated.
+  - This morning: the night against its 28-day normal (green, orange or red, and why), its sleep,
+    HRV, resting HR and readiness.
+  - Beside it, today: the planned workout, or the strength session with its exercises, started
+    from here at the gym or at home (where it is best done, and why); the day's burn, the plan's
+    protein, the weigh-in; the caffeine card, one tap per usual drink (the method and a custom
+    drink on `/cafe`).
+  - The target races to come: days to go, the course, the predicted time.
+  - The journal when it has notes; the last 7 days against the 7 before, hours per week by sport;
+    HRV, resting HR and sleep over 28 days; the latest activities, one line each (two on a phone).
+  - Garmin's connection is a word in the header, a card when it needs a hand.
 - `/runs`: running over 26 or 52 weeks, or all of it.
   - Volume: km per week and the time per HR zone.
   - Each run's pace, and the longest run.

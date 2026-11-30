@@ -286,6 +286,10 @@ export interface StrengthToday {
   readonly title: string
   readonly exercises: ReadonlyArray<string>
   readonly flags: number
+  // The programme's session (A, B…), for the player; null for a calendar entry that is none
+  readonly session: string | null
+  // Where it is best done; null without a session
+  readonly place: Place | null
 }
 
 // The day whose phase the page shows: today, or in a recovery week the next phase's first day
@@ -982,6 +986,16 @@ export class Strength extends Context.Service<
         const [planned] = (yield* calendarFrom(day)).filter((entry) => entry.day === day)
         const current = (yield* program).program
         const pains = yield* recentPains(day, current.pain_rule.days)
+        const where = (id: string | null) => {
+          const session = current.sessions.find((known) => known.id === id)
+          return session === undefined
+            ? null
+            : placeOf(
+                session,
+                sessionPlan(current, session.id, day, 'gym'),
+                sessionPlan(current, session.id, day, 'maison')
+              )
+        }
         if (planned !== undefined) {
           const plan =
             planned.session === null ? null : sessionPlan(current, planned.session, day, 'gym')
@@ -993,6 +1007,8 @@ export class Strength extends Context.Service<
               plan === null
                 ? 0
                 : painFlags(plan.exercises, pains, current.pain_rule.threshold).length,
+            session: plan === null ? null : planned.session,
+            place: plan === null ? null : where(planned.session),
           } satisfies StrengthToday
         }
         const proposed = (yield* proposal({
@@ -1010,6 +1026,8 @@ export class Strength extends Context.Service<
               title: proposed.workout.name,
               exercises: proposed.plan.exercises.map((exercise) => exercise.name),
               flags: proposed.pain.length,
+              session: proposed.session,
+              place: where(proposed.session),
             } satisfies StrengthToday)
       })
 
