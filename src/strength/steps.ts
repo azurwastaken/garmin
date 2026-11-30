@@ -48,15 +48,21 @@ export const GYM_WARMUP: ReadonlyArray<Drill> = [
     per_side: false,
   },
   {
-    name: 'Squats et fentes au poids du corps',
-    cue: 'Une dizaine de chaque, lents, l’amplitude qui grandit.',
-    seconds: 60,
+    name: 'Squats au poids du corps',
+    cue: 'Une dizaine, lents, l’amplitude qui grandit.',
+    seconds: 45,
     per_side: false,
   },
   {
-    name: 'Montées sur pointes et sautillements',
-    cue: 'Souple sur les chevilles, sans forcer le genou.',
+    name: 'Fentes avant alternées',
+    cue: 'Lentes, le genou arrière frôle le sol, le buste droit.',
     seconds: 45,
+    per_side: false,
+  },
+  {
+    name: 'Montées sur pointes',
+    cue: 'Deux pieds, souple sur les chevilles.',
+    seconds: 30,
     per_side: false,
   },
 ]

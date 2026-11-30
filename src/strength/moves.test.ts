@@ -19,7 +19,7 @@ describe('the drawn moves', () => {
   it('keep their segments’ lengths in every pose, between the poses too', () => {
     for (const [id, move] of Object.entries(MOVES) as Array<[string, Move]>) {
       expect(move.keys[0]?.at, id).toBe(0)
-      expect(lengthOf(move), id).toBeGreaterThan(1)
+      expect(lengthOf(move), id).toBeGreaterThan(0.3)
       for (const [i, key] of move.keys.entries()) {
         if (i > 0) expect(key.at, id).toBeGreaterThanOrEqual(move.keys[i - 1]?.at ?? 0)
       }

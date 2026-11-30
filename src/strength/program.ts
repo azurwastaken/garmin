@@ -449,6 +449,7 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
         load: 'Poids du corps, une main sur le dossier ; un livre sous l’avant-pied pour l’amplitude',
         reps: 15,
         tempo: '3-1-3',
+        cue: 'Sur une jambe, une main sur le dossier, l’autre pied replié derrière : monte sur la pointe en 3 s, 1 s en haut, redescends en 3 s.',
       },
     },
     {

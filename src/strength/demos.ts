@@ -1,10 +1,9 @@
 import { ANIMATED } from './animated.ts'
 import type { MoveId } from './moves.ts'
 
-// How an exercise is shown done, without I/O (the player runs it too): Garmin's animation of the
-// same movement, or of the closest one Garmin animates with a line on what differs; else this
-// app's own line drawing of it (moves.ts); a link to look for a video only for a new exercise of
-// the coach's that neither has, opened only when tapped. The animations are fetched by this server from
+// How an exercise is shown done, without I/O (the player runs it too): Garmin's animation when it
+// is exactly the exercise, else this app's own line drawing of it (moves.ts); a link to look for
+// a video only for a new exercise of the coach's that neither has, opened only when tapped. The animations are fetched by this server from
 // Garmin's public catalog and served from here (see demo-media.ts): the browser asks nobody else.
 
 export type AnimatedKey = (typeof ANIMATED)[number]
@@ -44,158 +43,93 @@ export const drawn = (move: MoveId, note: string | null = null): Demo => ({
   search: '',
 })
 
-const SPLIT_HOME = shown(
-  'LUNGE/BARBELL_BULGARIAN_SPLIT_SQUAT',
-  'L’animation porte une barre : le même geste sans charge, le pied arrière sur la chaise.'
-)
-const RDL_HOME = shown(
-  'DEADLIFT/SINGLE_LEG_DEADLIFT_WITH_BARBELL',
-  'Sans barre, une main sur le dossier de la chaise pour l’équilibre.'
-)
-const CALF_HOME = shown(
-  'CALF_RAISE/STANDING_BARBELL_CALF_RAISE',
-  'Sur une jambe et sans barre, une main sur le dossier.'
-)
-const SOLEUS = (load: string) =>
-  shown(
-    'CALF_RAISE/STANDING_BARBELL_CALF_RAISE',
-    `Le genou fléchi à 30–40° tout du long, ${load} : c’est ce qui fait travailler le soléaire.`
-  )
-const BRIDGE_CHAIR = shown('HIP_RAISE/SINGLE_LEG_HIP_RAISE', 'Le talon posé sur l’assise.')
-const COPENHAGEN = shown(
-  'PLANK/SIDE_PLANK_WITH_FEET_ON_BENCH',
-  'Au Copenhagen, seule la jambe du dessus repose sur le banc (ou la chaise), l’autre pend libre.'
-)
-
-const SHOULDER_TAPS = shown(
-  'PLANK/PLANK_WITH_ARM_VARIATIONS',
-  'Une main vient toucher l’épaule opposée, le bassin ne bascule pas.'
-)
-
 // By the exercise's id in the logbook: the programme's (its home variant's with _maison) and the
-// home sessions'
+// home sessions'. Garmin's animation only when it is the exercise itself (one leg when it is one
+// leg, the knee bent when it is, the same support); else the app's drawing of it.
 export const DEMOS: Readonly<Record<string, Demo>> = {
-  split_squat: shown(
-    'LUNGE/BARBELL_BULGARIAN_SPLIT_SQUAT',
-    'L’animation porte une barre : le même geste avec tes haltères.'
-  ),
-  split_squat_maison: SPLIT_HOME,
-  chair_split_squat: SPLIT_HOME,
+  split_squat: drawn('bulgarian_bench'),
+  split_squat_maison: drawn('bulgarian_chair'),
+  chair_split_squat: drawn('bulgarian_chair'),
   step_down: drawn('step_down'),
   step_down_maison: drawn('single_leg_sit'),
-  romanian_deadlift: shown(
-    'DEADLIFT/BARBELL_STRAIGHT_LEG_DEADLIFT',
-    'Les jambes sont tendues dans l’animation : garde les genoux souples, stop à mi-tibia.'
-  ),
-  romanian_deadlift_maison: RDL_HOME,
-  chair_single_leg_rdl: RDL_HOME,
-  calf_raise_straight: shown(
-    'CALF_RAISE/STANDING_BARBELL_CALF_RAISE',
-    'Sur une jambe, l’haltère à la main, l’avant du pied au bord d’une marche.'
-  ),
-  calf_raise_straight_maison: CALF_HOME,
-  single_leg_calf_raise: CALF_HOME,
-  calf_raise_bent: SOLEUS('assis à la machine'),
-  calf_raise_bent_maison: SOLEUS('sur une jambe'),
-  bent_knee_calf_raise: SOLEUS('sur une jambe'),
+  romanian_deadlift: drawn('romanian_deadlift'),
+  romanian_deadlift_maison: drawn('single_leg_rdl'),
+  chair_single_leg_rdl: drawn('single_leg_rdl'),
+  calf_raise_straight: drawn('calf_step'),
+  calf_raise_straight_maison: drawn('calf_single'),
+  single_leg_calf_raise: drawn('calf_single'),
+  calf_raise_bent: drawn('calf_seated'),
+  calf_raise_bent_maison: drawn('calf_bent'),
+  bent_knee_calf_raise: drawn('calf_bent'),
   dead_bug: drawn('dead_bug'),
-  side_plank_abduction: shown('PLANK/SIDE_PLANK', 'Ajoute la levée de la jambe du dessus, tendue.'),
-  side_plank_abduction_maison: shown(
-    'PLANK/SIDE_PLANK',
-    'Ajoute la levée de la jambe du dessus, tendue, 2 s en haut.'
+  side_plank_abduction: drawn('side_plank_abduction', 'Vu de face.'),
+  side_plank_abduction_maison: drawn('side_plank_abduction', 'Vu de face.'),
+  copenhagen_plank: drawn(
+    'copenhagen',
+    'Vu de face : la jambe du dessus sur le banc ou la chaise.'
   ),
-  copenhagen_plank: COPENHAGEN,
-  copenhagen_plank_maison: COPENHAGEN,
+  copenhagen_plank_maison: drawn(
+    'copenhagen',
+    'Vu de face : la jambe du dessus sur le banc ou la chaise.'
+  ),
   single_leg_bridge: shown('HIP_RAISE/SINGLE_LEG_HIP_RAISE'),
-  single_leg_bridge_maison: BRIDGE_CHAIR,
-  chair_single_leg_bridge: BRIDGE_CHAIR,
+  single_leg_bridge_maison: drawn('bridge_chair'),
+  chair_single_leg_bridge: drawn('bridge_chair'),
   nordic_curl: drawn('nordic_curl'),
-  nordic_curl_maison: shown(
-    'PLANK/BRIDGE_ONE_LEG_BRIDGE',
-    'Les talons sur l’assise de la chaise : monte sur deux jambes, redescends en 4 s sur une.'
-  ),
+  nordic_curl_maison: drawn('hamstring_bridge'),
   pallof_press: drawn(
     'pallof_press',
     'La poulie est sur ton côté : presse droit devant, le buste ne tourne pas vers elle.'
   ),
-  pallof_press_maison: SHOULDER_TAPS,
-  plank_shoulder_tap: SHOULDER_TAPS,
-  pogo_hops: shown('CARDIO/JUMP_ROPE', 'Le même rebond bref sur les chevilles, sans corde.'),
-  chair_step_up: shown(
-    'SQUAT/DUMBBELL_STEP_UP',
-    'Sans haltères, sur la chaise calée contre un mur ; redescends en 3 s.'
-  ),
-  wall_sit: shown(
-    'POSE/CHAIR',
-    'Contre le mur, le dos appuyé, les cuisses plus basses, et tu tiens sans bouger.'
-  ),
-  forearm_plank: shown('PLANK/PLANK'),
-  side_plank: shown('PLANK/SIDE_PLANK'),
-  prone_back_extension: shown('POSE/LOCUST', 'Les bras devant toi, pas le long du corps.'),
-  hip_airplane: shown(
-    'POSE/WARRIOR_THREE',
-    'Une fois penché, ouvre le bassin vers le plafond puis referme, une main sur la chaise.'
-  ),
-  chair_squat: shown('SQUAT/SQUAT', 'Descends jusqu’à effleurer l’assise de la chaise.'),
-  incline_push_up: shown('PUSH_UP/PUSH_UP', 'Les mains sur l’assise de la chaise : plus facile.'),
-  reverse_lunge: shown('LUNGE/DUMBBELL_REVERSE_LUNGE', 'Sans haltères.'),
+  pallof_press_maison: drawn('shoulder_taps'),
+  plank_shoulder_tap: drawn('shoulder_taps'),
+  pogo_hops: drawn('pogo_hops'),
+  chair_step_up: drawn('chair_step_up'),
+  wall_sit: drawn('wall_sit'),
+  forearm_plank: drawn('forearm_plank'),
+  side_plank: drawn('side_plank', 'Vu de face.'),
+  prone_back_extension: drawn('superman'),
+  clamshell: shown('HIP_RAISE/CLAMS'),
+  chair_squat: drawn('chair_squat'),
+  incline_push_up: drawn('incline_push_up'),
+  reverse_lunge: drawn('reverse_lunge'),
   chair_dips: drawn('chair_dips'),
-  incline_mountain_climber: shown(
-    'PLANK/MOUNTAIN_CLIMBER',
-    'Les mains sur l’assise de la chaise : plus facile.'
-  ),
+  incline_mountain_climber: drawn('incline_mountain_climber'),
   glute_bridge: shown('HIP_RAISE/HIP_RAISE'),
-  pike_push_up: shown(
-    'POSE/DOWNWARD_FACING_DOG',
-    'De ce V inversé, plie les coudes pour descendre la tête entre les mains, puis pousse.'
-  ),
+  pike_push_up: drawn('pike_push_up'),
   prone_ytw: drawn('prone_ytw', 'Vu de dessus : les bras dessinent un Y, un T, puis un W.'),
-  hollow_hold: shown(
-    'CORE/THE_HUNDRED',
-    'Tiens la position, bras tendus derrière la tête, sans battre des bras.'
-  ),
+  hollow_hold: drawn('hollow_hold'),
 }
-
-const PIGEON = shown('POSE/ONE_LEGGED_PIGEON')
-const PSOAS = shown('MOVE/PSOAS_LUNGE_STRETCH', 'Le genou arrière au sol, une main sur la chaise.')
-const HAMSTRING = shown('WARM_UP/STANDING_HAMSTRING_STRETCH', 'Le talon sur l’assise de la chaise.')
-const BUTTERFLY = shown('POSE/BOUND_ANGLE')
 
 // The warm-ups' and stretches' drills, by their name (home.ts, steps.ts); the bike's five minutes
 // need none
 export const DRILL_DEMOS: Readonly<Record<string, Demo>> = {
-  'Squats et fentes au poids du corps': shown('SQUAT/SQUAT'),
-  'Montées sur pointes et sautillements': shown(
-    'SQUAT/RELEVE_STRAIGHT_LEG_AND_KNEE_BENT_WITH_ONE_LEG_VARIATION'
-  ),
+  'Squats au poids du corps': shown('SQUAT/SQUAT'),
+  'Fentes avant alternées': shown('LUNGE/LUNGE'),
+  'Montées sur pointes': drawn('calf_double'),
   'Marche sur place, genoux hauts': drawn('march'),
   'Balancier de jambe avant-arrière': drawn('leg_swings'),
   'Squats lents': shown('SQUAT/SQUAT'),
-  'Montées sur pointes': shown('SQUAT/RELEVE_STRAIGHT_LEG_AND_KNEE_BENT_WITH_ONE_LEG_VARIATION'),
   'Étirement des quadriceps debout': drawn('quad_stretch'),
-  'Ischios, talon sur la chaise': HAMSTRING,
+  'Ischios, talon sur la chaise': shown('WARM_UP/STANDING_HAMSTRING_STRETCH'),
   'Mollets contre le mur': drawn('calf_wall'),
-  'Cercles de hanche': shown('WARM_UP/HIP_CIRCLES'),
-  'Fentes latérales lentes': shown('LUNGE/SHIFTING_SIDE_LUNGE'),
+  'Cercles de bassin': shown('WARM_UP/HIP_CIRCLES'),
+  'Fentes latérales lentes': drawn('side_lunge', 'Vu de face.'),
   'Bird dog': shown('CORE/ARM_AND_LEG_EXTENSION_ON_KNEES'),
-  'Pigeon au sol': PIGEON,
-  'Fente du psoas, genou au sol': PSOAS,
-  'Papillon assis': BUTTERFLY,
-  'Jumping jacks ou marche rapide': shown('CARDIO/JUMPING_JACKS'),
-  'Fentes avant alternées': shown('LUNGE/LUNGE'),
+  'Pigeon au sol': shown('POSE/ONE_LEGGED_PIGEON'),
+  'Fente du psoas, genou au sol': drawn('psoas_kneeling'),
+  'Papillon assis': shown('POSE/BOUND_ANGLE'),
+  'Jumping jacks': shown('CARDIO/JUMPING_JACKS'),
   'Respiration, allongé': shown('MOVE/BELLY_BREATHING'),
   'Chaîne arrière, debout': shown('POSE/STANDING_FORWARD_BEND'),
   'Cercles de bras': shown('LATERAL_RAISE/ARM_CIRCLES'),
-  'Pompes contre le mur': shown('PUSH_UP/PUSH_UP', 'Debout, les mains contre le mur.'),
-  'Pectoraux, avant-bras sur le dossier': shown('WARM_UP/CHEST_OPENERS'),
+  'Pompes contre le mur': drawn('wall_push_up'),
+  'Ouvertures de poitrine': shown('WARM_UP/CHEST_OPENERS'),
   'Posture de l’enfant': shown('POSE/CHILDS'),
-  'Cercles de cheville': shown('WARM_UP/ANKLE_STRETCH', 'Le pied dessine des cercles.'),
-  'Genou au mur (cheville)': shown(
-    'WARM_UP/ANKLE_LUNGES',
-    'Face au mur, le genou vient le toucher.'
-  ),
-  'Rotation thoracique à quatre pattes': shown('POSE/THREAD_THE_NEEDLE'),
-  'Squat profond tenu': shown('POSE/SQUAT_PALM_PRESS', 'Les mains sur l’assise si besoin.'),
+  'Cercles de cheville': drawn('ankle_circles'),
+  'Genou au mur (cheville)': drawn('knee_to_wall'),
+  'Enfilage d’aiguille, à quatre pattes': shown('POSE/THREAD_THE_NEEDLE'),
+  'Squat profond, mains jointes': shown('POSE/SQUAT_PALM_PRESS'),
 }
 
 export const drillDemo = (name: string): Demo | null =>

@@ -10,6 +10,7 @@ import {
   type Pose,
   poseAt,
   type Prop,
+  type Segments,
   segmentsOf,
   type Vec,
 } from '#src/strength/moves.ts'
@@ -58,10 +59,11 @@ const pointsOf = (move: Move): Array<Vec> => {
       case 'cable':
         return [prop.from]
       default:
+        // What moves with the body is inside its frame already
         return []
     }
   })
-  return [...body, ...props, ...(move.view === 'side' ? ([[0, 0]] as Array<Vec>) : [])]
+  return [...body, ...props, ...(move.view === 'above' ? [] : ([[0, 0]] as Array<Vec>))]
 }
 
 // The frame around the move, 16:9, y flipped in the transform below
@@ -88,8 +90,38 @@ const frameOf = (move: Move) => {
 const line = (points: ReadonlyArray<Vec>) =>
   points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(3)} ${y.toFixed(3)}`).join(' ')
 
-function PropShape({ prop, hand }: { readonly prop: Prop; readonly hand: Vec }) {
+// A dumbbell at a hand, seen from its side: a short bar and its two plates
+const dumbbell = (hand: Vec | undefined) =>
+  hand === undefined
+    ? null
+    : `M${(hand[0] - 0.09).toFixed(3)} ${hand[1].toFixed(3)} L${(hand[0] + 0.09).toFixed(3)} ${hand[1].toFixed(3)} M${(hand[0] - 0.09).toFixed(3)} ${(hand[1] - 0.05).toFixed(3)} L${(hand[0] - 0.09).toFixed(3)} ${(hand[1] + 0.05).toFixed(3)} M${(hand[0] + 0.09).toFixed(3)} ${(hand[1] - 0.05).toFixed(3)} L${(hand[0] + 0.09).toFixed(3)} ${(hand[1] + 0.05).toFixed(3)}`
+
+function PropShape({ prop, s }: { readonly prop: Prop; readonly s: Segments }) {
+  const hand = s.arms.near[2] ?? s.shoulder.near
   switch (prop.kind) {
+    case 'dumbbells':
+      return (
+        <path
+          className="move-weight"
+          d={`${dumbbell(s.arms.near[2]) ?? ''} ${dumbbell(s.arms.far[2]) ?? ''}`}
+        />
+      )
+    case 'dumbbell':
+      return <path className="move-weight" d={dumbbell(s.arms.near[2]) ?? ''} />
+    case 'barbell':
+      return <circle className="move-weight" cx={hand[0]} cy={hand[1]} r={0.2} />
+    case 'knee-pad': {
+      const knee = s.legs.near[1] ?? hand
+      return (
+        <path
+          className="move-weight"
+          d={line([
+            [knee[0] - 0.14, knee[1] + 0.08],
+            [knee[0] + 0.06, knee[1] + 0.08],
+          ])}
+        />
+      )
+    }
     case 'chair': {
       const front = prop.back + prop.seat * CHAIR.depth
       return (
@@ -156,7 +188,7 @@ function Figure({
   readonly ghost?: boolean
 }) {
   const s = segmentsOf(pose, move.view)
-  const above = move.view === 'above'
+  const above = move.view !== 'side'
   const trunk = above
     ? [
         [s.shoulder.near, s.shoulder.far],
@@ -167,7 +199,7 @@ function Figure({
     <g className={ghost ? 'move-figure ghost' : 'move-figure'}>
       {move.props.map((prop, i) => (
         // A move's props never change order
-        <PropShape key={i} prop={prop} hand={s.arms.near[2] ?? s.shoulder.near} />
+        <PropShape key={i} prop={prop} s={s} />
       ))}
       <path className={above ? 'move-limb' : 'move-limb far'} d={line(s.legs.far)} />
       <path className={above ? 'move-limb' : 'move-limb far'} d={line(s.arms.far)} />
@@ -258,7 +290,7 @@ export function MoveFigure({
       style={{ strokeWidth: STROKE }}
     >
       <g transform="scale(1,-1)">
-        {move.view === 'side' ? (
+        {move.view === 'above' ? null : (
           <path
             className="move-floor"
             d={line([
@@ -266,7 +298,7 @@ export function MoveFigure({
               [x1, 0],
             ])}
           />
-        ) : null}
+        )}
         {reduced ? (
           <>
             {furthest === undefined ? null : <Figure pose={furthest} move={move} ghost />}

@@ -1519,6 +1519,10 @@ textarea:focus {
   stroke-width: 0.015;
   stroke-dasharray: 0.05 0.03;
 }
+.move-weight {
+  stroke: var(--ink-2);
+  stroke-width: 0.03;
+}
 .move-floor {
   stroke: var(--line);
   stroke-width: 0.015;

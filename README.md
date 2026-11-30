@@ -550,15 +550,14 @@ src/
     − and +, how it felt (easy, right, hard), the rest counted down with three beeps and the next
     set under it; per side, left then right. The load moves set by set with the last one, the
     screen stays on, a reload resumes the session; the end goes to the logbook, with a note.
-  - Each exercise shown done: Garmin Connect's animation of it (a 3D model, five angles to choose
-    from, looping without sound), or of the closest one Garmin animates with a line on what
-    differs; else a link to a video search. The server fetches an animation from Garmin's public
-    catalog the first time it is shown and keeps it in `data/demos/` (left out of the backups):
-    the browser asks nobody else. The next exercise plays small during the rest. Garmin's
-    strength, yoga, pilates and mobility catalogs animate 382 exercises; the few none comes close
-    to (the dead bug, the Nordic curl, the Pallof press, the step-down, chair dips, Y-T-W, some
-    stretches) are drawn by the app itself, a line figure in profile or seen from above, its feet
-    and hands placed where they go (`strength/moves.ts`).
+  - Each exercise shown done: Garmin Connect's animation when it is exactly the exercise (a 3D
+    model, five angles to choose from, looping without sound): the same legs (one or two), the
+    same knee, the same support; else the app's own drawing of it (`strength/moves.ts`), a line
+    figure in profile, from the front or from above, its feet and hands placed where they go and
+    the chair, wall, step, bench, weights or cable around it, at the exercise's tempo. The server
+    fetches an animation from Garmin's public catalog the first time it is shown and keeps it in
+    `data/demos/` (left out of the backups): the browser asks nobody else. The next exercise plays
+    small during the rest.
   - `/renfo/exercices`: every exercise the sessions use, warm-ups and stretches included, each
     with its animation (tapped to play) and how to do it.
   - The next load of each exercise, by double progression: every set at the reps without a hard

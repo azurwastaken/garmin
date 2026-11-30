@@ -251,24 +251,26 @@ const deadBug: HomeExercise = {
   harder: 'Tempo 4-1-4.',
 }
 
-const hipAirplane: HomeExercise = {
-  id: 'hip_airplane',
-  name: 'Avion de hanche',
-  cue: 'Penché en avant sur une jambe comme au soulevé roumain, une main sur le dossier : ouvre le bassin vers le plafond puis referme, lentement.',
-  sets: 2,
-  reps: 5,
+const clamshell: HomeExercise = {
+  id: 'clamshell',
+  name: 'Coquillage (clamshell)',
+  cue: 'Allongé sur le côté, genoux fléchis, pieds joints : le genou du dessus s’ouvre sans que le bassin bascule en arrière.',
+  sets: 3,
+  reps: 15,
   seconds: null,
   per_side: true,
-  tempo: '3-1-3',
-  rest_s: 45,
-  primary: both('gluteus_medius', 'gluteus_maximus', 'piriformis'),
-  secondary: [
-    ...both('obturator_internus', 'superior_gemellus', 'inferior_gemellus', 'quadratus_femoris'),
-    ...HAMSTRINGS,
-  ],
-  muscles: 'fessiers, rotateurs de hanche',
-  regression: 'Amplitude réduite, les deux mains sur la chaise.',
-  harder: 'Sans les mains.',
+  tempo: '2-1-2',
+  rest_s: 30,
+  primary: both('gluteus_medius', 'gluteus_minimus', 'piriformis'),
+  secondary: both(
+    'obturator_internus',
+    'superior_gemellus',
+    'inferior_gemellus',
+    'quadratus_femoris'
+  ),
+  muscles: 'moyen fessier, rotateurs de hanche',
+  regression: 'Amplitude réduite.',
+  harder: 'Pause de 3 s genou ouvert, puis les pieds décollés du sol.',
 }
 
 const plank: HomeExercise = {
@@ -535,15 +537,14 @@ export const HOME_SESSIONS: ReadonlyArray<HomeSession> = [
     round_rest_s: 0,
     warmup: [
       drill(
-        'Cercles de hanche',
+        'Cercles de bassin',
         30,
-        'Une main sur le dossier, le genou dessine de grands cercles.',
-        true
+        'Mains sur les hanches, le bassin dessine de grands cercles, dans un sens puis dans l’autre.'
       ),
       drill('Fentes latérales lentes', 45, 'D’un côté puis de l’autre, le buste droit.'),
       drill('Bird dog', 45, 'À quatre pattes, bras et jambe opposés s’allongent, 2 s.', false),
     ],
-    exercises: [sidePlankAbduction, copenhagen, chairBridge, hipAirplane, deadBug, plank, superman],
+    exercises: [sidePlankAbduction, copenhagen, chairBridge, clamshell, deadBug, plank, superman],
     cooldown: [
       drill('Pigeon au sol', 45, 'Le tibia avant en travers, le buste descend.', true),
       drill(
@@ -563,7 +564,7 @@ export const HOME_SESSIONS: ReadonlyArray<HomeSession> = [
     rounds: 3,
     round_rest_s: 90,
     warmup: [
-      drill('Jumping jacks ou marche rapide', 60, 'De quoi chauffer et respirer plus fort.', false),
+      drill('Jumping jacks', 60, 'Bras et jambes s’écartent et se referment ensemble, souple.'),
       drill('Fentes avant alternées', 45, 'Lentes, le genou arrière frôle le sol, le buste droit.'),
     ],
     exercises: [
@@ -575,7 +576,11 @@ export const HOME_SESSIONS: ReadonlyArray<HomeSession> = [
       gluteBridge,
     ],
     cooldown: [
-      drill('Respiration, allongé', 60, 'Expire longuement, les genoux fléchis.'),
+      drill(
+        'Respiration, allongé',
+        60,
+        'Sur le dos, les jambes allongées, les mains sur le ventre : il se gonfle à l’inspiration, expire longuement.'
+      ),
       drill('Chaîne arrière, debout', 45, 'Les mains vers le sol, genoux souples.'),
     ],
   },
@@ -601,10 +606,9 @@ export const HOME_SESSIONS: ReadonlyArray<HomeSession> = [
     ],
     cooldown: [
       drill(
-        'Pectoraux, avant-bras sur le dossier',
+        'Ouvertures de poitrine',
         30,
-        'Le coude à hauteur d’épaule, tourne le buste à l’opposé.',
-        true
+        'Debout, bras tendus devant à hauteur d’épaule : ils s’ouvrent en arrière, puis reviennent.'
       ),
       drill('Posture de l’enfant', 45, 'Fesses sur les talons, bras devant.'),
     ],
@@ -636,12 +640,16 @@ export const HOME_SESSIONS: ReadonlyArray<HomeSession> = [
       drill('Ischios, talon sur la chaise', 45, 'Jambe tendue, dos droit, penche-toi.', true),
       drill('Pigeon au sol', 60, 'Le tibia avant en travers, le buste descend.', true),
       drill(
-        'Rotation thoracique à quatre pattes',
+        'Enfilage d’aiguille, à quatre pattes',
         30,
-        'Une main derrière la tête, le coude monte vers le plafond.',
+        'Une main glisse sous l’autre bras, l’épaule descend vers le sol, puis le bras remonte.',
         true
       ),
-      drill('Squat profond tenu', 60, 'Les mains sur l’assise, les talons au sol, le dos long.'),
+      drill(
+        'Squat profond, mains jointes',
+        60,
+        'Accroupi, les talons au sol, les paumes jointes devant la poitrine, les coudes écartent les genoux.'
+      ),
       drill('Papillon assis', 45, 'Plantes de pieds jointes, les genoux descendent.'),
     ],
   },
