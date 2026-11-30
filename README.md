@@ -552,9 +552,11 @@ src/
     screen stays on, a reload resumes the session; the end goes to the logbook, with a note.
   - Each exercise shown done: Garmin Connect's animation when it is exactly the exercise (a 3D
     model, five angles to choose from, looping without sound): the same legs (one or two), the
-    same knee, the same support; else the app's own drawing of it (`strength/moves.ts`), a line
-    figure in profile, from the front or from above, its feet and hands placed where they go and
-    the chair, wall, step, bench, weights or cable around it, at the exercise's tempo. The server
+    same knee, the same support; else the app's own: a 3D mannequin in the same manner (a grey
+    body, an orange shirt, black shorts, on white with its shadow) doing the exercise's own
+    movement (`strength/moves.ts`, in profile, from the front or from above, its feet and hands
+    placed where they go) with the chair, wall, step, bench, weights or cable around it, at the
+    exercise's tempo (three.js, one renderer for the page, `components/move-3d-engine.ts`). The server
     fetches an animation from Garmin's public catalog the first time it is shown and keeps it in
     `data/demos/` (left out of the backups): the browser asks nobody else. The next exercise plays
     small during the rest.

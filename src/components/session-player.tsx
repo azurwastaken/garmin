@@ -1,5 +1,14 @@
 import { Link } from '@tanstack/react-router'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 
 import { api } from '#src/api/client.ts'
 import { CLIPS, clipUrl, type Demo, searchUrl } from '#src/strength/demos.ts'
@@ -14,11 +23,29 @@ import {
   setsSummary,
 } from '#src/strength/loads.ts'
 import type { LoggedSet } from '#src/strength/log.ts'
+import type { MoveId } from '#src/strength/moves.ts'
 import type { Step } from '#src/strength/steps.ts'
 import type { RunExercise, SessionRun } from '#src/strength/strength.ts'
 
 import { duration, fmt } from './format.ts'
-import { MoveFigure } from './move-figure.tsx'
+// The 3D mannequin and three.js, in their own chunk
+const Move3D = lazy(() => import('./move-3d.tsx'))
+
+function MoveFigure({
+  id,
+  label,
+  still = false,
+}: {
+  readonly id: MoveId
+  readonly label: string
+  readonly still?: boolean
+}) {
+  return (
+    <Suspense fallback={<span className="move3d move3d-wait" />}>
+      <Move3D id={id} label={label} still={still} />
+    </Suspense>
+  )
+}
 
 // The session player: a session step by step as a coach app runs it. Each set shows its target
 // and the load to put on; the reps, the load and how it felt are typed in one tap each; the rest

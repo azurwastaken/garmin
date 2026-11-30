@@ -1475,62 +1475,15 @@ textarea:focus {
   background: var(--accent);
   color: var(--accent-ink);
 }
-/* A drawn move (components/move-figure.tsx): ink on the stage, the far limbs lighter */
-.move {
+/* A drawn move (components/move-3d.tsx): the 3D mannequin on Garmin's white stage */
+.move3d {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: var(--surface);
+  background: #fff;
   border: 1px solid var(--grid);
 }
-.move :is(path, circle) {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.move-limb,
-.move-trunk {
-  stroke: var(--ink);
-}
-.move-limb.far {
-  stroke: var(--axis);
-}
-.move-trunk {
-  stroke-width: 0.1;
-}
-.move-trunk.above {
-  stroke-width: 0.06;
-}
-.move .move-head {
-  fill: var(--surface);
-  stroke: var(--ink);
-  stroke-width: 0.035;
-}
-.move .move-face {
-  fill: var(--ink);
-  stroke: none;
-}
-.move-prop {
-  stroke: var(--muted);
-  stroke-width: 0.025;
-}
-.move-cable {
-  stroke: var(--series-2);
-  stroke-width: 0.015;
-  stroke-dasharray: 0.05 0.03;
-}
-.move-weight {
-  stroke: var(--ink-2);
-  stroke-width: 0.03;
-}
-.move-floor {
-  stroke: var(--line);
-  stroke-width: 0.015;
-}
-.move-figure.ghost {
-  opacity: 0.28;
-}
-.demo.compact .move {
+.demo.compact .move3d {
   max-width: 320px;
   margin: 4px 0 8px;
 }
