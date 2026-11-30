@@ -54,6 +54,12 @@ const SIDE_ARM = BODY.shoulders
 const SIDE_LEG = BODY.hips
 // Lying seen from above: the body's thickness over the floor
 const LYING = 0.12
+// The mannequin past its drawn joints: the top of its head over the head's centre, its hand
+const HEAD_TOP = 0.14
+const HAND = 0.17
+// Its shoe: past the drawn toe, and from the ankle to the toe tip
+const SHOE = 0.05
+const FOOT = 0.22
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const len = (v: V3) => Math.hypot(v[0], v[1], v[2])
@@ -236,17 +242,45 @@ export interface View3 {
   readonly position: V3
 }
 
-// Every point the move reaches, the props' corners too
+// A point `by` metres on from `b`, the way `a` to `b` goes
+const beyond = (a: V3 | undefined, b: V3 | undefined, by: number): Array<V3> => {
+  if (a === undefined || b === undefined) return []
+  const d = sub(b, a)
+  const l = len(d) || 1
+  return [[b[0] + (d[0] / l) * by, b[1] + (d[1] / l) * by, b[2] + (d[2] / l) * by]]
+}
+
+// Every point the move reaches (the body's: the top of the head over its centre, the hands past
+// the wrists), the props' corners too
 const reachOf = (move: Move): Array<V3> => {
   const length = lengthOf(move)
   const points = Array.from({ length: 24 }, (_, i) => {
     const j = joints3(poseAt(move, (length * i) / 24), move.view)
+    const hand = (chain: Chain) => beyond(chain.points[1], chain.points[2], HAND)
+    // The shoe past the drawn toe, or ahead of the ankle when the foot points at the viewer
+    const shoe = (chain: Chain): Array<V3> => {
+      const [, , ankle, toe] = chain.points
+      if (ankle === undefined) return []
+      if (toe !== undefined) return beyond(ankle, toe, SHOE)
+      return [
+        [
+          ankle[0] + j.toward[0] * FOOT,
+          ankle[1] + j.toward[1] * FOOT,
+          ankle[2] + j.toward[2] * FOOT,
+        ],
+      ]
+    }
     return [
       j.head,
+      ...beyond(j.neck, j.head, HEAD_TOP),
       ...j.arms.near.points,
       ...j.arms.far.points,
+      ...hand(j.arms.near),
+      ...hand(j.arms.far),
       ...j.legs.near.points,
       ...j.legs.far.points,
+      ...shoe(j.legs.near),
+      ...shoe(j.legs.far),
     ]
   }).flat()
   const props = fixedShapes(move).flatMap((shape): Array<V3> =>
@@ -288,7 +322,7 @@ export const viewOf = (move: Move, fov = 30, aspect = 16 / 9): View3 => {
   const vertical = (fov * Math.PI) / 180
   const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * aspect)
   const distance =
-    Math.max(halfHeight / Math.tan(vertical / 2), halfWidth / Math.tan(horizontal / 2)) * 1.04 +
+    Math.max(halfHeight / Math.tan(vertical / 2), halfWidth / Math.tan(horizontal / 2)) * 1.1 +
     depth * 0.4
   return {
     target,
