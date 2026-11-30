@@ -356,32 +356,33 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 <details>
 <summary><b>🗂️ <code>data/</code> layout</b></summary>
 
-| Path                                       | What                                                                           | From         |
-| ------------------------------------------ | ------------------------------------------------------------------------------ | ------------ |
-| `fit/YYYY/<activityId>.fit`                | the activity's original FIT file                                               | sync, export |
-| `fit/unmatched/<file>.fit`                 | export FIT files no Garmin Connect activity matches (kept, not ingested)       | export       |
-| `connect/activities/YYYY/<id>.json`        | Garmin Connect's activity summary (name, load, training effect, gear)          | sync         |
-| `connect/activities/YYYY/<id>.export.json` | the export's summary of the activity, used when the API's is missing           | export       |
-| `connect/strength/YYYY/<id>.json`          | a strength session's exercise sets, as Garmin Connect has them                 | sync         |
-| `connect/daily/YYYY/<date>.json`           | one day: stats, sleep, HRV, training readiness, max metrics                    | sync         |
-| `connect/body/YYYY-MM.json`                | a month of weigh-ins and body composition                                      | sync         |
-| `withings/YYYY-MM.json`                    | a month of Withings measure groups, as getmeas returned them                   | sync         |
-| `connect/calendar/YYYY-MM.json`            | a month of the Garmin calendar (scheduled workouts)                            | sync         |
-| `journal/YYYY/<instant>.json`              | one note of your journal                                                       | `log_note`   |
-| `caffeine/YYYY/<instant>.json`             | one drink with caffeine (time, kind, mg, note), from the MCP or the Café card  | the MCP      |
-| `meals/YYYY/<instant>.json`                | one meal (time, kind, note), from the MCP or the /sleep page                   | the MCP      |
-| `connect/workouts/<workoutId>.json`        | a workout's steps                                                              | sync         |
-| `races/<slug>.gpx`, `.json`, `.plan.json`  | a race's course, its facts, its plan (read on each request, not in SQL)        | `add_race`   |
-| `nutrition/plan.json`                      | the nutrition plan (read on each request, not in SQL)                          | the MCP      |
-| `strength/program.json`                    | the strength programme (read on each request, not in SQL)                      | the MCP      |
-| `strength/log/YYYY/<instant>.json`         | one session followed in the session player: each set's reps, kg, seconds, feel | the web app  |
-| `strength/machines.json`                   | each machine's settings (seat, pin) and load step (not in SQL)                 | the web app  |
-| `nutrition/supplements.json`               | the supplements taken (read on each request, not in SQL)                       | the MCP      |
-| `terrain/<area>/{z}/{x}/{y}.png`           | one area's relief tiles (terrarium) and its `tiles.json`, served at `/terrain` | the app      |
-| `ortho/<area>/{z}/{x}/{y}.jpg`             | one area's aerial photos and its `tiles.json`, served at `/ortho`              | the app      |
-| `export/<zip>/…`                           | the export's wellness JSON files, as extracted                                 | export       |
-| `anatomy/runner.glb`, `structures.json`    | the body map's 3D model and its catalog (CC BY-SA 4.0, see its README)         | by hand      |
-| `garmin.db`                                | SQLite, rebuilt from the above                                                 | ingest       |
+| Path                                       | What                                                                                   | From         |
+| ------------------------------------------ | -------------------------------------------------------------------------------------- | ------------ |
+| `fit/YYYY/<activityId>.fit`                | the activity's original FIT file                                                       | sync, export |
+| `fit/unmatched/<file>.fit`                 | export FIT files no Garmin Connect activity matches (kept, not ingested)               | export       |
+| `connect/activities/YYYY/<id>.json`        | Garmin Connect's activity summary (name, load, training effect, gear)                  | sync         |
+| `connect/activities/YYYY/<id>.export.json` | the export's summary of the activity, used when the API's is missing                   | export       |
+| `connect/strength/YYYY/<id>.json`          | a strength session's exercise sets, as Garmin Connect has them                         | sync         |
+| `connect/daily/YYYY/<date>.json`           | one day: stats, sleep, HRV, training readiness, max metrics                            | sync         |
+| `connect/body/YYYY-MM.json`                | a month of weigh-ins and body composition                                              | sync         |
+| `withings/YYYY-MM.json`                    | a month of Withings measure groups, as getmeas returned them                           | sync         |
+| `connect/calendar/YYYY-MM.json`            | a month of the Garmin calendar (scheduled workouts)                                    | sync         |
+| `journal/YYYY/<instant>.json`              | one note of your journal                                                               | `log_note`   |
+| `caffeine/YYYY/<instant>.json`             | one drink with caffeine (time, kind, mg, note), from the MCP or the Café card          | the MCP      |
+| `meals/YYYY/<instant>.json`                | one meal (time, kind, note), from the MCP or the /sleep page                           | the MCP      |
+| `connect/workouts/<workoutId>.json`        | a workout's steps                                                                      | sync         |
+| `races/<slug>.gpx`, `.json`, `.plan.json`  | a race's course, its facts, its plan (read on each request, not in SQL)                | `add_race`   |
+| `nutrition/plan.json`                      | the nutrition plan (read on each request, not in SQL)                                  | the MCP      |
+| `strength/program.json`                    | the strength programme (read on each request, not in SQL)                              | the MCP      |
+| `strength/log/YYYY/<instant>.json`         | one session followed in the session player: each set's reps, kg, seconds, feel         | the web app  |
+| `strength/machines.json`                   | each machine's settings (seat, pin) and load step (not in SQL)                         | the web app  |
+| `demos/<CATEGORY>/<EXERCISE>/`             | an exercise's animation from Garmin's catalog: its clips and stills, served at `/demo` | the app      |
+| `nutrition/supplements.json`               | the supplements taken (read on each request, not in SQL)                               | the MCP      |
+| `terrain/<area>/{z}/{x}/{y}.png`           | one area's relief tiles (terrarium) and its `tiles.json`, served at `/terrain`         | the app      |
+| `ortho/<area>/{z}/{x}/{y}.jpg`             | one area's aerial photos and its `tiles.json`, served at `/ortho`                      | the app      |
+| `export/<zip>/…`                           | the export's wellness JSON files, as extracted                                         | export       |
+| `anatomy/runner.glb`, `structures.json`    | the body map's 3D model and its catalog (CC BY-SA 4.0, see its README)                 | by hand      |
+| `garmin.db`                                | SQLite, rebuilt from the above                                                         | ingest       |
 
 </details>
 
@@ -472,9 +473,10 @@ src/
                         the sets from Connect and FIT (sets.ts), the history (history.ts), the
                         pain rule (pain.ts), a session as a workout (workout.ts), the next loads
                         (loads.ts), the home sessions with a chair (home.ts), a session as the
-                        player's steps (steps.ts), the logbook's files and rows (log.ts), all
-                        without I/O; strength.ts (the programme's file, the week, the page's view,
-                        the player's session), logbook.ts (the logbook's and machines' files)
+                        player's steps (steps.ts), the logbook's files and rows (log.ts), the
+                        exercises' animations (demos.ts, animated.ts), all without I/O; strength.ts (the programme's file, the week, the page's view,
+                        the player's session), logbook.ts (the logbook's and machines' files),
+                        demo-media.ts (the animations fetched from Garmin and kept)
   anatomy/              the body map's model: its catalog, search and checks (catalog.ts), the
                         files in DATA_DIR/anatomy served read-only (anatomy.ts)
   routes/               TanStack Start pages and endpoints
@@ -539,11 +541,20 @@ src/
 - `/renfo`: strength training, at the gym or at home.
   - The next session, to follow here or on the watch; this week's and next week's sessions placed
     around the runs, the days set aside and why.
+  - Each programme session at the gym or at home, and where it is best done: the programme's word
+    (session A at the gym, for its loads; B anywhere), else from its exercises (a third or more
+    losing their load at home: the gym). At home, a chair and nothing else: each exercise's home
+    variant has its own dose and cue when the body weight needs more reps or a slower tempo.
   - `/renfo/seance`, the session player, as a coach app runs a session: a warm-up, then set after
     set the target (reps or a timed hold, tempo) and the load to put on, the reps and kg typed with
     − and +, how it felt (easy, right, hard), the rest counted down with three beeps and the next
     set under it; per side, left then right. The load moves set by set with the last one, the
     screen stays on, a reload resumes the session; the end goes to the logbook, with a note.
+  - Each exercise shown done: Garmin Connect's animation of it (a 3D model, five angles to choose
+    from, looping without sound), or of the closest one Garmin animates with a line on what
+    differs; else a link to a video search. The server fetches an animation from Garmin's public
+    catalog the first time it is shown and keeps it in `data/demos/` (left out of the backups):
+    the browser asks nobody else. The next exercise plays small during the rest.
   - The next load of each exercise, by double progression: every set at the reps without a hard
     one, one step up (a bar's 2.5 kg, a dumbbell's 2, a machine's 5 or its own step); a set two
     reps short, one step down; else the same. New reps are carried by the estimated 1RM and the

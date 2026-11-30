@@ -20,6 +20,7 @@ import { Races } from './races/races.ts'
 import { Terrain } from './races/terrain.ts'
 import { Reader } from './reader.ts'
 import { Stats } from './stats.ts'
+import { DemoMedia } from './strength/demo-media.ts'
 import { Logbook } from './strength/logbook.ts'
 import { Strength } from './strength/strength.ts'
 import { Tools } from './tools.ts'
@@ -70,7 +71,9 @@ export const Services = Layer.mergeAll(
   Meals.layer,
   Races.layer.pipe(Layer.provideMerge(Areas.layer), Layer.provideMerge(Terrain.layer)),
   Auth.layer,
-  OAuth.layer
+  OAuth.layer,
+  // The exercises' animations, fetched from Garmin's catalog once and kept in data/demos
+  DemoMedia.layer
 ).pipe(
   // The caffeine tracker's bedtime is the sleep analysis's
   Layer.provideMerge(Stats.layer),

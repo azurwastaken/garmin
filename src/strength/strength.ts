@@ -14,6 +14,7 @@ import { dayType, type DoneSession, type PlannedSession } from '../nutrition/day
 import { sessionsOn, z4Floor } from '../nutrition/nutrition.ts'
 import { journal, strengthLog } from '../schema.ts'
 
+import { type Demo, demoOf } from './demos.ts'
 import { doseLabel, runId } from './dose.ts'
 import {
   type LastSession,
@@ -46,6 +47,8 @@ import {
   nextSession,
   type Phase,
   phaseOn,
+  type Place,
+  placeOf,
   type Prescribed,
   PROGRAM_PATH,
   type SessionPlan,
@@ -129,6 +132,8 @@ export interface RunExercise {
   readonly advice: LoadAdvice
   readonly machine: Machine | null
   readonly flag: PainFlag | null
+  // How it is done: Garmin's animation, or a video search
+  readonly demo: Demo
 }
 
 // A session for the player: its steps in order and its exercises
@@ -139,6 +144,8 @@ export interface SessionRun {
   readonly title: string
   readonly subtitle: string
   readonly variant: Variant | null
+  // A programme session: where it is best done; the other variant is a link away
+  readonly place: Place | null
   readonly minutes: number
   // What to set up first (the chair)
   readonly note: string | null
@@ -203,6 +210,8 @@ export interface StrengthView {
   readonly labels: Readonly<Record<string, string>>
   // The next load of each exercise of `plans`, by its logbook id (runId)
   readonly loads: Readonly<Record<string, LoadAdvice>>
+  // Where each programme session is best done, by its id
+  readonly places: Readonly<Record<string, Place>>
   readonly home: ReadonlyArray<HomeSessionView>
   // The logbook's last sessions, newest first
   readonly logged: ReadonlyArray<LoggedView>
@@ -307,6 +316,11 @@ export const programExercise = (
   }),
   machine: context.machine,
   flag: context.flag,
+  demo: demoOf(
+    runId(exercise),
+    exercise.name,
+    exercise.garmin.match === 'exact' ? exercise.garmin : null
+  ),
 })
 
 // The player's view of a home exercise
@@ -338,6 +352,7 @@ export const homeExercise = (
   }),
   machine: null,
   flag: context.flag,
+  demo: demoOf(exercise.id, exercise.name, null),
 })
 
 // A logged session in a line per exercise: "Fente bulgare : 3 × 10 à 12 kg par côté"
@@ -835,6 +850,16 @@ export class Strength extends Context.Service<
         const plans = current.sessions.flatMap(
           (session) => sessionPlan(current, session.id, shownDay, variant) ?? []
         )
+        const places = Object.fromEntries(
+          current.sessions.map((session) => [
+            session.id,
+            placeOf(
+              session,
+              sessionPlan(current, session.id, shownDay, 'gym'),
+              sessionPlan(current, session.id, shownDay, 'maison')
+            ),
+          ])
+        )
         const context = yield* runContext(current)
         const loads = Object.fromEntries(
           [
@@ -881,6 +906,7 @@ export class Strength extends Context.Service<
           worked,
           labels,
           loads,
+          places,
           home: homeViews(pains, current.pain_rule.threshold),
           logged: context.logged.slice(0, 10).map((session) => loggedView(session)),
           machines: context.machines,
@@ -934,8 +960,14 @@ export class Strength extends Context.Service<
         const threshold = current.pain_rule.threshold
         const context = yield* runContext(current)
         if (source === 'program') {
-          const plan = sessionPlan(current, id, shownDayOf(current, today), variant)
+          const day = shownDayOf(current, today)
+          const plan = sessionPlan(current, id, day, variant)
           if (plan === null) return null
+          const place = placeOf(
+            plan.session,
+            sessionPlan(current, id, day, 'gym'),
+            sessionPlan(current, id, day, 'maison')
+          )
           const labelOf = labelFrom(yield* readableCatalog(anatomy))
           const flags = painFlags(plan.exercises, pains, threshold)
           const exercises = plan.exercises.map((exercise) =>
@@ -954,8 +986,9 @@ export class Strength extends Context.Service<
             source,
             session: plan.session.id,
             title: `Séance ${plan.session.id} · ${plan.session.name}`,
-            subtitle: `${plan.phase.label} · ${variant === 'gym' ? 'salle' : 'maison'}`,
+            subtitle: `${plan.phase.label} · ${variant === 'gym' ? 'à la salle' : 'à la maison'}`,
             variant,
+            place,
             minutes: sessionMinutes(steps),
             note: null,
             steps,
@@ -972,6 +1005,7 @@ export class Strength extends Context.Service<
           title: session.name,
           subtitle: session.focus,
           variant: null,
+          place: null,
           minutes: sessionMinutes(steps),
           note: HOME_EQUIPMENT_NOTE,
           steps,

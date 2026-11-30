@@ -15,6 +15,13 @@ export const doseLabel = (exercise: {
     .filter((part) => part !== null)
     .join(' · ')
 
+// Where a session is best done, in a few words (see program.ts placeOf)
+export const PLACE_LABEL = {
+  gym: 'Mieux à la salle',
+  either: 'Salle ou maison, peu importe',
+  home: 'Mieux à la maison',
+} as const
+
 // An exercise's id in the logbook: its home variant's is its own (a backpack is not dumbbells)
 export const runId = (exercise: { readonly id: string; readonly instead_of: string | null }) =>
   exercise.instead_of === null ? exercise.id : `${exercise.id}_maison`

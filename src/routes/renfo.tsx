@@ -7,11 +7,11 @@ import { LineChart, StackedColumns, shortDay } from '#src/components/charts.tsx'
 import { dayLabel, fmt, longDay } from '#src/components/format.ts'
 import { useCatalog } from '#src/components/use-catalog.ts'
 import { heatOf } from '#src/journal/history.ts'
-import { doseLabel, runId } from '#src/strength/dose.ts'
+import { doseLabel, PLACE_LABEL, runId } from '#src/strength/dose.ts'
 import type { Progression } from '#src/strength/history.ts'
 import { EQUIPMENT_LABEL, kgLabel, type LoadAdvice } from '#src/strength/loads.ts'
 import type { PainFlag } from '#src/strength/pain.ts'
-import type { SessionPlan, Variant } from '#src/strength/program.ts'
+import type { Place, SessionPlan, Variant } from '#src/strength/program.ts'
 import type {
   HomeSessionView,
   LoggedView,
@@ -80,18 +80,20 @@ function Renfo() {
         </nav>
       </div>
       <div className="grid cols-3">
-        <NextCard next={view.next} empty={view.history.total === 0} variant={variant} />
+        <NextCard next={view.next} empty={view.history.total === 0} places={view.places} />
         <WeekCard
           title="Cette semaine"
           proposal={view.weeks[0]}
           done={view.history.weeks.at(-1)?.sessions ?? 0}
           target={view.program.sessions_per_week}
+          places={view.places}
         />
         <WeekCard
           title="Semaine prochaine"
           proposal={view.weeks[1]}
           done={0}
           target={view.program.sessions_per_week}
+          places={view.places}
         />
       </div>
       <PainSection view={view} />
@@ -104,6 +106,7 @@ function Renfo() {
         saved={view.saved}
         loads={view.loads}
         variant={variant}
+        places={view.places}
       />
       <Evidence />
     </main>
@@ -116,27 +119,61 @@ function Start({
   id,
   variant,
   label = '▶ Commencer',
+  quiet = false,
 }: {
   readonly source: 'program' | 'home'
   readonly id: string
   readonly variant: Variant
   readonly label?: string
+  // The other place: framed, not filled
+  readonly quiet?: boolean
 }) {
   return (
-    <Link to="/renfo/seance" search={{ source, id, variant }} className="cta">
+    <Link
+      to="/renfo/seance"
+      search={{ source, id, variant }}
+      className={quiet ? 'cta quiet' : 'cta'}
+    >
       {label}
     </Link>
+  )
+}
+
+// Where a programme session is best done, then its start at the gym and at home, the better first
+function Places({ id, place }: { readonly id: string; readonly place: Place | undefined }) {
+  const order: ReadonlyArray<Variant> =
+    place?.best === 'home' ? ['maison', 'gym'] : ['gym', 'maison']
+  return (
+    <>
+      {place === undefined ? null : (
+        <p className="note place">
+          <strong>{PLACE_LABEL[place.best]}</strong> · {place.why}
+        </p>
+      )}
+      <div className="row starts">
+        {order.map((variant) => (
+          <Start
+            key={variant}
+            source="program"
+            id={id}
+            variant={variant}
+            label={variant === 'gym' ? '▶ À la salle' : '▶ À la maison'}
+            quiet={place !== undefined && place.best !== 'either' && variant !== order[0]}
+          />
+        ))}
+      </div>
+    </>
   )
 }
 
 function NextCard({
   next,
   empty,
-  variant,
+  places,
 }: {
   readonly next: NextSession | null
   readonly empty: boolean
-  readonly variant: Variant
+  readonly places: Readonly<Record<string, Place>>
 }) {
   return (
     <div className="card">
@@ -150,14 +187,7 @@ function NextCard({
             <br />
             {next.title}
           </p>
-          {next.session === null ? null : (
-            <Start
-              source="program"
-              id={next.session}
-              variant={variant}
-              label="▶ Commencer la séance"
-            />
-          )}
+          {next.session === null ? null : <Places id={next.session} place={places[next.session]} />}
           <p className="note">
             {next.from === 'calendar'
               ? 'Au calendrier Garmin : la montre l’a à sa prochaine synchronisation.'
@@ -175,11 +205,13 @@ function WeekCard({
   proposal,
   done,
   target,
+  places,
 }: {
   readonly title: string
   readonly proposal: WeekProposal
   readonly done: number
   readonly target: number
+  readonly places: Readonly<Record<string, Place>>
 }) {
   const { placement, sessions } = proposal
   return (
@@ -203,6 +235,12 @@ function WeekCard({
               {dayLabel(session.day)} · séance {session.session}
             </strong>{' '}
             {session.plan.session.name}
+            {places[session.session] === undefined ? null : (
+              <span className="muted">
+                {' '}
+                · {PLACE_LABEL[places[session.session]?.best ?? 'either'].toLowerCase()}
+              </span>
+            )}
             <br />
             <span className="note">{session.reason}</span>
             {session.pain.length > 0 ? (
@@ -654,12 +692,14 @@ function ProgramSection({
   saved,
   loads,
   variant,
+  places,
 }: {
   readonly plans: ReadonlyArray<SessionPlan>
   readonly labels: Readonly<Record<string, string>>
   readonly saved: boolean
   readonly loads: Readonly<Record<string, LoadAdvice>>
   readonly variant: Variant
+  readonly places: Readonly<Record<string, Place>>
 }) {
   return (
     <section>
@@ -676,7 +716,11 @@ function ProgramSection({
             Séance {plan.session.id} · {plan.session.name}
           </h2>
           <p className="note">{plan.session.focus}</p>
-          <Start source="program" id={plan.session.id} variant={variant} />
+          <Places id={plan.session.id} place={places[plan.session.id]} />
+          <p className="note muted">
+            Le tableau montre la version {variant === 'gym' ? 'salle' : 'maison'} (bascule en haut
+            de la page).
+          </p>
           <div className="table-wrap">
             <table>
               <thead>

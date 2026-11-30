@@ -1,3 +1,4 @@
+import type { Demo } from './demos.ts'
 import type { Drill, HomeSession } from './home.ts'
 import type { Prescribed } from './program.ts'
 
@@ -29,6 +30,8 @@ export interface Step {
   readonly rest_s: number
   // A set of the work, its reps and load written in the logbook; a drill is not
   readonly logged: boolean
+  // A drill's animation (a set's is its exercise's)
+  readonly demo: Demo | null
 }
 
 // From one side to the other: the time to turn round
@@ -49,6 +52,7 @@ export const GYM_WARMUP: ReadonlyArray<Drill> = [
     cue: 'Une dizaine de chaque, lents, l’amplitude qui grandit.',
     seconds: 60,
     per_side: false,
+    demo: 'SQUAT/SQUAT',
   },
   {
     name: 'Montées sur pointes et sautillements',
@@ -78,6 +82,7 @@ const drillSteps = (block: Block, drills: ReadonlyArray<Drill>): Array<Step> =>
       tempo: null,
       rest_s: DRILL_SWITCH_S,
       logged: false,
+      demo: drill.demo === undefined ? null : { key: drill.demo, note: null, search: '' },
     }))
   )
 
@@ -102,6 +107,7 @@ const workSteps = (exercise: Work, set: number, round: number | null, rest: numb
     tempo: exercise.tempo,
     rest_s: side === 'left' ? SIDE_SWITCH_S : rest,
     logged: true,
+    demo: null,
   }))
 
 // The last step before a block ends rests only as long as the turn to the next one

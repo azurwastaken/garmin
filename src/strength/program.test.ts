@@ -13,6 +13,7 @@ import {
   sessionPlan,
   type StrengthProgram,
   StrengthProgramJson,
+  placeOf,
 } from './program.ts'
 import { MODEL_MUSCLES_AND_TENDONS } from './structures.ts'
 import { strengthWorkout, workoutName } from './workout.ts'
@@ -153,16 +154,61 @@ describe('the phases', () => {
     expect(ids('2026-12-10')).toContain('pogo_hops')
   })
 
-  it('swaps in the home variant, its name, key and load, the muscles kept', () => {
-    const home = sessionPlan(DEFAULT_PROGRAM, 'A', '2026-11-30', 'maison')
+  it('swaps in the home variant with a chair: its name, key, load, dose and cue, the muscles kept', () => {
+    const home = sessionPlan(DEFAULT_PROGRAM, 'A', '2026-12-10', 'maison')
     const split = home?.exercises.find((e) => e.id === 'split_squat')
     expect(split).toMatchObject({
-      name: 'Fente bulgare, sac à dos lesté',
+      name: 'Fente bulgare, pied arrière sur la chaise',
       instead_of: 'Fente bulgare',
-      load: 'Sac à dos de 8–12 kg, RPE 7',
+      equipment: 'bodyweight',
+      // The build's 4 sets, the home's own reps and tempo
+      sets: 4,
+      reps: 12,
+      tempo: '4-1-2',
     })
+    expect(split?.cue).toContain('Chaise calée')
     expect(split?.primary).toContain('vastus_medialis_r')
-    expect(home?.exercises.find((e) => e.id === 'step_down')?.instead_of).toBeNull()
+    // The same exercise at home: its own dose, as the gym's
+    const deadBug = home?.exercises.find((e) => e.id === 'dead_bug')
+    expect(deadBug?.instead_of).toBeNull()
+    // A copenhagen at home keeps the phase's load and dose, the chair in its cue
+    const copenhagen = sessionPlan(DEFAULT_PROGRAM, 'B', '2026-12-10', 'maison')?.exercises.find(
+      (e) => e.id === 'copenhagen_plank'
+    )
+    expect(copenhagen).toMatchObject({
+      seconds: 30,
+      reps: null,
+      load: 'Levier long : cheville sur le banc',
+    })
+    // Nothing at home needs more than a chair
+    for (const id of ['A', 'B']) {
+      for (const exercise of sessionPlan(DEFAULT_PROGRAM, id, '2026-12-10', 'maison')?.exercises ??
+        []) {
+        expect(['bodyweight'], exercise.name).toContain(exercise.equipment)
+      }
+    }
+  })
+
+  it('says where each session is best done: A at the gym for its loads, B anywhere', () => {
+    const [sessionA, sessionB] = DEFAULT_PROGRAM.sessions
+    if (sessionA === undefined || sessionB === undefined) throw new Error('no sessions')
+    const at = (session: typeof sessionA) =>
+      placeOf(
+        session,
+        sessionPlan(DEFAULT_PROGRAM, session.id, '2026-12-10', 'gym'),
+        sessionPlan(DEFAULT_PROGRAM, session.id, '2026-12-10', 'maison')
+      )
+    expect(at(sessionA).best).toBe('gym')
+    expect(at(sessionB).best).toBe('either')
+    // Without the programme's word, from the exercises: A loses its loads at home
+    const { place: _, ...unsaid } = sessionA
+    const computed = placeOf(
+      unsaid,
+      sessionPlan(DEFAULT_PROGRAM, 'A', '2026-12-10', 'gym'),
+      sessionPlan(DEFAULT_PROGRAM, 'A', '2026-12-10', 'maison')
+    )
+    expect(computed.best).toBe('gym')
+    expect(computed.why).toContain('Fente bulgare')
   })
 
   it('alternates the sessions', () => {

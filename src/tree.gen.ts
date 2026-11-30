@@ -33,6 +33,7 @@ import { Route as AuthLoginRouteImport } from './routes/auth/login.ts'
 import { Route as AuthLogoutRouteImport } from './routes/auth/logout.ts'
 import { Route as AuthPasswordRouteImport } from './routes/auth/password.ts'
 import { Route as AuthSetupRouteImport } from './routes/auth/setup.ts'
+import { Route as DemoSplatRouteImport } from './routes/demo.$.ts'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth/authorize.ts'
 import { Route as OauthRegisterRouteImport } from './routes/oauth/register.ts'
 import { Route as OauthRevokeRouteImport } from './routes/oauth/revoke.ts'
@@ -166,6 +167,11 @@ const AuthSetupRoute = AuthSetupRouteImport.update({
   path: '/auth/setup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DemoSplatRoute = DemoSplatRouteImport.update({
+  id: '/demo/$',
+  path: '/demo/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
   id: '/oauth/authorize',
   path: '/oauth/authorize',
@@ -251,6 +257,7 @@ export interface FileRoutesByFullPath {
   '/auth/logout': typeof AuthLogoutRoute
   '/auth/password': typeof AuthPasswordRoute
   '/auth/setup': typeof AuthSetupRoute
+  '/demo/$': typeof DemoSplatRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/revoke': typeof OauthRevokeRoute
@@ -289,6 +296,7 @@ export interface FileRoutesByTo {
   '/auth/logout': typeof AuthLogoutRoute
   '/auth/password': typeof AuthPasswordRoute
   '/auth/setup': typeof AuthSetupRoute
+  '/demo/$': typeof DemoSplatRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/revoke': typeof OauthRevokeRoute
@@ -328,6 +336,7 @@ export interface FileRoutesById {
   '/auth/logout': typeof AuthLogoutRoute
   '/auth/password': typeof AuthPasswordRoute
   '/auth/setup': typeof AuthSetupRoute
+  '/demo/$': typeof DemoSplatRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/revoke': typeof OauthRevokeRoute
@@ -368,6 +377,7 @@ export interface FileRouteTypes {
     | '/auth/logout'
     | '/auth/password'
     | '/auth/setup'
+    | '/demo/$'
     | '/oauth/authorize'
     | '/oauth/register'
     | '/oauth/revoke'
@@ -406,6 +416,7 @@ export interface FileRouteTypes {
     | '/auth/logout'
     | '/auth/password'
     | '/auth/setup'
+    | '/demo/$'
     | '/oauth/authorize'
     | '/oauth/register'
     | '/oauth/revoke'
@@ -444,6 +455,7 @@ export interface FileRouteTypes {
     | '/auth/logout'
     | '/auth/password'
     | '/auth/setup'
+    | '/demo/$'
     | '/oauth/authorize'
     | '/oauth/register'
     | '/oauth/revoke'
@@ -483,6 +495,7 @@ export interface RootRouteChildren {
   AuthLogoutRoute: typeof AuthLogoutRoute
   AuthPasswordRoute: typeof AuthPasswordRoute
   AuthSetupRoute: typeof AuthSetupRoute
+  DemoSplatRoute: typeof DemoSplatRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   OauthRegisterRoute: typeof OauthRegisterRoute
   OauthRevokeRoute: typeof OauthRevokeRoute
@@ -668,6 +681,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSetupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/demo/$': {
+      id: '/demo/$'
+      path: '/demo/$'
+      fullPath: '/demo/$'
+      preLoaderRoute: typeof DemoSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/oauth/authorize': {
       id: '/oauth/authorize'
       path: '/oauth/authorize'
@@ -779,6 +799,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLogoutRoute: AuthLogoutRoute,
   AuthPasswordRoute: AuthPasswordRoute,
   AuthSetupRoute: AuthSetupRoute,
+  DemoSplatRoute: DemoSplatRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   OauthRegisterRoute: OauthRegisterRoute,
   OauthRevokeRoute: OauthRevokeRoute,

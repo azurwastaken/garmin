@@ -114,9 +114,30 @@ const ExerciseJson = Schema.Struct({
   cue: Text(300).annotate({ description: 'How to do it, in French' }),
   regression: Text(300).annotate({ description: 'What to do instead under the pain rule' }),
   // At the parents' (no gym): the same muscles with a bodyweight, a band or a backpack
+  // At home, with a chair and nothing else: the same muscles with the body weight
   maison: Schema.NullOr(
-    Schema.Struct({ name: Text(80), garmin: GarminKeyJson, load: Text(200) })
-  ).annotate({ description: 'The home variant; null: the same exercise works at home' }),
+    Schema.Struct({
+      name: Text(80),
+      garmin: GarminKeyJson,
+      load: Schema.optionalKey(Text(200).annotate({ description: "Else the phase's load cue" })),
+      // The dose at home when it differs: a body weight takes more reps or a slower tempo
+      reps: Schema.optionalKey(IntBetween(1, 60)),
+      seconds: Schema.optionalKey(IntBetween(5, 300)),
+      tempo: Schema.optionalKey(Text(20)),
+      cue: Schema.optionalKey(
+        Text(300).annotate({ description: 'How to do it at home, in French' })
+      ),
+    }).check(
+      Schema.makeFilter(
+        (home) =>
+          home.reps === undefined ||
+          home.seconds === undefined ||
+          'maison : reps ou seconds, pas les deux'
+      )
+    )
+  ).annotate({
+    description: 'The home variant (a chair, nothing else); null: the same exercise works at home',
+  }),
 })
 export type Exercise = typeof ExerciseJson.Type
 
@@ -134,11 +155,21 @@ const PhaseJson = Schema.Struct({
 }).check(Schema.makeFilter((phase) => phase.from <= phase.to || 'phase : from ≤ to'))
 export type Phase = typeof PhaseJson.Type
 
+// Where a session is best done: at the gym (its loads matter), either, or at home
+export const PLACES = ['gym', 'either', 'home'] as const
+export type PlaceKind = (typeof PLACES)[number]
+
 const SessionJson = Schema.Struct({
   id: Schema.String.check(Schema.isPattern(/^[A-Z]$/u)),
   name: Text(40),
   focus: Text(200),
   exercises: Schema.Array(Slug).check(Schema.isMinLength(1), Schema.isMaxLength(12)),
+  place: Schema.optionalKey(
+    Schema.Struct({ best: Schema.Literals(PLACES), why: Text(240) }).annotate({
+      description:
+        'Where the session is best done (gym, either, home) and why, in French; without it, from its exercises: gym when a third or more lose their load at home',
+    })
+  ),
 })
 export type Session = typeof SessionJson.Type
 
@@ -266,6 +297,10 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       id: 'A',
       name: 'Lourd et lent',
       focus: 'Tendon rotulien et quadriceps : lourd, tempo 3-0-3, excentrique',
+      place: {
+        best: 'gym',
+        why: 'Le lourd et lent soigne le tendon par la charge : haltères, barre, machine à mollets. À la maison, sans charge, c’est une séance de dépannage.',
+      },
       exercises: [
         'split_squat',
         'step_down',
@@ -279,6 +314,10 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       id: 'B',
       name: 'Hanches et chaîne postérieure',
       focus: 'Moyen fessier, adducteurs, ischios, gainage ; plus tard un peu de pliométrie',
+      place: {
+        best: 'either',
+        why: 'Presque tout se fait au poids du corps, la chaise remplace le banc ; seul le Pallof press demande une poulie (des touchers d’épaule à la maison).',
+      },
       exercises: [
         'side_plank_abduction',
         'copenhagen_plank',
@@ -313,9 +352,12 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       regression:
         'Fente statique au poids du corps, amplitude réduite (genou à 60°), sans douleur.',
       maison: {
-        name: 'Fente bulgare, sac à dos lesté',
+        name: 'Fente bulgare, pied arrière sur la chaise',
         garmin: garmin('LUNGE/DUMBBELL_BULGARIAN_SPLIT_SQUAT', 'closest'),
-        load: 'Sac à dos de 8–12 kg, RPE 7',
+        load: 'Poids du corps, lent : les dernières répétitions doivent coûter',
+        reps: 12,
+        tempo: '4-1-2',
+        cue: 'Chaise calée contre un mur, le dessus du pied arrière sur l’assise, genou avant dans l’axe du pied, 4 s pour descendre, 1 s en bas sans rebond.',
       },
     },
     {
@@ -347,7 +389,14 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       cue: 'Debout sur une marche, le talon libre descend toucher le sol en 4 s, genou au-dessus du 2e orteil, bassin horizontal.',
       regression:
         'Marche plus basse (10 cm) et descente 3 s, ou isométrique : chaise contre le mur 5 × 45 s.',
-      maison: null,
+      maison: {
+        name: 'Squat sur une jambe jusqu’à la chaise',
+        garmin: garmin('SQUAT/PARTIAL_SINGLE_LEG_SQUAT', 'closest'),
+        load: 'Poids du corps : la descente lente fait le travail',
+        reps: 8,
+        tempo: '4-0-1',
+        cue: 'Debout devant la chaise, sur une jambe : descends en 4 s jusqu’à t’asseoir, genou au-dessus du 2e orteil, puis remonte sur les deux jambes.',
+      },
     },
     {
       id: 'romanian_deadlift',
@@ -372,9 +421,12 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       cue: 'Hanches en arrière, barre contre les cuisses, genoux souples, stop à mi-tibia.',
       regression: 'Pont fessier au sol, 3 × 12.',
       maison: {
-        name: 'Soulevé de terre roumain sur une jambe (sac à dos)',
+        name: 'Soulevé de terre roumain sur une jambe',
         garmin: garmin('DEADLIFT/SINGLE_LEG_ROMANIAN_DEADLIFT_WITH_DUMBBELL', 'closest'),
-        load: 'Sac à dos de 8–12 kg, sur une jambe, RPE 7',
+        load: 'Poids du corps, une main sur le dossier de la chaise',
+        reps: 10,
+        tempo: '3-1-1',
+        cue: 'Une main sur le dossier, la jambe libre part en arrière, dos plat, bassin face au sol, stop quand l’arrière de la cuisse tire.',
       },
     },
     {
@@ -392,9 +444,11 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       cue: 'Sur une marche, talon sous la marche en bas, 3 s pour monter, 3 s pour descendre.',
       regression: 'Deux pieds, sans charge, 3 × 15.',
       maison: {
-        name: 'Mollets sur une jambe, sur une marche',
+        name: 'Mollets sur une jambe',
         garmin: garmin('CALF_RAISE/SINGLE_LEG_STANDING_CALF_RAISE'),
-        load: 'Poids du corps puis sac à dos, RPE 7',
+        load: 'Poids du corps, une main sur le dossier ; un livre sous l’avant-pied pour l’amplitude',
+        reps: 15,
+        tempo: '3-1-3',
       },
     },
     {
@@ -415,7 +469,10 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       maison: {
         name: 'Mollets genou fléchi sur une jambe',
         garmin: garmin('CALF_RAISE/SINGLE_LEG_BENT_KNEE_CALF_RAISE'),
-        load: 'Poids du corps, une jambe puis l’autre, RPE 7',
+        load: 'Poids du corps, une jambe puis l’autre, une main sur le dossier',
+        reps: 15,
+        tempo: '3-1-3',
+        cue: 'Genou fléchi à 30–40° tout du long, monte sur la pointe en 3 s, redescends en 3 s.',
       },
     },
     {
@@ -445,7 +502,13 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       secondary: [...OBLIQUES, ...both('quadratus_lumborum')],
       cue: 'Sur le coude, corps aligné, la jambe du dessus monte tendue, pied parallèle au sol.',
       regression: 'Abduction couché sur le côté, sans gainage.',
-      maison: null,
+      maison: {
+        name: 'Gainage latéral avec abduction',
+        garmin: garmin('PLANK/SIDE_PLANK_WITH_LEG_LIFT'),
+        load: 'Poids du corps, 2 s jambe en haut',
+        reps: 12,
+        tempo: '2-2-2',
+      },
     },
     {
       id: 'copenhagen_plank',
@@ -462,7 +525,11 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       secondary: [...OBLIQUES, ...both('pectineus')],
       cue: 'Gainage latéral, la jambe du dessus posée sur un banc tient le corps, la jambe du dessous libre.',
       regression: 'Adducteurs couché : serrer un ballon entre les genoux 5 × 10 s.',
-      maison: null,
+      maison: {
+        name: 'Copenhagen plank sur la chaise',
+        garmin: garmin('PLANK/SIDE_PLANK_WITH_FEET_ON_BENCH', 'closest'),
+        cue: 'Gainage latéral sur le coude, la jambe du dessus posée sur l’assise d’une chaise calée contre un mur (le genou, puis la cheville), la jambe du dessous libre.',
+      },
     },
     {
       id: 'single_leg_bridge',
@@ -483,7 +550,14 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       secondary: [...both('gluteus_medius'), ...HAMSTRINGS],
       cue: 'Le bassin monte sans tourner, serrer le fessier 1 s en haut.',
       regression: 'Pont sur deux pieds.',
-      maison: null,
+      maison: {
+        name: 'Pont fessier sur une jambe, talon sur la chaise',
+        garmin: garmin('HIP_RAISE/SINGLE_LEG_HIP_RAISE_WITH_FOOT_ON_BENCH'),
+        load: 'Poids du corps, 3 s serré en haut',
+        reps: 12,
+        tempo: '2-3-2',
+        cue: 'Allongé, un talon sur l’assise, l’autre jambe en l’air : le bassin monte sans tourner, 3 s serré en haut.',
+      },
     },
     {
       id: 'nordic_curl',
@@ -499,7 +573,14 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       secondary: GASTROCNEMIUS,
       cue: 'À genoux, chevilles tenues, le corps descend droit le plus lentement possible ; remonte avec les mains.',
       regression: 'Pont ischios sur talons (pieds loin), 3 × 10.',
-      maison: null,
+      maison: {
+        name: 'Pont ischios excentrique, talons sur la chaise',
+        garmin: garmin('HIP_RAISE/SINGLE_LEG_HIP_RAISE_WITH_FOOT_ON_BENCH', 'closest'),
+        load: 'Poids du corps',
+        reps: 8,
+        tempo: '4-0-1',
+        cue: 'Allongé, les deux talons sur l’assise : monte le bassin sur deux jambes, lève une jambe, redescends en 4 s sur l’autre ; change de jambe à chaque répétition.',
+      },
     },
     {
       id: 'pallof_press',
@@ -514,9 +595,11 @@ export const DEFAULT_PROGRAM: StrengthProgram = {
       cue: 'Bras tendus devant la poitrine, 2 s, sans laisser le tronc tourner vers la poulie.',
       regression: 'Dead bug.',
       maison: {
-        name: 'Pallof press à l’élastique',
-        garmin: garmin('CHOP/HALF_KNEELING_STABILITY_CHOP', 'closest'),
-        load: 'Élastique accroché à une poignée de porte',
+        name: 'Planche, touchers d’épaule',
+        garmin: garmin('PUSH_UP/SHOULDER_TAPPING_PUSH_UP', 'closest'),
+        load: 'Poids du corps, pieds écartés',
+        reps: 10,
+        cue: 'En planche bras tendus, une main touche l’épaule opposée sans que le bassin tourne : le même anti-rotation que le Pallof.',
       },
     },
     {
@@ -587,6 +670,10 @@ const prescribe = (exercise: Exercise, phase: Phase, variant: Variant): Prescrib
   const dose = doseFor(exercise, phase)
   const home = variant === 'maison' ? exercise.maison : null
   const load = home?.load ?? dose.load
+  // At home, its own reps or seconds when it says (never both), else the phase's
+  const athome = home !== null && (home.reps !== undefined || home.seconds !== undefined)
+  const reps = athome ? (home.reps ?? null) : (dose.reps ?? null)
+  const seconds = athome ? (home.seconds ?? null) : (dose.seconds ?? null)
   const garminKey = home?.garmin ?? exercise.garmin
   return {
     id: exercise.id,
@@ -594,10 +681,10 @@ const prescribe = (exercise: Exercise, phase: Phase, variant: Variant): Prescrib
     garmin: garminKey,
     instead_of: home === null ? null : exercise.name,
     sets: Math.max(1, Math.round(dose.sets * phase.volume)),
-    reps: dose.reps ?? null,
-    seconds: dose.seconds ?? null,
+    reps,
+    seconds,
     per_side: exercise.per_side,
-    tempo: dose.tempo ?? null,
+    tempo: home?.tempo ?? dose.tempo ?? null,
     load,
     rest_s: exercise.rest_s,
     equipment: equipmentOf({
@@ -606,7 +693,7 @@ const prescribe = (exercise: Exercise, phase: Phase, variant: Variant): Prescrib
       garmin: garminKey,
     }),
     start_bw: home === null ? (exercise.start_bw ?? null) : null,
-    cue: exercise.cue,
+    cue: home?.cue ?? exercise.cue,
     regression: exercise.regression,
     primary: exercise.primary,
     secondary: exercise.secondary,
@@ -630,6 +717,44 @@ export const sessionPlan = (
     return [prescribe(exercise, phase, variant)]
   })
   return { session, phase, variant, exercises }
+}
+
+// Where a session is best done, and why: the programme's word, else from its exercises (a third or
+// more of them losing their load at home: the gym)
+export interface Place {
+  readonly best: PlaceKind
+  readonly why: string
+}
+const LOADED: ReadonlySet<Equipment> = new Set([
+  'barbell',
+  'dumbbell',
+  'kettlebell',
+  'machine',
+  'cable',
+])
+export const placeOf = (
+  session: Session,
+  gym: SessionPlan | null,
+  home: SessionPlan | null
+): Place => {
+  if (session.place !== undefined) return session.place
+  const lost = (gym?.exercises ?? []).filter(
+    (exercise) =>
+      LOADED.has(exercise.equipment) &&
+      !LOADED.has(
+        home?.exercises.find((other) => other.id === exercise.id)?.equipment ?? 'bodyweight'
+      )
+  )
+  if (gym !== null && lost.length > 0 && lost.length * 3 >= gym.exercises.length) {
+    return {
+      best: 'gym',
+      why: `Sans charge à la maison : ${lost.map((exercise) => exercise.name).join(', ')}.`,
+    }
+  }
+  return {
+    best: 'either',
+    why: 'Rien n’y demande de charge lourde : la chaise suffit à la maison.',
+  }
 }
 
 // The session after `last` in the programme's order (the first after none): A, B, A…

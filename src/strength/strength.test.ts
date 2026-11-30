@@ -58,9 +58,9 @@ describe('the week’s proposal', () => {
     })
     expect(answer.sessions[0]?.exercises[0]).toMatchObject({
       id: 'split_squat',
-      name: 'Fente bulgare, sac à dos lesté',
+      name: 'Fente bulgare, pied arrière sur la chaise',
       sets: 3,
-      reps: 10,
+      reps: 12,
     })
   })
 })

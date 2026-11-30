@@ -1170,6 +1170,17 @@ a.cta {
 a.cta:hover {
   background: var(--ink-2);
 }
+a.cta.quiet {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+a.cta.quiet:hover {
+  background: var(--wash);
+}
+.row.starts {
+  gap: 8px;
+}
 a.cta:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -1375,6 +1386,66 @@ textarea:focus {
 }
 .machine label {
   margin-top: 10px;
+}
+/* An exercise's animation: Garmin's white stage framed by a hairline, its angles as stills */
+.demo {
+  margin: 16px 0 0;
+}
+.demo video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--surface);
+  border: 1px solid var(--grid);
+}
+.demo.compact video {
+  max-width: 320px;
+  margin: 4px 0 8px;
+}
+.demo-angles {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.demo-angles button {
+  flex: 0 1 72px;
+  padding: 0;
+  border: 1px solid var(--grid);
+  background: var(--surface);
+  cursor: pointer;
+  line-height: 0;
+}
+.demo-angles button[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.demo-angles img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.demo figcaption {
+  margin-top: 6px;
+}
+.demo-search {
+  margin: 16px 0 0;
+}
+.player-plan li.with-still {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  column-gap: 12px;
+  align-items: start;
+}
+.player-plan .still {
+  width: 96px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--surface);
+  border: 1px solid var(--grid);
+}
+.place strong {
+  font-weight: 600;
 }
 /* --- Café (components/caffeine.tsx, routes/cafe.tsx): on the shared tokens --- */
 .cafe-head {

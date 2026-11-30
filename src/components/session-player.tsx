@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { api } from '#src/api/client.ts'
+import { CLIPS, clipUrl, type Demo, searchUrl } from '#src/strength/demos.ts'
+import { PLACE_LABEL } from '#src/strength/dose.ts'
 import {
   EFFORT_LABEL,
   EFFORTS,
@@ -321,6 +323,100 @@ function MachineNote({ exercise }: { readonly exercise: RunExercise }) {
         </span>
       </div>
     </details>
+  )
+}
+
+// --- How it is done
+
+const ANGLE = 'garmin.renfo.angle.'
+
+const useReducedMotion = () => {
+  const subscribe = useCallback((onChange: () => void) => {
+    const list = matchMedia('(prefers-reduced-motion: reduce)')
+    list.addEventListener('change', onChange)
+    return () => list.removeEventListener('change', onChange)
+  }, [])
+  return useSyncExternalStore(
+    subscribe,
+    () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+    () => false
+  )
+}
+
+// Garmin's animation of the movement, looping without sound, its five angles under it (the one
+// chosen remembered per exercise in this browser); else a link to a video search, opened apart
+function DemoView({
+  demo,
+  name,
+  compact = false,
+}: {
+  readonly demo: Demo | null
+  readonly name: string
+  readonly compact?: boolean
+}) {
+  const key = demo?.key ?? null
+  const [clip, setClip] = useState(0)
+  const [missing, setMissing] = useState<ReadonlySet<number>>(new Set())
+  const reduced = useReducedMotion()
+  useEffect(() => {
+    if (key === null) return
+    const stored = Number(read(`${ANGLE}${key}`))
+    setClip(Number.isInteger(stored) && stored > 0 && stored < CLIPS ? stored : 0)
+    setMissing(new Set())
+  }, [key])
+  if (demo === null) return null
+  if (key === null) {
+    return demo.search === '' || compact ? null : (
+      <p className="note demo-search">
+        <a href={searchUrl(demo.search)} target="_blank" rel="noopener noreferrer">
+          Voir une démonstration en vidéo ↗
+        </a>{' '}
+        <span className="muted">(une recherche YouTube, dans un autre onglet)</span>
+      </p>
+    )
+  }
+  const choose = (next: number) => {
+    setClip(next)
+    write(`${ANGLE}${key}`, next === 0 ? null : String(next))
+  }
+  return (
+    <figure className={compact ? 'demo compact' : 'demo'}>
+      <video
+        key={`${key}-${clip}`}
+        src={clipUrl(key, clip, 'mp4')}
+        poster={clipUrl(key, clip, 'jpg')}
+        autoPlay={!reduced}
+        controls={reduced}
+        muted
+        loop
+        playsInline
+        preload={compact ? 'none' : 'metadata'}
+        aria-label={`Démonstration : ${name}`}
+      />
+      {compact ? null : (
+        <div className="demo-angles" role="group" aria-label="Angle de vue">
+          {Array.from({ length: CLIPS }, (_, index) =>
+            missing.has(index) ? null : (
+              <button
+                key={index}
+                type="button"
+                aria-pressed={index === clip}
+                aria-label={`Vue ${index + 1}`}
+                onClick={() => choose(index)}
+              >
+                <img
+                  src={clipUrl(key, index, 'jpg')}
+                  alt=""
+                  loading="lazy"
+                  onError={() => setMissing((known) => new Set([...known, index]))}
+                />
+              </button>
+            )
+          )}
+        </div>
+      )}
+      {demo.note === null || compact ? null : <figcaption className="note">{demo.note}</figcaption>}
+    </figure>
   )
 }
 
@@ -733,6 +829,7 @@ export function SessionPlayer({ session }: { readonly session: SessionRun }) {
           {next === undefined ? null : (
             <div className="card player-next">
               <h2>À suivre</h2>
+              <DemoView demo={nextExercise?.demo ?? next.demo} name={next.name} compact />
               <p>
                 <strong>{next.name}</strong>
                 <br />
@@ -746,6 +843,7 @@ export function SessionPlayer({ session }: { readonly session: SessionRun }) {
         </div>
       ) : (
         <div className="player-work">
+          <DemoView demo={exercise?.demo ?? step.demo} name={step.name} />
           <p className="player-block">{setLabel(step)}</p>
           <h1 className="player-name">{step.name}</h1>
           <p className="player-target">{targetLabel(step, exercise)}</p>
@@ -876,6 +974,26 @@ function Overview({
         {exercises.length > 1 ? 's' : ''}
         {drills > 0 ? ` · échauffement et étirements guidés` : ''}
       </p>
+      {session.place === null ? null : (
+        <p className="note place">
+          <strong>{PLACE_LABEL[session.place.best]}</strong> · {session.place.why}
+          {session.variant === null ? null : (
+            <>
+              {' '}
+              <Link
+                to="/renfo/seance"
+                search={{
+                  source: 'program',
+                  id: session.session,
+                  variant: session.variant === 'gym' ? 'maison' : 'gym',
+                }}
+              >
+                {session.variant === 'gym' ? 'Version maison →' : 'Version salle →'}
+              </Link>
+            </>
+          )}
+        </p>
+      )}
       {session.note === null ? null : <p className="note">{session.note}</p>}
       <button type="button" className="primary player-start" onClick={onStart}>
         ▶ Commencer
@@ -885,27 +1003,40 @@ function Overview({
           {exercises.map((exercise) => {
             const first = session.steps.find((step) => step.logged && step.exercise === exercise.id)
             return (
-              <li key={exercise.id}>
-                <strong>{exercise.name}</strong>
-                {exercise.flag === null ? null : (
-                  <span className="renfo-warn"> · règle des 3/10</span>
+              <li
+                key={exercise.id}
+                className={exercise.demo.key === null ? undefined : 'with-still'}
+              >
+                {exercise.demo.key === null ? null : (
+                  <img
+                    className="still"
+                    src={clipUrl(exercise.demo.key, 0, 'jpg')}
+                    alt=""
+                    loading="lazy"
+                  />
                 )}
-                <br />
-                {first === undefined ? null : doseText(first, exercise)}
-                {exercise.advice.step_kg === null ? null : (
-                  <>
-                    {' · '}
-                    <strong>
-                      {exercise.advice.kg === null
-                        ? `à tester (${EQUIPMENT_LABEL[exercise.advice.equipment]})`
-                        : loadLabel(exercise, exercise.advice.kg)}
-                    </strong>
-                    <br />
-                    <span className="note muted">{exercise.advice.why}</span>
-                  </>
-                )}
-                <br />
-                <span className="note muted">{exercise.muscles}</span>
+                <div>
+                  <strong>{exercise.name}</strong>
+                  {exercise.flag === null ? null : (
+                    <span className="renfo-warn"> · règle des 3/10</span>
+                  )}
+                  <br />
+                  {first === undefined ? null : doseText(first, exercise)}
+                  {exercise.advice.step_kg === null ? null : (
+                    <>
+                      {' · '}
+                      <strong>
+                        {exercise.advice.kg === null
+                          ? `à tester (${EQUIPMENT_LABEL[exercise.advice.equipment]})`
+                          : loadLabel(exercise, exercise.advice.kg)}
+                      </strong>
+                      <br />
+                      <span className="note muted">{exercise.advice.why}</span>
+                    </>
+                  )}
+                  <br />
+                  <span className="note muted">{exercise.muscles}</span>
+                </div>
               </li>
             )
           })}
