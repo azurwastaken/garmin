@@ -25,6 +25,7 @@ import { fmt, hours, plural } from './format.ts'
 // data is read again.
 
 const QUICK: ReadonlyArray<DrinkKind> = [
+  'double_long',
   'espresso',
   'double_espresso',
   'filter',

@@ -156,8 +156,8 @@ token: `--header "Authorization: Bearer <password>"`.
 **Your caffeine** (one file per drink in `data/caffeine/`, the `caffeine` table for the SQL)
 
 - `log_caffeine`: a drink and its time ("un double expresso à 15h"), its mg from a cited catalog
-  (espresso 63, filtre 95, thé noir 47…) or given. The Café card on the home page logs the usual
-  ones in one tap, and the last tap can be undone.
+  (double long 150, espresso 63, filtre 95, thé noir 47…) or given. The Café card on the home page
+  logs the usual ones in one tap, and the last tap can be undone.
 - `delete_caffeine`: one intake logged by mistake, by its time: its file, then its row.
 - `caffeine_today`: the day's total against EFSA 2015's limits (400 mg a day, 200 mg at once), the
   caffeine in the body now and at bedtime (an estimate: a 5 h half-life), and the cut-off for the

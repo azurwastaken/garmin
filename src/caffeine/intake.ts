@@ -10,10 +10,14 @@ import type { caffeine } from '../schema.ts'
 // coffee 40 mg/100 g (a 240 ml mug), black tea 20 mg/100 g and green tea 12 mg/100 g (237 ml). The
 // cans' labels: Coca-Cola 32 mg/330 ml, Red Bull 80 mg/250 ml, Monster 160 mg/500 ml. Nespresso
 // ~60 mg a capsule (the brand gives ~50–120). EFSA 2015 (EFSA Journal 13(5):4102) quotes the same
-// orders of magnitude. A pre-workout or a caffeinated gel says its own on its label.
+// orders of magnitude. A bean-to-cup machine's double long (two grinds of ~8 g, a long cup): ~150 mg,
+// from ~12 mg of caffeine a gram of arabica (1.2 %; robusta about twice), most of it extracted in a
+// long cup; it varies with the beans and the strength setting. A pre-workout or a caffeinated gel
+// says its own on its label.
 export const DRINKS = {
   espresso: { label: 'Espresso', mg: 63 },
   double_espresso: { label: 'Double espresso', mg: 126 },
+  double_long: { label: 'Double long', mg: 150 },
   filter: { label: 'Café filtre / allongé', mg: 95 },
   capsule: { label: 'Capsule Nespresso', mg: 60 },
   cappuccino: { label: 'Cappuccino / latte', mg: 63 },
@@ -30,6 +34,7 @@ export type DrinkKind = keyof typeof DRINKS
 export const DRINK_KINDS = [
   'espresso',
   'double_espresso',
+  'double_long',
   'filter',
   'capsule',
   'cappuccino',
