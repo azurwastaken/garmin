@@ -6,23 +6,18 @@ import { HttpClient, HttpClientRequest } from 'effect/http'
 import { writeAtomic } from '../files.ts'
 import { body } from '../http-body.ts'
 
-import { CLIPS, type ClipId, isClip } from './clips.ts'
 import { ANGLES, type AnimatedKey, isAnimated } from './demos.ts'
 
-// The exercises' demonstrations (demos.ts), fetched the first time one is asked, then kept in
-// data/demos/ and served from there:
-// - Garmin's animations, from its public catalog, in data/demos/<CATEGORY>/<EXERCISE>/: the clip
-//   list (detail.json, the French detail page), each angle's video and its still;
-// - the free clips (clips.ts), each source from the one address listed for it, in
-//   data/demos/clips/<id>/<n>.
-// Nothing of the user's goes out: an exercise's name or a listed file only, under a generic client
-// name. Like the map tiles, the backup leaves them out.
+// Garmin's official 3D exercise demonstrations (demos.ts), fetched the first time one is asked,
+// then kept in data/demos/<CATEGORY>/<EXERCISE>/ and served from here: the clip list (detail.json,
+// the French detail page), each angle's video and its still. Nothing of the user's goes out: an
+// exercise's catalog name only, under a generic client name. Like the map tiles, the backup leaves
+// them out.
 
 const DETAIL = 'https://connect.garmin.com/web-data/exercises/fr-FR'
 const MEDIA = 'https://connectvideo.garmin.com'
 const DETAIL_BYTES = 512 * 1024
 const MEDIA_BYTES = 24 * 1024 * 1024
-// A generic client name: no contact details in the requests
 const AGENT = 'Jarvis/1.0'
 
 export class DemoError extends Schema.TaggedError<DemoError>()('DemoError', {
@@ -46,36 +41,26 @@ export const orderClips = (clips: ReadonlyArray<Clip>): Array<Clip> => {
   return side <= 0 ? [...clips] : [clips[side] as Clip, ...clips.filter((_, i) => i !== side)]
 }
 
-export type DemoFile =
-  | {
-      readonly kind: 'garmin'
-      readonly key: AnimatedKey
-      readonly angle: number
-      readonly file: 'mp4' | 'jpg'
-    }
-  | { readonly kind: 'clip'; readonly id: ClipId; readonly source: number }
+export interface DemoFile {
+  readonly key: AnimatedKey
+  readonly angle: number
+  readonly file: 'mp4' | 'jpg'
+}
 
-// A path under /demo: <CATEGORY>/<EXERCISE>/<angle>.<mp4|jpg> of an animated exercise, or
-// clip/<id>/<n> of a free clip's source; else null
+// A path under /demo: <CATEGORY>/<EXERCISE>/<angle>.<mp4|jpg> of an animated exercise; else null
 export const demoFile = (splat: string): DemoFile | null => {
-  const clip = /^clip\/([a-z_]{1,40})\/([0-9])$/u.exec(splat)
-  if (clip !== null) {
-    const [, id = '', n = '0'] = clip
-    const source = Number(n)
-    return isClip(id) && source < CLIPS[id].sources.length ? { kind: 'clip', id, source } : null
-  }
   const match = /^([A-Z0-9_]{1,40})\/([A-Z0-9_]{1,80})\/([0-9])\.(mp4|jpg)$/u.exec(splat)
   if (match === null) return null
   const [, category = '', exercise = '', angle = '0', file = 'mp4'] = match
   const key = `${category}/${exercise}`
   const index = Number(angle)
   if (!isAnimated(key) || index >= ANGLES) return null
-  return { kind: 'garmin', key, angle: index, file: file as 'mp4' | 'jpg' }
+  return { key, angle: index, file: file as 'mp4' | 'jpg' }
 }
 
 export interface DemoBytes {
   readonly bytes: Uint8Array
-  readonly type: 'video/mp4' | 'video/webm' | 'video/quicktime' | 'image/jpeg'
+  readonly type: 'video/mp4' | 'image/jpeg'
 }
 
 // A byte range asked (RFC 9110 §14.1.2): one range, its first and last byte; null for the whole
@@ -119,16 +104,11 @@ export const demoResponse = (found: Option.Option<DemoBytes>, rangeHeader: strin
 export class DemoMedia extends Context.Service<
   DemoMedia,
   {
-    // An angle's video or still, fetched from Garmin the first time; none when Garmin has no
-    // such angle or cannot be reached (logged)
     readonly file: (
       key: AnimatedKey,
       angle: number,
       kind: 'mp4' | 'jpg'
     ) => Effect.Effect<Option.Option<DemoBytes>>
-    // A free clip's source, fetched from its address the first time; none when it cannot be
-    // reached (logged)
-    readonly clip: (id: ClipId, source: number) => Effect.Effect<Option.Option<DemoBytes>>
   }
 >()('garmin/DemoMedia') {
   static readonly layer = Layer.effect(
@@ -137,7 +117,6 @@ export class DemoMedia extends Context.Service<
       const fs = yield* FileSystem.FileSystem
       const http = yield* HttpClient.HttpClient
       const root = join(yield* Config.String('DATA_DIR'), 'demos')
-      // Two downloads at a time, one fetch of a file however many ask for it at once
       const downloads = yield* Semaphore.make(2)
 
       const fetched = (url: string, max: number) =>
@@ -159,7 +138,6 @@ export class DemoMedia extends Context.Service<
           )
         )
 
-      // The file at `path`, else fetched from `url` and written there first
       const kept = (path: string, url: string, max: number) =>
         fs
           .readFile(path)
@@ -179,7 +157,6 @@ export class DemoMedia extends Context.Service<
             )
           )
 
-      // The exercise's clips in the order served, from its kept list, else its detail page
       const clips = (key: AnimatedKey) =>
         Effect.gen(function* () {
           const text = yield* kept(
@@ -218,18 +195,7 @@ export class DemoMedia extends Context.Service<
         )
       })
 
-      const clip = Effect.fn('DemoMedia.clip')(function* (id: ClipId, n: number) {
-        const source = CLIPS[id].sources[n]
-        if (source === undefined) return Option.none<DemoBytes>()
-        return yield* kept(join(root, 'clips', id, String(n)), source.url, MEDIA_BYTES).pipe(
-          Effect.map((bytes) => Option.some<DemoBytes>({ bytes, type: source.type })),
-          Effect.catch((error) =>
-            Effect.as(Effect.logWarning(`demo clip ${id} ${n}`, error), Option.none())
-          )
-        )
-      })
-
-      return DemoMedia.of({ file, clip })
+      return DemoMedia.of({ file })
     })
   )
 }

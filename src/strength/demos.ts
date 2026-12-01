@@ -1,25 +1,21 @@
 import { ANIMATED } from './animated.ts'
-import type { ClipId, VideoId } from './clips.ts'
+import type { StudioMoveId } from './studio-moves.ts'
 
-// How an exercise is shown done, without I/O (the player runs it too): Garmin's animation when it
-// is exactly the exercise; else a real person doing exactly it (clips.ts): a free clip this server
-// keeps and plays, or a YouTube video loaded only when tapped; a link to look for a video only for
-// a new exercise of the coach's that none of them has, opened only when tapped. Garmin's
-// animations and the free clips are fetched by this server and served from here (see
-// demo-media.ts): until a YouTube video is tapped, the browser asks nobody else.
+// How an exercise is shown done, without I/O (the player runs it too): Garmin's 3D animation when
+// Garmin has it; else our Garmin-twin 3D studio mannequin (studio-moves.ts) performing the exact
+// movement with articulated spine, 3D IK, interactive 360° orbit and studio props; a video search
+// link only for a new coach exercise neither covers.
 
 export type AnimatedKey = (typeof ANIMATED)[number]
 const ANIMATED_KEYS: ReadonlySet<string> = new Set(ANIMATED)
 export const isAnimated = (key: string): key is AnimatedKey => ANIMATED_KEYS.has(key)
 
 export type Demo =
-  // Garmin's animated exercise
+  // Garmin's official 3D animated exercise
   | { readonly kind: 'garmin'; readonly key: AnimatedKey; readonly note: string | null }
-  // A free clip, served by this server
-  | { readonly kind: 'clip'; readonly clip: ClipId; readonly note: string | null }
-  // A YouTube video, loaded when tapped
-  | { readonly kind: 'video'; readonly video: VideoId; readonly note: string | null }
-  // A video search for the movement, in a new tab
+  // Our Garmin-twin interactive 3D studio mannequin
+  | { readonly kind: 'studio'; readonly move: StudioMoveId; readonly note: string | null }
+  // Fallback video search for a brand-new coach exercise
   | { readonly kind: 'search'; readonly search: string }
 
 // Garmin's animation's angles as this app serves them: the first is the side view when there is one
@@ -37,71 +33,68 @@ export const shown = (key: AnimatedKey, note: string | null = null): Demo => ({
   key,
   note,
 })
-export const filmed = (clip: ClipId, note: string | null = null): Demo => ({
-  kind: 'clip',
-  clip,
+export const studio = (move: StudioMoveId, note: string | null = null): Demo => ({
+  kind: 'studio',
+  move,
   note,
 })
-export const video = (id: VideoId, note: string | null = null): Demo => ({
-  kind: 'video',
-  video: id,
-  note,
-})
-
-const COPENHAGEN = 'Ici la jambe du dessous monte et descend : d’abord, la tenir libre suffit.'
-const RDL_SUPPORT = 'Ici la main sur un poteau : chez toi, sur le dossier de la chaise.'
-const SOLEUS_SUPPORT = 'Ici les mains sur une table : chez toi, le dossier de la chaise.'
 
 // By the exercise's id in the logbook: the programme's (its home variant's with _maison) and the
-// home sessions'. Garmin's animation only when it is the exercise itself (one leg when it is one
-// leg, the knee bent when it is, the same support); else a person doing exactly it.
+// home sessions'. Garmin's official 3D model when Garmin animates the movement; else our
+// Garmin-twin 3D studio mannequin performing the exact prescribed movement and equipment.
 export const DEMOS: Readonly<Record<string, Demo>> = {
-  split_squat: filmed('bulgarian_bench'),
-  split_squat_maison: video('bulgarian_chair'),
-  chair_split_squat: video('bulgarian_chair'),
-  step_down: video('step_down', 'Ici une main frôle un anneau, pour l’équilibre.'),
-  step_down_maison: video('single_leg_sit'),
-  romanian_deadlift: filmed('romanian_deadlift'),
-  romanian_deadlift_maison: video('single_leg_rdl', RDL_SUPPORT),
-  chair_single_leg_rdl: video('single_leg_rdl', RDL_SUPPORT),
-  calf_raise_straight: video('calf_step'),
-  calf_raise_straight_maison: video('calf_single'),
-  single_leg_calf_raise: video('calf_single'),
-  calf_raise_bent: filmed('calf_seated'),
-  calf_raise_bent_maison: video('calf_bent', SOLEUS_SUPPORT),
-  bent_knee_calf_raise: video('calf_bent', SOLEUS_SUPPORT),
-  dead_bug: video('dead_bug'),
-  side_plank_abduction: video('side_plank_abduction'),
-  side_plank_abduction_maison: video('side_plank_abduction'),
-  copenhagen_plank: video('copenhagen', COPENHAGEN),
-  copenhagen_plank_maison: video('copenhagen', COPENHAGEN),
-  single_leg_bridge: shown('HIP_RAISE/SINGLE_LEG_HIP_RAISE'),
-  single_leg_bridge_maison: video('bridge_chair'),
-  chair_single_leg_bridge: video('bridge_chair'),
-  nordic_curl: video('nordic_curl'),
-  nordic_curl_maison: video('hamstring_bridge'),
-  pallof_press: filmed(
-    'pallof_press',
-    'Ici avec un élastique ; à la poulie, pareil : presse droit devant, le buste ne tourne pas.'
+  split_squat: shown(
+    'LUNGE/BARBELL_BULGARIAN_SPLIT_SQUAT',
+    'Ici avec une barre sur le dos ; fais-le avec deux haltères le long du corps.'
   ),
-  pallof_press_maison: video('shoulder_taps'),
-  plank_shoulder_tap: video('shoulder_taps'),
-  pogo_hops: video('pogo_hops'),
-  chair_step_up: filmed('chair_step_up', 'Ici une box de 50 cm, la hauteur d’une assise.'),
-  wall_sit: video('wall_sit'),
-  forearm_plank: filmed('forearm_plank'),
-  side_plank: filmed('side_plank'),
-  prone_back_extension: filmed('superman'),
+  split_squat_maison: studio('bulgarian_chair'),
+  chair_split_squat: studio('bulgarian_chair'),
+  step_down: studio('step_down'),
+  step_down_maison: studio('single_leg_sit'),
+  romanian_deadlift: shown(
+    'DEADLIFT/BARBELL_STRAIGHT_LEG_DEADLIFT',
+    'Genoux légèrement fléchis, barre proche des cuisses, stop à mi-tibia.'
+  ),
+  romanian_deadlift_maison: studio('single_leg_rdl'),
+  chair_single_leg_rdl: studio('single_leg_rdl'),
+  calf_raise_straight: studio('calf_step'),
+  calf_raise_straight_maison: studio('calf_single'),
+  single_leg_calf_raise: studio('calf_single'),
+  calf_raise_bent: studio('calf_seated'),
+  calf_raise_bent_maison: studio('calf_bent'),
+  bent_knee_calf_raise: studio('calf_bent'),
+  dead_bug: studio('dead_bug'),
+  side_plank_abduction: studio('side_plank_abduction'),
+  side_plank_abduction_maison: studio('side_plank_abduction'),
+  copenhagen_plank: studio('copenhagen'),
+  copenhagen_plank_maison: studio('copenhagen'),
+  single_leg_bridge: shown('HIP_RAISE/SINGLE_LEG_HIP_RAISE'),
+  single_leg_bridge_maison: studio('bridge_chair'),
+  chair_single_leg_bridge: studio('bridge_chair'),
+  nordic_curl: studio('nordic_curl'),
+  nordic_curl_maison: studio('hamstring_bridge'),
+  pallof_press: studio('pallof_press'),
+  pallof_press_maison: studio('shoulder_taps'),
+  plank_shoulder_tap: studio('shoulder_taps'),
+  pogo_hops: studio('pogo_hops'),
+  chair_step_up: shown(
+    'SQUAT/DUMBBELL_STEP_UP',
+    'Sans haltères, sur l’assise de la chaise, descente lente en 3 s.'
+  ),
+  wall_sit: studio('wall_sit'),
+  forearm_plank: shown('PLANK/PLANK'),
+  side_plank: studio('side_plank'),
+  prone_back_extension: studio('superman'),
   clamshell: shown('HIP_RAISE/CLAMS'),
-  chair_squat: video('chair_squat'),
-  incline_push_up: filmed('incline_push_up', 'Ici les mains sur un banc ; chez toi, l’assise.'),
-  reverse_lunge: filmed('reverse_lunge'),
-  chair_dips: filmed('chair_dips'),
-  incline_mountain_climber: video('incline_mountain_climber'),
+  chair_squat: studio('chair_squat'),
+  incline_push_up: studio('incline_push_up'),
+  reverse_lunge: shown('LUNGE/DUMBBELL_REVERSE_LUNGE', 'Au poids du corps, sans haltères.'),
+  chair_dips: studio('chair_dips'),
+  incline_mountain_climber: studio('incline_mountain_climber'),
   glute_bridge: shown('HIP_RAISE/HIP_RAISE'),
-  pike_push_up: video('pike_push_up'),
-  prone_ytw: video('prone_ytw'),
-  hollow_hold: video('hollow_hold'),
+  pike_push_up: studio('pike_push_up'),
+  prone_ytw: studio('prone_ytw'),
+  hollow_hold: studio('hollow_hold'),
 }
 
 // The warm-ups' and stretches' drills, by their name (home.ts, steps.ts); the bike's five minutes
@@ -109,37 +102,34 @@ export const DEMOS: Readonly<Record<string, Demo>> = {
 export const DRILL_DEMOS: Readonly<Record<string, Demo>> = {
   'Squats au poids du corps': shown('SQUAT/SQUAT'),
   'Fentes avant alternées': shown('LUNGE/LUNGE'),
-  'Montées sur pointes': filmed('calf_double'),
-  'Marche sur place, genoux hauts': video('march'),
-  'Balancier de jambe avant-arrière': filmed(
-    'leg_swings',
-    'Ici les deux mains sur un poteau : une main sur le dossier suffit.'
+  'Montées sur pointes': shown(
+    'CALF_RAISE/STANDING_BARBELL_CALF_RAISE',
+    'Sans barre, au poids du corps.'
   ),
+  'Marche sur place, genoux hauts': studio('march'),
+  'Balancier de jambe avant-arrière': studio('leg_swings'),
   'Squats lents': shown('SQUAT/SQUAT'),
-  'Étirement des quadriceps debout': filmed(
-    'quad_stretch',
-    'Ici une main au mur : chez toi, sur le dossier.'
-  ),
+  'Étirement des quadriceps debout': studio('quad_stretch'),
   'Ischios, talon sur la chaise': shown('WARM_UP/STANDING_HAMSTRING_STRETCH'),
-  'Mollets contre le mur': filmed('calf_wall'),
+  'Mollets contre le mur': studio('calf_wall'),
   'Cercles de bassin': shown('WARM_UP/HIP_CIRCLES'),
-  'Fentes latérales lentes': video('side_lunge'),
+  'Fentes latérales lentes': studio('side_lunge'),
   'Bird dog': shown('CORE/ARM_AND_LEG_EXTENSION_ON_KNEES'),
   'Pigeon au sol': shown('POSE/ONE_LEGGED_PIGEON'),
-  'Fente du psoas, genou au sol': video(
-    'psoas_kneeling',
-    'Ici sans la chaise : une main dessus aide à tenir l’équilibre.'
-  ),
+  'Fente du psoas, genou au sol': studio('psoas_kneeling'),
   'Papillon assis': shown('POSE/BOUND_ANGLE'),
   'Jumping jacks': shown('CARDIO/JUMPING_JACKS'),
   'Respiration, allongé': shown('MOVE/BELLY_BREATHING'),
   'Chaîne arrière, debout': shown('POSE/STANDING_FORWARD_BEND'),
   'Cercles de bras': shown('LATERAL_RAISE/ARM_CIRCLES'),
-  'Pompes contre le mur': filmed('wall_push_up'),
+  'Pompes contre le mur': studio('wall_push_up'),
   'Ouvertures de poitrine': shown('WARM_UP/CHEST_OPENERS'),
   'Posture de l’enfant': shown('POSE/CHILDS'),
-  'Cercles de cheville': video('ankle_circles'),
-  'Genou au mur (cheville)': video('knee_to_wall'),
+  'Cercles de cheville': studio('ankle_circles'),
+  'Genou au mur (cheville)': shown(
+    'WARM_UP/ANKLE_LUNGES',
+    'Ici à genoux ; debout face au mur, même avancée du genou, talon collé au sol.'
+  ),
   'Enfilage d’aiguille, à quatre pattes': shown('POSE/THREAD_THE_NEEDLE'),
   'Squat profond, mains jointes': shown('POSE/SQUAT_PALM_PRESS'),
 }

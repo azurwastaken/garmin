@@ -10,18 +10,6 @@ import {
 } from 'react'
 
 import { api } from '#src/api/client.ts'
-import {
-  type Clip,
-  type ClipId,
-  CLIPS,
-  type Credit as ClipCredit,
-  clipRatio,
-  clipSourceUrl,
-  embedUrl,
-  type VideoId,
-  VIDEOS,
-  watchUrl,
-} from '#src/strength/clips.ts'
 import { ANGLES, type AnimatedKey, angleUrl, type Demo, searchUrl } from '#src/strength/demos.ts'
 import { PLACE_LABEL } from '#src/strength/dose.ts'
 import {
@@ -36,8 +24,10 @@ import {
 import type { LoggedSet } from '#src/strength/log.ts'
 import type { Step } from '#src/strength/steps.ts'
 import type { RunExercise, SessionRun } from '#src/strength/strength.ts'
+import { STUDIO_MOVES, type StudioMoveId } from '#src/strength/studio-moves.ts'
 
 import { duration, fmt } from './format.ts'
+import { StudioDemo } from './studio-demo.tsx'
 
 // The session player: a session step by step as a coach app runs it. Each set shows its target
 // and the load to put on; the reps, the load and how it felt are typed in one tap each; the rest
@@ -363,13 +353,9 @@ const useReducedMotion = () => {
   )
 }
 
-// The YouTube videos tapped on this page: the same one coming back (the next set, after the rest)
-// plays without another tap; any other waits for its own
-const tapped = new Set<string>()
-
-// An exercise's demonstration (demos.ts): Garmin's animation, its five angles under it; a free
-// clip looping the seconds that show the movement; a YouTube video once tapped; else a link to a
-// video search, opened apart. Each keyed by what it shows, so a new exercise starts afresh.
+// An exercise's demonstration (demos.ts): Garmin's 3D animation with its five angles, our
+// interactive Garmin-twin 3D studio mannequin, or a fallback video search link. Each keyed by
+// what it shows so a new exercise starts afresh.
 export function DemoView({
   demo,
   name,
@@ -379,7 +365,7 @@ export function DemoView({
   readonly demo: Demo | null
   readonly name: string
   readonly compact?: boolean
-  // A list of many: still until tapped (a video is 5 MB)
+  // A list of many: still until tapped
   readonly lazy?: boolean
 }) {
   if (demo === null) return null
@@ -395,25 +381,15 @@ export function DemoView({
           lazy={lazy}
         />
       )
-    case 'clip':
+    case 'studio':
       return (
-        <ClipDemo
-          key={demo.clip}
-          id={demo.clip}
+        <StudioDemoView
+          key={demo.move}
+          id={demo.move}
           note={demo.note}
           name={name}
           compact={compact}
           lazy={lazy}
-        />
-      )
-    case 'video':
-      return (
-        <VideoDemo
-          key={demo.video}
-          id={demo.video}
-          note={demo.note}
-          name={name}
-          compact={compact}
         />
       )
     case 'search':
@@ -528,108 +504,16 @@ function GarminDemo({
   )
 }
 
-// A free clip's frame (clips.ts): the part of the video that shows the person, the seconds that
-// show the movement looping without sound; still, its first image of them
-export function ClipFrame({
-  id,
-  name,
-  still = false,
-  controls = false,
-}: {
-  readonly id: ClipId
-  readonly name: string
-  readonly still?: boolean
-  // When the visitor asks for less motion: played by hand
-  readonly controls?: boolean
-}) {
-  const clip: Clip = CLIPS[id]
-  const ref = useRef<HTMLVideoElement | null>(null)
-  useEffect(() => {
-    const video = ref.current
-    if (video === null || still) return
-    // Back to the first second of the movement once past its last, every frame
-    let frame = 0
-    const loop = () => {
-      if (
-        video.readyState >= 1 &&
-        !video.seeking &&
-        (video.currentTime >= clip.to || video.currentTime < clip.from - 0.3)
-      ) {
-        video.currentTime = clip.from
-      }
-      frame = requestAnimationFrame(loop)
-    }
-    frame = requestAnimationFrame(loop)
-    const ended = () => {
-      video.currentTime = clip.from
-      if (!controls) void video.play().catch(() => undefined)
-    }
-    video.addEventListener('ended', ended)
-    return () => {
-      cancelAnimationFrame(frame)
-      video.removeEventListener('ended', ended)
-    }
-  }, [clip, still, controls])
-  const [left, top, width, height] = clip.crop
-  const ratio = clipRatio(clip)
-  return (
-    <div className="clip" style={{ aspectRatio: String(ratio), maxWidth: `calc(62vh * ${ratio})` }}>
-      <video
-        ref={ref}
-        autoPlay={!still && !controls}
-        controls={controls}
-        muted
-        playsInline
-        preload={still ? 'metadata' : 'auto'}
-        aria-label={`Démonstration : ${name}`}
-        style={{
-          left: `${(-100 * left) / width}%`,
-          top: `${(-100 * top) / height}%`,
-          width: `${100 / width}%`,
-          height: `${100 / height}%`,
-        }}
-      >
-        {clip.sources.map((source, n) => (
-          <source
-            key={source.url}
-            src={`${clipSourceUrl(id, n)}#t=${still ? clip.from + 0.4 : clip.from}`}
-            type={source.type}
-          />
-        ))}
-      </video>
-    </div>
-  )
-}
-
-// Who filmed it, as its licence asks
-function Credit({ credit }: { readonly credit: ClipCredit }) {
-  return (
-    <span className="muted">
-      Vidéo :{' '}
-      <a href={credit.page} target="_blank" rel="noopener noreferrer">
-        {credit.by}
-      </a>
-      ,{' '}
-      {credit.terms === undefined ? (
-        credit.licence
-      ) : (
-        <a href={credit.terms} target="_blank" rel="noopener noreferrer">
-          {credit.licence}
-        </a>
-      )}
-      .
-    </span>
-  )
-}
-
-function ClipDemo({
+// Our Garmin-twin interactive 3D studio demonstration: still until tapped in long lists, else
+// looping with drag-to-orbit 360°, 5 angle presets, pause and 0.5× slow-motion.
+function StudioDemoView({
   id,
   note,
   name,
   compact,
   lazy,
 }: {
-  readonly id: ClipId
+  readonly id: StudioMoveId
   readonly note: string | null
   readonly name: string
   readonly compact: boolean
@@ -637,104 +521,29 @@ function ClipDemo({
 }) {
   const [started, setStarted] = useState(!lazy)
   const reduced = useReducedMotion()
+  const move = STUDIO_MOVES[id]
   if (!started) {
     return (
       <StartButton name={name} onStart={() => setStarted(true)}>
-        <ClipFrame id={id} name={name} still />
+        <StudioDemo move={move} name={name} still />
       </StartButton>
     )
   }
   return (
-    <figure className={compact ? 'demo compact' : 'demo'}>
-      <ClipFrame id={id} name={name} controls={reduced} />
-      {compact ? null : (
-        <figcaption className="note">
-          {note === null ? null : <>{note} </>}
-          <Credit credit={CLIPS[id].credit} />
-        </figcaption>
-      )}
-    </figure>
+    <StudioDemo move={move} name={name} note={note} compact={compact} reducedMotion={reduced} />
   )
 }
 
-// A YouTube video: a card until tapped, nothing asked of YouTube before; then YouTube's own player
-// without its tracking cookies, muted and looping. It is told this app's address only (the
-// referrer YouTube's player needs), never the page.
-function VideoDemo({
-  id,
-  note,
-  name,
-  compact,
-}: {
-  readonly id: VideoId
-  readonly note: string | null
-  readonly name: string
-  readonly compact: boolean
-}) {
-  const video = VIDEOS[id]
-  const [on, setOn] = useState(() => tapped.has(video.id))
-  return (
-    <figure className={compact ? 'demo compact' : 'demo'}>
-      {on ? (
-        <iframe
-          className="demo-frame"
-          src={embedUrl(video)}
-          title={`Démonstration : ${name}`}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-      ) : (
-        <button
-          type="button"
-          className="demo-video"
-          onClick={() => {
-            tapped.add(video.id)
-            setOn(true)
-          }}
-          aria-label={`Voir la vidéo : ${name}`}
-        >
-          <span className="demo-video-play">▶ Voir la vidéo</span>
-          <span className="demo-video-from">{video.channel} · YouTube</span>
-          {compact ? null : (
-            <span className="demo-video-why">Chargée depuis YouTube quand tu touches.</span>
-          )}
-        </button>
-      )}
-      {compact ? null : (
-        <figcaption className="note">
-          {note === null ? null : <>{note} </>}
-          {on ? (
-            <span className="muted">
-              Vidéo :{' '}
-              <a href={watchUrl(video)} target="_blank" rel="noopener noreferrer">
-                {video.channel}
-              </a>
-              , sur YouTube.
-            </span>
-          ) : null}
-        </figcaption>
-      )}
-    </figure>
-  )
-}
-
-// An exercise's still in a list: Garmin's first angle, a clip's first image of the movement, a
-// play mark for a YouTube video (nothing asked of YouTube)
+// An exercise's still in a list: Garmin's first angle, or our studio mannequin's key still frame
 function DemoStill({ demo, name }: { readonly demo: Demo; readonly name: string }) {
   switch (demo.kind) {
     case 'garmin':
       return <img className="still" src={angleUrl(demo.key, 0, 'jpg')} alt="" loading="lazy" />
-    case 'clip':
+    case 'studio':
       return (
         <div className="still">
-          <ClipFrame id={demo.clip} name={name} still />
+          <StudioDemo move={STUDIO_MOVES[demo.move]} name={name} still />
         </div>
-      )
-    case 'video':
-      return (
-        <span className="still still-video" aria-hidden="true">
-          ▶
-        </span>
       )
     case 'search':
       return null

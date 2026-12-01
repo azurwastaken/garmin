@@ -1475,95 +1475,93 @@ textarea:focus {
   background: var(--accent);
   color: var(--accent-ink);
 }
-/* A free clip (strength/clips.ts): the part of its frame that shows the person, on the same
-   stage; the video moved and scaled inside so that part fills it */
-.clip {
+/* Garmin-twin interactive 3D studio stage: same pure white 16:9 frame as Garmin's videos */
+.studio-stage {
   position: relative;
-  overflow: hidden;
   width: 100%;
-  margin: 0 auto;
-  background: var(--surface);
+  aspect-ratio: 16 / 9;
+  background: #ffffff;
   border: 1px solid var(--grid);
+  overflow: hidden;
 }
-.demo .clip video,
-.demo.compact .clip video,
-.clip video {
-  position: absolute;
-  display: block;
-  max-width: none;
-  margin: 0;
-  aspect-ratio: auto;
-  object-fit: fill;
-  border: 0;
-  background: none;
-}
-.demo.compact .clip {
+.demo.compact .studio-stage {
   max-width: 320px;
   margin: 4px 0 8px;
 }
-.demo-start .clip {
+.studio-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.studio-canvas:active {
+  cursor: grabbing;
+}
+.studio-canvas.still-mode {
+  cursor: inherit;
   pointer-events: none;
 }
-/* A YouTube video until tapped: a card on the paper, nothing asked of YouTube */
-.demo-video {
+.studio-controls {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
+  gap: 4px;
+}
+.studio-btn {
+  padding: 4px 8px;
+  border: 1px solid var(--grid);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.studio-btn:hover {
+  border-color: var(--ink);
+}
+.studio-btn[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+.studio-views {
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  padding: 18px 20px;
+  margin-top: 6px;
+}
+.studio-views button {
+  padding: 4px 9px;
   border: 1px solid var(--grid);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  font-size: 12px;
+  line-height: 1.25;
   cursor: pointer;
 }
-.demo-video:hover {
+.studio-views button:hover {
   border-color: var(--ink);
 }
-.demo-video-play {
-  padding: 8px 12px;
-  font-size: 14px;
-  line-height: 1;
-  background: var(--accent);
-  color: var(--accent-ink);
+.studio-views button[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  font-weight: 600;
 }
-.demo-video-from {
-  font-size: 14px;
-}
-.demo-video-why {
-  font-size: 12.5px;
-  color: var(--ink-2);
-}
-.demo-frame {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border: 1px solid var(--grid);
-  background: var(--ink);
-}
-.demo.compact .demo-video,
-.demo.compact .demo-frame {
-  max-width: 320px;
-  margin: 4px 0 8px;
-}
-.demo.compact .demo-video {
-  padding: 12px 14px;
-}
-.player-plan .still-video {
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-  color: var(--ink-2);
+.demo-start .studio-stage {
+  pointer-events: none;
 }
 .player-plan div.still {
-  aspect-ratio: auto;
+  aspect-ratio: 16 / 9;
   line-height: 0;
   border: 0;
   background: none;
+}
+.player-plan div.still .studio-stage {
+  height: 100%;
 }
 /* --- Café (components/caffeine.tsx, routes/cafe.tsx): on the shared tokens --- */
 .cafe-head {
