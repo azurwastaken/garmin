@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import {
-  lazy,
-  Suspense,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -11,7 +10,19 @@ import {
 } from 'react'
 
 import { api } from '#src/api/client.ts'
-import { CLIPS, clipUrl, type Demo, searchUrl } from '#src/strength/demos.ts'
+import {
+  type Clip,
+  type ClipId,
+  CLIPS,
+  type Credit as ClipCredit,
+  clipRatio,
+  clipSourceUrl,
+  embedUrl,
+  type VideoId,
+  VIDEOS,
+  watchUrl,
+} from '#src/strength/clips.ts'
+import { ANGLES, type AnimatedKey, angleUrl, type Demo, searchUrl } from '#src/strength/demos.ts'
 import { PLACE_LABEL } from '#src/strength/dose.ts'
 import {
   EFFORT_LABEL,
@@ -23,29 +34,10 @@ import {
   setsSummary,
 } from '#src/strength/loads.ts'
 import type { LoggedSet } from '#src/strength/log.ts'
-import type { MoveId } from '#src/strength/moves.ts'
 import type { Step } from '#src/strength/steps.ts'
 import type { RunExercise, SessionRun } from '#src/strength/strength.ts'
 
 import { duration, fmt } from './format.ts'
-// The 3D mannequin and three.js, in their own chunk
-const Move3D = lazy(() => import('./move-3d.tsx'))
-
-function MoveFigure({
-  id,
-  label,
-  still = false,
-}: {
-  readonly id: MoveId
-  readonly label: string
-  readonly still?: boolean
-}) {
-  return (
-    <Suspense fallback={<span className="move3d move3d-wait" />}>
-      <Move3D id={id} label={label} still={still} />
-    </Suspense>
-  )
-}
 
 // The session player: a session step by step as a coach app runs it. Each set shows its target
 // and the load to put on; the reps, the load and how it felt are typed in one tap each; the rest
@@ -371,8 +363,13 @@ const useReducedMotion = () => {
   )
 }
 
-// Garmin's animation of the movement, looping without sound, its five angles under it (the one
-// chosen remembered per exercise in this browser); else a link to a video search, opened apart
+// The YouTube videos tapped on this page: the same one coming back (the next set, after the rest)
+// plays without another tap; any other waits for its own
+const tapped = new Set<string>()
+
+// An exercise's demonstration (demos.ts): Garmin's animation, its five angles under it; a free
+// clip looping the seconds that show the movement; a YouTube video once tapped; else a link to a
+// video search, opened apart. Each keyed by what it shows, so a new exercise starts afresh.
 export function DemoView({
   demo,
   name,
@@ -385,69 +382,117 @@ export function DemoView({
   // A list of many: still until tapped (a video is 5 MB)
   readonly lazy?: boolean
 }) {
-  const key = demo?.key ?? null
-  const [clip, setClip] = useState(0)
+  if (demo === null) return null
+  switch (demo.kind) {
+    case 'garmin':
+      return (
+        <GarminDemo
+          key={demo.key}
+          animated={demo.key}
+          note={demo.note}
+          name={name}
+          compact={compact}
+          lazy={lazy}
+        />
+      )
+    case 'clip':
+      return (
+        <ClipDemo
+          key={demo.clip}
+          id={demo.clip}
+          note={demo.note}
+          name={name}
+          compact={compact}
+          lazy={lazy}
+        />
+      )
+    case 'video':
+      return (
+        <VideoDemo
+          key={demo.video}
+          id={demo.video}
+          note={demo.note}
+          name={name}
+          compact={compact}
+        />
+      )
+    case 'search':
+      return demo.search === '' || compact ? null : (
+        <p className="note demo-search">
+          <a href={searchUrl(demo.search)} target="_blank" rel="noopener noreferrer">
+            Voir une démonstration en vidéo ↗
+          </a>{' '}
+          <span className="muted">(une recherche YouTube, dans un autre onglet)</span>
+        </p>
+      )
+  }
+}
+
+// A demonstration still until tapped, in a list of many
+function StartButton({
+  name,
+  onStart,
+  children,
+}: {
+  readonly name: string
+  readonly onStart: () => void
+  readonly children: ReactNode
+}) {
+  return (
+    <figure className="demo">
+      <button
+        type="button"
+        className="demo-start"
+        onClick={onStart}
+        aria-label={`Voir la démonstration : ${name}`}
+      >
+        {children}
+        <span className="demo-play">▶</span>
+      </button>
+    </figure>
+  )
+}
+
+// Garmin's animation of the movement, looping without sound, its five angles under it (the one
+// chosen remembered per exercise in this browser)
+function GarminDemo({
+  animated,
+  note,
+  name,
+  compact,
+  lazy,
+}: {
+  readonly animated: AnimatedKey
+  readonly note: string | null
+  readonly name: string
+  readonly compact: boolean
+  readonly lazy: boolean
+}) {
+  const [angle, setAngle] = useState(0)
   const [missing, setMissing] = useState<ReadonlySet<number>>(new Set())
   const [started, setStarted] = useState(!lazy)
   const reduced = useReducedMotion()
   useEffect(() => {
-    if (key === null) return
-    const stored = Number(read(`${ANGLE}${key}`))
-    setClip(Number.isInteger(stored) && stored > 0 && stored < CLIPS ? stored : 0)
-    setMissing(new Set())
-  }, [key])
-  if (demo === null) return null
-  if (!started && (key !== null || demo.move !== null)) {
+    const stored = Number(read(`${ANGLE}${animated}`))
+    setAngle(Number.isInteger(stored) && stored > 0 && stored < ANGLES ? stored : 0)
+  }, [animated])
+  if (!started) {
     return (
-      <figure className="demo">
-        <button
-          type="button"
-          className="demo-start"
-          onClick={() => setStarted(true)}
-          aria-label={`Voir l’animation : ${name}`}
-        >
-          {key === null ? (
-            demo.move === null ? null : (
-              <MoveFigure id={demo.move} label={name} still />
-            )
-          ) : (
-            <img src={clipUrl(key, 0, 'jpg')} alt="" loading="lazy" />
-          )}
-          <span className="demo-play">▶</span>
-        </button>
-      </figure>
-    )
-  }
-  if (key === null && demo.move !== null) {
-    return (
-      <figure className={compact ? 'demo compact' : 'demo'}>
-        <MoveFigure id={demo.move} label={name} />
-        {demo.note === null || compact ? null : (
-          <figcaption className="note">{demo.note}</figcaption>
-        )}
-      </figure>
-    )
-  }
-  if (key === null) {
-    return demo.search === '' || compact ? null : (
-      <p className="note demo-search">
-        <a href={searchUrl(demo.search)} target="_blank" rel="noopener noreferrer">
-          Voir une démonstration en vidéo ↗
-        </a>{' '}
-        <span className="muted">(une recherche YouTube, dans un autre onglet)</span>
-      </p>
+      <StartButton name={name} onStart={() => setStarted(true)}>
+        <img src={angleUrl(animated, 0, 'jpg')} alt="" loading="lazy" />
+      </StartButton>
     )
   }
   const choose = (next: number) => {
-    setClip(next)
-    write(`${ANGLE}${key}`, next === 0 ? null : String(next))
+    setAngle(next)
+    write(`${ANGLE}${animated}`, next === 0 ? null : String(next))
   }
   return (
     <figure className={compact ? 'demo compact' : 'demo'}>
       <video
-        key={`${key}-${clip}`}
-        src={clipUrl(key, clip, 'mp4')}
-        poster={clipUrl(key, clip, 'jpg')}
+        key={angle}
+        src={angleUrl(animated, angle, 'mp4')}
+        poster={angleUrl(animated, angle, 'jpg')}
         autoPlay={!reduced}
         controls={reduced}
         muted
@@ -458,17 +503,17 @@ export function DemoView({
       />
       {compact ? null : (
         <div className="demo-angles" role="group" aria-label="Angle de vue">
-          {Array.from({ length: CLIPS }, (_, index) =>
+          {Array.from({ length: ANGLES }, (_, index) =>
             missing.has(index) ? null : (
               <button
                 key={index}
                 type="button"
-                aria-pressed={index === clip}
+                aria-pressed={index === angle}
                 aria-label={`Vue ${index + 1}`}
                 onClick={() => choose(index)}
               >
                 <img
-                  src={clipUrl(key, index, 'jpg')}
+                  src={angleUrl(animated, index, 'jpg')}
                   alt=""
                   loading="lazy"
                   onError={() => setMissing((known) => new Set([...known, index]))}
@@ -478,10 +523,224 @@ export function DemoView({
           )}
         </div>
       )}
-      {demo.note === null || compact ? null : <figcaption className="note">{demo.note}</figcaption>}
+      {note === null || compact ? null : <figcaption className="note">{note}</figcaption>}
     </figure>
   )
 }
+
+// A free clip's frame (clips.ts): the part of the video that shows the person, the seconds that
+// show the movement looping without sound; still, its first image of them
+export function ClipFrame({
+  id,
+  name,
+  still = false,
+  controls = false,
+}: {
+  readonly id: ClipId
+  readonly name: string
+  readonly still?: boolean
+  // When the visitor asks for less motion: played by hand
+  readonly controls?: boolean
+}) {
+  const clip: Clip = CLIPS[id]
+  const ref = useRef<HTMLVideoElement | null>(null)
+  useEffect(() => {
+    const video = ref.current
+    if (video === null || still) return
+    // Back to the first second of the movement once past its last, every frame
+    let frame = 0
+    const loop = () => {
+      if (
+        video.readyState >= 1 &&
+        !video.seeking &&
+        (video.currentTime >= clip.to || video.currentTime < clip.from - 0.3)
+      ) {
+        video.currentTime = clip.from
+      }
+      frame = requestAnimationFrame(loop)
+    }
+    frame = requestAnimationFrame(loop)
+    const ended = () => {
+      video.currentTime = clip.from
+      if (!controls) void video.play().catch(() => undefined)
+    }
+    video.addEventListener('ended', ended)
+    return () => {
+      cancelAnimationFrame(frame)
+      video.removeEventListener('ended', ended)
+    }
+  }, [clip, still, controls])
+  const [left, top, width, height] = clip.crop
+  const ratio = clipRatio(clip)
+  return (
+    <div className="clip" style={{ aspectRatio: String(ratio), maxWidth: `calc(62vh * ${ratio})` }}>
+      <video
+        ref={ref}
+        autoPlay={!still && !controls}
+        controls={controls}
+        muted
+        playsInline
+        preload={still ? 'metadata' : 'auto'}
+        aria-label={`Démonstration : ${name}`}
+        style={{
+          left: `${(-100 * left) / width}%`,
+          top: `${(-100 * top) / height}%`,
+          width: `${100 / width}%`,
+          height: `${100 / height}%`,
+        }}
+      >
+        {clip.sources.map((source, n) => (
+          <source
+            key={source.url}
+            src={`${clipSourceUrl(id, n)}#t=${still ? clip.from + 0.4 : clip.from}`}
+            type={source.type}
+          />
+        ))}
+      </video>
+    </div>
+  )
+}
+
+// Who filmed it, as its licence asks
+function Credit({ credit }: { readonly credit: ClipCredit }) {
+  return (
+    <span className="muted">
+      Vidéo :{' '}
+      <a href={credit.page} target="_blank" rel="noopener noreferrer">
+        {credit.by}
+      </a>
+      ,{' '}
+      {credit.terms === undefined ? (
+        credit.licence
+      ) : (
+        <a href={credit.terms} target="_blank" rel="noopener noreferrer">
+          {credit.licence}
+        </a>
+      )}
+      .
+    </span>
+  )
+}
+
+function ClipDemo({
+  id,
+  note,
+  name,
+  compact,
+  lazy,
+}: {
+  readonly id: ClipId
+  readonly note: string | null
+  readonly name: string
+  readonly compact: boolean
+  readonly lazy: boolean
+}) {
+  const [started, setStarted] = useState(!lazy)
+  const reduced = useReducedMotion()
+  if (!started) {
+    return (
+      <StartButton name={name} onStart={() => setStarted(true)}>
+        <ClipFrame id={id} name={name} still />
+      </StartButton>
+    )
+  }
+  return (
+    <figure className={compact ? 'demo compact' : 'demo'}>
+      <ClipFrame id={id} name={name} controls={reduced} />
+      {compact ? null : (
+        <figcaption className="note">
+          {note === null ? null : <>{note} </>}
+          <Credit credit={CLIPS[id].credit} />
+        </figcaption>
+      )}
+    </figure>
+  )
+}
+
+// A YouTube video: a card until tapped, nothing asked of YouTube before; then YouTube's own player
+// without its tracking cookies, muted and looping. It is told this app's address only (the
+// referrer YouTube's player needs), never the page.
+function VideoDemo({
+  id,
+  note,
+  name,
+  compact,
+}: {
+  readonly id: VideoId
+  readonly note: string | null
+  readonly name: string
+  readonly compact: boolean
+}) {
+  const video = VIDEOS[id]
+  const [on, setOn] = useState(() => tapped.has(video.id))
+  return (
+    <figure className={compact ? 'demo compact' : 'demo'}>
+      {on ? (
+        <iframe
+          className="demo-frame"
+          src={embedUrl(video)}
+          title={`Démonstration : ${name}`}
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      ) : (
+        <button
+          type="button"
+          className="demo-video"
+          onClick={() => {
+            tapped.add(video.id)
+            setOn(true)
+          }}
+          aria-label={`Voir la vidéo : ${name}`}
+        >
+          <span className="demo-video-play">▶ Voir la vidéo</span>
+          <span className="demo-video-from">{video.channel} · YouTube</span>
+          {compact ? null : (
+            <span className="demo-video-why">Chargée depuis YouTube quand tu touches.</span>
+          )}
+        </button>
+      )}
+      {compact ? null : (
+        <figcaption className="note">
+          {note === null ? null : <>{note} </>}
+          {on ? (
+            <span className="muted">
+              Vidéo :{' '}
+              <a href={watchUrl(video)} target="_blank" rel="noopener noreferrer">
+                {video.channel}
+              </a>
+              , sur YouTube.
+            </span>
+          ) : null}
+        </figcaption>
+      )}
+    </figure>
+  )
+}
+
+// An exercise's still in a list: Garmin's first angle, a clip's first image of the movement, a
+// play mark for a YouTube video (nothing asked of YouTube)
+function DemoStill({ demo, name }: { readonly demo: Demo; readonly name: string }) {
+  switch (demo.kind) {
+    case 'garmin':
+      return <img className="still" src={angleUrl(demo.key, 0, 'jpg')} alt="" loading="lazy" />
+    case 'clip':
+      return (
+        <div className="still">
+          <ClipFrame id={demo.clip} name={name} still />
+        </div>
+      )
+    case 'video':
+      return (
+        <span className="still still-video" aria-hidden="true">
+          ▶
+        </span>
+      )
+    case 'search':
+      return null
+  }
+}
+const hasStill = (demo: Demo) => demo.kind !== 'search'
 
 // --- The player
 
@@ -1066,28 +1325,8 @@ function Overview({
           {exercises.map((exercise) => {
             const first = session.steps.find((step) => step.logged && step.exercise === exercise.id)
             return (
-              <li
-                key={exercise.id}
-                className={
-                  exercise.demo.key === null && exercise.demo.move === null
-                    ? undefined
-                    : 'with-still'
-                }
-              >
-                {exercise.demo.key === null ? (
-                  exercise.demo.move === null ? null : (
-                    <div className="still">
-                      <MoveFigure id={exercise.demo.move} label={exercise.name} still />
-                    </div>
-                  )
-                ) : (
-                  <img
-                    className="still"
-                    src={clipUrl(exercise.demo.key, 0, 'jpg')}
-                    alt=""
-                    loading="lazy"
-                  />
-                )}
+              <li key={exercise.id} className={hasStill(exercise.demo) ? 'with-still' : undefined}>
+                <DemoStill demo={exercise.demo} name={exercise.name} />
                 <div>
                   <strong>{exercise.name}</strong>
                   {exercise.flag === null ? null : (

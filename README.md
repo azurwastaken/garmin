@@ -376,7 +376,7 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `strength/program.json`                    | the strength programme (read on each request, not in SQL)                              | the MCP      |
 | `strength/log/YYYY/<instant>.json`         | one session followed in the session player: each set's reps, kg, seconds, feel         | the web app  |
 | `strength/machines.json`                   | each machine's settings (seat, pin) and load step (not in SQL)                         | the web app  |
-| `demos/<CATEGORY>/<EXERCISE>/`             | an exercise's animation from Garmin's catalog: its clips and stills, served at `/demo` | the app      |
+| `demos/<CATEGORY>/<EXERCISE>/`, `clips/`   | Garmin's animations and the free clips (`strength/clips.ts`): kept and served, `/demo` | the app      |
 | `nutrition/supplements.json`               | the supplements taken (read on each request, not in SQL)                               | the MCP      |
 | `terrain/<area>/{z}/{x}/{y}.png`           | one area's relief tiles (terrarium) and its `tiles.json`, served at `/terrain`         | the app      |
 | `ortho/<area>/{z}/{x}/{y}.jpg`             | one area's aerial photos and its `tiles.json`, served at `/ortho`                      | the app      |
@@ -474,9 +474,10 @@ src/
                         pain rule (pain.ts), a session as a workout (workout.ts), the next loads
                         (loads.ts), the home sessions with a chair (home.ts), a session as the
                         player's steps (steps.ts), the logbook's files and rows (log.ts), the
-                        exercises' animations (demos.ts, animated.ts), all without I/O; strength.ts (the programme's file, the week, the page's view,
-                        the player's session), logbook.ts (the logbook's and machines' files),
-                        demo-media.ts (the animations fetched from Garmin and kept)
+                        exercises' demonstrations (demos.ts, animated.ts, clips.ts), all without
+                        I/O; strength.ts (the programme's file, the week, the page's view, the
+                        player's session), logbook.ts (the logbook's and machines' files),
+                        demo-media.ts (Garmin's animations and the free clips, fetched and kept)
   anatomy/              the body map's model: its catalog, search and checks (catalog.ts), the
                         files in DATA_DIR/anatomy served read-only (anatomy.ts)
   routes/               TanStack Start pages and endpoints
@@ -557,20 +558,25 @@ src/
     screen stays on, a reload resumes the session; the end goes to the logbook, with a note.
   - Each exercise shown done: Garmin Connect's animation when it is exactly the exercise (a 3D
     model, five angles to choose from, looping without sound): the same legs (one or two), the
-    same knee, the same support; else the app's own: a 3D mannequin in the same manner (a grey
-    body, an orange shirt, black shorts, dark shoes, on white with its shadow) doing the
-    exercise's own movement (`strength/moves.ts`, in profile, from the front or from above, its
-    feet and hands placed where they go) with the chair, wall, step, bench, weights or cable
-    around it, at the exercise's tempo. The body is Quaternius's rigged mannequin (CC0,
-    `public/models/mannequin.glb`, stripped of its animations by `scripts/mannequin.py`), its
-    bones turned each frame so its joints land on the drawing's: the trunk rigid, each limb solved
-    for its own lengths and bent the way the drawing bends, a hand flat on the floor, closed on a
-    handle (three.js, one renderer for the page, `components/move-3d-engine.ts`). The server
-    fetches an animation from Garmin's public catalog the first time it is shown and keeps it in
-    `data/demos/` (left out of the backups): the browser asks nobody else. The next exercise plays
-    small during the rest.
+    same knee, the same support; else a real person doing exactly the exercise, each one looked at
+    frame by frame (`strength/clips.ts`), what still differs said under it (a box for a chair, a
+    pole for a chair back):
+    - a clip under a free licence (Pexels, wger's CC BY-SA videos, US military and CDC footage in
+      the public domain via DVIDS and Wikimedia Commons), fetched by the server from the one
+      address listed for it the first time it is shown, kept in `data/demos/clips/`, and played
+      from here: the seconds that show the movement, looping without sound, cropped to the
+      person, with its credit and licence under it;
+    - else a YouTube video in YouTube's own player without its tracking cookies
+      (youtube-nocookie.com), muted and looping, loaded only when tapped (a card until then; the
+      same video comes back without a tap for the next set). Nothing of it is downloaded or kept.
+
+    Garmin's animations are fetched the same way from its public catalog and kept in
+    `data/demos/` (left out of the backups): until a YouTube video is tapped, the browser asks
+    nobody else, and the server sends nothing of yours (a generic client name, a listed file).
+    The next exercise plays small during the rest.
+
   - `/renfo/exercices`: every exercise the sessions use, warm-ups and stretches included, each
-    with its animation (tapped to play) and how to do it.
+    with its demonstration (tapped to play) and how to do it.
   - The next load of each exercise, by double progression: every set at the reps without a hard
     one, one step up (a bar's 2.5 kg, a dumbbell's 2, a machine's 5 or its own step); a set two
     reps short, one step down; else the same. New reps are carried by the estimated 1RM and the

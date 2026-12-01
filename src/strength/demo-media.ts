@@ -6,12 +6,17 @@ import { HttpClient, HttpClientRequest } from 'effect/http'
 import { writeAtomic } from '../files.ts'
 import { body } from '../http-body.ts'
 
-import { type AnimatedKey, CLIPS, isAnimated } from './demos.ts'
+import { CLIPS, type ClipId, isClip } from './clips.ts'
+import { ANGLES, type AnimatedKey, isAnimated } from './demos.ts'
 
-// The exercises' animations (demos.ts), fetched from Garmin's public catalog the first time one is
-// asked, then kept in data/demos/<CATEGORY>/<EXERCISE>/ and served from there: its clip list
-// (clips.json, from the French detail page), each clip's video and its still. Nothing of the user's
-// goes to Garmin: an exercise's name only. Like the map tiles, the backup leaves them out.
+// The exercises' demonstrations (demos.ts), fetched the first time one is asked, then kept in
+// data/demos/ and served from there:
+// - Garmin's animations, from its public catalog, in data/demos/<CATEGORY>/<EXERCISE>/: the clip
+//   list (detail.json, the French detail page), each angle's video and its still;
+// - the free clips (clips.ts), each source from the one address listed for it, in
+//   data/demos/clips/<id>/<n>.
+// Nothing of the user's goes out: an exercise's name or a listed file only, under a generic client
+// name. Like the map tiles, the backup leaves them out.
 
 const DETAIL = 'https://connect.garmin.com/web-data/exercises/fr-FR'
 const MEDIA = 'https://connectvideo.garmin.com'
@@ -41,20 +46,36 @@ export const orderClips = (clips: ReadonlyArray<Clip>): Array<Clip> => {
   return side <= 0 ? [...clips] : [clips[side] as Clip, ...clips.filter((_, i) => i !== side)]
 }
 
-// A path under /demo: <CATEGORY>/<EXERCISE>/<clip>.<mp4|jpg> of an animated exercise, else null
-export const demoFile = (splat: string) => {
+export type DemoFile =
+  | {
+      readonly kind: 'garmin'
+      readonly key: AnimatedKey
+      readonly angle: number
+      readonly file: 'mp4' | 'jpg'
+    }
+  | { readonly kind: 'clip'; readonly id: ClipId; readonly source: number }
+
+// A path under /demo: <CATEGORY>/<EXERCISE>/<angle>.<mp4|jpg> of an animated exercise, or
+// clip/<id>/<n> of a free clip's source; else null
+export const demoFile = (splat: string): DemoFile | null => {
+  const clip = /^clip\/([a-z_]{1,40})\/([0-9])$/u.exec(splat)
+  if (clip !== null) {
+    const [, id = '', n = '0'] = clip
+    const source = Number(n)
+    return isClip(id) && source < CLIPS[id].sources.length ? { kind: 'clip', id, source } : null
+  }
   const match = /^([A-Z0-9_]{1,40})\/([A-Z0-9_]{1,80})\/([0-9])\.(mp4|jpg)$/u.exec(splat)
   if (match === null) return null
-  const [, category = '', exercise = '', clip = '0', kind = 'mp4'] = match
+  const [, category = '', exercise = '', angle = '0', file = 'mp4'] = match
   const key = `${category}/${exercise}`
-  const index = Number(clip)
-  if (!isAnimated(key) || index >= CLIPS) return null
-  return { key, clip: index, kind: kind as 'mp4' | 'jpg' }
+  const index = Number(angle)
+  if (!isAnimated(key) || index >= ANGLES) return null
+  return { kind: 'garmin', key, angle: index, file: file as 'mp4' | 'jpg' }
 }
 
 export interface DemoBytes {
   readonly bytes: Uint8Array
-  readonly type: 'video/mp4' | 'image/jpeg'
+  readonly type: 'video/mp4' | 'video/webm' | 'video/quicktime' | 'image/jpeg'
 }
 
 // A byte range asked (RFC 9110 §14.1.2): one range, its first and last byte; null for the whole
@@ -98,13 +119,16 @@ export const demoResponse = (found: Option.Option<DemoBytes>, rangeHeader: strin
 export class DemoMedia extends Context.Service<
   DemoMedia,
   {
-    // A clip's video or still, fetched from Garmin the first time; none when Garmin has no such
-    // clip or cannot be reached (logged)
+    // An angle's video or still, fetched from Garmin the first time; none when Garmin has no
+    // such angle or cannot be reached (logged)
     readonly file: (
       key: AnimatedKey,
-      clip: number,
+      angle: number,
       kind: 'mp4' | 'jpg'
     ) => Effect.Effect<Option.Option<DemoBytes>>
+    // A free clip's source, fetched from its address the first time; none when it cannot be
+    // reached (logged)
+    readonly clip: (id: ClipId, source: number) => Effect.Effect<Option.Option<DemoBytes>>
   }
 >()('garmin/DemoMedia') {
   static readonly layer = Layer.effect(
@@ -171,15 +195,15 @@ export class DemoMedia extends Context.Service<
 
       const file = Effect.fn('DemoMedia.file')(function* (
         key: AnimatedKey,
-        clip: number,
+        angle: number,
         kind: 'mp4' | 'jpg'
       ) {
         return yield* clips(key).pipe(
           Effect.flatMap((list) => {
-            const chosen = list[clip]
+            const chosen = list[angle]
             if (chosen === undefined) return Effect.succeedNone
             const path = kind === 'mp4' ? chosen.video : chosen.thumbnail
-            return kept(join(root, key, `${clip}.${kind}`), `${MEDIA}${path}`, MEDIA_BYTES).pipe(
+            return kept(join(root, key, `${angle}.${kind}`), `${MEDIA}${path}`, MEDIA_BYTES).pipe(
               Effect.map((bytes) =>
                 Option.some<DemoBytes>({
                   bytes,
@@ -189,12 +213,23 @@ export class DemoMedia extends Context.Service<
             )
           }),
           Effect.catch((error) =>
-            Effect.as(Effect.logWarning(`demo ${key} ${clip}.${kind}`, error), Option.none())
+            Effect.as(Effect.logWarning(`demo ${key} ${angle}.${kind}`, error), Option.none())
           )
         )
       })
 
-      return DemoMedia.of({ file })
+      const clip = Effect.fn('DemoMedia.clip')(function* (id: ClipId, n: number) {
+        const source = CLIPS[id].sources[n]
+        if (source === undefined) return Option.none<DemoBytes>()
+        return yield* kept(join(root, 'clips', id, String(n)), source.url, MEDIA_BYTES).pipe(
+          Effect.map((bytes) => Option.some<DemoBytes>({ bytes, type: source.type })),
+          Effect.catch((error) =>
+            Effect.as(Effect.logWarning(`demo clip ${id} ${n}`, error), Option.none())
+          )
+        )
+      })
+
+      return DemoMedia.of({ file, clip })
     })
   )
 }

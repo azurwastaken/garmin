@@ -1475,19 +1475,92 @@ textarea:focus {
   background: var(--accent);
   color: var(--accent-ink);
 }
-/* A drawn move (components/move-3d.tsx): the 3D mannequin on Garmin's white stage */
-.move3d {
-  display: block;
+/* A free clip (strength/clips.ts): the part of its frame that shows the person, on the same
+   stage; the video moved and scaled inside so that part fills it */
+.clip {
+  position: relative;
+  overflow: hidden;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #fff;
+  margin: 0 auto;
+  background: var(--surface);
   border: 1px solid var(--grid);
 }
-.demo.compact .move3d {
+.demo .clip video,
+.demo.compact .clip video,
+.clip video {
+  position: absolute;
+  display: block;
+  max-width: none;
+  margin: 0;
+  aspect-ratio: auto;
+  object-fit: fill;
+  border: 0;
+  background: none;
+}
+.demo.compact .clip {
   max-width: 320px;
   margin: 4px 0 8px;
 }
+.demo-start .clip {
+  pointer-events: none;
+}
+/* A YouTube video until tapped: a card on the paper, nothing asked of YouTube */
+.demo-video {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 18px 20px;
+  border: 1px solid var(--grid);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.demo-video:hover {
+  border-color: var(--ink);
+}
+.demo-video-play {
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 1;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.demo-video-from {
+  font-size: 14px;
+}
+.demo-video-why {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.demo-frame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--grid);
+  background: var(--ink);
+}
+.demo.compact .demo-video,
+.demo.compact .demo-frame {
+  max-width: 320px;
+  margin: 4px 0 8px;
+}
+.demo.compact .demo-video {
+  padding: 12px 14px;
+}
+.player-plan .still-video {
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--ink-2);
+}
 .player-plan div.still {
+  aspect-ratio: auto;
   line-height: 0;
   border: 0;
   background: none;
