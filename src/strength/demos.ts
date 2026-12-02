@@ -1,10 +1,10 @@
 import { ANIMATED } from './animated.ts'
 import type { StudioMoveId } from './studio-moves.ts'
 
-// How an exercise is shown done, without I/O (the player runs it too): Garmin's 3D animation when
-// Garmin has it; else our Garmin-twin 3D studio mannequin (studio-moves.ts) performing the exact
-// movement with articulated spine, 3D IK, interactive 360° orbit and studio props; a video search
-// link only for a new coach exercise neither covers.
+// How an exercise is shown done, without I/O (the player runs it too): Garmin's official 3D
+// animation whenever Garmin has the movement (or a direct variant, with a short French note);
+// else our 3D studio mannequin for the 17 movements absent from Garmin Connect's 382-video bank;
+// a video search link only for a new coach exercise neither covers.
 
 export type AnimatedKey = (typeof ANIMATED)[number]
 const ANIMATED_KEYS: ReadonlySet<string> = new Set(ANIMATED)
@@ -13,7 +13,7 @@ export const isAnimated = (key: string): key is AnimatedKey => ANIMATED_KEYS.has
 export type Demo =
   // Garmin's official 3D animated exercise
   | { readonly kind: 'garmin'; readonly key: AnimatedKey; readonly note: string | null }
-  // Our Garmin-twin interactive 3D studio mannequin
+  // Interactive 3D studio fallback for movements absent from Garmin Connect
   | { readonly kind: 'studio'; readonly move: StudioMoveId; readonly note: string | null }
   // Fallback video search for a brand-new coach exercise
   | { readonly kind: 'search'; readonly search: string }
@@ -40,42 +40,90 @@ export const studio = (move: StudioMoveId, note: string | null = null): Demo => 
 })
 
 // By the exercise's id in the logbook: the programme's (its home variant's with _maison) and the
-// home sessions'. Garmin's official 3D model when Garmin animates the movement; else our
-// Garmin-twin 3D studio mannequin performing the exact prescribed movement and equipment.
+// home sessions'. Garmin's official 3D model for every exercise Garmin animates; 3D studio fallback
+// only for the movements absent from Garmin Connect's catalog.
 export const DEMOS: Readonly<Record<string, Demo>> = {
   split_squat: shown(
     'LUNGE/BARBELL_BULGARIAN_SPLIT_SQUAT',
     'Ici avec une barre sur le dos ; fais-le avec deux haltères le long du corps.'
   ),
-  split_squat_maison: studio('bulgarian_chair'),
-  chair_split_squat: studio('bulgarian_chair'),
+  split_squat_maison: shown(
+    'LUNGE/BARBELL_BULGARIAN_SPLIT_SQUAT',
+    'Sans barre, pied arrière posé sur l’assise d’une chaise.'
+  ),
+  chair_split_squat: shown(
+    'LUNGE/BARBELL_BULGARIAN_SPLIT_SQUAT',
+    'Sans barre, pied arrière posé sur l’assise d’une chaise.'
+  ),
   step_down: studio('step_down'),
   step_down_maison: studio('single_leg_sit'),
   romanian_deadlift: shown(
     'DEADLIFT/BARBELL_STRAIGHT_LEG_DEADLIFT',
     'Genoux légèrement fléchis, barre proche des cuisses, stop à mi-tibia.'
   ),
-  romanian_deadlift_maison: studio('single_leg_rdl'),
-  chair_single_leg_rdl: studio('single_leg_rdl'),
-  calf_raise_straight: studio('calf_step'),
-  calf_raise_straight_maison: studio('calf_single'),
-  single_leg_calf_raise: studio('calf_single'),
+  romanian_deadlift_maison: shown(
+    'DEADLIFT/SINGLE_LEG_DEADLIFT_WITH_BARBELL',
+    'Sans barre, une main posée sur le dossier de la chaise pour l’équilibre.'
+  ),
+  chair_single_leg_rdl: shown(
+    'DEADLIFT/SINGLE_LEG_DEADLIFT_WITH_BARBELL',
+    'Sans barre, une main posée sur le dossier de la chaise pour l’équilibre.'
+  ),
+  calf_raise_straight: shown(
+    'CALF_RAISE/STANDING_BARBELL_CALF_RAISE',
+    'Sur une jambe au bord d’une marche, un haltère dans la main.'
+  ),
+  calf_raise_straight_maison: shown(
+    'SQUAT/RELEVE_STRAIGHT_LEG_AND_KNEE_BENT_WITH_ONE_LEG_VARIATION',
+    'Jambe tendue sur un seul pied, une main sur le dossier de la chaise.'
+  ),
+  single_leg_calf_raise: shown(
+    'SQUAT/RELEVE_STRAIGHT_LEG_AND_KNEE_BENT_WITH_ONE_LEG_VARIATION',
+    'Jambe tendue sur un seul pied, une main sur le dossier de la chaise.'
+  ),
   calf_raise_bent: studio('calf_seated'),
-  calf_raise_bent_maison: studio('calf_bent'),
-  bent_knee_calf_raise: studio('calf_bent'),
+  calf_raise_bent_maison: shown(
+    'SQUAT/RELEVE_STRAIGHT_LEG_AND_KNEE_BENT_WITH_ONE_LEG_VARIATION',
+    'Garde le genou fléchi à 30–40° tout du long, sur une jambe.'
+  ),
+  bent_knee_calf_raise: shown(
+    'SQUAT/RELEVE_STRAIGHT_LEG_AND_KNEE_BENT_WITH_ONE_LEG_VARIATION',
+    'Garde le genou fléchi à 30–40° tout du long, sur une jambe.'
+  ),
   dead_bug: studio('dead_bug'),
   side_plank_abduction: studio('side_plank_abduction'),
   side_plank_abduction_maison: studio('side_plank_abduction'),
-  copenhagen_plank: studio('copenhagen'),
-  copenhagen_plank_maison: studio('copenhagen'),
+  copenhagen_plank: shown(
+    'PLANK/SIDE_PLANK_WITH_FEET_ON_BENCH',
+    'Version Copenhagen : seule la jambe du dessus (genou ou cheville) repose sur le banc, la jambe du dessous reste libre.'
+  ),
+  copenhagen_plank_maison: shown(
+    'PLANK/SIDE_PLANK_WITH_FEET_ON_BENCH',
+    'Version Copenhagen : seul le genou du dessus repose sur l’assise de la chaise, la jambe du dessous reste libre.'
+  ),
   single_leg_bridge: shown('HIP_RAISE/SINGLE_LEG_HIP_RAISE'),
-  single_leg_bridge_maison: studio('bridge_chair'),
-  chair_single_leg_bridge: studio('bridge_chair'),
+  single_leg_bridge_maison: shown(
+    'HIP_RAISE/SINGLE_LEG_HIP_RAISE',
+    'Pose le talon d’appui sur l’assise de la chaise pour augmenter l’amplitude.'
+  ),
+  chair_single_leg_bridge: shown(
+    'HIP_RAISE/SINGLE_LEG_HIP_RAISE',
+    'Pose le talon d’appui sur l’assise de la chaise pour augmenter l’amplitude.'
+  ),
   nordic_curl: studio('nordic_curl'),
-  nordic_curl_maison: studio('hamstring_bridge'),
+  nordic_curl_maison: shown(
+    'HIP_RAISE/SINGLE_LEG_HIP_RAISE',
+    'Talons sur la chaise : monte à deux jambes, lève une jambe en haut et redescends en 4 s sur une seule.'
+  ),
   pallof_press: studio('pallof_press'),
-  pallof_press_maison: studio('shoulder_taps'),
-  plank_shoulder_tap: studio('shoulder_taps'),
+  pallof_press_maison: shown(
+    'PLANK/PLANK_WITH_ARM_RAISE',
+    'En planche mains au sol, viens toucher l’épaule opposée sans faire tourner le bassin.'
+  ),
+  plank_shoulder_tap: shown(
+    'PLANK/PLANK_WITH_ARM_RAISE',
+    'En planche mains au sol, viens toucher l’épaule opposée sans faire tourner le bassin.'
+  ),
   pogo_hops: studio('pogo_hops'),
   chair_step_up: shown(
     'SQUAT/DUMBBELL_STEP_UP',
@@ -83,14 +131,29 @@ export const DEMOS: Readonly<Record<string, Demo>> = {
   ),
   wall_sit: studio('wall_sit'),
   forearm_plank: shown('PLANK/PLANK'),
-  side_plank: studio('side_plank'),
-  prone_back_extension: studio('superman'),
+  side_plank: shown(
+    'PLANK/SIDE_PLANK',
+    'Ici sur la main ; fais-la en appui sur l’avant-bras, coude sous l’épaule.'
+  ),
+  prone_back_extension: shown(
+    'CORE/SWIMMING',
+    'Décolle les deux bras et les deux jambes en même temps 2 s, regard au sol.'
+  ),
   clamshell: shown('HIP_RAISE/CLAMS'),
-  chair_squat: studio('chair_squat'),
-  incline_push_up: studio('incline_push_up'),
+  chair_squat: shown(
+    'SQUAT/SQUAT',
+    'Descends jusqu’à effleurer l’assise d’une chaise derrière toi, puis remonte.'
+  ),
+  incline_push_up: shown(
+    'PUSH_UP/PUSH_UP',
+    'Mains posées sur le bord de l’assise de la chaise pour incliner le buste.'
+  ),
   reverse_lunge: shown('LUNGE/DUMBBELL_REVERSE_LUNGE', 'Au poids du corps, sans haltères.'),
   chair_dips: studio('chair_dips'),
-  incline_mountain_climber: studio('incline_mountain_climber'),
+  incline_mountain_climber: shown(
+    'PLANK/MOUNTAIN_CLIMBER',
+    'Mains posées sur l’assise de la chaise pour incliner le buste.'
+  ),
   glute_bridge: shown('HIP_RAISE/HIP_RAISE'),
   pike_push_up: studio('pike_push_up'),
   prone_ytw: studio('prone_ytw'),
@@ -113,19 +176,28 @@ export const DRILL_DEMOS: Readonly<Record<string, Demo>> = {
   'Ischios, talon sur la chaise': shown('WARM_UP/STANDING_HAMSTRING_STRETCH'),
   'Mollets contre le mur': studio('calf_wall'),
   'Cercles de bassin': shown('WARM_UP/HIP_CIRCLES'),
-  'Fentes latérales lentes': studio('side_lunge'),
+  'Fentes latérales lentes': shown(
+    'LUNGE/SHIFTING_SIDE_LUNGE',
+    'Sans haltères, au poids du corps, rythme lent.'
+  ),
   'Bird dog': shown('CORE/ARM_AND_LEG_EXTENSION_ON_KNEES'),
   'Pigeon au sol': shown('POSE/ONE_LEGGED_PIGEON'),
-  'Fente du psoas, genou au sol': studio('psoas_kneeling'),
+  'Fente du psoas, genou au sol': shown('POSE/LOW_LUNGE_WITH_KNEE_DOWN'),
   'Papillon assis': shown('POSE/BOUND_ANGLE'),
   'Jumping jacks': shown('CARDIO/JUMPING_JACKS'),
   'Respiration, allongé': shown('MOVE/BELLY_BREATHING'),
   'Chaîne arrière, debout': shown('POSE/STANDING_FORWARD_BEND'),
   'Cercles de bras': shown('LATERAL_RAISE/ARM_CIRCLES'),
-  'Pompes contre le mur': studio('wall_push_up'),
+  'Pompes contre le mur': shown(
+    'PUSH_UP/PUSH_UP',
+    'Debout face à un mur, mains à hauteur d’épaules.'
+  ),
   'Ouvertures de poitrine': shown('WARM_UP/CHEST_OPENERS'),
   'Posture de l’enfant': shown('POSE/CHILDS'),
-  'Cercles de cheville': studio('ankle_circles'),
+  'Cercles de cheville': shown(
+    'WARM_UP/ANKLE_STRETCH',
+    'Fais de grands cercles lents avec la cheville dans les deux sens.'
+  ),
   'Genou au mur (cheville)': shown(
     'WARM_UP/ANKLE_LUNGES',
     'Ici à genoux ; debout face au mur, même avancée du genou, talon collé au sol.'
