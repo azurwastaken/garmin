@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { expect, layer } from '@effect/vitest'
-import { Effect, Option } from 'effect'
+import { Effect, Fiber, Option } from 'effect'
 import yazl from 'yazl'
 
 import {
@@ -232,13 +232,108 @@ layer(refused.layer, { excludeTestServices: true })('GarminSync, logged out', (i
     Effect.gen(function* () {
       yield* prepare
       yield* saveSession
-      const outcome = yield* GarminSync.use((sync) => sync.run())
+      const sync = yield* GarminSync
+      const outcome = yield* sync.run()
       expect(outcome.ok).toBe(false)
       expect(outcome.logged_out).toBe(true)
       expect(outcome.error).toContain('log in again')
       expect(yield* rows(sql`SELECT ok, logged_out FROM sync_runs`)).toEqual([
         { ok: 0, logged_out: 1 },
       ])
+
+      // That session is not tried again: sync_now answers at once, nothing woken
+      expect(yield* sync.syncNow('10 seconds')).toEqual({ _tag: 'LoggedOut', reason: 'refused' })
+      // A new login: the loop runs it, Garmin refuses it too, and the wait says so
+      yield* saveSession
+      const loop = yield* Effect.forkChild(sync.loop)
+      expect(yield* sync.syncNow('10 seconds')).toMatchObject({
+        _tag: 'Finished',
+        joined: false,
+        outcome: { ok: false, logged_out: true },
+      })
+      expect(yield* sync.syncNow('10 seconds')).toEqual({ _tag: 'LoggedOut', reason: 'refused' })
+      yield* Fiber.interrupt(loop)
+    })
+  )
+})
+
+// A Garmin with nothing new; the profile, each run's first call, held until open()
+const held = () => {
+  const gate = Promise.withResolvers<void>()
+  const reached = Promise.withResolvers<void>()
+  return {
+    handle: async ({ url }: FakeRequest): Promise<Response> => {
+      if (url.pathname === '/userprofile-service/socialProfile') {
+        reached.resolve()
+        await gate.promise
+        return json({ displayName: 'runner-1', fullName: 'Test Runner' })
+      }
+      if (url.pathname.startsWith('/calendar-service/')) return json({ calendarItems: [] })
+      return json(null)
+    },
+    reached: () => reached.promise,
+    open: () => gate.resolve(),
+  }
+}
+
+const garmin = held()
+const slow = garminLayer(garmin.handle)
+
+layer(slow.layer, { excludeTestServices: true })('GarminSync.syncNow', (it) => {
+  it.effect(
+    'waits for the run going on, past its timeout too, then wakes the loop for one more',
+    () =>
+      Effect.gen(function* () {
+        const sync = yield* GarminSync
+        expect(yield* sync.syncNow('10 seconds')).toEqual({
+          _tag: 'LoggedOut',
+          reason: 'no_session',
+        })
+        yield* saveSession
+        const loop = yield* Effect.forkChild(sync.loop)
+        // The loop's first run, held at Garmin
+        yield* Effect.promise(garmin.reached)
+        expect(yield* sync.running).toBe(true)
+        // Not over in time: it goes on, nothing stacked after it
+        expect(yield* sync.syncNow('50 millis')).toEqual({
+          _tag: 'TimedOut',
+          joined: true,
+          running: true,
+        })
+        // Waited for to its end: started at once, it reads the run going on before Garmin answers
+        const joined = yield* Effect.forkChild(sync.syncNow('10 seconds'), {
+          startImmediately: true,
+        })
+        garmin.open()
+        expect(yield* Fiber.join(joined)).toMatchObject({
+          _tag: 'Finished',
+          joined: true,
+          outcome: { ok: true, logged_out: false, account: 'Test Runner' },
+        })
+        // None going on: the loop woken (not due for 3 hours) and its run waited for
+        expect(yield* sync.syncNow('10 seconds')).toMatchObject({
+          _tag: 'Finished',
+          joined: false,
+          outcome: { ok: true },
+        })
+        // Two runs: the waits started none of their own
+        expect(yield* rows(sql`SELECT count(*) AS n FROM sync_runs`)).toEqual([{ n: 2 }])
+        expect(
+          slow.log.filter(
+            (request) => request.url.pathname === '/userprofile-service/socialProfile'
+          )
+        ).toHaveLength(2)
+        yield* Fiber.interrupt(loop)
+      })
+  )
+
+  it.effect('times out when no run starts, the loop asleep', () =>
+    Effect.gen(function* () {
+      expect(yield* GarminSync.use((sync) => sync.syncNow('50 millis'))).toEqual({
+        _tag: 'TimedOut',
+        joined: false,
+        running: false,
+      })
     })
   )
 })

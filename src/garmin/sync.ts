@@ -6,6 +6,7 @@ import {
   Clock,
   Config,
   Context,
+  Deferred,
   Duration,
   Effect,
   FileSystem,
@@ -27,7 +28,7 @@ import { syncRuns } from '../schema.ts'
 
 import { type ApiFailure, GarminApi } from './api.ts'
 import { GarminError } from './errors.ts'
-import { type Account, GarminSession } from './session.ts'
+import { type Account, GarminSession, type Saved } from './session.ts'
 
 // Garmin Connect → data/ → SQLite. Each run writes the raw files (each atomically: the ingest never
 // reads half of one), then ingests them, and is recorded in sync_runs:
@@ -72,6 +73,15 @@ export interface SyncOutcome {
 }
 
 export type SyncRun = typeof syncRuns.$inferSelect
+
+// What syncNow waited for
+export type SyncWait =
+  // The run ended: its outcome; joined: it was already running when asked
+  | { readonly _tag: 'Finished'; readonly joined: boolean; readonly outcome: SyncOutcome }
+  // Not ended in time: a run still going on in the background (running), or none started yet
+  | { readonly _tag: 'TimedOut'; readonly joined: boolean; readonly running: boolean }
+  // No session, or the one Garmin refused: the loop waits for a new login, nothing to wait for
+  | { readonly _tag: 'LoggedOut'; readonly reason: 'no_session' | 'refused' }
 
 // The first .fit file of an "original" download (a zip)
 const MAX_FIT_BYTES = 256 * 1024 * 1024
@@ -142,6 +152,9 @@ export class GarminSync extends Context.Service<
     readonly backfilling: Effect.Effect<boolean>
     // Wakes the background loop now (after a login, or "sync now")
     readonly trigger: Effect.Effect<void>
+    // The MCP's sync_now: wakes the loop and waits, at most `timeout`, for its run to end. A run
+    // going on is waited for and none stacked after it; logged out, it answers at once
+    readonly syncNow: (timeout: Duration.Input) => Effect.Effect<SyncWait>
     // These months (YYYY-MM) of the calendar and their workouts fetched again, then ingested:
     // planned_workouts reads back a change made on Garmin (see workouts.ts)
     readonly refreshCalendar: (
@@ -166,6 +179,12 @@ export class GarminSync extends Context.Service<
       const lock = yield* Semaphore.make(1)
       const busy = yield* Ref.make(false)
       const wake = yield* Queue.sliding<void>(1)
+      // The next run's outcome: each run completes it and leaves a fresh one for the next
+      const next = yield* Ref.make(yield* Deferred.make<SyncOutcome>())
+      // The session Garmin refused (its saved_at), not tried again until a new one replaces it
+      const refused = yield* Ref.make<string | undefined>(undefined)
+      const isRefused = (saved: Saved) =>
+        Effect.map(Ref.get(refused), (at) => saved.saved_at === at)
 
       const now = Effect.map(Clock.currentTimeMillis, (ms) => new Date(ms).toISOString())
 
@@ -533,6 +552,22 @@ export class GarminSync extends Context.Service<
             error: Cause.pretty(cause),
           } satisfies SyncOutcome)
         ),
+        // Still under the lock: the session Garmin refused, as saved after the run (a refresh
+        // during it may have saved it again), then its waiters (syncNow) told; the next run
+        // completes the fresh one
+        Effect.tap((outcome) =>
+          Effect.gen(function* () {
+            const after = yield* session.load
+            yield* Ref.set(
+              refused,
+              outcome.logged_out
+                ? Option.getOrUndefined(Option.map(after, (s) => s.saved_at))
+                : undefined
+            )
+            const fresh = yield* Deferred.make<SyncOutcome>()
+            yield* Deferred.succeed(yield* Ref.getAndSet(next, fresh), outcome)
+          })
+        ),
         lock.withPermits(1)
       )
 
@@ -553,11 +588,9 @@ export class GarminSync extends Context.Service<
         Effect.raceFirst(Effect.sleep(duration), Queue.take(wake))
 
       const loop = Effect.gen(function* () {
-        // The session Garmin refused (its saved_at), not tried again until a new one replaces it
-        let refused: string | undefined
         for (;;) {
           const saved = yield* session.load
-          if (Option.isNone(saved) || saved.value.saved_at === refused) {
+          if (Option.isNone(saved) || (yield* isRefused(saved.value))) {
             yield* waitFor('1 minute')
             continue
           }
@@ -565,11 +598,6 @@ export class GarminSync extends Context.Service<
           const outcome = yield* run(pending ? { since: ALL } : undefined)
           // The whole history fetched: done; else (a rate limit) resumed in half an hour
           if (pending && outcome.ok) yield* fs.remove(marker).pipe(Effect.ignore)
-          // As saved after the run: a refresh during it may have saved it again
-          const after = yield* session.load
-          refused = outcome.logged_out
-            ? Option.getOrUndefined(Option.map(after, (s) => s.saved_at))
-            : undefined
           yield* waitFor(
             outcome.logged_out
               ? '1 minute'
@@ -578,6 +606,21 @@ export class GarminSync extends Context.Service<
                 : `${everyHours * 60} minutes`
           )
         }
+      })
+
+      const syncNow = Effect.fn('GarminSync.syncNow')(function* (timeout: Duration.Input) {
+        // At the call: the outcome to wait for, then whether a run is going on (a run ending in
+        // between completes this one, never a later one)
+        const done = yield* Ref.get(next)
+        const joined = yield* Ref.get(busy)
+        const saved = yield* session.load
+        if (Option.isNone(saved)) return { _tag: 'LoggedOut', reason: 'no_session' } as const
+        if (yield* isRefused(saved.value)) return { _tag: 'LoggedOut', reason: 'refused' } as const
+        if (!joined) yield* Queue.offer(wake, undefined)
+        const outcome = yield* Effect.timeoutOption(Deferred.await(done), timeout)
+        return Option.isSome(outcome)
+          ? ({ _tag: 'Finished', joined, outcome: outcome.value } as const)
+          : ({ _tag: 'TimedOut', joined, running: yield* Ref.get(busy) } as const)
       })
 
       const refreshCalendar = Effect.fn('GarminSync.refreshCalendar')(function* (
@@ -598,6 +641,7 @@ export class GarminSync extends Context.Service<
         backfill,
         backfilling,
         trigger: Queue.offer(wake, undefined).pipe(Effect.asVoid),
+        syncNow,
         recent,
         loop,
       })

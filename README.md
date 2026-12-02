@@ -20,10 +20,10 @@ it and write workouts to your watch.
 
 |     |                                                                                                                                                                                                                                                                                                                                                                                                  |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 🔄  | **Syncs Garmin Connect by itself.** Logs in like the mobile app (SSO + MFA), keeps only its tokens, and pulls activities, sleep, HRV, readiness, weigh-ins and the calendar every 3 hours. The whole history on demand.                                                                                                                                                                          |
+| 🔄  | **Syncs Garmin Connect by itself.** Logs in like the mobile app (SSO + MFA), keeps only its tokens, and pulls activities, sleep, HRV, readiness, weigh-ins and the calendar every 3 hours, or at once when Claude asks. The whole history on demand.                                                                                                                                             |
 | 📊  | **A web app to look at it.** Today first: the night against your own 28-day normal (green, orange, red, and why), the planned workout, the day's planned burn, your notes. Then stats, runs, every activity with its route and its curves, sleep night by night. Plain SVG charts, on a dark HUD.                                                                                                |
 | ⚖️  | **Withings weigh-ins too.** Connect a Withings scale once (OAuth): its weight, fat, muscle, water, bone mass and visceral fat land in the same `body` table every 3 hours, on a loop of their own.                                                                                                                                                                                               |
-| 🤖  | **An MCP for Claude.** 40 tools: list and compare runs, a morning readiness check, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, and read-only SQL on everything. |
+| 🤖  | **An MCP for Claude.** 41 tools: list and compare runs, a morning readiness check, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, and read-only SQL on everything. |
 | 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                               |
 | 🧩  | **One API, three faces.** One [oRPC](https://orpc.dev) router serves the MCP (`/mcp`), OpenAPI (`/api`) and a typed RPC client (`/rpc`).                                                                                                                                                                                                                                                         |
 | 🫀  | **A 3D body map.** Click a 3D anatomical model (lower body and trunk) exactly where it hurts: the pain goes to your journal with its structure, and Claude reads it back (`body_history`) to triage it.                                                                                                                                                                                          |
@@ -120,7 +120,7 @@ apps you allowed and revokes any of them. You can also pass the app's password a
 token: `--header "Authorization: Bearer <password>"`.
 
 <details>
-<summary><b>The 40 tools</b></summary>
+<summary><b>The 41 tools</b></summary>
 
 **Your data (read-only)**
 
@@ -142,6 +142,15 @@ token: `--header "Authorization: Bearer <password>"`.
 - `schema` and `sql`: one read-only SQLite statement per call. It is enforced by SQLite itself
   (read-only connection, `query_only`, an authorizer that only allows reads) and runs in its own
   process, killed after 30 s.
+
+**The sync**
+
+- `sync_now`: a sync now rather than at the next 3-hourly run, to read a run just synced from the
+  watch. It wakes the server's own Garmin and Withings loops (as « Synchroniser maintenant » on
+  `/garmin` does, never a second sync process), waits for the Garmin sync to end (2 minutes at
+  most, `timeout_s`), then answers as `sync_status` plus how the wait ended: completed (with the
+  run's outcome), timed out (the run goes on in the background), or logged out (log in again at
+  `/garmin`). A sync already running is waited for, none stacked after it.
 
 **Your journal**
 

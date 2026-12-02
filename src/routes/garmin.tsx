@@ -410,7 +410,8 @@ function GarminPage() {
             <li>
               Toutes les 3 heures, l'app renouvelle le jeton si besoin, télécharge les nouvelles
               activités (fichiers FIT), le sommeil, la HRV, la readiness, les pesées et le
-              calendrier, puis les range en base. Le MCP lit cette base.
+              calendrier, puis les range en base. Le MCP lit cette base. Pour ne pas attendre : le
+              bouton « Synchroniser maintenant », ou l'outil MCP <code>sync_now</code>.
             </li>
             <li>
               Si Garmin coupe la session, cette page et l'outil MCP <code>sync_status</code>{' '}
