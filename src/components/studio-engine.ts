@@ -555,20 +555,55 @@ export class StudioRig {
     const defaultPole = new Vector3(sign * 0.35, -0.15, -1).applyQuaternion(chestWorld).normalize()
     const pole = target.pole === undefined ? defaultPole : vec(target.pole).normalize()
 
-    const elbowPos = this.solve2Bone(
-      shoulderPos,
-      wristTarget,
-      this.length(upper, lower),
-      this.length(lower, wrist),
-      pole
-    )
+    let elbowPos: Vector3
+    let effectiveWrist = wristTarget
+    if (target.elbow === undefined) {
+      elbowPos = this.solve2Bone(
+        shoulderPos,
+        wristTarget,
+        this.length(upper, lower),
+        this.length(lower, wrist),
+        pole
+      )
+    } else {
+      // Exact world-pinned elbow (e.g., forearm side plank & Copenhagen elbow planted on mat)
+      const pinned = vec(target.elbow)
+      const upperLen = this.length(upper, lower)
+      const lowerLen = this.length(lower, wrist)
+      const shToElb = pinned.clone().sub(shoulderPos)
+      const d = shToElb.length()
+      elbowPos =
+        d > 1e-5
+          ? shoulderPos.clone().addScaledVector(shToElb.divideScalar(d), Math.min(d, upperLen))
+          : pinned
+      const elbToWr = wristTarget.clone().sub(elbowPos)
+      const dw = elbToWr.length()
+      effectiveWrist =
+        dw > 1e-5
+          ? elbowPos.clone().addScaledVector(elbToWr.divideScalar(dw), lowerLen)
+          : wristTarget
+    }
+
     const back0 = new Vector3(0, 0, -1)
-    this.aim(upper, elbowPos.clone().sub(shoulderPos), pole, back0, lower)
-    this.aim(lower, wristTarget.clone().sub(elbowPos), pole, back0, wrist)
+    // Derive pole cleanly from actual triangle when elbow is pinned
+    const aimPole =
+      target.elbow === undefined
+        ? pole
+        : across(
+              elbowPos.clone().sub(shoulderPos),
+              effectiveWrist.clone().sub(shoulderPos)
+            ).lengthSq() > 1e-6
+          ? across(
+              elbowPos.clone().sub(shoulderPos),
+              effectiveWrist.clone().sub(shoulderPos)
+            ).normalize()
+          : pole
+    this.aim(upper, elbowPos.clone().sub(shoulderPos), aimPole, back0, lower)
+    this.aim(lower, effectiveWrist.clone().sub(elbowPos), aimPole, back0, wrist)
 
     // Orient hand + fingers cleanly
     const style: HandStyle = target.hand ?? 'relaxed'
-    const forearmDir = wristTarget.clone().sub(elbowPos).normalize()
+    const forearmDir = effectiveWrist.clone().sub(elbowPos).normalize()
     const wristRest = this.restOf(wrist)
     if (target.palmDir !== undefined) {
       const palm = vec(target.palmDir).normalize()
@@ -953,6 +988,9 @@ interface ActiveFigure {
   readonly dynamicProps: Array<DynamicProp>
   readonly propsGroup: Group
   rig: StudioRig | null
+  // Tight auto-computed framing from the posed skeleton across the full loop
+  fitCenter: Vector3
+  fitHalf: Vector3
   visible: boolean
   playing: boolean
   speed: number
@@ -1008,10 +1046,49 @@ const ensureModel = () => {
   return loadingPromise
 }
 
+const FIT_BONES = [
+  'head',
+  'spine01',
+  'root',
+  'upperleg01_L',
+  'upperleg01_R',
+  'lowerleg01_L',
+  'lowerleg01_R',
+  'foot_L',
+  'foot_R',
+  'lowerarm01_L',
+  'lowerarm01_R',
+  'wrist_L',
+  'wrist_R',
+] as const
+
+const computeAutoFit = (fig: ActiveFigure) => {
+  if (fig.rig === null) return
+  const min = new Vector3(Infinity, Infinity, Infinity)
+  const max = new Vector3(-Infinity, -Infinity, -Infinity)
+  const samples = 8
+  for (let i = 0; i < samples; i++) {
+    const t = (fig.move.duration * i) / samples
+    fig.rig.pose(studioPoseAt(fig.move, t))
+    for (const b of FIT_BONES) {
+      const p = fig.rig.worldPositionOf(b)
+      min.min(p)
+      max.max(p)
+    }
+  }
+  // Margin for head crown (+0.15m), shoe soles/toes (+0.14m), and hands (+0.12m)
+  min.addScalar(-0.15)
+  max.addScalar(0.16)
+  min.y = Math.max(0, min.y)
+  fig.fitCenter.copy(min).lerp(max, 0.5)
+  fig.fitHalf.copy(max).sub(min).multiplyScalar(0.5)
+}
+
 const attachRig = (fig: ActiveFigure) => {
   if (templateModel === null || fig.rig !== null) return
   fig.rig = new StudioRig(templateModel)
   fig.scene.add(fig.rig.root)
+  computeAutoFit(fig)
 }
 
 const buildScene = (move: StudioMove, env: Texture) => {
@@ -1073,20 +1150,37 @@ const renderFigure = (fig: ActiveFigure, renderer: WebGLRenderer) => {
     updateDynamicProps(fig.rig, fig.dynamicProps)
   }
 
-  // Update camera from spherical orbit around focus
+  // Update camera from spherical orbit around auto-fitted bounds (fills ~72% of 16:9 stage like Garmin)
   const aspect = w / h
   fig.camera.aspect = aspect
   fig.camera.updateProjectionMatrix()
   const halfFovV = FOV * 0.5 * DEG
   const halfFovH = Math.atan(Math.tan(halfFovV) * aspect)
-  const fitDist = ((fig.move.radius / Math.sin(Math.min(halfFovV, halfFovH))) * 1.12) / fig.zoom
   const az = fig.azimuth * DEG
   const el = fig.elevation * DEG
-  const focus = vec(fig.move.focus)
+  const viewDir = new Vector3(
+    Math.cos(el) * Math.sin(az),
+    Math.sin(el),
+    Math.cos(el) * Math.cos(az)
+  ).normalize()
+  const rightAxis = new Vector3().crossVectors(Y_UP, viewDir).normalize()
+  const upAxis = new Vector3().crossVectors(viewDir, rightAxis).normalize()
+  // Project the 3D bounding half-extents onto the camera's right, up, and depth axes
+  const half = fig.fitHalf
+  const projW =
+    Math.abs(rightAxis.x) * half.x + Math.abs(rightAxis.y) * half.y + Math.abs(rightAxis.z) * half.z
+  const projH =
+    Math.abs(upAxis.x) * half.x + Math.abs(upAxis.y) * half.y + Math.abs(upAxis.z) * half.z
+  const projD =
+    Math.abs(viewDir.x) * half.x + Math.abs(viewDir.y) * half.y + Math.abs(viewDir.z) * half.z
+  const distV = projH / Math.tan(halfFovV)
+  const distH = projW / Math.tan(halfFovH)
+  const fitDist = (Math.max(distV, distH) * 1.24 + projD * 0.65) / fig.zoom
+  const focus = fig.fitCenter
   fig.camera.position.set(
-    focus.x + fitDist * Math.cos(el) * Math.sin(az),
-    Math.max(0.12, focus.y + fitDist * Math.sin(el)),
-    focus.z + fitDist * Math.cos(el) * Math.cos(az)
+    focus.x + fitDist * viewDir.x,
+    Math.max(0.14, focus.y + fitDist * viewDir.y),
+    focus.z + fitDist * viewDir.z
   )
   fig.camera.lookAt(focus)
 
@@ -1156,6 +1250,8 @@ export const mountStudioFigure = (
     dynamicProps,
     propsGroup,
     rig: null,
+    fitCenter: vec(move.focus),
+    fitHalf: new Vector3(move.radius * 0.7, move.radius * 0.7, move.radius * 0.7),
     visible: true,
     playing: !(options.still ?? false),
     speed: 1,

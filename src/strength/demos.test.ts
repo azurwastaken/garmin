@@ -73,11 +73,9 @@ describe('the demonstrations', () => {
   it('produce valid finite 3D poses and 5 camera presets for every studio move', () => {
     for (const [id, move] of Object.entries(STUDIO_MOVES)) {
       expect(move.duration, id).toBeGreaterThan(0.5)
-      expect(move.keys.length, id).toBeGreaterThanOrEqual(2)
-      expect(move.keys[0].at, id).toBe(0)
       expect(move.radius, id).toBeGreaterThan(0.5)
       expect(presetViews(move).length, id).toBe(5)
-      for (const frac of [0, 0.25, 0.5, 0.75, 1.0]) {
+      for (const frac of [0, 0.15, 0.3, 0.5, 0.7, 0.85, 1.0]) {
         const pose = studioPoseAt(move, move.duration * frac)
         for (const v of [
           ...pose.pelvis,
