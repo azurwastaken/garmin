@@ -508,19 +508,56 @@ export class StudioRig {
       this.length(shin, foot),
       pole
     )
-    // Aim thigh and shin; MakeHuman legs have knees pointing +Z in rest pose
-    this.aim(thigh, kneePos.clone().sub(hipPos), pole, Z_FWD, shin)
-    this.aim(shin, ankleTarget.clone().sub(kneePos), pole, Z_FWD, foot)
+    // Exact singularity-free knee hinge axis (matches solve2Bone plane for every bend 0°..180°)
+    const toward = ankleTarget.clone().sub(hipPos)
+    if (toward.lengthSq() > 1e-12) toward.normalize()
+    else toward.set(0, -1, 0)
+    let bendDir = across(pole, toward)
+    if (bendDir.lengthSq() < 1e-8) {
+      bendDir = across(Math.abs(toward.y) < 0.9 ? Y_UP : Z_FWD, toward)
+    }
+    bendDir.normalize()
+    const hingeAxis = toward.clone().cross(bendDir).normalize()
 
-    // Orient running shoe cleanly
-    const footUp = target.footUp === undefined ? Y_UP.clone() : vec(target.footUp).normalize()
-    const defaultFwd = new Vector3(sign * 0.12, 0, 1).applyQuaternion(pelvisWorld)
-    defaultFwd.y = 0
-    if (defaultFwd.lengthSq() < 1e-6) defaultFwd.copy(Z_FWD)
-    const footFwd =
-      target.footForward === undefined
-        ? defaultFwd.normalize()
-        : vec(target.footForward).normalize()
+    // Anatomical front of thigh (quadriceps) and front of shin (patella / shoelaces side)
+    const thighFront = hipPos.clone().sub(kneePos).cross(hingeAxis).normalize()
+    const shinUp = kneePos.clone().sub(ankleTarget).normalize()
+    const shinFront = shinUp.clone().cross(hingeAxis).normalize()
+
+    // Aim thigh and shin with exact anatomical fronts (zero twist singularities even at 150° knee bend)
+    this.aim(thigh, kneePos.clone().sub(hipPos), thighFront, Z_FWD, shin)
+    this.aim(shin, ankleTarget.clone().sub(kneePos), shinFront, Z_FWD, foot)
+
+    // Orient running shoe strictly anatomically from the solved shin (impossible to flip backwards!)
+    let footUp: Vector3
+    let footFwd: Vector3
+    if (target.footFlat === true) {
+      // Glued flat on horizontal floor/step/chair, aligned with pelvis facing + optional turnout yaw
+      footUp = Y_UP.clone()
+      const pf = Z_FWD.clone().applyQuaternion(pelvisWorld)
+      const horiz = new Vector3(pf.x, 0, pf.z)
+      if (horiz.lengthSq() < 1e-4) horiz.set(shinFront.x, 0, shinFront.z)
+      if (horiz.lengthSq() < 1e-4) horiz.copy(Z_FWD)
+      horiz.normalize()
+      if (target.footYaw !== undefined && target.footYaw !== 0) {
+        horiz.applyAxisAngle(Y_UP, target.footYaw * DEG)
+      }
+      footFwd = horiz
+    } else {
+      // Rotate neutral 90° foot around medial-lateral ankle axis by ankleFlex:
+      //   +deg = plantarflexion (point toes away from shin), -deg = dorsiflexion (toes toward shin)
+      const flexRad = (target.ankleFlex ?? 0) * DEG
+      const c = Math.cos(flexRad)
+      const s = Math.sin(flexRad)
+      footFwd = shinFront.clone().multiplyScalar(c).addScaledVector(shinUp, -s).normalize()
+      footUp = shinUp.clone().multiplyScalar(c).addScaledVector(shinFront, s).normalize()
+      if (target.ankleYaw !== undefined && target.ankleYaw !== 0) {
+        const yawQ = new Quaternion().setFromAxisAngle(shinUp, target.ankleYaw * DEG)
+        footFwd.applyQuaternion(yawQ)
+        footUp.applyQuaternion(yawQ)
+      }
+    }
+
     const restFoot = this.restOf(foot)
     this.setWorldQuat(foot, turn(footUp, footFwd, Y_UP, Z_FWD).multiply(restFoot.worldQuat))
   }

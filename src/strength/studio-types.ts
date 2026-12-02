@@ -14,15 +14,20 @@ export interface LimbTarget {
   // World-space target for the ankle joint (leg) or wrist joint (arm), in metres.
   // Standing flat foot has ankle at y = 0.071.
   readonly to: V3
-  // Optional exact world-space elbow/knee pin (e.g. forearm side plank elbow glued to the mat).
-  // When set, the upper segment aims directly at `elbow` and the lower segment aims from `elbow` to `to`.
+  // Optional exact world-space elbow pin (e.g. forearm side plank elbow glued to the mat).
   readonly elbow?: V3
   // Optional 3D pole hint (world-space direction the knee or elbow bends toward).
+  // For legs, this is also the anatomical front of the shin (patella/shoelaces side).
   readonly pole?: V3
-  // Leg only: desired forward direction of the shoe in world space.
-  readonly footForward?: V3
-  // Leg only: desired upward direction of the shoe in world space (defaults to [0, 1, 0]).
-  readonly footUp?: V3
+  // Leg only: keep sole glued flat on a horizontal surface (floor/step/chair) facing the knee direction
+  readonly footFlat?: boolean
+  // Leg only: horizontal turnout yaw in degrees when footFlat is true (+ = left / outward for L)
+  readonly footYaw?: number
+  // Leg only: anatomical ankle flexion in degrees relative to a neutral 90° shin-foot angle:
+  //   0 = neutral 90°, +deg = plantarflexion (point toes / tiptoe), -deg = dorsiflexion (toes up)
+  readonly ankleFlex?: number
+  // Leg only: ankle inversion/eversion yaw around shin axis in degrees (e.g. ankle circles)
+  readonly ankleYaw?: number
   // Arm only: finger curl style
   readonly hand?: HandStyle
   // Arm only: desired palm-normal direction in world space (e.g. [0, -1, 0] flat on floor/chair)

@@ -15,39 +15,32 @@ import {
 // Native coordinates (metres): +X left, +Y up (floor y = 0, standing hip y = 0.927, flat ankle
 // y = 0.071), +Z forward. Every exercise uses true circular/parabolic/elliptical arcs, exact
 // contact pinning (floor, chair, step, wall, elbow-pinned planks, shoulder-pinned bridges,
-// knee-pinned Nordic curl), asymmetric athletic tempo envelopes, and subtle living breathing.
+// knee-pinned Nordic curl), anatomical shin-aligned ankle orientation (never flipped),
+// asymmetric athletic tempo envelopes, and subtle living breathing.
 
 const DEG = Math.PI / 180
 
-const flatFoot = (x: number, z: number, y = 0.071, yawDeg = 0): LimbTarget => {
-  const rad = yawDeg * DEG
-  return {
-    to: [x, y, z],
-    footForward: [Math.sin(rad), 0, Math.cos(rad)],
-    footUp: [0, 1, 0],
-  }
-}
+const flatFoot = (x: number, z: number, y = 0.071, footYaw = 0): LimbTarget => ({
+  to: [x, y, z],
+  footFlat: true,
+  ...(footYaw === 0 ? {} : { footYaw }),
+})
 
-// pitchDeg > 0 tips toes DOWN (plantarflexion), pitchDeg < 0 lifts toes UP (dorsiflexion)
-const pitchedFoot = (
+// Anatomical ankle orientation relative to neutral 90° shin-foot angle:
+//   ankleFlex > 0 = plantarflexion (point toes / tiptoe), < 0 = dorsiflexion (pull toes toward shin)
+const flexFoot = (
   x: number,
   y: number,
   z: number,
-  pitchDeg: number,
-  yawDeg = 0,
+  ankleFlex = 0,
+  ankleYaw = 0,
   pole?: V3
-): LimbTarget => {
-  const p = pitchDeg * DEG
-  const yw = yawDeg * DEG
-  const cp = Math.cos(p)
-  const sp = Math.sin(p)
-  return {
-    to: [x, y, z],
-    ...(pole === undefined ? {} : { pole }),
-    footForward: [Math.sin(yw) * cp, -sp, Math.cos(yw) * cp],
-    footUp: [Math.sin(yw) * sp, cp, Math.cos(yw) * sp],
-  }
-}
+): LimbTarget => ({
+  to: [x, y, z],
+  ankleFlex,
+  ...(ankleYaw === 0 ? {} : { ankleYaw }),
+  ...(pole === undefined ? {} : { pole }),
+})
 
 const hand = (
   to: V3,
@@ -119,12 +112,7 @@ export const STUDIO_MOVES = {
         spine: [mix(2, 5, p) + b * 0.6, 0, 0],
         head: [mix(-4, -14, p), 0, 0],
         legL: flatFoot(0.13, 0.37, 0.071, 5),
-        legR: {
-          to: [-0.12, 0.5, -0.4],
-          pole: [-0.14, -0.45, 0.88],
-          footForward: [0, -0.62, -0.78],
-          footUp: [0, 0.78, -0.62],
-        },
+        legR: flexFoot(-0.12, 0.51, -0.4, 52),
         // Natural athletic counterbalance arms rising slightly forward during descent
         armL: hand(
           [mix(0.24, 0.22, p), mix(0.94, 0.78, p), mix(0.18, 0.4, p)],
@@ -156,7 +144,7 @@ export const STUDIO_MOVES = {
         spine: [mix(1, 5, p), 0, 2 * p],
         head: [mix(3, -8, p), 0, 0],
         legL: flatFoot(0.11, 0.02, 0.271, 4),
-        legR: pitchedFoot(-0.14, mix(0.32, 0.085, p), mix(0.15, 0.3, p), mix(-16, -32, p)),
+        legR: flexFoot(-0.14, mix(0.32, 0.085, p), mix(0.15, 0.3, p), mix(-14, -28, p)),
         armL: hand([mix(0.28, 0.25, p), mix(1.08, 1.04, p), mix(0.14, 0.44, p)], 'open'),
         armR: hand([mix(-0.28, -0.25, p), mix(1.08, 1.04, p), mix(0.14, 0.44, p)], 'open'),
       }
@@ -181,11 +169,11 @@ export const STUDIO_MOVES = {
         spine: [mix(2, 6, p), 0, 0],
         head: [mix(0, -14, p), 0, 0],
         legL: flatFoot(0.11, 0.22, 0.071, 5),
-        legR: pitchedFoot(
+        legR: flexFoot(
           -0.13,
           mix(0.18, 0.27, p) + 0.03 * Math.sin(p * Math.PI),
           mix(0.42, 0.56, p),
-          -14
+          -12
         ),
         armL: hand([mix(0.24, 0.2, p), mix(0.96, 0.84, p), mix(0.34, 0.5, p)], 'open'),
         armR: hand([mix(-0.24, -0.2, p), mix(0.96, 0.84, p), mix(0.34, 0.5, p)], 'open'),
@@ -220,12 +208,7 @@ export const STUDIO_MOVES = {
         spine: [2, 0, 0],
         head: [-hingeDeg * 0.22, 0, 0],
         legL: flatFoot(0.1, 0.0, 0.071, 4),
-        legR: {
-          to: [-0.11, Math.max(0.12, rAnkleY), rAnkleZ],
-          pole: [0, -Math.sin(hingeRad), Math.cos(hingeRad)],
-          footForward: [0, -Math.sin(hingeRad), Math.cos(hingeRad)],
-          footUp: [0, Math.cos(hingeRad), Math.sin(hingeRad)],
-        },
+        legR: flexFoot(-0.11, Math.max(0.12, rAnkleY), rAnkleZ, 16),
         armL: hand([0.19, Math.max(0.24, shY - 0.5), shZ + 0.02], 'relaxed', [0.25, 0.2, -0.9]),
         armR: hand([-0.34, 0.9, 0.24], 'flat', [-0.6, 0.25, -0.65], [0, -1, 0]),
       }
@@ -251,13 +234,8 @@ export const STUDIO_MOVES = {
         pelvisRot: [mix(3, 1, p), 0, 0],
         spine: [0, 0, 0],
         head: [0, 0, 0],
-        legL: pitchedFoot(0.1, 0.205 + rise, 0.06 + p * 0.025, mix(-20, 44, p)),
-        legR: {
-          to: [-0.12, 0.4 + rise, -0.2],
-          pole: [-0.15, 0, 1],
-          footForward: [0, -0.7, 0.7],
-          footUp: [0, 0.7, 0.7],
-        },
+        legL: flexFoot(0.1, 0.205 + rise, 0.06 + p * 0.025, mix(-18, 44, p)),
+        legR: flexFoot(-0.12, 0.4 + rise, -0.2, 35),
         armL: hand([0.27, 0.94 + rise, 0.04 + p * 0.02], 'grip'),
         armR: hand([-0.24, 1.07 + rise, 0.08], 'relaxed', [-0.5, 0, -0.85]),
       }
@@ -279,13 +257,8 @@ export const STUDIO_MOVES = {
         pelvisRot: [4, 0, 0],
         spine: [0, 0, 0],
         head: [4, 0, 0],
-        legL: pitchedFoot(0.1, 0.071 + rise, 0.0 + p * 0.02, mix(0, 44, p)),
-        legR: {
-          to: [-0.12, 0.34 + rise, -0.24],
-          pole: [-0.15, 0, 1],
-          footForward: [0, -0.7, 0.7],
-          footUp: [0, 0.7, 0.7],
-        },
+        legL: flexFoot(0.1, 0.071 + rise, 0.0 + p * 0.02, mix(0, 44, p)),
+        legR: flexFoot(-0.12, 0.34 + rise, -0.24, 35),
         armL: hand([0.16, 0.9, 0.38], 'flat', [0.35, -0.3, -0.85], [0, -1, 0]),
         armR: hand([-0.16, 0.9, 0.38], 'flat', [-0.35, -0.3, -0.85], [0, -1, 0]),
       }
@@ -307,8 +280,8 @@ export const STUDIO_MOVES = {
         pelvisRot: [4, 0, 0],
         spine: [breath(u) * 0.8, 0, 0],
         head: [6, 0, 0],
-        legL: pitchedFoot(0.13, 0.115 + rise, 0.4 + p * 0.02, mix(-20, 38, p)),
-        legR: pitchedFoot(-0.13, 0.115 + rise, 0.4 + p * 0.02, mix(-20, 38, p)),
+        legL: flexFoot(0.13, 0.115 + rise, 0.4 + p * 0.02, mix(-18, 38, p)),
+        legR: flexFoot(-0.13, 0.115 + rise, 0.4 + p * 0.02, mix(-18, 38, p)),
         armL: hand([0.2, 0.67 + rise, 0.3], 'grip', [0.4, -0.4, -0.8]),
         armR: hand([-0.2, 0.67 + rise, 0.3], 'grip', [-0.4, -0.4, -0.8]),
       }
@@ -330,13 +303,8 @@ export const STUDIO_MOVES = {
         pelvisRot: [8, 0, 0],
         spine: [2, 0, 0],
         head: [4, 0, 0],
-        legL: pitchedFoot(0.1, 0.071 + rise, 0.02 + p * 0.02, mix(0, 42, p)),
-        legR: {
-          to: [-0.12, 0.32 + rise, -0.24],
-          pole: [-0.15, 0, 1],
-          footForward: [0, -0.7, 0.7],
-          footUp: [0, 0.7, 0.7],
-        },
+        legL: flexFoot(0.1, 0.071 + rise, 0.02 + p * 0.02, mix(0, 42, p)),
+        legR: flexFoot(-0.12, 0.32 + rise, -0.24, 35),
         armL: hand([0.16, 0.9, 0.4], 'flat', [0.35, -0.3, -0.85], [0, -1, 0]),
         armR: hand([-0.16, 0.9, 0.4], 'flat', [-0.35, -0.3, -0.85], [0, -1, 0]),
       }
@@ -365,16 +333,13 @@ export const STUDIO_MOVES = {
         )
       }
       // Smooth curved leg extension from 90° tabletop to low hover above mat
-      const legExt = (sideSign: 1 | -1, ext: number): LimbTarget => ({
-        to: [
+      const legExt = (sideSign: 1 | -1, ext: number): LimbTarget =>
+        flexFoot(
           sideSign * 0.13,
           mix(0.52, 0.15, ext) + 0.04 * Math.sin(ext * Math.PI),
           mix(0.46, 0.89, ext),
-        ],
-        pole: [sideSign * 0.05, 1, 0],
-        footForward: [0, mix(0.96, 0.72, ext), mix(0.25, 0.69, ext)],
-        footUp: [0, mix(-0.25, -0.69, ext), mix(0.96, 0.72, ext)],
-      })
+          mix(-10, 22, ext)
+        )
       return {
         pelvis: [0, 0.11, 0.04],
         pelvisRot: [-90, 0, 0],
@@ -405,18 +370,8 @@ export const STUDIO_MOVES = {
         0.0,
         -0.46,
         breath(u),
-        {
-          to: [0.0 + L * Math.cos(abd - 0.16), 0.36 + L * Math.sin(abd - 0.16) + 0.04, 0],
-          pole: [0, 0, 1],
-          footForward: [0, 0, 1],
-          footUp: [-Math.cos(abd), Math.sin(abd), 0],
-        },
-        {
-          to: [0.83, 0.08, 0],
-          pole: [0, 0, 1],
-          footForward: [0, 0, 1],
-          footUp: [-0.96, 0.28, 0],
-        }
+        flexFoot(0.0 + L * Math.cos(abd - 0.16), 0.36 + L * Math.sin(abd - 0.16) + 0.04, 0, -6),
+        flexFoot(0.83, 0.08, 0, -6)
       )
     },
   },
@@ -439,18 +394,8 @@ export const STUDIO_MOVES = {
         -0.08,
         -0.54,
         breath(u),
-        {
-          to: [0.68, 0.5, 0.0],
-          pole: [0, 0, 1],
-          footForward: [0, 0, 1],
-          footUp: [-1, 0, 0],
-        },
-        {
-          to: [mix(0.56, 0.64, p), mix(0.18, 0.36, p), 0.04],
-          pole: [0, 0, 1],
-          footForward: [0, 0, 1],
-          footUp: [-1, 0, 0],
-        }
+        flexFoot(0.68, 0.5, 0.0, -6),
+        flexFoot(mix(0.56, 0.64, p), mix(0.18, 0.36, p), 0.04, -6)
       )
     },
   },
@@ -470,18 +415,16 @@ export const STUDIO_MOVES = {
       const body = bridgeBody(p)
       return {
         ...body,
-        legL: {
-          to: [0.12, 0.51, 0.72],
-          pole: [0.05, 1, 0],
-          footForward: [0, 0.96, 0.25],
-          footUp: [0, -0.25, 0.96],
-        },
-        legR: {
-          to: [-0.12, body.pelvis[1] + 0.84, body.pelvis[2] + 0.14],
-          pole: [-0.05, 0.15, 1],
-          footForward: [0, 0.15, 0.98],
-          footUp: [0, 0.98, -0.15],
-        },
+        legL: flexFoot(0.12, 0.51, 0.72, -16),
+        // Lifted vertical leg: pole points toward face/chest (-Z) so kneecap & toes face the athlete
+        legR: flexFoot(
+          -0.12,
+          body.pelvis[1] + 0.84,
+          body.pelvis[2] + 0.14,
+          14,
+          0,
+          [-0.04, 0.15, -1]
+        ),
         armL: hand([0.28, 0.045, 0.02], 'flat', [0.5, 0, -0.8], [0, -1, 0]),
         armR: hand([-0.28, 0.045, 0.02], 'flat', [-0.5, 0, -0.8], [0, -1, 0]),
       }
@@ -533,18 +476,8 @@ export const STUDIO_MOVES = {
         pelvisRot: [thetaDeg, 0, 0],
         spine: [2, 0, 0],
         head: [-thetaDeg * 0.25, 0, 0],
-        legL: {
-          to: [0.13, 0.08, -0.64],
-          pole: [0.05, 0, 1],
-          footForward: [0, -0.96, -0.25],
-          footUp: [0, 0.25, -0.96],
-        },
-        legR: {
-          to: [-0.13, 0.08, -0.64],
-          pole: [-0.05, 0, 1],
-          footForward: [0, -0.96, -0.25],
-          footUp: [0, 0.25, -0.96],
-        },
+        legL: flexFoot(0.13, 0.095, -0.64, 72),
+        legR: flexFoot(-0.13, 0.095, -0.64, 72),
         armL: hand(
           [0.24, handY, handZ],
           catchW > 0.6 ? 'flat' : 'open',
@@ -588,23 +521,17 @@ export const STUDIO_MOVES = {
         legUp = 1 - smooth5((u - 0.82) / 0.18)
       }
       const body = bridgeBody(lift)
-      const heelL: LimbTarget = {
-        to: [0.12, 0.51, 0.72],
-        pole: [0.05, 1, 0],
-        footForward: [0, 0.96, 0.25],
-        footUp: [0, -0.25, 0.96],
-      }
       const heelRPos: V3 = [-0.12, 0.51, 0.72]
       const liftedRPos: V3 = [-0.12, body.pelvis[1] + 0.82, body.pelvis[2] + 0.22]
+      const rPos = mixV3(heelRPos, liftedRPos, legUp)
       return {
         ...body,
-        legL: heelL,
-        legR: {
-          to: mixV3(heelRPos, liftedRPos, legUp),
-          pole: [-0.05, mix(1, 0.25, legUp), mix(0, 0.96, legUp)],
-          footForward: [0, mix(0.96, 0.25, legUp), mix(0.25, 0.96, legUp)],
-          footUp: [0, mix(-0.25, 0.96, legUp), mix(0.96, -0.25, legUp)],
-        },
+        legL: flexFoot(0.12, 0.51, 0.72, -16),
+        legR: flexFoot(rPos[0], rPos[1], rPos[2], mix(-16, 14, legUp), 0, [
+          -0.04,
+          1 - legUp * 0.85,
+          -legUp,
+        ]),
         armL: hand([0.28, 0.045, 0.02], 'flat', [0.5, 0, -0.8], [0, -1, 0]),
         armR: hand([-0.28, 0.045, 0.02], 'flat', [-0.5, 0, -0.8], [0, -1, 0]),
       }
@@ -664,18 +591,8 @@ export const STUDIO_MOVES = {
         pelvisRot: [72, 0, (tapR - tapL) * 2],
         spine: [0, 0, 0],
         head: [-14, 0, 0],
-        legL: {
-          to: [0.23, 0.085, -0.94],
-          pole: [0.1, -0.4, 0.9],
-          footForward: [0, -0.92, -0.38],
-          footUp: [0, 0.38, -0.92],
-        },
-        legR: {
-          to: [-0.23, 0.085, -0.94],
-          pole: [-0.1, -0.4, 0.9],
-          footForward: [0, -0.92, -0.38],
-          footUp: [0, 0.38, -0.92],
-        },
+        legL: flexFoot(0.23, 0.135, -0.97, -15),
+        legR: flexFoot(-0.23, 0.135, -0.97, -15),
         armL: hand(
           tapL > 0.01 ? tapLPos : restL,
           tapL > 0.15 ? 'open' : 'flat',
@@ -725,8 +642,8 @@ export const STUDIO_MOVES = {
         pelvisRot: [3 + dip * 5, 0, 0],
         spine: [dip * 2, 0, 0],
         head: [-dip * 3, 0, 0],
-        legL: pitchedFoot(0.11, ankleY, 0, pitchFoot, 4),
-        legR: pitchedFoot(-0.11, ankleY, 0, pitchFoot, -4),
+        legL: flexFoot(0.11, ankleY, 0, pitchFoot, 4),
+        legR: flexFoot(-0.11, ankleY, 0, pitchFoot, -4),
         armL: hand([0.24, hipY + 0.11 + air * 0.05, 0.16], 'relaxed', [0.4, -0.2, -0.85]),
         armR: hand([-0.24, hipY + 0.11 + air * 0.05, 0.16], 'relaxed', [-0.4, -0.2, -0.85]),
       }
@@ -769,18 +686,8 @@ export const STUDIO_MOVES = {
         0.0,
         -0.46,
         breath(u),
-        {
-          to: [0.83, 0.17, 0],
-          pole: [0, 0, 1],
-          footForward: [0, 0, 1],
-          footUp: [-0.96, 0.28, 0],
-        },
-        {
-          to: [0.83, 0.08, 0],
-          pole: [0, 0, 1],
-          footForward: [0, 0, 1],
-          footUp: [-0.96, 0.28, 0],
-        }
+        flexFoot(0.83, 0.17, 0, -6),
+        flexFoot(0.83, 0.08, 0, -6)
       ),
   },
 
@@ -799,18 +706,8 @@ export const STUDIO_MOVES = {
         pelvisRot: [mix(90, 87, p), 0, 0],
         spine: [mix(0, -25, p) - b * 0.8, 0, 0],
         head: [mix(2, 10, p), 0, 0],
-        legL: {
-          to: [0.12, mix(0.08, 0.33, p), mix(-0.84, -0.79, p)],
-          pole: [0, -1, 0],
-          footForward: [0, mix(-0.45, -0.22, p), mix(-0.89, -0.97, p)],
-          footUp: [0, mix(0.89, 0.97, p), mix(-0.45, -0.22, p)],
-        },
-        legR: {
-          to: [-0.12, mix(0.08, 0.33, p), mix(-0.84, -0.79, p)],
-          pole: [0, -1, 0],
-          footForward: [0, mix(-0.45, -0.22, p), mix(-0.89, -0.97, p)],
-          footUp: [0, mix(0.89, 0.97, p), mix(-0.45, -0.22, p)],
-        },
+        legL: flexFoot(0.12, mix(0.095, 0.34, p), mix(-0.84, -0.79, p), 65),
+        legR: flexFoot(-0.12, mix(0.095, 0.34, p), mix(-0.84, -0.79, p), 65),
         armL: hand(
           [mix(0.2, 0.23, p), mix(0.08, 0.4, p), mix(0.96, 0.9, p)],
           'open',
@@ -866,29 +763,19 @@ export const STUDIO_MOVES = {
     props: [{ kind: 'chair', at: [0, 0, 0.74], facing: 180 }],
     evalPose: (u) => {
       const p = repCurve(u, 0.5, 0.6, 0.9)
-      // Pivot cleanly around planted toes at (0, 0.08, -0.78) so the body stays laser-straight!
+      // Pivot cleanly around planted toes at (0, 0.125, -0.78) so the body stays laser-straight!
       const tiltDeg = mix(53, 66, p)
       const rad = tiltDeg * DEG
       const L_leg = 0.84
-      const pelvisY = 0.08 + L_leg * Math.cos(rad)
+      const pelvisY = 0.125 + L_leg * Math.cos(rad)
       const pelvisZ = -0.78 + L_leg * Math.sin(rad)
       return {
         pelvis: [0, pelvisY, pelvisZ],
         pelvisRot: [tiltDeg, 0, 0],
         spine: [0, 0, 0],
         head: [-16, 0, 0],
-        legL: {
-          to: [0.12, 0.085, -0.78],
-          pole: [0.06, -0.4, 0.9],
-          footForward: [0, -0.9, -0.42],
-          footUp: [0, 0.42, -0.9],
-        },
-        legR: {
-          to: [-0.12, 0.085, -0.78],
-          pole: [-0.06, -0.4, 0.9],
-          footForward: [0, -0.9, -0.42],
-          footUp: [0, 0.42, -0.9],
-        },
+        legL: flexFoot(0.12, 0.125, -0.78, mix(-18, -10, p)),
+        legR: flexFoot(-0.12, 0.125, -0.78, mix(-18, -10, p)),
         armL: hand([0.23, 0.47, 0.55], 'flat', [0.65, 0.05, -0.75], [0, -1, 0]),
         armR: hand([-0.23, 0.47, 0.55], 'flat', [-0.65, 0.05, -0.75], [0, -1, 0]),
       }
@@ -930,12 +817,12 @@ export const STUDIO_MOVES = {
         const a = phase * Math.PI * 2
         const s = Math.max(0, Math.sin(a))
         const fwd = smooth5(s)
-        return {
-          to: [side * 0.12, mix(0.085, 0.25, fwd), mix(-0.78, -0.02, fwd)],
-          pole: [side * 0.06, mix(-0.4, -0.1, fwd), 0.95],
-          footForward: [0, mix(-0.9, -0.55, fwd), mix(-0.42, -0.83, fwd)],
-          footUp: [0, mix(0.42, 0.83, fwd), mix(-0.9, -0.55, fwd)],
-        }
+        return flexFoot(
+          side * 0.12,
+          mix(0.125, 0.26, fwd),
+          mix(-0.82, -0.02, fwd),
+          mix(-15, -6, fwd)
+        )
       }
       return {
         pelvis: [0, 0.55 + Math.sin(u * Math.PI * 4) * 0.008, -0.1],
@@ -964,8 +851,9 @@ export const STUDIO_MOVES = {
         pelvisRot: [mix(128, 136, p), 0, 0],
         spine: [4, 0, 0],
         head: [-6, 0, 0],
-        legL: pitchedFoot(0.14, mix(0.12, 0.14, p), -0.58, mix(22, 32, p)),
-        legR: pitchedFoot(-0.14, mix(0.12, 0.14, p), -0.58, mix(22, 32, p)),
+        // Explicit forward (+Z) pole because torso is pitched past 90° relative to legs
+        legL: flexFoot(0.14, mix(0.12, 0.14, p), -0.58, mix(-12, -4, p), 0, [0.08, 0, 1]),
+        legR: flexFoot(-0.14, mix(0.12, 0.14, p), -0.58, mix(-12, -4, p), 0, [-0.08, 0, 1]),
         armL: hand([0.24, 0.038, 0.44], 'flat', [0.65, 0.5, -0.55], [0, -1, 0]),
         armR: hand([-0.24, 0.038, 0.44], 'flat', [-0.65, 0.5, -0.55], [0, -1, 0]),
       }
@@ -1008,18 +896,8 @@ export const STUDIO_MOVES = {
         pelvisRot: [90, 0, 0],
         spine: [-4 - lift * 7, 0, 0],
         head: [4, 0, 0],
-        legL: {
-          to: [0.12, 0.08, -0.84],
-          pole: [0, -1, 0],
-          footForward: [0, -0.45, -0.89],
-          footUp: [0, 0.89, -0.45],
-        },
-        legR: {
-          to: [-0.12, 0.08, -0.84],
-          pole: [0, -1, 0],
-          footForward: [0, -0.45, -0.89],
-          footUp: [0, 0.89, -0.45],
-        },
+        legL: flexFoot(0.12, 0.095, -0.84, 68),
+        legR: flexFoot(-0.12, 0.095, -0.84, 68),
         armL: hand(armPos, 'open', pole, [-0.5, -0.6, 0]),
         armR: hand(
           [-armPos[0], armPos[1], armPos[2]],
@@ -1045,18 +923,8 @@ export const STUDIO_MOVES = {
         pelvisRot: [-82 + b * 1.2, 0, 0],
         spine: [28 + b * 2, 0, 0],
         head: [18 + b * 1.2, 0, 0],
-        legL: {
-          to: [0.09, 0.28 + b * 0.018, 0.84],
-          pole: [0, 1, 0],
-          footForward: [0, 0.65, 0.76],
-          footUp: [0, -0.76, 0.65],
-        },
-        legR: {
-          to: [-0.09, 0.28 + b * 0.018, 0.84],
-          pole: [0, 1, 0],
-          footForward: [0, 0.65, 0.76],
-          footUp: [0, -0.76, 0.65],
-        },
+        legL: flexFoot(0.09, 0.28 + b * 0.018, 0.84, 42),
+        legR: flexFoot(-0.09, 0.28 + b * 0.018, 0.84, 42),
         armL: hand([0.16, 0.44 + b * 0.018, -0.86], 'open', [0.2, -1, 0]),
         armR: hand([-0.16, 0.44 + b * 0.018, -0.86], 'open', [-0.2, -1, 0]),
       }
@@ -1076,12 +944,13 @@ export const STUDIO_MOVES = {
         const s = Math.sin(phase)
         const lift = Math.max(0, s)
         const liftEase = smooth5(lift)
-        return {
-          to: [side * 0.115, 0.071 + liftEase * 0.44, liftEase * 0.36],
-          pole: [side * 0.05, 0.25 * liftEase, 1],
-          footForward: [0, -0.18 * liftEase, 0.98],
-          footUp: [0, 0.98, 0.18 * liftEase],
-        }
+        return flexFoot(
+          side * 0.115,
+          0.071 + liftEase * 0.44,
+          liftEase * 0.36,
+          -10 * liftEase,
+          side * 4 * (1 - liftEase)
+        )
       }
       const swing = Math.sin(a) // +1 when L leg up (R arm fwd), -1 when R leg up (L arm fwd)
       const bounce = Math.abs(Math.sin(a)) * 0.025
@@ -1106,7 +975,7 @@ export const STUDIO_MOVES = {
     },
   },
 
-  // 29. Pendulum leg swings (true circular hip pendulum arc + relaxed knee lag!)
+  // 29. Pendulum leg swings (true circular hip pendulum arc + relaxed ankle lag!)
   leg_swings: {
     duration: 1.9,
     focus: [0, 0.88, 0.04],
@@ -1127,12 +996,7 @@ export const STUDIO_MOVES = {
         spine: [(theta / DEG) * 0.08, 0, 0],
         head: [0, 0, 0],
         legR: flatFoot(-0.11, 0, 0.071, -4),
-        legL: {
-          to: [0.13, ankleY, ankleZ],
-          pole: [0.05, Math.sin(theta) * 0.5, Math.cos(theta)],
-          footForward: [0, Math.sin(theta) * 0.85 - vel * 0.12, Math.cos(theta)],
-          footUp: [0, Math.cos(theta), -Math.sin(theta)],
-        },
+        legL: flexFoot(0.13, ankleY, ankleZ, 12 + vel * 6),
         armR: hand([-0.3, 0.9, 0.08], 'flat', [-0.6, -0.3, -0.7], [0, -1, 0]),
         armL: hand([0.28, 0.91, -ankleZ * 0.3], 'relaxed'),
       }
@@ -1156,12 +1020,7 @@ export const STUDIO_MOVES = {
         spine: [-b * 2, 0, 0],
         head: [0, 0, 0],
         legR: flatFoot(-0.11, 0, 0.071, -4),
-        legL: {
-          to: [0.11, heelY, heelZ],
-          pole: [0.05, -0.15, 0.98],
-          footForward: [0, -0.94, -0.32],
-          footUp: [0, 0.32, -0.94],
-        },
+        legL: flexFoot(0.11, heelY, heelZ, 48),
         armR: hand([-0.3, 0.9, 0.08], 'flat', [-0.6, -0.3, -0.7], [0, -1, 0]),
         armL: hand([0.14, heelY, heelZ], 'grip', [0.35, -0.2, -0.9]),
       }
@@ -1236,17 +1095,12 @@ export const STUDIO_MOVES = {
     evalPose: (u) => {
       const p = repCurve(u, 0.42, 0.64, 0.92)
       return {
-        pelvis: [0, mix(0.52, 0.47, p), mix(0.01, 0.17, p)],
+        pelvis: [0, mix(0.49, 0.44, p), mix(-0.04, 0.08, p)],
         pelvisRot: [mix(2, -5, p), 0, 0],
         spine: [mix(0, -4, p), 0, 0],
         head: [mix(0, 3, p), 0, 0],
         legL: flatFoot(0.12, 0.42, 0.071, 4),
-        legR: {
-          to: [-0.12, 0.08, -0.62],
-          pole: [-0.05, 0, 1],
-          footForward: [0, -0.94, -0.32],
-          footUp: [0, 0.32, -0.94],
-        },
+        legR: flexFoot(-0.12, 0.095, -0.54, 72),
         armR: hand([-0.32, 0.9, 0.14], 'flat', [-0.5, -0.3, -0.75], [0, -1, 0]),
         armL: hand([0.16, mix(0.56, 0.53, p), mix(0.28, 0.36, p)], 'relaxed', [0.4, -0.3, -0.8]),
       }
@@ -1270,8 +1124,8 @@ export const STUDIO_MOVES = {
         pelvisRot: [tiltDeg, 0, 0],
         spine: [0, 0, 0],
         head: [-tiltDeg * 0.4, 0, 0],
-        legL: pitchedFoot(0.12, 0.071 + p * 0.03, -0.26, mix(6, 20, p)),
-        legR: pitchedFoot(-0.12, 0.071 + p * 0.03, -0.26, mix(6, 20, p)),
+        legL: flexFoot(0.12, 0.071 + p * 0.035, -0.26, mix(-14, -6, p)),
+        legR: flexFoot(-0.12, 0.071 + p * 0.035, -0.26, mix(-14, -6, p)),
         armL: hand([0.24, 1.24, 0.64], 'flat', [0.6, -0.25, -0.75], [0, 0, 1]),
         armR: hand([-0.24, 1.24, 0.64], 'flat', [-0.6, -0.25, -0.75], [0, 0, 1]),
       }
@@ -1287,15 +1141,15 @@ export const STUDIO_MOVES = {
     props: [{ kind: 'chair', at: [0, 0, -0.06], facing: 0 }],
     evalPose: (u) => {
       const a = u * Math.PI * 2
-      const pitch = 8 + 30 * Math.cos(a)
-      const yaw = 28 * Math.sin(a)
+      const flex = 10 + 28 * Math.cos(a)
+      const yaw = 26 * Math.sin(a)
       return {
         pelvis: [0, 0.54, 0.0],
         pelvisRot: [2, 0, 0],
         spine: [2 + breath(u) * 0.8, 0, 0],
         head: [14, 0, 0],
         legR: flatFoot(-0.14, 0.36, 0.071, -6),
-        legL: pitchedFoot(0.14, 0.24, 0.58, pitch, yaw),
+        legL: flexFoot(0.14, 0.24, 0.58, flex, yaw),
         armL: hand([0.2, 0.58, 0.24], 'relaxed', [0.35, -0.3, -0.85]),
         armR: hand([-0.2, 0.58, 0.24], 'relaxed', [-0.35, -0.3, -0.85]),
       }
