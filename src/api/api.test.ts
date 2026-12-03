@@ -156,6 +156,14 @@ describe('the MCP', () => {
       destructiveHint: true,
       openWorldHint: true,
     })
+    // A move removes the old entry, as unschedule_workout does
+    for (const name of ['move_workout', 'unschedule_workout']) {
+      expect(byName[name]?.annotations).toMatchObject({
+        readOnlyHint: false,
+        destructiveHint: true,
+        openWorldHint: true,
+      })
+    }
     expect(byName['sql']?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false })
     expect(byName['sync_now']?.annotations).toMatchObject({
       readOnlyHint: false,

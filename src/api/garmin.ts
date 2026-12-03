@@ -1219,6 +1219,8 @@ const moveWorkout = tool({
   path: '/calendar/{schedule_id}/move',
   tags: ['workouts'],
   readOnly: false,
+  // It removes the old entry, as unschedule_workout does
+  destructive: true,
   openWorld: true,
 })
   .input(
