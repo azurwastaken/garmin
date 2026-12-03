@@ -1090,6 +1090,36 @@ describe('the morning', () => {
     await call('delete_status', { from: trip.from, kind: 'travel' })
     expect(readdirSync(directory)).toEqual([])
   })
+
+  it('refuses a period overlapping one of its kind, and a day that does not exist', async () => {
+    const today = await runtime.runPromise(parisToday)
+    const cold = { from: addDays(today, -3), kind: 'ill', note: 'Rhume' }
+    await call('set_status', cold)
+    const fever = { from: addDays(today, -1), to: today, kind: 'ill', note: 'Fièvre' }
+    expect(await call('set_status', fever)).toMatchObject({
+      isError: true,
+      data: {
+        code: 'BAD_REQUEST',
+        message: `Nothing saved: the ill period from ${cold.from} until further notice overlaps it, and a kind has one period at a time. End that one first: set_status with its from (${cold.from}), its kind and to: ${addDays(today, -2)} at the latest.`,
+      },
+    })
+    // Another kind overlaps freely; the same key rewrites the period, here to end it
+    const trip = { from: addDays(today, -1), kind: 'travel', note: 'Lyon' }
+    expect(await call('set_status', trip)).toMatchObject({ isError: false })
+    expect(await call('set_status', { ...cold, to: addDays(today, -2) })).toMatchObject({
+      isError: false,
+    })
+    expect(await call('set_status', fever)).toMatchObject({ isError: false })
+    for (const day of ['2026-02-30', '2026-13-01']) {
+      expect(
+        await call('set_status', { from: day, kind: 'injured', note: 'Cheville' })
+      ).toMatchObject({ isError: true, data: { code: 'BAD_REQUEST' } })
+      expect(await call('set_status', { ...trip, to: day })).toMatchObject({ isError: true })
+    }
+    for (const period of [cold, fever, trip]) {
+      await call('delete_status', { from: period.from, kind: period.kind })
+    }
+  })
 })
 
 describe('the OpenAPI and RPC faces', () => {

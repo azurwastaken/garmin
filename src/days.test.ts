@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { mondayOf, parisMinutesFromNoon } from './days.ts'
+import { isDay, mondayOf, parisMinutesFromNoon } from './days.ts'
+
+describe('isDay', () => {
+  it('takes a real calendar day only', () => {
+    expect(isDay('2026-02-28')).toBe(true)
+    expect(isDay('2028-02-29')).toBe(true)
+    expect(isDay('2026-02-30')).toBe(false)
+    expect(isDay('2026-02-29')).toBe(false)
+    expect(isDay('2026-13-01')).toBe(false)
+    expect(isDay('2026-1-01')).toBe(false)
+  })
+})
 
 describe('mondayOf', () => {
   it('keeps a Monday and takes a Sunday back six days', () => {

@@ -18,7 +18,7 @@ import { Journal } from '../journal/log.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import { MealJson } from '../meals/meal.ts'
 import { Meals } from '../meals/meals.ts'
-import { isActiveOn, STATUS_KINDS, StatusJson } from '../morning/status.ts'
+import { isActiveOn, STATUS_KINDS, StatusDay, StatusJson } from '../morning/status.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { Nutrition, todayOf } from '../nutrition/nutrition.ts'
 import { NutritionPlanJson } from '../nutrition/plan.ts'
@@ -608,7 +608,7 @@ const setStatus = tool({
   name: 'set_status',
   title: 'Set a status period',
   description:
-    'Record a period the athlete is ill, injured, travelling or on holiday, as they just said it: from (its first day), to (its last day, included; leave it out while it lasts), kind, note in their words. The morning reads it: ill rests every session, injured stops running; schedule_strength skips the days either covers. One file per period in data/status/, keyed by from and kind: the same key again rewrites it (to end it, send it with its to). Returns saved and the periods active today.',
+    'Record a period the athlete is ill, injured, travelling or on holiday, as they just said it: from (its first day), to (its last day, included; leave it out while it lasts), kind, note in their words. The morning reads it: ill rests every session, injured stops running; schedule_strength skips the days either covers. One file per period in data/status/, keyed by from and kind: the same key again rewrites it (to end it, send it with its to). A kind has one period at a time: an overlap is refused, naming the other (end or delete it first). Returns saved and the periods active today.',
   method: 'POST',
   path: '/status',
   tags: ['journal'],
@@ -619,8 +619,8 @@ const setStatus = tool({
   .input(
     standard(
       Schema.Struct({
-        from: Day.annotate({ description: 'Its first day, YYYY-MM-DD' }),
-        to: opt(Day.annotate({ description: 'Its last day, included; none while it lasts' })),
+        from: StatusDay.annotate({ description: 'Its first day, YYYY-MM-DD' }),
+        to: opt(StatusDay.annotate({ description: 'Its last day, included; none while it lasts' })),
         kind: StatusKindInput,
         note: StatusJson.fields.note.annotate({
           description: "What it is, in the athlete's words (at most 500 characters)",
@@ -662,7 +662,7 @@ const deleteStatus = tool({
   idempotent: true,
   openWorld: false,
 })
-  .input(standard(Schema.Struct({ from: Day, kind: StatusKindInput })))
+  .input(standard(Schema.Struct({ from: StatusDay, kind: StatusKindInput })))
   .handler(({ input, context }) =>
     context.run(
       Effect.gen(function* () {

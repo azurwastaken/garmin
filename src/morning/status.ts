@@ -1,12 +1,17 @@
 import { Schema } from 'effect'
 
+import { isDay } from '../days.ts'
+
 // The athlete's status periods, without I/O: ill, injured, travelling or on holiday from one day
 // to another (or until further notice). One file each in data/status/ (the source of truth, as
 // every file of data/), named by its first day and its kind, its key: the same period set twice
-// is one file, rewritten.
+// is one file, rewritten. A kind has one period at a time (see overlapping).
 
-// Its own pattern: this module must not load the API's
-const Day = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u))
+// A real day (not 2026-02-30); its own schema: this module must not load the API's
+export const StatusDay = Schema.String.check(
+  Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u),
+  Schema.makeFilter((day) => isDay(day) || 'a real day, YYYY-MM-DD')
+)
 
 // The order of precedence: an illness outweighs an injury, which outweighs a trip
 export const STATUS_KINDS = ['ill', 'injured', 'travel', 'holiday'] as const
@@ -14,9 +19,9 @@ export type StatusKind = (typeof STATUS_KINDS)[number]
 
 export const StatusJson = Schema.Struct({
   // Its first day
-  from: Day,
+  from: StatusDay,
   // Its last day, included; none while it lasts
-  to: Schema.optionalKey(Day),
+  to: Schema.optionalKey(StatusDay),
   kind: Schema.Literals(STATUS_KINDS),
   note: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500)),
 }).check(
@@ -40,6 +45,21 @@ export const activeOn = (statuses: ReadonlyArray<StatusPeriod>, day: string): St
   statuses
     .filter((status) => isActiveOn(status, day))
     .toSorted((a, b) => STATUS_KINDS.indexOf(a.kind) - STATUS_KINDS.indexOf(b.kind))[0] ?? null
+
+// The periods of its kind it overlaps, itself (its key) aside. Two of a kind never overlap: the
+// store refuses the second rather than closing the first, since a period sets rest days and only
+// the athlete knows where the first one ended
+export const overlapping = (
+  statuses: ReadonlyArray<StatusPeriod>,
+  status: StatusPeriod
+): Array<StatusPeriod> =>
+  statuses.filter(
+    (other) =>
+      other.kind === status.kind &&
+      other.from !== status.from &&
+      (other.to === undefined || status.from <= other.to) &&
+      (status.to === undefined || other.from <= status.to)
+  )
 
 // The kinds that keep sessions off a day
 export type RestingKind = 'ill' | 'injured'
