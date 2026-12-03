@@ -56,7 +56,7 @@ import { SLEEP_PERIODS } from './periods.ts'
 // The Garmin data and the watch's workouts: each procedure an MCP tool (its name), an OpenAPI
 // operation (under /api) and an RPC call (under /rpc). The tools' names and inputs are the MCP's.
 
-const DATA_MODEL = `Data: the user's Garmin history (watch, scale): every activity from its FIT file (laps, per-second samples) and Garmin Connect's summary, plus daily wellness (sleep, HRV, resting HR, body battery, readiness), weigh-ins and the Garmin calendar's planned workouts. Synced from Garmin Connect every 3 hours (sync_status tells when; sync_now syncs at once and waits for it). The SQL is read-only; the workout tools (create_workout, schedule_workout, move_workout, unschedule_workout, delete_workout) write to the Garmin calendar and refresh planned_workouts right after; create_course puts a private course (a route to follow) from a GPX of data/ on Garmin Connect and sends it to the watch, delete_course removes one; log_note adds a note to the user's journal; log_caffeine logs a drink with caffeine and delete_caffeine removes one logged by mistake; log_meal logs when the user ate and delete_meal removes a meal logged by mistake; body_history reads the pains pinned on the web app's 3D body map; add_race and plan_race write the user's target races and their plans; set_nutrition_plan writes the nutrition plan agreed with the user; set_supplements writes the supplements the user takes; set_strength_program writes the strength programme, schedule_strength places a week's strength sessions and pushes them to the Garmin calendar; sleep_insights analyses the nights (bedtime and duration against recovery, the window they point to, tonight's advice).
+const DATA_MODEL = `Data: the user's Garmin history (watch, scale): every activity from its FIT file (laps, per-second samples) and Garmin Connect's summary, plus daily wellness (sleep, HRV, resting HR, body battery, readiness), weigh-ins and the Garmin calendar's planned workouts. Synced from Garmin Connect every 3 hours (sync_status tells when; sync_now syncs at once and waits for it). The SQL is read-only; the workout tools (create_workout, schedule_workout, move_workout, unschedule_workout, delete_workout) write to the Garmin calendar and refresh planned_workouts right after; create_course puts a private course (a route to follow) from a GPX of data/ on Garmin Connect and sends it to the watch, delete_course removes one; log_note adds a note to the user's journal and delete_note removes one logged by mistake; log_caffeine logs a drink with caffeine and delete_caffeine removes one logged by mistake; log_meal logs when the user ate and delete_meal removes a meal logged by mistake; body_history reads the pains pinned on the web app's 3D body map; add_race and plan_race write the user's target races and their plans; set_nutrition_plan writes the nutrition plan agreed with the user; set_supplements writes the supplements the user takes; set_strength_program writes the strength programme, schedule_strength places a week's strength sessions and pushes them to the Garmin calendar; sleep_insights analyses the nights (bedtime and duration against recovery, the window they point to, tonight's advice).
 Conventions: timestamps ISO 8601 UTC text, start_local local wall time, day YYYY-MM-DD (local). Metres, seconds, m/s, bpm, kg. Cadence is steps/min on foot, rpm on a bike.
 Tables and views:
 - activities: one row per Garmin Connect activity (id = its activity id). sport (Connect's type: running, trail_running, cycling, lap_swimming, hiking, strength_training…), name, start_time, start_local, day, elapsed_s, moving_s, distance_m, ascent_m, descent_m, avg_hr, max_hr, avg_speed, max_speed, avg_cadence, max_cadence, avg_power, max_power, norm_power, calories, training_load (Garmin's EPOC load), aerobic_te / anaerobic_te (training effect 0-5), te_label (TEMPO, BASE…), vo2max, rpe (0-10) and feel (0-100) entered after it, hr_z1_s…hr_z5_s (seconds in the watch's HR zones), hr_zone_bounds (JSON: the zones' top bounds [z0, z1…z5]), workout_name (the structured workout run, as in planned_workouts.name), gear, device, start_lat/start_lon, polyline (Google encoded, precision 5).
@@ -67,7 +67,7 @@ Tables and views:
 - weekly (view): per ISO week (week = Monday) and sport: activities, distance_km, moving_h, ascent_m, training_load, longest_km, z4_z5_min.
 - body: weigh-ins: time, day, weight_kg, bmi, body_fat_pct, body_water_pct, muscle_mass_kg, bone_mass_kg, visceral_fat, source ('WITHINGS' for the Withings scale, synced on its own every 3 hours; else Garmin's source type, e.g. INDEX_SCALE, MANUAL).
 - planned_workouts: the Garmin calendar's scheduled workouts: id (the calendar entry: unschedule_workout's schedule_id), day, workout_id (the library's workout: schedule_workout, delete_workout), name, sport, description, estimated_duration_s, estimated_distance_m, steps (one readable line per step: "interval 3:00 HR 165-172", "5× [...]").
-- journal: the user's notes (log_note): time (the instant written, its key), day (the day it is about), text, body (JSON, NULL unless the note is a pain pinned on the body map: structure (the anatomy model's id, e.g. vastus_lateralis_r), side, point [x, y, z] (metres on the model, Y up, origin between the feet, right side at -x), pain 0-10, kind, when (array), since; read it with json_extract(body, '$.pain'), body_history names the structures); one file each in data/journal/.
+- journal: the user's notes (log_note; journal lists them, delete_note removes a mistake): time (the instant written, its key), day (the day it is about), text, body (JSON, NULL unless the note is a pain pinned on the body map: structure (the anatomy model's id, e.g. vastus_lateralis_r), side, point [x, y, z] (metres on the model, Y up, origin between the feet, right side at -x), pain 0-10, kind, when (array), since; read it with json_extract(body, '$.pain'), body_history names the structures); one file each in data/journal/.
 - caffeine: what the user drank (log_caffeine; delete_caffeine removes a mistake): time (the instant drunk, its key), day (Paris), kind (espresso, double_espresso, double_long, filter, capsule, cappuccino, black_tea, green_tea, cola, red_bull, monster, custom), mg, note; one file each in data/caffeine/. caffeine_today and caffeine_vs_sleep estimate what is left in the body.
 - meals: when the user ate (log_meal; delete_meal removes a mistake): time (the instant eaten, its key), day (Paris), kind (breakfast, lunch, snack, dinner), note; one file each in data/meals/. sleep_insights' dinner reads it.
 - races are not in SQL: list_races, get_race (files in data/races/: <slug>.gpx, <slug>.json, <slug>.plan.json).
@@ -471,6 +471,76 @@ const logNote = tool({
     )
   )
   .handler(({ input, context }) => context.run(Journal.use((journal) => journal.log(input))))
+
+const NoteKind = Schema.Literals(['pain', 'text'])
+
+const journalTool = tool({
+  name: 'journal',
+  title: "Read the user's journal",
+  description:
+    "The user's notes over the last `days` days (default 30, ending today in Paris), newest first: time (delete_note's key), day, text, body (a pain pinned on the body map, else null). kind: pain (the notes with a body) or text (the others); both by default. Read it before log_note to avoid a duplicate; body_history names the structures and their trend. Returns from, to, notes.",
+  method: 'GET',
+  path: '/journal',
+  tags: ['journal'],
+  readOnly: true,
+  openWorld: false,
+})
+  .input(
+    standard(
+      Schema.Struct({
+        days: opt(
+          Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3650 })).annotate({
+            description: 'Days back from today, default 30',
+          })
+        ),
+        kind: opt(NoteKind.annotate({ description: 'pain or text; both by default' })),
+      })
+    )
+  )
+  .handler(({ input, context }) =>
+    context.run(
+      Effect.gen(function* () {
+        const to = yield* parisToday
+        const from = addDays(to, 1 - (input.days ?? 30))
+        const notes = yield* Tools.use((tools) => tools.journal({ from, to, kind: input.kind }))
+        return { from, to, notes }
+      })
+    )
+  )
+
+const deleteNote = tool({
+  name: 'delete_note',
+  title: 'Delete a note',
+  description:
+    "Delete one note logged by mistake (a wrong pain, a duplicate), named by its time (journal's or log_note's answer): its file goes, then its row. A pain deleted stops driving the strength regressions. Returns deleted (the note as its file had it) and notes_that_day (that day's notes left, read back).",
+  method: 'DELETE',
+  path: '/journal/{time}',
+  tags: ['journal'],
+  readOnly: false,
+  destructive: true,
+  idempotent: true,
+  openWorld: false,
+})
+  .input(
+    standard(
+      Schema.Struct({
+        time: InstantSchema.annotate({
+          description: 'The note’s time, e.g. 2026-11-24T07:12:03.481Z',
+        }),
+      })
+    )
+  )
+  .handler(({ input, context }) =>
+    context.run(
+      Effect.gen(function* () {
+        const deleted = yield* Journal.use((journal) => journal.remove(input.time))
+        const left = yield* Tools.use((tools) =>
+          tools.journal({ from: deleted.day, to: deleted.day })
+        )
+        return { deleted, notes_that_day: left }
+      })
+    )
+  )
 
 const bodyHistoryTool = tool({
   name: 'body_history',
@@ -1236,7 +1306,7 @@ export const garmin = {
   syncNow,
   schema,
   sql,
-  journal: { log: logNote },
+  journal: { log: logNote, list: journalTool, delete: deleteNote },
   body: { history: bodyHistoryTool },
   caffeine: {
     log: logCaffeine,

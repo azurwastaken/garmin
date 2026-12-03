@@ -34,7 +34,7 @@ import {
 } from './connect.ts'
 import { Database, type DatabaseError } from './db.ts'
 import { parseFit, type FitActivity } from './fit.ts'
-import { decodeNote } from './journal/note.ts'
+import { journalRows } from './journal/note.ts'
 import { runMain } from './main.ts'
 import { mealRows } from './meals/meal.ts'
 import {
@@ -412,26 +412,11 @@ export class Ingest extends Context.Service<
           yield* done(file, month === null ? 'not a Withings month' : null)
         }
 
-        for (const file of changed.filter((f) => f.kind?.kind === 'journal')) {
-          const json = yield* readJson(file.path).pipe(Effect.option)
-          const note = Option.flatMap(json, decodeNote)
-          if (Option.isSome(note)) {
-            yield* use((db) =>
-              db
-                .insert(journal)
-                .values(note.value)
-                .onConflictDoUpdate({ target: journal.time, set: excludedAll(journal, 'time') })
-                .run()
-            )
-          }
-          yield* done(file, Option.isNone(note) ? 'not a journal note' : null)
-        }
-
-        // A table of files of their own (caffeine, meals: a row each; strength_log: a session's
-        // sets): rebuilt from every file of its kind once one of them changed or went (a deleted
-        // file's rows go with it, and its path leaves raw_files)
+        // A table of files of their own (journal, caffeine, meals: a row each; strength_log: a
+        // session's sets): rebuilt from every file of its kind once one of them changed or went (a
+        // deleted file's rows go with it, and its path leaves raw_files)
         const rebuildFiled = Effect.fnUntraced(function* <
-          T extends typeof caffeine | typeof meals | typeof strengthLog,
+          T extends typeof journal | typeof caffeine | typeof meals | typeof strengthLog,
         >(
           table: T,
           rowsOf: (
@@ -465,6 +450,7 @@ export class Ingest extends Context.Service<
           )
           for (const file of touched) yield* done(file, refused.get(file.path) ?? null)
         })
+        yield* rebuildFiled(journal, journalRows)
         yield* rebuildFiled(caffeine, caffeineRows)
         yield* rebuildFiled(meals, mealRows)
         yield* rebuildFiled(strengthLog, logRows)

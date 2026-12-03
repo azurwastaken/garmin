@@ -6,6 +6,7 @@ import { Effect, Exit, Layer } from 'effect'
 
 import { anatomyCatalog, dataDir, put, rows, sql, testLayer } from '../../test/fixtures.ts'
 import { Anatomy } from '../anatomy/anatomy.ts'
+import type { Instant } from '../caffeine/intake.ts'
 import { Storage } from '../ingest.ts'
 
 import { Journal } from './log.ts'
@@ -109,6 +110,23 @@ layer(TestLayer)('Journal', (it) => {
       // A note without a body does not need the model
       yield* journal.log({ text: 'Bien dormi' })
       expect((yield* files).length).toBe(before.length + 3)
+    })
+  )
+
+  it.effect('deletes a note by its time: its file, then its row', () =>
+    Effect.gen(function* () {
+      const journal = yield* Journal
+      const saved = yield* journal.log({ day: '1970-01-01', text: 'Douleur notée par erreur' })
+      const time = saved.time as Instant
+      const file = `${time.replaceAll(':', '-')}.json`
+      expect(yield* files).toContain(file)
+      expect(yield* journal.remove(time)).toEqual(saved)
+      expect(yield* files).not.toContain(file)
+      expect(yield* rows(sql`SELECT time FROM journal WHERE time = ${time}`)).toEqual([])
+      expect(yield* journal.remove(time).pipe(Effect.flip)).toMatchObject({
+        _tag: 'NoteNotFound',
+        message: `No note at ${time}.`,
+      })
     })
   )
 

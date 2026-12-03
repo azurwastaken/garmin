@@ -1,9 +1,10 @@
-import { and, between, isNotNull, sql, type SQL } from 'drizzle-orm'
+import { and, between, desc, isNotNull, isNull, sql, type SQL } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { addDays, parisToday } from './days.ts'
 import { Database, type DatabaseError } from './db.ts'
 import type { BodyNote } from './journal/history.ts'
+import type { NoteBody } from './journal/note.ts'
 import { clock, mean, present, round } from './numbers.ts'
 import { journal } from './schema.ts'
 
@@ -165,6 +166,21 @@ export class Tools extends Context.Service<
       readonly to?: string | undefined
     }) => Effect.Effect<ReadonlyArray<Row>, DatabaseError>
     readonly syncStatus: Effect.Effect<Row, DatabaseError>
+    // The journal's notes from `from` to `to`, newest first; pain: those with a pinned pain, text:
+    // the others
+    readonly journal: (options: {
+      readonly from: string
+      readonly to: string
+      readonly kind?: 'pain' | 'text' | undefined
+    }) => Effect.Effect<
+      ReadonlyArray<{
+        readonly time: string
+        readonly day: string
+        readonly text: string
+        readonly body: NoteBody | null
+      }>,
+      DatabaseError
+    >
     // The notes with a pinned pain over the `days` days ending today (Paris), by day then time
     readonly bodyNotes: (
       days: number
@@ -360,6 +376,32 @@ export class Tools extends Context.Service<
         return { ...freshness, last_runs: runs, ingest_errors: errors }
       })
 
+      const journalNotes = Effect.fn('Tools.journal')(function* (options: {
+        readonly from: string
+        readonly to: string
+        readonly kind?: 'pain' | 'text' | undefined
+      }) {
+        const kind =
+          options.kind === 'pain'
+            ? isNotNull(journal.body)
+            : options.kind === 'text'
+              ? isNull(journal.body)
+              : undefined
+        return yield* use((db) =>
+          db
+            .select({
+              time: journal.time,
+              day: journal.day,
+              text: journal.text,
+              body: journal.body,
+            })
+            .from(journal)
+            .where(and(between(journal.day, options.from, options.to), kind))
+            .orderBy(desc(journal.day), desc(journal.time))
+            .all()
+        )
+      })
+
       const bodyNotes = Effect.fn('Tools.bodyNotes')(function* (days: number) {
         const to = yield* parisToday
         const from = addDays(to, 1 - days)
@@ -391,6 +433,7 @@ export class Tools extends Context.Service<
         dailyReadiness,
         weeklyLoad,
         plannedWorkouts,
+        journal: journalNotes,
         bodyNotes,
       })
     })

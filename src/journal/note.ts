@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Option, Schema } from 'effect'
 
 import { PAIN_KINDS, PAIN_WHEN, SIDES } from './body-terms.ts'
 
@@ -43,3 +43,18 @@ export const notePath = (time: string) =>
   `journal/${time.slice(0, 4)}/${time.replaceAll(':', '-')}.json`
 
 export const decodeNote = Schema.decodeUnknownOption(JournalNoteJson)
+
+// The journal table from the note files read (the ingest's part without I/O), and why each refused
+// file was. Two files of the same instant (one copied by hand) make one row: the last one read.
+export const journalRows = (
+  files: ReadonlyArray<{ readonly path: string; readonly json: Option.Option<unknown> }>
+) => {
+  const rows = new Map<string, Omit<JournalNote, 'body'> & { readonly body: NoteBody | null }>()
+  const errors = new Map<string, string>()
+  for (const file of files) {
+    const note = Option.flatMap(file.json, decodeNote)
+    if (Option.isNone(note)) errors.set(file.path, 'not a journal note')
+    else rows.set(note.value.time, { ...note.value, body: note.value.body ?? null })
+  }
+  return { rows: [...rows.values()], errors }
+}

@@ -85,10 +85,12 @@ describe('the MCP', () => {
       'delete_caffeine',
       'delete_course',
       'delete_meal',
+      'delete_note',
       'delete_workout',
       'find_exercises',
       'get_activity',
       'get_race',
+      'journal',
       'list_activities',
       'list_courses',
       'list_races',
@@ -540,6 +542,63 @@ describe("the body map's pains", () => {
     const texts = data.pins.map((pin) => pin.text)
     expect(texts).toContain('premier jour')
     expect(texts).not.toContain('hors période')
+  })
+})
+
+describe('the journal', () => {
+  it('lists the notes by kind, deletes one by its time and reads the day back', async () => {
+    const today = await runtime.runPromise(parisToday)
+    const kept = (await call('log_note', { text: 'Bien dormi' })).data as { time: string }
+    const body = {
+      structure: 'vastus_lateralis_r',
+      side: 'right',
+      pain: 6,
+      kind: 'vive',
+      when: ['effort'],
+    }
+    const wrong = await call('log_note', { text: 'Douleur 6/10 notée par erreur', body })
+    const { time } = wrong.data as { time: string }
+
+    const listed = await call('journal', { days: 1 })
+    const list = listed.data as { from: string; to: string; notes: Array<{ time: string }> }
+    expect(listed.isError).toBe(false)
+    expect([list.from, list.to]).toEqual([today, today])
+    const times = list.notes.map((note) => note.time)
+    expect(times).toEqual(expect.arrayContaining([kept.time, time]))
+    // Newest first
+    expect(times).toEqual(times.toSorted().toReversed())
+    const ofKind = async (kind: string) =>
+      (
+        (await call('journal', { days: 1, kind })).data as {
+          notes: Array<{ time: string; body: unknown }>
+        }
+      ).notes
+    const pains = await ofKind('pain')
+    expect(pains.map((note) => note.time)).toContain(time)
+    expect(pains.every((note) => note.body !== null)).toBe(true)
+    const texts = await ofKind('text')
+    expect(texts.map((note) => note.time)).toContain(kept.time)
+    expect(texts.every((note) => note.body === null)).toBe(true)
+
+    const deleted = await call('delete_note', { time })
+    const answer = deleted.data as { deleted: unknown; notes_that_day: Array<{ time: string }> }
+    expect(deleted.isError).toBe(false)
+    expect(answer.deleted).toEqual({
+      time,
+      day: today,
+      text: 'Douleur 6/10 notée par erreur',
+      body,
+    })
+    const left = answer.notes_that_day.map((note) => note.time)
+    expect(left).toContain(kept.time)
+    expect(left).not.toContain(time)
+    expect((await ofKind('pain')).map((note) => note.time)).not.toContain(time)
+    expect(await call('delete_note', { time })).toMatchObject({
+      isError: true,
+      data: { code: 'BAD_REQUEST', message: `No note at ${time}.` },
+    })
+    expect(await call('delete_note', { time: '../races' })).toMatchObject({ isError: true })
+    expect(await call('journal', { days: 0 })).toMatchObject({ isError: true })
   })
 })
 

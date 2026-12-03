@@ -1,4 +1,4 @@
-import { utimesSync } from 'node:fs'
+import { rmSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, layer } from '@effect/vitest'
@@ -317,6 +317,12 @@ layer(TestLayer, { excludeTestServices: true })('Ingest', (it) => {
       expect(yield* notes).toEqual(filed)
       yield* run({ rebuild: true })
       expect(yield* notes).toEqual(filed)
+      // A file deleted: its row goes at the next pass
+      yield* Effect.map(dataDir, (root) =>
+        rmSync(join(root, 'journal/2024/2024-04-02T18-30-00.000Z.json'))
+      )
+      yield* run()
+      expect(yield* notes).toEqual([filed[1]])
     })
   )
 })
