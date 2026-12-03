@@ -13,13 +13,14 @@ import {
   pace,
   sport,
 } from '#src/components/format.ts'
-import { measureFraction, shownLimit } from '#src/components/gauge.ts'
+import { isOff, measureFraction, shownLimit, shownReasons } from '#src/components/gauge.ts'
 import { pageTitle } from '#src/components/nav.ts'
+import type { Decision } from '#src/morning/decision.ts'
 import type { Morning } from '#src/morning/morning.ts'
 import type { ListedRace } from '#src/races/races.ts'
 import type { HomeDay, Period, RecentActivity, Week } from '#src/stats.ts'
 import { PLACE_LABEL } from '#src/strength/dose.ts'
-import type { Burn, Light, Measure, Verdict } from '#src/today.ts'
+import { type Burn, type Light, type Measure, MEASURE_LABELS, type Verdict } from '#src/today.ts'
 
 // The day's four questions, in order: this morning (the verdict on the night, its numbers), today
 // (the plan, started from here; the energy; the caffeine in one line), the last session, this week
@@ -80,31 +81,34 @@ function Tile({
   )
 }
 
-// The light as words too, never as a color alone
-const LIGHTS: Record<
-  Light,
-  { readonly label: string; readonly status: string; readonly advice: string }
-> = {
-  green: { label: 'Feu vert', status: 'good', advice: 'La séance prévue peut se faire.' },
-  orange: {
-    label: 'Facile seulement',
-    status: 'wait',
-    advice: "Pas d'intensité aujourd'hui : footing facile, vélo, renforcement léger.",
-  },
-  red: {
-    label: 'Repos ou très facile',
-    status: 'bad',
-    advice: 'Récupère : repos, marche ou vélo très tranquille.',
-  },
+// The light as words too, never as a color alone; what to do is the decision's
+const LIGHTS: Record<Light, { readonly label: string; readonly status: string }> = {
+  green: { label: 'Feu vert', status: 'good' },
+  orange: { label: 'Facile seulement', status: 'wait' },
+  red: { label: 'Repos ou très facile', status: 'bad' },
 }
 
 type Judged = Extract<Verdict, { kind: 'judged' }>
 
 // The gauge's measures, in ring order, outer first: the legend lists them in that order
 const MEASURES = [
-  { key: 'hrv', label: 'HRV', unit: 'ms', r: 66, color: 'var(--series-1)' },
-  { key: 'resting_hr', label: 'FC au repos', unit: 'bpm', r: 50, color: 'var(--series-3)' },
+  { key: 'hrv', label: MEASURE_LABELS.hrv, unit: 'ms', r: 66, color: 'var(--series-1)' },
+  {
+    key: 'resting_hr',
+    label: MEASURE_LABELS.resting_hr,
+    unit: 'bpm',
+    r: 50,
+    color: 'var(--series-3)',
+  },
 ] as const
+
+// Garmin's recovery when it does not hold the day back (over 12 h it is one of the reasons)
+const recoveryLine = (hours: number | null) =>
+  hours === null || hours > 12
+    ? null
+    : hours === 0
+      ? 'récupération Garmin terminée'
+      : `récupération Garmin : encore ${fmt(hours)} h, sous les 12 h qui retiennent`
 
 // One measure's ring: its track, its arc and two ticks, where its normal and its limit fall
 function MeasureArc({
@@ -179,12 +183,36 @@ function Gauge(props: Pick<Judged, 'light' | 'hrv' | 'resting_hr'>) {
   )
 }
 
-function VerdictCard({ verdict }: { verdict: Verdict }) {
+// What to do today, the line the MCP's morning_check says too, and why
+function DecisionLines({
+  decision,
+  before,
+}: {
+  decision: Decision
+  before: ReadonlyArray<string>
+}) {
+  const why = [...before, ...decision.why]
+  return (
+    <>
+      <p className="decision">{decision.text}</p>
+      {why.length > 0 ? (
+        <ul className="decision-why">
+          {why.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  )
+}
+
+function VerdictCard({ verdict, decision }: { verdict: Verdict; decision: Decision }) {
   if (verdict.kind === 'no-night') {
     return (
       <div className="card">
         <span className="status wait">Nuit pas encore synchronisée</span>
-        <p className="note">Pas encore de nuit aujourd'hui : synchronise ta montre.</p>
+        <DecisionLines decision={decision} before={[]} />
+        <p className="note">Synchronise ta montre : la décision se fera sur ta nuit.</p>
       </div>
     )
   }
@@ -192,6 +220,7 @@ function VerdictCard({ verdict }: { verdict: Verdict }) {
     return (
       <div className="card">
         <span className="status wait">Pas assez de données</span>
+        <DecisionLines decision={decision} before={[]} />
         <p className="note">
           Il faut 7 nuits sur les 28 derniers jours pour connaître ta normale : HRV{' '}
           {verdict.nights.hrv}, FC au repos {verdict.nights.resting_hr}.
@@ -200,20 +229,14 @@ function VerdictCard({ verdict }: { verdict: Verdict }) {
     )
   }
   const light = LIGHTS[verdict.light]
+  const recovery = recoveryLine(verdict.recovery_h)
   return (
     <div className="card">
       <div className="row verdict">
         <Gauge light={verdict.light} hrv={verdict.hrv} resting_hr={verdict.resting_hr} />
         <div className="verdict-text">
           <span className={`status ${light.status}`}>{light.label}</span>
-          <p className="note">{light.advice}</p>
-          {verdict.reasons.length > 0 ? (
-            <ul>
-              {verdict.reasons.map((reason) => (
-                <li key={reason}>{reason}</li>
-              ))}
-            </ul>
-          ) : null}
+          <DecisionLines decision={decision} before={shownReasons(verdict)} />
           <p className="legend">
             {MEASURES.map((m) => {
               const measure = verdict[m.key]
@@ -222,11 +245,11 @@ function VerdictCard({ verdict }: { verdict: Verdict }) {
                   <i style={{ background: m.color }} />
                   {measure === null
                     ? `${m.label} –`
-                    : `${m.label} ${fmt(measure.value)} ${m.unit} (normale ${fmt(measure.normal)}, seuil ${fmt(shownLimit(measure), 1)})`}
+                    : `${m.label} ${fmt(measure.value)} ${m.unit}${isOff(measure) ? ', hors normale' : ''} (normale ${fmt(measure.normal)}, seuil ${fmt(shownLimit(measure), 1)})`}
                 </span>
               )
             })}
-            <span>récupération {fmt(verdict.recovery_h)} h</span>
+            {recovery === null ? null : <span>{recovery}</span>}
           </p>
         </div>
       </div>
@@ -545,7 +568,7 @@ function Dashboard() {
             {d.night ? `nuit du ${longDay(d.night.day)}` : 'Pas encore de nuit enregistrée'} ·{' '}
             <Link to="/sleep">la récup sur 28 jours →</Link>
           </p>
-          <VerdictCard verdict={d.morning.verdict} />
+          <VerdictCard verdict={d.morning.verdict} decision={d.morning.decision} />
           <div className="figures">
             <Tile label="Sommeil" value={hours(d.night?.sleep_s)}>
               <div className="delta">score {fmt(d.night?.sleep_score)}</div>

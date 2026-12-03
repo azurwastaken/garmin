@@ -1,4 +1,4 @@
-import type { Measure } from '#src/today.ts'
+import { MEASURE_LABELS, type Measure, offReason, type Verdict } from '#src/today.ts'
 
 // The Today gauge's numbers, without I/O: where tonight's value sits on the verdict's own scale,
 // and the limit as the legend shows it
@@ -12,3 +12,20 @@ export const measureFraction = ({ value, normal, limit }: Measure) =>
 // exactly when it is past the real one, so the legend never contradicts the light
 export const shownLimit = ({ limit, normal }: Pick<Measure, 'limit' | 'normal'>) =>
   (limit < normal ? Math.floor : Math.ceil)(limit * 10) / 10
+
+// Past its limit, on its worse side: where the verdict calls it off
+export const isOff = (measure: Measure) => measureFraction(measure) <= 0.25
+
+// The verdict's reasons the legend does not already give: a measure off its normal is there, with
+// its value, its normal and its limit
+export const shownReasons = (
+  verdict: Pick<Extract<Verdict, { kind: 'judged' }>, 'reasons' | 'hrv' | 'resting_hr'>
+) => {
+  const inLegend = new Set(
+    (['hrv', 'resting_hr'] as const).flatMap((key) => {
+      const measure = verdict[key]
+      return measure === null ? [] : [offReason(MEASURE_LABELS[key], measure)]
+    })
+  )
+  return verdict.reasons.filter((reason) => !inLegend.has(reason))
+}

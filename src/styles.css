@@ -859,6 +859,20 @@ abbr.code-hint {
   align-items: flex-start;
   gap: 2px;
 }
+/* What to do today, in the serif of the page's voice, then why in small type */
+.decision {
+  font-family: var(--serif);
+  font-size: 21px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  margin: 10px 0 8px;
+}
+.decision-why {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
 
 /* --- Races (préparateur de course, routes/races.*): on the shared tokens. Only .hud and .race-*
    selectors, so the app's theme stays the source of every color. --- */
