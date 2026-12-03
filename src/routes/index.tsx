@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 
 import { api } from '#src/api/client.ts'
-import { CafeCard } from '#src/components/caffeine.tsx'
-import { LineChart, shortDay, StackedColumns } from '#src/components/charts.tsx'
+import { CafeLine } from '#src/components/caffeine.tsx'
+import { StackedColumns } from '#src/components/charts.tsx'
 import {
   dayLabel,
   fmt,
@@ -16,14 +16,15 @@ import {
 import { measureFraction, shownLimit } from '#src/components/gauge.ts'
 import { pageTitle } from '#src/components/nav.ts'
 import type { ListedRace } from '#src/races/races.ts'
-import type { Morning, Period, Week } from '#src/stats.ts'
+import type { Morning, Period, RecentActivity, Week } from '#src/stats.ts'
 import { PLACE_LABEL } from '#src/strength/dose.ts'
 import type { Burn, Light, Measure, Verdict } from '#src/today.ts'
 
-// The dashboard, the day first: this morning (the verdict on the night, its numbers) beside today
-// (the plan, started from here; the energy; the caffeine), the target races to come, the journal,
-// the last 7 days and 12 weeks of training, 28 days of recovery, the latest activities; the
-// Garmin connection a word in the header, a card when it needs a hand
+// The day's four questions, in order: this morning (the verdict on the night, its numbers), today
+// (the plan, started from here; the energy; the caffeine in one line), the last session, this week
+// against the one before, then the target races to come and the journal. The trends live on their
+// own pages (Récup, Sorties, Séances), a line away. The Garmin connection: a word in the header, a
+// card when it needs a hand
 export const Route = createFileRoute('/')({
   loader: async () => {
     const [main, races] = await Promise.all([api.web.dashboard(), api.web.races()])
@@ -462,6 +463,39 @@ function GarminLine({
   return <span className="status good">Garmin connecté · {synced}</span>
 }
 
+// The last session, as one row: Séances lists them all
+function LastSession({ activity }: { readonly activity: RecentActivity | undefined }) {
+  return (
+    <section>
+      <h2>Dernière séance</h2>
+      <p className="sub">
+        <Link to="/activities">toutes les séances →</Link>
+      </p>
+      {activity === undefined ? (
+        <p className="note">Pas encore de séance enregistrée.</p>
+      ) : (
+        <ol className="recent">
+          <li>
+            <Link className="recent-row" to="/activities/$id" params={{ id: String(activity.id) }}>
+              <span className="recent-day">{dayLabel(activity.day)}</span>
+              <span className="recent-name">
+                {activity.name ?? sport(activity.sport)}
+                <small>{sport(activity.sport)}</small>
+              </span>
+              <span className="recent-facts">
+                <span>{fmt(activity.distance_km, 1)} km</span>
+                <span>{activity.moving_min === null ? '–' : hours(activity.moving_min * 60)}</span>
+                <span>{pace(activity.pace_s)} /km</span>
+                <span>{fmt(activity.avg_hr)} bpm</span>
+              </span>
+            </Link>
+          </li>
+        </ol>
+      )}
+    </section>
+  )
+}
+
 function Dashboard() {
   const { dashboard: d, garmin, caffeine, races } = Route.useLoaderData()
   const l7: Period = d.last7
@@ -494,7 +528,7 @@ function Dashboard() {
           <h2>Ce matin</h2>
           <p className="sub">
             {d.night ? `nuit du ${longDay(d.night.day)}` : 'Pas encore de nuit enregistrée'} ·{' '}
-            <Link to="/sleep">tout le sommeil →</Link>
+            <Link to="/sleep">la récup sur 28 jours →</Link>
           </p>
           <VerdictCard verdict={d.morning.verdict} />
           <div className="figures">
@@ -521,25 +555,24 @@ function Dashboard() {
             protein_g={d.morning.protein_g}
             weighed={d.morning.weighed}
           />
-          <CafeCard today={caffeine} compact />
+          <CafeLine today={caffeine} />
         </div>
       </section>
 
-      <RacesAhead races={races} today={d.today} />
-
-      {d.morning.notes.length > 0 ? <JournalCard notes={d.morning.notes} /> : null}
+      <LastSession activity={d.recent[0]} />
 
       <section>
-        <h2>7 derniers jours</h2>
+        <h2>Cette semaine</h2>
         <p className="sub">
           Du{' '}
           {numericDay(
             new Date(Date.parse(`${d.today}T12:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10)
           )}{' '}
-          à aujourd'hui, face aux 7 jours d'avant
+          à aujourd'hui, face aux 7 jours d'avant ·{' '}
+          <Link to="/runs">les tendances des sorties →</Link>
         </p>
         <div className="figures">
-          <Tile label="Activités" value={fmt(l7.activities)}>
+          <Tile label="Séances" value={fmt(l7.activities)}>
             <Delta now={l7.activities} before={p7.activities} unit="" />
           </Tile>
           <Tile label="Distance" value={fmt(l7.distance_km, 1)} unit="km">
@@ -565,86 +598,9 @@ function Dashboard() {
         </div>
       </section>
 
-      <section>
-        <h2>Récupération, 28 jours</h2>
-        <p className="sub">Une mesure par graphique</p>
-        <div className="grid cols-3">
-          <div className="card">
-            <h2>HRV (ms)</h2>
-            <LineChart
-              points={d.nights.map((n) => ({
-                key: n.day,
-                label: dayLabel(n.day),
-                tick: shortDay(n.day),
-                value: n.hrv,
-              }))}
-              color="var(--series-1)"
-              format={(v) => fmt(v)}
-              title="HRV"
-            />
-          </div>
-          <div className="card">
-            <h2>FC au repos (bpm)</h2>
-            <LineChart
-              points={d.nights.map((n) => ({
-                key: n.day,
-                label: dayLabel(n.day),
-                tick: shortDay(n.day),
-                value: n.resting_hr,
-              }))}
-              color="var(--series-1)"
-              format={(v) => fmt(v)}
-              title="FC au repos"
-            />
-          </div>
-          <div className="card">
-            <h2>Sommeil (h)</h2>
-            <LineChart
-              points={d.nights.map((n) => ({
-                key: n.day,
-                label: dayLabel(n.day),
-                tick: shortDay(n.day),
-                value: n.sleep_s === null ? null : n.sleep_s / 3600,
-              }))}
-              color="var(--series-1)"
-              format={(v) => fmt(v, 1)}
-              title="Sommeil"
-            />
-          </div>
-        </div>
-      </section>
+      <RacesAhead races={races} today={d.today} />
 
-      <section>
-        <h2>Dernières activités</h2>
-        <p className="sub">
-          <Link to="/activities">toutes les séances →</Link>
-        </p>
-        <ol className="recent">
-          {d.recent.map((a) => (
-            <li key={a.id}>
-              <Link className="recent-row" to="/activities/$id" params={{ id: String(a.id) }}>
-                <span className="recent-day">{dayLabel(a.day)}</span>
-                <span className="recent-name">
-                  {a.name ?? sport(a.sport)}
-                  <small>{sport(a.sport)}</small>
-                </span>
-                <span className="recent-facts">
-                  <span>{fmt(a.distance_km, 1)} km</span>
-                  <span>{a.moving_min === null ? '–' : hours(a.moving_min * 60)}</span>
-                  <span>{pace(a.pace_s)} /km</span>
-                  <span>{fmt(a.avg_hr)} bpm</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <p className="note home-totals">
-        {fmt(d.totals.activities)} activités et {fmt(d.totals.days)} jours en base
-        {d.totals.first_day ? ` depuis le ${numericDay(d.totals.first_day)}` : ''} ·{' '}
-        {fmt(d.totals.distance_km)} km au total
-      </p>
+      {d.morning.notes.length > 0 ? <JournalCard notes={d.morning.notes} /> : null}
     </main>
   )
 }
