@@ -1,0 +1,232 @@
+import { describe, expect, it } from 'vitest'
+
+import { anatomyCatalog } from '../../test/fixtures.ts'
+import { addDays } from '../days.ts'
+import type { NoteBody } from '../journal/note.ts'
+import type { StrengthToday } from '../strength/strength.ts'
+import type { Reading } from '../today.ts'
+
+import { type MorningInputs, morningOf, type PlannedRow } from './morning.ts'
+
+const DAY = '2026-12-07'
+
+// 28 nights on their normal (HRV 40, resting HR 54), then today's
+const readings = (today: Partial<Reading> = {}): Array<Reading> => [
+  ...Array.from({ length: 28 }, (_, index) => ({
+    day: addDays(DAY, -1 - index),
+    hrv: 40,
+    resting_hr: 54,
+    recovery_time_h: 0,
+  })),
+  { day: DAY, hrv: 40, resting_hr: 54, recovery_time_h: 0, ...today },
+]
+
+const row = (day: string, id: number, name: string, extra: Partial<PlannedRow> = {}) => ({
+  id,
+  day,
+  name,
+  description: null,
+  sport: 'running',
+  steps: null,
+  minutes: 40,
+  km: null,
+  ...extra,
+})
+
+const proposal: StrengthToday = {
+  from: 'proposal',
+  title: 'Renfo B - Hanches et chaîne postérieure',
+  exercises: ['Nordic curl excentrique (progression)'],
+  flags: 0,
+  moves: [
+    {
+      name: 'Nordic curl excentrique (progression)',
+      sets: 3,
+      tempo: '5-0-0',
+      regression: 'Pont ischios',
+      flagged: false,
+    },
+    { name: 'Pallof press', sets: 3, tempo: '1-2-1', regression: 'Dead bug', flagged: false },
+  ],
+  session: 'B',
+  place: null,
+}
+
+const pain = (
+  day: string,
+  structure: string,
+  value: number
+): {
+  time: string
+  day: string
+  text: string
+  body: NoteBody
+} => ({
+  time: `${day}T08:00:00.000Z`,
+  day,
+  text: `${value}/10`,
+  body: { structure, side: 'right', pain: value, kind: 'vive', when: ['effort'] },
+})
+
+const inputs = (overrides: Partial<MorningInputs> = {}): MorningInputs => ({
+  day: DAY,
+  readings: readings(),
+  night: { sleep_s: 26_400, sleep_score: 80 },
+  sleepPlan: { kind: 'too-few', missing: ['plateau'], mornings: 3, reason: 'Pas assez de nuits.' },
+  painNotes: [],
+  catalog: null,
+  statuses: [],
+  planned: [],
+  done: [],
+  z4FloorBpm: 160,
+  strength: null,
+  ...overrides,
+})
+
+describe('the morning', () => {
+  it('types the sessions as the nutrition plan types a day, and decides on them', () => {
+    const morning = morningOf(
+      inputs({
+        planned: [
+          row(DAY, 1, 'Seuil 3×10', { steps: 'warmup 15:00\n3× [interval 10:00 HR zone 4]' }),
+          row(addDays(DAY, 1), 2, 'Sortie longue', { minutes: 100 }),
+          row(addDays(DAY, 1), 3, 'Renfo A', { sport: 'strength_training' }),
+        ],
+        readings: readings({ hrv: 33 }),
+      })
+    )
+    expect(morning.verdict).toMatchObject({ kind: 'judged', light: 'orange' })
+    expect(morning.today).toMatchObject({
+      day: DAY,
+      kind: 'quality',
+      sessions: [{ id: 1, kind: 'quality', why: '« Seuil » dans la séance', done: false }],
+    })
+    expect(morning.tomorrow).toMatchObject({
+      kind: 'long',
+      sessions: [
+        { id: 2, kind: 'long' },
+        { id: 3, kind: 'strength' },
+      ],
+    })
+    expect(morning.decision).toMatchObject({ action: 'swap_easy', text: "Remplace par 30' facile" })
+    expect(morning.sleep).toEqual({
+      last_h: 7.3,
+      score: 80,
+      debt_h: null,
+      tonight: null,
+      sentence: 'Pas assez de nuits.',
+    })
+  })
+
+  it('holds back on a missing HRV, and before the night is synced', () => {
+    const planned = [row(DAY, 1, 'Seuil 3×10')]
+    const missing = morningOf(inputs({ planned, readings: readings({ hrv: null }) }))
+    expect(missing.verdict).toMatchObject({ kind: 'judged', light: 'orange', hrv: null })
+    expect(missing.decision.action).toBe('swap_easy')
+    const unsynced = morningOf(inputs({ planned, readings: readings().slice(0, -1) }))
+    expect(unsynced.verdict).toEqual({ kind: 'no-night' })
+    expect(unsynced.decision).toMatchObject({
+      action: 'swap_easy',
+      why: [
+        "pas de verdict ce matin, prudence : pas d'intensité (« Seuil 3×10 », séance de qualité)",
+      ],
+    })
+  })
+
+  it('adds the programme’s strength proposal to today, and lightens it on an orange morning', () => {
+    const morning = morningOf(
+      inputs({
+        planned: [row(DAY, 1, 'Footing')],
+        strength: proposal,
+        readings: readings({ resting_hr: 60 }),
+      })
+    )
+    expect(morning.today.sessions.map((session) => [session.from, session.kind])).toEqual([
+      ['calendar', 'easy'],
+      ['proposal', 'strength'],
+    ])
+    // The proposal is not on the watch: the day's type is the calendar's, as nutrition_today's
+    expect(morning.today.kind).toBe('easy')
+    expect(morning.decision).toMatchObject({
+      action: 'lighten',
+      text: 'Footing : fais la séance prévue · Renfo B - Hanches et chaîne postérieure : version allégée : 2 séries, sans Nordic curl excentrique (sa régression à la place)',
+    })
+  })
+
+  it('leaves a session done out of the decision', () => {
+    const morning = morningOf(
+      inputs({
+        planned: [row(DAY, 1, 'Seuil 3×10')],
+        done: [{ sport: 'running', minutes: 50, km: 10, z45_minutes: 22 }],
+        readings: readings({ hrv: 33 }),
+      })
+    )
+    expect(morning.today.sessions[0]?.done).toBe(true)
+    expect(morning.decision).toMatchObject({
+      action: 'do',
+      text: 'Séance du jour faite : place à la récupération',
+    })
+  })
+
+  it('rests on a day without a plan, and reads tomorrow as rest too', () => {
+    const morning = morningOf(inputs())
+    expect(morning.today).toEqual({
+      day: DAY,
+      kind: 'rest',
+      why: 'rien de prévu ni de fait',
+      sessions: [],
+    })
+    expect(morning.tomorrow.kind).toBe('rest')
+    expect(morning.decision).toMatchObject({
+      action: 'rest',
+      text: 'Rien de prévu : repos, ou une sortie libre facile',
+    })
+  })
+
+  it('keeps the pains of 3/10 or more over 7 days, the knee a lower limb, with their trend', () => {
+    const morning = morningOf(
+      inputs({
+        catalog: anatomyCatalog,
+        painNotes: [
+          // 8 days ago: out of the window
+          pain(addDays(DAY, -7), 'linea_alba', 8),
+          pain(addDays(DAY, -3), 'patellar_ligament_r', 5),
+          pain(addDays(DAY, -1), 'patellar_ligament_r', 3),
+          pain(DAY, 'vastus_lateralis_r', 2),
+        ],
+        planned: [row(DAY, 1, 'Seuil 3×10')],
+      })
+    )
+    expect(morning.pains).toEqual([
+      {
+        structure: 'patellar_ligament_r',
+        side: 'right',
+        label: 'tendon rotulien, côté droit',
+        region: 'knee',
+        lower_limb: true,
+        latest: 3,
+        worst: 5,
+        change: -2,
+        trend: 'better',
+        last_day: addDays(DAY, -1),
+      },
+    ])
+    expect(morning.decision).toMatchObject({
+      action: 'swap_easy',
+      why: ['tendon rotulien, côté droit à 5/10 sur 7 jours : course plafonnée en facile'],
+    })
+  })
+
+  it('reads the status period active that day, ending today included, and moves past it', () => {
+    const ill = { from: addDays(DAY, -2), to: DAY, kind: 'ill' as const, note: 'Rhume' }
+    const travel = { from: addDays(DAY, -1), kind: 'travel' as const, note: 'Lyon' }
+    const morning = morningOf(
+      inputs({ statuses: [travel, ill], planned: [row(DAY, 1, 'Seuil 3×10')] })
+    )
+    // The illness weighs more than the trip
+    expect(morning.status).toEqual(ill)
+    expect(morning.decision).toMatchObject({ action: 'rest', text: 'Repos, décale à demain' })
+    const next = morningOf(inputs({ day: addDays(DAY, 1), statuses: [travel, ill] }))
+    expect(next.status).toEqual(travel)
+  })
+})

@@ -10,6 +10,7 @@ import { INSIGHT_MIN_DAYS } from '../api/periods.ts'
 import { clock } from '../components/format.ts'
 import { addDays } from '../days.ts'
 import { Ingest, Storage } from '../ingest.ts'
+import { Statuses } from '../morning/statuses.ts'
 import { Nutrition } from '../nutrition/nutrition.ts'
 import { Stats } from '../stats.ts'
 import { Logbook } from '../strength/logbook.ts'
@@ -21,6 +22,7 @@ import { type Instant, intakePath } from './intake.ts'
 const TestLayer = testLayer(
   Caffeine.layer.pipe(
     Layer.provideMerge(Stats.layer),
+    Layer.provideMerge(Statuses.layer),
     Layer.provideMerge(Strength.layer),
     Layer.provideMerge(Logbook.layer),
     Layer.provideMerge(Nutrition.layer),

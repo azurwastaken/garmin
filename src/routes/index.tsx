@@ -15,8 +15,9 @@ import {
 } from '#src/components/format.ts'
 import { measureFraction, shownLimit } from '#src/components/gauge.ts'
 import { pageTitle } from '#src/components/nav.ts'
+import type { Morning } from '#src/morning/morning.ts'
 import type { ListedRace } from '#src/races/races.ts'
-import type { Morning, Period, RecentActivity, Week } from '#src/stats.ts'
+import type { HomeDay, Period, RecentActivity, Week } from '#src/stats.ts'
 import { PLACE_LABEL } from '#src/strength/dose.ts'
 import type { Burn, Light, Measure, Verdict } from '#src/today.ts'
 
@@ -278,50 +279,64 @@ function StrengthLine({ strength }: { strength: NonNullable<Morning['strength']>
   )
 }
 
+// Today's sessions (the morning's, the same the decision reads), each workout priced (the home
+// day's); the strength session with its exercises and its player
 function PlanCard({
+  sessions,
   planned,
   strength,
 }: {
-  planned: Morning['planned']
+  sessions: Morning['today']['sessions']
+  planned: HomeDay['planned']
   strength: Morning['strength']
 }) {
-  const proposed = strength?.from === 'proposal' ? strength : null
+  const kcalOf = (id: number | null) => planned.find((workout) => workout.id === id)?.kcal ?? null
   return (
     <div className="card">
       <h2>Au programme</h2>
-      {planned.length === 0 && proposed === null ? (
+      {sessions.length === 0 ? (
         <p className="note">Rien de prévu aujourd'hui : repos, ou une sortie libre.</p>
       ) : null}
-      {proposed === null ? null : (
-        <div className="home-plan">
-          <p className="home-plan-title">
-            Renfo proposé : {proposed.title}
-            <span className="note"> · pas encore sur la montre</span>
-          </p>
-          <StrengthLine strength={proposed} />
-        </div>
-      )}
-      {planned.map((workout) =>
-        workout.sport === 'strength_training' && strength?.from === 'calendar' ? (
-          <div key={workout.id} className="home-plan">
+      {sessions.map((session) => {
+        const done = session.done ? ' · faite' : ''
+        const minutes = session.minutes === null ? '' : ` · ${fmt(session.minutes)} min`
+        if (session.from === 'proposal' && strength !== null) {
+          return (
+            <div key="proposal" className="home-plan">
+              <p className="home-plan-title">
+                Renfo proposé : {session.name}
+                <span className="note"> · pas encore sur la montre{done}</span>
+              </p>
+              <StrengthLine strength={strength} />
+            </div>
+          )
+        }
+        if (session.kind === 'strength' && strength?.from === 'calendar') {
+          return (
+            <div key={session.id} className="home-plan">
+              <p className="home-plan-title">
+                Renfo : {session.name}
+                {minutes}
+                {done}
+              </p>
+              <StrengthLine strength={strength} />
+            </div>
+          )
+        }
+        const kcal = kcalOf(session.id)
+        return (
+          <div key={session.id} className="home-plan">
             <p className="home-plan-title">
-              Renfo : {workout.name}
-              {workout.minutes === null ? '' : ` · ${fmt(workout.minutes)} min`}
+              {session.name}
+              {minutes}
+              {kcal === null ? '' : ` · ~${fmt(kcal)} kcal`}
+              {done}
             </p>
-            <StrengthLine strength={strength} />
-          </div>
-        ) : (
-          <div key={workout.id} className="home-plan">
-            <p className="home-plan-title">
-              {workout.name}
-              {workout.minutes === null ? '' : ` · ${fmt(workout.minutes)} min`}
-              {workout.kcal === null ? '' : ` · ~${fmt(workout.kcal)} kcal`}
-            </p>
-            {workout.steps ? (
+            {session.steps ? (
               <details>
                 <summary>Les étapes</summary>
                 <ul>
-                  {workout.steps.split('\n').map((step, index) => (
+                  {session.steps.split('\n').map((step, index) => (
                     // A fixed list: its lines may repeat (interval, recovery, interval…)
                     <li key={index}>{step}</li>
                   ))}
@@ -330,7 +345,7 @@ function PlanCard({
             ) : null}
           </div>
         )
-      )}
+      })}
     </div>
   )
 }
@@ -347,7 +362,7 @@ const burnLine = (burn: Burn): string => {
 }
 
 // The day's energy in one paragraph
-function EnergyLine({ burn, protein_g, weighed }: Pick<Morning, 'burn' | 'protein_g' | 'weighed'>) {
+function EnergyLine({ burn, protein_g, weighed }: Pick<HomeDay, 'burn' | 'protein_g' | 'weighed'>) {
   return (
     <div className="card">
       <h2>Énergie</h2>
@@ -361,7 +376,7 @@ function EnergyLine({ burn, protein_g, weighed }: Pick<Morning, 'burn' | 'protei
   )
 }
 
-function JournalCard({ notes }: { notes: Morning['notes'] }) {
+function JournalCard({ notes }: { notes: HomeDay['notes'] }) {
   return (
     <section className="card">
       <h2>Journal, 14 jours</h2>
@@ -549,12 +564,12 @@ function Dashboard() {
         <div className="home-day">
           <h2>Aujourd'hui</h2>
           <p className="sub">ce qui est prévu, ce qu'il faut manger</p>
-          <PlanCard planned={d.morning.planned} strength={d.morning.strength} />
-          <EnergyLine
-            burn={d.morning.burn}
-            protein_g={d.morning.protein_g}
-            weighed={d.morning.weighed}
+          <PlanCard
+            sessions={d.morning.today.sessions}
+            planned={d.day.planned}
+            strength={d.morning.strength}
           />
+          <EnergyLine burn={d.day.burn} protein_g={d.day.protein_g} weighed={d.day.weighed} />
           <CafeLine today={caffeine} />
         </div>
       </section>
@@ -600,7 +615,7 @@ function Dashboard() {
 
       <RacesAhead races={races} today={d.today} />
 
-      {d.morning.notes.length > 0 ? <JournalCard notes={d.morning.notes} /> : null}
+      {d.day.notes.length > 0 ? <JournalCard notes={d.day.notes} /> : null}
     </main>
   )
 }

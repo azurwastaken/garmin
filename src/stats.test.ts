@@ -7,6 +7,7 @@ import { anatomyCatalog, apiSummary, dailyFile, fitRun, put, testLayer } from '.
 import { Anatomy } from './anatomy/anatomy.ts'
 import { addDays, parisToday } from './days.ts'
 import { Ingest, Storage } from './ingest.ts'
+import { Statuses } from './morning/statuses.ts'
 import { Nutrition } from './nutrition/nutrition.ts'
 import { DEFAULT_PLAN } from './nutrition/plan.ts'
 import { minutesOf, sleepAverages, Stats, withClock, type SleepNight } from './stats.ts'
@@ -16,6 +17,7 @@ import { Strength } from './strength/strength.ts'
 
 const TestLayer = testLayer(
   Stats.layer.pipe(
+    Layer.provideMerge(Statuses.layer),
     Layer.provideMerge(Strength.layer),
     Layer.provideMerge(Logbook.layer),
     Layer.provideMerge(Nutrition.layer),
@@ -154,11 +156,11 @@ layer(TestLayer, { excludeTestServices: true })('Stats, the morning', (it) => {
       })
       yield* Ingest.use((ingest) => ingest.run())
 
-      const { morning } = yield* Stats.use((stats) => stats.dashboard)
+      const { morning, day: home } = yield* Stats.use((stats) => stats.dashboard)
       // Today's night on its normal, Garmin's 6 hours of recovery left
       expect(morning.verdict).toMatchObject({ kind: 'judged', light: 'green', recovery_h: 6 })
       // 1800 s at 300 kcal per 1190 s
-      expect(morning.planned).toEqual([
+      expect(home.planned).toEqual([
         {
           id: 1,
           name: 'Footing',
@@ -169,11 +171,11 @@ layer(TestLayer, { excludeTestServices: true })('Stats, the morning', (it) => {
         },
       ])
       // 454 less 30 minutes of the resting 2160 a day
-      expect(morning.burn).toEqual({ kind: 'known', rest: 2160, sessions: 409, total: 2569 })
+      expect(home.burn).toEqual({ kind: 'known', rest: 2160, sessions: 409, total: 2569 })
       // The plan's, whatever the weight
-      expect(morning.protein_g).toBe(130)
-      expect(morning.weighed).toBe(true)
-      expect(morning.notes).toEqual([
+      expect(home.protein_g).toBe(130)
+      expect(home.weighed).toBe(true)
+      expect(home.notes).toEqual([
         { ...note, where: null },
         { ...lastNote, where: null },
       ])
@@ -222,8 +224,7 @@ layer(TestLayer, { excludeTestServices: true })('Stats, the morning', (it) => {
       yield* Ingest.use((ingest) => ingest.run())
       const where = Effect.map(
         Stats.use((stats) => stats.dashboard),
-        ({ morning }) =>
-          morning.notes.filter((note) => note.time === pinned.time).map((note) => note.where)
+        ({ day }) => day.notes.filter((note) => note.time === pinned.time).map((note) => note.where)
       )
       expect(yield* where).toEqual(['vastus_lateralis_r'])
       yield* put('anatomy/structures.json', anatomyCatalog)
@@ -237,7 +238,7 @@ layer(TestLayer, { excludeTestServices: true })('Stats, the morning', (it) => {
     Effect.gen(function* () {
       const protein = Effect.map(
         Stats.use((stats) => stats.dashboard),
-        ({ morning }) => morning.protein_g
+        ({ day }) => day.protein_g
       )
       yield* put('nutrition/plan.json', { ...DEFAULT_PLAN, protein_g: 140 })
       expect(yield* protein).toBe(140)

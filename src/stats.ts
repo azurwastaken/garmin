@@ -1,4 +1,4 @@
-import { between, desc, sql, type SQL } from 'drizzle-orm'
+import { and, between, desc, isNotNull, sql, type SQL } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { type ActivityTrackPoint, activityTrack } from './activity-track.ts'
@@ -16,6 +16,9 @@ import {
 import { Database, type DatabaseError } from './db.ts'
 import { namesOf } from './journal/history.ts'
 import type { MealRow } from './meals/meal.ts'
+import { PAIN_DAYS } from './morning/decision.ts'
+import { AHEAD_DAYS, type Morning, morningOf, type PlannedRow } from './morning/morning.ts'
+import { Statuses } from './morning/statuses.ts'
 import { mean, present, round } from './numbers.ts'
 import { dayType } from './nutrition/day-type.ts'
 import { Nutrition, sessionsOn, z4Floor } from './nutrition/nutrition.ts'
@@ -32,8 +35,8 @@ import {
   startedBy,
   supplementsSince,
 } from './sleep-insights.ts'
-import { Strength, type StrengthToday } from './strength/strength.ts'
-import { type Burn, plannedBurn, type Reading, verdict, type Verdict } from './today.ts'
+import { Strength } from './strength/strength.ts'
+import { type Burn, plannedBurn, type Reading } from './today.ts'
 import { decoupling, kmSplits, type SamplePoint, type Split } from './tools.ts'
 
 // The web pages' numbers (routes/): plain JSON, computed in SQLite
@@ -108,9 +111,9 @@ export interface NoteLine {
   readonly where: string | null
 }
 
-// The morning: the verdict on the night, the day's plan and energy, the journal
-export interface Morning {
-  readonly verdict: Verdict
+// The rest of the home page's day: its energy and the journal (the morning is morning.ts's)
+export interface HomeDay {
+  // Today's calendar, each workout priced
   readonly planned: ReadonlyArray<PlannedToday>
   // The mean total burn of the 28 days before today without an activity, plus the planned sessions
   readonly burn: Burn
@@ -120,13 +123,13 @@ export interface Morning {
   readonly weighed: boolean
   // The last 14 days', newest first
   readonly notes: ReadonlyArray<NoteLine>
-  // Today's strength session: the calendar's, else the Renfo page's proposal; null without one
-  readonly strength: StrengthToday | null
 }
 
 export interface Dashboard {
   readonly today: string
+  // The same answer as the MCP's morning_check
   readonly morning: Morning
+  readonly day: HomeDay
   readonly totals: Totals
   readonly last7: Period
   readonly previous7: Period
@@ -440,6 +443,8 @@ export class Stats extends Context.Service<
   Stats,
   {
     readonly dashboard: Effect.Effect<Dashboard, DatabaseError>
+    // The home page's « Ce matin » and the MCP's morning_check
+    readonly morning: (day: string) => Effect.Effect<Morning, DatabaseError>
     readonly runs: (span: RunsSpan) => Effect.Effect<RunsView, DatabaseError>
     readonly activities: (sport: string | null) => Effect.Effect<ActivitiesView, DatabaseError>
     readonly activity: (id: number) => Effect.Effect<ActivityView | null, DatabaseError>
@@ -455,6 +460,7 @@ export class Stats extends Context.Service<
       const anatomy = yield* Anatomy
       const nutrition = yield* Nutrition
       const strength = yield* Strength
+      const statuses = yield* Statuses
       const all = <A extends object>(query: SQL) => use((db) => db.all<A>(query))
 
       const period = (from: string, to: string) =>
@@ -468,10 +474,7 @@ export class Stats extends Context.Service<
           (rows) => rows[0] ?? { activities: 0, distance_km: 0, moving_h: 0, training_load: 0 }
         )
 
-      const morningOf = Effect.fnUntraced(function* (today: string) {
-        const readings = yield* all<Reading>(sql`
-          SELECT day, hrv, resting_hr, recovery_time_h FROM daily
-          WHERE day BETWEEN ${addDays(today, -28)} AND ${today}`)
+      const homeDayOf = Effect.fnUntraced(function* (today: string) {
         const planned = yield* all<PlannedToday>(sql`
           SELECT p.id, p.name, p.sport, p.steps, p.estimated_duration_s / 60.0 AS minutes,
             (SELECT p.estimated_duration_s * sum(calories) * 1.0 / sum(${sql.raw(TIME)})
@@ -516,18 +519,65 @@ export class Stats extends Context.Service<
           )
         )
         return {
-          verdict: verdict(today, readings),
           planned,
           burn: plannedBurn(energy?.rest_kcal ?? null, planned),
           protein_g: protein,
           weighed: energy?.weighed === 1,
           notes,
-          strength: yield* strength.today.pipe(
-            Effect.catchTag('StrengthError', (error) =>
-              Effect.as(Effect.logWarning('the strength programme cannot be read', error), null)
+        } satisfies HomeDay
+      })
+
+      const morning = Effect.fn('Stats.morning')(function* (day: string) {
+        const readings = yield* all<Reading>(sql`
+          SELECT day, hrv, resting_hr, recovery_time_h FROM daily
+          WHERE day BETWEEN ${addDays(day, -28)} AND ${day}`)
+        const [night] = yield* all<{ sleep_s: number | null; sleep_score: number | null }>(sql`
+          SELECT sleep_s, sleep_score FROM daily WHERE day = ${day}`)
+        const planned = yield* all<PlannedRow>(sql`
+          SELECT id, day, name, description, sport, steps, estimated_duration_s / 60.0 AS minutes,
+            estimated_distance_m / 1000.0 AS km
+          FROM planned_workouts WHERE day BETWEEN ${day} AND ${addDays(day, AHEAD_DAYS)}
+          ORDER BY day, id`)
+        const pinned = yield* use((db) =>
+          db
+            .select({
+              time: journal.time,
+              day: journal.day,
+              text: journal.text,
+              body: journal.body,
+            })
+            .from(journal)
+            .where(
+              and(isNotNull(journal.body), between(journal.day, addDays(day, 1 - PAIN_DAYS), day))
             )
-          ),
-        } satisfies Morning
+            .orderBy(journal.day, journal.time)
+            .all()
+        )
+        // The WHERE keeps no null body; the type does not know it
+        const painNotes = pinned.flatMap(({ body, ...note }) =>
+          body === null ? [] : [{ ...note, body }]
+        )
+        const withDatabase = Effect.provideService(Database, database)
+        return morningOf({
+          day,
+          readings,
+          night: night ?? null,
+          sleepPlan: (yield* insightsOn(day, INSIGHT_MIN_DAYS)).plan,
+          painNotes,
+          catalog: painNotes.length > 0 ? yield* readableCatalog(anatomy) : null,
+          statuses: yield* statuses.list,
+          planned,
+          done: (yield* sessionsOn(day).pipe(withDatabase)).done,
+          z4FloorBpm: yield* z4Floor.pipe(withDatabase),
+          // The home page stays up when the programme's file is broken: /renfo says why
+          strength: yield* strength
+            .today(day)
+            .pipe(
+              Effect.catchTag('StrengthError', (error) =>
+                Effect.as(Effect.logWarning('the strength programme cannot be read', error), null)
+              )
+            ),
+        })
       })
 
       const dashboard = Effect.gen(function* () {
@@ -584,7 +634,8 @@ export class Stats extends Context.Service<
           FROM activities ORDER BY start_local DESC LIMIT 12`)
         return {
           today,
-          morning: yield* morningOf(today),
+          morning: yield* morning(today),
+          day: yield* homeDayOf(today),
           totals: totals ?? { activities: 0, first_day: null, days: 0, distance_km: 0 },
           last7,
           previous7,
@@ -875,7 +926,7 @@ export class Stats extends Context.Service<
         } satisfies ActivitiesView
       })
 
-      return Stats.of({ dashboard, runs, activities, activity, sleep, sleepInsights })
+      return Stats.of({ dashboard, morning, runs, activities, activity, sleep, sleepInsights })
     })
   )
 }

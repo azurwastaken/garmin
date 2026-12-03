@@ -28,6 +28,7 @@ import {
   weeklyCounts,
 } from './history.ts'
 import { HOME_EQUIPMENT_NOTE, HOME_SESSIONS, type HomeExercise, homeSession } from './home.ts'
+import type { StrengthMove } from './lighter.ts'
 import { adviseLoad, type DoneExercise, type LoadAdvice, setsSummary, STEP_KG } from './loads.ts'
 import {
   doneOf,
@@ -286,11 +287,25 @@ export interface StrengthToday {
   readonly title: string
   readonly exercises: ReadonlyArray<string>
   readonly flags: number
+  // The exercises as prescribed that day, for the morning's lighter version (lighter.ts)
+  readonly moves: ReadonlyArray<StrengthMove>
   // The programme's session (A, B…), for the player; null for a calendar entry that is none
   readonly session: string | null
   // Where it is best done; null without a session
   readonly place: Place | null
 }
+
+const movesOf = (
+  exercises: ReadonlyArray<Prescribed>,
+  flags: ReadonlyArray<PainFlag>
+): Array<StrengthMove> =>
+  exercises.map((exercise) => ({
+    name: exercise.name,
+    sets: exercise.sets,
+    tempo: exercise.tempo,
+    regression: exercise.regression,
+    flagged: flags.some((flag) => flag.exercise_id === exercise.id),
+  }))
 
 // The day whose phase the page shows: today, or in a recovery week the next phase's first day
 export const shownDayOf = (program: StrengthProgram, today: string) =>
@@ -602,7 +617,10 @@ export class Strength extends Context.Service<
       weeks: number
     ) => Effect.Effect<StrengthHistory, StrengthError | DatabaseError>
     readonly view: (variant: Variant) => Effect.Effect<StrengthView, StrengthError | DatabaseError>
-    readonly today: Effect.Effect<StrengthToday | null, StrengthError | DatabaseError>
+    // The home page's strength session on `day` (today; the MCP's morning_check may ask another)
+    readonly today: (
+      day: string
+    ) => Effect.Effect<StrengthToday | null, StrengthError | DatabaseError>
     // Every exercise the app runs, with how it is shown done
     readonly library: Effect.Effect<ReadonlyArray<LibraryEntry>, StrengthError>
     // A session for the player: the programme's (A, B… as the phase asks it that day, or the next
@@ -981,8 +999,7 @@ export class Strength extends Context.Service<
         } satisfies StrengthView
       })
 
-      const today = Effect.gen(function* () {
-        const day = yield* parisToday
+      const today = Effect.fn('Strength.today')(function* (day: string) {
         const [planned] = (yield* calendarFrom(day)).filter((entry) => entry.day === day)
         const current = (yield* program).program
         const pains = yield* recentPains(day, current.pain_rule.days)
@@ -999,14 +1016,14 @@ export class Strength extends Context.Service<
         if (planned !== undefined) {
           const plan =
             planned.session === null ? null : sessionPlan(current, planned.session, day, 'gym')
+          const flags =
+            plan === null ? [] : painFlags(plan.exercises, pains, current.pain_rule.threshold)
           return {
             from: 'calendar',
             title: planned.name,
             exercises: plan?.exercises.map((exercise) => exercise.name) ?? [],
-            flags:
-              plan === null
-                ? 0
-                : painFlags(plan.exercises, pains, current.pain_rule.threshold).length,
+            flags: flags.length,
+            moves: movesOf(plan?.exercises ?? [], flags),
             session: plan === null ? null : planned.session,
             place: plan === null ? null : where(planned.session),
           } satisfies StrengthToday
@@ -1026,6 +1043,7 @@ export class Strength extends Context.Service<
               title: proposed.workout.name,
               exercises: proposed.plan.exercises.map((exercise) => exercise.name),
               flags: proposed.pain.length,
+              moves: movesOf(proposed.plan.exercises, proposed.pain),
               session: proposed.session,
               place: where(proposed.session),
             } satisfies StrengthToday)

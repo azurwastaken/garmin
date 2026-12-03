@@ -184,10 +184,11 @@ const doneType = (done: ReadonlyArray<DoneSession>): Classified => {
   return { type: 'easy', from: 'done', reason: 'séance sans intensité' }
 }
 
-const plannedType = (
+// The planned sessions' type together (the morning reads each session's alone): never rest
+export const plannedType = (
   planned: ReadonlyArray<PlannedSession>,
   z4FloorBpm: number | null
-): Classified => {
+): Classified & { readonly type: Exclude<DayType, 'rest'> } => {
   const long = longRuns(planned)
   if (long !== null) return { type: 'long', from: 'planned', reason: `${long} prévus` }
   const marker = planned
@@ -199,10 +200,10 @@ const plannedType = (
 
 // The planned sessions still to come: those no done session of their sport family (every run one
 // family) has replaced; a session of unknown sport is replaced by any done session
-const stillPlanned = (
+export const stillPlanned = <P extends PlannedSession>(
   done: ReadonlyArray<DoneSession>,
-  planned: ReadonlyArray<PlannedSession>
-): Array<PlannedSession> => {
+  planned: ReadonlyArray<P>
+): Array<P> => {
   const family = (sport: string) => (isRun(sport) ? 'running' : sport)
   const doneFamilies = new Set(done.map((session) => family(session.sport)))
   return planned.filter((session) =>
