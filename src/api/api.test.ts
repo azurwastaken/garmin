@@ -314,6 +314,17 @@ describe('the MCP', () => {
       isError: true,
       data: { code: 'BAD_REQUEST', message: expect.stringMatching(/not authorized/u) },
     })
+    // A window out of range: read at its bound, and said; a page out of range: refused
+    expect(await call('daily_readiness', { days: 365 })).toMatchObject({
+      isError: false,
+      data: { days: [], note: 'days: 365 is out of range, 90 read instead.' },
+    })
+    expect((await call('daily_readiness', {})).data).not.toHaveProperty('note')
+    expect(await call('weekly_load', { weeks: 0 })).toMatchObject({
+      data: { note: 'weeks: 0 is out of range, 1 read instead.' },
+    })
+    expect(await call('list_activities', { limit: 501 })).toMatchObject({ isError: true })
+    expect(await call('list_activities', { offset: -1 })).toMatchObject({ isError: true })
     expect(await call('list_activities', { limit: 'ten' })).toMatchObject({
       isError: true,
       data: { code: 'BAD_REQUEST', message: 'Input validation failed' },
@@ -775,6 +786,12 @@ describe('the nutrition tools', () => {
       'today',
       'trend',
     ])
+    // Another day: as of that day
+    expect(await call('nutrition_today', { day: addDays(today, 1) })).toMatchObject({
+      isError: false,
+      data: { today: addDays(today, 1), day: { type: 'rest' } },
+    })
+    expect(await call('nutrition_today', { day: 'demain' })).toMatchObject({ isError: true })
     // No weigh-in, no supplement file: said, not guessed; a rest day's meal ideas
     expect(data).toMatchObject({
       ideas: { kind: 'day', meals: [{ slot: 'breakfast' }, {}, {}, { slot: 'dinner' }] },
@@ -874,6 +891,15 @@ describe('the caffeine tools', () => {
       bedtime: { clock: '23:30' },
       cutoff: { clock: '13:52' },
       rule_cutoff: { clock: '14:42' },
+    })
+    // Yesterday's: none of today's intakes, today's left in the body now all the same
+    expect(await call('caffeine_today', { day: addDays(today, -1) })).toMatchObject({
+      isError: false,
+      data: { today: addDays(today, -1), total_mg: 0, intakes: [] },
+    })
+    // Tomorrow's: today's intake decayed by its bedtime
+    expect(await call('caffeine_today', { day: addDays(today, 1) })).toMatchObject({
+      data: { today: addDays(today, 1), total_mg: 0, bedtime_mg: 0 },
     })
     expect(await call('log_caffeine', { kind: 'custom' })).toMatchObject({
       isError: true,

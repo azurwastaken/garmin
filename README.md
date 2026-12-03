@@ -131,9 +131,10 @@ or a plan, and where a morning or a weekly review starts. Each tool's descriptio
 
 - `guide`: the long reference texts, one topic per call: the data model and SQL tips, sleep,
   nutrition, supplements, strength, races, caffeine, pains, workouts, the sync.
-- `list_activities`, `get_activity` (laps, zones, km splits; the route's polyline if asked),
-  `compare_runs`.
-- `daily_readiness`, with 28-day baselines.
+- `list_activities` (a page at a time: `limit`, `offset`), `get_activity` (laps, zones, km
+  splits; the route's polyline if asked), `compare_runs`.
+- `daily_readiness`, with 28-day baselines (90 days at most: a longer window is read at 90, and
+  the answer says so).
 - `sleep_insights`: what your own nights say, over 30, 90 (default) or 365 nights or all of
   them. Recovery (score, HRV, resting HR, body battery, readiness) by the time you fell asleep
   and by how long you slept, with n and a 95 % interval, nothing under 5 nights. The window it
@@ -180,7 +181,7 @@ or a plan, and where a morning or a weekly review starts. Each tool's descriptio
   (double long 150, espresso 63, filtre 95, thé noir 47…) or given. The Café card on the home page
   logs the usual ones in one tap, and the last tap can be undone.
 - `delete_caffeine`: one intake logged by mistake, by its time: its file, then its row.
-- `caffeine_today`: the day's total against EFSA 2015's limits (400 mg a day, 200 mg at once), the
+- `caffeine_today`: today's, or another day's, total against EFSA 2015's limits (400 mg a day, 200 mg at once), the
   caffeine in the body now and at bedtime (an estimate: a 5 h half-life), and the cut-off for the
   last coffee (a 95 mg coffee down to 25 mg by bedtime), beside the 8.8 h rule of Gardiner et al.
   (2023). Bedtime is tonight's from `sleep_insights`, 23:30 while the nights are too few; it says
@@ -216,9 +217,10 @@ or a plan, and where a morning or a weekly review starts. Each tool's descriptio
   easy, quality, long), carbs per hour during a long run, protein a day, the weekly loss aimed for
   and when to call it stalled, the target weight, the phases (deficit, maintenance). Without the
   file, the plan of 2026-11-16.
-- `nutrition_today`: the day's type (from what was done, else planned) and its target, the phase,
-  and the weight trend: the slope of the 7-day mean over the last 28 days of the phase, and on
-  track, too fast, slow, stalled or not enough weigh-ins. Then today's supplements by moment and
+- `nutrition_today`: today's, or another day's (`day`: tomorrow's long run), type (from what was
+  done, else planned) and its target, the phase, and the weight trend: the slope of the 7-day
+  mean over the last 28 days of the phase, and on track, too fast, slow, stalled or not enough
+  weigh-ins. Then the day's supplements by moment and
   each nutrient's daily average against its EFSA upper limit; the peak weight (the last 14 days'
   lean mass at 10–13 % body fat, and the range under the scale's ±5 points of error) and the
   plan's target, each with its gap and dates at the plan's pace; the levers, ranked, each with

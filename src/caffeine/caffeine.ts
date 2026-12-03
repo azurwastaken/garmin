@@ -103,6 +103,8 @@ export class Caffeine extends Context.Service<
     // The intake removed
     readonly remove: (time: Instant) => Effect.Effect<CaffeineIntake, CaffeineNotFound>
     readonly today: Effect.Effect<CaffeineToday, DatabaseError>
+    // A day's (Paris): its intakes, its bedtime at tonight's clock, the night ending that morning
+    readonly day: (day: string) => Effect.Effect<CaffeineToday, DatabaseError>
     readonly page: Effect.Effect<CaffeinePage, DatabaseError>
     readonly sleep: Effect.Effect<CaffeineSleep, DatabaseError>
   }
@@ -192,8 +194,7 @@ export class Caffeine extends Context.Service<
         bedtimeFrom(insights.plan)
       )
 
-      const today = Effect.gen(function* () {
-        const day = yield* parisToday
+      const dayView = Effect.fn('Caffeine.day')(function* (day: string) {
         const bed = yield* bedtime
         return todayView({
           today: day,
@@ -204,6 +205,8 @@ export class Caffeine extends Context.Service<
           night_s: yield* lastNight(day),
         })
       })
+
+      const today = Effect.flatMap(parisToday, dayView)
 
       const sleep = Effect.gen(function* () {
         const rows = yield* use((db) => db.select().from(caffeine).orderBy(caffeine.time).all())
@@ -252,7 +255,7 @@ export class Caffeine extends Context.Service<
         } satisfies CaffeinePage
       })
 
-      return Caffeine.of({ log, remove, today, page, sleep })
+      return Caffeine.of({ log, remove, today, day: dayView, page, sleep })
     })
   )
 }

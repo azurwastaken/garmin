@@ -114,6 +114,13 @@ layer(TestLayer, { excludeTestServices: true })('Ingest', (it) => {
 
       const rebuilt = yield* run({ rebuild: true })
       expect(rebuilt).toMatchObject({ files: 5, activities: 2, days: 1 })
+      // A page at a time, newest first
+      const ids = (page: { limit: number; offset?: number }) =>
+        Effect.map(tools.listActivities(page), (list) => list.map((row) => row['id']))
+      const both = yield* ids({ limit: 2 })
+      expect(both).toHaveLength(2)
+      expect(yield* ids({ limit: 1, offset: 1 })).toEqual([both[1]])
+      expect(yield* ids({ limit: 1, offset: 2 })).toEqual([])
     })
   )
 

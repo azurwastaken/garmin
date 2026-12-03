@@ -27,7 +27,7 @@ import { MAX_ROWS, Reader } from '../reader.ts'
 import { Stats } from '../stats.ts'
 import { StrengthProgramJson } from '../strength/program.ts'
 import { proposalOf, Strength, StrengthError } from '../strength/strength.ts'
-import { Tools } from '../tools.ts'
+import { LOAD_MAX_WEEKS, READINESS_MAX_DAYS, Tools } from '../tools.ts'
 import { withingsStatus, WithingsSync } from '../withings/sync.ts'
 
 import { Day, standard, tool } from './base.ts'
@@ -66,7 +66,7 @@ const listActivities = tool({
   name: 'list_activities',
   title: 'List activities',
   description:
-    'List activities, newest first: day, sport, name, distance, moving time, pace, HR, ascent, cadence, training load, training effect, minutes per HR zone, workout name.',
+    'List activities, newest first: day, sport, name, distance, moving time, pace, HR, ascent, cadence, training load, training effect, minutes per HR zone, workout name. from, to and sport filter them; limit (default 30, at most 500) and offset page through them.',
   method: 'GET',
   path: '/activities',
   tags: ['activities'],
@@ -83,7 +83,16 @@ const listActivities = tool({
             description: 'Part of the sport key, e.g. running, cycling, climbing',
           })
         ),
-        limit: opt(Schema.Int.annotate({ description: 'Default 30, at most 500' })),
+        limit: opt(
+          Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 })).annotate({
+            description: 'Default 30, at most 500',
+          })
+        ),
+        offset: opt(
+          Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+            description: 'Activities to skip first, default 0: the next page is offset + limit',
+          })
+        ),
       })
     )
   )
@@ -157,7 +166,11 @@ const dailyReadiness = tool({
     standard(
       Schema.Struct({
         day: opt(Day.annotate({ description: 'YYYY-MM-DD, default today (Paris)' })),
-        days: opt(Schema.Int.annotate({ description: 'Days in the window, default 7' })),
+        days: opt(
+          Schema.Int.annotate({
+            description: `Days in the window, default 7; read at most ${READINESS_MAX_DAYS} (note says so)`,
+          })
+        ),
       })
     )
   )
@@ -203,7 +216,11 @@ const weeklyLoad = tool({
   .input(
     standard(
       Schema.Struct({
-        weeks: opt(Schema.Int.annotate({ description: 'Default 12' })),
+        weeks: opt(
+          Schema.Int.annotate({
+            description: `Default 12; read at most ${LOAD_MAX_WEEKS} (note says so)`,
+          })
+        ),
         sport: opt(
           Schema.String.annotate({ description: 'Part of the sport key; every sport by default' })
         ),
@@ -572,13 +589,25 @@ const logCaffeine = tool({
 const caffeineToday = tool({
   name: 'caffeine_today',
   title: "Today's caffeine",
-  description: `Today's caffeine (Paris): intakes, total_mg and over_day_limit, strong (over ${DOSE_LIMIT_MG} mg at once), now_mg (left in the body now), bedtime, bedtime_source and bedtime_mg (left at bedtime), cutoff (the latest standard coffee) and cutoff_passed, rule_cutoff, short_night (last night against ${SHORT_NIGHT_H} h, with a warning). Estimates from a ${HALF_LIFE_H} h half-life, not measurements; the model and its sources: guide caffeine.`,
+  description: `A day's caffeine (Paris; day, default today): intakes, total_mg and over_day_limit, strong (over ${DOSE_LIMIT_MG} mg at once), now_mg (left in the body now), bedtime, bedtime_source and bedtime_mg (left at bedtime), cutoff (the latest standard coffee) and cutoff_passed, rule_cutoff, short_night (last night against ${SHORT_NIGHT_H} h, with a warning). Estimates from a ${HALF_LIFE_H} h half-life, not measurements; the model and its sources: guide caffeine.`,
   method: 'GET',
   path: '/caffeine/today',
   tags: ['caffeine'],
   readOnly: true,
   openWorld: false,
-}).handler(({ context }) => context.run(Caffeine.use((caffeine) => caffeine.today)))
+})
+  .input(
+    standard(
+      Schema.Struct({
+        day: opt(Day.annotate({ description: 'YYYY-MM-DD in Paris, default today' })),
+      })
+    )
+  )
+  .handler(({ input: { day }, context }) =>
+    context.run(
+      Caffeine.use((caffeine) => (day === undefined ? caffeine.today : caffeine.day(day)))
+    )
+  )
 
 const deleteCaffeine = tool({
   name: 'delete_caffeine',
@@ -838,20 +867,28 @@ const nutritionToday = tool({
   name: 'nutrition_today',
   title: "Today's nutrition target, weight trend, supplements and peak weight",
   description:
-    "What the nutrition plan says today (Paris): day (its type: rest, easy, quality or long, and why), target (kcal, protein, run carbs per hour), phase, trend (kg_per_week, its weigh-ins) and status (on-track, too-fast, slow, stalled, too-few, maintenance, no-phase), latest weigh-in; supplements (the day's intakes, schedules, nutrient totals against upper limits); peak (lean mass, peak weight at 10-13 % fat, dates at the plan's pace); levers (ranked, with kcal effects); ideas (a day of meals for the target). What each means: guide nutrition.",
+    "What the nutrition plan says on a day (Paris; day, default today, e.g. tomorrow's long run): day (its type: rest, easy, quality or long, and why), target (kcal, protein, run carbs per hour), phase, trend (kg_per_week, its weigh-ins) and status (on-track, too-fast, slow, stalled, too-few, maintenance, no-phase), latest weigh-in; supplements (the day's intakes, schedules, nutrient totals against upper limits); peak (lean mass, peak weight at 10-13 % fat, dates at the plan's pace); levers (ranked, with kcal effects); ideas (a day of meals for the target). What each means: guide nutrition.",
   method: 'GET',
   path: '/nutrition/today',
   tags: ['nutrition'],
   readOnly: true,
   openWorld: false,
-}).handler(({ context }) =>
-  context.run(
-    Effect.map(
-      Nutrition.use((nutrition) => nutrition.view(90)),
-      todayOf
+})
+  .input(
+    standard(
+      Schema.Struct({
+        day: opt(Day.annotate({ description: 'YYYY-MM-DD in Paris, default today' })),
+      })
     )
   )
-)
+  .handler(({ input, context }) =>
+    context.run(
+      Effect.map(
+        Nutrition.use((nutrition) => nutrition.view(90, input.day)),
+        todayOf
+      )
+    )
+  )
 
 // --- The strength programme (the Renfo page): planned, pushed to the watch, tracked
 
@@ -1150,7 +1187,11 @@ const listWorkouts = tool({
     standard(
       Schema.Struct({
         name_contains: opt(Schema.String.annotate({ description: 'Case-insensitive' })),
-        limit: opt(Schema.Int.annotate({ description: 'Default 100, at most 1000' })),
+        limit: opt(
+          Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 })).annotate({
+            description: 'Default 100, at most 1000',
+          })
+        ),
       })
     )
   )
@@ -1173,14 +1214,20 @@ const findExercisesTool = tool({
     standard(
       Schema.Struct({
         query: Schema.String,
-        limit: opt(Schema.Int.annotate({ description: 'Default 25, at most 200' })),
+        limit: opt(
+          Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 })).annotate({
+            description: 'Default 25, at most 200',
+          })
+        ),
       })
     )
   )
   .handler(({ input }) => ({
-    exercises: findExercises(input.query, Math.min(Math.max(input.limit ?? 25, 1), 200)).map(
-      (entry) => ({ name: entry.name, category: entry.category, exercise_name: entry.exercise })
-    ),
+    exercises: findExercises(input.query, input.limit ?? 25).map((entry) => ({
+      name: entry.name,
+      category: entry.category,
+      exercise_name: entry.exercise,
+    })),
   }))
 
 // --- The courses on the watch: routes to follow, from a GPX (these change the real account too)
