@@ -55,6 +55,8 @@ export interface DecisionInput {
   readonly moves: ReadonlyArray<StrengthMove>
   // The 8 days after today, in order (the 8th only says what follows the 7th)
   readonly ahead: ReadonlyArray<AheadDay>
+  // The days at least between two strength sessions (the programme's min_hours_apart, rounded up)
+  readonly strengthDaysApart: number
 }
 
 // The thresholds, each with its source
@@ -240,18 +242,37 @@ const painWhy = (pain: PainInput): string => {
   }
 }
 
-// The first day of the week ahead a session can move to: nothing planned, no illness or injury,
-// and never the day before a quality session or a long run (the strength placement's rule,
-// schedule.ts: hard days stay apart)
-export const nextFreeDay = (ahead: ReadonlyArray<AheadDay>): string | null =>
-  ahead
-    .slice(0, MOVE_WITHIN_DAYS)
-    .find(
-      (candidate, index) =>
-        !candidate.blocked &&
-        candidate.kinds.length === 0 &&
-        !(ahead[index + 1]?.kinds ?? []).some((kind) => hard(kind))
-    )?.day ?? null
+// The first day of the week ahead a session of `kind` can move to: nothing planned (one workout a
+// day), no illness or injury, never the day before a quality session or a long run (the strength
+// placement's rule, schedule.ts: hard days stay apart), a hard session never the day after a hard
+// day either, and strength `strengthDaysApart` days at least from another strength session (the
+// programme's min_hours_apart, as schedule.ts places it). Today counts as neither: what it held
+// rests.
+export const nextFreeDay = (
+  ahead: ReadonlyArray<AheadDay>,
+  kind: SessionKind,
+  strengthDaysApart: number
+): string | null => {
+  const kindsOn = (index: number) => ahead[index]?.kinds ?? []
+  const hardOn = (index: number) => kindsOn(index).some((planned) => hard(planned))
+  const strengthNear = (index: number) =>
+    Array.from({ length: strengthDaysApart - 1 }, (_, offset) => offset + 1).some(
+      (offset) =>
+        kindsOn(index - offset).includes('strength') || kindsOn(index + offset).includes('strength')
+    )
+  return (
+    ahead
+      .slice(0, MOVE_WITHIN_DAYS)
+      .find(
+        (candidate, index) =>
+          !candidate.blocked &&
+          candidate.kinds.length === 0 &&
+          !hardOn(index + 1) &&
+          !(hard(kind) && hardOn(index - 1)) &&
+          !(kind === 'strength' && strengthNear(index))
+      )?.day ?? null
+  )
+}
 
 const dayWord = (today: string, day: string) =>
   day === addDays(today, 1) ? 'demain' : longDay(day)
@@ -280,7 +301,8 @@ const sessionText = (
   session: SessionInput,
   rule: RuleId,
   action: Action,
-  pains: ReadonlyArray<PainInput>
+  pains: ReadonlyArray<PainInput>,
+  ahead: ReadonlyArray<AheadDay>
 ): { readonly text: string; readonly move_to: string | null } => {
   // A run done with a pain stops past PAIN_CAP/10
   const cue = isRun(session.sport) && pains.length > 0 ? `, ${STOP_CUE}` : ''
@@ -296,7 +318,7 @@ const sessionText = (
       if (rule === 'ill' && input.status?.to === undefined) {
         return { text: 'Repos, décale-la une fois guéri', move_to: null }
       }
-      const to = nextFreeDay(input.ahead)
+      const to = nextFreeDay(ahead, session.kind, input.strengthDaysApart)
       return to === null
         ? { text: 'Repos : pas de jour libre sûr cette semaine, saute-la', move_to: null }
         : { text: `Repos, décale à ${dayWord(input.day, to)}`, move_to: to }
@@ -405,6 +427,8 @@ const freeDayText = (input: DecisionInput, pain: PainLevel): string => {
 
 export const decide = (input: DecisionInput): Decision => {
   const { pains, level } = painOf(input.pains)
+  // The week as the moves fill it: a second session moved never lands on the first's day
+  let ahead = input.ahead
   const decided = input.sessions.map((session) => {
     const situation: Situation = {
       kind: session.kind,
@@ -415,13 +439,22 @@ export const decide = (input: DecisionInput): Decision => {
       painful: pains.length > 0,
     }
     const rule = RULES.find((candidate) => candidate.when(situation)) ?? PLAN
+    const said = sessionText(input, session, rule.id, rule.action, pains, ahead)
+    const to = said.move_to
+    // nextFreeDay picked it from the week: a free day, now this session's
+    if (to !== null) {
+      ahead = ahead.with(
+        ahead.findIndex((day) => day.day === to),
+        { day: to, kinds: [session.kind], blocked: false }
+      )
+    }
     return {
       session: {
         name: session.name,
         kind: session.kind,
         action: rule.action,
         rule: rule.id,
-        ...sessionText(input, session, rule.id, rule.action, pains),
+        ...said,
         lighter:
           rule.action === 'lighten' && input.moves.length > 0 ? lighterSession(input.moves) : null,
       } satisfies SessionDecision,

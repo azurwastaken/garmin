@@ -15,6 +15,7 @@ import type { DayType } from '../nutrition/plan.ts'
 import type { Plan } from '../sleep-insights.ts'
 import type { StrengthMove } from '../strength/lighter.ts'
 import { loadsPainfulRegion, type PainfulRegion } from '../strength/pain.ts'
+import { daysApart, DEFAULT_PROGRAM } from '../strength/program.ts'
 import type { StrengthToday } from '../strength/strength.ts'
 import { type Reading, verdict, type Verdict } from '../today.ts'
 
@@ -295,6 +296,8 @@ export const morningOf = (inputs: MorningInputs): Morning => {
       done: inputs.done.length,
       moves: sparedMoves(inputs.strength, pains, inputs.catalog),
       ahead,
+      // The default programme's while the programme cannot be read
+      strengthDaysApart: inputs.strength?.min_days_apart ?? daysApart(DEFAULT_PROGRAM),
     }),
   }
 }

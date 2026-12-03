@@ -44,6 +44,7 @@ import {
 import { Logbook } from './logbook.ts'
 import { type PainFlag, painFlags, type RecentPain, worstPains, workedStructures } from './pain.ts'
 import {
+  daysApart,
   DEFAULT_PROGRAM,
   nextSession,
   type Phase,
@@ -294,6 +295,8 @@ export interface StrengthToday {
   readonly session: string | null
   // Where it is best done; null without a session
   readonly place: Place | null
+  // The days at least between two strength sessions: the programme's min_hours_apart, rounded up
+  readonly min_days_apart: number
 }
 
 export type TodayMove = StrengthMove & Pick<Prescribed, 'primary' | 'secondary'>
@@ -539,7 +542,7 @@ export const proposeWeek = (input: {
     today: input.today,
     days: input.days,
     target: program.sessions_per_week,
-    minDaysApart: Math.ceil(program.min_hours_apart / 24),
+    minDaysApart: daysApart(program),
   })
   let last: string | null = null
   const sessions = placement.slots.flatMap((slot, index): Array<ProposedSession> => {
@@ -1032,6 +1035,7 @@ export class Strength extends Context.Service<
             moves: movesOf(plan?.exercises ?? [], flags),
             session: plan === null ? null : planned.session,
             place: plan === null ? null : where(planned.session),
+            min_days_apart: daysApart(current),
           } satisfies StrengthToday
         }
         const proposed = (yield* proposal({
@@ -1052,6 +1056,7 @@ export class Strength extends Context.Service<
               moves: movesOf(proposed.plan.exercises, proposed.pain),
               session: proposed.session,
               place: where(proposed.session),
+              min_days_apart: daysApart(current),
             } satisfies StrengthToday)
       })
 

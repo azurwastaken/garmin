@@ -101,6 +101,7 @@ const input = (overrides: Partial<DecisionInput>): DecisionInput => ({
   done: 0,
   moves: MOVES,
   ahead: week(),
+  strengthDaysApart: 2,
   ...overrides,
 })
 
@@ -549,15 +550,28 @@ describe('two sessions in a day', () => {
       decide(input({ light: 'red', sessions: [easy, { ...easy, name: 'Footing 2' }] })).text
     ).toBe('Repos : saute cette séance facile')
   })
+
+  it('moves two sessions to two days: one workout a day', () => {
+    const decision = decide(input({ light: 'red', sessions: [quality, strength] }))
+    expect(decision.sessions.map((session) => session.move_to)).toEqual([
+      addDays(DAY, 1),
+      addDays(DAY, 2),
+    ])
+    expect(decision.text).toBe(
+      'Seuil 3×10 : repos, décale à demain · Renfo B : repos, décale à mercredi 9 décembre'
+    )
+  })
 })
 
 describe('nextFreeDay', () => {
   it('skips a day with a session, a day an illness covers, and the eve of a hard day', () => {
-    expect(nextFreeDay(week())).toBe(addDays(DAY, 1))
-    expect(nextFreeDay(week({ 1: ['strength'] }))).toBe(addDays(DAY, 2))
-    expect(nextFreeDay(week({}, 3))).toBe(addDays(DAY, 4))
+    expect(nextFreeDay(week(), 'quality', 2)).toBe(addDays(DAY, 1))
+    expect(nextFreeDay(week({ 1: ['easy'] }), 'quality', 2)).toBe(addDays(DAY, 2))
+    expect(nextFreeDay(week({}, 3), 'quality', 2)).toBe(addDays(DAY, 4))
     // Wednesday free, but Thursday's long run: Friday after it
-    expect(nextFreeDay(week({ 1: ['easy'], 3: ['long'], 4: ['easy'] }))).toBe(addDays(DAY, 5))
+    expect(nextFreeDay(week({ 1: ['easy'], 3: ['long'], 4: ['easy'] }), 'strength', 2)).toBe(
+      addDays(DAY, 5)
+    )
     // Only within the week: the 8th day says what follows the 7th
     expect(
       nextFreeDay(
@@ -569,8 +583,27 @@ describe('nextFreeDay', () => {
           5: ['easy'],
           6: ['easy'],
           7: ['easy'],
-        })
+        }),
+        'quality',
+        2
       )
     ).toBeNull()
+  })
+
+  it('never puts a hard session the day after a hard day', () => {
+    // Tuesday's long run: Wednesday is its day after, Thursday takes the quality session
+    expect(nextFreeDay(week({ 1: ['long'] }), 'quality', 2)).toBe(addDays(DAY, 3))
+    expect(nextFreeDay(week({ 1: ['quality'] }), 'long', 2)).toBe(addDays(DAY, 3))
+    // Strength the day after a hard day is the programme's own choice (hard days hard)
+    expect(nextFreeDay(week({ 1: ['long'] }), 'strength', 2)).toBe(addDays(DAY, 2))
+  })
+
+  it('keeps strength 48 h from strength, the programme’s spacing', () => {
+    // Wednesday's strength: neither Tuesday nor Thursday, Friday
+    expect(nextFreeDay(week({ 2: ['strength'] }), 'strength', 2)).toBe(addDays(DAY, 4))
+    // 72 h apart: Saturday
+    expect(nextFreeDay(week({ 2: ['strength'] }), 'strength', 3)).toBe(addDays(DAY, 5))
+    // A run is not held to it
+    expect(nextFreeDay(week({ 2: ['strength'] }), 'quality', 2)).toBe(addDays(DAY, 1))
   })
 })

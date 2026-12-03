@@ -112,7 +112,7 @@ The decision, per session still to do, the first rule that matches (rule is its 
 - pain-watch: a back or trunk pain under ${PAIN_STOP}/10, a run: do.
 - plan: do.
 Every run done with a pain carries the stop cue (stop past ${PAIN_CAP}/10). why: the status, the winning rules' lines, then every pain of ${PAIN_CAP}/10 or more whatever rule won. sessions[].lighter: the lightened strength session exercise by exercise (sets kept, swapped with their regression and why), the session player's.
-The next free day: within ${MOVE_WITHIN_DAYS} days, nothing planned, no illness or injury, never the day before a quality or long session. An easy session is skipped, not moved. Nothing planned: rest (an easy outing at most). Sources and thresholds: src/morning/decision.ts.`
+The next free day: within ${MOVE_WITHIN_DAYS} days, nothing planned (one workout a day: two sessions moved get two days), no illness or injury, never the day before a quality or long session; a quality or long session never the day after one either, and strength min_hours_apart (rounded up to days) from another strength session. An easy session is skipped, not moved. Nothing planned: rest (an easy outing at most). Sources and thresholds: src/morning/decision.ts.`
 
 export const PAIN_CODES =
   'kind: vive = sharp, sourde = dull ache, brulure = burning, raideur = stiffness, tiraillement = pulling or tightness, pointe = stabbing point. when: effort = while running, descente = downhill, cote = uphill, repos = at rest, nuit = at night, reveil = on waking, escaliers = on stairs, palpation = when pressed.'

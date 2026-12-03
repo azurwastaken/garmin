@@ -72,6 +72,7 @@ const proposal: StrengthToday = {
   ],
   session: 'B',
   place: null,
+  min_days_apart: 2,
 }
 
 const pain = (
@@ -230,6 +231,20 @@ describe('the morning', () => {
       'nordic_curl',
       'pallof_press',
     ])
+  })
+
+  it('moves a rested strength session clear of the next one, as the programme spaces them', () => {
+    // A red morning; Wednesday's strength in the calendar: neither Tuesday nor Thursday
+    const planned = [row(addDays(DAY, 2), 5, 'Renfo A', { sport: 'strength_training' })]
+    const red = readings({ hrv: 30, resting_hr: 62 })
+    const spaced = morningOf(inputs({ planned, strength: proposal, readings: red }))
+    expect(spaced.decision.sessions).toMatchObject([
+      { rule: 'red', move_to: addDays(DAY, 4), text: 'Repos, décale à vendredi 11 décembre' },
+    ])
+    const wider = morningOf(
+      inputs({ planned, strength: { ...proposal, min_days_apart: 3 }, readings: red })
+    )
+    expect(wider.decision.sessions[0]?.move_to).toBe(addDays(DAY, 5))
   })
 
   it('leaves a session done out of the decision', () => {
