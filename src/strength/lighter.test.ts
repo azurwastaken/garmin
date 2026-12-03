@@ -5,7 +5,8 @@ import { DEFAULT_PROGRAM, sessionPlan } from './program.ts'
 
 const movesOf = (id: string, day: string, flagged: ReadonlyArray<string> = []) =>
   (sessionPlan(DEFAULT_PROGRAM, id, day, 'gym')?.exercises ?? []).map(
-    ({ name, sets, tempo, regression }) => ({
+    ({ id, name, sets, tempo, regression }) => ({
+      id,
       name,
       sets,
       tempo,
@@ -45,8 +46,15 @@ describe('lighterSession', () => {
       ['Soulevé de terre roumain', 'pain'],
     ])
     // 4 sets halved to 2, 3 to 2 (rounded as the taper rounds), never under 1
-    expect(lighter.sets).toContainEqual({ name: 'Fente bulgare', sets: 2 })
-    const single = { name: 'Dead bug', sets: 1, tempo: null, regression: '–', flagged: false }
-    expect(lighterSession([single]).sets).toEqual([{ name: 'Dead bug', sets: 1 }])
+    expect(lighter.sets).toContainEqual(expect.objectContaining({ name: 'Fente bulgare', sets: 2 }))
+    const single = {
+      id: 'dead_bug',
+      name: 'Dead bug',
+      sets: 1,
+      tempo: null,
+      regression: '–',
+      flagged: false,
+    }
+    expect(lighterSession([single]).sets).toEqual([{ id: 'dead_bug', name: 'Dead bug', sets: 1 }])
   })
 })

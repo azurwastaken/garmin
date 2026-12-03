@@ -13,7 +13,7 @@ import type { Prescribed } from './program.ts'
 //   keep the intensity).
 
 // An exercise as today's session prescribes it, and whether the pain rule regresses it today
-export type StrengthMove = Pick<Prescribed, 'name' | 'sets' | 'tempo' | 'regression'> & {
+export type StrengthMove = Pick<Prescribed, 'id' | 'name' | 'sets' | 'tempo' | 'regression'> & {
   readonly flagged: boolean
 }
 
@@ -38,11 +38,19 @@ export const heavyKind = (move: Pick<StrengthMove, 'name' | 'tempo'>): HeavyKind
   return null
 }
 
+// An exercise's sets on a lighter day, one at least
+export const lightSets = (sets: number) => Math.max(1, Math.round(sets * LIGHT_VOLUME))
+
 export interface LighterSession {
   // The sets each kept exercise does, one at least
-  readonly sets: ReadonlyArray<{ readonly name: string; readonly sets: number }>
+  readonly sets: ReadonlyArray<{
+    readonly id: string
+    readonly name: string
+    readonly sets: number
+  }>
   // The exercises done as their regression instead, and why
   readonly swapped: ReadonlyArray<{
+    readonly id: string
     readonly name: string
     readonly regression: string
     readonly why: HeavyKind | 'pain'
@@ -53,13 +61,13 @@ export const lighterSession = (moves: ReadonlyArray<StrengthMove>): LighterSessi
   const why = (move: StrengthMove) => heavyKind(move) ?? (move.flagged ? 'pain' : null)
   return {
     sets: moves.flatMap((move) =>
-      why(move) === null
-        ? [{ name: move.name, sets: Math.max(1, Math.round(move.sets * LIGHT_VOLUME)) }]
-        : []
+      why(move) === null ? [{ id: move.id, name: move.name, sets: lightSets(move.sets) }] : []
     ),
     swapped: moves.flatMap((move) => {
       const reason = why(move)
-      return reason === null ? [] : [{ name: move.name, regression: move.regression, why: reason }]
+      return reason === null
+        ? []
+        : [{ id: move.id, name: move.name, regression: move.regression, why: reason }]
     }),
   }
 }

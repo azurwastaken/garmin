@@ -32,10 +32,28 @@ const strength: SessionInput = {
   minutes: 45,
 }
 
-// Session B in the build phase (program.ts): Nordic curl and pogo hops are the heavy ones
+const SPLIT_SQUAT: StrengthMove = {
+  id: 'bulgarian_split_squat',
+  name: 'Fente bulgare',
+  sets: 3,
+  tempo: '3-0-1',
+  regression: 'Fente statique',
+  flagged: false,
+}
+// Session B in the build phase (program.ts) and a split squat: Nordic curl and pogo hops are the
+// heavy ones
 const MOVES: ReadonlyArray<StrengthMove> = [
-  { name: 'Gainage latéral', sets: 3, tempo: '2-1-2', regression: 'Couché', flagged: false },
   {
+    id: 'side_plank',
+    name: 'Gainage latéral',
+    sets: 3,
+    tempo: '2-1-2',
+    regression: 'Couché',
+    flagged: false,
+  },
+  SPLIT_SQUAT,
+  {
+    id: 'copenhagen_plank',
     name: 'Copenhagen plank (progression)',
     sets: 3,
     tempo: null,
@@ -43,6 +61,7 @@ const MOVES: ReadonlyArray<StrengthMove> = [
     flagged: false,
   },
   {
+    id: 'nordic_curl',
     name: 'Nordic curl excentrique (progression)',
     sets: 3,
     tempo: '5-0-0',
@@ -50,6 +69,7 @@ const MOVES: ReadonlyArray<StrengthMove> = [
     flagged: false,
   },
   {
+    id: 'pogo_hops',
     name: 'Pogo hops (pliométrie, petit volume)',
     sets: 3,
     tempo: null,
@@ -61,6 +81,13 @@ const MOVES: ReadonlyArray<StrengthMove> = [
 const knee = (worst: number, latest = worst): PainInput => ({
   label: 'tendon rotulien, côté droit',
   lower_limb: true,
+  latest,
+  worst,
+})
+
+const lowBack = (worst: number, latest = worst): PainInput => ({
+  label: 'lombaires',
+  lower_limb: false,
   latest,
   worst,
 })
@@ -79,6 +106,11 @@ const input = (overrides: Partial<DecisionInput>): DecisionInput => ({
 
 const LIGHTER =
   'Version allégée : 2 séries, sans Nordic curl excentrique ni Pogo hops (leurs régressions à la place)'
+// The knee in pain: the split squat loads it (morning.ts flags it)
+const KNEE_MOVES = MOVES.with(1, { ...SPLIT_SQUAT, flagged: true })
+const KNEE_LIGHTER =
+  'Version allégée : 2 séries, sans Fente bulgare, Nordic curl excentrique ni Pogo hops (leurs régressions à la place)'
+const CUE = 'arrête si la douleur dépasse 3/10'
 
 describe('the decision table', () => {
   // light × planned kind × pains × status → action, rule, the line
@@ -211,11 +243,23 @@ describe('the decision table', () => {
       "Pas de course aujourd'hui : repos",
     ],
     [
-      'injured, strength',
+      'injured, strength, no pain noted: ask before loading',
       { status: { kind: 'injured', from: DAY }, sessions: [strength] },
       'lighten',
       'injured-strength',
-      LIGHTER,
+      `Demande ce qu'il faut éviter avant de charger, puis v${LIGHTER.slice(1)}`,
+    ],
+    [
+      'injured, strength, the knee in pain: its moves regressed',
+      {
+        status: { kind: 'injured', from: DAY },
+        pains: [knee(6)],
+        sessions: [strength],
+        moves: KNEE_MOVES,
+      },
+      'lighten',
+      'injured-strength',
+      KNEE_LIGHTER,
     ],
     [
       'travel changes nothing',
@@ -229,14 +273,28 @@ describe('the decision table', () => {
       { pains: [knee(4, 2)], sessions: [quality] },
       'swap_easy',
       'pain-cap',
-      "Remplace par 30' facile",
+      `Remplace par 30' facile, ${CUE}`,
     ],
     [
       'green, long, knee 3/10',
       { pains: [knee(3)], sessions: [long] },
       'swap_easy',
       'pain-cap',
-      "Remplace par 30' facile",
+      `Remplace par 30' facile, ${CUE}`,
+    ],
+    [
+      'orange, quality, knee 4/10: held back, the stop cue kept',
+      { light: 'orange', pains: [knee(4)], sessions: [quality] },
+      'swap_easy',
+      'held-hard',
+      `Remplace par 30' facile, ${CUE}`,
+    ],
+    [
+      'no verdict, long, knee 3/10: held back, the stop cue kept',
+      { light: null, pains: [knee(3)], sessions: [long] },
+      'swap_easy',
+      'held-hard',
+      `Remplace par 30' facile, ${CUE}`,
     ],
     [
       'green, easy, knee 3/10',
@@ -257,24 +315,56 @@ describe('the decision table', () => {
       { pains: [knee(6, 2)], sessions: [quality] },
       'swap_easy',
       'pain-cap',
-      "Remplace par 30' facile",
+      `Remplace par 30' facile, ${CUE}`,
     ],
     [
-      'green, quality, a low-back pain does not cap running',
-      {
-        pains: [{ label: 'lombaires', lower_limb: false, latest: 6, worst: 6 }],
-        sessions: [quality],
-      },
-      'do',
-      'plan',
-      'Fais la séance prévue',
+      'green, quality, a low-back pain at 6/10 caps running',
+      { pains: [lowBack(6)], sessions: [quality] },
+      'swap_easy',
+      'pain-cap',
+      `Remplace par 30' facile, ${CUE}`,
     ],
     [
-      'green, strength, knee 6/10: the pain rule regresses it',
-      { pains: [knee(6)], sessions: [strength] },
+      'green, easy, a low-back pain at 5/10',
+      { pains: [lowBack(5, 3)], sessions: [easy] },
       'do',
-      'plan',
-      'Fais la séance prévue',
+      'pain-easy',
+      `Fais la séance prévue en facile, ${CUE}`,
+    ],
+    [
+      'green, quality, a low-back pain at 4/10: done, with the stop cue',
+      { pains: [lowBack(4)], sessions: [quality] },
+      'do',
+      'pain-watch',
+      `Fais la séance prévue, ${CUE}`,
+    ],
+    [
+      'green, strength, knee 6/10: lightened, the moves that load the knee regressed',
+      { pains: [knee(6)], sessions: [strength], moves: KNEE_MOVES },
+      'lighten',
+      'pain-strength',
+      KNEE_LIGHTER,
+    ],
+    [
+      'green, strength, knee 3/10',
+      { pains: [knee(3)], sessions: [strength], moves: KNEE_MOVES },
+      'lighten',
+      'pain-strength',
+      KNEE_LIGHTER,
+    ],
+    [
+      'green, strength, a low-back pain at 5/10',
+      { pains: [lowBack(5)], sessions: [strength] },
+      'lighten',
+      'pain-strength',
+      LIGHTER,
+    ],
+    [
+      'orange, strength, knee 4/10: held back, the knee’s moves regressed too',
+      { light: 'orange', pains: [knee(4)], sessions: [strength], moves: KNEE_MOVES },
+      'lighten',
+      'held-strength',
+      KNEE_LIGHTER,
     ],
     [
       'green, a bike session with a knee pain',
@@ -312,6 +402,99 @@ describe('the decision table', () => {
       'tendon rotulien, côté droit à 4/10 sur 7 jours : course plafonnée en facile',
     ])
     expect(decide(input({ sessions: [quality] })).why).toEqual([])
+  })
+
+  it('shows every pain of 3/10 or more, whatever rule wins', () => {
+    const KNEE = 'tendon rotulien, côté droit à 4/10 sur 7 jours : course plafonnée en facile'
+    const BACK = 'lombaires à 3/10 sur 7 jours : arrête si elle dépasse 3/10'
+    const pains = [knee(4), lowBack(3)]
+    // Held back on an orange morning or before the sync: the light's line, then each pain
+    expect(decide(input({ light: 'orange', pains, sessions: [quality] })).why).toEqual([
+      "jour orange : pas d'intensité (« Seuil 3×10 », séance de qualité)",
+      KNEE,
+      BACK,
+    ])
+    expect(decide(input({ light: null, pains, sessions: [long] })).why).toEqual([
+      "pas de verdict ce matin, prudence : pas d'intensité (« Sortie longue », sortie longue)",
+      KNEE,
+      BACK,
+    ])
+    expect(decide(input({ light: 'red', pains: [knee(6)], sessions: [quality] })).why).toEqual([
+      'jour rouge (HRV et FC au repos hors de leur normale) : repos',
+      'tendon rotulien, côté droit à 6/10 : pas de course au-delà de 5/10',
+    ])
+    expect(
+      decide(input({ status: { kind: 'ill', from: DAY }, pains, sessions: [quality] })).why
+    ).toEqual(["malade depuis le lundi 7 décembre : pas d'entraînement", KNEE, BACK])
+    // Nothing planned, a bike session: the pains still said
+    expect(decide(input({ pains })).why).toEqual([KNEE, BACK])
+    expect(
+      decide(input({ pains: [lowBack(6)], sessions: [{ ...quality, sport: 'cycling' }] })).why
+    ).toEqual(['lombaires à 6/10 sur 7 jours : course plafonnée en facile'])
+  })
+
+  it('names what strength avoids, or asks before loading an injury it cannot place', () => {
+    const injured = { kind: 'injured', from: DAY, to: DAY } as const
+    expect(
+      decide(input({ pains: [knee(6)], sessions: [strength], moves: KNEE_MOVES })).why
+    ).toEqual([
+      'tendon rotulien, côté droit : Fente bulgare en régression',
+      'tendon rotulien, côté droit à 6/10 : pas de course au-delà de 5/10',
+    ])
+    expect(
+      decide(input({ status: injured, pains: [knee(6)], sessions: [strength], moves: KNEE_MOVES }))
+        .why
+    ).toEqual([
+      'blessure déclarée le lundi 7 décembre : pas de course',
+      'tendon rotulien, côté droit : Fente bulgare en régression',
+      'tendon rotulien, côté droit à 6/10 : pas de course au-delà de 5/10',
+    ])
+    expect(decide(input({ status: injured, sessions: [strength] })).why).toEqual([
+      'blessure déclarée le lundi 7 décembre : pas de course',
+      "blessure sans zone notée sur la carte du corps : demande ce qu'il faut éviter avant de charger",
+    ])
+    // A pain no exercise of the session loads; a calendar entry that is not the programme's
+    expect(decide(input({ pains: [lowBack(5)], sessions: [strength] })).why).toEqual([
+      'lombaires : aucun exercice de la séance ne charge la zone',
+      'lombaires à 5/10 sur 7 jours : course plafonnée en facile',
+    ])
+    expect(decide(input({ pains: [lowBack(5)], sessions: [strength], moves: [] })).why).toEqual([
+      'lombaires : évite ce qui charge la zone',
+      'lombaires à 5/10 sur 7 jours : course plafonnée en facile',
+    ])
+  })
+
+  it('gives the lightened session, exercise by exercise, for the player', () => {
+    const [session] = decide(
+      input({ pains: [knee(4)], sessions: [strength], moves: KNEE_MOVES })
+    ).sessions
+    expect(session?.lighter).toEqual({
+      sets: [
+        { id: 'side_plank', name: 'Gainage latéral', sets: 2 },
+        { id: 'copenhagen_plank', name: 'Copenhagen plank (progression)', sets: 2 },
+      ],
+      swapped: [
+        {
+          id: 'bulgarian_split_squat',
+          name: 'Fente bulgare',
+          regression: 'Fente statique',
+          why: 'pain',
+        },
+        {
+          id: 'nordic_curl',
+          name: 'Nordic curl excentrique (progression)',
+          regression: 'Pont',
+          why: 'eccentric',
+        },
+        {
+          id: 'pogo_hops',
+          name: 'Pogo hops (pliométrie, petit volume)',
+          regression: 'Mollets',
+          why: 'plyometric',
+        },
+      ],
+    })
+    expect(decide(input({ sessions: [strength] })).sessions[0]?.lighter).toBeNull()
   })
 
   it('names the day a moved session goes to', () => {
@@ -362,9 +545,9 @@ describe('two sessions in a day', () => {
 
   it('says it once when they agree', () => {
     expect(decide(input({ sessions: [easy, strength] })).text).toBe('Fais les séances prévues')
-    expect(decide(input({ light: 'red', sessions: [quality, strength] })).text).toBe(
-      'Repos, décale à demain'
-    )
+    expect(
+      decide(input({ light: 'red', sessions: [easy, { ...easy, name: 'Footing 2' }] })).text
+    ).toBe('Repos : saute cette séance facile')
   })
 })
 

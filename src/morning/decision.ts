@@ -1,6 +1,6 @@
 import { longDay } from '../components/format.ts'
 import { addDays } from '../days.ts'
-import { lighterSession, type StrengthMove } from '../strength/lighter.ts'
+import { type LighterSession, lighterSession, type StrengthMove } from '../strength/lighter.ts'
 import type { Light } from '../today.ts'
 
 import type { StatusKind, StatusPeriod } from './status.ts'
@@ -58,12 +58,15 @@ export interface DecisionInput {
 }
 
 // The thresholds, each with its source
-// A pain this high or more on a lower limb, the worst of the last PAIN_DAYS, caps running at easy:
-// the strength programme's pain rule (program.ts, stricter than the pain-monitoring model's 5/10,
-// Silbernagel et al. 2007, Am J Sports Med 35(6):897-906)
+// A pain this high or more, the worst of the last PAIN_DAYS, lightens strength (its exercises that
+// load the painful region done as their regression), caps running at easy on a lower limb, and asks
+// any run to stop past it: the strength programme's pain rule (program.ts, stricter than the
+// pain-monitoring model's 5/10, Silbernagel et al. 2007, Am J Sports Med 35(6):897-906)
 export const PAIN_CAP = 3
 // A lower-limb pain this high on its latest report stops running: the pain-monitoring model's
-// ceiling (Silbernagel et al. 2007): above 5/10, the load is too much for the tissue
+// ceiling (Silbernagel et al. 2007): above 5/10, the load is too much for the tissue. A back or
+// trunk pain this high, the worst of the days, caps running at easy: running jars the spine at
+// each stride, but the legs still carry it
 export const PAIN_STOP = 5
 // Over these days, ending today: a pain's worst and latest
 export const PAIN_DAYS = 7
@@ -84,7 +87,8 @@ export const LOWER_LIMB_REGIONS: ReadonlySet<string> = new Set([
   'foot',
 ])
 
-type PainLevel = 'none' | 'cap' | 'stop'
+// What the pains allow a run: as planned with the stop cue, easy at most, none
+type PainLevel = 'none' | 'watch' | 'cap' | 'stop'
 
 // One session in its morning
 interface Situation {
@@ -94,6 +98,8 @@ interface Situation {
   readonly light: Light | null
   readonly status: StatusKind | null
   readonly pain: PainLevel
+  // A pain of PAIN_CAP/10 or more anywhere: strength spares its region
+  readonly painful: boolean
 }
 
 const hard = (kind: SessionKind) => kind === 'quality' || kind === 'long'
@@ -107,8 +113,10 @@ export const RULE_IDS = [
   'injured-strength',
   'held-hard',
   'held-strength',
+  'pain-strength',
   'pain-cap',
   'pain-easy',
+  'pain-watch',
   'plan',
 ] as const
 export type RuleId = (typeof RULE_IDS)[number]
@@ -122,9 +130,10 @@ export type RuleId = (typeof RULE_IDS)[number]
 //   falls below its normal (Kiviniemi et al. 2007, Eur J Appl Physiol 101(6):743-751; Vesterinen
 //   et al. 2016, Med Sci Sports Exerc 48(7):1347-1354). Two signs rest; one keeps the volume and
 //   drops the intensity; no verdict counts as one sign.
-// - injured: a declared injury stops running until a physio says otherwise.
-// - pain: PAIN_STOP and PAIN_CAP above. An easy run with a pain is done, watched.
-// - strength held back: lighter.ts.
+// - injured: a declared injury stops running until a physio says otherwise; strength spares the
+//   injured region when a pain places it, else waits for the athlete to say what to avoid.
+// - pain: PAIN_STOP and PAIN_CAP above. A run done with a pain stops past PAIN_CAP/10.
+// - strength held back or in pain: lighter.ts.
 interface Rule {
   readonly id: RuleId
   readonly when: (session: Situation) => boolean
@@ -148,8 +157,10 @@ export const RULES: ReadonlyArray<Rule> = [
     when: (s) => heldBack(s.light) && s.kind === 'strength',
     action: 'lighten',
   },
-  { id: 'pain-cap', when: (s) => s.pain !== 'none' && s.run && hard(s.kind), action: 'swap_easy' },
-  { id: 'pain-easy', when: (s) => s.pain !== 'none' && s.run, action: 'do' },
+  { id: 'pain-strength', when: (s) => s.painful && s.kind === 'strength', action: 'lighten' },
+  { id: 'pain-cap', when: (s) => s.pain === 'cap' && s.run && hard(s.kind), action: 'swap_easy' },
+  { id: 'pain-easy', when: (s) => s.pain === 'cap' && s.run, action: 'do' },
+  { id: 'pain-watch', when: (s) => s.pain === 'watch' && s.run, action: 'do' },
   PLAN,
 ]
 
@@ -161,6 +172,8 @@ export interface SessionDecision {
   readonly text: string
   // Where it moves to, for a rest that moves it
   readonly move_to: string | null
+  // The programme's session lightened, exercise by exercise (the player's), when lighten has it
+  readonly lighter: LighterSession | null
 }
 
 export interface Decision {
@@ -191,15 +204,40 @@ const listFr = (items: ReadonlyArray<string>, last: string) =>
 
 const lowerFirst = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`
 
-// The worst lower-limb pain, and the level it sets
-const painOf = (pains: ReadonlyArray<PainInput>) => {
-  const lower = pains.filter((pain) => pain.lower_limb && pain.worst >= PAIN_CAP)
-  const stop = lower
-    .filter((pain) => pain.latest >= PAIN_STOP)
-    .toSorted((a, b) => b.latest - a.latest)[0]
-  const worst = lower.toSorted((a, b) => b.worst - a.worst || b.latest - a.latest)[0]
-  const level: PainLevel = stop === undefined ? (worst === undefined ? 'none' : 'cap') : 'stop'
-  return { level, stop, worst }
+// A run's stop cue, whenever a pain runs with it
+export const STOP_CUE = `arrête si la douleur dépasse ${PAIN_CAP}/10`
+
+// What a pain does to a run: a lower limb's stops it past PAIN_STOP on its latest report and caps it
+// from PAIN_CAP; a back or trunk pain caps it from PAIN_STOP; any other is watched
+const painLevel = (pain: PainInput): Exclude<PainLevel, 'none'> => {
+  if (pain.lower_limb) return pain.latest >= PAIN_STOP ? 'stop' : 'cap'
+  return pain.worst >= PAIN_STOP ? 'cap' : 'watch'
+}
+
+const LEVELS: ReadonlyArray<PainLevel> = ['none', 'watch', 'cap', 'stop']
+
+// The pains that count (PAIN_CAP/10 or more over the days), and the run level the worst sets
+const painOf = (input: ReadonlyArray<PainInput>) => {
+  const pains = input.filter((pain) => pain.worst >= PAIN_CAP)
+  const level = pains
+    .map((pain) => painLevel(pain))
+    .reduce<PainLevel>(
+      (worst, next) => (LEVELS.indexOf(next) > LEVELS.indexOf(worst) ? next : worst),
+      'none'
+    )
+  return { pains, level }
+}
+
+// A pain in words, and what it does to a run
+const painWhy = (pain: PainInput): string => {
+  switch (painLevel(pain)) {
+    case 'stop':
+      return `${pain.label} à ${pain.latest}/10 : pas de course au-delà de ${PAIN_STOP}/10`
+    case 'cap':
+      return `${pain.label} à ${pain.worst}/10 sur ${PAIN_DAYS} jours : course plafonnée en facile`
+    case 'watch':
+      return `${pain.label} à ${pain.worst}/10 sur ${PAIN_DAYS} jours : arrête si elle dépasse ${PAIN_CAP}/10`
+  }
 }
 
 // The first day of the week ahead a session can move to: nothing planned, no illness or injury,
@@ -234,12 +272,18 @@ const lightenText = (moves: ReadonlyArray<StrengthMove>) => {
   return `Version allégée : ${sets}${instead}`
 }
 
+// Asked before loading an injury no pain places
+const ASK_FIRST = "Demande ce qu'il faut éviter avant de charger"
+
 const sessionText = (
   input: DecisionInput,
   session: SessionInput,
   rule: RuleId,
-  action: Action
+  action: Action,
+  pains: ReadonlyArray<PainInput>
 ): { readonly text: string; readonly move_to: string | null } => {
+  // A run done with a pain stops past PAIN_CAP/10
+  const cue = isRun(session.sport) && pains.length > 0 ? `, ${STOP_CUE}` : ''
   switch (action) {
     case 'rest': {
       // No run while a pain or an injury stops it: nothing to move it to yet
@@ -259,20 +303,41 @@ const sessionText = (
     }
     case 'swap_easy':
       return {
-        text: `Remplace par ${Math.round(Math.min(session.minutes ?? EASY_SWAP_MIN, EASY_SWAP_MIN))}' facile`,
+        text: `Remplace par ${Math.round(Math.min(session.minutes ?? EASY_SWAP_MIN, EASY_SWAP_MIN))}' facile${cue}`,
         move_to: null,
       }
-    case 'lighten':
-      return { text: lightenText(input.moves), move_to: null }
-    case 'do':
+    case 'lighten': {
+      const lighter = lightenText(input.moves)
       return {
         text:
-          rule === 'pain-easy'
-            ? `Fais la séance prévue en facile, arrête si la douleur dépasse ${PAIN_CAP}/10`
-            : 'Fais la séance prévue',
+          rule === 'injured-strength' && pains.length === 0
+            ? `${ASK_FIRST}, puis ${lowerFirst(lighter)}`
+            : lighter,
+        move_to: null,
+      }
+    }
+    case 'do':
+      return {
+        text: `Fais la séance prévue${rule === 'pain-easy' ? ' en facile' : ''}${cue}`,
         move_to: null,
       }
   }
+}
+
+// What strength spares for the pains: the exercises that load their region, by name
+const sparedWhy = (input: DecisionInput, pains: ReadonlyArray<PainInput>): string => {
+  if (pains.length === 0) {
+    return `blessure sans zone notée sur la carte du corps : ${lowerFirst(ASK_FIRST)}`
+  }
+  const sites = listFr(
+    pains.map((pain) => pain.label),
+    'et'
+  )
+  if (input.moves.length === 0) return `${sites} : évite ce qui charge la zone`
+  const spared = input.moves.filter((move) => move.flagged).map((move) => shortName(move.name))
+  return spared.length === 0
+    ? `${sites} : aucun exercice de la séance ne charge la zone`
+    : `${sites} : ${listFr(spared, 'et')} en régression`
 }
 
 const statusWhy = (status: NonNullable<DecisionInput['status']>) => {
@@ -294,38 +359,35 @@ const statusWhy = (status: NonNullable<DecisionInput['status']>) => {
   }
 }
 
+// The winning rule's own line; the status and every pain say theirs apart (decide)
 const ruleWhy = (
   input: DecisionInput,
   session: SessionInput,
   rule: RuleId,
-  pain: ReturnType<typeof painOf>
-): string | null => {
+  pains: ReadonlyArray<PainInput>
+): ReadonlyArray<string> => {
   const night = input.light === null ? 'pas de verdict ce matin, prudence' : 'jour orange'
   switch (rule) {
     case 'red':
-      return 'jour rouge (HRV et FC au repos hors de leur normale) : repos'
-    case 'pain-stop':
-      return pain.stop === undefined
-        ? null
-        : `${pain.stop.label} à ${pain.stop.latest}/10 : pas de course au-delà de ${PAIN_STOP}/10`
+      return ['jour rouge (HRV et FC au repos hors de leur normale) : repos']
     case 'held-hard':
-      return `${night} : pas d'intensité (« ${session.name} », ${KIND_LABEL[session.kind]})`
+      return [`${night} : pas d'intensité (« ${session.name} », ${KIND_LABEL[session.kind]})`]
     case 'held-strength':
-      return `${night} : renfo allégé, sans excentrique ni pliométrie`
-    case 'pain-cap':
-      return pain.worst === undefined
-        ? null
-        : `${pain.worst.label} à ${pain.worst.worst}/10 sur 7 jours : course plafonnée en facile`
-    case 'pain-easy':
-      return pain.worst === undefined
-        ? null
-        : `${pain.worst.label} à ${pain.worst.worst}/10 sur 7 jours : arrête si elle dépasse ${PAIN_CAP}/10`
+      return [
+        `${night} : renfo allégé, sans excentrique ni pliométrie`,
+        ...(pains.length > 0 ? [sparedWhy(input, pains)] : []),
+      ]
+    case 'injured-strength':
+    case 'pain-strength':
+      return [sparedWhy(input, pains)]
     case 'ill':
     case 'injured-run':
-    case 'injured-strength':
+    case 'pain-stop':
+    case 'pain-cap':
+    case 'pain-easy':
+    case 'pain-watch':
     case 'plan':
-      // The status says it once, above
-      return null
+      return []
   }
 }
 
@@ -342,14 +404,15 @@ const freeDayText = (input: DecisionInput, pain: PainLevel): string => {
 }
 
 export const decide = (input: DecisionInput): Decision => {
-  const pain = painOf(input.pains)
+  const { pains, level } = painOf(input.pains)
   const decided = input.sessions.map((session) => {
     const situation: Situation = {
       kind: session.kind,
       run: isRun(session.sport),
       light: input.light,
       status: input.status?.kind ?? null,
-      pain: pain.level,
+      pain: level,
+      painful: pains.length > 0,
     }
     const rule = RULES.find((candidate) => candidate.when(situation)) ?? PLAN
     return {
@@ -358,23 +421,26 @@ export const decide = (input: DecisionInput): Decision => {
         kind: session.kind,
         action: rule.action,
         rule: rule.id,
-        ...sessionText(input, session, rule.id, rule.action),
+        ...sessionText(input, session, rule.id, rule.action, pains),
+        lighter:
+          rule.action === 'lighten' && input.moves.length > 0 ? lighterSession(input.moves) : null,
       } satisfies SessionDecision,
-      why: ruleWhy(input, session, rule.id, pain),
+      why: ruleWhy(input, session, rule.id, pains),
     }
   })
   const sessions = decided.map(({ session }) => session)
+  // The status, each session's rule, then every pain whatever rule won: none is ever hidden
   const why = [
-    ...new Set(
-      [input.status === null ? null : statusWhy(input.status), ...decided.map((d) => d.why)].filter(
-        (line) => line !== null
-      )
-    ),
+    ...new Set([
+      ...(input.status === null ? [] : [statusWhy(input.status)]),
+      ...decided.flatMap((d) => d.why),
+      ...pains.map((pain) => painWhy(pain)),
+    ]),
   ]
   if (sessions.length === 0) {
     return {
       action: input.done > 0 ? 'do' : 'rest',
-      text: freeDayText(input, pain.level),
+      text: freeDayText(input, level),
       why,
       sessions,
     }

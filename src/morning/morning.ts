@@ -13,6 +13,8 @@ import {
 } from '../nutrition/day-type.ts'
 import type { DayType } from '../nutrition/plan.ts'
 import type { Plan } from '../sleep-insights.ts'
+import type { StrengthMove } from '../strength/lighter.ts'
+import { loadsPainfulRegion, type PainfulRegion } from '../strength/pain.ts'
 import type { StrengthToday } from '../strength/strength.ts'
 import { type Reading, verdict, type Verdict } from '../today.ts'
 
@@ -222,6 +224,36 @@ const sleepOf = (night: MorningInputs['night'], plan: Plan): MorningSleep => ({
   sentence: plan.kind === 'plan' ? plan.tonight.sentence : plan.reason,
 })
 
+// Today's strength moves, those that load a painful region flagged too (the programme's pain rule
+// flags the structures in pain only)
+const sparedMoves = (
+  strength: StrengthToday | null,
+  pains: ReadonlyArray<MorningPain>,
+  catalog: Catalog | null
+) => {
+  const placeOf = (id: string): PainfulRegion | null => {
+    const structure = structureOf(catalog, id)
+    return structure === undefined ? null : { region: structure.region, side: structure.side }
+  }
+  const painful = {
+    structures: new Set(pains.map((pain) => pain.structure)),
+    regions: pains.flatMap((pain): Array<PainfulRegion> => {
+      const place = placeOf(pain.structure)
+      if (place === null) return []
+      // A midline structure in pain is the region's on both sides, whatever side the note says
+      return [place.side === 'midline' ? place : { region: place.region, side: pain.side }]
+    }),
+  }
+  return (strength?.moves ?? []).map((move): StrengthMove => ({
+    id: move.id,
+    name: move.name,
+    sets: move.sets,
+    tempo: move.tempo,
+    regression: move.regression,
+    flagged: move.flagged || loadsPainfulRegion(move, painful, placeOf),
+  }))
+}
+
 // An illness or an injury keeps a day from taking a moved session
 const blocked = (statuses: ReadonlyArray<StatusPeriod>, day: string) =>
   statuses.some(
@@ -261,7 +293,7 @@ export const morningOf = (inputs: MorningInputs): Morning => {
       pains,
       sessions: today.sessions.filter((session) => !session.done),
       done: inputs.done.length,
-      moves: inputs.strength?.moves ?? [],
+      moves: sparedMoves(inputs.strength, pains, inputs.catalog),
       ahead,
     }),
   }

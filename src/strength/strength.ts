@@ -287,24 +287,30 @@ export interface StrengthToday {
   readonly title: string
   readonly exercises: ReadonlyArray<string>
   readonly flags: number
-  // The exercises as prescribed that day, for the morning's lighter version (lighter.ts)
-  readonly moves: ReadonlyArray<StrengthMove>
+  // The exercises as prescribed that day, for the morning's lighter version (lighter.ts), with the
+  // structures each loads: the morning spares those in a painful region
+  readonly moves: ReadonlyArray<TodayMove>
   // The programme's session (A, B…), for the player; null for a calendar entry that is none
   readonly session: string | null
   // Where it is best done; null without a session
   readonly place: Place | null
 }
 
+export type TodayMove = StrengthMove & Pick<Prescribed, 'primary' | 'secondary'>
+
 const movesOf = (
   exercises: ReadonlyArray<Prescribed>,
   flags: ReadonlyArray<PainFlag>
-): Array<StrengthMove> =>
+): Array<TodayMove> =>
   exercises.map((exercise) => ({
+    id: exercise.id,
     name: exercise.name,
     sets: exercise.sets,
     tempo: exercise.tempo,
     regression: exercise.regression,
     flagged: flags.some((flag) => flag.exercise_id === exercise.id),
+    primary: exercise.primary,
+    secondary: exercise.secondary,
   }))
 
 // The day whose phase the page shows: today, or in a recovery week the next phase's first day

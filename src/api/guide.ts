@@ -103,12 +103,15 @@ The decision, per session still to do, the first rule that matches (rule is its 
 - red: rest, moved to the next free day.
 - injured-run: no run (rest, not moved).
 - pain-stop: a lower-limb pain at ${PAIN_STOP}/10 or more on its latest report: no run (Silbernagel 2007's ceiling).
-- injured-strength: lighten.
+- injured-strength: lighten, sparing the region of the pains noted; with none noted, ask the athlete what to avoid before loading.
 - held-hard: orange or no verdict, a quality or long session: swap_easy, ${EASY_SWAP_MIN}' easy (never longer than planned).
-- held-strength: orange or no verdict, strength: lighten (sets halved, the eccentric and plyometric exercises and those the pain rule flags done as their regression).
-- pain-cap: a lower-limb pain at ${PAIN_CAP}/10 or more over ${PAIN_DAYS} days, a quality or long run: swap_easy, even on green.
-- pain-easy: the same pain, an easy run: do, stop past ${PAIN_CAP}/10.
+- held-strength: orange or no verdict, strength: lighten (sets halved, the eccentric and plyometric exercises and those that load a painful region done as their regression).
+- pain-strength: any pain at ${PAIN_CAP}/10 or more over ${PAIN_DAYS} days, strength: lighten, its exercises that load the painful region (the structure, or its region of the anatomy model on its side) done as their regression.
+- pain-cap: a lower-limb pain at ${PAIN_CAP}/10 or more, or a back or trunk pain at ${PAIN_STOP}/10 or more, over ${PAIN_DAYS} days, a quality or long run: swap_easy, even on green.
+- pain-easy: the same pains, an easy run: do, easy.
+- pain-watch: a back or trunk pain under ${PAIN_STOP}/10, a run: do.
 - plan: do.
+Every run done with a pain carries the stop cue (stop past ${PAIN_CAP}/10). why: the status, the winning rules' lines, then every pain of ${PAIN_CAP}/10 or more whatever rule won. sessions[].lighter: the lightened strength session exercise by exercise (sets kept, swapped with their regression and why), the session player's.
 The next free day: within ${MOVE_WITHIN_DAYS} days, nothing planned, no illness or injury, never the day before a quality or long session. An easy session is skipped, not moved. Nothing planned: rest (an easy outing at most). Sources and thresholds: src/morning/decision.ts.`
 
 export const PAIN_CODES =

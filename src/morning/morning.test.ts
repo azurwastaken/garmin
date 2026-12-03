@@ -40,13 +40,35 @@ const proposal: StrengthToday = {
   flags: 0,
   moves: [
     {
+      id: 'nordic_curl',
       name: 'Nordic curl excentrique (progression)',
       sets: 3,
       tempo: '5-0-0',
       regression: 'Pont ischios',
       flagged: false,
+      primary: ['biceps_femoris_long_head_r'],
+      secondary: [],
     },
-    { name: 'Pallof press', sets: 3, tempo: '1-2-1', regression: 'Dead bug', flagged: false },
+    {
+      id: 'pallof_press',
+      name: 'Pallof press',
+      sets: 3,
+      tempo: '1-2-1',
+      regression: 'Dead bug',
+      flagged: false,
+      primary: ['linea_alba'],
+      secondary: [],
+    },
+    {
+      id: 'bulgarian_split_squat',
+      name: 'Fente bulgare',
+      sets: 3,
+      tempo: '3-0-1',
+      regression: 'Fente statique',
+      flagged: false,
+      primary: ['vastus_lateralis_r'],
+      secondary: ['quadriceps_tendon_r'],
+    },
   ],
   session: 'B',
   place: null,
@@ -55,7 +77,8 @@ const proposal: StrengthToday = {
 const pain = (
   day: string,
   structure: string,
-  value: number
+  value: number,
+  side: NoteBody['side'] = 'right'
 ): {
   time: string
   day: string
@@ -65,7 +88,7 @@ const pain = (
   time: `${day}T08:00:00.000Z`,
   day,
   text: `${value}/10`,
-  body: { structure, side: 'right', pain: value, kind: 'vive', when: ['effort'] },
+  body: { structure, side, pain: value, kind: 'vive', when: ['effort'] },
 })
 
 const inputs = (overrides: Partial<MorningInputs> = {}): MorningInputs => ({
@@ -151,6 +174,62 @@ describe('the morning', () => {
       action: 'lighten',
       text: 'Footing : fais la séance prévue · Renfo B - Hanches et chaîne postérieure : version allégée : 2 séries, sans Nordic curl excentrique (sa régression à la place)',
     })
+  })
+
+  it('regresses the strength moves that load a painful region, its side or the midline', () => {
+    // The quadriceps tendon is the knee's too: the patellar tendon's pain spares it
+    const catalog = {
+      ...anatomyCatalog,
+      quadriceps_tendon_r: {
+        ...anatomyCatalog.patellar_ligament_r,
+        french: 'tendon quadricipital',
+      },
+    }
+    const knee = morningOf(
+      inputs({
+        catalog,
+        painNotes: [pain(addDays(DAY, -1), 'patellar_ligament_r', 4)],
+        strength: proposal,
+      })
+    )
+    expect(knee.decision.sessions).toMatchObject([
+      {
+        action: 'lighten',
+        rule: 'pain-strength',
+        text: 'Version allégée : 2 séries, sans Nordic curl excentrique ni Fente bulgare (leurs régressions à la place)',
+      },
+    ])
+    expect(knee.decision.why).toEqual([
+      'tendon rotulien, côté droit : Fente bulgare en régression',
+      'tendon rotulien, côté droit à 4/10 sur 7 jours : course plafonnée en facile',
+    ])
+    // The other knee: its own region, not this one
+    const left = morningOf(
+      inputs({
+        catalog: {
+          ...catalog,
+          patellar_ligament_l: { ...catalog.patellar_ligament_r, side: 'left' },
+        },
+        painNotes: [pain(addDays(DAY, -1), 'patellar_ligament_l', 4, 'left')],
+        strength: proposal,
+      })
+    )
+    expect(left.decision.sessions[0]?.lighter?.swapped.map((swap) => swap.id)).toEqual([
+      'nordic_curl',
+    ])
+    // A midline pain (the linea alba, the core) spares what loads the core
+    const core = morningOf(
+      inputs({
+        catalog,
+        painNotes: [pain(addDays(DAY, -1), 'linea_alba', 5)],
+        strength: proposal,
+      })
+    )
+    expect(core.pains[0]).toMatchObject({ region: 'core', lower_limb: false })
+    expect(core.decision.sessions[0]?.lighter?.swapped.map((swap) => swap.id)).toEqual([
+      'nordic_curl',
+      'pallof_press',
+    ])
   })
 
   it('leaves a session done out of the decision', () => {
