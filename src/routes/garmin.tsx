@@ -20,7 +20,7 @@ const isResult = (value: unknown): value is ConnectResult =>
   typeof value === 'string' && Object.hasOwn(CONNECTED, value)
 
 // The Garmin account: is it connected, log it in (email, password, then the MFA code), sync now,
-// the last syncs, and how it works
+// the last syncs, Withings, then how it works, folded
 export const Route = createFileRoute('/garmin')({
   // How the Withings connection went (its callback's redirect)
   validateSearch: (search: Record<string, unknown>): { withings?: ConnectResult } =>
@@ -103,7 +103,7 @@ function LoginForm({ onDone }: { onDone: () => void }) {
           minutes.
         </p>
         <label>
-          Code MFA
+          Code reçu
           <input
             name="code"
             inputMode="numeric"
@@ -234,14 +234,22 @@ function WithingsCard({ view, onChange }: { view: WithingsView; onChange: () => 
           </div>
         </>
       ) : (
-        <p className="note">
-          Pour récupérer les pesées de ta balance Withings, crée une application sur{' '}
-          <a href="https://developer.withings.com/dashboard/" target="_blank" rel="noreferrer">
-            developer.withings.com
-          </a>{' '}
-          avec l'URL de callback <code>{view.redirect_uri}</code>, puis donne au serveur{' '}
-          <code>WITHINGS_CLIENT_ID</code> et <code>WITHINGS_CLIENT_SECRET</code>.
-        </p>
+        <>
+          <p className="note">
+            Pas encore branché : les pesées de la balance Withings n’arrivent pas.
+          </p>
+          <details className="install">
+            <summary>Installation</summary>
+            <p className="note">
+              Crée une application sur{' '}
+              <a href="https://developer.withings.com/dashboard/" target="_blank" rel="noreferrer">
+                developer.withings.com
+              </a>{' '}
+              avec l'URL de callback <code>{view.redirect_uri}</code>, puis donne son identifiant et
+              son secret à la configuration du serveur.
+            </p>
+          </details>
+        </>
       )}
     </div>
   )
@@ -271,160 +279,121 @@ function GarminPage() {
         Le compte Garmin Connect dont l'app récupère les données toutes les 3 heures.
       </p>
 
-      <div className="grid cols-2">
-        <div className="card">
-          <h2>État</h2>
-          {session.logged_in ? (
-            refused ? (
-              <p>
-                <span className="status bad">Garmin a refusé la session</span>
-                <br />
-                <span className="note">
-                  Reconnecte-toi ci-dessous (mot de passe changé, session révoquée…).
-                </span>
-              </p>
-            ) : (
-              <p>
-                <span className="status good">
-                  Connecté :{' '}
-                  {session.account?.full_name ?? session.account?.display_name ?? 'compte Garmin'}
-                </span>
-              </p>
-            )
+      <div className="card">
+        <h2>État</h2>
+        {session.logged_in ? (
+          refused ? (
+            <p>
+              <span className="status bad">Garmin a refusé la session</span>
+              <br />
+              <span className="note">
+                Reconnecte-toi ci-dessous (mot de passe changé, session révoquée…).
+              </span>
+            </p>
           ) : (
             <p>
-              <span className="status bad">Non connecté</span>
+              <span className="status good">
+                Connecté :{' '}
+                {session.account?.full_name ?? session.account?.display_name ?? 'compte Garmin'}
+              </span>
             </p>
-          )}
-          {session.logged_in ? (
-            <>
-              <div className="table-wrap">
-                <table>
-                  <tbody>
+          )
+        ) : (
+          <p>
+            <span className="status bad">Non connecté</span>
+          </p>
+        )}
+        {session.logged_in ? (
+          <>
+            <div className="table-wrap">
+              <table>
+                <tbody>
+                  <tr>
+                    <td className="muted">Session enregistrée</td>
+                    <td>{when(session.saved_at)}</td>
+                  </tr>
+                  <tr>
+                    <td className="muted">Jeton d'accès valable jusqu'au</td>
+                    <td>
+                      {when(session.expires_at)}
+                      <span className="muted">
+                        {' '}
+                        {session.refreshable ? '(renouvelé automatiquement)' : '(non renouvelable)'}
+                      </span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="muted">Synchro</td>
+                    <td>
+                      {syncing ? 'en cours…' : `dernière le ${when(last?.finished_at ?? null)}`}
+                    </td>
+                  </tr>
+                  {backfilling ? (
                     <tr>
-                      <td className="muted">Session enregistrée</td>
-                      <td>{when(session.saved_at)}</td>
-                    </tr>
-                    <tr>
-                      <td className="muted">Jeton d'accès valable jusqu'au</td>
+                      <td className="muted">Historique complet</td>
                       <td>
-                        {when(session.expires_at)}
-                        <span className="muted">
-                          {' '}
-                          {session.refreshable
-                            ? '(renouvelé automatiquement)'
-                            : '(non renouvelable)'}
-                        </span>
+                        en cours, depuis la plus ancienne activité, une requête par seconde ; si
+                        Garmin limite, il reprend tout seul une demi-heure plus tard
                       </td>
                     </tr>
-                    <tr>
-                      <td className="muted">Synchro</td>
-                      <td>
-                        {syncing ? 'en cours…' : `dernière le ${when(last?.finished_at ?? null)}`}
-                      </td>
-                    </tr>
-                    {backfilling ? (
-                      <tr>
-                        <td className="muted">Historique complet</td>
-                        <td>
-                          en cours, depuis la plus ancienne activité, une requête par seconde ; si
-                          Garmin limite, il reprend tout seul une demi-heure plus tard
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
-              </div>
-              <div className="row" style={{ marginTop: 12 }}>
-                <button
-                  className="primary"
-                  disabled={busy || syncing}
-                  onClick={() => {
-                    setBusy(true)
-                    void api.web
-                      .syncNow()
-                      .then(() => new Promise((resolve) => setTimeout(resolve, 800)))
-                      .then(refresh)
-                      .finally(() => setBusy(false))
-                  }}
-                >
-                  {syncing ? 'Synchro en cours…' : 'Synchroniser maintenant'}
-                </button>
-                <button
-                  className="secondary"
-                  disabled={busy || backfilling}
-                  onClick={() => {
-                    setBusy(true)
-                    void api.web
-                      .backfill()
-                      .then(() => new Promise((resolve) => setTimeout(resolve, 800)))
-                      .then(refresh)
-                      .finally(() => setBusy(false))
-                  }}
-                >
-                  {backfilling ? 'Historique en cours…' : "Récupérer tout l'historique"}
-                </button>
-                <button className="secondary" onClick={() => setRelogin((v) => !v)}>
-                  Changer de compte
-                </button>
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        'Oublier la session Garmin ? Il faudra se reconnecter (avec le code MFA).'
-                      )
-                    ) {
-                      void api.web.garminLogout().then(refresh)
-                    }
-                  }}
-                >
-                  Déconnecter
-                </button>
-              </div>
-            </>
-          ) : null}
-          {!session.logged_in || refused || relogin ? (
-            <div style={{ marginTop: 14 }}>
-              <LoginForm onDone={() => void refresh()} />
+                  ) : null}
+                </tbody>
+              </table>
             </div>
-          ) : null}
-        </div>
-
-        <div className="card">
-          <h2>Comment ça marche</h2>
-          <ol className="steps">
-            <li>
-              Tu entres ton email et ton mot de passe Garmin. L'app les envoie au SSO de Garmin (
-              <code>sso.garmin.com</code>), comme le fait l'app mobile Garmin Connect.
-            </li>
-            <li>
-              Si ton compte a la double authentification, Garmin t'envoie un code (email ou app) :
-              tu le saisis ici. L'étape attend 10 minutes au plus.
-            </li>
-            <li>
-              Garmin renvoie un ticket, échangé contre un jeton d'accès (valable environ un jour) et
-              un jeton de renouvellement. Seuls ces jetons sont gardés, dans un fichier à part (
-              <code>GARMIN_SESSION_PATH</code>, permissions 0600), jamais dans la base ni dans les
-              logs. Le mot de passe n'est jamais stocké.
-            </li>
-            <li>
-              Toutes les 3 heures, l'app renouvelle le jeton si besoin, télécharge les nouvelles
-              activités (fichiers FIT), le sommeil, la HRV, la readiness, les pesées et le
-              calendrier, puis les range en base. Le MCP lit cette base. Pour ne pas attendre : le
-              bouton « Synchroniser maintenant », ou l'outil MCP <code>sync_now</code>.
-            </li>
-            <li>
-              Si Garmin coupe la session, cette page et l'outil MCP <code>sync_status</code>{' '}
-              l'indiquent : il suffit de se reconnecter ici. En terminal :{' '}
-              <code>pnpm garmin login</code>.
-            </li>
-          </ol>
-        </div>
-      </div>
-
-      <div className="grid cols-2">
-        <WithingsCard view={view.withings} onChange={() => void refresh()} />
+            <div className="row" style={{ marginTop: 12 }}>
+              <button
+                className="primary"
+                disabled={busy || syncing}
+                onClick={() => {
+                  setBusy(true)
+                  void api.web
+                    .syncNow()
+                    .then(() => new Promise((resolve) => setTimeout(resolve, 800)))
+                    .then(refresh)
+                    .finally(() => setBusy(false))
+                }}
+              >
+                {syncing ? 'Synchro en cours…' : 'Synchroniser maintenant'}
+              </button>
+              <button
+                className="secondary"
+                disabled={busy || backfilling}
+                onClick={() => {
+                  setBusy(true)
+                  void api.web
+                    .backfill()
+                    .then(() => new Promise((resolve) => setTimeout(resolve, 800)))
+                    .then(refresh)
+                    .finally(() => setBusy(false))
+                }}
+              >
+                {backfilling ? 'Historique en cours…' : "Récupérer tout l'historique"}
+              </button>
+              <button className="secondary" onClick={() => setRelogin((v) => !v)}>
+                Changer de compte
+              </button>
+              <button
+                className="secondary"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Oublier la session Garmin ? Il faudra se reconnecter (avec le code reçu).'
+                    )
+                  ) {
+                    void api.web.garminLogout().then(refresh)
+                  }
+                }}
+              >
+                Déconnecter
+              </button>
+            </div>
+          </>
+        ) : null}
+        {!session.logged_in || refused || relogin ? (
+          <div style={{ marginTop: 14 }}>
+            <LoginForm onDone={() => void refresh()} />
+          </div>
+        ) : null}
       </div>
 
       <section className="card">
@@ -452,7 +421,7 @@ function GarminPage() {
                       {run.ok === null ? (
                         <span className="status wait">en cours</span>
                       ) : run.ok ? (
-                        <span className="status good">ok</span>
+                        <span className="status good">réussie</span>
                       ) : run.logged_out ? (
                         <span className="status bad">session refusée</span>
                       ) : (
@@ -473,6 +442,38 @@ function GarminPage() {
           </div>
         )}
       </section>
+      <div className="grid cols-2">
+        <WithingsCard view={view.withings} onChange={() => void refresh()} />
+      </div>
+
+      <details className="card install">
+        <summary>Installation : comment la connexion marche</summary>
+        <ol className="steps">
+          <li>
+            Tu entres ton email et ton mot de passe Garmin. L'app les envoie à la page de connexion
+            de Garmin, comme le fait l'app mobile Garmin Connect.
+          </li>
+          <li>
+            Si ton compte a la double authentification, Garmin t'envoie un code (email ou app) : tu
+            le saisis ici. L'étape attend 10 minutes au plus.
+          </li>
+          <li>
+            Garmin renvoie un jeton d'accès (valable environ un jour) et un jeton de renouvellement.
+            Seuls ces jetons sont gardés, dans un fichier à part que seul le serveur lit, jamais
+            dans la base ni dans les journaux. Le mot de passe n'est jamais stocké.
+          </li>
+          <li>
+            Toutes les 3 heures, l'app renouvelle le jeton si besoin, télécharge les nouvelles
+            activités, le sommeil, la HRV, la disponibilité, les pesées et le calendrier, puis les
+            range en base, où Claude les lit. Pour ne pas attendre : « Synchroniser maintenant », ou
+            demande à Claude de synchroniser.
+          </li>
+          <li>
+            Si Garmin coupe la session, cette page le dit (et Claude aussi) : il suffit de se
+            reconnecter ici.
+          </li>
+        </ol>
+      </details>
     </main>
   )
 }

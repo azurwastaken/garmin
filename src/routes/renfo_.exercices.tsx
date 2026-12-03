@@ -27,7 +27,7 @@ function Exercises() {
       <div className="grid cols-3">
         {entries.map((entry) => (
           <div className="card exercise" key={entry.id}>
-            <h2>{entry.name}</h2>
+            <h2 className="as-is">{entry.name}</h2>
             <DemoView demo={entry.demo} name={entry.name} lazy />
             <p className="note">{entry.cue}</p>
             <p className="note muted">{entry.where.join(' · ')}</p>

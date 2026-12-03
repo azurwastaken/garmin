@@ -9,7 +9,15 @@ import {
   StackedColumns,
   shortDay,
 } from '#src/components/charts.tsx'
-import { clock, dayLabel, fmt, hours, longDay, numericDay } from '#src/components/format.ts'
+import {
+  clock,
+  dayLabel,
+  fmt,
+  hours,
+  hrvStatus,
+  longDay,
+  numericDay,
+} from '#src/components/format.ts'
 import { MealCard } from '#src/components/meals.tsx'
 import { pageTitle, RECOVERY } from '#src/components/nav.ts'
 import { STAGES, stageParts } from '#src/components/parts.ts'
@@ -140,14 +148,6 @@ const STAGE_SERIES = STAGES.map((stage) => ({
   value: (column: Column) => column[`${stage.key}_s`] / 3600,
 }))
 
-const HRV_STATUS: Record<string, string> = {
-  BALANCED: 'équilibrée',
-  UNBALANCED: 'déséquilibrée',
-  LOW: 'basse',
-  POOR: 'faible',
-  NONE: '–',
-}
-
 function Change({
   now,
   before,
@@ -248,8 +248,8 @@ function BucketTable({
             <th className="num">Score</th>
             <th className="num">HRV</th>
             <th className="num">FC repos</th>
-            <th className="num">Body battery</th>
-            <th className="num">Readiness</th>
+            <th className="num">Body Battery</th>
+            <th className="num">Disponibilité</th>
           </tr>
         </thead>
         <tbody>
@@ -413,9 +413,8 @@ function TaggedNights({ tags }: { readonly tags: Tags }) {
     <>
       {tags.nights.length === 0 ? (
         <p className="note muted">
-          Aucune note de compléments ou d'alcool, aucun complément commencé : le journal (log_note)
-          et les compléments (set_supplements) les mettent ici, chacun à côté de la nuit qui le
-          suit.
+          Aucune note de compléments ou d'alcool, aucun complément commencé. Dis-le à Claude (« deux
+          verres de vin hier soir ») : chaque note vient ici, à côté de la nuit qui la suit.
         </p>
       ) : (
         <div className="table-wrap">
@@ -493,8 +492,8 @@ function DinnerGap({ dinner }: { readonly dinner: Dinner }) {
   if (dinner.nights.length === 0) {
     return (
       <p className="note muted">
-        Aucun dîner noté sur la période : « J'ai dîné » (ou log_meal) les met ici, chacun à côté de
-        la nuit qui le suit.
+        Aucun dîner noté sur la période : « J'ai dîné » (ou un mot à Claude) les met ici, chacun à
+        côté de la nuit qui le suit.
       </p>
     )
   }
@@ -707,7 +706,7 @@ function Sleep() {
                 <div className="note muted">
                   {night.hrv_baseline_low !== null && night.hrv_baseline_high !== null
                     ? `plage habituelle ${fmt(night.hrv_baseline_low)}–${fmt(night.hrv_baseline_high)}${inBaseline === false ? ', en dehors' : ''}`
-                    : (HRV_STATUS[night.hrv_status ?? 'NONE'] ?? night.hrv_status)}
+                    : hrvStatus(night.hrv_status)}
                 </div>
               </div>
               <div>
@@ -732,7 +731,7 @@ function Sleep() {
                 </div>
               </div>
               <div>
-                <div className="label">Body battery au réveil</div>
+                <div className="label">Body Battery au réveil</div>
                 <div className="value">
                   {fmt(night.body_battery_wake)}
                   <small>/ 100</small>
@@ -845,13 +844,13 @@ function Sleep() {
           />
         </section>
         <section className="card" style={{ marginTop: 0 }}>
-          <h2>Body battery au réveil</h2>
+          <h2>Body Battery au réveil</h2>
           <p className="sub">Sur 100</p>
           <LineChart
             points={line((n) => n.body_battery_wake)}
             color="var(--series-1)"
             format={(v) => fmt(v)}
-            title="Body battery au réveil"
+            title="Body Battery au réveil"
             height={140}
           />
         </section>

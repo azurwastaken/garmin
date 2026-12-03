@@ -86,3 +86,15 @@ const SPORTS: Record<string, string> = {
   yoga: 'Yoga',
 }
 export const sport = (key: string) => SPORTS[key] ?? key.replaceAll('_', ' ')
+
+// Garmin's HRV status in words, agreeing with « statut »; a dash for none or an unknown one
+const HRV_STATUS: Record<string, string> = {
+  BALANCED: 'équilibré',
+  UNBALANCED: 'déséquilibré',
+  LOW: 'bas',
+  POOR: 'faible',
+}
+export const hrvStatus = (code: string | null | undefined): string => {
+  const word = HRV_STATUS[code ?? '']
+  return word === undefined ? '–' : `statut ${word}`
+}

@@ -131,7 +131,7 @@ function Race() {
       <p className="hud-kicker">
         Objectif · {longDay(view.date)} {view.date.slice(0, 4)}
       </p>
-      <h1>{view.name}</h1>
+      <h1 className="as-is">{view.name}</h1>
 
       <section className="hud-panel hud-facts">
         <Fact label="Distance" value={`${fmt(view.km, 1)} km`} />
@@ -196,8 +196,8 @@ function Race() {
             {longDay(prediction.reference.day)} : {fmt(prediction.reference.distance_m / 1000, 1)}{' '}
             km en {duration(prediction.reference.moving_s)} (
             {fmt(prediction.reference.equivalent_m / 1000, 1)} km à plat équivalents), étendue à la
-            distance de l’objectif (Riegel 1,06) et répartie selon la pente : la courbe de Strava, pas la tienne
-            (tes sorties sont plates, rien ne la vérifie dans les pentes raides).
+            distance de l’objectif (Riegel 1,06) et répartie selon la pente : la courbe de Strava,
+            pas la tienne (tes sorties sont plates, rien ne la vérifie dans les pentes raides).
           </p>
         )}
         <div className="table-wrap">
@@ -276,7 +276,7 @@ function Race() {
           <section className="hud-panel">
             <h2 className="hud-title">Ravitos et barrières</h2>
             {prediction.passings.length === 0 ? (
-              <p className="note">Aucun pour l’instant (Claude peut les ajouter : add_race).</p>
+              <p className="note">Aucun pour l’instant : demande à Claude de les ajouter.</p>
             ) : (
               <div className="table-wrap">
                 <table className="hud-table">

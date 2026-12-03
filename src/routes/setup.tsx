@@ -25,8 +25,8 @@ function Setup() {
       <div className="card">
         <h1>Jarvis</h1>
         <p className="sub">
-          Choisis le mot de passe de l'app. Il protège tes données, et c'est aussi le jeton du MCP.
-          Seul son hash est gardé, sur le serveur.
+          Choisis le mot de passe de l'app. Il protège tes données, et Claude s'en sert aussi pour
+          les lire. Seule son empreinte est gardée, sur le serveur.
         </p>
         <form className="stack" method="post" action="/auth/setup">
           <label>

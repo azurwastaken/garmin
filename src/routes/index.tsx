@@ -3,7 +3,16 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { api } from '#src/api/client.ts'
 import { CafeCard } from '#src/components/caffeine.tsx'
 import { LineChart, shortDay, StackedColumns } from '#src/components/charts.tsx'
-import { dayLabel, fmt, hours, longDay, numericDay, pace, sport } from '#src/components/format.ts'
+import {
+  dayLabel,
+  fmt,
+  hours,
+  hrvStatus,
+  longDay,
+  numericDay,
+  pace,
+  sport,
+} from '#src/components/format.ts'
 import { measureFraction, shownLimit } from '#src/components/gauge.ts'
 import { pageTitle } from '#src/components/nav.ts'
 import type { ListedRace } from '#src/races/races.ts'
@@ -474,8 +483,8 @@ function Dashboard() {
           <h2>Aucune donnée pour l'instant</h2>
           <p className="note">
             Connecte ton compte Garmin sur la page <Link to="/garmin">Connexion Garmin</Link> : la
-            première synchro récupère les 14 derniers jours. Pour tout l'historique, importe
-            l'export Garmin (« Exporter vos données ») avec <code>pnpm backfill export.zip</code>.
+            première synchro récupère les 14 derniers jours, et « Récupérer tout l'historique » le
+            reste.
           </p>
         </section>
       ) : null}
@@ -493,12 +502,12 @@ function Dashboard() {
               <div className="delta">score {fmt(d.night?.sleep_score)}</div>
             </Tile>
             <Tile label="HRV" value={fmt(d.night?.hrv)} unit="ms">
-              <div className="delta">{d.night?.hrv_status?.toLowerCase() ?? '–'}</div>
+              <div className="delta">{hrvStatus(d.night?.hrv_status)}</div>
             </Tile>
             <Tile label="FC au repos" value={fmt(d.night?.resting_hr)} unit="bpm">
-              <div className="delta">body battery {fmt(d.night?.body_battery_wake)}</div>
+              <div className="delta">Body Battery {fmt(d.night?.body_battery_wake)}</div>
             </Tile>
-            <Tile label="Readiness" value={fmt(d.night?.readiness)} unit="/ 100">
+            <Tile label="Disponibilité" value={fmt(d.night?.readiness)} unit="/ 100">
               <div className="delta">VO2max {fmt(d.night?.vo2max)}</div>
             </Tile>
           </div>
