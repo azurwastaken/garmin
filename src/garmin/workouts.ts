@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm'
+import { asc, eq, inArray } from 'drizzle-orm'
 import { Context, Effect, Layer, Option, Schema } from 'effect'
 
 import { parisToday } from '../days.ts'
@@ -285,16 +285,29 @@ export class GarminWorkouts extends Context.Service<
           })
         }
         if (options.allow_shared_days === true || days.length === 0) return
-        const items = yield* calendarOn(days)
-        const shared = days.flatMap((day) => {
-          const there = items.filter((item) => item.date.slice(0, 10) === day)
-          return there.length === 0 ? [] : [`${day} (${named(there)})`]
-        })
-        if (shared.length > 0) {
-          return yield* new WorkoutError({
-            message: `Nothing sent: a workout is already scheduled on ${shared.join(' ; ')}. At most one scheduled workout a day: with two, the watch stops offering the run. Move or unschedule it first, or pass allow_shared_days.`,
+        const refuse = (items: ReadonlyArray<{ readonly day: string; readonly entry: string }>) => {
+          const shared = days.flatMap((day) => {
+            const there = items.filter((item) => item.day === day)
+            return there.length === 0
+              ? []
+              : [`${day} (${there.map((item) => item.entry).join(', ')})`]
           })
+          return shared.length === 0
+            ? Effect.void
+            : Effect.fail(
+                new WorkoutError({
+                  message: `Nothing sent: a workout is already scheduled on ${shared.join(' ; ')}. At most one scheduled workout a day: with two, the watch stops offering the run. Move or unschedule it first, or pass allow_shared_days.`,
+                })
+              )
         }
+        // The calendar as last synced (as schedule_strength reads it), then as Garmin has it now:
+        // an entry added on Garmin since the last sync counts too
+        const stored = yield* use((db) =>
+          db.select(entry).from(plannedWorkouts).where(inArray(plannedWorkouts.day, days)).all()
+        ).pipe(Effect.mapError(failed))
+        yield* refuse(stored.map((row) => ({ day: row.day, entry: `${row.id} "${row.name}"` })))
+        const live = yield* calendarOn(days)
+        yield* refuse(live.map((item) => ({ day: item.date.slice(0, 10), entry: named([item]) })))
       })
 
       // A calendar entry as Garmin's calendar has it now, named exactly: its id on its day, its name
@@ -336,6 +349,7 @@ export class GarminWorkouts extends Context.Service<
           })
         }
         const days = yield* checkDays(options.schedule ?? [])
+        yield* checkFree(days, options)
         const name = built.payload.workoutName
         if (options.allow_duplicate_name !== true) {
           const same = (yield* library({})).filter((workout) => workout.name === name)
@@ -345,7 +359,6 @@ export class GarminWorkouts extends Context.Service<
             })
           }
         }
-        yield* checkFree(days, options)
         const upload: WriteRequest = { method: 'POST', path: WORKOUT, body: built.payload }
         if (options.dry_run === true) {
           return {
@@ -405,8 +418,8 @@ export class GarminWorkouts extends Context.Service<
         readonly allow_shared_days?: boolean | undefined
       }) {
         const [date = ''] = yield* checkDays([options.date])
-        const workout = yield* workoutById(options.workout_id)
         yield* checkFree([date], options)
+        const workout = yield* workoutById(options.workout_id)
         const request: WriteRequest = {
           method: 'POST',
           path: `${SCHEDULE}/${workout.workoutId}`,

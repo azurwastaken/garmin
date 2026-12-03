@@ -206,7 +206,7 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (it) => {
       })) as { planned_that_day: Array<{ name: string }> }
       expect(answer.planned_that_day.map((entry) => entry.name)).toEqual([EASY.name])
       expect(yield* planned()).toHaveLength(3)
-      expect(yield* failure(workouts.schedule({ workout_id: 1, date: '2099-01-20' }))).toBe(
+      expect(yield* failure(workouts.schedule({ workout_id: 1, date: '2099-01-21' }))).toBe(
         'No workout 1 in the library.'
       )
     })
@@ -276,6 +276,12 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (it) => {
           workouts.schedule({ workout_id: taken?.workout_id ?? 0, date: '2099-01-20' })
         )
       ).toBe(shared)
+      // An entry added on Garmin since the last sync (not in planned_workouts): refused too
+      calendar.push({ id: 8888, workoutId: 1, title: 'Added on Garmin', date: '2099-01-25' })
+      expect(yield* failure(workouts.create(SHARED, { schedule: ['2099-01-25'] }))).toMatch(
+        /^Nothing sent: a workout is already scheduled on 2099-01-25 \(8888 "Added on Garmin"\)/u
+      )
+      calendar = calendar.filter((entry) => entry.id !== 8888)
       expect(writes()).toHaveLength(before)
 
       // Allowed: created and scheduled beside it

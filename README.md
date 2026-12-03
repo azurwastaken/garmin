@@ -265,8 +265,9 @@ or a plan, and where a morning or a weekly review starts. Each tool's descriptio
 - `list_courses`, and `delete_course`: one course, named by its id and exact name.
 
 At most one workout a day: with two, the watch stops offering the run. Scheduling (`create_workout`,
-`schedule_workout`, `move_workout`, `schedule_strength`) reads Garmin's calendar first and refuses a
-day that already holds a workout unless `allow_shared_days`, and a past day always.
+`schedule_workout`, `move_workout`, `schedule_strength`) reads the calendar as last synced, then
+Garmin's own, and refuses a day that already holds a workout unless `allow_shared_days`, and a
+past day always.
 
 Every write takes `dry_run: true`, which returns the exact requests and sends nothing. A write is
 never retried, so a workout or a course is never created twice. The payloads match Garmin's workout
