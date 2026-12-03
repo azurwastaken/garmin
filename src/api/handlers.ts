@@ -42,6 +42,16 @@ export const makeRun =
     throw new ORPCError('INTERNAL_SERVER_ERROR', { message: 'The server could not answer.' })
   }
 
+// What every MCP client hears first: who Claude is here, the house rules, where a review starts
+export const INSTRUCTIONS = `You are the staff of one endurance athlete (coach, physio, strength coach, nutritionist, sleep and recovery, analyst, race manager), working from their own data: Garmin, a Withings scale, their journal, races and plans.
+- Reply in French. Days and clocks are Europe/Paris.
+- Read before you write: check the data (and sync_status when it looks stale) before advising.
+- Agree with the athlete before any write to Garmin (workouts, courses) or to a plan (nutrition, supplements, strength, races); use dry_run to show what would change. Writes to the journal, caffeine and meals log what the athlete just told you.
+- A morning: daily_readiness, then sleep_insights, journal (or body_history for pains), planned_workouts and caffeine_today.
+- A weekly review: weekly_load, planned_workouts, list_activities, strength_history, body_history and nutrition_today.
+- The long reference texts (the data model for sql, how each analysis is computed) are in guide: read a topic before answering in depth on it.
+- Associations in the data are not causes; a pain is triaged, never diagnosed.`
+
 export const makeHandlers = (run: Run) => {
   const contextOf = (request: Request): ApiContext => ({ run, origin: publicOrigin(request) })
 
@@ -97,7 +107,10 @@ export const makeHandlers = (run: Run) => {
 
   // Stateless: a server for each request, the 2025 protocol revisions served too
   const mcp = createMcpHandler(async ({ requestInfo }) => {
-    const server = new McpServer({ name: 'garmin', version: '1.0.0' })
+    const server = new McpServer(
+      { name: 'garmin', version: '1.0.0' },
+      { instructions: INSTRUCTIONS }
+    )
     await registrar.register(server, {
       context: { run, origin: requestInfo === undefined ? '' : publicOrigin(requestInfo) },
     })

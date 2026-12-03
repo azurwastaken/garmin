@@ -15,7 +15,8 @@ import { DEFAULT_PLAN, PLAN_PATH } from '../nutrition/plan.ts'
 import { DEFAULT_PROGRAM, phaseOn, PROGRAM_PATH } from '../strength/program.ts'
 
 import { syncAnswer } from './garmin.ts'
-import { makeHandlers, makeRun } from './handlers.ts'
+import { GUIDE, GUIDE_TOPICS } from './guide.ts'
+import { INSTRUCTIONS, makeHandlers, makeRun } from './handlers.ts'
 import { router } from './router.ts'
 
 // The API over the app's services on a test database: the data procedures run for real, the Garmin
@@ -90,6 +91,7 @@ describe('the MCP', () => {
       'find_exercises',
       'get_activity',
       'get_race',
+      'guide',
       'journal',
       'list_activities',
       'list_courses',
@@ -233,15 +235,54 @@ describe('the MCP', () => {
     // Its summary and its list's title
     expect(counts).toEqual([tools.length, tools.length])
     expect(tools.filter((tool) => !readme.includes(`\`${tool.name}\``))).toEqual([])
-    // DATA_MODEL's first line, after the schema tool's own sentence: what each write does
-    const model = tools.find((tool) => tool.name === 'schema')?.description.split('\n\n')[1]
-    const writes = model?.split('\n')[0] ?? ''
+    // The data model's first line (guide data_model): what each write does
+    const model = (await call('guide', { topic: 'data_model' })).data as { text: string }
+    const writes = model.text.split('\n')[0] ?? ''
     const written = tools.filter((tool) => tool.annotations['readOnlyHint'] === false)
     expect(written.length).toBeGreaterThan(0)
     const unwritten = written.filter(
       (tool) => writes.match(new RegExp(`\\b${tool.name}\\b`, 'gu'))?.length !== 1
     )
     expect(unwritten.map((tool) => tool.name)).toEqual([])
+  })
+
+  it('keeps every description short, the long texts in guide, once each', async () => {
+    const { tools } = (await mcp('tools/list')) as { tools: Array<ListedTool> }
+    const long = tools
+      .filter((tool) => tool.description.length > 600)
+      .map((tool) => `${tool.name} (${tool.description.length})`)
+    expect(long).toEqual([])
+    // Each topic answers its own text; an unknown one is refused
+    for (const topic of GUIDE_TOPICS) {
+      expect(await call('guide', { topic })).toEqual({
+        isError: false,
+        data: { topic, text: GUIDE[topic] },
+      })
+    }
+    expect(GUIDE.data_model).toMatch(/^Data: the user's Garmin history/u)
+    expect(GUIDE.data_model).toContain('SQLite tips:')
+    expect(GUIDE.nutrition).toContain('The nutrition plan (data/nutrition/plan.json')
+    expect(GUIDE.strength).toContain('The strength programme (data/strength/program.json')
+    expect(GUIDE.races).toContain("Strava's 2017 GAP curve")
+    expect(GUIDE.caffeine).toContain("EFSA 2015's mean adult half-life")
+    expect(GUIDE.supplements).toContain('checked against their adult upper limit (EFSA)')
+    expect(GUIDE.pains).toContain('vive = sharp')
+    expect(await call('guide', { topic: 'everything' })).toMatchObject({ isError: true })
+    // The models ship once, in guide, never in a description
+    const shipped = tools.map((tool) => tool.description).join('\n')
+    expect(shipped).not.toContain('Tables and views:')
+    expect(shipped).not.toContain("Strava's 2017 GAP curve")
+  })
+
+  it('tells the client who it serves and the house rules', async () => {
+    const init = await mcp('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'test', version: '0' },
+    })
+    expect(init['instructions']).toBe(INSTRUCTIONS)
+    expect(INSTRUCTIONS).toMatch(/French/u)
+    expect(INSTRUCTIONS).toMatch(/Europe\/Paris/u)
   })
 
   it('answers a call, and an error the model can read', async () => {

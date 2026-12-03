@@ -149,6 +149,8 @@ export class Tools extends Context.Service<
     readonly getActivity: (options: {
       readonly id: number
       readonly samples?: 'none' | 'minute' | undefined
+      // The route's encoded polyline, long: only when asked
+      readonly polyline?: boolean | undefined
     }) => Effect.Effect<Row | null, DatabaseError>
     readonly compareRuns: (
       ids: ReadonlyArray<number>
@@ -218,12 +220,14 @@ export class Tools extends Context.Service<
       const getActivity = Effect.fn('Tools.getActivity')(function* (options: {
         readonly id: number
         readonly samples?: 'none' | 'minute' | undefined
+        readonly polyline?: boolean | undefined
       }) {
+        const polyline = options.polyline === true ? sql`, a.polyline` : sql``
         const [activity] = yield* all(sql`
           SELECT s.*, a.start_time, a.elapsed_s, a.moving_s, a.distance_m, a.descent_m,
             a.avg_speed, a.max_speed, a.max_cadence, a.max_power, a.norm_power, a.calories,
-            a.vo2max, a.feel, a.hr_zone_bounds, a.device, a.start_lat, a.start_lon, a.polyline,
-            a.fit_sport, a.fit_sub_sport
+            a.vo2max, a.feel, a.hr_zone_bounds, a.device, a.start_lat, a.start_lon,
+            a.fit_sport, a.fit_sub_sport${polyline}
           FROM activity_summary s JOIN activities a USING (id) WHERE id = ${options.id}`)
         if (activity === undefined) return null
         const laps = yield* all(sql`
