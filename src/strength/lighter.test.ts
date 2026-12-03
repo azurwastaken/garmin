@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { heavyKind, lighterSession } from './lighter.ts'
+import { heavyKind, lighterSession, lightSearch, regressedOf } from './lighter.ts'
 import { DEFAULT_PROGRAM, sessionPlan } from './program.ts'
 
 const movesOf = (id: string, day: string, flagged: ReadonlyArray<string> = []) =>
@@ -56,5 +56,20 @@ describe('lighterSession', () => {
       flagged: false,
     }
     expect(lighterSession([single]).sets).toEqual([{ id: 'dead_bug', name: 'Dead bug', sets: 1 }])
+  })
+})
+
+describe('the lightened session in the player’s link', () => {
+  it('names the exercises to regress, and reads them back', () => {
+    const lighter = lighterSession(movesOf('A', '2026-12-14', ['Soulevé de terre roumain']))
+    const search = lightSearch(lighter.swapped.map((swap) => swap.id))
+    expect(search).toEqual({ light: true, regress: 'step_down,romanian_deadlift' })
+    expect(regressedOf(search)).toEqual(['step_down', 'romanian_deadlift'])
+    // Nothing to swap: lighter all the same
+    expect(lightSearch([])).toEqual({ light: true })
+    expect(regressedOf({ light: true })).toEqual([])
+    // Not lightened, or a list that is not ids
+    expect(regressedOf({})).toBeNull()
+    expect(regressedOf({ light: true, regress: '../x,' })).toEqual([])
   })
 })

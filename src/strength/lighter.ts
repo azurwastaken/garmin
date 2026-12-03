@@ -71,3 +71,28 @@ export const lighterSession = (moves: ReadonlyArray<StrengthMove>): LighterSessi
     }),
   }
 }
+
+// The lightened session in the session player's link (/renfo/seance): light, and the exercises the
+// morning swaps for their regression by id (the player swaps the eccentric and plyometric ones on
+// its own, the same way)
+export interface LightSearch {
+  readonly light?: true
+  readonly regress?: string
+}
+
+const EXERCISE_IDS = /^[a-z0-9_]{1,40}(?:,[a-z0-9_]{1,40})*$/u
+
+export const lightSearch = (regress: ReadonlyArray<string>): LightSearch =>
+  regress.length === 0 ? { light: true } : { light: true, regress: regress.join(',') }
+
+// The exercises to regress a link asks for (none but the heavy ones: empty), null when it does not
+// ask for the lightened session
+export const regressedOf = (search: {
+  readonly light?: unknown
+  readonly regress?: unknown
+}): Array<string> | null => {
+  if (search.light !== true) return null
+  return typeof search.regress === 'string' && EXERCISE_IDS.test(search.regress)
+    ? search.regress.split(',')
+    : []
+}

@@ -28,7 +28,7 @@ import {
   weeklyCounts,
 } from './history.ts'
 import { HOME_EQUIPMENT_NOTE, HOME_SESSIONS, type HomeExercise, homeSession } from './home.ts'
-import type { StrengthMove } from './lighter.ts'
+import { type LighterSession, lighterSession, lightSets, type StrengthMove } from './lighter.ts'
 import { adviseLoad, type DoneExercise, type LoadAdvice, setsSummary, STEP_KG } from './loads.ts'
 import {
   doneOf,
@@ -134,6 +134,8 @@ export interface RunExercise {
   readonly advice: LoadAdvice
   readonly machine: Machine | null
   readonly flag: PainFlag | null
+  // In the lighter version, done as its regression, and why (lighter.ts)
+  readonly swap: Pick<LighterSession['swapped'][number], 'regression' | 'why'> | null
   // How it is done: Garmin's animation, or a video search
   readonly demo: Demo
 }
@@ -149,6 +151,9 @@ export interface SessionRun {
   // A programme session: where it is best done; the other variant is a link away
   readonly place: Place | null
   readonly minutes: number
+  // The morning's lighter version (sets halved, the heavy and painful exercises regressed): the
+  // exercises it asked to regress; null for the session as planned
+  readonly light: ReadonlyArray<string> | null
   // What to set up first (the chair)
   readonly note: string | null
   readonly steps: ReadonlyArray<Step>
@@ -374,6 +379,21 @@ export const exactKeysOf = (program: StrengthProgram): ReadonlyMap<string, strin
 export const musclesOf = (ids: ReadonlyArray<string>, labelOf: (id: string) => string) =>
   [...new Set(ids.map((id) => labelOf(id).replace(/, côté (?:gauche|droit)$/u, '')))].join(', ')
 
+// A programme exercise as the player's steps run it: by its logbook id; in the lighter version
+// (`light`) its sets halved, and when swapped its regression's words for the cue, without the
+// tempo its own lowering set
+const workOf = (
+  exercise: Prescribed,
+  light: { readonly swap: LighterSession['swapped'][number] | null } | null
+): Prescribed => {
+  const id = runId(exercise)
+  if (light === null) return { ...exercise, id }
+  const sets = lightSets(exercise.sets)
+  return light.swap === null
+    ? { ...exercise, id, sets }
+    : { ...exercise, id, sets, cue: light.swap.regression, tempo: null }
+}
+
 // The player's view of a programme exercise as prescribed that day
 export const programExercise = (
   exercise: Prescribed,
@@ -382,6 +402,7 @@ export const programExercise = (
     readonly machine: Machine | null
     readonly body_kg: number | null
     readonly flag: PainFlag | null
+    readonly swap: RunExercise['swap']
     readonly labelOf: (id: string) => string
   }
 ): RunExercise => ({
@@ -402,10 +423,11 @@ export const programExercise = (
     history: context.done,
     start_bw: exercise.start_bw,
     body_kg: context.body_kg,
-    painful: context.flag !== null,
+    painful: context.flag !== null || context.swap !== null,
   }),
   machine: context.machine,
   flag: context.flag,
+  swap: context.swap,
   demo: demoOf(
     runId(exercise),
     exercise.name,
@@ -442,6 +464,7 @@ export const homeExercise = (
   }),
   machine: null,
   flag: context.flag,
+  swap: null,
   demo: demoOf(exercise.id, exercise.name, null),
 })
 
@@ -634,10 +657,13 @@ export class Strength extends Context.Service<
     readonly library: Effect.Effect<ReadonlyArray<LibraryEntry>, StrengthError>
     // A session for the player: the programme's (A, B… as the phase asks it that day, or the next
     // phase's in a recovery week) or a home session; null when there is none of that id
+    // `regress`: the morning's lighter version (lighter.ts), these exercises regressed with the
+    // eccentric and plyometric ones and the pain rule's; null for the session as planned
     readonly run: (
       source: LogSource,
       id: string,
-      variant: Variant
+      variant: Variant,
+      regress: ReadonlyArray<string> | null
     ) => Effect.Effect<SessionRun | null, StrengthError | DatabaseError>
   }
 >()('garmin/Strength') {
@@ -968,6 +994,7 @@ export class Strength extends Context.Service<
               machine: context.machines[id] ?? null,
               body_kg: context.body,
               flag: flags.find((flag) => flag.exercise_id === exercise.id) ?? null,
+              swap: null,
               labelOf,
             }).advice
             return [id, advice]
@@ -1063,7 +1090,8 @@ export class Strength extends Context.Service<
       const run = Effect.fn('Strength.run')(function* (
         source: LogSource,
         id: string,
-        variant: Variant
+        variant: Variant,
+        regress: ReadonlyArray<string> | null
       ) {
         const today = yield* parisToday
         const current = (yield* program).program
@@ -1081,26 +1109,45 @@ export class Strength extends Context.Service<
           )
           const labelOf = labelFrom(yield* readableCatalog(anatomy))
           const flags = painFlags(plan.exercises, pains, threshold)
+          const lighter =
+            regress === null
+              ? null
+              : lighterSession(
+                  movesOf(plan.exercises, flags).map((move): StrengthMove => ({
+                    id: move.id,
+                    name: move.name,
+                    sets: move.sets,
+                    tempo: move.tempo,
+                    regression: move.regression,
+                    flagged: move.flagged || regress.includes(move.id),
+                  }))
+                )
+          const swapOf = (exercise: Prescribed) =>
+            lighter?.swapped.find((swap) => swap.id === exercise.id) ?? null
           const exercises = plan.exercises.map((exercise) =>
             programExercise(exercise, {
               done: context.doneFor(runId(exercise)),
               machine: context.machines[runId(exercise)] ?? null,
               body_kg: context.body,
               flag: flags.find((flag) => flag.exercise_id === exercise.id) ?? null,
+              swap: swapOf(exercise),
               labelOf,
             })
           )
           const steps = programSteps(
-            plan.exercises.map((exercise) => ({ ...exercise, id: runId(exercise) }))
+            plan.exercises.map((exercise) =>
+              workOf(exercise, lighter === null ? null : { swap: swapOf(exercise) })
+            )
           )
           return {
             source,
             session: plan.session.id,
             title: `Séance ${plan.session.id} · ${plan.session.name}`,
-            subtitle: `${plan.phase.label} · ${variant === 'gym' ? 'à la salle' : 'à la maison'}`,
+            subtitle: `${plan.phase.label} · ${variant === 'gym' ? 'à la salle' : 'à la maison'}${lighter === null ? '' : ' · version allégée'}`,
             variant,
             place,
             minutes: sessionMinutes(steps),
+            light: regress,
             note: null,
             steps,
             exercises: Object.fromEntries(exercises.map((exercise) => [exercise.id, exercise])),
@@ -1118,6 +1165,7 @@ export class Strength extends Context.Service<
           variant: null,
           place: null,
           minutes: sessionMinutes(steps),
+          light: null,
           note: HOME_EQUIPMENT_NOTE,
           steps,
           exercises: Object.fromEntries(

@@ -12,6 +12,7 @@ import {
 import { api } from '#src/api/client.ts'
 import { ANGLES, type AnimatedKey, angleUrl, type Demo, searchUrl } from '#src/strength/demos.ts'
 import { PLACE_LABEL } from '#src/strength/dose.ts'
+import { lightSearch } from '#src/strength/lighter.ts'
 import {
   EFFORT_LABEL,
   EFFORTS,
@@ -169,6 +170,8 @@ const useNow = (on: boolean) => {
 // --- Words
 
 const SIDE = { left: 'côté gauche', right: 'côté droit' } as const
+// Why the lighter version regresses an exercise (lighter.ts)
+const SWAP_WHY = { eccentric: 'excentrique', plyometric: 'pliométrie', pain: 'douleur' } as const
 const BLOCK = { warmup: 'Échauffement', main: 'Séance', cooldown: 'Étirements' } as const
 
 const setLabel = (step: Step) =>
@@ -554,7 +557,8 @@ const hasStill = (demo: Demo) => demo.kind !== 'search'
 // --- The player
 
 export function SessionPlayer({ session }: { readonly session: SessionRun }) {
-  const key = `${session.source}/${session.session}/${session.variant ?? ''}`
+  // The lighter version is another run: its sets and swaps are not the full session's
+  const key = `${session.source}/${session.session}/${session.variant ?? ''}${session.light === null ? '' : '/light'}`
   const steps = session.steps
   // The server's render and the first in the browser: the overview; the kept run once mounted
   const [run, setRun] = useState<Run>(() => fresh(key, session))
@@ -978,7 +982,14 @@ export function SessionPlayer({ session }: { readonly session: SessionRun }) {
           <p className="player-block">{setLabel(step)}</p>
           <h1 className="player-name as-is">{step.name}</h1>
           <p className="player-target">{targetLabel(step, exercise)}</p>
-          {exercise?.flag === null || exercise?.flag === undefined ? null : (
+          {exercise?.swap === null || exercise?.swap === undefined ? null : (
+            <p className="renfo-warn">
+              Version allégée ({SWAP_WHY[exercise.swap.why]}) : {exercise.swap.regression}
+            </p>
+          )}
+          {exercise?.flag === null ||
+          exercise?.flag === undefined ||
+          exercise.swap !== null ? null : (
             <p className="renfo-warn">
               Règle des 3/10 ({exercise.flag.structures.map((s) => `${s.pain}/10`).join(', ')}) :{' '}
               {exercise.flag.regression}
@@ -1117,6 +1128,8 @@ function Overview({
                   source: 'program',
                   id: session.session,
                   variant: session.variant === 'gym' ? 'maison' : 'gym',
+                  // The other variant lightened alike: the same exercises regressed
+                  ...(session.light === null ? {} : lightSearch(session.light)),
                 }}
               >
                 {session.variant === 'gym' ? 'Version maison →' : 'Version salle →'}
@@ -1138,8 +1151,15 @@ function Overview({
                 <DemoStill demo={exercise.demo} name={exercise.name} />
                 <div>
                   <strong>{exercise.name}</strong>
-                  {exercise.flag === null ? null : (
-                    <span className="renfo-warn"> · règle des 3/10</span>
+                  {exercise.swap === null ? (
+                    exercise.flag === null ? null : (
+                      <span className="renfo-warn"> · règle des 3/10</span>
+                    )
+                  ) : (
+                    <span className="renfo-warn">
+                      {' '}
+                      · en régression : {exercise.swap.regression}
+                    </span>
                   )}
                   <br />
                   {first === undefined ? null : doseText(first, exercise)}

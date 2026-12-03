@@ -15,11 +15,12 @@ import {
 } from '#src/components/format.ts'
 import { isOff, measureFraction, shownLimit, shownReasons } from '#src/components/gauge.ts'
 import { pageTitle } from '#src/components/nav.ts'
-import type { Decision } from '#src/morning/decision.ts'
+import type { Decision, SessionDecision } from '#src/morning/decision.ts'
 import type { Morning } from '#src/morning/morning.ts'
 import type { ListedRace } from '#src/races/races.ts'
 import type { HomeDay, Period, RecentActivity, Week } from '#src/stats.ts'
 import { PLACE_LABEL } from '#src/strength/dose.ts'
+import { lightSearch } from '#src/strength/lighter.ts'
 import { type Burn, type Light, type Measure, MEASURE_LABELS, type Verdict } from '#src/today.ts'
 
 // The day's four questions, in order: this morning (the verdict on the night, its numbers), today
@@ -258,9 +259,19 @@ function VerdictCard({ verdict, decision }: { verdict: Verdict; decision: Decisi
 }
 
 // Today's strength session as the Renfo page has it: its exercises by name, the pain rule's count,
-// and the player started at the gym or at home
-function StrengthLine({ strength }: { strength: NonNullable<Morning['strength']> }) {
+// and the player started at the gym or at home, as the morning decided it: lightened, or not today
+function StrengthLine({
+  strength,
+  decided,
+}: {
+  strength: NonNullable<Morning['strength']>
+  decided: SessionDecision | undefined
+}) {
   const session = strength.session
+  const light =
+    decided?.action === 'lighten' && decided.lighter !== null
+      ? lightSearch(decided.lighter.swapped.map((swap) => swap.id))
+      : null
   return (
     <>
       <p className="note">{strength.exercises.join(' · ')}</p>
@@ -269,7 +280,9 @@ function StrengthLine({ strength }: { strength: NonNullable<Morning['strength']>
           Règle des 3/10 : {strength.flags} exercice{strength.flags > 1 ? 's' : ''} à régresser
         </p>
       ) : null}
-      {session === null ? null : (
+      {session === null ? null : decided?.action === 'rest' ? (
+        <p className="note">{decided.text}</p>
+      ) : (
         <>
           {strength.place === null ? null : (
             <p className="note place">
@@ -289,9 +302,10 @@ function StrengthLine({ strength }: { strength: NonNullable<Morning['strength']>
                     : 'cta'
                 }
                 to="/renfo/seance"
-                search={{ source: 'program', id: session, variant }}
+                search={{ source: 'program', id: session, variant, ...light }}
               >
                 {variant === 'gym' ? '▶ À la salle' : '▶ À la maison'}
+                {light === null ? '' : ', allégée'}
               </Link>
             ))}
           </div>
@@ -308,18 +322,20 @@ function PlanCard({
   sessions,
   planned,
   strength,
+  decision,
 }: {
   sessions: Morning['today']['sessions']
   planned: HomeDay['planned']
   strength: Morning['strength']
+  decision: Decision
 }) {
   const kcalOf = (id: number | null) => planned.find((workout) => workout.id === id)?.kcal ?? null
+  // The strength session's decision (the decision reads the sessions still to do, by name)
+  const decided = decision.sessions.find((one) => one.kind === 'strength')
   return (
     <div className="card">
       <h2>Au programme</h2>
-      {sessions.length === 0 ? (
-        <p className="note">Rien de prévu aujourd'hui : repos, ou une sortie libre.</p>
-      ) : null}
+      {sessions.length === 0 ? <p className="note">{decision.text}</p> : null}
       {sessions.map((session) => {
         const done = session.done ? ' · faite' : ''
         const minutes = session.minutes === null ? '' : ` · ${fmt(session.minutes)} min`
@@ -330,7 +346,7 @@ function PlanCard({
                 Renfo proposé : {session.name}
                 <span className="note"> · pas encore sur la montre{done}</span>
               </p>
-              <StrengthLine strength={strength} />
+              <StrengthLine strength={strength} decided={decided} />
             </div>
           )
         }
@@ -342,7 +358,7 @@ function PlanCard({
                 {minutes}
                 {done}
               </p>
-              <StrengthLine strength={strength} />
+              <StrengthLine strength={strength} decided={decided} />
             </div>
           )
         }
@@ -591,6 +607,7 @@ function Dashboard() {
             sessions={d.morning.today.sessions}
             planned={d.day.planned}
             strength={d.morning.strength}
+            decision={d.morning.decision}
           />
           <EnergyLine burn={d.day.burn} protein_g={d.day.protein_g} weighed={d.day.weighed} />
           <CafeLine today={caffeine} />

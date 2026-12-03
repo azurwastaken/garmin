@@ -240,11 +240,17 @@ export const web = {
           source: Schema.Literals(LOG_SOURCES),
           id: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]{1,40}$/u)),
           variant: Schema.Literals(['gym', 'maison']),
+          // The morning's lighter version, these exercises regressed (lighter.ts); none: as planned
+          light: Schema.optionalKey(Schema.Array(ExerciseId).check(Schema.isMaxLength(40))),
         })
       )
     )
     .handler(({ input, context }) =>
-      context.run(Strength.use((strength) => strength.run(input.source, input.id, input.variant)))
+      context.run(
+        Strength.use((strength) =>
+          strength.run(input.source, input.id, input.variant, input.light ?? null)
+        )
+      )
     ),
 
   // Every exercise the app runs, with how it is shown done (the exercises' page)
