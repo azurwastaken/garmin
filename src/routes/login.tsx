@@ -24,7 +24,7 @@ function Login() {
     <div className="shell" style={{ maxWidth: 408, paddingTop: '12vh' }}>
       <div className="card">
         <h1>Jarvis</h1>
-        <p className="sub">Le mot de passe de l'app (le même que le jeton du MCP).</p>
+        <p className="sub">Le mot de passe de l'app, le même que celui donné à Claude.</p>
         <form className="stack" method="post" action="/auth/login">
           <input type="hidden" name="next" value={next ?? '/'} />
           <label>

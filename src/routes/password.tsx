@@ -29,8 +29,8 @@ function Password() {
     <main style={{ maxWidth: 460 }}>
       <h1>Mot de passe de l'app</h1>
       <p className="sub">
-        Celui du site et du MCP. Le changer déconnecte tes autres navigateurs, et le MCP devra
-        prendre le nouveau.
+        Celui du site et de Claude. Le changer déconnecte tes autres navigateurs, et Claude devra se
+        reconnecter avec le nouveau.
       </p>
       <section className="card" style={{ marginTop: 0 }}>
         <form className="stack" method="post" action="/auth/password">

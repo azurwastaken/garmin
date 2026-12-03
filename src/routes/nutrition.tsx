@@ -349,9 +349,7 @@ function SupplementsSection({ day }: { day: SupplementDay }) {
       </p>
       {day.items.length === 0 ? (
         <div className="card">
-          <p className="note">
-            Aucun complément enregistré : le coach les ajoute avec set_supplements.
-          </p>
+          <p className="note">Aucun complément enregistré : demande à Claude d’en ajouter un.</p>
         </div>
       ) : (
         <div className="grid cols-2">

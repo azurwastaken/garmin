@@ -73,7 +73,7 @@ function BodyMap() {
         <div>
           <h1>Carte du corps</h1>
           <p className="sub">
-            Clique là où ça fait mal : la douleur va au journal, Claude la lit avec body_history
+            Montre où ça fait mal : la douleur va au journal, où Claude la retrouve
           </p>
         </div>
         <nav className="periods" aria-label="Période">
@@ -93,10 +93,16 @@ function BodyMap() {
       </div>
       {catalog.tag === 'loading' ? <p className="note">Chargement du modèle…</p> : null}
       {catalog.tag === 'absent' ? (
-        <p className="note">
-          Modèle absent : copie le dossier anatomy/ (runner.glb, structures.json) dans le DATA_DIR
-          du serveur.
-        </p>
+        <div className="note">
+          <p>Le modèle 3D du corps n’est pas installé sur le serveur.</p>
+          <details className="install">
+            <summary>Installation</summary>
+            <p>
+              Copie le dossier anatomy/ (runner.glb, structures.json) dans le dossier de données du
+              serveur, puis recharge la page.
+            </p>
+          </details>
+        </div>
       ) : null}
       {catalog.tag === 'failed' ? (
         <p className="error">Le modèle ne se charge pas : {catalog.message}</p>
@@ -348,7 +354,7 @@ function PainForm({
   return (
     <section ref={reveal} className="card body-form">
       <div className="body-panel-head">
-        <h2>{structureLabel(structure.french, side)}</h2>
+        <h2 className="as-is">{structureLabel(structure.french, side)}</h2>
         <button type="button" className="secondary" onClick={onClose}>
           Fermer
         </button>
@@ -447,7 +453,7 @@ function PinNote({ pin, onClose }: { readonly pin: BodyPin; readonly onClose: ()
   return (
     <section ref={reveal} className="card body-form">
       <div className="body-panel-head">
-        <h2>{where(pin)}</h2>
+        <h2 className="as-is">{where(pin)}</h2>
         <button type="button" className="secondary" onClick={onClose}>
           Fermer
         </button>

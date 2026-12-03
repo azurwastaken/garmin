@@ -815,7 +815,7 @@ export function SessionPlayer({ session }: { readonly session: SessionRun }) {
     return (
       <div className="player">
         <p className="player-block">Terminé</p>
-        <h1>{session.title}</h1>
+        <h1 className="as-is">{session.title}</h1>
         <div className="grid cols-3 player-totals">
           <div className="tile">
             <div className="label">Durée</div>
@@ -976,7 +976,7 @@ export function SessionPlayer({ session }: { readonly session: SessionRun }) {
         <div className="player-work">
           <DemoView demo={exercise?.demo ?? step.demo} name={step.name} />
           <p className="player-block">{setLabel(step)}</p>
-          <h1 className="player-name">{step.name}</h1>
+          <h1 className="player-name as-is">{step.name}</h1>
           <p className="player-target">{targetLabel(step, exercise)}</p>
           {exercise?.flag === null || exercise?.flag === undefined ? null : (
             <p className="renfo-warn">
@@ -1099,7 +1099,7 @@ function Overview({
   return (
     <div className="player">
       <p className="player-block">{session.subtitle}</p>
-      <h1>{session.title}</h1>
+      <h1 className="as-is">{session.title}</h1>
       <p className="sub">
         Environ {fmt(session.minutes)} min · {exercises.length} exercice
         {exercises.length > 1 ? 's' : ''}

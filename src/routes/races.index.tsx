@@ -77,7 +77,7 @@ function RacesPage() {
       <h1>Objectifs</h1>
       <p className="sub">
         Le parcours (GPX), ses segments, la prévision d’après tes sorties, et le plan à discuter
-        avec Claude (outils MCP <code>get_race</code>, <code>plan_race</code>).
+        avec Claude.
       </p>
 
       <section className="hud-panel">
@@ -168,8 +168,7 @@ function RacesPage() {
           </button>
         </form>
         <p className="note muted">
-          Les ravitaillements et les barrières horaires s’ajoutent avec Claude (
-          <code>add_race</code> avec le slug de la course).
+          Les ravitaillements et les barrières horaires : demande à Claude de les ajouter.
         </p>
       </section>
     </main>

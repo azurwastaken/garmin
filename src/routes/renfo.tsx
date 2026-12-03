@@ -192,7 +192,7 @@ function NextCard({
           <p className="note">
             {next.from === 'calendar'
               ? 'Au calendrier Garmin : la montre l’a à sa prochaine synchronisation.'
-              : 'Proposée, pas encore sur la montre : demande à Claude de pousser la semaine (schedule_strength).'}
+              : 'Proposée, pas encore sur la montre : demande à Claude d’envoyer la semaine à la montre.'}
           </p>
         </>
       )}
@@ -710,8 +710,8 @@ function ProgramSection({
       </p>
       <p className="sub">
         {saved
-          ? 'Celui convenu avec le coach (data/strength/program.json).'
-          : 'Le programme par défaut du 24/11/2026 : Claude le change avec set_strength_program.'}{' '}
+          ? 'Celui convenu avec Claude.'
+          : 'Le programme par défaut du 24/11/2026 : demande à Claude de l’adapter.'}{' '}
         {plans[0] === undefined ? '' : `Doses de la phase « ${plans[0].phase.label} ».`}
       </p>
       {plans.map((plan) => (
@@ -756,10 +756,13 @@ function ProgramSection({
                       <span className="muted">{muscles(exercise.secondary, labels)}</span>
                     </td>
                     <td>
-                      <code>{exercise.garmin.exercise_name}</code>
-                      {exercise.garmin.match === 'closest' ? (
-                        <span className="muted"> (le plus proche du catalogue)</span>
-                      ) : null}
+                      {exercise.garmin.match === 'closest' ? 'le plus proche' : 'reconnu'}{' '}
+                      <abbr
+                        className="code-hint"
+                        title={`Garmin : ${exercise.garmin.category} / ${exercise.garmin.exercise_name}`}
+                      >
+                        ?
+                      </abbr>
                     </td>
                   </tr>
                 ))}

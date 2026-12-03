@@ -36,7 +36,7 @@ function Access() {
     <main style={{ maxWidth: 640 }}>
       <h1>Accès MCP</h1>
       <p className="sub">
-        Les applications autorisées à lire tes données par le MCP. Changer le mot de passe les
+        Les applications autorisées à lire tes données, Claude en tête. Changer le mot de passe les
         révoque toutes.
       </p>
       <section className="card" style={{ marginTop: 0 }}>
@@ -78,8 +78,8 @@ function Access() {
           </div>
         )}
       </section>
-      <section className="card">
-        <h2>Connecter Claude Code</h2>
+      <details className="card install">
+        <summary>Installation : connecter Claude Code</summary>
         <ol className="steps">
           <li>
             <code>claude mcp add --transport http garmin {mcp}</code>
@@ -89,7 +89,7 @@ function Access() {
             s'ouvre ici, tu autorises.
           </li>
         </ol>
-      </section>
+      </details>
     </main>
   )
 }

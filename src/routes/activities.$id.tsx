@@ -117,7 +117,7 @@ function Activity() {
       <p className="note">
         <Link to="/activities">← Séances</Link>
       </p>
-      <h1>{a.name ?? sport(a.sport)}</h1>
+      <h1 className="as-is">{a.name ?? sport(a.sport)}</h1>
       <p className="sub">
         {sport(a.sport)} · {longDay(a.day)} à {localTime(a.start_local)}
         {a.workout_name !== null && !(a.name ?? '').includes(a.workout_name)
