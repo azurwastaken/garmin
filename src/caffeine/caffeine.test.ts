@@ -12,6 +12,7 @@ import { addDays } from '../days.ts'
 import { Ingest, Storage } from '../ingest.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { Nutrition } from '../nutrition/nutrition.ts'
+import type { Plan } from '../sleep-insights.ts'
 import { Stats } from '../stats.ts'
 import { Logbook } from '../strength/logbook.ts'
 import { Strength } from '../strength/strength.ts'
@@ -181,6 +182,15 @@ layer(TestLayer)('Caffeine, with a sleep plan', (it) => {
       // 7 h 30 asleep last night
       expect(today.short_night).toEqual({ kind: 'fine', sleep_h: 7.5 })
       expect((yield* caffeine.page).bedtime_min).toBe(plan.tonight.bed_min + 720)
+    })
+  )
+
+  it.effect('takes the home page’s plan as it is given, without its own analysis', () =>
+    Effect.gen(function* () {
+      const given: Plan = { kind: 'too-few', missing: ['anchor'], mornings: 2, reason: 'Donné' }
+      const today = yield* Caffeine.use((caffeine) => caffeine.todayFrom(given))
+      expect(today.bedtime_source).toEqual({ kind: 'default', reason: 'Donné' })
+      expect(today.bedtime.clock).toBe('23:30')
     })
   )
 })

@@ -20,6 +20,7 @@ import { Database, type DatabaseError } from '../db.ts'
 import { writeAtomic } from '../files.ts'
 import { Ingest } from '../ingest.ts'
 import { caffeine, daily } from '../schema.ts'
+import type { Plan } from '../sleep-insights.ts'
 import { Stats } from '../stats.ts'
 
 import {
@@ -32,6 +33,7 @@ import {
   resolveIntake,
 } from './intake.ts'
 import {
+  type Bedtime,
   bedtimeFrom,
   bedtimeOn,
   type CaffeineDay,
@@ -103,6 +105,9 @@ export class Caffeine extends Context.Service<
     // The intake removed
     readonly remove: (time: Instant) => Effect.Effect<CaffeineIntake, CaffeineNotFound>
     readonly today: Effect.Effect<CaffeineToday, DatabaseError>
+    // Today's, tonight's bedtime from a sleep plan the caller already has (the home page's, which
+    // its morning reads too) rather than from an analysis of its own
+    readonly todayFrom: (plan: Plan) => Effect.Effect<CaffeineToday, DatabaseError>
     // A day's (Paris): its intakes, its bedtime at tonight's clock, the night ending that morning
     readonly day: (day: string) => Effect.Effect<CaffeineToday, DatabaseError>
     readonly page: Effect.Effect<CaffeinePage, DatabaseError>
@@ -194,8 +199,7 @@ export class Caffeine extends Context.Service<
         bedtimeFrom(insights.plan)
       )
 
-      const dayView = Effect.fn('Caffeine.day')(function* (day: string) {
-        const bed = yield* bedtime
+      const viewOn = Effect.fnUntraced(function* (day: string, bed: Bedtime) {
         return todayView({
           today: day,
           now: yield* Clock.currentTimeMillis,
@@ -206,7 +210,15 @@ export class Caffeine extends Context.Service<
         })
       })
 
+      const dayView = Effect.fn('Caffeine.day')(function* (day: string) {
+        return yield* viewOn(day, yield* bedtime)
+      })
+
       const today = Effect.flatMap(parisToday, dayView)
+
+      const todayFrom = Effect.fn('Caffeine.todayFrom')(function* (plan: Plan) {
+        return yield* viewOn(yield* parisToday, bedtimeFrom(plan))
+      })
 
       const sleep = Effect.gen(function* () {
         const rows = yield* use((db) => db.select().from(caffeine).orderBy(caffeine.time).all())
@@ -255,7 +267,7 @@ export class Caffeine extends Context.Service<
         } satisfies CaffeinePage
       })
 
-      return Caffeine.of({ log, remove, today, day: dayView, page, sleep })
+      return Caffeine.of({ log, remove, today, todayFrom, day: dayView, page, sleep })
     })
   )
 }

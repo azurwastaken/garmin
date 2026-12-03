@@ -22,7 +22,7 @@ import { type WithingsStatus, withingsStatus, WithingsSync } from '../withings/s
 
 import { areas } from './areas.ts'
 import { base, standard } from './base.ts'
-import { NUTRITION_SPANS, RUNS_SPANS, SLEEP_PERIODS } from './periods.ts'
+import { INSIGHT_MIN_DAYS, NUTRITION_SPANS, RUNS_SPANS, SLEEP_PERIODS } from './periods.ts'
 
 // sync_runs.warnings: the JSON array the sync wrote
 const decodeWarnings = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)))
@@ -105,10 +105,12 @@ export const web = {
     context.run(
       Effect.gen(function* () {
         const stats = yield* Stats
+        // The sleep analysis once: the morning and the caffeine card both read its plan
+        const { plan } = yield* stats.sleepInsights(INSIGHT_MIN_DAYS)
         return {
-          dashboard: yield* stats.dashboard,
+          dashboard: yield* stats.dashboard(plan),
           garmin: yield* garminView,
-          caffeine: yield* Caffeine.use((caffeine) => caffeine.today),
+          caffeine: yield* Caffeine.use((caffeine) => caffeine.todayFrom(plan)),
         }
       })
     )

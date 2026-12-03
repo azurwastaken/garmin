@@ -30,6 +30,7 @@ import {
   insightsOf,
   type MealTime,
   type Note,
+  type Plan,
   type SleepInsights,
   sleptOnly,
   startedBy,
@@ -442,9 +443,11 @@ const NO_ZONES: Zones = { z1_s: 0, z2_s: 0, z3_s: 0, z4_s: 0, z5_s: 0 }
 export class Stats extends Context.Service<
   Stats,
   {
-    readonly dashboard: Effect.Effect<Dashboard, DatabaseError>
-    // The home page's « Ce matin » and the MCP's morning_check
-    readonly morning: (day: string) => Effect.Effect<Morning, DatabaseError>
+    // The home page; sleepPlan, the sleep analysis's plan when the caller already has it (the
+    // home page's handler, whose caffeine card reads it too), else run here
+    readonly dashboard: (sleepPlan?: Plan) => Effect.Effect<Dashboard, DatabaseError>
+    // The home page's « Ce matin » and the MCP's morning_check; sleepPlan as dashboard's
+    readonly morning: (day: string, sleepPlan?: Plan) => Effect.Effect<Morning, DatabaseError>
     readonly runs: (span: RunsSpan) => Effect.Effect<RunsView, DatabaseError>
     readonly activities: (sport: string | null) => Effect.Effect<ActivitiesView, DatabaseError>
     readonly activity: (id: number) => Effect.Effect<ActivityView | null, DatabaseError>
@@ -527,7 +530,7 @@ export class Stats extends Context.Service<
         } satisfies HomeDay
       })
 
-      const morning = Effect.fn('Stats.morning')(function* (day: string) {
+      const morning = Effect.fn('Stats.morning')(function* (day: string, sleepPlan?: Plan) {
         const readings = yield* all<Reading>(sql`
           SELECT day, hrv, resting_hr, recovery_time_h FROM daily
           WHERE day BETWEEN ${addDays(day, -28)} AND ${day}`)
@@ -562,7 +565,7 @@ export class Stats extends Context.Service<
           day,
           readings,
           night: night ?? null,
-          sleepPlan: (yield* insightsOn(day, INSIGHT_MIN_DAYS)).plan,
+          sleepPlan: sleepPlan ?? (yield* insightsOn(day, INSIGHT_MIN_DAYS)).plan,
           painNotes,
           catalog: painNotes.length > 0 ? yield* readableCatalog(anatomy) : null,
           statuses: yield* statuses.list,
@@ -580,7 +583,7 @@ export class Stats extends Context.Service<
         })
       })
 
-      const dashboard = Effect.gen(function* () {
+      const dashboard = Effect.fn('Stats.dashboard')(function* (sleepPlan?: Plan) {
         const today = yield* parisToday
         const [totals] = yield* all<Totals>(sql`
           SELECT count(*) AS activities, min(day) AS first_day,
@@ -634,7 +637,7 @@ export class Stats extends Context.Service<
           FROM activities ORDER BY start_local DESC LIMIT 12`)
         return {
           today,
-          morning: yield* morning(today),
+          morning: yield* morning(today, sleepPlan),
           day: yield* homeDayOf(today),
           totals: totals ?? { activities: 0, first_day: null, days: 0, distance_km: 0 },
           last7,

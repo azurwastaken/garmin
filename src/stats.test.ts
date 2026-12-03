@@ -10,6 +10,7 @@ import { Ingest, Storage } from './ingest.ts'
 import { Statuses } from './morning/statuses.ts'
 import { Nutrition } from './nutrition/nutrition.ts'
 import { DEFAULT_PLAN } from './nutrition/plan.ts'
+import type { Plan } from './sleep-insights.ts'
 import { minutesOf, sleepAverages, Stats, withClock, type SleepNight } from './stats.ts'
 import { Logbook } from './strength/logbook.ts'
 import { DEFAULT_PROGRAM, phaseOn } from './strength/program.ts'
@@ -156,7 +157,7 @@ layer(TestLayer, { excludeTestServices: true })('Stats, the morning', (it) => {
       })
       yield* Ingest.use((ingest) => ingest.run())
 
-      const { morning, day: home } = yield* Stats.use((stats) => stats.dashboard)
+      const { morning, day: home } = yield* Stats.use((stats) => stats.dashboard())
       // Today's night on its normal, Garmin's 6 hours of recovery left
       expect(morning.verdict).toMatchObject({ kind: 'judged', light: 'green', recovery_h: 6 })
       // 1800 s at 300 kcal per 1190 s
@@ -202,7 +203,7 @@ layer(TestLayer, { excludeTestServices: true })('Stats, the morning', (it) => {
           workoutSegments: [],
         })
         yield* Ingest.use((ingest) => ingest.run())
-        const { morning } = yield* Stats.use((stats) => stats.dashboard)
+        const { morning } = yield* Stats.use((stats) => stats.dashboard())
         expect(morning.strength).toMatchObject({ from: 'calendar', title: name, flags: 0 })
         // The programme's exercises, on a day a phase covers (none in the recovery week)
         if (phaseOn(DEFAULT_PROGRAM.phases, today) !== null) {
@@ -223,7 +224,7 @@ layer(TestLayer, { excludeTestServices: true })('Stats, the morning', (it) => {
       yield* put(`journal/${today.slice(0, 4)}/${today}T09-00-00.000Z.json`, pinned)
       yield* Ingest.use((ingest) => ingest.run())
       const where = Effect.map(
-        Stats.use((stats) => stats.dashboard),
+        Stats.use((stats) => stats.dashboard()),
         ({ day }) => day.notes.filter((note) => note.time === pinned.time).map((note) => note.where)
       )
       expect(yield* where).toEqual(['vastus_lateralis_r'])
@@ -234,10 +235,20 @@ layer(TestLayer, { excludeTestServices: true })('Stats, the morning', (it) => {
     })
   )
 
+  it.effect('reads the sleep plan it is given rather than running the analysis again', () =>
+    Effect.gen(function* () {
+      const given: Plan = { kind: 'too-few', missing: ['plateau'], mornings: 0, reason: 'Donné' }
+      const { morning } = yield* Stats.use((stats) => stats.dashboard(given))
+      expect(morning.sleep).toMatchObject({ debt_h: null, tonight: null, sentence: 'Donné' })
+      const own = yield* Stats.use((stats) => stats.dashboard())
+      expect(own.morning.sleep.sentence).not.toBe('Donné')
+    })
+  )
+
   it.effect("reads the protein from the nutrition plan's file, the page up when it is broken", () =>
     Effect.gen(function* () {
       const protein = Effect.map(
-        Stats.use((stats) => stats.dashboard),
+        Stats.use((stats) => stats.dashboard()),
         ({ day }) => day.protein_g
       )
       yield* put('nutrition/plan.json', { ...DEFAULT_PLAN, protein_g: 140 })
