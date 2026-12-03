@@ -778,7 +778,10 @@ describe('the nutrition tools', () => {
       day: { type: 'rest', from: 'nothing' },
       target: { kcal: 1900, protein_g: 130, run_carbs_g_per_h: null },
       trend: { kind: 'too-few', weigh_ins: 0 },
+      // The trend's status, and apart from it the status period (set_status) of the day
+      status: 'too-few',
       latest: null,
+      period: null,
     })
     expect(Object.keys(data as object).toSorted()).toEqual([
       'day',
@@ -786,6 +789,7 @@ describe('the nutrition tools', () => {
       'latest',
       'levers',
       'peak',
+      'period',
       'phase',
       'status',
       'supplements',

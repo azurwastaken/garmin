@@ -18,7 +18,7 @@ import { Journal } from '../journal/log.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import { MealJson } from '../meals/meal.ts'
 import { Meals } from '../meals/meals.ts'
-import { isActiveOn, STATUS_KINDS, StatusDay, StatusJson } from '../morning/status.ts'
+import { activeOn, isActiveOn, STATUS_KINDS, StatusDay, StatusJson } from '../morning/status.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { Nutrition, todayOf } from '../nutrition/nutrition.ts'
 import { NutritionPlanJson } from '../nutrition/plan.ts'
@@ -981,7 +981,7 @@ const nutritionToday = tool({
   name: 'nutrition_today',
   title: "Today's nutrition target, weight trend, supplements and peak weight",
   description:
-    "What the nutrition plan says on a day (Paris; day, default today, e.g. tomorrow's long run): day (its type: rest, easy, quality or long, and why), target (kcal, protein, run carbs per hour), phase, trend (kg_per_week, its weigh-ins) and status (on-track, too-fast, slow, stalled, too-few, maintenance, no-phase), latest weigh-in; supplements (the day's intakes, schedules, nutrient totals against upper limits); peak (lean mass, peak weight at 10-13 % fat, dates at the plan's pace); levers (ranked, with kcal effects); ideas (a day of meals for the target). What each means: guide nutrition.",
+    "What the nutrition plan says on a day (Paris; day, default today): day (its type: rest, easy, quality or long, and why), period (set_status, or null), target (kcal, protein, run carbs per hour), phase, trend (kg_per_week, its weigh-ins) and status (on-track, too-fast, slow, stalled, too-few, maintenance, no-phase), latest weigh-in; supplements (the day's intakes, schedules, nutrient totals against upper limits); peak (lean mass, peak weight at 10-13 % fat, dates at the plan's pace); levers (ranked, with kcal effects); ideas (a day of meals for the target). What each means: guide nutrition.",
   method: 'GET',
   path: '/nutrition/today',
   tags: ['nutrition'],
@@ -997,10 +997,12 @@ const nutritionToday = tool({
   )
   .handler(({ input, context }) =>
     context.run(
-      Effect.map(
-        Nutrition.use((nutrition) => nutrition.view(90, input.day)),
-        todayOf
-      )
+      Effect.gen(function* () {
+        const view = todayOf(yield* Nutrition.use((nutrition) => nutrition.view(90, input.day)))
+        // The day's illness, injury or trip: the plan types the day from its sessions alone
+        const statuses = yield* Statuses.use((store) => store.list)
+        return { ...view, period: activeOn(statuses, view.today) }
+      })
     )
   )
 
