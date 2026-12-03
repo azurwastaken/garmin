@@ -299,6 +299,9 @@ describe('the decision table', () => {
         input({ status: { kind: 'ill', from: DAY, to: addDays(DAY, 1) }, sessions: [quality] })
       ).why
     ).toEqual(["malade depuis le lundi 7 décembre jusqu'au mardi 8 décembre : pas d'entraînement"])
+    expect(
+      decide(input({ status: { kind: 'injured', from: DAY, to: DAY }, sessions: [quality] })).why
+    ).toEqual(['blessure déclarée le lundi 7 décembre : pas de course'])
     expect(decide(input({ light: 'orange', sessions: [quality] })).why).toEqual([
       "jour orange : pas d'intensité (« Seuil 3×10 », séance de qualité)",
     ])

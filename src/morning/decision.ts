@@ -277,11 +277,16 @@ const sessionText = (
 
 const statusWhy = (status: NonNullable<DecisionInput['status']>) => {
   const until = status.to === undefined ? '' : ` jusqu'au ${longDay(status.to)}`
+  // A one-day period says its day once
+  const span =
+    status.to === status.from
+      ? `le ${longDay(status.from)}`
+      : `depuis le ${longDay(status.from)}${until}`
   switch (status.kind) {
     case 'ill':
-      return `malade depuis le ${longDay(status.from)}${until} : pas d'entraînement`
+      return `malade ${span} : pas d'entraînement`
     case 'injured':
-      return `blessure déclarée depuis le ${longDay(status.from)}${until} : pas de course`
+      return `blessure déclarée ${span} : pas de course`
     case 'travel':
       return `en voyage${until} : la séance se fait où tu es`
     case 'holiday':
