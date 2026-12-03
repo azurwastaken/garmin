@@ -1,11 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { createRouterClient, ORPCError } from '@orpc/server'
 import { Effect, ManagedRuntime } from 'effect'
 import { afterAll, describe, expect, it } from 'vitest'
 
-import { anatomyCatalog, dataDir, put, testLayer } from '../../test/fixtures.ts'
+import { anatomyCatalog, dailyFile, dataDir, put, testLayer } from '../../test/fixtures.ts'
 import { gpxText, syntheticCourse } from '../../test/races.ts'
 import { Services } from '../app.ts'
 import { addDays, mondayOf, parisToday } from '../days.ts'
@@ -87,6 +87,7 @@ describe('the MCP', () => {
       'delete_course',
       'delete_meal',
       'delete_note',
+      'delete_status',
       'delete_workout',
       'find_exercises',
       'get_activity',
@@ -100,6 +101,7 @@ describe('the MCP', () => {
       'log_caffeine',
       'log_meal',
       'log_note',
+      'morning_check',
       'move_workout',
       'nutrition_plan',
       'nutrition_today',
@@ -109,10 +111,12 @@ describe('the MCP', () => {
       'schedule_workout',
       'schema',
       'set_nutrition_plan',
+      'set_status',
       'set_strength_program',
       'set_supplements',
       'sleep_insights',
       'sql',
+      'status',
       'strength_history',
       'strength_program',
       'supplements',
@@ -319,7 +323,10 @@ describe('the MCP', () => {
       isError: false,
       data: { days: [], note: 'days: 365 is out of range, 90 read instead.' },
     })
-    expect((await call('daily_readiness', {})).data).not.toHaveProperty('note')
+    const readiness = await call('daily_readiness', {})
+    expect(readiness.data).not.toHaveProperty('note')
+    // History only: today's plan is morning_check's
+    expect(Object.keys(readiness.data as object)).toEqual(['day', 'days', 'baseline_28d'])
     expect(await call('weekly_load', { weeks: 0 })).toMatchObject({
       data: { note: 'weeks: 0 is out of range, 1 read instead.' },
     })
@@ -963,6 +970,110 @@ describe('the meal tools', () => {
     expect(await call('sleep_insights', {})).toMatchObject({
       data: { dinner: { nights: [], gap: [{ nights: 0 }, { nights: 0 }, { nights: 0 }] } },
     })
+  })
+})
+
+describe('the morning', () => {
+  const client = createRouterClient(router, { context: { run, origin: ORIGIN } })
+
+  it('answers morning_check as the home page shows it, the same fixture day', async () => {
+    const today = await runtime.runPromise(parisToday)
+    // A week of nights on their normal and today's, a threshold session planned today and a long
+    // run tomorrow
+    for (let back = 0; back <= 7; back += 1) {
+      const day = addDays(today, -back)
+      await runtime.runPromise(put(`connect/daily/${day.slice(0, 4)}/${day}.json`, dailyFile(day)))
+    }
+    const tomorrow = addDays(today, 1)
+    const months = [...new Set([today.slice(0, 7), tomorrow.slice(0, 7)])]
+    for (const month of months) {
+      await runtime.runPromise(
+        put(`connect/calendar/${month}.json`, {
+          calendarItems: [
+            { id: 71, itemType: 'workout', title: 'Seuil 3×10', date: today, workoutId: 81 },
+            { id: 72, itemType: 'workout', title: 'Sortie longue', date: tomorrow, workoutId: 82 },
+          ].filter((item) => item.date.startsWith(month)),
+        })
+      )
+    }
+    for (const [id, name, seconds] of [
+      [81, 'Seuil 3×10', 3600],
+      [82, 'Sortie longue', 6600],
+    ] as const) {
+      await runtime.runPromise(
+        put(`connect/workouts/${id}.json`, {
+          workoutId: id,
+          workoutName: name,
+          sportType: { sportTypeKey: 'running' },
+          estimatedDurationInSecs: seconds,
+          workoutSegments: [],
+        })
+      )
+    }
+    await runtime.runPromise(Ingest.use((ingest) => ingest.run()))
+
+    const checked = await call('morning_check', {})
+    expect(checked.isError).toBe(false)
+    const { dashboard } = await client.web.dashboard()
+    expect(checked.data).toEqual(dashboard.morning)
+    expect(checked.data).toMatchObject({
+      day: today,
+      verdict: { kind: 'judged', light: 'green' },
+      today: { kind: 'quality', sessions: [{ id: 71, name: 'Seuil 3×10', kind: 'quality' }] },
+      tomorrow: { kind: 'long', sessions: [{ id: 72, kind: 'long' }] },
+    })
+    // Another day, asked by its date: yesterday had nothing planned
+    expect(await call('morning_check', { day: addDays(today, -1) })).toMatchObject({
+      isError: false,
+      data: { day: addDays(today, -1), today: { kind: 'rest', sessions: [] } },
+    })
+    expect(await call('morning_check', { day: 'hier' })).toMatchObject({ isError: true })
+  })
+
+  it('sets a status period once, reads it, rests the morning on it and deletes it', async () => {
+    const today = await runtime.runPromise(parisToday)
+    const directory = join(await runtime.runPromise(dataDir), 'status')
+    const ill = { from: addDays(today, -1), to: today, kind: 'ill', note: 'Fièvre, 38,5' }
+    const first = await call('set_status', ill)
+    expect(first).toMatchObject({ isError: false, data: { saved: ill, today, active: [ill] } })
+    // The same key twice: one file, rewritten
+    expect(await call('set_status', ill)).toEqual(first)
+    expect(readdirSync(directory)).toEqual([`${ill.from}.ill.json`])
+    const trip = { from: addDays(today, 3), kind: 'travel', note: 'Lyon' }
+    await call('set_status', trip)
+    expect(await call('status', {})).toEqual({
+      isError: false,
+      data: { today, active: [ill], statuses: [trip, ill] },
+    })
+
+    const morning = (await call('morning_check', {})).data as {
+      status: unknown
+      decision: { action: string; sessions: Array<{ rule: string }> }
+    }
+    expect(morning.status).toEqual(ill)
+    // Ending today: still ill today, the session moved to tomorrow or later
+    expect(morning.decision).toMatchObject({ action: 'rest', sessions: [{ rule: 'ill' }] })
+
+    expect(await call('set_status', { ...ill, to: addDays(today, -2) })).toMatchObject({
+      isError: true,
+      data: { code: 'BAD_REQUEST' },
+    })
+    expect(await call('set_status', { ...ill, kind: 'bored' })).toMatchObject({ isError: true })
+
+    const deleted = await call('delete_status', { from: ill.from, kind: 'ill' })
+    expect(deleted).toEqual({
+      isError: false,
+      data: { deleted: ill, today, active: [], statuses: [trip] },
+    })
+    expect(await call('delete_status', { from: ill.from, kind: 'ill' })).toMatchObject({
+      isError: true,
+      data: { code: 'BAD_REQUEST', message: `No ill status from ${ill.from}.` },
+    })
+    expect(await call('delete_status', { from: '../races', kind: 'ill' })).toMatchObject({
+      isError: true,
+    })
+    await call('delete_status', { from: trip.from, kind: 'travel' })
+    expect(readdirSync(directory)).toEqual([])
   })
 })
 

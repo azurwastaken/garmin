@@ -309,19 +309,10 @@ export class Tools extends Context.Service<
             round(avg(sleep_s) / 3600.0, 2) AS sleep_h, round(avg(sleep_score)) AS sleep_score,
             round(avg(body_battery_wake)) AS body_battery_wake, count(*) AS days
           FROM daily WHERE day BETWEEN ${addDays(first, -28)} AND ${addDays(first, -1)}`)
-        const recent = yield* all(sql`
-          SELECT day, sport, name, distance_km, moving_min, avg_hr, training_load, aerobic_te
-          FROM activity_summary WHERE day BETWEEN ${addDays(day, -3)} AND ${day}
-          ORDER BY start_local DESC`)
-        const planned = yield* all(sql`
-          SELECT day, name, sport, steps FROM planned_workouts
-          WHERE day BETWEEN ${day} AND ${addDays(day, 1)} ORDER BY day`)
         return {
           day,
           days,
           baseline_28d: baseline ?? null,
-          last_3_days: recent,
-          planned,
           ...clampNote('days', asked, span),
         }
       })

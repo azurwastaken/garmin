@@ -13,6 +13,13 @@ import {
 } from '../caffeine/kinetics.ts'
 import { HIGH_MG, MIN_NIGHTS } from '../caffeine/sleep.ts'
 import { clock } from '../components/format.ts'
+import {
+  EASY_SWAP_MIN,
+  MOVE_WITHIN_DAYS,
+  PAIN_CAP,
+  PAIN_DAYS,
+  PAIN_STOP,
+} from '../morning/decision.ts'
 import { KCAL_TOLERANCE, SCALE } from '../nutrition/ideas.ts'
 import { CAUTIONS, UPPER_LIMITS } from '../nutrition/supplements.ts'
 import { MAX_ROWS } from '../reader.ts'
@@ -23,7 +30,7 @@ import { MAX_ROWS } from '../reader.ts'
 
 export const SYNC_NOW_TIMEOUT_S = 120
 
-const DATA_MODEL = `Data: the user's Garmin history (watch, scale): every activity from its FIT file (laps, per-second samples) and Garmin Connect's summary, plus daily wellness (sleep, HRV, resting HR, body battery, readiness), weigh-ins and the Garmin calendar's planned workouts. Synced from Garmin Connect every 3 hours (sync_status tells when; sync_now syncs at once and waits for it). The SQL is read-only; the workout tools (create_workout, schedule_workout, move_workout, unschedule_workout, delete_workout) write to the Garmin calendar and refresh planned_workouts right after; create_course puts a private course (a route to follow) from a GPX of data/ on Garmin Connect and sends it to the watch, delete_course removes one; log_note adds a note to the user's journal and delete_note removes one logged by mistake; log_caffeine logs a drink with caffeine and delete_caffeine removes one logged by mistake; log_meal logs when the user ate and delete_meal removes a meal logged by mistake; body_history reads the pains pinned on the web app's 3D body map; add_race and plan_race write the user's target races and their plans; set_nutrition_plan writes the nutrition plan agreed with the user; set_supplements writes the supplements the user takes; set_strength_program writes the strength programme, schedule_strength places a week's strength sessions and pushes them to the Garmin calendar; sleep_insights analyses the nights (bedtime and duration against recovery, the window they point to, tonight's advice).
+const DATA_MODEL = `Data: the user's Garmin history (watch, scale): every activity from its FIT file (laps, per-second samples) and Garmin Connect's summary, plus daily wellness (sleep, HRV, resting HR, body battery, readiness), weigh-ins and the Garmin calendar's planned workouts. Synced from Garmin Connect every 3 hours (sync_status tells when; sync_now syncs at once and waits for it). The SQL is read-only; the workout tools (create_workout, schedule_workout, move_workout, unschedule_workout, delete_workout) write to the Garmin calendar and refresh planned_workouts right after; create_course puts a private course (a route to follow) from a GPX of data/ on Garmin Connect and sends it to the watch, delete_course removes one; log_note adds a note to the user's journal and delete_note removes one logged by mistake; set_status records a status period (ill, injured, travel, holiday) and delete_status removes one; log_caffeine logs a drink with caffeine and delete_caffeine removes one logged by mistake; log_meal logs when the user ate and delete_meal removes a meal logged by mistake; body_history reads the pains pinned on the web app's 3D body map; add_race and plan_race write the user's target races and their plans; set_nutrition_plan writes the nutrition plan agreed with the user; set_supplements writes the supplements the user takes; set_strength_program writes the strength programme, schedule_strength places a week's strength sessions and pushes them to the Garmin calendar; sleep_insights analyses the nights (bedtime and duration against recovery, the window they point to, tonight's advice).
 Conventions: timestamps ISO 8601 UTC text, start_local local wall time, day YYYY-MM-DD (local). Metres, seconds, m/s, bpm, kg. Cadence is steps/min on foot, rpm on a bike.
 Tables and views:
 - activities: one row per Garmin Connect activity (id = its activity id). sport (Connect's type: running, trail_running, cycling, lap_swimming, hiking, strength_training…), name, start_time, start_local, day, elapsed_s, moving_s, distance_m, ascent_m, descent_m, avg_hr, max_hr, avg_speed, max_speed, avg_cadence, max_cadence, avg_power, max_power, norm_power, calories, training_load (Garmin's EPOC load), aerobic_te / anaerobic_te (training effect 0-5), te_label (TEMPO, BASE…), vo2max, rpe (0-10) and feel (0-100) entered after it, hr_z1_s…hr_z5_s (seconds in the watch's HR zones), hr_zone_bounds (JSON: the zones' top bounds [z0, z1…z5]), workout_name (the structured workout run, as in planned_workouts.name), gear, device, start_lat/start_lon, polyline (Google encoded, precision 5).
@@ -37,6 +44,7 @@ Tables and views:
 - journal: the user's notes (log_note; journal lists them, delete_note removes a mistake): time (the instant written, its key), day (the day it is about), text, body (JSON, NULL unless the note is a pain pinned on the body map: structure (the anatomy model's id, e.g. vastus_lateralis_r), side, point [x, y, z] (metres on the model, Y up, origin between the feet, right side at -x), pain 0-10, kind, when (array), since; read it with json_extract(body, '$.pain'), body_history names the structures); one file each in data/journal/.
 - caffeine: what the user drank (log_caffeine; delete_caffeine removes a mistake): time (the instant drunk, its key), day (Paris), kind (espresso, double_espresso, double_long, filter, capsule, cappuccino, black_tea, green_tea, cola, red_bull, monster, custom), mg, note; one file each in data/caffeine/. caffeine_today and caffeine_vs_sleep estimate what is left in the body.
 - meals: when the user ate (log_meal; delete_meal removes a mistake): time (the instant eaten, its key), day (Paris), kind (breakfast, lunch, snack, dinner), note; one file each in data/meals/. sleep_insights' dinner reads it.
+- the status periods are not in SQL: status (one file each in data/status/; morning_check reads them).
 - races are not in SQL: list_races, get_race (files in data/races/: <slug>.gpx, <slug>.json, <slug>.plan.json).
 - the nutrition plan is not in SQL: nutrition_plan, and nutrition_today for today's target and the weight trend against it (file data/nutrition/plan.json).
 - strength_sets: a strength session's active sets, in order: activity_id (activities.sport = 'strength_training'), idx, start_time, category and exercise_name (Garmin's catalog keys, find_exercises: LUNGE / DUMBBELL_BULGARIAN_SPLIT_SQUAT; NULL when the watch did not know it), reps, weight_kg, duration_s, source ('connect': Garmin Connect's exercise sets, as corrected there; else 'fit': the watch's). strength_history aggregates them.
@@ -89,6 +97,20 @@ log_caffeine: a drink with caffeine the user had ("un double expresso à 15h"): 
 caffeine_today: a day's caffeine (Paris; today by default): the intakes (with their Paris clock), total_mg and over_day_limit, strong (intakes over ${DOSE_LIMIT_MG} mg at once), now_mg (left in the body now), bedtime and bedtime_source (where it comes from), bedtime_mg (left at bedtime), cutoff and cutoff_passed, rule_cutoff. short_night: last night's sleep (the daily row of the day, the night ending that morning) against ${SHORT_NIGHT_H} h: unknown (not synced by the watch yet), fine (sleep_h), short (sleep_h, and warning: true from ${SHORT_NIGHT_INTAKES} intakes that day, when the web card warns that caffeine masks the tiredness without repaying it and pushes bedtime later, and that short sleep raises intake by about ${SHORT_SLEEP_EXTRA_KCAL} kcal a day, Al Khatib et al. 2017). Another day than today (day): its intakes and total, its bedtime at tonight's clock, the night ending that morning; now_mg and cutoff_passed are against now.
 caffeine_vs_sleep: each night fully tracked (from the second day after the first intake), the caffeine left at its sleep onset (Garmin's sleep_start; the time it took to fall asleep is not in the data) and the last intake in the 24 h before, with the sleep score, HRV, resting HR and deep sleep (nights). comparison: the nights with more than ${HIGH_MG} mg left against the others, n and means per measure, diff = high − low; too-few under ${MIN_NIGHTS} nights a side (and per measure). An association, never a cause: say "associé à".`
 
+const MORNING = `morning_check: the home page's « Ce matin », one answer for the web and the MCP. Its parts: verdict (today's night against the 28 nights before: HRV and resting HR each off its normal once past its limit, the larger of a floor (4 ms, 3 bpm) and one SD; green with both in, orange with one off, a measure missing or Garmin's recovery over 12 h, red with both off; no-night before the sync, too-few under 7 nights), sleep (sleep_insights' plan: last night, the 7-night debt, tonight's bedtime), pains (body map, the last ${PAIN_DAYS} days, worst ${PAIN_CAP}/10 or more; lower_limb by the anatomy model's region, unknown counts as lower limb; trend from the first to the latest), status (the heaviest period active: ill, injured, travel, holiday), today and tomorrow (the calendar, typed as nutrition_today types a day; each session easy, quality, long or strength, done once a session of its sport is), strength (the programme's session, its moves).
+The decision, per session still to do, the first rule that matches (rule is its id), the day's action the heaviest (do < lighten < swap_easy < rest):
+- ill: rest, moved to the next free day after the illness (any illness; the symptoms are not recorded).
+- red: rest, moved to the next free day.
+- injured-run: no run (rest, not moved).
+- pain-stop: a lower-limb pain at ${PAIN_STOP}/10 or more on its latest report: no run (Silbernagel 2007's ceiling).
+- injured-strength: lighten.
+- held-hard: orange or no verdict, a quality or long session: swap_easy, ${EASY_SWAP_MIN}' easy (never longer than planned).
+- held-strength: orange or no verdict, strength: lighten (sets halved, the eccentric and plyometric exercises and those the pain rule flags done as their regression).
+- pain-cap: a lower-limb pain at ${PAIN_CAP}/10 or more over ${PAIN_DAYS} days, a quality or long run: swap_easy, even on green.
+- pain-easy: the same pain, an easy run: do, stop past ${PAIN_CAP}/10.
+- plan: do.
+The next free day: within ${MOVE_WITHIN_DAYS} days, nothing planned, no illness or injury, never the day before a quality or long session. An easy session is skipped, not moved. Nothing planned: rest (an easy outing at most). Sources and thresholds: src/morning/decision.ts.`
+
 export const PAIN_CODES =
   'kind: vive = sharp, sourde = dull ache, brulure = burning, raideur = stiffness, tiraillement = pulling or tightness, pointe = stabbing point. when: effort = while running, descente = downhill, cote = uphill, repos = at rest, nuit = at night, reveil = on waking, escaliers = on stairs, palpation = when pressed.'
 
@@ -118,6 +140,7 @@ export const GUIDE_TOPICS = [
   'races',
   'caffeine',
   'pains',
+  'morning',
   'workouts',
   'sync',
 ] as const
@@ -133,6 +156,7 @@ export const GUIDE: Record<GuideTopic, string> = {
   races: RACES,
   caffeine: CAFFEINE,
   pains: PAINS,
+  morning: MORNING,
   workouts: WORKOUTS,
   sync: SYNC,
 }

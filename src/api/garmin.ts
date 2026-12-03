@@ -18,6 +18,8 @@ import { Journal } from '../journal/log.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import { MealJson } from '../meals/meal.ts'
 import { Meals } from '../meals/meals.ts'
+import { isActiveOn, STATUS_KINDS, StatusJson } from '../morning/status.ts'
+import { Statuses } from '../morning/statuses.ts'
 import { Nutrition, todayOf } from '../nutrition/nutrition.ts'
 import { NutritionPlanJson } from '../nutrition/plan.ts'
 import { SupplementsJson } from '../nutrition/supplements.ts'
@@ -151,11 +153,38 @@ const compareRuns = tool({
     return context.run(Tools.use((tools) => tools.compareRuns(input.ids)))
   })
 
+const morningCheck = tool({
+  name: 'morning_check',
+  title: 'Morning check',
+  description:
+    "Today's go/no-go, the home page's own answer: start every morning here. Returns day, verdict (light green/orange/red, reasons, HRV and resting HR against their normal and limit, Garmin's recovery hours), sleep (last night, 7-night debt, tonight's bedtime), pains of 3/10 or more over 7 days with their trend, the active status period, today and tomorrow (each session's kind: easy, quality, long, strength), today's strength session, and decision {action: do|lighten|swap_easy|rest, text, why, sessions}. The rules: guide morning.",
+  method: 'GET',
+  path: '/morning',
+  tags: ['wellness'],
+  readOnly: true,
+  openWorld: false,
+})
+  .input(
+    standard(
+      Schema.Struct({
+        day: opt(Day.annotate({ description: 'YYYY-MM-DD, default today (Paris)' })),
+      })
+    )
+  )
+  .handler(({ input, context }) =>
+    context.run(
+      Effect.gen(function* () {
+        const day = input.day ?? (yield* parisToday)
+        return yield* Stats.use((stats) => stats.morning(day))
+      })
+    )
+  )
+
 const dailyReadiness = tool({
   name: 'daily_readiness',
   title: 'Daily readiness',
   description:
-    "Recovery for a morning go/no-go: per day (newest first) sleep (hours, score, bedtime, wake), overnight HRV and its weekly average, status and baseline band, resting HR, body battery, Garmin's training readiness, acute load and stress; the 28-day baseline before the window; the activities of the last 3 days; the workouts planned today and tomorrow.",
+    "Recovery history, night by night (newest first): sleep (hours, score, bedtime, wake), overnight HRV and its weekly average, status and baseline band, resting HR, body battery, Garmin's training readiness, recovery time, acute load and stress; with the 28-day baseline before the window. For today's go/no-go and what to do, call morning_check.",
   method: 'GET',
   path: '/readiness',
   tags: ['wellness'],
@@ -357,7 +386,7 @@ const guide = tool({
   name: 'guide',
   title: 'Reference guide',
   description:
-    'The long reference texts, one topic per call: data_model (tables, units, keys, SQL tips: read it before sql), sleep, nutrition, supplements, strength, races, caffeine, pains, workouts, sync. Read the topic before answering in depth on it or writing to it. Returns topic and text.',
+    'The long reference texts, one topic per call: data_model (tables, units, keys, SQL tips: read it before sql), sleep, nutrition, supplements, strength, races, caffeine, pains, morning (the rules of morning_check), workouts, sync. Read the topic before answering in depth on it or writing to it. Returns topic and text.',
   method: 'GET',
   path: '/guide/{topic}',
   tags: ['guide'],
@@ -554,6 +583,91 @@ const bodyHistoryTool = tool({
         const { from, to, notes } = yield* Tools.use((tools) => tools.bodyNotes(input.days ?? 30))
         const catalog = yield* Anatomy.use(readableCatalog)
         return bodyHistory({ from, to }, notes, catalog)
+      })
+    )
+  )
+
+// --- The athlete's status periods: ill, injured, travelling, on holiday
+
+const StatusKindInput = Schema.Literals(STATUS_KINDS).annotate({
+  description: 'ill, injured, travel or holiday',
+})
+
+// What status answers: today, the periods active then, all of them
+const statusAnswer = Effect.gen(function* () {
+  const today = yield* parisToday
+  const all = yield* Statuses.use((statuses) => statuses.list)
+  return {
+    today,
+    active: all.filter((status) => isActiveOn(status, today)),
+    statuses: all,
+  }
+})
+
+const setStatus = tool({
+  name: 'set_status',
+  title: 'Set a status period',
+  description:
+    'Record a period the athlete is ill, injured, travelling or on holiday, as they just said it: from (its first day), to (its last day, included; leave it out while it lasts), kind, note in their words. The morning reads it: ill rests every session, injured stops running. One file per period in data/status/, keyed by from and kind: the same key again rewrites it (to end it, send it with its to). Returns saved and the periods active today.',
+  method: 'POST',
+  path: '/status',
+  tags: ['journal'],
+  readOnly: false,
+  idempotent: true,
+  openWorld: false,
+})
+  .input(
+    standard(
+      Schema.Struct({
+        from: Day.annotate({ description: 'Its first day, YYYY-MM-DD' }),
+        to: opt(Day.annotate({ description: 'Its last day, included; none while it lasts' })),
+        kind: StatusKindInput,
+        note: StatusJson.fields.note.annotate({
+          description: "What it is, in the athlete's words (at most 500 characters)",
+        }),
+      })
+    )
+  )
+  .handler(({ input, context }) =>
+    context.run(
+      Effect.gen(function* () {
+        const saved = yield* Statuses.use((statuses) => statuses.set(input))
+        return { saved, ...(yield* statusAnswer) }
+      })
+    )
+  )
+
+const statusTool = tool({
+  name: 'status',
+  title: 'Status periods',
+  description:
+    'The status periods on file (ill, injured, travel, holiday), the latest first: from, to (none while it lasts), kind, note; with today (Paris) and those active today. morning_check reads them.',
+  method: 'GET',
+  path: '/status',
+  tags: ['journal'],
+  readOnly: true,
+  openWorld: false,
+}).handler(({ context }) => context.run(statusAnswer))
+
+const deleteStatus = tool({
+  name: 'delete_status',
+  title: 'Delete a status period',
+  description:
+    'Delete one status period recorded by mistake, named by its key: from and kind (status lists them). Its file goes. Returns deleted (the period as its file had it) and the periods left.',
+  method: 'DELETE',
+  path: '/status/{from}/{kind}',
+  tags: ['journal'],
+  readOnly: false,
+  destructive: true,
+  idempotent: true,
+  openWorld: false,
+})
+  .input(standard(Schema.Struct({ from: Day, kind: StatusKindInput })))
+  .handler(({ input, context }) =>
+    context.run(
+      Effect.gen(function* () {
+        const deleted = yield* Statuses.use((statuses) => statuses.remove(input))
+        return { deleted, ...(yield* statusAnswer) }
       })
     )
   )
@@ -1305,6 +1419,7 @@ const deleteCourse = tool({
 // The public API: the MCP's tools, /api's operations, /rpc's calls
 export const garmin = {
   activities: { list: listActivities, get: getActivity, compare: compareRuns },
+  morning: morningCheck,
   readiness: dailyReadiness,
   sleepInsights,
   weeklyLoad,
@@ -1315,6 +1430,7 @@ export const garmin = {
   schema,
   sql,
   journal: { log: logNote, list: journalTool, delete: deleteNote },
+  status: { set: setStatus, list: statusTool, delete: deleteStatus },
   body: { history: bodyHistoryTool },
   caffeine: {
     log: logCaffeine,
