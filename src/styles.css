@@ -873,6 +873,23 @@ abbr.code-hint {
   margin: 0 0 10px;
   padding-left: 18px;
 }
+/* The status period under the verdict: its words, and the button that ends it today */
+.status-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--grid);
+}
+.status-period p {
+  margin: 0;
+  flex: 1 1 200px;
+}
+.status-period .error {
+  flex-basis: 100%;
+}
 
 /* --- Races (préparateur de course, routes/races.*): on the shared tokens. Only .hud and .race-*
    selectors, so the app's theme stays the source of every color. --- */

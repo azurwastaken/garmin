@@ -1124,6 +1124,35 @@ describe('the morning', () => {
       await call('delete_status', { from: period.from, kind: period.kind })
     }
   })
+
+  it('ends a period today from the home page, and shows it to nutrition_today', async () => {
+    const today = await runtime.runPromise(parisToday)
+    const injured = { from: addDays(today, -2), kind: 'injured', note: 'Cheville' } as const
+    await call('set_status', injured)
+    expect(await call('nutrition_today', {})).toMatchObject({
+      isError: false,
+      data: { period: injured },
+    })
+    expect(await client.web.statusEnd({ from: injured.from, kind: 'injured' })).toEqual({
+      ...injured,
+      to: today,
+    })
+    // Ended today: still today's, not tomorrow's
+    expect(await call('nutrition_today', {})).toMatchObject({
+      data: { period: { ...injured, to: today } },
+    })
+    expect(await call('nutrition_today', { day: addDays(today, 1) })).toMatchObject({
+      data: { period: null },
+    })
+    // A period that has not begun is deleted, not ended
+    const later = { from: addDays(today, 2), kind: 'travel', note: 'Lyon' } as const
+    await call('set_status', later)
+    await expect(client.web.statusEnd({ from: later.from, kind: 'travel' })).rejects.toThrow(
+      `The travel status from ${later.from} has not begun: delete it instead.`
+    )
+    await call('delete_status', { from: later.from, kind: 'travel' })
+    await call('delete_status', { from: injured.from, kind: 'injured' })
+  })
 })
 
 describe('the OpenAPI and RPC faces', () => {

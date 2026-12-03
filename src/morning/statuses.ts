@@ -14,17 +14,17 @@ import {
   statusPath,
 } from './status.ts'
 
-// The status periods' store (the MCP's set_status, status and delete_status, the morning's read):
-// one file per period in data/status/, written beside itself then renamed, read on each request,
-// never copied into SQLite. Set twice with the same first day and kind, a period is one file,
-// rewritten; deleted by that key. A period overlapping another of its kind is refused (status.ts's
-// overlapping says why).
+// The status periods' store (the MCP's set_status, status and delete_status, the home page's
+// « c'est fini », the morning's read): one file per period in data/status/, written beside itself
+// then renamed, read on each request, never copied into SQLite. Set twice with the same first day
+// and kind, a period is one file, rewritten; deleted by that key. A period overlapping another of
+// its kind is refused (status.ts's overlapping says why).
 
 export class StatusNotFound extends Schema.TaggedError<StatusNotFound>()('StatusNotFound', {
   message: Schema.String,
 }) {}
 
-// A period refused: it overlaps another of its kind
+// A period refused: it overlaps another of its kind, or cannot end on the day asked
 export class StatusRefused extends Schema.TaggedError<StatusRefused>()('StatusRefused', {
   message: Schema.String,
 }) {}
@@ -47,6 +47,11 @@ export class Statuses extends Context.Service<
     readonly set: (
       status: StatusPeriod
     ) => Effect.Effect<StatusPeriod, Schema.SchemaError | StatusRefused>
+    // The period ended on `day` (its last day), as written; unchanged when it ends by then already
+    readonly end: (
+      key: { readonly from: string; readonly kind: StatusKind },
+      day: string
+    ) => Effect.Effect<StatusPeriod, StatusNotFound | StatusRefused>
     // The period removed, as its file had it
     readonly remove: (key: {
       readonly from: string
@@ -94,6 +99,19 @@ export class Statuses extends Context.Service<
       const write = (status: StatusPeriod) =>
         writeAtomic(fs, fileOf(status), JSON.stringify(status)).pipe(Effect.orDie)
 
+      // The period on file under its key, or StatusNotFound
+      const saved = Effect.fnUntraced(function* (key: {
+        readonly from: string
+        readonly kind: StatusKind
+      }) {
+        const text = yield* fs.readFileString(fileOf(key)).pipe(Effect.option)
+        const read = Option.flatMap(text, decodeStatus)
+        if (Option.isNone(read)) {
+          return yield* new StatusNotFound({ message: `No ${key.kind} status from ${key.from}.` })
+        }
+        return read.value
+      })
+
       const set = Effect.fn('Statuses.set')(function* (input: StatusPeriod) {
         const status = yield* Schema.decodeUnknownEffect(StatusJson)(input)
         return yield* lock.withPermits(1)(
@@ -108,26 +126,40 @@ export class Statuses extends Context.Service<
         )
       })
 
+      const end = Effect.fn('Statuses.end')(function* (
+        key: { readonly from: string; readonly kind: StatusKind },
+        day: string
+      ) {
+        return yield* lock.withPermits(1)(
+          Effect.gen(function* () {
+            const status = yield* saved(key)
+            if (status.from > day) {
+              return yield* new StatusRefused({
+                message: `The ${status.kind} status from ${status.from} has not begun: delete it instead.`,
+              })
+            }
+            if (status.to !== undefined && status.to <= day) return status
+            const ended = { ...status, to: day }
+            yield* write(ended)
+            return ended
+          })
+        )
+      })
+
       const remove = Effect.fn('Statuses.remove')(function* (key: {
         readonly from: string
         readonly kind: StatusKind
       }) {
         return yield* lock.withPermits(1)(
           Effect.gen(function* () {
-            const text = yield* fs.readFileString(fileOf(key)).pipe(Effect.option)
-            const saved = Option.flatMap(text, decodeStatus)
-            if (Option.isNone(saved)) {
-              return yield* new StatusNotFound({
-                message: `No ${key.kind} status from ${key.from}.`,
-              })
-            }
+            const status = yield* saved(key)
             yield* fs.remove(fileOf(key)).pipe(Effect.orDie)
-            return saved.value
+            return status
           })
         )
       })
 
-      return Statuses.of({ list, set, remove })
+      return Statuses.of({ list, set, end, remove })
     })
   )
 }

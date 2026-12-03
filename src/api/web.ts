@@ -2,8 +2,11 @@ import { Effect, Option, Schema } from 'effect'
 
 import { Caffeine } from '../caffeine/caffeine.ts'
 import { InstantSchema } from '../caffeine/intake.ts'
+import { parisToday } from '../days.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
+import { STATUS_KINDS, StatusDay } from '../morning/status.ts'
+import { Statuses } from '../morning/statuses.ts'
 import { Nutrition } from '../nutrition/nutrition.ts'
 import { type GrantView, OAuth } from '../oauth/oauth.ts'
 import { SlugSchema } from '../races/race.ts'
@@ -110,6 +113,18 @@ export const web = {
       })
     )
   ),
+
+  // The home page's « c'est fini »: the status period ends today (its last day)
+  statusEnd: base
+    .input(standard(Schema.Struct({ from: StatusDay, kind: Schema.Literals(STATUS_KINDS) })))
+    .handler(({ input, context }) =>
+      context.run(
+        Effect.gen(function* () {
+          const today = yield* parisToday
+          return yield* Statuses.use((statuses) => statuses.end(input, today))
+        })
+      )
+    ),
 
   garmin: base.handler(({ context }) =>
     context.run(

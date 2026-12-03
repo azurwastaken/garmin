@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
+import { type ReactNode, useState } from 'react'
 
 import { api } from '#src/api/client.ts'
 import { CafeLine } from '#src/components/caffeine.tsx'
@@ -17,6 +18,7 @@ import { isOff, measureFraction, shownLimit, shownReasons } from '#src/component
 import { pageTitle } from '#src/components/nav.ts'
 import type { Decision, SessionDecision } from '#src/morning/decision.ts'
 import type { Morning } from '#src/morning/morning.ts'
+import type { StatusKind, StatusPeriod } from '#src/morning/status.ts'
 import type { ListedRace } from '#src/races/races.ts'
 import type { HomeDay, Period, RecentActivity, Week } from '#src/stats.ts'
 import { PLACE_LABEL } from '#src/strength/dose.ts'
@@ -207,13 +209,67 @@ function DecisionLines({
   )
 }
 
-function VerdictCard({ verdict, decision }: { verdict: Verdict; decision: Decision }) {
+const STATUS_LABEL: Record<StatusKind, string> = {
+  ill: 'Malade',
+  injured: 'Blessure',
+  travel: 'En voyage',
+  holiday: 'En vacances',
+}
+
+// The period the morning reads, in the athlete's words, and its end: « C'est fini » makes today its
+// last day (today stays covered, tomorrow plans as usual); the why says its dates and what it rests
+function StatusLine({ status, today }: { status: StatusPeriod; today: string }) {
+  const router = useRouter()
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const end = () => {
+    if (pending) return
+    setPending(true)
+    setError(null)
+    void api.web
+      .statusEnd({ from: status.from, kind: status.kind })
+      .then(() => router.invalidate())
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : String(cause)))
+      .finally(() => setPending(false))
+  }
+  return (
+    <div className="status-period">
+      <p>
+        <strong>{STATUS_LABEL[status.kind]}</strong> · {status.note}
+      </p>
+      {status.to === today ? (
+        <p className="note">Dernier jour aujourd'hui.</p>
+      ) : (
+        <button type="button" className="secondary" disabled={pending} onClick={end}>
+          C'est fini
+        </button>
+      )}
+      {error === null ? null : (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+// The night's light and the decision; `children`, the status line, closes the card
+function VerdictCard({
+  verdict,
+  decision,
+  children,
+}: {
+  verdict: Verdict
+  decision: Decision
+  children: ReactNode
+}) {
   if (verdict.kind === 'no-night') {
     return (
       <div className="card">
         <span className="status wait">Nuit pas encore synchronisée</span>
         <DecisionLines decision={decision} before={[]} />
         <p className="note">Synchronise ta montre : la décision se fera sur ta nuit.</p>
+        {children}
       </div>
     )
   }
@@ -226,6 +282,7 @@ function VerdictCard({ verdict, decision }: { verdict: Verdict; decision: Decisi
           Il faut 7 nuits sur les 28 derniers jours pour connaître ta normale : HRV{' '}
           {verdict.nights.hrv}, FC au repos {verdict.nights.resting_hr}.
         </p>
+        {children}
       </div>
     )
   }
@@ -254,6 +311,7 @@ function VerdictCard({ verdict, decision }: { verdict: Verdict; decision: Decisi
           </p>
         </div>
       </div>
+      {children}
     </div>
   )
 }
@@ -584,7 +642,11 @@ function Dashboard() {
             {d.night ? `nuit du ${longDay(d.night.day)}` : 'Pas encore de nuit enregistrée'} ·{' '}
             <Link to="/sleep">la récup sur 28 jours →</Link>
           </p>
-          <VerdictCard verdict={d.morning.verdict} decision={d.morning.decision} />
+          <VerdictCard verdict={d.morning.verdict} decision={d.morning.decision}>
+            {d.morning.status === null ? null : (
+              <StatusLine status={d.morning.status} today={d.today} />
+            )}
+          </VerdictCard>
           <div className="figures">
             <Tile label="Sommeil" value={hours(d.night?.sleep_s)}>
               <div className="delta">score {fmt(d.night?.sleep_score)}</div>
