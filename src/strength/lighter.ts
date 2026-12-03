@@ -1,0 +1,65 @@
+import type { Prescribed } from './program.ts'
+
+// The lighter version of a strength session, without I/O: what the morning's decision asks on a
+// day held back. The eccentric and plyometric exercises, and those the pain rule flags, take their
+// regression (the programme's own, as the pain rule does); every other exercise keeps its load
+// with half its sets, as the programme's taper does.
+//
+// - Eccentric work does the most muscle damage and the soreness that follows (Proske & Morgan
+//   2001, J Physiol 537(2):333-345), and so does plyometric work (Chatzinikolaou et al. 2010,
+//   J Strength Cond Res 24(5):1389-1398): neither belongs on a day the night says to hold back.
+// - Fewer sets at the same load keep the strength while the fatigue drops: the taper's rule, sets
+//   halved (Bosquet et al. 2007, Med Sci Sports Exerc 39(8):1358-1365: cut the volume by 41-60 %,
+//   keep the intensity).
+
+// An exercise as today's session prescribes it, and whether the pain rule regresses it today
+export type StrengthMove = Pick<Prescribed, 'name' | 'sets' | 'tempo' | 'regression'> & {
+  readonly flagged: boolean
+}
+
+// The taper's share of the sets (program.ts: a taper's volume 0.5), rounded as prescribe does
+export const LIGHT_VOLUME = 0.5
+// A lowering phase this long (the tempo's first number, seconds) is eccentric work: the Nordic
+// curl's 4-0-0, the step-down's 4-0-1; the heavy-slow 3-0-3 is not
+export const ECCENTRIC_S = 4
+const ECCENTRIC_WORD = /excentri|eccentric/iu
+const PLYOMETRIC_WORD = /pliom|plyo|\bsauts?\b|\bhops?\b|\bbonds?\b|\bjumps?\b/iu
+
+const loweringSeconds = (tempo: string | null) => Number(/^(\d+)-/u.exec(tempo ?? '')?.[1] ?? 0)
+
+export type HeavyKind = 'eccentric' | 'plyometric'
+
+// Why the exercise is too heavy for a day held back, else null
+export const heavyKind = (move: Pick<StrengthMove, 'name' | 'tempo'>): HeavyKind | null => {
+  if (PLYOMETRIC_WORD.test(move.name)) return 'plyometric'
+  if (ECCENTRIC_WORD.test(move.name) || loweringSeconds(move.tempo) >= ECCENTRIC_S) {
+    return 'eccentric'
+  }
+  return null
+}
+
+export interface LighterSession {
+  // The sets each kept exercise does, one at least
+  readonly sets: ReadonlyArray<{ readonly name: string; readonly sets: number }>
+  // The exercises done as their regression instead, and why
+  readonly swapped: ReadonlyArray<{
+    readonly name: string
+    readonly regression: string
+    readonly why: HeavyKind | 'pain'
+  }>
+}
+
+export const lighterSession = (moves: ReadonlyArray<StrengthMove>): LighterSession => {
+  const why = (move: StrengthMove) => heavyKind(move) ?? (move.flagged ? 'pain' : null)
+  return {
+    sets: moves.flatMap((move) =>
+      why(move) === null
+        ? [{ name: move.name, sets: Math.max(1, Math.round(move.sets * LIGHT_VOLUME)) }]
+        : []
+    ),
+    swapped: moves.flatMap((move) => {
+      const reason = why(move)
+      return reason === null ? [] : [{ name: move.name, regression: move.regression, why: reason }]
+    }),
+  }
+}
