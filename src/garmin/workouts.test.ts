@@ -431,4 +431,48 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (it) => {
         expect((yield* planned()).filter((row) => row.day === '2099-04-07')).toEqual([])
       })
   )
+
+  it.effect('pushes several workouts all or none: each checked before the first is sent', () =>
+    Effect.gen(function* () {
+      const workouts = yield* GarminWorkouts
+      const A = { ...EASY, name: 'Test - batch A' }
+      const B = { ...EASY, name: 'Test - batch B' }
+      const first = { input: A, schedule: ['2099-05-04'] }
+      const batch = [first, { input: B, schedule: ['2099-05-06'] }]
+      // B already in the library (scheduled nowhere): refused before A is sent
+      const existing = (yield* workouts.create(B, {})) as { workout_id: number }
+      const before = writes().length
+      expect(yield* failure(workouts.createAll(batch, {}))).toBe(
+        `Nothing sent: the library already has "Test - batch B" (${existing.workout_id}). Delete it first (delete_workout), or schedule it (schedule_workout).`
+      )
+      // One that does not build, two on one day: refused too
+      const C = { ...EASY, name: 'Test - batch C', steps: [] }
+      expect(
+        yield* failure(workouts.createAll([first, { input: C, schedule: ['2099-05-06'] }], {}))
+      ).toMatch(/^Nothing sent: "Test - batch C" is invalid: /u)
+      expect(
+        yield* failure(
+          workouts.createAll(
+            [first, { input: { ...EASY, name: 'Test - batch D' }, schedule: ['2099-05-04'] }],
+            {}
+          )
+        )
+      ).toBe(
+        'Nothing sent: two of these workouts on 2099-05-04. At most one scheduled workout a day: with two, the watch stops offering the run. Pass allow_shared_days.'
+      )
+      expect(writes()).toHaveLength(before)
+
+      yield* workouts.remove({ workout_id: existing.workout_id, name: B.name })
+      const pushed = (yield* workouts.createAll(batch, {})) as Array<{ workout_id: number }>
+      const may = () =>
+        Effect.map(planned(), (rows) =>
+          rows.filter((row) => row.day.startsWith('2099-05')).map((row) => `${row.day} ${row.name}`)
+        )
+      expect(yield* may()).toEqual(['2099-05-04 Test - batch A', '2099-05-06 Test - batch B'])
+      for (const [index, input] of [A, B].entries()) {
+        yield* workouts.remove({ workout_id: pushed[index]?.workout_id ?? 0, name: input.name })
+      }
+      expect(yield* may()).toEqual([])
+    })
+  )
 })

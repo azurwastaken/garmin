@@ -1124,17 +1124,15 @@ const scheduleStrength = tool({
             message: `Nothing pushed: ${shared.map((session) => `${session.day} (${session.warning ?? ''})`).join(' ; ')}. Pass allow_shared_days, or place the week again once the calendar changed.`,
           })
         }
-        // Garmin's calendar as it is now, every day at once: none pushed when one is refused
-        const options = { allow_shared_days: input.allow_shared_days }
-        yield* GarminWorkouts.use((workouts) =>
-          workouts.checkFree(
-            proposal.sessions.map((session) => session.day),
-            options
-          )
-        )
-        const pushed = yield* Effect.forEach(proposal.sessions, (session) =>
-          GarminWorkouts.use((workouts) =>
-            workouts.create(session.workout, { schedule: [session.day], ...options })
+        // Every session checked at once (it builds, its name is new, its day free in Garmin's
+        // calendar now): none pushed when one is refused
+        const pushed = yield* GarminWorkouts.use((workouts) =>
+          workouts.createAll(
+            proposal.sessions.map((session) => ({
+              input: session.workout,
+              schedule: [session.day],
+            })),
+            { allow_shared_days: input.allow_shared_days }
           )
         )
         return { ...answer, pushed }

@@ -96,6 +96,15 @@ export class GarminWorkouts extends Context.Service<
         readonly allow_shared_days?: boolean | undefined
       }
     ) => Effect.Effect<unknown, WorkoutError>
+    // New workouts, each on its days, all or none: every one builds, no name is in the library
+    // already, every day is free (one workout each), all checked before the first is sent
+    readonly createAll: (
+      batch: ReadonlyArray<{
+        readonly input: WorkoutInput
+        readonly schedule: ReadonlyArray<string>
+      }>,
+      options: { readonly allow_shared_days?: boolean | undefined }
+    ) => Effect.Effect<ReadonlyArray<unknown>, WorkoutError>
     // A workout of the library on one more day
     readonly schedule: (options: {
       readonly workout_id: number
@@ -416,6 +425,43 @@ export class GarminWorkouts extends Context.Service<
         }
       })
 
+      const createAll = Effect.fn('GarminWorkouts.createAll')(function* (
+        batch: ReadonlyArray<{
+          readonly input: WorkoutInput
+          readonly schedule: ReadonlyArray<string>
+        }>,
+        options: { readonly allow_shared_days?: boolean | undefined }
+      ) {
+        const names: Array<string> = []
+        for (const { input } of batch) {
+          const built = buildWorkout(input)
+          if (!built.ok) {
+            return yield* new WorkoutError({
+              message: `Nothing sent: "${input.name}" is invalid: ${built.errors.join('; ')}`,
+            })
+          }
+          names.push(built.payload.workoutName)
+        }
+        const all = batch.flatMap((item) => item.schedule)
+        const days = yield* checkDays(all)
+        const twice = days.filter((day) => all.indexOf(day) !== all.lastIndexOf(day))
+        if (twice.length > 0 && options.allow_shared_days !== true) {
+          return yield* new WorkoutError({
+            message: `Nothing sent: two of these workouts on ${twice.join(', ')}. At most one scheduled workout a day: with two, the watch stops offering the run. Pass allow_shared_days.`,
+          })
+        }
+        yield* checkFree(days, options)
+        const taken = (yield* library({})).filter((workout) => names.includes(workout.name))
+        if (taken.length > 0) {
+          return yield* new WorkoutError({
+            message: `Nothing sent: the library already has ${taken.map((workout) => `"${workout.name}" (${workout.workout_id})`).join(', ')}. Delete it first (delete_workout), or schedule it (schedule_workout).`,
+          })
+        }
+        return yield* Effect.forEach(batch, ({ input, schedule: on }) =>
+          create(input, { schedule: on, ...options })
+        )
+      })
+
       const schedule = Effect.fn('GarminWorkouts.schedule')(function* (options: {
         readonly workout_id: number
         readonly date: string
@@ -557,7 +603,16 @@ export class GarminWorkouts extends Context.Service<
         }
       })
 
-      return GarminWorkouts.of({ create, schedule, move, unschedule, remove, library, checkFree })
+      return GarminWorkouts.of({
+        create,
+        createAll,
+        schedule,
+        move,
+        unschedule,
+        remove,
+        library,
+        checkFree,
+      })
     })
   )
 }
