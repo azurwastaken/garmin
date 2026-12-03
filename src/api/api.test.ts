@@ -856,6 +856,21 @@ describe('the strength tools', () => {
     expect((data as { weeks: Array<{ sessions: number }> }).weeks).toHaveLength(12)
   })
 
+  it('places no strength session on a day an illness or an injury covers', async () => {
+    const today = await runtime.runPromise(parisToday)
+    const week = addDays(mondayOf(today), 7)
+    const ill = { from: week, to: addDays(week, 2), kind: 'ill', note: 'Grippe' }
+    await call('set_status', ill)
+    const { data } = (await call('schedule_strength', { week, dry_run: true })) as {
+      data: { sessions: Array<{ day: string }>; rejected: Array<{ day: string; why: string }> }
+    }
+    await call('delete_status', { from: ill.from, kind: 'ill' })
+    expect(
+      data.rejected.filter((day) => day.why === 'malade ce jour-là').map((day) => day.day)
+    ).toEqual([week, addDays(week, 1), addDays(week, 2)])
+    expect(data.sessions.map((session) => session.day).filter((day) => day <= ill.to)).toEqual([])
+  })
+
   it('places a week and returns its workouts in a dry run, calling nothing on Garmin', async () => {
     const today = await runtime.runPromise(parisToday)
     const week = addDays(mondayOf(today), 7)

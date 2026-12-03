@@ -8,6 +8,7 @@ import { dataDir, rows, sql, testLayer } from '../../test/fixtures.ts'
 import { Anatomy } from '../anatomy/anatomy.ts'
 import type { Instant } from '../caffeine/intake.ts'
 import { Storage } from '../ingest.ts'
+import { Statuses } from '../morning/statuses.ts'
 
 import { lightSets } from './lighter.ts'
 import type { SessionLog } from './log.ts'
@@ -16,6 +17,7 @@ import { Strength } from './strength.ts'
 
 const TestLayer = testLayer(
   Strength.layer.pipe(
+    Layer.provideMerge(Statuses.layer),
     Layer.provideMerge(Logbook.layer),
     Layer.provideMerge(Anatomy.layer),
     Layer.provideMerge(Storage)

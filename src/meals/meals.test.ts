@@ -22,8 +22,8 @@ import { Meals } from './meals.ts'
 const TestLayer = testLayer(
   Meals.layer.pipe(
     Layer.provideMerge(Stats.layer),
-    Layer.provideMerge(Statuses.layer),
     Layer.provideMerge(Strength.layer),
+    Layer.provideMerge(Statuses.layer),
     Layer.provideMerge(Logbook.layer),
     Layer.provideMerge(Nutrition.layer),
     Layer.provideMerge(Anatomy.layer),

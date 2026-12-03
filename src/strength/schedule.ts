@@ -1,10 +1,11 @@
 import { addDays, daysBetween } from '../days.ts'
 import type { DayType } from '../nutrition/plan.ts'
 
-// Where the week's strength sessions go, without I/O: never the day before a quality session or a
-// long run (the legs must be fresh for it), never on the long run's day, best after the quality
-// session (hard days hard, easy days easy), then on an easy day, then on a day without a run, and
-// at least `minDaysApart` from another strength session, the week's and its neighbours'.
+// Where the week's strength sessions go, without I/O: never on a day an illness or an injury
+// covers, never the day before a quality session or a long run (the legs must be fresh for it),
+// never on the long run's day, best after the quality session (hard days hard, easy days easy),
+// then on an easy day, then on a day without a run, and at least `minDaysApart` from another
+// strength session, the week's and its neighbours'.
 
 export interface WeekDay {
   readonly day: string
@@ -16,6 +17,8 @@ export interface WeekDay {
   readonly calendar: ReadonlyArray<string>
   // A strength session done or in the calendar that day
   readonly strength: boolean
+  // The illness or injury that covers it, in words (no session goes there); null when none
+  readonly blocked: string | null
 }
 
 export interface Slot {
@@ -47,6 +50,7 @@ const restDay = (day: string): WeekDay => ({
   reason: 'rien de prévu ni de fait',
   calendar: [],
   strength: false,
+  blocked: null,
 })
 
 // Why the rules refuse a day before any pairing, else null
@@ -58,6 +62,7 @@ const refusal = (
   minDaysApart: number
 ): string | null => {
   if (day.day < today) return 'passé'
+  if (day.blocked !== null) return day.blocked
   if (day.strength) return 'renfo déjà ce jour-là'
   if (day.type === 'long') return `sortie longue ce jour-là (${day.reason})`
   if (HARD.has(next.type)) {

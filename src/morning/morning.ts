@@ -28,7 +28,7 @@ import {
   PAIN_DAYS,
   type SessionKind,
 } from './decision.ts'
-import { activeOn, isActiveOn, type StatusPeriod } from './status.ts'
+import { activeOn, restingOn, type StatusPeriod } from './status.ts'
 
 // The morning, without I/O: one answer to "can I train today, and what exactly do I do?", the
 // same on the home page's « Ce matin » card and in the MCP's morning_check (Stats.morning reads
@@ -255,12 +255,6 @@ const sparedMoves = (
   }))
 }
 
-// An illness or an injury keeps a day from taking a moved session
-const blocked = (statuses: ReadonlyArray<StatusPeriod>, day: string) =>
-  statuses.some(
-    (status) => (status.kind === 'ill' || status.kind === 'injured') && isActiveOn(status, day)
-  )
-
 export const morningOf = (inputs: MorningInputs): Morning => {
   const { day, z4FloorBpm } = inputs
   const tomorrowDay = addDays(day, 1)
@@ -275,7 +269,8 @@ export const morningOf = (inputs: MorningInputs): Morning => {
     return {
       day: date,
       kinds: on(date).map((row) => sessionOf({ ...row, from: 'calendar' }, z4FloorBpm, false).kind),
-      blocked: blocked(inputs.statuses, date),
+      // An illness or an injury keeps a day from taking a moved session
+      blocked: restingOn(inputs.statuses, date) !== null,
     }
   })
   return {

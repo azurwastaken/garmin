@@ -22,8 +22,8 @@ import { type Instant, intakePath } from './intake.ts'
 const TestLayer = testLayer(
   Caffeine.layer.pipe(
     Layer.provideMerge(Stats.layer),
-    Layer.provideMerge(Statuses.layer),
     Layer.provideMerge(Strength.layer),
+    Layer.provideMerge(Statuses.layer),
     Layer.provideMerge(Logbook.layer),
     Layer.provideMerge(Nutrition.layer),
     Layer.provideMerge(Anatomy.layer),

@@ -17,8 +17,8 @@ import { Strength } from './strength/strength.ts'
 
 const TestLayer = testLayer(
   Stats.layer.pipe(
-    Layer.provideMerge(Statuses.layer),
     Layer.provideMerge(Strength.layer),
+    Layer.provideMerge(Statuses.layer),
     Layer.provideMerge(Logbook.layer),
     Layer.provideMerge(Nutrition.layer),
     Layer.provideMerge(Anatomy.layer),

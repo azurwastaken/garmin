@@ -40,3 +40,16 @@ export const activeOn = (statuses: ReadonlyArray<StatusPeriod>, day: string): St
   statuses
     .filter((status) => isActiveOn(status, day))
     .toSorted((a, b) => STATUS_KINDS.indexOf(a.kind) - STATUS_KINDS.indexOf(b.kind))[0] ?? null
+
+// The kinds that keep sessions off a day
+export type RestingKind = 'ill' | 'injured'
+type Resting = StatusPeriod & { readonly kind: RestingKind }
+
+// The illness or the injury that covers a day (no session goes there), the heaviest
+export const restingOn = (statuses: ReadonlyArray<StatusPeriod>, day: string): Resting | null =>
+  statuses
+    .filter(
+      (status): status is Resting =>
+        (status.kind === 'ill' || status.kind === 'injured') && isActiveOn(status, day)
+    )
+    .toSorted((a, b) => STATUS_KINDS.indexOf(a.kind) - STATUS_KINDS.indexOf(b.kind))[0] ?? null

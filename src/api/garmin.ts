@@ -608,7 +608,7 @@ const setStatus = tool({
   name: 'set_status',
   title: 'Set a status period',
   description:
-    'Record a period the athlete is ill, injured, travelling or on holiday, as they just said it: from (its first day), to (its last day, included; leave it out while it lasts), kind, note in their words. The morning reads it: ill rests every session, injured stops running. One file per period in data/status/, keyed by from and kind: the same key again rewrites it (to end it, send it with its to). Returns saved and the periods active today.',
+    'Record a period the athlete is ill, injured, travelling or on holiday, as they just said it: from (its first day), to (its last day, included; leave it out while it lasts), kind, note in their words. The morning reads it: ill rests every session, injured stops running; schedule_strength skips the days either covers. One file per period in data/status/, keyed by from and kind: the same key again rewrites it (to end it, send it with its to). Returns saved and the periods active today.',
   method: 'POST',
   path: '/status',
   tags: ['journal'],

@@ -10,6 +10,8 @@ import { Database, type DatabaseError } from '../db.ts'
 import { writeAtomic } from '../files.ts'
 import { EXERCISES, type WorkoutInput } from '../garmin/workout-builder.ts'
 import { type BodyNote, type BodyPin, bodyHistory } from '../journal/history.ts'
+import { type RestingKind, restingOn, type StatusPeriod } from '../morning/status.ts'
+import { Statuses } from '../morning/statuses.ts'
 import { dayType, type DoneSession, type PlannedSession } from '../nutrition/day-type.ts'
 import { sessionsOn, z4Floor } from '../nutrition/nutrition.ts'
 import { journal, strengthLog } from '../schema.ts'
@@ -512,12 +514,13 @@ const familyOf = (sport: string | null) =>
 
 // A day as the scheduler reads it: its runs (and other sessions) judged by day-type.ts, the
 // calendar's entries still to do (one a session done has replaced is done), a strength session
-// done or planned
+// done or planned, the illness or injury that covers it
 export const weekDayOf = (
   day: string,
   done: ReadonlyArray<DoneSession>,
   planned: ReadonlyArray<PlannedSession>,
-  z4FloorBpm: number | null
+  z4FloorBpm: number | null,
+  blocked: string | null
 ): WeekDay => {
   const judged = dayType(
     done.filter((session) => session.sport !== STRENGTH),
@@ -533,7 +536,14 @@ export const weekDayOf = (
       .filter((session) => !doneFamilies.has(familyOf(session.sport)))
       .map((session) => session.name),
     strength: [...done, ...planned].some((session) => session.sport === STRENGTH),
+    blocked,
   }
+}
+
+// Why an illness or an injury keeps strength off a day (status.ts)
+const RESTING: Record<RestingKind, string> = {
+  ill: 'malade ce jour-là',
+  injured: 'blessure déclarée ce jour-là',
 }
 
 // The pains of the pinned notes
@@ -674,6 +684,7 @@ export class Strength extends Context.Service<
       const database = yield* Database
       const anatomy = yield* Anatomy
       const logbook = yield* Logbook
+      const statusStore = yield* Statuses
       const path = join(yield* Config.String('DATA_DIR'), PROGRAM_PATH)
       const lock = yield* Semaphore.make(1)
       const all = <A extends object>(query: ReturnType<typeof sql>) =>
@@ -740,7 +751,8 @@ export class Strength extends Context.Service<
       const weekDay = Effect.fnUntraced(function* (
         day: string,
         floor: number | null,
-        logged: ReadonlyArray<LoggedSession>
+        logged: ReadonlyArray<LoggedSession>,
+        statuses: ReadonlyArray<StatusPeriod>
       ) {
         const { done, planned } = yield* sessionsOn(day).pipe(
           Effect.provideService(Database, database)
@@ -754,7 +766,14 @@ export class Strength extends Context.Service<
             z45_minutes: 0,
           }))
         const watched = done.some((session) => session.sport === STRENGTH)
-        return weekDayOf(day, watched ? done : [...done, ...typed], planned, floor)
+        const resting = restingOn(statuses, day)
+        return weekDayOf(
+          day,
+          watched ? done : [...done, ...typed],
+          planned,
+          floor,
+          resting === null ? null : RESTING[resting.kind]
+        )
       })
 
       // Every strength session named in the activities, the logbook and the calendar, newest first
@@ -808,9 +827,10 @@ export class Strength extends Context.Service<
         const week = mondayOf(input.day)
         const floor = yield* z4Floor.pipe(Effect.provideService(Database, database))
         const logged = yield* loggedSessions
+        const statuses = yield* statusStore.list
         const days = yield* Effect.forEach(
           Array.from({ length: 9 }, (_, index) => addDays(week, index - 1)),
-          (day) => weekDay(day, floor, logged)
+          (day) => weekDay(day, floor, logged, statuses)
         )
         const named = yield* namedSessions
         return proposeWeek({

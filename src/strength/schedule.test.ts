@@ -10,6 +10,7 @@ const day = (date: string, change: Partial<WeekDay> = {}): WeekDay => ({
   reason: 'rien de prévu ni de fait',
   calendar: [],
   strength: false,
+  blocked: null,
   ...change,
 })
 const quality = (date: string, name = 'Plan - VMA') =>
@@ -70,6 +71,16 @@ describe('placing the week', () => {
     for (const slot of placement.slots) {
       expect(['2026-11-30', '2026-12-02', '2026-12-03', '2026-12-04']).not.toContain(slot.day)
     }
+  })
+
+  it('never on a day an illness or an injury covers', () => {
+    const ill = { blocked: 'malade ce jour-là' }
+    const placement = place([day('2026-11-30', ill), day('2026-12-01', ill)])
+    expect(placement.rejected).toEqual([
+      { day: '2026-11-30', why: 'malade ce jour-là' },
+      { day: '2026-12-01', why: 'malade ce jour-là' },
+    ])
+    expect(daysOf(placement)).toEqual(['2026-12-02', '2026-12-05'])
   })
 
   it('counts the week’s sessions already there towards the target', () => {

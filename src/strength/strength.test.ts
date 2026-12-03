@@ -76,21 +76,27 @@ describe('a day for the scheduler', () => {
   }
 
   it('warns of a calendar run still to do, not of one a run done replaced', () => {
-    expect(weekDayOf('2026-11-24', [], [run], 160)).toMatchObject({
+    expect(weekDayOf('2026-11-24', [], [run], 160, null)).toMatchObject({
       type: 'easy',
       calendar: [run.name],
       strength: false,
     })
     const treadmill = { sport: 'treadmill_running', minutes: 33, km: 4.3, z45_minutes: 0 }
-    expect(weekDayOf('2026-11-24', [treadmill], [run], 160)).toMatchObject({
+    expect(weekDayOf('2026-11-24', [treadmill], [run], 160, null)).toMatchObject({
       type: 'easy',
       calendar: [],
     })
   })
 
+  it('says what illness or injury covers the day', () => {
+    expect(weekDayOf('2026-11-24', [], [run], 160, 'malade ce jour-là')).toMatchObject({
+      blocked: 'malade ce jour-là',
+    })
+  })
+
   it('judges the runs alone, and marks a strength session done or planned', () => {
     const renfo = { ...run, name: 'Renfo A', sport: 'strength_training', steps: null }
-    expect(weekDayOf('2026-11-30', [], [renfo], 160)).toMatchObject({
+    expect(weekDayOf('2026-11-30', [], [renfo], 160, null)).toMatchObject({
       type: 'rest',
       calendar: ['Renfo A'],
       strength: true,
@@ -100,7 +106,8 @@ describe('a day for the scheduler', () => {
         '2026-11-30',
         [{ sport: 'strength_training', minutes: 50, km: null, z45_minutes: 0 }],
         [],
-        160
+        160,
+        null
       )
     ).toMatchObject({ type: 'rest', strength: true })
   })

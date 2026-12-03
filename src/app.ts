@@ -78,9 +78,9 @@ export const Services = Layer.mergeAll(
 ).pipe(
   // The caffeine tracker's bedtime is the sleep analysis's
   Layer.provideMerge(Stats.layer),
-  // The status periods the morning reads, and the MCP writes
-  Layer.provideMerge(Statuses.layer),
   Layer.provideMerge(Strength.layer),
+  // The status periods the morning reads, the strength placement skips, and the MCP writes
+  Layer.provideMerge(Statuses.layer),
   // The session player's logbook, beside the programme
   Layer.provideMerge(Logbook.layer),
   Layer.provideMerge(Nutrition.layer),
