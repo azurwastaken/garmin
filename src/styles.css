@@ -758,6 +758,39 @@ td a:hover {
   white-space: nowrap;
 }
 
+/* The router's states (components/states.tsx): a failed page or an unknown address, in the
+   page's own type; a hairline bar along the top while the next page loads, under the tab bar's
+   layer. Still for whoever asked to reduce motion, it creeps forward for everyone else. */
+.state {
+  max-width: 560px;
+  padding: 8vh 0 0;
+}
+.pending {
+  min-height: 60vh;
+}
+.pending-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  height: 2px;
+  background: var(--ink);
+  transform: scaleX(0.6);
+  transform-origin: left;
+}
+@keyframes creep {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(0.92);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pending-bar {
+    animation: creep 8s cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
+  }
+}
+
 /* The arrival: the panels fade in, in turn, only for whoever has not asked to reduce motion */
 @keyframes boot {
   from {
