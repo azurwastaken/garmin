@@ -6,7 +6,8 @@ import { pageTitle, TRAINING } from '#src/components/nav.ts'
 import { TabPages } from '#src/components/tab-pages.tsx'
 
 // Entraînement's list: every session, any sport, newest first, by year; one sport at a time when
-// asked. The only list of them (Sorties has the running trends, home the last one)
+// asked. The only list of them (Sorties has the running trends, home the last one). On a phone each
+// row is a card, tappable as a whole: the name, the day and sport, then km, time and pace
 export const Route = createFileRoute('/activities/')({
   validateSearch: (search: Record<string, unknown>): { sport?: string } =>
     typeof search['sport'] === 'string' && /^[a-z_]{1,40}$/u.test(search['sport'])
@@ -74,7 +75,7 @@ function Activities() {
               {fmt(ofYear.length)} séances · {fmt(km)} km · {fmt(seconds / 3600)} h
             </p>
             <div className="table-wrap">
-              <table>
+              <table className="sessions">
                 <thead>
                   <tr>
                     <th>Jour</th>
@@ -89,38 +90,42 @@ function Activities() {
                   </tr>
                 </thead>
                 <tbody>
-                  {ofYear.map((activity) => (
-                    <tr key={activity.id}>
-                      <td>
-                        {dayLabel(activity.day)}{' '}
-                        <span className="muted">{localTime(activity.start_local)}</span>
-                      </td>
-                      <td>
-                        <Link to="/activities/$id" params={{ id: String(activity.id) }}>
-                          {activity.name ?? sport(activity.sport)}
-                        </Link>
-                      </td>
-                      <td>{sport(activity.sport)}</td>
-                      <td className="num">
-                        {activity.distance_km !== null && activity.distance_km > 0
-                          ? fmt(activity.distance_km, 1)
-                          : '–'}
-                      </td>
-                      <td className="num">{duration(activity.moving_s)}</td>
-                      <td className="num">
-                        {activity.on_foot
-                          ? activity.pace_s === null
-                            ? '–'
-                            : `${pace(activity.pace_s)} /km`
-                          : activity.speed_kmh === null
-                            ? '–'
-                            : `${fmt(activity.speed_kmh, 1)} km/h`}
-                      </td>
-                      <td className="num">{fmt(activity.avg_hr)}</td>
-                      <td className="num">{fmt(activity.ascent_m)}</td>
-                      <td className="num">{fmt(activity.training_load)}</td>
-                    </tr>
-                  ))}
+                  {ofYear.map((activity) => {
+                    const km =
+                      activity.distance_km !== null && activity.distance_km > 0
+                        ? fmt(activity.distance_km, 1)
+                        : null
+                    return (
+                      <tr key={activity.id}>
+                        <td className="s-day">
+                          {dayLabel(activity.day)}{' '}
+                          <span className="muted">{localTime(activity.start_local)}</span>
+                        </td>
+                        <td className="s-name">
+                          <Link to="/activities/$id" params={{ id: String(activity.id) }}>
+                            {activity.name ?? sport(activity.sport)}
+                          </Link>
+                        </td>
+                        <td className="s-sport">{sport(activity.sport)}</td>
+                        <td className="num s-fact" data-unit={km === null ? undefined : 'km'}>
+                          {km ?? '–'}
+                        </td>
+                        <td className="num s-fact">{duration(activity.moving_s)}</td>
+                        <td className="num s-fact">
+                          {activity.on_foot
+                            ? activity.pace_s === null
+                              ? '–'
+                              : `${pace(activity.pace_s)} /km`
+                            : activity.speed_kmh === null
+                              ? '–'
+                              : `${fmt(activity.speed_kmh, 1)} km/h`}
+                        </td>
+                        <td className="num">{fmt(activity.avg_hr)}</td>
+                        <td className="num">{fmt(activity.ascent_m)}</td>
+                        <td className="num">{fmt(activity.training_load)}</td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

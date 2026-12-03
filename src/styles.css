@@ -2281,6 +2281,18 @@ button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
   .body-page label.body-check {
     min-width: 44px;
   }
+  /* The links that carry a path (a section's "tout … →", a card's last link, a back link, a table's
+     row): a 44px tall hit area, the text where it was (the padding cancelled by the margin) */
+  .sub a,
+  .note > a:only-child,
+  .card > a:not(.cta),
+  .home-plan > a,
+  .cafe-line-row a,
+  td a {
+    display: inline-block;
+    padding: 12px 0;
+    margin: -12px 0;
+  }
   /* min-*: maplibre-gl.css comes later, with the same specificity */
   .maplibregl-ctrl-group button {
     min-width: 44px;
@@ -2338,6 +2350,76 @@ button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
   }
   .recent-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* Séances: each row a card, like home's last session: the name, then the day and the sport,
+     then km, time and pace; the whole card opens the session */
+  .sessions thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sessions,
+  .sessions tbody {
+    display: block;
+  }
+  .sessions tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 14px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  .sessions tr::after {
+    content: '';
+    order: 2;
+    flex: 0 0 100%;
+  }
+  .table-wrap .sessions td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .sessions .s-name {
+    order: 0;
+    flex: 0 0 100%;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .sessions .s-name a {
+    text-decoration: none;
+  }
+  .sessions .s-name a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .sessions :is(.s-day, .s-sport) {
+    order: 1;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .sessions .s-fact {
+    order: 3;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .sessions .s-fact[data-unit]::after {
+    content: ' ' attr(data-unit);
+  }
+  .sessions td:not(.s-day, .s-name, .s-sport, .s-fact) {
+    display: none;
+  }
+  .sessions tbody tr:hover td {
+    background: none;
+  }
+  .sessions tbody tr:hover {
+    background: var(--wash);
   }
   .recent-facts {
     flex-wrap: wrap;
