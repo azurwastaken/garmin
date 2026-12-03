@@ -6,6 +6,7 @@ import { api } from '#src/api/client.ts'
 import { AreaStatus, useAreaDownload } from '#src/components/area-download.tsx'
 import { LineChart } from '#src/components/charts.tsx'
 import { duration, fmt, longDay, pace } from '#src/components/format.ts'
+import { pageTitle } from '#src/components/nav.ts'
 import { type MapMark, pointAt, RaceMap, type TrackPoint } from '#src/components/race-map.tsx'
 import type { SegmentView } from '#src/races/race.ts'
 
@@ -26,7 +27,7 @@ export const Route = createFileRoute('/races/$slug')({
     return race
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: `Garmin · ${loaderData?.view.name ?? 'course'}` }],
+    meta: [{ title: pageTitle(loaderData?.view.name ?? 'Objectif') }],
     links: [{ rel: 'stylesheet', href: mapCss }],
   }),
   component: () => {
@@ -35,9 +36,9 @@ export const Route = createFileRoute('/races/$slug')({
   },
   notFoundComponent: () => (
     <main className="hud">
-      <h1>Course introuvable</h1>
+      <h1>Objectif introuvable</h1>
       <p className="note">
-        <Link to="/races">Retour aux courses</Link>
+        <Link to="/races">Retour aux objectifs</Link>
       </p>
     </main>
   ),
@@ -125,10 +126,10 @@ function Race() {
   return (
     <main className="hud">
       <p className="note">
-        <Link to="/races">← Courses</Link>
+        <Link to="/races">← Objectifs</Link>
       </p>
       <p className="hud-kicker">
-        Préparateur de course · {longDay(view.date)} {view.date.slice(0, 4)}
+        Objectif · {longDay(view.date)} {view.date.slice(0, 4)}
       </p>
       <h1>{view.name}</h1>
 
@@ -195,7 +196,7 @@ function Race() {
             {longDay(prediction.reference.day)} : {fmt(prediction.reference.distance_m / 1000, 1)}{' '}
             km en {duration(prediction.reference.moving_s)} (
             {fmt(prediction.reference.equivalent_m / 1000, 1)} km à plat équivalents), étendue à la
-            course (Riegel 1,06) et répartie selon la pente : la courbe de Strava, pas la tienne
+            distance de l’objectif (Riegel 1,06) et répartie selon la pente : la courbe de Strava, pas la tienne
             (tes sorties sont plates, rien ne la vérifie dans les pentes raides).
           </p>
         )}

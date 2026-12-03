@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 import { api } from '#src/api/client.ts'
 import type { LoginAnswer, WithingsView } from '#src/api/web.ts'
+import { pageTitle } from '#src/components/nav.ts'
 import type { ConnectResult } from '#src/withings/sync.ts'
 
 // What the Withings callback came to: a fixed word, never Withings' text
@@ -25,7 +26,7 @@ export const Route = createFileRoute('/garmin')({
   validateSearch: (search: Record<string, unknown>): { withings?: ConnectResult } =>
     isResult(search['withings']) ? { withings: search['withings'] } : {},
   loader: () => api.web.garmin(),
-  head: () => ({ meta: [{ title: 'Garmin · connexion' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Connexion Garmin') }] }),
   component: GarminPage,
 })
 

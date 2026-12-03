@@ -146,7 +146,16 @@ a:hover {
   color: var(--ink);
   box-shadow: inset 0 -1px 0 var(--ink);
 }
-.top form button {
+/* Renfo, Nutrition, Café, Corps after a hairline, a step quieter than the tabs */
+.top .top-more {
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+}
+.top .top-more a:not([data-status='active']) {
+  color: var(--muted);
+}
+.top-settings,
+.menu form button {
   font: inherit;
   font-size: 13.5px;
   text-transform: lowercase;
@@ -156,8 +165,45 @@ a:hover {
   color: var(--muted);
   cursor: pointer;
 }
-.top form button:hover {
+.top-settings:hover,
+.menu form button:hover {
   color: var(--ink);
+}
+/* The settings: a menu under the header's right end (a popover: light dismiss, Esc) */
+.menu {
+  display: none;
+}
+.menu:popover-open {
+  display: grid;
+  position: fixed;
+  inset: 60px max(24px, calc((100vw - 1200px) / 2 + 24px)) auto auto;
+  min-width: 220px;
+  margin: 0;
+  padding: 6px 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--ink);
+}
+.menu a,
+.menu form button {
+  display: block;
+  width: 100%;
+  padding: 10px 16px;
+  font-size: 13.5px;
+  text-align: left;
+  text-transform: lowercase;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.menu :is(a, form button):hover,
+.menu a[data-status='active'] {
+  color: var(--ink);
+  background: var(--wash);
+}
+.menu form {
+  border-top: 1px solid var(--grid);
+  margin-top: 6px;
+  padding-top: 6px;
 }
 
 /* A page's title: the serif, lowercase, set tight; the line under it, the serif too */
@@ -606,6 +652,31 @@ details.table-view summary {
   align-items: flex-end;
   gap: 12px 24px;
   flex-wrap: wrap;
+}
+/* A tab's pages (Séances · Sorties, Sommeil · Corps): text tabs over the page's title, the
+   current one underlined, so they never read as the page's own period switch */
+.tab-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin: 0 0 28px;
+  border-bottom: 1px solid var(--grid);
+}
+.tab-pages a {
+  padding: 4px 0 8px;
+  font-size: 14px;
+  text-transform: lowercase;
+  color: var(--muted);
+  text-decoration: none;
+  box-shadow: inset 0 -2px 0 transparent;
+}
+.tab-pages a:hover {
+  color: var(--ink);
+}
+.tab-pages a.on {
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: inset 0 -2px 0 var(--ink);
 }
 
 /* The page's one headline number */
@@ -1909,7 +1980,7 @@ textarea:focus {
     padding: 8px 0;
   }
   .top nav,
-  .top form {
+  .top-settings {
     display: none;
   }
   section {
@@ -1937,8 +2008,7 @@ textarea:focus {
     position: fixed;
     inset: auto 0 0;
     z-index: 11;
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    display: flex;
     min-height: calc(var(--tab-bar) + env(safe-area-inset-bottom));
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     background: var(--page);
@@ -1957,6 +2027,11 @@ textarea:focus {
     background: none;
     border: 0;
     cursor: pointer;
+  }
+  /* Each tab its label's width plus an even share of the rest: "entraînement" fits at 360px */
+  .tabs > * {
+    flex: 1 1 auto;
+    padding: 0 2px;
   }
   .tabs [data-status='active'] {
     color: var(--ink);
@@ -1993,6 +2068,17 @@ textarea:focus {
   .sheet form {
     grid-column: 1 / -1;
     display: grid;
+  }
+  /* The settings' group: its name over a hairline, across the sheet */
+  .sheet .sheet-head {
+    grid-column: 1 / -1;
+    margin: 10px 12px 2px;
+    padding-top: 12px;
+    border-top: 1px solid var(--grid);
+    font-size: 12.5px;
+    letter-spacing: 0.02em;
+    text-transform: lowercase;
+    color: var(--muted);
   }
   /* Tables and the charts' table views scroll in their own frame; a shadow on the side that
      hides more (the covers scroll with the content, the shadows stay) */
@@ -2106,12 +2192,14 @@ textarea:focus {
   .top .brand,
   .top nav a,
   .sheet a,
-  .periods a {
+  .periods a,
+  .tab-pages a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
   }
-  .top form button,
+  .top-settings,
+  .menu :is(a, form button),
   .sheet button,
   .hud-button,
   button.primary,

@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
+import { pageTitle } from '#src/components/nav.ts'
+
 const ERRORS: Record<string, string> = {
   empty: 'Choisis un mot de passe.',
   mismatch: 'Les deux mots de passe diffèrent.',
@@ -10,7 +12,7 @@ const ERRORS: Record<string, string> = {
 export const Route = createFileRoute('/setup')({
   validateSearch: (search: Record<string, unknown>): { readonly error?: string } =>
     typeof search['error'] === 'string' ? { error: search['error'] } : {},
-  head: () => ({ meta: [{ title: 'Garmin · mot de passe' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Premier mot de passe') }] }),
   component: Setup,
 })
 
@@ -21,7 +23,7 @@ function Setup() {
   return (
     <div className="shell" style={{ maxWidth: 408, paddingTop: '12vh' }}>
       <div className="card">
-        <h1>Garmin</h1>
+        <h1>Jarvis</h1>
         <p className="sub">
           Choisis le mot de passe de l'app. Il protège tes données, et c'est aussi le jeton du MCP.
           Seul son hash est gardé, sur le serveur.

@@ -3,12 +3,15 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { api } from '#src/api/client.ts'
 import { RUNS_SPANS } from '#src/api/periods.ts'
 import { LineChart, SegmentedBar, shortDay, StackedColumns } from '#src/components/charts.tsx'
-import { dayLabel, duration, fmt, hours, localTime, pace, sport } from '#src/components/format.ts'
+import { dayLabel, duration, fmt, hours, pace, sport } from '#src/components/format.ts'
+import { pageTitle, TRAINING } from '#src/components/nav.ts'
 import { zoneParts } from '#src/components/parts.ts'
+import { TabPages } from '#src/components/tab-pages.tsx'
 import type { RunsSpan, RunWeek } from '#src/stats.ts'
 
-// Running: the last 4 weeks against the 4 before, 26 weeks of distance, each run's pace, the time
-// per HR zone, the records and Garmin's race predictions, every run of the period
+// Sorties, Entraînement's running trends: the last 4 weeks against the 4 before, 26 weeks of
+// distance, each run's pace, the time per HR zone, the records and Garmin's race predictions. The
+// runs themselves are listed once, in Séances (/activities)
 export const Route = createFileRoute('/runs')({
   // ?span= is optional: 26 weeks by default
   validateSearch: (search: Record<string, unknown>): { span?: RunsSpan } => {
@@ -20,7 +23,7 @@ export const Route = createFileRoute('/runs')({
   },
   loaderDeps: ({ search }) => ({ span: search.span ?? 26 }),
   loader: ({ deps }) => api.web.runs({ span: deps.span }),
-  head: () => ({ meta: [{ title: 'Garmin · courses' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Sorties') }] }),
   component: Runs,
 })
 
@@ -51,7 +54,7 @@ const SPAN_LABEL: Record<RunsSpan, string> = { 26: '26 semaines', 52: '1 an', al
 const SPAN_TEXT: Record<RunsSpan, string> = {
   26: '26 dernières semaines',
   52: '52 dernières semaines',
-  all: 'depuis la première course',
+  all: 'depuis la première sortie',
 }
 
 const DISTANCE = [
@@ -72,9 +75,10 @@ function Runs() {
 
   return (
     <main>
+      <TabPages tab={TRAINING} />
       <div className="heading">
         <div>
-          <h1>Courses</h1>
+          <h1>Sorties</h1>
           <p className="sub">
             {fmt(year.runs)} sorties depuis le 1er janvier · {fmt(year.distance_km)} km ·{' '}
             {fmt(year.moving_h)} h · {fmt(year.ascent_m)} m de D+
@@ -175,7 +179,7 @@ function Runs() {
         </section>
         <section className="card" style={{ marginTop: 0 }}>
           <h2>Temps par zone de FC</h2>
-          <p className="sub">Toutes les courses des 28 derniers jours</p>
+          <p className="sub">Toutes les sorties des 28 derniers jours</p>
           <SegmentedBar parts={zoneParts(view.zones)} format={hours} title="Temps par zone de FC" />
         </section>
       </div>
@@ -221,53 +225,13 @@ function Runs() {
         {p ? <p className="note muted">Prédictions Garmin du {dayLabel(p.day)}</p> : null}
       </section>
 
-      <section className="card">
-        <h2>Toutes les sorties</h2>
-        <p className="sub">
-          {fmt(view.runs.length)} · {SPAN_TEXT[span]}
-        </p>
-        {view.runs.length === 0 ? (
-          <p className="note muted">Aucune course sur la période.</p>
-        ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Jour</th>
-                  <th>Nom</th>
-                  <th className="num">km</th>
-                  <th className="num">Durée</th>
-                  <th className="num">Allure</th>
-                  <th className="num">FC moy.</th>
-                  <th className="num">D+</th>
-                  <th className="num">Charge</th>
-                </tr>
-              </thead>
-              <tbody>
-                {view.runs.map((run) => (
-                  <tr key={run.id}>
-                    <td>
-                      {dayLabel(run.day)}{' '}
-                      <span className="muted">{localTime(run.start_local)}</span>
-                    </td>
-                    <td>
-                      <Link to="/activities/$id" params={{ id: String(run.id) }}>
-                        {run.name ?? sport(run.sport)}
-                      </Link>
-                    </td>
-                    <td className="num">{fmt(run.distance_km, 1)}</td>
-                    <td className="num">{duration(run.moving_s)}</td>
-                    <td className="num">{pace(run.pace_s)}</td>
-                    <td className="num">{fmt(run.avg_hr)}</td>
-                    <td className="num">{fmt(run.ascent_m)}</td>
-                    <td className="num">{fmt(run.training_load)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <p className="note">
+        <Link to="/activities">
+          {view.runs.length === 0
+            ? 'Toutes les séances →'
+            : `Les ${fmt(view.runs.length)} sorties de la période, une à une, sont dans Séances →`}
+        </Link>
+      </p>
     </main>
   )
 }

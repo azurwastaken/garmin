@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
+import { pageTitle } from '#src/components/nav.ts'
+
 // The app's password (the MCP's too): the form posts to /auth/login, which sets the session
 export const Route = createFileRoute('/login')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -12,7 +14,7 @@ export const Route = createFileRoute('/login')({
           ? undefined
           : ('wrong' as const),
   }),
-  head: () => ({ meta: [{ title: 'Garmin · connexion' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Connexion') }] }),
   component: Login,
 })
 
@@ -21,7 +23,7 @@ function Login() {
   return (
     <div className="shell" style={{ maxWidth: 408, paddingTop: '12vh' }}>
       <div className="card">
-        <h1>Garmin</h1>
+        <h1>Jarvis</h1>
         <p className="sub">Le mot de passe de l'app (le même que le jeton du MCP).</p>
         <form className="stack" method="post" action="/auth/login">
           <input type="hidden" name="next" value={next ?? '/'} />

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 
 import { api } from '#src/api/client.ts'
+import { pageTitle } from '#src/components/nav.ts'
 import { SessionPlayer } from '#src/components/session-player.tsx'
 
 // One strength session, guided set after set (see the session player): the programme's (A, B… at
@@ -23,7 +24,7 @@ export const Route = createFileRoute('/renfo_/seance')({
   }),
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => api.web.strengthRun(deps),
-  head: () => ({ meta: [{ title: 'Garmin · séance' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Séance de renfo') }] }),
   component: Seance,
 })
 

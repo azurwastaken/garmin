@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
+import { pageTitle } from '#src/components/nav.ts'
+
 const ERRORS: Record<string, string> = {
   empty: 'Choisis un nouveau mot de passe.',
   mismatch: 'Les deux nouveaux mots de passe diffèrent.',
@@ -15,7 +17,7 @@ export const Route = createFileRoute('/password')({
     ...(typeof search['error'] === 'string' ? { error: search['error'] } : {}),
     ...(search['changed'] === undefined ? {} : { changed: true }),
   }),
-  head: () => ({ meta: [{ title: 'Garmin · mot de passe' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Mot de passe') }] }),
   component: Password,
 })
 

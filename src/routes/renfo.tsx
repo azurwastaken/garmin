@@ -5,6 +5,7 @@ import { type Catalog, isShown, type Layer } from '#src/anatomy/catalog.ts'
 import { api } from '#src/api/client.ts'
 import { LineChart, StackedColumns, shortDay } from '#src/components/charts.tsx'
 import { dayLabel, fmt, longDay } from '#src/components/format.ts'
+import { pageTitle } from '#src/components/nav.ts'
 import { useCatalog } from '#src/components/use-catalog.ts'
 import { heatOf } from '#src/journal/history.ts'
 import { doseLabel, PLACE_LABEL, runId } from '#src/strength/dose.ts'
@@ -32,7 +33,7 @@ export const Route = createFileRoute('/renfo')({
     search['variant'] === 'maison' ? { variant: 'maison' } : {},
   loaderDeps: ({ search }): { variant: Variant } => ({ variant: search.variant ?? 'gym' }),
   loader: ({ deps }) => api.web.strength({ variant: deps.variant }),
-  head: () => ({ meta: [{ title: 'Garmin · renfo' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Renfo') }] }),
   component: Renfo,
 })
 

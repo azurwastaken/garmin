@@ -18,6 +18,8 @@ import {
 import { api } from '#src/api/client.ts'
 import { BODY_PERIODS } from '#src/api/periods.ts'
 import { dayLabel } from '#src/components/format.ts'
+import { pageTitle, RECOVERY } from '#src/components/nav.ts'
+import { TabPages } from '#src/components/tab-pages.tsx'
 import { useCatalog } from '#src/components/use-catalog.ts'
 import {
   PAIN_KIND_LABEL,
@@ -46,7 +48,7 @@ export const Route = createFileRoute('/body')({
   },
   loaderDeps: ({ search }) => ({ days: search.days ?? 30 }),
   loader: ({ deps }) => api.body.history({ days: deps.days }),
-  head: () => ({ meta: [{ title: 'Garmin · corps' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Corps') }] }),
   component: BodyMap,
 })
 
@@ -66,6 +68,7 @@ function BodyMap() {
   const catalog = useCatalog()
   return (
     <main className="body-page">
+      <TabPages tab={RECOVERY} />
       <div className="heading">
         <div>
           <h1>Carte du corps</h1>

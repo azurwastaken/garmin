@@ -6,6 +6,7 @@ import { api } from '#src/api/client.ts'
 import { AreaStatus, useAreaDownload } from '#src/components/area-download.tsx'
 import { LineChart, RouteMap, SegmentedBar } from '#src/components/charts.tsx'
 import { duration, fmt, hours, localTime, longDay, pace, sport } from '#src/components/format.ts'
+import { pageTitle } from '#src/components/nav.ts'
 import { zoneParts } from '#src/components/parts.ts'
 import { RaceMap } from '#src/components/race-map.tsx'
 import { minuteIndexAt, pointAtTime } from '#src/components/track-time.ts'
@@ -22,7 +23,7 @@ export const Route = createFileRoute('/activities/$id')({
     return activity
   },
   head: ({ loaderData }) => ({
-    meta: [{ title: `Garmin · ${loaderData?.name ?? 'activité'}` }],
+    meta: [{ title: pageTitle(loaderData?.name ?? 'Séance') }],
     links: [{ rel: 'stylesheet', href: mapCss }],
   }),
   // Keyed by the activity: another one starts with its own state (no crosshair carried over)
@@ -32,9 +33,9 @@ export const Route = createFileRoute('/activities/$id')({
   },
   notFoundComponent: () => (
     <main>
-      <h1>Activité introuvable</h1>
+      <h1>Séance introuvable</h1>
       <p className="note">
-        Elle n'est pas (encore) en base. <Link to="/runs">Retour aux courses</Link>
+        Elle n'est pas (encore) en base. <Link to="/activities">Retour aux séances</Link>
       </p>
     </main>
   ),
@@ -114,7 +115,7 @@ function Activity() {
   return (
     <main>
       <p className="note">
-        <Link to={a.on_foot ? '/runs' : '/'}>← {a.on_foot ? 'Courses' : 'Stats'}</Link>
+        <Link to="/activities">← Séances</Link>
       </p>
       <h1>{a.name ?? sport(a.sport)}</h1>
       <p className="sub">
