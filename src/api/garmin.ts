@@ -56,7 +56,7 @@ import { SLEEP_PERIODS } from './periods.ts'
 // The Garmin data and the watch's workouts: each procedure an MCP tool (its name), an OpenAPI
 // operation (under /api) and an RPC call (under /rpc). The tools' names and inputs are the MCP's.
 
-const DATA_MODEL = `Data: the user's Garmin history (watch, scale): every activity from its FIT file (laps, per-second samples) and Garmin Connect's summary, plus daily wellness (sleep, HRV, resting HR, body battery, readiness), weigh-ins and the Garmin calendar's planned workouts. Synced from Garmin Connect every 3 hours (sync_status tells when; sync_now syncs at once and waits for it). The SQL is read-only; the workout tools (create_workout, schedule_workout, unschedule_workout, delete_workout) write to the Garmin calendar and refresh planned_workouts right after; create_course puts a private course (a route to follow) from a GPX of data/ on Garmin Connect and sends it to the watch, delete_course removes one; log_note adds a note to the user's journal; log_caffeine logs a drink with caffeine and delete_caffeine removes one logged by mistake; log_meal logs when the user ate and delete_meal removes a meal logged by mistake; body_history reads the pains pinned on the web app's 3D body map; add_race and plan_race write the user's target races and their plans; set_nutrition_plan writes the nutrition plan agreed with the user; set_supplements writes the supplements the user takes; set_strength_program writes the strength programme, schedule_strength places a week's strength sessions and pushes them to the Garmin calendar; sleep_insights analyses the nights (bedtime and duration against recovery, the window they point to, tonight's advice).
+const DATA_MODEL = `Data: the user's Garmin history (watch, scale): every activity from its FIT file (laps, per-second samples) and Garmin Connect's summary, plus daily wellness (sleep, HRV, resting HR, body battery, readiness), weigh-ins and the Garmin calendar's planned workouts. Synced from Garmin Connect every 3 hours (sync_status tells when; sync_now syncs at once and waits for it). The SQL is read-only; the workout tools (create_workout, schedule_workout, move_workout, unschedule_workout, delete_workout) write to the Garmin calendar and refresh planned_workouts right after; create_course puts a private course (a route to follow) from a GPX of data/ on Garmin Connect and sends it to the watch, delete_course removes one; log_note adds a note to the user's journal; log_caffeine logs a drink with caffeine and delete_caffeine removes one logged by mistake; log_meal logs when the user ate and delete_meal removes a meal logged by mistake; body_history reads the pains pinned on the web app's 3D body map; add_race and plan_race write the user's target races and their plans; set_nutrition_plan writes the nutrition plan agreed with the user; set_supplements writes the supplements the user takes; set_strength_program writes the strength programme, schedule_strength places a week's strength sessions and pushes them to the Garmin calendar; sleep_insights analyses the nights (bedtime and duration against recovery, the window they point to, tonight's advice).
 Conventions: timestamps ISO 8601 UTC text, start_local local wall time, day YYYY-MM-DD (local). Metres, seconds, m/s, bpm, kg. Cadence is steps/min on foot, rpm on a bike.
 Tables and views:
 - activities: one row per Garmin Connect activity (id = its activity id). sport (Connect's type: running, trail_running, cycling, lap_swimming, hiking, strength_training…), name, start_time, start_local, day, elapsed_s, moving_s, distance_m, ascent_m, descent_m, avg_hr, max_hr, avg_speed, max_speed, avg_cadence, max_cadence, avg_power, max_power, norm_power, calories, training_load (Garmin's EPOC load), aerobic_te / anaerobic_te (training effect 0-5), te_label (TEMPO, BASE…), vo2max, rpe (0-10) and feel (0-100) entered after it, hr_z1_s…hr_z5_s (seconds in the watch's HR zones), hr_zone_bounds (JSON: the zones' top bounds [z0, z1…z5]), workout_name (the structured workout run, as in planned_workouts.name), gear, device, start_lat/start_lon, polyline (Google encoded, precision 5).
@@ -88,6 +88,11 @@ const QUERY_GUIDE = `SQLite tips:
 
 const WATCH =
   "It changes the user's real Garmin Connect account: the watch gets it at its next sync with the Garmin Connect app."
+
+const AllowShared = Schema.Boolean.annotate({
+  description:
+    'Schedule even on a day that already holds a workout (with two, the watch can stop offering the run)',
+})
 
 // The reader keeps MAX_ROWS rows and counts them all: the caller hears what it did not get
 export const capRows = ({
@@ -931,9 +936,17 @@ dry_run: true returns the proposal and the exact workouts (Garmin's JSON, the st
             message: `Nothing pushed: ${shared.map((session) => `${session.day} (${session.warning ?? ''})`).join(' ; ')}. Pass allow_shared_days, or place the week again once the calendar changed.`,
           })
         }
+        // Garmin's calendar as it is now, every day at once: none pushed when one is refused
+        const options = { allow_shared_days: input.allow_shared_days }
+        yield* GarminWorkouts.use((workouts) =>
+          workouts.checkFree(
+            proposal.sessions.map((session) => session.day),
+            options
+          )
+        )
         const pushed = yield* Effect.forEach(proposal.sessions, (session) =>
           GarminWorkouts.use((workouts) =>
-            workouts.create(session.workout, { schedule: [session.day] })
+            workouts.create(session.workout, { schedule: [session.day], ...options })
           )
         )
         return { ...answer, pushed }
@@ -947,7 +960,7 @@ const createWorkout = tool({
   name: 'create_workout',
   title: 'Create a workout on the watch',
   description: `Create a structured workout in the user's Garmin Connect library (runs with pace or heart-rate targets, warm-up, cool-down, repeat groups; strength circuits of exercises from Garmin's catalog, see find_exercises), and schedule it on the given dates. ${WATCH}
-Conventions: name runs with their date and plan, one workout per date (e.g. "Plan - tue 03/11 - Easy 40' + 5 strides"), and schedule each on its date; a routine (the same strength circuit every morning) is one workout scheduled on many dates. At most one scheduled workout a day: with two, the watch stops offering the run. A workout with the same name already in the library is refused (delete it first, or schedule the existing one).
+Conventions: name runs with their date and plan, one workout per date (e.g. "Plan - tue 03/11 - Easy 40' + 5 strides"), and schedule each on its date; a routine (the same strength circuit every morning) is one workout scheduled on many dates. At most one scheduled workout a day: with two, the watch stops offering the run, so a date that already holds one is refused unless allow_shared_days; a past date is always refused. A workout with the same name already in the library is refused (delete it first, or schedule the existing one).
 Steps: each ends after exactly one of duration ("3:00", "45'", 180 s), distance_m, reps (strength) or lap_button: true; one target at most: pace { slow, fast } ("6'10/km", or seconds per km) or hr { low, high } (bpm). Repeat groups: { repeat: 6, steps: [...] }.
 dry_run: true checks everything and returns the exact requests and the steps as the watch will show them, sending nothing. Returns the workout id, its calendar entries (schedule ids) and planned_workouts read back after the write.`,
   method: 'POST',
@@ -973,30 +986,70 @@ dry_run: true checks everything and returns the exact requests and the steps as 
             description: 'Create it even if a workout has this name already',
           })
         ),
+        allow_shared_days: opt(AllowShared),
       })
     )
   )
-  .handler(({ input: { schedule, dry_run, allow_duplicate_name, ...workout }, context }) =>
-    context.run(
-      GarminWorkouts.use((workouts) =>
-        workouts.create(workout, { schedule, dry_run, allow_duplicate_name })
+  .handler(
+    ({
+      input: { schedule, dry_run, allow_duplicate_name, allow_shared_days, ...workout },
+      context,
+    }) =>
+      context.run(
+        GarminWorkouts.use((workouts) =>
+          workouts.create(workout, { schedule, dry_run, allow_duplicate_name, allow_shared_days })
+        )
       )
-    )
   )
 
 const scheduleWorkout = tool({
   name: 'schedule_workout',
   title: 'Schedule a workout on the watch',
-  description: `Schedule a workout of the library (its workout_id: list_workouts, planned_workouts) on one more date of the Garmin calendar. ${WATCH} dry_run: true returns the request without sending it. Returns the calendar entries of that day, read back.`,
+  description: `Schedule a workout of the library (its workout_id: list_workouts, planned_workouts) on one more date of the Garmin calendar. A past date is refused, and so is a date that already holds a workout unless allow_shared_days. ${WATCH} dry_run: true returns the request without sending it. Returns the calendar entries of that day, read back.`,
   method: 'POST',
   path: '/workouts/{workout_id}/schedule',
   tags: ['workouts'],
   readOnly: false,
   openWorld: true,
 })
-  .input(standard(Schema.Struct({ workout_id: Id, date: Day, dry_run: opt(Schema.Boolean) })))
+  .input(
+    standard(
+      Schema.Struct({
+        workout_id: Id,
+        date: Day,
+        dry_run: opt(Schema.Boolean),
+        allow_shared_days: opt(AllowShared),
+      })
+    )
+  )
   .handler(({ input, context }) =>
     context.run(GarminWorkouts.use((workouts) => workouts.schedule(input)))
+  )
+
+const moveWorkout = tool({
+  name: 'move_workout',
+  title: 'Move a workout to another day',
+  description: `Move one calendar entry to another day (a missed or swapped session). Name it exactly, as unschedule_workout: schedule_id (planned_workouts), its exact name and its day (from), checked against Garmin's calendar first. to: never past, and refused when it holds a workout unless allow_shared_days. It schedules the workout on to, then removes the old entry. dry_run: the entry read back and the requests, nothing sent. Returns moved (with new_schedule_id), planned_from, planned_to. ${WATCH}`,
+  method: 'POST',
+  path: '/calendar/{schedule_id}/move',
+  tags: ['workouts'],
+  readOnly: false,
+  openWorld: true,
+})
+  .input(
+    standard(
+      Schema.Struct({
+        schedule_id: Id.annotate({ description: "The calendar entry's id (planned_workouts.id)" }),
+        name: Schema.String.annotate({ description: "The workout's exact name on that entry" }),
+        from: Day.annotate({ description: 'Its day now, YYYY-MM-DD' }),
+        to: Day.annotate({ description: 'Its new day, YYYY-MM-DD' }),
+        dry_run: opt(Schema.Boolean),
+        allow_shared_days: opt(AllowShared),
+      })
+    )
+  )
+  .handler(({ input, context }) =>
+    context.run(GarminWorkouts.use((workouts) => workouts.move(input)))
   )
 
 const unscheduleWorkout = tool({
@@ -1209,6 +1262,7 @@ export const garmin = {
   workouts: {
     create: createWorkout,
     schedule: scheduleWorkout,
+    move: moveWorkout,
     unschedule: unscheduleWorkout,
     delete: deleteWorkout,
     list: listWorkouts,

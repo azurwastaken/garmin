@@ -77,6 +77,10 @@ const handle = ({ method, url, body }: FakeRequest): Response => {
 
 const garmin = fakeGarmin(handle)
 const writes = () => garmin.log.filter((request) => request.method !== 'GET')
+const calendarReads = () =>
+  garmin.log
+    .filter((request) => request.url.pathname.startsWith('/calendar-service/'))
+    .map((request) => request.url.pathname)
 
 const TestLayer = testLayer(Garmin, garmin.layer)
 
@@ -115,7 +119,7 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (it) => {
       yield* loggedIn
       const workouts = yield* GarminWorkouts
       const dry = (yield* workouts.create(EASY, {
-        schedule: ['2027-01-13'],
+        schedule: ['2099-01-13'],
         dry_run: true,
       })) as {
         requests: Array<{ method: string; path: string; body: unknown }>
@@ -141,19 +145,20 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (it) => {
         )
       ).toBe('The workout is invalid:\nsteps[0]: duration "5 parsecs" unreadable')
       expect(
-        yield* failure(workouts.create(EASY, { schedule: ['2027-02-30'], dry_run: true }))
-      ).toBe('Not dates (YYYY-MM-DD): 2027-02-30')
+        yield* failure(workouts.create(EASY, { schedule: ['2099-02-30'], dry_run: true }))
+      ).toBe('Not dates (YYYY-MM-DD): 2099-02-30')
       expect(
-        yield* failure(workouts.create(EASY, { schedule: ['2027-13-01'], dry_run: true }))
-      ).toBe('Not dates (YYYY-MM-DD): 2027-13-01')
+        yield* failure(workouts.create(EASY, { schedule: ['2099-13-01'], dry_run: true }))
+      ).toBe('Not dates (YYYY-MM-DD): 2099-13-01')
     })
   )
 
   it.effect('creates it, schedules it on each date, and reads the calendar back', () =>
     Effect.gen(function* () {
       const workouts = yield* GarminWorkouts
+      const reads = calendarReads().length
       const created = (yield* workouts.create(EASY, {
-        schedule: ['2027-02-03', '2027-01-13'],
+        schedule: ['2099-02-03', '2099-01-13'],
       })) as {
         workout_id: number
         scheduled: Array<{ date: string; schedule_id: number }>
@@ -165,14 +170,12 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (it) => {
         `POST /workout-service/schedule/${created.workout_id}`,
         `POST /workout-service/schedule/${created.workout_id}`,
       ])
-      expect(JSON.parse(writes()[1]?.body ?? '')).toEqual({ date: '2027-01-13' })
-      expect(created.scheduled.map((entry) => entry.date)).toEqual(['2027-01-13', '2027-02-03'])
-      // The touched months fetched again (January is month 0), into planned_workouts
-      expect(
-        garmin.log
-          .filter((request) => request.url.pathname.startsWith('/calendar-service/'))
-          .map((request) => request.url.pathname)
-      ).toEqual(['/calendar-service/year/2027/month/0', '/calendar-service/year/2027/month/1'])
+      expect(JSON.parse(writes()[1]?.body ?? '')).toEqual({ date: '2099-01-13' })
+      expect(created.scheduled.map((entry) => entry.date)).toEqual(['2099-01-13', '2099-02-03'])
+      // The months read first (each day free?), then fetched again (January is month 0), into
+      // planned_workouts
+      const months = ['/calendar-service/year/2099/month/0', '/calendar-service/year/2099/month/1']
+      expect(calendarReads().slice(reads)).toEqual([...months, ...months])
       expect(created.planned).toEqual(
         created.scheduled.map((entry) => ({
           id: entry.schedule_id,
@@ -185,7 +188,7 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (it) => {
       expect(yield* planned()).toHaveLength(2)
       // The same name again: refused, nothing sent
       const before = writes().length
-      expect(yield* failure(workouts.create(EASY, { schedule: ['2027-01-20'] }))).toMatch(
+      expect(yield* failure(workouts.create(EASY, { schedule: ['2099-01-20'] }))).toMatch(
         /already in the library/u
       )
       expect(writes()).toHaveLength(before)
@@ -199,11 +202,11 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (it) => {
       expect(workout).toMatchObject({ name: EASY.name, sport: 'running', estimated_minutes: 30 })
       const answer = (yield* workouts.schedule({
         workout_id: workout?.workout_id ?? 0,
-        date: '2027-01-20',
+        date: '2099-01-20',
       })) as { planned_that_day: Array<{ name: string }> }
       expect(answer.planned_that_day.map((entry) => entry.name)).toEqual([EASY.name])
       expect(yield* planned()).toHaveLength(3)
-      expect(yield* failure(workouts.schedule({ workout_id: 1, date: '2027-01-20' }))).toBe(
+      expect(yield* failure(workouts.schedule({ workout_id: 1, date: '2099-01-20' }))).toBe(
         'No workout 1 in the library.'
       )
     })
@@ -217,32 +220,129 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (it) => {
       const before = writes().length
       expect(
         yield* failure(
-          workouts.unschedule({ schedule_id: id, date: '2027-01-13', name: 'Test - other' })
+          workouts.unschedule({ schedule_id: id, date: '2099-01-13', name: 'Test - other' })
         )
       ).toBe(
-        `Calendar entry ${id} on 2027-01-13 is "${EASY.name}", not "Test - other": nothing removed.`
+        `Calendar entry ${id} on 2099-01-13 is "${EASY.name}", not "Test - other": nothing removed.`
       )
       expect(
-        yield* failure(workouts.unschedule({ schedule_id: 1, date: '2027-01-13', name: EASY.name }))
-      ).toBe(`No calendar entry 1 on 2027-01-13. The workouts that day: ${id} "${EASY.name}".`)
+        yield* failure(workouts.unschedule({ schedule_id: 1, date: '2099-01-13', name: EASY.name }))
+      ).toBe(`No calendar entry 1 on 2099-01-13. The workouts that day: ${id} "${EASY.name}".`)
       expect(
         yield* failure(
-          workouts.unschedule({ schedule_id: id, date: '2027-01-20', name: EASY.name })
+          workouts.unschedule({ schedule_id: id, date: '2099-01-20', name: EASY.name })
         )
       ).toMatch(/^No calendar entry/u)
       // A dry run sends nothing either
       yield* workouts.unschedule({
         schedule_id: id,
-        date: '2027-01-13',
+        date: '2099-01-13',
         name: EASY.name,
         dry_run: true,
       })
       expect(writes()).toHaveLength(before)
 
-      yield* workouts.unschedule({ schedule_id: id, date: '2027-01-13', name: EASY.name })
+      yield* workouts.unschedule({ schedule_id: id, date: '2099-01-13', name: EASY.name })
       expect(writes().at(-1)).toMatchObject({ method: 'DELETE' })
       expect(writes().at(-1)?.url.pathname).toBe(`/workout-service/schedule/${id}`)
-      expect((yield* planned()).map((row) => row.day)).toEqual(['2027-01-20', '2027-02-03'])
+      expect((yield* planned()).map((row) => row.day)).toEqual(['2099-01-20', '2099-02-03'])
+    })
+  )
+
+  it.effect('refuses a past day, and a day holding a workout unless allowed', () =>
+    Effect.gen(function* () {
+      const workouts = yield* GarminWorkouts
+      const [taken] = yield* planned()
+      const before = writes().length
+      const SHARED = { ...EASY, name: 'Test - shared' }
+      const past =
+        /^Past dates \(today is \d{4}-\d{2}-\d{2} in Paris\): 2020-01-01\. Nothing sent\.$/u
+      expect(
+        yield* failure(workouts.create(SHARED, { schedule: ['2020-01-01'], dry_run: true }))
+      ).toMatch(past)
+      expect(
+        yield* failure(
+          workouts.schedule({ workout_id: taken?.workout_id ?? 0, date: '2020-01-01' })
+        )
+      ).toMatch(past)
+      // Garmin's calendar has a workout that day: refused, the dry run too
+      const shared = `Nothing sent: a workout is already scheduled on 2099-01-20 (${taken?.id} "${EASY.name}"). At most one scheduled workout a day: with two, the watch stops offering the run. Move or unschedule it first, or pass allow_shared_days.`
+      expect(yield* failure(workouts.create(SHARED, { schedule: ['2099-01-20'] }))).toBe(shared)
+      expect(
+        yield* failure(workouts.create(SHARED, { schedule: ['2099-01-20'], dry_run: true }))
+      ).toBe(shared)
+      expect(
+        yield* failure(
+          workouts.schedule({ workout_id: taken?.workout_id ?? 0, date: '2099-01-20' })
+        )
+      ).toBe(shared)
+      expect(writes()).toHaveLength(before)
+
+      // Allowed: created and scheduled beside it
+      const created = (yield* workouts.create(SHARED, {
+        schedule: ['2099-01-20'],
+        allow_shared_days: true,
+      })) as { workout_id: number }
+      expect((yield* planned()).map((row) => `${row.day} ${row.name}`)).toEqual([
+        `2099-01-20 ${EASY.name}`,
+        '2099-01-20 Test - shared',
+        `2099-02-03 ${EASY.name}`,
+      ])
+      yield* workouts.remove({ workout_id: created.workout_id, name: SHARED.name })
+      expect(yield* planned()).toHaveLength(2)
+    })
+  )
+
+  it.effect('moves one entry, named exactly, to a free day', () =>
+    Effect.gen(function* () {
+      const workouts = yield* GarminWorkouts
+      const [entry] = yield* planned()
+      const id = entry?.id ?? 0
+      const workoutId = entry?.workout_id ?? 0
+      const move = { schedule_id: id, name: EASY.name, from: '2099-01-20', to: '2099-01-22' }
+      const before = writes().length
+      expect(yield* failure(workouts.move({ ...move, name: 'Test - other' }))).toBe(
+        `Calendar entry ${id} on 2099-01-20 is "${EASY.name}", not "Test - other": nothing moved.`
+      )
+      expect(yield* failure(workouts.move({ ...move, to: '2099-02-03' }))).toMatch(
+        /^Nothing sent: a workout is already scheduled on 2099-02-03 /u
+      )
+      expect(yield* failure(workouts.move({ ...move, to: '2020-01-01' }))).toMatch(/^Past dates/u)
+      expect(yield* failure(workouts.move({ ...move, to: '2099-01-20' }))).toBe(
+        'Already on 2099-01-20: nothing to move.'
+      )
+      // A dry run: the entry read back and the two requests, nothing sent
+      expect(yield* workouts.move({ ...move, dry_run: true })).toEqual({
+        dry_run: true,
+        move: { ...move, workout_id: workoutId },
+        requests: [
+          {
+            method: 'POST',
+            path: `/workout-service/schedule/${workoutId}`,
+            body: { date: '2099-01-22' },
+          },
+          { method: 'DELETE', path: `/workout-service/schedule/${id}` },
+        ],
+      })
+      expect(writes()).toHaveLength(before)
+
+      // Scheduled on its new day, then gone from the old one
+      const moved = (yield* workouts.move(move)) as {
+        moved: { new_schedule_id: number }
+        planned_from: Array<unknown>
+        planned_to: Array<{ id: number; name: string }>
+      }
+      expect(
+        writes()
+          .slice(before)
+          .map((request) => `${request.method} ${request.url.pathname}`)
+      ).toEqual([
+        `POST /workout-service/schedule/${workoutId}`,
+        `DELETE /workout-service/schedule/${id}`,
+      ])
+      expect(moved.planned_from).toEqual([])
+      expect(moved.planned_to).toMatchObject([{ id: moved.moved.new_schedule_id, name: EASY.name }])
+      expect((yield* planned()).map((row) => row.day)).toEqual(['2099-01-22', '2099-02-03'])
     })
   )
 
@@ -276,14 +376,14 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (it) => {
   it.effect("forgets a deleted entry that a neighbouring month's grid still shows", () =>
     Effect.gen(function* () {
       const workouts = yield* GarminWorkouts
-      const sunday = (yield* workouts.create(EASY, { schedule: ['2027-03-28'] })) as {
+      const sunday = (yield* workouts.create(EASY, { schedule: ['2099-03-28'] })) as {
         workout_id: number
       }
       // April's grid starts in March: its file now holds the 28/03 entry too
       yield* workouts.create(
         { ...EASY, name: 'Test - fri 02/04 - Easy' },
         {
-          schedule: ['2027-04-02'],
+          schedule: ['2099-04-02'],
         }
       )
       // Deleting the 28/03 workout refreshes March only: April's file still shows it
@@ -291,7 +391,7 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (it) => {
         still_planned: Array<unknown>
       }
       expect(done.still_planned).toEqual([])
-      expect((yield* planned()).map((row) => row.day)).toEqual(['2027-04-02'])
+      expect((yield* planned()).map((row) => row.day)).toEqual(['2099-04-02'])
     })
   )
 })

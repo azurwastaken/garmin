@@ -96,6 +96,7 @@ describe('the MCP', () => {
       'log_caffeine',
       'log_meal',
       'log_note',
+      'move_workout',
       'nutrition_plan',
       'nutrition_today',
       'plan_race',
@@ -127,6 +128,7 @@ describe('the MCP', () => {
       'schedule',
       'dry_run',
       'allow_duplicate_name',
+      'allow_shared_days',
     ])
     expect(byName['create_workout']?.inputSchema.required).toEqual(['name', 'sport', 'steps'])
     expect(byName['unschedule_workout']?.inputSchema.required).toEqual([
@@ -134,6 +136,13 @@ describe('the MCP', () => {
       'date',
       'name',
     ])
+    expect(byName['move_workout']?.inputSchema.required).toEqual([
+      'schedule_id',
+      'name',
+      'from',
+      'to',
+    ])
+    expect(byName['schedule_workout']?.inputSchema.properties).toHaveProperty('allow_shared_days')
     expect(byName['delete_workout']?.annotations).toMatchObject({
       readOnlyHint: false,
       destructiveHint: true,
