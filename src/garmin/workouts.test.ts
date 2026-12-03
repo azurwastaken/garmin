@@ -19,6 +19,8 @@ interface Entry {
 const library = new Map<number, Record<string, unknown>>()
 let calendar: Array<Entry> = []
 let nextId = 9000
+// Garmin's calendar answers no more (a refusal the client does not retry)
+let calendarDown = false
 
 const handle = ({ method, url, body }: FakeRequest): Response => {
   const path = url.pathname
@@ -62,6 +64,7 @@ const handle = ({ method, url, body }: FakeRequest): Response => {
     return new Response(null, { status: 204 })
   }
   if (month !== null && method === 'GET') {
+    if (calendarDown) return json({ message: 'unavailable' }, { status: 400 })
     // Garmin answers the month's grid: the weeks around it too (here a week either side)
     const [year, index] = [Number(month[1]), Number(month[2])]
     const from = new Date(Date.UTC(year, index, 1 - 7)).toISOString().slice(0, 10)
@@ -399,5 +402,33 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (it) => {
       expect(done.still_planned).toEqual([])
       expect((yield* planned()).map((row) => row.day)).toEqual(['2099-04-02'])
     })
+  )
+
+  it.effect(
+    "takes Garmin's calendar as the truth, the synced one only when it cannot be read",
+    () =>
+      Effect.gen(function* () {
+        const workouts = yield* GarminWorkouts
+        const STALE = { ...EASY, name: 'Test - stale' }
+        const created = (yield* workouts.create(STALE, { schedule: ['2099-04-07'] })) as {
+          workout_id: number
+        }
+        const stale = (yield* planned()).find((row) => row.day === '2099-04-07')
+        // Unscheduled on Garmin since the last sync: only planned_workouts still has it
+        calendar = calendar.filter((entry) => entry.workoutId !== created.workout_id)
+        yield* workouts.checkFree(['2099-04-07'], {})
+        // Garmin's calendar cannot be read: the calendar as last synced, and the refusal says so
+        calendarDown = true
+        expect(yield* failure(workouts.checkFree(['2099-04-07'], {}))).toMatch(
+          new RegExp(
+            `^Nothing sent: a workout is already scheduled on 2099-04-07 \\(${stale?.id} "Test - stale"\\) in the calendar as last synced: Garmin's calendar could not be read \\(/calendar-service/year/2099/month/3: HTTP 400[^)]*\\)\\. At most one scheduled workout a day`,
+            'u'
+          )
+        )
+        yield* workouts.checkFree(['2099-04-08'], {})
+        calendarDown = false
+        yield* workouts.remove({ workout_id: created.workout_id, name: STALE.name })
+        expect((yield* planned()).filter((row) => row.day === '2099-04-07')).toEqual([])
+      })
   )
 })

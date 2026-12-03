@@ -1,5 +1,5 @@
 import { asc, eq, inArray } from 'drizzle-orm'
-import { Context, Effect, Layer, Option, Schema } from 'effect'
+import { Context, Effect, Layer, Option, Result, Schema } from 'effect'
 
 import { isDay, parisToday } from '../days.ts'
 import { Database, type DatabaseError } from '../db.ts'
@@ -112,7 +112,8 @@ export class GarminWorkouts extends Context.Service<
       readonly dry_run?: boolean | undefined
       readonly allow_shared_days?: boolean | undefined
     }) => Effect.Effect<unknown, WorkoutError>
-    // Refuses a past day, or one that holds a workout in Garmin's calendar unless allowed
+    // Refuses a past day, or one that holds a workout in Garmin's calendar unless allowed (the
+    // calendar as last synced when Garmin's cannot be read, and the refusal says so)
     readonly checkFree: (
       days: ReadonlyArray<string>,
       options: { readonly allow_shared_days?: boolean | undefined }
@@ -278,7 +279,10 @@ export class GarminWorkouts extends Context.Service<
           })
         }
         if (options.allow_shared_days === true || days.length === 0) return
-        const refuse = (items: ReadonlyArray<{ readonly day: string; readonly entry: string }>) => {
+        const refuse = (
+          items: ReadonlyArray<{ readonly day: string; readonly entry: string }>,
+          source: string
+        ) => {
           const shared = days.flatMap((day) => {
             const there = items.filter((item) => item.day === day)
             return there.length === 0
@@ -289,18 +293,26 @@ export class GarminWorkouts extends Context.Service<
             ? Effect.void
             : Effect.fail(
                 new WorkoutError({
-                  message: `Nothing sent: a workout is already scheduled on ${shared.join(' ; ')}. At most one scheduled workout a day: with two, the watch stops offering the run. Move or unschedule it first, or pass allow_shared_days.`,
+                  message: `Nothing sent: a workout is already scheduled on ${shared.join(' ; ')}${source}. At most one scheduled workout a day: with two, the watch stops offering the run. Move or unschedule it first, or pass allow_shared_days.`,
                 })
               )
         }
-        // The calendar as last synced (as schedule_strength reads it), then as Garmin has it now:
-        // an entry added on Garmin since the last sync counts too
+        // Garmin's calendar now is the truth: an entry added there since the last sync counts, one
+        // removed there no longer does. The calendar as last synced only when Garmin cannot say
+        const live = yield* calendarOn(days).pipe(Effect.result)
+        if (Result.isSuccess(live)) {
+          return yield* refuse(
+            live.success.map((item) => ({ day: item.date.slice(0, 10), entry: named([item]) })),
+            ''
+          )
+        }
         const stored = yield* use((db) =>
           db.select(entry).from(plannedWorkouts).where(inArray(plannedWorkouts.day, days)).all()
         ).pipe(Effect.mapError(failed))
-        yield* refuse(stored.map((row) => ({ day: row.day, entry: `${row.id} "${row.name}"` })))
-        const live = yield* calendarOn(days)
-        yield* refuse(live.map((item) => ({ day: item.date.slice(0, 10), entry: named([item]) })))
+        yield* refuse(
+          stored.map((row) => ({ day: row.day, entry: `${row.id} "${row.name}"` })),
+          ` in the calendar as last synced: Garmin's calendar could not be read (${live.failure.message})`
+        )
       })
 
       // A calendar entry as Garmin's calendar has it now, named exactly: its id on its day, its name
