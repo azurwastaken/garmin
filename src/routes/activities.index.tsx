@@ -2,8 +2,11 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 
 import { api } from '#src/api/client.ts'
 import { dayLabel, duration, fmt, localTime, pace, sport } from '#src/components/format.ts'
+import { pageTitle, TRAINING } from '#src/components/nav.ts'
+import { TabPages } from '#src/components/tab-pages.tsx'
 
-// Every activity, any sport, newest first, by year; one sport at a time when asked
+// Entraînement's list: every session, any sport, newest first, by year; one sport at a time when
+// asked. The only list of them (Sorties has the running trends, home the last one)
 export const Route = createFileRoute('/activities/')({
   validateSearch: (search: Record<string, unknown>): { sport?: string } =>
     typeof search['sport'] === 'string' && /^[a-z_]{1,40}$/u.test(search['sport'])
@@ -11,7 +14,7 @@ export const Route = createFileRoute('/activities/')({
       : {},
   loaderDeps: ({ search }) => ({ sport: search.sport ?? null }),
   loader: ({ deps }) => api.web.activities({ sport: deps.sport }),
-  head: () => ({ meta: [{ title: 'Garmin · activités' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Séances') }] }),
   component: Activities,
 })
 
@@ -23,9 +26,10 @@ function Activities() {
 
   return (
     <main>
-      <h1>Activités</h1>
+      <TabPages tab={TRAINING} />
+      <h1>Séances</h1>
       <p className="sub">
-        {fmt(activities.length)} {chosen === undefined ? 'activités' : sport(chosen)}
+        {fmt(activities.length)} {chosen === undefined ? 'séances' : sport(chosen)}
         {activities.length > 0
           ? ` depuis le ${dayLabel(activities.at(-1)?.day ?? '')} ${activities.at(-1)?.day.slice(0, 4) ?? ''}`
           : ''}
@@ -54,7 +58,7 @@ function Activities() {
 
       {activities.length === 0 ? (
         <p className="note muted">
-          Aucune activité en base : connecte Garmin sur la page{' '}
+          Aucune séance pour l’instant : connecte Garmin sur la page{' '}
           <Link to="/garmin">Connexion Garmin</Link>.
         </p>
       ) : null}
@@ -67,7 +71,7 @@ function Activities() {
           <section className="card" key={year}>
             <h2>{year}</h2>
             <p className="sub">
-              {fmt(ofYear.length)} activités · {fmt(km)} km · {fmt(seconds / 3600)} h
+              {fmt(ofYear.length)} séances · {fmt(km)} km · {fmt(seconds / 3600)} h
             </p>
             <div className="table-wrap">
               <table>

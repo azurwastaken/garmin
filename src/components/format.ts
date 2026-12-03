@@ -67,7 +67,7 @@ export const numericDay = (day: string) => at(day).toLocaleDateString('fr-FR', {
 export const localTime = (local: string) => local.slice(11, 16)
 
 const SPORTS: Record<string, string> = {
-  running: 'Course',
+  running: 'Course à pied',
   trail_running: 'Trail',
   treadmill_running: 'Tapis',
   track_running: 'Piste',

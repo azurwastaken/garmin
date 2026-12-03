@@ -2,11 +2,12 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { api } from '#src/api/client.ts'
+import { pageTitle } from '#src/components/nav.ts'
 
 // The applications allowed on the MCP (OAuth), each revocable, and how to connect one
 export const Route = createFileRoute('/access')({
   loader: () => api.web.access(),
-  head: () => ({ meta: [{ title: 'Garmin · accès MCP' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Accès MCP') }] }),
   component: Access,
 })
 

@@ -11,7 +11,9 @@ import {
 } from '#src/components/charts.tsx'
 import { clock, dayLabel, fmt, hours, longDay, numericDay } from '#src/components/format.ts'
 import { MealCard } from '#src/components/meals.tsx'
+import { pageTitle, RECOVERY } from '#src/components/nav.ts'
 import { STAGES, stageParts } from '#src/components/parts.ts'
+import { TabPages } from '#src/components/tab-pages.tsx'
 import type {
   BedtimeBucket,
   Dinner,
@@ -44,7 +46,7 @@ export const Route = createFileRoute('/sleep')({
   },
   loaderDeps: ({ search }) => ({ days: search.days ?? 30 }),
   loader: ({ deps }) => api.web.sleep({ days: deps.days }),
-  head: () => ({ meta: [{ title: 'Garmin · sommeil' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Sommeil') }] }),
   component: Sleep,
 })
 
@@ -643,6 +645,7 @@ function Sleep() {
 
   return (
     <main>
+      <TabPages tab={RECOVERY} />
       <div className="heading">
         <div>
           <h1>Sommeil</h1>

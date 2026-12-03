@@ -4,6 +4,7 @@ import { api } from '#src/api/client.ts'
 import { NUTRITION_SPANS } from '#src/api/periods.ts'
 import { LineChart, shortDay } from '#src/components/charts.tsx'
 import { dayLabel, fmt, numericDay, plural } from '#src/components/format.ts'
+import { pageTitle } from '#src/components/nav.ts'
 import { daysBetween } from '#src/days.ts'
 import type { Classified } from '#src/nutrition/day-type.ts'
 import { type DayIdeas, FOODS, type Slot } from '#src/nutrition/ideas.ts'
@@ -42,7 +43,7 @@ export const Route = createFileRoute('/nutrition')({
   },
   loaderDeps: ({ search }) => ({ span: search.days ?? 90 }),
   loader: ({ deps }) => api.web.nutrition({ span: deps.span }),
-  head: () => ({ meta: [{ title: 'Garmin · poids & nutrition' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Nutrition') }] }),
   component: Nutrition,
 })
 
@@ -280,7 +281,7 @@ const MOMENT_LABEL: Record<Moment, string> = {
   lunch: 'Déjeuner',
   dinner: 'Dîner',
   bedtime: 'Coucher',
-  run: 'Avec la course',
+  run: 'Avec la sortie',
 }
 
 const NUTRIENT_LABEL: Record<string, string> = {
@@ -559,7 +560,7 @@ const LEVER_TITLE: Record<LeverKey, string> = {
   snack: 'Collation de fin d’après-midi',
   protein: 'Protéines',
   strength: 'Renforcement',
-  running: 'Volume de course',
+  running: 'Volume de course à pied',
   steps: 'Pas au quotidien',
   sleep: 'Sommeil',
 }

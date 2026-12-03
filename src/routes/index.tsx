@@ -5,6 +5,7 @@ import { CafeCard } from '#src/components/caffeine.tsx'
 import { LineChart, shortDay, StackedColumns } from '#src/components/charts.tsx'
 import { dayLabel, fmt, hours, longDay, numericDay, pace, sport } from '#src/components/format.ts'
 import { measureFraction, shownLimit } from '#src/components/gauge.ts'
+import { pageTitle } from '#src/components/nav.ts'
 import type { ListedRace } from '#src/races/races.ts'
 import type { Morning, Period, Week } from '#src/stats.ts'
 import { PLACE_LABEL } from '#src/strength/dose.ts'
@@ -19,7 +20,7 @@ export const Route = createFileRoute('/')({
     const [main, races] = await Promise.all([api.web.dashboard(), api.web.races()])
     return { ...main, races }
   },
-  head: () => ({ meta: [{ title: 'Garmin · stats' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Aujourd’hui') }] }),
   component: Dashboard,
 })
 
@@ -386,7 +387,7 @@ function RacesAhead({ races, today }: { races: ReadonlyArray<ListedRace>; today:
     <section>
       <h2>Objectifs</h2>
       <p className="sub">
-        <Link to="/races">toutes les courses →</Link>
+        <Link to="/races">tous les objectifs →</Link>
       </p>
       <ol className="races-ahead">
         {ahead.map((race) => {
@@ -607,7 +608,7 @@ function Dashboard() {
       <section>
         <h2>Dernières activités</h2>
         <p className="sub">
-          <Link to="/activities">toutes les activités →</Link>
+          <Link to="/activities">toutes les séances →</Link>
         </p>
         <ol className="recent">
           {d.recent.map((a) => (

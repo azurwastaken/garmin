@@ -4,6 +4,7 @@ import { Effect, Schema } from 'effect'
 import { api } from '#src/api/client.ts'
 import { readForm, seeOther } from '#src/auth.ts'
 import { duration, fmt, longDay } from '#src/components/format.ts'
+import { pageTitle } from '#src/components/nav.ts'
 import { FactsInputSchema, MAX_GPX_BYTES, uploadRefusal } from '#src/races/race.ts'
 import { Races } from '#src/races/races.ts'
 import { runtime } from '#src/server/runtime.ts'
@@ -15,8 +16,8 @@ const ERRORS = {
   size: 'Fichier trop gros : 20 Mo au plus.',
   fields: 'Il faut un nom (avec au moins une lettre ou un chiffre), une date et un fichier GPX.',
   gpx: 'Ce fichier n’est pas un GPX lisible.',
-  exists: 'Une course de ce nom cette année existe déjà.',
-  file: 'La course n’a pas pu être enregistrée sur le disque.',
+  exists: 'Un objectif de ce nom existe déjà cette année.',
+  file: 'L’objectif n’a pas pu être enregistré sur le disque.',
   terrain: 'Le GPX n’a pas d’altitudes et les tuiles d’élévation n’ont pas répondu : réessaie.',
 } as const
 type UploadError = keyof typeof ERRORS
@@ -62,7 +63,7 @@ export const Route = createFileRoute('/races/')({
     ...(typeof search['detail'] === 'string' ? { detail: search['detail'] } : {}),
   }),
   loader: () => api.web.races(),
-  head: () => ({ meta: [{ title: 'Garmin · préparateur de course' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Objectifs') }] }),
   server: { handlers: { POST: ({ request }) => upload(request) } },
   component: RacesPage,
 })
@@ -72,7 +73,7 @@ function RacesPage() {
   const { error, detail } = Route.useSearch()
   return (
     <main className="hud">
-      <p className="hud-kicker">Préparateur de course</p>
+      <p className="hud-kicker">Préparation</p>
       <h1>Objectifs</h1>
       <p className="sub">
         Le parcours (GPX), ses segments, la prévision d’après tes sorties, et le plan à discuter
@@ -80,15 +81,15 @@ function RacesPage() {
       </p>
 
       <section className="hud-panel">
-        <h2 className="hud-title">Courses</h2>
+        <h2 className="hud-title">Tous les objectifs</h2>
         {races.length === 0 ? (
-          <p className="note">Pas encore de course : dépose un GPX ci-dessous.</p>
+          <p className="note">Pas encore d’objectif : ajoute une course avec son GPX ci-dessous.</p>
         ) : (
           <div className="table-wrap">
             <table className="hud-table">
               <thead>
                 <tr>
-                  <th>Course</th>
+                  <th>Objectif</th>
                   <th>Date</th>
                   <th className="num">Distance</th>
                   <th className="num">D+ / D−</th>
@@ -133,7 +134,7 @@ function RacesPage() {
       </section>
 
       <section className="hud-panel">
-        <h2 className="hud-title">Nouvelle course</h2>
+        <h2 className="hud-title">Nouvel objectif</h2>
         <form className="stack" method="post" action="/races" encType="multipart/form-data">
           <label>
             Nom

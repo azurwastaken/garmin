@@ -1,13 +1,14 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 
 import { api } from '#src/api/client.ts'
+import { pageTitle } from '#src/components/nav.ts'
 import { DemoView } from '#src/components/session-player.tsx'
 
 // Every exercise the app runs, shown done in 3D: Garmin's official 3D animations and our
 // interactive Garmin-twin 3D studio mannequin for the exercises Garmin does not animate.
 export const Route = createFileRoute('/renfo_/exercices')({
   loader: () => api.web.strengthLibrary(),
-  head: () => ({ meta: [{ title: 'Garmin · exercices' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Exercices') }] }),
   component: Exercises,
 })
 

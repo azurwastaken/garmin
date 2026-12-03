@@ -13,13 +13,14 @@ import {
 import { CafeCard } from '#src/components/caffeine.tsx'
 import { LineChart, shortDay, StackedColumns } from '#src/components/charts.tsx'
 import { clock, dayLabel, fmt } from '#src/components/format.ts'
+import { pageTitle } from '#src/components/nav.ts'
 
 // Caffeine: today's card, its curve in the body to bedtime, 30 days of mg and of last coffees
 // against the cut-off, and the nights compared once there are enough. The mg left are estimates
 // (caffeine/kinetics.ts), the comparison an association (caffeine/sleep.ts).
 export const Route = createFileRoute('/cafe')({
   loader: () => api.web.caffeine(),
-  head: () => ({ meta: [{ title: 'Garmin · café' }] }),
+  head: () => ({ meta: [{ title: pageTitle('Café') }] }),
   component: Cafe,
 })
 

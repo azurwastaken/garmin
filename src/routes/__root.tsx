@@ -7,7 +7,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 
-import { inMore, MORE, type Page, PAGES, TABS } from '#src/components/nav.ts'
+import { inMore, MORE, SETTINGS, type Tab, TABS, tabOf } from '#src/components/nav.ts'
 
 import css from '../styles.css?url'
 
@@ -63,33 +63,60 @@ export const Route = createRootRoute({
 function Layout() {
   const path = useRouterState({ select: (state) => state.location.pathname })
   if (path === '/login' || path === '/setup') return <Outlet />
+  const tab = tabOf(path)
   return (
     <div className="shell">
       <header className="top">
         <Link to="/" className="brand">
-          Garmin
+          Jarvis
         </Link>
-        <nav>
-          {PAGES.map((page) => (
+        <nav className="top-tabs" aria-label="Navigation">
+          {TABS.map((page) => (
+            <TabLink key={page.to} page={page} active={page.to === tab} />
+          ))}
+        </nav>
+        <nav className="top-more" aria-label="Plus de pages">
+          {MORE.map((page) => (
             <PageLink key={page.to} page={page} />
           ))}
         </nav>
-        <LogoutForm />
+        <button type="button" className="top-settings" popoverTarget="settings">
+          Réglages
+        </button>
       </header>
+      <nav
+        id="settings"
+        popover="auto"
+        className="menu"
+        aria-label="Réglages"
+        onClick={closeOnLink}
+      >
+        {SETTINGS.map((page) => (
+          <PageLink key={page.to} page={page} />
+        ))}
+        <LogoutForm />
+      </nav>
       <Outlet />
-      <TabBar path={path} />
+      <TabBar path={path} tab={tab} />
     </div>
   )
 }
 
-// Phones: the first pages as tabs, the rest in the Plus sheet (a popover: light dismiss, Esc),
-// closed by any link in it, the current page's included
-function TabBar({ path }: { readonly path: string }) {
+// A popover closes on any link in it, the current page's included
+const closeOnLink = (event: React.MouseEvent<HTMLElement>) => {
+  if (event.target instanceof Element && event.target.closest('a') !== null) {
+    event.currentTarget.hidePopover()
+  }
+}
+
+// Phones: the tabs, then Plus: a sheet (a popover: light dismiss, Esc) with the other pages, then
+// the settings
+function TabBar({ path, tab }: { readonly path: string; readonly tab: Tab['to'] | null }) {
   return (
     <>
       <nav className="tabs" aria-label="Navigation">
         {TABS.map((page) => (
-          <PageLink key={page.to} page={page} />
+          <TabLink key={page.to} page={page} active={page.to === tab} />
         ))}
         <button
           type="button"
@@ -104,13 +131,13 @@ function TabBar({ path }: { readonly path: string }) {
         popover="auto"
         className="sheet"
         aria-label="Plus de pages"
-        onClick={(event) => {
-          if (event.target instanceof Element && event.target.closest('a') !== null) {
-            event.currentTarget.hidePopover()
-          }
-        }}
+        onClick={closeOnLink}
       >
         {MORE.map((page) => (
+          <PageLink key={page.to} page={page} />
+        ))}
+        <p className="sheet-head">Réglages</p>
+        {SETTINGS.map((page) => (
           <PageLink key={page.to} page={page} />
         ))}
         <LogoutForm />
@@ -119,12 +146,23 @@ function TabBar({ path }: { readonly path: string }) {
   )
 }
 
-function PageLink({ page }: { readonly page: Page }) {
+// A tab: active on its own page and on its group's (Entraînement on /runs), which the link alone
+// would not know
+function TabLink({ page, active }: { readonly page: Tab; readonly active: boolean }) {
   return (
-    <Link to={page.to} activeOptions={{ exact: page.exact }}>
+    <Link
+      to={page.to}
+      activeOptions={{ exact: true }}
+      data-status={active ? 'active' : undefined}
+      aria-current={active ? 'true' : undefined}
+    >
       {page.label}
     </Link>
   )
+}
+
+function PageLink({ page }: { readonly page: (typeof MORE)[number] | (typeof SETTINGS)[number] }) {
+  return <Link to={page.to}>{page.label}</Link>
 }
 
 function LogoutForm() {
