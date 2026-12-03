@@ -145,7 +145,7 @@ or a plan, and where a morning or a weekly review starts. Each tool's descriptio
   in the hour after waking), and, from the meals you log, the nights by the gap from dinner to
   sleep (under 2 h, 2-3 h, 3 h and more) and each night's overnight fast. Associations, never
   causes.
-- `weekly_load`: acute and chronic load.
+- `weekly_load`: acute and chronic load (104 weeks at most, said like `daily_readiness`'s).
 - `planned_workouts`.
 - `sync_status`: the Garmin session, the last syncs, how fresh the data is.
 - `schema` and `sql`: one read-only SQLite statement per call. It is enforced by SQLite itself
@@ -446,8 +446,8 @@ Tables and views:
 - `body`: weigh-ins with body composition, Garmin's and Withings' (`source = 'WITHINGS'`, which
   wins a weigh-in both have).
 - `planned_workouts`: the Garmin calendar, with each entry's id, its workout's id and its steps.
-- `journal`: your notes (`log_note`), one file each in `data/journal/`; `body` (JSON) for a pain
-  pinned on the body map.
+- `journal`: your notes (`log_note`; `delete_note` removes one), one file each in `data/journal/`
+  (a deleted file's row goes at the next ingest); `body` (JSON) for a pain pinned on the body map.
 - `caffeine`: what you drank (`log_caffeine`), one file each in `data/caffeine/`: time (its key),
   day (Paris), kind, mg, note.
 - `meals`: when you ate (`log_meal`), one file each in `data/meals/`: time (its key), day (Paris),
@@ -469,10 +469,11 @@ src/
     sync.ts             Garmin Connect → data/ → ingest, the 3-hour loop
     login.ts            the login's two steps, for the web and the CLI
     workout-builder.ts  workout inputs (paces, HR, durations, exercises) → Garmin's JSON
-    workouts.ts         create / schedule / unschedule / delete, then refresh the calendar
+    workouts.ts         create / schedule / move / unschedule / delete, then refresh the calendar
     cli.ts              pnpm garmin login | status | logout | sync
-  api/                  oRPC: garmin.ts (public procedures = MCP tools), web.ts (the pages'),
-                        handlers.ts (/mcp, /api, /rpc), client.ts (the pages' typed client)
+  api/                  oRPC: garmin.ts (public procedures = MCP tools), guide.ts (the MCP's long
+                        reference texts), web.ts (the pages'), handlers.ts (/mcp and its
+                        instructions, /api, /rpc), client.ts (the pages' typed client)
   oauth/                the MCP's OAuth server: schema, service, consent page, metadata
   races/                the races: gpx.ts, course.ts (profile, segments), pacing.ts, race.ts (the
                         files and get_race's view), terrarium.ts (elevation tiles), area.ts (a
@@ -487,8 +488,8 @@ src/
   reader.ts             the MCP's read-only SQL, in a child process killed past 30 s
   tools.ts, stats.ts    the MCP's and the web pages' queries
   auth.ts               the password, the session cookie, the gate in front of everything
-  journal/              the journal: a note and its pinned pain (note.ts), the writer (log.ts),
-                        the body history (history.ts)
+  journal/              the journal: a note and its pinned pain (note.ts), the writer and its
+                        deletes (log.ts), the body history (history.ts)
   caffeine/             an intake and the drink catalog (intake.ts), the decay, cut-off and views
                         (kinetics.ts), caffeine against the nights (sleep.ts), all without I/O;
                         caffeine.ts (the writer, the views)
