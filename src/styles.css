@@ -1694,15 +1694,24 @@ textarea:focus {
   height: 100%;
 }
 /* --- Café (components/caffeine.tsx, routes/cafe.tsx): on the shared tokens --- */
-.cafe-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 4px 12px;
-}
 .cafe p {
   margin: 6px 0;
+}
+/* The home page's café: one line, "+ café" at its end, the usual drinks under it once open */
+.cafe-line-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+.cafe-line-row p {
+  margin: 0;
+}
+button.cafe-add[aria-expanded='true'],
+button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--page);
 }
 .cafe-quick {
   display: grid;
@@ -1986,10 +1995,6 @@ textarea:focus {
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.home-totals {
-  margin-top: 56px;
-  color: var(--muted);
 }
 /* --- end / --- */
 
