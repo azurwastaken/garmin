@@ -62,7 +62,14 @@ import {
   type Variant,
 } from './program.ts'
 import { placeSessions, type WeekDay, type WeekPlacement } from './schedule.ts'
-import { GYM_WARMUP, homeSteps, programSteps, sessionMinutes, type Step } from './steps.ts'
+import {
+  GYM_WARMUP,
+  HOME_WARMUP,
+  homeSteps,
+  programSteps,
+  sessionMinutes,
+  type Step,
+} from './steps.ts'
 import { strengthWorkout } from './workout.ts'
 
 // The Renfo page's and the coach's answer: the programme (its file in data/, read on each request,
@@ -213,6 +220,7 @@ export const libraryOf = (program: StrengthProgram, day: string): Array<LibraryE
   }
   for (const [where, drills] of [
     ['Échauffement à la salle', GYM_WARMUP],
+    ['Échauffement à la maison', HOME_WARMUP],
     ...HOME_SESSIONS.flatMap((session) => [
       [`Échauffement · ${session.name}`, session.warmup] as const,
       [`Étirements · ${session.name}`, session.cooldown] as const,
@@ -1157,7 +1165,8 @@ export class Strength extends Context.Service<
           const steps = programSteps(
             plan.exercises.map((exercise) =>
               workOf(exercise, lighter === null ? null : { swap: swapOf(exercise) })
-            )
+            ),
+            variant
           )
           return {
             source,

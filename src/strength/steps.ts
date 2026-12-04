@@ -1,6 +1,6 @@
 import { type Demo, drillDemo } from './demos.ts'
 import type { Drill, HomeSession } from './home.ts'
-import type { Prescribed } from './program.ts'
+import type { Prescribed, Variant } from './program.ts'
 
 // A session as the player runs it, without I/O: one step per set and side (a warm-up or cool-down
 // drill is one step), in the order done, each with the rest that follows it. The programme's
@@ -39,14 +39,8 @@ export const SIDE_SWITCH_S = 10
 // From a drill to the next
 const DRILL_SWITCH_S = 5
 
-// The programme's sessions start with the gym's warm-up: the bike or the rower, then the moves
-export const GYM_WARMUP: ReadonlyArray<Drill> = [
-  {
-    name: 'Vélo, rameur ou elliptique, facile',
-    cue: 'Cinq minutes à parler sans peine, de quoi monter en température.',
-    seconds: 300,
-    per_side: false,
-  },
+// The moves after the warm-up's cardio, at the gym and at home
+const WARMUP_MOVES: ReadonlyArray<Drill> = [
   {
     name: 'Squats au poids du corps',
     cue: 'Une dizaine, lents, l’amplitude qui grandit.',
@@ -66,6 +60,37 @@ export const GYM_WARMUP: ReadonlyArray<Drill> = [
     per_side: false,
   },
 ]
+
+// The programme's sessions at the gym start on the bike or the rower, then the moves
+export const GYM_WARMUP: ReadonlyArray<Drill> = [
+  {
+    name: 'Vélo, rameur ou elliptique, facile',
+    cue: 'Cinq minutes à parler sans peine, de quoi monter en température.',
+    seconds: 300,
+    per_side: false,
+  },
+  ...WARMUP_MOVES,
+]
+
+// At home there is no machine: the body weight raises the temperature, then the same moves
+export const HOME_WARMUP: ReadonlyArray<Drill> = [
+  {
+    name: 'Marche sur place, genoux hauts',
+    cue: 'Trois minutes, bras actifs, le rythme monte peu à peu. Tu dois pouvoir parler.',
+    seconds: 180,
+    per_side: false,
+  },
+  {
+    name: 'Jumping jacks',
+    cue: 'Souples, sur l’avant du pied. Si les genoux tirent, reste à la marche.',
+    seconds: 60,
+    per_side: false,
+  },
+  ...WARMUP_MOVES,
+]
+
+export const warmupOf = (variant: Variant): ReadonlyArray<Drill> =>
+  variant === 'maison' ? HOME_WARMUP : GYM_WARMUP
 
 const sidesOf = (perSide: boolean): ReadonlyArray<StepSide | null> =>
   perSide ? ['left', 'right'] : [null]
@@ -122,9 +147,9 @@ const closed = (steps: Array<Step>, rest: number): Array<Step> => {
   return steps
 }
 
-// A programme's session: the gym's warm-up, then each exercise set after set
-export const programSteps = (exercises: ReadonlyArray<Work>, warmup = GYM_WARMUP) => [
-  ...closed(drillSteps('warmup', warmup), 30),
+// A programme's session: the warm-up of where it is done, then each exercise set after set
+export const programSteps = (exercises: ReadonlyArray<Work>, variant: Variant) => [
+  ...closed(drillSteps('warmup', warmupOf(variant)), 30),
   ...closed(
     exercises.flatMap((exercise) =>
       Array.from({ length: exercise.sets }, (_, index) =>

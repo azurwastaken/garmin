@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest'
 import { HOME_SESSIONS, homeSession } from './home.ts'
 import { ExerciseId } from './log.ts'
 import { DEFAULT_PROGRAM, sessionPlan } from './program.ts'
-import { GYM_WARMUP, homeSteps, programSteps, SIDE_SWITCH_S, sessionMinutes } from './steps.ts'
+import {
+  GYM_WARMUP,
+  HOME_WARMUP,
+  homeSteps,
+  programSteps,
+  SIDE_SWITCH_S,
+  sessionMinutes,
+} from './steps.ts'
 import { MODEL_MUSCLES_AND_TENDONS } from './structures.ts'
 
 const isExerciseId = Schema.is(ExerciseId)
@@ -13,7 +20,7 @@ describe('a programme session for the player', () => {
   it('warms up, then does every set of an exercise, each side, before the next', () => {
     const plan = sessionPlan(DEFAULT_PROGRAM, 'A', '2026-12-10', 'gym')
     if (plan === null) throw new Error('no session A in the build')
-    const steps = programSteps(plan.exercises)
+    const steps = programSteps(plan.exercises, 'gym')
     const warmup = steps.filter((step) => step.block === 'warmup')
     expect(warmup).toHaveLength(GYM_WARMUP.length)
     expect(warmup.every((step) => !step.logged)).toBe(true)
@@ -35,6 +42,17 @@ describe('a programme session for the player', () => {
     expect(new Set(steps.map((step) => step.key)).size).toBe(steps.length)
     expect(sessionMinutes(steps)).toBeGreaterThan(25)
     expect(sessionMinutes(steps)).toBeLessThan(75)
+  })
+
+  it('warms up at home without a machine, as long as at the gym', () => {
+    const plan = sessionPlan(DEFAULT_PROGRAM, 'A', '2026-12-10', 'maison')
+    if (plan === null) throw new Error('no session A in the build')
+    const warmup = programSteps(plan.exercises, 'maison').filter((step) => step.block === 'warmup')
+    expect(warmup.map((step) => step.name)).toEqual(HOME_WARMUP.map((drill) => drill.name))
+    expect(warmup.some((step) => /vélo|rameur|elliptique/iu.test(step.name))).toBe(false)
+    const seconds = (drills: ReadonlyArray<{ seconds: number }>) =>
+      drills.reduce((sum, drill) => sum + drill.seconds, 0)
+    expect(Math.abs(seconds(HOME_WARMUP) - seconds(GYM_WARMUP))).toBeLessThanOrEqual(60)
   })
 })
 
