@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router'
 
-import type { RECOVERY, TRAINING } from './nav.ts'
+import type { Group } from './nav.ts'
 
-// The switch between a tab's pages (Séances · Sorties, Sommeil · Corps), over each one's title
-export function TabPages({ tab }: { readonly tab: typeof TRAINING | typeof RECOVERY }) {
+// The switch between a tab's pages (Séances · Sorties · Renfo, Sommeil · Corps, Poids & repas ·
+// Café), over each one's title
+export function TabPages({ tab }: { readonly tab: Group }) {
   return (
     <nav className="tab-pages" aria-label={tab.label}>
       {tab.pages.map((page) => (

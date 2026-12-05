@@ -1,17 +1,40 @@
 import { describe, expect, it } from 'vitest'
 
-import { inMore, MORE, pageTitle, SETTINGS, TABS, tabOf } from './nav.ts'
+import {
+  inSettings,
+  NUTRITION,
+  pageTitle,
+  RECOVERY,
+  SETTINGS,
+  TABS,
+  TRAINING,
+  tabOf,
+} from './nav.ts'
 
 describe('the navigation', () => {
-  it('puts the four daily pages in the tabs, the rest in Plus, the settings apart', () => {
+  it('puts every page in five tabs, the settings apart', () => {
     expect(TABS.map((tab) => tab.label)).toEqual([
       'Aujourd’hui',
       'Entraînement',
       'Récup',
+      'Nutrition',
       'Objectifs',
     ])
-    expect(MORE.map((page) => page.label)).toEqual(['Renfo', 'Nutrition', 'Café', 'Corps'])
+    expect(TRAINING.pages.map((page) => page.label)).toEqual(['Séances', 'Sorties', 'Renfo'])
+    expect(RECOVERY.pages.map((page) => page.label)).toEqual(['Sommeil', 'Corps'])
+    expect(NUTRITION.pages.map((page) => page.label)).toEqual(['Poids & repas', 'Café'])
     expect(SETTINGS.map((page) => page.to)).toEqual(['/garmin', '/access', '/password'])
+  })
+
+  it('lists each page once, a group opening on its first page', () => {
+    for (const tab of TABS) if (tab.pages.length > 0) expect(tab.pages[0]?.to).toBe(tab.to)
+    const paths = [
+      ...TABS.flatMap((tab) =>
+        tab.pages.length > 0 ? tab.pages.map((page) => page.to) : [tab.to]
+      ),
+      ...SETTINGS.map((page) => page.to),
+    ]
+    expect(new Set(paths).size).toBe(paths.length)
   })
 
   it('lights a tab on its pages and under them', () => {
@@ -19,32 +42,29 @@ describe('the navigation', () => {
     expect(tabOf('/activities')).toBe('/activities')
     expect(tabOf('/activities/25161183480')).toBe('/activities')
     expect(tabOf('/runs')).toBe('/activities')
+    expect(tabOf('/renfo')).toBe('/activities')
+    expect(tabOf('/renfo/exercices')).toBe('/activities')
+    expect(tabOf('/renfo/seance')).toBe('/activities')
     expect(tabOf('/sleep')).toBe('/sleep')
     expect(tabOf('/body')).toBe('/sleep')
+    expect(tabOf('/nutrition')).toBe('/nutrition')
+    expect(tabOf('/cafe')).toBe('/nutrition')
     expect(tabOf('/races/marathon-de-paris-2027')).toBe('/races')
   })
 
-  it('lights no tab, but Plus, on the sheet’s pages and the settings', () => {
-    for (const path of [
-      '/renfo',
-      '/renfo/exercices',
-      '/nutrition',
-      '/cafe',
-      '/garmin',
-      '/password',
-    ]) {
+  it('lights no tab, but Réglages, on the settings', () => {
+    for (const path of ['/garmin', '/access', '/password']) {
       expect(tabOf(path), path).toBeNull()
-      expect(inMore(path), path).toBe(true)
+      expect(inSettings(path), path).toBe(true)
     }
   })
 
-  it('leaves Plus off on the tabs’ pages, Corps included, and on look-alike paths', () => {
-    expect(inMore('/')).toBe(false)
-    expect(inMore('/runs')).toBe(false)
-    expect(inMore('/body')).toBe(false)
-    expect(inMore('/racesx')).toBe(false)
-    expect(inMore('/renfox')).toBe(false)
+  it('leaves Réglages off on the tabs’ pages and on look-alike paths', () => {
+    expect(inSettings('/')).toBe(false)
+    expect(inSettings('/renfo')).toBe(false)
+    expect(inSettings('/garminx')).toBe(false)
     expect(tabOf('/activitiesx')).toBeNull()
+    expect(tabOf('/renfox')).toBeNull()
     expect(tabOf('/nope')).toBeNull()
   })
 

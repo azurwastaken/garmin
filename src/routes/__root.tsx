@@ -7,7 +7,8 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 
-import { inMore, MORE, SETTINGS, type Tab, TABS, tabOf } from '#src/components/nav.ts'
+import { inSettings, SETTINGS, type Tab, TABS, tabOf } from '#src/components/nav.ts'
+import { TabIcon } from '#src/components/tab-icons.tsx'
 
 import css from '../styles.css?url'
 
@@ -75,12 +76,12 @@ function Layout() {
             <TabLink key={page.to} page={page} active={page.to === tab} />
           ))}
         </nav>
-        <nav className="top-more" aria-label="Plus de pages">
-          {MORE.map((page) => (
-            <PageLink key={page.to} page={page} />
-          ))}
-        </nav>
-        <button type="button" className="top-settings" popoverTarget="settings">
+        <button
+          type="button"
+          className="top-settings"
+          popoverTarget="settings"
+          data-status={inSettings(path) ? 'active' : undefined}
+        >
           Réglages
         </button>
       </header>
@@ -97,7 +98,11 @@ function Layout() {
         <LogoutForm />
       </nav>
       <Outlet />
-      <TabBar path={path} tab={tab} />
+      <nav className="tabs" aria-label="Navigation">
+        {TABS.map((page) => (
+          <TabLink key={page.to} page={page} active={page.to === tab} icon />
+        ))}
+      </nav>
     </div>
   )
 }
@@ -109,46 +114,17 @@ const closeOnLink = (event: React.MouseEvent<HTMLElement>) => {
   }
 }
 
-// Phones: the tabs, then Plus: a sheet (a popover: light dismiss, Esc) with the other pages, then
-// the settings
-function TabBar({ path, tab }: { readonly path: string; readonly tab: Tab['to'] | null }) {
-  return (
-    <>
-      <nav className="tabs" aria-label="Navigation">
-        {TABS.map((page) => (
-          <TabLink key={page.to} page={page} active={page.to === tab} />
-        ))}
-        <button
-          type="button"
-          popoverTarget="more"
-          data-status={inMore(path) ? 'active' : undefined}
-        >
-          Plus
-        </button>
-      </nav>
-      <nav
-        id="more"
-        popover="auto"
-        className="sheet"
-        aria-label="Plus de pages"
-        onClick={closeOnLink}
-      >
-        {MORE.map((page) => (
-          <PageLink key={page.to} page={page} />
-        ))}
-        <p className="sheet-head">Réglages</p>
-        {SETTINGS.map((page) => (
-          <PageLink key={page.to} page={page} />
-        ))}
-        <LogoutForm />
-      </nav>
-    </>
-  )
-}
-
 // A tab: active on its own page and on its group's (Entraînement on /runs), which the link alone
-// would not know
-function TabLink({ page, active }: { readonly page: Tab; readonly active: boolean }) {
+// would not know. The phone's tab bar draws its icon over the label.
+function TabLink({
+  page,
+  active,
+  icon = false,
+}: {
+  readonly page: Tab
+  readonly active: boolean
+  readonly icon?: boolean
+}) {
   return (
     <Link
       to={page.to}
@@ -156,12 +132,13 @@ function TabLink({ page, active }: { readonly page: Tab; readonly active: boolea
       data-status={active ? 'active' : undefined}
       aria-current={active ? 'true' : undefined}
     >
+      {icon ? <TabIcon tab={page.to} /> : null}
       {page.label}
     </Link>
   )
 }
 
-function PageLink({ page }: { readonly page: (typeof MORE)[number] | (typeof SETTINGS)[number] }) {
+function PageLink({ page }: { readonly page: (typeof SETTINGS)[number] }) {
   return <Link to={page.to}>{page.label}</Link>
 }
 

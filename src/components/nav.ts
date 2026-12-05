@@ -1,13 +1,13 @@
-// The app's pages in their groups (routes/__root.tsx). On a phone the tabs make the tab bar and the
-// rest sits in its Plus sheet: the other pages, then the settings. The desktop header shows the
-// same groups. A tab with pages of its own (Entraînement, Récup) switches between them at the top
-// of each (components/tab-pages.tsx).
+// The app's pages in five tabs (routes/__root.tsx): the phone's tab bar and the desktop header. A
+// tab with pages of its own switches between them at the top of each (components/tab-pages.tsx).
+// The settings sit apart, in the header's Réglages menu.
 export const TRAINING = {
   to: '/activities',
   label: 'Entraînement',
   pages: [
     { to: '/activities', label: 'Séances' },
     { to: '/runs', label: 'Sorties' },
+    { to: '/renfo', label: 'Renfo' },
   ],
 } as const
 
@@ -20,19 +20,25 @@ export const RECOVERY = {
   ],
 } as const
 
+export const NUTRITION = {
+  to: '/nutrition',
+  label: 'Nutrition',
+  pages: [
+    { to: '/nutrition', label: 'Poids & repas' },
+    { to: '/cafe', label: 'Café' },
+  ],
+} as const
+
 export const TABS = [
   { to: '/', label: 'Aujourd’hui', pages: [] },
   TRAINING,
   RECOVERY,
+  NUTRITION,
   { to: '/races', label: 'Objectifs', pages: [] },
 ] as const
 
-export const MORE = [
-  { to: '/renfo', label: 'Renfo' },
-  { to: '/nutrition', label: 'Nutrition' },
-  { to: '/cafe', label: 'Café' },
-  { to: '/body', label: 'Corps' },
-] as const
+// A tab with pages of its own
+export type Group = typeof TRAINING | typeof RECOVERY | typeof NUTRITION
 
 export const SETTINGS = [
   { to: '/garmin', label: 'Connexion Garmin' },
@@ -46,14 +52,13 @@ export type Tab = (typeof TABS)[number]
 const within = (path: string, page: string): boolean =>
   page === '/' ? path === '/' : path === page || path.startsWith(`${page}/`)
 
-// The tab the path belongs to: its page, one of its pages, or under one; null for the sheet's
+// The tab the path belongs to: its page, one of its pages, or under one; null for the settings'
 export const tabOf = (path: string): Tab['to'] | null =>
   TABS.find((tab) => [tab.to, ...tab.pages.map((page) => page.to)].some((to) => within(path, to)))
     ?.to ?? null
 
-// Whether the Plus tab is the active one: a page of the sheet, or under one, that no tab claims
-export const inMore = (path: string): boolean =>
-  tabOf(path) === null && [...MORE, ...SETTINGS].some(({ to }) => within(path, to))
+// Whether the Réglages menu holds the page: one of the settings or under one
+export const inSettings = (path: string): boolean => SETTINGS.some(({ to }) => within(path, to))
 
 // A page's title in the browser and the home screen's switcher
 export const pageTitle = (name: string): string => `Jarvis · ${name}`

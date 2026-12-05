@@ -13,7 +13,8 @@ import {
 import { CafeCard } from '#src/components/caffeine.tsx'
 import { LineChart, shortDay, StackedColumns } from '#src/components/charts.tsx'
 import { clock, dayLabel, fmt } from '#src/components/format.ts'
-import { pageTitle } from '#src/components/nav.ts'
+import { NUTRITION, pageTitle } from '#src/components/nav.ts'
+import { TabPages } from '#src/components/tab-pages.tsx'
 
 // Caffeine: today's card, its curve in the body to bedtime, 30 days of mg and of last coffees
 // against the cut-off, and the nights compared once there are enough. The mg left are estimates
@@ -128,6 +129,7 @@ function Cafe() {
   const late = lastDays.filter((day) => (day.last_min ?? 0) > page.cutoff_min).length
   return (
     <main className="cafe-page">
+      <TabPages tab={NUTRITION} />
       <h1>Café</h1>
       <p className="sub">
         Ce que tu bois, ce qu'il en reste au coucher ({today.bedtime.clock}) et tes nuits. Les mg

@@ -5,7 +5,8 @@ import { type Catalog, isShown, type Layer } from '#src/anatomy/catalog.ts'
 import { api } from '#src/api/client.ts'
 import { LineChart, StackedColumns, shortDay } from '#src/components/charts.tsx'
 import { dayLabel, fmt, longDay } from '#src/components/format.ts'
-import { pageTitle } from '#src/components/nav.ts'
+import { pageTitle, TRAINING } from '#src/components/nav.ts'
+import { TabPages } from '#src/components/tab-pages.tsx'
 import { useCatalog } from '#src/components/use-catalog.ts'
 import { heatOf } from '#src/journal/history.ts'
 import { doseLabel, PLACE_LABEL, runId } from '#src/strength/dose.ts'
@@ -56,6 +57,7 @@ function Renfo() {
   const phase = view.phase
   return (
     <main className="renfo-page">
+      <TabPages tab={TRAINING} />
       <div className="heading">
         <div>
           <h1>Renfo</h1>

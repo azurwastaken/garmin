@@ -4,7 +4,8 @@ import { api } from '#src/api/client.ts'
 import { NUTRITION_SPANS } from '#src/api/periods.ts'
 import { LineChart, shortDay } from '#src/components/charts.tsx'
 import { dayLabel, fmt, numericDay, plural } from '#src/components/format.ts'
-import { pageTitle } from '#src/components/nav.ts'
+import { NUTRITION, pageTitle } from '#src/components/nav.ts'
+import { TabPages } from '#src/components/tab-pages.tsx'
 import { daysBetween } from '#src/days.ts'
 import type { Classified } from '#src/nutrition/day-type.ts'
 import { type DayIdeas, FOODS, type Slot } from '#src/nutrition/ideas.ts'
@@ -638,6 +639,7 @@ function Nutrition() {
 
   return (
     <main>
+      <TabPages tab={NUTRITION} />
       <div className="heading">
         <div>
           <h1>Poids &amp; nutrition</h1>
