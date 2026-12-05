@@ -297,6 +297,8 @@ export interface LinePoint {
   readonly hi?: number | null
   // A reading the line smooths (a weigh-in under its 7-day mean), a hollow dot
   readonly reading?: number | null
+  // Where a trend leads rather than a measure: dashed, on from the measure before
+  readonly projected?: boolean
 }
 
 const known = (value: number | null | undefined): value is number =>
@@ -304,8 +306,8 @@ const known = (value: number | null | undefined): value is number =>
 
 // One measure over evenly spaced points: a 2px line broken where a point has none (or dots, for
 // separate events), its last value marked, a crosshair snapping to the nearest point; behind it, a
-// band and the readings it smooths, when given. Two charts can share their crosshair (hover,
-// onHover).
+// band and the readings it smooths, when given; after it, dashed, the points projected. Two charts
+// can share their crosshair (hover, onHover).
 export function LineChart({
   points,
   color,
@@ -316,6 +318,7 @@ export function LineChart({
   height = 110,
   bandLabel,
   readingLabel,
+  projectionLabel,
   hover: controlled,
   onHover,
 }: {
@@ -330,6 +333,8 @@ export function LineChart({
   readonly bandLabel?: string
   // The readings' name (legend, tooltip, table)
   readonly readingLabel?: string
+  // The projected points' name (legend, tooltip, table)
+  readonly projectionLabel?: string
   readonly hover?: number | null
   readonly onHover?: (index: number | null) => void
 }) {
@@ -361,14 +366,25 @@ export function LineChart({
     const ratio = (value - min) / (max - min)
     return pad.top + (invert ? ratio : 1 - ratio) * plotH
   }
+  // The measures' line, and the projection's from the measure just before it
   let d = ''
+  let dashed = ''
   let open = false
   points.forEach((p, index) => {
     if (p.value === null) {
       open = false
       return
     }
-    d += `${open ? 'L' : 'M'}${x(index).toFixed(1)},${y(p.value).toFixed(1)} `
+    const at = `${x(index).toFixed(1)},${y(p.value).toFixed(1)}`
+    if (p.projected === true) {
+      const before = points[index - 1]
+      if (!open || before === undefined || before.value === null) dashed += `M${at} `
+      else if (before.projected === true) dashed += `L${at} `
+      else dashed += `M${x(index - 1).toFixed(1)},${y(before.value).toFixed(1)} L${at} `
+      open = true
+      return
+    }
+    d += `${open ? 'L' : 'M'}${at} `
     open = true
   })
   // The band: one closed shape per run of points that have it
@@ -387,11 +403,14 @@ export function LineChart({
     else run.push({ index, lo: p.lo, hi: p.hi })
   })
   flush()
-  const lastIndex = points.findLastIndex((p) => p.value !== null)
+  const lastIndex = points.findLastIndex((p) => p.value !== null && p.projected !== true)
   const last = points[lastIndex]
   const hovered = hover === null ? undefined : points[hover]
   const showBand = bandLabel !== undefined && areas.length > 0
   const showReadings = readingLabel !== undefined && points.some((p) => known(p.reading))
+  const showProjection = projectionLabel !== undefined && dashed !== ''
+  const nameOf = (p: LinePoint) =>
+    p.projected === true && projectionLabel !== undefined ? projectionLabel : title
   const bandOf = (p: LinePoint) =>
     known(p.lo) && known(p.hi) ? `${format(p.lo)}–${format(p.hi)}` : null
 
@@ -415,12 +434,18 @@ export function LineChart({
   const every = labelEvery(points.length, Math.max(2, Math.floor(plotW / 90)))
   return (
     <div className="chart" ref={ref}>
-      {showBand || showReadings ? (
+      {showBand || showReadings || showProjection ? (
         <div className="legend" aria-hidden="true">
           <span>
             <i className="line" style={{ background: color }} />
             {title}
           </span>
+          {showProjection ? (
+            <span>
+              <i className="line dashed" style={{ color }} />
+              {projectionLabel}
+            </span>
+          ) : null}
           {showBand ? (
             <span>
               <i className="band" style={{ background: color }} />
@@ -484,7 +509,12 @@ export function LineChart({
             )
           )
         ) : (
-          <path className="line" d={d} stroke={color} />
+          <>
+            <path className="line" d={d} stroke={color} />
+            {dashed === '' ? null : (
+              <path className="line" d={dashed} stroke={color} strokeDasharray="5 5" />
+            )}
+          </>
         )}
         {!dots && last?.value !== null && last !== undefined ? (
           <circle
@@ -547,7 +577,7 @@ export function LineChart({
           <div className="r">
             <i className="key" style={{ background: color }} />
             <b>{hovered.value === null ? '–' : format(hovered.value)}</b>
-            <span>{title}</span>
+            <span>{nameOf(hovered)}</span>
           </div>
           {readingLabel !== undefined && known(hovered.reading) ? (
             <div className="r">
@@ -570,7 +600,7 @@ export function LineChart({
           hovered === undefined
             ? ''
             : [
-                `${hovered.label} : ${hovered.value === null ? 'pas de donnée' : format(hovered.value)}`,
+                `${hovered.label} : ${hovered.value === null ? 'pas de donnée' : `${format(hovered.value)}${hovered.projected === true ? ` (${nameOf(hovered)})` : ''}`}`,
                 readingLabel !== undefined && known(hovered.reading)
                   ? `${readingLabel} ${format(hovered.reading)}`
                   : null,
@@ -600,7 +630,12 @@ export function LineChart({
           <tbody>
             {points.map((p) => (
               <tr key={p.key}>
-                <td>{p.label}</td>
+                <td>
+                  {p.label}
+                  {p.projected === true && projectionLabel !== undefined ? (
+                    <small className="muted"> · {projectionLabel}</small>
+                  ) : null}
+                </td>
                 <td className="num">{p.value === null ? '–' : format(p.value)}</td>
                 {readingLabel === undefined ? null : (
                   <td className="num">{known(p.reading) ? format(p.reading) : '–'}</td>

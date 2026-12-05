@@ -1,15 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 
 import { api } from '#src/api/client.ts'
 import type { CaffeinePage } from '#src/caffeine/caffeine.ts'
 import { BEDTIME_LEFT_MG, type CaffeineDay, HALF_LIFE_H } from '#src/caffeine/kinetics.ts'
-import {
-  type CaffeineVsSleep,
-  HIGH_MG,
-  type MetricGap,
-  type MetricKey,
-  MIN_NIGHTS,
-} from '#src/caffeine/sleep.ts'
 import { CafeCard } from '#src/components/caffeine.tsx'
 import { LineChart, shortDay, StackedColumns } from '#src/components/charts.tsx'
 import { clock, dayLabel, fmt } from '#src/components/format.ts'
@@ -17,8 +10,8 @@ import { NUTRITION, pageTitle } from '#src/components/nav.ts'
 import { TabPages } from '#src/components/tab-pages.tsx'
 
 // Caffeine: today's card, its curve in the body to bedtime, 30 days of mg and of last coffees
-// against the cut-off, and the nights compared once there are enough. The mg left are estimates
-// (caffeine/kinetics.ts), the comparison an association (caffeine/sleep.ts).
+// against the cut-off. The mg left are estimates (caffeine/kinetics.ts); the nights compared are on
+// /analyses.
 export const Route = createFileRoute('/cafe')({
   loader: () => api.web.caffeine(),
   head: () => ({ meta: [{ title: pageTitle('Café') }] }),
@@ -31,96 +24,6 @@ const atMinute = (minutes: number) => clock(minutes - 720)
 const DAY_SERIES = [
   { key: 'mg', label: 'Caféine', color: 'var(--series-1)', value: (day: CaffeineDay) => day.mg },
 ]
-
-const METRICS: Record<MetricKey, { readonly label: string; readonly unit: string }> = {
-  sleep_score: { label: 'Score de sommeil', unit: '' },
-  hrv: { label: 'HRV', unit: ' ms' },
-  resting_hr: { label: 'FC au repos', unit: ' bpm' },
-  deep_min: { label: 'Sommeil profond', unit: ' min' },
-}
-
-const signed = (value: number, unit: string) =>
-  `${value > 0 ? '+' : value < 0 ? '−' : ''}${fmt(Math.abs(value), 1)}${unit}`
-
-function GapRow({ gap }: { readonly gap: MetricGap }) {
-  const { label, unit } = METRICS[gap.key]
-  if (gap.kind === 'too-few') {
-    return (
-      <tr>
-        <td>{label}</td>
-        <td colSpan={3} className="muted">
-          pas assez de nuits mesurées ({gap.high_n} et {gap.low_n} sur {MIN_NIGHTS})
-        </td>
-      </tr>
-    )
-  }
-  return (
-    <tr>
-      <td>{label}</td>
-      <td className="num">
-        {fmt(gap.high.mean, 1)}
-        {unit} <small className="muted">n={gap.high.n}</small>
-      </td>
-      <td className="num">
-        {fmt(gap.low.mean, 1)}
-        {unit} <small className="muted">n={gap.low.n}</small>
-      </td>
-      <td className="num">{signed(gap.diff, unit)}</td>
-    </tr>
-  )
-}
-
-function SleepComparison({ sleep }: { readonly sleep: CaffeineVsSleep }) {
-  return (
-    <section className="card">
-      <h2>Caféine et sommeil</h2>
-      <p className="sub">
-        Les nuits avec plus de {HIGH_MG} mg encore dans le corps à l'endormissement (estimé au début
-        de la nuit selon Garmin) contre les autres. Une association, jamais une cause. Le temps
-        d'endormissement n'est pas dans les données Garmin : il n'est pas comparé.
-      </p>
-      {sleep.kind === 'too-few' ? (
-        <p className="note">
-          Pas encore assez de nuits : {sleep.high} / {sleep.needed} avec plus de {HIGH_MG} mg,{' '}
-          {sleep.low} / {sleep.needed} avec {HIGH_MG} mg ou moins. Les nuits comptent à partir du
-          surlendemain de ton premier café noté.
-        </p>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <caption className="sr-only">
-              Plus de {HIGH_MG} mg à l'endormissement est associé à :{' '}
-              {sleep.metrics
-                .flatMap((gap) =>
-                  gap.kind === 'compared'
-                    ? [`${METRICS[gap.key].label} ${signed(gap.diff, METRICS[gap.key].unit)}`]
-                    : []
-                )
-                .join(', ')}
-            </caption>
-            <thead>
-              <tr>
-                <th>Mesure</th>
-                <th className="num">
-                  &gt; {HIGH_MG} mg ({sleep.high} nuits)
-                </th>
-                <th className="num">
-                  ≤ {HIGH_MG} mg ({sleep.low} nuits)
-                </th>
-                <th className="num">Écart</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sleep.metrics.map((gap) => (
-                <GapRow key={gap.key} gap={gap} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  )
-}
 
 function Cafe() {
   const page: CaffeinePage = Route.useLoaderData()
@@ -208,7 +111,10 @@ function Cafe() {
         </figure>
       </section>
 
-      <SleepComparison sleep={page.sleep} />
+      <p className="note">
+        <Link to="/analyses">Caféine et sommeil</Link> : tes nuits avec et sans caféine au coucher,
+        dans Analyses.
+      </p>
     </main>
   )
 }

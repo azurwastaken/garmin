@@ -69,7 +69,8 @@ export class CaffeineNotFound extends Schema.TaggedError<CaffeineNotFound>()('Ca
   message: Schema.String,
 }) {}
 
-// The /cafe page: its days of history, today's curve to bedtime, the nights compared
+// The /cafe page: its days of history and today's curve to bedtime (the nights compared are on
+// /analyses: sleep below)
 export const PAGE_DAYS = 30
 
 export interface CaffeinePage {
@@ -81,7 +82,6 @@ export interface CaffeinePage {
   readonly bedtime_min: number
   // Every 15 minutes from midnight to bedtime
   readonly curve: ReadonlyArray<Moment & { readonly mg: number }>
-  readonly sleep: CaffeineVsSleep
 }
 
 export interface CaffeineSleep {
@@ -263,7 +263,6 @@ export class Caffeine extends Context.Service<
             at,
             15
           ).map((point) => ({ ...momentOf(point.at), mg: Math.round(point.mg) })),
-          sleep: (yield* sleep).comparison,
         } satisfies CaffeinePage
       })
 

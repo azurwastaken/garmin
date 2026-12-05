@@ -9,6 +9,7 @@ import {
   TABS,
   TRAINING,
   tabOf,
+  VISION,
 } from './nav.ts'
 
 describe('the navigation', () => {
@@ -18,11 +19,12 @@ describe('the navigation', () => {
       'Entraînement',
       'Récup',
       'Nutrition',
-      'Objectifs',
+      'Vision',
     ])
     expect(TRAINING.pages.map((page) => page.label)).toEqual(['Séances', 'Sorties', 'Renfo'])
     expect(RECOVERY.pages.map((page) => page.label)).toEqual(['Sommeil', 'Corps'])
     expect(NUTRITION.pages.map((page) => page.label)).toEqual(['Poids & repas', 'Café'])
+    expect(VISION.pages.map((page) => page.label)).toEqual(['Objectifs', 'Projections', 'Analyses'])
     expect(SETTINGS.map((page) => page.to)).toEqual(['/garmin', '/access', '/password'])
   })
 
@@ -49,7 +51,10 @@ describe('the navigation', () => {
     expect(tabOf('/body')).toBe('/sleep')
     expect(tabOf('/nutrition')).toBe('/nutrition')
     expect(tabOf('/cafe')).toBe('/nutrition')
+    expect(tabOf('/races')).toBe('/races')
     expect(tabOf('/races/marathon-de-paris-2027')).toBe('/races')
+    expect(tabOf('/projections')).toBe('/races')
+    expect(tabOf('/analyses')).toBe('/races')
   })
 
   it('lights no tab, but Réglages, on the settings', () => {

@@ -4,7 +4,8 @@ import { Effect, Schema } from 'effect'
 import { api } from '#src/api/client.ts'
 import { readForm, seeOther } from '#src/auth.ts'
 import { duration, fmt, longDay } from '#src/components/format.ts'
-import { pageTitle } from '#src/components/nav.ts'
+import { pageTitle, VISION } from '#src/components/nav.ts'
+import { TabPages } from '#src/components/tab-pages.tsx'
 import { FactsInputSchema, MAX_GPX_BYTES, uploadRefusal } from '#src/races/race.ts'
 import { Races } from '#src/races/races.ts'
 import { runtime } from '#src/server/runtime.ts'
@@ -73,6 +74,7 @@ function RacesPage() {
   const { error, detail } = Route.useSearch()
   return (
     <main className="hud">
+      <TabPages tab={VISION} />
       <p className="hud-kicker">Préparation</p>
       <h1>Objectifs</h1>
       <p className="sub">

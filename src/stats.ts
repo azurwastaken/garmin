@@ -876,6 +876,17 @@ export class Stats extends Context.Service<
           started,
           meals: yield* all<MealTime>(sql`
             SELECT time, kind FROM meals WHERE day >= ${addDays(from, -1)} ORDER BY time`),
+          loads: {
+            first:
+              (yield* all<{ first: string | null }>(
+                sql`SELECT min(day) AS first FROM activities`
+              ))[0]?.first ?? null,
+            byDay: new Map(
+              (yield* all<{ day: string; load: number }>(sql`
+                SELECT day, sum(coalesce(training_load, 0)) AS load FROM activities
+                WHERE day >= ${addDays(from, -1)} GROUP BY day`)).map((row) => [row.day, row.load])
+            ),
+          },
         })
       })
 

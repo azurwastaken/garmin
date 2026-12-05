@@ -29,16 +29,27 @@ export const NUTRITION = {
   ],
 } as const
 
+// Where it is all heading: the races, where the last weeks lead, what the data say together
+export const VISION = {
+  to: '/races',
+  label: 'Vision',
+  pages: [
+    { to: '/races', label: 'Objectifs' },
+    { to: '/projections', label: 'Projections' },
+    { to: '/analyses', label: 'Analyses' },
+  ],
+} as const
+
 export const TABS = [
   { to: '/', label: 'Aujourd’hui', pages: [] },
   TRAINING,
   RECOVERY,
   NUTRITION,
-  { to: '/races', label: 'Objectifs', pages: [] },
+  VISION,
 ] as const
 
 // A tab with pages of its own
-export type Group = typeof TRAINING | typeof RECOVERY | typeof NUTRITION
+export type Group = typeof TRAINING | typeof RECOVERY | typeof NUTRITION | typeof VISION
 
 export const SETTINGS = [
   { to: '/garmin', label: 'Connexion Garmin' },

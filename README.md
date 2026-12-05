@@ -199,7 +199,7 @@ or a plan, and where a morning or a weekly review starts. Each tool's descriptio
   the short night → coffee → late bedtime loop and how to break it.
 - `caffeine_vs_sleep`: per night, the caffeine left at sleep onset and the last intake, against the
   sleep score, HRV, resting HR and deep sleep; nights over 50 mg against the others once there are
-  10 of each. An association, never a cause. `/cafe` shows it with 30 days of history.
+  10 of each. An association, never a cause. `/analyses` shows it beside the other analyses.
 
 **Your meals** (one file per meal in `data/meals/`, the `meals` table for the SQL)
 
@@ -499,6 +499,8 @@ src/
   ingest.ts, export.ts  data/ → SQLite; the GDPR export zip → data/
   reader.ts             the MCP's read-only SQL, in a child process killed past 30 s
   tools.ts, stats.ts    the MCP's and the web pages' queries
+  vision/               the projections: a trend carried to race day (trend.ts), the training load
+                        day by day (load.ts), the /projections page's view (projections.ts)
   auth.ts               the password, the session cookie, the gate in front of everything
   journal/              the journal: a note and its pinned pain (note.ts), the writer and its
                         deletes (log.ts), the body history (history.ts)
@@ -560,12 +562,10 @@ src/
 - `/sleep`: over 30, 90 or 365 nights, or all of them.
   - The last night.
   - The period against the one before.
-  - Analysis and advice, from 90 nights at least: the window to aim for, tonight's target and the
-    week's debt, the score by bedtime (a chart and its table) and by duration, the regularity, and
-    the nights your journal tags.
+  - Advice, from 90 nights at least: the window to aim for, tonight's target and the week's debt;
+    the analysis behind it is on `/analyses`.
   - Tonight's dinner and tomorrow's daylight: dinner before, breakfast from, the light's window;
-    « J'ai dîné » and a meal at another time, today's meals (each deletable), and the nights by the
-    gap from dinner to sleep once there are some.
+    « J'ai dîné » and a meal at another time, today's meals (each deletable).
   - The stages and the schedule night by night.
   - HRV against its baseline, and body battery.
 - `/races`, `/races/$slug`: the races you prepare, a GPX upload, then one race:
@@ -580,6 +580,17 @@ src/
     shows the download's progress (or offers it again).
   - Its profile, one cursor with the map.
   - The plan per segment, the passing times, the cutoffs' margins and the gels.
+- `/projections`: where the last 12 weeks lead if nothing changes, to the next race (a trend, not a
+  forecast).
+  - Garmin's predicted time for the race's distance (a road race only) and the weight, each week's
+    median, then the Theil–Sen slope carried from the last week to race day with its 80 % band.
+  - The training load: acute (7 days) over chronic (28 days, a week's worth), against the 0.8–1.3
+    zone, carried over the sessions planned on Garmin (their duration times the sport's recent load
+    per minute). Garmin's own chronic load is not used: its feed repeats one value for weeks.
+- `/analyses`: what the data say together, over 90 nights, a year or all of them; associations,
+  never causes. The score by bedtime (a chart and its table) and by duration, the regularity, the
+  nights by the training load of the day before, by the gap from dinner to sleep, against the
+  caffeine left at bedtime once there are 10 a side, and the nights your journal tags.
 - `/body`: the body map, a 3D anatomical model (react-three-fiber) to click where it hurts.
   - Hover names a structure in French, a click pins a pain at that point: intensity, kind, when,
     since when, a note. It goes to the journal.
@@ -642,7 +653,7 @@ src/
     the plan's pace, the plan's target as the near step, the 10 % floor; and the ranked levers.
   - Fat and muscle mass.
 - `/cafe`: caffeine: today's card and its curve to bedtime, 30 days of mg and of last coffees
-  against the cut-off, and the nights compared once there are 10 a side.
+  against the cut-off.
 - `/garmin`: the connection, the login, sync now, the whole history, and the last syncs.
 - `/access`: the apps allowed on the MCP, each revocable.
 - `/setup`, `/login`, `/password`: the app's password.

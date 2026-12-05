@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import type { Group } from './nav.ts'
 
 // The switch between a tab's pages (Séances · Sorties · Renfo, Sommeil · Corps, Poids & repas ·
-// Café), over each one's title
+// Café, Objectifs · Projections · Analyses), over each one's title
 export function TabPages({ tab }: { readonly tab: Group }) {
   return (
     <nav className="tab-pages" aria-label={tab.label}>

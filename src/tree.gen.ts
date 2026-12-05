@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root.tsx'
 import { Route as IndexRouteImport } from './routes/index.tsx'
 import { Route as AccessRouteImport } from './routes/access.tsx'
+import { Route as AnalysesRouteImport } from './routes/analyses.tsx'
 import { Route as AuthorizeRouteImport } from './routes/authorize.ts'
 import { Route as BodyRouteImport } from './routes/body.tsx'
 import { Route as CafeRouteImport } from './routes/cafe.tsx'
@@ -20,6 +21,7 @@ import { Route as LoginRouteImport } from './routes/login.tsx'
 import { Route as McpRouteImport } from './routes/mcp.ts'
 import { Route as NutritionRouteImport } from './routes/nutrition.tsx'
 import { Route as PasswordRouteImport } from './routes/password.tsx'
+import { Route as ProjectionsRouteImport } from './routes/projections.tsx'
 import { Route as RenfoRouteImport } from './routes/renfo.tsx'
 import { Route as RunsRouteImport } from './routes/runs.tsx'
 import { Route as SetupRouteImport } from './routes/setup.tsx'
@@ -56,6 +58,11 @@ const IndexRoute = IndexRouteImport.update({
 const AccessRoute = AccessRouteImport.update({
   id: '/access',
   path: '/access',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnalysesRoute = AnalysesRouteImport.update({
+  id: '/analyses',
+  path: '/analyses',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthorizeRoute = AuthorizeRouteImport.update({
@@ -101,6 +108,11 @@ const NutritionRoute = NutritionRouteImport.update({
 const PasswordRoute = PasswordRouteImport.update({
   id: '/password',
   path: '/password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectionsRoute = ProjectionsRouteImport.update({
+  id: '/projections',
+  path: '/projections',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RenfoRoute = RenfoRouteImport.update({
@@ -242,6 +254,7 @@ const WithingsConnectRoute = WithingsConnectRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/access': typeof AccessRoute
+  '/analyses': typeof AnalysesRoute
   '/authorize': typeof AuthorizeRoute
   '/body': typeof BodyRoute
   '/cafe': typeof CafeRoute
@@ -251,6 +264,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/nutrition': typeof NutritionRoute
   '/password': typeof PasswordRoute
+  '/projections': typeof ProjectionsRoute
   '/renfo': typeof RenfoRoute
   '/runs': typeof RunsRoute
   '/setup': typeof SetupRoute
@@ -282,6 +296,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/access': typeof AccessRoute
+  '/analyses': typeof AnalysesRoute
   '/authorize': typeof AuthorizeRoute
   '/body': typeof BodyRoute
   '/cafe': typeof CafeRoute
@@ -291,6 +306,7 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/nutrition': typeof NutritionRoute
   '/password': typeof PasswordRoute
+  '/projections': typeof ProjectionsRoute
   '/renfo': typeof RenfoRoute
   '/runs': typeof RunsRoute
   '/setup': typeof SetupRoute
@@ -323,6 +339,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/access': typeof AccessRoute
+  '/analyses': typeof AnalysesRoute
   '/authorize': typeof AuthorizeRoute
   '/body': typeof BodyRoute
   '/cafe': typeof CafeRoute
@@ -332,6 +349,7 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/nutrition': typeof NutritionRoute
   '/password': typeof PasswordRoute
+  '/projections': typeof ProjectionsRoute
   '/renfo': typeof RenfoRoute
   '/runs': typeof RunsRoute
   '/setup': typeof SetupRoute
@@ -365,6 +383,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/access'
+    | '/analyses'
     | '/authorize'
     | '/body'
     | '/cafe'
@@ -374,6 +393,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/nutrition'
     | '/password'
+    | '/projections'
     | '/renfo'
     | '/runs'
     | '/setup'
@@ -405,6 +425,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/access'
+    | '/analyses'
     | '/authorize'
     | '/body'
     | '/cafe'
@@ -414,6 +435,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/nutrition'
     | '/password'
+    | '/projections'
     | '/renfo'
     | '/runs'
     | '/setup'
@@ -445,6 +467,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/access'
+    | '/analyses'
     | '/authorize'
     | '/body'
     | '/cafe'
@@ -454,6 +477,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/nutrition'
     | '/password'
+    | '/projections'
     | '/renfo'
     | '/runs'
     | '/setup'
@@ -486,6 +510,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccessRoute: typeof AccessRoute
+  AnalysesRoute: typeof AnalysesRoute
   AuthorizeRoute: typeof AuthorizeRoute
   BodyRoute: typeof BodyRoute
   CafeRoute: typeof CafeRoute
@@ -495,6 +520,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   NutritionRoute: typeof NutritionRoute
   PasswordRoute: typeof PasswordRoute
+  ProjectionsRoute: typeof ProjectionsRoute
   RenfoRoute: typeof RenfoRoute
   RunsRoute: typeof RunsRoute
   SetupRoute: typeof SetupRoute
@@ -538,6 +564,13 @@ declare module '@tanstack/react-router' {
       path: '/access'
       fullPath: '/access'
       preLoaderRoute: typeof AccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/analyses': {
+      id: '/analyses'
+      path: '/analyses'
+      fullPath: '/analyses'
+      preLoaderRoute: typeof AnalysesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/authorize': {
@@ -601,6 +634,13 @@ declare module '@tanstack/react-router' {
       path: '/password'
       fullPath: '/password'
       preLoaderRoute: typeof PasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projections': {
+      id: '/projections'
+      path: '/projections'
+      fullPath: '/projections'
+      preLoaderRoute: typeof ProjectionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/renfo': {
@@ -798,6 +838,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccessRoute: AccessRoute,
+  AnalysesRoute: AnalysesRoute,
   AuthorizeRoute: AuthorizeRoute,
   BodyRoute: BodyRoute,
   CafeRoute: CafeRoute,
@@ -807,6 +848,7 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   NutritionRoute: NutritionRoute,
   PasswordRoute: PasswordRoute,
+  ProjectionsRoute: ProjectionsRoute,
   RenfoRoute: RenfoRoute,
   RunsRoute: RunsRoute,
   SetupRoute: SetupRoute,

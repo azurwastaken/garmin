@@ -209,7 +209,7 @@ const sleepInsights = tool({
   name: 'sleep_insights',
   title: 'Sleep insights',
   description:
-    "What the user's own nights say about sleep, descriptive (associated with, not caused by), over `days` nights (30, 90, 365 or all; default 90). Returns nights by sleep onset and by duration (means and 95 % intervals; 'few' under 5 nights: draw nothing), plan (plateau, wake anchor, bedtime, 7-night debt, tonight's target, meal_timing, morning light), dinner (logged dinners against sleep), regularity (bedtime and wake SD, social jetlag) and tags (supplement or alcohol notes, supplement starts). Times are minutes from noon, Paris (22:30 is 630). How each is computed: guide sleep.",
+    "What the user's own nights say about sleep, descriptive (associated with, not caused by), over `days` nights (30, 90, 365 or all; default 90). Returns nights by sleep onset, by duration and by the training load of the day before (means and 95 % intervals; 'few' under 5 nights: draw nothing), plan (plateau, wake anchor, bedtime, 7-night debt, tonight's target, meal_timing, morning light), dinner (logged dinners), regularity (SD, social jetlag) and tags (supplement or alcohol notes, supplement starts). Times are minutes from noon, Paris (22:30 is 630). How each is computed: guide sleep.",
   method: 'GET',
   path: '/sleep/insights',
   tags: ['wellness'],

@@ -12,8 +12,9 @@ const PATHS: Record<Tab['to'], string> = {
   '/sleep': 'M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z',
   // A fork and a knife: the meals
   '/nutrition': 'M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2 1.5-3 4.5-3 8h3',
-  // A flag: the races
-  '/races': 'M5 21V3.5M5 4h12l-2.5 4.5L17 13H5',
+  // An eye: the vision (the races, the projections, the analyses)
+  '/races':
+    'M2.5 12C5 7.5 8.2 5.5 12 5.5s7 2 9.5 6.5c-2.5 4.5-5.7 6.5-9.5 6.5S5 16.5 2.5 12zM12 9a3 3 0 1 1 0 6a3 3 0 1 1 0-6',
 }
 
 export function TabIcon({ tab }: { readonly tab: Tab['to'] }) {

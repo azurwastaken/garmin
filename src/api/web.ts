@@ -17,12 +17,19 @@ import { Stats } from '../stats.ts'
 import { ExerciseId, LOG_SOURCES, SessionLogJson } from '../strength/log.ts'
 import { Logbook } from '../strength/logbook.ts'
 import { Strength } from '../strength/strength.ts'
+import { projections } from '../vision/projections.ts'
 import { WithingsSession } from '../withings/session.ts'
 import { type WithingsStatus, withingsStatus, WithingsSync } from '../withings/sync.ts'
 
 import { areas } from './areas.ts'
 import { base, standard } from './base.ts'
-import { INSIGHT_MIN_DAYS, NUTRITION_SPANS, RUNS_SPANS, SLEEP_PERIODS } from './periods.ts'
+import {
+  ANALYSIS_PERIODS,
+  INSIGHT_MIN_DAYS,
+  NUTRITION_SPANS,
+  RUNS_SPANS,
+  SLEEP_PERIODS,
+} from './periods.ts'
 
 // sync_runs.warnings: the JSON array the sync wrote
 const decodeWarnings = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)))
@@ -313,7 +320,28 @@ export const web = {
 
   races: base.handler(({ context }) => context.run(Races.use((races) => races.list))),
 
-  // The /cafe page: 30 days of caffeine, today's curve, the nights compared
+  // The /projections page: the next race's time and weight if the last weeks go on, the load where
+  // the planned sessions take it
+  projections: base.handler(({ context }) =>
+    context.run(Races.use((races) => races.list).pipe(Effect.flatMap(projections)))
+  ),
+
+  // The /analyses page: the nights against bedtime, duration, regularity, dinner, the day's load
+  // and the notes, and against the caffeine left at bedtime
+  analyses: base
+    .input(standard(Schema.Struct({ days: Schema.Literals(ANALYSIS_PERIODS) })))
+    .handler(({ input, context }) =>
+      context.run(
+        Effect.all({
+          sleep: Stats.use((stats) => stats.sleepInsights(input.days)),
+          caffeine: Caffeine.use((caffeine) => caffeine.sleep).pipe(
+            Effect.map(({ comparison }) => comparison)
+          ),
+        })
+      )
+    ),
+
+  // The /cafe page: 30 days of caffeine and today's curve
   caffeine: base.handler(({ context }) => context.run(Caffeine.use((caffeine) => caffeine.page))),
 
   // A race: get_race's view, its course point by point (every 25 m: lon, lat, altitude, metres
