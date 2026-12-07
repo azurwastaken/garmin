@@ -26,6 +26,9 @@ scripts/anatomy/build.sh Startup.blend TA2.csv blender-4.2.23-linux-x64 out/
 
 It writes `out/runner.glb`, `out/structures.json` and `out/verify.json` (the model read back as the
 page reads it: counts, bounds, every node against the catalog), and stops when they disagree.
+Two runs give the same catalog byte for byte and the same meshes (triangle and vertex counts,
+bounds), but not the same `runner.glb` bytes: its size moves by a few hundred bytes, so its checksum
+in VERIFY.txt is the installed file's, not a build's to match.
 
 - `defs.py`: the selection. Each entry is a Z-Anatomy object, the structure's id, its kind, its
   region and its names. An id is never renamed: journal notes and pins refer to it.
