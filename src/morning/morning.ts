@@ -23,9 +23,10 @@ import {
   type AheadDay,
   type Decision,
   decide,
-  LOWER_LIMB_REGIONS,
   PAIN_CAP,
   PAIN_DAYS,
+  type PainZone,
+  painZone,
   type SessionKind,
 } from './decision.ts'
 import { activeOn, restingOn, type StatusPeriod } from './status.ts'
@@ -83,8 +84,8 @@ export interface MorningPain {
   readonly label: string
   // The model's region (knee, thigh…); null without the catalog
   readonly region: string | null
-  // A lower limb's: running loads it. Unknown (no catalog) counts as one: the model is a lower body
-  readonly lower_limb: boolean
+  // What a run does to its region; unknown (no catalog) counts as a lower limb
+  readonly zone: PainZone
   readonly latest: number
   readonly worst: number
   // Its trend over the days: the latest minus the first
@@ -207,7 +208,7 @@ const painsOf = (
         side: trend.side,
         label: trend.names?.label ?? trend.structure,
         region,
-        lower_limb: region === null || LOWER_LIMB_REGIONS.has(region),
+        zone: painZone(region),
         latest: trend.latest_pain,
         worst: trend.max_pain,
         change: trend.change,

@@ -27,7 +27,8 @@ export interface SessionInput {
 export interface PainInput {
   // "tendon rotulien, côté droit", the id without the anatomy catalog
   readonly label: string
-  readonly lower_limb: boolean
+  // What a run does to where it is
+  readonly zone: PainZone
   // The latest pain logged, and the worst, over the last 7 days (0-10)
   readonly latest: number
   readonly worst: number
@@ -78,8 +79,10 @@ export const EASY_SWAP_MIN = 30
 // How far a session can move: the week after today
 export const MOVE_WITHIN_DAYS = 7
 
-// The anatomy model's regions that are a lower limb (data/anatomy/structures.json)
-export const LOWER_LIMB_REGIONS: ReadonlySet<string> = new Set([
+// The anatomy model's regions (data/anatomy/structures.json) by what a run does to them: a lower
+// limb carries every stride, the head and the arms carry none, and the rest (the back, the neck,
+// the chest, the abdomen) is jarred by each
+const LOWER_LIMB_REGIONS: ReadonlySet<string> = new Set([
   'pelvis',
   'hip',
   'thigh',
@@ -88,6 +91,21 @@ export const LOWER_LIMB_REGIONS: ReadonlySet<string> = new Set([
   'ankle',
   'foot',
 ])
+const UNLOADED_REGIONS: ReadonlySet<string> = new Set([
+  'head',
+  'shoulder',
+  'arm',
+  'elbow',
+  'forearm',
+  'wrist',
+  'hand',
+])
+export type PainZone = 'lower_limb' | 'trunk' | 'unloaded'
+// Unknown (no catalog) counts as a lower limb, the strictest
+export const painZone = (region: string | null): PainZone => {
+  if (region === null || LOWER_LIMB_REGIONS.has(region)) return 'lower_limb'
+  return UNLOADED_REGIONS.has(region) ? 'unloaded' : 'trunk'
+}
 
 // What the pains allow a run: as planned with the stop cue, easy at most, none
 type PainLevel = 'none' | 'watch' | 'cap' | 'stop'
@@ -210,10 +228,17 @@ const lowerFirst = (text: string) => `${text.charAt(0).toLowerCase()}${text.slic
 export const STOP_CUE = `arrête si la douleur dépasse ${PAIN_CAP}/10`
 
 // What a pain does to a run: a lower limb's stops it past PAIN_STOP on its latest report and caps it
-// from PAIN_CAP; a back or trunk pain caps it from PAIN_STOP; any other is watched
-const painLevel = (pain: PainInput): Exclude<PainLevel, 'none'> => {
-  if (pain.lower_limb) return pain.latest >= PAIN_STOP ? 'stop' : 'cap'
-  return pain.worst >= PAIN_STOP ? 'cap' : 'watch'
+// from PAIN_CAP; a back or trunk pain caps it from PAIN_STOP and is watched under; a head or arm
+// pain changes none
+const painLevel = (pain: PainInput): PainLevel => {
+  switch (pain.zone) {
+    case 'lower_limb':
+      return pain.latest >= PAIN_STOP ? 'stop' : 'cap'
+    case 'trunk':
+      return pain.worst >= PAIN_STOP ? 'cap' : 'watch'
+    case 'unloaded':
+      return 'none'
+  }
 }
 
 const LEVELS: ReadonlyArray<PainLevel> = ['none', 'watch', 'cap', 'stop']
@@ -239,6 +264,8 @@ const painWhy = (pain: PainInput): string => {
       return `${pain.label} à ${pain.worst}/10 sur ${PAIN_DAYS} jours : course plafonnée en facile`
     case 'watch':
       return `${pain.label} à ${pain.worst}/10 sur ${PAIN_DAYS} jours : arrête si elle dépasse ${PAIN_CAP}/10`
+    case 'none':
+      return `${pain.label} à ${pain.worst}/10 sur ${PAIN_DAYS} jours : sans effet sur la course`
   }
 }
 
@@ -304,8 +331,9 @@ const sessionText = (
   pains: ReadonlyArray<PainInput>,
   ahead: ReadonlyArray<AheadDay>
 ): { readonly text: string; readonly move_to: string | null } => {
-  // A run done with a pain stops past PAIN_CAP/10
-  const cue = isRun(session.sport) && pains.length > 0 ? `, ${STOP_CUE}` : ''
+  // A run done with a pain it loads stops past PAIN_CAP/10
+  const cue =
+    isRun(session.sport) && pains.some((pain) => painLevel(pain) !== 'none') ? `, ${STOP_CUE}` : ''
   switch (action) {
     case 'rest': {
       // No run while a pain or an injury stops it: nothing to move it to yet

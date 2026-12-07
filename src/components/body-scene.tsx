@@ -334,7 +334,8 @@ export default function BodyScene({
     <Canvas
       flat
       dpr={[1, 2]}
-      camera={{ position: [0, 0.68, 2.6], fov: 32, near: 0.01, far: 20 }}
+      // The whole body in view, head to toes (1.71 m), with a margin
+      camera={{ position: [0, 0.92, 3.5], fov: 32, near: 0.01, far: 20 }}
       events={visibleOnly}
       // Nothing moves by itself: a frame when asked (the controls ask for their damping's frames)
       frameloop="demand"
@@ -343,10 +344,10 @@ export default function BodyScene({
       <color attach="background" args={[palette.stage]} />
       <OrbitControls
         makeDefault
-        target={[0, 0.62, 0]}
+        target={[0, 0.86, 0]}
         enableDamping={!reduced}
         minDistance={0.25}
-        maxDistance={4}
+        maxDistance={6}
       />
       <Suspense fallback={null}>
         <Bvh firstHitOnly>

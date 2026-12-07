@@ -9,6 +9,7 @@ import {
   decide,
   nextFreeDay,
   type PainInput,
+  painZone,
   type SessionInput,
   type SessionKind,
 } from './decision.ts'
@@ -80,14 +81,21 @@ const MOVES: ReadonlyArray<StrengthMove> = [
 
 const knee = (worst: number, latest = worst): PainInput => ({
   label: 'tendon rotulien, côté droit',
-  lower_limb: true,
+  zone: 'lower_limb',
   latest,
   worst,
 })
 
 const lowBack = (worst: number, latest = worst): PainInput => ({
   label: 'lombaires',
-  lower_limb: false,
+  zone: 'trunk',
+  latest,
+  worst,
+})
+
+const wrist = (worst: number, latest = worst): PainInput => ({
+  label: 'scaphoïde, côté gauche',
+  zone: 'unloaded',
   latest,
   worst,
 })
@@ -340,6 +348,20 @@ describe('the decision table', () => {
       `Fais la séance prévue, ${CUE}`,
     ],
     [
+      'green, quality, a wrist pain at 6/10: a run does not load it',
+      { pains: [wrist(6)], sessions: [quality] },
+      'do',
+      'plan',
+      'Fais la séance prévue',
+    ],
+    [
+      'green, strength, a wrist pain at 6/10',
+      { pains: [wrist(6)], sessions: [strength] },
+      'lighten',
+      'pain-strength',
+      LIGHTER,
+    ],
+    [
       'green, strength, knee 6/10: lightened, the moves that load the knee regressed',
       { pains: [knee(6)], sessions: [strength], moves: KNEE_MOVES },
       'lighten',
@@ -432,6 +454,26 @@ describe('the decision table', () => {
     expect(
       decide(input({ pains: [lowBack(6)], sessions: [{ ...quality, sport: 'cycling' }] })).why
     ).toEqual(['lombaires à 6/10 sur 7 jours : course plafonnée en facile'])
+    // A pain a run does not load is said too, and adds no stop cue to the knee's
+    expect(decide(input({ pains: [wrist(6)], sessions: [quality] })).why).toEqual([
+      'scaphoïde, côté gauche à 6/10 sur 7 jours : sans effet sur la course',
+    ])
+  })
+
+  it('places a pain by its region: what a run does to it', () => {
+    expect(['knee', 'pelvis', 'foot'].map((region) => painZone(region))).toEqual([
+      'lower_limb',
+      'lower_limb',
+      'lower_limb',
+    ])
+    expect(
+      ['lumbar', 'core', 'upper_back', 'neck', 'chest'].map((region) => painZone(region))
+    ).toEqual(['trunk', 'trunk', 'trunk', 'trunk', 'trunk'])
+    expect(
+      ['head', 'shoulder', 'elbow', 'wrist', 'hand'].map((region) => painZone(region))
+    ).toEqual(['unloaded', 'unloaded', 'unloaded', 'unloaded', 'unloaded'])
+    // Without the catalog a pain counts as a lower limb's, the strictest
+    expect(painZone(null)).toBe('lower_limb')
   })
 
   it('names what strength avoids, or asks before loading an injury it cannot place', () => {

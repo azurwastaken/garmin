@@ -226,7 +226,7 @@ describe('the morning', () => {
         strength: proposal,
       })
     )
-    expect(core.pains[0]).toMatchObject({ region: 'core', lower_limb: false })
+    expect(core.pains[0]).toMatchObject({ region: 'core', zone: 'trunk' })
     expect(core.decision.sessions[0]?.lighter?.swapped.map((swap) => swap.id)).toEqual([
       'nordic_curl',
       'pallof_press',
@@ -297,7 +297,7 @@ describe('the morning', () => {
         side: 'right',
         label: 'tendon rotulien, côté droit',
         region: 'knee',
-        lower_limb: true,
+        zone: 'lower_limb',
         latest: 3,
         worst: 5,
         change: -2,

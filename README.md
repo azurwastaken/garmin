@@ -26,7 +26,7 @@ it and write workouts to your watch.
 | 🤖  | **An MCP for Claude.** 49 tools: list and compare runs, a morning check with the day's decision, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, and read-only SQL on everything. |
 | 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                                             |
 | 🧩  | **One API, three faces.** One [oRPC](https://orpc.dev) router serves the MCP (`/mcp`), OpenAPI (`/api`) and a typed RPC client (`/rpc`).                                                                                                                                                                                                                                                                       |
-| 🫀  | **A 3D body map.** Click a 3D anatomical model (lower body and trunk) exactly where it hurts: the pain goes to your journal with its structure, and Claude reads it back (`body_history`) to triage it.                                                                                                                                                                                                        |
+| 🫀  | **A 3D body map.** Click a 3D anatomical model (the whole body, head to toes) exactly where it hurts: the pain goes to your journal with its structure, and Claude reads it back (`body_history`) to triage it.                                                                                                                                                                                                |
 | 🔐  | **Private by design.** One password, or OAuth 2.1 for MCP clients. Raw files and SQLite on your disk, never in git; every secret in its own 0600 file.                                                                                                                                                                                                                                                         |
 
 TypeScript and [Effect](https://effect.website) end to end, with no Python. The web app runs on
@@ -591,7 +591,8 @@ src/
   never causes. The score by bedtime (a chart and its table) and by duration, the regularity, the
   nights by the training load of the day before, by the gap from dinner to sleep, against the
   caffeine left at bedtime once there are 10 a side, and the nights your journal tags.
-- `/body`: the body map, a 3D anatomical model (react-three-fiber) to click where it hurts.
+- `/body`: the body map, a 3D anatomical model of the whole body (react-three-fiber) to click
+  where it hurts.
   - Hover names a structure in French, a click pins a pain at that point: intensity, kind, when,
     since when, a note. It goes to the journal.
   - Layers peel off (fascias, muscles, tendons, ligaments, bones) and a side can be hidden, to
@@ -599,7 +600,10 @@ src/
   - The pains of the last 7, 30 or 90 days glow on their structures, by intensity.
   - The model (`data/anatomy/`, outside git) is served by `/anatomy/runner.glb` and
     `/anatomy/structures.json`; without it the page says so. Its credits (CC BY-SA) are on the
-    page.
+    page. `scripts/anatomy/` builds it from Z-Anatomy (Blender, glTF Transform; see its README).
+  - A pain is placed by its region for the morning's decision: a lower limb's can stop or cap a
+    run, a back, neck or trunk one can cap it, a head or arm one changes none. Any of them
+    lightens the strength exercises that load its region.
 - `/renfo`: strength training, at the gym or at home.
   - The next session, to follow here or on the watch; this week's and next week's sessions placed
     around the runs, the days set aside and why.
