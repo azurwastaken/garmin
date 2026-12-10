@@ -54,6 +54,12 @@ export const activities = sqliteTable(
     avg_power: integer(),
     max_power: integer(),
     norm_power: integer(),
+    // A run's stride as the watch measures it (fit.ts's Stride): they follow the speed, so two
+    // runs compare at the same pace
+    avg_ground_contact_ms: real(),
+    avg_vertical_oscillation_cm: real(),
+    avg_vertical_ratio_pct: real(),
+    avg_step_length_m: real(),
     calories: integer(),
     // Garmin's training load (EPOC), aerobic and anaerobic training effect (0-5)
     training_load: real(),
@@ -106,6 +112,10 @@ export const laps = sqliteTable(
     max_speed: real(),
     avg_cadence: real(),
     avg_power: integer(),
+    avg_ground_contact_ms: real(),
+    avg_vertical_oscillation_cm: real(),
+    avg_vertical_ratio_pct: real(),
+    avg_step_length_m: real(),
     ascent_m: real(),
     descent_m: real(),
     // active, rest, warmup, cooldown, recovery…
@@ -136,6 +146,10 @@ export const samples = sqliteTable(
     cadence: real(),
     power: integer(),
     distance: real(),
+    ground_contact_ms: real(),
+    vertical_oscillation_cm: real(),
+    vertical_ratio_pct: real(),
+    step_length_m: real(),
   },
   (table) => [primaryKey({ columns: [table.activity_id, table.t] })]
 )
@@ -390,6 +404,10 @@ export const activitySummary = sqliteView('activity_summary', {
         CAST(round(1000 / avg_speed) AS INTEGER) % 60) END AS pace_min_km,
     round(avg_speed * 3.6, 1) AS speed_kmh,
     avg_hr, max_hr, round(ascent_m) AS ascent_m, round(avg_cadence) AS cadence,
+    round(avg_ground_contact_ms) AS ground_contact_ms,
+    round(avg_vertical_oscillation_cm, 1) AS vertical_oscillation_cm,
+    round(avg_vertical_ratio_pct, 1) AS vertical_ratio_pct,
+    round(avg_step_length_m, 2) AS step_length_m,
     avg_power, round(training_load) AS training_load, aerobic_te, anaerobic_te, te_label,
     round(hr_z1_s / 60, 1) AS z1_min, round(hr_z2_s / 60, 1) AS z2_min,
     round(hr_z3_s / 60, 1) AS z3_min, round(hr_z4_s / 60, 1) AS z4_min,

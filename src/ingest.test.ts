@@ -1,7 +1,8 @@
-import { rmSync, utimesSync } from 'node:fs'
+import { cpSync, mkdtempSync, rmSync, utimesSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { expect, layer } from '@effect/vitest'
+import { expect, it, layer } from '@effect/vitest'
 import { Effect, Layer } from 'effect'
 
 import {
@@ -10,12 +11,14 @@ import {
   dataDir,
   exerciseSetsAnswer,
   fitRun,
+  noStride,
   put,
   rows,
   sql,
   testLayer,
 } from '../test/fixtures.ts'
 
+import { connect, migrationsFolder } from './db.ts'
 import { Ingest, Storage } from './ingest.ts'
 import { Tools } from './tools.ts'
 
@@ -77,6 +80,54 @@ layer(TestLayer, { excludeTestServices: true })('Ingest', (it) => {
       expect(
         yield* rows(sql`SELECT pace_min_km, z4_min FROM activity_summary WHERE id = 101`)
       ).toEqual([{ pace_min_km: '5:33', z4_min: 8.3 }])
+      // The run's stride: the activity's, a lap's, a second's (none on the first), and the view's
+      // in the digits Garmin Connect shows
+      const stride = {
+        avg_ground_contact_ms: 272.9,
+        avg_vertical_oscillation_cm: 9.42,
+        avg_vertical_ratio_pct: 9.14,
+        avg_step_length_m: 1.0326,
+      }
+      expect(
+        yield* rows(sql`SELECT avg_ground_contact_ms, avg_vertical_oscillation_cm,
+          avg_vertical_ratio_pct, avg_step_length_m FROM activities ORDER BY id`)
+      ).toEqual([
+        stride,
+        // No FIT file: no stride
+        {
+          avg_ground_contact_ms: null,
+          avg_vertical_oscillation_cm: null,
+          avg_vertical_ratio_pct: null,
+          avg_step_length_m: null,
+        },
+      ])
+      expect(
+        yield* rows(sql`SELECT avg_ground_contact_ms, avg_vertical_oscillation_cm,
+          avg_vertical_ratio_pct, avg_step_length_m FROM laps WHERE idx = 1`)
+      ).toEqual([stride])
+      expect(
+        yield* rows(sql`SELECT t, ground_contact_ms, vertical_oscillation_cm, vertical_ratio_pct,
+          step_length_m FROM samples WHERE t IN (0, 600) ORDER BY t`)
+      ).toEqual([
+        { t: 0, ...noStride },
+        {
+          t: 600,
+          ground_contact_ms: 272,
+          vertical_oscillation_cm: 9.42,
+          vertical_ratio_pct: 9.14,
+          step_length_m: 1.032,
+        },
+      ])
+      const shown = {
+        ground_contact_ms: 273,
+        vertical_oscillation_cm: 9.4,
+        vertical_ratio_pct: 9.1,
+        step_length_m: 1.03,
+      }
+      expect(
+        yield* rows(sql`SELECT ground_contact_ms, vertical_oscillation_cm, vertical_ratio_pct,
+          step_length_m FROM activity_summary WHERE id = 101`)
+      ).toEqual([shown])
 
       expect(yield* run()).toMatchObject({ files: 0, activities: 0 })
 
@@ -96,7 +147,25 @@ layer(TestLayer, { excludeTestServices: true })('Ingest', (it) => {
 
       const tools = yield* Tools
       const activity = yield* tools.getActivity({ id: 101 })
-      expect(activity).toMatchObject({ name: 'Renamed', decoupling_pct: expect.any(Number) })
+      expect(activity).toMatchObject({
+        name: 'Renamed',
+        decoupling_pct: expect.any(Number),
+        ...shown,
+        laps: [shown, shown],
+        // From the samples: the watch's own 1.032 m a step
+        km_splits: [
+          { km: 1, ...shown, ground_contact_ms: 272 },
+          { km: 2, ...shown, ground_contact_ms: 272 },
+          { km: 3, ...shown, ground_contact_ms: 272 },
+          { km: 4, ...shown, ground_contact_ms: 272 },
+        ],
+      })
+      const minutes = yield* tools.getActivity({ id: 101, samples: 'minute' })
+      expect(minutes?.['per_minute']).toContainEqual(
+        expect.objectContaining({ minute: 5, ...shown, ground_contact_ms: 272 })
+      )
+      expect(yield* tools.compareRuns([101])).toMatchObject([{ id: 101, ...shown }])
+      expect(yield* tools.listActivities({})).toMatchObject([{ id: 101, ...shown }, { id: 102 }])
       // The route's polyline only when asked: it is long
       expect(activity).not.toHaveProperty('polyline')
       expect(yield* tools.getActivity({ id: 101, polyline: true })).toHaveProperty('polyline')
@@ -335,4 +404,56 @@ layer(TestLayer, { excludeTestServices: true })('Ingest', (it) => {
       expect(yield* notes).toEqual([filed[1]])
     })
   )
+
+  it.effect('files a long run’s samples, more than one statement holds', () =>
+    Effect.gen(function* () {
+      yield* put('fit/2026/301.fit', fitRun({ seconds: 5000 }))
+      expect(yield* run()).toMatchObject({ activities: 1, errors: [] })
+      expect(
+        yield* rows(sql`SELECT count(*) AS n, count(step_length_m) AS stride FROM samples
+          WHERE activity_id = 301`)
+      ).toEqual([{ n: 5001, stride: 5000 }])
+    })
+  )
 })
+
+it.effect(
+  'forgets the FIT files when the stride’s columns arrive, so the next pass fills them',
+  () =>
+    Effect.gen(function* () {
+      const directory = yield* Effect.acquireRelease(
+        Effect.sync(() => mkdtempSync(join(tmpdir(), 'garmin-migrate-'))),
+        (made) => Effect.sync(() => rmSync(made, { recursive: true, force: true }))
+      )
+      // A database from before the stride, with an activity ingested
+      const before = join(directory, 'drizzle')
+      cpSync(migrationsFolder, before, {
+        recursive: true,
+        filter: (source) => !source.includes('running_dynamics'),
+      })
+      const path = join(directory, 'garmin.db')
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const { use } = yield* connect(path, before)
+          yield* use((db) => {
+            db.run(sql`INSERT INTO raw_files (path, size, mtime_ms) VALUES
+            ('fit/2026/101.fit', 1, 1), ('connect/activities/2026/101.json', 1, 1)`)
+            db.run(sql`INSERT INTO activities (id, sport, start_time, start_local, day, avg_cadence)
+            VALUES (101, 'running', '2026-10-31T06:12:40.000Z', '2026-10-31T07:12:40', '2026-10-31', 161)`)
+            db.run(sql`INSERT INTO samples (activity_id, t, hr) VALUES (101, 0, 120)`)
+          })
+        })
+      )
+      const { use } = yield* connect(path, migrationsFolder)
+      // The FIT file is new again to the ingest; the rest is as it was
+      expect(yield* use((db) => db.all(sql`SELECT path FROM raw_files`))).toEqual([
+        { path: 'connect/activities/2026/101.json' },
+      ])
+      expect(yield* use((db) => db.all(sql`SELECT t, hr, step_length_m FROM samples`))).toEqual([
+        { t: 0, hr: 120, step_length_m: null },
+      ])
+      expect(
+        yield* use((db) => db.all(sql`SELECT id, cadence, ground_contact_ms FROM activity_summary`))
+      ).toEqual([{ id: 101, cadence: 161, ground_contact_ms: null }])
+    }).pipe(Effect.scoped)
+)

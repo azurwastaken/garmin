@@ -153,6 +153,22 @@ function Activity() {
           {a.cadence === null ? null : (
             <Fact label="Cadence" value={fmt(a.cadence)} unit={a.on_foot ? 'pas/min' : 'tr/min'} />
           )}
+          {a.ground_contact_ms === null ? null : (
+            <Fact label="Contact au sol" value={fmt(a.ground_contact_ms)} unit="ms" />
+          )}
+          {a.vertical_oscillation_cm === null ? null : (
+            <Fact
+              label="Oscillation verticale"
+              value={fmt(a.vertical_oscillation_cm, 1)}
+              unit="cm"
+            />
+          )}
+          {a.vertical_ratio_pct === null ? null : (
+            <Fact label="Rapport vertical" value={fmt(a.vertical_ratio_pct, 1)} unit="%" />
+          )}
+          {a.step_length_m === null ? null : (
+            <Fact label="Longueur de pas" value={fmt(a.step_length_m, 2)} unit="m" />
+          )}
           {a.avg_power === null ? null : (
             <Fact label="Puissance" value={fmt(a.avg_power)} unit="W" />
           )}
@@ -175,6 +191,12 @@ function Activity() {
           <p className="note muted" style={{ marginBottom: 0 }}>
             Découplage : de combien la vitesse par battement baisse de la 1re à la 2e moitié. Sous 5
             %, l'effort est resté aérobie.
+          </p>
+        )}
+        {a.ground_contact_ms === null ? null : (
+          <p className="note muted" style={{ marginBottom: 0 }}>
+            Contact au sol, oscillation, rapport vertical et longueur de pas : mesurés au poignet,
+            ils suivent la vitesse. Compare deux sorties à la même allure.
           </p>
         )}
       </section>

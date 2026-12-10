@@ -3,6 +3,7 @@ import { Context, Effect, Layer } from 'effect'
 
 import { addDays, parisToday } from './days.ts'
 import { Database, type DatabaseError } from './db.ts'
+import type { Stride } from './fit.ts'
 import type { BodyNote } from './journal/history.ts'
 import type { NoteBody } from './journal/note.ts'
 import { clock, mean, present, round } from './numbers.ts'
@@ -12,7 +13,7 @@ import { journal } from './schema.ts'
 
 type Row = Record<string, unknown>
 
-export interface Split {
+export interface Split extends Stride {
   readonly km: number
   // The last split is partial: its distance in km
   readonly distance_km: number
@@ -25,7 +26,7 @@ export interface Split {
   readonly descent_m: number
 }
 
-export interface SamplePoint {
+export interface SamplePoint extends Stride {
   readonly t: number
   readonly hr: number | null
   readonly speed: number | null
@@ -34,6 +35,24 @@ export interface SamplePoint {
   readonly distance: number | null
   readonly power: number | null
 }
+
+// A SamplePoint's columns of samples
+export const SAMPLE_COLUMNS = `t, hr, speed, cadence, alt, distance, power, ground_contact_ms,
+  vertical_oscillation_cm, vertical_ratio_pct, step_length_m`
+
+// A lap's or an activity's stride, in the digits Garmin Connect shows
+export const AVG_STRIDE = `round(avg_ground_contact_ms) AS ground_contact_ms,
+  round(avg_vertical_oscillation_cm, 1) AS vertical_oscillation_cm,
+  round(avg_vertical_ratio_pct, 1) AS vertical_ratio_pct,
+  round(avg_step_length_m, 2) AS step_length_m`
+
+// The samples' mean stride, in the same digits
+const strideOf = (part: ReadonlyArray<Stride>): Stride => ({
+  ground_contact_ms: round(mean(present(part.map((s) => s.ground_contact_ms)))),
+  vertical_oscillation_cm: round(mean(present(part.map((s) => s.vertical_oscillation_cm))), 1),
+  vertical_ratio_pct: round(mean(present(part.map((s) => s.vertical_ratio_pct))), 1),
+  step_length_m: round(mean(present(part.map((s) => s.step_length_m))), 2),
+})
 
 // Samples further apart than this, the timer was paused between them: 10 s for a watch that
 // records every second, 30 s with smart recording (a sample every few seconds, gaps up to ~20 s
@@ -47,7 +66,8 @@ const pauseAfter = (samples: ReadonlyArray<SamplePoint>) => {
   return (gaps[Math.floor(gaps.length / 2)] ?? 1) <= 1 ? 10 : 30
 }
 
-// Per kilometre from the samples' distance: time (pauses excluded), pace, HR, cadence, climb
+// Per kilometre from the samples' distance: time (pauses excluded), pace, HR, cadence, stride,
+// climb
 export const kmSplits = (samples: ReadonlyArray<SamplePoint>): Array<Split> => {
   const splits: Array<Split> = []
   const pause = pauseAfter(samples)
@@ -80,6 +100,7 @@ export const kmSplits = (samples: ReadonlyArray<SamplePoint>): Array<Split> => {
       avg_hr: round(mean(hrs)),
       max_hr: hrs.length === 0 ? null : Math.max(...hrs),
       cadence: round(mean(present(part.map((s) => s.cadence)).filter((c) => c > 0))),
+      ...strideOf(part),
       ascent_m: Math.round(ascent),
       descent_m: Math.round(descent),
     })
@@ -123,7 +144,7 @@ const perMinute = (samples: ReadonlyArray<SamplePoint>) => {
     const minute = Math.floor(sample.t / 60)
     minutes.set(minute, [...(minutes.get(minute) ?? []), sample])
   }
-  return [...minutes].map(([minute, part]) => ({
+  return Array.from(minutes, ([minute, part]) => ({
     minute,
     hr: round(mean(present(part.map((s) => s.hr)))),
     pace:
@@ -131,6 +152,7 @@ const perMinute = (samples: ReadonlyArray<SamplePoint>) => {
         ? clock(1000 / (mean(present(part.map((s) => s.speed))) ?? 1))
         : null,
     cadence: round(mean(present(part.map((s) => s.cadence)))),
+    ...strideOf(part),
     alt: round(mean(present(part.map((s) => s.alt))), 1),
     power: round(mean(present(part.map((s) => s.power)))),
     distance_km: round((part.at(-1)?.distance ?? 0) / 1000, 2),
@@ -211,7 +233,7 @@ export class Tools extends Context.Service<
 
       const samplesOf = (id: number) =>
         all<SamplePoint>(
-          sql`SELECT t, hr, speed, cadence, alt, distance, power FROM samples WHERE activity_id = ${id} ORDER BY t`
+          sql`SELECT ${sql.raw(SAMPLE_COLUMNS)} FROM samples WHERE activity_id = ${id} ORDER BY t`
         )
 
       const listActivities = Effect.fn('Tools.listActivities')(function* (options: {
@@ -248,8 +270,9 @@ export class Tools extends Context.Service<
             printf('%d:%02d', CAST(moving_s AS INTEGER) / 60, CAST(moving_s AS INTEGER) % 60) AS time,
             CASE WHEN avg_speed > 0 THEN printf('%d:%02d', CAST(round(1000 / avg_speed) AS INTEGER) / 60,
               CAST(round(1000 / avg_speed) AS INTEGER) % 60) END AS pace,
-            avg_hr, max_hr, round(avg_cadence) AS cadence, avg_power, round(ascent_m) AS ascent_m,
-            round(descent_m) AS descent_m, intensity, trigger, workout_step
+            avg_hr, max_hr, round(avg_cadence) AS cadence, ${sql.raw(AVG_STRIDE)}, avg_power,
+            round(ascent_m) AS ascent_m, round(descent_m) AS descent_m, intensity, trigger,
+            workout_step
           FROM laps WHERE activity_id = ${options.id} ORDER BY idx`)
         const samples = yield* samplesOf(options.id)
         return {
@@ -266,8 +289,9 @@ export class Tools extends Context.Service<
           Effect.gen(function* () {
             const [activity] = yield* all(sql`
               SELECT s.id, s.day, s.name, s.sport, s.distance_km, s.moving_min, s.pace_min_km,
-                s.avg_hr, s.max_hr, s.ascent_m, s.cadence, s.training_load, s.aerobic_te,
-                s.z1_min, s.z2_min, s.z3_min, s.z4_min, s.z5_min, a.avg_speed
+                s.avg_hr, s.max_hr, s.ascent_m, s.cadence, s.ground_contact_ms,
+                s.vertical_oscillation_cm, s.vertical_ratio_pct, s.step_length_m, s.training_load,
+                s.aerobic_te, s.z1_min, s.z2_min, s.z3_min, s.z4_min, s.z5_min, a.avg_speed
               FROM activity_summary s JOIN activities a USING (id) WHERE id = ${id}`)
             if (activity === undefined) return { id, error: 'no such activity' }
             const samples = yield* samplesOf(id)

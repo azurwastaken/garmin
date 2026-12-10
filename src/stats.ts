@@ -38,7 +38,14 @@ import {
 } from './sleep-insights.ts'
 import { Strength } from './strength/strength.ts'
 import { type Burn, plannedBurn, type Reading } from './today.ts'
-import { decoupling, kmSplits, type SamplePoint, type Split } from './tools.ts'
+import {
+  AVG_STRIDE,
+  decoupling,
+  kmSplits,
+  SAMPLE_COLUMNS,
+  type SamplePoint,
+  type Split,
+} from './tools.ts'
 
 // The web pages' numbers (routes/): plain JSON, computed in SQLite
 
@@ -265,6 +272,11 @@ export interface ActivityView {
   readonly ascent_m: number | null
   readonly descent_m: number | null
   readonly cadence: number | null
+  // A run's stride (fit.ts's Stride), null off a run
+  readonly ground_contact_ms: number | null
+  readonly vertical_oscillation_cm: number | null
+  readonly vertical_ratio_pct: number | null
+  readonly step_length_m: number | null
   readonly avg_power: number | null
   readonly calories: number | null
   readonly training_load: number | null
@@ -751,7 +763,8 @@ export class Stats extends Context.Service<
           SELECT id, day, start_local, name, sport, ${sql.raw(ON_FOOT)} AS on_foot,
             round(distance_m / 1000, 2) AS distance_km, ${sql.raw(TIME)} AS moving_s, elapsed_s,
             ${sql.raw(PACE)} AS pace_s, ${sql.raw(SPEED)} AS speed_kmh, avg_hr, max_hr, round(ascent_m) AS ascent_m,
-            round(descent_m) AS descent_m, round(avg_cadence) AS cadence, avg_power, calories,
+            round(descent_m) AS descent_m, round(avg_cadence) AS cadence, ${sql.raw(AVG_STRIDE)},
+            avg_power, calories,
             round(training_load) AS training_load, aerobic_te, anaerobic_te, te_label, vo2max, rpe,
             workout_name, gear, device, polyline, hr_z1_s, hr_z2_s, hr_z3_s, hr_z4_s, hr_z5_s
           FROM activities WHERE id = ${Math.trunc(id)}`
@@ -763,7 +776,7 @@ export class Stats extends Context.Service<
             avg_hr, max_hr, round(avg_cadence) AS cadence, round(ascent_m) AS ascent_m, intensity
           FROM laps WHERE activity_id = ${row.id} ORDER BY idx`)
         const samples = yield* all<SamplePoint>(sql`
-          SELECT t, hr, speed, cadence, alt, distance, power FROM samples
+          SELECT ${sql.raw(SAMPLE_COLUMNS)} FROM samples
           WHERE activity_id = ${row.id} ORDER BY t`)
         const {
           on_foot: onFoot,

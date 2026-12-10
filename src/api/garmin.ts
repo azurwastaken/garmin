@@ -68,7 +68,7 @@ const listActivities = tool({
   name: 'list_activities',
   title: 'List activities',
   description:
-    'List activities, newest first: day, sport, name, distance, moving time, pace, HR, ascent, cadence, training load, training effect, minutes per HR zone, workout name. from, to and sport filter them; limit (default 30, at most 500) and offset page through them.',
+    'List activities, newest first: day, sport, name, distance, moving time, pace, HR, ascent, cadence, the stride of a run (ground contact, vertical oscillation and ratio, step length), training load, training effect, minutes per HR zone, workout name. from, to and sport filter them; limit (default 30, at most 500) and offset page through them.',
   method: 'GET',
   path: '/activities',
   tags: ['activities'],
@@ -104,7 +104,7 @@ const getActivity = tool({
   name: 'get_activity',
   title: 'Get an activity',
   description:
-    "One activity in full: its summary, laps (pace, HR, cadence, climb, intensity, workout step), splits per km from the samples, HR zones and their bounds, aerobic decoupling (Pa:HR drift, %, under 5 = steady aerobic effort). samples: 'minute' adds a per-minute series (HR, pace, cadence, altitude, power). polyline: true adds the route's encoded polyline (Google, precision 5).",
+    "One activity in full: its summary, laps (pace, HR, cadence, stride, climb, intensity, workout step), splits per km from the samples (with the stride: ground_contact_ms, vertical_oscillation_cm, vertical_ratio_pct, step_length_m), HR zones and their bounds, aerobic decoupling (Pa:HR drift, %, under 5 = steady aerobic effort). samples: 'minute' adds a per-minute series (HR, pace, cadence, stride, altitude, power). polyline: true adds the route's encoded polyline (Google, precision 5).",
   method: 'GET',
   path: '/activities/{id}',
   tags: ['activities'],
@@ -134,7 +134,7 @@ const compareRuns = tool({
   name: 'compare_runs',
   title: 'Compare runs',
   description:
-    'Compare activities side by side (typically runs): pace, HR, cadence, climb, load, minutes per HR zone, efficiency (metres per minute per heartbeat: higher is fitter at the same effort), aerobic decoupling (%) and splits per km.',
+    'Compare activities side by side (typically runs): pace, HR, cadence, stride (it follows the speed: compare at the same pace), climb, load, minutes per HR zone, efficiency (metres per minute per heartbeat: higher is fitter at the same effort), aerobic decoupling (%) and splits per km.',
   method: 'POST',
   path: '/activities/compare',
   tags: ['activities'],

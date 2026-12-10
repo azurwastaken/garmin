@@ -108,8 +108,8 @@ const classify = (path: string): Kind | null => {
   return null
 }
 
-// SQLite caps a statement at 32766 parameters: 10 columns × 3000 samples stays under
-const chunkSize = 3000
+// SQLite caps a statement at 32766 parameters: 14 columns × 2000 samples stays under
+const chunkSize = 2000
 
 const chunks = <A>(rows: ReadonlyArray<A>) =>
   Array.from({ length: Math.ceil(rows.length / chunkSize) }, (_, index) =>

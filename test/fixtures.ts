@@ -9,6 +9,7 @@ import { ConfigProvider, Effect, Layer } from 'effect'
 import { HttpClient } from 'effect/http'
 
 import { Database } from '../src/db.ts'
+import type { Stride } from '../src/fit.ts'
 import type { Platform } from '../src/main.ts'
 
 // Made-up data in Garmin's shapes: no real health data in the repository
@@ -84,7 +85,16 @@ export interface FitSet {
   readonly duration: number
 }
 
-// A run: one record a second at `speed` m/s, HR climbing from 130, laps of `lapSeconds`
+// A sample of what is not a run
+export const noStride: Stride = {
+  ground_contact_ms: null,
+  vertical_oscillation_cm: null,
+  vertical_ratio_pct: null,
+  step_length_m: null,
+}
+
+// A run: one record a second at `speed` m/s, HR climbing from 130, laps of `lapSeconds`; its
+// stride as a Forerunner writes it (milliseconds, millimetres, %), from the second step on
 export const fitRun = ({
   start = new Date('2026-10-31T06:12:40Z'),
   seconds = 1200,
@@ -110,6 +120,18 @@ export const fitRun = ({
   // The profile's fields by name, strings for its enums (the decoder's own options)
   const write = (name: string, fields: object) => encoder.onMesg(mesgNum(name), fields)
   const at = (s: number) => new Date(start.getTime() + s * 1000)
+  const running = sport === 'running'
+  const stride = running
+    ? { stanceTime: 272, verticalOscillation: 94.2, verticalRatio: 9.14, stepLength: 1032 }
+    : {}
+  const avgStride = running
+    ? {
+        avgStanceTime: 272.9,
+        avgVerticalOscillation: 94.2,
+        avgVerticalRatio: 9.14,
+        avgStepLength: 1032.6,
+      }
+    : {}
   write('FILE_ID', {
     type,
     manufacturer: 'garmin',
@@ -131,6 +153,7 @@ export const fitRun = ({
       // ~0.3 m north a second
       positionLat: 582_870_012 + s * 30,
       positionLong: 27_423_366,
+      ...(s === 0 ? {} : stride),
     })
   }
   for (let lap = 0; lap * lapSeconds < seconds; lap += 1) {
@@ -146,6 +169,7 @@ export const fitRun = ({
       enhancedAvgSpeed: speed,
       avgCadence: 80,
       avgFractionalCadence: 0.5,
+      ...avgStride,
       intensity: 'active',
       lapTrigger: 'time',
       messageIndex: lap,
@@ -190,6 +214,7 @@ export const fitRun = ({
     enhancedMaxSpeed: speed + 1,
     avgCadence: 80,
     avgFractionalCadence: 0.5,
+    ...avgStride,
     totalCalories: 300,
     trainingLoadPeak: 80.5,
     totalTrainingEffect: 3.1,
