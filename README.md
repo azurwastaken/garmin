@@ -575,7 +575,7 @@ src/
   - The pains of the last 7, 30 or 90 days glow on their structures, by intensity.
   - The model (`data/anatomy/`, outside git) is served by `/anatomy/runner.glb` and
     `/anatomy/structures.json`; without it the page says so. Its credits (CC BY-SA) are on the
-    page.
+    page. `scripts/anatomy/` builds it from Z-Anatomy (Blender, glTF Transform; see its README).
 - `/renfo`: strength training, at the gym or at home.
   - The next session, to follow here or on the watch; this week's and next week's sessions placed
     around the runs, the days set aside and why.
