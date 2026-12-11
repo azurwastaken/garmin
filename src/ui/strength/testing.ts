@@ -106,6 +106,7 @@ export const exerciseOf = (
   harder: 'Sur une jambe.',
   machine: null,
   flag: null,
+  swap: null,
   demo: { key: null, move: 'wall_sit', note: null, search: '' },
   ...exercise,
   advice: {
@@ -131,6 +132,7 @@ export const SESSION: SessionRun = {
   variant: 'gym',
   place: { best: 'gym', why: 'Les charges y sont.' },
   minutes: 12,
+  light: null,
   note: null,
   steps: [
     stepOf({

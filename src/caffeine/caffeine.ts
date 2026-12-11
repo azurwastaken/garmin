@@ -19,6 +19,7 @@ import { addDays, parisInstant, parisToday } from '../days.ts'
 import { Database } from '../db.ts'
 import { writeAtomic } from '../files.ts'
 import { Ingest } from '../ingest.ts'
+import type { Plan } from '../sleep-insights.ts'
 import { Stats } from '../stats.ts'
 
 import { CaffeineIntakeJson, instantOf, intakePath, resolveIntake } from './intake.ts'
@@ -33,7 +34,7 @@ import {
   momentOf,
   todayView,
 } from './kinetics.ts'
-import type { CaffeineDay, CaffeineToday, Moment } from './kinetics.ts'
+import type { Bedtime, CaffeineDay, CaffeineToday, Moment } from './kinetics.ts'
 import { caffeineNights, compareNights } from './sleep.ts'
 import type { CaffeineNight, CaffeineVsSleep, NightRow } from './sleep.ts'
 
@@ -90,6 +91,9 @@ export class Caffeine extends Context.Service<
     // The intake removed
     readonly remove: (time: Instant) => Effect.Effect<CaffeineIntake, CaffeineNotFound>
     readonly today: Effect.Effect<CaffeineToday, SqlError.SqlError>
+    // Today's, from the sleep analysis's plan the caller already has (the home page's handler,
+    // whose « Ce matin » reads it too): the analysis runs once per page
+    readonly todayFrom: (plan: Plan) => Effect.Effect<CaffeineToday, SqlError.SqlError>
     // A day's (Paris): its intakes, its bedtime at tonight's clock, the night ending that morning
     readonly day: (day: string) => Effect.Effect<CaffeineToday, SqlError.SqlError>
     readonly page: Effect.Effect<CaffeinePage, SqlError.SqlError>
@@ -184,8 +188,7 @@ export class Caffeine extends Context.Service<
         bedtimeFrom(insights.plan)
       )
 
-      const dayView = Effect.fn('Caffeine.day')(function* (day: string) {
-        const bed = yield* bedtime
+      const dayWith = Effect.fnUntraced(function* (day: string, bed: Bedtime) {
         return todayView({
           today: day,
           now: yield* Clock.currentTimeMillis,
@@ -196,7 +199,15 @@ export class Caffeine extends Context.Service<
         })
       })
 
+      const dayView = Effect.fn('Caffeine.day')(function* (day: string) {
+        return yield* dayWith(day, yield* bedtime)
+      })
+
       const today = Effect.flatMap(parisToday, dayView)
+
+      const todayFrom = Effect.fn('Caffeine.todayFrom')(function* (plan: Plan) {
+        return yield* dayWith(yield* parisToday, bedtimeFrom(plan))
+      })
 
       const sleep = Effect.gen(function* () {
         const rows = yield* sql<CaffeineRow>`
@@ -247,7 +258,7 @@ export class Caffeine extends Context.Service<
         } satisfies CaffeinePage
       })
 
-      return Caffeine.of({ log, remove, today, day: dayView, page, sleep })
+      return Caffeine.of({ log, remove, today, todayFrom, day: dayView, page, sleep })
     })
   )
 }

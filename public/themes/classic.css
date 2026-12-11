@@ -934,6 +934,36 @@ td a:hover {
   gap: 2px;
   margin: 8px 0 0;
 }
+/* What to do today, the card's headline, then why in small type */
+.decision {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 10px 0 6px;
+}
+.decision-why {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+/* The status period under the verdict: its words, and the button that ends it today */
+.status-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--grid);
+}
+.status-period p {
+  margin: 0;
+  flex: 1 1 200px;
+}
+.status-period .error {
+  flex-basis: 100%;
+}
 /* This morning beside today, each a column of cards */
 .home-lead {
   display: grid;
@@ -1067,10 +1097,6 @@ td a:hover {
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.home-totals {
-  margin-top: 26px;
-  color: var(--muted);
 }
 /* --- end / --- */
 
@@ -1894,6 +1920,22 @@ p.renfo-warn {
 .cafe p {
   margin: 6px 0;
 }
+/* The home page's café: one line, « + café » at its end, the usual drinks under it once open */
+.cafe-line-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+.cafe-line-row p {
+  margin: 0;
+}
+button.cafe-add[aria-expanded='true'],
+button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
 .cafe-quick {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
@@ -2297,6 +2339,7 @@ p.renfo-warn {
   .note > a:only-child,
   .card > a:not(.cta),
   .home-plan > a,
+  .cafe-line-row a,
   td a {
     display: inline-block;
     padding: 12px 0;

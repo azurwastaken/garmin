@@ -880,6 +880,37 @@ td a:hover {
   align-items: flex-start;
   gap: 2px;
 }
+/* What to do today, in the serif of the page's voice, then why in small type */
+.decision {
+  font-family: var(--serif);
+  font-size: 21px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  margin: 10px 0 8px;
+}
+.decision-why {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+/* The status period under the verdict: its words, and the button that ends it today */
+.status-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--grid);
+}
+.status-period p {
+  margin: 0;
+  flex: 1 1 200px;
+}
+.status-period .error {
+  flex-basis: 100%;
+}
 
 /* --- Races (préparateur de course, routes/races.*): on the shared tokens. Only .hud and .race-*
    selectors, so the app's theme stays the source of every color. --- */
@@ -1733,6 +1764,22 @@ textarea:focus {
 .cafe p {
   margin: 6px 0;
 }
+/* The home page's café: one line, « + café » at its end, the usual drinks under it once open */
+.cafe-line-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+.cafe-line-row p {
+  margin: 0;
+}
+button.cafe-add[aria-expanded='true'],
+button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--page);
+}
 .cafe-quick {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
@@ -2019,10 +2066,6 @@ textarea:focus {
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.home-totals {
-  margin-top: 56px;
-  color: var(--muted);
 }
 /* --- end / --- */
 
@@ -2336,6 +2379,7 @@ textarea:focus {
   .note > a:only-child,
   .card > a:not(.cta),
   .home-plan > a,
+  .cafe-line-row a,
   td a {
     display: inline-block;
     padding: 12px 0;

@@ -1,6 +1,5 @@
 import {
   Context,
-  DateTime,
   Effect,
   Layer,
   Number as Num,
@@ -14,7 +13,7 @@ import {
 } from 'effect'
 import type { SqlError } from 'effect/sql'
 
-import { parisToday } from '../days.ts'
+import { isDay, parisToday } from '../days.ts'
 import { Database } from '../db.ts'
 
 import { GarminApi } from './api.ts'
@@ -91,14 +90,6 @@ const decode =
   <S extends Schema.Decoder<unknown>>(schema: S) =>
   (value: unknown) =>
     Option.getOrUndefined(Schema.decodeUnknownOption(schema)(value))
-
-// A real day, YYYY-MM-DD: not 2026-02-30 (another day once parsed) nor 2026-13-01 (no date)
-const isDay = (value: string) =>
-  /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
-  Option.exists(
-    DateTime.make(`${value}T00:00:00Z`),
-    (date) => DateTime.formatIsoDateUtc(date) === value
-  )
 
 const failed = (error: ApiFailure | SqlError.SqlError) =>
   new WorkoutError({
