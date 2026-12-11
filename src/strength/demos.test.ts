@@ -10,7 +10,7 @@ import { DEMOS, DRILL_DEMOS, demoOf, drillDemo, isAnimated } from './demos.ts'
 import { runId } from './dose.ts'
 import { HOME_SESSIONS } from './home.ts'
 import { DEFAULT_PROGRAM, sessionPlan } from './program.ts'
-import { GYM_WARMUP } from './steps.ts'
+import { GYM_WARMUP, HOME_WARMUP } from './steps.ts'
 import { isStudioMove, STUDIO_MOVES } from './studio-moves.ts'
 import { presetViews, studioPoseAt } from './studio-types.ts'
 
@@ -44,6 +44,7 @@ describe('the demonstrations', () => {
   test('show every warm-up and stretch too, all but the bike', () => {
     const drills = [
       ...GYM_WARMUP,
+      ...HOME_WARMUP,
       ...Arr.flatMap(HOME_SESSIONS, (session) => [...session.warmup, ...session.cooldown]),
     ]
     expect(
