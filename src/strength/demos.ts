@@ -1,12 +1,12 @@
 import { Record as Rec } from 'effect'
 
 import { ANIMATED } from './animated.ts'
-import type { MoveId } from './moves.ts'
+import type { StudioMoveId } from './studio-moves.ts'
 
 // How an exercise is shown done, without I/O (the player runs it too): Garmin's animation whenever
 // Garmin has the movement, or a close variant of it with a short note of what to do differently;
-// else this app's own drawing of it (moves.ts); a link to look for a video only for a new exercise
-// of the coach's that neither has, opened only when tapped. The animations are fetched by this
+// else this app's own studio mannequin doing it in 3D (studio-moves.ts); a link to look for a video
+// only for a new exercise of the coach's that neither has, opened only when tapped. The animations are fetched by this
 // server from Garmin's public catalog and served from here (see demo-media.ts): the browser asks
 // nobody else.
 
@@ -17,8 +17,8 @@ export const isAnimated = (key: string): key is AnimatedKey => ANIMATED_KEYS.has
 export interface Demo {
   // Garmin's animated exercise, null when none is close enough
   readonly key: AnimatedKey | null
-  // Else the app's own drawing of it
-  readonly move: MoveId | null
+  // Else the app's studio mannequin doing it
+  readonly move: StudioMoveId | null
   // What the animation does differently, in French
   readonly note: string | null
   // A video search for the movement, when there is no animation
@@ -40,16 +40,16 @@ const shown = (key: AnimatedKey, note: string | null = null): Demo => ({
   note,
   search: '',
 })
-const drawn = (move: MoveId, note: string | null = null): Demo => ({
+const studio = (move: StudioMoveId): Demo => ({
   key: null,
   move,
-  note,
+  note: null,
   search: '',
 })
 
 // By the exercise's id in the logbook: the programme's (its home variant's with _maison) and the
 // home sessions'. Garmin's animation for every movement Garmin animates, its note saying what
-// differs (the load, the chair, one leg); the app's drawing only for the movements Garmin's
+// differs (the load, the chair, one leg); the studio mannequin only for the movements Garmin's
 // catalog does not have.
 export const DEMOS: Readonly<Record<string, Demo>> = {
   split_squat: shown(
@@ -64,8 +64,8 @@ export const DEMOS: Readonly<Record<string, Demo>> = {
     'LUNGE/BARBELL_BULGARIAN_SPLIT_SQUAT',
     'Sans barre, pied arrière posé sur l’assise d’une chaise.'
   ),
-  step_down: drawn('step_down'),
-  step_down_maison: drawn('single_leg_sit'),
+  step_down: studio('step_down'),
+  step_down_maison: studio('single_leg_sit'),
   romanian_deadlift: shown(
     'DEADLIFT/BARBELL_STRAIGHT_LEG_DEADLIFT',
     'Genoux légèrement fléchis, barre proche des cuisses, stop à mi-tibia.'
@@ -90,7 +90,7 @@ export const DEMOS: Readonly<Record<string, Demo>> = {
     'SQUAT/RELEVE_STRAIGHT_LEG_AND_KNEE_BENT_WITH_ONE_LEG_VARIATION',
     'Jambe tendue sur un seul pied, une main sur le dossier de la chaise.'
   ),
-  calf_raise_bent: drawn('calf_seated'),
+  calf_raise_bent: studio('calf_seated'),
   calf_raise_bent_maison: shown(
     'SQUAT/RELEVE_STRAIGHT_LEG_AND_KNEE_BENT_WITH_ONE_LEG_VARIATION',
     'Garde le genou fléchi à 30–40° tout du long, sur une jambe.'
@@ -99,9 +99,9 @@ export const DEMOS: Readonly<Record<string, Demo>> = {
     'SQUAT/RELEVE_STRAIGHT_LEG_AND_KNEE_BENT_WITH_ONE_LEG_VARIATION',
     'Garde le genou fléchi à 30–40° tout du long, sur une jambe.'
   ),
-  dead_bug: drawn('dead_bug'),
-  side_plank_abduction: drawn('side_plank_abduction', 'Vu de face.'),
-  side_plank_abduction_maison: drawn('side_plank_abduction', 'Vu de face.'),
+  dead_bug: studio('dead_bug'),
+  side_plank_abduction: studio('side_plank_abduction'),
+  side_plank_abduction_maison: studio('side_plank_abduction'),
   copenhagen_plank: shown(
     'PLANK/SIDE_PLANK_WITH_FEET_ON_BENCH',
     'Version Copenhagen : seule la jambe du dessus (genou ou cheville) repose sur le banc, la jambe du dessous reste libre.'
@@ -119,15 +119,12 @@ export const DEMOS: Readonly<Record<string, Demo>> = {
     'HIP_RAISE/SINGLE_LEG_HIP_RAISE',
     'Pose le talon d’appui sur l’assise de la chaise pour augmenter l’amplitude.'
   ),
-  nordic_curl: drawn('nordic_curl'),
+  nordic_curl: studio('nordic_curl'),
   nordic_curl_maison: shown(
     'HIP_RAISE/SINGLE_LEG_HIP_RAISE',
     'Talons sur la chaise : monte à deux jambes, lève une jambe en haut et redescends en 4 s sur une seule.'
   ),
-  pallof_press: drawn(
-    'pallof_press',
-    'La poulie est sur ton côté : presse droit devant, le buste ne tourne pas vers elle.'
-  ),
+  pallof_press: studio('pallof_press'),
   pallof_press_maison: shown(
     'PLANK/PLANK_WITH_ARM_RAISE',
     'En planche mains au sol, viens toucher l’épaule opposée sans faire tourner le bassin.'
@@ -136,12 +133,12 @@ export const DEMOS: Readonly<Record<string, Demo>> = {
     'PLANK/PLANK_WITH_ARM_RAISE',
     'En planche mains au sol, viens toucher l’épaule opposée sans faire tourner le bassin.'
   ),
-  pogo_hops: drawn('pogo_hops'),
+  pogo_hops: studio('pogo_hops'),
   chair_step_up: shown(
     'SQUAT/DUMBBELL_STEP_UP',
     'Sans haltères, sur l’assise de la chaise, descente lente en 3 s.'
   ),
-  wall_sit: drawn('wall_sit'),
+  wall_sit: studio('wall_sit'),
   forearm_plank: shown('PLANK/PLANK'),
   side_plank: shown(
     'PLANK/SIDE_PLANK',
@@ -161,15 +158,15 @@ export const DEMOS: Readonly<Record<string, Demo>> = {
     'Mains posées sur le bord de l’assise de la chaise pour incliner le buste.'
   ),
   reverse_lunge: shown('LUNGE/DUMBBELL_REVERSE_LUNGE', 'Au poids du corps, sans haltères.'),
-  chair_dips: drawn('chair_dips'),
+  chair_dips: studio('chair_dips'),
   incline_mountain_climber: shown(
     'PLANK/MOUNTAIN_CLIMBER',
     'Mains posées sur l’assise de la chaise pour incliner le buste.'
   ),
   glute_bridge: shown('HIP_RAISE/HIP_RAISE'),
-  pike_push_up: drawn('pike_push_up'),
-  prone_ytw: drawn('prone_ytw', 'Vu de dessus : les bras dessinent un Y, un T, puis un W.'),
-  hollow_hold: drawn('hollow_hold'),
+  pike_push_up: studio('pike_push_up'),
+  prone_ytw: studio('prone_ytw'),
+  hollow_hold: studio('hollow_hold'),
 }
 
 // The warm-ups' and stretches' drills, by their name (home.ts, steps.ts); the bike's five minutes
@@ -181,12 +178,12 @@ export const DRILL_DEMOS: Readonly<Record<string, Demo>> = {
     'CALF_RAISE/STANDING_BARBELL_CALF_RAISE',
     'Sans barre, au poids du corps.'
   ),
-  'Marche sur place, genoux hauts': drawn('march'),
-  'Balancier de jambe avant-arrière': drawn('leg_swings'),
+  'Marche sur place, genoux hauts': studio('march'),
+  'Balancier de jambe avant-arrière': studio('leg_swings'),
   'Squats lents': shown('SQUAT/SQUAT'),
-  'Étirement des quadriceps debout': drawn('quad_stretch'),
+  'Étirement des quadriceps debout': studio('quad_stretch'),
   'Ischios, talon sur la chaise': shown('WARM_UP/STANDING_HAMSTRING_STRETCH'),
-  'Mollets contre le mur': drawn('calf_wall'),
+  'Mollets contre le mur': studio('calf_wall'),
   'Cercles de bassin': shown('WARM_UP/HIP_CIRCLES'),
   'Fentes latérales lentes': shown(
     'LUNGE/SHIFTING_SIDE_LUNGE',
