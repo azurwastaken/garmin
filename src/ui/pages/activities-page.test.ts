@@ -118,6 +118,16 @@ describe('ActivitiesPage', () => {
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Sortie longue' }))
         .toHaveAttribute('href', '/activities/31')
+      // A phone's card shows the name, the day and the sport, then km (with its unit), time, pace
+      const long = HtmlLocator.role('row', { name: /Sortie longue/u })
+      yield* play.expect(Locator.inside(long, Locator.className('s-fact'))).toHaveCount(3)
+      yield* play.expect(Locator.inside(long, Locator.attr('data-unit'))).toHaveText('21,1')
+      // No distance: no unit after the dash
+      yield* play
+        .expect(
+          Locator.inside(HtmlLocator.role('row', { name: /1 juin/u }), Locator.attr('data-unit'))
+        )
+        .toBeAbsent()
     }).pipe(over(serverOf(all)))
   )
 

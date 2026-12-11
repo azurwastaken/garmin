@@ -9,7 +9,9 @@ import { GetActivities } from '../queries/get-activities.ts'
 import { AppRoute } from '../routes.ts'
 
 // Séances, Entraînement's list: every session, any sport, newest first, by year; one sport at a
-// time when the URL asks. The only list of them (Sorties has the running trends, home the last ones)
+// time when the URL asks. The only list of them (Sorties has the running trends, home the last
+// ones). On a phone each row is a card, tappable as a whole: the name, the day and the sport, then
+// km, time and pace (the themes' .sessions)
 
 type Activity = ActivitiesView['activities'][number]
 
@@ -33,34 +35,37 @@ const paceOrSpeed = (activity: Activity) => {
   return activity.speed_kmh === null ? '–' : `${fmt(activity.speed_kmh, 1)} km/h`
 }
 
-const ActivityRow = <M>(h: Html.H<M>, activity: Activity) =>
-  h.tr
-    .key(String(activity.id))
-    .children(
-      h.td(
+const ActivityRow = <M>(h: Html.H<M>, activity: Activity) => {
+  const km =
+    activity.distance_km !== null && activity.distance_km > 0 ? fmt(activity.distance_km, 1) : null
+  return h.tr.key(String(activity.id)).children(
+    h.td
+      .class('s-day')
+      .children(
         dayLabel(activity.day),
         ' ',
         h.span.class('muted').children(localTime(activity.start_local))
       ),
-      h.td(
+    h.td
+      .class('s-name')
+      .children(
         h.a
           .attr('href', AppRoute.Activity.href({ params: { id: String(activity.id) } }))
           .children(activity.name ?? sport(activity.sport))
       ),
-      h.td(sport(activity.sport)),
-      h.td
-        .class('num')
-        .children(
-          activity.distance_km !== null && activity.distance_km > 0
-            ? fmt(activity.distance_km, 1)
-            : '–'
-        ),
-      h.td.class('num').children(duration(activity.moving_s)),
-      h.td.class('num').children(paceOrSpeed(activity)),
-      h.td.class('num').children(fmt(activity.avg_hr)),
-      h.td.class('num').children(fmt(activity.ascent_m)),
-      h.td.class('num').children(fmt(activity.training_load))
-    )
+    h.td.class('s-sport').children(sport(activity.sport)),
+    // On a card the figure says its unit
+    h.td
+      .class('num', 's-fact')
+      .attr('data-unit', km === null ? undefined : 'km')
+      .children(km ?? '–'),
+    h.td.class('num', 's-fact').children(duration(activity.moving_s)),
+    h.td.class('num', 's-fact').children(paceOrSpeed(activity)),
+    h.td.class('num').children(fmt(activity.avg_hr)),
+    h.td.class('num').children(fmt(activity.ascent_m)),
+    h.td.class('num').children(fmt(activity.training_load))
+  )
+}
 
 const YearCard = <M>(h: Html.H<M>, year: string, ofYear: ReadonlyArray<Activity>) => {
   const km = Arr.reduce(ofYear, 0, (sum, activity) => sum + (activity.distance_km ?? 0))
@@ -76,22 +81,24 @@ const YearCard = <M>(h: Html.H<M>, year: string, ofYear: ReadonlyArray<Activity>
       h.div
         .class('table-wrap')
         .children(
-          h.table(
-            h.thead(
-              h.tr(
-                h.th('Jour'),
-                h.th('Nom'),
-                h.th('Sport'),
-                h.th.class('num').children('km'),
-                h.th.class('num').children('Durée'),
-                h.th.class('num').children('Allure / vitesse'),
-                h.th.class('num').children('FC moy.'),
-                h.th.class('num').children('D+'),
-                h.th.class('num').children('Charge')
-              )
-            ),
-            h.tbody(Arr.map(ofYear, (activity) => ActivityRow(h, activity)))
-          )
+          h.table
+            .class('sessions')
+            .children(
+              h.thead(
+                h.tr(
+                  h.th('Jour'),
+                  h.th('Nom'),
+                  h.th('Sport'),
+                  h.th.class('num').children('km'),
+                  h.th.class('num').children('Durée'),
+                  h.th.class('num').children('Allure / vitesse'),
+                  h.th.class('num').children('FC moy.'),
+                  h.th.class('num').children('D+'),
+                  h.th.class('num').children('Charge')
+                )
+              ),
+              h.tbody(Arr.map(ofYear, (activity) => ActivityRow(h, activity)))
+            )
         )
     )
 }
