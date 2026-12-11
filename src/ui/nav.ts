@@ -9,7 +9,7 @@ import { AppRoute, FEATURE_OF } from './routes.ts'
 // in the header's Réglages menu. A page of an optional part shows while that part is on, a tab
 // left with no page goes; Aujourd'hui always stays.
 
-export type TabKey = 'today' | 'training' | 'recovery' | 'nutrition' | 'races'
+export type TabKey = 'today' | 'training' | 'recovery' | 'nutrition' | 'vision'
 
 // Where each page sits: its tab, the Réglages menu, or nowhere (the pages before a login, an
 // unknown address). The pages under a tab's own (a session, a race, the strength session) light
@@ -26,8 +26,10 @@ const PLACE: Record<AppRoute['_tag'], TabKey | 'settings' | null> = {
   Body: 'recovery',
   Nutrition: 'nutrition',
   Caffeine: 'nutrition',
-  Races: 'races',
-  Race: 'races',
+  Races: 'vision',
+  Race: 'vision',
+  Projections: 'vision',
+  Analyses: 'vision',
   Settings: 'settings',
   Garmin: 'settings',
   Access: 'settings',
@@ -84,10 +86,15 @@ const TABS: ReadonlyArray<Omit<Tab, 'href'>> = [
       { route: 'Caffeine', href: AppRoute.Caffeine.href(), label: 'Café' },
     ],
   },
+  // Where it is all heading: the races, where the last weeks lead, what the data say together
   {
-    key: 'races',
-    label: 'Objectifs',
-    pages: [{ route: 'Races', href: AppRoute.Races.href(), label: 'Objectifs' }],
+    key: 'vision',
+    label: 'Vision',
+    pages: [
+      { route: 'Races', href: AppRoute.Races.href(), label: 'Objectifs' },
+      { route: 'Projections', href: AppRoute.Projections.href(), label: 'Projections' },
+      { route: 'Analyses', href: AppRoute.Analyses.href(), label: 'Analyses' },
+    ],
   },
 ]
 
