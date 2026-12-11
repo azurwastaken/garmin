@@ -217,6 +217,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'log_caffeine',
           'log_meal',
           'log_note',
+          'move_workout',
           'nutrition_plan',
           'nutrition_today',
           'plan_race',
@@ -248,6 +249,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'schedule',
           'dry_run',
           'allow_duplicate_name',
+          'allow_shared_days',
         ])
         expect(inputOf('create_workout').required).toStrictEqual(['name', 'sport', 'steps'])
         expect(inputOf('unschedule_workout').required).toStrictEqual([
@@ -260,6 +262,19 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           destructiveHint: true,
           openWorldHint: true,
         })
+        // It removes the old entry once the new one is scheduled
+        expect(hintsOf('move_workout')).toMatchObject({
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: false,
+          openWorldHint: true,
+        })
+        expect(inputOf('move_workout').required).toStrictEqual([
+          'schedule_id',
+          'name',
+          'from',
+          'to',
+        ])
         expect(hintsOf('sql')).toMatchObject({ readOnlyHint: true, destructiveHint: false })
         expect(hintsOf('sync_now')).toMatchObject({
           readOnlyHint: false,
@@ -1091,6 +1106,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
       'get_activity',
       'list_activities',
       'list_workouts',
+      'move_workout',
       'planned_workouts',
       'schedule_workout',
       'schema',

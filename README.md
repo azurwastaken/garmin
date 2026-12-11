@@ -23,7 +23,7 @@ it and write workouts to your watch.
 | 🔄  | **Syncs Garmin Connect by itself.** Logs in like the mobile app (SSO + MFA), keeps only its tokens, and pulls activities, sleep, HRV, readiness, weigh-ins and the calendar every hour, or at once when Claude asks. The whole history on demand.                                                                                                                                                |
 | 📊  | **A web app to look at it.** Today first: the night against your own 28-day normal (green, orange, red, and why), the planned workout, the day's planned burn, your notes. Then stats, runs, every activity with its route and its curves, sleep night by night. Plain SVG charts, in two themes: classic (the default, light and dark) and paper.                                               |
 | ⚖️  | **Withings weigh-ins too.** Connect a Withings scale once (OAuth): its weight, fat, muscle, water, bone mass and visceral fat land in the same `body` table every hour, on a loop of their own.                                                                                                                                                                                                  |
-| 🤖  | **An MCP for Claude.** 41 tools: list and compare runs, a morning readiness check, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, and read-only SQL on everything. |
+| 🤖  | **An MCP for Claude.** 42 tools: list and compare runs, a morning readiness check, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, and read-only SQL on everything. |
 | 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                               |
 | 🧩  | **One API, two faces.** One list of tools serves the MCP (`/mcp`) and REST with its OpenAPI document (`/api`).                                                                                                                                                                                                                                                                                   |
 | 🫀  | **A 3D body map.** Click a 3D anatomical model (lower body and trunk) exactly where it hurts: the pain goes to your journal with its structure, and Claude reads it back (`body_history`) to triage it.                                                                                                                                                                                          |
@@ -120,11 +120,11 @@ Claude Code finds the app's OAuth server by itself and keeps its own tokens. `/a
 apps you allowed and revokes any of them. You can also pass the app's password as a bearer
 token: `--header "Authorization: Bearer <password>"`.
 
-A tool of an optional part is listed only while that part is on (see below): 16 tools on a fresh
-install, 41 with everything on.
+A tool of an optional part is listed only while that part is on (see below): 17 tools on a fresh
+install, 42 with everything on.
 
 <details>
-<summary><b>The 41 tools</b></summary>
+<summary><b>The 42 tools</b></summary>
 
 **Your data (read-only)**
 
@@ -243,6 +243,8 @@ install, 41 with everything on.
 - `create_workout`: runs with pace or HR targets, warm-up, cool-down, repeat groups, and
   strength circuits checked against Garmin's catalog. It can be scheduled on dates.
 - `schedule_workout`.
+- `move_workout`: one calendar entry to another day, named by its id, day and exact name; it is
+  scheduled on the new day first, then removed from the old one.
 - `unschedule_workout`: one calendar entry, named by its id, date and exact name.
 - `delete_workout`: one workout, named by its id and exact name. Nothing is ever deleted by
   pattern.
@@ -252,6 +254,12 @@ install, 41 with everything on.
   sent to each watch that takes courses like Connect's "send to device". It reads the course back:
   the altitudes kept, the device messages queued. A path outside `data/` is refused.
 - `list_courses`, and `delete_course`: one course, named by its id and exact name.
+
+At most one workout a day: with two, the watch stops offering the run. Scheduling (`create_workout`,
+`schedule_workout`, `move_workout`, `schedule_strength`) reads Garmin's calendar (the calendar as
+last synced only when Garmin's cannot be read) and refuses a day that already holds a workout
+unless `allow_shared_days`, and a past day always. `schedule_strength` checks every session before
+it pushes the first: one refused, none is sent.
 
 Every write takes `dry_run: true`, which returns the exact requests and sends nothing. A write is
 never retried, so a workout or a course is never created twice. The payloads match Garmin's workout
@@ -469,7 +477,7 @@ src/
     sync.ts             Garmin Connect → data/ → ingest, the hourly loop
     login.ts            the login's two steps, for the web and the CLI
     workout-builder.ts  workout inputs (paces, HR, durations, exercises) → Garmin's JSON
-    workouts.ts         create / schedule / unschedule / delete, then refresh the calendar
+    workouts.ts         create / schedule / move / unschedule / delete, then refresh the calendar
     cli.ts              pnpm garmin login | status | logout | sync
   api/                  the public API, one list of tools (tool.ts, public.ts) served as MCP
                         (mcp.ts, /mcp) and REST with its OpenAPI (rest.ts, /api); the pages' own
