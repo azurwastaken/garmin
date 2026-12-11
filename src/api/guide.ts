@@ -16,6 +16,13 @@ import {
 import { HIGH_MG, MIN_NIGHTS } from '../caffeine/sleep.ts'
 import type { Feature } from '../features.ts'
 import { clock } from '../format.ts'
+import {
+  EASY_SWAP_MIN,
+  MOVE_WITHIN_DAYS,
+  PAIN_CAP,
+  PAIN_DAYS,
+  PAIN_STOP,
+} from '../morning/decision.ts'
 import { KCAL_TOLERANCE, SCALE } from '../nutrition/ideas.ts'
 import { CAUTIONS, UPPER_LIMITS } from '../nutrition/supplements.ts'
 import { MAX_ROWS } from '../reader.ts'
@@ -54,6 +61,10 @@ const WRITES: ReadonlyArray<Piece> = [
   within(
     ['journal'],
     "log_note adds a note to the user's journal and delete_note removes one logged by mistake"
+  ),
+  within(
+    ['today'],
+    'set_status records a status period (ill, injured, travel, holiday) and delete_status removes one'
   ),
   within(
     ['caffeine'],
@@ -112,6 +123,10 @@ Tables and views:
   within(
     ['sleep'],
     "\n- meals: when the user ate (log_meal; delete_meal removes a mistake): time (the instant eaten, its key), day (Paris), kind (breakfast, lunch, snack, dinner), note; one file each in data/meals/. sleep_insights' dinner reads it."
+  ),
+  within(
+    ['today'],
+    '\n- the status periods are not in SQL: status (one file each in data/status/; morning_check reads them).'
   ),
   within(
     ['races'],
@@ -192,6 +207,30 @@ caffeine_today: a day's caffeine (Paris; today by default): the intakes (with th
 caffeine_vs_sleep: each night fully tracked (from the second day after the first intake), the caffeine left at its sleep onset (Garmin's sleep_start; the time it took to fall asleep is not in the data) and the last intake in the 24 h before, with the sleep score, HRV, resting HR and deep sleep (nights). comparison: the nights with more than ${HIGH_MG} mg left against the others, n and means per measure, diff = high − low; too-few under ${MIN_NIGHTS} nights a side (and per measure). An association, never a cause: say "associé à".`
 
 // What a pinned pain's kind and when mean
+const MORNING = `morning_check: the home page's « Ce matin », one answer for the web and the MCP. Its parts: verdict (today's night against the 28 nights before: HRV and resting HR each off its normal once past its limit, the larger of a floor (4 ms, 3 bpm) and one SD; green with both in, orange with one off, a measure missing or Garmin's recovery over 12 h, red with both off; no-night before the sync, too-few under 7 nights), sleep (the sleep analysis's plan: last night, the 7-night debt, tonight's bedtime), pains (body map, the last ${PAIN_DAYS} days, worst ${PAIN_CAP}/10 or more; zone by the anatomy model's region: lower_limb, trunk (the back, the neck, the chest, the abdomen) or unloaded (the head and the arms, which a run does not load), unknown counts as lower_limb; trend from the first to the latest), status (the heaviest period active: ill, injured, travel, holiday), today and tomorrow (the calendar, typed as the nutrition plan types a day; each session easy, quality, long or strength, done once a session of its sport is), strength (the programme's session, its moves).
+The decision, per session still to do, the first rule that matches (rule is its id), the day's action the heaviest (do < lighten < swap_easy < rest):
+- ill: rest, moved to the next free day after the illness (any illness; the symptoms are not recorded).
+- red: rest, moved to the next free day.
+- injured-run: no run (rest, not moved).
+- pain-stop: a lower-limb pain at ${PAIN_STOP}/10 or more on its latest report: no run (Silbernagel 2007's ceiling).
+- injured-strength: lighten, sparing the region of the pains noted; with none noted, ask the athlete what to avoid before loading.
+- held-hard: orange or no verdict, a quality or long session: swap_easy, ${EASY_SWAP_MIN}' easy (never longer than planned).
+- held-strength: orange or no verdict, strength: lighten (sets halved, the eccentric and plyometric exercises and those that load a painful region done as their regression).
+- pain-strength: any pain at ${PAIN_CAP}/10 or more over ${PAIN_DAYS} days, strength: lighten, its exercises that load the painful region (the structure, or its region of the anatomy model on its side) done as their regression.
+- pain-cap: a lower-limb pain at ${PAIN_CAP}/10 or more, or a back or trunk pain at ${PAIN_STOP}/10 or more, over ${PAIN_DAYS} days, a quality or long run: swap_easy, even on green.
+- pain-easy: the same pains, an easy run: do, easy.
+- pain-watch: a back or trunk pain under ${PAIN_STOP}/10, a run: do.
+- A head or arm pain changes no run; it lightens strength like any other (pain-strength).
+- plan: do.
+Every run done with a lower-limb, back or trunk pain carries the stop cue (stop past ${PAIN_CAP}/10). why: the status, the winning rules' lines, then every pain of ${PAIN_CAP}/10 or more whatever rule won. sessions[].lighter: the lightened strength session exercise by exercise (sets kept, swapped with their regression and why), the session player's.
+The next free day: within ${MOVE_WITHIN_DAYS} days, nothing planned (one workout a day: two sessions moved get two days), no illness or injury, never the day before a quality or long session; a quality or long session never the day after one either, and strength min_hours_apart (rounded up to days) from another strength session. An easy session is skipped, not moved. Nothing planned: rest (an easy outing at most). Sources and thresholds: src/morning/decision.ts.`
+
+// What nutrition_today and schedule_strength do with a status period, while today is on
+const NUTRITION_PERIOD = `
+nutrition_today's period: the set_status period active that day (ill, injured, travel or holiday), else null; the day's type comes from its sessions alone: when morning_check rests or swaps them (ill, injured), size the day on what is actually done.`
+const STRENGTH_PERIOD = `
+schedule_strength never places a session on a day an ill or injured status period (set_status) covers.`
+
 const PAIN_CODES =
   'kind: vive = sharp, sourde = dull ache, brulure = burning, raideur = stiffness, tiraillement = pulling or tightness, pointe = stabbing point. when: effort = while running, descente = downhill, cote = uphill, repos = at rest, nuit = at night, reveil = on waking, escaliers = on stairs, palpation = when pressed.'
 
@@ -232,6 +271,7 @@ export const GUIDE_TOPICS = [
   'caffeine',
   'pains',
   'workouts',
+  'morning',
   'sync',
 ] as const
 
@@ -246,13 +286,19 @@ const piecesOf = (topic: GuideTopic, on: ReadonlyArray<Feature>): ReadonlyArray<
       return [within(['sleep'], SLEEP)]
     }
     case 'nutrition': {
-      return [within(['nutrition'], NUTRITION)]
+      return [
+        within(['nutrition'], NUTRITION),
+        ...(on.includes('today') ? [within(['nutrition'], NUTRITION_PERIOD)] : []),
+      ]
     }
     case 'supplements': {
       return [within(['nutrition'], SUPPLEMENTS)]
     }
     case 'strength': {
-      return [within(['strength'], STRENGTH)]
+      return [
+        within(['strength'], STRENGTH),
+        ...(on.includes('today') ? [within(['strength'], STRENGTH_PERIOD)] : []),
+      ]
     }
     case 'races': {
       return [within(['races'], RACES)]
@@ -265,6 +311,9 @@ const piecesOf = (topic: GuideTopic, on: ReadonlyArray<Feature>): ReadonlyArray<
     }
     case 'workouts': {
       return [always(WORKOUTS)]
+    }
+    case 'morning': {
+      return [within(['today'], MORNING)]
     }
     case 'sync': {
       return [always(SYNC)]

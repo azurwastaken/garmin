@@ -18,12 +18,16 @@ import { Journal } from '../journal/log.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import { MealJson } from '../meals/meal.ts'
 import { Meals } from '../meals/meals.ts'
+import { PAIN_CAP, PAIN_DAYS } from '../morning/decision.ts'
+import { activeOn, isActiveOn, StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
+import { Statuses } from '../morning/statuses.ts'
 import { Nutrition, todayOf } from '../nutrition/nutrition.ts'
 import { NutritionPlanJson } from '../nutrition/plan.ts'
 import { SupplementsJson } from '../nutrition/supplements.ts'
 import { FactsInputSchema, MAX_GPX_BYTES, PlanInputSchema, SlugSchema } from '../races/race.ts'
 import { Races } from '../races/races.ts'
 import { MAX_ROWS, Reader } from '../reader.ts'
+import { Settings } from '../settings.ts'
 import { Stats } from '../stats.ts'
 import { StrengthProgramJson } from '../strength/program.ts'
 import { proposalOf, Strength, StrengthError } from '../strength/strength.ts'
@@ -158,28 +162,57 @@ const compareRuns = tool(
   }
 )
 
-const dailyReadiness = tool(
+// While today is on, the go/no-go is morning_check's: daily_readiness says so
+const dailyReadinessOf = (on: ReadonlyArray<Feature>) =>
+  tool(
+    {
+      name: 'daily_readiness',
+      title: 'Daily readiness',
+      description: `Recovery for a morning go/no-go: per day (newest first) sleep (hours, score, bedtime, wake), overnight HRV and its weekly average, status and baseline band, resting HR, body battery, Garmin's training readiness, acute load and stress; the 28-day baseline before the window; the activities of the last 3 days; the workouts planned today and tomorrow.${on.includes('today') ? " Today's go/no-go and what to do: morning_check." : ''}`,
+      method: 'GET',
+      path: '/readiness',
+      tags: ['wellness'],
+      readOnly: true,
+      openWorld: false,
+    },
+    {
+      input: Schema.Struct({
+        day: opt(Day.annotate({ description: 'YYYY-MM-DD, default today (Paris)' })),
+        days: opt(
+          Schema.Int.annotate({
+            description: `Days in the window, default 7; read at most ${READINESS_MAX_DAYS} (note says so)`,
+          })
+        ),
+      }),
+      handler: (input) => Tools.use((tools) => tools.dailyReadiness(input)),
+    }
+  )
+
+const dailyReadiness = { ...dailyReadinessOf(FEATURES), within: dailyReadinessOf }
+
+const morningCheck = tool(
   {
-    name: 'daily_readiness',
-    title: 'Daily readiness',
-    description:
-      "Recovery for a morning go/no-go: per day (newest first) sleep (hours, score, bedtime, wake), overnight HRV and its weekly average, status and baseline band, resting HR, body battery, Garmin's training readiness, acute load and stress; the 28-day baseline before the window; the activities of the last 3 days; the workouts planned today and tomorrow.",
+    name: 'morning_check',
+    title: 'Morning check',
+    description: `Today's go/no-go, the home page's own answer: start every morning here. Returns day, verdict (light green/orange/red, reasons, HRV and resting HR against their normal and limit, Garmin's recovery hours), sleep (last night, 7-night debt, tonight's bedtime), pains of ${PAIN_CAP}/10 or more over ${PAIN_DAYS} days with their trend, the active status period, today and tomorrow (each session's kind: easy, quality, long, strength), today's strength session, and decision {action: do|lighten|swap_easy|rest, text, why, sessions}. The rules: guide morning.`,
     method: 'GET',
-    path: '/readiness',
+    path: '/morning',
     tags: ['wellness'],
     readOnly: true,
     openWorld: false,
+    feature: 'today',
   },
   {
     input: Schema.Struct({
       day: opt(Day.annotate({ description: 'YYYY-MM-DD, default today (Paris)' })),
-      days: opt(
-        Schema.Int.annotate({
-          description: `Days in the window, default 7; read at most ${READINESS_MAX_DAYS} (note says so)`,
-        })
-      ),
     }),
-    handler: (input) => Tools.use((tools) => tools.dailyReadiness(input)),
+    handler: (input) =>
+      Effect.gen(function* () {
+        const day = input.day ?? (yield* parisToday)
+        // Today's strength session only while that part of the app is on
+        const strength = yield* Settings.use((settings) => settings.enabled('strength'))
+        return yield* Stats.use((stats) => stats.morning(day, { strength }))
+      }),
   }
 )
 
@@ -366,15 +399,17 @@ const syncNow = tool(
 
 // --- The long reference texts, by topic (guide.ts): what the descriptions leave out
 
+// What the guide's description says of a topic besides its name
+const TOPIC_NAMES: Readonly<Record<string, string>> = {
+  data_model: 'data_model (tables, units, keys, SQL tips: read it before sql)',
+  morning: 'morning (the rules of morning_check)',
+}
+
 // The guide while only the parts `on` are on: their topics alone, listed and answered
 const guideOf = (on: ReadonlyArray<Feature>) => {
   const entries = guideOn(on)
   const topics = Arr.map(entries, (entry) => entry.topic)
-  const named = Arr.map(topics, (topic) =>
-    topic === 'data_model'
-      ? 'data_model (tables, units, keys, SQL tips: read it before sql)'
-      : topic
-  )
+  const named = Arr.map(topics, (topic) => TOPIC_NAMES[topic] ?? topic)
   return tool(
     {
       name: 'guide',
@@ -579,6 +614,104 @@ const bodyHistoryTool = tool(
 )
 
 // --- The caffeine the user drinks: what is left at bedtime, and the nights after
+
+// --- The athlete's status periods: ill, injured, travelling, on holiday (the morning reads them)
+
+const StatusKindInput = StatusKindSchema.annotate({
+  description: 'ill, injured, travel or holiday',
+})
+
+// What the status tools answer besides: today (Paris), the periods active then, all of them
+const statusAnswer = Effect.gen(function* () {
+  const today = yield* parisToday
+  const statuses = yield* Statuses.use((store) => store.list)
+  return {
+    today,
+    active: Arr.filter(statuses, (status) => isActiveOn(status, today)),
+    statuses,
+  }
+})
+
+const setStatus = tool(
+  {
+    name: 'set_status',
+    title: 'Set a status period',
+    description:
+      'Record a period the athlete is ill, injured, travelling or on holiday, as they just said it: from (its first day), to (its last day, included; leave it out while it lasts), kind, note in their words. The morning reads it: ill rests every session, injured stops running; schedule_strength skips the days either covers. One file per period in data/status/, keyed by from and kind: the same key again rewrites it (to end it, send it with its to). A kind has one period at a time: an overlap is refused, naming the other (end or delete it first). Returns saved and the periods active today.',
+    method: 'POST',
+    path: '/status',
+    tags: ['journal'],
+    readOnly: false,
+    // The same key again rewrites the period
+    destructive: true,
+    idempotent: true,
+    openWorld: false,
+    feature: 'today',
+  },
+  {
+    input: Schema.Struct({
+      from: StatusDay.annotate({ description: 'Its first day, YYYY-MM-DD' }),
+      to: opt(StatusDay.annotate({ description: 'Its last day, included; none while it lasts' })),
+      kind: StatusKindInput,
+      note: StatusJson.fields.note.annotate({
+        description: "What it is, in the athlete's words (at most 500 characters)",
+      }),
+    }),
+    handler: (input) =>
+      Effect.gen(function* () {
+        const saved = yield* Statuses.use((statuses) => statuses.set(input))
+        return { saved, ...(yield* statusAnswer) }
+      }),
+  }
+)
+
+const statusTool = tool(
+  {
+    name: 'status',
+    title: 'Status periods',
+    description:
+      'The status periods on file (ill, injured, travel, holiday), the latest first: from, to (none while it lasts), kind, note; with today (Paris) and those active today. morning_check reads them.',
+    method: 'GET',
+    path: '/status',
+    tags: ['journal'],
+    readOnly: true,
+    openWorld: false,
+    feature: 'today',
+  },
+  { handler: () => statusAnswer }
+)
+
+const deleteStatus = tool(
+  {
+    name: 'delete_status',
+    title: 'Delete a status period',
+    description:
+      'Delete one status period recorded by mistake, named by its key: from and kind (status lists them). Its file goes. Returns deleted (the period as its file had it) and the periods left.',
+    method: 'DELETE',
+    path: '/status/{from}/{kind}',
+    tags: ['journal'],
+    readOnly: false,
+    destructive: true,
+    idempotent: true,
+    openWorld: false,
+    feature: 'today',
+  },
+  {
+    input: Schema.Struct({ from: StatusDay, kind: StatusKindInput }),
+    handler: (input) =>
+      Effect.gen(function* () {
+        const deleted = yield* Statuses.use((statuses) => statuses.remove(input)).pipe(
+          // A period that is not on file: 404
+          Effect.catchTag('StatusNotFound', (error) =>
+            Effect.fail(new NotFound({ message: error.message }))
+          )
+        )
+        return { deleted, ...(yield* statusAnswer) }
+      }),
+  }
+)
+
+// --- The caffeine the user drinks
 
 const logCaffeine = tool(
   {
@@ -940,10 +1073,13 @@ const nutritionToday = tool(
       day: opt(Day.annotate({ description: 'YYYY-MM-DD in Paris, default today' })),
     }),
     handler: ({ day }) =>
-      Effect.map(
-        Nutrition.use((nutrition) => nutrition.view(90, day)),
-        todayOf
-      ),
+      Effect.gen(function* () {
+        const view = todayOf(yield* Nutrition.use((nutrition) => nutrition.view(90, day)))
+        // The day's illness, injury or trip (set_status): the plan types the day from its
+        // sessions alone
+        const statuses = yield* Statuses.use((store) => store.list)
+        return { ...view, period: activeOn(statuses, view.today) }
+      }),
   }
 )
 
@@ -1368,6 +1504,7 @@ const all = [
   getActivity,
   compareRuns,
   dailyReadiness,
+  morningCheck,
   sleepInsights,
   weeklyLoad,
   plannedWorkouts,
@@ -1380,6 +1517,9 @@ const all = [
   journalTool,
   deleteNote,
   bodyHistoryTool,
+  setStatus,
+  statusTool,
+  deleteStatus,
   logCaffeine,
   caffeineToday,
   deleteCaffeine,
@@ -1419,8 +1559,8 @@ export const INSTRUCTIONS = `You are the staff of one endurance athlete (coach, 
 - Only the tools listed exist: a part of the app that is off has none, nor a guide topic. Never suggest a tool that is not listed.
 - Read before you write: check the data (and sync_status when it looks stale) before advising.
 - Agree with the athlete before any write to Garmin (workouts, courses) or to a plan (nutrition, supplements, strength, races); use dry_run to show what would change. Writes to the journal, caffeine and meals log what the athlete just told you.
-- A morning starts with daily_readiness and planned_workouts, then those listed of sleep_insights, journal (or body_history) and caffeine_today.
-- Move a session only after a yes, with move_workout.
+- A morning starts with morning_check when it is listed, the home page's own verdict and decision: give its decision.text as it is, then its why; go deeper (those listed of sleep_insights, body_history and caffeine_today) only when asked. When the athlete says they are ill, injured or away, set_status. Without morning_check, a morning starts with daily_readiness and planned_workouts, then those listed of sleep_insights, journal (or body_history) and caffeine_today.
+- Move a session only after a yes, with move_workout (to the day the decision names, when it names one).
 - A weekly review: weekly_load, planned_workouts and list_activities, then those listed of strength_history, body_history and nutrition_today.
 - The long reference texts (the data model for sql, how each analysis is computed) are in guide: read a topic before answering in depth on it.
 - Associations in the data are not causes; a pain is triaged, never diagnosed.`

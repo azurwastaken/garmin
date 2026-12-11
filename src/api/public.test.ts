@@ -216,6 +216,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'delete_course',
           'delete_meal',
           'delete_note',
+          'delete_status',
           'delete_workout',
           'find_exercises',
           'get_activity',
@@ -229,6 +230,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'log_caffeine',
           'log_meal',
           'log_note',
+          'morning_check',
           'move_workout',
           'nutrition_plan',
           'nutrition_today',
@@ -238,10 +240,12 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'schedule_workout',
           'schema',
           'set_nutrition_plan',
+          'set_status',
           'set_strength_program',
           'set_supplements',
           'sleep_insights',
           'sql',
+          'status',
           'strength_history',
           'strength_program',
           'supplements',
@@ -357,6 +361,24 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             { type: 'string', enum: ['all'] },
           ],
         })
+        expect(hintsOf('morning_check')).toMatchObject({ readOnlyHint: true })
+        expect(hintsOf('status')).toMatchObject({ readOnlyHint: true })
+        expect(hintsOf('set_status')).toMatchObject({
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: true,
+          openWorldHint: false,
+        })
+        expect(inputOf('set_status').required).toStrictEqual(['from', 'kind', 'note'])
+        expect(inputOf('set_status').properties?.['kind']).toMatchObject({
+          enum: ['ill', 'injured', 'travel', 'holiday'],
+        })
+        expect(hintsOf('delete_status')).toMatchObject({
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: true,
+        })
+        expect(inputOf('delete_status').required).toStrictEqual(['from', 'kind'])
         // Plain JSON Schema numbers for the model
         expect(inputOf('list_activities').properties?.['limit']).toMatchObject({
           type: 'integer',
@@ -979,6 +1001,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'latest',
           'levers',
           'peak',
+          'period',
           'phase',
           'status',
           'supplements',
@@ -1086,6 +1109,85 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             })
           }
         })
+    )
+  })
+
+  describe('the status periods', () => {
+    test.effect('records a period, refuses its overlap, ends and deletes it', () =>
+      Effect.gen(function* () {
+        const today = yield* parisToday
+        const ill = { from: addDays(today, -2), kind: 'ill', note: 'Grippe' }
+        expect(yield* call('status', {})).toStrictEqual({
+          isError: false,
+          data: { today, active: [], statuses: [] },
+        })
+        expect(yield* call('set_status', ill)).toStrictEqual({
+          isError: false,
+          data: { saved: ill, today, active: [ill], statuses: [ill] },
+        })
+        expect(yield* call('set_status', { ...ill, from: '2026-02-30' })).toMatchObject(refusal)
+        expect(yield* call('set_status', { ...ill, to: addDays(today, -3) })).toMatchObject(refusal)
+        // One period of a kind at a time: the second is refused, naming the first
+        const overlap = yield* call('set_status', { ...ill, from: today })
+        expect(overlap).toMatchObject(refusal)
+        expect(overlap.message).toContain(`the ill period from ${ill.from} until further notice`)
+        // Another kind may overlap it
+        const trip = { from: today, to: addDays(today, 3), kind: 'travel', note: 'Lyon' }
+        expect((yield* call('set_status', trip)).isError).toBe(false)
+        // The same key again rewrites it: ended yesterday, it is no longer active
+        const ended = { ...ill, to: addDays(today, -1) }
+        expect(yield* call('set_status', ended)).toMatchObject({
+          isError: false,
+          data: { saved: ended, active: [trip], statuses: [trip, ended] },
+        })
+        expect(yield* call('delete_status', { from: ill.from, kind: 'ill' })).toMatchObject({
+          isError: false,
+          data: { deleted: ended, statuses: [trip] },
+        })
+        // Gone: a 404 on /api
+        const missing = yield* request(`/api/status/${ill.from}/ill`, { method: 'DELETE' })
+        expect(missing.status).toBe(404)
+        expect(
+          (yield* request(`/api/status/${trip.from}/travel`, { method: 'DELETE' })).status
+        ).toBe(200)
+        expect((yield* call('status', {})).data).toMatchObject({ statuses: [] })
+      })
+    )
+
+    test.effect('rests the morning, types the day and keeps strength off while ill', () =>
+      Effect.gen(function* () {
+        const today = yield* parisToday
+        const week = addDays(mondayOf(today), 7)
+        const ill = { from: today, to: addDays(week, 6), kind: 'ill', note: 'Angine' }
+        expect((yield* call('set_status', ill)).isError).toBe(false)
+        const morning = yield* call('morning_check', {})
+        expect(morning).toMatchObject({
+          isError: false,
+          data: { day: today, status: ill, decision: { action: 'rest' } },
+        })
+        const { decision } = morning.data as { decision: { why: Array<string> } }
+        expect(decision.why[0]).toMatch(/^malade depuis le .+ : pas d'entraînement$/u)
+        expect(yield* call('nutrition_today', {})).toMatchObject({
+          isError: false,
+          data: { period: ill },
+        })
+        expect(yield* call('nutrition_today', { day: addDays(week, 7) })).toMatchObject({
+          isError: false,
+          data: { period: null },
+        })
+        // No strength session on a day the illness covers
+        const scheduled = yield* call('schedule_strength', { week, dry_run: true })
+        expect(scheduled.isError).toBe(false)
+        const { sessions, rejected } = scheduled.data as {
+          sessions: Array<unknown>
+          rejected: Array<{ day: string; why: string }>
+        }
+        expect(sessions).toStrictEqual([])
+        if (phaseOn(DEFAULT_PROGRAM.phases, week) !== null) {
+          expect(rejected).toContainEqual({ day: week, why: 'malade ce jour-là' })
+        }
+        yield* call('delete_status', { from: ill.from, kind: 'ill' })
+      })
     )
   })
 
