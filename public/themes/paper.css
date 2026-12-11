@@ -527,6 +527,10 @@ ul {
 .chart {
   position: relative;
 }
+/* A chart under a card's facts: their notes do not run into its legend */
+.facts + .chart {
+  margin-top: 22px;
+}
 .chart svg {
   display: block;
   width: 100%;
