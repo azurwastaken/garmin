@@ -27,8 +27,9 @@ import { DEFAULT_PLAN, PLAN_PATH } from '../nutrition/plan.ts'
 import { Settings } from '../settings.ts'
 import { DEFAULT_PROGRAM, phaseOn, PROGRAM_PATH } from '../strength/program.ts'
 
+import { GUIDE_TOPICS } from './guide.ts'
 import * as Mcp from './mcp.ts'
-import { syncAnswer, tools } from './public.ts'
+import { INSTRUCTIONS, syncAnswer, tools } from './public.ts'
 import * as Rest from './rest.ts'
 
 // Every optional part of the app on, but while a test turns some off (see `withFeatures`)
@@ -61,7 +62,10 @@ class Server extends Context.Service<Server, (request: Request) => Promise<Respo
       const server = yield* Effect.acquireRelease(
         Effect.sync(() =>
           HttpRouter.toWebHandler(
-            Layer.mergeAll(Mcp.layer(tools), Rest.layer(tools)).pipe(Layer.provide(services)),
+            Layer.mergeAll(
+              Mcp.layer(tools, { instructions: INSTRUCTIONS }),
+              Rest.layer(tools)
+            ).pipe(Layer.provide(services)),
             { disableLogger: true }
           )
         ),
@@ -172,6 +176,11 @@ const listed = Effect.map(
   (answer) => answer.result as { tools: Array<ListedTool> }
 )
 
+// The data model's first line (guide data_model): what each write does
+const firstLine = Effect.map(call('guide', { topic: 'data_model' }), (answer) =>
+  Arr.headNonEmpty(Str.split((answer.data as { text: string }).text, '\n'))
+)
+
 // The app with only these optional parts on, for the time of `use`
 const withFeatures = <A, E, R>(on: ReadonlyArray<Feature>, use: Effect.Effect<A, E, R>) =>
   Effect.acquireUseRelease(
@@ -211,6 +220,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'find_exercises',
           'get_activity',
           'get_race',
+          'guide',
           'journal',
           'list_activities',
           'list_courses',
@@ -371,13 +381,8 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(
           Arr.filter(listedTools, (tool) => !Str.includes(readme, `\`${tool.name}\``))
         ).toStrictEqual([])
-        // DATA_MODEL's first line, after the schema tool's own sentence: what each write does
-        const writes = pipe(
-          Arr.findFirst(listedTools, (tool) => tool.name === 'schema'),
-          Option.flatMap((tool) => Arr.get(Str.split(tool.description, '\n\n'), 1)),
-          Option.map((model) => Arr.headNonEmpty(Str.split(model, '\n'))),
-          Option.getOrElse(() => '')
-        )
+        // The data model's first line (guide data_model): what each write does
+        const writes = yield* firstLine
         const written = Arr.filter(
           listedTools,
           (tool) => tool.annotations['readOnlyHint'] === false
@@ -392,6 +397,58 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             )
         )
         expect(Arr.map(unwritten, (tool) => tool.name)).toStrictEqual([])
+      })
+    )
+
+    test.effect('keeps every description short, the long texts in guide, once each', () =>
+      Effect.gen(function* () {
+        const { tools: listedTools } = yield* listed
+        const long = Arr.flatMap(listedTools, (tool) =>
+          tool.description.length > 600 ? [`${tool.name} (${tool.description.length})`] : []
+        )
+        expect(long).toStrictEqual([])
+        // Every topic answers its own text; an unknown one is refused
+        const texts: Record<string, string> = {}
+        for (const topic of GUIDE_TOPICS) {
+          const answer = yield* call('guide', { topic })
+          expect(answer).toMatchObject({ isError: false, data: { topic } })
+          texts[topic] = (answer.data as { text: string }).text
+        }
+        expect(texts['data_model']).toMatch(/^Data: the user's Garmin history/u)
+        expect(texts['data_model']).toContain('SQLite tips:')
+        expect(texts['nutrition']).toContain('The nutrition plan (data/nutrition/plan.json')
+        expect(texts['strength']).toContain('The strength programme (data/strength/program.json')
+        expect(texts['races']).toContain("Strava's 2017 GAP curve")
+        expect(texts['caffeine']).toContain("EFSA 2015's mean adult half-life")
+        expect(texts['supplements']).toContain('checked against their adult upper limit (EFSA)')
+        expect(texts['pains']).toContain('vive = sharp')
+        expect(texts['sync']).toContain('the next hourly run')
+        expect(yield* call('guide', { topic: 'everything' })).toMatchObject(refusal)
+        // The models ship once, in guide, never in a description
+        const shipped = Arr.join(
+          Arr.map(listedTools, (tool) => tool.description),
+          '\n'
+        )
+        expect(shipped).not.toContain('Tables and views:')
+        expect(shipped).not.toContain("Strava's 2017 GAP curve")
+        expect(shipped).not.toContain('every 3 hours')
+      })
+    )
+
+    test.effect('tells every client who it serves and the house rules', () =>
+      Effect.gen(function* () {
+        const { result } = yield* mcp('server/discover')
+        expect(result?.['instructions']).toBe(INSTRUCTIONS)
+        expect(INSTRUCTIONS).toMatch(/French/u)
+        expect(INSTRUCTIONS).toMatch(/Europe\/Paris/u)
+        // It names tools that exist
+        const names = new Set(Arr.map(tools, (tool) => tool.spec.name))
+        const named = Arr.filter(
+          Array.from(Str.matchAll(INSTRUCTIONS, /\b[a-z]+(?:_[a-z]+)+\b/gu), (match) => match[0]),
+          (word) => word !== 'dry_run'
+        )
+        expect(named.length).toBeGreaterThan(0)
+        expect(Arr.filter(named, (word) => !names.has(word))).toStrictEqual([])
       })
     )
 
@@ -1195,6 +1252,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
       'delete_workout',
       'find_exercises',
       'get_activity',
+      'guide',
       'list_activities',
       'list_workouts',
       'move_workout',
@@ -1238,6 +1296,64 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         )
         // Back on: listed and called again
         expect(yield* names).toHaveLength(tools.length)
+        expect((yield* call('caffeine_today', {})).isError).toBe(false)
+      })
+    )
+
+    test.effect("lists and answers the guide's topics of the parts on, and only theirs", () =>
+      Effect.gen(function* () {
+        const guideDescription = Effect.map(listed, (answer) =>
+          Arr.findFirst(answer.tools, (tool) => tool.name === 'guide')
+        )
+        yield* withFeatures(
+          ['caffeine'],
+          Effect.gen(function* () {
+            const description = Option.getOrThrow(yield* guideDescription).description
+            expect(description).toContain('caffeine')
+            expect(description).not.toContain('sleep')
+            expect((yield* call('guide', { topic: 'caffeine' })).isError).toBe(false)
+            expect(yield* call('guide', { topic: 'sleep' })).toMatchObject(refusal)
+            expect(yield* call('guide', { topic: 'pains' })).toMatchObject(refusal)
+            // The data model names the writes that are on, and none that is off
+            const writes = yield* firstLine
+            expect(writes).toContain('log_caffeine')
+            expect(writes).toContain('move_workout')
+            expect(writes).not.toContain('log_note')
+            expect(writes).not.toContain('schedule_strength')
+            const { text } = (yield* call('guide', { topic: 'data_model' })).data as {
+              text: string
+            }
+            expect(text).toContain('- caffeine:')
+            expect(text).not.toContain('- journal:')
+            expect(text).not.toContain('strength_history')
+            // On /api too
+            expect((yield* request('/api/guide/caffeine')).status).toBe(200)
+            expect((yield* request('/api/guide/sleep')).status).toBe(400)
+          })
+        )
+        // The body map without the journal: the pains' codes and body_history, no journal tool
+        yield* withFeatures(
+          ['body'],
+          Effect.gen(function* () {
+            const { text } = (yield* call('guide', { topic: 'pains' })).data as { text: string }
+            expect(text).toContain('vive = sharp')
+            expect(text).toContain('body_history:')
+            expect(text).not.toContain('log_note')
+            const model = (yield* call('guide', { topic: 'data_model' })).data as { text: string }
+            expect(model.text).toContain("- journal: the user's notes: time")
+          })
+        )
+        // Every part off: the core's topics alone
+        yield* withFeatures(
+          [],
+          Effect.gen(function* () {
+            const description = Option.getOrThrow(yield* guideDescription).description
+            expect(description).toContain('data_model')
+            expect(description).toContain('workouts, sync')
+            expect(description).not.toContain('caffeine')
+            expect(yield* call('guide', { topic: 'caffeine' })).toMatchObject(refusal)
+          })
+        )
         expect((yield* call('caffeine_today', {})).isError).toBe(false)
       })
     )

@@ -113,6 +113,9 @@ layer(TestLayer, { excludeTestServices: true })('Ingest', (test) => {
 
       const tools = yield* Tools
       const activity = yield* tools.getActivity({ id: 101 })
+      // The route's polyline only when asked: it is long
+      expect(activity).not.toHaveProperty('polyline')
+      expect(yield* tools.getActivity({ id: 101, polyline: true })).toHaveProperty('polyline')
       expect(activity).toMatchObject({ name: 'Renamed', decoupling_pct: expect.any(Number) })
       const readiness = yield* tools.dailyReadiness({ day: '2026-10-31', days: 1 })
       expect(readiness).toMatchObject({
