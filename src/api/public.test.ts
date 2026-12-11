@@ -21,13 +21,14 @@ import { Services } from '../app.ts'
 import { addDays, mondayOf, parisToday } from '../days.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
+import { GarminSession } from '../garmin/session.ts'
 import { Ingest } from '../ingest.ts'
 import { DEFAULT_PLAN, PLAN_PATH } from '../nutrition/plan.ts'
 import { Settings } from '../settings.ts'
 import { DEFAULT_PROGRAM, phaseOn, PROGRAM_PATH } from '../strength/program.ts'
 
 import * as Mcp from './mcp.ts'
-import { tools } from './public.ts'
+import { syncAnswer, tools } from './public.ts'
 import * as Rest from './rest.ts'
 
 // Every optional part of the app on, but while a test turns some off (see `withFeatures`)
@@ -231,6 +232,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'strength_history',
           'strength_program',
           'supplements',
+          'sync_now',
           'sync_status',
           'unschedule_workout',
           'weekly_load',
@@ -259,6 +261,13 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           openWorldHint: true,
         })
         expect(hintsOf('sql')).toMatchObject({ readOnlyHint: true, destructiveHint: false })
+        expect(hintsOf('sync_now')).toMatchObject({
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: true,
+        })
+        expect(Rec.keys(inputOf('sync_now').properties ?? {})).toStrictEqual(['timeout_s'])
         expect(inputOf('add_race').required).toStrictEqual(['name', 'date'])
         expect(hintsOf('add_race')).toMatchObject({
           readOnlyHint: false,
@@ -408,6 +417,99 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
       })
     )
+  })
+
+  describe('the sync tools', () => {
+    const RELOGIN = /the user must log in again at \/garmin on the web app/u
+
+    test.effect('says to log in at /garmin without a session, waiting for nothing', () =>
+      Effect.gen(function* () {
+        const { isError, data } = yield* call('sync_now', {})
+        expect(isError).toBe(false)
+        expect(data).toMatchObject({
+          sync: {
+            result: 'logged_out',
+            joined: false,
+            outcome: null,
+            message: expect.stringMatching(RELOGIN),
+          },
+          garmin_session: { logged_in: false },
+          last_runs: [],
+        })
+        expect((data as { sync: { waited_s: number } }).sync.waited_s).toBeLessThan(5)
+      })
+    )
+
+    test.effect('wakes the loop and says when its run did not end in time', () =>
+      Effect.gen(function* () {
+        const session = yield* GarminSession
+        yield* session.save(
+          { di_token: 'token', di_refresh_token: 'refresh', di_client_id: 'client' },
+          { display_name: 'runner-1', full_name: 'Test Runner' }
+        )
+        // The test's services run no loop: nothing picks the wake up
+        const { isError, data } = yield* call('sync_now', { timeout_s: 1 })
+        yield* session.clear
+        expect(isError).toBe(false)
+        expect(data).toMatchObject({
+          sync: {
+            result: 'timed_out',
+            joined: false,
+            outcome: null,
+            message: 'No Garmin sync started within 1 s. Check sync_status later.',
+          },
+          garmin_session: { logged_in: true, account: { full_name: 'Test Runner' } },
+          last_runs: [],
+        })
+        expect((data as { sync: { waited_s: number } }).sync.waited_s).toBeGreaterThanOrEqual(1)
+        expect(yield* call('sync_now', { timeout_s: 0 })).toMatchObject(refusal)
+      })
+    )
+
+    test('says what the run came to: done, refused, failed, or joined', () => {
+      const outcome = {
+        ok: true,
+        logged_out: false,
+        account: 'Test Runner',
+        since: '2026-12-01',
+        files_written: 4,
+        warnings: [],
+        error: null,
+      }
+      expect(syncAnswer({ _tag: 'Finished', joined: false, outcome }, 12.3)).toStrictEqual({
+        result: 'completed',
+        joined: false,
+        waited_s: 12.3,
+        outcome,
+        message: 'Garmin sync done: 4 file(s) written and ingested, 0 warning(s).',
+      })
+      const refused = { ...outcome, ok: false, logged_out: true, files_written: 0, error: 'x' }
+      expect(syncAnswer({ _tag: 'Finished', joined: false, outcome: refused }, 2)).toMatchObject({
+        result: 'logged_out',
+        outcome: refused,
+        message: expect.stringMatching(RELOGIN),
+      })
+      expect(syncAnswer({ _tag: 'LoggedOut', reason: 'refused' }, 0)).toMatchObject({
+        result: 'logged_out',
+        message: expect.stringMatching(/^Garmin refused the session/u),
+      })
+      expect(
+        syncAnswer(
+          { _tag: 'Finished', joined: true, outcome: { ...outcome, ok: false, error: 'HTTP 429' } },
+          30
+        )
+      ).toMatchObject({
+        result: 'completed',
+        joined: true,
+        message: expect.stringMatching(
+          /^The Garmin sync failed: HTTP 429\. A sync was already running/u
+        ),
+      })
+      expect(syncAnswer({ _tag: 'TimedOut', joined: true, running: true }, 120)).toMatchObject({
+        result: 'timed_out',
+        message: expect.stringMatching(/^The Garmin sync is still running after 120 s/u),
+      })
+    })
   })
 
   describe('the race tools', () => {
@@ -993,6 +1095,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
       'schedule_workout',
       'schema',
       'sql',
+      'sync_now',
       'sync_status',
       'unschedule_workout',
       'weekly_load',

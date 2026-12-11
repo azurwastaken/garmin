@@ -1,4 +1,14 @@
-import { Effect, Option, Schema, pipe, Array as Arr, Number as Num, Record as Rec } from 'effect'
+import {
+  Clock,
+  Duration,
+  Effect,
+  Option,
+  Schema,
+  pipe,
+  Array as Arr,
+  Number as Num,
+  Record as Rec,
+} from 'effect'
 
 import { Caffeine } from '../caffeine/caffeine.ts'
 import {
@@ -27,6 +37,8 @@ import { clock } from '../format.ts'
 import { COURSE_ACTIVITIES } from '../garmin/course-builder.ts'
 import { GarminCourses } from '../garmin/courses.ts'
 import { GarminLogin } from '../garmin/login.ts'
+import { GarminSync } from '../garmin/sync.ts'
+import type { SyncOutcome, SyncWait } from '../garmin/sync.ts'
 import { buildWorkout, findExercises, WorkoutSchema } from '../garmin/workout-builder.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
 import { Journal } from '../journal/log.ts'
@@ -44,7 +56,7 @@ import { Stats } from '../stats.ts'
 import { StrengthProgramJson } from '../strength/program.ts'
 import { proposalOf, Strength, StrengthError } from '../strength/strength.ts'
 import { Tools } from '../tools.ts'
-import { withingsStatus } from '../withings/sync.ts'
+import { withingsStatus, WithingsSync } from '../withings/sync.ts'
 
 import { SLEEP_PERIODS } from './periods.ts'
 import { BadRequest, Day, NotFound, tool } from './tool.ts'
@@ -55,7 +67,7 @@ import { bodyHistoryOf } from './views.ts'
 // operation (under /api). A tool of an optional part of the app (see features.ts) carries its
 // `feature`: neither listed nor callable while that part is off.
 
-const DATA_MODEL = `Data: the user's Garmin history (watch, scale): every activity from its FIT file (laps, per-second samples) and Garmin Connect's summary, plus daily wellness (sleep, HRV, resting HR, body battery, readiness), weigh-ins and the Garmin calendar's planned workouts. Synced from Garmin Connect every hour (sync_status tells when). The SQL is read-only; the workout tools (create_workout, schedule_workout, unschedule_workout, delete_workout) write to the Garmin calendar and refresh planned_workouts right after; create_course puts a private course (a route to follow) from a GPX of data/ on Garmin Connect and sends it to the watch, delete_course removes one; log_note adds a note to the user's journal; log_caffeine logs a drink with caffeine and delete_caffeine removes one logged by mistake; log_meal logs when the user ate and delete_meal removes a meal logged by mistake; body_history reads the pains pinned on the web app's 3D body map; add_race and plan_race write the user's target races and their plans; set_nutrition_plan writes the nutrition plan agreed with the user; set_supplements writes the supplements the user takes; set_strength_program writes the strength programme, schedule_strength places a week's strength sessions and pushes them to the Garmin calendar; sleep_insights analyses the nights (bedtime and duration against recovery, the window they point to, tonight's advice).
+const DATA_MODEL = `Data: the user's Garmin history (watch, scale): every activity from its FIT file (laps, per-second samples) and Garmin Connect's summary, plus daily wellness (sleep, HRV, resting HR, body battery, readiness), weigh-ins and the Garmin calendar's planned workouts. Synced from Garmin Connect every hour (sync_status tells when; sync_now syncs at once and waits for it). The SQL is read-only; the workout tools (create_workout, schedule_workout, unschedule_workout, delete_workout) write to the Garmin calendar and refresh planned_workouts right after; create_course puts a private course (a route to follow) from a GPX of data/ on Garmin Connect and sends it to the watch, delete_course removes one; log_note adds a note to the user's journal; log_caffeine logs a drink with caffeine and delete_caffeine removes one logged by mistake; log_meal logs when the user ate and delete_meal removes a meal logged by mistake; body_history reads the pains pinned on the web app's 3D body map; add_race and plan_race write the user's target races and their plans; set_nutrition_plan writes the nutrition plan agreed with the user; set_supplements writes the supplements the user takes; set_strength_program writes the strength programme, schedule_strength places a week's strength sessions and pushes them to the Garmin calendar; sleep_insights analyses the nights (bedtime and duration against recovery, the window they point to, tonight's advice).
 Conventions: timestamps ISO 8601 UTC text, start_local local wall time, day YYYY-MM-DD (local). Metres, seconds, m/s, bpm, kg. Cadence is steps/min on foot, rpm on a bike.
 Tables and views:
 - activities: one row per Garmin Connect activity (id = its activity id). sport (Connect's type: running, trail_running, cycling, lap_swimming, hiking, strength_training…), name, start_time, start_local, day, elapsed_s, moving_s, distance_m, ascent_m, descent_m, avg_hr, max_hr, avg_speed, max_speed, avg_cadence, max_cadence, avg_power, max_power, norm_power, calories, training_load (Garmin's EPOC load), aerobic_te / anaerobic_te (training effect 0-5), te_label (TEMPO, BASE…), vo2max, rpe (0-10) and feel (0-100) entered after it, hr_z1_s…hr_z5_s (seconds in the watch's HR zones), hr_zone_bounds (JSON: the zones' top bounds [z0, z1…z5]), workout_name (the structured workout run, as in planned_workouts.name), gear, device, start_lat/start_lon, polyline (Google encoded, precision 5).
@@ -276,24 +288,113 @@ const plannedWorkouts = tool(
   }
 )
 
+// sync_status's answer, sync_now's too
+const syncStatusOf = Effect.gen(function* () {
+  const status = yield* Tools.use((tools) => tools.syncStatus)
+  const session = yield* GarminLogin.use((login) => login.status)
+  return { garmin_session: session, withings: yield* withingsStatus, ...status }
+})
+
 const syncStatus = tool(
   {
     name: 'sync_status',
     title: 'Sync status',
     description:
-      "Whether the data is fresh: the Garmin session (logged in, as whom, until when its token runs before a refresh), the sync's last runs (when, files written, warnings, error; logged_out: Garmin refused the session, the user must log in again at /garmin on the web app), when it last succeeded, the latest activity, night and weigh-in stored, the files that could not be read; withings: the Withings scale's connection (configured, user_id, saved_at) and its last sync since the app started (last: Synced, LoggedOut: the user must connect Withings again at /garmin, Failed). Check it when data looks missing or stale.",
+      "Whether the data is fresh: the Garmin session (logged in, as whom, until when its token runs before a refresh), the sync's last runs (when, files written, warnings, error; logged_out: Garmin refused the session, the user must log in again at /garmin on the web app), when it last succeeded, the latest activity, night and weigh-in stored, the files that could not be read; withings: the Withings scale's connection (configured, user_id, saved_at) and its last sync since the app started (last: Synced, LoggedOut: the user must connect Withings again at /garmin, Failed). Check it when data looks missing or stale; sync_now syncs at once.",
     method: 'GET',
     path: '/sync-status',
     tags: ['sync'],
     readOnly: true,
     openWorld: false,
   },
+  { handler: () => syncStatusOf }
+)
+
+const RELOGIN =
+  'Garmin refused the session: the user must log in again at /garmin on the web app. No Garmin sync runs until then.'
+
+// What a Garmin run came to, in a sentence
+const ranTo = (outcome: SyncOutcome) => {
+  if (outcome.logged_out) {
+    return RELOGIN
+  }
+  return outcome.ok
+    ? `Garmin sync done: ${outcome.files_written} file(s) written and ingested, ${outcome.warnings.length} warning(s).`
+    : `The Garmin sync failed: ${outcome.error ?? 'see the logs'}.`
+}
+
+// What syncNow waited for, as sync_now answers it: the next step in `message`
+export const syncAnswer = (wait: SyncWait, waited_s: number) => {
+  if (wait._tag === 'LoggedOut') {
+    return {
+      result: 'logged_out' as const,
+      joined: false,
+      waited_s,
+      outcome: null,
+      message:
+        wait.reason === 'refused'
+          ? RELOGIN
+          : 'No Garmin session: the user must log in again at /garmin on the web app. Nothing was synced from Garmin.',
+    }
+  }
+  const joined = wait.joined
+    ? ' A sync was already running: it was waited for and none started after it. It may have listed the activities before the latest upload: call sync_now again if one is missing.'
+    : ''
+  if (wait._tag === 'TimedOut') {
+    const said = wait.running
+      ? `The Garmin sync is still running after ${waited_s} s; it goes on in the background and its data lands when it ends.`
+      : `No Garmin sync started within ${waited_s} s.`
+    return {
+      result: 'timed_out' as const,
+      joined: wait.joined,
+      waited_s,
+      outcome: null,
+      message: `${said} Check sync_status later.${joined}`,
+    }
+  }
+  const { outcome } = wait
+  return {
+    result: outcome.logged_out ? ('logged_out' as const) : ('completed' as const),
+    joined: wait.joined,
+    waited_s,
+    outcome,
+    message: `${ranTo(outcome)}${joined}`,
+  }
+}
+
+const SYNC_NOW_TIMEOUT_S = 120
+const SYNC_NOW_MAX_S = 300
+
+const syncNow = tool(
   {
-    handler: () =>
+    name: 'sync_now',
+    title: 'Sync now',
+    description: `Sync Garmin Connect and the Withings scale now rather than at the next hourly run, e.g. to read a run the user just synced from the watch to Garmin Connect. It wakes the server's own sync loops (as the web app's « Synchroniser maintenant » button on /garmin does), then waits for the Garmin sync to end, at most timeout_s (default ${SYNC_NOW_TIMEOUT_S}). A sync already running is waited for and none is started after it. Returns sync_status's answer plus sync: result (completed: the run ended, see outcome; timed_out: not ended in time, it goes on in the background, check sync_status later; logged_out: no Garmin session, or one Garmin refused, the user must log in again at /garmin on the web app), joined (a sync was already running), waited_s, outcome (ok, logged_out, account, since, files_written, warnings, error) and message, the next step in a sentence. The Withings sync is not waited for: withings.last says when it last ran.`,
+    method: 'POST',
+    path: '/sync',
+    tags: ['sync'],
+    readOnly: false,
+    idempotent: true,
+    openWorld: true,
+  },
+  {
+    input: Schema.Struct({
+      timeout_s: opt(
+        Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: SYNC_NOW_MAX_S })).annotate({
+          description: `Seconds to wait for the Garmin sync, default ${SYNC_NOW_TIMEOUT_S}, at most ${SYNC_NOW_MAX_S}`,
+        })
+      ),
+    }),
+    handler: (input) =>
       Effect.gen(function* () {
-        const status = yield* Tools.use((tools) => tools.syncStatus)
-        const session = yield* GarminLogin.use((login) => login.status)
-        return { garmin_session: session, withings: yield* withingsStatus, ...status }
+        // Withings first, not waited for: a few seconds, over by the time Garmin's ends
+        yield* WithingsSync.use((sync) => sync.trigger)
+        const started = yield* Clock.currentTimeMillis
+        const wait = yield* GarminSync.use((sync) =>
+          sync.syncNow(Duration.seconds(input.timeout_s ?? SYNC_NOW_TIMEOUT_S))
+        )
+        const waited = Math.round(((yield* Clock.currentTimeMillis) - started) / 100) / 10
+        return { sync: syncAnswer(wait, waited), ...(yield* syncStatusOf) }
       }),
   }
 )
@@ -1164,6 +1265,7 @@ const all = [
   weeklyLoad,
   plannedWorkouts,
   syncStatus,
+  syncNow,
   schema,
   sql,
   logNote,
