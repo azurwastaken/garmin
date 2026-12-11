@@ -143,7 +143,7 @@ const Passings = <M>(h: Html.H<M>, prediction: Prediction) =>
     .children(
       h.h2.class('hud-title').children('Ravitos et barrières'),
       prediction.passings.length === 0
-        ? h.p.class('note').children('Aucun pour l’instant (Claude peut les ajouter : add_race).')
+        ? h.p.class('note').children('Aucun pour l’instant : demande à Claude de les ajouter.')
         : h.div
             .class('table-wrap')
             .children(
@@ -264,7 +264,7 @@ const RacePageNoDeps = Html.component({
         h.p
           .class('hud-kicker')
           .children(`Objectif · ${longDay(view.date)} ${Str.slice(view.date, 0, 4)}`),
-        h.h1(view.name),
+        h.h1.class('as-is').children(view.name),
         h.section
           .class('hud-panel', 'hud-facts')
           .children(

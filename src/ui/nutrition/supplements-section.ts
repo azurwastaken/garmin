@@ -90,7 +90,7 @@ export const SupplementsSection = <M>(h: Html.H<M>, day: SupplementDay) => {
           .children(
             h.p
               .class('note')
-              .children('Aucun complément enregistré : le coach les ajoute avec set_supplements.')
+              .children('Aucun complément enregistré : demande à Claude d’en ajouter un.')
           )
       : h.div.class('grid cols-2').children(
           h.div.class('card').children(

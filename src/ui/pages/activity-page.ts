@@ -374,7 +374,7 @@ const ActivityPageNoDeps = Html.component({
         h.p
           .class('note')
           .children(h.a.attr('href', AppRoute.Activities.href()).children('← Séances')),
-        h.h1(a.name ?? sport(a.sport)),
+        h.h1.class('as-is').children(a.name ?? sport(a.sport)),
         h.p
           .class('sub')
           .children(

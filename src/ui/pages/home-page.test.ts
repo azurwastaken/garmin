@@ -303,7 +303,10 @@ describe('HomePage', () => {
       yield* play
         .expect(Locator.inside(Locator.className('home-morning'), Locator.className('tile')))
         .toHaveCount(4)
-      yield* play.expect(text('body battery 88')).toExist()
+      yield* play.expect(text('Body Battery 88')).toExist()
+      // Garmin's codes in words
+      yield* play.expect(text('statut équilibré')).toExist()
+      yield* play.expect(text('Disponibilité')).toExist()
 
       // Today: the plan with the strength session's player, the energy, the caffeine
       yield* play.expect(heading("Aujourd'hui")).toExist()
@@ -434,8 +437,8 @@ describe('HomePage', () => {
 
       yield* play.expect(text('mardi 10 mars ·')).toHaveText('mardi 10 mars · tout le sommeil →')
       yield* play.expect(text('HRV de la nuit')).toExist()
-      yield* play.expect(text('body battery au réveil 88')).toExist()
-      yield* play.expect(text('Training readiness')).toExist()
+      yield* play.expect(text('Body Battery au réveil 88')).toExist()
+      yield* play.expect(text('Disponibilité')).toExist()
 
       // The latest activities in a table, a row an activity
       yield* play.expect(link('toutes les séances →')).toHaveAttribute('href', '/activities')

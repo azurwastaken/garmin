@@ -255,6 +255,10 @@ h2 {
   color: var(--ink);
   margin: 0 0 4px;
 }
+/* A title that is data (a run's, a race's, a session's name): its own case, never lowercased */
+.as-is {
+  text-transform: none;
+}
 /* A card's title: a small label behind a square, its case kept (it carries units: "HRV (ms)") */
 .card h2 {
   display: flex;
@@ -477,6 +481,31 @@ ol.steps {
 }
 ol.steps li {
   margin-bottom: 6px;
+}
+/* Setup steps, folded under their name (/garmin, /access, /body): the summary reads as the card's
+   title */
+details.card {
+  margin-top: 64px;
+}
+.install > summary {
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.install[open] > summary {
+  margin-bottom: 10px;
+}
+/* A code only the watch or Garmin needs (an exercise's catalog key), behind a "?" */
+abbr.code-hint {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  font-size: 11.5px;
+  color: var(--muted);
+  text-decoration: none;
+  border: 1px solid var(--line);
+  cursor: help;
 }
 code {
   font-family: var(--mono);

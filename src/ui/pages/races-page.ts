@@ -104,11 +104,7 @@ const RacesPageNoDeps = Html.component({
       h.p
         .class('sub')
         .children(
-          'Le parcours (GPX), ses segments, la prévision d’après tes sorties, et le plan à discuter avec Claude (outils MCP ',
-          h.code('get_race'),
-          ', ',
-          h.code('plan_race'),
-          ').'
+          'Le parcours (GPX), ses segments, la prévision d’après tes sorties, et le plan à discuter avec Claude.'
         ),
       h.section.class('hud-panel').children(
         h.h2.class('hud-title').children('Tous les objectifs'),
@@ -153,9 +149,7 @@ const RacesPageNoDeps = Html.component({
         h.p
           .class('note', 'muted')
           .children(
-            'Les ravitaillements et les barrières horaires s’ajoutent avec Claude (',
-            h.code('add_race'),
-            ' avec le slug de la course).'
+            'Les ravitaillements et les barrières horaires : demande à Claude de les ajouter.'
           )
       )
     )

@@ -535,6 +535,37 @@ ol.steps {
 ol.steps li {
   margin-bottom: 6px;
 }
+/* Setup steps, folded under their name (/garmin, /access, /body): the summary reads as the card's
+   title */
+details.card {
+  margin-top: 26px;
+}
+.install > summary {
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.install[open] > summary {
+  margin-bottom: 10px;
+}
+/* A code only the watch or Garmin needs (an exercise's catalog key), behind a "?" */
+abbr.code-hint {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+  color: var(--muted);
+  text-decoration: none;
+  border: 1px solid var(--field);
+  border-radius: 50%;
+  cursor: help;
+}
+/* A title that is data (a run's, a race's, a session's name): its own case. Classic lowercases
+   no title; the class is paper's */
+.as-is {
+  text-transform: none;
+}
 code {
   font-size: 12px;
   background: var(--page);
