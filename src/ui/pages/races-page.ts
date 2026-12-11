@@ -16,14 +16,16 @@ const ERRORS: Record<string, string> = {
   size: 'Fichier trop gros : 20 Mo au plus.',
   fields: 'Il faut un nom (avec au moins une lettre ou un chiffre), une date et un fichier GPX.',
   gpx: 'Ce fichier n’est pas un GPX lisible.',
-  exists: 'Une course de ce nom cette année existe déjà.',
-  file: 'La course n’a pas pu être enregistrée sur le disque.',
+  exists: 'Un objectif de ce nom existe déjà cette année.',
+  file: 'L’objectif n’a pas pu être enregistré sur le disque.',
   terrain: 'Le GPX n’a pas d’altitudes et les tuiles d’élévation n’ont pas répondu : réessaie.',
 }
 
 const Races = <M>(h: Html.H<M>, races: RacesView) =>
   races.length === 0
-    ? h.p.class('note').children('Pas encore de course : dépose un GPX ci-dessous.')
+    ? h.p
+        .class('note')
+        .children('Pas encore d’objectif : ajoute une course avec son GPX ci-dessous.')
     : h.div
         .class('table-wrap')
         .children(
@@ -32,7 +34,7 @@ const Races = <M>(h: Html.H<M>, races: RacesView) =>
             .children(
               h.thead(
                 h.tr(
-                  h.th('Course'),
+                  h.th('Objectif'),
                   h.th('Date'),
                   h.th.class('num').children('Distance'),
                   h.th.class('num').children('D+ / D−'),
@@ -93,11 +95,11 @@ const RacesPageNoDeps = Html.component({
 }).make({
   init: () => ({}),
   update: ($) => $.model,
-  head: () => [Head.title('Préparateur de course')],
+  head: () => [Head.title('Objectifs')],
   view: (h) => {
     const { error, detail } = h.props.route.search
     return h.main.class('hud').children(
-      h.p.class('hud-kicker').children('Préparateur de course'),
+      h.p.class('hud-kicker').children('Préparation'),
       h.h1('Objectifs'),
       h.p
         .class('sub')
@@ -109,15 +111,15 @@ const RacesPageNoDeps = Html.component({
           ').'
         ),
       h.section.class('hud-panel').children(
-        h.h2.class('hud-title').children('Courses'),
+        h.h2.class('hud-title').children('Tous les objectifs'),
         AsyncResult.match(h.queries.races, {
           onInitial: () => h.p.class('muted').children('Chargement…'),
-          onFailure: () => h.p.attr('role', 'alert').children('Les courses ne se chargent pas.'),
+          onFailure: () => h.p.attr('role', 'alert').children('Les objectifs ne se chargent pas.'),
           onSuccess: ({ value }) => Races(h, value),
         })
       ),
       h.section.class('hud-panel').children(
-        h.h2.class('hud-title').children('Nouvelle course'),
+        h.h2.class('hud-title').children('Nouvel objectif'),
         h.form
           .class('stack')
           .attrs({ method: 'post', action: '/races', enctype: 'multipart/form-data' })

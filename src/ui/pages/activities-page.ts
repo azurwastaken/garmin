@@ -8,7 +8,8 @@ import { dayLabel, duration, fmt, localTime, pace, sport } from '../../format.ts
 import { GetActivities } from '../queries/get-activities.ts'
 import { AppRoute } from '../routes.ts'
 
-// Every activity, any sport, newest first, by year; one sport at a time when the URL asks
+// Séances, Entraînement's list: every session, any sport, newest first, by year; one sport at a
+// time when the URL asks. The only list of them (Sorties has the running trends, home the last ones)
 
 type Activity = ActivitiesView['activities'][number]
 
@@ -71,7 +72,7 @@ const YearCard = <M>(h: Html.H<M>, year: string, ofYear: ReadonlyArray<Activity>
       h.h2(year),
       h.p
         .class('sub')
-        .children(`${fmt(ofYear.length)} activités · ${fmt(km)} km · ${fmt(seconds / 3600)} h`),
+        .children(`${fmt(ofYear.length)} séances · ${fmt(km)} km · ${fmt(seconds / 3600)} h`),
       h.div
         .class('table-wrap')
         .children(
@@ -109,14 +110,14 @@ const ActivitiesPageNoDeps = Html.component({
 }).make({
   init: () => ({}),
   update: ($) => $.model,
-  head: () => [Head.title('Activités')],
+  head: () => [Head.title('Séances')],
   view: (h) => {
     const chosen = h.props.route.search.sport
     return h.main(
-      h.h1('Activités'),
+      h.h1('Séances'),
       AsyncResult.match(h.queries.activities, {
         onInitial: () => [h.p.class('muted').children('Chargement…')],
-        onFailure: () => [h.p.attr('role', 'alert').children('Les activités ne se chargent pas.')],
+        onFailure: () => [h.p.attr('role', 'alert').children('Les séances ne se chargent pas.')],
         onSuccess: ({ value: { activities, sports } }) => {
           const total = Arr.reduce(sports, 0, (sum, row) => sum + row.count)
           const years = [
@@ -127,7 +128,7 @@ const ActivitiesPageNoDeps = Html.component({
             h.p
               .class('sub')
               .children(
-                `${fmt(activities.length)} ${chosen === undefined ? 'activités' : sport(chosen)}${
+                `${fmt(activities.length)} ${chosen === undefined ? 'séances' : sport(chosen)}${
                   oldest === undefined
                     ? ''
                     : ` depuis le ${dayLabel(oldest.day)} ${Str.slice(oldest.day, 0, 4)}`
@@ -148,7 +149,7 @@ const ActivitiesPageNoDeps = Html.component({
               h.p
                 .class('note', 'muted')
                 .children(
-                  'Aucune activité en base : connecte Garmin sur la page ',
+                  'Aucune séance pour l’instant : connecte Garmin sur la page ',
                   h.a.attr('href', AppRoute.Garmin.href()).children('Connexion Garmin'),
                   '.'
                 ),

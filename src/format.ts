@@ -72,7 +72,7 @@ export const numericDay = written({})
 export const localTime = (local: string) => Str.slice(local, 11, 16)
 
 const SPORTS: Record<string, string> = {
-  running: 'Course',
+  running: 'Course à pied',
   trail_running: 'Trail',
   treadmill_running: 'Tapis',
   track_running: 'Piste',

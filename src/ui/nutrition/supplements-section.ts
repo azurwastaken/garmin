@@ -12,7 +12,7 @@ const MOMENT_LABEL: Record<Moment, string> = {
   lunch: 'Déjeuner',
   dinner: 'Dîner',
   bedtime: 'Coucher',
-  run: 'Avec la course',
+  run: 'Avec la sortie',
 }
 
 const NUTRIENT_LABEL: Record<string, string> = {

@@ -152,7 +152,7 @@ const RacesAhead = <M>(h: Html.H<M>, races: RacesView, today: string) => {
     h.h2('Objectifs'),
     h.p
       .class('sub')
-      .children(h.a.attr('href', AppRoute.Races.href()).children('toutes les courses →')),
+      .children(h.a.attr('href', AppRoute.Races.href()).children('tous les objectifs →')),
     h.ol.class('races-ahead').children(
       Arr.map(ahead, (race) => {
         const days = daysBetween(today, race.date)
@@ -410,7 +410,7 @@ const RecentTable = <M>(h: Html.H<M>, recent: Dashboard['recent']) =>
       h.h2('Dernières activités'),
       h.p
         .class('sub')
-        .children(h.a.attr('href', AppRoute.Runs.href()).children('toutes les courses →')),
+        .children(h.a.attr('href', AppRoute.Activities.href()).children('toutes les séances →')),
       h.div
         .class('table-wrap')
         .children(
@@ -459,7 +459,7 @@ const Recent = <M>(h: Html.H<M>, recent: Dashboard['recent']) =>
     h.h2('Dernières activités'),
     h.p
       .class('sub')
-      .children(h.a.attr('href', AppRoute.Activities.href()).children('toutes les activités →')),
+      .children(h.a.attr('href', AppRoute.Activities.href()).children('toutes les séances →')),
     h.ol.class('recent').children(
       Arr.map(recent, (a) =>
         h.li.key(String(a.id)).children(

@@ -344,7 +344,7 @@ describe('HomePage', () => {
 
       // The races to come, the nearest first; the past and the broken ones left out
       yield* play.expect(heading('Objectifs')).toExist()
-      yield* play.expect(link('toutes les courses →')).toHaveAttribute('href', '/races')
+      yield* play.expect(link('tous les objectifs →')).toHaveAttribute('href', '/races')
       yield* play.expect(Locator.className('race-ahead')).toHaveCount(2)
       yield* play
         .expect(link(/Trail des Crêtes/u))
@@ -379,7 +379,7 @@ describe('HomePage', () => {
       yield* play.expect(HtmlLocator.role('img', { name: /^HRV/u })).toExist()
       yield* play.expect(HtmlLocator.role('img', { name: /^FC au repos/u })).toExist()
       yield* play.expect(HtmlLocator.role('img', { name: /^Sommeil/u })).toExist()
-      yield* play.expect(link('toutes les activités →')).toHaveAttribute('href', '/activities')
+      yield* play.expect(link('toutes les séances →')).toHaveAttribute('href', '/activities')
       yield* play.expect(link(/Sortie des crêtes/u)).toHaveAttribute('href', '/activities/77')
       yield* play
         .expect(link(/Sortie des crêtes/u))
@@ -438,7 +438,7 @@ describe('HomePage', () => {
       yield* play.expect(text('Training readiness')).toExist()
 
       // The latest activities in a table, a row an activity
-      yield* play.expect(link('toutes les courses →')).toHaveAttribute('href', '/runs')
+      yield* play.expect(link('toutes les séances →')).toHaveAttribute('href', '/activities')
       const recent = Locator.className('table-wrap')
       yield* play.expect(Locator.inside(recent, Locator.tag('th'))).toHaveCount(8)
       yield* play
@@ -459,7 +459,7 @@ describe('HomePage', () => {
       yield* play.expect(heading('Ce matin')).toExist()
       yield* play.expect(heading('Dernière nuit')).toBeAbsent()
       yield* play.expect(Locator.className('table-wrap')).toBeAbsent()
-      yield* play.expect(link('toutes les activités →')).toHaveAttribute('href', '/activities')
+      yield* play.expect(link('toutes les séances →')).toHaveAttribute('href', '/activities')
       // The calendar's strength workout is a workout like any other
       yield* play.expect(text('Renfo bas du corps')).toHaveText('Renfo bas du corps · 30 min')
       yield* play.expect(text('Squat bulgare')).toBeAbsent()
