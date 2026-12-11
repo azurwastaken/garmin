@@ -15,6 +15,7 @@ import { addDays, parisToday } from './days.ts'
 import { Database } from './db.ts'
 import type { BodyNote } from './journal/history.ts'
 import { NoteBodyJson } from './journal/note.ts'
+import type { NoteBody } from './journal/note.ts'
 import { clock, mean, present, round } from './numbers.ts'
 
 // The typed MCP tools' answers (see api/public.ts): plain rows, in the units Garmin Connect shows
@@ -23,6 +24,17 @@ type Row = Record<string, unknown>
 
 // A pinned pain, as the journal table keeps it: its JSON text
 const decodeBody = Schema.decodeUnknownOption(Schema.fromJsonString(NoteBodyJson))
+
+// A note of the journal as journal answers it: its pinned pain read, null for a plain note
+export interface JournalEntry {
+  readonly time: string
+  readonly day: string
+  readonly text: string
+  readonly body: NoteBody | null
+}
+
+// journal's kinds: the notes with a pinned pain, the others
+const NOTE_KINDS = { pain: 'AND body IS NOT NULL', text: 'AND body IS NULL' } as const
 
 export interface Split {
   readonly km: number
@@ -195,6 +207,13 @@ export class Tools extends Context.Service<
       readonly to?: string | undefined
     }) => Effect.Effect<ReadonlyArray<Row>, SqlError.SqlError>
     readonly syncStatus: Effect.Effect<Row, SqlError.SqlError>
+    // The journal's notes from `from` to `to`, newest first; pain: those with a pinned pain, text:
+    // the others
+    readonly journal: (options: {
+      readonly from: string
+      readonly to: string
+      readonly kind?: keyof typeof NOTE_KINDS | undefined
+    }) => Effect.Effect<ReadonlyArray<JournalEntry>, SqlError.SqlError>
     // The notes with a pinned pain over the `days` days ending today (Paris), by day then time
     readonly bodyNotes: (
       days: number
@@ -392,6 +411,23 @@ export class Tools extends Context.Service<
         return { ...freshness, last_runs: runs, ingest_errors: errors }
       })
 
+      const journal = Effect.fn('Tools.journal')(function* (options: {
+        readonly from: string
+        readonly to: string
+        readonly kind?: keyof typeof NOTE_KINDS | undefined
+      }) {
+        const only = sql.literal(options.kind === undefined ? '' : NOTE_KINDS[options.kind])
+        const notes = yield* sql<{ time: string; day: string; text: string; body: string | null }>`
+          SELECT time, day, text, body FROM journal
+          WHERE day BETWEEN ${options.from} AND ${options.to} ${only}
+          ORDER BY day DESC, time DESC`
+        // The pinned pain is its JSON in the row
+        return Arr.map(notes, (note): JournalEntry => ({
+          ...note,
+          body: note.body === null ? null : Option.getOrNull(decodeBody(note.body)),
+        }))
+      })
+
       const bodyNotes = Effect.fn('Tools.bodyNotes')(function* (days: number) {
         const to = yield* parisToday
         const from = addDays(to, 1 - days)
@@ -419,6 +455,7 @@ export class Tools extends Context.Service<
         dailyReadiness,
         weeklyLoad,
         plannedWorkouts,
+        journal,
         bodyNotes,
       })
     })

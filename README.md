@@ -23,7 +23,7 @@ it and write workouts to your watch.
 | 🔄  | **Syncs Garmin Connect by itself.** Logs in like the mobile app (SSO + MFA), keeps only its tokens, and pulls activities, sleep, HRV, readiness, weigh-ins and the calendar every hour, or at once when Claude asks. The whole history on demand.                                                                                                                                                |
 | 📊  | **A web app to look at it.** Today first: the night against your own 28-day normal (green, orange, red, and why), the planned workout, the day's planned burn, your notes. Then stats, runs, every activity with its route and its curves, sleep night by night. Plain SVG charts, in two themes: classic (the default, light and dark) and paper.                                               |
 | ⚖️  | **Withings weigh-ins too.** Connect a Withings scale once (OAuth): its weight, fat, muscle, water, bone mass and visceral fat land in the same `body` table every hour, on a loop of their own.                                                                                                                                                                                                  |
-| 🤖  | **An MCP for Claude.** 42 tools: list and compare runs, a morning readiness check, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, and read-only SQL on everything. |
+| 🤖  | **An MCP for Claude.** 44 tools: list and compare runs, a morning readiness check, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, and read-only SQL on everything. |
 | 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                               |
 | 🧩  | **One API, two faces.** One list of tools serves the MCP (`/mcp`) and REST with its OpenAPI document (`/api`).                                                                                                                                                                                                                                                                                   |
 | 🫀  | **A 3D body map.** Click a 3D anatomical model (lower body and trunk) exactly where it hurts: the pain goes to your journal with its structure, and Claude reads it back (`body_history`) to triage it.                                                                                                                                                                                          |
@@ -121,10 +121,10 @@ apps you allowed and revokes any of them. You can also pass the app's password a
 token: `--header "Authorization: Bearer <password>"`.
 
 A tool of an optional part is listed only while that part is on (see below): 17 tools on a fresh
-install, 42 with everything on.
+install, 44 with everything on.
 
 <details>
-<summary><b>The 42 tools</b></summary>
+<summary><b>The 44 tools</b></summary>
 
 **Your data (read-only)**
 
@@ -163,6 +163,10 @@ install, 42 with everything on.
   can carry a `body`: the structure of the anatomy model (e.g. `vastus_lateralis_r`), its side,
   the point clicked, the intensity 0-10, its kind, when it hurts and since when. It is checked
   against the model's catalog when written.
+- `journal`: the notes of the last days (30 by default), newest first, the pains or the plain
+  notes alone if asked.
+- `delete_note`: one note logged by mistake, by its time: its file, then its row, and that day's
+  notes read back. A wrong pain stops driving the strength regressions.
 - `body_history`: the pains pinned over a period, with their structures' French, English and
   Latin names, and per structure its intensity note by note, in day order, and its trend.
 
@@ -275,7 +279,7 @@ page, no link, no MCP tool and no REST route.
 | Part        | Adds                                                                             |
 | ----------- | -------------------------------------------------------------------------------- |
 | `today`     | the home page's morning verdict and the day's plan                               |
-| `journal`   | the notes on the home page, `log_note`                                           |
+| `journal`   | the notes on the home page, `log_note`, `journal`, `delete_note`                 |
 | `body`      | `/body`, the 3D body map, `body_history`                                         |
 | `sleep`     | the sleep page's analysis and meals, `sleep_insights`, `log_meal`, `delete_meal` |
 | `caffeine`  | `/cafe`, the Café card, the caffeine tools                                       |
@@ -455,7 +459,7 @@ Tables and views:
   wins a weigh-in both have).
 - `planned_workouts`: the Garmin calendar, with each entry's id, its workout's id and its steps.
 - `journal`: your notes (`log_note`), one file each in `data/journal/`; `body` (JSON) for a pain
-  pinned on the body map.
+  pinned on the body map. A deleted file's row goes at the next ingest (`delete_note` runs one).
 - `caffeine`: what you drank (`log_caffeine`), one file each in `data/caffeine/`: time (its key),
   day (Paris), kind, mg, note.
 - `meals`: when you ate (`log_meal`), one file each in `data/meals/`: time (its key), day (Paris),
@@ -510,8 +514,8 @@ src/
   tools.ts, stats.ts    the MCP's and the web pages' queries
   auth.ts               the password and the web sessions
   format.ts             the pages' formats (paces, durations, dates), in French
-  journal/              the journal: a note and its pinned pain (note.ts), the writer (log.ts),
-                        the body history (history.ts)
+  journal/              the journal: a note and its pinned pain (note.ts), the writer and its
+                        deletes (log.ts), the body history (history.ts)
   caffeine/             an intake and the drink catalog (intake.ts), the decay, cut-off and views
                         (kinetics.ts), caffeine against the nights (sleep.ts), all without I/O;
                         caffeine.ts (the writer, the views)

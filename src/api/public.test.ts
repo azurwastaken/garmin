@@ -206,10 +206,12 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'delete_caffeine',
           'delete_course',
           'delete_meal',
+          'delete_note',
           'delete_workout',
           'find_exercises',
           'get_activity',
           'get_race',
+          'journal',
           'list_activities',
           'list_courses',
           'list_races',
@@ -696,6 +698,68 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         const texts = Arr.map(data.pins, (pin) => pin.text)
         expect(texts).toContain('premier jour')
         expect(texts).not.toContain('hors période')
+      })
+    )
+  })
+
+  describe('the journal', () => {
+    test.effect('lists the notes by kind, deletes one by its time and reads the day back', () =>
+      Effect.gen(function* () {
+        yield* put('anatomy/structures.json', anatomyCatalog)
+        const today = yield* parisToday
+        const kept = (yield* call('log_note', { text: 'Bien dormi' })).data as { time: string }
+        const body = {
+          structure: 'vastus_lateralis_r',
+          side: 'right',
+          pain: 6,
+          kind: 'vive',
+          when: ['effort'],
+        }
+        const wrong = yield* call('log_note', { text: 'Douleur 6/10 notée par erreur', body })
+        const { time } = wrong.data as { time: string }
+
+        const listed = yield* call('journal', { days: 1 })
+        const list = listed.data as { from: string; to: string; notes: Array<{ time: string }> }
+        expect(listed.isError).toBe(false)
+        expect([list.from, list.to]).toStrictEqual([today, today])
+        const times = Arr.map(list.notes, (note) => note.time)
+        expect(times).toStrictEqual(expect.arrayContaining([kept.time, time]))
+        // Newest first
+        expect(times).toStrictEqual(Arr.reverse(Arr.sort(times, Order.String)))
+        const ofKind = (kind: string) =>
+          Effect.map(
+            call('journal', { days: 1, kind }),
+            (answer) => (answer.data as { notes: Array<{ time: string; body: unknown }> }).notes
+          )
+        const pains = yield* ofKind('pain')
+        expect(Arr.map(pains, (note) => note.time)).toContain(time)
+        expect(Arr.every(pains, (note) => note.body !== null)).toBe(true)
+        const texts = yield* ofKind('text')
+        expect(Arr.map(texts, (note) => note.time)).toContain(kept.time)
+        expect(Arr.every(texts, (note) => note.body === null)).toBe(true)
+
+        const deleted = yield* call('delete_note', { time })
+        const answer = deleted.data as {
+          deleted: unknown
+          notes_that_day: Array<{ time: string }>
+        }
+        expect(deleted.isError).toBe(false)
+        expect(answer.deleted).toStrictEqual({
+          time,
+          day: today,
+          text: 'Douleur 6/10 notée par erreur',
+          body,
+        })
+        const left = Arr.map(answer.notes_that_day, (note) => note.time)
+        expect(left).toContain(kept.time)
+        expect(left).not.toContain(time)
+        expect(Arr.map(yield* ofKind('pain'), (note) => note.time)).not.toContain(time)
+        expect(yield* call('delete_note', { time })).toStrictEqual({
+          isError: true,
+          message: `No note at ${time}.`,
+        })
+        expect(yield* call('delete_note', { time: '../races' })).toMatchObject(refusal)
+        expect(yield* call('journal', { days: 0 })).toMatchObject(refusal)
       })
     )
   })

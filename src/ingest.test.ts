@@ -328,6 +328,12 @@ layer(TestLayer, { excludeTestServices: true })('Ingest', (test) => {
       expect(yield* notes).toStrictEqual(filed)
       yield* run({ rebuild: true })
       expect(yield* notes).toStrictEqual(filed)
+      // A file deleted: its row goes at the next pass
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      yield* fs.remove(path.join(yield* dataDir, 'journal/2024/2024-04-02T18-30-00.000Z.json'))
+      yield* run()
+      expect(yield* notes).toStrictEqual([filed[1]])
     })
   )
 
