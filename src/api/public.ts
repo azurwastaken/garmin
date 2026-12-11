@@ -1,14 +1,4 @@
-import {
-  Clock,
-  Duration,
-  Effect,
-  Option,
-  Schema,
-  pipe,
-  Array as Arr,
-  Number as Num,
-  Record as Rec,
-} from 'effect'
+import { Clock, Duration, Effect, Option, Schema, pipe, Array as Arr, Record as Rec } from 'effect'
 
 import { Caffeine } from '../caffeine/caffeine.ts'
 import {
@@ -55,7 +45,7 @@ import { MAX_ROWS, Reader } from '../reader.ts'
 import { Stats } from '../stats.ts'
 import { StrengthProgramJson } from '../strength/program.ts'
 import { proposalOf, Strength, StrengthError } from '../strength/strength.ts'
-import { Tools } from '../tools.ts'
+import { LOAD_MAX_WEEKS, READINESS_MAX_DAYS, Tools } from '../tools.ts'
 import { withingsStatus, WithingsSync } from '../withings/sync.ts'
 
 import { SLEEP_PERIODS } from './periods.ts'
@@ -127,7 +117,7 @@ const listActivities = tool(
     name: 'list_activities',
     title: 'List activities',
     description:
-      'List activities, newest first: day, sport, name, distance, moving time, pace, HR, ascent, cadence, training load, training effect, minutes per HR zone, workout name.',
+      'List activities, newest first: day, sport, name, distance, moving time, pace, HR, ascent, cadence, training load, training effect, minutes per HR zone, workout name. from, to and sport filter them; limit (default 30, at most 500) and offset page through them.',
     method: 'GET',
     path: '/activities',
     tags: ['activities'],
@@ -143,7 +133,16 @@ const listActivities = tool(
           description: 'Part of the sport key, e.g. running, cycling, climbing',
         })
       ),
-      limit: opt(Schema.Int.annotate({ description: 'Default 30, at most 500' })),
+      limit: opt(
+        Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 })).annotate({
+          description: 'Default 30, at most 500',
+        })
+      ),
+      offset: opt(
+        Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+          description: 'Activities to skip first, default 0: the next page is offset + limit',
+        })
+      ),
     }),
     handler: (input) => Tools.use((tools) => tools.listActivities(input)),
   }
@@ -218,7 +217,11 @@ const dailyReadiness = tool(
   {
     input: Schema.Struct({
       day: opt(Day.annotate({ description: 'YYYY-MM-DD, default today (Paris)' })),
-      days: opt(Schema.Int.annotate({ description: 'Days in the window, default 7' })),
+      days: opt(
+        Schema.Int.annotate({
+          description: `Days in the window, default 7; read at most ${READINESS_MAX_DAYS} (note says so)`,
+        })
+      ),
     }),
     handler: (input) => Tools.use((tools) => tools.dailyReadiness(input)),
   }
@@ -263,7 +266,11 @@ const weeklyLoad = tool(
   },
   {
     input: Schema.Struct({
-      weeks: opt(Schema.Int.annotate({ description: 'Default 12' })),
+      weeks: opt(
+        Schema.Int.annotate({
+          description: `Default 12; read at most ${LOAD_MAX_WEEKS} (note says so)`,
+        })
+      ),
       sport: opt(
         Schema.String.annotate({ description: 'Part of the sport key; every sport by default' })
       ),
@@ -622,7 +629,7 @@ const caffeineToday = tool(
   {
     name: 'caffeine_today',
     title: "Today's caffeine",
-    description: `Today's caffeine (Paris): the intakes (with their Paris clock), total_mg and over_day_limit, strong (intakes over ${DOSE_LIMIT_MG} mg at once), now_mg (left in the body now), bedtime and bedtime_source (where it comes from), bedtime_mg (left at bedtime), cutoff and cutoff_passed, rule_cutoff. short_night: last night's sleep (the daily row of today, the night ending this morning) against ${SHORT_NIGHT_H} h: unknown (not synced by the watch yet), fine (sleep_h), short (sleep_h, and warning: true from ${SHORT_NIGHT_INTAKES} intakes today, when the web card warns that caffeine masks the tiredness without repaying it and pushes bedtime later, and that short sleep raises intake by about ${SHORT_SLEEP_EXTRA_KCAL} kcal a day, Al Khatib et al. 2017). ${CAFFEINE_MODEL}`,
+    description: `A day's caffeine (Paris; day, default today): the intakes (with their Paris clock), total_mg and over_day_limit, strong (intakes over ${DOSE_LIMIT_MG} mg at once), now_mg (left in the body now), bedtime and bedtime_source (where it comes from), bedtime_mg (left at bedtime), cutoff and cutoff_passed, rule_cutoff. short_night: last night's sleep (the daily row of the day, the night ending that morning) against ${SHORT_NIGHT_H} h: unknown (not synced by the watch yet), fine (sleep_h), short (sleep_h, and warning: true from ${SHORT_NIGHT_INTAKES} intakes that day, when the web card warns that caffeine masks the tiredness without repaying it and pushes bedtime later, and that short sleep raises intake by about ${SHORT_SLEEP_EXTRA_KCAL} kcal a day, Al Khatib et al. 2017). Another day than today (day): its intakes and total, its bedtime at tonight's clock, the night ending that morning; now_mg and cutoff_passed are against now. ${CAFFEINE_MODEL}`,
     method: 'GET',
     path: '/caffeine/today',
     tags: ['caffeine'],
@@ -631,7 +638,11 @@ const caffeineToday = tool(
     feature: 'caffeine',
   },
   {
-    handler: () => Caffeine.use((caffeine) => caffeine.today),
+    input: Schema.Struct({
+      day: opt(Day.annotate({ description: 'YYYY-MM-DD in Paris, default today' })),
+    }),
+    handler: ({ day }) =>
+      Caffeine.use((caffeine) => (day === undefined ? caffeine.today : caffeine.day(day))),
   }
 )
 
@@ -933,7 +944,7 @@ const nutritionToday = tool(
   {
     name: 'nutrition_today',
     title: "Today's nutrition target, weight trend, supplements and peak weight",
-    description: `What the nutrition plan says today (Paris): the day's type and why (from what was done, else planned, else nothing), its target (kcal, protein, carbs per hour during a long run), the current phase, the weight trend (kg_per_week over its window, negative = losing, with the weigh-ins in it; too-few when there are not enough) and its status: on-track (losing within the plan's range), too-fast (losing more than its max: muscle and injury risk), slow (less than its min), stalled (less than stall_kg_per_week once the phase is stall_after_days old), too-few (not enough weigh-ins to say), maintenance, no-phase; and the latest weigh-in.
+    description: `What the nutrition plan says on a day (Paris; day, default today, e.g. tomorrow's long run): the day's type and why (from what was done, else planned, else nothing), its target (kcal, protein, carbs per hour during a long run), the current phase, the weight trend (kg_per_week over its window, negative = losing, with the weigh-ins in it; too-few when there are not enough) and its status: on-track (losing within the plan's range), too-fast (losing more than its max: muscle and injury risk), slow (less than its min), stalled (less than stall_kg_per_week once the phase is stall_after_days old), too-few (not enough weigh-ins to say), maintenance, no-phase; and the latest weigh-in.
 Supplements: today's intakes by moment, every supplement not stopped with its schedule (dose or off today with its next dose day, upcoming with its start), and totals: each nutrient's daily average from totals.from (once every supplement not stopped has started) with its upper limit (scope supplements = from supplements alone, total = food included), status over / under / no-limit, and a caution where one applies.
 Peak: the lean mass of the last 14 days' weigh-ins with a fat % (weight × (1 - fat %), the Withings impedance scale: its fat % is ±5 points, bia_kg is the peak range under that error), the peak weight range at 10-13 % body fat assuming the lean mass is kept (10 % is the floor: never aim below it; low energy availability, RED-S, is the risk under it), and the plan's target_kg as the near target; each with its gap and, at the plan's loss per week, the weeks and dates (fastest, slowest) and where they fall against the current deficit phase's end (deficit: within = both dates before it, fastest-only = only the fastest, after = neither; null outside a deficit phase). too-few: fewer than 3 weigh-ins with a fat %; no-weigh-in: none in 14 days.
 Levers, ranked (room, then untracked, then fine, then no-data; the biggest kcal effect first): rest days (days without a session in the 28 before today; meals are not recorded), breakfast (the pastry swap), batch-cooking (one more portion at dinner for the next day's office lunch), frozen-veg (plain frozen vegetables, legumes in place of pasta), snack (a late-afternoon snack out of dinner's share, then a light dinner well before bed), protein (the plan's g per kg of weight), strength (sessions in the 8 full weeks before this one, 2 a week wanted), running (km a week over those weeks against a first marathon plan's 24 km first week), steps (a day over the 28 days), sleep (hours a night over 28 nights, and bedtimes after 00:30 Paris time); each with its measured value and window, its kcal_per_day effect when it is energy, and a French sentence.
@@ -946,9 +957,12 @@ Ideas: a day of breakfast, lunch, snack and dinner for today's day type from a s
     feature: 'nutrition',
   },
   {
-    handler: () =>
+    input: Schema.Struct({
+      day: opt(Day.annotate({ description: 'YYYY-MM-DD in Paris, default today' })),
+    }),
+    handler: ({ day }) =>
       Effect.map(
-        Nutrition.use((nutrition) => nutrition.view(90)),
+        Nutrition.use((nutrition) => nutrition.view(90, day)),
         todayOf
       ),
   }
@@ -1250,7 +1264,11 @@ const listWorkouts = tool(
   {
     input: Schema.Struct({
       name_contains: opt(Schema.String.annotate({ description: 'Case-insensitive' })),
-      limit: opt(Schema.Int.annotate({ description: 'Default 100, at most 1000' })),
+      limit: opt(
+        Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 })).annotate({
+          description: 'Default 100, at most 1000',
+        })
+      ),
     }),
     handler: (input) =>
       Effect.map(
@@ -1275,14 +1293,19 @@ const findExercisesTool = tool(
   {
     input: Schema.Struct({
       query: Schema.String,
-      limit: opt(Schema.Int.annotate({ description: 'Default 25, at most 200' })),
+      limit: opt(
+        Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 })).annotate({
+          description: 'Default 25, at most 200',
+        })
+      ),
     }),
     handler: (input) =>
       Effect.sync(() => ({
-        exercises: Arr.map(
-          findExercises(input.query, Num.clamp(input.limit ?? 25, { minimum: 1, maximum: 200 })),
-          (entry) => ({ name: entry.name, category: entry.category, exercise_name: entry.exercise })
-        ),
+        exercises: Arr.map(findExercises(input.query, input.limit ?? 25), (entry) => ({
+          name: entry.name,
+          category: entry.category,
+          exercise_name: entry.exercise,
+        })),
       })),
   }
 )

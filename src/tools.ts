@@ -178,6 +178,16 @@ const perMinute = (samples: ReadonlyArray<SamplePoint>) => {
   }))
 }
 
+export const READINESS_MAX_DAYS = 90
+export const LOAD_MAX_WEEKS = 104
+
+const clampTo = (value: number, minimum: number, maximum: number) =>
+  Num.clamp(Math.trunc(value), { minimum, maximum })
+
+// A window asked out of its range is read at its bound, and the answer says so
+const clampNote = (input: string, asked: number, read: number) =>
+  asked === read ? {} : { note: `${input}: ${asked} is out of range, ${read} read instead.` }
+
 export class Tools extends Context.Service<
   Tools,
   {
@@ -186,6 +196,7 @@ export class Tools extends Context.Service<
       readonly to?: string | undefined
       readonly sport?: string | undefined
       readonly limit?: number | undefined
+      readonly offset?: number | undefined
     }) => Effect.Effect<ReadonlyArray<Row>, SqlError.SqlError>
     readonly getActivity: (options: {
       readonly id: number
@@ -238,13 +249,15 @@ export class Tools extends Context.Service<
         readonly to?: string | undefined
         readonly sport?: string | undefined
         readonly limit?: number | undefined
+        readonly offset?: number | undefined
       }) {
         return yield* sql<Row>`
           SELECT * FROM activity_summary
           WHERE day >= ${options.from ?? '0000'} AND day <= ${options.to ?? '9999'}
             AND (${options.sport ?? null} IS NULL OR sport LIKE ${`%${options.sport ?? ''}%`})
           ORDER BY start_local DESC
-          LIMIT ${Num.clamp(Math.trunc(options.limit ?? 30), { minimum: 1, maximum: 500 })}`
+          LIMIT ${clampTo(options.limit ?? 30, 1, 500)}
+          OFFSET ${Math.max(Math.trunc(options.offset ?? 0), 0)}`
       })
 
       const getActivity = Effect.fn('Tools.getActivity')(function* (options: {
@@ -311,7 +324,9 @@ export class Tools extends Context.Service<
         readonly days?: number | undefined
       }) {
         const day = options.day ?? (yield* parisToday)
-        const first = addDays(day, -Num.clamp(options.days ?? 7, { minimum: 1, maximum: 90 }) + 1)
+        const asked = options.days ?? 7
+        const span = clampTo(asked, 1, READINESS_MAX_DAYS)
+        const first = addDays(day, 1 - span)
         const days = yield* sql<Row>`
           SELECT day, round(sleep_s / 3600.0, 2) AS sleep_h, sleep_score,
             strftime('%H:%M', sleep_start, 'localtime') AS bedtime,
@@ -333,7 +348,14 @@ export class Tools extends Context.Service<
         const planned = yield* sql<Row>`
           SELECT day, name, sport, steps FROM planned_workouts
           WHERE day BETWEEN ${day} AND ${addDays(day, 1)} ORDER BY day`
-        return { day, days, baseline_28d: baseline ?? null, last_3_days: recent, planned }
+        return {
+          day,
+          days,
+          baseline_28d: baseline ?? null,
+          last_3_days: recent,
+          planned,
+          ...clampNote('days', asked, span),
+        }
       })
 
       const weeklyLoad = Effect.fn('Tools.weeklyLoad')(function* (options: {
@@ -341,7 +363,8 @@ export class Tools extends Context.Service<
         readonly sport?: string | undefined
       }) {
         const today = yield* parisToday
-        const weeks = Num.clamp(options.weeks ?? 12, { minimum: 1, maximum: 104 })
+        const asked = options.weeks ?? 12
+        const weeks = clampTo(asked, 1, LOAD_MAX_WEEKS)
         const sport = options.sport ?? null
         const sportLike = `%${options.sport ?? ''}%`
         const from = addDays(today, -7 * weeks)
@@ -377,6 +400,7 @@ export class Tools extends Context.Service<
             (yield* sql<Row>`
               SELECT day, acute_load FROM daily WHERE acute_load IS NOT NULL
               ORDER BY day DESC LIMIT 1`)[0] ?? null,
+          ...clampNote('weeks', asked, weeks),
         }
       })
 

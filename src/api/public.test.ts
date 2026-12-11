@@ -432,6 +432,18 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           isError: true,
           message: expect.stringMatching(/\["limit"\]/u),
         })
+        // A window out of range: read at its bound, and said; a page out of range: refused
+        expect(yield* call('daily_readiness', { days: 365 })).toMatchObject({
+          isError: false,
+          data: { days: [], note: 'days: 365 is out of range, 90 read instead.' },
+        })
+        expect((yield* call('daily_readiness', {})).data).not.toHaveProperty('note')
+        expect(yield* call('weekly_load', { weeks: 0 })).toMatchObject({
+          data: { note: 'weeks: 0 is out of range, 1 read instead.' },
+        })
+        expect(yield* call('list_activities', { limit: 501 })).toMatchObject(refusal)
+        expect(yield* call('list_activities', { offset: -1 })).toMatchObject(refusal)
+        expect(yield* call('find_exercises', { query: 'plank', limit: 0 })).toMatchObject(refusal)
       })
     )
   })
@@ -917,6 +929,12 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'today',
           'trend',
         ])
+        // Another day: as of that day
+        expect(yield* call('nutrition_today', { day: addDays(today, 1) })).toMatchObject({
+          isError: false,
+          data: { today: addDays(today, 1), day: { type: 'rest' } },
+        })
+        expect(yield* call('nutrition_today', { day: 'demain' })).toMatchObject(refusal)
         // No weigh-in, no supplement file: said, not guessed; a rest day's meal ideas
         expect(data).toMatchObject({
           ideas: { kind: 'day', meals: [{ slot: 'breakfast' }, {}, {}, { slot: 'dinner' }] },
@@ -1032,6 +1050,15 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           bedtime: { clock: '23:30' },
           cutoff: { clock: '13:52' },
           rule_cutoff: { clock: '14:42' },
+        })
+        // Yesterday's: none of today's intakes
+        expect(yield* call('caffeine_today', { day: addDays(today, -1) })).toMatchObject({
+          isError: false,
+          data: { today: addDays(today, -1), total_mg: 0, intakes: [] },
+        })
+        // Tomorrow's: today's intake decayed by its bedtime
+        expect(yield* call('caffeine_today', { day: addDays(today, 1) })).toMatchObject({
+          data: { today: addDays(today, 1), total_mg: 0, bedtime_mg: 0 },
         })
         expect(yield* call('log_caffeine', { kind: 'custom' })).toMatchObject({
           isError: true,

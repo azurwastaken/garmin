@@ -128,8 +128,10 @@ install, 44 with everything on.
 
 **Your data (read-only)**
 
-- `list_activities`, `get_activity` (laps, zones, km splits), `compare_runs`.
-- `daily_readiness`, with 28-day baselines.
+- `list_activities` (a page at a time: `limit` and `offset`), `get_activity` (laps, zones, km
+  splits), `compare_runs`.
+- `daily_readiness`, with 28-day baselines (90 days at most: a longer window is read at 90, and
+  the answer says so).
 - `sleep_insights`: what your own nights say, over 30, 90 (default) or 365 nights or all of
   them. Recovery (score, HRV, resting HR, body battery, readiness) by the time you fell asleep
   and by how long you slept, with n and a 95 % interval, nothing under 5 nights. The window it
@@ -140,7 +142,7 @@ install, 44 with everything on.
   in the hour after waking), and, from the meals you log, the nights by the gap from dinner to
   sleep (under 2 h, 2-3 h, 3 h and more) and each night's overnight fast. Associations, never
   causes.
-- `weekly_load`: acute and chronic load.
+- `weekly_load`: acute and chronic load (104 weeks at most, said like `daily_readiness`'s).
 - `planned_workouts`.
 - `sync_status`: the Garmin session, the last syncs, how fresh the data is.
 - `schema` and `sql`: one read-only SQLite statement per call. It is enforced by SQLite itself
@@ -176,12 +178,12 @@ install, 44 with everything on.
   (double long 150, espresso 63, filtre 95, thé noir 47…) or given. The Café card on the home page
   logs the usual ones in one tap, and the last tap can be undone.
 - `delete_caffeine`: one intake logged by mistake, by its time: its file, then its row.
-- `caffeine_today`: the day's total against EFSA 2015's limits (400 mg a day, 200 mg at once), the
-  caffeine in the body now and at bedtime (an estimate: a 5 h half-life), and the cut-off for the
-  last coffee (a 95 mg coffee down to 25 mg by bedtime), beside the 8.8 h rule of Gardiner et al.
-  (2023). Bedtime is tonight's from `sleep_insights`, 23:30 while the nights are too few; it says
-  which. And last night against 6.5 h: after a short one, from the second drink, the card warns of
-  the short night → coffee → late bedtime loop and how to break it.
+- `caffeine_today`: today's, or another day's, total against EFSA 2015's limits (400 mg a day,
+  200 mg at once), the caffeine in the body now and at bedtime (an estimate: a 5 h half-life), and the
+  cut-off for the last coffee (a 95 mg coffee down to 25 mg by bedtime), beside the 8.8 h rule of
+  Gardiner et al. (2023). Bedtime is tonight's from `sleep_insights`, 23:30 while the nights are too
+  few; it says which. And last night against 6.5 h: after a short one, from the second drink, the
+  card warns of the short night → coffee → late bedtime loop and how to break it.
 - `caffeine_vs_sleep`: per night, the caffeine left at sleep onset and the last intake, against the
   sleep score, HRV, resting HR and deep sleep; nights over 50 mg against the others once there are
   10 of each. An association, never a cause. `/cafe` shows it with 30 days of history.
@@ -212,14 +214,14 @@ install, 44 with everything on.
   easy, quality, long), carbs per hour during a long run, protein a day, the weekly loss aimed for
   and when to call it stalled, the target weight, the phases (deficit, maintenance). Without the
   file, the plan of 2026-11-16.
-- `nutrition_today`: the day's type (from what was done, else planned) and its target, the phase,
-  and the weight trend: the slope of the 7-day mean over the last 28 days of the phase, and on
-  track, too fast, slow, stalled or not enough weigh-ins. Then today's supplements by moment and
-  each nutrient's daily average against its EFSA upper limit; the peak weight (the last 14 days'
-  lean mass at 10–13 % body fat, and the range under the scale's ±5 points of error) and the
-  plan's target, each with its gap and dates at the plan's pace; the levers, ranked, each with
-  its number and window from your data; and a day of meal ideas for the target (CIQUAL's kcal and
-  protein, the portions scaled to within 5 %, at least the protein).
+- `nutrition_today`: today's, or another day's (`day`: tomorrow's long run), type (from what was
+  done, else planned) and its target, the phase, and the weight trend: the slope of the 7-day mean
+  over the last 28 days of the phase, and on track, too fast, slow, stalled or not enough weigh-ins.
+  Then the day's supplements by moment and each nutrient's daily average against its EFSA upper
+  limit; the peak weight (the last 14 days' lean mass at 10–13 % body fat, and the range under the
+  scale's ±5 points of error) and the plan's target, each with its gap and dates at the plan's pace;
+  the levers, ranked, each with its number and window from your data; and a day of meal ideas for
+  the target (CIQUAL's kcal and protein, the portions scaled to within 5 %, at least the protein).
 - `supplements`, `set_supplements`: the supplements you take, the whole list at once: brand,
   dose and moments (breakfast, lunch, dinner, bedtime, with a run), contents per serving, daily or
   every N days, start and stop.
