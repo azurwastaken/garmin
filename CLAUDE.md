@@ -6,7 +6,8 @@ app and an MCP server. This file is public; keep anything personal out of it.
 - **Context first:** if `data/handoff/HANDOFF.md` exists (private, never in git), read it and
   `data/handoff/memory/` before anything else.
 - **Git:** commit on `jarvis` or a feature branch, push to the `fork` remote only; never push to
-  `origin` and never open a pull request upstream.
+  `origin`. A pull request upstream (`vafanassieff/health`) goes from a `fork` branch, and only
+  when the user asks for it.
 - **Gate:** `pnpm check && pnpm test && pnpm build`, all green before a push. Format only the files
   you touch with `pnpm exec oxfmt <files>`. Never run `pnpm fix`: its `--fix-dangerously` rewrites
   unrelated files.
