@@ -8,6 +8,8 @@ export interface FakeRequest {
   readonly url: URL
   readonly headers: Readonly<Record<string, string>>
   readonly body: string
+  // A multipart body's fields (an upload's)
+  readonly form: FormData | null
 }
 
 const decoder = new TextDecoder()
@@ -17,7 +19,14 @@ export const fakeGarmin = (handle: (request: FakeRequest) => Response | Promise<
   const client = HttpClient.make((request, url) =>
     Effect.promise(async () => {
       const body = request.body._tag === 'Uint8Array' ? decoder.decode(request.body.body) : ''
-      const fake: FakeRequest = { method: request.method, url, headers: request.headers, body }
+      const form = request.body._tag === 'FormData' ? request.body.formData : null
+      const fake: FakeRequest = {
+        method: request.method,
+        url,
+        headers: request.headers,
+        body,
+        form,
+      }
       log.push(fake)
       return HttpClientResponse.fromWeb(request, await handle(fake))
     })

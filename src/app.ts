@@ -21,6 +21,8 @@ import { Races } from './races/races.ts'
 import { Terrain } from './races/terrain.ts'
 import { Reader } from './reader.ts'
 import { Stats } from './stats.ts'
+import { StravaSession } from './strava/session.ts'
+import { StravaSync } from './strava/sync.ts'
 import { DemoMedia } from './strength/demo-media.ts'
 import { Logbook } from './strength/logbook.ts'
 import { Strength } from './strength/strength.ts'
@@ -56,15 +58,23 @@ export const Withings = WithingsSync.layer.pipe(
   Layer.provideMerge(Storage)
 )
 
-// Everything the server runs: Garmin, Withings, the MCP's and the web pages' queries, the journal,
-// the status periods, the caffeine tracker, the meal log, the races (their files, the elevation
-// tiles, and the map areas downloaded from IGN), the nutrition plan and the weight trend, the
-// strength programme, its sessions and logbook, the anatomy model of the body map, the password
-// and the MCP's OAuth server. A layer is built once however many parts use it: Storage is one
-// SQLite connection, the only writer.
+// The Strava account: its session (a file of its own) and the sends of the watch's activities, on a
+// loop of its own that wakes the Garmin sync when Garmin has a new activity
+export const Strava = StravaSync.layer.pipe(
+  Layer.provideMerge(StravaSession.layer),
+  Layer.provideMerge(Garmin)
+)
+
+// Everything the server runs: Garmin, Withings, Strava, the MCP's and the web pages' queries, the
+// journal, the status periods, the caffeine tracker, the meal log, the races (their files, the
+// elevation tiles, and the map areas downloaded from IGN), the nutrition plan and the weight trend,
+// the strength programme, its sessions and logbook, the anatomy model of the body map, the
+// password and the MCP's OAuth server. A layer is built once however many parts use it: Storage is
+// one SQLite connection, the only writer.
 export const Services = Layer.mergeAll(
   Garmin,
   Withings,
+  Strava,
   Reader.layer,
   Tools.layer,
   Journal.layer,
@@ -92,5 +102,11 @@ export const Services = Layer.mergeAll(
 export const App = Services.pipe(Layer.provideMerge(Platform))
 
 // The background jobs: the Garmin and Withings syncs every 3 hours (each ingests what it wrote),
-// and the ingest of data/ every 5 minutes for what lands there otherwise (an export's backfill)
-export const Jobs = Layer.mergeAll(GarminSync.scheduler, WithingsSync.scheduler, Ingest.scheduler)
+// the sends to Strava every 10 minutes, and the ingest of data/ every 5 minutes for what lands
+// there otherwise (an export's backfill)
+export const Jobs = Layer.mergeAll(
+  GarminSync.scheduler,
+  WithingsSync.scheduler,
+  StravaSync.scheduler,
+  Ingest.scheduler
+)

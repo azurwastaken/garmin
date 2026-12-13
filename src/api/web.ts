@@ -14,6 +14,8 @@ import { Races } from '../races/races.ts'
 import { Terrain } from '../races/terrain.ts'
 import { boundsOf, demFor, orthoFor } from '../races/terrarium.ts'
 import { Stats } from '../stats.ts'
+import { StravaSession } from '../strava/session.ts'
+import { type StravaStatus, stravaStatus, StravaSync } from '../strava/sync.ts'
 import { ExerciseId, LOG_SOURCES, SessionLogJson } from '../strength/log.ts'
 import { Logbook } from '../strength/logbook.ts'
 import { Strength } from '../strength/strength.ts'
@@ -67,6 +69,11 @@ export interface WithingsView extends WithingsStatus {
   readonly redirect_uri: string
 }
 
+export interface StravaView extends StravaStatus {
+  // The « Authorization Callback Domain » to register in the Strava API application, exactly
+  readonly callback_domain: string
+}
+
 export type LoginAnswer =
   | { readonly status: 'logged_in'; readonly account: string }
   | { readonly status: 'mfa'; readonly id: string; readonly method: string }
@@ -105,6 +112,12 @@ const withingsView = (origin: string) =>
     redirect_uri: `${origin}/withings/callback`,
   }))
 
+const stravaView = (origin: string) =>
+  Effect.map(stravaStatus, (status): StravaView => ({
+    ...status,
+    callback_domain: new URL(origin).hostname,
+  }))
+
 const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max))
 
 export const web = {
@@ -137,14 +150,20 @@ export const web = {
 
   garmin: base.handler(({ context }) =>
     context.run(
-      Effect.all({ garmin: garminView, withings: withingsView(context.origin) }).pipe(
-        Effect.map(({ garmin, withings }) => ({ ...garmin, withings }))
-      )
+      Effect.all({
+        garmin: garminView,
+        withings: withingsView(context.origin),
+        strava: stravaView(context.origin),
+      }).pipe(Effect.map(({ garmin, withings, strava }) => ({ ...garmin, withings, strava })))
     )
   ),
 
   withingsLogout: base.handler(({ context }) =>
     context.run(WithingsSession.use((session) => session.clear))
+  ),
+
+  stravaLogout: base.handler(({ context }) =>
+    context.run(StravaSession.use((session) => session.clear))
   ),
 
   garminLogin: base
@@ -190,7 +209,11 @@ export const web = {
   syncNow: base.handler(({ context }) =>
     context.run(
       Effect.all(
-        [GarminSync.use((sync) => sync.trigger), WithingsSync.use((sync) => sync.trigger)],
+        [
+          GarminSync.use((sync) => sync.trigger),
+          WithingsSync.use((sync) => sync.trigger),
+          StravaSync.use((sync) => sync.trigger),
+        ],
         { discard: true }
       )
     )

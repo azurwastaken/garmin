@@ -2,8 +2,10 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
 import { api } from '#src/api/client.ts'
-import type { LoginAnswer, WithingsView } from '#src/api/web.ts'
+import type { LoginAnswer, StravaView, WithingsView } from '#src/api/web.ts'
 import { pageTitle } from '#src/components/nav.ts'
+import type { ConnectResult as StravaResult } from '#src/strava/sync.ts'
+import type { Sent } from '#src/strava/upload.ts'
 import type { ConnectResult } from '#src/withings/sync.ts'
 
 // What the Withings callback came to: a fixed word, never Withings' text
@@ -19,12 +21,33 @@ const CONNECTED: Record<ConnectResult, { readonly good: boolean; readonly text: 
 const isResult = (value: unknown): value is ConnectResult =>
   typeof value === 'string' && Object.hasOwn(CONNECTED, value)
 
+// What the Strava callback came to, the same way
+const STRAVA_CONNECTED: Record<StravaResult, { readonly good: boolean; readonly text: string }> = {
+  connected: { good: true, text: 'Strava connecté : tes prochaines activités y partent.' },
+  denied: { good: false, text: 'Strava : accès refusé ou annulé.' },
+  scope: {
+    good: false,
+    text: "Strava : laisse cochée l'autorisation d'envoyer des activités, sinon l'app ne peut rien y mettre.",
+  },
+  failed: {
+    good: false,
+    text: 'Strava : la connexion a échoué (voir les logs du serveur), réessaie.',
+  },
+  off: { good: false, text: "Strava n'est pas configuré sur le serveur." },
+}
+const isStravaResult = (value: unknown): value is StravaResult =>
+  typeof value === 'string' && Object.hasOwn(STRAVA_CONNECTED, value)
+
 // The Garmin account: is it connected, log it in (email, password, then the MFA code), sync now,
-// the last syncs, Withings, then how it works, folded
+// the last syncs, Withings and Strava, then how it works, folded
 export const Route = createFileRoute('/garmin')({
-  // How the Withings connection went (its callback's redirect)
-  validateSearch: (search: Record<string, unknown>): { withings?: ConnectResult } =>
-    isResult(search['withings']) ? { withings: search['withings'] } : {},
+  // How the Withings or Strava connection went (its callback's redirect)
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { withings?: ConnectResult; strava?: StravaResult } => ({
+    ...(isResult(search['withings']) ? { withings: search['withings'] } : {}),
+    ...(isStravaResult(search['strava']) ? { strava: search['strava'] } : {}),
+  }),
   loader: () => api.web.garmin(),
   head: () => ({ meta: [{ title: pageTitle('Connexion Garmin') }] }),
   component: GarminPage,
@@ -255,6 +278,142 @@ function WithingsCard({ view, onChange }: { view: WithingsView; onChange: () => 
   )
 }
 
+const dayOf = (iso: string) =>
+  new Date(iso).toLocaleDateString('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'Europe/Paris',
+  })
+
+const sentCount = (sent: number) =>
+  sent === 0 ? 'rien de nouveau' : sent === 1 ? '1 activité envoyée' : `${sent} activités envoyées`
+
+const SENT_WORD: Record<Sent['result'], string> = {
+  sent: 'envoyée',
+  duplicate: 'déjà sur Strava',
+  refused: 'refusée par Strava',
+}
+
+function StravaCard({ view, onChange }: { view: StravaView; onChange: () => void }) {
+  const { strava: result } = Route.useSearch()
+  const connected = result === undefined ? undefined : STRAVA_CONNECTED[result]
+  const last = view.last
+  return (
+    <div className="card">
+      <h2>Strava</h2>
+      {connected ? (
+        <p className="note">
+          <span className={`status ${connected.good ? 'good' : 'bad'}`}>{connected.text}</span>
+        </p>
+      ) : null}
+      {view.configured ? (
+        <>
+          <p>
+            {view.connected_at === null ? (
+              <span className="status bad">Non connecté</span>
+            ) : last?._tag === 'LoggedOut' ? (
+              <span className="status bad">Strava a refusé la session : reconnecte-toi</span>
+            ) : (
+              <span className="status good">
+                Connecté : tes activités depuis le {dayOf(view.connected_at)} partent sur Strava
+              </span>
+            )}
+          </p>
+          <p className="note muted">
+            L'app envoie à Strava chaque activité de la montre, quelques minutes après sa synchro,
+            sauf la respiration et la méditation. Coupe Strava dans les applications connectées de
+            Garmin Connect, sinon Garmin y envoie encore tout.
+          </p>
+          <div className="table-wrap">
+            <table>
+              <tbody>
+                {view.saved_at === null ? null : (
+                  <tr>
+                    <td className="muted">Session enregistrée</td>
+                    <td>{when(view.saved_at)}</td>
+                  </tr>
+                )}
+                <tr>
+                  <td className="muted">Envoi</td>
+                  <td>
+                    {last === null
+                      ? '–'
+                      : last._tag === 'Sent'
+                        ? `dernier le ${when(last.at)} : ${sentCount(last.sent)}`
+                        : `échec le ${when(last.at)} : ${last.error.split('\n')[0] ?? ''}`}
+                  </td>
+                </tr>
+                {view.recent.map((sent) => (
+                  <tr key={sent.activity_id}>
+                    <td className="muted">{dayOf(sent.day)}</td>
+                    <td>
+                      {sent.strava_id === null ? (
+                        (sent.name ?? sent.sport)
+                      ) : (
+                        <a
+                          href={`https://www.strava.com/activities/${sent.strava_id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {sent.name ?? sent.sport}
+                        </a>
+                      )}{' '}
+                      <span className="muted">
+                        · {SENT_WORD[sent.result]}
+                        {sent.error === null ? '' : ` : ${sent.error}`}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+                <tr>
+                  <td className="muted">Domaine de callback</td>
+                  <td>
+                    <code>{view.callback_domain}</code>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="row" style={{ marginTop: 12 }}>
+            <form method="get" action="/strava/connect">
+              <button className="primary" type="submit">
+                {view.connected_at === null ? 'Connecter Strava' : 'Reconnecter Strava'}
+              </button>
+            </form>
+            {view.connected_at === null ? null : (
+              <button
+                className="secondary"
+                onClick={() => {
+                  if (window.confirm("Oublier la session Strava ? Plus rien n'y sera envoyé.")) {
+                    void api.web.stravaLogout().then(onChange)
+                  }
+                }}
+              >
+                Déconnecter
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="note">Pas encore branché : l'app n'envoie pas tes activités sur Strava.</p>
+          <details className="install">
+            <summary>Installation</summary>
+            <p className="note">
+              Crée une application sur{' '}
+              <a href="https://www.strava.com/settings/api" target="_blank" rel="noreferrer">
+                strava.com/settings/api
+              </a>{' '}
+              avec le domaine de callback <code>{view.callback_domain}</code>, puis donne son Client
+              ID et son Client Secret à la configuration du serveur.
+            </p>
+          </details>
+        </>
+      )}
+    </div>
+  )
+}
+
 function GarminPage() {
   const view = Route.useLoaderData()
   const router = useRouter()
@@ -444,6 +603,7 @@ function GarminPage() {
       </section>
       <div className="grid cols-2">
         <WithingsCard view={view.withings} onChange={() => void refresh()} />
+        <StravaCard view={view.strava} onChange={() => void refresh()} />
       </div>
 
       <details className="card install">

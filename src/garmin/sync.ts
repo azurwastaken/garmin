@@ -147,6 +147,8 @@ export class GarminSync extends Context.Service<
     // One sync (one at a time: a second waits for the first); `since`: a day, or ALL
     readonly run: (options?: { readonly since?: string }) => Effect.Effect<SyncOutcome>
     readonly running: Effect.Effect<boolean>
+    // A session saved and not refused by Garmin: calls to its API may go
+    readonly usable: Effect.Effect<boolean>
     // Asks for the whole history: the loop fetches it now, and resumes it until it completes
     readonly backfill: Effect.Effect<void, GarminError>
     readonly backfilling: Effect.Effect<boolean>
@@ -638,6 +640,12 @@ export class GarminSync extends Context.Service<
         run,
         refreshCalendar,
         running: Ref.get(busy),
+        usable: Effect.flatMap(session.load, (saved) =>
+          Option.match(saved, {
+            onNone: () => Effect.succeed(false),
+            onSome: (value) => Effect.map(isRefused(value), (refusedNow) => !refusedNow),
+          })
+        ),
         backfill,
         backfilling,
         trigger: Queue.offer(wake, undefined).pipe(Effect.asVoid),

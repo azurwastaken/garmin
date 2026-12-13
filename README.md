@@ -108,6 +108,25 @@ Only the tokens are kept, in their own file (`WITHINGS_SESSION_PATH`, 0600). Eac
 `body` row with `source = 'WITHINGS'`; a weigh-in the scale could not attribute (someone else on
 it) is left out.
 
+## 🚴 Send to Strava (optional)
+
+The app can send the watch's activities to Strava itself, in place of Garmin Connect's own link,
+which sends everything (breathing sessions too).
+
+1. **Create an API application** on [strava.com/settings/api](https://www.strava.com/settings/api).
+   Its « Authorization Callback Domain » is the app's host, exactly as `/garmin` shows it
+   (`garmin.example.com`).
+2. **Give the server its id and secret:** `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET`. Without
+   them, Strava stays off.
+3. **Connect** on `/garmin` ("Connecter Strava"), and allow the upload on Strava's page.
+4. **Cut Garmin Connect's own link to Strava** (its connected apps), or Garmin still sends
+   everything.
+
+Every 10 minutes the app asks Garmin for its newest activity and syncs it when it is new, then
+sends each activity started since the connection, its original FIT file, once: all but breathwork
+and meditation. Each one sent leaves a record in `data/strava/<activityId>.json` (sent, already on
+Strava, or refused). Only the tokens are kept, in their own file (`STRAVA_SESSION_PATH`, 0600).
+
 ## 🤖 Connect Claude
 
 ```sh
@@ -373,6 +392,8 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 - **The Withings session.** The same: its tokens only, in `WITHINGS_SESSION_PATH` (0600 in a
   0700 directory), each rotated refresh token saved before its access token is used. The
   developer app's secret comes from the environment, never from a file the app writes.
+- **The Strava session.** The same, in `STRAVA_SESSION_PATH`. It may only upload activities
+  (`activity:write`): the app reads nothing from Strava.
 - **One password** guards the app.
   - It is chosen on `/setup` (any length) and changed on `/password`.
   - Only its scrypt hash is kept (`PASSWORD_PATH`).
@@ -405,6 +426,7 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `connect/daily/YYYY/<date>.json`           | one day: stats, sleep, HRV, training readiness, max metrics                          | sync         |
 | `connect/body/YYYY-MM.json`                | a month of weigh-ins and body composition                                            | sync         |
 | `withings/YYYY-MM.json`                    | a month of Withings measure groups, as getmeas returned them                         | sync         |
+| `strava/<activityId>.json`                 | an activity sent to Strava: sent, already there or refused, its Strava id (not read) | Strava sends |
 | `connect/calendar/YYYY-MM.json`            | a month of the Garmin calendar (scheduled workouts)                                  | sync         |
 | `journal/YYYY/<instant>.json`              | one note of your journal                                                             | `log_note`   |
 | `status/<from>.<kind>.json`                | one status period: ill, injured, travel or holiday (read on each request)            | `set_status` |

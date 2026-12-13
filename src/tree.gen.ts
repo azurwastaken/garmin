@@ -46,6 +46,8 @@ import { Route as RacesSlugRouteImport } from './routes/races.$slug.tsx'
 import { Route as RenfoExercicesRouteImport } from './routes/renfo_.exercices.tsx'
 import { Route as RenfoSeanceRouteImport } from './routes/renfo_.seance.tsx'
 import { Route as RpcSplatRouteImport } from './routes/rpc.$.ts'
+import { Route as StravaCallbackRouteImport } from './routes/strava/callback.ts'
+import { Route as StravaConnectRouteImport } from './routes/strava/connect.ts'
 import { Route as TerrainSplatRouteImport } from './routes/terrain.$.ts'
 import { Route as WithingsCallbackRouteImport } from './routes/withings/callback.ts'
 import { Route as WithingsConnectRouteImport } from './routes/withings/connect.ts'
@@ -235,6 +237,16 @@ const RpcSplatRoute = RpcSplatRouteImport.update({
   path: '/rpc/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StravaCallbackRoute = StravaCallbackRouteImport.update({
+  id: '/strava/callback',
+  path: '/strava/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StravaConnectRoute = StravaConnectRouteImport.update({
+  id: '/strava/connect',
+  path: '/strava/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TerrainSplatRoute = TerrainSplatRouteImport.update({
   id: '/terrain/$',
   path: '/terrain/$',
@@ -287,6 +299,8 @@ export interface FileRoutesByFullPath {
   '/renfo/exercices': typeof RenfoExercicesRoute
   '/renfo/seance': typeof RenfoSeanceRoute
   '/rpc/$': typeof RpcSplatRoute
+  '/strava/callback': typeof StravaCallbackRoute
+  '/strava/connect': typeof StravaConnectRoute
   '/terrain/$': typeof TerrainSplatRoute
   '/withings/callback': typeof WithingsCallbackRoute
   '/withings/connect': typeof WithingsConnectRoute
@@ -329,6 +343,8 @@ export interface FileRoutesByTo {
   '/renfo/exercices': typeof RenfoExercicesRoute
   '/renfo/seance': typeof RenfoSeanceRoute
   '/rpc/$': typeof RpcSplatRoute
+  '/strava/callback': typeof StravaCallbackRoute
+  '/strava/connect': typeof StravaConnectRoute
   '/terrain/$': typeof TerrainSplatRoute
   '/withings/callback': typeof WithingsCallbackRoute
   '/withings/connect': typeof WithingsConnectRoute
@@ -372,6 +388,8 @@ export interface FileRoutesById {
   '/renfo_/exercices': typeof RenfoExercicesRoute
   '/renfo_/seance': typeof RenfoSeanceRoute
   '/rpc/$': typeof RpcSplatRoute
+  '/strava/callback': typeof StravaCallbackRoute
+  '/strava/connect': typeof StravaConnectRoute
   '/terrain/$': typeof TerrainSplatRoute
   '/withings/callback': typeof WithingsCallbackRoute
   '/withings/connect': typeof WithingsConnectRoute
@@ -416,6 +434,8 @@ export interface FileRouteTypes {
     | '/renfo/exercices'
     | '/renfo/seance'
     | '/rpc/$'
+    | '/strava/callback'
+    | '/strava/connect'
     | '/terrain/$'
     | '/withings/callback'
     | '/withings/connect'
@@ -458,6 +478,8 @@ export interface FileRouteTypes {
     | '/renfo/exercices'
     | '/renfo/seance'
     | '/rpc/$'
+    | '/strava/callback'
+    | '/strava/connect'
     | '/terrain/$'
     | '/withings/callback'
     | '/withings/connect'
@@ -500,6 +522,8 @@ export interface FileRouteTypes {
     | '/renfo_/exercices'
     | '/renfo_/seance'
     | '/rpc/$'
+    | '/strava/callback'
+    | '/strava/connect'
     | '/terrain/$'
     | '/withings/callback'
     | '/withings/connect'
@@ -543,6 +567,8 @@ export interface RootRouteChildren {
   RenfoExercicesRoute: typeof RenfoExercicesRoute
   RenfoSeanceRoute: typeof RenfoSeanceRoute
   RpcSplatRoute: typeof RpcSplatRoute
+  StravaCallbackRoute: typeof StravaCallbackRoute
+  StravaConnectRoute: typeof StravaConnectRoute
   TerrainSplatRoute: typeof TerrainSplatRoute
   WithingsCallbackRoute: typeof WithingsCallbackRoute
   WithingsConnectRoute: typeof WithingsConnectRoute
@@ -811,6 +837,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RpcSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/strava/callback': {
+      id: '/strava/callback'
+      path: '/strava/callback'
+      fullPath: '/strava/callback'
+      preLoaderRoute: typeof StravaCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/strava/connect': {
+      id: '/strava/connect'
+      path: '/strava/connect'
+      fullPath: '/strava/connect'
+      preLoaderRoute: typeof StravaConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terrain/$': {
       id: '/terrain/$'
       path: '/terrain/$'
@@ -871,6 +911,8 @@ const rootRouteChildren: RootRouteChildren = {
   RenfoExercicesRoute: RenfoExercicesRoute,
   RenfoSeanceRoute: RenfoSeanceRoute,
   RpcSplatRoute: RpcSplatRoute,
+  StravaCallbackRoute: StravaCallbackRoute,
+  StravaConnectRoute: StravaConnectRoute,
   TerrainSplatRoute: TerrainSplatRoute,
   WithingsCallbackRoute: WithingsCallbackRoute,
   WithingsConnectRoute: WithingsConnectRoute,
