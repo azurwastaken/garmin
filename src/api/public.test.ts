@@ -231,6 +231,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'strength_history',
           'strength_program',
           'supplements',
+          'sync_now',
           'sync_status',
           'unschedule_workout',
           'weekly_load',
@@ -259,6 +260,12 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           openWorldHint: true,
         })
         expect(hintsOf('sql')).toMatchObject({ readOnlyHint: true, destructiveHint: false })
+        expect(hintsOf('sync_now')).toMatchObject({
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: true,
+        })
         expect(inputOf('add_race').required).toStrictEqual(['name', 'date'])
         expect(hintsOf('add_race')).toMatchObject({
           readOnlyHint: false,
@@ -405,6 +412,11 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(yield* call('list_activities', { limit: 'ten' })).toMatchObject({
           isError: true,
           message: expect.stringMatching(/\["limit"\]/u),
+        })
+        // No Garmin session: the sync says so, without a request to Garmin
+        expect(yield* call('sync_now', {})).toMatchObject({
+          isError: false,
+          data: { ok: false, logged_out: true, files_written: 0 },
         })
       })
     )
@@ -993,6 +1005,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
       'schedule_workout',
       'schema',
       'sql',
+      'sync_now',
       'sync_status',
       'unschedule_workout',
       'weekly_load',
