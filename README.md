@@ -23,7 +23,7 @@ it and write workouts to your watch.
 | 🔄  | **Syncs Garmin Connect by itself.** Logs in like the mobile app (SSO + MFA), keeps only its tokens, and pulls activities, sleep, HRV, readiness, weigh-ins and the calendar every hour. The whole history on demand.                                                                                                                                                                             |
 | 📊  | **A web app to look at it.** Today first: the night against your own 28-day normal (green, orange, red, and why), the planned workout, the day's planned burn, your notes. Then stats, runs, every activity with its route and its curves, sleep night by night. Plain SVG charts, in two themes: classic (the default, light and dark) and paper.                                               |
 | ⚖️  | **Withings weigh-ins too.** Connect a Withings scale once (OAuth): its weight, fat, muscle, water, bone mass and visceral fat land in the same `body` table every hour, on a loop of their own.                                                                                                                                                                                                  |
-| 🤖  | **An MCP for Claude.** 40 tools: list and compare runs, a morning readiness check, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, and read-only SQL on everything. |
+| 🤖  | **An MCP for Claude.** 41 tools: list and compare runs, a morning readiness check, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, and read-only SQL on everything. |
 | 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                               |
 | 🧩  | **One API, two faces.** One list of tools serves the MCP (`/mcp`) and REST with its OpenAPI document (`/api`).                                                                                                                                                                                                                                                                                   |
 | 🫀  | **A 3D body map.** Click a 3D anatomical model (lower body and trunk) exactly where it hurts: the pain goes to your journal with its structure, and Claude reads it back (`body_history`) to triage it.                                                                                                                                                                                          |
@@ -120,11 +120,11 @@ Claude Code finds the app's OAuth server by itself and keeps its own tokens. `/a
 apps you allowed and revokes any of them. You can also pass the app's password as a bearer
 token: `--header "Authorization: Bearer <password>"`.
 
-A tool of an optional part is listed only while that part is on (see below): 15 tools on a fresh
+A tool of an optional part is listed only while that part is on (see below): 16 tools on a fresh
 install, 40 with everything on.
 
 <details>
-<summary><b>The 40 tools</b></summary>
+<summary><b>The 41 tools</b></summary>
 
 **Your data (read-only)**
 
@@ -143,6 +143,7 @@ install, 40 with everything on.
 - `weekly_load`: acute and chronic load.
 - `planned_workouts`.
 - `sync_status`: the Garmin session, the last syncs, how fresh the data is.
+- `sync_now`: one sync with Garmin Connect now, without waiting for the hourly one.
 - `schema` and `sql`: one read-only SQLite statement per call. It is enforced by SQLite itself
   (read-only connection, `query_only`, an authorizer that only allows reads) and runs in its own
   process, killed after 30 s.

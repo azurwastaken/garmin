@@ -27,6 +27,7 @@ import { clock } from '../format.ts'
 import { COURSE_ACTIVITIES } from '../garmin/course-builder.ts'
 import { GarminCourses } from '../garmin/courses.ts'
 import { GarminLogin } from '../garmin/login.ts'
+import { GarminSync } from '../garmin/sync.ts'
 import { buildWorkout, findExercises, WorkoutSchema } from '../garmin/workout-builder.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
 import { Journal } from '../journal/log.ts'
@@ -55,7 +56,7 @@ import { bodyHistoryOf } from './views.ts'
 // operation (under /api). A tool of an optional part of the app (see features.ts) carries its
 // `feature`: neither listed nor callable while that part is off.
 
-const DATA_MODEL = `Data: the user's Garmin history (watch, scale): every activity from its FIT file (laps, per-second samples) and Garmin Connect's summary, plus daily wellness (sleep, HRV, resting HR, body battery, readiness), weigh-ins and the Garmin calendar's planned workouts. Synced from Garmin Connect every hour (sync_status tells when). The SQL is read-only; the workout tools (create_workout, schedule_workout, unschedule_workout, delete_workout) write to the Garmin calendar and refresh planned_workouts right after; create_course puts a private course (a route to follow) from a GPX of data/ on Garmin Connect and sends it to the watch, delete_course removes one; log_note adds a note to the user's journal; log_caffeine logs a drink with caffeine and delete_caffeine removes one logged by mistake; log_meal logs when the user ate and delete_meal removes a meal logged by mistake; body_history reads the pains pinned on the web app's 3D body map; add_race and plan_race write the user's target races and their plans; set_nutrition_plan writes the nutrition plan agreed with the user; set_supplements writes the supplements the user takes; set_strength_program writes the strength programme, schedule_strength places a week's strength sessions and pushes them to the Garmin calendar; sleep_insights analyses the nights (bedtime and duration against recovery, the window they point to, tonight's advice).
+const DATA_MODEL = `Data: the user's Garmin history (watch, scale): every activity from its FIT file (laps, per-second samples) and Garmin Connect's summary, plus daily wellness (sleep, HRV, resting HR, body battery, readiness), weigh-ins and the Garmin calendar's planned workouts. Synced from Garmin Connect every hour (sync_status tells when; sync_now fetches it now). The SQL is read-only; the workout tools (create_workout, schedule_workout, unschedule_workout, delete_workout) write to the Garmin calendar and refresh planned_workouts right after; create_course puts a private course (a route to follow) from a GPX of data/ on Garmin Connect and sends it to the watch, delete_course removes one; log_note adds a note to the user's journal; log_caffeine logs a drink with caffeine and delete_caffeine removes one logged by mistake; log_meal logs when the user ate and delete_meal removes a meal logged by mistake; body_history reads the pains pinned on the web app's 3D body map; add_race and plan_race write the user's target races and their plans; set_nutrition_plan writes the nutrition plan agreed with the user; set_supplements writes the supplements the user takes; set_strength_program writes the strength programme, schedule_strength places a week's strength sessions and pushes them to the Garmin calendar; sleep_insights analyses the nights (bedtime and duration against recovery, the window they point to, tonight's advice).
 Conventions: timestamps ISO 8601 UTC text, start_local local wall time, day YYYY-MM-DD (local). Metres, seconds, m/s, bpm, kg. Cadence is steps/min on foot, rpm on a bike.
 Tables and views:
 - activities: one row per Garmin Connect activity (id = its activity id). sport (Connect's type: running, trail_running, cycling, lap_swimming, hiking, strength_training…), name, start_time, start_local, day, elapsed_s, moving_s, distance_m, ascent_m, descent_m, avg_hr, max_hr, avg_speed, max_speed, avg_cadence, max_cadence, avg_power, max_power, norm_power, calories, training_load (Garmin's EPOC load), aerobic_te / anaerobic_te (training effect 0-5), te_label (TEMPO, BASE…), vo2max, rpe (0-10) and feel (0-100) entered after it, hr_z1_s…hr_z5_s (seconds in the watch's HR zones), hr_zone_bounds (JSON: the zones' top bounds [z0, z1…z5]), workout_name (the structured workout run, as in planned_workouts.name), gear, device, start_lat/start_lon, polyline (Google encoded, precision 5).
@@ -294,6 +295,34 @@ const syncStatus = tool(
         const status = yield* Tools.use((tools) => tools.syncStatus)
         const session = yield* GarminLogin.use((login) => login.status)
         return { garmin_session: session, withings: yield* withingsStatus, ...status }
+      }),
+  }
+)
+
+const syncNow = tool(
+  {
+    name: 'sync_now',
+    title: 'Sync with Garmin Connect now',
+    description:
+      "Fetch from Garmin Connect now, without waiting for the hourly sync: the new activities (FIT files), the last days' sleep, HRV and readiness, the weigh-ins and the calendar, then stored. It answers when the sync is done (usually under a minute): ok, files_written, warnings, error, and logged_out (Garmin refused the session: the user must log in again at /garmin on the web app). Use it when the user just finished an activity or just woke up and the data is not there yet. Refused while a sync is already running: read sync_status a minute later.",
+    method: 'POST',
+    path: '/sync',
+    tags: ['sync'],
+    readOnly: false,
+    idempotent: true,
+    openWorld: true,
+  },
+  {
+    handler: () =>
+      Effect.gen(function* () {
+        const sync = yield* GarminSync
+        // A second run would wait for the first (the whole history, at worst) and fetch it again
+        if (yield* sync.running) {
+          return yield* new BadRequest({
+            message: 'A sync is already running: read sync_status in a minute.',
+          })
+        }
+        return yield* sync.run()
       }),
   }
 )
@@ -1164,6 +1193,7 @@ const all = [
   weeklyLoad,
   plannedWorkouts,
   syncStatus,
+  syncNow,
   schema,
   sql,
   logNote,
