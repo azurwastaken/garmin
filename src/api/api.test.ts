@@ -793,6 +793,8 @@ describe('the nutrition tools', () => {
     })
     expect(Object.keys(data as object).toSorted()).toEqual([
       'day',
+      'eaten',
+      'eaten_days',
       'ideas',
       'latest',
       'levers',

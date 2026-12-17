@@ -9,6 +9,14 @@ import { Database, type DatabaseError } from '../db.ts'
 import { writeAtomic } from '../files.ts'
 
 import { type Classified, dayType, type DoneSession, type PlannedSession } from './day-type.ts'
+import {
+  type Eaten,
+  type EatenDay,
+  EATEN_DAYS,
+  eatenDays,
+  eatenOn,
+  type FoodEntry,
+} from './eaten.ts'
 import { type DayIdeas, dayIdeas } from './ideas.ts'
 import { type Lever, type LeverFacts, leversOf, type LeverWindows, leverWindows } from './levers.ts'
 import { type PeakWeight, peakWeight } from './peak.ts'
@@ -44,10 +52,11 @@ import {
   weightDays,
 } from './trend.ts'
 
-// The nutrition page's and the coach's answer: today's target from the day's type, the weight
-// trend against the plan, the phase, today's supplements, the peak weight and its levers, and a day
-// of meal ideas for the target. The plan and the supplements are their files in data/ (read on each
-// request, never in SQLite); the weigh-ins, the sessions, the steps and the nights are SQLite's.
+// The nutrition page's and the coach's answer: today's target from the day's type, what was eaten
+// (the Yazio diary) today and the days before, the weight trend against the plan, the phase,
+// today's supplements, the peak weight and its levers, and a day of meal ideas for the target. The
+// plan and the supplements are their files in data/ (read on each request, never in SQLite); the
+// weigh-ins, the sessions, the steps, the nights and the food are SQLite's.
 
 export type NutritionSpan = (typeof NUTRITION_SPANS)[number]
 
@@ -55,6 +64,10 @@ export interface NutritionToday {
   readonly today: string
   readonly day: Classified
   readonly target: DayTarget
+  // Today's diary, by meal
+  readonly eaten: Eaten
+  // The week's days up to today, oldest first
+  readonly eaten_days: ReadonlyArray<EatenDay>
   readonly phase: Phase | null
   readonly trend: Trend
   readonly status: Status
@@ -90,6 +103,8 @@ export const nutritionView = (input: {
   readonly supplements: ReadonlyArray<Supplement>
   readonly facts: LeverFacts
   readonly windows: LeverWindows
+  // The diary's entries of the week up to today
+  readonly food: ReadonlyArray<FoodEntry>
 }): NutritionView => {
   const { plan, today, span, weighIns } = input
   const day = dayType(input.done, input.planned, input.z4FloorBpm)
@@ -102,6 +117,8 @@ export const nutritionView = (input: {
     today,
     day,
     target,
+    eaten: eatenOn(input.food, today),
+    eaten_days: eatenDays(input.food, today),
     phase,
     trend,
     status: statusOf(plan, phase, trend, today),
@@ -301,6 +318,12 @@ export class Nutrition extends Context.Service<
         )
         const windows = leverWindows(earlierDay(today, now))
         const facts = yield* leverFactsOn(windows).pipe(Effect.provideService(Database, database))
+        const food = yield* database.use((db) =>
+          db.all<FoodEntry>(sql`
+            SELECT day, time, meal, name, amount, unit, kcal, carb_g, protein_g, fat_g FROM food
+            WHERE day >= ${addDays(today, -(EATEN_DAYS - 1))} AND day <= ${today}
+            ORDER BY day, time`)
+        )
         return nutritionView({
           plan: current,
           today,
@@ -312,6 +335,7 @@ export class Nutrition extends Context.Service<
           supplements: (yield* supplements).supplements,
           facts,
           windows,
+          food,
         })
       })
 

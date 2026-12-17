@@ -101,6 +101,7 @@ layer(withTimeout(Reader.layer), { excludeTestServices: true })('Reader', (it) =
         'body',
         'caffeine',
         'daily',
+        'food',
         'journal',
         'laps',
         'meals',

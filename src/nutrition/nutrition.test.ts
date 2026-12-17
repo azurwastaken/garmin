@@ -5,6 +5,7 @@ import { fitRun, put, rows, sql, testLayer } from '../../test/fixtures.ts'
 import { addDays, monthEnd, parisToday } from '../days.ts'
 import { Ingest, Storage } from '../ingest.ts'
 
+import type { FoodEntry } from './eaten.ts'
 import { leverWindows } from './levers.ts'
 import { leverFactsOn, Nutrition, nutritionView } from './nutrition.ts'
 import { DEFAULT_PLAN } from './plan.ts'
@@ -33,6 +34,17 @@ const putWeighIns = (weighIns: ReadonlyArray<readonly [string, number]>) =>
 
 const NO_FACTS = { active_days: 0, strength_sessions: 0, running_km: 0, steps: [], nights: [] }
 
+// A diary entry of 10 g of protein, 30 of carbs and 5 of fat
+const entry = (fields: Pick<FoodEntry, 'day' | 'time' | 'meal' | 'kcal'>): FoodEntry => ({
+  name: 'Riz',
+  amount: 100,
+  unit: 'g',
+  carb_g: 30,
+  protein_g: 10,
+  fat_g: 5,
+  ...fields,
+})
+
 describe('nutritionView', () => {
   it('judges the trend in the phase today falls in, from that phase’s start', () => {
     const view = nutritionView({
@@ -54,7 +66,32 @@ describe('nutritionView', () => {
       supplements: [],
       facts: NO_FACTS,
       windows: leverWindows('2026-11-24'),
+      food: [
+        entry({ day: '2026-11-24', time: '2026-11-24 12:40:00', meal: 'lunch', kcal: 620 }),
+        entry({ day: '2026-11-24', time: '2026-11-24 08:05:00', meal: 'breakfast', kcal: 410 }),
+        entry({ day: '2026-11-24', time: '2026-11-24 08:10:00', meal: 'breakfast', kcal: null }),
+        entry({ day: '2026-11-22', time: '2026-11-22 19:30:00', meal: 'dinner', kcal: 900 }),
+      ],
     })
+    // Today by meal, breakfast first; the entry Yazio no longer knows counts for nothing
+    expect(view.eaten).toMatchObject({
+      day: '2026-11-24',
+      logged: true,
+      kcal: 1030,
+      meals: [
+        { meal: 'breakfast', kcal: 410, entries: { length: 2 } },
+        { meal: 'lunch', kcal: 620 },
+      ],
+    })
+    expect(view.eaten_days.map((day) => [day.day, day.logged, day.kcal])).toEqual([
+      ['2026-11-18', false, 0],
+      ['2026-11-19', false, 0],
+      ['2026-11-20', false, 0],
+      ['2026-11-21', false, 0],
+      ['2026-11-22', true, 900],
+      ['2026-11-23', false, 0],
+      ['2026-11-24', true, 1030],
+    ])
     expect(view).toMatchObject({
       day: { type: 'rest' },
       target: { kcal: 1900 },
@@ -104,7 +141,9 @@ describe('nutritionView', () => {
       supplements: [],
       facts: NO_FACTS,
       windows: leverWindows('2026-11-24'),
+      food: [],
     })
+    expect(view.eaten).toMatchObject({ logged: false, kcal: 0, meals: [] })
     expect(view.peak.kind).toBe('no-weigh-in')
     expect(view.levers.find((lever) => lever.key === 'protein')).toMatchObject({
       measured: { from: '2026-10-01', to: '2026-10-01' },

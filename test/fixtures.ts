@@ -30,6 +30,7 @@ const testConfig = Layer.unwrap(
           WITHINGS_CLIENT_ID: 'client',
           WITHINGS_CLIENT_SECRET: 'secret',
           STRAVA_SESSION_PATH: join(directory, 'session', 'strava.json'),
+          YAZIO_SESSION_PATH: join(directory, 'session', 'yazio.json'),
           STRAVA_CLIENT_ID: 'strava-client',
           STRAVA_CLIENT_SECRET: 'strava-secret',
           PASSWORD_PATH: join(directory, 'session', 'password'),

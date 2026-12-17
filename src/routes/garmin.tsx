@@ -7,6 +7,7 @@ import { pageTitle } from '#src/components/nav.ts'
 import type { ConnectResult as StravaResult } from '#src/strava/sync.ts'
 import type { Sent } from '#src/strava/upload.ts'
 import type { ConnectResult } from '#src/withings/sync.ts'
+import type { YazioLoginResult, YazioStatus } from '#src/yazio/sync.ts'
 
 // What the Withings callback came to: a fixed word, never Withings' text
 const CONNECTED: Record<ConnectResult, { readonly good: boolean; readonly text: string }> = {
@@ -39,7 +40,7 @@ const isStravaResult = (value: unknown): value is StravaResult =>
   typeof value === 'string' && Object.hasOwn(STRAVA_CONNECTED, value)
 
 // The Garmin account: is it connected, log it in (email, password, then the MFA code), sync now,
-// the last syncs, Withings and Strava, then how it works, folded
+// the last syncs, Withings, Strava and Yazio, then how it works, folded
 export const Route = createFileRoute('/garmin')({
   // How the Withings or Strava connection went (its callback's redirect)
   validateSearch: (
@@ -292,6 +293,149 @@ const SENT_WORD: Record<Sent['result'], string> = {
   sent: 'envoyée',
   duplicate: 'déjà sur Strava',
   refused: 'refusée par Strava',
+}
+
+// What logging in to Yazio came to: a fixed word, never Yazio's text
+const YAZIO_LOGIN: Record<YazioLoginResult, { readonly good: boolean; readonly text: string }> = {
+  connected: {
+    good: true,
+    text: 'Yazio connecté : la première synchro prend les 90 derniers jours.',
+  },
+  refused: { good: false, text: 'Yazio a refusé l’email ou le mot de passe.' },
+  failed: {
+    good: false,
+    text: 'Yazio : la connexion a échoué (voir les logs du serveur), réessaie.',
+  },
+}
+
+const daysWritten = (days: number) =>
+  days === 0 ? 'rien de nouveau' : days === 1 ? '1 jour mis à jour' : `${days} jours mis à jour`
+
+function YazioCard({ view, onChange }: { view: YazioStatus; onChange: () => void }) {
+  const [result, setResult] = useState<YazioLoginResult | null>(null)
+  const [pending, setPending] = useState(false)
+  const [relogin, setRelogin] = useState(false)
+  const last = view.last
+  const refused = last?._tag === 'LoggedOut' && view.logged_in
+  const shown = result === null ? undefined : YAZIO_LOGIN[result]
+
+  const login = async (form: FormData) => {
+    setPending(true)
+    try {
+      const answer = await api.web.yazioLogin({
+        email: field(form, 'email'),
+        password: field(form, 'password'),
+      })
+      setResult(answer)
+      if (answer === 'connected') {
+        setRelogin(false)
+        onChange()
+      }
+    } catch {
+      setResult('failed')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Yazio</h2>
+      {shown ? (
+        <p className="note">
+          <span className={`status ${shown.good ? 'good' : 'bad'}`}>{shown.text}</span>
+        </p>
+      ) : null}
+      <p>
+        {view.logged_in ? (
+          refused ? (
+            <span className="status bad">Yazio a refusé la session : reconnecte-toi</span>
+          ) : (
+            <span className="status good">
+              Connecté : ton journal arrive sur la page Nutrition
+              {view.connected_at === null ? '' : ` depuis le ${dayOf(view.connected_at)}`}
+            </span>
+          )
+        ) : (
+          <span className="status bad">Non connecté</span>
+        )}
+      </p>
+      <p className="note">
+        Tes repas, kcal et macros notés dans Yazio, relus toutes les 30 minutes et comparés à ta
+        cible du jour. Yazio n’a pas d’API publique : l’app se connecte comme son app mobile, et
+        peut casser le jour où Yazio change la sienne.
+      </p>
+      {view.logged_in ? (
+        <div className="table-wrap">
+          <table>
+            <tbody>
+              <tr>
+                <td className="muted">Session enregistrée</td>
+                <td>{when(view.saved_at)}</td>
+              </tr>
+              <tr>
+                <td className="muted">Synchro</td>
+                <td>
+                  {last === null
+                    ? '–'
+                    : last._tag === 'Synced'
+                      ? `dernière le ${when(last.at)} (${daysWritten(last.days_written)})`
+                      : last._tag === 'LoggedOut'
+                        ? `session refusée le ${when(last.at)}`
+                        : `échec le ${when(last.at)} : ${last.error.split('\n')[0] ?? ''}`}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {!view.logged_in || refused || relogin ? (
+        <form
+          className="stack"
+          style={{ marginTop: 12 }}
+          onSubmit={(event) => {
+            event.preventDefault()
+            void login(new FormData(event.currentTarget))
+          }}
+        >
+          <label>
+            Email Yazio
+            <input name="email" type="email" autoComplete="off" required />
+          </label>
+          <label>
+            Mot de passe Yazio
+            <input name="password" type="password" autoComplete="off" required />
+          </label>
+          <button className="primary" type="submit" disabled={pending}>
+            {pending ? 'Connexion à Yazio…' : 'Se connecter à Yazio'}
+          </button>
+          <p className="note muted">
+            Le mot de passe part directement à Yazio et n’est jamais enregistré. Un compte créé avec
+            Google ou Apple n’a pas de mot de passe : définis-en un dans l’app Yazio.
+          </p>
+        </form>
+      ) : null}
+      {view.logged_in ? (
+        <div className="row" style={{ marginTop: 12 }}>
+          {refused ? null : (
+            <button className="secondary" onClick={() => setRelogin((v) => !v)}>
+              Reconnecter
+            </button>
+          )}
+          <button
+            className="secondary"
+            onClick={() => {
+              if (window.confirm('Oublier la session Yazio ? Les repas déjà relus restent.')) {
+                void api.web.yazioLogout().then(onChange)
+              }
+            }}
+          >
+            Déconnecter
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 function StravaCard({ view, onChange }: { view: StravaView; onChange: () => void }) {
@@ -604,6 +748,7 @@ function GarminPage() {
       <div className="grid cols-2">
         <WithingsCard view={view.withings} onChange={() => void refresh()} />
         <StravaCard view={view.strava} onChange={() => void refresh()} />
+        <YazioCard view={view.yazio} onChange={() => void refresh()} />
       </div>
 
       <details className="card install">

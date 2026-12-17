@@ -360,6 +360,31 @@ export const meals = sqliteTable(
   (table) => [index('meals_day').on(table.day)]
 )
 
+// What the user ate: one row per entry of their Yazio diary, one file per day in data/yazio/ (see
+// yazio/diary.ts); rebuilt whenever one of them changes or goes
+export const food = sqliteTable(
+  'food',
+  {
+    // The diary's day
+    day: text().notNull(),
+    // Yazio's id of the entry
+    id: text().notNull(),
+    // When it was logged, Yazio's local YYYY-MM-DD HH:MM:SS
+    time: text().notNull(),
+    meal: text().$type<MealKind>().notNull(),
+    name: text().notNull(),
+    // In unit: g or ml (a product), portion (a recipe); null for a quick entry
+    amount: real(),
+    unit: text(),
+    // Of the amount eaten; null when Yazio no longer knows the product
+    kcal: real(),
+    carb_g: real(),
+    protein_g: real(),
+    fat_g: real(),
+  },
+  (table) => [primaryKey({ columns: [table.day, table.id] })]
+)
+
 // Every file of data/ ingested: one whose size and mtime have not changed is not read again
 export const rawFiles = sqliteTable('raw_files', {
   path: text().primaryKey(),

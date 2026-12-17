@@ -42,6 +42,7 @@ import {
   body,
   caffeine,
   daily,
+  food,
   journal,
   laps,
   meals,
@@ -54,6 +55,7 @@ import {
 import { logRows } from './strength/log.ts'
 import { connectSets, type StrengthSet } from './strength/sets.ts'
 import { SOURCE as WITHINGS, withingsBody } from './withings/measures.ts'
+import { foodRows } from './yazio/diary.ts'
 
 // data/ → SQLite. The files are the source of truth (see README.md): each pass reads only those
 // whose size or mtime changed since the last, and --rebuild empties the tables and reads them all.
@@ -80,6 +82,7 @@ type Kind =
   | { readonly kind: 'journal' }
   | { readonly kind: 'caffeine' }
   | { readonly kind: 'meals' }
+  | { readonly kind: 'food' }
   | { readonly kind: 'strength_log' }
   | { readonly kind: 'calendar'; readonly month: string }
   | { readonly kind: 'workout'; readonly id: number }
@@ -99,6 +102,7 @@ const classify = (path: string): Kind | null => {
   if (/^journal\/\d{4}\/[^/]+\.json$/u.test(path)) return { kind: 'journal' }
   if (/^caffeine\/\d{4}\/[^/]+\.json$/u.test(path)) return { kind: 'caffeine' }
   if (/^meals\/\d{4}\/[^/]+\.json$/u.test(path)) return { kind: 'meals' }
+  if (/^yazio\/\d{4}\/\d{4}-\d{2}-\d{2}\.json$/u.test(path)) return { kind: 'food' }
   if (/^strength\/log\/\d{4}\/[^/]+\.json$/u.test(path)) return { kind: 'strength_log' }
   match = /^connect\/calendar\/(\d{4}-\d{2})\.json$/u.exec(path)
   if (match?.[1] !== undefined) return { kind: 'calendar', month: match[1] }
@@ -255,6 +259,7 @@ export class Ingest extends Context.Service<
                 journal,
                 caffeine,
                 meals,
+                food,
                 strengthLog,
                 rawFiles,
               ]) {
@@ -412,11 +417,16 @@ export class Ingest extends Context.Service<
           yield* done(file, month === null ? 'not a Withings month' : null)
         }
 
-        // A table of files of their own (journal, caffeine, meals: a row each; strength_log: a
-        // session's sets): rebuilt from every file of its kind once one of them changed or went (a
+        // A table of files of their own (journal, caffeine, meals: a row each; food: a day's
+        // entries; strength_log: a session's sets): rebuilt from every file of its kind once one of them changed or went (a
         // deleted file's rows go with it, and its path leaves raw_files)
         const rebuildFiled = Effect.fnUntraced(function* <
-          T extends typeof journal | typeof caffeine | typeof meals | typeof strengthLog,
+          T extends
+            | typeof journal
+            | typeof caffeine
+            | typeof meals
+            | typeof food
+            | typeof strengthLog,
         >(
           table: T,
           rowsOf: (
@@ -453,6 +463,7 @@ export class Ingest extends Context.Service<
         yield* rebuildFiled(journal, journalRows)
         yield* rebuildFiled(caffeine, caffeineRows)
         yield* rebuildFiled(meals, mealRows)
+        yield* rebuildFiled(food, foodRows)
         yield* rebuildFiled(strengthLog, logRows)
 
         // Activities: each one touched by a changed FIT file, summary or exercise sets, rebuilt

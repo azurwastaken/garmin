@@ -32,6 +32,7 @@ import { StrengthProgramJson } from '../strength/program.ts'
 import { proposalOf, Strength, StrengthError } from '../strength/strength.ts'
 import { LOAD_MAX_WEEKS, READINESS_MAX_DAYS, Tools } from '../tools.ts'
 import { withingsStatus, WithingsSync } from '../withings/sync.ts'
+import { yazioStatus, YazioSync } from '../yazio/sync.ts'
 
 import { Day, standard, tool } from './base.ts'
 import { GUIDE, GUIDE_TOPICS, SYNC_NOW_TIMEOUT_S } from './guide.ts'
@@ -288,6 +289,7 @@ const syncStatusOf = Effect.gen(function* () {
     garmin_session: session,
     withings: yield* withingsStatus,
     strava: yield* stravaStatus,
+    yazio: yield* yazioStatus,
     ...status,
   }
 })
@@ -296,7 +298,7 @@ const syncStatus = tool({
   name: 'sync_status',
   title: 'Sync status',
   description:
-    "Whether the data is fresh: garmin_session (logged in, as whom, token expiry), last_runs (when, files written, warnings, error; logged_out: log in again at /garmin on the web app), last_success_at, the latest activity, night and weigh-in stored, ingest_errors; withings: the scale's connection and last sync; strava: the sends of activities to Strava (LoggedOut: connect again at /garmin). Check it when data looks missing or stale; sync_now syncs at once. Details: guide sync.",
+    "Whether the data is fresh: garmin_session (logged in, as whom, token expiry), last_runs (when, files written, warnings, error; logged_out: log in again at /garmin on the web app), last_success_at, the latest activity, night and weigh-in stored, ingest_errors; withings: the scale's connection and last sync; strava: the sends of activities to Strava (LoggedOut: connect again at /garmin); yazio: the food diary's sync. Check it when data looks missing or stale; sync_now syncs at once. Details: guide sync.",
   method: 'GET',
   path: '/sync-status',
   tags: ['sync'],
@@ -380,6 +382,7 @@ const syncNow = tool({
         // sends what this sync brings once it ends
         yield* WithingsSync.use((sync) => sync.trigger)
         yield* StravaSync.use((sync) => sync.trigger)
+        yield* YazioSync.use((sync) => sync.trigger)
         const started = yield* Clock.currentTimeMillis
         const wait = yield* GarminSync.use((sync) =>
           sync.syncNow(Duration.seconds(input.timeout_s ?? SYNC_NOW_TIMEOUT_S))
@@ -989,7 +992,7 @@ const nutritionToday = tool({
   name: 'nutrition_today',
   title: "Today's nutrition target, weight trend, supplements and peak weight",
   description:
-    "What the nutrition plan says on a day (Paris; day, default today): day (its type: rest, easy, quality or long, and why), period (set_status, or null), target (kcal, protein, run carbs per hour), phase, trend (kg_per_week, its weigh-ins) and status (on-track, too-fast, slow, stalled, too-few, maintenance, no-phase), latest weigh-in; supplements (the day's intakes, schedules, nutrient totals against upper limits); peak (lean mass, peak weight at 10-13 % fat, dates at the plan's pace); levers (ranked, with kcal effects); ideas (a day of meals for the target). What each means: guide nutrition.",
+    "What the nutrition plan says on a day (Paris; day, default today): day (its type: rest, easy, quality or long, and why), period (set_status, or null), target (kcal, protein, run carbs per hour), phase, trend (kg_per_week, its weigh-ins) and status (on-track, too-fast, slow, stalled, too-few, maintenance, no-phase), latest weigh-in; supplements (the day's intakes, nutrients vs upper limits); peak (lean mass, peak weight at 10-13 % fat, its dates); levers (ranked, with kcal effects); ideas (a day of meals for the target); eaten, eaten_days (Yazio diary). What each means: guide nutrition.",
   method: 'GET',
   path: '/nutrition/today',
   tags: ['nutrition'],

@@ -127,6 +127,22 @@ sends each activity started since the connection, its original FIT file, once: a
 and meditation. Each one sent leaves a record in `data/strava/<activityId>.json` (sent, already on
 Strava, or refused). Only the tokens are kept, in their own file (`STRAVA_SESSION_PATH`, 0600).
 
+## 🥗 Read the Yazio diary (optional)
+
+Yazio has no API for other apps: the app logs in as Yazio's own mobile app does (its API v15, as
+reverse-engineered by [juriadams/yazio](https://github.com/juriadams/yazio)), so it may break the
+day Yazio changes it.
+
+1. **Log in** on `/garmin` ("Connecter Yazio") with the Yazio account's email and password. They go
+   to Yazio once, for its tokens: neither is kept. An account made with Google or Apple has no
+   password: set one in Yazio first.
+
+Every 30 minutes the app asks Yazio for its totals of each day of the last 90 days, then fetches
+the entries of the days that changed (products, recipes and quick entries, with what each amount
+holds) into `data/yazio/YYYY/<day>.json`, the `food` table. `/nutrition` shows what was eaten
+against the day's target; `nutrition_today` gives it to Claude. Only the tokens are kept, in their
+own file (`YAZIO_SESSION_PATH`, 0600).
+
 ## 🤖 Connect Claude
 
 ```sh
@@ -394,6 +410,8 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
   developer app's secret comes from the environment, never from a file the app writes.
 - **The Strava session.** The same, in `STRAVA_SESSION_PATH`. It may only upload activities
   (`activity:write`): the app reads nothing from Strava.
+- **The Yazio session.** The same, in `YAZIO_SESSION_PATH`. The Yazio password goes to Yazio once
+  and is never stored.
 - **One password** guards the app.
   - It is chosen on `/setup` (any length) and changed on `/password`.
   - Only its scrypt hash is kept (`PASSWORD_PATH`).
@@ -427,6 +445,7 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `connect/body/YYYY-MM.json`                | a month of weigh-ins and body composition                                            | sync         |
 | `withings/YYYY-MM.json`                    | a month of Withings measure groups, as getmeas returned them                         | sync         |
 | `strava/<activityId>.json`                 | an activity sent to Strava: sent, already there or refused, its Strava id (not read) | Strava sends |
+| `yazio/YYYY/<day>.json`                    | a day of the Yazio diary: its entries with their nutrients, Yazio's day totals       | Yazio sync   |
 | `connect/calendar/YYYY-MM.json`            | a month of the Garmin calendar (scheduled workouts)                                  | sync         |
 | `journal/YYYY/<instant>.json`              | one note of your journal                                                             | `log_note`   |
 | `status/<from>.<kind>.json`                | one status period: ill, injured, travel or holiday (read on each request)            | `set_status` |

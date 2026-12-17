@@ -29,6 +29,8 @@ import { Strength } from './strength/strength.ts'
 import { Tools } from './tools.ts'
 import { WithingsSession } from './withings/session.ts'
 import { WithingsSync } from './withings/sync.ts'
+import { YazioSession } from './yazio/session.ts'
+import { YazioSync } from './yazio/sync.ts'
 
 // The app's layers, composed once: the server, the CLIs, scripts and tests pick the part they need.
 // Each part leaves the platform (files, child processes, HTTP) and the config open, so a test gives
@@ -65,7 +67,14 @@ export const Strava = StravaSync.layer.pipe(
   Layer.provideMerge(Garmin)
 )
 
-// Everything the server runs: Garmin, Withings, Strava, the MCP's and the web pages' queries, the
+// The Yazio account (the food diary): its session (a file of its own), its sync into data/ and
+// SQLite, on a loop of its own
+export const Yazio = YazioSync.layer.pipe(
+  Layer.provideMerge(YazioSession.layer),
+  Layer.provideMerge(Storage)
+)
+
+// Everything the server runs: Garmin, Withings, Strava, Yazio, the MCP's and the web pages' queries, the
 // journal, the status periods, the caffeine tracker, the meal log, the races (their files, the
 // elevation tiles, and the map areas downloaded from IGN), the nutrition plan and the weight trend,
 // the strength programme, its sessions and logbook, the anatomy model of the body map, the
@@ -75,6 +84,7 @@ export const Services = Layer.mergeAll(
   Garmin,
   Withings,
   Strava,
+  Yazio,
   Reader.layer,
   Tools.layer,
   Journal.layer,
@@ -102,11 +112,12 @@ export const Services = Layer.mergeAll(
 export const App = Services.pipe(Layer.provideMerge(Platform))
 
 // The background jobs: the Garmin and Withings syncs every 3 hours (each ingests what it wrote),
-// the sends to Strava every 10 minutes, and the ingest of data/ every 5 minutes for what lands
-// there otherwise (an export's backfill)
+// the sends to Strava every 10 minutes, the Yazio diary's every 30, and the ingest of data/ every 5
+// minutes for what lands there otherwise (an export's backfill)
 export const Jobs = Layer.mergeAll(
   GarminSync.scheduler,
   WithingsSync.scheduler,
   StravaSync.scheduler,
+  YazioSync.scheduler,
   Ingest.scheduler
 )

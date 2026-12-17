@@ -64,7 +64,7 @@ session_files() {
 	session=("$ROOT/.tokens/password")
 	if [ -f "$ROOT/.tokens/logged-out" ]; then session+=("$ROOT/.tokens/logged-out"); fi
 	if $final; then
-		for name in garmin.json withings.json strava.json; do
+		for name in garmin.json withings.json strava.json yazio.json; do
 			if [ -f "$ROOT/.tokens/$name" ]; then session+=("$ROOT/.tokens/$name"); fi
 		done
 	fi

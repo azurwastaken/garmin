@@ -7,7 +7,9 @@ import { dayLabel, fmt, numericDay, plural } from '#src/components/format.ts'
 import { NUTRITION, pageTitle } from '#src/components/nav.ts'
 import { TabPages } from '#src/components/tab-pages.tsx'
 import { daysBetween } from '#src/days.ts'
+import { MEAL_LABELS } from '#src/meals/meal.ts'
 import type { Classified } from '#src/nutrition/day-type.ts'
+import type { Eaten, EatenDay, FoodEntry } from '#src/nutrition/eaten.ts'
 import { type DayIdeas, FOODS, type Slot } from '#src/nutrition/ideas.ts'
 import { type Lever, type LeverKey, SNACK_WINDOW_H } from '#src/nutrition/levers.ts'
 import type { NutritionView } from '#src/nutrition/nutrition.ts'
@@ -29,7 +31,8 @@ import {
 } from '#src/nutrition/trend.ts'
 
 // Weight and nutrition: today's target from the day's type, the weight trend against the plan
-// agreed with the coach and the phase; a day of meal ideas for the target; today's supplements and
+// agreed with the coach and the phase; what was eaten (the Yazio diary) against the target, today
+// by meal and the week; a day of meal ideas for the target; today's supplements and
 // their nutrients against their upper limits; the weigh-ins with their 7-day mean and the deficit's
 // corridor; the peak weight and its levers; then fat and muscle. The plan is
 // data/nutrition/plan.json (the MCP's set_nutrition_plan), the supplements
@@ -142,6 +145,115 @@ function TargetCard({ view }: { view: NutritionView }) {
         {FROM_LABEL[day.from]} : {day.reason}
       </p>
     </div>
+  )
+}
+
+// An entry's amount: 150 g, 1,5 portion; nothing for a quick entry
+const amountOf = (entry: FoodEntry) =>
+  entry.amount === null
+    ? null
+    : entry.unit === 'portion'
+      ? `${fmt(entry.amount, 1)} portion${entry.amount > 1 ? 's' : ''}`
+      : `${fmt(entry.amount)} ${entry.unit ?? ''}`.trim()
+
+// What is left of the day's kcal, or how far over
+const leftOf = (eaten: number, target: number) =>
+  eaten <= target ? `reste ${fmt(target - eaten)} kcal` : `${fmt(eaten - target)} kcal au-dessus`
+
+function EatenSection({
+  eaten,
+  days,
+  target,
+}: {
+  eaten: Eaten
+  days: ReadonlyArray<EatenDay>
+  target: DayTarget
+}) {
+  return (
+    <section>
+      <h2>Mangé</h2>
+      <p className="sub">
+        Ton journal Yazio face à la cible du jour, mis à jour toutes les 30 minutes
+      </p>
+      {days.every((day) => !day.logged) ? (
+        <div className="card">
+          <p className="note">
+            Rien de noté dans Yazio ces 7 derniers jours. <Link to="/garmin">Connecte Yazio</Link>{' '}
+            pour voir ici ce que tu manges.
+          </p>
+        </div>
+      ) : (
+        <div className="grid cols-2">
+          <div className="card tile">
+            <h2>Aujourd’hui</h2>
+            <div className="value">
+              {fmt(eaten.kcal)}
+              <small>/ {fmt(target.kcal)} kcal</small>
+            </div>
+            <p className="note">
+              {leftOf(eaten.kcal, target.kcal)} · protéines {fmt(eaten.protein_g)} /{' '}
+              {fmt(target.protein_g)} g · glucides {fmt(eaten.carb_g)} g · lipides{' '}
+              {fmt(eaten.fat_g)} g
+            </p>
+            {eaten.logged ? (
+              <dl className="moments">
+                {eaten.meals.map((meal) => (
+                  <div key={meal.meal}>
+                    <dt>
+                      {MEAL_LABELS[meal.meal]} · {fmt(meal.kcal)} kcal
+                    </dt>
+                    {meal.entries.map((entry, index) => {
+                      const amount = amountOf(entry)
+                      return (
+                        <dd key={index}>
+                          {entry.name}
+                          {amount === null ? null : (
+                            <span className="muted"> · {amount}</span>
+                          )} ·{' '}
+                          {entry.kcal === null ? '? kcal' : `${fmt(entry.kcal)} kcal`}
+                        </dd>
+                      )
+                    })}
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="note">Rien de noté aujourd’hui.</p>
+            )}
+          </div>
+          <div className="card">
+            <h2>Les 7 derniers jours</h2>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Jour</th>
+                    <th className="num">kcal</th>
+                    <th className="num">Protéines</th>
+                    <th className="num">Glucides</th>
+                    <th className="num">Lipides</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {days.toReversed().map((day) => (
+                    <tr key={day.day}>
+                      <td>{dayLabel(day.day)}</td>
+                      <td className="num">{day.logged ? fmt(day.kcal) : '–'}</td>
+                      <td className="num">{day.logged ? `${fmt(day.protein_g)} g` : '–'}</td>
+                      <td className="num">{day.logged ? `${fmt(day.carb_g)} g` : '–'}</td>
+                      <td className="num">{day.logged ? `${fmt(day.fat_g)} g` : '–'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="note muted">
+              Un jour sans rien de noté (–) n’est pas un jour sans manger.
+            </p>
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -668,6 +780,8 @@ function Nutrition() {
         <TrendCard view={view} />
         <PhaseCard view={view} />
       </div>
+
+      <EatenSection eaten={view.eaten} days={view.eaten_days} target={view.target} />
 
       <IdeasSection ideas={view.ideas} target={view.target} type={view.day.type} />
 

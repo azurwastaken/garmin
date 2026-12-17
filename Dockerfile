@@ -42,6 +42,8 @@ ENV GARMIN_SESSION_PATH=/session/garmin.json
 ENV WITHINGS_SESSION_PATH=/session/withings.json
 # The Strava session's tokens, beside them
 ENV STRAVA_SESSION_PATH=/session/strava.json
+# The Yazio session's tokens, beside them
+ENV YAZIO_SESSION_PATH=/session/yazio.json
 # The app's password's hash, chosen on the first visit (/setup): beside it, never under /data
 ENV PASSWORD_PATH=/session/password
 

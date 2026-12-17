@@ -22,6 +22,8 @@ import { Strength } from '../strength/strength.ts'
 import { projections } from '../vision/projections.ts'
 import { WithingsSession } from '../withings/session.ts'
 import { type WithingsStatus, withingsStatus, WithingsSync } from '../withings/sync.ts'
+import { YazioSession } from '../yazio/session.ts'
+import { loginYazio, yazioStatus, YazioSync } from '../yazio/sync.ts'
 
 import { areas } from './areas.ts'
 import { base, standard } from './base.ts'
@@ -154,7 +156,15 @@ export const web = {
         garmin: garminView,
         withings: withingsView(context.origin),
         strava: stravaView(context.origin),
-      }).pipe(Effect.map(({ garmin, withings, strava }) => ({ ...garmin, withings, strava })))
+        yazio: yazioStatus,
+      }).pipe(
+        Effect.map(({ garmin, withings, strava, yazio }) => ({
+          ...garmin,
+          withings,
+          strava,
+          yazio,
+        }))
+      )
     )
   ),
 
@@ -164,6 +174,15 @@ export const web = {
 
   stravaLogout: base.handler(({ context }) =>
     context.run(StravaSession.use((session) => session.clear))
+  ),
+
+  // The email and password go to Yazio once, for its tokens: neither is kept
+  yazioLogin: base
+    .input(standard(Schema.Struct({ email: Text(512), password: Text(512) })))
+    .handler(({ input, context }) => context.run(loginYazio(input))),
+
+  yazioLogout: base.handler(({ context }) =>
+    context.run(YazioSession.use((session) => session.clear))
   ),
 
   garminLogin: base
@@ -213,6 +232,7 @@ export const web = {
           GarminSync.use((sync) => sync.trigger),
           WithingsSync.use((sync) => sync.trigger),
           StravaSync.use((sync) => sync.trigger),
+          YazioSync.use((sync) => sync.trigger),
         ],
         { discard: true }
       )
