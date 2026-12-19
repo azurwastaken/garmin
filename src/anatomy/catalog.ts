@@ -1,5 +1,6 @@
 import { type Side, SIDE_LABEL } from '../journal/body-terms.ts'
 import type { NoteBody } from '../journal/note.ts'
+import { fold, words } from '../words.ts'
 
 // The anatomy model's catalog (data/anatomy/structures.json, see its README.md), without I/O and
 // without Effect, for the server and the browser alike: the names of a structure, the layers the
@@ -70,14 +71,6 @@ export const isShown = (
 ) =>
   LAYERS.some((layer) => layers.has(layer.id) && layer.kinds.includes(structure.kind)) &&
   (side === 'both' || structure.side === 'midline' || structure.side === side)
-
-// Lowercase, without accents: 'Vaste latéral' → 'vaste lateral'
-const fold = (text: string) => text.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase()
-
-const words = (text: string) =>
-  fold(text)
-    .split(/[^a-z0-9]+/u)
-    .filter(Boolean)
 
 // What a structure is found by: its id (underscores as spaces) and its names
 const haystack = (id: string, names: Pick<Structure, 'french' | 'french_alt' | 'english'>) =>

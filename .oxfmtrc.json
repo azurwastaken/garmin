@@ -13,6 +13,7 @@
     "**/tree.gen.ts",
     ".claude/**",
     "data/**",
+    "src/strength/movekit.json",
     "drizzle/**/snapshot.json",
     "drizzle-auth/**/snapshot.json"
   ],

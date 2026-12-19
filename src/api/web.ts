@@ -16,6 +16,7 @@ import { boundsOf, demFor, orthoFor } from '../races/terrarium.ts'
 import { Stats } from '../stats.ts'
 import { StravaSession } from '../strava/session.ts'
 import { type StravaStatus, stravaStatus, StravaSync } from '../strava/sync.ts'
+import { moveLibrary } from '../strength/library.ts'
 import { ExerciseId, LOG_SOURCES, SessionLogJson } from '../strength/log.ts'
 import { Logbook } from '../strength/logbook.ts'
 import { Strength } from '../strength/strength.ts'
@@ -324,6 +325,19 @@ export const web = {
   strengthLibrary: base.handler(({ context }) =>
     context.run(Strength.use((strength) => strength.library))
   ),
+
+  // The exercise library, by muscle, equipment and words (strength/library.ts)
+  moveLibrary: base
+    .input(
+      standard(
+        Schema.Struct({
+          muscle: Schema.NullOr(Text(40)),
+          equipment: Schema.NullOr(Text(40)),
+          text: Schema.NullOr(Text(80)),
+        })
+      )
+    )
+    .handler(({ input }) => moveLibrary(input)),
 
   // A session done in the player, into the logbook (its file, then its rows)
   strengthSave: base

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 
 import { api } from '#src/api/client.ts'
+import { MoveVideoLink } from '#src/components/move-video-link.tsx'
 import { pageTitle } from '#src/components/nav.ts'
 import { DemoView } from '#src/components/session-player.tsx'
 
@@ -24,12 +25,18 @@ function Exercises() {
         Tous les exercices des séances en 3D : l’animation Garmin quand elle existe, sinon notre
         mannequin 3D de studio (glisse pour tourner autour, 5 angles, ralenti 0,5×).
       </p>
+      <p className="note">
+        <Link to="/renfo/bibliotheque">
+          Chercher un autre exercice, par muscle ou par matériel →
+        </Link>
+      </p>
       <div className="grid cols-3">
         {entries.map((entry) => (
           <div className="card exercise" key={entry.id}>
             <h2 className="as-is">{entry.name}</h2>
             <DemoView demo={entry.demo} name={entry.name} lazy />
             <p className="note">{entry.cue}</p>
+            {entry.video === null ? null : <MoveVideoLink url={entry.video} name={entry.name} />}
             <p className="note muted">{entry.where.join(' · ')}</p>
           </div>
         ))}

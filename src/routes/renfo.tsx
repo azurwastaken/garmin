@@ -709,6 +709,8 @@ function ProgramSection({
       <h2>Le programme</h2>
       <p className="note">
         <Link to="/renfo/exercices">Tous les exercices, montrés en animation →</Link>
+        <br />
+        <Link to="/renfo/bibliotheque">La bibliothèque, par muscle et par matériel →</Link>
       </p>
       <p className="sub">
         {saved

@@ -43,6 +43,7 @@ import { Route as OauthTokenRouteImport } from './routes/oauth/token.ts'
 import { Route as OrthoSplatRouteImport } from './routes/ortho.$.ts'
 import { Route as RacesIndexRouteImport } from './routes/races.index.tsx'
 import { Route as RacesSlugRouteImport } from './routes/races.$slug.tsx'
+import { Route as RenfoBibliothequeRouteImport } from './routes/renfo_.bibliotheque.tsx'
 import { Route as RenfoExercicesRouteImport } from './routes/renfo_.exercices.tsx'
 import { Route as RenfoSeanceRouteImport } from './routes/renfo_.seance.tsx'
 import { Route as RpcSplatRouteImport } from './routes/rpc.$.ts'
@@ -222,6 +223,11 @@ const RacesSlugRoute = RacesSlugRouteImport.update({
   path: '/races/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RenfoBibliothequeRoute = RenfoBibliothequeRouteImport.update({
+  id: '/renfo_/bibliotheque',
+  path: '/renfo/bibliotheque',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RenfoExercicesRoute = RenfoExercicesRouteImport.update({
   id: '/renfo_/exercices',
   path: '/renfo/exercices',
@@ -296,6 +302,7 @@ export interface FileRoutesByFullPath {
   '/oauth/token': typeof OauthTokenRoute
   '/ortho/$': typeof OrthoSplatRoute
   '/races/$slug': typeof RacesSlugRoute
+  '/renfo/bibliotheque': typeof RenfoBibliothequeRoute
   '/renfo/exercices': typeof RenfoExercicesRoute
   '/renfo/seance': typeof RenfoSeanceRoute
   '/rpc/$': typeof RpcSplatRoute
@@ -340,6 +347,7 @@ export interface FileRoutesByTo {
   '/oauth/token': typeof OauthTokenRoute
   '/ortho/$': typeof OrthoSplatRoute
   '/races/$slug': typeof RacesSlugRoute
+  '/renfo/bibliotheque': typeof RenfoBibliothequeRoute
   '/renfo/exercices': typeof RenfoExercicesRoute
   '/renfo/seance': typeof RenfoSeanceRoute
   '/rpc/$': typeof RpcSplatRoute
@@ -385,6 +393,7 @@ export interface FileRoutesById {
   '/oauth/token': typeof OauthTokenRoute
   '/ortho/$': typeof OrthoSplatRoute
   '/races/$slug': typeof RacesSlugRoute
+  '/renfo_/bibliotheque': typeof RenfoBibliothequeRoute
   '/renfo_/exercices': typeof RenfoExercicesRoute
   '/renfo_/seance': typeof RenfoSeanceRoute
   '/rpc/$': typeof RpcSplatRoute
@@ -431,6 +440,7 @@ export interface FileRouteTypes {
     | '/oauth/token'
     | '/ortho/$'
     | '/races/$slug'
+    | '/renfo/bibliotheque'
     | '/renfo/exercices'
     | '/renfo/seance'
     | '/rpc/$'
@@ -475,6 +485,7 @@ export interface FileRouteTypes {
     | '/oauth/token'
     | '/ortho/$'
     | '/races/$slug'
+    | '/renfo/bibliotheque'
     | '/renfo/exercices'
     | '/renfo/seance'
     | '/rpc/$'
@@ -519,6 +530,7 @@ export interface FileRouteTypes {
     | '/oauth/token'
     | '/ortho/$'
     | '/races/$slug'
+    | '/renfo_/bibliotheque'
     | '/renfo_/exercices'
     | '/renfo_/seance'
     | '/rpc/$'
@@ -564,6 +576,7 @@ export interface RootRouteChildren {
   OauthTokenRoute: typeof OauthTokenRoute
   OrthoSplatRoute: typeof OrthoSplatRoute
   RacesSlugRoute: typeof RacesSlugRoute
+  RenfoBibliothequeRoute: typeof RenfoBibliothequeRoute
   RenfoExercicesRoute: typeof RenfoExercicesRoute
   RenfoSeanceRoute: typeof RenfoSeanceRoute
   RpcSplatRoute: typeof RpcSplatRoute
@@ -816,6 +829,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RacesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/renfo_/bibliotheque': {
+      id: '/renfo_/bibliotheque'
+      path: '/renfo/bibliotheque'
+      fullPath: '/renfo/bibliotheque'
+      preLoaderRoute: typeof RenfoBibliothequeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/renfo_/exercices': {
       id: '/renfo_/exercices'
       path: '/renfo/exercices'
@@ -908,6 +928,7 @@ const rootRouteChildren: RootRouteChildren = {
   OauthTokenRoute: OauthTokenRoute,
   OrthoSplatRoute: OrthoSplatRoute,
   RacesSlugRoute: RacesSlugRoute,
+  RenfoBibliothequeRoute: RenfoBibliothequeRoute,
   RenfoExercicesRoute: RenfoExercicesRoute,
   RenfoSeanceRoute: RenfoSeanceRoute,
   RpcSplatRoute: RpcSplatRoute,

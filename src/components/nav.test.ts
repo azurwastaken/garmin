@@ -46,6 +46,7 @@ describe('the navigation', () => {
     expect(tabOf('/runs')).toBe('/activities')
     expect(tabOf('/renfo')).toBe('/activities')
     expect(tabOf('/renfo/exercices')).toBe('/activities')
+    expect(tabOf('/renfo/bibliotheque')).toBe('/activities')
     expect(tabOf('/renfo/seance')).toBe('/activities')
     expect(tabOf('/sleep')).toBe('/sleep')
     expect(tabOf('/body')).toBe('/sleep')

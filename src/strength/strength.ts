@@ -30,6 +30,7 @@ import {
   weeklyCounts,
 } from './history.ts'
 import { HOME_EQUIPMENT_NOTE, HOME_SESSIONS, type HomeExercise, homeSession } from './home.ts'
+import { sessionVideo } from './library.ts'
 import { type LighterSession, lighterSession, lightSets, type StrengthMove } from './lighter.ts'
 import { adviseLoad, type DoneExercise, type LoadAdvice, setsSummary, STEP_KG } from './loads.ts'
 import {
@@ -176,6 +177,8 @@ export interface LibraryEntry {
   readonly cue: string
   readonly where: ReadonlyArray<string>
   readonly demo: Demo | null
+  // The page with the exercise's own video, when `demo` shows a variant or the mannequin
+  readonly video: string | null
 }
 
 // Every exercise the app runs, each once: the programme's at the gym and at home, the home
@@ -229,7 +232,7 @@ export const libraryOf = (program: StrengthProgram, day: string): Array<LibraryE
     for (const drill of drills)
       add(`drill:${drill.name}`, drill.name, drill.cue, where, drillDemo(drill.name))
   }
-  return [...entries].map(([id, entry]) => ({ id, ...entry }))
+  return [...entries].map(([id, entry]) => ({ id, ...entry, video: sessionVideo(id) }))
 }
 
 // A home session as the Renfo page lists it
