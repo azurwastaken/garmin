@@ -2217,7 +2217,7 @@ textarea:focus {
      margin) */
   .sub a,
   .note > a:only-child,
-  .card > a:not(.cta),
+  .card > a:not(.cta, .race-ahead),
   .home-plan > a,
   td a {
     display: inline-block;
