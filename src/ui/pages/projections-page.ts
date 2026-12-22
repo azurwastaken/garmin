@@ -25,9 +25,12 @@ import { AppRoute } from '../routes.ts'
 
 type Trend = Extract<Projection, { readonly kind: 'trend' }>
 
-// "−1 min 30 / sem.", "+0,2 kg / sem.": a slope with its sign
-const signed = (value: number, text: (magnitude: number) => string) =>
-  `${value < 0 ? '−' : '+'}${text(Math.abs(value))} / sem.`
+// "−1 min 30 / sem.", "+0,2 kg / sem.": a slope with its sign, none on one that reads zero
+const signed = (value: number, text: (magnitude: number) => string) => {
+  const magnitude = text(Math.abs(value))
+  const sign = value < 0 ? '−' : '+'
+  return `${magnitude === text(0) ? '' : sign}${magnitude} / sem.`
+}
 const minutes = (seconds: number) => {
   const whole = Math.round(seconds)
   return whole < 60
