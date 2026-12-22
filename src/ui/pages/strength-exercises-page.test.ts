@@ -108,6 +108,31 @@ describe('StrengthExercisesPage', () => {
     }).pipe(over(hostOf({ StrengthLibrary: () => Effect.succeed(LIBRARY) })))
   )
 
+  test.effect('links to the exercise library, and to an exercise’s own video when it has one', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(StrengthExercisesPage, {})
+      yield* play
+        .expect(
+          HtmlLocator.role('link', {
+            name: 'Chercher un autre exercice, par muscle ou par matériel →',
+          })
+        )
+        .toHaveAttribute('href', '/renfo/bibliotheque')
+      // The mannequin's, not Garmin's own animation of the exercise
+      yield* play
+        .expect(HtmlLocator.role('link', { name: /^Voir la vidéo chez MoveKit/u }))
+        .toHaveCount(1)
+      yield* play
+        .expect(Locator.inside(card('Chaise au mur'), HtmlLocator.role('link')))
+        .toHaveAttributes({
+          href: 'https://movekit.com/exercises/wall-sit',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          'aria-label': 'Voir la vidéo chez MoveKit : Chaise au mur',
+        })
+    }).pipe(over(hostOf({ StrengthLibrary: () => Effect.succeed(LIBRARY) })))
+  )
+
   test.effect('plays an animation once tapped, the others left still', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(StrengthExercisesPage, {})

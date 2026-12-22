@@ -1452,6 +1452,91 @@ textarea:focus {
 .place strong {
   font-weight: 600;
 }
+/* The exercise library: what is asked, the muscles as an index, the exercises as ruled rows with
+   the app's animation beside the text when it has the movement */
+.library-asked {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: end;
+  margin: 0 0 28px;
+}
+.library-name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.library-asked :is(input, select, button) {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+}
+.library-index,
+.library-moves {
+  list-style: none;
+  margin: 0 0 28px;
+  padding: 0;
+}
+.library-index {
+  columns: 3 220px;
+  column-gap: 28px;
+}
+.library-index li {
+  break-inside: avoid;
+  border-top: 1px solid var(--grid);
+}
+.library-index a {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 0;
+  font-family: var(--serif);
+  font-size: 21px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.library-index a:hover {
+  background: var(--wash);
+}
+.library-index a .muted {
+  font-family: var(--sans);
+  font-size: 13px;
+}
+.library-moves > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 4px 28px;
+  padding: 16px 0;
+  border-top: 1px solid var(--grid);
+}
+/* A name keeps its case, unlike a section's title */
+.library-moves h2 {
+  font-size: 21px;
+  text-transform: none;
+}
+.library-moves .note {
+  max-width: 68ch;
+  margin: 4px 0 0;
+}
+.library-moves .demo {
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .library-asked {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .library-name {
+    grid-column: 1 / -1;
+  }
+  .library-moves > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .library-moves .demo {
+    margin-top: 8px;
+  }
+}
 /* An animation until tapped (the exercises' page): its still and a play mark */
 .demo-start {
   position: relative;
@@ -1621,7 +1706,8 @@ textarea:focus {
   max-width: none;
 }
 .cafe select,
-.meals select {
+.meals select,
+.library-asked select {
   font: inherit;
   padding: 10px 12px;
   border-radius: 0;

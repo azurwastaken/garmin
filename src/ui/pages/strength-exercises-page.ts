@@ -6,6 +6,7 @@ import { Html } from 'effect/ui/html'
 import { GetStrengthLibrary } from '../queries/get-strength-library.ts'
 import { AppRoute } from '../routes.ts'
 import { Demonstration } from '../strength/demo-view.ts'
+import { MoveVideoLink } from '../strength/move-video-link.ts'
 
 // Every exercise the app runs, shown done in 3D: the programme's at the gym and at home, the home
 // sessions', the warm-ups' and stretches', each with Garmin's animation or the studio mannequin,
@@ -29,6 +30,13 @@ const StrengthExercisesPageNoDeps = Html.component({
         .children(
           'Tous les exercices des séances en 3D : l’animation Garmin quand elle existe, sinon notre mannequin 3D de studio (glisse pour tourner autour, 5 angles, ralenti 0,5×).'
         ),
+      h.p
+        .class('note')
+        .children(
+          h.a
+            .attr('href', AppRoute.StrengthMoves.href())
+            .children('Chercher un autre exercice, par muscle ou par matériel →')
+        ),
       AsyncResult.match(h.queries.library, {
         onInitial: () => h.p.class('muted').children('Chargement…'),
         onFailure: () => h.p.attr('role', 'alert').children('Les exercices ne se chargent pas.'),
@@ -47,6 +55,7 @@ const StrengthExercisesPageNoDeps = Html.component({
                     lazy: true,
                   }),
                   h.p.class('note').children(entry.cue),
+                  entry.video !== null && MoveVideoLink(h, { url: entry.video, name: entry.name }),
                   h.p.class('note', 'muted').children(Arr.join(entry.where, ' · '))
                 )
             )
