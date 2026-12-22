@@ -23,6 +23,7 @@ const press: LibraryEntry = {
   cue: 'Les omoplates serrées.',
   where: ['Séance A', 'Séance B (maison)'],
   demo: { key: KEY, move: null, note: null, search: '' },
+  video: null,
 }
 const squat: LibraryEntry = {
   id: 'squat',
@@ -30,6 +31,7 @@ const squat: LibraryEntry = {
   cue: 'Les cuisses parallèles au sol.',
   where: ['Séance maison'],
   demo: { key: null, move: 'wall_sit', note: 'Dos collé au mur.', search: '' },
+  video: 'https://movekit.com/exercises/wall-sit',
 }
 const stretch: LibraryEntry = {
   id: 'stretch',
@@ -37,6 +39,7 @@ const stretch: LibraryEntry = {
   cue: 'Le talon au sol.',
   where: ['Étirements'],
   demo: { key: null, move: null, note: null, search: 'étirement mollet mur' },
+  video: null,
 }
 const walk: LibraryEntry = {
   id: 'walk',
@@ -44,6 +47,7 @@ const walk: LibraryEntry = {
   cue: 'Deux minutes.',
   where: ['Échauffement'],
   demo: null,
+  video: null,
 }
 const LIBRARY = [press, squat, stretch, walk]
 
@@ -101,6 +105,31 @@ describe('StrengthExercisesPage', () => {
           'https://www.youtube.com/results?search_query=%C3%A9tirement%20mollet%20mur'
         )
       yield* play.expect(card('Marche')).toHaveText('MarcheDeux minutes.Échauffement')
+    }).pipe(over(hostOf({ StrengthLibrary: () => Effect.succeed(LIBRARY) })))
+  )
+
+  test.effect('links to the exercise library, and to an exercise’s own video when it has one', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(StrengthExercisesPage, {})
+      yield* play
+        .expect(
+          HtmlLocator.role('link', {
+            name: 'Chercher un autre exercice, par muscle ou par matériel →',
+          })
+        )
+        .toHaveAttribute('href', '/renfo/bibliotheque')
+      // The mannequin's, not Garmin's own animation of the exercise
+      yield* play
+        .expect(HtmlLocator.role('link', { name: /^Voir la vidéo chez MoveKit/u }))
+        .toHaveCount(1)
+      yield* play
+        .expect(Locator.inside(card('Chaise au mur'), HtmlLocator.role('link')))
+        .toHaveAttributes({
+          href: 'https://movekit.com/exercises/wall-sit',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          'aria-label': 'Voir la vidéo chez MoveKit : Chaise au mur',
+        })
     }).pipe(over(hostOf({ StrengthLibrary: () => Effect.succeed(LIBRARY) })))
   )
 

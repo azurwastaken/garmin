@@ -1792,6 +1792,90 @@ p.renfo-warn {
 .place strong {
   font-weight: 600;
 }
+/* The exercise library: what is asked, the muscles as an index, the exercises as ruled rows of one
+   card, with the app's animation beside the text when it has the movement */
+.library-asked {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+  margin: 0 0 20px;
+}
+.library-name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.library-asked :is(input, select, button) {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+}
+.library-index,
+.library-moves {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0 16px;
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--ring);
+}
+/* The line under a column's last muscle stays clear of the card's edge */
+.library-index {
+  columns: 3 220px;
+  column-gap: 28px;
+  padding-block: 4px 16px;
+}
+.library-index li {
+  break-inside: avoid;
+  border-bottom: 1px solid var(--grid);
+}
+.library-index a {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 11px 0;
+  font-size: 15px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.library-index a:hover {
+  background: var(--wash);
+}
+.library-index a .muted {
+  font-size: 13px;
+}
+.library-moves > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 4px 28px;
+  padding: 16px 0;
+}
+.library-moves > li + li {
+  border-top: 1px solid var(--grid);
+}
+.library-moves .note {
+  max-width: 68ch;
+  margin: 4px 0 0;
+}
+.library-moves .demo {
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .library-asked {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .library-name {
+    grid-column: 1 / -1;
+  }
+  .library-moves > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .library-moves .demo {
+    margin-top: 8px;
+  }
+}
 /* An animation until tapped (the exercises' page): its still and a play mark */
 .demo-start {
   position: relative;

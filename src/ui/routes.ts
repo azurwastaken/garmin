@@ -17,6 +17,8 @@ import { EXERCISE_IDS } from '../strength/lighter.ts'
 const withDefault = <S extends Schema.Top>(schema: S, value: S['Encoded']) =>
   schema.pipe(Schema.withDecodingDefaultKey(Effect.succeed(value)))
 
+const LibraryChoice = Schema.String.check(Schema.isPattern(/^[a-z-]{1,40}$/u))
+
 // oxlint-disable-next-line eslint/no-redeclare -- one name for the schema and its type
 export const AppRoute = Route.union({
   Home: Route.make('/'),
@@ -54,6 +56,14 @@ export const AppRoute = Route.union({
     },
   }),
   StrengthExercises: Route.make('/renfo/exercices'),
+  // What the exercise library is asked (see strength/library.ts)
+  StrengthMoves: Route.make('/renfo/bibliotheque', {
+    search: {
+      muscle: Schema.optional(LibraryChoice),
+      equipment: Schema.optional(LibraryChoice),
+      q: Schema.optional(Schema.Trim.check(Schema.isBetweenLength(1, 80))),
+    },
+  }),
   Nutrition: Route.make('/nutrition', {
     search: { days: withDefault(Schema.Literals(NUTRITION_SPANS), 90) },
   }),
@@ -89,6 +99,7 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   Strength: 'strength',
   StrengthSession: 'strength',
   StrengthExercises: 'strength',
+  StrengthMoves: 'strength',
   Nutrition: 'nutrition',
   Caffeine: 'caffeine',
 }

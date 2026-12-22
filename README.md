@@ -735,7 +735,15 @@ src/
     catalog the first time it is shown and keeps it in `data/demos/` (left out of the backups): the
     browser asks nobody else. The next exercise plays small during the rest.
   - `/renfo/exercices`: every exercise the sessions use, warm-ups and stretches included, each
-    with its demonstration (tapped to play) and how to do it.
+    with its demonstration (tapped to play) and how to do it. When the demonstration is a variant
+    or the mannequin, a link to the exercise's own video on MoveKit's site.
+  - `/renfo/bibliotheque`: 697 exercises in French, by muscle, equipment (or what a chair at home is
+    enough for) and name: how to do it, the muscles, the level. The data are
+    [MoveKit](https://movekit.com)'s open exercise database,
+    [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`strength/movekit.json`, a selection
+    of its fields, rewritten by `scripts/movekit.mjs <release tag>`). Its videos are not under that
+    licence: the app embeds and keeps none, and links to the page that plays each. 80 exercises are
+    shown in the app too, by the same movement's Garmin animation or mannequin.
   - The next load of each exercise, by double progression: every set at the reps without a hard
     one, one step up (a bar's 2.5 kg, a dumbbell's 2, a machine's 5 or its own step); a set two
     reps short, one step down; else the same. New reps are carried by the estimated 1RM and the

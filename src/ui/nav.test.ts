@@ -82,6 +82,7 @@ describe('the navigation', () => {
     expect(tabAt('/runs')).toBe('training')
     expect(tabAt('/renfo/seance')).toBe('training')
     expect(tabAt('/renfo/exercices')).toBe('training')
+    expect(tabAt('/renfo/bibliotheque')).toBe('training')
     expect(tabAt('/body')).toBe('recovery')
     expect(tabAt('/cafe')).toBe('nutrition')
     expect(tabAt('/races/marathon-de-paris-2027')).toBe('vision')

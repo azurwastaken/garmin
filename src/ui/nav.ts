@@ -22,6 +22,7 @@ const PLACE: Record<AppRoute['_tag'], TabKey | 'settings' | null> = {
   Strength: 'training',
   StrengthSession: 'training',
   StrengthExercises: 'training',
+  StrengthMoves: 'training',
   Sleep: 'recovery',
   Body: 'recovery',
   Nutrition: 'nutrition',
