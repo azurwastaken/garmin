@@ -203,6 +203,7 @@ afterEach(() => {
 })
 
 const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
+const link = (name: string) => HtmlLocator.role('link', { name })
 const line = (text: string) => Locator.text(text, { exact: true })
 const cardOf = (title: string) =>
   Locator.and(
@@ -794,7 +795,7 @@ describe('GarminPage', () => {
             target: '_blank',
             rel: 'noreferrer',
           })
-        yield* play.expect(inWithings(Locator.tag('form'))).toBeAbsent()
+        yield* play.expect(inWithings(link('Connecter Withings'))).toBeAbsent()
       }).pipe(over(layer))
     })
 
@@ -804,11 +805,8 @@ describe('GarminPage', () => {
         const play = yield* pageAt()
         yield* play.expect(inWithings(Locator.className('status'))).toHaveText('Non connecté')
         yield* play
-          .expect(inWithings(Locator.tag('form')))
-          .toHaveAttributes({ method: 'get', action: '/withings/connect' })
-        yield* play
-          .expect(inWithings(button('Connecter Withings')))
-          .toHaveAttribute('type', 'submit')
+          .expect(inWithings(link('Connecter Withings')))
+          .toHaveAttributes({ href: '/withings/connect', rel: 'external' })
         yield* play.expect(inWithings(button('Déconnecter'))).toBeAbsent()
         yield* play.expect(inWithings(rowOf('Session enregistrée'))).toBeAbsent()
         yield* play.expect(inWithings(rowOf('Synchro'))).toHaveText('Synchro–')
@@ -837,7 +835,7 @@ describe('GarminPage', () => {
         yield* play
           .expect(inWithings(rowOf('Synchro')))
           .toHaveText('Synchrodernière le 18 nov., 15:00 (2 mois)')
-        yield* play.expect(inWithings(button('Reconnecter Withings'))).toExist()
+        yield* play.expect(inWithings(link('Reconnecter Withings'))).toExist()
 
         const no = confirming(false)
         yield* play.click(inWithings(button('Déconnecter')))
@@ -848,7 +846,7 @@ describe('GarminPage', () => {
         yield* play.click(inWithings(button('Déconnecter')))
         assert.deepStrictEqual(server.calls, ['WithingsLogout'])
         yield* play.expect(inWithings(Locator.className('status'))).toHaveText('Non connecté')
-        yield* play.expect(inWithings(button('Connecter Withings'))).toExist()
+        yield* play.expect(inWithings(link('Connecter Withings'))).toExist()
         // Garmin's session is left alone
         yield* play
           .expect(inState(Locator.className('status')))
