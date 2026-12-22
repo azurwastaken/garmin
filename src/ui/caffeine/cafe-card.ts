@@ -286,12 +286,7 @@ const CafeCardNoDeps = Html.component({
       return CafeLine(h, today, model, undo)
     }
     return h.div.class('card cafe').children(
-      h.div
-        .class('cafe-head')
-        .children(
-          h.h2('Café'),
-          h.a.attr('href', AppRoute.Caffeine.href()).children('historique et sommeil →')
-        ),
+      h.h2('Café'),
       h.p(
         h.strong(`${fmt(today.total_mg)} mg`),
         ` aujourd'hui · ${today.intakes.length === 1 ? '1 boisson' : `${today.intakes.length} boissons`} · limite ${DAY_LIMIT_MG} mg / jour (EFSA)`

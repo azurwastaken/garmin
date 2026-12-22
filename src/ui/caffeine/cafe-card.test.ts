@@ -35,8 +35,9 @@ describe('CafeCard', () => {
       const s = yield* HtmlScene.make(CafeCard, { today: todayOf([espresso]) })
       s.expect(HtmlLocator.role('heading', { name: 'Café', level: 2 }))
         .toExist()
-        .expect(HtmlLocator.role('link', { name: 'historique et sommeil →' }))
-        .toHaveAttribute('href', '/cafe')
+        // It is /cafe's card: no link to the page it is on
+        .expect(HtmlLocator.role('link'))
+        .toBeAbsent()
         .expect(starting("aujourd'hui ·"))
         .toHaveText("63 mg aujourd'hui · 1 boisson · limite 400 mg / jour (EFSA)")
         .expect(starting('Dans le corps maintenant'))
