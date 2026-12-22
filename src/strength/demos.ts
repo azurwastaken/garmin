@@ -34,13 +34,13 @@ export const clipUrl = (key: AnimatedKey, clip: number, kind: 'mp4' | 'jpg') =>
 export const searchUrl = (search: string) =>
   `https://www.youtube.com/results?search_query=${encodeURIComponent(search)}`
 
-const shown = (key: AnimatedKey, note: string | null = null): Demo => ({
+export const shown = (key: AnimatedKey, note: string | null = null): Demo => ({
   key,
   move: null,
   note,
   search: '',
 })
-const studio = (move: StudioMoveId): Demo => ({
+export const studio = (move: StudioMoveId): Demo => ({
   key: null,
   move,
   note: null,

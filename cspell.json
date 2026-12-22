@@ -28,7 +28,8 @@
     "*.glb",
     "*.png",
     "*.jpg",
-    "*.ico"
+    "*.ico",
+    "src/strength/movekit.json"
   ],
   "language": "en,fr",
   "enableFiletypes": [
@@ -49,6 +50,7 @@
     "balsalobre",
     "basemap",
     "bentover",
+    "bibliotheque",
     "bisglycinate",
     "bootout",
     "bosu",
@@ -80,7 +82,9 @@
     "datacenter's",
     "deadbug",
     "deadlift",
+    "deadlifts",
     "december",
+    "developpe",
     "deviceid",
     "devicemessage",
     "diauth",
@@ -204,6 +208,7 @@
     "modelcontextprotocol",
     "monday",
     "montee",
+    "movekit",
     "movestart",
     "mssd",
     "multifidus",
@@ -273,6 +278,7 @@
     "sideless",
     "siff",
     "silbernagel",
+    "skullcrusher",
     "skyr",
     "slsa",
     "somes",

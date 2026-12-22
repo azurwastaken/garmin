@@ -23,6 +23,7 @@ const press: LibraryEntry = {
   cue: 'Les omoplates serrées.',
   where: ['Séance A', 'Séance B (maison)'],
   demo: { key: KEY, move: null, note: null, search: '' },
+  video: null,
 }
 const squat: LibraryEntry = {
   id: 'squat',
@@ -30,6 +31,7 @@ const squat: LibraryEntry = {
   cue: 'Les cuisses parallèles au sol.',
   where: ['Séance maison'],
   demo: { key: null, move: 'wall_sit', note: 'Dos collé au mur.', search: '' },
+  video: 'https://movekit.com/exercises/wall-sit',
 }
 const stretch: LibraryEntry = {
   id: 'stretch',
@@ -37,6 +39,7 @@ const stretch: LibraryEntry = {
   cue: 'Le talon au sol.',
   where: ['Étirements'],
   demo: { key: null, move: null, note: null, search: 'étirement mollet mur' },
+  video: null,
 }
 const walk: LibraryEntry = {
   id: 'walk',
@@ -44,6 +47,7 @@ const walk: LibraryEntry = {
   cue: 'Deux minutes.',
   where: ['Échauffement'],
   demo: null,
+  video: null,
 }
 const LIBRARY = [press, squat, stretch, walk]
 
