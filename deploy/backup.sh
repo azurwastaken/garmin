@@ -3,7 +3,7 @@
 # snapshot of each SQLite database, taken by the running app's container, with data/ (without the
 # map tiles and the exercises' animations, downloaded again when needed), session/, .env and
 # withings.env, in
-# backups/health-<date>.tar.gz (0600). Keeps KEEP_DAYS days (14).
+# backups/jarvis-<date>.tar.gz (0600). Keeps KEEP_DAYS days (14).
 #   backup.sh [--dry-run] [dir]
 # Restore: see README.md here.
 set -euo pipefail
@@ -13,7 +13,7 @@ if [[ "${1:-}" = --dry-run ]]; then
 	dry_run=true
 	shift
 fi
-dir=${1:-/opt/health}
+dir=${1:-/opt/jarvis}
 keep=${KEEP_DAYS:-14}
 umask 077
 cd "${dir}"
@@ -80,5 +80,5 @@ run tar -cf "${tmp}/backup.tar" \
 	data session .env ${extras[@]+"${extras[@]}"}
 run tar -rf "${tmp}/backup.tar" -C "${tmp}" data/garmin.db session/auth.db
 run gzip "${tmp}/backup.tar"
-run mv "${tmp}/backup.tar.gz" "backups/health-${stamp}.tar.gz"
-run find backups -maxdepth 1 -name 'health-*.tar.gz' -mtime +"${keep}" -delete
+run mv "${tmp}/backup.tar.gz" "backups/jarvis-${stamp}.tar.gz"
+run find backups -maxdepth 1 -name 'jarvis-*.tar.gz' -mtime +"${keep}" -delete

@@ -2,12 +2,13 @@
 # (profile "public"). Without that profile the app answers on the VPS's loopback only, for
 # `tailscale serve`. Its settings come from .env beside this file; the Withings app's from
 # withings.env.
-name: health
+# The project's first name: the certificates' volumes and the network are found again under it
+name: jarvis
 
 services:
   app:
     # The image CI pushes (deploy.sh pulls it); deploy.sh --build builds it from the checkout in src/
-    image: ${IMAGE:-ghcr.io/vafanassieff/health:latest}
+    image: ${IMAGE:-ghcr.io/azurwastaken/garmin:jarvis}
     build:
       context: ./src
       labels:
@@ -18,6 +19,9 @@ services:
         required: false
     environment:
       TZ: Europe/Paris
+      # What the app starts with, until /settings saves a choice
+      HEALTH_THEME: ${HEALTH_THEME:-paper}
+      HEALTH_FEATURES: ${HEALTH_FEATURES:-all}
     volumes:
       # Both owned by uid 1000 (the image's node user), 0700
       - ./data:/data

@@ -8,9 +8,9 @@ dir=$1
 build=false
 if [[ "${2:-}" = --build ]]; then build=true; fi
 cd "${dir}"
-# The repository's public checkout, for --build
-REPO=https://github.com/vafanassieff/health.git
-BRANCH=main
+# The fork's public checkout, for --build
+REPO=https://github.com/azurwastaken/garmin.git
+BRANCH=jarvis
 
 die() {
 	printf 'deploy: %s\n' "$*" >&2

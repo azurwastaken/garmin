@@ -34,3 +34,21 @@ keep anything personal out of it.
   started, and use another port for test servers. Deployment and the single-writer rule:
   `deploy/README.md`.
 - **Language:** code, comments and commits in English; UI text in French.
+
+## This fork
+
+This is the `jarvis` branch of a fork of vafanassieff/health: upstream's `main`, our open pull
+requests and what is not proposed yet, running on our own server.
+
+- **Context first:** if `data/handoff/HANDOFF.md` exists (private, never in git), read it and
+  `data/handoff/memory/` before anything else.
+- **Git**, instead of the rule above: commit on `jarvis` or a feature branch, push to the `fork`
+  remote only; never push to `origin`. A pull request upstream goes from a `feat/*` branch of the
+  fork, cut from `origin/main`, and only when the user asks for it; the same branch is merged into
+  `jarvis`.
+- **Names:** the app is Health everywhere a user reads it. The first names stay where the server
+  knows them: the image (`ghcr.io/azurwastaken/garmin:jarvis`, built by a push to `jarvis` that
+  passes CI), the folder `/opt/jarvis`, the compose project and its volumes.
+- **Deployment:** on the server itself, `deploy/remote/deploy.sh /opt/jarvis`, once the user says
+  so. Never `deploy/deploy.sh`: it sends the repository's Caddyfile, and the server's own serves
+  other sites too.

@@ -2,10 +2,11 @@ name: CI
 
 # Checks every push and pull request; on main, once they pass, builds and pushes the image a
 # server deploys (:latest, which deploy/deploy.sh pulls). The image is the repository owner's:
-# ghcr.io/<owner>/health
+# ghcr.io/<owner>/health. On jarvis, this fork's branch, it is the one the fork's server has always
+# pulled: ghcr.io/<owner>/garmin:jarvis
 on:
   push:
-    branches: [main]
+    branches: [main, jarvis]
   pull_request:
   workflow_dispatch:
 
@@ -54,8 +55,8 @@ jobs:
 
   image:
     needs: check
-    # :latest is what a server deploys: from main only
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # :latest is what a server deploys: from main only; the fork's server :jarvis, from jarvis
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/jarvis') && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -79,7 +80,13 @@ jobs:
         id: image
         env:
           OWNER: ${{ github.repository_owner }}
-        run: echo "name=ghcr.io/${OWNER,,}/health" >> "$GITHUB_OUTPUT"
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if [[ "${BRANCH}" = jarvis ]]; then image=garmin tag=jarvis; else image=health tag=latest; fi
+          {
+            echo "name=ghcr.io/${OWNER,,}/${image}"
+            echo "tag=${tag}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -101,7 +108,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ${{ steps.image.outputs.name }}:latest
+            ${{ steps.image.outputs.name }}:${{ steps.image.outputs.tag }}
             ${{ steps.image.outputs.name }}:${{ github.sha }}
           # The revision a server logs when it deploys
           labels: |

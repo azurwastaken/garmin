@@ -13,7 +13,7 @@ DEPLOY=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=${HEALTH_ROOT:-$(dirname "${DEPLOY}")}
 # Health on the VPS
 # shellcheck disable=SC2034
-REMOTE_DIR=/opt/health
+REMOTE_DIR=/opt/jarvis
 
 die() {
 	printf '%s: %s\n' "$(basename "$0")" "$*" >&2
