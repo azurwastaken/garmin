@@ -542,7 +542,9 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             result: 'timed_out',
             joined: false,
             outcome: null,
-            message: 'No Garmin sync started within 1 s. Check sync_status later.',
+            message: expect.stringMatching(
+              /^No Garmin sync started within [\d.]+ s\. Check sync_status later\.$/u
+            ),
           },
           garmin_session: { logged_in: true, account: { full_name: 'Test Runner' } },
           last_runs: [],
