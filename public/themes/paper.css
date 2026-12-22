@@ -1754,13 +1754,6 @@ textarea:focus {
   background: none;
 }
 /* --- Café (components/caffeine.tsx, routes/cafe.tsx): on the shared tokens --- */
-.cafe-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 4px 12px;
-}
 .cafe p {
   margin: 6px 0;
 }
