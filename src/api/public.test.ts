@@ -523,6 +523,20 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(yield* call('list_activities', { limit: 501 })).toMatchObject(refusal)
         expect(yield* call('list_activities', { offset: -1 })).toMatchObject(refusal)
         expect(yield* call('find_exercises', { query: 'plank', limit: 0 })).toMatchObject(refusal)
+        // Strava's application is set, no account connected yet
+        expect(yield* call('sync_status', {})).toMatchObject({
+          isError: false,
+          data: {
+            strava: {
+              configured: true,
+              athlete_id: null,
+              connected_at: null,
+              kept_off: ['breathwork', 'meditation'],
+              last: null,
+              recent: [],
+            },
+          },
+        })
       })
     )
   })

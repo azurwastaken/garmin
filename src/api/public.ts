@@ -29,6 +29,7 @@ import { Races } from '../races/races.ts'
 import { MAX_ROWS, Reader } from '../reader.ts'
 import { Settings } from '../settings.ts'
 import { Stats } from '../stats.ts'
+import { stravaStatus, StravaSync } from '../strava/sync.ts'
 import { StrengthProgramJson } from '../strength/program.ts'
 import { proposalOf, Strength, StrengthError } from '../strength/strength.ts'
 import { LOAD_MAX_WEEKS, READINESS_MAX_DAYS, Tools } from '../tools.ts'
@@ -293,7 +294,12 @@ const plannedWorkouts = tool(
 const syncStatusOf = Effect.gen(function* () {
   const status = yield* Tools.use((tools) => tools.syncStatus)
   const session = yield* GarminLogin.use((login) => login.status)
-  return { garmin_session: session, withings: yield* withingsStatus, ...status }
+  return {
+    garmin_session: session,
+    withings: yield* withingsStatus,
+    strava: yield* stravaStatus,
+    ...status,
+  }
 })
 
 const syncStatus = tool(
@@ -301,7 +307,7 @@ const syncStatus = tool(
     name: 'sync_status',
     title: 'Sync status',
     description:
-      "Whether the data is fresh: garmin_session (logged in, as whom, token expiry), last_runs (when, files written, warnings, error; logged_out: the user must log in again at /garmin on the web app), last_success_at, the latest activity, night and weigh-in stored, ingest_errors; withings: the scale's connection and its last sync (LoggedOut: connect it again at /garmin). Check it when data looks missing or stale; sync_now syncs at once. Details: guide sync.",
+      "Whether the data is fresh: garmin_session (logged in, as whom, token expiry), last_runs (when, files written, warnings, error; logged_out: the user must log in again at /garmin on the web app), last_success_at, the latest activity, night and weigh-in stored, ingest_errors; withings: the scale's connection and its last sync, strava: the sends of activities to Strava (LoggedOut: connect it again at /garmin). Check it when data looks missing or stale; sync_now syncs at once. Details: guide sync.",
     method: 'GET',
     path: '/sync-status',
     tags: ['sync'],
@@ -392,6 +398,8 @@ const syncNow = tool(
           sync.syncNow(Duration.seconds(input.timeout_s ?? SYNC_NOW_TIMEOUT_S))
         )
         const waited = Math.round(((yield* Clock.currentTimeMillis) - started) / 100) / 10
+        // What it brought goes to Strava now
+        yield* StravaSync.use((sync) => sync.trigger)
         return { sync: syncAnswer(wait, waited), ...(yield* syncStatusOf) }
       }),
   }
