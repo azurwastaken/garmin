@@ -15,6 +15,8 @@ import { StravaSync } from '../strava/sync.ts'
 import { Logbook } from '../strength/logbook.ts'
 import { WithingsSession } from '../withings/session.ts'
 import { WithingsSync } from '../withings/sync.ts'
+import { YazioSession } from '../yazio/session.ts'
+import { loginYazio, YazioSync } from '../yazio/sync.ts'
 
 import { Refused, WebRpcs } from './rpcs.ts'
 import { refusalOf } from './tool.ts'
@@ -46,6 +48,8 @@ export const Handlers = WebRpcs.toLayer({
   GarminLogout: () => refusing(GarminLogin.use((login) => login.logout)),
   WithingsLogout: () => refusing(WithingsSession.use((session) => session.clear)),
   StravaLogout: () => refusing(StravaSession.use((session) => session.clear)),
+  YazioLogin: (credentials) => refusing(loginYazio(credentials)),
+  YazioLogout: () => refusing(YazioSession.use((session) => session.clear)),
   SyncNow: () =>
     refusing(
       Effect.all(
@@ -53,6 +57,7 @@ export const Handlers = WebRpcs.toLayer({
           GarminSync.use((sync) => sync.trigger),
           WithingsSync.use((sync) => sync.trigger),
           StravaSync.use((sync) => sync.trigger),
+          YazioSync.use((sync) => sync.trigger),
         ],
         { discard: true }
       )

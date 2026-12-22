@@ -26,6 +26,7 @@ import { Strength } from '../strength/strength.ts'
 import { Tools } from '../tools.ts'
 import { projections as projectionsTo } from '../vision/projections.ts'
 import { withingsStatus } from '../withings/sync.ts'
+import { yazioStatus } from '../yazio/sync.ts'
 
 import { INSIGHT_MIN_DAYS } from './periods.ts'
 import type { ANALYSIS_PERIODS, NUTRITION_SPANS, RUNS_SPANS, SLEEP_PERIODS } from './periods.ts'
@@ -93,13 +94,20 @@ export const endStatus = (key: StatusKey) =>
   Effect.flatMap(parisToday, (today) => Statuses.use((statuses) => statuses.end(key, today)))
 
 // The connection page: Garmin's session and syncs, Withings with the callback to register in its
-// developer app, exactly, and Strava with the domain its API application asks for
+// developer app, exactly, Strava with the domain its API application asks for, and Yazio (null: not
+// shown)
 export const connections = (origin: string) =>
-  Effect.all({ garmin: garminView, withings: withingsStatus, strava: stravaStatus }).pipe(
-    Effect.map(({ garmin, withings, strava }) => ({
+  Effect.all({
+    garmin: garminView,
+    withings: withingsStatus,
+    strava: stravaStatus,
+    yazio: yazioStatus,
+  }).pipe(
+    Effect.map(({ garmin, withings, strava, yazio }) => ({
       ...garmin,
       withings: { ...withings, redirect_uri: `${origin}/withings/callback` },
       strava: { ...strava, callback_domain: new URL(origin).hostname },
+      yazio,
     }))
   )
 export type ConnectionsView = Effect.Success<ReturnType<typeof connections>>

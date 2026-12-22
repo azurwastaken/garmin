@@ -13,6 +13,7 @@ import type { StatusPeriod } from '../morning/status.ts'
 import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
 import { ExerciseId, LOG_SOURCES, SessionLogJson } from '../strength/log.ts'
+import type { YazioLoginResult } from '../yazio/sync.ts'
 
 import { ANALYSIS_PERIODS, NUTRITION_SPANS, RUNS_SPANS, SLEEP_PERIODS } from './periods.ts'
 import type {
@@ -75,7 +76,7 @@ export class WebRpcs extends RpcGroup.make(
     error: Refused,
   }),
 
-  // The connection page: Garmin's session and its syncs, Withings, Strava
+  // The connection page: Garmin's session and its syncs, Withings, Strava, Yazio
   Rpc.make('Connections', { success: Json<ConnectionsView>(), error: Refused }),
   Rpc.make('GarminLogin', {
     payload: { email: Text(512), password: Text(512) },
@@ -90,7 +91,13 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('GarminLogout', { error: Refused }),
   Rpc.make('WithingsLogout', { error: Refused }),
   Rpc.make('StravaLogout', { error: Refused }),
-  // Garmin and Withings synced now, then the sends to Strava, in the background
+  Rpc.make('YazioLogin', {
+    payload: { email: Text(512), password: Text(512) },
+    success: Json<YazioLoginResult>(),
+    error: Refused,
+  }),
+  Rpc.make('YazioLogout', { error: Refused }),
+  // Garmin, Withings and Yazio synced now, then the sends to Strava, in the background
   Rpc.make('SyncNow', { error: Refused }),
   // The whole history, from the oldest activity: in the background, resumed until it completes
   Rpc.make('Backfill', { error: Refused }),

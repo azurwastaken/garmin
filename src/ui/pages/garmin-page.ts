@@ -23,9 +23,11 @@ import { GarminTag } from '../queries/tags.ts'
 import { AppRoute } from '../routes.ts'
 import { Api } from '../rpc.ts'
 import { StravaCard } from '../strava/strava-card.ts'
+import { YazioCard } from '../yazio/yazio-card.ts'
 
 // The Garmin account: is it connected, log it in (email, password, then the MFA code), sync now;
-// the last syncs, the Withings and Strava accounts, then how it works, folded
+// the last syncs, the Withings and Strava accounts, Yazio's when the server gives it, then how it
+// works, folded
 
 // What the Withings callback came to: a fixed word, never Withings' text
 const CONNECTED: Record<ConnectResult, { readonly good: boolean; readonly text: string }> = {
@@ -680,7 +682,8 @@ const GarminPageNoDeps = Html.component({
         .class('grid', 'cols-2')
         .children(
           WithingsCard(h, view.withings, h.props.route.search.withings),
-          StravaCard(h, { props: { view: view.strava, result: h.props.route.search.strava } })
+          StravaCard(h, { props: { view: view.strava, result: h.props.route.search.strava } }),
+          view.yazio !== null && YazioCard(h, { props: { yazio: view.yazio } })
         ),
       HowItWorks(h)
     )

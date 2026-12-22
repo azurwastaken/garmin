@@ -16,7 +16,8 @@ import { apiOf } from '../testing.ts'
 import { GarminPage } from './garmin-page.ts'
 
 // The connection page: the Garmin login (email, password, then the code), the syncs it starts
-// and follows, the session forgotten, and Withings and Strava beside
+// and follows, the session forgotten, and Withings, Strava and Yazio beside (the last two have a test of
+// their own)
 
 const loggedOut: ConnectionsView = {
   session: {
@@ -37,6 +38,7 @@ const loggedOut: ConnectionsView = {
     redirect_uri: 'https://health.example/withings/callback',
   },
   strava: stravaOf(),
+  yazio: null,
 }
 
 const run = (started_at: string, rest: Partial<SyncRunView> = {}): SyncRunView => ({
@@ -938,6 +940,28 @@ describe('GarminPage', () => {
       assert.deepStrictEqual(server.calls, ['StravaLogout'])
       yield* play.expect(inStrava(line('Non connecté'))).toExist()
       yield* play.expect(inStrava(HtmlLocator.role('link', { name: 'Connecter Strava' }))).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('shows Yazio when the server gives it', () => {
+    const { layer, server } = serverOf(loggedIn)
+    return Effect.gen(function* () {
+      const without = yield* pageAt()
+      yield* without.expect(cardOf('Yazio')).toBeAbsent()
+      server.view = {
+        ...loggedIn,
+        yazio: {
+          logged_in: false,
+          refused: false,
+          connected_at: null,
+          saved_at: null,
+          last: null,
+        },
+      }
+      const play = yield* pageAt()
+      yield* play
+        .expect(Locator.inside(cardOf('Yazio'), Locator.className('status')))
+        .toHaveText('Non connecté')
     }).pipe(over(layer))
   })
 

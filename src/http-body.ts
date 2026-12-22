@@ -1,7 +1,7 @@
 import { Effect, Schema, Stream } from 'effect'
 import type { HttpClientResponse } from 'effect/http'
 
-// An HTTP answer's body, read with a cap and a deadline, for the Garmin, Withings and Strava
+// An HTTP answer's body, read with a cap and a deadline, for the Garmin, Withings, Strava and Yazio
 // clients: each maps BodyError to its own error
 
 export class BodyError extends Schema.TaggedError<BodyError>()('BodyError', {

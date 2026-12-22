@@ -45,6 +45,7 @@ import {
   body,
   caffeine,
   daily,
+  food,
   journal,
   laps,
   meals,
@@ -55,6 +56,7 @@ import {
 } from './tables.ts'
 import type { ActivityRow, RawFileRow, Table } from './tables.ts'
 import { SOURCE as WITHINGS, withingsBody } from './withings/measures.ts'
+import { foodRows } from './yazio/diary.ts'
 
 // data/ → SQLite. The files are the source of truth (see README.md): each pass reads only those
 // whose size or mtime changed since the last, and --rebuild empties the tables and reads them all.
@@ -81,6 +83,7 @@ type Kind =
   | { readonly kind: 'journal' }
   | { readonly kind: 'caffeine' }
   | { readonly kind: 'meals' }
+  | { readonly kind: 'food' }
   | { readonly kind: 'strength_log' }
   | { readonly kind: 'calendar'; readonly month: string }
   | { readonly kind: 'workout'; readonly id: number }
@@ -117,6 +120,9 @@ const classify = (path: string): Kind | null => {
   }
   if (/^meals\/\d{4}\/[^/]+\.json$/u.test(path)) {
     return { kind: 'meals' }
+  }
+  if (/^yazio\/\d{4}\/\d{4}-\d{2}-\d{2}\.json$/u.test(path)) {
+    return { kind: 'food' }
   }
   if (/^strength\/log\/\d{4}\/[^/]+\.json$/u.test(path)) {
     return { kind: 'strength_log' }
@@ -385,6 +391,7 @@ export class Ingest extends Context.Service<
             'journal',
             'caffeine',
             'meals',
+            'food',
             'strength_log',
             'raw_files',
           ],
@@ -506,9 +513,9 @@ export class Ingest extends Context.Service<
         return weighIns
       })
 
-      // A table of files of their own (journal, caffeine, meals: a row each; strength_log: a
-      // session's sets): rebuilt from every file of its kind once one of them changed or went (a
-      // deleted file's rows go with it, and its path leaves raw_files)
+      // A table of files of their own (journal, caffeine, meals: a row each; food: a day's entries;
+      // strength_log: a session's sets): rebuilt from every file of its kind once one of them
+      // changed or went (a deleted file's rows go with it, and its path leaves raw_files)
       const rebuildFiled = Effect.fnUntraced(function* <Row>(
         pass: Pass,
         table: Table<Row>,
@@ -744,6 +751,7 @@ export class Ingest extends Context.Service<
         yield* rebuildFiled(pass, journal, journalRows)
         yield* rebuildFiled(pass, caffeine, caffeineRows)
         yield* rebuildFiled(pass, meals, mealRows)
+        yield* rebuildFiled(pass, food, foodRows)
         yield* rebuildFiled(pass, strengthLog, logRows)
         const activityCount = yield* readActivities(pass)
         const planned = yield* readCalendar(pass)
