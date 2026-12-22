@@ -285,6 +285,22 @@ describe('ProjectionsPage', () => {
     )
   )
 
+  test.effect('gives a slope that reads zero no sign', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ProjectionsPage, {})
+      const [, weight] = play.root.all(Locator.className('facts'))
+      assert.include(partsOf(weight), '0 kg / sem.')
+    }).pipe(
+      over(
+        projections(['races', 'nutrition'], {
+          view: viewOf({
+            weight: { last: { day: TODAY, value: 70.6 }, projection: trend(70.6, -0.03, -0.03) },
+          }),
+        })
+      )
+    )
+  )
+
   test.effect('says a race is too far for the weeks read', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ProjectionsPage, {})

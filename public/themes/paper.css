@@ -2389,7 +2389,7 @@ button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
      margin) */
   .sub a,
   .note > a:only-child,
-  .card > a:not(.cta),
+  .card > a:not(.cta, .race-ahead),
   .home-plan > a,
   .cafe-line-row a,
   td a {
