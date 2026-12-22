@@ -2,7 +2,7 @@
 # (`node src/garmin/cli.ts login`, `node src/ingest.ts`, `node src/export.ts <zip>`) run from source
 # with their production dependencies. The build stages run on the build machine's platform (pure
 # JavaScript: no native module), and the last one has no RUN: an arm64 image needs no emulation.
-FROM --platform=$BUILDPLATFORM node:26.13.1-slim AS builder
+FROM --platform=$BUILDPLATFORM node:26.15.1-slim AS builder
 
 RUN npm install --global pnpm@12.21.0
 
@@ -18,7 +18,7 @@ RUN pnpm build
 RUN mkdir /session
 
 # The CLIs' and the MCP's read-only query script's dependencies, without the build's
-FROM --platform=$BUILDPLATFORM node:26.13.1-slim AS dependencies
+FROM --platform=$BUILDPLATFORM node:26.15.1-slim AS dependencies
 
 RUN npm install --global pnpm@12.21.0
 
@@ -27,7 +27,7 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --prod
 
-FROM node:26.13.1-slim
+FROM node:26.15.1-slim
 
 ENV NODE_ENV=production
 # SQLite's localtime (bedtimes in daily_readiness): the user's days, in Paris time

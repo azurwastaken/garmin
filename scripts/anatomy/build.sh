@@ -11,7 +11,7 @@ BLENDER=$(realpath "$3")
 mkdir -p "$4/tools"
 OUT=$(realpath "$4")
 IMAGE=jarvis-anatomy-blender:local
-NODE=node:26.13.1-slim
+NODE=node:26.15.1-slim
 AS="$(id -u):$(id -g)"
 
 # What Blender's Linux build needs to start without a display
