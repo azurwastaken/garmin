@@ -123,26 +123,22 @@ const SentRow = <M>(h: Html.H<M>, sent: Sent) => {
 // Without the API application: how to create it, folded
 const SetUp = <M>(h: Html.H<M>, view: StravaView) => [
   h.p.class('note').children("Pas encore branché : l'app n'envoie pas tes activités sur Strava."),
-  h.details
-    .class('install')
-    .children(
-      h.summary('Installation'),
-      h.p
-        .class('note')
-        .children(
-          'Crée une application sur ',
-          h.a
-            .attrs({
-              href: 'https://www.strava.com/settings/api',
-              target: '_blank',
-              rel: 'noreferrer',
-            })
-            .children('strava.com/settings/api'),
-          ' avec le domaine de callback ',
-          h.code(view.callback_domain),
-          ', puis donne son Client ID et son Client Secret à la configuration du serveur.'
-        )
-    ),
+  h.details.class('install').children(
+    h.summary('Installation'),
+    h.p.class('note').children(
+      'Crée une application sur ',
+      h.a
+        .attrs({
+          href: 'https://www.strava.com/settings/api',
+          target: '_blank',
+          rel: 'noreferrer',
+        })
+        .children('strava.com/settings/api'),
+      ' avec le domaine de callback ',
+      h.code(view.callback_domain),
+      ', puis donne son Client ID et son Client Secret à la configuration du serveur.'
+    )
+  ),
 ]
 
 const StravaCardNoDeps = Html.component({
