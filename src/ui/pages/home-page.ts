@@ -552,6 +552,9 @@ const Loaded = <M>(h: Html.H<M>, view: DashboardView, features: Features, races:
 const featuresOf = (settings: AsyncResult.AsyncResult<{ readonly features: Features }, unknown>) =>
   AsyncResult.isSuccess(settings) ? settings.value.features : []
 
+// The page's name, its tab's (nav.ts)
+const titleOf = (features: Features) => (features.includes('today') ? 'Aujourd’hui' : 'Stats')
+
 const HomePageNoDeps = Html.component({
   name: 'HomePage',
   model: Schema.Struct({}),
@@ -568,13 +571,16 @@ const HomePageNoDeps = Html.component({
 }).make({
   init: () => ({}),
   update: ($) => $.model,
-  head: () => [Head.title('Stats')],
+  head: ({ queries }) => [Head.title(titleOf(featuresOf(queries.settings)))],
   view: (h) =>
     h.main.class('home').children(
       AsyncResult.match(h.queries.dashboard, {
-        onInitial: () => [h.h1('Stats'), h.p.class('muted').children('Chargement…')],
+        onInitial: () => [
+          h.h1(titleOf(featuresOf(h.queries.settings))),
+          h.p.class('muted').children('Chargement…'),
+        ],
         onFailure: () => [
-          h.h1('Stats'),
+          h.h1(titleOf(featuresOf(h.queries.settings))),
           h.p.attr('role', 'alert').children('Le tableau de bord ne se charge pas.'),
         ],
         onSuccess: ({ value }) =>
