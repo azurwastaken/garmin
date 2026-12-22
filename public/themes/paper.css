@@ -317,6 +317,10 @@ section {
 .grid > section {
   margin-top: 0;
 }
+/* A table that ends a card has no margin of its own: the next cards' rule would touch its last row */
+.card:has(> .table-wrap:last-child) + .grid {
+  margin-top: 32px;
+}
 
 .tile .label {
   color: var(--muted);
