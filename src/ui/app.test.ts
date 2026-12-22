@@ -45,9 +45,13 @@ describe('App', () => {
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       assert.strictEqual(play.root.head().title, 'Réglages · Health')
-      yield* play.expect(Locator.inside(nav, Locator.tag('a'))).toHaveCount(3)
+      yield* play.expect(Locator.inside(nav, Locator.tag('a'))).toHaveCount(4)
       yield* play.expect(tabIn(/Stats$/u)).toHaveAttribute('href', '/')
       yield* play.expect(tabIn(/Nutrition$/u)).toBeAbsent()
+      // Vision keeps the core's projections; the races open it on theirs
+      yield* play.expect(tabIn(/Vision$/u)).toHaveAttribute('href', '/projections')
+      yield* play.click(HtmlLocator.role('checkbox', { name: /^Objectifs/u }))
+      yield* play.expect(tabIn(/Vision$/u)).toHaveAttribute('href', '/races')
       // Café alone opens the Nutrition tab on its page
       yield* play.click(HtmlLocator.role('checkbox', { name: /^Café/u }))
       yield* play.expect(tabIn(/Nutrition$/u)).toHaveAttribute('href', '/cafe')

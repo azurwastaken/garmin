@@ -18,7 +18,7 @@ describe('the navigation', () => {
       ['Entraînement', ['Séances', 'Sorties', 'Renfo']],
       ['Récup', ['Sommeil', 'Corps']],
       ['Nutrition', ['Poids & repas', 'Café']],
-      ['Objectifs', ['Objectifs']],
+      ['Vision', ['Objectifs', 'Projections', 'Analyses']],
     ])
     expect(Arr.map(SETTINGS, (page) => page.href)).toStrictEqual([
       '/settings',
@@ -33,6 +33,7 @@ describe('the navigation', () => {
       ['Stats', ['Aujourd’hui']],
       ['Entraînement', ['Séances', 'Sorties']],
       ['Récup', ['Sommeil']],
+      ['Vision', ['Projections']],
     ])
   })
 
@@ -44,6 +45,14 @@ describe('the navigation', () => {
       '/activities',
       '/sleep',
       '/races',
+    ])
+    // Without the races, Vision opens on the projections; the analyses are the sleep part's
+    const vision = (features: Parameters<typeof tabsOf>[0]) =>
+      Option.getOrUndefined(Arr.findFirst(tabsOf(features), (tab) => tab.key === 'vision'))
+    expect(vision([])?.href).toBe('/projections')
+    expect(Arr.map(vision(['sleep'])?.pages ?? [], (page) => page.href)).toStrictEqual([
+      '/projections',
+      '/analyses',
     ])
   })
 
@@ -75,7 +84,9 @@ describe('the navigation', () => {
     expect(tabAt('/renfo/exercices')).toBe('training')
     expect(tabAt('/body')).toBe('recovery')
     expect(tabAt('/cafe')).toBe('nutrition')
-    expect(tabAt('/races/marathon-de-paris-2027')).toBe('races')
+    expect(tabAt('/races/marathon-de-paris-2027')).toBe('vision')
+    expect(tabAt('/projections')).toBe('vision')
+    expect(tabAt('/analyses?days=365')).toBe('vision')
     expect(tabAt('/garmin')).toBe('settings')
     expect(tabAt('/nope')).toBeNull()
     expect(tabAt('/login')).toBeNull()

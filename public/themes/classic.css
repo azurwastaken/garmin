@@ -584,6 +584,10 @@ code {
 .chart {
   position: relative;
 }
+/* A chart under a card's facts: their notes do not run into its legend */
+.facts + .chart {
+  margin-top: 16px;
+}
 .chart svg {
   display: block;
   width: 100%;
@@ -628,7 +632,8 @@ code {
 }
 .legend {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   font-size: 12px;
   color: var(--ink-2);
   margin: 0 0 8px;
@@ -840,6 +845,14 @@ td a:hover {
 }
 .legend i.band {
   opacity: 0.18;
+}
+/* A projection's: dashed, in the series' color (set as color) */
+.legend i.line.dashed {
+  width: 14px;
+  height: 0;
+  background: none;
+  border-top: 2px dashed currentColor;
+  border-radius: 0;
 }
 .chart svg:focus-visible {
   outline: 2px solid var(--accent);
