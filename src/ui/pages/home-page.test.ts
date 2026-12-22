@@ -371,6 +371,7 @@ describe('HomePage', () => {
 
       // The day's
       const day = yield* emptyWith(['today'])
+      assert.strictEqual(day.root.head().title, 'Aujourd’hui')
       yield* day.expect(HtmlLocator.role('heading', { level: 1 })).toHaveText('mardi 10 mars')
       yield* day.expect(text('Ta journée, ta forme')).toExist()
       yield* day
