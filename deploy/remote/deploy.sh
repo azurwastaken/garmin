@@ -11,6 +11,11 @@ cd "${dir}"
 # The fork's public checkout, for --build
 REPO=https://github.com/azurwastaken/garmin.git
 BRANCH=jarvis
+# Claude Code, which the server fetches from npm (its licence keeps it out of the image): the
+# version, and each machine's sha512 as npm publishes it (base64 there, hex here for sha512sum)
+CLAUDE_VERSION=2.1.355
+CLAUDE_SHA512_X64=092ad78a603d990af70309687201ead99d25220131db7212aa5e37e115f2adb54255285c839516289734c218caf6be6baeab274c78cd57c9543c63a6eaefad8d
+CLAUDE_SHA512_ARM64=80d3e87d6a7c6a4744f7f1246c85be284f886f594b7269856740dab6e5352d4e09c653e5558f2898de0ec6afc97e1ab352009aa3ae2ca5daf1cd008fde3ab16a
 
 die() {
 	printf 'deploy: %s\n' "$*" >&2
@@ -55,6 +60,42 @@ show_revision() {
 		"${container}"
 }
 
+# npm's package of Claude Code for this machine, checked before it is unpacked, into claude/; else
+# why not, on stdout. The running app sees claude/ by a bind mount, so its files are replaced
+# inside it, package.json last: a run cut short is done again by the next deploy
+get_claude() {
+	local machine arch sum file tmp=.claude-fetch
+	machine=$(uname -m)
+	case ${machine} in
+		x86_64) arch=x64 sum=${CLAUDE_SHA512_X64} ;;
+		aarch64) arch=arm64 sum=${CLAUDE_SHA512_ARM64} ;;
+		*) echo "no package for ${machine}"; return 1 ;;
+	esac
+	{ rm -rf "${tmp}" && mkdir -m 700 "${tmp}"; } || { echo "no ${tmp}"; return 1; }
+	curl -fsL --proto '=https' --connect-timeout 20 --max-time 900 -o "${tmp}/package.tgz" \
+		"https://registry.npmjs.org/@anthropic-ai/claude-code-linux-${arch}/-/claude-code-linux-${arch}-${CLAUDE_VERSION}.tgz" ||
+		{ echo "curl failed (exit $?)"; return 1; }
+	printf '%s  %s\n' "${sum}" "${tmp}/package.tgz" | sha512sum --check --status ||
+		{ echo 'its sha512 is not the one pinned'; return 1; }
+	# Readable and runnable by the app's user (uid 1000)
+	{ tar -xzf "${tmp}/package.tgz" -C "${tmp}" --no-same-owner package &&
+		chmod -R a+rX "${tmp}/package" && mkdir -p -m 755 claude; } 2>/dev/null || { echo 'it does not unpack'; return 1; }
+	for file in "${tmp}"/package/*; do
+		if [[ "${file}" != */package.json ]]; then mv -f "${file}" claude/ 2>/dev/null || { echo 'it does not move'; return 1; }; fi
+	done
+	mv -f "${tmp}/package/package.json" claude/ 2>/dev/null || { echo 'it does not move'; return 1; }
+}
+
+# Once claude.env is there, and when claude/ holds another version or none; a failure is said and
+# the deploy goes on, the app then says that the program is missing
+fetch_claude() {
+	local why
+	[[ -f claude.env ]] || return 0
+	if grep -qsF "\"version\": \"${CLAUDE_VERSION}\"" claude/package.json; then return 0; fi
+	why=$(get_claude) || printf 'deploy: Claude Code %s not fetched, %s: the app starts without it\n' "${CLAUDE_VERSION}" "${why}" >&2
+	rm -rf .claude-fetch
+}
+
 chmod 755 backup.sh
 chmod 600 .env
 # Without a password the app offers /setup to whoever comes first
@@ -65,6 +106,7 @@ container=$(app_container)
 if [[ -n "${container}" ]]; then previous=$(docker inspect --format '{{.Image}}' "${container}"); fi
 # The migrations run at boot: this backup is the way back across a schema change
 if app_running; then "${dir}/backup.sh" "${dir}"; fi
+fetch_claude
 
 if ${build}; then
 	if [[ ! -d src/.git ]]; then git clone --branch "${BRANCH}" "${REPO}" src; fi
