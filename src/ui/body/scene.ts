@@ -1,8 +1,10 @@
 import { Array as Arr, pipe } from 'effect'
 import {
+  Box3,
   Color,
   DoubleSide,
   Group,
+  Line,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
@@ -31,7 +33,19 @@ import {
 import type { BodyPoint } from '../../anatomy/catalog.ts'
 
 import type { BodySceneProps } from './body-scene.ts'
-import { clickOf, hoverOf, lookKey, lookOf, PIN, pointOf, screenOf } from './look.ts'
+import { floorOf, SCAN_PASSED, sliceMaterial, targetOf } from './hologram.ts'
+import type { SharedUniforms } from './hologram.ts'
+import {
+  clickOf,
+  hoverOf,
+  laidOver,
+  lookKey,
+  lookOf,
+  PIN,
+  pointOf,
+  scanHeight,
+  screenOf,
+} from './look.ts'
 import type { Hit, HoloLook } from './look.ts'
 
 // The body map's scene in plain three.js, in the browser only: body-scene.ts's mount imports this
@@ -93,6 +107,35 @@ const holoMaterial = (look: HoloLook) =>
   })
 
 const isMesh = (object: Object3D): object is Mesh => object instanceof Mesh
+const isDrawn = (object: Object3D): object is Mesh | Line =>
+  object instanceof Mesh || object instanceof Line
+
+// A pin's halo in the ink drawing, around its dot
+const haloOf = (dot: SphereGeometry, color: string) => {
+  const halo = new Mesh(
+    dot,
+    new MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.35,
+      depthWrite: false,
+      depthTest: false,
+    })
+  )
+  halo.scale.setScalar(1.8)
+  return halo
+}
+
+// Frees what the drawn things under `root` hold on the GPU
+const release = (root: Object3D) =>
+  root.traverse((object) => {
+    if (isDrawn(object)) {
+      object.geometry.dispose()
+      for (const material of Arr.ensure(object.material)) {
+        material.dispose()
+      }
+    }
+  })
 
 // The label over the canvas, at the point it names: the anchor is moved, the label inside is the
 // sheet's (.body-tip, which shifts itself beside the pointer)
@@ -132,8 +175,14 @@ export const createScene = (
   let frame = 0
   let disposed = false
 
-  // The sheet's colours, once
+  // The sheet's colours and drawing, once
   const palette = readPalette(getComputedStyle(document.documentElement))
+  const hologram = palette.drawing === 'hologram'
+  const shared: SharedUniforms = { scan: { value: SCAN_PASSED }, perPixel: { value: 0 } }
+  // The hologram's arrival once its model is in, until the scan has passed the top: when the scan
+  // started (its first frame) and the model's lowest and highest points
+  let arrival: { start: number | null; readonly model: { bottom: number; top: number } } | null =
+    null
 
   const canvas = document.createElement('canvas')
   canvas.style.display = 'block'
@@ -172,6 +221,10 @@ export const createScene = (
   const model = new Group()
   const pins = new Group()
   stage.add(model, pins)
+  const floor = hologram ? floorOf(palette) : null
+  if (floor !== null) {
+    stage.add(floor)
+  }
   const parts: Array<Mesh<BufferGeometry, ShaderMaterial>> = []
   // The pins' dots, which a click can land on (not their halos)
   let dots: Array<Mesh> = []
@@ -185,7 +238,9 @@ export const createScene = (
     if (known !== undefined) {
       return known
     }
-    const made = holoMaterial(look)
+    const made = hologram
+      ? sliceMaterial(look, laidOver(look, palette), shared)
+      : holoMaterial(look)
     materials.set(key, made)
     return made
   }
@@ -217,10 +272,25 @@ export const createScene = (
     frame = 0
     // The damping's next step: it asks for another frame while the camera still moves
     controls.update()
+    if (arrival !== null) {
+      // The clock, not the frame's time: the first frame after the model's load is late, its time
+      // from before the load's work
+      const now = performance.now()
+      arrival.start ??= now
+      const height = scanHeight(now - arrival.start, arrival.model)
+      shared.scan.value = height ?? SCAN_PASSED
+      if (height === null) {
+        arrival = null
+      }
+    }
     renderer.render(stage, camera)
     placeTip()
+    // The scan's next step, until it has passed
+    if (arrival !== null) {
+      invalidate()
+    }
   }
-  // Nothing moves by itself: a frame when asked
+  // Nothing moves by itself but the hologram's arrival: a frame when asked
   const invalidate = () => {
     if (frame === 0 && !disposed) {
       frame = requestAnimationFrame(draw)
@@ -242,6 +312,7 @@ export const createScene = (
     renderer.setSize(width, height)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
+    shared.perPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / height
     // At once: a resized canvas is blank until drawn
     cancelAnimationFrame(frame)
     draw()
@@ -255,20 +326,18 @@ export const createScene = (
     const state = { ...props, hovered: hovered?.id ?? null, palette }
     for (const part of parts) {
       const structure = structureOf(props.catalog, part.name)
+      const look = lookOf(part.name, state)
       part.visible = structure !== undefined && isShown(structure, layers, props.side)
-      part.material = materialOf(lookOf(part.name, state))
+      part.material = materialOf(look)
+      // The hologram draws a look laid over after the light that adds up
+      if (hologram) {
+        part.renderOrder = laidOver(look, palette) ? 1 : 0
+      }
     }
   }
 
   const clearPins = () => {
-    for (const dot of dots) {
-      dot.geometry.dispose()
-    }
-    pins.traverse((object) => {
-      if (isMesh(object) && object.material instanceof MeshBasicMaterial) {
-        object.material.dispose()
-      }
-    })
+    release(pins)
     pins.clear()
     dots = []
   }
@@ -286,24 +355,19 @@ export const createScene = (
         continue
       }
       const color = palette.pain[painLevel(pin.body.pain)]
-      const geometry = new SphereGeometry(pinRadius(pin.body.pain), 16, 12)
-      // Over the model, whatever is in front
-      const dot = new Mesh(geometry, new MeshBasicMaterial({ color, depthTest: false }))
-      dot.name = `${PIN}${pin.time}`
-      const halo = new Mesh(
+      const radius = pinRadius(pin.body.pain)
+      const geometry = new SphereGeometry(radius, 16, 12)
+      // Over the model, whatever is in front. In the hologram, only what a click lands on: a
+      // target the halo's size is drawn instead
+      const dot = new Mesh(
         geometry,
-        new MeshBasicMaterial({
-          color,
-          transparent: true,
-          opacity: 0.35,
-          depthWrite: false,
-          depthTest: false,
-        })
+        new MeshBasicMaterial({ color, depthTest: false, visible: !hologram })
       )
-      halo.scale.setScalar(1.8)
+      dot.name = `${PIN}${pin.time}`
+      const mark = hologram ? targetOf(color, 2 * 1.8 * radius, shared) : haloOf(geometry, color)
       const group = new Group()
       group.position.set(...point)
-      group.add(dot, halo)
+      group.add(dot, mark)
       pins.add(group)
       dots.push(dot)
     }
@@ -420,6 +484,11 @@ export const createScene = (
       parts.push(part)
     }
     model.updateMatrixWorld(true)
+    // The hologram's arrival, once, unless motion is to be reduced
+    if (hologram && !reducedMotion.matches) {
+      const box = new Box3().setFromObject(model)
+      arrival = { start: null, model: { bottom: box.min.y, top: box.max.y } }
+    }
     apply()
   }
   const loaded = load()
@@ -448,6 +517,9 @@ export const createScene = (
       controls.removeEventListener('change', invalidate)
       controls.dispose()
       clearPins()
+      if (floor !== null) {
+        release(floor)
+      }
       for (const part of parts) {
         part.geometry.dispose()
       }

@@ -213,11 +213,16 @@ export interface ScenePalette {
   // The canvas' background
   readonly stage: string
   readonly base: string
+  // The hologram's rings on the floor, with the base
+  readonly axis: string
   // Hovered and selected structures
   readonly highlight: string
   readonly pain: Record<PainLevel, string>
   // What a strength session works (the Renfo page): its primary and secondary muscles
   readonly worked: { readonly primary: string; readonly secondary: string }
+  // How the sheet draws the model (its --body-drawing): an ink drawing of contours, or a hologram,
+  // light on black cut in thin horizontal slices
+  readonly drawing: 'ink' | 'hologram'
 }
 
 export const readPalette = (style: Pick<CSSStyleDeclaration, 'getPropertyValue'>): ScenePalette => {
@@ -225,6 +230,7 @@ export const readPalette = (style: Pick<CSSStyleDeclaration, 'getPropertyValue'>
   return {
     stage: read('--page'),
     base: read('--ink'),
+    axis: read('--axis'),
     highlight: read('--series-1'),
     pain: {
       low: read(PAIN_COLOR_VAR.low),
@@ -235,5 +241,7 @@ export const readPalette = (style: Pick<CSSStyleDeclaration, 'getPropertyValue'>
       primary: read(WORKED_COLOR_VAR.primary),
       secondary: read(WORKED_COLOR_VAR.secondary),
     },
+    // Anything else, or nothing, is ink
+    drawing: read('--body-drawing') === 'hologram' ? 'hologram' : 'ink',
   }
 }

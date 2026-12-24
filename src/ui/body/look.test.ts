@@ -3,7 +3,18 @@ import { describe, expect, test } from 'vitest'
 
 import type { Catalog, ScenePalette } from '../../anatomy/catalog.ts'
 
-import { clickOf, hoverOf, lookKey, lookOf, PIN, pointOf, screenOf } from './look.ts'
+import {
+  clickOf,
+  hoverOf,
+  laidOver,
+  lookKey,
+  lookOf,
+  PIN,
+  pointOf,
+  SCAN_MS,
+  scanHeight,
+  screenOf,
+} from './look.ts'
 import type { Hit } from './look.ts'
 
 // What the body map's scene decides without three.js, over a made-up catalog and palette
@@ -32,9 +43,11 @@ const catalog: Catalog = {
 const palette: ScenePalette = {
   stage: '#ffffff',
   base: '#111111',
+  axis: '#777777',
   highlight: '#008080',
   pain: { low: '#00aa00', mid: '#aaaa00', high: '#aa0000' },
   worked: { primary: '#0000aa', secondary: '#6666aa' },
+  drawing: 'hologram',
 }
 
 const state = { catalog, selected: null, hovered: null, heat: {}, palette }
@@ -102,6 +115,38 @@ describe('a structure’s look', () => {
   test('keys a material by its whole look', () => {
     expect(lookKey({ color: '#111111', opacity: 0.6, fill: 0.04 })).toBe('#111111|0.6|0.04')
     expect(lookKey(lookOf('femur_r', state))).not.toBe(lookKey(lookOf('vastus_lateralis_r', state)))
+  })
+
+  test('lays what hurts or is pointed at over the hologram’s light, which adds up', () => {
+    expect(laidOver(lookOf('femur_r', state), palette)).toBe(false)
+    const worked = { femur_r: 'primary', vastus_lateralis_r: 'secondary' } as const
+    expect(laidOver(lookOf('femur_r', { ...state, worked }), palette)).toBe(false)
+    expect(laidOver(lookOf('vastus_lateralis_r', { ...state, worked }), palette)).toBe(false)
+    for (const pain of [2, 5, 8]) {
+      expect(laidOver(lookOf('femur_r', { ...state, heat: { femur_r: pain } }), palette)).toBe(true)
+    }
+    expect(laidOver(lookOf('femur_r', { ...state, hovered: 'femur_r' }), palette)).toBe(true)
+    expect(laidOver(lookOf('femur_r', { ...state, selected: 'femur_r' }), palette)).toBe(true)
+  })
+})
+
+describe('the hologram’s arrival', () => {
+  const model = { bottom: 0.01, top: 1.27 }
+
+  test('goes up from the model’s lowest point to its highest, slow at both ends', () => {
+    expect(scanHeight(0, model)).toBe(0.01)
+    expect(scanHeight(SCAN_MS / 2, model)).toBeCloseTo(0.64)
+    expect(scanHeight(SCAN_MS - 1, model)).toBeCloseTo(1.27, 4)
+    const heights = Arr.map([0, 100, 400, 800, 1200, 1500], (at) => scanHeight(at, model) ?? 0)
+    expect(Arr.every(Arr.zip(heights, Arr.drop(heights, 1)), ([a, b]) => b > a)).toBe(true)
+    // Slow at the start: its first tenth of the time covers less than a tenth of the height
+    expect(scanHeight(SCAN_MS / 10, model) ?? 0).toBeLessThan(0.01 + 0.126)
+  })
+
+  test('is over once past the top, and starts at the bottom whatever the clock says', () => {
+    expect(scanHeight(SCAN_MS, model)).toBeNull()
+    expect(scanHeight(60_000, model)).toBeNull()
+    expect(scanHeight(-5, model)).toBe(0.01)
   })
 })
 

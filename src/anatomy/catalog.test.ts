@@ -1,4 +1,4 @@
-import { Array as Arr } from 'effect'
+import { Array as Arr, Record as Rec } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { anatomyCatalog } from '../../test/fixtures.ts'
@@ -132,26 +132,47 @@ describe('a pinned pain', () => {
 })
 
 describe('the scene palette', () => {
+  const style = (sheet: Record<string, string>) => ({
+    getPropertyValue: (name: string) => sheet[name] ?? '',
+  })
+  const sheet: Record<string, string> = {
+    '--page': ' #f5f5f3',
+    '--ink': '#0a0a0a ',
+    '--axis': '#8a8a86',
+    '--series-1': ' #0f6b67',
+    '--good': '#a3e635',
+    '--warning-ink': '#fbbf24',
+    '--critical': ' #ff5470',
+    '--series-2': '#f9a8d4',
+    '--series-3': '#a78bfa',
+    '--body-drawing': ' ink',
+  }
+
   test("reads the sheet's variables, trimmed", () => {
-    const sheet = (page: string): Record<string, string> => ({
-      '--page': page,
-      '--ink': '#0a0a0a ',
-      '--series-1': ' #0f6b67',
-      '--good': '#a3e635',
-      '--warning-ink': '#fbbf24',
-      '--critical': ' #ff5470',
-      '--series-2': '#f9a8d4',
-      '--series-3': '#a78bfa',
-    })
-    const style = (page: string) => ({
-      getPropertyValue: (name: string) => sheet(page)[name] ?? '',
-    })
-    expect(readPalette(style(' #f5f5f3'))).toStrictEqual({
+    expect(readPalette(style(sheet))).toStrictEqual({
       stage: '#f5f5f3',
       base: '#0a0a0a',
+      axis: '#8a8a86',
       highlight: '#0f6b67',
       pain: { low: '#a3e635', mid: '#fbbf24', high: '#ff5470' },
       worked: { primary: '#f9a8d4', secondary: '#a78bfa' },
+      drawing: 'ink',
     })
+  })
+
+  test('draws the body as a hologram only when the sheet says so, in ink otherwise', () => {
+    const drawing = (value: string | undefined) =>
+      readPalette(
+        style(
+          value === undefined
+            ? Rec.remove(sheet, '--body-drawing')
+            : { ...sheet, '--body-drawing': value }
+        )
+      ).drawing
+    expect(drawing(' hologram ')).toBe('hologram')
+    expect(drawing('ink')).toBe('ink')
+    expect(drawing(undefined)).toBe('ink')
+    expect(drawing('neon')).toBe('ink')
+    expect(drawing('Hologram')).toBe('ink')
   })
 })

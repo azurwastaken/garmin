@@ -71,6 +71,9 @@
   --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
   --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  /* How the 3D body is drawn (src/ui/body/scene.ts): a hologram, light on black cut in
+     slices */
+  --body-drawing: hologram;
   font-family: var(--sans);
 }
 
