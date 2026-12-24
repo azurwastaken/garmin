@@ -33,7 +33,7 @@ export interface Tried {
 }
 
 // The method followed; verdict null: the goal is closed
-export interface Followed {
+interface Followed {
   readonly name: string
   readonly why: string | null
   readonly from: string

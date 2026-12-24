@@ -50,7 +50,7 @@ export const checkOf = (metrics: ReadonlyArray<Metric>) =>
   Schema.Union(Arr.filter(CHECKS, (check) => metrics.includes(check.fields.metric.literal)))
 
 // oxlint-disable-next-line eslint/no-redeclare -- one name for the schema and its type
-export const CheckJson = Schema.Union(CHECKS)
+const CheckJson = Schema.Union(CHECKS)
 export type Check = typeof CheckJson.Type
 export type Metric = Check['metric']
 
@@ -113,7 +113,7 @@ const measureFields = {
 const ValueJson = Schema.Struct({ day: StatusDay, value: Schema.Finite })
 
 // What is measured, from where to where; the start is never the target
-export const MeasureInputJson = Schema.Struct(measureFields).check(
+const MeasureInputJson = Schema.Struct(measureFields).check(
   Schema.makeFilter((measure) => measure.start !== measure.target || SAME_MEASURE)
 )
 const MeasureJson = Schema.Struct({
