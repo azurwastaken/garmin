@@ -76,6 +76,10 @@ const WRITES: ReadonlyArray<Piece> = [
   ),
   within(['body'], "body_history reads the pains pinned on the web app's 3D body map"),
   within(['races'], "add_race and plan_race write the user's target races and their plans"),
+  within(
+    ['goals'],
+    "save_goal, start_method, adapt_action and log_goal write the user's goals, their methods, ticks and values"
+  ),
   within(['nutrition'], 'set_nutrition_plan writes the nutrition plan agreed with the user'),
   within(['nutrition'], 'set_supplements writes the supplements the user takes'),
   within(
@@ -140,6 +144,7 @@ Tables and views:
     ['races'],
     '\n- races are not in SQL: list_races, get_race (files in data/races/: <slug>.gpx, <slug>.json, <slug>.plan.json).'
   ),
+  within(['goals'], '\n- the goals are not in SQL: goals (file data/goals.json).'),
   within(
     ['nutrition'],
     "\n- the nutrition plan is not in SQL: nutrition_plan, and nutrition_today for a day's target and the weight trend against it (file data/nutrition/plan.json)."
@@ -207,6 +212,12 @@ add_race: adds a target race from its GPX text (a track or a route; without alti
 plan_race: writes the user's plan for a race, replacing the last one: per segment (get_race's numbers) a target pace ("6'05/km" or 365 s/km, 2'00 to 60'00 a km; its time then replaces the model's) or heart-rate band, what to eat and drink there, notes; and the race's carbs per hour, grams per gel and water per hour. Write it once agreed with the user. It returns the race as get_race, with the new times.
 create_course: a private course (a route the watch guides along, with its elevation profile) in the user's Garmin Connect account from a GPX, sent to each watch that takes courses, as Connect's "send to device" does. gpx: a race's slug (list_races: its course) or a .gpx file of data/, e.g. data/gpx/2026-08-04-boucle-parents-4-6-km.gpx (data/gpx holds the user's runs exported as GPX). The path must stay inside data/. The GPX's own altitudes are kept (a point without one gets its neighbours'); without any, Garmin computes them. A course with the same name already on Connect is refused (delete it first). dry_run: true reads the GPX and the watches and returns the exact requests, sending nothing. It returns the course id, its distance, whether Garmin kept the altitudes, the watches it was sent to and the device messages queued for them.
 delete_course: deletes one course, named exactly: its course_id (list_courses) and its exact name, checked against Garmin before anything is deleted. One course per call, never by pattern. A course created seconds ago can answer "rate limiting" (Garmin's lock while it prepares the course): try again in a minute.`
+
+const GOALS = `A goal (data/goals.json) is a title, why, by (its date), a measure (label, unit, start, target, at most one value a day; the start is never the target) and at most one method followed; the ones before it stay, each with its last day (until). A method is a name, why and 1 to 3 actions: a text, a cue (when it is done), times a week (1 to 7) and a check read from the app's data, or none for a tick by hand. The checks, each at least its number: steps (Garmin's day), sleep_h (the night ending that day), active_min (moderate + vigorous minutes), meals_logged (the day's distinct meals noted, food diary or meal log), protein_g (the food diary's, counted when every food of the day has its protein); and bedtime before a clock (on the noon axis: 00:30 is after 23:00; on the clock itself is on time). meals_logged and protein_g only while nutrition is on. A day without a step is a watch not worn: steps and active_min unknown. There is no « at most »: a day nobody noted would keep it.
+A day's state, per action: kept (ticked, or its data meet the check); open (today, or the action's first day, not kept yet: not a miss); unknown (no data, or a day of an ill or injured status period: nobody judges a method on a fever); missed (any other day since its first); before (before its first day; for sleep_h and bedtime its first day too, that night was over).
+Rate: per action, blocks of 7 counted days (kept, missed, unknown) going back from the latest; in a block with k known days, due = times a week × k / 7 rounded to the nearest, 0 when fewer than half are known; done = the days kept, at most the due. The 7-day rate is the first block, the 28-day rate the first four, a tried method's all of them; a method's rate is Σ done / Σ due, null when nothing is due.
+Verdict, the first that holds (settled: the days since the method or one of its actions last changed; age: the days since the method began): early, settled under 7; unknown, nothing due in the last 7 days; change (not-followed), settled 14 or more and both rates under 50 %; change (no-result), age 28 or more, the 28-day rate 80 % or more, and the latest value noted after the method's first day no nearer the target than the last one on or before it (or the start); keep, the 7-day rate 80 % or more; adapt, its weak action (the lowest 7-day rate, the first when equal). progress.share = (latest − start) / (target − start), from 0 to 1.
+Adapting an action changes it in place (same id, same history), counted from that day. A new method sends the one followed to the tried, until the day before; one begun that same day is replaced without a trace, its ticks with it. A tick: today or the 28 days before, never before the action's first day, never on an action with a check. Closing: reached or dropped, with its day: its adherence stays as of that day, without a verdict, and nothing else changes until it is reopened; reopened on a later day, its method goes to the tried, until the day it closed, and starts again that day.`
 
 const CAFFEINE = `Estimates, not measurements: caffeine left = Σ mg · 0.5^(hours since / ${HALF_LIFE_H}), with EFSA 2015's mean adult half-life of ${HALF_LIFE_H} h (anyone's own lies between ~2 and ~10 h). EFSA 2015's limits for a healthy adult: ${DAY_LIMIT_MG} mg a day, ${DOSE_LIMIT_MG} mg at once. Bedtime is tonight's from sleep_insights (its plan's tonight; bedtime_source kind 'tonight'), else ${clock(DEFAULT_BEDTIME_MIN)} in Paris while the nights are too few (kind 'default', with sleep_insights' reason). cutoff: the latest a standard ${STANDARD_COFFEE_MG} mg coffee is down to ${BEDTIME_LEFT_MG} mg at bedtime (bedtime − ${HALF_LIFE_H} h·log2(${STANDARD_COFFEE_MG}/${BEDTIME_LEFT_MG})), what the web app shows as "dernier café conseillé"; rule_cutoff: Gardiner et al. 2023's meta-analysis, coffee at least ${RULE_HOURS} h before bed. Instants are UTC (at, time), each with its Paris clock (clock).
 log_caffeine: a drink with caffeine the user had ("un double expresso à 15h"): its kind, and its time when it was not just now. It is written to its own file in data/caffeine/ and shows on the web app's Café card and /cafe page. mg defaults to the kind's: ${Arr.join(
@@ -278,6 +289,7 @@ export const GUIDE_TOPICS = [
   'supplements',
   'strength',
   'races',
+  'goals',
   'caffeine',
   'pains',
   'workouts',
@@ -312,6 +324,9 @@ const piecesOf = (topic: GuideTopic, on: ReadonlyArray<Feature>): ReadonlyArray<
     }
     case 'races': {
       return [within(['races'], RACES)]
+    }
+    case 'goals': {
+      return [within(['goals'], GOALS)]
     }
     case 'caffeine': {
       return [within(['caffeine'], CAFFEINE)]

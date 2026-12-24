@@ -17,6 +17,7 @@ import type { Dashboard, HomeDay, Night } from '../../stats.ts'
 import type { StrengthToday } from '../../strength/strength.ts'
 import type { Verdict } from '../../today.ts'
 import { intakeOf, todayOf, trackerOf } from '../caffeine/testing.ts'
+import { GOAL, goalsTrackerOf, READ, READING, TODAY } from '../goals/testing.ts'
 import { apiOf } from '../testing.ts'
 
 import { HomePage } from './home-page.ts'
@@ -298,7 +299,7 @@ const races: RacesView = [
 
 const espresso = intakeOf('07:12', 'espresso', 63)
 
-// The page over the parts that are on; the races are answered only while theirs is
+// The page over the parts that are on; the races and the goals are answered only while theirs is
 const home = (
   features: ReadonlyArray<Feature>,
   options: {
@@ -308,8 +309,10 @@ const home = (
   } = {}
 ) => {
   const tracker = trackerOf([espresso])
+  const goals = goalsTrackerOf([READING])
   return {
     tracker,
+    goals,
     layer: apiOf({
       Settings: () => Effect.succeed({ theme: 'classic', features }),
       Dashboard: () =>
@@ -319,6 +322,7 @@ const home = (
           caffeine: tracker.today(),
         })),
       ...(features.includes('races') ? { Races: () => Effect.succeed(races) } : {}),
+      ...(features.includes('goals') ? goals.calls : {}),
       ...tracker.calls,
       ...options.calls,
     }).pipe(Layer.provideMerge(TestHost.layer())),
@@ -679,6 +683,10 @@ describe('HomePage', () => {
         .expect(text('tiraillement en descente'))
         .toHaveText('lun. 9 mars · tendon rotulien, côté droit : tiraillement en descente')
 
+      const noGoals = yield* off('goals')
+      yield* noGoals.expect(heading('Tes actions du jour')).toBeAbsent()
+      yield* noGoals.expect(heading('Courses')).toExist()
+
       const noToday = yield* off('today')
       yield* noToday.expect(heading('Ce matin')).toBeAbsent()
       yield* noToday.expect(Locator.className('cafe')).toBeAbsent()
@@ -932,6 +940,38 @@ describe('HomePage', () => {
       yield* syncing.expect(Locator.className('home-garmin')).toBeAbsent()
     })
   )
+
+  test.effect('ticks the day’s actions of the goals, and says a method is to adapt', () => {
+    const { layer, goals } = home(FEATURES)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      const reading = HtmlLocator.role('button', { name: 'Fait aujourd’hui : Lire dix pages' })
+      yield* play.expect(heading('Tes actions du jour')).toExist()
+      yield* play
+        .expect(
+          HtmlLocator.role('button', { name: 'Fait aujourd’hui : Téléphone hors de la chambre' })
+        )
+        .toHaveAttribute('aria-pressed', 'true')
+      yield* play
+        .expect(text('après m’être brossé les dents'))
+        .toHaveText('après m’être brossé les dents. 6 sur 7 cette semaine')
+      // Read from the watch: no button
+      yield* play.expect(text('Couché avant 23:30')).toExist()
+      yield* play.expect(HtmlLocator.role('button', { name: /Couché avant/u })).toBeAbsent()
+      yield* play
+        .expect(Locator.inside(Locator.className('goals-home'), Locator.className('wait')))
+        .toHaveText('Une méthode est à adapter. voir →')
+      yield* play.expect(link('voir →')).toHaveAttribute('href', '/objectifs')
+      // Under the title, before the morning
+      yield* play.expect(Locator.tag('main')).toHaveText(/Tes actions du jour.*Ce matin/su)
+
+      yield* play.click(reading)
+      assert.deepStrictEqual(goals.called, [
+        ['TickAction', { id: GOAL, action: READ, day: TODAY, done: true }],
+      ])
+      yield* play.expect(reading).toHaveAttribute('aria-pressed', 'true')
+    }).pipe(over(layer))
+  })
 
   test.effect('logs a coffee from the card, then undoes it', () => {
     const { layer, tracker } = home(['today', 'caffeine'])

@@ -1,0 +1,272 @@
+import { Array as Arr, Effect, Result } from 'effect'
+
+import { Refused } from '../../api/rpcs.ts'
+import type { GoalsView } from '../../api/views.ts'
+import { instantOf } from '../../caffeine/intake.ts'
+import type { Instant } from '../../caffeine/intake.ts'
+import { daysIn } from '../../goals/adherence.ts'
+import type { Known } from '../../goals/adherence.ts'
+import {
+  changedGoal,
+  createdGoal,
+  editedGoal,
+  METRICS,
+  openOf,
+  withAction,
+  withMethod,
+  withState,
+  withTick,
+  withValue,
+} from '../../goals/goal.ts'
+import type { Goal, GoalList, OpenGoal, Plan } from '../../goals/goal.ts'
+import { goalView } from '../../goals/plans.ts'
+import type { apiOf } from '../testing.ts'
+
+// Made-up goals for the pages' tests, and a tracker answering their writes with the core's own
+// functions, as the server does: on Thursday 24 December 2026, at noon in Paris.
+
+export const TODAY = '2026-12-24'
+const AT = Date.parse(`${TODAY}T11:00:00.000Z`)
+
+const idOf = (day: string, n: number) => instantOf(Date.parse(`${day}T07:00:00.000Z`) + n)
+
+export const GOAL = idOf('2026-11-30', 0)
+export const READ = idOf('2026-12-01', 1)
+export const PHONE = idOf('2026-12-01', 2)
+const BED = idOf('2026-12-01', 3)
+export const WALK = idOf('2026-12-10', 0)
+const SUGAR = idOf('2026-10-31', 0)
+const TEA = idOf('2026-11-01', 1)
+
+const ticks = (action: Instant, days: ReadonlyArray<string>) =>
+  Arr.map(days, (day) => ({ action, day }))
+
+const every = (from: string, to: string, but: ReadonlyArray<string> = []) =>
+  Arr.filter(daysIn({ from, to }), (day) => !but.includes(day))
+
+// Three weeks in: reading holds (6 of 7), the phone does not (3 of 7), the bedtime is read
+// from the watch (4 of 6, one night unknown): « adapt », on the phone
+export const READING: Goal = {
+  id: GOAL,
+  title: 'Lire tous les soirs',
+  why: 'je dors mieux sans écran',
+  by: '2027-03-01',
+  state: { kind: 'open' },
+  measure: {
+    label: 'Livres finis',
+    unit: '',
+    start: 0,
+    target: 4,
+    values: [{ day: '2026-12-20', value: 1 }],
+  },
+  method: {
+    name: 'Le soir sans écran',
+    why: null,
+    from: '2026-12-01',
+    actions: [
+      {
+        id: READ,
+        from: '2026-12-01',
+        text: 'Lire dix pages',
+        cue: 'après m’être brossé les dents',
+        per_week: 7,
+        check: null,
+      },
+      {
+        id: PHONE,
+        from: '2026-12-01',
+        text: 'Téléphone hors de la chambre',
+        cue: 'quand je mets le réveil',
+        per_week: 7,
+        check: null,
+      },
+      {
+        id: BED,
+        from: '2026-12-01',
+        text: 'Couché avant 23:30',
+        cue: 'd’après la montre',
+        per_week: 7,
+        check: { metric: 'bedtime', before: '23:30' },
+      },
+    ],
+  },
+  past: [],
+  ticks: [
+    ...ticks(READ, every('2026-12-01', '2026-12-23', ['2026-12-10', '2026-12-20'])),
+    ...ticks(PHONE, ['2026-12-03', '2026-12-09', '2026-12-19', '2026-12-22', TODAY]),
+  ],
+}
+
+// No method yet
+export const WALKING: Goal = {
+  id: WALK,
+  title: 'Marcher après le déjeuner',
+  why: null,
+  by: null,
+  state: { kind: 'open' },
+  measure: null,
+  method: null,
+  past: [],
+  ticks: [],
+}
+
+// Reached at the end of November
+export const SUGAR_FREE: Goal = {
+  id: SUGAR,
+  title: 'Plus de sucre le soir',
+  why: null,
+  by: null,
+  state: { kind: 'reached', on: '2026-11-30' },
+  measure: null,
+  method: {
+    name: 'La tisane',
+    why: null,
+    from: '2026-11-01',
+    actions: [
+      {
+        id: TEA,
+        from: '2026-11-01',
+        text: 'Une tisane à la place du dessert',
+        cue: 'après le dîner',
+        per_week: 7,
+        check: null,
+      },
+    ],
+  },
+  past: [],
+  ticks: ticks(TEA, every('2026-11-01', '2026-11-30')),
+}
+
+// What the watch says: the bedtimes in minutes from noon (690 is 23:30), none on the 21st
+const known: Known = {
+  today: TODAY,
+  facts: new Map([
+    [
+      'bedtime',
+      new Map([
+        ['2026-12-18', 690],
+        ['2026-12-19', 720],
+        ['2026-12-20', 680],
+        ['2026-12-22', 700],
+        ['2026-12-23', 650],
+        [TODAY, 672],
+      ]),
+    ],
+  ]),
+  resting: new Set(),
+}
+
+export const PLANS: ReadonlyArray<Plan> = [
+  {
+    name: 'Le livre sur l’oreiller',
+    why: 'L’objet te rappelle l’action.',
+    actions: [
+      { text: 'Poser le livre sur l’oreiller', cue: 'en faisant le lit', per_week: 7, check: null },
+    ],
+  },
+  {
+    name: 'La lecture du matin',
+    why: null,
+    actions: [{ text: 'Lire dix minutes', cue: 'pendant le café', per_week: 5, check: null }],
+  },
+  {
+    name: 'Au lit tôt',
+    why: 'Fatigué, tu ne lis pas.',
+    actions: [
+      {
+        text: 'Éteindre à 23:00',
+        cue: 'après la tisane',
+        per_week: 7,
+        check: { metric: 'bedtime', before: '23:00' },
+      },
+    ],
+  },
+]
+
+type Calls = NonNullable<Parameters<typeof apiOf>[0]>
+
+const refused = (message: string) => new Refused({ status: 400, message })
+
+// The goals behind the page's writes, each call and its payload kept in order
+export const goalsTrackerOf = (initial: GoalList, over: Partial<GoalsView> = {}) => {
+  let goals = initial
+  const called: Array<readonly [string, unknown]> = []
+  const answer = (
+    changed: Result.Result<{ readonly next: GoalList; readonly answer: Goal }, string>
+  ) =>
+    Result.match(changed, {
+      onFailure: (message) => Effect.fail(refused(message)),
+      onSuccess: ({ next, answer: goal }) => {
+        goals = next
+        return Effect.succeed(goal)
+      },
+    })
+  const change = (id: Instant, apply: (goal: Goal) => Result.Result<Goal, string>) =>
+    Effect.suspend(() => answer(changedGoal(goals, id, apply)))
+  const ofOpen = (apply: (goal: OpenGoal) => Result.Result<Goal, string>) => (goal: Goal) =>
+    Result.flatMap(openOf(goal), apply)
+  const record =
+    <P, A>(tag: string, handle: (payload: P) => A) =>
+    (payload: P) => {
+      called.push([tag, payload])
+      return handle(payload)
+    }
+  const view = (): GoalsView => ({
+    today: TODAY,
+    goals: Arr.map(goals, (goal) => goalView(goal, known)),
+    metrics: METRICS,
+    assistant: true,
+    ...over,
+  })
+  const calls = {
+    Goals: () => Effect.sync(view),
+    CreateGoal: record('CreateGoal', (input: Parameters<NonNullable<Calls['CreateGoal']>>[0]) =>
+      Effect.suspend(() => answer(createdGoal(goals, input, AT)))
+    ),
+    EditGoal: record('EditGoal', ({ id, ...edit }: Parameters<NonNullable<Calls['EditGoal']>>[0]) =>
+      change(
+        id,
+        ofOpen((open) => editedGoal(open, edit, AT))
+      )
+    ),
+    SetGoalState: record(
+      'SetGoalState',
+      ({ id, to }: Parameters<NonNullable<Calls['SetGoalState']>>[0]) =>
+        change(id, (goal) => withState(goal, to, AT))
+    ),
+    StartMethod: record(
+      'StartMethod',
+      ({ id, plan }: Parameters<NonNullable<Calls['StartMethod']>>[0]) =>
+        change(
+          id,
+          ofOpen((open) => Result.succeed(withMethod(open, plan, AT)))
+        )
+    ),
+    AdaptAction: record(
+      'AdaptAction',
+      ({ id, action, to }: Parameters<NonNullable<Calls['AdaptAction']>>[0]) =>
+        change(
+          id,
+          ofOpen((open) => withAction(open, action, to, AT))
+        )
+    ),
+    TickAction: record(
+      'TickAction',
+      ({ id, ...tick }: Parameters<NonNullable<Calls['TickAction']>>[0]) =>
+        change(
+          id,
+          ofOpen((open) => withTick(open, tick, AT))
+        )
+    ),
+    NoteValue: record(
+      'NoteValue',
+      ({ id, ...noted }: Parameters<NonNullable<Calls['NoteValue']>>[0]) =>
+        change(
+          id,
+          ofOpen((open) => withValue(open, noted, AT))
+        )
+    ),
+    ProposePlans: record('ProposePlans', () => Effect.succeed(PLANS)),
+  } satisfies Calls
+  return { called, calls }
+}

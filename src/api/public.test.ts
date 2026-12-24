@@ -205,6 +205,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         const inputOf = (name: string): ListedTool['inputSchema'] => byName[name]?.inputSchema ?? {}
         const hintsOf = (name: string) => byName[name]?.annotations
         expect(Arr.sort(Rec.keys(byName), Order.String)).toStrictEqual([
+          'adapt_action',
           'add_race',
           'body_history',
           'caffeine_today',
@@ -223,6 +224,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'find_exercises',
           'get_activity',
           'get_race',
+          'goals',
           'guide',
           'journal',
           'list_activities',
@@ -231,6 +233,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'list_workouts',
           'log_caffeine',
           'log_food',
+          'log_goal',
           'log_meal',
           'log_note',
           'morning_check',
@@ -239,6 +242,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'nutrition_today',
           'plan_race',
           'planned_workouts',
+          'save_goal',
           'schedule_strength',
           'schedule_workout',
           'schema',
@@ -248,6 +252,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'set_supplements',
           'sleep_insights',
           'sql',
+          'start_method',
           'status',
           'strength_history',
           'strength_program',
@@ -730,6 +735,131 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           status: 404,
           message: 'No race nope-2027.',
         })
+      })
+    )
+  })
+
+  describe('the goal tools', () => {
+    const CLOSED = 'Cet objectif est terminé. Rouvre-le d’abord.'
+    const READING = { text: 'Lire au lit', cue: 'après le dîner', per_week: 5, check: null }
+    const BEDTIME = {
+      text: 'Écran éteint',
+      cue: 'après la vaisselle',
+      per_week: 7,
+      check: { metric: 'bedtime', before: '23:00' },
+    }
+
+    test.effect('create a goal, follow a method, tick it, close it and reopen it', () =>
+      Effect.gen(function* () {
+        const today = yield* parisToday
+        expect(yield* call('save_goal', { why: 'mieux récupérer' })).toMatchObject(refusal)
+        const created = yield* call('save_goal', {
+          title: 'Dormir plus tôt',
+          why: 'mieux récupérer',
+          measure: { label: 'Énergie au réveil', unit: '/10', start: 4, target: 7 },
+        })
+        expect(created).toMatchObject({
+          isError: false,
+          data: { why: 'mieux récupérer', by: null, state: { kind: 'open' }, method: null },
+        })
+        const { id } = created.data as { id: string }
+        expect(yield* call('save_goal', { state: 'open', title: 'Autre' })).toMatchObject(refusal)
+
+        const started = yield* call('start_method', {
+          id,
+          name: 'Le soir',
+          why: null,
+          actions: [READING, BEDTIME],
+        })
+        const [reading = '', bedtime = ''] = Arr.map(
+          (started.data as { method: { actions: Array<{ id: string }> } }).method.actions,
+          (action) => action.id
+        )
+        expect(yield* call('log_goal', { id, action: reading })).toMatchObject({
+          data: { ticks: [{ action: reading, day: today }] },
+        })
+        expect(yield* call('log_goal', { id, action: bedtime })).toMatchObject({
+          isError: true,
+          message: 'Cette action se lit dans tes données : elle ne se coche pas.',
+        })
+        expect(yield* call('log_goal', { id, value: 5, day: today })).toMatchObject({
+          data: { measure: { values: [{ day: today, value: 5 }] } },
+        })
+        expect(yield* call('log_goal', { id, action: reading, value: 5 })).toMatchObject(refusal)
+        expect(yield* call('log_goal', { id })).toMatchObject(refusal)
+        // In place: the same id, counted from today, the tick kept
+        expect(
+          yield* call('adapt_action', { id, action: reading, ...READING, per_week: 3 })
+        ).toMatchObject({
+          data: {
+            method: { actions: [{ id: reading, per_week: 3, from: today }, { id: bedtime }] },
+            ticks: [{ action: reading, day: today }],
+          },
+        })
+        const read = (yield* call('goals', {})).data as {
+          today: string
+          metrics: Array<string>
+          goals: Array<{ id: string }>
+        }
+        expect(read).toMatchObject({ today, metrics: expect.arrayContaining(['bedtime']) })
+        expect(Arr.findFirst(read.goals, (goal) => goal.id === id)).toMatchObject(
+          Option.some({ followed: { name: 'Le soir', verdict: { kind: 'early' } } })
+        )
+
+        expect(yield* call('save_goal', { id, state: 'reached', title: 'Autre' })).toMatchObject(
+          refusal
+        )
+        expect(
+          yield* call('save_goal', { id, measure: { label: 'x', unit: '', start: 1, target: 2 } })
+        ).toMatchObject(refusal)
+        expect(yield* call('save_goal', { id })).toMatchObject(refusal)
+        expect(yield* call('save_goal', { id, state: 'dropped' })).toMatchObject({
+          data: { state: { kind: 'dropped', on: today } },
+        })
+        expect(yield* call('save_goal', { id, title: 'Dormir' })).toMatchObject({
+          isError: true,
+          message: CLOSED,
+        })
+        expect(yield* call('log_goal', { id, value: 6 })).toMatchObject({
+          isError: true,
+          message: CLOSED,
+        })
+        // Opened again the same day: nothing lost
+        expect(yield* call('save_goal', { id, state: 'open' })).toMatchObject({
+          data: { state: { kind: 'open' }, past: [], ticks: [{ action: reading, day: today }] },
+        })
+        // Only what is given changes
+        expect(yield* call('save_goal', { id, title: 'Dormir' })).toMatchObject({
+          data: {
+            title: 'Dormir',
+            why: 'mieux récupérer',
+            measure: { label: 'Énergie au réveil' },
+          },
+        })
+      })
+    )
+
+    test.effect('tick over REST, the goal in the path', () =>
+      Effect.gen(function* () {
+        const today = yield* parisToday
+        const { id } = (yield* call('save_goal', { title: 'Lire' })).data as { id: string }
+        const started = yield* call('start_method', {
+          id,
+          name: 'Un chapitre',
+          why: null,
+          actions: [READING],
+        })
+        const [reading = ''] = Arr.map(
+          (started.data as { method: { actions: Array<{ id: string }> } }).method.actions,
+          (action) => action.id
+        )
+        const ticked = yield* request(`/api/goals/${encodeURIComponent(id)}/log`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: yield* encodeJson({ action: reading, day: addDays(today, 1) }),
+        })
+        expect(ticked.status).toBe(400)
+        expect(yield* json(ticked)).toMatchObject({ message: 'Un jour à venir ne se coche pas.' })
       })
     )
   })

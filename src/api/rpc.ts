@@ -8,6 +8,7 @@ import { Diary } from '../food/diary.ts'
 import { foodQuestion, readHelpings } from '../food/reading.ts'
 import { GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
+import { Goals } from '../goals/goals.ts'
 import { Journal } from '../journal/log.ts'
 import { Meals } from '../meals/meals.ts'
 import { OAuth } from '../oauth/oauth.ts'
@@ -104,6 +105,16 @@ export const Handlers = WebRpcs.toLayer({
   Race: ({ slug }) => refusing(Views.race(slug)),
   Area: ({ target }) => refusing(Views.area(target)),
   BuildArea: ({ target }) => refusing(Views.buildArea(target)),
+
+  Goals: () => refusing(Views.goals),
+  CreateGoal: (input) => refusing(Goals.use((goals) => goals.create(input))),
+  EditGoal: ({ id, ...edit }) => refusing(Goals.use((goals) => goals.edit(id, edit))),
+  SetGoalState: ({ id, to }) => refusing(Goals.use((goals) => goals.setState(id, to))),
+  StartMethod: ({ id, plan }) => refusing(Goals.use((goals) => goals.start(id, plan))),
+  AdaptAction: ({ id, action, to }) => refusing(Goals.use((goals) => goals.adapt(id, action, to))),
+  TickAction: ({ id, ...tick }) => refusing(Goals.use((goals) => goals.tick(id, tick))),
+  NoteValue: ({ id, ...noted }) => refusing(Goals.use((goals) => goals.note(id, noted))),
+  ProposePlans: ({ id }) => refusing(Goals.use((goals) => goals.propose(id))),
 
   Projections: () => refusing(Views.projections),
   Analyses: ({ days }) => refusing(Views.analyses(days)),

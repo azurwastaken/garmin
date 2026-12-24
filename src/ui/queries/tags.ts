@@ -14,6 +14,8 @@ export const JournalTag = Query.Tag('journal')
 // The strength logbook and the machines' settings
 export const StrengthTag = Query.Tag('strength')
 export const RacesTag = Query.Tag('races')
+// The life goals, their ticks and values
+export const GoalsTag = Query.Tag('goals')
 // The status periods (ill, injured, away) the morning reads
 export const StatusTag = Query.Tag('status')
 // A map area's download

@@ -16,6 +16,8 @@ import { GarminSync } from '../garmin/sync.ts'
 import type { SyncOutcome, SyncWait } from '../garmin/sync.ts'
 import { buildWorkout, findExercises, WorkoutSchema } from '../garmin/workout-builder.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
+import { ActionInputJson, GoalInputJson, PlanJson, StateKindJson } from '../goals/goal.ts'
+import { Goals } from '../goals/goals.ts'
 import { Journal } from '../journal/log.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import { MEAL_KINDS, MealJson } from '../meals/meal.ts'
@@ -42,7 +44,7 @@ import { guideOn, SYNC_NOW_MAX_S, SYNC_NOW_TIMEOUT_S } from './guide.ts'
 import { SLEEP_PERIODS } from './periods.ts'
 import { BadRequest, Day, NotFound, tool } from './tool.ts'
 import type { Tool, ToolFailures, ToolServices } from './tool.ts'
-import { bodyHistoryOf } from './views.ts'
+import { bodyHistoryOf, goals as goalsView } from './views.ts'
 
 // The Garmin data and the watch's workouts: each tool an MCP tool (its name) and an OpenAPI
 // operation (under /api). A tool of an optional part of the app (see features.ts) carries its
@@ -987,6 +989,173 @@ const planRace = tool(
   }
 )
 
+// --- The life goals: a method at a time, its adherence read from the app's data or from ticks
+
+const GoalId = InstantSchema.annotate({ description: 'The goal (goals)' })
+
+const goalsTool = tool(
+  {
+    name: 'goals',
+    title: 'Read the goals',
+    description:
+      "The user's goals (data/goals.json), each as of today: title, why, by, state (open, or reached/dropped and its day), the measure (start, target, its values, progress), the method followed (its actions: text, cue, times a week, a check read from the app's data or null for a tick by hand; each action's last 7 days, its 7- and 28-day rates; the verdict: early, unknown, keep, adapt and its weak action, change) and the methods tried with their rate. metrics: the checks a method may use. How it is worked out: guide goals.",
+    method: 'GET',
+    path: '/goals',
+    tags: ['goals'],
+    readOnly: true,
+    openWorld: false,
+    feature: 'goals',
+  },
+  {
+    handler: () =>
+      Effect.map(goalsView, ({ today, metrics, goals }) => ({ today, metrics, goals })),
+  }
+)
+
+const saveGoal = tool(
+  {
+    name: 'save_goal',
+    title: 'Create or change a goal',
+    description:
+      'Without id: a new goal, from title, why, by (its date, not past) and measure (label, unit, start, target), each but title optional. With id: the title, why or by given (the others stay), or the state alone: reached or dropped closes the goal that day, open reopens it (a later day starts its method again, the first try kept). A closed goal changes only once reopened; a measure never changes. Write what the user asked for. Returns the goal.',
+    method: 'POST',
+    path: '/goals',
+    tags: ['goals'],
+    readOnly: false,
+    openWorld: false,
+    feature: 'goals',
+  },
+  {
+    input: Schema.Struct({
+      id: opt(GoalId.annotate({ description: 'A goal to change (goals); none for a new one' })),
+      title: opt(GoalInputJson.fields.title),
+      why: opt(GoalInputJson.fields.why),
+      by: opt(GoalInputJson.fields.by.annotate({ description: 'The date it is for, or null' })),
+      measure: opt(GoalInputJson.fields.measure),
+      state: opt(StateKindJson),
+    }),
+    handler: ({ id, measure, state, ...fields }) =>
+      Effect.gen(function* () {
+        const goals = yield* Goals
+        if (id === undefined) {
+          if (fields.title === undefined || state !== undefined) {
+            return yield* new BadRequest({
+              message: 'A new goal takes a title and no state (or give the id of one to change).',
+            })
+          }
+          return yield* goals.create({
+            title: fields.title,
+            why: fields.why ?? null,
+            by: fields.by ?? null,
+            measure: measure ?? null,
+          })
+        }
+        if (measure !== undefined) {
+          return yield* new BadRequest({
+            message: "A goal's measure does not change: create another goal.",
+          })
+        }
+        const unchanged = Arr.every(
+          [fields.title, fields.why, fields.by],
+          (field) => field === undefined
+        )
+        if (state !== undefined && unchanged) {
+          return yield* goals.setState(id, state)
+        }
+        if (state !== undefined || unchanged) {
+          return yield* new BadRequest({
+            message: 'Give the state alone, or the title, why or by to change.',
+          })
+        }
+        return yield* goals.edit(id, fields)
+      }),
+  }
+)
+
+const startMethod = tool(
+  {
+    name: 'start_method',
+    title: 'Start a method for a goal',
+    description:
+      "Start a method for an open goal in place of the one followed, which goes to the methods tried with its rate (one begun today leaves no trace): name, why, 1 to 3 actions, each its text, its cue (when it is done: « après le déjeuner »), times a week (1 to 7) and a check the app's data can tell (a metric of goals: at_least, or before a clock for bedtime) or null for a tick by hand. Agree the method with the user first: show it, write it once they say yes. Returns the goal. Details: guide goals.",
+    method: 'POST',
+    path: '/goals/{id}/method',
+    tags: ['goals'],
+    readOnly: false,
+    destructive: true,
+    openWorld: false,
+    feature: 'goals',
+  },
+  {
+    input: Schema.Struct({ id: GoalId, ...PlanJson.fields }),
+    handler: ({ id, ...plan }) => Goals.use((goals) => goals.start(id, plan)),
+  }
+)
+
+const adaptAction = tool(
+  {
+    name: 'adapt_action',
+    title: "Adapt an action of a goal's method",
+    description:
+      "Change one action of an open goal's method in place: its text, cue, times a week and check, all sent as start_method's. The same method and history; that action counts from today. What a verdict adapt asks for, on its weak action. Agree the change with the user first: write it once they say yes. Returns the goal. Details: guide goals.",
+    method: 'POST',
+    path: '/goals/{id}/actions/{action}',
+    tags: ['goals'],
+    readOnly: false,
+    idempotent: true,
+    openWorld: false,
+    feature: 'goals',
+  },
+  {
+    input: Schema.Struct({
+      id: GoalId,
+      action: InstantSchema.annotate({ description: "The action (goals: the method's actions)" }),
+      ...ActionInputJson.fields,
+    }),
+    handler: ({ id, action, ...to }) => Goals.use((goals) => goals.adapt(id, action, to)),
+  }
+)
+
+const logGoal = tool(
+  {
+    name: 'log_goal',
+    title: 'Tick an action or note a value',
+    description:
+      "Log what the user just told of a goal, on day (default today): action, an action ticked by hand, done that day (done: false takes the tick back; today or the 28 days before, not before the action began), or value, the measure's number that day (it replaces that day's). One of them. An action with a check is read from the app's data and is never ticked. Returns the goal.",
+    method: 'POST',
+    path: '/goals/{id}/log',
+    tags: ['goals'],
+    readOnly: false,
+    destructive: true,
+    idempotent: true,
+    openWorld: false,
+    feature: 'goals',
+  },
+  {
+    input: Schema.Struct({
+      id: GoalId,
+      action: opt(InstantSchema.annotate({ description: 'An action with no check (goals)' })),
+      done: opt(Schema.Boolean.annotate({ description: 'Default true' })),
+      value: opt(Schema.Finite.annotate({ description: "The measure's value that day" })),
+      day: opt(StatusDay.annotate({ description: 'YYYY-MM-DD, default today' })),
+    }),
+    handler: ({ id, action, done, value, day }) =>
+      Effect.gen(function* () {
+        const goals = yield* Goals
+        const on = day ?? (yield* parisToday)
+        if (action !== undefined && value === undefined) {
+          return yield* goals.tick(id, { action, day: on, done: done ?? true })
+        }
+        if (value !== undefined && action === undefined && done === undefined) {
+          return yield* goals.note(id, { day: on, value })
+        }
+        return yield* new BadRequest({
+          message: 'Give action (and done) for a tick, or value for the measure: one of them.',
+        })
+      }),
+  }
+)
+
 // --- The nutrition plan agreed with the user, the weight trend against it, the supplements and
 // the peak weight
 
@@ -1599,6 +1768,11 @@ const all = [
   getRace,
   addRace,
   planRace,
+  goalsTool,
+  saveGoal,
+  startMethod,
+  adaptAction,
+  logGoal,
   nutritionPlan,
   setNutritionPlan,
   nutritionToday,

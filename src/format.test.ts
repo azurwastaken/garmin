@@ -1,6 +1,7 @@
+import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { dayLabel, hrvStatus, longDay, numericDay, sport } from './format.ts'
+import { dayLabel, dayLetter, hrvStatus, longDay, numericDay, sport } from './format.ts'
 
 describe('a day written in French', () => {
   test.for([
@@ -17,6 +18,19 @@ describe('a day written in French', () => {
     expect(dayLabel(day)).toBe('Invalid Date')
     expect(longDay(day)).toBe('Invalid Date')
     expect(numericDay(day)).toBe('Invalid Date')
+  })
+
+  test('a week of days, each by its letter', () => {
+    const week = ['21', '22', '23', '24', '25', '26', '27']
+    expect(Arr.map(week, (day) => dayLetter(`2026-12-${day}`))).toStrictEqual([
+      'L',
+      'M',
+      'M',
+      'J',
+      'V',
+      'S',
+      'D',
+    ])
   })
 })
 

@@ -8,6 +8,8 @@ import { Diary } from '../food/diary.ts'
 import { mealAt } from '../food/food.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
+import { metricsOf } from '../goals/facts.ts'
+import { Goals } from '../goals/goals.ts'
 import { bodyHistory } from '../journal/history.ts'
 import type { StatusKey } from '../morning/status.ts'
 import { Statuses } from '../morning/statuses.ts'
@@ -264,6 +266,18 @@ export const race = (slug: Slug) =>
     })
   )
 export type RaceView = Effect.Success<ReturnType<typeof race>>
+
+// The /objectifs page and the home page's actions: each goal as of today, today, the metrics a plan
+// may use (those of the parts on), and whether Claude can propose plans (the server's sign-in)
+export const goals = Effect.gen(function* () {
+  return {
+    today: yield* parisToday,
+    goals: yield* Goals.use((service) => service.views),
+    metrics: metricsOf((yield* Settings.use((settings) => settings.get)).features),
+    assistant: Option.isSome(yield* Assistant),
+  }
+})
+export type GoalsView = Effect.Success<typeof goals>
 
 // The /cafe page: 30 days of caffeine, today's curve, the nights compared
 export const caffeine = Caffeine.use((service) => service.page)

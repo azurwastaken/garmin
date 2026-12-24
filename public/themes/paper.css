@@ -2466,6 +2466,7 @@ button.tick:focus-visible {
 .food-hand summary,
 .line-more summary,
 .goal details summary,
+.goal-new summary,
 .blood-more summary {
   display: flex;
   align-items: center;
@@ -2741,6 +2742,28 @@ button.tick:focus-visible {
 .goal-week .before {
   color: var(--muted);
   box-shadow: none;
+}
+/* A day missed, or still to do: an empty cell, a fact and no more */
+.goal-week :is(.missed, .open) {
+  background: var(--surface);
+}
+.goal-actions {
+  margin-top: 14px;
+}
+/* The new goal's fields, as wide as the method written by hand */
+.goal-new form {
+  max-width: 560px;
+}
+/* A goal's card is an article: the sections' gap, between two goals and before the closed ones */
+.goal + .goal {
+  margin-top: 64px;
+}
+.goal-new + details {
+  margin-top: 32px;
+}
+/* A home row the data check has no tick: its words under the ticked rows' words */
+.goals-home .line-main:first-child {
+  padding-left: 52px;
 }
 .goal-value {
   display: flex;

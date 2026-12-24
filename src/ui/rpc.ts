@@ -16,3 +16,8 @@ export class Api extends Context.Service<
     Layer.provide(RpcSerialization.layerNdjson)
   )
 }
+
+// What a failed call says on a page: the server's own words when it refused, else a fixed line (a
+// cut network's message is English)
+export const failureOf = (error: { readonly _tag: string; readonly message: string }) =>
+  error._tag === 'Refused' ? error.message : 'Le serveur ne répond pas.'

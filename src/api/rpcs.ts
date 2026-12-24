@@ -7,6 +7,8 @@ import type { CaffeineIntake } from '../caffeine/intake.ts'
 import { SettingsJson } from '../features.ts'
 import { HelpingJson } from '../food/food.ts'
 import type { Helping } from '../food/food.ts'
+import { ActionInputJson, GoalInputJson, PlanJson, StateKindJson } from '../goals/goal.ts'
+import type { Goal, Plan } from '../goals/goal.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import type { JournalNote } from '../journal/note.ts'
 import { MealJson } from '../meals/meal.ts'
@@ -31,6 +33,7 @@ import type {
   ConnectionsView,
   DashboardView,
   FoodDayView,
+  GoalsView,
   LoginAnswer,
   NutritionView,
   ProjectionsView,
@@ -251,6 +254,52 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('BuildArea', {
     payload: { target: AreaTarget },
     success: Json<AreaView>(),
+    error: Refused,
+  }),
+
+  // The /objectifs page and the day's actions on the home page: each goal as of today, the metrics
+  // of the parts on, whether Claude can propose; then each change, the goal as saved
+  Rpc.make('Goals', { success: Json<GoalsView>(), error: Refused }),
+  Rpc.make('CreateGoal', { payload: GoalInputJson, success: Json<Goal>(), error: Refused }),
+  Rpc.make('EditGoal', {
+    payload: {
+      id: InstantSchema,
+      title: GoalInputJson.fields.title,
+      why: GoalInputJson.fields.why,
+      by: GoalInputJson.fields.by,
+    },
+    success: Json<Goal>(),
+    error: Refused,
+  }),
+  Rpc.make('SetGoalState', {
+    payload: { id: InstantSchema, to: StateKindJson },
+    success: Json<Goal>(),
+    error: Refused,
+  }),
+  Rpc.make('StartMethod', {
+    payload: { id: InstantSchema, plan: PlanJson },
+    success: Json<Goal>(),
+    error: Refused,
+  }),
+  Rpc.make('AdaptAction', {
+    payload: { id: InstantSchema, action: InstantSchema, to: ActionInputJson },
+    success: Json<Goal>(),
+    error: Refused,
+  }),
+  Rpc.make('TickAction', {
+    payload: { id: InstantSchema, action: InstantSchema, day: StatusDay, done: Schema.Boolean },
+    success: Json<Goal>(),
+    error: Refused,
+  }),
+  Rpc.make('NoteValue', {
+    payload: { id: InstantSchema, day: StatusDay, value: Schema.Finite },
+    success: Json<Goal>(),
+    error: Refused,
+  }),
+  // Three plans asked of Claude, nothing saved
+  Rpc.make('ProposePlans', {
+    payload: { id: InstantSchema },
+    success: Json<ReadonlyArray<Plan>>(),
     error: Refused,
   }),
 
