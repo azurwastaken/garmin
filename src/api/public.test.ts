@@ -489,6 +489,25 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
       })
     )
 
+    test.effect('ties dry_run to the writes that take it, Garmin’s workouts and courses', () =>
+      Effect.gen(function* () {
+        expect(Arr.fromIterable(Str.matchAll(INSTRUCTIONS, /dry_run/gu))).toHaveLength(1)
+        expect(INSTRUCTIONS).toContain('write to Garmin (workouts, courses: use dry_run')
+        const listedTools = (yield* listed).tools
+        const takers = Arr.filter(listedTools, (tool) =>
+          Rec.has(tool.inputSchema.properties ?? {}, 'dry_run')
+        )
+        const garminWrites = Arr.filter(
+          tools,
+          ({ spec }) =>
+            !spec.readOnly && Arr.some(spec.tags, (tag) => tag === 'workouts' || tag === 'courses')
+        )
+        expect(Arr.map(takers, (tool) => tool.name)).toStrictEqual(
+          Arr.map(garminWrites, (tool) => tool.spec.name)
+        )
+      })
+    )
+
     test.effect('answers a call, and an error the model can read', () =>
       Effect.gen(function* () {
         expect(yield* call('sql', { query: 'SELECT 1 AS one' })).toStrictEqual({
