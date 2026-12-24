@@ -3,7 +3,7 @@ import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { parisWall } from '../../days.ts'
-import { ThingJson } from '../../memory/thing.ts'
+import { BOX_LENGTH, ThingJson } from '../../memory/thing.ts'
 import { failureOf } from '../rpc.ts'
 
 import { ForgetThings, REFETCH_BUDGET, Remember } from './commands.ts'
@@ -83,7 +83,10 @@ const MemoryBoxNoDeps = Html.component({
           h.label(
             h.span.class('visually-hidden').children('À retenir'),
             h.textarea
-              .attrs({ placeholder: 'Vide ta tête. Une ligne, une chose.' })
+              .attrs({
+                placeholder: 'Vide ta tête. Une ligne, une chose.',
+                maxlength: String(BOX_LENGTH),
+              })
               .value(model.text)
               .disabled(model.pending)
               .on('input', ({ value }) => MemoryBoxMessage.UpdatedText({ text: value }))

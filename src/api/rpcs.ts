@@ -17,7 +17,7 @@ import type { JournalNote } from '../journal/note.ts'
 import { MealJson } from '../meals/meal.ts'
 import type { Meal } from '../meals/meal.ts'
 import { DueJson } from '../memory/due.ts'
-import { ThingJson } from '../memory/thing.ts'
+import { BOX_LENGTH, MAX_TEXT } from '../memory/thing.ts'
 import type { Thing } from '../memory/thing.ts'
 import { StatusDay, StatusKindSchema } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
@@ -391,14 +391,15 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('Memory', { success: Json<MemoryView>(), error: Refused }),
   // The box as typed, a line a thing (thing.ts says what it refuses)
   Rpc.make('Remember', {
-    payload: { text: Text(120_000) },
+    payload: { text: Text(BOX_LENGTH) },
     success: Json<ReadonlyArray<Thing>>(),
     error: Refused,
   }),
   Rpc.make('ChangeThing', {
     payload: {
       id: InstantSchema,
-      text: opt(ThingJson.fields.text),
+      // A maximum only: emptied, the core says why (« Écris la chose, ou oublie-la. »)
+      text: opt(Text(MAX_TEXT)),
       due: opt(Schema.NullOr(DueJson)),
       done: opt(Schema.Boolean),
     },

@@ -222,6 +222,23 @@ describe('MemoryPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('keeps a thing whose words were emptied, saying why beside it', () => {
+    const { layer, tracker } = page()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MemoryPage, {})
+      yield* play.type(editing('Dentiste', 'textbox', 'Quoi'), '')
+      yield* play.submit(editing('Dentiste', 'textbox', 'Quoi'))
+      yield* play.expect(alert).toHaveText('Écris la chose, ou oublie-la.')
+      yield* play.expect(heading('À venir')).toExist()
+      yield* play.expect(button('Fait : Dentiste')).toExist()
+      assert.deepStrictEqual(tracker.called, [
+        ['ChangeThing', { id: DENTIST.id, text: '', due: { day: '2026-12-29', clock: '14:00' } }],
+      ])
+      // The box takes no more than its call does
+      yield* play.expect(box).toHaveAttribute('maxlength', '120000')
+    }).pipe(over(layer))
+  })
+
   test.effect(
     'shows each thing as it is read again: its words, and late once its clock is past',
     () => {
