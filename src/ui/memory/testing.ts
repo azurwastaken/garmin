@@ -19,15 +19,15 @@ const thingOf = (n: number, text: string, extra: Partial<Thing> = {}): Thing => 
   ...extra,
 })
 
-export const GARAGE = thingOf(1, 'Rappeler le garage pour la courroie', {
+const GARAGE = thingOf(1, 'Rappeler le garage pour la courroie', {
   due: { day: '2026-12-23', clock: '10:00' },
 })
 export const BATTERIES = thingOf(2, 'Acheter des piles', {
   due: { day: '2026-12-24', clock: '20:00' },
 })
 export const DENTIST = thingOf(3, 'Dentiste', { due: { day: '2026-12-29', clock: '14:00' } })
-export const FILTER = thingOf(4, 'La taille du filtre à eau est P1000')
-export const INVOICE = thingOf(5, 'Envoyer la facture de novembre', {
+const FILTER = thingOf(4, 'La taille du filtre à eau est P1000')
+const INVOICE = thingOf(5, 'Envoyer la facture de novembre', {
   due: { day: '2026-12-22', clock: null },
   done: instantOf(Date.parse('2026-12-22T17:00:00.000Z')),
 })

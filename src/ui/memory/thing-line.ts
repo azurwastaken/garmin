@@ -180,7 +180,7 @@ const ThingLineNoDeps = Html.component({
   },
 })
 
-export const ThingLine = ThingLineNoDeps.pipe(
+const ThingLine = ThingLineNoDeps.pipe(
   Component.provide(Layer.mergeAll(ChangeThing.layer, ForgetThings.layer))
 )
 
