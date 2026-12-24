@@ -30,6 +30,8 @@ services:
       # Both owned by uid 1000 (the image's node user), 0700
       - ./data:/data
       - ./session:/session
+      # Claude Code, fetched by deploy.sh once claude.env is there (its licence keeps it out of the image)
+      - ./claude:/opt/claude:ro
     # Never public: Caddy reaches app:3000 on this project's network, tailscale serve the loopback.
     # Docker's published ports bypass ufw, so this bind is what keeps it off the internet.
     ports:

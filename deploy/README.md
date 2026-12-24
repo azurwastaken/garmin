@@ -194,6 +194,10 @@ deploy/deploy.sh health-vps          # or --build, from the repository's checkou
 recreates a container whose settings changed, but a Caddyfile edit alone needs
 `ssh health-vps sudo docker compose --project-directory /opt/health exec caddy caddy reload --config /etc/caddy/Caddyfile`.
 
+With `claude.env` there, it also fetches Claude Code into `/opt/health/claude` (326 MB, once a
+version, checked against the digest npm publishes): Anthropic keeps every right on it, so the image
+does not carry it. If that fails, the app starts without it and its pages say so.
+
 It backs up first (the migrations run at boot, so this backup is the way back across a schema
 change), pulls, starts, and waits up to 3 minutes for the healthcheck. If the new image isn't
 healthy, it starts the previous image again (by its ID, retagged `health-app:rollback`) and exits

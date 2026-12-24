@@ -29,17 +29,6 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 
-# Claude Code, which reads a photo or a lab report on the owner's own subscription (src/assistant):
-# the image's platform's program, unpacked and nothing run (npm says x64 where Docker says amd64)
-FROM --platform=$BUILDPLATFORM node:26.15.1-slim AS claude
-
-ARG TARGETARCH
-
-WORKDIR /claude
-
-RUN npm pack "@anthropic-ai/claude-code-linux-$(echo "${TARGETARCH}" | sed s/amd64/x64/)@2.1.355" \
-	&& tar -xzf ./*.tgz --strip-components=1
-
 FROM node:26.15.1-slim
 
 ENV NODE_ENV=production
@@ -61,12 +50,13 @@ ENV YAZIO_SESSION_PATH=/session/yazio.json
 # The app's password's hash, chosen on the first visit (/setup): beside it, never under /data. The
 # OAuth database and the settings (/settings) are kept beside it.
 ENV PASSWORD_PATH=/session/password
+# Claude Code, which reads a photo or a lab report on the owner's own subscription (src/assistant):
+# its licence keeps every right, so the image does not carry it. The server mounts it there (README.md)
+ENV PATH=${PATH}:/opt/claude
 
 # src/ (with its SQL migrations) and dist/client are resolved from here
 WORKDIR /app
 
-# Off until the server has CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`)
-COPY --from=claude --chmod=755 /claude/claude /usr/local/bin/claude
 COPY --from=dependencies --chown=node:node /app /app
 COPY --from=builder --chown=node:node /repo/dist/client /app/dist/client
 COPY --from=builder --chown=node:node /repo/src /app/src

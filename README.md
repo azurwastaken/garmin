@@ -153,13 +153,22 @@ what you ate against the day's target; `nutrition_today` gives it to Claude. Onl
 ## 📸 Let Claude read a photo or a lab report (optional)
 
 The food diary, the blood tests and the goals can ask Claude. The app runs Claude Code, Anthropic's
-own program, which is in the image, signed in with your own Claude subscription: no API key, no
-price per photo, the limits of your plan.
+own program, signed in with your own Claude subscription: no API key, no price per photo, the limits
+of your plan. Anthropic keeps every right on it, so the image does not carry it: your server fetches it.
 
 1. **Make a token** on your computer, with a Pro or a Max plan: `claude setup-token`. It lasts a
    year.
 2. **Give it to the server:** `CLAUDE_CODE_OAUTH_TOKEN`. Without it nothing is ever asked: the pages
    say so, everything can be typed by hand, and Claude's own app fills the same data through the MCP.
+3. **Give it the program**, in a folder mounted at `/opt/claude` (`arm64` in place of `x64` on an ARM
+   server; `deploy/deploy.sh` does it by itself on a VPS):
+
+   ```sh
+   mkdir -p health/claude
+   curl -fsS https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.355.tgz |
+     tar -xz --strip-components=1 -C health/claude
+   # and in the compose file, under volumes: - ./health/claude:/opt/claude:ro
+   ```
 
 Nothing leaves before you press a button, and the sentence beside it says what does: a photo or what
 you wrote (the diary), the report (a blood test, with your name if it is on it), a test's values and
