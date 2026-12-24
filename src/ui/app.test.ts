@@ -30,6 +30,7 @@ const appAt = (url: string, initial: SettingsJson) => {
       FoodDay: refused,
       Activity: refused,
       Goals: refused,
+      Memory: refused,
     })
   ).pipe(Layer.provideMerge(TestHost.layer()))
 }

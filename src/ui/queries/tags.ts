@@ -11,6 +11,8 @@ export const MealsTag = Query.Tag('meals')
 export const FoodTag = Query.Tag('food')
 // The journal's notes, the pains pinned on the body map
 export const JournalTag = Query.Tag('journal')
+// The things to remember
+export const MemoryTag = Query.Tag('memory')
 // The strength logbook and the machines' settings
 export const StrengthTag = Query.Tag('strength')
 export const RacesTag = Query.Tag('races')
