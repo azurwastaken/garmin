@@ -3,6 +3,8 @@ import type { Headers } from 'effect/http'
 import { RpcSerialization, RpcServer } from 'effect/rpc'
 
 import { askClaude } from '../assistant/assistant.ts'
+import { Blood } from '../blood/blood.ts'
+import { reportQuestion } from '../blood/reading.ts'
 import { Caffeine } from '../caffeine/caffeine.ts'
 import { Diary } from '../food/diary.ts'
 import { foodQuestion, readHelpings } from '../food/reading.ts'
@@ -114,6 +116,12 @@ export const Handlers = WebRpcs.toLayer({
 
   BodyHistory: ({ days }) => refusing(Views.bodyHistoryOf(days)),
   LogNote: (note) => refusing(Journal.use((journal) => journal.log(note))),
+
+  Blood: ({ day }) => refusing(Views.blood(day)),
+  ReadBlood: ({ files }) => refusing(askClaude(reportQuestion(files))),
+  SaveBlood: (input) => refusing(Blood.use((blood) => blood.save(input))),
+  ExplainBlood: ({ day }) => refusing(Blood.use((blood) => blood.explain(day))),
+  DeleteBlood: ({ day }) => refusing(Blood.use((blood) => blood.remove(day))),
 
   Access: (_, options) => refusing(Views.access(siteOf(options))),
   RevokeAccess: ({ id }) => refusing(OAuth.use((oauth) => oauth.revokeGrant(id))),

@@ -206,6 +206,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         const hintsOf = (name: string) => byName[name]?.annotations
         expect(Arr.sort(Rec.keys(byName), Order.String)).toStrictEqual([
           'add_race',
+          'blood_tests',
           'body_history',
           'caffeine_today',
           'caffeine_vs_sleep',
@@ -213,6 +214,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'create_course',
           'create_workout',
           'daily_readiness',
+          'delete_blood_test',
           'delete_caffeine',
           'delete_course',
           'delete_food',
@@ -229,6 +231,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'list_courses',
           'list_races',
           'list_workouts',
+          'log_blood_test',
           'log_caffeine',
           'log_food',
           'log_meal',
@@ -809,6 +812,84 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(texts).toContain('premier jour')
         expect(texts).not.toContain('hors période')
       })
+    )
+  })
+
+  describe('the blood tests', () => {
+    test.effect(
+      'saves a test, reads it by the rules, merges a second report of its day, deletes it over REST',
+      () =>
+        Effect.gen(function* () {
+          const today = yield* parisToday
+          const day = addDays(today, -3)
+          const potassium = (value: number) => ({
+            name: 'Potassium',
+            marker: 'potassium',
+            value,
+            qualifier: null,
+            unit: 'mmol/L',
+            low: 3.5,
+            high: 5.1,
+          })
+          const crp = {
+            name: 'CRP',
+            marker: 'crp',
+            value: 4,
+            qualifier: '<',
+            unit: 'mg/L',
+            low: null,
+            high: 5,
+          }
+          expect(
+            yield* call('log_blood_test', { day, markers: [potassium(6.8), crp] })
+          ).toMatchObject({ isError: false, data: { day, reading: null } })
+          expect(yield* call('blood_tests', {})).toMatchObject({
+            data: {
+              test: {
+                day,
+                days: [day],
+                rows: [
+                  {
+                    label: 'Potassium',
+                    level: { range: 'high', urgent: { kind: 'high' } },
+                    place: 'look',
+                  },
+                  {
+                    label: 'CRP',
+                    level: { range: 'normal', urgent: { kind: 'no' } },
+                    place: 'fine',
+                  },
+                ],
+              },
+            },
+          })
+          // A second report of the day: its line replaces the first's, the other is kept
+          yield* call('log_blood_test', { day, markers: [potassium(4.2)] })
+          const { data } = (yield* call('blood_tests', { day })) as {
+            data: { test: { rows: ReadonlyArray<{ marker: { value: number } }> } }
+          }
+          expect(Arr.map(data.test.rows, (row) => row.marker.value)).toStrictEqual([4.2, 4])
+
+          expect(
+            yield* call('log_blood_test', { day: addDays(today, 1), markers: [crp] })
+          ).toMatchObject({ isError: true, message: 'Un jour à venir ne se note pas.' })
+          expect(yield* call('log_blood_test', { day, markers: [] })).toMatchObject(refusal)
+          expect(
+            yield* call('log_blood_test', { day, markers: [{ ...crp, low: 6 }] })
+          ).toMatchObject(refusal)
+
+          const deleted = yield* request(`/api/blood/${day}`, { method: 'DELETE' })
+          expect(deleted.status).toBe(200)
+          expect(yield* json(deleted)).toMatchObject({ day })
+          expect(yield* call('delete_blood_test', { day })).toMatchObject({
+            isError: true,
+            message: 'Pas de bilan ce jour-là.',
+          })
+          expect(yield* call('blood_tests', {})).toStrictEqual({
+            isError: false,
+            data: { test: null },
+          })
+        })
     )
   })
 

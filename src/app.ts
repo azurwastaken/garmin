@@ -3,6 +3,7 @@ import { Layer } from 'effect'
 import { Anatomy } from './anatomy/anatomy.ts'
 import { Assistant } from './assistant/assistant.ts'
 import { Auth } from './auth.ts'
+import { Blood } from './blood/blood.ts'
 import { Caffeine } from './caffeine/caffeine.ts'
 import { Diary } from './food/diary.ts'
 import { GarminApi } from './garmin/api.ts'
@@ -86,6 +87,8 @@ export const Services = Layer.mergeAll(
   Reader.layer,
   Tools.layer,
   Journal.layer,
+  // The blood tests, which Claude explains when asked: its layer is built once, the one below
+  Blood.layer.pipe(Layer.provide(Assistant.layer)),
   Caffeine.layer,
   Meals.layer,
   Races.layer.pipe(Layer.provideMerge(Areas.layer), Layer.provideMerge(Terrain.layer)),

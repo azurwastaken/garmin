@@ -20,7 +20,8 @@ const ReportAnswerJson = Schema.Struct({
 })
 export type ReportAnswer = typeof ReportAnswerJson.Type
 
-const CATALOGUE = Arr.join(
+// Each marker the app knows: its key, its French name and its unit
+export const CATALOGUE = Arr.join(
   Arr.map(MARKER_KEYS, (key) => `${key} = ${MARKERS[key].label} (${MARKERS[key].unit})`),
   ', '
 )

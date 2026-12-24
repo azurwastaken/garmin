@@ -206,6 +206,64 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
     )
 
+    test.effect(
+      'saves a blood test, shows it with its levels, deletes it; reads nothing without Claude',
+      () =>
+        Effect.gen(function* () {
+          const day = '2026-05-03'
+          const markers = [
+            {
+              name: 'Ferritine',
+              marker: 'ferritin' as const,
+              value: 22,
+              qualifier: null,
+              unit: 'µg/L',
+              low: 30,
+              high: 400,
+            },
+          ]
+          expect(yield* run(client, (api) => api.SaveBlood({ day, markers }))).toMatchObject({
+            day,
+            reading: null,
+          })
+          const page = yield* run(client, (api) => api.Blood({}))
+          expect(page).toMatchObject({
+            assistant: false,
+            test: {
+              day,
+              days: [day],
+              rows: [{ label: 'Ferritine', level: { range: 'low', urgent: { kind: 'no' } } }],
+            },
+          })
+          const later = yield* run(client, (api) =>
+            Effect.flip(api.SaveBlood({ day: '2999-01-01', markers }))
+          )
+          expect(later).toMatchObject({
+            _tag: 'Refused',
+            message: 'Un jour à venir ne se note pas.',
+          })
+          const unread = yield* run(client, (api) =>
+            Effect.all([
+              Effect.flip(api.ExplainBlood({ day })),
+              Effect.flip(
+                api.ReadBlood({
+                  files: [{ media_type: 'application/pdf', bytes: new Uint8Array([37, 80]) }],
+                })
+              ),
+            ])
+          )
+          expect(Arr.map(unread, (refused) => refused.message)).toStrictEqual([
+            expect.stringMatching(/^Pour lire ici, Health a besoin de ton abonnement Claude/u),
+            expect.stringMatching(/^Pour lire ici, Health a besoin de ton abonnement Claude/u),
+          ])
+
+          yield* run(client, (api) => api.DeleteBlood({ day }))
+          expect((yield* run(client, (api) => api.Blood({}))).test).toBeNull()
+          const gone = yield* run(client, (api) => Effect.flip(api.DeleteBlood({ day })))
+          expect(gone).toMatchObject({ _tag: 'Refused', message: 'Pas de bilan ce jour-là.' })
+        })
+    )
+
     test.effect('logs a coffee, shows it today, then deletes it', () =>
       Effect.gen(function* () {
         const intake = yield* run(client, (api) => api.LogCaffeine({ kind: 'espresso' }))
