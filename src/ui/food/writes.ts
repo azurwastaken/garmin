@@ -22,7 +22,3 @@ export class DeleteFood extends UiRpc.CommandService<DeleteFood>()('food/DeleteF
 
 // A write holds its component until the day is read again; no longer than this
 export const REFETCH_BUDGET = '10 seconds'
-
-// What a refused call says, for the page
-export const failureOf = (error: { readonly _tag: string; readonly message: string }) =>
-  error._tag === 'Refused' ? error.message : 'Le serveur ne répond pas.'

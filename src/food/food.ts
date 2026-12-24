@@ -73,10 +73,11 @@ const helpingRefusal = (helping: Pick<Helping, 'nutrients' | 'quantity'>): strin
   if (quantity === null || quantity.unit === 'portion') {
     return null
   }
-  if (nutrients.kcal > 9 * quantity.per) {
+  // Figures kept to 0.1 may each be off by 0.05: 2.4 g of oil hold 21.6 kcal
+  if (nutrients.kcal > 9 * quantity.per + 0.05) {
     return `pas plus de 900 kcal pour 100 ${quantity.unit}.`
   }
-  return Num.sumAll(Arr.map(macros, (g) => g ?? 0)) > 1.02 * quantity.per
+  return Num.sumAll(Arr.map(macros, (g) => g ?? 0)) > 1.02 * quantity.per + 0.15
     ? `pas plus de 102 g de macros pour 100 ${quantity.unit}.`
     : null
 }
@@ -101,7 +102,9 @@ export type Helping = typeof HelpingJson.Type
 export const DayFileJson = Schema.Struct({ day: StatusDay, items: Schema.Array(FoodItemJson) })
 export type DayFile = typeof DayFileJson.Type
 
-type Added = Pick<FoodItem, 'name' | 'amount' | 'unit' | 'nutrients'>
+type Added = Pick<FoodItem, 'name' | 'amount' | 'unit'> & {
+  readonly nutrients: NonNullable<FoodItem['nutrients']>
+}
 
 export const helpingOf = (food: Pick<ReadFood, 'name' | 'grams' | 'per_100g'>): Helping => ({
   name: food.name,
@@ -116,15 +119,16 @@ export const helpingOf = (food: Pick<ReadFood, 'name' | 'grams' | 'per_100g'>): 
 
 // The fields of a helping as typed. of null: the figures are the whole food's, its amount in g may
 // stay empty
-export interface TypedHelping {
-  readonly name: string
-  readonly amount: string
-  readonly kcal: string
-  readonly carb: string
-  readonly protein: string
-  readonly fat: string
-  readonly of: { readonly per: number; readonly unit: Unit } | null
-}
+export const TypedHelpingJson = Schema.Struct({
+  name: Schema.String,
+  amount: Schema.String,
+  kcal: Schema.String,
+  carb: Schema.String,
+  protein: Schema.String,
+  fat: Schema.String,
+  of: Schema.NullOr(Schema.Struct({ per: Schema.Finite, unit: Schema.Literals(UNITS) })),
+})
+export type TypedHelping = typeof TypedHelpingJson.Type
 
 // A number as a French field shows it: 2,7
 const typed = (value: number | null) => (value === null ? '' : Str.replace('.', ',')(String(value)))

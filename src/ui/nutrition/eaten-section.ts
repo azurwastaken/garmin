@@ -10,12 +10,12 @@ import { AppRoute } from '../routes.ts'
 // logged is a dash, never a zero: it is not nothing eaten; a total one of the foods does not give is
 // at least what it shows.
 
-// A cell of the week: ≥ 62 g when a food of the day does not give it
+// A cell of the week: ≥ 62 g when a food of the day does not give it, on one line
 const cellOf = (day: EatenDay, nutrient: EatenDay['partial'][number], unit: string) => {
   if (!day.logged) {
     return '–'
   }
-  return `${day.partial.includes(nutrient) ? '≥ ' : ''}${fmt(day[nutrient])}${unit}`
+  return `${day.partial.includes(nutrient) ? '≥\u00A0' : ''}${fmt(day[nutrient])}${unit}`
 }
 
 // The EATEN_DAYS days up to `day`, the latest first
@@ -49,7 +49,7 @@ export const WeekCard = <M>(
               h.td(withYear(dayLabel, eaten.day, today)),
               h.td.class('num').children(cellOf(eaten, 'kcal', '')),
               Arr.map(['protein_g', 'carb_g', 'fat_g'] as const, (nutrient) =>
-                h.td.class('num').children(cellOf(eaten, nutrient, ' g'))
+                h.td.class('num').children(cellOf(eaten, nutrient, '\u00A0g'))
               )
             )
           )
