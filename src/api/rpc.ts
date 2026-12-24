@@ -2,7 +2,10 @@ import { Effect, Layer, String as Str } from 'effect'
 import type { Headers } from 'effect/http'
 import { RpcSerialization, RpcServer } from 'effect/rpc'
 
+import { askClaude } from '../assistant/assistant.ts'
 import { Caffeine } from '../caffeine/caffeine.ts'
+import { Diary } from '../food/diary.ts'
+import { foodQuestion, readHelpings } from '../food/reading.ts'
 import { GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { Journal } from '../journal/log.ts'
@@ -72,6 +75,10 @@ export const Handlers = WebRpcs.toLayer({
   DeleteMeal: ({ time }) => refusing(Meals.use((meals) => meals.remove(time))),
 
   Nutrition: ({ span }) => refusing(Views.nutrition(span)),
+  FoodDay: ({ day }) => refusing(Views.foodDay(day)),
+  ReadFood: (asked) => refusing(Effect.map(askClaude(foodQuestion(asked)), readHelpings)),
+  LogFood: (input) => refusing(Diary.use((diary) => diary.log(input))),
+  DeleteFood: (key) => refusing(Diary.use((diary) => diary.remove(key))),
 
   Strength: ({ variant }) => refusing(Views.strength(variant)),
   StrengthRun: ({ source, id, variant, light }) =>

@@ -1,8 +1,11 @@
-import { Effect, Option, Schema, Array as Arr, Number as Num } from 'effect'
+import { Clock, Effect, Option, Schema, Array as Arr, Number as Num } from 'effect'
 
 import { Anatomy, readableCatalog } from '../anatomy/anatomy.ts'
+import { Assistant } from '../assistant/assistant.ts'
 import { Caffeine } from '../caffeine/caffeine.ts'
-import { parisToday } from '../days.ts'
+import { parisToday, parisWall } from '../days.ts'
+import { Diary } from '../food/diary.ts'
+import { mealAt } from '../food/food.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { bodyHistory } from '../journal/history.ts'
@@ -181,6 +184,28 @@ export type SleepView = Effect.Success<ReturnType<typeof sleep>>
 export const nutrition = (span: (typeof NUTRITION_SPANS)[number]) =>
   Nutrition.use((service) => service.view(span))
 export type NutritionView = Effect.Success<ReturnType<typeof nutrition>>
+
+// The /repas page: a day's foods by meal against its target (today by default, and for a day to
+// come), the week up to it, the foods eaten often, and whether Claude can read here
+export const foodDay = (asked: string | undefined) =>
+  Effect.gen(function* () {
+    const now = parisWall(yield* Clock.currentTimeMillis)
+    const today = now.day
+    const day = asked === undefined || asked > today ? today : asked
+    const view = yield* Nutrition.use((service) => service.view(90, day))
+    return {
+      today,
+      day,
+      // Today's meal by the clock, where a food goes by default; another day asks for it
+      meal: day === today ? mealAt(now.clock) : null,
+      target: view.target,
+      eaten: view.eaten,
+      days: view.eaten_days,
+      recents: yield* Diary.use((diary) => diary.recents),
+      assistant: Option.isSome(yield* Assistant),
+    }
+  })
+export type FoodDayView = Effect.Success<ReturnType<typeof foodDay>>
 
 // The Renfo page: the programme, the week placed, the sessions done, the pains against the week
 export const strength = (variant: 'gym' | 'maison') =>

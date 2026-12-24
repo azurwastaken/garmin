@@ -4,6 +4,7 @@ import { Anatomy } from './anatomy/anatomy.ts'
 import { Assistant } from './assistant/assistant.ts'
 import { Auth } from './auth.ts'
 import { Caffeine } from './caffeine/caffeine.ts'
+import { Diary } from './food/diary.ts'
 import { GarminApi } from './garmin/api.ts'
 import { GarminCourses } from './garmin/courses.ts'
 import { GarminLogin } from './garmin/login.ts'
@@ -109,6 +110,8 @@ export const Services = Layer.mergeAll(
   // The session player's logbook, beside the programme
   Layer.provideMerge(Logbook.layer),
   Layer.provideMerge(Nutrition.layer),
+  // The app's own food diary (/repas), beside the plan it is read against
+  Layer.provideMerge(Diary.layer),
   Layer.provideMerge(Anatomy.layer),
   Layer.provideMerge(Storage)
 )
