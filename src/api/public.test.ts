@@ -796,6 +796,18 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             ticks: [{ action: reading, day: today }],
           },
         })
+        // No meal metric while nutrition is off
+        const MEALS = { ...READING, check: { metric: 'meals_logged', at_least: 3 } }
+        const off = {
+          isError: true,
+          message: 'Cette action se lit dans tes repas, et la partie Nutrition est éteinte.',
+        }
+        features = ['goals']
+        expect(
+          yield* call('start_method', { id, name: 'Noter', why: null, actions: [MEALS] })
+        ).toMatchObject(off)
+        expect(yield* call('adapt_action', { id, action: reading, ...MEALS })).toMatchObject(off)
+        features = FEATURES
         const read = (yield* call('goals', {})).data as {
           today: string
           metrics: Array<string>

@@ -8,6 +8,7 @@ import { FEATURES } from '../features.ts'
 
 import { factsBetween, factsOf, metricsOf, restingDays } from './facts.ts'
 import type { Facts, FactRows } from './facts.ts'
+import { METRICS } from './goal.ts'
 
 // What the app's data say of a day: a watch not worn, a night not slept, a day nothing was noted,
 // a food without its protein
@@ -47,7 +48,8 @@ describe('factsOf', () => {
           { day: '2026-12-03', meals: 1, protein_g: null },
         ],
       },
-      SPAN
+      SPAN,
+      METRICS
     )
     expect(plain(facts)).toStrictEqual({
       steps: { '2026-12-01': 9000 },
@@ -59,6 +61,20 @@ describe('factsOf', () => {
       meals_logged: { '2026-12-01': 3, '2026-12-02': 0, '2026-12-03': 1 },
       protein_g: { '2026-12-01': 92.5 },
     })
+  })
+
+  test('builds only the metrics of the parts on: no meal is missed while nutrition is off', () => {
+    const facts = factsOf(
+      { daily: [watchDay('2026-12-01')], meals: [] },
+      SPAN,
+      metricsOf(['goals'])
+    )
+    expect(Arr.fromIterable(facts.keys())).toStrictEqual([
+      'steps',
+      'sleep_h',
+      'bedtime',
+      'active_min',
+    ])
   })
 
   test('offers no meal metric while nutrition is off', () => {
@@ -103,7 +119,7 @@ layer(testLayer(Database.layer))('factsBetween', (test) => {
       yield* sql`INSERT INTO meals (time, day, kind) VALUES
         ('2026-12-01T11:30:00.000Z', '2026-12-01', 'lunch'),
         ('2026-12-03T19:00:00.000Z', '2026-12-03', 'dinner')`
-      const facts = yield* factsBetween(SPAN)
+      const facts = yield* factsBetween(SPAN, METRICS)
       expect(plain(facts)).toStrictEqual({
         steps: {},
         sleep_h: { '2026-12-01': 7 },

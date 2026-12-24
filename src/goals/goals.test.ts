@@ -112,6 +112,50 @@ layer(goalsOver(signedIn))('Goals', (test) => {
     })
   )
 
+  test.effect('refuses an action read from the meals while nutrition is off, never missed', () =>
+    Effect.gen(function* () {
+      const service = yield* Goals
+      const settings = yield* Settings
+      const before = yield* settings.get
+      const goal = yield* newGoal
+      const meals = {
+        text: 'Noter mes repas',
+        cue: 'après chaque repas',
+        per_week: 7,
+        check: { metric: 'meals_logged', at_least: 3 },
+      } as const
+      const refused = Exit.fail(
+        expect.objectContaining({
+          _tag: 'ChangeRefused',
+          message: 'Cette action se lit dans tes repas, et la partie Nutrition est éteinte.',
+        })
+      )
+      yield* settings.set({ ...before, features: ['goals'] })
+      expect(
+        yield* Effect.exit(service.start(goal.id, { name: 'Noter', why: null, actions: [meals] }))
+      ).toStrictEqual(refused)
+      const started = yield* service.start(goal.id, planNamed('Lire'))
+      const [reading = goal.id] = Arr.map(started.method?.actions ?? [], (action) => action.id)
+      expect(yield* Effect.exit(service.adapt(goal.id, reading, meals))).toStrictEqual(refused)
+      // Chosen while nutrition was on, then nutrition turned off: its days say nothing
+      yield* settings.set({ ...before, features: ['goals', 'nutrition'] })
+      yield* service.adapt(goal.id, reading, meals)
+      yield* settings.set({ ...before, features: ['goals'] })
+      yield* TestClock.setTime(Date.parse('2027-01-10T10:00:00.000Z'))
+      const view = Arr.findFirst(yield* service.views, (one) => one.id === goal.id)
+      const days = Option.map(view, (one) =>
+        Arr.map(one.followed?.adherence.actions[0]?.days ?? [], (day) => day.state)
+      )
+      expect(days).toStrictEqual(
+        Option.some(['unknown', 'unknown', 'unknown', 'unknown', 'unknown', 'unknown', 'open'])
+      )
+      expect(Option.map(view, (one) => one.followed?.verdict)).toStrictEqual(
+        Option.some({ kind: 'unknown' })
+      )
+      yield* settings.set(before)
+    })
+  )
+
   test.effect('refuses a change to a closed goal in French, and saves nothing', () =>
     Effect.gen(function* () {
       const service = yield* Goals

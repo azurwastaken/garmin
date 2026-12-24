@@ -73,18 +73,20 @@ const valuesBy = <R extends { readonly day: string }>(
 const within = (span: Span) => (row: { readonly day: string }) =>
   span.from <= row.day && row.day <= span.to
 
-export const factsOf = (rows: FactRows, span: Span): Facts => {
+// Only the metrics of the parts on: a meal metric while nutrition is off says nothing of any day
+export const factsOf = (rows: FactRows, span: Span, metrics: ReadonlyArray<Metric>): Facts => {
   const watch = Arr.map(Arr.filter(rows.daily, within(span)), watchFacts)
   const meals = Arr.filter(rows.meals, within(span))
   const noted = valuesBy(meals, (row) => row.meals)
-  return new Map<Metric, ReadonlyMap<string, number>>([
+  const all: ReadonlyArray<readonly [Metric, ReadonlyMap<string, number>]> = [
     ['steps', valuesBy(watch, (day) => day.steps)],
     ['sleep_h', valuesBy(watch, (day) => day.sleep_h)],
     ['bedtime', valuesBy(watch, (day) => day.bedtime)],
     ['active_min', valuesBy(watch, (day) => day.active_min)],
     ['meals_logged', new Map(Arr.map(daysIn(span), (day) => [day, noted.get(day) ?? 0]))],
     ['protein_g', valuesBy(meals, (row) => row.protein_g)],
-  ])
+  ]
+  return new Map(Arr.filter(all, ([metric]) => metrics.includes(metric)))
 }
 
 const MEAL_METRICS: ReadonlySet<Metric> = new Set(['meals_logged', 'protein_g'])
@@ -102,7 +104,10 @@ export const restingDays = (
 ): ReadonlySet<string> =>
   new Set(Arr.filter(daysIn(span), (day) => restingOn(statuses, day) !== null))
 
-export const factsBetween = Effect.fnUntraced(function* (span: Span) {
+export const factsBetween = Effect.fnUntraced(function* (
+  span: Span,
+  metrics: ReadonlyArray<Metric>
+) {
   const { sql } = yield* Database
   const daily = yield* sql<DailyFacts>`
     SELECT day, steps, sleep_s, sleep_start, intensity_moderate_min, intensity_vigorous_min
@@ -122,5 +127,5 @@ export const factsBetween = Effect.fnUntraced(function* (span: Span) {
       (SELECT CASE WHEN count(protein_g) = count(*) THEN sum(protein_g) END
         FROM food WHERE food.day = noted.day) AS protein_g
     FROM noted`
-  return factsOf({ daily, meals }, span)
+  return factsOf({ daily, meals }, span, metrics)
 })

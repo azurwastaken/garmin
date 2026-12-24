@@ -1077,7 +1077,7 @@ const startMethod = tool(
     name: 'start_method',
     title: 'Start a method for a goal',
     description:
-      "Start a method for an open goal in place of the one followed, which goes to the methods tried with its rate (one begun today leaves no trace): name, why, 1 to 3 actions, each its text, its cue (when it is done: « après le déjeuner »), times a week (1 to 7) and a check the app's data can tell (a metric of goals: at_least, or before a clock for bedtime) or null for a tick by hand. Agree the method with the user first: show it, write it once they say yes. Returns the goal. Details: guide goals.",
+      "Start a method for an open goal in place of the one followed, which goes to the methods tried with its rate (one begun today leaves no trace): name, why, 1 to 3 actions, each its text, its cue (when it is done: « après le déjeuner »), times a week (1 to 7) and a check the app's data can tell (one of the metrics goals lists, those of the parts on: at_least, or before a clock for bedtime) or null for a tick by hand. Agree the method with the user first: show it, write it once they say yes. Returns the goal. Details: guide goals.",
     method: 'POST',
     path: '/goals/{id}/method',
     tags: ['goals'],

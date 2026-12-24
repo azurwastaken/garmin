@@ -19,6 +19,7 @@ import {
   goalOf,
   GoalsJson,
   openOf,
+  readable,
   withAction,
   withMethod,
   withState,
@@ -87,13 +88,20 @@ export class Goals extends Context.Service<
         (goal: Goal, at: number) =>
           Result.flatMap(openOf(goal), (open) => apply(open, at))
 
+      // The metrics of the parts on: the meals' are off with nutrition
+      const metricsOn = Effect.map(settings.get, (now) => metricsOf(now.features))
+
       // The goals and what the app knows of their days, from the oldest method's first one
       const known = Effect.gen(function* () {
         const goals = (yield* files.read(FILE)) ?? []
         const today = parisWall(yield* Clock.currentTimeMillis).day
         const span = factsSpan(goals, today)
-        const facts = yield* factsBetween(span).pipe(Effect.provideService(Database, database))
-        return { goals, known: { today, facts, resting: restingDays(yield* statuses.list, span) } }
+        const metrics = yield* metricsOn
+        const facts = yield* factsBetween(span, metrics).pipe(
+          Effect.provideService(Database, database)
+        )
+        const resting = restingDays(yield* statuses.list, span)
+        return { goals, metrics, known: { today, facts, resting } }
       })
 
       const findOpen = (goals: GoalList, id: Instant) =>
@@ -117,14 +125,22 @@ export class Goals extends Context.Service<
           ),
         setState: (id, to) => change(id, (goal, at) => withState(goal, to, at)),
         start: (id, plan) =>
-          change(
-            id,
-            ofOpen((goal, at) => Result.succeed(withMethod(goal, plan, at)))
+          Effect.flatMap(metricsOn, (metrics) =>
+            change(
+              id,
+              ofOpen((goal, at) =>
+                Result.map(readable(metrics, plan.actions), () => withMethod(goal, plan, at))
+              )
+            )
           ),
         adapt: (id, action, to) =>
-          change(
-            id,
-            ofOpen((goal, at) => withAction(goal, action, to, at))
+          Effect.flatMap(metricsOn, (metrics) =>
+            change(
+              id,
+              ofOpen((goal, at) =>
+                Result.flatMap(readable(metrics, [to]), () => withAction(goal, action, to, at))
+              )
+            )
           ),
         tick: (id, tick) =>
           change(
@@ -138,10 +154,9 @@ export class Goals extends Context.Service<
           ),
         propose: (id) =>
           Effect.gen(function* () {
-            const { goals, known: asOf } = yield* known
+            const { goals, metrics, known: asOf } = yield* known
             const goal = yield* findOpen(goals, id)
             const { id: _id, state: _state, ...asked } = goalView(goal, asOf)
-            const metrics = metricsOf((yield* settings.get).features)
             const answer = yield* askClaude(planQuestion(asked, metrics)).pipe(
               Effect.provideService(Assistant, assistant)
             )

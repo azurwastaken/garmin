@@ -62,6 +62,17 @@ export const METRICS: ReadonlyArray<Metric> = Arr.map(
 // A clock on the noon axis, as a bedtime is counted: 00:30 is after 23:00
 const fromNoon = (clock: string) => (minuteOf(clock) + 720) % 1440
 
+const PART_OFF = 'Cette action se lit dans tes repas, et la partie Nutrition est éteinte.'
+
+// Actions read only from the metrics of the parts on: the meals' are off with nutrition
+export const readable = (
+  metrics: ReadonlyArray<Metric>,
+  actions: ReadonlyArray<ActionInput>
+): Result.Result<void, string> =>
+  Arr.every(actions, (action) => action.check === null || metrics.includes(action.check.metric))
+    ? Result.void
+    : Result.fail(PART_OFF)
+
 // A day's value against the check; a bedtime on the clock itself is on time
 export const meets = (check: Check, value: number) =>
   check.metric === 'bedtime' ? value <= fromNoon(check.before) : value >= check.at_least
