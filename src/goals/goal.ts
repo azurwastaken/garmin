@@ -62,6 +62,17 @@ export const METRICS: ReadonlyArray<Metric> = Arr.map(
 // A clock on the noon axis, as a bedtime is counted: 00:30 is after 23:00
 const fromNoon = (clock: string) => (minuteOf(clock) + 720) % 1440
 
+const PART_OFF = 'Cette action se lit dans tes repas, et la partie Nutrition est éteinte.'
+
+// Actions read only from the metrics of the parts on: the meals' are off with nutrition
+export const readable = (
+  metrics: ReadonlyArray<Metric>,
+  actions: ReadonlyArray<ActionInput>
+): Result.Result<void, string> =>
+  Arr.every(actions, (action) => action.check === null || metrics.includes(action.check.metric))
+    ? Result.void
+    : Result.fail(PART_OFF)
+
 // A day's value against the check; a bedtime on the clock itself is on time
 export const meets = (check: Check, value: number) =>
   check.metric === 'bedtime' ? value <= fromNoon(check.before) : value >= check.at_least
@@ -97,6 +108,8 @@ const methodFields = {
   why: Schema.NullOr(Text(1000)),
   from: StatusDay,
   actions: Schema.Array(ActionJson).check(Schema.isBetweenLength(1, 3)),
+  // The forms its actions had before they were adapted, each with its last day
+  former: Schema.Array(Schema.Struct({ ...ActionJson.fields, until: StatusDay })),
 }
 const MethodJson = Schema.Struct(methodFields)
 export type Method = typeof MethodJson.Type
@@ -142,9 +155,16 @@ const GoalJson = Schema.Struct({
   by: Schema.NullOr(StatusDay),
   state: GoalStateJson,
   measure: Schema.NullOr(MeasureJson),
-  // The one followed, and the ones before it with their last day: two are never followed at once
+  // The one followed, and the ones before it with their last day: two are never followed at once.
+  // Replaced, that day was a whole one; closed with its goal, it was not
   method: Schema.NullOr(MethodJson),
-  past: Schema.Array(Schema.Struct({ ...methodFields, until: StatusDay })),
+  past: Schema.Array(
+    Schema.Struct({
+      ...methodFields,
+      until: StatusDay,
+      ended: Schema.Literals(['replaced', 'closed']),
+    })
+  ),
   // The days an action checked by hand was done
   ticks: Schema.Array(Schema.Struct({ action: InstantSchema, day: StatusDay })),
 })
@@ -245,6 +265,7 @@ const methodFrom = (goal: Goal, plan: Plan, at: number): Method => {
       freeInstants(actionIdsOf(goal), at, plan.actions.length),
       (action, id) => ({ id, from: today, ...action })
     ),
+    former: [],
   }
 }
 
@@ -264,7 +285,7 @@ const reopened = (goal: Goal, on: string, at: number): Goal => {
   return {
     ...open,
     method: methodFrom(goal, planOfMethod(goal.method), at),
-    past: [...goal.past, { ...goal.method, until: on }],
+    past: [...goal.past, { ...goal.method, until: on, ended: 'closed' }],
   }
 }
 
@@ -313,7 +334,7 @@ export const withMethod = (goal: OpenGoal, plan: Plan, at: number): Goal => {
   return {
     ...goal,
     method: next,
-    past: [...goal.past, { ...followed, until: addDays(next.from, -1) }],
+    past: [...goal.past, { ...followed, until: addDays(next.from, -1), ended: 'replaced' }],
   }
 }
 
@@ -333,22 +354,30 @@ const followedAction = (
   )
 }
 
-// One action changed in place: the same method, its history kept, this action counted from today
+// One action changed in place: the same method, its history kept, this action counted from today.
+// The form it had stays with its last day, yesterday; a form begun today leaves no trace
 export const withAction = (
   goal: OpenGoal,
   id: Instant,
   to: ActionInput,
   at: number
 ): Result.Result<Goal, string> =>
-  Result.map(followedAction(goal, id), ({ method }) => ({
-    ...goal,
-    method: {
-      ...method,
-      actions: Arr.map(method.actions, (action) =>
-        action.id === id ? { id, from: todayOf(at), ...to } : action
-      ),
-    },
-  }))
+  Result.map(followedAction(goal, id), ({ method, action }) => {
+    const today = todayOf(at)
+    return {
+      ...goal,
+      method: {
+        ...method,
+        actions: Arr.map(method.actions, (one) =>
+          one.id === id ? { id, from: today, ...to } : one
+        ),
+        former:
+          action.from === today
+            ? method.former
+            : [...method.former, { ...action, until: addDays(today, -1) }],
+      },
+    }
+  })
 
 // A tick is for today or one of the 28 days before, from the action's first day, by hand only
 export const withTick = (
@@ -380,7 +409,8 @@ export const withTick = (
     })
   })
 
-const byDay = Order.mapInput(Order.String, (value: { readonly day: string }) => value.day)
+// Values by their day, the earliest first
+export const byDay = Order.mapInput(Order.String, (value: { readonly day: string }) => value.day)
 
 // The measure's value of a day, the one noted before replaced
 export const withValue = (

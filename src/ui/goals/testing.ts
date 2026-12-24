@@ -89,6 +89,7 @@ export const READING: Goal = {
         check: { metric: 'bedtime', before: '23:30' },
       },
     ],
+    former: [],
   },
   past: [],
   ticks: [
@@ -132,6 +133,7 @@ export const SUGAR_FREE: Goal = {
         check: null,
       },
     ],
+    former: [],
   },
   past: [],
   ticks: ticks(TEA, every('2026-11-01', '2026-11-30')),
@@ -186,6 +188,16 @@ export const PLANS: ReadonlyArray<Plan> = [
 type Calls = NonNullable<Parameters<typeof apiOf>[0]>
 
 const refused = (message: string) => new Refused({ status: 400, message })
+
+// A read that answers once, then is refused: the read again after a write fails
+export const readOnce = <A, E>(read: () => Effect.Effect<A, E>) => {
+  let reads = 0
+  return () =>
+    Effect.suspend((): Effect.Effect<A, E | Refused> => {
+      reads += 1
+      return reads === 1 ? read() : Effect.fail(refused('The server could not answer.'))
+    })
+}
 
 // The goals behind the page's writes, each call and its payload kept in order
 export const goalsTrackerOf = (initial: GoalList, over: Partial<GoalsView> = {}) => {

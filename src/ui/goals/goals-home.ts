@@ -7,16 +7,18 @@ import type { GoalsView } from '../../api/views.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import type { ActionAdherence } from '../../goals/adherence.ts'
 import type { GoalView } from '../../goals/plans.ts'
+import { lastRead } from '../last-read.ts'
 import { GetGoals } from '../queries/get-goals.ts'
 import { AppRoute } from '../routes.ts'
 import { failureOf } from '../rpc.ts'
 
 import { REFETCH_BUDGET, TickAction } from './commands.ts'
+import { Side } from './goal-card.ts'
 import { rateWords } from './words.ts'
 
 // The home page's « Tes actions du jour », while the goals part is on: each open goal's actions,
-// one tap to tick today's (those read from the data have no button), and one line when a method
-// is to adapt or to change.
+// one tap to tick today's (those read from the data have no button, and say what the data say
+// today), and one line when a method is to adapt or to change.
 
 const GoalsHomeMessage = UiSchema.TaggedEnum({
   ClickedTick: { goal: InstantSchema, action: InstantSchema, done: Schema.Boolean },
@@ -57,8 +59,10 @@ const Line = (h: H, { goal, row }: Row, pending: boolean) => {
       .class('line-main')
       .children(
         row.action.text,
-        h.small(rate === null ? row.action.cue : `${row.action.cue}. ${rate} cette semaine`)
-      )
+        h.small(rate === null ? row.action.cue : `${row.action.cue}. ${rate} en 7 jours`)
+      ),
+    // What the data say today, as on its card; the rate is said already under it
+    row.action.check !== null && row.now !== null && Side(h, row)
   )
 }
 
@@ -108,12 +112,13 @@ const GoalsHomeNoDeps = Html.component({
   init: () => ({ pending: false, error: null }),
   update: {
     ClickedTick: ($, { goal, action, done }) => {
-      const { goals } = $.queries
-      if ($.model.pending || !AsyncResult.isSuccess(goals)) {
+      // The last value read: a read again that failed still lets a day be ticked
+      const read = AsyncResult.value($.queries.goals)
+      if ($.model.pending || Option.isNone(read)) {
         return $.model
       }
       return $.evolve({ pending: true, error: null }).run(
-        TickAction.make({ id: goal, action, day: goals.value.today, done }).pipe(
+        TickAction.make({ id: goal, action, day: read.value.today, done }).pipe(
           Command.match({
             onSuccess: () => GoalsHomeMessage.SucceededTickAction(),
             onFailure: (error) => GoalsHomeMessage.FailedTickAction({ reason: failureOf(error) }),
@@ -128,11 +133,9 @@ const GoalsHomeNoDeps = Html.component({
   view: (h, model) =>
     h.section.class('card goals-home').children(
       h.h2('Tes actions du jour'),
-      AsyncResult.match(h.queries.goals, {
-        onInitial: () => h.p.class('muted').children('Chargement…'),
-        onFailure: () => h.p.attr('role', 'alert').children('Tes actions ne se chargent pas.'),
-        onSuccess: ({ value }) => Loaded(h, value, model),
-      })
+      lastRead(h, h.queries.goals, 'Tes actions ne se chargent pas.', (value) =>
+        Loaded(h, value, model)
+      )
     ),
 })
 

@@ -43,6 +43,12 @@ export const percentWords = (rate: Rate) => {
   return share === null ? '–' : fmt(Math.round(share * 100))
 }
 
+// A closed goal's method over its last 28 days, as it ended: 100 % sur ses 28 derniers jours.
+export const monthWords = (rate: Rate) =>
+  rate.due === 0
+    ? 'trop peu de jours connus pour un taux.'
+    : `${percentWords(rate)} % sur ses 28 derniers jours.`
+
 // A verdict as RULES words it: its title, then what to do
 export const verdictWords = (
   verdict: Verdict

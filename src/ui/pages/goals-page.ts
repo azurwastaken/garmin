@@ -1,5 +1,4 @@
 import { Array as Arr, Layer, Schema } from 'effect'
-import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Head, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -9,7 +8,8 @@ import type { GoalView } from '../../goals/plans.ts'
 import { REFETCH_BUDGET, SetGoalState } from '../goals/commands.ts'
 import { GoalCard } from '../goals/goal-card.ts'
 import { NewGoal } from '../goals/goal-form.ts'
-import { closedWords, percentWords, triedWords } from '../goals/words.ts'
+import { closedWords, monthWords, triedWords } from '../goals/words.ts'
+import { lastRead } from '../last-read.ts'
 import { GetGoals } from '../queries/get-goals.ts'
 import { failureOf } from '../rpc.ts'
 
@@ -31,10 +31,7 @@ const ClosedRow = (h: H, goal: GoalView, today: string, pending: boolean) => {
     h.div.class('line-main').children(
       goal.title,
       state.kind !== 'open' && h.small(closedWords(state, today)),
-      followed !== null &&
-        h.small(
-          `${followed.name} : ${percentWords(followed.adherence.month)} % sur ses 28 derniers jours.`
-        ),
+      followed !== null && h.small(`${followed.name} : ${monthWords(followed.adherence.month)}`),
       Arr.map(goal.tried, (tried) => h.small(`${tried.name} : ${triedWords(tried, today)}`))
     ),
     h.div.class('line-side').children(
@@ -108,11 +105,9 @@ const GoalsPageNoDeps = Html.component({
       h.p
         .class('sub')
         .children('Ce que tu veux changer. Une méthode à la fois, et ce que disent les faits.'),
-      AsyncResult.match(h.queries.goals, {
-        onInitial: () => h.p.class('muted').children('Chargement…'),
-        onFailure: () => h.p.attr('role', 'alert').children('Les objectifs ne se chargent pas.'),
-        onSuccess: ({ value }) => Loaded(h, value, model),
-      })
+      lastRead(h, h.queries.goals, 'Les objectifs ne se chargent pas.', (value) =>
+        Loaded(h, value, model)
+      )
     ),
 })
 

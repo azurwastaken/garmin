@@ -1,6 +1,7 @@
 import { Array as Arr, Option, Order, Schema, String as Str } from 'effect'
 
 import type { Question } from '../assistant/claude-code.ts'
+import { addDays } from '../days.ts'
 
 import {
   adherenceOf,
@@ -13,7 +14,7 @@ import {
 } from './adherence.ts'
 import type { Adherence, Known, Progress, Rate, Span, Verdict } from './adherence.ts'
 import { checkOf, planOf } from './goal.ts'
-import type { Goal, GoalList, Measure, Method, Metric, Plan } from './goal.ts'
+import type { Action, Goal, GoalList, Measure, Method, Metric, Plan } from './goal.ts'
 
 // What a goal looks like as of a day (its adherence, its verdict, the methods tried), and the
 // question that asks Claude for three plans. Nothing Claude proposes is saved: it is chosen, or
@@ -23,10 +24,22 @@ export interface PlansAnswer {
   readonly plans: ReadonlyArray<Plan>
 }
 
-// A method tried before: its share over all its days
+// A form an action had before it was adapted, with its share over its own days: for the question,
+// the page says nothing of it
+interface Former {
+  readonly text: string
+  readonly cue: string
+  readonly per_week: number
+  readonly from: string
+  readonly until: string
+  readonly share: number | null
+}
+
+// A method tried before: its share over all its days, every form of its actions
 export interface Tried {
   readonly name: string
   readonly actions: ReadonlyArray<string>
+  readonly former: ReadonlyArray<Former>
   readonly from: string
   readonly until: string
   readonly share: number | null
@@ -37,6 +50,7 @@ interface Followed {
   readonly name: string
   readonly why: string | null
   readonly from: string
+  readonly former: ReadonlyArray<Former>
   readonly adherence: Adherence
   readonly verdict: Verdict | null
 }
@@ -52,18 +66,43 @@ export interface GoalView {
   readonly tried: ReadonlyArray<Tried>
 }
 
-const triedOf = (
-  method: Method & { readonly until: string },
+// A form's rates over its own days, to `until`: as of the next day when that one was whole
+const ratesUntil = (
+  action: Action,
   ticks: Goal['ticks'],
-  known: Known
-): Tried => {
-  const asOf = { ...known, today: method.until }
-  const rates = Arr.flatMap(method.actions, (action) =>
-    ratesOf(action.per_week, statesOf(action, ticks, asOf, { from: action.from, to: method.until }))
-  )
+  known: Known,
+  until: string,
+  whole: boolean
+): ReadonlyArray<Rate> => {
+  const asOf = { ...known, today: whole ? addDays(until, 1) : until }
+  return ratesOf(action.per_week, statesOf(action, ticks, asOf, { from: action.from, to: until }))
+}
+
+// A form had: its last day, yesterday when it was adapted, was a whole one
+const formerOf =
+  (ticks: Goal['ticks'], known: Known) =>
+  (form: Method['former'][number]): Former => ({
+    text: form.text,
+    cue: form.cue,
+    per_week: form.per_week,
+    from: form.from,
+    until: form.until,
+    share: shareOf(sumOf(ratesUntil(form, ticks, known, form.until, true))),
+  })
+
+// Replaced, its last day was a whole one and its miss counts; closed with its goal in the middle of
+// a day, that day is open unless kept
+const triedOf = (method: Goal['past'][number], ticks: Goal['ticks'], known: Known): Tried => {
+  const rates = [
+    ...Arr.flatMap(method.actions, (action) =>
+      ratesUntil(action, ticks, known, method.until, method.ended === 'replaced')
+    ),
+    ...Arr.flatMap(method.former, (form) => ratesUntil(form, ticks, known, form.until, true)),
+  ]
   return {
     name: method.name,
     actions: Arr.map(method.actions, (action) => action.text),
+    former: Arr.map(method.former, formerOf(ticks, known)),
     from: method.from,
     until: method.until,
     share: shareOf(sumOf(rates)),
@@ -81,6 +120,7 @@ export const goalView = (goal: Goal, known: Known): GoalView => {
       name: open.name,
       why: open.why,
       from: open.from,
+      former: Arr.map(open.former, formerOf(goal.ticks, known)),
       adherence,
       verdict: state.kind === 'open' ? verdictOf(adherence, progress?.moved ?? null) : null,
     }
@@ -161,6 +201,8 @@ const askedOf = (asked: Omit<GoalView, 'id' | 'state'>) => ({
     why: asked.followed.why,
     from: asked.followed.from,
     days_followed: asked.followed.adherence.age,
+    // The forms its actions had before they were adapted, each with its share
+    former: asked.followed.former,
     actions: Arr.map(asked.followed.adherence.actions, ({ action, week, month }) => ({
       text: action.text,
       cue: action.cue,

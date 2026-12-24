@@ -51,6 +51,7 @@ const METHOD: Method = {
   why: null,
   from: '2026-12-01',
   actions: [READING, WALKING],
+  former: [],
 }
 
 const goal: OpenGoal = {
@@ -116,13 +117,19 @@ describe('a goal’s state', () => {
       why: null,
       from: '2026-11-01',
       actions: [READING],
+      former: [],
       until: '2026-11-30',
-    }
+      ended: 'replaced',
+    } as const
     const closed: Goal = { ...reached, past: [tried] }
     const reopened = succeeded(withState(closed, 'open', LATER))
     expect(reopened.state).toStrictEqual({ kind: 'open' })
     // The first try, its dates and its ticks untouched, among the ones tried, until it was closed
-    expect(reopened.past).toStrictEqual([tried, { ...METHOD, until: '2026-12-24' }])
+    // That day was not over: it was closed in the middle of it
+    expect(reopened.past).toStrictEqual([
+      tried,
+      { ...METHOD, until: '2026-12-24', ended: 'closed' },
+    ])
     expect(reopened.ticks).toStrictEqual(goal.ticks)
     // The same method from that day, its actions with new ids
     expect(reopened.method).toMatchObject({
@@ -156,7 +163,8 @@ describe('a goal’s state', () => {
 describe('a goal’s method', () => {
   test('a new one closes the one followed yesterday, which stays with its days', () => {
     const next = withMethod(goal, plan, AT)
-    expect(next.past).toStrictEqual([{ ...METHOD, until: '2026-12-23' }])
+    // Its last day was a whole one
+    expect(next.past).toStrictEqual([{ ...METHOD, until: '2026-12-23', ended: 'replaced' }])
     expect(next.ticks).toStrictEqual(goal.ticks)
     expect(next.method).toMatchObject({
       name: 'Le livre sur l’oreiller',
@@ -190,6 +198,12 @@ describe('a goal’s method', () => {
       WALKING,
     ])
     expect(adapted.ticks).toStrictEqual(goal.ticks)
+    // The form it had stays in the method, its last day yesterday
+    const former = [{ ...READING, until: '2026-12-23' }]
+    expect(adapted.method?.former).toStrictEqual(former)
+    // Adapted again the same day: the form begun today leaves no trace
+    const again = succeeded(withAction(opened(Result.succeed(adapted)), READ, to, AT))
+    expect(again.method?.former).toStrictEqual(former)
     expect(withAction({ ...goal, method: null }, READ, to, AT)).toStrictEqual(
       Result.fail('Cette action n’est plus dans la méthode suivie.')
     )

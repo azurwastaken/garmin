@@ -17,7 +17,7 @@ import type { Dashboard, HomeDay, Night } from '../../stats.ts'
 import type { StrengthToday } from '../../strength/strength.ts'
 import type { Verdict } from '../../today.ts'
 import { intakeOf, todayOf, trackerOf } from '../caffeine/testing.ts'
-import { GOAL, goalsTrackerOf, READ, READING, TODAY } from '../goals/testing.ts'
+import { GOAL, goalsTrackerOf, PHONE, READ, READING, readOnce, TODAY } from '../goals/testing.ts'
 import { BATTERIES, memoryTrackerOf, THINGS } from '../memory/testing.ts'
 import { apiOf } from '../testing.ts'
 
@@ -985,6 +985,42 @@ describe('HomePage', () => {
       })
   )
 
+  test.effect('keeps the day’s actions, still ticked, when their read again fails', () => {
+    const { layer, goals } = home(FEATURES, {
+      calls: { Goals: readOnce(goalsTrackerOf([READING]).calls.Goals) },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.click(HtmlLocator.role('button', { name: 'Fait aujourd’hui : Lire dix pages' }))
+      yield* play
+        .expect(Locator.inside(Locator.className('goals-home'), HtmlLocator.role('alert')))
+        .toHaveText('Pas à jour : la dernière lecture a échoué.')
+      // What was read stays, and a tick still goes out from it
+      yield* play.click(
+        HtmlLocator.role('button', { name: 'Fait aujourd’hui : Téléphone hors de la chambre' })
+      )
+      assert.deepStrictEqual(goals.called, [
+        ['TickAction', { id: GOAL, action: READ, day: TODAY, done: true }],
+        ['TickAction', { id: GOAL, action: PHONE, day: TODAY, done: false }],
+      ])
+    }).pipe(over(layer))
+  })
+
+  test.effect('says so when the day’s actions cannot be read', () => {
+    const { layer } = home(FEATURES, {
+      calls: {
+        Goals: () =>
+          Effect.fail(new Refused({ status: 500, message: 'The server could not answer.' })),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play
+        .expect(Locator.inside(Locator.className('goals-home'), HtmlLocator.role('alert')))
+        .toHaveText('Tes actions ne se chargent pas.')
+    }).pipe(over(layer))
+  })
+
   test.effect('ticks the day’s actions of the goals, and says a method is to adapt', () => {
     const { layer, goals } = home(FEATURES)
     return Effect.gen(function* () {
@@ -998,10 +1034,22 @@ describe('HomePage', () => {
         .toHaveAttribute('aria-pressed', 'true')
       yield* play
         .expect(text('après m’être brossé les dents'))
-        .toHaveText('après m’être brossé les dents. 6 sur 7 cette semaine')
-      // Read from the watch: no button
+        .toHaveText('après m’être brossé les dents. 6 sur 7 en 7 jours')
+      // Read from the watch: no button, and at its right what the watch says today, as on its card
       yield* play.expect(text('Couché avant 23:30')).toExist()
       yield* play.expect(HtmlLocator.role('button', { name: /Couché avant/u })).toBeAbsent()
+      yield* play
+        .expect(
+          Locator.inside(
+            Locator.className('goals-home'),
+            Locator.inside(Locator.className('line-side'), Locator.className('good'))
+          )
+        )
+        .toHaveText('23:12')
+      // Ticked by hand: the rate under it is enough
+      yield* play
+        .expect(Locator.inside(Locator.className('goals-home'), Locator.className('line-side')))
+        .toHaveCount(1)
       yield* play
         .expect(Locator.inside(Locator.className('goals-home'), Locator.className('wait')))
         .toHaveText('Une méthode est à adapter. voir →')

@@ -2717,6 +2717,9 @@ button.tick:focus-visible {
 .goals-home .line-main:first-child {
   padding-left: 52px;
 }
+.goals-home .line-side {
+  padding-top: 11px;
+}
 .goal-value {
   display: flex;
   flex-wrap: wrap;
@@ -2732,6 +2735,10 @@ button.tick:focus-visible {
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 28px;
   margin: 20px 0;
+}
+/* In the ask, as wide as the card */
+.ask > .goal-plans {
+  justify-self: stretch;
 }
 .goal-plan {
   display: grid;
