@@ -11,6 +11,7 @@ import { GoalCard } from '../goals/goal-card.ts'
 import { NewGoal } from '../goals/goal-form.ts'
 import { closedWords, percentWords, triedWords } from '../goals/words.ts'
 import { GetGoals } from '../queries/get-goals.ts'
+import { failureOf } from '../rpc.ts'
 
 // The life goals: each open one with its method, its adherence and what to do next, a new goal,
 // and the closed ones folded at the end. The goals part's.
@@ -92,7 +93,7 @@ const GoalsPageNoDeps = Html.component({
               Command.match({
                 onSuccess: () => GoalsPageMessage.SucceededSetGoalState(),
                 onFailure: (error) =>
-                  GoalsPageMessage.FailedSetGoalState({ reason: error.message }),
+                  GoalsPageMessage.FailedSetGoalState({ reason: failureOf(error) }),
               }),
               Command.afterRefetch(REFETCH_BUDGET)
             )

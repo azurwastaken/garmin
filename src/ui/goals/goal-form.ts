@@ -5,6 +5,7 @@ import { Html } from 'effect/ui/html'
 import { Json } from '../../api/rpcs.ts'
 import { goalTyped } from '../../goals/goal.ts'
 import type { GoalView } from '../../goals/plans.ts'
+import { failureOf } from '../rpc.ts'
 
 import { CreateGoal, EditGoal, REFETCH_BUDGET } from './commands.ts'
 
@@ -28,36 +29,49 @@ type TypedGoal = typeof TypedGoalJson.Type
 const NO_MEASURE = { label: '', unit: '', start: '', target: '' }
 const EMPTY: TypedGoal = { title: '', why: '', by: '', ...NO_MEASURE }
 
+// A field is held while its form is sent: an answer never erases what was typed meanwhile
 const textField = <M>(
   h: Html.H<M>,
-  label: string,
-  value: string,
+  field: { readonly label: string; readonly value: string; readonly pending: boolean },
   changed: (value: string) => M,
   attrs: Readonly<Record<string, string>> = {}
 ) =>
   h.label(
-    label,
+    field.label,
     h.input
       .attrs({ type: 'text', ...attrs })
-      .value(value)
+      .value(field.value)
+      .disabled(field.pending)
       .on('input', (event) => changed(event.value))
   )
+
+type Words = Pick<TypedGoal, 'title' | 'why' | 'by'>
 
 // What, why and by when
 const goalFields = <M>(
   h: Html.H<M>,
-  typed: Pick<TypedGoal, 'title' | 'why' | 'by'>,
+  typed: Words,
+  pending: boolean,
   changed: (field: Field, value: string) => M
 ) => [
-  textField(h, 'Je veux…', typed.title, (value) => changed('title', value), { maxlength: '200' }),
-  textField(h, 'Pourquoi c’est important', typed.why, (value) => changed('why', value), {
-    maxlength: '1000',
-  }),
+  textField(
+    h,
+    { label: 'Je veux…', value: typed.title, pending },
+    (value) => changed('title', value),
+    { maxlength: '200' }
+  ),
+  textField(
+    h,
+    { label: 'Pourquoi c’est important', value: typed.why, pending },
+    (value) => changed('why', value),
+    { maxlength: '1000' }
+  ),
   h.label(
     'D’ici le',
     h.input
       .attr('type', 'date')
       .value(typed.by)
+      .disabled(pending)
       .on('input', ({ value }) => changed('by', value))
   ),
 ]
@@ -97,7 +111,7 @@ const NewGoalNoDeps = Html.component({
                   Command.match({
                     onSuccess: () => NewGoalMessage.SucceededCreateGoal(),
                     onFailure: (error) =>
-                      NewGoalMessage.FailedCreateGoal({ reason: error.message }),
+                      NewGoalMessage.FailedCreateGoal({ reason: failureOf(error) }),
                   }),
                   Command.afterRefetch(REFETCH_BUDGET)
                 )
@@ -109,30 +123,41 @@ const NewGoalNoDeps = Html.component({
   view: (h, model) => {
     const changed = (field: Field, value: string) =>
       NewGoalMessage.ChangedGoalField({ field, value })
+    const { pending } = model
     return h.section.class('card goal-new').children(
       h.h2('Un nouvel objectif'),
       h.form
         .class('stack')
         .on('submit', NewGoalMessage.SubmittedGoal())
         .children(
-          goalFields(h, model.typed, changed),
+          goalFields(h, model.typed, pending, changed),
           h.details.children(
             h.summary('Le mesurer'),
             h.div.class('line-edit').children(
-              textField(h, 'Quoi', model.typed.label, (value) => changed('label', value), {
-                maxlength: '60',
-                placeholder: 'Poids',
-              }),
-              textField(h, 'Unité', model.typed.unit, (value) => changed('unit', value), {
-                maxlength: '20',
-                placeholder: 'kg',
-              }),
-              textField(h, 'Départ', model.typed.start, (value) => changed('start', value), {
-                inputmode: 'decimal',
-              }),
-              textField(h, 'Cible', model.typed.target, (value) => changed('target', value), {
-                inputmode: 'decimal',
-              })
+              textField(
+                h,
+                { label: 'Quoi', value: model.typed.label, pending },
+                (value) => changed('label', value),
+                { maxlength: '60', placeholder: 'Poids' }
+              ),
+              textField(
+                h,
+                { label: 'Unité', value: model.typed.unit, pending },
+                (value) => changed('unit', value),
+                { maxlength: '20', placeholder: 'kg' }
+              ),
+              textField(
+                h,
+                { label: 'Départ', value: model.typed.start, pending },
+                (value) => changed('start', value),
+                { inputmode: 'decimal' }
+              ),
+              textField(
+                h,
+                { label: 'Cible', value: model.typed.target, pending },
+                (value) => changed('target', value),
+                { inputmode: 'decimal' }
+              )
             )
           ),
           h.button.attr('type', 'submit').class('primary').disabled(model.pending).children('Créer')
@@ -152,30 +177,34 @@ const GoalEditMessage = UiSchema.TaggedEnum({
   FailedEditGoal: { reason: Schema.String },
 })
 
+// A field typed over the goal's own words, which show until then
+const EditedJson = Schema.Struct({
+  title: Schema.NullOr(Schema.String),
+  why: Schema.NullOr(Schema.String),
+  by: Schema.NullOr(Schema.String),
+})
+const UNTOUCHED = { title: null, why: null, by: null }
+
+const shownOf = (typed: typeof EditedJson.Type, goal: GoalView): Words => ({
+  title: typed.title ?? goal.title,
+  why: typed.why ?? goal.why ?? '',
+  by: typed.by ?? goal.by ?? '',
+})
+
 // « Modifier l’objectif »: its words and its date
 const GoalEditNoDeps = Html.component({
   name: 'GoalEdit',
   props: Schema.Struct({ goal: Json<GoalView>() }),
   model: Schema.Struct({
     open: Schema.Boolean,
-    typed: TypedGoalJson,
+    typed: EditedJson,
     pending: Schema.Boolean,
     error: Schema.NullOr(Schema.String),
   }),
   message: GoalEditMessage,
   restore: (model) => UiStruct.evolve(model, { pending: false }),
 }).make({
-  init: ($) => ({
-    open: false,
-    typed: {
-      title: $.props.goal.title,
-      why: $.props.goal.why ?? '',
-      by: $.props.goal.by ?? '',
-      ...NO_MEASURE,
-    },
-    pending: false,
-    error: null,
-  }),
+  init: () => ({ open: false, typed: UNTOUCHED, pending: false, error: null }),
   update: {
     ToggledEdit: ($, { open }) => $.evolve({ open }),
     ChangedEditField: ($, { field, value }) =>
@@ -183,20 +212,21 @@ const GoalEditNoDeps = Html.component({
     SubmittedEdit: ($) =>
       $.model.pending
         ? $.model
-        : Result.match(goalTyped({ ...$.model.typed, ...NO_MEASURE }), {
+        : Result.match(goalTyped({ ...shownOf($.model.typed, $.props.goal), ...NO_MEASURE }), {
             onFailure: (error) => $.evolve({ error }),
             onSuccess: ({ title, why, by }) =>
               $.evolve({ pending: true, error: null }).run(
                 EditGoal.make({ id: $.props.goal.id, title, why, by }).pipe(
                   Command.match({
                     onSuccess: () => GoalEditMessage.SucceededEditGoal(),
-                    onFailure: (error) => GoalEditMessage.FailedEditGoal({ reason: error.message }),
+                    onFailure: (error) =>
+                      GoalEditMessage.FailedEditGoal({ reason: failureOf(error) }),
                   }),
                   Command.afterRefetch(REFETCH_BUDGET)
                 )
               ),
           }),
-    SucceededEditGoal: ($) => $.evolve({ open: false, pending: false }),
+    SucceededEditGoal: ($) => $.evolve({ open: false, typed: UNTOUCHED, pending: false }),
     FailedEditGoal: ($, { reason }) => $.evolve({ pending: false, error: reason }),
   },
   view: (h, model) =>
@@ -209,7 +239,7 @@ const GoalEditNoDeps = Html.component({
           .class('goal-hand')
           .on('submit', GoalEditMessage.SubmittedEdit())
           .children(
-            goalFields(h, model.typed, (field, value) =>
+            goalFields(h, shownOf(model.typed, h.props.goal), model.pending, (field, value) =>
               GoalEditMessage.ChangedEditField({ field, value })
             ),
             h.button

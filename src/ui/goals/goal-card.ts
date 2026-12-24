@@ -11,6 +11,8 @@ import type { Metric, Plan } from '../../goals/goal.ts'
 import type { GoalView, Tried } from '../../goals/plans.ts'
 import { typedNumber } from '../../numbers.ts'
 import { AskNote } from '../assistant/ask-note.ts'
+import { RevealPanel } from '../body/reveal-panel.ts'
+import { failureOf } from '../rpc.ts'
 
 import { AdaptForm, HandPlan } from './action-form.ts'
 import {
@@ -48,6 +50,7 @@ const GoalCardMessage = UiSchema.TaggedEnum({
   ClickedDay: { action: InstantSchema, day: Schema.String, done: Schema.Boolean },
   UpdatedValue: { value: Schema.String },
   SubmittedValue: {},
+  SucceededNoteValue: {},
   ClickedPropose: {},
   SucceededProposePlans: { plans: Schema.Array(PlanJson) },
   FailedProposePlans: { reason: Schema.String },
@@ -158,29 +161,33 @@ const Week = (h: H, row: ActionAdherence, today: string, pending: boolean) =>
       })
     )
 
-const Plans = (h: H, plans: ReadonlyArray<Plan>, pending: boolean) =>
-  h.div.class('goal-plans').children(
-    Arr.map(plans, (plan, index) =>
-      h.article
-        .key(String(index))
-        .class('goal-plan')
-        .children(
-          h.h3(plan.name),
-          plan.why !== null && h.p(plan.why),
-          h.ul(
-            Arr.map(plan.actions, (action, at) =>
-              h.li.key(String(at)).children(action.text, h.small(planActionWords(action)))
-            )
-          ),
-          h.button
-            .attrs({ type: 'button', 'aria-label': `Prendre celle-ci : ${plan.name}` })
-            .class('secondary')
-            .disabled(pending)
-            .on('click', GoalCardMessage.ClickedTake({ index }))
-            .children('Prendre celle-ci')
-        )
+// On a phone they open under the ask, brought into view
+const Plans = (h: H, plans: ReadonlyArray<Plan>, held: boolean) =>
+  h.div
+    .class('goal-plans')
+    .onMount(RevealPanel())
+    .children(
+      Arr.map(plans, (plan, index) =>
+        h.article
+          .key(String(index))
+          .class('goal-plan')
+          .children(
+            h.h3(plan.name),
+            plan.why !== null && h.p(plan.why),
+            h.ul(
+              Arr.map(plan.actions, (action, at) =>
+                h.li.key(String(at)).children(action.text, h.small(planActionWords(action)))
+              )
+            ),
+            h.button
+              .attrs({ type: 'button', 'aria-label': `Prendre celle-ci : ${plan.name}` })
+              .class('secondary')
+              .disabled(held)
+              .on('click', GoalCardMessage.ClickedTake({ index }))
+              .children('Prendre celle-ci')
+          )
+      )
     )
-  )
 
 // The latest first
 const TriedMethods = (h: H, tried: ReadonlyArray<Tried>, today: string) =>
@@ -254,7 +261,8 @@ const GoalCardNoDeps = Html.component({
     assistant: Schema.Boolean,
   }),
   model: Schema.Struct({
-    value: Schema.String,
+    // What was typed in the value's field, null until then: the goal's own value of today shows
+    value: Schema.NullOr(Schema.String),
     // The three plans Claude proposed, never saved: taken, or asked again
     plans: Schema.NullOr(Schema.Array(PlanJson)),
     asking: Schema.Boolean,
@@ -265,8 +273,8 @@ const GoalCardNoDeps = Html.component({
   // Back never brings a call in flight with it
   restore: (model) => UiStruct.evolve(model, { pending: false, asking: false }),
 }).make({
-  init: ($) => ({
-    value: todayValue($.props.goal, $.props.today),
+  init: () => ({
+    value: null,
     plans: null,
     asking: false,
     pending: false,
@@ -274,10 +282,12 @@ const GoalCardNoDeps = Html.component({
   }),
   update: ($, message) => {
     const id = $.props.goal.id
-    const failed = (error: { readonly message: string }) =>
-      GoalCardMessage.FailedWrite({ reason: error.message })
-    // One write at a time: a double tap never ticks a day twice
+    const failed = (error: { readonly _tag: string; readonly message: string }) =>
+      GoalCardMessage.FailedWrite({ reason: failureOf(error) })
+    // One write at a time: a double tap never ticks a day twice. While Claude is asked, the plans
+    // it answers stay as they are.
     const busy = $.model.pending
+    const asking = $.model.asking
     const holding = $.evolve({ pending: true, error: null })
     return GoalCardMessage.match(message, {
       ClickedDay: ({ action, day, done }) =>
@@ -294,7 +304,7 @@ const GoalCardNoDeps = Html.component({
             ),
       UpdatedValue: ({ value }) => $.evolve({ value }),
       SubmittedValue: () => {
-        const value = typedNumber($.model.value)
+        const value = typedNumber($.model.value ?? todayValue($.props.goal, $.props.today))
         if (value === null) {
           return $.evolve({ error: 'Écris un nombre : 71,5.' })
         }
@@ -303,7 +313,7 @@ const GoalCardNoDeps = Html.component({
           : holding.run(
               NoteValue.make({ id, day: $.props.today, value }).pipe(
                 Command.match({
-                  onSuccess: () => GoalCardMessage.SucceededWrite(),
+                  onSuccess: () => GoalCardMessage.SucceededNoteValue(),
                   onFailure: failed,
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
@@ -311,14 +321,14 @@ const GoalCardNoDeps = Html.component({
             )
       },
       ClickedPropose: () =>
-        $.model.asking
+        asking || busy
           ? $.model
           : $.evolve({ asking: true, error: null }).run(
               ProposePlans.make({ id }).pipe(
                 Command.match({
                   onSuccess: (plans) => GoalCardMessage.SucceededProposePlans({ plans }),
                   onFailure: (error) =>
-                    GoalCardMessage.FailedProposePlans({ reason: error.message }),
+                    GoalCardMessage.FailedProposePlans({ reason: failureOf(error) }),
                 })
               )
             ),
@@ -326,7 +336,7 @@ const GoalCardNoDeps = Html.component({
       FailedProposePlans: ({ reason }) => $.evolve({ asking: false, error: reason }),
       ClickedTake: ({ index }) => {
         const plan = Option.getOrUndefined(Arr.get($.model.plans ?? [], index))
-        return busy || plan === undefined
+        return busy || asking || plan === undefined
           ? $.model
           : holding.run(
               StartMethod.make({ id, plan }).pipe(
@@ -351,6 +361,7 @@ const GoalCardNoDeps = Html.component({
                 Command.afterRefetch(REFETCH_BUDGET)
               )
             ),
+      SucceededNoteValue: () => $.evolve({ pending: false, value: null }),
       SucceededWrite: () => $.evolve({ pending: false }),
       FailedWrite: ({ reason }) => $.evolve({ pending: false, error: reason }),
     })
@@ -396,7 +407,8 @@ const GoalCardNoDeps = Html.component({
               measure.unit === '' ? measure.label : `${measure.label} (${measure.unit})`,
               h.input
                 .attrs({ type: 'text', inputmode: 'decimal' })
-                .value(model.value)
+                .value(model.value ?? todayValue(goal, today))
+                .disabled(model.pending)
                 .on('input', ({ value }) => GoalCardMessage.UpdatedValue({ value }))
             ),
             h.button
@@ -409,12 +421,12 @@ const GoalCardNoDeps = Html.component({
         h.button
           .attr('type', 'button')
           .class(forward ? 'primary' : 'secondary')
-          .disabled(!assistant || model.asking)
+          .disabled(!assistant || model.asking || model.pending)
           .on('click', GoalCardMessage.ClickedPropose())
           .children(askWords(model.asking, followed === null)),
         AskNote(h, { assistant, leaves: LEAVES, without: WITHOUT })
       ),
-      model.plans !== null && Plans(h, model.plans, model.pending),
+      model.plans !== null && Plans(h, model.plans, model.pending || model.asking),
       ErrorLine(h, model.error),
       HandPlan(h, { props: { goal: goal.id, metrics } }),
       goal.tried.length > 0 && TriedMethods(h, goal.tried, today),

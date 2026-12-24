@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Effect, Layer } from 'effect'
+import { RpcClientError } from 'effect/rpc'
+import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
@@ -52,6 +54,8 @@ const adapting = (action: string, name: string) =>
 // A field folded in a <details> the browser opens by itself (the test host does not)
 const folded = (role: 'textbox' | 'spinbutton' | 'combobox' | 'button', name: string) =>
   HtmlLocator.role(role, { name, hidden: true })
+// An answer the server holds back a second
+const later = <A, E>(answer: Effect.Effect<A, E>) => Effect.delay(answer, '1 second')
 
 describe('GoalsPage', () => {
   test.effect('says what to do today, whether it holds and what to change', () => {
@@ -164,6 +168,65 @@ describe('GoalsPage', () => {
       yield* play
         .expect(Locator.className('goal-figures'))
         .toHaveText(/Livres finis2départ 0, cible 4$/u)
+    }).pipe(over(layer))
+  })
+
+  test.effect('shows the goal as it is read again, its fields held while a write is sent', () => {
+    const tracker = goalsTrackerOf([READING])
+    const layer = apiOf({
+      ...tracker.calls,
+      TickAction: (tick) => later(tracker.calls.TickAction(tick)),
+    }).pipe(Layer.provideMerge(TestHost.layer()))
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const books = HtmlLocator.label('Livres finis')
+      const title = Locator.inside(Locator.className('goal'), HtmlLocator.label('Je veux…'))
+      yield* play.expect(books).toHaveValue('')
+      yield* play.click(day('Lire dix pages', 'dimanche 20 décembre'))
+      yield* play.expect(books).toBeDisabled()
+      yield* play.expect(title).toBeDisabled(false)
+      // Meanwhile Claude notes today's value and renames the goal, over MCP
+      yield* tracker.calls.NoteValue({ id: GOAL, day: TODAY, value: 3 })
+      yield* tracker.calls.EditGoal({
+        id: GOAL,
+        title: 'Lire chaque soir',
+        why: 'je dors mieux sans écran',
+        by: '2027-03-01',
+      })
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(books).toBeDisabled(false)
+      yield* play.expect(books).toHaveValue('3')
+      yield* play.expect(title).toHaveValue('Lire chaque soir')
+      yield* play.expect(card('Lire chaque soir')).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('holds the plans while Claude is asked, and keeps what was typed meanwhile', () => {
+    const tracker = goalsTrackerOf([READING])
+    const layer = apiOf({
+      ...tracker.calls,
+      ProposePlans: (asked) => later(tracker.calls.ProposePlans(asked)),
+    }).pipe(Layer.provideMerge(TestHost.layer()))
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const books = HtmlLocator.label('Livres finis')
+      const take = button('Prendre celle-ci : Le livre sur l’oreiller')
+      yield* play.click(button('Revoir la méthode'))
+      yield* play.expect(button('Claude cherche…')).toBeDisabled()
+      yield* play.type(books, '2')
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(take).toBeDisabled(false)
+      yield* play.expect(books).toHaveValue('2')
+      // Asked again: the three plans shown wait for the answer
+      yield* play.click(button('Revoir la méthode'))
+      yield* play.expect(take).toBeDisabled()
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(take).toBeDisabled(false)
+      yield* play.expect(books).toHaveValue('2')
+      assert.deepStrictEqual(tracker.called, [
+        ['ProposePlans', { id: GOAL }],
+        ['ProposePlans', { id: GOAL }],
+      ])
     }).pipe(over(layer))
   })
 
@@ -309,26 +372,37 @@ describe('GoalsPage', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('says how to do without the sign-in, and why a call was refused', () => {
-    const { layer } = page(
-      [READING],
-      { assistant: false },
-      {
-        TickAction: () =>
-          Effect.fail(new Refused({ status: 400, message: 'Un jour à venir ne se coche pas.' })),
-      }
-    )
-    return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(GoalsPage, {})
-      yield* play.expect(button('Revoir la méthode')).toBeDisabled()
-      yield* play
-        .expect(text('Pour proposer ici, Health a besoin de ton abonnement Claude.'))
-        .toExist()
-      yield* play.click(day('Lire dix pages', 'jeudi 24 décembre'))
-      yield* play.expect(alert).toHaveText('Un jour à venir ne se coche pas.')
-      yield* play.expect(day('Lire dix pages', 'jeudi 24 décembre')).toBeDisabled(false)
-    }).pipe(over(layer))
-  })
+  test.effect(
+    'says how to do without the sign-in, why a call was refused, or that none came',
+    () => {
+      const cut = new RpcClientError.RpcClientError({
+        reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
+      })
+      const { layer } = page(
+        [READING],
+        { assistant: false },
+        {
+          TickAction: () =>
+            Effect.fail(new Refused({ status: 400, message: 'Un jour à venir ne se coche pas.' })),
+          NoteValue: () => Effect.fail(cut),
+        }
+      )
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(GoalsPage, {})
+        yield* play.expect(button('Revoir la méthode')).toBeDisabled()
+        yield* play
+          .expect(text('Pour proposer ici, Health a besoin de ton abonnement Claude.'))
+          .toExist()
+        yield* play.click(day('Lire dix pages', 'jeudi 24 décembre'))
+        yield* play.expect(alert).toHaveText('Un jour à venir ne se coche pas.')
+        yield* play.expect(day('Lire dix pages', 'jeudi 24 décembre')).toBeDisabled(false)
+        // A cut network's own words are English: the page says it in its own
+        yield* play.type(HtmlLocator.label('Livres finis'), '2')
+        yield* play.submit(HtmlLocator.label('Livres finis'))
+        yield* play.expect(alert).toHaveText('Le serveur ne répond pas.')
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect('says so when the goals cannot be read', () =>
     Effect.gen(function* () {

@@ -9,6 +9,7 @@ import type { ActionAdherence } from '../../goals/adherence.ts'
 import type { GoalView } from '../../goals/plans.ts'
 import { GetGoals } from '../queries/get-goals.ts'
 import { AppRoute } from '../routes.ts'
+import { failureOf } from '../rpc.ts'
 
 import { REFETCH_BUDGET, TickAction } from './commands.ts'
 import { rateWords } from './words.ts'
@@ -115,7 +116,7 @@ const GoalsHomeNoDeps = Html.component({
         TickAction.make({ id: goal, action, day: goals.value.today, done }).pipe(
           Command.match({
             onSuccess: () => GoalsHomeMessage.SucceededTickAction(),
-            onFailure: (error) => GoalsHomeMessage.FailedTickAction({ reason: error.message }),
+            onFailure: (error) => GoalsHomeMessage.FailedTickAction({ reason: failureOf(error) }),
           }),
           Command.afterRefetch(REFETCH_BUDGET)
         )

@@ -6,6 +6,7 @@ import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import { actionTyped, METRICS, planTyped, typedAction, TypedActionJson } from '../../goals/goal.ts'
 import type { Action, Metric, TypedAction } from '../../goals/goal.ts'
+import { failureOf } from '../rpc.ts'
 
 import { AdaptAction, REFETCH_BUDGET, StartMethod } from './commands.ts'
 import { METRIC_WORDS } from './words.ts'
@@ -29,15 +30,18 @@ const actionFields = <M>(
     readonly typed: TypedAction
     readonly metrics: ReadonlyArray<Metric>
     readonly changed: (typed: TypedAction) => M
+    // Held while the form is sent: an answer never erases what was typed meanwhile
+    readonly pending: boolean
   }
 ) => {
-  const { typed, changed } = options
+  const { typed, changed, pending } = options
   return h.div.class('line-edit').children(
     h.label(
       'Quoi',
       h.input
         .attrs({ type: 'text', maxlength: '200' })
         .value(typed.text)
+        .disabled(pending)
         .on('input', ({ value }) => changed({ ...typed, text: value }))
     ),
     h.label(
@@ -45,6 +49,7 @@ const actionFields = <M>(
       h.input
         .attrs({ type: 'text', maxlength: '200', placeholder: 'après le déjeuner' })
         .value(typed.cue)
+        .disabled(pending)
         .on('input', ({ value }) => changed({ ...typed, cue: value }))
     ),
     h.label(
@@ -52,12 +57,14 @@ const actionFields = <M>(
       h.input
         .attrs({ type: 'number', inputmode: 'numeric', min: '1', max: '7', step: '1' })
         .value(typed.per_week)
+        .disabled(pending)
         .on('input', ({ value }) => changed({ ...typed, per_week: value }))
     ),
     h.label(
       'Vérifié par',
       h.select
         .value(typed.metric ?? '')
+        .disabled(pending)
         .on('change', ({ value }) => changed({ ...typed, metric: metricOf(value), than: '' }))
         .children(
           h.option.key('hand').attr('value', '').children('Je coche'),
@@ -72,6 +79,7 @@ const actionFields = <M>(
         h.input
           .attr('type', 'time')
           .value(typed.than)
+          .disabled(pending)
           .on('input', ({ value }) => changed({ ...typed, than: value }))
       ),
     typed.metric !== null &&
@@ -81,6 +89,7 @@ const actionFields = <M>(
         h.input
           .attrs({ type: 'text', inputmode: 'decimal' })
           .value(typed.than)
+          .disabled(pending)
           .on('input', ({ value }) => changed({ ...typed, than: value }))
       )
   )
@@ -98,7 +107,7 @@ const AdaptFormMessage = UiSchema.TaggedEnum({
 })
 
 // One action changed in place (« Adapter »): the same method and history, counted from today.
-// Open from the start when the verdict names it.
+// Open while the verdict names it, until the user opens or closes it.
 const AdaptFormNoDeps = Html.component({
   name: 'AdaptForm',
   props: Schema.Struct({
@@ -107,28 +116,24 @@ const AdaptFormNoDeps = Html.component({
     metrics: Json<ReadonlyArray<Metric>>(),
     named: Schema.Boolean,
   }),
+  // What the user chose and typed, null until then: the action as the goals say shows
   model: Schema.Struct({
-    open: Schema.Boolean,
-    typed: TypedActionJson,
+    open: Schema.NullOr(Schema.Boolean),
+    typed: Schema.NullOr(TypedActionJson),
     pending: Schema.Boolean,
     error: Schema.NullOr(Schema.String),
   }),
   message: AdaptFormMessage,
   restore: (model) => UiStruct.evolve(model, { pending: false }),
 }).make({
-  init: ($) => ({
-    open: $.props.named,
-    typed: typedAction($.props.action),
-    pending: false,
-    error: null,
-  }),
+  init: () => ({ open: null, typed: null, pending: false, error: null }),
   update: {
     ToggledAdapt: ($, { open }) => $.evolve({ open }),
     ChangedAction: ($, { typed }) => $.evolve({ typed }),
     SubmittedAction: ($) =>
       $.model.pending
         ? $.model
-        : Result.match(actionTyped($.model.typed), {
+        : Result.match(actionTyped($.model.typed ?? typedAction($.props.action)), {
             onFailure: (error) => $.evolve({ error }),
             onSuccess: (to) =>
               $.evolve({ pending: true, error: null }).run(
@@ -136,28 +141,29 @@ const AdaptFormNoDeps = Html.component({
                   Command.match({
                     onSuccess: () => AdaptFormMessage.SucceededAdaptAction(),
                     onFailure: (error) =>
-                      AdaptFormMessage.FailedAdaptAction({ reason: error.message }),
+                      AdaptFormMessage.FailedAdaptAction({ reason: failureOf(error) }),
                   }),
                   Command.afterRefetch(REFETCH_BUDGET)
                 )
               ),
           }),
-    SucceededAdaptAction: ($) => $.evolve({ pending: false, open: false }),
+    SucceededAdaptAction: ($) => $.evolve({ pending: false, open: false, typed: null }),
     FailedAdaptAction: ($, { reason }) => $.evolve({ pending: false, error: reason }),
   },
   view: (h, model) =>
     h.details
       .class('line-more')
       .attr('aria-label', `Adapter : ${h.props.action.text}`)
-      .open(model.open)
+      .open(model.open ?? h.props.named)
       .on('toggle', ({ open }) => AdaptFormMessage.ToggledAdapt({ open }))
       .children(
         h.summary('Adapter'),
         h.form.on('submit', AdaptFormMessage.SubmittedAction()).children(
           actionFields(h, {
-            typed: model.typed,
+            typed: model.typed ?? typedAction(h.props.action),
             metrics: h.props.metrics,
             changed: (typed) => AdaptFormMessage.ChangedAction({ typed }),
+            pending: model.pending,
           }),
           h.button
             .attr('type', 'submit')
@@ -214,7 +220,7 @@ const HandPlanNoDeps = Html.component({
                   Command.match({
                     onSuccess: () => HandPlanMessage.SucceededStartMethod(),
                     onFailure: (error) =>
-                      HandPlanMessage.FailedStartMethod({ reason: error.message }),
+                      HandPlanMessage.FailedStartMethod({ reason: failureOf(error) }),
                   }),
                   Command.afterRefetch(REFETCH_BUDGET)
                 )
@@ -236,6 +242,7 @@ const HandPlanNoDeps = Html.component({
             h.input
               .attrs({ type: 'text', maxlength: '120' })
               .value(model.name)
+              .disabled(model.pending)
               .on('input', ({ value }) => HandPlanMessage.ChangedName({ name: value }))
           ),
           Arr.map(model.actions, (typed, index) =>
@@ -248,6 +255,7 @@ const HandPlanNoDeps = Html.component({
                   typed,
                   metrics: h.props.metrics,
                   changed: (next) => HandPlanMessage.ChangedPlanAction({ index, typed: next }),
+                  pending: model.pending,
                 })
               )
           ),
