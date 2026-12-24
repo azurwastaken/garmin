@@ -69,9 +69,7 @@ describe('a photo for Claude', () => {
       const exit = yield* Effect.exit(attachmentOf(photo, 1568))
       assert.deepStrictEqual(
         exit,
-        Exit.fail(
-          new PhotoError({ message: 'Ce fichier ne se lit pas. Essaie une autre photo, en JPEG.' })
-        )
+        Exit.fail(new PhotoError({ message: 'Ce fichier ne se lit pas. Choisis-en un autre.' }))
       )
     })
   )

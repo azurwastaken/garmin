@@ -11,7 +11,7 @@ export class PhotoError extends Schema.TaggedError<PhotoError>()('PhotoError', {
 }) {}
 
 const unreadable = () =>
-  new PhotoError({ message: 'Ce fichier ne se lit pas. Essaie une autre photo, en JPEG.' })
+  new PhotoError({ message: 'Ce fichier ne se lit pas. Choisis-en un autre.' })
 
 // The photo at its long edge at most, never enlarged
 const drawn = (bitmap: ImageBitmap, longEdge: number) =>
