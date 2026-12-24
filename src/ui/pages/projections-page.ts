@@ -76,9 +76,7 @@ const NoTarget = <M>(h: Html.H<M>, race: TargetRace | null, races: boolean) => {
       races &&
       h.p
         .class('note muted')
-        .children(
-          'Aucune course à venir : ajoute un objectif pour voir où la tendance mène le jour J.'
-        )
+        .children('Aucune course à venir : ajoute-en une pour voir où la tendance mène le jour J.')
     )
   }
   return h.p

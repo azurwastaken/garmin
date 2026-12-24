@@ -471,8 +471,8 @@ describe('HomePage', () => {
       yield* play.expect(text('Autre…')).toBeAbsent()
 
       // The races to come, the nearest first; the past and the broken ones left out
-      yield* play.expect(heading('Objectifs')).toExist()
-      yield* play.expect(link('tous les objectifs →')).toHaveAttribute('href', '/races')
+      yield* play.expect(heading('Courses')).toExist()
+      yield* play.expect(link('toutes les courses →')).toHaveAttribute('href', '/races')
       yield* play.expect(Locator.className('race-ahead')).toHaveCount(2)
       yield* play
         .expect(link(/Trail des Crêtes/u))
@@ -520,7 +520,7 @@ describe('HomePage', () => {
       yield* play
         .expect(Locator.tag('main'))
         .toHaveText(
-          /Ce matin.*Aujourd'hui.*Dernière séance.*Cette semaine.*Objectifs.*Journal, 14 jours/su
+          /Ce matin.*Aujourd'hui.*Dernière séance.*Cette semaine.*Courses.*Journal, 14 jours/su
         )
     }).pipe(over(home(FEATURES).layer))
   )
@@ -534,7 +534,7 @@ describe('HomePage', () => {
       yield* play.expect(heading('Au programme')).toBeAbsent()
       yield* play.expect(heading('Énergie')).toBeAbsent()
       yield* play.expect(heading('Café')).toBeAbsent()
-      yield* play.expect(heading('Objectifs')).toBeAbsent()
+      yield* play.expect(heading('Courses')).toBeAbsent()
       yield* play.expect(heading('Journal, 14 jours')).toBeAbsent()
       for (const href of ['/cafe', '/races', '/renfo', '/body', '/nutrition']) {
         yield* play.expect(Locator.attr('href', new RegExp(`^${href}`, 'u'))).toBeAbsent()
@@ -655,10 +655,10 @@ describe('HomePage', () => {
 
       const noJournal = yield* off('journal')
       yield* noJournal.expect(heading('Journal, 14 jours')).toBeAbsent()
-      yield* noJournal.expect(heading('Objectifs')).toExist()
+      yield* noJournal.expect(heading('Courses')).toExist()
 
       const noRaces = yield* off('races')
-      yield* noRaces.expect(heading('Objectifs')).toBeAbsent()
+      yield* noRaces.expect(heading('Courses')).toBeAbsent()
       yield* noRaces.expect(Locator.attr('href', /^\/races/u)).toBeAbsent()
       yield* noRaces.expect(heading('Journal, 14 jours')).toExist()
 
@@ -683,7 +683,7 @@ describe('HomePage', () => {
       yield* noToday.expect(heading('Ce matin')).toBeAbsent()
       yield* noToday.expect(Locator.className('cafe')).toBeAbsent()
       yield* noToday.expect(heading('Dernière nuit')).toExist()
-      yield* noToday.expect(heading('Objectifs')).toExist()
+      yield* noToday.expect(heading('Courses')).toExist()
       yield* noToday.expect(heading('Journal, 14 jours')).toExist()
     })
   )

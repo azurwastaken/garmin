@@ -241,7 +241,7 @@ describe('RacePage', () => {
   test.effect('shows the loading line until the race arrives', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(RacePage, { route })
-      assert.strictEqual(play.root.head().title, 'Objectif')
+      assert.strictEqual(play.root.head().title, 'Course')
       yield* play.expect(Locator.text('Chargement…')).toHaveAttribute('class', 'muted')
       yield* play.expect(Locator.tag('main')).toHaveAttribute('class', 'hud')
     }).pipe(over(hostOf(Effect.never)))
@@ -250,18 +250,18 @@ describe('RacePage', () => {
   test.effect('says so when the race does not load', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(RacePage, { route })
-      yield* play.expect(HtmlLocator.role('alert')).toHaveText('L’objectif ne se charge pas.')
+      yield* play.expect(HtmlLocator.role('alert')).toHaveText('La course ne se charge pas.')
     }).pipe(over(hostOf(Effect.fail(new Refused({ status: 500, message: 'boom' })))))
   )
 
   test.effect('says so when there is no race of that slug', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(RacePage, { route })
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Objectif introuvable' })).toExist()
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Course introuvable' })).toExist()
       yield* play
-        .expect(HtmlLocator.role('link', { name: 'Retour aux objectifs' }))
+        .expect(HtmlLocator.role('link', { name: 'Retour aux courses' }))
         .toHaveAttribute('href', '/races')
-      assert.strictEqual(play.root.head().title, 'Objectif')
+      assert.strictEqual(play.root.head().title, 'Course')
     }).pipe(over(hostOf(Effect.succeed(null))))
   )
 
@@ -270,7 +270,7 @@ describe('RacePage', () => {
       const play = yield* HtmlPlay.make(RacePage, {
         route: AppRoute.Race({ params: { slug: 'Pas Un Slug' } }),
       })
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Objectif introuvable' })).toExist()
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Course introuvable' })).toExist()
       // Any call would be a defect: the test answers none
     }).pipe(over(apiOf({}).pipe(Layer.provideMerge(TestHost.layer()))))
   )
@@ -280,11 +280,11 @@ describe('RacePage', () => {
       const play = yield* HtmlPlay.make(RacePage, { route })
       assert.strictEqual(play.root.head().title, 'Trail des Crêtes')
       yield* play
-        .expect(HtmlLocator.role('link', { name: '← Objectifs' }))
+        .expect(HtmlLocator.role('link', { name: '← Courses' }))
         .toHaveAttribute('href', '/races')
       yield* play
         .expect(Locator.className('hud-kicker'))
-        .toHaveText('Objectif · dimanche 21 mars 2027')
+        .toHaveText('Course · dimanche 21 mars 2027')
       yield* play.expect(HtmlLocator.role('heading', { name: 'Trail des Crêtes' })).toExist()
       yield* play.expect(Locator.className('hud-fact')).toHaveCount(6)
       yield* play
@@ -301,7 +301,7 @@ describe('RacePage', () => {
       yield* play
         .expect(Locator.text('Prévision d’après « Sortie longue » du dimanche 14 février'))
         .toHaveText(
-          /: 21,1 km en 1:45:00 \(23,4 km à plat équivalents\), étendue à la distance de l’objectif \(Riegel 1,06\)/u
+          /: 21,1 km en 1:45:00 \(23,4 km à plat équivalents\), étendue à la distance de la course \(Riegel 1,06\)/u
         )
       yield* play
         .expect(row(/^# Type km Dist\./u))

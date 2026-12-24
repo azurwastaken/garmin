@@ -145,10 +145,10 @@ const RacesAhead = <M>(h: Html.H<M>, races: RacesView, today: string) => {
     return null
   }
   return h.section(
-    h.h2('Objectifs'),
+    h.h2('Courses'),
     h.p
       .class('sub')
-      .children(h.a.attr('href', AppRoute.Races.href()).children('tous les objectifs →')),
+      .children(h.a.attr('href', AppRoute.Races.href()).children('toutes les courses →')),
     h.ol.class('races-ahead').children(
       Arr.map(ahead, (race) => {
         const days = daysBetween(today, race.date)
