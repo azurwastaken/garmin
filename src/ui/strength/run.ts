@@ -1,14 +1,7 @@
-import {
-  Option,
-  Schema,
-  Record as Rec,
-  Array as Arr,
-  Number as Num,
-  pipe,
-  String as Str,
-} from 'effect'
+import { Option, Schema, Record as Rec, Array as Arr, Number as Num } from 'effect'
 
 import { instantOf, InstantSchema } from '../../caffeine/intake.ts'
+import { typedNumber } from '../../numbers.ts'
 import { EFFORTS, nextSetKg } from '../../strength/loads.ts'
 import type { LoggedSet } from '../../strength/log.ts'
 import type { Step } from '../../strength/steps.ts'
@@ -339,11 +332,10 @@ export const byExercise = (sets: ReadonlyArray<LoggedSet>) => {
 
 // --- A stepper's number
 
-// What was typed, a comma or a point for the decimals; null when it is no number
-export const typedNumber = (text: string): number | null => {
-  const trimmed = pipe(text, Str.replace(',', '.'), Str.trim)
-  const parsed = Number(trimmed)
-  return trimmed === '' || !Number.isFinite(parsed) ? null : Math.max(0, parsed)
+// What was typed, never under zero; null when it is no number
+export const typedStep = (text: string): number | null => {
+  const typed = typedNumber(text)
+  return typed === null ? null : Math.max(0, typed)
 }
 
 export const stepped = (value: number | null, by: number) =>

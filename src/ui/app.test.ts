@@ -46,17 +46,22 @@ describe('App', () => {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       assert.strictEqual(play.root.head().title, 'Réglages · Health')
       yield* play.expect(Locator.inside(nav, Locator.tag('a'))).toHaveCount(4)
+      yield* play.expect(HtmlLocator.role('checkbox')).toHaveCount(11)
       yield* play.expect(tabIn(/Stats$/u)).toHaveAttribute('href', '/')
       yield* play.expect(tabIn(/Nutrition$/u)).toBeAbsent()
       // Vision keeps the core's projections; the races open it on theirs
       yield* play.expect(tabIn(/Vision$/u)).toHaveAttribute('href', '/projections')
-      yield* play.click(HtmlLocator.role('checkbox', { name: /^Objectifs/u }))
+      yield* play.click(HtmlLocator.role('checkbox', { name: /^Courses/u }))
       yield* play.expect(tabIn(/Vision$/u)).toHaveAttribute('href', '/races')
+      // The goals lead Vision once on
+      yield* play.click(HtmlLocator.role('checkbox', { name: /^Objectifs/u }))
+      yield* play.expect(tabIn(/Vision$/u)).toHaveAttribute('href', '/objectifs')
       // Café alone opens the Nutrition tab on its page
       yield* play.click(HtmlLocator.role('checkbox', { name: /^Café/u }))
       yield* play.expect(tabIn(/Nutrition$/u)).toHaveAttribute('href', '/cafe')
+      // The food diary leads Nutrition
       yield* play.click(HtmlLocator.role('checkbox', { name: /^Nutrition/u }))
-      yield* play.expect(tabIn(/Nutrition$/u)).toHaveAttribute('href', '/nutrition')
+      yield* play.expect(tabIn(/Nutrition$/u)).toHaveAttribute('href', '/repas')
       yield* play.click(HtmlLocator.role('checkbox', { name: /^Aujourd’hui/u }))
       yield* play.expect(tabIn(/Aujourd’hui$/u)).toHaveAttribute('href', '/')
     }).pipe(over(appAt('/settings', { theme: 'classic', features: [] })))
@@ -113,6 +118,41 @@ describe('App', () => {
       yield* play.expect(HtmlLocator.role('navigation', { name: 'Entraînement' })).toBeAbsent()
       yield* play.expect(tabIn(/Entraînement$/u)).toHaveAttribute('aria-current', 'true')
     }).pipe(over(appAt('/activities/31', { theme: 'classic', features: [] })))
+  )
+
+  test.effect.each([
+    {
+      url: '/repas?day=2026-12-20',
+      on: 'nutrition',
+      title: 'Repas',
+      tab: 'Nutrition',
+      pages: 'RepasPoids',
+    },
+    { url: '/bilans', on: 'blood', title: 'Prises de sang', tab: 'Récup', pages: 'SommeilBilans' },
+    { url: '/memoire', on: 'memory', title: 'Mémoire', tab: 'Stats', pages: 'StatsMémoire' },
+    {
+      url: '/objectifs',
+      on: 'goals',
+      title: 'Objectifs',
+      tab: 'Vision',
+      pages: 'ObjectifsProjections',
+    },
+  ] as const)('shows $url under its tab while its part is on', ({ url, on, title, tab, pages }) =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.expect(HtmlLocator.role('heading', { name: title })).toExist()
+      yield* play.expect(HtmlLocator.role('navigation', { name: tab })).toHaveText(pages)
+      assert.strictEqual(play.root.head().title, `${title} · Health`)
+    }).pipe(over(appAt(url, { theme: 'classic', features: [on] })))
+  )
+
+  test.effect.each(['/repas', '/bilans', '/memoire', '/objectifs'])(
+    'answers %s as not found while its part is off',
+    (url) =>
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+        yield* play.expect(HtmlLocator.role('heading', { name: 'Page introuvable' })).toExist()
+      }).pipe(over(appAt(url, { theme: 'classic', features: [] })))
   )
 
   test.effect('swaps the stylesheet with the theme', () =>

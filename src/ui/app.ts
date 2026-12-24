@@ -12,11 +12,15 @@ import { AccessPage } from './pages/access-page.ts'
 import { ActivitiesPage } from './pages/activities-page.ts'
 import { ActivityPage } from './pages/activity-page.ts'
 import { AnalysesPage } from './pages/analyses-page.ts'
+import { BloodPage } from './pages/blood-page.ts'
 import { BodyPage } from './pages/body-page.ts'
 import { CaffeinePage } from './pages/caffeine-page.ts'
+import { FoodPage } from './pages/food-page.ts'
 import { GarminPage } from './pages/garmin-page.ts'
+import { GoalsPage } from './pages/goals-page.ts'
 import { HomePage } from './pages/home-page.ts'
 import { LoginPage } from './pages/login-page.ts'
+import { MemoryPage } from './pages/memory-page.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
 import { PasswordPage } from './pages/password-page.ts'
 import { ProjectionsPage } from './pages/projections-page.ts'
@@ -72,8 +76,8 @@ const PageLink = <M>(h: Html.H<M>, page: Page, current: AppRoute['_tag']) => {
     .children(page.label)
 }
 
-// A tab's pages (Séances · Sorties · Renfo, Sommeil · Corps, Poids & repas · Café, Objectifs ·
-// Projections · Analyses), over the page
+// A tab's pages (Jour · Mémoire, Séances · Sorties · Renfo, Sommeil · Corps · Bilans, Repas · Poids
+// · Café, Objectifs · Courses · Projections · Analyses), over the page
 // of each: text tabs, the current one underlined, so they never read as the page's own periods
 const TabPages = <M>(h: Html.H<M>, tab: Tab, current: AppRoute['_tag']) =>
   tab.pages.length > 1 &&
@@ -135,19 +139,23 @@ const AppNoDeps = Html.component({
         ? NotFound(h)
         : AppRoute.match(route, {
             Home: () => HomePage(h, { key }),
+            Memory: () => MemoryPage(h, { key }),
             Activities: (route) => ActivitiesPage(h, { key, props: { route } }),
             Activity: (route) => ActivityPage(h, { key, props: { route } }),
             Runs: (route) => RunsPage(h, { key, props: { route } }),
             Sleep: (route) => SleepPage(h, { key, props: { route } }),
             Races: (route) => RacesPage(h, { key, props: { route } }),
             Race: (route) => RacePage(h, { key, props: { route } }),
+            Goals: () => GoalsPage(h, { key }),
             Projections: () => ProjectionsPage(h, { key }),
             Analyses: (route) => AnalysesPage(h, { key, props: { route } }),
             Body: (route) => BodyPage(h, { key, props: { route } }),
+            Blood: (route) => BloodPage(h, { key, props: { route } }),
             Strength: (route) => StrengthPage(h, { key, props: { route } }),
             StrengthSession: (route) => StrengthSessionPage(h, { key, props: { route } }),
             StrengthExercises: () => StrengthExercisesPage(h, { key }),
             StrengthMoves: (route) => StrengthMovesPage(h, { key, props: { route } }),
+            Food: (route) => FoodPage(h, { key, props: { route } }),
             Nutrition: (route) => NutritionPage(h, { key, props: { route } }),
             Caffeine: () => CaffeinePage(h, { key }),
             Garmin: (route) => GarminPage(h, { key, props: { route } }),

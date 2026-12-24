@@ -3010,6 +3010,11 @@ button.tick:focus-visible {
     align-items: center;
     min-height: 44px;
   }
+  /* A page's short name (jour, café) a finger wide too */
+  .tab-pages a {
+    justify-content: center;
+    min-width: 44px;
+  }
   .top-settings,
   .menu :is(a, form button),
   .hud-button,
