@@ -87,12 +87,12 @@ get_claude() {
 }
 
 # Once claude.env is there, and when claude/ holds another version or none; a failure is said and
-# the deploy goes on, the app then says that the program is missing
+# the deploy goes on with claude/ as it was: the version before, or none, which the app says
 fetch_claude() {
 	local why
 	[[ -f claude.env ]] || return 0
 	if grep -qsF "\"version\": \"${CLAUDE_VERSION}\"" claude/package.json; then return 0; fi
-	why=$(get_claude) || printf 'deploy: Claude Code %s not fetched, %s: the app starts without it\n' "${CLAUDE_VERSION}" "${why}" >&2
+	why=$(get_claude) || printf 'deploy: Claude Code %s not fetched, %s: claude/ stays as it was\n' "${CLAUDE_VERSION}" "${why}" >&2
 	rm -rf .claude-fetch
 }
 
