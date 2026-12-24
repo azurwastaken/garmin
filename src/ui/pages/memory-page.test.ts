@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer, Result } from 'effect'
+import { Array as Arr, Effect, Layer, Option, Result } from 'effect'
 import { RpcClientError } from 'effect/rpc'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
+import { afterEach, vi } from 'vitest'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
@@ -32,6 +33,16 @@ const heading = (name: string) => HtmlLocator.role('heading', { name, level: 2 }
 const text = (part: string) => Locator.text(part, { exact: false })
 const alert = HtmlLocator.role('alert')
 const said = Locator.className('memory-said')
+const saidLine = Locator.inside(said, Locator.className('good'))
+// The browser's own yes or no, answered
+const confirming = (answer: boolean) => {
+  const confirm = vi.fn((_question?: string) => answer)
+  vi.stubGlobal('confirm', confirm)
+  return confirm
+}
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 // A field of a thing's « Modifier », folded: the browser opens it by itself, the test host does
 // not
 const editing = (thing: string, role: 'textbox' | 'button', name: string) =>
@@ -88,42 +99,72 @@ describe('MemoryPage', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('keeps what is written, says the date it understood, and undoes it', () => {
+  test.effect('keeps what is written and says back each thing with the date it understood', () => {
     const { layer, tracker } = page()
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(MemoryPage, {})
       yield* play.type(box, 'Dentiste mardi 12 janvier 14h')
       yield* play.click(keep)
-      yield* play
-        .expect(Locator.inside(said, Locator.className('good')))
-        .toHaveText('Gardé pour le mardi 12 janvier 2027 à 14:00.')
+      yield* play.expect(saidLine).toHaveText('Gardé pour le mardi 12 janvier 2027 à 14:00.')
       yield* play.expect(said).toHaveAttribute('role', 'status')
       yield* play.expect(box).toHaveValue('')
       yield* play.expect(text('mardi 12 janvier 2027 à 14:00')).toExist()
-      // Several lines at once
+      // Nothing understood is said so
+      yield* play.type(box, 'Le code du portail est 4512')
+      yield* play.click(keep)
+      yield* play.expect(saidLine).toHaveText('Gardé, sans date.')
+      // Several lines at once: each one, with its date or none
       yield* play.type(box, 'Acheter du pain\n\nRappeler Marc demain')
       yield* play.click(keep)
+      yield* play.expect(saidLine).toHaveText('2 choses gardées.')
       yield* play
-        .expect(Locator.inside(said, Locator.className('good')))
-        .toHaveText('2 choses gardées.')
+        .expect(Locator.inside(said, Locator.tag('ul')))
+        .toHaveText(/^Acheter du pain\s*sans date\s*Rappeler Marc demain\s*vendredi 25 décembre$/u)
+      assert.deepStrictEqual(
+        Arr.map(tracker.called, ([tag]) => tag),
+        ['Remember', 'Remember', 'Remember']
+      )
+    }).pipe(over(layer))
+  })
+
+  test.effect('undoes the last save, giving its words back to an empty box', () => {
+    const { layer, tracker } = page()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MemoryPage, {})
+      yield* play.type(box, 'Acheter du pain\n\nRappeler Marc demain')
+      yield* play.click(keep)
       yield* play.click(button('Annuler'))
       yield* play.expect(said).toBeAbsent()
-      yield* play.expect(text('Acheter du pain')).toBeAbsent()
-      yield* play.expect(text('Rappeler Marc demain')).toBeAbsent()
-      yield* play.expect(text('mardi 12 janvier 2027 à 14:00')).toExist()
-      const [first, second, undo] = tracker.called
-      assert.deepStrictEqual(first, ['Remember', { text: 'Dentiste mardi 12 janvier 14h' }])
-      assert.deepStrictEqual(second, [
-        'Remember',
-        { text: 'Acheter du pain\n\nRappeler Marc demain' },
-      ])
-      // Undo forgets the two things the last save kept, and only them
-      const kept = Result.flatMap(
-        remembered(THINGS, 'Dentiste mardi 12 janvier 14h', AT),
-        ({ next }) => remembered(next, 'Acheter du pain\n\nRappeler Marc demain', AT)
-      )
+      yield* play.expect(box).toHaveValue('Acheter du pain\nRappeler Marc demain')
+      yield* play.expect(heading('Aujourd’hui')).toExist()
+      yield* play.expect(button('Fait : Rappeler Marc demain')).toBeAbsent()
+      // Undone again with something typed meanwhile: what is typed stays
+      yield* play.click(keep)
+      yield* play.type(box, 'Arroser les plantes')
+      yield* play.click(button('Annuler'))
+      yield* play.expect(said).toBeAbsent()
+      yield* play.expect(box).toHaveValue('Arroser les plantes')
+      // Undo forgets the things the last save kept, and only them: the first undo gave the
+      // memory back as it was
+      const kept = remembered(THINGS, 'Acheter du pain\nRappeler Marc demain', AT)
       const ids = Arr.map(Result.getOrThrow(kept).answer, ({ id }) => id)
-      assert.deepStrictEqual(undo, ['ForgetThings', { ids }])
+      assert.deepStrictEqual(Option.getOrNull(Arr.last(tracker.called)), ['ForgetThings', { ids }])
+    }).pipe(over(layer))
+  })
+
+  test.effect('takes the undo away once what it would forget is gone already', () => {
+    const { layer } = page()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MemoryPage, {})
+      confirming(true)
+      yield* play.type(box, 'Arroser les plantes')
+      yield* play.click(keep)
+      yield* play.click(editing('Arroser les plantes', 'button', 'Oublier'))
+      yield* play.expect(button('Fait : Arroser les plantes')).toBeAbsent()
+      yield* play.click(button('Annuler'))
+      yield* play.expect(alert).toHaveText('Cette chose n’est plus dans ta mémoire.')
+      yield* play.expect(said).toBeAbsent()
+      yield* play.expect(box).toHaveValue('')
     }).pipe(over(layer))
   })
 
@@ -173,7 +214,9 @@ describe('MemoryPage', () => {
       yield* TestClock.adjust('1 second')
       yield* play.expect(box).toBeDisabled(false)
       yield* play.expect(box).toHaveValue('')
-      yield* play.expect(Locator.inside(said, Locator.className('good'))).toHaveText('Gardé.')
+      yield* play
+        .expect(Locator.inside(said, Locator.className('good')))
+        .toHaveText('Gardé, sans date.')
       // One save, however many taps
       assert.lengthOf(tracker.called, 1)
     }).pipe(over(layer))
@@ -210,6 +253,12 @@ describe('MemoryPage', () => {
       yield* play.submit(dated('Dentiste', 'Heure'))
       yield* play.expect(text('mardi 5 janvier 2027 à 15:30')).toExist()
       yield* play.expect(alert).toBeAbsent()
+      // « Oublier » asks first: no, and nothing leaves; yes, and it is gone
+      const asked = confirming(false)
+      yield* play.click(editing('Dentiste', 'button', 'Oublier'))
+      assert.deepStrictEqual(asked.mock.calls, [['Oublier « Dentiste » ?']])
+      yield* play.expect(button('Fait : Dentiste')).toExist()
+      confirming(true)
       yield* play.click(editing('Dentiste', 'button', 'Oublier'))
       yield* play.expect(text('Dentiste')).toBeAbsent()
       assert.deepStrictEqual(tracker.called, [

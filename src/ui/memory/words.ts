@@ -17,13 +17,15 @@ export const whenWords = (due: Due, today: string) => {
   return at(near[due.day] ?? withYear(longDay, due.day, today), due)
 }
 
+// A date kept, in full: « vendredi 25 décembre à 14:00 », or « sans date »
+export const dueWords = (due: Due | null, today: string) =>
+  due === null ? 'sans date' : at(withYear(longDay, due.day, today), due)
+
 // What the box says back once it kept: what was understood in full, so a wrong date is seen
 export const keptWords = (kept: ReadonlyArray<Thing>, today: string) => {
   const [thing] = kept
   if (kept.length > 1 || thing === undefined) {
     return `${kept.length} choses gardées.`
   }
-  return thing.due === null
-    ? 'Gardé.'
-    : `Gardé pour le ${at(withYear(longDay, thing.due.day, today), thing.due)}.`
+  return thing.due === null ? 'Gardé, sans date.' : `Gardé pour le ${dueWords(thing.due, today)}.`
 }
