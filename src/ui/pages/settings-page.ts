@@ -25,19 +25,33 @@ const FEATURE_LABELS: Record<Feature, { readonly name: string; readonly about: s
     about: 'La page d’accueil s’ouvre sur le jour : la nuit, la séance prévue, l’énergie.',
   },
   journal: { name: 'Journal', about: 'Des notes datées (une douleur, un ressenti), via le MCP.' },
+  memory: {
+    name: 'Mémoire',
+    about: 'Une boîte où tout jeter, et ce qui est dû aujourd’hui sur l’accueil.',
+  },
   body: { name: 'Corps', about: 'La carte du corps en 3D, pour situer une douleur.' },
+  blood: {
+    name: 'Prises de sang',
+    about:
+      'Tes analyses lues depuis le PDF ou une photo, ce qui sort des bornes, ce qui a vraiment changé.',
+  },
   sleep: {
     name: 'Analyse du sommeil',
     about: 'Ce qui va avec les bonnes nuits, et le journal des repas.',
   },
   caffeine: { name: 'Café', about: 'Le suivi de la caféine et son effet sur les nuits.' },
   races: {
-    name: 'Objectifs',
+    name: 'Courses',
     about: 'Les courses visées : leur parcours en 3D, l’allure, le parcours sur la montre.',
+  },
+  goals: {
+    name: 'Objectifs',
+    about: 'Un but, une méthode proposée par Claude, et ton suivi mesuré jour après jour.',
   },
   nutrition: {
     name: 'Nutrition',
-    about: 'Le plan alimentaire, la tendance du poids, les compléments, le journal Yazio.',
+    about:
+      'Le journal des repas (photo, phrase ou Yazio), le plan alimentaire, la tendance du poids, les compléments.',
   },
   strength: { name: 'Renfo', about: 'Le programme de renforcement, ses séances et son carnet.' },
 }

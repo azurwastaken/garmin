@@ -14,11 +14,11 @@ const labels = (features: Parameters<typeof tabsOf>[0]) =>
 describe('the navigation', () => {
   test('puts every page in five tabs, the settings apart', () => {
     expect(labels(FEATURES)).toStrictEqual([
-      ['Aujourd’hui', ['Aujourd’hui']],
+      ['Aujourd’hui', ['Jour', 'Mémoire']],
       ['Entraînement', ['Séances', 'Sorties', 'Renfo']],
-      ['Récup', ['Sommeil', 'Corps']],
-      ['Nutrition', ['Poids & repas', 'Café']],
-      ['Vision', ['Objectifs', 'Projections', 'Analyses']],
+      ['Récup', ['Sommeil', 'Corps', 'Bilans']],
+      ['Nutrition', ['Repas', 'Poids', 'Café']],
+      ['Vision', ['Objectifs', 'Courses', 'Projections', 'Analyses']],
     ])
     expect(Arr.map(SETTINGS, (page) => page.href)).toStrictEqual([
       '/settings',
@@ -30,11 +30,34 @@ describe('the navigation', () => {
 
   test('keeps the core’s tabs alone while every part is off, the home page as its stats', () => {
     expect(labels([])).toStrictEqual([
-      ['Stats', ['Aujourd’hui']],
+      ['Stats', ['Stats']],
       ['Entraînement', ['Séances', 'Sorties']],
       ['Récup', ['Sommeil']],
       ['Vision', ['Projections']],
     ])
+  })
+
+  // Each new part alone puts its page in its tab, first where it leads the tab
+  test.for([
+    {
+      features: ['memory'],
+      tab: ['Stats', ['Stats', 'Mémoire']],
+      href: '/',
+    },
+    {
+      features: ['today', 'memory'],
+      tab: ['Aujourd’hui', ['Jour', 'Mémoire']],
+      href: '/',
+    },
+    { features: ['today'], tab: ['Aujourd’hui', ['Jour']], href: '/' },
+    { features: ['blood'], tab: ['Récup', ['Sommeil', 'Bilans']], href: '/sleep' },
+    { features: ['goals'], tab: ['Vision', ['Objectifs', 'Projections']], href: '/objectifs' },
+    { features: ['nutrition'], tab: ['Nutrition', ['Repas', 'Poids']], href: '/repas' },
+  ] as const)('puts the pages of $features in their tab', ({ features, tab, href }) => {
+    const found = Arr.findFirst(tabsOf(features), (candidate) => candidate.label === tab[0])
+    const shown = Option.getOrUndefined(found)
+    expect([shown?.label, Arr.map(shown?.pages ?? [], (page) => page.label)]).toStrictEqual(tab)
+    expect(shown?.href).toBe(href)
   })
 
   test('opens a tab on its first page that is on', () => {
@@ -78,6 +101,10 @@ describe('the navigation', () => {
         Option.getOrUndefined
       )
     expect(tabAt('/')).toBe('today')
+    expect(tabAt('/memoire')).toBe('today')
+    expect(tabAt('/bilans?day=2026-05-03')).toBe('recovery')
+    expect(tabAt('/repas')).toBe('nutrition')
+    expect(tabAt('/objectifs')).toBe('vision')
     expect(tabAt('/activities/25161183480')).toBe('training')
     expect(tabAt('/runs')).toBe('training')
     expect(tabAt('/renfo/seance')).toBe('training')

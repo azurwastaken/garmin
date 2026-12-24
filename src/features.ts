@@ -15,20 +15,26 @@ export const DEFAULT_THEME: Theme = 'classic'
 // The optional parts, each with its pages and its MCP tools (see api/public.ts's `feature`):
 // - today: the home page opens on the day (the night's verdict, the planned session, energy)
 // - journal: the user's notes (log_note), listed on the home page
+// - memory: a box for what must not be forgotten, what is due on the home page (/memoire)
 // - body: the 3D body map to pin a pain on (/body, body_history)
+// - blood: the blood tests read from the lab's report, their levels and real changes (/bilans)
 // - sleep: the analysis of the nights and the meal log (sleep_insights, log_meal)
 // - caffeine: the caffeine tracker (/cafe)
 // - races: the target races, their courses in 3D and their pacing (/races), courses on the watch
-// - nutrition: the nutrition plan, the weight trend, the supplements and the food diary
+// - goals: life goals, the methods proposed for them and the adherence measured (/objectifs)
+// - nutrition: the food diary (/repas), the nutrition plan, the weight trend and the supplements
 //   (/nutrition)
 // - strength: the strength programme, its session player and logbook (/renfo)
 export const FEATURES = [
   'today',
   'journal',
+  'memory',
   'body',
+  'blood',
   'sleep',
   'caffeine',
   'races',
+  'goals',
   'nutrition',
   'strength',
 ] as const

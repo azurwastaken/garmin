@@ -16,6 +16,7 @@ export type TabKey = 'today' | 'training' | 'recovery' | 'nutrition' | 'vision'
 // that tab too.
 const PLACE: Record<AppRoute['_tag'], TabKey | 'settings' | null> = {
   Home: 'today',
+  Memory: 'today',
   Activities: 'training',
   Activity: 'training',
   Runs: 'training',
@@ -25,10 +26,13 @@ const PLACE: Record<AppRoute['_tag'], TabKey | 'settings' | null> = {
   StrengthMoves: 'training',
   Sleep: 'recovery',
   Body: 'recovery',
+  Blood: 'recovery',
+  Food: 'nutrition',
   Nutrition: 'nutrition',
   Caffeine: 'nutrition',
   Races: 'vision',
   Race: 'vision',
+  Goals: 'vision',
   Projections: 'vision',
   Analyses: 'vision',
   Settings: 'settings',
@@ -60,7 +64,10 @@ const TABS: ReadonlyArray<Omit<Tab, 'href'>> = [
   {
     key: 'today',
     label: 'Aujourd’hui',
-    pages: [{ route: 'Home', href: AppRoute.Home.href(), label: 'Aujourd’hui' }],
+    pages: [
+      { route: 'Home', href: AppRoute.Home.href(), label: 'Jour' },
+      { route: 'Memory', href: AppRoute.Memory.href(), label: 'Mémoire' },
+    ],
   },
   {
     key: 'training',
@@ -77,30 +84,37 @@ const TABS: ReadonlyArray<Omit<Tab, 'href'>> = [
     pages: [
       { route: 'Sleep', href: AppRoute.Sleep.href(), label: 'Sommeil' },
       { route: 'Body', href: AppRoute.Body.href(), label: 'Corps' },
+      { route: 'Blood', href: AppRoute.Blood.href(), label: 'Bilans' },
     ],
   },
   {
     key: 'nutrition',
     label: 'Nutrition',
     pages: [
-      { route: 'Nutrition', href: AppRoute.Nutrition.href(), label: 'Poids & repas' },
+      { route: 'Food', href: AppRoute.Food.href(), label: 'Repas' },
+      { route: 'Nutrition', href: AppRoute.Nutrition.href(), label: 'Poids' },
       { route: 'Caffeine', href: AppRoute.Caffeine.href(), label: 'Café' },
     ],
   },
-  // Where it is all heading: the races, where the last weeks lead, what the data say together
+  // Where it is all heading: the goals, the races, where the last weeks lead, what the data say
+  // together
   {
     key: 'vision',
     label: 'Vision',
     pages: [
-      { route: 'Races', href: AppRoute.Races.href(), label: 'Objectifs' },
+      { route: 'Goals', href: AppRoute.Goals.href(), label: 'Objectifs' },
+      { route: 'Races', href: AppRoute.Races.href(), label: 'Courses' },
       { route: 'Projections', href: AppRoute.Projections.href(), label: 'Projections' },
       { route: 'Analyses', href: AppRoute.Analyses.href(), label: 'Analyses' },
     ],
   },
 ]
 
+const asStats = (pages: Arr.NonEmptyReadonlyArray<Page>) =>
+  Arr.map(pages, (page) => (page.route === 'Home' ? { ...page, label: 'Stats' } : page))
+
 // The tabs of the parts that are on, each with its pages that are on. The home page is the day
-// while that part is on, the core's stats otherwise: its tab says which.
+// while that part is on, the core's stats otherwise: its tab and its own label say which.
 export const tabsOf = (features: ReadonlyArray<Feature>): ReadonlyArray<Tab> =>
   Arr.flatMap(TABS, (tab) => {
     const pages = Arr.filter(tab.pages, ({ route }) => {
@@ -110,8 +124,15 @@ export const tabsOf = (features: ReadonlyArray<Feature>): ReadonlyArray<Tab> =>
     if (!Arr.isReadonlyArrayNonEmpty(pages)) {
       return []
     }
-    const label = tab.key === 'today' && !features.includes('today') ? 'Stats' : tab.label
-    return [{ ...tab, label, href: Arr.headNonEmpty(pages).href, pages }]
+    const stats = tab.key === 'today' && !features.includes('today')
+    return [
+      {
+        ...tab,
+        label: stats ? 'Stats' : tab.label,
+        href: Arr.headNonEmpty(pages).href,
+        pages: stats ? asStats(pages) : pages,
+      },
+    ]
   })
 
 // The Réglages menu, then the way out

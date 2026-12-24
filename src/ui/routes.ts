@@ -9,6 +9,7 @@ import {
   SLEEP_PERIODS,
 } from '../api/periods.ts'
 import type { Feature } from '../features.ts'
+import { StatusDay } from '../morning/status.ts'
 import { EXERCISE_IDS } from '../strength/lighter.ts'
 
 // The app's pages: one route a page, its params and search decoded here. A search value that
@@ -22,6 +23,7 @@ const LibraryChoice = Schema.String.check(Schema.isPattern(/^[a-z-]{1,40}$/u))
 // oxlint-disable-next-line eslint/no-redeclare -- one name for the schema and its type
 export const AppRoute = Route.union({
   Home: Route.make('/'),
+  Memory: Route.make('/memoire'),
   Activities: Route.make('/activities', {
     search: { sport: Schema.optional(Schema.String.check(Schema.isPattern(/^[a-z_]{1,40}$/u))) },
   }),
@@ -37,11 +39,13 @@ export const AppRoute = Route.union({
     search: { error: Schema.optional(Schema.String), detail: Schema.optional(Schema.String) },
   }),
   Race: Route.make('/races/:slug', { params: { slug: Schema.String } }),
+  Goals: Route.make('/objectifs'),
   Projections: Route.make('/projections'),
   Analyses: Route.make('/analyses', {
     search: { days: withDefault(Schema.Literals(ANALYSIS_PERIODS), 90) },
   }),
   Body: Route.make('/body', { search: { days: withDefault(Schema.Literals(BODY_PERIODS), 30) } }),
+  Blood: Route.make('/bilans', { search: { day: Schema.optional(StatusDay) } }),
   Strength: Route.make('/renfo', {
     search: { variant: withDefault(Schema.Literals(['gym', 'maison']), 'gym') },
   }),
@@ -64,6 +68,7 @@ export const AppRoute = Route.union({
       q: Schema.optional(Schema.Trim.check(Schema.isBetweenLength(1, 80))),
     },
   }),
+  Food: Route.make('/repas', { search: { day: Schema.optional(StatusDay) } }),
   Nutrition: Route.make('/nutrition', {
     search: { days: withDefault(Schema.Literals(NUTRITION_SPANS), 90) },
   }),
@@ -93,13 +98,17 @@ export type AppRoute = typeof AppRoute.Type
 export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   Races: 'races',
   Race: 'races',
+  Goals: 'goals',
+  Memory: 'memory',
   // The nights' analysis, the sleep part's; its café section with the caffeine part too
   Analyses: 'sleep',
   Body: 'body',
+  Blood: 'blood',
   Strength: 'strength',
   StrengthSession: 'strength',
   StrengthExercises: 'strength',
   StrengthMoves: 'strength',
+  Food: 'nutrition',
   Nutrition: 'nutrition',
   Caffeine: 'caffeine',
 }
