@@ -35,9 +35,10 @@ const production = Effect.gen(function* () {
 })
 
 // A module's static imports of values: `import 'x'`, `import … from 'x'`, `export … from 'x'`
-// (never `import type`, which Node strips)
+// (never `import type`, which Node strips), each within its own statement: an `export type { A }`
+// never runs on into the next line's import
 const IMPORT =
-  /^import\s+'(?<effect>[^']+)'|^(?:import|export)\s+(?<type>type\s+)?[^;'"]*?\sfrom\s+'(?<from>[^']+)'/gmu
+  /^import\s+'(?<effect>[^']+)'|^(?:import|export)\s+(?<type>type\s+)?(?:(?!^(?:import|export)\b)[^;'"])*?\sfrom\s+'(?<from>[^']+)'/gmu
 
 const specifiers = (source: string) =>
   Arr.flatMap([...Str.matchAll(source, IMPORT)], (match) => {
@@ -47,6 +48,14 @@ const specifiers = (source: string) =>
     const specifier = match.groups?.effect ?? match.groups?.from
     return specifier === undefined ? [] : [specifier]
   })
+
+// What a module loads later, by `import('x')`: the browser does, the server never asks for it
+const LAZY = /\bimport\(\s*'(?<lazy>[^']+)'\s*\)/gu
+
+const lazySpecifiers = (source: string) =>
+  Arr.flatMap([...Str.matchAll(source, LAZY)], (match) =>
+    match.groups?.lazy === undefined ? [] : [match.groups.lazy]
+  )
 
 // `effect/ui/html` → effect, `@effect/platform-node/NodeServices` → @effect/platform-node
 const packageOf = (specifier: string) =>
@@ -58,9 +67,9 @@ const builtinOf = (specifier: string) =>
     ? `node:${Str.replace(/^node:/u, '')(specifier)}`
     : undefined
 
-// Every package (Node's own as node:…) and every file of the repo the entry loads at startup, each
-// with one module that imports it
-const loaded = Effect.fnUntraced(function* (entry: string) {
+// Every package (Node's own as node:…) and every file of the repo the entry loads at startup, and
+// later too when `lazy`, each with one module that imports it
+const loaded = Effect.fnUntraced(function* (entry: string, lazy = false) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const base = yield* root
@@ -76,7 +85,8 @@ const loaded = Effect.fnUntraced(function* (entry: string) {
       if (!Str.endsWith(file, '.ts')) {
         return
       }
-      for (const specifier of specifiers(yield* fs.readFileString(file))) {
+      const source = yield* fs.readFileString(file)
+      for (const specifier of [...specifiers(source), ...(lazy ? lazySpecifiers(source) : [])]) {
         if (Str.startsWith(specifier, '.')) {
           yield* walk(path.resolve(path.dirname(file), specifier), relative)
         } else if (Str.startsWith(specifier, '#src/')) {
@@ -110,7 +120,7 @@ layer(NodeServices.layer)('what the image runs', (test) => {
 
   test.effect('the browser’s entry reaches neither Node’s modules nor a server file', () =>
     Effect.gen(function* () {
-      const { files, packages } = yield* loaded('src/ui/client.ts')
+      const { files, packages } = yield* loaded('src/ui/client.ts', true)
       expect({
         node: Arr.filter([...packages], ([name]) => Str.startsWith(name, 'node:')),
         server: Arr.filter([...files], ([file]) => SERVER_FILES.has(file)),
@@ -129,6 +139,8 @@ layer(NodeServices.layer)('what the image runs', (test) => {
         "} from '@scope/name/deep'",
         "export * from './relative.ts'",
         "const lazy = () => import('browser-only')",
+        'export type { E }',
+        "import { f } from 'after-a-type'",
       ],
       '\n'
     )
@@ -137,7 +149,9 @@ layer(NodeServices.layer)('what the image runs', (test) => {
       'values',
       '@scope/name/deep',
       './relative.ts',
+      'after-a-type',
     ])
+    expect(lazySpecifiers(source)).toStrictEqual(['browser-only'])
     expect(packageOf('@scope/name/deep')).toBe('@scope/name')
     expect(packageOf('effect/ui/html')).toBe('effect')
     expect(Arr.map(['fs', 'node:fs', 'effect'], builtinOf)).toStrictEqual([

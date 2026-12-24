@@ -79,8 +79,9 @@ describe('Assistant', () => {
     'gives the program four variables, the question on its input, a home of its own',
     () =>
       Effect.gen(function* () {
+        // What it says on stderr is left out, even lines that would read as a failure
         const claude = withClaude(
-          () => ({ stdout: answered({ name: 'Skyr', kcal: 60 }) }),
+          () => ({ stdout: answered({ name: 'Skyr', kcal: 60 }), stderr: signedOut }),
           signedIn
         )
         expect(yield* claude.provide(askClaude(question))).toStrictEqual({ name: 'Skyr', kcal: 60 })
