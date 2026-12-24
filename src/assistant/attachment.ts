@@ -26,7 +26,9 @@ const refusalOf = (files: ReadonlyArray<Attachment>) => {
     return `${MAX_FILES} fichiers au plus.`
   }
   const bytes = Num.sumAll(Arr.map(files, (file) => file.bytes.length))
-  return bytes > MAX_BYTES ? '10 Mo au plus, tous les fichiers ensemble.' : undefined
+  return bytes > MAX_BYTES
+    ? `${MAX_BYTES / 1_000_000} Mo au plus, tous les fichiers ensemble.`
+    : undefined
 }
 
 export const FilesJson = Schema.NonEmptyArray(AttachmentJson).check(Schema.makeFilter(refusalOf))

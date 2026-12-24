@@ -84,9 +84,9 @@ check "the VPS doesn't own the data yet" vps_not_cut_over ||
 	die "the VPS is the writer since the cut-over: copy new files by hand (rsync --ignore-existing)"
 
 session_files
-# The Withings and Strava apps' id and secret
+# The Withings and Strava apps' id and secret, the Claude subscription's token
 envs=()
-for name in withings.env strava.env; do
+for name in withings.env strava.env claude.env; do
 	if [[ -f "${ROOT}/${name}" ]]; then envs+=("${ROOT}/${name}"); fi
 done
 for file in "${session[@]}" ${envs[@]+"${envs[@]}"}; do

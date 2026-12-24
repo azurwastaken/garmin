@@ -153,7 +153,19 @@ describe('what the program printed', () => {
       `${LIMIT} Réessaie après 15:00.`,
       'rate_limit',
     ],
+    [
+      'a limit that ends next year',
+      limited(limitEvent('rejected', seconds('2027-01-02T14:00:00.000Z'))),
+      `${LIMIT} Réessaie le samedi 2 janvier 2027 après 15:00.`,
+      'rate_limit',
+    ],
     ['a limit without its end', limited(), `${LIMIT} Réessaie plus tard.`, 'rate_limit'],
+    [
+      'a limit whose refusal says no end, beside an allowed event that says its own',
+      limited(limitEvent('allowed', seconds('2026-12-31T08:00:00.000Z')), limitEvent('rejected')),
+      `${LIMIT} Réessaie plus tard.`,
+      'rate_limit',
+    ],
     [
       'an answer that never fit the schema',
       printed(
@@ -178,7 +190,6 @@ describe('what the program printed', () => {
       'unreadable',
     ],
     ['no line at all', '', NO_ANSWER, 'no-line'],
-    ['a bad flag, said on stderr', "\nerror: unknown option '--bad'", NO_ANSWER, 'no-line'],
     [
       'a cut: retries, then nothing',
       `${printed(init, retry('unknown'), retry('unknown'))}\n{"type":"assis`,

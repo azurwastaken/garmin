@@ -153,19 +153,37 @@ describe('Assistant', () => {
     })
   )
 
+  // The real program spawner, over a PATH of its own
+  const onPath = (path: string) =>
+    over(
+      Assistant.layer.pipe(
+        Layer.provide(
+          ConfigProvider.layer(ConfigProvider.fromUnknown({ ...signedIn, PATH: path }))
+        ),
+        Layer.provideMerge(NodeServices.layer)
+      )
+    )
+
   test.effect('says when the program is not installed', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const empty = yield* fs.makeTempDirectoryScoped({ prefix: 'no-claude-' })
-      const layer = Assistant.layer.pipe(
-        Layer.provide(
-          ConfigProvider.layer(ConfigProvider.fromUnknown({ ...signedIn, PATH: empty }))
-        ),
-        Layer.provideMerge(NodeServices.layer)
-      )
-      expect(yield* over(layer)(Effect.flip(askClaude(question)))).toMatchObject({
+      expect(yield* onPath(empty)(Effect.flip(askClaude(question)))).toMatchObject({
         message: 'Claude Code n’est pas installé sur le serveur.',
         code: 'no-program',
+      })
+    }).pipe(Effect.scoped, over(NodeServices.layer))
+  )
+
+  test.effect('says when the program is there and cannot start', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped({ prefix: 'stuck-claude-' })
+      // A file nobody may run
+      yield* fs.writeFileString(`${folder}/claude`, '#!/bin/sh\n', { mode: 0o644 })
+      expect(yield* onPath(folder)(Effect.flip(askClaude(question)))).toMatchObject({
+        message: 'Claude n’a pas répondu. Réessaie dans un instant.',
+        code: 'PermissionDenied',
       })
     }).pipe(Effect.scoped, over(NodeServices.layer))
   )

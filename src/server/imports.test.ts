@@ -15,7 +15,9 @@ import type { PlatformError } from 'effect'
 
 // The image runs the sources with the production dependencies only, and the pages are rendered
 // by the server: what the server loads must not reach a package of the build (three.js, MapLibre:
-// those load in the browser, through a dynamic import the server never follows).
+// those load in the browser, through a dynamic import the server never follows). The browser
+// loads the pages and the parts' pure modules they share with the server: nothing of it may reach
+// Node's own modules or a file that holds the server's I/O.
 
 const root = Effect.map(Path.Path, (path) => path.resolve(import.meta.dirname, '..', '..'))
 
@@ -50,35 +52,46 @@ const specifiers = (source: string) =>
 const packageOf = (specifier: string) =>
   Arr.join(Str.split(specifier, '/').slice(0, Str.startsWith(specifier, '@') ? 2 : 1), '/')
 
-// Every package the entry loads at startup, with one module that imports it
+// `fs` → node:fs, as Node resolves a builtin without its prefix
+const builtinOf = (specifier: string) =>
+  Str.startsWith(specifier, 'node:') || builtinModules.includes(specifier)
+    ? `node:${Str.replace(/^node:/u, '')(specifier)}`
+    : undefined
+
+// Every package (Node's own as node:…) and every file of the repo the entry loads at startup, each
+// with one module that imports it
 const loaded = Effect.fnUntraced(function* (entry: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const base = yield* root
-  const seen = new Set<string>()
+  const files = new Map<string, string>()
   const packages = new Map<string, string>()
-  const walk = (file: string): Effect.Effect<void, PlatformError.PlatformError> =>
+  const walk = (file: string, from: string): Effect.Effect<void, PlatformError.PlatformError> =>
     Effect.gen(function* () {
-      if (seen.has(file)) {
+      const relative = path.relative(base, file)
+      if (files.has(relative)) {
         return
       }
-      seen.add(file)
+      files.set(relative, from)
       if (!Str.endsWith(file, '.ts')) {
         return
       }
       for (const specifier of specifiers(yield* fs.readFileString(file))) {
         if (Str.startsWith(specifier, '.')) {
-          yield* walk(path.resolve(path.dirname(file), specifier))
+          yield* walk(path.resolve(path.dirname(file), specifier), relative)
         } else if (Str.startsWith(specifier, '#src/')) {
-          yield* walk(path.join(base, 'src', Str.slice(specifier, 5)))
-        } else if (!Str.startsWith(specifier, 'node:') && !builtinModules.includes(specifier)) {
-          packages.set(packageOf(specifier), path.relative(base, file))
+          yield* walk(path.join(base, 'src', Str.slice(specifier, 5)), relative)
+        } else {
+          packages.set(builtinOf(specifier) ?? packageOf(specifier), relative)
         }
       }
     })
-  yield* walk(path.join(base, entry))
-  return packages
+  yield* walk(path.join(base, entry), entry)
+  return { files, packages }
 })
+
+// The files whose I/O is the server's
+const SERVER_FILES = new Set(['src/db.ts', 'src/files.ts', 'src/json-files.ts'])
 
 layer(NodeServices.layer)('what the image runs', (test) => {
   test.effect.each(['src/server/main.ts', 'src/garmin/cli.ts', 'src/ingest.ts', 'src/export.ts'])(
@@ -86,9 +99,23 @@ layer(NodeServices.layer)('what the image runs', (test) => {
     (entry) =>
       Effect.gen(function* () {
         const allowed = yield* production
-        const outside = Arr.filter([...(yield* loaded(entry))], ([name]) => !allowed.has(name))
+        const { packages } = yield* loaded(entry)
+        const outside = Arr.filter(
+          [...packages],
+          ([name]) => !allowed.has(name) && !Str.startsWith(name, 'node:')
+        )
         expect(outside).toStrictEqual([])
       })
+  )
+
+  test.effect('the browser’s entry reaches neither Node’s modules nor a server file', () =>
+    Effect.gen(function* () {
+      const { files, packages } = yield* loaded('src/ui/client.ts')
+      expect({
+        node: Arr.filter([...packages], ([name]) => Str.startsWith(name, 'node:')),
+        server: Arr.filter([...files], ([file]) => SERVER_FILES.has(file)),
+      }).toStrictEqual({ node: [], server: [] })
+    })
   )
 
   test('reads imports as Node does', () => {
@@ -113,5 +140,10 @@ layer(NodeServices.layer)('what the image runs', (test) => {
     ])
     expect(packageOf('@scope/name/deep')).toBe('@scope/name')
     expect(packageOf('effect/ui/html')).toBe('effect')
+    expect(Arr.map(['fs', 'node:fs', 'effect'], builtinOf)).toStrictEqual([
+      'node:fs',
+      'node:fs',
+      undefined,
+    ])
   })
 })
