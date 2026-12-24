@@ -518,7 +518,9 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 - **The Claude subscription's token** (`CLAUDE_CODE_OAUTH_TOKEN`) comes from the environment, like the
   apps' secrets, and goes to Claude Code alone: the app writes it nowhere. The program gets nothing
   else of the app's environment, no tool, and an empty home made for the run. What you send it goes
-  through its input, never its arguments, and is not logged.
+  through its input, never its arguments, and is not logged; a file it names (`@/path`) stays text,
+  never opened (`CLAUDE_CODE_DISABLE_ATTACHMENTS`). Two run at once at most, the other questions wait
+  their turn.
 - **One password** guards the app.
   - It is chosen on `/setup` (any length) and changed on `/password`.
   - Only its scrypt hash is kept (`PASSWORD_PATH`).

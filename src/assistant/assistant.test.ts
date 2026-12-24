@@ -2,6 +2,7 @@ import * as NodeServices from '@effect/platform-node/NodeServices'
 import { describe, expect, it as test } from '@effect/vitest'
 import {
   ConfigProvider,
+  Deferred,
   Effect,
   Fiber,
   FileSystem,
@@ -76,7 +77,7 @@ describe('Assistant', () => {
   )
 
   test.effect(
-    'gives the program four variables, the question on its input, a home of its own',
+    'gives the program five variables, the question on its input, a home of its own',
     () =>
       Effect.gen(function* () {
         // What it says on stderr is left out, even lines that would read as a failure
@@ -100,6 +101,7 @@ describe('Assistant', () => {
           HOME: run?.cwd,
           CLAUDE_CODE_OAUTH_TOKEN: 'made-up-token',
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+          CLAUDE_CODE_DISABLE_ATTACHMENTS: '1',
         })
         expect(Redacted.isRedacted(run?.env['CLAUDE_CODE_OAUTH_TOKEN'])).toBe(true)
         const args = Arr.join(run?.args ?? [], ' ')
@@ -153,6 +155,78 @@ describe('Assistant', () => {
       expect(yield* claude.provide(exists(claude.runs[0]?.cwd))).toBe(false)
     })
   )
+
+  // Until the fake has started `count` programs; their homes are made on the real disk first
+  const started = (runs: ReadonlyArray<Run>, count: number) =>
+    Effect.gen(function* () {
+      while (runs.length < count) {
+        yield* TestClock.withLive(Effect.sleep('5 millis'))
+      }
+    })
+
+  const asking = (text: string) => ({ ...question, text })
+
+  test.effect.each(['ends', 'fails', 'is interrupted'] as const)(
+    'runs two programs at once: a third question waits until one of them %s',
+    (how) => {
+      const first = Deferred.makeUnsafe<null>()
+      // The first answers or fails when told, the second never ends, the third answers at once
+      const claude = withClaude(({ input }) => {
+        if (Str.includes('premier')(input)) {
+          const stdout = how === 'fails' ? signedOut : answered({ name: 'Pomme', kcal: 52 })
+          return { stdout, after: Deferred.await(first) }
+        }
+        return Str.includes('deuxième')(input)
+          ? 'hangs'
+          : { stdout: answered({ name: 'Skyr', kcal: 60 }) }
+      }, signedIn)
+      // One assistant for the three
+      return claude.provide(
+        Effect.gen(function* () {
+          const one = yield* Effect.forkChild(Effect.exit(askClaude(asking('premier'))))
+          const two = yield* Effect.forkChild(askClaude(asking('deuxième')))
+          yield* started(claude.runs, 2)
+          const three = yield* Effect.forkChild(askClaude(asking('troisième')))
+          yield* TestClock.withLive(Effect.sleep('50 millis'))
+          expect(claude.runs).toHaveLength(2)
+          expect(three.pollUnsafe()).toBeUndefined()
+
+          yield* how === 'is interrupted' ? Fiber.interrupt(one) : Deferred.succeed(first, null)
+          expect(yield* Fiber.join(three)).toStrictEqual({ name: 'Skyr', kcal: 60 })
+          expect(claude.runs).toHaveLength(3)
+          yield* Fiber.interrupt(two)
+        })
+      )
+    }
+  )
+
+  test.effect('waits its turn outside the two minutes', () => {
+    const claude = withClaude(() => 'hangs', signedIn)
+    return claude.provide(
+      Effect.gen(function* () {
+        const asked = yield* Effect.forEach(['un', 'deux', 'trois'], (text) =>
+          Effect.forkChild(Effect.flip(askClaude(asking(text))))
+        )
+        yield* started(claude.runs, 2)
+        yield* TestClock.adjust('2 minutes')
+        // The first two stopped, the third starts now, with its own two minutes
+        yield* started(claude.runs, 3)
+        yield* TestClock.adjust('119 seconds')
+        expect(asked[2]?.pollUnsafe()).toBeUndefined()
+        yield* TestClock.adjust('1 second')
+        expect(yield* Fiber.joinAll(asked)).toMatchObject([
+          { code: 'timeout' },
+          { code: 'timeout' },
+          { code: 'timeout' },
+        ])
+        expect(claude.logged).toMatchObject([
+          ['claude: no answer', { seconds: 120 }],
+          ['claude: no answer', { seconds: 120 }],
+          ['claude: no answer', { seconds: 120 }],
+        ])
+      })
+    )
+  })
 
   // The real program spawner, over a PATH of its own
   const onPath = (path: string) =>

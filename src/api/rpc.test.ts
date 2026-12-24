@@ -8,6 +8,7 @@ import { fakeGarmin, json } from '../../test/garmin.ts'
 import { over } from '../../test/over.ts'
 import { Services } from '../app.ts'
 import { InstantSchema } from '../caffeine/intake.ts'
+import type { Feature } from '../features.ts'
 import { SlugSchema } from '../races/slug.ts'
 import { Settings } from '../settings.ts'
 
@@ -83,6 +84,10 @@ type EitherClient = Effect.Effect<
 >
 const run = <A, E, R>(client: EitherClient, use: (client: Client) => Effect.Effect<A, E, R>) =>
   Effect.scoped(Effect.flatMap(client, use))
+
+// Only these optional parts on
+const parts = (client: EitherClient, features: ReadonlyArray<Feature>) =>
+  run(client, (api) => api.SaveSettings({ theme: 'classic', features }))
 
 // The real clock: what is logged is logged now, and shown today
 layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })((test) => {
@@ -170,6 +175,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             nutrients: { kcal: 63, carb_g: 4, protein_g: 10, fat_g: null },
             quantity: { amount: 150, per: 100, unit: 'g' as const },
           }
+          yield* parts(client, ['nutrition'])
           const logged = yield* run(client, (api) => api.LogFood({ meal: 'lunch', foods: [skyr] }))
           expect(logged.foods).toMatchObject([
             { meal: 'lunch', amount: 150, nutrients: { kcal: 94.5, protein_g: 15, fat_g: null } },
@@ -203,6 +209,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           expect(unread.message).toMatch(
             /^Pour lire ici, Health a besoin de ton abonnement Claude/u
           )
+          yield* parts(client, [])
         })
     )
 
@@ -222,6 +229,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
               high: 400,
             },
           ]
+          yield* parts(client, ['blood'])
           expect(yield* run(client, (api) => api.SaveBlood({ day, markers }))).toMatchObject({
             day,
             reading: null,
@@ -261,6 +269,47 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           expect((yield* run(client, (api) => api.Blood({}))).test).toBeNull()
           const gone = yield* run(client, (api) => Effect.flip(api.DeleteBlood({ day })))
           expect(gone).toMatchObject({ _tag: 'Refused', message: 'Pas de bilan ce jour-là.' })
+          yield* parts(client, [])
+        })
+    )
+
+    test.effect(
+      'refuses the writes and the questions to Claude of a part turned off, before anything',
+      () =>
+        Effect.gen(function* () {
+          const day = '2026-05-03'
+          const id = yield* decodeInstant('2026-05-03T08:00:00.000Z')
+          const banana = {
+            name: 'Banane',
+            nutrients: { kcal: 89, carb_g: 23, protein_g: 1, fat_g: 0 },
+            quantity: { amount: 120, per: 100, unit: 'g' as const },
+          }
+          const refused = yield* run(client, (api) =>
+            Effect.all([
+              Effect.flip(api.ReadFood({ text: 'une banane', photo: null })),
+              Effect.flip(api.LogFood({ meal: 'lunch', foods: [banana] })),
+              Effect.flip(
+                api.ReadBlood({
+                  files: [{ media_type: 'application/pdf', bytes: new Uint8Array([37, 80]) }],
+                })
+              ),
+              Effect.flip(api.ExplainBlood({ day })),
+              Effect.flip(api.DeleteBlood({ day })),
+              Effect.flip(api.ProposePlans({ id })),
+              Effect.flip(api.TickAction({ id, action: id, day, done: true })),
+              Effect.flip(api.Remember({ text: 'appeler le kiné demain' })),
+            ])
+          )
+          expect(Arr.map(refused, (refusal) => refusal.message)).toStrictEqual([
+            'La partie Nutrition est éteinte. Rallume-la dans les Réglages.',
+            'La partie Nutrition est éteinte. Rallume-la dans les Réglages.',
+            'La partie Prises de sang est éteinte. Rallume-la dans les Réglages.',
+            'La partie Prises de sang est éteinte. Rallume-la dans les Réglages.',
+            'La partie Prises de sang est éteinte. Rallume-la dans les Réglages.',
+            'La partie Objectifs est éteinte. Rallume-la dans les Réglages.',
+            'La partie Objectifs est éteinte. Rallume-la dans les Réglages.',
+            'La partie Mémoire est éteinte. Rallume-la dans les Réglages.',
+          ])
         })
     )
 

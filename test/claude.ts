@@ -198,11 +198,18 @@ export interface Run {
   readonly homeThere: boolean
 }
 
-// What it prints: stdout and stderr, or `hangs` (it never ends)
-export type Printed = { readonly stdout: string; readonly stderr?: string } | 'hangs'
+// What it prints: stdout and stderr, once `after` is done when given, or `hangs` (it never ends)
+export type Printed =
+  | { readonly stdout: string; readonly stderr?: string; readonly after?: Effect.Effect<void> }
+  | 'hangs'
 
 const handleOf = (output: Printed) => {
-  const stdout = output === 'hangs' ? Stream.never : Stream.encodeText(Stream.make(output.stdout))
+  const stdout =
+    output === 'hangs'
+      ? Stream.never
+      : Stream.unwrap(
+          Effect.as(output.after ?? Effect.void, Stream.encodeText(Stream.make(output.stdout)))
+        )
   const stderr =
     output === 'hangs' ? Stream.never : Stream.encodeText(Stream.make(output.stderr ?? ''))
   return ChildProcessSpawner.makeHandle({

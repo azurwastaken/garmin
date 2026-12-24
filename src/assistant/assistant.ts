@@ -8,6 +8,7 @@ import {
   Option,
   Redacted,
   Result,
+  Semaphore,
   Stream,
   String as Str,
 } from 'effect'
@@ -23,6 +24,9 @@ import type { Question } from './claude-code.ts'
 
 // Past it the program is killed
 const TIMEOUT = '2 minutes'
+// Programs running at once, for the whole app (each holds a few hundred MB); the others wait their
+// turn, outside their two minutes
+const AT_ONCE = 2
 
 const TOO_LONG = 'Claude a mis plus de deux minutes. Réessaie.'
 const NO_PROGRAM = 'Claude Code n’est pas installé sur le serveur.'
@@ -52,9 +56,11 @@ export class Assistant extends Context.Service<Assistant, Option.Option<Asking>>
         Config.withDefault('/usr/local/bin:/usr/bin:/bin')
       )
 
+      const turns = yield* Semaphore.make(AT_ONCE)
+
       return Option.map(token, (secret): Asking => {
         // In a home made for the question and removed after it, whatever the outcome; nothing of
-        // the app's environment but these four (an ANTHROPIC_API_KEY would win over the token)
+        // the app's environment but these five (an ANTHROPIC_API_KEY would win over the token)
         const run = <A>(question: Question<A>) =>
           Effect.scoped(
             Effect.gen(function* () {
@@ -69,6 +75,8 @@ export class Assistant extends Context.Service<Assistant, Option.Option<Asking>>
                     CLAUDE_CODE_OAUTH_TOKEN: secret,
                     // No telemetry, no error report, no update
                     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+                    // The question's `@/path` stays text: the program would send that file along
+                    CLAUDE_CODE_DISABLE_ATTACHMENTS: '1',
                   },
                   extendEnv: false,
                   killSignal: 'SIGKILL',
@@ -102,7 +110,7 @@ export class Assistant extends Context.Service<Assistant, Option.Option<Asking>>
             )
           )
 
-        // One line in the log a question, nothing of the question in it
+        // Once its turn comes (AT_ONCE), one line in the log a question, nothing of the question in it
         const ask = Effect.fn('Assistant.ask')(function* <A>(question: Question<A>) {
           const start = yield* Clock.currentTimeMillis
           const { answer, tokens } = yield* answered(question)
@@ -113,7 +121,7 @@ export class Assistant extends Context.Service<Assistant, Option.Option<Asking>>
               Effect.logWarning('claude: no answer', { seconds, tokens, code }),
           })
           return yield* Effect.fromResult(answer)
-        })
+        }, turns.withPermits(1))
 
         return { ask }
       })
