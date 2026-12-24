@@ -2705,6 +2705,7 @@ button.tick:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 16px;
+  max-width: 720px;
   margin: 16px 0 14px;
 }
 .goal > :is(.status, .note) {
@@ -2738,7 +2739,7 @@ button.tick:focus-visible {
 .goal-week button {
   cursor: pointer;
 }
-.goal-week button:hover:not(:disabled) {
+.goal-week button:hover:not(:disabled, .kept) {
   background: var(--wash);
 }
 .goal-week button:focus-visible {
@@ -2750,7 +2751,7 @@ button.tick:focus-visible {
   color: var(--ink);
   box-shadow: inset 0 0 0 2px var(--ink);
 }
-.goal-week :is(.kept, .kept:hover) {
+.goal-week .kept {
   color: var(--accent-ink);
   background: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
@@ -2810,8 +2811,8 @@ button.tick:focus-visible {
   justify-self: stretch;
 }
 .goal-plan {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
@@ -2825,6 +2826,9 @@ button.tick:focus-visible {
 }
 .goal-plan :is(p, ul) {
   margin: 0;
+}
+.goal-plan > button {
+  margin-top: auto;
 }
 .goal-plan li + li {
   margin-top: 6px;
@@ -3160,7 +3164,8 @@ button.tick:focus-visible {
     padding: 12px 0;
   }
   .race-ahead {
-    grid-template-columns: 5.2rem minmax(0, 1fr);
+    /* On the day itself, « aujourd'hui » takes its own width */
+    grid-template-columns: minmax(5.2rem, max-content) minmax(0, 1fr);
     gap: 2px 12px;
     align-items: baseline;
   }
