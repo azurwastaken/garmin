@@ -3,7 +3,7 @@ import { AsyncResult } from 'effect/reactivity'
 import { Component, Head, Router, UiSchema } from 'effect/ui'
 import { Html, HtmlHead } from 'effect/ui/html'
 
-import { DEFAULT_THEME } from '../features.ts'
+import { DEFAULT_THEME, PAGE_COLOR } from '../features.ts'
 import type { Feature } from '../features.ts'
 
 import { placeOf, SETTINGS, tabsOf } from './nav.ts'
@@ -118,14 +118,20 @@ const AppNoDeps = Html.component({
     const theme = AsyncResult.isSuccess(queries.settings)
       ? queries.settings.value.theme
       : DEFAULT_THEME
+    const color = PAGE_COLOR[theme]
     return [
       Head.titleTemplate((title) => `${title} · Health`),
       HtmlHead.lang('fr'),
       HtmlHead.htmlData('data-theme', theme),
       HtmlHead.link({ rel: 'stylesheet', href: `/themes/${theme}.css` }),
-      // No theme-color: two of the themes have two pages, light and dark, and a head's meta
-      // carries no `media`. Without the tag a browser takes the page's own background, right in
-      // each theme, the always dark one included.
+      // A theme with two pages, light and dark, names no theme-color: a head's meta carries no
+      // `media`, and without the tag a browser takes the page's own background. One with a single
+      // page names it, else an installed app's bar keeps the manifest's light colour over it.
+      HtmlHead.meta({
+        name: 'apple-mobile-web-app-status-bar-style',
+        content: color === undefined ? 'default' : 'black',
+      }),
+      ...(color === undefined ? [] : [HtmlHead.meta({ name: 'theme-color', content: color })]),
     ]
   },
   view: (h, { route }) => {

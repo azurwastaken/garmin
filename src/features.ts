@@ -12,6 +12,9 @@ export const THEMES = ['classic', 'paper', 'hologram'] as const
 export const Theme = Schema.Literals(THEMES)
 export type Theme = typeof Theme.Type
 export const DEFAULT_THEME: Theme = 'classic'
+// The page's colour of a theme that has only one, its sheet's --page: a phone's status bar takes it.
+// The two that follow the system have two pages, and a head's meta carries no `media`.
+export const PAGE_COLOR: Partial<Record<Theme, string>> = { hologram: '#05080a' }
 
 // The optional parts, each with its pages and its MCP tools (see api/public.ts's `feature`):
 // - today: the home page opens on the day (the night's verdict, the planned session, energy)
