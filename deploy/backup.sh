@@ -2,7 +2,7 @@
 # Health's backup, on the VPS (root's cron at 03:30, and deploy.sh before each deploy): a consistent
 # snapshot of each SQLite database, taken by the running app's container, with data/ (without the
 # map tiles and the exercises' animations, downloaded again when needed), session/, .env,
-# withings.env and strava.env, in
+# withings.env, strava.env and claude.env (never Claude Code itself, fetched again by deploy.sh), in
 # backups/jarvis-<date>.tar.gz (0600). Keeps KEEP_DAYS days (14).
 #   backup.sh [--dry-run] [dir]
 # Restore: see README.md here.
@@ -74,6 +74,7 @@ snapshot /session/auth.db "${tmp}/session/auth.db"
 extras=()
 if [[ -f withings.env ]]; then extras+=(withings.env); fi
 if [[ -f strava.env ]]; then extras+=(strava.env); fi
+if [[ -f claude.env ]]; then extras+=(claude.env); fi
 # The live databases come from their snapshots, appended at the same paths
 run tar -cf "${tmp}/backup.tar" \
 	--exclude data/terrain --exclude data/ortho --exclude data/demos \

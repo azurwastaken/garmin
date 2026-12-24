@@ -19,7 +19,7 @@ done
 
 chown -R 1000:1000 data session
 chmod -R u=rwX,go= data session
-for name in withings.env strava.env; do
+for name in withings.env strava.env claude.env; do
 	if [[ -f "${name}" ]]; then
 		chown root:root "${name}"
 		chmod 600 "${name}"
