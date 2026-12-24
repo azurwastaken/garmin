@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer, Option, Result } from 'effect'
+import { Array as Arr, Effect, Layer, Option, Result, String as Str } from 'effect'
 import { RpcClientError } from 'effect/rpc'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
@@ -307,8 +307,23 @@ describe('MemoryPage', () => {
       assert.deepStrictEqual(tracker.called, [
         ['ChangeThing', { id: DENTIST.id, text: '', due: { day: '2026-12-29', clock: '14:00' } }],
       ])
-      // The box takes no more than its call does
+    }).pipe(over(layer))
+  })
+
+  test.effect('takes no more than its call does, and keeps what it refuses', () => {
+    const { layer, tracker } = page()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MemoryPage, {})
       yield* play.expect(box).toHaveAttribute('maxlength', '120000')
+      // maxlength stops the keyboard only
+      const pasted = Str.repeat(120_001)('a')
+      yield* play.type(box, pasted)
+      yield* play.click(keep)
+      yield* play
+        .expect(alert)
+        .toHaveText('120 000 caractères au plus à la fois : rien n’est gardé.')
+      yield* play.expect(box).toHaveValue(pasted)
+      assert.deepStrictEqual(tracker.called, [])
     }).pipe(over(layer))
   })
 

@@ -19,6 +19,7 @@ export const MAX_TEXT = 2000
 const MAX_LINES = 50
 // What the box takes at once, 50 lines of 2,000 characters and room for what is cut
 export const BOX_LENGTH = 120_000
+export const BOX_TOO_LONG = `${fmt(BOX_LENGTH)} caractères au plus à la fois : rien n’est gardé.`
 
 export const ThingJson = Schema.Struct({
   id: InstantSchema,

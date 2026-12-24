@@ -3,7 +3,7 @@ import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { parisWall } from '../../days.ts'
-import { BOX_LENGTH, ThingJson } from '../../memory/thing.ts'
+import { BOX_LENGTH, BOX_TOO_LONG, ThingJson } from '../../memory/thing.ts'
 import { failureOf } from '../rpc.ts'
 
 import { ForgetThings, REFETCH_BUDGET, Remember } from './commands.ts'
@@ -43,17 +43,22 @@ const MemoryBoxNoDeps = Html.component({
     UpdatedText: ($, { text }) => $.evolve({ text }),
     SubmittedBox: ($) => {
       const sent = $.model.text
-      return $.model.pending
-        ? $.model
-        : $.evolve({ pending: true, error: null }).run(
-            Remember.make({ text: sent }).pipe(
-              Command.match({
-                onSuccess: (kept) => MemoryBoxMessage.SucceededRemember({ sent, kept }),
-                onFailure: (error) => MemoryBoxMessage.FailedWrite({ reason: failureOf(error) }),
-              }),
-              Command.afterRefetch(REFETCH_BUDGET)
-            )
-          )
+      if ($.model.pending) {
+        return $.model
+      }
+      // maxlength stops typing, not a paste by a script: the call would refuse it as a defect
+      if (sent.length > BOX_LENGTH) {
+        return $.evolve({ error: BOX_TOO_LONG })
+      }
+      return $.evolve({ pending: true, error: null }).run(
+        Remember.make({ text: sent }).pipe(
+          Command.match({
+            onSuccess: (kept) => MemoryBoxMessage.SucceededRemember({ sent, kept }),
+            onFailure: (error) => MemoryBoxMessage.FailedWrite({ reason: failureOf(error) }),
+          }),
+          Command.afterRefetch(REFETCH_BUDGET)
+        )
+      )
     },
     // The box empties only of what it sent
     SucceededRemember: ($, { sent, kept }) =>
