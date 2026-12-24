@@ -1,0 +1,182 @@
+import { expect, layer } from '@effect/vitest'
+import {
+  Array as Arr,
+  ConfigProvider,
+  Effect,
+  Exit,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  String as Str,
+} from 'effect'
+import { TestClock } from 'effect/testing'
+
+import { answered, fakeClaude } from '../../test/claude.ts'
+import { dataDir, put, testLayer } from '../../test/fixtures.ts'
+import { Assistant } from '../assistant/assistant.ts'
+import { Database } from '../db.ts'
+import { Statuses } from '../morning/statuses.ts'
+import { Settings } from '../settings.ts'
+
+import type { Plan } from './goal.ts'
+import { Goals } from './goals.ts'
+
+// The goals' store over a temporary data/, SQLite, the status periods and a fake `claude`
+
+// 11:00 in Paris
+const AT = Date.parse('2026-12-24T10:00:00.000Z')
+
+const planNamed = (name: string): Plan => ({
+  name,
+  why: 'Parce que.',
+  actions: [{ text: 'Lire deux pages', cue: 'au lit', per_week: 7, check: null }],
+})
+const PLANS = [planNamed('Le livre sur l’oreiller'), planNamed('Le matin'), planNamed('À deux')]
+
+const claude = fakeClaude(() => ({ stdout: answered({ plans: PLANS }) }))
+
+const goalsOver = <E>(assistant: Layer.Layer<Assistant, E, FileSystem.FileSystem>) =>
+  testLayer(
+    Goals.layer.pipe(
+      Layer.provideMerge(Statuses.layer),
+      Layer.provideMerge(Settings.layer),
+      Layer.provideMerge(assistant),
+      Layer.provideMerge(Database.layer)
+    )
+  )
+
+const signedIn = Assistant.layer.pipe(
+  Layer.provide(claude.layer),
+  Layer.provide(
+    ConfigProvider.layer(
+      ConfigProvider.fromUnknown({ CLAUDE_CODE_OAUTH_TOKEN: 'made-up-token', PATH: '/usr/bin' })
+    )
+  )
+)
+
+const newGoal = Effect.gen(function* () {
+  yield* TestClock.setTime(AT)
+  return yield* (yield* Goals).create({
+    title: 'Lire vingt livres',
+    why: 'je dors mieux sans écran',
+    by: null,
+    measure: { label: 'Livres finis', unit: 'livres', start: 0, target: 20 },
+  })
+})
+
+layer(goalsOver(signedIn))('Goals', (test) => {
+  test.effect('follows a method from the ticks, the watch and the status periods', () =>
+    Effect.gen(function* () {
+      const service = yield* Goals
+      const goal = yield* newGoal
+      const started = yield* service.start(goal.id, {
+        name: 'Lire et marcher',
+        why: null,
+        actions: [
+          { text: 'Lire dix pages', cue: 'après le café', per_week: 7, check: null },
+          {
+            text: 'Marcher',
+            cue: 'après le déjeuner',
+            per_week: 7,
+            check: { metric: 'steps', at_least: 8000 },
+          },
+        ],
+      })
+      const [reading, walking] = Arr.map(started.method?.actions ?? [], (action) => action.id)
+      // Four days later: ticked the 25th, ill the 26th, a walk the 27th; the 28th is today
+      yield* TestClock.setTime(Date.parse('2026-12-28T10:00:00.000Z'))
+      yield* service.tick(goal.id, { action: reading ?? goal.id, day: '2026-12-25', done: true })
+      yield* Statuses.use((statuses) =>
+        statuses.set({ from: '2026-12-26', to: '2026-12-26', kind: 'ill', note: 'fièvre' })
+      )
+      const { sql } = yield* Database
+      yield* sql`INSERT INTO daily (day, steps) VALUES ('2026-12-25', 0), ('2026-12-27', 9000)`
+      yield* service.note(goal.id, { day: '2026-12-27', value: 1 })
+      const [view] = yield* service.views
+      const states = Arr.map(view?.followed?.adherence.actions ?? [], (action) =>
+        Arr.map(Arr.takeRight(action.days, 5), (day) => day.state)
+      )
+      // The first day and today open; the watch not worn the 25th; ill the 26th
+      expect(states).toStrictEqual([
+        ['open', 'kept', 'unknown', 'missed', 'open'],
+        ['open', 'unknown', 'unknown', 'kept', 'open'],
+      ])
+      expect(view?.followed?.verdict).toStrictEqual({ kind: 'early' })
+      expect(view?.measure?.progress).toStrictEqual({ now: 1, share: 0.05, moved: true })
+      // An action read from the data is never ticked
+      const refused = yield* Effect.exit(
+        service.tick(goal.id, { action: walking ?? goal.id, day: '2026-12-27', done: true })
+      )
+      expect(Exit.isFailure(refused)).toBe(true)
+    })
+  )
+
+  test.effect('refuses a change to a closed goal in French, and saves nothing', () =>
+    Effect.gen(function* () {
+      const service = yield* Goals
+      const goal = yield* newGoal
+      yield* service.setState(goal.id, 'reached')
+      const exit = yield* Effect.exit(service.note(goal.id, { day: '2026-12-24', value: 3 }))
+      expect(exit).toStrictEqual(
+        Exit.fail(
+          expect.objectContaining({
+            _tag: 'ChangeRefused',
+            message: 'Cet objectif est terminé. Rouvre-le d’abord.',
+          })
+        )
+      )
+      const saved = Arr.findFirst(yield* service.views, (one) => one.id === goal.id)
+      expect(Option.map(saved, (one) => one.measure?.values)).toStrictEqual(Option.some([]))
+    })
+  )
+
+  test.effect('asks Claude for three plans with what failed, and saves none of them', () =>
+    Effect.gen(function* () {
+      const service = yield* Goals
+      const goal = yield* newGoal
+      yield* service.start(goal.id, planNamed('Un chapitre chaque soir'))
+      yield* TestClock.setTime(Date.parse('2027-01-10T10:00:00.000Z'))
+      yield* service.start(goal.id, planNamed('Dix pages'))
+      const before = yield* service.views
+      const plans = yield* service.propose(goal.id)
+      expect(plans).toStrictEqual(PLANS)
+      expect(yield* service.views).toStrictEqual(before)
+      const run = Arr.last(claude.runs)
+      expect(run._tag === 'Some' && Str.includes(run.value.input, 'Un chapitre chaque soir')).toBe(
+        true
+      )
+      // The parts on say which metrics Claude may use: none of the meals while nutrition is off
+      const schema = run._tag === 'Some' ? Arr.join(run.value.args, ' ') : ''
+      expect(schema).toContain('bedtime')
+      expect(schema).not.toContain('protein_g')
+    })
+  )
+})
+
+layer(goalsOver(Assistant.layer.pipe(Layer.provide(claude.layer))))(
+  'Goals without Claude',
+  (test) => {
+    test.effect('says how to do without the subscription', () =>
+      Effect.gen(function* () {
+        const goal = yield* newGoal
+        const exit = yield* Effect.exit((yield* Goals).propose(goal.id))
+        expect(exit).toStrictEqual(
+          Exit.fail(expect.objectContaining({ _tag: 'AssistantError', code: 'off' }))
+        )
+      })
+    )
+
+    // Last: the file it breaks stays broken
+    test.effect('never writes over a file that does not read', () =>
+      Effect.gen(function* () {
+        yield* put('goals.json', '{ not json')
+        const exit = yield* Effect.exit(newGoal)
+        expect(Exit.isFailure(exit) && Str.includes(String(exit.cause), 'Unreadable')).toBe(true)
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        expect(yield* fs.readFileString(path.join(yield* dataDir, 'goals.json'))).toBe('{ not json')
+      })
+    )
+  }
+)

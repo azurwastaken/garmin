@@ -10,6 +10,7 @@ import { GarminLogin } from './garmin/login.ts'
 import { GarminSession } from './garmin/session.ts'
 import { GarminSync } from './garmin/sync.ts'
 import { GarminWorkouts } from './garmin/workouts.ts'
+import { Goals } from './goals/goals.ts'
 import { Ingest, Storage } from './ingest.ts'
 import { Journal } from './journal/log.ts'
 import { Platform } from './main.ts'
@@ -76,7 +77,8 @@ export const Yazio = YazioSync.layer.pipe(
 
 // All the server runs: Garmin, Withings, Strava, Yazio, the MCP's and the web pages' queries, the
 // journal, the caffeine tracker, the meal log, the races (their files, the elevation tiles, and the
-// map areas downloaded from IGN), the nutrition plan and the weight trend, the strength programme,
+// map areas downloaded from IGN), the life goals (their metrics follow the parts on, Claude
+// proposes their plans), the nutrition plan and the weight trend, the strength programme,
 // its sessions and logbook, the status periods, the anatomy model of the body map, the password and the MCP's OAuth
 // server, and Claude, asked through Claude Code on the owner's subscription (off without its
 // token). A layer is built once however many parts use it: Storage is one SQLite connection, the
@@ -88,6 +90,7 @@ export const Services = Layer.mergeAll(
   Caffeine.layer,
   Meals.layer,
   Races.layer.pipe(Layer.provideMerge(Areas.layer), Layer.provideMerge(Terrain.layer)),
+  Goals.layer.pipe(Layer.provide(Layer.mergeAll(Settings.layer, Assistant.layer))),
   Auth.layer,
   OAuth.layer,
   Assistant.layer,
