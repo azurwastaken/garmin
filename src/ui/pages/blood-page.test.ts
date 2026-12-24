@@ -13,6 +13,7 @@ import type { BloodContext, BloodMarker, BloodTest, Reading } from '../../blood/
 import type { MarkerKey } from '../../blood/markers.ts'
 import type { ReportAnswer } from '../../blood/reading.ts'
 import { instantOf } from '../../caffeine/intake.ts'
+import { readOnce } from '../goals/testing.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
@@ -73,6 +74,16 @@ const READING: Omit<Reading, 'at'> = {
   questions: ['Faut-il refaire le potassium ?'],
 }
 
+// What the server reads for a day: the tests by the app's rules
+const viewOf = (tests: ReadonlyArray<BloodTest>, day: string | null): BloodView => {
+  const test = shownTest(tests, day)
+  return {
+    today: TODAY,
+    assistant: true,
+    test: test === null ? null : testView(test, tests, CONTEXT, TODAY),
+  }
+}
+
 type Calls = Parameters<typeof apiOf>[0]
 type Saved = Parameters<NonNullable<Calls['SaveBlood']>>[0]
 
@@ -111,16 +122,7 @@ const serverOf = (
   const late = <A, E>(name: (typeof slow)[number], effect: Effect.Effect<A, E>) =>
     slow.includes(name) ? Effect.delay(effect, '2 seconds') : effect
   const layer = apiOf({
-    Blood: ({ day }) =>
-      Effect.sync(() => {
-        const test = shownTest(tests, day ?? null)
-        return {
-          today: TODAY,
-          assistant: true,
-          test: test === null ? null : testView(test, tests, CONTEXT, TODAY),
-          ...view,
-        }
-      }),
+    Blood: ({ day }) => Effect.sync(() => ({ ...viewOf(tests, day ?? null), ...view })),
     SaveBlood: (input) =>
       late(
         'SaveBlood',
@@ -500,6 +502,47 @@ describe('BloodPage', () => {
       yield* play.expect(text('Faut-il refaire le potassium ?')).toExist()
       yield* play.expect(text('Lue le 24 décembre.')).toExist()
       yield* play.expect(button('Relire')).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('keeps the lines being checked when the read again fails, and says so', () => {
+    const { layer } = serverOf([DECEMBER, MAY], {
+      calls: {
+        Blood: readOnce(() => Effect.succeed(viewOf([DECEMBER, MAY], null))),
+        ReadBlood: () =>
+          Effect.succeed(
+            answer({
+              day: '2026-12-20',
+              markers: [line('ferritin', 'Ferritine', 22, 'µg/L', 30, 400)],
+            })
+          ),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.change(files, { files: [PDF] })
+      yield* play.type(HtmlLocator.label('Ferritine'), '23')
+      // Asking for a reading reads the page again, and that read fails
+      yield* play.click(button('Demander une lecture'))
+      yield* play.expect(text('Pas à jour : la dernière lecture a échoué.')).toExist()
+      yield* play.expect(HtmlLocator.label('Ferritine')).toHaveValue('23')
+      yield* play.expect(HtmlLocator.label('Prélevé le')).toHaveValue('2026-12-20')
+      yield* play.expect(HtmlLocator.role('list', { name: 'À regarder' })).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says so when the tests cannot be read', () => {
+    const { layer } = serverOf([], {
+      calls: {
+        Blood: () => Effect.fail(new Refused({ status: 500, message: 'Not read.' })),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Prises de sang' })).toExist()
+      yield* play
+        .expect(HtmlLocator.role('alert'))
+        .toHaveText('Les prises de sang ne se chargent pas.')
     }).pipe(over(layer))
   })
 

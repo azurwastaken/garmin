@@ -1,4 +1,4 @@
-import { Array as Arr, Schema } from 'effect'
+import { Array as Arr, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Component, Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
@@ -10,6 +10,7 @@ import { DeleteTest } from '../blood/delete-test.ts'
 import { Explain } from '../blood/explain.ts'
 import { ImportTest } from '../blood/import-test.ts'
 import { Alerts, ByGroup, placed, RowList } from '../blood/rows.ts'
+import { lastRead } from '../last-read.ts'
 import { GetBlood } from '../queries/get-blood.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -109,16 +110,13 @@ const BloodPageNoDeps = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   head: () => [Head.title(TITLE)],
+  // The heading is the view's, with the tests' days: before the first read, the title alone
   view: (h) =>
-    h.main(
-      AsyncResult.match(h.queries.blood, {
-        onInitial: () => [h.h1(TITLE), h.p.class('muted').children('Chargement…')],
-        onFailure: () => [
-          h.h1(TITLE),
-          h.p.attr('role', 'alert').children('Les prises de sang ne se chargent pas.'),
-        ],
-        onSuccess: ({ value }) => Loaded(h, value),
-      })
+    h.main.children(
+      Option.isNone(AsyncResult.value(h.queries.blood)) && h.h1(TITLE),
+      lastRead(h, h.queries.blood, 'Les prises de sang ne se chargent pas.', (value) =>
+        Loaded(h, value)
+      )
     ),
 })
 
