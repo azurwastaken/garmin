@@ -4,9 +4,17 @@ import type { Order } from 'effect'
 // Text as a search reads it, and French names in their order, without I/O, for the server and the
 // browser alike
 
-// Lowercase, without accents: 'Vaste latéral' → 'vaste lateral'
+// Lowercase, without accents, the ligatures spelled out as they are typed without them: 'Vaste
+// latéral' → 'vaste lateral', 'cœur' → 'coeur'. « œ » makes the text longer.
 export const fold = (text: string) =>
-  pipe(text, Str.normalize('NFD'), Str.replaceAll(/\p{M}/gu, ''), Str.toLowerCase)
+  pipe(
+    text,
+    Str.normalize('NFD'),
+    Str.replaceAll(/\p{M}/gu, ''),
+    Str.toLowerCase,
+    Str.replaceAll('œ', 'oe'),
+    Str.replaceAll('æ', 'ae')
+  )
 
 export const words = (text: string) =>
   pipe(fold(text), Str.split(/[^a-z0-9]+/u), Arr.filter(Boolean))
