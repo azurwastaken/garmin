@@ -83,6 +83,9 @@ describe('the report question', () => {
         bytes: new Uint8Array([37, 80, 68, 70]),
       }
       expect(yield* claude.ask(reportQuestion([pdf]))).toStrictEqual(read)
+      // One result in two units is one line; the catalogue is blood only
+      expect(reportQuestion([pdf]).instructions).toContain('printed in two units')
+      expect(reportQuestion([pdf]).instructions).toContain('urine or of another fluid')
       expect(Arr.map(yield* blocksOf(claude.runs[0]?.input), (block) => block.type)).toStrictEqual([
         'document',
         'text',
@@ -162,15 +165,66 @@ describe('the reading question', () => {
             text: Arr.join(
               [
                 'Prise de sang du 2026-12-18.',
-                '- Ferritine : 22 µg/L ; bornes 30 à 400 ; sous les bornes ; -52.2 % depuis le 2026-05-03, plus que la variation normale (35.4 %)',
+                '- Ferritine : 22 µg/L ; bornes 30 à 400 ; sous les bornes ; −52\u00A0% depuis le 2026-05-03, plus que la variation normale (35\u00A0%)',
                 `- Créatine kinase : 412 UI/L ; bornes 30 à 200 ; au-dessus des bornes ; ${weights}`,
                 `- ALAT : 28 UI/L ; pas de bornes imprimées ; sans niveau ; urgence non vérifiée (borne haute non imprimée) ; ${weights}`,
-                '- CRP : <4 mg/L ; borne haute 5 ; dans les bornes',
+                '- CRP : < 4 mg/L ; borne haute 5 ; dans les bornes',
               ],
               '\n'
             ),
           },
         ])
+      })
+  )
+
+  test.effect(
+    'writes every figure as the page does, and asks for five points and five questions at most',
+    () =>
+      Effect.sync(() => {
+        const now = {
+          day: '2026-12-18',
+          markers: [
+            line({
+              name: 'Potassium',
+              marker: 'potassium',
+              value: 6.8,
+              unit: 'mmol/L',
+              low: 3.5,
+              high: 5.1,
+            }),
+            line({
+              name: 'Plaquettes',
+              marker: 'platelets',
+              value: 250_000,
+              unit: '/mm3',
+              low: 150_000,
+              high: 400_000,
+            }),
+          ],
+          reading: null,
+        }
+        const question = explainQuestion(
+          testView(
+            now,
+            [now],
+            {
+              weights: null,
+              long: null,
+              endurance: false,
+              ill: null,
+              takes: { biotin: null, creatine: null },
+            },
+            '2026-12-24'
+          )
+        )
+        expect(question.text).toContain(
+          '- Potassium : 6,8 mmol/L ; bornes 3,5 à 5,1 ; au-dessus des bornes ; URGENT : à ce niveau un labo appelle le médecin'
+        )
+        expect(question.text).toContain(
+          '- Plaquettes : 250\u202F000 /mm3 ; bornes 150\u202F000 à 400\u202F000'
+        )
+        expect(question.instructions).toContain('points: at most five')
+        expect(question.instructions).toContain('at most five, the most useful first')
       })
   )
 })

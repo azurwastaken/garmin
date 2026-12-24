@@ -12,6 +12,13 @@ export const fmt = (value: number | null | undefined, digits = 0) =>
         '\u202F'
       )
 
+// −48 %, +3,5 %: a small one keeps its tenth
+export const percentSaid = (percent: number, signed: boolean) => {
+  const size = Math.abs(percent)
+  const sign = percent < 0 ? '−' : '+'
+  return `${signed ? sign : ''}${fmt(size, size < 10 ? 1 : 0)}\u00A0%`
+}
+
 // A count and its word, with an s past one
 export const plural = (count: number, word: string) =>
   `${fmt(count)} ${word}${count > 1 ? 's' : ''}`

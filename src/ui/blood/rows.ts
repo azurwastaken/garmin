@@ -3,7 +3,7 @@ import type { Html } from 'effect/ui/html'
 
 import type { BloodMarker, BloodRow } from '../../blood/analysis.ts'
 import { G158 } from '../../blood/markers.ts'
-import { fmt, shortDate, withYear } from '../../format.ts'
+import { fmt, percentSaid, shortDate, withYear } from '../../format.ts'
 
 // A test's rows on /bilans, as the rules read them: each value on the lab's range, its change since
 // the last test against the marker's normal variation, what can distort it with its source, and
@@ -21,13 +21,6 @@ const boundsSaid = ({ low, high }: BloodMarker) => {
     return `Borne basse ${fmt(low, 3)}.`
   }
   return high === null ? 'Pas de bornes imprimées.' : `Borne haute ${fmt(high, 3)}.`
-}
-
-// −48 %, +3,5 %: a small change keeps its tenth
-const percentSaid = (percent: number, signed: boolean) => {
-  const size = Math.abs(percent)
-  const sign = percent < 0 ? '−' : '+'
-  return `${signed ? sign : ''}${fmt(size, size < 10 ? 1 : 0)}\u00A0%`
 }
 
 const changeSaid = (change: BloodRow['change'], today: string) => {
