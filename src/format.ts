@@ -68,6 +68,9 @@ export const longDay = written({ weekday: 'long', day: 'numeric', month: 'long' 
 // 28/10/2026
 export const numericDay = written({})
 
+// 3 mai
+export const shortDate = written({ day: 'numeric', month: 'long' })
+
 // A day as `write` writes it, with its year when that is not today's: 3 mai 2025
 export const withYear = (write: (day: string) => string, day: string, today: string) =>
   Str.slice(day, 0, 4) === Str.slice(today, 0, 4)
