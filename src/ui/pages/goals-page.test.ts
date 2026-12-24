@@ -57,16 +57,16 @@ const folded = (role: 'textbox' | 'spinbutton' | 'combobox' | 'button', name: st
 // The element right after one `before` finds, under the same parent
 const after = (before: Locator.Locator, locator: Locator.Locator) =>
   Locator.make(`${locator.description} right after ${before.description}`, (root) => {
-    const befores = new Set<Locator.Node>(before.all(root))
-    const nexts = new Set(
+    const anchors = new Set<Locator.Node>(before.all(root))
+    const following = new Set(
       Arr.flatMap(Locator.elements(root), (parent) => {
         const children = Arr.filter(parent.children ?? [], (child) => child.tag !== undefined)
         return Arr.filter(children, (_, index) =>
-          Option.exists(Arr.get(children, index - 1), (previous) => befores.has(previous))
+          Option.exists(Arr.get(children, index - 1), (previous) => anchors.has(previous))
         )
       })
     )
-    return Arr.filter(locator.all(root), (node) => nexts.has(node))
+    return Arr.filter(locator.all(root), (node) => following.has(node))
   })
 // A <details>, by its summary's words
 const folder = (summary: string) =>
