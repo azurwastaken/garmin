@@ -119,12 +119,17 @@ describe('a goal’s state', () => {
       actions: [READING],
       former: [],
       until: '2026-11-30',
-    }
+      ended: 'replaced',
+    } as const
     const closed: Goal = { ...reached, past: [tried] }
     const reopened = succeeded(withState(closed, 'open', LATER))
     expect(reopened.state).toStrictEqual({ kind: 'open' })
     // The first try, its dates and its ticks untouched, among the ones tried, until it was closed
-    expect(reopened.past).toStrictEqual([tried, { ...METHOD, until: '2026-12-24' }])
+    // That day was not over: it was closed in the middle of it
+    expect(reopened.past).toStrictEqual([
+      tried,
+      { ...METHOD, until: '2026-12-24', ended: 'closed' },
+    ])
     expect(reopened.ticks).toStrictEqual(goal.ticks)
     // The same method from that day, its actions with new ids
     expect(reopened.method).toMatchObject({
@@ -158,7 +163,8 @@ describe('a goal’s state', () => {
 describe('a goal’s method', () => {
   test('a new one closes the one followed yesterday, which stays with its days', () => {
     const next = withMethod(goal, plan, AT)
-    expect(next.past).toStrictEqual([{ ...METHOD, until: '2026-12-23' }])
+    // Its last day was a whole one
+    expect(next.past).toStrictEqual([{ ...METHOD, until: '2026-12-23', ended: 'replaced' }])
     expect(next.ticks).toStrictEqual(goal.ticks)
     expect(next.method).toMatchObject({
       name: 'Le livre sur l’oreiller',

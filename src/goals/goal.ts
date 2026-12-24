@@ -155,9 +155,16 @@ const GoalJson = Schema.Struct({
   by: Schema.NullOr(StatusDay),
   state: GoalStateJson,
   measure: Schema.NullOr(MeasureJson),
-  // The one followed, and the ones before it with their last day: two are never followed at once
+  // The one followed, and the ones before it with their last day: two are never followed at once.
+  // Replaced, that day was a whole one; closed with its goal, it was not
   method: Schema.NullOr(MethodJson),
-  past: Schema.Array(Schema.Struct({ ...methodFields, until: StatusDay })),
+  past: Schema.Array(
+    Schema.Struct({
+      ...methodFields,
+      until: StatusDay,
+      ended: Schema.Literals(['replaced', 'closed']),
+    })
+  ),
   // The days an action checked by hand was done
   ticks: Schema.Array(Schema.Struct({ action: InstantSchema, day: StatusDay })),
 })
@@ -278,7 +285,7 @@ const reopened = (goal: Goal, on: string, at: number): Goal => {
   return {
     ...open,
     method: methodFrom(goal, planOfMethod(goal.method), at),
-    past: [...goal.past, { ...goal.method, until: on }],
+    past: [...goal.past, { ...goal.method, until: on, ended: 'closed' }],
   }
 }
 
@@ -327,7 +334,7 @@ export const withMethod = (goal: OpenGoal, plan: Plan, at: number): Goal => {
   return {
     ...goal,
     method: next,
-    past: [...goal.past, { ...followed, until: addDays(next.from, -1) }],
+    past: [...goal.past, { ...followed, until: addDays(next.from, -1), ended: 'replaced' }],
   }
 }
 

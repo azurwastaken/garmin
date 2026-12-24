@@ -90,14 +90,12 @@ const formerOf =
     share: shareOf(sumOf(ratesUntil(form, ticks, known, form.until, true))),
   })
 
-const triedOf = (
-  method: Method & { readonly until: string },
-  ticks: Goal['ticks'],
-  known: Known
-): Tried => {
+// Replaced, its last day was a whole one and its miss counts; closed with its goal in the middle of
+// a day, that day is open unless kept
+const triedOf = (method: Goal['past'][number], ticks: Goal['ticks'], known: Known): Tried => {
   const rates = [
     ...Arr.flatMap(method.actions, (action) =>
-      ratesUntil(action, ticks, known, method.until, false)
+      ratesUntil(action, ticks, known, method.until, method.ended === 'replaced')
     ),
     ...Arr.flatMap(method.former, (form) => ratesUntil(form, ticks, known, form.until, true)),
   ]

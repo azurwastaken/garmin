@@ -6,7 +6,15 @@ import { addDays } from '../days.ts'
 
 import { daysIn } from './adherence.ts'
 import type { Known } from './adherence.ts'
-import { createdGoal, METRICS, openOf, withAction, withMethod, withTick } from './goal.ts'
+import {
+  createdGoal,
+  METRICS,
+  openOf,
+  withAction,
+  withMethod,
+  withState,
+  withTick,
+} from './goal.ts'
 import type { Goal } from './goal.ts'
 import { factsSpan, goalView, planQuestion } from './plans.ts'
 
@@ -62,6 +70,7 @@ const goal: Goal = {
         },
       ],
       former: [],
+      ended: 'replaced',
     },
   ],
   // Days the question never carries
@@ -96,7 +105,7 @@ describe('goalView', () => {
     expect(view.followed?.adherence.month).toStrictEqual({ done: 1, due: 14 })
     expect(view.followed?.verdict).toStrictEqual({ kind: 'change', because: 'not-followed' })
     expect(view.followed?.adherence.actions[0]?.now).toBe(700)
-    // As of its last day: the 1st and the 14th open, 2-13 counted, 7-13 4 kept of 7 due, 2-6 3 of 5
+    // Replaced the next day: the 1st open, 2-14 counted, 8-14 3 kept of 7 due, 2-7 4 of 6
     expect(view.tried).toStrictEqual([
       {
         name: 'Un chapitre chaque soir',
@@ -104,7 +113,7 @@ describe('goalView', () => {
         from: '2026-11-01',
         until: '2026-11-14',
         former: [],
-        share: 7 / 12,
+        share: 7 / 13,
       },
     ])
   })
@@ -189,6 +198,51 @@ describe('a method tried', () => {
       const { id: _id, state: _state, ...goal } = asked
       expect(planQuestion(goal, METRICS).text).toContain('"text": "Ratée",')
     }
+  })
+})
+
+describe('the last day of a method tried', () => {
+  const dayOf = (n: number) => addDays('2026-03-01', n)
+  const at = (n: number) => Date.parse(`${dayOf(n)}T11:00:00.000Z`)
+  const none = (today: string): Known => ({ today, facts: new Map(), resting: new Set() })
+  const open = (one: Goal) => Result.getOrThrow(openOf(one))
+  const plan = (name: string) => ({
+    name,
+    why: null,
+    actions: [{ text: 'Lire dix pages', cue: 'après le café', per_week: 7, check: null }],
+  })
+  // Begun the 1st, ticked the given days
+  const ticked = (...days: ReadonlyArray<number>) => {
+    const created = Result.getOrThrow(
+      createdGoal([], { title: 'Lire', why: null, by: null, measure: null }, at(0))
+    ).answer
+    const begun = withMethod(open(created), plan('A'), at(0))
+    const action = begun.method?.actions[0]?.id ?? created.id
+    return Arr.reduce(days, begun, (one, n) =>
+      Result.getOrThrow(withTick(open(one), { action, day: dayOf(n), done: true }, at(n)))
+    )
+  }
+
+  test('replaced: its last day was a whole one, its miss counts, its rate the one on its card', () => {
+    // Kept the 2nd to the 7th, missed the 8th; the 9th, today, it shows 6 of 7
+    const followed = ticked(1, 2, 3, 4, 5, 6)
+    const card = goalView(followed, none(dayOf(8))).followed?.adherence.month
+    expect(card).toStrictEqual({ done: 6, due: 7 })
+    const replaced = withMethod(open(followed), plan('B'), at(8))
+    for (const today of [dayOf(8), dayOf(9)]) {
+      expect(goalView(replaced, none(today)).tried[0]?.share).toBe(6 / 7)
+    }
+  })
+
+  test('closed with its goal: that day was not over, open unless kept', () => {
+    // Kept the 2nd to the 4th, closed the 5th before it was kept, opened again the 11th
+    const closed = Result.getOrThrow(withState(ticked(1, 2, 3), 'reached', at(4)))
+    expect(goalView(closed, none(dayOf(10))).followed?.adherence.month).toStrictEqual({
+      done: 3,
+      due: 3,
+    })
+    const reopened = Result.getOrThrow(withState(closed, 'open', at(10)))
+    expect(goalView(reopened, none(dayOf(10))).tried[0]?.share).toBe(1)
   })
 })
 
