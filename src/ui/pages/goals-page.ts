@@ -9,7 +9,7 @@ import type { GoalView } from '../../goals/plans.ts'
 import { REFETCH_BUDGET, SetGoalState } from '../goals/commands.ts'
 import { GoalCard } from '../goals/goal-card.ts'
 import { NewGoal } from '../goals/goal-form.ts'
-import { closedWords, percentWords, triedWords } from '../goals/words.ts'
+import { closedWords, monthWords, triedWords } from '../goals/words.ts'
 import { GetGoals } from '../queries/get-goals.ts'
 import { failureOf } from '../rpc.ts'
 
@@ -31,10 +31,7 @@ const ClosedRow = (h: H, goal: GoalView, today: string, pending: boolean) => {
     h.div.class('line-main').children(
       goal.title,
       state.kind !== 'open' && h.small(closedWords(state, today)),
-      followed !== null &&
-        h.small(
-          `${followed.name} : ${percentWords(followed.adherence.month)} % sur ses 28 derniers jours.`
-        ),
+      followed !== null && h.small(`${followed.name} : ${monthWords(followed.adherence.month)}`),
       Arr.map(goal.tried, (tried) => h.small(`${tried.name} : ${triedWords(tried, today)}`))
     ),
     h.div.class('line-side').children(

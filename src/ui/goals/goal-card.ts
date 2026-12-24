@@ -44,7 +44,7 @@ import {
 const LEAVES =
   'Ton objectif, ses chiffres, ta méthode et celles déjà essayées, avec ton suivi, partent chez Anthropic.'
 const WITHOUT =
-  'Pour proposer ici, Health a besoin de ton abonnement Claude. En attendant, demande des méthodes à Claude dans son app : il les écrit ici une fois que tu es d’accord.'
+  'Pour proposer ici, Health a besoin de ton abonnement Claude. En attendant, demande des méthodes à Claude dans son app, il les écrit ici une fois que tu es d’accord.'
 
 // Where a failure is said, beside its own control: a day's tick under the actions, the value's
 // under its form, the ask's under its sentence, a plan taken under the plans, the end's in its fold
@@ -111,9 +111,9 @@ const Figures = (h: H, goal: GoalView) => {
           Figure(
             h,
             measure.label,
-            fmt(measure.progress?.now ?? measure.start, 1),
+            fmt(measure.progress?.now ?? measure.start, 2),
             measure.unit,
-            `départ ${fmt(measure.start, 1)}, cible ${fmt(measure.target, 1)}`
+            `départ ${fmt(measure.start, 2)}, cible ${fmt(measure.target, 2)}`
           ),
         ]),
   ]

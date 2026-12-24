@@ -184,13 +184,14 @@ describe('GoalsPage', () => {
       yield* play.submit(books)
       yield* play.expect(alert).toHaveText('Écris un nombre : 71,5.')
       assert.deepStrictEqual(tracker.called, [])
-      yield* play.type(books, '2')
+      yield* play.type(books, '2,25')
       yield* play.submit(books)
-      assert.deepStrictEqual(tracker.called, [['NoteValue', { id: GOAL, day: TODAY, value: 2 }]])
+      assert.deepStrictEqual(tracker.called, [['NoteValue', { id: GOAL, day: TODAY, value: 2.25 }]])
       yield* play.expect(alert).toBeAbsent()
+      // To two decimals: 0,84 is not « 0,8 », as if a target of 0,8 were reached
       yield* play
         .expect(Locator.className('goal-figures'))
-        .toHaveText(/Livres finis2départ 0, cible 4$/u)
+        .toHaveText(/Livres finis2,25départ 0, cible 4$/u)
     }).pipe(over(layer))
   })
 
@@ -464,7 +465,9 @@ describe('GoalsPage', () => {
         yield* play.expect(button('Revoir la méthode')).toBeDisabled()
         yield* play
           .expect(text('Pour proposer ici, Health a besoin de ton abonnement Claude.'))
-          .toExist()
+          .toHaveText(
+            'Pour proposer ici, Health a besoin de ton abonnement Claude. En attendant, demande des méthodes à Claude dans son app, il les écrit ici une fois que tu es d’accord.'
+          )
         yield* play.click(day('Lire dix pages', 'jeudi 24 décembre'))
         yield* play.expect(alert).toHaveText('Un jour à venir ne se coche pas.')
         yield* play.expect(day('Lire dix pages', 'jeudi 24 décembre')).toBeDisabled(false)
