@@ -1,8 +1,7 @@
 import { Array as Arr, Option, String as Str, pipe } from 'effect'
 
 // The clocks a line says, in figures (« 14h30 », « 9h moins le quart ») or in words (« ce soir »,
-// « midi »), each where it stands, without I/O (RULES « Memory »). Which day each belongs to is
-// due.ts's to say.
+// « midi »), each where it stands, without I/O. Which day each belongs to is due.ts's to say.
 
 export const pad = (value: number) => Str.padStart(2, '0')(String(value))
 

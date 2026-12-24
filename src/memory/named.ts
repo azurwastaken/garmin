@@ -14,9 +14,9 @@ import { addDays, daysBetween, isDay, mondayOf, monthEnd, parisWall } from '../d
 import { all, clockAt, pad, placeOf } from './clocks.ts'
 
 // The days a line names, each where it stands, read out of what the user wrote in French, without
-// I/O (RULES « Memory »): one reader a kind, each taking its words before the next reads what is
-// left. A day named and not due (behind, comes back, does not exist, not read) stays in the line
-// with no day, so that it is never another day. Which one is due is due.ts's to say.
+// I/O: one reader a kind, each taking its words before the next reads what is left. A day named and
+// not due (behind, comes back, does not exist, not read) stays in the line with no day, so that it
+// is never another day. Which one is due is due.ts's to say.
 
 // What a reader is given: the line folded (its places are those of this text), and when it is said
 export interface Said {

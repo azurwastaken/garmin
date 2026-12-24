@@ -11,8 +11,8 @@ import { DATE, MOVED, namedIn, weekdayOf } from './named.ts'
 import type { Named, Said } from './named.ts'
 
 // The day, and the clock when one is said, of a thing to remember, read out of what the user
-// wrote in French, without I/O (RULES « Memory »). Nothing is guessed: what it cannot read has no
-// date, and the page says back what was understood. Neither Effect nor Intl parses a French date.
+// wrote in French, without I/O. Nothing is guessed: what it cannot read has no date, and the page
+// says back what was understood. Neither Effect nor Intl parses a French date.
 //
 // Four steps: every day the line names, each where it stands; the days side by side made one; the
 // earliest of those due; its clock. The days are named.ts's, the clocks clocks.ts's; here, which

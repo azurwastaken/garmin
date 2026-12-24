@@ -14,12 +14,12 @@ import {
   verdictWords,
 } from './words.ts'
 
-// What /objectifs and the home page say, word for word: RULES' sentences for the verdicts
+// What /objectifs and the home page say, word for word: the sentence of each verdict
 
 const [phone] = READING.method?.actions.slice(1) ?? []
 
 describe('the goals’ words', () => {
-  test('say each verdict as RULES words it, its title then what to do', () => {
+  test('say each verdict in its own sentence, its title then what to do', () => {
     expect(verdictWords({ kind: 'early' })).toStrictEqual({
       tone: 'wait',
       title: 'Trop tôt pour juger.',

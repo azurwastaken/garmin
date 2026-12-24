@@ -4,10 +4,10 @@ import { describe, expect, test } from 'vitest'
 import { dueIn, dueTyped } from './due.ts'
 import type { Due } from './due.ts'
 
-// The dates of RULES.md « Memory »: check/dates/phrases.json's 347 phrases, said on Thursday
-// 2026-12-24 at 10:00 in Paris (a third value is when it is said, a clock of that day or a day and
-// its clock), then the ends of months, 29 February, the change of year and the two days the
-// clocks change
+// What the memory reads in what people write every day: lines with the date they mean, said on
+// Thursday 2026-12-24 at 10:00 in Paris (a third value is when it is said, a clock of that day or a
+// day and its clock), then the ends of months, 29 February, the change of year and the two days
+// the clocks change
 
 // [what is written, the day or the day and its clock read (null: no date), when it is said]
 type Phrase = readonly [string, string | null, string?]
