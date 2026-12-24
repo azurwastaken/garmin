@@ -66,7 +66,9 @@ Fill in `DOMAIN` and `ACME_EMAIL`. Keep `COMPOSE_PROFILES=public`, or empty it f
 `deploy/.env` stays on the Mac (`.gitignore` covers it); `deploy.sh` copies it to the VPS. The
 Withings app's id and secret come from `withings.env` at the root of this checkout, the file
 launchd's server reads: `push-data.sh` copies it to `/opt/health/withings.env` (0600, root). The
-Strava app's (`STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`) the same way, from `strava.env`.
+Strava app's (`STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`) the same way, from `strava.env`, and the
+Claude subscription's token (`CLAUDE_CODE_OAUTH_TOKEN`, made by `claude setup-token`) from
+`claude.env`.
 
 ## 3. Bootstrap
 
@@ -97,7 +99,7 @@ changed. What it sends:
   replaces the old file only after any stale `-wal`/`-shm` beside it is deleted (replaying another
   database's WAL would corrupt it);
 - `.tokens/password` (and `logged-out`), so the VPS never offers `/setup` to a stranger;
-- `withings.env` and `strava.env`.
+- `withings.env`, `strava.env` and `claude.env`.
 
 Why a snapshot rather than letting the VPS rebuild `garmin.db` with `pnpm ingest --rebuild`?
 Everything in it is rebuilt from `data/` except `sync_runs`, the sync history `/garmin` shows. The
@@ -209,7 +211,7 @@ healthy, it starts the previous image again (by its ID, retagged `health-app:rol
   beside the live database);
 - `data/` without `terrain/`, `ortho/` and `demos/`: the map tiles are downloaded again from IGN,
   by the race and activity pages, and the exercises' animations from Garmin by the session player;
-- `session/` (the password, the tokens), `.env`, `withings.env` and `strava.env`.
+- `session/` (the password, the tokens), `.env`, `withings.env`, `strava.env` and `claude.env`.
 
 `backup.sh --dry-run` prints what it would do. The backups live on the same disk: copy them
 elsewhere from time to time, e.g. to the Mac:

@@ -1,7 +1,7 @@
 # Health on a VPS (see README.md here): the app, and Caddy in front of it for HTTPS on DOMAIN
 # (profile "public"). Without that profile the app answers on the VPS's loopback only, for
 # `tailscale serve`. Its settings come from .env beside this file; the Withings app's from
-# withings.env, the Strava app's from strava.env.
+# withings.env, the Strava app's from strava.env, the Claude subscription's token from claude.env.
 # The project's first name: the certificates' volumes and the network are found again under it
 name: jarvis
 
@@ -18,6 +18,8 @@ services:
       - path: withings.env
         required: false
       - path: strava.env
+        required: false
+      - path: claude.env
         required: false
     environment:
       TZ: Europe/Paris
