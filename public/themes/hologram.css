@@ -135,6 +135,48 @@
   /* Never a false bold; the slant of a Latin name or of a journal is drawn from the upright */
   font-synthesis: style;
 }
+/* On paper the browser leaves the black out: dark ink, and the paper theme's marks */
+@media print {
+  :root {
+    color-scheme: light;
+    --page: #ffffff;
+    --surface: #ffffff;
+    --wash: #ebebe8;
+    --slate: #e2e2de;
+    --slate-2: #c9c9c5;
+    --ink: #0a0a0a;
+    --ink-2: #3a3a3a;
+    --muted: #636363;
+    --grid: #e2e2de;
+    --line: #c9c9c5;
+    --axis: #8a8a86;
+    --ring: #0a0a0a;
+    --series-1: #0f6b67;
+    --series-1-ink: #ffffff;
+    --series-2: #2f5bd3;
+    --series-2-ink: #ffffff;
+    --series-3: #a3307f;
+    --series-3-ink: #ffffff;
+    --series-4: #86847e;
+    --series-4-ink: #0a0a0a;
+    --zone-1: #52908b;
+    --zone-2: #3f8682;
+    --zone-3: #256f6b;
+    --zone-4: #165753;
+    --zone-5: #0b3b38;
+    --zone-1-ink: #0a0a0a;
+    --zone-2-ink: #0a0a0a;
+    --zone-3-ink: #ffffff;
+    --zone-4-ink: #ffffff;
+    --zone-5-ink: #ffffff;
+    --good: #3b6d11;
+    --critical: #b5370b;
+    --warning-ink: #8a5a00;
+    --accent: #0a0a0a;
+    --accent-ink: #ffffff;
+    --accent-2: #3a3a3a;
+  }
+}
 
 * {
   box-sizing: border-box;
