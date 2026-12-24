@@ -123,8 +123,9 @@ const AppNoDeps = Html.component({
       HtmlHead.lang('fr'),
       HtmlHead.htmlData('data-theme', theme),
       HtmlHead.link({ rel: 'stylesheet', href: `/themes/${theme}.css` }),
-      // No theme-color: each theme has two pages, light and dark, and a head's meta carries no
-      // `media`. Without the tag a browser takes the page's own background, right in both.
+      // No theme-color: two of the themes have two pages, light and dark, and a head's meta
+      // carries no `media`. Without the tag a browser takes the page's own background, right in
+      // each theme, the always dark one included.
     ]
   },
   view: (h, { route }) => {

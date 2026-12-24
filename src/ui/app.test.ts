@@ -159,12 +159,15 @@ describe('App', () => {
       }).pipe(over(appAt(url, { theme: 'classic', features: [] })))
   )
 
-  test.effect('swaps the stylesheet with the theme', () =>
+  test.effect.each([
+    { name: /^Papier/u, sheet: '/themes/paper.css' },
+    { name: /^Hologramme/u, sheet: '/themes/hologram.css' },
+  ])('swaps the stylesheet with the theme: $sheet', ({ name, sheet }) =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-      yield* play.click(HtmlLocator.role('radio', { name: /^Papier/u }))
-      yield* play.expect(HtmlLocator.role('radio', { name: /^Papier/u })).toBeChecked()
-      assert.include(yield* json(play.root.head()), '/themes/paper.css')
+      yield* play.click(HtmlLocator.role('radio', { name }))
+      yield* play.expect(HtmlLocator.role('radio', { name })).toBeChecked()
+      assert.include(yield* json(play.root.head()), sheet)
     }).pipe(over(appAt('/settings', { theme: 'classic', features: [] })))
   )
 

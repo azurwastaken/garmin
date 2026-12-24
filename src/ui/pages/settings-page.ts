@@ -17,6 +17,11 @@ const THEME_LABELS: Record<Theme, { readonly name: string; readonly about: strin
     about:
       'Encre sur papier, clair ou sombre selon le système : titres en serif, filets, angles droits.',
   },
+  hologram: {
+    name: 'Hologramme',
+    about:
+      'Toujours sombre : noir, traits de glace, grands chiffres, et un seul rouge pour ce qui cloche.',
+  },
 }
 
 const FEATURE_LABELS: Record<Feature, { readonly name: string; readonly about: string }> = {

@@ -17,13 +17,15 @@ import {
 } from 'effect'
 
 import { THEMES } from '../features.ts'
+import type { Theme } from '../features.ts'
 
 import { RELIEF, SHADING } from './map/race-scene.ts'
 
-// The two themes (public/themes): each sheet complete on its own, so a page cannot be styled in
-// one and bare in the other. Both stay readable: text 4.5:1 on what it sits on (WCAG 2), each
-// theme in light and in dark; marks, the palette's own bar; the phone's tab bar clear of the
-// screen's edges; motion only for whoever has not asked to reduce it.
+// The themes (public/themes): each sheet complete on its own, so a page cannot be styled in one
+// and bare in another. All stay readable: text 4.5:1 on what it sits on (WCAG 2), in light and in
+// dark for the two that follow the system, in its one dark for the third; marks, the palette's own
+// bar; the phone's tab bar clear of the screen's edges; motion only for whoever has not asked to
+// reduce it.
 
 // Every declaration of a sheet with the preludes around it, the rule's selector last
 const declarations = (text: string) => {
@@ -60,6 +62,18 @@ const outsideKeyframes = (css: string) =>
   )
 
 const DARK = '@media (prefers-color-scheme: dark)'
+// The `color-scheme` a sheet sets on :root, in the light (`within` empty) or inside an at-rule
+const schemeOf = (css: string, ...within: ReadonlyArray<string>) =>
+  pipe(
+    declarations(css),
+    Arr.findFirst(
+      (d) =>
+        d.property === 'color-scheme' &&
+        Arr.join(d.within, ' › ') === Arr.join([...within, ':root'], ' › ')
+    ),
+    Option.map((d) => d.value),
+    Option.getOrUndefined
+  )
 // The custom properties a sheet sets on :root, in the light (`within` empty) or inside an at-rule
 const rootTokens = (css: string, ...within: ReadonlyArray<string>): Record<string, string> =>
   Rec.fromEntries(
@@ -179,7 +193,7 @@ interface Bar {
   readonly statusApart: boolean
 }
 
-// Paper, light and dark: every color an opaque token, every mark at 3:1 on its own
+// Paper, light and dark, and the hologram: every color an opaque token, every mark at 3:1 on its own
 const PAPER: Bar = {
   onWash: TEXTS,
   chartGrounds: ['surface', 'page'],
@@ -305,12 +319,18 @@ const propertiesIn = (source: string): ReadonlyArray<string> =>
     (match) => match[1] ?? match[2] ?? ''
   )
 
-const SHEETS = [{ theme: 'classic' }, { theme: 'paper' }] as const
+// Each theme's light or dark: the system's, or always dark
+const SCHEMES: Record<Theme, 'system' | 'dark'> = {
+  classic: 'system',
+  paper: 'system',
+  hologram: 'dark',
+}
+const SHEETS = Arr.map(Rec.toEntries(SCHEMES), ([theme, scheme]) => ({ theme, scheme }))
 
 const Manifest = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown))
 
-// What the tests read of the repository, once: the two sheets (their comments off) and their
-// tokens, the pages' sources, the custom properties they read
+// What the tests read of the repository, once: the sheets (their comments off) and their tokens,
+// the pages' sources, the custom properties they read
 const project = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -345,10 +365,9 @@ const project = Effect.gen(function* () {
       (name) => read(`${directory}/${name}`)
     )
   })
-  const classic = yield* sheet('classic')
-  const paper = yield* sheet('paper')
-  const classicLight = rootTokens(classic)
-  const paperLight = rootTokens(paper)
+  const css = yield* Effect.all(Rec.map(SCHEMES, (_, theme) => sheet(theme)))
+  const classicLight = rootTokens(css.classic)
+  const paperLight = rootTokens(css.paper)
   // The pages
   const ui = yield* sources('src/ui', '.ts', true)
   const anatomy = yield* sources('src/anatomy', '.ts', false)
@@ -356,12 +375,13 @@ const project = Effect.gen(function* () {
     exists,
     read,
     readIfThere,
-    css: { classic, paper },
+    css,
     tokens: {
       paperLight,
-      paperDark: { ...paperLight, ...rootTokens(paper, DARK) },
+      paperDark: { ...paperLight, ...rootTokens(css.paper, DARK) },
       classicLight,
-      classicDark: { ...classicLight, ...rootTokens(classic, DARK) },
+      classicDark: { ...classicLight, ...rootTokens(css.classic, DARK) },
+      hologram: rootTokens(css.hologram),
     },
     ui,
     // The custom properties the pages read
@@ -385,6 +405,7 @@ layer(Project.layer)((test) => {
     { name: 'paper, dark', palette: 'paperDark', bar: PAPER },
     { name: 'classic, light', palette: 'classicLight', bar: CLASSIC },
     { name: 'classic, dark', palette: 'classicDark', bar: CLASSIC },
+    { name: 'hologram', palette: 'hologram', bar: PAPER },
   ] as const)('the palette of $name', ({ palette, bar }) => {
     const measured = Effect.map(Project, ({ tokens }) => measures(tokens[palette]))
 
@@ -476,7 +497,7 @@ layer(Project.layer)((test) => {
   })
 
   describe('the tokens', () => {
-    test.effect.each(SHEETS)(
+    test.effect.each(Arr.filter(SHEETS, ({ scheme }) => scheme === 'system'))(
       'gives $theme a dark value for every color, and nothing the light lacks',
       ({ theme }) =>
         Effect.gen(function* () {
@@ -491,18 +512,21 @@ layer(Project.layer)((test) => {
           expect(Arr.filter(colors, (name) => dark[name] === undefined)).toStrictEqual([])
           expect(Arr.filter(Rec.keys(dark), (name) => light[name] === undefined)).toStrictEqual([])
           // The browser's own parts (fields, scrollbars) follow
-          const scheme = (...within: ReadonlyArray<string>) =>
-            pipe(
-              declarations(css[theme]),
-              Arr.findFirst(
-                (d) =>
-                  d.property === 'color-scheme' &&
-                  Arr.join(d.within, ' › ') === Arr.join([...within, ':root'], ' › ')
-              ),
-              Option.map((d) => d.value),
-              Option.getOrUndefined
-            )
-          expect([scheme(), scheme(DARK)]).toStrictEqual(['light', 'dark'])
+          expect([schemeOf(css[theme]), schemeOf(css[theme], DARK)]).toStrictEqual([
+            'light',
+            'dark',
+          ])
+        })
+    )
+
+    test.effect.each(Arr.filter(SHEETS, ({ scheme }) => scheme === 'dark'))(
+      'keeps $theme dark whatever the system asks',
+      ({ theme }) =>
+        Effect.gen(function* () {
+          const { css } = yield* Project
+          // The browser's own parts are dark too, and no rule waits for the system's choice
+          expect(schemeOf(css[theme])).toBe('dark')
+          expect(css[theme]).not.toMatch(/prefers-color-scheme/u)
         })
     )
 
@@ -550,7 +574,7 @@ layer(Project.layer)((test) => {
     test.effect('leaves the browser the page’s colour, and gives the home screen a page’s', () =>
       Effect.gen(function* () {
         const { read, tokens } = yield* Project
-        // Each theme has two --page, and a head's meta carries no media: the head (ui/app.ts)
+        // Two themes have two --page, and a head's meta carries no media: the head (ui/app.ts)
         // names no theme-color, and the browser takes the page's background
         expect(yield* read('src/ui/app.ts')).not.toMatch(/name: 'theme-color'/u)
         const manifest = yield* Schema.decodeEffect(Manifest)(
@@ -564,7 +588,7 @@ layer(Project.layer)((test) => {
     )
   })
 
-  describe('the two sheets', () => {
+  describe('the sheets', () => {
     test.effect('has one sheet per theme', () =>
       Effect.sync(() => {
         expect(Arr.sort(THEMES, Order.String)).toStrictEqual(
@@ -577,13 +601,22 @@ layer(Project.layer)((test) => {
       })
     )
 
-    test.effect('styles the same classes in both', () =>
+    test.effect('styles the same classes in every one', () =>
       Effect.gen(function* () {
         const { css } = yield* Project
-        const [inClassic, inPaper] = [classesOf(css.classic), classesOf(css.paper)]
+        const inClassic = classesOf(css.classic)
         expect(inClassic.size).toBeGreaterThan(150)
-        expect(Arr.filter([...inClassic], (name) => !inPaper.has(name))).toStrictEqual([])
-        expect(Arr.filter([...inPaper], (name) => !inClassic.has(name))).toStrictEqual([])
+        for (const { theme } of SHEETS) {
+          const inTheme = classesOf(css[theme])
+          expect(
+            Arr.filter([...inClassic], (name) => !inTheme.has(name)),
+            theme
+          ).toStrictEqual([])
+          expect(
+            Arr.filter([...inTheme], (name) => !inClassic.has(name)),
+            theme
+          ).toStrictEqual([])
+        }
       })
     )
 
