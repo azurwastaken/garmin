@@ -67,11 +67,11 @@
   /* Ice, azure, a warm white, a grey: never the vermilion, which is an alert's */
   --series-1: #9fdcf0;
   --series-1-ink: #05080a;
-  --series-2: #3a8ee6;
+  --series-2: #4583b5;
   --series-2-ink: #05080a;
   --series-3: #f6e6d6;
   --series-3-ink: #05080a;
-  --series-4: #868c8e;
+  --series-4: #9a9fa1;
   --series-4-ink: #05080a;
   /* HR zones: from steel to white, then the red line */
   --zone-1: #4c6672;
@@ -132,7 +132,8 @@
     repeating-linear-gradient(90deg, var(--axis) 0 1px, transparent 1px 10px) 0 100% / 100% 4px
       no-repeat;
   font-family: var(--sans);
-  font-synthesis: none;
+  /* Never a false bold; the slant of a Latin name or of a journal is drawn from the upright */
+  font-synthesis: style;
 }
 
 * {
@@ -256,6 +257,7 @@ a:hover {
   color: var(--ink);
   background: var(--corners), var(--surface);
   border: 0;
+  box-shadow: 0 0 0 1px var(--line);
 }
 .menu :is(a, form button) {
   display: block;
@@ -366,6 +368,17 @@ section > h2 + :is(.card, .grid, .figures, .body-layout) {
 }
 .cols-2 {
   grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+}
+/* Four of a kind stand in one row or two by two, never three and one */
+@media (min-width: 721px) and (max-width: 891px) {
+  .cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 721px) {
+  .cols-2:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 /* A card: no box, a bracket over it, a hairline whose two ends turn down. Never clipped, so a
    chart's tooltip can overflow it */
@@ -640,6 +653,12 @@ button:disabled {
   opacity: 0.55;
   cursor: progress;
 }
+/* Ice at half its light would be a grey slab */
+button.primary:disabled {
+  opacity: 1;
+  color: var(--muted);
+  background: var(--wash);
+}
 button.small {
   padding: 8px 14px;
   font-size: 13px;
@@ -746,7 +765,7 @@ li::marker {
   color: var(--axis);
 }
 
-/* Charts: thin lines on a dotted grid, the axis a ruler, one figure lit at a time */
+/* Charts: thin lines on a dotted grid, one figure lit at a time */
 .chart {
   position: relative;
 }
@@ -767,14 +786,26 @@ li::marker {
 }
 .chart .baseline {
   stroke: var(--axis);
-  stroke-width: 7;
-  stroke-dasharray: 1 9;
+  stroke-width: 1;
 }
 .chart .tick {
   fill: var(--muted);
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: -0.03em;
+}
+/* A band is ice whatever its line's colour (faint, the warm white is a grey), in its legend's tone */
+.chart path[fill-opacity] {
+  fill: var(--series-1);
+  fill-opacity: 0.2;
+}
+:is(.legend, .tooltip) .band {
+  background: var(--series-1) !important;
+}
+/* A line's highest and lowest figures, in the 40px the drawing leaves them on the right */
+.chart .tick:not([text-anchor]) {
+  letter-spacing: -0.08em;
+  transform: translateX(3px);
 }
 .chart .endlabel {
   fill: var(--ink);
@@ -787,15 +818,33 @@ li::marker {
   stroke-width: 1.6;
   stroke-linejoin: round;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--series-1) 55%, transparent));
 }
 .chart .crosshair {
   stroke: var(--ink);
   stroke-width: 1;
 }
-/* Square ends, as a recorder's bars */
+/* Square ends, as a recorder's bars. A stack's top is a path with two round shoulders: a stroke of its
+   own colour fills them, and its box cuts what goes over */
 .chart rect {
   rx: 0;
+}
+@supports (clip-path: inset(0) fill-box) {
+  .chart .mark path {
+    stroke-width: 4px;
+    clip-path: inset(0) fill-box;
+  }
+  .chart .mark path[fill='var(--series-1)'] {
+    stroke: var(--series-1);
+  }
+  .chart .mark path[fill='var(--series-2)'] {
+    stroke: var(--series-2);
+  }
+  .chart .mark path[fill='var(--series-3)'] {
+    stroke: var(--series-3);
+  }
+  .chart .mark path[fill='var(--series-4)'] {
+    stroke: var(--series-4);
+  }
 }
 .chart .hit {
   fill: transparent;
@@ -834,7 +883,7 @@ li::marker {
   height: 2px;
 }
 .legend i.band {
-  opacity: 0.25;
+  opacity: 0.2;
 }
 /* A projection's: dashed, in the series' color (set as color) */
 .legend i.line.dashed {
@@ -892,7 +941,10 @@ li::marker {
 }
 .tooltip .key.band {
   height: 8px;
-  opacity: 0.25;
+  opacity: 0.2;
+}
+.table-wrap + .table-wrap {
+  margin-top: 28px;
 }
 details.table-view {
   margin-top: 12px;
@@ -944,6 +996,7 @@ details.table-view summary {
 }
 .periods a {
   padding: 12px 14px 5px;
+  white-space: nowrap;
   font: 400 12.5px / 1.4 var(--mono);
   color: var(--ink-2);
   text-decoration: none;
@@ -1250,17 +1303,21 @@ details.table-view summary {
   color: var(--ink);
   border-top: 1px solid var(--line);
 }
+/* A place's name on the map, quiet; a barrier's clock in the one white chip, over them */
 .race-marker {
-  font: 600 11px / 1.4 var(--mono);
-  padding: 2px 6px;
+  font: 400 11px / 1.4 var(--mono);
+  padding: 1px 5px;
   white-space: nowrap;
-  color: var(--page);
-  background: var(--ink);
-  border: 1px solid var(--ink);
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--line);
 }
 .race-marker.cutoff {
-  border-color: var(--critical);
-  background: var(--critical);
+  z-index: 1;
+  font-weight: 600;
+  color: var(--page);
+  background: var(--ink);
+  border-color: var(--ink);
 }
 .hud-table td.num {
   white-space: nowrap;
@@ -1866,9 +1923,16 @@ button.player-start:hover:not(:disabled) {
   width: 100%;
   padding: 0;
   border: 0;
-  background: var(--corners);
+  background: none;
   cursor: pointer;
   line-height: 0;
+}
+.demo-start:has(> img)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--corners);
 }
 .demo-start img {
   width: 100%;
@@ -2421,14 +2485,16 @@ button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
 .line-side {
   display: flex;
   flex-wrap: wrap;
+  margin-left: auto;
   align-items: center;
   justify-content: flex-end;
   gap: 6px 12px;
   font-family: var(--mono);
   font-size: 13.5px;
 }
-/* At the end of a row: a quiet key, so a list of them does not weigh more than what it lists */
-:is(.lines, .cafe-list, .meal-last, .meal-list) button.secondary {
+/* At the end of a row: a quiet key, so a list of them does not weigh more than what it lists. The one
+   that saves a row's fields keeps its slate */
+:is(.lines, .cafe-list, .meal-last, .meal-list, .renfo-log) button.secondary:not([type='submit']) {
   min-height: 36px;
   padding: 7px 14px;
   font-weight: 400;
@@ -2437,7 +2503,8 @@ button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
   box-shadow: inset 0 0 0 1px var(--line);
   clip-path: none;
 }
-:is(.lines, .cafe-list, .meal-last, .meal-list) button.secondary:hover:not(:disabled) {
+:is(.lines, .cafe-list, .meal-last, .meal-list, .renfo-log)
+  button.secondary:hover:not(:disabled, [type='submit']) {
   color: var(--ink);
   background: var(--wash);
   box-shadow: inset 0 0 0 1px var(--axis);
@@ -2458,12 +2525,20 @@ button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
   gap: 10px;
   padding: 4px 0 10px;
 }
-.line-edit input {
+.line-edit :is(input, select, button[type='submit']) {
   max-width: 100%;
+  min-height: 44px;
 }
-/* The words take the room the figures leave */
+/* The words take the room the figures leave, a day and its hour share a row */
 .line-edit label:has(> input[type='text']:not([inputmode])) {
   flex: 1 1 240px;
+}
+.line-edit label:has(> input:is([type='date'], [type='time'])) {
+  flex: 1 1 140px;
+  max-width: 200px;
+}
+.line-edit label > input:not([type='number'], [inputmode]) {
+  width: 100%;
 }
 .line-edit input[type='number'],
 .line-edit input[inputmode='decimal'] {
@@ -2766,6 +2841,10 @@ button.tick:focus-visible {
 .memory-said > .lines {
   flex-basis: 100%;
 }
+/* On its own page, one column: the box, the lists and their rules as wide as the rows */
+main:has(.memory-search) :is(.memory-box, .card:has(.things)) {
+  max-width: 720px;
+}
 .memory-search {
   max-width: 420px;
   margin: 28px 0 0;
@@ -2796,6 +2875,7 @@ button.tick:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: 20px;
+  max-width: 720px;
   margin: 20px 0 18px;
 }
 .goal > :is(.status, .note) {
@@ -2828,7 +2908,7 @@ button.tick:focus-visible {
 .goal-week button {
   cursor: pointer;
 }
-.goal-week button:hover:not(:disabled) {
+.goal-week button:hover:not(:disabled, .kept) {
   background: var(--wash);
 }
 .goal-week button:focus-visible {
@@ -2840,7 +2920,7 @@ button.tick:focus-visible {
   color: var(--ink);
   box-shadow: inset 0 0 0 2px var(--ink);
 }
-.goal-week :is(.kept, .kept:hover) {
+.goal-week .kept {
   font-weight: 600;
   color: var(--accent-ink);
   background: var(--accent);
@@ -2901,8 +2981,8 @@ button.tick:focus-visible {
   justify-self: stretch;
 }
 .goal-plan {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 9px;
   padding: 18px 16px;
   background: var(--corners);
@@ -2915,6 +2995,9 @@ button.tick:focus-visible {
 }
 .goal-plan :is(p, ul) {
   margin: 0;
+}
+.goal-plan > button {
+  margin-top: auto;
 }
 .goal-plan li + li {
   margin-top: 6px;
@@ -2989,6 +3072,7 @@ button.tick:focus-visible {
     inset: calc(54px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) auto auto;
   }
   .tab-pages {
+    gap: 0 18px;
     margin: -10px 0 22px;
   }
   section {
@@ -3003,8 +3087,24 @@ button.tick:focus-visible {
   .gauge {
     width: 104px;
   }
+  /* The ring beside the light and the decision; the reasons under them, as wide as the page */
   .verdict {
-    gap: 18px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 18px;
+  }
+  .verdict > .gauge {
+    grid-row: 1 / span 2;
+  }
+  .verdict-text {
+    display: contents;
+  }
+  .verdict-text > * {
+    grid-column: 1 / -1;
+  }
+  .verdict-text > :is(.status, .decision) {
+    grid-column: 2;
+    justify-self: start;
   }
   .decision {
     font-size: 21px;
@@ -3117,11 +3217,16 @@ button.tick:focus-visible {
     gap: 20px 16px;
   }
   .hud-fact .value {
-    font-size: 25px;
+    font-size: clamp(20px, 6.4vw, 25px);
+    white-space: normal;
   }
   /* A date stays on one line; the table scrolls instead */
-  .table-wrap :is(th, td):first-child {
+  .table-wrap :is(th, td):first-child,
+  .hud-table td:has(a) + td {
     white-space: nowrap;
+  }
+  .hud-table td.num:first-child + td {
+    min-width: 9.5em;
   }
   /* A date or time field's own width never pushes past its column */
   :is(input, select, textarea) {
@@ -3241,7 +3346,8 @@ button.tick:focus-visible {
 /* --- end phones --- */
 /* --- The life pages under a finger: after the phones' rules --- */
 @media (pointer: coarse) {
-  :is(.lines, .cafe-list, .meal-last, .meal-list) button.secondary {
+  :is(.lines, .cafe-list, .meal-last, .meal-list, .renfo-log)
+    button.secondary:not([type='submit']) {
     min-height: 44px;
   }
   .memory-home p a,
@@ -3266,7 +3372,8 @@ button.tick:focus-visible {
     padding: 12px 0;
   }
   .race-ahead {
-    grid-template-columns: 6.4rem minmax(0, 1fr);
+    /* On the day itself, « aujourd'hui » takes its own width */
+    grid-template-columns: minmax(6.4rem, max-content) minmax(0, 1fr);
     gap: 2px 14px;
     align-items: start;
   }
@@ -3359,5 +3466,23 @@ button.tick:focus-visible {
   }
   .sessions tbody tr:hover {
     background: var(--wash);
+  }
+}
+/* The narrowest phones, or a larger zoom: a tab's name in its tab, the periods on one row */
+@media (max-width: 360px) {
+  .tabs a {
+    font-size: 11px;
+    letter-spacing: -0.02em;
+  }
+  .periods a {
+    padding-inline: 9px;
+  }
+  .tab-pages {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tab-pages a {
+    flex: none;
   }
 }
