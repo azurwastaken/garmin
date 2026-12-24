@@ -704,8 +704,12 @@ layer(Project.layer)((test) => {
     test.effect('moves only under prefers-reduced-motion: no-preference', () =>
       Effect.gen(function* () {
         const rules = yield* sheet
-        for (const declaration of Arr.filter(rules, (d) =>
-          /^(?:animation|transition)/u.test(d.property)
+        // A change of visibility put off, with no duration, moves nothing: it stands for everyone
+        const still = (d: { property: string; value: string }) =>
+          d.property === 'transition' && /^visibility 0s(?: [\d.]+s)?$/u.test(d.value)
+        for (const declaration of Arr.filter(
+          rules,
+          (d) => /^(?:animation|transition)/u.test(d.property) && !still(d)
         )) {
           expect(
             Arr.some(
@@ -791,6 +795,29 @@ layer(Project.layer)((test) => {
         )
         expect(Arr.map(open, (d) => [d.within.length, d.value])).toStrictEqual([[1, 'grid']])
       })
+    )
+
+    test.effect(
+      'hides the tab bar at once under a focused field, and brings it back after the tap that leaves it',
+      () =>
+        Effect.gen(function* () {
+          const { rules, at } = yield* sheet
+          // Back at once, the bar would take the tap meant for a button under it
+          const focused = Arr.filter(
+            rules,
+            (d) =>
+              d.within.includes(COARSE) &&
+              Str.includes(d.within.at(-1) ?? '', ':focus') &&
+              Str.endsWith(d.within.at(-1) ?? '', ' .tabs')
+          )
+          expect(Arr.map(focused, (d) => [d.property, d.value])).toStrictEqual([
+            ['visibility', 'hidden'],
+            ['transition', 'visibility 0s'],
+          ])
+          const [, delay] =
+            /^visibility 0s ([\d.]+)s$/u.exec(at(COARSE, '.tabs', 'transition')) ?? []
+          expect(Number(delay)).toBeGreaterThanOrEqual(0.3)
+        })
     )
 
     test.effect(

@@ -3216,8 +3216,12 @@ button.tick:focus-visible {
   .body-stage div:has(> div > canvas) {
     touch-action: pan-y !important;
   }
-  /* The keyboard is up: the tab bar out of its way. It comes back a moment after the field is left:
-     the tap that leaves it is for the button under the finger, not for the bar */
+  /* The keyboard is up: the tab bar out of its way at once. It comes back a moment after the field
+     is left: the tap that leaves it is for the button under the finger, not for the bar. A delay
+     on visibility alone, nothing moves: it stands for whoever asked for less motion too */
+  .tabs {
+    transition: visibility 0s 0.4s;
+  }
   body:has(
       input:not([type='checkbox'], [type='radio'], [type='range']):focus,
       textarea:focus,
@@ -3225,17 +3229,13 @@ button.tick:focus-visible {
     )
     .tabs {
     visibility: hidden;
+    transition: visibility 0s;
   }
   .hint-touch {
     display: inline;
   }
   .hint-mouse {
     display: none;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .tabs {
-    transition: visibility 0s 0.4s;
   }
 }
 /* --- end phones --- */
