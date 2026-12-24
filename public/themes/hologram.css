@@ -536,10 +536,7 @@ label {
 }
 input,
 textarea,
-.body-page select,
-.cafe select,
-.meals select,
-.library-asked select {
+select {
   font: inherit;
   padding: 10px 12px;
   border-radius: 0;
@@ -547,7 +544,8 @@ textarea,
   background: var(--surface);
   color: var(--ink);
 }
-input {
+/* A figure, a day, a clock */
+input:is([type='number'], [type='date'], [type='time'], [type='file'], [inputmode]) {
   font-family: var(--mono);
   font-size: 14px;
 }
@@ -806,7 +804,7 @@ li::marker {
 .chart .mark:hover,
 .chart .mark.on,
 .segmented .part.on {
-  filter: brightness(1.25);
+  filter: brightness(1.15);
 }
 .chart svg:focus-visible {
   outline: 2px solid var(--ring);
@@ -2463,6 +2461,10 @@ button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
 .line-edit input {
   max-width: 100%;
 }
+/* The words take the room the figures leave */
+.line-edit label:has(> input[type='text']:not([inputmode])) {
+  flex: 1 1 240px;
+}
 .line-edit input[type='number'],
 .line-edit input[inputmode='decimal'] {
   width: 6.5em;
@@ -2576,6 +2578,11 @@ button.tick:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+/* The energies one under another */
+.food-grams + span {
+  min-width: 9ch;
+  text-align: right;
 }
 .food-grams input {
   width: 5.2em;
@@ -3209,20 +3216,26 @@ button.tick:focus-visible {
   .body-stage div:has(> div > canvas) {
     touch-action: pan-y !important;
   }
-  /* The keyboard is up: the tab bar out of its way */
+  /* The keyboard is up: the tab bar out of its way. It comes back a moment after the field is left:
+     the tap that leaves it is for the button under the finger, not for the bar */
   body:has(
       input:not([type='checkbox'], [type='radio'], [type='range']):focus,
       textarea:focus,
       select:focus
     )
     .tabs {
-    display: none;
+    visibility: hidden;
   }
   .hint-touch {
     display: inline;
   }
   .hint-mouse {
     display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tabs {
+    transition: visibility 0s 0.4s;
   }
 }
 /* --- end phones --- */
