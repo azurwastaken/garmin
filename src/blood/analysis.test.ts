@@ -1,5 +1,5 @@
 import { describe, expect, test } from '@effect/vitest'
-import { Array as Arr, Option, Result } from 'effect'
+import { Array as Arr, Option, Result, pipe } from 'effect'
 
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
@@ -169,6 +169,9 @@ describe('a level', () => {
     ['hemoglobin', 7, 'g/dL', 'low', null],
     ['hemoglobin', 7.1, 'g/dL', 'no', null],
     ['hemoglobin', 19, 'g/dL', 'high', null],
+    ['hematocrit', 54.9, '%', 'no', null],
+    ['hematocrit', 55, '%', 'high', null],
+    ['hematocrit', 0.56, 'L/L', 'high', null],
     ['neutrophils', 0.49, 'G/L', 'low', null],
     ['neutrophils', 0.5, 'G/L', 'low', null],
     ['neutrophils', 0.51, 'G/L', 'no', null],
@@ -518,11 +521,13 @@ describe('the notes', () => {
     ])
     expect(look(line('ferritin', 35, 'µg/L'), trains)).toStrictEqual([])
     expect(look(line('ferritin', 32, 'µg/L'), NOTHING)).toStrictEqual([])
-    // Between 35 and 70 with a CRP above 5: inflammation can hide a lack of iron
+    // 70 or less with a CRP above 5: inflammation can hide a lack of iron, the lower the truer
     const crp = line('crp', 8, 'mg/L')
-    expect(look(line('ferritin', 50, 'µg/L'), NOTHING, [crp])).toStrictEqual([
-      'https://www.who.int/publications-detail/9789240000124',
-    ])
+    for (const ferritin of [20, 34.9, 50, 70]) {
+      expect(look(line('ferritin', ferritin, 'µg/L'), NOTHING, [crp])).toStrictEqual([
+        'https://www.who.int/publications-detail/9789240000124',
+      ])
+    }
     expect(look(line('ferritin', 50, 'µg/L'), NOTHING, [line('crp', 5, 'mg/L')])).toStrictEqual([])
     expect(
       look(line('ferritin', 50, 'µg/L'), NOTHING, [line('crp', 4, 'mg/L', { qualifier: '<' })])
@@ -651,6 +656,48 @@ describe('a test’s view', () => {
     // Measured before, never in a unit that compares
     expect(change('Hémoglobine glyquée (HbA1c)')).toBe('unit')
     expect(change('TSH')).toBeNull()
+  })
+
+  test('puts an urgency that could not be checked, on a line without a level, beside what is out of range', () => {
+    const now = test1(DRAW, [
+      line('ferritin', 50, 'µg/L', { low: 30, high: 400 }),
+      line('alt', 900, 'UI/L'),
+      line('vitamin_d', 21, 'ng/mL', { low: 30, high: 100 }),
+      line('potassium', 6.8, ''),
+      line(null, 1.2, 'u.a.'),
+    ])
+    expect(
+      Arr.map(testView(now, [now], NOTHING, DRAW).rows, (row) => [row.label, row.place])
+    ).toStrictEqual([
+      ['ALAT', 'look'],
+      ['Vitamine D', 'look'],
+      ['Potassium', 'look'],
+      ['Ferritine', 'fine'],
+      ['Indice X', 'unranked'],
+    ])
+  })
+
+  test('looks at a ferritin of 70 or less with a CRP above 5, in someone who does not train', () => {
+    const placeOf = (ferritin: number) => {
+      const now = test1(DRAW, [
+        line('ferritin', ferritin, 'µg/L', { low: 15, high: 400 }),
+        line('crp', 8, 'mg/L', { high: 5 }),
+      ])
+      return pipe(
+        Arr.findFirst(
+          testView(now, [now], NOTHING, DRAW).rows,
+          (row) => row.marker.marker === 'ferritin'
+        ),
+        Option.map((row) => row.place),
+        Option.getOrNull
+      )
+    }
+    expect([placeOf(20), placeOf(36), placeOf(70), placeOf(71)]).toStrictEqual([
+      'look',
+      'look',
+      'look',
+      'fine',
+    ])
   })
 
   test('leaves a row without a level among those without one, unless it really changed', () => {

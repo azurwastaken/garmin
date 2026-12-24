@@ -3,7 +3,7 @@ import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { filesChosen } from '../../assistant/attachment.ts'
-import { BloodMarkerJson, markerTyped } from '../../blood/analysis.ts'
+import { BloodMarkerJson, foldedName, markerTyped } from '../../blood/analysis.ts'
 import type { BloodMarker, TypedMarker } from '../../blood/analysis.ts'
 import { MARKER_KEYS, MARKERS } from '../../blood/markers.ts'
 import { isDay } from '../../days.ts'
@@ -117,12 +117,20 @@ const boundsOf = (lower: string, upper: string) => {
   return upper === '' ? '' : `borne haute ${upper}`
 }
 
-// Under the line's name: « g/dL, bornes 13 à 17 »
-const detailOf = ({ unit, low, high }: TypedMarker) => {
-  const lower = Str.trim(low)
-  const upper = Str.trim(high)
+// Under the line's name, the marker it was taken for when that is not its name, then its unit and
+// its bounds: « CRP, mg/L, borne haute 5 », « Autre analyse, fL, bornes 80 à 100 », « g/dL, bornes
+// 13 à 17 »
+const detailOf = ({ name, marker, unit, low, high }: TypedMarker) => {
+  const taken = marker === null ? 'Autre analyse' : MARKERS[marker].label
   return Arr.join(
-    Arr.filter([Str.trim(unit), boundsOf(lower, upper)], (part) => part !== ''),
+    Arr.filter(
+      [
+        foldedName(taken) === foldedName(name) ? '' : taken,
+        Str.trim(unit),
+        boundsOf(Str.trim(low), Str.trim(high)),
+      ],
+      (part) => part !== ''
+    ),
     ', '
   )
 }

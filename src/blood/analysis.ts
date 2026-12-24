@@ -216,11 +216,12 @@ export const levelOf = (line: BloodMarker): Level => ({
   urgent: urgentOf(line),
 })
 
-const nameOf = (line: BloodMarker) => pipe(line.name, fold, Str.trim, Str.replaceAll(/\s+/gu, ' '))
+// A name as two reports are compared by it: no accent, no case, one space
+export const foldedName = (name: string) => pipe(name, fold, Str.trim, Str.replaceAll(/\s+/gu, ' '))
 
 // The same marker; outside the catalogue, the same name
 const sameMarker = (a: BloodMarker, b: BloodMarker) =>
-  a.marker === b.marker && (a.marker !== null || nameOf(a) === nameOf(b))
+  a.marker === b.marker && (a.marker !== null || foldedName(a.name) === foldedName(b.name))
 
 const known = (line: BloodMarker) =>
   line.marker !== null && inUnit(line.marker, 1, line.unit) !== null
@@ -392,7 +393,7 @@ const SOURCES = {
 }
 
 // Ferritin under 35 µg/L is the first stage of a lack of iron in an athlete; CRP above 5 mg/L is
-// inflammation, which raises ferritin: under 70 it can still hide one
+// inflammation, which raises ferritin: at 70 or less it can still hide one, the lower the truer
 const ATHLETE_FERRITIN = 35
 const INFLAMED_FERRITIN = 70
 const INFLAMED_CRP = 5
@@ -534,7 +535,6 @@ const NOTE_RULES: ReadonlyArray<{
         Option.getOrNull
       )
       return values !== null &&
-        atLeast(values, ATHLETE_FERRITIN) &&
         atMost(values, INFLAMED_FERRITIN) &&
         crp !== null &&
         over(crp, INFLAMED_CRP)
@@ -690,12 +690,17 @@ const changeSince = (line: BloodMarker, earlier: ReadonlyArray<BloodTest>): Bloo
     })
   )
 
-// What puts a row in « À regarder », the most pressing first; null: nothing does
+// What puts a row in « À regarder », the most pressing first; null: nothing does. Beside what is
+// out of range, a line without a level whose urgency could not be checked: nothing says it is fine
 const lookRank = (level: Level, change: BloodRow['change'], notes: ReadonlyArray<BloodNote>) => {
   if (level.urgent.kind === 'low' || level.urgent.kind === 'high') {
     return 0
   }
-  if (level.range === 'low' || level.range === 'high') {
+  if (
+    level.range === 'low' ||
+    level.range === 'high' ||
+    (level.range === 'none' && level.urgent.kind === 'unchecked')
+  ) {
     return 1
   }
   if (change !== null && change !== 'unit' && change.verdict === 'real') {

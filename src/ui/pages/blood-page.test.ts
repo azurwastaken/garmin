@@ -204,7 +204,7 @@ describe('BloodPage', () => {
         yield* play
           .expect(look)
           .toHaveText(
-            /^Potassium6,8\smmol\/LTrop haut.*Ferritine24\sµg\/LTrop bas.*Créatine kinase412\sUI\/LTrop haut/u
+            /^Potassium6,8\smmol\/LTrop haut.*Ferritine24\sµg\/LTrop bas.*Créatine kinase412\sUI\/LTrop haut.*ALAT30\sUI\/L/u
           )
         yield* play
           .expect(text('Bornes 30 à 400. −48\u00A0% depuis le 3 mai'))
@@ -220,7 +220,7 @@ describe('BloodPage', () => {
           .toHaveText(/source →$/u)
         yield* play.expect(text('Dans les bornes (3)')).toExist()
         yield* play.expect(text('Urgence non vérifiée : unité non reconnue.')).toExist()
-        yield* play.expect(text('Sans niveau (2)')).toExist()
+        yield* play.expect(text('Sans niveau (1)')).toExist()
         yield* play
           .expect(text('Urgence non vérifiée : le labo n’a pas imprimé sa borne haute.'))
           .toExist()
@@ -290,6 +290,35 @@ describe('BloodPage', () => {
       yield* play
         .expect(HtmlLocator.role('link', { name: '18 décembre' }))
         .toHaveAttribute('aria-current', 'page')
+    }).pipe(over(layer))
+  })
+
+  test.effect('says at the check which marker each line read was taken for', () => {
+    const { layer } = serverOf([], {
+      calls: {
+        ReadBlood: () =>
+          Effect.succeed(
+            answer({
+              day: '2026-12-18',
+              markers: [
+                line('crp', 'Protéine C réactive', 4, 'mg/L', null, 5),
+                line('potassium', 'Calcium', 2.4, 'mmol/L', 2.2, 2.6),
+                line(null, 'VGM', 90, 'fL', 80, 100),
+                line('ferritin', 'FERRITINE', 22, 'µg/L', 30, 400),
+              ],
+            })
+          ),
+      },
+    })
+    const small = (said: string) => Locator.and(Locator.tag('small'), Locator.text(said))
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.change(files, { files: [PDF] })
+      yield* play.expect(small('CRP, mg/L, borne haute 5')).toExist()
+      yield* play.expect(small('Potassium, mmol/L, bornes 2,2 à 2,6')).toExist()
+      yield* play.expect(small('Autre analyse, fL, bornes 80 à 100')).toExist()
+      // Its own name, whatever its case: the unit and the bounds alone
+      yield* play.expect(small('µg/L, bornes 30 à 400')).toExist()
     }).pipe(over(layer))
   })
 

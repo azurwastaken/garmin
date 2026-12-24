@@ -158,8 +158,8 @@ describe('the reading question', () => {
                 'Prise de sang du 2026-12-18.',
                 '- Ferritine : 22 µg/L ; bornes 30 à 400 ; sous les bornes ; -52.2 % depuis le 2026-05-03, plus que la variation normale (35.4 %)',
                 `- Créatine kinase : 412 UI/L ; bornes 30 à 200 ; au-dessus des bornes ; ${weights}`,
-                '- CRP : <4 mg/L ; borne haute 5 ; dans les bornes',
                 `- ALAT : 28 UI/L ; pas de bornes imprimées ; sans niveau ; urgence non vérifiée (borne haute non imprimée) ; ${weights}`,
+                '- CRP : <4 mg/L ; borne haute 5 ; dans les bornes',
               ],
               '\n'
             ),

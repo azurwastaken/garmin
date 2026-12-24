@@ -96,17 +96,13 @@ const cvi2014 = (cvi: number): Variation => ({ cva: cvi / 2, cvi, source: BIODAT
 // Their factors from molar masses (the check's units.py)
 const CELLS = {
   '10^9/L': 1,
-  '10⁹/L': 1,
   'Giga/L': 1,
   '/mm3': 0.001,
-  '/mm³': 0.001,
   '/µL': 0.001,
   '10^3/mm3': 1,
-  '10³/mm³': 1,
   '10^3/µL': 1,
-  '10³/µL': 1,
 }
-const ENZYME = { 'U/L': 1, 'IU/L': 1 }
+const ENZYME = { 'U/L': 1 }
 const INTERNATIONAL_UNITS = { 'µUI/mL': 1, 'mU/L': 1, 'µU/mL': 1 }
 const CHOLESTEROL = { 'g/L': 2.586, 'mg/dL': 0.02586 }
 const CALCIUM = { 'mg/L': 0.02495, 'mg/dL': 0.2495 }
@@ -136,13 +132,14 @@ const HORMONES = 'Hormones'
 const PROTEINS = 'Protéines'
 
 // Haemoglobin's alert is 70 g/L whatever the cells' size (G158 allows 50 for a micro- or macrocytic
-// anaemia), the platelets' 600 G/L (it also lists 1,000): the safer of the two each time
+// anaemia), the platelets' 600 G/L (it also lists 1,000): the safer of the two each time. The
+// haematocrit's 55 % is on haemoglobin's line of Table B1
 export const MARKERS: Record<MarkerKey, MarkerSpec> = {
   hemoglobin: spec('Hémoglobine', BLOOD, 'g/L', { 'g/dL': 10, 'mmol/L': 16.11 }, cvi2014(2.85), {
     low: 70,
     high: 190,
   }),
-  hematocrit: spec('Hématocrite', BLOOD, '%', { 'L/L': 100 }, cvi2014(2.7)),
+  hematocrit: spec('Hématocrite', BLOOD, '%', { 'L/L': 100 }, cvi2014(2.7), { high: 55 }),
   leukocytes: spec('Leucocytes', BLOOD, 'G/L', CELLS, cvi2014(11.4)),
   neutrophils: spec('Neutrophiles', BLOOD, 'G/L', CELLS, null, { low: 0.5, high: 50 }),
   lymphocytes: spec('Lymphocytes', BLOOD, 'G/L', CELLS, null, { high: 50 }),
@@ -278,9 +275,20 @@ export const MARKERS: Record<MarkerKey, MarkerSpec> = {
 }
 
 // A unit as the look-up reads it: NFKC (the micro sign becomes the Greek μ, 10⁹ becomes 109), no
-// case, no space
+// case, no space, and the ways labs' software writes one unit made one: 10*9, x10^9 and 10E9 as
+// 10⁹, /100 mL as /dL, IU as UI, a u for the micro sign. Nothing is guessed beyond them: U/L stays
+// an enzyme's unit
 export const foldedUnit = (unit: string) =>
-  pipe(unit, Str.normalize('NFKC'), Str.toLowerCase, Str.replaceAll(/\s+/gu, ''))
+  pipe(
+    unit,
+    Str.normalize('NFKC'),
+    Str.toLowerCase,
+    Str.replaceAll(/\s+/gu, ''),
+    Str.replace(/^[x×]?10[*^e]?(?=\d)/u, '10'),
+    Str.replaceAll('/100ml', '/dl'),
+    Str.replaceAll(/iu(?=\/)/gu, 'ui'),
+    Str.replaceAll(/(^|\/)u(?=mol|g\/|g$|ui\/|l$)/gu, '$1\u03BC')
+  )
 
 // Each marker's own table, its keys folded: G/L is cells for the leukocytes, grams for haemoglobin
 const FACTORS: Record<MarkerKey, ReadonlyMap<string, number>> = Rec.map(
