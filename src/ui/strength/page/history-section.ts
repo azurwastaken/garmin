@@ -75,16 +75,17 @@ const measureOf = (progression: Progression) => {
   return { unit: 'répétitions', value: (point: Point): number | null => point.reps }
 }
 
-// A set in words: "10 × 22,5 kg", "30 s"
+// A set in words: "10 × 22,5 kg", "30 s", held together by no-break spaces (a line breaks
+// between two sets, never inside one)
 const setLabel = (set: LastSession['exercises'][number]['sets'][number]) => {
   const label = pipe(
     [
       set.reps === null ? null : `${set.reps}`,
-      set.weight_kg === null ? null : `${fmt(set.weight_kg, 1)} kg`,
-      set.reps === null && set.duration_s !== null ? `${fmt(set.duration_s)} s` : null,
+      set.weight_kg === null ? null : `${fmt(set.weight_kg, 1)}\u00A0kg`,
+      set.reps === null && set.duration_s !== null ? `${fmt(set.duration_s)}\u00A0s` : null,
     ],
     Arr.filter((part) => part !== null),
-    Arr.join(' × ')
+    Arr.join('\u00A0×\u00A0')
   )
   return label === '' ? '–' : label
 }
