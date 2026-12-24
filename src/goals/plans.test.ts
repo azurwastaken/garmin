@@ -2,9 +2,11 @@ import { Array as Arr, Option, Result, Schema, String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
+import { addDays } from '../days.ts'
 
 import { daysIn } from './adherence.ts'
 import type { Known } from './adherence.ts'
+import { createdGoal, METRICS, openOf, withAction, withMethod, withTick } from './goal.ts'
 import type { Goal } from './goal.ts'
 import { factsSpan, goalView, planQuestion } from './plans.ts'
 
@@ -41,6 +43,7 @@ const goal: Goal = {
         check: { metric: 'bedtime', before: '23:30' },
       },
     ],
+    former: [],
   },
   past: [
     {
@@ -58,6 +61,7 @@ const goal: Goal = {
           check: null,
         },
       ],
+      former: [],
     },
   ],
   // Days the question never carries
@@ -99,6 +103,7 @@ describe('goalView', () => {
         actions: ['Lire un chapitre'],
         from: '2026-11-01',
         until: '2026-11-14',
+        former: [],
         share: 7 / 12,
       },
     ])
@@ -119,6 +124,71 @@ describe('goalView', () => {
   test('the facts from the oldest method’s first day, the ones tried included', () => {
     expect(factsSpan([goal], '2026-12-24')).toStrictEqual({ from: '2026-11-01', to: '2026-12-24' })
     expect(factsSpan([], '2026-12-24')).toStrictEqual({ from: '2026-12-24', to: '2026-12-24' })
+  })
+})
+
+describe('a method tried', () => {
+  // From 1 March, noon in Paris
+  const dayOf = (n: number) => addDays('2026-03-01', n)
+  const at = (n: number) => Date.parse(`${dayOf(n)}T11:00:00.000Z`)
+  const hand = (text: string) => ({ text, cue: 'après le café', per_week: 7, check: null })
+  const none = (today: string): Known => ({ today, facts: new Map(), resting: new Set() })
+  const open = (one: Goal) => Result.getOrThrow(openOf(one))
+  const created = Result.getOrThrow(
+    createdGoal([], { title: 'Lire', why: null, by: null, measure: null }, at(0))
+  ).answer
+
+  test('counts every form its actions had, each over its own days, and tells Claude of each', () => {
+    const begun = withMethod(
+      open(created),
+      { name: 'A', why: null, actions: [hand('Tenue'), hand('Ratée')] },
+      at(0)
+    )
+    const [kept = created.id, missed = created.id] = Arr.map(
+      begun.method?.actions ?? [],
+      (action) => action.id
+    )
+    // The first kept every day from the 2nd to the 21st, the second never
+    const ticked = Arr.reduce(Arr.range(1, 20), begun, (one, n) =>
+      Result.getOrThrow(withTick(open(one), { action: kept, day: dayOf(n), done: true }, at(n)))
+    )
+    // The second adapted on the 22nd, then the method replaced that same day
+    const adapted = Result.getOrThrow(
+      withAction(open(ticked), missed, hand('Ratée, plus facile'), at(21))
+    )
+    const former = [
+      {
+        text: 'Ratée',
+        cue: 'après le café',
+        per_week: 7,
+        from: dayOf(0),
+        until: dayOf(20),
+        share: 0,
+      },
+    ]
+    const followed = goalView(adapted, none(dayOf(21)))
+    expect(followed.followed?.former).toStrictEqual(former)
+    const replaced = withMethod(
+      open(adapted),
+      { name: 'C', why: null, actions: [hand('Autre')] },
+      at(21)
+    )
+    const view = goalView(replaced, none(dayOf(21)))
+    // 20 kept of 20 due, and 0 of 20 in the form the second had: 20 of 40
+    expect(view.tried).toStrictEqual([
+      {
+        name: 'A',
+        actions: ['Tenue', 'Ratée, plus facile'],
+        former,
+        from: dayOf(0),
+        until: dayOf(20),
+        share: 0.5,
+      },
+    ])
+    for (const asked of [followed, view]) {
+      const { id: _id, state: _state, ...goal } = asked
+      expect(planQuestion(goal, METRICS).text).toContain('"text": "Ratée",')
+    }
   })
 })
 

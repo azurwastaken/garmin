@@ -51,6 +51,7 @@ const METHOD: Method = {
   why: null,
   from: '2026-12-01',
   actions: [READING, WALKING],
+  former: [],
 }
 
 const goal: OpenGoal = {
@@ -116,6 +117,7 @@ describe('a goal’s state', () => {
       why: null,
       from: '2026-11-01',
       actions: [READING],
+      former: [],
       until: '2026-11-30',
     }
     const closed: Goal = { ...reached, past: [tried] }
@@ -190,6 +192,12 @@ describe('a goal’s method', () => {
       WALKING,
     ])
     expect(adapted.ticks).toStrictEqual(goal.ticks)
+    // The form it had stays in the method, its last day yesterday
+    const former = [{ ...READING, until: '2026-12-23' }]
+    expect(adapted.method?.former).toStrictEqual(former)
+    // Adapted again the same day: the form begun today leaves no trace
+    const again = succeeded(withAction(opened(Result.succeed(adapted)), READ, to, AT))
+    expect(again.method?.former).toStrictEqual(former)
     expect(withAction({ ...goal, method: null }, READ, to, AT)).toStrictEqual(
       Result.fail('Cette action n’est plus dans la méthode suivie.')
     )

@@ -215,7 +215,7 @@ describe('the rates', () => {
     })
     const facts = { steps: { '2026-12-21': 9000, '2026-12-22': 9000, '2026-12-23': 2000 } }
     const adherence = adherenceOf(
-      { name: 'Lire', why: null, from: FIRST, actions: [reading, walking] },
+      { name: 'Lire', why: null, from: FIRST, actions: [reading, walking], former: [] },
       ticked('2026-12-22', '2026-12-23'),
       knownOf(facts)
     )

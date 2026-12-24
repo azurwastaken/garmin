@@ -89,6 +89,7 @@ export const READING: Goal = {
         check: { metric: 'bedtime', before: '23:30' },
       },
     ],
+    former: [],
   },
   past: [],
   ticks: [
@@ -132,6 +133,7 @@ export const SUGAR_FREE: Goal = {
         check: null,
       },
     ],
+    former: [],
   },
   past: [],
   ticks: ticks(TEA, every('2026-11-01', '2026-11-30')),

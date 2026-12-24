@@ -90,7 +90,13 @@ describe('the goals’ words', () => {
     expect(closedWords({ kind: 'dropped', on: '2025-02-03' }, '2026-12-24')).toBe(
       'Abandonné le 3 février 2025'
     )
-    const tried = { name: 'Le soir', actions: [], from: '2026-11-02', until: '2026-12-01' }
+    const tried = {
+      name: 'Le soir',
+      actions: [],
+      former: [],
+      from: '2026-11-02',
+      until: '2026-12-01',
+    }
     expect(triedWords({ ...tried, share: 0.64 }, '2026-12-24')).toBe(
       'Du 2 novembre au 1 décembre, tenue à 64 %.'
     )

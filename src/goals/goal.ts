@@ -108,6 +108,8 @@ const methodFields = {
   why: Schema.NullOr(Text(1000)),
   from: StatusDay,
   actions: Schema.Array(ActionJson).check(Schema.isBetweenLength(1, 3)),
+  // The forms its actions had before they were adapted, each with its last day
+  former: Schema.Array(Schema.Struct({ ...ActionJson.fields, until: StatusDay })),
 }
 const MethodJson = Schema.Struct(methodFields)
 export type Method = typeof MethodJson.Type
@@ -256,6 +258,7 @@ const methodFrom = (goal: Goal, plan: Plan, at: number): Method => {
       freeInstants(actionIdsOf(goal), at, plan.actions.length),
       (action, id) => ({ id, from: today, ...action })
     ),
+    former: [],
   }
 }
 
@@ -344,22 +347,30 @@ const followedAction = (
   )
 }
 
-// One action changed in place: the same method, its history kept, this action counted from today
+// One action changed in place: the same method, its history kept, this action counted from today.
+// The form it had stays with its last day, yesterday; a form begun today leaves no trace
 export const withAction = (
   goal: OpenGoal,
   id: Instant,
   to: ActionInput,
   at: number
 ): Result.Result<Goal, string> =>
-  Result.map(followedAction(goal, id), ({ method }) => ({
-    ...goal,
-    method: {
-      ...method,
-      actions: Arr.map(method.actions, (action) =>
-        action.id === id ? { id, from: todayOf(at), ...to } : action
-      ),
-    },
-  }))
+  Result.map(followedAction(goal, id), ({ method, action }) => {
+    const today = todayOf(at)
+    return {
+      ...goal,
+      method: {
+        ...method,
+        actions: Arr.map(method.actions, (one) =>
+          one.id === id ? { id, from: today, ...to } : one
+        ),
+        former:
+          action.from === today
+            ? method.former
+            : [...method.former, { ...action, until: addDays(today, -1) }],
+      },
+    }
+  })
 
 // A tick is for today or one of the 28 days before, from the action's first day, by hand only
 export const withTick = (
