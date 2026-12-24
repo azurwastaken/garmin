@@ -374,6 +374,16 @@ describe('dueIn', () => {
   })
 })
 
+describe('dueIn, a long blank', () => {
+  // Each blank read one way only: a line pasted from a table reads at once, or the server stops
+  test('reads « demain » across 1,900 spaces before « x mardi »', () => {
+    expect(dueIn(`demain${Str.repeat(1900)(' ')}x mardi`, saidAt())).toStrictEqual({
+      day: '2026-12-25',
+      clock: null,
+    })
+  })
+})
+
 describe('dueTyped', () => {
   test.for([
     [{ day: '', clock: '' }, Result.succeed(null)],

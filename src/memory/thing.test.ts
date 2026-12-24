@@ -69,6 +69,13 @@ describe('remembered', () => {
   ] as const)('keeps %s', ([, text, count]) => {
     expect(succeeded(remembered(null, text, AT)).answer).toHaveLength(count)
   })
+
+  test('reads a line with a long blank at once', () => {
+    const { answer } = succeeded(remembered(null, `demain${Str.repeat(1900)(' ')}x mardi`, AT))
+    expect(Arr.map(answer, (thing) => thing.due)).toStrictEqual([
+      { day: '2026-12-25', clock: null },
+    ])
+  })
 })
 
 describe('changed', () => {

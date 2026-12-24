@@ -805,8 +805,10 @@ const namedIn = (said: Said): ReadonlyArray<Named> => {
 
 // --- Which one is due
 
-// Days side by side: only spaces, « le », « de » or « du » between them
-const BESIDE = /^(?:\s+|(?<![a-z])(?:le|de|du)(?![a-z]))*$/u
+// Days side by side: only spaces, « le », « de » or « du » between them. Each blank is read one
+// way only, after a word or at the start: a group that holds \s+ and repeats tries every way to cut
+// a long blank, and one line pasted from a table would stop the server
+const BESIDE = /^\s*(?:(?:le|de|du)(?![a-z])\s*)*$/u
 
 // Two days side by side made one: a weekday in its week, a day N in its month, or the more
 // precise kept; two of one kind stay two
