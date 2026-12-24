@@ -2,6 +2,7 @@ import { Clock, Effect, Option, Schema, Array as Arr, Number as Num } from 'effe
 
 import { Anatomy, readableCatalog } from '../anatomy/anatomy.ts'
 import { Assistant } from '../assistant/assistant.ts'
+import { Blood } from '../blood/blood.ts'
 import { Caffeine } from '../caffeine/caffeine.ts'
 import { parisToday, parisWall } from '../days.ts'
 import { Diary } from '../food/diary.ts'
@@ -361,3 +362,15 @@ export const bodyHistoryOf = (days: number) =>
     return bodyHistory({ from, to }, notes, catalog)
   })
 export type BodyHistoryView = Effect.Success<ReturnType<typeof bodyHistoryOf>>
+
+// The /bilans page: the test of the day asked, else the latest (null: none yet), the server's day,
+// and whether Claude can read here
+export const blood = (asked: string | undefined) =>
+  Effect.gen(function* () {
+    return {
+      today: parisWall(yield* Clock.currentTimeMillis).day,
+      test: yield* Blood.use((service) => service.view(asked ?? null)),
+      assistant: Option.isSome(yield* Assistant),
+    }
+  })
+export type BloodView = Effect.Success<ReturnType<typeof blood>>

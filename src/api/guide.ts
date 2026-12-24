@@ -1,5 +1,7 @@
 import { Array as Arr, Record as Rec } from 'effect'
 
+import { BIODATABASE, EUBIVAS, G158, MARKER_KEYS, MARKERS } from '../blood/markers.ts'
+import { CATALOGUE } from '../blood/reading.ts'
 import { DRINK_KINDS, DRINKS } from '../caffeine/intake.ts'
 import {
   BEDTIME_LEFT_MG,
@@ -75,6 +77,10 @@ const WRITES: ReadonlyArray<Piece> = [
     'log_meal logs when the user ate and delete_meal removes a meal logged by mistake'
   ),
   within(['body'], "body_history reads the pains pinned on the web app's 3D body map"),
+  within(
+    ['blood'],
+    'log_blood_test saves a blood test the user checked and delete_blood_test removes one'
+  ),
   within(['races'], "add_race and plan_race write the user's target races and their plans"),
   within(
     ['goals'],
@@ -124,6 +130,10 @@ Tables and views:
   ),
   within(['body'], ', body_history names the structures'),
   within(['journal', 'body'], '); one file each in data/journal/.'),
+  within(
+    ['blood'],
+    '\n- the blood tests are not in SQL: blood_tests (file data/blood.json; guide blood).'
+  ),
   within(
     ['caffeine'],
     `\n- caffeine: what the user drank (log_caffeine; delete_caffeine removes a mistake): time (the instant drunk, its key), day (Paris), kind (${Arr.join(DRINK_KINDS, ', ')}), mg, note; one file each in data/caffeine/. caffeine_today and caffeine_vs_sleep estimate what is left in the body.`
@@ -270,6 +280,35 @@ const PAINS: ReadonlyArray<Piece> = [
   ),
 ]
 
+// G158's limits as the table holds them, each in its marker's own unit
+const ALERTS = Arr.join(
+  Arr.flatMap(MARKER_KEYS, (key) => {
+    const { alert, unit } = MARKERS[key]
+    if (alert === null) {
+      return []
+    }
+    const limits = [
+      ...(alert.low === undefined ? [] : [`≤ ${alert.low} ${unit}`]),
+      ...(alert.high === undefined ? [] : [`≥ ${alert.high} ${unit}`]),
+      ...(alert.timesUpper === undefined
+        ? []
+        : [`≥ ${alert.timesUpper} times the upper bound printed`]),
+    ]
+    return [`${key} ${Arr.join(limits, ' or ')}`]
+  }),
+  '; '
+)
+
+const BLOOD = `A blood test is one day's report (data/blood.json, not in SQL), each line as printed: name, marker (the catalogue's key below, null for an analysis outside it), value, qualifier (< or >: the value is an interval, « < 5 » is from 0 to 5), unit, low and high (the bounds the lab printed, null when not printed). The app reads it by its own rules (src/blood/analysis.ts): rely on them, never recompute them, and never diagnose: name no disease, and never call a value fine unless its range is normal and its urgency no.
+Level. range, against the lab's bounds: low or high when every value the line can be is past one, normal when all are within, none without a bound or when a < or > settles nothing (« > 200 » against 0 to 300). urgent, against the values a British lab telephones a doctor for (Royal College of Pathologists, G158 v2, May 2026: ${G158}), in the marker's own unit once converted, a value on a limit counting: ${ALERTS}. low or high: urgent; no: short of them; unchecked, with why: unit (a unit the marker's table does not convert), upper (AST or ALT without a printed upper bound), qualifier (a < or > across a limit).
+Change: since the latest earlier test with the same line (the same marker in units that compare: both in its table, or the same unit), in percent; null with a < or >. verdict real past the marker's reference change value, noise within it (limit: the one of its direction, a fall seen sooner than a rise), unknown without a published variation or outside the table (the percent alone, the same unit on both). 'unit': the marker was measured before, only in a unit that does not compare. The reference change value is log-normal (https://pmc.ncbi.nlm.nih.gov/articles/PMC8340502/): k = 1.96 × √2 × √ln(1 + CVA² + CVI²), a rise past e^k − 1, a fall past 1 − e^−k; CVA (the lab's) and CVI (the body's) from EuBIVAS (Carobene 2022: ${EUBIVAS}), else the CVI of the 2014 database (${BIODATABASE}) with half of it as the CVA.
+Notes: what the app's own data say can distort a value, each with its source. A strength session (the watch's or the session player's logbook) in the 7 days before the draw, on AST, ALT, LDH and CK; a run or a ride of 90 minutes or more in the 8 days before, on CK, LDH, AST and ferritin; 12 runs, rides or swims in the 28 days before, on a low haemoglobin or haematocrit (the blood diluted); an ill status period in the 7 days before or on the day, on CRP, the white cells and ferritin; a supplement taken that day with biotin, on TSH, FT3 and FT4, with creatine, on creatinine. The draw's own day is out of the session windows: blood is drawn in the morning. look: worth a look inside the lab's bounds: ferritin under 35 µg/L with those 12 outings, ferritin from 35 to 70 µg/L with CRP over 5 mg/L.
+place: look (urgent first, then out of the bounds, a real change, a look note), fine (within the bounds), unranked (no level). reading: Claude's, asked on /bilans, dropped when the test changes.
+Catalogue: ${CATALOGUE}.
+blood_tests: the test of a day (the latest by default; test null: none yet): day, days (every test's day), rows in that order (marker: the line as printed; label, its French name; group; level; change with since, the earlier test's day; notes; place), reading (at, summary, points, questions) or null.
+log_blood_test: saves a test from a report the user gave: each line as printed (only the current result when the report prints earlier ones; a white cell count in % takes marker null), shown to the user and saved once they checked it. A second report of the same day merges into it: a same line replaced, the others kept, the reading dropped. Refused: a day to come, more than 150 lines.
+delete_blood_test: removes the test of a day with its reading, and returns it.`
+
 const WORKOUTS = `Every write here changes the user's real Garmin Connect account: the watch gets it at its next sync with the Garmin Connect app. Every write takes dry_run: true (the exact requests, nothing sent) and is never retried.
 create_workout: a structured workout in the user's Garmin Connect library (runs with pace or heart-rate targets, warm-up, cool-down, repeat groups; strength circuits of exercises from Garmin's catalog, see find_exercises), scheduled on the given dates. Conventions: name runs with their date and plan, one workout per date (e.g. "Plan - tue 03/11 - Easy 40' + 5 strides"), and schedule each on its date; a routine (the same strength circuit every morning) is one workout scheduled on many dates. At most one scheduled workout a day: with two, the watch stops offering the run, so a date that already holds one in Garmin's calendar now (planned_workouts as last synced only when Garmin's calendar cannot be read, and the refusal says so) is refused unless allow_shared_days; a past date is always refused. A workout with the same name already in the library is refused (delete it first, or schedule the existing one), unless allow_duplicate_name.
 Steps: each ends after exactly one of duration ("3:00", "45'", 180 s), distance_m, reps (strength) or lap_button: true; one target at most: pace { slow, fast } ("6'10/km", or seconds per km) or hr { low, high } (bpm). Repeat groups: { repeat: 6, steps: [...] }. dry_run: true checks everything and returns the exact requests and the steps as the watch will show them, sending nothing. It returns the workout id, its calendar entries (schedule ids) and planned_workouts read back after the write.
@@ -292,6 +331,7 @@ export const GUIDE_TOPICS = [
   'goals',
   'caffeine',
   'pains',
+  'blood',
   'workouts',
   'morning',
   'sync',
@@ -333,6 +373,9 @@ const piecesOf = (topic: GuideTopic, on: ReadonlyArray<Feature>): ReadonlyArray<
     }
     case 'pains': {
       return PAINS
+    }
+    case 'blood': {
+      return [within(['blood'], BLOOD)]
     }
     case 'workouts': {
       return [always(WORKOUTS)]

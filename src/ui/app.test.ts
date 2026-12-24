@@ -28,6 +28,7 @@ const appAt = (url: string, initial: SettingsJson) => {
       Runs: refused,
       Sleep: refused,
       FoodDay: refused,
+      Blood: refused,
       Activity: refused,
       Goals: refused,
     })

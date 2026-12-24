@@ -1,7 +1,10 @@
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
-import { PhotoJson } from '../assistant/attachment.ts'
+import { FilesJson, PhotoJson } from '../assistant/attachment.ts'
+import { BloodTestJson } from '../blood/analysis.ts'
+import type { BloodTest } from '../blood/analysis.ts'
+import type { ReportAnswer } from '../blood/reading.ts'
 import { CaffeineIntakeJson, ClockSchema, InstantSchema, Mg } from '../caffeine/intake.ts'
 import type { CaffeineIntake } from '../caffeine/intake.ts'
 import { SettingsJson } from '../features.ts'
@@ -28,6 +31,7 @@ import type {
   ActivityView,
   AnalysesView,
   AreaView,
+  BloodView,
   BodyHistoryView,
   CaffeineView,
   ConnectionsView,
@@ -347,6 +351,34 @@ export class WebRpcs extends RpcGroup.make(
       body: opt(NoteBodyJson),
     },
     success: Json<JournalNote>(),
+    error: Refused,
+  }),
+
+  // The blood tests (/bilans): a test and its rows, a report read by Claude (nothing saved), the
+  // lines checked and saved, Claude's reading of a test, a test removed
+  Rpc.make('Blood', {
+    payload: { day: opt(StatusDay) },
+    success: Json<BloodView>(),
+    error: Refused,
+  }),
+  Rpc.make('ReadBlood', {
+    payload: { files: FilesJson },
+    success: Json<ReportAnswer>(),
+    error: Refused,
+  }),
+  Rpc.make('SaveBlood', {
+    payload: { day: StatusDay, markers: BloodTestJson.fields.markers },
+    success: Json<BloodTest>(),
+    error: Refused,
+  }),
+  Rpc.make('ExplainBlood', {
+    payload: { day: StatusDay },
+    success: Json<BloodTest>(),
+    error: Refused,
+  }),
+  Rpc.make('DeleteBlood', {
+    payload: { day: StatusDay },
+    success: Json<BloodTest>(),
     error: Refused,
   }),
 

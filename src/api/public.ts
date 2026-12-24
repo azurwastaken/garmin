@@ -1,5 +1,7 @@
 import { Clock, Duration, Effect, Option, Schema, pipe, Array as Arr } from 'effect'
 
+import { BloodTestJson } from '../blood/analysis.ts'
+import { Blood } from '../blood/blood.ts'
 import { Caffeine } from '../caffeine/caffeine.ts'
 import { ClockSchema, CaffeineIntakeJson, InstantSchema, Mg } from '../caffeine/intake.ts'
 import { DOSE_LIMIT_MG, HALF_LIFE_H, SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
@@ -625,6 +627,73 @@ const bodyHistoryTool = tool(
       ),
     }),
     handler: (input) => bodyHistoryOf(input.days ?? 30),
+  }
+)
+
+// --- The blood tests (/bilans): read by the app's rules, never a diagnosis
+
+const BloodDay = StatusDay.annotate({ description: 'The day the blood was drawn, YYYY-MM-DD' })
+
+const bloodTests = tool(
+  {
+    name: 'blood_tests',
+    title: 'Read a blood test',
+    description:
+      "The user's blood test of `day` (default the latest; test null: none yet). days: every test's day. rows, what to look at first: each line as printed (marker: its catalogue key or null) with level (range against the lab's bounds; urgent against the limits a lab phones a doctor for, or unchecked and why), change since the last test of that marker (real when past its normal variation), notes (what can distort it, each with its source) and place; reading: Claude's, asked on /bilans. Never a diagnosis: guide blood.",
+    method: 'GET',
+    path: '/blood',
+    tags: ['wellness'],
+    readOnly: true,
+    openWorld: false,
+    feature: 'blood',
+  },
+  {
+    input: Schema.Struct({ day: opt(BloodDay) }),
+    handler: (input) =>
+      Effect.map(
+        Blood.use((blood) => blood.view(input.day ?? null)),
+        (test) => ({ test })
+      ),
+  }
+)
+
+const logBloodTest = tool(
+  {
+    name: 'log_blood_test',
+    title: 'Save a blood test',
+    description:
+      "Save a blood test from a lab's report the user gave you: the day drawn and each line as printed (name, marker: a catalogue key of guide blood or null, value, qualifier < or > or null, unit, low and high: the lab's bounds or null). First show the user the lines you read, and save them only once they have checked them. A second report of the same day merges into it: a same line replaced, the others kept. Refused: a day to come. Returns the test as saved; blood_tests reads it.",
+    method: 'POST',
+    path: '/blood',
+    tags: ['wellness'],
+    readOnly: false,
+    openWorld: false,
+    feature: 'blood',
+  },
+  {
+    input: Schema.Struct({ day: BloodDay, markers: BloodTestJson.fields.markers }),
+    handler: (input) => Blood.use((blood) => blood.save(input)),
+  }
+)
+
+const deleteBloodTest = tool(
+  {
+    name: 'delete_blood_test',
+    title: 'Delete a blood test',
+    description:
+      'Delete the blood test of one day, saved by mistake (blood_tests lists the days), with Claude’s reading of it. Returns the test deleted.',
+    method: 'DELETE',
+    path: '/blood/{day}',
+    tags: ['wellness'],
+    readOnly: false,
+    destructive: true,
+    idempotent: true,
+    openWorld: false,
+    feature: 'blood',
+  },
+  {
+    input: Schema.Struct({ day: BloodDay }),
+    handler: (input) => Blood.use((blood) => blood.remove(input.day)),
   }
 )
 
@@ -1755,6 +1824,9 @@ const all = [
   journalTool,
   deleteNote,
   bodyHistoryTool,
+  bloodTests,
+  logBloodTest,
+  deleteBloodTest,
   setStatus,
   statusTool,
   deleteStatus,
@@ -1804,6 +1876,7 @@ export const INSTRUCTIONS = `You are the staff of one endurance athlete (coach, 
 - Only the tools listed exist: a part of the app that is off has none, nor a guide topic. Never suggest a tool that is not listed.
 - Read before you write: check the data (and sync_status when it looks stale) before advising.
 - Agree with the athlete before any write to Garmin (workouts, courses) or to a plan (nutrition, supplements, strength, races); use dry_run to show what would change. Writes to the journal, caffeine and meals log what the athlete just told you.
+- A blood test from a lab's report (log_blood_test, when listed): show the athlete the lines you read, and save them only once they have checked them.
 - A morning starts with morning_check when it is listed, the home page's own verdict and decision: give its decision.text as it is, then its why; go deeper (those listed of sleep_insights, body_history and caffeine_today) only when asked. When the athlete says they are ill, injured or away, set_status. Without morning_check, a morning starts with daily_readiness and planned_workouts, then those listed of sleep_insights, journal (or body_history) and caffeine_today.
 - Move a session only after a yes, with move_workout (to the day the decision names, when it names one).
 - A weekly review: weekly_load, planned_workouts and list_activities, then those listed of strength_history, body_history and nutrition_today.
