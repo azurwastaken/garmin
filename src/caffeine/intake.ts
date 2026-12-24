@@ -69,6 +69,23 @@ export type Instant = typeof InstantSchema.Type
 const instant = Brand.nominal<Instant>()
 export const instantOf = (ms: number) => instant(DateTime.formatIso(DateTime.makeUnsafe(ms)))
 
+// The first `count` instants from `at`, a millisecond apart, that no id in `taken` holds: ids
+// without randomness, distinct however many come at one instant
+export const freeInstants = (
+  taken: ReadonlySet<string>,
+  at: number,
+  count: number
+): ReadonlyArray<Instant> => {
+  const free: Array<Instant> = []
+  for (let ms = at; free.length < count; ms += 1) {
+    const candidate = instantOf(ms)
+    if (!taken.has(candidate)) {
+      free.push(candidate)
+    }
+  }
+  return free
+}
+
 export const CaffeineIntakeJson = Schema.Struct({
   // When it was drunk
   time: InstantSchema,

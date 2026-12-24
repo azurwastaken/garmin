@@ -1,4 +1,4 @@
-import { Option, Order, Result, Record as Rec, String as Str, Array as Arr } from 'effect'
+import { DateTime, Option, Order, Result, Record as Rec, String as Str, Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import {
@@ -6,6 +6,7 @@ import {
   decodeIntake,
   DRINK_KINDS,
   DRINKS,
+  freeInstants,
   instantOf,
   intakePath,
   resolveIntake,
@@ -18,6 +19,25 @@ describe('the drink catalog', () => {
     expect(Arr.sort(DRINK_KINDS, Order.String)).toStrictEqual(
       Arr.sort(Rec.keys(DRINKS), Order.String)
     )
+  })
+})
+
+describe('free instants as ids', () => {
+  const at = DateTime.toEpochMillis(DateTime.makeUnsafe('2026-12-24T09:30:00.000Z'))
+  test('are distinct at one instant, a millisecond apart', () => {
+    expect(freeInstants(new Set(), at, 3)).toStrictEqual([
+      '2026-12-24T09:30:00.000Z',
+      '2026-12-24T09:30:00.001Z',
+      '2026-12-24T09:30:00.002Z',
+    ])
+  })
+  test('skip the taken ones', () => {
+    const taken = new Set([instantOf(at), instantOf(at + 2)])
+    expect(freeInstants(taken, at, 2)).toStrictEqual([
+      '2026-12-24T09:30:00.001Z',
+      '2026-12-24T09:30:00.003Z',
+    ])
+    expect(freeInstants(taken, at, 0)).toStrictEqual([])
   })
 })
 
