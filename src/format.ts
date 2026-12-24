@@ -68,6 +68,12 @@ export const longDay = written({ weekday: 'long', day: 'numeric', month: 'long' 
 // 28/10/2026
 export const numericDay = written({})
 
+// A day as `write` writes it, with its year when that is not today's: 3 mai 2025
+export const withYear = (write: (day: string) => string, day: string, today: string) =>
+  Str.slice(day, 0, 4) === Str.slice(today, 0, 4)
+    ? write(day)
+    : `${write(day)} ${Str.slice(day, 0, 4)}`
+
 // A stored local time (YYYY-MM-DDTHH:MM:SS) as 08:47
 export const localTime = (local: string) => Str.slice(local, 11, 16)
 

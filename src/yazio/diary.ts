@@ -15,8 +15,8 @@ import type { MealKind } from '../meals/meal.ts'
 import type { FoodRow } from '../tables.ts'
 
 // The Yazio diary, without I/O: the tokens, Yazio's answers decoded, the days a sync fetches, a
-// day's entries with their nutrients, one file per day in data/yazio/YYYY/ (the source of truth of
-// the food table, as every file of data/).
+// day's entries with their nutrients, one file per day in data/yazio/YYYY/ (with the app's own diary
+// of data/food/, the source of truth of the food table, as every file of data/).
 //
 // A product's nutrients are per g or ml, a recipe's per portion, a quick entry's its own: each
 // entry is stored with what its amount holds. A day's file keeps Yazio's own totals of the day,
@@ -84,19 +84,32 @@ const NutrientsJson = Schema.Struct({
 })
 type Nutrients = typeof NutrientsJson.Type
 
-// An amount `times` over, to 0.1; one Yazio does not give counts for 0
+// An amount `times` over, to 0.1; one Yazio does not give counts for 0 (in a day's totals, which
+// only tell whether the day changed)
 const scaled = (amount: Amount, times = 1) => Num.round((amount ?? 0) * times, 1)
 
+// What an entry's amount holds: a macro Yazio does not give stays unknown, never 0
+const ItemNutrientsJson = Schema.Struct({
+  kcal: Schema.Finite,
+  carb_g: Schema.NullOr(Schema.Finite),
+  protein_g: Schema.NullOr(Schema.Finite),
+  fat_g: Schema.NullOr(Schema.Finite),
+})
+type ItemNutrients = typeof ItemNutrientsJson.Type
+
+const known = (amount: Amount, times: number) =>
+  amount === null || amount === undefined ? null : Num.round(amount * times, 1)
+
 // The nutrients `times` over; none without the energy
-const totalsOf = (nutrients: Nutrients, times: number): Totals | null => {
+const totalsOf = (nutrients: Nutrients, times: number): ItemNutrients | null => {
   const kcal = nutrients['energy.energy'] ?? null
   return kcal === null
     ? null
     : {
         kcal: scaled(kcal, times),
-        carb_g: scaled(nutrients['nutrient.carb'], times),
-        protein_g: scaled(nutrients['nutrient.protein'], times),
-        fat_g: scaled(nutrients['nutrient.fat'], times),
+        carb_g: known(nutrients['nutrient.carb'], times),
+        protein_g: known(nutrients['nutrient.protein'], times),
+        fat_g: known(nutrients['nutrient.fat'], times),
       }
 }
 
@@ -178,16 +191,18 @@ const RecipeJson = Schema.Struct({ name: Schema.String, nutrients: NutrientsJson
 export type Recipe = typeof RecipeJson.Type
 export const decodeRecipe = Schema.decodeUnknownOption(RecipeJson)
 
-const FoodItemJson = Schema.Struct({
+// An entry of a day, Yazio's or the app's own diary's (food/food.ts: its id an instant, Yazio's a
+// UUID)
+export const FoodItemJson = Schema.Struct({
   id: Schema.String,
-  // Yazio's local YYYY-MM-DD HH:MM:SS
+  // Local YYYY-MM-DD HH:MM:SS
   time: Schema.String,
   meal: Schema.Literals(MEAL_KINDS),
   name: Schema.String,
   amount: Schema.NullOr(Schema.Finite),
   unit: Schema.NullOr(Schema.String),
   // Of the amount; null when Yazio no longer knows the product or the recipe
-  nutrients: Schema.NullOr(TotalsJson),
+  nutrients: Schema.NullOr(ItemNutrientsJson),
 })
 export type FoodItem = typeof FoodItemJson.Type
 
@@ -254,18 +269,21 @@ export const FoodDayJson = Schema.Struct({
   // ISO 8601
   fetched_at: Schema.String,
 })
-const decodeFoodDay = Schema.decodeUnknownOption(FoodDayJson)
+// What the food table reads of a day's file, Yazio's or the app's own diary's
+const decodeDayItems = Schema.decodeUnknownOption(
+  Schema.Struct({ day: FoodDayJson.fields.day, items: FoodDayJson.fields.items })
+)
 
-// One file's rows; a file not named by its day is refused, and an id is taken once, so the key
-// stays unique
+// One file's rows, from data/yazio/ or data/food/ (the ingest tells them apart); a file not named
+// by its day is refused, and an id is taken once, so the key stays unique
 const rowsOf = (file: {
   readonly path: string
   readonly json: Option.Option<unknown>
 }): Result.Result<ReadonlyArray<FoodRow>, string> =>
-  Option.match(Option.flatMap(file.json, decodeFoodDay), {
-    onNone: () => Result.fail('not a Yazio day'),
+  Option.match(Option.flatMap(file.json, decodeDayItems), {
+    onNone: () => Result.fail('not a food day'),
     onSome: ({ day, items }) =>
-      foodPath(day) === file.path
+      Str.endsWith(`/${Str.slice(day, 0, 4)}/${day}.json`)(file.path)
         ? Result.succeed(
             pipe(
               items,
@@ -280,7 +298,7 @@ const rowsOf = (file: {
               }))
             )
           )
-        : Result.fail(`not a Yazio day: its name is not its day (${day})`),
+        : Result.fail(`not a food day: its name is not its day (${day})`),
   })
 
 // The food table from the day files read (the ingest's part without I/O), and why each refused

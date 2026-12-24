@@ -1,5 +1,5 @@
 import { describe, expect, layer } from '@effect/vitest'
-import { Context, Effect, Layer, Array as Arr, String as Str } from 'effect'
+import { Context, Effect, Layer, Schema, Array as Arr, String as Str } from 'effect'
 import { FetchHttpClient, HttpRouter } from 'effect/http'
 import { RpcClient, RpcSerialization, RpcTest } from 'effect/rpc'
 
@@ -7,6 +7,7 @@ import { testLayer } from '../../test/fixtures.ts'
 import { fakeGarmin, json } from '../../test/garmin.ts'
 import { over } from '../../test/over.ts'
 import { Services } from '../app.ts'
+import { InstantSchema } from '../caffeine/intake.ts'
 import { SlugSchema } from '../races/slug.ts'
 import { Settings } from '../settings.ts'
 
@@ -49,6 +50,8 @@ class Server extends Context.Service<Server, (request: Request) => Promise<Respo
 }
 
 const HOST = 'health.test'
+
+const decodeInstant = Schema.decodeUnknownEffect(InstantSchema)
 
 // The browser's client, its fetch answered by the server's handler
 const overHttp = RpcClient.make(WebRpcs).pipe(
@@ -156,6 +159,51 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         const gone = yield* run(client, (api) => Effect.flip(api.DeleteMeal({ time: meal.time })))
         expect(gone).toMatchObject({ _tag: 'Refused' })
       })
+    )
+
+    test.effect(
+      'logs a food, shows it on its day and in the recents, deletes it; reads nothing without Claude',
+      () =>
+        Effect.gen(function* () {
+          const skyr = {
+            name: 'Skyr',
+            nutrients: { kcal: 63, carb_g: 4, protein_g: 10, fat_g: null },
+            quantity: { amount: 150, per: 100, unit: 'g' as const },
+          }
+          const logged = yield* run(client, (api) => api.LogFood({ meal: 'lunch', foods: [skyr] }))
+          expect(logged.foods).toMatchObject([
+            { meal: 'lunch', amount: 150, nutrients: { kcal: 94.5, protein_g: 15, fat_g: null } },
+          ])
+          const page = yield* run(client, (api) => api.FoodDay({}))
+          expect(page).toMatchObject({
+            day: page.today,
+            assistant: false,
+            eaten: { kcal: 95, protein_g: 15, partial: ['fat_g'] },
+            recents: [{ name: 'Skyr', quantity: { amount: 150 } }],
+          })
+          expect(page.meal).not.toBeNull()
+          // A day to come shows today
+          const later = yield* run(client, (api) => api.FoodDay({ day: '2999-01-01' }))
+          expect(later.day).toBe(later.today)
+
+          const id = yield* decodeInstant(logged.foods[0]?.id)
+          yield* run(client, (api) => api.DeleteFood({ day: logged.day, id }))
+          const after = yield* run(client, (api) => api.FoodDay({}))
+          expect(after.eaten.logged).toBe(false)
+          const gone = yield* run(client, (api) =>
+            Effect.flip(api.DeleteFood({ day: logged.day, id }))
+          )
+          expect(gone).toMatchObject({
+            _tag: 'Refused',
+            message: 'Cet aliment n’est plus dans le journal de ce jour.',
+          })
+          const unread = yield* run(client, (api) =>
+            Effect.flip(api.ReadFood({ text: 'une banane', photo: null }))
+          )
+          expect(unread.message).toMatch(
+            /^Pour lire ici, Health a besoin de ton abonnement Claude/u
+          )
+        })
     )
 
     test.effect('logs a coffee, shows it today, then deletes it', () =>

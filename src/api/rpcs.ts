@@ -1,9 +1,12 @@
 import { Schema } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
+import { PhotoJson } from '../assistant/attachment.ts'
 import { CaffeineIntakeJson, ClockSchema, InstantSchema, Mg } from '../caffeine/intake.ts'
 import type { CaffeineIntake } from '../caffeine/intake.ts'
 import { SettingsJson } from '../features.ts'
+import { HelpingJson } from '../food/food.ts'
+import type { Helping } from '../food/food.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import type { JournalNote } from '../journal/note.ts'
 import { MealJson } from '../meals/meal.ts'
@@ -13,6 +16,7 @@ import type { StatusPeriod } from '../morning/status.ts'
 import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
 import { ExerciseId, LOG_SOURCES, SessionLogJson } from '../strength/log.ts'
+import type { FoodItem } from '../yazio/diary.ts'
 import type { YazioLoginResult } from '../yazio/sync.ts'
 
 import { ANALYSIS_PERIODS, NUTRITION_SPANS, RUNS_SPANS, SLEEP_PERIODS } from './periods.ts'
@@ -26,6 +30,7 @@ import type {
   CaffeineView,
   ConnectionsView,
   DashboardView,
+  FoodDayView,
   LoginAnswer,
   NutritionView,
   ProjectionsView,
@@ -57,6 +62,13 @@ const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max))
 const Day = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u))
 const Variant = Schema.Literals(['gym', 'maison'])
 const opt = Schema.optionalKey
+
+// What Claude is asked to read for the food diary: a sentence, a photo, or both
+const FoodSaid = Text(4000).check(Schema.isMinLength(1))
+const FoodAsked = Schema.Union([
+  Schema.Struct({ text: FoodSaid, photo: Schema.NullOr(PhotoJson) }),
+  Schema.Struct({ text: Schema.Null, photo: PhotoJson }),
+])
 
 // A race's course or a past run's track, whose map area is downloaded
 const AreaTarget = Schema.Union([
@@ -146,6 +158,34 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('Nutrition', {
     payload: { span: Schema.Literals(NUTRITION_SPANS) },
     success: Json<NutritionView>(),
+    error: Refused,
+  }),
+  // The /repas page: a day's foods (today by default, and for a day to come), the week, the recents
+  Rpc.make('FoodDay', {
+    payload: { day: opt(StatusDay) },
+    success: Json<FoodDayView>(),
+    error: Refused,
+  }),
+  // What Claude reads in a photo or a sentence, as helpings for the page to check: nothing saved
+  Rpc.make('ReadFood', {
+    payload: FoodAsked,
+    success: Json<ReadonlyArray<{ readonly helping: Helping; readonly guessed: boolean }>>(),
+    error: Refused,
+  }),
+  // A meal's foods into the app's own diary: the foods as written, and their day
+  Rpc.make('LogFood', {
+    payload: {
+      day: opt(StatusDay),
+      meal: opt(MealJson.fields.kind),
+      foods: Schema.NonEmptyArray(HelpingJson).check(Schema.isMaxLength(50)),
+    },
+    success: Json<{ readonly day: string; readonly foods: ReadonlyArray<FoodItem> }>(),
+    error: Refused,
+  }),
+  // A food of the app's own diary removed (one of Yazio's has no instant for its id)
+  Rpc.make('DeleteFood', {
+    payload: { day: StatusDay, id: InstantSchema },
+    success: Json<FoodItem>(),
     error: Refused,
   }),
 

@@ -41,6 +41,7 @@ const NO_FACTS = { active_days: 0, strength_sessions: 0, running_km: 0, steps: [
 const entry = (
   fields: Pick<FoodEntry, 'day' | 'time' | 'meal' | 'kcal'> & Partial<FoodEntry>
 ): FoodEntry => ({
+  id: `e-${fields.time}`,
   name: 'Riz',
   amount: 100,
   unit: 'g',
@@ -160,6 +161,7 @@ describe('eatenOn, eatenDays', () => {
       carb_g: 60,
       protein_g: 21,
       fat_g: 10,
+      partial: ['kcal', 'carb_g', 'protein_g', 'fat_g'],
       meals: [
         {
           meal: 'breakfast',
@@ -167,12 +169,49 @@ describe('eatenOn, eatenDays', () => {
           carb_g: 30,
           protein_g: 10,
           fat_g: 5,
+          partial: ['kcal', 'carb_g', 'protein_g', 'fat_g'],
           entries: food.slice(1, 3),
         },
-        { meal: 'lunch', kcal: 620, carb_g: 30, protein_g: 10, fat_g: 5, entries: food.slice(3) },
+        {
+          meal: 'lunch',
+          kcal: 620,
+          carb_g: 30,
+          protein_g: 10,
+          fat_g: 5,
+          partial: [],
+          entries: food.slice(3),
+        },
       ],
     })
   })
+
+  // A food typed by hand with its kcal alone, or one Yazio gives without a macro
+  test.for([
+    { missing: { protein_g: null }, partial: ['protein_g'], protein: 10 },
+    {
+      missing: { carb_g: null, protein_g: null, fat_g: null },
+      partial: ['carb_g', 'protein_g', 'fat_g'],
+      protein: 10,
+    },
+    { missing: { kcal: null }, partial: ['kcal'], protein: 21 },
+    { missing: {}, partial: [], protein: 21 },
+  ] as const)(
+    'says which totals are at least what they show: $partial',
+    ({ missing, partial, protein }) => {
+      const day = [
+        entry({ day: '2026-11-24', time: '2026-11-24 08:05:00', meal: 'breakfast', kcal: 400 }),
+        entry({
+          day: '2026-11-24',
+          time: '2026-11-24 12:40:00',
+          meal: 'lunch',
+          kcal: 600,
+          ...missing,
+        }),
+      ]
+      expect(eatenOn(day, '2026-11-24')).toMatchObject({ partial, protein_g: protein })
+      expect(eatenDays(day, '2026-11-24')[6]).toMatchObject({ partial })
+    }
+  )
 
   test('tells a day not logged from one eaten, over the week up to today', () => {
     expect(

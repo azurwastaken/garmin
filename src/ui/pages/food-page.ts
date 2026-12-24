@@ -1,20 +1,91 @@
 import { Schema } from 'effect'
-import { Head } from 'effect/ui'
+import { AsyncResult } from 'effect/reactivity'
+import { Component, Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
+import type { FoodDayView } from '../../api/views.ts'
+import { addDays } from '../../days.ts'
+import { longDay, withYear } from '../../format.ts'
+import { AddFood } from '../food/add-food.ts'
+import { DayFoods, DayTotals } from '../food/day-foods.ts'
+import { WeekCard } from '../nutrition/eaten-section.ts'
+import { GetFoodDay } from '../queries/get-food-day.ts'
 import { AppRoute } from '../routes.ts'
 
-// The food diary of a day (?day=, today by default): what was eaten by meal, a food added from a
-// photo, a sentence, the recents or by hand, and the week. The nutrition part's.
+// The food diary of a day (?day=, today by default; a day to come shows today): what is left of its
+// target, a food added from a photo, a sentence, the recents or by hand, its foods by meal, and the
+// week. The nutrition part's.
 
-export const FoodPage = Html.component({
+// A day's page: today's has no ?day=
+const hrefOf = (day: string, today: string) =>
+  day === today ? AppRoute.Food.href() : AppRoute.Food.href({ search: { day } })
+
+const DayNav = <M>(h: Html.H<M>, { day, today }: FoodDayView) =>
+  h.nav
+    .class('periods day-nav')
+    .attr('aria-label', 'Jour')
+    .children(
+      h.a.attr('href', hrefOf(addDays(day, -1), today)).children('← Hier'),
+      h.a
+        .attr('href', hrefOf(today, today))
+        .attr('aria-current', day === today ? 'page' : undefined)
+        .class(day === today && 'on')
+        .children('Aujourd’hui'),
+      day < today && h.a.attr('href', hrefOf(addDays(day, 1), today)).children('Demain →')
+    )
+
+const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => [
+  h.div
+    .class('heading')
+    .children(
+      h.div(h.h1('Repas'), h.p.class('sub').children(withYear(longDay, view.day, view.today))),
+      DayNav(h, view)
+    ),
+  DayTotals(h, view.eaten, view.target),
+  AddFood(h, {
+    // A day of its own: another day's page starts its list afresh
+    key: view.day,
+    props: {
+      day: view.day,
+      today: view.today,
+      meal: view.meal,
+      recents: view.recents,
+      assistant: view.assistant,
+    },
+  }),
+  DayFoods(h, { key: view.day, props: { day: view.day, eaten: view.eaten } }),
+  WeekCard(h, { days: view.days, day: view.day, today: view.today }),
+]
+
+const FoodPageNoDeps = Html.component({
   name: 'FoodPage',
   props: Schema.Struct({ route: AppRoute.subset(['Food']) }),
   model: Schema.Struct({}),
   message: Schema.Never,
+  queries: {
+    food: {
+      query: GetFoodDay,
+      args: ({ props }) => {
+        const { day } = props.route.search
+        return day === undefined ? {} : { day }
+      },
+    },
+  },
 }).make({
   init: () => ({}),
   update: ($) => $.model,
   head: () => [Head.title('Repas')],
-  view: (h) => h.main(h.h1('Repas')),
+  view: (h) =>
+    h.main(
+      AsyncResult.match(h.queries.food, {
+        onInitial: () => [h.h1('Repas'), h.p.class('muted').children('Chargement…')],
+        onFailure: () => [
+          h.h1('Repas'),
+          h.p.attr('role', 'alert').children('Le journal des repas ne se charge pas.'),
+        ],
+        onSuccess: ({ value }) => Loaded(h, value),
+      })
+    ),
 })
+
+export const FoodPage = FoodPageNoDeps.pipe(Component.provide(GetFoodDay.layer))

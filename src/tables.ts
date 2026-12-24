@@ -520,21 +520,22 @@ export interface MealRow {
 
 export const meals = table<MealRow>()('meals', ['time', 'day', 'kind', 'note'])
 
-// What the user ate: an entry of their Yazio diary each, one file per day in data/yazio/ (see
-// yazio/diary.ts); rebuilt whenever one of them changes or goes
+// What the user ate: an entry each of the app's own diary (one file per day in data/food/, see
+// food/food.ts) or of their Yazio diary (data/yazio/, see yazio/diary.ts); rebuilt whenever one of
+// them changes or goes
 export interface FoodRow {
   // The diary's day
   readonly day: string
-  // Yazio's id of the entry
+  // The entry's: an instant in the app's own diary, Yazio's UUID
   readonly id: string
-  // When it was logged, Yazio's local YYYY-MM-DD HH:MM:SS
+  // Local YYYY-MM-DD HH:MM:SS: when it was eaten in the app's own diary, when it was logged in Yazio's
   readonly time: string
   readonly meal: MealKind
   readonly name: string
   // In `unit`: g or ml (a product), portion (a recipe); null for a quick entry
   readonly amount: number | null
   readonly unit: string | null
-  // Of the amount eaten; null when Yazio no longer knows the product or the recipe
+  // Of the amount eaten; null when unknown (a product Yazio no longer knows, a macro not given)
   readonly kcal: number | null
   readonly carb_g: number | null
   readonly protein_g: number | null

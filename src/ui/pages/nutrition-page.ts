@@ -70,7 +70,7 @@ const Loaded = <M>(h: Html.H<M>, view: NutritionView) => {
     h.div
       .class('grid cols-3')
       .children(TargetCard(h, view), TrendCard(h, view), PhaseCard(h, view)),
-    EatenSection(h, { eaten: view.eaten, days: view.eaten_days, target: view.target }),
+    EatenSection(h),
     IdeasSection(h, { ideas: view.ideas, target: view.target, type: view.day.type }),
     SupplementsSection(h, view.supplements),
     h.section

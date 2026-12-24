@@ -7,6 +7,8 @@ import { Query } from 'effect/ui'
 export const GarminTag = Query.Tag('garmin')
 export const CaffeineTag = Query.Tag('caffeine')
 export const MealsTag = Query.Tag('meals')
+// The food diary: the app's own, and Yazio's as synced
+export const FoodTag = Query.Tag('food')
 // The journal's notes, the pains pinned on the body map
 export const JournalTag = Query.Tag('journal')
 // The strength logbook and the machines' settings

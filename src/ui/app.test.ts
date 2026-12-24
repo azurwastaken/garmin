@@ -27,6 +27,7 @@ const appAt = (url: string, initial: SettingsJson) => {
       SaveSettings: (next) => Effect.sync(() => (settings = next)),
       Runs: refused,
       Sleep: refused,
+      FoodDay: refused,
       Activity: refused,
     })
   ).pipe(Layer.provideMerge(TestHost.layer()))

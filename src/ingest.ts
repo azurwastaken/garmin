@@ -121,7 +121,8 @@ const classify = (path: string): Kind | null => {
   if (/^meals\/\d{4}\/[^/]+\.json$/u.test(path)) {
     return { kind: 'meals' }
   }
-  if (/^yazio\/\d{4}\/\d{4}-\d{2}-\d{2}\.json$/u.test(path)) {
+  // A day of the Yazio diary, or of the app's own
+  if (/^(?:yazio|food)\/\d{4}\/\d{4}-\d{2}-\d{2}\.json$/u.test(path)) {
     return { kind: 'food' }
   }
   if (/^strength\/log\/\d{4}\/[^/]+\.json$/u.test(path)) {

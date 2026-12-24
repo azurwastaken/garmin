@@ -180,7 +180,7 @@ describe('itemsOf', () => {
         unit: 'portion',
         nutrients: { kcal: 600, carb_g: 60, protein_g: 45, fat_g: 18 },
       },
-      // A meal the log does not have is a snack; a nutrient Yazio does not give is 0
+      // A meal the log does not have is a snack; a nutrient Yazio does not give stays unknown
       {
         id: 'e3',
         time: '2026-12-17 16:00:00',
@@ -188,27 +188,44 @@ describe('itemsOf', () => {
         name: 'Barre',
         amount: null,
         unit: null,
-        nutrients: { kcal: 200, carb_g: 25, protein_g: 10, fat_g: 0 },
+        nutrients: { kcal: 200, carb_g: 25, protein_g: 10, fat_g: null },
       },
     ])
   })
 })
 
 describe('foodRows', () => {
-  test('turns the day files into rows, an entry once, and refuses one not named by its day', () => {
+  test('turns the day files of both diaries into rows, an entry once, and refuses one not named by its day', () => {
     const day = {
       day: '2026-12-17',
       totals: { kcal: 1096, carb_g: 133, protein_g: 65.4, fat_g: 23.6 },
       items: [...items, items[0]],
       fetched_at: '2026-12-17T10:00:00.000Z',
     }
+    // The app's own diary of the same day: both show
+    const own = {
+      day: '2026-12-17',
+      items: [
+        {
+          id: '2026-12-17T11:30:00.000Z',
+          time: '2026-12-17 12:30:00',
+          meal: 'lunch',
+          name: 'Skyr',
+          amount: 150,
+          unit: 'g',
+          nutrients: { kcal: 94.5, carb_g: 6, protein_g: 15, fat_g: null },
+        },
+      ],
+    }
     const { rows, errors } = foodRows([
       { path: foodPath('2026-12-17'), json: Option.some(day) },
+      { path: 'food/2026/2026-12-17.json', json: Option.some(own) },
       { path: 'yazio/2026/2026-12-16.json', json: Option.some(day) },
       { path: 'yazio/2026/2026-12-15.json', json: Option.some({ day: '2026-12-15' }) },
     ])
     expect(foodPath('2026-12-17')).toBe('yazio/2026/2026-12-17.json')
-    expect(rows).toHaveLength(4)
+    expect(rows).toHaveLength(5)
+    expect(rows[4]).toMatchObject({ id: '2026-12-17T11:30:00.000Z', kcal: 94.5, fat_g: null })
     expect(rows[0]).toStrictEqual({
       day: '2026-12-17',
       id: 'e1',
@@ -224,8 +241,8 @@ describe('foodRows', () => {
     })
     expect(rows[1]).toMatchObject({ id: 'e4', kcal: null, protein_g: null })
     expect([...errors]).toStrictEqual([
-      ['yazio/2026/2026-12-16.json', 'not a Yazio day: its name is not its day (2026-12-17)'],
-      ['yazio/2026/2026-12-15.json', 'not a Yazio day'],
+      ['yazio/2026/2026-12-16.json', 'not a food day: its name is not its day (2026-12-17)'],
+      ['yazio/2026/2026-12-15.json', 'not a food day'],
     ])
   })
 })

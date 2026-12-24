@@ -7,6 +7,8 @@ import { HIGH_MG, MIN_NIGHTS } from '../caffeine/sleep.ts'
 import { addDays, mondayOf, parisToday } from '../days.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
+import { Diary } from '../food/diary.ts'
+import { helpingOf, ReadFoodJson } from '../food/food.ts'
 import { COURSE_ACTIVITIES } from '../garmin/course-builder.ts'
 import { GarminCourses } from '../garmin/courses.ts'
 import { GarminLogin } from '../garmin/login.ts'
@@ -16,7 +18,7 @@ import { buildWorkout, findExercises, WorkoutSchema } from '../garmin/workout-bu
 import { GarminWorkouts } from '../garmin/workouts.ts'
 import { Journal } from '../journal/log.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
-import { MealJson } from '../meals/meal.ts'
+import { MEAL_KINDS, MealJson } from '../meals/meal.ts'
 import { Meals } from '../meals/meals.ts'
 import { PAIN_CAP, PAIN_DAYS } from '../morning/decision.ts'
 import { activeOn, isActiveOn, StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
@@ -1071,7 +1073,7 @@ const nutritionToday = tool(
     name: 'nutrition_today',
     title: "Today's nutrition target, weight trend, supplements and peak weight",
     description:
-      "What the nutrition plan says on a day (Paris; day, default today, e.g. tomorrow's long run): day (its type: rest, easy, quality or long, and why), target (kcal, protein, run carbs per hour), phase, trend (kg_per_week, its weigh-ins) and status (on-track, too-fast, slow, stalled, too-few, maintenance, no-phase), latest weigh-in; supplements (the day's intakes, nutrients vs upper limits); peak (lean mass, peak weight at 10-13 % fat, its dates); levers (ranked, with kcal effects); ideas (a day of meals for the target); eaten, eaten_days (Yazio diary). What each means: guide nutrition.",
+      "What the nutrition plan says on a day (Paris; day, default today, e.g. tomorrow's long run): day (its type and why), target (kcal, protein, run carbs per hour), phase, trend (kg_per_week, its weigh-ins) and status (on-track, too-fast, slow, stalled, too-few, maintenance, no-phase), latest weigh-in; supplements (intakes, nutrients vs upper limits); peak (peak weight at 10-13 % fat, its dates); levers (ranked); ideas (a day of meals); eaten (its foods by meal with their ids, partial: totals at least) and eaten_days (the app's diary and Yazio's). guide nutrition.",
     method: 'GET',
     path: '/nutrition/today',
     tags: ['nutrition'],
@@ -1091,6 +1093,62 @@ const nutritionToday = tool(
         const statuses = yield* Statuses.use((store) => store.list)
         return { ...view, period: activeOn(statuses, view.today) }
       }),
+  }
+)
+
+// --- The food diary (/repas): the app's own, beside Yazio's
+
+const logFood = tool(
+  {
+    name: 'log_food',
+    title: 'Log foods eaten',
+    description:
+      "Log what the user ate into the app's food diary: each food with its grams eaten and its values per 100 g (as read on the label, else usual tables); the app works out what the helping holds. day (default today) and meal (default by the clock today; required for another day). Refused: a day to come, more than 900 kcal or 102 g of macros in 100 g. When log_meal is listed, call it too: the sleep analysis reads meals, not foods. Returns day and foods (their ids, for delete_food).",
+    method: 'POST',
+    path: '/food',
+    tags: ['nutrition'],
+    readOnly: false,
+    openWorld: false,
+    feature: 'nutrition',
+  },
+  {
+    input: Schema.Struct({
+      day: opt(StatusDay.annotate({ description: 'YYYY-MM-DD in Paris, default today' })),
+      meal: opt(Schema.Literals(MEAL_KINDS)),
+      foods: Schema.NonEmptyArray(
+        Schema.Struct({
+          name: ReadFoodJson.fields.name,
+          grams: ReadFoodJson.fields.grams,
+          per_100g: ReadFoodJson.fields.per_100g,
+        })
+      ).check(Schema.isMaxLength(20)),
+    }),
+    handler: ({ foods, ...when }) =>
+      Diary.use((diary) => diary.log({ ...when, foods: Arr.map(foods, helpingOf) })),
+  }
+)
+
+const deleteFood = tool(
+  {
+    name: 'delete_food',
+    title: 'Delete a food',
+    description:
+      "Delete one food logged by mistake in the app's diary, named by its day and id (nutrition_today's eaten lists them; ours are instants). A food of the Yazio diary is Yazio's: it is changed there. Returns the food deleted.",
+    method: 'DELETE',
+    path: '/food/{day}/{id}',
+    tags: ['nutrition'],
+    readOnly: false,
+    destructive: true,
+    idempotent: true,
+    openWorld: false,
+    feature: 'nutrition',
+  },
+  {
+    input: Schema.Struct({
+      day: StatusDay.annotate({ description: 'YYYY-MM-DD in Paris' }),
+      id: InstantSchema.annotate({ description: 'The food’s id, e.g. 2026-12-24T11:40:00.000Z' }),
+    }),
+    handler: (key) => Diary.use((diary) => diary.remove(key)),
   }
 )
 
@@ -1544,6 +1602,8 @@ const all = [
   nutritionPlan,
   setNutritionPlan,
   nutritionToday,
+  logFood,
+  deleteFood,
   supplementsTool,
   setSupplements,
   strengthProgram,

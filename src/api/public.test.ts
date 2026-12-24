@@ -26,6 +26,7 @@ import { Ingest } from '../ingest.ts'
 import { DEFAULT_PLAN, PLAN_PATH } from '../nutrition/plan.ts'
 import { Settings } from '../settings.ts'
 import { DEFAULT_PROGRAM, phaseOn, PROGRAM_PATH } from '../strength/program.ts'
+import { foodPath } from '../yazio/diary.ts'
 
 import { GUIDE_TOPICS } from './guide.ts'
 import * as Mcp from './mcp.ts'
@@ -214,6 +215,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'daily_readiness',
           'delete_caffeine',
           'delete_course',
+          'delete_food',
           'delete_meal',
           'delete_note',
           'delete_status',
@@ -228,6 +230,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'list_races',
           'list_workouts',
           'log_caffeine',
+          'log_food',
           'log_meal',
           'log_note',
           'morning_check',
@@ -1315,6 +1318,114 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           data: { dinner: { nights: [], gap: [{ nights: 0 }, { nights: 0 }, { nights: 0 }] } },
         })
       })
+    )
+  })
+
+  describe('the food tools', () => {
+    test.effect(
+      "logs foods into the diary, sums them with Yazio's in nutrition_today, deletes only its own",
+      () =>
+        Effect.gen(function* () {
+          const today = yield* parisToday
+          // A day of Yazio's: its protein not given
+          const yazio = 'a1b2c3d4-0000-4000-8000-0000000000aa'
+          yield* put(foodPath(today), {
+            day: today,
+            totals: { kcal: 200, carb_g: 25, protein_g: 0, fat_g: 5 },
+            items: [
+              {
+                id: yazio,
+                time: `${today} 00:00:00`,
+                meal: 'snack',
+                name: 'Barre',
+                amount: null,
+                unit: null,
+                nutrients: { kcal: 200, carb_g: 25, protein_g: null, fat_g: 5 },
+              },
+            ],
+            fetched_at: `${today}T00:00:00.000Z`,
+          })
+          yield* Ingest.use((ingest) => ingest.run())
+          const skyr = {
+            name: 'Skyr',
+            grams: 150,
+            per_100g: { kcal: 63, protein: 10, carb: 4, fat: 0.2 },
+          }
+          const logged = yield* call('log_food', { meal: 'lunch', foods: [skyr] })
+          expect(logged).toMatchObject({
+            isError: false,
+            data: {
+              day: today,
+              foods: [
+                {
+                  name: 'Skyr',
+                  meal: 'lunch',
+                  amount: 150,
+                  unit: 'g',
+                  nutrients: { kcal: 94.5, carb_g: 6, protein_g: 15, fat_g: 0.3 },
+                },
+              ],
+            },
+          })
+          const { foods } = logged.data as { foods: ReadonlyArray<{ id: string }> }
+          const id = foods[0]?.id ?? ''
+          const eaten = Effect.map(
+            call('nutrition_today', {}),
+            ({ data }) =>
+              data as {
+                eaten: {
+                  kcal: number
+                  protein_g: number
+                  partial: ReadonlyArray<string>
+                  meals: ReadonlyArray<{ entries: ReadonlyArray<{ id: string }> }>
+                }
+                eaten_days: ReadonlyArray<{ kcal: number; partial: ReadonlyArray<string> }>
+              }
+          )
+          const day = yield* eaten
+          expect(day.eaten).toMatchObject({ kcal: 295, protein_g: 15, partial: ['protein_g'] })
+          expect(
+            Arr.flatMap(day.eaten.meals, (meal) => Arr.map(meal.entries, (entry) => entry.id))
+          ).toStrictEqual([id, yazio])
+          expect(day.eaten_days.at(-1)).toMatchObject({ kcal: 295, partial: ['protein_g'] })
+
+          const refused = (foods: ReadonlyArray<object>, when: object = {}) =>
+            Effect.map(call('log_food', { ...when, foods }), (answer) => answer.isError)
+          expect(yield* refused([{ ...skyr, per_100g: { ...skyr.per_100g, kcal: 901 } }])).toBe(
+            true
+          )
+          expect(
+            yield* refused([{ ...skyr, per_100g: { kcal: 400, carb: 50, protein: 30, fat: 22.5 } }])
+          ).toBe(true)
+          expect(yield* refused([{ ...skyr, grams: 0 }])).toBe(true)
+          expect(yield* refused([{ ...skyr, grams: 5001 }])).toBe(true)
+          expect(yield* refused([])).toBe(true)
+          expect(yield* call('log_food', { day: addDays(today, 1), foods: [skyr] })).toMatchObject({
+            isError: true,
+            message: 'Un jour à venir ne se note pas encore.',
+          })
+          expect(yield* call('log_food', { day: addDays(today, -1), foods: [skyr] })).toMatchObject(
+            {
+              isError: true,
+              message: 'Pour un autre jour qu’aujourd’hui, dis le repas.',
+            }
+          )
+
+          // Yazio's food is Yazio's: not an id of the diary
+          expect(yield* call('delete_food', { day: today, id: yazio })).toMatchObject({
+            isError: true,
+          })
+          const deleted = yield* request(`/api/food/${today}/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+          })
+          expect(deleted.status).toBe(200)
+          expect(yield* json(deleted)).toMatchObject({ id, name: 'Skyr' })
+          expect(yield* call('delete_food', { day: today, id })).toMatchObject({
+            isError: true,
+            message: 'Cet aliment n’est plus dans le journal de ce jour.',
+          })
+          expect((yield* eaten).eaten).toMatchObject({ kcal: 200, partial: ['protein_g'] })
+        })
     )
   })
 
