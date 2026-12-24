@@ -217,7 +217,11 @@ const isBefore = (text: string, index: number) => BEFORE.test(Str.slice(text, 0,
 
 // A number is no day before a unit or a word of a street, nor before another number that is no
 // clock, alone or after a slash, a colon, a dot or a dash (« rappeler le 06 12 34 56 78 »)
-const UNIT = /^\s*(?:kms?|m|kg|g|l|min|€|euros?|%|rue|avenue|av|boulevard|bd|bis|ter)(?![a-z])/u
+const UNIT =
+  /^\s*(?:kms?|m|kg|g|l|min|mn|€|euros?|%|rue|avenue|av|boulevard|bd|bis|ter|place|impasse|allee|chemin|quai|square|route|passage)(?![a-z])/u
+// « 1er » is no day before what it counts: « le 1er étage », « du 1er trimestre »
+const COUNTED_FIRST =
+  /^\s*(?:etage|trimestre|semestre|tour|jour|rdv|rendez-vous|comprime|cachet)s?(?![a-z])/u
 const endsADay = (rest: string) => {
   if (UNIT.test(rest) || /^\s*[/:.,-]\s*\d/u.test(rest)) {
     return false
@@ -227,9 +231,14 @@ const endsADay = (rest: string) => {
 }
 // The number at `index` of `text`, written `written` (« 12 », « 1er »), is a day: no clock starts
 // there, and what follows lets it be one
-const isDayNumber = (text: string, index: number, written: string) =>
-  Option.isNone(clockAt(Str.slice(text, index))) &&
-  endsADay(Str.slice(text, index + written.length))
+const isDayNumber = (text: string, index: number, written: string) => {
+  const rest = Str.slice(text, index + written.length)
+  return (
+    Option.isNone(clockAt(Str.slice(text, index))) &&
+    endsADay(rest) &&
+    !(Str.endsWith('er')(written) && COUNTED_FIRST.test(rest))
+  )
+}
 
 // Noël, Pâques, the new year: named, not read
 const HOLIDAY = /(?<![a-z])(?:noel|paques|nouvel\s+an|jour\s+de\s+l'an|1er\s+de\s+l'an)(?![a-z])/gu
@@ -240,17 +249,18 @@ const COUNTED = new RegExp(
   `(?<![a-z])(dans|sous|d'ici|il\\s+y\\s+a)\\s+(\\d{1,3}|${Arr.join(
     Arr.map(NUMBER_WORDS, ([word]) => word),
     '|'
-  )})\\s*(jours?|semaines?|mois|ans?|annees?|heures?|h|minutes?|min)(?![a-z])(?:\\s?([0-5]\\d)(?!\\d))?`,
+  )})\\s*(?:(jours?|semaines?|mois|ans?|annees?|minutes?|min|mn)(?![a-z])|(heures?|h)(?![a-z])(?:\\s?([0-5]\\d)(?!\\d))?)`,
   'gu'
 )
 const counted: Reader = (text, said) =>
   Arr.map(all(COUNTED, text), (found): Named => {
-    const [, word, written, unit = '', minutes] = found
+    const [, word, written, other, hours, minutes] = found
+    const unit = other ?? hours ?? ''
     const n = countOf(written)
     if (Str.startsWith('il')(word ?? '')) {
       return named(found, DATE, null)
     }
-    if (/^(?:h|heures?|min|minutes?)$/u.test(unit)) {
+    if (/^(?:h|heures?|min|minutes?|mn)$/u.test(unit)) {
       const total = Str.startsWith('h')(unit) ? n * 60 + Number(minutes ?? 0) : n
       const wall = parisWall(said.at + total * 60_000)
       return { ...named(found, DATE, wall.day), clock: wall.clock }
@@ -271,12 +281,19 @@ const WITH_YEAR = new RegExp(
     `|(?<![a-z\\d])(\\d{1,2}|premier)(?:er)?\\s+${MONTH}\\s+(\\d{4})(?!\\d)`,
   'gu'
 )
+// A year in two figures more than 20 years ahead is of the century before: « né le 03/02/86 »
+const fullYear = (year: number, today: string) => {
+  if (year >= 100) {
+    return year
+  }
+  return 2000 + year > yearOf(today) + 20 ? 1900 + year : 2000 + year
+}
 const withYear: Reader = (text, said) =>
   Arr.map(all(WITH_YEAR, text), (found) => {
     const [, d1, , m1, y1, y2, m2, d2, d3, m3, y3] = found
     const year = Number(y1 ?? y2 ?? y3)
     const day = dayOf(
-      year < 100 ? 2000 + year : year,
+      fullYear(year, said.today),
       m3 === undefined ? Number(m1 ?? m2) : monthNumber(m3),
       d3 === 'premier' ? 1 : Number(d1 ?? d2 ?? d3)
     )
@@ -421,7 +438,7 @@ const returning: Reader = (text) =>
 
 // ce week-end (today on a Saturday or a Sunday), le week-end prochain (never today); a note drops
 // the article before « prochain » and « dernier »
-const WEEKEND = /(?<![a-z])(?:(ce|le)\s+)?(?:week-?end|we)(?:\s+(prochain|dernier))?(?![a-z])/gu
+const WEEKEND = /(?<![a-z])(?:(ce|le)\s+)?(?:week[- ]?end|we)(?:\s+(prochain|dernier))?(?![a-z])/gu
 const weekends: Reader = (text, said) =>
   Arr.filterMap(all(WEEKEND, text), (found): Result.Result<Named, void> => {
     const [, which, after] = found
@@ -557,7 +574,7 @@ const namedMonths: Reader = (text, said) =>
 
 // demain, après-demain, aujourd'hui, ce soir; hier and avant-hier are behind
 const RELATIVE =
-  /(?<![a-z])(apres[- ]demain|avant[- ]hier|demain|hier|aujourd'?hui|ajd|cet?\s+(?:soir|matin|midi|apres[- ]midi|aprem))(?![a-z])/gu
+  /(?<![a-z])(apres[- ]demain|avant[- ]hier|demain|hier|aujourd(?:'|\s)?hui|ajd|c(?:e|et|ette)\s+(?:soir|matin|midi|apres[- ]midi|aprem))(?![a-z])/gu
 const relatives: Reader = (text, said) =>
   Arr.map(all(RELATIVE, text), (found) => {
     const word = found[1] ?? ''
@@ -678,6 +695,8 @@ const nearest = (today: string, n: number) => {
 const MOVE = `(?<![a-z])(?<!en\\s+|d')(?:decal|report|repouss|deplac|avanc)(?:e|ee|es|ees|er|ez)?(?![a-z])`
 export const MOVED = new RegExp(MOVE, 'u')
 const AFTER_A_MOVE = new RegExp(`${MOVE}\\s+$`, 'u')
+const BESIDE_A_PLACE = /(?<![a-z])(?:devant|derriere|a\s+cote|en\s+face)\s+$/u
+const WEEK_OF = /(?<![a-z])semaine\s+$/u
 
 const dayNumbers: Reader = (text, said) =>
   Arr.filterMap(all(NTH, text), (found): Result.Result<Named, void> => {
@@ -689,16 +708,20 @@ const dayNumbers: Reader = (text, said) =>
     // « premier » is a day before « du mois » (before a month it is read already)
     const isDayAt =
       premier === undefined ? isDayNumber(text, numberAt, written) : /^\s+du\s+mois/u.test(rest)
-    // « au N » alone is a place, a day right before a clock or right after a move
-    const placeOnly =
-      word === 'au' &&
-      !beforeAClock(rest) &&
-      !AFTER_A_MOVE.test(Str.slice(text, 0, placeOf(found).start))
-    if (!isDayAt || n < 1 || n > 31 || placeOnly) {
+    const before = Str.slice(text, 0, placeOf(found).start)
+    // « au N » alone is a place, a day right before a clock or right after a move; « le N » after
+    // « devant » and its like is a place
+    const place =
+      (word === 'au' && !beforeAClock(rest) && !AFTER_A_MOVE.test(before)) ||
+      (word === 'le' && BESIDE_A_PLACE.test(before))
+    if (!isDayAt || n < 1 || n > 31 || place) {
       return Result.failVoid
     }
+    // « du N » is the nearest, behind or ahead, save « semaine du N », the next
     const day =
-      word === 'du' ? nearest(said.today, n) : Option.getOrNull(Arr.head(nextDaysN(said.today, n)))
+      word === 'du' && !WEEK_OF.test(before)
+        ? nearest(said.today, n)
+        : Option.getOrNull(Arr.head(nextDaysN(said.today, n)))
     return Result.succeed({ ...named(found, DATE, day), nth: n })
   })
 

@@ -18,14 +18,15 @@ interface Span {
   readonly end: number
 }
 
-// 14h, 14 h 30, 14 heures, 14:30, then « et demie », « et quart », « moins le quart », « moins 10 »
-const CLOCK = `(\\d{1,2})(?:\\s?(?:heures?|h)(?:\\s?([0-5]\\d))?(?![a-z\\d])|:([0-5]\\d)(?![\\d:]))`
-const FIGURE_CLOCK = new RegExp(`(?<![\\d/,.:])${CLOCK}`, 'gu')
+// 14h, 14 h 30, 14h30mn, 14 heures, 14:30, then « et demie », « et quart », « moins le quart »,
+// « moins 10 »; a comma may touch it after a word (« demain,9h ») but not after a figure (« 37,2 »)
+const CLOCK = `(\\d{1,2})(?:\\s?(?:heures?|h)(?:\\s?([0-5]\\d)(?:mn|min)?)?(?![a-z\\d])|:([0-5]\\d)(?![\\d:]))`
+const FIGURE_CLOCK = new RegExp(`(?<![\\d/.:]|\\d,)${CLOCK}`, 'gu')
 // A range of clocks: « de 9 à 10h », « entre 8h et 12h », « 8-12h », « 14h30/16h », « 9h à 12h »; its
 // first figure goes without its « h » after « de » or « entre » and before a dash only, and « et »
 // joins two clocks only after « entre » (« à 9h et 21h » is two); rangeClock checks the form
 const CLOCK_RANGE = new RegExp(
-  `(?<![a-z\\d/,.:-])(?:(de|entre)\\s+)?(\\d{1,2})(\\s?(?:heures?|h)(?:\\s?([0-5]\\d))?|:([0-5]\\d))?` +
+  `(?<![a-z\\d/.:-]|\\d,)(?:(de|entre)\\s+)?(\\d{1,2})(\\s?(?:heures?|h)(?:\\s?([0-5]\\d))?|:([0-5]\\d))?` +
     `(\\s*[-/]\\s*|\\s+(?:a|et)\\s+)${CLOCK}`,
   'gu'
 )
@@ -41,7 +42,7 @@ const WORD_CLOCKS: Readonly<Record<string, number>> = {
 }
 // What makes a clock count without a day, and keeps it from being how long: « à 9h », « vers
 // midi », « avant 18h »; after « après » it counts while it is ahead
-const ANCHORED = /(?<![a-z])(?:a|vers|avant)\s+$/u
+const ANCHORED = /(?<![a-z])(?:a|vers(?:\s+les)?|avant)\s+$/u
 const AFTER = /(?<![a-z])apres\s+$/u
 const AT = /(?<![a-z])a\s+$/u
 // « soir » or « après-midi » right before or right after a clock under 12:00 makes it later
@@ -54,6 +55,9 @@ const OF_A_WORD = /^\s+de\s+(?!(?:la|le|les)(?![a-z])|l')[a-z]/u
 // before a way to go (« 6h de marche »)
 const OF = /^\s+(?:de(?![a-z])|d')/u
 const TRAVEL = /^\s+(?:de\s+(?:route|marche|vol|train|voiture)|d'avion)(?![a-z])/u
+// A pace is no clock: « allure 5:30/km »; nor what follows « depuis »: « fièvre depuis 8h »
+const PACE = /^\s*\/\s*km(?![a-z])/u
+const SINCE = /(?<![a-z])depuis\s+$/u
 // What says a figure under 5 h is a clock, said before it: « réveil 4h30 demain matin »
 const EARLY = /(?<![a-z])(?:reveil|lever|depart|decollage|partir|taxi|navette)(?![a-z])/u
 
@@ -102,7 +106,7 @@ export const clockAt = (text: string) =>
 // « de »; else, without « vers » or « avant », under 5 h (unless a « réveil » or its like is said
 // before) or a whole hour before « de » and a bare word. « du matin » after keeps it a clock
 const isHowLong = (hour: number, minute: string | undefined, before: string, rest: string) => {
-  if (TRAVEL.test(rest)) {
+  if (TRAVEL.test(rest) || PACE.test(rest)) {
     return true
   }
   if (PART_AFTER.test(rest)) {
@@ -192,7 +196,8 @@ export const clocksIn = (text: string, days: ReadonlyArray<Span>): ReadonlyArray
     pattern: RegExp,
     clock: (text: string, found: RegExpMatchArray) => Option.Option<Clock>
   ) => Arr.getSomes(Arr.map(all(pattern, text), (found) => clock(text, found)))
-  const free = (clock: Clock) => !Arr.some(days, overlaps(clock))
+  const free = (clock: Clock) =>
+    !Arr.some(days, overlaps(clock)) && !SINCE.test(Str.slice(text, 0, clock.start))
   const ranges = Arr.filter(read(CLOCK_RANGE, rangeClock), free)
   return [
     ...ranges,
@@ -200,6 +205,9 @@ export const clocksIn = (text: string, days: ReadonlyArray<Span>): ReadonlyArray
       read(FIGURE_CLOCK, figureClock),
       (clock) => free(clock) && !Arr.some(ranges, overlaps(clock))
     ),
-    ...Arr.map(all(WORD_CLOCK, text), (found) => wordClock(text, found)),
+    ...Arr.filter(
+      Arr.map(all(WORD_CLOCK, text), (found) => wordClock(text, found)),
+      (clock) => !SINCE.test(Str.slice(text, 0, clock.start))
+    ),
   ]
 }
