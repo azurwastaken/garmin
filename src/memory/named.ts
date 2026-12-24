@@ -28,6 +28,8 @@ export interface Said {
   readonly at: number
   // An anniversary always comes back: its date is never behind
   readonly anniversary: boolean
+  // What was moved is where it was moved to: a range is its end
+  readonly moved: boolean
 }
 
 // How precise a day is: a date (« demain », « le 12 ») over a weekday over a week or a month
@@ -308,7 +310,7 @@ const ranged = (said: Said, from: Bound, to: Bound) => {
   }
   return Option.match(lastUpTo(end, from), {
     onNone: () => null,
-    onSome: (begin) => (begin >= said.today ? begin : end),
+    onSome: (begin) => (begin >= said.today && !said.moved ? begin : end),
   })
 }
 const bound = (day = '', month?: string): Bound => ({
@@ -671,6 +673,12 @@ const nearest = (today: string, n: number) => {
       next !== null && daysBetween(last, today) >= daysBetween(today, next) ? next : null,
   })
 }
+// What says a move: « décalé(e)(s) », « décale », « décaler », « reporté », « repoussé »,
+// « déplacé », « avancé » (not « en avance », « d'avance »)
+const MOVE = `(?<![a-z])(?<!en\\s+|d')(?:decal|report|repouss|deplac|avanc)(?:e|ee|es|ees|er|ez)?(?![a-z])`
+export const MOVED = new RegExp(MOVE, 'u')
+const AFTER_A_MOVE = new RegExp(`${MOVE}\\s+$`, 'u')
+
 const dayNumbers: Reader = (text, said) =>
   Arr.filterMap(all(NTH, text), (found): Result.Result<Named, void> => {
     const [, word = '', figures, er, premier] = found
@@ -681,7 +689,12 @@ const dayNumbers: Reader = (text, said) =>
     // « premier » is a day before « du mois » (before a month it is read already)
     const isDayAt =
       premier === undefined ? isDayNumber(text, numberAt, written) : /^\s+du\s+mois/u.test(rest)
-    if (!isDayAt || n < 1 || n > 31 || (word === 'au' && !beforeAClock(rest))) {
+    // « au N » alone is a place, a day right before a clock or right after a move
+    const placeOnly =
+      word === 'au' &&
+      !beforeAClock(rest) &&
+      !AFTER_A_MOVE.test(Str.slice(text, 0, placeOf(found).start))
+    if (!isDayAt || n < 1 || n > 31 || placeOnly) {
       return Result.failVoid
     }
     const day =
@@ -727,8 +740,9 @@ const STREET = new RegExp(
 const withoutStreets = (text: string) =>
   Arr.reduce(Arr.map(all(STREET, text), placeOf), text, masked('_'))
 
-// Whatever follows « depuis » is behind
+// Whatever follows « depuis » is behind, and what follows « au lieu de » is not due
 const SINCE = /(?<![a-z])depuis(?:\s+(?:le|la|du|de|l'))*\s*$/u
+const INSTEAD = /(?<![a-z])au\s+lieu\s+(?:de\s+|du\s+|d')(?:la\s+|le\s+|l')?$/u
 
 // Every day the line names, in the order written
 export const namedIn = (said: Said): ReadonlyArray<Named> => {
@@ -745,6 +759,9 @@ export const namedIn = (said: Said): ReadonlyArray<Named> => {
       found,
       Order.mapInput(Order.Number, (day: Named) => day.start)
     ),
-    (day) => (SINCE.test(Str.slice(said.text, 0, day.start)) ? { ...day, day: null } : day)
+    (day) => {
+      const before = Str.slice(said.text, 0, day.start)
+      return SINCE.test(before) || INSTEAD.test(before) ? { ...day, day: null } : day
+    }
   )
 }

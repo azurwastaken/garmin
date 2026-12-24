@@ -416,6 +416,15 @@ const PHRASES: ReadonlyArray<Phrase> = [
   ['le premier comprimé à 8h', '2026-12-25T08:00'],
   ['loyer le 1er', '2027-01-01'],
   ['le premier du mois payer la nounou', '2027-01-01'],
+  ['réunion décalée du 5 au 12 janvier', '2027-01-12'],
+  ['réunion repoussée de mardi à jeudi', '2026-12-31'],
+  ['réunion de lundi reportée à mercredi 10h', '2026-12-30T10:00'],
+  ['rdv du 5 janvier déplacé au 12 janvier à 10h', '2027-01-12T10:00'],
+  ['point à 14h décalé à 16h', '2026-12-24T16:00'],
+  ['rdv de mardi 14h décalé à 15h', '2026-12-29T15:00'],
+  ['kiné jeudi au lieu de mardi', '2026-12-31'],
+  ['rdv du 12 avancé au 5', '2027-01-05'],
+  ['kiné reporté au 15', '2027-01-15'],
 ]
 
 // A day and a clock in Paris in winter, as the table writes them

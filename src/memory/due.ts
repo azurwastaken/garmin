@@ -7,7 +7,7 @@ import { StatusDay } from '../morning/status.ts'
 import { clocksIn, pad } from './clocks.ts'
 import type { Clock } from './clocks.ts'
 import { doneIn, foldedOf, writtenOf } from './done.ts'
-import { DATE, namedIn, weekdayOf } from './named.ts'
+import { DATE, MOVED, namedIn, weekdayOf } from './named.ts'
 import type { Named, Said } from './named.ts'
 
 // The day, and the clock when one is said, of a thing to remember, read out of what the user
@@ -150,12 +150,38 @@ const clockOf = (
   )
 }
 
+// What was moved is where it was moved to: the last day named is the due one, with its own clock
+// or the last one of the line (« rdv de mardi 14h décalé à 15h »)
+const byPlace = (clocks: ReadonlyArray<Clock>) =>
+  Arr.sort(
+    clocks,
+    Order.mapInput(Order.Number, (clock: Clock) => clock.start)
+  )
+const movedTo = (days: ReadonlyArray<Named>, clocks: ReadonlyArray<Clock>): Due | null =>
+  pipe(
+    Arr.last(days),
+    Option.filter(isDue),
+    Option.map((day) => ({
+      day: day.day,
+      clock:
+        day.clock ?? Option.getOrNull(Option.map(Arr.last(byPlace(clocks)), ({ clock }) => clock)),
+    })),
+    Option.getOrNull
+  )
+
 // A lone clock, in a line that names no day, counts only after « à », « vers » or « avant »:
 // today, or tomorrow when it is past; past in a clause that says something done, it is a note.
-// After « après » it counts while it is ahead, and not at all once past
-const loneClock = (clocks: ReadonlyArray<Clock>, now: Now, saysDone: SaysDone): Due | null =>
+// After « après » it counts while it is ahead, and not at all once past. Moved, it is the last one
+// (« point à 14h décalé à 16h »)
+const loneClock = (
+  clocks: ReadonlyArray<Clock>,
+  now: Now,
+  saysDone: SaysDone,
+  moved: boolean
+): Due | null =>
   pipe(
-    Arr.findFirst(clocks, (clock) => clock.anchor !== null),
+    Arr.filter(byPlace(clocks), (clock) => clock.anchor !== null),
+    moved ? Arr.last : Arr.head,
     Option.flatMap(({ start, clock, anchor }) => {
       if (clock >= now.clock) {
         return Option.some({ day: now.day, clock })
@@ -182,13 +208,17 @@ export const dueIn = (text: string, at: number): Due | null => {
     evening: now.clock < NIGHT_ENDS ? addDays(now.day, -1) : now.day,
     at,
     anniversary: /anniv/u.test(folded),
+    moved: MOVED.test(folded),
   }
   const saysDone = doneIn(written, folded)
   const found = namedIn(said)
   const days = joined(folded, found)
   const clocks = clocksIn(folded, found)
   if (Arr.isReadonlyArrayEmpty(days)) {
-    return loneClock(clocks, now, saysDone)
+    return loneClock(clocks, now, saysDone, said.moved)
+  }
+  if (said.moved) {
+    return movedTo(days, clocks)
   }
   return earliest(
     Arr.filterMap(days, (day): Result.Result<Due, void> => {
