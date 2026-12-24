@@ -2661,7 +2661,7 @@ button.tick:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 14px;
-  margin: 14px 0 0;
+  margin: 14px 0 16px;
 }
 .memory-said > p {
   margin: 0;
