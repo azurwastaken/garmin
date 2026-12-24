@@ -18,18 +18,22 @@ it and write workouts to your watch.
 
 ## ✨ What it does
 
-|     |                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🔄  | **Syncs Garmin Connect by itself.** Logs in like the mobile app (SSO + MFA), keeps only its tokens, and pulls activities, sleep, HRV, readiness, weigh-ins and the calendar every hour, or at once when Claude asks. The whole history on demand.                                                                                                                                                                                                        |
-| 📊  | **A web app to look at it.** Today first: the night against your own 28-day normal (green, orange, red, and why), the planned workout, the day's planned burn, your notes. Then stats, runs, every activity with its route and its curves, sleep night by night. Plain SVG charts, in two themes, each light and dark: classic (the default) and paper.                                                                                                  |
-| ⚖️  | **Withings weigh-ins too.** Connect a Withings scale once (OAuth): its weight, fat, muscle, water, bone mass and visceral fat land in the same `body` table every hour, on a loop of their own.                                                                                                                                                                                                                                                          |
-| 🚴  | **Activities sent to Strava.** Connect Strava once (OAuth, the upload right only): each activity's own FIT file goes there minutes after the watch synced, the breathing and meditation sessions kept off, which Garmin Connect's own link can't do.                                                                                                                                                                                                     |
-| 🤖  | **An MCP for Claude.** 49 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, and read-only SQL on everything. |
-| 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                                                                                       |
-| 🧩  | **One API, two faces.** One list of tools serves the MCP (`/mcp`) and REST with its OpenAPI document (`/api`).                                                                                                                                                                                                                                                                                                                                           |
-| 🫀  | **A 3D body map.** Click a 3D anatomical model (the whole body, head to toes) exactly where it hurts: the pain goes to your journal with its structure, and Claude reads it back (`body_history`) to triage it.                                                                                                                                                                                                                                          |
-| 🎛️  | **Only what you use.** The core is the dashboard, the runs, the activities, sleep and the watch. Everything else (the morning verdict, the journal, the body map, the sleep analysis, caffeine, races, nutrition, strength) is an optional part, off until you turn it on in `/settings`: its pages, its links and its MCP tools come and go with it.                                                                                                    |
-| 🔐  | **Private by design.** One password, or OAuth 2.1 for MCP clients. Raw files and SQLite on your disk, never in git; every secret in its own 0600 file.                                                                                                                                                                                                                                                                                                   |
+|     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🔄  | **Syncs Garmin Connect by itself.** Logs in like the mobile app (SSO + MFA), keeps only its tokens, and pulls activities, sleep, HRV, readiness, weigh-ins and the calendar every hour, or at once when Claude asks. The whole history on demand.                                                                                                                                                                                                                                                                               |
+| 📊  | **A web app to look at it.** Today first: the night against your own 28-day normal (green, orange, red, and why), the planned workout, the day's planned burn, your notes. Then stats, runs, every activity with its route and its curves, sleep night by night. Plain SVG charts, in two themes, each light and dark: classic (the default) and paper.                                                                                                                                                                         |
+| ⚖️  | **Withings weigh-ins too.** Connect a Withings scale once (OAuth): its weight, fat, muscle, water, bone mass and visceral fat land in the same `body` table every hour, on a loop of their own.                                                                                                                                                                                                                                                                                                                                 |
+| 🚴  | **Activities sent to Strava.** Connect Strava once (OAuth, the upload right only): each activity's own FIT file goes there minutes after the watch synced, the breathing and meditation sessions kept off, which Garmin Connect's own link can't do.                                                                                                                                                                                                                                                                            |
+| 🤖  | **An MCP for Claude.** 49 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, your food diary, your blood tests, what you must remember, your goals, and read-only SQL on everything. |
+| 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                                                                                                                                                              |
+| 🍽️  | **A food diary in ten seconds.** A photo of the plate or of the label, or a sentence: Claude names each food, its weight and its values per 100 g, the app does the arithmetic, you correct and add. What is left of the day's target, and the usual foods in one tap.                                                                                                                                                                                                                                                          |
+| 🩸  | **Blood tests, read with you.** The lab's PDF or its photos, copied line by line and checked by you before anything is kept: what is out of the lab's range, what really changed since the last test (past the marker's normal variation), what can distort it (a hard session, an illness, biotin) and what to ask the doctor. Never a diagnosis.                                                                                                                                                                              |
+| 🧠  | **A box for what must not be forgotten.** A line, a thing: « dentiste mardi 14h » gets its date by itself, what is due today or late comes up on the home page, the rest is found by a search.                                                                                                                                                                                                                                                                                                                                  |
+| 🎯  | **Goals, and whether they hold.** Write what you want to change: Claude proposes three methods, you take one. The app measures it day by day, from your own data when it can (steps, bedtime, meals logged), else from your ticks, and says to keep going, to adapt the weakest action or to try another method.                                                                                                                                                                                                                |
+| 🧩  | **One API, two faces.** One list of tools serves the MCP (`/mcp`) and REST with its OpenAPI document (`/api`).                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 🫀  | **A 3D body map.** Click a 3D anatomical model (the whole body, head to toes) exactly where it hurts: the pain goes to your journal with its structure, and Claude reads it back (`body_history`) to triage it.                                                                                                                                                                                                                                                                                                                 |
+| 🎛️  | **Only what you use.** The core is the dashboard, the runs, the activities, sleep and the watch. Everything else (the morning verdict, the journal, the body map, the sleep analysis, caffeine, races, nutrition, strength, blood tests, the memory, the goals) is an optional part, off until you turn it on in `/settings`: its pages, its links and its MCP tools come and go with it.                                                                                                                                       |
+| 🔐  | **Private by design.** One password, or OAuth 2.1 for MCP clients. Raw files and SQLite on your disk, never in git; every secret in its own 0600 file.                                                                                                                                                                                                                                                                                                                                                                          |
 
 TypeScript and [Effect](https://effect.website) end to end, and nothing else: the server is
 Effect's HTTP router, the MCP Effect's own, the pages Effect UI (rendered on the server, brought
@@ -142,9 +146,29 @@ day Yazio changes it.
 
 Every 30 minutes the app asks Yazio for its totals of each day of the last 90 days, then fetches
 the entries of the days that changed (products, recipes and quick entries, with what each amount
-holds) into `data/yazio/YYYY/<day>.json`, the `food` table. `/nutrition` shows what you ate against
-the day's target; `nutrition_today` gives it to Claude. Only the tokens are kept, in their own file
+holds) into `data/yazio/YYYY/<day>.json`, the `food` table, beside the app's own diary. `/repas` shows
+what you ate against the day's target; `nutrition_today` gives it to Claude. Only the tokens are kept, in their own file
 (`YAZIO_SESSION_PATH`, 0600).
+
+## 📸 Let Claude read a photo or a lab report (optional)
+
+The food diary, the blood tests and the goals can ask Claude. The app runs Claude Code, Anthropic's
+own program, which is in the image, signed in with your own Claude subscription: no API key, no
+price per photo, the limits of your plan.
+
+1. **Make a token** on your computer, with a Pro or a Max plan: `claude setup-token`. It lasts a
+   year.
+2. **Give it to the server:** `CLAUDE_CODE_OAUTH_TOKEN`. Without it nothing is ever asked: the pages
+   say so, everything can be typed by hand, and Claude's own app fills the same data through the MCP.
+
+Nothing leaves before you press a button, and the sentence beside it says what does: a photo or what
+you wrote (the diary), the report (a blood test, with your name if it is on it), a test's values and
+what can distort them (its reading), a goal, its figures and its methods (the plans). Claude only
+proposes: what it read is shown, corrected and saved by you. The app keeps neither the photo nor the
+PDF. Anthropic keeps an exchange 30 days, or 5 years when your account allows training
+([its page](https://code.claude.com/docs/en/data-usage),
+[the setting](https://claude.ai/settings/data-privacy-controls)). Each question is a program of its
+own, without a tool nor the app's files, stopped after 2 minutes.
 
 ## 🤖 Connect Claude
 
@@ -254,6 +278,42 @@ topics follow the parts that are on, like the tools.
   tap. `sleep_insights` reads them.
 - `delete_meal`: one meal logged by mistake, by its time: its file, then its row.
 
+**Your food diary** (one file a day in `data/food/`, the `food` table for the SQL)
+
+- `log_food`: what you ate, each food with its grams and its values per 100 g, in a meal of today or
+  of a past day; the app works out what the helping holds.
+- `delete_food`: one food logged by mistake, by its id (`nutrition_today` lists the day's). A food of
+  Yazio's is not the app's to delete.
+
+**Your blood tests** (`data/blood.json`, read on each call)
+
+- `blood_tests`: a test, the latest by default: each value against the range the lab printed, its
+  change since the last test and whether it is past the marker's normal variation (EuBIVAS 2022 and
+  the 2014 biological variation database, as reference change values), what can distort it from your
+  own data (a strength session, a long run, an illness, biotin, creatine), and the values a lab would
+  telephone a doctor for (Royal College of Pathologists, G158 v2, 2026).
+- `log_blood_test`: a report's values, with their units and their printed bounds. A second report of
+  the same day completes it.
+- `delete_blood_test`: one test, by its day.
+
+**Your memory** (`data/memory.json`, read on each call)
+
+- `remember`: one thing a line. A date said in French (« mardi 14h », « le 5 », « dans deux
+  semaines ») is read by itself.
+- `memories`: what is late, due today, to come, undated or done, or what a search finds.
+- `change_memory`, `delete_memory`: its words, its date, done or not; forgotten for good.
+
+**Your goals** (`data/goals.json`, read on each call)
+
+- `goals`: each goal with its measure, the method followed, its actions, their adherence over 7 and
+  28 days, the verdict (too early, not enough data, it holds, adapt this action, change the method)
+  and the methods already tried.
+- `save_goal`: a goal, its reason, its date and its measure; reached, dropped, or open again.
+- `start_method`: the method agreed with you, one to three actions, each with its cue, its times a
+  week and, when the app's data can tell, how it is checked. The one before closes with its adherence.
+- `adapt_action`: one action made easier or moved, in the same method.
+- `log_goal`: an action done or not on a day, or the measure's value.
+
 **Your races** (files in `data/races/`, read on each call)
 
 - `add_race`: a target race from its GPX (a track or a route; without altitudes, they are read
@@ -280,7 +340,7 @@ topics follow the parts that are on, like the tools.
   limit; the peak weight (the last 14 days' lean mass at 10–13 % body fat, and the range under the
   scale's ±5 points of error) and the plan's target, each with its gap and dates at the plan's pace;
   the levers, ranked, each with its number and window from your data; what you ate that day, by meal,
-  and over the week, from the Yazio diary; and a day of meal ideas for the target (CIQUAL's kcal and
+  and over the week, from the app's own diary and Yazio's; and a day of meal ideas for the target (CIQUAL's kcal and
   protein, the portions scaled to within 5 %, at least the protein).
 - `supplements`, `set_supplements`: the supplements you take, the whole list at once: brand,
   dose and moments (breakfast, lunch, dinner, bedtime, with a run), contents per serving, daily or
@@ -339,16 +399,19 @@ editor, step for step, and the course body is the one Connect's web client saves
 `/settings` picks the theme and turns the optional parts on, one by one. A part that is off has no
 page, no link, no MCP tool, no REST route and no `guide` topic.
 
-| Part        | Adds                                                                                                    |
-| ----------- | ------------------------------------------------------------------------------------------------------- |
-| `today`     | the home page's morning verdict, what to do today and the day's plan, `morning_check`, the status tools |
-| `journal`   | the notes on the home page, `log_note`, `journal`, `delete_note`                                        |
-| `body`      | `/body`, the 3D body map, `body_history`                                                                |
-| `sleep`     | the sleep page's advice and meals, `/analyses`, `sleep_insights`, `log_meal`, `delete_meal`             |
-| `caffeine`  | `/cafe`, the Café card, the caffeine tools, caffeine on `/analyses`                                     |
-| `races`     | `/races`, the 3D maps, the race and course tools, the race on `/projections`                            |
-| `nutrition` | `/nutrition`, the Yazio diary, the nutrition and supplement tools, the weight on `/projections`         |
-| `strength`  | `/renfo`, the session player, the strength tools                                                        |
+| Part        | Adds                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `today`     | the home page's morning verdict, what to do today and the day's plan, `morning_check`, the status tools                                     |
+| `journal`   | the notes on the home page, `log_note`, `journal`, `delete_note`                                                                            |
+| `body`      | `/body`, the 3D body map, `body_history`                                                                                                    |
+| `sleep`     | the sleep page's advice and meals, `/analyses`, `sleep_insights`, `log_meal`, `delete_meal`                                                 |
+| `caffeine`  | `/cafe`, the Café card, the caffeine tools, caffeine on `/analyses`                                                                         |
+| `races`     | `/races`, the 3D maps, the race and course tools, the race on `/projections`                                                                |
+| `nutrition` | `/repas`, the food diary (a photo, a sentence, Yazio), `/nutrition`, the food, nutrition and supplement tools, the weight on `/projections` |
+| `strength`  | `/renfo`, the session player, the strength tools                                                                                            |
+| `blood`     | `/bilans`, the blood tests and their tools                                                                                                  |
+| `memory`    | `/memoire`, its box and what is due on the home page, the memory tools                                                                      |
+| `goals`     | `/objectifs`, the day's actions on the home page, the goal tools                                                                            |
 
 Two themes, each light or dark with the system: `classic` (the default) and `paper` (ink on
 paper; at night, off-white ink on a near-black page).
@@ -442,6 +505,10 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
   (`activity:write`): the app reads none from Strava.
 - **The Yazio session.** The same, in `YAZIO_SESSION_PATH`. The Yazio email and password go to
   Yazio once, and are never stored nor logged.
+- **The Claude subscription's token** (`CLAUDE_CODE_OAUTH_TOKEN`) comes from the environment, like the
+  apps' secrets, and goes to Claude Code alone: the app writes it nowhere. The program gets nothing
+  else of the app's environment, no tool, and an empty home made for the run. What you send it goes
+  through its input, never its arguments, and is not logged.
 - **One password** guards the app.
   - It is chosen on `/setup` (any length) and changed on `/password`.
   - Only its scrypt hash is kept (`PASSWORD_PATH`).
@@ -464,36 +531,40 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 <details>
 <summary><b>🗂️ <code>data/</code> layout</b></summary>
 
-| Path                                       | What                                                                                   | From         |
-| ------------------------------------------ | -------------------------------------------------------------------------------------- | ------------ |
-| `fit/YYYY/<activityId>.fit`                | the activity's original FIT file                                                       | sync, export |
-| `fit/unmatched/<file>.fit`                 | export FIT files no Garmin Connect activity matches (kept, not ingested)               | export       |
-| `connect/activities/YYYY/<id>.json`        | Garmin Connect's activity summary (name, load, training effect, gear)                  | sync         |
-| `connect/activities/YYYY/<id>.export.json` | the export's summary of the activity, used when the API's is missing                   | export       |
-| `connect/strength/YYYY/<id>.json`          | a strength session's exercise sets, as Garmin Connect has them                         | sync         |
-| `connect/daily/YYYY/<date>.json`           | one day: stats, sleep, HRV, training readiness, max metrics                            | sync         |
-| `connect/body/YYYY-MM.json`                | a month of weigh-ins and body composition                                              | sync         |
-| `withings/YYYY-MM.json`                    | a month of Withings measure groups, as getmeas returned them                           | sync         |
-| `strava/<activityId>.json`                 | an activity sent to Strava: sent, already there or refused, its Strava id (not in SQL) | Strava sends |
-| `yazio/YYYY/<date>.json`                   | a day of the Yazio diary: its entries with their nutrients, Yazio's totals of the day  | sync         |
-| `connect/calendar/YYYY-MM.json`            | a month of the Garmin calendar (scheduled workouts)                                    | sync         |
-| `journal/YYYY/<instant>.json`              | one note of your journal                                                               | `log_note`   |
-| `caffeine/YYYY/<instant>.json`             | one drink with caffeine (time, kind, mg, note), from the MCP or the Café card          | the MCP      |
-| `meals/YYYY/<instant>.json`                | one meal (time, kind, note), from the MCP or the /sleep page                           | the MCP      |
-| `status/<from>.<kind>.json`                | one status period: ill, injured, travel or holiday (read on each request, not in SQL)  | `set_status` |
-| `connect/workouts/<workoutId>.json`        | a workout's steps                                                                      | sync         |
-| `races/<slug>.gpx`, `.json`, `.plan.json`  | a race's course, its facts, its plan (read on each request, not in SQL)                | `add_race`   |
-| `nutrition/plan.json`                      | the nutrition plan (read on each request, not in SQL)                                  | the MCP      |
-| `strength/program.json`                    | the strength programme (read on each request, not in SQL)                              | the MCP      |
-| `strength/log/YYYY/<instant>.json`         | one session followed in the session player: each set's reps, kg, seconds, feel         | the web app  |
-| `strength/machines.json`                   | each machine's settings (seat, pin) and load step (not in SQL)                         | the web app  |
-| `demos/<CATEGORY>/<EXERCISE>/`             | an exercise's animation from Garmin's catalog: its clips and stills, served at `/demo` | the app      |
-| `nutrition/supplements.json`               | the supplements taken (read on each request, not in SQL)                               | the MCP      |
-| `terrain/<area>/{z}/{x}/{y}.png`           | one area's relief tiles (terrarium) and its `tiles.json`, served at `/terrain`         | the app      |
-| `ortho/<area>/{z}/{x}/{y}.jpg`             | one area's aerial photos and its `tiles.json`, served at `/ortho`                      | the app      |
-| `export/<zip>/…`                           | the export's wellness JSON files, as extracted                                         | export       |
-| `anatomy/runner.glb`, `structures.json`    | the body map's 3D model and its catalog (CC BY-SA 4.0, see its README)                 | by hand      |
-| `garmin.db`                                | SQLite, rebuilt from the above                                                         | ingest       |
+| Path                                       | What                                                                                    | From                  |
+| ------------------------------------------ | --------------------------------------------------------------------------------------- | --------------------- |
+| `fit/YYYY/<activityId>.fit`                | the activity's original FIT file                                                        | sync, export          |
+| `fit/unmatched/<file>.fit`                 | export FIT files no Garmin Connect activity matches (kept, not ingested)                | export                |
+| `connect/activities/YYYY/<id>.json`        | Garmin Connect's activity summary (name, load, training effect, gear)                   | sync                  |
+| `connect/activities/YYYY/<id>.export.json` | the export's summary of the activity, used when the API's is missing                    | export                |
+| `connect/strength/YYYY/<id>.json`          | a strength session's exercise sets, as Garmin Connect has them                          | sync                  |
+| `connect/daily/YYYY/<date>.json`           | one day: stats, sleep, HRV, training readiness, max metrics                             | sync                  |
+| `connect/body/YYYY-MM.json`                | a month of weigh-ins and body composition                                               | sync                  |
+| `withings/YYYY-MM.json`                    | a month of Withings measure groups, as getmeas returned them                            | sync                  |
+| `strava/<activityId>.json`                 | an activity sent to Strava: sent, already there or refused, its Strava id (not in SQL)  | Strava sends          |
+| `yazio/YYYY/<date>.json`                   | a day of the Yazio diary: its entries with their nutrients, Yazio's totals of the day   | sync                  |
+| `food/YYYY/<date>.json`                    | a day of the app's own food diary: each food, its meal and what the helping holds       | `/repas`, the MCP     |
+| `blood.json`                               | the blood tests, each with Claude's reading if asked (read on each request, not in SQL) | `/bilans`, the MCP    |
+| `memory.json`                              | the things to remember, their dates, done or not (read on each request, not in SQL)     | `/memoire`, the MCP   |
+| `goals.json`                               | the goals, their methods, ticks and values (read on each request, not in SQL)           | `/objectifs`, the MCP |
+| `connect/calendar/YYYY-MM.json`            | a month of the Garmin calendar (scheduled workouts)                                     | sync                  |
+| `journal/YYYY/<instant>.json`              | one note of your journal                                                                | `log_note`            |
+| `caffeine/YYYY/<instant>.json`             | one drink with caffeine (time, kind, mg, note), from the MCP or the Café card           | the MCP               |
+| `meals/YYYY/<instant>.json`                | one meal (time, kind, note), from the MCP or the /sleep page                            | the MCP               |
+| `status/<from>.<kind>.json`                | one status period: ill, injured, travel or holiday (read on each request, not in SQL)   | `set_status`          |
+| `connect/workouts/<workoutId>.json`        | a workout's steps                                                                       | sync                  |
+| `races/<slug>.gpx`, `.json`, `.plan.json`  | a race's course, its facts, its plan (read on each request, not in SQL)                 | `add_race`            |
+| `nutrition/plan.json`                      | the nutrition plan (read on each request, not in SQL)                                   | the MCP               |
+| `strength/program.json`                    | the strength programme (read on each request, not in SQL)                               | the MCP               |
+| `strength/log/YYYY/<instant>.json`         | one session followed in the session player: each set's reps, kg, seconds, feel          | the web app           |
+| `strength/machines.json`                   | each machine's settings (seat, pin) and load step (not in SQL)                          | the web app           |
+| `demos/<CATEGORY>/<EXERCISE>/`             | an exercise's animation from Garmin's catalog: its clips and stills, served at `/demo`  | the app               |
+| `nutrition/supplements.json`               | the supplements taken (read on each request, not in SQL)                                | the MCP               |
+| `terrain/<area>/{z}/{x}/{y}.png`           | one area's relief tiles (terrarium) and its `tiles.json`, served at `/terrain`          | the app               |
+| `ortho/<area>/{z}/{x}/{y}.jpg`             | one area's aerial photos and its `tiles.json`, served at `/ortho`                       | the app               |
+| `export/<zip>/…`                           | the export's wellness JSON files, as extracted                                          | export                |
+| `anatomy/runner.glb`, `structures.json`    | the body map's 3D model and its catalog (CC BY-SA 4.0, see its README)                  | by hand               |
+| `garmin.db`                                | SQLite, rebuilt from the above                                                          | ingest                |
 
 </details>
 
@@ -539,9 +610,9 @@ Tables and views:
   day (Paris), kind, mg, note.
 - `meals`: when you ate (`log_meal`), one file each in `data/meals/`: time (its key), day (Paris),
   kind, note.
-- `food`: what you ate, from the Yazio diary, one file a day in `data/yazio/`: day, time logged,
-  meal, name, amount and unit, and what the amount holds (kcal, carbs, protein, fat). A day without
-  rows is a day not logged.
+- `food`: what you ate, from the app's own diary (`data/food/`) and Yazio's (`data/yazio/`), one file
+  a day each: day, time logged, meal, name, amount and unit, and what the amount holds (kcal, carbs,
+  protein, fat; a food typed by hand may have its kcal alone). A day without rows is a day not logged.
 - `raw_files`, `sync_runs`: what was ingested, and each sync with Garmin Connect.
 - Views: `activity_summary` (paces, minutes, zones in minutes), `weekly` (per ISO week and sport).
 
@@ -609,7 +680,22 @@ src/
                         (kinetics.ts), caffeine against the nights (sleep.ts), all without I/O;
                         caffeine.ts (the writer, the views)
   meals/                a meal and its kinds (meal.ts, without I/O); meals.ts (the writer)
-  yazio/                the food diary: Yazio's answers and the day files (diary.ts, without I/O),
+  json-files.ts         one JSON file of data/ changed under a lock and replaced whole, never written
+                        over when it does not read
+  assistant/            a question to Claude, on the owner's subscription: the files it carries
+                        (attachment.ts), what Claude Code is given and what it prints
+                        (claude-code.ts), both without I/O; the program's run (assistant.ts)
+  food/                 the app's own food diary: a helping and its day (food.ts), the question to
+                        Claude (reading.ts), both without I/O; diary.ts (the writer)
+  blood/                the markers, their units, normal variation and alert limits (markers.ts), a
+                        test read by rules (analysis.ts), the two questions to Claude (reading.ts),
+                        all without I/O; blood.ts (the file, the context from the app's data)
+  memory/               a French date in a sentence (due.ts), a thing and its lists (thing.ts), both
+                        without I/O; memory.ts (the file)
+  goals/                a goal and its methods (goal.ts), the adherence and the verdict
+                        (adherence.ts), the plans asked (plans.ts), all without I/O; what the data
+                        say of a day (facts.ts), goals.ts (the file)
+  yazio/                Yazio's food diary: Yazio's answers and the day files (diary.ts, without I/O),
                         its API (client.ts), the session's tokens (session.ts), the loop (sync.ts)
   nutrition/            the nutrition plan (plan.ts), the day's type (day-type.ts), the weight
                         trend (trend.ts), the supplements (supplements.ts), the peak weight
@@ -647,6 +733,21 @@ src/
   - The target races to come: days to go, the course, the predicted time.
   - The journal when it has notes.
   - Garmin's connection is a word in the header, a card when it needs a hand.
+  - With the `memory` part, the box under the title and what is late or due today; with the `goals`
+    part, the open goals' actions of the day.
+- `/repas`: the food diary, a day at a time.
+  - What is left of the day's target, the protein, the carbs and the fat.
+  - A photo, a sentence, a usual food or figures typed by hand: each food is shown with its grams and
+    its values, corrected, then added to a meal. A weight guessed by eye says so.
+  - The day by meal, the app's own foods deletable, and the last 7 days, a day not logged as a dash.
+- `/bilans`: the blood tests, one day at a time: what to look at first, then what is within the lab's
+  range and what has none; each value on its range, its change since the last test and whether it is
+  more than the marker's normal variation, what can distort it with its source; Claude's reading when
+  asked; a report to import, checked line by line before it is saved.
+- `/memoire`: the box, a search, then what is late, due today, to come, undated and done.
+- `/objectifs`: each goal with its method: the adherence over 7 and 28 days, the verdict and what to
+  do about it, the last seven days of each action to tick, its measure; three methods proposed, or
+  one written by hand; what was already tried.
 - `/runs`: running over 26 or 52 weeks, or all of it.
   - Volume: km per week and the time per HR zone.
   - Each run's pace, and the longest run.
@@ -761,8 +862,6 @@ src/
 - `/nutrition`: weight and nutrition, over 90 days or a year.
   - Today's target: the day's type (rest, easy, quality, long) from the planned or done session,
     its kcal, the protein, carbs per hour during a long run.
-  - What you ate, from the Yazio diary: today by meal against the target, and the last 7 days, a
-    day not logged as a dash.
   - Ideas for today: a breakfast, a lunch for the office microwave, a snack and a dinner (no oven),
     each meal's kcal and protein, the day's total against the target.
   - The weight trend against the plan (on track, too fast, slow, stalled, not enough weigh-ins),

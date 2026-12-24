@@ -24,7 +24,10 @@ keep anything personal out of it.
   rule is turned off on one line, with its reason: `// oxlint-disable-next-line <rule> -- <why>`.
   A word the spell-check refuses and that is right goes into `cspell.json`.
 - **Data:** `data/` holds private health data and `.tokens/` session tokens. Tests and scripts
-  never write into them (use temp copies), and nothing from them leaves for an outside service.
+  never write into them (use temp copies), and nothing from them leaves for an outside service. One
+  exception, in the app itself: what the user sends to Claude with a button that says what leaves.
+- **Claude in the app** (`src/assistant/`): Claude Code on the owner's own subscription, never an API
+  key. It reads and proposes; the code computes and decides, and nothing it says is saved unseen.
 - **Optional parts:** what is not the core dashboard is a feature of `src/features.ts`, off by
   default and turned on in `/settings`: its tools carry `feature`, its pages are in `FEATURE_OF`
   (`src/ui/routes.ts`), its sections on a core page read the settings.
