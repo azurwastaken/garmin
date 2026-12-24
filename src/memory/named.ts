@@ -22,6 +22,9 @@ import { all, clockAt, pad, placeOf } from './clocks.ts'
 export interface Said {
   readonly text: string
   readonly today: string
+  // In the night, before 04:00, « demain », « après-demain » and a weekday are read as said the
+  // evening before: « demain 8h » said on Friday at 00:10 is Friday
+  readonly evening: string
   readonly at: number
   // An anniversary always comes back: its date is never behind
   readonly anniversary: boolean
@@ -139,7 +142,7 @@ const dayOf = (year: number, month: number, day: number) => `${year}-${pad(month
 const yearOf = (day: string) => Number(Str.slice(day, 0, 4))
 const monthOfDay = (day: string) => Number(Str.slice(day, 5, 7))
 const dateOf = (day: string) => Number(Str.slice(day, 8, 10))
-const weekdayOf = (day: string) =>
+export const weekdayOf = (day: string) =>
   DateTime.getPartUtc(DateTime.makeUnsafe(`${day}T00:00:00Z`), 'weekDay')
 
 // The first day of the month `months` from today's
@@ -358,34 +361,53 @@ const withMonth: Reader = (text, said) =>
   })
 
 // 12/01 (two figures on each side: « 1/2 comprimé » is none); one figure, or a dot, after « le »,
-// right after a weekday or right before a clock (« le 3/2 », « mardi 5/1 », « 5/1 14h »)
+// right after a weekday or right before a clock (« le 3/2 », « mardi 5/1 », « 5/1 14h »). After a
+// weekday such a date is its date only when it falls on that weekday; never before a unit
+// (« footing samedi 7.5 km »). The common fractions are dates after « le » only (« prendre 1/2 à
+// 20h »), and a line that notes a blood pressure holds none (« tension 13/8 »)
 const IN_FIGURES = /(?<![\d/.:,-]|\dh)(\d{1,2})([/.])(\d{1,2})(?!\d)(?![/.:-]\d)/gu
 const AFTER_LE = /(?<![a-z])le\s+$/u
-const AFTER_WEEKDAY = new RegExp(`(?<![a-z])(?:${FULL}|${Arr.join(SHORT, '|')})\\.?\\s+$`, 'u')
+const AFTER_WEEKDAY = new RegExp(`(?<![a-z])(${FULL}|${Arr.join(SHORT, '|')})\\.?\\s+$`, 'u')
+const FRACTIONS = ['1/2', '1/3', '2/3', '1/4', '3/4', '7/7']
+const MEASURE = /(?<![a-z])(?:tension(?![a-z])|ta\s+\d)/u
+const BEFORE_A_UNIT = /^\s*(?:kms?|m|kg|g|l|h|min|mn|€|euros?|%)(?![a-z])/u
 const beforeAClock = (rest: string) => {
   const gap = /^\s+(?:a\s+)?/u.exec(rest)
   return gap !== null && Option.isSome(clockAt(Str.slice(rest, gap[0].length)))
 }
+const weekdayNamed = (name = '') =>
+  Arr.contains(WEEKDAYS, name) ? indexOf(WEEKDAYS, name) : indexOf(SHORT, name)
 const inFigures: Reader = (text, said) =>
-  Arr.filterMap(all(IN_FIGURES, text), (found): Result.Result<Named, void> => {
-    const [, written = '', mark, monthWritten = ''] = found
-    const before = Str.slice(text, 0, placeOf(found).start)
-    const afterLe = AFTER_LE.test(before)
-    const placed =
-      afterLe || AFTER_WEEKDAY.test(before) || beforeAClock(Str.slice(text, placeOf(found).end))
-    const twoFigures = mark === '/' && written.length === 2 && monthWritten.length === 2
-    const day = Number(written)
-    const month = Number(monthWritten)
-    if (!placed && !twoFigures) {
-      return Result.failVoid
-    }
-    if (!exists(month, day)) {
-      return afterLe ? Result.succeed(named(found, DATE, null)) : Result.failVoid
-    }
-    return Result.succeed(
-      named(found, DATE, withoutYear(said, month, day, isBefore(text, placeOf(found).start)))
-    )
-  })
+  MEASURE.test(text)
+    ? []
+    : Arr.filterMap(all(IN_FIGURES, text), (found): Result.Result<Named, void> => {
+        const [whole, written = '', mark, monthWritten = ''] = found
+        const { start, end } = placeOf(found)
+        const before = Str.slice(text, 0, start)
+        const rest = Str.slice(text, end)
+        const afterLe = AFTER_LE.test(before)
+        const weekday = AFTER_WEEKDAY.exec(before)
+        const twoFigures = mark === '/' && written.length === 2 && monthWritten.length === 2
+        const fraction = Arr.contains(FRACTIONS, whole)
+        const placed = afterLe || weekday !== null || beforeAClock(rest)
+        if ((fraction && !afterLe) || (!placed && !twoFigures)) {
+          return Result.failVoid
+        }
+        if (!twoFigures && BEFORE_A_UNIT.test(rest)) {
+          return Result.failVoid
+        }
+        const day = Number(written)
+        const month = Number(monthWritten)
+        if (!exists(month, day)) {
+          return afterLe ? Result.succeed(named(found, DATE, null)) : Result.failVoid
+        }
+        const date = withoutYear(said, month, day, isBefore(text, start))
+        const offWeekday =
+          !twoFigures &&
+          weekday !== null &&
+          (date === null || weekdayOf(date) !== weekdayNamed(weekday[1]))
+        return offWeekday ? Result.failVoid : Result.succeed(named(found, DATE, date))
+      })
 
 // What comes back: « chaque … », « tous les … », a weekday in the plural, « du lundi au vendredi »
 const RETURNING = new RegExp(
@@ -541,7 +563,7 @@ const relatives: Reader = (text, said) =>
       return named(found, DATE, null)
     }
     if (Str.endsWith('demain')(word)) {
-      return named(found, DATE, addDays(said.today, Str.startsWith('apres')(word) ? 2 : 1))
+      return named(found, DATE, addDays(said.evening, Str.startsWith('apres')(word) ? 2 : 1))
     }
     return named(found, DATE, said.today)
   })
@@ -584,6 +606,7 @@ const WEEKDAY_NAME = new RegExp(
   `(?<![a-z])(?:(cet?)\\s+)?(${FULL})(?![a-z])(?:\\s+(prochain|dernier)(?!\\s+(?:delai|jour|carat))(?![a-z]))?(?:\\s+en\\s+(huit|8|quinze|15)(?![a-z\\d]))?`,
   'gu'
 )
+const WORDS_TOO = ['sam', 'mer', 'jeu']
 const SHORT_NAME = new RegExp(`(?<![a-z])(${Arr.join(SHORT, '|')})(?![a-z])\\.?`, 'gu')
 const nextWeekday = (today: string, weekday: number) =>
   addDays(today, ((weekday - weekdayOf(today) + 6) % 7) + 1)
@@ -598,7 +621,7 @@ const weekdays: Reader = (text, said) => [
     const next =
       ce !== undefined && weekday === weekdayOf(said.today)
         ? said.today
-        : nextWeekday(said.today, weekday)
+        : nextWeekday(said.evening, weekday)
     if (inSome !== undefined) {
       const weeks = inSome === 'huit' || inSome === '8' ? 1 : 2
       return { ...place, rank: WEEKDAY, day: addDays(next, weeks * 7), weekday }
@@ -616,7 +639,15 @@ const weekdays: Reader = (text, said) => [
     const gap = /^\s+(?:a\s+)?/u.exec(Str.slice(text, end))
     const next = gap === null ? '' : Str.slice(text, end + gap[0].length)
     const weekday = indexOf(SHORT, found[1])
-    const day = nextWeekday(said.today, weekday)
+    // « sam », « mer » and « jeu » are words too: without their full stop, never before « à »
+    const aWord =
+      Arr.contains(WORDS_TOO, found[1]) &&
+      !Str.endsWith('.')(found[0]) &&
+      /a\s+$/u.test(gap?.[0] ?? '')
+    if (aWord) {
+      return Result.failVoid
+    }
+    const day = nextWeekday(said.evening, weekday)
     const dated = datedWeekday(text, end, said, weekday, day)
     if (Option.isSome(dated)) {
       return Result.succeed({ start, end: dated.value.end, rank: DATE, day: dated.value.day })
@@ -647,7 +678,9 @@ const dayNumbers: Reader = (text, said) =>
     const written = premier ?? `${figures}${er ?? ''}`
     const numberAt = placeOf(found).end - written.length
     const rest = Str.slice(text, placeOf(found).end)
-    const isDayAt = premier !== undefined || isDayNumber(text, numberAt, written)
+    // « premier » is a day before « du mois » (before a month it is read already)
+    const isDayAt =
+      premier === undefined ? isDayNumber(text, numberAt, written) : /^\s+du\s+mois/u.test(rest)
     if (!isDayAt || n < 1 || n > 31 || (word === 'au' && !beforeAClock(rest))) {
       return Result.failVoid
     }
