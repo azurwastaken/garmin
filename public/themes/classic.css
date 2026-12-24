@@ -1502,6 +1502,10 @@ p.renfo-warn {
   font-size: 12px;
   color: var(--ink-2);
 }
+/* A key and its label, never apart */
+.renfo-legend > span {
+  display: inline-block;
+}
 .renfo-swatch {
   display: inline-block;
   width: 10px;
@@ -3049,7 +3053,7 @@ button.tick:focus-visible {
      table's row): a 44px tall hit area, the text where it was (the padding cancelled by the
      margin) */
   .sub a,
-  .note > a:only-child,
+  .note:not(.ask-sent) > a:only-child,
   .card > a:not(.cta, .race-ahead),
   .home-plan > a,
   .cafe-line-row a,
