@@ -2243,6 +2243,9 @@ button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
   gap: 12px;
   justify-items: start;
 }
+.ask + label {
+  margin-top: 16px;
+}
 .ask-sent {
   max-width: 60ch;
   margin: 0;
