@@ -8,7 +8,7 @@ import { sport } from '../../format.ts'
 import type { ConnectResult } from '../../strava/sync.ts'
 import type { Sent } from '../../strava/upload.ts'
 import { GarminTag } from '../queries/tags.ts'
-import { Api } from '../rpc.ts'
+import { Api, failureOf } from '../rpc.ts'
 
 // The Strava account the app sends the watch's activities to: is it connected, since when, how the
 // last sends went, and how to set it up. The page that places it gives the view it read, and what
@@ -166,10 +166,7 @@ const StravaCardNoDeps = Html.component({
             StravaLogout.make().pipe(
               Command.match({
                 onSuccess: () => StravaCardMessage.SucceededLogout(),
-                onFailure: (error) =>
-                  StravaCardMessage.FailedLogout({
-                    message: error._tag === 'Refused' ? error.message : 'Le serveur ne répond pas.',
-                  }),
+                onFailure: (error) => StravaCardMessage.FailedLogout({ message: failureOf(error) }),
               })
             )
           )

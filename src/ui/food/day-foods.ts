@@ -8,8 +8,9 @@ import { fmt } from '../../format.ts'
 import { MEAL_LABELS } from '../../meals/meal.ts'
 import type { Eaten, FoodEntry } from '../../nutrition/eaten.ts'
 import type { DayTarget } from '../../nutrition/plan.ts'
+import { failureOf } from '../rpc.ts'
 
-import { DeleteFood, REFETCH_BUDGET, failureOf } from './writes.ts'
+import { DeleteFood, REFETCH_BUDGET } from './writes.ts'
 
 // A day of the food diary (/repas): what is left of its target, and its foods by meal. The app's own
 // foods are deleted here; Yazio's are its own to change.
@@ -28,14 +29,22 @@ export const amountOf = ({ amount, unit }: Pick<FoodEntry, 'amount' | 'unit'>) =
 const atLeast = (eaten: Pick<Eaten, 'partial'>, nutrient: Eaten['partial'][number]) =>
   eaten.partial.includes(nutrient) ? 'au moins ' : ''
 
+// Over the target any day; under it, what is left to eat today, and of another day what it was
+const titleOf = (over: boolean, isToday: boolean) => {
+  if (over) {
+    return 'Au-dessus de la cible'
+  }
+  return isToday ? 'Reste à manger' : 'Sous la cible'
+}
+
 // What is left of the day's kcal, against the target; « au plus » when a food has no kcal
-export const DayTotals = <M>(h: Html.H<M>, eaten: Eaten, target: DayTarget) => {
+export const DayTotals = <M>(h: Html.H<M>, eaten: Eaten, target: DayTarget, isToday: boolean) => {
   const left = target.kcal - eaten.kcal
   const over = left < 0
   const unsure = eaten.partial.includes('kcal')
   const bound = over ? ' au moins' : ' au plus'
   return h.section.class('card food-day').children(
-    h.h2(over ? 'Au-dessus de la cible' : 'Reste à manger'),
+    h.h2(titleOf(over, isToday)),
     h.div
       .class('value')
       .children(

@@ -62,8 +62,8 @@ describe('eaten', () => {
     const weighed = (helping: Helping, amount: string) =>
       Result.getOrThrow(helpingTyped({ ...typedOf(helping), amount }))
     const twice = weighed(weighed(skyr, '33,3'), '150')
-    expect(eaten(twice).nutrients?.kcal).toBe(94.5)
-    expect(eaten(weighed(skyr, '33,3')).nutrients?.kcal).toBe(21)
+    expect(eaten(twice).nutrients.kcal).toBe(94.5)
+    expect(eaten(weighed(skyr, '33,3')).nutrients.kcal).toBe(21)
   })
 
   test('keeps a food typed as a whole as it is, and an unknown macro unknown', () => {
@@ -127,6 +127,16 @@ describe('helpingTyped', () => {
       Result.fail('Skyr : pas plus de 900 kcal pour 100 g.'),
     ],
     [
+      '2,4 g of oil at 21,6 kcal: 900 to 0.1',
+      { ...hand, name: 'Huile', amount: '2,4', kcal: '21,6', fat: '2,4' },
+      Result.succeed({ quantity: { amount: 2.4, per: 2.4, unit: 'g' } }),
+    ],
+    [
+      '7 g of sugar at 28 kcal',
+      { ...hand, name: 'Sucre', amount: '7', kcal: '28', carb: '7' },
+      Result.succeed({ quantity: { amount: 7, per: 7, unit: 'g' } }),
+    ],
+    [
       '102.5 g of macros in 100 g',
       { ...typed, carb: '50', protein: '30', fat: '22,5' },
       Result.fail('Skyr : pas plus de 102 g de macros pour 100 g.'),
@@ -175,18 +185,46 @@ describe('when it was eaten', () => {
   })
 
   // 12:40 in Paris
-  const at = Date.parse('2026-12-24T11:40:00.000Z')
-  test.for<[Parameters<typeof momentOf>[0], ReturnType<typeof momentOf>]>([
-    [{}, Result.succeed({ day: '2026-12-24', clock: '12:40', meal: 'lunch' })],
-    [{ meal: 'snack' }, Result.succeed({ day: '2026-12-24', clock: '12:40', meal: 'snack' })],
-    [{ day: '2026-12-25' }, Result.fail('Un jour à venir ne se note pas encore.')],
-    [{ day: '2026-12-23' }, Result.fail('Pour un autre jour qu’aujourd’hui, dis le repas.')],
+  const noon = '2026-12-24T11:40:00.000Z'
+  test.for<[string, Parameters<typeof momentOf>[0], ReturnType<typeof momentOf>]>([
+    [noon, {}, Result.succeed({ day: '2026-12-24', clock: '12:40', meal: 'lunch' })],
+    [noon, { meal: 'snack' }, Result.succeed({ day: '2026-12-24', clock: '12:40', meal: 'snack' })],
+    [noon, { day: '2026-12-25' }, Result.fail('Un jour à venir ne se note pas encore.')],
+    [noon, { day: '2026-12-23' }, Result.fail('Pour un autre jour qu’aujourd’hui, dis le repas.')],
     [
+      noon,
       { day: '2026-12-23', meal: 'dinner' },
       Result.succeed({ day: '2026-12-23', clock: '20:00', meal: 'dinner' }),
     ],
-  ])('%o', ([asked, expected]) => {
-    expect(momentOf(asked, at)).toStrictEqual(expected)
+    // 23:59:30, then 00:00:30 the day after, in Paris
+    [
+      '2026-12-24T22:59:30.000Z',
+      {},
+      Result.succeed({ day: '2026-12-24', clock: '23:59', meal: 'dinner' }),
+    ],
+    [
+      '2026-12-24T23:00:30.000Z',
+      {},
+      Result.succeed({ day: '2026-12-25', clock: '00:00', meal: 'breakfast' }),
+    ],
+    [
+      '2026-12-24T23:00:30.000Z',
+      { day: '2026-12-24', meal: 'dinner' },
+      Result.succeed({ day: '2026-12-24', clock: '20:00', meal: 'dinner' }),
+    ],
+    // The two 02:30 of the autumn change, summer time then winter time
+    [
+      '2026-10-25T00:30:00.000Z',
+      {},
+      Result.succeed({ day: '2026-10-25', clock: '02:30', meal: 'breakfast' }),
+    ],
+    [
+      '2026-10-25T01:30:00.000Z',
+      {},
+      Result.succeed({ day: '2026-10-25', clock: '02:30', meal: 'breakfast' }),
+    ],
+  ])('at %s, %o', ([at, asked, expected]) => {
+    expect(momentOf(asked, Date.parse(at))).toStrictEqual(expected)
   })
 })
 
@@ -223,6 +261,33 @@ describe('recentHelpings', () => {
     ])
     expect(recentHelpings(rows, 1)[0]?.nutrients.protein_g).toBeNull()
     expect(recentHelpings(rows, 2)).toHaveLength(2)
+  })
+})
+
+describe('recents within the bounds', () => {
+  // A row as the diary keeps it: the helping eaten, to 0.1
+  const rowOf = (grams: number, per_100g: typeof per100g): FoodRow => {
+    const food = eaten(helpingOf({ name: 'Huile', grams, per_100g }))
+    return {
+      day: '2026-12-20',
+      id: '2026-12-20T11:00:00.000Z',
+      time: '2026-12-20 12:00:00',
+      meal: 'lunch',
+      name: food.name,
+      amount: food.amount,
+      unit: food.unit,
+      kcal: food.nutrients.kcal,
+      carb_g: food.nutrients.carb_g,
+      protein_g: food.nutrients.protein_g,
+      fat_g: food.nutrients.fat_g,
+    }
+  }
+  test.for([
+    [2.4, { kcal: 900, carb: 0, protein: 0, fat: 100 }],
+    [0.3, { kcal: 884, carb: 0, protein: 0, fat: 100 }],
+    [4, { kcal: 400, carb: 50, protein: 30, fat: 21.5 }],
+  ] as const)('%s g of %o stays a recent', ([grams, per]) => {
+    expect(recentHelpings([rowOf(grams, per)], 8)).toHaveLength(1)
   })
 })
 

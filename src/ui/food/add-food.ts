@@ -4,22 +4,31 @@ import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
-import { eaten, helpingTyped, HelpingJson, kcalAgree, typedOf } from '../../food/food.ts'
+import {
+  eaten,
+  helpingTyped,
+  HelpingJson,
+  kcalAgree,
+  typedOf,
+  TypedHelpingJson,
+} from '../../food/food.ts'
 import type { Helping, TypedHelping } from '../../food/food.ts'
 import { fmt } from '../../format.ts'
 import { MEAL_KINDS } from '../../meals/meal.ts'
 import type { MealKind } from '../../meals/meal.ts'
 import { AskNote } from '../assistant/ask-note.ts'
 import { shrunk } from '../assistant/photo.ts'
-import { Api } from '../rpc.ts'
+import { RevealPanel } from '../body/reveal-panel.ts'
+import { Api, failureOf } from '../rpc.ts'
 
 import { amountOf } from './day-foods.ts'
-import { DeleteFood, LogFood, REFETCH_BUDGET, failureOf } from './writes.ts'
+import { DeleteFood, LogFood, REFETCH_BUDGET } from './writes.ts'
 
 // Adding to the food diary (/repas): a photo or a sentence that Claude reads, a recent food, or a
 // food typed by hand, into a list checked before « Ajouter ». The list's lines are kept as typed;
 // the grams recompute from the values read. On today's page, with no list being made, a recent is
-// added at its tap, with « Annuler ».
+// added at its tap, with « Annuler ». A list goes with the day shown and its meal: the one chosen
+// for it, else the clock's as the server last said it.
 
 // A photo is made this small before it leaves, which also drops the place the phone wrote in it
 const PHOTO_EDGE = 1568
@@ -27,19 +36,11 @@ const PHOTO_EDGE = 1568
 const Field = Schema.Literals(['name', 'amount', 'kcal', 'carb', 'protein', 'fat'])
 type FieldName = typeof Field.Type
 
-const TypedJson = Schema.Struct({
-  name: Schema.String,
-  amount: Schema.String,
-  kcal: Schema.String,
-  carb: Schema.String,
-  protein: Schema.String,
-  fat: Schema.String,
-  of: Schema.NullOr(
-    Schema.Struct({ per: Schema.Finite, unit: Schema.Literals(['g', 'ml', 'portion']) })
-  ),
+const LineJson = Schema.Struct({
+  key: Schema.Finite,
+  fields: TypedHelpingJson,
+  guessed: Schema.Boolean,
 })
-
-const LineJson = Schema.Struct({ key: Schema.Finite, fields: TypedJson, guessed: Schema.Boolean })
 type Line = typeof LineJson.Type
 
 const Meal = Schema.Literals(MEAL_KINDS)
@@ -68,10 +69,16 @@ const AddFoodMessage = UiSchema.TaggedEnum({
   ClickedRemove: { key: Schema.Finite },
   SelectedMeal: { meal: Meal },
   SubmittedDraft: {},
-  LoggedFoods: { said: Schema.String, undo: Schema.NullOr(InstantSchema) },
+  // through: the lines sent are those keyed under it; null for a recent's tap
+  LoggedFoods: {
+    said: Schema.String,
+    undo: Schema.NullOr(InstantSchema),
+    through: Schema.NullOr(Schema.Finite),
+  },
   ClickedUndo: {},
   SucceededUndo: {},
-  FailedWrite: { reason: Schema.String },
+  // A write of the list, or of a recent's tap and its « Annuler »
+  FailedWrite: { reason: Schema.String, of: Schema.Literals(['list', 'tap']) },
 })
 type Message = typeof AddFoodMessage.Type
 
@@ -126,7 +133,7 @@ const undoOf = (foods: ReadonlyArray<{ readonly id: string }>) => {
 }
 
 // The kcal of a helping as eaten
-const kcalOf = (helping: Helping) => eaten(helping).nutrients?.kcal ?? null
+const kcalOf = (helping: Helping) => eaten(helping).nutrients.kcal
 
 // What the recent's button says under its name: 150 g · 96 kcal
 const recentSaid = (helping: Helping) => {
@@ -138,8 +145,8 @@ const recentSaid = (helping: Helping) => {
 // The draft's total, from the lines that read: 640 kcal, 38 g de protéines
 const totalOf = (helpings: ReadonlyArray<Helping>) => {
   const added = Arr.map(helpings, eaten)
-  const kcal = Num.sumAll(Arr.map(added, (food) => food.nutrients?.kcal ?? 0))
-  const proteins = Arr.map(added, (food) => food.nutrients?.protein_g ?? null)
+  const kcal = Num.sumAll(Arr.map(added, (food) => food.nutrients.kcal))
+  const proteins = Arr.map(added, (food) => food.nutrients.protein_g)
   const protein = Num.sumAll(Arr.map(proteins, (g) => g ?? 0))
   const atLeast = Arr.some(proteins, (g) => g === null) ? 'au moins ' : ''
   return `${fmt(kcal)} kcal, ${atLeast}${fmt(protein)} g de protéines`
@@ -147,12 +154,7 @@ const totalOf = (helpings: ReadonlyArray<Helping>) => {
 
 // The figures' basis, as a field's label says it
 const basisOf = (of: TypedHelping['of']) => {
-  if (of === null) {
-    return 'en tout'
-  }
-  return of.unit === 'portion'
-    ? `pour ${fmt(of.per, 1)} portion`
-    : `pour ${fmt(of.per, 1)} ${of.unit}`
+  return of === null ? 'en tout' : `pour ${fmt(of.per, 1)} ${of.unit}`
 }
 
 const lineNote = (line: Line, helping: Helping | null) => {
@@ -212,7 +214,7 @@ const DraftLine = (h: Html.H<Message>, line: Line) => {
             .attrs({ inputmode: 'decimal', 'aria-label': `Quantité de ${fields.name}` })
             .value(fields.amount)
             .on('input', ({ value }) => changed('amount', value)),
-          fields.of.unit === 'portion' ? 'portion' : fields.of.unit
+          fields.of.unit
         ),
       h.span(`${fmt(helping === null ? null : kcalOf(helping))} kcal`),
       h.button
@@ -237,34 +239,39 @@ const AddFoodModel = Schema.Struct({
   text: Schema.String,
   reading: Schema.Boolean,
   pending: Schema.Boolean,
-  error: Schema.NullOr(Schema.String),
+  // Each failure is told beside its own control: the reading, the list, a recent's tap
+  readError: Schema.NullOr(Schema.String),
+  listError: Schema.NullOr(Schema.String),
+  tapError: Schema.NullOr(Schema.String),
   draft: Schema.Array(LineJson),
   next: Schema.Finite,
+  // The meal chosen for this list; none: the clock's (props.meal)
   meal: Schema.NullOr(Meal),
-  hand: TypedJson,
+  hand: TypedHelpingJson,
   handError: Schema.NullOr(Schema.String),
   // What was just added, and the food « Annuler » deletes
   added: Schema.NullOr(Schema.Struct({ said: Schema.String, undo: Schema.NullOr(InstantSchema) })),
 })
 
-const Draft = (h: Html.H<Message>, model: Model) => {
+// The list being made, one block brought into view on a phone when it appears
+const Draft = (h: Html.H<Message>, model: Model, meal: MealKind | null) => {
   const read = Arr.map(model.draft, (line) => helpingTyped(line.fields))
   const helpings = Arr.flatMap(read, (result) => (Result.isSuccess(result) ? [result.success] : []))
-  return [
+  return h.div.onMount(RevealPanel()).children(
     h.ul
       .class('lines food-draft')
       .attr('aria-label', 'À ajouter')
       .children(Arr.map(model.draft, (line) => DraftLine(h, line))),
     h.fieldset.class('food-meal').children(
       h.legend('Pour quel repas'),
-      Arr.map(MEAL_KINDS, (meal) =>
-        h.label.key(meal).children(
+      Arr.map(MEAL_KINDS, (kind) =>
+        h.label.key(kind).children(
           h.input
             .attrs({ type: 'radio', name: 'food-meal' })
             .class('visually-hidden')
-            .checked(model.meal === meal)
-            .on('change', AddFoodMessage.SelectedMeal({ meal })),
-          SHORT_MEALS[meal]
+            .checked(meal === kind)
+            .on('change', AddFoodMessage.SelectedMeal({ meal: kind })),
+          SHORT_MEALS[kind]
         )
       )
     ),
@@ -275,9 +282,10 @@ const Draft = (h: Html.H<Message>, model: Model) => {
         .class('primary')
         .disabled(model.pending)
         .on('click', AddFoodMessage.SubmittedDraft())
-        .children(model.meal === null ? 'Ajouter' : `Ajouter ${INTO[model.meal]}`)
+        .children(meal === null ? 'Ajouter' : `Ajouter ${INTO[meal]}`)
     ),
-  ]
+    model.listError !== null && h.p.class('error').attr('role', 'alert').children(model.listError)
+  )
 }
 
 const Ask = (h: Html.H<Message>, model: Model, assistant: boolean) =>
@@ -300,6 +308,7 @@ const Ask = (h: Html.H<Message>, model: Model, assistant: boolean) =>
             'Ou écris ce que tu as mangé',
             h.textarea
               .attrs({ placeholder: '200 g de skyr, une banane', maxlength: '4000' })
+              .disabled(model.reading)
               .value(model.text)
               .on('input', ({ value }) => AddFoodMessage.UpdatedText({ text: value }))
           ),
@@ -309,6 +318,8 @@ const Ask = (h: Html.H<Message>, model: Model, assistant: boolean) =>
             .disabled(model.reading)
             .children(model.reading ? 'Lecture…' : 'Lire')
         ),
+      model.readError !== null &&
+        h.p.class('error').attr('role', 'alert').children(model.readError),
     ],
     AskNote(h, {
       assistant,
@@ -332,6 +343,28 @@ const Recents = (h: Html.H<Message>, recents: ReadonlyArray<Helping>, pending: b
         .children(helping.name, h.small(recentSaid(helping)))
     )
   )
+
+// Where « Ajouté… » goes, above the recents and brought into view on a phone: what was just added
+// and its « Annuler », or why a recent was not
+const Added = (h: Html.H<Message>, model: Model) => [
+  model.added !== null &&
+    h.p
+      .class('status good')
+      .attr('role', 'status')
+      .onMount(RevealPanel())
+      .children(model.added.said),
+  (model.added?.undo ?? null) !== null &&
+    h.p(
+      h.button
+        .attr('type', 'button')
+        .class('secondary')
+        .disabled(model.pending)
+        .on('click', AddFoodMessage.ClickedUndo())
+        .children('Annuler')
+    ),
+  model.tapError !== null &&
+    h.p.class('error').attr('role', 'alert').onMount(RevealPanel()).children(model.tapError),
+]
 
 const ByHand = (h: Html.H<Message>, model: Model) =>
   h.details.class('food-hand').children(
@@ -379,14 +412,16 @@ const AddFoodNoDeps = Html.component({
   // Back never brings a question or a write in flight with it
   restore: (model) => UiStruct.evolve(model, { pending: false, reading: false }),
 }).make({
-  init: ($) => ({
+  init: () => ({
     text: '',
     reading: false,
     pending: false,
-    error: null,
+    readError: null,
+    listError: null,
+    tapError: null,
     draft: [],
     next: 0,
-    meal: $.props.meal,
+    meal: null,
     hand: EMPTY_HAND,
     handError: null,
     added: null,
@@ -396,8 +431,8 @@ const AddFoodNoDeps = Html.component({
     const read = (text: string | null, file: File | null) =>
       $.model.reading
         ? $.model
-        : $.evolve({ reading: true, error: null }).run(ReadFoods.make({ text, file }))
-    // Lines join the list, each with a key of its own
+        : $.evolve({ reading: true, readError: null }).run(ReadFoods.make({ text, file }))
+    // Lines join the list, each with a key of its own; a list that begins has no meal chosen yet
     const joined = (lines: ReadonlyArray<{ helping: Helping; guessed: boolean }>) => ({
       draft: [
         ...$.model.draft,
@@ -408,25 +443,31 @@ const AddFoodNoDeps = Html.component({
         })),
       ],
       next: $.model.next + lines.length,
+      ...($.model.draft.length === 0 ? { meal: null } : {}),
     })
-    // One write at a time: a double tap never logs a food twice
-    const log = (input: Parameters<typeof LogFood.make>[0], undoable: boolean) =>
+    // One write at a time: a double tap never logs a food twice. through: the lines sent, those
+    // keyed under it; null for a recent's tap, which « Annuler » can take back
+    const log = (input: Parameters<typeof LogFood.make>[0], through: number | null) =>
       $.model.pending
         ? $.model
-        : $.evolve({ pending: true, error: null, added: null }).run(
+        : $.evolve({ pending: true, listError: null, tapError: null, added: null }).run(
             LogFood.make(input).pipe(
               Command.match({
                 onSuccess: ({ foods }) =>
                   AddFoodMessage.LoggedFoods({
                     said: saidOf(foods[0]?.meal ?? 'snack', foods),
-                    undo: undoable ? undoOf(foods) : null,
+                    undo: through === null ? undoOf(foods) : null,
+                    through,
                   }),
-                onFailure: (error) => AddFoodMessage.FailedWrite({ reason: failureOf(error) }),
+                onFailure: (error) =>
+                  AddFoodMessage.FailedWrite({
+                    reason: failureOf(error),
+                    of: through === null ? 'tap' : 'list',
+                  }),
               }),
               Command.afterRefetch(REFETCH_BUDGET)
             )
           )
-    const otherDay = $.props.day === $.props.today ? {} : { day: $.props.day }
     return AddFoodMessage.match(message, {
       UpdatedText: ({ text }) => $.evolve({ text }),
       SubmittedSay: () => (Str.trim($.model.text) === '' ? $.model : read($.model.text, null)),
@@ -437,16 +478,17 @@ const AddFoodNoDeps = Html.component({
       // The sentence read stays until it gave something to eat
       ReadFoods: ({ foods }) =>
         foods.length === 0
-          ? $.evolve({ reading: false, error: NOTHING_READ })
+          ? $.evolve({ reading: false, readError: NOTHING_READ })
           : $.evolve({ reading: false, text: '', ...joined(foods) }),
-      FailedRead: ({ reason }) => $.evolve({ reading: false, error: reason }),
+      FailedRead: ({ reason }) => $.evolve({ reading: false, readError: reason }),
+      // Today, with no list being made, a tap adds the food: the server's clock gives its meal
       ClickedRecent: ({ index }) => {
         const helping = $.props.recents[index]
         if (helping === undefined) {
           return $.model
         }
-        return otherDay.day === undefined && $.model.draft.length === 0
-          ? log({ foods: [helping] }, true)
+        return $.props.day === $.props.today && $.model.draft.length === 0
+          ? log({ foods: [helping] }, null)
           : $.evolve(joined([{ helping, guessed: false }]))
       },
       UpdatedHand: ({ field, value }) => $.evolve({ hand: { ...$.model.hand, [field]: value } }),
@@ -469,66 +511,65 @@ const AddFoodNoDeps = Html.component({
       ClickedRemove: ({ key }) =>
         $.evolve({ draft: Arr.filter($.model.draft, (line) => line.key !== key) }),
       SelectedMeal: ({ meal }) => $.evolve({ meal }),
+      // The list goes with the day shown and the meal it shows
       SubmittedDraft: () => {
         const read = Result.all(Arr.map($.model.draft, (line) => helpingTyped(line.fields)))
         if (Result.isFailure(read)) {
-          return $.evolve({ error: read.failure })
+          return $.evolve({ listError: read.failure })
         }
-        if ($.model.meal === null) {
-          return $.evolve({ error: 'Choisis le repas.' })
+        const meal = $.model.meal ?? $.props.meal
+        if (meal === null) {
+          return $.evolve({ listError: 'Choisis le repas.' })
         }
         const foods = read.success
         return Arr.isReadonlyArrayNonEmpty(foods)
-          ? log({ ...otherDay, meal: $.model.meal, foods }, false)
+          ? log({ day: $.props.day, meal, foods }, $.model.next)
           : $.model
       },
-      LoggedFoods: ({ said, undo }) =>
+      // The lines sent leave the list, with the meal chosen for them; what joined since stays
+      LoggedFoods: ({ said, undo, through }) =>
         $.evolve({
           pending: false,
           added: { said, undo },
-          // A list added is done with; a recent tapped alone leaves it as it was
-          ...(undo === null ? { draft: [] } : {}),
+          ...(through === null
+            ? {}
+            : { draft: Arr.filter($.model.draft, (line) => line.key >= through), meal: null }),
         }),
       ClickedUndo: () => {
         const undo = $.model.added?.undo ?? null
         return undo === null || $.model.pending
           ? $.model
-          : $.evolve({ pending: true, error: null }).run(
+          : $.evolve({ pending: true, tapError: null }).run(
               DeleteFood.make({ day: $.props.day, id: undo }).pipe(
                 Command.match({
                   onSuccess: () => AddFoodMessage.SucceededUndo(),
-                  onFailure: (error) => AddFoodMessage.FailedWrite({ reason: failureOf(error) }),
+                  onFailure: (error) =>
+                    AddFoodMessage.FailedWrite({ reason: failureOf(error), of: 'tap' }),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
             )
       },
       SucceededUndo: () => $.evolve({ pending: false, added: null }),
-      FailedWrite: ({ reason }) => $.evolve({ pending: false, error: reason }),
+      FailedWrite: ({ reason, of }) =>
+        $.evolve(
+          of === 'list'
+            ? { pending: false, listError: reason }
+            : { pending: false, tapError: reason }
+        ),
     })
   },
+  // Asking, the list being made, what was just added, the recents, by hand
   view: (h, model) =>
     h.section
       .class('card food-add')
       .children(
         h.h2('Ajouter'),
         Ask(h, model, h.props.assistant),
+        model.draft.length > 0 && Draft(h, model, model.meal ?? h.props.meal),
+        Added(h, model),
         Recents(h, h.props.recents, model.pending),
-        model.added !== null && [
-          h.p.class('status good').children(model.added.said),
-          model.added.undo !== null &&
-            h.p(
-              h.button
-                .attr('type', 'button')
-                .class('secondary')
-                .disabled(model.pending)
-                .on('click', AddFoodMessage.ClickedUndo())
-                .children('Annuler')
-            ),
-        ],
-        model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error),
-        ByHand(h, model),
-        model.draft.length > 0 && Draft(h, model)
+        ByHand(h, model)
       ),
 })
 

@@ -25,13 +25,16 @@ const DayNav = <M>(h: Html.H<M>, { day, today }: FoodDayView) =>
     .class('periods day-nav')
     .attr('aria-label', 'Jour')
     .children(
-      h.a.attr('href', hrefOf(addDays(day, -1), today)).children('← Hier'),
+      // Yesterday is said of today only
+      h.a
+        .attr('href', hrefOf(addDays(day, -1), today))
+        .children(day === today ? '← Hier' : '← Veille'),
       h.a
         .attr('href', hrefOf(today, today))
         .attr('aria-current', day === today ? 'page' : undefined)
         .class(day === today && 'on')
         .children('Aujourd’hui'),
-      day < today && h.a.attr('href', hrefOf(addDays(day, 1), today)).children('Demain →')
+      day < today && h.a.attr('href', hrefOf(addDays(day, 1), today)).children('Lendemain →')
     )
 
 const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => [
@@ -41,7 +44,9 @@ const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => [
       h.div(h.h1('Repas'), h.p.class('sub').children(withYear(longDay, view.day, view.today))),
       DayNav(h, view)
     ),
-  DayTotals(h, view.eaten, view.target),
+  // Another day with nothing noted has nothing to weigh: « La journée » says it
+  (view.day === view.today || view.eaten.logged) &&
+    DayTotals(h, view.eaten, view.target, view.day === view.today),
   AddFood(h, {
     // A day of its own: another day's page starts its list afresh
     key: view.day,

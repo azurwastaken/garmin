@@ -2526,6 +2526,8 @@ button.tick:focus-visible {
 }
 .food-draft-end {
   display: flex;
+  /* As wide as the list it ends */
+  max-width: 720px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;

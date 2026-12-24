@@ -21,7 +21,7 @@ import type { ConnectResult } from '../../withings/sync.ts'
 import { GetConnections } from '../queries/get-connections.ts'
 import { GarminTag } from '../queries/tags.ts'
 import { AppRoute } from '../routes.ts'
-import { Api } from '../rpc.ts'
+import { Api, failureOf } from '../rpc.ts'
 import { StravaCard } from '../strava/strava-card.ts'
 import { YazioCard } from '../yazio/yazio-card.ts'
 
@@ -56,10 +56,6 @@ const when = (iso: string | null) => {
     onSome: (at) => `${dayOf(at)}, ${timeOf(at)}`,
   })
 }
-
-// A call's failure as the page tells it: the server's own words when it refused, else a fixed line
-const failureOf = (error: Refused | UiRpc.UiRpcError) =>
-  error._tag === 'Refused' ? error.message : 'Le serveur ne répond pas.'
 
 // The login form: Garmin's email and password, then the MFA code when the account asks for one.
 // A component of its own: hidden, it forgets where it was.
