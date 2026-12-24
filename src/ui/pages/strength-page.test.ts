@@ -465,9 +465,21 @@ describe('StrengthPage', () => {
       yield* play
         .expect(Locator.inside(last, HtmlLocator.role('row', { name: /^Gainage/u })))
         .toHaveText('Gainage30 s')
-      // The estimated 1RM where there is a load, else the seconds held
-      yield* play.expect(chart('Fente bulgare \\(kg \\(1RM estimé\\)\\)')).toExist()
-      yield* play.expect(chart('Gainage latéral \\(s tenues\\)')).toExist()
+      // The estimated 1RM where there is a load, else the seconds held; each chart in a card named
+      // by a heading of the same words
+      const progression = (title: string, name: string) =>
+        Locator.inside(
+          holding(Locator.className('card'), HtmlLocator.role('heading', { name: title })),
+          chart(name)
+        )
+      yield* play
+        .expect(
+          progression('Fente bulgare (kg (1RM estimé))', 'Fente bulgare \\(kg \\(1RM estimé\\)\\)')
+        )
+        .toExist()
+      yield* play
+        .expect(progression('Gainage latéral (s tenues)', 'Gainage latéral \\(s tenues\\)'))
+        .toExist()
       yield* play.expect(Locator.className('renfo-empty')).toBeAbsent()
     })
   )

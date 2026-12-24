@@ -178,14 +178,16 @@ export const HistorySection = <M>(
       h.div.class('grid cols-2 renfo-progress').children(
         Arr.map(history.progressions, (progression) => {
           const measure = measureOf(progression)
+          const title = `${progression.name} (${measure.unit})`
           return h.div
             .key(progression.key)
             .class('card')
             .children(
+              h.h2(title),
               LineChart(h, {
                 key: progression.key,
                 props: {
-                  title: `${progression.name} (${measure.unit})`,
+                  title,
                   color: 'var(--series-2)',
                   dots: progression.points.length < 3,
                   format: { kind: 'number', digits: 1 },
