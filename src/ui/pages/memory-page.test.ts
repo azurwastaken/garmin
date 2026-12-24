@@ -7,6 +7,7 @@ import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
+import { Refused } from '../../api/rpcs.ts'
 import { remembered } from '../../memory/thing.ts'
 import type { Things } from '../../memory/thing.ts'
 import { AT, BATTERIES, DENTIST, memoryTrackerOf, THINGS } from '../memory/testing.ts'
@@ -238,6 +239,67 @@ describe('MemoryPage', () => {
       yield* play.expect(box).toHaveAttribute('maxlength', '120000')
     }).pipe(over(layer))
   })
+
+  test.effect('keeps what is typed, and the rows, when a read again fails', () => {
+    const tracker = memoryTrackerOf(THINGS)
+    let reads = 0
+    const layer = apiOf({
+      ...tracker.calls,
+      // The read after the first write is refused
+      Memory: () => {
+        reads += 1
+        return reads === 2
+          ? Effect.fail(new Refused({ status: 500, message: 'Indisponible.' }))
+          : tracker.calls.Memory()
+      },
+    }).pipe(Layer.provideMerge(TestHost.layer()))
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MemoryPage, {})
+      yield* play.type(box, 'Rappeler Paul\nAcheter du pain')
+      yield* play.type(editing('Dentiste', 'textbox', 'Quoi'), 'Dentiste à 15h')
+      yield* play.click(button('Fait : Acheter des piles'))
+      yield* play.expect(alert).toHaveText('Pas à jour : la dernière lecture a échoué.')
+      yield* play.expect(box).toHaveValue('Rappeler Paul\nAcheter du pain')
+      yield* play.expect(editing('Dentiste', 'textbox', 'Quoi')).toHaveValue('Dentiste à 15h')
+      // The rows stay, and still answer a tap
+      yield* play.click(button('Fait : La taille du filtre à eau est P1000'))
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.expect(heading('À garder')).toBeAbsent()
+      yield* play.expect(box).toHaveValue('Rappeler Paul\nAcheter du pain')
+    }).pipe(over(layer))
+  })
+
+  test.effect(
+    'reads again every minute while in front, and keeps what is typed and its focus',
+    () => {
+      const { layer, tracker } = page()
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(MemoryPage, {})
+        yield* play.expect(heading('Aujourd’hui')).toExist()
+        yield* play.type(editing('Dentiste', 'textbox', 'Quoi'), 'Dentiste à 15h')
+        yield* play.type(box, 'Rappeler Paul')
+        yield* play.focus(box)
+        // The evening comes, the page left open: nothing is tapped
+        tracker.clock.at = Date.parse('2026-12-24T19:30:00.000Z')
+        yield* TestClock.adjust('1 minute')
+        yield* play.expect(heading('Aujourd’hui')).toBeAbsent()
+        yield* play
+          .expect(Locator.tag('main'))
+          .toHaveText(/En retard.*Rappeler le garage.*Acheter des piles.*À venir/su)
+        yield* play.expect(box).toHaveValue('Rappeler Paul')
+        yield* play.expect(box).toBeFocused()
+        yield* play.expect(editing('Dentiste', 'textbox', 'Quoi')).toHaveValue('Dentiste à 15h')
+        // Past midnight, what was today is yesterday (a row's « Modifier » is folded on the test
+        // host, where its fields take no focus)
+        tracker.clock.at = Date.parse('2026-12-25T08:00:00.000Z')
+        yield* TestClock.adjust('1 minute')
+        yield* play.expect(text('hier à 20:00')).toExist()
+        yield* play.expect(box).toBeFocused()
+        yield* play.expect(editing('Dentiste', 'textbox', 'Quoi')).toHaveValue('Dentiste à 15h')
+        assert.lengthOf(tracker.called, 0)
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect(
     'shows each thing as it is read again: its words, and late once its clock is past',

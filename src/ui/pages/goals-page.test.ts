@@ -136,6 +136,28 @@ describe('GoalsPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('reads the goals again every five minutes while the page is shown', () => {
+    let reads = 0
+    const tracker = goalsTrackerOf([READING])
+    const { layer } = page(
+      [READING],
+      {},
+      {
+        Goals: () => {
+          reads += 1
+          return tracker.calls.Goals()
+        },
+      }
+    )
+    return Effect.gen(function* () {
+      yield* HtmlPlay.make(GoalsPage, {})
+      yield* TestClock.adjust('4 minutes')
+      assert.strictEqual(reads, 1)
+      yield* TestClock.adjust('1 minute')
+      assert.strictEqual(reads, 2)
+    }).pipe(over(layer))
+  })
+
   test.effect('puts a forgotten day right with one tap, and takes it back', () => {
     const { layer, tracker } = page([READING])
     return Effect.gen(function* () {

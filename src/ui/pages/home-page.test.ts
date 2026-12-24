@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Effect, Layer, Array as Arr } from 'effect'
+import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
@@ -983,6 +984,22 @@ describe('HomePage', () => {
           ])
         }
       })
+  )
+
+  test.effect(
+    'reads the things to remember again by itself: past midnight, today is yesterday',
+    () => {
+      const { layer, memory } = home(FEATURES)
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(HomePage, {})
+        const said = (part: string) => Locator.inside(Locator.className('memory-home'), text(part))
+        yield* play.expect(said('aujourd’hui à 20:00')).toExist()
+        memory.clock.at = Date.parse('2026-12-25T08:00:00.000Z')
+        yield* TestClock.adjust('1 minute')
+        yield* play.expect(said('hier à 20:00')).toExist()
+        yield* play.expect(said('aujourd’hui')).toBeAbsent()
+      }).pipe(over(layer))
+    }
   )
 
   test.effect('keeps the day’s actions, still ticked, when their read again fails', () => {

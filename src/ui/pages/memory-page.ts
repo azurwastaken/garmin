@@ -1,10 +1,11 @@
-import { Array as Arr, Record as Rec, Schema } from 'effect'
+import { Array as Arr, Option, Record as Rec, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Component, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { boardOf, matching } from '../../memory/thing.ts'
 import type { Things } from '../../memory/thing.ts'
+import { lastRead } from '../last-read.ts'
 import { MemoryBox } from '../memory/memory-box.ts'
 import { thingLines } from '../memory/thing-line.ts'
 import { GetMemory } from '../queries/get-memory.ts'
@@ -52,7 +53,7 @@ const MemoryPageNoDeps = Html.component({
   // Every row is bound to the page, and placed by the list that shows it: a write that moves a
   // thing to another list keeps its row
   children: ($) => ({
-    lines: thingLines(AsyncResult.isSuccess($.queries.memory) ? $.queries.memory.value : null),
+    lines: thingLines(Option.getOrNull(AsyncResult.value($.queries.memory))),
   }),
 }).make({
   init: () => ({ query: '' }),
@@ -65,25 +66,21 @@ const MemoryPageNoDeps = Html.component({
       things.length > 0 && h.section.class('card').children(h.h2(title), rows(things))
     return h.main.children(
       h.h1('Mémoire'),
-      AsyncResult.match(h.queries.memory, {
-        onInitial: () => h.p.class('muted').children('Chargement…'),
-        onFailure: () => h.p.attr('role', 'alert').children('Ta mémoire ne se charge pas.'),
-        onSuccess: ({ value }) => {
-          const board = boardOf(matching(value.things, model.query), value.at)
-          const done = model.query === '' ? Arr.take(board.done, DONE_SHOWN) : board.done
-          return [
-            MemoryBox(h, { props: { at: value.at } }),
-            Search(h, model.query),
-            Arr.every(Rec.values(board), (things: Things) => things.length === 0) &&
-              Nothing(h, model.query),
-            list('En retard', board.late),
-            list('Aujourd’hui', board.today),
-            list('À venir', board.later),
-            list('À garder', board.undated),
-            done.length > 0 &&
-              h.section.class('card').children(h.details.children(h.summary('Fait'), rows(done))),
-          ]
-        },
+      lastRead(h, h.queries.memory, 'Ta mémoire ne se charge pas.', (value) => {
+        const board = boardOf(matching(value.things, model.query), value.at)
+        const done = model.query === '' ? Arr.take(board.done, DONE_SHOWN) : board.done
+        return [
+          MemoryBox(h, { props: { at: value.at } }),
+          Search(h, model.query),
+          Arr.every(Rec.values(board), (things: Things) => things.length === 0) &&
+            Nothing(h, model.query),
+          list('En retard', board.late),
+          list('Aujourd’hui', board.today),
+          list('À venir', board.later),
+          list('À garder', board.undated),
+          done.length > 0 &&
+            h.section.class('card').children(h.details.children(h.summary('Fait'), rows(done))),
+        ]
       })
     )
   },
