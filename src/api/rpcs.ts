@@ -13,6 +13,9 @@ import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import type { JournalNote } from '../journal/note.ts'
 import { MealJson } from '../meals/meal.ts'
 import type { Meal } from '../meals/meal.ts'
+import { DueJson } from '../memory/due.ts'
+import { ThingJson } from '../memory/thing.ts'
+import type { Thing } from '../memory/thing.ts'
 import { StatusDay, StatusKindSchema } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import type { AreaProgress } from '../races/areas.ts'
@@ -35,6 +38,7 @@ import type {
   FoodDayView,
   GoalsView,
   LoginAnswer,
+  MemoryView,
   NutritionView,
   ProjectionsView,
   RacesView,
@@ -347,6 +351,31 @@ export class WebRpcs extends RpcGroup.make(
       body: opt(NoteBodyJson),
     },
     success: Json<JournalNote>(),
+    error: Refused,
+  }),
+
+  // The /memoire page and its box on the home page: the things and the server's clock (the lists
+  // are made in the browser), then each change, what was kept, changed or forgotten
+  Rpc.make('Memory', { success: Json<MemoryView>(), error: Refused }),
+  // The box as typed, a line a thing (thing.ts says what it refuses)
+  Rpc.make('Remember', {
+    payload: { text: Text(120_000) },
+    success: Json<ReadonlyArray<Thing>>(),
+    error: Refused,
+  }),
+  Rpc.make('ChangeThing', {
+    payload: {
+      id: InstantSchema,
+      text: opt(ThingJson.fields.text),
+      due: opt(Schema.NullOr(DueJson)),
+      done: opt(Schema.Boolean),
+    },
+    success: Json<Thing>(),
+    error: Refused,
+  }),
+  Rpc.make('ForgetThings', {
+    payload: { ids: Schema.NonEmptyArray(InstantSchema) },
+    success: Json<ReadonlyArray<Thing>>(),
     error: Refused,
   }),
 

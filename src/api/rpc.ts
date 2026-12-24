@@ -11,6 +11,7 @@ import { GarminSync } from '../garmin/sync.ts'
 import { Goals } from '../goals/goals.ts'
 import { Journal } from '../journal/log.ts'
 import { Meals } from '../meals/meals.ts'
+import { Memory } from '../memory/memory.ts'
 import { OAuth } from '../oauth/oauth.ts'
 import { originOf } from '../server/request.ts'
 import { Settings } from '../settings.ts'
@@ -125,6 +126,11 @@ export const Handlers = WebRpcs.toLayer({
 
   BodyHistory: ({ days }) => refusing(Views.bodyHistoryOf(days)),
   LogNote: (note) => refusing(Journal.use((journal) => journal.log(note))),
+
+  Memory: () => refusing(Views.memory),
+  Remember: ({ text }) => refusing(Memory.use((memory) => memory.remember(text))),
+  ChangeThing: ({ id, ...edit }) => refusing(Memory.use((memory) => memory.change(id, edit))),
+  ForgetThings: ({ ids }) => refusing(Memory.use((memory) => memory.forget(ids))),
 
   Access: (_, options) => refusing(Views.access(siteOf(options))),
   RevokeAccess: ({ id }) => refusing(OAuth.use((oauth) => oauth.revokeGrant(id))),

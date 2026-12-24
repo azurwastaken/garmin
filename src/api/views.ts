@@ -11,6 +11,7 @@ import { GarminSync } from '../garmin/sync.ts'
 import { metricsOf } from '../goals/facts.ts'
 import { Goals } from '../goals/goals.ts'
 import { bodyHistory } from '../journal/history.ts'
+import { Memory } from '../memory/memory.ts'
 import type { StatusKey } from '../morning/status.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { Nutrition } from '../nutrition/nutrition.ts'
@@ -361,3 +362,13 @@ export const bodyHistoryOf = (days: number) =>
     return bodyHistory({ from, to }, notes, catalog)
   })
 export type BodyHistoryView = Effect.Success<ReturnType<typeof bodyHistoryOf>>
+
+// The /memoire page and its box on the home page: every thing, and the server's clock, by which
+// the page makes its lists (what is late, due today, to come)
+export const memory = Effect.gen(function* () {
+  return {
+    at: yield* Clock.currentTimeMillis,
+    things: yield* Memory.use((service) => service.list),
+  }
+})
+export type MemoryView = Effect.Success<typeof memory>
