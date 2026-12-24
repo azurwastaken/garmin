@@ -231,6 +231,26 @@ const known = (line: BloodMarker) =>
 export const sameLine = (a: BloodMarker, b: BloodMarker) =>
   sameMarker(a, b) && ((known(a) && known(b)) || foldedUnit(a.unit) === foldedUnit(b.unit))
 
+// The report holds that line more than once: a fasting glucose and one after the meal
+const twice = (line: BloodMarker, report: ReadonlyArray<BloodMarker>) =>
+  Arr.filter(report, (other) => sameLine(line, other)).length > 1
+
+// The line of another report that a line of `report` answers to: its same line, and when either
+// report holds that line more than once, the one of its name alone (none without one). Once on
+// each side needs no name: two labs name a marker differently
+const counterpart = (
+  line: BloodMarker,
+  report: ReadonlyArray<BloodMarker>,
+  other: ReadonlyArray<BloodMarker>
+): Option.Option<BloodMarker> => {
+  const same = Arr.filter(other, (candidate) => sameLine(line, candidate))
+  const named = same.length > 1 || twice(line, report)
+  return Arr.findFirst(
+    same,
+    (candidate) => !named || foldedName(candidate.name) === foldedName(line.name)
+  )
+}
+
 // A verdict only when the marker's table converts both values and its variation is published
 export type Change =
   | { readonly percent: number; readonly verdict: 'unknown' }
@@ -566,8 +586,14 @@ export const notesOn = (
   })
 }
 
-// The report added to its day: a second report of the same day replaces its same lines and keeps
-// the others, and Claude's reading of the day goes. A day to come is refused
+// What Claude read of the days after `day` no longer holds once that day changed: the change since
+// the test before is another
+const withoutLaterReadings = (tests: ReadonlyArray<BloodTest>, day: string) =>
+  Arr.map(tests, (test) => (test.day > day ? { ...test, reading: null } : test))
+
+// The report added to its day: a second report of the same day replaces the lines it answers to
+// and keeps the others; Claude's readings of the day and of the days after go. A day to come is
+// refused
 export const withTest = (
   current: ReadonlyArray<BloodTest> | null,
   input: BloodInput,
@@ -581,11 +607,12 @@ export const withTest = (
     Arr.findFirst(tests, (test) => test.day === input.day),
     Option.match({
       onNone: () => [],
-      onSome: (old) =>
-        Arr.filter(
-          old.markers,
-          (line) => !Arr.some(input.markers, (added) => sameLine(added, line))
-        ),
+      onSome: (old) => {
+        const replaced = Arr.getSomes(
+          Arr.map(input.markers, (added) => counterpart(added, input.markers, old.markers))
+        )
+        return Arr.filter(old.markers, (line) => !Arr.some(replaced, (gone) => gone === line))
+      },
     })
   )
   const markers = [...kept, ...input.markers]
@@ -594,7 +621,16 @@ export const withTest = (
   }
   const test: BloodTest = { day: input.day, markers, reading: null }
   return Result.succeed({
-    next: Arr.sort([...Arr.filter(tests, (other) => other.day !== input.day), test], latestFirst),
+    next: Arr.sort(
+      [
+        ...withoutLaterReadings(
+          Arr.filter(tests, (other) => other.day !== input.day),
+          input.day
+        ),
+        test,
+      ],
+      latestFirst
+    ),
     answer: test,
   })
 }
@@ -620,6 +656,7 @@ export const withReading = (
   })
 }
 
+// The test of a day removed, and Claude's readings of the days after it
 export const withoutTest = (
   current: ReadonlyArray<BloodTest> | null,
   day: string
@@ -630,7 +667,13 @@ export const withoutTest = (
     Option.match({
       onNone: () => Result.fail('Pas de bilan ce jour-là.'),
       onSome: (test) =>
-        Result.succeed({ next: Arr.filter(tests, (other) => other.day !== day), answer: test }),
+        Result.succeed({
+          next: withoutLaterReadings(
+            Arr.filter(tests, (other) => other.day !== day),
+            day
+          ),
+          answer: test,
+        }),
     })
   )
 }
@@ -668,27 +711,32 @@ export interface BloodTestView {
 const GROUPS = Arr.dedupe(Arr.map(MARKER_KEYS, (key) => MARKERS[key].group))
 const OTHERS = 'Autres analyses'
 
-// The latest same line of an earlier day; else 'unit' when the marker was measured before in a
-// unit that does not compare
-const changeSince = (line: BloodMarker, earlier: ReadonlyArray<BloodTest>): BloodRow['change'] =>
-  pipe(
+// The line it answers to in the latest earlier test that has one; else 'unit' when the marker was
+// measured before, never in a unit that compares
+const changeSince = (
+  line: BloodMarker,
+  report: ReadonlyArray<BloodMarker>,
+  earlier: ReadonlyArray<BloodTest>
+): BloodRow['change'] => {
+  const measured = (same: (a: BloodMarker, b: BloodMarker) => boolean) =>
+    Arr.some(earlier, (test) => Arr.some(test.markers, (other) => same(line, other)))
+  return pipe(
     Arr.findFirst(earlier, (test) =>
-      Option.map(
-        Arr.findFirst(test.markers, (other) => sameLine(line, other)),
-        (before) => ({ before, since: test.day })
-      )
+      Option.map(counterpart(line, report, test.markers), (before) => ({
+        before,
+        since: test.day,
+      }))
     ),
     Option.match({
       onSome: ({ before, since }) => {
         const change = changeOf(line, before)
         return change === null ? null : { ...change, since }
       },
-      onNone: () =>
-        Arr.some(earlier, (test) => Arr.some(test.markers, (other) => sameMarker(line, other)))
-          ? 'unit'
-          : null,
+      // A same line under another name, when one of the reports holds it twice: no change said
+      onNone: () => (!measured(sameLine) && measured(sameMarker) ? 'unit' : null),
     })
   )
+}
 
 // What puts a row in « À regarder », the most pressing first; null: nothing does. Beside what is
 // out of range, a line without a level whose urgency could not be checked: nothing says it is fine
@@ -737,14 +785,15 @@ export const testView = (
   const ranked = Arr.map(test.markers, (line, index) => {
     const spec = line.marker === null ? null : MARKERS[line.marker]
     const level = levelOf(line)
-    const change = changeSince(line, earlier)
+    const change = changeSince(line, test.markers, earlier)
     const notes = notesOn(line, test.markers, context, today)
     const rank = lookRank(level, change, notes)
     const group = spec?.group ?? OTHERS
     const place = placeOf(rank, level)
     const row: BloodRow = {
       marker: line,
-      label: spec?.label ?? line.name,
+      // A marker the report holds twice is named as the lab printed each line
+      label: spec === null || twice(line, test.markers) ? line.name : spec.label,
       group,
       level,
       change,

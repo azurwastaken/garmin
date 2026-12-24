@@ -579,6 +579,48 @@ describe('the file of tests', () => {
     expect(merged).toStrictEqual(Result.succeed({ next: [expected, older], answer: expected }))
   })
 
+  test('drops the readings of the later days when an earlier test is added, merged or removed', () => {
+    const later = test1(DRAW, [line('ferritin', 40, 'µg/L')], READING)
+    const earlier = test1('2026-01-04', [line('ferritin', 90, 'µg/L')], READING)
+    const readings = (
+      changed: Result.Result<
+        { readonly next: ReadonlyArray<{ day: string; reading: Reading | null }> },
+        string
+      >
+    ) => Result.map(changed, ({ next }) => Arr.map(next, (test) => [test.day, test.reading]))
+    expect(
+      readings(withTest([later], test1('2026-01-04', [line('ferritin', 90, 'µg/L')]), MAY_10))
+    ).toStrictEqual(
+      Result.succeed([
+        [DRAW, null],
+        ['2026-01-04', null],
+      ])
+    )
+    expect(
+      readings(withTest([later, earlier], test1('2026-01-04', [line('crp', 2, 'mg/L')]), MAY_10))
+    ).toStrictEqual(
+      Result.succeed([
+        [DRAW, null],
+        ['2026-01-04', null],
+      ])
+    )
+    expect(readings(withoutTest([later, earlier], '2026-01-04'))).toStrictEqual(
+      Result.succeed([[DRAW, null]])
+    )
+    // A later test leaves the readings of the days before it
+    expect(
+      readings(withTest([earlier], test1(DRAW, [line('crp', 2, 'mg/L')]), MAY_10))
+    ).toStrictEqual(
+      Result.succeed([
+        [DRAW, null],
+        ['2026-01-04', READING],
+      ])
+    )
+    expect(readings(withoutTest([later, earlier], DRAW))).toStrictEqual(
+      Result.succeed([['2026-01-04', READING]])
+    )
+  })
+
   test('holds 150 lines a day', () => {
     const many = Arr.map(Arr.range(1, 100), (index) =>
       line(null, index, 'u.a.', { name: `Ligne ${index}` })
@@ -707,6 +749,48 @@ describe('a test’s view', () => {
       place: 'unranked',
       change: { percent: 350, verdict: 'unknown', since: '2026-01-04' },
     })
+  })
+})
+
+describe('one marker twice in a report', () => {
+  const fasting = (value: number, unit = 'g/L') =>
+    line('glucose', value, unit, { name: 'Glycémie à jeun', low: 0.7, high: 1.1 })
+  const afterMeal = (value: number) =>
+    line('glucose', value, 'g/L', { name: 'Glycémie post-prandiale', high: 1.4 })
+  const changes = (now: ReturnType<typeof test1>, earlier: ReturnType<typeof test1>) =>
+    Arr.map(testView(now, [now, earlier], NOTHING, DRAW).rows, (row) => [
+      row.label,
+      row.change === null || row.change === 'unit' ? row.change : Math.round(row.change.percent),
+    ])
+
+  test('compares a line with the line of its name, and names both as printed', () => {
+    const before = test1('2026-01-04', [fasting(0.95), afterMeal(1.6)])
+    const now = test1(DRAW, [afterMeal(0.9), fasting(0.9)])
+    expect(changes(now, before)).toStrictEqual([
+      ['Glycémie post-prandiale', -44],
+      ['Glycémie à jeun', -5],
+    ])
+  })
+
+  test('says no change with no line of its name; once on each side, the names do not matter', () => {
+    const glucose = (value: number, name: string) =>
+      line('glucose', value, 'g/L', { name, low: 0.7, high: 1.1 })
+    const before = test1('2026-01-04', [fasting(0.95), afterMeal(1.6)])
+    expect(changes(test1(DRAW, [glucose(0.9, 'Glycémie')]), before)).toStrictEqual([
+      ['Glycémie', null],
+    ])
+    const once = test1('2026-01-04', [glucose(1, 'Glucose')])
+    expect(changes(test1(DRAW, [glucose(0.9, 'Glycémie')]), once)).toStrictEqual([
+      ['Glycémie', -10],
+    ])
+  })
+
+  test('replaces only the line of its name in a second report of the day', () => {
+    const first = test1(DRAW, [fasting(0.95), afterMeal(1.6)])
+    const merged = withTest([first], test1(DRAW, [fasting(5.2, 'mmol/L')]), MAY_10)
+    expect(Result.map(merged, ({ answer }) => answer.markers)).toStrictEqual(
+      Result.succeed([afterMeal(1.6), fasting(5.2, 'mmol/L')])
+    )
   })
 })
 
