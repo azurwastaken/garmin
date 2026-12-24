@@ -18,11 +18,13 @@ import { HttpRouter } from 'effect/http'
 import { anatomyCatalog, dataDir, put, testLayer } from '../../test/fixtures.ts'
 import { gpxText, syntheticCourse } from '../../test/races.ts'
 import { Services } from '../app.ts'
+import { instantOf } from '../caffeine/intake.ts'
 import { addDays, mondayOf, parisToday } from '../days.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { GarminSession } from '../garmin/session.ts'
 import { Ingest } from '../ingest.ts'
+import { DONE_SHOWN } from '../memory/thing.ts'
 import { DEFAULT_PLAN, PLAN_PATH } from '../nutrition/plan.ts'
 import { Settings } from '../settings.ts'
 import { DEFAULT_PROGRAM, phaseOn, PROGRAM_PATH } from '../strength/program.ts'
@@ -1179,6 +1181,30 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(yield* call('memories', {})).toMatchObject({
           data: { late: [], today: [], later: [], undated: [], done: [] },
         })
+      })
+    )
+
+    test.effect('give the last 50 done things, and every done one a query finds', () =>
+      Effect.gen(function* () {
+        // 60 done things, a minute apart; the oldest is the passport
+        const done = Arr.makeBy(60, (n) => ({
+          id: instantOf(Date.UTC(2026, 0, 1, 8, n)),
+          text: n === 0 ? 'Renouveler le passeport' : `Facture ${n}`,
+          due: null,
+          done: instantOf(Date.UTC(2026, 0, 2, 8, n)),
+        }))
+        yield* put('memory.json', done)
+        const all = yield* call('memories', {})
+        const shown = (all.data as { done: Array<{ text: string }> }).done
+        expect(shown).toHaveLength(DONE_SHOWN)
+        expect(shown[0]?.text).toBe('Facture 59')
+        expect(Arr.map(shown, ({ text }) => text)).not.toContain('Renouveler le passeport')
+        expect(yield* call('memories', { query: 'passeport' })).toMatchObject({
+          data: { done: [{ text: 'Renouveler le passeport' }] },
+        })
+        const found = yield* call('memories', { query: 'facture' })
+        expect((found.data as { done: Array<unknown> }).done).toHaveLength(59)
+        yield* put('memory.json', [])
       })
     )
   })

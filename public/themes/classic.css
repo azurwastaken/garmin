@@ -2611,6 +2611,12 @@ button.tick:focus-visible {
   gap: 6px 14px;
   margin: 14px 0 0;
 }
+.memory-said > p {
+  margin: 0;
+}
+.memory-said > .lines {
+  flex-basis: 100%;
+}
 .memory-search {
   max-width: 420px;
   margin: 28px 0 0;

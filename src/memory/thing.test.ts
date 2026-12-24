@@ -181,15 +181,29 @@ describe('matching', () => {
   const things = [
     thingOf({ id: instantOf(1), text: 'Renouveler l’ordonnance du Dr Lévy' }),
     thingOf({ id: instantOf(2), text: 'Code du portail : 4512' }),
+    thingOf({ id: instantOf(3), text: 'Curry au citron' }),
+    thingOf({ id: instantOf(4), text: 'Rappeler ma sœur pour le cœur de bœuf' }),
   ]
 
   test.for([
-    ['', ['Renouveler l’ordonnance du Dr Lévy', 'Code du portail : 4512']],
+    [
+      '',
+      [
+        'Renouveler l’ordonnance du Dr Lévy',
+        'Code du portail : 4512',
+        'Curry au citron',
+        'Rappeler ma sœur pour le cœur de bœuf',
+      ],
+    ],
     ['levy', ['Renouveler l’ordonnance du Dr Lévy']],
     ['ORDONNANCE lévy', ['Renouveler l’ordonnance du Dr Lévy']],
     ['du', ['Renouveler l’ordonnance du Dr Lévy', 'Code du portail : 4512']],
     ['portail lévy', []],
     ['4512', ['Code du portail : 4512']],
+    // « œ » is « oe », as it is typed without the ligature
+    ['cœur', ['Rappeler ma sœur pour le cœur de bœuf']],
+    ['coeur soeur', ['Rappeler ma sœur pour le cœur de bœuf']],
+    ['BOEUF', ['Rappeler ma sœur pour le cœur de bœuf']],
   ] as const)('finds « %s » in every word', ([query, expected]) => {
     expect(Arr.map(matching(things, query), (thing) => thing.text)).toStrictEqual(expected)
   })

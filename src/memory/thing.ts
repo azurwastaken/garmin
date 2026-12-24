@@ -15,8 +15,11 @@ import type { Due } from './due.ts'
 // (due.ts) or undated, done or not. Data/memory.json holds them all (see memory.ts); every change
 // here is a pure function of the list, a refusal a French sentence for the page.
 
-const MAX_TEXT = 2000
+export const MAX_TEXT = 2000
 const MAX_LINES = 50
+// What the box takes at once, 50 lines of 2,000 characters and room for what is cut
+export const BOX_LENGTH = 120_000
+export const BOX_TOO_LONG = `${fmt(BOX_LENGTH)} caractères au plus à la fois : rien n’est gardé.`
 
 export const ThingJson = Schema.Struct({
   id: InstantSchema,
@@ -189,3 +192,8 @@ export const matching = (things: Things, query: string): Things => {
     return Arr.every(wanted, (word) => Str.includes(word)(text))
   })
 }
+
+// Done things are kept; the last 50 are shown, and a search reads them all
+export const DONE_SHOWN = 50
+export const doneShown = (done: Things, query: string): Things =>
+  Arr.isReadonlyArrayEmpty(words(query)) ? Arr.take(done, DONE_SHOWN) : done

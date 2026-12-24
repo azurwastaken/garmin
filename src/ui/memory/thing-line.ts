@@ -1,4 +1,4 @@
-import { Array as Arr, Layer, Option, Result, Schema } from 'effect'
+import { Array as Arr, Effect, Layer, Option, Result, Schema } from 'effect'
 import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -30,11 +30,18 @@ const ThingLineMessage = UiSchema.TaggedEnum({
   ChangedFields: { typed: TypedJson },
   SubmittedEdit: {},
   ClickedForget: {},
+  CompletedConfirm: { confirmed: Schema.Boolean },
   SucceededWrite: {},
   FailedWrite: { reason: Schema.String },
 })
 
 type H = Html.H<typeof ThingLineMessage.Type>
+
+// The browser's own yes or no, as /connexions asks before a logout
+const Confirm = Command.make('Confirm', { args: { question: Schema.String } }, ({ question }) =>
+  // oxlint-disable-next-line eslint/no-alert -- the browser's own dialog is the question asked
+  Effect.sync(() => globalThis.confirm(question))
+)
 
 // The fields as the thing has them
 const typedOf = (thing: Thing): Typed => ({
@@ -105,8 +112,15 @@ const ThingLineNoDeps = Html.component({
           onSuccess: (due) => change({ text: typed.text, due }),
         })
       },
+      // Forgotten for good: it asks first
       ClickedForget: () =>
-        $.model.pending
+        $.run(
+          Confirm.make({ question: `Oublier « ${$.props.thing.text} » ?` }).pipe(
+            Command.map((confirmed) => ThingLineMessage.CompletedConfirm({ confirmed }))
+          )
+        ),
+      CompletedConfirm: ({ confirmed }) =>
+        !confirmed || $.model.pending
           ? $.model
           : holding.run(
               ForgetThings.make({ ids: [id] }).pipe(settled, Command.afterRefetch(REFETCH_BUDGET))

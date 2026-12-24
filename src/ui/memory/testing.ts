@@ -1,6 +1,6 @@
-import { Effect, Result } from 'effect'
+import { Effect, Result, Schema } from 'effect'
 
-import { Refused } from '../../api/rpcs.ts'
+import { Refused, WebRpcs } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
 import { changed, forgotten, remembered } from '../../memory/thing.ts'
 import type { Thing, Things } from '../../memory/thing.ts'
@@ -51,9 +51,15 @@ export const memoryTrackerOf = (initial: Things) => {
         return Effect.succeed(answered)
       },
     })
+  // Each payload is checked by its call's own schema first, as the browser's client does: one it
+  // refuses is a defect there, and nothing leaves
   const record =
-    <P, A>(tag: string, handle: (payload: P) => A) =>
+    <P, A, E>(tag: string, handle: (payload: P) => Effect.Effect<A, E>) =>
     (payload: P) => {
+      const rpc = WebRpcs.requests.get(tag)
+      if (rpc !== undefined && !Schema.is(rpc.payloadSchema)(payload)) {
+        return Effect.die(new Error(`${tag}: its schema refuses the payload`))
+      }
       called.push([tag, payload])
       return handle(payload)
     }
