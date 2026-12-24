@@ -3,10 +3,10 @@ import { Array as Arr, Option, Order, Result, Schema, String as Str, pipe } from
 import { ClockSchema } from '../caffeine/intake.ts'
 import { addDays, isDay, parisWall } from '../days.ts'
 import { StatusDay } from '../morning/status.ts'
-import { fold } from '../words.ts'
 
 import { clocksIn, pad } from './clocks.ts'
 import type { Clock } from './clocks.ts'
+import { doneIn, foldedOf, writtenOf } from './done.ts'
 import { DATE, namedIn } from './named.ts'
 import type { Named, Said } from './named.ts'
 
@@ -83,17 +83,13 @@ interface Now {
   readonly clock: string
 }
 
-// What says something done, for a day that is today: pris, vu (not « vu que »), bu (never « bus »),
-// reçu, mangé, payé, appelé, envoyé, donné, « faite », and « fait » only first in the line or right
-// after « ai », « été », « déjà » or « bien » (« au fait », « il fait froid » say nothing done). Read
-// in the text as written: « mangé » is not « mange »
-const DONE_TODAY =
-  /(?<!\p{L})(?:(?:pris|reçu|mangé|payé|appelé|envoyé|donné)(?:es?|s)?|vu(?:es?|s)?(?!\p{L})(?!\s+que(?!\p{L}))|bu(?:es?)?|faites?)(?!\p{L})|(?:^\s*|(?<!\p{L})(?:ai|été|déjà|bien)\s+)fait(?!\p{L})/u
-
-// In a line that says something done, a day that is today is due only with a clock still ahead:
+// In a clause that says something done, a day that is today is due only with a clock still ahead:
 // « pris mon comprimé ce matin » is no thing to do
 const doneAlready = (due: Due, now: Now) =>
   due.day === now.day && (due.clock === null || due.clock < now.clock)
+
+// Whether the clause at a place says something done, for a day or for a lone clock (done.ts)
+type SaysDone = (place: number, lone: boolean) => boolean
 
 // --- Its clock
 
@@ -137,22 +133,17 @@ const clockOf = (
   )
 }
 
-// What says something done, for a lone clock, read in the text as written: « mangé » is not
-// « mange », « bus » is not « bu »
-const DONE =
-  /(?<!\p{L})(?:(?:pris|fait|vu|reçu|mangé|payé|appelé|envoyé|donné)e?s?|bu(?:es?)?|déjà|dernier|dernière)(?!\p{L})/u
-
 // A lone clock, in a line that names no day, counts only after « à », « vers » or « avant »:
-// today, or tomorrow when it is past; past in a line that says something done, it is a note.
+// today, or tomorrow when it is past; past in a clause that says something done, it is a note.
 // After « après » it counts while it is ahead, and not at all once past
-const loneClock = (clocks: ReadonlyArray<Clock>, now: Now, written: string): Due | null =>
+const loneClock = (clocks: ReadonlyArray<Clock>, now: Now, saysDone: SaysDone): Due | null =>
   pipe(
     Arr.findFirst(clocks, (clock) => clock.anchor !== null),
-    Option.flatMap(({ clock, anchor }) => {
+    Option.flatMap(({ start, clock, anchor }) => {
       if (clock >= now.clock) {
         return Option.some({ day: now.day, clock })
       }
-      return anchor === 'after' || DONE.test(written)
+      return anchor === 'after' || saysDone(start, true)
         ? Option.none()
         : Option.some({ day: addDays(now.day, 1), clock })
     }),
@@ -163,23 +154,25 @@ const loneClock = (clocks: ReadonlyArray<Clock>, now: Now, written: string): Due
 // none, or names only days that are not due
 export const dueIn = (text: string, at: number): Due | null => {
   const now = parisWall(at)
-  const folded = Str.replaceAll('’', "'")(fold(text))
+  const written = writtenOf(text)
+  const folded = foldedOf(written)
   const said: Said = { text: folded, today: now.day, at, anniversary: /anniv/u.test(folded) }
-  const written = Str.toLowerCase(Str.normalize('NFC')(text))
+  const saysDone = doneIn(written, folded)
   const found = namedIn(said)
   const days = joined(folded, found)
   const clocks = clocksIn(folded, found)
   if (Arr.isReadonlyArrayEmpty(days)) {
-    return loneClock(clocks, now, written)
+    return loneClock(clocks, now, saysDone)
   }
-  const saysDone = DONE_TODAY.test(written)
   return earliest(
     Arr.filterMap(days, (day): Result.Result<Due, void> => {
       if (!isDue(day)) {
         return Result.failVoid
       }
       const due = { day: day.day, clock: clockOf(day, days, clocks, now) }
-      return saysDone && doneAlready(due, now) ? Result.failVoid : Result.succeed(due)
+      return doneAlready(due, now) && saysDone(day.start, false)
+        ? Result.failVoid
+        : Result.succeed(due)
     })
   )
 }
