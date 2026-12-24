@@ -565,7 +565,7 @@ const NOTE_RULES: ReadonlyArray<{
         crp !== null &&
         over(crp, INFLAMED_CRP)
         ? note(
-            'La CRP dépasse 5 mg/L : l’inflammation fait monter la ferritine, et sous 70 µg/L elle peut cacher des réserves de fer basses.',
+            'La CRP dépasse 5 mg/L : l’inflammation fait monter la ferritine, et à 70 µg/L ou moins elle peut cacher des réserves de fer basses.',
             SOURCES.inflammation,
             true
           )
