@@ -1,0 +1,17 @@
+import { UiRpc } from 'effect/ui'
+
+import { WebRpcs } from '../../api/rpcs.ts'
+import { Api } from '../rpc.ts'
+
+import { SettingsTag } from './get-settings.ts'
+import { GarminTag, GoalsTag, MealsTag, StatusTag } from './tags.ts'
+
+// The life goals as of today: what the watch and the meals bring, the status periods (a day ill
+// is not judged) and the parts on (the metrics a method may use) change them too
+export class GetGoals extends UiRpc.QueryService<GetGoals>()('goals/GetGoals', {
+  group: WebRpcs,
+  client: Api,
+  tag: 'Goals',
+  staleTime: '1 minute',
+  tags: [GoalsTag, GarminTag, MealsTag, StatusTag, SettingsTag],
+}) {}
