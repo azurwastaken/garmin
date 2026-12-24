@@ -13,6 +13,8 @@ export const FoodTag = Query.Tag('food')
 export const JournalTag = Query.Tag('journal')
 // The blood tests and Claude's readings of them
 export const BloodTag = Query.Tag('blood')
+// The things to remember
+export const MemoryTag = Query.Tag('memory')
 // The strength logbook and the machines' settings
 export const StrengthTag = Query.Tag('strength')
 export const RacesTag = Query.Tag('races')

@@ -17,6 +17,7 @@ import { Ingest, Storage } from './ingest.ts'
 import { Journal } from './journal/log.ts'
 import { Platform } from './main.ts'
 import { Meals } from './meals/meals.ts'
+import { Memory } from './memory/memory.ts'
 import { Statuses } from './morning/statuses.ts'
 import { Nutrition } from './nutrition/nutrition.ts'
 import { OAuth } from './oauth/oauth.ts'
@@ -78,7 +79,7 @@ export const Yazio = YazioSync.layer.pipe(
 )
 
 // All the server runs: Garmin, Withings, Strava, Yazio, the MCP's and the web pages' queries, the
-// journal, the caffeine tracker, the meal log, the races (their files, the elevation tiles, and the
+// journal, the memory, the caffeine tracker, the meal log, the races (their files, the elevation tiles, and the
 // map areas downloaded from IGN), the life goals (their metrics follow the parts on, Claude
 // proposes their plans), the nutrition plan and the weight trend, the strength programme,
 // its sessions and logbook, the status periods, the anatomy model of the body map, the password and the MCP's OAuth
@@ -91,6 +92,7 @@ export const Services = Layer.mergeAll(
   Journal.layer,
   // The blood tests, which Claude explains when asked: its layer is built once, the one below
   Blood.layer.pipe(Layer.provide(Assistant.layer)),
+  Memory.layer,
   Caffeine.layer,
   Meals.layer,
   Races.layer.pipe(Layer.provideMerge(Areas.layer), Layer.provideMerge(Terrain.layer)),

@@ -6,7 +6,7 @@ import { Caffeine } from '../caffeine/caffeine.ts'
 import { ClockSchema, CaffeineIntakeJson, InstantSchema, Mg } from '../caffeine/intake.ts'
 import { DOSE_LIMIT_MG, HALF_LIFE_H, SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import { HIGH_MG, MIN_NIGHTS } from '../caffeine/sleep.ts'
-import { addDays, mondayOf, parisToday } from '../days.ts'
+import { addDays, mondayOf, parisToday, parisWall } from '../days.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
@@ -24,6 +24,9 @@ import { Journal } from '../journal/log.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import { MEAL_KINDS, MealJson } from '../meals/meal.ts'
 import { Meals } from '../meals/meals.ts'
+import { DueJson } from '../memory/due.ts'
+import { Memory } from '../memory/memory.ts'
+import { boardOf, matching, ThingJson } from '../memory/thing.ts'
 import { PAIN_CAP, PAIN_DAYS } from '../morning/decision.ts'
 import { activeOn, isActiveOn, StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
 import { Statuses } from '../morning/statuses.ts'
@@ -694,6 +697,112 @@ const deleteBloodTest = tool(
   {
     input: Schema.Struct({ day: BloodDay }),
     handler: (input) => Blood.use((blood) => blood.remove(input.day)),
+  }
+)
+
+// --- The user's memory: what they must not forget, dated by what they wrote
+
+const ThingId = InstantSchema.annotate({ description: 'The thing (memories)' })
+const DONE_SHOWN = 50
+
+const rememberTool = tool(
+  {
+    name: 'remember',
+    title: 'Keep what the user must not forget',
+    description:
+      "Keep what the user asked you to remember, in their words, as the web app's box does: one thing a line (50 lines at most, 2000 characters a line; a line too long or too many and nothing is kept). A date said in French in a line (« mardi 14h », « le 5 », « dans deux semaines », « demain soir ») dates it by itself, as of now in Paris; a line without one stays undated. Never a password. Returns kept: each thing with its id and the due day and clock read (null: none), to say back.",
+    method: 'POST',
+    path: '/memory',
+    tags: ['memory'],
+    readOnly: false,
+    openWorld: false,
+    feature: 'memory',
+  },
+  {
+    input: Schema.Struct({
+      text: Schema.String.annotate({ description: 'The things, one a line, in French' }),
+    }),
+    handler: ({ text }) =>
+      Effect.map(
+        Memory.use((memory) => memory.remember(text)),
+        (kept) => ({ kept })
+      ),
+  }
+)
+
+const memoriesTool = tool(
+  {
+    name: 'memories',
+    title: "Read the user's memory",
+    description: `What the user keeps in the app's memory (data/memory.json), as of now in Paris, in lists: late (its day past, or today with its clock past), today, later (by date), undated, done (the last ${DONE_SHOWN}). query: only the things holding every word of it, accents and case aside (done ones too). Each thing: id, text, due ({ day, clock } or null), done (when, or null). Returns now ({ day, clock }) and the lists.`,
+    method: 'GET',
+    path: '/memory',
+    tags: ['memory'],
+    readOnly: true,
+    openWorld: false,
+    feature: 'memory',
+  },
+  {
+    input: Schema.Struct({
+      query: opt(Schema.String.annotate({ description: 'Words to find, e.g. « portail »' })),
+    }),
+    handler: ({ query }) =>
+      Effect.gen(function* () {
+        const at = yield* Clock.currentTimeMillis
+        const things = yield* Memory.use((memory) => memory.list)
+        const board = boardOf(matching(things, query ?? ''), at)
+        return { now: parisWall(at), ...board, done: Arr.take(board.done, DONE_SHOWN) }
+      }),
+  }
+)
+
+const changeMemory = tool(
+  {
+    name: 'change_memory',
+    title: 'Change a thing to remember',
+    description:
+      'Change one thing of the memory, named by its id (memories, remember): text (its words; the date stays), due (put its date right: { day: YYYY-MM-DD, clock: HH:MM or null }, or null for none), done (true when the user did it, false to take it back). The others stay. Returns the thing.',
+    method: 'POST',
+    path: '/memory/{id}',
+    tags: ['memory'],
+    readOnly: false,
+    idempotent: true,
+    openWorld: false,
+    feature: 'memory',
+  },
+  {
+    input: Schema.Struct({
+      id: ThingId,
+      text: opt(ThingJson.fields.text),
+      due: opt(Schema.NullOr(DueJson)),
+      done: opt(Schema.Boolean),
+    }),
+    handler: ({ id, ...edit }) => Memory.use((memory) => memory.change(id, edit)),
+  }
+)
+
+const deleteMemory = tool(
+  {
+    name: 'delete_memory',
+    title: 'Forget a thing',
+    description:
+      'Forget one thing of the memory for good, named by its id (memories, remember): kept by mistake, or the user wants it gone (one done stays with done: change_memory). Returns deleted, the thing as it was.',
+    method: 'DELETE',
+    path: '/memory/{id}',
+    tags: ['memory'],
+    readOnly: false,
+    destructive: true,
+    idempotent: true,
+    openWorld: false,
+    feature: 'memory',
+  },
+  {
+    input: Schema.Struct({ id: ThingId }),
+    handler: ({ id }) =>
+      Effect.map(
+        Memory.use((memory) => memory.forget([id])),
+        ([deleted]) => ({ deleted })
+      ),
   }
 )
 
@@ -1827,6 +1936,10 @@ const all = [
   bloodTests,
   logBloodTest,
   deleteBloodTest,
+  rememberTool,
+  memoriesTool,
+  changeMemory,
+  deleteMemory,
   setStatus,
   statusTool,
   deleteStatus,
@@ -1875,7 +1988,7 @@ export const INSTRUCTIONS = `You are the staff of one endurance athlete (coach, 
 - Reply in French. Days and clocks are Europe/Paris.
 - Only the tools listed exist: a part of the app that is off has none, nor a guide topic. Never suggest a tool that is not listed.
 - Read before you write: check the data (and sync_status when it looks stale) before advising.
-- Agree with the athlete before any write to Garmin (workouts, courses) or to a plan (nutrition, supplements, strength, races); use dry_run to show what would change. Writes to the journal, caffeine and meals log what the athlete just told you.
+- Agree with the athlete before any write to Garmin (workouts, courses) or to a plan (nutrition, supplements, strength, races); use dry_run to show what would change. Writes to the journal, the memory, caffeine and meals log what the athlete just told you.
 - A blood test from a lab's report (log_blood_test, when listed): show the athlete the lines you read, and save them only once they have checked them.
 - A morning starts with morning_check when it is listed, the home page's own verdict and decision: give its decision.text as it is, then its why; go deeper (those listed of sleep_insights, body_history and caffeine_today) only when asked. When the athlete says they are ill, injured or away, set_status. Without morning_check, a morning starts with daily_readiness and planned_workouts, then those listed of sleep_insights, journal (or body_history) and caffeine_today.
 - Move a session only after a yes, with move_workout (to the day the decision names, when it names one).

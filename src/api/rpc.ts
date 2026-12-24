@@ -13,6 +13,7 @@ import { GarminSync } from '../garmin/sync.ts'
 import { Goals } from '../goals/goals.ts'
 import { Journal } from '../journal/log.ts'
 import { Meals } from '../meals/meals.ts'
+import { Memory } from '../memory/memory.ts'
 import { OAuth } from '../oauth/oauth.ts'
 import { originOf } from '../server/request.ts'
 import { Settings } from '../settings.ts'
@@ -133,6 +134,11 @@ export const Handlers = WebRpcs.toLayer({
   SaveBlood: (input) => refusing(Blood.use((blood) => blood.save(input))),
   ExplainBlood: ({ day }) => refusing(Blood.use((blood) => blood.explain(day))),
   DeleteBlood: ({ day }) => refusing(Blood.use((blood) => blood.remove(day))),
+
+  Memory: () => refusing(Views.memory),
+  Remember: ({ text }) => refusing(Memory.use((memory) => memory.remember(text))),
+  ChangeThing: ({ id, ...edit }) => refusing(Memory.use((memory) => memory.change(id, edit))),
+  ForgetThings: ({ ids }) => refusing(Memory.use((memory) => memory.forget(ids))),
 
   Access: (_, options) => refusing(Views.access(siteOf(options))),
   RevokeAccess: ({ id }) => refusing(OAuth.use((oauth) => oauth.revokeGrant(id))),

@@ -18,6 +18,7 @@ import type { StrengthToday } from '../../strength/strength.ts'
 import type { Verdict } from '../../today.ts'
 import { intakeOf, todayOf, trackerOf } from '../caffeine/testing.ts'
 import { GOAL, goalsTrackerOf, READ, READING, TODAY } from '../goals/testing.ts'
+import { BATTERIES, memoryTrackerOf, THINGS } from '../memory/testing.ts'
 import { apiOf } from '../testing.ts'
 
 import { HomePage } from './home-page.ts'
@@ -299,7 +300,8 @@ const races: RacesView = [
 
 const espresso = intakeOf('07:12', 'espresso', 63)
 
-// The page over the parts that are on; the races and the goals are answered only while theirs is
+// The page over the parts that are on; the races, the memory and the goals are answered only while
+// theirs is
 const home = (
   features: ReadonlyArray<Feature>,
   options: {
@@ -310,9 +312,11 @@ const home = (
 ) => {
   const tracker = trackerOf([espresso])
   const goals = goalsTrackerOf([READING])
+  const memory = memoryTrackerOf(THINGS)
   return {
     tracker,
     goals,
+    memory,
     layer: apiOf({
       Settings: () => Effect.succeed({ theme: 'classic', features }),
       Dashboard: () =>
@@ -322,6 +326,7 @@ const home = (
           caffeine: tracker.today(),
         })),
       ...(features.includes('races') ? { Races: () => Effect.succeed(races) } : {}),
+      ...(features.includes('memory') ? memory.calls : {}),
       ...(features.includes('goals') ? goals.calls : {}),
       ...tracker.calls,
       ...options.calls,
@@ -687,6 +692,10 @@ describe('HomePage', () => {
       yield* noGoals.expect(heading('Tes actions du jour')).toBeAbsent()
       yield* noGoals.expect(heading('Courses')).toExist()
 
+      const noMemory = yield* off('memory')
+      yield* noMemory.expect(heading('À retenir')).toBeAbsent()
+      yield* noMemory.expect(heading('Tes actions du jour')).toExist()
+
       const noToday = yield* off('today')
       yield* noToday.expect(heading('Ce matin')).toBeAbsent()
       yield* noToday.expect(Locator.className('cafe')).toBeAbsent()
@@ -939,6 +948,41 @@ describe('HomePage', () => {
         .toHaveText('Garmin connecté · synchro en cours…')
       yield* syncing.expect(Locator.className('home-garmin')).toBeAbsent()
     })
+  )
+
+  test.effect(
+    'keeps a thing from the box, under the title and above the goals, in both layouts',
+    () =>
+      Effect.gen(function* () {
+        for (const features of [FEATURES, without('today')]) {
+          const { layer, memory } = home(features)
+          const play = yield* HtmlPlay.make(HomePage, {}).pipe(over(layer))
+          yield* play.expect(heading('À retenir')).toExist()
+          // What is late, then what is due today; the rest is on /memoire
+          yield* play
+            .expect(Locator.className('memory-home'))
+            .toHaveText(
+              /^À retenir.*Pas de mots de passe ici\.Rappeler le garage pour la courroie(hier) à 10:00.*Acheter des piles(aujourd’hui) à 20:00.*toute la mémoire →$/su
+            )
+          yield* play.expect(text('Dentiste')).toBeAbsent()
+          yield* play.expect(link('toute la mémoire →')).toHaveAttribute('href', '/memoire')
+          yield* play.expect(Locator.tag('main')).toHaveText(/À retenir.*Tes actions du jour/su)
+
+          yield* play.type(HtmlLocator.label('À retenir'), 'Appeler maman à 18h')
+          yield* play.click(HtmlLocator.role('button', { name: 'Garder' }))
+          yield* play
+            .expect(Locator.inside(Locator.className('memory-said'), Locator.className('good')))
+            .toHaveText('Gardé pour le jeudi 24 décembre à 18:00.')
+          yield* play.expect(text('Appeler maman à 18h')).toExist()
+          // Done, it leaves the home page
+          yield* play.click(HtmlLocator.role('button', { name: 'Fait : Acheter des piles' }))
+          yield* play.expect(text('Acheter des piles')).toBeAbsent()
+          assert.deepStrictEqual(memory.called[1], [
+            'ChangeThing',
+            { id: BATTERIES.id, done: true },
+          ])
+        }
+      })
   )
 
   test.effect('ticks the day’s actions of the goals, and says a method is to adapt', () => {

@@ -16,6 +16,7 @@ import { GoalsHome } from '../goals/goals-home.ts'
 import { EnergyLine, PlanCard } from '../home/plan.ts'
 import { Delta, Tile } from '../home/tile.ts'
 import { VerdictCard } from '../home/verdict.ts'
+import { MemoryHome } from '../memory/memory-home.ts'
 import { GetDashboard } from '../queries/get-dashboard.ts'
 import { GetRaces } from '../queries/get-races.ts'
 import { GetSettings } from '../queries/get-settings.ts'
@@ -28,8 +29,8 @@ import { AppRoute } from '../routes.ts'
 // the decision says; the energy; the caffeine in one line), the last session, this week against
 // the one before. The trends live on their own pages (Sommeil, Sorties, Séances), a line away;
 // the Garmin connection is a word in the header and a card only when it needs a hand. The target
-// races to come and the journal add theirs to either; under the title, the goals part its actions of
-// the day.
+// races to come and the journal add theirs to either; under the title, the memory part its box and
+// what is due, then the goals part its actions of the day.
 
 type Features = ReadonlyArray<Feature>
 
@@ -523,6 +524,7 @@ const Stats = <M>(h: Html.H<M>, view: DashboardView, features: Features, races: 
   return [
     h.h1('Stats'),
     h.p.class('sub').children(totalsOf(d.totals)),
+    features.includes('memory') && MemoryHome(h, {}),
     features.includes('goals') && GoalsHome(h, {}),
     GarminCard(h, garmin),
     Empty(h, d.totals),
@@ -546,6 +548,7 @@ const Day = <M>(h: Html.H<M>, view: DashboardView, features: Features, races: Ra
       .class('sub home-sub')
       .children(healthy ? GarminLine(h, garmin) : 'Ta journée, ta forme, tes objectifs.'),
     !healthy && GarminLine(h, garmin),
+    features.includes('memory') && MemoryHome(h, {}),
     features.includes('goals') && GoalsHome(h, {}),
     Empty(h, d.totals),
     TodayLead(h, view, features),

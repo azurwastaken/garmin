@@ -211,6 +211,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'body_history',
           'caffeine_today',
           'caffeine_vs_sleep',
+          'change_memory',
           'compare_runs',
           'create_course',
           'create_workout',
@@ -220,6 +221,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'delete_course',
           'delete_food',
           'delete_meal',
+          'delete_memory',
           'delete_note',
           'delete_status',
           'delete_workout',
@@ -239,12 +241,14 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'log_goal',
           'log_meal',
           'log_note',
+          'memories',
           'morning_check',
           'move_workout',
           'nutrition_plan',
           'nutrition_today',
           'plan_race',
           'planned_workouts',
+          'remember',
           'save_goal',
           'schedule_strength',
           'schedule_workout',
@@ -1081,6 +1085,69 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
         expect(yield* call('delete_note', { time: '../races' })).toMatchObject(refusal)
         expect(yield* call('journal', { days: 0 })).toMatchObject(refusal)
+      })
+    )
+  })
+
+  describe('the memory tools', () => {
+    test.effect('keep a line a thing dated by what it says, read, change and forget them', () =>
+      Effect.gen(function* () {
+        const today = yield* parisToday
+        const kept = yield* call('remember', {
+          text: 'Dentiste le 3 février 2099 14h\n\nCode du portail 4512\nRappeler la banque le 01/02/2098',
+        })
+        expect(kept).toMatchObject({
+          isError: false,
+          data: {
+            kept: [
+              {
+                text: 'Dentiste le 3 février 2099 14h',
+                due: { day: '2099-02-03', clock: '14:00' },
+                done: null,
+              },
+              { text: 'Code du portail 4512', due: null },
+              { text: 'Rappeler la banque le 01/02/2098', due: { day: '2098-02-01', clock: null } },
+            ],
+          },
+        })
+        const [dentist, code, bank] = (kept.data as { kept: Array<{ id: string }> }).kept
+        expect(
+          yield* call('change_memory', { id: bank?.id, due: { day: '2000-01-01', clock: '00:30' } })
+        ).toMatchObject({ data: { due: { day: '2000-01-01', clock: '00:30' } } })
+        expect(yield* call('change_memory', { id: code?.id, done: true })).toMatchObject({
+          data: { done: expect.any(String) },
+        })
+        expect(yield* call('memories', {})).toMatchObject({
+          data: {
+            now: { day: today, clock: expect.any(String) },
+            late: [{ id: bank?.id }],
+            today: [],
+            later: [{ id: dentist?.id }],
+            undated: [],
+            done: [{ id: code?.id }],
+          },
+        })
+        expect(yield* call('memories', { query: 'PORTAIL' })).toMatchObject({
+          data: { late: [], later: [], done: [{ id: code?.id }] },
+        })
+        // A refusal keeps nothing
+        expect(yield* call('remember', { text: `une\n${Str.repeat('a', 2001)}` })).toMatchObject({
+          isError: true,
+          message: 'La ligne 2 dépasse 2\u202F000 caractères : rien n’est gardé. Coupe-la en deux.',
+        })
+        expect(yield* call('remember', { text: ' \n ' })).toMatchObject(refusal)
+        for (const thing of [dentist, code, bank]) {
+          expect(yield* call('delete_memory', { id: thing?.id })).toMatchObject({
+            data: { deleted: { id: thing?.id } },
+          })
+        }
+        expect(yield* call('delete_memory', { id: dentist?.id })).toMatchObject({
+          isError: true,
+          message: 'Cette chose n’est plus dans ta mémoire.',
+        })
+        expect(yield* call('memories', {})).toMatchObject({
+          data: { late: [], today: [], later: [], undated: [], done: [] },
+        })
       })
     )
   })

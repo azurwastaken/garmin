@@ -65,6 +65,10 @@ const WRITES: ReadonlyArray<Piece> = [
     "log_note adds a note to the user's journal and delete_note removes one logged by mistake"
   ),
   within(
+    ['memory'],
+    'remember keeps what the user must not forget, change_memory changes a thing (its words, its date, done) and delete_memory forgets one'
+  ),
+  within(
     ['today'],
     'set_status records a status period (ill, injured, travel, holiday) and delete_status removes one'
   ),
@@ -130,6 +134,7 @@ Tables and views:
   ),
   within(['body'], ', body_history names the structures'),
   within(['journal', 'body'], '); one file each in data/journal/.'),
+  within(['memory'], '\n- the memory is not in SQL: memories (file data/memory.json).'),
   within(
     ['blood'],
     '\n- the blood tests are not in SQL: blood_tests (file data/blood.json; guide blood).'

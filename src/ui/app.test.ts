@@ -31,6 +31,7 @@ const appAt = (url: string, initial: SettingsJson) => {
       Blood: refused,
       Activity: refused,
       Goals: refused,
+      Memory: refused,
     })
   ).pipe(Layer.provideMerge(TestHost.layer()))
 }
