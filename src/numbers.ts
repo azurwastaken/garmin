@@ -1,5 +1,5 @@
 // Number helpers shared by the ingest, the MCP tools and the pages' queries
-import { Array as Arr, Number as Num, Option, Order, String as Str } from 'effect'
+import { Array as Arr, Number as Num, Option, Order, pipe, String as Str } from 'effect'
 
 export const round = (value: number | null | undefined, digits = 0) =>
   value === null || value === undefined ? null : Number(value.toFixed(digits))
@@ -33,6 +33,13 @@ export const spread = (values: ReadonlyArray<number>) => {
 // The values that are there
 export const present = <A>(values: ReadonlyArray<A | null>) =>
   Arr.filter(values, (value): value is A => value !== null)
+
+// What was typed, a comma or a point for the decimals (« 14,1 »); null when it is no number
+export const typedNumber = (text: string): number | null => {
+  const trimmed = pipe(text, Str.replace(',', '.'), Str.trim)
+  const parsed = Number(trimmed)
+  return trimmed === '' || !Number.isFinite(parsed) ? null : parsed
+}
 
 // 1:02:05 or 42:05, from seconds
 export const clock = (seconds: number) => {

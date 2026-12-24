@@ -3,7 +3,7 @@ import type { Html } from 'effect/ui/html'
 
 import { fmt } from '../../format.ts'
 
-import { stepped, typedNumber } from './run.ts'
+import { stepped, typedStep } from './run.ts'
 
 // A number typed or stepped one tap at a time: a load, the reps done, a machine's steps
 export const Stepper = <M>(
@@ -28,7 +28,7 @@ export const Stepper = <M>(
       h.input
         .attrs({ inputmode: 'decimal', 'aria-label': label })
         .value(value === null ? '' : Str.replace(String(value), '.', ','))
-        .on('input', ({ value: typed }) => onChange(typedNumber(typed))),
+        .on('input', ({ value: typed }) => onChange(typedStep(typed))),
       h.span.class('stepper-unit').children(unit),
       h.button
         .attrs({ type: 'button', 'aria-label': `${label} : plus ${fmt(step, 2)}` })
