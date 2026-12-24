@@ -183,17 +183,10 @@ export const FollowPointer = Mount.makeStream('FollowPointer', {}, (node: SVGEle
   )
 )
 
-// How far a tooltip moves left of its mark: by half its width, less near the left edge, more near
-// the right one
-const shiftOf = (left: number) => {
-  if (left < 18) {
-    return '-12%'
-  }
-  return left > 82 ? '-88%' : '-50%'
-}
-
-// The hovered mark's values, above it. Kept inside the chart: near an edge, it grows inwards.
-// `left` and `top` are percentages of the chart's box.
+// The hovered mark's values, above it. Kept inside the chart: it moves left by as much of its own
+// width as its mark is far into the chart (0 % at the left edge, all of it at the right), so a
+// tooltip no wider than its chart never passes either edge. `left` and `top` are percentages of
+// the chart's box; the shift is rounded to keep the style short.
 export const Tooltip = <Message, Children extends View.Children<Message>>(
   h: Html.H<Message>,
   options: { readonly left: number; readonly top: number; readonly children: Children }
@@ -203,7 +196,7 @@ export const Tooltip = <Message, Children extends View.Children<Message>>(
     .style({
       left: `${options.left}%`,
       top: `${options.top}%`,
-      transform: `translate(${shiftOf(options.left)}, calc(-100% - 10px))`,
+      transform: `translate(-${Num.round(options.left, 0)}%, calc(-100% - 10px))`,
     })
     .children(options.children)
 

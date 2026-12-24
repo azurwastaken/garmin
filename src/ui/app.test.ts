@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Layer, Schema } from 'effect'
+import { Array as Arr, Effect, Layer, pipe } from 'effect'
 import { Router } from 'effect/ui'
+import type { HtmlHead } from 'effect/ui/html'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
@@ -42,7 +43,27 @@ const tabIn = (name: string | RegExp) => Locator.inside(nav, HtmlLocator.role('l
 // A closed popover: out of the accessibility tree, found by its id
 const menu = Locator.attr('id', 'settings')
 
-const json = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
+// The head's say on a phone's bars: the status bar's style, and the browser's colour if any
+const barsOf = (head: HtmlHead.HtmlHead) =>
+  pipe(
+    head.meta,
+    Arr.filter(
+      ({ name }) => name === 'apple-mobile-web-app-status-bar-style' || name === 'theme-color'
+    ),
+    Arr.map(({ name, content }) => [name, content])
+  )
+// The stylesheets the head links
+const sheetsOf = (head: HtmlHead.HtmlHead) =>
+  pipe(
+    head.links,
+    Arr.filter(({ attributes }) => attributes.rel === 'stylesheet'),
+    Arr.map(({ attributes }) => attributes.href)
+  )
+const LIGHT = [['apple-mobile-web-app-status-bar-style', 'default']]
+const HOLOGRAM = [
+  ['apple-mobile-web-app-status-bar-style', 'black'],
+  ['theme-color', '#05080a'],
+]
 
 describe('App', () => {
   test.effect('shows the core’s tabs only until a part is turned on', () =>
@@ -167,7 +188,32 @@ describe('App', () => {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       yield* play.click(HtmlLocator.role('radio', { name }))
       yield* play.expect(HtmlLocator.role('radio', { name })).toBeChecked()
-      assert.include(yield* json(play.root.head()), sheet)
+      // The classic sheet gone, not left beside the new one
+      assert.deepStrictEqual(sheetsOf(play.root.head()), [sheet])
+    }).pipe(over(appAt('/settings', { theme: 'classic', features: [] })))
+  )
+
+  test.effect.each([
+    { theme: 'classic', bars: LIGHT },
+    { theme: 'paper', bars: LIGHT },
+    { theme: 'hologram', bars: HOLOGRAM },
+  ] as const)('serves the page with its theme’s bars: $theme', ({ theme, bars }) =>
+    Effect.gen(function* () {
+      const result = yield* ssr(App, Router.props(AppRoute))
+      assert.deepStrictEqual(barsOf(result.head), bars)
+    }).pipe(over(appAt('/settings', { theme, features: [] })))
+  )
+
+  test.effect('changes the bars with the theme, without a reload', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      assert.deepStrictEqual(barsOf(play.root.head()), LIGHT)
+      yield* play.click(HtmlLocator.role('radio', { name: /^Hologramme/u }))
+      yield* play.expect(HtmlLocator.role('radio', { name: /^Hologramme/u })).toBeChecked()
+      assert.deepStrictEqual(barsOf(play.root.head()), HOLOGRAM)
+      yield* play.click(HtmlLocator.role('radio', { name: /^Papier/u }))
+      yield* play.expect(HtmlLocator.role('radio', { name: /^Papier/u })).toBeChecked()
+      assert.deepStrictEqual(barsOf(play.root.head()), LIGHT)
     }).pipe(over(appAt('/settings', { theme: 'classic', features: [] })))
   )
 

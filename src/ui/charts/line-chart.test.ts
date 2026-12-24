@@ -259,14 +259,18 @@ describe('LineChart', () => {
       yield* play.expect(tooltip).toHaveText('mar. 3 nov.61HRV')
       yield* play.expect(crosshair).toHaveAttribute('x1', '186')
       yield* play.expect(tooltip).toHaveStyle({ left: /^58\.125/u })
-      // Near an edge, the tooltip grows inwards
+      // It moves left by as much of its width as its mark is far in: inside the chart at either
+      // edge and in the middle
+      yield* play.expect(tooltip).toHaveStyle({ transform: /^translate\(-58%/u })
+      yield* play.mounted(FollowPointer, 1)
+      yield* play.expect(tooltip).toHaveStyle({ transform: /^translate\(-86%/u })
       yield* play.mounted(FollowPointer, 0)
-      yield* play.expect(tooltip).toHaveStyle({ transform: /^translate\(-12%/u })
+      yield* play.expect(tooltip).toHaveStyle({ transform: /^translate\(-2%/u })
       yield* play.mounted(FollowPointer, null)
       yield* play.expect(tooltip).toBeAbsent()
       assert.deepStrictEqual(
         play.root.emitted,
-        Arr.map([2, 0, null], (index) => LineChartEvents.Hovered({ index }))
+        Arr.map([2, 3, 0, null], (index) => LineChartEvents.Hovered({ index }))
       )
     }).pipe(over(TestHost.layer()))
   )

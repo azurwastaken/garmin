@@ -37,12 +37,12 @@ export const targetLabel = (step: Step, exercise: RunExercise | undefined) => {
   ])
 }
 
-// "3 × 10 par côté · tempo 3-0-3"
+// "3 × 10 par côté · tempo 3-0-3", the sets and the repetitions held together by no-break spaces
 export const doseText = (step: Step, exercise: RunExercise) => {
   const reps = exercise.advice.reps ?? step.reps
   const seconds = exercise.advice.seconds ?? step.seconds
   return joined([
-    `${step.sets} × ${reps ?? `${seconds ?? 0} s`}${step.side === null ? '' : ' par côté'}`,
+    `${step.sets}\u00A0×\u00A0${reps ?? `${seconds ?? 0}\u00A0s`}${step.side === null ? '' : ' par côté'}`,
     step.tempo === null ? null : `tempo ${step.tempo}`,
   ])
 }

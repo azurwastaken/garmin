@@ -16,7 +16,7 @@ import {
   pipe,
 } from 'effect'
 
-import { THEMES } from '../features.ts'
+import { PAGE_COLOR, THEMES } from '../features.ts'
 import type { Theme } from '../features.ts'
 
 import { RELIEF, SHADING } from './map/race-scene.ts'
@@ -326,6 +326,27 @@ const SCHEMES: Record<Theme, 'system' | 'dark'> = {
   hologram: 'dark',
 }
 const SHEETS = Arr.map(Rec.toEntries(SCHEMES), ([theme, scheme]) => ({ theme, scheme }))
+// The bar each theme's palettes are held to
+const BARS: Record<Theme, Bar> = { classic: CLASSIC, paper: PAPER, hologram: PAPER }
+const PRINT = '@media print'
+// Every palette a theme shows: a light and a dark one for one that follows the system, its own and
+// the printed one for one always dark. `over`: the at-rule whose tokens replace the light ones.
+// `screen`: the race map is drawn with it; a print keeps the map's canvas as drawn on the screen.
+const PALETTES = Arr.flatMap(SHEETS, ({ theme, scheme }) =>
+  scheme === 'system'
+    ? [
+        { name: `${theme}, light`, theme, over: undefined, screen: true },
+        { name: `${theme}, dark`, theme, over: DARK, screen: true },
+      ]
+    : [
+        { name: theme, theme, over: undefined, screen: true },
+        { name: `${theme}, printed`, theme, over: PRINT, screen: false },
+      ]
+)
+const paletteOf = (css: string, over: string | undefined) => ({
+  ...rootTokens(css),
+  ...(over === undefined ? {} : rootTokens(css, over)),
+})
 
 const Manifest = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown))
 
@@ -366,6 +387,12 @@ const project = Effect.gen(function* () {
     )
   })
   const css = yield* Effect.all(Rec.map(SCHEMES, (_, theme) => sheet(theme)))
+  // The themes the files say: public/themes/<theme>.css
+  const sheets = pipe(
+    yield* fs.readDirectory(yield* fileOf('public/themes')),
+    Arr.filter((name) => Str.endsWith(name, '.css')),
+    Arr.map((name) => Str.slice(name, 0, -'.css'.length))
+  )
   const classicLight = rootTokens(css.classic)
   const paperLight = rootTokens(css.paper)
   // The pages
@@ -376,12 +403,11 @@ const project = Effect.gen(function* () {
     read,
     readIfThere,
     css,
+    sheets,
     tokens: {
       paperLight,
-      paperDark: { ...paperLight, ...rootTokens(css.paper, DARK) },
+      paperDark: paletteOf(css.paper, DARK),
       classicLight,
-      classicDark: { ...classicLight, ...rootTokens(css.classic, DARK) },
-      hologram: rootTokens(css.hologram),
     },
     ui,
     // The custom properties the pages read
@@ -400,14 +426,9 @@ class Project extends Context.Service<Project, Effect.Success<typeof project>>()
 }
 
 layer(Project.layer)((test) => {
-  describe.for([
-    { name: 'paper, light', palette: 'paperLight', bar: PAPER },
-    { name: 'paper, dark', palette: 'paperDark', bar: PAPER },
-    { name: 'classic, light', palette: 'classicLight', bar: CLASSIC },
-    { name: 'classic, dark', palette: 'classicDark', bar: CLASSIC },
-    { name: 'hologram', palette: 'hologram', bar: PAPER },
-  ] as const)('the palette of $name', ({ palette, bar }) => {
-    const measured = Effect.map(Project, ({ tokens }) => measures(tokens[palette]))
+  describe.for(PALETTES)('the palette of $name', ({ theme, over, screen }) => {
+    const bar = BARS[theme]
+    const measured = Effect.map(Project, ({ css }) => measures(paletteOf(css[theme], over)))
 
     test.effect('keeps text at 4.5:1 on every surface and on every fill', () =>
       Effect.gen(function* () {
@@ -474,25 +495,27 @@ layer(Project.layer)((test) => {
       })
     )
 
-    test.effect('keeps the course marks readable on every ground color of the race map', () =>
-      Effect.gen(function* () {
-        const { contrast } = yield* measured
-        // The casing puts --page next to each mark; past it, the hillshade and the distance fog
-        // blend these in sRGB with weights summing to at most 1, so no blend is lighter than its
-        // lightest color nor darker than its darkest: the ends of the list bound them all
-        // (The relief only: the aerial photos have no palette, so on them --page in the casing is
-        // the whole contrast, the 'page' row below)
-        for (const surface of GROUND) {
-          for (const mark of ['warning-ink', 'critical', 'accent']) {
-            expect(contrast(mark, surface), `--${mark} on --${surface}`).toBeGreaterThanOrEqual(3)
+    test.effect.skipIf(!screen)(
+      'keeps the course marks readable on every ground color of the race map',
+      () =>
+        Effect.gen(function* () {
+          const { contrast } = yield* measured
+          // The casing puts --page next to each mark; past it, the hillshade and the distance fog
+          // blend these in sRGB with weights summing to at most 1, so no blend is lighter than its
+          // lightest color nor darker than its darkest: the ends of the list bound them all
+          // (The relief only: the aerial photos have no palette, so on them --page in the casing is
+          // the whole contrast, the 'page' row below)
+          for (const surface of GROUND) {
+            for (const mark of ['warning-ink', 'critical', 'accent']) {
+              expect(contrast(mark, surface), `--${mark} on --${surface}`).toBeGreaterThanOrEqual(3)
+            }
+            for (const mark of ['series-1', 'series-3']) {
+              expect(contrast(mark, surface), `--${mark} on --${surface}`).toBeGreaterThanOrEqual(
+                bar.mark
+              )
+            }
           }
-          for (const mark of ['series-1', 'series-3']) {
-            expect(contrast(mark, surface), `--${mark} on --${surface}`).toBeGreaterThanOrEqual(
-              bar.mark
-            )
-          }
-        }
-      })
+        })
     )
   })
 
@@ -571,33 +594,34 @@ layer(Project.layer)((test) => {
       })
     )
 
-    test.effect('leaves the browser the page’s colour, and gives the home screen a page’s', () =>
-      Effect.gen(function* () {
-        const { read, tokens } = yield* Project
-        // Two themes have two --page, and a head's meta carries no media: the head (ui/app.ts)
-        // names no theme-color, and the browser takes the page's background
-        expect(yield* read('src/ui/app.ts')).not.toMatch(/name: 'theme-color'/u)
-        const manifest = yield* Schema.decodeEffect(Manifest)(
-          yield* read('public/manifest.webmanifest')
-        )
-        expect([tokens.paperLight['page'], tokens.classicLight['page']]).toContain(
-          manifest['theme_color']
-        )
-        expect(manifest['background_color']).toBe(manifest['theme_color'])
-      })
+    test.effect(
+      'names the page’s colour of a one-page theme only, and the home screen a page’s',
+      () =>
+        Effect.gen(function* () {
+          const { css, read, tokens } = yield* Project
+          // A theme with two --page leaves the browser its page's background (a head's meta carries
+          // no media); one always dark names its own --page (ui/app.ts's theme-color)
+          for (const { theme, scheme } of SHEETS) {
+            expect(PAGE_COLOR[theme], theme).toBe(
+              scheme === 'dark' ? rootTokens(css[theme])['page'] : undefined
+            )
+          }
+          const manifest = yield* Schema.decodeEffect(Manifest)(
+            yield* read('public/manifest.webmanifest')
+          )
+          expect([tokens.paperLight['page'], tokens.classicLight['page']]).toContain(
+            manifest['theme_color']
+          )
+          expect(manifest['background_color']).toBe(manifest['theme_color'])
+        })
     )
   })
 
   describe('the sheets', () => {
     test.effect('has one sheet per theme', () =>
-      Effect.sync(() => {
-        expect(Arr.sort(THEMES, Order.String)).toStrictEqual(
-          pipe(
-            SHEETS,
-            Arr.map(({ theme }) => theme),
-            Arr.sortBy(Order.String)
-          )
-        )
+      Effect.gen(function* () {
+        const { sheets } = yield* Project
+        expect(Arr.sort(sheets, Order.String)).toStrictEqual(Arr.sort(THEMES, Order.String))
       })
     )
 
@@ -814,6 +838,14 @@ layer(Project.layer)((test) => {
             ['visibility', 'hidden'],
             ['transition', 'visibility 0s'],
           ])
+          // Whatever field brings the keyboard up: a text input, a text area, a list
+          for (const field of [
+            "input:not([type='checkbox'], [type='radio'], [type='range']):focus",
+            'textarea:focus',
+            'select:focus',
+          ]) {
+            expect(focused[0]?.within.at(-1), field).toContain(field)
+          }
           const [, delay] =
             /^visibility 0s ([\d.]+)s$/u.exec(at(COARSE, '.tabs', 'transition')) ?? []
           expect(Number(delay)).toBeGreaterThanOrEqual(0.3)

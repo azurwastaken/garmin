@@ -39,7 +39,7 @@ export const BodySection = <M>(
         `Les muscles des séances de la semaine sur le modèle, les douleurs des ${view.program.pain_rule.days} derniers jours par-dessus.`
       ),
     h.div.class('body-layout').children(
-      h.div
+      h.section
         .class('body-stage renfo-stage')
         .attr('aria-label', 'Modèle 3D')
         .children(
@@ -76,26 +76,27 @@ export const BodySection = <M>(
                     : 'Modèle anatomique absent : la liste à côté dit tout.'
                 )
         ),
-      h.div
-        .class('card')
-        .children(
-          h.p
-            .class('renfo-legend')
-            .children(
-              h.i.class('renfo-swatch primary'),
-              ' travaillé en principal ',
-              h.i.class('renfo-swatch secondary'),
-              ' en secondaire ',
+      h.div.class('card').children(
+        h.p
+          .class('renfo-legend')
+          // Each key with its label, so a line never parts them
+          .children(
+            h.span(h.i.class('renfo-swatch primary'), ' travaillé en principal'),
+            ' ',
+            h.span(h.i.class('renfo-swatch secondary'), ' en secondaire'),
+            ' ',
+            h.span(
               h.i.class('renfo-swatch pain-low'),
               h.i.class('renfo-swatch pain-mid'),
               h.i.class('renfo-swatch pain-high'),
               ' douleur notée (0–3, 4–6, 7–10)'
-            ),
-          h.h2('En principal'),
-          h.p.class('note').children(worked('primary')),
-          h.h2('En secondaire'),
-          h.p.class('note').children(worked('secondary'))
-        )
+            )
+          ),
+        h.h2('En principal'),
+        h.p.class('note').children(worked('primary')),
+        h.h2('En secondaire'),
+        h.p.class('note').children(worked('secondary'))
+      )
     )
   )
 }
