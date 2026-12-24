@@ -4,7 +4,7 @@ import { Command, Component, Head, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
-import { Feature, FEATURES, Theme, THEMES } from '../../features.ts'
+import { Feature, FEATURE_LABELS, FEATURES, Theme, THEMES } from '../../features.ts'
 import { GetSettings, SettingsTag } from '../queries/get-settings.ts'
 import { Api } from '../rpc.ts'
 
@@ -22,43 +22,6 @@ const THEME_LABELS: Record<Theme, { readonly name: string; readonly about: strin
     about:
       'Toujours sombre : noir, traits de glace, grands chiffres, et un seul rouge pour ce qui cloche.',
   },
-}
-
-const FEATURE_LABELS: Record<Feature, { readonly name: string; readonly about: string }> = {
-  today: {
-    name: 'Aujourd’hui',
-    about: 'La page d’accueil s’ouvre sur le jour : la nuit, la séance prévue, l’énergie.',
-  },
-  journal: { name: 'Journal', about: 'Des notes datées (une douleur, un ressenti), via le MCP.' },
-  memory: {
-    name: 'Mémoire',
-    about: 'Une boîte où tout jeter, et ce qui est dû aujourd’hui sur l’accueil.',
-  },
-  body: { name: 'Corps', about: 'La carte du corps en 3D, pour situer une douleur.' },
-  blood: {
-    name: 'Prises de sang',
-    about:
-      'Tes analyses lues depuis le PDF ou une photo, ce qui sort des bornes, ce qui a vraiment changé.',
-  },
-  sleep: {
-    name: 'Analyse du sommeil',
-    about: 'Ce qui va avec les bonnes nuits, et le journal des repas.',
-  },
-  caffeine: { name: 'Café', about: 'Le suivi de la caféine et son effet sur les nuits.' },
-  races: {
-    name: 'Courses',
-    about: 'Les courses visées : leur parcours en 3D, l’allure, le parcours sur la montre.',
-  },
-  goals: {
-    name: 'Objectifs',
-    about: 'Un but, une méthode proposée par Claude, et ton suivi mesuré jour après jour.',
-  },
-  nutrition: {
-    name: 'Nutrition',
-    about:
-      'Le journal des repas (photo, phrase ou Yazio), le plan alimentaire, la tendance du poids, les compléments.',
-  },
-  strength: { name: 'Renfo', about: 'Le programme de renforcement, ses séances et son carnet.' },
 }
 
 const SettingsPageMessage = UiSchema.TaggedEnum({

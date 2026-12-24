@@ -6,6 +6,7 @@ import { askClaude } from '../assistant/assistant.ts'
 import { Blood } from '../blood/blood.ts'
 import { reportQuestion } from '../blood/reading.ts'
 import { Caffeine } from '../caffeine/caffeine.ts'
+import { FEATURE_LABELS } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { foodQuestion, readHelpings } from '../food/reading.ts'
@@ -40,19 +41,10 @@ const refusing = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, Ref
     Effect.flatMap(refusalOf(cause), (refusal) => Effect.fail(new Refused(refusal)))
   )
 
-// The optional parts whose writes and questions to Claude are checked here (their tools carry
-// `feature`, see tool.ts), named as the settings page names them
-const PARTS = {
-  nutrition: 'Nutrition',
-  blood: 'Prises de sang',
-  goals: 'Objectifs',
-  memory: 'Mémoire',
-} satisfies Partial<Record<Feature, string>>
-
 // A call of an optional part: refused while that part is off, as its pages and its tools are,
 // before anything is read, written or asked of Claude
 const inPart =
-  (feature: keyof typeof PARTS) =>
+  (feature: Feature) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E | BadRequest, R | Settings> =>
     Effect.flatMap(
       Settings.use((settings) => settings.enabled(feature)),
@@ -61,7 +53,7 @@ const inPart =
           ? effect
           : Effect.fail(
               new BadRequest({
-                message: `La partie ${PARTS[feature]} est éteinte. Rallume-la dans les Réglages.`,
+                message: `La partie ${FEATURE_LABELS[feature].name} est éteinte. Rallume-la dans les Réglages.`,
               })
             )
     )
