@@ -1,0 +1,299 @@
+// @vitest-environment happy-dom
+import { assert, describe, it as test } from '@effect/vitest'
+import { Array as Arr, Effect, Layer } from 'effect'
+import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
+import { Locator, TestHost } from 'effect/ui/testing'
+
+import { over } from '../../../test/over.ts'
+import { Refused } from '../../api/rpcs.ts'
+import type { FoodDayView } from '../../api/views.ts'
+import { eaten } from '../../food/food.ts'
+import type { Helping } from '../../food/food.ts'
+import { eatenDays, eatenOn } from '../../nutrition/eaten.ts'
+import type { FoodEntry } from '../../nutrition/eaten.ts'
+import { AppRoute } from '../routes.ts'
+import { apiOf } from '../testing.ts'
+
+import { FoodPage } from './food-page.ts'
+
+// The /repas page on a test host, over a made-up diary the fake server writes into
+
+const TODAY = '2026-12-10'
+
+const SKYR: Helping = {
+  name: 'Skyr',
+  nutrients: { kcal: 63, carb_g: 4, protein_g: 11, fat_g: null },
+  quantity: { amount: 150, per: 100, unit: 'g' },
+}
+
+// A food of Yazio's diary it no longer knows: no kcal
+const UNKNOWN: FoodEntry = {
+  day: TODAY,
+  id: '0b6f3c1e-8f7a-4d2b-9c1e-5a4b3c2d1e0f',
+  time: `${TODAY} 07:40:00`,
+  meal: 'breakfast',
+  name: 'Aliment inconnu de Yazio',
+  amount: 100,
+  unit: 'g',
+  kcal: null,
+  carb_g: null,
+  protein_g: null,
+  fat_g: null,
+}
+
+type Calls = Parameters<typeof apiOf>[0]
+type Logged = Parameters<NonNullable<Calls['LogFood']>>[0]
+
+// The fake server: the diary's rows, what was logged and deleted; ReadFood as the test says
+const diaryOf = (
+  initial: ReadonlyArray<FoodEntry>,
+  view: Partial<FoodDayView> = {},
+  calls: Calls = {}
+) => {
+  let rows = initial
+  const logged: Array<Logged> = []
+  const deleted: Array<string> = []
+  const layer = apiOf({
+    FoodDay: ({ day = TODAY }) =>
+      Effect.sync(() => ({
+        today: TODAY,
+        day,
+        meal: day === TODAY ? 'lunch' : null,
+        target: { kcal: 1900, protein_g: 130, run_carbs_g_per_h: null },
+        eaten: eatenOn(rows, day),
+        days: eatenDays(rows, day),
+        recents: [SKYR],
+        assistant: true,
+        ...view,
+      })),
+    LogFood: (input) =>
+      Effect.sync(() => {
+        logged.push(input)
+        const day = input.day ?? TODAY
+        const foods = Arr.map(input.foods, (helping, index) => ({
+          id: `${day}T11:0${rows.length + index}:00.000Z`,
+          time: `${day} 12:00:00`,
+          meal: input.meal ?? 'lunch',
+          ...eaten(helping),
+        }))
+        rows = [
+          ...rows,
+          ...Arr.map(foods, ({ nutrients, ...food }) => ({
+            day,
+            ...food,
+            kcal: nutrients?.kcal ?? null,
+            carb_g: nutrients?.carb_g ?? null,
+            protein_g: nutrients?.protein_g ?? null,
+            fat_g: nutrients?.fat_g ?? null,
+          })),
+        ]
+        return { day, foods }
+      }),
+    // The page reads nothing of the food deleted
+    DeleteFood: ({ day, id }) =>
+      Effect.sync(() => {
+        deleted.push(id)
+        rows = Arr.filter(rows, (row) => row.id !== id)
+        return {
+          id,
+          time: `${day} 12:00:00`,
+          meal: 'lunch',
+          name: '',
+          amount: null,
+          unit: null,
+          nutrients: null,
+        }
+      }),
+    ...calls,
+  })
+  return { logged, deleted, layer: layer.pipe(Layer.provideMerge(TestHost.layer())) }
+}
+
+const page = (day?: string) =>
+  HtmlPlay.make(FoodPage, { route: AppRoute.Food({ search: day === undefined ? {} : { day } }) })
+
+const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
+const list = (name: string) => HtmlLocator.role('list', { name })
+const said = HtmlLocator.label('Ou écris ce que tu as mangé')
+
+describe('FoodPage', () => {
+  test.effect('shows what is left of the day, at most while a food has no kcal', () => {
+    const skyr = {
+      ...UNKNOWN,
+      id: `${TODAY}T11:00:00.000Z`,
+      meal: 'lunch' as const,
+      name: 'Skyr',
+      amount: 150,
+      kcal: 94.5,
+      carb_g: 6,
+      protein_g: 16.5,
+      fat_g: null,
+    }
+    const { layer } = diaryOf([UNKNOWN, skyr])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      assert.strictEqual(play.root.head().title, 'Repas')
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Reste à manger' })).toExist()
+      yield* play.expect(Locator.className('value')).toHaveText(/^1\s?805\s?kcal au plus, sur/u)
+      yield* play
+        .expect(Locator.text('Protéines au moins', { exact: false }))
+        .toHaveText(/^Protéines au moins 17 sur 130 g\. .*Lipides au moins 0 g\.$/u)
+      // Yazio's food is its own to change
+      yield* play.expect(button('Supprimer : Skyr')).toExist()
+      yield* play.expect(button('Supprimer : Aliment inconnu de Yazio')).toBeAbsent()
+      yield* play
+        .expect(HtmlLocator.role('row', { name: /^jeu\. 10 déc\./u }))
+        .toHaveText(/≥ 95≥ 17 g≥ 6 g≥ 0 g/u)
+    }).pipe(over(layer))
+  })
+
+  test.effect('adds a recent at its tap on today’s page, then undoes it', () => {
+    const { layer, logged, deleted } = diaryOf([])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.click(button(/^Skyr/u))
+      assert.deepStrictEqual(logged, [{ foods: [SKYR] }])
+      yield* play.expect(Locator.text('Ajouté au déjeuner', { exact: false })).toExist()
+      yield* play.expect(list('Déjeuner')).toHaveText(/^Skyr150\s?g/u)
+
+      yield* play.click(button('Annuler'))
+      assert.deepStrictEqual(deleted, [`${TODAY}T11:00:00.000Z`])
+      yield* play.expect(button('Annuler')).toBeAbsent()
+      yield* play.expect(list('Déjeuner')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('puts a recent into the list being made', () => {
+    const { layer, logged } = diaryOf([])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.type(HtmlLocator.label('Nom'), 'Banane')
+      yield* play.type(HtmlLocator.label('kcal en tout'), '105')
+      // Behind « Saisir à la main », closed on the test host
+      yield* play.submit(HtmlLocator.label('Nom'))
+      yield* play.click(button(/^Skyr/u))
+      assert.deepStrictEqual(logged, [])
+      yield* play.expect(list('À ajouter')).toHaveText(/^Banane.*Skyr/u)
+      yield* play
+        .expect(Locator.text('kcal, au moins', { exact: false }))
+        .toHaveText('200 kcal, au moins 17 g de protéines')
+
+      yield* play.click(button('Ajouter au déjeuner'))
+      assert.deepStrictEqual(logged, [
+        {
+          meal: 'lunch',
+          foods: [
+            {
+              name: 'Banane',
+              nutrients: { kcal: 105, carb_g: null, protein_g: null, fat_g: null },
+              quantity: null,
+            },
+            SKYR,
+          ],
+        },
+      ])
+      yield* play.expect(list('À ajouter')).toBeAbsent()
+      yield* play.expect(list('Déjeuner')).toHaveText(/^Banane.*Skyr/u)
+    }).pipe(over(layer))
+  })
+
+  test.effect('reads a sentence into the list, and keeps it while it gives nothing', () => {
+    const { layer } = diaryOf(
+      [],
+      {},
+      {
+        ReadFood: ({ text }) => {
+          if (text === 'un verre d’eau') {
+            return Effect.succeed([])
+          }
+          return text === 'une panne'
+            ? Effect.fail(new Refused({ status: 500, message: 'Claude ne répond pas.' }))
+            : Effect.succeed([{ helping: SKYR, guessed: true }])
+        },
+      }
+    )
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.type(said, 'un verre d’eau')
+      yield* play.submit(said)
+      yield* play.expect(HtmlLocator.role('alert')).toHaveText('Rien à manger trouvé là-dessus.')
+      yield* play.expect(said).toHaveValue('un verre d’eau')
+
+      yield* play.type(said, 'une panne')
+      yield* play.submit(said)
+      yield* play.expect(HtmlLocator.role('alert')).toHaveText('Claude ne répond pas.')
+      yield* play.expect(said).toHaveValue('une panne')
+
+      yield* play.type(said, 'un skyr')
+      yield* play.submit(said)
+      yield* play.expect(said).toHaveValue('')
+      yield* play
+        .expect(list('À ajouter'))
+        .toHaveText(/^Skyr\s*estimé à l’œil, corrige le poids.*95 kcal/u)
+      // The grams recompute from the values read
+      yield* play.type(HtmlLocator.label('Quantité de Skyr'), '200')
+      yield* play.expect(list('À ajouter')).toHaveText(/126 kcal/u)
+    }).pipe(over(layer))
+  })
+
+  test.effect('logs by hand and from the recents without the sign-in', () => {
+    const { layer, logged } = diaryOf([], { assistant: false })
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.expect(said).toBeAbsent()
+      yield* play.expect(Locator.text('Prendre une photo')).toBeAbsent()
+      yield* play.expect(Locator.text('Pour lire ici, Health a besoin', { exact: false })).toExist()
+
+      yield* play.type(HtmlLocator.label('Nom'), 'Pomme')
+      yield* play.type(HtmlLocator.label('kcal en tout'), '78')
+      yield* play.type(HtmlLocator.label('Quantité en g (facultatif)'), '150')
+      // Behind « Saisir à la main », closed on the test host
+      yield* play.submit(HtmlLocator.label('Nom'))
+      yield* play.click(button('Ajouter au déjeuner'))
+      yield* play.click(button(/^Skyr/u))
+      assert.deepStrictEqual(
+        Arr.map(logged, (input) => Arr.map(input.foods, (food) => food.name)),
+        [['Pomme'], ['Skyr']]
+      )
+      yield* play.expect(list('Déjeuner')).toHaveText(/^Pomme150\s?g78 kcal.*Skyr/u)
+    }).pipe(over(layer))
+  })
+
+  test.effect('asks another day for its meal, and moves from day to day', () => {
+    const { layer, logged } = diaryOf([])
+    return Effect.gen(function* () {
+      const play = yield* page('2026-12-08')
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Demain →' }))
+        .toHaveAttribute('href', '/repas?day=2026-12-09')
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Aujourd’hui' }))
+        .toHaveAttribute('href', '/repas')
+      yield* play.expect(HtmlLocator.role('heading', { name: /^Les 7 jours jusqu’au/u })).toExist()
+
+      // Not today: a recent joins the list
+      yield* play.click(button(/^Skyr/u))
+      yield* play.click(button('Ajouter'))
+      yield* play.expect(HtmlLocator.role('alert')).toHaveText('Choisis le repas.')
+      yield* play.click(HtmlLocator.role('radio', { name: 'Dîner' }))
+      yield* play.click(button('Ajouter au dîner'))
+      assert.deepStrictEqual(logged, [{ day: '2026-12-08', meal: 'dinner', foods: [SKYR] }])
+    }).pipe(over(layer))
+  })
+
+  test.effect('shows no day to come', () => {
+    const { layer } = diaryOf([])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.expect(HtmlLocator.role('link', { name: 'Demain →' })).toBeAbsent()
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Aujourd’hui' }))
+        .toHaveAttribute('aria-current', 'page')
+      yield* play
+        .expect(
+          Locator.text('Rien de noté. Un jour sans rien de noté n’est pas un jour sans manger.')
+        )
+        .toExist()
+    }).pipe(over(layer))
+  })
+})

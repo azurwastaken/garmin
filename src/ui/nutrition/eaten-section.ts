@@ -1,70 +1,38 @@
-import { Array as Arr, String as Str } from 'effect'
+import { Array as Arr } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import { dayLabel, fmt } from '../../format.ts'
-import { MEAL_LABELS } from '../../meals/meal.ts'
+import { dayLabel, fmt, longDay, withYear } from '../../format.ts'
 import { EATEN_DAYS } from '../../nutrition/eaten.ts'
-import type { Eaten, EatenDay, FoodEntry } from '../../nutrition/eaten.ts'
-import type { DayTarget } from '../../nutrition/plan.ts'
+import type { EatenDay } from '../../nutrition/eaten.ts'
 import { AppRoute } from '../routes.ts'
 
-// What was eaten, from the Yazio diary: today by meal against the target, and the week. Nothing
-// logged is a dash, never a zero: it is not nothing eaten.
+// What was eaten: the week of the food diary (/repas), and on /nutrition the way there. Nothing
+// logged is a dash, never a zero: it is not nothing eaten; a total one of the foods does not give is
+// at least what it shows.
 
-// An entry's amount: 150 g, 1,5 portion; none for a quick entry
-const amountOf = ({ amount, unit }: FoodEntry) => {
-  if (amount === null) {
-    return null
+// A cell of the week: ≥ 62 g when a food of the day does not give it
+const cellOf = (day: EatenDay, nutrient: EatenDay['partial'][number], unit: string) => {
+  if (!day.logged) {
+    return '–'
   }
-  return unit === 'portion'
-    ? `${fmt(amount, 1)}\u00A0portion${amount < 2 ? '' : 's'}`
-    : Str.trim(`${fmt(amount)}\u00A0${unit ?? ''}`)
+  return `${day.partial.includes(nutrient) ? '≥ ' : ''}${fmt(day[nutrient])}${unit}`
 }
 
-// What is left of the day's kcal, or how far over
-const leftOf = (eaten: number, target: number) =>
-  eaten <= target ? `reste ${fmt(target - eaten)} kcal` : `${fmt(eaten - target)} kcal au-dessus`
-
-const EntryLine = <M>(h: Html.H<M>, entry: FoodEntry) => {
-  const amount = amountOf(entry)
-  return h.dd(
-    entry.name,
-    amount !== null && h.span.class('muted').children(` · ${amount}`),
-    ` · ${entry.kcal === null ? '?' : fmt(entry.kcal)} kcal`
-  )
-}
-
-const TodayCard = <M>(h: Html.H<M>, eaten: Eaten, target: DayTarget) =>
-  h.div.class('card tile').children(
-    h.h2('Aujourd’hui'),
-    h.div
-      .class('value')
-      .children(eaten.logged ? fmt(eaten.kcal) : '–', h.small(`/ ${fmt(target.kcal)} kcal`)),
-    eaten.logged
-      ? [
-          h.p
-            .class('note')
-            .children(
-              `${leftOf(eaten.kcal, target.kcal)} · protéines ${fmt(eaten.protein_g)} / ${fmt(target.protein_g)} g · glucides ${fmt(eaten.carb_g)} g · lipides ${fmt(eaten.fat_g)} g`
-            ),
-          h.dl.class('moments').children(
-            Arr.map(eaten.meals, ({ meal, kcal, entries }) =>
-              h.div.key(meal).children(
-                // Beside all of its entries: on two lines, it does not part the first from the next
-                h.dt
-                  .style({ gridRow: `span ${entries.length}` })
-                  .children(`${MEAL_LABELS[meal]} · ${fmt(kcal)}\u00A0kcal`),
-                Arr.map(entries, (entry) => EntryLine(h, entry))
-              )
-            )
-          ),
-        ]
-      : h.p.class('note').children('Rien de noté aujourd’hui.')
-  )
-
-const WeekCard = <M>(h: Html.H<M>, days: ReadonlyArray<EatenDay>) =>
-  h.div.class('card').children(
-    h.h2(`Les ${EATEN_DAYS} derniers jours`),
+// The EATEN_DAYS days up to `day`, the latest first
+export const WeekCard = <M>(
+  h: Html.H<M>,
+  {
+    days,
+    day,
+    today,
+  }: { readonly days: ReadonlyArray<EatenDay>; readonly day: string; readonly today: string }
+) =>
+  h.section.class('card').children(
+    h.h2(
+      day === today
+        ? `Les ${EATEN_DAYS} derniers jours`
+        : `Les ${EATEN_DAYS} jours jusqu’au ${withYear(longDay, day, today)}`
+    ),
     h.div.class('table-wrap').children(
       h.table(
         h.thead(
@@ -76,12 +44,12 @@ const WeekCard = <M>(h: Html.H<M>, days: ReadonlyArray<EatenDay>) =>
           )
         ),
         h.tbody(
-          Arr.map(Arr.reverse(days), (day) =>
-            h.tr.key(day.day).children(
-              h.td(dayLabel(day.day)),
-              h.td.class('num').children(day.logged ? fmt(day.kcal) : '–'),
-              Arr.map([day.protein_g, day.carb_g, day.fat_g], (grams) =>
-                h.td.class('num').children(day.logged ? `${fmt(grams)} g` : '–')
+          Arr.map(Arr.reverse(days), (eaten) =>
+            h.tr.key(eaten.day).children(
+              h.td(withYear(dayLabel, eaten.day, today)),
+              h.td.class('num').children(cellOf(eaten, 'kcal', '')),
+              Arr.map(['protein_g', 'carb_g', 'fat_g'] as const, (nutrient) =>
+                h.td.class('num').children(cellOf(eaten, nutrient, ' g'))
               )
             )
           )
@@ -91,34 +59,15 @@ const WeekCard = <M>(h: Html.H<M>, days: ReadonlyArray<EatenDay>) =>
     h.p.class('note muted').children('Un jour sans rien de noté (–) n’est pas un jour sans manger.')
   )
 
-export const EatenSection = <M>(
-  h: Html.H<M>,
-  {
-    eaten,
-    days,
-    target,
-  }: {
-    readonly eaten: Eaten
-    readonly days: ReadonlyArray<EatenDay>
-    readonly target: DayTarget
-  }
-) =>
+// The food diary is on its own page
+export const EatenSection = <M>(h: Html.H<M>) =>
   h.section(
     h.h2('Mangé'),
     h.p
-      .class('sub')
-      .children('Ton journal Yazio face à la cible du jour, mis à jour toutes les 30 minutes'),
-    Arr.some(days, (day) => day.logged)
-      ? h.div.class('grid cols-2').children(TodayCard(h, eaten, target), WeekCard(h, days))
-      : h.div
-          .class('card')
-          .children(
-            h.p
-              .class('note')
-              .children(
-                `Rien de noté dans Yazio ces ${EATEN_DAYS} derniers jours. `,
-                h.a.attr('href', AppRoute.Garmin.href()).children('Connecte Yazio'),
-                ' pour voir ici ce que tu manges.'
-              )
-          )
+      .class('note')
+      .children(
+        'Ce que tu manges, par photo, par phrase ou depuis Yazio, est dans ',
+        h.a.attr('href', AppRoute.Food.href()).children('Repas'),
+        ' : la journée face à la cible, et la semaine.'
+      )
   )

@@ -2519,6 +2519,10 @@ button.tick:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+/* The list to add stands apart from the meal it goes to */
+.food-draft {
+  margin-bottom: 16px;
+}
 .food-draft-end {
   display: flex;
   flex-wrap: wrap;
@@ -2531,6 +2535,8 @@ button.tick:focus-visible {
 }
 .food-meal-head {
   display: flex;
+  /* As wide as its foods, so its kcal stand above theirs */
+  max-width: 720px;
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
