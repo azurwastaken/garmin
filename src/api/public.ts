@@ -26,7 +26,7 @@ import { MEAL_KINDS, MealJson } from '../meals/meal.ts'
 import { Meals } from '../meals/meals.ts'
 import { DueJson } from '../memory/due.ts'
 import { Memory } from '../memory/memory.ts'
-import { boardOf, matching, ThingJson } from '../memory/thing.ts'
+import { boardOf, DONE_SHOWN, doneShown, matching, ThingJson } from '../memory/thing.ts'
 import { PAIN_CAP, PAIN_DAYS } from '../morning/decision.ts'
 import { activeOn, isActiveOn, StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
 import { Statuses } from '../morning/statuses.ts'
@@ -703,7 +703,6 @@ const deleteBloodTest = tool(
 // --- The user's memory: what they must not forget, dated by what they wrote
 
 const ThingId = InstantSchema.annotate({ description: 'The thing (memories)' })
-const DONE_SHOWN = 50
 
 const rememberTool = tool(
   {
@@ -734,7 +733,7 @@ const memoriesTool = tool(
   {
     name: 'memories',
     title: "Read the user's memory",
-    description: `What the user keeps in the app's memory (data/memory.json), as of now in Paris, in lists: late (its day past, or today with its clock past), today, later (by date), undated, done (the last ${DONE_SHOWN}). query: only the things holding every word of it, accents and case aside (done ones too). Each thing: id, text, due ({ day, clock } or null), done (when, or null). Returns now ({ day, clock }) and the lists.`,
+    description: `What the user keeps in the app's memory (data/memory.json), as of now in Paris, in lists: late (its day past, or today with its clock past), today, later (by date), undated, done (the last ${DONE_SHOWN}; with a query, every one it finds). query: only the things holding every word of it, accents and case aside. Each thing: id, text, due ({ day, clock } or null), done (when, or null). Returns now ({ day, clock }) and the lists.`,
     method: 'GET',
     path: '/memory',
     tags: ['memory'],
@@ -751,7 +750,7 @@ const memoriesTool = tool(
         const at = yield* Clock.currentTimeMillis
         const things = yield* Memory.use((memory) => memory.list)
         const board = boardOf(matching(things, query ?? ''), at)
-        return { now: parisWall(at), ...board, done: Arr.take(board.done, DONE_SHOWN) }
+        return { now: parisWall(at), ...board, done: doneShown(board.done, query ?? '') }
       }),
   }
 )

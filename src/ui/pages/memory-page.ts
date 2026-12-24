@@ -3,7 +3,7 @@ import { AsyncResult } from 'effect/reactivity'
 import { Component, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import { boardOf, matching } from '../../memory/thing.ts'
+import { boardOf, doneShown, matching } from '../../memory/thing.ts'
 import type { Things } from '../../memory/thing.ts'
 import { lastRead } from '../last-read.ts'
 import { MemoryBox } from '../memory/memory-box.ts'
@@ -12,9 +12,6 @@ import { GetMemory } from '../queries/get-memory.ts'
 
 // What must not be forgotten: the box, then the things late, due today, later, undated and done,
 // found by a search. The memory part's.
-
-// Done things are kept; the latest are shown, a search reads them all
-const DONE_SHOWN = 50
 
 const MemoryPageMessage = UiSchema.TaggedEnum({ UpdatedQuery: { query: Schema.String } })
 
@@ -68,7 +65,7 @@ const MemoryPageNoDeps = Html.component({
       h.h1('Mémoire'),
       lastRead(h, h.queries.memory, 'Ta mémoire ne se charge pas.', (value) => {
         const board = boardOf(matching(value.things, model.query), value.at)
-        const done = model.query === '' ? Arr.take(board.done, DONE_SHOWN) : board.done
+        const done = doneShown(board.done, model.query)
         return [
           MemoryBox(h, { props: { at: value.at } }),
           Search(h, model.query),

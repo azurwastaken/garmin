@@ -9,7 +9,8 @@ import { afterEach, vi } from 'vitest'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
-import { remembered } from '../../memory/thing.ts'
+import { instantOf } from '../../caffeine/intake.ts'
+import { DONE_SHOWN, remembered } from '../../memory/thing.ts'
 import type { Things } from '../../memory/thing.ts'
 import { AT, BATTERIES, DENTIST, memoryTrackerOf, THINGS } from '../memory/testing.ts'
 import { apiOf } from '../testing.ts'
@@ -233,6 +234,28 @@ describe('MemoryPage', () => {
       yield* play.type(HtmlLocator.role('searchbox', { name: 'Chercher' }), 'filtre a eau')
       yield* play.expect(heading('À garder')).toExist()
       yield* play.expect(text('Envoyer la facture')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('shows the last 50 done things, and a search reads them all', () => {
+    // 60 done things, a minute apart; the oldest is the passport
+    const done: Things = Arr.makeBy(60, (n) => ({
+      id: instantOf(Date.UTC(2026, 0, 1, 8, n)),
+      text: n === 0 ? 'Renouveler le passeport' : `Facture ${n}`,
+      due: null,
+      done: instantOf(Date.UTC(2026, 0, 2, 8, n)),
+    }))
+    const { layer } = page(done)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MemoryPage, {})
+      const rows = Locator.inside(Locator.tag('details'), Locator.tag('li'))
+      yield* play.expect(rows).toHaveCount(DONE_SHOWN)
+      yield* play.expect(text('Renouveler le passeport')).toBeAbsent()
+      yield* play.type(HtmlLocator.role('searchbox', { name: 'Chercher' }), 'passeport')
+      yield* play.expect(rows).toHaveCount(1)
+      yield* play.expect(text('Renouveler le passeport')).toExist()
+      yield* play.type(HtmlLocator.role('searchbox', { name: 'Chercher' }), 'facture')
+      yield* play.expect(rows).toHaveCount(59)
     }).pipe(over(layer))
   })
 

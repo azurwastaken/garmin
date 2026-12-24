@@ -191,3 +191,8 @@ export const matching = (things: Things, query: string): Things => {
     return Arr.every(wanted, (word) => Str.includes(word)(text))
   })
 }
+
+// Done things are kept; the last 50 are shown, and a search reads them all
+export const DONE_SHOWN = 50
+export const doneShown = (done: Things, query: string): Things =>
+  Arr.isReadonlyArrayEmpty(words(query)) ? Arr.take(done, DONE_SHOWN) : done
