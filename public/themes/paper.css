@@ -2748,6 +2748,17 @@ button.tick:focus-visible {
 .goal-new form {
   max-width: 560px;
 }
+/* A goal's card is an article: the sections' gap, between two goals and before the closed ones */
+.goal + .goal {
+  margin-top: 64px;
+}
+.goal-new + details {
+  margin-top: 32px;
+}
+/* A home row the data check has no tick: its words under the ticked rows' words */
+.goals-home .line-main:first-child {
+  padding-left: 52px;
+}
 .goal-value {
   display: flex;
   flex-wrap: wrap;
