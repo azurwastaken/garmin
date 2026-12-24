@@ -3,7 +3,7 @@ import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { filesChosen } from '../../assistant/attachment.ts'
-import { foldedName, markerTyped, ReadLineJson } from '../../blood/analysis.ts'
+import { foldedName, MAX_MARKERS, markerTyped, ReadLineJson } from '../../blood/analysis.ts'
 import type { BloodMarker, TypedMarker } from '../../blood/analysis.ts'
 import { MARKER_KEYS, MARKERS } from '../../blood/markers.ts'
 import { isDay } from '../../days.ts'
@@ -357,6 +357,10 @@ const ImportTestNoDeps = Html.component({
         }
         if (!isDay($.model.day)) {
           return $.evolve({ saveError: 'Écris le jour de la prise de sang.' })
+        }
+        // Said here, the list kept: the call's own schema would throw on it in the browser
+        if ($.model.lines.length > MAX_MARKERS) {
+          return $.evolve({ saveError: `${MAX_MARKERS} analyses au plus.` })
         }
         const read = Result.all(Arr.map($.model.lines, (line) => markerTyped(line.fields)))
         if (Result.isFailure(read)) {

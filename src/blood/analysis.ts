@@ -62,7 +62,8 @@ export const ReadingJson = Schema.Struct({
 })
 export type Reading = typeof ReadingJson.Type
 
-const MAX_MARKERS = 150
+// The lines a test holds: the call's limit, and the check's, which says it before sending
+export const MAX_MARKERS = 150
 
 export const BloodTestJson = Schema.Struct({
   day: StatusDay,

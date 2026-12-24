@@ -402,6 +402,31 @@ describe('FoodPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('refuses more foods than a meal takes in a sentence, and keeps the list', () => {
+    const { layer, logged } = diaryOf(
+      [],
+      {},
+      {
+        ReadFood: () =>
+          Effect.succeed(
+            Arr.map(Arr.range(1, 51), (index) => ({
+              helping: { ...SKYR, name: `Aliment ${index}` },
+              guessed: false,
+            }))
+          ),
+      }
+    )
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.type(said, 'cinquante et un aliments')
+      yield* play.submit(said)
+      yield* play.click(button('Ajouter au déjeuner'))
+      yield* play.expect(HtmlLocator.role('alert')).toHaveText('50 aliments au plus.')
+      assert.deepStrictEqual(logged, [])
+      yield* play.expect(list('À ajouter')).toHaveText(/^Aliment 1.*Aliment 51/u)
+    }).pipe(over(layer))
+  })
+
   test.effect('keeps the list being made when the read again fails, and says so', () => {
     const skyr = {
       ...UNKNOWN,

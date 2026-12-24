@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Layer, Result } from 'effect'
+import { Array as Arr, Effect, Layer, Result } from 'effect'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -387,6 +387,27 @@ describe('BloodPage', () => {
       yield* play.change(files, { files: [PDF] })
       yield* play.expect(HtmlLocator.label('Hémoglobine')).toHaveValue('14,2')
       yield* play.expect(day).toHaveValue('')
+    }).pipe(over(layer))
+  })
+
+  test.effect('refuses more lines than a test holds in a sentence, and keeps them', () => {
+    const analyses = (from: number, to: number) =>
+      Arr.map(Arr.range(from, to), (index) => line(null, `Analyse ${index}`, 1, 'g/L', null, null))
+    const answers = [
+      answer({ day: '2026-12-18', markers: analyses(1, 100) }),
+      answer({ day: '2026-12-18', markers: analyses(101, 151) }),
+    ]
+    const { layer, saved } = serverOf([], {
+      calls: { ReadBlood: () => Effect.sync(() => answers.shift() ?? answer({})) },
+    })
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.change(files, { files: [PDF] })
+      yield* play.change(files, { files: [PDF] })
+      yield* play.click(button('Enregistrer'))
+      yield* play.expect(HtmlLocator.role('alert')).toHaveText('150 analyses au plus.')
+      assert.deepStrictEqual(saved, [])
+      yield* play.expect(HtmlLocator.label('Analyse 151')).toHaveValue('1')
     }).pipe(over(layer))
   })
 

@@ -5,7 +5,7 @@ import type { Question } from '../assistant/claude-code.ts'
 import { fmt, percentSaid } from '../format.ts'
 import { StatusDay } from '../morning/status.ts'
 
-import { ReadingJson, ReadLineJson } from './analysis.ts'
+import { MAX_MARKERS, ReadingJson, ReadLineJson } from './analysis.ts'
 import type { BloodRow, BloodTestView } from './analysis.ts'
 import { MARKER_KEYS, MARKERS } from './markers.ts'
 
@@ -15,7 +15,7 @@ import { MARKER_KEYS, MARKERS } from './markers.ts'
 
 const ReportAnswerJson = Schema.Struct({
   day: Schema.NullOr(StatusDay).annotate({ description: 'The day the blood was drawn' }),
-  markers: Schema.Array(ReadLineJson).check(Schema.isMaxLength(150)),
+  markers: Schema.Array(ReadLineJson).check(Schema.isMaxLength(MAX_MARKERS)),
   // The lines whose result is not a number
   unread: Schema.Array(Schema.String.check(Schema.isMaxLength(120))).check(Schema.isMaxLength(50)),
 })
