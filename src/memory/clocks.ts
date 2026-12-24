@@ -19,8 +19,16 @@ interface Span {
 }
 
 // 14h, 14 h 30, 14 heures, 14:30, then « et demie », « et quart », « moins le quart », « moins 10 »
-const FIGURE_CLOCK =
-  /(?<![\d/,.:])(\d{1,2})(?:\s?(?:heures?|h)(?:\s?([0-5]\d))?(?![a-z\d])|:([0-5]\d)(?![\d:]))/gu
+const CLOCK = `(\\d{1,2})(?:\\s?(?:heures?|h)(?:\\s?([0-5]\\d))?(?![a-z\\d])|:([0-5]\\d)(?![\\d:]))`
+const FIGURE_CLOCK = new RegExp(`(?<![\\d/,.:])${CLOCK}`, 'gu')
+// A range of clocks: « de 9 à 10h », « entre 8h et 12h », « 8-12h », « 14h30/16h », « 9h à 12h »; its
+// first figure goes without its « h » after « de » or « entre » and before a dash only, and « et »
+// joins two clocks only after « entre » (« à 9h et 21h » is two); rangeClock checks the form
+const CLOCK_RANGE = new RegExp(
+  `(?<![a-z\\d/,.:-])(?:(de|entre)\\s+)?(\\d{1,2})(\\s?(?:heures?|h)(?:\\s?([0-5]\\d))?|:([0-5]\\d))?` +
+    `(\\s*[-/]\\s*|\\s+(?:a|et)\\s+)${CLOCK}`,
+  'gu'
+)
 const HALF = /^\s+et\s+(demie?|quart)(?![a-z])/u
 const LESS = /^\s+moins\s+(?:le\s+quart|(\d{1,2})(?![\d]|\s?h))(?![a-z])/u
 const WORD_CLOCK = /(?<![a-z-])(apres[- ]midi|aprem|midi|matin|soir|minuit)(?![a-z])/gu
@@ -32,14 +40,25 @@ const WORD_CLOCKS: Readonly<Record<string, number>> = {
   minuit: 23 * 60 + 59,
 }
 // What makes a clock count without a day, and keeps it from being how long: « à 9h », « vers
-// midi », « avant 18h »
+// midi », « avant 18h »; after « après » it counts while it is ahead
 const ANCHORED = /(?<![a-z])(?:a|vers|avant)\s+$/u
+const AFTER = /(?<![a-z])apres\s+$/u
+const AT = /(?<![a-z])a\s+$/u
 // « soir » or « après-midi » right before or right after a clock under 12:00 makes it later
 const LATER_BEFORE = /(?<![a-z])(?:soir|apres[- ]midi|aprem)\s+(?:a\s+|vers\s+)?$/u
 const LATER_AFTER = /^\s+(?:du\s+|de\s+l'|l')?(?:soir|apres[- ]midi|aprem)(?![a-z])/u
 const PART_AFTER = /^\s+(?:du\s+|de\s+l')(?:matin|soir|apres[- ]midi|aprem)(?![a-z])/u
 // A whole hour before « de » and a bare word is how long: « 5h de route », not « 8h de la maison »
 const OF_A_WORD = /^\s+de\s+(?!(?:la|le|les)(?![a-z])|l')[a-z]/u
+// After « à », under 5 h before « de » is how far (« gîte à 2h de Paris »), and any hour is
+// before a way to go (« 6h de marche »)
+const OF = /^\s+(?:de(?![a-z])|d')/u
+const TRAVEL = /^\s+(?:de\s+(?:route|marche|vol|train|voiture)|d'avion)(?![a-z])/u
+// What says a figure under 5 h is a clock, said before it: « réveil 4h30 demain matin »
+const EARLY = /(?<![a-z])(?:reveil|lever|depart|decollage|partir|taxi|navette)(?![a-z])/u
+
+// What a clock follows: « à », « vers » or « avant » (at), « après » (after), or none
+type Anchor = 'at' | 'after' | null
 
 export interface Clock {
   readonly start: number
@@ -47,10 +66,17 @@ export interface Clock {
   readonly clock: string
   // Said with a word of the day (« soir »), not in figures
   readonly word: boolean
-  readonly anchored: boolean
+  readonly anchor: Anchor
 }
 
 const clockText = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
+
+const anchorOf = (before: string): Anchor => {
+  if (ANCHORED.test(before)) {
+    return 'at'
+  }
+  return AFTER.test(before) ? 'after' : null
+}
 
 // What follows a clock and moves it: its half or quarter, or what it lacks to the hour
 const modified = (rest: string): { readonly by: number; readonly length: number } => {
@@ -72,26 +98,76 @@ export const clockAt = (text: string) =>
     Option.filter((found) => found.index === 0 && Number(found[1]) <= 23)
   )
 
-// A clock in figures, unless it is how long: under 5 h, or a whole hour before « de » and a bare
-// word, without « à », « vers » or « avant » before it nor « du matin », « du soir » after
+// How long it takes or how far, not a clock: before a way to go; after « à », under 5 h before
+// « de »; else, without « vers » or « avant », under 5 h (unless a « réveil » or its like is said
+// before) or a whole hour before « de » and a bare word. « du matin » after keeps it a clock
+const isHowLong = (hour: number, minute: string | undefined, before: string, rest: string) => {
+  if (TRAVEL.test(rest)) {
+    return true
+  }
+  if (PART_AFTER.test(rest)) {
+    return false
+  }
+  if (AT.test(before)) {
+    return hour < 5 && OF.test(rest)
+  }
+  if (ANCHORED.test(before)) {
+    return false
+  }
+  return (minute === undefined && OF_A_WORD.test(rest)) || (hour < 5 && !EARLY.test(before))
+}
+
+// The minutes of a clock in figures, later after « soir » or before « de l'après-midi »
+const minutesOf = (hour: number, minute: string | undefined, before: string, rest: string) => {
+  const later = hour < 12 && (LATER_BEFORE.test(before) || LATER_AFTER.test(rest))
+  return (later ? hour + 12 : hour) * 60 + Number(minute ?? 0)
+}
+
 const figureClock = (text: string, found: RegExpMatchArray): Option.Option<Clock> => {
   const { start, end } = placeOf(found)
   const hour = Number(found[1])
   const minute = found[2] ?? found[3]
   const before = Str.slice(text, 0, start)
   const rest = Str.slice(text, end)
-  const anchored = ANCHORED.test(before)
-  const partOfDay = PART_AFTER.test(rest)
-  const howLong = hour < 5 || (minute === undefined && OF_A_WORD.test(rest))
-  if (hour > 23 || (!anchored && !partOfDay && howLong)) {
+  if (hour > 23 || isHowLong(hour, minute, before, rest)) {
     return Option.none()
   }
-  const later = hour < 12 && (LATER_BEFORE.test(before) || LATER_AFTER.test(rest))
   const { by, length } = modified(rest)
-  const minutes = (later ? hour + 12 : hour) * 60 + Number(minute ?? 0) + by
+  const minutes = minutesOf(hour, minute, before, rest) + by
   return minutes < 0
     ? Option.none()
-    : Option.some({ start, end: end + length, clock: clockText(minutes), word: false, anchored })
+    : Option.some({
+        start,
+        end: end + length,
+        clock: clockText(minutes),
+        word: false,
+        anchor: anchorOf(before),
+      })
+}
+
+// A range of clocks is one clock, its beginning; it stands from its first figure to its last, so
+// that the day nearest the whole is its day
+const rangeClock = (text: string, found: RegExpMatchArray): Option.Option<Clock> => {
+  const [whole, word, first = '', mark, afterH, afterColon, between = '', last] = found
+  const { end } = placeOf(found)
+  const start = placeOf(found).start + Option.getOrElse(Str.indexOf(first)(whole), () => 0)
+  const hour = Number(first)
+  const minute = afterH ?? afterColon
+  const before = Str.slice(text, 0, placeOf(found).start)
+  const rest = Str.slice(text, end)
+  const said = Str.trim(between)
+  const formed =
+    said === '-' || word !== undefined || (mark !== undefined && (said === '/' || said === 'a'))
+  if (!formed || hour > 23 || Number(last) > 23 || isHowLong(hour, minute, before, rest)) {
+    return Option.none()
+  }
+  return Option.some({
+    start,
+    end,
+    clock: clockText(minutesOf(hour, minute, before, rest)),
+    word: false,
+    anchor: anchorOf(before),
+  })
 }
 
 const wordClock = (text: string, found: RegExpMatchArray): Clock => {
@@ -103,18 +179,26 @@ const wordClock = (text: string, found: RegExpMatchArray): Clock => {
     end: end + length,
     clock: clockText((WORD_CLOCKS[word] ?? 0) + by),
     word: true,
-    anchored: ANCHORED.test(Str.slice(text, 0, start)),
+    anchor: anchorOf(Str.slice(text, 0, start)),
   }
 }
 
-// The clocks of the line; a clock inside a day named is its own (« dans 2h ») or none
+const overlaps = (a: Span) => (b: Span) => a.start < b.end && b.start < a.end
+
+// The clocks of the line: the ranges, then the figures outside them, then the words of the day; a
+// clock inside a day named is its own (« dans 2h ») or none
 export const clocksIn = (text: string, days: ReadonlyArray<Span>): ReadonlyArray<Clock> => {
-  const free = (clock: Clock) =>
-    !Arr.some(days, (day) => clock.start < day.end && day.start < clock.end)
+  const read = (
+    pattern: RegExp,
+    clock: (text: string, found: RegExpMatchArray) => Option.Option<Clock>
+  ) => Arr.getSomes(Arr.map(all(pattern, text), (found) => clock(text, found)))
+  const free = (clock: Clock) => !Arr.some(days, overlaps(clock))
+  const ranges = Arr.filter(read(CLOCK_RANGE, rangeClock), free)
   return [
+    ...ranges,
     ...Arr.filter(
-      Arr.getSomes(Arr.map(all(FIGURE_CLOCK, text), (found) => figureClock(text, found))),
-      free
+      read(FIGURE_CLOCK, figureClock),
+      (clock) => free(clock) && !Arr.some(ranges, overlaps(clock))
     ),
     ...Arr.map(all(WORD_CLOCK, text), (found) => wordClock(text, found)),
   ]

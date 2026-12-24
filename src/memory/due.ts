@@ -68,13 +68,32 @@ const joined = (text: string, days: ReadonlyArray<Named>) =>
 
 type DueDay = Named & { readonly day: string }
 const isDue = (day: Named): day is DueDay => day.day !== null
-const earliest = (days: ReadonlyArray<Named>) =>
-  Arr.head(
-    Arr.sort(
-      Arr.filter(days, isDue),
-      Order.mapInput(Order.String, (day: DueDay) => day.day)
+const earliest = (dues: ReadonlyArray<Due>) =>
+  Option.getOrNull(
+    Arr.head(
+      Arr.sort(
+        dues,
+        Order.mapInput(Order.String, (due: Due) => due.day)
+      )
     )
   )
+
+interface Now {
+  readonly day: string
+  readonly clock: string
+}
+
+// What says something done, for a day that is today: pris, vu (not « vu que »), bu (never « bus »),
+// reçu, mangé, payé, appelé, envoyé, donné, « faite », and « fait » only first in the line or right
+// after « ai », « été », « déjà » or « bien » (« au fait », « il fait froid » say nothing done). Read
+// in the text as written: « mangé » is not « mange »
+const DONE_TODAY =
+  /(?<!\p{L})(?:(?:pris|reçu|mangé|payé|appelé|envoyé|donné)(?:es?|s)?|vu(?:es?|s)?(?!\p{L})(?!\s+que(?!\p{L}))|bu(?:es?)?|faites?)(?!\p{L})|(?:^\s*|(?<!\p{L})(?:ai|été|déjà|bien)\s+)fait(?!\p{L})/u
+
+// In a line that says something done, a day that is today is due only with a clock still ahead:
+// « pris mon comprimé ce matin » is no thing to do
+const doneAlready = (due: Due, now: Now) =>
+  due.day === now.day && (due.clock === null || due.clock < now.clock)
 
 // --- Its clock
 
@@ -94,7 +113,7 @@ const clockOf = (
   due: DueDay,
   days: ReadonlyArray<Named>,
   clocks: ReadonlyArray<Clock>,
-  now: { readonly day: string; readonly clock: string }
+  now: Now
 ) => {
   if (due.clock !== undefined) {
     return due.clock
@@ -110,32 +129,30 @@ const clockOf = (
     ),
     Arr.head,
     Option.filter(
-      ({ clock, word, anchored }) =>
-        !(word && !anchored && due.day === now.day && clock < now.clock)
+      ({ clock, word, anchor }) =>
+        !(word && anchor !== 'at' && due.day === now.day && clock < now.clock)
     ),
     Option.map(({ clock }) => clock),
     Option.getOrNull
   )
 }
 
-// What says something done, read in the text as written: « mangé » is not « mange »
+// What says something done, for a lone clock, read in the text as written: « mangé » is not
+// « mange », « bus » is not « bu »
 const DONE =
-  /(?<!\p{L})(?:pris|fait|vu|bu|reçu|mangé|payé|appelé|envoyé|donné)e?s?(?!\p{L})|(?<!\p{L})(?:déjà|dernier|dernière)(?!\p{L})/u
+  /(?<!\p{L})(?:(?:pris|fait|vu|reçu|mangé|payé|appelé|envoyé|donné)e?s?|bu(?:es?)?|déjà|dernier|dernière)(?!\p{L})/u
 
 // A lone clock, in a line that names no day, counts only after « à », « vers » or « avant »:
-// today, or tomorrow when it is past; past in a line that says something done, it is a note
-const loneClock = (
-  clocks: ReadonlyArray<Clock>,
-  now: { readonly day: string; readonly clock: string },
-  written: string
-): Due | null =>
+// today, or tomorrow when it is past; past in a line that says something done, it is a note.
+// After « après » it counts while it is ahead, and not at all once past
+const loneClock = (clocks: ReadonlyArray<Clock>, now: Now, written: string): Due | null =>
   pipe(
-    Arr.findFirst(clocks, (clock) => clock.anchored),
-    Option.flatMap(({ clock }) => {
+    Arr.findFirst(clocks, (clock) => clock.anchor !== null),
+    Option.flatMap(({ clock, anchor }) => {
       if (clock >= now.clock) {
         return Option.some({ day: now.day, clock })
       }
-      return DONE.test(Str.toLowerCase(Str.normalize('NFC')(written)))
+      return anchor === 'after' || DONE.test(written)
         ? Option.none()
         : Option.some({ day: addDays(now.day, 1), clock })
     }),
@@ -148,16 +165,23 @@ export const dueIn = (text: string, at: number): Due | null => {
   const now = parisWall(at)
   const folded = Str.replaceAll('’', "'")(fold(text))
   const said: Said = { text: folded, today: now.day, at, anniversary: /anniv/u.test(folded) }
+  const written = Str.toLowerCase(Str.normalize('NFC')(text))
   const found = namedIn(said)
   const days = joined(folded, found)
   const clocks = clocksIn(folded, found)
   if (Arr.isReadonlyArrayEmpty(days)) {
-    return loneClock(clocks, now, text)
+    return loneClock(clocks, now, written)
   }
-  return Option.match(earliest(days), {
-    onNone: () => null,
-    onSome: (due) => ({ day: due.day, clock: clockOf(due, days, clocks, now) }),
-  })
+  const saysDone = DONE_TODAY.test(written)
+  return earliest(
+    Arr.filterMap(days, (day): Result.Result<Due, void> => {
+      if (!isDue(day)) {
+        return Result.failVoid
+      }
+      const due = { day: day.day, clock: clockOf(day, days, clocks, now) }
+      return saysDone && doneAlready(due, now) ? Result.failVoid : Result.succeed(due)
+    })
+  )
 }
 
 // A date as typed in the two fields of a thing: both empty is no date; a clock needs its day

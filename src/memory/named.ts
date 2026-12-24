@@ -53,6 +53,7 @@ type Reader = (text: string, said: Said) => ReadonlyArray<Named>
 const MONTHS: ReadonlyArray<readonly [string, number]> = [
   ['janvier', 1],
   ['janv', 1],
+  ['jan', 1],
   ['fevrier', 2],
   ['fevr', 2],
   ['fev', 2],
@@ -66,6 +67,7 @@ const MONTHS: ReadonlyArray<readonly [string, number]> = [
   ['aout', 8],
   ['septembre', 9],
   ['sept', 9],
+  ['sep', 9],
   ['octobre', 10],
   ['oct', 10],
   ['novembre', 11],
@@ -112,6 +114,17 @@ const NUMBER_WORDS: ReadonlyArray<readonly [string, number]> = [
   ['huit', 8],
   ['neuf', 9],
   ['dix', 10],
+  ['onze', 11],
+  ['douze', 12],
+  ['treize', 13],
+  ['quatorze', 14],
+  ['quinze', 15],
+  ['seize', 16],
+  ['vingt', 20],
+  ['trente', 30],
+  ['quarante', 40],
+  ['cinquante', 50],
+  ['soixante', 60],
 ]
 const countOf = (written = '') =>
   Option.getOrElse(
@@ -309,9 +322,9 @@ const fromTo = rangeReader(
   new RegExp(`(?<![a-z])du\\s+${N}(?:\\s+${MONTH})?\\s+au\\s+${N}(?:\\s+${MONTH})?`, 'gu'),
   ([, from, fromMonth, to, toMonth]) => [bound(from, fromMonth), bound(to, toMonth)]
 )
-// 12-14 mars, 12 au 14 mars
+// 12-14 mars, 12 au 14 mars, 4/5 janvier
 const dashed = rangeReader(
-  new RegExp(`(?<![\\d/.-])(\\d{1,2})\\s*(?:-|au)\\s*${N}\\s+${MONTH}`, 'gu'),
+  new RegExp(`(?<![\\d/.-])(\\d{1,2})\\s*(?:-|/|au)\\s*${N}\\s+${MONTH}`, 'gu'),
   ([, from, to, month]) => [bound(from), bound(to, month)]
 )
 // entre le 5 et le 8 janvier
@@ -346,7 +359,7 @@ const withMonth: Reader = (text, said) =>
 
 // 12/01 (two figures on each side: « 1/2 comprimé » is none); one figure, or a dot, after « le »,
 // right after a weekday or right before a clock (« le 3/2 », « mardi 5/1 », « 5/1 14h »)
-const IN_FIGURES = /(?<![\d/.:,-])(\d{1,2})([/.])(\d{1,2})(?!\d)(?![/.:-]\d)/gu
+const IN_FIGURES = /(?<![\d/.:,-]|\dh)(\d{1,2})([/.])(\d{1,2})(?!\d)(?![/.:-]\d)/gu
 const AFTER_LE = /(?<![a-z])le\s+$/u
 const AFTER_WEEKDAY = new RegExp(`(?<![a-z])(?:${FULL}|${Arr.join(SHORT, '|')})\\.?\\s+$`, 'u')
 const beforeAClock = (rest: string) => {
@@ -382,8 +395,9 @@ const RETURNING = new RegExp(
 const returning: Reader = (text) =>
   Arr.map(all(RETURNING, text), (found) => named(found, DATE, null))
 
-// ce week-end (today on a Saturday or a Sunday), le week-end prochain (never today)
-const WEEKEND = /(?<![a-z])(ce|le)\s+(?:week-?end|we)(?:\s+(prochain|dernier))?(?![a-z])/gu
+// ce week-end (today on a Saturday or a Sunday), le week-end prochain (never today); a note drops
+// the article before « prochain » and « dernier »
+const WEEKEND = /(?<![a-z])(?:(ce|le)\s+)?(?:week-?end|we)(?:\s+(prochain|dernier))?(?![a-z])/gu
 const weekends: Reader = (text, said) =>
   Arr.filterMap(all(WEEKEND, text), (found): Result.Result<Named, void> => {
     const [, which, after] = found
@@ -394,7 +408,7 @@ const weekends: Reader = (text, said) =>
     if (after === 'prochain') {
       return Result.succeed(named(found, SPAN, addDays(said.today, ((6 - weekday + 6) % 7) + 1)))
     }
-    if (which === 'le') {
+    if (which !== 'ce') {
       return Result.failVoid
     }
     return Result.succeed(
@@ -406,8 +420,9 @@ const weekends: Reader = (text, said) =>
     )
   })
 
-// cette semaine (today), la semaine prochaine (its Monday), la semaine dernière
-const WEEK = /(?<![a-z])(la|cette)\s+semaine(?:\s+(prochaine|derniere))?(?![a-z])/gu
+// cette semaine (today), la semaine prochaine (its Monday), la semaine dernière, with or without
+// their article
+const WEEK = /(?<![a-z])(?:(la|cette)\s+)?semaine(?:\s+(prochaine|derniere))?(?![a-z])/gu
 const weeks: Reader = (text, said) =>
   Arr.filterMap(all(WEEK, text), (found): Result.Result<Named, void> => {
     const [, which, after] = found
@@ -423,9 +438,13 @@ const weeks: Reader = (text, said) =>
       : Result.failVoid
   })
 
-// le mois prochain (its 1st), fin du mois, fin du mois prochain, ce mois-ci, le mois dernier
-const MONTH_AROUND =
-  /(?<![a-z])(?:(fin)\s+)?(le|du|ce)\s+mois(?:(-ci)|\s+(prochain|dernier))?(?![a-z])/gu
+// le mois prochain (its 1st), fin du mois (« fin de mois »), fin du mois prochain, ce mois-ci, le
+// mois dernier; a note drops the article. Not before a month's name: « fin du mois de mars » is
+// March's (namedMonths)
+const MONTH_AROUND = new RegExp(
+  `(?<![a-z])(?:(fin)\\s+)?(?:(le|du|de|ce)\\s+)?mois(?:(-ci)|\\s+(prochain|dernier))?(?![a-z])(?!\\s+(?:de\\s+|d')${MONTH})`,
+  'gu'
+)
 const monthsAround: Reader = (text, said) =>
   Arr.filterMap(all(MONTH_AROUND, text), (found): Result.Result<Named, void> => {
     const [, end, which, here, after] = found
@@ -444,9 +463,9 @@ const monthsAround: Reader = (text, said) =>
       : Result.failVoid
   })
 
-// fin de l'année, l'an dernier
+// fin de l'année (« fin d'année »), l'an dernier
 const YEAR_AROUND =
-  /(?<![a-z])(?:(fin)\s+de\s+)?(?:l'an|l'annee|cette\s+annee)(?:\s+(prochaine?|derniere?))?(?![a-z])/gu
+  /(?<![a-z])(?:(fin)\s+(?:de\s+)?)?(?:l'an|l'annee|cette\s+annee|d'annee)(?:\s+(prochaine?|derniere?))?(?![a-z])/gu
 const years: Reader = (text, said) =>
   Arr.filterMap(all(YEAR_AROUND, text), (found): Result.Result<Named, void> => {
     const [, end, after] = found
@@ -460,16 +479,12 @@ const years: Reader = (text, said) =>
   })
 
 // en février, début mai (the 1st), mi-janvier (the 15th), fin janvier (its last day), with or
-// without their year. What runs is today: « en décembre » said in December, « début mai » until
-// the 10th, « mi-janvier » from the 15th to the 20th
+// without their year, « du mois de » or not (« fin du mois de mars »); « courant », « avant »,
+// « d'ici », « dès », « pour », « jusqu'en » and « au mois de » say its 1st as « en » does. What
+// runs is today: « en décembre » said in December, « début mai » until the 10th, « mi-janvier »
+// from the 15th to the 20th
 type Part = 'en' | 'debut' | 'mi' | 'fin'
-const PARTS: Readonly<Record<string, Part>> = {
-  en: 'en',
-  "jusqu'en": 'en',
-  debut: 'debut',
-  mi: 'mi',
-  fin: 'fin',
-}
+const PARTS: Readonly<Record<string, Part>> = { debut: 'debut', mi: 'mi', fin: 'fin' }
 const dayOfPart = (part: Part, first: string) => {
   if (part === 'mi') {
     return dayOf(yearOf(first), monthOfDay(first), 15)
@@ -502,7 +517,7 @@ const monthly = (said: Said, part: Part, month: number, year: number | undefined
   return isBehind(last, said.today) ? null : dayOfPart(part, first)
 }
 const NAMED_MONTH = new RegExp(
-  `(?<![a-z])(en|jusqu'en|debut|mi|fin)(?:\\s+|-)(?:de\\s+|d')?${MONTH}(?:\\s+(\\d{4})(?!\\d))?`,
+  `(?<![a-z])(en|jusqu'en|debut|mi|fin|courant|avant|d'ici|des|pour|au(?=\\s+mois))(?:(?:\\s+du)?\\s+mois)?(?:\\s+|-)(?:de\\s+|d')?${MONTH}(?:\\s+(\\d{4})(?!\\d))?`,
   'gu'
 )
 const namedMonths: Reader = (text, said) =>
@@ -563,7 +578,8 @@ const datedWeekday = (text: string, end: number, said: Said, weekday: number, ne
 }
 
 // mardi (the next one, never today, save « ce jeudi » said on a Thursday), mardi prochain, mardi
-// dernier (behind), samedi en huit, mardi 12; « ven. » and its like only before a clock or a date
+// dernier (behind), samedi en huit, mardi 12; « ven. » and its like only before a clock, a date or
+// the number that is their date (« sam 26 »)
 const WEEKDAY_NAME = new RegExp(
   `(?<![a-z])(?:(cet?)\\s+)?(${FULL})(?![a-z])(?:\\s+(prochain|dernier)(?!\\s+(?:delai|jour|carat))(?![a-z]))?(?:\\s+en\\s+(huit|8|quinze|15)(?![a-z\\d]))?`,
   'gu'
@@ -596,13 +612,18 @@ const weekdays: Reader = (text, said) => [
     )
   }),
   ...Arr.filterMap(all(SHORT_NAME, text), (found): Result.Result<Named, void> => {
-    const { end } = placeOf(found)
+    const { start, end } = placeOf(found)
     const gap = /^\s+(?:a\s+)?/u.exec(Str.slice(text, end))
     const next = gap === null ? '' : Str.slice(text, end + gap[0].length)
     const weekday = indexOf(SHORT, found[1])
+    const day = nextWeekday(said.today, weekday)
+    const dated = datedWeekday(text, end, said, weekday, day)
+    if (Option.isSome(dated)) {
+      return Result.succeed({ start, end: dated.value.end, rank: DATE, day: dated.value.day })
+    }
     // A date read before this one is masked with #
     return gap !== null && (Str.startsWith('#')(next) || Option.isSome(clockAt(next)))
-      ? Result.succeed({ ...named(found, WEEKDAY, nextWeekday(said.today, weekday)), weekday })
+      ? Result.succeed({ ...named(found, WEEKDAY, day), weekday })
       : Result.failVoid
   }),
 ]
@@ -658,8 +679,20 @@ const READERS: ReadonlyArray<Reader> = [
   dayNumbers,
 ]
 
-const masked = (text: string, { start, end }: Named) =>
-  `${Str.slice(text, 0, start)}${Str.repeat(end - start)('#')}${Str.slice(text, end)}`
+// What is read is masked: with « # » a day, which a short weekday may stand before, with « _ »
+// what is no day
+const masked =
+  (mark: string) =>
+  (text: string, { start, end }: { readonly start: number; readonly end: number }) =>
+    `${Str.slice(text, 0, start)}${Str.repeat(end - start)(mark)}${Str.slice(text, end)}`
+
+// The name of a street is no day, nor one named: « garée rue du 4 septembre »
+const STREET = new RegExp(
+  `(?<![a-z])(?:rue|avenue|av|boulevard|bd|place|quai|square|metro|station|arret)\\.?\\s+du\\s+(?:\\d{1,2}(?:er)?|premier)\\s+${MONTH}(?:\\s+\\d{4}(?!\\d))?`,
+  'gu'
+)
+const withoutStreets = (text: string) =>
+  Arr.reduce(Arr.map(all(STREET, text), placeOf), text, masked('_'))
 
 // Whatever follows « depuis » is behind
 const SINCE = /(?<![a-z])depuis(?:\s+(?:le|la|du|de|l'))*\s*$/u
@@ -668,10 +701,10 @@ const SINCE = /(?<![a-z])depuis(?:\s+(?:le|la|du|de|l'))*\s*$/u
 export const namedIn = (said: Said): ReadonlyArray<Named> => {
   const { found } = Arr.reduce(
     READERS,
-    { text: said.text, found: Arr.empty<Named>() },
+    { text: withoutStreets(said.text), found: Arr.empty<Named>() },
     ({ text, found: before }, read) => {
       const more = read(text, said)
-      return { text: Arr.reduce(more, text, masked), found: [...before, ...more] }
+      return { text: Arr.reduce(more, text, masked('#')), found: [...before, ...more] }
     }
   )
   return Arr.map(
