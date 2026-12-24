@@ -53,8 +53,12 @@ const uncheckedSaid = ({ level, marker }: BloodRow) => {
 const RANGE_SAID = { low: 'Trop bas', high: 'Trop haut' }
 
 // The range and the value on the row's hairline, in %: two bounds take the middle three fifths,
-// one bound alone the side it guards from 0; the value stays on the line
-const scaleOf = ({ low, high, value }: BloodMarker) => {
+// one bound alone the side it guards from 0; the value stays on the line. None for a value without
+// a level: « < 5 » against 3 to 20 has no place on it
+const scaleOf = ({ marker: { low, high, value }, level }: BloodRow) => {
+  if (level.range === 'none') {
+    return null
+  }
   const at = (from: number, to: number) =>
     Num.clamp((100 * (value - from)) / (to - from), { minimum: 2, maximum: 98 })
   if (low !== null && high !== null && high > low) {
@@ -71,7 +75,7 @@ const Source = <M>(h: Html.H<M>, href: string) =>
   h.a.attrs({ href, target: '_blank', rel: 'noreferrer' }).children('source →')
 
 const Row = <M>(h: Html.H<M>, row: BloodRow, today: string, index: number) => {
-  const scale = scaleOf(row.marker)
+  const scale = scaleOf(row)
   const { range } = row.level
   const out = range === 'low' || range === 'high'
   const unchecked = uncheckedSaid(row)

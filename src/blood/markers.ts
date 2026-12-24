@@ -68,7 +68,6 @@ export type MarkerKey = (typeof MARKER_KEYS)[number]
 interface Variation {
   readonly cvi: number
   readonly cva: number
-  readonly source: string
 }
 
 // G158's limits, in the marker's own unit; a value that reaches one is over it (its note a: ≤ and
@@ -89,9 +88,9 @@ export interface MarkerSpec {
   readonly alert: Alert | null
 }
 
-const eubivas = (cva: number, cvi: number): Variation => ({ cva, cvi, source: EUBIVAS })
+const eubivas = (cva: number, cvi: number): Variation => ({ cva, cvi })
 // The 2014 database gives no CVA: half the CVI, the usual desirable limit for imprecision
-const cvi2014 = (cvi: number): Variation => ({ cva: cvi / 2, cvi, source: BIODATABASE })
+const cvi2014 = (cvi: number): Variation => ({ cva: cvi / 2, cvi })
 
 // Their factors from molar masses (the check's units.py)
 const CELLS = {
@@ -131,9 +130,11 @@ const VITAMINS = 'Vitamines'
 const HORMONES = 'Hormones'
 const PROTEINS = 'Protéines'
 
-// Haemoglobin's alert is 70 g/L whatever the cells' size (G158 allows 50 for a micro- or macrocytic
-// anaemia), the platelets' 600 G/L (it also lists 1,000): the safer of the two each time. The
-// haematocrit's 55 % is on haemoglobin's line of Table B1
+// A row's variation: eubivas(CVA, CVI) from the EuBIVAS study (EUBIVAS), cvi2014(CVI) from the 2014
+// database (BIODATABASE), null where neither publishes one. Its alert: G158 (G158). Haemoglobin's is
+// 70 g/L whatever the cells' size (G158 allows 50 for a micro- or macrocytic anaemia), the
+// platelets' 600 G/L (it also lists 1,000): the safer of the two each time. The haematocrit's 55 %
+// is on haemoglobin's line of Table B1
 export const MARKERS: Record<MarkerKey, MarkerSpec> = {
   hemoglobin: spec('Hémoglobine', BLOOD, 'g/L', { 'g/dL': 10, 'mmol/L': 16.11 }, cvi2014(2.85), {
     low: 70,

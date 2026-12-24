@@ -229,6 +229,24 @@ describe('BloodPage', () => {
     }
   )
 
+  test.effect('draws no scale for a value without a level', () => {
+    const { layer } = serverOf([
+      {
+        day: '2026-12-18',
+        markers: [
+          line('folate', 'Folates', 5, 'µg/L', 3, 20, '<'),
+          line('ferritin', 'Ferritine', 50, 'µg/L', 30, 400),
+        ],
+        reading: null,
+      },
+    ])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.expect(text('Sans niveau (1)')).toExist()
+      yield* play.expect(Locator.className('blood-scale')).toHaveCount(1)
+    }).pipe(over(layer))
+  })
+
   test.effect('writes the year of a test of another year', () => {
     const old = { ...MAY, day: '2025-11-08' }
     const { layer } = serverOf([old])

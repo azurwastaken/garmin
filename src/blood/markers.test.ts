@@ -1,19 +1,16 @@
 import { describe, expect, test } from '@effect/vitest'
 import { Record as Rec } from 'effect'
 
-import { BIODATABASE, changeLimit, EUBIVAS, inUnit, MARKER_KEYS, MARKERS } from './markers.ts'
+import { changeLimit, inUnit, MARKER_KEYS, MARKERS } from './markers.ts'
 import type { MarkerKey } from './markers.ts'
 
 // The catalogue against figures worked out outside the app: the reference change values from the
 // published CVs (log-normal, to 0.1), the factors from molar masses (within 0.2 %)
 
 describe('the markers', () => {
-  test('are the fifty of the catalogue, each variation with its source', () => {
+  test('are the fifty of the catalogue', () => {
     expect(MARKER_KEYS).toHaveLength(50)
     expect(Rec.keys(MARKERS)).toStrictEqual([...MARKER_KEYS])
-    for (const spec of Rec.values(MARKERS)) {
-      expect([EUBIVAS, BIODATABASE, undefined]).toContain(spec.variation?.source)
-    }
   })
 
   test.for<[MarkerKey, string, string]>([
