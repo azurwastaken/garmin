@@ -1161,11 +1161,11 @@ details.table-view summary {
   white-space: nowrap;
 }
 
-/* The arrival: the panels light up, in turn, only for whoever has not asked to reduce motion */
+/* The arrival: the panels light up, in turn, only for whoever has not asked to reduce motion. Their
+   opacity alone: a filter would have a phone draw each panel, some many screens tall, on its own */
 @keyframes boot {
   from {
     opacity: 0;
-    filter: brightness(2.2);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
