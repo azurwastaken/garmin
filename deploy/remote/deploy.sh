@@ -13,6 +13,8 @@ REPO=https://github.com/azurwastaken/garmin.git
 BRANCH=jarvis
 # Claude Code, which the server fetches from npm (its licence keeps it out of the image): the
 # version, and each machine's sha512 as npm publishes it (base64 there, hex here for sha512sum)
+# A new version is tried first with a file named in the text (`@/path`): it must stay unread
+# (src/assistant/assistant.ts, CLAUDE_CODE_DISABLE_ATTACHMENTS)
 CLAUDE_VERSION=2.1.355
 CLAUDE_SHA512_X64=092ad78a603d990af70309687201ead99d25220131db7212aa5e37e115f2adb54255285c839516289734c218caf6be6baeab274c78cd57c9543c63a6eaefad8d
 CLAUDE_SHA512_ARM64=80d3e87d6a7c6a4744f7f1246c85be284f886f594b7269856740dab6e5352d4e09c653e5558f2898de0ec6afc97e1ab352009aa3ae2ca5daf1cd008fde3ab16a

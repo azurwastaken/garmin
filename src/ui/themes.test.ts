@@ -430,6 +430,14 @@ layer(Project.layer)((test) => {
     const bar = BARS[theme]
     const measured = Effect.map(Project, ({ css }) => measures(paletteOf(css[theme], over)))
 
+    // Its at-rule's tokens are laid over the screen's: without a page of its own there, the
+    // screen's palette would be measured in its place
+    test.effect('has a page of its own', () =>
+      Effect.map(Project, ({ css }) => {
+        expect(rootTokens(css[theme], ...(over === undefined ? [] : [over]))['page']).toBeDefined()
+      })
+    )
+
     test.effect('keeps text at 4.5:1 on every surface and on every fill', () =>
       Effect.gen(function* () {
         const { contrast } = yield* measured

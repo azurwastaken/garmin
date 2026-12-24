@@ -277,6 +277,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
       'refuses the writes and the questions to Claude of a part turned off, before anything',
       () =>
         Effect.gen(function* () {
+          yield* parts(client, [])
           const day = '2026-05-03'
           const id = yield* decodeInstant('2026-05-03T08:00:00.000Z')
           const banana = {

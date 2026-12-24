@@ -3,6 +3,7 @@ import { Array as Arr, Option, Order, Result, Schema, String as Str, pipe } from
 import { ClockSchema, freeInstants, instantOf, InstantSchema } from '../caffeine/intake.ts'
 import type { Instant } from '../caffeine/intake.ts'
 import { addDays, isDay, minuteOf, parisWall } from '../days.ts'
+import { FEATURE_LABELS } from '../features.ts'
 import { fmt } from '../format.ts'
 import type { Changed } from '../json-files.ts'
 import { StatusDay } from '../morning/status.ts'
@@ -62,7 +63,7 @@ export const METRICS: ReadonlyArray<Metric> = Arr.map(
 // A clock on the noon axis, as a bedtime is counted: 00:30 is after 23:00
 const fromNoon = (clock: string) => (minuteOf(clock) + 720) % 1440
 
-const PART_OFF = 'Cette action se lit dans tes repas, et la partie Nutrition est éteinte.'
+const PART_OFF = `Cette action se lit dans tes repas, et la partie ${FEATURE_LABELS.nutrition.name} est éteinte.`
 
 // Actions read only from the metrics of the parts on: the meals' are off with nutrition
 export const readable = (
