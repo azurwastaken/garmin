@@ -1,0 +1,118 @@
+import { layer } from '@effect/vitest'
+import { Array as Arr, Effect, Record as Rec } from 'effect'
+import { describe, expect, test } from 'vitest'
+
+import { testLayer } from '../../test/fixtures.ts'
+import { Database } from '../db.ts'
+import { FEATURES } from '../features.ts'
+
+import { factsBetween, factsOf, metricsOf, restingDays } from './facts.ts'
+import type { Facts, FactRows } from './facts.ts'
+
+// What the app's data say of a day: a watch not worn, a night not slept, a day nothing was noted,
+// a food without its protein
+
+const SPAN = { from: '2026-12-01', to: '2026-12-03' }
+
+const watchDay = (day: string, extra: Partial<FactRows['daily'][number]> = {}) => ({
+  day,
+  steps: 9000,
+  sleep_s: 27_000,
+  // 23:30 in Paris
+  sleep_start: `${day}T22:30:00.000Z`,
+  intensity_moderate_min: 20,
+  intensity_vigorous_min: null,
+  ...extra,
+})
+
+const plain = (facts: Facts) =>
+  Rec.fromEntries(
+    Arr.map(Arr.fromIterable(facts), ([metric, days]) => [metric, Rec.fromEntries(days)])
+  )
+
+describe('factsOf', () => {
+  test('reads a day of each kind, a day without data absent, never 0', () => {
+    const facts = factsOf(
+      {
+        daily: [
+          watchDay('2026-12-01'),
+          // The watch not worn: no step at all, its active minutes unknown too; no night
+          watchDay('2026-12-02', { steps: 0, sleep_s: 0, sleep_start: '2026-12-01T23:40:00.000Z' }),
+          watchDay('2026-12-03', { steps: null, sleep_s: null, sleep_start: null }),
+          // Outside the span
+          watchDay('2026-12-04'),
+        ],
+        meals: [
+          { day: '2026-12-01', meals: 3, protein_g: 92.5 },
+          { day: '2026-12-03', meals: 1, protein_g: null },
+        ],
+      },
+      SPAN
+    )
+    expect(plain(facts)).toStrictEqual({
+      steps: { '2026-12-01': 9000 },
+      sleep_h: { '2026-12-01': 7.5 },
+      // On the noon axis: 23:30 is 690, 00:40 is 760
+      bedtime: { '2026-12-01': 690, '2026-12-02': 760 },
+      active_min: { '2026-12-01': 20 },
+      // Not noting is the miss
+      meals_logged: { '2026-12-01': 3, '2026-12-02': 0, '2026-12-03': 1 },
+      protein_g: { '2026-12-01': 92.5 },
+    })
+  })
+
+  test('offers no meal metric while nutrition is off', () => {
+    expect(metricsOf(FEATURES)).toStrictEqual([
+      'steps',
+      'sleep_h',
+      'bedtime',
+      'active_min',
+      'meals_logged',
+      'protein_g',
+    ])
+    expect(metricsOf(['goals', 'sleep'])).toStrictEqual([
+      'steps',
+      'sleep_h',
+      'bedtime',
+      'active_min',
+    ])
+  })
+
+  test('rests on the days of an illness or an injury, not of a trip', () => {
+    const days = restingDays(
+      [
+        { from: '2026-11-28', to: '2026-12-01', kind: 'ill', note: 'rhume' },
+        { from: '2026-12-02', kind: 'travel', note: 'voyage' },
+        { from: '2026-12-03', kind: 'injured', note: 'cheville' },
+      ],
+      SPAN
+    )
+    expect(Arr.fromIterable(days)).toStrictEqual(['2026-12-01', '2026-12-03'])
+  })
+})
+
+layer(testLayer(Database.layer))('factsBetween', (test) => {
+  test.effect('counts the meals of the food diary and the meal log once a kind', () =>
+    Effect.gen(function* () {
+      const { sql } = yield* Database
+      yield* sql`INSERT INTO daily (day, steps, sleep_s) VALUES ('2026-12-01', 0, 25200)`
+      yield* sql`INSERT INTO food (day, id, time, meal, name, kcal, protein_g) VALUES
+        ('2026-12-01', 'a', '2026-12-01 08:00:00', 'breakfast', 'Skyr', 96, 15),
+        ('2026-12-01', 'b', '2026-12-01 12:30:00', 'lunch', 'Riz', 286, 6.5),
+        ('2026-12-02', 'c', '2026-12-02 12:30:00', 'lunch', 'Soupe', 120, NULL)`
+      yield* sql`INSERT INTO meals (time, day, kind) VALUES
+        ('2026-12-01T11:30:00.000Z', '2026-12-01', 'lunch'),
+        ('2026-12-03T19:00:00.000Z', '2026-12-03', 'dinner')`
+      const facts = yield* factsBetween(SPAN)
+      expect(plain(facts)).toStrictEqual({
+        steps: {},
+        sleep_h: { '2026-12-01': 7 },
+        bedtime: {},
+        active_min: {},
+        meals_logged: { '2026-12-01': 2, '2026-12-02': 1, '2026-12-03': 1 },
+        // The soup gives no protein: the 2nd is unknown; the 3rd has no food at all
+        protein_g: { '2026-12-01': 21.5 },
+      })
+    })
+  )
+})
