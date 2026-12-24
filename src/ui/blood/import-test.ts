@@ -1,9 +1,9 @@
-import { Array as Arr, Effect, Layer, Option, Result, Schema, String as Str } from 'effect'
+import { Array as Arr, Effect, Equal, Layer, Option, Result, Schema, String as Str } from 'effect'
 import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { filesChosen } from '../../assistant/attachment.ts'
-import { BloodMarkerJson, foldedName, markerTyped } from '../../blood/analysis.ts'
+import { foldedName, markerTyped, ReadLineJson } from '../../blood/analysis.ts'
 import type { BloodMarker, TypedMarker } from '../../blood/analysis.ts'
 import { MARKER_KEYS, MARKERS } from '../../blood/markers.ts'
 import { isDay } from '../../days.ts'
@@ -18,7 +18,8 @@ import { REFETCH_BUDGET, SaveBlood } from './writes.ts'
 
 // A lab's report added on /bilans: Claude copies its lines, the user checks each one (its value,
 // and behind « Corriger » its name, its marker, its unit and its bounds) and its day, then saves.
-// Lines read later join the list; nothing read erases what was typed.
+// One test is one day: lines read later join the list, each once, when their document is of that
+// day; nothing read erases what was typed.
 
 // A photo of a report is made this small before it leaves: its small print still reads
 const PHOTO_EDGE = 2576
@@ -46,7 +47,7 @@ const ImportMessage = UiSchema.TaggedEnum({
   ChoseFiles: { files: Schema.Array(Schema.instanceOf(File)) },
   ReadReport: {
     day: Schema.NullOr(Schema.String),
-    markers: Schema.Array(BloodMarkerJson),
+    markers: Schema.Array(ReadLineJson),
     unread: Schema.Array(Schema.String),
   },
   FailedRead: { reason: Schema.String },
@@ -92,6 +93,7 @@ class ReadReport extends Command.Service<ReadReport>()('blood/ReadReport', {
 }
 
 const NOTHING_READ = 'Aucune analyse lue dans ce document.'
+const NOTHING_NEW = 'Ces lignes sont déjà dans la liste.'
 
 // A number as the field shows it: « 14,1 »
 const written = (value: number | null) =>
@@ -304,23 +306,36 @@ const ImportTestNoDeps = Html.component({
           : $.evolve({ reading: true, readError: null, saved: null }).run(
               ReadReport.make({ files })
             ),
-      // The lines read join the list; the day fills the field only if it is empty
+      // One test is one day: with no line there, the day is the document's (or none); with lines,
+      // a document of another day waits, and the lines read join the list, each once
       ReadReport: ({ day, markers, unread }) => {
         const known = Arr.dedupe([...$.model.unread, ...unread])
         if (markers.length === 0) {
           return $.evolve({ reading: false, readError: NOTHING_READ, unread: known })
         }
+        const dated = $.model.lines.length > 0 && $.model.day !== ''
+        if (dated && day !== null && day !== $.model.day) {
+          const said = (other: string) => withYear(shortDate, other, $.props.today)
+          return $.evolve({
+            reading: false,
+            readError: `Ce document est du ${said(day)}. Enregistre d’abord les lignes du ${said($.model.day)}.`,
+          })
+        }
+        const fresh = Arr.filter(
+          Arr.dedupe(Arr.map(markers, typedOf)),
+          (fields) => !Arr.some($.model.lines, (line) => Equal.equals(line.fields, fields))
+        )
+        if (fresh.length === 0) {
+          return $.evolve({ reading: false, readError: NOTHING_NEW, unread: known })
+        }
         return $.evolve({
           reading: false,
-          day: $.model.day === '' && day !== null ? day : $.model.day,
+          day: dated ? $.model.day : (day ?? ''),
           lines: [
             ...$.model.lines,
-            ...Arr.map(markers, (line, index) => ({
-              key: $.model.next + index,
-              fields: typedOf(line),
-            })),
+            ...Arr.map(fresh, (fields, index) => ({ key: $.model.next + index, fields })),
           ],
-          next: $.model.next + markers.length,
+          next: $.model.next + fresh.length,
           unread: known,
         })
       },
@@ -374,7 +389,7 @@ const ImportTestNoDeps = Html.component({
               .disabled(model.reading || model.pending)
               .value('')
               .on('change', ({ files }) => ImportMessage.ChoseFiles({ files })),
-            'Choisir le PDF ou les photos'
+            model.reading ? 'Lecture…' : 'Choisir le PDF ou les photos'
           ),
         AskNote(h, {
           assistant: h.props.assistant,

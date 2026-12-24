@@ -19,8 +19,10 @@ import type { MarkerKey } from './markers.ts'
 // before against the marker's normal variation, and what the app's own data say can distort it.
 // It reads; it never names a disease. The tests are one file, data/blood.json.
 
-// A line of the report, as printed. `<` and `>` are intervals: `< 5` is from 0 to 5
-export const BloodMarkerJson = Schema.Struct({
+// A line of the report, as printed. `<` and `>` are intervals: `< 5` is from 0 to 5. As Claude read
+// it, before the check: its bounds can be the wrong way round, and the check refuses that line
+// alone, by its name
+export const ReadLineJson = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)).annotate({
     description: 'The analysis as printed',
   }),
@@ -34,7 +36,10 @@ export const BloodMarkerJson = Schema.Struct({
   unit: Schema.String.check(Schema.isMaxLength(30)).annotate({ description: 'As printed' }),
   low: Schema.NullOr(Schema.Finite).annotate({ description: 'The lower bound printed' }),
   high: Schema.NullOr(Schema.Finite).annotate({ description: 'The upper bound printed' }),
-}).check(
+})
+
+// A line as saved
+const BloodMarkerJson = ReadLineJson.check(
   Schema.makeFilter(
     (line) => line.low === null || line.high === null || line.low <= line.high || 'low ≤ high'
   )

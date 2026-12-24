@@ -322,6 +322,54 @@ describe('BloodPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('keeps one test to one day, and a line read twice once', () => {
+    const DEC = answer({
+      day: '2026-12-18',
+      markers: [line('ferritin', 'Ferritine', 22, 'µg/L', 30, 400)],
+    })
+    const MAY_REPORT = answer({
+      day: '2026-05-03',
+      markers: [line('crp', 'CRP', 4, 'mg/L', null, 5)],
+    })
+    const UNDATED = answer({
+      markers: [line('hemoglobin', 'Hémoglobine', 14.2, 'g/dL', 13, 17)],
+    })
+    const answers = [DEC, MAY_REPORT, DEC, MAY_REPORT, UNDATED]
+    const { layer } = serverOf([], {
+      calls: {
+        ReadBlood: () => Effect.sync(() => answers.shift() ?? answer({})),
+      },
+    })
+    const day = HtmlLocator.label('Prélevé le')
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.change(files, { files: [PDF] })
+      // A document of another day waits until the lines there are saved
+      yield* play.change(files, { files: [PDF] })
+      yield* play
+        .expect(HtmlLocator.role('alert'))
+        .toHaveText('Ce document est du 3 mai. Enregistre d’abord les lignes du 18 décembre.')
+      yield* play.expect(HtmlLocator.label('CRP')).toBeAbsent()
+      yield* play.expect(day).toHaveValue('2026-12-18')
+      // The same document again adds nothing
+      yield* play.change(files, { files: [PDF] })
+      yield* play
+        .expect(HtmlLocator.role('alert'))
+        .toHaveText('Ces lignes sont déjà dans la liste.')
+      yield* play.expect(HtmlLocator.label('Ferritine')).toHaveCount(1)
+      // Every line removed, the next document brings its own day
+      yield* play.click(button('Retirer : Ferritine'))
+      yield* play.change(files, { files: [PDF] })
+      yield* play.expect(day).toHaveValue('2026-05-03')
+      yield* play.expect(HtmlLocator.label('CRP')).toHaveValue('4')
+      // ...or none, when it prints none
+      yield* play.click(button('Retirer : CRP'))
+      yield* play.change(files, { files: [PDF] })
+      yield* play.expect(HtmlLocator.label('Hémoglobine')).toHaveValue('14,2')
+      yield* play.expect(day).toHaveValue('')
+    }).pipe(over(layer))
+  })
+
   test.effect('says when a document holds nothing to read, and what the server refused', () => {
     let reads = 0
     const { layer } = serverOf([], {
@@ -358,10 +406,7 @@ describe('BloodPage', () => {
               )
             : Effect.as(
                 Effect.sleep('2 seconds'),
-                answer({
-                  day: '2026-12-18',
-                  markers: [line('crp', 'CRP', 4, 'mg/L', null, 5, '<')],
-                })
+                answer({ markers: [line('crp', 'CRP', 4, 'mg/L', null, 5, '<')] })
               )
         },
       },
@@ -371,7 +416,8 @@ describe('BloodPage', () => {
       yield* play.change(files, { files: [PDF] })
       yield* play.type(HtmlLocator.label('Prélevé le'), '2026-12-16')
       yield* play.change(files, { files: [PDF] })
-      // While Claude reads, the day it may fill is held, and the button with it
+      // While Claude reads, the button says so, and the day it may fill is held with « Enregistrer »
+      yield* play.expect(HtmlLocator.label('Lecture…')).toBeDisabled()
       yield* play.expect(HtmlLocator.label('Prélevé le')).toBeDisabled()
       yield* play.expect(button('Enregistrer')).toBeDisabled()
       yield* play.type(HtmlLocator.label('Ferritine'), '25')

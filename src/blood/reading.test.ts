@@ -90,19 +90,25 @@ describe('the report question', () => {
     })
   )
 
-  test.effect('refuses lines whose bounds go the wrong way', () =>
-    Effect.gen(function* () {
-      const claude = askWith(() => ({
-        stdout: answered({ day: null, markers: [{ ...ferritin, low: 400, high: 30 }], unread: [] }),
-      }))
-      expect(
-        yield* Effect.flip(
-          claude.ask(reportQuestion([{ media_type: 'image/jpeg', bytes: new Uint8Array([1]) }]))
-        )
-      ).toMatchObject({
-        message: 'La réponse de Claude ne se lit pas. Réessaie.',
+  test.effect(
+    'keeps a line read the wrong way round with the others: the check refuses it by its name',
+    () =>
+      Effect.gen(function* () {
+        const read = {
+          day: null,
+          markers: [
+            { ...ferritin, low: 400, high: 30 },
+            line({ name: 'Urée', value: 5, unit: 'mmol/L' }),
+          ],
+          unread: [],
+        }
+        const claude = askWith(() => ({ stdout: answered(read) }))
+        expect(
+          yield* claude.ask(
+            reportQuestion([{ media_type: 'image/jpeg', bytes: new Uint8Array([1]) }])
+          )
+        ).toStrictEqual(read)
       })
-    })
   )
 })
 
