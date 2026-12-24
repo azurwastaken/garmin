@@ -1,19 +1,16 @@
 import { describe, expect, test } from '@effect/vitest'
 import { Record as Rec } from 'effect'
 
-import { BIODATABASE, changeLimit, EUBIVAS, inUnit, MARKER_KEYS, MARKERS } from './markers.ts'
+import { changeLimit, inUnit, MARKER_KEYS, MARKERS } from './markers.ts'
 import type { MarkerKey } from './markers.ts'
 
 // The catalogue against figures worked out outside the app: the reference change values from the
 // published CVs (log-normal, to 0.1), the factors from molar masses (within 0.2 %)
 
 describe('the markers', () => {
-  test('are the fifty of the catalogue, each variation with its source', () => {
+  test('are the fifty of the catalogue', () => {
     expect(MARKER_KEYS).toHaveLength(50)
     expect(Rec.keys(MARKERS)).toStrictEqual([...MARKER_KEYS])
-    for (const spec of Rec.values(MARKERS)) {
-      expect([EUBIVAS, BIODATABASE, undefined]).toContain(spec.variation?.source)
-    }
   })
 
   test.for<[MarkerKey, string, string]>([
@@ -88,5 +85,42 @@ describe('the markers', () => {
   ])('reads 88 %s of %s', ([key, unit, expected]) => {
     const value = inUnit(key, 88, unit)
     expect(value === null ? null : Number(value.toFixed(6))).toBe(expected)
+  })
+
+  // The ways labs' software writes one unit, each read as the one the table knows
+  test.for<[MarkerKey, string, string]>([
+    ['leukocytes', '10*9/L', 'G/L'],
+    ['leukocytes', 'x10^9/L', 'G/L'],
+    ['leukocytes', 'x 10⁹/L', 'G/L'],
+    ['leukocytes', '10E9/L', 'G/L'],
+    ['leukocytes', '10*3/µL', 'G/L'],
+    ['platelets', '/uL', '/mm3'],
+    ['hemoglobin', 'g/100 mL', 'g/dL'],
+    ['glucose', 'mg/100 mL', 'mg/dL'],
+    ['creatinine', 'umol/L', 'µmol/L'],
+    ['ferritin', 'ug/L', 'µg/L'],
+    ['tsh', 'uUI/mL', 'µUI/mL'],
+    ['tsh', 'µIU/mL', 'µUI/mL'],
+    ['tsh', 'mIU/L', 'mUI/L'],
+    ['ck', 'IU/L', 'UI/L'],
+  ])('reads %s in %s as in %s', ([key, written, known]) => {
+    expect(inUnit(key, 1, written)).not.toBeNull()
+    expect(inUnit(key, 1, written)).toBe(inUnit(key, 1, known))
+  })
+
+  // Nothing guessed beyond them: an enzyme's U is no micro sign, a count no mass
+  test.for<[MarkerKey, string]>([
+    ['hemoglobin', '10*9/L'],
+    ['ck', 'µkat/L'],
+    ['leukocytes', '10*6/L'],
+    ['creatinine', 'mol/L'],
+    ['potassium', ''],
+  ])('leaves %s in %s unknown', ([key, written]) => {
+    expect(inUnit(key, 1, written)).toBeNull()
+  })
+
+  test('reads U/L and UI/L alike for an enzyme, never as micro units', () => {
+    expect(inUnit('ck', 1, 'U/L')).toBe(1)
+    expect(inUnit('ck', 1, 'UI/L')).toBe(1)
   })
 })

@@ -8,7 +8,7 @@ import type { ReportAnswer } from '../blood/reading.ts'
 import { CaffeineIntakeJson, ClockSchema, InstantSchema, Mg } from '../caffeine/intake.ts'
 import type { CaffeineIntake } from '../caffeine/intake.ts'
 import { SettingsJson } from '../features.ts'
-import { HelpingJson } from '../food/food.ts'
+import { HelpingJson, MAX_FOODS } from '../food/food.ts'
 import type { Helping } from '../food/food.ts'
 import { ActionInputJson, GoalInputJson, PlanJson, StateKindJson } from '../goals/goal.ts'
 import type { Goal, Plan } from '../goals/goal.ts'
@@ -188,7 +188,7 @@ export class WebRpcs extends RpcGroup.make(
     payload: {
       day: opt(StatusDay),
       meal: opt(MealJson.fields.kind),
-      foods: Schema.NonEmptyArray(HelpingJson).check(Schema.isMaxLength(50)),
+      foods: Schema.NonEmptyArray(HelpingJson).check(Schema.isMaxLength(MAX_FOODS)),
     },
     success: Json<{ readonly day: string; readonly foods: ReadonlyArray<FoodItem> }>(),
     error: Refused,

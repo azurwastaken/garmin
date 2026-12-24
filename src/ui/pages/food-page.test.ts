@@ -47,7 +47,8 @@ type Calls = Parameters<typeof apiOf>[0]
 type Logged = Parameters<NonNullable<Calls['LogFood']>>[0]
 
 // The fake server: the diary's rows, what was logged and deleted; ReadFood as the test says. Its
-// today, the meal of its clock and how long a write takes change as a test says
+// today, the meal of its clock, how long a write takes and whether it reads at all change as a
+// test says
 const diaryOf = (
   initial: ReadonlyArray<FoodEntry>,
   view: Partial<FoodDayView> = {},
@@ -56,24 +57,34 @@ const diaryOf = (
   let rows = initial
   const logged: Array<Logged> = []
   const deleted: Array<string> = []
-  const server: { today: string; meal: FoodDayView['meal']; write: Duration.Input } = {
+  const server: {
+    today: string
+    meal: FoodDayView['meal']
+    write: Duration.Input
+    down: boolean
+  } = {
     today: TODAY,
     meal: 'lunch',
     write: 0,
+    down: false,
   }
   const layer = apiOf({
     FoodDay: ({ day = server.today }) =>
-      Effect.sync(() => ({
-        today: server.today,
-        day,
-        meal: day === server.today ? server.meal : null,
-        target: { kcal: 1900, protein_g: 130, run_carbs_g_per_h: null },
-        eaten: eatenOn(rows, day),
-        days: eatenDays(rows, day),
-        recents: [SKYR],
-        assistant: true,
-        ...view,
-      })),
+      Effect.suspend(() =>
+        server.down
+          ? Effect.fail(new Refused({ status: 500, message: 'The server could not answer.' }))
+          : Effect.succeed({
+              today: server.today,
+              day,
+              meal: day === server.today ? server.meal : null,
+              target: { kcal: 1900, protein_g: 130, run_carbs_g_per_h: null },
+              eaten: eatenOn(rows, day),
+              days: eatenDays(rows, day),
+              recents: [SKYR],
+              assistant: true,
+              ...view,
+            })
+      ),
     LogFood: (input) =>
       Effect.sync(() => {
         logged.push(input)
@@ -388,6 +399,54 @@ describe('FoodPage', () => {
       yield* TestClock.adjust('5 seconds')
       yield* play.expect(said).toBeDisabled(false)
       yield* play.expect(list('À ajouter')).toHaveText(/^Skyr/u)
+    }).pipe(over(layer))
+  })
+
+  test.effect('refuses more foods than a meal takes in a sentence, and keeps the list', () => {
+    const { layer, logged } = diaryOf(
+      [],
+      {},
+      {
+        ReadFood: () =>
+          Effect.succeed(
+            Arr.map(Arr.range(1, 51), (index) => ({
+              helping: { ...SKYR, name: `Aliment ${index}` },
+              guessed: false,
+            }))
+          ),
+      }
+    )
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.type(said, 'cinquante et un aliments')
+      yield* play.submit(said)
+      yield* play.click(button('Ajouter au déjeuner'))
+      yield* play.expect(HtmlLocator.role('alert')).toHaveText('50 aliments au plus.')
+      assert.deepStrictEqual(logged, [])
+      yield* play.expect(list('À ajouter')).toHaveText(/^Aliment 1.*Aliment 51/u)
+    }).pipe(over(layer))
+  })
+
+  test.effect('keeps the list being made when the read again fails, and says so', () => {
+    const skyr = {
+      ...UNKNOWN,
+      id: `${TODAY}T11:00:00.000Z`,
+      meal: 'lunch' as const,
+      name: 'Skyr',
+      amount: 150,
+      kcal: 94.5,
+    }
+    const { layer, server } = diaryOf([skyr])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* byHand(play, 'Banane', '105')
+      yield* play.expect(list('À ajouter')).toHaveText(/^Banane/u)
+      // A food deleted reads the day again, and that read fails
+      server.down = true
+      yield* play.click(button('Supprimer : Skyr'))
+      yield* play.expect(Locator.text('Pas à jour : la dernière lecture a échoué.')).toExist()
+      yield* play.expect(list('À ajouter')).toHaveText(/^Banane/u)
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Repas' })).toExist()
     }).pipe(over(layer))
   })
 

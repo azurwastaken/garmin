@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Component, Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
@@ -8,6 +8,7 @@ import { addDays } from '../../days.ts'
 import { longDay, withYear } from '../../format.ts'
 import { AddFood } from '../food/add-food.ts'
 import { DayFoods, DayTotals } from '../food/day-foods.ts'
+import { lastRead } from '../last-read.ts'
 import { WeekCard } from '../nutrition/eaten-section.ts'
 import { GetFoodDay } from '../queries/get-food-day.ts'
 import { AppRoute } from '../routes.ts'
@@ -80,16 +81,13 @@ const FoodPageNoDeps = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   head: () => [Head.title('Repas')],
+  // The heading is the view's, with the day and its links: before the first read, the title alone
   view: (h) =>
-    h.main(
-      AsyncResult.match(h.queries.food, {
-        onInitial: () => [h.h1('Repas'), h.p.class('muted').children('Chargement…')],
-        onFailure: () => [
-          h.h1('Repas'),
-          h.p.attr('role', 'alert').children('Le journal des repas ne se charge pas.'),
-        ],
-        onSuccess: ({ value }) => Loaded(h, value),
-      })
+    h.main.children(
+      Option.isNone(AsyncResult.value(h.queries.food)) && h.h1('Repas'),
+      lastRead(h, h.queries.food, 'Le journal des repas ne se charge pas.', (value) =>
+        Loaded(h, value)
+      )
     ),
 })
 

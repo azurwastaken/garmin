@@ -31,6 +31,14 @@ describe('number helpers', () => {
     { text: 'dix', expected: null },
     { text: '1,2,3', expected: null },
     { text: 'Infinity', expected: null },
+    // A space between a digit and three digits groups thousands, whichever space it is
+    { text: '250 000', expected: 250_000 },
+    { text: '250\u202F000', expected: 250_000 },
+    { text: '250\u00A0000', expected: 250_000 },
+    { text: '250\u2009000', expected: 250_000 },
+    { text: '1 234 567,5', expected: 1_234_567.5 },
+    { text: '14 1', expected: null },
+    { text: '12 3456', expected: null },
   ])('reads « $text » as typed', ({ text, expected }) => {
     expect(typedNumber(text)).toBe(expected)
   })

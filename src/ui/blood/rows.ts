@@ -3,7 +3,7 @@ import type { Html } from 'effect/ui/html'
 
 import type { BloodMarker, BloodRow } from '../../blood/analysis.ts'
 import { G158 } from '../../blood/markers.ts'
-import { fmt, shortDate, withYear } from '../../format.ts'
+import { fmt, percentSaid, shortDate, withYear } from '../../format.ts'
 
 // A test's rows on /bilans, as the rules read them: each value on the lab's range, its change since
 // the last test against the marker's normal variation, what can distort it with its source, and
@@ -21,13 +21,6 @@ const boundsSaid = ({ low, high }: BloodMarker) => {
     return `Borne basse ${fmt(low, 3)}.`
   }
   return high === null ? 'Pas de bornes imprimées.' : `Borne haute ${fmt(high, 3)}.`
-}
-
-// −48 %, +3,5 %: a small change keeps its tenth
-const percentSaid = (percent: number, signed: boolean) => {
-  const size = Math.abs(percent)
-  const sign = percent < 0 ? '−' : '+'
-  return `${signed ? sign : ''}${fmt(size, size < 10 ? 1 : 0)}\u00A0%`
 }
 
 const changeSaid = (change: BloodRow['change'], today: string) => {
@@ -60,8 +53,12 @@ const uncheckedSaid = ({ level, marker }: BloodRow) => {
 const RANGE_SAID = { low: 'Trop bas', high: 'Trop haut' }
 
 // The range and the value on the row's hairline, in %: two bounds take the middle three fifths,
-// one bound alone the side it guards from 0; the value stays on the line
-const scaleOf = ({ low, high, value }: BloodMarker) => {
+// one bound alone the side it guards from 0; the value stays on the line. None for a value without
+// a level: « < 5 » against 3 to 20 has no place on it
+const scaleOf = ({ marker: { low, high, value }, level }: BloodRow) => {
+  if (level.range === 'none') {
+    return null
+  }
   const at = (from: number, to: number) =>
     Num.clamp((100 * (value - from)) / (to - from), { minimum: 2, maximum: 98 })
   if (low !== null && high !== null && high > low) {
@@ -78,7 +75,7 @@ const Source = <M>(h: Html.H<M>, href: string) =>
   h.a.attrs({ href, target: '_blank', rel: 'noreferrer' }).children('source →')
 
 const Row = <M>(h: Html.H<M>, row: BloodRow, today: string, index: number) => {
-  const scale = scaleOf(row.marker)
+  const scale = scaleOf(row)
   const { range } = row.level
   const out = range === 'low' || range === 'high'
   const unchecked = uncheckedSaid(row)

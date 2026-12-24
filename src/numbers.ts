@@ -34,9 +34,15 @@ export const spread = (values: ReadonlyArray<number>) => {
 export const present = <A>(values: ReadonlyArray<A | null>) =>
   Arr.filter(values, (value): value is A => value !== null)
 
-// What was typed, a comma or a point for the decimals (« 14,1 »); null when it is no number
+// What was typed, a comma or a point for the decimals (« 14,1 »), a space (plain, thin or no-break)
+// between a digit and three more for the thousands (« 250 000 »); null when it is no number
 export const typedNumber = (text: string): number | null => {
-  const trimmed = pipe(text, Str.replace(',', '.'), Str.trim)
+  const trimmed = pipe(
+    text,
+    Str.trim,
+    Str.replaceAll(/(?<=\d)[ \u00A0\u2009\u202F](?=\d{3}(?!\d))/gu, ''),
+    Str.replace(',', '.')
+  )
   const parsed = Number(trimmed)
   return trimmed === '' || !Number.isFinite(parsed) ? null : parsed
 }

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Layer, Result } from 'effect'
+import { Array as Arr, Effect, Layer, Result } from 'effect'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -13,6 +13,7 @@ import type { BloodContext, BloodMarker, BloodTest, Reading } from '../../blood/
 import type { MarkerKey } from '../../blood/markers.ts'
 import type { ReportAnswer } from '../../blood/reading.ts'
 import { instantOf } from '../../caffeine/intake.ts'
+import { readOnce } from '../goals/testing.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
@@ -73,6 +74,16 @@ const READING: Omit<Reading, 'at'> = {
   questions: ['Faut-il refaire le potassium ?'],
 }
 
+// What the server reads for a day: the tests by the app's rules
+const viewOf = (tests: ReadonlyArray<BloodTest>, day: string | null): BloodView => {
+  const test = shownTest(tests, day)
+  return {
+    today: TODAY,
+    assistant: true,
+    test: test === null ? null : testView(test, tests, CONTEXT, TODAY),
+  }
+}
+
 type Calls = Parameters<typeof apiOf>[0]
 type Saved = Parameters<NonNullable<Calls['SaveBlood']>>[0]
 
@@ -111,16 +122,7 @@ const serverOf = (
   const late = <A, E>(name: (typeof slow)[number], effect: Effect.Effect<A, E>) =>
     slow.includes(name) ? Effect.delay(effect, '2 seconds') : effect
   const layer = apiOf({
-    Blood: ({ day }) =>
-      Effect.sync(() => {
-        const test = shownTest(tests, day ?? null)
-        return {
-          today: TODAY,
-          assistant: true,
-          test: test === null ? null : testView(test, tests, CONTEXT, TODAY),
-          ...view,
-        }
-      }),
+    Blood: ({ day }) => Effect.sync(() => ({ ...viewOf(tests, day ?? null), ...view })),
     SaveBlood: (input) =>
       late(
         'SaveBlood',
@@ -204,7 +206,7 @@ describe('BloodPage', () => {
         yield* play
           .expect(look)
           .toHaveText(
-            /^Potassium6,8\smmol\/LTrop haut.*Ferritine24\sµg\/LTrop bas.*Créatine kinase412\sUI\/LTrop haut/u
+            /^Potassium6,8\smmol\/LTrop haut.*Ferritine24\sµg\/LTrop bas.*Créatine kinase412\sUI\/LTrop haut.*ALAT30\sUI\/L/u
           )
         yield* play
           .expect(text('Bornes 30 à 400. −48\u00A0% depuis le 3 mai'))
@@ -220,7 +222,7 @@ describe('BloodPage', () => {
           .toHaveText(/source →$/u)
         yield* play.expect(text('Dans les bornes (3)')).toExist()
         yield* play.expect(text('Urgence non vérifiée : unité non reconnue.')).toExist()
-        yield* play.expect(text('Sans niveau (2)')).toExist()
+        yield* play.expect(text('Sans niveau (1)')).toExist()
         yield* play
           .expect(text('Urgence non vérifiée : le labo n’a pas imprimé sa borne haute.'))
           .toExist()
@@ -228,6 +230,24 @@ describe('BloodPage', () => {
       }).pipe(over(layer))
     }
   )
+
+  test.effect('draws no scale for a value without a level', () => {
+    const { layer } = serverOf([
+      {
+        day: '2026-12-18',
+        markers: [
+          line('folate', 'Folates', 5, 'µg/L', 3, 20, '<'),
+          line('ferritin', 'Ferritine', 50, 'µg/L', 30, 400),
+        ],
+        reading: null,
+      },
+    ])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.expect(text('Sans niveau (1)')).toExist()
+      yield* play.expect(Locator.className('blood-scale')).toHaveCount(1)
+    }).pipe(over(layer))
+  })
 
   test.effect('writes the year of a test of another year', () => {
     const old = { ...MAY, day: '2025-11-08' }
@@ -293,6 +313,104 @@ describe('BloodPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('says at the check which marker each line read was taken for', () => {
+    const { layer } = serverOf([], {
+      calls: {
+        ReadBlood: () =>
+          Effect.succeed(
+            answer({
+              day: '2026-12-18',
+              markers: [
+                line('crp', 'Protéine C réactive', 4, 'mg/L', null, 5),
+                line('potassium', 'Calcium', 2.4, 'mmol/L', 2.2, 2.6),
+                line(null, 'VGM', 90, 'fL', 80, 100),
+                line('ferritin', 'FERRITINE', 22, 'µg/L', 30, 400),
+              ],
+            })
+          ),
+      },
+    })
+    const small = (said: string) => Locator.and(Locator.tag('small'), Locator.text(said))
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.change(files, { files: [PDF] })
+      yield* play.expect(small('CRP, mg/L, borne haute 5')).toExist()
+      yield* play.expect(small('Potassium, mmol/L, bornes 2,2 à 2,6')).toExist()
+      yield* play.expect(small('Autre analyse, fL, bornes 80 à 100')).toExist()
+      // Its own name, whatever its case: the unit and the bounds alone
+      yield* play.expect(small('µg/L, bornes 30 à 400')).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('keeps one test to one day, and a line read twice once', () => {
+    const DEC = answer({
+      day: '2026-12-18',
+      markers: [line('ferritin', 'Ferritine', 22, 'µg/L', 30, 400)],
+    })
+    const MAY_REPORT = answer({
+      day: '2026-05-03',
+      markers: [line('crp', 'CRP', 4, 'mg/L', null, 5)],
+    })
+    const UNDATED = answer({
+      markers: [line('hemoglobin', 'Hémoglobine', 14.2, 'g/dL', 13, 17)],
+    })
+    const answers = [DEC, MAY_REPORT, DEC, MAY_REPORT, UNDATED]
+    const { layer } = serverOf([], {
+      calls: {
+        ReadBlood: () => Effect.sync(() => answers.shift() ?? answer({})),
+      },
+    })
+    const day = HtmlLocator.label('Prélevé le')
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.change(files, { files: [PDF] })
+      // A document of another day waits until the lines there are saved
+      yield* play.change(files, { files: [PDF] })
+      yield* play
+        .expect(HtmlLocator.role('alert'))
+        .toHaveText('Ce document est du 3 mai. Enregistre d’abord les lignes du 18 décembre.')
+      yield* play.expect(HtmlLocator.label('CRP')).toBeAbsent()
+      yield* play.expect(day).toHaveValue('2026-12-18')
+      // The same document again adds nothing
+      yield* play.change(files, { files: [PDF] })
+      yield* play
+        .expect(HtmlLocator.role('alert'))
+        .toHaveText('Ces lignes sont déjà dans la liste.')
+      yield* play.expect(HtmlLocator.label('Ferritine')).toHaveCount(1)
+      // Every line removed, the next document brings its own day
+      yield* play.click(button('Retirer : Ferritine'))
+      yield* play.change(files, { files: [PDF] })
+      yield* play.expect(day).toHaveValue('2026-05-03')
+      yield* play.expect(HtmlLocator.label('CRP')).toHaveValue('4')
+      // ...or none, when it prints none
+      yield* play.click(button('Retirer : CRP'))
+      yield* play.change(files, { files: [PDF] })
+      yield* play.expect(HtmlLocator.label('Hémoglobine')).toHaveValue('14,2')
+      yield* play.expect(day).toHaveValue('')
+    }).pipe(over(layer))
+  })
+
+  test.effect('refuses more lines than a test holds in a sentence, and keeps them', () => {
+    const analyses = (from: number, to: number) =>
+      Arr.map(Arr.range(from, to), (index) => line(null, `Analyse ${index}`, 1, 'g/L', null, null))
+    const answers = [
+      answer({ day: '2026-12-18', markers: analyses(1, 100) }),
+      answer({ day: '2026-12-18', markers: analyses(101, 151) }),
+    ]
+    const { layer, saved } = serverOf([], {
+      calls: { ReadBlood: () => Effect.sync(() => answers.shift() ?? answer({})) },
+    })
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.change(files, { files: [PDF] })
+      yield* play.change(files, { files: [PDF] })
+      yield* play.click(button('Enregistrer'))
+      yield* play.expect(HtmlLocator.role('alert')).toHaveText('150 analyses au plus.')
+      assert.deepStrictEqual(saved, [])
+      yield* play.expect(HtmlLocator.label('Analyse 151')).toHaveValue('1')
+    }).pipe(over(layer))
+  })
+
   test.effect('says when a document holds nothing to read, and what the server refused', () => {
     let reads = 0
     const { layer } = serverOf([], {
@@ -329,10 +447,7 @@ describe('BloodPage', () => {
               )
             : Effect.as(
                 Effect.sleep('2 seconds'),
-                answer({
-                  day: '2026-12-18',
-                  markers: [line('crp', 'CRP', 4, 'mg/L', null, 5, '<')],
-                })
+                answer({ markers: [line('crp', 'CRP', 4, 'mg/L', null, 5, '<')] })
               )
         },
       },
@@ -342,7 +457,8 @@ describe('BloodPage', () => {
       yield* play.change(files, { files: [PDF] })
       yield* play.type(HtmlLocator.label('Prélevé le'), '2026-12-16')
       yield* play.change(files, { files: [PDF] })
-      // While Claude reads, the day it may fill is held, and the button with it
+      // While Claude reads, the button says so, and the day it may fill is held with « Enregistrer »
+      yield* play.expect(HtmlLocator.label('Lecture…')).toBeDisabled()
       yield* play.expect(HtmlLocator.label('Prélevé le')).toBeDisabled()
       yield* play.expect(button('Enregistrer')).toBeDisabled()
       yield* play.type(HtmlLocator.label('Ferritine'), '25')
@@ -407,6 +523,47 @@ describe('BloodPage', () => {
       yield* play.expect(text('Faut-il refaire le potassium ?')).toExist()
       yield* play.expect(text('Lue le 24 décembre.')).toExist()
       yield* play.expect(button('Relire')).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('keeps the lines being checked when the read again fails, and says so', () => {
+    const { layer } = serverOf([DECEMBER, MAY], {
+      calls: {
+        Blood: readOnce(() => Effect.succeed(viewOf([DECEMBER, MAY], null))),
+        ReadBlood: () =>
+          Effect.succeed(
+            answer({
+              day: '2026-12-20',
+              markers: [line('ferritin', 'Ferritine', 22, 'µg/L', 30, 400)],
+            })
+          ),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.change(files, { files: [PDF] })
+      yield* play.type(HtmlLocator.label('Ferritine'), '23')
+      // Asking for a reading reads the page again, and that read fails
+      yield* play.click(button('Demander une lecture'))
+      yield* play.expect(text('Pas à jour : la dernière lecture a échoué.')).toExist()
+      yield* play.expect(HtmlLocator.label('Ferritine')).toHaveValue('23')
+      yield* play.expect(HtmlLocator.label('Prélevé le')).toHaveValue('2026-12-20')
+      yield* play.expect(HtmlLocator.role('list', { name: 'À regarder' })).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says so when the tests cannot be read', () => {
+    const { layer } = serverOf([], {
+      calls: {
+        Blood: () => Effect.fail(new Refused({ status: 500, message: 'Not read.' })),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Prises de sang' })).toExist()
+      yield* play
+        .expect(HtmlLocator.role('alert'))
+        .toHaveText('Les prises de sang ne se chargent pas.')
     }).pipe(over(layer))
   })
 

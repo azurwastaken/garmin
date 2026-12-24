@@ -9,6 +9,7 @@ import {
   helpingTyped,
   HelpingJson,
   kcalAgree,
+  MAX_FOODS,
   typedOf,
   TypedHelpingJson,
 } from '../../food/food.ts'
@@ -513,6 +514,10 @@ const AddFoodNoDeps = Html.component({
       SelectedMeal: ({ meal }) => $.evolve({ meal }),
       // The list goes with the day shown and the meal it shows
       SubmittedDraft: () => {
+        // Said here, the list kept: the call's own schema would throw on it in the browser
+        if ($.model.draft.length > MAX_FOODS) {
+          return $.evolve({ listError: `${MAX_FOODS} aliments au plus.` })
+        }
         const read = Result.all(Arr.map($.model.draft, (line) => helpingTyped(line.fields)))
         if (Result.isFailure(read)) {
           return $.evolve({ listError: read.failure })

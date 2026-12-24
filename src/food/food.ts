@@ -82,6 +82,9 @@ const helpingRefusal = (helping: Pick<Helping, 'nutrients' | 'quantity'>): strin
     : null
 }
 
+// The foods one write logs: the call's limit, and the list's, which says it before sending
+export const MAX_FOODS = 50
+
 // A helping as the diary takes it: the nutrients are those of `per` units, `amount` what was eaten;
 // no quantity: the figures are the whole food's. What is not known stays null, never 0
 export const HelpingJson = Schema.Struct({
