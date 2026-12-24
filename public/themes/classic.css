@@ -521,6 +521,12 @@ a.cta.quiet:hover {
   font-size: 13px;
   color: var(--ink-2);
 }
+/* Links one above the other: each as tall as a fingertip */
+.note > a:has(+ br),
+.note > br + a {
+  display: inline-block;
+  padding: 5px 0;
+}
 /* What went wrong, wherever it is said */
 [role='alert'] {
   color: var(--critical);
