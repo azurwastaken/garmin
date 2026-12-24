@@ -22,7 +22,7 @@ const TITLE = 'Prises de sang'
 
 const DayNav = <M>(h: Html.H<M>, test: BloodTestView, today: string) =>
   h.nav
-    .class('periods')
+    .class('periods', 'wrap')
     .attr('aria-label', 'Bilans')
     .children(
       Arr.map(test.days, (day) =>

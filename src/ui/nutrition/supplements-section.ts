@@ -24,6 +24,9 @@ const NUTRIENT_LABEL: Record<string, string> = {
   taurine: 'Taurine',
   ashwagandha: 'Ashwagandha',
   withanolides: 'Withanolides',
+  iron: 'Fer',
+  epa: 'EPA',
+  dha: 'DHA',
 }
 
 // A nutrient's French name, or its slug in words

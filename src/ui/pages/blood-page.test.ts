@@ -202,6 +202,15 @@ describe('BloodPage', () => {
         yield* play
           .expect(HtmlLocator.role('link', { name: '18 décembre' }))
           .toHaveAttribute('aria-current', 'page')
+        // Many blood tests go on more lines on a phone, each date whole
+        yield* play
+          .expect(
+            Locator.and(
+              HtmlLocator.role('navigation', { name: 'Bilans' }),
+              Locator.className('wrap')
+            )
+          )
+          .toExist()
         const look = HtmlLocator.role('list', { name: 'À regarder' })
         yield* play
           .expect(look)

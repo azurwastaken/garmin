@@ -108,6 +108,8 @@ const SPORTS: Record<string, string> = {
   lap_swimming: 'Natation',
   open_water_swimming: 'Eau libre',
   yoga: 'Yoga',
+  breathwork: 'Respiration',
+  meditation: 'Méditation',
 }
 export const sport = (key: string) => SPORTS[key] ?? Str.replaceAll(key, '_', ' ')
 
