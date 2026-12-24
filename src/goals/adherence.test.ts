@@ -280,6 +280,24 @@ describe('the measure’s progress', () => {
       since: FIRST,
       expected: { now: 66, share: 0, moved: false },
     },
+    {
+      name: 'past the target, farther from it than before: nothing is left to go',
+      values: [
+        { day: '2026-11-20', value: 64 },
+        { day: '2026-12-20', value: 51 },
+      ],
+      since: FIRST,
+      expected: { now: 51, share: 1, moved: true },
+    },
+    {
+      name: 'past the target before and still: nothing is left to go',
+      values: [
+        { day: '2026-11-20', value: 57 },
+        { day: '2026-12-20', value: 56.5 },
+      ],
+      since: FIRST,
+      expected: { now: 56.5, share: 1, moved: true },
+    },
   ] as const)('$name', ({ values, since, expected }) => {
     expect(progressOf(measure(values), since)).toStrictEqual(expected)
   })

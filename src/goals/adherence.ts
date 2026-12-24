@@ -182,10 +182,14 @@ export interface Progress {
 
 const byDay = Order.mapInput(Order.String, (value: { readonly day: string }) => value.day)
 
+// What is left to go from a value: nothing once the target is reached or passed
+const leftOf = (measure: Measure) => (value: number) =>
+  Math.max(0, (measure.target - value) * Math.sign(measure.target - measure.start))
+
 // The latest value noted after the method's first day, against the last one noted on or before it
-// (or the start): nearer the target is moved
+// (or the start): less left to go is moved, and nothing left at all
 const movedSince = (measure: Measure, values: Measure['values'], since: string) => {
-  const distance = (value: number) => Math.abs(measure.target - value)
+  const left = leftOf(measure)
   const [before, after] = Arr.span(values, (value) => value.day <= since)
   const reference = Option.match(Arr.last(before), {
     onNone: () => measure.start,
@@ -193,7 +197,7 @@ const movedSince = (measure: Measure, values: Measure['values'], since: string) 
   })
   return pipe(
     Arr.last(after),
-    Option.map((latest) => distance(latest.value) < distance(reference)),
+    Option.map(({ value }) => left(value) === 0 || left(value) < left(reference)),
     Option.getOrNull
   )
 }
