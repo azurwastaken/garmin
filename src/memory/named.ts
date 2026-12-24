@@ -14,17 +14,22 @@ import { addDays, daysBetween, isDay, mondayOf, monthEnd, parisWall } from '../d
 import { all, clockAt, pad, placeOf } from './clocks.ts'
 
 // The days a line names, each where it stands, read out of what the user wrote in French, without
-// I/O (RULES « Memory »): one reader a kind, each taking its words before the next reads what is
-// left. A day named and not due (behind, comes back, does not exist, not read) stays in the line
-// with no day, so that it is never another day. Which one is due is due.ts's to say.
+// I/O: one reader a kind, each taking its words before the next reads what is left. A day named and
+// not due (behind, comes back, does not exist, not read) stays in the line with no day, so that it
+// is never another day. Which one is due is due.ts's to say.
 
 // What a reader is given: the line folded (its places are those of this text), and when it is said
 export interface Said {
   readonly text: string
   readonly today: string
+  // In the night, before 04:00, « demain », « après-demain » and a weekday are read as said the
+  // evening before: « demain 8h » said on Friday at 00:10 is Friday
+  readonly evening: string
   readonly at: number
   // An anniversary always comes back: its date is never behind
   readonly anniversary: boolean
+  // What was moved is where it was moved to: a range is its end
+  readonly moved: boolean
 }
 
 // How precise a day is: a date (« demain », « le 12 ») over a weekday over a week or a month
@@ -139,7 +144,7 @@ const dayOf = (year: number, month: number, day: number) => `${year}-${pad(month
 const yearOf = (day: string) => Number(Str.slice(day, 0, 4))
 const monthOfDay = (day: string) => Number(Str.slice(day, 5, 7))
 const dateOf = (day: string) => Number(Str.slice(day, 8, 10))
-const weekdayOf = (day: string) =>
+export const weekdayOf = (day: string) =>
   DateTime.getPartUtc(DateTime.makeUnsafe(`${day}T00:00:00Z`), 'weekDay')
 
 // The first day of the month `months` from today's
@@ -212,7 +217,11 @@ const isBefore = (text: string, index: number) => BEFORE.test(Str.slice(text, 0,
 
 // A number is no day before a unit or a word of a street, nor before another number that is no
 // clock, alone or after a slash, a colon, a dot or a dash (« rappeler le 06 12 34 56 78 »)
-const UNIT = /^\s*(?:kms?|m|kg|g|l|min|€|euros?|%|rue|avenue|av|boulevard|bd|bis|ter)(?![a-z])/u
+const UNIT =
+  /^\s*(?:kms?|m|kg|g|l|min|mn|€|euros?|%|rue|avenue|av|boulevard|bd|bis|ter|place|impasse|allee|chemin|quai|square|route|passage)(?![a-z])/u
+// « 1er » is no day before what it counts: « le 1er étage », « du 1er trimestre »
+const COUNTED_FIRST =
+  /^\s*(?:etage|trimestre|semestre|tour|jour|rdv|rendez-vous|comprime|cachet)s?(?![a-z])/u
 const endsADay = (rest: string) => {
   if (UNIT.test(rest) || /^\s*[/:.,-]\s*\d/u.test(rest)) {
     return false
@@ -222,9 +231,14 @@ const endsADay = (rest: string) => {
 }
 // The number at `index` of `text`, written `written` (« 12 », « 1er »), is a day: no clock starts
 // there, and what follows lets it be one
-const isDayNumber = (text: string, index: number, written: string) =>
-  Option.isNone(clockAt(Str.slice(text, index))) &&
-  endsADay(Str.slice(text, index + written.length))
+const isDayNumber = (text: string, index: number, written: string) => {
+  const rest = Str.slice(text, index + written.length)
+  return (
+    Option.isNone(clockAt(Str.slice(text, index))) &&
+    endsADay(rest) &&
+    !(Str.endsWith('er')(written) && COUNTED_FIRST.test(rest))
+  )
+}
 
 // Noël, Pâques, the new year: named, not read
 const HOLIDAY = /(?<![a-z])(?:noel|paques|nouvel\s+an|jour\s+de\s+l'an|1er\s+de\s+l'an)(?![a-z])/gu
@@ -235,17 +249,18 @@ const COUNTED = new RegExp(
   `(?<![a-z])(dans|sous|d'ici|il\\s+y\\s+a)\\s+(\\d{1,3}|${Arr.join(
     Arr.map(NUMBER_WORDS, ([word]) => word),
     '|'
-  )})\\s*(jours?|semaines?|mois|ans?|annees?|heures?|h|minutes?|min)(?![a-z])(?:\\s?([0-5]\\d)(?!\\d))?`,
+  )})\\s*(?:(jours?|semaines?|mois|ans?|annees?|minutes?|min|mn)(?![a-z])|(heures?|h)(?![a-z])(?:\\s?([0-5]\\d)(?!\\d))?)`,
   'gu'
 )
 const counted: Reader = (text, said) =>
   Arr.map(all(COUNTED, text), (found): Named => {
-    const [, word, written, unit = '', minutes] = found
+    const [, word, written, other, hours, minutes] = found
+    const unit = other ?? hours ?? ''
     const n = countOf(written)
     if (Str.startsWith('il')(word ?? '')) {
       return named(found, DATE, null)
     }
-    if (/^(?:h|heures?|min|minutes?)$/u.test(unit)) {
+    if (/^(?:h|heures?|min|minutes?|mn)$/u.test(unit)) {
       const total = Str.startsWith('h')(unit) ? n * 60 + Number(minutes ?? 0) : n
       const wall = parisWall(said.at + total * 60_000)
       return { ...named(found, DATE, wall.day), clock: wall.clock }
@@ -266,12 +281,19 @@ const WITH_YEAR = new RegExp(
     `|(?<![a-z\\d])(\\d{1,2}|premier)(?:er)?\\s+${MONTH}\\s+(\\d{4})(?!\\d)`,
   'gu'
 )
+// A year in two figures more than 20 years ahead is of the century before: « né le 03/02/86 »
+const fullYear = (year: number, today: string) => {
+  if (year >= 100) {
+    return year
+  }
+  return 2000 + year > yearOf(today) + 20 ? 1900 + year : 2000 + year
+}
 const withYear: Reader = (text, said) =>
   Arr.map(all(WITH_YEAR, text), (found) => {
     const [, d1, , m1, y1, y2, m2, d2, d3, m3, y3] = found
     const year = Number(y1 ?? y2 ?? y3)
     const day = dayOf(
-      year < 100 ? 2000 + year : year,
+      fullYear(year, said.today),
       m3 === undefined ? Number(m1 ?? m2) : monthNumber(m3),
       d3 === 'premier' ? 1 : Number(d1 ?? d2 ?? d3)
     )
@@ -305,7 +327,7 @@ const ranged = (said: Said, from: Bound, to: Bound) => {
   }
   return Option.match(lastUpTo(end, from), {
     onNone: () => null,
-    onSome: (begin) => (begin >= said.today ? begin : end),
+    onSome: (begin) => (begin >= said.today && !said.moved ? begin : end),
   })
 }
 const bound = (day = '', month?: string): Bound => ({
@@ -358,34 +380,55 @@ const withMonth: Reader = (text, said) =>
   })
 
 // 12/01 (two figures on each side: « 1/2 comprimé » is none); one figure, or a dot, after « le »,
-// right after a weekday or right before a clock (« le 3/2 », « mardi 5/1 », « 5/1 14h »)
-const IN_FIGURES = /(?<![\d/.:,-]|\dh)(\d{1,2})([/.])(\d{1,2})(?!\d)(?![/.:-]\d)/gu
+// right after a weekday or right before a clock (« le 3/2 », « mardi 5/1 », « 5/1 14h »), a dash
+// after « le » only (« le 5-01 »). After a weekday such a date is its date only when it falls on
+// that weekday; never before a unit (« footing samedi 7.5 km »). The common fractions are dates
+// after « le » only (« prendre 1/2 à 20h »), and a line that notes a blood pressure holds none
+// (« tension 13/8 »)
+const IN_FIGURES = /(?<![\d/.:,-]|\dh)(\d{1,2})([/.-])(\d{1,2})(?!\d)(?![/.:-]\d)/gu
 const AFTER_LE = /(?<![a-z])le\s+$/u
-const AFTER_WEEKDAY = new RegExp(`(?<![a-z])(?:${FULL}|${Arr.join(SHORT, '|')})\\.?\\s+$`, 'u')
+const AFTER_WEEKDAY = new RegExp(`(?<![a-z])(${FULL}|${Arr.join(SHORT, '|')})\\.?\\s+$`, 'u')
+const FRACTIONS = ['1/2', '1/3', '2/3', '1/4', '3/4', '7/7']
+const MEASURE = /(?<![a-z])(?:tension(?![a-z])|ta\s+\d)/u
+const BEFORE_A_UNIT = /^\s*(?:kms?|m|kg|g|l|h|min|mn|€|euros?|%)(?![a-z])/u
 const beforeAClock = (rest: string) => {
   const gap = /^\s+(?:a\s+)?/u.exec(rest)
   return gap !== null && Option.isSome(clockAt(Str.slice(rest, gap[0].length)))
 }
+const weekdayNamed = (name = '') =>
+  Arr.contains(WEEKDAYS, name) ? indexOf(WEEKDAYS, name) : indexOf(SHORT, name)
 const inFigures: Reader = (text, said) =>
-  Arr.filterMap(all(IN_FIGURES, text), (found): Result.Result<Named, void> => {
-    const [, written = '', mark, monthWritten = ''] = found
-    const before = Str.slice(text, 0, placeOf(found).start)
-    const afterLe = AFTER_LE.test(before)
-    const placed =
-      afterLe || AFTER_WEEKDAY.test(before) || beforeAClock(Str.slice(text, placeOf(found).end))
-    const twoFigures = mark === '/' && written.length === 2 && monthWritten.length === 2
-    const day = Number(written)
-    const month = Number(monthWritten)
-    if (!placed && !twoFigures) {
-      return Result.failVoid
-    }
-    if (!exists(month, day)) {
-      return afterLe ? Result.succeed(named(found, DATE, null)) : Result.failVoid
-    }
-    return Result.succeed(
-      named(found, DATE, withoutYear(said, month, day, isBefore(text, placeOf(found).start)))
-    )
-  })
+  MEASURE.test(text)
+    ? []
+    : Arr.filterMap(all(IN_FIGURES, text), (found): Result.Result<Named, void> => {
+        const [whole, written = '', mark, monthWritten = ''] = found
+        const { start, end } = placeOf(found)
+        const before = Str.slice(text, 0, start)
+        const rest = Str.slice(text, end)
+        const afterLe = AFTER_LE.test(before)
+        const weekday = AFTER_WEEKDAY.exec(before)
+        const twoFigures = mark === '/' && written.length === 2 && monthWritten.length === 2
+        const fraction = Arr.contains(FRACTIONS, whole)
+        const placed = afterLe || weekday !== null || beforeAClock(rest)
+        // A dash joins a date after « le » only: « rdv le 5-01 à 9h »
+        if ((fraction && !afterLe) || (!placed && !twoFigures) || (mark === '-' && !afterLe)) {
+          return Result.failVoid
+        }
+        if (!twoFigures && BEFORE_A_UNIT.test(rest)) {
+          return Result.failVoid
+        }
+        const day = Number(written)
+        const month = Number(monthWritten)
+        if (!exists(month, day)) {
+          return afterLe ? Result.succeed(named(found, DATE, null)) : Result.failVoid
+        }
+        const date = withoutYear(said, month, day, isBefore(text, start))
+        const offWeekday =
+          !twoFigures &&
+          weekday !== null &&
+          (date === null || weekdayOf(date) !== weekdayNamed(weekday[1]))
+        return offWeekday ? Result.failVoid : Result.succeed(named(found, DATE, date))
+      })
 
 // What comes back: « chaque … », « tous les … », a weekday in the plural, « du lundi au vendredi »
 const RETURNING = new RegExp(
@@ -397,7 +440,7 @@ const returning: Reader = (text) =>
 
 // ce week-end (today on a Saturday or a Sunday), le week-end prochain (never today); a note drops
 // the article before « prochain » and « dernier »
-const WEEKEND = /(?<![a-z])(?:(ce|le)\s+)?(?:week-?end|we)(?:\s+(prochain|dernier))?(?![a-z])/gu
+const WEEKEND = /(?<![a-z])(?:(ce|le)\s+)?(?:week[- ]?end|we)(?:\s+(prochain|dernier))?(?![a-z])/gu
 const weekends: Reader = (text, said) =>
   Arr.filterMap(all(WEEKEND, text), (found): Result.Result<Named, void> => {
     const [, which, after] = found
@@ -533,7 +576,7 @@ const namedMonths: Reader = (text, said) =>
 
 // demain, après-demain, aujourd'hui, ce soir; hier and avant-hier are behind
 const RELATIVE =
-  /(?<![a-z])(apres[- ]demain|avant[- ]hier|demain|hier|aujourd'?hui|ajd|cet?\s+(?:soir|matin|midi|apres[- ]midi|aprem))(?![a-z])/gu
+  /(?<![a-z])(apres[- ]demain|avant[- ]hier|demain|hier|aujourd(?:'|\s)?hui|ajd|c(?:e|et|ette)\s+(?:soir|matin|midi|apres[- ]midi|aprem))(?![a-z])/gu
 const relatives: Reader = (text, said) =>
   Arr.map(all(RELATIVE, text), (found) => {
     const word = found[1] ?? ''
@@ -541,7 +584,7 @@ const relatives: Reader = (text, said) =>
       return named(found, DATE, null)
     }
     if (Str.endsWith('demain')(word)) {
-      return named(found, DATE, addDays(said.today, Str.startsWith('apres')(word) ? 2 : 1))
+      return named(found, DATE, addDays(said.evening, Str.startsWith('apres')(word) ? 2 : 1))
     }
     return named(found, DATE, said.today)
   })
@@ -584,6 +627,7 @@ const WEEKDAY_NAME = new RegExp(
   `(?<![a-z])(?:(cet?)\\s+)?(${FULL})(?![a-z])(?:\\s+(prochain|dernier)(?!\\s+(?:delai|jour|carat))(?![a-z]))?(?:\\s+en\\s+(huit|8|quinze|15)(?![a-z\\d]))?`,
   'gu'
 )
+const WORDS_TOO = ['sam', 'mer', 'jeu']
 const SHORT_NAME = new RegExp(`(?<![a-z])(${Arr.join(SHORT, '|')})(?![a-z])\\.?`, 'gu')
 const nextWeekday = (today: string, weekday: number) =>
   addDays(today, ((weekday - weekdayOf(today) + 6) % 7) + 1)
@@ -598,7 +642,7 @@ const weekdays: Reader = (text, said) => [
     const next =
       ce !== undefined && weekday === weekdayOf(said.today)
         ? said.today
-        : nextWeekday(said.today, weekday)
+        : nextWeekday(said.evening, weekday)
     if (inSome !== undefined) {
       const weeks = inSome === 'huit' || inSome === '8' ? 1 : 2
       return { ...place, rank: WEEKDAY, day: addDays(next, weeks * 7), weekday }
@@ -616,7 +660,15 @@ const weekdays: Reader = (text, said) => [
     const gap = /^\s+(?:a\s+)?/u.exec(Str.slice(text, end))
     const next = gap === null ? '' : Str.slice(text, end + gap[0].length)
     const weekday = indexOf(SHORT, found[1])
-    const day = nextWeekday(said.today, weekday)
+    // « sam », « mer » and « jeu » are words too: without their full stop, never before « à »
+    const aWord =
+      Arr.contains(WORDS_TOO, found[1]) &&
+      !Str.endsWith('.')(found[0]) &&
+      /a\s+$/u.test(gap?.[0] ?? '')
+    if (aWord) {
+      return Result.failVoid
+    }
+    const day = nextWeekday(said.evening, weekday)
     const dated = datedWeekday(text, end, said, weekday, day)
     if (Option.isSome(dated)) {
       return Result.succeed({ start, end: dated.value.end, rank: DATE, day: dated.value.day })
@@ -640,6 +692,14 @@ const nearest = (today: string, n: number) => {
       next !== null && daysBetween(last, today) >= daysBetween(today, next) ? next : null,
   })
 }
+// What says a move: « décalé(e)(s) », « décale », « décaler », « reporté », « repoussé »,
+// « déplacé », « avancé » (not « en avance », « d'avance »)
+const MOVE = `(?<![a-z])(?<!en\\s+|d')(?:decal|report|repouss|deplac|avanc)(?:e|ee|es|ees|er|ez)?(?![a-z])`
+export const MOVED = new RegExp(MOVE, 'u')
+const AFTER_A_MOVE = new RegExp(`${MOVE}\\s+$`, 'u')
+const BESIDE_A_PLACE = /(?<![a-z])(?:devant|derriere|a\s+cote|en\s+face)\s+$/u
+const WEEK_OF = /(?<![a-z])semaine\s+$/u
+
 const dayNumbers: Reader = (text, said) =>
   Arr.filterMap(all(NTH, text), (found): Result.Result<Named, void> => {
     const [, word = '', figures, er, premier] = found
@@ -647,12 +707,23 @@ const dayNumbers: Reader = (text, said) =>
     const written = premier ?? `${figures}${er ?? ''}`
     const numberAt = placeOf(found).end - written.length
     const rest = Str.slice(text, placeOf(found).end)
-    const isDayAt = premier !== undefined || isDayNumber(text, numberAt, written)
-    if (!isDayAt || n < 1 || n > 31 || (word === 'au' && !beforeAClock(rest))) {
+    // « premier » is a day before « du mois » (before a month it is read already)
+    const isDayAt =
+      premier === undefined ? isDayNumber(text, numberAt, written) : /^\s+du\s+mois/u.test(rest)
+    const before = Str.slice(text, 0, placeOf(found).start)
+    // « au N » alone is a place, a day right before a clock or right after a move; « le N » after
+    // « devant » and its like is a place
+    const place =
+      (word === 'au' && !beforeAClock(rest) && !AFTER_A_MOVE.test(before)) ||
+      (word === 'le' && BESIDE_A_PLACE.test(before))
+    if (!isDayAt || n < 1 || n > 31 || place) {
       return Result.failVoid
     }
+    // « du N » is the nearest, behind or ahead, save « semaine du N », the next
     const day =
-      word === 'du' ? nearest(said.today, n) : Option.getOrNull(Arr.head(nextDaysN(said.today, n)))
+      word === 'du' && !WEEK_OF.test(before)
+        ? nearest(said.today, n)
+        : Option.getOrNull(Arr.head(nextDaysN(said.today, n)))
     return Result.succeed({ ...named(found, DATE, day), nth: n })
   })
 
@@ -694,8 +765,9 @@ const STREET = new RegExp(
 const withoutStreets = (text: string) =>
   Arr.reduce(Arr.map(all(STREET, text), placeOf), text, masked('_'))
 
-// Whatever follows « depuis » is behind
+// Whatever follows « depuis » is behind, and what follows « au lieu de » is not due
 const SINCE = /(?<![a-z])depuis(?:\s+(?:le|la|du|de|l'))*\s*$/u
+const INSTEAD = /(?<![a-z])au\s+lieu\s+(?:de\s+|du\s+|d')(?:la\s+|le\s+|l')?$/u
 
 // Every day the line names, in the order written
 export const namedIn = (said: Said): ReadonlyArray<Named> => {
@@ -712,6 +784,9 @@ export const namedIn = (said: Said): ReadonlyArray<Named> => {
       found,
       Order.mapInput(Order.Number, (day: Named) => day.start)
     ),
-    (day) => (SINCE.test(Str.slice(said.text, 0, day.start)) ? { ...day, day: null } : day)
+    (day) => {
+      const before = Str.slice(said.text, 0, day.start)
+      return SINCE.test(before) || INSTEAD.test(before) ? { ...day, day: null } : day
+    }
   )
 }

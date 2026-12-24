@@ -7,7 +7,7 @@ import type { Due } from './due.ts'
 import { boardOf, changed, forgotten, matching, remembered } from './thing.ts'
 import type { Board, Thing, ThingEdit } from './thing.ts'
 
-// The memory of RULES.md: a line a thing, its limits, the changes and the lists
+// The memory: a line a thing, its limits, the changes and the lists
 
 // Thursday 2026-12-24 at 10:00 in Paris
 const AT = Date.parse('2026-12-24T10:00:00+01:00')

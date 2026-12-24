@@ -49,7 +49,7 @@ export const monthWords = (rate: Rate) =>
     ? 'trop peu de jours connus pour un taux.'
     : `${percentWords(rate)} % sur ses 28 derniers jours.`
 
-// A verdict as RULES words it: its title, then what to do
+// A verdict in words: its title, then what to do
 export const verdictWords = (
   verdict: Verdict
 ): {

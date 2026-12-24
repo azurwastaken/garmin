@@ -15,8 +15,8 @@ import {
 import type { ActionAdherence, Adherence, Known, Verdict } from './adherence.ts'
 import type { Action, Check, Measure } from './goal.ts'
 
-// The adherence of RULES.md worked out by hand: a day's state at its edges, the rates by blocks of
-// seven counted days, the measure's progress and the verdicts in their order
+// The adherence worked out by hand: a day's state at its edges, the rates by blocks of seven
+// counted days, the measure's progress and the verdicts in their order
 
 const TODAY = '2026-12-24'
 const FIRST = '2026-12-01'

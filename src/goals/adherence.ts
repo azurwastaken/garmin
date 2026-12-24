@@ -240,8 +240,8 @@ const weakest = (actions: ReadonlyArray<ActionAdherence>): Verdict =>
     })
   )
 
-// In RULES.md's order: too early, too little data, not followed, followed without result, it
-// holds, else its weakest action
+// The first that holds, in this order: too early, too little data, not followed, followed without
+// result, it holds, else its weakest action
 export const verdictOf = (adherence: Adherence, moved: boolean | null): Verdict => {
   const week = shareOf(adherence.week)
   const month = shareOf(adherence.month)
