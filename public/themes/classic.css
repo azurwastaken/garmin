@@ -49,6 +49,8 @@
   --relief-5: #dfddd4;
   --relief-shade: #dcdad2;
   --relief-light: #ffffff;
+  /* How the 3D body is drawn (src/ui/body/scene.ts): ink, its contours */
+  --body-drawing: ink;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 @media (prefers-color-scheme: dark) {

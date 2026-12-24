@@ -4,10 +4,11 @@ import { Html } from 'effect/ui/html'
 
 import { CatalogJson } from '../catalog.ts'
 
-// The body map's 3D view (/body, /renfo): the anatomy model drawn in ink, its structures hovered
-// and clicked, the pains pinned. The server renders its loading line only; in the browser a mount
-// loads three.js in its own chunk (./scene.ts) and draws in the element. The model keeps the
-// identity transform, so a hit point is the model-space point a note stores.
+// The body map's 3D view (/body, /renfo): the anatomy model drawn in ink or as a hologram, as the
+// sheet says (--body-drawing), its structures hovered and clicked, the pains pinned. The server
+// renders its loading line only; in the browser a mount loads three.js in its own chunk
+// (./scene.ts) and draws in the element. The model keeps the identity transform, so a hit point
+// is the model-space point a note stores.
 //
 // A page places it in its stage, maps the events it wants, and gives the line to show when the
 // scene fails alone (no WebGL, a model that does not load):

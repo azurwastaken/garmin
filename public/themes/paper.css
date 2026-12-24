@@ -72,6 +72,8 @@
   --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
   --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  /* How the 3D body is drawn (src/ui/body/scene.ts): ink, its contours */
+  --body-drawing: ink;
   font-family: var(--sans);
 }
 /* At night: the page reversed, its hairlines a step lighter than it. Each hue the day's, lightened

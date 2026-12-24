@@ -65,6 +65,28 @@ export const lookOf = (id: string, state: LookState): HoloLook => {
 // One material per look
 export const lookKey = (look: HoloLook) => `${look.color}|${look.opacity}|${look.fill}`
 
+// In the hologram the model's light adds up, in the base's colour or in a session's; what hurts or
+// is pointed at is laid over it, so its hue stays its own and reads at once
+export const laidOver = (look: HoloLook, palette: Pick<ScenePalette, 'highlight' | 'pain'>) =>
+  look.color === palette.highlight || Rec.values(palette.pain).includes(look.color)
+
+// The hologram's arrival: once, a line of light goes up the model, from its lowest point to its
+// highest, in this many milliseconds
+export const SCAN_MS = 1600
+
+// The scan line's height, `elapsed` milliseconds after it started, slow at both ends; null once
+// it has passed the top
+export const scanHeight = (
+  elapsed: number,
+  model: { readonly bottom: number; readonly top: number }
+): number | null => {
+  if (elapsed >= SCAN_MS) {
+    return null
+  }
+  const t = Num.clamp(elapsed / SCAN_MS, { minimum: 0, maximum: 1 })
+  return model.bottom + (model.top - model.bottom) * t * t * (3 - 2 * t)
+}
+
 const round = (value: number) => Num.round(value, 3)
 
 // A hit point as a note stores it: millimetres
