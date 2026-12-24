@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Layer } from 'effect'
+import { Array as Arr, Effect, Layer, Option } from 'effect'
 import { RpcClientError } from 'effect/rpc'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
@@ -54,6 +54,29 @@ const adapting = (action: string, name: string) =>
 // A field folded in a <details> the browser opens by itself (the test host does not)
 const folded = (role: 'textbox' | 'spinbutton' | 'combobox' | 'button', name: string) =>
   HtmlLocator.role(role, { name, hidden: true })
+// The element right after one `before` finds, under the same parent
+const after = (before: Locator.Locator, locator: Locator.Locator) =>
+  Locator.make(`${locator.description} right after ${before.description}`, (root) => {
+    const befores = new Set<Locator.Node>(before.all(root))
+    const nexts = new Set(
+      Arr.flatMap(Locator.elements(root), (parent) => {
+        const children = Arr.filter(parent.children ?? [], (child) => child.tag !== undefined)
+        return Arr.filter(children, (_, index) =>
+          Option.exists(Arr.get(children, index - 1), (previous) => befores.has(previous))
+        )
+      })
+    )
+    return Arr.filter(locator.all(root), (node) => nexts.has(node))
+  })
+// A <details>, by its summary's words
+const folder = (summary: string) =>
+  Locator.make(`<details> « ${summary} »`, (root) =>
+    Arr.filter(
+      Locator.elements(root),
+      (node) =>
+        node.tag === 'details' && Locator.text(summary, { exact: true }).all(node).length > 0
+    )
+  )
 // An answer the server holds back a second
 const later = <A, E>(answer: Effect.Effect<A, E>) => Effect.delay(answer, '1 second')
 
@@ -227,6 +250,55 @@ describe('GoalsPage', () => {
         ['ProposePlans', { id: GOAL }],
         ['ProposePlans', { id: GOAL }],
       ])
+    }).pipe(over(layer))
+  })
+
+  test.effect('says each failure beside its own control', () => {
+    const refused = (message: string) => () => Effect.fail(new Refused({ status: 400, message }))
+    const tracker = goalsTrackerOf([READING])
+    let asked = 0
+    const layer = apiOf({
+      ...tracker.calls,
+      TickAction: refused('Un jour à venir ne se coche pas.'),
+      NoteValue: refused('Cette valeur ne se note pas.'),
+      // The first time Claude does not answer
+      ProposePlans: (id) =>
+        asked++ === 0 ? refused('Claude n’a pas répondu.')() : tracker.calls.ProposePlans(id),
+      StartMethod: refused('Cette méthode ne se prend pas.'),
+      SetGoalState: refused('Cet objectif ne se termine pas.'),
+    }).pipe(Layer.provideMerge(TestHost.layer()))
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const books = HtmlLocator.label('Livres finis')
+      // A day's tick, under the actions
+      yield* play.click(day('Lire dix pages', 'jeudi 24 décembre'))
+      yield* play
+        .expect(after(Locator.className('goal-actions'), alert))
+        .toHaveText('Un jour à venir ne se coche pas.')
+      // The value's, under its form; one failure at a time
+      yield* play.type(books, '2')
+      yield* play.submit(books)
+      yield* play
+        .expect(after(Locator.className('goal-value'), alert))
+        .toHaveText('Cette valeur ne se note pas.')
+      yield* play.expect(alert).toHaveCount(1)
+      // The ask's under its sentence, the plans' under the plans, both in div.ask
+      yield* play.click(button('Revoir la méthode'))
+      yield* play
+        .expect(after(Locator.className('ask-sent'), alert))
+        .toHaveText('Claude n’a pas répondu.')
+      yield* play.click(button('Revoir la méthode'))
+      yield* play.click(button('Prendre celle-ci : Le livre sur l’oreiller'))
+      yield* play
+        .expect(
+          Locator.inside(Locator.className('ask'), after(Locator.className('goal-plans'), alert))
+        )
+        .toHaveText('Cette méthode ne se prend pas.')
+      // The end's, in « Terminer »
+      yield* play.click(folded('button', 'Atteint'))
+      yield* play
+        .expect(Locator.inside(folder('Terminer'), HtmlLocator.role('alert', { hidden: true })))
+        .toHaveText('Cet objectif ne se termine pas.')
     }).pipe(over(layer))
   })
 

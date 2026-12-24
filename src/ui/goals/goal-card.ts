@@ -46,6 +46,11 @@ const LEAVES =
 const WITHOUT =
   'Pour proposer ici, Health a besoin de ton abonnement Claude. En attendant, demande des méthodes à Claude dans son app : il les écrit ici une fois que tu es d’accord.'
 
+// Where a failure is said, beside its own control: a day's tick under the actions, the value's
+// under its form, the ask's under its sentence, a plan taken under the plans, the end's in its fold
+const PlaceJson = Schema.Literals(['day', 'value', 'ask', 'plans', 'end'])
+type Place = typeof PlaceJson.Type
+
 const GoalCardMessage = UiSchema.TaggedEnum({
   ClickedDay: { action: InstantSchema, day: Schema.String, done: Schema.Boolean },
   UpdatedValue: { value: Schema.String },
@@ -58,7 +63,7 @@ const GoalCardMessage = UiSchema.TaggedEnum({
   SucceededStartMethod: {},
   ClickedEnd: { to: Schema.Literals(['reached', 'dropped']) },
   SucceededWrite: {},
-  FailedWrite: { reason: Schema.String },
+  FailedWrite: { at: PlaceJson, reason: Schema.String },
 })
 
 type CardMessage = typeof GoalCardMessage.Type
@@ -66,6 +71,15 @@ type H = Html.H<CardMessage>
 
 const ErrorLine = <M>(h: Html.H<M>, error: string | null) =>
   error !== null && h.p.class('error').attr('role', 'alert').children(error)
+
+interface Failure {
+  readonly at: Place
+  readonly message: string
+}
+
+// The failure said at this place, if it is there
+const ErrorAt = (h: H, error: Failure | null, at: Place) =>
+  ErrorLine(h, error?.at === at ? error.message : null)
 
 const Figure = (h: H, label: string, value: string, unit: string, delta: string | null = null) =>
   h.div
@@ -212,7 +226,7 @@ const TriedMethods = (h: H, tried: ReadonlyArray<Tried>, today: string) =>
       )
   )
 
-const End = (h: H, pending: boolean) =>
+const End = (h: H, pending: boolean, error: Failure | null) =>
   h.details.children(
     h.summary('Terminer'),
     h.p
@@ -234,7 +248,8 @@ const End = (h: H, pending: boolean) =>
         .disabled(pending)
         .on('click', GoalCardMessage.ClickedEnd({ to: 'dropped' }))
         .children('Abandonner')
-    )
+    ),
+    ErrorAt(h, error, 'end')
   )
 
 // The ask's button: while Claude works, then for a goal without a method or with one
@@ -267,7 +282,8 @@ const GoalCardNoDeps = Html.component({
     plans: Schema.NullOr(Schema.Array(PlanJson)),
     asking: Schema.Boolean,
     pending: Schema.Boolean,
-    error: Schema.NullOr(Schema.String),
+    // One failure at a time, said where it happened
+    error: Schema.NullOr(Schema.Struct({ at: PlaceJson, message: Schema.String })),
   }),
   message: GoalCardMessage,
   // Back never brings a call in flight with it
@@ -282,8 +298,8 @@ const GoalCardNoDeps = Html.component({
   }),
   update: ($, message) => {
     const id = $.props.goal.id
-    const failed = (error: { readonly _tag: string; readonly message: string }) =>
-      GoalCardMessage.FailedWrite({ reason: failureOf(error) })
+    const failed = (at: Place) => (error: { readonly _tag: string; readonly message: string }) =>
+      GoalCardMessage.FailedWrite({ at, reason: failureOf(error) })
     // One write at a time: a double tap never ticks a day twice. While Claude is asked, the plans
     // it answers stay as they are.
     const busy = $.model.pending
@@ -297,7 +313,7 @@ const GoalCardNoDeps = Html.component({
               TickAction.make({ id, action, day, done }).pipe(
                 Command.match({
                   onSuccess: () => GoalCardMessage.SucceededWrite(),
-                  onFailure: failed,
+                  onFailure: failed('day'),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
@@ -306,7 +322,7 @@ const GoalCardNoDeps = Html.component({
       SubmittedValue: () => {
         const value = typedNumber($.model.value ?? todayValue($.props.goal, $.props.today))
         if (value === null) {
-          return $.evolve({ error: 'Écris un nombre : 71,5.' })
+          return $.evolve({ error: { at: 'value', message: 'Écris un nombre : 71,5.' } })
         }
         return busy
           ? $.model
@@ -314,7 +330,7 @@ const GoalCardNoDeps = Html.component({
               NoteValue.make({ id, day: $.props.today, value }).pipe(
                 Command.match({
                   onSuccess: () => GoalCardMessage.SucceededNoteValue(),
-                  onFailure: failed,
+                  onFailure: failed('value'),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
@@ -333,7 +349,8 @@ const GoalCardNoDeps = Html.component({
               )
             ),
       SucceededProposePlans: ({ plans }) => $.evolve({ asking: false, plans }),
-      FailedProposePlans: ({ reason }) => $.evolve({ asking: false, error: reason }),
+      FailedProposePlans: ({ reason }) =>
+        $.evolve({ asking: false, error: { at: 'ask', message: reason } }),
       ClickedTake: ({ index }) => {
         const plan = Option.getOrUndefined(Arr.get($.model.plans ?? [], index))
         return busy || asking || plan === undefined
@@ -342,7 +359,7 @@ const GoalCardNoDeps = Html.component({
               StartMethod.make({ id, plan }).pipe(
                 Command.match({
                   onSuccess: () => GoalCardMessage.SucceededStartMethod(),
-                  onFailure: failed,
+                  onFailure: failed('plans'),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
@@ -356,14 +373,14 @@ const GoalCardNoDeps = Html.component({
               SetGoalState.make({ id, to }).pipe(
                 Command.match({
                   onSuccess: () => GoalCardMessage.SucceededWrite(),
-                  onFailure: failed,
+                  onFailure: failed('end'),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
             ),
       SucceededNoteValue: () => $.evolve({ pending: false, value: null }),
       SucceededWrite: () => $.evolve({ pending: false }),
-      FailedWrite: ({ reason }) => $.evolve({ pending: false, error: reason }),
+      FailedWrite: ({ at, reason }) => $.evolve({ pending: false, error: { at, message: reason } }),
     })
   },
   view: (h, model) => {
@@ -398,6 +415,7 @@ const GoalCardNoDeps = Html.component({
             )
           )
         ),
+      ErrorAt(h, model.error, 'day'),
       measure !== null &&
         h.form
           .class('goal-value')
@@ -417,6 +435,7 @@ const GoalCardNoDeps = Html.component({
               .disabled(model.pending)
               .children('Noter')
           ),
+      measure !== null && ErrorAt(h, model.error, 'value'),
       h.div.class('ask').children(
         h.button
           .attr('type', 'button')
@@ -424,14 +443,15 @@ const GoalCardNoDeps = Html.component({
           .disabled(!assistant || model.asking || model.pending)
           .on('click', GoalCardMessage.ClickedPropose())
           .children(askWords(model.asking, followed === null)),
-        AskNote(h, { assistant, leaves: LEAVES, without: WITHOUT })
+        AskNote(h, { assistant, leaves: LEAVES, without: WITHOUT }),
+        ErrorAt(h, model.error, 'ask'),
+        model.plans !== null && Plans(h, model.plans, model.pending || model.asking),
+        ErrorAt(h, model.error, 'plans')
       ),
-      model.plans !== null && Plans(h, model.plans, model.pending || model.asking),
-      ErrorLine(h, model.error),
       HandPlan(h, { props: { goal: goal.id, metrics } }),
       goal.tried.length > 0 && TriedMethods(h, goal.tried, today),
       GoalEdit(h, { props: { goal } }),
-      End(h, model.pending)
+      End(h, model.pending, model.error)
     )
   },
 })

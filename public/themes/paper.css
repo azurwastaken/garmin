@@ -2781,6 +2781,10 @@ button.tick:focus-visible {
   gap: 28px;
   margin: 20px 0;
 }
+/* In the ask, as wide as the card */
+.ask > .goal-plans {
+  justify-self: stretch;
+}
 .goal-plan {
   display: grid;
   align-content: start;
