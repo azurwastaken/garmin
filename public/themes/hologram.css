@@ -619,11 +619,11 @@ input:is([type='number'], [type='date'], [type='time'], [type='file'], [inputmod
   font-family: var(--mono);
   font-size: 14px;
 }
-/* One height in a form, whatever the browser puts in a day, a clock or a file */
-form.stack :is(input:not([type='checkbox'], [type='radio']), select) {
+/* One height in a form, whatever the browser puts in a day, a clock, a file or a choice */
+form.stack input:not([type='checkbox'], [type='radio']) {
   min-height: 44px;
 }
-input:is([type='date'], [type='time'], [type='file']) {
+:is(input:is([type='date'], [type='time'], [type='file']), select) {
   height: 44px;
 }
 input[type='file'] {
