@@ -58,6 +58,8 @@ const TRAVEL = /^\s+(?:de\s+(?:route|marche|vol|train|voiture)|d'avion)(?![a-z])
 const PACE = /^\s*\/\s*km(?![a-z])/u
 const SINCE = /(?<![a-z])depuis\s+$/u
 // What says a figure under 5 h is a clock, said before it: « réveil 4h30 demain matin »
+// ... save how long before or after something: « décollage 6h40, être à l'aéroport 2h avant »
+const RELATIVE_TO = /^\s+(?:avant|apres)(?![a-z])/u
 const EARLY = /(?<![a-z])(?:reveil|lever|depart|decollage|partir|taxi|navette)(?![a-z])/u
 
 // What a clock follows: « à », « vers » or « avant » (at), « après » (after), or none
@@ -117,7 +119,10 @@ const isHowLong = (hour: number, minute: string | undefined, before: string, res
   if (ANCHORED.test(before)) {
     return false
   }
-  return (minute === undefined && OF_A_WORD.test(rest)) || (hour < 5 && !EARLY.test(before))
+  return (
+    (minute === undefined && OF_A_WORD.test(rest)) ||
+    (hour < 5 && (!EARLY.test(before) || RELATIVE_TO.test(rest)))
+  )
 }
 
 // The minutes of a clock in figures, later after « soir » or before « de l'après-midi »

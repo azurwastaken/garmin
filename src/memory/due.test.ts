@@ -498,6 +498,14 @@ describe('dueIn', () => {
     ['réunion à 3h', '2027-03-28T03:30+02:00', '2027-03-29T03:00'],
     ['réunion à 4h', '2027-03-28T03:30+02:00', '2027-03-28T04:00'],
     ['demain', '2027-10-31T02:30+01:00', '2027-10-31'],
+    // How long before or after something is no clock, even after « décollage »; a dash joins a
+    // date after « le »
+    [
+      "décollage 6h40 lundi, être à l'aéroport 2h avant",
+      '2026-12-24T10:00+01:00',
+      '2026-12-28T06:40',
+    ],
+    ['rdv le 5-01 à 9h', '2026-12-24T10:00+01:00', '2027-01-05T09:00'],
     // « ta » is the measure only before a figure: « appeler ta mère le 12/01 » is a date
     ['appeler ta mère le 12/01', '2026-12-24T10:00+01:00', '2027-01-12'],
     // In the night, before 04:00 on the wall clock, « demain » is of the evening before

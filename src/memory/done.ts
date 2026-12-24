@@ -30,8 +30,9 @@ export const foldedOf = (written: string) =>
     )
   )
 
-// Neither after « pas », « pas encore », « jamais » nor « non »: « pas encore payé »
-const SAID = String.raw`(?<!\p{L})(?<!(?<!\p{L})(?:pas(?:\s+encore)?|jamais|non)\s+)`
+// Neither after « pas », « pas encore », « jamais » nor « non »: « pas encore payé ». A letter is
+// looked for first: the lookbehinds, which read back over a blank, run at a word's start only
+const SAID = String.raw`(?=\p{L})(?<!\p{L})(?<!(?<!\p{L})(?:pas(?:\s+encore)?|jamais|non)\s+)`
 // « prise », « vue » and « reçu » are nouns after an article or before « de »: « prise de sang »,
 // « envoyer le reçu », « contrôle de la vue »
 const NOT_AFTER_AN_ARTICLE = String.raw`(?<!(?<!\p{L})(?:le|la|les|un|une|des|du|mon|ma|mes|ton|ta|tes|son|sa|ses|notre|votre|leurs?|ce|cet|cette|ces)\s+|(?<!\p{L})l['’])`
@@ -72,9 +73,9 @@ const CLAUSE =
 export const doneIn = (written: string, folded: string) => {
   const breaks = Arr.map(all(CLAUSE, folded), ({ index = 0 }) => index)
   const clauseOf = (place: number) => Arr.length(Arr.filter(breaks, (at) => at <= place))
-  return (place: number, lone: boolean) =>
-    Arr.some(
-      all(lone ? DONE_OF_A_CLOCK : DONE_OF_A_DAY, written),
-      ({ index = 0 }) => clauseOf(index) === clauseOf(place)
-    )
+  const clausesOf = (pattern: RegExp) =>
+    Arr.map(all(pattern, written), ({ index = 0 }) => clauseOf(index))
+  const ofADay = clausesOf(DONE_OF_A_DAY)
+  const ofAClock = clausesOf(DONE_OF_A_CLOCK)
+  return (place: number, lone: boolean) => Arr.contains(lone ? ofAClock : ofADay, clauseOf(place))
 }

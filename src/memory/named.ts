@@ -380,11 +380,12 @@ const withMonth: Reader = (text, said) =>
   })
 
 // 12/01 (two figures on each side: « 1/2 comprimé » is none); one figure, or a dot, after « le »,
-// right after a weekday or right before a clock (« le 3/2 », « mardi 5/1 », « 5/1 14h »). After a
-// weekday such a date is its date only when it falls on that weekday; never before a unit
-// (« footing samedi 7.5 km »). The common fractions are dates after « le » only (« prendre 1/2 à
-// 20h »), and a line that notes a blood pressure holds none (« tension 13/8 »)
-const IN_FIGURES = /(?<![\d/.:,-]|\dh)(\d{1,2})([/.])(\d{1,2})(?!\d)(?![/.:-]\d)/gu
+// right after a weekday or right before a clock (« le 3/2 », « mardi 5/1 », « 5/1 14h »), a dash
+// after « le » only (« le 5-01 »). After a weekday such a date is its date only when it falls on
+// that weekday; never before a unit (« footing samedi 7.5 km »). The common fractions are dates
+// after « le » only (« prendre 1/2 à 20h »), and a line that notes a blood pressure holds none
+// (« tension 13/8 »)
+const IN_FIGURES = /(?<![\d/.:,-]|\dh)(\d{1,2})([/.-])(\d{1,2})(?!\d)(?![/.:-]\d)/gu
 const AFTER_LE = /(?<![a-z])le\s+$/u
 const AFTER_WEEKDAY = new RegExp(`(?<![a-z])(${FULL}|${Arr.join(SHORT, '|')})\\.?\\s+$`, 'u')
 const FRACTIONS = ['1/2', '1/3', '2/3', '1/4', '3/4', '7/7']
@@ -409,7 +410,8 @@ const inFigures: Reader = (text, said) =>
         const twoFigures = mark === '/' && written.length === 2 && monthWritten.length === 2
         const fraction = Arr.contains(FRACTIONS, whole)
         const placed = afterLe || weekday !== null || beforeAClock(rest)
-        if ((fraction && !afterLe) || (!placed && !twoFigures)) {
+        // A dash joins a date after « le » only: « rdv le 5-01 à 9h »
+        if ((fraction && !afterLe) || (!placed && !twoFigures) || (mark === '-' && !afterLe)) {
           return Result.failVoid
         }
         if (!twoFigures && BEFORE_A_UNIT.test(rest)) {
