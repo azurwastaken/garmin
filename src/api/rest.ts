@@ -11,6 +11,7 @@ import {
 } from 'effect'
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http'
 
+import { jsonSchemaOf } from '../json-schema.ts'
 import { publicOrigin } from '../server/request.ts'
 import { Settings } from '../settings.ts'
 
@@ -30,10 +31,7 @@ const schemaOf = (tool: AnyTool): JsonSchema => {
   if (tool.input === undefined) {
     return { type: 'object', properties: {} }
   }
-  const document = Schema.toJsonSchemaDocument(tool.input)
-  return Rec.keys(document.definitions).length === 0
-    ? document.schema
-    : { ...document.schema, $defs: document.definitions }
+  return jsonSchemaOf(tool.input)
 }
 
 const isSchema = (value: unknown): value is JsonSchema => Predicate.isObject(value)

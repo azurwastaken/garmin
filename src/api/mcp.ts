@@ -1,6 +1,7 @@
-import { Cause, Effect, Exit, Layer, Schema, Record as Rec, Array as Arr } from 'effect'
+import { Cause, Effect, Exit, Layer, Schema, Array as Arr } from 'effect'
 import { McpProtocol, McpSchema, McpServer } from 'effect/ai'
 
+import { jsonSchemaOf } from '../json-schema.ts'
 import { Settings } from '../settings.ts'
 
 import { refusalOf, toolWithin } from './tool.ts'
@@ -18,10 +19,7 @@ const inputSchema = (tool: AnyTool) => {
   if (tool.input === undefined) {
     return { type: 'object', properties: {} }
   }
-  const document = Schema.toJsonSchemaDocument(tool.input)
-  return Rec.keys(document.definitions).length === 0
-    ? document.schema
-    : { ...document.schema, $defs: document.definitions }
+  return jsonSchemaOf(tool.input)
 }
 
 const describe = (tool: AnyTool) =>

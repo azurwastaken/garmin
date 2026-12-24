@@ -1,6 +1,7 @@
 import { Layer } from 'effect'
 
 import { Anatomy } from './anatomy/anatomy.ts'
+import { Assistant } from './assistant/assistant.ts'
 import { Auth } from './auth.ts'
 import { Caffeine } from './caffeine/caffeine.ts'
 import { GarminApi } from './garmin/api.ts'
@@ -77,7 +78,8 @@ export const Yazio = YazioSync.layer.pipe(
 // journal, the caffeine tracker, the meal log, the races (their files, the elevation tiles, and the
 // map areas downloaded from IGN), the nutrition plan and the weight trend, the strength programme,
 // its sessions and logbook, the status periods, the anatomy model of the body map, the password and the MCP's OAuth
-// server. A layer is built once however many parts use it: Storage is one SQLite connection, the
+// server, and Claude, asked through Claude Code on the owner's subscription (off without its
+// token). A layer is built once however many parts use it: Storage is one SQLite connection, the
 // only writer.
 export const Services = Layer.mergeAll(
   Reader.layer,
@@ -88,6 +90,7 @@ export const Services = Layer.mergeAll(
   Races.layer.pipe(Layer.provideMerge(Areas.layer), Layer.provideMerge(Terrain.layer)),
   Auth.layer,
   OAuth.layer,
+  Assistant.layer,
   // The theme and the optional features
   Settings.layer,
   // The exercises' animations, fetched from Garmin's catalog once and kept in data/demos
