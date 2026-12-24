@@ -125,6 +125,15 @@
     linear-gradient(var(--axis) 0 0) 0 100% / 1px 12px no-repeat,
     linear-gradient(var(--axis) 0 0) 100% 100% / 12px 1px no-repeat,
     linear-gradient(var(--axis) 0 0) 100% 100% / 1px 12px no-repeat;
+  /* More behind an edge: a dotted line at each side that hides some. The covers, as thin as it, scroll
+     with the content, the lines stay */
+  --more:
+    linear-gradient(var(--page) 0 0) left center / 1px 100% no-repeat local,
+    linear-gradient(var(--page) 0 0) right center / 1px 100% no-repeat local,
+    repeating-linear-gradient(var(--axis) 0 2px, transparent 2px 6px) left center / 1px 100%
+      no-repeat scroll,
+    repeating-linear-gradient(var(--axis) 0 2px, transparent 2px 6px) right center / 1px 100%
+      no-repeat scroll;
   /* A ruler along a bottom edge: a tick every 10px, a longer one every 100px */
   --ruler:
     repeating-linear-gradient(90deg, var(--ink-2) 0 1px, transparent 1px 100px) 0 100% / 100% 9px
@@ -489,6 +498,7 @@ main > .note + .grid {
 .tile .delta {
   font-size: 13px;
   color: var(--muted);
+  text-wrap: balance;
 }
 .tile > p {
   margin: 8px 0 0;
@@ -578,6 +588,11 @@ form.stack {
   gap: 14px;
   max-width: 360px;
 }
+/* Alone in its card, or in a column of cards, a form is as wide as the bracket over it */
+.card > form.stack:only-child,
+.cols-2 form.stack {
+  max-width: none;
+}
 @media (min-width: 721px) {
   form.stack > :is(button.primary, button.secondary) {
     justify-self: start;
@@ -604,8 +619,15 @@ input:is([type='number'], [type='date'], [type='time'], [type='file'], [inputmod
   font-family: var(--mono);
   font-size: 14px;
 }
+/* One height in a form, whatever the browser puts in a day, a clock or a file */
+form.stack :is(input:not([type='checkbox'], [type='radio']), select) {
+  min-height: 44px;
+}
+input:is([type='date'], [type='time'], [type='file']) {
+  height: 44px;
+}
 input[type='file'] {
-  padding: 8px;
+  padding: 5px 8px;
 }
 ::file-selector-button {
   font: 700 13px / 1.2 var(--sans);
@@ -777,6 +799,10 @@ details.card {
   margin-bottom: 10px;
 }
 /* A code only the watch or Garmin needs (an exercise's catalog key), behind a "?" */
+/* The mark stays beside the word it explains */
+td:has(> abbr.code-hint) {
+  white-space: nowrap;
+}
 abbr.code-hint {
   display: inline-grid;
   place-items: center;
@@ -985,7 +1011,7 @@ li::marker {
   height: 8px;
   opacity: 0.2;
 }
-.table-wrap + .table-wrap {
+:is(.table-wrap, .chart) + .table-wrap {
   margin-top: 28px;
 }
 details.table-view {
@@ -1035,6 +1061,12 @@ details.table-view summary {
   row-gap: 6px;
   width: fit-content;
   max-width: 100%;
+}
+/* On several rows, each as wide as the first: their rulers end together */
+.periods.wrap a {
+  flex: 1 1 auto;
+  justify-content: center;
+  text-align: center;
 }
 .periods a {
   padding: 12px 14px 5px;
@@ -1100,6 +1132,9 @@ details.table-view summary {
   font-weight: 700;
   line-height: 1.05;
   margin-bottom: 3px;
+}
+.facts .value small {
+  white-space: nowrap;
 }
 .stack-charts h3 {
   font-size: 14px;
@@ -1583,6 +1618,10 @@ details.table-view summary {
 .renfo-warn {
   color: var(--warning-ink);
 }
+/* A reason that goes on in amber keeps its size */
+.renfo-slots li > span.renfo-warn {
+  font-size: 14px;
+}
 p.renfo-warn {
   font-size: 14px;
   margin: 4px 0 0;
@@ -1601,6 +1640,10 @@ p.renfo-warn {
 .renfo-legend {
   font-size: 13px;
   color: var(--ink-2);
+}
+/* A key and its label, never apart */
+.renfo-legend > span {
+  display: inline-block;
 }
 .renfo-swatch {
   display: inline-block;
@@ -2748,6 +2791,10 @@ button.tick:focus-visible {
 .food-draft {
   margin-bottom: 16px;
 }
+/* Under a long name, the weight starts where the name does */
+.food-draft > li > .line-side {
+  margin-left: 0;
+}
 .food-draft-end {
   display: flex;
   /* As wide as the list it ends */
@@ -3200,15 +3247,7 @@ main:has(.memory-search) :is(.memory-box, .card:has(.things)) {
   .table-wrap,
   details.table-view {
     overflow-x: auto;
-    background:
-      linear-gradient(to right, var(--page) 40%, transparent) left center / 28px 100% no-repeat
-        local,
-      linear-gradient(to left, var(--page) 40%, transparent) right center / 28px 100% no-repeat
-        local,
-      repeating-linear-gradient(var(--axis) 0 2px, transparent 2px 6px) left center / 1px 100%
-        no-repeat scroll,
-      repeating-linear-gradient(var(--axis) 0 2px, transparent 2px 6px) right center / 1px 100%
-        no-repeat scroll;
+    background: var(--more);
   }
   code,
   .body-credits {
@@ -3253,6 +3292,18 @@ main:has(.memory-search) :is(.memory-box, .card:has(.things)) {
   .legend {
     flex-wrap: wrap;
   }
+  /* Never wider than the chart it speaks of */
+  .tooltip {
+    width: max-content;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .tooltip .r {
+    align-items: baseline;
+  }
+  .tooltip .r b {
+    white-space: nowrap;
+  }
   .hud-facts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3268,7 +3319,7 @@ main:has(.memory-search) :is(.memory-box, .card:has(.things)) {
     white-space: nowrap;
   }
   .hud-table td.num:first-child + td {
-    min-width: 9.5em;
+    min-width: 7em;
   }
   /* A date or time field's own width never pushes past its column */
   :is(input, select, textarea) {
@@ -3344,7 +3395,7 @@ main:has(.memory-search) :is(.memory-box, .card:has(.things)) {
      table's row): a 44px tall hit area, the text where it was (the padding cancelled by the
      margin) */
   .sub a,
-  .note > a:only-child,
+  .note:not(.ask-sent) > a:only-child,
   .card > a:not(.cta, .race-ahead),
   .home-plan > a,
   .cafe-line-row a,
@@ -3523,8 +3574,13 @@ main:has(.memory-search) :is(.memory-box, .card:has(.things)) {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
+    background: var(--more);
   }
   .tab-pages a {
     flex: none;
+  }
+  /* « Survoler le parcours » on its own row, the two turns side by side under it */
+  .race-map-bar > .hud-button:first-child {
+    flex: 1 0 100%;
   }
 }
