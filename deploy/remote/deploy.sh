@@ -97,7 +97,11 @@ fetch_claude() {
 }
 
 chmod 755 backup.sh
-chmod 600 .env
+# The secrets owner-only: .env, and the files written by hand beside it when they are there (a
+# token of claude.env lasts a year, and this machine may serve other sites)
+for name in .env claude.env strava.env withings.env; do
+	if [[ "${name}" = .env || -f "${name}" ]]; then chmod 600 "${name}"; fi
+done
 # Without a password the app offers /setup to whoever comes first
 [[ -s session/password ]] || die "no session/password: run deploy/push-data.sh first"
 

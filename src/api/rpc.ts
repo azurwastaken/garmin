@@ -6,6 +6,7 @@ import { askClaude } from '../assistant/assistant.ts'
 import { Blood } from '../blood/blood.ts'
 import { reportQuestion } from '../blood/reading.ts'
 import { Caffeine } from '../caffeine/caffeine.ts'
+import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { foodQuestion, readHelpings } from '../food/reading.ts'
 import { GarminLogin } from '../garmin/login.ts'
@@ -26,7 +27,7 @@ import { YazioSession } from '../yazio/session.ts'
 import { loginYazio, YazioSync } from '../yazio/sync.ts'
 
 import { Refused, WebRpcs } from './rpcs.ts'
-import { refusalOf } from './tool.ts'
+import { BadRequest, refusalOf } from './tool.ts'
 import * as Views from './views.ts'
 
 // The web pages' calls, answered over the app's services: at /rpc for the browser (see layer),
@@ -38,6 +39,36 @@ const refusing = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, Ref
   Effect.catchCause(effect, (cause) =>
     Effect.flatMap(refusalOf(cause), (refusal) => Effect.fail(new Refused(refusal)))
   )
+
+// The optional parts whose writes and questions to Claude are checked here (their tools carry
+// `feature`, see tool.ts), named as the settings page names them
+const PARTS = {
+  nutrition: 'Nutrition',
+  blood: 'Prises de sang',
+  goals: 'Objectifs',
+  memory: 'Mémoire',
+} satisfies Partial<Record<Feature, string>>
+
+// A call of an optional part: refused while that part is off, as its pages and its tools are,
+// before anything is read, written or asked of Claude
+const inPart =
+  (feature: keyof typeof PARTS) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E | BadRequest, R | Settings> =>
+    Effect.flatMap(
+      Settings.use((settings) => settings.enabled(feature)),
+      (on): Effect.Effect<A, E | BadRequest, R> =>
+        on
+          ? effect
+          : Effect.fail(
+              new BadRequest({
+                message: `La partie ${PARTS[feature]} est éteinte. Rallume-la dans les Réglages.`,
+              })
+            )
+    )
+const inNutrition = inPart('nutrition')
+const inBlood = inPart('blood')
+const inGoals = inPart('goals')
+const inMemory = inPart('memory')
 
 // The site as the caller names it: the request's Host, which the server's own render passes on
 const siteOf = (options: { readonly headers: Headers.Headers }) => originOf(options.headers.host)
@@ -80,9 +111,10 @@ export const Handlers = WebRpcs.toLayer({
 
   Nutrition: ({ span }) => refusing(Views.nutrition(span)),
   FoodDay: ({ day }) => refusing(Views.foodDay(day)),
-  ReadFood: (asked) => refusing(Effect.map(askClaude(foodQuestion(asked)), readHelpings)),
-  LogFood: (input) => refusing(Diary.use((diary) => diary.log(input))),
-  DeleteFood: (key) => refusing(Diary.use((diary) => diary.remove(key))),
+  ReadFood: (asked) =>
+    refusing(inNutrition(Effect.map(askClaude(foodQuestion(asked)), readHelpings))),
+  LogFood: (input) => refusing(inNutrition(Diary.use((diary) => diary.log(input)))),
+  DeleteFood: (key) => refusing(inNutrition(Diary.use((diary) => diary.remove(key)))),
 
   Strength: ({ variant }) => refusing(Views.strength(variant)),
   StrengthRun: ({ source, id, variant, light }) =>
@@ -110,14 +142,15 @@ export const Handlers = WebRpcs.toLayer({
   BuildArea: ({ target }) => refusing(Views.buildArea(target)),
 
   Goals: () => refusing(Views.goals),
-  CreateGoal: (input) => refusing(Goals.use((goals) => goals.create(input))),
-  EditGoal: ({ id, ...edit }) => refusing(Goals.use((goals) => goals.edit(id, edit))),
-  SetGoalState: ({ id, to }) => refusing(Goals.use((goals) => goals.setState(id, to))),
-  StartMethod: ({ id, plan }) => refusing(Goals.use((goals) => goals.start(id, plan))),
-  AdaptAction: ({ id, action, to }) => refusing(Goals.use((goals) => goals.adapt(id, action, to))),
-  TickAction: ({ id, ...tick }) => refusing(Goals.use((goals) => goals.tick(id, tick))),
-  NoteValue: ({ id, ...noted }) => refusing(Goals.use((goals) => goals.note(id, noted))),
-  ProposePlans: ({ id }) => refusing(Goals.use((goals) => goals.propose(id))),
+  CreateGoal: (input) => refusing(inGoals(Goals.use((goals) => goals.create(input)))),
+  EditGoal: ({ id, ...edit }) => refusing(inGoals(Goals.use((goals) => goals.edit(id, edit)))),
+  SetGoalState: ({ id, to }) => refusing(inGoals(Goals.use((goals) => goals.setState(id, to)))),
+  StartMethod: ({ id, plan }) => refusing(inGoals(Goals.use((goals) => goals.start(id, plan)))),
+  AdaptAction: ({ id, action, to }) =>
+    refusing(inGoals(Goals.use((goals) => goals.adapt(id, action, to)))),
+  TickAction: ({ id, ...tick }) => refusing(inGoals(Goals.use((goals) => goals.tick(id, tick)))),
+  NoteValue: ({ id, ...noted }) => refusing(inGoals(Goals.use((goals) => goals.note(id, noted)))),
+  ProposePlans: ({ id }) => refusing(inGoals(Goals.use((goals) => goals.propose(id)))),
 
   Projections: () => refusing(Views.projections),
   Analyses: ({ days }) => refusing(Views.analyses(days)),
@@ -130,15 +163,16 @@ export const Handlers = WebRpcs.toLayer({
   LogNote: (note) => refusing(Journal.use((journal) => journal.log(note))),
 
   Blood: ({ day }) => refusing(Views.blood(day)),
-  ReadBlood: ({ files }) => refusing(askClaude(reportQuestion(files))),
-  SaveBlood: (input) => refusing(Blood.use((blood) => blood.save(input))),
-  ExplainBlood: ({ day }) => refusing(Blood.use((blood) => blood.explain(day))),
-  DeleteBlood: ({ day }) => refusing(Blood.use((blood) => blood.remove(day))),
+  ReadBlood: ({ files }) => refusing(inBlood(askClaude(reportQuestion(files)))),
+  SaveBlood: (input) => refusing(inBlood(Blood.use((blood) => blood.save(input)))),
+  ExplainBlood: ({ day }) => refusing(inBlood(Blood.use((blood) => blood.explain(day)))),
+  DeleteBlood: ({ day }) => refusing(inBlood(Blood.use((blood) => blood.remove(day)))),
 
   Memory: () => refusing(Views.memory),
-  Remember: ({ text }) => refusing(Memory.use((memory) => memory.remember(text))),
-  ChangeThing: ({ id, ...edit }) => refusing(Memory.use((memory) => memory.change(id, edit))),
-  ForgetThings: ({ ids }) => refusing(Memory.use((memory) => memory.forget(ids))),
+  Remember: ({ text }) => refusing(inMemory(Memory.use((memory) => memory.remember(text)))),
+  ChangeThing: ({ id, ...edit }) =>
+    refusing(inMemory(Memory.use((memory) => memory.change(id, edit)))),
+  ForgetThings: ({ ids }) => refusing(inMemory(Memory.use((memory) => memory.forget(ids)))),
 
   Access: (_, options) => refusing(Views.access(siteOf(options))),
   RevokeAccess: ({ id }) => refusing(OAuth.use((oauth) => oauth.revokeGrant(id))),

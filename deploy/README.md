@@ -196,7 +196,9 @@ recreates a container whose settings changed, but a Caddyfile edit alone needs
 
 With `claude.env` there, it also fetches Claude Code into `/opt/health/claude` (326 MB, once a
 version, checked against the digest npm publishes): Anthropic keeps every right on it, so the image
-does not carry it. If that fails, the app starts without it and its pages say so.
+does not carry it. If that fails, the app starts without it and its pages say so. It sets `.env`,
+and `claude.env`, `strava.env` and `withings.env` when they are there, to 0600: one written by hand
+on the VPS otherwise keeps the umask's 0644, readable by any local account.
 
 It backs up first (the migrations run at boot, so this backup is the way back across a schema
 change), pulls, starts, and waits up to 3 minutes for the healthcheck. If the new image isn't
