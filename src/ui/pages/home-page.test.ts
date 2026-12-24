@@ -954,10 +954,22 @@ describe('HomePage', () => {
         .toHaveAttribute('aria-pressed', 'true')
       yield* play
         .expect(text('après m’être brossé les dents'))
-        .toHaveText('après m’être brossé les dents. 6 sur 7 cette semaine')
-      // Read from the watch: no button
+        .toHaveText('après m’être brossé les dents. 6 sur 7 en 7 jours')
+      // Read from the watch: no button, and at its right what the watch says today, as on its card
       yield* play.expect(text('Couché avant 23:30')).toExist()
       yield* play.expect(HtmlLocator.role('button', { name: /Couché avant/u })).toBeAbsent()
+      yield* play
+        .expect(
+          Locator.inside(
+            Locator.className('goals-home'),
+            Locator.inside(Locator.className('line-side'), Locator.className('good'))
+          )
+        )
+        .toHaveText('23:12')
+      // Ticked by hand: the rate under it is enough
+      yield* play
+        .expect(Locator.inside(Locator.className('goals-home'), Locator.className('line-side')))
+        .toHaveCount(1)
       yield* play
         .expect(Locator.inside(Locator.className('goals-home'), Locator.className('wait')))
         .toHaveText('Une méthode est à adapter. voir →')

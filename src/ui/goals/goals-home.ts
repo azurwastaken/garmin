@@ -12,11 +12,12 @@ import { AppRoute } from '../routes.ts'
 import { failureOf } from '../rpc.ts'
 
 import { REFETCH_BUDGET, TickAction } from './commands.ts'
+import { Side } from './goal-card.ts'
 import { rateWords } from './words.ts'
 
 // The home page's « Tes actions du jour », while the goals part is on: each open goal's actions,
-// one tap to tick today's (those read from the data have no button), and one line when a method
-// is to adapt or to change.
+// one tap to tick today's (those read from the data have no button, and say what the data say
+// today), and one line when a method is to adapt or to change.
 
 const GoalsHomeMessage = UiSchema.TaggedEnum({
   ClickedTick: { goal: InstantSchema, action: InstantSchema, done: Schema.Boolean },
@@ -57,8 +58,10 @@ const Line = (h: H, { goal, row }: Row, pending: boolean) => {
       .class('line-main')
       .children(
         row.action.text,
-        h.small(rate === null ? row.action.cue : `${row.action.cue}. ${rate} cette semaine`)
-      )
+        h.small(rate === null ? row.action.cue : `${row.action.cue}. ${rate} en 7 jours`)
+      ),
+    // What the data say today, as on its card; the rate is said already under it
+    row.action.check !== null && row.now !== null && Side(h, row)
   )
 }
 

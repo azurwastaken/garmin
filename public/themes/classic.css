@@ -2708,6 +2708,9 @@ button.tick:focus-visible {
 .goals-home .line-main:first-child {
   padding-left: 52px;
 }
+.goals-home .line-side {
+  padding-top: 11px;
+}
 .goal-value {
   display: flex;
   flex-wrap: wrap;

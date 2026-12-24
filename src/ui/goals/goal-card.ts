@@ -129,7 +129,7 @@ const VerdictLines = (h: H, verdict: Verdict) => {
 }
 
 // What the data say today, when they say something; else the days kept of the days due
-const Side = (h: H, row: ActionAdherence) => {
+export const Side = <M>(h: Html.H<M>, row: ActionAdherence) => {
   const { check } = row.action
   if (check !== null && row.now !== null) {
     return h.div
