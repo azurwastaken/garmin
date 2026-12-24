@@ -12,6 +12,7 @@ import { CafeCard } from '../caffeine/cafe-card.ts'
 import { LineChart } from '../charts/line-chart.ts'
 import { shortDay } from '../charts/shared.ts'
 import { StackedColumns } from '../charts/stacked-columns.ts'
+import { GoalsHome } from '../goals/goals-home.ts'
 import { EnergyLine, PlanCard } from '../home/plan.ts'
 import { Delta, Tile } from '../home/tile.ts'
 import { VerdictCard } from '../home/verdict.ts'
@@ -27,7 +28,8 @@ import { AppRoute } from '../routes.ts'
 // the decision says; the energy; the caffeine in one line), the last session, this week against
 // the one before. The trends live on their own pages (Sommeil, Sorties, Séances), a line away;
 // the Garmin connection is a word in the header and a card only when it needs a hand. The target
-// races to come and the journal add theirs to either.
+// races to come and the journal add theirs to either; under the title, the goals part its actions of
+// the day.
 
 type Features = ReadonlyArray<Feature>
 
@@ -521,6 +523,7 @@ const Stats = <M>(h: Html.H<M>, view: DashboardView, features: Features, races: 
   return [
     h.h1('Stats'),
     h.p.class('sub').children(totalsOf(d.totals)),
+    features.includes('goals') && GoalsHome(h, {}),
     GarminCard(h, garmin),
     Empty(h, d.totals),
     ...Extras(h, d, features, races),
@@ -543,6 +546,7 @@ const Day = <M>(h: Html.H<M>, view: DashboardView, features: Features, races: Ra
       .class('sub home-sub')
       .children(healthy ? GarminLine(h, garmin) : 'Ta journée, ta forme, tes objectifs.'),
     !healthy && GarminLine(h, garmin),
+    features.includes('goals') && GoalsHome(h, {}),
     Empty(h, d.totals),
     TodayLead(h, view, features),
     LastSession(h, d.recent),
