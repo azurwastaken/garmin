@@ -146,6 +146,15 @@ const intervalOf = (value: number, qualifier: BloodMarker['qualifier']): Interva
   return { from: value, to: value, fromOpen: false, toOpen: false }
 }
 
+// The values a line can be in its marker's own unit; null in a unit its table does not know
+const convertedOf = (line: BloodMarker): Interval | null => {
+  if (line.marker === null) {
+    return null
+  }
+  const value = inUnit(line.marker, line.value, line.unit)
+  return value === null ? null : intervalOf(value, line.qualifier)
+}
+
 // Whether every value of the interval is under, over, at most or at least `x`
 const under = (values: Interval, x: number) => values.to < x || (values.to === x && values.toOpen)
 const over = (values: Interval, x: number) =>
@@ -184,7 +193,7 @@ const urgentAgainst = (values: Interval, low?: number, high?: number): Level['ur
 // units, whatever they are
 const urgentOf = (line: BloodMarker): Level['urgent'] => {
   const alert = line.marker === null ? null : MARKERS[line.marker].alert
-  if (line.marker === null || alert === null) {
+  if (alert === null) {
     return { kind: 'no' }
   }
   if (alert.timesUpper !== undefined) {
@@ -196,10 +205,10 @@ const urgentOf = (line: BloodMarker): Level['urgent'] => {
           withoutNoise(alert.timesUpper * line.high)
         )
   }
-  const value = inUnit(line.marker, line.value, line.unit)
-  return value === null
+  const values = convertedOf(line)
+  return values === null
     ? { kind: 'unchecked', why: 'unit' }
-    : urgentAgainst(intervalOf(value, line.qualifier), alert.low, alert.high)
+    : urgentAgainst(values, alert.low, alert.high)
 }
 
 export const levelOf = (line: BloodMarker): Level => ({
@@ -387,15 +396,6 @@ const SOURCES = {
 const ATHLETE_FERRITIN = 35
 const INFLAMED_FERRITIN = 70
 const INFLAMED_CRP = 5
-
-// The values a line can be in its marker's own unit; null in a unit its table does not know
-const convertedOf = (line: BloodMarker): Interval | null => {
-  if (line.marker === null) {
-    return null
-  }
-  const value = inUnit(line.marker, line.value, line.unit)
-  return value === null ? null : intervalOf(value, line.qualifier)
-}
 
 interface NoteInput {
   readonly line: BloodMarker
@@ -746,7 +746,7 @@ export const testView = (
       notes,
       place,
     }
-    const groupIndex = Arr.findFirstIndex(GROUPS, (known) => known === group)
+    const groupIndex = Arr.findFirstIndex(GROUPS, (name) => name === group)
     return {
       row,
       key: [

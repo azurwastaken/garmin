@@ -65,7 +65,7 @@ export const MARKER_KEYS = [
 ] as const
 export type MarkerKey = (typeof MARKER_KEYS)[number]
 
-export interface Variation {
+interface Variation {
   readonly cvi: number
   readonly cva: number
   readonly source: string
@@ -73,7 +73,7 @@ export interface Variation {
 
 // G158's limits, in the marker's own unit; a value that reaches one is over it (its note a: ≤ and
 // ≥). timesUpper: that many times the upper bound the lab printed
-export interface Alert {
+interface Alert {
   readonly low?: number
   readonly high?: number
   readonly timesUpper?: number

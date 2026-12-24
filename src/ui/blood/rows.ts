@@ -10,7 +10,7 @@ import { fmt, shortDate, withYear } from '../../format.ts'
 // why its urgency could not be checked. The words say what the rules found, never a disease.
 
 // A value as the lab printed it: « < 4 mg/L »
-export const printed = ({ qualifier, value, unit }: BloodMarker) =>
+const printed = ({ qualifier, value, unit }: BloodMarker) =>
   `${qualifier === null ? '' : `${qualifier}\u00A0`}${fmt(value, 3)}${unit === '' ? '' : `\u00A0${unit}`}`
 
 const boundsSaid = ({ low, high }: BloodMarker) => {

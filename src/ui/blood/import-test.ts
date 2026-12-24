@@ -136,12 +136,7 @@ const QUALIFIERS = [
 const markerOf = (value: string) =>
   Option.getOrNull(Arr.findFirst(MARKER_KEYS, (key) => key === value))
 
-const qualifierOf = (value: string) => {
-  if (value === '<' || value === '>') {
-    return value
-  }
-  return null
-}
+const qualifierOf = (value: string) => (value === '<' || value === '>' ? value : null)
 
 const TextField = (
   h: Html.H<Message>,
@@ -344,17 +339,15 @@ const ImportTestNoDeps = Html.component({
         if (Result.isFailure(read)) {
           return $.evolve({ saveError: read.failure })
         }
-        return read.success.length === 0
-          ? $.model
-          : $.evolve({ pending: true, saveError: null, saved: null }).run(
-              SaveBlood.make({ day: $.model.day, markers: read.success }).pipe(
-                Command.match({
-                  onSuccess: (test) => ImportMessage.Saved({ day: test.day }),
-                  onFailure: (error) => ImportMessage.FailedSave({ reason: failureOf(error) }),
-                }),
-                Command.afterRefetch(REFETCH_BUDGET)
-              )
-            )
+        return $.evolve({ pending: true, saveError: null, saved: null }).run(
+          SaveBlood.make({ day: $.model.day, markers: read.success }).pipe(
+            Command.match({
+              onSuccess: (test) => ImportMessage.Saved({ day: test.day }),
+              onFailure: (error) => ImportMessage.FailedSave({ reason: failureOf(error) }),
+            }),
+            Command.afterRefetch(REFETCH_BUDGET)
+          )
+        )
       },
       // Everything was held while it was sent: what is cleared is what was saved
       Saved: ({ day }) => $.evolve({ pending: false, saved: day, day: '', lines: [], unread: [] }),
@@ -362,7 +355,7 @@ const ImportTestNoDeps = Html.component({
     })
   },
   view: (h, model) =>
-    h.section.class('card blood-import').children(
+    h.section.class('card').children(
       h.h2('Ajouter un bilan'),
       h.div.class('ask').children(
         h.props.assistant &&
