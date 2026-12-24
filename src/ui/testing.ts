@@ -1,11 +1,23 @@
 import { Effect, Layer } from 'effect'
 
+import { WebRpcs } from '../api/rpcs.ts'
+import type { Refused } from '../api/rpcs.ts'
+
 import { Api } from './rpc.ts'
 
 type Calls = typeof Api.Service
 
+type Answer = (payload: unknown) => Effect.Effect<unknown, Refused>
+
+// A call's payload schema, read without its call's own type
+interface Payload {
+  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so every call's schema fits
+  make(payload: unknown): unknown
+}
+
 // The pages' client for a test: the calls it expects, each answered by a function of its payload;
-// any other call is a defect
+// any other call is a defect. Each payload is built by its call's own schema, as the real client
+// builds it: what the call refuses throws there, and no page test goes green past it
 export const apiOf = (calls: {
   readonly [Tag in keyof Calls]?: (
     payload: Parameters<Calls[Tag]>[0]
@@ -14,8 +26,14 @@ export const apiOf = (calls: {
   Layer.succeed(
     Api,
     new Proxy(calls, {
-      get: (target, tag): unknown =>
-        Reflect.get(target, tag) ??
-        (() => Effect.die(new Error(`The test answers no ${String(tag)} call`))),
+      get: (target, tag): unknown => {
+        const answer: Answer | undefined = Reflect.get(target, tag)
+        const payloadOf: Payload | undefined =
+          typeof tag === 'string' ? WebRpcs.requests.get(tag)?.payloadSchema : undefined
+        if (answer === undefined || payloadOf === undefined) {
+          return answer ?? (() => Effect.die(new Error(`The test answers no ${String(tag)} call`)))
+        }
+        return (payload: unknown) => answer(payloadOf.make(payload))
+      },
     }) as Calls
   )
