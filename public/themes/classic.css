@@ -2560,6 +2560,15 @@ button.tick:focus-visible {
 .blood-mark.out {
   background: var(--critical);
 }
+/* A source: a 44px tall target, its words where they were */
+.blood-list .note > a,
+.blood-alert > a {
+  display: inline-block;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 12px 0;
+  margin: -12px 0;
+}
 .blood-check input {
   width: 7em;
   text-align: right;
