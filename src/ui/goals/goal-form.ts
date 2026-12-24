@@ -76,7 +76,8 @@ const goalFields = <M>(
   ),
 ]
 
-const ErrorLine = <M>(h: Html.H<M>, error: string | null) =>
+// A write's failure, beside its control
+export const ErrorLine = <M>(h: Html.H<M>, error: string | null) =>
   error !== null && h.p.class('error').attr('role', 'alert').children(error)
 
 const NewGoalMessage = UiSchema.TaggedEnum({

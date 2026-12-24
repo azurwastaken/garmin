@@ -3,7 +3,7 @@ import { Array as Arr, Number as Num, Option, Order, pipe } from 'effect'
 import { addDays, daysBetween, earlierDay } from '../days.ts'
 
 import type { Facts } from './facts.ts'
-import { meets } from './goal.ts'
+import { byDay, meets } from './goal.ts'
 import type { Action, Goal, Measure, Method } from './goal.ts'
 
 // How well a method is followed, without I/O: the state of each day for each action (from the
@@ -179,8 +179,6 @@ export interface Progress {
   readonly share: number
   readonly moved: boolean | null
 }
-
-const byDay = Order.mapInput(Order.String, (value: { readonly day: string }) => value.day)
 
 // What is left to go from a value: nothing once the target is reached or passed
 const leftOf = (measure: Measure) => (value: number) =>

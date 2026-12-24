@@ -23,7 +23,7 @@ import {
   StartMethod,
   TickAction,
 } from './commands.ts'
-import { GoalEdit } from './goal-form.ts'
+import { ErrorLine, GoalEdit } from './goal-form.ts'
 import {
   percentWords,
   planActionWords,
@@ -68,9 +68,6 @@ const GoalCardMessage = UiSchema.TaggedEnum({
 
 type CardMessage = typeof GoalCardMessage.Type
 type H = Html.H<CardMessage>
-
-const ErrorLine = <M>(h: Html.H<M>, error: string | null) =>
-  error !== null && h.p.class('error').attr('role', 'alert').children(error)
 
 interface Failure {
   readonly at: Place

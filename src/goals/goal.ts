@@ -409,7 +409,8 @@ export const withTick = (
     })
   })
 
-const byDay = Order.mapInput(Order.String, (value: { readonly day: string }) => value.day)
+// Values by their day, the earliest first
+export const byDay = Order.mapInput(Order.String, (value: { readonly day: string }) => value.day)
 
 // The measure's value of a day, the one noted before replaced
 export const withValue = (

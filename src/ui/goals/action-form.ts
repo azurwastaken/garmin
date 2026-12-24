@@ -9,6 +9,7 @@ import type { Action, Metric, TypedAction } from '../../goals/goal.ts'
 import { failureOf } from '../rpc.ts'
 
 import { AdaptAction, REFETCH_BUDGET, StartMethod } from './commands.ts'
+import { ErrorLine } from './goal-form.ts'
 import { METRIC_WORDS } from './words.ts'
 
 // The fields of an action, as typed (its check included), and the two forms that use them: one
@@ -94,9 +95,6 @@ const actionFields = <M>(
       )
   )
 }
-
-const ErrorLine = <M>(h: Html.H<M>, error: string | null) =>
-  error !== null && h.p.class('error').attr('role', 'alert').children(error)
 
 const AdaptFormMessage = UiSchema.TaggedEnum({
   ToggledAdapt: { open: Schema.Boolean },
