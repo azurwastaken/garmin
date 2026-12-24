@@ -67,10 +67,10 @@ const measureOf = (progression: Progression) => {
   const { points } = progression
   type Point = (typeof points)[number]
   if (Arr.some(points, (point) => point.e1rm_kg !== null)) {
-    return { unit: 'kg (1RM estimé)', value: (point: Point) => point.e1rm_kg }
+    return { unit: 'kg, 1RM estimé', value: (point: Point) => point.e1rm_kg }
   }
   if (Arr.some(points, (point) => point.seconds > 0)) {
-    return { unit: 's tenues', value: (point: Point): number | null => point.seconds }
+    return { unit: 'secondes tenues', value: (point: Point): number | null => point.seconds }
   }
   return { unit: 'répétitions', value: (point: Point): number | null => point.reps }
 }
@@ -152,10 +152,12 @@ export const HistorySection = <M>(
         )
     )
   }
+  const weeksTitle = `Séances par semaine, objectif ${history.target}`
   return h.section(
     h.h2('Historique'),
     h.div.class('grid cols-2').children(
       h.div.class('card').children(
+        h.h2(weeksTitle),
         StackedColumns(h, {
           key: 'weeks',
           props: {
@@ -166,7 +168,7 @@ export const HistorySection = <M>(
             series: [{ key: 'sessions', label: 'Séances', color: 'var(--series-1)' }],
             unit: 'séances',
             digits: 0,
-            title: `Séances par semaine, objectif ${history.target}`,
+            title: weeksTitle,
           },
         })
       ),

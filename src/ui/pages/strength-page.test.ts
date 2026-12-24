@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Layer, Array as Arr, pipe, Option, Record as Rec } from 'effect'
+import { Effect, Layer, Array as Arr, pipe, Option, Record as Rec, String as Str } from 'effect'
 import { Component } from 'effect/ui'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -450,7 +450,14 @@ describe('StrengthPage', () => {
       const play = yield* pageOf({
         strength: (variant) => Effect.succeed(viewOf(variant, { history: HISTORY })),
       }).play
-      const chart = (name: string) => HtmlLocator.role('img', { name: new RegExp(`^${name}`, 'u') })
+      // Each chart in a card named by a heading of the same words, the chart's own name first
+      const chart = (title: string) =>
+        Locator.inside(
+          holding(Locator.className('card'), HtmlLocator.role('heading', { name: title })),
+          HtmlLocator.role('img', {
+            name: new RegExp(`^${Str.replaceAll(title, /[()]/gu, String.raw`\$&`)}`, 'u'),
+          })
+        )
       yield* play.expect(chart('Séances par semaine, objectif 2')).toExist()
       yield* play
         .expect(Locator.inside(card('Cette semaine'), Locator.text('1 faite sur 2')))
@@ -465,21 +472,9 @@ describe('StrengthPage', () => {
       yield* play
         .expect(Locator.inside(last, HtmlLocator.role('row', { name: /^Gainage/u })))
         .toHaveText('Gainage30 s')
-      // The estimated 1RM where there is a load, else the seconds held; each chart in a card named
-      // by a heading of the same words
-      const progression = (title: string, name: string) =>
-        Locator.inside(
-          holding(Locator.className('card'), HtmlLocator.role('heading', { name: title })),
-          chart(name)
-        )
-      yield* play
-        .expect(
-          progression('Fente bulgare (kg (1RM estimé))', 'Fente bulgare \\(kg \\(1RM estimé\\)\\)')
-        )
-        .toExist()
-      yield* play
-        .expect(progression('Gainage latéral (s tenues)', 'Gainage latéral \\(s tenues\\)'))
-        .toExist()
+      // The estimated 1RM where there is a load, else the seconds held
+      yield* play.expect(chart('Fente bulgare (kg, 1RM estimé)')).toExist()
+      yield* play.expect(chart('Gainage latéral (secondes tenues)')).toExist()
       yield* play.expect(Locator.className('renfo-empty')).toBeAbsent()
     })
   )
