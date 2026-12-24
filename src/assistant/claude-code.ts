@@ -1,7 +1,7 @@
 import { Array as Arr, Number as Num, Option, Result, Schema, String as Str, pipe } from 'effect'
 
 import { parisWall } from '../days.ts'
-import { longDay } from '../format.ts'
+import { longDay, withYear } from '../format.ts'
 import { jsonSchemaOf } from '../json-schema.ts'
 
 import type { Attachment } from './attachment.ts'
@@ -98,7 +98,7 @@ export const messageOf = (question: Pick<Question<unknown>, 'text' | 'files'>): 
 }
 
 // The lines this reads, each of its own type; the others (the session's start, a retry, a tool's
-// result) and what is no JSON (stderr) are skipped
+// result) and what is no JSON (a line cut short) are skipped
 const ResultLine = Schema.Struct({
   type: Schema.Literal('result'),
   subtype: Schema.String,
@@ -155,30 +155,29 @@ const SIGNED_OUT =
 const UNREADABLE = 'La réponse de Claude ne se lit pas. Réessaie.'
 export const NO_ANSWER = 'Claude n’a pas répondu. Réessaie dans un instant.'
 
-// When the limit ends, from the event that refused the question (else the last one that says)
-const limitEnd = (lines: ReadonlyArray<Line>) => {
-  const limits = Arr.filter(
-    lines,
-    (line): line is typeof LimitLine.Type =>
-      line.type === 'rate_limit_event' && line.rate_limit_info.resetsAt !== undefined
-  )
-  return pipe(
-    Arr.findLast(limits, (line) => line.rate_limit_info.status === 'rejected'),
-    Option.orElse(() => Arr.last(limits)),
+// When the limit ends, as the event that refused the question says it: an event that allowed
+// another one speaks of its own limit, never of this refusal
+const limitEnd = (lines: ReadonlyArray<Line>) =>
+  pipe(
+    Arr.findLast(
+      lines,
+      (line): line is typeof LimitLine.Type =>
+        line.type === 'rate_limit_event' && line.rate_limit_info.status === 'rejected'
+    ),
     Option.flatMap((line) => Option.fromUndefinedOr(line.rate_limit_info.resetsAt))
   )
-}
 
-// Its hour in Paris, with its day when it is not today's
+// Its hour in Paris, with its day when it is not today's, and its year when it is not this one
 const limitMessage = (end: Option.Option<number>, at: number) =>
   Option.match(end, {
     onNone: () => 'La limite de ton abonnement Claude est atteinte. Réessaie plus tard.',
     onSome: (seconds) => {
       const reset = parisWall(seconds * 1000)
+      const today = parisWall(at).day
       const when =
-        reset.day === parisWall(at).day
+        reset.day === today
           ? `après ${reset.clock}`
-          : `le ${longDay(reset.day)} après ${reset.clock}`
+          : `le ${withYear(longDay, reset.day, today)} après ${reset.clock}`
       return `La limite de ton abonnement Claude est atteinte. Réessaie ${when}.`
     },
   })

@@ -35,22 +35,6 @@ export interface Asking {
 
 const encoder = new TextEncoder()
 
-// What the program printed: stdout, then stderr after it, so that no line of one is cut by the other
-const outputOf = Effect.fnUntraced(function* (
-  spawner: ChildProcessSpawner.ChildProcessSpawner['Service'],
-  command: ChildProcess.Command
-) {
-  const handle = yield* spawner.spawn(command)
-  const [stdout, stderr] = yield* Effect.all(
-    [
-      Stream.mkString(Stream.decodeText(handle.stdout)),
-      Stream.mkString(Stream.decodeText(handle.stderr)),
-    ],
-    { concurrency: 2 }
-  )
-  return `${stdout}\n${stderr}`
-})
-
 export class Assistant extends Context.Service<Assistant, Option.Option<Asking>>()(
   'health/Assistant'
 ) {
@@ -75,8 +59,8 @@ export class Assistant extends Context.Service<Assistant, Option.Option<Asking>>
           Effect.scoped(
             Effect.gen(function* () {
               const home = yield* Effect.orDie(fs.makeTempDirectoryScoped({ prefix: 'claude-' }))
-              const output = yield* outputOf(
-                spawner,
+              // Its lines on stdout; stderr is drained, it holds none of them
+              const output = yield* spawner.string(
                 ChildProcess.make('claude', flagsOf(question), {
                   cwd: home,
                   env: {

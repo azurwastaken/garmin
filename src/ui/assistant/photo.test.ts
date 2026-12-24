@@ -9,8 +9,12 @@ import { attachmentOf, PhotoError, shrunk } from './photo.ts'
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xd9])
 
-// The photo the browser decodes, and the canvas's calls
-const fakeCanvas = (size: { readonly width: number; readonly height: number } | null) => {
+// The photo the browser decodes, and the canvas's calls; `fails` is the canvas's step that gives
+// nothing: its context, or the JPEG it encodes
+const fakeCanvas = (
+  size: { readonly width: number; readonly height: number } | null,
+  fails?: 'context' | 'jpeg'
+) => {
   const drawn: Array<ReadonlyArray<unknown>> = []
   const encoded: Array<ReadonlyArray<unknown>> = []
   const closed = vi.fn()
@@ -19,8 +23,10 @@ const fakeCanvas = (size: { readonly width: number; readonly height: number } | 
       ? Promise.reject(new Error('not an image'))
       : Promise.resolve({ ...size, close: closed })
   )
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-    () => ({ drawImage: (...args: ReadonlyArray<unknown>) => drawn.push(args) }) as never
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() =>
+    fails === 'context'
+      ? null
+      : ({ drawImage: (...args: ReadonlyArray<unknown>) => drawn.push(args) } as never)
   )
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
     this: HTMLCanvasElement,
@@ -28,7 +34,7 @@ const fakeCanvas = (size: { readonly width: number; readonly height: number } | 
     ...options
   ) {
     encoded.push([this.width, this.height, ...options])
-    callback(new Blob([JPEG], { type: 'image/jpeg' }))
+    callback(fails === 'jpeg' ? null : new Blob([JPEG], { type: 'image/jpeg' }))
   })
   return { drawn, encoded, closed }
 }
@@ -72,6 +78,20 @@ describe('a photo for Claude', () => {
         Exit.fail(new PhotoError({ message: 'Ce fichier ne se lit pas. Choisis-en un autre.' }))
       )
     })
+  )
+
+  test.effect.each(['context', 'jpeg'] as const)(
+    'says so when the canvas gives no %s, and lets the picture go',
+    (fails) =>
+      Effect.gen(function* () {
+        const canvas = fakeCanvas({ width: 4032, height: 3024 }, fails)
+        const exit = yield* Effect.exit(shrunk(photo, 1568))
+        assert.deepStrictEqual(
+          exit,
+          Exit.fail(new PhotoError({ message: 'Ce fichier ne se lit pas. Choisis-en un autre.' }))
+        )
+        assert.strictEqual(canvas.closed.mock.calls.length, 1)
+      })
   )
 })
 

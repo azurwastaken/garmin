@@ -4,6 +4,7 @@ import {
   Config,
   Context,
   Effect,
+  Exit,
   FileSystem,
   Layer,
   Order,
@@ -17,7 +18,7 @@ import { testLayer } from '../test/fixtures.ts'
 import { ChangeRefused, jsonFiles, Unreadable } from './json-files.ts'
 import type { Changed, JsonFiles } from './json-files.ts'
 
-const ListJson = Schema.Struct({ items: Schema.Array(Schema.String) })
+const ListJson = Schema.Struct({ items: Schema.Array(Schema.NonEmptyString) })
 type List = typeof ListJson.Type
 
 // The files of one part, and where they are, as a service would hold them
@@ -57,10 +58,23 @@ const write = (file: string, text: string) =>
     yield* fs.writeFileString(target, text)
   })
 
-const text = (file: string) =>
+// A folder where the file should be: the disk refuses to read it
+const FOLDER = 'a folder'
+
+const put = (file: string, content: string) =>
+  content === FOLDER
+    ? Effect.flatMap(onDisk(file), (target) =>
+        FileSystem.FileSystem.use((fs) => fs.makeDirectory(target, { recursive: true }))
+      )
+    : write(file, content)
+
+// What is on the disk at `file`: its text, or that it is a folder
+const found = (file: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
-    return yield* fs.readFileString(yield* onDisk(file))
+    const target = yield* onDisk(file)
+    const { type } = yield* fs.stat(target)
+    return type === 'Directory' ? FOLDER : yield* fs.readFileString(target)
   })
 
 layer(testLayer(Lists.layer))('jsonFiles', (test) => {
@@ -98,8 +112,9 @@ layer(testLayer(Lists.layer))('jsonFiles', (test) => {
         ['cut.json', '{"items": ["sky'],
         ['other.json', '{"items": [1, 2]}'],
         ['empty.json', ''],
+        ['folder.json', FOLDER],
       ] as const) {
-        yield* write(file, broken)
+        yield* put(file, broken)
         let asked = false
         const refused = yield* Effect.flip(
           list.update(file, (current) => {
@@ -112,9 +127,19 @@ layer(testLayer(Lists.layer))('jsonFiles', (test) => {
         })
         expect(refused, file).toStrictEqual(unreadable)
         expect(asked, file).toBe(false)
-        expect(yield* text(file), file).toBe(broken)
+        expect(yield* found(file), file).toBe(broken)
         expect(yield* Effect.flip(list.read(file)), file).toStrictEqual(unreadable)
       }
+    })
+  )
+
+  test.effect('dies on a next its own schema refuses, and leaves the file as it was', () =>
+    Effect.gen(function* () {
+      const list = yield* files
+      yield* list.update('checked.json', adding('skyr'))
+      const exit = yield* Effect.exit(list.update('checked.json', adding('')))
+      expect(Exit.hasDies(exit)).toBe(true)
+      expect(yield* list.read('checked.json')).toStrictEqual({ items: ['skyr'] })
     })
   )
 
