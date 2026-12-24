@@ -17,6 +17,7 @@ import {
   PLANS,
   READ,
   READING,
+  readOnce,
   SUGAR_FREE,
   TODAY,
   WALK,
@@ -478,6 +479,26 @@ describe('GoalsPage', () => {
       }).pipe(over(layer))
     }
   )
+
+  test.effect('keeps what was read and what is typed when the read again fails', () => {
+    const { layer, tracker } = page(
+      [READING],
+      {},
+      { Goals: readOnce(goalsTrackerOf([READING]).calls.Goals) }
+    )
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const wanted = Locator.inside(Locator.className('goal-new'), HtmlLocator.label('Je veux…'))
+      yield* play.type(wanted, 'Marcher chaque midi')
+      yield* play.click(day('Lire dix pages', 'jeudi 24 décembre'))
+      assert.deepStrictEqual(tracker.called, [
+        ['TickAction', { id: GOAL, action: READ, day: TODAY, done: true }],
+      ])
+      yield* play.expect(alert).toHaveText('Pas à jour : la dernière lecture a échoué.')
+      yield* play.expect(wanted).toHaveValue('Marcher chaque midi')
+      yield* play.expect(card('Lire tous les soirs')).toExist()
+    }).pipe(over(layer))
+  })
 
   test.effect('says so when the goals cannot be read', () =>
     Effect.gen(function* () {
