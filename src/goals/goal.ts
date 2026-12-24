@@ -49,7 +49,6 @@ const CHECKS = [
 export const checkOf = (metrics: ReadonlyArray<Metric>) =>
   Schema.Union(Arr.filter(CHECKS, (check) => metrics.includes(check.fields.metric.literal)))
 
-// oxlint-disable-next-line eslint/no-redeclare -- one name for the schema and its type
 const CheckJson = Schema.Union(CHECKS)
 export type Check = typeof CheckJson.Type
 export type Metric = Check['metric']
