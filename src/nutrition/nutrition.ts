@@ -34,7 +34,7 @@ import { dailyWeighIns, statusOf, trendOf, weightDays } from './trend.ts'
 import type { BodyRow, DailyWeighIns, Status, Trend, WeighIn, WeightDay } from './trend.ts'
 
 // The nutrition page's and the coach's answer: today's target from the day's type, what was eaten
-// (the Yazio diary) today and over the week, the weight trend against the plan, the phase, today's
+// (the app's own diary and Yazio's) today and over the week, the weight trend against the plan, the phase, today's
 // supplements, the peak weight and its levers, and a day of meal ideas for the target. The plan and
 // the supplements are their files in data/ (read on each request, never in SQLite); the weigh-ins,
 // the sessions, the steps, the nights and the food are SQLite's.
@@ -296,7 +296,7 @@ export class Nutrition extends Context.Service<
         const windows = leverWindows(earlierDay(today, now))
         const facts = yield* leverFactsOn(windows).pipe(Effect.provideService(Database, database))
         const food = yield* database.sql<FoodEntry>`
-          SELECT day, time, meal, name, amount, unit, kcal, carb_g, protein_g, fat_g FROM food
+          SELECT day, id, time, meal, name, amount, unit, kcal, carb_g, protein_g, fat_g FROM food
           WHERE day BETWEEN ${addDays(today, 1 - EATEN_DAYS)} AND ${today} ORDER BY time, id`
         return nutritionView({
           plan: current,

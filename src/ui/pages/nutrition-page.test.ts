@@ -71,6 +71,7 @@ const SUPPLEMENTS: ReadonlyArray<Supplement> = [
 ]
 
 const entry = (fields: Pick<FoodEntry, 'meal' | 'name'> & Partial<FoodEntry>): FoodEntry => ({
+  id: `e-${fields.name}`,
   day: TODAY,
   time: `${TODAY} 08:00:00`,
   amount: 100,

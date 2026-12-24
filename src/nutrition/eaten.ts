@@ -5,17 +5,23 @@ import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
 import type { FoodRow } from '../tables.ts'
 
-// What the user ate, from the food table (their Yazio diary, see yazio/diary.ts), without I/O: a
-// day's totals, by meal with its entries, and the days before it. An entry Yazio no longer knows
-// counts for nothing.
+// What the user ate, from the food table (the app's own diary and Yazio's, see food/food.ts and
+// yazio/diary.ts), without I/O: a day's totals, by meal with its entries, and the days before it.
+// A nutrient an entry does not give counts for nothing, and its total says so: it is at least what
+// it shows.
 
-export type FoodEntry = Omit<FoodRow, 'id'>
+export type FoodEntry = FoodRow
+
+const NUTRIENTS = ['kcal', 'carb_g', 'protein_g', 'fat_g'] as const
+type Nutrient = (typeof NUTRIENTS)[number]
 
 interface EatenTotals {
   readonly kcal: number
   readonly carb_g: number
   readonly protein_g: number
   readonly fat_g: number
+  // The totals one of the entries does not give (kcal: a product Yazio no longer knows)
+  readonly partial: ReadonlyArray<Nutrient>
 }
 
 interface EatenMeal extends EatenTotals {
@@ -39,13 +45,16 @@ export interface Eaten extends EatenDay {
 export const EATEN_DAYS = 7
 
 const totalsOf = (entries: ReadonlyArray<FoodEntry>): EatenTotals => {
-  const sum = (nutrient: keyof EatenTotals) =>
+  const sum = (nutrient: Nutrient) =>
     Math.round(Num.sumAll(Arr.map(entries, (entry) => entry[nutrient] ?? 0)))
   return {
     kcal: sum('kcal'),
     carb_g: sum('carb_g'),
     protein_g: sum('protein_g'),
     fat_g: sum('fat_g'),
+    partial: Arr.filter(NUTRIENTS, (nutrient) =>
+      Arr.some(entries, (entry) => entry[nutrient] === null)
+    ),
   }
 }
 
