@@ -128,10 +128,13 @@ const MeasureJson = Schema.Struct({
 }).check(Schema.makeFilter((measure) => measure.start !== measure.target || SAME_MEASURE))
 export type Measure = typeof MeasureJson.Type
 
-export const GoalStateJson = Schema.Union([
+const GoalStateJson = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('open') }),
   Schema.Struct({ kind: Schema.Literals(['reached', 'dropped']), on: StatusDay }),
 ])
+
+// What a goal's state is asked to become
+export const StateKindJson = Schema.Literals(['open', 'reached', 'dropped'])
 
 const GoalJson = Schema.Struct({
   id: InstantSchema,
