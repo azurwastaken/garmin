@@ -38,15 +38,16 @@ import type { SharedUniforms } from './hologram.ts'
 import {
   clickOf,
   hoverOf,
-  laidOver,
   lookKey,
   lookOf,
   PIN,
+  pinAt,
   pointOf,
   scanHeight,
   screenOf,
+  targetRadius,
 } from './look.ts'
-import type { Hit, HoloLook } from './look.ts'
+import type { Hit, HoloLook, PinOnScreen } from './look.ts'
 
 // The body map's scene in plain three.js, in the browser only: body-scene.ts's mount imports this
 // module on demand, so three.js stays out of the server and of the entry chunk. The model keeps
@@ -167,20 +168,26 @@ export const createScene = (
 ): Scene => {
   let props = initial
   let hovered: { readonly id: string; readonly point: BodyPoint } | null = null
-  let pressed: { readonly hits: ReadonlyArray<Hit>; readonly x: number; readonly y: number } = {
-    hits: [],
-    x: 0,
-    y: 0,
-  }
+  let pressed: {
+    readonly hits: ReadonlyArray<Hit>
+    readonly x: number
+    readonly y: number
+    readonly touch: boolean
+  } = { hits: [], x: 0, y: 0, touch: false }
   let frame = 0
   let disposed = false
 
   // The sheet's colours and drawing, once
   const palette = readPalette(getComputedStyle(document.documentElement))
   const hologram = palette.drawing === 'hologram'
-  const shared: SharedUniforms = { scan: { value: SCAN_PASSED }, perPixel: { value: 0 } }
+  const shared: SharedUniforms = {
+    scan: { value: SCAN_PASSED },
+    perPixel: { value: 0 },
+    ratio: { value: 1 },
+  }
   // The hologram's arrival once its model is in, until the scan has passed the top: when the scan
-  // started (its first frame) and the model's lowest and highest points
+  // started (after the frame that brought the model to the GPU) and the model's lowest and highest
+  // points
   let arrival: { start: number | null; readonly model: { bottom: number; top: number } } | null =
     null
 
@@ -226,8 +233,10 @@ export const createScene = (
     stage.add(floor)
   }
   const parts: Array<Mesh<BufferGeometry, ShaderMaterial>> = []
-  // The pins' dots, which a click can land on (not their halos)
+  // The pins' dots, which a click can land on (not their halos); in the hologram their targets,
+  // found on the screen
   let dots: Array<Mesh> = []
+  let targets: Array<{ readonly hit: Hit; readonly size: number }> = []
   let drawnPins = ''
 
   // One material per look, made when first needed, all disposed with the scene
@@ -238,9 +247,7 @@ export const createScene = (
     if (known !== undefined) {
       return known
     }
-    const made = hologram
-      ? sliceMaterial(look, laidOver(look, palette), shared)
-      : holoMaterial(look)
+    const made = hologram ? sliceMaterial(look, shared) : holoMaterial(look)
     materials.set(key, made)
     return made
   }
@@ -272,12 +279,8 @@ export const createScene = (
     frame = 0
     // The damping's next step: it asks for another frame while the camera still moves
     controls.update()
-    if (arrival !== null) {
-      // The clock, not the frame's time: the first frame after the model's load is late, its time
-      // from before the load's work
-      const now = performance.now()
-      arrival.start ??= now
-      const height = scanHeight(now - arrival.start, arrival.model)
+    if (arrival !== null && arrival.start !== null) {
+      const height = scanHeight(performance.now() - arrival.start, arrival.model)
       shared.scan.value = height ?? SCAN_PASSED
       if (height === null) {
         arrival = null
@@ -285,8 +288,11 @@ export const createScene = (
     }
     renderer.render(stage, camera)
     placeTip()
-    // The scan's next step, until it has passed
     if (arrival !== null) {
+      // The clock from the end of the first frame, which brings the model to the GPU (the scan
+      // held at the bottom), not from the frame's time: that frame is long
+      arrival.start ??= performance.now()
+      // The scan's next step, until it has passed
       invalidate()
     }
   }
@@ -313,6 +319,7 @@ export const createScene = (
     camera.aspect = width / height
     camera.updateProjectionMatrix()
     shared.perPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / height
+    shared.ratio.value = ratio
     // At once: a resized canvas is blank until drawn
     cancelAnimationFrame(frame)
     draw()
@@ -331,7 +338,7 @@ export const createScene = (
       part.material = materialOf(look)
       // The hologram draws a look laid over after the light that adds up
       if (hologram) {
-        part.renderOrder = laidOver(look, palette) ? 1 : 0
+        part.renderOrder = look.laidOver ? 1 : 0
       }
     }
   }
@@ -340,6 +347,7 @@ export const createScene = (
     release(pins)
     pins.clear()
     dots = []
+    targets = []
   }
 
   const drawPins = () => {
@@ -356,20 +364,25 @@ export const createScene = (
       }
       const color = palette.pain[painLevel(pin.body.pain)]
       const radius = pinRadius(pin.body.pain)
-      const geometry = new SphereGeometry(radius, 16, 12)
-      // Over the model, whatever is in front. In the hologram, only what a click lands on: a
-      // target the halo's size is drawn instead
-      const dot = new Mesh(
-        geometry,
-        new MeshBasicMaterial({ color, depthTest: false, visible: !hologram })
-      )
-      dot.name = `${PIN}${pin.time}`
-      const mark = hologram ? targetOf(color, 2 * 1.8 * radius, shared) : haloOf(geometry, color)
+      const name = `${PIN}${pin.time}`
+      const marks: Array<Mesh> = []
+      if (hologram) {
+        // A target the halo's size, which a pointer finds on the screen
+        const size = 2 * 1.8 * radius
+        marks.push(targetOf(color, size, shared))
+        targets.push({ hit: { name, point }, size })
+      } else {
+        const geometry = new SphereGeometry(radius, 16, 12)
+        // Over the model, whatever is in front
+        const dot = new Mesh(geometry, new MeshBasicMaterial({ color, depthTest: false }))
+        dot.name = name
+        marks.push(dot, haloOf(geometry, color))
+        dots.push(dot)
+      }
       const group = new Group()
       group.position.set(...point)
-      group.add(dot, mark)
+      group.add(...marks)
       pins.add(group)
-      dots.push(dot)
     }
     pins.updateMatrixWorld(true)
   }
@@ -381,11 +394,25 @@ export const createScene = (
   }
 
   // What the pointer's ray goes through, nearest first: of each shown structure its first hit (a
-  // hit on a peeled layer is no hit), and the pins
+  // hit on a peeled layer is no hit), and the pins; in the hologram the pin whose target holds the
+  // pointer, before all
   const raycaster = new Raycaster()
   raycaster.firstHitOnly = true
   const pointer = new Vector2()
-  const hitsAt = (event: MouseEvent): Array<Hit> => {
+  // In the hologram, the pins' targets as drawn on the screen, in CSS pixels
+  const targetsOnScreen = (): Array<PinOnScreen> => {
+    const view = { width: host.clientWidth, height: host.clientHeight }
+    return Arr.flatMap(targets, ({ hit, size }) => {
+      const point = new Vector3(...hit.point)
+      const depth = -point.clone().applyMatrix4(camera.matrixWorldInverse).z
+      if (depth <= 0) {
+        return []
+      }
+      const [x, y] = screenOf(point.project(camera), view)
+      return [{ hit, x, y, radius: targetRadius(size, depth * shared.perPixel.value) }]
+    })
+  }
+  const hitsAt = (event: MouseEvent, touch: boolean): Array<Hit> => {
     const bounds = host.getBoundingClientRect()
     if (bounds.width === 0 || bounds.height === 0) {
       return []
@@ -397,7 +424,7 @@ export const createScene = (
     camera.updateMatrixWorld()
     raycaster.setFromCamera(pointer, camera)
     const seen = new Set<string>()
-    return Arr.flatMap(
+    const hits = Arr.flatMap(
       raycaster.intersectObjects([...Arr.filter(parts, (part) => part.visible), ...dots], false),
       (hit) => {
         if (seen.has(hit.object.name)) {
@@ -407,6 +434,13 @@ export const createScene = (
         return [{ name: hit.object.name, point: pointOf(hit.point) }]
       }
     )
+    // A target answers on all it covers, ring and middle, before what the ray goes through
+    const pin = pinAt(
+      targetsOnScreen(),
+      { x: event.clientX - bounds.left, y: event.clientY - bounds.top },
+      touch
+    )
+    return pin === null ? hits : [pin, ...hits]
   }
 
   const hover = (next: typeof hovered) => {
@@ -419,7 +453,7 @@ export const createScene = (
     events.onHover(next)
   }
   const onPointerMove = (event: PointerEvent) => {
-    const next = hoverOf(hitsAt(event))
+    const next = hoverOf(hitsAt(event, event.pointerType === 'touch'))
     // The label stays where the structure was first touched
     if (next?.id !== hovered?.id) {
       hover(next)
@@ -427,11 +461,12 @@ export const createScene = (
   }
   const onPointerOut = () => hover(null)
   const onPointerDown = (event: PointerEvent) => {
-    pressed = { hits: hitsAt(event), x: event.clientX, y: event.clientY }
+    const touch = event.pointerType === 'touch'
+    pressed = { hits: hitsAt(event, touch), x: event.clientX, y: event.clientY, touch }
   }
   const onClick = (event: MouseEvent) => {
     const click = clickOf(
-      hitsAt(event),
+      hitsAt(event, pressed.touch),
       pressed.hits,
       Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y)
     )
@@ -487,6 +522,7 @@ export const createScene = (
     // The hologram's arrival, once, unless motion is to be reduced
     if (hologram && !reducedMotion.matches) {
       const box = new Box3().setFromObject(model)
+      shared.scan.value = box.min.y
       arrival = { start: null, model: { bottom: box.min.y, top: box.max.y } }
     }
     apply()

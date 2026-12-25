@@ -1,4 +1,4 @@
-import { Array as Arr, Number as Num, Option, Record as Rec, String as Str } from 'effect'
+import { Array as Arr, Number as Num, Option, Order, Record as Rec, String as Str } from 'effect'
 
 import { painLevel, structureOf } from '../../anatomy/catalog.ts'
 import type { BodyPoint, Catalog, ScenePalette, Tissue } from '../../anatomy/catalog.ts'
@@ -6,12 +6,15 @@ import type { BodyPoint, Catalog, ScenePalette, Tissue } from '../../anatomy/cat
 // What the body map's scene decides without three.js: each structure's look, what a pointer's
 // hits mean, where the label goes.
 
-// One material's look: its colour, its strength (how much it covers what is behind) and its fill
-// (how much the faces seen straight on are tinted, against the contour's full strength)
+// One material's look: its colour, its strength (how much it covers what is behind), its fill
+// (how much the faces seen straight on are tinted, against the contour's full strength) and, in the
+// hologram, whether it is laid over the model's light, which adds up: what hurts or is pointed at,
+// so its hue stays its own and reads at once
 export interface HoloLook {
   readonly color: string
   readonly opacity: number
   readonly fill: number
+  readonly laidOver: boolean
 }
 
 // How much each tissue shows when nothing is pinned on it: bones the brightest core
@@ -43,32 +46,34 @@ const own = <A>(record: Readonly<Record<string, A>> | undefined, id: string): A 
 export const lookOf = (id: string, state: LookState): HoloLook => {
   const { palette } = state
   if (id === state.selected || id === state.hovered) {
-    return { color: palette.highlight, opacity: 1, fill: 0.3 }
+    return { color: palette.highlight, opacity: 1, fill: 0.3, laidOver: true }
   }
   const pain = own(state.heat, id)
   if (pain !== undefined) {
-    return { color: palette.pain[painLevel(pain)], opacity: 0.9, fill: 0.35 }
+    return { color: palette.pain[painLevel(pain)], opacity: 0.9, fill: 0.35, laidOver: true }
   }
   const role = own(state.worked, id)
   if (role !== undefined) {
     // Many at once and stacked: a lighter fill than a single structure's
-    return { color: palette.worked[role], opacity: role === 'primary' ? 0.85 : 0.55, fill: 0.12 }
+    return {
+      color: palette.worked[role],
+      opacity: role === 'primary' ? 0.85 : 0.55,
+      fill: 0.12,
+      laidOver: false,
+    }
   }
   const kind = structureOf(state.catalog, id)?.kind
   return {
     color: palette.base,
     opacity: kind === undefined ? 0.4 : TISSUE_GLOW[kind],
     fill: 0.04,
+    laidOver: false,
   }
 }
 
 // One material per look
-export const lookKey = (look: HoloLook) => `${look.color}|${look.opacity}|${look.fill}`
-
-// In the hologram the model's light adds up, in the base's colour or in a session's; what hurts or
-// is pointed at is laid over it, so its hue stays its own and reads at once
-export const laidOver = (look: HoloLook, palette: Pick<ScenePalette, 'highlight' | 'pain'>) =>
-  look.color === palette.highlight || Rec.values(palette.pain).includes(look.color)
+export const lookKey = (look: HoloLook) =>
+  `${look.color}|${look.opacity}|${look.fill}|${look.laidOver ? 'over' : 'added'}`
 
 // The hologram's arrival: once, a line of light goes up the model, from its lowest point to its
 // highest, in this many milliseconds
@@ -83,7 +88,7 @@ export const scanHeight = (
   if (elapsed >= SCAN_MS) {
     return null
   }
-  const t = Num.clamp(elapsed / SCAN_MS, { minimum: 0, maximum: 1 })
+  const t = Num.max(elapsed / SCAN_MS, 0)
   return model.bottom + (model.top - model.bottom) * t * t * (3 - 2 * t)
 }
 
@@ -148,6 +153,42 @@ export const clickOf = (
   const [nearest] = hits
   return nearest !== undefined && moved <= 4 && hoverOf(pressed) !== null
     ? { tag: 'pick', id: nearest.name, point: nearest.point }
+    : null
+}
+
+// A pin's target, drawn at least this many CSS pixels across (hologram.ts), and what a finger
+// reaches around a pin's middle at least: a finger is wider than a mouse
+export const TARGET_ACROSS = 18
+export const TOUCH_REACH = 22
+
+// How far around its middle a pin's target is drawn, in CSS pixels: `size` its diameter in metres,
+// `perPixel` the metres a CSS pixel spans where it is
+export const targetRadius = (size: number, perPixel: number) =>
+  Num.max(size / perPixel, TARGET_ACROSS) / 2
+
+// A pin on the screen: its hit, where its middle is and how far around it its target is drawn, in
+// CSS pixels
+export interface PinOnScreen {
+  readonly hit: Hit
+  readonly x: number
+  readonly y: number
+  readonly radius: number
+}
+
+// The pin a pointer at `at` lands on: the nearest of those whose target holds it, a touch reaching
+// TOUCH_REACH around each middle at least
+export const pinAt = (
+  pins: ReadonlyArray<PinOnScreen>,
+  at: { readonly x: number; readonly y: number },
+  touch: boolean
+): Hit | null => {
+  const away = (pin: PinOnScreen) => Math.hypot(pin.x - at.x, pin.y - at.y)
+  const near = Arr.filter(
+    pins,
+    (pin) => away(pin) <= (touch ? Num.max(pin.radius, TOUCH_REACH) : pin.radius)
+  )
+  return Arr.isReadonlyArrayNonEmpty(near)
+    ? Arr.min(near, Order.mapInput(Num.Order, away)).hit
     : null
 }
 
