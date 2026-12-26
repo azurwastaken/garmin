@@ -96,6 +96,7 @@ layer(TestLayer, { excludeTestServices: true })('Stats', (test) => {
       expect(yield* stats.sleep('all')).toMatchObject({ span: 'all', days: 30 })
       expect((yield* stats.runs('all')).weeks).toHaveLength(26)
       const everything = yield* stats.activities(null)
+      expect(everything.today).toBe(today)
       expect(Arr.map(everything.activities, (activity) => activity.id)).toStrictEqual([42])
       expect(everything.activities[0]).toMatchObject({ on_foot: true, speed_kmh: 10.9 })
       expect(everything.sports).toStrictEqual([{ sport: 'running', count: 1 }])

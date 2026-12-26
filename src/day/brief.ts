@@ -425,7 +425,8 @@ const partLines = (input: BriefInput): ReadonlyArray<Line | null> => {
         return [race, pending && !bedNear ? decision : null, bedLine(input.bed)]
       }
       return bedNear
-        ? [bedLine(input.bed), doneLine(input.activities), energyLine(input.energy, part)]
+        ? // Too late to eat: what is missing waits for tomorrow
+          [bedLine(input.bed), doneLine(input.activities)]
         : [
             // The session not done yet, even while something else is now
             pending ? decision : null,

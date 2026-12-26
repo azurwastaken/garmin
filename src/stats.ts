@@ -253,6 +253,7 @@ interface ActivityRow extends RunRow {
 }
 
 export interface ActivitiesView {
+  readonly today: string
   // Newest first, of `sport` when one is asked
   readonly activities: ReadonlyArray<ActivityRow>
   // Every sport, and how many activities of each, the most frequent first
@@ -1000,6 +1001,7 @@ export class Stats extends Context.Service<
         const sports = yield* sql<{ sport: string; count: number }>`
           SELECT sport, count(*) AS count FROM activities GROUP BY sport ORDER BY 2 DESC, 1`
         return {
+          today: yield* parisToday,
           activities: Arr.map(rows, (row) => Object.assign(row, { on_foot: row.on_foot === 1 })),
           sports,
         } satisfies ActivitiesView

@@ -85,7 +85,7 @@ const NightBar = <M>(h: Html.H<M>, from: string, to: string) => {
   return (
     end > start &&
     end <= 1 &&
-    h.div.class('night-bar').children(
+    h.div(
       h.div
         .class('bar')
         .children(h.i.style({ width: `${(end - start) * 100}%`, marginLeft: `${start * 100}%` })),

@@ -258,12 +258,12 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     ['Bonjour.', 'Séance faite, 45 min de course.', 'Tout est fait pour aujourd’hui.'],
   ],
   [
-    'bedtime near',
+    'bedtime near, nothing more to eat though 40 g are missing',
     {
       clock: '22:00',
       activities: [activity(1, '07:00')],
       planned: [session('Footing 45’')],
-      food: food([{ kcal: 2300, protein_g: 128 }]),
+      food: food([{ kcal: 2300, protein_g: 90 }]),
     },
     ['Bonsoir.', 'Au lit vers 23:10 pour 8 h de sommeil.', 'Séance faite, 45 min de course.'],
   ],

@@ -465,7 +465,7 @@ const ProjectionsPageNoDeps = Html.component({
     const nutrition =
       AsyncResult.isSuccess(h.queries.settings) &&
       h.queries.settings.value.features.includes('nutrition')
-    return h.main.class('page projections').children(
+    return h.main.class('projections').children(
       ...AsyncResult.match(h.queries.projections, {
         onInitial: () => [
           h.h1('Projections'),

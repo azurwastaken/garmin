@@ -324,19 +324,11 @@ const classWords = (source: string): ReadonlyArray<string> => [
 // Classes the markup carries that need no rule: the name of a page or of one of its parts, set
 // beside the classes that style it (a hook for a test, or for a rule to come)
 const HOOKS = new Set([
-  // Pages
-  'hud',
   'renfo-page',
   'exercises-page',
-  // Parts of a page
-  'home-day',
-  'body-controls',
   'exercise',
   'renfo-evidence',
-  // The session player's states
-  'player-rest',
-  'player-work',
-  'player-timer',
+  'column-link',
   // Drawn by their attributes: a GPS track, a 3D move's stage before it loads
   'route',
   'studio-wait',
@@ -828,19 +820,6 @@ layer(Project.layer)((test) => {
         })
     )
 
-    // shortcut: colours the page sheets still write by hand (a shadow's black, the 3D studio's white
-    // stage and its buttons), each one in the redesign's requests. A new one fails.
-    const WRITTEN = new Set([
-      '.body-tip',
-      '.demo video',
-      '.demo-angles button',
-      '.player-plan .still',
-      '.demo-start img',
-      '.studio-stage',
-      '.studio-btn',
-      '.studio-btn:hover',
-      ".studio-btn[aria-pressed='true']",
-    ])
     test.effect('writes its colours as tokens, in the shared sheets', () =>
       Effect.gen(function* () {
         const { shared } = yield* Project
@@ -851,8 +830,7 @@ layer(Project.layer)((test) => {
             Arr.filter(
               (d) =>
                 !Str.startsWith(d.property, '--') &&
-                /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/iu.test(d.value) &&
-                !WRITTEN.has(d.within.at(-1) ?? '')
+                /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/iu.test(d.value)
             ),
             Arr.map((d) => `${d.within.at(-1)} { ${d.property}: ${d.value} }`)
           )
@@ -874,39 +852,6 @@ layer(Project.layer)((test) => {
       })
     )
 
-    // shortcut: what the pages carry that no shared rule styles yet, while the page workers rewrite
-    // them (each one in the redesign's requests). A new one fails; one styled leaves this list.
-    const UNSTYLED = new Set([
-      'change',
-      'column-link',
-      'decision',
-      'decision-why',
-      'figure',
-      'figure-name',
-      'figure-reference',
-      'figure-value',
-      'figure-word',
-      'figures',
-      'gauge',
-      'home-plan',
-      'home-plan-title',
-      'memory-home',
-      'move',
-      'night-bar',
-      'page',
-      'session',
-      'session-figures',
-      'session-state',
-      'tick-hold',
-      'verdict',
-      'verdict-text',
-      'week-day',
-      'week-days',
-      'week-decision',
-      'week-nav',
-      'week-volume',
-      'wrap',
-    ])
     test.effect('styles every class the pages use, in the shared sheets', () =>
       Effect.gen(function* () {
         const { shared, ui } = yield* Project
@@ -916,7 +861,7 @@ layer(Project.layer)((test) => {
         expect(
           pipe(
             [...used],
-            Arr.filter((name) => !styled.has(name) && !HOOKS.has(name) && !UNSTYLED.has(name)),
+            Arr.filter((name) => !styled.has(name) && !HOOKS.has(name)),
             Arr.sortBy(Order.String)
           )
         ).toStrictEqual([])
@@ -1237,21 +1182,8 @@ layer(Project.layer)((test) => {
     test.effect.each(SHEETS)('writes no text under 13px on a phone, with $theme', ({ theme }) =>
       Effect.gen(function* () {
         const { css, shared } = yield* Project
-        // shortcut: a chart's axis, the tab bar's names and the page sheets' small labels are under
-        // 13px; each one in the redesign's requests. Empty this list as they grow.
-        const ALLOWED = new Set([
-          '.chart .tick',
-          '.chart .endlabel',
-          '.race-profile .tick',
-          '.place-link',
-          '.hud-fact .label',
-          '.renfo-legend',
-          '.player-block',
-          '.studio-btn',
-          '.studio-views button',
-          '.body-page .body-label, .body-page legend, .body-page .body-readout, .body-tip',
-          '.moments dt',
-        ])
+        // A chart's axis and the bar's names, at the size the systems' own have them
+        const ALLOWED = new Set(['.chart .tick', '.chart .endlabel', '.place-link'])
         const small = pipe(
           outsideKeyframes(`${shared}\n${css[theme]}`),
           // From 600px wide, no phone
