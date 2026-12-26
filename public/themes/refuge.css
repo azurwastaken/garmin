@@ -451,6 +451,10 @@
 :root :is(.card, .hud-panel, .empty, .lake-metrics) {
   box-shadow: inset 0 0 0 1px var(--line);
 }
+:root .empty {
+  padding: var(--sheet);
+  background: var(--surface);
+}
 :root :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) {
   background: var(--pool);
 }
@@ -1267,6 +1271,10 @@
 :root :is(.card, .hud-panel:not(.hud-map)) {
   padding: var(--sheet);
 }
+/* Folds alone on their card: a row's height when they are closed */
+:root .card.folds {
+  padding-block: 4px;
+}
 /* The sums over the rest, with the strip's gleam */
 :root :is(.session-figure, .race-hero) {
   background: linear-gradient(
@@ -1303,8 +1311,9 @@
   ) {
   gap: 12px;
 }
+/* (the projections order their cards themselves on a phone) */
 :root .session-groups,
-:root .with-pane > :not(.pane) {
+:root .with-pane:where(:not(.proj-page)) > :not(.pane) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;

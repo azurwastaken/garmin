@@ -179,6 +179,7 @@ describe('ProjectionsPage', () => {
           'Charge et forme',
           'Tes autres distances',
           'Ce qui le ferait bouger',
+          'Séances prévues',
           'Poids',
         ])
         yield* play.expect(Locator.className('hero')).toHaveText('3 h 37')
@@ -227,7 +228,7 @@ describe('ProjectionsPage', () => {
           ]
         )
 
-        // The load, its chart and the sessions planned, folded
+        // The load, its chart and the sessions planned
         assert.deepStrictEqual(partsOf(load), ['7 derniers jours', '420', 'Ton habitude', '400'])
         yield* play.expect(chart('Ta charge des 7 jours face à ton habitude')).toExist()
         assert.deepStrictEqual(
@@ -277,6 +278,26 @@ describe('ProjectionsPage', () => {
       }).pipe(over(projections(['races', 'nutrition'])))
   )
 
+  test.effect('shows the next three sessions planned, the others one tap away', () => {
+    const { load } = viewOf()
+    const planned = Arr.makeBy(5, (index) => ({
+      day: addDays(TODAY, index + 1),
+      name: `Séance ${index + 1}`,
+      sport: 'running',
+      load: 100,
+    }))
+    const listed = (name: string) =>
+      HtmlLocator.role('listitem', { hidden: true }).pipe(
+        Locator.inside(HtmlLocator.role('list', { name, hidden: true }))
+      )
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ProjectionsPage, {})
+      assert.lengthOf(play.root.all(listed('Séances prévues')), 3)
+      yield* play.expect(text('Les 2 suivantes')).toExist()
+      assert.lengthOf(play.root.all(listed('Les suivantes')), 2)
+    }).pipe(over(projections([], { view: viewOf({ load: { ...load, planned } }) })))
+  })
+
   test.effect('leaves the race and the weight out while their parts are off', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ProjectionsPage, {})
@@ -285,6 +306,7 @@ describe('ProjectionsPage', () => {
         'Charge et forme',
         'Tes autres distances',
         'Ce qui le ferait bouger',
+        'Séances prévues',
       ])
       yield* play.expect(lead).toHaveText('Sur route plate, 3 h 37 aujourd’hui.')
       // Carried nowhere, and no word of a race
