@@ -117,6 +117,8 @@ const PainFormNoDeps = Html.component({
   props: Schema.Struct({
     id: Schema.String,
     structure: StructureJson,
+    // The side it starts on: the area's noted again, else the structure's own
+    side: Side,
     // Where the model was clicked; null when the structure was named from the list
     point: Schema.NullOr(BodyPointJson),
     // The period on the page, whose history a save reads again
@@ -142,7 +144,7 @@ const PainFormNoDeps = Html.component({
   restore: (model) => UiStruct.evolve(model, { pending: false }),
 }).make({
   init: ($) => ({
-    side: $.props.structure.side,
+    side: $.props.side,
     pain: null,
     kind: 'sourde',
     when: [],

@@ -109,6 +109,14 @@ const STIFF_EVENING: BodyNote = {
   text: 'Encore raide le soir.',
   body: { ...STIFF.body, pain: 4, when: [] },
 }
+// A structure of the midline, noted on one side
+const ALBA_LEFT: BodyNote = {
+  time: '2026-12-06T08:00:00.000Z',
+  day: '2026-12-06',
+  text: 'Ça tire à gauche du nombril.',
+  body: { structure: 'linea_alba', side: 'left', pain: 4, kind: 'tiraillement', when: [] },
+}
+
 const SAVED_AT = '2026-12-10T09:00:00.000Z'
 
 type LogPayload = Parameters<NonNullable<Parameters<typeof apiOf>[0]['LogNote']>>[0]
@@ -369,6 +377,20 @@ describe('BodyPage', () => {
         yield* play
           .expect(within(area, Locator.className('body-notes')))
           .toHaveText(/Encore raide le soir\..*Genou raide au réveil\./u)
+      })
+    )
+  )
+
+  test.effect('notes a midline area again on the side it was noted', () =>
+    withPage({ notes: [ALBA_LEFT] }, (play, server) =>
+      Effect.gen(function* () {
+        yield* play.click(row(0))
+        yield* play.click(button('Noter à nouveau'))
+        yield* play.expect(HtmlLocator.role('combobox', { name: 'Côté' })).toHaveValue('left')
+        yield* play.click(level('2 sur 10, légère'))
+        yield* play.click(save)
+        assert.strictEqual(server.logged[0]?.body?.side, 'left')
+        yield* play.expect(area).toHaveText(/2 notes/u)
       })
     )
   )
