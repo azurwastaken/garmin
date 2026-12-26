@@ -7,6 +7,8 @@ import { StatusLine, statusKey, Unwell } from '../home/status-line.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
+import { PainAskCard } from './pain-ask.ts'
+
 // What every arrangement of the home page says first, the day and the coach's words, and last, the
 // journal.
 
@@ -50,6 +52,11 @@ export const SayField = <M>(h: Html.H<M>, view: DayView) =>
     .attrs({ type: 'button', popovertarget: 'say', 'aria-keyshortcuts': '/ Control+K' })
     .children(h.span(SAY_WORDS[view.part]), Icon(h, 'camera', 20))
 
+// After a session run with a pain, the coach's question (pain-ask.ts)
+export const PainQuestion = <M>(h: Html.H<M>, view: DayView) =>
+  view.ask_pain !== null &&
+  PainAskCard(h, { key: `pain ${view.ask_pain.key}`, props: { ask: view.ask_pain } })
+
 // Ill, injured, away: said, and ended from here
 export const Status = <M>(h: Html.H<M>, view: DayView) =>
   view.status !== null &&
@@ -64,7 +71,9 @@ export const UnwellButton = <M>(h: Html.H<M>, view: DayView) =>
 
 export const Hello = <M>(h: Html.H<M>, view: DayView) => [
   h.header.class('hello').children(Greeting(h, view)),
-  h.div.class('coach').children(CoachWords(h, view), SayField(h, view), Status(h, view)),
+  h.div
+    .class('coach')
+    .children(CoachWords(h, view), PainQuestion(h, view), SayField(h, view), Status(h, view)),
 ]
 
 // What was noted in the last two weeks, folded

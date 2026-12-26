@@ -30,6 +30,7 @@ import { Database } from './db.ts'
 import { namesOf } from './journal/history.ts'
 import type { BodyNote } from './journal/history.ts'
 import { NoteBodyJson } from './journal/note.ts'
+import type { NoteBody } from './journal/note.ts'
 import type { MealRow } from './meals/meal.ts'
 import { PAIN_DAYS } from './morning/decision.ts'
 import { AHEAD_DAYS, morningOf, plannedKind } from './morning/morning.ts'
@@ -125,6 +126,8 @@ interface NoteLine {
   readonly text: string
   // "vaste latéral (quadriceps), côté droit"; the id without the catalog; null without a body
   readonly where: string | null
+  // The pain pinned, null without one
+  readonly body: NoteBody | null
 }
 
 // The rest of the home page's day: its energy and the journal (the morning is morning.ts's)
@@ -599,9 +602,10 @@ export class Stats extends Context.Service<
         const catalog = Arr.some(journalRows, (note) => note.body !== null)
           ? yield* readableCatalog(anatomy)
           : null
-        const notes = Arr.map(journalRows, ({ body, ...note }): NoteLine => ({
+        const notes = Arr.map(journalRows, (note): NoteLine => ({
           ...note,
-          where: body === null ? null : (namesOf(catalog, body)?.label ?? body.structure),
+          where:
+            note.body === null ? null : (namesOf(catalog, note.body)?.label ?? note.body.structure),
         }))
         // The home page stays up when the plan's file is broken: /nutrition says why
         const protein = yield* nutrition.plan.pipe(

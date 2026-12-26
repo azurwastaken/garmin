@@ -6,7 +6,15 @@ import type { Feature } from '../../features.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
-import { CoachWords, Greeting, Journal, SayField, Status, UnwellButton } from './hello.ts'
+import {
+  CoachWords,
+  Greeting,
+  Journal,
+  PainQuestion,
+  SayField,
+  Status,
+  UnwellButton,
+} from './hello.ts'
 import { momentVerb } from './moment-look.ts'
 import { dayOf, MomentMark } from './moments-list.ts'
 import { figuresOf, goalsSaid, pastSaid } from './thread-words.ts'
@@ -128,6 +136,7 @@ const Now = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {
         .class('thread-when')
         .children(h.span('Maintenant'), h.span.class('thread-clock').children(view.clock)),
       view.brief.lines.length > 0 && CoachWords(h, view),
+      PainQuestion(h, view),
       SayField(h, view),
       watch && h.div.class('thread-act bare').children(Act(h, view, [])),
       NowCard(h, watch ? { ...view, brief: { ...view.brief, action: null } } : view, now)

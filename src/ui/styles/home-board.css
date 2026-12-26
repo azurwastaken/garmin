@@ -34,7 +34,7 @@
   max-width: 34em;
   font-size: 19px;
 }
-.board-coach > :is(.home-say, .status-period) {
+.board-coach > :is(.home-say, .status-period, .pain-ask) {
   flex-basis: 100%;
 }
 

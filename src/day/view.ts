@@ -23,6 +23,7 @@ import { partOf } from './day.ts'
 import type { DayGarmin, DayGoal, DayNight, DayRace, DayView, Energy } from './day.ts'
 import { momentsOf } from './moments.ts'
 import type { ActionToday, SessionToDo } from './moments.ts'
+import { painAskOf } from './pain-ask.ts'
 import { weekOf } from './week.ts'
 
 // The home page's day put together from what the services read, without I/O (views.ts's `day`
@@ -42,6 +43,8 @@ export interface DayInput {
   readonly facts: DayFacts
   readonly load: { readonly last7: number; readonly before7: number }
   readonly notes: HomeDay['notes']
+  // The journal's recent notes, their pain when pinned; null: the body map is off
+  readonly pain_notes: HomeDay['notes'] | null
   readonly garmin: DayGarmin
   // A scale is connected, and a weigh-in came today
   readonly scale: boolean
@@ -360,6 +363,15 @@ const streakOfGoals = (open: ReadonlyArray<GoalView>) =>
 // The plan's dinner hour (noon axis), a clock
 const dinnerBy = (plan: Plan) => (plan.kind === 'plan' ? clock(plan.meal_timing.dinner_by) : null)
 
+// The coach's question after a session run with a pain, while the body map is on
+const painAsked = (input: DayInput, activities: DayFacts['activities']) =>
+  painAskOf({
+    body: input.pain_notes !== null,
+    pains: input.morning.pains,
+    activities,
+    notes: input.pain_notes ?? [],
+  })
+
 export const dayViewOf = (input: DayInput): DayView => {
   const { at, morning, today_on: todayOn } = input
   const wall = parisWall(at)
@@ -385,7 +397,7 @@ export const dayViewOf = (input: DayInput): DayView => {
     things: input.things ?? [],
     actions: actionsOf(open, today),
     weigh: input.scale && !input.weighed,
-    bed: bed === null ? null : { clock: bed.clock, wake: bed.wake },
+    bed,
     dinner_by: todayOn ? dinnerBy(input.sleep_plan) : null,
   })
   const energy = input.food === null ? null : energyOf(input.food)
@@ -428,5 +440,6 @@ export const dayViewOf = (input: DayInput): DayView => {
     status: morning.status,
     garmin: input.garmin,
     notes: input.notes,
+    ask_pain: todayOn ? painAsked(input, activities) : null,
   }
 }

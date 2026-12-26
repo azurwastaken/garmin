@@ -614,6 +614,38 @@ describe('the brief', () => {
 })
 
 describe('the day', () => {
+  test('leaves out the programme’s proposal while nothing came from the watch', () => {
+    const proposal = {
+      morning: {
+        strength: {
+          from: 'proposal' as const,
+          title: 'Renfo A',
+          exercises: [],
+          flags: 0,
+          moves: [],
+          session: 'A',
+          place: { best: 'home' as const, why: 'sans charge lourde' },
+          min_days_apart: 2,
+        },
+      },
+    }
+    const sessions = (view: ReturnType<typeof dayViewOf>) =>
+      Arr.filter([...view.moments, ...view.anytime], (moment) => moment.kind === 'session')
+    const empty = dayViewOf(
+      dayInput({
+        clock: '10:00',
+        readings: [],
+        night: null,
+        plan: tooFew,
+        garmin: OFF,
+        ...proposal,
+      })
+    )
+    expect(sessions(empty)).toStrictEqual([])
+    expect(empty.brief.action).toStrictEqual({ label: 'Connecter Garmin', href: '/garmin' })
+    expect(sessions(dayViewOf(dayInput({ clock: '10:00', ...proposal })))).toHaveLength(1)
+  })
+
   test('links the figures to their page, and launches the programme’s session in the player', () => {
     const view = dayViewOf(
       dayInput({
