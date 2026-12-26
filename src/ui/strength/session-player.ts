@@ -7,10 +7,9 @@ import {
   Array as Arr,
   Number as Num,
   Option,
-  pipe,
   String as Str,
 } from 'effect'
-import { Command, Component, Subscription, UiRpc, UiSchema } from 'effect/ui'
+import { Command, Component, Router, Subscription, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json, WebRpcs } from '../../api/rpcs.ts'
@@ -56,13 +55,16 @@ import {
 import { Stepper } from './stepper.ts'
 import {
   doseText,
+  firstTempoSaid,
   holdWords,
+  listed,
   loadChanges,
   loadLabel,
   planWords,
   setLabel,
   summaryWords,
   targetLabel,
+  tempoWords,
   whereLabel,
 } from './words.ts'
 
@@ -116,6 +118,8 @@ const SessionPlayerMessage = UiSchema.TaggedEnum({
   ClickedResume: {},
   ClickedRestart: {},
   CompletedConfirmRestart: { confirmed: Schema.Boolean },
+  Leaving: { attempt: Router.Attempt },
+  CompletedConfirmLeave: { attempt: Router.Attempt, confirmed: Schema.Boolean },
   ClickedSound: {},
   UpdatedKg: { kg: Schema.NullOr(Schema.Finite) },
   UpdatedReps: { reps: Schema.NullOr(Schema.Finite) },
@@ -211,6 +215,22 @@ const ConfirmRestart = Command.make(
   })
 )
 
+// A run under way is kept in this browser: leaving loses nothing, it is asked once all the same,
+// a tap on the tab bar at the gym is not a choice to stop
+const ConfirmLeave = Command.make(
+  'ConfirmLeave',
+  { args: { attempt: Router.Attempt } },
+  Effect.fnUntraced(function* ({ attempt }) {
+    const device = yield* Device
+    return SessionPlayerMessage.CompletedConfirmLeave({
+      attempt,
+      confirmed: yield* device.confirm(
+        'Quitter la séance ? Tu la reprendras ici où tu l’as laissée.'
+      ),
+    })
+  })
+)
+
 // The session into the logbook: the Renfo page and the next loads read again
 class SaveSession extends UiRpc.CommandService<SaveSession>()('strength/SaveSession', {
   group: WebRpcs,
@@ -246,6 +266,8 @@ const Def = Html.component({
     now: Schema.Finite,
     // The last beep sounded: each sounds once
     sounded: Schema.String,
+    // Leaving a run under way was agreed to: asked once, then the way is free
+    left: Schema.Boolean,
   }),
   message: SessionPlayerMessage,
   // The storage is what brings a run back, on Back as on a reload
@@ -304,6 +326,7 @@ const OtherVersion = Def.fragment((h, session: SessionRun) =>
 const Overview = Def.fragment((h, session: SessionRun) => {
   const exercises = Rec.values(session.exercises)
   const drills = Arr.filter(session.steps, (step) => !step.logged).length
+  const tempo = firstTempoSaid(Arr.map(session.steps, (step) => step.tempo))
   return h.div.class('player player-overview').children(
     h.p.class('kicker').children(session.subtitle),
     h.h1.class('as-is').children(session.title),
@@ -314,6 +337,7 @@ const Overview = Def.fragment((h, session: SessionRun) => {
         .children(h.strong(`${PLACE_LABEL[session.place.best]}.`), ` ${session.place.why}`),
     session.place !== null && OtherVersion(h, session),
     session.note !== null && h.p.class('note').children(session.note),
+    tempo !== null && h.p.class('note').children(tempo),
     // The one action of the screen, at the thumb
     h.div.class('player-actions').children(
       h.button
@@ -362,7 +386,7 @@ const Overview = Def.fragment((h, session: SessionRun) => {
                         .class('renfo-soft')
                         .children(
                           Icon(h, 'bandage', 16),
-                          `Règle des 3/10. ${exercise.flag.regression}`
+                          `Version douce. ${exercise.flag.regression}`
                         )
                   : h.span
                       .class('renfo-soft')
@@ -529,14 +553,14 @@ const SwapWarning = <M>(h: Html.H<M>, exercise: RunExercise) => {
   }
   return (
     exercise.flag !== null &&
-    h.p.class('renfo-soft').children(
-      Icon(h, 'bandage', 16),
-      `Règle des 3/10 (${pipe(
-        exercise.flag.structures,
-        Arr.map((s) => `${s.pain}/10`),
-        Arr.join(', ')
-      )}). ${exercise.flag.regression}`
-    )
+    h.p
+      .class('renfo-soft')
+      .children(
+        Icon(h, 'bandage', 16),
+        `Version douce, ta douleur est à ${listed(
+          Arr.map(exercise.flag.structures, (each) => String(each.pain))
+        )} sur 10. ${exercise.flag.regression} Arrête-toi si elle dépasse 3 sur 10.`
+      )
   )
 }
 
@@ -546,6 +570,8 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
   const { step, exercise, timed, target, entry } = current
   const running = run.clockFrom !== null
   const left = running ? secondsLeft(session, run, model.now) : target
+  // The tempo in words where it is done, the figures for the rest of the page
+  const said = tempoWords(step.tempo)
   // A hold: its clock started by a tap, then stopped early if need be
   const clock = running
     ? h.button
@@ -562,7 +588,8 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
     Demonstration(h, { demo: exercise?.demo ?? step.demo, name: step.name }),
     h.p.class('player-block').children(setLabel(step)),
     h.h1.class('player-name', 'as-is').children(step.name),
-    h.p.class('player-target').children(targetLabel(step, exercise)),
+    h.p.class('player-target').children(targetLabel(step, exercise, { tempo: false })),
+    said !== null && h.p.class('note player-tempo').children(Str.capitalize(said)),
     exercise !== undefined && SwapWarning(h, exercise),
     timed && Ring(h, left, target, 'Temps restant'),
     step.logged &&
@@ -602,10 +629,6 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
     h.p.class('note', 'player-cue').children(step.cue),
     step.logged &&
       exercise !== undefined && [
-        exercise.advice.step_kg !== null &&
-          step.set === 1 &&
-          step.side !== 'right' &&
-          h.p.class('note').children(exercise.advice.why),
         exercise.advice.last !== null &&
           h.p.class('note', 'muted').children(`Dernière fois : ${exercise.advice.last.summary}`),
         exercise.advice.step_kg !== null &&
@@ -616,7 +639,10 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
       h.details
         .class('player-more')
         .children(
-          h.summary('Plus facile, plus dur, muscles'),
+          h.summary('La charge, plus facile, plus dur'),
+          step.logged &&
+            exercise.advice.step_kg !== null &&
+            h.p.class('note').children(h.strong('La charge.'), ` ${exercise.advice.why}`),
           h.p.class('note').children(h.strong('Plus facile.'), ` ${exercise.regression}`),
           exercise.harder !== null &&
             h.p.class('note').children(h.strong('Plus dur.'), ` ${exercise.harder}`),
@@ -656,6 +682,7 @@ const SessionPlayerNoDeps = Def.make({
       error: null,
       now: 0,
       sounded: '',
+      left: false,
     }).run(RestorePlayer.make()),
   update: ($, message) => {
     const { session } = $.props
@@ -769,6 +796,12 @@ const SessionPlayerNoDeps = Def.make({
           ? $.run(ConfirmRestart.make())
           : forgotten(),
       CompletedConfirmRestart: ({ confirmed }) => (confirmed ? forgotten() : $.model),
+      Leaving: ({ attempt }) => $.run(ConfirmLeave.make({ attempt })),
+      // The block released and the way taken in one update
+      CompletedConfirmLeave: ({ attempt, confirmed }) =>
+        confirmed
+          ? $.evolve({ left: true }).run(Router.Retry.make({ attempt }).pipe(Command.asNoop))
+          : $.model,
       ClickedSound: () =>
         $.evolve({ sound: !$.model.sound }).run(KeepSound.make({ on: !$.model.sound })),
       UpdatedKg: ({ kg }) => moved(edit(session, run, { kg })),
@@ -788,7 +821,13 @@ const SessionPlayerNoDeps = Def.make({
   },
   subscriptions: ({ model }) => {
     const live = model.run.phase === 'work' || model.run.phase === 'rest'
-    return [live && Subscription.make('tick', ticks), live && Subscription.make('awake', awake)]
+    return [
+      live && Subscription.make('tick', ticks),
+      live && Subscription.make('awake', awake),
+      live &&
+        !model.left &&
+        Router.blocked('run', (attempt) => SessionPlayerMessage.Leaving({ attempt })),
+    ]
   },
   view: (h, model) => {
     const { session } = h.props

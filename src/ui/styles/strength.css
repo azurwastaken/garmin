@@ -456,9 +456,9 @@ details.renfo-home-moves > summary {
 
 /* --- The session player: a screen to act on at arm's length. One set at a time, its figures large,
    its one action at the thumb over the bottom edge; the rest as a ring that empties --- */
+/* Its column starts where every page's does */
 .seance-page {
   max-width: 640px;
-  margin: 0 auto;
 }
 .player h1 {
   margin-top: 4px;
@@ -671,7 +671,7 @@ button.link.player-finish {
 }
 @media (max-width: 599px) {
   .player-set .demo :is(video, .studio-stage) {
-    max-height: 168px;
+    max-height: 152px;
   }
 }
 .stepper {
@@ -851,6 +851,16 @@ button.link.player-finish {
 }
 .player-set .player-clock {
   font-size: 56px;
+}
+/* On a phone a hold's clock leaves room for how it felt and the action, the screen still */
+@media (max-width: 599px) {
+  .player-set .player-ring {
+    width: min(100%, 168px);
+    margin-top: 8px;
+  }
+  .player-set .player-clock {
+    font-size: 48px;
+  }
 }
 .player-pause {
   display: grid;
