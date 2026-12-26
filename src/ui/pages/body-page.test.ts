@@ -102,6 +102,13 @@ const PULLING: BodyNote = {
   },
 }
 
+// The same area as STIFF, the same day, in the evening
+const STIFF_EVENING: BodyNote = {
+  ...STIFF,
+  time: '2026-12-02T19:00:00.000Z',
+  text: 'Encore raide le soir.',
+  body: { ...STIFF.body, pain: 4, when: [] },
+}
 const SAVED_AT = '2026-12-10T09:00:00.000Z'
 
 type LogPayload = Parameters<NonNullable<Parameters<typeof apiOf>[0]['LogNote']>>[0]
@@ -348,6 +355,20 @@ describe('BodyPage', () => {
         yield* play
           .expect(area)
           .toHaveText(/^Vaste latéral \(quadriceps\), côté droitEn baisse, 6 puis 2, 2 notes/u)
+      })
+    )
+  )
+
+  test.effect('draws two notes of one area on one day as two points', () =>
+    withPage({ notes: [STIFF, STIFF_EVENING] }, (play) =>
+      Effect.gen(function* () {
+        yield* play.click(row(0))
+        yield* play
+          .expect(within(Locator.className('body-history'), Locator.tag('circle')))
+          .toHaveCount(2)
+        yield* play
+          .expect(within(area, Locator.className('body-notes')))
+          .toHaveText(/Encore raide le soir\..*Genou raide au réveil\./u)
       })
     )
   )
