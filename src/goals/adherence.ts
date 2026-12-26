@@ -122,7 +122,7 @@ export const shareOf = (rate: Rate): number | null =>
 // A day drawn on /objectifs: its state, or free, a miss past what its week asked
 export type ShownState = DayState | 'free'
 
-export interface ShownDay {
+interface ShownDay {
   readonly day: string
   readonly state: ShownState
 }
@@ -134,15 +134,15 @@ export interface ShownWeek {
   readonly rate: Rate
 }
 
-const isAskable = (state: DayState) => state !== 'unknown' && state !== 'before'
+const isKnown = (state: DayState) => state !== 'unknown' && state !== 'before'
 
 // In a row, the misses past the days still due are free, the oldest first; a row too little
 // known to ask anything keeps its misses, since nothing was judged
 const weekOf =
   (perWeek: number) =>
   (row: ReadonlyArray<{ readonly day: string; readonly state: DayState }>): ShownWeek => {
-    const askable = Arr.filter(row, (day) => isAskable(day.state)).length
-    const due = 2 * askable < row.length ? 0 : Math.round((perWeek * askable) / 7)
+    const known = Arr.filter(row, (day) => isKnown(day.state)).length
+    const due = 2 * known < row.length ? 0 : Math.round((perWeek * known) / 7)
     const done = Arr.filter(row, (day) => day.state === 'kept').length
     const misses = Arr.filter(row, (day) => day.state === 'missed')
     const open = Arr.filter(row, (day) => day.state === 'open').length

@@ -413,6 +413,7 @@ describe('the verdict', () => {
   })
 })
 
+// cspell:disable -- the rows of states, a letter a day
 describe('the days drawn', () => {
   // Two rows of 7 from two strings of states, the 11th to the 24th: k kept, m missed, u unknown,
   // o open, b before; drawn back, f is free
@@ -488,3 +489,4 @@ describe('the days drawn', () => {
     expect(drawn(perWeek, states)).toStrictEqual(expected)
   })
 })
+// cspell:enable
