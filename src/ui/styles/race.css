@@ -553,7 +553,7 @@
     border-bottom: 1px solid var(--grid);
     vertical-align: top;
   }
-  .race-plan .p-seg {
+  .race-plan td.p-seg {
     display: table-cell;
   }
   .race-plan .seg-n {
