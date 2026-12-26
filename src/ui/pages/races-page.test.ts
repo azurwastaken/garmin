@@ -280,7 +280,7 @@ describe('RacesPage', () => {
   )
 
   const refusals = [
-    ['size', 'Fichier trop gros : 20 Mo au plus.'],
+    ['size', 'Fichier trop gros, 20 Mo au plus.'],
     [
       'fields',
       'Il faut un nom (avec au moins une lettre ou un chiffre), une date et un fichier GPX.',
@@ -290,7 +290,7 @@ describe('RacesPage', () => {
     ['file', 'La course n’a pas pu être enregistrée sur le disque.'],
     [
       'terrain',
-      'Le GPX n’a pas d’altitudes et les tuiles d’élévation n’ont pas répondu : réessaie.',
+      'Le GPX n’a pas d’altitudes et les tuiles d’élévation n’ont pas répondu. Réessaie.',
     ],
   ] as const
 
@@ -342,7 +342,7 @@ describe('RacesPage', () => {
         })
         assert.include(result.html, 'Trail des Crêtes')
         assert.include(result.html, 'enctype="multipart/form-data"')
-        assert.include(result.html, 'Fichier trop gros : 20 Mo au plus.')
+        assert.include(result.html, 'Fichier trop gros, 20 Mo au plus.')
       })
     ).pipe(over(listed))
   )

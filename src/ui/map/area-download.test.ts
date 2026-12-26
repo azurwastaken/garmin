@@ -141,7 +141,7 @@ describe('AreaDownload', () => {
       yield* play.click(start)
       server.now = progress('failed', 3, 40, 'IGN 503')
       yield* TestClock.adjust('2 seconds')
-      yield* play.expect(alert).toHaveText('Le téléchargement a échoué (IGN 503) : réessaie.')
+      yield* play.expect(alert).toHaveText('Le téléchargement a échoué (IGN 503). Réessaie.')
       yield* play.expect(alert).toHaveAttribute('class', 'note')
       yield* play.expect(start).toBeDisabled(false)
       // A failure ends the watch
@@ -157,7 +157,7 @@ describe('AreaDownload', () => {
       yield* TestClock.adjust('2 seconds')
       yield* play
         .expect(alert)
-        .toHaveText('Le téléchargement a échoué (sans raison donnée) : réessaie.')
+        .toHaveText('Le téléchargement a échoué (sans raison donnée). Réessaie.')
     }).pipe(over(layer))
   })
 
@@ -170,7 +170,7 @@ describe('AreaDownload', () => {
       yield* play.click(start)
       yield* play
         .expect(alert)
-        .toHaveText('Le téléchargement a échoué (le serveur n’a pas répondu) : réessaie.')
+        .toHaveText('Le téléchargement a échoué (le serveur n’a pas répondu). Réessaie.')
       yield* play.expect(start).toBeDisabled(false)
       assert.strictEqual(server.built, 1)
     }).pipe(over(layer))
@@ -198,7 +198,7 @@ describe('AreaDownload', () => {
       server.now = progress('failed', 12, 40, 'disque plein')
       yield* TestClock.adjust('2 seconds')
       // Seen running here: its failure is this visit's
-      yield* play.expect(alert).toHaveText('Le téléchargement a échoué (disque plein) : réessaie.')
+      yield* play.expect(alert).toHaveText('Le téléchargement a échoué (disque plein). Réessaie.')
       assert.strictEqual(server.built, 0)
     }).pipe(over(layer))
   })

@@ -544,7 +544,7 @@ describe('ActivityPage', () => {
         yield* play
           .expect(status)
           .toHaveText(
-            'La 3D télécharge une fois, depuis le serveur, le relief et les photos IGN de la zone : IGN (et AWS hors de France) reçoit un rectangle autour de la sortie.'
+            'Pour la 3D, le relief vient d’IGN, qui reçoit la zone de ta sortie (AWS hors de France).'
           )
         // Not a map, nor anything of it, before the visitor asks
         yield* play.expect(map).toBeAbsent()

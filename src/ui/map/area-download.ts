@@ -166,7 +166,7 @@ export const AreaStatus = <M>(h: Html.H<M>, progress: AreaProgress | null, idle:
         .class('note')
         .attr('role', 'alert')
         .children(
-          `Le téléchargement a échoué (${progress.error ?? 'sans raison donnée'}) : réessaie.`
+          `Le téléchargement a échoué (${progress.error ?? 'sans raison donnée'}). Réessaie.`
         ),
     ]
   }

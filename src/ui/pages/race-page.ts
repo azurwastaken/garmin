@@ -161,7 +161,7 @@ const Plan = <M>(h: Html.H<M>, view: View, cursorAt: (km: number | null) => M) =
                 h.span.class('seg-effort').children(`${fmt(segment.km_effort, 1)} km-effort`)
               ),
               cell('p-pace').children(
-                segmentPace === null ? '–' : `${pace(segmentPace)}/km`,
+                segmentPace === null ? '–' : `${pace(segmentPace)}\u00A0/km`,
                 plan?.pace_s !== undefined && h.small(' cible'),
                 plan?.hr !== undefined && h.small(` FC ${plan.hr.low}–${plan.hr.high}`)
               ),
@@ -431,7 +431,7 @@ const RacePageNoDeps = Html.component({
                           AreaStatus(
                             h,
                             areaDownload.progress,
-                            'Le relief vient des tuiles d’AWS, à 30 m. IGN donne le relief au mètre et les photos aériennes, téléchargés une fois sur ce serveur.'
+                            'Le relief vient d’AWS, à 30 m. Au mètre et avec les photos, il vient d’IGN, qui reçoit la zone de ta course (AWS hors de France).'
                           ),
                           areaDownload
                             .start(h.button.class('secondary', 'small'))
@@ -471,8 +471,9 @@ const RacePageNoDeps = Html.component({
               ),
             prediction !== null && Passings(h, prediction),
             prediction !== null && Fuelling(h, view, prediction),
-            h.section.children(
-              h.h2('Segment par segment'),
+            // Read before the day, not on it: folded behind its count
+            h.details.class('race-segments').children(
+              h.summary(`Segment par segment (${view.segments.length})`),
               Plan(h, view, (km) =>
                 RacePageMessage.HoveredTrack({ index: km === null ? null : pointAt(track, km) })
               )
