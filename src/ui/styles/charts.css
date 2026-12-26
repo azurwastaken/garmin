@@ -151,6 +151,18 @@ details.table-view summary {
   color: var(--muted);
   font-size: 13px;
 }
+/* A day keeps on one line, whatever the columns beside it, so on a phone these stand closer */
+.table-view td:first-child {
+  min-width: 6.4em;
+}
+@media (max-width: 599px) {
+  .table-view :is(th, td) + :is(th, td) {
+    padding-left: 4px;
+  }
+  .table-view :is(th, td):not(:last-child) {
+    padding-right: 4px;
+  }
+}
 .stack-charts h3 {
   margin: 20px 0 8px;
   color: var(--ink-2);

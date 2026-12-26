@@ -296,6 +296,9 @@
 .food-hand .line-edit > button {
   grid-column: span 2;
 }
+.food-hand .line-edit > button {
+  padding-inline: 8px;
+}
 .food-grams {
   display: inline-flex;
   align-items: center;

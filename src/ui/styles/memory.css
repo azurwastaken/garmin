@@ -145,7 +145,9 @@
   justify-content: space-between;
   gap: 8px;
 }
+/* Under the row's own button, which stands 8px out of the column */
 .thing-forget {
+  margin-right: -8px;
   margin-left: auto;
 }
 .thing-more .line-edit {

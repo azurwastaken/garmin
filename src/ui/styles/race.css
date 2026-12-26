@@ -177,13 +177,18 @@
 .race-page > .back + .page-head {
   margin-top: 4px;
 }
+/* The figures go under the countdown where three of them would not fit beside it */
 .race-hero {
-  display: grid;
-  gap: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 24px 48px;
   margin-bottom: 32px;
 }
 .race-hero .facts {
+  flex: 1 1 320px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 0;
   margin-top: 0;
 }
 @media (min-width: 1024px) {
@@ -197,14 +202,6 @@
   display: block;
   margin: 4px 0 0;
 }
-@media (min-width: 600px) {
-  .race-hero {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: end;
-    gap: 48px;
-  }
-}
-
 /* On the day and the day before: the plan before the course */
 @media (max-width: 1023px) {
   .with-pane.race-day > .pane {

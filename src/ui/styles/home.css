@@ -643,6 +643,13 @@ a.moment-title::after {
   background: var(--meals-tint);
   color: var(--meals-ink);
 }
+/* What was noted lately: the days on one column, each beside the first line of its note */
+.journal .lines > li {
+  align-items: baseline;
+}
+.journal .when {
+  flex: 0 0 6.5em;
+}
 /* When the watch was last read, and the tap that reads it again */
 .watch {
   display: flex;
