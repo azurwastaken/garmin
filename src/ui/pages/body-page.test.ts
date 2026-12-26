@@ -225,7 +225,11 @@ describe('BodyPage', () => {
         yield* play.expect(Locator.text('Chargement du modèle…')).toExist()
         yield* play.expect(Locator.className('body-atlas')).toBeAbsent()
         // The model's licences are owed on every state of the page
-        yield* play.expect(Locator.text('Z-Anatomy', { exact: false })).toExist()
+        yield* play.expect(HtmlLocator.role('link', { name: 'Z-Anatomy', hidden: true })).toExist()
+        yield* play
+          .expect(Locator.text('Z-Anatomy – The libre 3D atlas of anatomy – CC BY-SA 4.0'))
+          .toExist()
+        yield* play.expect(Locator.text('https://www.z-anatomy.com', { exact: false })).toBeAbsent()
       })
     )
   )

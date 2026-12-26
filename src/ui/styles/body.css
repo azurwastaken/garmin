@@ -451,17 +451,17 @@
 }
 
 /* How it is read, and the model's licences, at the end */
-.body-credits {
-  max-width: 640px;
-  margin-top: 32px;
+.body-credits ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.body-credits small {
+  display: block;
+  margin-top: 2px;
   color: var(--muted);
   font-size: 13px;
-}
-.body-credits p {
-  margin: 4px 0;
-}
-.body-credits a {
-  color: inherit;
-  overflow-wrap: anywhere;
 }
 /* --- end /body --- */

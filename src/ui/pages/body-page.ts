@@ -235,30 +235,32 @@ const Method = (h: H) =>
     h.p('Ce que tu notes va au journal, où Claude le retrouve quand tu lui parles d’une douleur.')
   )
 
-// ATTRIBUTION.md's required lines (CC BY-SA)
+// The model's sources, folded: ATTRIBUTION.md's required lines (CC BY-SA) kept word for word, each
+// source named by its link
 const Credits = (h: H) =>
-  h.footer
-    .class('note body-credits')
+  h.details
+    .class('body-credits')
     .children(
+      h.summary('Sources'),
       h.p(
-        h.strong('Z-Anatomy – The libre 3D atlas of anatomy – CC BY-SA 4.0'),
-        ' (',
-        h.a.attr('href', 'https://www.z-anatomy.com').children('https://www.z-anatomy.com'),
-        ', ',
-        h.a
-          .attr('href', 'https://github.com/Z-Anatomy/Models-of-human-anatomy')
-          .children('https://github.com/Z-Anatomy/Models-of-human-anatomy'),
-        ')'
+        'Le corps en 3D vient de deux atlas d’anatomie libres. Il est modifié ici (sélection, tendons séparés, compression) et diffusé sous la même licence, CC BY-SA 4.0.'
       ),
-      h.p(
-        h.strong('BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP'),
-        ' (',
-        h.a
-          .attr('href', 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html')
-          .children('https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html'),
-        ')'
-      ),
-      h.p('Modèle modifié (sélection, tendons séparés, compression) et diffusé sous CC BY-SA 4.0.')
+      h.ul.children(
+        h.li(
+          h.a.attr('href', 'https://www.z-anatomy.com').children('Z-Anatomy'),
+          ', l’atlas, et ',
+          h.a
+            .attr('href', 'https://github.com/Z-Anatomy/Models-of-human-anatomy')
+            .children('ses modèles'),
+          h.small('Z-Anatomy – The libre 3D atlas of anatomy – CC BY-SA 4.0')
+        ),
+        h.li(
+          h.a
+            .attr('href', 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html')
+            .children('BodyParts3D'),
+          h.small('BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP')
+        )
+      )
     )
 
 export const BodyPageNoDeps = BodyPageDef.make({
@@ -468,8 +470,7 @@ export const BodyPageNoDeps = BodyPageDef.make({
         )
       ),
       Model(),
-      h.div.class('card folds').children(Method(h)),
-      Credits(h)
+      h.div.class('card folds').children(Method(h), Credits(h))
     )
   },
 })
