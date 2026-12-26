@@ -142,7 +142,7 @@
   :root:has(
     .shell:is([data-place='sport'], [data-place='ahead'], [data-place='settings']),
     .home[data-sky='afternoon'],
-    .bare[data-page='consent']
+    .bare:is([data-page='consent'], [data-page='allowed'])
   ) {
     --page: #092723;
     --surface: #123932;
@@ -178,13 +178,15 @@
     --lake-square: url('/themes/refuge/noon-square.webp');
   }
 }
-/* And at night: the health; the home from the evening on; the way in */
+/* And at night: the health; the home from the evening on; the password and the accesses; the way in */
 @media screen {
   :root:has(
     .shell[data-place='health'],
+    .password-page,
+    .access-page,
     .home:is([data-sky='evening'], [data-sky='night']),
     .lost,
-    .bare[data-page='login']
+    .bare:is([data-page='login'], [data-page='denied'], [data-page='refused'])
   ) {
     --page: #091629;
     --surface: #142640;
@@ -1036,8 +1038,11 @@
    side, what is asked at the other; on a phone one over the other --- */
 @media screen {
   :root .bare {
+    display: grid;
     grid-template-rows: min(44dvh, 340px) auto;
     align-content: start;
+    min-height: 100dvh;
+    box-sizing: border-box;
     max-width: none;
     margin: 0;
     padding: 0 0 max(48px, env(safe-area-inset-bottom));
@@ -1071,6 +1076,7 @@
     mask: url('/themes/refuge/sunrise.svg') center / contain no-repeat;
   }
   :root .bare-body {
+    display: grid;
     grid-row: 2;
     align-content: start;
     gap: 24px;
@@ -1125,6 +1131,34 @@
     align-content: center;
     max-width: none;
     padding: 40px;
+  }
+}
+
+/* A request for an access, written by the server: its lines closer, its one way on as wide as the
+   column */
+@media screen {
+  :root
+    .bare:is(
+      [data-page='consent'],
+      [data-page='allowed'],
+      [data-page='denied'],
+      [data-page='refused']
+    )
+    .bare-body {
+    gap: 16px;
+  }
+  :root .bare-body > :is(h1, p, ul, form) {
+    margin: 0;
+  }
+  :root .bare-body li + li {
+    margin-top: 8px;
+  }
+  :root .bare .actions {
+    margin-top: 8px;
+  }
+  :root .bare .actions > :only-child {
+    flex: 1;
+    justify-content: center;
   }
 }
 
@@ -1304,17 +1338,141 @@
 }
 
 /* --- The settings, the accounts and the accesses: a sheet each, two abreast once there is room --- */
-:root :is(.accounts-page, .password-page) {
+:root :is(.settings-page, .accounts-page, .password-page) {
   max-width: none;
 }
-:root .accounts-page {
+:root main:is(.settings-page, .accounts-page) {
   gap: 12px;
 }
+/* The page's own gaps part its sheets, not the margins of a page's flow */
+:root
+  main:is(.settings-page, .accounts-page, .password-page)
+  > :is(section, .card, .folds, details):nth-child(n) {
+  margin-top: 0;
+}
+/* The settings: on a phone the line over the title as low as the way back over the others' */
+@media (max-width: 599px) {
+  :root .settings-page > .page-head > :first-child {
+    padding-top: 12px;
+  }
+}
+/* A group of the settings is one sheet, its title in it: the switches lose their own */
+:root .settings-group.settings-group {
+  gap: 16px;
+  padding: var(--sheet);
+  border-radius: var(--round-4);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .settings-group > .group-body.card {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:root .settings-group .group-head .sub {
+  margin-top: 8px;
+}
+:root .settings-group .settings-links {
+  padding-block: 0;
+}
+/* The look: the home's three arrangements drawn, the seven themes a list of rows, each a small
+   picture, its words and the tick of the one chosen */
+:root .picks + .picks .pick {
+  grid-template-columns: 64px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 12px 6px 6px;
+  background: var(--wash);
+}
+:root .picks + .picks {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+:root .picks + .picks .pick-art {
+  border-radius: var(--round-1);
+}
+:root .picks + .picks .pick-words {
+  padding: 0;
+}
+:root .picks + .picks .pick-check {
+  position: static;
+  box-shadow: none;
+}
+:root .pick {
+  background: var(--wash);
+}
+:root .pick:has(:checked) {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+:root .pick:has(:checked) .pick-check {
+  background: var(--gold);
+  color: var(--page);
+}
+@media (min-width: 600px) {
+  :root .picks + .picks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* The last one, alone on its line, takes it whole */
+  :root .picks + .picks .pick:last-of-type:nth-of-type(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1024px) {
+  :root .settings-group.settings-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The switches at one side, the look at the other, the account's pages under both, two abreast */
+  :root .settings-page:has(> .settings-group) {
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  :root .settings-page > :is(.page-head, .skeleton) {
+    grid-column: 1 / -1;
+  }
+  :root .settings-page > .settings-group:has(.picks) {
+    grid-area: 2 / 2;
+  }
+  :root .settings-page > .settings-group:has(.switch-board) {
+    grid-area: 2 / 1;
+  }
+  :root .settings-page > .settings-group:has(.settings-links) {
+    grid-column: 1 / -1;
+  }
+  :root .settings-group .settings-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+  }
+  :root .settings-links li:nth-child(2) {
+    border-top: 0;
+  }
+  :root .picks + .picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root .picks + .picks .pick:last-of-type:nth-of-type(odd) {
+    grid-column: auto;
+  }
+  :root .switch-board {
+    display: block;
+    columns: 2;
+    column-gap: 32px;
+  }
+  :root .switch-group {
+    break-inside: avoid;
+  }
+  :root .switch-group + .switch-group {
+    margin-top: 24px;
+  }
+}
+/* The accounts */
 :root .accounts.accounts {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-items: start;
+  margin: 0;
   padding: 0;
   background: none;
   box-shadow: none;
@@ -1327,19 +1485,31 @@
   box-shadow: inset 0 0 0 1px var(--line);
 }
 :root .password-page .card {
-  max-width: 540px;
+  max-width: 640px;
 }
 @media (min-width: 600px) {
   :root .accounts > li {
     padding: 4px 20px;
+  }
+  /* The new password and its copy side by side */
+  :root .password-page form.stack {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  :root .password-page form.stack > :not(label:nth-of-type(n + 2)) {
+    grid-column: 1 / -1;
   }
 }
 @media (min-width: 1024px) {
   :root .accounts:has(> .account) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  /* The watch, the first of them, at one side of the others */
-  :root .accounts > .account:first-child {
+  /* The watch opened, at one side of the others, which keep close under one another */
+  :root .accounts:has(> .account:first-child > .account-body:not([hidden])) {
+    grid-template-rows: auto auto 1fr;
+  }
+  :root .accounts > .account:first-child:has(> .account-body:not([hidden])) {
     grid-row: span 3;
   }
   :root .access-page {
