@@ -122,6 +122,14 @@ const CASES: ReadonlyArray<{
     says: ['La séance prévue est faite.'],
   },
   {
+    name: 'on plan, nothing of the plan done yet, sessions done beside it',
+    inputs: {
+      planned: [plan(day(5))],
+      activities: [...HISTORY, run(day(0), { sport: 'road_biking' }), run(day(2))],
+    },
+    says: ['1 séance prévue d’ici dimanche.', 'Tu en as ajouté 2 en dehors du plan.'],
+  },
+  {
     name: 'behind, the week going',
     inputs: {
       planned: [plan(day(0)), plan(day(1)), plan(day(5))],
@@ -398,7 +406,7 @@ describe('weekOf', () => {
     )
     expect(week.reference_weeks).toBe(4)
     expect(week.figures).toStrictEqual([
-      { key: 'hours', value: 3.7, reference: 2.5, word: 'plus que d’habitude' },
+      { key: 'hours', value: 3.67, reference: 2.5, word: 'plus que d’habitude' },
       { key: 'distance', value: 42, reference: 27, word: 'plus que d’habitude' },
       { key: 'load', value: 160, reference: 180, word: 'comme d’habitude' },
       { key: 'ascent', value: 480, reference: 120, word: 'plus que d’habitude' },
@@ -410,7 +418,7 @@ describe('weekOf', () => {
     const week = weekOf(inputsOf({ activities: [...HISTORY, run(day(0))] }))
     expect(week.figures[0]).toStrictEqual({
       key: 'hours',
-      value: 0.8,
+      value: 0.83,
       reference: 2.5,
       word: 'en cours',
     })
@@ -440,7 +448,7 @@ describe('weekOf', () => {
   test('has no reference before the first data', () => {
     const week = weekOf(inputsOf({ first_day: day(0), activities: [run(day(0))] }))
     expect(week.reference_weeks).toBe(0)
-    expect(week.figures[0]).toMatchObject({ value: 0.8, reference: null, word: 'sans référence' })
+    expect(week.figures[0]).toMatchObject({ value: 0.83, reference: null, word: 'sans référence' })
   })
 
   describe('the one thing to change next week', () => {

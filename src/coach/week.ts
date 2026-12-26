@@ -374,7 +374,8 @@ const figuresOf = (measured: Measured, when: Week['when']): Array<Figure> => {
     ascent: [measured.week.ascent, meanOf(measured.reference, (totals) => totals.ascent)],
     nights: [mean(measured.nights), mean(measured.referenceNights)],
   }
-  const digits: Record<FigureKey, number> = { hours: 1, distance: 1, load: 0, ascent: 0, nights: 1 }
+  // Hours to the hundredth: the page writes them to the minute
+  const digits: Record<FigureKey, number> = { hours: 2, distance: 1, load: 0, ascent: 0, nights: 2 }
   return Arr.map(['hours', 'distance', 'load', 'ascent', 'nights'] as const, (key) => {
     const [value, reference] = values[key]
     const shown = known ? round(value, digits[key]) : null
@@ -493,18 +494,25 @@ const unplannedSays = (facts: Facts): string => {
   return `Rien n’était prévu sur la montre, tu as fait ${plural(count, 'séance')}.`
 }
 
+// Nothing missed: what is done of the plan, and what is still to come
+const planSaid = (planned: number, done: number, toCome: number) => {
+  if (toCome === 0) {
+    return planned > 1
+      ? `Les ${planned} séances prévues sont faites.`
+      : 'La séance prévue est faite.'
+  }
+  if (done === 0) {
+    return `${counted(toCome, 'séance', 'prévue')} d’ici dimanche.`
+  }
+  return `${counted(done, 'séance', 'faite')} sur ${planned}, ${toCome} encore à venir.`
+}
+
 const onPlanSays = (facts: Facts): Array<string> => {
-  const planned = plannedCount(facts)
-  const done = countOf(facts, 'done')
-  const toCome = countOf(facts, 'planned')
   const extra = countOf(facts, 'extra')
-  const all =
-    planned > 1 ? `Les ${planned} séances prévues sont faites.` : 'La séance prévue est faite.'
-  const said =
-    toCome === 0
-      ? all
-      : `${counted(done, 'séance', 'faite')} sur ${planned}, ${toCome} encore à venir.`
-  return [said, ...(extra > 0 ? [`Tu en as ajouté ${extra} en dehors du plan.`] : [])]
+  return [
+    planSaid(plannedCount(facts), countOf(facts, 'done'), countOf(facts, 'planned')),
+    ...(extra > 0 ? [`Tu en as ajouté ${extra} en dehors du plan.`] : []),
+  ]
 }
 
 // The first sentences: the first case that applies
