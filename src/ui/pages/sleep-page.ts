@@ -333,7 +333,12 @@ const Method = <M>(h: Html.H<M>, analysis: boolean) =>
       )
   )
 
-const Loaded = <M>(h: Html.H<M>, view: SleepView, analysis: boolean) => {
+const Loaded = <M>(
+  h: Html.H<M>,
+  view: SleepView,
+  parts: { readonly analysis: boolean; readonly diary: boolean }
+) => {
+  const { analysis, diary } = parts
   const night = view.last
   if (night === null) {
     return [
@@ -366,6 +371,7 @@ const Loaded = <M>(h: Html.H<M>, view: SleepView, analysis: boolean) => {
               floored: view.days < INSIGHT_MIN_DAYS,
               today: view.today,
               meals: view.meals,
+              diary,
             })
           : [])
       )
@@ -390,9 +396,10 @@ const SleepPageNoDeps = Html.component({
   view: (h) => {
     const { days } = h.props.route.search
     // Off until the settings say so, as the shell's nav
-    const analysis =
-      AsyncResult.isSuccess(h.queries.settings) &&
-      h.queries.settings.value.features.includes('sleep')
+    const features = AsyncResult.isSuccess(h.queries.settings)
+      ? h.queries.settings.value.features
+      : []
+    const parts = { analysis: features.includes('sleep'), diary: features.includes('nutrition') }
     return h.main.class('sleep-page').children(
       AsyncResult.match(h.queries.sleep, {
         // The period switch does not wait for the nights
@@ -405,7 +412,7 @@ const SleepPageNoDeps = Html.component({
           PageHead(h, null),
           h.p.attr('role', 'alert').children('Le sommeil ne se charge pas.'),
         ],
-        onSuccess: ({ value }) => Loaded(h, value, analysis),
+        onSuccess: ({ value }) => Loaded(h, value, parts),
       })
     )
   },

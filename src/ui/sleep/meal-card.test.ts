@@ -40,6 +40,7 @@ describe('MealCard', () => {
       const play = yield* HtmlPlay.make(MealCard, {
         plan: PLAN,
         today: TODAY,
+        diary: false,
         meals: [mealOf('12:40', 'lunch'), { ...mealOf('16:00', 'snack'), note: 'une pomme' }],
       })
       yield* play
@@ -60,7 +61,12 @@ describe('MealCard', () => {
 
   test.effect('says why there is no advice yet, and that nothing is logged', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(MealCard, { plan: TOO_FEW, today: TODAY, meals: [] })
+      const play = yield* HtmlPlay.make(MealCard, {
+        plan: TOO_FEW,
+        today: TODAY,
+        diary: false,
+        meals: [],
+      })
       yield* play.expect(Locator.text('Trop peu de nuits pour une fenêtre.')).toExist()
       yield* play.expect(Locator.className('meal-times')).toBeAbsent()
       yield* play.expect(Locator.text('Aucun repas noté aujourd’hui.')).toExist()
@@ -71,7 +77,12 @@ describe('MealCard', () => {
   test.effect('logs a dinner in one tap, undoable', () => {
     const tracker = trackerOf([])
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(MealCard, { plan: PLAN, today: TODAY, meals: [] })
+      const play = yield* HtmlPlay.make(MealCard, {
+        plan: PLAN,
+        today: TODAY,
+        diary: false,
+        meals: [],
+      })
       yield* play.click(dinner)
       assert.deepStrictEqual(tracker.logged, [{ kind: 'dinner' }])
       yield* play.expect(last).toHaveText('Noté : Dîner du 10 mars 2026 à 20:30Annuler')
@@ -87,7 +98,12 @@ describe('MealCard', () => {
   test.effect('logs a meal at another time, of another day', () => {
     const tracker = trackerOf([])
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(MealCard, { plan: PLAN, today: TODAY, meals: [] })
+      const play = yield* HtmlPlay.make(MealCard, {
+        plan: PLAN,
+        today: TODAY,
+        diary: false,
+        meals: [],
+      })
       // The form opens on a dinner, today
       yield* play.expect(kind).toHaveValue('dinner')
       yield* play.expect(HtmlLocator.label('Jour')).toHaveValue(TODAY)
@@ -115,7 +131,12 @@ describe('MealCard', () => {
     const lunch = mealOf('12:40', 'lunch')
     const tracker = trackerOf([lunch])
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(MealCard, { plan: PLAN, today: TODAY, meals: [lunch] })
+      const play = yield* HtmlPlay.make(MealCard, {
+        plan: PLAN,
+        today: TODAY,
+        diary: false,
+        meals: [lunch],
+      })
       yield* play.click(HtmlLocator.role('button', { name: 'Supprimer : Déjeuner de 12:40' }))
       assert.deepStrictEqual(tracker.deleted, [lunch.time])
       assert.deepStrictEqual(tracker.meals(), [])
@@ -126,7 +147,12 @@ describe('MealCard', () => {
   test.effect('shows why a write was refused, and takes the next one', () => {
     const logged: Array<unknown> = []
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(MealCard, { plan: PLAN, today: TODAY, meals: [] })
+      const play = yield* HtmlPlay.make(MealCard, {
+        plan: PLAN,
+        today: TODAY,
+        diary: false,
+        meals: [],
+      })
       yield* play.type(HtmlLocator.label('Heure'), '23:59')
       yield* play.click(add)
       yield* play
@@ -150,11 +176,41 @@ describe('MealCard', () => {
     )
   })
 
+  test.effect('with the food diary on, sends another meal to Repas and keeps its meals there', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MealCard, {
+        plan: PLAN,
+        today: TODAY,
+        diary: true,
+        meals: [
+          { ...mealOf('08:00', 'breakfast'), from: 'diary', timed: false },
+          { ...mealOf('12:40', 'lunch'), from: 'diary' },
+          mealOf('20:10', 'dinner'),
+        ],
+      })
+      yield* play.expect(dinner).toExist()
+      yield* play.expect(add).toBeAbsent()
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Noter un autre repas dans Repas' }))
+        .toHaveAttribute('href', '/repas')
+      // A food noted later has no hour of its own
+      yield* play.expect(today).toHaveText(/–Petit-déjeunerRepas.*12:40DéjeunerRepas.*20:10Dîner/u)
+      yield* play.expect(HtmlLocator.role('link', { name: 'Repas' })).toHaveCount(2)
+      yield* play
+        .expect(HtmlLocator.role('button', { name: 'Supprimer : Déjeuner de 12:40' }))
+        .toBeAbsent()
+      yield* play
+        .expect(HtmlLocator.role('button', { name: 'Supprimer : Dîner de 20:10' }))
+        .toExist()
+    }).pipe(over(hostOf({})))
+  )
+
   test.effect('holds its buttons while a write is on its way', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(MealCard, {
         plan: PLAN,
         today: TODAY,
+        diary: false,
         meals: [mealOf('12:40', 'lunch')],
       })
       yield* play.click(dinner)

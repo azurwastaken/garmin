@@ -94,6 +94,26 @@ layer(TestLayer, { excludeTestServices: true })('Stats', (test) => {
       // The run is today's: no night follows it yet, and the nights before it follow unknown days
       expect(Arr.map(sleep.insights.load, (bucket) => bucket.nights)).toStrictEqual([0, 0, 0, 0])
       expect(yield* stats.sleepInsights(30)).toMatchObject({ from: addDays(today, -29), nights: 2 })
+      // Today's meals of the food diary too, a meal once: a lunch noted later, at its usual clock
+      expect(sleep.meals).toStrictEqual([])
+      yield* put(`food/${Str.slice(today, 0, 4)}/${today}.json`, {
+        day: today,
+        items: [
+          {
+            id: `${addDays(today, 1)}T08:00:00.000Z`,
+            time: `${today} 12:30:00`,
+            meal: 'lunch',
+            name: 'Riz',
+            amount: 150,
+            unit: 'g',
+            nutrients: null,
+          },
+        ],
+      })
+      yield* Ingest.use((ingest) => ingest.run())
+      expect(
+        Arr.map((yield* stats.sleep(30)).meals, (meal) => [meal.kind, meal.from, meal.timed])
+      ).toStrictEqual([['lunch', 'diary', false]])
       // The whole history: from the first night (at least 30)
       expect(yield* stats.sleep('all')).toMatchObject({ span: 'all', days: 30 })
       expect((yield* stats.runs('all')).weeks).toHaveLength(26)

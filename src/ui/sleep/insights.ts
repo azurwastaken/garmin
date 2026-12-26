@@ -76,16 +76,18 @@ export const Insights = <M>(
     readonly floored: boolean
     readonly today: string
     readonly meals: SleepView['meals']
+    // The food diary is on: a meal at another time is noted there
+    readonly diary: boolean
   }
 ) => {
-  const { insights, floored, today, meals } = options
+  const { insights, floored, today, meals, diary } = options
   const why = `Lu sur les ${insights.nights} nuits mesurées depuis le ${shortDate(insights.from)}${floored ? `, ${INSIGHT_MIN_DAYS} jours au moins quelle que soit la période` : ''}. Des associations, pas des causes.`
   return [
     h.section
       .key('tonight')
       .class('card tonight')
       .children(h.h2('Ce soir'), TonightBody(h, insights.plan, why)),
-    MealCard(h, { props: { plan: insights.plan, today, meals } }),
+    MealCard(h, { props: { plan: insights.plan, today, meals, diary } }),
   ]
 }
 
