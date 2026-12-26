@@ -2,8 +2,13 @@ import { Schema, Array as Arr, String as Str } from 'effect'
 import { UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import { isShown, searchStructures, structureLabel, structureOf } from '../../anatomy/catalog.ts'
-import { CatalogJson } from '../catalog.ts'
+import {
+  CatalogJson,
+  isShown,
+  searchStructures,
+  structureLabel,
+  structureOf,
+} from '../../anatomy/catalog.ts'
 
 import { LayerJson, SideFilterJson } from './body-scene.ts'
 

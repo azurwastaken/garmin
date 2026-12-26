@@ -2,7 +2,7 @@ import { Effect, Queue, Schema, Stream } from 'effect'
 import { Mount, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import { CatalogJson } from '../catalog.ts'
+import { CatalogJson } from '../../anatomy/catalog.ts'
 
 // The body map's 3D view (/body, /renfo): the anatomy model drawn in ink or as a hologram, as the
 // sheet says (--body-drawing), its structures hovered and clicked, the pains pinned. The server

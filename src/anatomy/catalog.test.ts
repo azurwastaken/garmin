@@ -1,9 +1,10 @@
-import { Array as Arr, Record as Rec } from 'effect'
+import { Array as Arr, Record as Rec, Schema } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { anatomyCatalog } from '../../test/fixtures.ts'
 
 import {
+  CatalogJson,
   bodyMismatch,
   closestIds,
   isShown,
@@ -69,6 +70,37 @@ describe('the structures', () => {
       'vastus_lateralis_r',
     ])
     expect(closestIds(catalog, 'achilles', 'left')).toStrictEqual([])
+  })
+})
+
+describe('the names as read', () => {
+  const read = Schema.decodeUnknownSync(CatalogJson)
+  const achilles = {
+    achilles_tendon_l: {
+      latin: 'tendo calcaneus',
+      english: 'Achilles tendon',
+      french: "tendon d'Achille",
+      french_alt: "tendon calcanéen d'Achille",
+      kind: 'tendon',
+      side: 'left',
+      region: 'lower_leg',
+    },
+  }
+
+  // The catalogue's straight apostrophe once reached the pages, each set to fix it
+  test('take the typographic apostrophe, once and for every page', () => {
+    const found = read(achilles)
+    expect(found['achilles_tendon_l']?.french).toBe('tendon d’Achille')
+    expect(found['achilles_tendon_l']?.french_alt).toBe('tendon calcanéen d’Achille')
+    expect(read(Schema.encodeSync(CatalogJson)(found))).toStrictEqual(found)
+  })
+
+  test('are still found with either apostrophe typed', () => {
+    for (const query of ["d'achille", 'd’achille', 'achille']) {
+      expect(ids(searchStructures(read(achilles), query, everything))).toStrictEqual([
+        'achilles_tendon_l',
+      ])
+    }
   })
 })
 

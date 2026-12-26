@@ -12,7 +12,6 @@ import {
   progressOf,
   spokenDay,
   stripOf,
-  typographic,
   weekWords,
 } from './words.ts'
 
@@ -164,13 +163,5 @@ describe('progressOf', () => {
     assert.isNull(one.change)
     assert.isNull(changeWords(one))
     assert.strictEqual(changeWords(of([point({ seconds: 30 }), point({ seconds: 30 })])), 'stable')
-  })
-
-  test('writes a catalog name with the typographic apostrophe', () => {
-    assert.strictEqual(
-      typographic('tendon d’Achille, côté gauche'),
-      'tendon d’Achille, côté gauche'
-    )
-    assert.strictEqual(typographic('Mollets'), 'Mollets')
   })
 })

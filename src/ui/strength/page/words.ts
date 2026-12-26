@@ -199,6 +199,3 @@ export const changeWords = ({ change, unit }: Progress) => {
   }
   return `${change > 0 ? '+' : '−'}${fmt(size, unit === 'kg' ? 1 : 0)}\u00A0${UNIT_WORD[unit]}`
 }
-
-// A name from the catalog as the page writes its own: the typographic apostrophe
-export const typographic = (text: string) => Str.replaceAll(text, "'", '’')

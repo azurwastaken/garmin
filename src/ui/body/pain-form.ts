@@ -3,7 +3,7 @@ import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, UiRpc, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import { painLevel, structureLabel } from '../../anatomy/catalog.ts'
+import { StructureJson, painLevel, structureLabel } from '../../anatomy/catalog.ts'
 import { BODY_PERIODS } from '../../api/periods.ts'
 import { WebRpcs } from '../../api/rpcs.ts'
 import {
@@ -15,7 +15,6 @@ import {
   SIDES,
 } from '../../journal/body-terms.ts'
 import { JournalNoteJson, NoteBodyJson } from '../../journal/note.ts'
-import { StructureJson } from '../catalog.ts'
 import { Icon } from '../kit/icons.ts'
 import { GetBodyHistory } from '../queries/get-body-history.ts'
 import { JournalTag } from '../queries/tags.ts'

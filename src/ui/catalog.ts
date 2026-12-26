@@ -3,9 +3,8 @@ import { FetchHttpClient, HttpClient, HttpClientResponse } from 'effect/http'
 import { AsyncResult } from 'effect/reactivity'
 import { Query } from 'effect/ui'
 
-import { TISSUES } from '../anatomy/catalog.ts'
+import { CatalogJson } from '../anatomy/catalog.ts'
 import type { Catalog } from '../anatomy/catalog.ts'
-import { SIDES } from '../journal/body-terms.ts'
 
 // The anatomy model's catalog for the pages that draw the body map (/body, /renfo): read once,
 // in the browser only, from the server's /anatomy/structures.json; absent without the model.
@@ -21,19 +20,6 @@ import { SIDES } from '../journal/body-terms.ts'
 //
 // The server never reads it (`server: false`): its render shows the 'loading' state. A test gives
 // its own: `GetCatalog.toLayer(() => Effect.succeed(catalog))`.
-
-export const StructureJson = Schema.Struct({
-  latin: Schema.String,
-  english: Schema.String,
-  french: Schema.String,
-  french_alt: Schema.NullOr(Schema.String),
-  kind: Schema.Literals(TISSUES),
-  side: Schema.Literals(SIDES),
-  region: Schema.String,
-})
-
-// By the model's mesh names: anatomy/catalog.ts's Catalog
-export const CatalogJson = Schema.Record(Schema.String, StructureJson)
 
 // The catalog could not be read: the server's answer, or the network's
 export class CatalogFailed extends Schema.TaggedError<CatalogFailed>()('CatalogFailed', {
