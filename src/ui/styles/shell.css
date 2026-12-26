@@ -85,7 +85,17 @@ html:has(.shell) {
   font: 540 15px/1 var(--sans);
   cursor: pointer;
 }
-.say-button > :is(span, kbd) {
+/* Its words, for who cannot see the cross */
+.say-button > span,
+.places .settings-button > span,
+.topbar .settings-button > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.say-button > kbd {
   display: none;
 }
 
@@ -150,13 +160,6 @@ html:has(.shell) {
 .settings-button[data-status='active'] {
   background: var(--wash);
   color: var(--ink);
-}
-.topbar .settings-button span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 /* The settings and the way out: a popover (light dismiss, Esc), at the top right on a phone, over
@@ -255,7 +258,6 @@ html:has(.shell) {
     display: flex;
     margin-top: auto;
   }
-  .places .settings-button span,
   .topbar .settings-button {
     display: none;
   }
@@ -344,8 +346,12 @@ html:has(.shell) {
     padding: 0 12px;
     color: var(--ink-2);
   }
-  .places .settings-button span {
-    display: inline;
+  .places .settings-button > span,
+  .say-button > span {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
   }
   .topbar {
     display: none;
@@ -357,9 +363,6 @@ html:has(.shell) {
     width: 216px;
     height: 48px;
     padding: 0 12px;
-  }
-  .say-button > span {
-    display: inline;
   }
   .say-button > kbd {
     display: block;
