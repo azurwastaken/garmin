@@ -1,9 +1,9 @@
-import { Array as Arr, Number as Num, Option, Order, Schema, String as Str, pipe } from 'effect'
+import { Array as Arr, Number as Num, Option, Order, String as Str, pipe } from 'effect'
 
-import { addDays, daysBetween, isDay, mondayOf } from '../days.ts'
+import { addDays, daysBetween, mondayOf } from '../days.ts'
 import { fmt, hours, longDay, plural, shortDate, sport as sportName } from '../format.ts'
 import { PAIN_CAP } from '../morning/decision.ts'
-import { restingOn, StatusDay } from '../morning/status.ts'
+import { restingOn } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import { mean, present, round } from '../numbers.ts'
 import { sportFamily, stillPlanned } from '../nutrition/day-type.ts'
@@ -15,16 +15,11 @@ import type { DoneSession, PlannedSession } from '../nutrition/day-type.ts'
 // nutrition plan matches them (day-type.ts's stillPlanned). Each optional part (strength, body,
 // goals, nutrition, races) is read only while it is on: off, its input is null.
 
-// A Monday, the week's key
-export const Monday = StatusDay.check(
-  Schema.makeFilter((day) => (isDay(day) && mondayOf(day) === day) || 'a Monday, YYYY-MM-DD')
-)
-
 // The thresholds, each with its source
 // The week's load against the mean of the REFERENCE_WEEKS before: above LOAD_RATIO it rose too
 // fast, under LOAD_LOW it fell. The acute:chronic workload ratio's bounds and its four-week chronic
 // window (Gabbett 2016, Br J Sports Med 50(5):273-280)
-export const LOAD_RATIO = 1.3
+const LOAD_RATIO = 1.3
 const LOAD_LOW = 0.8
 export const REFERENCE_WEEKS = 4
 // A race this close changes the week: the app's own rule (a taper's last days)
@@ -662,7 +657,7 @@ const proteinChange = (facts: Facts): Change | null => {
 }
 
 const changeOf = (facts: Facts): Change | null => {
-  if (facts.when === 'future') {
+  if (facts.when === 'future' || isEmpty(facts)) {
     return null
   }
   const missed = countOf(facts, 'missed')

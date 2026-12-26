@@ -4,15 +4,20 @@ import { Anatomy, readableCatalog } from '../anatomy/anatomy.ts'
 import { Assistant } from '../assistant/assistant.ts'
 import { Blood } from '../blood/blood.ts'
 import { Caffeine } from '../caffeine/caffeine.ts'
-import { parisToday, parisWall } from '../days.ts'
+import { plannedOn, readWeek } from '../coach/read.ts'
+import { moveRefusal, weekOf } from '../coach/week.ts'
+import type { WeekInputs } from '../coach/week.ts'
+import { addDays, mondayOf, parisToday, parisWall } from '../days.ts'
 import { Diary } from '../food/diary.ts'
 import { mealAt } from '../food/food.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
+import { GarminWorkouts } from '../garmin/workouts.ts'
 import { metricsOf } from '../goals/facts.ts'
 import { Goals } from '../goals/goals.ts'
 import { bodyHistory } from '../journal/history.ts'
 import { Memory } from '../memory/memory.ts'
+import { PAIN_CAP } from '../morning/decision.ts'
 import type { StatusKey } from '../morning/status.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { Nutrition } from '../nutrition/nutrition.ts'
@@ -39,6 +44,7 @@ import { yazioStatus } from '../yazio/sync.ts'
 
 import { INSIGHT_MIN_DAYS } from './periods.ts'
 import type { ANALYSIS_PERIODS, NUTRITION_SPANS, RUNS_SPANS, SLEEP_PERIODS } from './periods.ts'
+import { BadRequest } from './tool.ts'
 
 // What the web pages read, built over the app's services: each view is one call of the pages'
 // RPC group (rpcs.ts names them and types their answers from here, rpc.ts answers them). Plain
@@ -385,3 +391,109 @@ export const memory = Effect.gen(function* () {
   }
 })
 export type MemoryView = Effect.Success<typeof memory>
+
+// The goals' actions over the week's days: those kept, and those kept or missed (an open goal's)
+const goalsOver = (
+  goals: ReadonlyArray<Effect.Success<Goals['Service']['views']>[number]>,
+  week: string
+): NonNullable<WeekInputs['goals']> => {
+  // A closed goal's method has no verdict
+  const open = Arr.filter(goals, (goal) => (goal.followed?.verdict ?? null) !== null)
+  const states = Arr.flatMap(open, (goal) =>
+    Arr.flatMap(goal.followed?.adherence.actions ?? [], (action) =>
+      Arr.filter(action.days, (one) => one.day >= week && one.day <= addDays(week, 6))
+    )
+  )
+  return {
+    done: Arr.filter(states, (one) => one.state === 'kept').length,
+    due: Arr.filter(states, (one) => one.state === 'kept' || one.state === 'missed').length,
+  }
+}
+
+// The week's page (/semaine): the week of the Monday asked (this one by default) as the coach reads
+// it (coach/week.ts), each optional part read only while it is on. Today's decision is the
+// morning's, as on the home page.
+export const week = (asked: string | undefined) =>
+  Effect.gen(function* () {
+    const today = yield* parisToday
+    const monday = asked ?? mondayOf(today)
+    const { features } = yield* Settings.use((settings) => settings.get)
+    const on = (feature: (typeof features)[number]) => features.includes(feature)
+    const read = yield* readWeek(monday)
+    const morning =
+      monday <= today && today <= addDays(monday, 6)
+        ? yield* Stats.use((stats) => stats.morning(today, { strength: on('strength') }))
+        : null
+    // A part's broken file leaves its line out: its own page says why
+    const nutrition = on('nutrition')
+      ? yield* Nutrition.use((service) => service.view(90)).pipe(
+          Effect.catchTag('NutritionError', () => Effect.succeed(null))
+        )
+      : null
+    const target = on('strength')
+      ? yield* Strength.use((service) => service.history(1)).pipe(
+          Effect.map((history) => ({ target: history.target })),
+          Effect.catchTag('StrengthError', () => Effect.succeed(null))
+        )
+      : null
+    const catalog = on('body') && read.pains.length > 0 ? yield* Anatomy.use(readableCatalog) : null
+    return weekOf({
+      week: monday,
+      today,
+      first_day: read.first_day,
+      last_planned: read.last_planned,
+      planned: read.planned,
+      activities: read.activities,
+      nights: read.nights,
+      statuses: yield* Statuses.use((statuses) => statuses.list),
+      decision: morning?.decision.text ?? null,
+      player: on('strength') ? (morning?.strength?.session ?? null) : null,
+      strength: target,
+      pains: on('body')
+        ? Arr.map(
+            Arr.filter(
+              bodyHistory({ from: monday, to: addDays(monday, 6) }, read.pains, catalog).structures,
+              (trend) => trend.max_pain >= PAIN_CAP
+            ),
+            (trend) => ({ label: trend.names?.label ?? trend.structure, worst: trend.max_pain })
+          )
+        : null,
+      goals: on('goals') ? goalsOver(yield* Goals.use((service) => service.views), monday) : null,
+      weight:
+        nutrition?.trend.kind === 'measured' ? { kg_per_week: nutrition.trend.kg_per_week } : null,
+      protein:
+        nutrition === null ? null : { target_g: nutrition.plan.protein_g, days: read.protein },
+      races: on('races')
+        ? Arr.flatMap(yield* Races.use((service) => service.list), (race) =>
+            race._tag === 'Race' ? [{ slug: race.slug, name: race.name, date: race.date }] : []
+          )
+        : null,
+    })
+  })
+export type WeekView = Effect.Success<ReturnType<typeof week>>
+
+// « Déplacer » on the week's page: a session still to come to another day of its week or the next,
+// refused in French before anything leaves (coach/week.ts's moveRefusal), then moved on Garmin's
+// calendar as the MCP's move_workout moves it
+export const moveWorkout = (move: {
+  readonly schedule_id: number
+  readonly name: string
+  readonly from: string
+  readonly to: string
+}) =>
+  Effect.gen(function* () {
+    const refusal = moveRefusal({
+      today: yield* parisToday,
+      from: move.from,
+      to: move.to,
+      taken: yield* plannedOn(move.to),
+    })
+    if (refusal !== null) {
+      return yield* new BadRequest({ message: refusal })
+    }
+    yield* GarminWorkouts.use((workouts) => workouts.move(move)).pipe(
+      Effect.mapError(
+        (error) => new BadRequest({ message: `Garmin n’a rien déplacé (${error.message}).` })
+      )
+    )
+  })

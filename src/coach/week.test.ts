@@ -2,9 +2,10 @@ import { Array as Arr, Schema } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { addDays } from '../days.ts'
+import { Monday } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 
-import { Monday, moveRefusal, weekOf } from './week.ts'
+import { moveRefusal, weekOf } from './week.ts'
 import type { WeekActivity, WeekInputs, WeekPlanned } from './week.ts'
 
 // The week as the coach reads it, over made-up weeks. The week read is the one of Monday 14
@@ -428,6 +429,7 @@ describe('weekOf', () => {
       word: 'inconnue',
     })
     expect(unknown.says).toStrictEqual(['La séance prévue est faite.'])
+    expect(weekOf(inputsOf({ first_day: null, activities: [] })).change).toBeNull()
     const future = weekOf(inputsOf({ today: day(-3) }))
     expect(Arr.map(future.figures, (figure) => [figure.value, figure.word])).toStrictEqual(
       Arr.replicate([null, 'à venir'], 5)
