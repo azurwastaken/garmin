@@ -1,3 +1,4 @@
+import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import type { Moment } from '../../day/day.ts'
@@ -9,7 +10,7 @@ import {
   loadAgainst,
   nightAgainst,
   restingAgainst,
-  tickable,
+  toTick,
   usualBand,
   weightAgainst,
 } from './board-words.ts'
@@ -17,7 +18,7 @@ import {
 // What the board's tiles say beside their figures, each case of it
 
 const nights = (...hours: ReadonlyArray<number | null>) =>
-  hours.map((value) => ({ sleep_s: value === null ? null : value * 3600 }))
+  Arr.map(hours, (value) => ({ sleep_s: value === null ? null : value * 3600 }))
 
 const moment = (over: Partial<Moment> & Pick<Moment, 'id'>): Moment => ({
   kind: 'thing',
@@ -88,7 +89,7 @@ describe('the tiles’ words', () => {
     const done = moment({ id: 'done', state: 'done', tick })
     const late = moment({ id: 'late', state: 'late', tick })
     const none = moment({ id: 'none' })
-    expect(tickable([done, none, late]).map(({ id }) => id)).toStrictEqual(['late', 'done'])
+    expect(Arr.map(toTick([done, none, late]), ({ id }) => id)).toStrictEqual(['late', 'done'])
   })
 
   test('say the day for whoever does not see the band', () => {

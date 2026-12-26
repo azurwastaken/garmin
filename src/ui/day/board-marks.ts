@@ -25,7 +25,7 @@ const scaleOf = (values: ReadonlyArray<number>, band: Band | null) => {
 
 // The line through the values present, broken where one is missing; its points as shares of the
 // box (0 to 1), for the end dot
-export const lineOf = (values: ReadonlyArray<number | null>, band: Band | null) => {
+const lineOf = (values: ReadonlyArray<number | null>, band: Band | null) => {
   const y = scaleOf(present(values), band)
   const x = (index: number) =>
     Num.round(values.length <= 1 ? W / 2 : (index / (values.length - 1)) * W, 2)
@@ -89,3 +89,20 @@ export const Columns = <M>(h: Html.H<M>, values: ReadonlyArray<number>) => {
       )
     )
 }
+
+// A share as a ring, its arc from the top: `share` in percent
+export const Ring = <M>(h: Html.H<M>, share: number) =>
+  h.svg
+    .class('board-ring')
+    .attrs({ viewBox: '0 0 44 44', 'aria-hidden': 'true' })
+    .children(
+      h.circle.attrs({ cx: '22', cy: '22', r: '19' }),
+      h.circle.class('arc').attrs({
+        cx: '22',
+        cy: '22',
+        r: '19',
+        pathLength: '100',
+        'stroke-dasharray': `${share} 100`,
+        transform: 'rotate(-90 22 22)',
+      })
+    )

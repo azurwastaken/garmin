@@ -14,12 +14,12 @@ const DAY = 24 * 60
 // Where the day starts, as its moments do (day/moments.ts)
 const DAWN = 5 * 60
 // Under this width the band folds in two
-export const FOLD_WIDTH = 600
+const FOLD_WIDTH = 600
 // Room on each side for the end pins and the hours
 const INSET = 14
 // A row: the clock of now over the track, the hours under it
 export const ROW = { now: 22, track: 26, hours: 20 } as const
-export const ROW_HEIGHT = ROW.now + ROW.track + ROW.hours
+const ROW_HEIGHT = ROW.now + ROW.track + ROW.hours
 const ROW_GAP = 12
 // What a pin takes: done, a dot; else its drawing in a disc
 export const PIN = { big: 13, small: 5 } as const

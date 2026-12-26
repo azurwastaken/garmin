@@ -46,7 +46,6 @@ const Lit = (h: H, frame: Frame, today: string) => {
         y: String(trackTop(row)),
         width: String(width),
         height: String(ROW.track),
-        rx: String(ROW.track / 2),
       })
   )
 }
@@ -62,7 +61,6 @@ const PieceShape = (h: H, piece: Piece) =>
         y: String(trackTop(piece.row) + 2),
         width: String(Math.max(4, piece.width)),
         height: String(ROW.track - 4),
-        rx: String((ROW.track - 4) / 2),
       }),
       piece.width >= LABEL_FROM &&
         piece.label !== '' &&
@@ -143,7 +141,6 @@ export const DayBand = Html.component({
                   y: String(trackTop(row)),
                   width: String(frame.length),
                   height: String(ROW.track),
-                  rx: String(ROW.track / 2),
                 })
             ),
             Lit(h, frame, view.today),
