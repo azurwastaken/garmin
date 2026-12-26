@@ -755,7 +755,10 @@ figure that matters; what explains it is drawn below, the rest folded.
   board.
   - The coach's words, one to three sentences: how the night was, against its 28-day normal, the
     morning's decision as `morning_check` gives it (do the plan, a lighter version, an easy 30'
-    instead, or rest and the day to move it to), what is left to do. One button, for now.
+    instead, or rest and the day to move it to), what is left to do; from noon it starts with what
+    is now, in the evening it ends with tomorrow. One button, for now.
+  - After a session run with a pain, how that pain is now, from 0 to 10, in one tap (with the
+    `body` part).
   - The day's moments, each at its hour: the night, the planned workout or the strength session, the
     meals, the coffees and the last one advised, what is to be remembered and the goals' actions,
     ticked from here, the bedtime; from the evening on, the night to come.
@@ -772,23 +775,29 @@ figure that matters; what explains it is drawn below, the rest folded.
   added), its hours against the usual ones, and one change for the next week, moved on Garmin's
   calendar after a yes.
 - `/repas`: the food diary, a day at a time.
-  - What is left of the day's target, the protein, the carbs and the fat.
+  - What is left of the day's target (its type, rest, easy, quality or long, from the planned or
+    done session), the protein, the carbs and the fat, and the carbs per hour during a run.
   - A photo, a sentence, a usual food or figures typed by hand: each food is shown with its grams and
     its values, corrected, then added to a meal. A weight guessed by eye says so.
   - The day by meal, the app's own foods deletable, and the last 7 days, a day not logged as a dash.
+  - Today's supplements by moment, the every-N-days ones with their next dose, and each
+    nutrient's daily average against its upper limit (over it said in words).
+  - Ideas for today: a breakfast, a lunch for the office microwave, a snack and a dinner (no oven),
+    each meal's kcal and protein, the day's total against the target.
 - `/bilans`: the blood tests, one day at a time: what to look at first, then what is within the lab's
   range and what has none; each value on its range, its change since the last test and whether it is
   more than the marker's normal variation, what can distort it with its source; Claude's reading when
   asked; a report to import, checked line by line before it is saved.
 - `/memoire`: the box, a search, then what is late, due today, to come, undated and done.
 - `/objectifs`: each goal with its method: the adherence over 7 and 28 days, the verdict and what to
-  do about it, the last seven days of each action to tick, its measure; three methods proposed, or
+  do about it, the last two weeks of each action to tick, its measure; three methods proposed, or
   one written by hand; what was already tried.
 - `/runs`: running over 26 or 52 weeks, or all of it.
   - Volume: km per week and the time per HR zone.
   - Each run's pace, and the longest run.
   - VO2max and race predictions.
-- `/activities`, `/activities/$id`: every activity, then one in full.
+- `/activities`, `/activities/$id`: every activity of a period, by week and by sport, with what
+  each sport takes of its hours, then one in full.
   - Its numbers and its route: flat (drawn from its polyline, no map tiles), or in 3D on its
     relief as a race's course, from this server's tiles only. Inside an area already there (a
     race's, an earlier run's), 3D at once; elsewhere « Voir en 3D » has the server download the
@@ -821,7 +830,8 @@ figure that matters; what explains it is drawn below, the rest folded.
   forecast).
   - Garmin's predicted time for the race's distance (a road race only; the marathon's, carried
     nowhere, without the `races` part) and the weight (with the `nutrition` part), each week's
-    median, then the Theil–Sen slope carried from the last week to race day with its 80 % band.
+    median, then the Theil–Sen slope carried from the last week to race day with its 80 % band; the
+    time the race's own course asks is said beside it.
   - The training load: acute (7 days) over chronic (28 days, a week's worth), against the 0.8–1.3
     zone, carried over the sessions planned on Garmin (their duration times the sport's recent load
     per minute). Garmin's own chronic load is not used: its feed repeats one value for weeks.
@@ -895,15 +905,9 @@ figure that matters; what explains it is drawn below, the rest folded.
   - Sessions per week against 2, each exercise's progression, the last session and the logbook
     (each session deletable); without any, how to start.
   - The programme's sessions with the phase's doses, tempo, load, next load and muscles.
-- `/nutrition`: weight and nutrition, over 90 days or a year.
-  - Today's target: the day's type (rest, easy, quality, long) from the planned or done session,
-    its kcal, the protein, carbs per hour during a long run.
-  - Ideas for today: a breakfast, a lunch for the office microwave, a snack and a dinner (no oven),
-    each meal's kcal and protein, the day's total against the target.
+- `/nutrition`: the weight, over 90 days or a year.
   - The weight trend against the plan (on track, too fast, slow, stalled, not enough weigh-ins),
     and the phase with its end.
-  - Today's supplements by moment, the every-N-days ones with their next dose, and each
-    nutrient's daily average against its upper limit (over it said in words).
   - Each weigh-in, its 7-day mean and the deficit's corridor.
   - The peak weight: a range from the lean mass, with the scale's error, the gap and the dates at
     the plan's pace, the plan's target as the near step, the 10 % floor; and the ranked levers.
