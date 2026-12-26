@@ -112,7 +112,8 @@ export const timeLead = (read: Time | null, race: TargetRace | null) => {
   const ahead = raceDay(projection)
   return race === null || ahead === null
     ? first
-    : `${first} Si ça continue, ${time(ahead.value)} au ${race.name} le ${longDay(race.date)}.`
+    : // A race's name takes no article: « au Ronde des Cratères » is wrong, « au Marathon » too
+      `${first} Si ça continue, ${race.name} en ${time(ahead.value)} le ${longDay(race.date)}.`
 }
 
 // Where a ratio of the load stands against the zone where form builds safely

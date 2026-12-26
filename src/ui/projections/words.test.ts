@@ -72,7 +72,13 @@ describe('the projections’ words', () => {
   test('lead with the race’s distance today, then where it leads', () => {
     const time = { label: 'marathon', last: { day: TODAY, value: 11_520 } }
     expect(timeLead({ ...time, projection: trend(11_700, -45) }, RACE)).toBe(
-      'Marathon, 3\u00A0h\u00A012 aujourd’hui, 3 min de mieux qu’en novembre. Si ça continue, 3\u00A0h\u00A005 au Marathon des Brumes le dimanche 11 avril.'
+      'Marathon, 3\u00A0h\u00A012 aujourd’hui, 3 min de mieux qu’en novembre. Si ça continue, Marathon des Brumes en 3\u00A0h\u00A005 le dimanche 11 avril.'
+    )
+    // A feminine name: never « au Ronde des Cratères »
+    expect(
+      timeLead({ ...time, projection: trend(11_700, -45) }, { ...RACE, name: 'Ronde des Cratères' })
+    ).toBe(
+      'Marathon, 3\u00A0h\u00A012 aujourd’hui, 3 min de mieux qu’en novembre. Si ça continue, Ronde des Cratères en 3\u00A0h\u00A005 le dimanche 11 avril.'
     )
     expect(timeLead({ ...time, projection: trend(11_700, -45) }, null)).toBe(
       'Marathon, 3\u00A0h\u00A012 aujourd’hui, 3 min de mieux qu’en novembre.'
