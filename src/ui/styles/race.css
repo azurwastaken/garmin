@@ -867,7 +867,7 @@
     display: block;
     margin-top: 24px;
   }
-  .race-page > .folds {
+  .race-page .pane > .folds {
     display: none;
   }
 }

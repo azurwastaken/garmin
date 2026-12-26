@@ -1238,7 +1238,8 @@
     .library-index,
     .library-moves,
     /* the meals */
-    .food-add,
+    .food-add > .ask:has(.food-say),
+    .food-hand,
     /* the health */
     .night-body,
     .assoc-waiting,
@@ -1252,7 +1253,6 @@
     .race-coming,
     .race-add,
     .race-plan-part,
-    .race-passings,
     .race-fuel,
     .race-segments,
     .goal-list,
@@ -1451,6 +1451,76 @@
 }
 
 /* --- The meals, the weight, the coffee --- */
+/* The way to add has no sheet of its own: the field, the recents on paper and « Saisir à la main »
+   have one each, 12px apart */
+:root .food-add {
+  gap: 12px;
+}
+:root .food-recents {
+  padding: var(--sheet);
+}
+:root .food-recents h3 {
+  margin-bottom: 12px;
+  color: var(--title);
+  font: 465 clamp(23px, 2.15vw, 29px) / 1.12 var(--voice);
+  letter-spacing: -0.035em;
+}
+:root .food-recents .food-chip {
+  border-color: var(--stroke);
+  background: var(--pool);
+}
+:root .food-hand > summary {
+  min-height: 44px;
+  text-decoration: none;
+}
+/* Claude away, the sentence that says so closes the way to add, a quiet line of its own */
+:root :is(.food-add > .ask:not(:has(.food-say)), .cafe-rest > .note) {
+  order: 1;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--round-3);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+:root .food-add > .ask:not(:has(.food-say)) .ask-sent {
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+/* The weight: its curve, its plan on paper, what is folded; from 1024px the plan and the folds
+   on the right */
+:root .weight-page.with-pane > * {
+  display: contents;
+}
+@media (min-width: 1024px) {
+  :root .weight-page .weight-hero {
+    grid-area: 1 / 1 / span 2;
+  }
+  :root .weight-page .weight-plan {
+    grid-area: 1 / 2;
+  }
+  :root .weight-page .weight-main > .folds {
+    grid-area: 2 / 2;
+  }
+  :root .weight-page {
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+  /* The coffee: its columns as wide as the other pages' */
+  :root .cafe-layout {
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+:root .cafe-layout {
+  gap: 12px;
+}
+:root .cafe-rest {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 
 /* --- The health: the nights, the body, the blood tests, the links --- */
 
@@ -1460,6 +1530,83 @@
     grid-template-columns: 300px minmax(0, 1fr);
     gap: 12px;
   }
+  /* An action's two weeks side by side, each as wide as half the story */
+  :root .goal-weeks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 24px;
+  }
+  :root .goal-days {
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
+    justify-items: center;
+  }
+  :root .goal-days + .goal-days {
+    padding-left: 0;
+  }
+  :root .goal-days > .goal-week-name {
+    justify-self: stretch;
+  }
+  /* A method written by hand: its three actions side by side across the story */
+  :root .goal-hand {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 24px;
+    max-width: none;
+  }
+  :root .goal-hand > :not([role='group']) {
+    grid-column: 1 / -1;
+  }
+  :root .goal-hand > label:first-child {
+    max-width: 560px;
+  }
+  :root .goal-hand > button {
+    justify-self: start;
+  }
+  :root .goal-hand .line-edit {
+    max-width: none;
+  }
+}
+/* The goal shown is lit in the list */
+:root .goal-list button[aria-current='true'] {
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .goal-list button[aria-current='true'] > span:first-child {
+  color: var(--title);
+}
+/* The coach's verdict is a part of the story, under a hairline, not a card in it */
+:root .goal-verdict {
+  padding: 24px 0 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 0 1px 0 var(--line);
+}
+:root .goal-choice {
+  background: var(--roof);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* A race: the map framed inside its sheet, the passings on paper with their margin */
+:root .race-stage > .race-map {
+  margin: 16px 16px 0;
+}
+:root .race-stage .race-map-canvas {
+  border-radius: var(--round-2);
+}
+:root .race-passings {
+  padding: var(--sheet);
+}
+/* The map's buttons as the app's: the roof's green, a hairline, their marks in cream */
+:root .maplibregl-ctrl-group {
+  border-radius: var(--round-2);
+  background: var(--roof);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+:root .maplibregl-ctrl-group button + button {
+  border-top-color: var(--line);
+}
+:root .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1) sepia(0.3);
+}
+:root .maplibregl-ctrl-group button:hover:not(:disabled) {
+  background: var(--wash);
 }
 
 /* --- The settings, the accounts and the accesses: a sheet each, two abreast once there is room --- */
@@ -1525,6 +1672,9 @@
       .player-plan,
       .player-summary .player-done,
       .card.meals,
+      .food-recents,
+      .food-ideas,
+      .weight-plan,
       .race-passings,
       .blood-reading
     ) {
