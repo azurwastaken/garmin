@@ -538,6 +538,28 @@ describe('GoalsPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('never locks the steps before a measure half typed, checked at the create', () => {
+    const { layer, tracker } = page([])
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(GoalsPage, {})
+      yield* play.type(HtmlLocator.label('Je veux…'), 'Perdre trois kilos')
+      yield* play.submit(HtmlLocator.label('Je veux…'))
+      yield* play.click(button('Passer'))
+      yield* play.click(button('Passer'))
+      yield* play.click(button('Pas de date'))
+      yield* play.type(HtmlLocator.label('Quoi'), 'Poids')
+      yield* play.click(button('Retour'))
+      yield* play.expect(text('étape 4 sur 5')).toExist()
+      yield* play.submit(HtmlLocator.label('D’ici le'))
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.expect(text('étape 5 sur 5')).toExist()
+      yield* play.expect(HtmlLocator.label('Quoi')).toHaveValue('Poids')
+      yield* play.click(button('Créer l’objectif'))
+      yield* play.expect(alert).toHaveText('Le départ est un nombre.')
+      assert.deepStrictEqual(tracker.called, [])
+    }).pipe(over(layer))
+  })
+
   test.effect('creates a goal without a date nor a measure', () => {
     const { layer, tracker } = page([WALKING])
     return Effect.gen(function* () {

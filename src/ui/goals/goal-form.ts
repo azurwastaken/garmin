@@ -59,9 +59,7 @@ const textField = <M>(
 
 type Words = Pick<TypedGoal, 'title' | 'why' | 'obstacle' | 'by'>
 
-const OBSTACLE = 'Ce qui t’en empêche'
-
-// What, why, what stops it and by when
+// What, why, what stops it and by when: the new goal's steps 1 to 4 in order
 const goalFields = <M>(
   h: Html.H<M>,
   typed: Words,
@@ -82,7 +80,7 @@ const goalFields = <M>(
   ),
   textField(
     h,
-    { label: OBSTACLE, value: typed.obstacle, pending },
+    { label: 'Ce qui t’en empêche', value: typed.obstacle, pending },
     (value) => changed('obstacle', value),
     { maxlength: '1000' }
   ),
@@ -112,7 +110,6 @@ const NewGoalMessage = UiSchema.TaggedEnum({
 const NewGoalEvents = UiSchema.TaggedEnum({ Created: { id: InstantSchema } })
 
 // The conversation's questions, one a step; each but the first can be passed
-const STEPS = 5
 const QUESTIONS: ReadonlyArray<{
   readonly question: string
   readonly hint: string
@@ -144,6 +141,7 @@ const QUESTIONS: ReadonlyArray<{
     skip: 'Sans chiffre',
   },
 ]
+const STEPS = QUESTIONS.length
 
 // What a passed step leaves empty
 const CLEARED: Readonly<Record<number, Partial<TypedGoal>>> = {
@@ -165,79 +163,42 @@ const answered = (typed: TypedGoal, step: number) =>
     (answer) => answer.step < step && Str.trim(answer.value) !== ''
   )
 
-// The fields of a step
+// The fields of a step: the goal's words, then its measure
 const stepFields = <M>(
   h: Html.H<M>,
   step: number,
   typed: TypedGoal,
   pending: boolean,
   changed: (field: Field, value: string) => M
-) => {
-  switch (step) {
-    case 1: {
-      return textField(
+) =>
+  Option.getOrElse(Arr.get(goalFields(h, typed, pending, changed), step - 1), () =>
+    h.div.class('line-edit').children(
+      textField(
         h,
-        { label: 'Je veux…', value: typed.title, pending },
-        (value) => changed('title', value),
-        { maxlength: '200' }
-      )
-    }
-    case 2: {
-      return textField(
+        { label: 'Quoi', value: typed.label, pending },
+        (value) => changed('label', value),
+        { maxlength: '60', placeholder: 'Livres finis' }
+      ),
+      textField(
         h,
-        { label: 'Pourquoi c’est important', value: typed.why, pending },
-        (value) => changed('why', value),
-        { maxlength: '1000' }
-      )
-    }
-    case 3: {
-      return textField(
+        { label: 'Unité', value: typed.unit, pending },
+        (value) => changed('unit', value),
+        { maxlength: '20', placeholder: 'livres' }
+      ),
+      textField(
         h,
-        { label: OBSTACLE, value: typed.obstacle, pending },
-        (value) => changed('obstacle', value),
-        { maxlength: '1000' }
+        { label: 'Départ', value: typed.start, pending },
+        (value) => changed('start', value),
+        { inputmode: 'decimal' }
+      ),
+      textField(
+        h,
+        { label: 'Cible', value: typed.target, pending },
+        (value) => changed('target', value),
+        { inputmode: 'decimal' }
       )
-    }
-    case 4: {
-      return h.label(
-        'D’ici le',
-        h.input
-          .attr('type', 'date')
-          .value(typed.by)
-          .disabled(pending)
-          .on('input', ({ value }) => changed('by', value))
-      )
-    }
-    default: {
-      return h.div.class('line-edit').children(
-        textField(
-          h,
-          { label: 'Quoi', value: typed.label, pending },
-          (value) => changed('label', value),
-          { maxlength: '60', placeholder: 'Livres finis' }
-        ),
-        textField(
-          h,
-          { label: 'Unité', value: typed.unit, pending },
-          (value) => changed('unit', value),
-          { maxlength: '20', placeholder: 'livres' }
-        ),
-        textField(
-          h,
-          { label: 'Départ', value: typed.start, pending },
-          (value) => changed('start', value),
-          { inputmode: 'decimal' }
-        ),
-        textField(
-          h,
-          { label: 'Cible', value: typed.target, pending },
-          (value) => changed('target', value),
-          { inputmode: 'decimal' }
-        )
-      )
-    }
-  }
-}
+    )
+  )
 
 // A new goal as a conversation: what, why, what stops it, by when, how it is measured, one question a step, what
 // was answered read back above. Created, it tells the page, which shows it to choose its method.
@@ -284,7 +245,8 @@ const NewGoalNoDeps = Html.component({
         if (step >= STEPS) {
           return create($.model.typed)
         }
-        return Result.match(goalTyped($.model.typed), {
+        // The measure is checked at the create: one half typed never locks the steps before it
+        return Result.match(goalTyped({ ...$.model.typed, ...NO_MEASURE }), {
           onFailure: (error) => $.evolve({ step, error }),
           onSuccess: () => $.evolve({ step: step + 1, error: null }),
         })
