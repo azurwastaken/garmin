@@ -117,10 +117,10 @@ const SentRow = <M>(h: Html.H<M>, sent: Sent) => {
 export const stravaState = (view: StravaView, now: number | null): AccountState => {
   const sub = 'Tes séances envoyées sur Strava'
   if (!view.configured) {
-    return { tone: 'off', word: 'Non branché', sub }
+    return { tone: 'off', word: 'Non connecté', sub }
   }
   if (view.connected_at === null) {
-    return { tone: 'wait', word: 'Non connecté', sub }
+    return { tone: 'off', word: 'Non connecté', sub }
   }
   const { last } = view
   if (last === null) {

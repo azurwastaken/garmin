@@ -211,7 +211,7 @@
 }
 .goal-value {
   display: flex;
-  align-items: center;
+  align-items: end;
   gap: 8px;
   margin-top: 4px;
 }
@@ -242,12 +242,6 @@
 .goal-actions .line-side {
   padding-top: 12px;
 }
-/* On a phone the data's value alone, beside its action's words */
-@media (max-width: 599px) {
-  .goal-now {
-    display: none;
-  }
-}
 .goal-auto {
   display: grid;
   flex: none;
@@ -256,9 +250,13 @@
   height: 44px;
   color: var(--muted);
 }
-.goal-days {
+.goal-weeks {
   display: grid;
   flex: 1 0 100%;
+  gap: 8px;
+}
+.goal-days {
+  display: grid;
   grid-template-columns: repeat(7, 44px);
   justify-content: start;
 }
@@ -277,6 +275,21 @@
   background: none;
   font: inherit;
 }
+.goal-days > .goal-week-name {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.goal-week-name span + span {
+  color: var(--ink);
+  font-weight: 540;
+}
 .goal-days button {
   cursor: pointer;
 }
@@ -290,8 +303,10 @@
   color: var(--ink-2);
   font: 540 13px/1 var(--sans);
 }
-.goal-days button:hover:not(:disabled) .dot {
-  border-color: var(--place);
+@media (hover: hover) {
+  .goal-days button:hover:not(:disabled) .dot {
+    border-color: var(--place);
+  }
 }
 .goal-days .kept .dot {
   border-color: var(--place);
@@ -301,6 +316,12 @@
 .goal-days .unknown .dot {
   border-style: dashed;
   color: var(--muted);
+}
+.goal-days .free .dot {
+  width: 6px;
+  height: 6px;
+  border: 0;
+  background: var(--field);
 }
 .goal-days .before .dot {
   border-color: transparent;
@@ -334,6 +355,12 @@
 .goal-legend .kept i {
   border-color: var(--place);
   background: var(--place);
+}
+.goal-legend .free i {
+  width: 6px;
+  height: 6px;
+  border: 0;
+  background: var(--field);
 }
 .goal-legend .unknown i {
   border-style: dashed;

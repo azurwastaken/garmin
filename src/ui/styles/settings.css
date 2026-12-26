@@ -232,7 +232,8 @@
   font-weight: 400;
   line-height: 1.35;
 }
-/* Off: an outlined track, the knob on the left; on: the place's fill, the knob on the right */
+/* Off: an outlined track, a small knob on the left; on: the place's fill, a large knob on the
+   right in the surface's colour, the same on every place: the side and the size say the state */
 .switch input[type='checkbox'] {
   position: relative;
   flex: none;
@@ -247,10 +248,10 @@
 .switch input[type='checkbox']::before {
   content: '';
   position: absolute;
-  top: 6px;
-  left: 6px;
-  width: 20px;
-  height: 20px;
+  top: 8px;
+  left: 8px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: var(--field);
 }
@@ -259,8 +260,12 @@
   box-shadow: none;
 }
 .switch input[type='checkbox']:checked::before {
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
   translate: 20px 0;
-  background: var(--place-on);
+  background: var(--surface);
 }
 .switch input[type='checkbox']:focus-visible {
   outline: 2px solid var(--ink);
@@ -271,7 +276,10 @@
   .switch input[type='checkbox']::before {
     transition:
       background 160ms,
-      translate 160ms;
+      translate 160ms,
+      inset 160ms,
+      width 160ms,
+      height 160ms;
   }
 }
 

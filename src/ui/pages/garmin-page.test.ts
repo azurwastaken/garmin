@@ -1054,7 +1054,7 @@ describe('GarminPage', () => {
     const minutes = (count: number) => finished + count * 60_000
     const off = (name: string) => ({
       name,
-      state: { tone: 'off' as const, word: 'Non branché', sub: '' },
+      state: { tone: 'off' as const, word: 'Non connecté', sub: '' },
     })
     const refusing = (name: string) => ({
       name,
@@ -1118,7 +1118,10 @@ describe('GarminPage', () => {
           ).word,
           'Session refusée'
         )
-        assert.strictEqual(withingsState(loggedIn.withings, null).word, 'Non branché')
+        assert.deepStrictEqual(
+          withingsState(loggedIn.withings, null),
+          withingsState(withingsOf({}).withings, null)
+        )
         assert.strictEqual(withingsState(withingsOf({}).withings, null).word, 'Non connecté')
         assert.deepStrictEqual(
           withingsState(

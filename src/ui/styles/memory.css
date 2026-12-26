@@ -238,8 +238,8 @@
 }
 @media (min-width: 1440px) {
   .memory-board {
-    grid-template-columns: minmax(0, 656px) 320px;
-    gap: 64px;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 48px;
   }
 }
 /* --- end /memoire --- */

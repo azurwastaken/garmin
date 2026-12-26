@@ -1,4 +1,4 @@
-import { Array as Arr, Record as Rec } from 'effect'
+import { Array as Arr, Record as Rec, String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
@@ -11,6 +11,7 @@ import {
   statesOf,
   sumOf,
   verdictOf,
+  weeksOf,
 } from './adherence.ts'
 import type { ActionAdherence, Adherence, Known, Verdict } from './adherence.ts'
 import type { Action, Check, Measure } from './goal.ts'
@@ -411,3 +412,81 @@ describe('the verdict', () => {
     expect(shareOf({ done: 0, due: 0 })).toBeNull()
   })
 })
+
+// cspell:disable -- the rows of states, a letter a day
+describe('the days drawn', () => {
+  // Two rows of 7 from two strings of states, the 11th to the 24th: k kept, m missed, u unknown,
+  // o open, b before; drawn back, f is free
+  const STATES = { k: 'kept', m: 'missed', u: 'unknown', o: 'open', b: 'before' } as const
+  const LETTERS = { kept: 'k', missed: 'm', unknown: 'u', open: 'o', before: 'b', free: 'f' }
+  const daysOf = (rows: ReadonlyArray<string>) =>
+    Arr.map(Str.split(Arr.join(rows, ''), ''), (letter, index) => ({
+      day: `2026-12-${Str.padStart(2, '0')(String(11 + index))}`,
+      state: STATES[letter as keyof typeof STATES],
+    }))
+  const drawn = (perWeek: number, rows: ReadonlyArray<string>) =>
+    Arr.map(weeksOf(perWeek, daysOf(rows)), (week) => ({
+      states: Arr.join(
+        Arr.map(week.days, (day) => LETTERS[day.state]),
+        ''
+      ),
+      rate: `${week.rate.done}/${week.rate.due}`,
+    }))
+
+  test.for([
+    {
+      // Five a week, five kept: the two other days were never asked; today, still open, may be
+      // the fifth of this week
+      name: 'all that was asked',
+      perWeek: 5,
+      states: ['kmkmkkk', 'kmkmkko'],
+      expected: [
+        { states: 'kfkfkkk', rate: '5/5' },
+        { states: 'kfkfkko', rate: '4/5' },
+      ],
+    },
+    {
+      // Five a week, three kept: two misses count, the oldest of the four is free
+      name: 'short of the week',
+      perWeek: 5,
+      states: ['mmkmkmk', 'kkkkkkk'],
+      expected: [
+        { states: 'ffkmkmk', rate: '3/5' },
+        { states: 'kkkkkkk', rate: '7/5' },
+      ],
+    },
+    {
+      // Once a week, kept three times: counted as drawn, the misses free
+      name: 'more than asked',
+      perWeek: 1,
+      states: ['kmkmkmm', 'mmmmmmm'],
+      expected: [
+        { states: 'kfkfkff', rate: '3/1' },
+        { states: 'ffffffm', rate: '0/1' },
+      ],
+    },
+    {
+      // Every day asked: a miss stays a miss
+      name: 'every day',
+      perWeek: 7,
+      states: ['kkkmkkk', 'kkkkkko'],
+      expected: [
+        { states: 'kkkmkkk', rate: '6/7' },
+        { states: 'kkkkkko', rate: '6/7' },
+      ],
+    },
+    {
+      // Too little known to count: nothing was judged, the miss is left as it is
+      name: 'too little known',
+      perWeek: 2,
+      states: ['uuuuumk', 'bbbbbbo'],
+      expected: [
+        { states: 'uuuuumk', rate: '1/0' },
+        { states: 'bbbbbbo', rate: '0/0' },
+      ],
+    },
+  ] as const)('$name', ({ perWeek, states, expected }) => {
+    expect(drawn(perWeek, states)).toStrictEqual(expected)
+  })
+})
+// cspell:enable

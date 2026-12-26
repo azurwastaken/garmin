@@ -5,8 +5,8 @@ import { Html } from 'effect/ui/html'
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import { dayLetter, fmt, longDay, shortDate, withYear } from '../../format.ts'
-import { shareOf } from '../../goals/adherence.ts'
-import type { ActionAdherence, DayState, Verdict } from '../../goals/adherence.ts'
+import { shareOf, weeksOf } from '../../goals/adherence.ts'
+import type { ActionAdherence, DayState, ShownWeek, Verdict } from '../../goals/adherence.ts'
 import { meets, PlanJson } from '../../goals/goal.ts'
 import type { Metric, Plan } from '../../goals/goal.ts'
 import type { GoalView, Tried } from '../../goals/plans.ts'
@@ -21,9 +21,11 @@ import { NoteValue, ProposePlans, SetGoalState, StartMethod, TickAction } from '
 import { ErrorLine, GoalEdit } from './goal-form.ts'
 import {
   byWords,
+  measureFieldWords,
   percentWords,
   planActionWords,
   rateWords,
+  spanWords,
   STATE_WORDS,
   triedWords,
   valueWords,
@@ -168,11 +170,9 @@ const MeasureBlock = (
       .on('submit', GoalCardMessage.SubmittedValue())
       .children(
         h.label(
-          h.span
-            .class('sr-only')
-            .children(measure.unit === '' ? measure.label : `${measure.label} (${measure.unit})`),
+          measureFieldWords(measure),
           h.input
-            .attrs({ type: 'text', inputmode: 'decimal', placeholder: 'Aujourd’hui' })
+            .attrs({ type: 'text', inputmode: 'decimal' })
             .value(model.value ?? todayValue(goal, today))
             .disabled(model.pending)
             .on('input', ({ value }) => GoalCardMessage.UpdatedValue({ value }))
@@ -194,25 +194,20 @@ const todayOf = (row: ActionAdherence, today: string): DayState =>
     { onNone: () => 'open' as const, onSome: (day) => day.state }
   )
 
-// What the data say today, when they say something; else the days kept of the days due
+// What the data say today, when they say something
 const Side = (h: H, row: ActionAdherence) => {
   const { check } = row.action
-  if (check !== null && row.now !== null) {
-    return h.div
+  return (
+    check !== null &&
+    row.now !== null &&
+    h.div
       .class('line-side')
       .children(
         h.span
           .class('status', meets(check, row.now) ? 'good' : 'wait')
-          .children(
-            h.span(
-              h.span.class('goal-now').children(nowPrefix(check.metric)),
-              valueWords(check.metric, row.now)
-            )
-          )
+          .children(h.span(`${nowPrefix(check.metric)}${valueWords(check.metric, row.now)}`))
       )
-  }
-  const rate = rateWords(row.week)
-  return rate !== null && h.div.class('line-side').children(h.span.class('muted').children(rate))
+  )
 }
 
 // Today: a round tick for an action ticked by hand, the watch for one the data check
@@ -235,44 +230,63 @@ const Today = (h: H, row: ActionAdherence, today: string, pending: boolean) => {
     .on('click', GoalCardMessage.ClickedDay({ action: row.action.id, day: today, done: !kept }))
 }
 
-// The last days as round marks, today at the end: filled when kept, a ring when missed, dashed
-// when the data say nothing. A past day ticked by hand is a button, so a forgotten day is put
-// right with one tap.
+// The last two weeks as round marks, a row each with its name and what it asked, today at the
+// end: filled when kept, a ring when missed, dashed when the data say nothing, a small dot when the
+// week asked no more. A past day ticked by hand is a button, so a forgotten day is put right with
+// one tap.
+const Week = (h: H, row: ActionAdherence, week: ShownWeek, today: string, pending: boolean) => {
+  const rate = rateWords(week.rate)
+  const days = Arr.map(week.days, ({ day }) => day)
+  const name = spanWords(
+    Option.getOrElse(Arr.head(days), () => today),
+    Option.getOrElse(Arr.last(days), () => today),
+    today
+  )
+  return h.div.class('goal-days').children(
+    h.p.class('goal-week-name').children(h.span(name), rate !== null && h.span(rate)),
+    Arr.map(week.days, ({ day, state }) => {
+      const classes = day === today ? [state, 'today'] : [state]
+      const named = withYear(longDay, day, today)
+      const mark = h.span
+        .class('dot')
+        .attr('aria-hidden', 'true')
+        .children(state === 'free' ? '' : dayLetter(day))
+      return row.action.check === null && state !== 'before' && day !== today
+        ? h.button
+            .key(day)
+            .attrs({ type: 'button', 'aria-pressed': `${state === 'kept'}`, 'aria-label': named })
+            .class(...classes)
+            .disabled(pending)
+            .on(
+              'click',
+              GoalCardMessage.ClickedDay({ action: row.action.id, day, done: state !== 'kept' })
+            )
+            .children(mark)
+        : h.span
+            .key(day)
+            .class(...classes)
+            .children(mark, h.span.class('sr-only').children(`${named} : ${STATE_WORDS[state]}`))
+    })
+  )
+}
+
 const Days = (h: H, row: ActionAdherence, today: string, pending: boolean) =>
   h.div
-    .class('goal-days')
+    .class('goal-weeks')
     .attrs({ role: 'group', 'aria-label': `Derniers jours : ${row.action.text}` })
     .children(
-      Arr.map(row.days, ({ day, state }) => {
-        const classes = day === today ? [state, 'today'] : [state]
-        const named = withYear(longDay, day, today)
-        const mark = h.span.class('dot').attr('aria-hidden', 'true').children(dayLetter(day))
-        return row.action.check === null && state !== 'before' && day !== today
-          ? h.button
-              .key(day)
-              .attrs({ type: 'button', 'aria-pressed': `${state === 'kept'}`, 'aria-label': named })
-              .class(...classes)
-              .disabled(pending)
-              .on(
-                'click',
-                GoalCardMessage.ClickedDay({ action: row.action.id, day, done: state !== 'kept' })
-              )
-              .children(mark)
-          : h.span
-              .key(day)
-              .class(...classes)
-              .children(mark, h.span.class('sr-only').children(`${named} : ${STATE_WORDS[state]}`))
-      })
+      Arr.map(weeksOf(row.action.per_week, row.days), (week) => Week(h, row, week, today, pending))
     )
 
 // The marks' shapes in words, once under the actions
-const Legend = (h: H) =>
+const Legend = (h: H, free: boolean) =>
   h.p
     .class('goal-legend')
     .attr('aria-hidden', 'true')
     .children(
       h.span.class('kept').children(h.i(), 'tenu'),
       h.span.children(h.i(), 'pas tenu'),
+      free && h.span.class('free').children(h.i(), 'pas prévu'),
       h.span.class('unknown').children(h.i(), 'pas de données')
     )
 
@@ -321,7 +335,14 @@ const Actions = (
       )
     ),
     ErrorAt(h, props.error, 'day'),
-    Legend(h)
+    Legend(
+      h,
+      Arr.some(followed.adherence.actions, (row) =>
+        Arr.some(weeksOf(row.action.per_week, row.days), (week) =>
+          Arr.some(week.days, (day) => day.state === 'free')
+        )
+      )
+    )
   )
 }
 

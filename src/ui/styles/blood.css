@@ -11,17 +11,20 @@
 }
 .blood-delete {
   display: grid;
-  justify-items: end;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 32px;
+}
+.blood-delete > button.link {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
+  min-height: 44px;
 }
 .blood-ask-delete {
   display: grid;
   gap: 12px;
-  max-width: 320px;
-  padding: 16px;
-  border-radius: var(--round-3);
-  background: var(--surface);
-  box-shadow: var(--lift);
+  max-width: 640px;
   font-size: 15px;
 }
 .blood-ask-delete .blood-danger {

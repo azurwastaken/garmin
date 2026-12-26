@@ -106,7 +106,7 @@ const syncOf = (last: YazioStatus['last']) => {
 export const yazioState = (status: YazioStatus, now: number | null): AccountState => {
   const sub = 'Ton journal de repas'
   if (!status.logged_in) {
-    return { tone: 'wait', word: 'Non connecté', sub }
+    return { tone: 'off', word: 'Non connecté', sub }
   }
   const { last } = status
   if (status.refused || last?._tag === 'LoggedOut') {

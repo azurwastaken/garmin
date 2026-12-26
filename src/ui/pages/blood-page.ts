@@ -99,12 +99,8 @@ const Loaded = <M>(h: Html.H<M>, { today, test, assistant }: BloodView) => {
             )
         ),
         test !== null &&
-          h.div
-            .class('blood-days')
-            .children(
-              test.days.length > 1 && DayNav(h, test, today),
-              DeleteTest(h, { key: test.day, props: { day: test.day, today } })
-            )
+          test.days.length > 1 &&
+          h.div.class('blood-days').children(DayNav(h, test, today))
       ),
     test !== null &&
       h.div.class('with-pane').children(
@@ -119,6 +115,8 @@ const Loaded = <M>(h: Html.H<M>, { today, test, assistant }: BloodView) => {
       ),
     // Third in both states, so the same instance carries over when the first test lands
     ImportTest(h, { key: 'import', props: { today, assistant, first: test === null } }),
+    // Removing the test shown is rare and for good: in words at the very end, never by its day
+    test !== null && DeleteTest(h, { key: test.day, props: { day: test.day, today } }),
   ]
 }
 
