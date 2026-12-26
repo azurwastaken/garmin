@@ -157,6 +157,27 @@ describe('ProjectionsPage', () => {
     )
   )
 
+  test.effect('writes a time under an hour as a watch does', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ProjectionsPage, {})
+      yield* play.expect(lead).toHaveText(/^10 km, 47:10 aujourd’hui/u)
+      yield* play.expect(Locator.className('hero')).toHaveText('47:10')
+    }).pipe(
+      over(
+        projections([], {
+          view: viewOf({
+            race: { ...RACE, name: '10 km de la ville', km: 10, km_effort: 10.1 },
+            time: {
+              label: '10 km',
+              last: { day: TODAY, value: 2830 },
+              projection: trend(2900, -5, -5),
+            },
+          }),
+        })
+      )
+    )
+  )
+
   test.effect(
     'gives the race’s time, how it moved and where it leads, then the load and the weight',
     () =>

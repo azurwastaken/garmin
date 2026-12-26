@@ -1,7 +1,7 @@
 import { Array as Arr, Option, String as Str, pipe } from 'effect'
 
 import { addDays, daysBetween } from '../../days.ts'
-import { fmt, hours, longDay } from '../../format.ts'
+import { duration, fmt, hours, longDay } from '../../format.ts'
 import { SAFE_HIGH, SAFE_LOW, SPIKE } from '../../vision/load.ts'
 import type { LoadPoint } from '../../vision/load.ts'
 import type { TargetRace } from '../../vision/projections.ts'
@@ -11,8 +11,11 @@ import type { Projection, Reading, WeekPoint } from '../../vision/trend.ts'
 // What /projections says in words: the time the race is worth today and how it moved, where the
 // trend leads, and what the load says of the weeks to come. A trend, never a promise.
 
-// A time never broken across two lines: 3 h 05
-const time = (seconds: number) => Str.replaceAll(hours(seconds), ' ', '\u00A0')
+// A race's time: under an hour as a watch writes it, 19:42; else 1 h 31
+export const raceTime = (seconds: number) => (seconds < 3600 ? duration(seconds) : hours(seconds))
+
+// The same never broken across two lines: 3 h 05
+const time = (seconds: number) => Str.replaceAll(raceTime(seconds), ' ', '\u00A0')
 
 type Trend = Extract<Projection, { readonly kind: 'trend' }>
 

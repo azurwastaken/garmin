@@ -4,7 +4,7 @@ import { Component, Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { ProjectionsView, RunsView } from '../../api/views.ts'
-import { dayLabel, duration, fmt, hours, longDay, sport, unbroken } from '../../format.ts'
+import { dayLabel, fmt, hours, longDay, sport, unbroken } from '../../format.ts'
 import { SAFE_HIGH, SAFE_LOW } from '../../vision/load.ts'
 import type { TargetRace } from '../../vision/projections.ts'
 import { FIT_WEEKS, MAX_AHEAD_WEEKS, MIN_WEEKS } from '../../vision/trend.ts'
@@ -13,7 +13,14 @@ import { LineChart } from '../charts/line-chart.ts'
 import type { LinePoint } from '../charts/line-chart.ts'
 import { shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
-import { distanceName, leversOf, raceDay, timeLead, weightSaid } from '../projections/words.ts'
+import {
+  distanceName,
+  leversOf,
+  raceDay,
+  raceTime,
+  timeLead,
+  weightSaid,
+} from '../projections/words.ts'
 import type { Time } from '../projections/words.ts'
 import { GetProjections } from '../queries/get-projections.ts'
 import { GetRuns } from '../queries/get-runs.ts'
@@ -95,16 +102,16 @@ const TimeHero = (h: H, time: Time & { readonly last: object }, race: TargetRace
     .class('card proj-hero')
     .children(
       h.h2(`${distanceName(time.label)}, selon ta montre`),
-      h.p.class('hero').children(hours(time.last.value)),
+      h.p.class('hero').children(raceTime(time.last.value)),
       h.p.class('proj-against').children('Une estimation de Garmin, sur route plate.'),
       ahead !== null &&
         race !== null &&
-        hours(ahead.low) !== hours(ahead.high) &&
+        raceTime(ahead.low) !== raceTime(ahead.high) &&
         h.p
           .class('proj-against')
           .children(
             unbroken(
-              `Le ${longDay(race.date)}, entre ${hours(ahead.low)} et ${hours(ahead.high)} si ça continue.`
+              `Le ${longDay(race.date)}, entre ${raceTime(ahead.low)} et ${raceTime(ahead.high)} si ça continue.`
             )
           ),
       projection.kind === 'too-few'
@@ -115,7 +122,8 @@ const TimeHero = (h: H, time: Time & { readonly last: object }, race: TargetRace
               props: {
                 points: trendPoints(projection, race),
                 color: 'var(--series-1)',
-                format: { kind: 'hours' },
+                // Under an hour, as the figure above writes it
+                format: time.last.value < 3600 ? { kind: 'duration' } : { kind: 'hours' },
                 title: 'Prédiction Garmin',
                 projectionLabel: 'si la tendance continue',
                 bandLabel: 'fourchette à 80 %',
@@ -163,9 +171,6 @@ const DISTANCES = [
   { label: 'marathon', name: 'Marathon', of: (p: Predictions) => p.race_marathon_s },
 ] as const
 type Predictions = NonNullable<RunsView['predictions']>
-
-// Under an hour as a watch writes it, 19:42; else 1 h 31
-const raceTime = (seconds: number) => (seconds < 3600 ? duration(seconds) : hours(seconds))
 
 // The distances other than the race's, as Garmin predicts them today
 const Others = (h: H, predictions: Predictions | null, shown: string | null) => {
