@@ -10,6 +10,7 @@ import type { ProjectionsView } from '../../api/views.ts'
 import { addDays } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import type { Slug } from '../../races/slug.ts'
+import type { RunsView } from '../../stats.ts'
 import type { Projection } from '../../vision/trend.ts'
 import { apiOf } from '../testing.ts'
 
@@ -78,6 +79,27 @@ const viewOf = (over: Partial<ProjectionsView> = {}): ProjectionsView => ({
   ...over,
 })
 
+// Garmin's latest prediction for each distance, beside an empty runs page
+const RUNS: RunsView = {
+  today: TODAY,
+  span: 26,
+  year: { runs: 0, distance_km: 0, moving_h: 0, ascent_m: 0, pace_s: null, avg_hr: null },
+  last28: { runs: 0, distance_km: 0, moving_h: 0, ascent_m: 0, pace_s: null, avg_hr: null },
+  previous28: { runs: 0, distance_km: 0, moving_h: 0, ascent_m: 0, pace_s: null, avg_hr: null },
+  longest: null,
+  vo2max: null,
+  predictions: {
+    day: TODAY,
+    race_5k_s: 1183,
+    race_10k_s: 2467,
+    race_half_s: 5460,
+    race_marathon_s: 13_020,
+  },
+  weeks: [],
+  zones: { z1_s: 0, z2_s: 0, z3_s: 0, z4_s: 0, z5_s: 0 },
+  runs: [],
+}
+
 const projections = (
   features: ReadonlyArray<Feature>,
   options: { readonly view?: ProjectionsView; readonly calls?: Parameters<typeof apiOf>[0] } = {}
@@ -85,13 +107,14 @@ const projections = (
   apiOf({
     Settings: () => Effect.succeed({ theme: 'classic' as const, features }),
     Projections: () => Effect.succeed(options.view ?? viewOf()),
+    Runs: () => Effect.succeed(RUNS),
     ...options.calls,
   }).pipe(Layer.provideMerge(TestHost.layer()))
 
-// A card's facts, each label, value and note apart
-const PART = Locator.make('a fact’s label, value or note', (root) => {
+// A card's facts, each label and value apart
+const PART = Locator.make('a fact’s label or value', (root) => {
   const parts = new Set(
-    Arr.flatMap(['label', 'value', 'note'], (name) => Locator.all(root, Locator.className(name)))
+    Arr.flatMap(['label', 'value'], (name) => Locator.all(root, Locator.className(name)))
   )
   return Arr.filter(Locator.elements(root), (node) => parts.has(node))
 })
@@ -99,14 +122,19 @@ const partsOf = (node: Locator.Node | undefined) =>
   node === undefined ? [] : Arr.map(Locator.all(node, PART), (part) => Locator.textOf(part))
 const chart = (name: string) =>
   HtmlLocator.role('img', { name: `${name} : flèches gauche et droite pour lire les valeurs` })
+const text = (part: string) => Locator.text(part, { exact: false })
+const H2 = HtmlLocator.role('heading', { level: 2 })
+const textsOf = (nodes: ReadonlyArray<Locator.Node>) =>
+  Arr.map(nodes, (node) => Locator.textOf(node))
+const lead = Locator.className('lead')
 
 describe('ProjectionsPage', () => {
-  test.effect('shows the loading line until the projections arrive', () =>
+  test.effect('shows the shape of the page until the projections arrive', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ProjectionsPage, {})
       assert.strictEqual(play.root.head().title, 'Projections')
       yield* play.expect(HtmlLocator.role('heading', { name: 'Projections', level: 1 })).toExist()
-      yield* play.expect(Locator.text('Chargement…')).toExist()
+      yield* play.expect(Locator.className('skeleton')).toHaveText('Chargement…')
     }).pipe(over(projections([], { calls: { Projections: () => Effect.never } })))
   )
 
@@ -125,119 +153,133 @@ describe('ProjectionsPage', () => {
     )
   )
 
-  test.effect('carries the time and the weight to the race, and the load over the plan', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProjectionsPage, {})
-      yield* play
-        .expect(Locator.text('Où mènent les 12 dernières semaines', { exact: false }))
-        .toHaveText(
-          'Où mènent les 12 dernières semaines si rien ne change, jusqu’au Marathon de Paris le samedi 19 décembre. Une tendance, pas une promesse.'
-        )
-      const headings = play.root.all(HtmlLocator.role('heading', { level: 2 }))
-      assert.deepStrictEqual(
-        Arr.map(headings, (node) => Locator.textOf(node)),
-        ['Temps prédit, marathon', 'Poids', 'Charge et forme']
-      )
-
-      // The facts of each card, in the page's order
-      const [time, weight, load] = play.root.all(Locator.className('facts'))
-      // The time: Garmin's today, on race day if it goes on, the slope, the course's own
-      assert.deepStrictEqual(partsOf(time), [
-        'Garmin aujourd’hui',
-        '3 h 37',
-        'sam. 5 déc.',
-        'Le 19 déc., si ça continue',
-        '3 h 36',
-        'entre 3 h 35 et 3 h 38',
-        'Tendance',
-        '−45 s / sem.',
-        'sur 12 semaines',
-        'Sur le parcours',
-        '3 h 35',
-        'prévision de la course',
-      ])
-      yield* play
-        .expect(HtmlLocator.role('link', { name: 'prévision de la course' }))
-        .toHaveAttribute('href', '/races/marathon-de-paris-2027')
-      yield* play.expect(chart('Prédiction Garmin')).toExist()
-      assert.deepStrictEqual(
-        Arr.map(
-          play.root.all(Locator.tag('span').pipe(Locator.inside(Locator.className('legend')))),
-          (node) => Locator.textOf(node)
-        ),
-        [
-          'Prédiction Garmin',
-          'si la tendance continue',
-          'fourchette à 80 %',
+  test.effect(
+    'gives the race’s time, how it moved and where it leads, then the load and the weight',
+    () =>
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(ProjectionsPage, {})
+        // 160 s better than four weeks before, the 7th of November
+        yield* play
+          .expect(lead)
+          .toHaveText(
+            'Marathon, 3 h 37 aujourd’hui, 3 min de mieux qu’en novembre. Si ça continue, 3 h 36 au Marathon de Paris le samedi 19 décembre.'
+          )
+        assert.deepStrictEqual(textsOf(play.root.all(H2)), [
+          'Marathon, selon ta montre',
+          'Tes autres distances',
+          'Ce qui le ferait bouger',
+          'Charge et forme',
           'Poids',
-          'si la tendance continue',
-          'fourchette à 80 %',
-          'Ratio aiguë / chronique',
-          'avec les séances prévues',
-          'zone 0,8–1,3',
-        ]
-      )
+        ])
+        yield* play.expect(Locator.className('hero')).toHaveText('3 h 37')
+        yield* play
+          .expect(Locator.className('proj-against'))
+          .toHaveText('3 min de mieux qu’en novembre. Une estimation de Garmin, sur route plate.')
+        // The uncertainty beside the figure on race day
+        yield* play
+          .expect(Locator.className('proj-ahead'))
+          .toHaveText('Le samedi 19 décembre, si ça continue, 3 h 36, entre 3 h 35 et 3 h 38.')
+        yield* play
+          .expect(Locator.className('proj-course'))
+          .toHaveText(
+            'Sur son parcours, avec le dénivelé, la prévision de la course dit 3 h 35. Voir la course'
+          )
+        yield* play
+          .expect(HtmlLocator.role('link', { name: 'Voir la course' }))
+          .toHaveAttribute('href', '/races/marathon-de-paris-2027')
+        yield* play.expect(chart('Prédiction Garmin')).toExist()
 
-      // The weight
-      assert.deepStrictEqual(partsOf(weight), [
-        'Dernière pesée',
-        '72,4 kg',
-        'ven. 4 déc.',
-        'Le 19 déc., si ça continue',
-        '71,4 kg',
-        'entre 71 kg et 71,8 kg',
-        'Tendance',
-        '−0,2 kg / sem.',
-        'sur 12 semaines',
-      ])
+        // The other distances, the race's own left out
+        const [others, load] = play.root.all(Locator.className('facts'))
+        assert.deepStrictEqual(partsOf(others), [
+          '5 km',
+          '19:43',
+          '10 km',
+          '41:07',
+          'Semi',
+          '1 h 31',
+        ])
+        yield* play.expect(text('Selon Garmin, le samedi 5 décembre.')).toExist()
 
-      // The load: today's ratio, where the plan takes it, the sessions planned
-      assert.deepStrictEqual(partsOf(load), [
-        'Aiguë, 7 jours',
-        '420',
-        'Chronique, par semaine',
-        '400',
-        'Ratio aujourd’hui',
-        '1,05',
-        'dans la zone',
-        'Le 6 déc., avec le prévu',
-        '1,6',
-        'un pic : à éviter',
-      ])
-      yield* play.expect(chart('Ratio aiguë / chronique')).toExist()
-      assert.deepStrictEqual(
-        Arr.map(
-          play.root.all(
-            HtmlLocator.role('listitem').pipe(
-              Locator.inside(HtmlLocator.role('list', { name: 'Séances prévues' }))
-            )
+        // What would move it: today's load in its zone, the plan taking it into a spike
+        assert.deepStrictEqual(
+          Arr.map(
+            play.root.all(
+              Locator.inside(Locator.className('proj-levers'), HtmlLocator.role('listitem'))
+            ),
+            (node) => Locator.textOf(node)
           ),
-          (node) => Locator.textOf(node)
-        ),
-        [
-          'dim. 6 déc. · Sortie longue · charge 140 estimée',
-          'lun. 7 déc. · Natation · non estimée, pas de séance récente de Natation',
-        ]
-      )
-    }).pipe(over(projections(['races', 'nutrition'])))
+          [
+            'Ta charge est dans la zone où la forme se construit, 1,05 de ta moyenne.',
+            'Avec les séances prévues, elle sera à 1,6 le dimanche 6 décembre, en plein pic. Allège une séance.',
+          ]
+        )
+
+        // The load, its chart and the sessions planned, folded
+        assert.deepStrictEqual(partsOf(load), ['7 derniers jours', '420', 'Semaine moyenne', '400'])
+        yield* play.expect(chart('Ratio aiguë / chronique')).toExist()
+        assert.deepStrictEqual(
+          Arr.map(
+            play.root.all(
+              HtmlLocator.role('listitem', { hidden: true }).pipe(
+                Locator.inside(HtmlLocator.role('list', { name: 'Séances prévues', hidden: true }))
+              )
+            ),
+            (node) => Locator.textOf(node)
+          ),
+          [
+            'Sortie longuedim. 6 déc.charge 140',
+            'Natationlun. 7 déc., non estimée, pas de séance récente de Natation',
+          ]
+        )
+        assert.deepStrictEqual(
+          Arr.map(
+            play.root.all(Locator.tag('span').pipe(Locator.inside(Locator.className('legend')))),
+            (node) => Locator.textOf(node)
+          ),
+          [
+            'Prédiction Garmin',
+            'si la tendance continue',
+            'fourchette à 80 %',
+            'Ratio aiguë / chronique',
+            'avec les séances prévues',
+            'zone 0,8–1,3',
+            'Poids',
+            'si la tendance continue',
+            'fourchette à 80 %',
+          ]
+        )
+
+        // The weight, in a sentence with its band
+        yield* play
+          .expect(Locator.className('proj-said'))
+          .toHaveText(
+            '72,4 kg à ta dernière pesée, vendredi 4 décembre. Si ça continue, 71,4 kg le samedi 19 décembre, entre 71 et 71,8.'
+          )
+        // The slopes, with the method, folded
+        yield* play
+          .expect(text('Sur 12 semaines, ta prédiction'))
+          .toHaveText(
+            'Sur 12 semaines, ta prédiction −45 s par semaine, ton poids −0,2 kg par semaine.'
+          )
+      }).pipe(over(projections(['races', 'nutrition'])))
   )
 
   test.effect('leaves the race and the weight out while their parts are off', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ProjectionsPage, {})
-      const headings = play.root.all(HtmlLocator.role('heading', { level: 2 }))
-      assert.deepStrictEqual(
-        Arr.map(headings, (node) => Locator.textOf(node)),
-        ['Temps prédit, marathon', 'Charge et forme']
-      )
+      assert.deepStrictEqual(textsOf(play.root.all(H2)), [
+        'Marathon, selon ta montre',
+        'Tes autres distances',
+        'Ce qui le ferait bouger',
+        'Charge et forme',
+      ])
       yield* play
-        .expect(Locator.text('Où mènent les 12 dernières semaines', { exact: false }))
-        .toHaveText(
-          'Où mènent les 12 dernières semaines si rien ne change. Une tendance, pas une promesse.'
-        )
-      // Carried nowhere, and no word of a race to add
-      yield* play.expect(Locator.text('si ça continue', { exact: false })).toBeAbsent()
-      yield* play.expect(Locator.text('Aucune course à venir', { exact: false })).toBeAbsent()
+        .expect(lead)
+        .toHaveText('Marathon, 3 h 37 aujourd’hui, 3 min de mieux qu’en novembre.')
+      // Carried nowhere, and no word of a race
+      yield* play.expect(text('si ça continue')).toBeAbsent()
+      yield* play.expect(text('trop loin')).toBeAbsent()
     }).pipe(
       over(
         projections([], {
@@ -258,28 +300,54 @@ describe('ProjectionsPage', () => {
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ProjectionsPage, {})
       yield* play
-        .expect(Locator.text('est un trail', { exact: false }))
+        .expect(lead)
         .toHaveText(
-          'Marathon de Paris est un trail : les prédictions de Garmin, sur route, ne s’y appliquent pas. La prévision du parcours est sur sa page.'
+          'Marathon de Paris est un trail. Les prédictions de Garmin, sur route, ne s’y appliquent pas.'
         )
+      // The course's own prediction, and every distance of Garmin's
+      assert.deepStrictEqual(textsOf(play.root.all(H2))[0], 'Marathon de Paris')
+      yield* play.expect(Locator.className('hero')).toHaveText('3 h 35')
       yield* play
-        .expect(HtmlLocator.role('link', { name: 'page' }))
+        .expect(HtmlLocator.role('link', { name: 'Voir la course' }))
         .toHaveAttribute('href', '/races/marathon-de-paris-2027')
+      yield* play.expect(text('Tes distances')).toExist()
       yield* play
-        .expect(Locator.text('Pas encore assez de recul', { exact: false }))
-        .toHaveText('Pas encore assez de recul : 4 semaines sur les 6 qu’il faut, avec une pesée.')
-      yield* play.expect(Locator.text('Pas encore 28 jours de séances', { exact: false })).toExist()
-      yield* play
-        .expect(Locator.text('Rien de prévu au calendrier Garmin', { exact: false }))
-        .toExist()
+        .expect(text('Pas encore assez de recul'))
+        .toHaveText('Pas encore assez de recul. 4 semaines sur les 6 qu’il faut, avec une pesée.')
+      yield* play.expect(text('Pas encore 28 jours de séances')).toExist()
+      yield* play.expect(text('Rien n’est prévu au calendrier Garmin')).toExist()
+      yield* play.expect(Locator.className('proj-load')).toBeAbsent()
     }).pipe(
       over(
         projections(['races', 'nutrition'], {
           view: viewOf({
             time: null,
-            weight: { last: null, projection: { kind: 'too-few', weeks: 4 } },
+            weight: { last: { day: TODAY, value: 72 }, projection: { kind: 'too-few', weeks: 4 } },
             load: { points: [], planned: [] },
           }),
+        })
+      )
+    )
+  )
+
+  test.effect('says what will come and what to do when there is nothing yet', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ProjectionsPage, {})
+      yield* play.expect(lead).toHaveText('Ta montre n’a pas encore de prédiction.')
+      yield* play.expect(Locator.className('empty')).toExist()
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Relier ma montre' }))
+        .toHaveAttribute('href', '/garmin')
+    }).pipe(
+      over(
+        projections(['races', 'nutrition'], {
+          view: viewOf({
+            race: null,
+            time: { label: 'marathon', last: null, projection: { kind: 'too-few', weeks: 0 } },
+            weight: { last: null, projection: { kind: 'too-few', weeks: 0 } },
+            load: { points: [], planned: [] },
+          }),
+          calls: { Runs: () => Effect.succeed({ ...RUNS, predictions: null }) },
         })
       )
     )
@@ -288,8 +356,7 @@ describe('ProjectionsPage', () => {
   test.effect('gives a slope that reads zero no sign', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ProjectionsPage, {})
-      const [, weight] = play.root.all(Locator.className('facts'))
-      assert.include(partsOf(weight), '0 kg / sem.')
+      yield* play.expect(text('ton poids 0 kg par semaine')).toExist()
     }).pipe(
       over(
         projections(['races', 'nutrition'], {
@@ -307,7 +374,7 @@ describe('ProjectionsPage', () => {
       yield* play
         .expect(
           Locator.text(
-            'Marathon de Paris est à plus de 24 semaines : trop loin pour y prolonger 12 semaines.'
+            'Marathon de Paris est à plus de 24 semaines, trop loin pour y prolonger 12 semaines.'
           )
         )
         .toHaveCount(2)

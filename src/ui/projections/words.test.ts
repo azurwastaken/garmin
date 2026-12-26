@@ -1,0 +1,145 @@
+import { describe, expect, test } from 'vitest'
+
+import { addDays } from '../../days.ts'
+import type { Slug } from '../../races/slug.ts'
+import type { Projection } from '../../vision/trend.ts'
+
+import { changeOf, distanceName, gapSaid, leversOf, timeLead, weightSaid, zoneOf } from './words.ts'
+
+// What /projections says, word for word, over made-up trends
+
+const TODAY = '2026-12-26'
+const RACE = {
+  slug: 'marathon-des-brumes' as Slug,
+  name: 'Marathon des Brumes',
+  date: '2027-04-11',
+  km: 42.195,
+  km_effort: 42.6,
+  predicted_s: 13_380,
+}
+
+// Weeks to today, `step` seconds a week, then race day in a band of a minute each side
+const trend = (
+  start: number,
+  step: number,
+  weeks = 12
+): Extract<Projection, { kind: 'trend' }> => ({
+  kind: 'trend',
+  weeks: Array.from({ length: weeks }, (_, index) => ({
+    day: addDays(TODAY, -7 * (weeks - 1 - index)),
+    value: start + step * index,
+  })),
+  slope: step,
+  slope_low: step - 1,
+  slope_high: step + 1,
+  ahead: [{ day: RACE.date, value: 11_100, low: 11_040, high: 11_160 }],
+})
+
+const point = (day: string, ratio: number | null, projected: boolean) => ({
+  day,
+  acute: 400,
+  chronic: 400,
+  ratio,
+  projected,
+})
+
+describe('the projections’ words', () => {
+  test('name a distance and a gap', () => {
+    expect(distanceName('marathon')).toBe('Marathon')
+    expect(distanceName('10 km')).toBe('10 km')
+    expect(gapSaid(-40)).toBe('40 s')
+    expect(gapSaid(-240)).toBe('4 min')
+  })
+
+  test('say how the time moved since four weeks before, by its month', () => {
+    // 28 days back from the 26th is the 28th of November
+    expect(changeOf(trend(11_700, -45))).toStrictEqual({
+      seconds: -180,
+      gain: '3 min de mieux',
+      since: 'qu’en novembre',
+    })
+    expect(changeOf(trend(11_000, 60))?.gain).toBe('4 min de plus')
+    expect(changeOf(trend(11_000, 5))?.gain).toBe('autant')
+    // Within the month: the weeks between
+    expect(changeOf({ ...trend(11_000, -45, 2) })).toStrictEqual({
+      seconds: -45,
+      gain: '45 s de mieux',
+      since: 'qu’il y a une semaine',
+    })
+    expect(changeOf(trend(11_000, -45, 1))).toBeNull()
+  })
+
+  test('lead with the race’s distance today, then where it leads', () => {
+    const time = { label: 'marathon', last: { day: TODAY, value: 11_520 } }
+    expect(timeLead({ ...time, projection: trend(11_700, -45) }, RACE)).toBe(
+      'Marathon, 3\u00A0h\u00A012 aujourd’hui, 3 min de mieux qu’en novembre. Si ça continue, 3\u00A0h\u00A005 au Marathon des Brumes le dimanche 11 avril.'
+    )
+    expect(timeLead({ ...time, projection: trend(11_700, -45) }, null)).toBe(
+      'Marathon, 3\u00A0h\u00A012 aujourd’hui, 3 min de mieux qu’en novembre.'
+    )
+    expect(timeLead({ ...time, projection: { kind: 'too-few', weeks: 5 } }, RACE)).toBe(
+      'Marathon, 3\u00A0h\u00A012 aujourd’hui. Encore 1 semaine de prédictions pour voir où ça mène.'
+    )
+    expect(timeLead({ ...time, projection: { kind: 'too-few', weeks: 2 } }, RACE)).toContain(
+      'Encore 4 semaines'
+    )
+    expect(timeLead(null, RACE)).toBe(
+      'Marathon des Brumes est un trail. Les prédictions de Garmin, sur route, ne s’y appliquent pas.'
+    )
+    expect(
+      timeLead({ label: 'marathon', last: null, projection: { kind: 'too-few', weeks: 0 } }, RACE)
+    ).toBeNull()
+  })
+
+  test('read the load against its zone, today and with the plan', () => {
+    expect(zoneOf(0.7)).toBe('under')
+    expect(zoneOf(1)).toBe('in')
+    expect(zoneOf(1.4)).toBe('over')
+    expect(zoneOf(1.6)).toBe('spike')
+    expect(
+      leversOf({
+        points: [point(TODAY, 0.94, false), point('2027-01-05', 0.8, true)],
+        planned: [{}],
+      })
+    ).toStrictEqual([
+      {
+        icon: 'gauge',
+        text: 'Ta charge est dans la zone où la forme se construit, 0,94 de ta moyenne.',
+      },
+      {
+        icon: 'calendar',
+        text: 'Avec les séances prévues, elle sera à 0,8 le mardi 5 janvier, dans la zone. Garde ce plan.',
+      },
+    ])
+    expect(leversOf({ points: [], planned: [] })).toStrictEqual([
+      { icon: 'gauge', text: 'Pas encore 28 jours de séances. Ta charge se lira ensuite.' },
+      {
+        icon: 'calendar',
+        text: 'Rien n’est prévu au calendrier Garmin dans les quatre semaines. Un plan donnerait la suite.',
+      },
+    ])
+    const [, unknown] = leversOf({ points: [point(TODAY, 1.6, false)], planned: [{}] })
+    expect(unknown?.text).toBe(
+      'Aucune séance prévue ne s’estime encore. Il faut une séance récente du même sport.'
+    )
+    const [spike] = leversOf({ points: [point(TODAY, 1.6, false)], planned: [] })
+    expect(spike?.text).toBe(
+      'Ta charge fait un pic, 1,6 de ta moyenne. Lève le pied quelques jours.'
+    )
+  })
+
+  test('say the last weigh-in and where it leads', () => {
+    const weight = {
+      last: { day: TODAY, value: 71.4 },
+      projection: {
+        ...trend(72, -0.2),
+        ahead: [{ day: RACE.date, value: 69.2, low: 68.6, high: 69.6 }],
+      },
+    }
+    expect(weightSaid(weight, RACE)).toBe(
+      '71,4 kg à ta dernière pesée, samedi 26 décembre. Si ça continue, 69,2 kg le dimanche 11 avril, entre 68,6 et 69,6.'
+    )
+    expect(weightSaid(weight, null)).toBe('71,4 kg à ta dernière pesée, samedi 26 décembre.')
+    expect(weightSaid({ last: null, projection: { kind: 'too-few', weeks: 0 } }, RACE)).toBeNull()
+  })
+})

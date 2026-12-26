@@ -1,4 +1,4 @@
-import { Array as Arr, Layer, Schema } from 'effect'
+import { Array as Arr, Layer, Option, Schema } from 'effect'
 import { Command, Component, Head, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -8,21 +8,64 @@ import type { GoalView } from '../../goals/plans.ts'
 import { REFETCH_BUDGET, SetGoalState } from '../goals/commands.ts'
 import { GoalCard } from '../goals/goal-card.ts'
 import { NewGoal } from '../goals/goal-form.ts'
-import { closedWords, monthWords, triedWords } from '../goals/words.ts'
+import { closedWords, goalsLead, monthWords, shortWords, triedWords } from '../goals/words.ts'
+import { Icon } from '../kit/icons.ts'
 import { lastRead } from '../last-read.ts'
 import { GetGoals } from '../queries/get-goals.ts'
 import { failureOf } from '../rpc.ts'
 
-// The life goals: each open one with its method, its adherence and what to do next, a new goal,
-// and the closed ones folded at the end. The goals part's.
+// The life goals, list and detail: from 1024px the open goals listed beside the one shown, on a
+// phone every goal's story one under the other. Then a new goal, as a conversation, and the closed
+// ones folded at the end. The goals part's.
+
+const NEW = 'new'
 
 const GoalsPageMessage = UiSchema.TaggedEnum({
+  ClickedGoal: { id: Schema.String },
+  CreatedGoal: { id: InstantSchema },
   ClickedReopen: { id: InstantSchema },
   SucceededSetGoalState: {},
   FailedSetGoalState: { reason: Schema.String },
 })
 
 type H = Html.H<typeof GoalsPageMessage.Type>
+
+// The goal shown beside the list: the one chosen while it is open, else the first, else a new one
+const shownOf = (open: ReadonlyArray<GoalView>, selected: string | null) =>
+  selected === NEW || Arr.some(open, (goal) => goal.id === selected)
+    ? (selected ?? NEW)
+    : Option.match(Arr.head(open), { onNone: () => NEW, onSome: (goal) => goal.id })
+
+// A row of the list: the goal and how it goes, in a word beside its dot
+const ListRow = (h: H, goal: GoalView, shown: string) => {
+  const state = shortWords(goal)
+  return h.li.key(goal.id).children(
+    h.button
+      .attrs({ type: 'button', 'aria-current': goal.id === shown ? 'true' : undefined })
+      .on('click', GoalsPageMessage.ClickedGoal({ id: goal.id }))
+      .children(
+        h.span.class('goal-list-title').children(goal.title),
+        h.span.class('status', state.tone).children(state.word)
+      )
+  )
+}
+
+const List = (h: H, open: ReadonlyArray<GoalView>, shown: string) =>
+  h.nav
+    .class('goal-list')
+    .attr('aria-label', 'Tes objectifs')
+    .children(
+      h.ul(
+        Arr.map(open, (goal) => ListRow(h, goal, shown)),
+        h.li.key(NEW).children(
+          h.button
+            .attrs({ type: 'button', 'aria-current': shown === NEW ? 'true' : undefined })
+            .class('goal-list-new')
+            .on('click', GoalsPageMessage.ClickedGoal({ id: NEW }))
+            .children(Icon(h, 'plus', 20), 'Un nouvel objectif')
+        )
+      )
+    )
 
 // A closed goal: its day, its methods as they ended, « Rouvrir »
 const ClosedRow = (h: H, goal: GoalView, today: string, pending: boolean) => {
@@ -37,7 +80,7 @@ const ClosedRow = (h: H, goal: GoalView, today: string, pending: boolean) => {
     h.div.class('line-side').children(
       h.button
         .attr('type', 'button')
-        .class('secondary')
+        .class('secondary small')
         .disabled(pending)
         .on('click', GoalsPageMessage.ClickedReopen({ id: goal.id }))
         .children('Rouvrir')
@@ -45,43 +88,89 @@ const ClosedRow = (h: H, goal: GoalView, today: string, pending: boolean) => {
   )
 }
 
-const Loaded = (h: H, view: GoalsView, model: { pending: boolean; error: string | null }) => {
+const Loaded = (
+  h: H,
+  view: GoalsView,
+  model: {
+    readonly pending: boolean
+    readonly error: string | null
+    readonly selected: string | null
+  }
+) => {
   const open = Arr.filter(view.goals, (goal) => goal.state.kind === 'open')
   const closed = Arr.filter(view.goals, (goal) => goal.state.kind !== 'open')
+  const shown = shownOf(open, model.selected)
   return [
-    open.length === 0 &&
-      h.p
-        .class('note')
-        .children(
-          'Aucun objectif en cours. Écris ce que tu veux changer : Claude te propose trois méthodes, tu en prends une.'
-        ),
-    ...Arr.map(open, (goal) =>
-      GoalCard(h, {
-        key: goal.id,
-        props: { goal, today: view.today, metrics: view.metrics, assistant: view.assistant },
-      })
-    ),
-    NewGoal(h, {}),
-    closed.length > 0 &&
-      h.details.children(
-        h.summary(`Terminés (${closed.length})`),
-        h.ul
-          .class('lines')
-          .children(Arr.map(closed, (goal) => ClosedRow(h, goal, view.today, model.pending)))
+    h.p
+      .key('lead')
+      .class('lead')
+      .children(
+        goalsLead(open) ??
+          'Aucun objectif en cours. Dis ce que tu veux changer, Claude te propose trois méthodes et tu en prends une.'
       ),
-    model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error),
+    h.div
+      .key('goals')
+      .class('goals-layout', open.length === 0 && 'alone')
+      .children(
+        open.length > 0 && List(h, open, shown),
+        h.div.class('goal-detail').children(
+          Arr.map(open, (goal) =>
+            h.div
+              .key(goal.id)
+              .class('goal-slot', goal.id === shown && 'on')
+              .children(
+                GoalCard(h, {
+                  key: goal.id,
+                  props: {
+                    goal,
+                    today: view.today,
+                    metrics: view.metrics,
+                    assistant: view.assistant,
+                  },
+                })
+              )
+          ),
+          h.div
+            .key(NEW)
+            .class('goal-slot', shown === NEW && 'on')
+            .children(
+              NewGoal(h, {
+                props: { started: shown === NEW },
+                onEmit: { Created: ({ id }) => GoalsPageMessage.CreatedGoal({ id }) },
+              })
+            )
+        ),
+        closed.length > 0 &&
+          h.details
+            .class('goal-closed')
+            .children(
+              h.summary(`Terminés (${closed.length})`),
+              h.ul
+                .class('lines')
+                .children(Arr.map(closed, (goal) => ClosedRow(h, goal, view.today, model.pending)))
+            )
+      ),
+    model.error !== null &&
+      h.p.key('error').class('error').attr('role', 'alert').children(model.error),
   ]
 }
 
 const GoalsPageNoDeps = Html.component({
   name: 'GoalsPage',
-  model: Schema.Struct({ pending: Schema.Boolean, error: Schema.NullOr(Schema.String) }),
+  model: Schema.Struct({
+    pending: Schema.Boolean,
+    error: Schema.NullOr(Schema.String),
+    // The goal shown beside the list, or « new »; null until one is chosen
+    selected: Schema.NullOr(Schema.String),
+  }),
   message: GoalsPageMessage,
   queries: { goals: { query: GetGoals, args: () => ({}) } },
   restore: (model) => UiStruct.evolve(model, { pending: false }),
 }).make({
-  init: () => ({ pending: false, error: null }),
+  init: () => ({ pending: false, error: null, selected: null }),
   update: {
+    ClickedGoal: ($, { id }) => $.evolve({ selected: id }),
+    CreatedGoal: ($, { id }) => $.evolve({ selected: id }),
     ClickedReopen: ($, { id }) =>
       $.model.pending
         ? $.model
@@ -100,11 +189,8 @@ const GoalsPageNoDeps = Html.component({
   },
   head: () => [Head.title('Objectifs')],
   view: (h, model) =>
-    h.main.children(
-      h.h1('Objectifs'),
-      h.p
-        .class('sub')
-        .children('Ce que tu veux changer. Une méthode à la fois, et ce que disent les faits.'),
+    h.main.class('page goals').children(
+      h.header.class('page-head').children(h.h1('Objectifs')),
       lastRead(h, h.queries.goals, 'Les objectifs ne se chargent pas.', (value) =>
         Loaded(h, value, model)
       )
