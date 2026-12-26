@@ -61,6 +61,7 @@ const inNutrition = inPart('nutrition')
 const inBlood = inPart('blood')
 const inGoals = inPart('goals')
 const inMemory = inPart('memory')
+const inToday = inPart('today')
 
 // The site as the caller names it: the request's Host, which the server's own render passes on
 const siteOf = (options: { readonly headers: Headers.Headers }) => originOf(options.headers.host)
@@ -72,6 +73,7 @@ export const Handlers = WebRpcs.toLayer({
   Dashboard: () => refusing(Views.dashboard),
   Day: () => refusing(Views.day),
   EndStatus: (key) => refusing(Views.endStatus(key)),
+  SetStatus: (status) => refusing(inToday(Views.setStatus(status))),
 
   Connections: (_, options) => refusing(Views.connections(siteOf(options))),
   GarminLogin: (credentials) => refusing(Views.garminLogin(credentials)),

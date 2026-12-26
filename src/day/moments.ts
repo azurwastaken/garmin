@@ -24,8 +24,8 @@ export interface SessionToDo {
   readonly name: string
   readonly sport: string | null
   readonly minutes: number | null
-  // The morning's words for it
-  readonly decided: string
+  // Its few words as the morning decided it (« 50 min, en facile », « Repos conseillé »)
+  readonly decided: string | null
   // Its page or the player; null without one
   readonly href: string | null
   // The morning rests it (or moves it): it is not to do now

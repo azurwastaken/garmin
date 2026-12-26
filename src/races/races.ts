@@ -7,6 +7,7 @@ import {
   Option,
   Order,
   Path,
+  Ref,
   Result,
   Schema,
   Semaphore,
@@ -199,9 +200,25 @@ export class Races extends Context.Service<
         })
 
       // The run the prediction starts from: the best of the last year
+      // The best effort reads a year of runs' samples, 150 ms on a full history and the most of the
+      // home page's read: kept until a file of data/ is ingested, changed or gone, or the day
+      // changes (raw_files stamps each ingest)
+      const kept = yield* Ref.make<{
+        readonly key: string
+        readonly best: ReturnType<typeof bestEffort>
+      } | null>(null)
       const reference = Effect.gen(function* () {
         const today = yield* parisToday
-        return bestEffort(yield* runs(addDays(today, -365)))
+        const [stamp] = yield* sql<{ files: number; last: string | null }>`
+          SELECT count(*) AS files, max(ingested_at) AS last FROM raw_files`
+        const key = `${today} ${stamp?.files ?? 0} ${stamp?.last ?? ''}`
+        const held = yield* Ref.get(kept)
+        if (held?.key === key) {
+          return held.best
+        }
+        const best = bestEffort(yield* runs(addDays(today, -365)))
+        yield* Ref.set(kept, { key, best })
+        return best
       })
 
       const get = Effect.fn('Races.get')(function* (slug: Slug) {

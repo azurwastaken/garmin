@@ -20,7 +20,7 @@ import type { Meal } from '../meals/meal.ts'
 import { DueJson } from '../memory/due.ts'
 import { BOX_LENGTH, MAX_TEXT } from '../memory/thing.ts'
 import type { Thing } from '../memory/thing.ts'
-import { StatusDay, StatusKindSchema } from '../morning/status.ts'
+import { StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
@@ -96,6 +96,17 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('Dashboard', { success: Json<DashboardView>(), error: Refused }),
   // The new home page: the whole day, its words, its moments, its week
   Rpc.make('Day', { success: Json<DayView>(), error: Refused }),
+  // « Je ne me sens pas bien » and the like: a status period, as the MCP's set_status writes it
+  Rpc.make('SetStatus', {
+    payload: {
+      from: StatusDay,
+      to: opt(StatusDay),
+      kind: StatusKindSchema,
+      note: StatusJson.fields.note,
+    },
+    success: Json<StatusPeriod>(),
+    error: Refused,
+  }),
   // « C'est fini »: the status period on « Ce matin » ends today
   Rpc.make('EndStatus', {
     payload: { from: StatusDay, kind: StatusKindSchema },

@@ -1,0 +1,513 @@
+import { Array as Arr, Option, pipe } from 'effect'
+import { describe, expect, test } from 'vitest'
+
+import { painSubject } from './brief.ts'
+import type { Brief, Span } from './day.ts'
+import {
+  activity,
+  caffeine,
+  dayInput,
+  food,
+  night,
+  pain,
+  planned,
+  readings,
+  session,
+  tooFew,
+} from './testing.ts'
+import type { Situation } from './testing.ts'
+import { dayViewOf } from './view.ts'
+
+const textOf = (span: Span) => (typeof span === 'string' ? span : span.text)
+const said = (brief: Brief) => [
+  brief.hello,
+  ...Arr.map(brief.lines, (line) => Arr.join(Arr.map(line, textOf), '')),
+  ...(brief.action === null ? [] : [`[${brief.action.label} → ${brief.action.href}]`]),
+]
+
+const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> = [
+  [
+    'good night and a session',
+    { clock: '07:42', planned: [session('Footing 45’')] },
+    ['Bonjour.', 'Tu as bien dormi, 7 h 21, et ton cœur est calme.', 'Fais la séance prévue.'],
+  ],
+  [
+    'short night but the body ready',
+    { clock: '07:42', night: night(19_800), planned: [session('Footing 45’')] },
+    ['Bonjour.', 'Nuit courte, 5 h 30, mais ton corps est prêt.', 'Fais la séance prévue.'],
+  ],
+  [
+    'orange',
+    {
+      clock: '07:42',
+      readings: readings({ hrv: 31 }),
+      planned: [
+        session('Seuil 3×10', {
+          kind: 'quality',
+          steps: 'warmup 15:00\n3× [interval 10:00 HR zone 4]',
+        }),
+      ],
+    },
+    ['Bonjour.', 'Tu as dormi 7 h 21, mais ton corps récupère encore.', "Remplace par 30' facile."],
+  ],
+  [
+    'red',
+    {
+      clock: '07:42',
+      readings: readings({ hrv: 31, resting_hr: 62 }),
+      planned: [session('Footing 45’')],
+    },
+    [
+      'Bonjour.',
+      'Tu as dormi 7 h 21, mais ton corps demande du repos.',
+      'Repos : saute cette séance facile.',
+    ],
+  ],
+  [
+    'no night yet',
+    { clock: '06:10', readings: readings(null), night: null, planned: [session('Footing 45’')] },
+    ['Bonjour.', 'La montre n’a pas encore envoyé ta nuit.', 'Fais la séance prévue.'],
+  ],
+  [
+    'too few nights',
+    { clock: '07:42', readings: readings().slice(-3), plan: tooFew },
+    [
+      'Bonjour.',
+      'Encore quelques nuits avant de lire ta récupération.',
+      "Rien de prévu : repos, ou 30' facile au plus.",
+    ],
+  ],
+  [
+    'ill',
+    {
+      clock: '08:00',
+      statuses: [{ from: '2026-12-06', kind: 'ill', note: 'Rhume' }],
+      planned: [session('Footing 45’')],
+    },
+    ['Bonjour.', 'Tu es malade, le repos passe avant tout.', 'Repos : saute cette séance facile.'],
+  ],
+  [
+    'injured',
+    {
+      clock: '08:00',
+      statuses: [{ from: '2026-12-01', kind: 'injured', note: 'Entorse' }],
+      planned: [session('Footing 45’')],
+    },
+    [
+      'Bonjour.',
+      'Tu te remets d’une blessure.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      "Pas de course aujourd'hui : repos.",
+    ],
+  ],
+  [
+    'away',
+    {
+      clock: '08:00',
+      statuses: [{ from: '2026-12-05', to: '2026-12-12', kind: 'travel', note: 'Lyon' }],
+      planned: [session('Footing 45’')],
+    },
+    [
+      'Bonjour.',
+      'Tu es en voyage.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Fais la séance prévue.',
+    ],
+  ],
+  [
+    'no session',
+    { clock: '07:42' },
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Rien de prévu : repos, ou une sortie libre facile.',
+    ],
+  ],
+  [
+    'session done',
+    { clock: '10:30', activities: [activity(1, '08:00')], planned: [session('Footing 45’')] },
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Séance du jour faite : place à la récupération.',
+    ],
+  ],
+  [
+    'two sessions',
+    {
+      clock: '07:42',
+      planned: [
+        session('Footing 45’'),
+        session('Renfo A', { sport: 'strength_training', kind: 'strength' }),
+      ],
+    },
+    ['Bonjour.', 'Tu as bien dormi, 7 h 21, et ton cœur est calme.', 'Fais les séances prévues.'],
+  ],
+  [
+    'a pain that caps running',
+    { clock: '07:42', pains: [pain(3)], planned: [session('Footing 45’')] },
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Ton tendon rotulien droit est à 3 sur 10.',
+      'Fais la séance prévue en facile, arrête si la douleur dépasse 3/10.',
+    ],
+  ],
+  [
+    'the afternoon with the session still to do',
+    { clock: '15:20', planned: [session('Footing 45’')] },
+    ['Bon après-midi.', 'Il te reste 45 min de course.', 'Fais la séance prévue.'],
+  ],
+  [
+    'the evening with food left to eat',
+    {
+      clock: '19:30',
+      activities: [
+        activity(1, '12:15', { sport: 'cycling', minutes: 124, elapsed_minutes: 130, km: 61 }),
+      ],
+      planned: [session('Vélo 2 h', { sport: 'cycling' })],
+      food: food([{ kcal: 1800, protein_g: 108 }]),
+    },
+    [
+      'Bonsoir.',
+      'Séance faite, 2 h 04 de vélo.',
+      'Il te manque 22 g de protéines.',
+      'Au lit vers 23:10 pour 8 h de sommeil.',
+      '[Noter le dîner → /repas]',
+    ],
+  ],
+  [
+    'over the target',
+    { clock: '21:00', food: food([{ kcal: 2700, protein_g: 140 }]) },
+    [
+      'Bonsoir.',
+      'Tu as dépassé ta cible de 300 kcal, rien de grave.',
+      'Au lit vers 23:10 pour 8 h de sommeil.',
+      '[Noter le dîner → /repas]',
+    ],
+  ],
+  [
+    'everything done',
+    {
+      clock: '17:00',
+      activities: [activity(1, '07:00')],
+      planned: [session('Footing 45’')],
+      plan: tooFew,
+    },
+    ['Bon après-midi.', 'Séance faite, 45 min de course.', 'Tout est fait pour aujourd’hui.'],
+  ],
+  [
+    'bedtime near',
+    {
+      clock: '22:00',
+      activities: [activity(1, '07:00')],
+      planned: [session('Footing 45’')],
+      food: food([{ kcal: 2300, protein_g: 128 }]),
+    },
+    ['Bonsoir.', 'Au lit vers 23:10 pour 8 h de sommeil.', 'Séance faite, 45 min de course.'],
+  ],
+  [
+    'past midnight',
+    { clock: '00:40' },
+    ['Il est tard.', 'Couche-toi maintenant, chaque heure de sommeil compte.'],
+  ],
+  [
+    'only the core on',
+    { clock: '07:42', today_on: false, planned: [session('Footing 45’')] },
+    ['Bonjour.', 'Tu as dormi 7 h 21.'],
+  ],
+  [
+    'an empty database',
+    {
+      clock: '09:00',
+      readings: [],
+      night: null,
+      plan: tooFew,
+      garmin: { connected: false, trouble: 'Garmin non connecté', syncing: false, last_ok: null },
+    },
+    [
+      'Bonjour.',
+      'Connecte ta montre Garmin pour que ta journée se remplisse.',
+      '[Connecter Garmin → /garmin]',
+    ],
+  ],
+  [
+    'breakfast to note',
+    { clock: '07:42', food: food([]), caffeine: caffeine() },
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Rien de prévu : repos, ou une sortie libre facile.',
+      '[Noter le petit-déjeuner → /repas]',
+    ],
+  ],
+  [
+    'the evening, session not done',
+    { clock: '20:30', planned: [session('Footing 45’')] },
+    [
+      'Bonsoir.',
+      'La séance n’est pas faite, ce n’est pas grave.',
+      'Au lit vers 23:10 pour 8 h de sommeil.',
+    ],
+  ],
+  [
+    'a pain with its everyday name, rising',
+    {
+      clock: '07:42',
+      pains: [pain(2, 'vastus_lateralis_r', '2026-12-05'), pain(4, 'vastus_lateralis_r')],
+      planned: [
+        session('Seuil', { kind: 'quality', steps: 'warmup 15:00\n3× [interval 10:00 HR zone 4]' }),
+      ],
+    },
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Ton quadriceps droit est à 4 sur 10, et ça monte.',
+      "Remplace par 30' facile, arrête si la douleur dépasse 3/10.",
+    ],
+  ],
+  [
+    'away with a pain',
+    {
+      clock: '08:00',
+      statuses: [{ from: '2026-12-05', to: '2026-12-12', kind: 'travel', note: 'Lyon' }],
+      pains: [pain(3)],
+      planned: [session('Footing 45’')],
+    },
+    [
+      'Bonjour.',
+      'Tu es en voyage.',
+      'Ton tendon rotulien droit est à 3 sur 10.',
+      'Fais la séance prévue en facile, arrête si la douleur dépasse 3/10.',
+    ],
+  ],
+  [
+    'Garmin disconnected, its nights kept',
+    {
+      clock: '07:42',
+      planned: [session('Footing 45’')],
+      garmin: { connected: false, trouble: 'Garmin non connecté', syncing: false, last_ok: null },
+    },
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Fais la séance prévue.',
+      '[Connecter Garmin → /garmin]',
+    ],
+  ],
+]
+
+describe('the brief', () => {
+  test.for(CASES)('%s', ([, situation, expected]) => {
+    expect(said(dayViewOf(dayInput(situation)).brief)).toStrictEqual(expected)
+  })
+})
+
+describe('the day', () => {
+  test('links the figures to their page, and launches the programme’s session in the player', () => {
+    const view = dayViewOf(
+      dayInput({
+        clock: '07:42',
+        planned: [session('Renfo B', { sport: 'strength_training', kind: 'strength' })],
+        morning: {
+          strength: {
+            from: 'calendar',
+            title: 'Renfo B',
+            exercises: [],
+            flags: 0,
+            moves: [],
+            session: 'B',
+            place: { best: 'home', why: 'sans charge lourde' },
+            min_days_apart: 2,
+          },
+        },
+      })
+    )
+    expect(view.brief.lines[0]).toStrictEqual([
+      'Tu as bien dormi, ',
+      { text: '7 h 21', href: '/sleep' },
+      ', et ton cœur est calme.',
+    ])
+    expect(view.brief.action).toStrictEqual({
+      label: 'Lancer la séance',
+      href: '/renfo/seance?id=B&variant=maison',
+    })
+    expect(view.anytime[0]).toMatchObject({
+      kind: 'session',
+      state: 'now',
+      sport: 'strength_training',
+      href: '/renfo/seance?id=B&variant=maison',
+    })
+  })
+
+  test('says the night with its clocks and normals, the light, the week and the load', () => {
+    const view = dayViewOf(
+      dayInput({
+        clock: '13:00',
+        readings: readings({ hrv: 31 }),
+        activities: [
+          activity(1, '07:00', { day: '2026-12-07', minutes: 50 }),
+          activity(2, '18:00', { day: '2026-12-07', sport: 'cycling', minutes: 60 }),
+        ],
+        planned: [
+          session('Seuil', { day: '2026-12-07', minutes: 40 }),
+          session('Sortie longue', { day: '2026-12-09', minutes: 100, kind: 'long' }),
+        ],
+      })
+    )
+    expect(view).toMatchObject({
+      today: '2026-12-07',
+      clock: '13:00',
+      part: 'afternoon',
+      light: 'orange',
+      night: { from: '23:30', to: '06:51', hrv_normal: 40, resting_hr_normal: 54 },
+    })
+    expect(view.week.load).toStrictEqual({ last7: 420, before7: 380 })
+    expect(view.week.done_min).toBe(110)
+    expect(view.week.planned_min).toBe(100)
+    expect(
+      Arr.map(view.week.days, (day) => Arr.map(day.sessions, (one) => `${one.name} ${one.state}`))
+    ).toStrictEqual([
+      ['Course à pied done', 'Vélo done'],
+      [],
+      ['Sortie longue planned'],
+      [],
+      [],
+      [],
+      [],
+    ])
+    expect(view.week.days[0]?.today).toBe(true)
+  })
+
+  test('gives nothing of a part that is off, and no light or session without `today`', () => {
+    const view = dayViewOf(
+      dayInput({ clock: '07:42', today_on: false, planned: [session('Footing')] })
+    )
+    expect(view).toMatchObject({ light: null, energy: null, race: null, goals: [] })
+    expect(Arr.map([...view.moments, ...view.anytime], (moment) => moment.kind)).toStrictEqual([
+      'wake',
+    ])
+  })
+
+  test('gives the energy, the nearest race to come and the open goals of the parts on', () => {
+    const view = dayViewOf(
+      dayInput({
+        clock: '12:00',
+        food: food([
+          { kcal: 600, protein_g: 40 },
+          { kcal: null, protein_g: 5 },
+        ]),
+        races: [
+          {
+            _tag: 'Race',
+            slug: 'paris' as never,
+            name: 'Marathon de Paris',
+            date: '2027-04-11',
+            km: 42.2,
+            d_plus: 100,
+            d_minus: 100,
+            km_effort: 43,
+            planned: true,
+            predicted_s: 11_400,
+          },
+          {
+            _tag: 'Race',
+            slug: 'old' as never,
+            name: 'Semi passé',
+            date: '2026-10-01',
+            km: 21.1,
+            d_plus: 0,
+            d_minus: 0,
+            km_effort: 21,
+            planned: false,
+            predicted_s: null,
+          },
+          { _tag: 'Broken', slug: 'broken' as never, problem: 'GPX illisible' },
+        ],
+      })
+    )
+    expect(view.energy).toStrictEqual({
+      eaten_kcal: 600,
+      target_kcal: 2400,
+      protein_g: 45,
+      protein_target_g: 130,
+      at_least: true,
+    })
+    expect(view.race).toStrictEqual({
+      slug: 'paris',
+      name: 'Marathon de Paris',
+      date: '2027-04-11',
+      days: 125,
+      km: 42.2,
+      predicted_s: 11_400,
+    })
+  })
+
+  test('a plan sets tonight’s bed', () => {
+    const view = dayViewOf(dayInput({ clock: '22:05', plan: planned(690, 1170) }))
+    expect(Arr.findFirst(view.moments, (moment) => moment.kind === 'bed')).toMatchObject({
+      value: { clock: '23:30', state: 'now', detail: 'pour 8 h de sommeil' },
+    })
+  })
+})
+
+describe('a pain said plainly', () => {
+  test.for([
+    ['gastrocnémien médial (mollet), côté droit', 'Ton mollet droit est'],
+    ['vaste latéral (quadriceps), côté gauche', 'Ton quadriceps gauche est'],
+    ['supra-épineux (coiffe des rotateurs), côté droit', 'Ta coiffe des rotateurs droite est'],
+    ['tendon rotulien, côté droit', 'Ton tendon rotulien droit est'],
+    ['bourse sous-acromiale, côté droit', 'Ta bourse sous-acromiale droite est'],
+    ['aponévrose plantaire, côté gauche', 'Ton aponévrose plantaire gauche est'],
+    ['ligaments croisés, côté droit', 'Tes ligaments croisés droits sont'],
+    ['multifide (érecteur du rachis), côté droit', 'Ton multifide droit est'],
+    ['ligne blanche', 'Ta ligne blanche est'],
+    ['medial_head_of_gastrocnemius_r', 'Ta douleur notée est'],
+  ] as const)('%s', ([label, said]) => {
+    expect(painSubject(label)).toBe(said)
+  })
+})
+
+describe('a session’s own words', () => {
+  const detailOf = (situation: Situation) =>
+    pipe(
+      dayViewOf(dayInput(situation)).anytime,
+      Arr.findFirst((moment) => moment.kind === 'session'),
+      Option.map((moment) => moment.detail),
+      Option.getOrUndefined
+    )
+  const quality = session('Seuil', {
+    kind: 'quality',
+    steps: 'warmup 15:00\n3× [interval 10:00 HR zone 4]',
+    minutes: 50,
+  })
+  test.for([
+    ['as planned', { clock: '07:42', planned: [session('Footing 45’')] }, '45 min'],
+    [
+      'in easy for a pain',
+      { clock: '07:42', pains: [pain(3)], planned: [session('Footing')] },
+      '45 min, en facile',
+    ],
+    [
+      'swapped for an easy one',
+      { clock: '07:42', readings: readings({ hrv: 31 }), planned: [quality] },
+      '30 min en facile',
+    ],
+    [
+      'an easy one skipped on a red day',
+      {
+        clock: '07:42',
+        readings: readings({ hrv: 31, resting_hr: 62 }),
+        planned: [session('Footing')],
+      },
+      'Repos conseillé',
+    ],
+    [
+      'a hard one moved on a red day',
+      { clock: '07:42', readings: readings({ hrv: 31, resting_hr: 62 }), planned: [quality] },
+      'Repoussée à demain',
+    ],
+  ] as const)('%s', ([, situation, detail]) => {
+    expect(detailOf(situation)).toBe(detail)
+  })
+})

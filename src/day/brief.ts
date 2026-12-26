@@ -4,10 +4,8 @@ import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import { fmt } from '../format.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
-import { PAIN_STOP } from '../morning/decision.ts'
-import type { PainZone } from '../morning/decision.ts'
 import type { StatusPeriod } from '../morning/status.ts'
-import type { Verdict } from '../today.ts'
+import type { Light, Verdict } from '../today.ts'
 import { AppRoute } from '../ui/routes.ts'
 
 import type { Brief, DayGarmin, Energy, Moment, Part, Span } from './day.ts'
@@ -31,7 +29,7 @@ export interface BriefInput {
   readonly pains: ReadonlyArray<{
     readonly label: string
     readonly latest: number
-    readonly zone: PainZone
+    readonly trend: 'worse' | 'steady' | 'better'
   }>
   // Today's
   readonly activities: ReadonlyArray<WeekActivity>
@@ -58,7 +56,19 @@ const sleepLink = (seconds: number) => link(sleepSaid(seconds), AppRoute.Sleep.h
 
 const isShort = (sleep_s: number | null) => sleep_s !== null && sleep_s < SHORT_NIGHT_H * 3600
 
-const judgedLine = (light: 'green' | 'orange' | 'red', sleep_s: number | null): Line => {
+// What the body says after the night's length, a short night or not
+const AFTER: Record<Light, string> = {
+  green: ', et ton cœur est calme.',
+  orange: ', mais ton corps récupère encore.',
+  red: ', mais ton corps demande du repos.',
+}
+const AFTER_SHORT: Record<Light, string> = {
+  green: ', mais ton corps est prêt.',
+  orange: ', et ton corps récupère encore.',
+  red: ', et ton corps demande du repos.',
+}
+
+const judgedLine = (light: Light, sleep_s: number | null): Line => {
   if (sleep_s === null) {
     const body = {
       green: 'Ton cœur est calme ce matin.',
@@ -68,24 +78,19 @@ const judgedLine = (light: 'green' | 'orange' | 'red', sleep_s: number | null): 
     return [body[light]]
   }
   const slept = sleepLink(sleep_s)
-  if (light === 'red') {
-    return ['Nuit difficile, ', slept, ', ton corps demande du repos.']
-  }
-  if (isShort(sleep_s)) {
-    return [
-      'Nuit courte, ',
-      slept,
-      light === 'green' ? ', mais ton corps est prêt.' : ', et ton corps récupère encore.',
-    ]
-  }
-  return light === 'green'
-    ? ['Tu as bien dormi, ', slept, ', et ton cœur est calme.']
-    : ['Tu as dormi ', slept, ', mais ton corps récupère encore.']
+  return isShort(sleep_s)
+    ? ['Nuit courte, ', slept, AFTER_SHORT[light]]
+    : [light === 'green' ? 'Tu as bien dormi, ' : 'Tu as dormi ', slept, AFTER[light]]
 }
+
+// Not connected and nothing judged yet: the watch has given nothing to speak of (connected again
+// later, its nights stay)
+const nothingFromTheWatch = ({ garmin, verdict, sleep_s }: BriefInput) =>
+  !garmin.connected && verdict?.kind !== 'judged' && sleep_s === null
 
 const nightLine = (input: BriefInput): Line | null => {
   const { verdict, sleep_s, garmin } = input
-  if (!garmin.connected) {
+  if (nothingFromTheWatch(input)) {
     return ['Connecte ta montre Garmin pour que ta journée se remplisse.']
   }
   if (verdict === null) {
@@ -94,7 +99,7 @@ const nightLine = (input: BriefInput): Line | null => {
   switch (verdict.kind) {
     case 'no-night': {
       return garmin.trouble === null
-        ? ['Ta nuit n’est pas encore arrivée de la montre.']
+        ? ['La montre n’a pas encore envoyé ta nuit.']
         : ['La synchro Garmin a besoin de toi, ta nuit n’est pas arrivée.']
     }
     case 'too-few': {
@@ -123,24 +128,99 @@ const statusLine = (status: StatusPeriod | null): Line | null => {
 const decisionLine = (decision: string | null): Line | null =>
   decision === null ? null : [Str.endsWith('.')(decision) ? decision : `${decision}.`]
 
-const capitalized = (text: string) =>
-  `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
-
-const painAdvice = (zone: PainZone, latest: number) => {
-  if (zone !== 'lower_limb') {
-    return 'écoute-la'
-  }
-  return latest >= PAIN_STOP ? 'pas de course aujourd’hui' : 'garde la course en facile'
+const TREND: Record<BriefInput['pains'][number]['trend'], string> = {
+  worse: ', et ça monte',
+  steady: '',
+  better: ', et ça baisse',
 }
 
+type Gender = 'm' | 'f' | 'pl'
+
+// The everyday names the catalog gives between parentheses (« gastrocnémien médial (mollet) »), the
+// coach's word for the structure; any other note between parentheses is no everyday name
+const EVERYDAY: Record<string, Gender> = {
+  mollet: 'm',
+  quadriceps: 'm',
+  'ischio-jambier': 'm',
+  'coiffe des rotateurs': 'f',
+  'plancher pelvien': 'm',
+  'dos du pied': 'm',
+  pommette: 'f',
+  'psoas-iliaque': 'm',
+  'canal carpien': 'm',
+}
+
+// The catalog's names by their first word: masculine unless listed
+const FEMININE = new Set([
+  'aponévrose',
+  'arcade',
+  'bandelette',
+  'bourse',
+  'clavicule',
+  'fibula',
+  'gaine',
+  'graisse',
+  'ligne',
+  'membrane',
+  'phalange',
+  'rotule',
+  'scapula',
+  'vertèbre',
+  '1re',
+])
+const PLURAL = new Set([
+  'bourses',
+  'intercostaux',
+  'intertransversaires',
+  'ligaments',
+  'lombricaux',
+  'plaques',
+])
+
+const genderOf = (name: string): Gender => {
+  const first = Str.toLowerCase(Arr.headNonEmpty(Str.split(name, ' ')))
+  if (PLURAL.has(first)) {
+    return 'pl'
+  }
+  return FEMININE.has(first) ? 'f' : 'm'
+}
+
+const POSSESSIVE: Record<Gender, string> = { m: 'Ton', f: 'Ta', pl: 'Tes' }
+const SIDE: Record<'droit' | 'gauche', Record<Gender, string>> = {
+  droit: { m: 'droit', f: 'droite', pl: 'droits' },
+  gauche: { m: 'gauche', f: 'gauche', pl: 'gauches' },
+}
+
+// « gastrocnémien médial (mollet), côté droit » said plainly: « Ton mollet droit est »
+export const painSubject = (label: string): string => {
+  // An id without the anatomy catalog to name it
+  if (/^[a-z0-9_]+$/u.test(label)) {
+    return 'Ta douleur notée est'
+  }
+  const parts = Option.getOrNull(
+    Str.match(/^(.*?)(?: \(([^)]+)\))?(?:, côté (droit|gauche))?$/u)(label)
+  )
+  const main = parts?.[1] ?? label
+  const between = parts?.[2]
+  const everyday = between === undefined ? undefined : EVERYDAY[between]
+  const name = everyday === undefined || between === undefined ? main : between
+  const gender = everyday ?? genderOf(name)
+  const side = parts?.[3] === 'droit' || parts?.[3] === 'gauche' ? parts[3] : null
+  // « Ton épaule »: a feminine word that starts with a vowel takes ton
+  const possessive = gender === 'f' && /^[aeiouhéèêâîôû]/u.test(name) ? 'Ton' : POSSESSIVE[gender]
+  const verb = gender === 'pl' ? 'sont' : 'est'
+  return `${possessive} ${name}${side === null ? '' : ` ${SIDE[side][gender]}`} ${verb}`
+}
+
+// The worst pain as a fact: what to do with it is the morning's decision
 const painLine = (input: BriefInput): Line | null =>
   pipe(
     Arr.head(input.pains),
     Option.filter(() => input.status?.kind !== 'injured'),
     Option.map((pain): Line => [
-      `${capitalized(pain.label)}, `,
+      `${painSubject(pain.label)} à `,
       link(`${pain.latest} sur 10`, AppRoute.Body.href()),
-      `, ${painAdvice(pain.zone, pain.latest)}.`,
+      `${TREND[pain.trend]}.`,
     ]),
     Option.getOrNull
   )
@@ -190,6 +270,16 @@ const doneLine = (activities: ReadonlyArray<WeekActivity>): Line | null => {
 const pendingSession = (moments: ReadonlyArray<Moment>) =>
   Arr.findFirst(moments, (moment) => moment.kind === 'session' && moment.state === 'now')
 
+// The session still to do, its length and its sport
+const leftLine = (moments: ReadonlyArray<Moment>): Line =>
+  Option.match(pendingSession(moments), {
+    onNone: () => ['Ta séance du jour reste à faire.'],
+    onSome: ({ minutes, sport }) =>
+      minutes === null || sport === null
+        ? ['Ta séance du jour reste à faire.']
+        : [`Il te reste ${lasted(minutes)} ${sportWords(sport)}.`],
+  })
+
 const missedLine = (moments: ReadonlyArray<Moment>): Line | null =>
   Arr.some(moments, (moment) => moment.kind === 'session' && moment.state === 'missed')
     ? ['La séance n’est pas faite, ce n’est pas grave.']
@@ -238,21 +328,24 @@ const allDoneLine = (moments: ReadonlyArray<Moment>): Line | null =>
 
 const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
   const { part, moments } = input
+  // Without anything from the watch, the morning decides on nothing
+  const decision = nothingFromTheWatch(input) ? null : decisionLine(input.decision)
   switch (part) {
     case 'morning': {
-      return [
-        statusLine(input.status),
-        nightLine(input),
-        decisionLine(input.decision),
-        painLine(input),
-      ]
+      const pain = painLine(input)
+      // Three sentences at most: the night gives way to a status beside a pain, and to an illness
+      const night =
+        input.status?.kind === 'ill' || (input.status !== null && pain !== null)
+          ? null
+          : nightLine(input)
+      return [statusLine(input.status), night, pain, decision]
     }
     case 'afternoon': {
       return Option.isSome(pendingSession(moments))
-        ? [decisionLine(input.decision), painLine(input), energyLine(input.energy, part)]
+        ? [leftLine(moments), painLine(input), decision]
         : [
             statusLine(input.status),
-            doneLine(input.activities) ?? decisionLine(input.decision),
+            doneLine(input.activities) ?? decision,
             energyLine(input.energy, part),
             allDoneLine(moments),
           ]
@@ -262,7 +355,7 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
       return bedNear
         ? [bedLine(input.bed), doneLine(input.activities), energyLine(input.energy, part)]
         : [
-            Option.isSome(pendingSession(moments)) ? decisionLine(input.decision) : null,
+            Option.isSome(pendingSession(moments)) ? decision : null,
             doneLine(input.activities) ?? missedLine(moments),
             energyLine(input.energy, part),
             bedLine(input.bed),

@@ -1,10 +1,12 @@
 import { Array as Arr, DateTime, Option, Order, String as Str, pipe } from 'effect'
 
 import type { CaffeineToday } from '../caffeine/kinetics.ts'
-import { daysBetween, parisWall } from '../days.ts'
-import { clock } from '../format.ts'
+import { addDays, daysBetween, parisWall } from '../days.ts'
+import { clock, longDay } from '../format.ts'
 import type { GoalView } from '../goals/plans.ts'
 import type { Things } from '../memory/thing.ts'
+import { EASY_SWAP_MIN } from '../morning/decision.ts'
+import type { SessionDecision } from '../morning/decision.ts'
 import type { Morning } from '../morning/morning.ts'
 import type { Eaten } from '../nutrition/eaten.ts'
 import type { DayTarget } from '../nutrition/plan.ts'
@@ -74,6 +76,34 @@ const playerOf = (
   })
 }
 
+// A session's few words of its own, as the morning decided it: the brief says the decision whole
+const sessionDetail = (decided: SessionDecision, minutes: number | null, today: string) => {
+  const lasting = minutes === null ? null : `${Math.round(minutes)} min`
+  switch (decided.action) {
+    case 'rest': {
+      if (decided.move_to === null) {
+        return 'Repos conseillé'
+      }
+      return decided.move_to === addDays(today, 1)
+        ? 'Repoussée à demain'
+        : `Repoussée au ${longDay(decided.move_to)}`
+    }
+    case 'swap_easy': {
+      return `${Math.round(Math.min(minutes ?? EASY_SWAP_MIN, EASY_SWAP_MIN))} min en facile`
+    }
+    case 'lighten': {
+      return 'Version allégée'
+    }
+    case 'do': {
+      const easy = decided.rule === 'pain-easy'
+      if (lasting === null) {
+        return easy ? 'En facile' : null
+      }
+      return easy ? `${lasting}, en facile` : lasting
+    }
+  }
+}
+
 // The sessions not done yet, each with the morning's decision (the decision reads them in order)
 const sessionsOf = (morning: Morning): Array<SessionToDo> => {
   const left = Arr.filter(morning.today.sessions, (session) => !session.done)
@@ -84,7 +114,7 @@ const sessionsOf = (morning: Morning): Array<SessionToDo> => {
       name: session.name,
       sport: session.sport,
       minutes: session.minutes,
-      decided: decided?.text ?? morning.decision.text,
+      decided: decided === undefined ? null : sessionDetail(decided, session.minutes, morning.day),
       href: session.kind === 'strength' ? playerOf(morning, decided) : null,
       rest: decided?.action === 'rest',
     }
