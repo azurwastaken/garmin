@@ -8,14 +8,12 @@ import type { Regularity } from '../../sleep-insights.ts'
 import type { SleepAverages, SleepNight, SleepSpan } from '../../stats.ts'
 
 // The sleep page's sentences, built from the nights: the lead (the night against the usual one,
-// and what it asks of today), the night's name, the schedule and the period against the one before
+// and its HRV), the night's name, the schedule and the period against the one before
 
 // How many nights before the last one make « d'habitude »
 const USUAL_NIGHTS = 30
 // Under this gap, a night is as long as the usual one
 const SAME_S = 10 * 60
-// A night this much under the usual one is short
-const SHORT_S = 45 * 60
 
 // The usual night: the median length, bedtime and wake time of the 30 nights measured before the
 // last one, null where none is known
@@ -78,31 +76,21 @@ const lengthSentence = (slept: number, usual: number | null) => {
   return `Tu as dormi ${hours(slept)}, ${gapWords(gap)} de ${gap > 0 ? 'plus' : 'moins'} que d’habitude.`
 }
 
-// Where the night's HRV sits against Garmin's usual range: under it, the body is still tired
-export type Heart = 'calm' | 'tired' | null
-export const heartOf = (night: SleepNight): Heart => {
+// Where the night's HRV sits against Garmin's usual range, null without it
+export const hrvPlace = (night: SleepNight) => {
   const { hrv, hrv_baseline_low: low, hrv_baseline_high: high } = night
   if (hrv === null || low === null || high === null) {
     return null
   }
-  return hrv < low ? 'tired' : 'calm'
+  if (hrv < low) {
+    return 'sous ta plage'
+  }
+  return hrv > high ? 'au-dessus de ta plage' : 'dans ta plage'
 }
 
-// What the night asks of today, from the heart and the length
-const todaySentence = (heart: Heart, short: boolean) => {
-  if (heart === 'tired') {
-    return 'Ton cœur est encore fatigué, garde la journée facile.'
-  }
-  if (heart === 'calm') {
-    return short
-      ? 'Ton cœur est calme, mais la nuit a été courte. Vas-y doucement.'
-      : 'Ton cœur est calme, tu peux y aller.'
-  }
-  return short ? 'La nuit a été courte, couche-toi un peu plus tôt ce soir.' : null
-}
-
-// The page's lead: last night against the usual one and what it asks of today; an older night
-// only says it is the last one measured
+// The page's lead: last night against the usual one, and where its HRV sits. What to do today is
+// the morning's decision on the home page, from its own measures: the page says no more than the
+// facts, so the two never disagree. An older night only says it is the last one measured.
 export const nightLead = (night: SleepNight, usual: UsualNight, today: string) => {
   if (night.sleep_s === null) {
     return 'Ta montre n’a pas mesuré la nuit.'
@@ -110,9 +98,12 @@ export const nightLead = (night: SleepNight, usual: UsualNight, today: string) =
   if (night.day !== today) {
     return `Pas de nuit mesurée cette nuit. La dernière, ${dayWords(night.day, today)}, a duré ${hours(night.sleep_s)}.`
   }
-  const short = usual.sleep_s !== null && night.sleep_s < usual.sleep_s - SHORT_S
+  const place = hrvPlace(night)
   return pipe(
-    [lengthSentence(night.sleep_s, usual.sleep_s), todaySentence(heartOf(night), short)],
+    [
+      lengthSentence(night.sleep_s, usual.sleep_s),
+      place === null ? null : `Ta HRV est ${place} habituelle.`,
+    ],
     Arr.filter((part) => part !== null),
     Arr.join(' ')
   )

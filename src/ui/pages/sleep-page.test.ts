@@ -115,7 +115,7 @@ describe('SleepPage', () => {
       // The lead, the night, its shape and its stages
       yield* play
         .expect(Locator.className('lead'))
-        .toHaveText('Tu as dormi 7 h 15, comme d’habitude. Ton cœur est calme, tu peux y aller.')
+        .toHaveText('Tu as dormi 7 h 15, comme d’habitude. Ta HRV est dans ta plage habituelle.')
       yield* play.expect(Locator.className('hero')).toHaveText(/^7 h 15/u)
       yield* play.expect(Locator.text('D’habitude 7 h 15, de 23:10 à 06:40.')).toExist()
       yield* play
