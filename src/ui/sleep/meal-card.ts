@@ -10,6 +10,7 @@ import { MEAL_KINDS, MEAL_LABELS, MealJson } from '../../meals/meal.ts'
 import type { Meal } from '../../meals/meal.ts'
 import type { Plan } from '../../sleep-insights.ts'
 import type { SleepView } from '../../stats.ts'
+import { Icon } from '../kit/icons.ts'
 import { MealsTag } from '../queries/tags.ts'
 import { Api } from '../rpc.ts'
 
@@ -63,25 +64,32 @@ const Advice = <M>(h: Html.H<M>, plan: Plan) => {
     return h.p.class('note muted').children(plan.reason)
   }
   const advice = plan.meal_timing
-  return [
-    h.div
-      .class('facts')
+  const line = (label: string, value: string, note?: string) =>
+    h.li
+      .key(label)
       .children(
-        h.div(
-          h.div.class('label').children('Dîner conseillé avant'),
-          h.div.class('value').children(clock(advice.dinner_by))
-        ),
-        h.div(
-          h.div.class('label').children('Petit-déj à partir de'),
-          h.div.class('value').children(clock(advice.breakfast_from), h.small('12 h de jeûne'))
-        ),
-        h.div(
-          h.div.class('label').children('Lumière du jour, 10 à 20 min'),
-          h.div.class('value').children(`${clock(advice.light_from)}–${clock(advice.light_to)}`)
+        h.div.class('line-main').children(label, note !== undefined && h.small(note)),
+        h.span.class('line-side').children(value)
+      )
+  return [
+    h.ul
+      .class('lines meal-times')
+      .children(
+        line('Dîner conseillé avant', clock(advice.dinner_by)),
+        line('Petit-déj à partir de', clock(advice.breakfast_from), '12 h de jeûne'),
+        line(
+          'Dehors à la lumière du jour',
+          `${clock(advice.light_from)} à ${clock(advice.light_to)}`,
+          '10 à 20 min'
         )
       ),
-    h.p.class('note').children(advice.dinner_sentence),
-    h.p.class('note').children(advice.light_sentence),
+    h.details
+      .class('meal-why')
+      .children(
+        h.summary('Pourquoi ces heures'),
+        h.p.class('note').children(advice.dinner_sentence),
+        h.p.class('note').children(advice.light_sentence)
+      ),
   ]
 }
 
@@ -159,7 +167,7 @@ const MealCardNoDeps = Html.component({
     const { last } = model
     return h.section.class('card meals').children(
       h.h2('Repas et lumière'),
-      h.p.class('sub').children("D'après l'heure visée ce soir · des repères, pas des règles"),
+      h.p.class('sub').children("D'après l'heure visée ce soir. Des repères, pas des règles."),
       Advice(h, plan),
 
       h.div
@@ -222,7 +230,7 @@ const MealCardNoDeps = Html.component({
           h.span(`Noté : ${mealText(last)}`),
           h.button
             .attr('type', 'button')
-            .class('secondary')
+            .class('secondary small')
             .disabled(model.pending)
             .on('click', MealCardMessage.ClickedDelete({ time: last.time }))
             .children('Annuler')
@@ -244,10 +252,10 @@ const MealCardNoDeps = Html.component({
                       type: 'button',
                       'aria-label': `Supprimer : ${MEAL_LABELS[meal.kind]} de ${meal.clock}`,
                     })
-                    .class('secondary')
+                    .class('icon-button')
                     .disabled(model.pending)
                     .on('click', MealCardMessage.ClickedDelete({ time: meal.time }))
-                    .children('Supprimer')
+                    .children(Icon(h, 'trash-2'))
                 )
               )
             )

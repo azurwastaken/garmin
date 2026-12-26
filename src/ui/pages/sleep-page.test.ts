@@ -11,13 +11,14 @@ import type { Feature } from '../../features.ts'
 import type { SleepSpan, SleepView } from '../../stats.ts'
 import { App } from '../app.ts'
 import { AppRoute } from '../routes.ts'
-import { insightsOf, mealOf, sleepViewOf, trackerOf } from '../sleep/testing.ts'
+import { insightsOf, mealOf, nightOf, sleepViewOf, trackerOf } from '../sleep/testing.ts'
 import { apiOf } from '../testing.ts'
 
 import { SleepPage } from './sleep-page.ts'
 
-// The sleep page on a test host: its states, the period it asks, and tonight's advice with its meal
-// card, there only while the sleep part is on (what the advice rests on: analyses-page.test.ts)
+// The sleep page on a test host: its states, the night against the usual one, the period it asks,
+// and with the sleep part on what goes with a better night, tonight and the meal card (what the
+// sentences rest on: analyses-page.test.ts)
 
 // The page's calls over a tracker of today's meals: the periods asked, in order
 const sleep = (
@@ -51,32 +52,23 @@ const sleep = (
 
 const period = HtmlLocator.role('navigation', { name: 'Période' })
 const periodLink = (name: string) => HtmlLocator.role('link', { name }).pipe(Locator.inside(period))
-const heading = (name: string | RegExp) => HtmlLocator.role('heading', { name, level: 2 })
-// A chart by the start of its label: its title, before the chart's own reading hint
-const chart = (name: RegExp) => HtmlLocator.role('img', { name })
+const heading = (name: string | RegExp, level = 2) => HtmlLocator.role('heading', { name, level })
+// A chart by the start of its label: its title, before the chart's own reading hint; folded ones
+// among the hidden (the test host opens no <details>)
+const chart = (name: RegExp) => HtmlLocator.role('img', { name, hidden: true })
 const todayMeals = HtmlLocator.role('list', { name: "Repas d'aujourd'hui" })
 
-// The original page's sections, then the advice's; the analysis is on /analyses
-const CORE = ['Dernière nuit', /^Moyennes/u, /^Phases/u, 'Horaires', 'HRV (ms)', 'Score de sommeil']
-const ADVICE = ['Conseils', 'Repas et lumière']
-const ANALYSIS = [
-  "Score selon l'heure d'endormissement",
-  'Score selon la durée de sommeil',
-  'Régularité',
-  'Charge de la veille et nuit',
-  'Dîner et sommeil',
-  'Nuits notées',
-]
+const CORE = ['Cette nuit', 'Tes 30 dernières nuits', 'Ton corps cette nuit']
+const PART = ['Ce qui t’aide à mieux dormir', 'Ce soir', 'Repas et lumière']
 
 describe('SleepPage', () => {
-  test.effect('shows the loading line until the nights arrive', () => {
+  test.effect('shows its shape until the nights arrive, the period switch first', () => {
     const { layer } = sleep([], { calls: { Sleep: () => Effect.never } })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SleepPage, { route: AppRoute.Sleep() })
       assert.strictEqual(play.root.head().title, 'Sommeil')
       yield* play.expect(Locator.text('Chargement…')).toExist()
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Sommeil', level: 1 })).toExist()
-      // The period switch does not wait for the data
+      yield* play.expect(heading('Sommeil', 1)).toExist()
       yield* play.expect(periodLink('30 nuits')).toHaveAttribute('aria-current', 'page')
     }).pipe(over(layer))
   })
@@ -91,42 +83,22 @@ describe('SleepPage', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('points to the Garmin page before any night', () => {
-    const { layer } = sleep([], {
-      over: {
-        last: null,
-        nights: [],
-        averages: {
-          nights: 0,
-          sleep_s: null,
-          sleep_score: null,
-          deep_pct: null,
-          rem_pct: null,
-          bed_min: null,
-          wake_min: null,
-          bed_spread_min: null,
-          hrv: null,
-          resting_hr: null,
-        },
-      },
-    })
+  test.effect('says what will come before any night, and the one thing to do', () => {
+    const { layer } = sleep([], { over: { last: null, nights: [] } })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SleepPage, { route: AppRoute.Sleep() })
       yield* play
-        .expect(Locator.text('Pas encore de nuit en base', { exact: false }))
-        .toHaveText('Pas encore de nuit en base : connecte Garmin sur la page Connexion Garmin.')
+        .expect(Locator.className('empty'))
+        .toHaveText(/^Tes nuits viendront ici dès que ta montre les aura envoyées\./u)
       yield* play
-        .expect(HtmlLocator.role('link', { name: 'Connexion Garmin' }))
+        .expect(HtmlLocator.role('link', { name: 'Connecter Garmin' }))
         .toHaveAttribute('href', '/garmin')
-      yield* play.expect(HtmlLocator.role('group', { name: 'Phases de la nuit' })).toBeAbsent()
-      yield* play
-        .expect(Locator.text('Durée moyenne').pipe(Locator.inside(Locator.className('tile'))))
-        .toExist()
-      yield* play.expect(Locator.text('du temps endormi · 0 nuits mesurées')).toExist()
+      yield* play.expect(HtmlLocator.role('list', { name: 'Les phases de la nuit' })).toBeAbsent()
+      yield* play.expect(period).toBeAbsent()
     }).pipe(over(layer))
   })
 
-  test.effect('is the original page while the sleep part is off', () => {
+  test.effect('says the night against the usual one while the sleep part is off', () => {
     const { layer, asked } = sleep([], { meals: [mealOf('12:40', 'lunch')] })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SleepPage, { route: AppRoute.Sleep() })
@@ -134,29 +106,51 @@ describe('SleepPage', () => {
       for (const name of CORE) {
         yield* play.expect(heading(name)).toExist()
       }
-      for (const name of [...ADVICE, ...ANALYSIS]) {
+      for (const name of PART) {
         yield* play.expect(heading(name)).toBeAbsent()
       }
       yield* play.expect(todayMeals).toBeAbsent()
       yield* play.expect(HtmlLocator.role('button', { name: "J'ai dîné" })).toBeAbsent()
 
-      // The last night, and the period against the one before
-      yield* play.expect(Locator.text('mardi 10 mars')).toExist()
-      yield* play.expect(Locator.className('hero')).toHaveText('7 h 15')
-      yield* play.expect(Locator.text('plage habituelle 52–68')).toExist()
-      yield* play.expect(heading('Moyennes, 30 nuits')).toExist()
-      yield* play.expect(Locator.text('Comparées aux 30 nuits d’avant')).toExist()
-      yield* play.expect(Locator.text("▲ 0 h 15 vs la période d'avant")).toExist()
-      yield* play.expect(Locator.text("= la période d'avant")).toExist()
-      yield* play.expect(Locator.text('coucher à ± 25 min près, régulier')).toExist()
+      // The lead, the night, its shape and its stages
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText("Tu as dormi 7 h 15, comme d'habitude. Ton cœur est calme, tu peux y aller.")
+      yield* play.expect(Locator.className('hero')).toHaveText(/^7 h 15/u)
+      yield* play.expect(Locator.text('D’habitude 7 h 15, de 23:10 à 06:40.')).toExist()
+      yield* play
+        .expect(chart(/^Endormi à 23:10, levé à 06:40, d'habitude de 23:10 à 06:40/u))
+        .toExist()
+      yield* play
+        .expect(HtmlLocator.role('list', { name: 'Les phases de la nuit' }))
+        .toHaveText('Profond1 h 30Paradoxal1 h 45Léger4 h 00Éveillé0 h 15')
+      // The body that night
+      yield* play.expect(Locator.text('dans ta plage 52 à 68')).toExist()
+      yield* play.expect(Locator.text('47 bpm')).toExist()
 
-      // A column per night
-      yield* play.expect(heading('Phases par nuit (h)')).toExist()
-      yield* play.expect(Locator.text("De l'endormissement au réveil · le soir en haut")).toExist()
-      yield* play.expect(HtmlLocator.role('group', { name: 'Phases de la nuit' })).toExist()
+      // The period, its schedule and its trends; the rest folded
+      yield* play
+        .expect(
+          Locator.text('7 h 15 par nuit en moyenne, 15 min de plus que les 30 nuits d’avant.')
+        )
+        .toExist()
+      yield* play
+        .expect(
+          Locator.text(
+            "Tu t'endors vers 23:10 et tu te lèves vers 06:40. Ton coucher est régulier, à 25 min près."
+          )
+        )
+        .toExist()
+      yield* play
+        .expect(HtmlLocator.role('list', { name: 'Heures de coucher et de lever' }))
+        .toHaveText(/Nuit du mar\. 10 mars : 23:10 à 06:40$/u)
+      yield* play.expect(Locator.text('Les phases, nuit par nuit')).toExist()
+      yield* play
+        .expect(Locator.text('En moyenne, 21 % de profond et 24 % de paradoxal, sur 3 nuits.'))
+        .toExist()
       for (const name of [
-        /^Phases de sommeil/u,
-        /^Heures de coucher et de lever/u,
+        /^Phases par nuit/u,
+        /^Durée :/u,
         /^HRV :/u,
         /^Score :/u,
         /^FC au repos :/u,
@@ -164,6 +158,18 @@ describe('SleepPage', () => {
       ]) {
         yield* play.expect(chart(name)).toExist()
       }
+      yield* play.expect(Locator.text('Comment c’est calculé')).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says when the last night measured is not this one', () => {
+    const { layer } = sleep([], { over: { last: nightOf('2026-03-09') } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SleepPage, { route: AppRoute.Sleep() })
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText('Pas de nuit mesurée cette nuit. La dernière, hier, a duré 7 h 15.')
+      yield* play.expect(heading('Nuit du dimanche au lundi 9 mars')).toExist()
     }).pipe(over(layer))
   })
 
@@ -187,14 +193,10 @@ describe('SleepPage', () => {
       yield* play.expect(periodLink('90 nuits')).toHaveAttribute('href', '/sleep?days=90')
       yield* play.expect(periodLink('1 an')).toHaveAttribute('href', '/sleep?days=365')
       // The whole history: nothing before it, and past 120 nights a column per week
-      yield* play.expect(heading('Moyennes, tout l’historique')).toExist()
-      yield* play.expect(Locator.text('Depuis la première nuit mesurée')).toExist()
-      yield* play.expect(heading('Phases par semaine (moyenne par nuit) (h)')).toExist()
-      yield* play
-        .expect(
-          Locator.text("De l'endormissement au réveil, moyenne de chaque semaine · le soir en haut")
-        )
-        .toExist()
+      yield* play.expect(heading('Toutes tes nuits')).toExist()
+      yield* play.expect(Locator.text('7 h 15 par nuit en moyenne, sur 3 nuits.')).toExist()
+      yield* play.expect(Locator.text('Les phases, semaine par semaine')).toExist()
+      yield* play.expect(chart(/^Phases par semaine, moyenne par nuit/u)).toExist()
     }).pipe(over(layer))
   })
 
@@ -202,12 +204,12 @@ describe('SleepPage', () => {
     const { calls, asked } = sleep([])
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-      yield* play.expect(heading('Moyennes, 30 nuits')).toExist()
+      yield* play.expect(heading('Tes 30 dernières nuits')).toExist()
       const href = AppRoute.Sleep.href({ search: { days: 90 } })
       yield* play.expect(periodLink('90 nuits')).toHaveAttribute('href', href)
       const router = yield* Router.Router
       yield* router.navigate(href)
-      yield* play.expect(heading('Moyennes, 90 nuits')).toExist()
+      yield* play.expect(heading('Tes 90 dernières nuits')).toExist()
       yield* play.expect(periodLink('90 nuits')).toHaveAttribute('aria-current', 'page')
       assert.deepStrictEqual(asked, [30, 90])
     }).pipe(
@@ -219,38 +221,48 @@ describe('SleepPage', () => {
     )
   })
 
-  test.effect('adds tonight’s advice and the meal card while the sleep part is on', () => {
+  test.effect('adds what helps, tonight and the meal card while the sleep part is on', () => {
     const { layer } = sleep(['sleep'], { meals: [mealOf('12:40', 'lunch')] })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SleepPage, { route: AppRoute.Sleep() })
-      for (const name of [...CORE, ...ADVICE]) {
-        yield* play.expect(heading(name)).toExist()
-      }
-      // What the advice rests on is on /analyses
-      for (const name of ANALYSIS) {
-        yield* play.expect(heading(name)).toBeAbsent()
-      }
-      // Between the averages and the stages, in the page's order
       const headings = play.root.all(HtmlLocator.role('heading', { level: 2 }))
       assert.deepStrictEqual(
-        Arr.map(headings.slice(1, 5), (node) => Locator.textOf(node)),
-        ['Moyennes, 30 nuits', ...ADVICE, 'Phases par nuit (h)']
+        Arr.map(headings, (node) => Locator.textOf(node)),
+        ['Cette nuit', 'Tes 30 dernières nuits', PART[0], 'Ton corps cette nuit', PART[1], PART[2]]
       )
 
+      // What helps: the net links as sentences, their numbers folded, the rest on /analyses
       yield* play
         .expect(
           Locator.text(
-            "Sur les 23 nuits mesurées depuis le 11/12/2025 (l'analyse lit 90 jours au moins) · des associations, pas des causes"
+            'Après 7 h à 7 h 30 de sommeil, ton score de sommeil est de 84 en moyenne, 8 points de plus qu’après 6 h 30 à 7 h de sommeil.'
           )
         )
         .toExist()
-      yield* play.expect(Locator.text('Fenêtre conseillée')).toExist()
-      yield* play.expect(Locator.text('Endormi à 23:00 pour un lever à 06:45.')).toExist()
-      yield* play.expect(Locator.text('30 min plus tôt')).toExist()
+      yield* play.expect(Locator.text('Lien net')).toExist()
+      yield* play
+        .expect(HtmlLocator.role('list', { name: 'Les chiffres : Durée de la nuit', hidden: true }))
+        .toHaveText(/7 h–7 h 30, le plateauNuits 8, Score 84 ± 2,5/u)
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Toutes les associations' }))
+        .toHaveAttribute('href', '/analyses')
+
+      // Tonight, and why that hour
+      yield* play.expect(Locator.className('tonight-figure')).toHaveText('22:30endormi→06:45levé')
       yield* play.expect(Locator.text('sur 6 nuits')).toExist()
       yield* play
-        .expect(HtmlLocator.role('link', { name: 'Le détail dans Analyses' }))
-        .toHaveAttribute('href', '/analyses')
+        .expect(Locator.text('Endormi à 23:00 pour un lever à 06:45.', { exact: false }))
+        .toExist()
+      yield* play
+        .expect(Locator.text('Ce soir, 30 min plus tôt : la dette de la semaine.'))
+        .toExist()
+      yield* play
+        .expect(
+          Locator.text(
+            'Lu sur les 23 nuits mesurées depuis le 11 décembre, 90 jours au moins quelle que soit la période. Des associations, pas des causes.'
+          )
+        )
+        .toExist()
 
       // The meal card, with today's meals
       yield* play.expect(Locator.text('Dîner conseillé avant')).toExist()
@@ -258,7 +270,7 @@ describe('SleepPage', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('says why there is no window yet, once in the advice and once in the card', () => {
+  test.effect('says why there is no plan yet, once tonight and once in the card', () => {
     const { layer } = sleep(['sleep'], {
       over: {
         days: 90,
@@ -275,15 +287,7 @@ describe('SleepPage', () => {
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SleepPage, { route: AppRoute.Sleep() })
       yield* play.expect(Locator.text('Trop peu de matins.')).toHaveCount(2)
-      yield* play.expect(Locator.text('Fenêtre conseillée')).toBeAbsent()
-      // The period covers what the analysis reads: nothing to add
-      yield* play
-        .expect(
-          Locator.text(
-            'Sur les 23 nuits mesurées depuis le 11/12/2025 · des associations, pas des causes'
-          )
-        )
-        .toExist()
+      yield* play.expect(Locator.text('Pourquoi cette heure')).toBeAbsent()
     }).pipe(over(layer))
   })
 
@@ -309,12 +313,12 @@ describe('SleepPage', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('hydrates what the server rendered, the analysis included', () => {
+  test.effect('hydrates what the server rendered, the sleep part included', () => {
     const { layer } = sleep(['sleep'], { meals: [mealOf('12:40', 'lunch')] })
     return Effect.gen(function* () {
       const result = yield* ssr(SleepPage, { route: AppRoute.Sleep() })
-      assert.include(result.html, 'mardi 10 mars')
-      assert.include(result.html, 'Conseils')
+      assert.include(result.html, 'Cette nuit')
+      assert.include(result.html, 'Ce soir')
       assert.include(result.html, 'Repas et lumière')
       assert.include(result.adopted, '/SleepPage/MealCard[]')
     }).pipe(over(layer))
