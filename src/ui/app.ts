@@ -7,7 +7,7 @@ import { DEFAULT_THEME, PAGE_COLOR } from '../features.ts'
 import type { Feature } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
-import { placeOf, placesOf, SETTINGS } from './nav.ts'
+import { movementOf, placeOf, placesOf, SETTINGS } from './nav.ts'
 import type { Page, Place, PlaceKey } from './nav.ts'
 import { AccessPage } from './pages/access-page.ts'
 import { ActivitiesPage } from './pages/activities-page.ts'
@@ -104,6 +104,23 @@ const SettingsButton = <M>(h: Html.H<M>, active: boolean) =>
     .attr('data-status', active ? 'active' : undefined)
     .children(Icon(h, 'settings-2', 20), h.span('Réglages'))
 
+// Over the page, where no sidebar shows them: the place's pages; and on a phone the way to the
+// settings, on the home page and among them only, so that four pages fit on the line
+const TopBar = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly place: Option.Option<Place>
+    readonly here: PlaceKey | 'settings' | null
+    readonly route: AppRoute['_tag']
+  }
+) => {
+  const { place, here, route } = options
+  const strip = Option.isSome(place) && PagesStrip(h, place.value, route)
+  const settings =
+    (route === 'Home' || here === 'settings') && SettingsButton(h, here === 'settings')
+  return (strip !== false || settings !== false) && h.div.class('topbar').children(strip, settings)
+}
+
 // A plain form: the server ends the session and redirects (see server/session.ts)
 const LogoutForm = <M>(h: Html.H<M>) =>
   h.form
@@ -125,7 +142,15 @@ const AppNoDeps = Html.component({
   queries: { settings: { query: GetSettings, args: () => ({}) } },
 }).make({
   init: ($) => ({ route: $.props.route }),
-  update: { ChangedRoute: (_, { route }) => ({ route }) },
+  update: {
+    // A search change (a period, a filter) redraws its page in place; another page arrives
+    ChangedRoute: ($, { route }) => {
+      const [from, to] = [$.model.route, route]
+      return AppRoute.printPath(from) === AppRoute.printPath(to)
+        ? { route }
+        : $.set({ route }).viewTransition(movementOf(from._tag, to._tag))
+    },
+  },
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
   ],
@@ -226,17 +251,7 @@ const AppNoDeps = Html.component({
             Arr.map(SETTINGS, (page) => PageLink(h, page, route._tag)),
             LogoutForm(h)
           ),
-        h.div
-          .class('view')
-          .children(
-            h.div
-              .class('topbar')
-              .children(
-                Option.isSome(place) && PagesStrip(h, place.value, route._tag),
-                SettingsButton(h, here === 'settings')
-              ),
-            page
-          ),
+        h.div.class('view').children(TopBar(h, { place, here, route: route._tag }), page),
         SayButton(h)
       )
   },

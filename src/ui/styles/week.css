@@ -1,1 +1,387 @@
-/* The week (ui/pages/week-page.ts) */
+/* The week (ui/pages/week-page.ts): the coach's sentences and the week's hours, then its seven days
+   as the drawing (rows on a phone, a strip of seven columns once there is room, today lit), the one
+   change for next week beside the other figures, twelve weeks of volume, the method folded. */
+
+/* --- The head: the dates and their chevrons over the title, the hours beside it when there is room */
+.week-nav {
+  gap: 4px;
+  min-height: 44px;
+  margin: -8px 0 4px;
+}
+.week-dates {
+  margin-right: 8px;
+}
+.week-nav .icon-button {
+  color: var(--place-ink);
+}
+.week-nav .icon-button.off {
+  opacity: 0.3;
+  cursor: default;
+}
+.week-nav .icon-button.off:hover {
+  background: none;
+}
+.week-hero {
+  display: grid;
+  flex: none;
+  gap: 4px;
+  align-content: end;
+}
+.week-hero-label {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 540;
+}
+.week-hero .sub {
+  margin-top: 4px;
+}
+
+/* --- The seven days: a row each on a phone, its sessions as blocks as wide as they are long */
+.week-days {
+  container: days / inline-size;
+  margin-top: 32px;
+}
+.week-days ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.week-day {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+}
+.week-day + .week-day {
+  border-top: 1px solid var(--line);
+}
+.week-day.today {
+  margin: 4px -12px;
+  padding: 16px 12px;
+  border-radius: var(--round-3);
+  background: var(--surface);
+}
+.week-day.today,
+.week-day.today + .week-day {
+  border-top: 0;
+}
+.week-day-head {
+  display: grid;
+  align-content: start;
+  font: inherit;
+}
+.week-day-name {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 580;
+}
+.week-day-date {
+  font: 700 24px/1.1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.week-day.today :is(.week-day-name, .week-day-date) {
+  color: var(--place-ink);
+}
+/* Today's name is longer than a weekday's: on a phone it heads its card, on one line with its date */
+.week-day.today {
+  grid-template-columns: minmax(0, 1fr);
+}
+.week-day.today .week-day-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.week-day.today .week-day-name {
+  font-size: 15px;
+  font-weight: 640;
+}
+.week-day-body {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.week-rest {
+  padding-top: 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+/* Today's decision, the morning's, in the coach's voice */
+.week-decision {
+  color: var(--ink);
+  font: var(--voice-weight) 17px/1.35 var(--voice);
+  text-wrap: pretty;
+}
+.week-sessions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A session: its length draws it (--minutes, from the page), its look says its state, a word with it */
+.session {
+  position: relative;
+  display: flex;
+  flex: 0 1 calc(132px + var(--minutes) * 1.3px);
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+  min-height: calc(56px + var(--minutes) * 0.3px);
+  padding: 12px;
+  border: 1.5px solid transparent;
+  border-radius: var(--round-2);
+}
+.session-state {
+  font-size: 13px;
+  font-weight: 620;
+}
+.session-name {
+  color: inherit;
+  font-size: 15px;
+  font-weight: 620;
+  line-height: 1.25;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+/* The whole block opens the session */
+a.session-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+a.session-name:hover {
+  text-decoration: underline;
+}
+.session-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.session-figures > span {
+  white-space: nowrap;
+}
+.session[data-state='done'] {
+  background: var(--place);
+  color: var(--place-on);
+}
+.session[data-state='extra'] {
+  background: var(--place-tint);
+  color: var(--place-ink);
+}
+.session[data-state='planned'] {
+  border-style: dashed;
+  border-color: var(--place);
+  color: var(--ink);
+}
+.session[data-state='planned'] .session-state {
+  color: var(--place-ink);
+}
+.session[data-state='missed'] {
+  border-style: dashed;
+  border-color: var(--line);
+  color: var(--muted);
+}
+.session[data-state='missed'] .session-name {
+  text-decoration: line-through;
+}
+
+/* « Déplacer »: a quiet button on what is still to come, its form under it */
+.move {
+  position: static;
+  z-index: 1;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.session .move > summary {
+  justify-content: center;
+  width: fit-content;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--pill);
+  background: var(--wash);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 620;
+}
+.session .move > summary::after {
+  display: none;
+}
+.session .move > summary:hover {
+  background: color-mix(in srgb, var(--wash) 90%, var(--ink));
+}
+.move-panel {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+  color: var(--ink);
+}
+.move-panel form.stack {
+  gap: 12px;
+}
+.move-panel select {
+  width: 100%;
+}
+.move-panel .row {
+  gap: 8px;
+}
+
+/* From the room for seven columns: the strip, today wider and lit, a block's height its length */
+@container days (min-width: 840px) {
+  .week-days ol {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .week-day,
+  .week-day.today {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 12px 8px;
+    border: 0;
+  }
+  .week-day + .week-day {
+    border-top: 0;
+  }
+  .week-day.today {
+    flex-grow: 1.4;
+    padding: 12px;
+  }
+  .week-day.today .week-day-head {
+    display: grid;
+    gap: 0;
+  }
+  .week-day.today .week-day-name {
+    font-size: 13px;
+  }
+  .week-rest {
+    padding-top: 0;
+  }
+  .week-sessions {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+  .session {
+    flex: none;
+    min-height: calc(64px + var(--minutes) * 0.8px);
+  }
+  /* The form floats over the days, under its session, inside the strip's edges */
+  .move-panel {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 5;
+    width: 288px;
+    padding: 16px;
+    border-radius: var(--round-3);
+    background: var(--surface);
+    box-shadow: var(--lift);
+  }
+  .week-day:nth-child(n + 5) .move-panel {
+    right: 0;
+    left: auto;
+  }
+}
+
+/* --- Next week's one change, beside the other figures from 1024px */
+.week-next {
+  display: grid;
+  gap: 40px;
+  margin-top: 40px;
+}
+.week-next:empty {
+  display: none;
+}
+.week-next > section {
+  margin-top: 0;
+}
+.change-text {
+  color: var(--ink);
+  font: var(--voice-weight) 24px/1.3 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  text-wrap: pretty;
+}
+.change .cta {
+  margin-top: 24px;
+}
+.week-figures ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 16px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.figure {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.figure-name {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 540;
+}
+.figure-value {
+  font: 700 28px/1.05 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.figure-reference {
+  color: var(--muted);
+  font-size: 13px;
+}
+.figure-word {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 620;
+}
+@media (min-width: 600px) {
+  .week-figures ul {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .week-next {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px;
+    align-items: start;
+  }
+  .week-figures ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* --- Twelve weeks, the one read on a band of the place's tint */
+.week-volume .lit-band {
+  fill: var(--place-tint, none);
+}
+.week-volume .mark.lit .tick {
+  fill: var(--ink);
+  font-weight: 640;
+}
+
+/* --- How it is read, folded */
+.week-method {
+  max-width: 640px;
+  margin-top: 40px;
+}
+.week-method > summary {
+  min-height: 44px;
+}
+.week-method p {
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 15px;
+}

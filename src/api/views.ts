@@ -9,7 +9,7 @@ import { moveRefusal, weekOf } from '../coach/week.ts'
 import type { WeekInputs } from '../coach/week.ts'
 import type { DayGarmin } from '../day/day.ts'
 import { dayViewOf } from '../day/view.ts'
-import { addDays, mondayOf, parisToday, parisWall } from '../days.ts'
+import { addDays, daysBetween, mondayOf, parisToday, parisWall } from '../days.ts'
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { mealAt } from '../food/food.ts'
@@ -133,6 +133,9 @@ const dayGarminOf = (garmin: Effect.Success<typeof garminView>): DayGarmin => {
   }
 }
 
+const left = (feature: Feature, error: unknown) =>
+  Effect.as(Effect.logWarning(`the day leaves ${feature} out`, error), null)
+
 // The new home page: the whole day in one call (see day/view.ts). The sleep analysis runs once;
 // a part of the app that is off is not read
 export const day = Effect.gen(function* () {
@@ -140,8 +143,10 @@ export const day = Effect.gen(function* () {
   const today = parisWall(at).day
   const { features } = yield* Settings.use((settings) => settings.get)
   const on = (feature: Feature) => Arr.contains(features, feature)
+  // A part that is off is not read; one that fails (a broken plan or file) is left out, so the
+  // rest of the day stays up: its own page says why
   const when = <A, E, R>(feature: Feature, read: Effect.Effect<A, E, R>) =>
-    on(feature) ? read : Effect.succeed(null)
+    on(feature) ? read.pipe(Effect.catch((error) => left(feature, error))) : Effect.succeed(null)
   const stats = yield* Stats
   const { plan } = yield* stats.sleepInsights(INSIGHT_MIN_DAYS)
   const board = yield* stats.dashboard({ sleepPlan: plan, strength: on('strength') })
@@ -154,7 +159,7 @@ export const day = Effect.gen(function* () {
     night: board.night,
     facts: yield* stats.week(today),
     load: { last7: board.last7.training_load, before7: board.previous7.training_load },
-    notes: board.day.notes,
+    notes: on('journal') ? board.day.notes : [],
     garmin: dayGarminOf(yield* garminView),
     scale: withings.user_id !== null,
     weighed: board.day.weighed,
@@ -547,9 +552,17 @@ export const week = (asked: string | undefined) =>
           Effect.catchTag('NutritionError', () => Effect.succeed(null))
         )
       : null
+    // The strength history's weeks run up to today's: back to the week asked, none for one to come
+    const back = Math.max(daysBetween(monday, mondayOf(today)) / 7, 0)
     const target = on('strength')
-      ? yield* Strength.use((service) => service.history(1)).pipe(
-          Effect.map((history) => ({ target: history.target })),
+      ? yield* Strength.use((service) => service.history(back + 1)).pipe(
+          Effect.map((history) => ({
+            target: history.target,
+            done: Arr.findFirst(history.weeks, (count) => count.week === monday).pipe(
+              Option.map((count) => count.sessions),
+              Option.getOrElse(() => 0)
+            ),
+          })),
           Effect.catchTag('StrengthError', () => Effect.succeed(null))
         )
       : null
@@ -608,9 +621,15 @@ export const moveWorkout = (move: {
     if (refusal !== null) {
       return yield* new BadRequest({ message: refusal })
     }
+    // Garmin's own words go to the log; the athlete reads what happened, in French
     yield* GarminWorkouts.use((workouts) => workouts.move(move)).pipe(
+      Effect.tapError((error) => Effect.logWarning('Garmin refused a move', error.message)),
       Effect.mapError(
-        (error) => new BadRequest({ message: `Garmin n’a rien déplacé (${error.message}).` })
+        () =>
+          new BadRequest({
+            message:
+              'Garmin n’a pas déplacé la séance. Regarde ton calendrier Garmin avant de réessayer.',
+          })
       )
     )
   })

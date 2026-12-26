@@ -77,6 +77,9 @@
   --sky-afternoon: #cfe1f4;
   --sky-evening: #ecc9d6;
   --sky-night: #cfcbe6;
+  /* How much its clouds and the sun's halo show, 0 to 1 (ui/day/sky.ts) */
+  --sky-clouds: 0.75;
+  --sky-halo: 0.42;
   --dial-lit: #fffdf8;
   --dial-dark: #e2ddd0;
   --dial-track: rgba(23, 22, 15, 0.055);
@@ -159,6 +162,8 @@
     --sky-afternoon: #16304c;
     --sky-evening: #40223a;
     --sky-night: #1c1c3e;
+    --sky-clouds: 0.09;
+    --sky-halo: 0.2;
     --dial-lit: #2b2a24;
     --dial-dark: #171714;
     --dial-track: rgba(243, 240, 231, 0.07);

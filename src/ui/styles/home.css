@@ -3,30 +3,35 @@
 .view:has(> .home) {
   isolation: isolate;
 }
+/* The sky spans the whole width, under the navigation too */
 .shell:has(.home) {
-  overflow-x: clip;
+  position: relative;
 }
 .home {
   --sky: var(--sky-afternoon);
-  position: relative;
   display: grid;
   gap: 24px;
 }
-.home[data-part='morning'] {
+.home[data-sky='morning'] {
   --sky: var(--sky-morning);
 }
-.home[data-part='evening'] {
+.home[data-sky='evening'] {
   --sky: var(--sky-evening);
 }
-.home[data-part='night'] {
+.home[data-sky='night'] {
   --sky: var(--sky-night);
+}
+.home::before,
+.home > .sky {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  width: 100%;
+  height: 560px;
+  pointer-events: none;
 }
 .home::before {
   content: '';
-  position: absolute;
-  inset: -40px -100vw auto;
-  z-index: -1;
-  height: 520px;
   background: linear-gradient(var(--sky), transparent);
 }
 .home > section {
@@ -39,7 +44,7 @@
   color: var(--ink-2);
 }
 .hello h1 {
-  font-size: clamp(44px, 12.6vw, 56px);
+  font-size: clamp(36px, 12.6vw, 56px);
   line-height: 1;
   letter-spacing: -0.03em;
 }
@@ -64,6 +69,23 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
   white-space: nowrap;
+}
+/* Ill, injured, away: said under the coach's words, and ended from here */
+.status-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 12px 12px 16px;
+  border-radius: var(--round-3);
+  background: var(--surface);
+}
+.status-period > p {
+  margin: 0;
+}
+.status-period > .error {
+  flex-basis: 100%;
 }
 /* --- The dial: a square, whose drawing is turned and whose centre says one moment --- */
 .day-board {
@@ -353,12 +375,18 @@ a.moment-title::after {
   font: 400 17px/1 var(--figure);
   font-variant-numeric: tabular-nums;
 }
+.moment-when.said,
+.moment:is([data-state='now'], [data-state='late']) .moment-when {
+  font: 580 14px/1 var(--sans);
+}
 .moment[data-state='now'] .moment-when {
   color: var(--place-ink);
-  font: 620 14px/1 var(--sans);
 }
 .moment[data-state='late'] .moment-when {
   color: var(--critical);
+}
+.moment[data-state='done'] .moment-title {
+  color: var(--ink-2);
 }
 .moment button.tick {
   position: relative;
@@ -381,20 +409,24 @@ a.moment-title::after {
 }
 .day-marks {
   display: flex;
+  gap: 4px;
 }
 .day-marks .moment-mark {
-  width: 32px;
-  height: 32px;
-  box-shadow: 0 0 0 2px var(--page);
+  width: 28px;
+  height: 28px;
 }
-.day-marks .moment-mark + .moment-mark {
-  margin-left: -10px;
+.thread > .unwell {
+  margin-top: 24px;
 }
 
 /* --- The four things the day stands on --- */
 .day-cards {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+.day-card:is([data-place='sport'], [data-place='ahead']) {
+  grid-column: 1 / -1;
 }
 .day-cards > .card.day-card {
   margin: 0;
@@ -436,6 +468,18 @@ a.moment-title::after {
 }
 .day-card > * + p {
   margin-top: 0;
+}
+.day-card .note + .bar {
+  margin-top: -4px;
+}
+.night-ends {
+  display: flex;
+  justify-content: space-between;
+  min-width: 96px;
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font: 400 15px/1.3 var(--figure);
+  font-variant-numeric: tabular-nums;
 }
 .week-bars {
   display: grid;
@@ -507,6 +551,21 @@ a.moment-title::after {
   min-height: 24px;
 }
 
+/* When the watch was last read, and the tap that reads it again */
+.watch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.watch button.link {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 @media (min-width: 600px) {
   .home {
     gap: 32px;
@@ -522,8 +581,25 @@ a.moment-title::after {
   .coach-words {
     font-size: 25px;
   }
-  .day-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .day-card.day-card {
+    grid-column: auto;
+  }
+}
+@media (max-width: 599px) {
+  /* A half without its other half takes the whole row */
+  .day-card[data-place='meals']:not(:has(+ [data-place='health'])),
+  .day-card[data-place='health']:first-child {
+    grid-column: 1 / -1;
+  }
+  .day-card {
+    padding: 16px;
+  }
+  .day-card .hero {
+    font-size: 36px;
+  }
+  .day-card:is([data-place='meals'], [data-place='health']) .hero small {
+    display: block;
+    margin: 8px 0 0;
   }
 }
 @media (min-width: 760px) {
@@ -532,7 +608,10 @@ a.moment-title::after {
     gap: 40px;
     align-items: start;
   }
+  /* The day goes by beside it */
   .dial {
+    position: sticky;
+    top: 24px;
     margin: 0;
   }
 }
@@ -549,7 +628,8 @@ a.moment-title::after {
     align-self: end;
   }
   .hello h1 {
-    font-size: 68px;
+    font-size: 60px;
+    white-space: nowrap;
   }
   .coach {
     margin-top: 0;
@@ -557,6 +637,9 @@ a.moment-title::after {
   .day-board {
     grid-template-columns: 420px minmax(0, 1fr);
     gap: 64px;
+  }
+  .dial {
+    top: 32px;
   }
   .day-cards {
     grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
