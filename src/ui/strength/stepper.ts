@@ -1,10 +1,10 @@
-import { String as Str } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { fmt } from '../../format.ts'
+import { AmountInput } from '../kit/amount-input.ts'
 import { Icon } from '../kit/icons.ts'
 
-import { stepped, typedStep } from './run.ts'
+import { stepped } from './run.ts'
 
 // A number typed or stepped one tap at a time: a load, the reps done, a machine's steps. Big, in
 // the player: the figure read at arm's length, its two buttons a thumb wide.
@@ -29,10 +29,11 @@ export const Stepper = <M>(
         .on('click', onChange(stepped(value, -step)))
         .children(Icon(h, 'minus', 24)),
       h.span.class('stepper-value').children(
-        h.input
-          .attrs({ inputmode: 'decimal', 'aria-label': label })
-          .value(value === null ? '' : Str.replace(String(value), '.', ','))
-          .on('input', ({ value: typed }) => onChange(typedStep(typed))),
+        AmountInput(h, {
+          key: label,
+          props: { label, value },
+          onEmit: { Typed: ({ value: typed }) => onChange(typed) },
+        }),
         h.span.class('stepper-unit').children(unit)
       ),
       h.button

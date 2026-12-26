@@ -24,7 +24,6 @@ import {
   startClock,
   stepped,
   tick,
-  typedStep,
   volumeOf,
 } from './run.ts'
 import type { Run } from './run.ts'
@@ -431,14 +430,6 @@ describe('the logbook’s sets', () => {
 })
 
 describe('a stepper’s number', () => {
-  test('reads a comma or a point, nothing else, never under zero', () => {
-    assert.strictEqual(typedStep('12,5'), 12.5)
-    assert.strictEqual(typedStep(' 8.25 '), 8.25)
-    assert.strictEqual(typedStep('-3'), 0)
-    assert.isNull(typedStep(''))
-    assert.isNull(typedStep('dix'))
-  })
-
   test('steps without rounding errors, never under zero', () => {
     assert.strictEqual(stepped(0.1, 0.2), 0.3)
     assert.strictEqual(stepped(null, 2.5), 2.5)

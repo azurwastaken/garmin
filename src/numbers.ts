@@ -47,6 +47,16 @@ export const typedNumber = (text: string): number | null => {
   return trimmed === '' || !Number.isFinite(parsed) ? null : parsed
 }
 
+// An amount typed: never under zero
+export const typedAmount = (text: string): number | null => {
+  const typed = typedNumber(text)
+  return typed === null ? null : Math.max(0, typed)
+}
+
+// A number as a French field shows it: 2,7
+export const fieldNumber = (value: number | null) =>
+  value === null ? '' : Str.replace('.', ',')(String(value))
+
 // 1:02:05 or 42:05, from seconds
 export const clock = (seconds: number) => {
   const whole = Math.round(seconds)

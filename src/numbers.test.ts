@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { median, spread, typedNumber } from './numbers.ts'
+import { fieldNumber, median, spread, typedAmount, typedNumber } from './numbers.ts'
 
 describe('number helpers', () => {
   test.for([
@@ -41,5 +41,17 @@ describe('number helpers', () => {
     { text: '12 3456', expected: null },
   ])('reads « $text » as typed', ({ text, expected }) => {
     expect(typedNumber(text)).toBe(expected)
+  })
+
+  test('takes an amount typed never under zero', () => {
+    expect(typedAmount('12,5')).toBe(12.5)
+    expect(typedAmount('-3')).toBe(0)
+    expect(typedAmount('dix')).toBeNull()
+  })
+
+  test('writes a number as a field shows it', () => {
+    expect(fieldNumber(2.75)).toBe('2,75')
+    expect(fieldNumber(12)).toBe('12')
+    expect(fieldNumber(null)).toBe('')
   })
 })

@@ -365,6 +365,19 @@
 .draft-edit .draft-foods .icon-button {
   margin-right: -12px;
 }
+.draft-edit .draft-foods li > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.draft-grams {
+  display: flex;
+  align-items: center;
+}
+.draft-grams input {
+  width: 5.2em;
+  padding-inline: 12px;
+  text-align: right;
+}
 .draft .error {
   grid-area: error;
 }

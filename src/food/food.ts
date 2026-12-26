@@ -16,7 +16,7 @@ import { parisWall } from '../days.ts'
 import type { Changed } from '../json-files.ts'
 import type { MealKind } from '../meals/meal.ts'
 import { StatusDay } from '../morning/status.ts'
-import { typedNumber } from '../numbers.ts'
+import { fieldNumber, typedNumber } from '../numbers.ts'
 import type { FoodRow } from '../tables.ts'
 import { fold } from '../words.ts'
 import { FoodItemJson } from '../yazio/diary.ts'
@@ -133,16 +133,13 @@ export const TypedHelpingJson = Schema.Struct({
 })
 export type TypedHelping = typeof TypedHelpingJson.Type
 
-// A number as a French field shows it: 2,7
-const typed = (value: number | null) => (value === null ? '' : Str.replace('.', ',')(String(value)))
-
 export const typedOf = (helping: Helping): TypedHelping => ({
   name: helping.name,
-  amount: typed(helping.quantity?.amount ?? null),
-  kcal: typed(helping.nutrients.kcal),
-  carb: typed(helping.nutrients.carb_g),
-  protein: typed(helping.nutrients.protein_g),
-  fat: typed(helping.nutrients.fat_g),
+  amount: fieldNumber(helping.quantity?.amount ?? null),
+  kcal: fieldNumber(helping.nutrients.kcal),
+  carb: fieldNumber(helping.nutrients.carb_g),
+  protein: fieldNumber(helping.nutrients.protein_g),
+  fat: fieldNumber(helping.nutrients.fat_g),
   of: helping.quantity === null ? null : { per: helping.quantity.per, unit: helping.quantity.unit },
 })
 

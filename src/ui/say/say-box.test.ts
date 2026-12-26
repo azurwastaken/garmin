@@ -206,6 +206,37 @@ describe('SayBox', () => {
     }).pipe(over(server.layer))
   })
 
+  // Claude guesses a plate by eye: its grams are put right on the draft, a comma included
+  test.effect('changes the quantity of a food, and keeps none that cannot be', () => {
+    const server = serverOf({})
+    const grams = HtmlLocator.role('textbox', { name: 'Quantité de Œuf' })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(row('Repas', 'Modifier'))
+      yield* play.expect(grams).toHaveValue('100')
+      yield* play.type(grams, '')
+      yield* play.expect(grams).toHaveValue('')
+      yield* play.click(row('Repas', 'Garder'))
+      yield* play
+        .expect(Locator.attr('role', 'alert'))
+        .toHaveText('Œuf : la quantité va de 0,1 à 5 000.')
+      yield* play.type(grams, '62,')
+      yield* play.expect(grams).toHaveValue('62,')
+      yield* play.type(grams, '62,5')
+      yield* play.expect(drafts).toHaveText(/Œuf\s*63 g, 89 kcal/u)
+      yield* play.expect(Locator.text('Quantité estimée à l’œil')).toBeAbsent()
+      yield* play.click(row('Repas', 'Garder'))
+      expect(server.calls.at(-1)).toMatchObject([
+        'LogFood',
+        { foods: [{ name: 'Œuf', quantity: { amount: 62.5, per: 100, unit: 'g' } }] },
+      ])
+      expect(names(server.calls)).toStrictEqual(['Say', 'LogFood'])
+    }).pipe(over(server.layer))
+  })
+
   // Claude reads the day and the hour: what it misread is put right on the draft
   test.effect('changes the day of a meal, the hour and the day of a drink', () => {
     const server = serverOf({})

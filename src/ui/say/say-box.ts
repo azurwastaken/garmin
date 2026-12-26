@@ -1,4 +1,4 @@
-import { Array as Arr, Layer, Option, Schema, String as Str, Struct } from 'effect'
+import { Array as Arr, Layer, Option, Result, Schema, String as Str, Struct } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Mount } from 'effect/ui'
 import { Html, HtmlSubscription } from 'effect/ui/html'
@@ -9,7 +9,8 @@ import { ClockSchema, DRINK_KINDS, DRINKS } from '../../caffeine/intake.ts'
 import type { DrinkKind } from '../../caffeine/intake.ts'
 import { isDay, parisWall } from '../../days.ts'
 import type { Feature } from '../../features.ts'
-import { eaten } from '../../food/food.ts'
+import { eaten, helpingTyped, typedOf } from '../../food/food.ts'
+import type { Helping } from '../../food/food.ts'
 import { dayWords, fmt, longDay, spanWords, unbroken, withYear } from '../../format.ts'
 import { PAIN_KIND_LABEL, PAIN_KINDS } from '../../journal/body-terms.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
@@ -20,6 +21,7 @@ import { DraftJson, isQuestion } from '../../say/said.ts'
 import type { Draft } from '../../say/said.ts'
 import { AskNote } from '../assistant/ask-note.ts'
 import { LogCaffeine, USUAL_DRINK } from '../caffeine/cafe-card.ts'
+import { AmountInput } from '../kit/amount-input.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
 import { whenWords } from '../memory/words.ts'
@@ -96,8 +98,20 @@ type Model = typeof ModelJson.Type
 const WRITING: State = { _tag: 'Writing' }
 const isDraft = Schema.is(DraftJson)
 
+type MealDraft = Extract<Draft, { kind: 'food' }>
+
+// The first food whose figures cannot be, as the food page says it (« Riz : la quantité va de… »)
+const refusedFood = ({ foods }: MealDraft) =>
+  Option.getOrNull(
+    Arr.findFirst(foods, ({ helping }) => Result.getFailure(helpingTyped(typedOf(helping))))
+  )
+
 // Why a draft changed in place cannot be kept yet; null when it can. Nothing of it leaves before
 const unready = (draft: Draft): string | null => {
+  const refused = draft.kind === 'food' ? refusedFood(draft) : null
+  if (refused !== null) {
+    return refused
+  }
   if (draft.kind === 'status' && draft.to !== null && draft.to < draft.from) {
     return 'Son dernier jour tombe avant le premier.'
   }
@@ -176,7 +190,7 @@ const periodDays = ({ from, to }: StatusPeriod, day: string) =>
     : spanWords(longDay, from, to, day)
 
 // The foods of a meal, each with its grams and its calories; those guessed said once
-const FoodMain = (h: Html.H<SayMessage>, draft: Extract<Draft, { kind: 'food' }>) => [
+const FoodMain = (h: Html.H<SayMessage>, draft: MealDraft) => [
   h.ul
     .class('draft-foods')
     .children(
@@ -324,6 +338,56 @@ const DrinkWhen = (
     ),
 ]
 
+// A food's quantity as typed: no longer guessed by eye
+const weighed = (
+  helping: Helping,
+  quantity: NonNullable<Helping['quantity']>,
+  amount: number | null
+): MealDraft['foods'][number] => ({
+  helping: { ...helping, quantity: { ...quantity, amount: amount ?? 0 } },
+  guessed: false,
+})
+
+// The foods of a meal changed: the quantity of each, and those that were not eaten; the last one
+// stays, the draft's own cross drops the meal
+const FoodsEdit = (h: Html.H<SayMessage>, key: number, draft: MealDraft) =>
+  h.ul.class('draft-foods').children(
+    Arr.map(draft.foods, ({ helping }, index) => {
+      const { name, quantity } = helping
+      return h.li.key(String(index)).children(
+        h.span(name),
+        quantity !== null &&
+          h.label.class('draft-grams').children(
+            AmountInput(h, {
+              key: `${key}-${index}`,
+              props: { label: `Quantité de ${name}`, value: quantity.amount },
+              onEmit: {
+                Typed: ({ value }) =>
+                  edited(key, {
+                    ...draft,
+                    foods: Arr.map(draft.foods, (food, at) =>
+                      at === index ? weighed(helping, quantity, value) : food
+                    ),
+                  }),
+              },
+            }),
+            quantity.unit
+          ),
+        draft.foods.length > 1 &&
+          h.button
+            .attrs({ type: 'button', 'aria-label': `Retirer : ${name}` })
+            .class('icon-button')
+            .on('click', () => {
+              const foods = Arr.remove(draft.foods, index)
+              return Arr.isReadonlyArrayNonEmpty(foods)
+                ? edited(key, { ...draft, foods })
+                : undefined
+            })
+            .children(Icon(h, 'x', 18))
+      )
+    })
+  )
+
 // A draft changed in place: the meal, its day and its foods, the drink and its hour, the words, the
 // period
 const DraftEdit = (h: Html.H<SayMessage>, row: Row, at: number) => {
@@ -341,24 +405,7 @@ const DraftEdit = (h: Html.H<SayMessage>, row: Row, at: number) => {
         DayField(h, 'Jour', draft.day, (day) =>
           day === null ? undefined : edited(key, { ...draft, day })
         ),
-        draft.foods.length > 1 &&
-          h.ul.class('draft-foods').children(
-            Arr.map(draft.foods, ({ helping }, index) =>
-              h.li.key(String(index)).children(
-                helping.name,
-                h.button
-                  .attrs({ type: 'button', 'aria-label': `Retirer : ${helping.name}` })
-                  .class('icon-button')
-                  .on('click', () => {
-                    const foods = Arr.remove(draft.foods, index)
-                    return Arr.isReadonlyArrayNonEmpty(foods)
-                      ? edited(key, { ...draft, foods })
-                      : undefined
-                  })
-                  .children(Icon(h, 'x', 18))
-              )
-            )
-          ),
+        FoodsEdit(h, key, draft),
       ]
     }
     case 'coffee': {

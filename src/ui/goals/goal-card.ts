@@ -10,7 +10,7 @@ import type { ActionAdherence, DayState, ShownWeek, Verdict } from '../../goals/
 import { meets, PlanJson } from '../../goals/goal.ts'
 import type { Metric, Plan } from '../../goals/goal.ts'
 import type { GoalView, Tried } from '../../goals/plans.ts'
-import { typedNumber } from '../../numbers.ts'
+import { fieldNumber, typedNumber } from '../../numbers.ts'
 import { AskNote } from '../assistant/ask-note.ts'
 import { RevealPanel } from '../body/reveal-panel.ts'
 import { Icon } from '../kit/icons.ts'
@@ -131,7 +131,7 @@ const Held = (h: H, followed: NonNullable<GoalView['followed']>) => {
 const todayValue = (goal: GoalView, today: string) =>
   Option.match(
     Arr.findFirst(goal.measure?.values ?? [], (noted) => noted.day === today),
-    { onNone: () => '', onSome: (noted) => Str.replace(String(noted.value), '.', ',') }
+    { onNone: () => '', onSome: (noted) => fieldNumber(noted.value) }
   )
 
 // How far the measure is, and today's value to note
