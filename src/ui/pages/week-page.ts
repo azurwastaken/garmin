@@ -4,26 +4,23 @@ import { Component, Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { WeekView } from '../../api/views.ts'
-import type {
-  Change,
-  Figure,
-  FigureKey,
-  SessionState,
-  WeekDay,
-  WeekSession,
-} from '../../coach/week.ts'
+import { METHOD } from '../../coach/week.ts'
+import type { Change, Figure, SessionState, WeekDay, WeekSession } from '../../coach/week.ts'
 import { addDays } from '../../days.ts'
-import { dayLabel, fmt, hours, shortDate, withYear } from '../../format.ts'
+import { longDay, shortDate, withYear } from '../../format.ts'
 import { StackedColumns } from '../charts/stacked-columns.ts'
 import { MoveForm } from '../coach/move-form.ts'
+import { FIGURES, dayParts, heroOf, sessionFigures, weekSpan } from '../coach/week-words.ts'
+import { Icon } from '../kit/icons.ts'
 import { lastRead } from '../last-read.ts'
 import { GetWeek } from '../queries/get-week.ts'
 import { AppRoute } from '../routes.ts'
 
-// « Semaine », the coach's page: what the week says first, then its seven days (each planned
-// session against what was done, a session to come movable), its figures against the weeks
-// before, the one thing to change next week, and twelve weeks of volume, each column its week.
-// coach/week.ts computes it all; the page only writes it.
+// « Semaine », the coach's page, what a coach shows an athlete on a Sunday evening: what the week
+// means (the coach's sentences) and its hours against the usual, then the drawing, its seven days
+// with each session a block whose height is its length and whose look is its state, then the one
+// thing to change next week, the other figures against the usual, and twelve weeks of volume, each
+// column its week. coach/week.ts computes it all; the page only writes it.
 
 const TITLE = 'Semaine'
 
@@ -32,18 +29,6 @@ const STATE_LABEL: Record<SessionState, string> = {
   planned: 'Prévue',
   missed: 'Manquée',
   extra: 'En plus',
-}
-
-// Each figure's name and how its value is written
-const FIGURES: Record<
-  FigureKey,
-  { readonly name: string; readonly write: (value: number) => string }
-> = {
-  hours: { name: 'Heures', write: (value) => hours(value * 3600) },
-  distance: { name: 'Distance à pied', write: (value) => `${fmt(value, 1)} km` },
-  load: { name: 'Charge', write: (value) => fmt(value) },
-  ascent: { name: 'D+', write: (value) => `${fmt(value)} m` },
-  nights: { name: 'Nuits', write: (value) => hours(value * 3600) },
 }
 
 const WEEK_SERIES = [
@@ -59,43 +44,61 @@ const titleOf = (view: WeekView) =>
     ? 'Cette semaine'
     : `Semaine du ${withYear(shortDate, view.week, view.today)}`
 
-// ← and →, to the weeks around while there are some
-const WeekNav = <M>(h: Html.H<M>, view: WeekView) =>
-  h.nav
-    .class('week-nav')
+// The dates, and the weeks around by two chevrons while there are some (a dead one keeps the other
+// in its place)
+const WeekNav = <M>(h: Html.H<M>, view: WeekView) => {
+  const step = (to: string | null, rel: 'prev' | 'next') => {
+    const icon = Icon(h, rel === 'prev' ? 'chevron-left' : 'chevron-right', 22)
+    if (view.previous === null && view.next === null) {
+      return null
+    }
+    return to === null
+      ? h.span.key(rel).class('icon-button', 'off').attr('aria-hidden', 'true').children(icon)
+      : h.a
+          .key(rel)
+          .class('icon-button')
+          .attrs({
+            href: weekHref(to),
+            rel,
+            'aria-label': rel === 'prev' ? 'Semaine précédente' : 'Semaine suivante',
+          })
+          .children(icon)
+  }
+  return h.nav
+    .class('kicker', 'week-nav')
     .attr('aria-label', 'Semaines')
     .children(
-      view.previous !== null &&
-        h.a
-          .key('previous')
-          .attrs({ href: weekHref(view.previous), rel: 'prev', 'aria-label': 'Semaine précédente' })
-          .children('←'),
-      view.next !== null &&
-        h.a
-          .key('next')
-          .attrs({ href: weekHref(view.next), rel: 'next', 'aria-label': 'Semaine suivante' })
-          .children('→')
+      h.span.class('week-dates').children(weekSpan(view.week, view.today)),
+      step(view.previous, 'prev'),
+      step(view.next, 'next')
     )
+}
 
-const sessionFigures = (session: WeekSession) =>
-  Arr.join(
-    [
-      ...(session.minutes === null ? [] : [`${fmt(session.minutes)} min`]),
-      ...(session.km === null || session.km === 0 ? [] : [`${fmt(session.km, 1)} km`]),
-      ...(session.load === null ? [] : [`charge ${fmt(session.load)}`]),
-    ],
-    ' · '
+const Hero = <M>(h: Html.H<M>, view: WeekView) => {
+  const hero = heroOf(view)
+  return (
+    hero !== null &&
+    h.div
+      .class('week-hero')
+      .children(
+        h.p.class('week-hero-label').children(hero.label),
+        h.p.class('hero').children(hero.value),
+        hero.against !== null && h.p.class('sub').children(hero.against)
+      )
   )
+}
 
 // The session's name, a link to the activity that did it or to today's strength session
 const SessionName = <M>(h: Html.H<M>, session: WeekSession) => {
   if (session.activity !== null) {
     return h.a
+      .class('session-name')
       .attr('href', AppRoute.Activity.href({ params: { id: String(session.activity) } }))
       .children(session.name)
   }
   if (session.player !== null) {
     return h.a
+      .class('session-name')
       .attr(
         'href',
         AppRoute.StrengthSession.href({
@@ -104,7 +107,7 @@ const SessionName = <M>(h: Html.H<M>, session: WeekSession) => {
       )
       .children(session.name)
   }
-  return h.span(session.name)
+  return h.span.class('session-name').children(session.name)
 }
 
 const Session = <M>(
@@ -115,42 +118,88 @@ const Session = <M>(
 ) => {
   const days = Arr.filter(moveDays, (other) => other !== day)
   const figures = sessionFigures(session)
-  return h.li
-    .key(session.key)
-    .class('session')
-    .attr('data-state', session.state)
-    .children(
-      h.span.class('session-state').children(STATE_LABEL[session.state]),
-      SessionName(h, session),
-      figures !== '' && h.span.class('session-figures').children(figures),
-      session.state === 'planned' &&
-        session.schedule !== null &&
-        days.length > 0 &&
-        MoveForm(h, {
-          key: `move:${session.key}`,
-          props: { schedule: session.schedule, name: session.name, from: day, days },
-        })
-    )
+  return (
+    h.li
+      .key(session.key)
+      .class('session')
+      .attr('data-state', session.state)
+      // Its length draws its height: the sheet reads it
+      .style({ '--minutes': String(Math.min(session.minutes ?? 30, 180)) })
+      .children(
+        h.span.class('session-state').children(STATE_LABEL[session.state]),
+        SessionName(h, session),
+        figures.length > 0 &&
+          h.span
+            .class('session-figures')
+            .children(Arr.map(figures, (figure) => h.span.key(figure).children(figure))),
+        session.state === 'planned' &&
+          session.schedule !== null &&
+          days.length > 0 &&
+          MoveForm(h, {
+            key: `move:${session.key}`,
+            props: { schedule: session.schedule, name: session.name, from: day, days },
+          })
+      )
+  )
 }
 
-const Day = <M>(h: Html.H<M>, day: WeekDay, view: WeekView) =>
-  h.li
+const Day = <M>(h: Html.H<M>, day: WeekDay, view: WeekView) => {
+  const { name, date } = dayParts(day.day)
+  return h.li
     .key(day.day)
     .class('week-day', day.today && 'today')
     .attr('aria-current', day.today ? 'date' : undefined)
     .children(
-      h.h3(day.today ? `Aujourd’hui, ${dayLabel(day.day)}` : dayLabel(day.day)),
-      day.decision !== null && h.p.class('week-decision').children(day.decision),
-      day.sessions.length === 0
-        ? h.p.class('note').children(day.day < view.today ? 'Repos' : 'Rien de prévu')
-        : h.ul(Arr.map(day.sessions, (session) => Session(h, session, day.day, view.move_days)))
+      h.h3
+        .class('week-day-head')
+        .attr('aria-label', day.today ? `Aujourd’hui, ${longDay(day.day)}` : longDay(day.day))
+        .children(
+          h.span.class('week-day-name').children(day.today ? 'Aujourd’hui' : name),
+          h.span.class('week-day-date').children(date)
+        ),
+      h.div
+        .class('week-day-body')
+        .children(
+          day.decision !== null && h.p.class('week-decision').children(day.decision),
+          day.sessions.length === 0
+            ? h.p.class('week-rest').children(day.day < view.today ? 'Repos' : 'Rien de prévu')
+            : h.ul
+                .class('week-sessions')
+                .children(
+                  Arr.map(day.sessions, (session) => Session(h, session, day.day, view.move_days))
+                )
+        )
     )
+}
+
+const CHANGE_LINK: Record<
+  NonNullable<Change['link']>,
+  { readonly label: string; readonly href: (week: string) => string }
+> = {
+  next: { label: 'Voir la semaine prochaine', href: (week) => weekHref(addDays(week, 7)) },
+  sleep: { label: 'Voir tes nuits', href: () => AppRoute.Sleep.href() },
+  strength: { label: 'Ouvrir le renfo', href: () => AppRoute.Strength.href() },
+  food: { label: 'Voir tes repas', href: () => AppRoute.Food.href() },
+}
+
+const ChangeCard = <M>(h: Html.H<M>, change: Change, week: string) =>
+  h.section.class('change', 'card', 'tinted').children(
+    h.h2(change.kind === 'go_on' ? 'La semaine prochaine' : 'À changer la semaine prochaine'),
+    h.p.class('change-text').children(change.text),
+    h.p.class('note').children(change.why),
+    change.link !== null &&
+      h.a
+        .class('cta')
+        .attr('href', CHANGE_LINK[change.link].href(week))
+        .children(CHANGE_LINK[change.link].label, Icon(h, 'arrow-right', 18))
+  )
 
 const FigureItem = <M>(h: Html.H<M>, figure: Figure) => {
   const { name, write } = FIGURES[figure.key]
   return h.li
     .key(figure.key)
     .class('figure')
+    .attr('data-word', figure.word)
     .children(
       h.span.class('figure-name').children(name),
       h.strong.class('figure-value').children(figure.value === null ? '–' : write(figure.value)),
@@ -167,73 +216,108 @@ const figuresTitle = (weeks: number) => {
   return weeks === 1 ? 'Face à la semaine d’avant' : `Face aux ${weeks} semaines d’avant`
 }
 
-const CHANGE_LINK: Record<
-  NonNullable<Change['link']>,
-  { readonly label: string; readonly href: (week: string) => string }
-> = {
-  next: { label: 'La semaine prochaine →', href: (week) => weekHref(addDays(week, 7)) },
-  sleep: { label: 'Ton sommeil →', href: () => AppRoute.Sleep.href() },
-  strength: { label: 'Le renfo →', href: () => AppRoute.Strength.href() },
-  food: { label: 'Tes repas →', href: () => AppRoute.Food.href() },
-}
-
-const ChangeSection = <M>(h: Html.H<M>, change: Change, week: string) =>
-  h.section
-    .class('change')
-    .children(
-      h.h2(change.kind === 'go_on' ? 'La semaine prochaine' : 'À changer la semaine prochaine'),
-      h.p(h.strong(change.text)),
-      h.p.class('note').children(change.why),
-      change.link !== null &&
-        h.a
-          .attr('href', CHANGE_LINK[change.link].href(week))
-          .children(CHANGE_LINK[change.link].label)
+// The figures but the hours, which the hero shows; none for a week to come, nothing is measured
+const Figures = <M>(h: Html.H<M>, view: WeekView) =>
+  view.when !== 'future' &&
+  h.section.class('week-figures').children(
+    h.h2(figuresTitle(view.reference_weeks)),
+    view.when === 'current' &&
+      h.p.class('sub').children('La semaine est en cours, ses chiffres montent jusqu’à dimanche.'),
+    h.ul.children(
+      Arr.map(
+        Arr.filter(view.figures, (figure) => figure.key !== 'hours'),
+        (figure) => FigureItem(h, figure)
+      )
     )
+  )
 
 const Volume = <M>(h: Html.H<M>, view: WeekView) =>
   h.section.class('week-volume').children(
     h.h2('Douze semaines'),
-    h.p.class('sub').children('Heures en mouvement par sport. Chaque colonne mène à sa semaine.'),
+    h.p.class('sub').children('Heures en mouvement par sport. Chaque colonne ouvre sa semaine.'),
     StackedColumns(h, {
       key: 'volume',
       props: {
         columns: Arr.map(view.volume, (week) => ({
           key: week.week,
           values: [week.run_h, week.bike_h, week.other_h],
-          href: weekHref(week.week),
+          ...(week.week === view.week ? {} : { href: weekHref(week.week) }),
         })),
         series: WEEK_SERIES,
         unit: 'h',
         title: 'Heures en mouvement par semaine et par sport',
+        lit: view.week,
+        height: 200,
       },
     })
   )
 
-const Loaded = <M>(h: Html.H<M>, view: WeekView) => [
-  h.header
-    .class('page-head')
-    .children(
+const Method = <M>(h: Html.H<M>) =>
+  h.details.class('week-method').children(
+    h.summary('Comment c’est calculé'),
+    Arr.map(METHOD, (sentence, index) => h.p.key(String(index)).children(sentence))
+  )
+
+const WeekHead = <M>(h: Html.H<M>, view: WeekView) =>
+  h.header.class('page-head', 'week-head').children(
+    h.div.children(
+      WeekNav(h, view),
       h.h1(titleOf(view)),
-      h.p
-        .class('sub')
-        .children(`Du ${shortDate(view.week)} au ${shortDate(addDays(view.week, 6))}`),
-      WeekNav(h, view)
+      // Empty, the box under it says what comes
+      !view.empty && view.says.length > 0 && h.p.class('lead').children(Arr.join(view.says, ' '))
     ),
+    !view.empty && Hero(h, view)
+  )
+
+// Nothing measured nor planned: what comes here, and the one thing to do
+const Empty = <M>(h: Html.H<M>, view: WeekView) =>
   h.div
-    .class('coach')
-    .children(Arr.map(view.says, (sentence, index) => h.p.key(String(index)).children(sentence))),
-  h.section
-    .class('week-days')
-    .children(h.h2('Les sept jours'), h.ol(Arr.map(view.days, (day) => Day(h, day, view)))),
-  h.section
-    .class('figures')
+    .class('empty')
     .children(
-      h.h2(figuresTitle(view.reference_weeks)),
-      h.ul(Arr.map(view.figures, (figure) => FigureItem(h, figure)))
-    ),
-  view.change !== null && ChangeSection(h, view.change, view.week),
-  Volume(h, view),
-]
+      view.when === 'current'
+        ? [
+            h.p
+              .key('what')
+              .children(
+                'Ta semaine se dessine ici dès que ta montre envoie une séance ou une nuit.'
+              ),
+            h.a
+              .key('do')
+              .class('cta')
+              .attr('href', AppRoute.Garmin.href())
+              .children('Connecter Garmin'),
+          ]
+        : [
+            h.p.key('what').children('Rien n’est enregistré pour cette semaine-là.'),
+            h.a
+              .key('do')
+              .class('cta', 'quiet')
+              .attr('href', AppRoute.Week.href())
+              .children('Revenir à cette semaine'),
+          ]
+    )
+
+const Loaded = <M>(h: Html.H<M>, view: WeekView) =>
+  view.empty
+    ? [WeekHead(h, view), Empty(h, view)]
+    : [
+        WeekHead(h, view),
+        h.section
+          .class('week-days')
+          .attr('aria-labelledby', 'week-days-title')
+          .children(
+            h.h2.class('sr-only').attr('id', 'week-days-title').children('Les sept jours'),
+            h.ol.children(Arr.map(view.days, (day) => Day(h, day, view)))
+          ),
+        h.div
+          .class('week-next')
+          .children(
+            view.change !== null && ChangeCard(h, view.change, view.week),
+            Figures(h, view)
+          ),
+        Volume(h, view),
+        Method(h),
+      ]
 
 const WeekPageNoDeps = Html.component({
   name: 'WeekPage',
@@ -255,7 +339,7 @@ const WeekPageNoDeps = Html.component({
   head: () => [Head.title(TITLE)],
   // The heading is the view's, with the week's dates: before the first read, the title alone
   view: (h) =>
-    h.main.class('page').children(
+    h.main.class('page', 'week').children(
       Option.isNone(AsyncResult.value(h.queries.week)) && h.h1(TITLE),
       lastRead(h, h.queries.week, 'La semaine ne se charge pas.', (view) => Loaded(h, view))
     ),

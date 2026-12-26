@@ -89,54 +89,57 @@ const MoveFormNoDeps = Html.component({
     const to = model.to === '' ? (days[0] ?? '') : model.to
     return h.details.class('move').children(
       h.summary.attr('aria-label', `Déplacer « ${name} »`).children('Déplacer'),
-      model.confirming
-        ? h.div
-            .attr('role', 'group')
-            .attr('aria-label', 'Confirmer le déplacement')
-            .children(
-              h.p
-                .class('note')
-                .children(
-                  `« ${name} » passe au ${longDay(to)}. Ça change le calendrier de ta montre, elle le reçoit à sa prochaine synchro.`
-                ),
-              h.div.class('row').children(
-                h.button
-                  .attr('type', 'button')
-                  .class('primary')
-                  .disabled(model.pending)
-                  .on('click', MoveFormMessage.Confirmed())
-                  .children(model.pending ? 'Déplacement…' : 'Confirmer'),
-                h.button
-                  .attr('type', 'button')
-                  .class('secondary')
-                  .disabled(model.pending)
-                  .on('click', MoveFormMessage.Cancelled())
-                  .children('Annuler')
-              )
-            )
-        : h.form
-            .class('stack')
-            .on('submit', MoveFormMessage.AskedMove())
-            .children(
-              h.label(
-                'Nouveau jour',
-                h.select
-                  .attr('name', 'to')
-                  .value(to)
-                  .on('change', ({ value }) => MoveFormMessage.PickedDay({ to: value }))
+      // Floats over the strip of days, in its row on a phone
+      h.div.class('move-panel').children(
+        model.confirming
+          ? h.div
+              .attr('role', 'group')
+              .attr('aria-label', 'Confirmer le déplacement')
+              .children(
+                h.p
+                  .class('note')
                   .children(
-                    Arr.map(days, (day) =>
-                      h.option.key(day).attr('value', day).children(longDay(day))
+                    `« ${name} » passe au ${longDay(to)}. Ça change le calendrier de ta montre, elle le reçoit à sa prochaine synchro.`
+                  ),
+                h.div.class('row').children(
+                  h.button
+                    .attr('type', 'button')
+                    .class('primary')
+                    .disabled(model.pending)
+                    .on('click', MoveFormMessage.Confirmed())
+                    .children(model.pending ? 'Déplacement…' : 'Confirmer'),
+                  h.button
+                    .attr('type', 'button')
+                    .class('secondary')
+                    .disabled(model.pending)
+                    .on('click', MoveFormMessage.Cancelled())
+                    .children('Annuler')
+                )
+              )
+          : h.form
+              .class('stack')
+              .on('submit', MoveFormMessage.AskedMove())
+              .children(
+                h.label(
+                  'Nouveau jour',
+                  h.select
+                    .attr('name', 'to')
+                    .value(to)
+                    .on('change', ({ value }) => MoveFormMessage.PickedDay({ to: value }))
+                    .children(
+                      Arr.map(days, (day) =>
+                        h.option.key(day).attr('value', day).children(longDay(day))
+                      )
                     )
-                  )
+                ),
+                h.button
+                  .attr('type', 'submit')
+                  .class('secondary')
+                  .disabled(to === '')
+                  .children(to === '' ? 'Déplacer' : `Déplacer au ${dayName(to)}`)
               ),
-              h.button
-                .attr('type', 'submit')
-                .class('secondary')
-                .disabled(to === '')
-                .children(to === '' ? 'Déplacer' : `Déplacer au ${dayName(to)}`)
-            ),
-      model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error)
+        model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error)
+      )
     )
   },
 })
