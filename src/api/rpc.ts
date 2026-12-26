@@ -16,7 +16,9 @@ import { Goals } from '../goals/goals.ts'
 import { Journal } from '../journal/log.ts'
 import { Meals } from '../meals/meals.ts'
 import { Memory } from '../memory/memory.ts'
+import { Statuses } from '../morning/statuses.ts'
 import { OAuth } from '../oauth/oauth.ts'
+import { say } from '../say/say.ts'
 import { originOf } from '../server/request.ts'
 import { Settings } from '../settings.ts'
 import { StravaSession } from '../strava/session.ts'
@@ -170,6 +172,11 @@ export const Handlers = WebRpcs.toLayer({
   ChangeThing: ({ id, ...edit }) =>
     refusing(inMemory(Memory.use((memory) => memory.change(id, edit)))),
   ForgetThings: ({ ids }) => refusing(inMemory(Memory.use((memory) => memory.forget(ids)))),
+
+  SayBox: () => refusing(Views.sayBox),
+  Say: (asked) => refusing(say(asked)),
+  DeleteStatus: (key) => refusing(Statuses.use((statuses) => statuses.remove(key))),
+  DeleteNote: ({ time }) => refusing(Journal.use((journal) => journal.remove(time))),
 
   Access: (_, options) => refusing(Views.access(siteOf(options))),
   RevokeAccess: ({ id }) => refusing(OAuth.use((oauth) => oauth.revokeGrant(id))),

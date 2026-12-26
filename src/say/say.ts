@@ -1,0 +1,74 @@
+import { Array as Arr, Clock, Effect } from 'effect'
+
+import { Anatomy, readableCatalog } from '../anatomy/anatomy.ts'
+import { askClaude } from '../assistant/assistant.ts'
+import type { Photo } from '../assistant/attachment.ts'
+import { addDays, parisWall } from '../days.ts'
+import type { Feature } from '../features.ts'
+import { Memory } from '../memory/memory.ts'
+import { boardOf } from '../memory/thing.ts'
+import { Nutrition, todayOf } from '../nutrition/nutrition.ts'
+import { Settings } from '../settings.ts'
+import { Stats } from '../stats.ts'
+import { Tools } from '../tools.ts'
+
+import { factsOf } from './facts.ts'
+import { isQuestion, saidOf, sayQuestion } from './said.ts'
+
+// « Dis-le » over the app's services: the facts of the day read for a question only, Claude asked,
+// its answer sorted by said.ts. Nothing is written here.
+
+// A part of the facts, read only while its part of the app is on; one that cannot be read is left
+// out rather than failing the question
+const partOf = <A, E, R>(on: boolean, read: Effect.Effect<A, E, R>) =>
+  on ? Effect.orElseSucceed(read, () => null) : Effect.succeed(null)
+
+const factsNow = Effect.fnUntraced(function* (features: ReadonlyArray<Feature>, at: number) {
+  const now = parisWall(at)
+  const has = (feature: Feature) => Arr.contains(features, feature)
+  const [morning, nutrition, planned, load, board] = yield* Effect.all([
+    partOf(
+      has('today'),
+      Stats.use((stats) => stats.morning(now.day, { strength: has('strength') }))
+    ),
+    partOf(
+      has('nutrition'),
+      Effect.map(
+        Nutrition.use((service) => service.view(90, now.day)),
+        todayOf
+      )
+    ),
+    partOf(
+      true,
+      Tools.use((tools) => tools.plannedWorkouts({ from: now.day, to: addDays(now.day, 6) }))
+    ),
+    partOf(
+      true,
+      Tools.use((tools) => tools.weeklyLoad({ weeks: 2 }))
+    ),
+    partOf(
+      has('memory'),
+      Effect.map(
+        Memory.use((memory) => memory.list),
+        (things) => boardOf(things, at)
+      )
+    ),
+  ])
+  return factsOf({ now, morning, nutrition, planned, load, board })
+})
+
+export const say = Effect.fn('say')(function* (input: {
+  readonly text: string | null
+  readonly photo: Photo | null
+}) {
+  const text = input.text ?? ''
+  const { features } = yield* Settings.use((settings) => settings.get)
+  const at = yield* Clock.currentTimeMillis
+  const asking = isQuestion(text)
+  const facts = asking ? yield* factsNow(features, at) : null
+  const answer = yield* askClaude(sayQuestion({ text, photo: input.photo, facts }))
+  const catalog = Arr.contains(features, 'body')
+    ? yield* Anatomy.use((anatomy) => readableCatalog(anatomy))
+    : null
+  return saidOf(answer, { text, photo: input.photo !== null, at, features, catalog, asking })
+})
