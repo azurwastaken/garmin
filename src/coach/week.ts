@@ -430,7 +430,7 @@ const restingSays = (
   resting: NonNullable<ReturnType<typeof restingOf>>
 ): Array<string> => {
   const word = resting.status.kind === 'ill' ? 'malade' : 'blessé'
-  const waiting = countOf(facts, 'planned') + countOf(facts, 'missed')
+  const waiting = countOf(facts, 'planned')
   return [
     `Tu es ${word} depuis le ${shortDate(resting.status.from)}, ${plural(resting.days, 'jour')} cette semaine.`,
     ...(waiting > 0
@@ -664,6 +664,14 @@ const proteinChange = (facts: Facts): Change | null => {
       }
 }
 
+// The sessions missed on a day no illness nor injury covered: those that say the plan asked too much
+const missedWhileWell = (facts: Facts) =>
+  Arr.filter(
+    facts.sessions,
+    (session) =>
+      session.state === 'missed' && restingOn(facts.inputs.statuses, session.day) === null
+  ).length
+
 const changeOf = (facts: Facts): Change | null => {
   if (facts.when === 'future' || isEmpty(facts)) {
     return null
@@ -679,7 +687,7 @@ const changeOf = (facts: Facts): Change | null => {
       link: 'next',
     }
   }
-  if (missed >= MISSED_LIMIT) {
+  if (missedWhileWell(facts) >= MISSED_LIMIT) {
     return {
       kind: 'missed',
       text: 'Prévois moins de séances la semaine prochaine, et tiens-les.',

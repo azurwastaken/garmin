@@ -202,7 +202,7 @@ const CASES: ReadonlyArray<{
     },
     says: [
       'Tu es malade depuis le 15 décembre, 3 jours cette semaine.',
-      '2 séances prévues attendent que tu ailles mieux.',
+      '1 séance prévue attend que tu ailles mieux.',
     ],
   },
   {
@@ -480,6 +480,21 @@ describe('weekOf', () => {
         why: '2 séances manquées sur 3.',
         link: 'next',
       })
+    })
+
+    test('asks for no fewer sessions when an illness made them missed', () => {
+      const week = weekOf(
+        inputsOf({
+          planned: [plan(day(0)), plan(day(2)), plan(day(4))],
+          activities: [...HISTORY, run(day(0))],
+          statuses: [{ ...ill(day(1)), to: day(5) }],
+          today: day(9),
+        })
+      )
+      expect(week.says).toStrictEqual([
+        'Tu es malade depuis le 15 décembre, 5 jours cette semaine.',
+      ])
+      expect(week.change?.kind).toBe('go_on')
     })
 
     test('asks for sleep when the nights are short', () => {
