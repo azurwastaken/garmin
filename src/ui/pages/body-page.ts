@@ -3,31 +3,28 @@ import { AsyncResult } from 'effect/reactivity'
 import { Component, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import {
-  LAYERS,
-  PAIN_COLOR_VAR,
-  painLevel,
-  structureLabel,
-  structureOf,
-} from '../../anatomy/catalog.ts'
+import { LAYERS, structureLabel, structureOf } from '../../anatomy/catalog.ts'
 import type { Catalog, Layer as BodyLayer, SideFilter } from '../../anatomy/catalog.ts'
 import { BODY_PERIODS } from '../../api/periods.ts'
 import type { BodyHistoryView } from '../../api/views.ts'
-import { dayLabel } from '../../format.ts'
-import { PAIN_KIND_LABEL, PAIN_WHEN_LABEL } from '../../journal/body-terms.ts'
+import { SIDES } from '../../journal/body-terms.ts'
+import type { Side } from '../../journal/body-terms.ts'
 import { heatOf } from '../../journal/history.ts'
 import type { BodyPin } from '../../journal/history.ts'
 import { BodyPointJson, BodyScene, LayerJson, SideFilterJson } from '../body/body-scene.ts'
 import { PainForm } from '../body/pain-form.ts'
-import { RevealPanel } from '../body/reveal-panel.ts'
+import { AreaView, PainRows } from '../body/pain-list.ts'
 import { StructureList } from '../body/structure-list.ts'
+import { bodyLead, capitalized } from '../body/words.ts'
 import { catalogState, GetCatalog } from '../catalog.ts'
 import { GetBodyHistory } from '../queries/get-body-history.ts'
 import { AppRoute } from '../routes.ts'
 
-// The body map: the anatomy model as a hologram, its layers peeled, a pain pinned where it hurts
-// and written to the journal (the MCP's body_history reads them back for Claude), the period's
-// pains on the model. Every structure and every pain is reachable without the 3D view too.
+// The body map: the anatomy model large, the question « Où as-tu mal ? » as the way in, a pain
+// noted in three taps (where, how much, a note if wanted) and written to the journal (the MCP's
+// body_history reads them back for Claude). Beside it from 1024 px, under it before, the period's
+// pains by area, each with its trend and a physio's rule of thumb; a tap on one turns the model to
+// it. Every structure and every pain is reachable without the 3D view too.
 
 type Period = (typeof BODY_PERIODS)[number]
 
@@ -39,11 +36,15 @@ const SIDE_FILTERS: ReadonlyArray<readonly [SideFilter, string]> = [
   ['left', 'Gauche'],
 ]
 
-// What the side column shows above the lists: nothing yet, a pain being placed on a structure
-// (with the point clicked on the model, if any), or a pain of the period
+const SideJson = Schema.Literals(SIDES)
+
+// What the pane opens above its list: nothing, a pain being placed on a structure (with the point
+// touched on the model, if any), an area from the list, or the area of a note (a pin on the
+// model, a pain just written)
 const Panel = UiSchema.TaggedEnum({
   None: {},
   Report: { id: Schema.String, point: Schema.NullOr(BodyPointJson) },
+  Area: { structure: Schema.String, side: SideJson },
   Pin: { time: Schema.String },
 })
 
@@ -54,6 +55,7 @@ const BodyPageMessage = UiSchema.TaggedEnum({
   HoveredStructure: { id: Schema.NullOr(Schema.String) },
   PickedStructure: { id: Schema.String, point: Schema.NullOr(BodyPointJson) },
   ClickedPin: { time: Schema.String },
+  OpenedArea: { structure: Schema.String, side: SideJson },
   ClosedPanel: {},
   SavedPain: { time: Schema.String },
 })
@@ -80,8 +82,6 @@ const BodyPageDef = Html.component({
 
 type H = Html.H<BodyPageMessage>
 
-const where = (pin: BodyPin) => pin.names?.label ?? pin.body.structure
-
 // A form of its own per structure and point clicked
 const formKey = (id: string, point: typeof BodyPointJson.Type | null) =>
   `${id}/${
@@ -94,16 +94,46 @@ const formKey = (id: string, point: typeof BodyPointJson.Type | null) =>
         )
   }`
 
-const PainMark = (h: H, pain: number) =>
-  h.span
-    .class('status')
-    .style({ color: `var(${PAIN_COLOR_VAR[painLevel(pain)]})` })
-    .children(`${pain}/10`)
+// The area a panel shows, as structure and side: from the list, or from one of its notes
+const areaOfPanel = (
+  panel: typeof Panel.Type,
+  pins: ReadonlyArray<BodyPin>
+): { readonly structure: string; readonly side: Side } | null =>
+  Panel.match(panel, {
+    Area: ({ structure, side }) => ({ structure, side }),
+    Pin: ({ time }) =>
+      pipe(
+        Arr.findFirst(pins, (pin) => pin.time === time),
+        Option.map((pin) => ({ structure: pin.body.structure, side: pin.body.side })),
+        Option.getOrNull
+      ),
+    Report: () => null,
+    None: () => null,
+  })
+
+// The latest point touched on an area, which the model turns to and a new note starts from
+const pointOfArea = (
+  pins: ReadonlyArray<BodyPin>,
+  area: { readonly structure: string; readonly side: Side }
+) =>
+  pipe(
+    Arr.findLast(
+      pins,
+      (pin) =>
+        pin.body.structure === area.structure &&
+        pin.body.side === area.side &&
+        pin.body.point !== undefined
+    ),
+    Option.flatMapNullishOr((pin) => pin.body.point),
+    Option.getOrNull
+  )
 
 const Controls = (h: H, layers: ReadonlyArray<BodyLayer>, side: SideFilter) =>
-  h.section.class('card body-controls').children(
+  h.details.class('body-layers body-controls').children(
+    h.summary('Couches et côté'),
+    h.p.class('note').children('Retire une couche pour atteindre les zones profondes.'),
     h.fieldset(
-      h.legend.class('body-label').children('Couches'),
+      h.legend('Couches'),
       Arr.map(LAYERS, (layer) =>
         h.label
           .key(layer.id)
@@ -118,7 +148,7 @@ const Controls = (h: H, layers: ReadonlyArray<BodyLayer>, side: SideFilter) =>
       )
     ),
     h.fieldset(
-      h.legend.class('body-label').children('Côté'),
+      h.legend('Côté'),
       Arr.map(SIDE_FILTERS, ([value, label]) =>
         h.label
           .key(value)
@@ -134,65 +164,53 @@ const Controls = (h: H, layers: ReadonlyArray<BodyLayer>, side: SideFilter) =>
     )
   )
 
-// A pain of the period, read: keyed by its note, so another pin is brought into view too
-const PinNote = (h: H, pin: BodyPin) => {
-  const moments = pipe(
-    pin.body.when,
-    Arr.map((moment) => PAIN_WHEN_LABEL[moment]),
-    Arr.join(', ')
-  )
-  return h.section
-    .key(pin.time)
-    .class('card body-form')
-    .onMount(RevealPanel())
+const Periods = (h: H, days: Period) =>
+  h.nav
+    .class('periods')
+    .attr('aria-label', 'Période')
     .children(
-      h.div
-        .class('body-panel-head')
-        .children(
-          h.h2(where(pin)),
-          h.button
-            .attr('type', 'button')
-            .class('secondary')
-            .on('click', BodyPageMessage.ClosedPanel())
-            .children('Fermer')
-        ),
-      h.p(
-        PainMark(h, pin.body.pain),
-        ' ',
-        PAIN_KIND_LABEL[pin.body.kind],
-        moments === '' ? '' : `, ${moments}`
-      ),
-      h.p
-        .class('note')
-        .children(
-          dayLabel(pin.day),
-          pin.body.since === undefined ? '' : ` · depuis le ${dayLabel(pin.body.since)}`
-        ),
-      h.p(pin.text)
+      Arr.map(BODY_PERIODS, (period) =>
+        h.a
+          .key(String(period))
+          .attr('href', AppRoute.Body.href({ search: { days: period } }))
+          .attr('aria-current', period === days ? 'page' : undefined)
+          .class(period === days && 'on')
+          .children(PERIOD_LABEL[period])
+      )
     )
-}
 
-const PinList = (h: H, pins: ReadonlyArray<BodyPin>) =>
-  h.section.class('card').children(
-    h.h2('Douleurs de la période'),
-    pins.length === 0
-      ? h.p.class('note').children('Aucune douleur notée sur cette période.')
-      : h.ul.class('body-list').children(
-          Arr.map(Arr.reverse(pins), (pin) =>
-            h.li.key(pin.time).children(
-              h.button
-                .attr('type', 'button')
-                .on('click', BodyPageMessage.ClickedPin({ time: pin.time }))
-                .children(
-                  PainMark(h, pin.body.pain),
-                  ' ',
-                  `${where(pin)} `,
-                  h.span.class('muted').children(`· ${dayLabel(pin.day)}`)
-                )
-            )
+// The period's pains by area, the worst now first, under their period
+const Pains = (
+  h: H,
+  history: BodyHistoryView,
+  days: Period,
+  opened: { readonly structure: string; readonly side: Side } | null
+) =>
+  h.section
+    .class('body-pains')
+    .children(
+      h.div.class('body-pains-head').children(h.h2('Tes douleurs'), Periods(h, days)),
+      history.structures.length === 0
+        ? h.p.class('note').children('Aucune douleur notée sur cette période.')
+        : PainRows(h, history, opened, (trend) =>
+            BodyPageMessage.OpenedArea({ structure: trend.structure, side: trend.side })
           )
-        )
-  )
+    )
+
+// How the page reads the notes, folded at its end
+const Method = (h: H) =>
+  h.details
+    .class('body-method')
+    .children(
+      h.summary('Comment c’est calculé'),
+      h.p(
+        'Une zone prend la couleur de sa douleur la plus forte sur la période. Un point marque chaque note là où tu as touché le corps. La tendance compare ta dernière note à celle d’avant.'
+      ),
+      h.p(
+        'Ce que dirait un kiné suit les règles de l’accueil, tirées du modèle de suivi de la douleur (Silbernagel, 2007). À la jambe, pas de course à 5 sur 10 ou plus, course en facile dès 3. La douleur doit être retombée le lendemain matin. C’est une règle de prudence, pas un diagnostic.'
+      ),
+      h.p('Ce que tu notes va au journal, où Claude le retrouve quand tu lui parles d’une douleur.')
+    )
 
 // ATTRIBUTION.md's required lines (CC BY-SA)
 const Credits = (h: H) =>
@@ -237,91 +255,129 @@ export const BodyPageNoDeps = BodyPageDef.make({
     HoveredStructure: ($, { id }) => $.evolve({ hovered: id }),
     PickedStructure: ($, { id, point }) => $.evolve({ panel: Panel.Report({ id, point }) }),
     ClickedPin: ($, { time }) => $.evolve({ panel: Panel.Pin({ time }) }),
+    OpenedArea: ($, { structure, side }) => $.evolve({ panel: Panel.Area({ structure, side }) }),
     ClosedPanel: ($) => $.evolve({ panel: Panel.None() }),
-    // After a write: the new pain open (its pin is in the history read again)
+    // After a write: the new pain's area open (its pin is in the history read again)
     SavedPain: ($, { time }) => $.evolve({ panel: Panel.Pin({ time }) }),
   },
   head: () => [Head.title('Corps')],
   view: (h, model) => {
     const days = h.props.route.search.days
+    const history = Option.getOrNull(AsyncResult.value(h.queries.history))
 
-    // The side column's panel: the form of the structure picked, or the pain opened
-    const PanelView = (catalog: Catalog, history: BodyHistoryView) =>
-      Panel.match(model.panel, {
-        Report: ({ id, point }) => {
-          const structure = structureOf(catalog, id)
-          return (
-            structure !== undefined &&
-            PainForm(h, {
-              key: formKey(id, point),
-              props: { id, structure, point, days, today: history.to },
-              onEmit: {
-                Saved: ({ time }) => BodyPageMessage.SavedPain({ time }),
-                Closed: () => BodyPageMessage.ClosedPanel(),
-              },
-            })
-          )
+    // The pane's panel: the form of the structure picked, or the area opened
+    const PanelView = (catalog: Catalog, read: BodyHistoryView) => {
+      if (model.panel._tag === 'Report') {
+        const { id, point } = model.panel
+        const structure = structureOf(catalog, id)
+        return (
+          structure !== undefined &&
+          PainForm(h, {
+            key: formKey(id, point),
+            props: { id, structure, point, days, today: read.to },
+            onEmit: {
+              Saved: ({ time }) => BodyPageMessage.SavedPain({ time }),
+              Closed: () => BodyPageMessage.ClosedPanel(),
+            },
+          })
+        )
+      }
+      const area = areaOfPanel(model.panel, read.pins)
+      const trend =
+        area === null
+          ? undefined
+          : Option.getOrUndefined(
+              Arr.findFirst(
+                read.structures,
+                (candidate) =>
+                  candidate.structure === area.structure && candidate.side === area.side
+              )
+            )
+      if (area === null || trend === undefined) {
+        return false
+      }
+      return AreaView(
+        h,
+        {
+          trend,
+          period: read,
+          pins: Arr.filter(
+            read.pins,
+            (pin) => pin.body.structure === area.structure && pin.body.side === area.side
+          ),
         },
-        Pin: ({ time }) => {
-          const pin = Option.getOrUndefined(
-            Arr.findFirst(history.pins, (candidate) => candidate.time === time)
-          )
-          return pin !== undefined && PinNote(h, pin)
-        },
-        None: () =>
-          h.p
-            .class('note card')
-            .children(
-              'Survole le modèle pour nommer une structure, clique pour y placer une douleur. Décoche des couches pour atteindre les structures profondes.'
-            ),
-      })
+        {
+          close: BodyPageMessage.ClosedPanel(),
+          noteAgain: BodyPageMessage.PickedStructure({
+            id: area.structure,
+            point: pointOfArea(read.pins, area),
+          }),
+        }
+      )
+    }
 
-    const Atlas = (catalog: Catalog, history: BodyHistoryView) => {
+    const Atlas = (catalog: Catalog, read: BodyHistoryView) => {
       const hovered = model.hovered === null ? undefined : structureOf(catalog, model.hovered)
-      return h.div.class('body-layout').children(
-        h.section
-          .class('body-stage')
-          .attr('aria-label', 'Modèle 3D')
-          .children(
-            BodyScene(h, {
-              props: {
-                catalog,
-                layers: model.layers,
-                side: model.side,
-                selected: model.panel._tag === 'Report' ? model.panel.id : null,
-                pins: history.pins,
-                heat: Rec.fromEntries(heatOf(history.structures)),
-              },
-              onEmit: {
-                Hovered: ({ id }) => BodyPageMessage.HoveredStructure({ id }),
-                Picked: ({ id, point }) => BodyPageMessage.PickedStructure({ id, point }),
-                ClickedPin: ({ time }) => BodyPageMessage.ClickedPin({ time }),
-              },
-              // The scene fails alone (no WebGL): the lists still do everything
-              fallback: () =>
-                h.p
-                  .class('note body-stage-note')
-                  .children(
-                    'Vue 3D indisponible sur ce navigateur : choisis la structure dans la liste.'
-                  ),
-            }),
+      const area = areaOfPanel(model.panel, read.pins)
+      const focus = area === null ? null : pointOfArea(read.pins, area)
+      return h.div.class('with-pane body-atlas').children(
+        h.div.class('body-main').children(
+          h.div.class('body-ask').children(
+            h.h2('Où as-tu mal ?'),
             h.p
               .class('body-readout')
               .attr('aria-live', 'polite')
               .children(
-                h.span.class('body-label').children('Cible'),
-                ' ',
-                hovered === undefined ? '—' : structureLabel(hovered.french, hovered.side)
+                hovered === undefined
+                  ? [
+                      h.span.class('hint-mouse').children('Clique sur le corps là où ça fait mal.'),
+                      h.span.class('hint-touch').children('Touche le corps là où ça fait mal.'),
+                    ]
+                  : capitalized(structureLabel(hovered.french, hovered.side))
               )
           ),
-        h.div.class('body-side').children(
-          Controls(h, model.layers, model.side),
-          PanelView(catalog, history),
-          PinList(h, history.pins),
+          h.section
+            .class('body-stage')
+            .attr('aria-label', 'Modèle 3D')
+            .children(
+              BodyScene(h, {
+                props: {
+                  catalog,
+                  layers: model.layers,
+                  side: model.side,
+                  selected: Panel.match(model.panel, {
+                    Report: ({ id }) => id,
+                    Area: () => area?.structure ?? null,
+                    Pin: () => area?.structure ?? null,
+                    None: () => null,
+                  }),
+                  pins: read.pins,
+                  heat: Rec.fromEntries(heatOf(read.structures)),
+                  ...(focus === null ? {} : { focus }),
+                },
+                onEmit: {
+                  Hovered: ({ id }) => BodyPageMessage.HoveredStructure({ id }),
+                  Picked: ({ id, point }) => BodyPageMessage.PickedStructure({ id, point }),
+                  ClickedPin: ({ time }) => BodyPageMessage.ClickedPin({ time }),
+                },
+                // The scene fails alone (no WebGL): the list and the search still do everything
+                fallback: () =>
+                  h.p
+                    .class('note body-stage-note')
+                    .children(
+                      'Le corps en 3D ne s’affiche pas sur ce navigateur. Cherche la zone dans la liste.'
+                    ),
+              })
+            )
+        ),
+        h.div.class('pane body-side').children(
+          PanelView(catalog, read),
+          Pains(h, read, days, area),
           StructureList(h, {
             props: { catalog, layers: model.layers, side: model.side },
             onEmit: { Picked: ({ id }) => BodyPageMessage.PickedStructure({ id, point: null }) },
-          })
+          }),
+          Controls(h, model.layers, model.side)
         )
       )
     }
@@ -350,38 +406,33 @@ export const BodyPageNoDeps = BodyPageDef.make({
         return h.p.class('error').children(`Le modèle ne se charge pas : ${catalog.message}`)
       }
       // A reload that failed keeps the pains read before it
-      return Option.match(AsyncResult.value(h.queries.history), {
-        onSome: (history) => Atlas(catalog.catalog, history),
-        onNone: () =>
-          AsyncResult.isFailure(h.queries.history)
-            ? h.p.attr('role', 'alert').children('Les douleurs ne se chargent pas.')
-            : h.p.class('muted').children('Chargement…'),
-      })
+      if (history !== null) {
+        return Atlas(catalog.catalog, history)
+      }
+      return AsyncResult.isFailure(h.queries.history)
+        ? h.p.attr('role', 'alert').children('Les douleurs ne se chargent pas.')
+        : h.p.class('muted').children('Chargement…')
     }
 
     return h.main.class('body-page').children(
-      h.div.class('heading').children(
+      h.header.class('page-head').children(
         h.div(
-          h.h1('Carte du corps'),
-          h.p
-            .class('sub')
-            .children('Montre où ça fait mal : la douleur va au journal, où Claude la retrouve')
-        ),
-        h.nav
-          .class('periods')
-          .attr('aria-label', 'Période')
-          .children(
-            Arr.map(BODY_PERIODS, (period) =>
-              h.a
-                .key(String(period))
-                .attr('href', AppRoute.Body.href({ search: { days: period } }))
-                .attr('aria-current', period === days ? 'page' : undefined)
-                .class(period === days && 'on')
-                .children(PERIOD_LABEL[period])
+          h.h1('Corps'),
+          history !== null &&
+            h.p.class('lead').children(
+              bodyLead(
+                Arr.map(history.structures, (trend) => ({
+                  ...trend,
+                  french: trend.names?.french ?? null,
+                })),
+                days,
+                history.to
+              )
             )
-          )
+        )
       ),
       Model(),
+      Method(h),
       Credits(h)
     )
   },

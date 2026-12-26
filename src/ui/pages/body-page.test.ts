@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Deferred, Effect, Layer, String as Str } from 'effect'
+import { Array as Arr, Deferred, Effect, Layer, Option, String as Str, pipe } from 'effect'
 import { Component } from 'effect/ui'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -8,7 +8,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import type { Catalog, Structure } from '../../anatomy/catalog.ts'
 import { Refused } from '../../api/rpcs.ts'
-import { dayLabel } from '../../format.ts'
+import { dayLabel, longDay } from '../../format.ts'
 import { bodyHistory } from '../../journal/history.ts'
 import type { BodyNote } from '../../journal/history.ts'
 import type { JournalNote } from '../../journal/note.ts'
@@ -180,10 +180,25 @@ const withPage = <A, E>(
 const refused = Effect.fail(new Refused({ status: 500, message: 'The server could not answer.' }))
 
 const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
-const save = button('Enregistrer')
-const hint = Locator.text('Survole le modèle', { exact: false })
+const save = button('Noter')
 const readout = Locator.className('body-readout')
 const form = Locator.className('body-form')
+const area = Locator.className('body-area')
+const rows = Locator.inside(Locator.className('body-rows'), Locator.tag('button'))
+// The n-th area of the list, from 0
+const row = (index: number) =>
+  Locator.make(`area ${index}`, (root) =>
+    pipe(Locator.all(root, rows), Arr.get(index), Option.toArray)
+  )
+// What a fold holds is out of the accessibility tree until it is opened: found by its tag and words
+// A zone of the list, by its words
+const zone = (words: string) => Locator.and(Locator.tag('button'), Locator.text(words))
+// A box or a choice, by its label's words
+const labelled = (words: string) =>
+  Locator.inside(Locator.and(Locator.tag('label'), Locator.text(words)), Locator.tag('input'))
+const note = Locator.tag('textarea')
+const lead = Locator.className('lead')
+const level = (name: string) => HtmlLocator.role('radio', { name })
 const within = Locator.inside
 
 describe('BodyPage', () => {
@@ -191,9 +206,9 @@ describe('BodyPage', () => {
     withPage({ catalog: Effect.never }, (play) =>
       Effect.gen(function* () {
         assert.strictEqual(play.root.head().title, 'Corps')
-        yield* play.expect(HtmlLocator.role('heading', { name: 'Carte du corps' })).toExist()
+        yield* play.expect(HtmlLocator.role('heading', { name: 'Corps' })).toExist()
         yield* play.expect(Locator.text('Chargement du modèle…')).toExist()
-        yield* play.expect(Locator.className('body-layout')).toBeAbsent()
+        yield* play.expect(Locator.className('body-atlas')).toBeAbsent()
         // The model's licences are owed on every state of the page
         yield* play.expect(Locator.text('Z-Anatomy', { exact: false })).toExist()
       })
@@ -247,38 +262,37 @@ describe('BodyPage', () => {
           .expect(HtmlLocator.role('link', { name: '90 jours' }))
           .toHaveAttributes({ href: '/body?days=90', 'aria-current': false, class: false })
         yield* play.expect(Locator.text('Aucune douleur notée sur cette période.')).toExist()
+        yield* play.expect(lead).toHaveText('Rien ne t’a fait mal ces 7 derniers jours.')
       })
     )
   )
 
-  test.effect('lists the period’s pains, the latest first, and opens one', () =>
+  test.effect('says the worst area now, lists the areas the worst first, and opens one', () =>
     withPage({ notes: [STIFF, PULLING] }, (play) =>
       Effect.gen(function* () {
-        const pains = Locator.inside(
-          Locator.and(
-            Locator.className('body-list'),
-            Locator.not(Locator.className('body-structures'))
-          ),
-          Locator.tag('button')
-        )
-        yield* play.expect(pains).toHaveCount(2)
-        const latest = button(
-          `6/10 vaste latéral (quadriceps), côté droit · ${dayLabel('2026-12-08')}`
-        )
-        yield* play.expect(latest).toExist()
         yield* play
-          .expect(button(`3/10 tendon rotulien, côté droit · ${dayLabel('2026-12-02')}`))
-          .toExist()
-        yield* play.expect(hint).toExist()
+          .expect(lead)
+          .toHaveText(
+            `Ton vaste latéral droit (quadriceps) est à 6 sur 10 depuis ta note de ${longDay('2026-12-08')}. Une autre zone est notée, plus légère.`
+          )
+        yield* play.expect(rows).toHaveCount(2)
+        yield* play
+          .expect(row(0))
+          .toHaveText(/^6\/10Vaste latéral \(quadriceps\), côté droitModérée · une note/u)
+        yield* play.expect(row(0)).toHaveText(/Pas de course$/u)
+        yield* play.expect(row(1)).toHaveText(/^3\/10Tendon rotulien, côté droit/u)
+        yield* play.expect(row(1)).toHaveText(/Course en facile$/u)
 
-        yield* play.click(latest)
-        yield* play.expect(hint).toBeAbsent()
+        yield* play.click(row(0))
+        yield* play.expect(row(0)).toHaveAttribute('aria-expanded', 'true')
         yield* play
-          .expect(within(form, HtmlLocator.role('heading')))
-          .toHaveText('vaste latéral (quadriceps), côté droit')
-        yield* play.expect(form).toHaveText(/6\/10 tiraillement, en descente, dans les escaliers/u)
+          .expect(within(area, HtmlLocator.role('heading')))
+          .toHaveText('Vaste latéral (quadriceps), côté droit')
+        yield* play.expect(area).toHaveText(/Pas de course tant qu’elle est à 5 ou plus\./u)
+        yield* play.expect(area).toHaveText(/pas un diagnostic\./u)
+        yield* play.expect(area).toHaveText(/Tiraillement, en descente, dans les escaliers/u)
         yield* play
-          .expect(form)
+          .expect(area)
           .toHaveText(
             new RegExp(
               Str.replaceAll(
@@ -289,14 +303,63 @@ describe('BodyPage', () => {
               'u'
             )
           )
-        yield* play.expect(form).toHaveText(/Ça tire en descente\./u)
+        yield* play.expect(area).toHaveText(/Ça tire en descente\./u)
         yield* play
-          .expect(within(form, Locator.className('status')))
+          .expect(within(area, Locator.className('body-level')))
           .toHaveStyle({ color: 'var(--warning-ink)' })
+        // The model highlights the area and turns to where it was touched
+        yield* play.expectMount(
+          AttachBodyScene({
+            catalog: CATALOG,
+            layers: ['surface', 'muscle', 'tendon', 'ligament', 'bone'],
+            side: 'both',
+            selected: 'vastus_lateralis_r',
+            pins: bodyHistory({ from: '2026-11-11', to: TODAY }, [STIFF, PULLING], CATALOG).pins,
+            heat: { patellar_ligament_r: 3, vastus_lateralis_r: 6 },
+            focus: [0.09, 0.62, 0.04],
+          })
+        )
 
         yield* play.click(button('Fermer'))
-        yield* play.expect(form).toBeAbsent()
-        yield* play.expect(hint).toExist()
+        yield* play.expect(area).toBeAbsent()
+      })
+    )
+  )
+
+  test.effect('notes an area again from where it was touched', () =>
+    withPage({ notes: [PULLING] }, (play, server) =>
+      Effect.gen(function* () {
+        yield* play.click(row(0))
+        yield* play.click(button('Noter à nouveau'))
+        yield* play
+          .expect(within(form, HtmlLocator.role('heading')))
+          .toHaveText('Vaste latéral (quadriceps), côté droit')
+        yield* play.click(level('2 sur 10, légère'))
+        yield* play.expect(Locator.className('body-scale-said')).toHaveText('2 sur 10, légère')
+        yield* play.click(save)
+        assert.deepStrictEqual(server.logged[0]?.body, {
+          structure: 'vastus_lateralis_r',
+          side: 'right',
+          pain: 2,
+          kind: 'sourde',
+          when: [],
+          point: [0.09, 0.62, 0.04],
+        })
+        yield* play
+          .expect(area)
+          .toHaveText(/^Vaste latéral \(quadriceps\), côté droitEn baisse, 6 puis 2, 2 notes/u)
+      })
+    )
+  )
+
+  test.effect('asks for a level before writing a pain', () =>
+    withPage({}, (play, server) =>
+      Effect.gen(function* () {
+        yield* play.click(zone('rotule, côté droit · Kneecap'))
+        yield* play.expect(Locator.className('body-scale-said')).toHaveText('Touche un chiffre.')
+        yield* play.click(save)
+        yield* play.expect(HtmlLocator.role('alert')).toHaveText('Choisis un chiffre, de 0 à 10.')
+        assert.deepStrictEqual(server.logged, [])
       })
     )
   )
@@ -308,26 +371,25 @@ describe('BodyPage', () => {
           Locator.className('body-structures'),
           Locator.tag('button')
         )
-        yield* play.expect(Locator.text('5 structures visibles')).toExist()
+        yield* play.expect(Locator.text('Toutes les zones (5)')).toExist()
         yield* play.expect(structures).toHaveCount(5)
-        yield* play.expect(button('rotule, côté droit · Kneecap')).toExist()
-
-        yield* play.click(HtmlLocator.role('checkbox', { name: 'Os' }))
-        yield* play.expect(HtmlLocator.role('checkbox', { name: 'Os' })).toBeChecked(false)
-        yield* play.expect(Locator.text('4 structures visibles')).toExist()
-        yield* play.expect(button('rotule, côté droit · Kneecap')).toBeAbsent()
-        yield* play.click(HtmlLocator.role('checkbox', { name: 'Os' }))
+        yield* play.expect(zone('rotule, côté droit · Kneecap')).toExist()
+        yield* play.click(labelled('Os'))
+        yield* play.expect(labelled('Os')).toBeChecked(false)
+        yield* play.expect(Locator.text('Toutes les zones (4)')).toExist()
+        yield* play.expect(zone('rotule, côté droit · Kneecap')).toBeAbsent()
+        yield* play.click(labelled('Os'))
 
         // The midline shows on either side
-        yield* play.click(HtmlLocator.role('radio', { name: 'Gauche' }))
-        yield* play.expect(Locator.text('2 structures visibles')).toExist()
-        yield* play.click(HtmlLocator.role('radio', { name: 'Les deux' }))
+        yield* play.click(labelled('Gauche'))
+        yield* play.expect(Locator.text('Toutes les zones (2)')).toExist()
+        yield* play.click(labelled('Les deux'))
 
         // By the other French name, without its accents
         yield* play.type(HtmlLocator.role('searchbox'), 'vaste externe')
-        yield* play.expect(Locator.text('2 structures visibles')).toExist()
+        yield* play.expect(Locator.text('2 zones trouvées')).toExist()
         yield* play.type(HtmlLocator.role('searchbox'), 'kneecap')
-        yield* play.expect(Locator.text('1 structure visible')).toExist()
+        yield* play.expect(Locator.text('1 zone trouvée')).toExist()
         yield* play.expect(structures).toHaveCount(1)
       })
     )
@@ -350,21 +412,22 @@ describe('BodyPage', () => {
         yield* play.mounted(AttachBodyScene, BodySceneMessage.LoadedScene())
         yield* play.expect(Locator.text('Chargement de la vue 3D…')).toBeAbsent()
 
-        yield* play.expect(readout).toHaveText('Cible —')
+        const idle = 'Clique sur le corps là où ça fait mal.Touche le corps là où ça fait mal.'
+        yield* play.expect(readout).toHaveText(idle)
         yield* play.mounted(
           AttachBodyScene,
           BodySceneMessage.HoveredStructure({ id: 'patella_r', point: [0.08, 0.5, 0.05] })
         )
-        yield* play.expect(readout).toHaveText('Cible rotule, côté droit')
+        yield* play.expect(readout).toHaveText('Rotule, côté droit')
         yield* play.mounted(
           AttachBodyScene,
           BodySceneMessage.HoveredStructure({ id: null, point: null })
         )
-        yield* play.expect(readout).toHaveText('Cible —')
+        yield* play.expect(readout).toHaveText(idle)
 
         // A peeled layer and a side reach the scene as they are
-        yield* play.click(HtmlLocator.role('checkbox', { name: 'Fascias et bourses' }))
-        yield* play.click(HtmlLocator.role('radio', { name: 'Droit' }))
+        yield* play.click(labelled('Fascias et bourses'))
+        yield* play.click(labelled('Droit'))
         yield* play.expectMount(
           AttachBodyScene({
             ...scene,
@@ -373,11 +436,11 @@ describe('BodyPage', () => {
           })
         )
 
-        // A pin clicked on the model opens its pain
+        // A pin clicked on the model opens its area
         yield* play.mounted(AttachBodyScene, BodySceneMessage.ClickedPin({ time: PULLING.time }))
         yield* play
-          .expect(within(form, HtmlLocator.role('heading')))
-          .toHaveText('vaste latéral (quadriceps), côté droit')
+          .expect(within(area, HtmlLocator.role('heading')))
+          .toHaveText('Vaste latéral (quadriceps), côté droit')
       })
     )
   )
@@ -391,17 +454,17 @@ describe('BodyPage', () => {
         )
         yield* play
           .expect(within(form, HtmlLocator.role('heading')))
-          .toHaveText('rotule, côté droit')
+          .toHaveText('Rotule, côté droit')
         yield* play.expect(within(form, Locator.className('note'))).toHaveText('Kneecap · Patella')
         // A structure with a side has no side to choose
         yield* play.expect(HtmlLocator.role('combobox')).toBeAbsent()
         yield* play.expect(Locator.attr('type', 'date')).toHaveAttribute('max', TODAY)
 
-        yield* play.type(HtmlLocator.role('slider'), '7')
-        yield* play.expect(Locator.text('Intensité : 7/10', { exact: false })).toExist()
-        yield* play.click(HtmlLocator.role('radio', { name: 'vive' }))
-        yield* play.click(HtmlLocator.role('checkbox', { name: 'dans les escaliers' }))
-        yield* play.click(HtmlLocator.role('checkbox', { name: 'en descente' }))
+        yield* play.click(level('7 sur 10, forte'))
+        yield* play.expect(Locator.className('body-scale-said')).toHaveText('7 sur 10, forte')
+        yield* play.click(labelled('vive'))
+        yield* play.click(labelled('dans les escaliers'))
+        yield* play.click(labelled('en descente'))
         yield* play.type(Locator.attr('type', 'date'), '2026-12-09')
         yield* play.click(save)
 
@@ -420,11 +483,15 @@ describe('BodyPage', () => {
             },
           },
         ])
-        // The history read again, and the new pain open: its form gone, its note in its place
+        // The history read again, and the new pain's area open: its form gone, its note in it
         assert.deepStrictEqual(server.asked, [30, 30])
         yield* play.expect(save).toBeAbsent()
-        yield* play.expect(form).toHaveText(/7\/10 vive, en descente, dans les escaliers/u)
-        yield* play.expect(button(`7/10 rotule, côté droit · ${dayLabel(TODAY)}`)).toExist()
+        yield* play
+          .expect(within(area, HtmlLocator.role('heading')))
+          .toHaveText('Rotule, côté droit')
+        yield* play.expect(area).toHaveText(/Vive, en descente, dans les escaliers/u)
+        yield* play.expect(rows).toHaveCount(2)
+        yield* play.expect(row(0)).toHaveText(/^7\/10Rotule, côté droit/u)
       })
     )
   )
@@ -432,7 +499,7 @@ describe('BodyPage', () => {
   test.effect('writes a pain named from the list, without a point, in the user’s words', () =>
     withPage({}, (play, server) =>
       Effect.gen(function* () {
-        yield* play.click(button('ligne blanche · Linea alba'))
+        yield* play.click(zone('ligne blanche · Linea alba'))
         yield* play
           .expect(within(form, Locator.className('note')))
           .toHaveText('Linea alba · Linea alba · sans point sur le modèle')
@@ -452,8 +519,9 @@ describe('BodyPage', () => {
         yield* play.change(HtmlLocator.role('combobox', { name: 'Côté' }), 'left')
         yield* play
           .expect(within(form, HtmlLocator.role('heading')))
-          .toHaveText('ligne blanche, côté gauche')
-        yield* play.type(HtmlLocator.role('textbox', { name: 'Note' }), '  Gêne après les abdos.  ')
+          .toHaveText('Ligne blanche, côté gauche')
+        yield* play.click(level('5 sur 10, modérée'))
+        yield* play.type(note, '  Gêne après les abdos.  ')
         yield* play.click(save)
 
         assert.deepStrictEqual(server.logged, [
@@ -462,7 +530,7 @@ describe('BodyPage', () => {
             body: { structure: 'linea_alba', side: 'left', pain: 5, kind: 'sourde', when: [] },
           },
         ])
-        yield* play.expect(form).toHaveText(/Gêne après les abdos\./u)
+        yield* play.expect(area).toHaveText(/Gêne après les abdos\./u)
       })
     )
   )
@@ -470,15 +538,13 @@ describe('BodyPage', () => {
   test.effect('starts a new form when another structure is picked', () =>
     withPage({}, (play) =>
       Effect.gen(function* () {
-        yield* play.click(button('rotule, côté droit · Kneecap'))
-        yield* play.type(HtmlLocator.role('textbox', { name: 'Note' }), 'Un brouillon')
-        yield* play.click(
-          button('tendon rotulien, côté droit · Patellar tendon (patellar ligament)')
-        )
+        yield* play.click(zone('rotule, côté droit · Kneecap'))
+        yield* play.type(note, 'Un brouillon')
+        yield* play.click(zone('tendon rotulien, côté droit · Patellar tendon (patellar ligament)'))
         yield* play
           .expect(within(form, HtmlLocator.role('heading')))
-          .toHaveText('tendon rotulien, côté droit')
-        yield* play.expect(HtmlLocator.role('textbox', { name: 'Note' })).toHaveValue('')
+          .toHaveText('Tendon rotulien, côté droit')
+        yield* play.expect(note).toHaveValue('')
         yield* play.click(button('Fermer'))
         yield* play.expect(form).toBeAbsent()
       })
@@ -488,7 +554,8 @@ describe('BodyPage', () => {
   test.effect('keeps a date the server would refuse from the write', () =>
     withPage({}, (play, server) =>
       Effect.gen(function* () {
-        yield* play.click(button('rotule, côté droit · Kneecap'))
+        yield* play.click(zone('rotule, côté droit · Kneecap'))
+        yield* play.click(level('3 sur 10, légère'))
         yield* play.type(Locator.attr('type', 'date'), 'hier')
         yield* play.click(save)
         yield* play.expect(HtmlLocator.role('alert')).toHaveText("La date s'écrit AAAA-MM-JJ.")
@@ -503,7 +570,8 @@ describe('BodyPage', () => {
       { catalog: Effect.succeed({ Patella_R: KNEECAP }) },
       (play, server) =>
         Effect.gen(function* () {
-          yield* play.click(button('rotule, côté droit · Kneecap'))
+          yield* play.click(zone('rotule, côté droit · Kneecap'))
+          yield* play.click(level('3 sur 10, légère'))
           yield* play.click(save)
           yield* play
             .expect(HtmlLocator.role('alert'))
@@ -520,7 +588,8 @@ describe('BodyPage', () => {
       },
       (play, server) =>
         Effect.gen(function* () {
-          yield* play.click(button('rotule, côté droit · Kneecap'))
+          yield* play.click(zone('rotule, côté droit · Kneecap'))
+          yield* play.click(level('3 sur 10, légère'))
           yield* play.click(save)
           yield* play.expect(HtmlLocator.role('alert')).toHaveText('Unknown structure "patella_r".')
           yield* play.expect(save).toBeDisabled(false)
@@ -532,7 +601,8 @@ describe('BodyPage', () => {
   test.effect('says a pain is saved even when the page could not read it back', () =>
     withPage({ history: (read) => (read === 0 ? undefined : refused) }, (play, server) =>
       Effect.gen(function* () {
-        yield* play.click(button('rotule, côté droit · Kneecap'))
+        yield* play.click(zone('rotule, côté droit · Kneecap'))
+        yield* play.click(level('3 sur 10, légère'))
         yield* play.click(save)
         assert.strictEqual(server.logged.length, 1)
         yield* play
@@ -541,7 +611,7 @@ describe('BodyPage', () => {
             "Enregistré, mais la page ne s'est pas rechargée : The server could not answer."
           )
         // The pains read before stay on the page
-        yield* play.expect(Locator.className('body-layout')).toExist()
+        yield* play.expect(Locator.className('body-atlas')).toExist()
       })
     )
   )
@@ -554,13 +624,13 @@ describe('BodyPage', () => {
       const result = yield* ssr(pageOf(Deferred.await(read)), {
         route: AppRoute.Body({ search: { days: 30 } }),
       })
-      assert.include(result.html, 'Carte du corps')
+      assert.include(result.html, '>Corps</h1>')
       assert.include(result.html, 'Chargement du modèle…')
-      assert.notInclude(result.html, 'body-layout')
+      assert.notInclude(result.html, 'body-atlas')
       assert.include(result.adopted, '/BodyPage')
       yield* Deferred.succeed(read, CATALOG)
       yield* TestHost.settle
-      assert.include(result.container.textContent, '5 structures visibles')
+      assert.include(result.container.textContent, 'Toutes les zones (5)')
     }).pipe(
       over(
         apiOf({

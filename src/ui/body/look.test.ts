@@ -5,6 +5,7 @@ import type { Catalog, ScenePalette } from '../../anatomy/catalog.ts'
 
 import {
   clickOf,
+  facing,
   hoverOf,
   lookKey,
   lookOf,
@@ -17,6 +18,8 @@ import {
   TARGET_ACROSS,
   targetRadius,
   TOUCH_REACH,
+  TURN_MS,
+  turnAngle,
 } from './look.ts'
 import type { Hit, PinOnScreen } from './look.ts'
 
@@ -262,5 +265,23 @@ describe('a pointer on the model', () => {
     expect(screenOf({ x: 0, y: 0 }, size)).toStrictEqual([200, 100])
     expect(screenOf({ x: -1, y: 1 }, size)).toStrictEqual([0, 0])
     expect(screenOf({ x: 1, y: -1 }, size)).toStrictEqual([400, 200])
+  })
+})
+
+describe('the turn to a pain opened from the list', () => {
+  test('faces a point from its side of the model, none on the vertical axis', () => {
+    expect(facing([0, 1, 0.1])).toBe(0)
+    expect(facing([0.1, 1, 0])).toBeCloseTo(Math.PI / 2)
+    expect(facing([-0.1, 1, 0])).toBeCloseTo(-Math.PI / 2)
+    expect(Math.abs(facing([0, 0.2, -0.1]) ?? 0)).toBeCloseTo(Math.PI)
+    expect(facing([0.005, 1, 0.005])).toBeNull()
+  })
+
+  test('goes the short way round, slow at both ends, and stops once there', () => {
+    expect(turnAngle(0, Math.PI / 2, 0)).toBe(0)
+    expect(turnAngle(0, Math.PI / 2, TURN_MS / 2)).toBeCloseTo(Math.PI / 4)
+    expect(turnAngle(0, Math.PI / 2, TURN_MS)).toBeNull()
+    // From just left of the back to just right of it: through the back, not the front
+    expect(turnAngle(3, -3, TURN_MS / 2)).toBeCloseTo(Math.PI)
   })
 })
