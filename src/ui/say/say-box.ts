@@ -730,18 +730,23 @@ const SayBoxNoDeps = Html.component({
   }),
   update: ($, message) => {
     const model = $.model
-    // All kept: the box closes and says so, with « Annuler » for a while
-    const finish = (receipts: ReadonlyArray<Kept>) =>
+    // What was kept, said by « C’est noté. » with « Annuler » for a while
+    const noted = (receipts: ReadonlyArray<Kept>, fields: Partial<Model>) =>
       $.evolve({
+        ...fields,
+        toast: { id: model.next, receipts, error: null },
+        next: model.next + 1,
+      }).run(HideToast.make({ toast: model.next }))
+    // All kept: the box closes and says so
+    const finish = (receipts: ReadonlyArray<Kept>) =>
+      noted(receipts, {
         open: false,
         text: '',
         photo: null,
         state: WRITING,
         pending: false,
         error: null,
-        toast: { id: model.next, receipts, error: null },
-        next: model.next + 1,
-      }).run(HideToast.make({ toast: model.next }))
+      })
     const ask = () => {
       const empty = Str.trim(model.text) === '' && model.photo === null
       return empty || model.pending
@@ -859,8 +864,13 @@ const SayBoxNoDeps = Html.component({
           ),
         }),
       KeptDrafts: ({ kept, failed }) => {
+        // Kept after the drafts were left: said beside what the toast already holds of them
         if (model.state._tag !== 'Sorted') {
-          return $.evolve({ pending: false })
+          return Arr.isReadonlyArrayNonEmpty(kept)
+            ? noted([...(model.toast?.receipts ?? []), ...Arr.map(kept, (one) => one.receipt)], {
+                pending: false,
+              })
+            : $.evolve({ pending: false })
         }
         const keys = new Set(Arr.map(kept, (one) => one.key))
         const reasons = new Map(Arr.map(failed, (one) => [one.key, one.reason] as const))
@@ -885,7 +895,11 @@ const SayBoxNoDeps = Html.component({
         }),
       ExpiredToast: ({ toast }) =>
         model.toast?.id === toast && model.toast.error === null ? $.evolve({ toast: null }) : model,
-      ClickedNewSay: () => $.evolve({ state: WRITING, text: '', photo: null, error: null }),
+      // What was kept of the drafts left keeps its « Annuler »
+      ClickedNewSay: () =>
+        model.state._tag === 'Sorted' && Arr.isReadonlyArrayNonEmpty(model.state.kept)
+          ? noted(model.state.kept, { state: WRITING, text: '', photo: null, error: null })
+          : $.evolve({ state: WRITING, text: '', photo: null, error: null }),
     })
   },
   subscriptions: () => [

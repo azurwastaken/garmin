@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer } from 'effect'
+import { Array as Arr, Duration, Effect, Layer } from 'effect'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay, TestMediaQueries } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -67,6 +67,8 @@ const serverOf = (options: {
   // The period of its key a status kept rewrites
   readonly replaced?: StatusPeriod
   readonly deleteFood?: () => Effect.Effect<never, Refused>
+  // How long the memory takes to keep a thing
+  readonly remembering?: Duration.Input
   readonly deleteCaffeine?: () => Effect.Effect<CaffeineIntake, Refused>
 }) => {
   const calls: Array<readonly [string, unknown]> = []
@@ -86,7 +88,10 @@ const serverOf = (options: {
       log('LogFood', payload, { day: '2026-12-23', foods: [{ id: T1, name: 'Œuf' }] } as never),
     LogCaffeine: (payload) => log('LogCaffeine', payload, { time: T2, kind: payload.kind, mg: 95 }),
     Remember: (payload) =>
-      log('Remember', payload, [{ id: T1, text: payload.text, due: null, done: null }]),
+      Effect.delay(
+        log('Remember', payload, [{ id: T1, text: payload.text, due: null, done: null }]),
+        options.remembering ?? 0
+      ),
     DeleteFood: (payload) =>
       Effect.andThen(
         log('DeleteFood', payload, null),
@@ -365,6 +370,39 @@ describe('SayBox', () => {
       }).pipe(over(server.layer))
     }
   )
+
+  test.effect('keeps « Annuler » for what was kept when the drafts are left', () => {
+    const server = serverOf({})
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(row('À retenir', 'Garder'))
+      yield* play.expect(toast).toBeAbsent()
+      yield* play.click(button('Dire autre chose'))
+      yield* play.expect(toast).toHaveText('C’est noté.Annuler')
+      yield* play.click(button('Annuler'))
+      expect(server.calls.at(-1)).toStrictEqual(['ForgetThings', { ids: [T1] }])
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('keeps « Annuler » for what is kept after the drafts were left', () => {
+    const server = serverOf({ remembering: '1 second' })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(row('À retenir', 'Garder'))
+      yield* play.click(button('Dire autre chose'))
+      yield* play.expect(toast).toBeAbsent()
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(toast).toHaveText('C’est noté.Annuler')
+      yield* play.click(button('Annuler'))
+      expect(server.calls.at(-1)).toStrictEqual(['ForgetThings', { ids: [T1] }])
+    }).pipe(over(server.layer))
+  })
 
   test('Back brings neither the open box nor « Annuler » back', () => {
     const model = {
