@@ -1,261 +1,900 @@
-/* --- The Renfo page: the body map's stage, shorter; what to regress, in the warning's ink --- */
-.renfo-stage {
-  /* Not sticky as on /body: nothing to click beside it */
-  position: relative;
-  top: 0;
-  height: min(64vh, 600px);
-  min-height: 380px;
-}
+/* --- The Renfo page: the next session first, its start at the thumb; the week as fourteen days;
+   each movement's progress on one line; the pains, the home sessions and the body beside from
+   1024px; the programme, the history and the method folded at the end --- */
 .renfo-warn {
   color: var(--warning-ink);
 }
 p.renfo-warn {
-  font-size: 13px;
-  margin: 4px 0 0;
+  margin-top: 8px;
+  font-size: 14px;
 }
-.renfo-slots,
-.renfo-flags {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0 0;
+.renfo-main {
+  display: grid;
+  gap: 48px;
+  align-content: start;
 }
-.renfo-slots li,
-.renfo-flags li {
-  padding: 9px 0;
-  border-top: 1px solid var(--grid);
+.renfo-main > section {
+  margin-top: 0;
 }
-.renfo-legend {
-  font-size: 12px;
+
+/* The next session: when, its name in the voice, how long, then its start and its exercises */
+.renfo-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--place-ink);
+  font-size: 15px;
+  font-weight: 620;
+}
+.card.renfo-next > h2 {
+  margin-top: 8px;
+  font: var(--voice-weight) 32px/1.1 var(--voice);
+  letter-spacing: var(--voice-spacing);
+}
+.renfo-meta {
+  margin-top: 8px;
   color: var(--ink-2);
+  font-size: 15px;
 }
-/* A key and its label, never apart */
-.renfo-legend > span {
-  display: inline-block;
+.renfo-starts {
+  gap: 8px;
+  margin-top: 16px;
 }
-.renfo-swatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  margin: 0 4px 0 8px;
-  vertical-align: -1px;
+/* Where, then the start: one row while there is room */
+.renfo-go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
 }
-.renfo-swatch.primary {
-  background: var(--series-2);
+.renfo-go .cta {
+  flex: 1 1 160px;
 }
-.renfo-swatch.secondary {
-  background: var(--series-3);
+.renfo-moves {
+  max-width: none;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
 }
-.renfo-swatch.pain-low {
-  background: var(--good);
+.renfo-moves > li,
+.renfo-fold .lines > li,
+.renfo-pane-lines > li {
+  align-items: start;
 }
-.renfo-swatch.pain-mid {
-  background: var(--warning-ink);
+.renfo-load {
+  font: 700 18px/1.2 var(--figure);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
 }
-.renfo-swatch.pain-high {
-  background: var(--critical);
-}
-.renfo-session {
-  margin-top: 14px;
-}
-.renfo-progress {
-  margin-top: 14px;
-}
-.renfo-empty .hero {
-  margin: 0;
+.renfo-load small {
+  display: block;
   color: var(--muted);
+  font: 400 12px/1.3 var(--sans);
 }
-.renfo-home .cta {
+/* What the pain rule changes, beside the exercise it changes */
+.renfo-soft {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--warning-ink);
+  font-size: 13px;
+}
+.renfo-soft .icon {
+  flex: none;
+  margin-top: 1px;
+}
+.renfo-next .place {
   margin-top: 12px;
 }
-.renfo-home-list,
-.renfo-log {
-  list-style: none;
-  padding: 0;
+
+/* The week: the count, then fourteen days on two rows */
+.renfo-week-body {
+  display: grid;
+  gap: 24px;
+  margin-top: 16px;
+}
+.renfo-count .hero small {
+  font-size: 22px;
+}
+.renfo-count .note {
+  margin-top: 4px;
+}
+.renfo-strips {
+  display: grid;
+  gap: 16px;
+}
+.renfo-strip h3 {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 580;
+}
+.renfo-strip ol {
+  display: grid;
+  max-width: 360px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
   margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.renfo-strip li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.renfo-letter {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 580;
+}
+.is-today .renfo-letter {
+  color: var(--ink);
+  font-weight: 720;
+}
+.renfo-dot {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--muted);
+  font: 700 15px/1 var(--figure);
+}
+.is-today .renfo-dot {
+  box-shadow:
+    0 0 0 2px var(--page),
+    0 0 0 4px var(--ink);
+}
+.is-done .renfo-dot {
+  background: var(--place);
+  color: var(--place-on);
+}
+.is-watch .renfo-dot {
+  background: var(--surface);
+  color: var(--place-ink);
+  box-shadow: inset 0 0 0 2px var(--place);
+}
+.is-proposed .renfo-dot {
+  background: var(--surface);
+  color: var(--place-ink);
+  outline: 2px dashed var(--place);
+  outline-offset: -2px;
+}
+.is-today.is-watch .renfo-dot {
+  box-shadow:
+    inset 0 0 0 2px var(--place),
+    0 0 0 2px var(--page),
+    0 0 0 4px var(--ink);
+}
+/* The keys of a drawing, each with its word */
+.renfo-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 12px;
+  color: var(--ink-2);
   font-size: 13px;
 }
-.renfo-home-list li {
-  padding: 6px 0;
-  border-top: 1px solid var(--grid);
+.renfo-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
-.renfo-log > li {
-  padding: 10px 0;
-  border-top: 1px solid var(--grid);
+.renfo-key i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
 }
-.renfo-log ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
+.renfo-key i.is-done {
+  background: var(--place);
+}
+.renfo-key i.is-watch {
+  box-shadow: inset 0 0 0 2px var(--place);
+}
+.renfo-key i.is-proposed {
+  outline: 2px dashed var(--place);
+  outline-offset: -2px;
+}
+/* The 3D scene reads the page's root, not the place: the root's second and third series */
+.renfo-key i.is-primary {
+  background: var(--sport);
+}
+.renfo-key i.is-secondary {
+  background: var(--ahead);
+}
+.renfo-key i.is-pain-low {
+  background: var(--good);
+}
+.renfo-key i.is-pain-mid {
+  background: var(--warning-ink);
+}
+.renfo-key i.is-pain-high {
+  background: var(--critical);
+}
+.renfo-reasons {
+  margin-top: 16px;
+}
+.renfo-reasons[open] > summary {
+  margin-bottom: 8px;
+}
+.renfo-reasons .lines {
+  max-width: none;
+}
+@media (min-width: 600px) {
+  .renfo-week-body {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 48px;
+  }
+}
+
+/* Each movement on a line: its name, its curve, where it is now; the dated chart on a tap */
+.renfo-movements {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.renfo-movements > li {
+  border-bottom: 1px solid var(--line);
+}
+.renfo-movements li > details > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 80px 12px;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+.renfo-move-name {
+  font-size: 15px;
+  font-weight: 580;
+  overflow-wrap: anywhere;
+}
+.renfo-move-name small,
+.renfo-move-now small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.renfo-curve {
+  width: 72px;
+  height: 24px;
+  overflow: visible;
+}
+.renfo-curve polyline {
+  fill: none;
+  stroke: var(--place);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.renfo-curve circle {
+  fill: var(--place);
+}
+.renfo-move-now {
+  text-align: right;
+}
+.renfo-figure {
+  font: 700 20px/1.1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.renfo-move-now .renfo-figure small {
+  display: inline;
+  margin-left: 2px;
+}
+.renfo-move-now small.up {
+  color: var(--good);
+  font-weight: 620;
+}
+.renfo-movements details > .chart {
+  padding: 8px 0 16px;
+}
+.renfo-links {
+  gap: 8px;
+}
+.renfo-empty {
+  margin-top: 16px;
+}
+
+/* The pane: the pains, the home sessions, the body */
+.renfo-layout .pane {
+  gap: 16px;
+}
+.renfo-layout .pane .lines {
+  max-width: none;
+}
+.renfo-layout .pane .card > h3 {
+  margin-top: 24px;
+  font-size: 15px;
+}
+.renfo-score {
+  font: 700 16px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.renfo-home .lines > li {
+  flex-wrap: nowrap;
+  align-items: start;
+}
+a.renfo-play {
+  margin-top: 4px;
+  background: var(--place-tint);
+  color: var(--place-ink);
+}
+a.renfo-play:hover {
+  background: var(--place);
+  color: var(--place-on);
+}
+.renfo-home-moves {
+  margin-top: 4px;
+}
+details.renfo-home-moves > summary {
+  font-size: 14px;
+}
+.renfo-home-moves ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 14px;
+}
+.renfo-body {
+  margin-top: 16px;
+}
+.renfo-stage {
+  /* Not sticky as on /body: nothing to click beside it */
+  position: relative;
+  top: 0;
+  height: 420px;
+  min-height: 0;
+  margin-top: 16px;
+}
+.renfo-worked {
+  margin-top: 12px;
+}
+.renfo-worked dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.renfo-worked dt {
+  color: var(--ink-2);
+  font-weight: 580;
+}
+.renfo-worked dd {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+/* The folds at the end: the programme, the history, the method */
+.renfo-folds {
+  display: grid;
+  gap: 12px;
+  margin-top: 48px;
+}
+.renfo-folds details.card {
+  margin-top: 0;
+}
+.renfo-fold > summary {
+  min-height: 44px;
+  cursor: pointer;
+}
+.renfo-fold > summary h2 {
+  color: var(--ink);
+  font: 640 18px/1.2 var(--sans);
+}
+.renfo-fold > summary .muted {
+  font-size: 14px;
+  font-weight: 400;
+}
+.renfo-fold[open] > summary {
+  margin-bottom: 16px;
+}
+.renfo-fold h3 {
+  margin-top: 32px;
+}
+.renfo-fold .lines {
+  max-width: none;
+}
+.renfo-session + .renfo-session {
+  margin-top: 16px;
+}
+.renfo-session .place {
+  margin-top: 8px;
+}
+.renfo-session .renfo-starts {
+  margin-top: 12px;
+}
+.renfo-session .lines {
+  margin-top: 16px;
+}
+.renfo-advice {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  max-width: 240px;
+  text-align: right;
+}
+.renfo-advice small {
+  font-size: 13px;
+}
+.renfo-sets {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.renfo-weeks .chart {
+  margin-top: 12px;
+}
+.renfo-reasons-list {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.renfo-reasons-list li + li {
+  margin-top: 8px;
 }
 /* --- end Renfo --- */
 
-/* --- The session player: one column, the clock as the page's headline number --- */
-.seance-page .player {
+/* --- The session player: a screen to act on at arm's length. One set at a time, its figures large,
+   its one action at the thumb over the bottom edge; the rest as a ring that empties --- */
+.seance-page {
   max-width: 640px;
   margin: 0 auto;
 }
 .player h1 {
-  margin-bottom: 8px;
+  margin-top: 4px;
+}
+.player-overview .lead {
+  margin-top: 12px;
+}
+.player-overview .place {
+  margin-top: 12px;
 }
 .player-block {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin: 20px 0 6px;
+  margin: 16px 0 4px;
+  color: var(--place-ink);
+  font: 620 14px/1.3 var(--sans);
+  letter-spacing: 0;
 }
 .player-name {
-  font-size: clamp(26px, 6vw, 34px);
-  line-height: 1.15;
+  font-size: 28px;
+  line-height: 1.1;
+}
+@media (min-width: 600px) {
+  .player-name {
+    font-size: 36px;
+  }
 }
 .player-target {
-  font-size: 18px;
+  margin-top: 4px;
   color: var(--ink-2);
-  margin: 0 0 12px;
+  font-size: 18px;
 }
-.player-clock {
-  font-size: clamp(64px, 20vw, 112px);
-  font-weight: 650;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  margin: 8px 0 16px;
-}
+/* Where the run is, always there, quietly: a thin line, the exercise, the time */
 .player-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px 8px;
   flex-wrap: wrap;
-  margin-top: 8px;
+  margin: 0 -16px;
+  padding: 4px 16px 0;
+  background: var(--page);
 }
 .player-progress {
   flex: 1 0 100%;
   height: 4px;
   overflow: hidden;
-  border-radius: 2px;
-  background: var(--grid);
+  border-radius: var(--pill);
+  background: var(--wash);
 }
 .player-progress i {
   display: block;
   height: 100%;
-  background: var(--accent);
+  border-radius: inherit;
+  background: var(--place);
 }
-.player-tools {
-  display: flex;
-  gap: 16px;
-  margin-left: auto;
-  font-size: 13px;
+@media (prefers-reduced-motion: no-preference) {
+  .player-progress i {
+    transition: width 240ms ease-out;
+  }
 }
-.player-plan {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 24px;
+.player-where {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.player-where strong {
+  font-weight: 620;
+}
+.player-sound.off {
+  color: var(--muted);
+}
+/* The sound cut: its bell struck through */
+.player-sound {
+  position: relative;
+}
+.player-sound.off::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 2px;
+  border-radius: var(--pill);
+  background: currentColor;
+  translate: -50% -50%;
+  rotate: -45deg;
+}
+button.link.player-finish {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
   font-size: 14px;
 }
+.player-restart {
+  margin-top: 32px;
+  text-align: center;
+  font-size: 14px;
+}
+.player-restart button.link {
+  min-height: 44px;
+  color: var(--muted);
+}
+/* The one action, at the thumb: over the bottom edge, above the tab bar on a phone */
+.player-actions {
+  position: sticky;
+  bottom: calc(var(--bar) + 24px + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 24px 0 0;
+  padding: 8px 0;
+  background: var(--page);
+}
+@media (min-width: 600px) {
+  .player-actions {
+    bottom: 0;
+    padding-bottom: 16px;
+  }
+}
+.player-actions :is(button.primary, button.secondary) {
+  min-height: 56px;
+  font-size: 17px;
+}
+.player-actions .player-main,
+.player-actions .player-start,
+.player-summary .player-actions button.primary,
+.player-rest .player-actions button.primary {
+  flex: 1 1 auto;
+}
+.player-actions .player-back {
+  width: 56px;
+  height: 56px;
+  background: var(--wash);
+}
+/* The session before it starts: each exercise with its still, its dose and its load */
+.player-plan {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
 .player-plan li {
-  padding: 10px 0;
-  border-top: 1px solid var(--grid);
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
 }
-.player-start {
-  margin: 12px 0 24px;
-  min-width: 200px;
+.player-plan-main {
+  display: grid;
+  gap: 4px;
 }
+.player-plan-main b {
+  color: var(--ink);
+  font-weight: 620;
+}
+/* A still on the film's white stage, a quiet ground while it loads */
+.player-plan .still {
+  width: 96px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--round-2);
+  background: var(--wash);
+  line-height: 0;
+}
+.player-plan .still img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #fff;
+}
+.player-plan .still:empty {
+  visibility: hidden;
+}
+.place strong {
+  font-weight: 620;
+}
+/* A set: its two figures, each between its two buttons, then how it felt */
 .player-inputs {
   display: grid;
-  gap: 14px;
-  margin: 16px 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--grid);
-}
-.player-actions {
-  margin: 16px 0 8px;
-}
-.player-actions button.primary {
-  min-width: 160px;
-}
-.player-next {
-  margin-top: 26px;
-}
-.player-more {
+  gap: 12px;
   margin-top: 16px;
-  font-size: 13px;
 }
-.player-totals {
-  /* Three short figures in the player's narrow column: one row */
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  margin: 16px 0 24px;
-}
-/* The saved session's word, on a line of its own above the way back */
-.player > p.status {
-  display: flex;
-  margin: 0 0 14px;
-}
-.player label {
-  margin: 0 0 14px;
+/* The movement, shorter on a phone: the set's two figures and its action fit under it */
+@media (max-width: 599px) {
+  .player-work .demo :is(video, .studio-stage) {
+    max-height: 168px;
+  }
+  .player-work .demo video {
+    object-fit: contain;
+  }
 }
 .stepper {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 .stepper-label {
-  font-size: 13px;
   color: var(--ink-2);
+  font-size: 14px;
 }
 .stepper-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.stepper-row input {
-  width: 96px;
-  text-align: center;
-  font-size: 22px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  padding: 6px 8px;
+.stepper-value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
 }
-.stepper-row button.secondary {
+.stepper-row input {
+  width: 88px;
+  padding: 8px;
+  text-align: center;
+  font: 700 22px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.stepper-unit {
+  min-width: 24px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.stepper-button {
+  display: grid;
+  flex: none;
+  place-items: center;
   width: 48px;
   height: 48px;
   padding: 0;
-  font-size: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--ink);
+  cursor: pointer;
 }
-.stepper-unit {
-  color: var(--muted);
-  font-size: 13px;
-  min-width: 28px;
+.stepper-button:hover {
+  background: color-mix(in srgb, var(--wash) 90%, var(--ink));
 }
-/* How the set felt: one control, the choice filled as a map's ground is */
+@media (prefers-reduced-motion: no-preference) {
+  .stepper-button:active {
+    scale: 0.94;
+  }
+}
+/* Big, in the player: the figure read at arm's length, the buttons a thumb wide */
+.stepper.big .stepper-row {
+  gap: 12px;
+}
+.stepper.big .stepper-button {
+  width: 56px;
+  height: 56px;
+  background: var(--place-tint);
+  color: var(--place-ink);
+}
+.stepper.big .stepper-value {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 0;
+}
+.stepper.big input {
+  width: 3.5ch;
+  max-width: 160px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--round-2);
+  background: none;
+  color: var(--ink);
+  font-size: 52px;
+  line-height: 56px;
+}
+/* The field as wide as its figure, the unit right after it */
+@supports (field-sizing: content) {
+  .stepper.big input {
+    field-sizing: content;
+    width: auto;
+    min-width: 2ch;
+  }
+}
+.stepper.big input:focus-visible {
+  outline: 2px solid var(--place);
+  outline-offset: 2px;
+}
+.stepper.big .stepper-unit {
+  font-size: 16px;
+}
+/* How the set felt: one control of three, the choice filled */
 .effort {
-  display: flex;
-  gap: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--pill);
+  background: var(--wash);
 }
-.effort button.secondary {
-  flex: 1;
-  border-radius: 0;
-}
-.effort button.secondary:first-child {
-  border-radius: 8px 0 0 8px;
-}
-.effort button.secondary:last-child {
-  border-radius: 0 8px 8px 0;
-}
-.effort button.secondary + button.secondary {
-  margin-left: -1px;
-}
-.effort button[aria-pressed='true'],
-.effort button[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--accent-ink);
-  box-shadow: none;
-}
-.machine summary {
-  font-size: 13px;
+.effort button {
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--pill);
+  background: none;
   color: var(--ink-2);
+  font: 580 15px/1 var(--sans);
+  cursor: pointer;
+}
+.effort button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--lift);
+  font-weight: 680;
+}
+.player-cue {
+  margin-top: 16px;
+}
+.player-work > .note + .note {
+  margin-top: 8px;
+}
+.machine {
+  margin-top: 12px;
 }
 .machine label {
-  margin-top: 10px;
+  margin-top: 12px;
+}
+.player-more {
+  margin-top: 16px;
+}
+.player-more > summary {
+  min-height: 44px;
+}
+.player-more .note + .note {
+  margin-top: 8px;
+}
+/* A clock as a ring that empties, its seconds in the middle */
+.player-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 280px);
+  aspect-ratio: 1;
+  margin: 16px auto 0;
+}
+.player-ring svg {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+}
+.player-ring circle {
+  fill: none;
+  stroke-width: 12;
+}
+.player-ring-track {
+  stroke: var(--wash);
+}
+.player-ring-arc {
+  stroke: var(--place);
+  stroke-linecap: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .player-ring-arc {
+    transition: stroke-dashoffset 250ms linear;
+  }
+}
+.player-clock {
+  font: 700 72px/1 var(--figure);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.player-work .player-ring {
+  width: min(100%, 220px);
+}
+.player-work .player-clock {
+  font-size: 56px;
+}
+.player-rest {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.player-rest > h1.player-block {
+  margin-top: 24px;
+  font: 620 16px/1.3 var(--sans);
+}
+.player-more-rest {
+  margin-top: 16px;
+}
+.player-rest .player-actions {
+  justify-self: stretch;
+}
+/* What comes after the rest, under the ring */
+.player-next {
+  justify-self: stretch;
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.player-next .player-block {
+  margin-top: 0;
+}
+.player-next-name {
+  font: 640 22px/1.2 var(--sans);
+}
+.player-next .note {
+  margin-top: 4px;
+}
+/* The end: what was done, then where it goes */
+.player-totals {
+  margin: 24px 0 0;
+}
+.player-totals > div {
+  display: grid;
+  gap: 4px;
+}
+.player-totals dd {
+  margin: 0;
+}
+.player-done {
+  max-width: none;
+  margin-top: 24px;
+}
+.player-summary label {
+  margin-top: 24px;
+}
+.player-summary textarea {
+  width: 100%;
+}
+.player-after {
+  margin-top: 8px;
+}
+.player-after button.link {
+  min-height: 44px;
+}
+/* The other place's version: a link of its own line, a thumb high */
+a.player-switch {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+}
+.player-summary > p.status {
+  display: flex;
+  margin: 24px 0 16px;
 }
 /* An exercise's animation: Garmin's white stage (white in the dark too: the film is), framed by
    a hairline, its angles as stills */
@@ -268,8 +907,8 @@ p.renfo-warn {
   aspect-ratio: 16 / 9;
   object-fit: cover;
   background: #fff;
-  border: 1px solid var(--grid);
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--round-2);
 }
 .demo.compact video {
   max-width: 320px;
@@ -284,14 +923,14 @@ p.renfo-warn {
   flex: 0 1 72px;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--grid);
-  border-radius: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--round-1);
   background: #fff;
   cursor: pointer;
   line-height: 0;
 }
 .demo-angles button[aria-pressed='true'] {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--place);
   outline-offset: -1px;
 }
 .demo-angles img {
@@ -305,106 +944,224 @@ p.renfo-warn {
 .demo-search {
   margin: 16px 0 0;
 }
-.player-plan li.with-still {
+/* A search field with its magnifier inside, a thumb high */
+:is(.exercises-search, .library-search) {
+  position: relative;
+  display: block;
+}
+:is(.exercises-search, .library-search) > .icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
+}
+:is(.exercises-search, .library-search) input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding-left: 44px;
+  font-size: 16px;
+}
+/* The exercises: the search and where they are done in one band, then the tiles, two a row on a
+   phone; a tile opened to its film takes the whole row */
+.exercises-find {
   display: grid;
-  grid-template-columns: 96px 1fr;
-  column-gap: 12px;
-  align-items: start;
+  gap: 12px;
+  margin: 24px 0 8px;
 }
-.player-plan .still {
-  width: 96px;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  background: #fff;
-  border: 1px solid var(--grid);
-  border-radius: 6px;
+@media (min-width: 1024px) {
+  .exercises-find {
+    grid-template-columns: minmax(0, 360px) auto;
+    justify-content: start;
+    align-items: center;
+  }
 }
-.place strong {
-  font-weight: 600;
+.exercises-kinds button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--pill);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 580;
+  cursor: pointer;
 }
-/* The exercise library: what is asked, the muscles as an index, the exercises as ruled rows of one
-   card, with the app's animation beside the text when it has the movement */
+.exercises-kinds button:hover {
+  color: var(--ink);
+}
+.exercises-kinds button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--lift);
+}
+.exercises-kinds button .muted {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.exercises-count {
+  margin: 0 0 16px;
+}
+.exercises-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 16px;
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 820px) {
+  .exercises-grid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+}
+.exercises-grid > li:has(.demo:not(:has(.demo-start))) {
+  grid-column: 1 / -1;
+}
+.exercise .demo {
+  margin: 0;
+}
+.exercise h2 {
+  margin: 8px 0 0;
+  font: 600 15px/1.3 var(--sans);
+}
+.exercise > p.muted {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+:is(.exercise, .library-moves) details > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+:is(.exercise, .library-moves) details .note {
+  margin: 0 0 8px;
+}
+:is(.exercises-grid, .library-moves) .demo-search {
+  order: 2;
+}
+.exercises-how {
+  max-width: 68ch;
+}
+/* The library: what is asked in two rows on a phone (the name, then muscle and gear side by side),
+   one from 1024 px; the muscles as a ruled index; the exercises as ruled rows, the figure first */
 .library-asked {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   align-items: end;
-  margin: 0 0 20px;
+  margin: 24px 0;
 }
 .library-name {
   display: grid;
+  grid-column: 1 / -1;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
-  align-items: end;
 }
-.library-asked :is(input, select, button) {
+.library-asked > label {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.library-asked select {
   width: 100%;
   min-width: 0;
-  height: 44px;
+  height: 48px;
+  font-size: 16px;
 }
-.library-index,
-.library-moves {
-  list-style: none;
-  margin: 0 0 20px;
-  padding: 0 16px;
-  background: var(--surface);
-  border-radius: 12px;
-  box-shadow: 0 0 0 1px var(--ring);
+.library-name button {
+  min-height: 48px;
 }
-/* The line under a column's last muscle stays clear of the card's edge */
+@media (min-width: 1024px) {
+  .library-asked {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .library-name {
+    grid-column: auto;
+  }
+}
 .library-index {
-  columns: 3 220px;
-  column-gap: 28px;
-  padding-block: 4px 16px;
+  columns: 3 200px;
+  column-gap: 32px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
 }
 .library-index li {
   break-inside: avoid;
-  border-bottom: 1px solid var(--grid);
+  border-bottom: 1px solid var(--line);
 }
 .library-index a {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  padding: 11px 0;
-  font-size: 15px;
+  align-items: center;
+  min-height: 44px;
   color: var(--ink);
+  font-size: 15px;
   text-decoration: none;
 }
 .library-index a:hover {
-  background: var(--wash);
+  color: var(--place-ink);
 }
 .library-index a .muted {
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.library-count {
+  margin: 0 0 8px;
+}
+.library-moves {
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
 }
 .library-moves > li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  gap: 4px 28px;
-  padding: 16px 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 16px;
+  padding: 16px 0 8px;
+  border-bottom: 1px solid var(--line);
 }
-.library-moves > li + li {
-  border-top: 1px solid var(--grid);
+.library-moves > li:has(> .demo) {
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: start;
 }
-.library-moves .note {
-  max-width: 68ch;
-  margin: 4px 0 0;
+@media (min-width: 600px) {
+  .library-moves > li:has(> .demo) {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+}
+.library-moves > li:has(> .demo:not(:has(.demo-start))) {
+  grid-template-columns: minmax(0, 1fr);
 }
 .library-moves .demo {
   margin: 0;
 }
-@media (max-width: 720px) {
-  .library-asked {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .library-name {
-    grid-column: 1 / -1;
-  }
-  .library-moves > li {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .library-moves .demo {
-    margin-top: 8px;
-  }
+.library-text h2 {
+  margin: 0;
+  font: 600 16px/1.3 var(--sans);
+}
+.library-worked {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.library-needs {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.library-text details .note {
+  max-width: 68ch;
 }
 /* An animation until tapped (the exercises' page): its still and a play mark */
 .demo-start {
@@ -413,7 +1170,7 @@ p.renfo-warn {
   width: 100%;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--round-2);
   background: none;
   cursor: pointer;
   line-height: 0;
@@ -423,19 +1180,20 @@ p.renfo-warn {
   aspect-ratio: 16 / 9;
   object-fit: cover;
   background: #fff;
-  border: 1px solid var(--grid);
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--round-2);
 }
 .demo-play {
   position: absolute;
-  left: 10px;
-  bottom: 10px;
-  padding: 6px 10px;
-  font-size: 13px;
-  line-height: 1;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  left: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--pill);
+  background: var(--place);
+  color: var(--place-on);
 }
 /* A studio move: the 3D mannequin on the same white stage (white in the dark too), turned by a
    drag, its pause and half speed in a corner, its five angles under it */
@@ -446,8 +1204,8 @@ p.renfo-warn {
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: #fff;
-  border: 1px solid var(--grid);
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--round-2);
 }
 .demo.compact .studio-stage {
   max-width: 320px;
@@ -479,7 +1237,7 @@ p.renfo-warn {
   min-width: 34px;
   padding: 4px 8px;
   border: 1px solid #e1e0d9;
-  border-radius: 6px;
+  border-radius: var(--round-1);
   background: rgb(255 255 255 / 0.92);
   color: #0b0b0b;
   font: inherit;
@@ -510,8 +1268,8 @@ p.renfo-warn {
 }
 .studio-views button {
   padding: 4px 10px;
-  border: 1px solid var(--grid);
-  border-radius: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--round-1);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -523,15 +1281,10 @@ p.renfo-warn {
   background: var(--wash);
 }
 .studio-views button[aria-pressed='true'] {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--place);
   outline-offset: -1px;
 }
 .demo-start .studio-stage {
   pointer-events: none;
-}
-.player-plan div.still {
-  line-height: 0;
-  border: 0;
-  background: none;
 }
 /* --- end player --- */

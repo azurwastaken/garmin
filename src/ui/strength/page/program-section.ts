@@ -4,133 +4,148 @@ import type { Html } from 'effect/ui/html'
 import { doseLabel, runId } from '../../../strength/dose.ts'
 import { EQUIPMENT_LABEL, kgLabel } from '../../../strength/loads.ts'
 import type { LoadAdvice } from '../../../strength/loads.ts'
+import type { Prescribed } from '../../../strength/program.ts'
 import type { StrengthView } from '../../../strength/strength.ts'
-import { AppRoute } from '../../routes.ts'
 
-import { muscles, Places } from './parts.ts'
+import { muscles, PlaceNote, Start, WATCH_HOW } from './parts.ts'
 
-// The programme of the phase: each session's exercises with their dose, their next load, what
-// they work and their name on the watch; then what it rests on
+// The programme of the phase, folded: each session's exercises with their dose, their next load,
+// what they work and their name on the watch; then what the whole rests on
 
-// The next load in words: "22,5 kg par main · haltères", the body weight, a test set
+// The next load in words: "22,5 kg par main", the equipment alone, a test set
 const adviceLabel = (advice: LoadAdvice) => {
   if (advice.kg !== null) {
-    return `${kgLabel(advice.kg)}${advice.per_hand ? ' par main' : ''} · ${EQUIPMENT_LABEL[advice.equipment]}`
+    return `${kgLabel(advice.kg)}${advice.per_hand ? ' par main' : ''}`
   }
-  return advice.step_kg === null
-    ? EQUIPMENT_LABEL[advice.equipment]
-    : `à tester · ${EQUIPMENT_LABEL[advice.equipment]}`
+  return advice.step_kg === null ? EQUIPMENT_LABEL[advice.equipment] : 'à tester'
 }
 
-const AdviceCell = <M>(h: Html.H<M>, advice: LoadAdvice | undefined) =>
-  advice === undefined
-    ? '–'
-    : [h.strong(adviceLabel(advice)), h.br, h.span.class('note muted').children(advice.why)]
+const Exercise = <M>(
+  h: Html.H<M>,
+  exercise: Prescribed,
+  advice: LoadAdvice | undefined,
+  labels: Readonly<Record<string, string>>
+) => {
+  const secondary = muscles(exercise.secondary, labels)
+  return h.li.key(exercise.id).children(
+    h.div.class('line-main').children(
+      h.strong(exercise.name),
+      h.small(`${doseLabel(exercise)} · ${exercise.load}`),
+      h.p.class('note').children(exercise.cue),
+      h.small(
+        muscles(exercise.primary, labels),
+        secondary !== '' && `, aussi ${secondary}`,
+        '. ',
+        exercise.garmin.match === 'closest' ? 'Nom Garmin le plus proche ' : 'Nom Garmin reconnu ',
+        // Garmin's key only the watch needs, behind a "?"
+        h.abbr
+          .class('code-hint')
+          .attr('title', `Garmin : ${exercise.garmin.category} / ${exercise.garmin.exercise_name}`)
+          .children('?')
+      )
+    ),
+    h.div
+      .class('line-side renfo-advice')
+      .children(
+        advice === undefined
+          ? '–'
+          : [
+              h.strong(adviceLabel(advice)),
+              h.small(advice.kg === null ? '' : EQUIPMENT_LABEL[advice.equipment]),
+              h.small.class('muted').children(advice.why),
+            ]
+      )
+  )
+}
 
 export const ProgramSection = <M>(h: Html.H<M>, view: StrengthView) => {
   const { plans, labels, variant } = view
-  return h.section(
-    h.h2('Le programme'),
-    h.p
-      .class('note')
+  const phase = plans[0]?.phase
+  return h.details.class('card renfo-fold').children(
+    h.summary
+      .class('renfo-fold-head')
       .children(
-        h.a
-          .attr('href', AppRoute.StrengthExercises.href())
-          .children('Tous les exercices, montrés en animation →'),
-        h.br,
-        h.a
-          .attr('href', AppRoute.StrengthMoves.href())
-          .children('La bibliothèque, par muscle et par matériel →')
+        h.h2('Le programme'),
+        h.span.class('muted').children(`${plans.length} séance${plans.length > 1 ? 's' : ''}`)
       ),
     h.p
       .class('sub')
       .children(
-        `${
-          view.saved
-            ? 'Celui convenu avec Claude.'
-            : 'Le programme par défaut du 24/11/2026 : demande à Claude de l’adapter.'
-        } ${plans[0] === undefined ? '' : `Doses de la phase « ${plans[0].phase.label} ».`}`
+        view.saved
+          ? 'Celui convenu avec Claude.'
+          : 'Le programme par défaut du 24/11/2026, demande à Claude de l’adapter.',
+        phase === undefined ? '' : ` Doses de la phase « ${phase.label} ». ${phase.note}`
       ),
-    Arr.map(plans, (plan) =>
-      h.div
+    h.p
+      .class('note muted')
+      .children(
+        `Version ${variant === 'gym' ? 'salle' : 'maison'} ici, le lieu se choisit avec la prochaine séance.`
+      ),
+    Arr.map(plans, (plan) => {
+      const other = variant === 'gym' ? 'maison' : 'gym'
+      return h.div
         .key(plan.session.id)
-        .class('card renfo-session')
+        .class('renfo-session')
         .children(
-          h.h2(`Séance ${plan.session.id} · ${plan.session.name}`),
+          h.h3(`Séance ${plan.session.id} · ${plan.session.name}`),
           h.p.class('note').children(plan.session.focus),
-          Places(h, plan.session.id, view.places[plan.session.id]),
-          h.p
-            .class('note muted')
+          PlaceNote(h, view.places[plan.session.id]),
+          h.div.class('row renfo-starts').children(
+            Start(h, {
+              source: 'program',
+              id: plan.session.id,
+              variant,
+              label: variant === 'gym' ? 'À la salle' : 'À la maison',
+              quiet: true,
+            }).key(variant),
+            Start(h, {
+              source: 'program',
+              id: plan.session.id,
+              variant: other,
+              label: other === 'gym' ? 'À la salle' : 'À la maison',
+              quiet: true,
+            }).key(other)
+          ),
+          h.ul
+            .class('lines')
             .children(
-              `Le tableau montre la version ${variant === 'gym' ? 'salle' : 'maison'} (bascule en haut de la page).`
-            ),
-          h.div.class('table-wrap').children(
-            h.table(
-              h.thead(
-                h.tr(
-                  Arr.map(
-                    ['Exercice', 'Dose', 'Charge', 'Charge conseillée', 'Muscles', 'Sur la montre'],
-                    (column) => h.th.key(column).attr('scope', 'col').children(column)
-                  )
-                )
-              ),
-              h.tbody(
-                Arr.map(plan.exercises, (exercise) =>
-                  h.tr.key(exercise.id).children(
-                    h.td(
-                      h.strong(exercise.name),
-                      h.br,
-                      h.span.class('note').children(exercise.cue)
-                    ),
-                    h.td(doseLabel(exercise)),
-                    h.td(exercise.load),
-                    h.td(AdviceCell(h, view.loads[runId(exercise)])),
-                    h.td(
-                      muscles(exercise.primary, labels),
-                      h.br,
-                      h.span.class('muted').children(muscles(exercise.secondary, labels))
-                    ),
-                    // Garmin's key only the watch needs, behind a "?"
-                    h.td(
-                      exercise.garmin.match === 'closest' ? 'le plus proche ' : 'reconnu ',
-                      h.abbr
-                        .class('code-hint')
-                        .attr(
-                          'title',
-                          `Garmin : ${exercise.garmin.category} / ${exercise.garmin.exercise_name}`
-                        )
-                        .children('?')
-                    )
-                  )
-                )
+              Arr.map(plan.exercises, (exercise) =>
+                Exercise(h, exercise, view.loads[runId(exercise)], labels)
               )
             )
-          )
         )
-    )
+    })
   )
 }
 
-export const Evidence = <M>(h: Html.H<M>) =>
-  h.section
-    .class('renfo-evidence')
+// How the page decides, and what it rests on
+export const Evidence = <M>(
+  h: Html.H<M>,
+  rule: { readonly threshold: number; readonly days: number }
+) =>
+  h.details
+    .class('card renfo-fold renfo-evidence')
     .children(
-      h.h2('Sur quoi il repose'),
+      h.summary.class('renfo-fold-head').children(h.h2('Comment c’est construit')),
       h.ul
-        .class('note')
+        .class('renfo-reasons-list')
         .children(
           h.li(
-            'Le renfo lourd et la pliométrie améliorent l’économie de course : méta-analyse de Balsalobre-Fernández, Santos-Concejero et Grivas, ',
+            `La règle des ${rule.threshold}/10. Une structure notée à ${rule.threshold}/10 ou plus sur la carte du corps ces ${rule.days} derniers jours fait passer l’exercice qui la charge à sa version douce.`
+          ),
+          h.li(
+            'Deux séances par semaine, 48 h d’écart, jamais la veille d’une séance de qualité ou de la sortie longue. Les jours durs durs, les jours faciles faciles.'
+          ),
+          h.li(WATCH_HOW),
+          h.li(
+            'Le renfo lourd et la pliométrie améliorent l’économie de course. Méta-analyse de Balsalobre-Fernández, Santos-Concejero et Grivas, ',
             h.em('J Strength Cond Res'),
             ' 2016.'
           ),
           h.li(
-            'Le renfo lourd et lent (tempo 3-0-3) soigne la tendinopathie rotulienne aussi bien que l’excentrique, avec de meilleurs résultats durables : Kongsgaard et al., ',
+            'Le renfo lourd et lent (tempo 3-0-3) soigne la tendinopathie rotulienne aussi bien que l’excentrique, avec de meilleurs résultats durables. Kongsgaard et al., ',
             h.em('Scand J Med Sci Sports'),
             ' 2009.'
-          ),
-          h.li(
-            'Deux séances par semaine, 48 h d’écart, jamais la veille d’une séance de qualité ou de la sortie longue ; les jours durs durs, les jours faciles faciles.'
           )
         )
     )

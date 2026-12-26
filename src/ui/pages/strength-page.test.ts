@@ -283,21 +283,25 @@ const holding = (outer: Locator.Locator, inner: Locator.Locator) =>
     Arr.filter(Locator.all(root, outer), (node) => Locator.all(node, inner).length > 0)
   )
 
-const card = (title: string) => holding(Locator.className('card'), Locator.text(title))
 const section = (title: string) => holding(Locator.tag('section'), Locator.text(title))
+const fold = (title: string) => holding(Locator.tag('details'), Locator.text(title))
 const link = (name: string | RegExp) => HtmlLocator.role('link', { name })
+const next = Locator.className('renfo-next')
 
 const removeButton = (day: string) =>
-  HtmlLocator.role('button', { name: `Supprimer la séance du ${day}` })
+  // Folded in the history: there, closed
+  HtmlLocator.role('button', { name: `Supprimer la séance du ${day}`, hidden: true })
 
 describe('StrengthPage', () => {
-  test.effect('shows a loading line until the server answers', () =>
+  test.effect('shows a loading shape until the server answers', () =>
     Effect.gen(function* () {
       const play = yield* pageOf({ strength: () => Effect.never }).play
       assert.strictEqual(play.root.head().title, 'Renfo')
       yield* play.expect(HtmlLocator.role('heading', { name: 'Renfo' })).toExist()
-      yield* play.expect(Locator.text('Chargement…')).toExist()
-      yield* play.expect(Locator.className('sub')).toBeAbsent()
+      yield* play
+        .expect(Locator.inside(Locator.className('skeleton'), Locator.text('Chargement…')))
+        .toExist()
+      yield* play.expect(Locator.className('lead')).toBeAbsent()
     })
   )
 
@@ -311,34 +315,47 @@ describe('StrengthPage', () => {
     })
   )
 
-  test.effect('shows the phase, the next session with its starts, and the weeks placed', () =>
+  test.effect('says the phase and the coach’s sentence, then the next session with its start', () =>
     Effect.gen(function* () {
       const { asked, play: mounting } = pageOf()
       const play = yield* mounting
       assert.deepStrictEqual(asked.variants, ['gym'])
       yield* play
-        .expect(Locator.className('sub').pipe(Locator.inside(Locator.className('heading'))))
-        .toHaveText(/^Bloc marathon de Paris · du lun\. 7 déc\. au sam\. 20 mars · Plus lourd/u)
-      const next = card('Prochaine séance')
-      yield* play.expect(Locator.inside(next, Locator.text('Mieux à la salle'))).toExist()
-      // The better place first and filled, the other framed
+        .expect(Locator.className('kicker'))
+        .toHaveText('Bloc marathon de Paris, jusqu’au 20 mars')
       yield* play
-        .expect(Locator.inside(next, link('▶ À la salle')))
-        .toHaveAttributes({ href: '/renfo/seance', class: 'cta' })
+        .expect(Locator.className('lead'))
+        .toHaveText(/^Séance [AB] .+\. Pas encore de séance cette semaine, l’objectif est de 2\.$/u)
+      yield* play.expect(Locator.inside(next, Locator.text('Mieux à la salle.'))).toExist()
+      // The place of the page, filled; the other place a tap away beside it
       yield* play
-        .expect(Locator.inside(next, link('▶ À la maison')))
-        .toHaveAttributes({ href: '/renfo/seance?variant=maison', class: 'cta quiet' })
+        .expect(Locator.inside(next, link('Commencer')))
+        .toHaveAttributes({ href: /^\/renfo\/seance/u, class: 'cta' })
       yield* play
-        .expect(Locator.inside(next, Locator.text('Proposée, pas encore sur la montre')))
+        .expect(Locator.inside(next, HtmlLocator.role('navigation', { name: 'Lieu' })))
         .toExist()
-      // No session done yet: how one is followed
-      yield* play.expect(Locator.inside(next, Locator.text('Ici : « Commencer »'))).toExist()
+      yield* play.expect(Locator.inside(next, Locator.className('tag'))).toHaveText('Proposée')
       yield* play
-        .expect(Locator.inside(card('Cette semaine'), Locator.text('0 faite sur 2')))
+        .expect(Locator.inside(next, Locator.text('Pas encore sur ta montre', { exact: false })))
         .toExist()
+      // Its exercises at a glance
+      yield* play.expect(Locator.inside(next, Locator.className('renfo-moves'))).toExist()
+    })
+  )
+
+  test.effect('counts the week against its target, and lays out the two weeks’ days', () =>
+    Effect.gen(function* () {
+      const play = yield* pageOf().play
       yield* play
-        .expect(Locator.inside(card('Semaine prochaine'), Locator.tag('li')))
-        .toHaveCount(2)
+        .expect(Locator.inside(Locator.className('renfo-count'), Locator.className('hero')))
+        .toHaveText('0sur 2')
+      const coming = HtmlLocator.role('list', { name: 'La suivante' })
+      yield* play.expect(Locator.inside(coming, Locator.tag('li'))).toHaveCount(7)
+      yield* play.expect(Locator.inside(coming, Locator.className('is-proposed'))).toHaveCount(2)
+      // Both weeks' sessions, with why each day
+      yield* play
+        .expect(Locator.inside(fold('Pourquoi ces jours'), Locator.className('line-main')))
+        .toHaveCount(4)
     })
   )
 
@@ -355,39 +372,48 @@ describe('StrengthPage', () => {
         .expect(Locator.inside(places, link('Maison')))
         .toHaveAttributes({ href: '/renfo?variant=maison', 'aria-current': 'page', class: 'on' })
       yield* play
-        .expect(Locator.text('Le tableau montre la version maison (bascule en haut de la page).'))
-        .toHaveCount(2)
+        .expect(Locator.inside(next, link('Commencer')))
+        .toHaveAttribute('href', /variant=maison/u)
+      yield* play
+        .expect(Locator.text('Version maison ici, le lieu se choisit avec la prochaine séance.'))
+        .toExist()
     })
   )
 
   test.effect('lists the home sessions, each with its start in the player', () =>
     Effect.gen(function* () {
       const play = yield* pageOf().play
-      const home = section('À la maison, sans matériel')
-      const [first] = homeViews([], PROGRAM.pain_rule.threshold)
+      const home = section('À la maison')
+      const sessions = homeViews([], PROGRAM.pain_rule.threshold)
+      const [first] = sessions
       assert.isDefined(first)
       yield* play
-        .expect(Locator.inside(home, Locator.className('renfo-home')))
-        .toHaveCount(homeViews([], PROGRAM.pain_rule.threshold).length)
+        .expect(Locator.inside(home, Locator.className('renfo-play')))
+        .toHaveCount(sessions.length)
       yield* play
-        .expect(Locator.inside(card(first.name), link('▶ Commencer')))
+        .expect(Locator.inside(home, link(`Commencer ${first.name}`)))
         .toHaveAttribute('href', `/renfo/seance?source=home&id=${first.id}&variant=maison`)
     })
   )
 
-  test.effect('names the exercises the pain rule regresses, next to the pains that flag them', () =>
+  test.effect('names the exercises the pain rule lightens, next to the pains that flag them', () =>
     Effect.gen(function* () {
       const pains = [{ ...KNEE_PAIN, label: LABELS.rectus_femoris_r }]
       const play = yield* pageOf({
         strength: (variant) => Effect.succeed(viewOf(variant, { pains })),
       }).play
-      const flags = card('Exercices à régresser')
+      const flags = HtmlLocator.role('list', { name: 'Exercices en version douce' })
       yield* play
         .expect(holding(Locator.inside(flags, Locator.tag('li')), Locator.text('Fente bulgare')))
-        .toHaveText(/^Fente bulgare charge droit fémoral, côté droit \(4\/10 le mar\. 8 déc\.\)→ /u)
+        .toHaveText(/^Fente bulgareVersion douce\. .+Charge droit fémoral, côté droit \(4\/10\)$/u)
       yield* play
-        .expect(Locator.inside(card('Douleurs, 14 jours'), Locator.className('renfo-warn')))
+        .expect(Locator.inside(Locator.className('renfo-pains'), Locator.className('renfo-warn')))
         .toHaveText('4/10')
+      // The same beside the exercise in the next session, and in the lead
+      yield* play.expect(Locator.inside(next, Locator.className('renfo-soft'))).toExist()
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText(/version douce, à cause d’une douleur\.$/u)
       yield* play.expect(link(/Carte du corps/u)).toBeAbsent()
     })
   )
@@ -396,11 +422,13 @@ describe('StrengthPage', () => {
     Effect.gen(function* () {
       const off = yield* pageOf().play
       yield* off
-        .expect(Locator.inside(card('Douleurs, 14 jours'), Locator.className('note')))
-        .toHaveText('Aucune douleur épinglée.')
+        .expect(
+          Locator.inside(Locator.className('renfo-pains'), Locator.text('Aucune douleur épinglée.'))
+        )
+        .toExist()
       yield* off.expect(link(/Carte du corps/u)).toBeAbsent()
       const on = yield* pageOf({ features: ['strength', 'body'] }).play
-      yield* on.expect(link('Carte du corps →')).toHaveAttribute('href', '/body')
+      yield* on.expect(link('Carte du corps')).toHaveAttribute('href', '/body')
     })
   )
 
@@ -414,7 +442,7 @@ describe('StrengthPage', () => {
       yield* play.mounted(AttachBodyScene, BodySceneMessage.LoadedScene())
       yield* play.expect(Locator.inside(stage, Locator.className('body-stage-note'))).toBeAbsent()
       yield* play
-        .expect(Locator.inside(card('En principal'), Locator.text('droit fémoral')))
+        .expect(Locator.inside(Locator.className('renfo-worked'), Locator.text('droit fémoral')))
         .toExist()
     })
   )
@@ -424,7 +452,7 @@ describe('StrengthPage', () => {
       const absent = yield* pageOf({ catalog: Effect.succeed(null) }).play
       yield* absent
         .expect(Locator.className('body-stage-note'))
-        .toHaveText('Modèle anatomique absent : la liste à côté dit tout.')
+        .toHaveText('Modèle anatomique absent, la liste dessous dit tout.')
       const reading = yield* pageOf({ catalog: Effect.never }).play
       yield* reading
         .expect(Locator.className('body-stage-note'))
@@ -432,72 +460,106 @@ describe('StrengthPage', () => {
     })
   )
 
-  test.effect('says so when no session is recorded yet', () =>
+  test.effect('says so when no session is recorded yet, and how one is followed', () =>
     Effect.gen(function* () {
       const play = yield* pageOf().play
       const empty = Locator.className('renfo-empty')
-      yield* play.expect(Locator.inside(empty, Locator.className('hero'))).toHaveText('0')
       yield* play
         .expect(Locator.inside(empty, Locator.text('Aucune séance de renfo enregistrée.')))
         .toExist()
-      yield* play.expect(Locator.inside(empty, Locator.text('Prochaine : '))).toExist()
-      yield* play.expect(Locator.text('Carnet', { exact: true })).toBeAbsent()
+      yield* play
+        .expect(Locator.inside(empty, Locator.text('Ici, « Commencer »', { exact: false })))
+        .toExist()
+      yield* play.expect(fold('Historique')).toBeAbsent()
     })
   )
 
-  test.effect('shows the weeks, the last session and each exercise’s progression', () =>
+  test.effect('shows each movement’s progress, the weeks and the last session', () =>
     Effect.gen(function* () {
       const play = yield* pageOf({
         strength: (variant) => Effect.succeed(viewOf(variant, { history: HISTORY })),
       }).play
-      // Each chart in a card named by a heading of the same words, the chart's own name first
+      // Charts folded with the dates are there, closed
       const chart = (title: string) =>
-        Locator.inside(
-          holding(Locator.className('card'), HtmlLocator.role('heading', { name: title })),
-          HtmlLocator.role('img', {
-            name: new RegExp(`^${Str.replaceAll(title, /[()]/gu, String.raw`\$&`)}`, 'u'),
-          })
-        )
-      yield* play.expect(chart('Séances par semaine, objectif 2')).toExist()
+        HtmlLocator.role('img', {
+          name: new RegExp(`^${Str.replaceAll(title, /[()]/gu, String.raw`\$&`)}`, 'u'),
+          hidden: true,
+        })
       yield* play
-        .expect(Locator.inside(card('Cette semaine'), Locator.text('1 faite sur 2')))
+        .expect(Locator.inside(Locator.className('renfo-count'), Locator.className('hero')))
+        .toHaveText('1sur 2')
+      // A line a movement: its curve, where it is, how far it came; the dated chart in its fold
+      const lunge = holding(
+        Locator.inside(Locator.className('renfo-movements'), Locator.tag('li')),
+        Locator.text('Fente bulgare')
+      )
+      yield* play
+        .expect(Locator.inside(lunge, Locator.className('renfo-move-now')))
+        .toHaveText('16kg+2,7 kg')
+      yield* play.expect(Locator.inside(lunge, chart('Fente bulgare, 2 séances'))).toExist()
+      yield* play.expect(chart('Fente bulgare (kg, 1RM estimé)')).toExist()
+      yield* play.expect(chart('Gainage latéral (secondes tenues)')).toExist()
+      const history = fold('Historique')
+      yield* play
+        .expect(Locator.inside(history, chart('Séances par semaine, objectif 2')))
         .toExist()
-      const last = card('Dernière séance · mardi 8 décembre')
+      const last = Locator.className('renfo-last')
+      yield* play
+        .expect(
+          Locator.inside(
+            last,
+            HtmlLocator.role('heading', {
+              name: 'Dernière séance sur la montre, mardi 8 décembre',
+              hidden: true,
+            })
+          )
+        )
+        .toExist()
       yield* play
         .expect(Locator.inside(last, Locator.text('Renfo A - mar 08/12 - Lourd et lent · 42 min')))
         .toExist()
       yield* play
-        .expect(Locator.inside(last, HtmlLocator.role('row', { name: /^Fente bulgare/u })))
+        .expect(holding(Locator.inside(last, Locator.tag('li')), Locator.text('Fente bulgare')))
         .toHaveText('Fente bulgare10 × 12 kg · 10 × 12,5 kg')
       yield* play
-        .expect(Locator.inside(last, HtmlLocator.role('row', { name: /^Gainage/u })))
+        .expect(holding(Locator.inside(last, Locator.tag('li')), Locator.text('Gainage')))
         .toHaveText('Gainage30 s')
-      // The estimated 1RM where there is a load, else the seconds held
-      yield* play.expect(chart('Fente bulgare (kg, 1RM estimé)')).toExist()
-      yield* play.expect(chart('Gainage latéral (secondes tenues)')).toExist()
       yield* play.expect(Locator.className('renfo-empty')).toBeAbsent()
     })
   )
 
-  test.effect('lists the programme of the phase, with the watch’s name of each exercise', () =>
+  test.effect('folds the programme of the phase, with the watch’s name of each exercise', () =>
     Effect.gen(function* () {
       const play = yield* pageOf().play
+      const exercises = HtmlLocator.role('navigation', { name: 'Exercices' })
       yield* play
-        .expect(link('Tous les exercices, montrés en animation →'))
+        .expect(Locator.inside(exercises, link('Les exercices en animation')))
         .toHaveAttribute('href', '/renfo/exercices')
       yield* play
-        .expect(link('La bibliothèque, par muscle et par matériel →'))
+        .expect(Locator.inside(exercises, link('La bibliothèque')))
         .toHaveAttribute('href', '/renfo/bibliotheque')
+      const programme = fold('Le programme')
       yield* play
-        .expect(Locator.text('Le programme par défaut du 24/11/2026', { exact: false }))
-        .toHaveText(/Doses de la phase « Bloc marathon de Paris »\.$/u)
-      yield* play.expect(Locator.className('renfo-session')).toHaveCount(2)
-      const session = card('Séance A · Lourd et lent')
-      yield* play.expect(Locator.inside(session, HtmlLocator.role('columnheader'))).toHaveCount(6)
+        .expect(
+          Locator.inside(
+            programme,
+            Locator.text('Le programme par défaut du 24/11/2026', { exact: false })
+          )
+        )
+        .toHaveText(/Doses de la phase « Bloc marathon de Paris »\. /u)
       yield* play
-        .expect(Locator.inside(session, HtmlLocator.role('row', { name: /^Fente bulgare/u })))
-        .toHaveText(/droit fémoral/u)
-      yield* play.expect(Locator.inside(session, link('▶ À la salle'))).toExist()
+        .expect(Locator.inside(programme, Locator.className('renfo-session')))
+        .toHaveCount(2)
+      const session = holding(
+        Locator.className('renfo-session'),
+        Locator.text('Séance A · Lourd et lent')
+      )
+      yield* play
+        .expect(holding(Locator.inside(session, Locator.tag('li')), Locator.text('Fente bulgare')))
+        .toHaveText(/droit fémoral.*Nom Garmin/u)
+      yield* play
+        .expect(Locator.inside(session, link('À la salle')))
+        .toHaveAttribute('class', 'cta quiet')
       yield* play.expect(Locator.className('renfo-evidence')).toExist()
     })
   )
@@ -506,8 +568,8 @@ describe('StrengthPage', () => {
     Effect.gen(function* () {
       const { asked, play: mounting } = pageOf({ logged: LOGGED })
       const play = yield* mounting
-      const logbook = card('Carnet')
-      yield* play.expect(Locator.inside(logbook, Locator.className('row'))).toHaveCount(2)
+      const logbook = Locator.className('renfo-logbook')
+      yield* play.expect(Locator.inside(logbook, Locator.className('line-main'))).toHaveCount(2)
       yield* play
         .expect(Locator.inside(logbook, Locator.text('41 min · 720 kg soulevés')))
         .toExist()
@@ -552,7 +614,10 @@ describe('StrengthPage', () => {
       yield* play.click(removeButton('mar. 8 déc.'))
       assert.deepStrictEqual(asked.removed, ['2026-12-08T18:00:00.000Z'])
       yield* play
-        .expect(HtmlLocator.role('alert'))
+        .expect(
+          // In the history the user opened to tap: closed in the test
+          HtmlLocator.role('alert', { hidden: true })
+        )
         .toHaveText('La séance n’a pas été supprimée, réessaie.')
       yield* play.expect(removeButton('mar. 8 déc.')).toBeDisabled(false)
     })
