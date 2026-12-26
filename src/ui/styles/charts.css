@@ -28,6 +28,34 @@
   fill: var(--muted);
   font: 400 12px var(--figure);
 }
+/* A value the line is held against (« comme d'habitude » at 1): a hairline, its name on a halo */
+.chart .rule {
+  stroke: var(--axis);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.chart .rule-label {
+  fill: var(--ink-2);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+/* A band (its series' colour set as color): a light tint on paper, a stronger one on black, where
+   a tenth of a colour is lost */
+.chart .band-area {
+  fill: light-dark(
+    color-mix(in srgb, currentColor 13%, transparent),
+    color-mix(in srgb, currentColor 30%, transparent)
+  );
+}
+.chart .legend i.band {
+  opacity: 1;
+  background: light-dark(
+    color-mix(in srgb, currentColor 22%, transparent),
+    color-mix(in srgb, currentColor 45%, transparent)
+  );
+}
 .chart .line {
   fill: none;
   stroke-width: 2;
