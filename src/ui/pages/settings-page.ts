@@ -1,4 +1,4 @@
-import { Effect, Schema, Layer, Array as Arr } from 'effect'
+import { Effect, Schema, Layer, Array as Arr, pipe } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Head, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
@@ -330,7 +330,10 @@ const SettingsPageNoDeps = Html.component({
   view: (h, model) => {
     const saving = inFlight(model.save)
     // What was tapped is drawn at once, before it is saved
-    const shown = AsyncResult.map(h.queries.settings, (held) => model.wanted ?? held)
+    const shown = pipe(
+      h.queries.settings,
+      AsyncResult.map((held) => model.wanted ?? held)
+    )
     return h.main.class('settings-page').children(
       AsyncResult.match(shown, {
         onInitial: () => [
