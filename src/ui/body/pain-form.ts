@@ -23,7 +23,7 @@ import { Api } from '../rpc.ts'
 
 import { BodyPointJson } from './body-scene.ts'
 import { RevealPanel } from './reveal-panel.ts'
-import { capitalized, levelWord } from './words.ts'
+import { levelWord } from './words.ts'
 
 // A pain placed on a structure of the body map, written to the journal as a note (the MCP's
 // body_history reads it back for Claude). The page keys it by the structure and the point: another
@@ -234,7 +234,7 @@ const PainFormNoDeps = Html.component({
           .class('body-panel-head')
           .children(
             h.div(
-              h.h2(capitalized(where)),
+              h.h2(Str.capitalize(where)),
               h.p
                 .class('note')
                 .children(

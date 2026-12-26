@@ -1,155 +1,13 @@
-import { Array as Arr, Option, Order, String as Str, pipe } from 'effect'
+import { Array as Arr, Option, String as Str } from 'effect'
 
+import { areaOf } from '../../anatomy/area.ts'
 import { addDays } from '../../days.ts'
 import { longDay, withYear } from '../../format.ts'
-import type { Side } from '../../journal/body-terms.ts'
 import type { StructureTrend } from '../../journal/history.ts'
 import { PAIN_CAP, PAIN_STOP, painZone } from '../../morning/decision.ts'
 
-// cspell:words intertransversaires lombricaux
-// What the body map says in French, without I/O: an area named as one speaks of it (« ta bandelette
-// ilio-tibiale droite »), a pain's level in a word, its trend, the page's sentence, and what a
-// physio's rule of thumb makes of it. Never a diagnosis.
-
-// The first words of the catalogue's French names that are feminine or plural: every other is
-// masculine (a muscle, a tendon, a bone). An ordinal (« 10e côte ») gives way to the word after it.
-const FEMININE: ReadonlySet<string> = new Set([
-  'aponévrose',
-  'apophyse',
-  'arcade',
-  'articulation',
-  'bandelette',
-  'bourse',
-  'capsule',
-  'clavicule',
-  'côte',
-  'crête',
-  'épine',
-  'fibula',
-  'gaine',
-  'graisse',
-  'ligne',
-  'malléole',
-  'mandibule',
-  'membrane',
-  'phalange',
-  'plaque',
-  'rotule',
-  'scapula',
-  'symphyse',
-  'tête',
-  'ulna',
-  'vertèbre',
-])
-const FEMININE_PLURAL: ReadonlySet<string> = new Set(['bourses', 'phalanges', 'plaques'])
-const PLURAL: ReadonlySet<string> = new Set([
-  'intercostaux',
-  'intertransversaires',
-  'ligaments',
-  'lombricaux',
-  'sésamoïdes',
-  'tendons',
-])
-
-type Gender = 'masculine' | 'feminine' | 'masculine-plural' | 'feminine-plural'
-
-const isOrdinal = (word: string) => /^\d+(?:e|er|re)$|^(?:premier|deuxième|troisième)$/u.test(word)
-
-// The noun a name starts with: its first word, past an ordinal, without its punctuation
-const nounOf = (french: string) =>
-  pipe(
-    Str.split(Str.toLowerCase(french), /[\s']+/u),
-    Arr.map((word) => Str.replaceAll(word, /[,()]/gu, '')),
-    Arr.filter((word) => word !== ''),
-    Arr.findFirst((word) => !isOrdinal(word)),
-    Option.getOrElse(() => '')
-  )
-
-const genderOf = (french: string): Gender => {
-  const noun = nounOf(french)
-  if (FEMININE_PLURAL.has(noun)) {
-    return 'feminine-plural'
-  }
-  if (PLURAL.has(noun)) {
-    return 'masculine-plural'
-  }
-  return FEMININE.has(noun) ? 'feminine' : 'masculine'
-}
-
-const isPlural = (gender: Gender) => gender === 'masculine-plural' || gender === 'feminine-plural'
-
-const VOWELS: ReadonlySet<string> = new Set([
-  'a',
-  'e',
-  'i',
-  'o',
-  'u',
-  'y',
-  'h',
-  'à',
-  'â',
-  'é',
-  'è',
-  'ê',
-  'î',
-  'ô',
-  'û',
-])
-const startsWithVowel = (text: string) => VOWELS.has(Str.toLowerCase(Str.slice(text, 0, 1)))
-
-const SIDE_WORD: Record<Gender, Record<'left' | 'right', string>> = {
-  masculine: { left: 'gauche', right: 'droit' },
-  feminine: { left: 'gauche', right: 'droite' },
-  'masculine-plural': { left: 'gauches', right: 'droits' },
-  'feminine-plural': { left: 'gauches', right: 'droites' },
-}
-
-// « ton », « ta », « tes »; « ton » before a vowel whatever the gender (« ton aponévrose »)
-const possessive = (gender: Gender, noun: string) => {
-  if (isPlural(gender)) {
-    return 'tes'
-  }
-  return gender === 'feminine' && !startsWithVowel(noun) ? 'ta' : 'ton'
-}
-
-// The side after the noun and its words, before what is in brackets or after a comma:
-// « vaste latéral droit (quadriceps) »
-const withSide = (french: string, side: Side, gender: Gender) => {
-  if (side === 'midline') {
-    return french
-  }
-  const word = SIDE_WORD[gender][side]
-  const cut = pipe(
-    Arr.getSomes([Str.indexOf(' (')(french), Str.indexOf(',')(french)]),
-    Arr.filter((at) => at > 0),
-    Arr.match({
-      onEmpty: () => Option.none<number>(),
-      onNonEmpty: (cuts) => Option.some(Arr.min(cuts, Order.Number)),
-    })
-  )
-  return Option.match(cut, {
-    onNone: () => `${french} ${word}`,
-    onSome: (at) => `${Str.slice(french, 0, at)} ${word}${Str.slice(french, at)}`,
-  })
-}
-
-export interface Area {
-  // « ta bandelette ilio-tibiale droite »
-  readonly said: string
-  readonly plural: boolean
-}
-
-// An area as one speaks of it to its owner
-export const areaOf = (french: string, side: Side): Area => {
-  const gender = genderOf(french)
-  return {
-    said: `${possessive(gender, french)} ${withSide(french, side, gender)}`,
-    plural: isPlural(gender),
-  }
-}
-
-export const capitalized = (text: string) =>
-  `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
+// What the body map says in French, without I/O: a pain's level in a word, its trend, the page's
+// sentence, and what a physio's rule of thumb makes of it. Never a diagnosis.
 
 // A pain's level in a word, as the scale shows it under its steps
 export const levelWord = (pain: number) => {
@@ -173,7 +31,7 @@ export const dayWords = (day: string, today: string) => {
 // « de mardi 15 décembre », « d’hier »
 const ofDay = (day: string, today: string) => {
   const said = dayWords(day, today)
-  return startsWithVowel(said) ? `d’${said}` : `de ${said}`
+  return /^[ah]/u.test(said) ? `d’${said}` : `de ${said}`
 }
 
 // The note before the latest, when there is one
@@ -236,7 +94,7 @@ export const bodyLead = (
     worst.french === null
       ? { said: 'une zone hors du modèle', plural: false }
       : areaOf(worst.french, worst.side)
-  return `${capitalized(area.said)} ${trendClause(worst, area.plural, today)}.${othersSaid(others, worst.latest_pain)}`
+  return `${Str.capitalize(area.said)} ${trendClause(worst, area.plural, today)}.${othersSaid(others, worst.latest_pain)}`
 }
 
 // A row's trend in a few words: « En baisse, 7 puis 4 », « Une note »

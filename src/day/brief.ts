@@ -1,7 +1,10 @@
 import { Array as Arr, Number as Num, Option, String as Str, pipe } from 'effect'
 
+import { areaOf } from '../anatomy/area.ts'
 import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import { fmt } from '../format.ts'
+import { SIDE_LABEL } from '../journal/body-terms.ts'
+import type { Side } from '../journal/body-terms.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
 import { PAIN_STOP } from '../morning/decision.ts'
@@ -144,66 +147,31 @@ const TREND: Record<BriefInput['pains'][number]['trend'], string> = {
   better: ', et ça baisse',
 }
 
-type Gender = 'm' | 'f' | 'pl'
-
 // The everyday names the catalog gives between parentheses (« gastrocnémien médial (mollet) »), the
-// coach's word for the structure; any other note between parentheses is no everyday name
-const EVERYDAY: Record<string, Gender> = {
-  mollet: 'm',
-  quadriceps: 'm',
-  'ischio-jambier': 'm',
-  'coiffe des rotateurs': 'f',
-  'plancher pelvien': 'm',
-  'dos du pied': 'm',
-  pommette: 'f',
-  'psoas-iliaque': 'm',
-  'canal carpien': 'm',
-}
-
-// The catalog's names by their first word: masculine unless listed
-const FEMININE = new Set([
-  'aponévrose',
-  'arcade',
-  'bandelette',
-  'bourse',
-  'clavicule',
-  'fibula',
-  'gaine',
-  'graisse',
-  'ligne',
-  'membrane',
-  'phalange',
-  'rotule',
-  'scapula',
-  'vertèbre',
-  '1re',
-])
-const PLURAL = new Set([
-  'bourses',
-  'intercostaux',
-  'intertransversaires',
-  'ligaments',
-  'lombricaux',
-  'plaques',
+// coach's word for the structure; any other note between parentheses is left out
+const EVERYDAY: ReadonlySet<string> = new Set([
+  'mollet',
+  'quadriceps',
+  'ischio-jambier',
+  'coiffe des rotateurs',
+  'plancher pelvien',
+  'dos du pied',
+  'pommette',
+  'psoas-iliaque',
+  'canal carpien',
 ])
 
-const genderOf = (name: string): Gender => {
-  const first = Str.toLowerCase(Arr.headNonEmpty(Str.split(name, ' ')))
-  if (PLURAL.has(first)) {
-    return 'pl'
-  }
-  return FEMININE.has(first) ? 'f' : 'm'
-}
-
-// Accents taken off first (NFD); an h is left out, « ta hanche »
-// cspell:disable-next-line
-const STARTS_WITH_A_VOWEL = /^[aeiou]/u
-
-const POSSESSIVE: Record<Gender, string> = { m: 'Ton', f: 'Ta', pl: 'Tes' }
-const SIDE: Record<'droit' | 'gauche', Record<Gender, string>> = {
-  droit: { m: 'droit', f: 'droite', pl: 'droits' },
-  gauche: { m: 'gauche', f: 'gauche', pl: 'gauches' },
-}
+// A label as structureLabel writes it, back to the French name and the side
+const nameAndSide = (label: string): readonly [string, Side] =>
+  pipe(
+    Arr.findFirst(['left', 'right'] as const, (side) =>
+      Str.endsWith(`, ${SIDE_LABEL[side]}`)(label)
+    ),
+    Option.match({
+      onNone: () => [label, 'midline'] as const,
+      onSome: (side) => [Str.slice(label, 0, -`, ${SIDE_LABEL[side]}`.length), side] as const,
+    })
+  )
 
 // « gastrocnémien médial (mollet), côté droit » said plainly: « Ton mollet droit est »
 export const painSubject = (label: string): string => {
@@ -211,22 +179,14 @@ export const painSubject = (label: string): string => {
   if (/^[a-z0-9_]+$/u.test(label)) {
     return 'Ta douleur notée est'
   }
-  const parts = Option.getOrNull(
-    Str.match(/^(.*?)(?: \(([^)]+)\))?(?:, côté (droit|gauche))?$/u)(label)
-  )
-  const main = parts?.[1] ?? label
-  const between = parts?.[2]
-  const everyday = between === undefined ? undefined : EVERYDAY[between]
-  const name = everyday === undefined || between === undefined ? main : between
-  const gender = everyday ?? genderOf(name)
-  const side = parts?.[3] === 'droit' || parts?.[3] === 'gauche' ? parts[3] : null
-  // « Ton épaule »: a feminine word that starts with a vowel takes ton
-  const possessive =
-    gender === 'f' && STARTS_WITH_A_VOWEL.test(Str.normalize('NFD')(name))
-      ? 'Ton'
-      : POSSESSIVE[gender]
-  const verb = gender === 'pl' ? 'sont' : 'est'
-  return `${possessive} ${name}${side === null ? '' : ` ${SIDE[side][gender]}`} ${verb}`
+  const [french, side] = nameAndSide(label)
+  const between = Option.getOrNull(Str.match(/ \(([^)]+)\)/u)(french))?.[1]
+  const name =
+    between !== undefined && EVERYDAY.has(between)
+      ? between
+      : Str.replace(/ \([^)]+\)/u, '')(french)
+  const area = areaOf(name, side)
+  return `${Str.capitalize(area.said)} ${area.plural ? 'sont' : 'est'}`
 }
 
 // The worst pain as a fact: what to do with it is the morning's decision

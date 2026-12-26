@@ -1,4 +1,4 @@
-import { Layer, Option, Schema, Array as Arr, pipe, Record as Rec } from 'effect'
+import { Layer, Option, Schema, Array as Arr, pipe, Record as Rec, String as Str } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Component, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
@@ -15,7 +15,7 @@ import { BodyPointJson, BodyScene, LayerJson, SideFilterJson } from '../body/bod
 import { PainForm } from '../body/pain-form.ts'
 import { AreaView, PainRows } from '../body/pain-list.ts'
 import { StructureList } from '../body/structure-list.ts'
-import { bodyLead, capitalized } from '../body/words.ts'
+import { bodyLead } from '../body/words.ts'
 import { catalogState, GetCatalog } from '../catalog.ts'
 import { GetBodyHistory } from '../queries/get-body-history.ts'
 import { AppRoute } from '../routes.ts'
@@ -333,7 +333,7 @@ export const BodyPageNoDeps = BodyPageDef.make({
                       h.span.class('hint-mouse').children('Clique sur le corps là où ça fait mal.'),
                       h.span.class('hint-touch').children('Touche le corps là où ça fait mal.'),
                     ]
-                  : capitalized(structureLabel(hovered.french, hovered.side))
+                  : Str.capitalize(structureLabel(hovered.french, hovered.side))
               )
           ),
           h.section
