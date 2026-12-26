@@ -407,7 +407,7 @@ const Sums = <M>(h: Html.H<M>, activities: ReadonlyArray<Activity>, period: Peri
                   .attr('aria-hidden', 'true')
                   .children(
                     h.i.style({
-                      width: `${Math.round((row.seconds / Math.max(sums.seconds, 1)) * 100)}%`,
+                      '--share': `${Math.round((row.seconds / Math.max(sums.seconds, 1)) * 100)}%`,
                     })
                   )
               )

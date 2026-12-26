@@ -542,7 +542,7 @@ export const LineChart = Html.component({
                   points,
                   (p, index) => p.value !== null && dot(index, p.value, 4).key(`dot:${p.key}`)
                 )
-              : h.path.class('line').attrs({
+              : h.path.class('line', 'main').attrs({
                   d: linePath(
                     Arr.map(points, (p) => (p.projected === true ? null : p.value)),
                     x,
@@ -553,7 +553,10 @@ export const LineChart = Html.component({
             !dots &&
               dashed !== '' &&
               h.path.class('line').attrs({ d: dashed, stroke: color, 'stroke-dasharray': '5 5' }),
-            !dots && last !== undefined && last.value !== null && dot(lastIndex, last.value, 4),
+            !dots &&
+              last !== undefined &&
+              last.value !== null &&
+              dot(lastIndex, last.value, 4).class('last'),
             ruleLabels(h, h.props.rules, y, pad.left + 4),
             Arr.map(
               points,

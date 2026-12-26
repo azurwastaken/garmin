@@ -90,7 +90,6 @@ const modeOf = (verdict: Verdict | null): Mode => {
 }
 
 const RADIUS = 42
-const ROUND = 2 * Math.PI * RADIUS
 
 // A share as a ring, its figure inside
 const Ring = (h: H, share: number | null, percent: string) =>
@@ -105,7 +104,10 @@ const Ring = (h: H, share: number | null, percent: string) =>
             cx: '48',
             cy: '48',
             r: String(RADIUS),
-            'stroke-dasharray': `${(ROUND * share).toFixed(1)} ${ROUND.toFixed(1)}`,
+            // Round as 1, so that the share is the dash, and a change of it can go along (motion.css)
+            pathLength: '1',
+            'stroke-dasharray': '1 1',
+            'stroke-dashoffset': (1 - share).toFixed(3),
             transform: 'rotate(-90 48 48)',
           })
       ),
@@ -163,7 +165,7 @@ const MeasureBlock = (
     h.div
       .class('bar')
       .attrs({ role: 'img', 'aria-label': `${share} % du chemin` })
-      .children(h.i.style({ width: `${share}%` })),
+      .children(h.i.style({ '--share': `${share}%` })),
     h.form
       .class('goal-value')
       .on('submit', GoalCardMessage.SubmittedValue())

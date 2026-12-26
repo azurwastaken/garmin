@@ -170,26 +170,11 @@
   padding: 0 16px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Ticking: the mark fills, the words settle */
-  .things button.tick::before,
-  .things button.tick::after {
-    transition:
-      background 200ms ease-out,
-      border-color 200ms ease-out,
-      scale 200ms ease-out;
-  }
-  .things button.tick[aria-pressed='true']::before {
-    animation: thing-ticked 240ms ease-out;
-  }
+  /* Ticking (the mark's motion is motion.css's): the words settle */
   .things .thing-text {
     transition:
       color 240ms,
       text-decoration-color 240ms;
-  }
-}
-@keyframes thing-ticked {
-  50% {
-    scale: 1.16;
   }
 }
 

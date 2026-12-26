@@ -50,7 +50,7 @@ export const Bar = <M>(h: Html.H<M>, percent: number) =>
   h.div
     .class('bar')
     .attr('aria-hidden', 'true')
-    .children(h.i.style({ width: `${percent}%` }))
+    .children(h.i.style({ '--share': `${percent}%` }))
 
 const VERDICT: Record<NonNullable<DayGoal['verdict']>, string> = {
   keep: 'tient',

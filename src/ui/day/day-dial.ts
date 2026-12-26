@@ -1,4 +1,4 @@
-import { Array as Arr, Effect, Number as Num, Queue, Stream, String as Str } from 'effect'
+import { Array as Arr, Effect, Number as Num, Option, Queue, Stream, String as Str } from 'effect'
 import { Mount } from 'effect/ui'
 import type { Html } from 'effect/ui/html'
 
@@ -90,7 +90,7 @@ const Line = <M>(h: Html.H<M>, minutes: number, from: number, to: number) => {
 }
 
 // The words along an arc: the lower half's are written the other way, so that they stay upright
-const ArcShape = <M>(h: Html.H<M>, arc: Arc, shown: boolean) => {
+const ArcShape = <M>(h: Html.H<M>, arc: Arc, shown: boolean, night: boolean) => {
   const middle = (arc.from + spanOf(arc.from, arc.to) / 2) % 1440
   const under = !Num.between(middle, { minimum: 360, maximum: 1080 })
   const id = `dial-${Str.replaceAll(arc.id, /[^a-z0-9]/giu, '-')}`
@@ -99,7 +99,8 @@ const ArcShape = <M>(h: Html.H<M>, arc: Arc, shown: boolean) => {
     .class('dial-arc', arc.done && 'done', shown && 'shown')
     .attr('data-place', arc.place)
     .children(
-      h.path.attrs({ d: arcOf(arc.from, arc.to, RING) }),
+      // The night slept draws itself on the home's arrival (motion.css): a length of 1 to draw by
+      h.path.attrs({ d: arcOf(arc.from, arc.to, RING), pathLength: night ? '1' : undefined }),
       arc.label !== '' && [
         h.path.class('dial-words').attrs({
           id,
@@ -114,14 +115,21 @@ const ArcShape = <M>(h: Html.H<M>, arc: Arc, shown: boolean) => {
     )
 }
 
-// The one shown is drawn whole, ringed
-const PinShape = <M>(h: Html.H<M>, { moment, at: minutes }: Stop, shown: boolean) => {
+// The one shown is drawn whole, ringed; `order` is its rank in the day, the pins landing one after
+// the other on arrival (motion.css)
+const PinShape = <M>(
+  h: Html.H<M>,
+  { moment, at: minutes }: Stop,
+  shown: boolean,
+  order: number
+) => {
   const point = pointAt(minutes, RING)
   const size = shown ? BIG : pinSize(moment)
   return h.g
     .key(`pin ${moment.id}`)
     .class('dial-pin', shown && 'shown')
     .attrs({ 'data-place': moment.place, 'data-state': moment.state })
+    .style({ '--order': String(order) })
     .children(
       shown && h.circle.class('dial-halo').attrs({ ...at(point), r: String(BIG + 5) }),
       h.circle.class('dial-dot').attrs({ ...at(point), r: String(size) }),
@@ -129,30 +137,36 @@ const PinShape = <M>(h: Html.H<M>, { moment, at: minutes }: Stop, shown: boolean
     )
 }
 
-// Eight rays round a disc; at night, a crescent
-const Now = <M>(h: Html.H<M>, now: number, day: boolean) => {
+// Eight rays round a disc; at night, a crescent. `since`: the wake, which it goes round from on
+// the home's arrival (motion.css), as a turn back from now
+const Now = <M>(h: Html.H<M>, now: number, day: boolean, since: number | null) => {
   const { x, y } = pointAt(now, SUN_AT)
-  return h.g.class('dial-now').children(
-    Line(h, now, WELL + 4, SUN_AT - 18),
-    h.g.attr('transform', `translate(${x} ${y})`).children(
-      day
-        ? [
-            h.circle.attrs({ cx: '0', cy: '0', r: '8.5' }),
-            h.path.attrs({
-              d: Arr.join(
-                Arr.makeBy(8, (index) => {
-                  const angle = (index * Math.PI) / 4
-                  const along = (radius: number) =>
-                    `${(radius * Math.cos(angle)).toFixed(1)} ${(radius * Math.sin(angle)).toFixed(1)}`
-                  return `M${along(12.5)}L${along(16)}`
-                }),
-                ''
-              ),
-            }),
-          ]
-        : h.path.class('dial-moon').attrs({ d: 'M3 -11A11.5 11.5 0 1 0 11 4A9 9 0 0 1 3 -11Z' })
+  return h.g
+    .class('dial-now', since !== null && 'travels')
+    .style(
+      since === null ? {} : { '--since': `${-Num.round((spanOf(since, now) / 1440) * 360, 1)}deg` }
     )
-  )
+    .children(
+      Line(h, now, WELL + 4, SUN_AT - 18),
+      h.g.attr('transform', `translate(${x} ${y})`).children(
+        day
+          ? [
+              h.circle.attrs({ cx: '0', cy: '0', r: '8.5' }),
+              h.path.attrs({
+                d: Arr.join(
+                  Arr.makeBy(8, (index) => {
+                    const angle = (index * Math.PI) / 4
+                    const along = (radius: number) =>
+                      `${(radius * Math.cos(angle)).toFixed(1)} ${(radius * Math.sin(angle)).toFixed(1)}`
+                    return `M${along(12.5)}L${along(16)}`
+                  }),
+                  ''
+                ),
+              }),
+            ]
+          : h.path.class('dial-moon').attrs({ d: 'M3 -11A11.5 11.5 0 1 0 11 4A9 9 0 0 1 3 -11Z' })
+      )
+    )
 }
 
 // What the slider says: the moment's hour or its state, and its name
@@ -169,6 +183,7 @@ export const DialFace = <M>(
   const sun = sunOf(view.today)
   const arcs = arcsOf(view, stops)
   const pins = pinsOf(stops)
+  const slept = Arr.findFirst(arcs, (arc) => arc.id === 'wake').pipe(Option.getOrUndefined)
   // An hour under the sun gives it its place
   const clear = (minutes: number) => Math.min(spanOf(minutes, now), spanOf(now, minutes)) > 38
   return h.svg.attrs({ viewBox: `0 0 ${SIZE} ${SIZE}`, 'aria-hidden': 'true' }).children(
@@ -196,15 +211,20 @@ export const DialFace = <M>(
     ),
     h.circle.class('dial-track').attrs({ cx: '200', cy: '200', r: String(RING) }),
     h.circle.class('dial-well').attrs({ cx: '200', cy: '200', r: String(WELL) }),
-    Arr.map(arcs, (arc) => ArcShape(h, arc, arc.id === shown)),
-    Now(h, now, Num.between(now, { minimum: sun.rise, maximum: sun.set })),
+    // The night slept, pale, under the arc that draws itself over it
+    slept !== undefined &&
+      h.path
+        .class('dial-night-track')
+        .attrs({ d: arcOf(slept.from, slept.to, RING), 'data-place': slept.place }),
+    Arr.map(arcs, (arc) => ArcShape(h, arc, arc.id === shown, arc === slept)),
+    Now(h, now, Num.between(now, { minimum: sun.rise, maximum: sun.set }), slept?.to ?? null),
     // The one shown last, over its neighbours
     Arr.map(
       [
         ...Arr.filter(pins, ({ moment }) => moment.id !== shown),
         ...Arr.filter(pins, ({ moment }) => moment.id === shown),
       ],
-      (pin) => PinShape(h, pin, pin.moment.id === shown)
+      (pin) => PinShape(h, pin, pin.moment.id === shown, pins.indexOf(pin))
     )
   )
 }

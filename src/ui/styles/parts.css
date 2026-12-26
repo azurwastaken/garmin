@@ -199,20 +199,19 @@ a.card {
   font: var(--figure-weight) 24px/1.05 var(--figure);
   font-variant-numeric: tabular-nums;
 }
-/* A share of a whole, as a thick track */
+/* A share of a whole, as a thick track: its fill is the whole of it, cut at `--share` (and at
+   `--from`, for a night in its evening), so that a new share is a move of the cut (motion.css) */
 .bar {
-  position: relative;
   height: 10px;
   border-radius: var(--pill);
   background: var(--wash);
   overflow: hidden;
 }
 .bar > i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--share, 0%);
-  border-radius: inherit;
+  display: block;
+  height: 100%;
   background: var(--place);
+  clip-path: inset(0 calc(100% - var(--share, 0%)) 0 var(--from, 0%) round var(--pill));
 }
 /* The same, round, its figure inside */
 .ring {
@@ -366,16 +365,6 @@ a.back:hover {
 .icon-button:hover {
   background: var(--wash);
   color: var(--ink);
-}
-@media (prefers-reduced-motion: no-preference) {
-  :is(button.primary, button.secondary, a.cta, .say-button) {
-    transition:
-      background 140ms,
-      scale 140ms;
-  }
-  :is(button.primary, button.secondary, a.cta, .say-button):active {
-    scale: 0.97;
-  }
 }
 /* The period, the sports, a day's meal: one choice of a few, over what it changes */
 .periods {

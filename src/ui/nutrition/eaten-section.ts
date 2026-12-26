@@ -44,7 +44,7 @@ export const WeekCard = <M>(
             h.span
               .class('bar')
               .attr('aria-hidden', 'true')
-              .children(h.i.style({ width: `${(100 * eaten.kcal) / most}%` })),
+              .children(h.i.style({ '--share': `${(100 * eaten.kcal) / most}%` })),
             h.span
               .class('num')
               .children(`${cellOf(eaten, 'kcal', '')}${eaten.logged ? ' kcal' : ''}`)

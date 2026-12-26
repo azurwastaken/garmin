@@ -166,14 +166,3 @@ button.tick[aria-pressed='true']::after {
 button.tick:disabled {
   opacity: 1;
 }
-@media (prefers-reduced-motion: no-preference) {
-  button.tick::before {
-    transition:
-      background-color 160ms,
-      border-color 160ms,
-      scale 200ms cubic-bezier(0.3, 1.6, 0.5, 1);
-  }
-  button.tick:active::before {
-    scale: 0.86;
-  }
-}

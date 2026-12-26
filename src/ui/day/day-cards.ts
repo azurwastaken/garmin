@@ -80,7 +80,7 @@ const NightBar = <M>(h: Html.H<M>, from: string, to: string) => {
     h.div(
       h.div
         .class('bar')
-        .children(h.i.style({ width: `${(end - start) * 100}%`, marginLeft: `${start * 100}%` })),
+        .children(h.i.style({ '--from': `${start * 100}%`, '--share': `${end * 100}%` })),
       h.p
         .class('night-ends')
         .style({ paddingLeft: `${start * 100}%`, paddingRight: `${(1 - end) * 100}%` })
