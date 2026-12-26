@@ -457,6 +457,7 @@ html:has(.shell) {
       height: env(safe-area-inset-top);
       background: linear-gradient(var(--page) 72%, transparent);
       pointer-events: none;
+      translate: 0 -100%;
       animation: under-the-clock linear both;
       animation-timeline: scroll(root);
       animation-range: 0 64px;
@@ -464,8 +465,8 @@ html:has(.shell) {
   }
 }
 @keyframes under-the-clock {
-  from {
-    translate: 0 -100%;
+  to {
+    translate: 0 0;
   }
 }
 
