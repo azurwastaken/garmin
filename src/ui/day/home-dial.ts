@@ -3,6 +3,7 @@ import type { Html } from 'effect/ui/html'
 
 import type { DayView } from '../../day/day.ts'
 import type { Feature } from '../../features.ts'
+import { Unwell } from '../home/status-line.ts'
 
 import { DayCards } from './day-cards.ts'
 import { DayDial } from './dial-turner.ts'
@@ -33,7 +34,9 @@ const Thread = <M>(h: Html.H<M>, view: DayView) => {
       timed.length + free.length === 0 &&
         h.p
           .class('note')
-          .children('Rien pour l’instant. Dis-moi ce que tu manges, bois ou dois retenir.')
+          .children('Rien pour l’instant. Dis-moi ce que tu manges, bois ou dois retenir.'),
+      view.status === null &&
+        Unwell(h, { key: `unwell ${view.today}`, props: { today: view.today } })
     )
 }
 

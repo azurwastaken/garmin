@@ -146,7 +146,7 @@ export const day = Effect.gen(function* () {
   // A part that is off is not read; one that fails (a broken plan or file) is left out, so the
   // rest of the day stays up: its own page says why
   const when = <A, E, R>(feature: Feature, read: Effect.Effect<A, E, R>) =>
-    on(feature) ? Effect.catch(read, (error) => left(feature, error)) : Effect.succeed(null)
+    on(feature) ? read.pipe(Effect.catch((error) => left(feature, error))) : Effect.succeed(null)
   const stats = yield* Stats
   const { plan } = yield* stats.sleepInsights(INSIGHT_MIN_DAYS)
   const board = yield* stats.dashboard({ sleepPlan: plan, strength: on('strength') })

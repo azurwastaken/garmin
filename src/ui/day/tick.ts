@@ -28,16 +28,20 @@ const TickNoDeps = Html.component({
     // A round box at the end of a row, or a button in words
     look: Schema.Literals(['box', 'button']),
   }),
-  model: Schema.Struct({ pending: Schema.Boolean, error: Schema.NullOr(Schema.String) }),
+  // What is being written, shown at once: true for done, false for not yet, null when nothing is
+  model: Schema.Struct({
+    writing: Schema.NullOr(Schema.Boolean),
+    error: Schema.NullOr(Schema.String),
+  }),
   message: TickMessage,
   // Back never brings a write in flight with it
-  restore: (model) => UiStruct.evolve(model, { pending: false }),
+  restore: (model) => UiStruct.evolve(model, { writing: null }),
 }).make({
-  init: () => ({ pending: false, error: null }),
+  init: () => ({ writing: null, error: null }),
   update: {
     ClickedTick: ($) => {
       // One write at a time: a double tap never sends two
-      if ($.model.pending) {
+      if ($.model.writing !== null) {
         return $.model
       }
       const { tick, today } = $.props
@@ -47,29 +51,30 @@ const TickNoDeps = Html.component({
         onFailure: (error: { readonly _tag: string; readonly message: string }) =>
           TickMessage.FailedTick({ reason: failureOf(error) }),
       })
-      const writing = $.evolve({ pending: true, error: null })
+      const next = $.evolve({ writing: done, error: null })
       return tick.of === 'thing'
-        ? writing.run(
+        ? next.run(
             ChangeThing.make({ id: tick.id, done }).pipe(
               settled,
               Command.afterRefetch(REFETCH_BUDGET)
             )
           )
-        : writing.run(
+        : next.run(
             TickAction.make({ id: tick.goal, action: tick.action, day: today, done }).pipe(
               settled,
               Command.afterRefetch(REFETCH_BUDGET)
             )
           )
     },
-    SucceededTick: ($) => $.evolve({ pending: false }),
-    FailedTick: ($, { reason }) => $.evolve({ pending: false, error: reason }),
+    SucceededTick: ($) => $.evolve({ writing: null }),
+    FailedTick: ($, { reason }) => $.evolve({ writing: null, error: reason }),
   },
   view: (h, model) => {
-    const { done, look, title } = h.props
+    const { look, title } = h.props
+    const done = model.writing ?? h.props.done
     const button = h.button
       .attr('type', 'button')
-      .disabled(model.pending)
+      .disabled(model.writing !== null)
       .on('click', TickMessage.ClickedTick())
     return h.span
       .class('tick-hold')

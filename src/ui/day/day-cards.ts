@@ -3,6 +3,7 @@ import type { View } from 'effect/ui'
 import type { Html } from 'effect/ui/html'
 
 import type { DayGoal, DayView, Energy, WeekView } from '../../day/day.ts'
+import { minuteOf } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import { dayLabel, dayLetter, fmt, hours, plural } from '../../format.ts'
 import { shortDay } from '../charts/shared.ts'
@@ -68,11 +69,33 @@ export const EnergyCard = <M>(h: Html.H<M>, energy: Energy, href: string) => {
             ? `${fmt(protein_target_g)} g de protéines à viser`
             : `Protéines ${fmt(protein_g)} g sur ${fmt(protein_target_g)}`
         ),
+    protein_g !== null && protein_target_g !== null && Bar(h, share(protein_g, protein_target_g)),
   ])
 }
 
 const against = (value: number | null, normal: number | null) =>
   value === null || normal === null ? '' : `, d’habitude ${fmt(normal)}`
+
+// The night on the clock it is slept on, from 20:00 to noon: where it began, where it ended
+const EVENING = 20 * 60
+const BED_SPAN = 16 * 60
+const alongNight = (clock: string) => ((minuteOf(clock) - EVENING + 1440) % 1440) / BED_SPAN
+const NightBar = <M>(h: Html.H<M>, from: string, to: string) => {
+  const [start, end] = [alongNight(from), alongNight(to)]
+  return (
+    end > start &&
+    end <= 1 &&
+    h.div.class('night-bar').children(
+      h.div
+        .class('bar')
+        .children(h.i.style({ width: `${(end - start) * 100}%`, marginLeft: `${start * 100}%` })),
+      h.p
+        .class('night-ends')
+        .style({ paddingLeft: `${start * 100}%`, paddingRight: `${(1 - end) * 100}%` })
+        .children(h.span(from), h.span(to))
+    )
+  )
+}
 
 export const NightCard = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>) =>
   Card(
@@ -90,6 +113,7 @@ export const NightCard = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>)
           hours(night.sleep_s),
           night.sleep_score !== null && h.small(`score ${fmt(night.sleep_score)}`)
         ),
+      night.from !== null && night.to !== null && NightBar(h, night.from, night.to),
       h.p.class('note').children(`HRV ${fmt(night.hrv)} ms${against(night.hrv, night.hrv_normal)}`),
       h.p
         .class('note')
@@ -211,7 +235,7 @@ export const DayCards = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray
     .attr('aria-label', 'Où tu en es')
     .children(
       view.energy !== null && EnergyCard(h, view.energy, AppRoute.Food.href()),
-      WeekCard(h, view.week, AppRoute.Activities.href()),
       view.night !== null && NightCard(h, view.night),
+      WeekCard(h, view.week, AppRoute.Week.href()),
       (view.race !== null || view.goals.length > 0) && AheadCard(h, view, features)
     )
