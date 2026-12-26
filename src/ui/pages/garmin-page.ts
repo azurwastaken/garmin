@@ -21,7 +21,7 @@ import type { Refused } from '../../api/rpcs.ts'
 import type { ConnectionsView, LoginAnswer, SyncRunView, WithingsView } from '../../api/views.ts'
 import { namesSaid } from '../../format.ts'
 import type { ConnectResult } from '../../withings/sync.ts'
-import { FOLLOWS_EVERY, FollowSync, SyncNow } from '../garmin/sync.ts'
+import { FOLLOWS_EVERY, FollowSync, STARTS_IN, SyncNow } from '../garmin/sync.ts'
 import { Icon } from '../kit/icons.ts'
 import { GetConnections } from '../queries/get-connections.ts'
 import { GarminTag } from '../queries/tags.ts'
@@ -232,9 +232,7 @@ const GarminLoginForm = GarminLoginFormNoDeps.pipe(
 
 // The page's own calls
 
-// The whole history starts in the background too: the answer waits a moment, as SyncNow's does
-const STARTS_IN = '800 millis'
-
+// The whole history starts in the background too
 class Backfill extends UiRpc.CommandService<Backfill>()('connections/Backfill', {
   group: WebRpcs,
   client: Api,
@@ -629,7 +627,7 @@ const RunsFold = <M>(h: Html.H<M>, runs: ConnectionsView['runs']) => {
   const good = Arr.filter(runs, (run) => run.ok === true).length
   return h.details
     .class('sync-runs')
-    .open(lastRunOf(runs)?.ok === false)
+    .attr('open', lastRunOf(runs)?.ok === false ? '' : undefined)
     .children(
       h.summary(
         h.span('Dernières synchros'),

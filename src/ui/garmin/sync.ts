@@ -9,7 +9,7 @@ import { Api } from '../rpc.ts'
 
 // A sync starts in the background: the call's answer waits a moment, so that the page, read again
 // once it ends, finds the run started and follows it
-const STARTS_IN = '800 millis'
+export const STARTS_IN = '800 millis'
 
 export class SyncNow extends UiRpc.CommandService<SyncNow>()('garmin/SyncNow', {
   group: WebRpcs,

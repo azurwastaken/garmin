@@ -85,8 +85,8 @@ export const BodySection = <M>(
       ),
     h.details
       .class('renfo-worked')
-      // Without the model, the words are all there is
-      .open(catalog.tag === 'absent')
+      // Without the model, the words are all there is. Its first state only: then the reader's
+      .attr('open', catalog.tag === 'absent' ? '' : undefined)
       .children(
         h.summary('Les muscles, en mots'),
         h.dl(
