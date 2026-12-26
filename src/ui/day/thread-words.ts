@@ -49,9 +49,9 @@ const nightOf = (night: DayView['night']): Figure | null => {
       }
 }
 
-// What is left to eat; what was eaten without a plan; what to aim at before the first meal
+// What is left to eat; what to aim at before the first meal
 const energyOf = (energy: DayView['energy']): Figure | null => {
-  if (energy === null || (energy.eaten_kcal === null && energy.target_kcal === null)) {
+  if (energy === null) {
     return null
   }
   const { eaten_kcal: eaten, target_kcal: target } = energy
@@ -61,10 +61,8 @@ const energyOf = (energy: DayView['energy']): Figure | null => {
     unit: 'kcal',
     href: AppRoute.Food.href(),
   }
-  if (eaten === null || target === null) {
-    return eaten === null
-      ? { ...base, label: 'À viser', value: fmt(target), sub: 'rien de noté encore' }
-      : { ...base, label: 'Mangé', value: fmt(eaten), sub: null }
+  if (eaten === null) {
+    return { ...base, label: 'À viser', value: fmt(target), sub: 'rien de noté encore' }
   }
   const left = target - eaten
   const sub = eatenSaid(energy, eaten, target)

@@ -108,12 +108,12 @@ export interface DayNight extends Night {
   readonly resting_hr_normal: number | null
 }
 
-// Today's food against the plan; each number null when unknown
+// Today's food against the plan; what is eaten null while nothing is noted
 export interface Energy {
   readonly eaten_kcal: number | null
-  readonly target_kcal: number | null
+  readonly target_kcal: number
   readonly protein_g: number | null
-  readonly protein_target_g: number | null
+  readonly protein_target_g: number
   // The totals a food without them leaves a lower bound (« au moins »): what is left is then
   // « environ »
   readonly partial: ReadonlyArray<'kcal' | 'protein_g'>
