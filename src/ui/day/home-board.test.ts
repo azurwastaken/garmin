@@ -49,7 +49,7 @@ const VIEW: DayView = {
     target_kcal: 2600,
     protein_g: 80,
     protein_target_g: 130,
-    at_least: false,
+    partial: [],
   },
   race: {
     slug: SlugSchema.make('trail-des-cretes'),

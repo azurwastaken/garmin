@@ -248,6 +248,22 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     ],
   ],
   [
+    'over the target with a food without its kcal',
+    {
+      clock: '21:00',
+      food: food([
+        { kcal: 2700, protein_g: 140 },
+        { kcal: null, protein_g: 0 },
+      ]),
+    },
+    [
+      'Bonsoir.',
+      'Tu as dépassé ta cible d’au moins 300 kcal, rien de grave.',
+      'Au lit vers 23:10 pour 8 h de sommeil.',
+      '[Noter le dîner → /repas]',
+    ],
+  ],
+  [
     'everything done',
     {
       clock: '17:00',
@@ -615,7 +631,7 @@ describe('the day', () => {
       target_kcal: 2400,
       protein_g: 45,
       protein_target_g: 130,
-      at_least: true,
+      partial: ['kcal'],
     })
     expect(view.race).toStrictEqual({
       slug: 'paris',

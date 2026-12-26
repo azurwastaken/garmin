@@ -311,18 +311,28 @@ const energyLine = (energy: Energy | null, part: Part): Line | null => {
   }
   const food = AppRoute.Food.href()
   const { eaten_kcal, target_kcal, protein_g, protein_target_g } = energy
-  if (target_kcal !== null && !energy.at_least && eaten_kcal - target_kcal > 100) {
+  // A food without its kcal: what is eaten is at least the total, what is left about it
+  const unsure = (nutrient: 'kcal' | 'protein_g') => energy.partial.includes(nutrient)
+  if (target_kcal !== null && eaten_kcal - target_kcal > 100) {
     return [
-      'Tu as dépassé ta cible de ',
+      `Tu as dépassé ta cible ${unsure('kcal') ? 'd’au moins ' : 'de '}`,
       link(`${fmt(eaten_kcal - target_kcal)} kcal`, food),
       ', rien de grave.',
     ]
   }
   if (protein_g !== null && protein_target_g !== null && protein_target_g - protein_g >= 10) {
-    return ['Il te manque ', link(`${fmt(protein_target_g - protein_g)} g`, food), ' de protéines.']
+    return [
+      `Il te manque ${unsure('protein_g') ? 'environ ' : ''}`,
+      link(`${fmt(protein_target_g - protein_g)} g`, food),
+      ' de protéines.',
+    ]
   }
   if (target_kcal !== null && target_kcal - eaten_kcal >= 300) {
-    return ['Il te reste ', link(`${fmt(target_kcal - eaten_kcal)} kcal`, food), ' à manger.']
+    return [
+      `Il te reste ${unsure('kcal') ? 'environ ' : ''}`,
+      link(`${fmt(target_kcal - eaten_kcal)} kcal`, food),
+      ' à manger.',
+    ]
   }
   return null
 }

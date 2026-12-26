@@ -105,8 +105,9 @@ export interface Energy {
   readonly target_kcal: number | null
   readonly protein_g: number | null
   readonly protein_target_g: number | null
-  // The target is a floor (a long day's): eating more is no excess
-  readonly at_least: boolean
+  // The totals a food without them leaves a lower bound (« au moins »): what is left is then
+  // « environ »
+  readonly partial: ReadonlyArray<'kcal' | 'protein_g'>
 }
 
 export interface DayRace {

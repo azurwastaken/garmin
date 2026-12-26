@@ -4,6 +4,8 @@ import type { DayView, Span } from '../../day/day.ts'
 import { fmt, hours, plural } from '../../format.ts'
 import { AppRoute } from '../routes.ts'
 
+import { eatenSaid } from './figures.ts'
+
 // What the home as a thread says in words: the fold of what is done, and the few quiet figures at
 // its end. Pure, so that each case is tested.
 
@@ -65,14 +67,10 @@ const energyOf = (energy: DayView['energy']): Figure | null => {
       : { ...base, label: 'Mangé', value: fmt(eaten), sub: null }
   }
   const left = target - eaten
+  const sub = eatenSaid(energy, eaten, target)
   return left >= 0
-    ? { ...base, value: fmt(left), sub: `${fmt(eaten)} sur ${fmt(target)}` }
-    : {
-        ...base,
-        label: 'Au-delà du plan',
-        value: fmt(-left),
-        sub: energy.at_least ? 'c’est bien, un jour long' : `${fmt(eaten)} sur ${fmt(target)}`,
-      }
+    ? { ...base, value: fmt(left), sub }
+    : { ...base, label: 'Au-delà du plan', value: fmt(-left), sub }
 }
 
 const weekOf = (week: DayView['week']): Figure | null =>

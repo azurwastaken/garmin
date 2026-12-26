@@ -12,6 +12,8 @@ import type { IconName } from '../kit/icons.ts'
 import type { PlaceKey } from '../nav.ts'
 import { AppRoute } from '../routes.ts'
 
+import { energyFigure, proteinSaid } from './figures.ts'
+
 // Under the day, the four things it stands on: what was eaten, the night, the week, what lies
 // ahead. One figure each and the drawing that explains it; the card opens its page.
 
@@ -46,29 +48,12 @@ const Bar = <M>(h: Html.H<M>, percent: number) =>
 // What is left to eat, or eaten when there is no plan
 const EnergyCard = <M>(h: Html.H<M>, energy: Energy, href: string) => {
   const { eaten_kcal: eaten, target_kcal: target, protein_g, protein_target_g } = energy
-  const left = eaten === null || target === null ? null : target - eaten
+  const figure = energyFigure(energy)
+  const protein = proteinSaid(energy)
   return Card(h, { place: 'meals', icon: 'utensils', title: 'Énergie', href }, [
-    left === null
-      ? h.p
-          .class('hero')
-          .children(fmt(eaten ?? target), h.small(eaten === null ? 'kcal à viser' : 'kcal'))
-      : h.p
-          .class('hero')
-          .children(
-            fmt(Math.abs(left)),
-            h.small(
-              left >= 0 ? 'kcal à manger' : `kcal de plus${energy.at_least ? ', c’est bien' : ''}`
-            )
-          ),
+    h.p.class('hero').children(figure.value, h.small(figure.unit)),
     eaten !== null && target !== null && Bar(h, share(eaten, target)),
-    protein_target_g !== null &&
-      h.p
-        .class('note')
-        .children(
-          protein_g === null
-            ? `${fmt(protein_target_g)} g de protéines à viser`
-            : `Protéines ${fmt(protein_g)} g sur ${fmt(protein_target_g)}`
-        ),
+    protein !== null && h.p.class('note').children(protein),
     protein_g !== null && protein_target_g !== null && Bar(h, share(protein_g, protein_target_g)),
   ])
 }

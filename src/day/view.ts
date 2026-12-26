@@ -182,7 +182,7 @@ const energyOf = ({ target, eaten }: NonNullable<DayInput['food']>): Energy => (
   target_kcal: target.kcal,
   protein_g: eaten.logged ? eaten.protein_g : null,
   protein_target_g: target.protein_g,
-  at_least: Arr.some(eaten.partial, (nutrient) => nutrient === 'kcal' || nutrient === 'protein_g'),
+  partial: Arr.filter(eaten.partial, (nutrient) => nutrient === 'kcal' || nutrient === 'protein_g'),
 })
 
 const mealsOf = (eaten: Eaten) =>

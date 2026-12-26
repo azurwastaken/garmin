@@ -30,6 +30,7 @@ import {
   usualBand,
   weightAgainst,
 } from './board-words.ts'
+import { energyFigure, proteinSaid } from './figures.ts'
 import { momentWhen } from './moment-look.ts'
 import { MomentTick } from './tick.ts'
 
@@ -215,13 +216,8 @@ const LoadTile = <M>(h: Html.H<M>, load: DayView['week']['load'], weeks: Weeks) 
 // What is left to eat, the proteins under it
 const EnergyTile = <M>(h: Html.H<M>, energy: Energy) => {
   const { eaten_kcal: eaten, target_kcal: target, protein_g, protein_target_g } = energy
-  const left = eaten === null || target === null ? null : target - eaten
-  const word = () => {
-    if (left === null) {
-      return eaten === null ? 'kcal à viser' : 'kcal mangées'
-    }
-    return left >= 0 ? 'kcal à manger' : `kcal de plus${energy.at_least ? ', c’est bien' : ''}`
-  }
+  const figure = energyFigure(energy)
+  const protein = proteinSaid(energy)
   return Tile(
     h,
     {
@@ -233,18 +229,14 @@ const EnergyTile = <M>(h: Html.H<M>, energy: Energy) => {
       size: 'broad',
     },
     [
-      Figure(h, fmt(left === null ? (eaten ?? target) : Math.abs(left)), word()),
+      Figure(h, figure.value, figure.unit),
       eaten !== null && target !== null && Bar(h, share(eaten, target)),
-      protein_target_g !== null &&
+      protein !== null &&
         h.div.children(
-          h.p
-            .class('board-against')
-            .children(
-              protein_g === null
-                ? `${fmt(protein_target_g)} g de protéines à viser`
-                : `Protéines ${fmt(protein_g)} g sur ${fmt(protein_target_g)}`
-            ),
-          protein_g !== null && Bar(h, share(protein_g, protein_target_g))
+          h.p.class('board-against').children(protein),
+          protein_g !== null &&
+            protein_target_g !== null &&
+            Bar(h, share(protein_g, protein_target_g))
         ),
     ]
   )
