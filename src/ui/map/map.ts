@@ -181,13 +181,34 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
     )
   }
 
-  // A name that would cover a more important one is a dot, until the map is closer or turned
+  // The map's own corners, its buttons and its credit: no name goes under them
+  const controls = () => {
+    const frame = element.getBoundingClientRect()
+    return pipe(
+      Arr.fromIterable(
+        element.querySelectorAll<HTMLElement>(
+          '.maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right'
+        )
+      ),
+      Arr.map((corner) => corner.getBoundingClientRect()),
+      Arr.filter((box) => box.width > 0),
+      Arr.map((box) => ({
+        x: box.left - frame.left + box.width / 2,
+        y: box.bottom - frame.top,
+        width: box.width,
+        height: box.height,
+      }))
+    )
+  }
+
+  // A name that would cover a more important one, or go under the map's controls, is a dot, until
+  // the map is closer or turned
   const declutter = () => {
     const boxes = Arr.map(names, ({ marker, width, height }) => {
       const { x, y } = map.project(marker.getLngLat())
       return { x: x + inwards({ x, width }, element.clientWidth), y, width, height, point: x }
     })
-    const written = uncrowded(boxes)
+    const written = uncrowded(boxes, controls())
     for (const [i, { marker }] of names.entries()) {
       const box = boxes[i]
       const crowded = written[i] === false

@@ -174,6 +174,11 @@ describe('uncrowded', () => {
     ])
   })
 
+  test('leaves out a name under the map’s controls', () => {
+    const controls = { x: 340, y: 200, width: 40, height: 190 }
+    expect(uncrowded([name(330, 100), name(100, 100)], [controls])).toStrictEqual([false, true])
+  })
+
   test('writes a name whose only neighbour is left out', () => {
     expect(uncrowded([name(100, 100), name(170, 100), name(240, 100)])).toStrictEqual([
       true,
