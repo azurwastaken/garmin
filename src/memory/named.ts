@@ -80,11 +80,11 @@ const MONTHS: ReadonlyArray<readonly [string, number]> = [
   ['decembre', 12],
   ['dec', 12],
 ]
-const MONTH = `(${Arr.join(
+export const MONTH = `(${Arr.join(
   Arr.map(MONTHS, ([name]) => name),
   '|'
 )})(?![a-z])\\.?`
-const monthNumber = (name = '') =>
+export const monthNumber = (name = '') =>
   Option.getOrElse(
     Option.map(
       Arr.findFirst(MONTHS, ([word]) => word === name),
@@ -97,7 +97,7 @@ const exists = (month: number, day: number) =>
   Num.between(day, { minimum: 1, maximum: DAYS_IN[month - 1] ?? 0 })
 
 // Sunday first, as DateTime's weekDay counts them
-const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
+export const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
 const SHORT = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam']
 const FULL = Arr.join(WEEKDAYS, '|')
 const indexOf = (names: ReadonlyArray<string>, name = '') =>
@@ -167,7 +167,7 @@ const nextDaysN = (today: string, n: number) =>
     Arr.filter((day) => isDay(day) && day >= today),
     Arr.take(2)
   )
-const lastDayN = (today: string, n: number) =>
+export const lastDayN = (today: string, n: number) =>
   Arr.findFirst(
     Arr.makeBy(4, (months) => `${Str.slice(monthAfter(today, -months), 0, 8)}${pad(n)}`),
     (day) => isDay(day) && day < today

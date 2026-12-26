@@ -40,11 +40,7 @@ const said: Said = {
       ],
     },
     { kind: 'coffee', drink: 'filter', mg: 95, day: '2026-12-23', clock: null },
-    {
-      kind: 'thing',
-      text: 'rappeler le garage lundi matin',
-      due: { day: '2026-12-28', clock: '09:00' },
-    },
+    { kind: 'thing', text: 'rappeler le garage lundi matin' },
   ],
   answer: null,
   dropped: ['Un aliment sans nom n’est pas repris.'],
