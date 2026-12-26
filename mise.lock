@@ -378,6 +378,23 @@ checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.zip"
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/279056944"
 
+[[tools.xcodegen]]
+version = "2.49.1"
+backend = "aqua:yonaskolb/XcodeGen"
+specifiers = ["2.49.1"]
+
+[tools.xcodegen."platforms.macos-arm64"]
+checksum = "sha256:85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
+checksum_source = "mise-versions"
+url = "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip"
+url_api = "https://api.github.com/repos/yonaskolb/XcodeGen/releases/assets/862487951"
+
+[tools.xcodegen."platforms.macos-x64"]
+checksum = "sha256:85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
+checksum_source = "mise-versions"
+url = "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip"
+url_api = "https://api.github.com/repos/yonaskolb/XcodeGen/releases/assets/862487951"
+
 [[tools.zizmor]]
 version = "1.33.1"
 backend = "aqua:zizmorcore/zizmor"

@@ -1,0 +1,171 @@
+# The iPhone app's project, for XcodeGen (mise installs it on a Mac): `xcodegen` writes
+# Health.xcodeproj, the Info.plist and the entitlements, none of them in git.
+name: Health
+
+options:
+  developmentLanguage: fr
+  deploymentTarget:
+    iOS: '18.0'
+  createIntermediateGroups: true
+
+settings:
+  base:
+    # The app's name at Apple's: the extensions', the app group's and the background task's come
+    # from it. One's own app takes another
+    APP_ID: com.azurwastaken.health
+    SWIFT_VERSION: '6.0'
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: true
+    TARGETED_DEVICE_FAMILY: '1'
+    MARKETING_VERSION: '1.0'
+    CURRENT_PROJECT_VERSION: '1'
+    CODE_SIGN_STYLE: Automatic
+
+packages:
+  HealthCore:
+    path: Core
+
+targetTemplates:
+  # What the app and its two extensions share: the look with the site's own pictures and typefaces,
+  # the server as this phone talks to it, and the app group that holds the session
+  Part:
+    platform: iOS
+    sources:
+      - Shared
+      - Fonts
+      - path: ../public/fonts
+        name: Licences
+        includes: [archivo-OFL.txt, newsreader-OFL.txt]
+        buildPhase: resources
+      - path: ../public/themes/refuge
+        name: Landscapes
+        includes: ['*-square.webp']
+        buildPhase: resources
+    dependencies:
+      - package: HealthCore
+    entitlements:
+      path: Generated/${target_name}.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(APP_ID)]
+    info:
+      path: Generated/${target_name}.plist
+      properties:
+        CFBundleDisplayName: Health
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Read by the code (Shared/Vault.swift)
+        AppGroup: group.$(APP_ID)
+        # HTTPS everywhere, but for this machine alone: a simulator beside a server started here
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UIAppFonts:
+          - Newsreader-Regular.ttf
+          - Newsreader-Medium.ttf
+          - Archivo-Regular.ttf
+          - Archivo-SemiBold.ttf
+
+targets:
+  Health:
+    type: application
+    templates: [Part]
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: HealthWidgets
+      - target: HealthShare
+    info:
+      path: Generated/Health.plist
+      properties:
+        # What Siri may call it too: « Health » is Apple's own app
+        INAlternativeAppNames:
+          - INAlternativeAppName: Refuge
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: Pour photographier un repas dans « Dis-moi ».
+        # A long press on a page's picture offers to keep it
+        NSPhotoLibraryAddUsageDescription: Pour garder une image d’une page dans tes photos.
+        BGTaskSchedulerPermittedIdentifiers: [$(APP_ID).round]
+        UIBackgroundModes: [fetch]
+        UILaunchScreen:
+          UIColorName: Launch
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Health
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+
+  HealthWidgets:
+    type: app-extension
+    templates: [Part]
+    sources: [Widgets]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).widgets
+    info:
+      path: Generated/HealthWidgets.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  HealthShare:
+    type: app-extension
+    templates: [Part]
+    sources:
+      - Share
+      # The site full screen, as the app shows it
+      - App/WebController.swift
+      - App/say.js
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).share
+    info:
+      path: Generated/HealthShare.plist
+      properties:
+        CFBundleDisplayName: Dis-moi
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 1
+
+  # Run inside the app: its Keychain, its notifications, and the widget drawn for its pictures
+  HealthTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests, Shared, Widgets/DayView.swift]
+    dependencies:
+      - target: Health
+      - package: HealthCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).tests
+
+  # The app used by hand, in the simulator
+  HealthUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Health
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).uitests
+
+schemes:
+  Health:
+    build:
+      targets:
+        Health: all
+    test:
+      targets: [HealthTests, HealthUITests]

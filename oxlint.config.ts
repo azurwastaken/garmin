@@ -42,7 +42,7 @@ export default defineConfig({
     perf: 'error',
     style: 'off',
   },
-  ignorePatterns: ['node_modules', 'dist', '.claude', 'data'],
+  ignorePatterns: ['node_modules', 'dist', '.claude', 'data', 'ios'],
   rules: {
     // Flags every effect/unstable/* and effect/sql import; the app builds on them
     'effecttsgo/unstable-api-usage': 'off',

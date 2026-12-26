@@ -7,6 +7,11 @@ dist
 __pycache__
 mise.local.toml
 
+# The iPhone app's project, which XcodeGen writes (ios/project.yml), and its builds
+ios/*.xcodeproj
+ios/Generated
+ios/Core/.build
+
 # Personal health data: never in git
 data/
 .tokens/

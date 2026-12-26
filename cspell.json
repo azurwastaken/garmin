@@ -22,6 +22,10 @@
   ],
   "ignorePaths": [
     "dist",
+    "ios",
+    "mise.toml",
+    ".github/workflows/ios.yml",
+    ".gitignore",
     "pnpm-lock.yaml",
     "mise.lock",
     "*.py",
