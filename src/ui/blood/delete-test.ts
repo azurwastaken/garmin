@@ -8,8 +8,8 @@ import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { DeleteBlood } from './writes.ts'
 
-// A test removed from /bilans: a bin by its day, then the question, then the write; the page then
-// shows the latest one left
+// A test removed from /bilans: its words at the page's end, then the question, then the write; the
+// page then shows the latest one left
 
 const DeleteMessage = UiSchema.TaggedEnum({
   ClickedBin: {},
@@ -23,7 +23,7 @@ const DeleteTestNoDeps = Html.component({
   name: 'DeleteTest',
   props: Schema.Struct({ day: Schema.String, today: Schema.String }),
   model: Schema.Struct({
-    // The question asked: the bin was touched
+    // The question asked: its words were touched
     asking: Schema.Boolean,
     pending: Schema.Boolean,
     error: Schema.NullOr(Schema.String),
@@ -55,21 +55,17 @@ const DeleteTestNoDeps = Html.component({
     const day = withYear(shortDate, h.props.day, h.props.today)
     return h.div.class('blood-delete').children(
       h.button
-        .attrs({
-          type: 'button',
-          'aria-label': `Supprimer le bilan du ${day}`,
-          'aria-expanded': model.asking ? 'true' : 'false',
-        })
-        .class('icon-button')
+        .attrs({ type: 'button', 'aria-expanded': model.asking ? 'true' : 'false' })
+        .class('link')
         .on('click', DeleteMessage.ClickedBin())
-        .children(Icon(h, 'trash-2')),
+        .children(Icon(h, 'trash-2', 18), `Supprimer le bilan du ${day}`),
       model.asking &&
         h.div
           .class('blood-ask-delete')
           .attr('role', 'group')
           .attr('aria-label', 'Supprimer ce bilan')
           .children(
-            h.p(`Le bilan du ${day} et la lecture de Claude partent pour de bon.`),
+            h.p(`Supprimer le bilan du ${day} ? Il part pour de bon, avec la lecture de Claude.`),
             h.div.class('row').children(
               h.button
                 .attr('type', 'button')

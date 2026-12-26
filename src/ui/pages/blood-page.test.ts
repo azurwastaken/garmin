@@ -631,13 +631,13 @@ describe('BloodPage', () => {
     const { layer } = serverOf([DECEMBER, MAY])
     return Effect.gen(function* () {
       const play = yield* page()
-      // The bin asks first, and « Garder » keeps it
+      // Its words ask first, and « Garder » keeps it
       const bin = button('Supprimer le bilan du 18 décembre')
       yield* play.click(bin)
       yield* play.expect(bin).toHaveAttribute('aria-expanded', 'true')
-      yield* play.expect(text('partent pour de bon')).toExist()
+      yield* play.expect(text('Il part pour de bon')).toExist()
       yield* play.click(button('Garder'))
-      yield* play.expect(text('partent pour de bon')).toBeAbsent()
+      yield* play.expect(text('Il part pour de bon')).toBeAbsent()
       yield* play.click(bin)
       yield* play.click(button('Supprimer'))
       yield* play.expect(bin).toBeAbsent()
