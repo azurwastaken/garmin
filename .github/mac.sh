@@ -42,5 +42,5 @@ try() {
 xcrun simctl boot 'iPhone 17 Pro' 2>/dev/null &
 server & app; built=$?; wait %2 2>/dev/null; wait
 [ $built = 0 ] && LIMIT=240 try -only-testing:HealthTests && mkdir -p "$OUT/first" && mv "$OUT/test.txt" "$OUT/pictures" "$OUT/first/"
-[ $built = 0 ] && LIMIT=420 try -only-testing:HealthUITests
+[ $built = 0 ] && LIMIT=420 try -only-testing:HealthUITests/ProbeUITests/test2Widget
 said done

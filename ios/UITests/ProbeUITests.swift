@@ -23,7 +23,7 @@ final class ProbeUITests: XCTestCase {
     app.launchEnvironment["SERVER"] = (ProcessInfo.processInfo.environment["SERVER"] ?? "http://localhost:3399") + "/"
     app.launch()
     let allow = board.buttons["Allow"]
-    if allow.waitForExistence(timeout: 15) { allow.tap() }
+    if allow.waitForExistence(timeout: 4) { allow.tap() }
   }
 
   func test1Site() {
@@ -55,31 +55,22 @@ final class ProbeUITests: XCTestCase {
     sleep(2)
     // Apple's own Health is on another page, out of reach
     let icon = try XCTUnwrap(board.icons.matching(identifier: "Health").allElementsBoundByIndex.first { $0.isHittable })
-    picture("6-board")
     icon.press(forDuration: 1.6)
-    sleep(2)
-    picture("7-menu")
-    words("menu-tree", board.debugDescription)
-    XCUIDevice.shared.press(.home)
-    sleep(1)
-    XCUIDevice.shared.press(.home)
-    sleep(1)
-    // The other way, by the gallery
-    board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5)
-    sleep(2)
-    picture("8-edit")
-    words("edit-tree", board.debugDescription)
-    let edit = board.buttons["Edit"].firstMatch
-    if edit.exists { edit.tap(); sleep(1); picture("9-edit-menu"); words("edit-menu-tree", board.debugDescription) }
-    let gallery = board.buttons["Add Widget"].firstMatch
-    if gallery.exists { gallery.tap(); sleep(3); picture("10-gallery"); words("gallery-tree", board.debugDescription) }
-    let search = board.searchFields.firstMatch
-    if search.exists {
-      search.tap()
-      search.typeText("Health")
-      sleep(3)
-      picture("11-search")
-      words("search-tree", board.debugDescription)
-    }
+    let medium = board.buttons["Medium-sized widget"].firstMatch
+    XCTAssert(medium.waitForExistence(timeout: 10))
+    medium.tap()
+    sleep(4)
+    picture("7-placed")
+    words("placed-tree", board.debugDescription)
+    let tick = board.buttons["Cocher"].firstMatch
+    XCTAssert(tick.waitForExistence(timeout: 20))
+    tick.tap()
+    sleep(6)
+    picture("8-ticked")
+    words("ticked-tree", board.debugDescription)
+    app.launch()
+    sleep(5)
+    words("probe-after", app.staticTexts["probe"].firstMatch.label)
+    print("PROBE after", app.staticTexts["probe"].firstMatch.label)
   }
 }
