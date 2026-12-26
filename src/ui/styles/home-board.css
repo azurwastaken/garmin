@@ -368,6 +368,7 @@
   margin: 0;
   padding: 0 4px;
   background: none;
+  box-shadow: none;
 }
 .home[data-home='board'] > .journal > summary {
   min-height: 44px;

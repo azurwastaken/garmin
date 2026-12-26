@@ -196,9 +196,6 @@
   line-height: 0.92;
   text-transform: uppercase;
 }
-:root .brand {
-  line-height: 32px;
-}
 :root .hello h1 {
   font-size: clamp(64px, 21vw, 112px);
   line-height: 0.86;
@@ -211,6 +208,9 @@
   line-height: 1;
   letter-spacing: 0;
   text-transform: uppercase;
+}
+:root .brand {
+  line-height: 32px;
 }
 /* A card's title, a fold's, a shelf's: smaller, in the same letters */
 :root .card > :is(h2, h3):first-child,
@@ -244,6 +244,15 @@
 /* The field of colour: flat, cut on a slant by a line */
 :root .home::before {
   background: linear-gradient(174deg, var(--sky) 72%, var(--accent) 72.1% 72.9%, transparent 73%);
+}
+/* No line where words would cross it: the thread, and the board on a narrow screen, fade */
+:root .home[data-home='thread']::before {
+  background: linear-gradient(var(--sky) 50%, transparent);
+}
+@media (max-width: 1023px) {
+  :root .home[data-home='board']::before {
+    background: linear-gradient(var(--sky) 50%, transparent);
+  }
 }
 @media (min-width: 1024px) {
   /* Beside the dial, the day's rows on white: the line passes behind them */

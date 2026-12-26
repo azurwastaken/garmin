@@ -339,7 +339,8 @@ a.thread-title:hover {
   text-underline-offset: 3px;
 }
 
-.thread-pane > .journal {
+/* A row of the pane, whatever a theme makes of a card */
+.thread-page .thread-pane > .journal {
   margin: 0;
   padding: 0;
   border: 0;
@@ -348,7 +349,7 @@ a.thread-title:hover {
   background: none;
   box-shadow: none;
 }
-.thread-pane > .thread-goals + .journal {
+.thread-page .thread-pane > .thread-goals + .journal {
   margin-top: -32px;
 }
 .thread-page .thread-pane > .journal > summary {

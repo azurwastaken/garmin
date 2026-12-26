@@ -178,8 +178,8 @@ const CHANGE_LINK: Record<
 const ChangeCard = <M>(h: Html.H<M>, change: Change, week: string) =>
   h.section.class('change', 'card', 'tinted').children(
     h.h2(change.kind === 'go_on' ? 'La semaine prochaine' : 'À changer la semaine prochaine'),
-    h.p.class('change-text').children(change.text),
-    h.p.class('note').children(change.why),
+    h.p.class('change-text').children(unbroken(change.text)),
+    h.p.class('note').children(unbroken(change.why)),
     change.link !== null &&
       h.a
         .class('cta')

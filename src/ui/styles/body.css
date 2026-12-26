@@ -6,7 +6,6 @@
   position: relative;
   height: clamp(380px, 70vh, 720px);
   overflow: hidden;
-  background: var(--page);
   /* A drag turns the model: it never selects the text around it */
   user-select: none;
 }

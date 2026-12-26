@@ -230,6 +230,15 @@
 :root :is(.card, .hud-panel) {
   box-shadow: inset 0 0 0 1px var(--line);
 }
+/* What stays in sight in a session has no flat ground over the lights: a mist at the top, nothing
+   around the button that starts it */
+:root .player-bar {
+  background: none;
+  backdrop-filter: blur(20px);
+}
+:root .player:not(.player-running) .player-actions {
+  background: none;
+}
 /* On the home the lights cross the hour's sky */
 :root .home::before {
   background:

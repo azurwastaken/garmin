@@ -203,7 +203,8 @@ export const createScene = (
     powerPreference: 'high-performance',
   })
   const stage = new Stage()
-  stage.background = new Color(palette.stage)
+  // The hologram lights its own dark; the ink is drawn on the page, whatever is behind it
+  stage.background = hologram ? new Color(palette.stage) : null
   const camera = new PerspectiveCamera(32, 1, 0.01, 20)
   // The whole body in view, head to toes (1.71 m), with a margin
   camera.position.set(0, 0.92, 3.5)
