@@ -1,4 +1,7 @@
-import type { Energy } from '../../day/day.ts'
+import { Number as Num } from 'effect'
+import type { Html } from 'effect/ui/html'
+
+import type { DayGoal, Energy } from '../../day/day.ts'
 import { fmt } from '../../format.ts'
 
 // The figures the arrangements of the home page share, in the same words. A total with a food
@@ -37,3 +40,29 @@ export const proteinSaid = (energy: Energy) => {
 // « 1 200 sur 2 600 », « au moins 2 700 sur 2 400 »
 export const eatenSaid = (energy: Energy, eaten: number, target: number) =>
   `${unsure(energy, 'kcal') ? 'au moins ' : ''}${fmt(eaten)} sur ${fmt(target)}`
+
+// A part of a whole, in percent from 0 to 100
+export const share = (value: number, whole: number) =>
+  whole <= 0 ? 0 : Num.clamp(Math.round((value / whole) * 100), { minimum: 0, maximum: 100 })
+
+// A bar filled to a percent; its figure is said beside it
+export const Bar = <M>(h: Html.H<M>, percent: number) =>
+  h.div
+    .class('bar')
+    .attr('aria-hidden', 'true')
+    .children(h.i.style({ width: `${percent}%` }))
+
+const VERDICT: Record<NonNullable<DayGoal['verdict']>, string> = {
+  keep: 'tient',
+  adapt: 'à adapter',
+  change: 'à changer',
+}
+
+// Too early for a verdict: what was done of what was due
+const sofarOf = (goal: DayGoal) => (goal.due === 0 ? 'nouveau' : `${goal.done} sur ${goal.due}`)
+
+// How a goal's method holds
+export const GoalTag = <M>(h: Html.H<M>, goal: DayGoal) =>
+  h.span
+    .class('tag', goal.verdict !== null && goal.verdict !== 'keep' && 'wait')
+    .children(goal.verdict === null ? sofarOf(goal) : VERDICT[goal.verdict])

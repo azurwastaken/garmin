@@ -1,8 +1,8 @@
-import { Array as Arr, Number as Num } from 'effect'
+import { Array as Arr } from 'effect'
 import type { View } from 'effect/ui'
 import type { Html } from 'effect/ui/html'
 
-import type { DayGoal, DayView, Energy, WeekView } from '../../day/day.ts'
+import type { DayView, Energy, WeekView } from '../../day/day.ts'
 import { minutesSaid } from '../../day/words.ts'
 import { minuteOf } from '../../days.ts'
 import type { Feature } from '../../features.ts'
@@ -14,7 +14,7 @@ import { countdownOf } from '../map/race-words.ts'
 import type { PlaceKey } from '../nav.ts'
 import { AppRoute } from '../routes.ts'
 
-import { energyFigure, proteinSaid } from './figures.ts'
+import { Bar, energyFigure, GoalTag, proteinSaid, share } from './figures.ts'
 
 // Under the day, the four things it stands on: what was eaten, the night, the week, what lies
 // ahead. One figure each and the drawing that explains it; the card opens its page.
@@ -40,12 +40,6 @@ const Card = <M, Children extends View.Children<M>>(
       ),
       children
     )
-
-const share = (value: number, whole: number) =>
-  whole <= 0 ? 0 : Num.clamp(Math.round((value / whole) * 100), { minimum: 0, maximum: 100 })
-
-const Bar = <M>(h: Html.H<M>, percent: number) =>
-  h.div.class('bar').children(h.i.style({ width: `${percent}%` }))
 
 // What is left to eat, or eaten when there is no plan
 const EnergyCard = <M>(h: Html.H<M>, energy: Energy, href: string) => {
@@ -164,15 +158,6 @@ const WeekCard = <M>(h: Html.H<M>, week: WeekView, href: string) => {
   ])
 }
 
-const VERDICT: Record<NonNullable<DayGoal['verdict']>, string> = {
-  keep: 'tient',
-  adapt: 'à adapter',
-  change: 'à changer',
-}
-
-// Too early for a verdict: what was done of what was due
-const sofarOf = (goal: DayGoal) => (goal.due === 0 ? 'nouveau' : `${goal.done} sur ${goal.due}`)
-
 // « 12 jours », « Demain », « Jour J », as the race page says it
 const Countdown = <M>(h: Html.H<M>, days: number) => {
   const { figure, unit } = countdownOf(days)
@@ -212,14 +197,7 @@ const AheadCard = <M>(
           .class('ahead-goals')
           .children(
             Arr.map(Arr.take(goals, 3), (goal) =>
-              h.li
-                .key(goal.id)
-                .children(
-                  h.span(goal.title),
-                  h.span
-                    .class('tag', goal.verdict !== null && goal.verdict !== 'keep' && 'wait')
-                    .children(goal.verdict === null ? sofarOf(goal) : VERDICT[goal.verdict])
-                )
+              h.li.key(goal.id).children(h.span(goal.title), GoalTag(h, goal))
             )
           ),
       goals.length > 3 && h.p.class('note').children(`et ${plural(goals.length - 3, 'autre')}`),

@@ -17,12 +17,9 @@ export const Words = <M>(h: Html.H<M>, spans: ReadonlyArray<Span>) =>
       : h.a.attr('href', span.href).children(unbroken(span.text))
   )
 
-const capitalized = (text: string) =>
-  `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
-
 // The day and the hello, the page's title
 export const Greeting = <M>(h: Html.H<M>, view: DayView) => [
-  h.p.class('kicker').children(capitalized(longDay(view.today))),
+  h.p.class('kicker').children(Str.capitalize(longDay(view.today))),
   h.h1(view.brief.hello),
 ]
 

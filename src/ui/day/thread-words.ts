@@ -23,7 +23,7 @@ export const pastSaid = (done: number, missed: number, clock: string) => {
     Arr.filter(parts, (part): part is string => part !== false),
     ', '
   )
-  return `${Str.toUpperCase(Str.slice(said, 0, 1))}${Str.slice(said, 1)}`
+  return Str.capitalize(said)
 }
 
 export interface Figure {

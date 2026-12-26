@@ -1,4 +1,4 @@
-import { Array as Arr, Layer, Number as Num, Option, Schema } from 'effect'
+import { Array as Arr, Layer, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Component } from 'effect/ui'
 import type { View } from 'effect/ui'
@@ -31,7 +31,7 @@ import {
   toTick,
   weightAgainst,
 } from './board-words.ts'
-import { energyFigure, proteinSaid } from './figures.ts'
+import { Bar, energyFigure, GoalTag, proteinSaid, share } from './figures.ts'
 import { momentWhen } from './moment-look.ts'
 import { MomentTick } from './tick.ts'
 
@@ -69,15 +69,6 @@ const Figure = <M>(h: Html.H<M>, value: string, unit: string | null = null) =>
 
 const Against = <M>(h: Html.H<M>, text: string | null) =>
   text !== null && h.p.class('board-against').children(text)
-
-const share = (value: number, whole: number) =>
-  whole <= 0 ? 0 : Num.clamp(Math.round((value / whole) * 100), { minimum: 0, maximum: 100 })
-
-const Bar = <M>(h: Html.H<M>, percent: number) =>
-  h.div
-    .class('bar')
-    .attr('aria-hidden', 'true')
-    .children(h.i.style({ width: `${percent}%` }))
 
 type Nights = DashboardView['dashboard']['nights']
 
@@ -303,15 +294,6 @@ const RaceTile = <M>(h: Html.H<M>, race: NonNullable<DayView['race']>) => {
   )
 }
 
-const VERDICT: Record<NonNullable<DayGoal['verdict']>, string> = {
-  keep: 'tient',
-  adapt: 'à adapter',
-  change: 'à changer',
-}
-
-// Too early for a verdict: what was done of what was due
-const sofarOf = (goal: DayGoal) => (goal.due === 0 ? 'nouveau' : `${goal.done} sur ${goal.due}`)
-
 const GoalsTile = <M>(h: Html.H<M>, goals: ReadonlyArray<DayGoal>) =>
   Tile(
     h,
@@ -332,9 +314,7 @@ const GoalsTile = <M>(h: Html.H<M>, goals: ReadonlyArray<DayGoal>) =>
               .key(goal.id)
               .children(
                 h.span.class('board-goal').children(goal.title),
-                h.span
-                  .class('tag', goal.verdict !== null && goal.verdict !== 'keep' && 'wait')
-                  .children(goal.verdict === null ? sofarOf(goal) : VERDICT[goal.verdict]),
+                GoalTag(h, goal),
                 goal.due > 0 && Bar(h, share(goal.done, goal.due))
               )
           )
