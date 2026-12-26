@@ -439,6 +439,21 @@ describe('SessionPlayer', () => {
     }).pipe(over(hostOf(apiOf({}), device)))
   })
 
+  test.effect('names no load in the fold of a set without one', () => {
+    const squat = exerciseOf({ id: 'squat', name: 'Squat gobelet', advice: { step_kg: null } })
+    const device = deviceOf({ store: { [STORE]: jsonOf(atSquats) } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, {
+        session: { ...SESSION, exercises: { squat } },
+      })
+      yield* play
+        .expect(Locator.className('player-more'))
+        .toHaveText(
+          'Plus facile, plus dur, musclesPlus facile. Sans charge.Plus dur. Sur une jambe.Muscles. Quadriceps, fessiers'
+        )
+    }).pipe(over(hostOf(apiOf({}), device)))
+  })
+
   test.effect('writes a machine’s settings from the set it is used for', () => {
     const press = exerciseOf({
       id: 'press',

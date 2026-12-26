@@ -574,6 +574,8 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
   const left = running ? secondsLeft(session, run, model.now) : target
   // The tempo in words where it is done, the figures for the rest of the page
   const said = tempoWords(step.tempo)
+  // A set with a load to put on: why that load, in the fold
+  const loaded = step.logged && exercise !== undefined && exercise.advice.step_kg !== null
   // A hold: its clock started by a tap, then stopped early if need be
   const clock = running
     ? h.button
@@ -641,10 +643,8 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
       h.details
         .class('player-more')
         .children(
-          h.summary('La charge, plus facile, plus dur'),
-          step.logged &&
-            exercise.advice.step_kg !== null &&
-            h.p.class('note').children(h.strong('La charge.'), ` ${exercise.advice.why}`),
+          h.summary(loaded ? 'La charge, plus facile, plus dur' : 'Plus facile, plus dur, muscles'),
+          loaded && h.p.class('note').children(h.strong('La charge.'), ` ${exercise.advice.why}`),
           h.p.class('note').children(h.strong('Plus facile.'), ` ${exercise.regression}`),
           exercise.harder !== null &&
             h.p.class('note').children(h.strong('Plus dur.'), ` ${exercise.harder}`),
