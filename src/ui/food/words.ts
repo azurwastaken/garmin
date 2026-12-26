@@ -1,5 +1,6 @@
 import { fmt } from '../../format.ts'
 import type { Eaten } from '../../nutrition/eaten.ts'
+import { proteinLags } from '../../nutrition/plan.ts'
 import type { DayTarget } from '../../nutrition/plan.ts'
 
 // What /repas says of a day, in the coach's words, and the figures its ring and bars draw. A total
@@ -20,7 +21,7 @@ const leftWords = (day: Day, target: DayTarget) => {
   }
   // Said once: « environ » before the kcal holds for the protein after them
   const grams = `${!about && day.partial.includes('protein_g') ? 'environ ' : ''}${fmt(protein)}\u00A0g`
-  return protein / target.protein_g > left / target.kcal
+  return proteinLags({ kcal: left, protein_g: protein }, target)
     ? `${kcalLeft}. Il te manque surtout des protéines, ${grams}.`
     : `${kcalLeft}, dont ${grams} de protéines.`
 }

@@ -25,4 +25,20 @@ describe('painSubject', () => {
   test('falls back on a plain subject for an id the catalog does not name', () => {
     expect(painSubject('patellar_tendon_r')).toBe('Ta douleur notée est')
   })
+
+  // A midline structure is its bare French name, one word or more
+  test('tells an id from a name of one word by its underscore', () => {
+    expect(painSubject('sacrum')).toBe('Ton sacrum est')
+    expect(painSubject('coccyx')).toBe('Ton coccyx est')
+  })
+
+  test('agrees another verb as it agrees « est »', () => {
+    const gone = { one: 'ne fait plus mal', many: 'ne font plus mal' }
+    expect(painSubject('tendons fibulaires, côté droit', gone)).toBe(
+      'Tes tendons fibulaires droits ne font plus mal'
+    )
+    expect(painSubject('malléole latérale, côté gauche', gone)).toBe(
+      'Ta malléole latérale gauche ne fait plus mal'
+    )
+  })
 })

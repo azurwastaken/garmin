@@ -90,6 +90,13 @@ export interface DayTarget {
   readonly run_carbs_g_per_h: { readonly min: number; readonly max: number } | null
 }
 
+// The protein lags behind the kcal: more of its target is left than of theirs. The food page and
+// the home's afternoon then say it apart
+export const proteinLags = (
+  left: { readonly kcal: number; readonly protein_g: number },
+  target: Pick<DayTarget, 'kcal' | 'protein_g'>
+) => left.protein_g / target.protein_g > left.kcal / target.kcal
+
 // What the plan asks of a day of that type: its kcal, the protein, carbs during a long day's run
 export const targetFor = (
   plan: Pick<NutritionPlan, 'kcal' | 'protein_g' | 'long_run_carbs_g_per_h'>,

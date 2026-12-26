@@ -157,9 +157,10 @@ const nameAndSide = (label: string): readonly [string, Side] =>
   )
 
 // A label as structureLabel writes it, said plainly: « gastrocnémien médial (mollet), côté droit »
-// is « ton mollet droit »; null for an id without the catalog to name it
+// is « ton mollet droit »; null for an id without the catalog to name it, told by its underscore
+// (« sacrum » is a name)
 export const plainArea = (label: string): Area | null => {
-  if (/^[a-z0-9_]+$/u.test(label)) {
+  if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/u.test(label)) {
     return null
   }
   const [french, side] = nameAndSide(label)
