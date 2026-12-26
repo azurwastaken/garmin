@@ -188,6 +188,8 @@ export const CaffeineCurve = Html.component({
     if (shape === null) {
       return h.div.class('chart').onMount(measure)
     }
+    // The threshold's name under its line when there is room above the baseline
+    const labelUnder = shape.baseline - shape.threshold > 24
     const hovered = model.hover === null ? undefined : shape.points[model.hover]
     const text = (cls: string, at: { x: number; y: number }, anchor: string, words: string) =>
       h.svgText
@@ -241,19 +243,6 @@ export const CaffeineCurve = Html.component({
               y1: shape.threshold.toFixed(1),
               y2: shape.threshold.toFixed(1),
             }),
-            text(
-              'cafe-label',
-              // Under its line when there is room above the baseline, clear of bedtime's dot
-              {
-                x: shape.bedtime.x - 14,
-                y:
-                  shape.baseline - shape.threshold > 24
-                    ? shape.threshold + 16
-                    : shape.threshold - 6,
-              },
-              'end',
-              `${mg(BEDTIME_LEFT_MG)}, le seuil pour bien dormir`
-            ),
             text('tick', { x: width - PAD.right, y: shape.top - 8 }, 'end', mg(shape.max)),
             // The last coffee advised
             shape.cutoff !== null && [
@@ -261,7 +250,8 @@ export const CaffeineCurve = Html.component({
                 x1: shape.cutoff.x.toFixed(1),
                 x2: shape.cutoff.x.toFixed(1),
                 y1: String(shape.top),
-                y2: String(shape.baseline),
+                // Down to the threshold when its name is written under it
+                y2: String(labelUnder ? shape.threshold : shape.baseline),
               }),
               text(
                 'cafe-label strong',
@@ -272,6 +262,17 @@ export const CaffeineCurve = Html.component({
             ],
             h.path.class('line cafe-line').attrs({ d: shape.past }),
             shape.future !== '' && h.path.class('line cafe-line later').attrs({ d: shape.future }),
+            // Its name over the lines, its halo masking what crosses it
+            text(
+              'cafe-label',
+              // Under its line when there is room above the baseline, clear of bedtime's dot
+              {
+                x: shape.bedtime.x - 14,
+                y: labelUnder ? shape.threshold + 16 : shape.threshold - 6,
+              },
+              'end',
+              `${mg(BEDTIME_LEFT_MG)}, le seuil pour bien dormir`
+            ),
             // Bedtime, and what will be left then
             h.circle.class('cafe-dot').attrs({
               cx: shape.bedtime.x.toFixed(1),
