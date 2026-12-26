@@ -9,8 +9,9 @@ import type { SleepAverages, SleepNight, SleepSpan, UsualNight } from '../../sta
 // The sleep page's sentences, built from the nights: the lead (the night against the usual one,
 // and its HRV), the night's name, the schedule and the period against the one before
 
-// Under this gap, a night is as long as the usual one
-const SAME_S = 10 * 60
+// Under ten minutes apart, a night is as long as the usual one: the sleep page and the home say it
+// alike
+export const asUsual = (gap_s: number) => Math.abs(gap_s) < 10 * 60
 
 // The usual night in one line, under the night's figure: « D’habitude 7 h 26, de 22:46 à 06:23. »
 export const usualWords = (usual: UsualNight) => {
@@ -48,7 +49,7 @@ const lengthSentence = (slept: number, usual: number | null) => {
     return `Tu as dormi ${hours(slept)}.`
   }
   const gap = slept - usual
-  if (Math.abs(gap) < SAME_S) {
+  if (asUsual(gap)) {
     return `Tu as dormi ${hours(slept)}, comme d’habitude.`
   }
   return `Tu as dormi ${hours(slept)}, ${gapWords(gap)} de ${gap > 0 ? 'plus' : 'moins'} que d’habitude.`
@@ -68,13 +69,14 @@ export const hrvPlace = (night: SleepNight) => {
 
 // The page's lead: last night against the usual one, and where its HRV sits. What to do today is
 // the morning's decision on the home page, from its own measures: the page says no more than the
-// facts, so the two never disagree. An older night only says it is the last one measured.
+// facts, so the two never disagree. An older night only says it is the last one measured, true at
+// any hour (from midnight to the sync, last night is not slept yet).
 export const nightLead = (night: SleepNight, usual: UsualNight, today: string) => {
   if (night.sleep_s === null) {
     return 'Ta montre n’a pas mesuré la nuit.'
   }
   if (night.day !== today) {
-    return `Pas de nuit mesurée cette nuit. La dernière, ${dayWords(night.day, today)}, a duré ${hours(night.sleep_s)}.`
+    return `La dernière nuit mesurée, ${dayWords(night.day, today)}, a duré ${hours(night.sleep_s)}.`
   }
   const place = hrvPlace(night)
   return pipe(

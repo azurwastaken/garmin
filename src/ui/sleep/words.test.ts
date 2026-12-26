@@ -86,7 +86,7 @@ describe('nightLead', () => {
   test('says when the last night measured is an older one, or was not measured', () => {
     assert.strictEqual(
       nightLead(nightOf(addDays(TODAY, -1)), usual(26_100), TODAY),
-      'Pas de nuit mesurée cette nuit. La dernière, hier, a duré 7 h 15.'
+      'La dernière nuit mesurée, hier, a duré 7 h 15.'
     )
     assert.strictEqual(
       nightLead(nightOf(TODAY, { sleep_s: null }), usual(26_100), TODAY),
