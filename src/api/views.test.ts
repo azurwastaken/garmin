@@ -17,14 +17,14 @@ const run = (extra: Partial<SyncRunView>): SyncRunView => ({
   ...extra,
 })
 
-const garmin = (logged_in: boolean, runs: ReadonlyArray<SyncRunView>) => ({
+const garmin = (logged_in: boolean, runs: Array<SyncRunView>) => ({
   session: { logged_in, account: null, expires_at: null, saved_at: null, refreshable: logged_in },
   syncing: false,
   backfilling: false,
   runs,
 })
 
-const troubleOf = (logged_in: boolean, runs: ReadonlyArray<SyncRunView>) =>
+const troubleOf = (logged_in: boolean, runs: Array<SyncRunView>) =>
   dayGarminOf(garmin(logged_in, runs), null).trouble
 
 describe('the day’s Garmin', () => {

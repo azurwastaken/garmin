@@ -155,16 +155,18 @@ const TREND: Record<BriefInput['pains'][number]['trend'], string> = {
   better: ', et ça baisse',
 }
 
+// A verb, agreed with one area or with several
+const IS = { one: 'est', many: 'sont' }
+const GONE = { one: 'ne fait plus mal', many: 'ne font plus mal' }
+
 // « gastrocnémien médial (mollet), côté droit » said plainly, its verb agreed: « Ton mollet droit
 // est »
-export const painSubject = (label: string, verb = { one: 'est', many: 'sont' }): string => {
+export const painSubject = (label: string, verb = IS): string => {
   const area = plainArea(label)
   return area === null
     ? `Ta douleur notée ${verb.one}`
     : `${Str.capitalize(area.said)} ${area.plural ? verb.many : verb.one}`
 }
-
-const GONE = { one: 'ne fait plus mal', many: 'ne font plus mal' }
 
 // The worst pain as a fact: what to do with it is the morning's decision
 const painLine = (input: BriefInput): Line | null =>
