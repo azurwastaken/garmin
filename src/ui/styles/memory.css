@@ -39,7 +39,9 @@
   border-radius: var(--round-4);
   background: var(--surface);
   font: var(--voice-weight) 21px/1.4 var(--voice);
-  resize: vertical;
+  resize: none;
+  field-sizing: content;
+  max-height: 60dvh;
 }
 .memory-page .memory-box textarea::placeholder {
   color: var(--muted);

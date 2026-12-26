@@ -32,10 +32,15 @@ const Head = <M>(h: Html.H<M>, view: DayView) => {
                   h.span.key(String(index)).children(index > 0 && ' ', Words(h, line))
                 )
               ),
-          Status(h, view),
-          UnwellButton(h, view)
+          Status(h, view)
         ),
-      action !== null && h.a.class('cta').attr('href', action.href).children(action.label)
+      (action !== null || view.status === null) &&
+        h.div
+          .class('board-acts')
+          .children(
+            action !== null && h.a.class('cta').attr('href', action.href).children(action.label),
+            UnwellButton(h, view)
+          )
     )
 }
 
