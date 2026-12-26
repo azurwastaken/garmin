@@ -82,6 +82,7 @@ const sessionsOf = (morning: Morning): Array<SessionToDo> => {
     return {
       id: session.id === null ? 'proposal' : String(session.id),
       name: session.name,
+      sport: session.sport,
       minutes: session.minutes,
       decided: decided?.text ?? morning.decision.text,
       href: session.kind === 'strength' ? playerOf(morning, decided) : null,

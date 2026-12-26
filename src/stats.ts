@@ -1007,7 +1007,7 @@ export class Stats extends Context.Service<
 
       const week = Effect.fn('Stats.week')(function* (today: string) {
         const monday = mondayOf(today)
-        const [night] = yield* sql<DayFacts['sleep'] & {}>`
+        const [night] = yield* sql<NonNullable<DayFacts['sleep']>>`
           SELECT day, sleep_start AS start, sleep_end AS end FROM daily
           WHERE sleep_end IS NOT NULL AND day <= ${today} ORDER BY day DESC LIMIT 1`
         const activities = yield* sql<WeekActivity>`

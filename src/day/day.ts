@@ -54,6 +54,9 @@ export interface Moment {
   // How long it lasts: an activity's elapsed time, a planned session's duration; null for the rest
   readonly minutes: number | null
   readonly place: MomentPlace
+  // Garmin's sport key (running, cycling, strength_training…) of a session or an activity; null for
+  // the rest
+  readonly sport: string | null
   readonly title: string
   readonly detail: string | null
   readonly href: string | null

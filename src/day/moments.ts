@@ -22,6 +22,7 @@ import type { WeekActivity } from './week.ts'
 export interface SessionToDo {
   readonly id: string
   readonly name: string
+  readonly sport: string | null
   readonly minutes: number | null
   // The morning's words for it
   readonly decided: string
@@ -148,9 +149,11 @@ const PLACE: Record<MomentKind, MomentPlace> = {
 }
 
 const draft = (
-  moment: Omit<Draft, 'detail' | 'href' | 'tick' | 'open' | 'minutes' | 'place'> & Partial<Draft>
+  moment: Omit<Draft, 'detail' | 'href' | 'tick' | 'open' | 'minutes' | 'place' | 'sport'> &
+    Partial<Draft>
 ): Draft => ({
   minutes: null,
+  sport: null,
   place: PLACE[moment.kind],
   detail: null,
   href: null,
@@ -197,6 +200,7 @@ const activityOf = (activity: WeekActivity): Draft =>
     clock: activity.clock,
     state: 'done',
     minutes: Math.round(activity.elapsed_minutes),
+    sport: activity.sport,
     title: activity.name ?? sport(activity.sport),
     detail: activityDetail(activity),
     href: AppRoute.Activity.href({ params: { id: String(activity.id) } }),
@@ -211,6 +215,7 @@ const sessionOf =
       clock: null,
       state: late && !session.rest ? 'missed' : 'ahead',
       minutes: session.minutes,
+      sport: session.sport,
       title: session.name,
       detail: session.decided,
       href: session.href,
