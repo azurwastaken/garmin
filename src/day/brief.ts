@@ -4,10 +4,8 @@ import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import { fmt } from '../format.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
-import { PAIN_STOP } from '../morning/decision.ts'
-import type { PainZone } from '../morning/decision.ts'
 import type { StatusPeriod } from '../morning/status.ts'
-import type { Verdict } from '../today.ts'
+import type { Light, Verdict } from '../today.ts'
 import { AppRoute } from '../ui/routes.ts'
 
 import type { Brief, DayGarmin, Energy, Moment, Part, Span } from './day.ts'
@@ -31,7 +29,7 @@ export interface BriefInput {
   readonly pains: ReadonlyArray<{
     readonly label: string
     readonly latest: number
-    readonly zone: PainZone
+    readonly trend: 'worse' | 'steady' | 'better'
   }>
   // Today's
   readonly activities: ReadonlyArray<WeekActivity>
@@ -58,7 +56,19 @@ const sleepLink = (seconds: number) => link(sleepSaid(seconds), AppRoute.Sleep.h
 
 const isShort = (sleep_s: number | null) => sleep_s !== null && sleep_s < SHORT_NIGHT_H * 3600
 
-const judgedLine = (light: 'green' | 'orange' | 'red', sleep_s: number | null): Line => {
+// What the body says after the night's length, a short night or not
+const AFTER: Record<Light, string> = {
+  green: ', et ton cœur est calme.',
+  orange: ', mais ton corps récupère encore.',
+  red: ', mais ton corps demande du repos.',
+}
+const AFTER_SHORT: Record<Light, string> = {
+  green: ', mais ton corps est prêt.',
+  orange: ', et ton corps récupère encore.',
+  red: ', et ton corps demande du repos.',
+}
+
+const judgedLine = (light: Light, sleep_s: number | null): Line => {
   if (sleep_s === null) {
     const body = {
       green: 'Ton cœur est calme ce matin.',
@@ -68,19 +78,9 @@ const judgedLine = (light: 'green' | 'orange' | 'red', sleep_s: number | null): 
     return [body[light]]
   }
   const slept = sleepLink(sleep_s)
-  if (light === 'red') {
-    return ['Nuit difficile, ', slept, ', ton corps demande du repos.']
-  }
-  if (isShort(sleep_s)) {
-    return [
-      'Nuit courte, ',
-      slept,
-      light === 'green' ? ', mais ton corps est prêt.' : ', et ton corps récupère encore.',
-    ]
-  }
-  return light === 'green'
-    ? ['Tu as bien dormi, ', slept, ', et ton cœur est calme.']
-    : ['Tu as dormi ', slept, ', mais ton corps récupère encore.']
+  return isShort(sleep_s)
+    ? ['Nuit courte, ', slept, AFTER_SHORT[light]]
+    : [light === 'green' ? 'Tu as bien dormi, ' : 'Tu as dormi ', slept, AFTER[light]]
 }
 
 const nightLine = (input: BriefInput): Line | null => {
@@ -94,7 +94,7 @@ const nightLine = (input: BriefInput): Line | null => {
   switch (verdict.kind) {
     case 'no-night': {
       return garmin.trouble === null
-        ? ['Ta nuit n’est pas encore arrivée de la montre.']
+        ? ['La montre n’a pas encore envoyé ta nuit.']
         : ['La synchro Garmin a besoin de toi, ta nuit n’est pas arrivée.']
     }
     case 'too-few': {
@@ -126,21 +126,21 @@ const decisionLine = (decision: string | null): Line | null =>
 const capitalized = (text: string) =>
   `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
 
-const painAdvice = (zone: PainZone, latest: number) => {
-  if (zone !== 'lower_limb') {
-    return 'écoute-la'
-  }
-  return latest >= PAIN_STOP ? 'pas de course aujourd’hui' : 'garde la course en facile'
+const TREND: Record<BriefInput['pains'][number]['trend'], string> = {
+  worse: ', en hausse',
+  steady: '',
+  better: ', en baisse',
 }
 
+// The worst pain as a fact: what to do with it is the morning's decision
 const painLine = (input: BriefInput): Line | null =>
   pipe(
     Arr.head(input.pains),
     Option.filter(() => input.status?.kind !== 'injured'),
     Option.map((pain): Line => [
-      `${capitalized(pain.label)}, `,
+      `${capitalized(pain.label)}, à `,
       link(`${pain.latest} sur 10`, AppRoute.Body.href()),
-      `, ${painAdvice(pain.zone, pain.latest)}.`,
+      `${TREND[pain.trend]}.`,
     ]),
     Option.getOrNull
   )
@@ -238,21 +238,23 @@ const allDoneLine = (moments: ReadonlyArray<Moment>): Line | null =>
 
 const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
   const { part, moments } = input
+  // Without the watch, the morning decides on nothing
+  const decision = input.garmin.connected ? decisionLine(input.decision) : null
   switch (part) {
     case 'morning': {
       return [
         statusLine(input.status),
-        nightLine(input),
-        decisionLine(input.decision),
+        input.status?.kind === 'ill' ? null : nightLine(input),
+        decision,
         painLine(input),
       ]
     }
     case 'afternoon': {
       return Option.isSome(pendingSession(moments))
-        ? [decisionLine(input.decision), painLine(input), energyLine(input.energy, part)]
+        ? [['Ta séance n’est pas encore faite.'], decision, painLine(input)]
         : [
             statusLine(input.status),
-            doneLine(input.activities) ?? decisionLine(input.decision),
+            doneLine(input.activities) ?? decision,
             energyLine(input.energy, part),
             allDoneLine(moments),
           ]
@@ -262,7 +264,7 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
       return bedNear
         ? [bedLine(input.bed), doneLine(input.activities), energyLine(input.energy, part)]
         : [
-            Option.isSome(pendingSession(moments)) ? decisionLine(input.decision) : null,
+            Option.isSome(pendingSession(moments)) ? decision : null,
             doneLine(input.activities) ?? missedLine(moments),
             energyLine(input.energy, part),
             bedLine(input.bed),
