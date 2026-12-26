@@ -2,7 +2,7 @@ import { Array as Arr, Option, String as Str } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { daysBetween } from '../../days.ts'
-import { fmt, shortDate, unbroken, withYear } from '../../format.ts'
+import { fmt, shortDate, spanWords, unbroken, withYear } from '../../format.ts'
 import type { NutritionView } from '../../nutrition/nutrition.ts'
 import type { Phase } from '../../nutrition/plan.ts'
 
@@ -37,7 +37,7 @@ export const PlanCard = <M>(h: Html.H<M>, view: NutritionView) => {
       next !== undefined &&
         h.p.children(
           unbroken(
-            `Ensuite, ${PHASE_WORD[next.kind]} du ${dateSaid(next.from, today)} au ${dateSaid(next.to, today)}`
+            `Ensuite, ${PHASE_WORD[next.kind]} ${spanWords(shortDate, next.from, next.to, today)}`
           ),
           next.label === undefined ? '.' : [', pour le ', h.b(next.label), '.']
         ),
