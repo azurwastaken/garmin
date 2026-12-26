@@ -121,7 +121,9 @@ describe('AnalysesPage', () => {
       yield* play.expect(Locator.className('assoc-key')).toHaveCount(1)
       yield* play
         .expect(Locator.className('assoc-key'))
-        .toHaveText('le score moyen de ces nuitslà où cette moyenne se tient, 95 fois sur 100')
+        .toHaveText(
+          /^le score moyen de ces nuits\s*là où cette moyenne se tient, 95 fois sur 100$/u
+        )
       yield* play
         .expect(Locator.className('assoc-sentence').pipe(Locator.inside(strongest)))
         .toHaveText(

@@ -867,7 +867,7 @@ describe('a pain that rises or falls', () => {
     const history = bodyHistory({ from, to: DAY }, pains, anatomyCatalog)
     const structures = Arr.map(history.structures, (trend) => ({
       ...trend,
-      french: trend.names?.french ?? null,
+      label: trend.names?.label ?? null,
     }))
     expect(bodyLead(structures, 7, DAY)).toContain(`Ton tendon rotulien droit ${body}`)
   })

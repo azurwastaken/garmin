@@ -446,13 +446,13 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--place);
+  background: var(--axis);
 }
 .assoc-key-ci {
   width: 24px;
   height: 2px;
   border-radius: min(1px, var(--round-1));
-  background: var(--place);
+  background: var(--axis);
 }
 .assoc-value {
   font: 700 14px/1 var(--figure);

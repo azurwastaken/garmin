@@ -299,7 +299,7 @@ describe('BodyPage', () => {
         yield* play.expect(rows).toHaveCount(2)
         yield* play
           .expect(row(0))
-          .toHaveText(/^6\/10Quadriceps droitvaste latéralModérée · une note/u)
+          .toHaveText(/^6\/10Quadriceps droit\s*vaste latéral\s*Modérée · une note/u)
         yield* play.expect(row(0)).toHaveText(/Pas de course$/u)
         yield* play.expect(row(1)).toHaveText(/^3\/10Tendon rotulien droit/u)
         yield* play.expect(row(1)).toHaveText(/Légère · une note, mer\. 2 déc\.$/u)
@@ -390,7 +390,7 @@ describe('BodyPage', () => {
         })
         yield* play
           .expect(area)
-          .toHaveText(/^Quadriceps droitvaste latéralEn baisse, 6 puis 2, 2 notes/u)
+          .toHaveText(/^Quadriceps droit\s*vaste latéral\s*En baisse, 6 puis 2, 2 notes/u)
       })
     )
   )
