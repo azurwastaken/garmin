@@ -4,6 +4,10 @@ import { Effect, Layer } from 'effect'
 import { BrowserHost } from 'effect/ui/html'
 import { afterEach, beforeEach, vi } from 'vitest'
 
+import { instantOf } from '../../caffeine/intake.ts'
+import { CaffeineCurve } from '../caffeine/curve.ts'
+import { intakeOf } from '../caffeine/testing.ts'
+
 import { LineChart } from './line-chart.ts'
 import { StackedColumns } from './stacked-columns.ts'
 
@@ -210,6 +214,45 @@ describe('the charts in a document', () => {
       pointer('pointerleave', 'mouse')
       yield* settled
       assert.isNull(container.querySelector('.tooltip'))
+    })
+  )
+
+  test.live('CaffeineCurve reads the point drawn under the pointer, from 6 h on', () =>
+    Effect.gen(function* () {
+      // A point an hour from midnight, the drawing from 6 h: 18 points drawn of 24
+      const hour = (h: number) => `${h < 10 ? '0' : ''}${h}:00`
+      const curve = Array.from({ length: 24 }, (_, h) => ({
+        at: instantOf(Date.UTC(2026, 2, 10, h)),
+        clock: hour(h),
+        mg: h < 8 ? 0 : 95 - (h - 8) * 5,
+      }))
+      const today = {
+        intakes: [intakeOf('08:00', 'filter', 95)],
+        cutoff: { at: instantOf(Date.UTC(2026, 2, 10, 13, 52)), clock: '13:52' },
+        bedtime: { at: instantOf(Date.UTC(2026, 2, 10, 23)), clock: '23:00' },
+      }
+      const container = yield* mounted((element) =>
+        BrowserHost.mount(CaffeineCurve, { curve, today }, element, { head: false })
+      )
+      resize(400)
+      yield* settled
+      // The plot runs from 16 to 384 of 400, on screen from x = 0, as wide
+      const hit = one(container, 'rect.hit')
+      vi.spyOn(hit, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 240))
+      const pointer = (clientX: number) =>
+        hit.dispatchEvent(
+          new PointerEvent('pointermove', { clientX, pointerType: 'mouse', bubbles: true })
+        )
+      // 12 h is the 7th point drawn: 16 + 6 / 17 × 368
+      pointer(146)
+      yield* settled
+      assert.strictEqual(one(container, '.tooltip .when').textContent, '12:00')
+      assert.strictEqual(one(container, '.crosshair').getAttribute('x1'), '145.9')
+      assert.strictEqual(one(container, '[aria-live]').textContent, '12:00 : environ 75\u00A0mg')
+      // 21 h, near the end, still has its point
+      pointer(341)
+      yield* settled
+      assert.strictEqual(one(container, '.tooltip .when').textContent, '21:00')
     })
   )
 })
