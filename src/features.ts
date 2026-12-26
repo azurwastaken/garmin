@@ -16,6 +16,15 @@ export const DEFAULT_THEME: Theme = 'classic'
 // The two that follow the system have two pages, and a head's meta carries no `media`.
 export const PAGE_COLOR: Partial<Record<Theme, string>> = { hologram: '#05080a' }
 
+// The home page's arrangements, the same day in each: `dial` (a 24-hour dial, the one thing to do now
+// at its centre), `thread` (the coach's words, then the day read from top to bottom) and `board`
+// (the figures and their trends at a glance)
+export const HOMES = ['dial', 'thread', 'board'] as const
+// oxlint-disable-next-line eslint/no-redeclare -- one name for the schema and its type
+export const Home = Schema.Literals(HOMES)
+export type Home = typeof Home.Type
+export const DEFAULT_HOME: Home = 'dial'
+
 // The optional parts, each with its pages and its MCP tools (see api/public.ts's `feature`):
 // - today: the home page opens on the day (the night's verdict, the planned session, energy)
 // - journal: the user's notes (log_note), listed on the home page
@@ -87,6 +96,8 @@ export const FEATURE_LABELS: Record<Feature, { readonly name: string; readonly a
 // oxlint-disable-next-line eslint/no-redeclare -- one name for the schema and its type
 export const SettingsJson = Schema.Struct({
   theme: Theme,
+  // Left out: DEFAULT_HOME, or what it was when it is saved again
+  home: Schema.optionalKey(Home),
   features: Schema.Array(Feature),
 })
 export type SettingsJson = typeof SettingsJson.Type
