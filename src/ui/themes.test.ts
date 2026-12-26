@@ -168,7 +168,7 @@ const measures = (tokens: Record<string, string>) => {
   return { contrast, deltaE }
 }
 
-// OKLab, for the data-viz checks of a palette of series (the dataviz skill's validator: its
+// OKLab, for the data-viz checks of a palette of series (the data-viz skill's validator: its
 // lightness band, its chroma floor, its colour-blind and normal-vision separations)
 const oklab = (rgb: ReadonlyArray<number>) => {
   const [r = 0, g = 0, b = 0] = rgb
@@ -184,12 +184,12 @@ const oklab = (rgb: ReadonlyArray<number>) => {
 const linearOf = (hex: string) => Arr.map(channels(hex), (c) => linear(c))
 // Machado, Oliveira and Fernandes (2009), severity 1, on linear RGB
 const MACHADO = {
-  protan: [
+  redBlind: [
     [0.152_286, 1.052_583, -0.204_868],
     [0.114_503, 0.786_281, 0.099_216],
     [-0.003_882, -0.048_116, 1.051_998],
   ],
-  deutan: [
+  greenBlind: [
     [0.367_322, 0.860_646, -0.227_968],
     [0.280_085, 0.672_501, 0.047_413],
     [-0.011_82, 0.042_94, 0.968_881],
@@ -238,7 +238,7 @@ const vizFailures = (series: ReadonlyArray<string>, ground: string, dark: boolea
       contrast(hex, ground) < 3 ? [`${hex}: under 3:1 on ${ground}`] : []
     ),
     ...Arr.flatMap(pairs, ([a, b]) =>
-      Num.min(apart(a, b, 'protan'), apart(a, b, 'deutan')) < 6
+      Num.min(apart(a, b, 'redBlind'), apart(a, b, 'greenBlind')) < 6
         ? [`${a} and ${b}: one for a colour-blind eye`]
         : []
     ),
