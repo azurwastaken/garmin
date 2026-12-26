@@ -428,6 +428,34 @@ const ROWS: ReadonlyArray<Row> = [
       drafts: [{ kind: 'status', status: 'injured', from: '2026-12-23', to: '2026-12-27' }],
     },
   },
+  // Said once it is over, its days without their month; then with it
+  {
+    said: 'malade du 18 au 21',
+    answer: { statuses: [{ status: 'ill', from: 'du 18', to: '21', note: 'malade' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-18', to: '2026-12-21' }] },
+  },
+  {
+    said: 'en voyage du 18 au 21 décembre',
+    answer: {
+      statuses: [{ status: 'travel', from: '18 décembre', to: '21 décembre', note: 'voyage' }],
+    },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-18', to: '2026-12-21' }] },
+  },
+  // To come: an end read from the beginning, an injury told with its month
+  {
+    said: 'en voyage de mardi à lundi',
+    answer: { statuses: [{ status: 'travel', from: 'mardi', to: 'lundi', note: 'voyage' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-29', to: '2027-01-04' }] },
+  },
+  {
+    said: 'opéré du genou, arrêt du 5 au 20 janvier',
+    answer: {
+      statuses: [
+        { status: 'injured', from: '5 janvier', to: '20 janvier', note: 'opéré du genou' },
+      ],
+    },
+    expected: { drafts: [{ kind: 'status', from: '2027-01-05', to: '2027-01-20' }] },
+  },
   {
     said: 'en voyage du 10 janvier au 3 janvier',
     answer: {

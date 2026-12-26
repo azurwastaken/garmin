@@ -5,7 +5,7 @@ import type { Catalog } from '../anatomy/catalog.ts'
 import type { Photo } from '../assistant/attachment.ts'
 import type { Question } from '../assistant/claude-code.ts'
 import { ClockSchema, DRINK_KINDS, DRINKS, Mg, resolveIntake } from '../caffeine/intake.ts'
-import { addDays, isDay, parisWall } from '../days.ts'
+import { addDays, daysBetween, isDay, parisInstant, parisWall } from '../days.ts'
 import { FEATURE_LABELS } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { helpingOf, HelpingJson, mealAt, Per100gJson, ReadFoodJson } from '../food/food.ts'
@@ -26,7 +26,7 @@ import {
   StatusKindSchema,
   STATUS_WORDS,
 } from '../morning/status.ts'
-import type { StatusPeriod } from '../morning/status.ts'
+import type { StatusKind, StatusPeriod } from '../morning/status.ts'
 import { words } from '../words.ts'
 
 // « Dis-moi »: one field for anything, without I/O. What the owner wrote or photographed goes to
@@ -287,14 +287,35 @@ const drankAt = (when: string | null, now: Now) => {
 
 const SINCE = /(?<![a-z])(?:depuis|hier|avant[- ]hier|ce matin|aujourd'hui|ajd)(?![a-z])/u
 
-// A period's day: the past when the words say it (« depuis lundi »), else the days to come as the
-// memory reads them (« 3 janvier », « lundi »), else the past
-const periodDay = (when: string, at: number, today: string): string => {
+// A period's first day: gone by when the words say it (« depuis lundi »), the nearest of a date's
+// two years (« 20 décembre »), else the last « lundi » of an illness, which no one tells ahead, and
+// the next one of a trip, as the memory reads it
+const startOf = (when: string, kind: StatusKind, at: number, today: string): string => {
   const text = foldedWords(when)
-  if (SINCE.test(text)) {
-    return pastDayIn(text, today)
+  const past = pastDayIn(text, today)
+  const due = dueIn(when, at)?.day ?? past
+  const gone = DATE.test(text)
+    ? daysBetween(past, today) <= daysBetween(today, due)
+    : kind === 'ill' || kind === 'injured'
+  return gone || SINCE.test(text) ? past : due
+}
+
+// Its last day: one gone by since it began (« du 20 au 24 », said on the 26th), else the first to
+// come, from its beginning when that is still ahead (« de mardi à lundi »)
+const endOf = (when: string, from: string, at: number, today: string): string => {
+  const past = pastDayIn(foldedWords(when), today)
+  if (past < today && past >= from) {
+    return past
   }
-  return dueIn(when, at)?.day ?? pastDayIn(text, today)
+  const due = dueIn(when, at)?.day ?? past
+  if (due >= from) {
+    return due
+  }
+  return (
+    Option.getOrUndefined(
+      Option.map(parisInstant(from, '12:00'), (noon) => dueIn(when, noon)?.day)
+    ) ?? due
+  )
 }
 
 // --- Each kind
@@ -459,8 +480,8 @@ const statusDraft = (
   }
   const first = heard(status.from, context)
   const last = heard(status.to, context)
-  const from = first === null ? now.day : periodDay(first, context.at, now.day)
-  const to = last === null ? null : periodDay(last, context.at, now.day)
+  const from = first === null ? now.day : startOf(first, status.status, context.at, now.day)
+  const to = last === null ? null : endOf(last, from, context.at, now.day)
   const period = { from, kind: status.status, note, ...(to === null ? {} : { to }) }
   return isStatus(period)
     ? Result.succeed({

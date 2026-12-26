@@ -175,6 +175,7 @@ export const Handlers = WebRpcs.toLayer({
 
   SayBox: () => refusing(Views.sayBox),
   Say: (asked) => refusing(say(asked)),
+  // The two « Annuler » of what was just said: they work whatever the parts since
   DeleteStatus: (key) => refusing(Statuses.use((statuses) => statuses.remove(key))),
   DeleteNote: ({ time }) => refusing(Journal.use((journal) => journal.remove(time))),
 
