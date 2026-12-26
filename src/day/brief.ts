@@ -458,8 +458,10 @@ const actionOf = (input: BriefInput): Brief['action'] => {
   if (Option.isSome(meal)) {
     return { label: ACTION_MEAL[meal.value], href: AppRoute.Food.href() }
   }
+  // The connection only where the day has nothing of its own: a button about something else is
+  // worse than none
   const { garmin } = input
-  return garmin.trouble === null
+  return garmin.trouble === null || !nothingFromTheWatch(input)
     ? null
     : {
         label: garmin.connected ? 'Reconnecter Garmin' : 'Connecter Garmin',
