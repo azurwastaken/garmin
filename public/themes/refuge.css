@@ -791,7 +791,7 @@
       linear-gradient(var(--dusk), var(--hill) 62%, var(--page));
     mask: linear-gradient(
       black 60%,
-      color-mix(in srgb, black 86%, transparent) 70%,
+      color-mix(in srgb, black 78%, transparent) 70%,
       color-mix(in srgb, black 14%, transparent) 89%,
       transparent
     );
