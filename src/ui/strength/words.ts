@@ -1,4 +1,4 @@
-import { Array as Arr, Number as Num, String as Str, pipe } from 'effect'
+import { Array as Arr, Number as Num, Option, String as Str, pipe } from 'effect'
 
 import { fmt, namesSaid, plural } from '../../format.ts'
 import type { LastSession } from '../../strength/history.ts'
@@ -51,13 +51,43 @@ export const watchSetSaid = (set: LastSession['exercises'][number]['sets'][numbe
 export const holdWords = (seconds: number) =>
   seconds >= 120 && seconds % 60 === 0 ? `${fmt(seconds / 60)} min` : `${fmt(seconds)} s`
 
+// A dose whose tempo is never parted at a line's end: « 2-0-1 » with no-break hyphens
+export const keptWhole = (dose: string) => Str.replaceAll(/(\d)-(?=\d)/gu, '$1\u2011')(dose)
+
+// A tempo said in words, once a page: « 3-0-3 » is « 3 s pour descendre, 0 s en bas, 3 s pour
+// remonter »; null for any other shape
+export const tempoWords = (tempo: string | null) => {
+  const parts = tempo === null ? [] : Str.split(tempo, '-')
+  if (parts.length !== 3 || !Arr.every(parts, (part) => /^\d+$/u.test(part))) {
+    return null
+  }
+  const [down, bottom, up] = parts
+  return `${down}\u00A0s pour descendre, ${bottom}\u00A0s en bas, ${up}\u00A0s pour remonter`
+}
+
+// The first tempo of a list of exercises in words, with its figures: « Tempo 3-0-3, 3 s pour
+// descendre, 0 s en bas, 3 s pour remonter. »
+export const firstTempoSaid = (tempos: ReadonlyArray<string | null>) =>
+  pipe(
+    Arr.findFirst(tempos, (tempo) => tempoWords(tempo) !== null),
+    Option.match({
+      onNone: () => null,
+      onSome: (tempo) => `Tempo ${tempo}, ${tempoWords(tempo)}.`,
+    })
+  )
+
 // "10 répétitions · tempo 3-0-3", "30 s"
-export const targetLabel = (step: Step, exercise: RunExercise | undefined) => {
+// (`tempo: false` where the tempo is said in words beside it)
+export const targetLabel = (
+  step: Step,
+  exercise: RunExercise | undefined,
+  options?: { readonly tempo: boolean }
+) => {
   const reps = exercise?.advice.reps ?? step.reps
   const seconds = exercise?.advice.seconds ?? step.seconds
   return joined([
     reps === null ? holdWords(seconds ?? 0) : plural(reps, 'répétition'),
-    step.tempo === null ? null : `tempo ${step.tempo}`,
+    step.tempo === null || options?.tempo === false ? null : keptWhole(`tempo ${step.tempo}`),
   ])
 }
 
@@ -67,7 +97,7 @@ export const doseText = (step: Step, exercise: RunExercise) => {
   const seconds = exercise.advice.seconds ?? step.seconds
   return joined([
     `${step.sets}\u00A0×\u00A0${reps ?? `${seconds ?? 0}\u00A0s`}${step.side === null ? '' : ' par côté'}`,
-    step.tempo === null ? null : `tempo ${step.tempo}`,
+    step.tempo === null ? null : keptWhole(`tempo ${step.tempo}`),
   ])
 }
 

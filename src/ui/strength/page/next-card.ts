@@ -10,9 +10,10 @@ import { programSteps, sessionMinutes } from '../../../strength/steps.ts'
 import type { StrengthView, WeekProposal } from '../../../strength/strength.ts'
 import { Icon } from '../../kit/icons.ts'
 import { AppRoute } from '../../routes.ts'
+import { firstTempoSaid, keptWhole } from '../words.ts'
 
 import { PlaceNote, Start } from './parts.ts'
-import { spokenDay, stripOf } from './words.ts'
+import { firstSentence, spokenDay, stripOf } from './words.ts'
 import type { StripDay } from './words.ts'
 
 // The page's first card, the next session with its start; then the week, its sessions done and
@@ -58,7 +59,7 @@ const Move = <M>(h: Html.H<M>, view: StrengthView, exercise: Prescribed) => {
         .class('line-main')
         .children(
           exercise.name,
-          h.small(doseLabel(exercise)),
+          h.small(keptWhole(doseLabel(exercise))),
           flag !== undefined &&
             h.span
               .class('renfo-soft')
@@ -104,6 +105,9 @@ export const NextCard = <M>(h: Html.H<M>, view: StrengthView) => {
   const near = next.day === view.today || spokenDay(next.day, view.today) === 'demain'
   const when = Str.capitalize(near ? spokenDay(next.day, view.today) : longDay(next.day))
   const warning = found?.proposed?.warning ?? null
+  const place = next.session === null ? undefined : view.places[next.session]
+  const tempo =
+    found === null ? null : firstTempoSaid(Arr.map(found.plan.exercises, (each) => each.tempo))
   return h.section.class('card renfo-next').children(
     h.div
       .class('renfo-when')
@@ -128,12 +132,21 @@ export const NextCard = <M>(h: Html.H<M>, view: StrengthView) => {
           label: 'Commencer',
         })
     ),
-    next.session !== null && PlaceNote(h, view.places[next.session]),
+    next.session !== null && PlaceNote(h, place, { short: true }),
     found !== null &&
       h.ul
         .class('lines renfo-moves')
         .children(Arr.map(found.plan.exercises, (exercise) => Move(h, view, exercise))),
-    warning !== null && h.p.class('renfo-warn').children(warning),
+    tempo !== null && h.p.class('note renfo-tempo').children(tempo),
+    warning !== null && h.p.class('renfo-warn').children(firstSentence(warning)),
+    (place !== undefined || warning !== null) &&
+      h.details
+        .class('renfo-why')
+        .children(
+          h.summary('Pourquoi'),
+          place !== undefined && h.p.class('note').children(place.why),
+          warning !== null && h.p.class('note').children(warning)
+        ),
     h.p
       .class('note muted')
       .children(
@@ -207,11 +220,11 @@ const Reasons = <M>(h: Html.H<M>, weeks: ReadonlyArray<WeekProposal>) => {
                     h.small(session.reason),
                     session.pain.length > 0 &&
                       h.p
-                        .class('renfo-warn')
+                        .class('note')
                         .children(
-                          `Règle des 3/10, ${plural(session.pain.length, 'exercice')} en version douce.`
+                          `${Str.capitalize(plural(session.pain.length, 'exercice'))} en version douce, pour une douleur à 3 sur 10 ou plus.`
                         ),
-                    session.warning !== null && h.p.class('renfo-warn').children(session.warning)
+                    session.warning !== null && h.p.class('note').children(session.warning)
                   )
               )
           )

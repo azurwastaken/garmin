@@ -2,6 +2,7 @@
 import { assert, describe, it as test } from '@effect/vitest'
 import { Effect, Layer, Schema } from 'effect'
 import { TestClock } from 'effect/testing'
+import { Router } from 'effect/ui'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
@@ -9,6 +10,7 @@ import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
 import type { SessionRun } from '../../strength/strength.ts'
+import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
 import { fresh } from './run.ts'
@@ -23,7 +25,11 @@ const STORE = 'garmin.renfo.player'
 const SOUND = 'garmin.renfo.sound'
 
 const hostOf = (api: ReturnType<typeof apiOf>, device: ReturnType<typeof deviceOf>) =>
-  Layer.mergeAll(api, device.layer).pipe(Layer.provideMerge(TestHost.layer()))
+  Layer.mergeAll(
+    api,
+    device.layer,
+    Router.memory({ routes: AppRoute, url: '/renfo/seance?source=home&id=test' })
+  ).pipe(Layer.provideMerge(TestHost.layer()))
 
 const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
 const title = (name: string) => HtmlLocator.role('heading', { name, level: 1 })
@@ -363,6 +369,31 @@ describe('SessionPlayer', () => {
     }).pipe(over(hostOf(apiOf({}), device)))
   })
 
+  test.effect('asks once before leaving a session under way, then lets it go', () => {
+    const device = deviceOf({ confirm: true })
+    const history = Router.memoryHistory('/renfo/seance?source=home&id=test')
+    const host = Layer.mergeAll(
+      apiOf({}),
+      device.layer,
+      Router.memory({ routes: AppRoute, history })
+    ).pipe(Layer.provideMerge(TestHost.layer()))
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, { session: SESSION })
+      const router = yield* Router.Router
+      // Not started: the way is free
+      assert.strictEqual(yield* router.push(AppRoute.Body()), 'navigated')
+      yield* router.back
+      yield* play.click(button('Commencer'))
+      assert.strictEqual(yield* router.push(AppRoute.Strength()), 'blocked')
+      yield* play.expect(title('Montées sur pointes')).toExist()
+      assert.deepStrictEqual(device.device.questions, [
+        'Quitter la séance ? Tu la reprendras ici où tu l’as laissée.',
+      ])
+      assert.strictEqual(history.entries().at(-1), '/renfo')
+      assert.deepInclude(yield* keptIn(device), { phase: 'work' })
+    }).pipe(over(host))
+  })
+
   test.effect('erases a session and starts over once confirmed', () => {
     const device = deviceOf({ confirm: true })
     return Effect.gen(function* () {
@@ -396,8 +427,25 @@ describe('SessionPlayer', () => {
       })
       yield* play
         .expect(Locator.className('renfo-soft'))
-        .toHaveText('Règle des 3/10 (4/10). Squat sur chaise, sans charge.')
+        .toHaveText(
+          'Version douce, ta douleur est à 4 sur 10. Squat sur chaise, sans charge. Arrête-toi si elle dépasse 3 sur 10.'
+        )
       yield* play.expect(Locator.text('Dernière fois : 2 × 10 à 10 kg')).toExist()
+      yield* play
+        .expect(Locator.className('player-more'))
+        .toHaveText(
+          'La charge, plus facile, plus durLa charge. Garde 10 kg jusqu’à 10 répétitions à chaque série.Plus facile. Sans charge.Plus dur. Sur une jambe.Muscles. Quadriceps, fessiers'
+        )
+    }).pipe(over(hostOf(apiOf({}), device)))
+  })
+
+  test.effect('names no load in the fold of a set without one', () => {
+    const squat = exerciseOf({ id: 'squat', name: 'Squat gobelet', advice: { step_kg: null } })
+    const device = deviceOf({ store: { [STORE]: jsonOf(atSquats) } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, {
+        session: { ...SESSION, exercises: { squat } },
+      })
       yield* play
         .expect(Locator.className('player-more'))
         .toHaveText(

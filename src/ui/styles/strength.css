@@ -74,19 +74,30 @@ p.renfo-warn {
   font: 400 13px/1.3 var(--sans);
 }
 /* What the pain rule changes, beside the exercise it changes */
+/* An exercise taken lighter: its sign in ochre, its words in the text's own grey */
 .renfo-soft {
   display: flex;
   gap: 8px;
   margin-top: 4px;
-  color: var(--warning-ink);
+  color: var(--ink-2);
   font-size: 13px;
 }
 .renfo-soft .icon {
   flex: none;
   margin-top: 2px;
+  color: var(--warning-ink);
 }
 .renfo-next .place {
   margin-top: 12px;
+}
+.renfo-tempo {
+  margin-top: 12px;
+}
+.renfo-why {
+  margin-top: 8px;
+}
+.renfo-why > p + p {
+  margin-top: 8px;
 }
 
 /* The week: the count, then fourteen days on two rows */
@@ -199,12 +210,12 @@ p.renfo-warn {
   outline: 2px dashed var(--place);
   outline-offset: -2px;
 }
-/* The 3D scene reads the page's root, not the place: the root's second and third series */
+/* The muscles worked, in the place's blue at the two strengths the 3D scene draws them */
 .renfo-key i.is-primary {
-  background: var(--sport);
+  background: var(--place);
 }
 .renfo-key i.is-secondary {
-  background: var(--ahead);
+  background: color-mix(in srgb, var(--place) 45%, var(--page));
 }
 .renfo-key i.is-pain-low {
   background: var(--good);
@@ -315,6 +326,12 @@ p.renfo-warn {
 }
 .renfo-layout .pane .lines {
   max-width: none;
+}
+/* The way to the body map, a finger's height */
+.renfo-map {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .renfo-score {
   font: 700 16px/1 var(--figure);
@@ -445,9 +462,13 @@ details.renfo-home-moves > summary {
 
 /* --- The session player: a screen to act on at arm's length. One set at a time, its figures large,
    its one action at the thumb over the bottom edge; the rest as a ring that empties --- */
+/* Its column starts where every page's does; a run under way, the frame stepped aside, is a
+   screen of its own in the middle */
 .seance-page {
   max-width: 640px;
-  margin: 0 auto;
+}
+.shell:has(.player-running) .seance-page {
+  margin-inline: auto;
 }
 .player h1 {
   margin-top: 4px;
@@ -477,6 +498,9 @@ details.renfo-home-moves > summary {
   margin-top: 4px;
   color: var(--ink-2);
   font-size: 18px;
+}
+.player-tempo {
+  margin-top: 4px;
 }
 /* Where the run is, always there, quietly: a thin line, the exercise, the time */
 .player-bar {
@@ -660,7 +684,7 @@ button.link.player-finish {
 }
 @media (max-width: 599px) {
   .player-set .demo :is(video, .studio-stage) {
-    max-height: 168px;
+    max-height: 152px;
   }
 }
 .stepper {
@@ -840,6 +864,16 @@ button.link.player-finish {
 }
 .player-set .player-clock {
   font-size: 56px;
+}
+/* On a phone a hold's clock leaves room for how it felt and the action, the screen still */
+@media (max-width: 599px) {
+  .player-set .player-ring {
+    width: min(100%, 168px);
+    margin-top: 8px;
+  }
+  .player-set .player-clock {
+    font-size: 48px;
+  }
 }
 .player-pause {
   display: grid;
@@ -1062,8 +1096,13 @@ a.player-switch {
 :is(.exercises-grid, .library-moves) .demo-search {
   order: 2;
 }
+/* How the moves are drawn, then the way to the library, apart from the list or its empty line */
 .exercises-how {
   max-width: 68ch;
+  margin-top: 32px;
+}
+.exercises-how + .cta {
+  margin-top: 16px;
 }
 /* The library: what is asked in two rows on a phone (the name, then muscle and gear side by side),
    one from 1024 px; the muscles as a ruled index; the exercises as ruled rows, the figure first */

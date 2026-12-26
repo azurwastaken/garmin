@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Effect, Layer, Option, Schema } from 'effect'
+import { Router } from 'effect/ui'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
@@ -30,7 +31,11 @@ const UNDER_WAY = Option.getOrThrow(
 )
 
 const hostOf = (calls: Parameters<typeof apiOf>[0], device = deviceOf()) =>
-  Layer.mergeAll(apiOf(calls), device.layer).pipe(Layer.provideMerge(TestHost.layer()))
+  Layer.mergeAll(
+    apiOf(calls),
+    device.layer,
+    Router.memory({ routes: AppRoute, url: '/renfo/seance?source=program&id=A&variant=gym' })
+  ).pipe(Layer.provideMerge(TestHost.layer()))
 
 const route = AppRoute.StrengthSession({ search: { source: 'program', id: 'A', variant: 'gym' } })
 const button = (name: string) => HtmlLocator.role('button', { name })

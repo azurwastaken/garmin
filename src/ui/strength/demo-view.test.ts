@@ -190,7 +190,7 @@ describe('DemoView', () => {
         .expect(Locator.className('demo-search'))
         .toHaveAttribute('class', 'note demo-search')
       yield* play
-        .expect(HtmlLocator.role('link', { name: 'Voir une démonstration en vidéo ↗' }))
+        .expect(HtmlLocator.role('link', { name: 'Voir une démonstration en vidéo\u00A0↗' }))
         .toHaveAttributes({
           href: 'https://www.youtube.com/results?search_query=squat%20bulgare%20technique',
           target: '_blank',

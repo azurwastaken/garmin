@@ -4,7 +4,16 @@ import type { LoggedSet } from '../../strength/log.ts'
 import type { Step } from '../../strength/steps.ts'
 import type { RunExercise } from '../../strength/strength.ts'
 
-import { holdWords, listed, loadChanges, planWords, summaryWords, whereLabel } from './words.ts'
+import {
+  firstTempoSaid,
+  holdWords,
+  listed,
+  loadChanges,
+  planWords,
+  summaryWords,
+  tempoWords,
+  whereLabel,
+} from './words.ts'
 
 const step = (key: string, block: Step['block'], exercise: string): Step => ({
   key,
@@ -135,5 +144,25 @@ describe('holdWords', () => {
     assert.strictEqual(holdWords(30), '30 s')
     assert.strictEqual(holdWords(90), '90 s')
     assert.strictEqual(holdWords(300), '5 min')
+  })
+})
+
+describe('tempoWords', () => {
+  test('says the three figures of a tempo, and nothing of another shape', () => {
+    assert.strictEqual(
+      tempoWords('3-0-3'),
+      '3\u00A0s pour descendre, 0\u00A0s en bas, 3\u00A0s pour remonter'
+    )
+    assert.isNull(tempoWords(null))
+    assert.isNull(tempoWords('lent'))
+    assert.isNull(tempoWords('3-0'))
+  })
+
+  test('the first tempo of a session, said once', () => {
+    assert.strictEqual(
+      firstTempoSaid([null, '4-0-1', '3-0-3']),
+      'Tempo 4-0-1, 4\u00A0s pour descendre, 0\u00A0s en bas, 1\u00A0s pour remonter.'
+    )
+    assert.isNull(firstTempoSaid([null]))
   })
 })

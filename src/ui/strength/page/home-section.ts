@@ -4,7 +4,7 @@ import type { Html } from 'effect/ui/html'
 import { fmt, unbroken } from '../../../format.ts'
 import type { HomeSessionView } from '../../../strength/strength.ts'
 import { Icon } from '../../kit/icons.ts'
-import { listed } from '../words.ts'
+import { keptWhole, listed } from '../words.ts'
 
 import { startHref } from './parts.ts'
 
@@ -38,16 +38,17 @@ export const HomeSection = <M>(h: Html.H<M>, sessions: ReadonlyArray<HomeSession
                             .key(exercise.id)
                             .children(
                               `${exercise.name} `,
-                              h.span.class('muted').children(exercise.dose)
+                              h.span.class('muted').children(keptWhole(exercise.dose))
                             )
                         )
                       )
                     ),
               session.flags.length > 0 &&
                 h.p
-                  .class('renfo-warn')
+                  .class('renfo-soft')
                   .children(
-                    `Version douce pour ${listed(Arr.map(session.flags, (flag) => flag.exercise))}, le détail pendant la séance.`
+                    Icon(h, 'bandage', 16),
+                    `Version douce pour ${listed(Arr.map(session.flags, (flag) => flag.exercise))}.`
                   )
             ),
           h.a

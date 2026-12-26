@@ -231,11 +231,11 @@ export const PAIN_COLOR_VAR = {
   mid: '--warning-ink',
   high: '--critical',
 } as const satisfies Record<PainLevel, `--${string}`>
-// The muscles a strength session works, apart from the pains' hues, the model's ink and its teal
-// highlight
+// The muscles a strength session works, in Sport's blue at two strengths (look.ts's opacities),
+// apart from the pains' green, ochre and red
 const WORKED_COLOR_VAR = {
-  primary: '--series-2',
-  secondary: '--series-3',
+  primary: '--sport',
+  secondary: '--sport',
 } as const satisfies Record<'primary' | 'secondary', `--${string}`>
 // Metres: 6 mm at 0, 18 mm at 10
 export const pinRadius = (pain: number) => 0.006 + pain * 0.0012
