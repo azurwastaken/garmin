@@ -81,7 +81,14 @@ const ModelJson = Schema.Struct({
   // One write at a time
   pending: Schema.Boolean,
   error: Schema.NullOr(Schema.String),
-  toast: Schema.NullOr(Schema.Struct({ id: Schema.Finite, receipts: Schema.Array(KeptJson) })),
+  // « C'est noté. » with what « Annuler » takes back; while that failed, why, and it stays
+  toast: Schema.NullOr(
+    Schema.Struct({
+      id: Schema.Finite,
+      receipts: Schema.Array(KeptJson),
+      error: Schema.NullOr(Schema.String),
+    })
+  ),
 })
 type Model = typeof ModelJson.Type
 
@@ -693,17 +700,21 @@ const Body = (h: Html.H<SayMessage>, model: Model, box: Box) => {
 
 // --- The model's changes
 
+// Back never brings a write or a question in flight with it, nor « Annuler » without its timer
+export const restored = (model: Model): Model => ({
+  ...model,
+  open: false,
+  pending: false,
+  toast: null,
+  state: model.state._tag === 'Reading' ? WRITING : model.state,
+})
+
 const SayBoxNoDeps = Html.component({
   name: 'SayBox',
   model: ModelJson,
   message: SayBoxMessage,
   queries: { box: { query: GetSayBox, args: () => ({}) } },
-  // Back never brings a write or a question in flight with it
-  restore: (model) => ({
-    ...model,
-    pending: false,
-    state: model.state._tag === 'Reading' ? WRITING : model.state,
-  }),
+  restore: restored,
 }).make({
   init: () => ({
     open: false,
@@ -728,7 +739,7 @@ const SayBoxNoDeps = Html.component({
         state: WRITING,
         pending: false,
         error: null,
-        toast: { id: model.next, receipts },
+        toast: { id: model.next, receipts, error: null },
         next: model.next + 1,
       }).run(HideToast.make({ toast: model.next }))
     const ask = () => {
@@ -867,7 +878,13 @@ const SayBoxNoDeps = Html.component({
           ? model
           : $.evolve({ pending: true }).run(UndoKept.make({ receipts: model.toast.receipts })),
       SucceededUndo: () => $.evolve({ pending: false, toast: null }),
-      ExpiredToast: ({ toast }) => (model.toast?.id === toast ? $.evolve({ toast: null }) : model),
+      FailedUndo: ({ receipts, reason }) =>
+        $.evolve({
+          pending: false,
+          toast: model.toast === null ? null : { ...model.toast, receipts, error: reason },
+        }),
+      ExpiredToast: ({ toast }) =>
+        model.toast?.id === toast && model.toast.error === null ? $.evolve({ toast: null }) : model,
       ClickedNewSay: () => $.evolve({ state: WRITING, text: '', photo: null, error: null }),
     })
   },
@@ -915,13 +932,13 @@ const SayBoxNoDeps = Html.component({
             .class('toast')
             .attr('role', 'status')
             .children(
-              h.span('C’est noté.'),
+              h.span(model.toast.error ?? 'C’est noté.'),
               h.button
                 .attrs({ type: 'button' })
                 .class('secondary')
                 .disabled(model.pending)
                 .on('click', SayBoxMessage.ClickedUndo())
-                .children('Annuler')
+                .children(model.toast.error === null ? 'Annuler' : 'Réessayer d’annuler')
             )
       )
     )

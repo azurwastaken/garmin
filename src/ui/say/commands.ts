@@ -2,6 +2,7 @@ import { Array as Arr, Effect, Result, Schema, String as Str } from 'effect'
 import { Base64 } from 'effect/encoding'
 import { Command, UiSchema } from 'effect/ui'
 
+import { Refused } from '../../api/rpcs.ts'
 import { PhotoJson } from '../../assistant/attachment.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import { StatusDay, StatusJson, StatusKindSchema } from '../../morning/status.ts'
@@ -74,6 +75,7 @@ export const SayBoxMessage = UiSchema.TaggedEnum({
   FailedWrite: { reason: Schema.String },
   ClickedUndo: {},
   SucceededUndo: {},
+  FailedUndo: { receipts: Schema.Array(KeptJson), reason: Schema.String },
   ExpiredToast: { toast: Schema.Finite },
   ClickedNewSay: {},
 })
@@ -249,33 +251,39 @@ export class KeepAsIs extends Command.Service<KeepAsIs>()('say/KeepAsIs', {
   )
 }
 
-// What was just kept, taken back
+// A delete the server refused: what it would take back is gone already (only a 500 is no answer)
+const gone = (error: { readonly _tag: string }) => error instanceof Refused && error.status !== 500
+const deleted = <A, E extends { readonly _tag: string }>(call: Effect.Effect<A, E>) =>
+  Effect.catchIf(Effect.asVoid(call), gone, () => Effect.void)
+
+// What was just kept, taken back; what is gone already counts as taken back
 const undo = (api: Calls, kept: Kept) => {
   switch (kept.kind) {
     case 'food': {
-      return Effect.forEach(kept.ids, (id) => api.DeleteFood({ day: kept.day, id }), {
+      return Effect.forEach(kept.ids, (id) => deleted(api.DeleteFood({ day: kept.day, id })), {
         discard: true,
       })
     }
     case 'coffee': {
-      return Effect.asVoid(api.DeleteCaffeine({ time: kept.time }))
+      return deleted(api.DeleteCaffeine({ time: kept.time }))
     }
     case 'thing': {
       return Arr.isReadonlyArrayNonEmpty(kept.ids)
-        ? Effect.asVoid(api.ForgetThings({ ids: kept.ids }))
+        ? deleted(api.ForgetThings({ ids: kept.ids }))
         : Effect.void
     }
     case 'note': {
-      return Effect.asVoid(api.DeleteNote({ time: kept.time }))
+      return deleted(api.DeleteNote({ time: kept.time }))
     }
     case 'status': {
       return kept.replaced === null
-        ? Effect.asVoid(api.DeleteStatus({ from: kept.from, kind: kept.status }))
+        ? deleted(api.DeleteStatus({ from: kept.from, kind: kept.status }))
         : Effect.asVoid(api.SetStatus(kept.replaced))
     }
   }
 }
 
+// Each receipt undone on its own; those that failed come back, to be tried again
 export class UndoKept extends Command.Service<UndoKept>()('say/UndoKept', {
   args: { receipts: Schema.Array(KeptJson) },
   success: SayBoxMessage,
@@ -285,11 +293,24 @@ export class UndoKept extends Command.Service<UndoKept>()('say/UndoKept', {
     Effect.gen(function* () {
       const api = yield* Api
       return ({ receipts }) =>
-        Effect.forEach(receipts, (kept) => undo(api, kept), { discard: true }).pipe(
-          Effect.match({
-            onSuccess: () => SayBoxMessage.SucceededUndo(),
-            onFailure: (error) => SayBoxMessage.FailedWrite({ reason: failureOf(error) }),
-          })
+        Effect.map(
+          Effect.forEach(receipts, (kept) =>
+            undo(api, kept).pipe(
+              Effect.match({
+                onSuccess: () => Result.succeed(kept),
+                onFailure: (error) => Result.fail({ kept, reason: failureOf(error) }),
+              })
+            )
+          ),
+          (outcomes) => {
+            const failed = Arr.getFailures(outcomes)
+            return Arr.isReadonlyArrayNonEmpty(failed)
+              ? SayBoxMessage.FailedUndo({
+                  receipts: Arr.map(failed, ({ kept }) => kept),
+                  reason: failed[0].reason,
+                })
+              : SayBoxMessage.SucceededUndo()
+          }
         )
     })
   )

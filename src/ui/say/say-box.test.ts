@@ -1,18 +1,20 @@
 // @vitest-environment happy-dom
 import { describe, expect, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Layer } from 'effect'
+import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay, TestMediaQueries } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
+import type { CaffeineIntake } from '../../caffeine/intake.ts'
 import type { Feature } from '../../features.ts'
 import type { StatusPeriod } from '../../morning/status.ts'
 import type { Said } from '../../say/said.ts'
 import { apiOf } from '../testing.ts'
 
-import { SayBox } from './say-box.ts'
+import { restored, SayBox } from './say-box.ts'
 
 // « Dis-moi » on a test host: opened by its key, what is said sorted by a made-up server, each state
 // as the owner sees it, and every write by its own call
@@ -64,6 +66,8 @@ const serverOf = (options: {
   readonly say?: () => Effect.Effect<Said, Refused>
   // The period of its key a status kept rewrites
   readonly replaced?: StatusPeriod
+  readonly deleteFood?: () => Effect.Effect<never, Refused>
+  readonly deleteCaffeine?: () => Effect.Effect<CaffeineIntake, Refused>
 }) => {
   const calls: Array<readonly [string, unknown]> = []
   const log = <A>(name: string, payload: unknown, answer: A) =>
@@ -83,9 +87,17 @@ const serverOf = (options: {
     LogCaffeine: (payload) => log('LogCaffeine', payload, { time: T2, kind: payload.kind, mg: 95 }),
     Remember: (payload) =>
       log('Remember', payload, [{ id: T1, text: payload.text, due: null, done: null }]),
-    DeleteFood: (payload) => log('DeleteFood', payload, {} as never),
+    DeleteFood: (payload) =>
+      Effect.andThen(
+        log('DeleteFood', payload, null),
+        options.deleteFood ?? (() => Effect.succeed({} as never))
+      ),
     DeleteCaffeine: (payload) =>
-      log('DeleteCaffeine', payload, { time: T2, kind: 'filter', mg: 95 }),
+      Effect.andThen(
+        log('DeleteCaffeine', payload, null),
+        options.deleteCaffeine ??
+          (() => Effect.succeed({ time: T2, kind: 'filter' as const, mg: 95 }))
+      ),
     ForgetThings: (payload) => log('ForgetThings', payload, []),
     SetStatus: (payload) =>
       log('SetStatus', payload, { saved: payload, replaced: options.replaced ?? null }),
@@ -246,6 +258,8 @@ describe('SayBox', () => {
       yield* play.expect(toast).toHaveText('C’est noté.Annuler')
       yield* play.press('/')
       yield* play.expect(field).toHaveValue('')
+      yield* TestClock.adjust('10 seconds')
+      yield* play.expect(toast).toBeAbsent()
     }).pipe(over(server.layer))
   })
 
@@ -312,6 +326,60 @@ describe('SayBox', () => {
         { from: '2026-12-21', kind: 'ill' },
       ])
     }).pipe(over(server.layer))
+  })
+
+  test.effect(
+    'undoes each receipt on its own, says a failure in the toast, and retries it alone',
+    () => {
+      let refusals = 1
+      const server = serverOf({
+        // Gone already: counted as taken back
+        deleteFood: () =>
+          Effect.fail(
+            new Refused({ status: 400, message: 'Cet aliment n’est plus dans le journal.' })
+          ),
+        deleteCaffeine: () =>
+          refusals-- > 0
+            ? Effect.fail(new Refused({ status: 500, message: 'Le serveur ne répond pas.' }))
+            : Effect.succeed({ time: T2, kind: 'filter' as const, mg: 95 }),
+      })
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(SayBox, {})
+        yield* play.press('/')
+        yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
+        yield* play.click(button('Envoyer'))
+        yield* play.click(button('Tout garder'))
+        yield* play.click(button('Annuler'))
+        expect(Arr.drop(names(server.calls), 4)).toStrictEqual([
+          'DeleteFood',
+          'DeleteCaffeine',
+          'ForgetThings',
+        ])
+        yield* play.expect(toast).toHaveText('Le serveur ne répond pas.Réessayer d’annuler')
+        // It stays while it failed
+        yield* TestClock.adjust('10 seconds')
+        yield* play.expect(toast).toExist()
+        yield* play.click(button('Réessayer d’annuler'))
+        expect(Arr.drop(names(server.calls), 7)).toStrictEqual(['DeleteCaffeine'])
+        yield* play.expect(toast).toBeAbsent()
+      }).pipe(over(server.layer))
+    }
+  )
+
+  test('Back brings neither the open box nor « Annuler » back', () => {
+    const model = {
+      open: true,
+      desktop: false,
+      text: '',
+      photo: null,
+      state: { _tag: 'Writing' as const },
+      asked: 1,
+      next: 2,
+      pending: true,
+      error: null,
+      toast: { id: 1, receipts: [{ kind: 'coffee' as const, time: T2 }], error: null },
+    }
+    expect(restored(model)).toStrictEqual({ ...model, open: false, pending: false, toast: null })
   })
 
   test.effect('sends on Enter at a desk, and makes a line of it on a phone', () => {
