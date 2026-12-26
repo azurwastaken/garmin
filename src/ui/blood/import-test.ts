@@ -521,6 +521,8 @@ const ImportTestNoDeps = Html.component({
             .children('Ajouter une ligne'),
           assistant && FileButton(h, model, 'Lire une autre page', true)
         ),
+      // What leaves, said beside the button that sends it; without the sign-in, step 1 said how to do without
+      assistant && Ask(),
       ReadError(),
       Unread(),
       ...Save(h, model),
