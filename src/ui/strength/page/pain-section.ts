@@ -91,6 +91,10 @@ export const PainSection = <M>(
           .children(Arr.map(view.flags, (flag) => FlagLine(h, flag, view.labels)))
       ),
     options.bodyMap &&
-      h.p.class('note').children(h.a.attr('href', AppRoute.Body.href()).children('Carte du corps'))
+      h.p
+        .class('note')
+        .children(
+          h.a.class('renfo-map').attr('href', AppRoute.Body.href()).children('Carte du corps')
+        )
   )
 }

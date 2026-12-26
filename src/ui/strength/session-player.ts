@@ -395,7 +395,7 @@ const Overview = Def.fragment((h, session: SessionRun) => {
                         `En version douce. ${exercise.swap.regression}`
                       ),
                 exercise.advice.step_kg !== null &&
-                  h.span.class('note', 'muted').children(exercise.advice.why)
+                  h.span.class('note', 'muted').children(unbroken(exercise.advice.why))
               )
           )
         })

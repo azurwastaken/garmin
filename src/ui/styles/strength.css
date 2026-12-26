@@ -327,6 +327,12 @@ p.renfo-warn {
 .renfo-layout .pane .lines {
   max-width: none;
 }
+/* The way to the body map, a finger's height */
+.renfo-map {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .renfo-score {
   font: 700 16px/1 var(--figure);
   font-variant-numeric: tabular-nums;
