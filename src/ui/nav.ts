@@ -17,6 +17,7 @@ export type TabKey = 'today' | 'training' | 'recovery' | 'nutrition' | 'vision'
 const PLACE: Record<AppRoute['_tag'], TabKey | 'settings' | null> = {
   Home: 'today',
   Memory: 'today',
+  Week: 'training',
   Activities: 'training',
   Activity: 'training',
   Runs: 'training',
@@ -73,6 +74,7 @@ const TABS: ReadonlyArray<Omit<Tab, 'href'>> = [
     key: 'training',
     label: 'Entraînement',
     pages: [
+      { route: 'Week', href: AppRoute.Week.href(), label: 'Semaine' },
       { route: 'Activities', href: AppRoute.Activities.href(), label: 'Séances' },
       { route: 'Runs', href: AppRoute.Runs.href(), label: 'Sorties' },
       { route: 'Strength', href: AppRoute.Strength.href(), label: 'Renfo' },

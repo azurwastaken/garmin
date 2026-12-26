@@ -115,14 +115,14 @@ describe('App', () => {
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       const pages = HtmlLocator.role('navigation', { name: 'Entraînement' })
-      yield* play.expect(pages).toHaveText('SéancesSortiesRenfo')
+      yield* play.expect(pages).toHaveText('SemaineSéancesSortiesRenfo')
       yield* play
         .expect(Locator.inside(pages, HtmlLocator.role('link', { name: 'Sorties' })))
         .toHaveAttributes({ href: '/runs', class: 'active', 'aria-current': 'page' })
       // The tab opens on its first page, lit while one of its others is shown
       yield* play
         .expect(tabIn(/Entraînement$/u))
-        .toHaveAttributes({ href: '/activities', class: 'active', 'aria-current': 'true' })
+        .toHaveAttributes({ href: '/semaine', class: 'active', 'aria-current': 'true' })
       yield* play
         .expect(HtmlLocator.role('button', { name: 'Réglages' }))
         .toHaveAttribute('data-status', false)

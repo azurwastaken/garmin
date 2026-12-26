@@ -15,7 +15,7 @@ describe('the navigation', () => {
   test('puts every page in five tabs, the settings apart', () => {
     expect(labels(FEATURES)).toStrictEqual([
       ['Aujourd’hui', ['Jour', 'Mémoire']],
-      ['Entraînement', ['Séances', 'Sorties', 'Renfo']],
+      ['Entraînement', ['Semaine', 'Séances', 'Sorties', 'Renfo']],
       ['Récup', ['Sommeil', 'Corps', 'Bilans']],
       ['Nutrition', ['Repas', 'Poids', 'Café']],
       ['Vision', ['Objectifs', 'Courses', 'Projections', 'Analyses']],
@@ -31,7 +31,7 @@ describe('the navigation', () => {
   test('keeps the core’s tabs alone while every part is off, the home page as its stats', () => {
     expect(labels([])).toStrictEqual([
       ['Stats', ['Stats']],
-      ['Entraînement', ['Séances', 'Sorties']],
+      ['Entraînement', ['Semaine', 'Séances', 'Sorties']],
       ['Récup', ['Sommeil']],
       ['Vision', ['Projections']],
     ])
@@ -65,7 +65,7 @@ describe('the navigation', () => {
     expect(Option.getOrUndefined(nutrition)?.href).toBe('/cafe')
     expect(Arr.map(tabsOf(['races']), (tab) => tab.href)).toStrictEqual([
       '/',
-      '/activities',
+      '/semaine',
       '/sleep',
       '/races',
     ])
@@ -105,6 +105,7 @@ describe('the navigation', () => {
     expect(tabAt('/bilans?day=2026-05-03')).toBe('recovery')
     expect(tabAt('/repas')).toBe('nutrition')
     expect(tabAt('/objectifs')).toBe('vision')
+    expect(tabAt('/semaine?week=2026-12-14')).toBe('training')
     expect(tabAt('/activities/25161183480')).toBe('training')
     expect(tabAt('/runs')).toBe('training')
     expect(tabAt('/renfo/seance')).toBe('training')

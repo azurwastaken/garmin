@@ -34,6 +34,7 @@ import { StrengthExercisesPage } from './pages/strength-exercises-page.ts'
 import { StrengthMovesPage } from './pages/strength-moves-page.ts'
 import { StrengthPage } from './pages/strength-page.ts'
 import { StrengthSessionPage } from './pages/strength-session-page.ts'
+import { WeekPage } from './pages/week-page.ts'
 import { GetSettings } from './queries/get-settings.ts'
 import { AppRoute, BARE, FEATURE_OF } from './routes.ts'
 import { TabIcon } from './tab-icons.ts'
@@ -76,7 +77,7 @@ const PageLink = <M>(h: Html.H<M>, page: Page, current: AppRoute['_tag']) => {
     .children(page.label)
 }
 
-// A tab's pages (Jour · Mémoire, Séances · Sorties · Renfo, Sommeil · Corps · Bilans, Repas · Poids
+// A tab's pages (Jour · Mémoire, Semaine · Séances · Sorties · Renfo, Sommeil · Corps · Bilans, Repas · Poids
 // · Café, Objectifs · Courses · Projections · Analyses), over the page
 // of each: text tabs, the current one underlined, so they never read as the page's own periods
 const TabPages = <M>(h: Html.H<M>, tab: Tab, current: AppRoute['_tag']) =>
@@ -147,6 +148,7 @@ const AppNoDeps = Html.component({
         : AppRoute.match(route, {
             Home: () => HomePage(h, { key }),
             Memory: () => MemoryPage(h, { key }),
+            Week: (route) => WeekPage(h, { key, props: { route } }),
             Activities: (route) => ActivitiesPage(h, { key, props: { route } }),
             Activity: (route) => ActivityPage(h, { key, props: { route } }),
             Runs: (route) => RunsPage(h, { key, props: { route } }),
