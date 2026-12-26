@@ -385,3 +385,13 @@ export const memory = Effect.gen(function* () {
   }
 })
 export type MemoryView = Effect.Success<typeof memory>
+
+// « Dis-le »: whether Claude reads here (the server's sign-in), and the parts on, which say what
+// the field keeps and which shortcuts it shows
+export const sayBox = Effect.gen(function* () {
+  return {
+    assistant: Option.isSome(yield* Assistant),
+    features: (yield* Settings.use((settings) => settings.get)).features,
+  }
+})
+export type SayBoxView = Effect.Success<typeof sayBox>

@@ -19,10 +19,11 @@ import type { Meal } from '../meals/meal.ts'
 import { DueJson } from '../memory/due.ts'
 import { BOX_LENGTH, MAX_TEXT } from '../memory/thing.ts'
 import type { Thing } from '../memory/thing.ts'
-import { StatusDay, StatusKindSchema } from '../morning/status.ts'
+import { StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
+import type { Said } from '../say/said.ts'
 import { ExerciseId, LOG_SOURCES, SessionLogJson } from '../strength/log.ts'
 import type { FoodItem } from '../yazio/diary.ts'
 import type { YazioLoginResult } from '../yazio/sync.ts'
@@ -48,6 +49,7 @@ import type {
   RacesView,
   RaceView,
   RunsView,
+  SayBoxView,
   SleepView,
   StrengthLibraryView,
   StrengthMovesView,
@@ -74,7 +76,8 @@ const Day = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u))
 const Variant = Schema.Literals(['gym', 'maison'])
 const opt = Schema.optionalKey
 
-// What Claude is asked to read for the food diary: a sentence, a photo, or both
+// What Claude is asked to read for the food diary, or to sort (« Dis-le »): a sentence, a photo,
+// or both
 const FoodSaid = Text(4000).check(Schema.isMinLength(1))
 const FoodAsked = Schema.Union([
   Schema.Struct({ text: FoodSaid, photo: Schema.NullOr(PhotoJson) }),
@@ -409,6 +412,32 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('ForgetThings', {
     payload: { ids: Schema.NonEmptyArray(InstantSchema) },
     success: Json<ReadonlyArray<Thing>>(),
+    error: Refused,
+  }),
+
+  // « Dis-le », the field for anything: whether Claude reads and which parts are on, then what was
+  // said or photographed sorted in drafts (nothing saved), and the writes its drafts need beside
+  // the others': a status period (set_status's payload), and the undo of a note or a period
+  Rpc.make('SayBox', { success: Json<SayBoxView>(), error: Refused }),
+  Rpc.make('Say', { payload: FoodAsked, success: Json<Said>(), error: Refused }),
+  Rpc.make('SetStatus', {
+    payload: {
+      from: StatusDay,
+      to: opt(StatusDay),
+      kind: StatusKindSchema,
+      note: StatusJson.fields.note,
+    },
+    success: Json<StatusPeriod>(),
+    error: Refused,
+  }),
+  Rpc.make('DeleteStatus', {
+    payload: { from: StatusDay, kind: StatusKindSchema },
+    success: Json<StatusPeriod>(),
+    error: Refused,
+  }),
+  Rpc.make('DeleteNote', {
+    payload: { time: InstantSchema },
+    success: Json<JournalNote>(),
     error: Refused,
   }),
 
