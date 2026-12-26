@@ -57,7 +57,7 @@ const Method = <M>(h: Html.H<M>) =>
       h.p
         .class('note')
         .children(
-          'La cible du jour vient de ton plan, selon ta séance. Un total « au moins » compte un aliment qui ne donne pas tout, ce qu’il reste est alors « au plus ». Les glucides et les lipides se lisent en part des kcal mangées, car le plan ne leur donne pas de cible.'
+          'La cible du jour vient de ton plan, selon ta séance. Un total « au moins » (≥) compte un aliment qui ne donne pas tout, ce qu’il reste est alors dit « environ ». Les glucides et les lipides se lisent en part des kcal mangées, car le plan ne leur donne pas de cible.'
         ),
       h.p
         .class('note')

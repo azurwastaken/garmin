@@ -329,6 +329,8 @@ const HOOKS = new Set([
   'exercise',
   'renfo-evidence',
   'column-link',
+  'supp-none',
+  'supp-nutrients',
   // Drawn by their attributes: a GPS track, a 3D move's stage before it loads
   'route',
   'studio-wait',

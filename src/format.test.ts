@@ -68,6 +68,9 @@ describe('a figure and its unit', () => {
     ['Il te reste 50 min de course.', 'Il te reste 50\u00A0min de course.'],
     ['7 h 21', '7\u00A0h\u00A021'],
     ['2 heures', '2 heures'],
+    ['Vers 69,2 kg, à 80 %', 'Vers 69,2\u00A0kg, à 80\u00A0%'],
+    ['3 sur 10, de 58 à 70 ms', '3\u00A0sur\u00A010, de 58\u00A0à\u00A070\u00A0ms'],
+    ['8 séances sur 10', '8 séances sur 10'],
   ] as const)('keeps « %s » together', ([text, kept]) => {
     expect(unbroken(text)).toBe(kept)
   })

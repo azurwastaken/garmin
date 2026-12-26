@@ -33,7 +33,7 @@ export const statusText = (
       return {
         label: 'Perte trop rapide',
         tone: 'bad',
-        advice: `Plus de ${fmt(max, 2)} kg par semaine : tu risques de perdre du muscle et de te blesser (souviens-toi de la tendinite). Mange un peu plus les jours faciles.`,
+        advice: `Plus de ${fmt(max, 2)} kg par semaine : tu risques de perdre du muscle et de te blesser. Mange un peu plus les jours faciles.`,
       }
     }
     case 'slow': {

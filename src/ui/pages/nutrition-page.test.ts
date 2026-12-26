@@ -189,7 +189,7 @@ describe('NutritionPage', () => {
         .toHaveText(/plus vite que prévu\. Mange un peu plus les jours faciles/u)
       yield* play
         .expect(Locator.inside(Locator.className('weight-hero'), Locator.className('tip')))
-        .toHaveText(/souviens-toi de la tendinite/u)
+        .toHaveText(/te blesser\. Mange un peu plus/u)
     })
   )
 

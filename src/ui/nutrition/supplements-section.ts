@@ -107,7 +107,7 @@ const OverLine = <M>(
 ) =>
   h.p
     .key(`over ${total.nutrient}`)
-    .class('tip supp-over')
+    .class('tip')
     .children(
       h.span(
         h.b(nutrientName(total.nutrient)),

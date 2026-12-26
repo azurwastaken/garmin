@@ -186,7 +186,7 @@ const GoalsPageNoDeps = Html.component({
   },
   head: () => [Head.title('Objectifs')],
   view: (h, model) =>
-    h.main.class('page goals').children(
+    h.main.class('goals').children(
       h.header.class('page-head').children(h.h1('Objectifs')),
       lastRead(h, h.queries.goals, 'Les objectifs ne se chargent pas.', (value) =>
         Loaded(h, value, model)
