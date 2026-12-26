@@ -32,7 +32,7 @@ import {
   uncrowded,
   wheelMovesMap,
 } from './race-scene.ts'
-import type { Mode, Motion } from './race-scene.ts'
+import type { Mode, Motion, NameBox } from './race-scene.ts'
 import { EXAGGERATION, paletteOf, PHOTO_LAYERS, styleOf, tintOf, visibility } from './style.ts'
 import { flightMs, nearest, pointAt, pointsOf, routeOf, sameTrack } from './track.ts'
 import type { MapMark, TrackPoint } from './track.ts'
@@ -145,6 +145,8 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
   let loaded = false
   // The names on the map, in their order of importance: the cutoffs, then the others
   let names: ReadonlyArray<Name> = []
+  // What the map and the page keep for themselves over it: no name there
+  let controls: ReadonlyArray<NameBox> = []
   // The running flight or orbit's end, without a word to the page
   let stop: (() => void) | undefined
 
@@ -181,15 +183,18 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
     )
   }
 
-  // The map's own corners, its buttons and its credit: no name goes under them
-  const controls = () => {
+  // The map's own corners, its buttons and its credit, and the page's bar over it from 600px: no
+  // name goes under them (the bar under a phone's map is past its edge, and holds no name).
+  // Measured at the start and at each resize, not at each frame.
+  const controlsOf = (): ReadonlyArray<NameBox> => {
     const frame = element.getBoundingClientRect()
     return pipe(
-      Arr.fromIterable(
-        element.querySelectorAll<HTMLElement>(
+      [
+        ...element.querySelectorAll<HTMLElement>(
           '.maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right'
-        )
-      ),
+        ),
+        ...(element.parentElement?.querySelectorAll<HTMLElement>('.race-map-bar > *') ?? []),
+      ],
       Arr.map((corner) => corner.getBoundingClientRect()),
       Arr.filter((box) => box.width > 0),
       Arr.map((box) => ({
@@ -208,7 +213,7 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
       const { x, y } = map.project(marker.getLngLat())
       return { x: x + inwards({ x, width }, element.clientWidth), y, width, height, point: x }
     })
-    const written = uncrowded(boxes, controls())
+    const written = uncrowded(boxes, controls)
     for (const [i, { marker }] of names.entries()) {
       const box = boxes[i]
       const crowded = written[i] === false
@@ -388,6 +393,10 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
 
   frame(scene)
   place(scene.track, scene.marks)
+  controls = controlsOf()
+  map.on('resize', () => {
+    controls = controlsOf()
+  })
   map.on('render', declutter)
   map.on('mousemove', 'route', (event) => {
     events.hovered(nearest(wanted.track, event.lngLat.lng, event.lngLat.lat))
