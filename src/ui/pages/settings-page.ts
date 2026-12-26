@@ -11,16 +11,16 @@ import {
   FEATURES,
   Home,
   HOMES,
+  SettingsJson,
   Theme,
   THEMES,
 } from '../../features.ts'
-import type { SettingsJson } from '../../features.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
 import type { PlaceKey } from '../nav.ts'
 import { GetSettings, SettingsTag } from '../queries/get-settings.ts'
 import { AppRoute } from '../routes.ts'
-import { Api } from '../rpc.ts'
+import { Api, REFETCH_BUDGET } from '../rpc.ts'
 
 // The settings, the most fun first: how the app looks, what it follows, then the account. Each
 // change is saved at once, and the page says how the save went.
@@ -112,7 +112,11 @@ const Fade = Command.make('Fade', {}, () =>
   Effect.as(Effect.sleep('2500 millis'), SettingsPageMessage.FadedSaved())
 )
 
-const Save = Schema.Literals(['idle', 'saved', 'failed'])
+// How the saves go: none under way (`idle`, `saved` a moment, `failed`), one in flight with what is
+// wanted (`sending`), or one in flight and the settings tapped since to send once it is back
+// (`behind`)
+const Save = Schema.Literals(['idle', 'sending', 'behind', 'saved', 'failed'])
+const inFlight = (save: typeof Save.Type) => save === 'sending' || save === 'behind'
 
 // A home's arrangement drawn small: the dial, the thread, the board
 const HomeArt = <M>(h: Html.H<M>, home: Home) => {
@@ -271,26 +275,34 @@ const Pick = <M>(
 
 const SettingsPageNoDeps = Html.component({
   name: 'SettingsPage',
-  model: Schema.Struct({ save: Save }),
+  model: Schema.Struct({
+    save: Save,
+    // The settings tapped and not yet saved, drawn instead of the server's; none: the server's
+    wanted: Schema.NullOr(SettingsJson),
+  }),
   message: SettingsPageMessage,
   queries: { settings: { query: GetSettings, args: () => ({}) } },
   // Back on the page, how the last save went is no longer told
   restore: false,
 }).make({
-  init: () => ({ save: 'idle' as const }),
+  init: () => ({ save: 'idle' as const, wanted: null }),
   update: ($, message) => {
-    const settings = AsyncResult.isSuccess($.queries.settings)
-      ? $.queries.settings.value
-      : undefined
-    const save = (next: SettingsJson) =>
-      $.evolve({ save: 'idle' }).run(
-        SaveSettings.make(next).pipe(
-          Command.match({
-            onSuccess: () => SettingsPageMessage.SucceededSaveSettings(),
-            onFailure: () => SettingsPageMessage.FailedSaveSettings(),
-          })
-        )
+    const held = AsyncResult.isSuccess($.queries.settings) ? $.queries.settings.value : undefined
+    const settings = $.model.wanted ?? held
+    // The success waits for the settings read again, so the page never draws the old ones
+    const send = (next: SettingsJson) =>
+      SaveSettings.make(next).pipe(
+        Command.match({
+          onSuccess: () => SettingsPageMessage.SucceededSaveSettings(),
+          onFailure: () => SettingsPageMessage.FailedSaveSettings(),
+        }),
+        Command.afterRefetch(REFETCH_BUDGET)
       )
+    // One save at a time: what is tapped meanwhile waits for it, and only the latest leaves
+    const save = (next: SettingsJson) =>
+      inFlight($.model.save)
+        ? $.evolve({ save: 'behind', wanted: next })
+        : $.evolve({ save: 'sending', wanted: next }).run(send(next))
     return SettingsPageMessage.match(message, {
       SelectedTheme: ({ theme }) =>
         settings === undefined ? $.model : save({ ...settings, theme }),
@@ -304,17 +316,23 @@ const SettingsPageNoDeps = Html.component({
                 known === feature ? on : settings.features.includes(known)
               ),
             }),
-      SucceededSaveSettings: () => $.evolve({ save: 'saved' }).run(Fade.make()),
-      FailedSaveSettings: () => $.evolve({ save: 'failed' }),
+      SucceededSaveSettings: () =>
+        $.model.save === 'behind' && $.model.wanted !== null
+          ? $.evolve({ save: 'sending' }).run(send($.model.wanted))
+          : $.evolve({ save: 'saved', wanted: null }).run(Fade.make()),
+      // The page goes back to what the server holds
+      FailedSaveSettings: () => $.evolve({ save: 'failed', wanted: null }),
       // A later save that failed is still told
       FadedSaved: () => ($.model.save === 'saved' ? $.evolve({ save: 'idle' }) : $.model),
     })
   },
   head: () => [Head.title('Réglages')],
   view: (h, model) => {
-    const saving = h.isRunning(SaveSettings)
+    const saving = inFlight(model.save)
+    // What was tapped is drawn at once, before it is saved
+    const shown = AsyncResult.map(h.queries.settings, (held) => model.wanted ?? held)
     return h.main.class('settings-page').children(
-      AsyncResult.match(h.queries.settings, {
+      AsyncResult.match(shown, {
         onInitial: () => [
           h.header.class('page-head').children(h.div(h.h1('Réglages'))),
           h.div.class('skeleton'),
@@ -467,8 +485,7 @@ const SettingsPageNoDeps = Html.component({
               .class('toast')
               .children(saving ? 'Enregistrement…' : [Icon(h, 'check', 18), h.span('Enregistré.')])
         ),
-      !saving &&
-        model.save === 'failed' &&
+      model.save === 'failed' &&
         h.p
           .class('toast', 'failed')
           .attr('role', 'alert')
