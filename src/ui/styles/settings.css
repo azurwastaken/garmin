@@ -341,4 +341,24 @@
     translate: 0 8px;
   }
 }
+/* The password: its form in one card, the reading width */
+.password-page {
+  max-width: 560px;
+}
+.password-page .card {
+  max-width: 460px;
+}
+.password-page form.stack {
+  max-width: none;
+}
+/* The way back over a page of the settings, a finger high */
+.settings-back {
+  margin-bottom: 0;
+}
+.settings-back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
 /* --- end settings --- */
