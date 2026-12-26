@@ -7,7 +7,7 @@ import { DEFAULT_THEME, PAGE_COLOR } from '../features.ts'
 import type { Feature } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
-import { isOwnPage, placeOf, placesOf, SETTINGS } from './nav.ts'
+import { movementOf, placeOf, placesOf, SETTINGS } from './nav.ts'
 import type { Page, Place, PlaceKey } from './nav.ts'
 import { AccessPage } from './pages/access-page.ts'
 import { ActivitiesPage } from './pages/activities-page.ts'
@@ -115,15 +115,6 @@ const SayButton = <M>(h: Html.H<M>) =>
     .class('say-button')
     .attrs({ type: 'button', popovertarget: 'say' })
     .children(Icon(h, 'plus', 24), h.span('Dis-moi…'))
-
-// How a page arrives (styles/shell.css): one under the page left comes from the right, the page it
-// is under comes back from the left, any other just takes its place
-const movementOf = (from: AppRoute['_tag'], to: AppRoute['_tag']): ReadonlyArray<string> => {
-  if (placeOf(from) !== placeOf(to) || isOwnPage(from) === isOwnPage(to)) {
-    return []
-  }
-  return isOwnPage(from) ? ['deeper'] : ['back']
-}
 
 const NotFound = <M>(h: Html.H<M>) =>
   h.main
