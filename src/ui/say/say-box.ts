@@ -4,12 +4,12 @@ import { Command, Component } from 'effect/ui'
 import { Html, HtmlSubscription } from 'effect/ui/html'
 
 import { PhotoJson } from '../../assistant/attachment.ts'
-import { DRINK_KINDS, DRINKS } from '../../caffeine/intake.ts'
+import { ClockSchema, DRINK_KINDS, DRINKS } from '../../caffeine/intake.ts'
 import type { DrinkKind } from '../../caffeine/intake.ts'
 import { isDay, parisWall } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import { eaten } from '../../food/food.ts'
-import { fmt, longDay, withYear } from '../../format.ts'
+import { dayWords, fmt, longDay, withYear } from '../../format.ts'
 import { PAIN_KIND_LABEL, PAIN_KINDS } from '../../journal/body-terms.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import { dueIn } from '../../memory/due.ts'
@@ -157,10 +157,6 @@ const rowsIn = (state: State): ReadonlyArray<Row> => (state._tag === 'Sorted' ? 
 
 const today = (at: number) => parisWall(at).day
 
-// A day in words, its year when not this one
-const dayWords = (day: string, at: number) =>
-  day === today(at) ? 'aujourd’hui' : withYear(longDay, day, today(at))
-
 // A period on file in words, as « Remplace la période du … » ends: its days, never « aujourd’hui »
 const spanWords = (period: StatusPeriod, at: number) => {
   const words = (day: string) => withYear(longDay, day, today(at))
@@ -194,13 +190,16 @@ const FoodMain = (h: Html.H<SayMessage>, draft: Extract<Draft, { kind: 'food' }>
 const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
   switch (draft.kind) {
     case 'food': {
-      return [h.p(`${MEAL_LABELS[draft.meal]}, ${dayWords(draft.day, at)}`), ...FoodMain(h, draft)]
+      return [
+        h.p(`${MEAL_LABELS[draft.meal]}, ${dayWords(draft.day, today(at))}`),
+        ...FoodMain(h, draft),
+      ]
     }
     case 'coffee': {
       return [
         h.p(DRINKS[draft.drink].label),
         h.small(
-          `${fmt(draft.mg)} mg, ${draft.clock === null ? 'maintenant' : `${dayWords(draft.day, at)} à ${draft.clock}`}`
+          `${fmt(draft.mg)} mg, ${draft.clock === null ? 'maintenant' : `${dayWords(draft.day, today(at))} à ${draft.clock}`}`
         ),
       ]
     }
@@ -213,7 +212,7 @@ const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
         h.p(draft.text),
         draft.body !== null &&
           h.small(
-            `Sur ta carte du corps, ${draft.where ?? ''} à ${draft.body.pain} sur 10, ${PAIN_KIND_LABEL[draft.body.kind]}${draft.body.since === undefined ? '' : `, depuis ${dayWords(draft.body.since, at)}`}`
+            `Sur ta carte du corps, ${draft.where ?? ''} à ${draft.body.pain} sur 10, ${PAIN_KIND_LABEL[draft.body.kind]}${draft.body.since === undefined ? '' : `, depuis ${dayWords(draft.body.since, today(at))}`}`
           ),
       ]
     }
@@ -221,7 +220,7 @@ const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
       const { replaces } = draft
       return [
         h.p(
-          `${periodSaid({ kind: draft.status, from: draft.from, to: draft.to }, today(at), (day) => dayWords(day, at))}${draft.to === null ? ', jusqu’à nouvel ordre' : ''}`
+          `${periodSaid({ kind: draft.status, from: draft.from, to: draft.to }, today(at), (day) => dayWords(day, today(at)))}${draft.to === null ? ', jusqu’à nouvel ordre' : ''}`
         ),
         h.small(draft.note),
         replaces !== null &&
@@ -287,8 +286,35 @@ const DayField = (
       )
   )
 
-// A draft changed in place: the meal and its foods, the drink, the words, the period
-const DraftEdit = (h: Html.H<SayMessage>, row: Row) => {
+const isClock = Schema.is(ClockSchema)
+
+// When a drink was had: its hour, none for now, and with an hour its day
+const DrinkWhen = (
+  h: Html.H<SayMessage>,
+  draft: Extract<Draft, { kind: 'coffee' }>,
+  options: { readonly today: string; readonly picked: (draft: Draft) => SayMessage }
+) => [
+  h.label(
+    'Heure (vide si c’est maintenant)',
+    h.input
+      .attrs({ type: 'time' })
+      .value(draft.clock ?? '')
+      .on('input', ({ value }) => {
+        if (value === '') {
+          return options.picked({ ...draft, clock: null, day: options.today })
+        }
+        return isClock(value) ? options.picked({ ...draft, clock: value }) : undefined
+      })
+  ),
+  draft.clock !== null &&
+    DayField(h, 'Jour', draft.day, (day) =>
+      day === null ? undefined : options.picked({ ...draft, day })
+    ),
+]
+
+// A draft changed in place: the meal, its day and its foods, the drink and its hour, the words, the
+// period
+const DraftEdit = (h: Html.H<SayMessage>, row: Row, at: number) => {
   const { key, draft } = row
   switch (draft.kind) {
     case 'food': {
@@ -299,6 +325,9 @@ const DraftEdit = (h: Html.H<SayMessage>, row: Row) => {
           draft.meal,
           Arr.map(MEAL_KINDS, (meal) => [meal, MEAL_LABELS[meal]] as const),
           (meal) => edited(key, { ...draft, meal })
+        ),
+        DayField(h, 'Jour', draft.day, (day) =>
+          day === null ? undefined : edited(key, { ...draft, day })
         ),
         draft.foods.length > 1 &&
           h.ul.children(
@@ -321,16 +350,19 @@ const DraftEdit = (h: Html.H<SayMessage>, row: Row) => {
       ]
     }
     case 'coffee': {
-      return Select(
-        h,
-        'Boisson',
-        draft.drink,
-        Arr.flatMap(DRINK_KINDS, (drink): ReadonlyArray<readonly [DrinkKind, string]> => {
-          const mg = DRINKS[drink].mg
-          return mg === null ? [] : [[drink, `${DRINKS[drink].label} (${mg} mg)`]]
-        }),
-        (drink) => edited(key, { ...draft, drink, mg: DRINKS[drink].mg ?? draft.mg })
-      )
+      return [
+        Select(
+          h,
+          'Boisson',
+          draft.drink,
+          Arr.flatMap(DRINK_KINDS, (drink): ReadonlyArray<readonly [DrinkKind, string]> => {
+            const mg = DRINKS[drink].mg
+            return mg === null ? [] : [[drink, `${DRINKS[drink].label} (${mg} mg)`]]
+          }),
+          (drink) => edited(key, { ...draft, drink, mg: DRINKS[drink].mg ?? draft.mg })
+        ),
+        ...DrinkWhen(h, draft, { today: today(at), picked: (changed) => edited(key, changed) }),
+      ]
     }
     case 'thing': {
       return TextField(h, 'À retenir', draft.text, (text) => edited(key, { ...draft, text }))
@@ -422,7 +454,7 @@ const DraftItem = (
           .on('click', SayBoxMessage.ClickedDrop({ key: row.key }))
           .children(Icon(h, 'x', 18))
       ),
-      row.editing && h.div.class('draft-edit').children(DraftEdit(h, row)),
+      row.editing && h.div.class('draft-edit').children(DraftEdit(h, row, options.at)),
       row.error !== null && h.p.class('error').attr('role', 'alert').children(row.error)
     )
 }

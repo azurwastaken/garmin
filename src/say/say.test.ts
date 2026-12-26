@@ -26,7 +26,7 @@ const sorted = {
   meals: [
     {
       meal: null,
-      when: null,
+      day: '2026-12-23',
       foods: [
         {
           name: 'Œuf',
@@ -37,9 +37,9 @@ const sorted = {
       ],
     },
   ],
-  coffees: [{ drink: 'filter', mg: null, when: null }],
+  coffees: [{ drink: 'filter', mg: null, day: '2026-12-23', clock: null }],
   notes: [{ text: 'mal au dos', pain: null }],
-  statuses: [{ status: 'ill', from: null, to: null, note: 'enrhumé' }],
+  statuses: [{ status: 'ill', from: '2026-12-23', to: null, note: 'enrhumé' }],
   things: ['rappeler le garage lundi'],
   answer: null,
 }

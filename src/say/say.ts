@@ -62,7 +62,7 @@ export const say = Effect.fn('say')(function* (input: {
   const at = yield* Clock.currentTimeMillis
   const asking = isQuestion(text)
   const facts = asking ? yield* factsNow(features, at) : null
-  const answer = yield* askClaude(sayQuestion({ text, photo: input.photo, facts }))
+  const answer = yield* askClaude(sayQuestion({ text, photo: input.photo, facts, at }))
   const catalog = Arr.contains(features, 'body')
     ? yield* Anatomy.use((anatomy) => readableCatalog(anatomy))
     : null

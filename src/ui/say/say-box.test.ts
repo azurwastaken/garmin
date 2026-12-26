@@ -196,6 +196,40 @@ describe('SayBox', () => {
     }).pipe(over(server.layer))
   })
 
+  // Claude reads the day and the hour: what it misread is put right on the draft
+  test.effect('changes the day of a meal, the hour and the day of a drink', () => {
+    const server = serverOf({})
+    const hour = HtmlLocator.label('Heure (vide si c’est maintenant)')
+    const day = HtmlLocator.label('Jour')
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(row('Repas', 'Modifier'))
+      yield* play.type(day, '2026-12-22')
+      yield* play.expect(drafts).toHaveText(/Petit-déjeuner, hier/u)
+      yield* play.click(row('Repas', 'Garder'))
+      expect(server.calls.at(-1)).toMatchObject(['LogFood', { day: '2026-12-22' }])
+
+      yield* play.click(row('Café', 'Modifier'))
+      // A drink of now has no day to change
+      yield* play.expect(day).toBeAbsent()
+      yield* play.type(hour, '22:00')
+      yield* play.type(day, '2026-12-22')
+      yield* play.expect(drafts).toHaveText(/95 mg, hier à 22:00/u)
+      yield* play.type(hour, '')
+      yield* play.expect(drafts).toHaveText(/95 mg, maintenant/u)
+      yield* play.type(hour, '08:00')
+      yield* play.expect(drafts).toHaveText(/95 mg, aujourd’hui à 08:00/u)
+      yield* play.click(row('Café', 'Garder'))
+      expect(server.calls.at(-1)).toStrictEqual([
+        'LogCaffeine',
+        { kind: 'filter', mg: 95, day: '2026-12-23', time: '08:00' },
+      ])
+    }).pipe(over(server.layer))
+  })
+
   test.effect('answers a question, and says first that the week’s figures leave', () => {
     const server = serverOf({
       say: () => Effect.succeed({ drafts: [], answer: 'Oui, en facile.', dropped: [], at: AT }),
@@ -325,9 +359,7 @@ describe('SayBox', () => {
       yield* play.click(row('Période', 'Modifier'))
       yield* play.type(HtmlLocator.label('Depuis'), '2026-12-22')
       yield* play.type(HtmlLocator.label('Jusqu’au (vide si tu ne sais pas)'), '2026-12-27')
-      yield* play
-        .expect(drafts)
-        .toHaveText(/Malade depuis mardi 22 décembre, jusqu’au dimanche 27 décembre/u)
+      yield* play.expect(drafts).toHaveText(/Malade depuis hier, jusqu’au dimanche 27 décembre/u)
       yield* play.click(button('Garder'))
       expect(server.calls.at(-1)).toStrictEqual([
         'SetStatus',
@@ -344,9 +376,7 @@ describe('SayBox', () => {
       yield* play.type(field, 'malade depuis lundi')
       yield* play.click(button('Envoyer'))
       yield* play.expect(Locator.text('Remplace', { exact: false })).toBeAbsent()
-      yield* play
-        .expect(drafts)
-        .toHaveText(/Malade depuis lundi 21 décembre, jusqu’à nouvel ordre/u)
+      yield* play.expect(drafts).toHaveText(/Malade depuis avant-hier, jusqu’à nouvel ordre/u)
       yield* play.click(button('Garder'))
       yield* play.click(button('Annuler'))
       expect(server.calls.at(-1)).toStrictEqual([
@@ -474,7 +504,7 @@ describe('SayBox', () => {
       yield* play.expect(drafts).toHaveText(/à 4 sur 10, sourde, depuis dimanche 20 décembre/u)
       yield* play.click(row('Note', 'Modifier'))
       yield* play.type(HtmlLocator.label('Depuis (vide si tu ne sais pas)'), '2026-12-21')
-      yield* play.expect(drafts).toHaveText(/depuis lundi 21 décembre/u)
+      yield* play.expect(drafts).toHaveText(/depuis avant-hier/u)
       yield* play.type(HtmlLocator.label('Depuis (vide si tu ne sais pas)'), '')
       yield* play.expect(drafts).toHaveText(/à 4 sur 10, sourde(?!, depuis)/u)
     }).pipe(over(server.layer))

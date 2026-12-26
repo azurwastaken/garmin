@@ -1,4 +1,4 @@
-import { Array as Arr } from 'effect'
+import { Array as Arr, String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { anatomyCatalog } from '../../test/fixtures.ts'
@@ -40,8 +40,6 @@ interface Row {
   readonly expected: object
   readonly off?: ReadonlyArray<Feature>
   readonly photo?: boolean
-  // When it was said, if not at AT
-  readonly at?: number
 }
 
 const helping = (name: string, grams: number) => ({
@@ -50,6 +48,16 @@ const helping = (name: string, grams: number) => ({
   quantity: { amount: grams, per: 100, unit: 'g' },
 })
 
+const TODAY = '2026-12-23'
+const knee = {
+  structure: 'patellar_ligament_r',
+  side: 'right',
+  level: 4,
+  kind: null,
+  when: [],
+  since: null,
+} as const
+
 const ROWS: ReadonlyArray<Row> = [
   {
     said: 'deux œufs et une tartine, un café, et penser à rappeler le garage lundi matin',
@@ -57,25 +65,26 @@ const ROWS: ReadonlyArray<Row> = [
       meals: [
         {
           meal: null,
-          when: null,
+          day: TODAY,
           foods: [food('Œuf', 100, 'guessed'), food('Tartine', 40, 'guessed')],
         },
       ],
-      coffees: [{ drink: 'filter', mg: null, when: null }],
+      coffees: [{ drink: 'filter', mg: null, day: TODAY, clock: null }],
       things: ['penser à rappeler le garage lundi matin'],
     },
     expected: {
       drafts: [
         {
           kind: 'food',
+          // No meal said: the one of the hour it is
           meal: 'breakfast',
-          day: '2026-12-23',
+          day: TODAY,
           foods: [
             { helping: helping('Œuf', 100), guessed: true },
             { helping: helping('Tartine', 40), guessed: true },
           ],
         },
-        { kind: 'coffee', drink: 'filter', mg: 95, day: '2026-12-23', clock: null },
+        { kind: 'coffee', drink: 'filter', mg: 95, day: TODAY, clock: null },
         { kind: 'thing', text: 'penser à rappeler le garage lundi matin' },
       ],
       answer: null,
@@ -84,59 +93,37 @@ const ROWS: ReadonlyArray<Row> = [
   },
   {
     said: '200 g de skyr hier soir',
-    answer: { meals: [{ meal: null, when: 'hier soir', foods: [food('Skyr nature', 200)] }] },
+    answer: {
+      meals: [{ meal: 'dinner', day: '2026-12-22', foods: [food('Skyr nature', 200)] }],
+    },
     expected: { drafts: [{ kind: 'food', meal: 'dinner', day: '2026-12-22' }] },
   },
   {
-    said: 'avant-hier au dîner des pâtes',
+    said: 'une bûche demain et une pomme',
     answer: {
       meals: [
-        { meal: 'dinner', when: 'avant-hier', foods: [food('Pâtes cuites', 250, 'guessed')] },
+        { meal: 'dinner', day: '2026-12-24', foods: [food('Bûche', 120, 'guessed')] },
+        { meal: null, day: TODAY, foods: [food('Pomme', 150, 'guessed')] },
       ],
     },
-    expected: { drafts: [{ kind: 'food', meal: 'dinner', day: '2026-12-21' }] },
-  },
-  {
-    said: 'samedi midi une pizza',
-    answer: {
-      meals: [{ meal: null, when: 'samedi midi', foods: [food('Pizza', 300, 'guessed')] }],
-    },
-    expected: { drafts: [{ kind: 'food', meal: 'lunch', day: '2026-12-19' }] },
-  },
-  {
-    said: 'le 20 décembre une part de gâteau',
-    answer: {
-      meals: [{ meal: 'snack', when: 'le 20 décembre', foods: [food('Gâteau', 80, 'guessed')] }],
-    },
-    expected: { drafts: [{ kind: 'food', meal: 'snack', day: '2026-12-20' }] },
-  },
-  {
-    said: 'le 28 décembre une bûche',
-    answer: {
-      meals: [{ meal: 'dinner', when: 'le 28 décembre', foods: [food('Bûche', 120, 'guessed')] }],
-    },
-    // Still to come this year: last year's
-    expected: { drafts: [{ kind: 'food', day: '2025-12-28' }] },
-  },
-  {
-    said: 'ce matin un yaourt, à midi une salade',
-    answer: {
-      meals: [
-        { meal: null, when: 'ce matin', foods: [food('Yaourt nature', 125)] },
-        { meal: null, when: 'à midi', foods: [food('Salade composée', 300, 'guessed')] },
-      ],
-    },
+    // Not eaten yet: that meal alone is left
     expected: {
-      drafts: [
-        { kind: 'food', meal: 'breakfast', day: '2026-12-23' },
-        { kind: 'food', meal: 'lunch', day: '2026-12-23' },
-      ],
+      drafts: [{ kind: 'food', foods: [{ helping: { name: 'Pomme' } }] }],
+      dropped: ['Bûche : un repas se note le jour même ou après.'],
     },
+  },
+  {
+    said: 'le 30 février une bûche',
+    answer: {
+      meals: [{ meal: 'dinner', day: '2026-02-30', foods: [food('Bûche', 120, 'guessed')] }],
+    },
+    // No such day: dropped with its reason, and nothing breaks
+    expected: { drafts: [], dropped: ['Bûche : un repas se note le jour même ou après.'] },
   },
   {
     said: 'une pomme et un truc',
     answer: {
-      meals: [{ meal: null, when: null, foods: [food('Pomme', 150, 'guessed'), food('  ', 50)] }],
+      meals: [{ meal: null, day: TODAY, foods: [food('Pomme', 150, 'guessed'), food('  ', 50)] }],
     },
     expected: {
       drafts: [{ kind: 'food', foods: [{ helping: { name: 'Pomme' } }] }],
@@ -149,7 +136,7 @@ const ROWS: ReadonlyArray<Row> = [
       meals: [
         {
           meal: 'lunch',
-          when: null,
+          day: TODAY,
           foods: [
             food('Riz cuit', 200),
             { ...food('Huile', 10), per_100g: { kcal: 900, carb: 60, protein: 0, fat: 100 } },
@@ -168,7 +155,7 @@ const ROWS: ReadonlyArray<Row> = [
       meals: [
         {
           meal: null,
-          when: null,
+          day: TODAY,
           foods: [
             { ...food('Beurre', 100), per_100g: { kcal: 5000, carb: 0, protein: 0, fat: 80 } },
           ],
@@ -179,74 +166,61 @@ const ROWS: ReadonlyArray<Row> = [
   },
   {
     said: 'un double expresso à 8h',
-    answer: { coffees: [{ drink: 'double_espresso', mg: null, when: 'à 8h' }] },
+    answer: { coffees: [{ drink: 'double_espresso', mg: null, day: TODAY, clock: '08:00' }] },
     expected: {
-      drafts: [
-        { kind: 'coffee', drink: 'double_espresso', mg: 126, day: '2026-12-23', clock: '08:00' },
-      ],
+      drafts: [{ kind: 'coffee', drink: 'double_espresso', mg: 126, day: TODAY, clock: '08:00' }],
     },
   },
   {
-    said: 'un café ce matin à 8h',
-    answer: { coffees: [{ drink: 'filter', mg: null, when: 'ce matin à 8h' }] },
-    // The figure, not the word of the day before it
-    expected: { drafts: [{ kind: 'coffee', day: '2026-12-23', clock: '08:00' }] },
-  },
-  {
     said: 'un expresso hier soir à 22h',
-    answer: { coffees: [{ drink: 'espresso', mg: null, when: 'hier soir à 22h' }] },
+    answer: { coffees: [{ drink: 'espresso', mg: null, day: '2026-12-22', clock: '22:00' }] },
     expected: { drafts: [{ kind: 'coffee', day: '2026-12-22', clock: '22:00' }] },
-  },
-  {
-    said: 'un café ce matin',
-    at: Date.UTC(2026, 11, 23, 7, 30),
-    answer: { coffees: [{ drink: 'filter', mg: null, when: 'ce matin' }] },
-    // At 08:30 « matin » (09:00) is still ahead: now
-    expected: { drafts: [{ kind: 'coffee', day: '2026-12-23', clock: null }], dropped: [] },
-  },
-  {
-    said: 'un café',
-    answer: { coffees: [{ drink: 'filter', mg: null, when: 'à 8h' }] },
-    // Words the owner did not say: as if none were
-    expected: { drafts: [{ kind: 'coffee', day: '2026-12-23', clock: null }] },
   },
   {
     said: 'deux cafés',
     answer: {
       coffees: [
-        { drink: 'filter', mg: null, when: null },
-        { drink: 'filter', mg: null, when: null },
+        { drink: 'filter', mg: null, day: TODAY, clock: null },
+        { drink: 'filter', mg: null, day: TODAY, clock: null },
       ],
     },
     expected: { drafts: [{ kind: 'coffee' }, { kind: 'coffee' }] },
   },
   {
     said: 'un café à 16h',
-    answer: { coffees: [{ drink: 'filter', mg: null, when: 'à 16h' }] },
+    answer: { coffees: [{ drink: 'filter', mg: null, day: TODAY, clock: '16:00' }] },
     expected: {
       drafts: [],
-      dropped: ['Café filtre / allongé : Le 2026-12-23 à 16:00 est dans le futur.'],
+      dropped: ['Café filtre / allongé : une boisson se note une fois bue.'],
+    },
+  },
+  {
+    said: 'un café le 30 février à 8h',
+    answer: { coffees: [{ drink: 'filter', mg: null, day: '2026-02-30', clock: '08:00' }] },
+    expected: {
+      drafts: [],
+      dropped: ['Café filtre / allongé : une boisson se note une fois bue.'],
     },
   },
   {
     said: 'un café hier',
-    answer: { coffees: [{ drink: 'filter', mg: null, when: 'hier' }] },
+    answer: { coffees: [{ drink: 'filter', mg: null, day: '2026-12-22', clock: null }] },
     expected: {
       drafts: [],
-      dropped: ['Café filtre / allongé : Le 2026-12-22 sans heure : donne aussi l’heure (HH:MM).'],
+      dropped: ['Café filtre / allongé : pour un autre jour qu’aujourd’hui, dis aussi l’heure.'],
     },
   },
   {
     said: 'un pré-workout',
-    answer: { coffees: [{ drink: 'custom', mg: null, when: null }] },
+    answer: { coffees: [{ drink: 'custom', mg: null, day: TODAY, clock: null }] },
     expected: {
       drafts: [],
-      dropped: ['Autre (pré-workout, gel…) : Un « autre » a besoin de ses mg de caféine.'],
+      dropped: ['Autre (pré-workout, gel…) : dis aussi ses mg de caféine.'],
     },
   },
   {
     said: 'un café de 5000 mg',
-    answer: { coffees: [{ drink: 'custom', mg: 5000, when: null }] },
+    answer: { coffees: [{ drink: 'custom', mg: 5000, day: TODAY, clock: null }] },
     expected: {
       drafts: [],
       dropped: ['Autre (pré-workout, gel…) : la caféine se compte entre 1 et 1000 mg.'],
@@ -259,12 +233,10 @@ const ROWS: ReadonlyArray<Row> = [
         {
           text: 'mal au genou droit depuis hier, 4/10, vive en descente',
           pain: {
-            structure: 'patellar_ligament_r',
-            side: 'right',
-            level: 4,
+            ...knee,
             kind: 'vive',
             when: ['descente', 'descente'],
-            since: 'depuis hier',
+            since: '2026-12-22',
           },
         },
       ],
@@ -293,14 +265,7 @@ const ROWS: ReadonlyArray<Row> = [
       notes: [
         {
           text: 'une douleur au mollet gauche',
-          pain: {
-            structure: 'gastrocnemius_l',
-            side: 'left',
-            level: 3,
-            kind: 'sourde',
-            when: [],
-            since: null,
-          },
+          pain: { ...knee, structure: 'gastrocnemius_l', side: 'left', level: 3, kind: 'sourde' },
         },
       ],
     },
@@ -313,14 +278,7 @@ const ROWS: ReadonlyArray<Row> = [
       notes: [
         {
           text: 'tendon rotulien droit qui tire',
-          pain: {
-            structure: 'patellar_ligament_r',
-            side: 'right',
-            level: null,
-            kind: 'tiraillement',
-            when: [],
-            since: null,
-          },
+          pain: { ...knee, level: null, kind: 'tiraillement' },
         },
       ],
     },
@@ -329,41 +287,13 @@ const ROWS: ReadonlyArray<Row> = [
   },
   {
     said: 'sous la rotule droite, 4/10',
-    answer: {
-      notes: [
-        {
-          text: 'sous la rotule droite, 4/10',
-          pain: {
-            structure: 'patellar_ligament_r',
-            side: 'right',
-            level: 4,
-            kind: null,
-            when: [],
-            since: null,
-          },
-        },
-      ],
-    },
+    answer: { notes: [{ text: 'sous la rotule droite, 4/10', pain: knee }] },
     // No kind said: the body page's first choice, shown on the draft
     expected: { drafts: [{ kind: 'note', body: { pain: 4, kind: 'sourde', when: [] } }] },
   },
   {
     said: 'mal au genou droit, 5/10',
-    answer: {
-      notes: [
-        {
-          text: 'mal au genou droit, 5/10',
-          pain: {
-            structure: 'patellar_ligament_r',
-            side: 'right',
-            level: 5,
-            kind: 'vive',
-            when: [],
-            since: null,
-          },
-        },
-      ],
-    },
+    answer: { notes: [{ text: 'mal au genou droit, 5/10', pain: { ...knee, level: 5 } }] },
     off: ['body'],
     expected: { drafts: [{ kind: 'note', body: null }] },
   },
@@ -373,175 +303,46 @@ const ROWS: ReadonlyArray<Row> = [
     expected: {
       drafts: [],
       dropped: [
-        '« Le sommeil était bon et les jambes lourdes » ne reprend pas tes mots : rien n’est gardé.',
+        '« Le sommeil était bon et les jambes lourdes » ne reprend pas tes mots, rien n’est gardé.',
       ],
     },
   },
   {
     said: 'je suis malade depuis lundi',
-    answer: { statuses: [{ status: 'ill', from: 'depuis lundi', to: null, note: 'malade' }] },
+    answer: { statuses: [{ status: 'ill', from: '2026-12-21', to: null, note: 'malade' }] },
     expected: {
       drafts: [{ kind: 'status', status: 'ill', from: '2026-12-21', to: null, note: 'malade' }],
     },
   },
   {
-    said: 'malade depuis le 20',
-    answer: { statuses: [{ status: 'ill', from: 'depuis le 20', to: null, note: 'malade' }] },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-20' }] },
-  },
-  {
-    said: 'blessé depuis le 25',
-    answer: { statuses: [{ status: 'injured', from: 'depuis le 25', to: null, note: 'blessé' }] },
-    // Its latest on or before today: last month's
-    expected: { drafts: [{ kind: 'status', from: '2026-11-25' }] },
-  },
-  {
-    said: 'malade depuis le 23',
-    answer: { statuses: [{ status: 'ill', from: 'le 23', to: null, note: 'malade' }] },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-23' }] },
-  },
-  {
-    said: 'pas bien',
-    answer: {
-      statuses: [{ status: 'ill', from: 'depuis lundi', to: 'dimanche', note: 'grippe' }],
-    },
-    // Neither its days nor its note are the owner's words: today, until further notice, « malade »
-    expected: {
-      drafts: [{ kind: 'status', from: '2026-12-23', to: null, note: 'malade' }],
-    },
-  },
-  {
-    said: 'en vacances du 3 au 10 janvier',
-    answer: {
-      statuses: [{ status: 'holiday', from: '3 janvier', to: '10 janvier', note: 'vacances' }],
-    },
-    expected: {
-      drafts: [{ kind: 'status', status: 'holiday', from: '2027-01-03', to: '2027-01-10' }],
-    },
-  },
-  {
-    said: 'blessé à la cheville jusqu’à dimanche',
-    answer: {
-      statuses: [{ status: 'injured', from: null, to: 'dimanche', note: 'blessé à la cheville' }],
-    },
-    expected: {
-      drafts: [{ kind: 'status', status: 'injured', from: '2026-12-23', to: '2026-12-27' }],
-    },
-  },
-  // Said once it is over, its days without their month; then with it
-  {
-    said: 'malade du 18 au 21',
-    answer: { statuses: [{ status: 'ill', from: 'du 18', to: '21', note: 'malade' }] },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-18', to: '2026-12-21' }] },
-  },
-  {
-    said: 'en voyage du 18 au 21 décembre',
-    answer: {
-      statuses: [{ status: 'travel', from: '18 décembre', to: '21 décembre', note: 'voyage' }],
-    },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-18', to: '2026-12-21' }] },
-  },
-  // To come: an end read from the beginning, an injury told with its month
-  {
-    said: 'en voyage de mardi à lundi',
-    answer: { statuses: [{ status: 'travel', from: 'mardi', to: 'lundi', note: 'voyage' }] },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-29', to: '2027-01-04' }] },
-  },
-  {
-    said: 'opéré du genou, arrêt du 5 au 20 janvier',
-    answer: {
-      statuses: [
-        { status: 'injured', from: '5 janvier', to: '20 janvier', note: 'opéré du genou' },
-      ],
-    },
-    expected: { drafts: [{ kind: 'status', from: '2027-01-05', to: '2027-01-20' }] },
-  },
-  {
-    said: 'en voyage du 10 janvier au 3 janvier',
-    answer: {
-      statuses: [{ status: 'travel', from: '10 janvier', to: '3 janvier', note: 'voyage' }],
-    },
-    expected: {
-      drafts: [],
-      dropped: ['« voyage » : sa fin tombe avant son début, ou la note est trop longue.'],
-    },
-  },
-  // To come, said in figures, or with its days alone; running already
-  {
-    said: 'en vacances du 3/01 au 10/01',
-    answer: { statuses: [{ status: 'holiday', from: '3/01', to: '10/01', note: 'vacances' }] },
-    expected: { drafts: [{ kind: 'status', from: '2027-01-03', to: '2027-01-10' }] },
-  },
-  ...Arr.map(
-    [
-      ['du 28', '3'],
-      ['28', '3'],
-      ['du 28', 'au 3'],
-    ] as const,
-    ([from, to]): Row => ({
-      said: 'en voyage du 28 au 3',
-      answer: { statuses: [{ status: 'travel', from, to, note: 'voyage' }] },
-      expected: { drafts: [{ kind: 'status', from: '2026-12-28', to: '2027-01-03' }] },
-    })
-  ),
-  {
     said: 'en voyage du 28 au 3',
-    at: Date.UTC(2026, 11, 30, 9, 0),
-    answer: { statuses: [{ status: 'travel', from: 'du 28', to: '3', note: 'voyage' }] },
+    answer: {
+      statuses: [{ status: 'travel', from: '2026-12-28', to: '2027-01-03', note: 'voyage' }],
+    },
     expected: { drafts: [{ kind: 'status', from: '2026-12-28', to: '2027-01-03' }] },
   },
   {
-    said: 'en voyage depuis le 20',
-    answer: { statuses: [{ status: 'travel', from: 'le 20', to: null, note: 'voyage' }] },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-20', to: null }] },
+    said: 'pas bien',
+    answer: { statuses: [{ status: 'ill', from: TODAY, to: null, note: 'grippe' }] },
+    // Not the owner's word: the kind's own
+    expected: { drafts: [{ kind: 'status', from: TODAY, to: null, note: 'malade' }] },
   },
-  {
-    said: 'j’étais en voyage du 18 au 21',
-    answer: { statuses: [{ status: 'travel', from: 'du 18', to: '21', note: 'voyage' }] },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-18', to: '2026-12-21' }] },
-  },
-  // An illness told ahead, one told until a day to come, one counted back
-  {
-    said: 'blessé à partir de demain',
-    answer: { statuses: [{ status: 'injured', from: 'demain', to: null, note: 'blessé' }] },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-24' }] },
-  },
-  {
-    said: 'opéré, arrêt à partir de lundi',
-    answer: { statuses: [{ status: 'injured', from: 'lundi', to: null, note: 'opéré' }] },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-28' }] },
-  },
-  {
-    said: 'opéré lundi prochain',
-    answer: { statuses: [{ status: 'injured', from: 'lundi prochain', to: null, note: 'opéré' }] },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-28' }] },
-  },
-  {
-    said: 'malade depuis lundi, arrêté jusqu’à mardi',
-    answer: { statuses: [{ status: 'ill', from: 'lundi', to: 'mardi', note: 'malade' }] },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-21', to: '2026-12-29' }] },
-  },
-  {
-    said: 'j’ai été malade de lundi jusqu’à mardi',
-    answer: { statuses: [{ status: 'ill', from: 'lundi', to: 'mardi', note: 'malade' }] },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-21', to: '2026-12-22' }] },
-  },
-  {
-    said: 'malade depuis 3 jours',
-    answer: { statuses: [{ status: 'ill', from: 'depuis 3 jours', to: null, note: 'malade' }] },
-    expected: { drafts: [{ kind: 'status', from: '2026-12-20' }] },
-  },
-  // Counted back from now: never two in the morning
-  {
-    said: 'un café il y a 2h',
-    answer: { coffees: [{ drink: 'filter', mg: null, when: 'il y a 2h' }] },
-    expected: { drafts: [{ kind: 'coffee', day: '2026-12-23', clock: '08:00' }] },
-  },
-  {
-    said: 'un café il y a une demi-heure',
-    answer: { coffees: [{ drink: 'filter', mg: null, when: 'il y a une demi-heure' }] },
-    expected: { drafts: [{ kind: 'coffee', day: '2026-12-23', clock: null }] },
-  },
+  ...Arr.map(
+    [
+      ['2027-01-10', '2027-01-03'],
+      ['2026-02-30', null],
+      [TODAY, '2026-13-01'],
+    ] as const,
+    // Its end before its beginning, or a day that does not exist
+    ([from, to]): Row => ({
+      said: `en voyage du ${from} au ${to ?? '…'}`,
+      answer: { statuses: [{ status: 'travel', from, to, note: 'voyage' }] },
+      expected: {
+        drafts: [],
+        dropped: ['« voyage » : ses jours ne se suivent pas, ou la note est trop longue.'],
+      },
+    })
+  ),
   {
     said: 'rendez-vous dentiste le 31 février',
     answer: { things: ['rendez-vous dentiste le 31 février'] },
@@ -552,7 +353,7 @@ const ROWS: ReadonlyArray<Row> = [
     answer: { things: ['Appeler le garagiste'] },
     expected: {
       drafts: [],
-      dropped: ['« Appeler le garagiste » ne reprend pas tes mots : rien n’est gardé.'],
+      dropped: ['« Appeler le garagiste » ne reprend pas tes mots, rien n’est gardé.'],
     },
   },
   {
@@ -568,46 +369,32 @@ const ROWS: ReadonlyArray<Row> = [
     off: ['memory'],
     expected: {
       drafts: [],
-      dropped: ['La partie Mémoire est éteinte : « acheter du pain » n’est pas gardé.'],
+      dropped: ['La partie Mémoire est éteinte, « acheter du pain » n’est pas gardé.'],
     },
   },
   {
     said: 'une banane',
-    answer: { meals: [{ meal: null, when: null, foods: [food('Banane', 120, 'guessed')] }] },
+    answer: { meals: [{ meal: null, day: TODAY, foods: [food('Banane', 120, 'guessed')] }] },
     off: ['nutrition'],
     expected: {
       drafts: [],
-      dropped: ['La partie Nutrition est éteinte : « Banane » n’est pas gardé.'],
+      dropped: ['La partie Nutrition est éteinte, « Banane » n’est pas gardé.'],
     },
   },
   {
     said: 'un expresso',
-    answer: { coffees: [{ drink: 'espresso', mg: null, when: null }] },
+    answer: { coffees: [{ drink: 'espresso', mg: null, day: TODAY, clock: null }] },
     off: ['caffeine'],
     expected: {
       drafts: [],
-      dropped: ['La partie Café est éteinte : « Espresso » n’est pas gardé.'],
+      dropped: ['La partie Café est éteinte, « Espresso » n’est pas gardé.'],
     },
   },
   {
     said: 'mal au genou droit, 5/10',
-    answer: {
-      notes: [
-        {
-          text: 'mal au genou droit, 5/10',
-          pain: {
-            structure: 'patellar_ligament_r',
-            side: 'right',
-            level: 5,
-            kind: 'vive',
-            when: [],
-            since: 'depuis mardi',
-          },
-        },
-      ],
-    },
+    answer: { notes: [{ text: 'mal au genou droit, 5/10', pain: { ...knee, level: 5 } }] },
     off: ['journal'],
-    // Pinned on the body, as the body page keeps one with the journal off; its start not said
+    // Pinned on the body, as the body page keeps one with the journal off
     expected: { drafts: [{ kind: 'note', body: { structure: 'patellar_ligament_r', pain: 5 } }] },
   },
   {
@@ -616,16 +403,16 @@ const ROWS: ReadonlyArray<Row> = [
     off: ['journal'],
     expected: {
       drafts: [],
-      dropped: ['La partie Journal est éteinte : « mal au dos » n’est pas gardé.'],
+      dropped: ['La partie Journal est éteinte, « mal au dos » n’est pas gardé.'],
     },
   },
   {
     said: 'je suis malade',
-    answer: { statuses: [{ status: 'ill', from: null, to: null, note: 'je suis malade' }] },
+    answer: { statuses: [{ status: 'ill', from: TODAY, to: null, note: 'je suis malade' }] },
     off: ['today'],
     expected: {
       drafts: [],
-      dropped: ['La partie Aujourd’hui est éteinte : « je suis malade » n’est pas gardé.'],
+      dropped: ['La partie Aujourd’hui est éteinte, « je suis malade » n’est pas gardé.'],
     },
   },
   {
@@ -666,7 +453,7 @@ describe('what is said, sorted in drafts', () => {
       {
         text: row.said,
         photo: row.photo ?? false,
-        at: row.at ?? AT,
+        at: AT,
         features: Arr.filter(FEATURES, (feature) => !(row.off ?? []).includes(feature)),
         catalog: (row.off ?? []).includes('body') ? null : anatomyCatalog,
         asking: isQuestion(row.said),
@@ -677,26 +464,16 @@ describe('what is said, sorted in drafts', () => {
   })
 
   test.for([
-    ['depuis hier', '2026-12-22'],
-    ['depuis ce matin', '2026-12-23'],
-    ['depuis 3 jours', '2026-12-20'],
-    ['depuis une semaine', '2026-12-16'],
-    ['depuis deux mois', '2026-10-23'],
-    // No day is read: none is made up
-    ['depuis la semaine dernière', undefined],
-    ['depuis longtemps', undefined],
-  ] as const)('a pain %s began on %s', ([since, day]) => {
-    const text = `mal au genou droit ${since}, 4 sur 10`
-    const pain = {
-      structure: 'patellar_ligament_r',
-      side: 'right',
-      level: 4,
-      kind: null,
-      when: [],
-      since,
-    } as const
+    ['2026-10-23', '2026-10-23'],
+    [TODAY, TODAY],
+    // Still to come, or no day at all: the note keeps the words, the pain no beginning
+    ['2026-12-24', undefined],
+    ['2026-02-30', undefined],
+    [null, undefined],
+  ] as const)('a pain said since %s is pinned since %s', ([since, day]) => {
+    const text = 'mal au genou droit, 4 sur 10'
     const { drafts } = saidOf(
-      { ...nothing, notes: [{ text, pain }] },
+      { ...nothing, notes: [{ text, pain: { ...knee, since } }] },
       {
         text,
         photo: false,
@@ -719,8 +496,8 @@ describe('what is said, sorted in drafts', () => {
       {
         ...nothing,
         statuses: [
-          { status: 'ill', from: 'depuis lundi', to: null, note: 'toujours malade' },
-          { status: 'injured', from: 'depuis lundi', to: null, note: 'mal au genou' },
+          { status: 'ill', from: '2026-12-21', to: null, note: 'toujours malade' },
+          { status: 'injured', from: '2026-12-21', to: null, note: 'mal au genou' },
         ],
       },
       {
@@ -752,7 +529,7 @@ describe('what is said, sorted in drafts', () => {
       }
     )
     expect(said.drafts).toHaveLength(MAX_DRAFTS)
-    expect(said.dropped).toStrictEqual(['50 de plus ne sont pas repris : 50 à la fois au plus.'])
+    expect(said.dropped).toStrictEqual(['50 de plus ne sont pas repris, 50 à la fois au plus.'])
   })
 
   test('reads a question by its mark or its first words, not by those that open a plan', () => {
@@ -766,16 +543,28 @@ describe('what is said, sorted in drafts', () => {
     expect(isQuestion('deux œufs')).toBe(false)
   })
 
+  test('opens with now and a calendar of the weeks around, Monday first', () => {
+    const { text } = sayQuestion({ text: 'malade depuis lundi', photo: null, facts: null, at: AT })
+    const lines = Str.split('\n')(text)
+    expect(lines[0]).toBe('Maintenant : mercredi 2026-12-23, 10:00.')
+    expect(lines[1]).toMatch(/^lundi 2026-12-07, .*, dimanche 2026-12-13$/u)
+    expect(lines[3]).toBe(
+      'lundi 2026-12-21, mardi 2026-12-22, mercredi 2026-12-23, jeudi 2026-12-24, vendredi 2026-12-25, samedi 2026-12-26, dimanche 2026-12-27'
+    )
+    expect(lines[6]).toMatch(/^lundi 2027-01-11, .*, dimanche 2027-01-17$/u)
+    expect(Arr.drop(lines, 7)).toStrictEqual(['', 'Ce que je dis :', 'malade depuis lundi'])
+  })
+
   test('sends the facts after the words only with a question, the photo as a file', () => {
     const photo = { media_type: 'image/jpeg' as const, bytes: new Uint8Array([1, 2]) }
-    const asked = sayQuestion({ text: 'je peux courir ?', photo: null, facts: '{"now":1}' })
-    expect(asked.text).toBe(
-      'je peux courir ?\n\nLes faits de l’app, pour répondre (JSON) :\n{"now":1}'
+    const asked = sayQuestion({ text: 'je peux courir ?', photo: null, facts: '{"now":1}', at: AT })
+    expect(asked.text).toMatch(
+      /Ce que je dis :\nje peux courir \?\n\nLes faits de l’app, pour répondre \(JSON\) :\n\{"now":1\}$/u
     )
     expect(asked.instructions).toContain('copied exactly from their message, never reworded')
     expect(asked.instructions).toContain("A label's values are copied as printed.")
-    const shown = sayQuestion({ text: '', photo, facts: null })
-    expect(shown.text).toBe('La photo de ce que je veux noter.')
+    const shown = sayQuestion({ text: '', photo, facts: null, at: AT })
+    expect(shown.text).toMatch(/Ce que je dis :\nLa photo de ce que je veux noter\.$/u)
     expect(shown.files).toStrictEqual([photo])
   })
 })
