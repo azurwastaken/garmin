@@ -143,7 +143,10 @@ export const RaceProfile = Html.component({
     // The height drawn for that span; a flatter course keeps its scale and loses the empty sky
     const full = height - pad.top - pad.bottom
     const perMetre = full / (span * 1.12)
-    const plotH = Math.min(full, Math.max(full * 0.4, (high + span * 0.04 - floor) * perMetre))
+    const plotH = Num.clamp((high + span * 0.04 - floor) * perMetre, {
+      minimum: full * 0.4,
+      maximum: full,
+    })
     const ceiling = floor + plotH / perMetre
     const H = pad.top + plotH + pad.bottom
     const x = (metres: number) => pad.left + (metres / total) * plotW
@@ -217,7 +220,8 @@ export const RaceProfile = Html.component({
             .class('tick')
             .attrs({
               x: String(W - pad.right + 6),
-              y: String(Math.max(Math.min(base, y(low)), y(high) + 14) + 4),
+              // The lowest altitude's label, kept clear of the highest's
+              y: String(Math.max(y(low), y(high) + 14) + 4),
             })
             .children(`${fmt(low)} m`),
           h.path.class('profile-area').attrs({ d: areaOf(drawn) }),
