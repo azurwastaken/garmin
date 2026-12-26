@@ -7,61 +7,100 @@ import type { FoodDayView } from '../../api/views.ts'
 import { addDays } from '../../days.ts'
 import { longDay, withYear } from '../../format.ts'
 import { AddFood } from '../food/add-food.ts'
-import { DayFoods, DayTotals } from '../food/day-foods.ts'
+import { DayHero } from '../food/day-foods.ts'
+import { foodLead } from '../food/words.ts'
+import { Icon } from '../kit/icons.ts'
 import { lastRead } from '../last-read.ts'
 import { WeekCard } from '../nutrition/eaten-section.ts'
 import { GetFoodDay } from '../queries/get-food-day.ts'
 import { AppRoute } from '../routes.ts'
 
 // The food diary of a day (?day=, today by default; a day to come shows today): what is left of its
-// target, a food added from a photo, a sentence, the recents or by hand, its foods by meal, and the
-// week. The nutrition part's.
+// target in one sentence and a ring, the way to add (a sentence, a photo, the foods eaten often, by
+// hand), its four meals, and the week beside. The nutrition part's.
 
 // A day's page: today's has no ?day=
 const hrefOf = (day: string, today: string) =>
   day === today ? AppRoute.Food.href() : AppRoute.Food.href({ search: { day } })
 
+// The day shown between the one before and the one after; back to today from another
 const DayNav = <M>(h: Html.H<M>, { day, today }: FoodDayView) =>
   h.nav
-    .class('periods day-nav')
+    .class('kicker food-days')
     .attr('aria-label', 'Jour')
     .children(
       // Yesterday is said of today only
       h.a
-        .attr('href', hrefOf(addDays(day, -1), today))
-        .children(day === today ? '← Hier' : '← Veille'),
-      h.a
-        .attr('href', hrefOf(today, today))
-        .attr('aria-current', day === today ? 'page' : undefined)
-        .class(day === today && 'on')
-        .children('Aujourd’hui'),
-      day < today && h.a.attr('href', hrefOf(addDays(day, 1), today)).children('Lendemain →')
+        .class('icon-button')
+        .attrs({
+          href: hrefOf(addDays(day, -1), today),
+          'aria-label': day === today ? 'Hier' : 'Veille',
+        })
+        .children(Icon(h, 'chevron-left', 20)),
+      h.span
+        .class('food-day-name')
+        .children(day === today ? `Aujourd’hui, ${longDay(day)}` : withYear(longDay, day, today)),
+      day < today &&
+        h.a
+          .class('icon-button')
+          .attrs({ href: hrefOf(addDays(day, 1), today), 'aria-label': 'Lendemain' })
+          .children(Icon(h, 'chevron-right', 20)),
+      day < today && h.a.attr('href', hrefOf(today, today)).children('Aujourd’hui')
     )
 
-const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => [
-  h.div
-    .class('heading')
+// How the page counts, folded at its end
+const Method = <M>(h: Html.H<M>) =>
+  h.details
+    .class('card food-method')
     .children(
-      h.div(h.h1('Repas'), h.p.class('sub').children(withYear(longDay, view.day, view.today))),
-      DayNav(h, view)
+      h.summary('Comment c’est calculé'),
+      h.p
+        .class('note')
+        .children(
+          'La cible du jour vient de ton plan, selon ta séance. Un total « au moins » compte un aliment qui ne donne pas tout, ce qu’il reste est alors « au plus ». Les glucides et les lipides se lisent en part des kcal mangées, car le plan ne leur donne pas de cible.'
+        ),
+      h.p
+        .class('note')
+        .children(
+          'Un jour sans rien de noté (–) n’est pas un jour sans manger. Les aliments venus de Yazio se changent dans Yazio.'
+        )
+    )
+
+const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => {
+  const isToday = view.day === view.today
+  return [
+    h.div
+      .class('page-head')
+      .children(
+        h.div(
+          DayNav(h, view),
+          h.h1('Repas'),
+          h.p.class('lead').children(foodLead(view.eaten, view.target, isToday))
+        )
+      ),
+    h.div.class('with-pane food-page').children(
+      h.div.class('food-main').children(
+        // Another day with nothing noted has nothing to weigh: the sentence says it
+        (isToday || view.eaten.logged) && DayHero(h, view.eaten, view.target, isToday),
+        AddFood(h, {
+          // A day of its own: another day's page starts its list afresh
+          key: view.day,
+          props: {
+            day: view.day,
+            today: view.today,
+            meal: view.meal,
+            recents: view.recents,
+            assistant: view.assistant,
+            eaten: view.eaten,
+          },
+        })
+      ),
+      h.div
+        .class('pane')
+        .children(WeekCard(h, { days: view.days, day: view.day, today: view.today }), Method(h))
     ),
-  // Another day with nothing noted has nothing to weigh: « La journée » says it
-  (view.day === view.today || view.eaten.logged) &&
-    DayTotals(h, view.eaten, view.target, view.day === view.today),
-  AddFood(h, {
-    // A day of its own: another day's page starts its list afresh
-    key: view.day,
-    props: {
-      day: view.day,
-      today: view.today,
-      meal: view.meal,
-      recents: view.recents,
-      assistant: view.assistant,
-    },
-  }),
-  DayFoods(h, { key: view.day, props: { day: view.day, eaten: view.eaten } }),
-  WeekCard(h, { days: view.days, day: view.day, today: view.today }),
-]
+  ]
+}
 
 const FoodPageNoDeps = Html.component({
   name: 'FoodPage',
