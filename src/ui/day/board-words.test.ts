@@ -36,6 +36,8 @@ describe('the tiles’ words', () => {
     expect(nightAgainst(8 * 3600, 7 * 3600)).toBe('1 h 00 de plus que d’habitude, 7 h 00')
     expect(nightAgainst(6.5 * 3600, 7 * 3600)).toBe('30 min de moins que d’habitude, 7 h 00')
     expect(nightAgainst(7 * 3600 + 300, 7 * 3600)).toBe('Comme d’habitude, 7 h 00')
+    // 9 min 36 over: as usual on the sleep page, so here too
+    expect(nightAgainst(7 * 3600 + 576, 7 * 3600)).toBe('Comme d’habitude, 7 h 00')
     expect(nightAgainst(null, 7 * 3600)).toBeNull()
     expect(nightAgainst(7 * 3600, null)).toBeNull()
   })

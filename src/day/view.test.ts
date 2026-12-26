@@ -481,6 +481,96 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     ['Bonjour.', 'Séance faite, 2 h 40 de course.', 'Tout est fait pour aujourd’hui.'],
   ],
   [
+    'the day of a race, run without a distance',
+    {
+      clock: '15:00',
+      races: [raceOn(DAY)],
+      activities: [activity(1, '09:00', { minutes: 160, km: null })],
+    },
+    ['Bonjour.', 'Séance faite, 2 h 40 de course.', 'Tout est fait pour aujourd’hui.'],
+  ],
+  [
+    'the day of a race, a warm-up done',
+    {
+      clock: '09:00',
+      races: [raceOn(DAY)],
+      activities: [activity(1, '08:10', { minutes: 10, elapsed_minutes: 10, km: 1.6 })],
+    },
+    [
+      'Bonjour.',
+      'C’est jour de course, Ronde des Cratères, 26,3 km.',
+      'Suis ton plan, sans partir trop vite.',
+    ],
+  ],
+  [
+    'the day of a race, the ride to the start done',
+    {
+      clock: '13:00',
+      races: [raceOn(DAY)],
+      activities: [
+        activity(1, '11:30', { sport: 'cycling', minutes: 20, elapsed_minutes: 20, km: 7 }),
+      ],
+    },
+    [
+      'Bonjour.',
+      'C’est jour de course, Ronde des Cratères, 26,3 km.',
+      'Suis ton plan, sans partir trop vite.',
+    ],
+  ],
+  [
+    'slept, and nothing measured yet',
+    { clock: '07:10', readings: readings({ hrv: null, resting_hr: null }) },
+    [
+      'Bonjour.',
+      'Tu as dormi 7 h 21, ta récupération n’est pas encore lue.',
+      'Rien de prévu : repos, ou 30 min en facile au plus.',
+    ],
+  ],
+  [
+    'no night, and Garmin refused the session',
+    {
+      clock: '07:10',
+      readings: readings(null),
+      night: null,
+      garmin: { connected: true, trouble: 'Session Garmin refusée', syncing: false, last_ok: null },
+    },
+    [
+      'Bonjour.',
+      'La synchro Garmin a besoin de toi, ta nuit n’est pas arrivée.',
+      'Rien de prévu : repos, ou 30 min en facile au plus.',
+    ],
+  ],
+  [
+    'a pain gone',
+    { clock: '07:42', pains: [pain(5, undefined, '2026-12-05'), pain(0)] },
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Ton tendon rotulien droit ne fait plus mal.',
+      'Rien de prévu : repos, ou 30 min en facile au plus.',
+    ],
+  ],
+  [
+    'the afternoon, the protein behind no more than the kcal',
+    { clock: '13:00', food: food([{ kcal: 500, protein_g: 40 }]) },
+    [
+      'Bonjour.',
+      'Rien de prévu : repos, ou une sortie libre facile.',
+      'Il te reste 1\u202F900 kcal à manger.',
+      '[Noter le déjeuner → /repas]',
+    ],
+  ],
+  [
+    'the afternoon, the protein behind the kcal',
+    { clock: '13:00', food: food([{ kcal: 1500, protein_g: 40 }]) },
+    [
+      'Bonjour.',
+      'Rien de prévu : repos, ou une sortie libre facile.',
+      'Il te manque 90 g de protéines.',
+      '[Noter le déjeuner → /repas]',
+    ],
+  ],
+  [
     'a new account in the afternoon',
     { clock: '15:00', readings: [], plan: tooFew, night: null, garmin: OFF },
     [
@@ -685,6 +775,35 @@ describe('the day', () => {
       { text: '23:10', href: '/sleep' },
       ' pour 7 h 00 de sommeil.',
     ])
+  })
+
+  test('gives a session swapped for an easy one the swap’s minutes, in the brief and its row', () => {
+    const view = dayViewOf(
+      dayInput({
+        clock: '14:00',
+        readings: readings({ hrv: 31 }),
+        planned: [session('Seuil', { kind: 'quality', minutes: 75 })],
+      })
+    )
+    expect(said(view.brief)[1]).toBe('Il te reste 30 min de course.')
+    expect(view.anytime[0]).toMatchObject({ minutes: 30, detail: '30 min en facile' })
+  })
+
+  test('links the sync that needs the owner to the Garmin page', () => {
+    const view = dayViewOf(
+      dayInput({
+        clock: '07:10',
+        readings: readings(null),
+        night: null,
+        garmin: {
+          connected: true,
+          trouble: 'Session Garmin refusée',
+          syncing: false,
+          last_ok: null,
+        },
+      })
+    )
+    expect(view.brief.lines[0]?.[0]).toStrictEqual({ text: 'La synchro Garmin', href: '/garmin' })
   })
 
   test('a plan sets tonight’s bed', () => {

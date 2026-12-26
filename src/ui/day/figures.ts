@@ -11,14 +11,12 @@ import { fmt } from '../../format.ts'
 const unsure = (energy: Energy, nutrient: Energy['partial'][number]) =>
   energy.partial.includes(nutrient)
 
-// What is left to eat, beyond the plan, eaten without a plan or to aim at: the figure and its words
+// What is left to eat, beyond the plan, or to aim at: the figure and its words
 export const energyFigure = (energy: Energy) => {
   const { eaten_kcal: eaten, target_kcal: target } = energy
   const about = unsure(energy, 'kcal')
-  if (eaten === null || target === null) {
-    return eaten === null
-      ? { value: fmt(target), unit: 'kcal à viser' }
-      : { value: fmt(eaten), unit: about ? 'kcal au moins' : 'kcal mangées' }
+  if (eaten === null) {
+    return { value: fmt(target), unit: 'kcal à viser' }
   }
   const left = target - eaten
   return left >= 0
@@ -26,12 +24,9 @@ export const energyFigure = (energy: Energy) => {
     : { value: fmt(-left), unit: about ? 'kcal de plus, au moins' : 'kcal de plus' }
 }
 
-// « Protéines 80 g sur 130 », « 130 g de protéines à viser »; null without a target
+// « Protéines 80 g sur 130 », « 130 g de protéines à viser »
 export const proteinSaid = (energy: Energy) => {
   const { protein_g, protein_target_g } = energy
-  if (protein_target_g === null) {
-    return null
-  }
   return protein_g === null
     ? `${fmt(protein_target_g)} g de protéines à viser`
     : `Protéines ${unsure(energy, 'protein_g') ? 'au moins ' : ''}${fmt(protein_g)} g sur ${fmt(protein_target_g)}`

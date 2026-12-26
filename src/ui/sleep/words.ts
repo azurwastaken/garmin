@@ -2,15 +2,16 @@ import { Array as Arr, Number as Num, String as Str, pipe } from 'effect'
 
 import { MIN_NIGHTS } from '../../api/periods.ts'
 import { addDays } from '../../days.ts'
-import { clock, fmt, hours, longDay, nearDay } from '../../format.ts'
+import { clock, dayWords, fmt, hours, longDay, vowelFirst, weekdayName } from '../../format.ts'
 import type { Regularity } from '../../sleep-insights.ts'
 import type { SleepAverages, SleepNight, SleepSpan, UsualNight } from '../../stats.ts'
 
 // The sleep page's sentences, built from the nights: the lead (the night against the usual one,
 // and its HRV), the night's name, the schedule and the period against the one before
 
-// Under this gap, a night is as long as the usual one
-const SAME_S = 10 * 60
+// Under ten minutes apart, a night is as long as the usual one: the sleep page and the home say it
+// alike
+export const asUsual = (gap_s: number) => Math.abs(gap_s) < 10 * 60
 
 // The usual night in one line, under the night's figure: « D’habitude 7 h 26, de 22:46 à 06:23. »
 export const usualWords = (usual: UsualNight) => {
@@ -36,9 +37,6 @@ export const gapWords = (seconds: number) => {
   return minutes < 60 ? `${minutes} min` : hours(minutes * 60)
 }
 
-// Whether a phrase starts with a vowel, accented or not: « que » and « de » elide before it
-export const vowelFirst = (phrase: string) => /^[aeiouy]/iu.test(Str.normalize('NFD')(phrase))
-
 // « de 12 min », « d’une heure »
 const ofWords = (phrase: string) => (vowelFirst(phrase) ? `d’${phrase}` : `de ${phrase}`)
 
@@ -48,7 +46,7 @@ const lengthSentence = (slept: number, usual: number | null) => {
     return `Tu as dormi ${hours(slept)}.`
   }
   const gap = slept - usual
-  if (Math.abs(gap) < SAME_S) {
+  if (asUsual(gap)) {
     return `Tu as dormi ${hours(slept)}, comme d’habitude.`
   }
   return `Tu as dormi ${hours(slept)}, ${gapWords(gap)} de ${gap > 0 ? 'plus' : 'moins'} que d’habitude.`
@@ -68,13 +66,14 @@ export const hrvPlace = (night: SleepNight) => {
 
 // The page's lead: last night against the usual one, and where its HRV sits. What to do today is
 // the morning's decision on the home page, from its own measures: the page says no more than the
-// facts, so the two never disagree. An older night only says it is the last one measured.
+// facts, so the two never disagree. An older night only says it is the last one measured, true at
+// any hour (from midnight to the sync, last night is not slept yet).
 export const nightLead = (night: SleepNight, usual: UsualNight, today: string) => {
   if (night.sleep_s === null) {
     return 'Ta montre n’a pas mesuré la nuit.'
   }
   if (night.day !== today) {
-    return `Pas de nuit mesurée cette nuit. La dernière, ${dayWords(night.day, today)}, a duré ${hours(night.sleep_s)}.`
+    return `La dernière nuit mesurée, ${dayWords(night.day, today)}, a duré ${hours(night.sleep_s)}.`
   }
   const place = hrvPlace(night)
   return pipe(
@@ -87,15 +86,9 @@ export const nightLead = (night: SleepNight, usual: UsualNight, today: string) =
   )
 }
 
-// A day as said: « hier », « avant-hier », else « jeudi 24 décembre »
-export const dayWords = (day: string, today: string) =>
-  nearDay(day, today) ?? (day === addDays(today, -2) ? 'avant-hier' : longDay(day))
-
 // The night's name over its figure: « Cette nuit », or « Nuit du mercredi au jeudi 24 décembre »
 export const nightName = (day: string, today: string) =>
-  day === today
-    ? 'Cette nuit'
-    : `Nuit du ${Arr.headNonEmpty(Str.split(longDay(addDays(day, -1)), ' '))} au ${longDay(day)}`
+  day === today ? 'Cette nuit' : `Nuit du ${weekdayName(addDays(day, -1))} au ${longDay(day)}`
 
 // Under this spread of the bedtimes, the schedule is regular
 const REGULAR_MIN = 30

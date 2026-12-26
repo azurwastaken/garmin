@@ -76,7 +76,8 @@ const playerOf = (
   })
 }
 
-// A session's few words of its own, as the morning decided it: the brief says the decision whole
+// A session's few words of its own, as the morning decided it (its minutes those it is left with):
+// the brief says the decision whole
 const sessionDetail = (decided: SessionDecision, minutes: number | null, today: string) => {
   const lasting = minutes === null ? null : `${Math.round(minutes)} min`
   switch (decided.action) {
@@ -89,7 +90,7 @@ const sessionDetail = (decided: SessionDecision, minutes: number | null, today: 
         : `Repoussée au ${longDay(decided.move_to)}`
     }
     case 'swap_easy': {
-      return `${Math.round(Math.min(minutes ?? EASY_SWAP_MIN, EASY_SWAP_MIN))} min en facile`
+      return `${Math.round(minutes ?? EASY_SWAP_MIN)} min en facile`
     }
     case 'lighten': {
       return 'Version allégée'
@@ -104,17 +105,22 @@ const sessionDetail = (decided: SessionDecision, minutes: number | null, today: 
   }
 }
 
-// The sessions not done yet, each with the morning's decision (the decision reads them in order)
+// The sessions not done yet, each with the morning's decision (the decision reads them in order);
+// one it swaps for an easy one lasts the swap's minutes, in the sentence, the row and the dial
 const sessionsOf = (morning: Morning): Array<SessionToDo> => {
   const left = Arr.filter(morning.today.sessions, (session) => !session.done)
   return Arr.map(left, (session: MorningSession, index): SessionToDo => {
     const decided = morning.decision.sessions[index]
+    const minutes =
+      decided?.action === 'swap_easy'
+        ? Math.min(session.minutes ?? EASY_SWAP_MIN, EASY_SWAP_MIN)
+        : session.minutes
     return {
       id: session.id === null ? 'proposal' : String(session.id),
       name: sessionName(session.name),
       sport: session.sport,
-      minutes: session.minutes,
-      decided: decided === undefined ? null : sessionDetail(decided, session.minutes, morning.day),
+      minutes,
+      decided: decided === undefined ? null : sessionDetail(decided, minutes, morning.day),
       // A strength session opens its player, any other the week, where it is planned
       href: session.kind === 'strength' ? playerOf(morning, decided) : AppRoute.Week.href(),
       rest: decided?.action === 'rest',

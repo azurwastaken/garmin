@@ -7,6 +7,7 @@ import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
 import { PAIN_STOP } from '../morning/decision.ts'
 import type { StatusPeriod } from '../morning/status.ts'
+import { proteinLags } from '../nutrition/plan.ts'
 import type { Light, Verdict } from '../today.ts'
 import { AppRoute } from '../ui/routes.ts'
 
@@ -111,9 +112,16 @@ const nightLine = (input: BriefInput): Line | null => {
   }
   switch (verdict.kind) {
     case 'no-night': {
+      // Slept and not measured yet: a sync before the night is processed (today.ts)
+      if (sleep_s !== null) {
+        return ['Tu as dormi ', nightLink(sleep_s), ', ta récupération n’est pas encore lue.']
+      }
       return garmin.trouble === null
         ? ['La montre n’a pas encore envoyé ta nuit.']
-        : ['La synchro Garmin a besoin de toi, ta nuit n’est pas arrivée.']
+        : [
+            link('La synchro Garmin', AppRoute.Garmin.href()),
+            ' a besoin de toi, ta nuit n’est pas arrivée.',
+          ]
     }
     case 'too-few': {
       return ['Encore quelques nuits avant de lire ta récupération.']
@@ -147,12 +155,17 @@ const TREND: Record<BriefInput['pains'][number]['trend'], string> = {
   better: ', et ça baisse',
 }
 
-// « gastrocnémien médial (mollet), côté droit » said plainly: « Ton mollet droit est »
-export const painSubject = (label: string): string => {
+// A verb, agreed with one area or with several
+const IS = { one: 'est', many: 'sont' }
+const GONE = { one: 'ne fait plus mal', many: 'ne font plus mal' }
+
+// « gastrocnémien médial (mollet), côté droit » said plainly, its verb agreed: « Ton mollet droit
+// est »
+export const painSubject = (label: string, verb = IS): string => {
   const area = plainArea(label)
   return area === null
-    ? 'Ta douleur notée est'
-    : `${Str.capitalize(area.said)} ${area.plural ? 'sont' : 'est'}`
+    ? `Ta douleur notée ${verb.one}`
+    : `${Str.capitalize(area.said)} ${area.plural ? verb.many : verb.one}`
 }
 
 // The worst pain as a fact: what to do with it is the morning's decision
@@ -160,11 +173,15 @@ const painLine = (input: BriefInput): Line | null =>
   pipe(
     Arr.head(input.pains),
     Option.filter(() => input.status?.kind !== 'injured'),
-    Option.map((pain): Line => [
-      `${painSubject(pain.label)} à `,
-      link(`${pain.latest} sur 10`, AppRoute.Body.href()),
-      `${TREND[pain.trend]}.`,
-    ]),
+    Option.map(({ label, latest, trend }): Line =>
+      latest === 0
+        ? [`${painSubject(label, GONE)}.`]
+        : [
+            `${painSubject(label)} à `,
+            link(`${latest} sur 10`, AppRoute.Body.href()),
+            `${TREND[trend]}.`,
+          ]
+    ),
     Option.getOrNull
   )
 
@@ -233,7 +250,8 @@ const missedLine = (moments: ReadonlyArray<Moment>): Line | null =>
     ? ['La séance n’est pas faite, ce n’est pas grave.']
     : null
 
-// What the food says in the evening: over the target, protein left, or energy left
+// What the food says: over the target, protein left, or energy left. In the afternoon the protein is
+// said apart as the food page says it, only when it lags behind the kcal
 const energyLine = (energy: Energy | null, part: Part): Line | null => {
   if (energy === null || energy.eaten_kcal === null || energy.eaten_kcal === 0) {
     return part === 'evening' && energy !== null
@@ -241,27 +259,32 @@ const energyLine = (energy: Energy | null, part: Part): Line | null => {
       : null
   }
   const food = AppRoute.Food.href()
-  const { eaten_kcal, target_kcal, protein_g, protein_target_g } = energy
+  const { eaten_kcal } = energy
+  const target = { kcal: energy.target_kcal, protein_g: energy.protein_target_g }
+  const left = {
+    kcal: target.kcal - eaten_kcal,
+    protein_g: target.protein_g - (energy.protein_g ?? 0),
+  }
   // A food without its kcal: what is eaten is at least the total, what is left about it
   const unsure = (nutrient: 'kcal' | 'protein_g') => energy.partial.includes(nutrient)
-  if (target_kcal !== null && eaten_kcal - target_kcal > 100) {
+  if (left.kcal < -100) {
     return [
       `Tu as dépassé ta cible ${unsure('kcal') ? 'd’au moins ' : 'de '}`,
-      link(`${fmt(eaten_kcal - target_kcal)} kcal`, food, 'energy'),
+      link(`${fmt(-left.kcal)} kcal`, food, 'energy'),
       ', rien de grave.',
     ]
   }
-  if (protein_g !== null && protein_target_g !== null && protein_target_g - protein_g >= 10) {
+  if (left.protein_g >= 10 && (part !== 'afternoon' || proteinLags(left, target))) {
     return [
       `Il te manque ${unsure('protein_g') ? 'environ ' : ''}`,
-      link(`${fmt(protein_target_g - protein_g)} g`, food),
+      link(`${fmt(left.protein_g)} g`, food),
       ' de protéines.',
     ]
   }
-  if (target_kcal !== null && target_kcal - eaten_kcal >= 300) {
+  if (left.kcal >= 300) {
     return [
       `Il te reste ${unsure('kcal') ? 'environ ' : ''}`,
-      link(`${fmt(target_kcal - eaten_kcal)} kcal`, food, 'energy'),
+      link(`${fmt(left.kcal)} kcal`, food, 'energy'),
       ' à manger.',
     ]
   }
@@ -446,8 +469,16 @@ const actionOf = (input: BriefInput): Brief['action'] => {
     : null
 }
 
-// A race of today with an activity done is run: the day goes on as any other
-const raceRun = ({ race, activities }: BriefInput) => race?.days === 0 && activities.length > 0
+// Run 0,8 of a race's distance, the race is run; without a distance on either side, a run of an
+// hour. A warm-up or the ride to the start is not it
+const isTheRace = (race: DayRace) => (activity: WeekActivity) =>
+  race.km > 0 && activity.km !== null && activity.km > 0
+    ? activity.km >= race.km * 0.8
+    : Str.includes('running')(activity.sport) && activity.minutes >= 60
+
+// A race of today that is run: the day goes on as any other
+const raceRun = ({ race, activities }: BriefInput) =>
+  race?.days === 0 && Arr.some(activities, isTheRace(race))
 
 export const briefOf = (given: BriefInput): Brief => {
   const input = raceRun(given) ? { ...given, race: null } : given

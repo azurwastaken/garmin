@@ -173,7 +173,7 @@ describe('SleepPage', () => {
       const play = yield* HtmlPlay.make(SleepPage, { route: AppRoute.Sleep() })
       yield* play
         .expect(Locator.className('lead'))
-        .toHaveText('Pas de nuit mesurée cette nuit. La dernière, hier, a duré 7 h 15.')
+        .toHaveText('La dernière nuit mesurée, hier, a duré 7 h 15.')
       yield* play.expect(heading('Nuit du dimanche au lundi 9 mars')).toExist()
     }).pipe(over(layer))
   })

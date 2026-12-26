@@ -1,7 +1,7 @@
 import { Array as Arr, Number as Num, Option, Order, String as Str, pipe } from 'effect'
 
 import { daysBetween } from '../../days.ts'
-import { duration, fmt, hours, longDay, pace, plural } from '../../format.ts'
+import { duration, fmt, hours, longDay, monthName, pace, plural } from '../../format.ts'
 import type { Passing } from '../../races/race.ts'
 
 // What the race pages say, built from their data without I/O: when a race is, the sentence under
@@ -98,22 +98,6 @@ const upcoming = <R extends Listed>(today: string, races: ReadonlyArray<R>) =>
 export const nextRace = <R extends Listed>(today: string, races: ReadonlyArray<R>) =>
   Arr.head(upcoming(today, races))
 
-const MONTHS = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-]
-const monthOf = (day: string) => MONTHS[Number(Str.slice(day, 5, 7)) - 1] ?? ''
-
 // What to say of the next race after its name: the day, the night before, or its plan (asked for
 // once the race is within two months)
 const nextSaid = (days: number, planned: boolean) => {
@@ -150,8 +134,8 @@ export const racesLead = (today: string, races: ReadonlyArray<Listed>) => {
     onNone: () => null,
     onSome: (last) =>
       after.length === 1
-        ? `Puis ${last.name} en ${monthOf(last.date)}.`
-        : `${after.length} autres suivent d’ici ${monthOf(last.date)}.`,
+        ? `Puis ${last.name} en ${monthName(last.date)}.`
+        : `${after.length} autres suivent d’ici ${monthName(last.date)}.`,
   })
   return pipe(
     [when, nextSaid(days, next.planned), then],

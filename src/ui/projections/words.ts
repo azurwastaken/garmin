@@ -1,7 +1,7 @@
 import { Array as Arr, Option, String as Str, pipe } from 'effect'
 
 import { addDays, daysBetween } from '../../days.ts'
-import { fmt, hours, longDay } from '../../format.ts'
+import { fmt, hours, longDay, monthName, unbroken } from '../../format.ts'
 import { SAFE_HIGH, SAFE_LOW, SPIKE } from '../../vision/load.ts'
 import type { LoadPoint } from '../../vision/load.ts'
 import type { TargetRace } from '../../vision/projections.ts'
@@ -10,9 +10,6 @@ import type { Projection, Reading, WeekPoint } from '../../vision/trend.ts'
 
 // What /projections says in words: the time the race is worth today and how it moved, where the
 // trend leads, and what the load says of the weeks to come. A trend, never a promise.
-
-// A time never broken across two lines: 3 h 05
-const time = (seconds: number) => Str.replaceAll(hours(seconds), ' ', '\u00A0')
 
 type Trend = Extract<Projection, { readonly kind: 'trend' }>
 
@@ -31,21 +28,6 @@ export const gapSaid = (seconds: number) => {
   return size < 90 ? `${Math.round(size)} s` : `${Math.round(size / 60)} min`
 }
 
-const MONTHS = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-] as const
-
 // The week four weeks before the last one read, or the first one read when there is none that old
 const monthAgo = (weeks: ReadonlyArray<WeekPoint>, last: WeekPoint) =>
   pipe(
@@ -57,7 +39,7 @@ const monthAgo = (weeks: ReadonlyArray<WeekPoint>, last: WeekPoint) =>
 // « qu'en novembre », or « qu'il y a 3 semaines » within the same month
 const sinceSaid = (from: string, to: string) => {
   if (Str.slice(from, 0, 7) !== Str.slice(to, 0, 7)) {
-    return `qu’en ${MONTHS[Number(Str.slice(from, 5, 7)) - 1] ?? ''}`
+    return `qu’en ${monthName(from)}`
   }
   const weeks = Math.round(daysBetween(from, to) / 7)
   return weeks === 1 ? 'qu’il y a une semaine' : `qu’il y a ${weeks} semaines`
@@ -101,7 +83,7 @@ export const timeLead = (read: Time | null, race: TargetRace | null) => {
   if (last === null) {
     return null
   }
-  const now = `${distanceName(read.label)}, ${time(last.value)} aujourd’hui`
+  const now = `${distanceName(read.label)}, ${unbroken(hours(last.value))} aujourd’hui`
   if (projection.kind === 'too-few') {
     const left = MIN_WEEKS - projection.weeks
     return `${now}. Encore ${left} semaine${left > 1 ? 's' : ''} de prédictions pour voir où ça mène.`
@@ -112,7 +94,7 @@ export const timeLead = (read: Time | null, race: TargetRace | null) => {
   return race === null || ahead === null
     ? first
     : // A race's name takes no article: « au Ronde des Cratères » is wrong, « au Marathon » too
-      `${first} Si ça continue, ${race.name} en ${time(ahead.value)} le ${longDay(race.date)}.`
+      `${first} Si ça continue, ${race.name} en ${unbroken(hours(ahead.value))} le ${longDay(race.date)}.`
 }
 
 // Where a ratio of the load stands against the zone where form builds safely

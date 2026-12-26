@@ -1,7 +1,7 @@
 import { Array as Arr, Number as Num, Option, Order, String as Str, pipe } from 'effect'
 
 import type { DayView, Moment } from '../../day/day.ts'
-import { DAWN } from '../../day/words.ts'
+import { DAY, dayOrder } from '../../day/words.ts'
 import { minuteOf, parisInstant } from '../../days.ts'
 
 // The day as a 24-hour dial, without I/O: noon at the top, midnight at the bottom, so that the mark
@@ -13,7 +13,6 @@ const CENTRE = SIZE / 2
 export const RIM = 196
 export const RING = 142
 export const WELL = 118
-const DAY = 24 * 60
 
 const round = (value: number) => Num.round(value, 1)
 
@@ -129,6 +128,10 @@ export interface Stop {
 const nearestFirst = (far: (at: number) => number) =>
   Order.mapInput(Order.Number, (stop: Stop) => far(stop.at))
 
+// The day's order (words.ts): a bedtime past midnight is its last, a wake at 04:30 its first
+const onDayAxis = ({ moment, at }: Stop) => dayOrder(at, moment.state)
+const byDayOrder = Order.mapInput(Order.Number, onDayAxis)
+
 export const stopsOf = (
   moments: ReadonlyArray<Moment>,
   anytime: ReadonlyArray<Moment>,
@@ -142,11 +145,7 @@ export const stopsOf = (
     Arr.filter((moment) => moment.state === 'now'),
     Arr.map((moment) => ({ moment, at: now }))
   )
-  // The day starts at 05:00, as its moments do: a bedtime past midnight is its last
-  return Arr.sort(
-    [...timed, ...free],
-    nearestFirst((at) => spanOf(DAWN, at))
-  )
+  return Arr.sort([...timed, ...free], byDayOrder)
 }
 
 // What the two nights of a day are read from: the one slept, the one to come
@@ -220,13 +219,13 @@ export const pinsOf = (stops: ReadonlyArray<Stop>): ReadonlyArray<Stop> =>
   Arr.mapAccum(
     Arr.filter(stops, ({ moment }) => !longEnough(moment)),
     { at: -DAY, size: 0 },
-    (last, { moment, at }) => {
-      const size = pinSize(moment)
+    (last, stop) => {
+      const size = pinSize(stop.moment)
       // On the day's own axis, so that the first after midnight is not sent back to the start
-      const placed = Math.max(spanOf(DAWN, at), last.at + apart(last.size, size))
+      const placed = Math.max(onDayAxis(stop), last.at + apart(last.size, size))
       return [
         { at: placed, size },
-        { moment, at: (placed + DAWN) % DAY },
+        { moment: stop.moment, at: placed % DAY },
       ] as const
     }
   )[1]

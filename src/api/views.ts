@@ -110,9 +110,10 @@ export const dashboard = Effect.gen(function* () {
 })
 export type DashboardView = Effect.Success<typeof dashboard>
 
-// The connection as the day says it: what it needs a hand for, and its last good sync (read on its
-// own: the runs shown are the last eight, all failed after a long outage)
-const dayGarminOf = (
+// The connection as the day says it: what it needs the owner for (no session, or one Garmin
+// refused; a failed run is retried by the next one), and its last good sync (read on its own: the
+// runs shown are the last eight, all failed after a long outage)
+export const dayGarminOf = (
   garmin: Effect.Success<typeof garminView>,
   lastOk: string | null
 ): DayGarmin => {
@@ -122,10 +123,7 @@ const dayGarminOf = (
     if (!connected) {
       return 'Garmin non connecté'
     }
-    if (last?.logged_out === true) {
-      return 'Session Garmin refusée'
-    }
-    return last?.ok === false ? 'Dernière synchro en échec' : null
+    return last?.logged_out === true ? 'Session Garmin refusée' : null
   }
   return {
     connected,

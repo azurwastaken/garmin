@@ -1,5 +1,6 @@
 import { Array as Arr, Option, Order, String as Str, pipe } from 'effect'
 
+import { vowelFirst } from '../format.ts'
 import { SIDE_LABEL } from '../journal/body-terms.ts'
 import type { Side } from '../journal/body-terms.ts'
 
@@ -86,12 +87,12 @@ const SIDE_WORD: Record<Gender, Record<'left' | 'right', string>> = {
 }
 
 // « ton », « ta », « tes »; « ton » before a vowel whatever the gender (« ton aponévrose »), never
-// before an h (« ta hanche »). Accents are taken off first.
+// before an h (« ta hanche »)
 const possessive = (gender: Gender, name: string) => {
   if (isPlural(gender)) {
     return 'tes'
   }
-  return gender === 'feminine' && !/^[aeiouy]/iu.test(Str.normalize('NFD')(name)) ? 'ta' : 'ton'
+  return gender === 'feminine' && !vowelFirst(name) ? 'ta' : 'ton'
 }
 
 // The side after the noun and its words, before what is in brackets or after a comma:
@@ -157,9 +158,10 @@ const nameAndSide = (label: string): readonly [string, Side] =>
   )
 
 // A label as structureLabel writes it, said plainly: « gastrocnémien médial (mollet), côté droit »
-// is « ton mollet droit »; null for an id without the catalog to name it
+// is « ton mollet droit »; null for an id without the catalog to name it, told by its underscore
+// (« sacrum » is a name)
 export const plainArea = (label: string): Area | null => {
-  if (/^[a-z0-9_]+$/u.test(label)) {
+  if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/u.test(label)) {
     return null
   }
   const [french, side] = nameAndSide(label)

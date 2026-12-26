@@ -3,16 +3,7 @@ import { describe, expect, test } from 'vitest'
 
 import type { Moment } from '../../day/day.ts'
 
-import {
-  frameOf,
-  hoursOf,
-  minuteOnBand,
-  PIN,
-  piecesOf,
-  pinsOnBand,
-  placeOf,
-  stretchesOf,
-} from './board-band.ts'
+import { frameOf, hoursOf, PIN, piecesOf, pinsOnBand, placeOf, stretchesOf } from './board-band.ts'
 import { stopsOf } from './dial.ts'
 
 // The band's geometry on a made-up day: a phone's two rows of 12 hours, a desktop's one of 24
@@ -99,9 +90,10 @@ describe('the band', () => {
   })
 
   test('ends the band with a bedtime past midnight, keeps a done one where it was', () => {
-    const [bed] = stopsOf([BED], [], 0)
-    expect(bed === undefined ? null : minuteOnBand(bed)).toBe(1440)
-    expect(minuteOnBand({ moment: { ...BED, state: 'done' }, at: 20 })).toBe(20)
+    const [bed] = pinsOnBand(DESK, stopsOf([BED], [], 0), [])
+    const [slept] = pinsOnBand(DESK, stopsOf([{ ...BED, state: 'done' }], [], 0), [])
+    expect(bed?.x).toBe(placeOf(DESK, 1440).x)
+    expect(slept?.x).toBe(placeOf(DESK, 20).x)
   })
 
   test('sets the pins apart, never past the band, the stretches left to themselves', () => {

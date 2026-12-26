@@ -4,27 +4,29 @@ import type { Moment } from '../../day/day.ts'
 import { minutesSaid } from '../../day/words.ts'
 import { fmt, hours, plural } from '../../format.ts'
 import { round } from '../../numbers.ts'
+import { asUsual } from '../sleep/words.ts'
 
 import { momentWhen } from './moment-look.ts'
 
 // What the board's tiles say beside their figure, without I/O: each figure held against what is
 // usual for it, in words, and the day said whole for whoever does not see the band.
 
-// Under this many minutes a night is as long as usual
-const SAME_NIGHT_MIN = 10
-
-// « 23 min de plus que d’habitude, 7 h 26 », the usual night the sleep page's; null without either
+// « 23 min de plus que d’habitude, 7 h 26 », the usual night and its test the sleep page's; null
+// without either
 export const nightAgainst = (sleep_s: number | null, usual_s: number | null) => {
   if (sleep_s === null || usual_s === null) {
     return null
   }
-  const diff = Math.round((sleep_s - usual_s) / 60)
+  const gap = sleep_s - usual_s
   const usual = hours(usual_s)
-  if (Math.abs(diff) < SAME_NIGHT_MIN) {
+  if (asUsual(gap)) {
     return `Comme d’habitude, ${usual}`
   }
-  return `${minutesSaid(Math.abs(diff))} de ${diff > 0 ? 'plus' : 'moins'} que d’habitude, ${usual}`
+  return `${minutesSaid(Math.abs(gap) / 60)} de ${gap > 0 ? 'plus' : 'moins'} que d’habitude, ${usual}`
 }
+
+// Under this many minutes, no sleep debt
+const NO_DEBT_MIN = 10
 
 export interface Band {
   readonly lo: number
@@ -75,7 +77,7 @@ export const debtSaid = (debt_h: number | null) => {
   if (debt_h === null) {
     return null
   }
-  return debt_h * 60 < SAME_NIGHT_MIN
+  return debt_h * 60 < NO_DEBT_MIN
     ? 'Pas de dette de sommeil sur 7 nuits'
     : `Dette de sommeil ${hours(debt_h * 3600)} sur 7 nuits`
 }

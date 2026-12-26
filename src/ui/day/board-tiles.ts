@@ -222,14 +222,11 @@ const EnergyTile = <M>(h: Html.H<M>, energy: Energy) => {
     },
     [
       Figure(h, figure.value, figure.unit),
-      eaten !== null && target !== null && Bar(h, share(eaten, target)),
-      protein !== null &&
-        h.div.children(
-          h.p.class('board-against').children(protein),
-          protein_g !== null &&
-            protein_target_g !== null &&
-            Bar(h, share(protein_g, protein_target_g))
-        ),
+      eaten !== null && Bar(h, share(eaten, target)),
+      h.div.children(
+        h.p.class('board-against').children(protein),
+        protein_g !== null && Bar(h, share(protein_g, protein_target_g))
+      ),
     ]
   )
 }

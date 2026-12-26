@@ -1,6 +1,6 @@
 import { Array as Arr, Option, String as Str } from 'effect'
 
-import { clockSaid, fmt, longDay, nearDay, withYear } from '../../format.ts'
+import { clockSaid, fmt, longDay, nearDay, weekdayName, withYear } from '../../format.ts'
 import type { Due } from '../../memory/due.ts'
 import type { Thing, Things } from '../../memory/thing.ts'
 
@@ -9,9 +9,6 @@ import type { Shelf, ShelfKey } from './shelves.ts'
 // What the memory's rows and its box say of a date, in French
 
 const at = (said: string, due: Due) => (due.clock === null ? said : `${said} à ${due.clock}`)
-
-// « mardi », out of « mardi 29 décembre »
-const weekday = (day: string) => Arr.headNonEmpty(Str.split(longDay(day), ' '))
 
 // A row's date: hier, aujourd’hui, demain, else the day in full (its year when not this one)
 export const whenWords = (due: Due, today: string) =>
@@ -42,7 +39,7 @@ export const rowWhen = (due: Due | null, today: string, shelf: ShelfKey | 'done'
       return due.clock
     }
     case 'week': {
-      return at(weekday(due.day), due)
+      return at(weekdayName(due.day), due)
     }
     case 'late':
     case 'later':

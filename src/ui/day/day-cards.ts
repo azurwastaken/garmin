@@ -48,9 +48,9 @@ const EnergyCard = <M>(h: Html.H<M>, energy: Energy, href: string) => {
   const protein = proteinSaid(energy)
   return Card(h, { place: 'meals', icon: 'utensils', title: 'Énergie', href }, [
     h.p.class('hero').children(figure.value, h.small(figure.unit)),
-    eaten !== null && target !== null && Bar(h, share(eaten, target)),
-    protein !== null && h.p.class('note').children(unbroken(protein)),
-    protein_g !== null && protein_target_g !== null && Bar(h, share(protein_g, protein_target_g)),
+    eaten !== null && Bar(h, share(eaten, target)),
+    h.p.class('note').children(unbroken(protein)),
+    protein_g !== null && Bar(h, share(protein_g, protein_target_g)),
   ])
 }
 

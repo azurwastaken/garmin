@@ -79,6 +79,15 @@ describe('the dial', () => {
     expect(ids(STOPS)).toStrictEqual(['wake', 'coffee', 'ride', 'run', 'call', 'bed'])
   })
 
+  test('keeps a wake and a run before 05:00 first, at their hour, a bed past midnight last', () => {
+    const early = { ...WAKE, clock: '04:30' }
+    const run = moment({ id: 'dawn-run', clock: '04:45', state: 'done', place: 'sport' })
+    const stops = stopsOf([early, run, CALL, BED], [], NOW)
+    expect(ids(stops)).toStrictEqual(['wake', 'dawn-run', 'call', 'bed'])
+    const [wake, , call, bed] = pinsOf(stops)
+    expect([wake?.at, call?.at, bed?.at]).toStrictEqual([270, 1110, 20])
+  })
+
   test('draws what lasts as an arc, the night first', () => {
     const arcs = arcsOf(MORNING, STOPS)
     expect(Arr.map(arcs, ({ id, from, to, label }) => ({ id, from, to, label }))).toStrictEqual([

@@ -103,6 +103,12 @@ export const dayLetter = written({ weekday: 'narrow' })
 // 3 mai
 export const shortDate = written({ day: 'numeric', month: 'long' })
 
+// mai
+export const monthName = written({ month: 'long' })
+
+// mardi
+export const weekdayName = written({ weekday: 'long' })
+
 // A day as `write` writes it, with its year when that is not today's: 3 mai 2025
 export const withYear = (write: (day: string) => string, day: string, today: string) =>
   Str.slice(day, 0, 4) === Str.slice(today, 0, 4)
@@ -119,6 +125,13 @@ export const nearDay = (day: string, today: string) => {
   }
   return day === addDays(today, -1) ? 'hier' : null
 }
+
+// A day as said: « hier », « avant-hier », else « jeudi 24 décembre » (its year when not this one)
+export const dayWords = (day: string, today: string) =>
+  nearDay(day, today) ?? (day === addDays(today, -2) ? 'avant-hier' : withYear(longDay, day, today))
+
+// Whether a phrase starts with a vowel, accented or not: « que », « de » and « ta » elide before it
+export const vowelFirst = (phrase: string) => /^[aeiouy]/iu.test(Str.normalize('NFD')(phrase))
 
 // « 14 h », « 9 h 30 », from 14:00 and 09:30: a clock as it is said in a sentence, kept on one line
 export const clockSaid = (clock: string) => {
