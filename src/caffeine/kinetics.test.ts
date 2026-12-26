@@ -131,7 +131,7 @@ describe('the bedtime', () => {
   })
 
   test('is 23:30 with too few nights, and says why', () => {
-    const reason = 'Pas assez de nuits : 2 réveils en semaine sur les 5 qu’il faut.'
+    const reason = 'Pas assez de nuits, 2 réveils en semaine sur les 5 qu’il faut.'
     expect(
       bedtimeFrom({ kind: 'too-few', missing: ['anchor'], mornings: 2, reason })
     ).toStrictEqual({

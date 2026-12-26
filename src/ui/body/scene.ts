@@ -22,6 +22,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
+import { wholeName } from '../../anatomy/area.ts'
 import {
   isShown,
   painLevel,
@@ -260,7 +261,7 @@ export const createScene = (
       tip.anchor.style.display = 'none'
       return
     }
-    tip.label.textContent = structureLabel(structure.french, structure.side)
+    tip.label.textContent = wholeName(structureLabel(structure.french, structure.side))
     const point = new Vector3(...hovered.point)
     const distance = point.distanceTo(camera.position)
     // Behind the camera: no label

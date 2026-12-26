@@ -499,7 +499,7 @@ describe('SayBox', () => {
         when: [],
         since: '2026-12-20',
       },
-      where: 'Tendon rotulien droit',
+      where: 'tendon rotulien droit',
     } as const
     const server = serverOf({
       say: () => Effect.succeed({ drafts: [pain], answer: null, dropped: [], at: AT }),

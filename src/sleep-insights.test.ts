@@ -404,14 +404,14 @@ describe('tonightOf', () => {
       debt_s: 0,
       last_s: null,
       tomorrow: { type: 'quality', from: 'planned', reason: 'seuil' },
-      reasons: ['demain, séance de qualité (seuil)'],
+      reasons: ['séance de qualité demain (seuil)'],
     },
     {
       name: 'a long day tomorrow',
       debt_s: 0,
       last_s: null,
       tomorrow: { type: 'long', from: 'planned', reason: '1 h 30 prévus' },
-      reasons: ['demain, sortie longue (1 h 30 prévus)'],
+      reasons: ['sortie longue demain (1 h 30 prévus)'],
     },
   ] satisfies ReadonlyArray<{
     name: string
@@ -428,7 +428,7 @@ describe('tonightOf', () => {
   })
 
   test.for([
-    { debt_s: 7199, last_s: 25_920, said: 'dette sous 2 h 00, nuit dernière pas courte' },
+    { debt_s: 7199, last_s: 25_920, said: 'Dette sous 2 h 00, nuit dernière pas courte' },
     { debt_s: 0, last_s: null, said: 'nuit dernière pas encore synchronisée' },
   ])(
     'says what holds when nothing moves tonight ($debt_s, $last_s)',
@@ -449,9 +449,12 @@ describe('tonightOf', () => {
     expect(tonight.reasons).toStrictEqual([
       '4 h 00 de dette sur les 7 dernières nuits',
       'nuit dernière courte (3 h 00)',
-      'demain, sortie longue (1 h 30 prévus)',
+      'sortie longue demain (1 h 30 prévus)',
     ])
     expect(tonight.sentence).toContain('30 min plus tôt')
+    expect(tonight.sentence).toContain(
+      '. 4 h 00 de dette sur les 7 dernières nuits, nuit dernière courte (3 h 00), sortie longue demain'
+    )
   })
 })
 
@@ -1097,7 +1100,7 @@ describe('insightsOf', () => {
       // Tuesday's and Monday's mornings: Sunday's ends a Saturday night
       mornings: 2,
       reason:
-        'Pas assez de nuits : aucune tranche de durée n’a 5 nuits avec un score, 2 réveils en semaine sur les 5 qu’il faut, pas de temps d’éveil mesuré.',
+        'Pas assez de nuits, aucune tranche de durée n’a 5 nuits avec un score, 2 réveils en semaine sur les 5 qu’il faut, pas de temps d’éveil mesuré.',
     })
   })
 })

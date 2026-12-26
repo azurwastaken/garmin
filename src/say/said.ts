@@ -1,5 +1,6 @@
 import { Array as Arr, Result, Schema, String as Str } from 'effect'
 
+import { plainArea } from '../anatomy/area.ts'
 import { bodyMismatch, labelFrom } from '../anatomy/catalog.ts'
 import type { Catalog } from '../anatomy/catalog.ts'
 import type { Photo } from '../assistant/attachment.ts'
@@ -389,7 +390,12 @@ const noteDraft = (note: SayAnswer['notes'][number], context: SaidContext, now: 
     return Result.fail(refusal)
   }
   const where = body === null ? null : labelFrom(context.catalog)(body.structure)
-  return Result.succeed({ kind: 'note', text, body, where })
+  return Result.succeed({
+    kind: 'note',
+    text,
+    body,
+    where: where === null ? null : (plainArea(where)?.name ?? where),
+  })
 }
 
 const isStatus = Schema.is(StatusJson)

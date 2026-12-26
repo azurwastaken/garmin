@@ -3,6 +3,7 @@ import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, UiRpc, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
+import { plainNames } from '../../anatomy/area.ts'
 import { StructureJson, painLevel, structureLabel } from '../../anatomy/catalog.ts'
 import { BODY_PERIODS } from '../../api/periods.ts'
 import { WebRpcs } from '../../api/rpcs.ts'
@@ -215,7 +216,9 @@ const PainFormNoDeps = Html.component({
   },
   view: (h, model) => {
     const { point, structure, today } = h.props
+    // Titled as one speaks of it, « Mollet droit »
     const where = structureLabel(structure.french, model.side)
+    const plain = plainNames(where)
     return h.section
       .class('card body-form')
       .onMount(RevealPanel())
@@ -224,10 +227,11 @@ const PainFormNoDeps = Html.component({
           .class('body-panel-head')
           .children(
             h.div(
-              h.h2(Str.capitalize(where)),
+              h.h2(Str.capitalize(plain?.area.name ?? where)),
               h.p
                 .class('note')
                 .children(
+                  plain !== null && plain.anatomical !== null && `${plain.anatomical} · `,
                   `${structure.english} · `,
                   h.i(structure.latin),
                   point === null && ' · sans point sur le modèle'

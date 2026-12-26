@@ -3,6 +3,7 @@ import { AsyncResult } from 'effect/reactivity'
 import { Component, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
+import { wholeName } from '../../anatomy/area.ts'
 import { LAYERS, structureLabel, structureOf } from '../../anatomy/catalog.ts'
 import type { Catalog, Layer as BodyLayer, SideFilter } from '../../anatomy/catalog.ts'
 import { BODY_PERIODS } from '../../api/periods.ts'
@@ -365,7 +366,7 @@ export const BodyPageNoDeps = BodyPageDef.make({
                       h.span.class('hint-mouse').children('Clique sur le corps là où ça fait mal.'),
                       h.span.class('hint-touch').children('Touche le corps là où ça fait mal.'),
                     ]
-                  : Str.capitalize(structureLabel(hovered.french, hovered.side))
+                  : Str.capitalize(wholeName(structureLabel(hovered.french, hovered.side)))
               )
           ),
           h.section

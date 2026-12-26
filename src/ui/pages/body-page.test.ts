@@ -374,9 +374,7 @@ describe('BodyPage', () => {
       Effect.gen(function* () {
         yield* play.click(row(0))
         yield* play.click(button('Noter à nouveau'))
-        yield* play
-          .expect(within(form, HtmlLocator.role('heading')))
-          .toHaveText('Vaste latéral (quadriceps), côté droit')
+        yield* play.expect(within(form, HtmlLocator.role('heading'))).toHaveText('Quadriceps droit')
         yield* play.click(level('2 sur 10, légère'))
         yield* play.expect(Locator.className('body-scale-said')).toHaveText('2 sur 10, légère')
         yield* play.click(save)
@@ -489,7 +487,7 @@ describe('BodyPage', () => {
           AttachBodyScene,
           BodySceneMessage.HoveredStructure({ id: 'patella_r', point: [0.08, 0.5, 0.05] })
         )
-        yield* play.expect(readout).toHaveText('Rotule, côté droit')
+        yield* play.expect(readout).toHaveText('Rotule droite')
         yield* play.mounted(
           AttachBodyScene,
           BodySceneMessage.HoveredStructure({ id: null, point: null })
@@ -521,9 +519,7 @@ describe('BodyPage', () => {
           AttachBodyScene,
           BodySceneMessage.PickedStructure({ id: 'patella_r', point: [0.08, 0.5, 0.05] })
         )
-        yield* play
-          .expect(within(form, HtmlLocator.role('heading')))
-          .toHaveText('Rotule, côté droit')
+        yield* play.expect(within(form, HtmlLocator.role('heading'))).toHaveText('Rotule droite')
         yield* play.expect(within(form, Locator.className('note'))).toHaveText('Kneecap · Patella')
         // A structure with a side has no side to choose
         yield* play.expect(HtmlLocator.role('combobox')).toBeAbsent()
@@ -586,7 +582,7 @@ describe('BodyPage', () => {
         yield* play.change(HtmlLocator.role('combobox', { name: 'Côté' }), 'left')
         yield* play
           .expect(within(form, HtmlLocator.role('heading')))
-          .toHaveText('Ligne blanche, côté gauche')
+          .toHaveText('Ligne blanche gauche')
         yield* play.click(level('5 sur 10, modérée'))
         yield* play.type(note, '  Gêne après les abdos.  ')
         yield* play.click(save)
@@ -610,7 +606,7 @@ describe('BodyPage', () => {
         yield* play.click(zone('tendon rotulien, côté droit · Patellar tendon (patellar ligament)'))
         yield* play
           .expect(within(form, HtmlLocator.role('heading')))
-          .toHaveText('Tendon rotulien, côté droit')
+          .toHaveText('Tendon rotulien droit')
         yield* play.expect(note).toHaveValue('')
         yield* play.click(button('Fermer'))
         yield* play.expect(form).toBeAbsent()

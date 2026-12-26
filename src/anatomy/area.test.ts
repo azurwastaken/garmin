@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { areaOf, plainNames } from './area.ts'
+import { areaOf, plainNames, wholeName } from './area.ts'
 
 // An area of the catalog as one speaks of it, over made-up names
 
@@ -69,5 +69,13 @@ describe('an area as one speaks of it', () => {
       anatomical: null,
     })
     expect(plainNames('gastrocnemius_medial_r')).toBeNull()
+  })
+
+  test('says a structure whole, the everyday name first', () => {
+    expect(wholeName('gastrocnémien médial (mollet), côté droit')).toBe(
+      'mollet droit, gastrocnémien médial'
+    )
+    expect(wholeName('rotule, côté gauche')).toBe('rotule gauche')
+    expect(wholeName('gastrocnemius_medial_r')).toBe('gastrocnemius_medial_r')
   })
 })

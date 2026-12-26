@@ -741,7 +741,7 @@ export const tonightOf = ({
     last_s !== null && last_s <= window.sleep_s - SHORT_NIGHT_S
       ? `nuit dernière courte (${hours(last_s)})`
       : null,
-    hard === null ? null : `demain, ${hard} (${tomorrow.reason})`,
+    hard === null ? null : `${hard} demain (${tomorrow.reason})`,
   ])
   const earlier_min = reasons.length > 0 ? EARLIER_MIN : 0
   const bed = window.bed_min - earlier_min
@@ -752,8 +752,8 @@ export const tonightOf = ({
     reasons,
     sentence:
       earlier_min === 0
-        ? `Ce soir, endormi à ${clock(bed)} pour un lever à ${clock(window.wake_min)} : dette sous ${hours(DEBT_LIMIT_S)}, ${last_s === null ? 'nuit dernière pas encore synchronisée' : 'nuit dernière pas courte'}, pas de grosse séance demain.`
-        : `Ce soir, endormi à ${clock(bed)}, ${EARLIER_MIN} min plus tôt, pour un lever à ${clock(window.wake_min)} : ${Arr.join(reasons, ' ; ')}. Pas plus tôt : bien avant son heure, on s’endort rarement plus vite.`,
+        ? `Ce soir, endormi à ${clock(bed)} pour un lever à ${clock(window.wake_min)}. Dette sous ${hours(DEBT_LIMIT_S)}, ${last_s === null ? 'nuit dernière pas encore synchronisée' : 'nuit dernière pas courte'}, pas de grosse séance demain.`
+        : `Ce soir, endormi à ${clock(bed)}, ${EARLIER_MIN} min plus tôt, pour un lever à ${clock(window.wake_min)}. ${Str.capitalize(Arr.join(reasons, ', '))}. Pas plus tôt, on s’endort rarement plus vite bien avant son heure.`,
   }
 }
 
@@ -778,7 +778,7 @@ export const mealAdviceOf = ({
 
 // Why the window can't be computed, in French
 const tooFewReason = (plateau: Plateau | null, anchor: Anchor, awake_s: number | null) =>
-  `Pas assez de nuits : ${Arr.join(
+  `Pas assez de nuits, ${Arr.join(
     present([
       plateau === null ? `aucune tranche de durée n’a ${MIN_NIGHTS} nuits avec un score` : null,
       anchor.kind === 'few'

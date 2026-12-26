@@ -191,3 +191,13 @@ export const plainNames = (
     ? { area: areaOf(between, side), anatomical }
     : { area: areaOf(anatomical, side), anatomical: null }
 }
+
+// A label said whole, the everyday name first: « mollet droit, gastrocnémien médial »; as it is
+// when nothing names it plainly
+export const wholeName = (label: string) => {
+  const names = plainNames(label)
+  if (names === null) {
+    return label
+  }
+  return names.anatomical === null ? names.area.name : `${names.area.name}, ${names.anatomical}`
+}
