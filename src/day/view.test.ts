@@ -281,6 +281,20 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Fais la séance prévue en facile, arrête si la douleur dépasse 3/10.',
     ],
   ],
+  [
+    'Garmin disconnected, its nights kept',
+    {
+      clock: '07:42',
+      planned: [session('Footing 45’')],
+      garmin: { connected: false, trouble: 'Garmin non connecté', syncing: false, last_ok: null },
+    },
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Fais la séance prévue.',
+      '[Connecter Garmin → /garmin]',
+    ],
+  ],
 ]
 
 describe('the brief', () => {
@@ -448,6 +462,7 @@ describe('a pain said plainly', () => {
     ['ligaments croisés, côté droit', 'Tes ligaments croisés droits sont'],
     ['multifide (érecteur du rachis), côté droit', 'Ton multifide droit est'],
     ['ligne blanche', 'Ta ligne blanche est'],
+    ['medial_head_of_gastrocnemius_r', 'Ta douleur notée est'],
   ] as const)('%s', ([label, said]) => {
     expect(painSubject(label)).toBe(said)
   })

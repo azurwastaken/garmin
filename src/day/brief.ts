@@ -83,9 +83,14 @@ const judgedLine = (light: Light, sleep_s: number | null): Line => {
     : [light === 'green' ? 'Tu as bien dormi, ' : 'Tu as dormi ', slept, AFTER[light]]
 }
 
+// Not connected and nothing judged yet: the watch has given nothing to speak of (connected again
+// later, its nights stay)
+const nothingFromTheWatch = ({ garmin, verdict, sleep_s }: BriefInput) =>
+  !garmin.connected && verdict?.kind !== 'judged' && sleep_s === null
+
 const nightLine = (input: BriefInput): Line | null => {
   const { verdict, sleep_s, garmin } = input
-  if (!garmin.connected) {
+  if (nothingFromTheWatch(input)) {
     return ['Connecte ta montre Garmin pour que ta journée se remplisse.']
   }
   if (verdict === null) {
@@ -188,6 +193,10 @@ const SIDE: Record<'droit' | 'gauche', Record<Gender, string>> = {
 
 // « gastrocnémien médial (mollet), côté droit » said plainly: « Ton mollet droit est »
 export const painSubject = (label: string): string => {
+  // An id without the anatomy catalog to name it
+  if (/^[a-z0-9_]+$/u.test(label)) {
+    return 'Ta douleur notée est'
+  }
   const parts = Option.getOrNull(
     Str.match(/^(.*?)(?: \(([^)]+)\))?(?:, côté (droit|gauche))?$/u)(label)
   )
@@ -319,8 +328,8 @@ const allDoneLine = (moments: ReadonlyArray<Moment>): Line | null =>
 
 const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
   const { part, moments } = input
-  // Without the watch, the morning decides on nothing
-  const decision = input.garmin.connected ? decisionLine(input.decision) : null
+  // Without anything from the watch, the morning decides on nothing
+  const decision = nothingFromTheWatch(input) ? null : decisionLine(input.decision)
   switch (part) {
     case 'morning': {
       const pain = painLine(input)
