@@ -200,7 +200,8 @@ describe('HomePage', () => {
       const box = Locator.inside(thread, button('Fait : Appeler le kiné'))
       yield* play.expect(box).toHaveAttribute('aria-pressed', 'false')
       yield* play.click(box)
-      // A second tap finds it waiting for the server: nothing else goes out
+      // Shown at the tap; a second tap finds it waiting for the server, and nothing else goes out
+      yield* play.expect(box).toHaveAttribute('aria-pressed', 'true')
       yield* play.expect(box).toBeDisabled()
       yield* TestClock.adjust('1 second')
       yield* play.expect(box).toHaveAttribute('aria-pressed', 'true')
