@@ -336,6 +336,9 @@ const HOOKS = new Set([
   'studio-wait',
 ])
 
+// The sheets of what every page is made of; each other is one page's, or one part's
+const EVERY_PAGE = new Set(['base', 'shell', 'parts', 'charts', 'lines', 'bare', 'touch'])
+
 // The custom properties the pages read: `var(--x)` in an inline style or an SVG attribute, and a
 // property's name handed to getComputedStyle (the race map, the 3D body). One with a fallback,
 // or built from a variable (`--zone-${n}`), is not matched.
@@ -428,11 +431,16 @@ const project = Effect.gen(function* () {
   )
   // The shared rules, in the order index.css imports them
   const index = yield* read('src/ui/styles/index.css')
+  const rulesOf = yield* Effect.forEach(
+    [...Str.matchAll(index, /@import '\.\/([\w-]+)\.css'/gu)],
+    ([, name = '']) =>
+      Effect.map(read(`src/ui/styles/${name}.css`), (text) => ({
+        name,
+        text: withoutComments(text),
+      }))
+  )
   const shared = Arr.join(
-    yield* Effect.forEach(
-      [...Str.matchAll(index, /@import '\.\/([\w-]+\.css)'/gu)],
-      ([, file = '']) => Effect.map(read(`src/ui/styles/${file}`), withoutComments)
-    ),
+    Arr.map(rulesOf, ({ text }) => text),
     '\n'
   )
   // The themes the files say: public/themes/<theme>.css
@@ -464,6 +472,7 @@ const project = Effect.gen(function* () {
     read,
     readIfThere,
     css,
+    rulesOf,
     shared,
     sheets,
     seriesOf,
@@ -872,6 +881,45 @@ layer(Project.layer)((test) => {
       })
     )
 
+    test.effect('styles a page’s class in one sheet, so that no page draws another’s', () =>
+      Effect.gen(function* () {
+        const { rulesOf } = yield* Project
+        // The classes a sheet styles by themselves (`.session-name`, `.session-figures b`), not
+        // beside another that keeps the rule at home (`.week .bar`)
+        const alone = (text: string) =>
+          pipe(
+            declarations(text),
+            Arr.flatMap((d) => selectorsOf(d.within.at(-1) ?? '')),
+            Arr.map((selector) =>
+              Arr.dedupe(
+                Arr.map([...Str.matchAll(selector, /\.([a-z][\w-]*)/giu)], ([name]) => name)
+              )
+            ),
+            Arr.filter((names) => names.length === 1),
+            Arr.flatten,
+            Arr.dedupe
+          )
+        expect(
+          pipe(
+            rulesOf,
+            Arr.filter(({ name }) => !EVERY_PAGE.has(name)),
+            // The home's three arrangements are one page
+            Arr.groupBy(({ name }) => (Str.startsWith(name, 'home') ? 'home' : name)),
+            Rec.toEntries,
+            Arr.flatMap(([page, sheets]) =>
+              Arr.map(Arr.dedupe(Arr.flatMap(sheets, ({ text }) => alone(text))), (name) => ({
+                name,
+                page,
+              }))
+            ),
+            Arr.groupBy(({ name }) => name),
+            Rec.filter((places) => places.length > 1),
+            Rec.map((places) => Arr.map(places, ({ page }) => page))
+          )
+        ).toStrictEqual({})
+      })
+    )
+
     test.effect.each(SHEETS)('defines every custom property read, in $theme', ({ theme }) =>
       Effect.gen(function* () {
         const { css, shared, ui, properties } = yield* Project
@@ -1074,7 +1122,8 @@ layer(Project.layer)((test) => {
               (d) => d.within.includes(COARSE) && /^min-(?:height|width)$/u.test(d.property)
             ),
             Arr.flatMap((d) => Str.split(d.within.at(-1) ?? '', /,(?![^(]*\))/u)),
-            Arr.filter((selector) => Str.includes(selector, 'summary'))
+            // A page's own fold (`.journal > summary`) is not the map's
+            Arr.filter((selector) => Str.includes(selector, 'summary') && !/^\s*\./u.test(selector))
           )
           expect(sized.length).toBeGreaterThan(0)
           for (const selector of sized) {

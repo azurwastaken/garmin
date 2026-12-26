@@ -422,10 +422,4 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.food-method p + p {
-  margin-top: 8px;
-}
-.food-method[open] > summary {
-  margin-bottom: 12px;
-}
 /* --- end /repas --- */

@@ -442,19 +442,6 @@
 }
 
 /* How it is read, and the model's licences, at the end */
-/* The fold across the page, its text at a reading width */
-.body-method {
-  margin-top: 48px;
-}
-.body-method > summary {
-  min-height: 44px;
-}
-.body-method p {
-  max-width: 40em;
-  margin-top: 12px;
-  color: var(--ink-2);
-  font-size: 15px;
-}
 .body-credits {
   max-width: 640px;
   margin-top: 32px;

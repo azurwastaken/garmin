@@ -352,7 +352,7 @@ describe('NutritionPage', () => {
         .expect(Locator.inside(Locator.className('weight-composition'), Locator.tag('svg')))
         .toHaveCount(2)
       yield* play
-        .expect(Locator.className('weight-method'))
+        .expect(Locator.className('folds'))
         .toHaveText(/La ligne est la moyenne de tes pesées sur 7 jours/u)
     })
   )

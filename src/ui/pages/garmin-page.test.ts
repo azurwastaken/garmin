@@ -217,7 +217,7 @@ const startingWith = (className: string, title: string) =>
 const accountOf = (name: string) => startingWith('account', name)
 const state = accountOf('Garmin')
 const withings = accountOf('Withings')
-const syncs = startingWith('runs', 'Dernières synchros')
+const syncs = startingWith('sync-runs', 'Dernières synchros')
 const inState = (locator: Locator.Locator) => Locator.inside(state, locator)
 const inWithings = (locator: Locator.Locator) => Locator.inside(withings, locator)
 // A row by its first words, a closed fold's too (out of the accessibility tree)
@@ -485,17 +485,10 @@ describe('GarminPage', () => {
           .toHaveText('Garmin est à jour, dernière synchro le 18 nov. à 15:02.')
         yield* play.expect(wordOf(state)).toHaveText('À jour')
         yield* play
-          .expect(
-            Locator.inside(
-              startingWith('install', 'Comment la connexion marche'),
-              Locator.tag('li')
-            )
-          )
+          .expect(Locator.inside(Locator.className('folds'), Locator.tag('li')))
           .toHaveCount(5)
         // Folded, under its name
-        yield* play
-          .expect(startingWith('install', 'Comment la connexion marche'))
-          .toHaveAttribute('class', 'install')
+        yield* play.expect(line('Comment la connexion marche')).toExist()
         yield* play.expect(Locator.text('Toutes les heures, l')).toExist()
         // Said in words: no tool name on a page
         yield* play.expect(Locator.text('ou demande à Claude de synchroniser')).toExist()

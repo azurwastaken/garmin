@@ -346,30 +346,28 @@ const RunRow = <M>(h: Html.H<M>, run: SyncRunView) =>
 
 // How the connection works, folded at the bottom of the page: the steps, in plain words
 const HowItWorks = <M>(h: Html.H<M>) =>
-  h.details
-    .class('install')
-    .children(
-      h.summary('Comment la connexion marche'),
-      h.ol
-        .class('steps')
-        .children(
-          h.li(
-            'Tu entres ton email et ton mot de passe Garmin. L’app les envoie à la page de connexion de Garmin, comme le fait l’app mobile Garmin Connect.'
-          ),
-          h.li(
-            'Si ton compte a la double authentification, Garmin t’envoie un code par email ou dans son app, et tu le saisis ici. L’étape attend 10 minutes au plus.'
-          ),
-          h.li(
-            'Garmin renvoie un jeton d’accès (valable environ un jour) et un jeton de renouvellement. Seuls ces jetons sont gardés, dans un fichier à part que seul le serveur lit, jamais dans la base ni dans les journaux. Le mot de passe n’est jamais stocké.'
-          ),
-          h.li(
-            'Toutes les heures, l’app renouvelle le jeton si besoin, télécharge les nouvelles activités, le sommeil, la HRV, la disponibilité, les pesées et le calendrier, puis les range en base, où Claude les lit. Pour ne pas attendre, touche « Synchroniser maintenant », ou demande à Claude de synchroniser.'
-          ),
-          h.li(
-            'Si Garmin coupe la session, cette page le dit, Claude aussi, et il suffit de te reconnecter ici.'
-          )
+  h.details.children(
+    h.summary('Comment la connexion marche'),
+    h.ol
+      .class('steps')
+      .children(
+        h.li(
+          'Tu entres ton email et ton mot de passe Garmin. L’app les envoie à la page de connexion de Garmin, comme le fait l’app mobile Garmin Connect.'
+        ),
+        h.li(
+          'Si ton compte a la double authentification, Garmin t’envoie un code par email ou dans son app, et tu le saisis ici. L’étape attend 10 minutes au plus.'
+        ),
+        h.li(
+          'Garmin renvoie un jeton d’accès (valable environ un jour) et un jeton de renouvellement. Seuls ces jetons sont gardés, dans un fichier à part que seul le serveur lit, jamais dans la base ni dans les journaux. Le mot de passe n’est jamais stocké.'
+        ),
+        h.li(
+          'Toutes les heures, l’app renouvelle le jeton si besoin, télécharge les nouvelles activités, le sommeil, la HRV, la disponibilité, les pesées et le calendrier, puis les range en base, où Claude les lit. Pour ne pas attendre, touche « Synchroniser maintenant », ou demande à Claude de synchroniser.'
+        ),
+        h.li(
+          'Si Garmin coupe la session, cette page le dit, Claude aussi, et il suffit de te reconnecter ici.'
         )
-    )
+      )
+  )
 
 // A sync older than this is late: Garmin is read every hour
 const LATE_AFTER = 3 * 60 * 60_000
@@ -651,7 +649,7 @@ const WithingsBody = (
 const RunsFold = <M>(h: Html.H<M>, runs: ConnectionsView['runs']) => {
   const good = Arr.filter(runs, (run) => run.ok === true).length
   return h.details
-    .class('install', 'runs')
+    .class('sync-runs')
     .open(lastRunOf(runs)?.ok === false)
     .children(
       h.summary(

@@ -225,7 +225,7 @@ export const NutrientsFold = <M>(h: Html.H<M>, day: SupplementDay) => {
   const cautions = Arr.filter(nutrients, (total) => total.caution !== null)
   return (
     nutrients.length > 0 &&
-    h.details.class('card fold supp-nutrients').children(
+    h.details.class('supp-nutrients').children(
       h.summary('Les nutriments, par jour en moyenne'),
       h.p
         .class('sub')

@@ -435,59 +435,55 @@ const Records = (h: H, view: RunsView) => {
 
 // The weeks as a table, the one of every chart above
 const WeeksTable = (h: H, weeks: ReadonlyArray<WeekRow>) =>
-  h.details
-    .class('card runs-table')
-    .children(
-      h.summary('Les semaines en chiffres'),
-      h.div
-        .class('table-wrap')
-        .children(
-          h.table(
-            h.thead(
-              h.tr(
-                h.th('Semaine'),
-                h.th.class('num').children('Sorties'),
-                h.th.class('num').children('Distance'),
-                h.th.class('num').children('Allure'),
-                h.th.class('num').children('Cœur'),
-                h.th.class('num').children('Au même cœur')
-              )
-            ),
-            h.tbody(
-              Arr.map(Arr.reverse(weeks), (week) =>
-                h.tr
-                  .key(week.week)
-                  .children(
-                    h.td(shortDay(week.week)),
-                    h.td.class('num').children(fmt(week.runs)),
-                    h.td.class('num').children(`${fmt(week.km, 1)} km`),
-                    h.td.class('num').children(pace(week.pace_s)),
-                    h.td.class('num').children(fmt(week.hr)),
-                    h.td.class('num').children(pace(week.same_heart_s))
-                  )
-              )
+  h.details.children(
+    h.summary('Les semaines en chiffres'),
+    h.div
+      .class('table-wrap')
+      .children(
+        h.table(
+          h.thead(
+            h.tr(
+              h.th('Semaine'),
+              h.th.class('num').children('Sorties'),
+              h.th.class('num').children('Distance'),
+              h.th.class('num').children('Allure'),
+              h.th.class('num').children('Cœur'),
+              h.th.class('num').children('Au même cœur')
+            )
+          ),
+          h.tbody(
+            Arr.map(Arr.reverse(weeks), (week) =>
+              h.tr
+                .key(week.week)
+                .children(
+                  h.td(shortDay(week.week)),
+                  h.td.class('num').children(fmt(week.runs)),
+                  h.td.class('num').children(`${fmt(week.km, 1)} km`),
+                  h.td.class('num').children(pace(week.pace_s)),
+                  h.td.class('num').children(fmt(week.hr)),
+                  h.td.class('num').children(pace(week.same_heart_s))
+                )
             )
           )
         )
-    )
+      )
+  )
 
 const Method = (h: H, heart: SameHeart | null) =>
-  h.details
-    .class('card runs-method')
-    .children(
-      h.summary('Comment c’est calculé'),
-      h.p.children(
-        'L’allure au même cœur ramène chaque sortie au cœur habituel de la période',
-        heart === null ? '' : `, ${heart.hr} bpm`,
-        '. La vitesse d’une sortie divisée par son cœur moyen donne les mètres parcourus à chaque battement. Ces mètres disent l’allure qu’aurait eue la sortie à ce cœur-là.'
-      ),
-      h.p.children(
-        `Seules comptent les sorties de ${MIN_KM} km et plus, sous 15 min/km, avec moins de ${MAX_CLIMB} m de montée au kilomètre. La pente ralentit l’allure sans ralentir le cœur. Il faut ${MIN_RUNS} sorties dans chacune des deux périodes de 4 semaines comparées.`
-      ),
-      h.p.children(
-        'C’est une estimation. La chaleur, la fatigue et le terrain la font bouger, elle se lit sur plusieurs semaines.'
-      )
+  h.details.children(
+    h.summary('Comment c’est calculé'),
+    h.p.children(
+      'L’allure au même cœur ramène chaque sortie au cœur habituel de la période',
+      heart === null ? '' : `, ${heart.hr} bpm`,
+      '. La vitesse d’une sortie divisée par son cœur moyen donne les mètres parcourus à chaque battement. Ces mètres disent l’allure qu’aurait eue la sortie à ce cœur-là.'
+    ),
+    h.p.children(
+      `Seules comptent les sorties de ${MIN_KM} km et plus, sous 15 min/km, avec moins de ${MAX_CLIMB} m de montée au kilomètre. La pente ralentit l’allure sans ralentir le cœur. Il faut ${MIN_RUNS} sorties dans chacune des deux périodes de 4 semaines comparées.`
+    ),
+    h.p.children(
+      'C’est une estimation. La chaleur, la fatigue et le terrain la font bouger, elle se lit sur plusieurs semaines.'
     )
+  )
 
 const Sections = (h: H, view: RunsView, hover: number | null) => {
   const heart = sameHeart(view.runs, view.today)
@@ -500,83 +496,84 @@ const Sections = (h: H, view: RunsView, hover: number | null) => {
     [SERIES.km, SERIES.pace, SERIES.hr],
     Arr.filter((series) => series.key !== hero.key)
   )
-  return h.div.children(
-    h.div.class('with-pane').children(
-      h.div.children(
-        h.section
-          .class('runs-hero')
-          .children(
-            h.h2.class('sr-only').children(hero.title),
-            Hero(h, view, heart),
-            hero.reading === undefined && h.p.class('runs-chart-title').children(hero.title),
-            Chart(h, weeks, hero, { height: 200, hover })
-          ),
-        h.section.class('runs-small').children(
-          h.h2.class('sr-only').children('Les autres mesures'),
-          Arr.map(small, (series) =>
-            h.div
-              .key(series.key)
-              .class('runs-multiple')
-              .children(
-                h.p
-                  .class('runs-chart-title')
-                  .children(series.title, h.b(shownValue(weeks, series, hover))),
-                Chart(h, weeks, series, { height: 84, hover })
-              )
-          )
-        )
-      ),
-      h.aside.class('pane').children(
-        Last28(h, view.last28, view.previous28, heart === null),
-        h.section.children(
-          h.h2('Temps par zone de cœur'),
-          h.p.class('sub').children('Les sorties des 28 derniers jours'),
-          SegmentedBar(h, {
-            key: 'zones',
-            props: {
-              parts: zoneParts(view.zones),
-              format: { kind: 'hours' },
-              title: 'Temps par zone de cœur',
-            },
-          })
+  return h.div.class('with-pane').children(
+    h.div.children(
+      h.section
+        .class('runs-hero')
+        .children(
+          h.h2.class('sr-only').children(hero.title),
+          Hero(h, view, heart),
+          hero.reading === undefined && h.p.class('runs-chart-title').children(hero.title),
+          Chart(h, weeks, hero, { height: 200, hover })
         ),
-        Records(h, view),
-        h.section.children(
-          h.h2('Depuis le 1er janvier'),
+      h.section.class('runs-small').children(
+        h.h2.class('sr-only').children('Les autres mesures'),
+        Arr.map(small, (series) =>
           h.div
-            .class('facts')
+            .key(series.key)
+            .class('runs-multiple')
             .children(
-              h.div(
-                h.div.class('label').children('Sorties'),
-                h.div.class('value').children(fmt(view.year.runs))
-              ),
-              h.div(
-                h.div.class('label').children('Distance'),
-                h.div.class('value').children(`${fmt(view.year.distance_km)} km`)
-              ),
-              h.div(
-                h.div.class('label').children('Temps'),
-                h.div.class('value').children(`${fmt(view.year.moving_h)} h`)
-              ),
-              h.div(
-                h.div.class('label').children('Montée'),
-                h.div.class('value').children(`${fmt(view.year.ascent_m)} m`)
-              )
+              h.p
+                .class('runs-chart-title')
+                .children(series.title, h.b(shownValue(weeks, series, hover))),
+              Chart(h, weeks, series, { height: 84, hover })
             )
         )
       )
     ),
-    WeeksTable(h, weeks),
-    Method(h, heart),
-    h.p
-      .class('note runs-all')
-      .children(
-        h.a
-          .attr('href', AppRoute.Activities.href())
+    h.aside.class('pane').children(
+      Last28(h, view.last28, view.previous28, heart === null),
+      h.section.children(
+        h.h2('Temps par zone de cœur'),
+        h.p.class('sub').children('Les sorties des 28 derniers jours'),
+        SegmentedBar(h, {
+          key: 'zones',
+          props: {
+            parts: zoneParts(view.zones),
+            format: { kind: 'hours' },
+            title: 'Temps par zone de cœur',
+          },
+        })
+      ),
+      Records(h, view),
+      h.section.children(
+        h.h2('Depuis le 1er janvier'),
+        h.div
+          .class('facts')
           .children(
-            view.runs.length === 0
-              ? 'Toutes les séances'
-              : `Les ${fmt(view.runs.length)} sorties de la période, une à une, dans Séances`
+            h.div(
+              h.div.class('label').children('Sorties'),
+              h.div.class('value').children(fmt(view.year.runs))
+            ),
+            h.div(
+              h.div.class('label').children('Distance'),
+              h.div.class('value').children(`${fmt(view.year.distance_km)} km`)
+            ),
+            h.div(
+              h.div.class('label').children('Temps'),
+              h.div.class('value').children(`${fmt(view.year.moving_h)} h`)
+            ),
+            h.div(
+              h.div.class('label').children('Montée'),
+              h.div.class('value').children(`${fmt(view.year.ascent_m)} m`)
+            )
+          )
+      )
+    ),
+    h.div
+      .class('runs-end')
+      .children(
+        h.div.class('card folds').children(WeeksTable(h, weeks), Method(h, heart)),
+        h.p
+          .class('note runs-all')
+          .children(
+            h.a
+              .attr('href', AppRoute.Activities.href())
+              .children(
+                view.runs.length === 0
+                  ? 'Toutes les séances'
+                  : `Les ${fmt(view.runs.length)} sorties de la période, une à une, dans Séances`
+              )
           )
       )
   )

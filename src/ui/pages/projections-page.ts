@@ -359,22 +359,19 @@ const Method = (h: H, view: ProjectionsView, nutrition: boolean) => {
       `ton poids ${signed(view.weight.projection.slope, kg)} par semaine`,
   ]
   const said = Arr.filter(slopes, (slope): slope is string => typeof slope === 'string')
-  return h.details
-    .key('method')
-    .class('proj-method')
-    .children(
-      h.summary('Comment c’est calculé'),
-      h.p(
-        `Où mènent les ${FIT_WEEKS} dernières semaines si rien ne change. Une tendance, pas une promesse.`
-      ),
-      said.length > 0 && h.p(`Sur ${FIT_WEEKS} semaines, ${Arr.join(said, ', ')}.`),
-      h.p(
-        'La médiane de chaque semaine, puis la pente de Theil–Sen, la médiane des pentes entre toutes les paires de semaines, qu’une semaine à part ne fait pas pencher. La fourchette vient de l’intervalle à 80 % de cette pente. Le bruit d’une semaine à l’autre s’y ajoute.'
-      ),
-      h.p(
-        'La charge d’une séance prévue est sa durée fois la charge par minute de tes séances récentes du même sport. Les prédictions de Garmin valent pour une route plate.'
-      )
+  return h.details.children(
+    h.summary('Comment c’est calculé'),
+    h.p(
+      `Où mènent les ${FIT_WEEKS} dernières semaines si rien ne change. Une tendance, pas une promesse.`
+    ),
+    said.length > 0 && h.p(`Sur ${FIT_WEEKS} semaines, ${Arr.join(said, ', ')}.`),
+    h.p(
+      'La médiane de chaque semaine, puis la pente de Theil–Sen, la médiane des pentes entre toutes les paires de semaines, qu’une semaine à part ne fait pas pencher. La fourchette vient de l’intervalle à 80 % de cette pente. Le bruit d’une semaine à l’autre s’y ajoute.'
+    ),
+    h.p(
+      'La charge d’une séance prévue est sa durée fois la charge par minute de tes séances récentes du même sport. Les prédictions de Garmin valent pour une route plate.'
     )
+  )
 }
 
 // Nothing to say yet: what will come here, and the one thing to do
@@ -443,7 +440,10 @@ const Loaded = (
               .class('proj-more')
               .children(hasLoad && Load(h, load), parts.nutrition && Weight(h, view)),
         ],
-    Method(h, view, parts.nutrition),
+    h.div
+      .key('method')
+      .class('card folds')
+      .children(Method(h, view, parts.nutrition)),
   ]
 }
 

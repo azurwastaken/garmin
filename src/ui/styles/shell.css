@@ -106,7 +106,7 @@ html:has(.shell) {
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
-  margin-bottom: 12px;
+  margin-bottom: 24px;
 }
 /* A page with no strip has its own first line there */
 .topbar:not(:has(.strip)) {

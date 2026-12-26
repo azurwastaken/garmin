@@ -37,20 +37,24 @@
   margin-top: 24px;
 }
 
-/* The sport and the period, one row; the sports scroll when they are many */
+/* The sport, then the period: a row each on a phone, where the sports scroll; one row from 600px */
 .session-filters {
-  display: flex;
-  align-items: center;
+  display: grid;
+  justify-items: start;
   gap: 8px;
-  min-width: 0;
 }
 .session-filters .periods {
-  flex: 0 1 auto;
   min-width: 0;
 }
-.session-period {
-  flex: none;
-  margin-left: auto;
+@media (min-width: 600px) {
+  .session-filters {
+    display: flex;
+    align-items: center;
+  }
+  .session-period {
+    flex: none;
+    margin-left: auto;
+  }
 }
 .session-period select {
   min-height: 44px;
@@ -305,22 +309,6 @@
   margin-bottom: 16px;
   color: var(--ink);
   font-size: 15px;
-}
-/* A fold of the pane: its title is a card's, a finger tall */
-.pane details.card {
-  margin-top: 0;
-}
-.pane details.card > summary {
-  min-height: 44px;
-  margin: -12px 0;
-}
-.pane details.card[open] > summary {
-  margin-bottom: 4px;
-}
-.pane details.card > summary h2 {
-  color: var(--place-ink);
-  font: 620 14px/1.3 var(--sans);
-  letter-spacing: 0;
 }
 .session-more .facts {
   grid-template-columns: repeat(2, minmax(0, 1fr));

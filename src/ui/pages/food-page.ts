@@ -50,21 +50,15 @@ const DayNav = <M>(h: Html.H<M>, { day, today }: FoodDayView) =>
 
 // How the page counts, folded at its end
 const Method = <M>(h: Html.H<M>) =>
-  h.details
-    .class('card food-method')
-    .children(
-      h.summary('Comment c’est calculé'),
-      h.p
-        .class('note')
-        .children(
-          'La cible du jour vient de ton plan, selon ta séance. Un total « au moins » (≥) compte un aliment qui ne donne pas tout, ce qu’il reste est alors dit « environ ». Les glucides et les lipides se lisent en part des kcal mangées, car le plan ne leur donne pas de cible.'
-        ),
-      h.p
-        .class('note')
-        .children(
-          'Un jour sans rien de noté (–) n’est pas un jour sans manger. Les aliments venus de Yazio se changent dans Yazio.'
-        )
+  h.details.children(
+    h.summary('Comment c’est calculé'),
+    h.p.children(
+      'La cible du jour vient de ton plan, selon ta séance. Un total « au moins » (≥) compte un aliment qui ne donne pas tout, ce qu’il reste est alors dit « environ ». Les glucides et les lipides se lisent en part des kcal mangées, car le plan ne leur donne pas de cible.'
+    ),
+    h.p.children(
+      'Un jour sans rien de noté (–) n’est pas un jour sans manger. Les aliments venus de Yazio se changent dans Yazio.'
     )
+  )
 
 const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => {
   const isToday = view.day === view.today
@@ -97,7 +91,10 @@ const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => {
       ),
       h.div
         .class('pane')
-        .children(WeekCard(h, { days: view.days, day: view.day, today: view.today }), Method(h))
+        .children(
+          WeekCard(h, { days: view.days, day: view.day, today: view.today }),
+          h.div.class('card folds').children(Method(h))
+        )
     ),
   ]
 }

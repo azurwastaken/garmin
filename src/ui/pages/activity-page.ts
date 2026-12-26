@@ -266,7 +266,7 @@ const About = <M>(h: Html.H<M>, a: Activity) =>
 const AllFigures = <M>(h: Html.H<M>, a: Activity) => {
   const distance = hasDistance(a)
   return h.details
-    .class('card', 'session-more')
+    .class('session-more')
     .children(
       h.summary(h.h2('Tous les chiffres')),
       h.div
@@ -316,47 +316,45 @@ const AllFigures = <M>(h: Html.H<M>, a: Activity) => {
 }
 
 const Splits = <M>(h: Html.H<M>, a: Activity) =>
-  h.details
-    .class('card')
-    .children(
-      h.summary(h.h2('Kilomètre par kilomètre')),
-      h.div
-        .class('table-wrap')
-        .children(
-          h.table(
-            h.thead(
-              h.tr(
-                h.th('km'),
-                h.th.class('num').children('Temps'),
-                h.th.class('num').children('Allure'),
-                h.th.class('num').children('FC moy.'),
-                h.th.class('num').children('FC max'),
-                h.th.class('num').children('Cadence'),
-                h.th.class('num').children('D+ / D−')
-              )
-            ),
-            h.tbody(
-              Arr.map(a.splits, (split) =>
-                h.tr
-                  .key(String(split.km))
-                  .children(
-                    h.td(
-                      String(split.km),
-                      split.distance_km < 0.99 &&
-                        h.span.class('muted').children(` (${fmt(split.distance_km, 2)} km)`)
-                    ),
-                    h.td.class('num').children(split.time),
-                    h.td.class('num').children(split.pace),
-                    h.td.class('num').children(fmt(split.avg_hr)),
-                    h.td.class('num').children(fmt(split.max_hr)),
-                    h.td.class('num').children(fmt(split.cadence)),
-                    h.td.class('num').children(`${fmt(split.ascent_m)} / ${fmt(split.descent_m)}`)
-                  )
-              )
+  h.details.children(
+    h.summary(h.h2('Kilomètre par kilomètre')),
+    h.div
+      .class('table-wrap')
+      .children(
+        h.table(
+          h.thead(
+            h.tr(
+              h.th('km'),
+              h.th.class('num').children('Temps'),
+              h.th.class('num').children('Allure'),
+              h.th.class('num').children('FC moy.'),
+              h.th.class('num').children('FC max'),
+              h.th.class('num').children('Cadence'),
+              h.th.class('num').children('D+ / D−')
+            )
+          ),
+          h.tbody(
+            Arr.map(a.splits, (split) =>
+              h.tr
+                .key(String(split.km))
+                .children(
+                  h.td(
+                    String(split.km),
+                    split.distance_km < 0.99 &&
+                      h.span.class('muted').children(` (${fmt(split.distance_km, 2)} km)`)
+                  ),
+                  h.td.class('num').children(split.time),
+                  h.td.class('num').children(split.pace),
+                  h.td.class('num').children(fmt(split.avg_hr)),
+                  h.td.class('num').children(fmt(split.max_hr)),
+                  h.td.class('num').children(fmt(split.cadence)),
+                  h.td.class('num').children(`${fmt(split.ascent_m)} / ${fmt(split.descent_m)}`)
+                )
             )
           )
         )
-    )
+      )
+  )
 
 // A lap's type in French; one Garmin names otherwise, as Garmin names it
 const intensityOf = (intensity: string | null) =>
@@ -372,7 +370,7 @@ const lapSpeed = (onFoot: boolean, lap: Lap) => {
 
 const Laps = <M>(h: Html.H<M>, a: Activity) => {
   const efforts = effortsOf(a.laps)
-  return h.details.class('card').children(
+  return h.details.children(
     h.summary(h.h2(`Les ${fmt(a.laps.length)} tours`)),
     h.div.class('table-wrap').children(
       h.table(
@@ -816,9 +814,13 @@ const ActivityPageNoDeps = Html.component({
               .children(
                 Intensity(h, a.zones),
                 strength && StrengthDone(h, { props: { id: a.id, day: a.day } }),
-                AllFigures(h, a),
-                a.on_foot && a.splits.length > 0 && Splits(h, a),
-                a.laps.length > 1 && Laps(h, a)
+                h.div
+                  .class('card folds')
+                  .children(
+                    AllFigures(h, a),
+                    a.on_foot && a.splits.length > 0 && Splits(h, a),
+                    a.laps.length > 1 && Laps(h, a)
+                  )
               )
           )
       )

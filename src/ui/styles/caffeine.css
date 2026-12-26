@@ -262,10 +262,7 @@ button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
 .cafe-history figure + figure {
   margin-top: 24px;
 }
-:is(.cafe-history, .cafe-method)[open] > summary {
-  margin-bottom: 16px;
-}
-.cafe-method p + p {
-  margin-top: 8px;
+.cafe-rest > .folds {
+  margin-top: 0;
 }
 /* --- end Café --- */

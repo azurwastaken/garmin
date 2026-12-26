@@ -199,18 +199,16 @@ const Pains = (
 
 // How the page reads the notes, folded at its end
 const Method = (h: H) =>
-  h.details
-    .class('body-method')
-    .children(
-      h.summary('Comment c’est calculé'),
-      h.p(
-        'Une zone prend la couleur de sa douleur la plus forte sur la période. Un point marque chaque note là où tu as touché le corps. La tendance compare ta dernière note à celle d’avant.'
-      ),
-      h.p(
-        'Ce que dirait un kiné suit les règles de l’accueil, tirées du modèle de suivi de la douleur (Silbernagel, 2007). À la jambe, pas de course à 5 sur 10 ou plus, course en facile dès 3. La douleur doit être retombée le lendemain matin. C’est une règle de prudence, pas un diagnostic.'
-      ),
-      h.p('Ce que tu notes va au journal, où Claude le retrouve quand tu lui parles d’une douleur.')
-    )
+  h.details.children(
+    h.summary('Comment c’est calculé'),
+    h.p(
+      'Une zone prend la couleur de sa douleur la plus forte sur la période. Un point marque chaque note là où tu as touché le corps. La tendance compare ta dernière note à celle d’avant.'
+    ),
+    h.p(
+      'Ce que dirait un kiné suit les règles de l’accueil, tirées du modèle de suivi de la douleur (Silbernagel, 2007). À la jambe, pas de course à 5 sur 10 ou plus, course en facile dès 3. La douleur doit être retombée le lendemain matin. C’est une règle de prudence, pas un diagnostic.'
+    ),
+    h.p('Ce que tu notes va au journal, où Claude le retrouve quand tu lui parles d’une douleur.')
+  )
 
 // ATTRIBUTION.md's required lines (CC BY-SA)
 const Credits = (h: H) =>
@@ -432,7 +430,7 @@ export const BodyPageNoDeps = BodyPageDef.make({
         )
       ),
       Model(),
-      Method(h),
+      h.div.class('card folds').children(Method(h)),
       Credits(h)
     )
   },

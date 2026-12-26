@@ -628,21 +628,6 @@
 .race-gels small {
   font-size: 13px;
 }
-.race-method {
-  max-width: 640px;
-  margin-top: 48px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-.race-method > summary {
-  min-height: 44px;
-  cursor: pointer;
-}
-.race-method > p {
-  margin-top: 12px;
-  color: var(--ink-2);
-  font-size: 14px;
-}
 
 /* --- The map: its frame, its bar, its marks (a race's and a session's) --- */
 /* The map to the panel's edges, cut to its corners */
@@ -825,7 +810,7 @@
     display: block;
     margin-top: 24px;
   }
-  .race-method {
+  .race-page > .folds {
     display: none;
   }
 }

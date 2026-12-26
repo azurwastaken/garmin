@@ -488,23 +488,9 @@
     padding-left: 56px;
   }
 }
-/* What is folded under the accounts, in one card */
-.folds {
-  display: grid;
-  padding-block: 4px;
-}
-.folds > details > summary {
-  min-height: 56px;
-}
-.folds > details + details {
-  border-top: 1px solid var(--grid);
-}
-.folds > details[open] {
-  padding-bottom: 16px;
-}
 /* The last syncs, folded under a mark each, the oldest first: tall and filled when it went, short
    when it failed, hollow while it runs */
-.runs > summary {
+.sync-runs > summary {
   flex-wrap: wrap;
 }
 .run-strip {
@@ -528,10 +514,10 @@
   box-shadow: inset 0 0 0 1.5px var(--warning-ink);
   background: none;
 }
-.runs > summary small {
+.sync-runs > summary small {
   font-size: 13px;
 }
-.runs > summary::after {
+.sync-runs > summary::after {
   margin-left: 4px;
 }
 

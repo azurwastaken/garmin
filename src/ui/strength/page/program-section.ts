@@ -61,13 +61,11 @@ const Exercise = <M>(
 export const ProgramSection = <M>(h: Html.H<M>, view: StrengthView) => {
   const { plans, labels, variant } = view
   const phase = plans[0]?.phase
-  return h.details.class('card renfo-fold').children(
-    h.summary
-      .class('renfo-fold-head')
-      .children(
-        h.h2('Le programme'),
-        h.span.class('muted').children(`${plans.length} séance${plans.length > 1 ? 's' : ''}`)
-      ),
+  return h.details.class('renfo-fold').children(
+    h.summary.children(
+      h.h2('Le programme'),
+      h.span.class('muted').children(`${plans.length} séance${plans.length > 1 ? 's' : ''}`)
+    ),
     h.p
       .class('sub')
       .children(
@@ -124,9 +122,9 @@ export const Evidence = <M>(
   rule: { readonly threshold: number; readonly days: number }
 ) =>
   h.details
-    .class('card renfo-fold renfo-evidence')
+    .class('renfo-fold renfo-evidence')
     .children(
-      h.summary.class('renfo-fold-head').children(h.h2('Comment c’est construit')),
+      h.summary(h.h2('Comment c’est construit')),
       h.ul
         .class('renfo-reasons-list')
         .children(

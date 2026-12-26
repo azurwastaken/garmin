@@ -50,22 +50,19 @@ const PageHead = <M>(h: Html.H<M>, days: Period, lead: string | null) =>
   )
 
 const Method = <M>(h: Html.H<M>, view: AnalysesView, caffeine: boolean) =>
-  h.details
-    .key('method')
-    .class('method')
-    .children(
-      h.summary('Comment c’est calculé'),
+  h.details.children(
+    h.summary('Comment c’est calculé'),
+    h.p(
+      `Lu sur les ${view.sleep.nights} nuits mesurées depuis le ${shortDate(view.sleep.from)}, ${INSIGHT_MIN_DAYS} jours au moins. Les nuits sont rangées par tranches, et une tranche de moins de ${MIN_NIGHTS} nuits ne dit rien. Chaque phrase met la meilleure tranche face à la moins bonne, sur le score de sommeil, avec l’intervalle à 95 % de chaque moyenne.`
+    ),
+    h.p(
+      'Un lien est net quand l’écart dépasse l’incertitude des deux moyennes et fait 2 points au moins, possible quand il en fait la moitié, faible en dessous. Le score de Garmin compte déjà la durée de la nuit, son lien avec elle est attendu.'
+    ),
+    caffeine &&
       h.p(
-        `Lu sur les ${view.sleep.nights} nuits mesurées depuis le ${shortDate(view.sleep.from)}, ${INSIGHT_MIN_DAYS} jours au moins. Les nuits sont rangées par tranches, et une tranche de moins de ${MIN_NIGHTS} nuits ne dit rien. Chaque phrase met la meilleure tranche face à la moins bonne, sur le score de sommeil, avec l’intervalle à 95 % de chaque moyenne.`
-      ),
-      h.p(
-        'Un lien est net quand l’écart dépasse l’incertitude des deux moyennes et fait 2 points au moins, possible quand il en fait la moitié, faible en dessous. Le score de Garmin compte déjà la durée de la nuit, son lien avec elle est attendu.'
-      ),
-      caffeine &&
-        h.p(
-          `La caféine compare les nuits avec plus de ${HIGH_MG} mg encore dans le corps au début de la nuit, une estimation, avec les autres. Sans écart type, son lien n’est jamais dit net. Le temps pour s’endormir n’est pas dans les données de Garmin, il n’est pas comparé.`
-        )
-    )
+        `La caféine compare les nuits avec plus de ${HIGH_MG} mg encore dans le corps au début de la nuit, une estimation, avec les autres. Sans écart type, son lien n’est jamais dit net. Le temps pour s’endormir n’est pas dans les données de Garmin, il n’est pas comparé.`
+      )
+  )
 
 const Loaded = <M>(h: Html.H<M>, days: Period, view: AnalysesView, caffeine: boolean) => {
   const { found, waiting } = associationsOf(view.sleep, caffeine ? view.caffeine : null)
@@ -114,7 +111,7 @@ const Loaded = <M>(h: Html.H<M>, days: Period, view: AnalysesView, caffeine: boo
           weak.length > 0 &&
             h.details
               .key('weak')
-              .class('card fold assoc-list')
+              .class('card assoc-list')
               .children(
                 h.summary(weak.length === 1 ? 'Un lien faible' : `${weak.length} liens faibles`),
                 Arr.map(weak, (a) => AssociationItem(h, a, { drawing: true }))
@@ -129,7 +126,10 @@ const Loaded = <M>(h: Html.H<M>, days: Period, view: AnalysesView, caffeine: boo
           .class('pane')
           .children(RegularitySection(h, view.sleep.regularity), TaggedSection(h, view.sleep.tags))
       ),
-    Method(h, view, caffeine),
+    h.div
+      .key('method')
+      .class('card folds')
+      .children(Method(h, view, caffeine)),
   ]
 }
 

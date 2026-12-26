@@ -213,7 +213,7 @@ const PeriodSection = <M>(h: Html.H<M>, view: SleepView) => {
         )
       ),
       h.div.class('card folds').children(
-        h.details.class('fold').children(
+        h.details.children(
           h.summary(`Les phases, ${weekly ? 'semaine par semaine' : 'nuit par nuit'}`),
           h.p
             .class('note')
@@ -240,7 +240,7 @@ const PeriodSection = <M>(h: Html.H<M>, view: SleepView) => {
             },
           })
         ),
-        h.details.class('fold').children(
+        h.details.children(
           h.summary('Score, cœur au repos et Body Battery'),
           Trend(h, {
             key: 'score',
@@ -297,25 +297,22 @@ const HelpsSection = <M>(h: Html.H<M>, view: SleepView) => {
 }
 
 const Method = <M>(h: Html.H<M>, analysis: boolean) =>
-  h.details
-    .key('method')
-    .class('method')
-    .children(
-      h.summary('Comment c’est calculé'),
+  h.details.children(
+    h.summary('Comment c’est calculé'),
+    h.p(
+      'La nuit compte pour le jour où elle finit, comme dans Garmin Connect. D’habitude, c’est la médiane des 30 nuits mesurées avant la dernière.'
+    ),
+    h.p(
+      'La montre donne le total de chaque phase, pas l’heure où elle vient. Le dessin les met bout à bout, de la plus profonde à l’éveil.'
+    ),
+    h.p(
+      'La plage habituelle de la variabilité du cœur (HRV) est celle que Garmin calcule sur tes dernières semaines. Sous elle, le corps récupère encore. Au-delà de 120 nuits, une colonne est la moyenne d’une semaine.'
+    ),
+    analysis &&
       h.p(
-        'La nuit compte pour le jour où elle finit, comme dans Garmin Connect. D’habitude, c’est la médiane des 30 nuits mesurées avant la dernière.'
-      ),
-      h.p(
-        'La montre donne le total de chaque phase, pas l’heure où elle vient. Le dessin les met bout à bout, de la plus profonde à l’éveil.'
-      ),
-      h.p(
-        'La plage habituelle de la variabilité du cœur (HRV) est celle que Garmin calcule sur tes dernières semaines. Sous elle, le corps récupère encore. Au-delà de 120 nuits, une colonne est la moyenne d’une semaine.'
-      ),
-      analysis &&
-        h.p(
-          `Ce qui t’aide compare le score de tes nuits par tranches de 5 nuits au moins, sur ${INSIGHT_MIN_DAYS} jours au moins. Un lien est net quand l’écart dépasse l’incertitude des deux moyennes, possible quand il en fait la moitié. Le détail est dans Analyses.`
-        )
-    )
+        `Ce qui t’aide compare le score de tes nuits par tranches de 5 nuits au moins, sur ${INSIGHT_MIN_DAYS} jours au moins. Un lien est net quand l’écart dépasse l’incertitude des deux moyennes, possible quand il en fait la moitié. Le détail est dans Analyses.`
+      )
+  )
 
 const Loaded = <M>(h: Html.H<M>, view: SleepView, analysis: boolean) => {
   const night = view.last
@@ -355,7 +352,7 @@ const Loaded = <M>(h: Html.H<M>, view: SleepView, analysis: boolean) => {
           : [])
       )
     ),
-    Method(h, analysis),
+    h.div.key('method').class('card folds').children(Method(h, analysis)),
   ]
 }
 

@@ -41,21 +41,24 @@
 .runs-multiple + .runs-multiple {
   border-top: 1px solid var(--line);
 }
-.runs-table,
-.runs-method {
-  margin-top: 32px;
-}
-.runs-method p {
-  max-width: 40em;
-  margin-top: 12px;
-  color: var(--ink-2);
-  font-size: 15px;
-}
 .runs-all {
   margin-top: 24px;
 }
 .runs .pane {
   gap: 40px;
+}
+/* What ends the page: last on a phone, under the charts and beside the pane from 1024px */
+.runs-end > .folds {
+  margin-top: 0;
+}
+@media (min-width: 1024px) {
+  .runs > .with-pane {
+    grid-template-rows: auto 1fr;
+    row-gap: 32px;
+  }
+  .runs .pane {
+    grid-area: 1 / 2 / span 2;
+  }
 }
 /* The small ones share the weeks of the last: its dates are theirs */
 .runs-multiple:not(:last-child) .tick[text-anchor] {
@@ -66,6 +69,9 @@
 }
 .runs .pane .line-side b {
   font: 700 17px/1 var(--figure);
+}
+.runs .pane .facts + .note {
+  margin-top: 12px;
 }
 .runs .pane .facts {
   grid-template-columns: repeat(2, minmax(0, 1fr));

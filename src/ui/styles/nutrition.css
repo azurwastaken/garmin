@@ -27,8 +27,7 @@
    supplements, the ideas, the folds */
 @media (max-width: 1023px) {
   .weight-main,
-  .weight-pane,
-  .weight-folds {
+  .weight-pane {
     display: contents;
   }
   .weight-hero {
@@ -46,7 +45,7 @@
   .weight-ideas {
     order: 4;
   }
-  .weight-page .fold {
+  .weight-page .folds {
     order: 5;
     margin-top: 0;
   }
@@ -56,11 +55,7 @@
     display: grid;
     gap: 32px;
   }
-  .weight-folds {
-    display: grid;
-    gap: 12px;
-  }
-  .weight-folds .fold {
+  .weight-main > .folds {
     margin-top: 0;
   }
 }
@@ -275,12 +270,6 @@
 .weight-composition h3 {
   margin: 0 0 8px;
   font-size: 14px;
-}
-.weight-page .fold[open] > summary {
-  margin-bottom: 12px;
-}
-.weight-method p + p {
-  margin-top: 8px;
 }
 .levers {
   margin: 0;

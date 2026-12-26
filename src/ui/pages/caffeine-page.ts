@@ -63,7 +63,7 @@ const Hero = <M>(h: Html.H<M>, page: CaffeineView) => {
 const History = <M>(h: Html.H<M>, page: CaffeineView) => {
   const lastDays = Arr.filter(page.days, (day) => day.last_min !== null)
   const late = Arr.filter(lastDays, (day) => (day.last_min ?? 0) > page.cutoff_min).length
-  return h.details.class('card cafe-history').children(
+  return h.details.class('cafe-history').children(
     h.summary('Les 30 derniers jours'),
     h.figure(
       h.figcaption
@@ -118,28 +118,20 @@ const History = <M>(h: Html.H<M>, page: CaffeineView) => {
 // How the curve and the cut-off are found, folded at the end
 const Method = <M>(h: Html.H<M>, page: CaffeineView) => {
   const { today } = page
-  return h.details
-    .class('card cafe-method')
-    .children(
-      h.summary('Comment c’est calculé'),
-      h.p
-        .class('note')
-        .children(
-          `Les mg dans le corps sont une estimation, pas une mesure. La caféine diminue de moitié en ${HALF_LIFE_H} h en moyenne (EFSA 2015), entre ~2 et ~10 h selon les personnes.`
-        ),
-      h.p
-        .class('note')
-        .children(
-          `Le dernier café conseillé est à ${today.cutoff.clock}. Un café filtre (${STANDARD_COFFEE_MG} mg) bu avant n’en laisse que ${BEDTIME_LEFT_MG} mg au coucher. Repère des études, ${fmt(RULE_HOURS, 1)} h avant le coucher, soit ${today.rule_cutoff.clock} (Gardiner et al. 2023). La limite de ${DAY_LIMIT_MG} mg par jour est celle de l’EFSA.`
-        ),
-      h.p
-        .class('note')
-        .children(
-          today.bedtime_source.kind === 'tonight'
-            ? `Le coucher de ${today.bedtime.clock} vient du conseil sommeil de ce soir.`
-            : `Le coucher de ${today.bedtime.clock} est celui par défaut, faute d’assez de nuits pour le conseil sommeil.`
-        )
+  return h.details.children(
+    h.summary('Comment c’est calculé'),
+    h.p.children(
+      `Les mg dans le corps sont une estimation, pas une mesure. La caféine diminue de moitié en ${HALF_LIFE_H} h en moyenne (EFSA 2015), entre ~2 et ~10 h selon les personnes.`
+    ),
+    h.p.children(
+      `Le dernier café conseillé est à ${today.cutoff.clock}. Un café filtre (${STANDARD_COFFEE_MG} mg) bu avant n’en laisse que ${BEDTIME_LEFT_MG} mg au coucher. Repère des études, ${fmt(RULE_HOURS, 1)} h avant le coucher, soit ${today.rule_cutoff.clock} (Gardiner et al. 2023). La limite de ${DAY_LIMIT_MG} mg par jour est celle de l’EFSA.`
+    ),
+    h.p.children(
+      today.bedtime_source.kind === 'tonight'
+        ? `Le coucher de ${today.bedtime.clock} vient du conseil sommeil de ce soir.`
+        : `Le coucher de ${today.bedtime.clock} est celui par défaut, faute d’assez de nuits pour le conseil sommeil.`
     )
+  )
 }
 
 const Loaded = <M>(h: Html.H<M>, page: CaffeineView, analyses: boolean) => [
@@ -163,8 +155,7 @@ const Loaded = <M>(h: Html.H<M>, page: CaffeineView, analyses: boolean) => [
                   ', tes nuits avec et sans caféine au coucher, dans Analyses.'
                 )
             : SleepComparison(h, page.sleep),
-          History(h, page),
-          Method(h, page)
+          h.div.class('card folds').children(History(h, page), Method(h, page))
         )
     ),
 ]

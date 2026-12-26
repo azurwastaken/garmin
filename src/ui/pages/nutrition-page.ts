@@ -130,7 +130,7 @@ const pointsOf = (
   }))
 
 const Composition = <M>(h: Html.H<M>, days: NutritionView['days']) =>
-  h.details.class('card fold').children(
+  h.details.children(
     h.summary('Masse grasse et muscle'),
     h.p.class('sub').children('Balance Withings, la première pesée du matin.'),
     h.div.class('weight-composition').children(
@@ -164,41 +164,37 @@ const Composition = <M>(h: Html.H<M>, days: NutritionView['days']) =>
   )
 
 const Peak = <M>(h: Html.H<M>, view: NutritionView) =>
-  h.details
-    .class('card fold')
-    .children(
-      h.summary('Poids de forme et leviers'),
-      h.p
-        .class('sub')
-        .children(
-          `Estimé depuis la masse maigre des pesées des ${LEAN_WINDOW_DAYS} derniers jours, en la gardant. La cible du plan reste l’étape proche.`
-        ),
-      h.div.class('weight-peak-levers').children(PeakCard(h, view), LeversCard(h, view.levers))
-    )
+  h.details.children(
+    h.summary('Poids de forme et leviers'),
+    h.p
+      .class('sub')
+      .children(
+        `Estimé depuis la masse maigre des pesées des ${LEAN_WINDOW_DAYS} derniers jours, en la gardant. La cible du plan reste l’étape proche.`
+      ),
+    h.div.class('weight-peak-levers').children(PeakCard(h, view), LeversCard(h, view.levers))
+  )
 
 const Method = <M>(h: Html.H<M>, view: NutritionView) => {
   const { trend, latest, plan } = view
   const loss = plan.loss_kg_per_week
-  return h.details
-    .class('card fold weight-method')
-    .children(
-      h.summary('Comment c’est calculé'),
-      h.p(
-        `La ligne est la moyenne de tes pesées sur 7 jours, qui lisse l’eau et le sel d’un jour. Sa pente, du ${numericDay(trend.from)} au ${numericDay(trend.to)}, donne ton rythme, sur ${trend.weigh_ins} pesée${trend.weigh_ins > 1 ? 's' : ''}. Il en faut au moins ${MIN_SLOPE_WEIGH_INS}, sur ${MIN_SLOPE_SPAN_DAYS} jours.`
-      ),
-      h.p(
-        `En déficit, la bande part de ta moyenne au début de la phase et descend de ${fmt(loss.min, 2)} à ${fmt(loss.max, 2)} kg par semaine, le rythme convenu.`
-      ),
-      h.p(statusText(view.status, plan).advice),
-      h.p(
-        latest === null
-          ? 'Aucune pesée.'
-          : `Dernière pesée, ${kg(latest.weight_kg)} le ${dayLabel(latest.day)}${latest.body_fat_pct === null ? '' : `, ${fmt(latest.body_fat_pct, 1)} % de graisse`}${latest.muscle_mass_kg === null ? '' : `, ${kg(latest.muscle_mass_kg)} de muscle`}.`
-      ),
-      h.p(
-        'La cible du jour vient de ta séance, faite ou prévue. Les idées de repas comptent kcal et protéines d’après la table CIQUAL de l’ANSES.'
-      )
+  return h.details.children(
+    h.summary('Comment c’est calculé'),
+    h.p(
+      `La ligne est la moyenne de tes pesées sur 7 jours, qui lisse l’eau et le sel d’un jour. Sa pente, du ${numericDay(trend.from)} au ${numericDay(trend.to)}, donne ton rythme, sur ${trend.weigh_ins} pesée${trend.weigh_ins > 1 ? 's' : ''}. Il en faut au moins ${MIN_SLOPE_WEIGH_INS}, sur ${MIN_SLOPE_SPAN_DAYS} jours.`
+    ),
+    h.p(
+      `En déficit, la bande part de ta moyenne au début de la phase et descend de ${fmt(loss.min, 2)} à ${fmt(loss.max, 2)} kg par semaine, le rythme convenu.`
+    ),
+    h.p(statusText(view.status, plan).advice),
+    h.p(
+      latest === null
+        ? 'Aucune pesée.'
+        : `Dernière pesée, ${kg(latest.weight_kg)} le ${dayLabel(latest.day)}${latest.body_fat_pct === null ? '' : `, ${fmt(latest.body_fat_pct, 1)} % de graisse`}${latest.muscle_mass_kg === null ? '' : `, ${kg(latest.muscle_mass_kg)} de muscle`}.`
+    ),
+    h.p(
+      'La cible du jour vient de ta séance, faite ou prévue. Les idées de repas comptent kcal et protéines d’après la table CIQUAL de l’ANSES.'
     )
+  )
 }
 
 const Loaded = <M>(h: Html.H<M>, view: NutritionView) =>
@@ -211,7 +207,7 @@ const Loaded = <M>(h: Html.H<M>, view: NutritionView) =>
           Hero(h, view),
           IdeasSection(h, { ideas: view.ideas, target: view.target, type: view.day.type }),
           h.div
-            .class('weight-folds')
+            .class('card folds')
             .children(
               Peak(h, view),
               Composition(h, view.days),

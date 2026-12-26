@@ -208,14 +208,6 @@ details.blood-family > summary:not(.blood-x)::after {
 .blood-reading .ask {
   margin-top: 16px;
 }
-.blood-method > summary {
-  min-height: 44px;
-}
-.blood-method p {
-  margin-top: 12px;
-  color: var(--ink-2);
-  font-size: 15px;
-}
 
 /* Adding a test: one step a screen */
 .blood-import {

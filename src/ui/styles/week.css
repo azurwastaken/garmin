@@ -139,7 +139,7 @@
   font-size: 13px;
   font-weight: 620;
 }
-.session-name {
+.week-session-name {
   color: inherit;
   font-size: 15px;
   font-weight: 620;
@@ -148,23 +148,23 @@
   overflow-wrap: anywhere;
 }
 /* The whole block opens the session */
-a.session-name::after {
+a.week-session-name::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
 }
-a.session-name:hover {
+a.week-session-name:hover {
   text-decoration: underline;
 }
-.session-figures {
+.week-session-figures {
   display: flex;
   flex-wrap: wrap;
   gap: 0 8px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.session-figures > span {
+.week-session-figures > span {
   white-space: nowrap;
 }
 .session[data-state='done'] {
@@ -188,7 +188,7 @@ a.session-name:hover {
   border-color: var(--line);
   color: var(--muted);
 }
-.session[data-state='missed'] .session-name {
+.session[data-state='missed'] .week-session-name {
   text-decoration: line-through;
 }
 
@@ -370,18 +370,4 @@ a.session-name:hover {
 .week-volume .mark.lit .tick {
   fill: var(--ink);
   font-weight: 640;
-}
-
-/* --- How it is read, folded */
-.week-method {
-  max-width: 640px;
-  margin-top: 40px;
-}
-.week-method > summary {
-  min-height: 44px;
-}
-.week-method p {
-  margin-top: 12px;
-  color: var(--ink-2);
-  font-size: 15px;
 }

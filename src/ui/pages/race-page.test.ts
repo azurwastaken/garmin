@@ -413,7 +413,7 @@ describe('RacePage', () => {
         yield* play.expect(Locator.className('race-fuel')).toBeAbsent()
         yield* play.expect(Locator.className('race-warnings')).toBeAbsent()
         yield* play
-          .expect(Locator.tag('p').pipe(Locator.inside(Locator.className('race-method'))))
+          .expect(Locator.tag('p').pipe(Locator.inside(Locator.className('folds'))))
           .toHaveCount(3)
         // No stations nor cutoffs to mark on the map
         yield* play.expectMount(ShowRaceMap(scene({ marks: [] })))

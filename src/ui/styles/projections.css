@@ -105,19 +105,6 @@
   min-height: 44px;
 }
 
-/* The method and its limits, folded at the end */
-.proj-method {
-  max-width: 640px;
-  margin-top: 32px;
-}
-.proj-method > summary {
-  min-height: 44px;
-}
-.proj-method > p {
-  margin-top: 12px;
-  color: var(--ink-2);
-  font-size: 15px;
-}
 .proj-waiting {
   min-height: 420px;
   margin-top: 24px;

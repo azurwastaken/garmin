@@ -95,7 +95,7 @@ const Loaded = <M>(
     ),
     BodySection(h, { view, catalog: options.catalog }),
     h.div
-      .class('renfo-folds')
+      .class('card folds')
       .children(
         ProgramSection(h, view),
         HistorySection(h, { view, logbook: options.logbook }),

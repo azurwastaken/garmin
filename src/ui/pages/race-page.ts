@@ -322,24 +322,22 @@ const Climbs = <M>(h: Html.H<M>, climbs: ReadonlyArray<Climb>) =>
 // How the prediction is made, at the end
 const Method = <M>(h: Html.H<M>, view: View) => {
   const reference = view.prediction?.reference
-  return h.details
-    .class('race-method')
-    .children(
-      h.summary('Comment c’est calculé'),
-      h.p(
-        reference === undefined
-          ? 'Pas de sortie de 3 km ou plus sur l’année, donc pas de prévision. Le plan reste lisible.'
-          : `Prévision d’après « ${reference.name ?? 'ta sortie'} » du ${longDay(reference.day)}, ${fmt(reference.distance_m / 1000, 1)} km en ${duration(reference.moving_s)} (${fmt(reference.equivalent_m / 1000, 1)} km à plat équivalents). Elle est étendue à la distance de la course (Riegel 1,06), puis répartie selon la pente avec la courbe de Strava, pas la tienne. Tes sorties sont plates, rien ne la vérifie dans les pentes raides.`
-      ),
-      h.p(
-        `Le parcours fait ${fmt(view.km_effort, 1)} km-effort, ses kilomètres plus un par 100 m de montée. Il est coupé en segments de montée, de descente et de plat, chacun avec son allure.`
-      ),
-      h.p(
-        view.facts.elevation.source === 'gpx'
-          ? 'Les altitudes sont celles du GPX.'
-          : `Les altitudes viennent du relief (${view.facts.elevation.attribution}), le GPX n’en avait pas.`
-      )
+  return h.details.children(
+    h.summary('Comment c’est calculé'),
+    h.p(
+      reference === undefined
+        ? 'Pas de sortie de 3 km ou plus sur l’année, donc pas de prévision. Le plan reste lisible.'
+        : `Prévision d’après « ${reference.name ?? 'ta sortie'} » du ${longDay(reference.day)}, ${fmt(reference.distance_m / 1000, 1)} km en ${duration(reference.moving_s)} (${fmt(reference.equivalent_m / 1000, 1)} km à plat équivalents). Elle est étendue à la distance de la course (Riegel 1,06), puis répartie selon la pente avec la courbe de Strava, pas la tienne. Tes sorties sont plates, rien ne la vérifie dans les pentes raides.`
+    ),
+    h.p(
+      `Le parcours fait ${fmt(view.km_effort, 1)} km-effort, ses kilomètres plus un par 100 m de montée. Il est coupé en segments de montée, de descente et de plat, chacun avec son allure.`
+    ),
+    h.p(
+      view.facts.elevation.source === 'gpx'
+        ? 'Les altitudes sont celles du GPX.'
+        : `Les altitudes viennent du relief (${view.facts.elevation.attribution}), le GPX n’en avait pas.`
     )
+  )
 }
 
 const RacePageNoDeps = Html.component({
@@ -479,7 +477,7 @@ const RacePageNoDeps = Html.component({
             prediction !== null && Fuelling(h, view, prediction)
           )
         ),
-        Method(h, view)
+        h.div.class('card folds').children(Method(h, view))
       )
     }
 

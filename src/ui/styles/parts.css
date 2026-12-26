@@ -431,7 +431,8 @@ form.stack {
 }
 
 /* --- What is folded until asked for --- */
-details > summary:not(.maplibregl-ctrl-attrib-button) {
+/* :where(): a page's own rule on its fold wins, whatever its selector */
+:where(details > summary:not(.maplibregl-ctrl-attrib-button)) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -440,10 +441,10 @@ details > summary:not(.maplibregl-ctrl-attrib-button) {
   font-weight: 540;
   list-style: none;
 }
-details > summary:not(.maplibregl-ctrl-attrib-button)::-webkit-details-marker {
+:where(details > summary:not(.maplibregl-ctrl-attrib-button))::-webkit-details-marker {
   display: none;
 }
-details > summary:not(.maplibregl-ctrl-attrib-button)::after {
+:where(details > summary:not(.maplibregl-ctrl-attrib-button))::after {
   content: '';
   flex: none;
   width: 8px;
@@ -453,12 +454,50 @@ details > summary:not(.maplibregl-ctrl-attrib-button)::after {
   border-width: 0 1.75px 1.75px 0;
   rotate: 45deg;
 }
-details[open] > summary:not(.maplibregl-ctrl-attrib-button)::after {
+:where(details[open] > summary:not(.maplibregl-ctrl-attrib-button))::after {
   margin-bottom: -4px;
   rotate: 225deg;
 }
-details.card {
+/* What a page folds at its end: one card, a row a fold, hairlines between */
+.folds {
+  margin-top: 32px;
+  padding-block: 4px;
+}
+:is(.pane, .grid) > .folds {
+  margin-top: 0;
+}
+.folds > details + details {
+  border-top: 1px solid var(--line);
+}
+.folds > details > summary {
+  min-height: 56px;
+}
+.folds > details > summary h2 {
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0;
+}
+.folds > details[open] {
+  padding-bottom: 20px;
+}
+.folds > details[open] > summary {
+  margin-bottom: 4px;
+  color: var(--ink);
+}
+.folds > details > p {
+  max-width: 640px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.folds > details > p + p {
   margin-top: 12px;
+}
+@media (min-width: 1024px) {
+  /* Under two panes, as wide as the first */
+  main > .folds,
+  .with-pane ~ .folds {
+    max-width: calc(100% - 408px);
+  }
 }
 .install > summary {
   color: var(--ink);

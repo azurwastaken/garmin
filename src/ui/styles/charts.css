@@ -131,6 +131,7 @@ details.table-view {
   font-size: 13px;
 }
 details.table-view summary {
+  min-height: 32px;
   color: var(--muted);
   font-size: 13px;
 }

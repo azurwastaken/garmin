@@ -201,7 +201,7 @@
 .period > .card + .card {
   margin-top: 0;
 }
-.period > .folds {
+.period > .card.folds {
   margin-top: 12px;
 }
 .period-schedule .sub {
@@ -214,26 +214,10 @@
 .trend h3 + * {
   margin-top: 12px;
 }
-.folds {
-  padding-block: 8px;
-}
-.fold > summary {
-  min-height: 48px;
-  color: var(--ink);
-}
-.fold + .fold {
-  border-top: 1px solid var(--line);
-}
-.fold[open] {
-  padding-bottom: 16px;
-}
-.fold[open] > summary {
-  margin-bottom: 16px;
-}
-.fold .trend + .trend {
+.folds .trend + .trend {
   margin-top: 32px;
 }
-.fold > .note + .chart {
+.period > .folds .chart {
   margin-top: 16px;
 }
 
@@ -550,18 +534,4 @@ details.assoc-list:not([open]) {
 }
 .analyses-page .page-head .note {
   margin-top: 8px;
-}
-
-/* --- The method, last --- */
-.method {
-  max-width: 640px;
-  margin-top: 48px;
-}
-.method > summary {
-  min-height: 44px;
-}
-.method p {
-  margin-top: 12px;
-  color: var(--ink-2);
-  font-size: 15px;
 }

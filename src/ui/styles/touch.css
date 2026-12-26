@@ -28,12 +28,9 @@
   .choice,
   .body-list button,
   .body-page label.body-check,
-  details > summary:not(.maplibregl-ctrl-attrib-button) {
+  .journal > summary,
+  :where(details > summary:not(.maplibregl-ctrl-attrib-button)) {
     min-height: 44px;
-  }
-  /* Its words in the middle of the target, the marker kept */
-  details > summary:not(.maplibregl-ctrl-attrib-button) {
-    align-content: center;
   }
   .hud-button.turn,
   .body-page label.body-check {

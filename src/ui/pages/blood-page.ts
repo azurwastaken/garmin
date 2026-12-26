@@ -70,18 +70,16 @@ const Rows = <M>(h: Html.H<M>, test: BloodTestView, today: string) => {
 
 // How the page reads a test, folded at its end
 const Method = <M>(h: Html.H<M>) =>
-  h.details
-    .class('blood-method')
-    .children(
-      h.summary('Comment c’est lu'),
-      h.p(
-        'La norme est celle que ton labo imprime à côté de chaque valeur. Une valeur hors norme, ou qui a bougé plus que la variation normale d’une prise à l’autre, passe en tête.'
-      ),
-      h.p(
-        'La variation normale vient de l’étude EuBIVAS, les seuils d’alerte de ceux pour lesquels un labo britannique appelle le médecin (RCPath). Ce qui peut fausser une valeur vient de tes séances, de tes compléments et de tes jours malade.'
-      ),
-      h.p('C’est une lecture par des règles, pas un diagnostic. Ton médecin a le dernier mot.')
-    )
+  h.details.children(
+    h.summary('Comment c’est lu'),
+    h.p(
+      'La norme est celle que ton labo imprime à côté de chaque valeur. Une valeur hors norme, ou qui a bougé plus que la variation normale d’une prise à l’autre, passe en tête.'
+    ),
+    h.p(
+      'La variation normale vient de l’étude EuBIVAS, les seuils d’alerte de ceux pour lesquels un labo britannique appelle le médecin (RCPath). Ce qui peut fausser une valeur vient de tes séances, de tes compléments et de tes jours malade.'
+    ),
+    h.p('C’est une lecture par des règles, pas un diagnostic. Ton médecin a le dernier mot.')
+  )
 
 const Loaded = <M>(h: Html.H<M>, { today, test, assistant }: BloodView) => {
   return [
@@ -116,7 +114,7 @@ const Loaded = <M>(h: Html.H<M>, { today, test, assistant }: BloodView) => {
             key: test.day,
             props: { day: test.day, today, reading: test.reading, assistant },
           }),
-          Method(h)
+          h.div.class('card folds').children(Method(h))
         )
       ),
     // Third in both states, so the same instance carries over when the first test lands

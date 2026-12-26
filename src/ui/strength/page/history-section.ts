@@ -110,17 +110,15 @@ export const HistorySection = <M>(
     return null
   }
   const weeksTitle = `Séances par semaine, objectif ${history.target}`
-  return h.details.class('card renfo-fold').children(
-    h.summary
-      .class('renfo-fold-head')
-      .children(
-        h.h2('Historique'),
-        h.span
-          .class('muted')
-          .children(
-            `${fmt(history.weeks.length)} semaines${view.logged.length > 0 ? ' et le carnet' : ''}`
-          )
-      ),
+  return h.details.class('renfo-fold').children(
+    h.summary.children(
+      h.h2('Historique'),
+      h.span
+        .class('muted')
+        .children(
+          `${fmt(history.weeks.length)} semaines${view.logged.length > 0 ? ' et le carnet' : ''}`
+        )
+    ),
     h.div.class('renfo-weeks').children(
       h.h3(weeksTitle),
       StackedColumns(h, {

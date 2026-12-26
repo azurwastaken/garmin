@@ -92,13 +92,13 @@ const Hero = <M>(h: Html.H<M>, view: WeekView) => {
 const SessionName = <M>(h: Html.H<M>, session: WeekSession) => {
   if (session.activity !== null) {
     return h.a
-      .class('session-name')
+      .class('week-session-name')
       .attr('href', AppRoute.Activity.href({ params: { id: String(session.activity) } }))
       .children(sessionName(session.name))
   }
   if (session.player !== null) {
     return h.a
-      .class('session-name')
+      .class('week-session-name')
       .attr(
         'href',
         AppRoute.StrengthSession.href({
@@ -107,7 +107,7 @@ const SessionName = <M>(h: Html.H<M>, session: WeekSession) => {
       )
       .children(sessionName(session.name))
   }
-  return h.span.class('session-name').children(sessionName(session.name))
+  return h.span.class('week-session-name').children(sessionName(session.name))
 }
 
 const Session = <M>(
@@ -130,7 +130,7 @@ const Session = <M>(
         SessionName(h, session),
         figures.length > 0 &&
           h.span
-            .class('session-figures')
+            .class('week-session-figures')
             .children(Arr.map(figures, (figure) => h.span.key(figure).children(figure))),
         session.state === 'planned' &&
           session.schedule !== null &&
@@ -253,9 +253,11 @@ const Volume = <M>(h: Html.H<M>, view: WeekView) =>
   )
 
 const Method = <M>(h: Html.H<M>) =>
-  h.details.class('week-method').children(
-    h.summary('Comment c’est calculé'),
-    Arr.map(METHOD, (sentence, index) => h.p.key(String(index)).children(sentence))
+  h.div.class('card folds').children(
+    h.details.children(
+      h.summary('Comment c’est calculé'),
+      Arr.map(METHOD, (sentence, index) => h.p.key(String(index)).children(sentence))
+    )
   )
 
 const WeekHead = <M>(h: Html.H<M>, view: WeekView) =>
