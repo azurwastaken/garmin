@@ -2,6 +2,8 @@ import { Effect, Queue, Schema, Stream, Array as Arr } from 'effect'
 import { Command, Component, Mount, UiSchema } from 'effect/ui'
 import { Html, HtmlMount, HtmlSubscription } from 'effect/ui/html'
 
+import { Icon } from '../kit/icons.ts'
+
 import type { RaceMapView } from './map.ts'
 import { groundOf, pressed } from './race-scene.ts'
 
@@ -317,25 +319,33 @@ export const RaceMap = Html.component({
           .class('hud-button')
           .on('click', RaceMapMessage.ClickedMode({ mode: 'flight' }))
           .disabled(idle || props.track.length < 2)
-          .children(model.motion === 'flight' ? '■ Stop' : '▶ Survoler le parcours'),
+          .children(
+            model.motion === 'flight'
+              ? [Icon(h, 'pause', 16), 'Arrêter']
+              : [Icon(h, 'play', 16), 'Survoler le parcours']
+          ),
         h.button
           .attrs({ type: 'button', 'aria-label': 'Pivoter de 22,5° à gauche' })
           .class('hud-button', 'turn')
           .on('click', RaceMapMessage.ClickedTurn({ degrees: -TURN }))
           .disabled(idle)
-          .children('↺'),
+          .children(Icon(h, 'rotate-ccw', 16)),
         h.button
           .attrs({ type: 'button', 'aria-label': 'Pivoter de 22,5° à droite' })
-          .class('hud-button', 'turn')
+          .class('hud-button', 'turn', 'cw')
           .on('click', RaceMapMessage.ClickedTurn({ degrees: TURN }))
           .disabled(idle)
-          .children('↻'),
+          .children(Icon(h, 'rotate-ccw', 16)),
         h.button
           .attr('type', 'button')
           .class('hud-button')
           .on('click', RaceMapMessage.ClickedMode({ mode: 'orbit' }))
           .disabled(idle)
-          .children(model.motion === 'orbit' ? '■ Arrêter l’orbite' : '◎ Orbite'),
+          .children(
+            model.motion === 'orbit'
+              ? [Icon(h, 'pause', 16), 'Arrêter l’orbite']
+              : [Icon(h, 'refresh-cw', 16), 'Orbite']
+          ),
         props.ortho !== null &&
           h.div
             .class('hud-toggle')

@@ -16,7 +16,7 @@ import type { MapScene } from '../map/race-map.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
-import { profileOf, RacePage } from './race-page.ts'
+import { RacePage } from './race-page.ts'
 
 // A race's page on a test host: its states, its plan, the cursor its map and its profile share,
 // and the download of its map area. The map itself never runs: the test reports for it.
@@ -214,322 +214,389 @@ const found = hostOf(Effect.succeed(race))
 const row = (name: RegExp) => HtmlLocator.role('row', { name })
 const readout = Locator.className('hud-readout')
 const profile = HtmlLocator.role('img', {
-  name: 'Altitude : flèches gauche et droite pour lire les valeurs',
+  name: 'Profil du parcours : flèches gauche et droite pour le parcourir',
 })
 const download = HtmlLocator.role('button', { name: 'Télécharger le relief et les photos IGN' })
+const passings = (kind: 'aid' | 'cutoff') =>
+  Locator.className(kind).pipe(Locator.inside(Locator.className('race-passings')))
 
-describe('profileOf', () => {
-  test.effect('keeps one point in four and the finish, once per course', () =>
-    Effect.sync(() => {
-      const points = profileOf(track)
-      assert.deepStrictEqual(
-        Arr.map(points, (point) => [point.key, point.label, point.value]),
-        [
-          ['0', 'km 0', 1000],
-          ['4200', 'km 4,2', 1400],
-          ['8400', 'km 8,4', 1000],
-          ['9450', `km ${(9.45).toLocaleString('fr-FR', { maximumFractionDigits: 1 })}`, 950],
-        ]
-      )
-      assert.strictEqual(profileOf(track), points)
-      assert.deepStrictEqual(profileOf([]), [])
-    })
-  )
-})
+// Saturday 26 December 2026, 85 days before the race; the day before it
+const TODAY = Date.parse('2026-12-26T09:00:00Z')
+const EVE = Date.parse('2027-03-20T09:00:00Z')
+const on =
+  (at: number) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.andThen(TestClock.setTime(at), effect)
+const onTheDay = on(TODAY)
+
+const noPrediction = hostOf(
+  Effect.succeed({
+    ...race,
+    view: {
+      ...view,
+      facts: { name: view.name, date: view.date, elevation: { source: 'gpx' as const } },
+      segments: Arr.map(view.segments, (segment) => ({ ...segment, plan: null })),
+      notes: null,
+      warnings: [],
+      prediction: null,
+    },
+  })
+)
 
 describe('RacePage', () => {
-  test.effect('shows the loading line until the race arrives', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RacePage, { route })
-      assert.strictEqual(play.root.head().title, 'Course')
-      yield* play.expect(Locator.text('Chargement…')).toHaveAttribute('class', 'muted')
-      yield* play.expect(Locator.tag('main')).toHaveAttribute('class', 'hud')
-    }).pipe(over(hostOf(Effect.never)))
+  test.effect('waits for the race', () =>
+    onTheDay(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RacePage, { route })
+        assert.strictEqual(play.root.head().title, 'Course')
+        yield* play.expect(Locator.className('skeleton')).toHaveAttribute('aria-busy', 'true')
+        yield* play.expect(Locator.tag('main')).toHaveAttribute('class', 'race-page')
+      })
+    ).pipe(over(hostOf(Effect.never)))
   )
 
   test.effect('says so when the race does not load', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RacePage, { route })
-      yield* play.expect(HtmlLocator.role('alert')).toHaveText('La course ne se charge pas.')
-    }).pipe(over(hostOf(Effect.fail(new Refused({ status: 500, message: 'boom' })))))
+    onTheDay(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RacePage, { route })
+        yield* play.expect(HtmlLocator.role('alert')).toHaveText('La course ne se charge pas.')
+      })
+    ).pipe(over(hostOf(Effect.fail(new Refused({ status: 500, message: 'boom' })))))
   )
 
   test.effect('says so when there is no race of that slug', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RacePage, { route })
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Course introuvable' })).toExist()
-      yield* play
-        .expect(HtmlLocator.role('link', { name: 'Retour aux courses' }))
-        .toHaveAttribute('href', '/races')
-      assert.strictEqual(play.root.head().title, 'Course')
-    }).pipe(over(hostOf(Effect.succeed(null))))
+    onTheDay(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RacePage, { route })
+        yield* play.expect(HtmlLocator.role('heading', { name: 'Course introuvable' })).toExist()
+        yield* play
+          .expect(HtmlLocator.role('link', { name: 'Courses' }))
+          .toHaveAttributes({ href: '/races', class: 'back' })
+        yield* play
+          .expect(Locator.className('lead'))
+          .toHaveText('Pas de course à cette adresse. Elle a peut-être changé de nom ou d’année.')
+        assert.strictEqual(play.root.head().title, 'Course')
+      })
+    ).pipe(over(hostOf(Effect.succeed(null))))
   )
 
   test.effect('asks nothing for an address that cannot be a race', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RacePage, {
-        route: AppRoute.Race({ params: { slug: 'Pas Un Slug' } }),
+    onTheDay(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RacePage, {
+          route: AppRoute.Race({ params: { slug: 'Pas Un Slug' } }),
+        })
+        yield* play.expect(HtmlLocator.role('heading', { name: 'Course introuvable' })).toExist()
+        // Any call would be a defect: the test answers none
       })
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Course introuvable' })).toExist()
-      // Any call would be a defect: the test answers none
-    }).pipe(over(apiOf({}).pipe(Layer.provideMerge(TestHost.layer()))))
+    ).pipe(over(apiOf({}).pipe(Layer.provideMerge(TestHost.layer()))))
   )
 
-  test.effect('shows the race’s numbers', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RacePage, { route })
-      assert.strictEqual(play.root.head().title, 'Trail des Crêtes')
-      yield* play
-        .expect(HtmlLocator.role('link', { name: '← Courses' }))
-        .toHaveAttribute('href', '/races')
-      yield* play
-        .expect(Locator.className('hud-kicker'))
-        .toHaveText('Course · dimanche 21 mars 2027')
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Trail des Crêtes' })).toExist()
-      yield* play.expect(Locator.className('hud-fact')).toHaveCount(6)
-      yield* play
-        .expect(Locator.className('hud-facts'))
-        .toHaveText(
-          'Distance9,5 kmD+ / D−400 / 450 mkm-effort13,4Altitude950–1 400 mDépart08:00Prévision1:12:00'
-        )
-    }).pipe(over(found))
+  test.effect('leads with the climb that matters, the countdown and the figures', () =>
+    onTheDay(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RacePage, { route })
+        assert.strictEqual(play.root.head().title, 'Trail des Crêtes')
+        yield* play
+          .expect(HtmlLocator.role('link', { name: 'Courses' }))
+          .toHaveAttributes({ href: '/races', class: 'back' })
+        yield* play.expect(HtmlLocator.role('heading', { name: 'Trail des Crêtes' })).toExist()
+        yield* play
+          .expect(Locator.className('lead'))
+          .toHaveText('Le gros morceau est la montée vers Refuge, 400 m en 4,2 km.')
+        yield* play.expect(Locator.className('hero')).toHaveText('85jours')
+        yield* play
+          .expect(Locator.className('sub').pipe(Locator.inside(Locator.className('race-count'))))
+          .toHaveText('dimanche 21 mars 2027, départ 08:00')
+        yield* play
+          .expect(Locator.className('facts'))
+          .toHaveText('Prévision1 h 12Distance9,5 kmMontée400 m−450 m')
+        // Not the day yet: the course before the plan
+        yield* play.expect(Locator.className('with-pane')).toHaveAttribute('class', 'with-pane')
+      })
+    ).pipe(over(found))
   )
 
   test.effect('shows the plan segment by segment, with the predicted times', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RacePage, { route })
-      yield* play
-        .expect(Locator.text('Prévision d’après « Sortie longue » du dimanche 14 février'))
-        .toHaveText(
-          /: 21,1 km en 1:45:00 \(23,4 km à plat équivalents\), étendue à la distance de la course \(Riegel 1,06\)/u
-        )
-      yield* play
-        .expect(row(/^# Type km Dist\./u))
-        .toHaveText('#TypekmDist.D+ / D−Pentekm-effortCibleTempsPassageGelsEauNotes')
-      const climb = row(/^1 Montée/u)
-      yield* play.expect(climb).toHaveAttribute('class', 'seg-climb')
-      yield* play
-        .expect(climb)
-        .toHaveText(
-          '1Montée0–4,24,2+400 / −09,5 %8,28:00/km · FC 150–16032:0008:321267 mlun gel au sommet — marcher les raidillons'
-        )
-      yield* play
-        .expect(Locator.text('Montée').pipe(Locator.inside(climb)))
-        .toHaveAttribute('class', 'hud-kind climb')
-      // No plan for the descent, and no clock: its passage as a time from the start
-      const descent = row(/^2 Descente/u)
-      yield* play.expect(descent).toHaveAttribute('class', 'seg-descent')
-      yield* play
-        .expect(descent)
-        .toHaveText('2Descente4,2–9,55,3+0 / −450-8,7 %5,2–40:001:12:002333 ml–')
-      yield* play.expect(Locator.tag('td').pipe(Locator.inside(descent))).toHaveCount(13)
-      yield* play.expect(Locator.text('Partir prudemment.')).toHaveAttribute('class', 'note')
-      yield* play
-        .expect(Locator.className('hud-warnings'))
-        .toHaveText('Plan du segment 3 (km 9–12) : le parcours a changé, non appliqué.')
-    }).pipe(over(found))
+    onTheDay(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RacePage, { route })
+        yield* play
+          .expect(Locator.text('D’après « Sortie longue » du dimanche 14 février.'))
+          .toHaveAttribute('class', 'sub')
+        yield* play
+          .expect(Locator.tag('thead').pipe(Locator.inside(Locator.className('race-plan'))))
+          .toHaveText('SegmentReliefAllureTempsPassageRavitoNotes')
+        const climb = row(/^1 ?Montée/u)
+        yield* play.expect(climb).toHaveAttribute('class', 'seg-climb')
+        yield* play
+          .expect(climb)
+          .toHaveText(
+            '1Montéekm 0 → 4,2+400 m 9,5 %8,2 km-effort8:00/km cible FC 150–16032:0008:321 gel, 267 mlun gel au sommet, marcher les raidillons'
+          )
+        yield* play
+          .expect(Locator.text('Montée').pipe(Locator.inside(climb)))
+          .toHaveAttribute('class', 'hud-kind climb')
+        // No plan for the descent: its predicted pace, and no clock, its passage from the start
+        yield* play
+          .expect(row(/^2 ?Descente/u))
+          .toHaveText(
+            '2Descentekm 4,2 → 9,5−450 m -8,7 %5,2 km-effort7:33/km prévue40:001:12:002 gels, 333 ml'
+          )
+        yield* play
+          .expect(Locator.tag('td').pipe(Locator.inside(row(/^2 ?Descente/u))))
+          .toHaveCount(7)
+        yield* play.expect(Locator.className('tip')).toHaveText('Partir prudemment.')
+        yield* play
+          .expect(Locator.className('race-warnings'))
+          .toHaveText('Plan du segment 3 (km 9–12) : le parcours a changé, non appliqué.')
+      })
+    ).pipe(over(found))
   )
 
   test.effect('shows the aid stations, the cutoffs with their margin, and the fuelling', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RacePage, { route })
-      yield* play.expect(row(/^km Point Passage/u)).toHaveText('kmPointPassageBarrièreMarge')
-      yield* play.expect(row(/Refuge \(eau, coca\)/u)).toHaveText('4,2Refuge (eau, coca)08:32')
-      yield* play.expect(row(/^4,2 Barrière 08:32/u)).toHaveText('4,2Barrière08:3209:3058:00')
-      yield* play.expect(Locator.text('58:00')).toHaveAttribute('class', 'status good')
-      // Under half an hour of margin, and past the cutoff
-      yield* play.expect(row(/Barrière · Col/u)).toHaveText('8,4Barrière · Col09:0409:1511:00')
-      yield* play.expect(Locator.text('11:00')).toHaveAttribute('class', 'status bad')
-      yield* play
-        .expect(row(/Barrière · Arrivée/u))
-        .toHaveText('9Barrière · Arrivée09:0809:06−2:00')
-      yield* play.expect(Locator.text('−2:00')).toHaveAttribute('class', 'status bad')
-      yield* play
-        .expect(
-          Locator.text(
-            '60 g de glucides par heure, gels de 25 g : un toutes les 25 min · 500 ml d’eau par heure.'
+    onTheDay(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RacePage, { route })
+        yield* play.expect(passings('aid')).toHaveText('Refugekm 4,2, eau, coca08:32')
+        yield* play.expect(passings('cutoff')).toHaveCount(3)
+        yield* play
+          .expect(Locator.className('race-passings'))
+          .toHaveText(
+            'Ravitos et barrières' +
+              'Refugekm 4,2, eau, coca08:32' +
+              'Barrièrekm 4,2, fermée à 09:3008:3258 min de marge' +
+              'Barrière, Colkm 8,4, fermée à 09:1509:0411 min de marge' +
+              'Barrière, Arrivéekm 9, fermée à 09:0609:082 min de retard'
           )
-        )
-        .toExist()
-      yield* play.expect(Locator.className('hud-gels')).toHaveText('25:00 · km 3,350:00 · km 6,6')
-      yield* play.expect(Locator.tag('li').pipe(Locator.inside(Locator.tag('ol')))).toHaveCount(2)
-    }).pipe(over(found))
+        yield* play.expect(Locator.text('58 min de marge')).toHaveAttribute('class', 'status good')
+        // Under half an hour of margin, and past the cutoff: said, and coloured
+        yield* play.expect(Locator.text('11 min de marge')).toHaveAttribute('class', 'status bad')
+        yield* play.expect(Locator.text('2 min de retard')).toHaveAttribute('class', 'status bad')
+        yield* play
+          .expect(
+            Locator.text(
+              '60 g de glucides par heure, soit un gel de 25 g toutes les 25 min. Bois 500 ml d’eau par heure.'
+            )
+          )
+          .toExist()
+        yield* play
+          .expect(HtmlLocator.role('list', { name: 'Les gels' }))
+          .toHaveText('08:25km 3,308:50km 6,6')
+      })
+    ).pipe(over(found))
   )
 
   test.effect('keeps the plan readable without a run to predict from', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RacePage, { route })
-      yield* play
-        .expect(
-          Locator.text(
-            'Pas de sortie de 3 km ou plus sur l’année : pas de prévision, le plan reste lisible.'
+    onTheDay(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RacePage, { route })
+        yield* play
+          .expect(Locator.text('Pas de prévision sans sortie récente. Le plan reste lisible.'))
+          .toHaveAttribute('class', 'sub')
+        yield* play
+          .expect(Locator.className('lead'))
+          .toHaveText(
+            'Le gros morceau est la côte du km 0, 400 m en 4,2 km. Pas encore de prévision, il faut une sortie de 3 km ou plus dans l’année.'
           )
-        )
-        .toHaveAttribute('class', 'note')
-      yield* play.expect(Locator.className('hud-facts')).toHaveText(/Départ–Prévision–$/u)
-      yield* play.expect(row(/^1 Montée/u)).toHaveText('1Montée0–4,24,2+400 / −09,5 %8,2––––––')
-      yield* play.expect(Locator.text('Ravitos et barrières')).toBeAbsent()
-      yield* play.expect(Locator.text('Ravitaillement')).toBeAbsent()
-      yield* play.expect(Locator.className('hud-warnings')).toBeAbsent()
-      // No stations nor cutoffs to mark on the map
-      yield* play.expectMount(ShowRaceMap(scene({ marks: [] })))
-    }).pipe(
-      over(
-        hostOf(
-          Effect.succeed({
-            ...race,
-            view: {
-              ...view,
-              facts: { name: view.name, date: view.date, elevation: { source: 'gpx' } },
-              segments: Arr.map(view.segments, (segment) => ({ ...segment, plan: null })),
-              notes: null,
-              warnings: [],
-              prediction: null,
-            },
-          })
-        )
-      )
-    )
+        yield* play.expect(Locator.className('facts')).toHaveText(/^Prévision–/u)
+        yield* play
+          .expect(Locator.className('sub').pipe(Locator.inside(Locator.className('race-count'))))
+          .toHaveText('dimanche 21 mars 2027')
+        yield* play
+          .expect(row(/^1 ?Montée/u))
+          .toHaveText('1Montéekm 0 → 4,2+400 m 9,5 %8,2 km-effort––––')
+        yield* play.expect(Locator.className('race-passings')).toBeAbsent()
+        yield* play.expect(Locator.className('race-fuel')).toBeAbsent()
+        yield* play.expect(Locator.className('race-warnings')).toBeAbsent()
+        yield* play
+          .expect(Locator.tag('p').pipe(Locator.inside(Locator.className('race-method'))))
+          .toHaveCount(3)
+        // No stations nor cutoffs to mark on the map
+        yield* play.expectMount(ShowRaceMap(scene({ marks: [] })))
+      })
+    ).pipe(over(noPrediction))
+  )
+
+  test.effect('leads with the start, the plan before the course, the day before', () =>
+    on(EVE)(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RacePage, { route })
+        yield* play
+          .expect(Locator.className('lead'))
+          .toHaveText('C’est demain. Départ à 08:00. Pars à 8:00 le kilomètre, pas plus vite.')
+        yield* play.expect(Locator.className('hero')).toHaveText('08:00départ')
+        yield* play
+          .expect(Locator.className('sub').pipe(Locator.inside(Locator.className('race-count'))))
+          .toHaveText('Demain, dimanche 21 mars')
+        yield* play
+          .expect(Locator.className('with-pane'))
+          .toHaveAttribute('class', 'with-pane race-day')
+      })
+    ).pipe(over(found))
   )
 
   test.effect('gives the course to the 3D map, with its segment cuts and its marks', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RacePage, { route })
-      yield* play.expectMount(Locator.className('race-map-canvas'), ShowRaceMap(scene()))
-      yield* play
-        .expect(Locator.className('race-map').pipe(Locator.inside(Locator.className('hud-map'))))
-        .toExist()
-      yield* play
-        .expect(Locator.className('race-map-hint'))
-        .toHaveText(
-          'Clic droit + glisser (ou Ctrl + glisser) : pivoter et incliner · Maj + ← → sur la carte sélectionnéeDeux doigts : déplacer, zoomer, pivoter · trois doigts : incliner · la boussole remet le nord et à plat'
-        )
-      // On its own area already: no download to offer
-      yield* play.expect(download).toBeAbsent()
-      yield* play.expect(Locator.className('race-area')).toBeAbsent()
-    }).pipe(over(found))
+    onTheDay(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RacePage, { route })
+        yield* play.expectMount(Locator.className('race-map-canvas'), ShowRaceMap(scene()))
+        yield* play
+          .expect(Locator.className('race-map').pipe(Locator.inside(Locator.className('hud-map'))))
+          .toExist()
+        yield* play
+          .expect(Locator.className('race-map-hint'))
+          .toHaveText(
+            'Clic droit + glisser (ou Ctrl + glisser) : pivoter et incliner · Maj + ← → sur la carte sélectionnéeDeux doigts : déplacer, zoomer, pivoter · trois doigts : incliner · la boussole remet le nord et à plat'
+          )
+        // The climbs the profile numbers, named under it
+        yield* play
+          .expect(HtmlLocator.role('list', { name: 'Les montées' }))
+          .toHaveText('1Montée vers Refugekm 0 → 4,2, +400 m à 10 %')
+        yield* play.expect(Locator.className('profile-pin')).toHaveCount(1)
+        // On its own area already: no download to offer
+        yield* play.expect(download).toBeAbsent()
+        yield* play.expect(Locator.className('race-area')).toBeAbsent()
+      })
+    ).pipe(over(found))
   )
 
-  test.effect('shares one cursor between the map and the profile', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RacePage, { route })
-      yield* play.expect(readout).toHaveText('Survole le profil ou le tracé')
-      yield* play.expect(readout).toHaveAttribute('aria-live', 'polite')
-      yield* play.expect(profile).toHaveAttribute('viewBox', /^0 0 \d+ 160$/u)
-      yield* play.expect(Locator.className('crosshair')).toBeAbsent()
+  test.effect('shares one cursor between the map, the profile and the plan', () =>
+    onTheDay(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RacePage, { route })
+        yield* play.expect(readout).toHaveText('Survole le profil ou le tracé')
+        yield* play.expect(readout).toHaveAttribute('aria-live', 'polite')
+        yield* play.expect(profile).toHaveAttributes({ viewBox: '0 0 358 172', tabindex: '0' })
+        yield* play.expect(Locator.className('crosshair')).toBeAbsent()
 
-      // The map's pointer on the course: the readout and the profile's crosshair follow
-      yield* play.mounted(ShowRaceMap, MapReport.Hovered({ index: 6 }))
-      yield* play
-        .expect(readout)
-        .toHaveText('km 6,3 · 1 200 m · segment 2 (descente) · passage 48:00')
-      yield* play.expect(Locator.className('crosshair')).toExist()
-      yield* play.expect(Locator.className('tooltip')).toHaveText(/^km 8,4/u)
-      yield* play.expectMount(ShowRaceMap(scene({ hover: 6 })))
+        // The map's pointer on the course: the readout and the profile's crosshair follow
+        yield* play.mounted(ShowRaceMap, MapReport.Hovered({ index: 6 }))
+        yield* play
+          .expect(readout)
+          .toHaveText('km 6,3 · 1 200 m · segment 2 (descente) · passage 08:48')
+        yield* play.expect(Locator.className('crosshair')).toExist()
+        yield* play.expectMount(ShowRaceMap(scene({ hover: 6 })))
 
-      yield* play.mounted(ShowRaceMap, MapReport.Hovered({ index: 2 }))
-      yield* play
-        .expect(readout)
-        .toHaveText('km 2,1 · 1 200 m · segment 1 (montée) · passage 16:00')
+        yield* play.mounted(ShowRaceMap, MapReport.Hovered({ index: 2 }))
+        yield* play
+          .expect(readout)
+          .toHaveText('km 2,1 · 1 200 m · segment 1 (montée) · passage 08:16')
 
-      // The profile read with the keys: the map's cursor goes to its point of the course
-      yield* play.focus(profile)
-      yield* play.press('Home')
-      yield* play.expect(readout).toHaveText('km 0 · 1 000 m · segment 1 (montée) · passage 0:00')
-      yield* play.expectMount(ShowRaceMap(scene({ hover: 0 })))
-      yield* play.press('ArrowRight')
-      yield* play.expectMount(ShowRaceMap(scene({ hover: 4 })))
-      // The profile's last point is the finish, not a fourth point further
-      yield* play.press('End')
-      yield* play.expectMount(ShowRaceMap(scene({ hover: 9 })))
-      yield* play
-        .expect(readout)
-        .toHaveText('km 9,45 · 950 m · segment 2 (descente) · passage 1:12:00')
+        // The profile read with the keys, 100 m a step: the map's cursor follows
+        yield* play.focus(profile)
+        yield* play.press('Home')
+        yield* play
+          .expect(readout)
+          .toHaveText('km 0 · 1 000 m · segment 1 (montée) · passage 08:00')
+        yield* play.expectMount(ShowRaceMap(scene({ hover: 0 })))
+        yield* play.press('ArrowRight')
+        yield* play.expectMount(ShowRaceMap(scene({ hover: 4 })))
+        // The last step is the finish
+        yield* play.press('End')
+        yield* play.expectMount(ShowRaceMap(scene({ hover: 9 })))
+        yield* play
+          .expect(readout)
+          .toHaveText('km 9,45 · 950 m · segment 2 (descente) · passage 09:12')
 
-      yield* play.blur(profile)
-      yield* play.expect(readout).toHaveText('Survole le profil ou le tracé')
-      yield* play.expectMount(ShowRaceMap(scene()))
-    }).pipe(over(found))
+        yield* play.blur(profile)
+        yield* play.expect(readout).toHaveText('Survole le profil ou le tracé')
+        yield* play.expectMount(ShowRaceMap(scene()))
+      })
+    ).pipe(over(found))
   )
 
-  test.effect('downloads the course’s area, then stands the map on it', () => {
-    const server: { race: Race; area: AreaProgress | null; races: number; builds: number } = {
-      race: { ...race, dem: AWS, ortho: null },
-      area: null,
-      races: 0,
-      builds: 0,
-    }
-    const progress = (phase: AreaProgress['phase'], done: number, total: number) => ({
-      area: 'trail-des-cretes-2027',
-      phase,
-      done,
-      total,
-      error: null,
-    })
-    return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RacePage, { route })
-      yield* play.expectMount(ShowRaceMap(scene({ dem: AWS, ortho: null, ground: 'relief' })))
-      yield* play.expect(download).toHaveAttributes({ type: 'button', class: 'secondary' })
-      yield* play
-        .expect(Locator.className('note').pipe(Locator.inside(Locator.className('race-area'))))
-        .toHaveText(
-          'Le relief vient pour l’instant des tuiles d’AWS, à 30 m. IGN donne le relief au mètre et les photos aériennes autour du parcours : téléchargés une fois sur ce serveur.'
-        )
-      assert.strictEqual(server.races, 1)
+  test.effect(
+    'downloads the course’s area, quietly under the course, then stands the map on it',
+    () => {
+      const server: { race: Race; area: AreaProgress | null; races: number; builds: number } = {
+        race: { ...race, dem: AWS, ortho: null },
+        area: null,
+        races: 0,
+        builds: 0,
+      }
+      const progress = (phase: AreaProgress['phase'], done: number, total: number) => ({
+        area: 'trail-des-cretes-2027',
+        phase,
+        done,
+        total,
+        error: null,
+      })
+      return onTheDay(
+        Effect.gen(function* () {
+          const play = yield* HtmlPlay.make(RacePage, { route })
+          yield* play.expectMount(ShowRaceMap(scene({ dem: AWS, ortho: null, ground: 'relief' })))
+          yield* play
+            .expect(download)
+            .toHaveAttributes({ type: 'button', class: 'secondary small' })
+          yield* play
+            .expect(Locator.className('note').pipe(Locator.inside(Locator.className('race-area'))))
+            .toHaveText(
+              'Le relief vient des tuiles d’AWS, à 30 m. IGN donne le relief au mètre et les photos aériennes, téléchargés une fois sur ce serveur.'
+            )
+          assert.strictEqual(server.races, 1)
 
-      yield* play.click(download)
-      assert.strictEqual(server.builds, 1)
-      yield* play.expect(download).toBeDisabled()
-      yield* play
-        .expect(
-          Locator.attr('aria-live', 'polite').pipe(Locator.inside(Locator.className('race-area')))
-        )
-        .toHaveText('En attente d’un autre téléchargement…')
+          yield* play.click(download)
+          assert.strictEqual(server.builds, 1)
+          yield* play.expect(download).toBeDisabled()
+          yield* play
+            .expect(
+              Locator.attr('aria-live', 'polite').pipe(
+                Locator.inside(Locator.className('race-area'))
+              )
+            )
+            .toHaveText('En attente d’un autre téléchargement…')
 
-      server.area = progress('photos', 30, 120)
-      yield* TestClock.adjust('2 seconds')
-      yield* play
-        .expect(
-          Locator.attr('aria-live', 'polite').pipe(Locator.inside(Locator.className('race-area')))
-        )
-        .toHaveText('Photos IGN · 30 / 120 tuiles')
+          server.area = progress('photos', 30, 120)
+          yield* TestClock.adjust('2 seconds')
+          yield* play
+            .expect(
+              Locator.attr('aria-live', 'polite').pipe(
+                Locator.inside(Locator.className('race-area'))
+              )
+            )
+            .toHaveText('Photos IGN · 30 / 120 tuiles')
 
-      // Done: the race is read again, with its own area's tiles and photos
-      server.area = progress('done', 120, 120)
-      server.race = race
-      yield* TestClock.adjust('2 seconds')
-      yield* play.expect(download).toBeAbsent()
-      yield* play.expect(Locator.className('race-area')).toBeAbsent()
-      yield* play.expectMount(ShowRaceMap(scene()))
-      assert.isAtLeast(server.races, 2)
-    }).pipe(
-      over(
-        apiOf({
-          Race: () => {
-            server.races += 1
-            return Effect.succeed(server.race)
-          },
-          Area: (payload) => {
-            assert.deepStrictEqual(payload, { target: { race: slug } })
-            return Effect.succeed(server.area)
-          },
-          BuildArea: () => {
-            server.builds += 1
-            server.area = progress('queued', 0, 0)
-            return Effect.succeed(server.area)
-          },
-        }).pipe(Layer.provideMerge(TestHost.layer()))
+          // Done: the race is read again, with its own area's tiles and photos
+          server.area = progress('done', 120, 120)
+          server.race = race
+          yield* TestClock.adjust('2 seconds')
+          yield* play.expect(download).toBeAbsent()
+          yield* play.expect(Locator.className('race-area')).toBeAbsent()
+          yield* play.expectMount(ShowRaceMap(scene()))
+          assert.isAtLeast(server.races, 2)
+        })
+      ).pipe(
+        over(
+          apiOf({
+            Race: () => {
+              server.races += 1
+              return Effect.succeed(server.race)
+            },
+            Area: (payload) => {
+              assert.deepStrictEqual(payload, { target: { race: slug } })
+              return Effect.succeed(server.area)
+            },
+            BuildArea: () => {
+              server.builds += 1
+              server.area = progress('queued', 0, 0)
+              return Effect.succeed(server.area)
+            },
+          }).pipe(Layer.provideMerge(TestHost.layer()))
+        )
       )
-    )
-  })
+    }
+  )
 
   test.effect('renders on the server while its area downloads, without waiting for the end', () =>
-    Effect.gen(function* () {
-      const result = yield* ssr(RacePage, { route })
-      assert.include(result.html, 'Relief IGN · 8 / 32 tuiles')
-      assert.include(result.html, 'class="race-area-bar"')
-      assert.include(result.html, 'class="race-map-canvas"')
-    }).pipe(
+    onTheDay(
+      Effect.gen(function* () {
+        const result = yield* ssr(RacePage, { route })
+        assert.include(result.html, 'Relief IGN · 8 / 32 tuiles')
+        assert.include(result.html, 'class="race-area-bar"')
+        assert.include(result.html, 'class="race-map-canvas"')
+      })
+    ).pipe(
       over(
         apiOf({
           Race: () => Effect.succeed({ ...race, dem: AWS, ortho: null }),
@@ -546,13 +613,16 @@ describe('RacePage', () => {
     )
   )
 
-  test.effect('renders on the server, the map’s place and the plan included', () =>
-    Effect.gen(function* () {
-      const result = yield* ssr(RacePage, { route })
-      assert.include(result.html, 'Trail des Crêtes')
-      assert.include(result.html, 'class="race-map-canvas"')
-      assert.include(result.html, 'Plan par segment')
-      assert.include(result.html, 'Ravitos et barrières')
-    }).pipe(over(found))
+  test.effect('renders on the server, the map’s place, the profile and the plan included', () =>
+    onTheDay(
+      Effect.gen(function* () {
+        const result = yield* ssr(RacePage, { route })
+        assert.include(result.html, 'Trail des Crêtes')
+        assert.include(result.html, 'class="race-map-canvas"')
+        assert.include(result.html, 'class="race-profile-drawing"')
+        assert.include(result.html, 'Le plan')
+        assert.include(result.html, 'Ravitos et barrières')
+      })
+    ).pipe(over(found))
   )
 })
