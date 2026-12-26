@@ -227,9 +227,6 @@
 }
 .say-ghosts {
   display: grid;
-  gap: 8px;
-}
-.say-ghosts {
   gap: 12px;
 }
 .say-ghosts > i {
@@ -346,8 +343,6 @@
 }
 .draft .error {
   grid-area: error;
-  color: var(--critical);
-  font-size: 14px;
 }
 .say-dropped {
   color: var(--muted);

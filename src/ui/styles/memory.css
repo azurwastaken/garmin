@@ -95,7 +95,7 @@
   margin-left: -8px;
 }
 .things .line-main {
-  padding: 11px 0 8px;
+  padding: 12px 0 8px;
   font-size: 17px;
   line-height: 1.35;
 }
@@ -207,7 +207,7 @@
 }
 .memory-search input {
   width: 100%;
-  padding-left: 44px;
+  padding-left: 48px;
 }
 .memory-done > summary {
   min-height: 48px;

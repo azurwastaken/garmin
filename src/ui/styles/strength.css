@@ -83,7 +83,7 @@ p.renfo-warn {
 }
 .renfo-soft .icon {
   flex: none;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 .renfo-next .place {
   margin-top: 12px;
@@ -976,7 +976,7 @@ a.player-switch {
   width: 100%;
   min-width: 0;
   height: 48px;
-  padding-left: 44px;
+  padding-left: 48px;
   font-size: 16px;
 }
 /* The exercises: the search and where they are done in one band, then the tiles, two a row on a

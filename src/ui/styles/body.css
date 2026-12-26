@@ -148,7 +148,7 @@
 .body-level {
   display: flex;
   align-items: baseline;
-  gap: 1px;
+  gap: 2px;
   white-space: nowrap;
 }
 .body-level b {

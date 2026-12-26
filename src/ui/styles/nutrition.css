@@ -257,7 +257,7 @@
   margin: 0;
   padding-left: 1.4em;
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 .levers li::marker {
   color: var(--muted);
