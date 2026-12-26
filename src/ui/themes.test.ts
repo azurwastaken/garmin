@@ -852,7 +852,6 @@ layer(Project.layer)((test) => {
     const WRITTEN = new Set([
       '.body-tip',
       '.periods a.on',
-      '.race-marker',
       '.demo video',
       '.demo-angles button',
       '.player-plan .still',
@@ -1183,9 +1182,7 @@ layer(Project.layer)((test) => {
         })
     )
 
-    // shortcut: race.css lost the rule the old sheets had; asked in the redesign's requests. Make
-    // this a plain test again once it is back.
-    test.effect.fails('keeps MapLibre’s cooperative-gesture overlay (99999) inside the map', () =>
+    test.effect('keeps MapLibre’s cooperative-gesture overlay (99999) inside the map', () =>
       Effect.gen(function* () {
         const { rules } = yield* sheet
         expect(
@@ -1267,10 +1264,6 @@ layer(Project.layer)((test) => {
           '.chart .endlabel',
           '.place-link',
           '.hud-fact .label',
-          '.race-map-hint',
-          '.hud-legend',
-          '.race-marker',
-          '.hud-kind',
           '.renfo-legend',
           '.player-block',
           '.studio-btn',

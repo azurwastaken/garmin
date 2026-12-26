@@ -281,7 +281,7 @@
 }
 .race-profile .tick {
   fill: var(--muted);
-  font: 400 12px var(--figure);
+  font: 400 13px var(--figure);
 }
 .race-profile .profile-area {
   fill: var(--place);
