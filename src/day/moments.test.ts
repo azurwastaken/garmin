@@ -1,4 +1,4 @@
-import { Array as Arr, Schema } from 'effect'
+import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { InstantSchema, instantOf } from '../caffeine/intake.ts'
@@ -8,10 +8,9 @@ import { dayMinute, momentsOf, nowOf } from './moments.ts'
 import type { Candidate, MomentsInput } from './moments.ts'
 import { DAY, activity, at } from './testing.ts'
 
-const id = Schema.decodeSync(InstantSchema)
-const GOAL = id('2026-12-01T08:00:00.000Z')
-const WALK = id('2026-12-01T08:00:00.001Z')
-const SLEEP = id('2026-12-01T08:00:00.002Z')
+const GOAL = InstantSchema.make('2026-12-01T08:00:00.000Z')
+const WALK = InstantSchema.make('2026-12-01T08:00:00.001Z')
+const SLEEP = InstantSchema.make('2026-12-01T08:00:00.002Z')
 
 const c = (id: string, kind: Candidate['kind'], extra: Partial<Candidate> = {}): Candidate => ({
   id,
