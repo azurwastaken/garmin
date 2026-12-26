@@ -55,7 +55,7 @@ describe('StackedColumns', () => {
       yield* play.expect(Locator.tag('rect')).toHaveCount(3 + 1)
       yield* play.expect(Locator.className('legend')).toHaveText('FacileSoutenu')
       yield* play.expect(rows).toHaveCount(3)
-      yield* play.expect(Locator.tag('thead')).toHaveText('Facile (km)Soutenu (km)')
+      yield* play.expect(Locator.tag('thead')).toHaveText('QuandFacile (km)Soutenu (km)')
       yield* play
         .expect(Locator.text('Semaine du 26 oct.').pipe(Locator.inside(Locator.tag('tbody'))))
         .toExist()

@@ -335,7 +335,7 @@ export const StackedColumns = Html.component({
           h.table(
             h.thead(
               h.tr(
-                h.th,
+                h.th(h.span.class('sr-only').children('Quand')),
                 Arr.map(series, (s) =>
                   h.th.key(s.key).class('num').children(`${s.label} (${unit})`)
                 )

@@ -32,7 +32,7 @@ export const Bare = <M, Children extends View.Children<M>>(
   h.div
     .class('bare')
     .children(
-      h.p.class('bare-brand').children('Health'),
+      h.header.class('bare-brand').children('Health'),
       h.main
         .class('bare-body')
         .children(
