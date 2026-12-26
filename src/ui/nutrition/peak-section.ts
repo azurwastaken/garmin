@@ -1,7 +1,7 @@
 import { Array as Arr, Option, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import { fmt, fullDate } from '../../format.ts'
+import { fmt, fullDate, unbroken } from '../../format.ts'
 import type { Lever, LeverKey } from '../../nutrition/levers.ts'
 import type { NutritionView } from '../../nutrition/nutrition.ts'
 import {
@@ -91,15 +91,17 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
         h.div.class('value').children('–'),
         h.p
           .class('note')
-          .children(`Aucune pesée du ${fullDate(peak.from)} au ${fullDate(peak.to)}.`)
+          .children(unbroken(`Aucune pesée du ${fullDate(peak.from)} au ${fullDate(peak.to)}.`))
       )
   }
   const pace = { loss: view.plan.loss_kg_per_week, phase: view.phase, phases: view.plan.phases }
   const target = h.p
     .class('note')
     .children(
-      h.b(`Cible proche du plan : ${kg(view.plan.target_kg, 1)}`),
-      ` (moyenne actuelle ${kg(peak.weight_kg)}). ${Arr.join(goalLines(peak.target, pace), ' ')}`
+      h.b(unbroken(`Cible proche du plan : ${kg(view.plan.target_kg, 1)}`)),
+      unbroken(
+        ` (moyenne actuelle ${kg(peak.weight_kg)}). ${Arr.join(goalLines(peak.target, pace), ' ')}`
+      )
     )
   if (peak.kind === 'too-few') {
     return h.div
@@ -110,7 +112,9 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
         h.p
           .class('note')
           .children(
-            `Il faut au moins ${MIN_LEAN_WEIGH_INS} pesées avec la masse grasse sur ${LEAN_WINDOW_DAYS} jours : ${peak.weigh_ins.with_fat} du ${fullDate(peak.from)} au ${fullDate(peak.to)}.`
+            unbroken(
+              `Il faut au moins ${MIN_LEAN_WEIGH_INS} pesées avec la masse grasse sur ${LEAN_WINDOW_DAYS} jours : ${peak.weigh_ins.with_fat} du ${fullDate(peak.from)} au ${fullDate(peak.to)}.`
+            )
           ),
         target
       )
@@ -124,19 +128,25 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
       h.p
         .class('note')
         .children(
-          `Ta masse maigre, ${kg(peak.lean_kg)} (${kg(peak.weight_kg)} à ${fmt(peak.body_fat_pct, 1)} % de graisse, ${peak.weigh_ins.with_fat} pesées du ${fullDate(peak.from)} au ${fullDate(peak.to)}), gardée, à ${RUNNER_BODY_FAT_PCT.min}–${RUNNER_BODY_FAT_PCT.max} % de graisse : la fourchette d’un coureur d’endurance.`
+          unbroken(
+            `Ta masse maigre, ${kg(peak.lean_kg)} (${kg(peak.weight_kg)} à ${fmt(peak.body_fat_pct, 1)} % de graisse, ${peak.weigh_ins.with_fat} pesées du ${fullDate(peak.from)} au ${fullDate(peak.to)}), gardée, à ${RUNNER_BODY_FAT_PCT.min}–${RUNNER_BODY_FAT_PCT.max} % de graisse : la fourchette d’un coureur d’endurance.`
+          )
         ),
       h.p
         .class('note')
         .children(
-          `La balance mesure la graisse par impédance, à ±${BIA_ERROR_POINTS} points près : avec cette erreur, la fourchette va de ${kg(peak.bia_kg.min)} à ${kg(peak.bia_kg.max)}. Une fourchette, pas un chiffre.`
+          unbroken(
+            `La balance mesure la graisse par impédance, à ±${BIA_ERROR_POINTS} points près : avec cette erreur, la fourchette va de ${kg(peak.bia_kg.min)} à ${kg(peak.bia_kg.max)}. Une fourchette, pas un chiffre.`
+          )
         ),
-      h.p.class('note').children(Arr.join(goalLines(goal, pace), ' ')),
+      h.p.class('note').children(unbroken(Arr.join(goalLines(goal, pace), ' '))),
       target,
       h.p
         .class('note muted')
         .children(
-          `Plancher : ${kg(goal.kg.min)} (${RUNNER_BODY_FAT_PCT.min} % de graisse), ne vise pas en dessous. Manger trop peu pour ton entraînement (faible disponibilité énergétique, RED-S) coûte de la fatigue, des blessures et de la performance.`
+          unbroken(
+            `Plancher : ${kg(goal.kg.min)} (${RUNNER_BODY_FAT_PCT.min} % de graisse), ne vise pas en dessous. Manger trop peu pour ton entraînement (faible disponibilité énergétique, RED-S) coûte de la fatigue, des blessures et de la performance.`
+          )
         )
     )
 }
@@ -176,7 +186,8 @@ const leverFacts = (lever: Lever) => {
   return pipe(
     [value, effect],
     Arr.filter((part) => part !== null),
-    Arr.join(' · ')
+    Arr.join(' · '),
+    unbroken
   )
 }
 
@@ -203,7 +214,7 @@ export const LeversCard = <M>(h: Html.H<M>, levers: ReadonlyArray<Lever>) =>
                   .children(LEVER_STATUS[lever.status].word)
               ),
             facts !== '' && h.p.class('note muted').children(facts),
-            h.p.class('note').children(lever.text)
+            h.p.class('note').children(unbroken(lever.text))
           )
       })
     )

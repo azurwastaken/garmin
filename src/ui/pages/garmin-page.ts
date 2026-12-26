@@ -27,9 +27,10 @@ import { GetConnections } from '../queries/get-connections.ts'
 import { GarminTag } from '../queries/tags.ts'
 import { AppRoute } from '../routes.ts'
 import { Api, failureOf } from '../rpc.ts'
-import { AccountRow, dayOf, since, timeOf } from '../strava/account-row.ts'
+import { AccountRow, since, when } from '../strava/account-row.ts'
 import type { AccountState } from '../strava/account-row.ts'
 import { StravaCard, stravaState } from '../strava/strava-card.ts'
+import { Confirm } from '../strength/device.ts'
 import { YazioCard, yazioState } from '../yazio/yazio-card.ts'
 
 // The accounts the app reads and writes: Garmin first (log it in with its email, its password, then
@@ -46,17 +47,6 @@ const CONNECTED: Record<ConnectResult, { readonly good: boolean; readonly text: 
     text: 'La connexion à Withings a échoué (voir les logs du serveur). Réessaie.',
   },
   off: { good: false, text: 'Withings n’est pas configuré sur le serveur.' },
-}
-
-// One that is no date reads "Invalid Date" for each, as a Date's own writing does
-const when = (iso: string | null) => {
-  if (iso === null) {
-    return '–'
-  }
-  return Option.match(DateTime.make(iso), {
-    onNone: () => 'Invalid Date, Invalid Date',
-    onSome: (at) => `${dayOf(at)}, ${timeOf(at)}`,
-  })
 }
 
 // The login form: Garmin's email and password, then the MFA code when the account asks for one.
@@ -279,12 +269,6 @@ const QUESTIONS: Record<typeof Account.Type, string> = {
   garmin: 'Oublier la session Garmin ? Il faudra se reconnecter (avec le code reçu).',
   withings: 'Oublier la session Withings ?',
 }
-
-// The browser's own yes or no
-const Confirm = Command.make('Confirm', { args: { question: Schema.String } }, ({ question }) =>
-  // oxlint-disable-next-line eslint/no-alert -- the browser's own dialog is the question asked
-  Effect.sync(() => globalThis.confirm(question))
-)
 
 const GarminPageMessage = UiSchema.TaggedEnum({
   ClickedSyncNow: {},

@@ -26,6 +26,3 @@ export class DeleteBlood extends UiRpc.CommandService<DeleteBlood>()('blood/Dele
   tag: 'DeleteBlood',
   invalidates: () => [BloodTag],
 }) {}
-
-// A write holds its component until the test is read again; no longer than this
-export const REFETCH_BUDGET = '10 seconds'

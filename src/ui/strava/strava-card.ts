@@ -1,4 +1,4 @@
-import { Array as Arr, DateTime, Effect, Option, Schema, String as Str } from 'effect'
+import { Array as Arr, DateTime, Option, Schema, String as Str } from 'effect'
 import { Command, Component, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -9,8 +9,9 @@ import type { ConnectResult } from '../../strava/sync.ts'
 import type { Sent } from '../../strava/upload.ts'
 import { GarminTag } from '../queries/tags.ts'
 import { Api, failureOf } from '../rpc.ts'
+import { Confirm } from '../strength/device.ts'
 
-import { AccountRow, dayOf, PARIS, since, timeOf } from './account-row.ts'
+import { AccountRow, PARIS, since, when } from './account-row.ts'
 import type { AccountState } from './account-row.ts'
 
 // The Strava account the app sends the watch's activities to, as a row of the accounts page: is it
@@ -44,7 +45,6 @@ const longDayOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'long' })
 const written = (iso: string, format: (at: DateTime.DateTime) => string) =>
   Option.match(DateTime.make(iso), { onNone: () => iso, onSome: format })
 const longDay = (iso: string) => written(iso, longDayOf)
-const when = (iso: string) => written(iso, (at) => `${dayOf(at)}, ${timeOf(at)}`)
 
 const StravaCardMessage = UiSchema.TaggedEnum({
   ClickedRow: { open: Schema.Boolean },
@@ -60,12 +60,6 @@ class StravaLogout extends UiRpc.CommandService<StravaLogout>()('strava/StravaLo
   tag: 'StravaLogout',
   invalidates: () => [GarminTag],
 }) {}
-
-// The browser's own yes or no
-const Confirm = Command.make('Confirm', { args: { question: Schema.String } }, ({ question }) =>
-  // oxlint-disable-next-line eslint/no-alert -- the browser's own dialog is the question asked
-  Effect.sync(() => globalThis.confirm(question))
-)
 
 const Status = <M>(h: Html.H<M>, view: StravaView) => {
   if (view.connected_at === null) {

@@ -92,7 +92,7 @@ const Hero = <M>(h: Html.H<M>, view: NutritionView) => {
                     .class('weight-figure-words')
                     .children(
                       h.span('moyenne sur 7 jours, '),
-                      h.span(toTarget(mean, view.plan.target_kg))
+                      h.span(unbroken(toTarget(mean, view.plan.target_kg)))
                     ),
                   h.span.class('status', status.tone).children(status.label)
                 ),
@@ -112,7 +112,7 @@ const Hero = <M>(h: Html.H<M>, view: NutritionView) => {
                 ),
             ],
         // A loss too fast is the one the coach warns of: said beside the drawing
-        status.tone === 'bad' && h.p.class('tip').children(status.advice)
+        status.tone === 'bad' && h.p.class('tip').children(unbroken(status.advice))
       )
   )
 }
@@ -180,16 +180,22 @@ const Method = <M>(h: Html.H<M>, view: NutritionView) => {
   return h.details.children(
     h.summary('Comment c’est calculé'),
     h.p(
-      `La ligne est la moyenne de tes pesées sur 7 jours, qui lisse l’eau et le sel d’un jour. Sa pente, du ${fullDate(trend.from)} au ${fullDate(trend.to)}, donne ton rythme, sur ${trend.weigh_ins} pesée${trend.weigh_ins > 1 ? 's' : ''}. Il en faut au moins ${MIN_SLOPE_WEIGH_INS}, sur ${MIN_SLOPE_SPAN_DAYS} jours.`
+      unbroken(
+        `La ligne est la moyenne de tes pesées sur 7 jours, qui lisse l’eau et le sel d’un jour. Sa pente, du ${fullDate(trend.from)} au ${fullDate(trend.to)}, donne ton rythme, sur ${trend.weigh_ins} pesée${trend.weigh_ins > 1 ? 's' : ''}. Il en faut au moins ${MIN_SLOPE_WEIGH_INS}, sur ${MIN_SLOPE_SPAN_DAYS} jours.`
+      )
     ),
     h.p(
-      `En déficit, la bande part de ta moyenne au début de la phase et descend de ${fmt(loss.min, 2)} à ${fmt(loss.max, 2)} kg par semaine, le rythme convenu.`
+      unbroken(
+        `En déficit, la bande part de ta moyenne au début de la phase et descend de ${fmt(loss.min, 2)} à ${fmt(loss.max, 2)} kg par semaine, le rythme convenu.`
+      )
     ),
-    h.p(statusText(view.status, plan).advice),
+    h.p(unbroken(statusText(view.status, plan).advice)),
     h.p(
       latest === null
         ? 'Aucune pesée.'
-        : `Dernière pesée, ${kg(latest.weight_kg)} le ${dayLabel(latest.day)}${latest.body_fat_pct === null ? '' : `, ${fmt(latest.body_fat_pct, 1)} % de graisse`}${latest.muscle_mass_kg === null ? '' : `, ${kg(latest.muscle_mass_kg)} de muscle`}.`
+        : unbroken(
+            `Dernière pesée, ${kg(latest.weight_kg)} le ${dayLabel(latest.day)}${latest.body_fat_pct === null ? '' : `, ${fmt(latest.body_fat_pct, 1)} % de graisse`}${latest.muscle_mass_kg === null ? '' : `, ${kg(latest.muscle_mass_kg)} de muscle`}.`
+          )
     ),
     h.p(
       'La cible du jour vient de ta séance, faite ou prévue. Les idées de repas comptent kcal et protéines d’après la table CIQUAL de l’ANSES.'

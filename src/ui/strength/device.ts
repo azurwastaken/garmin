@@ -1,4 +1,5 @@
 import { Context, Effect, Queue, Schema, Stream } from 'effect'
+import { Command } from 'effect/ui'
 
 // What the strength pages ask of the browser besides its DOM: what it keeps from a visit to the
 // next (a run under way, the sound switch, the angle chosen for an exercise), its beeps and
@@ -109,3 +110,10 @@ const browser = (): DeviceService => {
 export const Device = Context.Reference<DeviceService>('health/ui/strength/Device', {
   defaultValue: browser,
 })
+
+// The device's yes or no, as a page's command
+export const Confirm = Command.make(
+  'Confirm',
+  { args: { question: Schema.String } },
+  ({ question }) => Effect.flatMap(Device, (device) => device.confirm(question))
+)

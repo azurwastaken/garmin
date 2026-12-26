@@ -19,6 +19,3 @@ export class DeleteFood extends UiRpc.CommandService<DeleteFood>()('food/DeleteF
   tag: 'DeleteFood',
   invalidates: () => [FoodTag],
 }) {}
-
-// A write holds its component until the day is read again; no longer than this
-export const REFETCH_BUDGET = '10 seconds'

@@ -7,9 +7,9 @@ import { InstantSchema } from '../../caffeine/intake.ts'
 import { goalTyped } from '../../goals/goal.ts'
 import type { GoalView } from '../../goals/plans.ts'
 import { Icon } from '../kit/icons.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
-import { CreateGoal, EditGoal, REFETCH_BUDGET } from './commands.ts'
+import { CreateGoal, EditGoal } from './commands.ts'
 
 // A goal's own fields as typed: the new goal's conversation, and the change of an open one's words and
 // date (its measure never changes)

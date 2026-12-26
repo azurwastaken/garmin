@@ -1,4 +1,4 @@
-import { DateTime, Effect, Layer, Option, Redacted, Schema, String as Str, pipe } from 'effect'
+import { DateTime, Layer, Option, Redacted, Schema, String as Str, pipe } from 'effect'
 import { Command, Component, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -6,9 +6,10 @@ import { Json, WebRpcs } from '../../api/rpcs.ts'
 import { plural } from '../../format.ts'
 import type { YazioLoginResult, YazioStatus } from '../../yazio/sync.ts'
 import { GarminTag } from '../queries/tags.ts'
-import { Api } from '../rpc.ts'
-import { AccountRow, dayOf, since, timeOf } from '../strava/account-row.ts'
+import { Api, REFETCH_BUDGET } from '../rpc.ts'
+import { AccountRow, dayOf, since, when } from '../strava/account-row.ts'
 import type { AccountState } from '../strava/account-row.ts'
+import { Confirm } from '../strength/device.ts'
 
 // The Yazio account, as a row of the accounts page: is it connected, log it in (email, password),
 // its last sync, log it out. Every call goes through the API; the queries carrying the Garmin tag then read
@@ -34,7 +35,6 @@ const written = (iso: string | null, write: (at: DateTime.DateTime) => string) =
     Option.flatMap((text) => DateTime.make(text)),
     Option.match({ onNone: () => '–', onSome: write })
   )
-const when = (iso: string | null) => written(iso, (at) => `${dayOf(at)}, ${timeOf(at)}`)
 
 const LoginResult = Schema.Literals(['connected', 'refused', 'failed'])
 const Secret = Schema.Redacted(Schema.String)
@@ -67,16 +67,6 @@ class YazioLogout extends UiRpc.CommandService<YazioLogout>()('yazio/YazioLogout
   tag: 'YazioLogout',
   invalidates: () => [GarminTag],
 }) {}
-
-// The browser's own yes or no
-const Confirm = Command.make('Confirm', { args: { question: Schema.String } }, ({ question }) =>
-  // oxlint-disable-next-line eslint/no-alert -- the browser's own dialog is the question asked
-  Effect.sync(() => globalThis.confirm(question))
-)
-
-// A call holds the card until the page's data is read again, so the account's state is the new one
-// when its answer shows; no longer than this
-const REFETCH_BUDGET = '10 seconds'
 
 const Status = <M>(h: Html.H<M>, { logged_in, refused, connected_at }: YazioStatus) => {
   if (!logged_in) {

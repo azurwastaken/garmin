@@ -6,9 +6,9 @@ import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import { actionTyped, METRICS, planTyped, typedAction, TypedActionJson } from '../../goals/goal.ts'
 import type { Action, Metric, TypedAction } from '../../goals/goal.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
-import { AdaptAction, REFETCH_BUDGET, StartMethod } from './commands.ts'
+import { AdaptAction, StartMethod } from './commands.ts'
 import { ErrorLine } from './goal-form.ts'
 import { METRIC_WORDS } from './words.ts'
 

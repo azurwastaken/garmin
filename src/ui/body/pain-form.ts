@@ -18,7 +18,7 @@ import { JournalNoteJson, NoteBodyJson } from '../../journal/note.ts'
 import { Icon } from '../kit/icons.ts'
 import { GetBodyHistory } from '../queries/get-body-history.ts'
 import { JournalTag } from '../queries/tags.ts'
-import { Api, failureOf } from '../rpc.ts'
+import { Api, failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { BodyPointJson } from './body-scene.ts'
 import { RevealPanel } from './reveal-panel.ts'
@@ -58,10 +58,6 @@ class LogPain extends UiRpc.CommandService<LogPain>()('body/LogPain', {
   tag: 'LogNote',
   invalidates: () => [JournalTag],
 }) {}
-
-// A save holds the form until the history is read again, so the new pain's pin is there when its
-// note opens; no longer than this
-const REFETCH_BUDGET = '10 seconds'
 
 const isDay = Schema.is(JournalNoteJson.fields.day)
 const isText = Schema.is(JournalNoteJson.fields.text)

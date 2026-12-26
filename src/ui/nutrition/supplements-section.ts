@@ -3,7 +3,7 @@ import { Command, Component, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
-import { fmt, nearDay, plural, shortDate, withYear } from '../../format.ts'
+import { fmt, nearDay, plural, shortDate, unbroken, withYear } from '../../format.ts'
 import type { Moment, NutrientTotal, SupplementDay } from '../../nutrition/supplements.ts'
 import { Device } from '../strength/device.ts'
 
@@ -194,7 +194,10 @@ export const SupplementsToday = Html.component({
           )
       ),
       Arr.map(rhythms, ({ key, name, line }) =>
-        h.p.key(`rhythm ${key}`).class('note').children(h.b(name), `, ${line}.`)
+        h.p
+          .key(`rhythm ${key}`)
+          .class('note')
+          .children(h.b(name), unbroken(`, ${line}.`))
       ),
       Arr.flatMap(day.totals.nutrients, (total) =>
         total.status === 'over' ? [OverLine(h, total)] : []
@@ -231,7 +234,9 @@ export const NutrientsFold = <M>(h: Html.H<M>, day: SupplementDay) => {
         .class('sub')
         .children(
           from > day.today
-            ? `À partir du ${withYear(shortDate, from, day.today)}, quand tous les compléments auront commencé.`
+            ? unbroken(
+                `À partir du ${withYear(shortDate, from, day.today)}, quand tous les compléments auront commencé.`
+              )
             : 'Les compléments en cours.'
         ),
       h.div
@@ -258,7 +263,7 @@ export const NutrientsFold = <M>(h: Html.H<M>, day: SupplementDay) => {
         h.p
           .key(`caution ${total.nutrient}`)
           .class('note')
-          .children(h.b(nutrientName(total.nutrient)), `. ${total.caution}`)
+          .children(h.b(nutrientName(total.nutrient)), unbroken(`. ${total.caution}`))
       ),
       h.p
         .class('note muted')

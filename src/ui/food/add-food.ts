@@ -3,7 +3,7 @@ import { Command, Component, Mount, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
-import { InstantSchema } from '../../caffeine/intake.ts'
+import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
 import {
   eaten,
   helpingTyped,
@@ -14,7 +14,7 @@ import {
   TypedHelpingJson,
 } from '../../food/food.ts'
 import type { Helping, TypedHelping } from '../../food/food.ts'
-import { fmt } from '../../format.ts'
+import { fmt, unbroken } from '../../format.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import type { MealKind } from '../../meals/meal.ts'
 import type { Eaten } from '../../nutrition/eaten.ts'
@@ -22,10 +22,10 @@ import { AskNote } from '../assistant/ask-note.ts'
 import { shrunk } from '../assistant/photo.ts'
 import { RevealPanel } from '../body/reveal-panel.ts'
 import { Icon } from '../kit/icons.ts'
-import { Api, failureOf } from '../rpc.ts'
+import { Api, failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { amountOf, DayFoods, INTO } from './day-foods.ts'
-import { DeleteFood, LogFood, REFETCH_BUDGET } from './writes.ts'
+import { DeleteFood, LogFood } from './writes.ts'
 
 // Adding to the food diary (/repas): a photo or a sentence that Claude reads, a recent food, or a
 // food typed by hand, into a list checked before « Ajouter ». The list's lines are kept as typed;
@@ -123,8 +123,6 @@ const SHORT_MEALS: Record<MealKind, string> = {
 
 const NOTHING_READ = 'Rien à manger trouvé là-dessus.'
 
-const isInstant = Schema.is(InstantSchema)
-
 // The food « Annuler » deletes: the one just added
 const undoOf = (foods: ReadonlyArray<{ readonly id: string }>) => {
   const id = foods[0]?.id
@@ -138,7 +136,7 @@ const kcalOf = (helping: Helping) => eaten(helping).nutrients.kcal
 const recentSaid = (helping: Helping) => {
   const amount = helping.quantity === null ? null : amountOf(helping.quantity)
   const kcal = `${fmt(kcalOf(helping))} kcal`
-  return amount === null ? kcal : `${amount} · ${kcal}`
+  return unbroken(amount === null ? kcal : `${amount} · ${kcal}`)
 }
 
 // The draft's total, from the lines that read: 640 kcal, 38 g de protéines
@@ -148,12 +146,12 @@ const totalOf = (helpings: ReadonlyArray<Helping>) => {
   const proteins = Arr.map(added, (food) => food.nutrients.protein_g)
   const protein = Num.sumAll(Arr.map(proteins, (g) => g ?? 0))
   const atLeast = Arr.some(proteins, (g) => g === null) ? 'au moins ' : ''
-  return `${fmt(kcal)} kcal, ${atLeast}${fmt(protein)} g de protéines`
+  return unbroken(`${fmt(kcal)} kcal, ${atLeast}${fmt(protein)} g de protéines`)
 }
 
 // The figures' basis, as a field's label says it
 const basisOf = (of: TypedHelping['of']) => {
-  return of === null ? 'en tout' : `pour ${fmt(of.per, 1)} ${of.unit}`
+  return of === null ? 'en tout' : unbroken(`pour ${fmt(of.per, 1)} ${of.unit}`)
 }
 
 const lineNote = (line: Line, helping: Helping | null) => {
@@ -462,8 +460,8 @@ const AddFoodNoDeps = Html.component({
   }),
   model: AddFoodModel,
   message: AddFoodMessage,
-  // Back never brings a question or a write in flight with it
-  restore: (model) => UiStruct.evolve(model, { pending: false, reading: false }),
+  // Back never brings a question or a write in flight with it, nor a tap that moves the page
+  restore: (model) => UiStruct.evolve(model, { pending: false, reading: false, asks: 0 }),
 }).make({
   init: () => ({
     text: '',

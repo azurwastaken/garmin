@@ -1,7 +1,7 @@
 import { Array as Arr, String as Str, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import { fmt } from '../../format.ts'
+import { fmt, unbroken } from '../../format.ts'
 import { FOODS } from '../../nutrition/ideas.ts'
 import type { DayIdeas, Slot } from '../../nutrition/ideas.ts'
 import { SNACK_WINDOW_H } from '../../nutrition/levers.ts'
@@ -26,7 +26,7 @@ export const IdeasSection = <M>(
     type,
   }: { readonly ideas: DayIdeas; readonly target: DayTarget; readonly type: DayType }
 ) => {
-  const aim = `${fmt(target.kcal)} kcal et ${fmt(target.protein_g)} g de protéines`
+  const aim = unbroken(`${fmt(target.kcal)} kcal et ${fmt(target.protein_g)} g de protéines`)
   const carbs = target.run_carbs_g_per_h
   return h.section.class('card weight-ideas').children(
     h.h2('Idées pour aujourd’hui'),
@@ -57,8 +57,8 @@ export const IdeasSection = <M>(
                 h.span
                   .class('num')
                   .children(
-                    `${fmt(meal.kcal)} kcal`,
-                    h.small(`${fmt(meal.protein_g)} g de protéines`)
+                    unbroken(`${fmt(meal.kcal)} kcal`),
+                    h.small(unbroken(`${fmt(meal.protein_g)} g de protéines`))
                   )
               )
             )
@@ -66,16 +66,22 @@ export const IdeasSection = <M>(
           h.p
             .class('note')
             .children(
-              h.b(`En tout ${fmt(ideas.kcal)} kcal et ${fmt(ideas.protein_g)} g de protéines`),
-              `, pour ${aim}.${
-                ideas.scale === 1
-                  ? ''
-                  : ` Les portions sont celles des recettes ×\u00A0${fmt(ideas.scale, 2)}.`
-              }${
-                carbs === null
-                  ? ''
-                  : ` Sans les glucides de la sortie, ${fmt(carbs.min)} à ${fmt(carbs.max)} g par heure.`
-              }`
+              h.b(
+                unbroken(
+                  `En tout ${fmt(ideas.kcal)} kcal et ${fmt(ideas.protein_g)} g de protéines`
+                )
+              ),
+              unbroken(
+                `, pour ${aim}.${
+                  ideas.scale === 1
+                    ? ''
+                    : ` Les portions sont celles des recettes ×\u00A0${fmt(ideas.scale, 2)}.`
+                }${
+                  carbs === null
+                    ? ''
+                    : ` Sans les glucides de la sortie, ${fmt(carbs.min)} à ${fmt(carbs.max)} g par heure.`
+                }`
+              )
             ),
         ]
   )

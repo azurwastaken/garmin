@@ -3,16 +3,16 @@ import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
-import { InstantSchema } from '../../caffeine/intake.ts'
-import { fmt } from '../../format.ts'
+import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
+import { fmt, unbroken } from '../../format.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import type { Eaten, FoodEntry } from '../../nutrition/eaten.ts'
 import type { DayTarget } from '../../nutrition/plan.ts'
 import { Icon } from '../kit/icons.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { macrosOf, ringOf } from './words.ts'
-import { DeleteFood, REFETCH_BUDGET } from './writes.ts'
+import { DeleteFood } from './writes.ts'
 
 // A day of the food diary (/repas): what is left of its target as a ring, its macros as bars, and
 // its four meals, each with its foods and the way to add to it. The app's own foods are deleted
@@ -70,8 +70,6 @@ export const DayHero = <M>(h: Html.H<M>, eaten: Eaten, target: DayTarget, isToda
   )
 }
 
-const isOurs = Schema.is(InstantSchema)
-
 const Meal = Schema.Literals(MEAL_KINDS)
 
 const DayFoodsMessage = UiSchema.TaggedEnum({
@@ -90,8 +88,9 @@ const FoodLine = (h: Html.H<typeof DayFoodsMessage.Type>, entry: FoodEntry, pend
   return h.li.key(id).children(
     h.div.class('line-main').children(entry.name, amount !== null && h.small(amount)),
     h.div.class('line-side').children(
-      h.span(`${fmt(entry.kcal)} kcal`),
-      isOurs(id) &&
+      h.span(unbroken(`${fmt(entry.kcal)} kcal`)),
+      // The app's own foods are keyed by an instant; Yazio's are its own to change
+      isInstant(id) &&
         h.button
           .attrs({ type: 'button', 'aria-label': `Supprimer : ${entry.name}` })
           .class('icon-button')
@@ -158,7 +157,9 @@ const DayFoodsNoDeps = Html.component({
                 h.span
                   .class('muted')
                   .children(
-                    meal === undefined ? '–' : `${atLeast(meal, 'kcal')}${fmt(meal.kcal)} kcal`
+                    meal === undefined
+                      ? '–'
+                      : unbroken(`${atLeast(meal, 'kcal')}${fmt(meal.kcal)} kcal`)
                   )
               ),
             meal !== undefined &&

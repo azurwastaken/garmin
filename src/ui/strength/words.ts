@@ -103,13 +103,13 @@ const changeOf = (exercise: RunExercise, loads: ReadonlyArray<number>) => {
 }
 
 interface LoadChanges {
-  // A set was done with a load: without one, there is no load to compare
+  // A set was done with a load where one was planned: without one, there is no load to compare
   readonly loaded: boolean
   readonly heavier: ReadonlyArray<string>
   readonly lighter: ReadonlyArray<string>
 }
 
-// Whether a load was lifted, and the exercises done heavier and those done lighter than planned, by name
+// Whether a planned load was lifted, and the exercises done heavier and lighter than planned, by name
 export const loadChanges = (
   sets: ReadonlyArray<LoggedSet>,
   exercises: Readonly<Record<string, RunExercise>>
@@ -125,7 +125,10 @@ export const loadChanges = (
   const named = (wanted: 'heavier' | 'lighter') =>
     Arr.flatMap(changes, ({ name, change }) => (change === wanted ? [name] : []))
   return {
-    loaded: Arr.some(sets, (set) => set.weight_kg !== null),
+    loaded: Arr.some(
+      sets,
+      (set) => set.weight_kg !== null && (exercises[set.exercise]?.advice.kg ?? null) !== null
+    ),
     heavier: named('heavier'),
     lighter: named('lighter'),
   }

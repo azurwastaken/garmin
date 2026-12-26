@@ -4,9 +4,9 @@ import { Html } from 'effect/ui/html'
 
 import { parisWall } from '../../days.ts'
 import { BOX_LENGTH, BOX_TOO_LONG, ThingJson } from '../../memory/thing.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
-import { ForgetThings, REFETCH_BUDGET, Remember } from './commands.ts'
+import { ForgetThings, Remember } from './commands.ts'
 import { dueWords, keptWords } from './words.ts'
 
 // The box where everything goes, on /memoire and on the home page: write, press once, done. What

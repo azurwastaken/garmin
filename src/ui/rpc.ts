@@ -17,6 +17,9 @@ export class Api extends Context.Service<
   )
 }
 
+// How long a write's success waits for the queries it changed to be read again
+export const REFETCH_BUDGET = '10 seconds'
+
 // What a failed call says on a page: the server's own words when it refused, else a fixed line (a
 // cut network's message is English)
 export const failureOf = (error: { readonly _tag: string; readonly message: string }) =>

@@ -7,14 +7,14 @@ import type { GoalsView } from '../../api/views.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import { unbroken } from '../../format.ts'
 import type { GoalView } from '../../goals/plans.ts'
-import { REFETCH_BUDGET, SetGoalState } from '../goals/commands.ts'
+import { SetGoalState } from '../goals/commands.ts'
 import { GoalCard } from '../goals/goal-card.ts'
 import { NewGoal } from '../goals/goal-form.ts'
 import { closedWords, goalsLead, monthWords, shortWords, triedWords } from '../goals/words.ts'
 import { Icon } from '../kit/icons.ts'
 import { lastRead } from '../last-read.ts'
 import { GetGoals } from '../queries/get-goals.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 // The life goals, list and detail: from 1024px the open goals listed beside the one shown, on a
 // phone every goal's story one under the other. Then a new goal, as a conversation, and the closed
