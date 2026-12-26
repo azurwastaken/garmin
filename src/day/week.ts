@@ -1,0 +1,97 @@
+import { Array as Arr, Number as Num } from 'effect'
+
+import { addDays, mondayOf } from '../days.ts'
+import { sport } from '../format.ts'
+import type { SessionKind } from '../morning/decision.ts'
+import { round } from '../numbers.ts'
+import { stillPlanned } from '../nutrition/day-type.ts'
+import type { DoneSession, PlannedSession } from '../nutrition/day-type.ts'
+import { AppRoute } from '../ui/routes.ts'
+
+import type { WeekSession, WeekView } from './day.ts'
+
+// The week of the home page, Monday to Sunday, without I/O: each day's sessions done, still
+// planned, or missed (a day gone by whose planned session no activity of its sport replaced, as
+// the morning matches them: day-type.ts's stillPlanned).
+
+// An activity of the week, at its start (Paris)
+export interface WeekActivity extends DoneSession {
+  readonly id: number
+  readonly day: string
+  readonly clock: string
+  readonly name: string | null
+  // Pauses included
+  readonly elapsed_minutes: number
+}
+
+// A workout of the week's Garmin calendar, typed as the morning types it
+export interface WeekPlanned extends PlannedSession {
+  readonly day: string
+  readonly kind: SessionKind
+}
+
+export interface WeekInput {
+  readonly today: string
+  // Monday to today, by start
+  readonly activities: ReadonlyArray<WeekActivity>
+  // Monday to Sunday, by day
+  readonly planned: ReadonlyArray<WeekPlanned>
+  // Garmin's training load of the last 7 days and of the 7 before
+  readonly load: { readonly last7: number; readonly before7: number }
+}
+
+const doneOf = (activity: WeekActivity): WeekSession => ({
+  name: activity.name ?? sport(activity.sport),
+  kind: null,
+  sport: activity.sport,
+  minutes: round(activity.minutes),
+  km: round(activity.km, 1),
+  state: 'done',
+  href: AppRoute.Activity.href({ params: { id: String(activity.id) } }),
+})
+
+const plannedOf =
+  (missed: boolean) =>
+  (planned: WeekPlanned): WeekSession => ({
+    name: planned.name,
+    kind: planned.kind,
+    sport: planned.sport,
+    minutes: round(planned.minutes),
+    km: round(planned.km, 1),
+    state: missed ? 'missed' : 'planned',
+    href: null,
+  })
+
+const minutesOf = (sessions: ReadonlyArray<WeekSession>, state: WeekSession['state']) =>
+  Math.round(
+    Num.sumAll(
+      Arr.map(
+        Arr.filter(sessions, (session) => session.state === state),
+        (session) => session.minutes ?? 0
+      )
+    )
+  )
+
+export const weekOf = (input: WeekInput): WeekView => {
+  const monday = mondayOf(input.today)
+  const days = Arr.map(Arr.range(0, 6), (offset) => {
+    const day = addDays(monday, offset)
+    const done = Arr.filter(input.activities, (activity) => activity.day === day)
+    const pending = stillPlanned(
+      done,
+      Arr.filter(input.planned, (planned) => planned.day === day)
+    )
+    return {
+      day,
+      today: day === input.today,
+      sessions: [...Arr.map(done, doneOf), ...Arr.map(pending, plannedOf(day < input.today))],
+    }
+  })
+  const sessions = Arr.flatMap(days, (day) => day.sessions)
+  return {
+    days,
+    load: input.load,
+    done_min: minutesOf(sessions, 'done'),
+    planned_min: minutesOf(sessions, 'planned'),
+  }
+}

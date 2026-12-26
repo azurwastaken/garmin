@@ -16,6 +16,7 @@ import { activityTrack } from './activity-track.ts'
 import type { ActivityTrackPoint } from './activity-track.ts'
 import { Anatomy, readableCatalog } from './anatomy/anatomy.ts'
 import { INSIGHT_MIN_DAYS } from './api/periods.ts'
+import type { WeekActivity, WeekPlanned } from './day/week.ts'
 import {
   addDays,
   daysBetween,
@@ -31,7 +32,7 @@ import type { BodyNote } from './journal/history.ts'
 import { NoteBodyJson } from './journal/note.ts'
 import type { MealRow } from './meals/meal.ts'
 import { PAIN_DAYS } from './morning/decision.ts'
-import { AHEAD_DAYS, morningOf } from './morning/morning.ts'
+import { AHEAD_DAYS, morningOf, plannedKind } from './morning/morning.ts'
 import type { Morning, PlannedRow } from './morning/morning.ts'
 import { Statuses } from './morning/statuses.ts'
 import { mean, present, round } from './numbers.ts'
@@ -147,6 +148,19 @@ export interface MorningOptions {
   // Today's strength session (the programme's), while that part of the app is on: off, a strength
   // workout of the calendar is a session like any other. On by default
   readonly strength?: boolean
+}
+
+// What the home page's day reads beside the dashboard: the latest night's start and end (ISO
+// instants, the start null when unknown), the activities from Monday to today and the calendar from
+// Monday to Sunday (day/week.ts)
+export interface DayFacts {
+  readonly sleep: {
+    readonly day: string
+    readonly start: string | null
+    readonly end: string
+  } | null
+  readonly activities: ReadonlyArray<WeekActivity>
+  readonly planned: ReadonlyArray<WeekPlanned>
 }
 
 export interface Dashboard {
@@ -499,6 +513,8 @@ export class Stats extends Context.Service<
     readonly activity: (id: number) => Effect.Effect<ActivityView | null, SqlError.SqlError>
     readonly sleep: (span: SleepSpan) => Effect.Effect<SleepView, SqlError.SqlError>
     readonly sleepInsights: (span: SleepSpan) => Effect.Effect<SleepInsights, SqlError.SqlError>
+    // The home page's day and week: this morning's wake, the week's activities and calendar
+    readonly week: (today: string) => Effect.Effect<DayFacts, SqlError.SqlError>
   }
 >()('health/Stats') {
   static readonly layer = Layer.effect(
@@ -989,7 +1005,39 @@ export class Stats extends Context.Service<
         } satisfies ActivitiesView
       })
 
-      return Stats.of({ dashboard, morning, runs, activities, activity, sleep, sleepInsights })
+      const week = Effect.fn('Stats.week')(function* (today: string) {
+        const monday = mondayOf(today)
+        const [night] = yield* sql<DayFacts['sleep'] & {}>`
+          SELECT day, sleep_start AS start, sleep_end AS end FROM daily
+          WHERE sleep_end IS NOT NULL AND day <= ${today} ORDER BY day DESC LIMIT 1`
+        const activities = yield* sql<WeekActivity>`
+          SELECT id, day, substr(start_local, 12, 5) AS clock, name, sport, ${TIME} / 60.0 AS minutes,
+            coalesce(elapsed_s, ${TIME}) / 60.0 AS elapsed_minutes, distance_m / 1000.0 AS km,
+            (coalesce(hr_z4_s, 0) + coalesce(hr_z5_s, 0)) / 60.0 AS z45_minutes
+          FROM activities WHERE day BETWEEN ${monday} AND ${today} ORDER BY start_time`
+        const planned = yield* sql<Omit<WeekPlanned, 'kind'>>`
+          SELECT day, name, description, sport, steps, estimated_duration_s / 60.0 AS minutes,
+            estimated_distance_m / 1000.0 AS km
+          FROM planned_workouts WHERE day BETWEEN ${monday} AND ${addDays(monday, 6)}
+          ORDER BY day, id`
+        const z4FloorBpm = yield* z4Floor.pipe(withDatabase)
+        return {
+          sleep: night ?? null,
+          activities,
+          planned: Arr.map(planned, (row) => ({ ...row, kind: plannedKind(row, z4FloorBpm) })),
+        } satisfies DayFacts
+      })
+
+      return Stats.of({
+        dashboard,
+        morning,
+        runs,
+        activities,
+        activity,
+        sleep,
+        sleepInsights,
+        week,
+      })
     })
   )
 }

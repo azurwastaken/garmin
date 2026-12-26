@@ -4,9 +4,10 @@ import { Anatomy, readableCatalog } from '../anatomy/anatomy.ts'
 import { Assistant } from '../assistant/assistant.ts'
 import { Blood } from '../blood/blood.ts'
 import { Caffeine } from '../caffeine/caffeine.ts'
-import { partOf } from '../day/day.ts'
-import type { DayGarmin, DayView } from '../day/day.ts'
+import type { DayGarmin } from '../day/day.ts'
+import { dayViewOf } from '../day/view.ts'
 import { parisToday, parisWall } from '../days.ts'
+import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { mealAt } from '../food/food.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
@@ -124,32 +125,58 @@ const dayGarminOf = (garmin: Effect.Success<typeof garminView>): DayGarmin => {
   }
 }
 
-// The new home page: the whole day in one call (see day/day.ts)
+// The new home page: the whole day in one call (see day/view.ts). The sleep analysis runs once;
+// a part of the app that is off is not read
 export const day = Effect.gen(function* () {
   const at = yield* Clock.currentTimeMillis
-  const wall = parisWall(at)
-  const { dashboard: board, garmin } = yield* dashboard
-  const { morning } = board
-  const view: DayView = {
+  const today = parisWall(at).day
+  const { features } = yield* Settings.use((settings) => settings.get)
+  const on = (feature: Feature) => Arr.contains(features, feature)
+  const when = <A, E, R>(feature: Feature, read: Effect.Effect<A, E, R>) =>
+    on(feature) ? read : Effect.succeed(null)
+  const stats = yield* Stats
+  const { plan } = yield* stats.sleepInsights(INSIGHT_MIN_DAYS)
+  const board = yield* stats.dashboard({ sleepPlan: plan, strength: on('strength') })
+  const withings = yield* withingsStatus
+  return dayViewOf({
     at,
-    today: wall.day,
-    clock: wall.clock,
-    part: partOf(wall.clock),
-    light: morning.verdict.kind === 'judged' ? morning.verdict.light : null,
-    brief: { hello: 'Bonjour.', lines: [[`${morning.decision.text}.`]], action: null },
-    moments: [],
-    anytime: [],
-    night:
-      board.night === null ? null : { ...board.night, hrv_normal: null, resting_hr_normal: null },
-    energy: null,
-    week: { days: [], load: { last7: 0, before7: 0 }, done_min: 0, planned_min: 0 },
-    race: null,
-    goals: [],
-    status: morning.status,
-    garmin: dayGarminOf(garmin),
+    today_on: on('today'),
+    morning: board.morning,
+    sleep_plan: plan,
+    night: board.night,
+    facts: yield* stats.week(today),
+    load: { last7: board.last7.training_load, before7: board.previous7.training_load },
     notes: board.day.notes,
-  }
-  return view
+    garmin: dayGarminOf(yield* garminView),
+    scale: withings.user_id !== null,
+    weighed: board.day.weighed,
+    food: yield* when(
+      'nutrition',
+      Effect.map(
+        Nutrition.use((service) => service.view(90)),
+        ({ target, eaten }) => ({
+          target,
+          eaten,
+        })
+      )
+    ),
+    caffeine: yield* when(
+      'caffeine',
+      Caffeine.use((caffeine) => caffeine.todayFrom(plan))
+    ),
+    things: yield* when(
+      'memory',
+      Memory.use((memory) => memory.list)
+    ),
+    goals: yield* when(
+      'goals',
+      Goals.use((goals) => goals.views)
+    ),
+    races: yield* when(
+      'races',
+      Races.use((races) => races.list)
+    ),
+  })
 })
 
 // « C'est fini » on « Ce matin »: the period ends today (Paris)

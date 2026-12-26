@@ -36,6 +36,9 @@ export type MomentKind =
 
 export type MomentState = 'done' | 'late' | 'now' | 'ahead' | 'missed'
 
+// Whose colour a moment takes on the home page
+export type MomentPlace = 'day' | 'sport' | 'meals' | 'health' | 'ahead'
+
 // What a tap on a moment's box writes: ChangeThing (done), or TickAction (today)
 export type Tick =
   | { readonly of: 'thing'; readonly id: string }
@@ -48,6 +51,9 @@ export interface Moment {
   // HH:MM, Paris; null for the day's moments without an hour
   readonly clock: string | null
   readonly state: MomentState
+  // How long it lasts: an activity's elapsed time, a planned session's duration; null for the rest
+  readonly minutes: number | null
+  readonly place: MomentPlace
   readonly title: string
   readonly detail: string | null
   readonly href: string | null
@@ -82,6 +88,9 @@ export interface WeekView {
 // Last night as the dashboard gives it, with its measures' normals (the 28 nights before) when
 // known
 export interface DayNight extends Night {
+  // When sleep started and ended, HH:MM in Paris; null when unknown
+  readonly from: string | null
+  readonly to: string | null
   readonly hrv_normal: number | null
   readonly resting_hr_normal: number | null
 }
