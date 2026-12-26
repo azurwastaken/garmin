@@ -294,7 +294,7 @@ describe('BodyPage', () => {
         yield* play
           .expect(lead)
           .toHaveText(
-            'Ton vaste latéral droit (quadriceps) est à 6 sur 10 depuis ta note d’avant-hier. Une autre zone est notée, plus légère.'
+            'Ton quadriceps droit est à 6 sur 10 depuis ta note d’avant-hier. Une autre zone est notée, plus légère.'
           )
         yield* play.expect(rows).toHaveCount(2)
         yield* play
@@ -302,7 +302,8 @@ describe('BodyPage', () => {
           .toHaveText(/^6\/10Quadriceps droitvaste latéralModérée · une note/u)
         yield* play.expect(row(0)).toHaveText(/Pas de course$/u)
         yield* play.expect(row(1)).toHaveText(/^3\/10Tendon rotulien droit/u)
-        yield* play.expect(row(1)).toHaveText(/Ta note a 8 jours$/u)
+        yield* play.expect(row(1)).toHaveText(/Légère · une note, mer\. 2 déc\.$/u)
+        yield* play.expect(Locator.text('Ta note a 8 jours')).toExist()
 
         yield* play.click(row(0))
         yield* play.expect(row(0)).toHaveAttribute('aria-expanded', 'true')
@@ -354,7 +355,7 @@ describe('BodyPage', () => {
           .toHaveText(
             `Ton tendon rotulien droit était à 3 sur 10 ${dayWords('2026-12-02', TODAY)}. Où en est-il ?`
           )
-        yield* play.expect(row(0)).toHaveText(/Ta note a 8 jours$/u)
+        yield* play.expect(Locator.text('Ta note a 8 jours')).toExist()
         yield* play.expect(Locator.text('Course en facile')).toBeAbsent()
         yield* play.click(row(0))
         yield* play.expect(area).toHaveText(/Ta note a 8 jours\. Redis-moi où elle en est/u)

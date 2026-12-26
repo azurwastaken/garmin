@@ -176,19 +176,21 @@ export const PainRows = <M>(
                     anatomical !== null && h.small.class('body-row-anatomy').children(anatomical),
                     h.span.class('body-row-trend').children(rowTrend(trend))
                   ),
-                // An old note's advice waits for a fresh one
-                age === null
-                  ? h.span
-                      .class('tag body-row-physio')
-                      .children(Icon(h, 'bandage', 16), physioShort(trend, regionOf(trend)))
-                  : h.span.class('tag body-row-age').children(ageWords(age))
+                age === null &&
+                  h.span
+                    .class('tag body-row-physio')
+                    .children(Icon(h, 'bandage', 16), physioShort(trend, regionOf(trend)))
               ),
+            // An old note's advice waits for a fresh one: its age, and the way to tell it again
             age !== null &&
-              h.button
-                .attrs({ type: 'button', 'aria-label': `Redis-moi : ${title}` })
-                .class('secondary small body-row-retell')
-                .on('click', actions.retell(trend))
-                .children('Redis-moi')
+              h.div.class('body-row-foot').children(
+                h.span.class('tag').children(ageWords(age)),
+                h.button
+                  .attrs({ type: 'button', 'aria-label': `Redis-moi : ${title}` })
+                  .class('secondary small')
+                  .on('click', actions.retell(trend))
+                  .children('Redis-moi')
+              )
           )
       })
     )

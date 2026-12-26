@@ -460,7 +460,7 @@ export const BodyPageNoDeps = BodyPageDef.make({
                 bodyLead(
                   Arr.map(history.structures, (trend) => ({
                     ...trend,
-                    french: trend.names?.french ?? null,
+                    label: trend.names?.label ?? null,
                   })),
                   days,
                   history.to

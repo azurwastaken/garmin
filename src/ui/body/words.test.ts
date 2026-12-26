@@ -1,6 +1,7 @@
 import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
+import { structureLabel } from '../../anatomy/catalog.ts'
 import { dayWords } from '../../format.ts'
 
 import {
@@ -28,7 +29,8 @@ const trend = (
 ) => {
   const all = series(...pains)
   const last = all.at(-1) ?? { day: TODAY, pain: 0 }
-  return { french, side, latest_pain: last.pain, last_day: last.day, series: all }
+  const label = french === null ? null : structureLabel(french, side)
+  return { label, side, latest_pain: last.pain, last_day: last.day, series: all }
 }
 
 describe('a pain in words', () => {
@@ -76,7 +78,7 @@ describe('the page’s sentence', () => {
         30,
         TODAY
       )
-    ).toBe('Ton vaste latéral droit (quadriceps) va mieux, 3 sur 10 contre 5 samedi 19 décembre.')
+    ).toBe('Ton quadriceps droit va mieux, 3 sur 10 contre 5 samedi 19 décembre.')
     expect(bodyLead([trend('rotule', 'left', ['2026-12-25', 2], [TODAY, 6])], 30, TODAY)).toBe(
       'Ta rotule gauche fait plus mal, 6 sur 10 contre 2 hier.'
     )

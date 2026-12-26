@@ -1,6 +1,6 @@
 import { Array as Arr, Option, String as Str } from 'effect'
 
-import { areaOf } from '../../anatomy/area.ts'
+import { plainArea } from '../../anatomy/area.ts'
 import { addDays, daysBetween } from '../../days.ts'
 import { dayWords, numberWord, ofWords } from '../../format.ts'
 import { painTrend } from '../../journal/history.ts'
@@ -64,7 +64,8 @@ const othersSaid = (others: ReadonlyArray<Trend>, worst: number) => {
     : ` ${Str.capitalize(count)} autres zones sont notées${rest}.`
 }
 
-type LeadTrend = Trend & Pick<StructureTrend, 'side'> & { readonly french: string | null }
+// `label` as structureLabel writes it, null for an area the catalog does not name
+type LeadTrend = Trend & { readonly label: string | null }
 
 // The days since an area's last note when it is older than the days the home counts (PAIN_DAYS):
 // its advice then waits for a fresh note. Null for a note within them.
@@ -95,10 +96,12 @@ export const bodyLead = (
   if (worst.latest_pain === 0) {
     return 'Plus rien ne te fait mal à ta dernière note.'
   }
-  const area =
-    worst.french === null
-      ? { said: 'une zone hors du modèle', plural: false, pronoun: 'elle' }
-      : areaOf(worst.french, worst.side)
+  // Said as the home says it (plainArea): « ton mollet droit »
+  const area = (worst.label === null ? null : plainArea(worst.label)) ?? {
+    said: 'une zone hors du modèle',
+    plural: false,
+    pronoun: 'elle',
+  }
   const subject = Str.capitalize(area.said)
   const rest = othersSaid(others, worst.latest_pain)
   if (noteAge(worst, today) !== null) {

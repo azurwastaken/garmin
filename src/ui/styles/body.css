@@ -151,20 +151,28 @@
   color: var(--muted);
   font-size: 13px;
 }
-/* An old note: its age where the advice was, « Redis-moi » on the row's last line */
+/* An old note: the row and its foot on one surface, its age and « Redis-moi » under its words */
 .body-row-old {
-  position: relative;
+  border-radius: var(--round-3);
+  background: var(--surface);
 }
-.body-row-age {
-  grid-area: physio;
+.body-row-old .body-row {
+  padding-bottom: 8px;
+  background: transparent;
+}
+.body-row-old .body-row.on {
+  border-radius: var(--round-3) var(--round-3) 0 0;
+}
+.body-row-foot {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 0 12px 12px 16px;
+}
+.body-row-foot > .tag {
+  grid-column: 2;
   justify-self: start;
-  margin-top: 8px;
-}
-.body-row-retell {
-  position: absolute;
-  right: 12px;
-  bottom: 8px;
-  min-height: 44px;
 }
 /* A level: its figure in its colour */
 .body-level {
