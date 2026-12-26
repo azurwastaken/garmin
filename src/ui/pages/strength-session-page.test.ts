@@ -42,9 +42,11 @@ describe('StrengthSessionPage', () => {
       assert.strictEqual(play.root.head().title, 'Séance de renfo')
       yield* play.expect(Locator.tag('main')).toHaveAttribute('class', 'seance-page')
       yield* play
-        .expect(HtmlLocator.role('link', { name: '← Renfo' }))
+        .expect(HtmlLocator.role('link', { name: 'Renfo' }))
         .toHaveAttribute('href', '/renfo')
-      yield* play.expect(Locator.className('muted')).toHaveText('Chargement…')
+      yield* play
+        .expect(Locator.inside(Locator.className('skeleton'), Locator.text('Chargement…')))
+        .toExist()
     }).pipe(over(hostOf({ StrengthRun: () => Effect.never })))
   )
 
@@ -52,7 +54,7 @@ describe('StrengthSessionPage', () => {
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(StrengthSessionPage, { route })
       yield* play.expect(HtmlLocator.role('alert')).toHaveText('La séance ne se charge pas.')
-      yield* play.expect(button('▶ Commencer')).toBeAbsent()
+      yield* play.expect(button('Commencer')).toBeAbsent()
     }).pipe(
       over(
         hostOf({
@@ -70,9 +72,9 @@ describe('StrengthSessionPage', () => {
       })
       yield* play.expect(HtmlLocator.role('heading', { name: 'Séance introuvable' })).toExist()
       yield* play
-        .expect(Locator.inside(Locator.className('card'), Locator.className('note')))
+        .expect(Locator.inside(Locator.className('empty'), Locator.tag('p')))
         .toHaveText('Pas de séance de ce nom, ou aucune phase du programme ne la prévoit.')
-      yield* play.expect(button('▶ Commencer')).toBeAbsent()
+      yield* play.expect(button('Commencer')).toBeAbsent()
       assert.deepStrictEqual(asked, [{ source: 'home', id: 'Z', variant: 'maison' }])
     }).pipe(
       over(
@@ -93,7 +95,7 @@ describe('StrengthSessionPage', () => {
       const play = yield* HtmlPlay.make(StrengthSessionPage, { route })
       yield* play.expect(HtmlLocator.role('heading', { name: 'Séance A', level: 1 })).toExist()
       assert.deepStrictEqual(asked, [{ source: 'program', id: 'A', variant: 'gym' }])
-      yield* play.click(button('▶ Commencer'))
+      yield* play.click(button('Commencer'))
       yield* play
         .expect(HtmlLocator.role('heading', { name: 'Montées sur pointes', level: 1 }))
         .toExist()
@@ -129,7 +131,7 @@ describe('StrengthSessionPage', () => {
       yield* play
         .expect(HtmlLocator.role('status'))
         .toHaveText('Séance enregistrée dans le carnet.')
-      yield* play.expect(Locator.className('player-totals')).toHaveText(/Séries notées1/u)
+      yield* play.expect(Locator.className('player-totals')).toHaveText(/Séries1/u)
       assert.strictEqual(saved, 1)
       assert.strictEqual(reads, 2)
       assert.isFalse(device.device.store.has(STORE))
@@ -189,7 +191,7 @@ describe('StrengthSessionPage', () => {
       const result = yield* ssr(StrengthSessionPage, { route })
       // The server knows nothing of this browser's storage: every visitor gets the overview
       assert.include(result.html, 'Séance A')
-      assert.include(result.html, '▶ Commencer')
+      assert.include(result.html, 'Commencer')
       assert.include(result.html, '<div class="studio-stage studio-wait"></div>')
       assert.include(result.adopted, '/StrengthSessionPage/SessionPlayer[program/A/gym]')
       assert.include(
@@ -197,7 +199,7 @@ describe('StrengthSessionPage', () => {
         '/StrengthSessionPage/SessionPlayer[program/A/gym]/Move3D[squat]'
       )
       yield* TestHost.settle
-      assert.include(result.container.textContent, '▶ Commencer')
+      assert.include(result.container.textContent, 'Commencer')
     }).pipe(over(hostOf({ StrengthRun: () => Effect.succeed(SESSION) })))
   )
 })

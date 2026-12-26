@@ -5,6 +5,7 @@ import { Html, HtmlSubscription } from 'effect/ui/html'
 import { Json } from '../../api/rpcs.ts'
 import { CLIPS, clipUrl, searchUrl } from '../../strength/demos.ts'
 import type { Demo } from '../../strength/demos.ts'
+import { Icon } from '../kit/icons.ts'
 
 import { Device } from './device.ts'
 import { Move3D } from './move-3d.ts'
@@ -107,7 +108,7 @@ export const DemoView = Html.component({
               ? move !== null &&
                   Move3D(h, { key: 'still', props: { id: move, label: name, still: true } })
               : h.img.attrs({ src: clipUrl(key, 0, 'jpg'), alt: '', loading: 'lazy' }),
-            h.span.class('demo-play').children('▶')
+            h.span.class('demo-play').children(Icon(h, 'play', 18))
           )
       )
     }

@@ -4,6 +4,7 @@ import { Component, Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { regressedOf } from '../../strength/lighter.ts'
+import { Icon } from '../kit/icons.ts'
 import { GetStrengthRun } from '../queries/get-strength-run.ts'
 import { AppRoute } from '../routes.ts'
 import { keyOf } from '../strength/run.ts'
@@ -39,27 +40,27 @@ const StrengthSessionPageNoDeps = Html.component({
       if (Option.isNone(session)) {
         return AsyncResult.isFailure(h.queries.session)
           ? h.p.attr('role', 'alert').children('La séance ne se charge pas.')
-          : h.p.class('muted').children('Chargement…')
+          : h.div.class('skeleton').children(h.span.class('sr-only').children('Chargement…'))
       }
       if (session.value === null) {
         return h.div
-          .class('card')
+          .class('empty')
           .children(
-            h.h2('Séance introuvable'),
-            h.p
-              .class('note')
-              .children('Pas de séance de ce nom, ou aucune phase du programme ne la prévoit.')
+            h.h1('Séance introuvable'),
+            h.p('Pas de séance de ce nom, ou aucune phase du programme ne la prévoit.'),
+            h.a.class('cta').attr('href', AppRoute.Strength.href()).children('Retour au renfo')
           )
       }
       // A run of its own per session and variant
       return SessionPlayer(h, { key: keyOf(session.value), props: { session: session.value } })
     }
-    return h.main
-      .class('seance-page')
-      .children(
-        h.p.class('note').children(h.a.attr('href', AppRoute.Strength.href()).children('← Renfo')),
-        body()
-      )
+    return h.main.class('seance-page').children(
+      h.a
+        .class('back')
+        .attr('href', AppRoute.Strength.href())
+        .children(Icon(h, 'chevron-left', 20), 'Renfo'),
+      body()
+    )
   },
 })
 
