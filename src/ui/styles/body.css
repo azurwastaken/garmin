@@ -144,6 +144,28 @@
   gap: 6px;
   margin-top: 8px;
 }
+/* The anatomical name, small under the everyday one */
+.body-row-anatomy {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* An old note: its age where the advice was, « Redis-moi » on the row's last line */
+.body-row-old {
+  position: relative;
+}
+.body-row-age {
+  grid-area: physio;
+  justify-self: start;
+  margin-top: 8px;
+}
+.body-row-retell {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  min-height: 44px;
+}
 /* A level: its figure in its colour */
 .body-level {
   display: flex;

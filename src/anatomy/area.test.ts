@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { areaOf } from './area.ts'
+import { areaOf, plainNames } from './area.ts'
 
 // An area of the catalog as one speaks of it, over made-up names
 
@@ -32,7 +32,9 @@ describe('an area as one speaks of it', () => {
     expect(areaOf('5e métatarsien', 'right').said).toBe('ton 5e métatarsien droit')
     expect(areaOf('ligaments croisés', 'right')).toStrictEqual({
       said: 'tes ligaments croisés droits',
+      name: 'ligaments croisés droits',
       plural: true,
+      pronoun: 'ils',
     })
   })
 
@@ -42,12 +44,30 @@ describe('an area as one speaks of it', () => {
     expect(areaOf('malléole latérale', 'right').said).toBe('ta malléole latérale droite')
     expect(areaOf('tendons fibulaires', 'right')).toStrictEqual({
       said: 'tes tendons fibulaires droits',
+      name: 'tendons fibulaires droits',
       plural: true,
+      pronoun: 'ils',
     })
     expect(areaOf('symphyse pubienne', 'midline').said).toBe('ta symphyse pubienne')
   })
 
   test('gives no side to the midline', () => {
     expect(areaOf('ligne blanche', 'midline').said).toBe('ta ligne blanche')
+  })
+
+  test('says a label by its everyday name, with the anatomical one when it differs', () => {
+    expect(plainNames('gastrocnémien médial (mollet), côté droit')).toMatchObject({
+      area: { name: 'mollet droit', pronoun: 'il' },
+      anatomical: 'gastrocnémien médial',
+    })
+    expect(plainNames('tendon d’Achille, côté gauche')).toMatchObject({
+      area: { said: 'ton tendon d’Achille gauche' },
+      anatomical: null,
+    })
+    expect(plainNames('bourse sous-acromiale (bursite), côté droit')).toMatchObject({
+      area: { name: 'bourse sous-acromiale droite', pronoun: 'elle' },
+      anatomical: null,
+    })
+    expect(plainNames('gastrocnemius_medial_r')).toBeNull()
   })
 })

@@ -1,6 +1,7 @@
 import { Array as Arr, Number as Num, Option, String as Str, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
+import { plainNames } from '../../anatomy/area.ts'
 import { PAIN_COLOR_VAR, painLevel } from '../../anatomy/catalog.ts'
 import { daysBetween } from '../../days.ts'
 import { dayLabel } from '../../format.ts'
@@ -9,7 +10,7 @@ import type { BodyPin, StructureTrend } from '../../journal/history.ts'
 import { Icon } from '../kit/icons.ts'
 
 import { RevealStage } from './reveal-panel.ts'
-import { levelWord, physioSays, physioShort, trendWords } from './words.ts'
+import { freshFirst, levelWord, noteAge, physioSays, physioShort, trendWords } from './words.ts'
 
 // The body map's pane: the period's pains by area, the worst now first, each with its level, its
 // trend as a line and what a physio's rule of thumb makes of it; an area opened, its notes. View
@@ -114,6 +115,18 @@ const rowTrend = (trend: StructureTrend) => {
 
 const nameOf = (trend: StructureTrend) => Str.capitalize(trend.names?.label ?? trend.structure)
 
+// What one says first (« Mollet droit »), the anatomical name under it when it is another; without
+// an everyday name, the catalog's label
+const titleOf = (trend: StructureTrend) => {
+  const plain = trend.names === null ? null : plainNames(trend.names.label)
+  return plain === null
+    ? { title: nameOf(trend), anatomical: null }
+    : { title: Str.capitalize(plain.area.name), anatomical: plain.anatomical }
+}
+
+// « Ta note a 11 jours »
+const ageWords = (age: number) => `Ta note a ${age} jours`
+
 // The period's areas, each a button that opens it
 export const PainRows = <M>(
   h: Html.H<M>,
@@ -124,7 +137,11 @@ export const PainRows = <M>(
     readonly pins: ReadonlyArray<BodyPin>
   },
   opened: { readonly structure: string; readonly side: string } | null,
-  open: (trend: StructureTrend) => M
+  actions: {
+    readonly open: (trend: StructureTrend) => M
+    // An area whose last note is old, told again from its last figure
+    readonly retell: (trend: StructureTrend) => M
+  }
 ) => {
   const regionOf = (trend: StructureTrend) =>
     pipe(
@@ -136,28 +153,43 @@ export const PainRows = <M>(
     .class('body-rows')
     .attr('aria-label', 'Tes douleurs')
     .children(
-      Arr.map(history.structures, (trend) => {
+      Arr.map(freshFirst(history.structures, history.to), (trend) => {
         const key = `${trend.structure}/${trend.side}`
         const on =
           opened !== null && opened.structure === trend.structure && opened.side === trend.side
-        return h.li.key(key).children(
-          h.button
-            .attrs({ type: 'button', 'aria-expanded': on ? 'true' : 'false' })
-            .class('body-row', on && 'on')
-            .on('click', open(trend))
-            .children(
-              Level(h, trend.latest_pain),
-              h.span
-                .class('body-row-main')
-                .children(
-                  h.strong(nameOf(trend)),
-                  h.span.class('body-row-trend').children(rowTrend(trend))
-                ),
-              h.span
-                .class('tag body-row-physio')
-                .children(Icon(h, 'bandage', 16), physioShort(trend, regionOf(trend)))
-            )
-        )
+        const { title, anatomical } = titleOf(trend)
+        const age = noteAge(trend, history.to)
+        return h.li
+          .key(key)
+          .class(age !== null && 'body-row-old')
+          .children(
+            h.button
+              .attrs({ type: 'button', 'aria-expanded': on ? 'true' : 'false' })
+              .class('body-row', on && 'on')
+              .on('click', actions.open(trend))
+              .children(
+                Level(h, trend.latest_pain),
+                h.span
+                  .class('body-row-main')
+                  .children(
+                    h.strong(title),
+                    anatomical !== null && h.small.class('body-row-anatomy').children(anatomical),
+                    h.span.class('body-row-trend').children(rowTrend(trend))
+                  ),
+                // An old note's advice waits for a fresh one
+                age === null
+                  ? h.span
+                      .class('tag body-row-physio')
+                      .children(Icon(h, 'bandage', 16), physioShort(trend, regionOf(trend)))
+                  : h.span.class('tag body-row-age').children(ageWords(age))
+              ),
+            age !== null &&
+              h.button
+                .attrs({ type: 'button', 'aria-label': `Redis-moi : ${title}` })
+                .class('secondary small body-row-retell')
+                .on('click', actions.retell(trend))
+                .children('Redis-moi')
+          )
       })
     )
 }
@@ -199,9 +231,12 @@ export const AreaView = <M>(
     readonly pins: ReadonlyArray<BodyPin>
     readonly period: { readonly from: string; readonly to: string }
   },
-  actions: { readonly close: M; readonly noteAgain: M }
+  // `retell`: a new note from the last figure, for an area whose last note is old
+  actions: { readonly close: M; readonly noteAgain: M; readonly retell: M }
 ) => {
   const { trend, pins, period } = area
+  const { title, anatomical } = titleOf(trend)
+  const age = noteAge(trend, period.to)
   const region = pipe(
     Arr.head(pins),
     Option.flatMapNullishOr((pin) => pin.region),
@@ -216,7 +251,8 @@ export const AreaView = <M>(
         .class('body-panel-head')
         .children(
           h.div(
-            h.h2(nameOf(trend)),
+            h.h2(title),
+            anatomical !== null && h.p.class('body-row-anatomy').children(anatomical),
             h.p
               .class('note')
               .children(
@@ -235,11 +271,15 @@ export const AreaView = <M>(
         .class('body-physio')
         .children(
           Icon(h, 'bandage', 18),
-          h.span(
-            physioSays(trend, region),
-            ' ',
-            h.span.class('muted').children('Une règle de prudence, pas un diagnostic.')
-          )
+          age === null
+            ? h.span(
+                physioSays(trend, region),
+                ' ',
+                h.span.class('muted').children('Une règle de prudence, pas un diagnostic.')
+              )
+            : h.span(
+                `${ageWords(age)}. Redis-moi où ${trend.latest_pain === 0 ? 'tu en es' : 'elle en est'} pour un conseil à jour.`
+              )
         ),
       HistoryLine(h, trend, period),
       h.ul
@@ -249,7 +289,7 @@ export const AreaView = <M>(
       h.button
         .attr('type', 'button')
         .class('primary')
-        .on('click', actions.noteAgain)
-        .children('Noter à nouveau')
+        .on('click', age === null ? actions.noteAgain : actions.retell)
+        .children(age === null ? 'Noter à nouveau' : 'Redis-moi')
     )
 }

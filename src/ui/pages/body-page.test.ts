@@ -8,7 +8,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import type { Catalog, Structure } from '../../anatomy/catalog.ts'
 import { Refused } from '../../api/rpcs.ts'
-import { dayLabel } from '../../format.ts'
+import { dayLabel, dayWords } from '../../format.ts'
 import { bodyHistory } from '../../journal/history.ts'
 import type { BodyNote } from '../../journal/history.ts'
 import type { JournalNote } from '../../journal/note.ts'
@@ -199,7 +199,7 @@ const save = button('Noter')
 const readout = Locator.className('body-readout')
 const form = Locator.className('body-form')
 const area = Locator.className('body-area')
-const rows = Locator.inside(Locator.className('body-rows'), Locator.tag('button'))
+const rows = Locator.inside(Locator.className('body-rows'), Locator.className('body-row'))
 // The n-th area of the list, from 0
 const row = (index: number) =>
   Locator.make(`area ${index}`, (root) =>
@@ -295,16 +295,14 @@ describe('BodyPage', () => {
         yield* play.expect(rows).toHaveCount(2)
         yield* play
           .expect(row(0))
-          .toHaveText(/^6\/10Vaste latéral \(quadriceps\), côté droitModérée · une note/u)
+          .toHaveText(/^6\/10Quadriceps droitvaste latéralModérée · une note/u)
         yield* play.expect(row(0)).toHaveText(/Pas de course$/u)
-        yield* play.expect(row(1)).toHaveText(/^3\/10Tendon rotulien, côté droit/u)
-        yield* play.expect(row(1)).toHaveText(/Course en facile$/u)
+        yield* play.expect(row(1)).toHaveText(/^3\/10Tendon rotulien droit/u)
+        yield* play.expect(row(1)).toHaveText(/Ta note a 8 jours$/u)
 
         yield* play.click(row(0))
         yield* play.expect(row(0)).toHaveAttribute('aria-expanded', 'true')
-        yield* play
-          .expect(within(area, HtmlLocator.role('heading')))
-          .toHaveText('Vaste latéral (quadriceps), côté droit')
+        yield* play.expect(within(area, HtmlLocator.role('heading'))).toHaveText('Quadriceps droit')
         yield* play.expect(area).toHaveText(/Pas de course tant qu’elle est à 5 ou plus\./u)
         yield* play.expect(area).toHaveText(/pas un diagnostic\./u)
         yield* play.expect(area).toHaveText(/Tiraillement, en descente, dans les escaliers/u)
@@ -343,6 +341,29 @@ describe('BodyPage', () => {
     )
   )
 
+  // The home counts the last 7 days: an older note gives no advice until it is told again
+  test.effect('asks again about an old note, from its last figure', () =>
+    withPage({ notes: [STIFF] }, (play, server) =>
+      Effect.gen(function* () {
+        yield* play
+          .expect(lead)
+          .toHaveText(
+            `Ton tendon rotulien droit était à 3 sur 10 ${dayWords('2026-12-02', TODAY)}. Où en est-il ?`
+          )
+        yield* play.expect(row(0)).toHaveText(/Ta note a 8 jours$/u)
+        yield* play.expect(Locator.text('Course en facile')).toBeAbsent()
+        yield* play.click(row(0))
+        yield* play.expect(area).toHaveText(/Ta note a 8 jours\. Redis-moi où elle en est/u)
+
+        yield* play.click(button('Redis-moi : Tendon rotulien droit'))
+        yield* play.expect(Locator.className('body-scale-said')).toHaveText('3 sur 10, légère')
+        yield* play.click(level('1 sur 10, légère'))
+        yield* play.click(save)
+        assert.strictEqual(server.logged[0]?.body?.pain, 1)
+      })
+    )
+  )
+
   test.effect('notes an area again from where it was touched', () =>
     withPage({ notes: [PULLING] }, (play, server) =>
       Effect.gen(function* () {
@@ -364,7 +385,7 @@ describe('BodyPage', () => {
         })
         yield* play
           .expect(area)
-          .toHaveText(/^Vaste latéral \(quadriceps\), côté droitEn baisse, 6 puis 2, 2 notes/u)
+          .toHaveText(/^Quadriceps droitvaste latéralEn baisse, 6 puis 2, 2 notes/u)
       })
     )
   )
@@ -483,9 +504,7 @@ describe('BodyPage', () => {
 
         // A pin clicked on the model opens its area
         yield* play.mounted(AttachBodyScene, BodySceneMessage.ClickedPin({ time: PULLING.time }))
-        yield* play
-          .expect(within(area, HtmlLocator.role('heading')))
-          .toHaveText('Vaste latéral (quadriceps), côté droit')
+        yield* play.expect(within(area, HtmlLocator.role('heading'))).toHaveText('Quadriceps droit')
       })
     )
   )
@@ -531,12 +550,10 @@ describe('BodyPage', () => {
         // The history read again, and the new pain's area open: its form gone, its note in it
         assert.deepStrictEqual(server.asked, [30, 30])
         yield* play.expect(save).toBeAbsent()
-        yield* play
-          .expect(within(area, HtmlLocator.role('heading')))
-          .toHaveText('Rotule, côté droit')
+        yield* play.expect(within(area, HtmlLocator.role('heading'))).toHaveText('Rotule droite')
         yield* play.expect(area).toHaveText(/Vive, en descente, dans les escaliers/u)
         yield* play.expect(rows).toHaveCount(2)
-        yield* play.expect(row(0)).toHaveText(/^7\/10Rotule, côté droit/u)
+        yield* play.expect(row(0)).toHaveText(/^7\/10Rotule droite/u)
       })
     )
   )
