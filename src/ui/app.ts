@@ -3,11 +3,11 @@ import { AsyncResult } from 'effect/reactivity'
 import { Component, Head, Router, UiSchema } from 'effect/ui'
 import { Html, HtmlHead } from 'effect/ui/html'
 
-import { DEFAULT_THEME, PAGE_COLOR } from '../features.ts'
+import { DEFAULT_THEME } from '../features.ts'
 import type { Feature, Theme } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
-import { iconOf, movementOf, placeOf, placesOf, SETTINGS } from './nav.ts'
+import { iconOf, movementOf, pageColorOf, placeOf, placesOf, SETTINGS } from './nav.ts'
 import type { Page, Place, PlaceKey } from './nav.ts'
 import { AccessPage } from './pages/access-page.ts'
 import { ActivitiesPage } from './pages/activities-page.ts'
@@ -166,11 +166,11 @@ const AppNoDeps = Html.component({
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
   ],
-  head: ({ queries }) => {
+  head: ({ model, queries }) => {
     const theme = AsyncResult.isSuccess(queries.settings)
       ? queries.settings.value.theme
       : DEFAULT_THEME
-    const color = PAGE_COLOR[theme]
+    const color = pageColorOf(theme, model.route._tag)
     return [
       Head.titleTemplate((title) => `${title} · Health`),
       HtmlHead.lang('fr'),

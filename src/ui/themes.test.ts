@@ -21,6 +21,7 @@ import { PAGE_COLOR, THEMES } from '../features.ts'
 import type { Theme } from '../features.ts'
 
 import { RELIEF, SHADING } from './map/race-scene.ts'
+import { pageColorOf } from './nav.ts'
 
 // The look: one set of rules (src/ui/styles, the same for every theme) and a theme a set of tokens
 // (public/themes), with the rare override of its own. Every theme gives every token, every rule
@@ -969,6 +970,41 @@ layer(Project.layer)((test) => {
           expect(manifest['theme_color']).toBe(rootTokens(css.classic)['page'])
           expect(manifest['background_color']).toBe(manifest['theme_color'])
         })
+    )
+
+    test.effect('gives a phone’s bar the light of the page in Refuge', () =>
+      Effect.gen(function* () {
+        const { css } = yield* Project
+        const dawn = rootTokens(css.refuge)['page']
+        // The page's colour under the light whose selector names this
+        const lit = (mark: string) =>
+          pipe(
+            declarations(css.refuge),
+            Arr.findFirst(
+              (d) =>
+                d.property === '--page' && Arr.some(d.within, (part) => Str.includes(part, mark))
+            ),
+            Option.match({ onNone: () => undefined, onSome: (d) => d.value })
+          )
+        for (const [tag, color] of [
+          ['Home', dawn],
+          ['Food', dawn],
+          ['Setup', dawn],
+          ['Activities', lit("[data-place='sport']")],
+          ['Goals', lit("[data-place='ahead']")],
+          ['Settings', lit("[data-place='settings']")],
+          ['Sleep', lit("[data-place='health']")],
+          ['Access', lit('.access-page')],
+          ['Password', lit('.password-page')],
+          ['NotFound', lit('.lost')],
+          ['Login', lit("[data-page='login']")],
+        ] as const) {
+          expect(color, tag).toBeDefined()
+          expect(pageColorOf('refuge', tag), tag).toBe(color)
+        }
+        expect(pageColorOf('hologram', 'Sleep')).toBe(PAGE_COLOR.hologram)
+        expect(pageColorOf('classic', 'Sleep')).toBeUndefined()
+      })
     )
   })
 
