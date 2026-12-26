@@ -364,16 +364,17 @@ const raceLine = (race: DayRace | null): Line | null =>
         `, ${fmt(race.km, 1)} km.`,
       ]
 
-// The race's own plan is its day's decision: the morning does not know of the race. An illness, an
-// injury or a pain that stops a run keeps the morning's.
-const racePlanLine = ({ race, status, pains }: BriefInput): Line | null =>
-  race === null ||
-  race.days > 0 ||
-  status?.kind === 'ill' ||
-  status?.kind === 'injured' ||
-  Arr.some(pains, (pain) => pain.latest >= PAIN_STOP)
-    ? null
+// The race's own plan is its day's decision: the morning does not know of the race, and says of a
+// free day « Rien de prévu ». An injury or a pain that stops a run keeps the start away, an illness
+// the morning's rest.
+const racePlanLine = ({ race, status, pains }: BriefInput): Line | null => {
+  if (race === null || race.days > 0 || status?.kind === 'ill') {
+    return null
+  }
+  return status?.kind === 'injured' || Arr.some(pains, (pain) => pain.latest >= PAIN_STOP)
+    ? ['Pas de départ aujourd’hui, repos.']
     : ['Suis ', link('ton plan', raceHref(race)), ', sans partir trop vite.']
+}
 
 const LEFT: ReadonlySet<Moment['state']> = new Set(['now', 'ahead', 'late'])
 
@@ -423,7 +424,8 @@ const partLines = (input: BriefInput): ReadonlyArray<Line | null> => {
             statusLine(input.status),
             doneLine(input.activities) ?? decision,
             energyLine(input.energy, part),
-            allDoneLine(moments),
+            // Nothing from the watch is not a day done
+            nothingFromTheWatch(input) ? null : allDoneLine(moments),
           ]
     }
     case 'evening': {
@@ -510,11 +512,17 @@ const actionOf = (input: BriefInput): Brief['action'] => {
     : null
 }
 
-export const briefOf = (input: BriefInput): Brief => ({
-  hello: HELLO[input.part],
-  lines: Arr.take(
-    Arr.filter(linesOf(input), (line): line is Line => line !== null),
-    3
-  ),
-  action: actionOf(input),
-})
+// A race of today with an activity done is run: the day goes on as any other
+const raceRun = ({ race, activities }: BriefInput) => race?.days === 0 && activities.length > 0
+
+export const briefOf = (given: BriefInput): Brief => {
+  const input = raceRun(given) ? { ...given, race: null } : given
+  return {
+    hello: HELLO[input.part],
+    lines: Arr.take(
+      Arr.filter(linesOf(input), (line): line is Line => line !== null),
+      3
+    ),
+    action: actionOf(input),
+  }
+}

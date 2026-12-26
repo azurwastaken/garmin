@@ -468,7 +468,25 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Bonjour.',
       'C’est jour de course, Ronde des Cratères, 26,3 km.',
       'Ton tendon rotulien droit est à 5 sur 10.',
-      'Rien de prévu : repos, pas de course.',
+      'Pas de départ aujourd’hui, repos.',
+    ],
+  ],
+  [
+    'the day of a race, run',
+    {
+      clock: '15:00',
+      races: [raceOn(DAY)],
+      activities: [activity(1, '09:00', { minutes: 160, km: 26.3 })],
+    },
+    ['Bonjour.', 'Séance faite, 2 h 40 de course.', 'Tout est fait pour aujourd’hui.'],
+  ],
+  [
+    'a new account in the afternoon',
+    { clock: '15:00', readings: [], plan: tooFew, night: null, garmin: OFF },
+    [
+      'Bonjour.',
+      'Connecte ta montre Garmin pour que ta journée se remplisse.',
+      '[Connecter Garmin → /garmin]',
     ],
   ],
 ]
