@@ -65,9 +65,9 @@ final class ProbeUITests: XCTestCase {
     for (name, cold) in [("cold", true), ("warm", false)] {
       if cold { app.terminate() } else { XCUIDevice.shared.press(.home) }
       sleep(2)
-      let link = board.descendants(matching: .any).matching(NSPredicate(format: "label == 'Ranger'")).allElementsBoundByIndex
-      print("PROBE links", name, link.map { "\($0.elementType.rawValue) \($0.isHittable)" })
-      try XCTUnwrap(link.first { $0.isHittable }).tap()
+      let link = board.buttons["Ranger"].firstMatch
+      XCTAssert(link.waitForExistence(timeout: 20))
+      link.tap()
       sleep(6)
       picture("9-\(name)")
       print("PROBE link", name, app.state.rawValue, app.staticTexts["probe"].firstMatch.label)
