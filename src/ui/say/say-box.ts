@@ -574,7 +574,7 @@ const PhotoControl = (h: Html.H<SayMessage>, photo: Model['photo']) => [
       : h.img.attrs({ src: photo.thumbnail, alt: 'Ta photo' }),
     h.input
       .attrs({ type: 'file', accept: 'image/*', id: PHOTO_INPUT })
-      .class('visually-hidden')
+      .class('sr-only')
       .value('')
       .on('change', ({ files }) => SayBoxMessage.ChoseFiles({ files }))
   ),

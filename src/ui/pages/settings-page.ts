@@ -181,7 +181,7 @@ const PREVIEW: Record<
     edge: '#ffffff',
     ink: '#17160f',
     soft: '#e9e5da',
-    mark: '#e8501a',
+    mark: '#e54f1a',
     face: 'Newsreader, Georgia, serif',
     panel: 'M19 32 H101 Q108 32 108 39 V59 Q108 66 101 66 H19 Q12 66 12 59 V39 Q12 32 19 32 Z',
   },

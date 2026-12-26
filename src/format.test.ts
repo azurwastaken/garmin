@@ -135,7 +135,8 @@ describe('the words shown for Garmin’s codes', () => {
   test('calls a run a run, apart from the races', () => {
     expect(sport('running')).toBe('Course à pied')
     expect(sport('treadmill_running')).toBe('Tapis')
-    expect(sport('stand_up_paddleboarding')).toBe('Stand up paddleboarding')
+    // One without a French name here: Garmin's own, its first letter raised
+    expect(sport('table_tennis')).toBe('Table tennis')
     expect(sportSaid('strength_training')).toBe('renfo')
     expect(sportSaid('hiit')).toBe('HIIT')
   })

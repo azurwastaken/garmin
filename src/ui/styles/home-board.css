@@ -448,9 +448,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .board-tile {
-    padding: 16px 20px;
-  }
   .board-head {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
@@ -468,10 +465,18 @@
   .board-tiles {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+  .board-tile {
+    padding: 16px;
+  }
   .board-tile.broad {
     grid-column: span 2;
   }
   .board-tile.tall {
     grid-column: -2;
+  }
+}
+@media (min-width: 1440px) {
+  .board-tile {
+    padding: 16px 20px;
   }
 }

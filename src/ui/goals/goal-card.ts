@@ -176,7 +176,7 @@ const MeasureBlock = (
       .children(
         h.label(
           h.span
-            .class('visually-hidden')
+            .class('sr-only')
             .children(measure.unit === '' ? measure.label : `${measure.label} (${measure.unit})`),
           h.input
             .attrs({ type: 'text', inputmode: 'decimal', placeholder: 'Aujourd’hui' })
@@ -228,7 +228,7 @@ const Today = (h: H, row: ActionAdherence, today: string, pending: boolean) => {
     return h.span
       .class('goal-auto')
       .attr('title', 'Lu sur ta montre')
-      .children(Icon(h, 'watch', 20), h.span.class('visually-hidden').children('Lu sur ta montre'))
+      .children(Icon(h, 'watch', 20), h.span.class('sr-only').children('Lu sur ta montre'))
   }
   const kept = todayOf(row, today) === 'kept'
   return h.button
@@ -268,10 +268,7 @@ const Days = (h: H, row: ActionAdherence, today: string, pending: boolean) =>
           : h.span
               .key(day)
               .class(...classes)
-              .children(
-                mark,
-                h.span.class('visually-hidden').children(`${named} : ${STATE_WORDS[state]}`)
-              )
+              .children(mark, h.span.class('sr-only').children(`${named} : ${STATE_WORDS[state]}`))
       })
     )
 

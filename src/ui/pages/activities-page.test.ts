@@ -117,7 +117,7 @@ const pageAt = (sport?: string) =>
     route: AppRoute.Activities({ search: sport === undefined ? {} : { sport } }),
   })
 
-const filter = HtmlLocator.role('navigation', { name: 'Sport' })
+const filter = HtmlLocator.role('navigation', { name: 'Choisir un sport' })
 const sportLink = (name: string) => Locator.inside(filter, HtmlLocator.role('link', { name }))
 const rows = Locator.className('session-row')
 const groups = HtmlLocator.role('heading', { level: 2 }).pipe(

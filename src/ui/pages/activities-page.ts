@@ -371,7 +371,7 @@ const Filters = (
   h.div.class('session-filters').children(
     h.nav
       .class('periods')
-      .attr('aria-label', 'Sport')
+      .attr('aria-label', 'Choisir un sport')
       .children(
         SportLink(h, chosen).children('Tout'),
         Arr.map(sports, (row) =>

@@ -88,7 +88,7 @@ const Scale = (h: Html.H<typeof PainFormMessage.Type>, pain: number | null) =>
                 name: 'body-pain',
                 'aria-label': `${step} sur 10, ${levelWord(step)}`,
               })
-              .class('visually-hidden')
+              .class('sr-only')
               .checked(pain === step)
               .on('change', PainFormMessage.UpdatedPain({ pain: step })),
             String(step)
@@ -272,7 +272,7 @@ const PainFormNoDeps = Html.component({
                     .children(
                       h.input
                         .attrs({ type: 'radio', name: 'body-kind' })
-                        .class('visually-hidden')
+                        .class('sr-only')
                         .checked(model.kind === kind)
                         .on('change', PainFormMessage.SelectedKind({ kind })),
                       PAIN_KIND_LABEL[kind]
@@ -288,7 +288,7 @@ const PainFormNoDeps = Html.component({
                     .children(
                       h.input
                         .attr('type', 'checkbox')
-                        .class('visually-hidden')
+                        .class('sr-only')
                         .checked(model.when.includes(when))
                         .on('change', ({ checked }) =>
                           PainFormMessage.ToggledWhen({ when, on: checked })

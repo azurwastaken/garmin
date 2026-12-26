@@ -199,7 +199,7 @@ const GoalsPageNoDeps = Html.component({
   head: () => [Head.title(TITLE)],
   // The heading is the view's, with its sentence: before the first read, the title alone
   view: (h, model) =>
-    h.main.class('goals').children(
+    h.main.children(
       Option.isNone(AsyncResult.value(h.queries.goals)) && h.h1(TITLE),
       lastRead(h, h.queries.goals, 'Les objectifs ne se chargent pas.', (value) =>
         Loaded(h, value, model)

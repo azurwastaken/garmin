@@ -296,7 +296,7 @@ const Draft = (h: Html.H<Message>, model: Model, meal: MealKind | null) => {
             h.label.key(kind).children(
               h.input
                 .attrs({ type: 'radio', name: 'food-meal' })
-                .class('visually-hidden')
+                .class('sr-only')
                 .checked(meal === kind)
                 .on('change', AddFoodMessage.SelectedMeal({ meal: kind })),
               SHORT_MEALS[kind]
@@ -328,7 +328,7 @@ const Ask = (h: Html.H<Message>, model: Model, assistant: boolean) =>
           h.label.class('icon-button food-photo', model.reading && 'busy').children(
             h.input
               .attrs({ type: 'file', accept: 'image/*' })
-              .class('visually-hidden')
+              .class('sr-only')
               .disabled(model.reading)
               .value('')
               .on('change', ({ files }) => AddFoodMessage.ChoseFiles({ files })),

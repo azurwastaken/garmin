@@ -62,7 +62,7 @@ export const AccountRow = <M, const C extends ReadonlyArray<View.Input<M, unknow
     .class('account')
     .attr('data-tone', account.state.tone)
     .children(
-      h.h3(
+      h.h2(
         h.button
           .class('account-head')
           .attrs({

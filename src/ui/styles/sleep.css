@@ -426,7 +426,8 @@
 .assoc-first {
   margin-top: 0;
 }
-.assoc-first .assoc {
+.assoc-first > .assoc {
+  margin-top: 0;
   padding: 0;
 }
 .assoc-first .assoc-sentence {

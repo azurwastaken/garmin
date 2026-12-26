@@ -287,7 +287,7 @@ const FileButton = (h: Html.H<Message>, model: Model, label: string, quiet: bool
   h.label.class('file-button', quiet && 'quiet', model.reading && 'busy').children(
     h.input
       .attrs({ type: 'file', accept: 'application/pdf,image/*', multiple: '' })
-      .class('visually-hidden')
+      .class('sr-only')
       .disabled(model.reading || model.pending)
       .value('')
       .on('change', ({ files }) => ImportMessage.ChoseFiles({ files })),

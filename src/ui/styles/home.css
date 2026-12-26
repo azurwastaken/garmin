@@ -475,10 +475,16 @@ a.moment-title::after {
   margin-left: auto;
   color: var(--muted);
 }
+/* The unit beside the figure, whole under it when the card is narrow */
 .day-card .hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
   font-size: 44px;
 }
 .day-card .hero small {
+  margin-left: 0;
   font-size: 15px;
 }
 .day-card > * + p {
@@ -609,8 +615,8 @@ a.moment-title::after {
     font-size: 36px;
   }
   .day-card:is([data-place='meals'], [data-place='health']) .hero small {
-    display: block;
-    margin: 8px 0 0;
+    flex-basis: 100%;
+    margin-top: 4px;
   }
 }
 @media (min-width: 760px) {
@@ -652,6 +658,14 @@ a.moment-title::after {
   .dial {
     top: 32px;
   }
+}
+@media (min-width: 600px) and (max-width: 1439px) {
+  /* Two by two: an odd last one takes its row */
+  .day-card.day-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1440px) {
   .day-cards {
     grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   }

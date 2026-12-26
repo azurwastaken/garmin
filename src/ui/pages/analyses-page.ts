@@ -99,7 +99,10 @@ const Loaded = <M>(h: Html.H<M>, days: Period, view: AnalysesView, caffeine: boo
             : h.section
                 .key('strongest')
                 .class('card assoc-first')
-                .children(AssociationItem(h, first, { drawing: true })),
+                .children(
+                  h.h2.class('sr-only').children('Le lien le plus net'),
+                  AssociationItem(h, first, { drawing: true })
+                ),
           shown.length > 0 &&
             h.section
               .key('others')

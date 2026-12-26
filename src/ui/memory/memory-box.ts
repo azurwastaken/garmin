@@ -108,7 +108,7 @@ const MemoryBoxNoDeps = Html.component({
         .on('submit', MemoryBoxMessage.SubmittedBox())
         .children(
           h.label(
-            h.span.class('visually-hidden').children('À retenir'),
+            h.span.class('sr-only').children('À retenir'),
             h.textarea
               .attrs({
                 placeholder: 'Vide ta tête. Une ligne, une chose.',
