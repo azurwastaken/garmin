@@ -1,4 +1,5 @@
-/* Under a finger, whatever the page: last, so that each rule wins over the one it adjusts. */
+/* Under a finger or in the system's colours, whatever the page: last, so that each rule wins over
+   the one it adjusts. */
 .hint-touch {
   display: none;
 }
@@ -65,5 +66,56 @@
   /* iOS zooms into a field under 16px */
   :is(input, select, textarea):not(.stepper-row input) {
     font-size: 16px;
+  }
+}
+/* A contrast theme (Windows) paints every ground and border its own: what a fill or a shadow draws
+   says itself in the system's colours */
+@media (forced-colors: active) {
+  .switch input[type='checkbox'],
+  button.tick,
+  .bar > i,
+  :is(a, button)[aria-current]:not([aria-current='false']) {
+    forced-color-adjust: none;
+  }
+  .switch input[type='checkbox'] {
+    background: Canvas;
+    box-shadow: inset 0 0 0 2px ButtonText;
+  }
+  .switch input[type='checkbox']::before {
+    background: ButtonText;
+  }
+  .switch input[type='checkbox']:checked {
+    background: Highlight;
+  }
+  .switch input[type='checkbox']:checked::before {
+    background: HighlightText;
+  }
+  button.tick::before {
+    border-color: ButtonText;
+    background: Canvas;
+  }
+  button.tick::after {
+    border-color: transparent;
+  }
+  button.tick[aria-pressed='true']::before {
+    border-color: Highlight;
+    background: Highlight;
+  }
+  button.tick[aria-pressed='true']::after {
+    border-color: HighlightText;
+  }
+  .bar {
+    outline: 1px solid CanvasText;
+  }
+  .bar > i {
+    background: Highlight;
+  }
+  /* The current page, and its place beside it in the sidebar (:root over shell.css's) */
+  :root :is(a, button)[aria-current]:not([aria-current='false']) {
+    background: Highlight;
+    color: HighlightText;
+  }
+  :root :is(a, button)[aria-current]:not([aria-current='false']) .icon {
+    color: HighlightText;
   }
 }

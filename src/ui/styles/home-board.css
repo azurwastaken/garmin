@@ -13,7 +13,7 @@
 .board-hello .kicker {
   min-height: 44px;
   margin: 0;
-  padding-right: 52px;
+  padding-right: 48px;
   color: var(--ink-2);
 }
 .board-hello h1 {
@@ -75,7 +75,7 @@
   fill: var(--dial-lit);
 }
 .band-hour {
-  fill: var(--muted);
+  fill: var(--ink-2);
   font: 400 13px var(--figure);
 }
 .band-hour.major {
@@ -310,7 +310,7 @@
 .board-weeks {
   display: flex;
   align-self: end;
-  gap: 3px;
+  gap: 4px;
   margin: 8px 0 0;
   padding: 0;
   list-style: none;

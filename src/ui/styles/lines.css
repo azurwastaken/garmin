@@ -7,7 +7,7 @@
   justify-items: start;
 }
 .ask + label {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .ask-sent {
   max-width: 60ch;
@@ -146,11 +146,14 @@ button.tick::after {
   border-width: 0 2px 2px 0;
   rotate: 45deg;
 }
-button.tick:hover:not(:disabled)::before {
-  border-color: var(--place);
-}
-button.tick:hover:not(:disabled)::after {
-  border-color: var(--place);
+/* Under a pointer only (a finger's hover stays after the tap), and the check on an empty box */
+@media (hover: hover) {
+  button.tick:hover:not(:disabled)::before {
+    border-color: var(--place);
+  }
+  button.tick:hover:not(:disabled, [aria-pressed='true'])::after {
+    border-color: var(--place);
+  }
 }
 button.tick[aria-pressed='true']::before {
   border-color: var(--place);

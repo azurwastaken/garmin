@@ -207,7 +207,7 @@
   min-height: 44px;
 }
 
-/* The foods eaten often: one line of chips that scrolls on a phone, that wraps from 1024px */
+/* The foods eaten often: one line of chips that scrolls on a phone, that wraps from 600px */
 .food-recents h3 {
   margin-bottom: 8px;
   color: var(--muted);

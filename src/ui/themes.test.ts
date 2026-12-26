@@ -338,6 +338,26 @@ const HOOKS = new Set([
   'studio-wait',
 ])
 
+// Space from the scale (4 8 12 16 24 32 48 64 96), and inside a part 2, 6, 10, 20 and 40
+const SCALE = new Set([0, 2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 96])
+// What lines a part up with another rather than spaces it: off the scale on purpose
+const LINED_UP = new Set([
+  // Under the rail's round button: its height, then the space after it
+  '.places { padding: calc(72px + max(24px, env(safe-area-inset-top))) 8px max(16px, env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)) }',
+  '.places { padding: calc(60px + max(12px, env(safe-area-inset-top))) 8px max(16px, env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)) }',
+  // A page's name under its place's, past the place's 22px icon
+  '.place-pages a { padding: 0 12px 0 46px }',
+  // Under a row's words, past its 44px tick, or its mark and the gap after it
+  '.thing-more { padding: 4px 0 16px 44px }',
+  '.goal-days { padding-left: 56px }',
+  '.account-body { padding-left: 56px }',
+  // The room of a row's button, 44px wide and 8px past the row's end
+  '.things > li.thing { padding: 4px 36px 4px 0 }',
+  '.thing-more { margin-right: -36px }',
+  // Two buttons that share one hairline
+  '.hud-toggle .hud-button + .hud-button { margin-left: -1px }',
+])
+
 // The sheets of what every page is made of; each other is one page's, or one part's
 const EVERY_PAGE = new Set(['base', 'shell', 'parts', 'charts', 'lines', 'bare', 'touch'])
 
@@ -569,6 +589,11 @@ layer(Project.layer)((test) => {
         for (const zone of ZONES) {
           holds(`${zone}-ink`, zone)
         }
+        // The dial's hours (home.css), on its face lit and dark
+        for (const text of ['ink', 'ink-2']) {
+          holds(text, 'dial-lit')
+          holds(text, 'dial-dark')
+        }
       })
     )
 
@@ -586,6 +611,11 @@ layer(Project.layer)((test) => {
           for (const zone of ZONES) {
             holds(zone, ground, 2)
           }
+        }
+        // A bar's fill on its track (.bar), a place's icon on its tint (the bar's current place)
+        for (const place of PLACES) {
+          holds(place, 'wash')
+          holds(place, `${place}-tint`)
         }
         // What is late on the day's dial: the panel's colour drawn on the alarm's
         holds('surface', 'critical')
@@ -682,11 +712,14 @@ layer(Project.layer)((test) => {
                     (pale[i] ?? 0) * cloud + (glow[i] ?? 0) * sun * (1 - cloud) + c * (1 - cover)
                 )
                 const ground = hex(over)
-                const [x, y] = [luminance(tokens['ink-2'] ?? ''), luminance(ground)]
-                expect(
-                  (Num.max(x, y) + 0.05) / (Num.min(x, y) + 0.05),
-                  `--ink-2 over the ${part} sky, at ${ground}`
-                ).toBeGreaterThanOrEqual(4.5)
+                // The hello's line, the thread's hours (home-thread.css), the band's (home-board.css)
+                for (const text of ['ink', 'ink-2']) {
+                  const [x, y] = [luminance(tokens[text] ?? ''), luminance(ground)]
+                  expect(
+                    (Num.max(x, y) + 0.05) / (Num.min(x, y) + 0.05),
+                    `--${text} over the ${part} sky, at ${ground}`
+                  ).toBeGreaterThanOrEqual(4.5)
+                }
               }
             }
           }
@@ -728,6 +761,26 @@ layer(Project.layer)((test) => {
             'light',
             'dark',
           ])
+        })
+    )
+
+    test.effect.each(Arr.filter(SHEETS, ({ scheme }) => scheme === 'dark'))(
+      'prints $theme with a value for every color, and nothing the screen lacks',
+      ({ theme }) =>
+        Effect.gen(function* () {
+          const { css } = yield* Project
+          // A colour the print leaves to the screen is the black theme's, on white paper
+          const [screen, paper] = [rootTokens(css[theme]), rootTokens(css[theme], PRINT)]
+          const colors = pipe(
+            Rec.toEntries(screen),
+            Arr.filter(([, value]) => /^(?:#|rgba?\()/u.test(value)),
+            Arr.map(([name]) => name)
+          )
+          expect(colors.length).toBeGreaterThan(50)
+          expect(Arr.filter(colors, (name) => paper[name] === undefined)).toStrictEqual([])
+          expect(Arr.filter(Rec.keys(paper), (name) => screen[name] === undefined)).toStrictEqual(
+            []
+          )
         })
     )
 
@@ -849,6 +902,126 @@ layer(Project.layer)((test) => {
           )
         ).toStrictEqual([])
       })
+    )
+
+    test.effect('spaces from the scale, and rounds with the tokens', () =>
+      Effect.gen(function* () {
+        const { css, shared } = yield* Project
+        const rules = outsideKeyframes(Arr.join([shared, ...Rec.values(css)], '\n'))
+        const said = (d: { property: string; value: string; within: ReadonlyArray<string> }) =>
+          `${d.within.at(-1)} { ${d.property}: ${Str.replaceAll(d.value, /\s+/gu, ' ')} }`
+        expect(
+          pipe(
+            rules,
+            Arr.filter(
+              (d) =>
+                /^(?:margin|padding|gap|row-gap|column-gap)(?:-|$)/u.test(d.property) &&
+                Arr.some(
+                  [...Str.matchAll(d.value, /(-?\d+(?:\.\d+)?)px/gu)],
+                  ([, n = '']) => !SCALE.has(Math.abs(Number(n)))
+                )
+            ),
+            Arr.map(said),
+            Arr.filter((rule) => !LINED_UP.has(rule))
+          )
+        ).toStrictEqual([])
+        // A theme's radius, one capped for a small part (square in paper), a disc, a pill
+        expect(
+          pipe(
+            rules,
+            Arr.filter(
+              (d) =>
+                Str.endsWith(d.property, 'radius') &&
+                Str.trim(
+                  Str.replaceAll(
+                    d.value,
+                    /min\(\d+px, var\(--round-\d\)\)|var\(--(?:round-\d|pill)\)|50%|999px|\b0\b|inherit/gu,
+                    ''
+                  )
+                ) !== ''
+            ),
+            Arr.map(said)
+          )
+        ).toStrictEqual([])
+      })
+    )
+
+    test.effect('keeps the focus ring whole, and a field’s corners under it', () =>
+      Effect.gen(function* () {
+        const { css, shared } = yield* Project
+        const rules = outsideKeyframes(shared)
+        // The ring's corners only on what has none of its own: a field keeps its radius
+        expect(
+          Arr.filter(
+            rules,
+            (d) => d.within.at(-1) === ':focus-visible' && d.property === 'border-radius'
+          )
+        ).toStrictEqual([])
+        // The strip scrolls and clips what passes its edges: its ring is drawn inside
+        expect(
+          pipe(
+            rules,
+            Arr.filter(
+              (d) => d.within.at(-1) === '.strip a:focus-visible' && d.property === 'outline-offset'
+            ),
+            Arr.map((d) => Number.parseInt(d.value, 10))
+          )
+        ).toStrictEqual([-2])
+        // A theme's cut is off while the button, or the field inside it, has the focus
+        for (const theme of THEMES) {
+          for (const d of Arr.filter(overridesOf(css[theme]), (x) => x.property === 'clip-path')) {
+            for (const selector of selectorsOf(d.within.at(-1) ?? '')) {
+              expect(selector, theme).toMatch(
+                Str.includes(selector, 'file-button')
+                  ? /:not\(:has\(:focus-visible\)\)$/u
+                  : /:not\(:focus-visible\)$/u
+              )
+            }
+          }
+        }
+      })
+    )
+
+    test.effect('ticks a box under the pointer only, never over its check', () =>
+      Effect.gen(function* () {
+        const { shared } = yield* Project
+        // A finger's hover stays after the tap: it would hide the check it just drew
+        const hovers = Arr.filter(declarations(shared), (d) =>
+          Str.includes(d.within.at(-1) ?? '', 'button.tick:hover')
+        )
+        expect(hovers.length).toBeGreaterThan(0)
+        for (const d of hovers) {
+          expect(d.within, d.within.at(-1)).toContain('@media (hover: hover)')
+          if (Str.includes(d.within.at(-1) ?? '', '::after')) {
+            expect(d.within.at(-1)).toContain("[aria-pressed='true']")
+          }
+        }
+      })
+    )
+
+    test.effect(
+      'draws the switch, the tick, the bars and the current page in a contrast theme',
+      () =>
+        Effect.gen(function* () {
+          const { shared } = yield* Project
+          // Windows' contrast themes paint every ground their own: these set the system's colours
+          const forced = pipe(
+            declarations(shared),
+            Arr.filter((d) => d.within.includes('@media (forced-colors: active)')),
+            Arr.flatMap((d) => selectorsOf(d.within.at(-1) ?? ''))
+          )
+          for (const part of [
+            ".switch input[type='checkbox']",
+            'button.tick',
+            '.bar > i',
+            '[aria-current]',
+          ]) {
+            expect(
+              Arr.some(forced, (selector) => Str.includes(selector, part)),
+              part
+            ).toBe(true)
+          }
+        })
     )
 
     test.effect('finds the pages’ classes and properties', () =>
@@ -1078,6 +1251,39 @@ layer(Project.layer)((test) => {
             const corner = Option.getOrUndefined(Arr.findFirst(corners, (d) => d.property === side))
             expect(corner?.value, side).toBe(`env(safe-area-inset-${side})`)
             expect(corner?.within, side).toHaveLength(1)
+          }
+        })
+    )
+
+    test.effect(
+      'keeps the rail, the sidebar, their button and the page clear of the notch from 600px',
+      () =>
+        Effect.gen(function* () {
+          const { rules } = yield* sheet
+          // A phone on its side has its notch at the left or the right, its status bar at the top
+          const wide = Arr.filter(rules, (d) =>
+            Arr.some(d.within, (p) => /^@media \(min-width: \d+px\)/u.test(p))
+          )
+          for (const [selector, properties, sides] of [
+            ['.shell', ['grid-template-columns'], ['left']],
+            ['.places', ['padding'], ['top', 'left']],
+            ['.say-button', ['inset'], ['top', 'left']],
+            ['.menu:popover-open', ['inset'], ['left']],
+            ['.view', ['padding', 'padding-inline'], ['right']],
+            ['.view', ['padding'], ['top']],
+          ] as const) {
+            const found = Arr.filter(
+              wide,
+              (d) => d.within.at(-1) === selector && Arr.contains(properties, d.property)
+            )
+            expect(found.length, selector).toBeGreaterThan(0)
+            for (const d of found) {
+              for (const side of sides) {
+                expect(d.value, `${Arr.join(d.within, ' › ')} ${d.property}`).toContain(
+                  `env(safe-area-inset-${side})`
+                )
+              }
+            }
           }
         })
     )

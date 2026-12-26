@@ -174,7 +174,7 @@
     --sport-ink: #255b9c;
     --sport-tint: #edf1f6;
     --sport-on: #ffffff;
-    --meals: #a58a07;
+    --meals: #9e8406;
     --meals-ink: #695205;
     --meals-tint: #f5f1e7;
     --meals-on: #0a0a0a;
@@ -186,6 +186,15 @@
     --ahead-ink: #166845;
     --ahead-tint: #ebf3f1;
     --ahead-on: #ffffff;
+    /* The dial and the sky print in paper's greys, the map's ground in paper's (a canvas prints as
+       the screen drew it) */
+    --sky-morning: #f4ebe3;
+    --sky-afternoon: #e9eef2;
+    --sky-evening: #f1e9ec;
+    --sky-night: #e9e9f0;
+    --dial-lit: #ffffff;
+    --dial-dark: #e7e7e3;
+    --dial-track: rgba(10, 10, 10, 0.05);
     --zone-1: #8daed6;
     --zone-2: #5b87bd;
     --zone-3: #255b9c;
@@ -199,6 +208,13 @@
     --good: #377029;
     --critical: #a71f43;
     --warning-ink: #756208;
+    --relief-1: #f2f1ec;
+    --relief-2: #e9e6dd;
+    --relief-3: #e0dcd1;
+    --relief-4: #d8d3c6;
+    --relief-5: #d1cbbe;
+    --relief-shade: #cdc7ba;
+    --relief-light: #ffffff;
   }
 }
 
@@ -239,13 +255,18 @@
 :root .card.tinted {
   background: var(--corners), var(--place-tint);
 }
+/* The journal the thread's pane frees of its panel keeps none */
+:root .thread-pane > .journal {
+  background: none;
+}
 /* A figure is lit */
 :root .hero {
   text-shadow: 0 0 24px color-mix(in srgb, var(--place) 40%, transparent);
 }
 /* The filled buttons: two corners cut (but under the focus ring, which the cut would hide); an
    outlined one keeps its four, the cut would open its outline */
-:root :is(button.primary, a.cta:not(.quiet), .file-button, .say-button):not(:focus-visible) {
+:root :is(button.primary, a.cta:not(.quiet), .say-button):not(:focus-visible),
+:root .file-button:not(:has(:focus-visible)) {
   clip-path: var(--cut);
 }
 :root :is(button.secondary, a.cta.quiet) {

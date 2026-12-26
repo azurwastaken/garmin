@@ -191,7 +191,7 @@ a.thread-title:hover {
   align-items: baseline;
   gap: 8px;
   min-height: 24px;
-  color: var(--place-ink);
+  color: var(--ink);
   font-size: 15px;
   font-weight: 620;
 }
@@ -355,7 +355,7 @@ a.thread-title:hover {
   margin: 0;
 }
 .thread-pane > .journal small a {
-  padding-block: 15px;
+  padding-block: 16px;
 }
 
 @media (min-width: 600px) {

@@ -40,7 +40,7 @@
 .hello .kicker {
   min-height: 44px;
   margin: 0;
-  padding-right: 52px;
+  padding-right: 48px;
   color: var(--ink-2);
 }
 .hello h1 {
@@ -149,7 +149,7 @@
   stroke-width: 2.5;
 }
 .dial-hour {
-  fill: var(--muted);
+  fill: var(--ink-2);
   font: 400 17px var(--figure);
 }
 .dial-hour.major {
@@ -300,7 +300,7 @@
 .dial-centre :is(a.cta, button) {
   min-height: 44px;
   margin-top: 4px;
-  padding: 0 18px;
+  padding: 0 16px;
   font-size: 15px;
 }
 .dial-back {
