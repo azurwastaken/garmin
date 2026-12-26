@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Layer, Array as Arr } from 'effect'
+import { Effect, Layer } from 'effect'
 import { Router } from 'effect/ui'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -17,8 +17,8 @@ import { apiOf } from '../testing.ts'
 
 import { AnalysesPage } from './analyses-page.ts'
 
-// The /analyses page on a test host: what the nights say over the period asked, its café section
-// only while the caffeine part is on
+// The /analyses page on a test host: what goes with a better night, as sentences over the period
+// asked, the strongest first and the weak ones folded; the caffeine's only while its part is on
 
 type Period = (typeof ANALYSIS_PERIODS)[number]
 
@@ -59,27 +59,19 @@ const analyses = (
 
 const period = HtmlLocator.role('navigation', { name: 'Période' })
 const periodLink = (name: string) => HtmlLocator.role('link', { name }).pipe(Locator.inside(period))
-const heading = (name: string | RegExp) => HtmlLocator.role('heading', { name, level: 2 })
-const chart = (name: RegExp) => HtmlLocator.role('img', { name })
-
-const SECTIONS = [
-  "Score selon l'heure d'endormissement",
-  'Score selon la durée de sommeil',
-  'Régularité',
-  'Charge de la veille et nuit',
-  'Dîner et sommeil',
-  'Nuits notées',
-]
+const heading = (name: string | RegExp, level = 2) => HtmlLocator.role('heading', { name, level })
+// What is folded is found among the hidden (the test host opens no <details>)
+const folded = (role: 'list', name: string) => HtmlLocator.role(role, { name, hidden: true })
 
 describe('AnalysesPage', () => {
-  test.effect('shows the loading line until the analysis arrives', () => {
+  test.effect('shows its head until the analysis arrives', () => {
     const { layer } = analyses(['sleep'], { calls: { Analyses: () => Effect.never } })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(AnalysesPage, { route: AppRoute.Analyses() })
       assert.strictEqual(play.root.head().title, 'Analyses')
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Analyses', level: 1 })).toExist()
+      yield* play.expect(heading('Analyses', 1)).toExist()
       yield* play.expect(Locator.text('Chargement…')).toExist()
-      yield* play.expect(Locator.text('Des associations, jamais des causes')).toExist()
+      yield* play.expect(Locator.text('Une association n’est pas une cause.')).toExist()
       yield* play.expect(periodLink('90 jours')).toHaveAttribute('aria-current', 'page')
     }).pipe(over(layer))
   })
@@ -94,66 +86,80 @@ describe('AnalysesPage', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('shows what the nights say, without the café while its part is off', () => {
+  test.effect('says what will come before any night, and the one thing to do', () => {
+    const { layer } = analyses(['sleep'], { view: viewOf({ sleep: insightsOf({ nights: 0 }) }) })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(AnalysesPage, { route: AppRoute.Analyses() })
+      yield* play
+        .expect(Locator.className('empty'))
+        .toHaveText(/^Ce qui va avec tes meilleures nuits viendra ici\./u)
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Connecter Garmin' }))
+        .toHaveAttribute('href', '/garmin')
+      yield* play.expect(heading('Régularité')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says the strongest link first, folds the weak ones, without the café', () => {
     const { layer, asked } = analyses(['sleep'])
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(AnalysesPage, { route: AppRoute.Analyses() })
       assert.deepStrictEqual(asked, [90])
-      const headings = play.root.all(HtmlLocator.role('heading', { level: 2 }))
-      assert.deepStrictEqual(
-        Arr.map(headings, (node) => Locator.textOf(node)),
-        SECTIONS
-      )
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText(
+          'Sur tes 23 dernières nuits, le lien le plus net est avec la durée de tes nuits.'
+        )
+
+      // The strongest, drawn, its numbers on demand
+      const strongest = Locator.className('assoc-first')
+      yield* play.expect(heading('Durée de la nuit', 3).pipe(Locator.inside(strongest))).toExist()
+      yield* play.expect(Locator.text('Lien net').pipe(Locator.inside(strongest))).toExist()
+      yield* play
+        .expect(Locator.className('assoc-sentence').pipe(Locator.inside(strongest)))
+        .toHaveText(
+          'Après 7 h à 7 h 30 de sommeil, ton score de sommeil est de 84 en moyenne, 8 points de plus qu’après 6 h 30 à 7 h de sommeil.'
+        )
+      yield* play
+        .expect(Locator.className('assoc-dots').pipe(Locator.inside(strongest)))
+        .toHaveText('6 h 30–7 h767 h–7 h 3084')
+      yield* play
+        .expect(folded('list', 'Les chiffres : Durée de la nuit'))
+        .toHaveText(/^6 h 30–7 hNuits 6, Score 76 ± 4, HRV –/u)
+
+      // The load of the day before gives the same score: a weak link, folded
+      yield* play.expect(heading('Les autres liens')).toBeAbsent()
+      yield* play.expect(Locator.text('Un lien faible')).toExist()
       yield* play
         .expect(
           Locator.text(
-            'Sur les 23 nuits mesurées depuis le 11/12/2025 · des associations, jamais des causes'
+            'Sans entraînement la veille ou après une charge de moins de 100 la veille, ton score de sommeil est le même, 80 en moyenne.'
           )
         )
         .toExist()
 
-      // The measured bedtime bucket is charted, the one with too few nights only tabled
+      // What waits for more nights
+      yield* play
+        .expect(HtmlLocator.role('list', { name: 'En attente de nuits' }))
+        .toHaveText(
+          /^Heure d’endormissementIl faut 5 nuits au moins dans deux tranches\. Une seule les a\.Heure du dînerAucun dîner noté/u
+        )
+      yield* play.expect(heading('Caféine du soir', 3)).toBeAbsent()
+      yield* play.expect(Locator.text('Caféine du soir')).toBeAbsent()
+
+      // Beside: regularity, each evening folded, and the tagged nights
       yield* play
         .expect(
-          chart(
-            /^Score de sommeil moyen selon l'heure d'endormissement : avant 23:30 82,4 \(9 nuits\) ; trop peu de nuits 23:30–00:30/u
+          Locator.text(
+            'Il faut 5 nuits pour dire si tes horaires sont réguliers, tu en as 3. Le vendredi et le samedi, ta nuit se décale de 48 min plus tard.'
           )
         )
         .toExist()
-      const bedtime = HtmlLocator.role('table', {
-        name: "Récupération selon l'heure d'endormissement",
-      })
       yield* play
-        .expect(HtmlLocator.role('row', { name: /^avant 23:30/u }).pipe(Locator.inside(bedtime)))
-        .toHaveText(/^avant 23:30982,4 ± 3,1–/u)
-      yield* play
-        .expect(HtmlLocator.role('row', { name: /^23:30–00:30/u }).pipe(Locator.inside(bedtime)))
-        .toHaveText(/^23:30–00:303 trop peu–/u)
-      // The plateau's row is flagged
-      yield* play.expect(Locator.text('7 h–7 h 30 · plateau')).toExist()
-      yield* play.expect(Locator.text('± 42 min')).toExist()
-      yield* play.expect(Locator.text('3 nuits, trop peu')).toExist()
-      yield* play.expect(Locator.text('+0 h 48')).toExist()
-      yield* play
-        .expect(HtmlLocator.role('table', { name: 'Nuits par soir de la semaine' }))
-        .toExist()
-
-      // The nights by the load of the day before
-      const load = HtmlLocator.role('table', {
-        name: 'Récupération selon la charge d’entraînement de la veille',
-      })
-      yield* play
-        .expect(HtmlLocator.role('columnheader', { name: 'Charge de la veille' }))
-        .toExist()
-      yield* play
-        .expect(HtmlLocator.role('row', { name: /^moins de 100/u }).pipe(Locator.inside(load)))
-        .toHaveText(/^moins de 100980 ± 2––––$/u)
-
-      yield* play.expect(Locator.text('Aucun dîner noté', { exact: false })).toExist()
+        .expect(folded('list', 'Nuits par soir de la semaine'))
+        .toHaveText('Le lundi3 nuits, score –23:05Le vendredi6 nuits, score 78 ± 500:00')
       yield* play.expect(Locator.text('Aucune note de compléments', { exact: false })).toExist()
-      // Tonight's advice stays on the sleep page
       yield* play.expect(Locator.text('Fenêtre conseillée')).toBeAbsent()
-      yield* play.expect(heading('Caféine et sommeil')).toBeAbsent()
     }).pipe(over(layer))
   })
 
@@ -179,27 +185,44 @@ describe('AnalysesPage', () => {
     })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(AnalysesPage, { route: AppRoute.Analyses() })
-      // Between the dinners and the tagged nights
-      const headings = play.root.all(HtmlLocator.role('heading', { level: 2 }))
-      assert.deepStrictEqual(
-        Arr.map(headings.slice(4), (node) => Locator.textOf(node)),
-        ['Dîner et sommeil', 'Caféine et sommeil', 'Nuits notées']
-      )
+      yield* play.expect(heading('Les autres liens')).toExist()
+      yield* play.expect(heading('Caféine du soir', 3)).toExist()
       yield* play
         .expect(
-          HtmlLocator.role('table', {
-            name: "Plus de 50 mg à l'endormissement est associé à : Score de sommeil −6,6",
-          })
+          Locator.text(
+            'Avec 50 mg ou moins au coucher, ton score de sommeil est de 78 en moyenne, 7 points de plus qu’avec plus de 50 mg de caféine au coucher.'
+          )
         )
         .toExist()
       yield* play
-        .expect(HtmlLocator.role('row', { name: /^Score de sommeil/u }))
-        .toHaveText(/71,4 n=1278 n=15−6,6/u)
+        .expect(folded('list', 'Les chiffres : Caféine du soir'))
+        .toHaveText(
+          'ScorePlus de 50 mg (12 nuits) 71,4, 50 mg ou moins (15 nuits) 78, Écart −6,6HRVNuits 4 et 15 sur 10, trop peu'
+        )
+      yield* play
+        .expect(
+          Locator.text('Le temps pour s’endormir n’est pas dans les données de Garmin', {
+            exact: false,
+          })
+        )
+        .toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('waits for the caffeine’s nights, and says how many there are', () => {
+    const { layer } = analyses(['sleep', 'caffeine'])
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(AnalysesPage, { route: AppRoute.Analyses() })
+      yield* play
+        .expect(HtmlLocator.role('list', { name: 'En attente de nuits' }))
+        .toHaveText(
+          /Caféine du soirIl faut 10 nuits de chaque côté\. Tu en as 3 avec plus de 50 mg au coucher et 6 avec 50 mg ou moins\./u
+        )
     }).pipe(over(layer))
   })
 
   test.effect(
-    'tables the dinners, the tagged nights and the supplements once there are some',
+    'reads the dinners, the tagged nights and the supplements once there are some',
     () => {
       const side = { nights: 9, score, hrv: few, resting_hr: few }
       const { layer } = analyses(['sleep'], {
@@ -265,23 +288,26 @@ describe('AnalysesPage', () => {
       })
       return Effect.gen(function* () {
         const play = yield* HtmlPlay.make(AnalysesPage, { route: AppRoute.Analyses() })
+        // One dinner bucket measured: it waits for a second
         yield* play
-          .expect(
-            HtmlLocator.role('table', {
-              name: 'Récupération selon le temps entre le dîner et le sommeil',
-            })
+          .expect(HtmlLocator.role('list', { name: 'En attente de nuits' }))
+          .toHaveText(
+            /Heure du dînerIl faut 5 nuits au moins dans deux tranches\. Une seule les a\./u
           )
-          .toHaveText(/moins de 2 h980 ± 2/u)
-        const tagged = HtmlLocator.role('table', { name: 'Nuits notées : journal et compléments' })
-        yield* play.expect(tagged).toHaveText(/09\/03\/2026alcool · deux bières714852/u)
-        yield* play.expect(tagged).toHaveText(/02\/03\/2026compléments · début : magnésium–––/u)
+        const tagged = HtmlLocator.role('list', { name: 'Nuits notées : journal et compléments' })
         yield* play
-          .expect(
-            HtmlLocator.role('table', {
-              name: "Compléments : les nuits depuis le 02/03/2026 contre les 28 jours d'avant",
-            })
+          .expect(tagged)
+          .toHaveText(/^Alcool deux bièresNuit du 09\/03\/2026score 71, HRV 48, cœur 52/u)
+        yield* play
+          .expect(tagged)
+          .toHaveText(/Compléments début de magnésiumNuit du 02\/03\/2026score –, HRV –, cœur –$/u)
+        // The same score before and since: a weak link, folded, its numbers on demand
+        yield* play.expect(Locator.text('Un lien faible')).toExist()
+        yield* play
+          .expect(folded('list', 'Les chiffres : Compléments'))
+          .toHaveText(
+            '28 jours avantNuits 9, Score 80 ± 2, HRV –, Cœur au repos –depuis le 2 marsNuits 9, Score 80 ± 2, HRV –, Cœur au repos –'
           )
-          .toHaveText(/28 jours avant980 ± 2––depuis le 02\/03\/2026980 ± 2––/u)
       }).pipe(over(layer))
     }
   )
@@ -326,8 +352,8 @@ describe('AnalysesPage', () => {
     const { layer } = analyses(['sleep'])
     return Effect.gen(function* () {
       const result = yield* ssr(AnalysesPage, { route: AppRoute.Analyses() })
-      assert.include(result.html, 'Charge de la veille et nuit')
-      assert.include(result.adopted, '/AnalysesPage/StackedColumns[bedtime]')
+      assert.include(result.html, 'le lien le plus net est avec la durée de tes nuits')
+      assert.include(result.html, 'Régularité')
     }).pipe(over(layer))
   })
 })
