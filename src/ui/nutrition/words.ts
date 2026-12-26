@@ -26,42 +26,42 @@ export const statusText = (
       return {
         label: 'Dans la cible',
         tone: 'good',
-        advice: `Entre ${fmt(min, 2)} et ${fmt(max, 2)} kg perdus par semaine : continue ainsi.`,
+        advice: `Entre ${fmt(min, 2)} et ${fmt(max, 2)} kg perdus par semaine, continue ainsi.`,
       }
     }
     case 'too-fast': {
       return {
         label: 'Perte trop rapide',
         tone: 'bad',
-        advice: `Plus de ${fmt(max, 2)} kg par semaine : tu risques de perdre du muscle et de te blesser. Mange un peu plus les jours faciles.`,
+        advice: `Plus de ${fmt(max, 2)} kg par semaine, tu risques de perdre du muscle et de te blesser. Mange un peu plus les jours faciles.`,
       }
     }
     case 'slow': {
       return {
         label: 'Plus lent que la cible',
         tone: 'wait',
-        advice: `Moins de ${fmt(min, 2)} kg par semaine : ça avance, mais sous la cible.`,
+        advice: `Moins de ${fmt(min, 2)} kg perdus par semaine, sous la cible du plan.`,
       }
     }
     case 'stalled': {
       return {
         label: 'Stagnation',
         tone: 'wait',
-        advice: `Moins de ${fmt(plan.stall_kg_per_week, 2)} kg par semaine après ${plan.stall_after_days} jours de déficit : à revoir avec le coach.`,
+        advice: `Moins de ${fmt(plan.stall_kg_per_week, 2)} kg par semaine après ${plan.stall_after_days} jours de déficit. À revoir avec le coach.`,
       }
     }
     case 'too-few': {
       return {
         label: 'Pas assez de pesées',
         tone: 'wait',
-        advice: `Il faut au moins ${MIN_SLOPE_WEIGH_INS} pesées et ${MIN_SLOPE_SPAN_DAYS} jours de moyennes sur 7 jours dans la phase pour une tendance fiable : pèse-toi le matin, plusieurs fois par semaine.`,
+        advice: `Il faut au moins ${MIN_SLOPE_WEIGH_INS} pesées et ${MIN_SLOPE_SPAN_DAYS} jours de moyennes sur 7 jours dans la phase pour une tendance fiable. Pèse-toi le matin, plusieurs fois par semaine.`,
       }
     }
     case 'maintenance': {
       return {
         label: 'Maintien',
         tone: 'good',
-        advice: 'Phase de maintien : le poids doit rester stable.',
+        advice: 'Phase de maintien, le poids doit rester stable.',
       }
     }
     case 'no-phase': {
