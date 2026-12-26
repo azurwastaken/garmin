@@ -136,7 +136,7 @@ describe('SayBox', () => {
         'DeleteCaffeine',
         'ForgetThings',
       ])
-      yield* play.expect(toast).toHaveText('')
+      yield* play.expect(toast).toBeAbsent()
     }).pipe(over(server.layer))
   })
 

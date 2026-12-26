@@ -894,20 +894,25 @@ const SayBoxNoDeps = Html.component({
           Body(h, model, box),
           model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error)
         ),
-      // Always there, so that what comes in is read out
+      // The live region is always there, so that what comes in is read out; the toast only while
+      // it speaks, so that no empty status stands in the page
       h.div
-        .class('toast')
-        .attr('role', 'status')
+        .attrs({ 'aria-live': 'polite', 'aria-atomic': 'true' })
+        .class('say-live')
         .children(
-          model.toast !== null && [
-            h.span('C’est noté.'),
-            h.button
-              .attrs({ type: 'button' })
-              .class('secondary')
-              .disabled(model.pending)
-              .on('click', SayBoxMessage.ClickedUndo())
-              .children('Annuler'),
-          ]
+          model.toast !== null &&
+            h.div
+              .class('toast')
+              .attr('role', 'status')
+              .children(
+                h.span('C’est noté.'),
+                h.button
+                  .attrs({ type: 'button' })
+                  .class('secondary')
+                  .disabled(model.pending)
+                  .on('click', SayBoxMessage.ClickedUndo())
+                  .children('Annuler')
+              )
         )
     )
   },

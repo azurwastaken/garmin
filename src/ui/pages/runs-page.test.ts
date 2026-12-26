@@ -168,6 +168,8 @@ describe('RunsPage', () => {
           Router.memory({ routes: AppRoute, url: '/runs' }),
           apiOf({
             Settings: () => Effect.succeed({ theme: 'classic' as const, features: [] }),
+            // The shell's « Dis-moi », not read here
+            SayBox: () => Effect.succeed({ assistant: false, features: [] }),
             Runs: ({ span }) => {
               asked.push(span)
               return Effect.succeed(runsView(span, RUNS))

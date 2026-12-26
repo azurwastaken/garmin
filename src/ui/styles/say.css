@@ -1,1 +1,427 @@
-/* The one field for everything (ui/say) */
+/* « Dis-moi », the one field for everything (ui/say). A phone has it as a sheet that rises from the
+   bottom, the field last, at the thumb; from 600px it is a panel over the page, the field first. What
+   was said sits between the two: the examples, what Claude is reading, the drafts, the answer. */
+
+.say:popover-open {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top));
+  margin: 0;
+  padding: 8px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  border: 0;
+  border-radius: var(--round-4) var(--round-4) 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--lift);
+}
+/* The page stays behind, faded: one is still on it */
+.say::backdrop {
+  background: color-mix(in srgb, var(--page) 70%, transparent);
+}
+
+.say-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+}
+.say-head h2 {
+  font: var(--voice-weight) 26px/1.2 var(--voice);
+  letter-spacing: var(--voice-spacing);
+}
+.say-head .icon-button {
+  margin-right: -8px;
+}
+
+/* What was said, and what comes back: it scrolls, the field and the foot stay */
+.say-body {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: 16px;
+  min-height: 0;
+  padding: 8px 0 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.say-body:empty {
+  display: none;
+}
+.say-lead {
+  max-width: 30em;
+  color: var(--ink-2);
+  font: var(--voice-weight) 19px/1.4 var(--voice);
+  text-wrap: pretty;
+}
+
+/* What one can say, quoted: a tap writes it */
+.say-examples {
+  display: grid;
+  justify-items: start;
+  margin: -8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.say-examples button {
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: var(--voice-weight) 17px/1.3 var(--voice);
+  text-align: left;
+  cursor: pointer;
+}
+.say-examples button:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+
+/* What is said without typing, in the colour of the place that keeps it */
+.say-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.say-shortcuts > :is(label, button, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--place-tint);
+  color: var(--place-ink);
+  font: 600 15px/1.2 var(--sans);
+  text-decoration: none;
+  cursor: pointer;
+}
+.say-shortcuts .icon {
+  color: var(--place);
+}
+
+/* The field: the words, the photo, the send, on one sunk ground */
+.say-form {
+  display: grid;
+  flex: none;
+  gap: 12px;
+  padding-top: 8px;
+}
+.say-compose {
+  display: grid;
+  gap: 4px;
+  padding: 4px 8px 8px 4px;
+  border-radius: var(--round-3);
+  background: var(--wash);
+}
+.say-compose:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+}
+.say-field {
+  min-height: 56px;
+  max-height: 32dvh;
+  padding: 12px;
+  border: 0;
+  background: none;
+  font-size: 17px;
+  resize: none;
+  field-sizing: content;
+}
+.say-field:focus {
+  outline: 0;
+}
+.say-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.say-photo {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.say-photo:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.say-photo:has(img) {
+  border-radius: var(--round-1);
+}
+.say-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.say-photo:has(:focus-visible) {
+  outline: 2px solid var(--place);
+  outline-offset: 2px;
+}
+.say-send {
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 16px 0 20px;
+}
+.say-form > button.secondary {
+  justify-self: start;
+}
+.say-note .ask-sent {
+  color: var(--muted);
+  font-size: 13px;
+}
+.say-failed {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--critical);
+  font-weight: 540;
+}
+.say-failed .icon {
+  margin-top: 2px;
+}
+
+/* While Claude reads: the words or the photo sent, and the shape of what comes */
+.say-said {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding-left: 16px;
+  border-left: 2px solid var(--line);
+  color: var(--ink-2);
+  font: var(--voice-weight) 19px/1.4 var(--voice);
+}
+.say-said:not(:has(p)) {
+  padding: 0;
+  border: 0;
+}
+.say-said img {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--round-1);
+  object-fit: cover;
+}
+.say-asked {
+  color: var(--muted);
+  font: var(--voice-weight) 17px/1.4 var(--voice);
+}
+.say-wait {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 540;
+}
+.say-ghosts {
+  display: grid;
+  gap: 8px;
+}
+.say-ghosts {
+  gap: 12px;
+}
+.say-ghosts > i {
+  display: block;
+  width: 100%;
+  height: 24px;
+  border-radius: var(--pill);
+  background: var(--wash);
+}
+.say-ghosts > i + i {
+  width: 72%;
+}
+.say-ghosts > i + i + i {
+  width: 48%;
+}
+
+/* What came back: the answer in the coach's voice, the drafts on hairlines */
+.answer {
+  max-width: 32em;
+  color: var(--ink);
+  font: var(--voice-weight) 21px/1.45 var(--voice);
+  text-wrap: pretty;
+}
+.say-count {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 540;
+}
+.drafts {
+  margin: -8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.draft {
+  display: grid;
+  grid-template:
+    'kind side' auto
+    'main main' auto
+    'edit edit' auto
+    'error error' auto / minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 12px 0 16px;
+}
+.draft + .draft {
+  border-top: 1px solid var(--line);
+}
+.draft-kind {
+  display: inline-flex;
+  grid-area: kind;
+  align-items: center;
+  gap: 8px;
+  color: var(--place-ink);
+  font-size: 14px;
+  font-weight: 620;
+}
+.draft-kind .icon {
+  color: var(--place);
+}
+.draft-main {
+  display: grid;
+  grid-area: main;
+  gap: 4px;
+}
+.draft-main > p {
+  font-size: 17px;
+  font-weight: 540;
+  line-height: 1.35;
+}
+.draft-main > small {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.draft-foods {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.draft-foods li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 16px;
+}
+.draft-foods .figures {
+  color: var(--ink-2);
+  font-family: var(--figure);
+  white-space: nowrap;
+}
+.draft-side {
+  display: flex;
+  grid-area: side;
+  align-items: center;
+  gap: 4px;
+  margin: -8px -8px -8px 0;
+}
+.draft-side button.small {
+  margin-right: 4px;
+  border: 1px solid var(--line);
+  background: none;
+}
+.draft-edit {
+  display: grid;
+  grid-area: edit;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 16px;
+  border-radius: var(--round-2);
+  background: var(--wash);
+}
+.draft-edit .icon-button {
+  justify-self: start;
+}
+.draft .error {
+  grid-area: error;
+  color: var(--critical);
+  font-size: 14px;
+}
+.say-dropped {
+  color: var(--muted);
+  font-size: 14px;
+}
+.say-dropped .note {
+  color: var(--ink-2);
+  font-weight: 620;
+}
+.say-dropped ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+/* The way out of a state: its main button first, the width of a thumb's reach */
+.say-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+}
+.say-foot > button {
+  flex: 1 1 160px;
+}
+
+@media (min-width: 600px) {
+  .say:popover-open {
+    inset: 0;
+    width: min(640px, calc(100% - 48px));
+    height: fit-content;
+    max-height: 76dvh;
+    margin: 12dvh auto auto;
+    padding: 8px 24px 24px;
+    border-radius: var(--round-4);
+  }
+  .say-head {
+    order: -2;
+  }
+  .say-form {
+    order: -1;
+    padding-top: 0;
+  }
+  .say-body {
+    padding: 24px 0 0;
+  }
+  .say-foot {
+    padding-top: 24px;
+  }
+  .say-foot > button {
+    flex: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .say:popover-open {
+    transition:
+      translate 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 160ms ease-out;
+  }
+  @starting-style {
+    .say:popover-open {
+      translate: 0 100%;
+    }
+  }
+  .say-ghosts > i {
+    animation: waiting 1.2s ease-in-out infinite alternate;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 600px) {
+  @starting-style {
+    .say:popover-open {
+      translate: 0 -8px;
+      opacity: 0;
+    }
+  }
+}
