@@ -87,7 +87,7 @@ describe('one more coffee', () => {
 
   test('fits until it and what is already there leave 25 mg at bedtime', () => {
     const last = lastOneMore([morning], at('2026-11-24T08:00:00.000Z'), bedtime) ?? 0
-    expect(new Date(last).toISOString()).toBe('2026-11-24T08:38:47.000Z')
+    expect(last).toBe(at('2026-11-24T08:38:47.000Z'))
     expect(caffeineAt([morning, { at: last, mg: 95 }], bedtime)).toBeCloseTo(25, 2)
     // The one taken at the cut-off would leave 36 mg
     expect(caffeineAt([morning, { at: bedtime - CUTOFF_BEFORE_MS, mg: 95 }], bedtime)).toBeCloseTo(
