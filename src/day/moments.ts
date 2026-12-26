@@ -399,7 +399,8 @@ export const momentsOf = (
   const drafts = [
     ...wakeOf(input.wake),
     ...Arr.map(input.activities, activityOf),
-    ...Arr.map(input.sessions, sessionOf(now >= SESSION_UNTIL)),
+    // Late from 20:00 to midnight: after it, the sessions are the new day's
+    ...Arr.map(input.sessions, sessionOf(now >= SESSION_UNTIL && wall.clock >= '05:00')),
     ...(input.meals === null
       ? []
       : [

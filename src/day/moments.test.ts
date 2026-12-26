@@ -243,6 +243,20 @@ describe('the moments', () => {
     expect(day.anytime[0]?.state).toBe('missed')
   })
 
+  test('keeps the session of the day that begins ahead after midnight', () => {
+    const footing = {
+      id: '1',
+      name: 'Footing 45’',
+      sport: 'running',
+      minutes: 45,
+      decided: 'Fais la séance prévue',
+      href: null,
+      rest: false,
+    }
+    expect(momentsOf(input('00:30', { sessions: [footing] })).anytime[0]?.state).toBe('ahead')
+    expect(momentsOf(input('23:30', { sessions: [footing] })).anytime[0]?.state).toBe('missed')
+  })
+
   test('gives the same ids from one read to the next', () => {
     const one = momentsOf(input('09:00', { activities: [activity(3, '07:00')] }))
     const two = momentsOf(input('09:20', { activities: [activity(3, '07:00')] }))

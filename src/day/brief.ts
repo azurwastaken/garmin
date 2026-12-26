@@ -439,15 +439,20 @@ const partLines = (input: BriefInput): ReadonlyArray<Line | null> => {
           ]
     }
     case 'night': {
-      return [
-        input.bed === null
-          ? ['Couche-toi maintenant, chaque heure de sommeil compte.']
-          : [
+      const { bed } = input
+      if (bed === null) {
+        return [['Couche-toi maintenant, chaque heure de sommeil compte.']]
+      }
+      // Before the bedtime, the bedtime; past it, what is left of the night
+      return bed.past
+        ? [
+            [
               'Couche-toi maintenant. Il te reste ',
-              link(sleepSaid(input.bed.sleep_s), AppRoute.Sleep.href()),
+              link(sleepSaid(bed.sleep_s), AppRoute.Sleep.href()),
               ' de sommeil.',
             ],
-      ]
+          ]
+        : [bedLine(bed)]
     }
   }
 }

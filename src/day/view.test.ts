@@ -364,6 +364,20 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     ['Bonsoir.', 'Il est l’heure d’aller au lit. Il te reste 8 h 30 de sommeil.'],
   ],
   [
+    'late in the evening, before a bedtime past midnight',
+    { clock: '23:05', plan: planned(750) },
+    ['Il est tard.', 'Au lit vers 00:30 pour 6 h 40 de sommeil.'],
+  ],
+  [
+    'up early, two hours before the wake',
+    { clock: '04:40', plan: planned(670, 1080) },
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Rien de prévu : repos, ou une sortie libre facile.',
+    ],
+  ],
+  [
     'in the night, Garmin disconnected',
     { clock: '02:30', garmin: OFF },
     ['Il est tard.', 'Couche-toi maintenant. Il te reste 4 h 40 de sommeil.'],
@@ -611,6 +625,24 @@ describe('the day', () => {
       km: 42.2,
       predicted_s: 11_400,
     })
+  })
+
+  test('says only last night under « Ta nuit », none of the night before', () => {
+    const view = dayViewOf(
+      dayInput({ clock: '08:00', readings: readings(null), night: night(26_460, '2026-12-06') })
+    )
+    expect(view.night).toBeNull()
+    expect(view.brief.lines[0]).toStrictEqual(['La montre n’a pas encore envoyé ta nuit.'])
+  })
+
+  test('counts the night the clocks go forward an hour shorter', () => {
+    const input = dayInput({ clock: '22:00' })
+    const view = dayViewOf({ ...input, at: at('22:00', '2027-03-27') })
+    expect(view.brief.lines).toContainEqual([
+      'Au lit vers ',
+      { text: '23:10', href: '/sleep' },
+      ' pour 7 h de sommeil.',
+    ])
   })
 
   test('a plan sets tonight’s bed', () => {
