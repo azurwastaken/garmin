@@ -855,14 +855,16 @@ describe('the day', () => {
 })
 
 describe('a pain that rises or falls', () => {
-  const days = [addDays(DAY, -2), addDays(DAY, -1), DAY]
+  const from = addDays(DAY, -2)
   test.for([
     [[3, 6, 4], 'Ton tendon rotulien droit est à 4 sur 10, et ça baisse.', 'va mieux'],
     [[6, 3, 4], 'Ton tendon rotulien droit est à 4 sur 10, et ça monte.', 'fait plus mal'],
   ] as const)('%j: the home and the body page say the same', ([levels, home, body]) => {
-    const pains = Arr.map(levels, (level, index) => pain(level, 'patellar_ligament_r', days[index]))
+    const pains = Arr.map(levels, (level, index) =>
+      pain(level, 'patellar_ligament_r', addDays(from, index))
+    )
     expect(said(dayViewOf(dayInput({ clock: '07:42', pains })).brief)).toContain(home)
-    const history = bodyHistory({ from: days[0], to: DAY }, pains, anatomyCatalog)
+    const history = bodyHistory({ from, to: DAY }, pains, anatomyCatalog)
     const structures = Arr.map(history.structures, (trend) => ({
       ...trend,
       french: trend.names?.french ?? null,
