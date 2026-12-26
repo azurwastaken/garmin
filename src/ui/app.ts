@@ -38,6 +38,7 @@ import { StrengthSessionPage } from './pages/strength-session-page.ts'
 import { WeekPage } from './pages/week-page.ts'
 import { GetSettings } from './queries/get-settings.ts'
 import { AppRoute, BARE, FEATURE_OF } from './routes.ts'
+import { SayBox } from './say/say-box.ts'
 
 // The app's root: the route, the chrome around the page and the page itself. One navigation, the
 // five places: along the bottom on a phone, a rail on a tablet, a sidebar with each place's pages on
@@ -109,12 +110,22 @@ const LogoutForm = <M>(h: Html.H<M>) =>
     .attrs({ method: 'post', action: '/auth/logout' })
     .children(h.button.attr('type', 'submit').children('Déconnexion'))
 
-// Always at hand: a meal, a coffee, a thing to remember, a question (ui/say)
+// Always at hand: a meal, a coffee, a thing to remember, a question (ui/say). `/` or Ctrl+K opens it
+// too, unless one is typing; the sidebar's button shows the key
 const SayButton = <M>(h: Html.H<M>) =>
   h.button
     .class('say-button')
-    .attrs({ type: 'button', popovertarget: 'say' })
-    .children(Icon(h, 'plus', 24), h.span('Dis-moi…'))
+    .attrs({
+      type: 'button',
+      popovertarget: 'say',
+      'aria-label': 'Dis-moi',
+      'aria-keyshortcuts': '/ Control+K',
+    })
+    .children(
+      Icon(h, 'plus', 24),
+      h.span('Dis-moi…'),
+      h.kbd.attr('aria-hidden', 'true').children('/')
+    )
 
 const NotFound = <M>(h: Html.H<M>) =>
   h.main
@@ -245,7 +256,9 @@ const AppNoDeps = Html.component({
               ),
             page
           ),
-        SayButton(h)
+        SayButton(h),
+        // Its box, keyed by the path: following a link closes it
+        SayBox(h, { key: `say ${key}` })
       )
   },
 })
