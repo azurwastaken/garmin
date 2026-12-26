@@ -497,12 +497,13 @@ const actionOf = (input: BriefInput): Brief['action'] => {
     : null
 }
 
-// Run 0,8 of a race's distance, the race is run; without a distance on either side, a run of an
-// hour. A warm-up or the ride to the start is not it
+// A run of 0,8 of a race's distance, the race is run; without a distance on either side, a run of
+// an hour. A warm-up or the ride to the start is not it
 const isTheRace = (race: DayRace) => (activity: WeekActivity) =>
-  race.km > 0 && activity.km !== null && activity.km > 0
+  Str.includes('running')(activity.sport) &&
+  (race.km > 0 && activity.km !== null && activity.km > 0
     ? activity.km >= race.km * 0.8
-    : Str.includes('running')(activity.sport) && activity.minutes >= 60
+    : activity.minutes >= 60)
 
 // A race of today that is run: the day goes on as any other
 const raceRun = ({ race, activities }: BriefInput) =>

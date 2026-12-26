@@ -537,7 +537,8 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       clock: '13:00',
       races: [raceOn(DAY)],
       activities: [
-        activity(1, '11:30', { sport: 'cycling', minutes: 20, elapsed_minutes: 20, km: 7 }),
+        // As long as the race: a ride is never the race
+        activity(1, '11:30', { sport: 'cycling', minutes: 50, elapsed_minutes: 50, km: 22 }),
       ],
     },
     [
