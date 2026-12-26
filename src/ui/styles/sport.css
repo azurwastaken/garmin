@@ -2,6 +2,7 @@
    From 1024px the sums stand beside the rest. --- */
 .sessions-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 32px;
 }
 .sessions-page > section,

@@ -1,8 +1,8 @@
 /* The nights (ui/pages/sleep-page.ts, analyses-page.ts, ui/sleep/) */
 
 /* The stages' one violet ramp, from the place's colour: light sleep toward the surface, deep toward
-   the ink, awake apart in the axis' neutral. Its three steps keep apart and the lightest clears the
-   surface, on this theme's light and dark (checked with a palette validator, 2026-12-26). */
+   the ink, awake apart in the axis' neutral. Its three steps keep apart in every theme; the lightest
+   is under 3:1 on the panel, so each stage carries its name and its time beside it. */
 .sleep-page {
   --stage-light: color-mix(in srgb, var(--place) 58%, var(--surface));
   --stage-rem: var(--place);

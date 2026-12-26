@@ -383,7 +383,7 @@
 .account + .account {
   border-top: 1px solid var(--grid);
 }
-.account h2 {
+li.account h2 {
   font: inherit;
   letter-spacing: 0;
 }

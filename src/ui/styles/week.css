@@ -145,6 +145,7 @@
   font-weight: 620;
   line-height: 1.25;
   text-decoration: none;
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 /* The whole block opens the session */
@@ -232,8 +233,14 @@ a.week-session-name:hover {
   gap: 8px;
 }
 
-/* From the room for seven columns: the strip, today wider and lit, a block's height its length */
-@container days (min-width: 840px) {
+/* An open form over the sessions beside its own */
+.session .move[open] {
+  z-index: 2;
+}
+
+/* From the room for seven columns, each wide enough for a long word: the strip, today wider and
+   lit, a block's height its length */
+@container days (min-width: 1000px) {
   .week-days ol {
     display: flex;
     gap: 8px;

@@ -94,7 +94,7 @@
   fill: var(--place);
 }
 .band-piece text {
-  fill: var(--place-ink);
+  fill: var(--ink);
   font: 640 13px var(--sans);
 }
 .band-piece.done text {

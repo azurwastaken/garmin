@@ -185,10 +185,6 @@ a.card {
 .hero small {
   font-size: 18px;
 }
-.tile .delta {
-  color: var(--muted);
-  font-size: 13px;
-}
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
@@ -413,9 +409,6 @@ a.back:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-}
-.row.starts {
-  gap: 8px;
 }
 form.stack {
   display: grid;

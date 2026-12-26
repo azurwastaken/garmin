@@ -200,15 +200,6 @@ html:has(.shell) {
   border-top: 1px solid var(--line);
 }
 
-/* An address that leads nowhere */
-.state {
-  display: grid;
-  gap: 16px;
-  justify-items: start;
-  max-width: 560px;
-  padding-top: 12dvh;
-}
-
 @media (min-width: 600px) {
   .shell {
     display: grid;

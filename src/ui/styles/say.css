@@ -173,9 +173,7 @@
   outline-offset: 2px;
 }
 .say-send {
-  min-height: 44px;
   margin-left: auto;
-  padding: 0 16px 0 20px;
 }
 .say-form > button.secondary {
   justify-self: start;

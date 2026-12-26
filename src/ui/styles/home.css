@@ -180,7 +180,7 @@
   fill: none;
 }
 .dial-arc text {
-  fill: var(--place-ink);
+  fill: var(--ink);
   font: 640 15px var(--sans);
 }
 .dial-arc.done text {

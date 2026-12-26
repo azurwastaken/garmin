@@ -344,7 +344,12 @@ export const StackedColumns = Html.component({
             h.tbody(
               Arr.map(columns, (column) =>
                 h.tr.key(column.key).children(
-                  h.td(columnLabel(column)),
+                  // A column is narrow under a finger: its week opens from here as well
+                  h.td(
+                    column.href === undefined
+                      ? columnLabel(column)
+                      : h.a.attr('href', column.href).children(columnLabel(column))
+                  ),
                   Arr.map(series, (s, index) =>
                     h.td.key(s.key).class('num').children(valueOf(column, index))
                   )

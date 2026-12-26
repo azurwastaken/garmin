@@ -105,6 +105,16 @@ const classesOf = (css: string) =>
 const channels = (hex: string) =>
   Arr.map([1, 3, 5], (i) => Number.parseInt(Str.slice(hex, i, i + 2), 16) / 255)
 const linear = (c: number) => (c <= 0.040_45 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+// Two colours mixed in sRGB, `share` of the second, as the sheets' color-mix does; and back to hex
+const mix = (a: ReadonlyArray<number>, b: ReadonlyArray<number>, share: number) =>
+  Arr.map(a, (x, i) => x + ((b[i] ?? 0) - x) * share)
+const hexOf = (color: ReadonlyArray<number>) =>
+  `#${Arr.join(
+    Arr.map(color, (c) =>
+      Str.padStart(Math.round(Num.clamp(c, { minimum: 0, maximum: 1 }) * 255).toString(16), 2, '0')
+    ),
+    ''
+  )}`
 const luminance = (hex: string) => {
   const [r = 0, g = 0, b = 0] = Arr.map(channels(hex), (c) => linear(c))
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
@@ -119,6 +129,11 @@ const lab = (hex: string) => {
   return [116 * y - 16, 500 * (x - y), 200 * (y - z)] as const
 }
 
+const contrastOf = (a: string, b: string) => {
+  const [x, y] = [luminance(a), luminance(b)]
+  return (Num.max(x, y) + 0.05) / (Num.min(x, y) + 0.05)
+}
+
 // A palette's two measures: the WCAG contrast of two of its tokens, and how far apart two look
 const measures = (tokens: Record<string, string>) => {
   const color = (name: string) => {
@@ -128,10 +143,7 @@ const measures = (tokens: Record<string, string>) => {
     }
     return hex
   }
-  const contrast = (a: string, b: string) => {
-    const [x, y] = [luminance(color(a)), luminance(color(b))]
-    return (Num.max(x, y) + 0.05) / (Num.min(x, y) + 0.05)
-  }
+  const contrast = (a: string, b: string) => contrastOf(color(a), color(b))
   const deltaE = (a: string, b: string) => {
     const rad = Math.PI / 180
     const [L1, a1, b1] = lab(color(a))
@@ -597,6 +609,33 @@ layer(Project.layer)((test) => {
       })
     )
 
+    test.effect.skipIf(!screen)('keeps an arc’s title at 4.5:1 on the dial and on the band', () =>
+      Effect.gen(function* () {
+        const { shared } = yield* Project
+        const tokens = yield* palette
+        const rgb = (token: string) => channels(tokens[token] ?? '')
+        // The shares the sheets mix a place into the dial with (home.css, home-board.css)
+        const shares = Arr.map(
+          [
+            ...Str.matchAll(
+              shared,
+              /color-mix\(in srgb, var\(--place\) (\d+)%, var\(--dial-lit\)\)/gu
+            ),
+          ],
+          ([, share]) => Number(share) / 100
+        )
+        expect(shares).toHaveLength(2)
+        for (const place of PLACES) {
+          for (const share of shares) {
+            expect(
+              contrastOf(tokens['ink'] ?? '', hexOf(mix(rgb('dial-lit'), rgb(place), share))),
+              `--ink on ${place} at ${share}`
+            ).toBeGreaterThanOrEqual(4.5)
+          }
+        }
+      })
+    )
+
     test.effect('keeps marks and boundaries at 3:1', () =>
       Effect.gen(function* () {
         const { contrast } = yield* measured
@@ -677,19 +716,6 @@ layer(Project.layer)((test) => {
           const [ink, surface] = [rgb('ink'), rgb('surface')]
           const pale =
             luminance(tokens['ink'] ?? '') > luminance(tokens['surface'] ?? '') ? ink : surface
-          const mix = (a: ReadonlyArray<number>, b: ReadonlyArray<number>, t: number) =>
-            Arr.map(a, (x, i) => x + ((b[i] ?? 0) - x) * t)
-          const hex = (color: ReadonlyArray<number>) =>
-            `#${Arr.join(
-              Arr.map(color, (c) =>
-                Str.padStart(
-                  Math.round(Num.clamp(c, { minimum: 0, maximum: 1 }) * 255).toString(16),
-                  2,
-                  '0'
-                )
-              ),
-              ''
-            )}`
           // The sun by day, from the horizon to noon; the moon at night
           const glowsOf = (part: string) =>
             part === 'night' ? [pale] : [mix(rgb('day'), pale, 0.2), mix(rgb('day'), pale, 0.8)]
@@ -711,12 +737,12 @@ layer(Project.layer)((test) => {
                   (c, i) =>
                     (pale[i] ?? 0) * cloud + (glow[i] ?? 0) * sun * (1 - cloud) + c * (1 - cover)
                 )
-                const ground = hex(over)
-                // The hello's line, the thread's hours (home-thread.css), the band's (home-board.css)
+                const ground = hexOf(over)
+                // The hello's line, the thread's hours and states (home-thread.css), the band's hours
+                // (home-board.css)
                 for (const text of ['ink', 'ink-2']) {
-                  const [x, y] = [luminance(tokens[text] ?? ''), luminance(ground)]
                   expect(
-                    (Num.max(x, y) + 0.05) / (Num.min(x, y) + 0.05),
+                    contrastOf(tokens[text] ?? '', ground),
                     `--${text} over the ${part} sky, at ${ground}`
                   ).toBeGreaterThanOrEqual(4.5)
                 }
@@ -1053,11 +1079,15 @@ layer(Project.layer)((test) => {
         ).toStrictEqual([])
         // A hook that got a rule is no longer one
         expect(Arr.filter([...HOOKS], (name) => styled.has(name))).toStrictEqual([])
-        // And no rule outlives its class: a name no source writes any more (a pain's level is the
-        // anatomy's word, MapLibre's classes its own)
+        // And no rule outlives its class: a name no markup writes any more, nor any string a value
+        // gives it from (a stage of the night, a column's name). A pain's level is the anatomy's
+        // word, MapLibre's classes its own
         const written = new Set([
+          ...used,
           ...Arr.flatMap(ui, (source) =>
-            Arr.map([...Str.matchAll(source, /[a-z][\w-]*/giu)], ([word]) => word)
+            Arr.flatMap([...Str.matchAll(source, /'([a-z][\w -]*)'/gu)], ([, text = '']) =>
+              Str.split(text, ' ')
+            )
           ),
           ...Arr.map(Arr.range(0, 10), painLevel),
         ])

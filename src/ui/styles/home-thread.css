@@ -123,12 +123,13 @@ a.thread-title:hover {
   border-color: var(--critical);
   background: var(--critical);
 }
+/* In ink, its dot in the alarm's colour: over the evening's sky that colour is no colour for words */
 .thread-state {
-  color: var(--critical);
+  color: var(--ink);
   font-weight: 620;
 }
 .thread-moment:is([data-state='missed'], [data-state='done']) .thread-state {
-  color: var(--muted);
+  color: var(--ink-2);
 }
 .thread-moment[data-state='missed'] .thread-title {
   color: var(--ink-2);
