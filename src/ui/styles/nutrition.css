@@ -16,29 +16,266 @@
   gap: 8px 12px;
 }
 /* --- end meals --- */
-/* --- /nutrition: the supplements by moment and the peak weight's levers --- */
-.moments {
+/* --- /nutrition: the weight as a trend, beside it the day, the plan and the supplements --- */
+.weight-page {
+  gap: 24px;
+}
+.weight-page section {
+  margin-top: 0;
+}
+/* Before 1024px, one column in the order of importance: the trend, the day, the plan, the
+   supplements, the ideas, the folds */
+@media (max-width: 1023px) {
+  .weight-main,
+  .weight-pane,
+  .weight-folds {
+    display: contents;
+  }
+  .weight-hero {
+    order: 0;
+  }
+  .weight-need {
+    order: 1;
+  }
+  .weight-plan {
+    order: 2;
+  }
+  .supp-today {
+    order: 3;
+  }
+  .weight-ideas {
+    order: 4;
+  }
+  .weight-page .fold {
+    order: 5;
+    margin-top: 0;
+  }
+}
+@media (min-width: 1024px) {
+  .weight-main {
+    display: grid;
+    gap: 32px;
+  }
+  .weight-folds {
+    display: grid;
+    gap: 12px;
+  }
+  .weight-folds .fold {
+    margin-top: 0;
+  }
+}
+.weight-hero {
   display: grid;
-  gap: 0;
-  margin: 0 0 12px;
+  gap: 16px;
 }
-.moments div {
-  display: grid;
-  grid-template-columns: 9.5em 1fr;
-  gap: 2px 12px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--grid);
+.weight-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
 }
-.moments div:last-child {
-  border-bottom: 0;
+.weight-figure .hero {
+  margin: 0;
 }
-.moments dt {
+.weight-figure-words {
+  flex: 1 1 12em;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.weight-figure-words span {
+  white-space: nowrap;
+}
+.weight-chart .weight-line {
+  stroke: var(--place);
+  stroke-width: 3;
+}
+.weight-chart .weight-reading {
+  fill: var(--muted);
+  fill-opacity: 0.45;
+}
+.weight-chart .weight-dot {
+  fill: var(--place);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.weight-chart .weight-corridor {
+  fill: var(--place);
+  fill-opacity: 0.08;
+}
+.weight-chart .weight-target {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.weight-chart .weight-label {
+  fill: var(--ink-2);
+  font: 540 13px var(--sans);
+}
+.weight-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
   font-size: 13px;
+}
+.weight-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.weight-legend li::before {
+  content: '';
+  display: inline-block;
+}
+.weight-legend .is-mean::before {
+  width: 16px;
+  height: 3px;
+  border-radius: var(--pill);
+  background: var(--place);
+}
+.weight-legend .is-reading::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.6;
+}
+.weight-legend .is-corridor::before {
+  width: 14px;
+  height: 10px;
+  border-radius: var(--round-1);
+  background: var(--place-tint);
+}
+.weight-legend .is-target::before {
+  width: 16px;
+  border-top: 1px dashed var(--ink-2);
+}
+.weight-need-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 8px 0 4px;
+}
+.weight-need-figure strong {
+  font: 700 34px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.weight-need-figure small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.weight-need-figure span {
   color: var(--ink-2);
 }
-.moments dd {
-  grid-column: 2;
+.weight-need .note,
+.weight-plan .note {
+  margin: 4px 0 0;
+}
+.weight-plan p {
+  margin: 8px 0 0;
+}
+.supp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.supp-head h2 {
   margin: 0;
+}
+.supp-head .muted {
+  font-size: 14px;
+}
+.supp-moment {
+  margin-top: 16px;
+}
+.supp-moment h3 {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 540;
+}
+.supp-moment .lines {
+  margin-top: 0;
+}
+.supp-moment .lines > li {
+  padding: 0;
+}
+.supp-take {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.supp-take input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--place);
+}
+.supp-take .line-main small {
+  display: inline;
+  margin-left: 8px;
+}
+.supp-take:has(input:checked) .line-main {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.supp-today .note {
+  margin: 12px 0 0;
+}
+.supp-today .tip {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.weight-ideas-list h3 {
+  margin: 2px 0;
+  font-size: 16px;
+}
+.weight-ideas-list .line-main > .muted {
+  font-size: 14px;
+}
+.weight-ideas-list .num {
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+}
+.weight-ideas-list .num small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.weight-ideas .note {
+  margin: 12px 0 0;
+}
+.weight-composition,
+.weight-peak-levers {
+  display: grid;
+  gap: 24px;
+  margin-top: 16px;
+}
+@media (min-width: 820px) {
+  .weight-composition,
+  .weight-peak-levers {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.weight-composition h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.weight-page .fold[open] > summary {
+  margin-bottom: 12px;
+}
+.weight-method p + p {
+  margin-top: 8px;
 }
 .levers {
   margin: 0;
@@ -62,13 +299,5 @@
 }
 .levers .note {
   margin: 4px 0 0;
-}
-@media (max-width: 480px) {
-  .moments div {
-    grid-template-columns: 1fr;
-  }
-  .moments dd {
-    grid-column: 1;
-  }
 }
 /* --- end /nutrition --- */

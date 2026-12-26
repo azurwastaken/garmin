@@ -1,0 +1,61 @@
+import { String as Str } from 'effect'
+import { describe, expect, test } from 'vitest'
+
+import type { Status, Trend } from '../../nutrition/trend.ts'
+
+import { weightLead } from './words.ts'
+
+const PLAN = { stall_after_days: 21 }
+
+const measured = (kg_per_week: number): Trend => ({
+  kind: 'measured',
+  from: '2026-11-26',
+  to: '2026-12-24',
+  weigh_ins: 12,
+  kg_per_week,
+})
+
+// fmt writes a thousand and a unit with a no-break space
+const said = (text: string) => Str.replaceAll(Str.replaceAll(text, '\u202F', ' '), '\u00A0', ' ')
+
+describe('weightLead', () => {
+  test.for<[Status, number, string]>([
+    ['on-track', -0.32, 'Tu perds 320 g par semaine, c’est ce que tu visais.'],
+    [
+      'too-fast',
+      -1.2,
+      'Tu perds 1,2 kg par semaine, plus vite que prévu. Mange un peu plus les jours faciles, pour garder ton muscle.',
+    ],
+    ['slow', -0.15, 'Tu perds 150 g par semaine, un peu moins que visé. Ça avance quand même.'],
+    [
+      'slow',
+      0.2,
+      'Tu prends 200 g par semaine, le plan vise plutôt une perte. Ça se rattrape, un jour à la fois.',
+    ],
+    [
+      'stalled',
+      -0.02,
+      'Ton poids est stable, après plus de 21 jours de déficit. C’est le moment d’en parler avec le coach.',
+    ],
+    [
+      'maintenance',
+      0.01,
+      'Ton poids est stable. En maintien, c’est un poids stable qu’on cherche.',
+    ],
+    ['no-phase', -0.4, 'Tu perds 400 g par semaine. Aucune phase du plan ne couvre aujourd’hui.'],
+  ])('%s at %d kg a week', ([status, kg, sentence]) => {
+    expect(said(weightLead(status, measured(kg), PLAN))).toBe(sentence)
+  })
+
+  test('asks for weigh-ins before it speaks of a trend', () => {
+    expect(
+      weightLead(
+        'too-few',
+        { kind: 'too-few', from: '2026-12-10', to: '2026-12-24', weigh_ins: 2 },
+        PLAN
+      )
+    ).toBe(
+      'Pas encore assez de pesées pour une tendance. Pèse-toi le matin, plusieurs fois par semaine.'
+    )
+  })
+})
