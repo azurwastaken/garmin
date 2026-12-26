@@ -304,6 +304,26 @@ const ROWS: ReadonlyArray<Row> = [
     expected: { drafts: [{ kind: 'note', body: null }] },
   },
   {
+    said: 'sous la rotule droite, 4/10',
+    answer: {
+      notes: [
+        {
+          text: 'sous la rotule droite, 4/10',
+          pain: {
+            structure: 'patellar_ligament_r',
+            side: 'right',
+            level: 4,
+            kind: null,
+            when: [],
+            since: null,
+          },
+        },
+      ],
+    },
+    // No kind said: the body page's first choice, shown on the draft
+    expected: { drafts: [{ kind: 'note', body: { pain: 4, kind: 'sourde', when: [] } }] },
+  },
+  {
     said: 'mal au genou droit, 5/10',
     answer: {
       notes: [

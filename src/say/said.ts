@@ -92,11 +92,11 @@ const INSTRUCTIONS = `You sort what one person says to their health app, in one 
 - meals: what they ate, one entry a meal: the foods eaten together are one meal, two meals are two entries. meal: breakfast, lunch, snack or dinner when they say it, else null. when: the words of the message that say when it was eaten, copied exactly (« hier soir », « ce matin à 8h »), else null. foods: each food eaten, one entry each, at most 20, with:
 ${FOOD_RULES}
 - coffees: each drink with caffeine (coffee, tea, cola, energy drink), one entry a drink and never in meals: « deux cafés » are two entries. drink: the nearest kind of this list: ${DRINK_LIST}; mg: only when they say it or a label prints it, else null (custom needs it); when: as for a meal.
-- notes: how their body feels: a pain, a symptom, how a session or a night felt. text: their words, copied exactly. pain: for a pain only, else null, with structure (the anatomy model's id: the English or Latin anatomical name in snake_case, with _l or _r for a side, none on the midline: vastus_lateralis_r, patellar_ligament_l, achilles_tendon_r), side (left, right or midline), level (0 to 10 when they give it, else null), kind (${Arr.join(PAIN_KINDS, ', ')}, when they say it, else null), when (the moments it hurts, among ${Arr.join(PAIN_WHEN, ', ')}), since (the words that say when it started, copied exactly, else null).
-- statuses: a period they are ill, injured, travelling or on holiday: status (ill, injured, travel or holiday), from and to (the words that say its first and its last day, copied exactly, null when not said; when the month is said once, give it with each day: « du 3 au 10 janvier » gives « 3 janvier » and « 10 janvier »), note (their words).
+- notes: how their body feels: a pain, a symptom, how a session or a night felt. One entry a sentence about it, never split (« mal dormi, jambes lourdes » is one note); only a pain to pin on the body gets its own. text: their words, copied exactly. pain: for a pain only, else null, with structure (the anatomy model's id: the English or Latin anatomical name in snake_case, with _l or _r for a side, none on the midline: vastus_lateralis_r, patellar_ligament_l, achilles_tendon_r), side (left, right or midline), level (0 to 10 when they give it, else null), kind (${Arr.join(PAIN_KINDS, ', ')}, when they say it, else null), when (the moments it hurts, among ${Arr.join(PAIN_WHEN, ', ')}), since (the words that say when it started, copied exactly, else null).
+- statuses: a period they are ill, injured, travelling or on holiday: status (ill, injured, travel or holiday), from and to (the words that say its first and its last day, copied exactly, null when not said; when the month is said once, give it with each day: « du 3 au 10 janvier » gives « 3 janvier » and « 10 janvier »), note (their words). Its words are not also a note.
 - things: everything else they want to keep or not forget (a task, an appointment, an idea, something to buy), one entry a thing, copied exactly from their message, never reworded, its words of day and hour kept in it (« rappeler le garage lundi matin »).
 - answer: null, unless they ask a question. Then the app's facts of their day follow the message: answer from them only, in French, with « tu », in three short sentences at most: what to do first, then the figure it rests on. Never a diagnosis. When the facts do not hold the answer, say « Je ne le vois pas dans tes données. ».
-A question is answered, never kept as an entry. Nothing of a kind: an empty list.`
+A question is answered, never kept as an entry. A blood test report, a prescription or another medical document: no entry at all, the app reads those on its own page. Nothing of a kind: an empty list.`
 
 const PHOTO_ONLY = 'La photo de ce que je veux noter.'
 const FACTS = 'Les faits de l’app, pour répondre (JSON) :'
@@ -381,20 +381,21 @@ const coffeeDraft = (
 
 const isBody = Schema.is(NoteBodyJson)
 
-// A pain pinned only on a structure the catalog holds, with its level and its kind; else words
+// A pain pinned only on a structure the catalog holds, with its level; else words. A kind not said
+// is the body page's own first choice, shown on the draft and changed there
 const bodyOf = (
   pain: NonNullable<SayAnswer['notes'][number]['pain']>,
   catalog: Catalog | null,
   now: Now
 ) => {
-  if (catalog === null || pain.level === null || pain.kind === null) {
+  if (catalog === null || pain.level === null) {
     return null
   }
   const body = {
     structure: pain.structure,
     side: pain.side,
     pain: pain.level,
-    kind: pain.kind,
+    kind: pain.kind ?? 'sourde',
     when: Arr.dedupe(pain.when),
     ...(pain.since === null ? {} : { since: pastDayIn(foldedWords(pain.since), now.day) }),
   }

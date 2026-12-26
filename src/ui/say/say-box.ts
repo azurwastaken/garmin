@@ -10,6 +10,7 @@ import { parisWall } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import { eaten } from '../../food/food.ts'
 import { fmt, longDay, withYear } from '../../format.ts'
+import { PAIN_KIND_LABEL, PAIN_KINDS } from '../../journal/body-terms.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import { dueIn } from '../../memory/due.ts'
 import { StatusDay } from '../../morning/status.ts'
@@ -158,7 +159,7 @@ const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
         h.p(draft.text),
         draft.body !== null &&
           h.small(
-            `Sur la carte du corps : ${Str.replaceAll('_', ' ')(draft.body.structure)}, ${draft.body.pain}/10`
+            `Sur la carte du corps : ${Str.replaceAll('_', ' ')(draft.body.structure)}, ${draft.body.pain}/10, ${PAIN_KIND_LABEL[draft.body.kind]}`
           ),
       ]
     }
@@ -278,7 +279,18 @@ const DraftEdit = (h: Html.H<SayMessage>, row: Row) => {
       return TextField(h, 'À retenir', draft.text, (text) => edited(key, { ...draft, text }))
     }
     case 'note': {
-      return TextField(h, 'Note', draft.text, (text) => edited(key, { ...draft, text }))
+      const { body } = draft
+      return [
+        TextField(h, 'Note', draft.text, (text) => edited(key, { ...draft, text })),
+        body !== null &&
+          Select(
+            h,
+            'Douleur',
+            body.kind,
+            Arr.map(PAIN_KINDS, (kind) => [kind, PAIN_KIND_LABEL[kind]] as const),
+            (kind) => edited(key, { ...draft, body: { ...body, kind } })
+          ),
+      ]
     }
     case 'status': {
       return [
