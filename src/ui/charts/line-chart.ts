@@ -2,6 +2,8 @@ import { Schema, Array as Arr, Number as Num, Option, Order, pipe } from 'effect
 import { Mount, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
+import { unbroken } from '../../format.ts'
+
 import {
   arrowKey,
   FollowPointer,
@@ -188,7 +190,9 @@ export const pointAt = (
 }
 
 const bandOf = (format: ValueFormat, p: LinePoint) =>
-  known(p.lo) && known(p.hi) ? `${formatValue(format, p.lo)}–${formatValue(format, p.hi)}` : null
+  known(p.lo) && known(p.hi)
+    ? unbroken(`${formatValue(format, p.lo)}–${formatValue(format, p.hi)}`)
+    : null
 
 // An axis label at an end of the plot hangs inwards from its point
 const anchorOf = (index: number, count: number) => {
@@ -339,11 +343,13 @@ const Table = <Message>(
                     projectionLabel !== undefined &&
                     h.small.class('muted').children(` · ${projectionLabel}`)
                 ),
-                h.td.class('num').children(p.value === null ? '–' : formatValue(format, p.value)),
+                h.td
+                  .class('num')
+                  .children(p.value === null ? '–' : unbroken(formatValue(format, p.value))),
                 readingLabel !== undefined &&
                   h.td
                     .class('num')
-                    .children(known(p.reading) ? formatValue(format, p.reading) : '–'),
+                    .children(known(p.reading) ? unbroken(formatValue(format, p.reading)) : '–'),
                 bandLabel !== undefined && h.td.class('num').children(bandOf(format, p) ?? '–')
               )
           )
