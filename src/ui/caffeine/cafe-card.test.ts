@@ -30,30 +30,25 @@ const time = HtmlLocator.label('Heure (vide : maintenant)')
 const starting = (text: string) => Locator.text(text, { exact: false })
 
 describe('CafeCard', () => {
-  test.effect('tells the day: its total, what is left in the body and the cut-off', () =>
+  test.effect('offers the usual drinks on their cups, and lists the day', () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(CafeCard, { today: todayOf([espresso]) })
-      s.expect(HtmlLocator.role('heading', { name: 'Café', level: 2 }))
+      s.expect(HtmlLocator.role('heading', { name: 'Un café ?', level: 2 }))
         .toExist()
         // It is /cafe's card: no link to the page it is on
         .expect(HtmlLocator.role('link'))
         .toBeAbsent()
-        .expect(starting("aujourd'hui ·"))
-        .toHaveText("63 mg aujourd'hui · 1 boisson · limite 400 mg / jour (EFSA)")
-        .expect(starting('Dans le corps maintenant'))
-        .toHaveText(
-          'Dans le corps maintenant : ~32 mg · au coucher (23:30, conseil sommeil de ce soir) : ~8 mg'
-        )
-        .expect(Locator.className('good'))
-        .toHaveText('Dernier café conseillé avant 13:52')
-        .expect(starting('Estimations'))
-        .toHaveText(
-          "Estimations (demi-vie moyenne 5 h, EFSA 2015). Seuil affiché : un café filtre (95 mg) bu avant 13:52 n'en laisse que 25 mg au coucher. Repère des études : 8,8 h avant le coucher, soit 14:42 (Gardiner et al. 2023)."
-        )
+        .expect(quick(/^Double long150 mg$/u))
+        .toExist()
+        .expect(HtmlLocator.role('button'))
+        .toHaveCount(7)
+        .expect(HtmlLocator.role('list', { name: "Aujourd'hui" }))
+        .toHaveText('07:12Espresso63 mg')
         .expect(HtmlLocator.role('button', { name: 'Supprimer : Espresso de 07:12' }))
         .toExist()
+        // A day with nothing to warn of says nothing of it
         .expect(Locator.className('status'))
-        .toHaveCount(1)
+        .toHaveCount(0)
         .expect(alert)
         .toBeAbsent()
     })
@@ -62,15 +57,11 @@ describe('CafeCard', () => {
   test.effect('says so on a day with nothing noted, and counts several drinks', () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(CafeCard, { today: todayOf([]) })
-      s.expect(starting("aujourd'hui ·"))
-        .toHaveText("0 mg aujourd'hui · 0 boissons · limite 400 mg / jour (EFSA)")
-        .expect(Locator.text("Rien de noté aujourd'hui."))
+      s.expect(Locator.text("Rien de noté aujourd'hui."))
         .toExist()
         .expect(HtmlLocator.role('list', { name: "Aujourd'hui" }))
         .toBeAbsent()
         .props({ today: todayOf([espresso, filter]) })
-        .expect(starting("aujourd'hui ·"))
-        .toHaveText("158 mg aujourd'hui · 2 boissons · limite 400 mg / jour (EFSA)")
         .expect(HtmlLocator.role('listitem'))
         .toHaveCount(2)
     })
@@ -122,7 +113,7 @@ describe('CafeCard', () => {
     })
   )
 
-  test.effect('warns of a day over the limit, a strong dose and a cut-off behind', () =>
+  test.effect('warns of a day over the limit and of a strong dose', () =>
     Effect.gen(function* () {
       const strong = intakeOf('08:00', 'custom', 250)
       const s = yield* HtmlScene.make(CafeCard, {
@@ -135,10 +126,6 @@ describe('CafeCard', () => {
         .toHaveText("Plus de 400 mg aujourd'hui")
         .expect(starting("d'un coup"))
         .toHaveText("Plus de 200 mg d'un coup (08:00)")
-        .expect(starting('Seuil passé'))
-        .toHaveText('Seuil passé : le dernier café était conseillé avant 13:52')
-        .expect(starting('Dans le corps maintenant'))
-        .toHaveText(/au coucher \(23:30, par défaut, trop peu de nuits\)/u)
         .expect(Locator.className('good'))
         .toBeAbsent()
     })

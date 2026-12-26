@@ -55,17 +55,25 @@ describe('CaffeinePage', () => {
       const play = yield* HtmlPlay.make(CaffeinePage, {})
       assert.strictEqual(play.root.head().title, 'Café')
       yield* play.expect(HtmlLocator.role('heading', { name: 'Café', level: 1 })).toExist()
+      // The question the page answers, first
+      yield* play.expect(Locator.className('lead')).toHaveText(/^Oui, jusqu’à 13\sh\s52\.$/u)
       yield* play
-        .expect(Locator.text('Ce que tu bois', { exact: false }))
-        .toHaveText(/ce qu'il en reste au coucher \(23:30\) et tes nuits\./u)
+        .expect(HtmlLocator.role('img', { name: /^Caféine estimée dans le corps, de 08:00/u }))
+        .toExist()
+      yield* play
+        .expect(Locator.className('cafe-facts'))
+        .toHaveText(/^Au coucher, 23:30~8mg, seuil 25Bu aujourd'hui63mg sur 400$/u)
       yield* play.expect(list).toHaveText(/07:12Espresso63 mg/u)
-      yield* play.expect(Locator.text('Estimations', { exact: false })).toExist()
-      yield* play.expect(HtmlLocator.role('img', { name: /^Caféine estimée/u })).toExist()
-      yield* play.expect(HtmlLocator.role('img', { name: /^Caféine par jour \(mg\)/u })).toExist()
-      yield* play.expect(HtmlLocator.role('img', { name: /^Dernière prise/u })).toExist()
+      // Folded: the 30 days, and how it is counted
+      yield* play
+        .expect(Locator.inside(Locator.className('cafe-history'), Locator.attr('role', 'img')))
+        .toHaveCount(2)
       yield* play
         .expect(Locator.text('mg en 30 jours', { exact: false }))
-        .toHaveText(/dernier café après le seuil \(13:52\) 1 jour sur 2\./u)
+        .toHaveText(/Dernier café après le seuil \(13:52\) 1 jour sur 2\./u)
+      yield* play
+        .expect(Locator.text('Les mg dans le corps sont une estimation', { exact: false }))
+        .toExist()
       yield* play
         .expect(Locator.text('Pas encore assez de nuits', { exact: false }))
         .toHaveText(/3 \/ 10 avec plus de 50 mg, 6 \/ 10 avec 50 mg ou moins/u)
@@ -113,15 +121,12 @@ describe('CaffeinePage', () => {
     const { layer } = cafe([espresso], {}, { Settings: settings(['caffeine', 'sleep']) })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(CaffeinePage, {})
-      yield* play.expect(HtmlLocator.role('img', { name: /^Dernière prise/u })).toExist()
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Caféine et sommeil' }))
         .toHaveAttribute('href', '/analyses')
       yield* play
         .expect(Locator.text('tes nuits avec et sans caféine', { exact: false }))
-        .toHaveText(
-          'Caféine et sommeil : tes nuits avec et sans caféine au coucher, dans Analyses.'
-        )
+        .toHaveText('Caféine et sommeil, tes nuits avec et sans caféine au coucher, dans Analyses.')
       yield* play.expect(Locator.text('Pas encore assez de nuits', { exact: false })).toBeAbsent()
     }).pipe(over(layer))
   })
@@ -133,11 +138,11 @@ describe('CaffeinePage', () => {
       yield* play.click(quick(/^Thé noir/u))
       assert.deepStrictEqual(tracker.logged, [{ kind: 'black_tea' }])
       yield* play.expect(list).toHaveText(/09:20Thé noir47 mg/u)
-      yield* play.expect(Locator.text('110 mg')).toExist()
+      yield* play.expect(Locator.className('cafe-facts')).toHaveText(/Bu aujourd'hui110mg sur 400/u)
 
       yield* play.click('Annuler : Thé noir de 09:20')
       assert.deepStrictEqual(tracker.deleted, ['2026-03-10T09:20:00.000Z'])
-      yield* play.expect(list).toHaveText(/^07:12Espresso63 mgSupprimer$/u)
+      yield* play.expect(list).toHaveText(/^07:12Espresso63 mg$/u)
       yield* play.expect(Locator.text('Annuler', { exact: false })).toBeAbsent()
     }).pipe(over(layer))
   })
@@ -218,7 +223,7 @@ describe('CaffeinePage', () => {
     const { layer } = cafe([espresso])
     return Effect.gen(function* () {
       const result = yield* ssr(CaffeinePage, {})
-      assert.include(result.html, 'Dernier café conseillé avant 13:52')
+      assert.include(result.html, 'Le dernier café conseillé est à 13:52.')
       assert.include(result.adopted, '/CaffeinePage/CafeCard[]')
     }).pipe(over(layer))
   })
