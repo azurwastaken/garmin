@@ -6,7 +6,7 @@ import type { Feature } from '../../features.ts'
 
 import { DayBand } from './board-day.ts'
 import { BoardTiles } from './board-tiles.ts'
-import { Greeting, Journal, Status, Words } from './hello.ts'
+import { Greeting, Journal, Status, UnwellButton, Words } from './hello.ts'
 
 // The home page as a board, for whoever likes their data: everything at a glance. A compact head
 // (the hello, the coach's first sentence, the one thing to do), the day as a band of 24 hours, then
@@ -32,7 +32,8 @@ const Head = <M>(h: Html.H<M>, view: DayView) => {
                   h.span.key(String(index)).children(index > 0 && ' ', Words(h, line))
                 )
               ),
-          Status(h, view)
+          Status(h, view),
+          UnwellButton(h, view)
         ),
       action !== null && h.a.class('cta').attr('href', action.href).children(action.label)
     )

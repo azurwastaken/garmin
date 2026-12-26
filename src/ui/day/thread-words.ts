@@ -85,7 +85,7 @@ const weekOf = (week: DayView['week']): Figure | null =>
           week.planned_min > 0
             ? `sur ${minutesSaid(week.done_min + week.planned_min)} prévues`
             : 'de sport',
-        href: AppRoute.Activities.href(),
+        href: AppRoute.Week.href(),
       }
 
 const raceOf = (race: DayView['race']): Figure | null => {

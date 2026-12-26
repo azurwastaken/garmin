@@ -176,6 +176,7 @@ describe('HomeBoard', () => {
         .toHaveAttribute('href', '/races/trail-des-cretes')
       yield* play.expect(heading('Ton objectif')).toExist()
       yield* play.expect(heading('À cocher')).toExist()
+      yield* play.expect(HtmlLocator.role('button', { name: 'Je ne me sens pas bien' })).toExist()
     }).pipe(over(layer))
   })
 

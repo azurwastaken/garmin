@@ -6,7 +6,7 @@ import type { Feature } from '../../features.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
-import { CoachWords, Greeting, Journal, Status } from './hello.ts'
+import { CoachWords, Greeting, Journal, Status, UnwellButton } from './hello.ts'
 import { momentVerb } from './moment-look.ts'
 import { dayOf, MomentMark } from './moments-list.ts'
 import { figuresOf, goalsSaid, pastSaid } from './thread-words.ts'
@@ -186,7 +186,8 @@ export const HomeThread = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArr
         timed.length + free.length === 0 &&
           h.p
             .class('note thread-nothing')
-            .children('Rien pour l’instant. Dis-moi ce que tu manges, bois ou dois retenir.')
+            .children('Rien pour l’instant. Dis-moi ce que tu manges, bois ou dois retenir.'),
+        UnwellButton(h, view)
       ),
       (figures.length > 0 || goals !== null || view.notes.length > 0) &&
         h.aside

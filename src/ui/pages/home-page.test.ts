@@ -263,6 +263,16 @@ describe('HomePage', () => {
       yield* folded.expect(Locator.inside(fold, text('Petit-déjeuner'))).toExist()
       yield* folded.expect(Locator.inside(fold, text('Déjeuner'))).toBeAbsent()
 
+      // Before five, the day began at midnight
+      const night = yield* HtmlPlay.make(HomePage, {}).pipe(
+        over(homeOf({ ...view(3), clock: '01:30' }).layer)
+      )
+      yield* night
+        .expect(
+          Locator.inside(Locator.inside(thread, Locator.tag('details')), Locator.tag('summary'))
+        )
+        .toHaveText('3 moments depuis minuit')
+
       const open = yield* HtmlPlay.make(HomePage, {}).pipe(over(homeOf(view(2)).layer))
       yield* open.expect(Locator.inside(thread, Locator.tag('details'))).toBeAbsent()
       yield* open.expect(Locator.inside(thread, text('Petit-déjeuner'))).toExist()

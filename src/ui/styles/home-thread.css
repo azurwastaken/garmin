@@ -260,7 +260,8 @@ a.thread-title:hover {
 .thread-free .thread-moment {
   grid-template-columns: minmax(0, 1fr) auto;
 }
-.thread-nothing {
+.thread-nothing,
+.thread-column > .unwell {
   padding-left: 32px;
 }
 

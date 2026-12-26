@@ -3,7 +3,7 @@ import type { Html } from 'effect/ui/html'
 
 import type { DayView, Span } from '../../day/day.ts'
 import { dayLabel, longDay, unbroken } from '../../format.ts'
-import { StatusLine, statusKey } from '../home/status-line.ts'
+import { StatusLine, statusKey, Unwell } from '../home/status-line.ts'
 import { AppRoute } from '../routes.ts'
 
 // What every arrangement of the home page says first, the day and the coach's words, and last, the
@@ -43,6 +43,10 @@ export const Status = <M>(h: Html.H<M>, view: DayView) =>
     key: statusKey(view.status),
     props: { status: view.status, today: view.today },
   })
+
+// « Je ne me sens pas bien », in every arrangement, while no status is said
+export const UnwellButton = <M>(h: Html.H<M>, view: DayView) =>
+  view.status === null && Unwell(h, { key: `unwell ${view.today}`, props: { today: view.today } })
 
 export const Hello = <M>(h: Html.H<M>, view: DayView) => [
   h.header.class('hello').children(Greeting(h, view)),

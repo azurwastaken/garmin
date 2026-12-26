@@ -3,11 +3,11 @@ import type { Html } from 'effect/ui/html'
 
 import type { DayView, Moment } from '../../day/day.ts'
 import { minuteOf } from '../../days.ts'
-import { plural } from '../../format.ts'
 import { Icon } from '../kit/icons.ts'
 
 import { stopsOf } from './dial.ts'
 import { momentIcon, momentWhen } from './moment-look.ts'
+import { pastSaid } from './thread-words.ts'
 import { MomentTick } from './tick.ts'
 
 // The day's moments as rows, the same in every arrangement of the home page: what it is, when, the
@@ -53,7 +53,7 @@ export const dayOf = (view: DayView) => ({
 })
 
 // What is done, on one line until it is asked for
-export const DoneFold = <M>(h: Html.H<M>, done: ReadonlyArray<Moment>, today: string) =>
+export const DoneFold = <M>(h: Html.H<M>, done: ReadonlyArray<Moment>, view: DayView) =>
   h.details
     .class('day-done')
     .children(
@@ -63,7 +63,7 @@ export const DoneFold = <M>(h: Html.H<M>, done: ReadonlyArray<Moment>, today: st
           .children(
             Arr.map(Arr.take(done, 4), (moment) => MomentMark(h, moment, 15).key(moment.id))
           ),
-        h.span(`${plural(done.length, 'moment')} depuis ce matin`)
+        h.span(pastSaid(done.length, 0, view.clock))
       ),
-      MomentRows(h, done, today)
+      MomentRows(h, done, view.today)
     )

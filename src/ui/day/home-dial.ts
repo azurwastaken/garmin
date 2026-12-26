@@ -3,11 +3,10 @@ import type { Html } from 'effect/ui/html'
 
 import type { DayView } from '../../day/day.ts'
 import type { Feature } from '../../features.ts'
-import { Unwell } from '../home/status-line.ts'
 
 import { DayCards } from './day-cards.ts'
 import { DayDial } from './dial-turner.ts'
-import { Hello, Journal } from './hello.ts'
+import { Hello, Journal, UnwellButton } from './hello.ts'
 import { dayOf, DoneFold, MomentRows } from './moments-list.ts'
 
 // The home page as a dial: the coach's words, the day in the hand with the one thing to do now, the
@@ -24,7 +23,7 @@ const Thread = <M>(h: Html.H<M>, view: DayView) => {
     .class('thread')
     .children(
       h.h2('Ta journée'),
-      folded && DoneFold(h, done, view.today),
+      folded && DoneFold(h, done, view),
       MomentRows(
         h,
         folded ? Arr.filter(timed, (moment) => moment.state !== 'done') : timed,
@@ -35,8 +34,7 @@ const Thread = <M>(h: Html.H<M>, view: DayView) => {
         h.p
           .class('note')
           .children('Rien pour l’instant. Dis-moi ce que tu manges, bois ou dois retenir.'),
-      view.status === null &&
-        Unwell(h, { key: `unwell ${view.today}`, props: { today: view.today } })
+      UnwellButton(h, view)
     )
 }
 

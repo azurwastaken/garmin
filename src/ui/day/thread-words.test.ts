@@ -77,7 +77,7 @@ describe('figuresOf', () => {
         value: '0 min',
         unit: null,
         sub: 'sur 45 min prévues',
-        href: '/activities',
+        href: '/semaine',
       },
     ])
   })
