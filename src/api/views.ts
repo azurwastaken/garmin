@@ -10,13 +10,15 @@ import { parisToday, parisWall } from '../days.ts'
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { mealAt } from '../food/food.ts'
+import { longDay } from '../format.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { metricsOf } from '../goals/facts.ts'
 import { Goals } from '../goals/goals.ts'
 import { bodyHistory } from '../journal/history.ts'
 import { Memory } from '../memory/memory.ts'
-import type { StatusKey } from '../morning/status.ts'
+import { overlapping } from '../morning/status.ts'
+import type { StatusKey, StatusKind, StatusPeriod } from '../morning/status.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { Nutrition } from '../nutrition/nutrition.ts'
 import { OAuth } from '../oauth/oauth.ts'
@@ -42,6 +44,7 @@ import { yazioStatus } from '../yazio/sync.ts'
 
 import { INSIGHT_MIN_DAYS } from './periods.ts'
 import type { ANALYSIS_PERIODS, NUTRITION_SPANS, RUNS_SPANS, SLEEP_PERIODS } from './periods.ts'
+import { BadRequest } from './tool.ts'
 
 // What the web pages read, built over the app's services: each view is one call of the pages'
 // RPC group (rpcs.ts names them and types their answers from here, rpc.ts answers them). Plain
@@ -178,6 +181,40 @@ export const day = Effect.gen(function* () {
     ),
   })
 })
+
+const STATUS_SAID: Record<StatusKind, string> = {
+  ill: 'malade',
+  injured: 'blessure',
+  travel: 'en voyage',
+  holiday: 'en vacances',
+}
+
+// Why a period overlapping another of its kind is refused, said for the page (the store's words
+// are the MCP's)
+const overlapSaid = (other: StatusPeriod | undefined) => {
+  if (other === undefined) {
+    return 'Rien n’est gardé. Cette période en chevauche une autre de son genre.'
+  }
+  const span =
+    other.to === undefined
+      ? `depuis le ${longDay(other.from)}`
+      : `du ${longDay(other.from)} au ${longDay(other.to)}`
+  return `Rien n’est gardé. Une période « ${STATUS_SAID[other.kind]} » est déjà notée ${span}.`
+}
+
+// « Je ne me sens pas bien » and the like: set_status's period, its refusal said in French
+export const setStatus = (status: StatusPeriod) =>
+  Statuses.use((statuses) =>
+    statuses
+      .set(status)
+      .pipe(
+        Effect.catchTag('StatusRefused', () =>
+          Effect.flatMap(statuses.list, (list) =>
+            Effect.fail(new BadRequest({ message: overlapSaid(overlapping(list, status)[0]) }))
+          )
+        )
+      )
+  )
 
 // « C'est fini » on « Ce matin »: the period ends today (Paris)
 export const endStatus = (key: StatusKey) =>

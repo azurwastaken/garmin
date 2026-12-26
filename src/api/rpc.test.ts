@@ -322,6 +322,34 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
     )
 
+    test.effect(
+      'sets a status period while the day is on, and refuses one that overlaps in French',
+      () =>
+        Effect.gen(function* () {
+          const set = (from: string) =>
+            run(client, (api) =>
+              Effect.flip(api.SetStatus({ from, kind: 'ill', note: 'Je ne me sens pas bien' }))
+            )
+          expect((yield* set('2026-01-05')).message).toBe(
+            'La partie Aujourd’hui est éteinte. Rallume-la dans les Réglages.'
+          )
+          yield* parts(client, ['today'])
+          const saved = yield* run(client, (api) =>
+            api.SetStatus({ from: '2026-01-05', to: '2026-01-07', kind: 'ill', note: 'Rhume' })
+          )
+          expect(saved).toStrictEqual({
+            from: '2026-01-05',
+            to: '2026-01-07',
+            kind: 'ill',
+            note: 'Rhume',
+          })
+          expect((yield* set('2026-01-06')).message).toBe(
+            'Rien n’est gardé. Une période « malade » est déjà notée du lundi 5 janvier au mercredi 7 janvier.'
+          )
+          yield* parts(client, [])
+        })
+    )
+
     test.effect('logs a coffee, shows it today, then deletes it', () =>
       Effect.gen(function* () {
         const intake = yield* run(client, (api) => api.LogCaffeine({ kind: 'espresso' }))
