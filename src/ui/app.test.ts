@@ -155,7 +155,7 @@ describe('App', () => {
     {
       url: '/bilans',
       on: 'blood',
-      title: 'Prises de sang',
+      title: 'Bilans',
       place: 'Santé',
       pages: 'SommeilBilans',
     },
