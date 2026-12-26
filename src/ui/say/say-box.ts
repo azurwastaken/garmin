@@ -111,10 +111,28 @@ const KIND_LOOK: Record<Draft['kind'], { readonly place: string; readonly icon: 
   status: { place: 'day', icon: 'calendar' },
 }
 
+const AND = new Intl.ListFormat('fr', { type: 'conjunction' })
+
+// What a question carries besides its words: the facts of the parts that are on (say/facts.ts),
+// the week's sessions and load always
+const askedOf = (photo: boolean, features: ReadonlyArray<Feature>) => {
+  const on = (feature: Feature) => Arr.contains(features, feature)
+  return AND.format([
+    'Ta question',
+    ...(photo ? ['ta photo'] : []),
+    ...(on('today') ? ['tes nuits'] : []),
+    'tes séances',
+    ...(on('nutrition') ? ['tes repas', 'ton poids'] : []),
+    ...(on('today') ? ['une maladie ou une blessure notée'] : []),
+    ...(on('today') && on('body') ? ['tes douleurs'] : []),
+    ...(on('memory') ? ['ce que tu as noté'] : []),
+  ])
+}
+
 // What leaves for Claude, true to the case, before anything is sent
-const leavesOf = (text: string, photo: boolean) => {
+export const leavesOf = (text: string, photo: boolean, features: ReadonlyArray<Feature>) => {
   if (isQuestion(text)) {
-    return 'Ta question et les chiffres de ta semaine partent chez Claude.'
+    return `${askedOf(photo, features)} partent chez Claude.`
   }
   if (!photo) {
     return 'Ce que tu écris part chez Claude.'
@@ -635,7 +653,7 @@ const Field = (h: Html.H<SayMessage>, model: Model, box: Box) => {
           h.div.class('say-note').children(
             AskNote(h, {
               assistant: true,
-              leaves: leavesOf(model.text, model.photo !== null),
+              leaves: leavesOf(model.text, model.photo !== null, box.features),
               without: NO_CLAUDE,
             })
           )

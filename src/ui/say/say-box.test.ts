@@ -14,7 +14,7 @@ import type { StatusPeriod } from '../../morning/status.ts'
 import type { Said } from '../../say/said.ts'
 import { apiOf } from '../testing.ts'
 
-import { restored, SayBox } from './say-box.ts'
+import { leavesOf, restored, SayBox } from './say-box.ts'
 
 // « Dis-moi » on a test host: opened by its key, what is said sorted by a made-up server, each state
 // as the owner sees it, and every write by its own call
@@ -210,9 +210,10 @@ describe('SayBox', () => {
       yield* play.expect(field).toHaveValue('je peux courir ce soir ?')
       yield* play
         .expect(
-          Locator.text('Ta question et les chiffres de ta semaine partent chez Claude.', {
-            exact: false,
-          })
+          Locator.text(
+            'Ta question, tes séances, tes repas, ton poids et ce que tu as noté partent chez Claude.',
+            { exact: false }
+          )
         )
         .toExist()
       yield* play.click(button('Envoyer'))
@@ -427,6 +428,18 @@ describe('SayBox', () => {
       ])
       yield* play.expect(toast).toHaveText('C’est noté.Annuler')
     }).pipe(over(server.layer))
+  })
+
+  test('names what a question sends, of the parts on, its photo too', () => {
+    expect(leavesOf('je peux courir ?', true, ['today', 'body', 'nutrition', 'memory'])).toBe(
+      'Ta question, ta photo, tes nuits, tes séances, tes repas, ton poids, une maladie ou une blessure notée, tes douleurs et ce que tu as noté partent chez Claude.'
+    )
+    expect(leavesOf('je peux courir ?', false, [])).toBe(
+      'Ta question et tes séances partent chez Claude.'
+    )
+    expect(leavesOf('deux œufs', true, ['today'])).toBe(
+      'Ce que tu écris et ta photo partent chez Claude.'
+    )
   })
 
   test('Back brings neither the open box nor « Annuler » back', () => {
