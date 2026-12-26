@@ -1,1 +1,140 @@
-/* The pages without the shell: signing in, the first steps, an address that leads nowhere */
+/* --- The pages without the shell (ui/pages/login-page.ts, setup-page.ts): the morning's sky, a sun
+   rising over its line, the hello in the voice, one form; and an address that leads nowhere
+   (ui/pages/not-found.ts), under the night's --- */
+.bare {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(48px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: linear-gradient(var(--sky-morning), var(--page) 72%);
+}
+.bare-brand {
+  color: var(--ink);
+  font: var(--voice-weight) 22px/1.2 var(--voice);
+  letter-spacing: var(--voice-spacing);
+}
+@media (min-width: 600px) {
+  .bare {
+    padding: 24px 32px 48px;
+  }
+}
+.bare-body {
+  display: grid;
+  align-content: center;
+  gap: 32px;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: 48px 0 64px;
+}
+.bare h1 {
+  font-size: clamp(48px, 13vw, 64px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.bare .lead {
+  font-size: 20px;
+}
+.bare form.stack {
+  max-width: none;
+}
+.bare button.primary {
+  width: 100%;
+}
+.bare .note {
+  color: var(--ink-2);
+}
+/* The sun, half risen over the line of the land */
+.sunrise {
+  width: 120px;
+  height: auto;
+  overflow: hidden;
+}
+.sun-disc {
+  fill: var(--day);
+}
+.sun-rays {
+  fill: none;
+  stroke: var(--day);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.sun-line {
+  stroke: var(--ink);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sun {
+    animation: sun-rising 280ms ease-out;
+  }
+}
+@keyframes sun-rising {
+  from {
+    translate: 0 10px;
+  }
+}
+
+/* Lost: the night's sky behind the top, a compass that points nowhere */
+.lost {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 24px;
+  max-width: 560px;
+  padding-top: 32px;
+  isolation: isolate;
+}
+.lost::before {
+  content: '';
+  position: absolute;
+  inset: -64px -100vw auto;
+  z-index: -1;
+  height: 420px;
+  background: linear-gradient(var(--sky-night), transparent);
+}
+.shell:has(.lost) {
+  overflow-x: clip;
+}
+.lost .lead {
+  margin-top: 16px;
+}
+.lost-compass {
+  width: 96px;
+  height: 96px;
+}
+.lost-ring {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.lost-ticks {
+  stroke: var(--axis);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+.lost-needle {
+  rotate: 128deg;
+  transform-origin: 48px 48px;
+}
+.lost-north {
+  fill: var(--place);
+}
+.lost-south {
+  fill: var(--line);
+}
+.lost-pin {
+  fill: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lost-needle {
+    animation: needle-seeking 280ms ease-out;
+  }
+}
+@keyframes needle-seeking {
+  from {
+    rotate: 60deg;
+  }
+}
+/* --- end bare --- */

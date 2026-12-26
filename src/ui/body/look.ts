@@ -201,3 +201,26 @@ export const screenOf = (
   (ndc.x * size.width) / 2 + size.width / 2,
   -(ndc.y * size.height) / 2 + size.height / 2,
 ]
+
+// A pain opened from the list: the camera goes round the model's vertical axis to face it, in
+// this many milliseconds
+export const TURN_MS = 280
+
+// The camera's angle round the vertical axis that faces a point, 0 in front (the model faces +z),
+// from the point's offset off that axis; null for a point on it, which faces no side
+export const facing = (point: BodyPoint): number | null => {
+  const [x, , z] = point
+  return Math.hypot(x, z) < 0.02 ? null : Math.atan2(x, z)
+}
+
+// The angle the camera is at `elapsed` milliseconds into its turn from `from` to `to`, the short
+// way round, slow at both ends; null once it is there
+export const turnAngle = (from: number, to: number, elapsed: number): number | null => {
+  if (elapsed >= TURN_MS) {
+    return null
+  }
+  const half = Math.PI
+  const delta = ((((to - from + half) % (2 * half)) + 2 * half) % (2 * half)) - half
+  const t = Num.max(elapsed / TURN_MS, 0)
+  return from + delta * t * t * (3 - 2 * t)
+}

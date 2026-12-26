@@ -146,9 +146,7 @@ layer(goalsOver(signedIn))('Goals', (test) => {
       const days = Option.map(view, (one) =>
         Arr.map(one.followed?.adherence.actions[0]?.days ?? [], (day) => day.state)
       )
-      expect(days).toStrictEqual(
-        Option.some(['unknown', 'unknown', 'unknown', 'unknown', 'unknown', 'unknown', 'open'])
-      )
+      expect(days).toStrictEqual(Option.some([...Arr.makeBy(13, () => 'unknown'), 'open']))
       expect(Option.map(view, (one) => one.followed?.verdict)).toStrictEqual(
         Option.some({ kind: 'unknown' })
       )

@@ -133,7 +133,7 @@ const page = (day?: string) =>
 
 const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
 const list = (name: string) => HtmlLocator.role('list', { name })
-const said = HtmlLocator.label('Ou écris ce que tu as mangé')
+const said = HtmlLocator.label('Ce que tu as mangé')
 
 // A food typed by hand into the list (« Saisir à la main » is closed on the test host)
 const byHand = (play: Effect.Success<ReturnType<typeof page>>, name: string, kcal: string) =>
@@ -162,19 +162,30 @@ describe('FoodPage', () => {
     return Effect.gen(function* () {
       const play = yield* page()
       assert.strictEqual(play.root.head().title, 'Repas')
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Reste à manger' })).toExist()
-      yield* play.expect(Locator.className('value')).toHaveText(/^1\s?805\s?kcal au plus, sur/u)
       yield* play
-        .expect(Locator.text('Protéines au moins', { exact: false }))
-        .toHaveText(/^Protéines au moins 17 sur 130 g\. .*Lipides au moins 0 g\.$/u)
+        .expect(Locator.className('lead'))
+        .toHaveText(/^Il te reste au plus 1\s?805\s?kcal, dont au plus 113\s?g de protéines\.$/u)
+      yield* play.expect(Locator.className('food-ring')).toHaveText(/^1\s?805\s?kcal restantes$/u)
+      yield* play
+        .expect(Locator.className('food-macros'))
+        .toHaveText(/^Protéines≥\s17 sur 130\sgGlucides≥\s6\sgLipides≥\s0\sg$/u)
       // Yazio's food is its own to change
       yield* play.expect(button('Supprimer : Skyr')).toExist()
       yield* play.expect(button('Supprimer : Aliment inconnu de Yazio')).toBeAbsent()
       // On one line each
-      const row = HtmlLocator.role('row', { name: /^jeu\. 10 déc\./u })
+      const week = play.root.all(
+        Locator.inside(Locator.className('food-week-days'), Locator.tag('li'))
+      )
+      assert.strictEqual(Arr.map(week, Locator.textOf)[0], 'jeu. 10 déc.≥\u00A095 kcal')
+      // The macros, day by day, folded under it
+      const [, latest] = play.root.all(
+        Locator.inside(Locator.className('table-view'), Locator.tag('tr'))
+      )
       assert.deepStrictEqual(
-        Arr.map(play.root.all(Locator.inside(row, Locator.tag('td'))), Locator.textOf),
-        ['jeu. 10 déc.', '≥\u00A095', '≥\u00A017\u00A0g', '≥\u00A06\u00A0g', '≥\u00A00\u00A0g']
+        latest === undefined
+          ? []
+          : Arr.map(Locator.all(latest, Locator.tag('td')), Locator.textOf),
+        ['jeu. 10 déc.', '≥\u00A017\u00A0g', '≥\u00A06\u00A0g', '≥\u00A00\u00A0g']
       )
     }).pipe(over(layer))
   })
@@ -301,13 +312,18 @@ describe('FoodPage', () => {
       const play = yield* page('2026-12-08')
       // Yesterday is said of today only
       yield* play
-        .expect(HtmlLocator.role('link', { name: '← Veille' }))
+        .expect(HtmlLocator.role('link', { name: 'Veille' }))
         .toHaveAttribute('href', '/repas?day=2026-12-07')
       yield* play
-        .expect(HtmlLocator.role('link', { name: 'Lendemain →' }))
+        .expect(HtmlLocator.role('link', { name: 'Lendemain' }))
         .toHaveAttribute('href', '/repas?day=2026-12-09')
       // Nothing noted that day: nothing to weigh against the target
-      yield* play.expect(Locator.className('food-day')).toBeAbsent()
+      yield* play.expect(Locator.className('food-hero')).toBeAbsent()
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText(
+          'Rien de noté ce jour-là. Un jour sans rien de noté n’est pas un jour sans manger.'
+        )
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Aujourd’hui' }))
         .toHaveAttribute('href', '/repas')
@@ -320,7 +336,7 @@ describe('FoodPage', () => {
       yield* play.click(HtmlLocator.role('radio', { name: 'Dîner' }))
       yield* play.click(button('Ajouter au dîner'))
       assert.deepStrictEqual(logged, [{ day: '2026-12-08', meal: 'dinner', foods: [SKYR] }])
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Sous la cible' })).toExist()
+      yield* play.expect(Locator.className('food-ring')).toHaveText(/^95kcal sur 1\s?900$/u)
     }).pipe(over(layer))
   })
 
@@ -450,20 +466,42 @@ describe('FoodPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('adds to the meal whose « Ajouter » was tapped, then lets the clock choose', () => {
+    const { layer, logged } = diaryOf([])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.click(button('Ajouter un aliment au dîner'))
+      yield* play.expect(Locator.className('food-for')).toHaveText('Pour le dîner')
+      yield* play.click(button(/^Skyr/u))
+      yield* play.expect(list('Dîner')).toHaveText(/^Skyr/u)
+      // The choice went with the food: the next tap goes by the clock
+      yield* play.expect(Locator.className('food-for')).toBeAbsent()
+      yield* play.click(button(/^Skyr/u))
+      // A list made after « Ajouter » goes to its meal too, until the cross lets it go
+      yield* play.click(button('Ajouter un aliment à la collation'))
+      yield* byHand(play, 'Pomme', '78')
+      yield* play.expect(button('Ajouter à la collation')).toExist()
+      assert.deepStrictEqual(logged, [
+        { day: TODAY, meal: 'dinner', foods: [SKYR] },
+        { foods: [SKYR] },
+      ])
+    }).pipe(over(layer))
+  })
+
   test.effect('shows no day to come', () => {
     const { layer } = diaryOf([])
     return Effect.gen(function* () {
       const play = yield* page()
-      yield* play.expect(HtmlLocator.role('link', { name: 'Lendemain →' })).toBeAbsent()
-      yield* play.expect(HtmlLocator.role('link', { name: '← Hier' })).toExist()
+      yield* play.expect(HtmlLocator.role('link', { name: 'Lendemain' })).toBeAbsent()
+      yield* play.expect(HtmlLocator.role('link', { name: 'Hier' })).toExist()
+      yield* play.expect(HtmlLocator.role('link', { name: 'Aujourd’hui' })).toBeAbsent()
       yield* play
-        .expect(HtmlLocator.role('link', { name: 'Aujourd’hui' }))
-        .toHaveAttribute('aria-current', 'page')
-      yield* play
-        .expect(
-          Locator.text('Rien de noté. Un jour sans rien de noté n’est pas un jour sans manger.')
+        .expect(Locator.className('lead'))
+        .toHaveText(
+          /^Rien de noté aujourd’hui\. Ta cible est de 1\s?900\s?kcal, dont 130\s?g de protéines\.$/u
         )
-        .toExist()
+      // Every meal is there to be added to
+      yield* play.expect(button(/^Ajouter un aliment/u)).toHaveCount(4)
     }).pipe(over(layer))
   })
 })

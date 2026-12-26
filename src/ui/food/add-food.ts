@@ -1,5 +1,5 @@
 import { Array as Arr, Effect, Layer, Number as Num, Result, Schema, String as Str } from 'effect'
-import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
+import { Command, Component, Mount, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
@@ -15,21 +15,24 @@ import {
 } from '../../food/food.ts'
 import type { Helping, TypedHelping } from '../../food/food.ts'
 import { fmt } from '../../format.ts'
-import { MEAL_KINDS } from '../../meals/meal.ts'
+import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import type { MealKind } from '../../meals/meal.ts'
+import type { Eaten } from '../../nutrition/eaten.ts'
 import { AskNote } from '../assistant/ask-note.ts'
 import { shrunk } from '../assistant/photo.ts'
 import { RevealPanel } from '../body/reveal-panel.ts'
+import { Icon } from '../kit/icons.ts'
 import { Api, failureOf } from '../rpc.ts'
 
-import { amountOf } from './day-foods.ts'
+import { amountOf, DayFoods, INTO } from './day-foods.ts'
 import { DeleteFood, LogFood, REFETCH_BUDGET } from './writes.ts'
 
 // Adding to the food diary (/repas): a photo or a sentence that Claude reads, a recent food, or a
 // food typed by hand, into a list checked before « Ajouter ». The list's lines are kept as typed;
 // the grams recompute from the values read. On today's page, with no list being made, a recent is
 // added at its tap, with « Annuler ». A list goes with the day shown and its meal: the one chosen
-// for it, else the clock's as the server last said it.
+// for it (a meal's own « Ajouter » below chooses it too), else the clock's as the server last said
+// it. The day's meals are drawn under it.
 
 // A photo is made this small before it leaves, which also drops the place the phone wrote in it
 const PHOTO_EDGE = 1568
@@ -69,6 +72,9 @@ const AddFoodMessage = UiSchema.TaggedEnum({
   UpdatedLine: { key: Schema.Finite, field: Field, value: Schema.String },
   ClickedRemove: { key: Schema.Finite },
   SelectedMeal: { meal: Meal },
+  // A meal's « Ajouter » in the day below; then the choice let go
+  AddedTo: { meal: Meal },
+  ClearedMeal: {},
   SubmittedDraft: {},
   // through: the lines sent are those keyed under it; null for a recent's tap
   LoggedFoods: {
@@ -106,14 +112,6 @@ class ReadFoods extends Command.Service<ReadFoods>()('food/ReadFoods', {
         )
     })
   )
-}
-
-// Where a food goes, as the button says it
-const INTO: Record<MealKind, string> = {
-  breakfast: 'au petit-déjeuner',
-  lunch: 'au déjeuner',
-  snack: 'à la collation',
-  dinner: 'au dîner',
 }
 
 const SHORT_MEALS: Record<MealKind, string> = {
@@ -220,9 +218,9 @@ const DraftLine = (h: Html.H<Message>, line: Line) => {
       h.span(`${fmt(helping === null ? null : kcalOf(helping))} kcal`),
       h.button
         .attrs({ type: 'button', 'aria-label': `Retirer : ${fields.name}` })
-        .class('secondary')
+        .class('icon-button')
         .on('click', AddFoodMessage.ClickedRemove({ key }))
-        .children('Retirer')
+        .children(Icon(h, 'x', 18))
     ),
     h.details
       .class('line-more')
@@ -252,72 +250,106 @@ const AddFoodModel = Schema.Struct({
   handError: Schema.NullOr(Schema.String),
   // What was just added, and the food « Annuler » deletes
   added: Schema.NullOr(Schema.Struct({ said: Schema.String, undo: Schema.NullOr(InstantSchema) })),
+  // How many times a meal's « Ajouter » was tapped: each brings the field into view
+  asks: Schema.Finite,
 })
+
+// A meal's « Ajouter » brings the way to add into view and puts the finger in its field: the
+// sentence's, else the name typed by hand, opened
+const FocusAsk = Mount.make('FocusAsk', {}, (node: HTMLElement) =>
+  Effect.sync(() => {
+    const add = node.closest('.food-add')
+    const hand = add?.querySelector('details.food-hand')
+    const field = add?.querySelector<HTMLElement>('.food-say textarea')
+    if (field === null || field === undefined) {
+      hand?.setAttribute('open', '')
+    }
+    const target = field ?? add?.querySelector<HTMLElement>('.food-hand input')
+    target?.focus({ preventScroll: true })
+    add?.scrollIntoView({
+      block: 'start',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    })
+  }).pipe(Effect.as(Component.noop))
+)
 
 // The list being made, one block brought into view on a phone when it appears
 const Draft = (h: Html.H<Message>, model: Model, meal: MealKind | null) => {
   const read = Arr.map(model.draft, (line) => helpingTyped(line.fields))
   const helpings = Arr.flatMap(read, (result) => (Result.isSuccess(result) ? [result.success] : []))
-  return h.div.onMount(RevealPanel()).children(
-    h.ul
-      .class('lines food-draft')
-      .attr('aria-label', 'À ajouter')
-      .children(Arr.map(model.draft, (line) => DraftLine(h, line))),
-    h.fieldset.class('food-meal').children(
-      h.legend('Pour quel repas'),
-      Arr.map(MEAL_KINDS, (kind) =>
-        h.label.key(kind).children(
-          h.input
-            .attrs({ type: 'radio', name: 'food-meal' })
-            .class('visually-hidden')
-            .checked(meal === kind)
-            .on('change', AddFoodMessage.SelectedMeal({ meal: kind })),
-          SHORT_MEALS[kind]
+  return h.div
+    .class('card food-draft-card')
+    .onMount(RevealPanel())
+    .children(
+      h.h3('À ajouter'),
+      h.ul
+        .class('lines')
+        .attr('aria-label', 'À ajouter')
+        .children(Arr.map(model.draft, (line) => DraftLine(h, line))),
+      h.fieldset.class('food-meal').children(
+        h.legend('Pour quel repas'),
+        h.div.class('food-meal-choices').children(
+          Arr.map(MEAL_KINDS, (kind) =>
+            h.label.key(kind).children(
+              h.input
+                .attrs({ type: 'radio', name: 'food-meal' })
+                .class('visually-hidden')
+                .checked(meal === kind)
+                .on('change', AddFoodMessage.SelectedMeal({ meal: kind })),
+              SHORT_MEALS[kind]
+            )
+          )
         )
-      )
-    ),
-    h.div.class('food-draft-end').children(
-      h.p(totalOf(helpings)),
-      h.button
-        .attr('type', 'button')
-        .class('primary')
-        .disabled(model.pending)
-        .on('click', AddFoodMessage.SubmittedDraft())
-        .children(meal === null ? 'Ajouter' : `Ajouter ${INTO[meal]}`)
-    ),
-    model.listError !== null && h.p.class('error').attr('role', 'alert').children(model.listError)
-  )
+      ),
+      h.div.class('food-draft-end').children(
+        h.p(totalOf(helpings)),
+        h.button
+          .attr('type', 'button')
+          .class('primary')
+          .disabled(model.pending)
+          .on('click', AddFoodMessage.SubmittedDraft())
+          .children(meal === null ? 'Ajouter' : `Ajouter ${INTO[meal]}`)
+      ),
+      model.listError !== null && h.p.class('error').attr('role', 'alert').children(model.listError)
+    )
 }
 
+// One field that takes words, the photo beside it, and what leaves said under it
 const Ask = (h: Html.H<Message>, model: Model, assistant: boolean) =>
   h.div.class('ask').children(
     assistant && [
-      h.label.class('file-button', model.reading && 'busy').children(
-        h.input
-          .attrs({ type: 'file', accept: 'image/*' })
-          .class('visually-hidden')
-          .disabled(model.reading)
-          .value('')
-          .on('change', ({ files }) => AddFoodMessage.ChoseFiles({ files })),
-        'Prendre une photo'
-      ),
       h.form
         .class('food-say')
         .on('submit', AddFoodMessage.SubmittedSay())
         .children(
-          h.label(
-            'Ou écris ce que tu as mangé',
+          h.label.class('icon-button food-photo', model.reading && 'busy').children(
+            h.input
+              .attrs({ type: 'file', accept: 'image/*' })
+              .class('visually-hidden')
+              .disabled(model.reading)
+              .value('')
+              .on('change', ({ files }) => AddFoodMessage.ChoseFiles({ files })),
+            Icon(h, 'camera', 22),
+            h.span.class('sr-only').children('Prendre une photo')
+          ),
+          h.label.class('food-say-field').children(
+            h.span.class('sr-only').children('Ce que tu as mangé'),
             h.textarea
-              .attrs({ placeholder: '200 g de skyr, une banane', maxlength: '4000' })
+              .attrs({
+                placeholder:
+                  model.meal === null ? 'Qu’as-tu mangé ?' : `Qu’as-tu mangé ${INTO[model.meal]} ?`,
+                maxlength: '4000',
+                rows: '1',
+              })
               .disabled(model.reading)
               .value(model.text)
               .on('input', ({ value }) => AddFoodMessage.UpdatedText({ text: value }))
           ),
           h.button
-            .attr('type', 'submit')
-            .class('secondary')
+            .attrs({ type: 'submit', 'aria-label': model.reading ? 'Lecture…' : 'Lire' })
+            .class('icon-button food-send')
             .disabled(model.reading)
-            .children(model.reading ? 'Lecture…' : 'Lire')
+            .children(Icon(h, 'arrow-up', 22))
         ),
       model.readError !== null &&
         h.p.class('error').attr('role', 'alert').children(model.readError),
@@ -330,18 +362,38 @@ const Ask = (h: Html.H<Message>, model: Model, assistant: boolean) =>
     })
   )
 
+// The meal a « Ajouter » of the day chose, before any list: said, and let go with its cross
+const ChosenMeal = (h: Html.H<Message>, model: Model) =>
+  model.meal !== null &&
+  model.draft.length === 0 &&
+  h.p
+    .key(`asked ${model.asks}`)
+    .class('food-for')
+    .onMount(FocusAsk())
+    .children(
+      h.span(`Pour le ${Str.toLowerCase(MEAL_LABELS[model.meal])}`),
+      h.button
+        .attrs({ type: 'button', 'aria-label': 'Laisser l’heure choisir le repas' })
+        .class('icon-button')
+        .on('click', AddFoodMessage.ClearedMeal())
+        .children(Icon(h, 'x', 16))
+    )
+
+// The foods eaten often, one tap each, on one line that scrolls
 const Recents = (h: Html.H<Message>, recents: ReadonlyArray<Helping>, pending: boolean) =>
   recents.length > 0 &&
   h.div.class('food-recents').children(
-    h.h3('Récents'),
-    Arr.map(recents, (helping, index) =>
-      h.button
-        .key(String(index))
-        .attrs({ type: 'button' })
-        .class('secondary')
-        .disabled(pending)
-        .on('click', AddFoodMessage.ClickedRecent({ index }))
-        .children(helping.name, h.small(recentSaid(helping)))
+    h.h3('Souvent'),
+    h.div.class('food-chips').children(
+      Arr.map(recents, (helping, index) =>
+        h.button
+          .key(String(index))
+          .attrs({ type: 'button' })
+          .class('food-chip')
+          .disabled(pending)
+          .on('click', AddFoodMessage.ClickedRecent({ index }))
+          .children(Icon(h, 'plus', 16), h.span(helping.name), h.small(recentSaid(helping)))
+      )
     )
   )
 
@@ -349,20 +401,19 @@ const Recents = (h: Html.H<Message>, recents: ReadonlyArray<Helping>, pending: b
 // and its « Annuler », or why a recent was not
 const Added = (h: Html.H<Message>, model: Model) => [
   model.added !== null &&
-    h.p
-      .class('status good')
-      .attr('role', 'status')
+    h.div
+      .class('food-added')
       .onMount(RevealPanel())
-      .children(model.added.said),
-  (model.added?.undo ?? null) !== null &&
-    h.p(
-      h.button
-        .attr('type', 'button')
-        .class('secondary')
-        .disabled(model.pending)
-        .on('click', AddFoodMessage.ClickedUndo())
-        .children('Annuler')
-    ),
+      .children(
+        h.p.class('status good').attr('role', 'status').children(model.added.said),
+        model.added.undo !== null &&
+          h.button
+            .attr('type', 'button')
+            .class('link')
+            .disabled(model.pending)
+            .on('click', AddFoodMessage.ClickedUndo())
+            .children('Annuler')
+      ),
   model.tapError !== null &&
     h.p.class('error').attr('role', 'alert').onMount(RevealPanel()).children(model.tapError),
 ]
@@ -407,6 +458,8 @@ const AddFoodNoDeps = Html.component({
     meal: Schema.NullOr(Meal),
     recents: Json<ReadonlyArray<Helping>>(),
     assistant: Schema.Boolean,
+    // The day's foods, drawn by meal under the adding
+    eaten: Json<Eaten>(),
   }),
   model: AddFoodModel,
   message: AddFoodMessage,
@@ -426,6 +479,7 @@ const AddFoodNoDeps = Html.component({
     hand: EMPTY_HAND,
     handError: null,
     added: null,
+    asks: 0,
   }),
   update: ($, message) => {
     // One question at a time
@@ -433,7 +487,7 @@ const AddFoodNoDeps = Html.component({
       $.model.reading
         ? $.model
         : $.evolve({ reading: true, readError: null }).run(ReadFoods.make({ text, file }))
-    // Lines join the list, each with a key of its own; a list that begins has no meal chosen yet
+    // Lines join the list, each with a key of its own, under the meal chosen if any
     const joined = (lines: ReadonlyArray<{ helping: Helping; guessed: boolean }>) => ({
       draft: [
         ...$.model.draft,
@@ -444,7 +498,6 @@ const AddFoodNoDeps = Html.component({
         })),
       ],
       next: $.model.next + lines.length,
-      ...($.model.draft.length === 0 ? { meal: null } : {}),
     })
     // One write at a time: a double tap never logs a food twice. through: the lines sent, those
     // keyed under it; null for a recent's tap, which « Annuler » can take back
@@ -482,14 +535,16 @@ const AddFoodNoDeps = Html.component({
           ? $.evolve({ reading: false, readError: NOTHING_READ })
           : $.evolve({ reading: false, text: '', ...joined(foods) }),
       FailedRead: ({ reason }) => $.evolve({ reading: false, readError: reason }),
-      // Today, with no list being made, a tap adds the food: the server's clock gives its meal
+      // Today, with no list being made, a tap adds the food to the meal chosen, else to the
+      // server's clock's
       ClickedRecent: ({ index }) => {
         const helping = $.props.recents[index]
         if (helping === undefined) {
           return $.model
         }
+        const { meal } = $.model
         return $.props.day === $.props.today && $.model.draft.length === 0
-          ? log({ foods: [helping] }, null)
+          ? log({ foods: [helping], ...(meal === null ? {} : { day: $.props.day, meal }) }, null)
           : $.evolve(joined([{ helping, guessed: false }]))
       },
       UpdatedHand: ({ field, value }) => $.evolve({ hand: { ...$.model.hand, [field]: value } }),
@@ -512,6 +567,8 @@ const AddFoodNoDeps = Html.component({
       ClickedRemove: ({ key }) =>
         $.evolve({ draft: Arr.filter($.model.draft, (line) => line.key !== key) }),
       SelectedMeal: ({ meal }) => $.evolve({ meal }),
+      AddedTo: ({ meal }) => $.evolve({ meal, asks: $.model.asks + 1 }),
+      ClearedMeal: () => $.evolve({ meal: null }),
       // The list goes with the day shown and the meal it shows
       SubmittedDraft: () => {
         // Said here, the list kept: the call's own schema would throw on it in the browser
@@ -536,9 +593,10 @@ const AddFoodNoDeps = Html.component({
         $.evolve({
           pending: false,
           added: { said, undo },
+          meal: null,
           ...(through === null
             ? {}
-            : { draft: Arr.filter($.model.draft, (line) => line.key >= through), meal: null }),
+            : { draft: Arr.filter($.model.draft, (line) => line.key >= through) }),
         }),
       ClickedUndo: () => {
         const undo = $.model.added?.undo ?? null
@@ -564,18 +622,27 @@ const AddFoodNoDeps = Html.component({
         ),
     })
   },
-  // Asking, the list being made, what was just added, the recents, by hand
+  // Asking, the meal chosen, the list being made, what was just added, the recents, by hand;
+  // then the day's meals
   view: (h, model) =>
-    h.section
-      .class('card food-add')
-      .children(
-        h.h2('Ajouter'),
-        Ask(h, model, h.props.assistant),
-        model.draft.length > 0 && Draft(h, model, model.meal ?? h.props.meal),
-        Added(h, model),
-        Recents(h, h.props.recents, model.pending),
-        ByHand(h, model)
-      ),
+    h.div.class('food-adding').children(
+      h.section
+        .class('food-add')
+        .children(
+          h.h2.class('sr-only').children('Ajouter'),
+          ChosenMeal(h, model),
+          Ask(h, model, h.props.assistant),
+          model.draft.length > 0 && Draft(h, model, model.meal ?? h.props.meal),
+          Added(h, model),
+          Recents(h, h.props.recents, model.pending),
+          ByHand(h, model)
+        ),
+      DayFoods(h, {
+        key: h.props.day,
+        props: { day: h.props.day, eaten: h.props.eaten },
+        onEmit: { AddedTo: ({ meal }) => AddFoodMessage.AddedTo({ meal }) },
+      })
+    ),
 })
 
 export const AddFood = AddFoodNoDeps.pipe(

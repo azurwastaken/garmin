@@ -1,0 +1,290 @@
+import { Array as Arr, Effect, Result, Schema, String as Str } from 'effect'
+import { Base64 } from 'effect/encoding'
+import { Command, UiSchema } from 'effect/ui'
+
+import { PhotoJson } from '../../assistant/attachment.ts'
+import { InstantSchema } from '../../caffeine/intake.ts'
+import { StatusDay, StatusKindSchema } from '../../morning/status.ts'
+import { DraftJson } from '../../say/said.ts'
+import type { Draft } from '../../say/said.ts'
+import { shrunk } from '../assistant/photo.ts'
+import { CaffeineTag, FoodTag, JournalTag, MemoryTag, StatusTag } from '../queries/tags.ts'
+import { Api, failureOf } from '../rpc.ts'
+
+// What « Dis-moi » says to itself and asks of the server: Claude's sorting, each draft kept by the
+// call that keeps its kind, and what was kept undone (« Annuler »).
+
+// What was kept, so that « Annuler » takes it back
+export const KeptJson = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('food'), day: StatusDay, ids: Schema.Array(InstantSchema) }),
+  Schema.Struct({ kind: Schema.Literal('coffee'), time: InstantSchema }),
+  Schema.Struct({ kind: Schema.Literal('thing'), ids: Schema.Array(InstantSchema) }),
+  Schema.Struct({ kind: Schema.Literal('note'), time: InstantSchema }),
+  Schema.Struct({ kind: Schema.Literal('status'), from: StatusDay, status: StatusKindSchema }),
+])
+export type Kept = typeof KeptJson.Type
+
+export const RowJson = Schema.Struct({
+  key: Schema.Finite,
+  draft: DraftJson,
+  editing: Schema.Boolean,
+  error: Schema.NullOr(Schema.String),
+})
+export type Row = typeof RowJson.Type
+
+const ReadyPhotoJson = Schema.Struct({ photo: PhotoJson, thumbnail: Schema.String })
+
+export const SayBoxMessage = UiSchema.TaggedEnum({
+  ToggledBox: { open: Schema.Boolean },
+  PressedOpen: {},
+  ChangedPointer: { desktop: Schema.Boolean },
+  UpdatedText: { text: Schema.String },
+  ChoseFiles: { files: Schema.Array(Schema.instanceOf(File)) },
+  ReadyPhoto: ReadyPhotoJson.fields,
+  ClickedRemovePhoto: {},
+  SubmittedSay: {},
+  ClickedDropReading: {},
+  SortedSaid: {
+    asked: Schema.Finite,
+    drafts: Schema.Array(DraftJson),
+    answer: Schema.NullOr(Schema.String),
+    dropped: Schema.Array(Schema.String),
+    at: Schema.Finite,
+  },
+  FailedSay: { asked: Schema.Finite, reason: Schema.String },
+  ClickedRetry: {},
+  ClickedKeepAsIs: {},
+  ClickedUsualCoffee: {},
+  ClickedKeep: { key: Schema.Finite },
+  ClickedKeepAll: {},
+  ClickedDrop: { key: Schema.Finite },
+  ClickedEdit: { key: Schema.Finite },
+  EditedDraft: { key: Schema.Finite, draft: DraftJson },
+  KeptDrafts: {
+    kept: Schema.Array(Schema.Struct({ key: Schema.Finite, receipt: KeptJson })),
+    failed: Schema.Array(Schema.Struct({ key: Schema.Finite, reason: Schema.String })),
+  },
+  KeptAsIs: { receipt: KeptJson },
+  FailedWrite: { reason: Schema.String },
+  ClickedUndo: {},
+  SucceededUndo: {},
+  ExpiredToast: { toast: Schema.Finite },
+  ClickedNewSay: {},
+})
+export type SayMessage = typeof SayBoxMessage.Type
+
+// A photo is made this small before it leaves, which also drops the place the phone wrote in it;
+// its thumbnail smaller still, shown beside the field
+const PHOTO_EDGE = 1568
+const THUMB_EDGE = 192
+
+export class PreparePhoto extends Command.Service<PreparePhoto>()('say/PreparePhoto', {
+  args: { file: Schema.instanceOf(File) },
+  success: SayBoxMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.succeed(({ file }) =>
+      Effect.all([shrunk(file, PHOTO_EDGE), shrunk(file, THUMB_EDGE)]).pipe(
+        Effect.match({
+          onSuccess: ([photo, thumb]) =>
+            SayBoxMessage.ReadyPhoto({
+              photo,
+              thumbnail: `data:image/jpeg;base64,${Base64.encode(thumb.bytes)}`,
+            }),
+          onFailure: (error) => SayBoxMessage.FailedWrite({ reason: error.message }),
+        })
+      )
+    )
+  )
+}
+
+// What was said, sorted by Claude on the server: nothing is saved
+export class AskSay extends Command.Service<AskSay>()('say/AskSay', {
+  args: { asked: Schema.Finite, text: Schema.String, photo: Schema.NullOr(PhotoJson) },
+  success: SayBoxMessage,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api
+      return ({ asked, text, photo }) =>
+        (photo === null
+          ? api.Say({ text, photo })
+          : api.Say({ text: Str.isNonEmpty(Str.trim(text)) ? text : null, photo })
+        ).pipe(
+          Effect.match({
+            onSuccess: (said) => SayBoxMessage.SortedSaid({ asked, ...said }),
+            onFailure: (error) => SayBoxMessage.FailedSay({ asked, reason: failureOf(error) }),
+          })
+        )
+    })
+  )
+}
+
+const isInstant = Schema.is(InstantSchema)
+const decodeInstant = Schema.decodeUnknownEffect(InstantSchema)
+
+type Calls = typeof Api.Service
+
+// A draft kept by its kind's own call, and what « Annuler » needs to take it back
+const keep = (api: Calls, draft: Draft) => {
+  switch (draft.kind) {
+    case 'food': {
+      return Effect.map(
+        api.LogFood({
+          day: draft.day,
+          meal: draft.meal,
+          foods: Arr.map(draft.foods, (food) => food.helping),
+        }),
+        (logged): Kept => ({
+          kind: 'food',
+          day: logged.day,
+          ids: Arr.filter(
+            Arr.map(logged.foods, (food) => food.id),
+            isInstant
+          ),
+        })
+      )
+    }
+    case 'coffee': {
+      return Effect.map(
+        api.LogCaffeine({
+          kind: draft.drink,
+          mg: draft.mg,
+          ...(draft.clock === null ? {} : { day: draft.day, time: draft.clock }),
+        }),
+        (intake): Kept => ({ kind: 'coffee', time: intake.time })
+      )
+    }
+    case 'thing': {
+      return Effect.map(api.Remember({ text: draft.text }), (things): Kept => ({
+        kind: 'thing',
+        ids: Arr.map(things, (thing) => thing.id),
+      }))
+    }
+    case 'note': {
+      return api
+        .LogNote({ text: draft.text, ...(draft.body === null ? {} : { body: draft.body }) })
+        .pipe(
+          Effect.flatMap((note) => Effect.orDie(decodeInstant(note.time))),
+          Effect.map((time): Kept => ({ kind: 'note', time }))
+        )
+    }
+    case 'status': {
+      return Effect.map(
+        api.SetStatus({
+          from: draft.from,
+          kind: draft.status,
+          note: draft.note,
+          ...(draft.to === null ? {} : { to: draft.to }),
+        }),
+        (period): Kept => ({ kind: 'status', from: period.from, status: period.kind })
+      )
+    }
+  }
+}
+
+// What a draft's write touches, read again once it is done
+const TOUCHED = () => [FoodTag, CaffeineTag, MemoryTag, JournalTag, StatusTag]
+
+// The drafts kept one after the other: each kept or refused on its own
+export class KeepDrafts extends Command.Service<KeepDrafts>()('say/KeepDrafts', {
+  args: { rows: Schema.Array(Schema.Struct({ key: Schema.Finite, draft: DraftJson })) },
+  success: SayBoxMessage,
+  invalidates: TOUCHED,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api
+      return ({ rows }) =>
+        Effect.map(
+          Effect.forEach(rows, ({ key, draft }) =>
+            keep(api, draft).pipe(
+              Effect.match({
+                onSuccess: (receipt) => Result.succeed({ key, receipt }),
+                onFailure: (error) => Result.fail({ key, reason: failureOf(error) }),
+              })
+            )
+          ),
+          (outcomes) =>
+            SayBoxMessage.KeptDrafts({
+              kept: Arr.getSuccesses(outcomes),
+              failed: Arr.getFailures(outcomes),
+            })
+        )
+    })
+  )
+}
+
+// The words as they are, into the memory: no Claude
+export class KeepAsIs extends Command.Service<KeepAsIs>()('say/KeepAsIs', {
+  args: { text: Schema.String },
+  success: SayBoxMessage,
+  invalidates: TOUCHED,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api
+      return ({ text }) =>
+        api.Remember({ text }).pipe(
+          Effect.match({
+            onSuccess: (things) =>
+              SayBoxMessage.KeptAsIs({
+                receipt: { kind: 'thing', ids: Arr.map(things, (thing) => thing.id) },
+              }),
+            onFailure: (error) => SayBoxMessage.FailedWrite({ reason: failureOf(error) }),
+          })
+        )
+    })
+  )
+}
+
+// What was just kept, taken back
+const undo = (api: Calls, kept: Kept) => {
+  switch (kept.kind) {
+    case 'food': {
+      return Effect.forEach(kept.ids, (id) => api.DeleteFood({ day: kept.day, id }), {
+        discard: true,
+      })
+    }
+    case 'coffee': {
+      return Effect.asVoid(api.DeleteCaffeine({ time: kept.time }))
+    }
+    case 'thing': {
+      return Arr.isReadonlyArrayNonEmpty(kept.ids)
+        ? Effect.asVoid(api.ForgetThings({ ids: kept.ids }))
+        : Effect.void
+    }
+    case 'note': {
+      return Effect.asVoid(api.DeleteNote({ time: kept.time }))
+    }
+    case 'status': {
+      return Effect.asVoid(api.DeleteStatus({ from: kept.from, kind: kept.status }))
+    }
+  }
+}
+
+export class UndoKept extends Command.Service<UndoKept>()('say/UndoKept', {
+  args: { receipts: Schema.Array(KeptJson) },
+  success: SayBoxMessage,
+  invalidates: TOUCHED,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api
+      return ({ receipts }) =>
+        Effect.forEach(receipts, (kept) => undo(api, kept), { discard: true }).pipe(
+          Effect.match({
+            onSuccess: () => SayBoxMessage.SucceededUndo(),
+            onFailure: (error) => SayBoxMessage.FailedWrite({ reason: failureOf(error) }),
+          })
+        )
+    })
+  )
+}
+
+// « C'est noté. » stays this long
+export const HideToast = Command.make(
+  'HideToast',
+  { args: { toast: Schema.Finite } },
+  ({ toast }) => Effect.as(Effect.sleep('8 seconds'), SayBoxMessage.ExpiredToast({ toast }))
+)

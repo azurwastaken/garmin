@@ -199,6 +199,15 @@ describe('a method tried', () => {
       expect(planQuestion(goal, METRICS).text).toContain('"text": "Ratée",')
     }
   })
+
+  test('tells Claude what has stopped the person so far', () => {
+    const view = goalView(goal, { today: '2026-12-24', facts: new Map(), resting: new Set() })
+    // A goal written before it was asked has none
+    expect(view.obstacle).toBeNull()
+    const { id: _id, state: _state, ...said } = view
+    const asked = planQuestion({ ...said, obstacle: 'Je m’endors sur mon téléphone.' }, METRICS)
+    expect(asked.text).toContain('"obstacle": "Je m’endors sur mon téléphone."')
+  })
 })
 
 describe('the last day of a method tried', () => {

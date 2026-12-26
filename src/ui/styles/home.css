@@ -3,30 +3,35 @@
 .view:has(> .home) {
   isolation: isolate;
 }
+/* The sky spans the whole width, under the navigation too */
 .shell:has(.home) {
-  overflow-x: clip;
+  position: relative;
 }
 .home {
   --sky: var(--sky-afternoon);
-  position: relative;
   display: grid;
   gap: 24px;
 }
-.home[data-part='morning'] {
+.home[data-sky='morning'] {
   --sky: var(--sky-morning);
 }
-.home[data-part='evening'] {
+.home[data-sky='evening'] {
   --sky: var(--sky-evening);
 }
-.home[data-part='night'] {
+.home[data-sky='night'] {
   --sky: var(--sky-night);
+}
+.home::before,
+.home > .sky {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  width: 100%;
+  height: 560px;
+  pointer-events: none;
 }
 .home::before {
   content: '';
-  position: absolute;
-  inset: -40px -100vw auto;
-  z-index: -1;
-  height: 520px;
   background: linear-gradient(var(--sky), transparent);
 }
 .home > section {
@@ -546,6 +551,21 @@ a.moment-title::after {
   min-height: 24px;
 }
 
+/* When the watch was last read, and the tap that reads it again */
+.watch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.watch button.link {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 @media (min-width: 600px) {
   .home {
     gap: 32px;
@@ -566,6 +586,11 @@ a.moment-title::after {
   }
 }
 @media (max-width: 599px) {
+  /* A half without its other half takes the whole row */
+  .day-card[data-place='meals']:not(:has(+ [data-place='health'])),
+  .day-card[data-place='health']:first-child {
+    grid-column: 1 / -1;
+  }
   .day-card {
     padding: 16px;
   }

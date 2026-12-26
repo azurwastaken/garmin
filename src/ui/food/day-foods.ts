@@ -1,19 +1,22 @@
-import { Array as Arr, Schema, String as Str } from 'effect'
+import { Array as Arr, Option, Schema, String as Str } from 'effect'
 import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import { fmt } from '../../format.ts'
-import { MEAL_LABELS } from '../../meals/meal.ts'
+import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import type { Eaten, FoodEntry } from '../../nutrition/eaten.ts'
 import type { DayTarget } from '../../nutrition/plan.ts'
+import { Icon } from '../kit/icons.ts'
 import { failureOf } from '../rpc.ts'
 
+import { macrosOf, ringOf } from './words.ts'
 import { DeleteFood, REFETCH_BUDGET } from './writes.ts'
 
-// A day of the food diary (/repas): what is left of its target, and its foods by meal. The app's own
-// foods are deleted here; Yazio's are its own to change.
+// A day of the food diary (/repas): what is left of its target as a ring, its macros as bars, and
+// its four meals, each with its foods and the way to add to it. The app's own foods are deleted
+// here; Yazio's are its own to change.
 
 // An entry's amount: 150 g, 1,5 portion; none for a whole food
 export const amountOf = ({ amount, unit }: Pick<FoodEntry, 'amount' | 'unit'>) => {
@@ -29,55 +32,57 @@ export const amountOf = ({ amount, unit }: Pick<FoodEntry, 'amount' | 'unit'>) =
 const atLeast = (eaten: Pick<Eaten, 'partial'>, nutrient: Eaten['partial'][number]) =>
   eaten.partial.includes(nutrient) ? 'au moins ' : ''
 
-// Over the target any day; under it, what is left to eat today, and of another day what it was
-const titleOf = (over: boolean, isToday: boolean) => {
-  if (over) {
-    return 'Au-dessus de la cible'
-  }
-  return isToday ? 'Reste à manger' : 'Sous la cible'
-}
+const percent = (share: number) => `${(share * 100).toFixed(1)}%`
 
-// What is left of the day's kcal, against the target; « au plus » when a food has no kcal
-export const DayTotals = <M>(h: Html.H<M>, eaten: Eaten, target: DayTarget, isToday: boolean) => {
-  const left = target.kcal - eaten.kcal
-  const over = left < 0
-  const unsure = eaten.partial.includes('kcal')
-  const bound = over ? ' au moins' : ' au plus'
-  return h.section.class('card food-day').children(
-    h.h2(titleOf(over, isToday)),
+// The figure that matters: what is left of the day's kcal in its ring, the macros beside it
+export const DayHero = <M>(h: Html.H<M>, eaten: Eaten, target: DayTarget, isToday: boolean) => {
+  const ring = ringOf(eaten, target, isToday)
+  return h.section.class('card food-hero').children(
+    h.h2.class('sr-only').children(isToday ? 'Ce qu’il reste' : 'La journée'),
     h.div
-      .class('value')
-      .children(
-        fmt(Math.abs(left)),
-        h.small(`kcal${unsure ? `${bound},` : ''} sur ${fmt(target.kcal)}`)
-      ),
-    h.div
-      .class('food-meter', over && 'over')
+      .class('ring food-ring', ring.over && 'over')
+      .style({ '--share': percent(ring.share) })
       .attrs({
         role: 'meter',
         'aria-label': 'Mangé',
         'aria-valuemin': '0',
         'aria-valuemax': String(target.kcal),
         'aria-valuenow': String(Math.min(eaten.kcal, target.kcal)),
+        'aria-valuetext': `${atLeast(eaten, 'kcal')}${fmt(eaten.kcal)} kcal sur ${fmt(target.kcal)}`,
       })
-      .children(
-        h.span.style({ width: `${Math.min(100, (100 * eaten.kcal) / Math.max(target.kcal, 1))}%` })
-      ),
-    h.p
-      .class('note')
-      .children(
-        `Protéines ${atLeast(eaten, 'protein_g')}${fmt(eaten.protein_g)} sur ${fmt(target.protein_g)} g. Glucides ${atLeast(eaten, 'carb_g')}${fmt(eaten.carb_g)} g. Lipides ${atLeast(eaten, 'fat_g')}${fmt(eaten.fat_g)} g.`
+      .children(h.div(h.strong(ring.figure), h.small(ring.words))),
+    h.ul.class('food-macros').children(
+      Arr.map(macrosOf(eaten, target), (macro) =>
+        h.li.key(macro.name).children(
+          h.span.class('food-macro-name').children(macro.name),
+          h.span.class('food-macro-said').children(macro.said),
+          h.span
+            .class('bar food-macro-bar')
+            .attr('aria-hidden', 'true')
+            .style({ '--share': percent(macro.share) })
+            .children(h.i)
+        )
       )
+    ),
+    h.p
+      .class('note muted food-macros-note')
+      .children('Les glucides et les lipides en part des kcal mangées.')
   )
 }
 
 const isOurs = Schema.is(InstantSchema)
 
+const Meal = Schema.Literals(MEAL_KINDS)
+
 const DayFoodsMessage = UiSchema.TaggedEnum({
+  ClickedAdd: { meal: Meal },
   ClickedDelete: { id: InstantSchema },
   SucceededDeleteFood: {},
   FailedDeleteFood: { reason: Schema.String },
 })
+
+// A meal's « Ajouter »: the adding above takes it
+export const DayFoodsEvents = UiSchema.TaggedEnum({ AddedTo: { meal: Meal } })
 
 const FoodLine = (h: Html.H<typeof DayFoodsMessage.Type>, entry: FoodEntry, pending: boolean) => {
   const amount = amountOf(entry)
@@ -85,28 +90,38 @@ const FoodLine = (h: Html.H<typeof DayFoodsMessage.Type>, entry: FoodEntry, pend
   return h.li.key(id).children(
     h.div.class('line-main').children(entry.name, amount !== null && h.small(amount)),
     h.div.class('line-side').children(
-      `${fmt(entry.kcal)} kcal`,
+      h.span(`${fmt(entry.kcal)} kcal`),
       isOurs(id) &&
         h.button
           .attrs({ type: 'button', 'aria-label': `Supprimer : ${entry.name}` })
-          .class('secondary')
+          .class('icon-button')
           .disabled(pending)
           .on('click', DayFoodsMessage.ClickedDelete({ id }))
-          .children('Supprimer')
+          .children(Icon(h, 'trash-2', 18))
     )
   )
 }
+
+// Where a food goes, as a button's name says it
+export const INTO = {
+  breakfast: 'au petit-déjeuner',
+  lunch: 'au déjeuner',
+  snack: 'à la collation',
+  dinner: 'au dîner',
+} as const
 
 const DayFoodsNoDeps = Html.component({
   name: 'DayFoods',
   props: Schema.Struct({ day: Schema.String, eaten: Json<Eaten>() }),
   model: Schema.Struct({ pending: Schema.Boolean, error: Schema.NullOr(Schema.String) }),
   message: DayFoodsMessage,
+  events: DayFoodsEvents,
   // Back never brings a delete in flight with it
   restore: (model) => UiStruct.evolve(model, { pending: false }),
 }).make({
   init: () => ({ pending: false, error: null }),
   update: {
+    ClickedAdd: ($, { meal }) => $.emit(DayFoodsEvents.AddedTo({ meal })),
     // One delete at a time
     ClickedDelete: ($, { id }) =>
       $.model.pending
@@ -124,29 +139,40 @@ const DayFoodsNoDeps = Html.component({
     SucceededDeleteFood: ($) => $.evolve({ pending: false }),
     FailedDeleteFood: ($, { reason }) => $.evolve({ pending: false, error: reason }),
   },
+  // The four meals, those with nothing noted too: each one is where its foods are added
   view: (h, model) => {
     const { eaten } = h.props
-    return h.section.class('card').children(
-      h.h2('La journée'),
+    return h.section.class('card food-meals').children(
+      h.h2('Ta journée'),
       model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error),
-      eaten.logged
-        ? Arr.map(eaten.meals, (meal) =>
-            h.div.key(meal.meal).children(
-              h.div
-                .class('food-meal-head')
-                .children(
-                  h.h3(MEAL_LABELS[meal.meal]),
-                  h.span.class('muted').children(`${atLeast(meal, 'kcal')}${fmt(meal.kcal)} kcal`)
-                ),
+      Arr.map(MEAL_KINDS, (kind) => {
+        const meal = Option.getOrUndefined(Arr.findFirst(eaten.meals, (one) => one.meal === kind))
+        return h.div
+          .key(kind)
+          .class('food-meal-block')
+          .children(
+            h.div
+              .class('food-meal-head')
+              .children(
+                h.h3(MEAL_LABELS[kind]),
+                h.span
+                  .class('muted')
+                  .children(
+                    meal === undefined ? '–' : `${atLeast(meal, 'kcal')}${fmt(meal.kcal)} kcal`
+                  )
+              ),
+            meal !== undefined &&
               h.ul
                 .class('lines')
-                .attr('aria-label', MEAL_LABELS[meal.meal])
-                .children(Arr.map(meal.entries, (entry) => FoodLine(h, entry, model.pending)))
-            )
+                .attr('aria-label', MEAL_LABELS[kind])
+                .children(Arr.map(meal.entries, (entry) => FoodLine(h, entry, model.pending))),
+            h.button
+              .attrs({ type: 'button', 'aria-label': `Ajouter un aliment ${INTO[kind]}` })
+              .class('food-add-to')
+              .on('click', DayFoodsMessage.ClickedAdd({ meal: kind }))
+              .children(Icon(h, 'plus', 18), 'Ajouter')
           )
-        : h.p
-            .class('note')
-            .children('Rien de noté. Un jour sans rien de noté n’est pas un jour sans manger.')
+      })
     )
   },
 })

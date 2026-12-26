@@ -222,7 +222,10 @@ describe('the rates', () => {
     // Reading: 17-23, 2 kept for 3 due; walking: 21-23, 2 kept for round(7 × 3 / 7) = 3
     expect(adherence.week).toStrictEqual({ done: 4, due: 6 })
     expect([adherence.age, adherence.settled]).toStrictEqual([23, 4])
-    expect(adherence.actions[1]?.days).toStrictEqual([
+    // Two weeks of days, the ones before the action began said so
+    const days = adherence.actions[1]?.days ?? []
+    expect([days.length, days[0]]).toStrictEqual([14, { day: '2026-12-11', state: 'before' }])
+    expect(Arr.takeRight(days, 7)).toStrictEqual([
       { day: '2026-12-18', state: 'before' },
       { day: '2026-12-19', state: 'before' },
       { day: '2026-12-20', state: 'open' },

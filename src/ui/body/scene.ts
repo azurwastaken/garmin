@@ -37,6 +37,7 @@ import { floorOf, SCAN_PASSED, sliceMaterial, targetOf } from './hologram.ts'
 import type { SharedUniforms } from './hologram.ts'
 import {
   clickOf,
+  facing,
   hoverOf,
   lookKey,
   lookOf,
@@ -46,6 +47,7 @@ import {
   scanHeight,
   screenOf,
   targetRadius,
+  turnAngle,
 } from './look.ts'
 import type { Hit, HoloLook, PinOnScreen } from './look.ts'
 
@@ -275,8 +277,50 @@ export const createScene = (
     )
   }
 
+  // The camera's turn round the model to a point to face: from which angle, to which, since when
+  let turn: { readonly from: number; readonly to: number; start: number | null } | null = null
+  let faced = ''
+  const angleNow = () =>
+    Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z)
+  // The camera at an angle round the vertical axis through the target, at its distance and height
+  const placeAt = (angle: number) => {
+    const offset = camera.position.clone().sub(controls.target)
+    const flat = Math.hypot(offset.x, offset.z)
+    camera.position.set(
+      controls.target.x + Math.sin(angle) * flat,
+      camera.position.y,
+      controls.target.z + Math.cos(angle) * flat
+    )
+  }
+  const face = (point: BodyPoint | undefined) => {
+    const key = point?.join(',') ?? ''
+    if (key === faced) {
+      return
+    }
+    faced = key
+    const to = point === undefined ? null : facing(point)
+    if (to === null) {
+      return
+    }
+    if (reducedMotion.matches) {
+      placeAt(to)
+      controls.update()
+      return
+    }
+    turn = { from: angleNow(), to, start: null }
+  }
+
   const draw = () => {
     frame = 0
+    if (turn !== null) {
+      const now = performance.now()
+      turn.start ??= now
+      const angle = turnAngle(turn.from, turn.to, now - turn.start)
+      placeAt(angle ?? turn.to)
+      if (angle === null) {
+        turn = null
+      }
+    }
     // The damping's next step: it asks for another frame while the camera still moves
     controls.update()
     if (arrival !== null && arrival.start !== null) {
@@ -288,6 +332,9 @@ export const createScene = (
     }
     renderer.render(stage, camera)
     placeTip()
+    if (turn !== null) {
+      invalidate()
+    }
     if (arrival !== null) {
       // The clock from the end of the first frame, which brings the model to the GPU (the scan
       // held at the bottom), not from the frame's time: that frame is long
@@ -390,6 +437,7 @@ export const createScene = (
   const apply = () => {
     paint()
     drawPins()
+    face(props.focus)
     invalidate()
   }
 

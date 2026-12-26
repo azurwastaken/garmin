@@ -33,6 +33,7 @@ const appAt = (url: string, initial: SettingsJson) => {
       Activity: refused,
       Goals: refused,
       Memory: refused,
+      SayBox: refused,
     })
   ).pipe(Layer.provideMerge(TestHost.layer()))
 }
@@ -76,20 +77,20 @@ describe('App', () => {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       assert.strictEqual(play.root.head().title, 'Réglages · Health')
       yield* play.expect(Locator.className('place-link')).toHaveCount(4)
-      yield* play.expect(HtmlLocator.role('checkbox')).toHaveCount(11)
+      yield* play.expect(HtmlLocator.role('switch')).toHaveCount(11)
       yield* play.expect(placeIn('day')).toHaveAttribute('href', '/')
       yield* play.expect(placeIn('meals')).toBeAbsent()
       // What lies ahead keeps the core's projections; the races open it on theirs
       yield* play.expect(placeIn('ahead')).toHaveAttribute('href', '/projections')
-      yield* play.click(HtmlLocator.role('checkbox', { name: /^Courses/u }))
+      yield* play.click(HtmlLocator.role('switch', { name: /^Courses/u }))
       yield* play.expect(placeIn('ahead')).toHaveAttribute('href', '/races')
       // The goals lead it once on
-      yield* play.click(HtmlLocator.role('checkbox', { name: /^Objectifs/u }))
+      yield* play.click(HtmlLocator.role('switch', { name: /^Objectifs/u }))
       yield* play.expect(placeIn('ahead')).toHaveAttribute('href', '/objectifs')
       // Café alone opens the meals on its page, the food diary leads them
-      yield* play.click(HtmlLocator.role('checkbox', { name: /^Café/u }))
+      yield* play.click(HtmlLocator.role('switch', { name: /^Café/u }))
       yield* play.expect(placeIn('meals')).toHaveAttribute('href', '/cafe')
-      yield* play.click(HtmlLocator.role('checkbox', { name: /^Nutrition/u }))
+      yield* play.click(HtmlLocator.role('switch', { name: /^Nutrition/u }))
       yield* play.expect(placeIn('meals')).toHaveAttribute('href', '/repas')
     }).pipe(over(appAt('/settings', { theme: 'classic', features: [] })))
   )
@@ -110,6 +111,19 @@ describe('App', () => {
       // No place is the page's
       yield* play.expect(Locator.inside(nav, Locator.attr('aria-current'))).toBeAbsent()
     }).pipe(over(appAt('/settings', { theme: 'classic', features: [] })))
+  )
+
+  test.effect('opens « Dis-moi » from its button or its key, on every page', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play
+        .expect(HtmlLocator.role('button', { name: 'Dis-moi' }))
+        .toHaveAttributes({ popovertarget: 'say', 'aria-keyshortcuts': '/ Control+K' })
+      const box = Locator.attr('id', 'say')
+      yield* play.expect(box).toHaveAttribute('popover', 'auto')
+      yield* play.press('/')
+      yield* play.expect(HtmlLocator.role('dialog', { name: 'Dis-moi' })).toExist()
+    }).pipe(over(appAt('/settings', { theme: 'classic', features: ['memory'] })))
   )
 
   test.effect('switches between a place’s pages over each, the place lit on all of them', () =>

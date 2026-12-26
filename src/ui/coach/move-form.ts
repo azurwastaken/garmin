@@ -3,7 +3,7 @@ import { Command, Component, UiRpc, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
-import { longDay } from '../../format.ts'
+import { longDay, sessionName } from '../../format.ts'
 import { StatusDay } from '../../morning/status.ts'
 import { GarminTag } from '../queries/tags.ts'
 import { Api } from '../rpc.ts'
@@ -85,58 +85,63 @@ const MoveFormNoDeps = Html.component({
     })
   },
   view: (h, model) => {
-    const { days, name } = h.props
+    const { days } = h.props
+    // The name as the page writes it; the move names the calendar entry by its own
+    const name = sessionName(h.props.name)
     const to = model.to === '' ? (days[0] ?? '') : model.to
     return h.details.class('move').children(
       h.summary.attr('aria-label', `Déplacer « ${name} »`).children('Déplacer'),
-      model.confirming
-        ? h.div
-            .attr('role', 'group')
-            .attr('aria-label', 'Confirmer le déplacement')
-            .children(
-              h.p
-                .class('note')
-                .children(
-                  `« ${name} » passe au ${longDay(to)}. Ça change le calendrier de ta montre, elle le reçoit à sa prochaine synchro.`
-                ),
-              h.div.class('row').children(
-                h.button
-                  .attr('type', 'button')
-                  .class('primary')
-                  .disabled(model.pending)
-                  .on('click', MoveFormMessage.Confirmed())
-                  .children(model.pending ? 'Déplacement…' : 'Confirmer'),
-                h.button
-                  .attr('type', 'button')
-                  .class('secondary')
-                  .disabled(model.pending)
-                  .on('click', MoveFormMessage.Cancelled())
-                  .children('Annuler')
-              )
-            )
-        : h.form
-            .class('stack')
-            .on('submit', MoveFormMessage.AskedMove())
-            .children(
-              h.label(
-                'Nouveau jour',
-                h.select
-                  .attr('name', 'to')
-                  .value(to)
-                  .on('change', ({ value }) => MoveFormMessage.PickedDay({ to: value }))
+      // Floats over the strip of days, in its row on a phone
+      h.div.class('move-panel').children(
+        model.confirming
+          ? h.div
+              .attr('role', 'group')
+              .attr('aria-label', 'Confirmer le déplacement')
+              .children(
+                h.p
+                  .class('note')
                   .children(
-                    Arr.map(days, (day) =>
-                      h.option.key(day).attr('value', day).children(longDay(day))
+                    `« ${name} » passe au ${longDay(to)}. Ça change le calendrier de ta montre, elle le reçoit à sa prochaine synchro.`
+                  ),
+                h.div.class('row').children(
+                  h.button
+                    .attr('type', 'button')
+                    .class('primary')
+                    .disabled(model.pending)
+                    .on('click', MoveFormMessage.Confirmed())
+                    .children(model.pending ? 'Déplacement…' : 'Confirmer'),
+                  h.button
+                    .attr('type', 'button')
+                    .class('secondary')
+                    .disabled(model.pending)
+                    .on('click', MoveFormMessage.Cancelled())
+                    .children('Annuler')
+                )
+              )
+          : h.form
+              .class('stack')
+              .on('submit', MoveFormMessage.AskedMove())
+              .children(
+                h.label(
+                  'Nouveau jour',
+                  h.select
+                    .attr('name', 'to')
+                    .value(to)
+                    .on('change', ({ value }) => MoveFormMessage.PickedDay({ to: value }))
+                    .children(
+                      Arr.map(days, (day) =>
+                        h.option.key(day).attr('value', day).children(longDay(day))
+                      )
                     )
-                  )
+                ),
+                h.button
+                  .attr('type', 'submit')
+                  .class('secondary')
+                  .disabled(to === '')
+                  .children(to === '' ? 'Déplacer' : `Déplacer au ${dayName(to)}`)
               ),
-              h.button
-                .attr('type', 'submit')
-                .class('secondary')
-                .disabled(to === '')
-                .children(to === '' ? 'Déplacer' : `Déplacer au ${dayName(to)}`)
-            ),
-      model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error)
+        model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error)
+      )
     )
   },
 })

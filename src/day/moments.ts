@@ -4,7 +4,7 @@ import { DRINKS } from '../caffeine/intake.ts'
 import type { DrinkKind, Instant } from '../caffeine/intake.ts'
 import { minuteOf, parisWall } from '../days.ts'
 import { mealAt } from '../food/food.ts'
-import { fmt, sport } from '../format.ts'
+import { fmt, sessionName, sport } from '../format.ts'
 import { MEAL_LABELS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
 import { boardOf } from '../memory/thing.ts'
@@ -201,7 +201,7 @@ const activityOf = (activity: WeekActivity): Draft =>
     state: 'done',
     minutes: Math.round(activity.elapsed_minutes),
     sport: activity.sport,
-    title: activity.name ?? sport(activity.sport),
+    title: activity.name === null ? sport(activity.sport) : sessionName(activity.name),
     detail: activityDetail(activity),
     href: AppRoute.Activity.href({ params: { id: String(activity.id) } }),
   })

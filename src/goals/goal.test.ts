@@ -299,6 +299,10 @@ describe('a new goal and its fields', () => {
       ...late,
       title: 'Lire',
     })
+    expect(succeeded(editedGoal(late, { obstacle: 'Mon téléphone au lit' }, AT))).toStrictEqual({
+      ...late,
+      obstacle: 'Mon téléphone au lit',
+    })
     expect(editedGoal(late, { by: '2026-12-02' }, AT)).toStrictEqual(
       Result.fail('Cette date est déjà passée.')
     )
@@ -398,6 +402,7 @@ describe('the forms', () => {
     const fields = {
       title: 'Perdre du poids',
       why: '',
+      obstacle: '',
       by: '',
       label: '',
       unit: '',
@@ -407,9 +412,16 @@ describe('the forms', () => {
     expect(succeeded(goalTyped(fields))).toStrictEqual({
       title: 'Perdre du poids',
       why: null,
+      obstacle: null,
       by: null,
       measure: null,
     })
+    expect(succeeded(goalTyped({ ...fields, obstacle: '  le soir, la fatigue ' })).obstacle).toBe(
+      'le soir, la fatigue'
+    )
+    expect(
+      goalTyped({ ...fields, obstacle: Arr.join(Arr.replicate('a', 1001), '') })
+    ).toStrictEqual(Result.fail('1000 signes au plus.'))
     expect(
       succeeded(
         goalTyped({
@@ -424,6 +436,7 @@ describe('the forms', () => {
     ).toStrictEqual({
       title: 'Perdre du poids',
       why: null,
+      obstacle: null,
       by: '2027-03-01',
       measure: { label: 'Poids', unit: 'kg', start: 65, target: 58.5 },
     })

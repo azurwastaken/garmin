@@ -59,6 +59,7 @@ export interface GoalView {
   readonly id: Goal['id']
   readonly title: string
   readonly why: string | null
+  readonly obstacle: string | null
   readonly by: string | null
   readonly state: Goal['state']
   readonly measure: (Measure & { readonly progress: Progress | null }) | null
@@ -129,6 +130,7 @@ export const goalView = (goal: Goal, known: Known): GoalView => {
     id: goal.id,
     title: goal.title,
     why: goal.why,
+    obstacle: goal.obstacle ?? null,
     by: goal.by,
     state,
     measure: goal.measure && { ...goal.measure, progress },
@@ -171,6 +173,7 @@ const instructionsFor = (metrics: ReadonlyArray<Metric>) =>
   Arr.join(
     [
       'You help one person reach a goal of their life, not a sports one, from their own app. Propose exactly three methods to get there, really different from one another and from the methods already tried: what failed is listed with its days and its adherence (a share from 0 to 1 of the times due that were done), and must not come back as it was.',
+      'The goal’s obstacle, when there is one, is what has stopped the person so far, in their words: each method gets around it in its own way, by an action small enough or a cue that comes before it.',
       'A method has a short name, why it can work for this person (one or two sentences, null when nothing is worth saying), and one to three actions. An action is concrete and small enough to do on a bad day; its cue is the moment it hangs on, an if-then plan (« après le café du matin », « quand je pose mes clés »); per_week is how many days a week it is due (1 to 7).',
       `When the app's data can tell whether an action was done, give its check, with one of these metrics only:\n- ${Arr.join(
         Arr.map(metrics, (metric) => METRIC_MEANING[metric]),
@@ -185,10 +188,10 @@ const encodeJson = Schema.encodeOption(Schema.fromJsonString(Schema.Unknown, { s
 
 const rateOf = (rate: Rate) => ({ done: rate.done, due: rate.due, share: shareOf(rate) })
 
-// What goes: the goal, its reason and its date, the measure with its values, the method followed
+// What goes: the goal, its reason, its obstacle and its date, the measure with its values, the method followed
 // with its actions and their rates (never a single day), the ones tried with their adherence
 const askedOf = (asked: Omit<GoalView, 'id' | 'state'>) => ({
-  goal: { title: asked.title, why: asked.why, by: asked.by },
+  goal: { title: asked.title, why: asked.why, obstacle: asked.obstacle, by: asked.by },
   measure: asked.measure && {
     label: asked.measure.label,
     unit: asked.measure.unit,

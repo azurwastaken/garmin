@@ -6,29 +6,29 @@ import { Json, WebRpcs } from '../../api/rpcs.ts'
 import { ClockSchema, DRINK_KINDS, DRINKS, InstantSchema, Mg } from '../../caffeine/intake.ts'
 import type { DrinkKind } from '../../caffeine/intake.ts'
 import {
-  BEDTIME_LEFT_MG,
   DAY_LIMIT_MG,
   DOSE_LIMIT_MG,
-  HALF_LIFE_H,
   MORNING_LIGHT_MIN,
-  RULE_HOURS,
   SHORT_SLEEP_EXTRA_KCAL,
-  STANDARD_COFFEE_MG,
 } from '../../caffeine/kinetics.ts'
-import type { BedtimeSource, CaffeineToday } from '../../caffeine/kinetics.ts'
+import type { CaffeineToday } from '../../caffeine/kinetics.ts'
 import { fmt, hours, plural } from '../../format.ts'
+import { Icon } from '../kit/icons.ts'
 import { CaffeineTag } from '../queries/tags.ts'
 import { AppRoute } from '../routes.ts'
 import { Api } from '../rpc.ts'
 
-// The Café card (/cafe, and the home page's day in one line): one tap per usual drink, any other
-// with its mg and time, today's intakes (each deletable, the last tap undoable), the caffeine in
-// the body now and at bedtime (tonight's from the sleep analysis, and where it comes from), the
-// cut-off for the last coffee, and last night against SHORT_NIGHT_H. Every write goes through the API; the queries
+// The Café card (/cafe, and the home page's day in one line): one tap per usual drink on its drawn
+// cup, any other with its mg and time, today's intakes (each deletable, the last tap undoable),
+// the day's warnings (its limit, a strong dose, last night against SHORT_NIGHT_H). /cafe says the
+// caffeine in the body and the cut-off above it. Every write goes through the API; the queries
 // carrying the caffeine tag then read again, and the card's `today` comes back in its props.
 
+// The drink one tap logs where only one is offered (« Dis-moi »'s « Café »): the first of the card's quick drinks
+export const USUAL_DRINK: DrinkKind = 'double_long'
+
 const QUICK: ReadonlyArray<DrinkKind> = [
-  'double_long',
+  USUAL_DRINK,
   'espresso',
   'double_espresso',
   'filter',
@@ -74,10 +74,6 @@ export class DeleteCaffeine extends UiRpc.CommandService<DeleteCaffeine>()(
 // its undo shows; no longer than this
 const REFETCH_BUDGET = '10 seconds'
 
-// Where the bedtime comes from, in French
-const bedtimeOrigin = (source: BedtimeSource) =>
-  source.kind === 'tonight' ? 'conseil sommeil de ce soir' : 'par défaut, trop peu de nuits'
-
 // Last night against SHORT_NIGHT_H: a word before the watch syncs it, and on a short night with
 // SHORT_NIGHT_INTAKES intakes today, the loop it starts and how to break it; nothing otherwise
 const ShortNightNote = <M>(h: Html.H<M>, today: CaffeineToday) => {
@@ -94,16 +90,18 @@ const ShortNightNote = <M>(h: Html.H<M>, today: CaffeineToday) => {
   const noMore = today.cutoff_passed
     ? `plus de café aujourd'hui (le seuil de ${today.cutoff.clock} est passé)`
     : `plus de café après ${today.cutoff.clock}`
-  return [
-    h.p
-      .class('status wait')
-      .children(`Nuit courte (${slept}) et déjà ${plural(today.intakes.length, 'boisson')}`),
-    h.p
-      .class('note')
-      .children(
-        `La caféine masque la fatigue sans la rembourser, et elle repousse l'endormissement. Le mieux : ${noMore}, ${MORNING_LIGHT_MIN.min} à ${MORNING_LIGHT_MIN.max} min dehors à la lumière du jour dans l'heure qui suit le réveil (la lumière du matin avance l'horloge interne), et viser le coucher de ${today.bedtime.clock} ce soir. Dormir trop peu fait manger environ ${SHORT_SLEEP_EXTRA_KCAL} kcal de plus par jour (Al Khatib et al. 2017).`
-      ),
-  ]
+  return h.div
+    .class('tip cafe-tip')
+    .children(
+      h.p
+        .class('status wait')
+        .children(`Nuit courte (${slept}) et déjà ${plural(today.intakes.length, 'boisson')}`),
+      h.p
+        .class('note')
+        .children(
+          `La caféine masque la fatigue sans la rembourser, et elle repousse l'endormissement. Le mieux : ${noMore}, ${MORNING_LIGHT_MIN.min} à ${MORNING_LIGHT_MIN.max} min dehors à la lumière du jour dans l'heure qui suit le réveil (la lumière du matin avance l'horloge interne), et viser le coucher de ${today.bedtime.clock} ce soir. Dormir trop peu fait manger environ ${SHORT_SLEEP_EXTRA_KCAL} kcal de plus par jour (Al Khatib et al. 2017).`
+        )
+    )
 }
 
 const drinkOf = (value: string | undefined) =>
@@ -133,6 +131,49 @@ const QuickDrinks = (h: Html.H<CafeMessage>, pending: boolean) =>
       )
     )
 
+// A cup drawn as full as its drink is strong: an espresso low, a double long near the brim
+const CUP_BODY = 'M5 9h24v13a9 9 0 0 1-9 9h-6a9 9 0 0 1-9-9z'
+const FULL_MG = 160
+
+const Cup = (h: Html.H<CafeMessage>, kind: DrinkKind, mg: number) => {
+  const depth = 22 * Math.min(1, mg / FULL_MG)
+  return h.svg
+    .class('cafe-cup-drawn')
+    .attrs({ viewBox: '0 0 38 36', width: '38', height: '36', 'aria-hidden': 'true' })
+    .children(
+      h.clipPath.attr('id', `cup-${kind}`).children(h.path.attr('d', CUP_BODY)),
+      h.rect.class('cafe-cup-fill').attrs({
+        x: '5',
+        y: (31 - depth).toFixed(1),
+        width: '24',
+        height: depth.toFixed(1),
+        'clip-path': `url(#cup-${kind})`,
+      }),
+      h.path.class('cafe-cup-line').attr('d', `${CUP_BODY}M29 12h2.5a4.5 4.5 0 0 1 0 9H29M2 34h30`)
+    )
+}
+
+// The usual drinks, a drawn cup each with its mg: one tap logs it now
+const Cups = (h: Html.H<CafeMessage>, pending: boolean) =>
+  h.form
+    .class('cafe-cups')
+    .attr('aria-label', 'Ajouter une boisson')
+    .on('submit', ({ fields }) => {
+      const kind = drinkOf(fields['kind'])
+      return kind === undefined ? undefined : CafeCardMessage.SubmittedQuick({ kind })
+    })
+    .children(
+      Arr.map(QUICK, (kind) => {
+        const { label, mg } = DRINKS[kind]
+        return h.button
+          .key(kind)
+          .attrs({ type: 'submit', name: 'kind', value: kind })
+          .class('cafe-cup')
+          .disabled(pending)
+          .children(Cup(h, kind, mg ?? 0), h.span(label), h.small(`${mg} mg`))
+      })
+    )
+
 const Undo = (
   h: Html.H<CafeMessage>,
   undo: CaffeineToday['intakes'][number] | undefined,
@@ -142,7 +183,7 @@ const Undo = (
   h.p(
     h.button
       .attr('type', 'button')
-      .class('secondary')
+      .class('link')
       .disabled(pending)
       .on('click', CafeCardMessage.ClickedDelete({ time: undo.time }))
       .children(`Annuler : ${DRINKS[undo.kind].label} de ${undo.clock}`)
@@ -286,11 +327,7 @@ const CafeCardNoDeps = Html.component({
       return CafeLine(h, today, model, undo)
     }
     return h.div.class('card cafe').children(
-      h.h2('Café'),
-      h.p(
-        h.strong(`${fmt(today.total_mg)} mg`),
-        ` aujourd'hui · ${today.intakes.length === 1 ? '1 boisson' : `${today.intakes.length} boissons`} · limite ${DAY_LIMIT_MG} mg / jour (EFSA)`
-      ),
+      h.h2('Un café ?'),
       ShortNightNote(h, today),
       today.over_day_limit &&
         h.p.class('status bad').children(`Plus de ${DAY_LIMIT_MG} mg aujourd'hui`),
@@ -298,25 +335,9 @@ const CafeCardNoDeps = Html.component({
         h.p
           .class('status wait')
           .children(`Plus de ${DOSE_LIMIT_MG} mg d'un coup (${today.strong[0]?.clock})`),
-      h.p(
-        `Dans le corps maintenant : ~${fmt(today.now_mg)} mg · au coucher (${today.bedtime.clock}, ${bedtimeOrigin(today.bedtime_source)}) : ~${fmt(today.bedtime_mg)} mg`
-      ),
-      h.p
-        .class('status', today.cutoff_passed ? 'wait' : 'good')
-        .children(
-          today.cutoff_passed
-            ? `Seuil passé : le dernier café était conseillé avant ${today.cutoff.clock}`
-            : `Dernier café conseillé avant ${today.cutoff.clock}`
-        ),
-      h.p
-        .class('note')
-        .children(
-          `Estimations (demi-vie moyenne ${HALF_LIFE_H} h, EFSA 2015). Seuil affiché : un café filtre (${STANDARD_COFFEE_MG} mg) bu avant ${today.cutoff.clock} n'en laisse que ${BEDTIME_LEFT_MG} mg au coucher. Repère des études : ${fmt(RULE_HOURS, 1)} h avant le coucher, soit ${today.rule_cutoff.clock} (Gardiner et al. 2023).`
-        ),
-
-      QuickDrinks(h, model.pending),
+      Cups(h, model.pending),
       h.details.class('cafe-other').children(
-        h.summary('Autre…'),
+        h.summary('Une autre boisson'),
         h.form
           .class('stack')
           .on('submit', CafeCardMessage.SubmittedOther())
@@ -373,28 +394,31 @@ const CafeCardNoDeps = Html.component({
       Undo(h, undo, model.pending),
       ErrorLine(h, model.error),
 
+      h.h3.class('cafe-today').children("Aujourd'hui"),
       today.intakes.length === 0
         ? h.p.class('note').children("Rien de noté aujourd'hui.")
         : h.ul
-            .class('cafe-list')
+            .class('lines cafe-list')
             .attr('aria-label', "Aujourd'hui")
             .children(
               Arr.map(today.intakes, (intake) =>
                 h.li.key(intake.time).children(
-                  h.span(intake.clock),
-                  h.span(
-                    `${DRINKS[intake.kind].label}${intake.note === null ? '' : ` · ${intake.note}`}`
-                  ),
+                  h.span.class('cafe-clock').children(intake.clock),
+                  h.span
+                    .class('line-main')
+                    .children(
+                      `${DRINKS[intake.kind].label}${intake.note === null ? '' : ` · ${intake.note}`}`
+                    ),
                   h.span.class('num').children(`${fmt(intake.mg)} mg`),
                   h.button
                     .attrs({
                       type: 'button',
                       'aria-label': `Supprimer : ${DRINKS[intake.kind].label} de ${intake.clock}`,
                     })
-                    .class('secondary')
+                    .class('icon-button')
                     .disabled(model.pending)
                     .on('click', CafeCardMessage.ClickedDelete({ time: intake.time }))
-                    .children('Supprimer')
+                    .children(Icon(h, 'trash-2', 18))
                 )
               )
             )
