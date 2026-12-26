@@ -8,7 +8,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import type { Catalog, Structure } from '../../anatomy/catalog.ts'
 import { Refused } from '../../api/rpcs.ts'
-import { dayLabel, longDay } from '../../format.ts'
+import { dayLabel } from '../../format.ts'
 import { bodyHistory } from '../../journal/history.ts'
 import type { BodyNote } from '../../journal/history.ts'
 import type { JournalNote } from '../../journal/note.ts'
@@ -273,7 +273,7 @@ describe('BodyPage', () => {
         yield* play
           .expect(lead)
           .toHaveText(
-            `Ton vaste latéral droit (quadriceps) est à 6 sur 10 depuis ta note de ${longDay('2026-12-08')}. Une autre zone est notée, plus légère.`
+            'Ton vaste latéral droit (quadriceps) est à 6 sur 10 depuis ta note d’avant-hier. Une autre zone est notée, plus légère.'
           )
         yield* play.expect(rows).toHaveCount(2)
         yield* play
