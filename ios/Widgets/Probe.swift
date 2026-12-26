@@ -9,18 +9,6 @@ struct Provider: TimelineProvider {
     completion(Timeline(entries: [Entry(date: .now, text: Probe.read())], policy: .never))
   }
 }
-struct DayView: View {
-  let text: String
-  var body: some View {
-    VStack(alignment: .leading) {
-      Text(text).font(.custom("Newsreader-Regular", size: 18))
-      Button(intent: TickIntent()) { Text("Cocher") }
-    }
-    .containerBackground(for: .widget) {
-      Image(uiImage: UIImage(named: "night-square.webp") ?? UIImage()).resizable().aspectRatio(contentMode: .fill)
-    }
-  }
-}
 struct DayWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "day", provider: Provider()) { DayView(text: $0.text) }
