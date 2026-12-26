@@ -752,7 +752,13 @@
         color-mix(in srgb, black 40%, transparent) 75%,
         color-mix(in srgb, black 66%, transparent)
       ),
-      linear-gradient(to top, transparent, black 42%);
+      /* Its sky veiled behind the tabs and the line over the title, whichever the hour */
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, black 36%, transparent) 84px,
+        black 130px 62%,
+        transparent
+      );
     mask-composite: intersect;
     pointer-events: none;
   }
@@ -1915,6 +1921,9 @@
 }
 :root .race-passings {
   padding: var(--sheet);
+}
+:root .race-passings .lines > li:last-child {
+  border-bottom: 0;
 }
 /* The map's buttons as the app's: the roof's green, a hairline, their marks in cream */
 :root .maplibregl-ctrl-group {
