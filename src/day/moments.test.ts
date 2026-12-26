@@ -95,7 +95,8 @@ const input = (clock: string, extra: Partial<MomentsInput> = {}): MomentsInput =
   things: [],
   actions: [],
   weigh: false,
-  bed: { clock: '23:10', sleep_s: 28_800 },
+  bed: { clock: '23:10', wake: '07:10' },
+  dinner_by: null,
   ...extra,
 })
 
@@ -110,7 +111,7 @@ describe('the moments', () => {
         meals: [{ meal: 'breakfast', clock: '08:15', kcal: 320, protein_g: 17 }],
         coffees: [{ time: instantOf(at('08:20')), clock: '08:20', kind: 'filter', mg: 95 }],
         last_coffee: '14:10',
-        bed: { clock: '00:15', sleep_s: 25_200 },
+        bed: { clock: '00:15', wake: '07:15' },
       })
     )
     expect(brief(moments)).toStrictEqual([
@@ -120,7 +121,7 @@ describe('the moments', () => {
       '08:20 Café (done)',
       '12:30 Déjeuner (now)',
       '14:10 Dernier café (ahead)',
-      '00:15 Au lit (ahead)',
+      '00:15 Dormir (ahead)',
     ])
     expect(anytime).toStrictEqual([])
     expect(moments[1]).toMatchObject({
@@ -135,7 +136,7 @@ describe('the moments', () => {
     })
     expect(moments[2]).toMatchObject({ detail: '320 kcal, 17 g de protéines', place: 'meals' })
     expect(moments[3]).toMatchObject({ id: `coffee:${instantOf(at('08:20'))}`, detail: '95 mg' })
-    expect(moments[6]).toMatchObject({ detail: 'pour 7 h 00 de sommeil', place: 'health' })
+    expect(moments[6]).toMatchObject({ detail: 'lever à 07:15', place: 'health' })
     expect(moments[0]).toMatchObject({ detail: '7 h 21 de sommeil', place: 'health' })
   })
 
@@ -152,7 +153,7 @@ describe('the moments', () => {
       '04:45 Footing (done)',
       '08:10 Petit-déjeuner (done)',
       '12:30 Déjeuner (ahead)',
-      '23:10 Au lit (ahead)',
+      '23:10 Dormir (ahead)',
     ])
   })
 
@@ -259,6 +260,53 @@ describe('the moments', () => {
     const all = [...day.moments, ...day.anytime]
     expect(Arr.filter(all, (moment) => moment.state === 'now')).toHaveLength(1)
     expect(day.anytime[0]?.state).toBe('missed')
+  })
+
+  test('from 18:00, a session that is not now is not done; one that is now stays now', () => {
+    const footing = {
+      id: '1',
+      name: 'Footing 45’',
+      sport: 'running',
+      minutes: 45,
+      decided: 'Fais la séance prévue',
+      href: null,
+      rest: false,
+    }
+    const chicken = {
+      id: instantOf(at('06:00', '2026-12-01')),
+      text: 'Sortir le poulet',
+      due: { day: DAY, clock: '19:00' },
+      done: null,
+    }
+    expect(momentsOf(input('18:30', { sessions: [footing] })).anytime[0]?.state).toBe('now')
+    expect(
+      momentsOf(input('18:30', { sessions: [footing], things: [chicken] })).anytime[0]?.state
+    ).toBe('missed')
+    expect(
+      momentsOf(
+        input('17:30', {
+          sessions: [footing],
+          things: [{ ...chicken, due: { day: DAY, clock: '17:45' } }],
+        })
+      ).anytime[0]?.state
+    ).toBe('ahead')
+    // A session the morning rests is not one missed
+    expect(
+      momentsOf(input('18:30', { sessions: [{ ...footing, rest: true }] })).anytime[0]?.state
+    ).toBe('ahead')
+  })
+
+  test('puts the dinner still to note at the sleep plan’s hour when it is before the usual one', () => {
+    const dinner = (dinner_by: string | null) =>
+      Arr.findFirst(
+        momentsOf(input('17:00', { dinner_by })).moments,
+        (moment) => moment.id === 'meal:dinner'
+      )
+    expect(dinner('19:15')).toMatchObject({
+      value: { clock: '19:15', detail: 'À finir avant, pour bien dormir' },
+    })
+    expect(dinner('21:10')).toMatchObject({ value: { clock: '20:00', detail: 'À noter' } })
+    expect(dinner(null)).toMatchObject({ value: { clock: '20:00', detail: 'À noter' } })
   })
 
   test('says an activity of an hour and more in hours, as the brief does', () => {

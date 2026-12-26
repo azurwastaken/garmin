@@ -75,8 +75,10 @@ export interface MomentsInput {
   readonly actions: ReadonlyArray<ActionToday>
   // A scale is connected and nothing came today
   readonly weigh: boolean
-  // Tonight's bedtime and the sleep it gives
-  readonly bed: { readonly clock: string; readonly sleep_s: number } | null
+  // Tonight's hour to be asleep by, and the wake
+  readonly bed: { readonly clock: string; readonly wake: string } | null
+  // The sleep plan's hour to have dinner done by; null without a plan
+  readonly dinner_by: string | null
 }
 
 // --- The one that is now
@@ -230,10 +232,15 @@ const ORDER: Record<MealKind, number> = { breakfast: 0, lunch: 1, snack: 2, dinn
 
 // The next main meal not noted, from the one whose window it is, none once a later one is noted,
 // none at night
+// The sleep plan's dinner, when it is before the usual clock: the dinner still to note stands there
+const dinnerClock = (dinnerBy: string | null) =>
+  dinnerBy !== null && dinnerBy < USUAL_CLOCKS.dinner && dinnerBy >= '17:00' ? dinnerBy : null
+
 const nextMealOf = (
   meals: ReadonlyArray<MealNoted>,
   clock: string,
-  night: boolean
+  night: boolean,
+  dinnerBy: string | null
 ): Array<Draft> => {
   const current = mealAt(clock)
   const latest = Math.max(-1, ...Arr.map(meals, (meal) => ORDER[meal.meal]))
@@ -243,18 +250,21 @@ const nextMealOf = (
     Option.filter(() => !night),
     Option.match({
       onNone: () => [],
-      onSome: (meal) => [
-        draft({
-          id: `meal:${meal}`,
-          kind: 'meal',
-          clock: USUAL_CLOCKS[meal],
-          state: 'ahead',
-          title: MEAL_LABELS[meal],
-          detail: 'À noter',
-          href: AppRoute.Food.href(),
-          open: meal === current,
-        }),
-      ],
+      onSome: (meal) => {
+        const early = meal === 'dinner' ? dinnerClock(dinnerBy) : null
+        return [
+          draft({
+            id: `meal:${meal}`,
+            kind: 'meal',
+            clock: early ?? USUAL_CLOCKS[meal],
+            state: 'ahead',
+            title: MEAL_LABELS[meal],
+            detail: early === null ? 'À noter' : 'À finir avant, pour bien dormir',
+            href: AppRoute.Food.href(),
+            open: meal === current,
+          }),
+        ]
+      },
     })
   )
 }
@@ -361,8 +371,8 @@ const bedOf = (bed: MomentsInput['bed'], now: number): Array<Draft> =>
           kind: 'bed',
           clock: bed.clock,
           state: now > dayMinute(bed.clock) ? 'late' : 'ahead',
-          title: 'Au lit',
-          detail: `pour ${hours(bed.sleep_s)} de sommeil`,
+          title: 'Dormir',
+          detail: `lever à ${bed.wake}`,
           href: AppRoute.Sleep.href(),
         }),
       ]
@@ -373,9 +383,15 @@ const byClock = Order.mapInput(Order.Number, (moment: Draft) =>
 // Anytime: the late first, then as listed
 const lateFirst = Order.mapInput(Order.Number, (moment: Draft) => (moment.state === 'late' ? 0 : 1))
 
-const settled = (moment: Draft, now: string | null): Moment => {
-  const { open: _open, ...shown } = moment
-  return moment.id === now ? { ...shown, state: 'now' } : shown
+// From 18:00 to midnight, a session to do that is not now is not done: its row says so
+const settled = (moment: Draft, now: string | null, evening: boolean): Moment => {
+  const { open, ...shown } = moment
+  if (moment.id === now) {
+    return { ...shown, state: 'now' }
+  }
+  return moment.kind === 'session' && open && moment.state === 'ahead' && evening
+    ? { ...shown, state: 'missed' }
+    : shown
 }
 
 export const momentsOf = (
@@ -392,7 +408,7 @@ export const momentsOf = (
       ? []
       : [
           ...Arr.map(input.meals, mealOf),
-          ...nextMealOf(input.meals, wall.clock, now >= dayMinute('23:00')),
+          ...nextMealOf(input.meals, wall.clock, now >= dayMinute('23:00'), input.dinner_by),
         ]),
     ...Arr.map(input.coffees, coffeeOf),
     ...lastCoffeeOf(input.last_coffee),
@@ -402,10 +418,12 @@ export const momentsOf = (
     ...bedOf(input.bed, now),
   ]
   const chosen = nowOf(drafts, now)
+  const evening = wall.clock >= '18:00'
+
   const timed = Arr.filter(drafts, (moment) => moment.clock !== null)
   const untimed = Arr.filter(drafts, (moment) => moment.clock === null)
   return {
-    moments: Arr.map(Arr.sort(timed, byClock), (moment) => settled(moment, chosen)),
-    anytime: Arr.map(Arr.sort(untimed, lateFirst), (moment) => settled(moment, chosen)),
+    moments: Arr.map(Arr.sort(timed, byClock), (moment) => settled(moment, chosen, evening)),
+    anytime: Arr.map(Arr.sort(untimed, lateFirst), (moment) => settled(moment, chosen, evening)),
   }
 }

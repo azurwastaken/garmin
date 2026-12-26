@@ -4,6 +4,7 @@ import type { CaffeineToday } from '../caffeine/kinetics.ts'
 import { addDays, daysBetween, minuteOf, parisInstant, parisWall } from '../days.ts'
 import { clock, longDay, sessionName } from '../format.ts'
 import type { GoalView } from '../goals/plans.ts'
+import { streakOf } from '../goals/streak.ts'
 import type { Things } from '../memory/thing.ts'
 import { EASY_SWAP_MIN } from '../morning/decision.ts'
 import type { SessionDecision } from '../morning/decision.ts'
@@ -16,7 +17,8 @@ import type { DayFacts, HomeDay, Night } from '../stats.ts'
 import { lightSearch } from '../strength/lighter.ts'
 import { AppRoute } from '../ui/routes.ts'
 
-import { briefOf } from './brief.ts'
+import { briefOf, nothingFromTheWatch } from './brief.ts'
+import type { Tomorrow } from './brief.ts'
 import { partOf } from './day.ts'
 import type { DayGarmin, DayGoal, DayNight, DayRace, DayView, Energy } from './day.ts'
 import { momentsOf } from './moments.ts'
@@ -119,25 +121,32 @@ const sessionDetail = (decided: SessionDecision, minutes: number | null, today: 
 
 // The sessions not done yet, each with the morning's decision (the decision reads them in order);
 // one it swaps for an easy one lasts the swap's minutes, in the sentence, the row and the dial
-const sessionsOf = (morning: Morning): Array<SessionToDo> => {
+const sessionsOf = (morning: Morning, proposal: boolean): Array<SessionToDo> => {
   const left = Arr.filter(morning.today.sessions, (session) => !session.done)
-  return Arr.map(left, (session: MorningSession, index): SessionToDo => {
-    const decided = morning.decision.sessions[index]
-    const minutes =
-      decided?.action === 'swap_easy'
-        ? Math.min(session.minutes ?? EASY_SWAP_MIN, EASY_SWAP_MIN)
-        : session.minutes
-    return {
-      id: session.id === null ? 'proposal' : String(session.id),
-      name: sessionName(session.name),
-      sport: session.sport,
-      minutes,
-      decided: decided === undefined ? null : sessionDetail(decided, minutes, morning.day),
-      // A strength session opens its player, any other the week, where it is planned
-      href: session.kind === 'strength' ? playerOf(morning, decided) : AppRoute.Week.href(),
-      rest: decided?.action === 'rest',
+  const shown = Arr.filter(
+    Arr.map(left, (session, index) => ({ session, index })),
+    ({ session }) => proposal || session.from !== 'proposal'
+  )
+  return Arr.map(
+    shown,
+    ({ session, index }: { session: MorningSession; index: number }): SessionToDo => {
+      const decided = morning.decision.sessions[index]
+      const minutes =
+        decided?.action === 'swap_easy'
+          ? Math.min(session.minutes ?? EASY_SWAP_MIN, EASY_SWAP_MIN)
+          : session.minutes
+      return {
+        id: session.id === null ? 'proposal' : String(session.id),
+        name: sessionName(session.name),
+        sport: session.sport,
+        minutes,
+        decided: decided === undefined ? null : sessionDetail(decided, minutes, morning.day),
+        // A strength session opens its player, any other the week, where it is planned
+        href: session.kind === 'strength' ? playerOf(morning, decided) : AppRoute.Week.href(),
+        rest: decided?.action === 'rest',
+      }
     }
-  })
+  )
 }
 
 const actionsOf = (open: ReadonlyArray<GoalView>, today: string): Array<ActionToday> =>
@@ -262,8 +271,9 @@ const bedOf = (plan: Plan, at: number) => {
       return {
         clock: clock(plan.tonight.bed_min),
         wake: clock(plan.tonight.wake_min),
-        // To the minute, as the plan is
-        sleep_s: Math.round((past ? wake - at : wake - bed) / 60_000) * 60,
+        // The sleep still possible from now, to the minute as the plan is; before the hour, the
+        // time from it to the wake
+        left_s: Math.round((past ? wake - at : wake - bed) / 60_000) * 60,
         past,
       }
     }),
@@ -305,6 +315,51 @@ const caffeineOf = (caffeine: CaffeineToday | null) => ({
 const openGoals = (goals: ReadonlyArray<GoalView> | null) =>
   Arr.filter(goals ?? [], (goal) => goal.state.kind === 'open')
 
+// The rank a session takes in tomorrow's words: the one that weighs most is said
+const WEIGHT: Record<MorningSession['kind'], number> = { long: 0, quality: 1, easy: 2, strength: 3 }
+
+// Tomorrow as the morning reads it: its heaviest session, or rest; nothing when nobody plans (no
+// session tomorrow nor this week in the calendar)
+const tomorrowOf = (morning: Morning, planned: DayFacts['planned']): Tomorrow | null => {
+  const sessions = Arr.sort(
+    morning.tomorrow.sessions,
+    Order.mapInput(Order.Number, (session: MorningSession) => WEIGHT[session.kind])
+  )
+  return pipe(
+    Arr.head(sessions),
+    Option.match({
+      onNone: () => (Arr.isReadonlyArrayEmpty(planned) ? null : { session: null }),
+      onSome: ({ kind, sport, minutes }) => ({ session: { kind, sport, minutes } }),
+    })
+  )
+}
+
+// Five days in a row at least: a streak worth saying
+const STREAK_SAID = 5
+
+// The longest streak of an action of the open goals, from STREAK_SAID days
+const streakOfGoals = (open: ReadonlyArray<GoalView>) =>
+  pipe(
+    Arr.flatMap(open, (goal) =>
+      Arr.map(goal.followed?.adherence.actions ?? [], (row) => ({
+        text: row.action.text,
+        days: streakOf(row.days),
+      }))
+    ),
+    Arr.filter((streak) => streak.days >= STREAK_SAID),
+    (streaks) =>
+      Arr.head(
+        Arr.sort(
+          streaks,
+          Order.mapInput(Order.Number, (streak) => -streak.days)
+        )
+      ),
+    Option.getOrNull
+  )
+
+// The plan's dinner hour (noon axis), a clock
+const dinnerBy = (plan: Plan) => (plan.kind === 'plan' ? clock(plan.meal_timing.dinner_by) : null)
+
 export const dayViewOf = (input: DayInput): DayView => {
   const { at, morning, today_on: todayOn } = input
   const wall = parisWall(at)
@@ -317,17 +372,21 @@ export const dayViewOf = (input: DayInput): DayView => {
   const bed = todayOn && !early ? bedOf(input.sleep_plan, at) : null
   const wake = sleep?.day === today ? wallClock(sleep.end) : null
   const open = openGoals(input.goals)
+  const verdict = todayOn ? morning.verdict : null
+  // Nothing from the watch yet: the programme's proposal, which nobody chose, is no session of the day
+  const watchless = nothingFromTheWatch({ garmin: input.garmin, verdict, sleep_s })
   const { moments, anytime } = momentsOf({
     at,
     wake: wake === null ? null : { clock: wake, sleep_s },
     activities,
-    sessions: todayOn ? sessionsOf(morning) : [],
+    sessions: todayOn ? sessionsOf(morning, !watchless) : [],
     meals: input.food === null ? null : mealsOf(input.food.eaten),
     ...caffeineOf(input.caffeine),
     things: input.things ?? [],
     actions: actionsOf(open, today),
     weigh: input.scale && !input.weighed,
-    bed,
+    bed: bed === null ? null : { clock: bed.clock, wake: bed.wake },
+    dinner_by: todayOn ? dinnerBy(input.sleep_plan) : null,
   })
   const energy = input.food === null ? null : energyOf(input.food)
   const race = input.races === null ? null : raceOf(input.races, today)
@@ -339,7 +398,7 @@ export const dayViewOf = (input: DayInput): DayView => {
     light: todayOn && morning.verdict.kind === 'judged' ? morning.verdict.light : null,
     brief: briefOf({
       part,
-      verdict: todayOn ? morning.verdict : null,
+      verdict,
       sleep_s,
       decision: todayOn ? morning.decision.text : null,
       status: morning.status,
@@ -350,6 +409,8 @@ export const dayViewOf = (input: DayInput): DayView => {
       moments: [...moments, ...anytime],
       race,
       garmin: input.garmin,
+      tomorrow: todayOn ? tomorrowOf(morning, input.facts.planned) : null,
+      streak: streakOfGoals(open),
     }),
     moments,
     anytime,
