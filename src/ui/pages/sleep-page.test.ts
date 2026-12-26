@@ -32,6 +32,7 @@ const sleep = (
   const asked: Array<SleepSpan> = []
   const calls = {
     Settings: () => Effect.succeed({ theme: 'classic' as const, features }),
+    // The shell's « Dis-moi », not read here
     Sleep: ({ days }) =>
       Effect.sync(() => {
         asked.push(days)

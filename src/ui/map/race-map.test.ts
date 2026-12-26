@@ -53,8 +53,8 @@ const scene = (changes: Partial<MapScene> = {}): MapScene => ({
 const REDUCED = '(prefers-reduced-motion: reduce)'
 
 const button = (name: string) => HtmlLocator.role('button', { name })
-const fly = button('▶ Survoler le parcours')
-const orbit = button('◎ Orbite')
+const fly = button('Survoler le parcours')
+const orbit = button('Orbite')
 const left = button('Pivoter de 22,5° à gauche')
 const right = button('Pivoter de 22,5° à droite')
 const grounds = HtmlLocator.role('group', { name: 'Fond de carte' })
@@ -122,11 +122,11 @@ describe('RaceMap', () => {
         .mounted(ShowRaceMap, MapReport.Stopped())
         .expectMount(ShowRaceMap(scene()))
         .click(fly)
-        .click(button('■ Stop'))
+        .click(button('Arrêter'))
         .expectMount(ShowRaceMap(scene()))
         .click(orbit)
         .expectMount(ShowRaceMap(scene({ motion: 'orbit' })))
-        .expect(button('■ Arrêter l’orbite'))
+        .expect(button('Arrêter l’orbite'))
         .toExist()
         // One motion at a time
         .click(fly)

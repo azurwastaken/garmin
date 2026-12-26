@@ -29,6 +29,7 @@ import {
 //   series   the stacked parts, bottom first: { key, label, color } (color: a CSS value)
 //   unit     written after each value ("km", "h", "/ 100")
 //   title    the chart's label
+//   lit?     the key of the column that stands out (the week read), on a band of the place's tint
 //   digits?  decimals of the tooltip's and the table's values, 1 when left out
 //   height?  in pixels, 220 when left out
 //
@@ -68,6 +69,7 @@ const StackedColumnsProps = Schema.Struct({
   series: Schema.Array(StackSeries),
   unit: Schema.String,
   title: Schema.String,
+  lit: Schema.optional(Schema.String),
   digits: Schema.optional(Schema.Finite),
   height: Schema.optional(Schema.Finite),
 })
@@ -247,8 +249,16 @@ export const StackedColumns = Html.component({
                   const left = cx - barW / 2
                   return h.g
                     .key(`column:${column.key}`)
-                    .class(hover === index ? 'mark on' : 'mark')
+                    .class('mark', hover === index && 'on', h.props.lit === column.key && 'lit')
                     .children(
+                      h.props.lit === column.key &&
+                        h.rect.class('lit-band').attrs({
+                          x: String(pad.left + band * index + 2),
+                          y: String(pad.top),
+                          width: String(Math.max(band - 4, 0)),
+                          height: String(plotH),
+                          rx: '6',
+                        }),
                       Arr.map(segments, ({ series: at, from, to }, order) => {
                         const color = series[at]?.color
                         const y0 = y(from)
@@ -325,7 +335,7 @@ export const StackedColumns = Html.component({
           h.table(
             h.thead(
               h.tr(
-                h.th,
+                h.th(h.span.class('sr-only').children('Quand')),
                 Arr.map(series, (s) =>
                   h.th.key(s.key).class('num').children(`${s.label} (${unit})`)
                 )

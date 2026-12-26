@@ -1,81 +1,262 @@
 /* --- /repas --- */
-.day-nav {
-  align-self: end;
+/* The day between the one before and the one after */
+.food-days {
+  gap: 4px;
+  margin-left: -12px;
+  color: var(--ink-2);
 }
-.food-day .value {
-  font-size: 44px;
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: lining-nums;
+.food-days .icon-button {
+  color: var(--ink-2);
 }
-.food-day .value small {
-  font-size: 13.5px;
-  letter-spacing: 0;
-  color: var(--muted);
-  margin-left: 6px;
+.food-day-name {
+  min-width: 0;
+  color: var(--ink);
 }
-.food-meter {
-  height: 8px;
-  margin: 14px 0 12px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--grid);
+.food-days > a:not(.icon-button) {
+  margin-left: 8px;
+  font-size: 14px;
 }
-.food-meter span {
+.food-main,
+.food-adding {
+  display: grid;
+  gap: 32px;
+  align-content: start;
+}
+.food-main > section,
+.food-adding > section {
+  margin-top: 0;
+}
+
+/* The figure: what is left in its ring, the three macros beside it */
+.food-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+.food-ring {
+  width: 136px;
+  background:
+    radial-gradient(closest-side, var(--surface) calc(100% - 10px), transparent calc(100% - 9px)),
+    conic-gradient(var(--place) var(--share, 0%), var(--wash) 0);
+  text-align: center;
+}
+.food-ring.over {
+  background:
+    radial-gradient(closest-side, var(--surface) calc(100% - 10px), transparent calc(100% - 9px)),
+    var(--warning-ink);
+}
+.food-ring strong {
   display: block;
-  height: 100%;
-  max-width: 100%;
-  background: var(--accent);
+  font: 700 32px/1 var(--figure);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
-.food-meter.over span {
-  background: var(--critical);
+.food-ring small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font: 540 13px/1.2 var(--sans);
 }
+.food-macros {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.food-macros li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.food-macro-name {
+  font-size: 14px;
+  font-weight: 620;
+}
+.food-macro-said {
+  justify-self: end;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.food-macro-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+}
+.food-hero .food-macros-note {
+  grid-column: 1 / -1;
+  margin-top: -8px;
+  font-size: 13px;
+}
+@media (max-width: 599px) {
+  .food-hero {
+    gap: 16px;
+  }
+  .food-ring {
+    width: 120px;
+  }
+  .food-ring strong {
+    font-size: 28px;
+  }
+}
+@media (min-width: 600px) {
+  .food-hero {
+    gap: 32px;
+  }
+  .food-ring {
+    width: 168px;
+  }
+  .food-ring strong {
+    font-size: 40px;
+  }
+}
+
+/* The way to add: one field with the photo and the send beside it, as a message is written */
 .food-add {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: 16px;
 }
-.food-add > h2 {
-  margin: 0;
+.food-add .ask {
+  gap: 8px;
+  justify-items: stretch;
 }
 .food-say {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--field);
+  border-radius: var(--round-4);
+  background: var(--surface);
+}
+.food-say:focus-within {
+  outline: 2px solid var(--place);
+  outline-offset: 0;
+}
+.food-say-field {
+  flex: 1;
+  min-width: 0;
+}
+.food-say textarea {
   width: 100%;
-  max-width: 560px;
+  min-height: 44px;
+  max-height: 160px;
+  padding: 10px 4px;
+  border: 0;
+  background: none;
+  field-sizing: content;
+  resize: none;
 }
-.food-say label {
-  width: 100%;
+.food-say textarea:focus {
+  outline: none;
 }
-.food-recents {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
+.food-photo {
+  color: var(--place-ink);
+  cursor: pointer;
 }
+.food-photo.busy {
+  opacity: 0.55;
+  cursor: progress;
+}
+.food-photo:has(:focus-visible) {
+  outline: 2px solid var(--place);
+  outline-offset: 2px;
+}
+.icon-button.food-send {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.icon-button.food-send:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 86%, var(--page));
+  color: var(--accent-ink);
+}
+.food-add .ask-sent {
+  padding: 0 16px;
+}
+/* The meal a « Ajouter » of the day chose */
+.food-for {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  min-height: 36px;
+  padding-left: 16px;
+  border-radius: var(--pill);
+  background: var(--place-tint);
+  color: var(--place-ink);
+  font-size: 14px;
+  font-weight: 620;
+}
+.food-for .icon-button {
+  width: 36px;
+  height: 36px;
+  color: inherit;
+}
+.food-added {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.food-added button.link {
+  min-height: 44px;
+}
+
+/* The foods eaten often: one line of chips that scrolls on a phone, that wraps from 1024px */
 .food-recents h3 {
-  grid-column: 1 / -1;
-  margin: 0;
+  margin-bottom: 8px;
+  color: var(--muted);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 540;
+}
+.food-chips {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 0 16px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.food-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: 580 14px/1.2 var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.food-chip .icon {
+  color: var(--place-ink);
+}
+.food-chip small {
   color: var(--muted);
-}
-.food-recents button.secondary {
-  display: grid;
-  gap: 2px;
-  min-height: 52px;
-  text-align: left;
-  overflow-wrap: anywhere;
-  box-shadow: inset 0 0 0 1px var(--grid);
-}
-.food-recents button.secondary:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 1px var(--ink);
-}
-.food-recents small {
   font-weight: 400;
-  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
+.food-chip:hover:not(:disabled) {
+  border-color: var(--place);
+}
+@media (min-width: 600px) {
+  .food-chips {
+    margin: 0;
+    padding: 0;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+
+/* What a row lets one correct, and « Saisir à la main »: words that open, a finger tall */
 .food-hand summary,
 .line-more summary,
 .goal details summary,
@@ -89,20 +270,35 @@
   text-decoration-color: var(--field);
   text-underline-offset: 3px;
 }
+.food-hand summary {
+  justify-self: start;
+  font-size: 14px;
+}
 .food-grams {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 .food-grams input {
   width: 5.2em;
+  min-height: 44px;
+  padding: 8px 12px;
   text-align: right;
 }
-.food-meal {
+
+/* The list to add, its meal and its one button, on a surface of its own */
+.food-draft-card {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  max-width: 560px;
+  gap: 16px;
+}
+.food-draft-card > :is(h2, h3):first-child + * {
+  margin-top: 0;
+}
+.food-draft-card .lines {
+  max-width: none;
+  margin: 0;
+}
+.food-meal {
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -110,58 +306,126 @@
 }
 .food-meal legend {
   padding: 0;
-  margin-bottom: 6px;
-  font-size: 13px;
+  margin-bottom: 8px;
   color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 540;
+}
+.food-meal-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 4px;
+  border-radius: var(--pill);
+  background: var(--wash);
 }
 .food-meal label {
-  position: relative;
   display: grid;
   place-items: center;
   min-height: 44px;
   padding: 0 4px;
+  border-radius: var(--pill);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 580;
   text-align: center;
-  box-shadow: inset 0 0 0 1px var(--grid);
   cursor: pointer;
 }
 .food-meal label:has(:checked) {
-  color: var(--accent-ink);
-  background: var(--accent);
-  box-shadow: none;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--lift);
 }
 .food-meal label:has(:focus-visible) {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--place);
   outline-offset: 2px;
-}
-/* The list to add stands apart from the meal it goes to */
-.food-draft {
-  margin-bottom: 16px;
 }
 .food-draft-end {
   display: flex;
-  /* As wide as the list it ends */
-  max-width: 720px;
-  margin-top: 16px;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
+  gap: 12px 16px;
 }
-.food-draft-end p {
-  margin: 0;
+
+/* The day, meal by meal: a name and its total, its foods on hairlines, its own « Ajouter » */
+.food-meals {
+  display: grid;
+  gap: 24px;
+}
+.food-meals > :is(h2, h3):first-child + * {
+  margin-top: 0;
+}
+.food-meal-block {
+  display: grid;
+  justify-items: start;
+}
+.food-meal-block .lines {
+  width: 100%;
+  margin-top: 4px;
+}
+.food-meal-block .lines > li {
+  padding: 4px 0;
+  min-height: 52px;
 }
 .food-meal-head {
   display: flex;
-  /* As wide as its foods, so its kcal stand above theirs */
-  max-width: 720px;
+  width: 100%;
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
-  margin: 28px 0 0;
 }
 .food-meal-head h3 {
-  margin: 0;
+  font-size: 17px;
+}
+.food-meal-head span {
   font-size: 14px;
-  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.food-add-to {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-left: -8px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: var(--pill);
+  background: none;
+  color: var(--place-ink);
+  font: 620 14px/1 var(--sans);
+  cursor: pointer;
+}
+.food-add-to:hover {
+  background: var(--place-tint);
+}
+
+/* The week beside: a day a row, its kcal as a bar */
+.food-week-days {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.food-week-days li {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr) 6em;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  font-size: 14px;
+}
+.food-week-days .bar {
+  height: 6px;
+}
+.food-week-days .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.food-method p + p {
+  margin-top: 8px;
+}
+.food-method[open] > summary {
+  margin-bottom: 12px;
 }
 /* --- end /repas --- */

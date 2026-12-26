@@ -1,0 +1,281 @@
+// @vitest-environment happy-dom
+import { describe, expect, it as test } from '@effect/vitest'
+import { Array as Arr, Effect, Layer } from 'effect'
+import { HtmlLocator, HtmlPlay, TestMediaQueries } from 'effect/ui/html/testing'
+import { Locator, TestHost } from 'effect/ui/testing'
+
+import { over } from '../../../test/over.ts'
+import { Refused } from '../../api/rpcs.ts'
+import { instantOf } from '../../caffeine/intake.ts'
+import type { Feature } from '../../features.ts'
+import type { Said } from '../../say/said.ts'
+import { apiOf } from '../testing.ts'
+
+import { SayBox } from './say-box.ts'
+
+// « Dis-moi » on a test host: opened by its key, what is said sorted by a made-up server, each state
+// as the owner sees it, and every write by its own call
+
+const AT = Date.UTC(2026, 11, 23, 9, 0)
+const ALL: ReadonlyArray<Feature> = ['memory', 'nutrition', 'caffeine', 'journal', 'body', 'blood']
+
+const said: Said = {
+  drafts: [
+    {
+      kind: 'food',
+      meal: 'breakfast',
+      day: '2026-12-23',
+      foods: [
+        {
+          helping: {
+            name: 'Œuf',
+            nutrients: { kcal: 143, carb_g: 0.7, protein_g: 12.6, fat_g: 9.5 },
+            quantity: { amount: 100, per: 100, unit: 'g' },
+          },
+          guessed: true,
+        },
+      ],
+    },
+    { kind: 'coffee', drink: 'filter', mg: 95, day: '2026-12-23', clock: null },
+    {
+      kind: 'thing',
+      text: 'rappeler le garage lundi matin',
+      due: { day: '2026-12-28', clock: '09:00' },
+    },
+  ],
+  answer: null,
+  dropped: ['Un aliment sans nom n’est pas repris.'],
+  at: AT,
+}
+
+const field = HtmlLocator.role('textbox', { name: 'Dis-moi' })
+const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
+const drafts = HtmlLocator.role('list', { name: 'À garder' })
+const toast = Locator.attr('role', 'status')
+
+const T1 = instantOf(AT)
+const T2 = instantOf(AT + 1)
+
+// The server's calls, each logged with what it was given
+const serverOf = (options: {
+  readonly assistant?: boolean
+  readonly features?: ReadonlyArray<Feature>
+  readonly say?: () => Effect.Effect<Said, Refused>
+}) => {
+  const calls: Array<readonly [string, unknown]> = []
+  const log = <A>(name: string, payload: unknown, answer: A) =>
+    Effect.sync(() => {
+      calls.push([name, payload])
+      return answer
+    })
+  const layer = apiOf({
+    SayBox: () =>
+      Effect.succeed({ assistant: options.assistant ?? true, features: options.features ?? ALL }),
+    Say: (payload) =>
+      Effect.flatMap(log('Say', payload, null), () =>
+        (options.say ?? (() => Effect.succeed(said)))()
+      ),
+    LogFood: (payload) =>
+      log('LogFood', payload, { day: '2026-12-23', foods: [{ id: T1, name: 'Œuf' }] } as never),
+    LogCaffeine: (payload) => log('LogCaffeine', payload, { time: T2, kind: payload.kind, mg: 95 }),
+    Remember: (payload) =>
+      log('Remember', payload, [{ id: T1, text: payload.text, due: null, done: null }]),
+    DeleteFood: (payload) => log('DeleteFood', payload, {} as never),
+    DeleteCaffeine: (payload) =>
+      log('DeleteCaffeine', payload, { time: T2, kind: 'filter', mg: 95 }),
+    ForgetThings: (payload) => log('ForgetThings', payload, []),
+  }).pipe(Layer.provideMerge(Layer.merge(TestHost.layer(), TestMediaQueries.layer)))
+  return { calls, layer }
+}
+
+const names = (calls: ReadonlyArray<readonly [string, unknown]>) => Arr.map(calls, ([name]) => name)
+const row = (kind: string, name: string) =>
+  Locator.inside(HtmlLocator.role('listitem', { name: kind }), button(name))
+
+describe('SayBox', () => {
+  test.effect('sorts what is said in drafts, keeps them all, and undoes them', () => {
+    const server = serverOf({})
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play
+        .expect(Locator.text('Ce que tu écris part chez Claude.', { exact: false }))
+        .toExist()
+      // The empty field's shortcuts, of the parts on
+      yield* play.expect(button('Un double long')).toExist()
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Une douleur' }))
+        .toHaveAttribute('href', '/body')
+      yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
+      yield* play.expect(button('Un double long')).toBeAbsent()
+      yield* play.click(button('Envoyer'))
+      expect(server.calls[0]).toStrictEqual([
+        'Say',
+        { text: 'deux œufs, un café, rappeler le garage lundi matin', photo: null },
+      ])
+      yield* play
+        .expect(drafts)
+        .toHaveText(
+          /Repas\s*Petit-déjeuner, aujourd’hui\s*Œuf\s*100 g, 143 kcal\s*Quantité estimée à l’œil/u
+        )
+      yield* play.expect(drafts).toHaveText(/Café\s*Café filtre \/ allongé\s*95 mg, maintenant/u)
+      yield* play
+        .expect(drafts)
+        .toHaveText(/À retenir\s*rappeler le garage lundi matin\s*lundi 28 décembre à 09:00/u)
+      yield* play.expect(Locator.text('Un aliment sans nom n’est pas repris.')).toExist()
+
+      yield* play.click(button('Tout garder'))
+      expect(names(server.calls)).toStrictEqual(['Say', 'LogFood', 'LogCaffeine', 'Remember'])
+      expect(server.calls[2]?.[1]).toStrictEqual({ kind: 'filter', mg: 95 })
+      yield* play.expect(toast).toHaveText('C’est noté.Annuler')
+      yield* play.expect(Locator.attr('id', 'say')).toHaveAttribute('popover', 'auto')
+
+      yield* play.click(button('Annuler'))
+      expect(Arr.drop(names(server.calls), 4)).toStrictEqual([
+        'DeleteFood',
+        'DeleteCaffeine',
+        'ForgetThings',
+      ])
+      yield* play.expect(toast).toBeAbsent()
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('keeps one draft changed in place, and drops another', () => {
+    const server = serverOf({})
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('k', { ctrl: true })
+      yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(row('À retenir', 'Modifier'))
+      yield* play.type(
+        HtmlLocator.role('textbox', { name: 'À retenir' }),
+        'rappeler le garage mardi'
+      )
+      yield* play.expect(drafts).toHaveText(/rappeler le garage mardi\s*mardi 29 décembre/u)
+      yield* play.click(row('À retenir', 'Garder'))
+      expect(server.calls.at(-1)).toStrictEqual(['Remember', { text: 'rappeler le garage mardi' }])
+      yield* play.click(row('Café', 'Retirer'))
+      yield* play.expect(HtmlLocator.role('listitem', { name: 'Café' })).toBeAbsent()
+      yield* play.expect(drafts).toHaveText(/^Repas\s*Petit-déjeuner/u)
+      // The last one is kept from the foot
+      yield* play.expect(row('Repas', 'Garder')).toBeAbsent()
+      yield* play.click(button('Garder'))
+      expect(server.calls.at(-1)?.[0]).toBe('LogFood')
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('answers a question, and says first that the week’s figures leave', () => {
+    const server = serverOf({
+      say: () => Effect.succeed({ drafts: [], answer: 'Oui, en facile.', dropped: [], at: AT }),
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      // An example of the empty field, written by a tap
+      yield* play.click(button('« je peux courir ce soir ? »'))
+      yield* play.expect(field).toHaveValue('je peux courir ce soir ?')
+      yield* play
+        .expect(
+          Locator.text('Ta question et les chiffres de ta semaine partent chez Claude.', {
+            exact: false,
+          })
+        )
+        .toExist()
+      yield* play.click(button('Envoyer'))
+      yield* play.expect(Locator.text('Oui, en facile.')).toExist()
+      // Under the question it answers
+      yield* play.expect(Locator.text('« je peux courir ce soir ? »')).toExist()
+      yield* play.click(button('Dire autre chose'))
+      yield* play.expect(field).toHaveValue('')
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('shows what is read, and drops it with the words kept', () => {
+    const server = serverOf({ say: () => Effect.never })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'une banane')
+      yield* play.click(button('Envoyer'))
+      yield* play.expect(Locator.text('Claude lit…')).toExist()
+      yield* play.expect(HtmlLocator.role('blockquote')).toHaveText('une banane')
+      yield* play.click(button('Laisse tomber'))
+      yield* play.expect(field).toHaveValue('une banane')
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('fails with the words kept, and keeps them as they are in the memory', () => {
+    const server = serverOf({
+      say: () =>
+        Effect.fail(
+          new Refused({ status: 400, message: 'Claude n’a pas répondu. Réessaie dans un instant.' })
+        ),
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'le code du portail est 4512')
+      yield* play.click(button('Envoyer'))
+      yield* play
+        .expect(HtmlLocator.role('alert'))
+        .toHaveText('Claude n’a pas répondu. Réessaie dans un instant.')
+      yield* play.expect(field).toHaveValue('le code du portail est 4512')
+      yield* play.expect(button('Réessayer')).toExist()
+      yield* play.click(button('Garder tel quel dans la mémoire'))
+      expect(server.calls.at(-1)).toStrictEqual([
+        'Remember',
+        { text: 'le code du portail est 4512' },
+      ])
+      yield* play.expect(toast).toHaveText('C’est noté.Annuler')
+      yield* play.press('/')
+      yield* play.expect(field).toHaveValue('')
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('without Claude, keeps what is typed in the memory and says so', () => {
+    const server = serverOf({ assistant: false, features: ['memory'] })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play
+        .expect(Locator.text('Claude ne lit pas ici. Ce que tu écris va tel quel dans ta mémoire.'))
+        .toExist()
+      yield* play.expect(HtmlLocator.label('Photo')).toBeAbsent()
+      yield* play.expect(button('Un double long')).toBeAbsent()
+      yield* play.type(field, 'acheter du pain')
+      yield* play.click(button('Garder dans la mémoire'))
+      expect(names(server.calls)).toStrictEqual(['Remember'])
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('logs the usual coffee in one tap, with its undo', () => {
+    const server = serverOf({})
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.click(button('Un double long'))
+      expect(server.calls).toStrictEqual([['LogCaffeine', { kind: 'double_long' }]])
+      yield* play.click(button('Annuler'))
+      expect(server.calls.at(-1)).toStrictEqual(['DeleteCaffeine', { time: T2 }])
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('sends on Enter at a desk, and makes a line of it on a phone', () => {
+    const server = serverOf({})
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'une pomme')
+      yield* play.keydown(field, 'Enter')
+      yield* play.expectIgnored()
+      expect(server.calls).toStrictEqual([])
+      yield* TestMediaQueries.set('(hover: hover) and (pointer: fine)', true)
+      yield* play.keydown(field, 'Enter', { shift: true })
+      yield* play.expectIgnored()
+      expect(server.calls).toStrictEqual([])
+      yield* play.keydown(field, 'Enter')
+      expect(names(server.calls)).toStrictEqual(['Say'])
+    }).pipe(over(server.layer))
+  })
+})

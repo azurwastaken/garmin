@@ -1,4 +1,4 @@
-import { Schema, Array as Arr } from 'effect'
+import { Schema, Array as Arr, String as Str } from 'effect'
 import { UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -7,9 +7,9 @@ import { CatalogJson } from '../catalog.ts'
 
 import { LayerJson, SideFilterJson } from './body-scene.ts'
 
-// The body map's structures without the 3D view: the shown ones, searched by name, each a button
-// that opens its pain form. Its own component: typing a search and hovering the model never
-// redraw each other.
+// The body map's structures without the 3D view: searched by name (French or English), or the
+// shown ones all behind their count, each a button that opens its pain form. Its own component:
+// typing a search and hovering the model never redraw each other.
 
 // More than the list shows at once: the search narrows it
 const SHOWN = 80
@@ -47,16 +47,7 @@ export const StructureList = Html.component({
       return structure !== undefined && isShown(structure, layers, side)
     })
     const many = found.length > 1 ? 's' : ''
-    return h.section.class('card').children(
-      h.h2('Structures'),
-      h.label(
-        'Chercher (français ou anglais)',
-        h.input
-          .attrs({ type: 'search', placeholder: 'vaste externe, IT band, rotule…' })
-          .value(model.query)
-          .on('input', ({ value }) => StructureListMessage.UpdatedSearch({ query: value }))
-      ),
-      h.p.class('note').children(`${found.length} structure${many} visible${many}`),
+    const List = () =>
       h.ul.class('body-list body-structures').children(
         Arr.map(found.slice(0, SHOWN), ([id, structure]) =>
           h.li.key(id).children(
@@ -69,9 +60,24 @@ export const StructureList = Html.component({
               )
           )
         )
-      ),
+      )
+    const More = () =>
       found.length > SHOWN &&
-        h.p.class('note').children('Affine la recherche pour voir les autres.')
+      h.p.class('note').children('Affine la recherche pour voir les autres.')
+    return h.section.class('body-find').children(
+      h.label(
+        'Chercher une zone',
+        h.input
+          .attrs({ type: 'search', placeholder: 'mollet, rotule, IT band…' })
+          .value(model.query)
+          .on('input', ({ value }) => StructureListMessage.UpdatedSearch({ query: value }))
+      ),
+      // Nothing typed: the whole list waits behind its count
+      Str.trim(model.query) === ''
+        ? h.details
+            .class('body-browse')
+            .children(h.summary(`Toutes les zones (${found.length})`), List(), More())
+        : [h.p.class('note').children(`${found.length} zone${many} trouvée${many}`), List(), More()]
     )
   },
 })

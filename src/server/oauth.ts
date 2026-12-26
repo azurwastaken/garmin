@@ -65,26 +65,28 @@ const escapeHtml = (value: string) =>
     Str.replaceAll("'", '&#39;')
   )
 
-// The OAuth pages: plain HTML from the server, styled like the app's paper theme (ink on paper,
-// at night as the system asks the page reversed: its token values, light and dark, and its two
-// typefaces from /fonts). Every value in them goes through escapeHtml.
+// The OAuth pages: plain HTML from the server, in the app's own look (classic: warm paper, a white
+// card, the voice in a serif, the controls in a grotesque, round buttons; at night as the system
+// asks, its dark values), its token values copied and its two typefaces from /fonts. Every value
+// in them goes through escapeHtml.
 const STYLE = `
 @font-face{font-family:'Newsreader';font-weight:200 800;font-display:swap;src:url('/fonts/newsreader.woff2') format('woff2')}
 @font-face{font-family:'Archivo';font-weight:100 900;font-display:swap;src:url('/fonts/archivo.woff2') format('woff2')}
-:root{color-scheme:light;--page:#f5f5f3;--surface:#ffffff;--ink:#0a0a0a;--ink-2:#3a3a3a;--line:#c9c9c5;--axis:#8a8a86;--ring:#0a0a0a;--accent:#0a0a0a;--accent-ink:#f5f5f3;--critical:#b5370b;--serif:'Newsreader',Georgia,serif;font-family:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#141311;--surface:#1c1b18;--ink:#ece8df;--ink-2:#c4bfb4;--line:#403d37;--axis:#6f6b63;--ring:#ece8df;--accent:#ece8df;--accent-ink:#141311;--critical:#e8754b}}
+:root{color-scheme:light;--page:#f3f0e8;--surface:#ffffff;--wash:#e9e5da;--ink:#17160f;--ink-2:#4a473d;--line:#ddd8cb;--accent:#17160f;--accent-ink:#fbfaf6;--critical:#b5123e;--voice:'Newsreader',Georgia,serif;font-family:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0f0f0d;--surface:#1b1b18;--wash:#262620;--ink:#f3f0e7;--ink-2:#cfcbbf;--line:#33322b;--accent:#f3f0e7;--accent-ink:#17160f;--critical:#ff7f9f}}
 body{margin:0;background:var(--page);color:var(--ink);-webkit-font-smoothing:antialiased}
-.shell{max-width:460px;margin:0 auto;padding:14vh 20px 32px}
-.card{border-top:1px solid var(--ink);padding:18px 0 0}
-h1{font-family:var(--serif);font-weight:400;font-size:36px;line-height:1.05;letter-spacing:-.025em;text-transform:lowercase;margin:0 0 12px}
-p{color:var(--ink-2);font-size:14px;line-height:1.55;margin:8px 0}
-strong{color:var(--ink);font-weight:600}
-ul{color:var(--ink-2);font-size:14px;line-height:1.55;padding-left:18px;margin:8px 0}
-code{font-size:13px}
-.actions{display:flex;gap:8px;margin-top:20px}
-button{font:inherit;font-size:13.5px;font-weight:500;padding:11px 16px;border-radius:0;cursor:pointer;border:0}
+.shell{max-width:480px;margin:0 auto;padding:12vh 16px 32px}
+.card{padding:32px 24px;border-radius:28px;background:var(--surface)}
+h1{font-family:var(--voice);font-weight:420;font-size:36px;line-height:1.08;letter-spacing:-.02em;margin:0 0 16px}
+p{color:var(--ink-2);font-size:16px;line-height:1.5;margin:8px 0}
+strong{color:var(--ink);font-weight:620}
+ul{color:var(--ink-2);font-size:16px;line-height:1.5;padding-left:20px;margin:8px 0}
+code{padding:2px 6px;border-radius:6px;background:var(--wash);font-size:13px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+button{min-height:48px;padding:0 24px;border:0;border-radius:999px;font:inherit;font-size:16px;font-weight:620;cursor:pointer}
 .primary{background:var(--accent);color:var(--accent-ink)}
-.secondary{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ring)}
+.secondary{background:var(--wash);color:var(--ink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .error{color:var(--critical)}
 a{color:var(--ink);text-underline-offset:3px}`
 

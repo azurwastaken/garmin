@@ -1,27 +1,650 @@
-/* --- Races (the race pages and the activity's 3D track): .hud and .race-* only --- */
-.hud-kicker {
-  color: var(--ink-2);
-  font-size: 13px;
-  margin: 0 0 4px;
+/* --- Races: the races' list, a race's page, and the 3D map they share with a session's track --- */
+
+/* --- The countdown: a large figure, what it counts to under it; the figures beside it --- */
+:is(.race-next, .race-hero) dl.facts,
+:is(.race-next, .race-hero) dl.facts dd {
+  margin: 0;
 }
-.hud-title {
-  margin: 0 0 10px;
-}
-.hud-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 12px 18px;
-}
-.hud-fact .label {
-  font-size: 12px;
-  color: var(--ink-2);
-}
-.hud-fact .value {
+.race-count .hero small {
   font-size: 20px;
-  font-weight: 600;
+}
+.race-count .sub {
+  margin-top: 8px;
+}
+
+/* --- The races' list: the next race large, the others down a line of time --- */
+.race-next {
+  display: grid;
+  gap: 16px;
+}
+.race-next-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+.race-next-when {
+  color: var(--place-ink);
+  font-size: 14px;
+  font-weight: 620;
+}
+.race-next h2 {
+  margin-top: 4px;
+  font: var(--voice-weight) 28px/1.1 var(--voice);
+  letter-spacing: var(--voice-spacing);
+}
+.race-next h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+.race-next h2 a:hover {
+  text-decoration: underline;
+}
+.race-next-profile {
+  min-height: 132px;
+  margin-inline: -4px;
+}
+.race-next-profile .skeleton {
+  min-height: 132px;
+}
+.race-next .facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 0;
+}
+.race-next .cta {
+  justify-self: start;
+}
+@media (min-width: 600px) {
+  .race-next h2 {
+    font-size: 36px;
+  }
+}
+
+/* A line of time: each race a row, its day in a disc on the line */
+.race-line {
+  position: relative;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.race-line::before {
+  content: '';
+  position: absolute;
+  inset: 24px auto 24px 23px;
+  border-left: 1.5px solid var(--line);
+}
+.race-row > a,
+.race-row.broken {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 8px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.race-row > a:hover strong {
+  text-decoration: underline;
+}
+.race-row .line-main {
+  display: grid;
+  gap: 2px;
+}
+.race-row .line-main small,
+.race-row .line-side small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.race-row .line-side {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+}
+.race-row-time {
+  font: 700 18px/1 var(--figure);
   font-variant-numeric: tabular-nums;
 }
-/* The map to the panel's edges, cut to its corners; its words keep the panel's margin */
+.race-date {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--pill);
+  background: var(--place-tint);
+  color: var(--place-ink);
+  text-align: center;
+}
+.race-date b {
+  font: 700 18px/1 var(--figure);
+}
+.race-date small {
+  font-size: 13px;
+  font-weight: 620;
+}
+.race-row.broken::before {
+  content: '';
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 1.5px dashed var(--critical);
+  border-radius: var(--pill);
+  background: var(--page);
+}
+.race-coming h2 {
+  margin-bottom: 8px;
+}
+.race-past,
+.race-add {
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+}
+.race-past > summary,
+.race-add > summary {
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 620;
+  cursor: pointer;
+}
+.race-past[open] > .race-line {
+  margin-top: 8px;
+}
+.race-add[open] > form {
+  margin-top: 16px;
+}
+.race-add > .note {
+  margin-top: 16px;
+}
+.pane > :is(.race-past, .race-add) {
+  margin-top: 12px;
+}
+.race-add:only-child,
+.race-past + .race-add {
+  margin-top: 0;
+}
+
+/* --- A race: the head, the countdown beside its figures --- */
+.race-page > .back + .page-head {
+  margin-top: 4px;
+}
+.race-hero {
+  display: grid;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+.race-hero .facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 0;
+}
+@media (min-width: 1024px) {
+  .race-hero .facts {
+    grid-template-columns: repeat(3, minmax(120px, auto));
+    justify-content: start;
+    gap: 16px 48px;
+  }
+}
+.race-hero .facts .value small {
+  display: block;
+  margin: 4px 0 0;
+}
+@media (min-width: 600px) {
+  .race-hero {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+    gap: 48px;
+  }
+}
+
+/* On the day and the day before: the plan before the course */
+@media (max-width: 1023px) {
+  .with-pane.race-day > .pane {
+    order: -1;
+  }
+}
+
+/* --- The course: the map, then the profile, in one surface --- */
+.race-stage {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0;
+}
+/* On a phone the profile, which names the climbs, before the map one pans with two fingers */
+@media (max-width: 599px) {
+  .race-stage > .race-map {
+    order: 1;
+    margin-top: 16px;
+  }
+  .race-stage > :is(.race-area, .race-map-hint) {
+    order: 2;
+  }
+}
+/* From 1024px the course stays in sight while the plan beside it scrolls */
+@media (min-width: 1024px) {
+  .race-page .with-pane > :first-child {
+    position: sticky;
+    top: 24px;
+  }
+}
+.race-page .pane {
+  gap: 40px;
+}
+.race-stage > :is(.hud-readout, .race-profile, .race-climbs, .race-area, .race-map-hint) {
+  margin-inline: 16px;
+}
+@media (min-width: 600px) {
+  .race-stage > :is(.hud-readout, .race-profile, .race-climbs, .race-area, .race-map-hint) {
+    margin-inline: 24px;
+  }
+}
+.race-stage .race-map-canvas {
+  height: 280px;
+}
+@media (min-width: 600px) {
+  .race-stage .race-map-canvas {
+    height: min(56vh, 520px);
+  }
+}
+.hud-readout {
+  min-height: 44px;
+  margin: 0;
+  padding-block: 12px 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 540;
+  font-variant-numeric: tabular-nums;
+}
+.race-profile {
+  position: relative;
+}
+.race-profile-drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.race-profile-drawing:focus-visible {
+  outline-offset: 4px;
+}
+.race-profile .gridline {
+  stroke: var(--grid);
+  stroke-dasharray: 2 4;
+}
+.race-profile .baseline,
+.race-profile .crosshair {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+.race-profile .tick {
+  fill: var(--muted);
+  font: 400 13px var(--figure);
+}
+.race-profile .profile-area {
+  fill: var(--place);
+  fill-opacity: 0.08;
+}
+.race-profile .profile-climb {
+  fill: var(--place);
+  fill-opacity: 0.3;
+}
+.race-profile .profile-line {
+  fill: none;
+  stroke: var(--place-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.race-profile .profile-aid {
+  fill: var(--surface);
+  stroke: var(--ink-2);
+  stroke-width: 1.5;
+}
+.race-profile .profile-cutoff {
+  fill: var(--critical);
+}
+.race-profile .profile-pin circle {
+  fill: var(--surface);
+  stroke: var(--place-ink);
+  stroke-width: 1.5;
+}
+.race-profile .profile-pin text {
+  fill: var(--ink);
+  font: 700 13px var(--figure);
+}
+.race-profile .profile-cursor {
+  fill: var(--place-ink);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.race-profile .hit {
+  fill: transparent;
+  touch-action: pan-y;
+}
+/* The climbs the profile numbers, named beside their number */
+.race-climbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 12px 24px;
+  margin-block: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+.race-climbs > li {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+}
+.race-climbs .line-main {
+  display: grid;
+  gap: 2px;
+}
+.race-climbs small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.race-pin {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--place-ink);
+  border-radius: var(--pill);
+  background: var(--surface);
+  font: 700 13px/1 var(--figure);
+}
+.race-map-hint {
+  margin: 16px 0 0;
+  padding-bottom: 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (min-width: 600px) {
+  .race-map-hint {
+    padding-bottom: 24px;
+  }
+}
+
+/* --- The plan, beside the course from 1024px --- */
+.race-plan-part > .sub {
+  margin-top: 4px;
+}
+.race-plan-part > .tip {
+  margin-top: 16px;
+}
+.race-warnings {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--warning-ink);
+  font-size: 14px;
+}
+.race-warnings li {
+  display: flex;
+  gap: 8px;
+}
+.race-warnings .icon {
+  flex: none;
+  margin-top: 2px;
+}
+.race-plan {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.race-plan th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 540;
+  text-align: left;
+}
+.race-plan td,
+.race-plan th {
+  padding: 0;
+}
+.p-seg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.seg-n {
+  min-width: 1.5em;
+  color: var(--muted);
+  font: 400 13px var(--figure);
+}
+.seg-km {
+  color: var(--ink);
+  font-weight: 620;
+}
+.p-relief,
+.p-time,
+.p-fuel,
+.p-notes,
+.p-pace small {
+  color: var(--ink-2);
+}
+.seg-effort::before {
+  content: ', ';
+}
+.p-pass {
+  font: 700 18px/1 var(--figure);
+}
+.p-pace {
+  font-weight: 620;
+}
+.p-pace small {
+  font-weight: 400;
+}
+/* A segment's kind in words, a dot of its colour on the map before them */
+.hud-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+}
+.hud-kind::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--pill);
+  background: var(--muted);
+}
+.hud-kind.climb::before {
+  background: var(--warning-ink);
+}
+.hud-kind.descent::before {
+  background: var(--series-1);
+}
+.hud-kind.flat::before {
+  background: var(--series-3);
+}
+/* Rows on a phone and in the pane: a segment's place and its passage, its relief and its time,
+   its pace and its fuel, its notes */
+.race-plan thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.race-plan tbody,
+.race-plan tr {
+  display: grid;
+}
+.race-plan tr {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'seg pass'
+    'pace time'
+    'relief fuel'
+    'notes notes';
+  gap: 4px 16px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--grid);
+}
+.race-plan td {
+  display: block;
+  border: 0;
+}
+.race-plan td.p-seg {
+  display: flex;
+}
+.p-seg {
+  grid-area: seg;
+}
+.p-pass {
+  grid-area: pass;
+  justify-self: end;
+}
+.p-relief {
+  grid-area: relief;
+}
+.p-time {
+  grid-area: time;
+  justify-self: end;
+}
+.p-pace {
+  grid-area: pace;
+}
+.p-fuel {
+  grid-area: fuel;
+  justify-self: end;
+}
+.p-notes {
+  grid-area: notes;
+}
+.p-notes:empty {
+  display: none;
+}
+.p-time::before {
+  content: 'en ';
+}
+/* A table where it has the room: from 600px under the course, and on paper */
+@media (min-width: 600px) and (max-width: 1023px), print {
+  .race-plan {
+    display: table;
+  }
+  .race-plan thead {
+    position: static;
+    display: table-header-group;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .race-plan tbody {
+    display: table-row-group;
+  }
+  .race-plan tr {
+    display: table-row;
+  }
+  .race-plan :is(td, th) {
+    display: table-cell;
+    padding: 12px 12px 12px 0;
+    border-bottom: 1px solid var(--grid);
+    vertical-align: top;
+  }
+  .race-plan .p-seg {
+    display: table-cell;
+  }
+  .race-plan .seg-n {
+    margin-right: 8px;
+  }
+  .race-plan .seg-km {
+    display: block;
+    margin-top: 4px;
+    white-space: nowrap;
+  }
+  .race-plan :is(.p-relief, .p-pace, .p-fuel) {
+    white-space: nowrap;
+  }
+  .race-plan :is(.p-relief .seg-effort, .p-pace small) {
+    display: block;
+    margin-top: 4px;
+  }
+  .race-plan .seg-effort::before,
+  .p-time::before {
+    content: none;
+  }
+  .race-plan .p-pass {
+    font-size: 16px;
+  }
+  .race-plan .p-notes {
+    max-width: 240px;
+  }
+}
+
+/* The aid stations and cutoffs, the gels */
+.race-passings .lines {
+  margin-top: 8px;
+}
+.race-passings .line-main {
+  display: grid;
+  gap: 2px;
+}
+.race-passings .line-side {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+.race-clock {
+  font: 700 18px/1 var(--figure);
+}
+.race-passings .status {
+  font-size: 13px;
+}
+.race-fuel > p + p {
+  margin-top: 8px;
+}
+.race-gels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.race-gels li {
+  display: grid;
+  gap: 2px;
+  min-width: 72px;
+  padding: 8px 12px;
+  border-radius: var(--round-2);
+  background: var(--place-tint);
+  color: var(--place-ink);
+}
+.race-gels b {
+  font: 700 16px/1 var(--figure);
+}
+.race-gels small {
+  font-size: 13px;
+}
+.race-method {
+  max-width: 640px;
+  margin-top: 48px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.race-method > summary {
+  min-height: 44px;
+  cursor: pointer;
+}
+.race-method > p {
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* --- The map: its frame, its bar, its marks (a race's and a session's) --- */
+/* The map to the panel's edges, cut to its corners */
 .hud-map {
   padding: 0;
   overflow: hidden;
@@ -29,17 +652,22 @@
 .hud-panel.hud-map > :is(.race-area, .race-map-hint, .hud-readout) {
   padding-inline: 16px;
 }
-/* In a card of its own (an activity's track): a frame inside the card's margin */
+.race-stage.hud-map > :is(.race-area, .race-map-hint, .hud-readout) {
+  padding-inline: 0;
+}
+/* In a card of its own (a session's track): a frame inside the card's margin */
 .card > .hud-map {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .card > .hud-map .race-map-canvas {
-  border-radius: 8px;
+  border-radius: var(--round-2);
 }
 .race-map {
   position: relative;
 }
 .race-map-canvas {
+  /* MapLibre's gesture overlay (z-index 99999) stays inside the map, under the phone's bar */
+  isolation: isolate;
   height: min(68vh, 560px);
   overflow: hidden;
   background: var(--page);
@@ -55,29 +683,43 @@
   align-items: center;
   flex-wrap: wrap;
 }
-.race-map-hint {
-  margin: 0;
-  padding-block: 10px;
-  font-size: 12px;
-  color: var(--muted);
+/* A phone's map is too small to carry its bar: the bar goes under it */
+@media (max-width: 599px) {
+  .race-map-bar {
+    position: static;
+    padding: 12px 16px 0;
+  }
+  .race-map-bar .hud-legend {
+    padding-inline: 0;
+    background: none;
+    box-shadow: none;
+  }
 }
-/* A button over the map: the secondary one, small, on a ground of its own */
+.race-map > .note {
+  padding: 8px 16px 0;
+}
+/* A button over the map: small, on a ground of its own */
 .hud-button {
-  font: inherit;
-  font-size: 13px;
-  font-weight: 550;
-  padding: 6px 11px;
-  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
   border: 0;
+  border-radius: var(--pill);
   background: var(--surface);
   color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--field);
+  font: 580 13px/1 var(--sans);
   cursor: pointer;
 }
-/* ↺ ↻: a glyph, not a word, so a size up on the same height */
 .hud-button.turn {
-  font-size: 16px;
-  padding: 4px 10px;
+  justify-content: center;
+  min-width: 36px;
+  padding: 0;
+}
+.hud-button.turn.cw .icon {
+  scale: -1 1;
 }
 .hud-button:hover:not(:disabled) {
   background: var(--wash);
@@ -90,10 +732,10 @@
   border-radius: 0;
 }
 .hud-toggle .hud-button:first-child {
-  border-radius: 8px 0 0 8px;
+  border-radius: var(--pill) 0 0 var(--pill);
 }
 .hud-toggle .hud-button:last-child {
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--pill) var(--pill) 0;
 }
 .hud-toggle .hud-button + .hud-button {
   margin-left: -1px;
@@ -106,110 +748,84 @@
 }
 .hud-legend {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
-  padding: 5px 9px;
+  gap: 4px 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--pill);
   background: var(--surface);
-  border-radius: 8px;
   box-shadow: 0 0 0 1px var(--ring);
+  color: var(--ink-2);
+  font-size: 13px;
 }
 .hud-legend i {
   display: inline-block;
   width: 14px;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--pill);
   margin-left: 6px;
 }
-.hud-readout {
-  margin: 0;
-  padding-block: 10px;
-  font-size: 13px;
-  color: var(--ink);
-  border-top: 1px solid var(--grid);
-  font-variant-numeric: tabular-nums;
-}
 .race-marker {
-  font-size: 11px;
-  font-weight: 600;
   padding: 2px 6px;
-  white-space: nowrap;
-  color: var(--ink);
+  border-radius: var(--round-1);
   background: var(--surface);
-  border-radius: 6px;
-  box-shadow:
-    0 0 0 1px var(--ring),
-    0 1px 4px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 0 0 1px var(--ring);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 620;
+  white-space: nowrap;
 }
 .race-marker.cutoff {
   color: var(--critical);
   box-shadow: 0 0 0 1px var(--critical);
 }
-.hud-table td.num {
-  white-space: nowrap;
-}
-.hud-table .hud-notes {
-  color: var(--ink-2);
-  max-width: 280px;
-}
-/* A segment's kind in words, a dot of its color before them (the words keep the text's ink) */
-.hud-kind {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-.hud-kind::before {
-  content: '';
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-.hud-kind.climb::before {
-  background: var(--warning-ink);
-}
-.hud-kind.descent::before {
-  background: var(--series-1);
-}
-.hud-kind.flat::before {
-  background: var(--series-3);
-}
-.hud-warnings {
-  color: var(--warning-ink);
-  font-size: 13px;
-}
-.hud-gels {
-  columns: 2;
-  font-size: 13px;
-  color: var(--ink-2);
-  margin: 0;
-}
-/* A map area's download from IGN: its button, its line and its progress */
+/* A map area's download from IGN: its line, its progress, its button */
 .race-area {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  padding-block: 12px;
+  padding-block: 16px 0;
 }
 .race-area .note {
   flex: 1 1 280px;
   margin: 0;
+  color: var(--muted);
+  font-size: 13px;
 }
 .race-area-bar {
   flex: 1 0 100%;
   height: 4px;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: var(--pill);
   background: var(--grid);
 }
 .race-area-bar > i {
   display: block;
   height: 100%;
   background: var(--accent);
+}
+
+/* --- On paper: the plan as a table, the figures; nothing a hand would press --- */
+@media print {
+  .race-map,
+  .race-map-hint,
+  .race-area,
+  .hud-readout,
+  .race-add,
+  .race-next .cta {
+    display: none;
+  }
+  .race-page .with-pane {
+    display: block;
+  }
+  .race-page .pane {
+    display: block;
+    margin-top: 24px;
+  }
+  .race-method {
+    display: none;
+  }
 }
 /* --- end Races --- */

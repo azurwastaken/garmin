@@ -37,6 +37,19 @@ describe('projectRoute', () => {
     })
   )
 
+  test.effect('places the cursor on the same plane, and grows with a wide box', () =>
+    Effect.sync(() => {
+      const { cursor } = projectRoute(square, 480, [0.01, 0])
+      assert.deepStrictEqual(
+        Arr.map(cursor ?? [], (at) => Math.round(at)),
+        [74, 14]
+      )
+      assert.strictEqual(projectRoute(square, 480).cursor, null)
+      // Six tenths of a wide box, past 360 pixels
+      assert.strictEqual(projectRoute(square, 800).height, 480)
+    })
+  )
+
   test.effect('keeps a flat track at least 180 pixels tall, centered', () =>
     Effect.sync(() => {
       const { height, path } = projectRoute(
@@ -86,6 +99,17 @@ describe('RouteMap', () => {
       yield* play.expect(Locator.className('route')).toHaveAttribute('class', 'chart route')
       yield* play.expect(Locator.className('legend')).toHaveText('départ arrivée')
       yield* play.expect(Locator.className('hollow')).toHaveAttribute('class', 'dot hollow')
+    }).pipe(over(TestHost.layer()))
+  )
+
+  test.effect('marks the cursor where the parent puts it', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RouteMap, { ...props, cursor: [0.01, 0.01] })
+      yield* play
+        .expect(Locator.className('route-cursor'))
+        .toHaveAttributes({ cx: '406', cy: '14', fill: 'var(--series-1)' })
+      play.root.setProps({ ...props, cursor: null })
+      yield* play.expect(Locator.className('route-cursor')).toBeAbsent()
     }).pipe(over(TestHost.layer()))
   )
 

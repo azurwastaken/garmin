@@ -1,17 +1,23 @@
 import { describe, expect, test } from 'vitest'
 
+import type { Verdict } from '../../goals/adherence.ts'
+
 import { READING } from './testing.ts'
 import {
+  byWords,
   checkWords,
   closedWords,
   monthWords,
   percentWords,
   planActionWords,
+  goalsLead,
+  nowPrefix,
   rateWords,
-  reasonWords,
+  shortWords,
   triedWords,
   valueWords,
   verdictWords,
+  whyWords,
 } from './words.ts'
 
 // What /objectifs and the home page say, word for word: the sentence of each verdict
@@ -73,6 +79,9 @@ describe('the goals’ words', () => {
     expect(valueWords('bedtime', 672)).toBe('23:12')
     expect(valueWords('bedtime', 750)).toBe('00:30')
     expect(valueWords('meals_logged', 3)).toBe('3 repas')
+    expect(nowPrefix('bedtime')).toBe('couché à ')
+    expect(nowPrefix('sleep_h')).toBe('cette nuit ')
+    expect(nowPrefix('steps')).toBe('')
     expect(checkWords({ metric: 'bedtime', before: '23:30' })).toBe('couché avant 23:30')
     expect(checkWords({ metric: 'sleep_h', at_least: 7.5 })).toBe('au moins 7,5 h')
     expect(
@@ -81,13 +90,14 @@ describe('the goals’ words', () => {
   })
 
   test('write a day with its year only when it is not today’s', () => {
-    expect(reasonWords({ why: 'je dors mieux sans écran', by: '2026-12-31' }, '2026-12-24')).toBe(
-      'Parce que je dors mieux sans écran. D’ici le 31 décembre.'
-    )
-    expect(reasonWords({ why: 'je dors mieux !', by: '2027-03-01' }, '2026-12-24')).toBe(
-      'Parce que je dors mieux ! D’ici le 1 mars 2027.'
-    )
-    expect(reasonWords({ why: null, by: null }, '2026-12-24')).toBe('')
+    expect(whyWords('je dors mieux sans écran')).toBe('Parce que je dors mieux sans écran.')
+    expect(whyWords('je dors mieux !')).toBe('Parce que je dors mieux !')
+    expect(byWords('2026-12-31', '2026-12-24')).toBe('D’ici le 31 décembre, dans 7 jours')
+    expect(byWords('2026-12-25', '2026-12-24')).toBe('D’ici le 25 décembre, dans 1 jour')
+    expect(byWords('2026-12-24', '2026-12-24')).toBe('D’ici le 24 décembre, aujourd’hui')
+    expect(byWords('2027-01-21', '2026-12-24')).toBe('D’ici le 21 janvier 2027, dans 4 semaines')
+    expect(byWords('2027-03-01', '2026-12-24')).toBe('D’ici le 1 mars 2027, dans 2 mois')
+    expect(byWords('2026-12-01', '2026-12-24')).toBe('D’ici le 1 décembre, la date est passée')
     expect(closedWords({ kind: 'reached', on: '2026-02-03' }, '2026-12-24')).toBe(
       'Atteint le 3 février'
     )
@@ -107,5 +117,60 @@ describe('the goals’ words', () => {
     expect(triedWords({ ...tried, share: null }, '2027-01-02')).toBe(
       'Du 2 novembre 2026 au 1 décembre 2026, trop peu de jours connus pour un taux.'
     )
+  })
+
+  test('say how each open goal goes, three at most, and nothing without one', () => {
+    const view = (title: string, verdict: Verdict | null) => ({
+      title,
+      followed:
+        verdict === null
+          ? null
+          : {
+              name: 'La méthode',
+              why: null,
+              from: '2026-12-01',
+              former: [],
+              adherence: {
+                actions: [],
+                week: { done: 0, due: 0 },
+                month: { done: 0, due: 0 },
+                age: 20,
+                settled: 20,
+              },
+              verdict,
+            },
+    })
+    expect(goalsLead([])).toBeNull()
+    expect(goalsLead([view('Lire', { kind: 'keep' }), view('Cuisiner', null)])).toBe(
+      'Lire tient bien. Cuisiner n’a pas encore commencé.'
+    )
+    expect(phone).toBeDefined()
+    if (phone !== undefined) {
+      expect(goalsLead([view('Dormir', { kind: 'adapt', action: phone })])).toBe(
+        'Dormir coince sur « Téléphone hors de la chambre ».'
+      )
+    }
+    expect(
+      goalsLead([
+        view('Lire', { kind: 'early' }),
+        view('Marcher', { kind: 'unknown' }),
+        view('Courir', { kind: 'change', because: 'not-followed' }),
+        view('Peser', { kind: 'change', because: 'no-result' }),
+      ])
+    ).toBe(
+      'Lire vient de commencer. Marcher manque de jours connus pour juger. Courir ne prend pas. Et 1 de plus.'
+    )
+    expect(goalsLead([view('Peser', { kind: 'change', because: 'no-result' })])).toBe(
+      'Peser est suivi, sans résultat.'
+    )
+    expect(shortWords(view('Lire', { kind: 'keep' }))).toStrictEqual({
+      tone: 'good',
+      word: 'Ça tient',
+    })
+    expect(shortWords(view('Lire', null))).toStrictEqual({ tone: 'wait', word: 'Sans méthode' })
+    expect(shortWords(view('Lire', { kind: 'change', because: 'no-result' }))).toStrictEqual({
+      tone: 'bad',
+      word: 'À changer',
+    })
   })
 })

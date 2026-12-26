@@ -1,10 +1,11 @@
-import { Array as Arr, Predicate } from 'effect'
+import { Array as Arr } from 'effect'
 
+import { daysBetween } from '../../days.ts'
 import { clock, fmt, hours, shortDate, withYear } from '../../format.ts'
 import { shareOf } from '../../goals/adherence.ts'
 import type { DayState, Rate, Verdict } from '../../goals/adherence.ts'
 import type { ActionInput, Check, Goal, Metric } from '../../goals/goal.ts'
-import type { Tried } from '../../goals/plans.ts'
+import type { GoalView, Tried } from '../../goals/plans.ts'
 
 // What /objectifs and the home page say of a goal, in French: the metrics, a rate, a verdict, a
 // closed goal's day. A missed day is a fact, never a reproach.
@@ -26,6 +27,14 @@ export const valueWords = (metric: Metric, value: number) => {
     return clock(value)
   }
   return metric === 'sleep_h' ? hours(value * 3600) : `${fmt(value)} ${METRIC_WORDS[metric].unit}`
+}
+
+// The words before what the data say of today: couché à 23:12, cette nuit 7 h 30
+export const nowPrefix = (metric: Metric) => {
+  if (metric === 'bedtime') {
+    return 'couché à '
+  }
+  return metric === 'sleep_h' ? 'cette nuit ' : ''
 }
 
 // How an action is checked: couché avant 23:30, au moins 8 000 pas
@@ -93,18 +102,8 @@ export const verdictWords = (
 // A sentence ends with its stop
 const sentence = (text: string) => (/[.!?…]$/u.test(text) ? text : `${text}.`)
 
-// Why, then by when: Parce que je dors mieux sans écran. D’ici le 1 mars.
-export const reasonWords = (goal: Pick<Goal, 'why' | 'by'>, today: string) =>
-  Arr.join(
-    Arr.filter(
-      [
-        goal.why === null ? null : `Parce que ${sentence(goal.why)}`,
-        goal.by === null ? null : `D’ici le ${withYear(shortDate, goal.by, today)}.`,
-      ],
-      Predicate.isNotNull
-    ),
-    ' '
-  )
+// Why it matters, as a sentence: Parce que je dors mieux sans écran.
+export const whyWords = (why: string) => `Parce que ${sentence(why)}`
 
 // A closed goal's day: Atteint le 3 février
 export const closedWords = (
@@ -132,4 +131,88 @@ export const STATE_WORDS: Readonly<Record<DayState, string>> = {
   unknown: 'pas de données',
   open: 'à faire',
   before: 'avant son début',
+}
+
+// A goal's state in a few words, for the list beside the detail
+export const shortWords = (
+  goal: Pick<GoalView, 'followed'>
+): { readonly tone: 'good' | 'wait' | 'bad'; readonly word: string } => {
+  const verdict = goal.followed?.verdict ?? null
+  if (goal.followed === null || verdict === null) {
+    return { tone: 'wait', word: 'Sans méthode' }
+  }
+  switch (verdict.kind) {
+    case 'early': {
+      return { tone: 'wait', word: 'Vient de commencer' }
+    }
+    case 'unknown': {
+      return { tone: 'wait', word: 'Trop peu de données' }
+    }
+    case 'keep': {
+      return { tone: 'good', word: 'Ça tient' }
+    }
+    case 'adapt': {
+      return { tone: 'wait', word: 'Une action coince' }
+    }
+    case 'change': {
+      return { tone: 'bad', word: 'À changer' }
+    }
+  }
+}
+
+// How an open goal goes, in one sentence: Lire tient bien.
+const stateSentence = (goal: Pick<GoalView, 'title' | 'followed'>) => {
+  const verdict = goal.followed?.verdict ?? null
+  if (goal.followed === null || verdict === null) {
+    return `${goal.title} n’a pas encore commencé.`
+  }
+  switch (verdict.kind) {
+    case 'early': {
+      return `${goal.title} vient de commencer.`
+    }
+    case 'unknown': {
+      return `${goal.title} manque de jours connus pour juger.`
+    }
+    case 'keep': {
+      return `${goal.title} tient bien.`
+    }
+    case 'adapt': {
+      return `${goal.title} coince sur « ${verdict.action.text} ».`
+    }
+    case 'change': {
+      return verdict.because === 'not-followed'
+        ? `${goal.title} ne prend pas.`
+        : `${goal.title} est suivi, sans résultat.`
+    }
+  }
+}
+
+const SHOWN = 3
+
+// The page's sentence: how each open goal goes, three at most; null without one
+export const goalsLead = (open: ReadonlyArray<Pick<GoalView, 'title' | 'followed'>>) => {
+  if (open.length === 0) {
+    return null
+  }
+  const said = Arr.map(Arr.take(open, SHOWN), stateSentence)
+  const more = open.length - SHOWN
+  return Arr.join(more > 0 ? Arr.append(said, `Et ${more} de plus.`) : said, ' ')
+}
+
+// By when, and how far that is: D’ici le 25 avril 2027, dans 4 mois
+export const byWords = (by: string, today: string) => {
+  const days = daysBetween(today, by)
+  const date = `D’ici le ${withYear(shortDate, by, today)}`
+  if (days < 0) {
+    return `${date}, la date est passée`
+  }
+  if (days === 0) {
+    return `${date}, aujourd’hui`
+  }
+  if (days < 14) {
+    return `${date}, dans ${days} jour${days > 1 ? 's' : ''}`
+  }
+  return days < 60
+    ? `${date}, dans ${Math.round(days / 7)} semaines`
+    : `${date}, dans ${Math.round(days / 30.44)} mois`
 }

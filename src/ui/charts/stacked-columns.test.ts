@@ -55,7 +55,7 @@ describe('StackedColumns', () => {
       yield* play.expect(Locator.tag('rect')).toHaveCount(3 + 1)
       yield* play.expect(Locator.className('legend')).toHaveText('FacileSoutenu')
       yield* play.expect(rows).toHaveCount(3)
-      yield* play.expect(Locator.tag('thead')).toHaveText('Facile (km)Soutenu (km)')
+      yield* play.expect(Locator.tag('thead')).toHaveText('QuandFacile (km)Soutenu (km)')
       yield* play
         .expect(Locator.text('Semaine du 26 oct.').pipe(Locator.inside(Locator.tag('tbody'))))
         .toExist()
@@ -158,6 +158,14 @@ describe('StackedColumns', () => {
       yield* play.expect(tooltip).toBeAbsent()
       yield* play.focus(second)
       yield* play.expect(readout).toHaveText(/^Semaine du 26 oct\. : Facile 12,5 km/u)
+    }).pipe(over(TestHost.layer()))
+  )
+
+  test.effect('lights the column it is told, on a band of its own', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(StackedColumns, { ...props, lit: '2026-10-26' })
+      yield* play.expect(Locator.className('lit')).toHaveCount(1)
+      yield* play.expect(Locator.className('lit-band')).toHaveCount(1)
     }).pipe(over(TestHost.layer()))
   )
 

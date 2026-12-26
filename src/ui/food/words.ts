@@ -1,0 +1,86 @@
+import { fmt } from '../../format.ts'
+import type { Eaten } from '../../nutrition/eaten.ts'
+import type { DayTarget } from '../../nutrition/plan.ts'
+
+// What /repas says of a day, in the coach's words, and the figures its ring and bars draw. A total
+// one of the foods does not give is at least what it shows, so what is left of it is at most.
+
+type Day = Pick<Eaten, 'logged' | 'kcal' | 'protein_g' | 'carb_g' | 'fat_g' | 'partial'>
+
+const kcal = (value: number) => `${fmt(value)}\u00A0kcal`
+
+// What is left of today: the kcal, then the protein, said apart when it lags behind them
+const leftWords = (day: Day, target: DayTarget) => {
+  const left = target.kcal - day.kcal
+  const kcalLeft = `Il te reste ${day.partial.includes('kcal') ? 'au plus ' : ''}${kcal(left)}`
+  const protein = target.protein_g - day.protein_g
+  if (protein <= 0) {
+    return `${kcalLeft}. Tes protéines sont faites.`
+  }
+  const grams = `${day.partial.includes('protein_g') ? 'au plus ' : ''}${fmt(protein)}\u00A0g`
+  return protein / target.protein_g > left / target.kcal
+    ? `${kcalLeft}. Il te manque surtout des protéines, ${grams}.`
+    : `${kcalLeft}, dont ${grams} de protéines.`
+}
+
+// The page's sentence: what is left of today, or what another day was
+export const foodLead = (day: Day, target: DayTarget, isToday: boolean) => {
+  if (!day.logged) {
+    return isToday
+      ? `Rien de noté aujourd’hui. Ta cible est de ${kcal(target.kcal)}, dont ${fmt(target.protein_g)}\u00A0g de protéines.`
+      : 'Rien de noté ce jour-là. Un jour sans rien de noté n’est pas un jour sans manger.'
+  }
+  const unsure = day.partial.includes('kcal')
+  const left = target.kcal - day.kcal
+  if (!isToday) {
+    return `Ce jour-là, ${unsure ? 'au moins ' : ''}${kcal(day.kcal)} sur ${fmt(target.kcal)}, et ${fmt(day.protein_g)}\u00A0g de protéines sur ${fmt(target.protein_g)}.`
+  }
+  if (left < 0) {
+    return `Tu es ${unsure ? 'au moins ' : ''}${kcal(-left)} au-dessus de ta cible. Demain repart de zéro.`
+  }
+  return leftWords(day, target)
+}
+
+// The ring: its figure and the words under it, how full it is, and whether past the target
+export const ringOf = (day: Day, target: DayTarget, isToday: boolean) => {
+  const left = target.kcal - day.kcal
+  const share = Math.min(1, day.kcal / Math.max(target.kcal, 1))
+  if (!isToday) {
+    return { figure: fmt(day.kcal), words: `kcal sur ${fmt(target.kcal)}`, share, over: left < 0 }
+  }
+  return left < 0
+    ? { figure: `+${fmt(-left)}`, words: 'kcal de trop', share, over: true }
+    : { figure: fmt(left), words: 'kcal restantes', share, over: false }
+}
+
+interface Macro {
+  readonly name: string
+  // Its grams, and what they are held against
+  readonly said: string
+  // How full its bar is, 0 to 1
+  readonly share: number
+}
+
+// kcal in a gram of each
+const CARB_KCAL = 4
+const FAT_KCAL = 9
+
+// The three macros: the protein against its target, the carbs and the fat by their share of what
+// was eaten (the plan gives them none)
+export const macrosOf = (day: Day, target: DayTarget): ReadonlyArray<Macro> => {
+  // ≥ 80: a food of the day does not give it, as the week's table writes it
+  const grams = (nutrient: 'protein_g' | 'carb_g' | 'fat_g') =>
+    `${day.partial.includes(nutrient) ? '≥\u00A0' : ''}${fmt(day[nutrient])}`
+  const ofKcal = (g: number, per: number) => (day.kcal > 0 ? Math.min(1, (g * per) / day.kcal) : 0)
+  const carbs = ofKcal(day.carb_g, CARB_KCAL)
+  const fat = ofKcal(day.fat_g, FAT_KCAL)
+  return [
+    {
+      name: 'Protéines',
+      said: `${grams('protein_g')} sur ${fmt(target.protein_g)}\u00A0g`,
+      share: Math.min(1, day.protein_g / Math.max(target.protein_g, 1)),
+    },
+    { name: 'Glucides', said: `${grams('carb_g')}\u00A0g`, share: carbs },
+    { name: 'Lipides', said: `${grams('fat_g')}\u00A0g`, share: fat },
+  ]
+}

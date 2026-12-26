@@ -47,6 +47,7 @@ const analyses = (
   const asked: Array<Period> = []
   const calls = {
     Settings: () => Effect.succeed({ theme: 'classic' as const, features }),
+    // The shell's « Dis-moi », not read here
     Analyses: ({ days }) =>
       Effect.sync(() => {
         asked.push(days)

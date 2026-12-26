@@ -1,7 +1,16 @@
 import { Array as Arr, Number as Num, Option, Order, String as Str, pipe } from 'effect'
 
+import { painSubject } from '../day/brief.ts'
 import { addDays, daysBetween, mondayOf } from '../days.ts'
-import { fmt, hours, longDay, plural, shortDate, sport as sportName } from '../format.ts'
+import {
+  fmt,
+  hours,
+  longDay,
+  plural,
+  sessionName,
+  shortDate,
+  sport as sportName,
+} from '../format.ts'
 import { PAIN_CAP } from '../morning/decision.ts'
 import { restingOn } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
@@ -38,6 +47,14 @@ const USUAL_SLEEP_H = 0.5
 // app's own rule
 const MIN_FOOD_DAYS = 3
 const PROTEIN_SHORT = 0.1
+
+// How the page reads the week, said from the thresholds themselves
+export const METHOD: ReadonlyArray<string> = [
+  'Une séance prévue compte comme faite quand une activité du même sport est enregistrée le même jour.',
+  `Chaque chiffre est comparé à sa moyenne des ${REFERENCE_WEEKS} semaines d’avant. À ${fmt(USUAL_SHARE * 100)} % près, il est comme d’habitude, et les nuits à ${fmt(USUAL_SLEEP_H * 60)} minutes près.`,
+  `Une charge au-delà de ${fmt(LOAD_RATIO, 1)} fois sa moyenne monte trop vite, sous ${fmt(LOAD_LOW, 1)} fois elle baisse (Gabbett, 2016).`,
+  `Une nuit est courte sous ${SLEEP_MIN_H} h, le minimum conseillé aux adultes (AASM et SRS, 2015).`,
+]
 
 // The weeks of the volume's columns, the week read the last
 export const VOLUME_WEEKS = 12
@@ -76,8 +93,9 @@ export interface WeekInputs {
   readonly decision: string | null
   // Today's programme session for the player (A, B…), when the strength part is on
   readonly player: string | null
-  // The strength sessions a week the programme asks for
-  readonly strength: { readonly target: number } | null
+  // The strength sessions a week the programme asks for, and those of the week done, as the
+  // strength history counts them (the watch's and the logbook's, a session logged twice once)
+  readonly strength: { readonly target: number; readonly done: number } | null
   // The pains pinned over the week, by structure
   readonly pains: ReadonlyArray<{ readonly label: string; readonly worst: number }> | null
   // The goals' actions over the week's days: kept, and kept or missed
@@ -158,6 +176,8 @@ export interface Week {
   readonly previous: string | null
   readonly next: string | null
   readonly says: ReadonlyArray<string>
+  // Nothing measured nor planned yet, this week or before it
+  readonly empty: boolean
   readonly days: ReadonlyArray<WeekDay>
   // The weeks the figures are compared to (0 to REFERENCE_WEEKS)
   readonly reference_weeks: number
@@ -335,7 +355,8 @@ const SIDES: Record<FigureKey, (value: number, reference: number) => Side> = {
   nights: byHours,
 }
 
-// The figure's word: a week still going is not « moins » before its end (its nights are a mean)
+// The figure's word: a week still going is not « moins » before its end, it is at a share of the
+// usual (its nights are a mean)
 const wordOf = (
   key: FigureKey,
   value: number | null,
@@ -355,7 +376,9 @@ const wordOf = (
   if (side === 1) {
     return 'plus que d’habitude'
   }
-  return when === 'current' && key !== 'nights' ? 'en cours' : 'moins que d’habitude'
+  return when === 'current' && key !== 'nights'
+    ? `${fmt((value / reference) * 100)} % de l’habitude`
+    : 'moins que d’habitude'
 }
 
 interface Measured {
@@ -374,8 +397,9 @@ const figuresOf = (measured: Measured, when: Week['when']): Array<Figure> => {
     ascent: [measured.week.ascent, meanOf(measured.reference, (totals) => totals.ascent)],
     nights: [mean(measured.nights), mean(measured.referenceNights)],
   }
-  // Hours to the hundredth: the page writes them to the minute
-  const digits: Record<FigureKey, number> = { hours: 2, distance: 1, load: 0, ascent: 0, nights: 2 }
+  // Hours to the ten-thousandth (0.36 s): written to the minute, they fall on the minute the raw
+  // seconds give, as every other page writes them. The totals are summed exact, rounded here once
+  const digits: Record<FigureKey, number> = { hours: 4, distance: 1, load: 0, ascent: 0, nights: 4 }
   return Arr.map(['hours', 'distance', 'load', 'ascent', 'nights'] as const, (key) => {
     const [value, reference] = values[key]
     const shown = known ? round(value, digits[key]) : null
@@ -473,7 +497,10 @@ const aheadSays = (facts: Facts, ratio: number): Array<string> => {
   const left = daysBetween(facts.inputs.today, facts.sunday)
   if (drop !== undefined) {
     const minutes = drop.minutes === null ? '' : `, ${fmt(drop.minutes)} min`
-    return [said, `Retire ou raccourcis « ${drop.name} » de ${weekday(drop.day)}${minutes}.`]
+    return [
+      said,
+      `Retire ou raccourcis « ${sessionName(drop.name)} » de ${weekday(drop.day)}${minutes}.`,
+    ]
   }
   return left > 0 ? [said, `Garde les ${plural(left, 'jour')} restants faciles.`] : [said]
 }
@@ -582,9 +609,16 @@ const painSays = (facts: Facts) => {
     Arr.filter(facts.inputs.pains ?? [], (one) => one.worst >= PAIN_CAP),
     Order.flip(Order.mapInput(Order.Number, (one: { readonly worst: number }) => one.worst))
   )
-  return pain === undefined
-    ? null
-    : `Tu as noté une douleur à ${fmt(pain.worst)}/10 (${pain.label}).`
+  if (pain === undefined) {
+    return null
+  }
+  // « Ton mollet droit est à 3 sur 10 », as the home page says it; a week gone « a été »
+  const subject = painSubject(pain.label)
+  const said =
+    facts.when === 'past'
+      ? pipe(subject, Str.replace(/ est$/u, ' a été'), Str.replace(/ sont$/u, ' ont été'))
+      : subject
+  return `${said} à ${fmt(pain.worst)} sur 10.`
 }
 
 const goalsSays = (facts: Facts) => {
@@ -629,13 +663,13 @@ const strengthChange = (facts: Facts): Change | null => {
   if (strength === null) {
     return null
   }
-  // shortcut: the watch's strength sessions alone, not the app's logbook; read it if they part
-  const count = Arr.filter(
-    facts.sessions,
-    (session) =>
-      session.sport === STRENGTH &&
-      (session.state === 'done' || session.state === 'extra' || session.state === 'planned')
-  ).length
+  // Done (the watch's and the logbook's), and still planned on the watch
+  const count =
+    strength.done +
+    Arr.filter(
+      facts.sessions,
+      (session) => session.sport === STRENGTH && session.state === 'planned'
+    ).length
   return count >= strength.target
     ? null
     : {
@@ -793,6 +827,7 @@ export const weekOf = (inputs: WeekInputs): Week => {
       inputs.first_day !== null && mondayOf(inputs.first_day) < week ? addDays(week, -7) : null,
     next: addDays(week, 7) <= lastWeek ? addDays(week, 7) : null,
     says: saysOf(facts),
+    empty: isEmpty(facts),
     days,
     reference_weeks: earlier.length,
     figures: figuresOf(measured, when),

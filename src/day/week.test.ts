@@ -12,7 +12,12 @@ describe('the week', () => {
       today: WEDNESDAY,
       activities: [
         activity(1, '07:00', { day: '2026-12-07', minutes: 44.6 }),
-        activity(2, '12:00', { day: WEDNESDAY, sport: 'cycling', name: 'Vélo midi', minutes: 61 }),
+        activity(2, '12:00', {
+          day: WEDNESDAY,
+          sport: 'cycling',
+          name: 'Vélo midi',
+          minutes: 60.8,
+        }),
       ],
       planned: [
         session('Footing', { day: '2026-12-07' }),
@@ -59,7 +64,7 @@ describe('the week', () => {
     })
     expect(week.days[6]?.sessions[0]).toMatchObject({ kind: 'long', km: 20, href: '/semaine' })
     expect(week).toMatchObject({
-      done_min: 106,
+      done_min: 105,
       planned_min: 140,
       load: { last7: 300, before7: 350 },
     })

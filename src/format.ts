@@ -1,5 +1,5 @@
 // How the pages write numbers, durations, paces, days and sports (French, Paris time)
-import { DateTime, Option, String as Str } from 'effect'
+import { DateTime, Option, String as Str, pipe } from 'effect'
 
 // The thousands separator is a narrow no-break space in every ICU we know of, but not in all of
 // them: one character for all, so that the server's HTML and the browser's render agree
@@ -112,6 +112,15 @@ const SPORTS: Record<string, string> = {
   meditation: 'Méditation',
 }
 export const sport = (key: string) => SPORTS[key] ?? Str.replaceAll(key, '_', ' ')
+
+// A session's name without the day its plan put in the middle, which the page says already:
+// « Renfo A - sam 26/12 - Lourd et lent » is « Renfo A · Lourd et lent »
+export const sessionName = (name: string) =>
+  pipe(
+    name,
+    Str.replace(/ - (?:lun|mar|mer|jeu|ven|sam|dim)\.? \d{1,2}\/\d{1,2}(?= - |$)/u, ''),
+    Str.replaceAll(' - ', ' · ')
+  )
 
 // Garmin's HRV status in words, agreeing with « statut »; a dash for none or an unknown one
 const HRV_STATUS: Record<string, string> = {

@@ -36,6 +36,7 @@ const appAt = (
     deviceOf().layer,
     apiOf({
       Settings: () => Effect.succeed({ theme: 'paper' as const, features }),
+      // The shell's « Dis-moi », not read here
       StrengthMoves:
         answer ??
         ((query) =>

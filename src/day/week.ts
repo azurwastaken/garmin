@@ -1,7 +1,7 @@
 import { Array as Arr, Number as Num } from 'effect'
 
 import { addDays, mondayOf } from '../days.ts'
-import { sport } from '../format.ts'
+import { sessionName, sport } from '../format.ts'
 import type { SessionKind } from '../morning/decision.ts'
 import { round } from '../numbers.ts'
 import { stillPlanned } from '../nutrition/day-type.ts'
@@ -41,7 +41,7 @@ export interface WeekInput {
 }
 
 const doneOf = (activity: WeekActivity): WeekSession => ({
-  name: activity.name ?? sport(activity.sport),
+  name: activity.name === null ? sport(activity.sport) : sessionName(activity.name),
   kind: null,
   sport: activity.sport,
   minutes: round(activity.minutes),
@@ -53,7 +53,7 @@ const doneOf = (activity: WeekActivity): WeekSession => ({
 const plannedOf =
   (missed: boolean) =>
   (planned: WeekPlanned): WeekSession => ({
-    name: planned.name,
+    name: sessionName(planned.name),
     kind: planned.kind,
     sport: planned.sport,
     minutes: round(planned.minutes),
@@ -62,15 +62,9 @@ const plannedOf =
     href: AppRoute.Week.href(),
   })
 
-const minutesOf = (sessions: ReadonlyArray<WeekSession>, state: WeekSession['state']) =>
-  Math.round(
-    Num.sumAll(
-      Arr.map(
-        Arr.filter(sessions, (session) => session.state === state),
-        (session) => session.minutes ?? 0
-      )
-    )
-  )
+// Of the exact minutes, rounded once: every page writes the same total
+const totalOf = (sessions: ReadonlyArray<{ readonly minutes: number | null }>) =>
+  Math.round(Num.sumAll(Arr.map(sessions, (session) => session.minutes ?? 0)))
 
 export const weekOf = (input: WeekInput): WeekView => {
   const monday = mondayOf(input.today)
@@ -81,17 +75,16 @@ export const weekOf = (input: WeekInput): WeekView => {
       done,
       Arr.filter(input.planned, (planned) => planned.day === day)
     )
-    return {
+    return { day, done, pending, missed: day < input.today }
+  })
+  return {
+    days: Arr.map(days, ({ day, done, pending, missed }) => ({
       day,
       today: day === input.today,
-      sessions: [...Arr.map(done, doneOf), ...Arr.map(pending, plannedOf(day < input.today))],
-    }
-  })
-  const sessions = Arr.flatMap(days, (day) => day.sessions)
-  return {
-    days,
+      sessions: [...Arr.map(done, doneOf), ...Arr.map(pending, plannedOf(missed))],
+    })),
     load: input.load,
-    done_min: minutesOf(sessions, 'done'),
-    planned_min: minutesOf(sessions, 'planned'),
+    done_min: totalOf(Arr.flatMap(days, (day) => day.done)),
+    planned_min: totalOf(Arr.flatMap(days, (day) => (day.missed ? [] : day.pending))),
   }
 }
