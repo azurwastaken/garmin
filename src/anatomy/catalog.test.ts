@@ -1,4 +1,5 @@
-import { Array as Arr, Record as Rec, Schema } from 'effect'
+import { it } from '@effect/vitest'
+import { Array as Arr, Effect, Record as Rec, Schema } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { anatomyCatalog } from '../../test/fixtures.ts'
@@ -74,7 +75,7 @@ describe('the structures', () => {
 })
 
 describe('the names as read', () => {
-  const read = Schema.decodeUnknownSync(CatalogJson)
+  const read = Schema.decodeUnknownEffect(CatalogJson)
   const achilles = {
     achilles_tendon_l: {
       latin: 'tendo calcaneus',
@@ -88,20 +89,24 @@ describe('the names as read', () => {
   }
 
   // The catalogue's straight apostrophe once reached the pages, each set to fix it
-  test('take the typographic apostrophe, once and for every page', () => {
-    const found = read(achilles)
-    expect(found['achilles_tendon_l']?.french).toBe('tendon d’Achille')
-    expect(found['achilles_tendon_l']?.french_alt).toBe('tendon calcanéen d’Achille')
-    expect(read(Schema.encodeSync(CatalogJson)(found))).toStrictEqual(found)
-  })
+  it.effect('take the typographic apostrophe, once and for every page', () =>
+    Effect.gen(function* () {
+      const found = yield* read(achilles)
+      expect(found['achilles_tendon_l']?.french).toBe('tendon d’Achille')
+      expect(found['achilles_tendon_l']?.french_alt).toBe('tendon calcanéen d’Achille')
+      const again = yield* read(yield* Schema.encodeEffect(CatalogJson)(found))
+      expect(again).toStrictEqual(found)
+    })
+  )
 
-  test('are still found with either apostrophe typed', () => {
-    for (const query of ["d'achille", 'd’achille', 'achille']) {
-      expect(ids(searchStructures(read(achilles), query, everything))).toStrictEqual([
-        'achilles_tendon_l',
-      ])
-    }
-  })
+  it.effect('are still found with either apostrophe typed', () =>
+    Effect.gen(function* () {
+      const found = yield* read(achilles)
+      for (const query of ["d'achille", 'd’achille', 'achille']) {
+        expect(ids(searchStructures(found, query, everything))).toStrictEqual(['achilles_tendon_l'])
+      }
+    })
+  )
 })
 
 describe('a pinned pain', () => {
