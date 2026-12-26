@@ -368,6 +368,9 @@
 .board-ticks button.tick {
   margin-right: -8px;
 }
+.board-tiles > .board-waiting {
+  grid-column: 1 / -1;
+}
 .board-tiles > [role='alert'] {
   grid-column: 1 / -1;
 }
@@ -439,6 +442,9 @@
   .board-coach {
     grid-column: 2;
     align-self: end;
+  }
+  .board-words {
+    font-size: 21px;
   }
   .board-head > .cta {
     grid-row: auto;
