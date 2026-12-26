@@ -161,6 +161,14 @@ describe('StackedColumns', () => {
     }).pipe(over(TestHost.layer()))
   )
 
+  test.effect('lights the column it is told, on a band of its own', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(StackedColumns, { ...props, lit: '2026-10-26' })
+      yield* play.expect(Locator.className('lit')).toHaveCount(1)
+      yield* play.expect(Locator.className('lit-band')).toHaveCount(1)
+    }).pipe(over(TestHost.layer()))
+  )
+
   test.effect('draws at its measured width', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(StackedColumns, props)
