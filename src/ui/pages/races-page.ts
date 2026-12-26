@@ -7,6 +7,7 @@ import type { RacesView } from '../../api/views.ts'
 import { daysBetween } from '../../days.ts'
 import { fmt, hours, unbroken } from '../../format.ts'
 import { SlugSchema } from '../../races/slug.ts'
+import { monthName, shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import { RaceProfile } from '../map/race-profile.ts'
 import {
@@ -39,21 +40,6 @@ const ERRORS: Record<string, string> = {
 
 type Listed = Extract<RacesView[number], { readonly _tag: 'Race' }>
 type Broken = Extract<RacesView[number], { readonly _tag: 'Broken' }>
-
-const MONTHS = [
-  'janv.',
-  'févr.',
-  'mars',
-  'avr.',
-  'mai',
-  'juin',
-  'juil.',
-  'août',
-  'sept.',
-  'oct.',
-  'nov.',
-  'déc.',
-]
 
 const hrefOf = (race: Listed) => AppRoute.Race.href({ params: { slug: race.slug } })
 
@@ -148,7 +134,7 @@ const RaceRow = <M>(h: Html.H<M>, race: Listed, today: string) =>
           .attr('aria-hidden', 'true')
           .children(
             h.b(String(Number(Str.slice(race.date, 8, 10)))),
-            h.small(MONTHS[Number(Str.slice(race.date, 5, 7)) - 1] ?? '')
+            h.small(monthName(shortDay, race.date))
           ),
         h.span
           .class('line-main')

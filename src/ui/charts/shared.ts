@@ -75,6 +75,11 @@ export const formatValue = (format: ValueFormat, value: number): string => {
   }
 }
 
+// A day's month as `write` writes it: « novembre » with format.ts's shortDate, « nov. » with
+// shortDay
+export const monthName = (write: (day: string) => string, day: string) =>
+  Option.getOrElse(Arr.last(Str.split(write(day), ' ')), () => '')
+
 // 3 nov., from a day (YYYY-MM-DD)
 export const shortDay = (day: string) =>
   Option.match(DateTime.make(`${day}T12:00:00Z`), {

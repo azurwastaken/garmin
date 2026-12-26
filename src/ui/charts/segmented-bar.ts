@@ -8,8 +8,8 @@ import { formatValue, keptOnTouch, ValueFormat } from './shared.ts'
 // share printed inside when it fits, the legend naming the parts in order.
 //
 // Props:
-//   parts   the parts, in order: { key, label, value, color, ink } (what parts.ts's zoneParts and
-//           stageParts return; ink is the label's color on that fill)
+//   parts   the parts, in order: { key, label, value, color, ink } (what parts.ts's zoneParts
+//           returns; ink is the label's color on that fill)
 //   format  how a part's value is written (shared.ts ValueFormat)
 //   title   the bar's label
 //

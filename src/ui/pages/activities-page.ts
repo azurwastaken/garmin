@@ -27,6 +27,7 @@ import {
   unbroken,
   withYear,
 } from '../../format.ts'
+import { monthName } from '../charts/shared.ts'
 import { StackedColumns } from '../charts/stacked-columns.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
@@ -95,21 +96,6 @@ const dayWords = (day: string, today: string) => {
 // The same at the head of a line
 export const daySaid = (day: string, today: string) => Str.capitalize(dayWords(day, today))
 
-const MONTHS = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-]
-
 // A group of the list: its week's Monday or its month's first day, as said
 export const groupTitle = (key: string, byMonth: boolean, today: string) => {
   if (byMonth) {
@@ -124,7 +110,7 @@ export const groupTitle = (key: string, byMonth: boolean, today: string) => {
     : `Semaine du ${withYear(shortDate, key, today)}`
 }
 const monthTitle = (month: string, today: string) => {
-  const name = Str.capitalize(MONTHS[Number(Str.slice(month, 5, 7)) - 1] ?? '')
+  const name = Str.capitalize(monthName(shortDate, month))
   return Str.slice(month, 0, 4) === Str.slice(today, 0, 4)
     ? name
     : `${name} ${Str.slice(month, 0, 4)}`
@@ -511,10 +497,10 @@ const Sums = <M>(h: Html.H<M>, activities: ReadonlyArray<Activity>, period: Peri
     h.div
       .class('facts')
       .children(
-        SumFact(h, 'Séances', fmt(sums.count)),
-        SumFact(h, 'Temps', timeSaid(sums.seconds)),
-        SumFact(h, 'Distance', fmt(sums.km), 'km'),
-        SumFact(h, 'Charge', fmt(sums.load))
+        Fact(h, 'Séances', fmt(sums.count)),
+        Fact(h, 'Temps', timeSaid(sums.seconds)),
+        Fact(h, 'Distance', fmt(sums.km), 'km'),
+        Fact(h, 'Charge', fmt(sums.load))
       ),
     sums.sports.length > 1 &&
       h.ul.class('sport-shares').children(
@@ -542,7 +528,8 @@ const Sums = <M>(h: Html.H<M>, activities: ReadonlyArray<Activity>, period: Peri
   )
 }
 
-const SumFact = <M>(h: Html.H<M>, label: string, value: string, unit?: string) =>
+// A figure with its label, its unit small beside it when it is known
+export const Fact = <M>(h: Html.H<M>, label: string, value: string, unit?: string) =>
   h.div(
     h.div.class('label').children(label),
     h.div.class('value').children(value, unit !== undefined && value !== '–' && h.small(unit))

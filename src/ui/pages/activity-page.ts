@@ -30,7 +30,7 @@ import { GetStrength } from '../queries/get-strength.ts'
 import { AppRoute } from '../routes.ts'
 import { listed } from '../strength/words.ts'
 
-import { sportIcon, timeSaid } from './activities-page.ts'
+import { Fact, sportIcon, timeSaid } from './activities-page.ts'
 
 // One session, as the coach reads it: what it was in one or two sentences, its main figure, its
 // route large, its pace, heart and climb on one time axis with one cursor (the map's too), its
@@ -203,12 +203,6 @@ export const zonesSaid = (zones: Zones) => {
         )
       )}.`
 }
-
-const Fact = <M>(h: Html.H<M>, label: string, value: string, unit?: string) =>
-  h.div(
-    h.div.class('label').children(label),
-    h.div.class('value').children(value, unit !== undefined && value !== '–' && h.small(unit))
-  )
 
 const Back = <M>(h: Html.H<M>) =>
   h.a
