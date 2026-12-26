@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer } from 'effect'
+import { Array as Arr, Effect, Layer, Order } from 'effect'
+import { RpcClientError } from 'effect/rpc'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
-import { Refused } from '../../api/rpcs.ts'
 import { FEATURES } from '../../features.ts'
 import type { SettingsJson } from '../../features.ts'
 import { apiOf } from '../testing.ts'
@@ -16,7 +16,10 @@ import { GROUPS, leadOf, SettingsPage } from './settings-page.ts'
 // The settings: what they come to in a sentence, the look chosen by its picture, the parts by
 // their switch, and how each save went
 
-const refused = new Refused({ status: 500, message: 'The server could not answer.' })
+// The link cut: the call fails before any answer
+const cut = new RpcClientError.RpcClientError({
+  reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
+})
 
 // A server holding these settings: a save keeps them, or is refused
 const serverOf = (initial: SettingsJson, options: { readonly refuses?: boolean } = {}) => {
@@ -25,9 +28,10 @@ const serverOf = (initial: SettingsJson, options: { readonly refuses?: boolean }
     Settings: () => Effect.sync(() => settings),
     SaveSettings: (next) =>
       options.refuses === true
-        ? Effect.fail(refused)
+        ? Effect.fail(cut)
         : Effect.sync(() => {
             settings = next
+            return next
           }),
   }).pipe(Layer.provideMerge(TestHost.layer()))
 }
@@ -66,10 +70,7 @@ describe('leadOf', () => {
 test.effect('groups every part once, by the place that shows it', () =>
   Effect.sync(() => {
     const grouped = Arr.flatMap(GROUPS, (group) => group.features)
-    assert.deepStrictEqual(
-      Arr.sort(grouped, (a, b) => (a < b ? -1 : 1)),
-      Arr.sort(FEATURES, (a, b) => (a < b ? -1 : 1))
-    )
+    assert.deepStrictEqual(Arr.sort(grouped, Order.String), Arr.sort(FEATURES, Order.String))
   })
 )
 
@@ -135,9 +136,7 @@ describe('SettingsPage', () => {
       const play = yield* HtmlPlay.make(SettingsPage, {})
       yield* play.expect(alert).toHaveText('Les réglages ne se chargent pas.')
     }).pipe(
-      over(
-        apiOf({ Settings: () => Effect.fail(refused) }).pipe(Layer.provideMerge(TestHost.layer()))
-      )
+      over(apiOf({ Settings: () => Effect.fail(cut) }).pipe(Layer.provideMerge(TestHost.layer())))
     )
   )
 })
