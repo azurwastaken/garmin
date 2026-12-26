@@ -1,10 +1,13 @@
 import { Array as Arr, DateTime, Number as Num, Option, pipe, String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
+import { instantOf } from './caffeine/intake.ts'
 import { addDays } from './days.ts'
+import type { MealRow } from './meals/meal.ts'
 import type { Classified } from './nutrition/day-type.ts'
 import {
   bedtimeBuckets,
+  dayMeals,
   bestOf,
   debtOf,
   dinnerGapBuckets,
@@ -30,6 +33,7 @@ import type {
   Anchor,
   BedtimeBucket,
   Best,
+  DiaryFood,
   DurationBucket,
   MealTime,
   Plateau,
@@ -482,6 +486,49 @@ describe('mealAdviceOf', () => {
 const slept = (day: string, sleep_start: string | null, sleep_end: string | null) =>
   night({ day, sleep_start, sleep_end })
 const meal = (time: string, kind: MealTime['kind'] = 'dinner') => ({ time, kind }) as MealTime
+
+describe('dayMeals', () => {
+  const DAY = '2026-11-23'
+  const logged = (time: string, kind: MealRow['kind']): MealRow => ({
+    time: instantOf(Date.parse(time)),
+    day: DAY,
+    kind,
+    note: null,
+  })
+  // Written at `id`, eaten at `clock` (Paris, UTC+1 that day)
+  const food = (id: string, clock: string, meal: DiaryFood['meal'], day = DAY): DiaryFood => ({
+    day,
+    id,
+    time: `${day} ${clock}:00`,
+    meal,
+  })
+
+  test('counts a meal of the diary once, at its first food, and the log’s same meal wins', () => {
+    const meals = dayMeals(
+      [logged('2026-11-23T19:30:00.000Z', 'dinner')],
+      [
+        food('2026-11-23T11:42:00.000Z', '12:42', 'lunch'),
+        food('2026-11-23T11:40:00.000Z', '12:40', 'lunch'),
+        food('2026-11-23T19:05:00.000Z', '20:05', 'dinner'),
+      ]
+    )
+    expect(Arr.map(meals, (meal) => [meal.time, meal.kind, meal.from, meal.timed])).toStrictEqual([
+      ['2026-11-23T11:40:00.000Z', 'lunch', 'diary', true],
+      ['2026-11-23T19:30:00.000Z', 'dinner', 'log', true],
+    ])
+  })
+
+  test.for([
+    [
+      'written the next day, at its usual clock',
+      food('2026-11-24T08:00:00.000Z', '20:00', 'dinner'),
+    ],
+    ['written that day for another meal', food('2026-11-23T19:00:00.000Z', '20:00', 'breakfast')],
+    ['of Yazio, at the time it was logged', food('5f0c8e1a-uuid', '20:00', 'dinner')],
+  ] as const)('gives no hour of its own to a food %s', ([, noted]) => {
+    expect(Arr.map(dayMeals([], [noted]), (meal) => meal.timed)).toStrictEqual([false])
+  })
+})
 
 describe('dinnerNights', () => {
   // Asleep 00:30, awake 07:30 in Paris (UTC+1)

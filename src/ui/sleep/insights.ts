@@ -26,7 +26,7 @@ const signedHours = (seconds: number) => (seconds < 0 ? `−${hours(-seconds)}` 
 // Tonight's bedtime and the wake time it aims for, the week's debt, and why that hour folded
 const TonightBody = <M>(h: Html.H<M>, plan: Plan, why: string) => {
   if (plan.kind === 'too-few') {
-    return h.p.class('note muted').children(plan.reason)
+    return h.p.class('note muted').children(unbroken(plan.reason))
   }
   const { tonight, debt, window } = plan
   return [
@@ -55,14 +55,15 @@ const TonightBody = <M>(h: Html.H<M>, plan: Plan, why: string) => {
       .class('tonight-why')
       .children(
         h.summary('Pourquoi cette heure'),
-        h.p.class('note').children(tonight.sentence),
+        h.p.class('note').children(unbroken(tonight.sentence)),
         h.p
           .class('note')
           .children(
-            `Ta fenêtre habituelle va de ${clock(window.bed_min)} à ${clock(window.wake_min)}. `,
-            window.sentence
+            unbroken(
+              `Ta fenêtre habituelle va de ${clock(window.bed_min)} à ${clock(window.wake_min)}. ${window.sentence}`
+            )
           ),
-        h.p.class('note muted').children(why)
+        h.p.class('note muted').children(unbroken(why))
       ),
   ]
 }
@@ -76,16 +77,18 @@ export const Insights = <M>(
     readonly floored: boolean
     readonly today: string
     readonly meals: SleepView['meals']
+    // The food diary is on: a meal at another time is noted there
+    readonly diary: boolean
   }
 ) => {
-  const { insights, floored, today, meals } = options
+  const { insights, floored, today, meals, diary } = options
   const why = `Lu sur les ${insights.nights} nuits mesurées depuis le ${shortDate(insights.from)}${floored ? `, ${INSIGHT_MIN_DAYS} jours au moins quelle que soit la période` : ''}. Des associations, pas des causes.`
   return [
     h.section
       .key('tonight')
       .class('card tonight')
       .children(h.h2('Ce soir'), TonightBody(h, insights.plan, why)),
-    MealCard(h, { props: { plan: insights.plan, today, meals } }),
+    MealCard(h, { props: { plan: insights.plan, today, meals, diary } }),
   ]
 }
 
@@ -179,5 +182,5 @@ export const TaggedSection = <M>(h: Html.H<M>, tags: Tags) =>
             ),
       h.p
         .class('note muted')
-        .children('Une note du jour J compte pour la nuit qui suit, finie le matin de J+1.')
+        .children('Une note compte pour la nuit qui la suit, celle qui finit le lendemain matin.')
     )

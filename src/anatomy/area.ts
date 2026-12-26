@@ -116,18 +116,32 @@ const withSide = (french: string, side: Side, gender: Gender) => {
   })
 }
 
+const PRONOUN: Record<Gender, string> = {
+  masculine: 'il',
+  feminine: 'elle',
+  'masculine-plural': 'ils',
+  'feminine-plural': 'elles',
+}
+
 export interface Area {
   // « ta bandelette ilio-tibiale droite »
   readonly said: string
+  // The same without its possessive: « bandelette ilio-tibiale droite »
+  readonly name: string
   readonly plural: boolean
+  // What stands for it in a question: « Où en est-elle ? »
+  readonly pronoun: string
 }
 
 // An area as one speaks of it to its owner, from its French name and its side
 export const areaOf = (french: string, side: Side): Area => {
   const gender = genderOf(french)
+  const name = withSide(french, side, gender)
   return {
-    said: `${possessive(gender, french)} ${withSide(french, side, gender)}`,
+    said: `${possessive(gender, french)} ${name}`,
+    name,
     plural: isPlural(gender),
+    pronoun: PRONOUN[gender],
   }
 }
 
@@ -160,15 +174,20 @@ const nameAndSide = (label: string): readonly [string, Side] =>
 // A label as structureLabel writes it, said plainly: « gastrocnémien médial (mollet), côté droit »
 // is « ton mollet droit »; null for an id without the catalog to name it, told by its underscore
 // (« sacrum » is a name)
-export const plainArea = (label: string): Area | null => {
+export const plainArea = (label: string): Area | null => plainNames(label)?.area ?? null
+
+// A label said plainly, with the anatomical name when the everyday one is not it: « gastrocnémien
+// médial (mollet), côté droit » is the area « ton mollet droit » and « gastrocnémien médial »
+export const plainNames = (
+  label: string
+): { readonly area: Area; readonly anatomical: string | null } | null => {
   if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/u.test(label)) {
     return null
   }
   const [french, side] = nameAndSide(label)
   const between = Option.getOrNull(Str.match(/ \(([^)]+)\)/u)(french))?.[1]
-  const name =
-    between !== undefined && EVERYDAY.has(between)
-      ? between
-      : Str.replace(/ \([^)]+\)/u, '')(french)
-  return areaOf(name, side)
+  const anatomical = Str.replace(/ \([^)]+\)/u, '')(french)
+  return between !== undefined && EVERYDAY.has(between)
+    ? { area: areaOf(between, side), anatomical }
+    : { area: areaOf(anatomical, side), anatomical: null }
 }

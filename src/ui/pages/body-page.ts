@@ -48,6 +48,8 @@ const Panel = UiSchema.TaggedEnum({
     id: Schema.String,
     point: Schema.NullOr(BodyPointJson),
     side: Schema.NullOr(SideJson),
+    // The figure it starts on: an old note's, told again
+    pain: Schema.NullOr(Schema.Finite),
   },
   Area: { structure: Schema.String, side: SideJson },
   Pin: { time: Schema.String },
@@ -62,6 +64,7 @@ const BodyPageMessage = UiSchema.TaggedEnum({
     id: Schema.String,
     point: Schema.NullOr(BodyPointJson),
     side: Schema.NullOr(SideJson),
+    pain: Schema.NullOr(Schema.Finite),
   },
   ClickedPin: { time: Schema.String },
   OpenedArea: { structure: Schema.String, side: SideJson },
@@ -137,6 +140,19 @@ const pointOfArea = (
     Option.getOrNull
   )
 
+// A new note on an area, from its latest point touched, and from `pain` when told again
+const retold = (
+  read: BodyHistoryView,
+  area: { readonly structure: string; readonly side: Side },
+  pain: number | null
+) =>
+  BodyPageMessage.PickedStructure({
+    id: area.structure,
+    point: pointOfArea(read.pins, area),
+    side: area.side,
+    pain,
+  })
+
 const Controls = (h: H, layers: ReadonlyArray<BodyLayer>, side: SideFilter) =>
   h.details.class('body-layers').children(
     h.summary('Couches et côté'),
@@ -195,16 +211,16 @@ const Pains = (
   days: Period,
   opened: { readonly structure: string; readonly side: Side } | null
 ) =>
-  h.section
-    .class('body-pains')
-    .children(
-      h.div.class('body-pains-head').children(h.h2('Tes douleurs'), Periods(h, days)),
-      history.structures.length === 0
-        ? h.p.class('note').children('Aucune douleur notée sur cette période.')
-        : PainRows(h, history, opened, (trend) =>
-            BodyPageMessage.OpenedArea({ structure: trend.structure, side: trend.side })
-          )
-    )
+  h.section.class('body-pains').children(
+    h.div.class('body-pains-head').children(h.h2('Tes douleurs'), Periods(h, days)),
+    history.structures.length === 0
+      ? h.p.class('note').children('Aucune douleur notée sur cette période.')
+      : PainRows(h, history, opened, {
+          open: (trend) =>
+            BodyPageMessage.OpenedArea({ structure: trend.structure, side: trend.side }),
+          retell: (trend) => retold(history, trend, trend.latest_pain),
+        })
+  )
 
 // How the page reads the notes, folded at its end
 const Method = (h: H) =>
@@ -219,30 +235,32 @@ const Method = (h: H) =>
     h.p('Ce que tu notes va au journal, où Claude le retrouve quand tu lui parles d’une douleur.')
   )
 
-// ATTRIBUTION.md's required lines (CC BY-SA)
+// The model's sources, folded: ATTRIBUTION.md's required lines (CC BY-SA) kept word for word, each
+// source named by its link
 const Credits = (h: H) =>
-  h.footer
-    .class('note body-credits')
+  h.details
+    .class('body-credits')
     .children(
+      h.summary('Sources'),
       h.p(
-        h.strong('Z-Anatomy – The libre 3D atlas of anatomy – CC BY-SA 4.0'),
-        ' (',
-        h.a.attr('href', 'https://www.z-anatomy.com').children('https://www.z-anatomy.com'),
-        ', ',
-        h.a
-          .attr('href', 'https://github.com/Z-Anatomy/Models-of-human-anatomy')
-          .children('https://github.com/Z-Anatomy/Models-of-human-anatomy'),
-        ')'
+        'Le corps en 3D vient de deux atlas d’anatomie libres. Il est modifié ici (sélection, tendons séparés, compression) et diffusé sous la même licence, CC BY-SA 4.0.'
       ),
-      h.p(
-        h.strong('BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP'),
-        ' (',
-        h.a
-          .attr('href', 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html')
-          .children('https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html'),
-        ')'
-      ),
-      h.p('Modèle modifié (sélection, tendons séparés, compression) et diffusé sous CC BY-SA 4.0.')
+      h.ul.children(
+        h.li(
+          h.a.attr('href', 'https://www.z-anatomy.com').children('Z-Anatomy'),
+          ', l’atlas, et ',
+          h.a
+            .attr('href', 'https://github.com/Z-Anatomy/Models-of-human-anatomy')
+            .children('ses modèles'),
+          h.small('Z-Anatomy – The libre 3D atlas of anatomy – CC BY-SA 4.0')
+        ),
+        h.li(
+          h.a
+            .attr('href', 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html')
+            .children('BodyParts3D'),
+          h.small('BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP')
+        )
+      )
     )
 
 export const BodyPageNoDeps = BodyPageDef.make({
@@ -260,8 +278,8 @@ export const BodyPageNoDeps = BodyPageDef.make({
       }),
     SelectedSide: ($, { side }) => $.evolve({ side }),
     HoveredStructure: ($, { id }) => $.evolve({ hovered: id }),
-    PickedStructure: ($, { id, point, side }) =>
-      $.evolve({ panel: Panel.Report({ id, point, side }) }),
+    PickedStructure: ($, { id, point, side, pain }) =>
+      $.evolve({ panel: Panel.Report({ id, point, side, pain }) }),
     ClickedPin: ($, { time }) => $.evolve({ panel: Panel.Pin({ time }) }),
     OpenedArea: ($, { structure, side }) => $.evolve({ panel: Panel.Area({ structure, side }) }),
     ClosedPanel: ($) => $.evolve({ panel: Panel.None() }),
@@ -276,13 +294,21 @@ export const BodyPageNoDeps = BodyPageDef.make({
     // The pane's panel: the form of the structure picked, or the area opened
     const PanelView = (catalog: Catalog, read: BodyHistoryView) => {
       if (model.panel._tag === 'Report') {
-        const { id, point, side } = model.panel
+        const { id, point, side, pain } = model.panel
         const structure = structureOf(catalog, id)
         return (
           structure !== undefined &&
           PainForm(h, {
             key: formKey(id, point),
-            props: { id, structure, side: side ?? structure.side, point, days, today: read.to },
+            props: {
+              id,
+              structure,
+              side: side ?? structure.side,
+              point,
+              pain,
+              days,
+              today: read.to,
+            },
             onEmit: {
               Saved: ({ time }) => BodyPageMessage.SavedPain({ time }),
               Closed: () => BodyPageMessage.ClosedPanel(),
@@ -316,11 +342,8 @@ export const BodyPageNoDeps = BodyPageDef.make({
         },
         {
           close: BodyPageMessage.ClosedPanel(),
-          noteAgain: BodyPageMessage.PickedStructure({
-            id: area.structure,
-            point: pointOfArea(read.pins, area),
-            side: area.side,
-          }),
+          noteAgain: retold(read, trend, null),
+          retell: retold(read, trend, trend.latest_pain),
         }
       )
     }
@@ -367,7 +390,7 @@ export const BodyPageNoDeps = BodyPageDef.make({
                 onEmit: {
                   Hovered: ({ id }) => BodyPageMessage.HoveredStructure({ id }),
                   Picked: ({ id, point }) =>
-                    BodyPageMessage.PickedStructure({ id, point, side: null }),
+                    BodyPageMessage.PickedStructure({ id, point, side: null, pain: null }),
                   ClickedPin: ({ time }) => BodyPageMessage.ClickedPin({ time }),
                 },
                 // The scene fails alone (no WebGL): the list and the search still do everything
@@ -386,7 +409,8 @@ export const BodyPageNoDeps = BodyPageDef.make({
           StructureList(h, {
             props: { catalog, layers: model.layers, side: model.side },
             onEmit: {
-              Picked: ({ id }) => BodyPageMessage.PickedStructure({ id, point: null, side: null }),
+              Picked: ({ id }) =>
+                BodyPageMessage.PickedStructure({ id, point: null, side: null, pain: null }),
             },
           }),
           Controls(h, model.layers, model.side)
@@ -436,7 +460,7 @@ export const BodyPageNoDeps = BodyPageDef.make({
                 bodyLead(
                   Arr.map(history.structures, (trend) => ({
                     ...trend,
-                    french: trend.names?.french ?? null,
+                    label: trend.names?.label ?? null,
                   })),
                   days,
                   history.to
@@ -446,8 +470,7 @@ export const BodyPageNoDeps = BodyPageDef.make({
         )
       ),
       Model(),
-      h.div.class('card folds').children(Method(h)),
-      Credits(h)
+      h.div.class('card folds').children(Method(h), Credits(h))
     )
   },
 })

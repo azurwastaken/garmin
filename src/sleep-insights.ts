@@ -1,14 +1,26 @@
-import { Array as Arr, DateTime, Number as Num, Option, Order, pipe } from 'effect'
+import {
+  Array as Arr,
+  DateTime,
+  Number as Num,
+  Option,
+  Order,
+  Record as Rec,
+  String as Str,
+  pipe,
+} from 'effect'
 
 import { MIN_NIGHTS, TAG_BEFORE_DAYS } from './api/periods.ts'
+import { instantOf, isInstant } from './caffeine/intake.ts'
 import type { Instant } from './caffeine/intake.ts'
-import { addDays, earlierDay } from './days.ts'
+import { addDays, earlierDay, parisInstant, parisWall } from './days.ts'
+import { mealAt } from './food/food.ts'
 import { clock, fmt, hours } from './format.ts'
 import type { MealRow } from './meals/meal.ts'
 import { mean, median, present, round, spread } from './numbers.ts'
 import type { Classified } from './nutrition/day-type.ts'
 import type { Supplement } from './nutrition/supplements.ts'
 import type { SleepNight } from './stats.ts'
+import type { FoodRow } from './tables.ts'
 
 // The sleep analysis of the /sleep and /analyses pages and the coach's (sleep_insights), without
 // I/O: recovery by bedtime and by duration, the window they point to, how regular the nights are,
@@ -263,6 +275,65 @@ export interface Tags {
 
 // A meal the analysis reads: when, and which of the day
 export type MealTime = Pick<MealRow, 'time' | 'kind'>
+
+// A food of the diary as a meal reads it: its day, its id (an instant in the app's own diary, a
+// UUID in Yazio's), its Paris time, its meal
+export type DiaryFood = Pick<FoodRow, 'day' | 'id' | 'time' | 'meal'>
+
+// A meal of the meal log or of the food diary; `timed` when its time is when it was eaten
+export interface DayMeal extends MealRow {
+  readonly from: 'log' | 'diary'
+  readonly timed: boolean
+}
+
+// A food's time is when it was eaten when it was written that day, at that clock, in the meal of
+// that clock (food.ts momentOf). One written another day, or for another meal, is at the meal's
+// usual clock; Yazio's time is when it was logged.
+const eatenThen = (food: DiaryFood) => {
+  const clockOf = Str.slice(food.time, 11, 16)
+  return (
+    isInstant(food.id) &&
+    parisWall(Date.parse(food.id)).day === food.day &&
+    mealAt(clockOf) === food.meal
+  )
+}
+
+// The meals of the log and of the diary, by time, a kind once a day: a diary's meal is its first
+// food's time, and the log's meal of the same day and kind wins over it (its hour said on purpose)
+export const dayMeals = (
+  logged: ReadonlyArray<MealRow>,
+  foods: ReadonlyArray<DiaryFood>
+): Array<DayMeal> => {
+  const said = new Set(Arr.map(logged, (meal) => `${meal.day} ${meal.kind}`))
+  const diary = pipe(
+    Arr.filter(foods, (food) => !said.has(`${food.day} ${food.meal}`)),
+    Arr.groupBy((food) => `${food.day} ${food.meal}`),
+    Rec.values,
+    Arr.flatMap((group): Array<DayMeal> => {
+      const first = Arr.min(
+        group,
+        Order.mapInput(Order.String, (food: DiaryFood) => food.time)
+      )
+      return Option.match(parisInstant(first.day, Str.slice(first.time, 11, 16)), {
+        onNone: () => [],
+        onSome: (at) => [
+          {
+            time: instantOf(at),
+            day: first.day,
+            kind: first.meal,
+            note: null,
+            from: 'diary',
+            timed: eatenThen(first),
+          },
+        ],
+      })
+    })
+  )
+  return Arr.sort(
+    [...Arr.map(logged, (meal): DayMeal => ({ ...meal, from: 'log', timed: true })), ...diary],
+    Order.mapInput(Order.String, (meal: DayMeal) => meal.time)
+  )
+}
 
 // A night after a logged dinner
 export interface DinnerNight {

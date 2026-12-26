@@ -218,6 +218,18 @@
 .trend h3 + * {
   margin-top: 12px;
 }
+/* Two trends side by side end alike: their « Tableau » on the same line */
+.period > .grid > .card,
+.period > .grid > .card > .trend,
+.period > .grid .trend > .chart {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.period > .grid .trend > .chart > .table-view {
+  margin-top: auto;
+  padding-top: 12px;
+}
 .folds .trend + .trend {
   margin-top: 32px;
 }
@@ -416,6 +428,32 @@
 .assoc-dots li.best :is(.assoc-ci, .assoc-dot) {
   background: var(--place);
 }
+/* The drawings' key, once above them: a dot, a line, each with its words */
+.assoc-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.assoc-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.assoc-key-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--axis);
+}
+.assoc-key-ci {
+  width: 24px;
+  height: 2px;
+  border-radius: min(1px, var(--round-1));
+  background: var(--axis);
+}
 .assoc-value {
   font: 700 14px/1 var(--figure);
   text-align: end;
@@ -578,6 +616,15 @@ details.assoc-list:not([open]) {
 }
 .meal-list li:last-child {
   border-bottom: 0;
+}
+/* A meal of the food diary is changed in Repas: its link as tall as a delete button */
+.meal-other a,
+.meal-in-diary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
 }
 :is(.meal-last, .meal-list) button.secondary {
   min-height: 44px;

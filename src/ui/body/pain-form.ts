@@ -108,6 +108,8 @@ const PainFormNoDeps = Html.component({
     side: Side,
     // Where the model was clicked; null when the structure was named from the list
     point: Schema.NullOr(BodyPointJson),
+    // The level it starts on: an old note's when it is told again, else none
+    pain: Schema.NullOr(Schema.Finite),
     // The period on the page, whose history a save reads again
     days: Schema.Literals(BODY_PERIODS),
     // The last day a pain can have started (YYYY-MM-DD)
@@ -115,7 +117,7 @@ const PainFormNoDeps = Html.component({
   }),
   model: Schema.Struct({
     side: Side,
-    // None until a step is touched: a level is chosen, never assumed
+    // None until a step is touched, or an old note told again: a level is chosen, never assumed
     pain: Schema.NullOr(Schema.Finite),
     kind: Kind,
     when: Schema.Array(When),
@@ -132,7 +134,7 @@ const PainFormNoDeps = Html.component({
 }).make({
   init: ($) => ({
     side: $.props.side,
-    pain: null,
+    pain: $.props.pain,
     kind: 'sourde',
     when: [],
     since: '',

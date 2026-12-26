@@ -1,9 +1,18 @@
 import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
+import { structureLabel } from '../../anatomy/catalog.ts'
 import { dayWords } from '../../format.ts'
 
-import { bodyLead, levelWord, physioSays, physioShort, trendWords } from './words.ts'
+import {
+  bodyLead,
+  freshFirst,
+  levelWord,
+  noteAge,
+  physioSays,
+  physioShort,
+  trendWords,
+} from './words.ts'
 
 // What the body map says, over made-up pains
 
@@ -20,7 +29,8 @@ const trend = (
 ) => {
   const all = series(...pains)
   const last = all.at(-1) ?? { day: TODAY, pain: 0 }
-  return { french, side, latest_pain: last.pain, last_day: last.day, series: all }
+  const label = french === null ? null : structureLabel(french, side)
+  return { label, side, latest_pain: last.pain, last_day: last.day, series: all }
 }
 
 describe('a pain in words', () => {
@@ -68,7 +78,7 @@ describe('the page’s sentence', () => {
         30,
         TODAY
       )
-    ).toBe('Ton vaste latéral droit (quadriceps) va mieux, 3 sur 10 contre 5 samedi 19 décembre.')
+    ).toBe('Ton quadriceps droit va mieux, 3 sur 10 contre 5 samedi 19 décembre.')
     expect(bodyLead([trend('rotule', 'left', ['2026-12-25', 2], [TODAY, 6])], 30, TODAY)).toBe(
       'Ta rotule gauche fait plus mal, 6 sur 10 contre 2 hier.'
     )
@@ -78,12 +88,41 @@ describe('the page’s sentence', () => {
   })
 
   test('says an area noted once since its note', () => {
-    expect(bodyLead([trend('tendon d’Achille', 'left', ['2026-12-15', 5])], 30, TODAY)).toBe(
-      'Ton tendon d’Achille gauche est à 5 sur 10 depuis ta note de mardi 15 décembre.'
+    expect(bodyLead([trend('tendon d’Achille', 'left', ['2026-12-20', 5])], 30, TODAY)).toBe(
+      'Ton tendon d’Achille gauche est à 5 sur 10 depuis ta note de dimanche 20 décembre.'
     )
     expect(bodyLead([trend('tendon d’Achille', 'left', ['2026-12-25', 5])], 30, TODAY)).toBe(
       'Ton tendon d’Achille gauche est à 5 sur 10 depuis ta note d’hier.'
     )
+  })
+
+  // The home counts the pains of the last 7 days: an older note gives no advice, it is asked about
+  test('asks about an area whose last note is older than the days the home counts', () => {
+    const achilles = trend('tendon d’Achille', 'left', ['2026-12-15', 5])
+    expect(bodyLead([achilles], 30, TODAY)).toBe(
+      'Ton tendon d’Achille gauche était à 5 sur 10 mardi 15 décembre. Où en est-il ?'
+    )
+    expect(bodyLead([trend('ligaments croisés', 'right', ['2026-12-19', 4])], 30, TODAY)).toBe(
+      'Tes ligaments croisés droits étaient à 4 sur 10 samedi 19 décembre. Où en sont-ils ?'
+    )
+    // A lighter area noted within the days comes first
+    expect(bodyLead([achilles, trend('rotule', 'right', ['2026-12-24', 2])], 30, TODAY)).toBe(
+      'Ta rotule droite est à 2 sur 10 depuis ta note d’avant-hier. Une autre zone est notée.'
+    )
+  })
+
+  test('tells an old note by its age, and puts the fresh areas first', () => {
+    expect(noteAge({ last_day: '2026-12-20' }, TODAY)).toBeNull()
+    expect(noteAge({ last_day: '2026-12-15' }, TODAY)).toBe(11)
+    expect(
+      Arr.map(
+        freshFirst(
+          [{ last_day: '2026-12-15' }, { last_day: '2026-12-25' }, { last_day: '2026-12-01' }],
+          TODAY
+        ),
+        (trend) => trend.last_day
+      )
+    ).toStrictEqual(['2026-12-25', '2026-12-15', '2026-12-01'])
   })
 
   test('counts the other areas, lighter or not', () => {

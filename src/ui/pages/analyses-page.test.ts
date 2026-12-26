@@ -117,6 +117,13 @@ describe('AnalysesPage', () => {
       const strongest = Locator.className('assoc-first')
       yield* play.expect(heading('Durée de la nuit', 3).pipe(Locator.inside(strongest))).toExist()
       yield* play.expect(Locator.text('Lien net').pipe(Locator.inside(strongest))).toExist()
+      // The drawings' key, once a page
+      yield* play.expect(Locator.className('assoc-key')).toHaveCount(1)
+      yield* play
+        .expect(Locator.className('assoc-key'))
+        .toHaveText(
+          /^le score moyen de ces nuits\s*là où cette moyenne se tient, 95 fois sur 100$/u
+        )
       yield* play
         .expect(Locator.className('assoc-sentence').pipe(Locator.inside(strongest)))
         .toHaveText(
@@ -194,7 +201,9 @@ describe('AnalysesPage', () => {
       yield* play
         .expect(
           Locator.text(
-            'Avec 50 mg ou moins au coucher, ton score de sommeil est de 78 en moyenne, 7 points de plus qu’avec plus de 50 mg de caféine au coucher.'
+            unbroken(
+              'Avec 50 mg ou moins au coucher, ton score de sommeil est de 78 en moyenne, 7 points de plus qu’avec plus de 50 mg de caféine au coucher.'
+            )
           )
         )
         .toExist()

@@ -1459,7 +1459,7 @@ const logFood = tool(
     name: 'log_food',
     title: 'Log foods eaten',
     description:
-      "Log what the user ate into the app's food diary: each food with its grams eaten and its values per 100 g (as read on the label, else usual tables); the app works out what the helping holds. day (default today) and meal (default by the clock today; required for another day). Refused: a day to come, more than 900 kcal or 102 g of macros in 100 g. When log_meal is listed, call it too: the sleep analysis reads meals, not foods. Returns day and foods (their ids, for delete_food).",
+      "Log what the user ate into the app's food diary: each food with its grams eaten and its values per 100 g (as read on the label, else usual tables); the app works out what the helping holds. day (default today) and meal (default by the clock today; required for another day). Refused: a day to come, more than 900 kcal or 102 g of macros in 100 g. The sleep analysis reads a meal's first food as when it was eaten, but only for today's foods noted in their meal: for a meal eaten at another time, call log_meal too when it is listed. Returns day and foods (their ids, for delete_food).",
     method: 'POST',
     path: '/food',
     tags: ['nutrition'],

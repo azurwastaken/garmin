@@ -43,12 +43,13 @@ import type { Point } from './polyline.ts'
 import type { Bounds } from './races/terrarium.ts'
 import {
   firstDayRead,
+  dayMeals,
   insightsOf,
   sleptOnly,
   startedBy,
   supplementsSince,
 } from './sleep-insights.ts'
-import type { MealTime, Note, Plan, SleepInsights } from './sleep-insights.ts'
+import type { DayMeal, DiaryFood, Note, Plan, SleepInsights } from './sleep-insights.ts'
 import { Strength } from './strength/strength.ts'
 import { plannedBurn } from './today.ts'
 import type { Burn, Reading } from './today.ts'
@@ -401,7 +402,7 @@ export interface SleepView {
   // Over INSIGHT_MIN_DAYS days at least (sleep-insights.ts)
   readonly insights: SleepInsights
   // Today's meals (Paris), by time, each with its Paris clock (HH:MM)
-  readonly meals: ReadonlyArray<MealRow & { readonly clock: string }>
+  readonly meals: ReadonlyArray<DayMeal & { readonly clock: string }>
 }
 
 // SQL the statements below share, interpolated into them as it is written here
@@ -819,6 +820,14 @@ export class Stats extends Context.Service<
         )
       )
 
+      // The meals of the log and of the food diary from `from` on, by time
+      const mealsSince = Effect.fnUntraced(function* (from: string) {
+        return dayMeals(
+          yield* sql<MealRow>`SELECT time, day, kind, note FROM meals WHERE day >= ${from}`,
+          yield* sql<DiaryFood>`SELECT day, id, time, meal FROM food WHERE day >= ${from}`
+        )
+      })
+
       // The analysis of the `days` nights ending `today`, tomorrow's planned day, the notes, the
       // supplements begun and the meals (from the evening before the first night)
       const insightsOn = Effect.fnUntraced(function* (today: string, days: number) {
@@ -844,8 +853,8 @@ export class Stats extends Context.Service<
           ),
           notes,
           started,
-          meals: yield* sql<MealTime>`
-            SELECT time, kind FROM meals WHERE day >= ${addDays(from, -1)} ORDER BY time`,
+          // Only those eaten at their time: a food noted later sits at its meal's usual clock
+          meals: Arr.filter(yield* mealsSince(addDays(from, -1)), (meal) => meal.timed),
           loads: {
             first:
               (yield* sql<{ first: string | null }>`
@@ -1016,8 +1025,7 @@ export class Stats extends Context.Service<
           previous: sleepAverages(previous),
           insights: yield* insightsOn(today, Math.max(span, INSIGHT_MIN_DAYS)),
           meals: Arr.map(
-            yield* sql<MealRow>`
-            SELECT time, day, kind, note FROM meals WHERE day = ${today} ORDER BY time`,
+            Arr.filter(yield* mealsSince(today), (meal) => meal.day === today),
             (meal) => ({ ...meal, clock: parisWall(Date.parse(meal.time)).clock })
           ),
         } satisfies SleepView

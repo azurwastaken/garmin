@@ -144,6 +144,36 @@
   gap: 6px;
   margin-top: 8px;
 }
+/* The anatomical name, small under the everyday one */
+.body-row-anatomy {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* An old note: the row and its foot on one surface, its age and « Redis-moi » under its words */
+.body-row-old {
+  border-radius: var(--round-3);
+  background: var(--surface);
+}
+.body-row-old .body-row {
+  padding-bottom: 8px;
+  background: transparent;
+}
+.body-row-old .body-row.on {
+  border-radius: var(--round-3) var(--round-3) 0 0;
+}
+.body-row-foot {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 0 12px 12px 16px;
+}
+.body-row-foot > .tag {
+  grid-column: 2;
+  justify-self: start;
+}
 /* A level: its figure in its colour */
 .body-level {
   display: flex;
@@ -429,17 +459,17 @@
 }
 
 /* How it is read, and the model's licences, at the end */
-.body-credits {
-  max-width: 640px;
-  margin-top: 32px;
+.body-credits ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.body-credits small {
+  display: block;
+  margin-top: 2px;
   color: var(--muted);
   font-size: 13px;
-}
-.body-credits p {
-  margin: 4px 0;
-}
-.body-credits a {
-  color: inherit;
-  overflow-wrap: anywhere;
 }
 /* --- end /body --- */

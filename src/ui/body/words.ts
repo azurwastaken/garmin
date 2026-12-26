@@ -1,10 +1,11 @@
 import { Array as Arr, Option, String as Str } from 'effect'
 
-import { areaOf } from '../../anatomy/area.ts'
+import { plainArea } from '../../anatomy/area.ts'
+import { addDays, daysBetween } from '../../days.ts'
 import { dayWords, numberWord, ofWords } from '../../format.ts'
 import { painTrend } from '../../journal/history.ts'
 import type { StructureTrend } from '../../journal/history.ts'
-import { PAIN_CAP, PAIN_STOP, painZone } from '../../morning/decision.ts'
+import { PAIN_CAP, PAIN_DAYS, PAIN_STOP, painZone } from '../../morning/decision.ts'
 
 // What the body map says in French, without I/O: a pain's level in a word, its trend, the page's
 // sentence, and what a physio's rule of thumb makes of it. Never a diagnosis.
@@ -63,26 +64,52 @@ const othersSaid = (others: ReadonlyArray<Trend>, worst: number) => {
     : ` ${Str.capitalize(count)} autres zones sont notées${rest}.`
 }
 
-type LeadTrend = Trend & Pick<StructureTrend, 'side'> & { readonly french: string | null }
+// `label` as structureLabel writes it, null for an area the catalog does not name
+type LeadTrend = Trend & { readonly label: string | null }
 
-// The page's sentence: the area that hurts most now, how it goes, and how many others there are
+// The days since an area's last note when it is older than the days the home counts (PAIN_DAYS):
+// its advice then waits for a fresh note. Null for a note within them.
+export const noteAge = (trend: Pick<StructureTrend, 'last_day'>, today: string): number | null =>
+  trend.last_day < addDays(today, 1 - PAIN_DAYS) ? daysBetween(trend.last_day, today) : null
+
+// The areas noted within the days the home counts first, each part in its order (the worst now
+// first)
+export const freshFirst = <T extends Pick<StructureTrend, 'last_day'>>(
+  structures: ReadonlyArray<T>,
+  today: string
+): Array<T> => {
+  const fresh = (trend: T) => noteAge(trend, today) === null
+  return [...Arr.filter(structures, fresh), ...Arr.filter(structures, (trend) => !fresh(trend))]
+}
+
+// The page's sentence: the area that hurts most now, how it goes, and how many others there are;
+// an area whose last note is old is asked about instead
 export const bodyLead = (
   structures: ReadonlyArray<LeadTrend>,
   days: number,
   today: string
 ): string => {
-  const [worst, ...others] = structures
+  const [worst, ...others] = freshFirst(structures, today)
   if (worst === undefined) {
     return `Rien ne t’a fait mal ces ${days} derniers jours.`
   }
   if (worst.latest_pain === 0) {
     return 'Plus rien ne te fait mal à ta dernière note.'
   }
-  const area =
-    worst.french === null
-      ? { said: 'une zone hors du modèle', plural: false }
-      : areaOf(worst.french, worst.side)
-  return `${Str.capitalize(area.said)} ${trendClause(worst, area.plural, today)}.${othersSaid(others, worst.latest_pain)}`
+  // Said as the home says it (plainArea): « ton mollet droit »
+  const area = (worst.label === null ? null : plainArea(worst.label)) ?? {
+    said: 'une zone hors du modèle',
+    plural: false,
+    pronoun: 'elle',
+  }
+  const subject = Str.capitalize(area.said)
+  const rest = othersSaid(others, worst.latest_pain)
+  if (noteAge(worst, today) !== null) {
+    const was = area.plural ? 'étaient' : 'était'
+    const is = area.plural ? 'sont' : 'est'
+    return `${subject} ${was} à ${worst.latest_pain} sur 10 ${dayWords(worst.last_day, today)}. Où en ${is}-${area.pronoun} ?${rest}`
+  }
+  return `${subject} ${trendClause(worst, area.plural, today)}.${rest}`
 }
 
 // A row's trend in a few words: « En baisse, 7 puis 4 », « Une note »

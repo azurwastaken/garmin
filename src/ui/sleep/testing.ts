@@ -24,6 +24,8 @@ export const mealOf = (clock: string, kind: MealKind, day = TODAY): TodayMeal =>
   kind,
   note: null,
   clock,
+  from: 'log',
+  timed: true,
 })
 
 // A night ending on `day`: asleep 23:10 to 06:40 (7 h 30 by the timestamps), measured

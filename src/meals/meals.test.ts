@@ -86,8 +86,24 @@ layer(TestLayer)('Meals', (test) => {
 
         const view = yield* Stats.use((stats) => stats.sleep(30))
         expect(view.meals).toStrictEqual([
-          { time: first.time, day: '1970-01-01', kind: 'snack', note: null, clock: '01:00' },
-          { time: second.time, day: '1970-01-01', kind: 'dinner', note: 'tard', clock: '01:00' },
+          {
+            time: first.time,
+            day: '1970-01-01',
+            kind: 'snack',
+            note: null,
+            from: 'log',
+            timed: true,
+            clock: '01:00',
+          },
+          {
+            time: second.time,
+            day: '1970-01-01',
+            kind: 'dinner',
+            note: 'tard',
+            from: 'log',
+            timed: true,
+            clock: '01:00',
+          },
         ])
       })
   )
