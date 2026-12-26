@@ -8,6 +8,7 @@ import { instantOf } from '../../caffeine/intake.ts'
 import { FollowPointer, WatchWidth } from '../charts/shared.ts'
 
 import { CaffeineCurve, cutoffPath, shapeOf } from './curve.ts'
+import { intakeOf, todayOf } from './testing.ts'
 
 // A day of points every hour, Paris taken as UTC for the test: a coffee at 8 h, bed at 23 h
 const at = (hour: number, minute = 0) => Date.UTC(2026, 2, 10, hour, minute)
@@ -79,23 +80,17 @@ describe('cutoffPath', () => {
 })
 
 describe('CaffeineCurve', () => {
-  const today = (one_more: { at: string; clock: string } | null) => ({
-    intakes: [{ ...coffee, day: '2026-03-10', kind: 'filter' as const, note: null }],
-    one_more,
-    bedtime: { at: instantOf(at(23)), clock: '23:00' },
-  })
+  const coffees = [intakeOf('08:00', 'filter', 150)]
 
   it.effect('draws the last coffee at the last one more, and none once it is gone', () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(CaffeineCurve, {
-        curve,
-        today: today({ at: instantOf(at(12, 40)), clock: '12:40' }),
-      })
+      const s = yield* HtmlScene.make(CaffeineCurve, { curve, today: todayOf(coffees) })
       s.expectMount(WatchWidth())
         .expectMount(FollowPointer())
-        .expect(Locator.text('Dernier café 12:40'))
+        .expect(Locator.text('Dernier café 13:40'))
         .toExist()
-        .props({ curve, today: today(null) })
+        // Past the cut-off of a coffee alone (13:52), no hour at all
+        .props({ curve, today: todayOf(coffees, { cutoff_passed: true }) })
         .expect(Locator.text('Dernier café', { exact: false }))
         .toBeAbsent()
     })
