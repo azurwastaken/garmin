@@ -1,6 +1,7 @@
 import { Array as Arr, Number as Num, Option, Order, String as Str, pipe } from 'effect'
 
 import type { DayView, Moment } from '../../day/day.ts'
+import { DAWN } from '../../day/words.ts'
 import { minuteOf, parisInstant } from '../../days.ts'
 
 // The day as a 24-hour dial, without I/O: noon at the top, midnight at the bottom, so that the mark
@@ -13,8 +14,6 @@ export const RIM = 196
 export const RING = 142
 export const WELL = 118
 const DAY = 24 * 60
-// Where the day starts, as its moments do (day/moments.ts)
-const DAWN = 5 * 60
 
 const round = (value: number) => Num.round(value, 1)
 

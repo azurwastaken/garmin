@@ -4,9 +4,10 @@ import { describe, expect, test } from 'vitest'
 import { InstantSchema, instantOf } from '../caffeine/intake.ts'
 import type { Thing } from '../memory/thing.ts'
 
-import { dayMinute, momentsOf, nowOf } from './moments.ts'
+import { momentsOf, nowOf } from './moments.ts'
 import type { Candidate, MomentsInput } from './moments.ts'
 import { DAY, activity, at } from './testing.ts'
+import { dayMinute } from './words.ts'
 
 const GOAL = InstantSchema.make('2026-12-01T08:00:00.000Z')
 const WALK = InstantSchema.make('2026-12-01T08:00:00.001Z')
