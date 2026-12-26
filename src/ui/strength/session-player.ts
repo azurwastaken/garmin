@@ -503,13 +503,17 @@ const Rest = Def.fragment((h, model: Model) => {
   const nextExercise = next === undefined ? undefined : session.exercises[next.exercise]
   const left = secondsLeft(session, run, model.now)
   return h.div.class('player-pause').children(
-    h.h1.class('player-block').children('Repos'),
-    Ring(h, left, Math.max(step?.rest_s ?? 0, left), 'Repos restant'),
-    h.button
-      .attr('type', 'button')
-      .class('secondary', 'small', 'player-more-rest')
-      .on('click', SessionPlayerMessage.ClickedAddRest())
-      .children('+15 s'),
+    h.div
+      .class('player-breath')
+      .children(
+        h.h1.class('player-block').children('Repos'),
+        Ring(h, left, Math.max(step?.rest_s ?? 0, left), 'Repos restant'),
+        h.button
+          .attr('type', 'button')
+          .class('secondary', 'small', 'player-more-rest')
+          .on('click', SessionPlayerMessage.ClickedAddRest())
+          .children('+15 s')
+      ),
     next !== undefined &&
       h.section.class('player-next').children(
         h.h2.class('player-block').children('À suivre'),
@@ -603,56 +607,64 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
         .children(Icon(h, 'play', 20), `Démarrer ${holdWords(target)}`)
   return h.div.class('player-set').children(
     Demonstration(h, { demo: exercise?.demo ?? step.demo, name: step.name }),
-    h.p.class('player-block').children(setLabel(step)),
-    h.h1.class('player-name', 'as-is').children(step.name),
-    h.p.class('player-target').children(targetLabel(step, exercise, { tempo: said === null })),
-    said !== null && h.p.class('note player-tempo').children(Str.capitalize(said)),
-    exercise !== undefined && SwapWarning(h, exercise),
-    timed && Ring(h, left, target, 'Temps restant'),
-    step.logged &&
-      exercise !== undefined &&
-      h.div.class('player-inputs').children(
-        exercise.advice.step_kg !== null &&
-          Stepper(h, {
-            label: `Charge${exercise.advice.per_hand ? ' par main' : ''} (${EQUIPMENT_LABEL[exercise.advice.equipment]})`,
-            value: entry.kg,
-            step: exercise.advice.step_kg,
-            unit: 'kg',
-            onChange: (kg) => SessionPlayerMessage.UpdatedKg({ kg }),
-            big: true,
-          }),
-        step.reps !== null &&
-          Stepper(h, {
-            label: 'Répétitions faites',
-            value: entry.reps,
-            step: 1,
-            unit: 'reps',
-            onChange: (reps) => SessionPlayerMessage.UpdatedReps({ reps }),
-            big: true,
-          }),
-        h.div
-          .class('player-effort')
-          .attrs({ role: 'group', 'aria-label': 'Ressenti de la série' })
-          .children(
-            Arr.map(EFFORTS, (effort) =>
-              h.button
-                .key(effort)
-                .attrs({ type: 'button', 'aria-pressed': `${entry.effort === effort}` })
-                .on('click', SessionPlayerMessage.ClickedEffort({ effort }))
-                .children(EFFORT_LABEL[effort])
+    h.div.class('player-figures').children(
+      h.p.class('player-block').children(setLabel(step)),
+      h.h1.class('player-name', 'as-is').children(step.name),
+      h.p.class('player-target').children(targetLabel(step, exercise, { tempo: said === null })),
+      said !== null && h.p.class('note player-tempo').children(Str.capitalize(said)),
+      exercise !== undefined && SwapWarning(h, exercise),
+      timed && Ring(h, left, target, 'Temps restant'),
+      step.logged &&
+        exercise !== undefined &&
+        h.div.class('player-inputs').children(
+          exercise.advice.step_kg !== null &&
+            Stepper(h, {
+              label: `Charge${exercise.advice.per_hand ? ' par main' : ''} (${EQUIPMENT_LABEL[exercise.advice.equipment]})`,
+              value: entry.kg,
+              step: exercise.advice.step_kg,
+              unit: 'kg',
+              onChange: (kg) => SessionPlayerMessage.UpdatedKg({ kg }),
+              big: true,
+            }),
+          step.reps !== null &&
+            Stepper(h, {
+              label: 'Répétitions faites',
+              value: entry.reps,
+              step: 1,
+              unit: 'reps',
+              onChange: (reps) => SessionPlayerMessage.UpdatedReps({ reps }),
+              big: true,
+            }),
+          h.div
+            .class('player-effort')
+            .attrs({ role: 'group', 'aria-label': 'Ressenti de la série' })
+            .children(
+              Arr.map(EFFORTS, (effort) =>
+                h.button
+                  .key(effort)
+                  .attrs({ type: 'button', 'aria-pressed': `${entry.effort === effort}` })
+                  .on('click', SessionPlayerMessage.ClickedEffort({ effort }))
+                  .children(EFFORT_LABEL[effort])
+              )
             )
-          )
+        )
+    ),
+    h.div
+      .class('player-help')
+      .children(
+        h.p.class('note', 'player-cue').children(step.cue),
+        step.logged &&
+          exercise !== undefined && [
+            exercise.advice.last !== null &&
+              h.p
+                .class('note', 'muted')
+                .children(`Dernière fois : ${exercise.advice.last.summary}`),
+            exercise.advice.step_kg !== null &&
+              exercise.advice.equipment === 'machine' &&
+              MachineNote(h, { key: exercise.id, props: { exercise } }),
+          ],
+        exercise !== undefined && More(h, exercise, step.logged && exercise.advice.step_kg !== null)
       ),
-    h.p.class('note', 'player-cue').children(step.cue),
-    step.logged &&
-      exercise !== undefined && [
-        exercise.advice.last !== null &&
-          h.p.class('note', 'muted').children(`Dernière fois : ${exercise.advice.last.summary}`),
-        exercise.advice.step_kg !== null &&
-          exercise.advice.equipment === 'machine' &&
-          MachineNote(h, { key: exercise.id, props: { exercise } }),
-      ],
-    exercise !== undefined && More(h, exercise, step.logged && exercise.advice.step_kg !== null),
     // The one action of the screen, at the thumb
     h.div.class('player-actions').children(
       run.index > 0 &&

@@ -783,7 +783,7 @@ button.link.player-finish {
 .player-cue {
   margin-top: 16px;
 }
-.player-set > .note + .note {
+.player-help > .note + .note {
   margin-top: 8px;
 }
 .machine {
@@ -852,28 +852,23 @@ button.link.player-finish {
     font-size: 48px;
   }
 }
-.player-pause {
+.player-breath {
   display: grid;
   justify-items: center;
   text-align: center;
 }
-.player-pause > h1.player-block {
+.player-breath > h1.player-block {
   margin-top: 24px;
   font: 620 16px/1.3 var(--sans);
 }
 .player-more-rest {
   margin-top: 16px;
 }
-.player-pause .player-actions {
-  justify-self: stretch;
-}
 /* What comes after the rest, under the ring */
 .player-next {
-  justify-self: stretch;
   margin-top: 32px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
-  text-align: left;
 }
 .player-next .player-block {
   margin-top: 0;
@@ -883,6 +878,48 @@ button.link.player-finish {
 }
 .player-next .note {
   margin-top: 4px;
+}
+/* Room for two columns: the movement and how it is done beside the set's figures and its action, the
+   clock beside what comes after it. A step without a movement to show keeps to the middle */
+@media (min-width: 1024px) {
+  .shell:has(.player-running) .seance-page {
+    max-width: 1080px;
+  }
+  .player-set:not(:has(> .demo)),
+  .player-pause:not(:has(> .player-next)) {
+    max-width: 640px;
+    margin-inline: auto;
+  }
+  .player-set:has(> .demo),
+  .player-pause:has(> .player-next) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    column-gap: 48px;
+  }
+  .player-set:has(> .demo) > .player-figures {
+    grid-area: 1 / 2 / span 2;
+  }
+  .player-set:has(> .demo) > .player-help {
+    grid-area: 2 / 1 / span 2;
+  }
+  .player-set:has(> .demo) > .player-actions {
+    grid-area: 3 / 2;
+  }
+  .player-set .demo :is(video, .studio-stage) {
+    max-height: max(240px, calc(100dvh - 320px));
+  }
+  .player-pause:has(> .player-next) > .player-actions {
+    grid-area: 2 / 1;
+    align-self: start;
+  }
+  .player-pause > .player-next {
+    grid-area: 1 / 2 / span 3;
+    align-self: start;
+    margin-top: 24px;
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 /* The end: what was done, then where it goes */
 .player-totals {

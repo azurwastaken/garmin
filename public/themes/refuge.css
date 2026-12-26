@@ -178,10 +178,11 @@
     --lake-square: url('/themes/refuge/noon-square.webp');
   }
 }
-/* And at night: the health; the home from the evening on; the way in */
+/* And at night: the health; the home from the evening on; the way in; the rest between two sets */
 @media screen {
   :root:has(
     .shell[data-place='health'],
+    .shell .player-pause,
     .home:is([data-sky='evening'], [data-sky='night']),
     .lost,
     .bare[data-page='login']
@@ -549,7 +550,7 @@
     --sky-height: clamp(230px, 20.2vw, 340px);
     display: block;
   }
-  :root .shell:has(.place-link[aria-current] + .place-pages) {
+  :root .shell:has(.place-link[aria-current] + .place-pages):not(:has(.player-running)) {
     --head: 104px;
   }
   :root:has(.shell) {
@@ -785,6 +786,26 @@
       color-mix(in srgb, black 14%, transparent) 89%,
       transparent
     );
+  }
+}
+/* A session under way: a strip of the lake over its bar, which holds the top once one scrolls */
+@media screen {
+  :root .shell:has(.player-running) {
+    --head: 0px;
+  }
+  :root .shell:has(.player-running)::before {
+    height: 56px;
+    mask: linear-gradient(
+      to right,
+      transparent 20%,
+      color-mix(in srgb, black 40%, transparent) 50%,
+      color-mix(in srgb, black 80%, transparent)
+    );
+  }
+}
+@media screen and (min-width: 600px) {
+  :root .shell:has(.player-running)::before {
+    height: 72px;
   }
 }
 /* The sky is the lake's, not the hour's gradient */
@@ -1394,6 +1415,31 @@
 :root .player-summary .player-done {
   padding: 8px 16px;
 }
+/* The session under way: the clock on a sheet, how the movement is done and what comes after the
+   rest on paper */
+:root .player-breath {
+  margin-top: 16px;
+  padding: 0 16px 16px;
+  border-radius: var(--round-4);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .player-help {
+  margin-top: 16px;
+  padding: 16px;
+}
+:root .player-help > :first-child {
+  margin-top: 0;
+}
+:root main .player-pause > .player-next {
+  margin-top: 12px;
+  padding: 16px;
+  border-top: 0;
+}
+/* The set's figures sit on their sheet, not each in a pool */
+:root .stepper.big input {
+  background: none;
+}
 @media (min-width: 1024px) {
   :root .seance-page:has(.player-overview) {
     max-width: none;
@@ -1406,6 +1452,47 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 32px;
     padding: 8px 20px;
+  }
+  :root .player-set:has(> .demo),
+  :root .player-pause:has(> .player-next) {
+    column-gap: 12px;
+  }
+  :root .player-set:has(> .demo) > .player-figures {
+    margin-top: 16px;
+    padding: 4px 20px 20px;
+    border-radius: var(--round-4);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  :root .player-help {
+    padding: 16px 20px;
+  }
+  :root main .player-pause > .player-next {
+    margin-top: 16px;
+    padding: 16px 20px 20px;
+  }
+  :root .player-set:has(> .demo) > .player-actions,
+  :root .player-pause:has(> .player-next) > .player-actions {
+    margin-top: 12px;
+  }
+  /* The end: what was done on paper, the note and what one does of it beside */
+  :root .seance-page:has(.player-done) {
+    max-width: none;
+  }
+  :root .player-summary:has(> .player-done) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    column-gap: 32px;
+    align-items: start;
+  }
+  :root .player-summary:has(> .player-done) > * {
+    grid-column: 2;
+  }
+  :root .player-summary:has(> .player-done) > :is(.kicker, h1, .lead, .player-totals) {
+    grid-column: 1 / -1;
+  }
+  :root .player-summary > .player-done {
+    grid-area: 5 / 1 / span 6;
   }
   /* The week: its change on paper beside the four figures in a row, as tall as each other */
   :root .week-next {
@@ -1868,6 +1955,8 @@
       .say-form,
       .change,
       .player-plan,
+      .player-help,
+      .player-next,
       .player-summary .player-done,
       .card.meals,
       .food-recents,
