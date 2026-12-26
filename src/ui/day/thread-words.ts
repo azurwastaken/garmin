@@ -22,14 +22,6 @@ export const pastSaid = (done: number, missed: number, clock: string) => {
   return `${Str.toUpperCase(Str.slice(said, 0, 1))}${Str.slice(said, 1)}`
 }
 
-// « 9 h 05 », « 45 g »: a figure and its unit kept on one line in the letter
-export const unbroken = (text: string) =>
-  pipe(
-    text,
-    Str.replaceAll(/(\d) (h|kcal|g|min|km|ms|bpm)(?!\p{L})/gu, '$1\u00A0$2'),
-    Str.replaceAll(/(\d\u00A0h) (\d\d)(?!\d)/gu, '$1\u00A0$2')
-  )
-
 export interface Figure {
   readonly key: 'night' | 'energy' | 'week' | 'race'
   readonly label: string

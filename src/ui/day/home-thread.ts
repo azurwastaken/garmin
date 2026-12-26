@@ -1,25 +1,21 @@
-import { Array as Arr, String as Str } from 'effect'
+import { Array as Arr } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import type { DayView, Moment } from '../../day/day.ts'
 import type { Feature } from '../../features.ts'
-import { longDay } from '../../format.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
-import { Journal, Status } from './hello.ts'
+import { CoachWords, Greeting, Journal, Status } from './hello.ts'
 import { momentVerb } from './moment-look.ts'
 import { dayOf, MomentMark } from './moments-list.ts'
-import { figuresOf, goalsSaid, pastSaid, unbroken } from './thread-words.ts'
+import { figuresOf, goalsSaid, pastSaid } from './thread-words.ts'
 import type { Figure } from './thread-words.ts'
 import { MomentTick } from './tick.ts'
 
 // The home page as a letter: the coach's words at the knot of now, with the one thing to do
 // hanging from them; what is done folded above, what comes down a dotted thread below, what has
 // no hour after it; at the end, or beside it from 1024px, a few quiet figures and the journal.
-
-const capitalized = (text: string) =>
-  `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
 
 // « En retard », « pas faite »: what the hour in the margin does not say
 const STATE_WORD: Partial<Record<Moment['state'], string>> = {
@@ -104,21 +100,6 @@ const NowCard = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => 
   )
 }
 
-// The coach's words as a letter, its figures the way to their pages
-const Letter = <M>(h: Html.H<M>, view: DayView) =>
-  h.p.class('coach-words').children(
-    Arr.map(view.brief.lines, (line, index) =>
-      h.span.key(String(index)).children(
-        index > 0 && ' ',
-        Arr.map(line, (span) =>
-          typeof span === 'string'
-            ? unbroken(span)
-            : h.a.attr('href', span.href).children(unbroken(span.text))
-        )
-      )
-    )
-  )
-
 // Now: the hour, the coach's letter, what to do
 const Now = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) =>
   h.li
@@ -129,7 +110,7 @@ const Now = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) =>
       h.p
         .class('thread-when')
         .children(h.span('Maintenant'), h.span.class('thread-clock').children(view.clock)),
-      view.brief.lines.length > 0 && Letter(h, view),
+      view.brief.lines.length > 0 && CoachWords(h, view),
       NowCard(h, view, now)
     )
 
@@ -185,12 +166,7 @@ export const HomeThread = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArr
   return [
     h.div.class('thread-page').children(
       h.div.class('thread-column').children(
-        h.header
-          .class('hello')
-          .children(
-            h.p.class('kicker').children(capitalized(longDay(view.today))),
-            h.h1(view.brief.hello)
-          ),
+        h.header.class('hello').children(Greeting(h, view)),
         Status(h, view),
         h.ol
           .class('thread')

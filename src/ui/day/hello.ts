@@ -2,22 +2,31 @@ import { Array as Arr, String as Str } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import type { DayView, Span } from '../../day/day.ts'
-import { dayLabel, longDay } from '../../format.ts'
+import { dayLabel, longDay, unbroken } from '../../format.ts'
 import { StatusLine, statusKey } from '../home/status-line.ts'
 import { AppRoute } from '../routes.ts'
 
 // What every arrangement of the home page says first, the day and the coach's words, and last, the
 // journal.
 
-const Words = <M>(h: Html.H<M>, spans: ReadonlyArray<Span>) =>
+// A line of the brief, its figures the way to their pages and kept with their unit
+export const Words = <M>(h: Html.H<M>, spans: ReadonlyArray<Span>) =>
   Arr.map(spans, (span) =>
-    typeof span === 'string' ? span : h.a.attr('href', span.href).children(span.text)
+    typeof span === 'string'
+      ? unbroken(span)
+      : h.a.attr('href', span.href).children(unbroken(span.text))
   )
 
 const capitalized = (text: string) =>
   `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
 
-// The brief as one paragraph, its figures the way to their pages
+// The day and the hello, the page's title
+export const Greeting = <M>(h: Html.H<M>, view: DayView) => [
+  h.p.class('kicker').children(capitalized(longDay(view.today))),
+  h.h1(view.brief.hello),
+]
+
+// The brief as one paragraph
 export const CoachWords = <M>(h: Html.H<M>, view: DayView) =>
   h.p
     .class('coach-words')
@@ -36,12 +45,7 @@ export const Status = <M>(h: Html.H<M>, view: DayView) =>
   })
 
 export const Hello = <M>(h: Html.H<M>, view: DayView) => [
-  h.header
-    .class('hello')
-    .children(
-      h.p.class('kicker').children(capitalized(longDay(view.today))),
-      h.h1(view.brief.hello)
-    ),
+  h.header.class('hello').children(Greeting(h, view)),
   h.div.class('coach').children(CoachWords(h, view), Status(h, view)),
 ]
 

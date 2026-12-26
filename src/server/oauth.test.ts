@@ -328,7 +328,7 @@ layer(
 
       // A request that cannot be trusted is shown as refused, never sent back to its redirect
       const refusals = {
-        client: [{ client_id: 'nope' }, 'Cette application n&#39;est pas enregistrée'],
+        client: [{ client_id: 'nope' }, 'Cette application n’est pas enregistrée'],
         redirect: [{ redirect_uri: 'http://localhost:1/other' }, 'adresse de retour'],
         response_type: [{ response_type: 'token' }, 'Seul le flux « code » est accepté.'],
         pkce: [{ code_challenge_method: 'plain' }, 'défi PKCE (S256)'],

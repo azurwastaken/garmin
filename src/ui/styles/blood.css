@@ -1,84 +1,284 @@
-/* --- /bilans --- */
-/* A value a doctor should hear of today: the page's first words */
-.blood-alert {
-  margin: 0 0 16px;
-  padding: 12px 0 12px 14px;
-  border-left: 3px solid var(--critical);
+/* --- /bilans: what to look at first on the lab's range, the others by family, folded --- */
+.blood-page .page-head {
+  align-items: start;
+}
+/* The tests' days and the bin, on the title's line from 600px */
+.blood-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px;
+}
+.blood-delete {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+.blood-ask-delete {
+  display: grid;
+  gap: 12px;
+  max-width: 320px;
+  padding: 16px;
+  border-radius: var(--round-3);
+  background: var(--surface);
+  box-shadow: var(--lift);
   font-size: 15px;
 }
-.blood-list > li {
+.blood-ask-delete .blood-danger {
+  color: var(--critical);
+}
+
+/* A value a doctor should hear of today: the page's first words */
+.blood-alert {
+  margin-bottom: 24px;
+  padding: 16px 20px;
+  border-radius: var(--round-3);
+  background: var(--surface);
+  box-shadow: inset 4px 0 0 var(--critical);
+  color: var(--ink);
+  font-size: 15px;
+}
+.blood-alert strong {
+  color: var(--critical);
+}
+
+/* The sections of the main column: space apart, no surface */
+.blood-main > section:first-child,
+.blood-main > .blood-alert + section {
+  margin-top: 0;
+}
+.blood-others {
+  margin-top: 48px;
+}
+.blood-others > h2 + * {
+  margin-top: 8px;
+}
+
+/* A value: its name in plain words and the lab's term, its figure, its bar, its words */
+.blood-list {
+  max-width: none;
+}
+.blood-list > li.blood-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 8px;
+  padding: 20px 0;
+}
+.blood-row-head {
+  display: flex;
   align-items: baseline;
-  padding: 16px 0;
+  justify-content: space-between;
+  gap: 16px;
 }
-.blood-list strong {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.1;
-  font-variant-numeric: lining-nums;
+.blood-name {
+  font-size: 17px;
+  font-weight: 620;
 }
-.blood-list :is(p, .blood-scale) {
-  grid-column: 1 / -1;
-  margin: 0;
+.blood-value {
+  flex: none;
+  font: var(--figure-weight) 24px/1.1 var(--figure);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The bar: a track, the lab's range on it, the value's mark; the bounds' figures under it */
+.blood-scale {
+  position: relative;
+  height: 36px;
+  margin-top: 4px;
+}
+.blood-track,
+.blood-range {
+  position: absolute;
+  top: 6px;
+  height: 6px;
+  border-radius: var(--pill);
+}
+.blood-track {
+  inset-inline: 0;
+  background: var(--wash);
+}
+.blood-range {
+  background: var(--good);
+}
+.blood-mark {
+  position: absolute;
+  top: 1px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 3px var(--page);
+}
+.blood-mark.out {
+  background: var(--critical);
+}
+.blood-bound {
+  position: absolute;
+  top: 18px;
+  color: var(--muted);
+  font: 540 13px/1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
+  translate: -50% 0;
 }
 .blood-said {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 12px;
-  font-size: 13.5px;
+  gap: 4px 12px;
   color: var(--ink-2);
+  font-size: 14px;
 }
-/* The value on its range: the range's part of a hairline is thicker */
-.blood-scale {
-  position: relative;
-  height: 9px;
+.blood-change {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 14px;
 }
-.blood-scale::before {
-  content: '';
-  position: absolute;
-  inset: 4px 0 auto;
-  height: 1px;
-  background: var(--grid);
+.blood-change .icon {
+  flex: none;
+  margin-top: 2px;
 }
-.blood-range {
-  position: absolute;
-  top: 3px;
-  height: 3px;
-  background: var(--axis);
+.blood-list .note {
+  max-width: 640px;
+  font-size: 14px;
 }
-.blood-mark {
-  position: absolute;
-  top: 0;
-  width: 9px;
-  height: 9px;
-  margin-left: -4.5px;
-  background: var(--ink);
+.blood-why > summary {
+  min-height: 44px;
+  font-size: 14px;
 }
-.blood-mark.out {
-  background: var(--critical);
+.blood-why > .note + .note {
+  margin-top: 8px;
 }
 /* A source: a 44px tall target, its words where they were */
 .blood-list .note > a,
 .blood-alert > a {
   display: inline-block;
-  box-sizing: border-box;
   min-height: 44px;
-  padding: 12px 0;
   margin: -12px 0;
+  padding: 12px 0;
 }
-.blood-check input {
-  width: 7em;
-  text-align: right;
+
+/* A family: one fold on a hairline, its count beside its name */
+.blood-family {
+  border-bottom: 1px solid var(--line);
+}
+.blood-family > summary {
+  min-height: 56px;
+}
+.blood-family-name {
+  color: var(--ink);
+  font-weight: 620;
+}
+.blood-family-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+}
+details.blood-family > summary:not(.blood-x)::after {
+  margin-left: 8px;
+}
+.blood-family .blood-list > li.blood-row:last-child {
+  border-bottom: 0;
+}
+.blood-family .blood-name {
+  font-size: 16px;
+}
+.blood-family .blood-value {
+  font-size: 20px;
+}
+
+/* The pane: Claude's reading, how it is read */
+.blood-side {
+  gap: 24px;
 }
 .blood-reading h3 {
-  margin: 16px 0 2px;
-  font-size: 14px;
-  font-weight: 500;
+  margin-top: 16px;
+  font-size: 15px;
 }
 .blood-reading p {
   max-width: 62ch;
-  margin: 4px 0;
+  margin-top: 4px;
+}
+.blood-reading ul {
+  margin-top: 8px;
+}
+.blood-reading .ask {
+  margin-top: 16px;
+}
+.blood-method > summary {
+  min-height: 44px;
+}
+.blood-method p {
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+
+/* Adding a test: one step a screen */
+.blood-import {
+  max-width: 640px;
+  margin-top: 48px;
+}
+.blood-page .page-head + .blood-import {
+  margin-top: 0;
+}
+/* Under the values, as wide as their column */
+.blood-page .with-pane ~ .blood-import {
+  max-width: none;
+}
+@media (min-width: 1024px) {
+  .blood-page .with-pane ~ .blood-import {
+    max-width: calc(100% - 408px);
+  }
+}
+.blood-import > * + * {
+  margin-top: 16px;
+}
+.blood-step {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 620;
+}
+.blood-import .file-button {
+  gap: 8px;
+}
+.blood-import .file-button.quiet {
+  background: var(--wash);
+  color: var(--ink);
+}
+.blood-check {
+  max-width: none;
+}
+.blood-check .line-side input {
+  width: 7em;
+  text-align: right;
+}
+.blood-check .icon-button {
+  margin-right: -10px;
+}
+.blood-more-lines {
+  justify-content: space-between;
+}
+/* A line's fields in an even grid: two a row on a phone, three from 600 px, the name across */
+.blood-check .line-edit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.blood-check .line-edit label {
+  display: grid;
+  gap: 4px;
+}
+.blood-check .line-edit input,
+.blood-check .line-edit select {
+  width: 100%;
+}
+@media (min-width: 600px) {
+  .blood-check .line-edit {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 /* --- end /bilans --- */

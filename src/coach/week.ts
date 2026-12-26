@@ -13,10 +13,11 @@ import {
 } from '../format.ts'
 import { PAIN_CAP } from '../morning/decision.ts'
 import { restingOn } from '../morning/status.ts'
-import type { StatusPeriod } from '../morning/status.ts'
+import type { Resting, StatusPeriod } from '../morning/status.ts'
 import { mean, present, round } from '../numbers.ts'
 import { sportFamily, stillPlanned } from '../nutrition/day-type.ts'
 import type { DoneSession, PlannedSession } from '../nutrition/day-type.ts'
+import { SLEEP_MIN_H } from '../nutrition/levers.ts'
 
 // The week as a coach reads it, without I/O: what was planned and what was done day by day, what it
 // means in one to three sentences, the figures against the weeks before, and the one thing to
@@ -33,8 +34,6 @@ const LOAD_LOW = 0.8
 export const REFERENCE_WEEKS = 4
 // A race this close changes the week: the app's own rule (a taper's last days)
 const RACE_WITHIN_DAYS = 10
-// Hours a night: AASM and SRS 2015, adults 7 h at least (the nutrition levers' SLEEP_MIN_H)
-const SLEEP_MIN_H = 7
 // Nights measured before the week's sleep says anything: the app's own rule
 const MIN_NIGHTS = 3
 // Missed sessions that ask for a lighter calendar: the app's own rule
@@ -449,14 +448,13 @@ const isEmpty = (facts: Facts) =>
   plannedCount(facts) === 0 &&
   (facts.inputs.first_day === null || facts.inputs.first_day > facts.sunday)
 
-const restingSays = (
-  facts: Facts,
-  resting: NonNullable<ReturnType<typeof restingOf>>
-): Array<string> => {
-  const word = resting.status.kind === 'ill' ? 'malade' : 'blessé'
+const RESTING: Record<Resting['kind'], string> = { ill: 'malade', injured: 'blessé' }
+
+// Ill or injured today: the week, this one or the next, is read from there
+const restingSays = (facts: Facts, status: Resting): Array<string> => {
   const waiting = countOf(facts, 'planned')
   return [
-    `Tu es ${word} depuis le ${shortDate(resting.status.from)}, ${plural(resting.days, 'jour')} cette semaine.`,
+    `Tu es ${RESTING[status.kind]} depuis le ${shortDate(status.from)}.`,
     ...(waiting > 0
       ? [
           `${plural(waiting, 'séance')} ${waiting > 1 ? 'prévues attendent' : 'prévue attend'} que tu ailles mieux.`,
@@ -547,8 +545,8 @@ const headline = (facts: Facts): Array<string> => {
   if (isEmpty(facts)) {
     return ['Aucune séance ni nuit enregistrée pour cette semaine.']
   }
-  const resting = restingOf(facts)
-  if (resting !== null) {
+  const resting = restingOn(facts.inputs.statuses, facts.inputs.today)
+  if (resting !== null && facts.when !== 'past' && restingOf(facts) !== null) {
     return restingSays(facts, resting)
   }
   if (facts.when === 'future') {
@@ -565,6 +563,16 @@ const headline = (facts: Facts): Array<string> => {
     return ['Semaine de repos, aucune séance faite ni prévue.']
   }
   return plannedCount(facts) === 0 ? [unplannedSays(facts)] : onPlanSays(facts)
+}
+
+// Well again, or a week gone: what the days ill or injured took from it
+const restedSays = (facts: Facts) => {
+  const resting = restingOf(facts)
+  return resting === null ||
+    facts.when === 'future' ||
+    (facts.when === 'current' && restingOn(facts.inputs.statuses, facts.inputs.today) !== null)
+    ? null
+    : `Tu as été ${RESTING[resting.status.kind]} ${plural(resting.days, 'jour')} cette semaine.`
 }
 
 const firstWeekSays = (facts: Facts) =>
@@ -645,6 +653,7 @@ const saysOf = (facts: Facts): Array<string> =>
     [
       ...headline(facts),
       ...present([
+        restedSays(facts),
         firstWeekSays(facts),
         raceSays(facts),
         nightsSays(facts),

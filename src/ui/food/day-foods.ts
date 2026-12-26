@@ -82,7 +82,7 @@ const DayFoodsMessage = UiSchema.TaggedEnum({
 })
 
 // A meal's « Ajouter »: the adding above takes it
-export const DayFoodsEvents = UiSchema.TaggedEnum({ AddedTo: { meal: Meal } })
+const DayFoodsEvents = UiSchema.TaggedEnum({ AddedTo: { meal: Meal } })
 
 const FoodLine = (h: Html.H<typeof DayFoodsMessage.Type>, entry: FoodEntry, pending: boolean) => {
   const amount = amountOf(entry)

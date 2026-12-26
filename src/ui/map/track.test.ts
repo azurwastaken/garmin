@@ -94,8 +94,8 @@ describe('marksOf', () => {
       )
     ).toStrictEqual([
       { km: 12, label: 'Les Chapieux', kind: 'aid' },
-      { km: 31.52, label: 'Col du Bonhomme ⏱ 14:30', kind: 'cutoff' },
-      { km: 44, label: '⏱ 18:00', kind: 'cutoff' },
+      { km: 31.52, label: 'Col du Bonhomme, ferme à 14:30', kind: 'cutoff' },
+      { km: 44, label: 'Ferme à 18:00', kind: 'cutoff' },
     ])
   })
 

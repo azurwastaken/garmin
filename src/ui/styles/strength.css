@@ -285,7 +285,7 @@ p.renfo-warn {
   text-align: right;
 }
 .renfo-figure {
-  font: 700 20px/1.1 var(--figure);
+  font: var(--figure-weight) 20px/1.1 var(--figure);
   font-variant-numeric: tabular-nums;
 }
 .renfo-move-now .renfo-figure small {
@@ -719,7 +719,7 @@ button.link.player-finish {
   width: 88px;
   padding: 8px;
   text-align: center;
-  font: 700 22px/1 var(--figure);
+  font: var(--figure-weight) 22px/1 var(--figure);
   font-variant-numeric: tabular-nums;
 }
 .stepper-unit {
@@ -865,7 +865,7 @@ button.link.player-finish {
   }
 }
 .player-clock {
-  font: 700 72px/1 var(--figure);
+  font: var(--figure-weight) 72px/1 var(--figure);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }

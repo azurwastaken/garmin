@@ -59,7 +59,7 @@ describe('LoginPage', () => {
   test.effect('says when there were too many tries', () =>
     Effect.gen(function* () {
       const play = yield* loginAt({ error: 'busy' })
-      yield* play.expect(refusal).toHaveText("Trop d'essais : réessaie dans une minute.")
+      yield* play.expect(refusal).toHaveText('Trop d’essais : réessaie dans une minute.')
     }).pipe(over(TestHost.layer()))
   )
 })

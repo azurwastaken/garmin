@@ -60,7 +60,7 @@ const right = button('Pivoter de 22,5° à droite')
 const grounds = HtmlLocator.role('group', { name: 'Fond de carte' })
 const ground = (name: string) => button(name).pipe(Locator.inside(grounds))
 const failure = Locator.text(
-  "La carte 3D n'a pas pu s'afficher (WebGL indisponible ?). Le profil et le plan restent là."
+  'La carte 3D n’a pas pu s’afficher (WebGL indisponible ?). Le profil et le plan restent là.'
 )
 
 describe('RaceMap', () => {

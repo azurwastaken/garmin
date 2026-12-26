@@ -43,7 +43,7 @@ export const PAIN_KIND_LABEL: Record<PainKind, string> = {
 }
 
 export const PAIN_WHEN_LABEL: Record<PainWhen, string> = {
-  effort: "à l'effort",
+  effort: 'à l’effort',
   descente: 'en descente',
   cote: 'en côte',
   repos: 'au repos',

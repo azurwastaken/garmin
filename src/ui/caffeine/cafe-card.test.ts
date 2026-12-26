@@ -42,7 +42,7 @@ describe('CafeCard', () => {
         .toExist()
         .expect(HtmlLocator.role('button'))
         .toHaveCount(7)
-        .expect(HtmlLocator.role('list', { name: "Aujourd'hui" }))
+        .expect(HtmlLocator.role('list', { name: 'Aujourd’hui' }))
         .toHaveText('07:12Espresso63 mg')
         .expect(HtmlLocator.role('button', { name: 'Supprimer : Espresso de 07:12' }))
         .toExist()
@@ -57,9 +57,9 @@ describe('CafeCard', () => {
   test.effect('says so on a day with nothing noted, and counts several drinks', () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(CafeCard, { today: todayOf([]) })
-      s.expect(Locator.text("Rien de noté aujourd'hui."))
+      s.expect(Locator.text('Rien de noté aujourd’hui.'))
         .toExist()
-        .expect(HtmlLocator.role('list', { name: "Aujourd'hui" }))
+        .expect(HtmlLocator.role('list', { name: 'Aujourd’hui' }))
         .toBeAbsent()
         .props({ today: todayOf([espresso, filter]) })
         .expect(HtmlLocator.role('listitem'))
@@ -88,7 +88,7 @@ describe('CafeCard', () => {
         .toBeAbsent()
         .expect(mg)
         .toBeAbsent()
-        .expect(HtmlLocator.role('list', { name: "Aujourd'hui" }))
+        .expect(HtmlLocator.role('list', { name: 'Aujourd’hui' }))
         .toBeAbsent()
         .props({ today: todayOf([], { cutoff_passed: true }), compact: true })
         .expect(Locator.className('cafe-line-row'))
@@ -105,10 +105,10 @@ describe('CafeCard', () => {
         compact: true,
       })
       s.expect(Locator.className('bad'))
-        .toHaveText("Plus de 400 mg aujourd'hui")
+        .toHaveText('Plus de 400 mg aujourd’hui')
         .expect(Locator.className('wait'))
         .toHaveText('Nuit courte (5 h 30) et déjà 2 boissons')
-        .expect(starting("d'un coup"))
+        .expect(starting('d’un coup'))
         .toBeAbsent()
     })
   )
@@ -123,9 +123,9 @@ describe('CafeCard', () => {
         }),
       })
       s.expect(Locator.className('bad'))
-        .toHaveText("Plus de 400 mg aujourd'hui")
-        .expect(starting("d'un coup"))
-        .toHaveText("Plus de 200 mg d'un coup (08:00)")
+        .toHaveText('Plus de 400 mg aujourd’hui')
+        .expect(starting('d’un coup'))
+        .toHaveText('Plus de 200 mg d’un coup (08:00)')
         .expect(Locator.className('good'))
         .toBeAbsent()
     })
@@ -137,7 +137,7 @@ describe('CafeCard', () => {
       const s = yield* HtmlScene.make(CafeCard, {
         today: todayOf(two, { short_night: { kind: 'unknown' } }),
       })
-      s.expect(Locator.text("La nuit dernière n'est pas encore synchronisée par la montre."))
+      s.expect(Locator.text('La nuit dernière n’est pas encore synchronisée par la montre.'))
         .toExist()
         .props({
           today: todayOf(two, { short_night: { kind: 'short', sleep_h: 5.5, warning: true } }),
@@ -155,7 +155,7 @@ describe('CafeCard', () => {
           }),
         })
         .expect(starting('La caféine masque la fatigue'))
-        .toHaveText(/Le mieux : plus de café aujourd'hui \(le seuil de 13:52 est passé\), 10 à 20/u)
+        .toHaveText(/Le mieux : plus de café aujourd’hui \(le seuil de 13:52 est passé\), 10 à 20/u)
         // A short night before the second drink starts no loop yet
         .props({
           today: todayOf([espresso], {
@@ -234,7 +234,7 @@ describe('CafeCard', () => {
         .submit(mg)
         .expectNone()
         .expect(alert)
-        .toHaveText("L'heure s'écrit HH:MM.")
+        .toHaveText('L’heure s’écrit HH:MM.')
         .type(time, '08:15')
         .submit(mg)
         .expectExact(logging({ kind: 'custom', mg: 120, time: '08:15' }))

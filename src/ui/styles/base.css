@@ -129,7 +129,7 @@ a {
 :focus-visible {
   outline: 2px solid var(--place);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: min(4px, var(--round-1));
 }
 /* The router gives a page's title the focus after a link: a landing, not a control */
 [tabindex='-1']:focus {
@@ -148,7 +148,7 @@ summary {
 }
 code {
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: min(6px, var(--round-1));
   background: var(--wash);
   font: 13px/1.4 var(--mono);
   overflow-wrap: anywhere;

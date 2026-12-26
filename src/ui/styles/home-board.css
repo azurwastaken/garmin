@@ -186,7 +186,7 @@
   }
 }
 .board-figure {
-  font: 700 32px/1 var(--figure);
+  font: var(--figure-weight) 32px/1 var(--figure);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -281,7 +281,7 @@
 .board-columns i {
   display: block;
   width: 100%;
-  border-radius: 4px 4px 0 0;
+  border-radius: min(4px, var(--round-1)) min(4px, var(--round-1)) 0 0;
   background: color-mix(in srgb, var(--place) 30%, var(--wash));
 }
 .board-columns li.last {
@@ -368,6 +368,9 @@
 .board-ticks button.tick {
   margin-right: -8px;
 }
+.board-tiles > .board-waiting {
+  grid-column: 1 / -1;
+}
 .board-tiles > [role='alert'] {
   grid-column: 1 / -1;
 }
@@ -439,6 +442,9 @@
   .board-coach {
     grid-column: 2;
     align-self: end;
+  }
+  .board-words {
+    font-size: 21px;
   }
   .board-head > .cta {
     grid-row: auto;

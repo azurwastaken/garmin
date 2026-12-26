@@ -74,7 +74,7 @@ export const overlapping = (
 
 // The kinds that keep sessions off a day
 export type RestingKind = 'ill' | 'injured'
-type Resting = StatusPeriod & { readonly kind: RestingKind }
+export type Resting = StatusPeriod & { readonly kind: RestingKind }
 
 const isResting = (status: StatusPeriod): status is Resting =>
   status.kind === 'ill' || status.kind === 'injured'

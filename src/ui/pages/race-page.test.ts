@@ -18,6 +18,9 @@ import { apiOf } from '../testing.ts'
 
 import { RacePage } from './race-page.ts'
 
+// The neighbours of a row read as one text
+// cspell:words Montéekm Descentekm Refugekm Barrièrekm Colkm Arrivéekm
+
 // A race's page on a test host: its states, its plan, the cursor its map and its profile share,
 // and the download of its map area. The map itself never runs: the test reports for it.
 
@@ -186,8 +189,8 @@ const scene = (changes: Partial<MapScene> = {}): MapScene => ({
   bounds: race.bounds,
   cuts: [4],
   marks: [
-    { km: 4.2, label: 'Refuge ⏱ 09:30', kind: 'cutoff' },
-    { km: 8.4, label: '⏱ 09:15', kind: 'cutoff' },
+    { km: 4.2, label: 'Refuge, ferme à 09:30', kind: 'cutoff' },
+    { km: 8.4, label: 'Ferme à 09:15', kind: 'cutoff' },
   ],
   dem: IGN,
   ortho: PHOTOS,
@@ -341,7 +344,7 @@ describe('RacePage', () => {
         yield* play
           .expect(row(/^2 ?Descente/u))
           .toHaveText(
-            '2Descentekm 4,2 → 9,5−450 m -8,7 %5,2 km-effort7:33/km prévue40:001:12:002 gels, 333 ml'
+            '2Descentekm 4,2 → 9,5−450 m −8,7 %5,2 km-effort7:33/km prévue40:001:12:002 gels, 333 ml'
           )
         yield* play
           .expect(Locator.tag('td').pipe(Locator.inside(row(/^2 ?Descente/u))))

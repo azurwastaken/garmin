@@ -1,11 +1,15 @@
-import { Array as Arr, String as Str } from 'effect'
-import type { Html } from 'effect/ui/html'
+import { Array as Arr, Effect, Option, Schema, String as Str } from 'effect'
+import { Command, Component, UiSchema } from 'effect/ui'
+import { Html } from 'effect/ui/html'
 
+import { Json } from '../../api/rpcs.ts'
 import { fmt, numericDay, plural } from '../../format.ts'
 import type { Moment, NutrientTotal, SupplementDay } from '../../nutrition/supplements.ts'
+import { Device } from '../strength/device.ts'
 
-// Today's supplements by moment, each one's rhythm, and every nutrient's daily average against
-// its upper limit
+// Today's supplements by moment, each to tick once taken (kept in this browser, for today only),
+// their rhythm, a nutrient over its limit beside them; and, folded, every nutrient's daily average
+// against its upper limit
 
 const MOMENT_LABEL: Record<Moment, string> = {
   breakfast: 'Petit-déjeuner',
@@ -33,7 +37,7 @@ const NUTRIENT_LABEL: Record<string, string> = {
 const nutrientName = (slug: string) => NUTRIENT_LABEL[slug] ?? Str.replaceAll(slug, '_', ' ')
 
 // A supplement's rhythm when it is not a daily dose already listed by moment; null for those
-const rhythmLine = (item: SupplementDay['items'][number]): string | null => {
+export const rhythmLine = (item: SupplementDay['items'][number]): string | null => {
   const { schedule, every_days: every } = item
   const each = every > 1 ? `tous les ${every} jours` : 'tous les jours'
   const next = (day: string | null) =>
@@ -43,10 +47,10 @@ const rhythmLine = (item: SupplementDay['items'][number]): string | null => {
       return `commence le ${numericDay(schedule.next)}, puis ${each}`
     }
     case 'off': {
-      return `pas aujourd’hui (${each}) · ${next(schedule.next)}`
+      return `pas aujourd’hui, ${each}, ${next(schedule.next)}`
     }
     case 'dose': {
-      return every > 1 ? `à prendre aujourd’hui (${each}) · ${next(schedule.next)}` : null
+      return every > 1 ? `à prendre aujourd’hui, ${each}, ${next(schedule.next)}` : null
     }
   }
 }
@@ -54,6 +58,150 @@ const rhythmLine = (item: SupplementDay['items'][number]): string | null => {
 const SCOPE_LABEL = { supplements: 'compléments seuls', total: 'aliments compris' } as const
 
 const amount = (value: number, unit: string, digits = 0) => `${fmt(value, digits)}\u00A0${unit}`
+
+// What this browser keeps: the intakes ticked, and the day they belong to
+const STORE = 'health/supplements'
+const Kept = Schema.fromJsonString(
+  Schema.Struct({ day: Schema.String, ticked: Schema.Array(Schema.String) })
+)
+const decodeKept = Schema.decodeUnknownOption(Kept)
+const encodeKept = Schema.encodeOption(Kept)
+
+// The intakes ticked today, from what this browser kept: another day's ticks count for nothing
+export const tickedOf = (stored: string | null, today: string): ReadonlyArray<string> =>
+  Option.match(stored === null ? Option.none() : decodeKept(stored), {
+    onNone: () => [],
+    onSome: (kept) => (kept.day === today ? kept.ticked : []),
+  })
+
+const intakeKey = (moment: Moment, name: string) => `${moment} ${name}`
+
+const RestoreTicks = Command.make(
+  'RestoreTicks',
+  {},
+  Effect.fnUntraced(function* () {
+    const device = yield* Device
+    return SupplementsTodayMessage.CompletedRestoreTicks({ stored: yield* device.read(STORE) })
+  })
+)
+
+const KeepTicks = Command.make(
+  'KeepTicks',
+  { args: { day: Schema.String, ticked: Schema.Array(Schema.String) } },
+  Effect.fnUntraced(function* ({ day, ticked }) {
+    const device = yield* Device
+    yield* device.write(STORE, Option.getOrNull(encodeKept({ day, ticked })))
+    return Component.noop
+  })
+)
+
+const SupplementsTodayMessage = UiSchema.TaggedEnum({
+  CompletedRestoreTicks: { stored: Schema.NullOr(Schema.String) },
+  Ticked: { key: Schema.String, on: Schema.Boolean },
+})
+
+// A nutrient over its limit, said beside the supplements that bring it
+const OverLine = <M>(
+  h: Html.H<M>,
+  total: Extract<NutrientTotal, { readonly status: 'over' | 'under' }>
+) =>
+  h.p
+    .key(`over ${total.nutrient}`)
+    .class('tip')
+    .children(
+      h.span(
+        h.b(nutrientName(total.nutrient)),
+        `, ${amount(total.per_day, total.unit, 2)} par jour. C’est au-dessus des ${amount(total.limit.amount, total.limit.unit)} (${total.limit.source}), et le risque est ${total.limit.risk}.`
+      )
+    )
+
+export const SupplementsToday = Html.component({
+  name: 'SupplementsToday',
+  props: Schema.Struct({ day: Json<SupplementDay>() }),
+  model: Schema.Struct({
+    ticked: Schema.Array(Schema.String),
+    // What this browser kept is read: until then nothing is written over it
+    restored: Schema.Boolean,
+  }),
+  message: SupplementsTodayMessage,
+  restore: false,
+}).make({
+  init: ($) => $.set({ ticked: [], restored: false }).run(RestoreTicks.make()),
+  update: ($, message) =>
+    SupplementsTodayMessage.match(message, {
+      CompletedRestoreTicks: ({ stored }) =>
+        $.evolve({ ticked: tickedOf(stored, $.props.day.today), restored: true }),
+      Ticked: ({ key, on }) => {
+        const ticked = on
+          ? Arr.union($.model.ticked, [key])
+          : Arr.filter($.model.ticked, (one) => one !== key)
+        return $.evolve({ ticked }).run(KeepTicks.make({ day: $.props.day.today, ticked }))
+      },
+    }),
+  view: (h, model) => {
+    const { day } = h.props
+    // Keyed by position: two entries may share a name (a product paused, then resumed)
+    const rhythms = Arr.flatMap(day.items, (item, index) => {
+      const line = rhythmLine(item)
+      return line === null ? [] : [{ key: index, name: item.name, line }]
+    })
+    const keys = Arr.flatMap(day.moments, ({ moment, take }) =>
+      Arr.map(take, (intake) => intakeKey(moment, intake.name))
+    )
+    const done = Arr.filter(keys, (key) => model.ticked.includes(key)).length
+    return h.section.class('card supp-today').children(
+      h.div
+        .class('supp-head')
+        .children(
+          h.h2.class('card-title').children('À prendre aujourd’hui'),
+          keys.length > 0 &&
+            h.span
+              .class('muted')
+              .children(done === keys.length ? 'Tout est pris' : `${done} sur ${keys.length}`)
+        ),
+      day.items.length === 0 &&
+        h.p
+          .class('note supp-none')
+          .children('Aucun complément enregistré. Demande à Claude d’en ajouter un.'),
+      day.items.length > 0 &&
+        day.moments.length === 0 &&
+        h.p.class('note').children('Rien à prendre aujourd’hui.'),
+      Arr.map(day.moments, ({ moment, take }) =>
+        h.div
+          .key(moment)
+          .class('supp-moment')
+          .children(
+            h.h3(MOMENT_LABEL[moment]),
+            h.ul.class('lines').children(
+              Arr.map(take, (intake) => {
+                const key = intakeKey(moment, intake.name)
+                return h.li.key(key).children(
+                  h.label.class('supp-take').children(
+                    h.input
+                      .attrs({ type: 'checkbox' })
+                      .checked(model.ticked.includes(key))
+                      .on('change', ({ checked }) =>
+                        SupplementsTodayMessage.Ticked({ key, on: checked })
+                      ),
+                    h.span
+                      .class('line-main')
+                      .children(intake.name, h.small.class('muted').children(intake.brand)),
+                    h.span.class('num').children(plural(intake.units, intake.unit_name))
+                  )
+                )
+              })
+            )
+          )
+      ),
+      Arr.map(rhythms, ({ key, name, line }) =>
+        h.p.key(`rhythm ${key}`).class('note').children(h.b(name), `, ${line}.`)
+      ),
+      Arr.flatMap(day.totals.nutrients, (total) =>
+        total.status === 'over' ? [OverLine(h, total)] : []
+      )
+    )
+  },
+})
 
 // The limit cell: the status as words, never as a colour alone
 const LimitCell = <M>(h: Html.H<M>, total: NutrientTotal) =>
@@ -67,112 +215,56 @@ const LimitCell = <M>(h: Html.H<M>, total: NutrientTotal) =>
         h.span
           .class('muted')
           .children(
-            `${amount(total.limit.amount, total.limit.unit)} · ${SCOPE_LABEL[total.limit.scope]}`
+            `${amount(total.limit.amount, total.limit.unit)}, ${SCOPE_LABEL[total.limit.scope]}`
           ),
       ]
 
-export const SupplementsSection = <M>(h: Html.H<M>, day: SupplementDay) => {
-  // Keyed by position: two entries may share a name (a product paused, then resumed)
-  const rhythms = Arr.flatMap(day.items, (item, index) => {
-    const line = rhythmLine(item)
-    return line === null ? [] : [{ key: index, name: item.name, line }]
-  })
+// Every nutrient of the supplements a day, on average, against its upper limit; folded
+export const NutrientsFold = <M>(h: Html.H<M>, day: SupplementDay) => {
   const { from, nutrients } = day.totals
-  const over = Arr.flatMap(nutrients, (total) => (total.status === 'over' ? [total] : []))
   const cautions = Arr.filter(nutrients, (total) => total.caution !== null)
-  return h.section(
-    h.h2('Compléments'),
-    h.p
-      .class('sub')
-      .children(
-        'Ce qu’il y a à prendre aujourd’hui, et chaque nutriment en moyenne par jour contre sa limite haute'
-      ),
-    day.items.length === 0
-      ? h.div
-          .class('card')
-          .children(
-            h.p
-              .class('note')
-              .children('Aucun complément enregistré : demande à Claude d’en ajouter un.')
-          )
-      : h.div.class('grid cols-2').children(
-          h.div.class('card').children(
-            h.h2('Aujourd’hui'),
-            day.moments.length === 0
-              ? h.p.class('note').children('Rien à prendre aujourd’hui.')
-              : h.dl.class('moments').children(
-                  Arr.map(day.moments, ({ moment, take }) =>
-                    h.div.key(moment).children(
-                      h.dt(MOMENT_LABEL[moment]),
-                      Arr.map(take, (intake) =>
-                        h.dd(
-                          `${intake.name} `,
-                          h.span.class('muted').children(`(${intake.brand})`),
-                          ` · ${plural(intake.units, intake.unit_name)}`
-                        )
-                      )
-                    )
-                  )
-                ),
-            Arr.map(rhythms, ({ key, name, line }) =>
-              h.p.key(`rhythm ${key}`).class('note').children(h.b(name), ` : ${line}`)
-            )
-          ),
-          h.div.class('card').children(
-            h.h2('Par jour, en moyenne'),
-            h.p
-              .class('sub')
-              .children(
-                from > day.today
-                  ? `À partir du ${numericDay(from)}, quand tous auront commencé`
-                  : 'Les compléments en cours'
-              ),
-            h.div
-              .class('table-wrap')
-              .children(
-                h.table(
-                  h.thead(
-                    h.tr(
-                      h.th('Nutriment'),
-                      h.th.class('num').children('Par jour'),
-                      h.th('Limite haute')
-                    )
-                  ),
-                  h.tbody(
-                    Arr.map(nutrients, (total) =>
-                      h.tr
-                        .key(total.nutrient)
-                        .children(
-                          h.td(nutrientName(total.nutrient)),
-                          h.td.class('num').children(amount(total.per_day, total.unit, 2)),
-                          h.td(LimitCell(h, total))
-                        )
-                    )
-                  )
-                )
-              ),
-            // One list of siblings: a nutrient over its limit may carry a caution too
-            Arr.map(over, (total) =>
-              h.p
-                .key(`over ${total.nutrient}`)
-                .class('note')
-                .children(
-                  h.b(nutrientName(total.nutrient)),
-                  ` : ${amount(total.per_day, total.unit, 2)} par jour, au-dessus des ${amount(total.limit.amount, total.limit.unit)} (${total.limit.source}) : le risque est ${total.limit.risk}.`
-                )
+  return (
+    nutrients.length > 0 &&
+    h.details.class('card fold supp-nutrients').children(
+      h.summary('Les nutriments, par jour en moyenne'),
+      h.p
+        .class('sub')
+        .children(
+          from > day.today
+            ? `À partir du ${numericDay(from)}, quand tous les compléments auront commencé.`
+            : 'Les compléments en cours.'
+        ),
+      h.div
+        .class('table-wrap')
+        .children(
+          h.table(
+            h.thead(
+              h.tr(h.th('Nutriment'), h.th.class('num').children('Par jour'), h.th('Limite haute'))
             ),
-            Arr.map(cautions, (total) =>
-              h.p
-                .key(`caution ${total.nutrient}`)
-                .class('note')
-                .children(h.b(nutrientName(total.nutrient)), ` : ${total.caution}`)
-            ),
-            h.p
-              .class('note muted')
-              .children(
-                'Limites hautes de l’EFSA pour un adulte ; « aliments compris » : la limite vaut pour tout ce que tu manges, les compléments n’en sont qu’une part.'
+            h.tbody(
+              Arr.map(nutrients, (total) =>
+                h.tr
+                  .key(total.nutrient)
+                  .children(
+                    h.td(nutrientName(total.nutrient)),
+                    h.td.class('num').children(amount(total.per_day, total.unit, 2)),
+                    h.td(LimitCell(h, total))
+                  )
               )
+            )
           )
+        ),
+      Arr.map(cautions, (total) =>
+        h.p
+          .key(`caution ${total.nutrient}`)
+          .class('note')
+          .children(h.b(nutrientName(total.nutrient)), `. ${total.caution}`)
+      ),
+      h.p
+        .class('note muted')
+        .children(
+          'Limites hautes de l’EFSA pour un adulte. « Aliments compris » veut dire que la limite vaut pour tout ce que tu manges, les compléments n’en sont qu’une part.'
         )
+    )
   )
 }

@@ -3,18 +3,20 @@ import { describe, expect, test } from 'vitest'
 
 import {
   dayLabel,
+  fmt,
   dayLetter,
   hrvStatus,
   longDay,
   numericDay,
   sessionName,
   sport,
+  unbroken,
 } from './format.ts'
 
 describe('a day written in French', () => {
   test.for([
     ['2026-10-28', 'mer. 28 oct.', 'mercredi 28 octobre', '28/10/2026'],
-    ['2027-01-01', 'ven. 1 janv.', 'vendredi 1 janvier', '01/01/2027'],
+    ['2027-01-01', 'ven. 1er janv.', 'vendredi 1er janvier', '01/01/2027'],
     ['2028-02-29', 'mar. 29 févr.', 'mardi 29 février', '29/02/2028'],
   ] as const)('%s', ([day, short, long, numeric]) => {
     expect(dayLabel(day)).toBe(short)
@@ -54,6 +56,36 @@ describe('a session’s name', () => {
   test('is left as it is without one', () => {
     expect(sessionName('Footing 50 min et lignes droites')).toBe('Footing 50 min et lignes droites')
     expect(sessionName('Paris-Versailles')).toBe('Paris-Versailles')
+  })
+})
+
+describe('a figure', () => {
+  test.for([
+    [1250, 0, '1\u202F250'],
+    [-0.14, 1, '−0,1'],
+    [-0.04, 1, '0'],
+    [3.5, 1, '3,5'],
+    [null, 0, '–'],
+  ] as const)('writes %o with %d decimals as « %s »', ([value, digits, written]) => {
+    expect(fmt(value, digits)).toBe(written)
+  })
+})
+
+describe('a figure and its unit', () => {
+  test.for([
+    [
+      'Au lit vers 23:10 pour 9 h 05 de sommeil.',
+      'Au lit vers 23:10 pour 9\u00A0h\u00A005 de sommeil.',
+    ],
+    ['Il te manque 45 g de protéines.', 'Il te manque 45\u00A0g de protéines.'],
+    ['Il te reste 50 min de course.', 'Il te reste 50\u00A0min de course.'],
+    ['7 h 21', '7\u00A0h\u00A021'],
+    ['2 heures', '2 heures'],
+    ['Vers 69,2 kg, à 80 %', 'Vers 69,2\u00A0kg, à 80\u00A0%'],
+    ['3 sur 10, de 58 à 70 ms', '3\u00A0sur\u00A010, de 58\u00A0à\u00A070\u00A0ms'],
+    ['8 séances sur 10', '8 séances sur 10'],
+  ] as const)('keeps « %s » together', ([text, kept]) => {
+    expect(unbroken(text)).toBe(kept)
   })
 })
 

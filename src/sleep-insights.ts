@@ -592,7 +592,7 @@ const windowSentence = ({
   readonly awake_s: number
   readonly best: Best | null
 }) => {
-  const pulled = bed === computed ? '' : `, d'où ${clock(bed)} plutôt que ${clock(computed)}`
+  const pulled = bed === computed ? '' : `, d’où ${clock(bed)} plutôt que ${clock(computed)}`
   const bestText =
     best === null
       ? ''
@@ -600,8 +600,8 @@ const windowSentence = ({
   return (
     `Levé à ${clock(wake)}, la médiane de tes réveils en semaine (${anchor.mornings} matins). ` +
     `Au-delà de ${hours(plateau.sleep_s)} de sommeil, le score ne monte presque plus (tranche ${plateau.label} : ${fmt(plateau.score, 1)} sur ${plateau.nights} nuits, ${fmt(plateau.best_score, 1)} au mieux). ` +
-    `Avec ${minutesText(awake_s / 60)} d'éveil par nuit en médiane, endormi à ${clock(bed)}.${bestText} ` +
-    `Garmin ne mesure pas le temps pour s'endormir : éteins un peu avant.`
+    `Avec ${minutesText(awake_s / 60)} d’éveil par nuit en médiane, endormi à ${clock(bed)}.${bestText} ` +
+    `Garmin ne mesure pas le temps pour s’endormir : éteins un peu avant.`
   )
 }
 
@@ -682,7 +682,7 @@ export const tonightOf = ({
     sentence:
       earlier_min === 0
         ? `Ce soir, endormi à ${clock(bed)} pour un lever à ${clock(window.wake_min)} : dette sous ${hours(DEBT_LIMIT_S)}, ${last_s === null ? 'nuit dernière pas encore synchronisée' : 'nuit dernière pas courte'}, pas de grosse séance demain.`
-        : `Ce soir, endormi à ${clock(bed)}, ${EARLIER_MIN} min plus tôt, pour un lever à ${clock(window.wake_min)} : ${Arr.join(reasons, ' ; ')}. Pas plus tôt : bien avant son heure, on s'endort rarement plus vite.`,
+        : `Ce soir, endormi à ${clock(bed)}, ${EARLIER_MIN} min plus tôt, pour un lever à ${clock(window.wake_min)} : ${Arr.join(reasons, ' ; ')}. Pas plus tôt : bien avant son heure, on s’endort rarement plus vite.`,
   }
 }
 
@@ -700,8 +700,8 @@ export const mealAdviceOf = ({
     breakfast_from,
     light_from: wake_min,
     light_to,
-    dinner_sentence: `Dîner fini avant ${clock(dinner_by)}, 2 h avant l'endormissement visé (${clock(bed_min)}) : un repère courant pour la digestion et le reflux, aux preuves modestes. Petit-déj à partir de ${clock(breakfast_from)} pour 12 h sans manger, une habitude répandue plutôt qu'un seuil démontré.`,
-    light_sentence: `Demain, 10 à 20 min dehors à la lumière du jour entre ${clock(wake_min)} et ${clock(light_to)}, dans l'heure après le lever : la lumière du matin avance l'horloge interne, ce qui aide surtout quand on s'endort tard.`,
+    dinner_sentence: `Dîner fini avant ${clock(dinner_by)}, 2 h avant l’endormissement visé (${clock(bed_min)}) : un repère courant pour la digestion et le reflux, aux preuves modestes. Petit-déj à partir de ${clock(breakfast_from)} pour 12 h sans manger, une habitude répandue plutôt qu’un seuil démontré.`,
+    light_sentence: `Demain, 10 à 20 min dehors à la lumière du jour entre ${clock(wake_min)} et ${clock(light_to)}, dans l’heure après le lever : la lumière du matin avance l’horloge interne, ce qui aide surtout quand on s’endort tard.`,
   }
 }
 
@@ -709,11 +709,11 @@ export const mealAdviceOf = ({
 const tooFewReason = (plateau: Plateau | null, anchor: Anchor, awake_s: number | null) =>
   `Pas assez de nuits : ${Arr.join(
     present([
-      plateau === null ? `aucune tranche de durée n'a ${MIN_NIGHTS} nuits avec un score` : null,
+      plateau === null ? `aucune tranche de durée n’a ${MIN_NIGHTS} nuits avec un score` : null,
       anchor.kind === 'few'
-        ? `${anchor.mornings} réveil${anchor.mornings > 1 ? 's' : ''} en semaine sur les ${MIN_NIGHTS} qu'il faut`
+        ? `${anchor.mornings} réveil${anchor.mornings > 1 ? 's' : ''} en semaine sur les ${MIN_NIGHTS} qu’il faut`
         : null,
-      awake_s === null ? "pas de temps d'éveil mesuré" : null,
+      awake_s === null ? 'pas de temps d’éveil mesuré' : null,
     ]),
     ', '
   )}.`

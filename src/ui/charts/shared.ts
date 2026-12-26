@@ -1,4 +1,14 @@
-import { DateTime, Effect, Number as Num, Option, Queue, Schema, Stream } from 'effect'
+import {
+  Array as Arr,
+  DateTime,
+  Effect,
+  Number as Num,
+  Option,
+  Queue,
+  Schema,
+  Stream,
+  String as Str,
+} from 'effect'
 import { Mount } from 'effect/ui'
 import type { View } from 'effect/ui'
 import type { Html } from 'effect/ui/html'
@@ -90,6 +100,31 @@ export const niceMax = (value: number) => {
 
 // Every n-th label, so that at most `max` of them show
 export const labelEvery = (count: number, max: number) => Math.max(1, Math.ceil(count / max))
+
+// The round minutes that mark a session's length, at most six of them: 0, 20, 40, 60, 80
+export const minuteMarks = (first: number, last: number): ReadonlyArray<number> => {
+  const step = Option.getOrElse(
+    Arr.findFirst([1, 2, 5, 10, 15, 20, 30, 60, 120, 180], (minutes) => last / minutes < 6),
+    () => 360
+  )
+  return Arr.filter(
+    Arr.makeBy(Math.floor(last / step) + 1, (index) => index * step),
+    (minute) => minute >= first
+  )
+}
+
+// A mark of that axis: « 20 min », « 1 h », « 1 h 20 »
+export const minuteMark = (minute: number) => {
+  if (minute === 0) {
+    return '0'
+  }
+  const rest = minute % 60
+  const hour = `${Math.floor(minute / 60)}\u00A0h`
+  if (minute < 60) {
+    return `${minute}\u00A0min`
+  }
+  return rest === 0 ? hour : `${hour}\u00A0${Str.padStart(String(rest), 2, '0')}`
+}
 
 export const known = (value: number | null | undefined): value is number =>
   value !== undefined && value !== null

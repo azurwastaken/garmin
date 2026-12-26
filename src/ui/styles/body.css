@@ -165,7 +165,7 @@
   white-space: nowrap;
 }
 .body-level b {
-  font: 700 32px/1 var(--figure);
+  font: var(--figure-weight) 32px/1 var(--figure);
   font-variant-numeric: tabular-nums;
 }
 .body-level small {
@@ -293,7 +293,7 @@
   border-radius: var(--round-2);
   background: var(--wash);
   color: var(--ink);
-  font: 700 20px/1 var(--figure);
+  font: var(--figure-weight) 20px/1 var(--figure);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -442,14 +442,15 @@
 }
 
 /* How it is read, and the model's licences, at the end */
+/* The fold across the page, its text at a reading width */
 .body-method {
-  max-width: 640px;
-  margin-top: 64px;
+  margin-top: 48px;
 }
 .body-method > summary {
   min-height: 44px;
 }
 .body-method p {
+  max-width: 40em;
   margin-top: 12px;
   color: var(--ink-2);
   font-size: 15px;

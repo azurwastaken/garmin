@@ -261,7 +261,7 @@ describe('ActivityPage', () => {
       yield* play.expect(heading('Séance introuvable')).toExist()
       yield* play
         .expect(Locator.className('note'))
-        .toHaveText("Elle n'est pas (encore) en base. Retour aux séances")
+        .toHaveText('Elle n’est pas (encore) en base. Retour aux séances')
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Retour aux séances' }))
         .toHaveAttribute('href', '/activities')

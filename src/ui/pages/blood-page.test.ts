@@ -153,7 +153,10 @@ const page = (day?: string) =>
 const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
 const text = (said: string) => Locator.text(said, { exact: false })
 const PDF = new File([new Uint8Array([37, 80, 68, 70])], 'bilan.pdf', { type: 'application/pdf' })
-const files = HtmlLocator.label('Choisir le PDF ou les photos')
+// The first step's file button, and the second's, for another page of the same test
+const files = HtmlLocator.label('Photo ou PDF')
+const more = HtmlLocator.label('Lire une autre page')
+const start = button('Commencer')
 
 const answer = (report: Partial<ReportAnswer>): ReportAnswer => ({
   day: null,
@@ -167,11 +170,54 @@ describe('BloodPage', () => {
     const { layer } = serverOf([])
     return Effect.gen(function* () {
       const play = yield* page()
-      assert.strictEqual(play.root.head().title, 'Prises de sang')
+      assert.strictEqual(play.root.head().title, 'Bilans')
       yield* play.expect(text('Aucun bilan pour l’instant.')).toExist()
       yield* play.expect(HtmlLocator.role('heading', { name: 'Ajouter un bilan' })).toExist()
       yield* play.expect(HtmlLocator.role('heading', { name: 'La lecture de Claude' })).toBeAbsent()
       yield* play.expect(text('avec ton nom s’il est écrit dessus')).toExist()
+      // Open from the start, with no way out: it is the page's way in
+      yield* play.expect(start).toBeAbsent()
+      yield* play.expect(button('Annuler')).toBeAbsent()
+      yield* play.expect(files).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('adds a test once asked, and closes again before any line', () => {
+    const { layer } = serverOf([MAY])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.expect(files).toBeAbsent()
+      yield* play.click(start)
+      yield* play.expect(text('Étape 1 sur 2')).toExist()
+      yield* play.click(button('Annuler'))
+      yield* play.expect(files).toBeAbsent()
+      yield* play.expect(start).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('types a test by hand, a line at a time, checked before it is saved', () => {
+    const { layer, saved } = serverOf([MAY])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.click(start)
+      yield* play.click(button('Saisir à la main'))
+      yield* play.expect(text('Étape 2 sur 2')).toExist()
+      yield* play.type(HtmlLocator.label('Prélevé le'), '2026-12-18')
+      yield* play.type(HtmlLocator.label('Nom'), 'Ferritine')
+      yield* play.click(button('Enregistrer'))
+      yield* play.expect(HtmlLocator.role('alert')).toHaveText('Ferritine : écris la valeur.')
+      assert.deepStrictEqual(saved, [])
+      yield* play.type(HtmlLocator.label('Ferritine'), '22')
+      yield* play.type(HtmlLocator.label('Unité'), 'µg/L')
+      yield* play.click(button('Ajouter une ligne'))
+      yield* play.expect(HtmlLocator.label('Nouvelle analyse')).toExist()
+      yield* play.click(button('Retirer : Nouvelle analyse'))
+      yield* play.click(button('Enregistrer'))
+      assert.strictEqual(saved.length, 1)
+      yield* play
+        .expect(HtmlLocator.role('status'))
+        .toHaveText('Bilan du 18 décembre enregistré. Le voir')
+      assert.strictEqual(saved[0]?.markers.length, 1)
     }).pipe(over(layer))
   })
 
@@ -179,17 +225,19 @@ describe('BloodPage', () => {
     const { layer } = serverOf([MAY], { view: { assistant: false } })
     return Effect.gen(function* () {
       const play = yield* page()
-      yield* play.expect(files).toBeAbsent()
       yield* play.expect(button('Demander une lecture')).toBeAbsent()
+      yield* play.click(start)
+      yield* play.expect(files).toBeAbsent()
+      yield* play.expect(button('Saisir à la main')).toExist()
       yield* play
-        .expect(text('envoie le PDF à Claude dans son app'))
-        .toHaveText(/^Pour lire ici, Health a besoin de ton abonnement Claude\./u)
+        .expect(text('envoyer le PDF à Claude dans son app'))
+        .toHaveText(/^Pour lire une photo ici, Health a besoin de ton abonnement Claude\./u)
       yield* play.expect(text('demande à Claude dans son app de lire ce bilan')).toExist()
     }).pipe(over(layer))
   })
 
   test.effect(
-    'alerts first, then what to look at, what is within the bounds and what has none',
+    'alerts first, the count in the lead, then what to look at, the rest by family',
     () => {
       const { layer } = serverOf([DECEMBER, MAY])
       return Effect.gen(function* () {
@@ -197,45 +245,39 @@ describe('BloodPage', () => {
         yield* play
           .expect(HtmlLocator.role('alert'))
           .toHaveText(
-            /^Potassium 6,8\smmol\/L le 18 décembre\. À ce niveau, un labo britannique téléphone au médecin\. Si le tien ne t’en a pas parlé, appelle-le, le 15 si tu te sens mal\. source →$/u
+            /^Potassium 6,8\smmol\/L le 18 décembre\. À ce niveau, un labo britannique téléphone au médecin\. Si le tien ne t’en a pas parlé, appelle-le, le 15 si tu te sens mal\. source$/u
           )
+        yield* play
+          .expect(Locator.className('lead'))
+          .toHaveText(/^Une valeur est au niveau où un labo appelle le médecin\./u)
         yield* play
           .expect(HtmlLocator.role('link', { name: '18 décembre' }))
           .toHaveAttribute('aria-current', 'page')
-        // Many blood tests go on more lines on a phone, each date whole
-        yield* play
-          .expect(
-            Locator.and(
-              HtmlLocator.role('navigation', { name: 'Bilans' }),
-              Locator.className('wrap')
-            )
-          )
-          .toExist()
+        yield* play.expect(HtmlLocator.role('navigation', { name: 'Bilans' })).toExist()
+        // Each value by its plain name first, the lab’s word under it
         const look = HtmlLocator.role('list', { name: 'À regarder' })
         yield* play
           .expect(look)
           .toHaveText(
-            /^Potassium6,8\smmol\/LTrop haut.*Ferritine24\sµg\/LTrop bas.*Créatine kinase412\sUI\/LTrop haut.*ALAT30\sUI\/L/u
+            /^Sel du cœur et des musclesPotassium6,8\smmol\/L.*Au-dessus de la norme.*Réserves de ferFerritine24\sµg\/L.*Sous la norme.*Enzyme des musclesCréatine kinase412\sUI\/L.*Au-dessus de la norme.*ALAT30\sUI\/L/u
           )
+        yield* play.expect(text('norme 30 à 400')).toExist()
         yield* play
-          .expect(text('Bornes 30 à 400. −48\u00A0% depuis le 3 mai'))
-          .toHaveText(
-            /^Bornes 30 à 400\. −48\s% depuis le 3 mai, plus que la variation normale \(35\s%\)\.$/u
-          )
-        yield* play
-          .expect(text('Bornes 39 à 308. +35\u00A0%'))
-          .toHaveText(/dans la variation normale \(49\s%\)\.$/u)
+          .expect(text('−48\u00A0% depuis le 3 mai'))
+          .toHaveText(/^−48\s% depuis le 3 mai, plus que la variation normale \(35\s%\)\.$/u)
+        yield* play.expect(text('+35\u00A0%')).toHaveText(/dans la variation normale \(49\s%\)\.$/u)
         // The long run's notes, each with its source
         yield* play
           .expect(text('Sortie longue de 1 h 40 le 12 décembre : elle fait monter cette valeur'))
-          .toHaveText(/source →$/u)
-        yield* play.expect(text('Dans les bornes (3)')).toExist()
+          .toHaveText(/source$/u)
+        // The others, folded by family, then those without a range
+        yield* play.expect(Locator.className('blood-family')).toHaveCount(4)
+        yield* play.expect(text('Sans norme')).toExist()
         yield* play.expect(text('Urgence non vérifiée : unité non reconnue.')).toExist()
-        yield* play.expect(text('Sans niveau (1)')).toExist()
         yield* play
           .expect(text('Urgence non vérifiée : le labo n’a pas imprimé sa borne haute.'))
           .toExist()
-        yield* play.expect(text('Pas de bornes imprimées.')).toHaveCount(2)
+        yield* play.expect(text('Pas de norme imprimée')).toHaveCount(2)
       }).pipe(over(layer))
     }
   )
@@ -253,7 +295,7 @@ describe('BloodPage', () => {
     ])
     return Effect.gen(function* () {
       const play = yield* page()
-      yield* play.expect(text('Sans niveau (1)')).toExist()
+      yield* play.expect(text('Sans norme')).toExist()
       yield* play.expect(Locator.className('blood-scale')).toHaveCount(1)
     }).pipe(over(layer))
   })
@@ -263,8 +305,10 @@ describe('BloodPage', () => {
     const { layer } = serverOf([old])
     return Effect.gen(function* () {
       const play = yield* page()
-      yield* play.expect(HtmlLocator.role('link', { name: '8 novembre 2025' })).toExist()
-      yield* play.expect(text('Le bilan du 8 novembre 2025')).toExist()
+      yield* play.expect(text('Prise de sang du samedi 8 novembre 2025')).toExist()
+      yield* play.expect(button('Supprimer le bilan du 8 novembre 2025')).toExist()
+      // One test alone needs no way to another
+      yield* play.expect(HtmlLocator.role('navigation', { name: 'Bilans' })).toBeAbsent()
     }).pipe(over(layer))
   })
 
@@ -287,6 +331,7 @@ describe('BloodPage', () => {
     })
     return Effect.gen(function* () {
       const play = yield* page()
+      yield* play.click(start)
       yield* play.change(files, { files: [PDF] })
       yield* play.expect(HtmlLocator.label('Prélevé le')).toHaveValue('2026-12-18')
       yield* play.expect(HtmlLocator.label('Hémoglobine')).toHaveValue('14,2')
@@ -374,14 +419,14 @@ describe('BloodPage', () => {
       const play = yield* page()
       yield* play.change(files, { files: [PDF] })
       // A document of another day waits until the lines there are saved
-      yield* play.change(files, { files: [PDF] })
+      yield* play.change(more, { files: [PDF] })
       yield* play
         .expect(HtmlLocator.role('alert'))
         .toHaveText('Ce document est du 3 mai. Enregistre d’abord les lignes du 18 décembre.')
       yield* play.expect(HtmlLocator.label('CRP')).toBeAbsent()
       yield* play.expect(day).toHaveValue('2026-12-18')
       // The same document again adds nothing
-      yield* play.change(files, { files: [PDF] })
+      yield* play.change(more, { files: [PDF] })
       yield* play
         .expect(HtmlLocator.role('alert'))
         .toHaveText('Ces lignes sont déjà dans la liste.')
@@ -412,7 +457,7 @@ describe('BloodPage', () => {
     return Effect.gen(function* () {
       const play = yield* page()
       yield* play.change(files, { files: [PDF] })
-      yield* play.change(files, { files: [PDF] })
+      yield* play.change(more, { files: [PDF] })
       yield* play.click(button('Enregistrer'))
       yield* play.expect(HtmlLocator.role('alert')).toHaveText('150 analyses au plus.')
       assert.deepStrictEqual(saved, [])
@@ -465,7 +510,7 @@ describe('BloodPage', () => {
       const play = yield* page()
       yield* play.change(files, { files: [PDF] })
       yield* play.type(HtmlLocator.label('Prélevé le'), '2026-12-16')
-      yield* play.change(files, { files: [PDF] })
+      yield* play.change(more, { files: [PDF] })
       // While Claude reads, the button says so, and the day it may fill is held with « Enregistrer »
       yield* play.expect(HtmlLocator.label('Lecture…')).toBeDisabled()
       yield* play.expect(HtmlLocator.label('Prélevé le')).toBeDisabled()
@@ -499,7 +544,7 @@ describe('BloodPage', () => {
       yield* play.expect(button('Enregistrement…')).toBeDisabled()
       yield* play.expect(HtmlLocator.label('Ferritine')).toBeDisabled()
       yield* play.expect(button('Retirer : Ferritine')).toBeDisabled()
-      yield* play.expect(files).toBeDisabled()
+      yield* play.expect(more).toBeDisabled()
       assert.deepStrictEqual(saved, [])
       yield* TestClock.adjust('2 seconds')
       yield* play
@@ -550,6 +595,7 @@ describe('BloodPage', () => {
     })
     return Effect.gen(function* () {
       const play = yield* page()
+      yield* play.click(start)
       yield* play.change(files, { files: [PDF] })
       yield* play.type(HtmlLocator.label('Ferritine'), '23')
       // Asking for a reading reads the page again, and that read fails
@@ -569,7 +615,7 @@ describe('BloodPage', () => {
     })
     return Effect.gen(function* () {
       const play = yield* page()
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Prises de sang' })).toExist()
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Bilans' })).toExist()
       yield* play
         .expect(HtmlLocator.role('alert'))
         .toHaveText('Les prises de sang ne se chargent pas.')
@@ -580,12 +626,18 @@ describe('BloodPage', () => {
     const { layer } = serverOf([DECEMBER, MAY])
     return Effect.gen(function* () {
       const play = yield* page()
-      // Behind « Supprimer ce bilan », closed on the test host
-      yield* play.fire(Locator.and(Locator.tag('button'), Locator.text('Supprimer')), 'click')
-      yield* play.expect(HtmlLocator.role('link', { name: '18 décembre' })).toBeAbsent()
-      yield* play
-        .expect(HtmlLocator.role('link', { name: '3 mai' }))
-        .toHaveAttribute('aria-current', 'page')
+      // The bin asks first, and « Garder » keeps it
+      const bin = button('Supprimer le bilan du 18 décembre')
+      yield* play.click(bin)
+      yield* play.expect(bin).toHaveAttribute('aria-expanded', 'true')
+      yield* play.expect(text('partent pour de bon')).toExist()
+      yield* play.click(button('Garder'))
+      yield* play.expect(text('partent pour de bon')).toBeAbsent()
+      yield* play.click(bin)
+      yield* play.click(button('Supprimer'))
+      yield* play.expect(bin).toBeAbsent()
+      yield* play.expect(text('Prise de sang du dimanche 3 mai')).toExist()
+      yield* play.expect(button('Supprimer le bilan du 3 mai')).toExist()
     }).pipe(over(layer))
   })
 })

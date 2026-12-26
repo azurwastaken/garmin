@@ -243,9 +243,9 @@ export const CaffeineCurve = Html.component({
             }),
             text(
               'cafe-label',
-              // Under its line when there is room above the baseline
+              // Under its line when there is room above the baseline, clear of bedtime's dot
               {
-                x: width - PAD.right,
+                x: shape.bedtime.x - 14,
                 y:
                   shape.baseline - shape.threshold > 24
                     ? shape.threshold + 16

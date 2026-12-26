@@ -45,7 +45,7 @@ const cafe = (
   }
 }
 
-const list = HtmlLocator.role('list', { name: "Aujourd'hui" })
+const list = HtmlLocator.role('list', { name: 'Aujourd’hui' })
 const quick = (name: RegExp) => HtmlLocator.role('button', { name })
 
 describe('CaffeinePage', () => {
@@ -62,7 +62,7 @@ describe('CaffeinePage', () => {
         .toExist()
       yield* play
         .expect(Locator.className('cafe-facts'))
-        .toHaveText(/^Au coucher, 23:30~8mg, seuil 25Bu aujourd'hui63mg sur 400$/u)
+        .toHaveText(/^Au coucher, 23:30~8mg, seuil 25Bu aujourd’hui63mg sur 400$/u)
       yield* play.expect(list).toHaveText(/07:12Espresso63 mg/u)
       // Folded: the 30 days, and how it is counted
       yield* play
@@ -104,7 +104,7 @@ describe('CaffeinePage', () => {
       yield* play
         .expect(HtmlLocator.role('table'))
         .toHaveAccessibleName(
-          "Plus de 50 mg à l'endormissement est associé à : Score de sommeil −6,6"
+          'Plus de 50 mg à l’endormissement est associé à : Score de sommeil −6,6'
         )
       yield* play.expect(HtmlLocator.role('columnheader', { name: '> 50 mg (12 nuits)' })).toExist()
       yield* play
@@ -113,7 +113,7 @@ describe('CaffeinePage', () => {
       yield* play
         .expect(HtmlLocator.role('row', { name: /^HRV/u }))
         .toHaveText(/pas assez de nuits mesurées \(4 et 15 sur 10\)/u)
-      yield* play.expect(Locator.text("Rien de noté aujourd'hui.")).toExist()
+      yield* play.expect(Locator.text('Rien de noté aujourd’hui.')).toExist()
     }).pipe(over(layer))
   })
 
@@ -138,7 +138,7 @@ describe('CaffeinePage', () => {
       yield* play.click(quick(/^Thé noir/u))
       assert.deepStrictEqual(tracker.logged, [{ kind: 'black_tea' }])
       yield* play.expect(list).toHaveText(/09:20Thé noir47 mg/u)
-      yield* play.expect(Locator.className('cafe-facts')).toHaveText(/Bu aujourd'hui110mg sur 400/u)
+      yield* play.expect(Locator.className('cafe-facts')).toHaveText(/Bu aujourd’hui110mg sur 400/u)
 
       yield* play.click('Annuler : Thé noir de 09:20')
       assert.deepStrictEqual(tracker.deleted, ['2026-03-10T09:20:00.000Z'])
@@ -154,7 +154,7 @@ describe('CaffeinePage', () => {
       yield* play.click(HtmlLocator.role('button', { name: 'Supprimer : Espresso de 07:12' }))
       assert.deepStrictEqual(tracker.deleted, [espresso.time])
       yield* play.expect(list).toBeAbsent()
-      yield* play.expect(Locator.text("Rien de noté aujourd'hui.")).toExist()
+      yield* play.expect(Locator.text('Rien de noté aujourd’hui.')).toExist()
     }).pipe(over(layer))
   })
 

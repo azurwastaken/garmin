@@ -1050,7 +1050,7 @@ describe('insightsOf', () => {
       // Tuesday's and Monday's mornings: Sunday's ends a Saturday night
       mornings: 2,
       reason:
-        "Pas assez de nuits : aucune tranche de durée n'a 5 nuits avec un score, 2 réveils en semaine sur les 5 qu'il faut, pas de temps d'éveil mesuré.",
+        'Pas assez de nuits : aucune tranche de durée n’a 5 nuits avec un score, 2 réveils en semaine sur les 5 qu’il faut, pas de temps d’éveil mesuré.',
     })
   })
 })

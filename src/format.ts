@@ -2,14 +2,15 @@
 import { DateTime, Option, String as Str, pipe } from 'effect'
 
 // The thousands separator is a narrow no-break space in every ICU we know of, but not in all of
-// them: one character for all, so that the server's HTML and the browser's render agree
+// them: one character for all, so that the server's HTML and the browser's render agree. A minus is
+// the sign, as wide as a plus, never the hyphen, and nothing before a zero
 export const fmt = (value: number | null | undefined, digits = 0) =>
   value === null || value === undefined
     ? '–'
-    : Str.replaceAll(
-        value.toLocaleString('fr-FR', { maximumFractionDigits: digits }),
-        /[\u00A0\u202F]/gu,
-        '\u202F'
+    : pipe(
+        value.toLocaleString('fr-FR', { maximumFractionDigits: digits, signDisplay: 'negative' }),
+        Str.replaceAll(/[\u00A0\u202F]/gu, '\u202F'),
+        Str.replace('-', '−')
       )
 
 // −48 %, +3,5 %: a small one keeps its tenth
@@ -31,6 +32,16 @@ export const hours = (seconds: number | null | undefined) => {
   const minutes = Math.round(seconds / 60)
   return `${Math.floor(minutes / 60)} h ${Str.padStart(String(minutes % 60), 2, '0')}`
 }
+
+// « 9 h 05 », « 45 g », « 3 sur 10 », « 58 à 70 »: a figure kept on one line in a sentence, with
+// its unit or with what it is held against
+export const unbroken = (text: string) =>
+  pipe(
+    text,
+    Str.replaceAll(/(\d) (h|kcal|kg|mg|g|min|km|ms|m|bpm|%)(?!\p{L})/gu, '$1\u00A0$2'),
+    Str.replaceAll(/(\d\u00A0h) (\d\d)(?!\d)/gu, '$1\u00A0$2'),
+    Str.replaceAll(/(\d) (à|sur) (?=\d)/gu, '$1\u00A0$2\u00A0')
+  )
 
 // 1:02:05 or 42:05, from seconds
 export const duration = (seconds: number | null | undefined) => {
@@ -54,7 +65,8 @@ export const clock = (minutes: number) => {
   return `${Str.padStart(String(Math.floor(wrapped / 60)), 2, '0')}:${Str.padStart(String(wrapped % 60), 2, '0')}`
 }
 
-// A day written in French; one that is no date reads "Invalid Date", as a Date's own writing does
+// A day written in French, the first of a month as it is said (1er mai); one that is no date reads
+// "Invalid Date", as a Date's own writing does
 const written = (options: Intl.DateTimeFormatOptions) => {
   const format = DateTime.formatIntl(
     new Intl.DateTimeFormat('fr-FR', { ...options, timeZone: 'UTC' })
@@ -62,7 +74,7 @@ const written = (options: Intl.DateTimeFormatOptions) => {
   return (day: string) =>
     Option.match(DateTime.make(`${day}T12:00:00Z`), {
       onNone: () => 'Invalid Date',
-      onSome: format,
+      onSome: (date) => pipe(format(date), Str.replace(/(?<=^| )1(?= \p{L})/u, '1er')),
     })
 }
 

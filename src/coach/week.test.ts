@@ -203,15 +203,29 @@ const CASES: ReadonlyArray<{
       activities: [...HISTORY, run(day(0))],
       statuses: [ill(day(1))],
     },
-    says: [
-      'Tu es malade depuis le 15 décembre, 3 jours cette semaine.',
-      '1 séance prévue attend que tu ailles mieux.',
-    ],
+    says: ['Tu es malade depuis le 15 décembre.', '1 séance prévue attend que tu ailles mieux.'],
   },
   {
     name: 'an injury begun before the week, nothing planned',
     inputs: { statuses: [ill('2026-12-01', 'injured')] },
-    says: ['Tu es blessé depuis le 1 décembre, 4 jours cette semaine.'],
+    says: ['Tu es blessé depuis le 1er décembre.'],
+  },
+  {
+    name: 'an illness over by today',
+    inputs: { ...ON_PLAN, statuses: [{ ...ill(day(0)), to: day(1) }] },
+    says: ['2 séances faites sur 3, 1 encore à venir.', 'Tu as été malade 2 jours cette semaine.'],
+  },
+  {
+    name: 'an illness that goes on into the week to come',
+    inputs: {
+      week: day(7),
+      planned: [plan(day(8)), plan(day(10))],
+      statuses: [ill(day(1))],
+    },
+    says: [
+      'Tu es malade depuis le 15 décembre.',
+      '2 séances prévues attendent que tu ailles mieux.',
+    ],
   },
   {
     name: 'a race within ten days',
@@ -525,7 +539,8 @@ describe('weekOf', () => {
         })
       )
       expect(week.says).toStrictEqual([
-        'Tu es malade depuis le 15 décembre, 5 jours cette semaine.',
+        '2 séances manquées sur 3 prévues.',
+        'Tu as été malade 5 jours cette semaine.',
       ])
       expect(week.change?.kind).toBe('go_on')
     })

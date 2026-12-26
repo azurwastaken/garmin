@@ -168,7 +168,7 @@ const measures = (tokens: Record<string, string>) => {
   return { contrast, deltaE }
 }
 
-// OKLab, for the data-viz checks of a palette of series (the dataviz skill's validator: its
+// OKLab, for the data-viz checks of a palette of series (the data-viz skill's validator: its
 // lightness band, its chroma floor, its colour-blind and normal-vision separations)
 const oklab = (rgb: ReadonlyArray<number>) => {
   const [r = 0, g = 0, b = 0] = rgb
@@ -184,12 +184,12 @@ const oklab = (rgb: ReadonlyArray<number>) => {
 const linearOf = (hex: string) => Arr.map(channels(hex), (c) => linear(c))
 // Machado, Oliveira and Fernandes (2009), severity 1, on linear RGB
 const MACHADO = {
-  protan: [
+  redBlind: [
     [0.152_286, 1.052_583, -0.204_868],
     [0.114_503, 0.786_281, 0.099_216],
     [-0.003_882, -0.048_116, 1.051_998],
   ],
-  deutan: [
+  greenBlind: [
     [0.367_322, 0.860_646, -0.227_968],
     [0.280_085, 0.672_501, 0.047_413],
     [-0.011_82, 0.042_94, 0.968_881],
@@ -238,7 +238,7 @@ const vizFailures = (series: ReadonlyArray<string>, ground: string, dark: boolea
       contrast(hex, ground) < 3 ? [`${hex}: under 3:1 on ${ground}`] : []
     ),
     ...Arr.flatMap(pairs, ([a, b]) =>
-      Num.min(apart(a, b, 'protan'), apart(a, b, 'deutan')) < 6
+      Num.min(apart(a, b, 'redBlind'), apart(a, b, 'greenBlind')) < 6
         ? [`${a} and ${b}: one for a colour-blind eye`]
         : []
     ),
@@ -324,19 +324,13 @@ const classWords = (source: string): ReadonlyArray<string> => [
 // Classes the markup carries that need no rule: the name of a page or of one of its parts, set
 // beside the classes that style it (a hook for a test, or for a rule to come)
 const HOOKS = new Set([
-  // Pages
-  'hud',
   'renfo-page',
   'exercises-page',
-  // Parts of a page
-  'home-day',
-  'body-controls',
   'exercise',
   'renfo-evidence',
-  // The session player's states
-  'player-rest',
-  'player-work',
-  'player-timer',
+  'column-link',
+  'supp-none',
+  'supp-nutrients',
   // Drawn by their attributes: a GPS track, a 3D move's stage before it loads
   'route',
   'studio-wait',
@@ -828,20 +822,6 @@ layer(Project.layer)((test) => {
         })
     )
 
-    // shortcut: colours the page sheets still write by hand (a shadow's black, the 3D studio's white
-    // stage and its buttons), each one in the redesign's requests. A new one fails.
-    const WRITTEN = new Set([
-      '.body-tip',
-      '.periods a.on',
-      '.demo video',
-      '.demo-angles button',
-      '.player-plan .still',
-      '.demo-start img',
-      '.studio-stage',
-      '.studio-btn',
-      '.studio-btn:hover',
-      ".studio-btn[aria-pressed='true']",
-    ])
     test.effect('writes its colours as tokens, in the shared sheets', () =>
       Effect.gen(function* () {
         const { shared } = yield* Project
@@ -852,8 +832,7 @@ layer(Project.layer)((test) => {
             Arr.filter(
               (d) =>
                 !Str.startsWith(d.property, '--') &&
-                /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/iu.test(d.value) &&
-                !WRITTEN.has(d.within.at(-1) ?? '')
+                /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/iu.test(d.value)
             ),
             Arr.map((d) => `${d.within.at(-1)} { ${d.property}: ${d.value} }`)
           )
@@ -875,39 +854,6 @@ layer(Project.layer)((test) => {
       })
     )
 
-    // shortcut: what the pages carry that no shared rule styles yet, while the page workers rewrite
-    // them (each one in the redesign's requests). A new one fails; one styled leaves this list.
-    const UNSTYLED = new Set([
-      'change',
-      'column-link',
-      'decision',
-      'decision-why',
-      'figure',
-      'figure-name',
-      'figure-reference',
-      'figure-value',
-      'figure-word',
-      'figures',
-      'gauge',
-      'home-plan',
-      'home-plan-title',
-      'memory-home',
-      'move',
-      'night-bar',
-      'page',
-      'session',
-      'session-figures',
-      'session-state',
-      'tick-hold',
-      'verdict',
-      'verdict-text',
-      'week-day',
-      'week-days',
-      'week-decision',
-      'week-nav',
-      'week-volume',
-      'wrap',
-    ])
     test.effect('styles every class the pages use, in the shared sheets', () =>
       Effect.gen(function* () {
         const { shared, ui } = yield* Project
@@ -917,7 +863,7 @@ layer(Project.layer)((test) => {
         expect(
           pipe(
             [...used],
-            Arr.filter((name) => !styled.has(name) && !HOOKS.has(name) && !UNSTYLED.has(name)),
+            Arr.filter((name) => !styled.has(name) && !HOOKS.has(name)),
             Arr.sortBy(Order.String)
           )
         ).toStrictEqual([])
@@ -1238,21 +1184,8 @@ layer(Project.layer)((test) => {
     test.effect.each(SHEETS)('writes no text under 13px on a phone, with $theme', ({ theme }) =>
       Effect.gen(function* () {
         const { css, shared } = yield* Project
-        // shortcut: a chart's axis, the tab bar's names and the page sheets' small labels are under
-        // 13px; each one in the redesign's requests. Empty this list as they grow.
-        const ALLOWED = new Set([
-          '.chart .tick',
-          '.chart .endlabel',
-          '.race-profile .tick',
-          '.place-link',
-          '.hud-fact .label',
-          '.renfo-legend',
-          '.player-block',
-          '.studio-btn',
-          '.studio-views button',
-          '.body-page .body-label, .body-page legend, .body-page .body-readout, .body-tip',
-          '.moments dt',
-        ])
+        // A chart's axis and the bar's names, at the size the systems' own have them
+        const ALLOWED = new Set(['.chart .tick', '.chart .endlabel', '.place-link'])
         const small = pipe(
           outsideKeyframes(`${shared}\n${css[theme]}`),
           // From 600px wide, no phone

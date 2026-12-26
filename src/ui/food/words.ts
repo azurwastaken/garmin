@@ -3,7 +3,7 @@ import type { Eaten } from '../../nutrition/eaten.ts'
 import type { DayTarget } from '../../nutrition/plan.ts'
 
 // What /repas says of a day, in the coach's words, and the figures its ring and bars draw. A total
-// one of the foods does not give is at least what it shows, so what is left of it is at most.
+// one of the foods does not give is at least what it shows, so what is left of it is about.
 
 type Day = Pick<Eaten, 'logged' | 'kcal' | 'protein_g' | 'carb_g' | 'fat_g' | 'partial'>
 
@@ -12,12 +12,14 @@ const kcal = (value: number) => `${fmt(value)}\u00A0kcal`
 // What is left of today: the kcal, then the protein, said apart when it lags behind them
 const leftWords = (day: Day, target: DayTarget) => {
   const left = target.kcal - day.kcal
-  const kcalLeft = `Il te reste ${day.partial.includes('kcal') ? 'au plus ' : ''}${kcal(left)}`
+  const about = day.partial.includes('kcal')
+  const kcalLeft = `Il te reste ${about ? 'environ ' : ''}${kcal(left)}`
   const protein = target.protein_g - day.protein_g
   if (protein <= 0) {
     return `${kcalLeft}. Tes protéines sont faites.`
   }
-  const grams = `${day.partial.includes('protein_g') ? 'au plus ' : ''}${fmt(protein)}\u00A0g`
+  // Said once: « environ » before the kcal holds for the protein after them
+  const grams = `${!about && day.partial.includes('protein_g') ? 'environ ' : ''}${fmt(protein)}\u00A0g`
   return protein / target.protein_g > left / target.kcal
     ? `${kcalLeft}. Il te manque surtout des protéines, ${grams}.`
     : `${kcalLeft}, dont ${grams} de protéines.`

@@ -706,7 +706,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
         expect(
           yield* call('add_race', { name: 'Faux', date: '2027-01-01', gpx: '<html/>' })
-        ).toMatchObject({ isError: true, message: "pas un fichier GPX (pas d'élément <gpx>)" })
+        ).toMatchObject({ isError: true, message: 'pas un fichier GPX (pas d’élément <gpx>)' })
 
         const planned = yield* call('plan_race', {
           slug: 'trail-du-test-2027',
@@ -1524,7 +1524,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           data: { day: today, status: ill, decision: { action: 'rest' } },
         })
         const { decision } = morning.data as { decision: { why: Array<string> } }
-        expect(decision.why[0]).toMatch(/^malade depuis le .+ : pas d'entraînement$/u)
+        expect(decision.why[0]).toMatch(/^malade depuis le .+ : pas d’entraînement$/u)
         expect(yield* call('nutrition_today', {})).toMatchObject({
           isError: false,
           data: { period: ill },

@@ -45,7 +45,7 @@ describe('readSaid', () => {
     Effect.sync(() => {
       assert.strictEqual(readSaid('2026-12-07T11:31:00.000Z', DAY), 'à 12:31')
       assert.strictEqual(readSaid('2026-12-06T21:10:00.000Z', DAY), 'hier à 22:10')
-      assert.strictEqual(readSaid('2026-12-01T08:00:00.000Z', DAY), 'le 1 décembre')
+      assert.strictEqual(readSaid('2026-12-01T08:00:00.000Z', DAY), 'le 1er décembre')
     })
   )
 })

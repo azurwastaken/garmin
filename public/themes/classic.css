@@ -114,6 +114,7 @@
   --voice-spacing: -0.02em;
   --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --figure: 'D-DIN', 'Archivo', system-ui, sans-serif;
+  --figure-weight: 700;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   --round-1: 8px;
   --round-2: 14px;

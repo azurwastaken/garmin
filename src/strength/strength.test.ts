@@ -9,14 +9,7 @@ import { Statuses } from '../morning/statuses.ts'
 
 import { Logbook } from './logbook.ts'
 import { DEFAULT_PROGRAM, PROGRAM_PATH } from './program.ts'
-import {
-  labelFrom,
-  proposalOf,
-  proposeWeek,
-  Strength,
-  unknownStructures,
-  weekDayOf,
-} from './strength.ts'
+import { proposalOf, proposeWeek, Strength, unknownStructures, weekDayOf } from './strength.ts'
 
 const PAIN = [{ structure: 'rectus_femoris_r', day: '2026-11-22', pain: 3 }]
 
@@ -147,11 +140,6 @@ describe('the live anatomy model', () => {
       ],
     }
     expect(unknownStructures(knee as typeof DEFAULT_PROGRAM, anatomyCatalog)).toBeNull()
-  })
-
-  test('names a structure in French when it can', () => {
-    expect(labelFrom(anatomyCatalog)('vastus_lateralis_r')).toContain('côté droit')
-    expect(labelFrom(null)('vastus_lateralis_r')).toBe('vastus_lateralis_r')
   })
 })
 

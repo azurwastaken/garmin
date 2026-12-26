@@ -72,6 +72,8 @@ const LineChartProps = Schema.Struct({
   readingLabel: Schema.optional(Schema.String),
   projectionLabel: Schema.optional(Schema.String),
   hover: Schema.optional(Schema.NullOr(Schema.Finite)),
+  // The points the axis names, by their index: one in n, back from the last, without it
+  marks: Schema.optional(Schema.Array(Schema.Finite)),
 })
 
 const LineChartMessage = UiSchema.TaggedEnum({
@@ -339,7 +341,8 @@ export const LineChart = Html.component({
     })
   },
   view: (h, model) => {
-    const { points, color, format, title, bandLabel, readingLabel, projectionLabel } = h.props
+    const { points, color, format, title, bandLabel, readingLabel, projectionLabel, marks } =
+      h.props
     const invert = h.props.invert ?? false
     const dots = h.props.dots ?? false
     const hover = h.props.hover === undefined ? model.hover : h.props.hover
@@ -389,6 +392,8 @@ export const LineChart = Html.component({
     const showReadings = readingLabel !== undefined && Arr.some(points, (p) => known(p.reading))
     const showProjection = projectionLabel !== undefined && dashed !== ''
     const every = labelEvery(points.length, Math.max(2, Math.floor(plotW / 90)))
+    const marked = (index: number) =>
+      marks === undefined ? (points.length - 1 - index) % every === 0 : Arr.contains(marks, index)
     const gridline = (value: number) =>
       h.line.class('gridline').attrs({
         x1: String(pad.left),
@@ -475,7 +480,7 @@ export const LineChart = Html.component({
             Arr.map(
               points,
               (p, index) =>
-                (points.length - 1 - index) % every === 0 &&
+                marked(index) &&
                 h.svgText
                   .key(`tick:${p.key}`)
                   .class('tick')

@@ -17,7 +17,7 @@ import { apiOf } from '../testing.ts'
 
 import { YazioCard } from './yazio-card.ts'
 
-// The Yazio card on a test host: the login (email, password), what the last sync came to, the
+// The Yazio row on a test host: the login (email, password), what the last sync came to, the
 // session forgotten
 
 // A page as small as one can be: the card, over the connections as the server gives them
@@ -34,7 +34,7 @@ const Host = Html.component({
       h.main(
         AsyncResult.isSuccess(h.queries.connections) &&
           h.queries.connections.value.yazio !== null &&
-          YazioCard(h, { props: { yazio: h.queries.connections.value.yazio } })
+          YazioCard(h, { props: { yazio: h.queries.connections.value.yazio, now: null } })
       ),
   })
   .pipe(Component.provide(GetConnections.layer))
@@ -114,7 +114,17 @@ const serverOf = (yazio: YazioStatus) => {
   return { server, layer }
 }
 
-const card = HtmlPlay.make(Host, {})
+// The row, opened when it is not open by itself
+const head = Locator.className('account-head')
+const card = Effect.gen(function* () {
+  const play = yield* HtmlPlay.make(Host, {})
+  yield* play.expect(head).toExist()
+  const node = play.root.get(head)
+  if (node._tag === 'Element' && node.attrs['aria-expanded'] === 'false') {
+    yield* play.click(head)
+  }
+  return play
+})
 
 // What the user typed in a field the card does not listen to: its form reads it when submitted
 const fill = (
@@ -173,10 +183,10 @@ describe('YazioCard', () => {
       ])
       yield* play
         .expect(answered)
-        .toHaveText('Yazio connecté : la première synchro prend les 90 derniers jours.')
+        .toHaveText('Yazio est connecté, la première synchro prend les 90 derniers jours.')
       yield* play
-        .expect(Locator.text('Connecté : ton journal', { exact: false }))
-        .toHaveText('Connecté : ton journal arrive sur la page Nutrition depuis le 17 déc.')
+        .expect(Locator.text('Connecté. Ton journal', { exact: false }))
+        .toHaveText('Connecté. Ton journal arrive sur la page Nutrition depuis le 17 déc.')
       yield* play
         .expect(rowOf('Session enregistrée'))
         .toHaveText('Session enregistrée18 déc., 08:30')
@@ -209,8 +219,8 @@ describe('YazioCard', () => {
       yield* fill(play, password, 'wrong horse')
       for (const [answer, text] of [
         ['refused', 'Yazio a refusé l’email ou le mot de passe.'],
-        ['failed', 'Yazio : la connexion a échoué (voir les logs du serveur), réessaie.'],
-        [failure, 'Yazio : la connexion a échoué (voir les logs du serveur), réessaie.'],
+        ['failed', 'La connexion à Yazio a échoué (voir les logs du serveur). Réessaie.'],
+        [failure, 'La connexion à Yazio a échoué (voir les logs du serveur). Réessaie.'],
       ] as const) {
         server.answer = answer
         yield* play.click(submit)

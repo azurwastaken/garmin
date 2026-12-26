@@ -6,7 +6,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
-import type { ActivitiesView, RunsView } from '../../api/views.ts'
+import type { ActivitiesView } from '../../api/views.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
@@ -101,32 +101,15 @@ const sports = [
   { sport: 'strength_training', count: 1 },
 ]
 
-const runsOn = (today: string): RunsView => {
-  const period = { runs: 0, distance_km: 0, moving_h: 0, ascent_m: 0, pace_s: null, avg_hr: null }
-  return {
-    today,
-    span: 26,
-    year: period,
-    last28: period,
-    previous28: period,
-    longest: null,
-    vo2max: null,
-    predictions: null,
-    weeks: [],
-    zones: { z1_s: 0, z2_s: 0, z3_s: 0, z4_s: 0, z5_s: 0 },
-    runs: [],
-  }
-}
-
 // A server holding these activities, which answers one sport's when asked
 const serverOf = (activities: ReadonlyArray<Activity>) =>
   apiOf({
     Activities: ({ sport }) =>
       Effect.succeed({
+        today: TODAY,
         activities: Arr.filter(activities, (row) => sport === null || row.sport === sport),
         sports: activities.length === 0 ? [] : sports,
       }),
-    Runs: () => Effect.succeed(runsOn(TODAY)),
   }).pipe(Layer.provideMerge(TestHost.layer()))
 
 const pageAt = (sport?: string) =>
@@ -151,7 +134,7 @@ describe('the sentences of the diary', () => {
       assert.strictEqual(daySaid(TODAY, TODAY), 'Aujourd’hui')
       assert.strictEqual(daySaid('2026-03-17', TODAY), 'Hier')
       assert.strictEqual(daySaid('2026-03-14', TODAY), 'Samedi 14 mars')
-      assert.strictEqual(daySaid('2025-06-01', TODAY), 'Dimanche 1 juin 2025')
+      assert.strictEqual(daySaid('2025-06-01', TODAY), 'Dimanche 1er juin 2025')
     })
   )
 
@@ -428,7 +411,6 @@ describe('ActivitiesPage', () => {
       over(
         apiOf({
           Activities: () => Effect.never,
-          Runs: () => Effect.succeed(runsOn(TODAY)),
         }).pipe(Layer.provideMerge(TestHost.layer()))
       )
     )
@@ -443,24 +425,6 @@ describe('ActivitiesPage', () => {
         apiOf({
           Activities: () =>
             Effect.fail(new Refused({ status: 500, message: 'The server could not answer.' })),
-          Runs: () => Effect.succeed(runsOn(TODAY)),
-        }).pipe(Layer.provideMerge(TestHost.layer()))
-      )
-    )
-  )
-
-  test.effect('lists the sessions without the week when today is not known', () =>
-    Effect.gen(function* () {
-      const play = yield* pageAt()
-      yield* play.expect(lead).toHaveText('5 séances.')
-      yield* play.expect(Locator.className('session-week')).toBeAbsent()
-      // The newest session's day stands for today
-      yield* play.expect(rows).toHaveCount(4)
-    }).pipe(
-      over(
-        apiOf({
-          Activities: () => Effect.succeed({ activities: all, sports }),
-          Runs: () => Effect.fail(new Refused({ status: 500, message: 'boom' })),
         }).pipe(Layer.provideMerge(TestHost.layer()))
       )
     )

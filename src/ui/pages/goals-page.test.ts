@@ -100,8 +100,8 @@ describe('GoalsPage', () => {
         )
       yield* play.expect(card('Lire tous les soirs')).toExist()
       yield* play
-        .expect(text('D’ici le 1 mars 2027'))
-        .toHaveText('D’ici le 1 mars 2027, dans 2 mois')
+        .expect(text('D’ici le 1er mars 2027'))
+        .toHaveText('D’ici le 1er mars 2027, dans 2 mois')
       yield* play.expect(text('Parce que')).toHaveText('Parce que je dors mieux sans écran.')
       yield* play
         .expect(Locator.className('goal-obstacle'))
@@ -262,7 +262,7 @@ describe('GoalsPage', () => {
       yield* play.expect(text('Trop tôt pour juger.')).toExist()
       yield* play.expect(choice('Garder')).toHaveAttribute('aria-pressed', 'true')
       yield* play.click(choice('Changer'))
-      yield* play.expect(text('Du 1 décembre au 23 décembre, tenue à')).toExist()
+      yield* play.expect(text('Du 1er décembre au 23 décembre, tenue à')).toExist()
     }).pipe(over(layer))
   })
 
@@ -603,7 +603,7 @@ describe('GoalsPage', () => {
       ])
       yield* play.expect(Locator.className('goal-obstacle')).toHaveText('Ce qui bloquela pluie')
       yield* play.expect(card('Marcher chaque midi')).toExist()
-      yield* play.expect(text('D’ici le 1 février 2027')).toExist()
+      yield* play.expect(text('D’ici le 1er février 2027')).toExist()
     }).pipe(over(layer))
   })
 

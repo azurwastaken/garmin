@@ -138,7 +138,10 @@ describe('the morning', () => {
         { id: 3, kind: 'strength' },
       ],
     })
-    expect(morning.decision).toMatchObject({ action: 'swap_easy', text: "Remplace par 30' facile" })
+    expect(morning.decision).toMatchObject({
+      action: 'swap_easy',
+      text: 'Remplace par 30 min en facile',
+    })
     expect(morning.sleep).toStrictEqual({
       last_h: 7.3,
       score: 80,
@@ -158,7 +161,7 @@ describe('the morning', () => {
     expect(unsynced.decision).toMatchObject({
       action: 'swap_easy',
       why: [
-        "pas de verdict ce matin, prudence : pas d'intensité (« Seuil 3×10 », séance de qualité)",
+        'pas de verdict ce matin, prudence : pas d’intensité (« Seuil 3×10 », séance de qualité)',
       ],
     })
   })

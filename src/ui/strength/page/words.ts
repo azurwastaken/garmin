@@ -92,7 +92,7 @@ export const leadOf = (options: {
 
 // --- The week's seven days
 
-export type DayState = 'done' | 'watch' | 'proposed' | 'none'
+type DayState = 'done' | 'watch' | 'proposed' | 'none'
 
 export interface StripDay {
   readonly day: string

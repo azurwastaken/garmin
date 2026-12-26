@@ -85,13 +85,13 @@ const Fact = <M>(h: Html.H<M>, label: string, value: string, more: string | null
 
 const kmSaid = (from: number, to: number) => `km ${fmt(from, 1)} → ${fmt(to, 1)}`
 
-// A segment's climbing and descent, then its grade
+// A segment's climbing and descent, then its grade unless it is flat
 const reliefOf = (segment: SegmentView) =>
   pipe(
     [
       segment.d_plus > 0 ? `+${fmt(segment.d_plus)} m` : null,
       segment.d_minus > 0 ? `−${fmt(segment.d_minus)} m` : null,
-      `${fmt(segment.grade_pct, 1)} %`,
+      Math.abs(segment.grade_pct) >= 1 ? `${fmt(segment.grade_pct, 1)} %` : null,
     ],
     Arr.filter((part) => part !== null),
     Arr.join(' ')

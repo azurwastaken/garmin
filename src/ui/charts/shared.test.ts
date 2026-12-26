@@ -1,6 +1,15 @@
 import { assert, describe, test } from '@effect/vitest'
 
-import { arrowKey, formatValue, keptOnTouch, labelEvery, niceMax, shortDay } from './shared.ts'
+import {
+  arrowKey,
+  formatValue,
+  keptOnTouch,
+  labelEvery,
+  minuteMark,
+  minuteMarks,
+  niceMax,
+  shortDay,
+} from './shared.ts'
 
 const key = (
   name: string,
@@ -54,6 +63,25 @@ describe('labelEvery', () => {
     assert.strictEqual(labelEvery(5, 8), 1)
     assert.strictEqual(labelEvery(30, 8), 4)
     assert.strictEqual(labelEvery(0, 8), 1)
+  })
+})
+
+describe('minuteMarks', () => {
+  test('marks a session at round minutes, six at most', () => {
+    assert.deepStrictEqual([...minuteMarks(0, 81)], [0, 15, 30, 45, 60, 75])
+    assert.deepStrictEqual([...minuteMarks(0, 5)], [0, 1, 2, 3, 4, 5])
+    assert.deepStrictEqual([...minuteMarks(0, 48)], [0, 10, 20, 30, 40])
+    assert.deepStrictEqual([...minuteMarks(3, 48)], [10, 20, 30, 40])
+    assert.deepStrictEqual([...minuteMarks(0, 0)], [0])
+    // A day of trail
+    assert.deepStrictEqual([...minuteMarks(0, 1500)], [0, 360, 720, 1080, 1440])
+  })
+
+  test('says a mark as a length', () => {
+    assert.strictEqual(minuteMark(0), '0')
+    assert.strictEqual(minuteMark(45), '45\u00A0min')
+    assert.strictEqual(minuteMark(60), '1\u00A0h')
+    assert.strictEqual(minuteMark(75), '1\u00A0h\u00A015')
   })
 })
 

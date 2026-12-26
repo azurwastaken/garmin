@@ -65,7 +65,7 @@
   display: inline-block;
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: min(3px, var(--round-1));
 }
 .legend i.line {
   width: 14px;
@@ -161,10 +161,10 @@ details.table-view summary {
   white-space: nowrap;
 }
 .segmented .part:first-child {
-  border-radius: 14px 0 0 14px;
+  border-radius: var(--pill) 0 0 var(--pill);
 }
 .segmented .part:last-child {
-  border-radius: 0 14px 14px 0;
+  border-radius: 0 var(--pill) var(--pill) 0;
 }
 .segmented .readout {
   min-height: 24px;

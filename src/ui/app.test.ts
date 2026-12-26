@@ -103,7 +103,7 @@ describe('App', () => {
         .toHaveAttributes({ popovertarget: 'settings', 'data-status': 'active' })
       yield* play
         .expect(menu)
-        .toHaveText('Apparence et fonctionsConnexion GarminAccès MCPMot de passeDéconnexion')
+        .toHaveText('Apparence et fonctionsTes comptesAccès pour ClaudeMot de passeDéconnexion')
       yield* play.expect(menu).toHaveAttributes({ popover: 'auto', 'aria-label': 'Réglages' })
       yield* play
         .expect(Locator.inside(menu, Locator.attr('aria-current')))
@@ -169,7 +169,7 @@ describe('App', () => {
     {
       url: '/bilans',
       on: 'blood',
-      title: 'Prises de sang',
+      title: 'Bilans',
       place: 'Santé',
       pages: 'SommeilBilans',
     },

@@ -30,7 +30,12 @@ describe('foodLead', () => {
     [
       day({ partial: ['kcal', 'protein_g'] }),
       true,
-      'Il te reste au plus 1 440 kcal, dont au plus 45 g de protéines.',
+      'Il te reste environ 1 440 kcal, dont 45 g de protéines.',
+    ],
+    [
+      day({ partial: ['protein_g'] }),
+      true,
+      'Il te reste 1 440 kcal, dont environ 45 g de protéines.',
     ],
     [day({ kcal: 2620 }), true, 'Tu es 120 kcal au-dessus de ta cible. Demain repart de zéro.'],
     [

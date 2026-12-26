@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { connected, dayInput, night, session } from '../../day/testing.ts'
 import { dayViewOf } from '../../day/view.ts'
 
-import { figuresOf, goalsSaid, pastSaid, unbroken } from './thread-words.ts'
+import { figuresOf, goalsSaid, pastSaid } from './thread-words.ts'
 
 // What the home as a thread says, on made-up days
 
@@ -18,21 +18,6 @@ describe('pastSaid', () => {
     [0, 2, '21:00', '2 séances pas faites'],
   ] as const)('says %i done and %i missed at %s as « %s »', ([done, missed, clock, words]) => {
     expect(pastSaid(done, missed, clock)).toBe(words)
-  })
-})
-
-describe('unbroken', () => {
-  test.for([
-    [
-      'Au lit vers 23:10 pour 9 h 05 de sommeil.',
-      'Au lit vers 23:10 pour 9\u00A0h\u00A005 de sommeil.',
-    ],
-    ['Il te manque 45 g de protéines.', 'Il te manque 45\u00A0g de protéines.'],
-    ['Il te reste 50 min de course.', 'Il te reste 50\u00A0min de course.'],
-    ['7 h 21', '7\u00A0h\u00A021'],
-    ['2 heures', '2 heures'],
-  ] as const)('keeps « %s » together', ([text, kept]) => {
-    expect(unbroken(text)).toBe(kept)
   })
 })
 

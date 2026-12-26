@@ -129,7 +129,7 @@ const pointOfArea = (
   )
 
 const Controls = (h: H, layers: ReadonlyArray<BodyLayer>, side: SideFilter) =>
-  h.details.class('body-layers body-controls').children(
+  h.details.class('body-layers').children(
     h.summary('Couches et côté'),
     h.p.class('note').children('Retire une couche pour atteindre les zones profondes.'),
     h.fieldset(

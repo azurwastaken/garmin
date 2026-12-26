@@ -178,7 +178,7 @@ const PainFormNoDeps = Html.component({
         return $.evolve({ error: 'Choisis un chiffre, de 0 à 10.' })
       }
       if (model.since !== '' && !isDay(model.since)) {
-        return $.evolve({ error: "La date s'écrit AAAA-MM-JJ." })
+        return $.evolve({ error: 'La date s’écrit AAAA-MM-JJ.' })
       }
       const body = {
         structure: props.id,
@@ -218,7 +218,7 @@ const PainFormNoDeps = Html.component({
       AsyncResult.isFailure($.queries.history)
         ? $.evolve({
             pending: false,
-            error: `Enregistré, mais la page ne s'est pas rechargée : ${failureOf($.queries.history)}`,
+            error: `Enregistré, mais la page ne s’est pas rechargée : ${failureOf($.queries.history)}`,
           })
         : $.evolve({ pending: false }).emit(PainFormEvents.Saved({ time })),
     FailedLogPain: ($, { reason }) => $.evolve({ pending: false, error: reason }),
@@ -318,7 +318,7 @@ const PainFormNoDeps = Html.component({
                   .attrs({
                     rows: '3',
                     maxlength: '2000',
-                    placeholder: "Ce que tu ressens, ce qui l'a déclenché…",
+                    placeholder: 'Ce que tu ressens, ce qui l’a déclenché…',
                   })
                   .value(model.text)
                   .on('input', ({ value }) => PainFormMessage.UpdatedText({ text: value }))

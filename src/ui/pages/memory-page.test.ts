@@ -77,7 +77,7 @@ describe('MemoryPage', () => {
         yield* play
           .expect(Locator.tag('main'))
           .toHaveText(
-            /En retard.*Rappeler le garage pour la courroiehier à 10:00.*Aujourd’hui.*Acheter des piles20:00.*Dans la semaine.*Dentistemardi à 14:00.*Sans date.*La taille du filtre.*Déjà fait.*Envoyer la facture de novembre/su
+            /En retard.*Rappeler le garage pour la courroie.?hier à 10:00.*Aujourd’hui.*Acheter des piles.?20:00.*Dans la semaine.*Dentiste.?mardi à 14:00.*Sans date.*La taille du filtre.*Déjà fait.*Envoyer la facture de novembre/su
           )
         yield* play.expect(Locator.className('thing-late')).toHaveText('hier à 10:00')
         yield* play
@@ -336,7 +336,7 @@ describe('MemoryPage', () => {
       const play = yield* HtmlPlay.make(MemoryPage, {})
       yield* play.click(editing('Dentiste', 'button', 'À demain'))
       yield* play.expect(heading('Demain')).toExist()
-      yield* play.expect(Locator.tag('main')).toHaveText(/Demain.*Dentiste14:00.*Sans date/su)
+      yield* play.expect(Locator.tag('main')).toHaveText(/Demain.*Dentiste.?14:00.*Sans date/su)
       // Already tomorrow, it is not offered again; a done thing is not moved
       yield* play.expect(editing('Dentiste', 'button', 'À demain')).toBeAbsent()
       yield* play
@@ -428,7 +428,7 @@ describe('MemoryPage', () => {
         yield* play
           .expect(Locator.tag('main'))
           .toHaveText(
-            /En retard.*Rappeler le garage.*Acheter des pilesaujourd’hui à 20:00.*Dans la semaine/su
+            /En retard.*Rappeler le garage.*Acheter des piles.?aujourd’hui à 20:00.*Dans la semaine/su
           )
         yield* play.expect(box).toHaveValue('Rappeler Paul')
         yield* play.expect(box).toBeFocused()
@@ -462,7 +462,7 @@ describe('MemoryPage', () => {
         yield* play
           .expect(Locator.tag('main'))
           .toHaveText(
-            /En retard.*Rappeler le garage.*Acheter des pilesaujourd’hui à 20:00.*Dans la semaine/su
+            /En retard.*Rappeler le garage.*Acheter des piles.?aujourd’hui à 20:00.*Dans la semaine/su
           )
         yield* play.expect(heading('Aujourd’hui')).toBeAbsent()
         yield* play.expect(Locator.className('thing-late')).toHaveCount(2)

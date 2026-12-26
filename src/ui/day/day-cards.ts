@@ -44,7 +44,7 @@ const Bar = <M>(h: Html.H<M>, percent: number) =>
   h.div.class('bar').children(h.i.style({ width: `${percent}%` }))
 
 // What is left to eat, or eaten when there is no plan
-export const EnergyCard = <M>(h: Html.H<M>, energy: Energy, href: string) => {
+const EnergyCard = <M>(h: Html.H<M>, energy: Energy, href: string) => {
   const { eaten_kcal: eaten, target_kcal: target, protein_g, protein_target_g } = energy
   const left = eaten === null || target === null ? null : target - eaten
   return Card(h, { place: 'meals', icon: 'utensils', title: 'Énergie', href }, [
@@ -85,7 +85,7 @@ const NightBar = <M>(h: Html.H<M>, from: string, to: string) => {
   return (
     end > start &&
     end <= 1 &&
-    h.div.class('night-bar').children(
+    h.div(
       h.div
         .class('bar')
         .children(h.i.style({ width: `${(end - start) * 100}%`, marginLeft: `${start * 100}%` })),
@@ -97,7 +97,7 @@ const NightBar = <M>(h: Html.H<M>, from: string, to: string) => {
   )
 }
 
-export const NightCard = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>) =>
+const NightCard = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>) =>
   Card(
     h,
     {
@@ -126,7 +126,7 @@ export const NightCard = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>)
 const minutesSaid = (minutes: number) => hours(minutes * 60)
 
 // Seven days, a column each: what is done, full; what is planned, pale
-export const WeekCard = <M>(h: Html.H<M>, week: WeekView, href: string) => {
+const WeekCard = <M>(h: Html.H<M>, week: WeekView, href: string) => {
   const columns = Arr.map(week.days, ({ day, today, sessions }) => {
     const sum = (state: 'done' | 'planned') =>
       Arr.reduce(
@@ -179,7 +179,7 @@ const VERDICT: Record<NonNullable<DayGoal['verdict']>, string> = {
 const sofarOf = (goal: DayGoal) => (goal.due === 0 ? 'nouveau' : `${goal.done} sur ${goal.due}`)
 
 // The race in so many days, the goals and how their method holds
-export const AheadCard = <M>(
+const AheadCard = <M>(
   h: Html.H<M>,
   view: Pick<DayView, 'race' | 'goals'>,
   features: ReadonlyArray<Feature>

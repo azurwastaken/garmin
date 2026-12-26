@@ -2,6 +2,7 @@ import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { anatomyCatalog } from '../../test/fixtures.ts'
+import { labelFrom } from '../anatomy/catalog.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
 
@@ -259,6 +260,7 @@ const ROWS: ReadonlyArray<Row> = [
             when: ['descente'],
             since: '2026-12-22',
           },
+          where: labelFrom(anatomyCatalog)('patellar_ligament_r'),
         },
       ],
     },

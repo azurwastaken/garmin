@@ -164,7 +164,7 @@ describe('FoodPage', () => {
       assert.strictEqual(play.root.head().title, 'Repas')
       yield* play
         .expect(Locator.className('lead'))
-        .toHaveText(/^Il te reste au plus 1\s?805\s?kcal, dont au plus 113\s?g de protéines\.$/u)
+        .toHaveText(/^Il te reste environ 1\s?805\s?kcal, dont 113\s?g de protéines\.$/u)
       yield* play.expect(Locator.className('food-ring')).toHaveText(/^1\s?805\s?kcal restantes$/u)
       yield* play
         .expect(Locator.className('food-macros'))
@@ -182,9 +182,7 @@ describe('FoodPage', () => {
         Locator.inside(Locator.className('table-view'), Locator.tag('tr'))
       )
       assert.deepStrictEqual(
-        latest === undefined
-          ? []
-          : Arr.map(Locator.all(latest, Locator.tag('td')), Locator.textOf),
+        latest === undefined ? [] : Arr.map(Locator.all(latest, Locator.tag('td')), Locator.textOf),
         ['jeu. 10 déc.', '≥\u00A017\u00A0g', '≥\u00A06\u00A0g', '≥\u00A00\u00A0g']
       )
     }).pipe(over(layer))

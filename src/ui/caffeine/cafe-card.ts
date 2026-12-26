@@ -81,14 +81,14 @@ const ShortNightNote = <M>(h: Html.H<M>, today: CaffeineToday) => {
   if (night.kind === 'unknown') {
     return h.p
       .class('note')
-      .children("La nuit dernière n'est pas encore synchronisée par la montre.")
+      .children('La nuit dernière n’est pas encore synchronisée par la montre.')
   }
   if (night.kind === 'fine' || !night.warning) {
     return null
   }
   const slept = hours(night.sleep_h * 3600)
   const noMore = today.cutoff_passed
-    ? `plus de café aujourd'hui (le seuil de ${today.cutoff.clock} est passé)`
+    ? `plus de café aujourd’hui (le seuil de ${today.cutoff.clock} est passé)`
     : `plus de café après ${today.cutoff.clock}`
   return h.div
     .class('tip cafe-tip')
@@ -99,7 +99,7 @@ const ShortNightNote = <M>(h: Html.H<M>, today: CaffeineToday) => {
       h.p
         .class('note')
         .children(
-          `La caféine masque la fatigue sans la rembourser, et elle repousse l'endormissement. Le mieux : ${noMore}, ${MORNING_LIGHT_MIN.min} à ${MORNING_LIGHT_MIN.max} min dehors à la lumière du jour dans l'heure qui suit le réveil (la lumière du matin avance l'horloge interne), et viser le coucher de ${today.bedtime.clock} ce soir. Dormir trop peu fait manger environ ${SHORT_SLEEP_EXTRA_KCAL} kcal de plus par jour (Al Khatib et al. 2017).`
+          `La caféine masque la fatigue sans la rembourser, et elle repousse l’endormissement. Le mieux : ${noMore}, ${MORNING_LIGHT_MIN.min} à ${MORNING_LIGHT_MIN.max} min dehors à la lumière du jour dans l’heure qui suit le réveil (la lumière du matin avance l’horloge interne), et viser le coucher de ${today.bedtime.clock} ce soir. Dormir trop peu fait manger environ ${SHORT_SLEEP_EXTRA_KCAL} kcal de plus par jour (Al Khatib et al. 2017).`
         )
     )
 }
@@ -217,7 +217,7 @@ const CafeLine = (
     ),
     model.open && QuickDrinks(h, model.pending),
     today.over_day_limit &&
-      h.p.class('status bad').children(`Plus de ${DAY_LIMIT_MG} mg aujourd'hui`),
+      h.p.class('status bad').children(`Plus de ${DAY_LIMIT_MG} mg aujourd’hui`),
     night.kind === 'short' &&
       night.warning &&
       h.p
@@ -292,7 +292,7 @@ const CafeCardNoDeps = Html.component({
           return $.evolve({ error: 'La caféine se compte entre 1 et 1000 mg.' })
         }
         if (time !== undefined && !isClock(time)) {
-          return $.evolve({ error: "L'heure s'écrit HH:MM." })
+          return $.evolve({ error: 'L’heure s’écrit HH:MM.' })
         }
         return log({
           kind: $.model.kind,
@@ -330,11 +330,11 @@ const CafeCardNoDeps = Html.component({
       h.h2('Un café ?'),
       ShortNightNote(h, today),
       today.over_day_limit &&
-        h.p.class('status bad').children(`Plus de ${DAY_LIMIT_MG} mg aujourd'hui`),
+        h.p.class('status bad').children(`Plus de ${DAY_LIMIT_MG} mg aujourd’hui`),
       today.strong.length > 0 &&
         h.p
           .class('status wait')
-          .children(`Plus de ${DOSE_LIMIT_MG} mg d'un coup (${today.strong[0]?.clock})`),
+          .children(`Plus de ${DOSE_LIMIT_MG} mg d’un coup (${today.strong[0]?.clock})`),
       Cups(h, model.pending),
       h.details.class('cafe-other').children(
         h.summary('Une autre boisson'),
@@ -394,12 +394,12 @@ const CafeCardNoDeps = Html.component({
       Undo(h, undo, model.pending),
       ErrorLine(h, model.error),
 
-      h.h3.class('cafe-today').children("Aujourd'hui"),
+      h.h3.class('cafe-today').children('Aujourd’hui'),
       today.intakes.length === 0
-        ? h.p.class('note').children("Rien de noté aujourd'hui.")
+        ? h.p.class('note').children('Rien de noté aujourd’hui.')
         : h.ul
             .class('lines cafe-list')
-            .attr('aria-label', "Aujourd'hui")
+            .attr('aria-label', 'Aujourd’hui')
             .children(
               Arr.map(today.intakes, (intake) =>
                 h.li.key(intake.time).children(

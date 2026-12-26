@@ -77,7 +77,7 @@
   font-weight: 580;
 }
 .week-day-date {
-  font: 700 24px/1.1 var(--figure);
+  font: var(--figure-weight) 24px/1.1 var(--figure);
   font-variant-numeric: tabular-nums;
 }
 .week-day.today :is(.week-day-name, .week-day-date) {
@@ -335,7 +335,7 @@ a.session-name:hover {
   font-weight: 540;
 }
 .figure-value {
-  font: 700 28px/1.05 var(--figure);
+  font: var(--figure-weight) 28px/1.05 var(--figure);
   font-variant-numeric: tabular-nums;
 }
 .figure-reference {

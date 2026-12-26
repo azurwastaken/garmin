@@ -25,7 +25,7 @@ const scaleOf = (values: ReadonlyArray<number>, band: Band | null) => {
 
 // The line through the values present, broken where one is missing; its points as shares of the
 // box (0 to 1), for the end dot
-export const lineOf = (values: ReadonlyArray<number | null>, band: Band | null) => {
+const lineOf = (values: ReadonlyArray<number | null>, band: Band | null) => {
   const y = scaleOf(present(values), band)
   const x = (index: number) =>
     Num.round(values.length <= 1 ? W / 2 : (index / (values.length - 1)) * W, 2)

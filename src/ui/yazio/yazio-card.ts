@@ -7,21 +7,23 @@ import { plural } from '../../format.ts'
 import type { YazioLoginResult, YazioStatus } from '../../yazio/sync.ts'
 import { GarminTag } from '../queries/tags.ts'
 import { Api } from '../rpc.ts'
+import { AccountRow, since } from '../strava/account-row.ts'
+import type { AccountState } from '../strava/account-row.ts'
 
-// The Yazio account (the connection page): is it connected, log it in (email, password), its last
-// sync, log it out. Every call goes through the API; the queries carrying the Garmin tag then read
+// The Yazio account, as a row of the accounts page: is it connected, log it in (email, password),
+// its last sync, log it out. Every call goes through the API; the queries carrying the Garmin tag then read
 // again, and the account's new state comes back in the card's props.
 
 // What logging in came to: a fixed word, never Yazio's text
 const LOGIN: Record<YazioLoginResult, { readonly good: boolean; readonly text: string }> = {
   connected: {
     good: true,
-    text: 'Yazio connecté : la première synchro prend les 90 derniers jours.',
+    text: 'Yazio est connecté, la première synchro prend les 90 derniers jours.',
   },
   refused: { good: false, text: 'Yazio a refusé l’email ou le mot de passe.' },
   failed: {
     good: false,
-    text: 'Yazio : la connexion a échoué (voir les logs du serveur), réessaie.',
+    text: 'La connexion à Yazio a échoué (voir les logs du serveur). Réessaie.',
   },
 }
 
@@ -46,6 +48,7 @@ const Secret = Schema.Redacted(Schema.String)
 const YazioCardMessage = UiSchema.TaggedEnum({
   SubmittedLogin: { email: Schema.String, password: Secret },
   AnsweredLogin: { result: LoginResult },
+  ClickedRow: { open: Schema.Boolean },
   ClickedReconnect: {},
   ClickedLogout: {},
   CompletedConfirm: { confirmed: Schema.Boolean },
@@ -90,7 +93,7 @@ const Status = <M>(h: Html.H<M>, { logged_in, refused, connected_at }: YazioStat
     : h.span
         .class('status', 'good')
         .children(
-          `Connecté : ton journal arrive sur la page Nutrition depuis le ${written(connected_at, dayOf)}`
+          `Connecté. Ton journal arrive sur la page Nutrition depuis le ${written(connected_at, dayOf)}`
         )
 }
 
@@ -115,21 +118,42 @@ const syncOf = (last: YazioStatus['last']) => {
   }
 }
 
+// The row: whether the diary still comes, and when it last did
+export const yazioState = (status: YazioStatus, now: number | null): AccountState => {
+  const sub = 'Ton journal de repas'
+  if (!status.logged_in) {
+    return { tone: 'wait', word: 'Non connecté', sub }
+  }
+  const { last } = status
+  if (status.refused || last?._tag === 'LoggedOut') {
+    return { tone: 'bad', word: 'Session refusée', sub }
+  }
+  if (last === null) {
+    return { tone: 'good', word: 'Connecté', sub }
+  }
+  return last._tag === 'Synced'
+    ? { tone: 'good', word: 'À jour', sub: `Synchro ${since(last.at, now)}` }
+    : { tone: 'bad', word: 'Synchro en échec', sub: `Essai ${since(last.at, now)}` }
+}
+
 const YazioCardNoDeps = Html.component({
   name: 'YazioCard',
-  props: Schema.Struct({ yazio: Json<YazioStatus>() }),
+  props: Schema.Struct({ yazio: Json<YazioStatus>(), now: Schema.NullOr(Schema.Finite) }),
   model: Schema.Struct({
     result: Schema.NullOr(LoginResult),
     // The form, asked for over a session that holds
     relogin: Schema.Boolean,
     logoutFailed: Schema.Boolean,
+    // The row opened or closed by hand
+    open: Schema.NullOr(Schema.Boolean),
   }),
   message: YazioCardMessage,
   // Back on the page, what a call came to is no longer told
   restore: false,
 }).make({
-  init: () => ({ result: null, relogin: false, logoutFailed: false }),
+  init: () => ({ result: null, relogin: false, logoutFailed: false, open: null }),
   update: {
+    ClickedRow: ($, { open }) => $.evolve({ open: () => open }),
     SubmittedLogin: ($, { email, password }) =>
       $.run(
         YazioLogin.make({ email, password }).pipe(
@@ -151,7 +175,7 @@ const YazioCardNoDeps = Html.component({
       ),
     CompletedConfirm: ($, { confirmed }) =>
       confirmed
-        ? $.set({ result: null, relogin: false, logoutFailed: false }).run(
+        ? $.evolve({ result: null, relogin: false, logoutFailed: false }).run(
             YazioLogout.make().pipe(
               Command.match({
                 onSuccess: () => YazioCardMessage.SucceededLogout(),
@@ -165,11 +189,21 @@ const YazioCardNoDeps = Html.component({
     FailedLogout: ($) => $.evolve({ logoutFailed: true }),
   },
   view: (h, model) => {
-    const { yazio } = h.props
+    const { yazio, now } = h.props
     const answer = model.result === null ? null : LOGIN[model.result]
     const pending = h.isRunning(YazioLogin)
-    return h.div.class('card').children(
-      h.h2('Yazio'),
+    const state = yazioState(yazio, now)
+    const open = model.open ?? (state.tone === 'bad' || answer !== null || model.relogin)
+    return AccountRow(
+      h,
+      {
+        key: 'yazio',
+        name: 'Yazio',
+        icon: 'utensils',
+        state,
+        open,
+        toggle: YazioCardMessage.ClickedRow({ open: !open }),
+      },
       answer !== null &&
         h.p
           .class('note')
@@ -178,26 +212,27 @@ const YazioCardNoDeps = Html.component({
       h.p
         .class('note')
         .children(
-          'Tes repas, kcal et macros notés dans Yazio, relus toutes les 30 minutes et comparés à ta cible du jour. Yazio n’a pas d’API publique : l’app se connecte comme son app mobile, et peut casser le jour où Yazio change la sienne.'
+          'Tes repas, kcal et macros notés dans Yazio, relus toutes les 30 minutes et comparés à ta cible du jour. Yazio n’a pas d’API publique. L’app se connecte comme son app mobile, et peut casser le jour où Yazio change la sienne.'
         ),
       yazio.logged_in &&
         h.div
           .class('table-wrap')
           .children(
-            h.table(
-              h.tbody(
-                h.tr(
-                  h.td.class('muted').children('Session enregistrée'),
-                  h.td(when(yazio.saved_at))
-                ),
-                h.tr(h.td.class('muted').children('Synchro'), h.td(syncOf(yazio.last)))
+            h.table
+              .class('facts-table')
+              .children(
+                h.tbody(
+                  h.tr(
+                    h.td.class('muted').children('Session enregistrée'),
+                    h.td(when(yazio.saved_at))
+                  ),
+                  h.tr(h.td.class('muted').children('Synchro'), h.td(syncOf(yazio.last)))
+                )
               )
-            )
           ),
       (!yazio.logged_in || yazio.refused || model.relogin) &&
         h.form
           .class('stack')
-          .style({ marginTop: '12px' })
           .on('submit', ({ fields }) =>
             YazioCardMessage.SubmittedLogin({
               email: fields['email'] ?? '',
@@ -220,28 +255,27 @@ const YazioCardNoDeps = Html.component({
               })
             ),
             h.button
-              .class('primary')
+              .class('secondary')
               .attr('type', 'submit')
               .disabled(pending)
               .children(pending ? 'Connexion à Yazio…' : 'Se connecter à Yazio'),
             h.p
               .class('note', 'muted')
               .children(
-                'Le mot de passe part directement à Yazio et n’est jamais enregistré. Un compte créé avec Google ou Apple n’a pas de mot de passe : définis-en un dans l’app Yazio.'
+                'Le mot de passe part directement à Yazio et n’est jamais enregistré. Un compte créé avec Google ou Apple n’a pas de mot de passe. Définis-en un dans l’app Yazio.'
               )
           ),
       yazio.logged_in &&
         h.div
-          .class('row')
-          .style({ marginTop: '12px' })
+          .class('row', 'account-actions')
           .children(
             !yazio.refused &&
               h.button
-                .class('secondary')
+                .class('link')
                 .on('click', YazioCardMessage.ClickedReconnect())
                 .children('Reconnecter'),
             h.button
-              .class('secondary')
+              .class('link')
               .disabled(h.isRunning(YazioLogout))
               .on('click', YazioCardMessage.ClickedLogout())
               .children('Déconnecter')

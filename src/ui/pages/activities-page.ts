@@ -1,6 +1,5 @@
 import {
   Array as Arr,
-  Layer,
   Number as Num,
   Option,
   Order,
@@ -31,16 +30,12 @@ import { StackedColumns } from '../charts/stacked-columns.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
 import { GetActivities } from '../queries/get-activities.ts'
-import { GetRuns } from '../queries/get-runs.ts'
 import { AppRoute } from '../routes.ts'
 
 // Séances, Sport's diary: what this week is against the usual one, twelve weeks of hours by sport,
 // then every session of the period, by week or by month, each row a link to it. One sport at a time
 // when the URL asks; the period is the page's own choice. From 1024px the period's sums stand
 // beside the list.
-//
-// shortcut: today comes from the runs' view (GetRuns), the only light one that carries it; once
-// the activities' view carries its own, read it there (requests/seances.md).
 
 type Activity = ActivitiesView['activities'][number]
 
@@ -87,14 +82,17 @@ const sumOf = (activities: ReadonlyArray<Activity>, value: (activity: Activity) 
 export const timeSaid = (seconds: number) =>
   seconds < 3600 ? `${fmt(Math.round(seconds / 60))} min` : hours(seconds)
 
-// Aujourd'hui, Hier, Jeudi 24 décembre, Mardi 3 juin 2025
-export const daySaid = (day: string, today: string) => {
+// aujourd’hui, hier, jeudi 24 décembre, mardi 3 juin 2025
+const dayWords = (day: string, today: string) => {
   const ago = daysBetween(day, today)
   if (ago === 0) {
-    return 'Aujourd’hui'
+    return 'aujourd’hui'
   }
-  return ago === 1 ? 'Hier' : Str.capitalize(withYear(longDay, day, today))
+  return ago === 1 ? 'hier' : withYear(longDay, day, today)
 }
+
+// The same at the head of a line
+export const daySaid = (day: string, today: string) => Str.capitalize(dayWords(day, today))
 
 const MONTHS = [
   'janvier',
@@ -155,7 +153,7 @@ const byMonth = (period: Period) => period === 'year' || period === 'all'
 const groupKey = (period: Period, day: string) => (byMonth(period) ? monthOf(day) : mondayOf(day))
 
 // The sessions in groups, newest first, as they came
-export const groupsOf = (activities: ReadonlyArray<Activity>, period: Period) =>
+const groupsOf = (activities: ReadonlyArray<Activity>, period: Period) =>
   Arr.isReadonlyArrayNonEmpty(activities)
     ? pipe(
         activities,
@@ -211,7 +209,7 @@ export const weekLead = (story: WeekStory, today: string) => {
     }
     return story.last === null
       ? 'Pas encore de séance.'
-      : `Pas de séance depuis ${Str.uncapitalize(daySaid(story.last, today))}.`
+      : `Pas de séance depuis ${dayWords(story.last, today)}.`
   }
   const done = plural(count, 'séance')
   if (usual === null || usual.seconds === 0) {
@@ -260,7 +258,7 @@ const familyOf = (sportKey: string) =>
   Arr.findFirstIndex(FAMILIES, (family) => family.has(sportKey)).pipe(Option.getOrElse(() => 2))
 
 // The DRAWN_WEEKS weeks ending with this one: hours by family, the families of none left out
-export const weekColumns = (activities: ReadonlyArray<Activity>, today: string) => {
+const weekColumns = (activities: ReadonlyArray<Activity>, today: string) => {
   const monday = mondayOf(today)
   const weeks = Arr.makeBy(DRAWN_WEEKS, (index) => addDays(monday, -7 * (DRAWN_WEEKS - 1 - index)))
   const hoursOf = (week: string, family: number) =>
@@ -345,7 +343,7 @@ export const sportIcon = (sportKey: string): IconName =>
   )
 
 // The period summed up: sessions, time, distance, load, and the time of each sport
-export const periodSums = (activities: ReadonlyArray<Activity>) => {
+const periodSums = (activities: ReadonlyArray<Activity>) => {
   const sports = pipe(
     Arr.groupBy(activities, (a) => a.sport),
     (bySport) =>
@@ -571,7 +569,6 @@ const ActivitiesPageNoDeps = Html.component({
       query: GetActivities,
       args: ({ props }) => ({ sport: props.route.search.sport ?? null }),
     },
-    runs: { query: GetRuns, args: () => ({ span: 26 as const }) },
   },
 }).make({
   init: () => ({ period: 'quarter' as const }),
@@ -579,28 +576,23 @@ const ActivitiesPageNoDeps = Html.component({
   head: () => [Head.title('Séances')],
   view: (h, model) => {
     const chosen = h.props.route.search.sport
-    const today = AsyncResult.isSuccess(h.queries.runs) ? h.queries.runs.value.today : null
-    const Loaded = ({ activities, sports }: ActivitiesView) => {
+    const Loaded = ({ today, activities, sports }: ActivitiesView) => {
       if (activities.length === 0) {
         // None at all, or none of the sport the address names
         return sports.length === 0
           ? [PageHead(h, 'Pas encore de séance.'), Empty(h)]
           : [PageHead(h, 'Aucune séance de ce sport.'), Filters(h, chosen, sports, model.period)]
       }
-      const day = today ?? activities[0]?.day ?? ''
-      const start = periodStart(model.period, day)
+      const start = periodStart(model.period, today)
       const shown = start === null ? activities : Arr.filter(activities, (a) => a.day >= start)
       const effort = effortOf(
         Arr.flatMap(shown, (a) => (a.training_load === null ? [] : [a.training_load]))
       )
-      const story = weekStory(activities, day)
+      const story = weekStory(activities, today)
       return [
-        PageHead(
-          h,
-          today === null ? `${plural(activities.length, 'séance')}.` : weekLead(story, day)
-        ),
+        PageHead(h, weekLead(story, today)),
         h.div.class('sessions-page').children(
-          today !== null && WeekCard(h, activities, story, day),
+          WeekCard(h, activities, story, today),
           Filters(h, chosen, sports, model.period),
           shown.length > 0 && Sums(h, shown, model.period),
           h.div.class('session-groups').children(
@@ -614,7 +606,7 @@ const ActivitiesPageNoDeps = Html.component({
                     .children('Voir tout')
                 )
               : Arr.map(groupsOf(shown, model.period), (group) =>
-                  Group(h, group, byMonth(model.period), day, effort)
+                  Group(h, group, byMonth(model.period), today, effort)
                 )
           )
         ),
@@ -639,6 +631,4 @@ const PageHead = <M>(h: Html.H<M>, lead: string | null) =>
     .class('page-head')
     .children(h.div(h.h1('Séances'), lead !== null && h.p.class('lead').children(lead)))
 
-export const ActivitiesPage = ActivitiesPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetActivities.layer, GetRuns.layer))
-)
+export const ActivitiesPage = ActivitiesPageNoDeps.pipe(Component.provide(GetActivities.layer))

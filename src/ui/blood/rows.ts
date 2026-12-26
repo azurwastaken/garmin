@@ -4,24 +4,19 @@ import type { Html } from 'effect/ui/html'
 import type { BloodMarker, BloodRow } from '../../blood/analysis.ts'
 import { G158 } from '../../blood/markers.ts'
 import { fmt, percentSaid, shortDate, withYear } from '../../format.ts'
+import { Icon } from '../kit/icons.ts'
 
-// A test's rows on /bilans, as the rules read them: each value on the lab's range, its change since
-// the last test against the marker's normal variation, what can distort it with its source, and
-// why its urgency could not be checked. The words say what the rules found, never a disease.
+import { PLAIN, rangeOf, standing } from './words.ts'
+
+// A test's rows on /bilans, as the rules read them: each value in plain words before the lab's term,
+// on a bar of the lab's range with its mark, said in words; its change since the last test against
+// the marker's normal variation; what can distort it, with its source, said when it is why the
+// value is to look at and folded otherwise; why its urgency could not be checked. The words say
+// what the rules found, never a disease.
 
 // A value as the lab printed it: « < 4 mg/L »
 const printed = ({ qualifier, value, unit }: BloodMarker) =>
   `${qualifier === null ? '' : `${qualifier}\u00A0`}${fmt(value, 3)}${unit === '' ? '' : `\u00A0${unit}`}`
-
-const boundsSaid = ({ low, high }: BloodMarker) => {
-  if (low !== null && high !== null) {
-    return `Bornes ${fmt(low, 3)} à ${fmt(high, 3)}.`
-  }
-  if (low !== null) {
-    return `Borne basse ${fmt(low, 3)}.`
-  }
-  return high === null ? 'Pas de bornes imprimées.' : `Borne haute ${fmt(high, 3)}.`
-}
 
 const changeSaid = (change: BloodRow['change'], today: string) => {
   if (change === null) {
@@ -50,11 +45,10 @@ const uncheckedSaid = ({ level, marker }: BloodRow) => {
     : `Urgence non vérifiée : le labo donne « ${printed(marker)} », pas le chiffre exact.`
 }
 
-const RANGE_SAID = { low: 'Trop bas', high: 'Trop haut' }
-
-// The range and the value on the row's hairline, in %: two bounds take the middle three fifths,
-// one bound alone the side it guards from 0; the value stays on the line. None for a value without
-// a level: « < 5 » against 3 to 20 has no place on it
+// The range and the value on the row's bar, in %: two bounds take the middle three fifths, one
+// bound alone the side it guards from 0; the value stays on the bar. None for a value without a
+// level: « < 5 » against 3 to 20 has no place on it. `low` and `high`: where each bound printed
+// sits, for its figure under the bar
 const scaleOf = ({ marker: { low, high, value }, level }: BloodRow) => {
   if (level.range === 'none') {
     return null
@@ -63,45 +57,97 @@ const scaleOf = ({ marker: { low, high, value }, level }: BloodRow) => {
     Num.clamp((100 * (value - from)) / (to - from), { minimum: 2, maximum: 98 })
   if (low !== null && high !== null && high > low) {
     const margin = (high - low) / 3
-    return { left: 20, width: 60, mark: at(low - margin, high + margin) }
+    return { left: 20, width: 60, mark: at(low - margin, high + margin), low: 20, high: 80 }
   }
   if (high !== null && high > 0) {
-    return { left: 0, width: 60, mark: at(0, high / 0.6) }
+    return { left: 0, width: 60, mark: at(0, high / 0.6), low: null, high: 60 }
   }
-  return low !== null && low > 0 ? { left: 40, width: 60, mark: at(0, low / 0.4) } : null
+  return low !== null && low > 0
+    ? { left: 40, width: 60, mark: at(0, low / 0.4), low: 40, high: null }
+    : null
 }
 
 const Source = <M>(h: Html.H<M>, href: string) =>
-  h.a.attrs({ href, target: '_blank', rel: 'noreferrer' }).children('source →')
+  h.a.attrs({ href, target: '_blank', rel: 'noreferrer' }).children('source')
+
+const Note = <M>(h: Html.H<M>, note: BloodRow['notes'][number], index: number) =>
+  h.p.key(String(index)).class('note').children(`${note.text} `, Source(h, note.source))
+
+// The bar: the lab's range on a track, the value's mark on it, the bounds' figures under it
+const Scale = <M>(h: Html.H<M>, row: BloodRow, out: boolean) => {
+  const scale = scaleOf(row)
+  if (scale === null) {
+    return false
+  }
+  const Bound = (at: number | null, value: number | null) =>
+    at !== null &&
+    value !== null &&
+    h.span
+      .class('blood-bound')
+      .style({ left: `${at}%` })
+      .children(fmt(value, 3))
+  return h.div
+    .class('blood-scale')
+    .attr('aria-hidden', 'true')
+    .children(
+      h.span.class('blood-track'),
+      h.span.class('blood-range').style({ left: `${scale.left}%`, width: `${scale.width}%` }),
+      h.span.class('blood-mark', out && 'out').style({ left: `${scale.mark}%` }),
+      Bound(scale.low, row.marker.low),
+      Bound(scale.high, row.marker.high)
+    )
+}
 
 const Row = <M>(h: Html.H<M>, row: BloodRow, today: string, index: number) => {
-  const scale = scaleOf(row)
   const { range } = row.level
   const out = range === 'low' || range === 'high'
+  const where = standing(row)
+  const norm = rangeOf(row.marker)
+  const change = changeSaid(row.change, today)
   const unchecked = uncheckedSaid(row)
-  const said = Arr.join(
-    Arr.filter([boundsSaid(row.marker), changeSaid(row.change, today)], (part) => part !== null),
-    ' '
-  )
-  return h.li.key(String(index)).children(
-    h.span.class('line-main').children(row.label),
-    h.strong(printed(row.marker)),
-    scale !== null &&
+  const plain = row.marker.marker === null ? null : PLAIN[row.marker.marker]
+  // What puts a value in « À regarder » is said; the rest is folded under it
+  const said = Arr.filter(row.notes, (note) => note.look)
+  const folded = Arr.filter(row.notes, (note) => !note.look)
+  return h.li
+    .key(String(index))
+    .class('blood-row')
+    .children(
       h.div
-        .class('blood-scale')
-        .attr('aria-hidden', 'true')
+        .class('blood-row-head')
         .children(
-          h.span.class('blood-range').style({ left: `${scale.left}%`, width: `${scale.width}%` }),
-          h.span.class('blood-mark', out && 'out').style({ left: `${scale.mark}%` })
+          h.div
+            .class('line-main')
+            .children(
+              h.span.class('blood-name').children(plain ?? row.label),
+              plain !== null && h.small(row.label)
+            ),
+          h.strong.class('blood-value').children(printed(row.marker))
         ),
-    h.p
-      .class('blood-said')
-      .children(out && h.span.class('status bad').children(RANGE_SAID[range]), h.span(said)),
-    unchecked !== null && h.p.class('note').children(unchecked),
-    Arr.map(row.notes, (note) =>
-      h.p.class('note').children(`${note.text} `, Source(h, note.source))
+      Scale(h, row, out),
+      h.p
+        .class('blood-said')
+        .children(
+          h.span.class('status', where.kind).children(where.words),
+          norm !== null && h.span(`norme ${norm}`)
+        ),
+      change !== null &&
+        h.p
+          .class('blood-change')
+          .children(
+            row.change !== null &&
+              row.change !== 'unit' &&
+              Icon(h, row.change.percent < 0 ? 'trending-down' : 'trending-up', 16),
+            change
+          ),
+      unchecked !== null && h.p.class('note').children(unchecked),
+      Arr.map(said, (note, at) => Note(h, note, at)),
+      folded.length > 0 &&
+        h.details.class('blood-why').children(
+          h.summary(`À savoir (${folded.length})`),
+          Arr.map(folded, (note, at) => Note(h, note, at))
+        )
     )
-  )
 }
 
 export const RowList = <M>(
@@ -115,17 +161,23 @@ export const RowList = <M>(
     .attr('aria-label', label)
     .children(Arr.map(rows, (row, index) => Row(h, row, today, index)))
 
-// The rows within the bounds, by group, in the catalogue's order the rows already have
+// The rows within the range, a family a fold, in the catalogue's order the rows already have
 export const ByGroup = <M>(h: Html.H<M>, rows: ReadonlyArray<BloodRow>, today: string) =>
-  Arr.flatMap(Arr.dedupe(Arr.map(rows, (row) => row.group)), (group) => [
-    h.h3.key(group).children(group),
-    RowList(
-      h,
-      group,
-      Arr.filter(rows, (row) => row.group === group),
-      today
-    ),
-  ])
+  Arr.map(Arr.dedupe(Arr.map(rows, (row) => row.group)), (group) => {
+    const members = Arr.filter(rows, (row) => row.group === group)
+    return h.details
+      .key(group)
+      .class('blood-family')
+      .children(
+        h.summary(
+          h.span.class('blood-family-name').children(group),
+          h.span
+            .class('blood-family-count')
+            .children(members.length === 1 ? '1 valeur' : `${members.length} valeurs`)
+        ),
+        RowList(h, group, members, today)
+      )
+  })
 
 const isUrgent = (row: BloodRow) =>
   row.level.urgent.kind === 'low' || row.level.urgent.kind === 'high'

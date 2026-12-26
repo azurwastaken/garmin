@@ -368,7 +368,7 @@ html:has(.shell) {
     display: block;
     margin-left: auto;
     padding: 4px 8px;
-    border-radius: 6px;
+    border-radius: min(6px, var(--round-1));
     background: color-mix(in srgb, var(--accent-ink) 16%, transparent);
     font: 13px/1 var(--sans);
   }

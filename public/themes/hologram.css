@@ -118,6 +118,7 @@
   --voice-spacing: 0;
   --sans: 'D-DIN', 'DIN Alternate', 'Bahnschrift', system-ui, sans-serif;
   --figure: 'D-DIN', 'DIN Alternate', 'Bahnschrift', system-ui, sans-serif;
+  --figure-weight: 700;
   --mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --round-1: 2px;
   --round-2: 2px;
@@ -242,8 +243,9 @@
 :root .hero {
   text-shadow: 0 0 24px color-mix(in srgb, var(--place) 40%, transparent);
 }
-/* The buttons: two corners cut (but under the focus ring, which the cut would hide) */
-:root :is(button.primary, a.cta, button.secondary, .file-button, .say-button):not(:focus-visible) {
+/* The filled buttons: two corners cut (but under the focus ring, which the cut would hide); an
+   outlined one keeps its four, the cut would open its outline */
+:root :is(button.primary, a.cta:not(.quiet), .file-button, .say-button):not(:focus-visible) {
   clip-path: var(--cut);
 }
 :root :is(button.secondary, a.cta.quiet) {
@@ -258,10 +260,6 @@
   background: var(--accent);
   color: var(--accent-ink);
   box-shadow: none;
-}
-/* A share of a whole: square ends */
-:root :is(.segmented .part, .week-bar, .week-bar i) {
-  border-radius: 0;
 }
 /* A choice among a few, and the clocks: in the mono */
 :root :is(.periods a, .moment-when, .dial-clock) {
