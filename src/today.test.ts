@@ -55,6 +55,26 @@ describe('verdict', () => {
       hrv: { value: 44, normal: 40, limit: 36 },
       resting_hr: { value: 53, normal: 54, limit: 57 },
       recovery_h: 0,
+      missing_only: [],
+    })
+  })
+
+  test('names the measures missing when they alone hold it orange', () => {
+    expect(judge({ hrv: null })).toMatchObject({
+      light: 'orange',
+      missing_only: [{ measure: 'hrv', tonight: true }],
+    })
+    expect(judge({}, history(28, { hrv: [] }))).toMatchObject({
+      light: 'orange',
+      missing_only: [{ measure: 'hrv', tonight: false }],
+    })
+    expect(judge({ hrv: null, recovery_time_h: 13 })).toMatchObject({
+      light: 'orange',
+      missing_only: [],
+    })
+    expect(judge({ hrv: null, resting_hr: 57 })).toMatchObject({
+      light: 'orange',
+      missing_only: [],
     })
   })
 

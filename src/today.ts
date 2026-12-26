@@ -25,6 +25,12 @@ interface Measure {
   readonly limit: number
 }
 
+// A measure that is missing: tonight's value, or its normal (too few nights)
+interface Missing {
+  readonly measure: 'hrv' | 'resting_hr'
+  readonly tonight: boolean
+}
+
 export type Verdict =
   // No reading for today, or one with neither measure (a sync before the night is processed)
   | { readonly kind: 'no-night' }
@@ -41,6 +47,9 @@ export type Verdict =
       readonly hrv: Measure | null
       readonly resting_hr: Measure | null
       readonly recovery_h: number | null
+      // The measures missing, when they alone hold the light orange (none off, Garmin's recovery
+      // done); empty otherwise
+      readonly missing_only: ReadonlyArray<Missing>
     }
 
 // The measures' names, as the reasons and the home page's legend say them
@@ -73,7 +82,7 @@ const normalOf = (values: ReadonlyArray<number>): Normal | null => {
 }
 
 type Assessment =
-  | { readonly kind: 'missing'; readonly reason: string }
+  | { readonly kind: 'missing'; readonly tonight: boolean; readonly reason: string }
   | { readonly kind: 'off'; readonly measure: Measure; readonly reason: string }
   | { readonly kind: 'normal'; readonly measure: Measure }
 
@@ -87,10 +96,14 @@ const assess = (
   floor: number
 ): Assessment => {
   if (raw === null) {
-    return { kind: 'missing', reason: `${label} non mesurée cette nuit` }
+    return { kind: 'missing', tonight: true, reason: `${label} non mesurée cette nuit` }
   }
   if (normal === null) {
-    return { kind: 'missing', reason: `pas assez de nuits pour la normale de la ${label}` }
+    return {
+      kind: 'missing',
+      tonight: false,
+      reason: `pas assez de nuits pour la normale de la ${label}`,
+    }
   }
   const value = Math.round(raw)
   const spread = Math.max(floor, normal.sd)
@@ -134,10 +147,14 @@ export const verdict = (today: string, readings: ReadonlyArray<Reading>): Verdic
   const resting = assess(MEASURE_LABELS.resting_hr, night.resting_hr, restingNormal, 'above', 3)
   const recovering = (night.recovery_time_h ?? 0) > RECOVERING_H
   const offs = Arr.filter([hrv, resting], (assessment) => assessment.kind === 'off').length
-  const missing = hrv.kind === 'missing' || resting.kind === 'missing'
+  const missing = Arr.flatMap(
+    [['hrv', hrv] as const, ['resting_hr', resting] as const],
+    ([measure, assessment]) =>
+      assessment.kind === 'missing' ? [{ measure, tonight: assessment.tonight }] : []
+  )
   return {
     kind: 'judged',
-    light: lightOf(offs, recovering || missing),
+    light: lightOf(offs, recovering || missing.length > 0),
     reasons: present([
       reasonOf(hrv),
       reasonOf(resting),
@@ -146,6 +163,7 @@ export const verdict = (today: string, readings: ReadonlyArray<Reading>): Verdic
     hrv: measureOf(hrv),
     resting_hr: measureOf(resting),
     recovery_h: night.recovery_time_h,
+    missing_only: offs === 0 && !recovering ? missing : [],
   }
 }
 

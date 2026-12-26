@@ -349,6 +349,31 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     ],
   ],
   [
+    'an orange from a measure only missing',
+    { clock: '07:42', readings: readings({ hrv: null }), planned: [session('Footing 45’')] },
+    [
+      'Bonjour.',
+      'Tu as dormi 7 h 21, ta HRV n’a pas été mesurée cette nuit.',
+      'Fais la séance prévue.',
+      '[Voir la séance → /semaine]',
+    ],
+  ],
+  [
+    'an orange from a measure only missing, the watch off at night',
+    {
+      clock: '07:42',
+      readings: readings({ hrv: null }),
+      night: null,
+      planned: [session('Footing 45’')],
+    },
+    [
+      'Bonjour.',
+      'Ta HRV n’a pas été mesurée cette nuit.',
+      'Fais la séance prévue.',
+      '[Voir la séance → /semaine]',
+    ],
+  ],
+  [
     'away with a pain',
     {
       clock: '08:00',
