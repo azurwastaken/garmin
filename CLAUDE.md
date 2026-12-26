@@ -33,8 +33,10 @@ keep anything personal out of it.
   (`src/ui/routes.ts`), its sections on a core page read the settings.
 - **Look:** the drawing is in `src/ui/styles/`, a file a family of parts, shared by the themes; a
   theme (`public/themes/<theme>.css`) is its tokens, plus the rare override that starts with
-  `:root`. No colour, font or radius outside the tokens, space from the scale 4 8 12 16 24 32 48 64
-  96, and a class a page uses is styled there (`src/ui/themes.test.ts`). A page says what its data
+  `:root`. No colour or font outside the tokens, a radius a token (`50%` a disc, `999px` a pill),
+  space from the scale 4 8 12 16 24 32 48 64 96 (2 6 10 20 40 inside a part; what lines a part up
+  with another is listed in the test), and a class a page uses is styled there
+  (`src/ui/themes.test.ts`). A page says what its data
   mean in one sentence, then the figure that matters, its drawing, and the rest folded.
 - **The running server:** never `pkill`/`killall` node by pattern; stop only processes you
   started, and use another port for test servers. Deployment and the single-writer rule:
