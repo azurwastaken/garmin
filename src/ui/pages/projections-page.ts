@@ -1,46 +1,40 @@
-import { Layer, Schema, Array as Arr, Option, String as Str } from 'effect'
+import { Layer, Schema, Array as Arr, Option } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Component, Head } from 'effect/ui'
-import type { View } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import type { ProjectionsView } from '../../api/views.ts'
-import { dayLabel, fmt, hours, longDay, sport } from '../../format.ts'
-import { SAFE_HIGH, SAFE_LOW, SPIKE } from '../../vision/load.ts'
+import type { ProjectionsView, RunsView } from '../../api/views.ts'
+import { dayLabel, duration, fmt, hours, longDay, sport } from '../../format.ts'
+import { SAFE_HIGH, SAFE_LOW } from '../../vision/load.ts'
 import type { TargetRace } from '../../vision/projections.ts'
 import { FIT_WEEKS, MAX_AHEAD_WEEKS, MIN_WEEKS } from '../../vision/trend.ts'
 import type { Projection } from '../../vision/trend.ts'
 import { LineChart } from '../charts/line-chart.ts'
 import type { LinePoint } from '../charts/line-chart.ts'
 import { shortDay } from '../charts/shared.ts'
-import type { ValueFormat } from '../charts/shared.ts'
+import { Icon } from '../kit/icons.ts'
+import {
+  changeOf,
+  distanceName,
+  leversOf,
+  raceDay,
+  timeLead,
+  weightSaid,
+} from '../projections/words.ts'
+import type { Time } from '../projections/words.ts'
 import { GetProjections } from '../queries/get-projections.ts'
+import { GetRuns } from '../queries/get-runs.ts'
 import { GetSettings } from '../queries/get-settings.ts'
 import { AppRoute } from '../routes.ts'
 
-// Where the last weeks lead: Garmin's predicted time for the next race's distance and the weight,
-// carried to the race day with their band, and the training load where the planned sessions take
-// it. Trends, not forecasts: the page says so, and how they are drawn. The race is the races
-// part's (see features.ts), the weight the nutrition part's: each shows while its part is on.
+// « Qu'est-ce que je vaux aujourd'hui ? » Garmin's predicted time for the next race's distance, how
+// it moved and where its last weeks lead by race day, in its band; the other distances; what the
+// training load says of the weeks to come, as sentences; then the load and the weight drawn, and
+// the method folded. Trends, not forecasts. The race is the races part's (see features.ts), the
+// weight the nutrition part's: each shows while its part is on.
 
 type Trend = Extract<Projection, { readonly kind: 'trend' }>
-
-// "−1 min 30 / sem.", "+0,2 kg / sem.": a slope with its sign, none on one that reads zero
-const signed = (value: number, text: (magnitude: number) => string) => {
-  const magnitude = text(Math.abs(value))
-  const sign = value < 0 ? '−' : '+'
-  return `${magnitude === text(0) ? '' : sign}${magnitude} / sem.`
-}
-const minutes = (seconds: number) => {
-  const whole = Math.round(seconds)
-  return whole < 60
-    ? `${whole} s`
-    : `${Math.floor(whole / 60)} min ${Str.padStart(String(whole % 60), 2, '0')}`
-}
-const kg = (value: number) => `${fmt(value, 1)} kg`
-const KG: ValueFormat = { kind: 'number', digits: 1, unit: 'kg' }
-const ratio = (value: number | null | undefined) =>
-  value === null || value === undefined ? '–' : fmt(value, 2)
+type H = Html.H<never>
 
 // The weeks read, then the weeks ahead, dashed, in their band: the band opens at the last week
 const trendPoints = (trend: Trend, race: TargetRace | null): Array<LinePoint> => {
@@ -68,311 +62,387 @@ const trendPoints = (trend: Trend, race: TargetRace | null): Array<LinePoint> =>
   ]
 }
 
-// Why a trend carries nowhere: no race ahead, or one too far for the weeks read. Nothing to say
-// while the races part is off: there is no race to carry it to.
-const NoTarget = <M>(h: Html.H<M>, race: TargetRace | null, races: boolean) => {
-  if (race === null) {
-    return (
-      races &&
-      h.p
-        .class('note muted')
-        .children('Aucune course à venir : ajoute-en une pour voir où la tendance mène le jour J.')
-    )
-  }
-  return h.p
-    .class('note muted')
-    .children(
-      `${race.name} est à plus de ${MAX_AHEAD_WEEKS} semaines : trop loin pour y prolonger ${FIT_WEEKS} semaines.`
-    )
-}
-
-const TooFew = <M>(h: Html.H<M>, weeks: number, what: string) =>
+// Why a trend carries nowhere: a race too far for the weeks read. Without a race, nothing to say.
+const TooFar = (h: H, race: TargetRace | null) =>
+  race !== null &&
   h.p
     .class('note muted')
     .children(
-      `Pas encore assez de recul : ${weeks} semaine${weeks > 1 ? 's' : ''} sur les ${MIN_WEEKS} qu’il faut, avec ${what}.`
+      `${race.name} est à plus de ${MAX_AHEAD_WEEKS} semaines, trop loin pour y prolonger ${FIT_WEEKS} semaines.`
     )
 
-const Fact = <M>(h: Html.H<M>, label: string, value: string, note?: View.Input<M>) =>
-  h.div(
-    h.div.class('label').children(label),
-    h.div.class('value').children(value),
-    note !== undefined && h.div.class('note muted').children(note)
-  )
-
-// A trend's card: the last reading, where it leads on race day, its slope, then its chart
-const TrendCard = <M>(
-  h: Html.H<M>,
-  options: {
-    readonly key: string
-    readonly heading: string
-    readonly sub: string
-    readonly now: string
-    readonly last: { readonly day: string; readonly value: number } | null
-    readonly projection: Projection
-    readonly race: TargetRace | null
-    readonly races: boolean
-    readonly write: (value: number) => string
-    readonly slope: (value: number) => string
-    readonly format: ValueFormat
-    readonly title: string
-    readonly what: string
-    readonly invert?: boolean
-    // Beside the facts (the course's own prediction)
-    readonly extra?: View.Input<M>
-  }
-) => {
-  const { projection, race, write } = options
-  const target =
-    projection.kind === 'trend' ? Option.getOrUndefined(Arr.last(projection.ahead)) : undefined
-  return h.section
-    .key(options.key)
-    .class('card')
+const TooFew = (h: H, weeks: number, what: string) =>
+  h.p
+    .class('note muted')
     .children(
-      h.h2(options.heading),
-      h.p.class('sub').children(options.sub),
-      h.div
-        .class('facts')
+      `Pas encore assez de recul. ${weeks} semaine${weeks > 1 ? 's' : ''} sur les ${MIN_WEEKS} qu’il faut, avec ${what}.`
+    )
+
+const raceLink = (h: H, race: TargetRace, words: string) =>
+  h.a.attr('href', AppRoute.Race.href({ params: { slug: race.slug } })).children(words)
+
+// The course's own prediction, beside Garmin's flat one
+const Course = (h: H, race: TargetRace | null) =>
+  race !== null &&
+  race.predicted_s !== null &&
+  h.p
+    .class('note proj-course')
+    .children(
+      `Sur son parcours, avec le dénivelé, la prévision de la course dit ${hours(race.predicted_s)}. `,
+      raceLink(h, race, 'Voir la course')
+    )
+
+// The time that matters: today's, how it moved, where it leads in its band, then its drawing
+const TimeHero = (h: H, time: Time & { readonly last: object }, race: TargetRace | null) => {
+  const { projection } = time
+  const change = projection.kind === 'trend' ? changeOf(projection) : null
+  const ahead = raceDay(projection)
+  return h.section
+    .key('time')
+    .class('card proj-hero')
+    .children(
+      h.h2(`${distanceName(time.label)}, selon ta montre`),
+      h.p.class('hero').children(hours(time.last.value)),
+      h.p
+        .class('proj-against')
         .children(
-          Fact(
-            h,
-            options.now,
-            options.last === null ? '–' : write(options.last.value),
-            options.last === null ? '' : dayLabel(options.last.day)
-          ),
-          target !== undefined &&
-            race !== null &&
-            Fact(
-              h,
-              `Le ${shortDay(race.date)}, si ça continue`,
-              write(target.value),
-              `entre ${write(target.low)} et ${write(target.high)}`
-            ),
-          projection.kind === 'trend' &&
-            Fact(
-              h,
-              'Tendance',
-              signed(projection.slope, options.slope),
-              `sur ${projection.weeks.length} semaines`
-            ),
-          options.extra
+          change !== null && [h.strong(change.gain), ` ${change.since}. `],
+          h.span.class('muted').children('Une estimation de Garmin, sur route plate.')
         ),
+      ahead !== null &&
+        race !== null &&
+        h.p
+          .class('proj-ahead')
+          .children(
+            `Le ${longDay(race.date)}, si ça continue, `,
+            h.strong(hours(ahead.value)),
+            hours(ahead.low) === hours(ahead.high)
+              ? '.'
+              : `, entre ${hours(ahead.low)} et ${hours(ahead.high)}.`
+          ),
       projection.kind === 'too-few'
-        ? TooFew(h, projection.weeks, options.what)
+        ? TooFew(h, projection.weeks, 'une prédiction Garmin')
         : [
             LineChart(h, {
-              key: options.key,
+              key: 'time',
               props: {
                 points: trendPoints(projection, race),
                 color: 'var(--series-1)',
-                format: options.format,
-                title: options.title,
+                format: { kind: 'hours' },
+                title: 'Prédiction Garmin',
                 projectionLabel: 'si la tendance continue',
                 bandLabel: 'fourchette à 80 %',
-                ...(options.invert === true ? { invert: true } : {}),
-                height: 170,
+                invert: true,
+                height: 200,
               },
             }),
-            target === undefined && NoTarget(h, race, options.races),
-          ]
+            ahead === null && TooFar(h, race),
+          ],
+      Course(h, race)
     )
 }
 
-const TimeCard = <M>(h: Html.H<M>, view: ProjectionsView, races: boolean) => {
-  const { race, time } = view
-  if (time === null) {
-    return h.section
-      .key('time')
-      .class('card')
+// A trail: Garmin's flat predictions do not hold, the course's own does
+const TrailHero = (h: H, race: TargetRace | null) =>
+  h.section
+    .key('time')
+    .class('card proj-hero')
+    .children(
+      h.h2(race === null ? 'La prochaine course' : race.name),
+      race?.predicted_s !== null && race?.predicted_s !== undefined
+        ? [
+            h.p.class('hero').children(hours(race.predicted_s)),
+            h.p
+              .class('proj-against')
+              .children(
+                'La prévision du parcours, avec son dénivelé. ',
+                raceLink(h, race, 'Voir la course')
+              ),
+          ]
+        : h.p
+            .class('note')
+            .children(
+              'La prévision du parcours est sur sa ',
+              race === null ? 'page' : raceLink(h, race, 'page'),
+              '.'
+            )
+    )
+
+// Garmin's predictions, by the column of each distance
+const DISTANCES = [
+  { label: '5 km', name: '5 km', of: (p: Predictions) => p.race_5k_s },
+  { label: '10 km', name: '10 km', of: (p: Predictions) => p.race_10k_s },
+  { label: 'semi-marathon', name: 'Semi', of: (p: Predictions) => p.race_half_s },
+  { label: 'marathon', name: 'Marathon', of: (p: Predictions) => p.race_marathon_s },
+] as const
+type Predictions = NonNullable<RunsView['predictions']>
+
+// Under an hour as a watch writes it, 19:42; else 1 h 31
+const raceTime = (seconds: number) => (seconds < 3600 ? duration(seconds) : hours(seconds))
+
+// The distances other than the race's, as Garmin predicts them today
+const Others = (h: H, predictions: Predictions | null, shown: string | null) => {
+  const others = Arr.filter(
+    DISTANCES,
+    (distance) =>
+      distance.label !== shown && predictions !== null && distance.of(predictions) !== null
+  )
+  return (
+    predictions !== null &&
+    others.length > 0 &&
+    h.section
+      .key('others')
+      .class('card proj-others')
       .children(
-        h.h2('Temps prédit'),
-        h.p
-          .class('note muted')
+        h.h2(shown === null ? 'Tes distances' : 'Tes autres distances'),
+        h.div
+          .class('facts')
           .children(
-            `${race?.name ?? 'La prochaine course'} est un trail : les prédictions de Garmin, sur route, ne s’y appliquent pas. La prévision du parcours est sur sa `,
-            race === null
-              ? 'page'
-              : h.a
-                  .attr('href', AppRoute.Race.href({ params: { slug: race.slug } }))
-                  .children('page'),
-            '.'
-          )
+            Arr.map(others, (distance) =>
+              h.div
+                .key(distance.label)
+                .children(
+                  h.div.class('label').children(distance.name),
+                  h.div.class('value').children(raceTime(distance.of(predictions) ?? 0))
+                )
+            )
+          ),
+        h.p.class('note muted').children(`Selon Garmin, le ${longDay(predictions.day)}.`)
       )
-  }
-  return TrendCard(h, {
-    key: 'time',
-    heading: `Temps prédit, ${time.label}`,
-    sub: 'La prédiction de Garmin, semaine par semaine · plus haut, plus rapide',
-    now: 'Garmin aujourd’hui',
-    last: time.last,
-    projection: time.projection,
-    race,
-    races,
-    write: hours,
-    slope: minutes,
-    format: { kind: 'hours' },
-    title: 'Prédiction Garmin',
-    what: 'une prédiction Garmin',
-    invert: true,
-    extra:
-      race !== null &&
-      race.predicted_s !== null &&
-      Fact(
-        h,
-        'Sur le parcours',
-        hours(race.predicted_s),
-        h.a
-          .attr('href', AppRoute.Race.href({ params: { slug: race.slug } }))
-          .children('prévision de la course')
-      ),
-  })
+  )
 }
 
-// Where a ratio stands against the safe zone
-const zoneOf = (value: number | null | undefined) => {
-  if (value === null || value === undefined) {
-    return ''
-  }
-  if (value < SAFE_LOW) {
-    return 'sous la zone : la charge retombe'
-  }
-  if (value <= SAFE_HIGH) {
-    return 'dans la zone'
-  }
-  return value <= SPIKE ? 'au-dessus de la zone' : 'un pic : à éviter'
-}
+const Levers = (h: H, load: ProjectionsView['load']) =>
+  h.section
+    .key('levers')
+    .class('card proj-levers')
+    .children(
+      h.h2('Ce qui le ferait bouger'),
+      h.ul
+        .class('lines')
+        .children(
+          Arr.map(leversOf(load), (lever, index) =>
+            h.li
+              .key(String(index))
+              .children(Icon(h, lever.icon, 20), h.p.class('line-main').children(lever.text))
+          )
+        )
+    )
 
-const LoadCard = <M>(h: Html.H<M>, load: ProjectionsView['load']) => {
-  const { points, planned } = load
-  const today = Option.getOrUndefined(Arr.findLast(points, (point) => !point.projected))
-  const end = Option.getOrUndefined(Arr.last(points))
-  const ahead = end?.projected === true ? end : undefined
+const Planned = (h: H, planned: ProjectionsView['load']['planned']) =>
+  planned.length > 0 &&
+  h.details.class('proj-planned').children(
+    h.summary(`Les séances prévues (${planned.length})`),
+    h.ul
+      .class('lines')
+      .attr('aria-label', 'Séances prévues')
+      .children(
+        Arr.map(planned, (session, index) =>
+          h.li
+            .key(`${session.day}-${index}`)
+            .children(
+              h.div
+                .class('line-main')
+                .children(
+                  session.name,
+                  h.small(
+                    session.load === null
+                      ? `${dayLabel(session.day)}, non estimée, pas de séance récente de ${session.sport === null ? 'ce sport' : sport(session.sport)}`
+                      : dayLabel(session.day)
+                  )
+                ),
+              session.load !== null &&
+                h.div.class('line-side').children(`charge ${fmt(session.load)}`)
+            )
+        )
+      )
+  )
+
+const Load = (h: H, load: ProjectionsView['load']) => {
+  const today = Option.getOrUndefined(Arr.findLast(load.points, (point) => !point.projected))
   return h.section
     .key('load')
-    .class('card')
+    .class('card proj-load')
     .children(
       h.h2('Charge et forme'),
       h.p
-        .class('sub')
+        .class('note')
         .children(
-          `La charge des 7 derniers jours (aiguë) sur celle d’une semaine moyenne des 28 (chronique) · entre ${fmt(SAFE_LOW, 1)} et ${fmt(SAFE_HIGH, 1)}, la forme se construit sans à-coup`
+          `Ta charge des 7 derniers jours sur ta semaine moyenne des 28. Entre ${fmt(SAFE_LOW, 1)} et ${fmt(SAFE_HIGH, 1)}, la forme se construit sans à-coup.`
         ),
-      today === undefined
-        ? h.p
-            .class('note muted')
-            .children(
-              'Pas encore 28 jours de séances : la charge chronique n’est pas encore connue.'
+      today !== undefined &&
+        h.div
+          .class('facts')
+          .children(
+            h.div(
+              h.div.class('label').children('7 derniers jours'),
+              h.div.class('value').children(fmt(today.acute))
+            ),
+            h.div(
+              h.div.class('label').children('Semaine moyenne'),
+              h.div.class('value').children(fmt(today.chronic))
             )
+          ),
+      today !== undefined &&
+        LineChart(h, {
+          key: 'load',
+          props: {
+            points: Arr.map(load.points, (point) => ({
+              key: point.day,
+              label: dayLabel(point.day),
+              tick: shortDay(point.day),
+              value: point.ratio,
+              lo: SAFE_LOW,
+              hi: SAFE_HIGH,
+              projected: point.projected,
+            })),
+            color: 'var(--series-1)',
+            format: { kind: 'number', digits: 2 },
+            title: 'Ratio aiguë / chronique',
+            projectionLabel: 'avec les séances prévues',
+            bandLabel: `zone ${fmt(SAFE_LOW, 1)}–${fmt(SAFE_HIGH, 1)}`,
+            height: 150,
+          },
+        }),
+      Planned(h, load.planned)
+    )
+}
+
+const Weight = (h: H, view: ProjectionsView) => {
+  const { weight, race } = view
+  const said = weightSaid(weight, race)
+  const { projection } = weight
+  return h.section
+    .key('weight')
+    .class('card proj-weight')
+    .children(
+      h.h2('Poids'),
+      said !== null && h.p.class('proj-said').children(said),
+      projection.kind === 'too-few'
+        ? TooFew(h, projection.weeks, 'une pesée')
         : [
-            h.div
-              .class('facts')
-              .children(
-                Fact(h, 'Aiguë, 7 jours', fmt(today.acute)),
-                Fact(h, 'Chronique, par semaine', fmt(today.chronic)),
-                Fact(h, 'Ratio aujourd’hui', ratio(today.ratio), zoneOf(today.ratio)),
-                ahead !== undefined &&
-                  Fact(
-                    h,
-                    `Le ${shortDay(ahead.day)}, avec le prévu`,
-                    ratio(ahead.ratio),
-                    zoneOf(ahead.ratio)
-                  )
-              ),
             LineChart(h, {
-              key: 'load',
+              key: 'weight',
               props: {
-                points: Arr.map(points, (point) => ({
-                  key: point.day,
-                  label: dayLabel(point.day),
-                  tick: shortDay(point.day),
-                  value: point.ratio,
-                  lo: SAFE_LOW,
-                  hi: SAFE_HIGH,
-                  projected: point.projected,
-                })),
+                points: trendPoints(projection, race),
                 color: 'var(--series-1)',
-                format: { kind: 'number', digits: 2 },
-                title: 'Ratio aiguë / chronique',
-                projectionLabel: 'avec les séances prévues',
-                bandLabel: `zone ${fmt(SAFE_LOW, 1)}–${fmt(SAFE_HIGH, 1)}`,
-                height: 170,
+                format: { kind: 'number', digits: 1, unit: 'kg' },
+                title: 'Poids',
+                projectionLabel: 'si la tendance continue',
+                bandLabel: 'fourchette à 80 %',
+                height: 150,
               },
             }),
-          ],
-      planned.length === 0
-        ? h.p
-            .class('note muted')
-            .children(
-              'Rien de prévu au calendrier Garmin dans les 4 semaines, donc pas de projection. Elle viendra avec les séances du plan.'
-            )
-        : [
-            h.p
-              .class('note')
-              .children(
-                `Les séances prévues${ahead === undefined ? ', aucune estimable : pas de projection' : ''}`
-              ),
-            h.ul
-              .class('note')
-              .attr('aria-label', 'Séances prévues')
-              .children(
-                Arr.map(planned, (session, index) =>
-                  h.li
-                    .key(`${session.day}-${index}`)
-                    .children(
-                      `${dayLabel(session.day)} · ${session.name}`,
-                      h.span
-                        .class('muted')
-                        .children(
-                          ` · ${
-                            session.load === null
-                              ? `non estimée, pas de séance récente de ${session.sport === null ? 'ce sport' : sport(session.sport)}`
-                              : `charge ${fmt(session.load)} estimée`
-                          }`
-                        )
-                    )
-                )
-              ),
+            raceDay(projection) === null && TooFar(h, race),
           ]
     )
 }
 
-const Loaded = <M>(
-  h: Html.H<M>,
+// A slope with its sign, none on one that reads zero: −29 s, +0,2 kg
+const signed = (value: number, text: (magnitude: number) => string) => {
+  const magnitude = text(Math.abs(value))
+  if (magnitude === text(0)) {
+    return magnitude
+  }
+  return `${value < 0 ? '−' : '+'}${magnitude}`
+}
+const seconds = (value: number) => `${Math.round(value)} s`
+const kg = (value: number) => `${fmt(value, 1)} kg`
+
+const Method = (h: H, view: ProjectionsView, nutrition: boolean) => {
+  const slopes = [
+    view.time?.projection.kind === 'trend' &&
+      `ta prédiction ${signed(view.time.projection.slope, seconds)} par semaine`,
+    nutrition &&
+      view.weight.projection.kind === 'trend' &&
+      `ton poids ${signed(view.weight.projection.slope, kg)} par semaine`,
+  ]
+  const said = Arr.filter(slopes, (slope): slope is string => typeof slope === 'string')
+  return h.details
+    .key('method')
+    .class('proj-method')
+    .children(
+      h.summary('Comment c’est calculé'),
+      h.p(
+        `Où mènent les ${FIT_WEEKS} dernières semaines si rien ne change. Une tendance, pas une promesse.`
+      ),
+      said.length > 0 && h.p(`Sur ${FIT_WEEKS} semaines, ${Arr.join(said, ', ')}.`),
+      h.p(
+        'La médiane de chaque semaine, puis la pente de Theil–Sen, la médiane des pentes entre toutes les paires de semaines, qu’une semaine à part ne fait pas pencher. La fourchette vient de l’intervalle à 80 % de cette pente. Le bruit d’une semaine à l’autre s’y ajoute.'
+      ),
+      h.p(
+        'La charge d’une séance prévue est sa durée fois la charge par minute de tes séances récentes du même sport. Les prédictions de Garmin valent pour une route plate.'
+      )
+    )
+}
+
+// Nothing to say yet: what will come here, and the one thing to do
+const Empty = (h: H) =>
+  h.div
+    .key('empty')
+    .class('empty')
+    .children(
+      h.p(
+        'Ici, ce que tu vaux sur 5 km, 10 km, semi et marathon, et où ça mène le jour de ta course. Ta montre le calcule après quelques sorties avec le cardio.'
+      ),
+      h.a
+        .class('cta')
+        .attr('href', AppRoute.Garmin.href({ search: {} }))
+        .children('Relier ma montre')
+    )
+
+const predictionsOf = (runs: AsyncResult.AsyncResult<RunsView, unknown>) =>
+  Option.getOrNull(Option.map(AsyncResult.value(runs), (view) => view.predictions))
+
+const Loaded = (
+  h: H,
   view: ProjectionsView,
-  parts: { readonly races: boolean; readonly nutrition: boolean }
+  parts: {
+    readonly nutrition: boolean
+    readonly predictions: Predictions | null
+  }
 ) => {
-  const { race } = view
+  const { race, time, load } = view
+  const lead = timeLead(time, race)
+  const hasLoad = load.points.length > 0 || load.planned.length > 0
+  const hasWeight = parts.nutrition && view.weight.last !== null
+  const empty = lead === null && parts.predictions === null && !hasLoad && !hasWeight
+  const hero =
+    time === null
+      ? TrailHero(h, race)
+      : time.last !== null && TimeHero(h, { ...time, last: time.last }, race)
   return [
-    h.p
-      .key('sub')
-      .class('sub')
+    h.header
+      .key('head')
+      .class('page-head')
       .children(
-        `Où mènent les ${FIT_WEEKS} dernières semaines si rien ne change${race === null ? '' : `, jusqu’au ${race.name} le ${longDay(race.date)}`}. Une tendance, pas une promesse.`
+        h.div(
+          h.h1('Projections'),
+          h.p.class('lead').children(lead ?? 'Ta montre n’a pas encore de prédiction.')
+        )
       ),
-    TimeCard(h, view, parts.races),
-    parts.nutrition &&
-      TrendCard(h, {
-        key: 'weight',
-        heading: 'Poids',
-        sub: 'La médiane de tes pesées, semaine par semaine',
-        now: 'Dernière pesée',
-        last: view.weight.last,
-        projection: view.weight.projection,
-        race,
-        races: parts.races,
-        write: kg,
-        slope: kg,
-        format: KG,
-        title: 'Poids',
-        what: 'une pesée',
-      }),
-    LoadCard(h, view.load),
-    h.p
-      .key('method')
-      .class('note muted')
-      .children(
-        'Méthode : la médiane de chaque semaine, puis la pente de Theil–Sen, la médiane des pentes entre toutes les paires de semaines, qu’une semaine à part ne fait pas pencher. La fourchette vient de l’intervalle à 80 % de cette pente. Le bruit d’une semaine à l’autre s’y ajoute. La charge d’une séance prévue est sa durée fois la charge par minute de tes séances récentes du même sport.'
-      ),
+    empty
+      ? Empty(h)
+      : [
+          h.div
+            .key('top')
+            .class('proj-top')
+            .children(
+              hero,
+              h.div
+                .class('proj-pane')
+                .children(
+                  Others(h, parts.predictions, time?.last === null ? null : (time?.label ?? null)),
+                  Levers(h, load)
+                )
+            ),
+          (hasLoad || hasWeight) &&
+            h.div
+              .key('more')
+              .class('proj-more')
+              .children(hasLoad && Load(h, load), parts.nutrition && Weight(h, view)),
+        ],
+    Method(h, view, parts.nutrition),
   ]
 }
 
@@ -383,6 +453,8 @@ const ProjectionsPageNoDeps = Html.component({
   queries: {
     projections: { query: GetProjections, args: () => ({}) },
     settings: { query: GetSettings, args: () => ({}) },
+    // Garmin's prediction for every distance, the latest
+    runs: { query: GetRuns, args: () => ({ span: 26 as const }) },
   },
 }).make({
   init: () => ({}),
@@ -390,21 +462,28 @@ const ProjectionsPageNoDeps = Html.component({
   head: () => [Head.title('Projections')],
   view: (h) => {
     // Off until the settings say so, as the shell's nav
-    const on = (feature: 'races' | 'nutrition') =>
+    const nutrition =
       AsyncResult.isSuccess(h.queries.settings) &&
-      h.queries.settings.value.features.includes(feature)
-    return h.main(
-      h.h1('Projections'),
-      AsyncResult.match(h.queries.projections, {
-        onInitial: () => h.p.class('muted').children('Chargement…'),
-        onFailure: () => h.p.attr('role', 'alert').children('Les projections ne se chargent pas.'),
+      h.queries.settings.value.features.includes('nutrition')
+    return h.main.class('page projections').children(
+      ...AsyncResult.match(h.queries.projections, {
+        onInitial: () => [
+          h.h1('Projections'),
+          h.div
+            .class('skeleton proj-waiting')
+            .children(h.span.class('sr-only').children('Chargement…')),
+        ],
+        onFailure: () => [
+          h.h1('Projections'),
+          h.p.attr('role', 'alert').children('Les projections ne se chargent pas.'),
+        ],
         onSuccess: ({ value }) =>
-          Loaded(h, value, { races: on('races'), nutrition: on('nutrition') }),
+          Loaded(h, value, { nutrition, predictions: predictionsOf(h.queries.runs) }),
       })
     )
   },
 })
 
 export const ProjectionsPage = ProjectionsPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetProjections.layer, GetSettings.layer))
+  Component.provide(Layer.mergeAll(GetProjections.layer, GetSettings.layer, GetRuns.layer))
 )

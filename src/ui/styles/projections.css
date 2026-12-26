@@ -1,1 +1,130 @@
-/* Projections, the times today's form is worth */
+/* Projections: the time today's form is worth and where it leads, the other distances and what
+   would move it beside it from 1440px (under it before), then the load and the weight */
+.proj-top,
+.proj-pane,
+.proj-more {
+  display: grid;
+  gap: 16px;
+}
+.proj-top > section,
+.proj-pane > section,
+.proj-more > section {
+  margin-top: 0;
+}
+.proj-more {
+  margin-top: 16px;
+}
+@media (min-width: 600px) {
+  .proj-pane {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    align-items: start;
+  }
+}
+@media (min-width: 1024px) {
+  .proj-more {
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    align-items: start;
+  }
+}
+@media (min-width: 1440px) {
+  .proj-top {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 24px;
+    align-items: start;
+  }
+  .proj-pane {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The figure, then what it is held against, then the drawing */
+.proj-hero > .hero {
+  margin-top: 12px;
+}
+.proj-against,
+.proj-ahead {
+  max-width: 40em;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.card > .proj-against {
+  margin-top: 12px;
+}
+.proj-against strong,
+.proj-ahead strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+.proj-hero .chart {
+  margin-top: 24px;
+}
+.card > .proj-course {
+  margin-top: 16px;
+}
+
+/* What would move the time, a sentence a line with its sign */
+.proj-levers .lines {
+  margin-top: 4px;
+}
+.proj-levers .lines > li {
+  flex-wrap: nowrap;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 0;
+}
+.proj-levers .lines > li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.proj-levers .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--place-ink);
+}
+.proj-levers .line-main {
+  font-size: 15px;
+}
+
+.proj-others .facts {
+  margin-top: 12px;
+}
+.card > .proj-said {
+  margin-top: 12px;
+  font-size: 15px;
+}
+.proj-load .facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+:is(.proj-load, .proj-weight) .chart {
+  margin-top: 16px;
+}
+.proj-planned {
+  margin-top: 16px;
+}
+.proj-planned > summary {
+  min-height: 44px;
+}
+
+/* The method and its limits, folded at the end */
+.proj-method {
+  max-width: 640px;
+  margin-top: 32px;
+}
+.proj-method > summary {
+  min-height: 44px;
+}
+.proj-method > p {
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.proj-waiting {
+  min-height: 420px;
+  margin-top: 24px;
+}
+.proj-others .facts {
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+}
+.projections .empty {
+  max-width: 640px;
+}
