@@ -1,15 +1,25 @@
 import { describe, expect, layer } from '@effect/vitest'
-import { Context, Effect, Layer, Schema, Array as Arr, String as Str } from 'effect'
+import {
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Path,
+  Schema,
+  Array as Arr,
+  String as Str,
+} from 'effect'
 import { FetchHttpClient, HttpRouter } from 'effect/http'
 import { RpcClient, RpcSerialization, RpcTest } from 'effect/rpc'
 
-import { testLayer } from '../../test/fixtures.ts'
+import { dataDir, put, testLayer } from '../../test/fixtures.ts'
 import { fakeGarmin, json } from '../../test/garmin.ts'
 import { over } from '../../test/over.ts'
 import { Services } from '../app.ts'
 import { InstantSchema } from '../caffeine/intake.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
+import { PLAN_PATH } from '../nutrition/plan.ts'
 import { SlugSchema } from '../races/slug.ts'
 import { Settings } from '../settings.ts'
 
@@ -391,6 +401,23 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           )
           yield* parts(client, [])
         })
+    )
+
+    test.effect('leaves a part whose file is broken out of the day, the rest kept', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['today', 'nutrition'])
+        yield* Effect.acquireRelease(put(PLAN_PATH, '{ not json'), () =>
+          Effect.andThen(dataDir, (dir) =>
+            Effect.flatMap(Effect.all([FileSystem.FileSystem, Path.Path]), ([fs, path]) =>
+              Effect.orDie(fs.remove(path.join(dir, PLAN_PATH)))
+            )
+          )
+        )
+        const day = yield* run(client, (api) => api.Day())
+        expect(day.energy).toBeNull()
+        expect(day.garmin.connected).toBe(false)
+        yield* parts(client, [])
+      }).pipe(Effect.scoped)
     )
 
     test.effect('logs a coffee, shows it today, then deletes it', () =>

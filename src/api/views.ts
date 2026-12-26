@@ -133,6 +133,9 @@ const dayGarminOf = (garmin: Effect.Success<typeof garminView>): DayGarmin => {
   }
 }
 
+const left = (feature: Feature, error: unknown) =>
+  Effect.as(Effect.logWarning(`the day leaves ${feature} out`, error), null)
+
 // The new home page: the whole day in one call (see day/view.ts). The sleep analysis runs once;
 // a part of the app that is off is not read
 export const day = Effect.gen(function* () {
@@ -140,8 +143,10 @@ export const day = Effect.gen(function* () {
   const today = parisWall(at).day
   const { features } = yield* Settings.use((settings) => settings.get)
   const on = (feature: Feature) => Arr.contains(features, feature)
+  // A part that is off is not read; one that fails (a broken plan or file) is left out, so the
+  // rest of the day stays up: its own page says why
   const when = <A, E, R>(feature: Feature, read: Effect.Effect<A, E, R>) =>
-    on(feature) ? read : Effect.succeed(null)
+    on(feature) ? Effect.catch(read, (error) => left(feature, error)) : Effect.succeed(null)
   const stats = yield* Stats
   const { plan } = yield* stats.sleepInsights(INSIGHT_MIN_DAYS)
   const board = yield* stats.dashboard({ sleepPlan: plan, strength: on('strength') })
@@ -154,7 +159,7 @@ export const day = Effect.gen(function* () {
     night: board.night,
     facts: yield* stats.week(today),
     load: { last7: board.last7.training_load, before7: board.previous7.training_load },
-    notes: board.day.notes,
+    notes: on('journal') ? board.day.notes : [],
     garmin: dayGarminOf(yield* garminView),
     scale: withings.user_id !== null,
     weighed: board.day.weighed,
