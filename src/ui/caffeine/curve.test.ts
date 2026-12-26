@@ -47,6 +47,11 @@ describe('shapeOf', () => {
     expect(shape?.future).not.toBe('')
   })
 
+  test('marks no last coffee when no more is advised', () => {
+    const shape = shapeOf({ curve, intakes: [coffee], cutoff: null, now: null, plot })
+    expect(shape?.cutoff).toBeNull()
+  })
+
   test('draws nothing without two points to join', () => {
     expect(shapeOf({ curve: Arr.take(curve, 6), intakes: [], cutoff, now: null, plot })).toBeNull()
   })

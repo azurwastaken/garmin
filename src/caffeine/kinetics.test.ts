@@ -200,6 +200,8 @@ describe('today', () => {
     expect(today.cutoff).toStrictEqual({ at: '2026-11-24T12:52:12.000Z', clock: '13:52' })
     expect(today.rule_cutoff).toStrictEqual({ at: '2026-11-24T13:42:00.000Z', clock: '14:42' })
     expect(today.cutoff_passed).toBe(false)
+    // Before the cut-off, but tonight is already over 25 mg
+    expect(today.one_more).toBeNull()
     expect(today.over_day_limit).toBe(false)
     expect(today.strong).toStrictEqual([])
     // No night stored for the 24th yet

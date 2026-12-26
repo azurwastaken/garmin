@@ -13,6 +13,7 @@ import {
   plural,
   sessionName,
   sport,
+  sportSaid,
   unbroken,
 } from '../../format.ts'
 import { LineChart } from '../charts/line-chart.ts'
@@ -28,7 +29,6 @@ import { GetActivity } from '../queries/get-activity.ts'
 import { GetSettings } from '../queries/get-settings.ts'
 import { GetStrength } from '../queries/get-strength.ts'
 import { AppRoute } from '../routes.ts'
-import { listed } from '../strength/words.ts'
 
 import { Fact, sportIcon, timeSaid } from './activities-page.ts'
 
@@ -103,18 +103,17 @@ const zoneThirds = (zones: Zones) => ({
 
 const isStrength = (a: Pick<Activity, 'sport'>) => Str.includes(a.sport, 'strength')
 
-type StrengthFigures = Pick<Activity, 'sport' | 'moving_s' | 'rpe'>
-type Exercise = { readonly name: string; readonly summary: string }
-
-// A strength session says nothing of endurance: its exercises and their sets when they are known,
-// else its time and its effort
-export const strengthLead = (a: StrengthFigures, exercises: ReadonlyArray<Exercise>) => {
-  const noun = `Une séance de ${Str.toLowerCase(sport(a.sport))}`
-  if (exercises.length > 0) {
-    return `${noun}, ${listed(Arr.map(exercises, (exercise) => `${exercise.name} (${exercise.summary})`))}.`
-  }
-  const time = a.moving_s === null ? noun : `${noun} de ${timeSaid(a.moving_s)}`
-  return a.rpe === null ? `${time}.` : `${time}, effort ressenti ${fmt(a.rpe)} sur 10.`
+// A strength session says nothing of endurance: how many exercises once they are known, its time
+// and its effort
+export const strengthLead = (
+  a: Pick<Activity, 'sport' | 'moving_s' | 'rpe'>,
+  exercises: number
+) => {
+  const known = exercises > 0
+  const what = known ? plural(exercises, 'exercice') : `Une séance de ${sportSaid(a.sport)}`
+  const time = a.moving_s === null ? '' : ` ${known ? 'en' : 'de'} ${timeSaid(a.moving_s)}`
+  const effort = a.rpe === null ? '' : `, effort ressenti ${fmt(a.rpe)} sur 10`
+  return `${what}${time}${effort}.`
 }
 
 // What the session was, from its time in each zone, else from its figures
@@ -133,7 +132,7 @@ const character = (a: Activity) => {
     return `${noun} soutenue, ${timeSaid(thirds.tempo + thirds.hard)} au-dessus de l’endurance.`
   }
   if (!hasDistance(a)) {
-    return `Une séance de ${Str.toLowerCase(sport(a.sport))}.`
+    return `Une séance de ${sportSaid(a.sport)}.`
   }
   return a.moving_s === null
     ? null
@@ -177,7 +176,7 @@ const notable = (a: Activity) => {
 // The coach's one or two sentences
 export const sessionLead = (a: Activity) =>
   isStrength(a)
-    ? strengthLead(a, [])
+    ? strengthLead(a, 0)
     : Arr.join(
         Arr.filter([character(a), notable(a)], (part) => part !== null),
         ' '
@@ -430,24 +429,14 @@ const Laps = <M>(h: Html.H<M>, a: Activity) => {
 }
 
 // The time in each zone: in words, then as one bar
-const Intensity = <M>(h: Html.H<M>, zones: Zones | null) =>
+const Intensity = <M>(h: Html.H<M>, zones: Zones) =>
   h.section.class('card', 'session-zones').children(
     h.h2('Intensité'),
-    zones === null
-      ? h.p
-          .class('note', 'muted')
-          .children('Pas de zones de fréquence cardiaque pour cette séance.')
-      : [
-          zonesSaid(zones) !== null && h.p.class('session-zones-said').children(zonesSaid(zones)),
-          SegmentedBar(h, {
-            key: 'zones',
-            props: {
-              parts: zoneParts(zones),
-              format: { kind: 'hours' },
-              title: 'Temps par zone de FC',
-            },
-          }),
-        ]
+    zonesSaid(zones) !== null && h.p.class('session-zones-said').children(zonesSaid(zones)),
+    SegmentedBar(h, {
+      key: 'zones',
+      props: { parts: zoneParts(zones), format: { kind: 'hours' }, title: 'Temps par zone de FC' },
+    })
   )
 
 type StrengthHistory = StrengthView['history']
@@ -571,7 +560,7 @@ const StrengthDone = Html.component({
   })
   .pipe(Component.provide(GetStrength.layer))
 
-// The lead of a strength session, its exercises named once the Renfo part has them (the same query
+// The lead of a strength session, its exercises counted once the Renfo part has them (the same query
 // as the exercises' card: one read for both)
 const StrengthLead = Html.component({
   name: 'StrengthLead',
@@ -592,8 +581,8 @@ const StrengthLead = Html.component({
     view: (h) => {
       const { strength } = h.queries
       const exercises = AsyncResult.isSuccess(strength)
-        ? exercisesOf(strength.value, h.props.id, h.props.day).exercises
-        : []
+        ? exercisesOf(strength.value, h.props.id, h.props.day).exercises.length
+        : 0
       return h.p.class('lead').children(unbroken(strengthLead(h.props, exercises)))
     },
   })
@@ -867,7 +856,7 @@ const ActivityPageNoDeps = Html.component({
             h.div
               .class('pane')
               .children(
-                Intensity(h, a.zones),
+                a.zones !== null && Intensity(h, a.zones),
                 strength && StrengthDone(h, { props: { id: a.id, day: a.day } }),
                 h.div
                   .class('card folds')

@@ -285,11 +285,9 @@ const nightOf = (input: DayInput, today: string): DayNight | null => {
 
 const caffeineOf = (caffeine: CaffeineToday | null) => ({
   coffees: caffeine?.intakes ?? [],
-  // The cut-off while a coffee is still allowed
+  // The last moment one more is still fine, what is drunk already counted
   last_coffee:
-    caffeine === null || caffeine.cutoff_passed || caffeine.over_day_limit
-      ? null
-      : caffeine.cutoff.clock,
+    caffeine === null || caffeine.over_day_limit ? null : (caffeine.one_more?.clock ?? null),
 })
 
 const openGoals = (goals: ReadonlyArray<GoalView> | null) =>

@@ -161,6 +161,9 @@ const SPORTS: Record<string, string> = {
   gravel_cycling: 'Gravel',
   indoor_cycling: 'Home trainer',
   strength_training: 'Renfo',
+  hiit: 'HIIT',
+  indoor_cardio: 'Cardio',
+  elliptical: 'Elliptique',
   hiking: 'Rando',
   walking: 'Marche',
   indoor_climbing: 'Escalade',
@@ -171,7 +174,13 @@ const SPORTS: Record<string, string> = {
   breathwork: 'Respiration',
   meditation: 'Méditation',
 }
-export const sport = (key: string) => SPORTS[key] ?? Str.replaceAll(key, '_', ' ')
+export const sport = (key: string) => SPORTS[key] ?? Str.capitalize(Str.replaceAll(key, '_', ' '))
+
+// The same inside a sentence, « une séance de renfo »; an acronym keeps its capitals
+export const sportSaid = (key: string) => {
+  const name = sport(key)
+  return name === Str.toUpperCase(name) ? name : Str.toLowerCase(name)
+}
 
 // A session's name without the day its plan put in the middle, which the page says already:
 // « Renfo A - sam 26/12 - Lourd et lent » is « Renfo A · Lourd et lent »

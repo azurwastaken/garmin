@@ -124,7 +124,7 @@ const Method = <M>(h: Html.H<M>, page: CaffeineView) => {
       `Les mg dans le corps sont une estimation, pas une mesure. La caféine diminue de moitié en ${HALF_LIFE_H} h en moyenne (EFSA 2015), entre ~2 et ~10 h selon les personnes.`
     ),
     h.p.children(
-      `Le dernier café conseillé est à ${today.cutoff.clock}. Un café filtre (${STANDARD_COFFEE_MG} mg) bu avant n’en laisse que ${BEDTIME_LEFT_MG} mg au coucher. Repère des études, ${fmt(RULE_HOURS, 1)} h avant le coucher, soit ${today.rule_cutoff.clock} (Gardiner et al. 2023). La limite de ${DAY_LIMIT_MG} mg par jour est celle de l’EFSA.`
+      `Un café filtre (${STANDARD_COFFEE_MG} mg) bu avant ${today.cutoff.clock} n’en laisse que ${BEDTIME_LEFT_MG} mg au coucher, si tu n’as rien bu d’autre. Ce que tu as déjà bu avance cette heure. Repère des études, ${fmt(RULE_HOURS, 1)} h avant le coucher, soit ${today.rule_cutoff.clock} (Gardiner et al. 2023). La limite de ${DAY_LIMIT_MG} mg par jour est celle de l’EFSA.`
     ),
     h.p.children(
       today.bedtime_source.kind === 'tonight'
@@ -137,9 +137,7 @@ const Method = <M>(h: Html.H<M>, page: CaffeineView) => {
 const Loaded = <M>(h: Html.H<M>, page: CaffeineView, analyses: boolean) => [
   h.div
     .class('page-head')
-    .children(
-      h.div(h.h1('Café'), h.p.class('lead').children(unbroken(cafeLead(page.today, page.one_more))))
-    ),
+    .children(h.div(h.h1('Café'), h.p.class('lead').children(unbroken(cafeLead(page.today))))),
   h.div
     .class('cafe-layout')
     .children(

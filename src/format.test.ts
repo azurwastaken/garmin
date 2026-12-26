@@ -13,6 +13,7 @@ import {
   fullDate,
   sessionName,
   sport,
+  sportSaid,
   unbroken,
 } from './format.ts'
 
@@ -134,5 +135,8 @@ describe('the words shown for Garmin’s codes', () => {
   test('calls a run a run, apart from the races', () => {
     expect(sport('running')).toBe('Course à pied')
     expect(sport('treadmill_running')).toBe('Tapis')
+    expect(sport('stand_up_paddleboarding')).toBe('Stand up paddleboarding')
+    expect(sportSaid('strength_training')).toBe('renfo')
+    expect(sportSaid('hiit')).toBe('HIIT')
   })
 })

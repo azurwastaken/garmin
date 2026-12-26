@@ -157,11 +157,14 @@ export interface CaffeineToday {
   readonly bedtime: Moment
   readonly bedtime_source: BedtimeSource
   readonly bedtime_mg: number
-  // The last standard coffee for ≤ 25 mg at bedtime (the one the pages show), and whether it is
-  // behind now; the meta-analysis's rule beside it
+  // The last standard coffee for ≤ 25 mg at bedtime with nothing else in the body, and whether it
+  // is behind now; the meta-analysis's rule beside it
   readonly cutoff: Moment
   readonly cutoff_passed: boolean
   readonly rule_cutoff: Moment
+  // The same with what the body holds counted (the one the pages show): null once it is behind now,
+  // or when what is drunk already leaves too much
+  readonly one_more: Moment | null
   readonly short_night: ShortNight
 }
 
@@ -183,6 +186,7 @@ export const todayView = (input: {
   )
   const total = Arr.reduce(intakes, 0, (sum, intake) => sum + intake.mg)
   const cutoff = input.bedtime - CUTOFF_BEFORE_MS
+  const oneMore = lastOneMore(doses, input.now, input.bedtime)
   return {
     today: input.today,
     intakes,
@@ -196,6 +200,7 @@ export const todayView = (input: {
     cutoff: momentOf(cutoff),
     cutoff_passed: input.now > cutoff,
     rule_cutoff: momentOf(input.bedtime - RULE_HOURS * HOUR_MS),
+    one_more: oneMore === null ? null : momentOf(oneMore),
     short_night: shortNightOf(input.night_s, intakes.length),
   }
 }

@@ -162,6 +162,7 @@ export const caffeine = (extra: Partial<CaffeineToday> = {}): CaffeineToday => (
   cutoff: { at: instantOf(at('14:10')), clock: '14:10' },
   cutoff_passed: false,
   rule_cutoff: { at: instantOf(at('16:10')), clock: '16:10' },
+  one_more: { at: instantOf(at('14:10')), clock: '14:10' },
   short_night: { kind: 'unknown' },
   ...extra,
 })

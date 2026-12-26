@@ -230,6 +230,8 @@ describe('the charts in a document', () => {
       const today = {
         intakes: [intakeOf('08:00', 'filter', 95)],
         cutoff: { at: instantOf(Date.UTC(2026, 2, 10, 13, 52)), clock: '13:52' },
+        cutoff_passed: false,
+        one_more: null,
         bedtime: { at: instantOf(Date.UTC(2026, 2, 10, 23)), clock: '23:00' },
       }
       const container = yield* mounted((element) =>

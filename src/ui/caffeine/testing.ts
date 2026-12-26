@@ -42,6 +42,7 @@ export const todayOf = (
     cutoff: { at: at('12:52'), clock: '13:52' },
     cutoff_passed: false,
     rule_cutoff: { at: at('13:42'), clock: '14:42' },
+    one_more: over.cutoff_passed === true ? null : { at: at('12:52'), clock: '13:52' },
     short_night: { kind: 'fine', sleep_h: 7.5 },
     ...over,
   }
@@ -56,7 +57,6 @@ export const pageOf = (today: CaffeineToday, over: Partial<CaffeineView> = {}): 
   ],
   cutoff_min: 832,
   bedtime_min: 1410,
-  one_more: today.cutoff_passed ? null : today.cutoff,
   curve: [
     { at: at('00:00'), clock: '00:00', mg: 4 },
     { at: at('08:00'), clock: '08:00', mg: 60 },

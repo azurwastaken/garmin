@@ -76,7 +76,7 @@ layer(TestLayer)('Caffeine', (test) => {
         // The page's history line, from today's midnight: 23:30 and 13:52
         expect(yield* caffeine.page).toMatchObject({ bedtime_min: 1410, cutoff_min: 832 })
         // One more fits until a little before, what is left of the can counted
-        expect((yield* caffeine.page).one_more?.clock).toBe('13:48')
+        expect((yield* caffeine.page).today.one_more?.clock).toBe('13:48')
 
         const first = yield* caffeine.log({ kind: 'espresso' })
         expect(first).toStrictEqual({ time: '1970-01-01T00:00:00.000Z', kind: 'espresso', mg: 63 })

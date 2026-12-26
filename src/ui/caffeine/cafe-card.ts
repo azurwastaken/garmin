@@ -15,14 +15,15 @@ import type { CaffeineToday } from '../../caffeine/kinetics.ts'
 import { fmt, hours, plural } from '../../format.ts'
 import { Icon } from '../kit/icons.ts'
 import { CaffeineTag } from '../queries/tags.ts'
-import { AppRoute } from '../routes.ts'
-import { Api } from '../rpc.ts'
+import { Api, failureOf } from '../rpc.ts'
 
-// The Café card (/cafe, and the home page's day in one line): one tap per usual drink on its drawn
-// cup, any other with its mg and time, today's intakes (each deletable, the last tap undoable),
-// the day's warnings (its limit, a strong dose, last night against SHORT_NIGHT_H). /cafe says the
-// caffeine in the body and the cut-off above it. Every write goes through the API; the queries
-// carrying the caffeine tag then read again, and the card's `today` comes back in its props.
+import { lastCoffee } from './words.ts'
+
+// The Café card (/cafe): one tap per usual drink on its drawn cup, any other with its mg and time,
+// today's intakes (each deletable, the last tap undoable), the day's warnings (its limit, a strong
+// dose, last night against SHORT_NIGHT_H). /cafe says the caffeine in the body and the last coffee
+// above it. Every write goes through the API; the queries carrying the caffeine tag then read
+// again, and the card's `today` comes back in its props.
 
 // The drink one tap logs where only one is offered (« Dis-moi »'s « Café »): the first of the card's quick drinks
 export const USUAL_DRINK: DrinkKind = 'double_long'
@@ -40,7 +41,6 @@ const Kind = Schema.Literals(DRINK_KINDS)
 
 export const CafeCardMessage = UiSchema.TaggedEnum({
   SubmittedQuick: { kind: Kind },
-  ToggledQuick: {},
   SelectedKind: { kind: Kind },
   UpdatedMg: { mg: Schema.String },
   UpdatedTime: { time: Schema.String },
@@ -74,6 +74,15 @@ export class DeleteCaffeine extends UiRpc.CommandService<DeleteCaffeine>()(
 // its undo shows; no longer than this
 const REFETCH_BUDGET = '10 seconds'
 
+// When coffee stops today
+const noMoreSaid = (today: CaffeineToday) => {
+  if (today.cutoff_passed) {
+    return `plus de café aujourd’hui (le seuil de ${today.cutoff.clock} est passé)`
+  }
+  const last = lastCoffee(today)
+  return last === null ? 'plus de café aujourd’hui' : `plus de café après ${last.clock}`
+}
+
 // Last night against SHORT_NIGHT_H: a word before the watch syncs it, and on a short night with
 // SHORT_NIGHT_INTAKES intakes today, the loop it starts and how to break it; nothing otherwise
 const ShortNightNote = <M>(h: Html.H<M>, today: CaffeineToday) => {
@@ -87,9 +96,6 @@ const ShortNightNote = <M>(h: Html.H<M>, today: CaffeineToday) => {
     return null
   }
   const slept = hours(night.sleep_h * 3600)
-  const noMore = today.cutoff_passed
-    ? `plus de café aujourd’hui (le seuil de ${today.cutoff.clock} est passé)`
-    : `plus de café après ${today.cutoff.clock}`
   return h.div
     .class('tip cafe-tip')
     .children(
@@ -99,7 +105,7 @@ const ShortNightNote = <M>(h: Html.H<M>, today: CaffeineToday) => {
       h.p
         .class('note')
         .children(
-          `La caféine masque la fatigue sans la rembourser, et elle repousse l’endormissement. Le mieux : ${noMore}, ${MORNING_LIGHT_MIN.min} à ${MORNING_LIGHT_MIN.max} min dehors à la lumière du jour dans l’heure qui suit le réveil (la lumière du matin avance l’horloge interne), et viser le coucher de ${today.bedtime.clock} ce soir. Dormir trop peu fait manger environ ${SHORT_SLEEP_EXTRA_KCAL} kcal de plus par jour (Al Khatib et al. 2017).`
+          `La caféine masque la fatigue sans la rembourser, et elle repousse l’endormissement. Le mieux : ${noMoreSaid(today)}, ${MORNING_LIGHT_MIN.min} à ${MORNING_LIGHT_MIN.max} min dehors à la lumière du jour dans l’heure qui suit le réveil (la lumière du matin avance l’horloge interne), et viser le coucher de ${today.bedtime.clock} ce soir. Dormir trop peu fait manger environ ${SHORT_SLEEP_EXTRA_KCAL} kcal de plus par jour (Al Khatib et al. 2017).`
         )
     )
 }
@@ -109,27 +115,6 @@ const drinkOf = (value: string | undefined) =>
 
 const isMg = Schema.is(Mg)
 const isClock = Schema.is(ClockSchema)
-
-// The usual drinks, one tap each: the tapped button names its drink (the submit carries the
-// submitter's name and value)
-const QuickDrinks = (h: Html.H<CafeMessage>, pending: boolean) =>
-  h.form
-    .class('cafe-quick')
-    .attr('aria-label', 'Ajouter une boisson')
-    .on('submit', ({ fields }) => {
-      const kind = drinkOf(fields['kind'])
-      return kind === undefined ? undefined : CafeCardMessage.SubmittedQuick({ kind })
-    })
-    .children(
-      Arr.map(QUICK, (kind) =>
-        h.button
-          .key(kind)
-          .attrs({ type: 'submit', name: 'kind', value: kind })
-          .class('secondary')
-          .disabled(pending)
-          .children(DRINKS[kind].label, h.small(`${DRINKS[kind].mg} mg`))
-      )
-    )
 
 // A cup drawn as full as its drink is strong: an espresso low, a double long near the brim
 const CUP_BODY = 'M5 9h24v13a9 9 0 0 1-9 9h-6a9 9 0 0 1-9-9z'
@@ -153,7 +138,8 @@ const Cup = (h: Html.H<CafeMessage>, kind: DrinkKind, mg: number) => {
     )
 }
 
-// The usual drinks, a drawn cup each with its mg: one tap logs it now
+// The usual drinks, a drawn cup each with its mg: one tap logs it now, the tapped button naming its
+// drink (the submit carries the submitter's name and value)
 const Cups = (h: Html.H<CafeMessage>, pending: boolean) =>
   h.form
     .class('cafe-cups')
@@ -192,59 +178,15 @@ const Undo = (
 const ErrorLine = <M>(h: Html.H<M>, error: string | null) =>
   error !== null && h.p.class('error').attr('role', 'alert').children(error)
 
-// The home page's: the day's caffeine and the cut-off in one line, the usual drinks behind
-// « + café », and only the warnings that ask for a change today
-const CafeLine = (
-  h: Html.H<CafeMessage>,
-  today: CaffeineToday,
-  model: { readonly open: boolean; readonly pending: boolean; readonly error: string | null },
-  undo: CaffeineToday['intakes'][number] | undefined
-) => {
-  const night = today.short_night
-  return h.div.class('card cafe').children(
-    h.div.class('cafe-line-row').children(
-      h.p(
-        h.a.attr('href', AppRoute.Caffeine.href()).children('Café'),
-        ' · ',
-        h.strong(`${fmt(today.total_mg)} mg`),
-        `, ${plural(today.intakes.length, 'boisson')} · ${today.cutoff_passed ? `seuil de ${today.cutoff.clock} passé` : `le dernier avant ${today.cutoff.clock}`}`
-      ),
-      h.button
-        .attrs({ type: 'button', 'aria-expanded': model.open ? 'true' : 'false' })
-        .class('secondary cafe-add')
-        .on('click', CafeCardMessage.ToggledQuick())
-        .children('+ café')
-    ),
-    model.open && QuickDrinks(h, model.pending),
-    today.over_day_limit &&
-      h.p.class('status bad').children(`Plus de ${DAY_LIMIT_MG} mg aujourd’hui`),
-    night.kind === 'short' &&
-      night.warning &&
-      h.p
-        .class('status wait')
-        .children(
-          `Nuit courte (${hours(night.sleep_h * 3600)}) et déjà ${plural(today.intakes.length, 'boisson')}`
-        ),
-    Undo(h, undo, model.pending),
-    ErrorLine(h, model.error)
-  )
-}
-
-// The day's caffeine and its quick buttons; compact (the home page): in one line (CafeLine), the
-// method's note, the custom drink and the list on /cafe
+// The day's caffeine and its quick buttons
 const CafeCardNoDeps = Html.component({
   name: 'CafeCard',
-  props: Schema.Struct({
-    today: Json<CaffeineToday>(),
-    compact: Schema.optional(Schema.Boolean),
-  }),
+  props: Schema.Struct({ today: Json<CaffeineToday>() }),
   model: Schema.Struct({
     // The time of the intake the last tap saved: undoable while it is still today's
     last: Schema.NullOr(Schema.String),
     pending: Schema.Boolean,
     error: Schema.NullOr(Schema.String),
-    // The one line's drinks unfolded
-    open: Schema.Boolean,
     // The custom drink's form, as typed
     kind: Kind,
     mg: Schema.String,
@@ -258,7 +200,6 @@ const CafeCardNoDeps = Html.component({
     last: null,
     pending: false,
     error: null,
-    open: false,
     kind: 'custom',
     mg: '',
     time: '',
@@ -272,14 +213,13 @@ const CafeCardNoDeps = Html.component({
             LogCaffeine.make(input).pipe(
               Command.match({
                 onSuccess: (intake) => CafeCardMessage.SucceededLogCaffeine({ time: intake.time }),
-                onFailure: (error) => CafeCardMessage.FailedWrite({ reason: error.message }),
+                onFailure: (error) => CafeCardMessage.FailedWrite({ reason: failureOf(error) }),
               }),
               Command.afterRefetch(REFETCH_BUDGET)
             )
           )
     return CafeCardMessage.match(message, {
       SubmittedQuick: ({ kind }) => log({ kind }),
-      ToggledQuick: () => $.evolve({ open: !$.model.open }),
       SelectedKind: ({ kind }) => $.evolve({ kind }),
       UpdatedMg: ({ mg }) => $.evolve({ mg }),
       UpdatedTime: ({ time }) => $.evolve({ time }),
@@ -307,13 +247,12 @@ const CafeCardNoDeps = Html.component({
               DeleteCaffeine.make({ time }).pipe(
                 Command.match({
                   onSuccess: () => CafeCardMessage.SucceededDeleteCaffeine(),
-                  onFailure: (error) => CafeCardMessage.FailedWrite({ reason: error.message }),
+                  onFailure: (error) => CafeCardMessage.FailedWrite({ reason: failureOf(error) }),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
             ),
-      // The one line folds its drinks back once one is logged
-      SucceededLogCaffeine: ({ time }) => $.evolve({ pending: false, last: time, open: false }),
+      SucceededLogCaffeine: ({ time }) => $.evolve({ pending: false, last: time }),
       SucceededDeleteCaffeine: () => $.evolve({ pending: false }),
       FailedWrite: ({ reason }) => $.evolve({ pending: false, error: reason }),
     })
@@ -323,9 +262,6 @@ const CafeCardNoDeps = Html.component({
     const undo = Option.getOrUndefined(
       Arr.findFirst(today.intakes, (intake) => intake.time === model.last)
     )
-    if (h.props.compact === true) {
-      return CafeLine(h, today, model, undo)
-    }
     return h.div.class('card cafe').children(
       h.h2('Un café ?'),
       ShortNightNote(h, today),

@@ -225,7 +225,10 @@ describe('CaffeinePage', () => {
     const { layer } = cafe([espresso])
     return Effect.gen(function* () {
       const result = yield* ssr(CaffeinePage, {})
-      assert.include(result.html, 'Le dernier café conseillé est à 13:52.')
+      assert.include(
+        result.html,
+        'Un café filtre (95 mg) bu avant 13:52 n’en laisse que 25 mg au coucher'
+      )
       assert.include(result.adopted, '/CaffeinePage/CafeCard[]')
     }).pipe(over(layer))
   })

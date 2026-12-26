@@ -1,10 +1,4 @@
 /* --- /objectifs: a goal's story, the list beside it from 1024px, a new goal as a conversation --- */
-.goals .page-head {
-  margin-bottom: 0;
-}
-.goals .lead {
-  margin-bottom: 32px;
-}
 
 /* List and detail: one column on a phone, every story shown; from 1024px the list, the one chosen
    beside it, the closed ones under the list */

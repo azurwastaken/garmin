@@ -67,52 +67,6 @@ describe('CafeCard', () => {
     })
   )
 
-  test.effect('compact, says the day in one line, its drinks behind « + café »', () =>
-    Effect.gen(function* () {
-      const s = yield* HtmlScene.make(CafeCard, { today: todayOf([espresso]), compact: true })
-      const add = HtmlLocator.role('button', { name: '+ café' })
-      s.expect(Locator.className('cafe-line-row'))
-        .toHaveText('Café · 63 mg, 1 boisson · le dernier avant 13:52+ café')
-        .expect(add)
-        .toHaveAttribute('aria-expanded', 'false')
-        .expect(quick(/^Double long/u))
-        .toBeAbsent()
-        .click(add)
-        .expect(add)
-        .toHaveAttribute('aria-expanded', 'true')
-        .expect(quick(/^Double long/u))
-        .toExist()
-        .expect(starting('Estimations'))
-        .toBeAbsent()
-        .expect(Locator.text('Autre…'))
-        .toBeAbsent()
-        .expect(mg)
-        .toBeAbsent()
-        .expect(HtmlLocator.role('list', { name: 'Aujourd’hui' }))
-        .toBeAbsent()
-        .props({ today: todayOf([], { cutoff_passed: true }), compact: true })
-        .expect(Locator.className('cafe-line-row'))
-        .toHaveText('Café · 0 mg, 0 boisson · seuil de 13:52 passé+ café')
-    })
-  )
-
-  test.effect('compact, warns only of what asks for a change today', () =>
-    Effect.gen(function* () {
-      const s = yield* HtmlScene.make(CafeCard, {
-        today: todayOf([intakeOf('08:00', 'custom', 250), intakeOf('11:10', 'custom', 180)], {
-          short_night: { kind: 'short', sleep_h: 5.5, warning: true },
-        }),
-        compact: true,
-      })
-      s.expect(Locator.className('bad'))
-        .toHaveText('Plus de 400 mg aujourd’hui')
-        .expect(Locator.className('wait'))
-        .toHaveText('Nuit courte (5 h 30) et déjà 2 boissons')
-        .expect(starting('d’un coup'))
-        .toBeAbsent()
-    })
-  )
-
   test.effect('warns of a day over the limit and of a strong dose', () =>
     Effect.gen(function* () {
       const strong = intakeOf('08:00', 'custom', 250)
@@ -156,6 +110,15 @@ describe('CafeCard', () => {
         })
         .expect(starting('La caféine masque la fatigue'))
         .toHaveText(/Le mieux : plus de café aujourd’hui \(le seuil de 13:52 est passé\), 10 à 20/u)
+        // Before the cut-off, but the two already drunk leave no room for a third
+        .props({
+          today: todayOf(two, {
+            one_more: null,
+            short_night: { kind: 'short', sleep_h: 5.5, warning: true },
+          }),
+        })
+        .expect(starting('La caféine masque la fatigue'))
+        .toHaveText(/Le mieux : plus de café aujourd’hui, 10 à 20/u)
         // A short night before the second drink starts no loop yet
         .props({
           today: todayOf([espresso], {
@@ -313,7 +276,6 @@ describe('CafeCard', () => {
         last: espresso.time,
         pending: false,
         error: null,
-        open: false,
         kind: 'custom',
         mg: '',
         time: '',

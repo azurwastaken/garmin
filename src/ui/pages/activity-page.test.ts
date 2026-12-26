@@ -424,9 +424,8 @@ describe('ActivityPage', () => {
       yield* play.expect(Locator.className('session-about')).toHaveText('MontreForerunner')
       yield* play.expect(Locator.text('mesurés au poignet, ils suivent la vitesse')).toBeAbsent()
       yield* play.expect(flatRoute('l’activité')).toExist()
-      yield* play
-        .expect(Locator.text('Pas de zones de fréquence cardiaque pour cette séance.'))
-        .toExist()
+      // No card for zones the watch did not send
+      yield* play.expect(heading('Intensité')).toBeAbsent()
       yield* play.expect(heading('Vitesse km/h')).toExist()
       yield* play.expect(chart('Vitesse')).toExist()
       yield* play.expect(chart('Allure')).toBeAbsent()
@@ -710,17 +709,12 @@ describe('the sentences of a session', () => {
         sessionLead({ ...strength, moving_s: null, rpe: null }),
         'Une séance de renfo.'
       )
-      // Its sets, as the exercises' card writes them, once they are known
+      // Its exercises counted once they are known, their sets on their own card
       assert.strictEqual(
-        strengthLead(strength, [
-          {
-            name: 'Fente bulgare',
-            summary: '10\u00A0×\u00A012\u00A0kg, 10\u00A0×\u00A012\u00A0kg',
-          },
-          { name: 'Gainage', summary: '30\u00A0s' },
-        ]),
-        'Une séance de renfo, fente bulgare (10\u00A0×\u00A012\u00A0kg, 10\u00A0×\u00A012\u00A0kg) et gainage (30\u00A0s).'
+        strengthLead(strength, 5),
+        '5 exercices en 55 min, effort ressenti 7 sur 10.'
       )
+      assert.strictEqual(strengthLead({ ...strength, moving_s: null, rpe: null }, 1), '1 exercice.')
     })
   )
 

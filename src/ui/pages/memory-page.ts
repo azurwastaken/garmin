@@ -18,6 +18,8 @@ import { GetMemory } from '../queries/get-memory.ts'
 // then the things by when they matter (late, today, tomorrow, within the week, later, without a
 // date); beside them from 1024px, the search and what is done, folded. The memory part's.
 
+const TITLE = 'Mémoire'
+
 const MemoryPageMessage = UiSchema.TaggedEnum({ UpdatedQuery: { query: Schema.String } })
 
 type H = Html.H<typeof MemoryPageMessage.Type>
@@ -62,12 +64,13 @@ const MemoryPageNoDeps = Html.component({
 }).make({
   init: () => ({ query: '' }),
   update: { UpdatedQuery: ($, { query }) => $.evolve({ query }) },
-  head: () => [Head.title('Mémoire')],
+  head: () => [Head.title(TITLE)],
+  // The heading is the view's, with its sentence: before the first read, the title alone
   view: (h, model) => {
     const rows = (things: Things) =>
       h.ul.class('lines things').children(Arr.map(things, (thing) => h.children.lines(thing.id)))
     return h.main.class('memory-page').children(
-      h.h1('Mémoire'),
+      Option.isNone(AsyncResult.value(h.queries.memory)) && h.h1(TITLE),
       lastRead(h, h.queries.memory, 'Ta mémoire ne se charge pas.', (value) => {
         const today = parisWall(value.at).day
         // The sentence says what waits, whatever is searched
@@ -75,7 +78,9 @@ const MemoryPageNoDeps = Html.component({
         const { shelves, done: allDone } = shelvesOf(matching(value.things, model.query), value.at)
         const done = doneShown(allDone, model.query)
         return [
-          h.p.class('lead').children(lead),
+          h.header
+            .class('page-head')
+            .children(h.div(h.h1(TITLE), h.p.class('lead').children(lead))),
           h.div.class('with-pane memory-board').children(
             h.div.class('shelves').children(
               MemoryBox(h, { props: { at: value.at } }),

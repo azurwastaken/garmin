@@ -32,9 +32,6 @@
 }
 
 /* The page: the box large, a sheet to write on, away from the title */
-.memory-page > .lead {
-  margin-bottom: 32px;
-}
 .memory-page .memory-box textarea {
   min-height: 136px;
   padding: 16px 20px;

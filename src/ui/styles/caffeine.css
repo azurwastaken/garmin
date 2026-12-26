@@ -10,35 +10,6 @@
 .cafe > :is(h2, h3):first-child + * {
   margin-top: 0;
 }
-/* The home page's café: one line, « + café » at its end, the usual drinks under it once open */
-.cafe-line-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-button.cafe-add[aria-expanded='true'],
-button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-.cafe-quick {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-  gap: 8px;
-}
-.cafe-quick button.secondary {
-  display: grid;
-  gap: 4px;
-  min-height: 52px;
-  font-size: 14px;
-  text-align: left;
-}
-.cafe-quick small {
-  font-weight: 400;
-  color: var(--muted);
-}
 
 /* /cafe: the drawing and the card beside it from 1024px, the rest under them */
 .cafe-layout {

@@ -940,7 +940,7 @@ const caffeineToday = tool(
   {
     name: 'caffeine_today',
     title: "Today's caffeine",
-    description: `A day's caffeine (Paris; day, default today): intakes, total_mg and over_day_limit, strong (over ${DOSE_LIMIT_MG} mg at once), now_mg (left in the body now), bedtime, bedtime_source and bedtime_mg (left at bedtime), cutoff (the latest standard coffee) and cutoff_passed, rule_cutoff, short_night (last night against ${SHORT_NIGHT_H} h, with a warning). Estimates from a ${HALF_LIFE_H} h half-life, not measurements; the model and its sources: guide caffeine.`,
+    description: `A day's caffeine (Paris; day, default today): intakes, total_mg and over_day_limit, strong (over ${DOSE_LIMIT_MG} mg at once), now_mg (left in the body now), bedtime, bedtime_source and bedtime_mg (left at bedtime), cutoff (the latest standard coffee, alone) and cutoff_passed, one_more (the same with what is already drunk counted, null when none is advised any more), rule_cutoff, short_night (last night against ${SHORT_NIGHT_H} h, with a warning). Estimates from a ${HALF_LIFE_H} h half-life, not measurements; the model and its sources: guide caffeine.`,
     method: 'GET',
     path: '/caffeine/today',
     tags: ['caffeine'],

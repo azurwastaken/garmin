@@ -9,6 +9,8 @@ import { fmt } from '../../format.ts'
 import { arrowKey, FollowPointer, niceMax, Readout, Tooltip, WatchWidth } from '../charts/shared.ts'
 import { Glyph } from '../kit/icons.ts'
 
+import { lastCoffee } from './words.ts'
+
 // Today's caffeine in the body until bedtime (/cafe), an estimate: the curve, solid up to now and
 // dashed after it, over the threshold that lets one sleep (BEDTIME_LEFT_MG); each coffee a cup on
 // the baseline, the last coffee's hour and bedtime marked. The day is drawn from 6 h, or from the
@@ -59,7 +61,8 @@ export const shapeOf = (input: {
     readonly clock: string
     readonly mg: number
   }>
-  readonly cutoff: { readonly at: string; readonly clock: string }
+  // The last coffee's moment, null when no more is advised
+  readonly cutoff: { readonly at: string; readonly clock: string } | null
   // Epoch ms, null before the browser has said it
   readonly now: number | null
   readonly plot: Plot
@@ -102,7 +105,7 @@ export const shapeOf = (input: {
   const future =
     nowPoint === null ? [] : [{ x: nowPoint.x, y: nowPoint.y }, ...Arr.drop(points, nowPoint.index)]
   const baseline = PAD.top + plotH
-  const cutoffAt = Date.parse(input.cutoff.at)
+  const cutoffAt = input.cutoff === null ? null : Date.parse(input.cutoff.at)
   return {
     points,
     past: pathOf(past),
@@ -123,7 +126,10 @@ export const shapeOf = (input: {
       const t = Date.parse(intake.time)
       return within(t) ? [{ x: x(t), key: intake.time, mg: intake.mg, clock: intake.clock }] : []
     }),
-    cutoff: within(cutoffAt) ? { x: x(cutoffAt), clock: input.cutoff.clock } : null,
+    cutoff:
+      input.cutoff !== null && cutoffAt !== null && within(cutoffAt)
+        ? { x: x(cutoffAt), clock: input.cutoff.clock }
+        : null,
     now: nowPoint,
     bedtime: { x: x(t1), y: y(last.mg), mg: last.mg, clock: last.clock },
   }
@@ -177,7 +183,8 @@ export const CaffeineCurve = Html.component({
   name: 'CaffeineCurve',
   props: Schema.Struct({
     curve: Json<ReadonlyArray<CurvePoint>>(),
-    today: Json<Pick<CaffeineToday, 'intakes' | 'cutoff' | 'bedtime'>>(),
+    today:
+      Json<Pick<CaffeineToday, 'intakes' | 'cutoff' | 'cutoff_passed' | 'one_more' | 'bedtime'>>(),
   }),
   model: Schema.Struct({
     width: Schema.Finite,
@@ -210,7 +217,7 @@ export const CaffeineCurve = Html.component({
     const shape = shapeOf({
       curve: h.props.curve,
       intakes: today.intakes,
-      cutoff: today.cutoff,
+      cutoff: lastCoffee(today),
       now: model.now,
       plot: { width, height },
     })

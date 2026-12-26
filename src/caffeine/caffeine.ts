@@ -31,7 +31,6 @@ import {
   CUTOFF_BEFORE_MS,
   dailyHistory,
   doseFrom,
-  lastOneMore,
   momentOf,
   todayView,
 } from './kinetics.ts'
@@ -64,9 +63,6 @@ export interface CaffeinePage {
   // bedtime after midnight
   readonly cutoff_min: number
   readonly bedtime_min: number
-  // The last moment one more standard coffee still lets one sleep, what is already in the body
-  // counted (the page's yes); null once it is behind now
-  readonly one_more: Moment | null
   // Every 15 minutes from midnight to bedtime
   readonly curve: ReadonlyArray<Moment & { readonly mg: number }>
   readonly sleep: CaffeineVsSleep
@@ -235,7 +231,6 @@ export class Caffeine extends Context.Service<
         // From today's midnight rather than the day before's noon
         const bedtimeMin = bed.bed_min + 720
         const doses = Arr.map(rows, (row) => doseFrom(row))
-        const oneMore = lastOneMore(doses, now, at)
         return {
           today: todayView({
             today: day,
@@ -251,7 +246,6 @@ export class Caffeine extends Context.Service<
           ),
           cutoff_min: bedtimeMin - Math.round(CUTOFF_BEFORE_MS / 60_000),
           bedtime_min: bedtimeMin,
-          one_more: oneMore === null ? null : momentOf(oneMore),
           curve: Arr.map(curveOf(doses, midnight, at, 15), (point) => ({
             ...momentOf(point.at),
             mg: Math.round(point.mg),

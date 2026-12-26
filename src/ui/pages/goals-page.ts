@@ -1,4 +1,5 @@
 import { Array as Arr, Layer, Option, Schema } from 'effect'
+import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Head, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -19,6 +20,7 @@ import { failureOf } from '../rpc.ts'
 // phone every goal's story one under the other. Then a new goal, as a conversation, and the closed
 // ones folded at the end. The goals part's.
 
+const TITLE = 'Objectifs'
 const NEW = 'new'
 
 const GoalsPageMessage = UiSchema.TaggedEnum({
@@ -99,13 +101,20 @@ const Loaded = (
   const closed = Arr.filter(view.goals, (goal) => goal.state.kind !== 'open')
   const shown = shownOf(open, model.selected)
   return [
-    h.p
-      .key('lead')
-      .class('lead')
+    h.header
+      .key('head')
+      .class('page-head')
       .children(
-        unbroken(
-          goalsLead(open) ??
-            'Aucun objectif en cours. Dis ce que tu veux changer, Claude te propose trois méthodes et tu en prends une.'
+        h.div(
+          h.h1(TITLE),
+          h.p
+            .class('lead')
+            .children(
+              unbroken(
+                goalsLead(open) ??
+                  'Aucun objectif en cours. Dis ce que tu veux changer, Claude te propose trois méthodes et tu en prends une.'
+              )
+            )
         )
       ),
     h.div
@@ -187,10 +196,11 @@ const GoalsPageNoDeps = Html.component({
     SucceededSetGoalState: ($) => $.evolve({ pending: false }),
     FailedSetGoalState: ($, { reason }) => $.evolve({ pending: false, error: reason }),
   },
-  head: () => [Head.title('Objectifs')],
+  head: () => [Head.title(TITLE)],
+  // The heading is the view's, with its sentence: before the first read, the title alone
   view: (h, model) =>
     h.main.class('goals').children(
-      h.header.class('page-head').children(h.h1('Objectifs')),
+      Option.isNone(AsyncResult.value(h.queries.goals)) && h.h1(TITLE),
       lastRead(h, h.queries.goals, 'Les objectifs ne se chargent pas.', (value) =>
         Loaded(h, value, model)
       )

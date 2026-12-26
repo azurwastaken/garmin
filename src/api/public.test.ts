@@ -1568,6 +1568,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           cutoff: { clock: '13:52' },
           rule_cutoff: { clock: '14:42' },
         })
+        expect(data).toHaveProperty('one_more')
         // Yesterday's: none of today's intakes
         expect(yield* call('caffeine_today', { day: addDays(today, -1) })).toMatchObject({
           isError: false,
