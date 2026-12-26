@@ -390,6 +390,22 @@ const allDoneLine = (moments: ReadonlyArray<Moment>): Line | null =>
     ? null
     : ['Tout est fait pour aujourd’hui.']
 
+// Before the bedtime, the bedtime; past it, what is left of the night
+const nightLines = (bed: BriefInput['bed']): ReadonlyArray<Line | null> => {
+  if (bed === null) {
+    return [['Couche-toi maintenant, chaque heure de sommeil compte.']]
+  }
+  return bed.past
+    ? [
+        [
+          'Couche-toi maintenant. Il te reste ',
+          link(hours(bed.sleep_s), AppRoute.Sleep.href()),
+          ' de sommeil.',
+        ],
+      ]
+    : [bedLine(bed)]
+}
+
 const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
   const lines = partLines(input)
   // Nothing from the watch: the afternoon and the evening ask for it first, as the morning does
@@ -458,20 +474,7 @@ const partLines = (input: BriefInput): ReadonlyArray<Line | null> => {
           ]
     }
     case 'night': {
-      const { bed } = input
-      if (bed === null) {
-        return [['Couche-toi maintenant, chaque heure de sommeil compte.']]
-      }
-      // Before the bedtime, the bedtime; past it, what is left of the night
-      return bed.past
-        ? [
-            [
-              'Couche-toi maintenant. Il te reste ',
-              link(hours(bed.sleep_s), AppRoute.Sleep.href()),
-              ' de sommeil.',
-            ],
-          ]
-        : [bedLine(bed)]
+      return nightLines(input.bed)
     }
   }
 }
