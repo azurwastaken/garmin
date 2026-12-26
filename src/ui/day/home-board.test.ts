@@ -135,14 +135,15 @@ const WEIGHT = nutritionView({
 
 const board = (
   features: ReadonlyArray<Feature>,
-  dashboard: Effect.Effect<DashboardView, Refused> = Effect.sync(dashboardOf)
+  dashboard: Effect.Effect<DashboardView, Refused> = Effect.sync(dashboardOf),
+  view: DayView = VIEW
 ) => {
   const memory = memoryTrackerOf(THINGS)
   return {
     memory,
     layer: apiOf({
       Settings: () => Effect.succeed({ theme: 'classic', home: 'board', features }),
-      Day: () => Effect.succeed(VIEW),
+      Day: () => Effect.succeed(view),
       Dashboard: () => dashboard,
       ...(features.includes('nutrition') ? { Nutrition: () => Effect.succeed(WEIGHT) } : {}),
       ...memory.calls,
@@ -175,6 +176,17 @@ describe('HomeBoard', () => {
         .toHaveAttribute('href', '/races/trail-des-cretes')
       yield* play.expect(heading('Ton objectif')).toExist()
       yield* play.expect(heading('À cocher')).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('counts down to a race as the race page does, « Jour J » on its day', () => {
+    const race = VIEW.race === null ? null : { ...VIEW.race, date: DAY, days: 0 }
+    const { layer } = board(FEATURES, Effect.sync(dashboardOf), { ...VIEW, race })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      const tile = Locator.inside(Locator.className('board-tile'), text('Jour J'))
+      yield* play.expect(tile).toExist()
+      yield* play.expect(text('0 jours')).toBeAbsent()
     }).pipe(over(layer))
   })
 

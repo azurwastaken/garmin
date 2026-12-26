@@ -14,6 +14,7 @@ import type { NutritionView } from '../../nutrition/nutrition.ts'
 import { shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
+import { countdownOf } from '../map/race-words.ts'
 import type { PlaceKey } from '../nav.ts'
 import { GetDashboard } from '../queries/get-dashboard.ts'
 import { GetNutrition } from '../queries/get-nutrition.ts'
@@ -276,6 +277,7 @@ const WEEK_DOTS = 16
 
 const RaceTile = <M>(h: Html.H<M>, race: NonNullable<DayView['race']>) => {
   const weeks = Math.ceil(race.days / 7)
+  const countdown = countdownOf(race.days)
   return Tile(
     h,
     {
@@ -286,7 +288,7 @@ const RaceTile = <M>(h: Html.H<M>, race: NonNullable<DayView['race']>) => {
       href: AppRoute.Race.href({ params: { slug: race.slug } }),
     },
     [
-      Figure(h, fmt(race.days), race.days === 1 ? 'jour' : 'jours'),
+      Figure(h, countdown.figure, countdown.unit === '' ? null : countdown.unit),
       Against(
         h,
         `${fmt(race.km, 1)} km le ${shortDay(race.date)}${race.predicted_s === null ? '' : `, prédit en ${hours(race.predicted_s)}`}`

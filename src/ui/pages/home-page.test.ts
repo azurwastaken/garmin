@@ -410,6 +410,14 @@ describe('HomePage', () => {
     })
   )
 
+  test.effect('counts down to a race as the race page does, « Jour J » on its day', () => {
+    const { layer } = homeOf({ ...FULL, race: { ...RACE, date: DAY, days: 0 } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.expect(link(/^Jour J/u)).toHaveAttribute('href', '/races/trail-des-cretes')
+    }).pipe(over(layer))
+  })
+
   test.effect('names the body part of a note as plain words while the body map is off', () => {
     const { layer } = homeOf(FULL, { features: Arr.filter(FEATURES, (one) => one !== 'body') })
     return Effect.gen(function* () {

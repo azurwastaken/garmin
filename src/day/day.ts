@@ -12,8 +12,14 @@ import type { Light } from '../today.ts'
 // The part of the day, from 05:00, 12:00, 18:00 and 23:00 (Paris)
 export type Part = 'morning' | 'afternoon' | 'evening' | 'night'
 
-// A figure in the prose, and the page that tells more about it
-export type Span = string | { readonly text: string; readonly href: string }
+// The figures the home gives beside the prose
+export type FigureKey = 'night' | 'energy' | 'week' | 'race'
+
+// A figure in the prose, and the page that tells more about it; `of`: the home's figure it says,
+// so that the figure is not given twice
+export type Span =
+  | string
+  | { readonly text: string; readonly href: string; readonly of?: FigureKey }
 
 export interface Brief {
   readonly hello: string

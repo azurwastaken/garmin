@@ -9,7 +9,7 @@ import type { StatusPeriod } from '../morning/status.ts'
 import type { Light, Verdict } from '../today.ts'
 import { AppRoute } from '../ui/routes.ts'
 
-import type { Brief, DayGarmin, DayRace, Energy, Moment, Part, Span } from './day.ts'
+import type { Brief, DayGarmin, DayRace, Energy, FigureKey, Moment, Part, Span } from './day.ts'
 import type { WeekActivity } from './week.ts'
 import { minutesSaid } from './words.ts'
 
@@ -54,8 +54,10 @@ const HELLO: Record<Part, string> = {
   night: 'Il est tard.',
 }
 
-const link = (text: string, href: string): Span => ({ text, href })
-const sleepLink = (seconds: number) => link(hours(seconds), AppRoute.Sleep.href())
+const link = (text: string, href: string, of?: FigureKey): Span =>
+  of === undefined ? { text, href } : { text, href, of }
+// Last night's length, the home's figure of the night
+const nightLink = (seconds: number) => link(hours(seconds), AppRoute.Sleep.href(), 'night')
 
 // --- The night
 
@@ -82,7 +84,7 @@ const judgedLine = (light: Light, sleep_s: number | null): Line => {
     }
     return [body[light]]
   }
-  const slept = sleepLink(sleep_s)
+  const slept = nightLink(sleep_s)
   return isShort(sleep_s)
     ? ['Nuit courte, ', slept, AFTER_SHORT[light]]
     : [light === 'green' ? 'Tu as bien dormi, ' : 'Tu as dormi ', slept, AFTER[light]]
@@ -104,7 +106,7 @@ const nightLine = (input: BriefInput): Line | null => {
     return CONNECT
   }
   if (verdict === null) {
-    return sleep_s === null ? null : ['Tu as dormi ', sleepLink(sleep_s), '.']
+    return sleep_s === null ? null : ['Tu as dormi ', nightLink(sleep_s), '.']
   }
   switch (verdict.kind) {
     case 'no-night': {
@@ -321,7 +323,7 @@ const energyLine = (energy: Energy | null, part: Part): Line | null => {
   if (target_kcal !== null && eaten_kcal - target_kcal > 100) {
     return [
       `Tu as dépassé ta cible ${unsure('kcal') ? 'd’au moins ' : 'de '}`,
-      link(`${fmt(eaten_kcal - target_kcal)} kcal`, food),
+      link(`${fmt(eaten_kcal - target_kcal)} kcal`, food, 'energy'),
       ', rien de grave.',
     ]
   }
@@ -335,7 +337,7 @@ const energyLine = (energy: Energy | null, part: Part): Line | null => {
   if (target_kcal !== null && target_kcal - eaten_kcal >= 300) {
     return [
       `Il te reste ${unsure('kcal') ? 'environ ' : ''}`,
-      link(`${fmt(target_kcal - eaten_kcal)} kcal`, food),
+      link(`${fmt(target_kcal - eaten_kcal)} kcal`, food, 'energy'),
       ' à manger.',
     ]
   }
@@ -365,7 +367,7 @@ const raceLine = (race: DayRace | null): Line | null =>
     ? null
     : [
         race.days === 0 ? 'C’est jour de course, ' : 'Demain, ',
-        link(race.name, raceHref(race)),
+        link(race.name, raceHref(race), 'race'),
         `, ${fmt(race.km, 1)} km.`,
       ]
 

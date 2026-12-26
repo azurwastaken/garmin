@@ -10,6 +10,7 @@ import { dayLabel, dayLetter, fmt, hours, plural } from '../../format.ts'
 import { shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
+import { countdownOf } from '../map/race-words.ts'
 import type { PlaceKey } from '../nav.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -162,6 +163,12 @@ const VERDICT: Record<NonNullable<DayGoal['verdict']>, string> = {
 // Too early for a verdict: what was done of what was due
 const sofarOf = (goal: DayGoal) => (goal.due === 0 ? 'nouveau' : `${goal.done} sur ${goal.due}`)
 
+// « 12 jours », « Demain », « Jour J », as the race page says it
+const Countdown = <M>(h: Html.H<M>, days: number) => {
+  const { figure, unit } = countdownOf(days)
+  return [figure, unit !== '' && h.small(unit)]
+}
+
 // The race in so many days, the goals and how their method holds
 const AheadCard = <M>(
   h: Html.H<M>,
@@ -183,9 +190,7 @@ const AheadCard = <M>(
           .class('ahead-race')
           .attr('href', AppRoute.Race.href({ params: { slug: race.slug } }))
           .children(
-            h.span
-              .class('hero')
-              .children(fmt(race.days), h.small(race.days === 1 ? 'jour' : 'jours')),
+            h.span.class('hero').children(Countdown(h, race.days)),
             h.span
               .class('note')
               .children(

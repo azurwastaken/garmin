@@ -519,7 +519,7 @@ describe('the day', () => {
     )
     expect(view.brief.lines[0]).toStrictEqual([
       'Tu as bien dormi, ',
-      { text: '7 h 21', href: '/sleep' },
+      { text: '7 h 21', href: '/sleep', of: 'night' },
       ', et ton cœur est calme.',
     ])
     expect(view.brief.action).toStrictEqual({
