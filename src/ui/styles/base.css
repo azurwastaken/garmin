@@ -129,6 +129,9 @@ a {
 :focus-visible {
   outline: 2px solid var(--place);
   outline-offset: 3px;
+}
+/* A ring with corners, on what has none of its own */
+:where(a, summary, [tabindex]):focus-visible {
   border-radius: min(4px, var(--round-1));
 }
 /* The router gives a page's title the focus after a link: a landing, not a control */
@@ -239,9 +242,12 @@ input[type='range'] {
   accent-color: var(--ink);
 }
 
-/* Said to a screen reader only */
+/* Said to a screen reader only; the shell's words until the sidebar shows them (shell.css) */
 .sr-only,
-.visually-hidden {
+.visually-hidden,
+.say-button > span,
+.places .settings-button > span,
+.topbar .settings-button > span {
   position: absolute;
   width: 1px;
   height: 1px;
