@@ -121,7 +121,7 @@ const NightBody = <M>(h: Html.H<M>, night: SleepNight) => {
           line('Cœur au repos', `${fmt(night.resting_hr)} bpm`),
           line('Score de sommeil', `${fmt(night.sleep_score)} / 100`),
           line('Body Battery au réveil', `${fmt(night.body_battery_wake)} / 100`),
-          line('Respiration', `${fmt(night.respiration_avg)} / min`),
+          line('Respiration', `${fmt(night.respiration_avg)} par min`),
           line('Oxygène du sang (SpO2)', `${fmt(night.spo2_avg)} %`),
           night.nap_s !== null && night.nap_s > 0 && line('Siestes', hours(night.nap_s))
         )

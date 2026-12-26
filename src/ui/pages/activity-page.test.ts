@@ -444,7 +444,9 @@ describe('ActivityPage', () => {
       yield* play.expectMount(Locator.className('race-map-canvas'), ShowRaceMap(scene()))
       yield* play.expect(map.pipe(Locator.inside(Locator.className('hud-map')))).toExist()
       yield* play.expect(Locator.className('race-map-hint')).toExist()
-      yield* play.expect(readout).toHaveText('Survole le tracé ou les courbes')
+      yield* play
+        .expect(readout)
+        .toHaveText('Survole le tracé ou les courbesSuis le tracé ou les courbes du doigt')
       yield* play.expect(readout).toHaveAttribute('aria-live', 'polite')
       // The flat drawing is the page's without the races
       yield* play.expect(flatRoute('Sortie longue')).toBeAbsent()
@@ -467,7 +469,9 @@ describe('ActivityPage', () => {
       yield* play.expect(readout).toHaveText('km 1,2 · 240 m · 5:20')
       yield* play.blur(chart('Allure'))
       yield* play.expectMount(ShowRaceMap(scene()))
-      yield* play.expect(readout).toHaveText('Survole le tracé ou les courbes')
+      yield* play
+        .expect(readout)
+        .toHaveText('Survole le tracé ou les courbesSuis le tracé ou les courbes du doigt')
       yield* play.expect(crosshair).toBeAbsent()
 
       // A point of the map (its pointer, or its flight): the charts go to its minute
@@ -478,7 +482,9 @@ describe('ActivityPage', () => {
       yield* play.expect(Locator.text('4 min : 146')).toExist()
       yield* play.mounted(ShowRaceMap, MapReport.Hovered({ index: null }))
       yield* play.expect(crosshair).toBeAbsent()
-      yield* play.expect(readout).toHaveText('Survole le tracé ou les courbes')
+      yield* play
+        .expect(readout)
+        .toHaveText('Survole le tracé ou les courbesSuis le tracé ou les courbes du doigt')
     }).pipe(over(hostOf(['races'], Effect.succeed(run))))
   )
 

@@ -93,12 +93,12 @@ describe('the body history', () => {
     )
   })
 
-  test('heats a structure with its highest pain over both sides', () => {
+  test('heats a structure with its pain now, the higher of its two sides', () => {
     expect(
       heatOf([
-        { structure: 'linea_alba', max_pain: 2 },
-        { structure: 'linea_alba', max_pain: 6 },
-        { structure: 'vastus_lateralis_r', max_pain: 3 },
+        { structure: 'linea_alba', latest_pain: 2 },
+        { structure: 'linea_alba', latest_pain: 6 },
+        { structure: 'vastus_lateralis_r', latest_pain: 3 },
       ])
     ).toStrictEqual(
       new Map([

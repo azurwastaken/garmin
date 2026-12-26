@@ -234,7 +234,7 @@ export interface RaceSummary {
   readonly predicted_s: number | null
 }
 
-type Passing =
+export type Passing =
   | {
       readonly kind: 'aid'
       readonly km: number

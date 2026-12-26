@@ -56,7 +56,9 @@ describe('CaffeinePage', () => {
       assert.strictEqual(play.root.head().title, 'Café')
       yield* play.expect(HtmlLocator.role('heading', { name: 'Café', level: 1 })).toExist()
       // The question the page answers, first
-      yield* play.expect(Locator.className('lead')).toHaveText(/^Oui, jusqu’à 13\sh\s52\.$/u)
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText(/^Tu peux en prendre un jusqu’à 13\sh\s52\.$/u)
       yield* play
         .expect(HtmlLocator.role('img', { name: /^Caféine estimée dans le corps, de 08:00/u }))
         .toExist()

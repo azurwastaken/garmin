@@ -329,6 +329,7 @@ const HOOKS = new Set([
   'exercises-page',
   'exercise',
   'renfo-evidence',
+  'renfo-pains',
   'column-link',
   'supp-none',
   'supp-nutrients',

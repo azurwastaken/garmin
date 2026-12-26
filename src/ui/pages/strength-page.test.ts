@@ -402,10 +402,11 @@ describe('StrengthPage', () => {
       const play = yield* pageOf({
         strength: (variant) => Effect.succeed(viewOf(variant, { pains })),
       }).play
-      const flags = HtmlLocator.role('list', { name: 'Exercices en version douce' })
+      // Folded under the pains
+      const flags = HtmlLocator.role('list', { name: 'Exercices en version douce', hidden: true })
       yield* play
         .expect(holding(Locator.inside(flags, Locator.tag('li')), Locator.text('Fente bulgare')))
-        .toHaveText(/^Fente bulgareVersion douce\. .+Charge droit fémoral, côté droit \(4\/10\)$/u)
+        .toHaveText(/^Fente bulgare.+Charge droit fémoral, côté droit \(4\/10\)$/u)
       yield* play
         .expect(Locator.inside(Locator.className('renfo-pains'), Locator.className('renfo-warn')))
         .toHaveText('4/10')
@@ -423,7 +424,10 @@ describe('StrengthPage', () => {
       const off = yield* pageOf().play
       yield* off
         .expect(
-          Locator.inside(Locator.className('renfo-pains'), Locator.text('Aucune douleur épinglée.'))
+          Locator.inside(
+            Locator.className('renfo-pains'),
+            Locator.text('Aucune douleur notée, rien à alléger.')
+          )
         )
         .toExist()
       yield* off.expect(link(/Carte du corps/u)).toBeAbsent()

@@ -21,7 +21,7 @@ import { SegmentedBar } from '../charts/segmented-bar.ts'
 import { minuteMark, minuteMarks } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import { AreaDownload, AreaDownloadLayer, AreaStatus } from '../map/area-download.ts'
-import { RaceMap, RaceMapHint } from '../map/race-map.ts'
+import { PointHint, RaceMap, RaceMapHint } from '../map/race-map.ts'
 import { minuteIndexAt, pointAtTime } from '../map/track-time.ts'
 import { GetActivity } from '../queries/get-activity.ts'
 import { GetSettings } from '../queries/get-settings.ts'
@@ -666,7 +666,7 @@ const ActivityPageNoDeps = Html.component({
           .attr('aria-live', 'polite')
           .children(
             cursor === undefined
-              ? 'Survole le tracé ou les courbes'
+              ? PointHint(h, 'le tracé ou les courbes')
               : `km ${fmt(cursor[3] / 1000, 2)}${hasAlt ? ` · ${fmt(cursor[2])} m` : ''}${cursor[4] === null ? '' : ` · ${duration(cursor[4])}`}`
           )
       )

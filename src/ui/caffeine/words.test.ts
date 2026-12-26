@@ -17,18 +17,18 @@ const today = (over: Partial<Parameters<typeof cafeLead>[0]> = {}) => ({
 
 describe('cafeLead', () => {
   test.for([
-    [today(), 'Oui, jusqu’à 14 h 30.'],
+    [today(), 'Tu peux en prendre un jusqu’à 14 h 30.'],
     [
       today({ cutoff_passed: true }),
-      'Non, plus aujourd’hui. Passé 14 h 30, un café serait encore là au coucher.',
+      'Plus de café aujourd’hui. Passé 14 h 30, il serait encore là au coucher.',
     ],
     [
       today({ over_day_limit: true, cutoff_passed: true }),
-      'Non, plus aujourd’hui. Tu as passé les 400 mg.',
+      'Plus de café aujourd’hui, tu as passé les 400 mg.',
     ],
     [
       today({ bedtime_mg: 40 }),
-      'Mieux vaut pas. Il t’en restera déjà 40 mg au coucher, plus que les 25 mg qui laissent bien dormir.',
+      'Mieux vaut t’en passer. Il t’en restera déjà 40 mg au coucher, plus que les 25 mg qui laissent bien dormir.',
     ],
   ] as const)('answers %o with « %s »', ([day, words]) => {
     expect(Str.replaceAll(cafeLead(day), '\u00A0', ' ')).toBe(words)

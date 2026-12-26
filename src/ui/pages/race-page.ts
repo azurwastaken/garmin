@@ -5,13 +5,13 @@ import { Html } from 'effect/ui/html'
 
 import type { RaceView } from '../../api/views.ts'
 import { daysBetween } from '../../days.ts'
-import { duration, fmt, hours, longDay, pace } from '../../format.ts'
+import { duration, fmt, hours, longDay, pace, plural } from '../../format.ts'
 import type { SegmentView } from '../../races/race.ts'
 import { SlugSchema } from '../../races/slug.ts'
 import { keptOnTouch } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import { AreaDownload, AreaDownloadLayer, AreaStatus } from '../map/area-download.ts'
-import { RaceMap, RaceMapHint } from '../map/race-map.ts'
+import { PointHint, RaceMap, RaceMapHint } from '../map/race-map.ts'
 import { RaceProfile } from '../map/race-profile.ts'
 import {
   climbsOf,
@@ -19,8 +19,8 @@ import {
   countdownOf,
   dateSaid,
   finishClock,
-  marginSaid,
   paceOf,
+  placesOf,
   raceLead,
 } from '../map/race-words.ts'
 import type { Climb } from '../map/race-words.ts'
@@ -31,10 +31,10 @@ import { AppRoute } from '../routes.ts'
 
 // One race, read for months then in a hurry on its morning. Its countdown and how it would go; the
 // course as one staged drawing (the map in 3D on its relief, the profile under it with its climbs
-// named, one cursor for both); beside it from 1024px, the plan per segment, the aid stations and
-// cutoffs, what to eat and drink. On the day and the day before, the start leads and the plan,
-// whose first rows are the first kilometres, comes before the course. Until the server has the course's area of IGN relief and photos, the map
-// stands on AWS's relief and offers the download, quietly, under it.
+// named, one cursor for both); beside it from 1024px, what the plan says, the aid stations and
+// cutoffs, what to eat and drink, then every segment. On the day and the day before, the start
+// leads and all of it comes before the course. Until the server has the course's area of IGN relief
+// and photos, the map stands on AWS's relief and offers the download, quietly, under it.
 
 type Race = NonNullable<RaceView>
 type View = Race['view']
@@ -85,32 +85,27 @@ const Fact = <M>(h: Html.H<M>, label: string, value: string, more: string | null
 
 const kmSaid = (from: number, to: number) => `km ${fmt(from, 1)} → ${fmt(to, 1)}`
 
-// A segment's climbing and descent, then its grade unless it is flat
-const reliefOf = (segment: SegmentView) =>
-  pipe(
-    [
-      segment.d_plus > 0 ? `+${fmt(segment.d_plus)} m` : null,
-      segment.d_minus > 0 ? `−${fmt(segment.d_minus)} m` : null,
-      Math.abs(segment.grade_pct) >= 1 ? `${fmt(segment.grade_pct, 1)} %` : null,
-    ],
+// What a segment climbs or drops and how steeply; what a flat one does of both
+const reliefOf = ({ kind, d_plus, d_minus, grade_pct }: SegmentView) => {
+  const up = d_plus > 0 ? `+${fmt(d_plus)} m` : null
+  const down = d_minus > 0 ? `−${fmt(d_minus)} m` : null
+  if (kind !== 'flat') {
+    return `${kind === 'climb' ? up : down} à ${fmt(Math.abs(grade_pct), 1)} %`
+  }
+  return pipe(
+    [up, down],
     Arr.filter((part) => part !== null),
     Arr.join(' ')
   )
+}
 
 const passageOf = (timed: Timed | undefined) =>
   timed === undefined ? '–' : (timed.clock?.end ?? duration(timed.end_s))
 
-const fuelOf = (timed: Timed | undefined) => {
-  if (timed === undefined) {
-    return '–'
-  }
-  const gels = timed.gels > 0 ? `${fmt(timed.gels)} gel${timed.gels > 1 ? 's' : ''}, ` : ''
-  return `${gels}${fmt(timed.water_ml)} ml`
-}
-
-// The plan, a row a segment: a table from 600px, rows on a phone and in the pane (race.css). Its
-// roles are said, so that a row laid out as a grid stays a row for a screen reader. A row under
-// the pointer (or tapped) puts the course's cursor at its segment's start.
+// The plan, a row a segment: a table from 600px, on a phone and in the pane two lines without the
+// time it takes, its effort nor its water (race.css). Its roles are said, so that a row laid out as a
+// grid stays a row for a screen reader. A row under the pointer (or tapped) puts the course's cursor
+// at its segment's start.
 const Plan = <M>(h: Html.H<M>, view: View, cursorAt: (km: number | null) => M) =>
   h.table
     .class('race-plan')
@@ -156,12 +151,17 @@ const Plan = <M>(h: Html.H<M>, view: View, cursorAt: (km: number | null) => M) =
               ),
               cell('p-pace').children(
                 segmentPace === null ? '–' : `${pace(segmentPace)}/km`,
-                segmentPace !== null && h.small(plan?.pace_s === undefined ? ' prévue' : ' cible'),
+                plan?.pace_s !== undefined && h.small(' cible'),
                 plan?.hr !== undefined && h.small(` FC ${plan.hr.low}–${plan.hr.high}`)
               ),
               cell('p-time').children(duration(timed?.time_s)),
               cell('p-pass').children(passageOf(timed)),
-              cell('p-fuel').children(fuelOf(timed)),
+              cell('p-fuel').children(
+                timed !== undefined && timed.gels > 0 && plural(timed.gels, 'gel'),
+                h.span
+                  .class('seg-water')
+                  .children(timed === undefined ? '–' : `${fmt(timed.water_ml)} ml`)
+              ),
               cell('p-notes').children(notes)
             )
         })
@@ -170,46 +170,33 @@ const Plan = <M>(h: Html.H<M>, view: View, cursorAt: (km: number | null) => M) =
 
 // The aid stations and the cutoffs, in their order on the course
 const Passings = <M>(h: Html.H<M>, prediction: Prediction) =>
-  h.section.class('race-passings').children(
-    h.h2('Ravitos et barrières'),
-    prediction.passings.length === 0
-      ? h.p.class('note').children('Aucun pour l’instant. Demande à Claude de les ajouter.')
-      : h.ul.class('lines').children(
-          Arr.map(prediction.passings, (passing) => {
-            const at = passing.kind === 'aid' ? passing.clock : (passing.timing?.clock ?? null)
-            const margin =
-              passing.kind === 'cutoff' && passing.timing !== null
-                ? marginSaid(passing.timing.margin_s)
-                : null
-            return h.li
-              .key(`${passing.kind}-${passing.km}`)
-              .class(passing.kind)
-              .children(
-                h.span
-                  .class('line-main')
+  h.section
+    .class('race-passings')
+    .children(
+      h.h2('Ravitos et barrières'),
+      prediction.passings.length === 0
+        ? h.p.class('note').children('Aucun pour l’instant. Demande à Claude de les ajouter.')
+        : h.ul
+            .class('lines')
+            .children(
+              Arr.map(placesOf(prediction.passings), ({ km, title, said, passed, margin }) =>
+                h.li
+                  .key(`${km} ${title}`)
                   .children(
-                    h.strong(
-                      passing.kind === 'aid'
-                        ? passing.name
-                        : `Barrière${passing.name === null ? '' : `, ${passing.name}`}`
-                    ),
-                    h.small(
-                      passing.kind === 'aid'
-                        ? `km ${fmt(passing.km, 1)}${passing.offers === null ? '' : `, ${passing.offers}`}`
-                        : `km ${fmt(passing.km, 1)}, fermée à ${passing.cutoff}`
-                    )
-                  ),
-                h.span
-                  .class('line-side')
-                  .children(
-                    h.span.class('race-clock').children(at ?? duration(passing.at_s)),
-                    margin !== null &&
-                      h.span.class('status', margin.tight ? 'bad' : 'good').children(margin.text)
+                    h.span.class('line-main').children(h.strong(title), h.small(said)),
+                    h.span
+                      .class('line-side')
+                      .children(
+                        h.span.class('race-clock').children(passed),
+                        margin !== null &&
+                          h.span
+                            .class('status', margin.tight ? 'bad' : 'good')
+                            .children(margin.text)
+                      )
                   )
               )
-          })
-        )
-  )
+            )
+    )
 
 // What to eat and drink on the way: the rule, then each gel
 const Fuelling = <M>(h: Html.H<M>, view: View, prediction: Prediction) =>
@@ -405,9 +392,7 @@ const RacePageNoDeps = Html.component({
                 h.p
                   .class('hud-readout')
                   .attr('aria-live', 'polite')
-                  .children(
-                    readout ?? h.span.class('muted').children('Survole le profil ou le tracé')
-                  ),
+                  .children(readout ?? PointHint(h, 'le profil ou le tracé')),
                 RaceProfile(h, {
                   key: 'profile',
                   props: {
@@ -448,33 +433,38 @@ const RacePageNoDeps = Html.component({
               )
           ),
           h.div.class('pane').children(
-            h.section.class('race-plan-part').children(
-              h.h2('Le plan'),
-              prediction === null
-                ? h.p
-                    .class('sub')
-                    .children('Pas de prévision sans sortie récente. Le plan reste lisible.')
-                : h.p
-                    .class('sub')
+            h.section
+              .class('race-plan-part')
+              .children(
+                h.h2('Le plan'),
+                prediction === null
+                  ? h.p
+                      .class('sub')
+                      .children('Pas de prévision sans sortie récente. Le plan reste lisible.')
+                  : h.p
+                      .class('sub')
+                      .children(
+                        `D’après « ${prediction.reference.name ?? 'ta sortie'} » du ${longDay(prediction.reference.day)}.`
+                      ),
+                view.notes !== null &&
+                  h.p.class('tip').children(Icon(h, 'lightbulb', 20), h.span(view.notes)),
+                view.warnings.length > 0 &&
+                  h.ul
+                    .class('race-warnings')
                     .children(
-                      `D’après « ${prediction.reference.name ?? 'ta sortie'} » du ${longDay(prediction.reference.day)}.`
-                    ),
-              view.notes !== null &&
-                h.p.class('tip').children(Icon(h, 'lightbulb', 20), h.span(view.notes)),
-              view.warnings.length > 0 &&
-                h.ul
-                  .class('race-warnings')
-                  .children(
-                    Arr.map(view.warnings, (warning) =>
-                      h.li.key(warning).children(Icon(h, 'triangle-alert', 16), warning)
+                      Arr.map(view.warnings, (warning) =>
+                        h.li.key(warning).children(Icon(h, 'triangle-alert', 16), warning)
+                      )
                     )
-                  ),
+              ),
+            prediction !== null && Passings(h, prediction),
+            prediction !== null && Fuelling(h, view, prediction),
+            h.section.children(
+              h.h2('Segment par segment'),
               Plan(h, view, (km) =>
                 RacePageMessage.HoveredTrack({ index: km === null ? null : pointAt(track, km) })
               )
-            ),
-            prediction !== null && Passings(h, prediction),
-            prediction !== null && Fuelling(h, view, prediction)
+            )
           )
         ),
         h.div.class('card folds').children(Method(h, view))

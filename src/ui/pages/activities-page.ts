@@ -386,13 +386,9 @@ const Filters = (
       .class('periods')
       .attr('aria-label', 'Sport')
       .children(
-        SportLink(h, chosen).children(
-          `Tout (${fmt(Arr.reduce(sports, 0, (sum, row) => sum + row.count))})`
-        ),
+        SportLink(h, chosen).children('Tout'),
         Arr.map(sports, (row) =>
-          SportLink(h, chosen, row.sport)
-            .key(row.sport)
-            .children(`${sport(row.sport)} (${fmt(row.count)})`)
+          SportLink(h, chosen, row.sport).key(row.sport).children(sport(row.sport))
         )
       ),
     h.label.class('session-period').children(

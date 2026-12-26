@@ -1,7 +1,7 @@
 import { Array as Arr, Number as Num, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import { dayLabel, fmt } from '../../../format.ts'
+import { dayLabel, fmt, plural } from '../../../format.ts'
 import type { Progression } from '../../../strength/history.ts'
 import type { StrengthView } from '../../../strength/strength.ts'
 import { LineChart } from '../../charts/line-chart.ts'
@@ -12,10 +12,13 @@ import { changeWords, progressOf, readingOf } from './words.ts'
 import type { Progress } from './words.ts'
 
 // Each movement's progress in one line: its name, its curve, where it is now and how far it came;
-// the dated chart on a tap
+// the dated chart on a tap; the programme's first movements, the others folded
 
 const UNIT_LABEL = { kg: 'kg, 1RM estimé', s: 'secondes tenues', reps: 'répétitions' } as const
 const UNIT_SHORT = { kg: 'kg', s: 's', reps: 'reps' } as const
+
+// The movements shown before the fold
+const SHOWN = 5
 
 // The width and height of a curve, in its own units
 const W = 96
@@ -38,7 +41,7 @@ const Curve = <M>(h: Html.H<M>, name: string, progress: Progress) => {
     .attrs({
       viewBox: `0 0 ${W} ${H}`,
       role: 'img',
-      'aria-label': `${name}, ${plural(values.length)} : de ${fmt(values[0], 1)} à ${fmt(values.at(-1), 1)} ${UNIT_SHORT[progress.unit]}`,
+      'aria-label': `${name}, ${plural(values.length, 'séance')} : de ${fmt(values[0], 1)} à ${fmt(values.at(-1), 1)} ${UNIT_SHORT[progress.unit]}`,
     })
     .children(
       points.length > 1 &&
@@ -52,8 +55,6 @@ const Curve = <M>(h: Html.H<M>, name: string, progress: Progress) => {
       last !== undefined && h.circle.attrs({ cx: String(last.x), cy: String(last.y), r: '2.5' })
     )
 }
-
-const plural = (count: number) => `${fmt(count)} séance${count > 1 ? 's' : ''}`
 
 const Movement = <M>(h: Html.H<M>, progression: Progression) => {
   const progress = progressOf(progression)
@@ -121,12 +122,23 @@ export const ProgressSection = <M>(h: Html.H<M>, view: StrengthView) => {
         )
     )
   }
+  const movements = (some: ReadonlyArray<Progression>) =>
+    h.ul.class('renfo-movements').children(Arr.map(some, (each) => Movement(h, each)))
+  // One or two more are not worth a fold
+  const [first, others] = Arr.splitAt(
+    progressions,
+    progressions.length > SHOWN + 2 ? SHOWN : progressions.length
+  )
   return (
     progressions.length > 0 &&
     h.section.children(
       h.h2('Tes progrès'),
       h.p.class('sub').children('Un mouvement par ligne, touche-le pour ses dates.'),
-      h.ul.class('renfo-movements').children(Arr.map(progressions, (each) => Movement(h, each)))
+      movements(first),
+      others.length > 0 &&
+        h.details
+          .class('renfo-others')
+          .children(h.summary(`Les ${fmt(others.length)} autres mouvements`), movements(others))
     )
   )
 }

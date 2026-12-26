@@ -371,6 +371,11 @@
 .accounts-page > .page-head {
   margin-bottom: 8px;
 }
+/* One column, no pane beside it: the folds as wide as the rest */
+.accounts-page > .folds {
+  max-width: none;
+  margin-top: 0;
+}
 .accounts {
   margin: 0;
   padding-block: 4px;
@@ -517,7 +522,7 @@
 .sync-runs > summary small {
   font-size: 13px;
 }
-.sync-runs > summary::after {
+.sync-runs > summary:has(.run-strip)::after {
   margin-left: 4px;
 }
 

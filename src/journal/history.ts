@@ -120,13 +120,14 @@ export const bodyHistory = (
   return { ...period, pins, structures: Arr.sort(trends, worstNowFirst) }
 }
 
-// Each structure's heat on the model: its highest pain, both sides together
+// Each structure's heat on the model: its pain now, as the list beside it says, the higher of its
+// two sides
 export const heatOf = (
-  trends: ReadonlyArray<Pick<StructureTrend, 'structure' | 'max_pain'>>
+  trends: ReadonlyArray<Pick<StructureTrend, 'structure' | 'latest_pain'>>
 ): ReadonlyMap<string, number> => {
   const heat = new Map<string, number>()
   for (const trend of trends) {
-    heat.set(trend.structure, Math.max(heat.get(trend.structure) ?? 0, trend.max_pain))
+    heat.set(trend.structure, Math.max(heat.get(trend.structure) ?? 0, trend.latest_pain))
   }
   return heat
 }

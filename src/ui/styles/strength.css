@@ -316,10 +316,6 @@ p.renfo-warn {
 .renfo-layout .pane .lines {
   max-width: none;
 }
-.renfo-pains > h3 {
-  margin-top: 24px;
-  font-size: 15px;
-}
 .renfo-score {
   font: 700 16px/1 var(--figure);
   font-variant-numeric: tabular-nums;
@@ -379,17 +375,20 @@ details.renfo-home-moves > summary {
   margin-top: 16px;
 }
 .renfo-worked {
-  margin-top: 16px;
+  margin-top: 8px;
 }
-.renfo-worked h3 {
-  font-size: 15px;
+:is(.renfo-worked, .renfo-others, .renfo-gentle) > summary {
+  min-height: 48px;
 }
 .renfo-worked dl {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 8px 16px;
-  margin: 12px 0 0;
+  margin: 4px 0 0;
   font-size: 14px;
+}
+.renfo-others > .renfo-movements {
+  margin-top: 0;
 }
 .renfo-worked dt {
   color: var(--ink-2);

@@ -106,6 +106,29 @@ export const touchMovesMap = (cooperative: boolean, touches: number) => !coopera
 export const wheelMovesMap = (cooperative: boolean, ctrl: boolean, bypassed: boolean) =>
   !cooperative || ctrl || bypassed
 
+// A name on the map: the point it stands on, and its size (px)
+export interface NameBox {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
+}
+// What stays between two names (px)
+const NAME_GAP = 4
+const touching = (a: NameBox, b: NameBox) =>
+  Math.abs(a.x - b.x) < (a.width + b.width) / 2 + NAME_GAP &&
+  a.y - a.height < b.y + NAME_GAP &&
+  b.y - b.height < a.y + NAME_GAP
+
+// Which names are written, the first the most important: one that would touch a name already
+// written is not
+export const uncrowded = (names: ReadonlyArray<NameBox>): ReadonlyArray<boolean> =>
+  Arr.mapAccum(names, Arr.empty<NameBox>(), (written, name) =>
+    Arr.some(written, (other) => touching(other, name))
+      ? [written, false]
+      : [[...written, name], true]
+  )[1]
+
 export const middle = (bounds: Bounds): Center => [
   (bounds[0] + bounds[2]) / 2,
   (bounds[1] + bounds[3]) / 2,

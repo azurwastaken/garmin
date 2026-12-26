@@ -10,6 +10,7 @@ import {
   pressed,
   reliefStops,
   touchMovesMap,
+  uncrowded,
   wheelMovesMap,
 } from './race-scene.ts'
 import type { Mode, Motion } from './race-scene.ts'
@@ -110,6 +111,38 @@ describe('orbitCamera', () => {
       expect(lat).toBeCloseTo(46, 9)
     }
     expect(orbitCamera(from, to, -20, 90_000).bearing).toBeCloseTo(340, 9)
+  })
+})
+
+describe('uncrowded', () => {
+  const name = (x: number, y: number) => ({ x, y, width: 80, height: 20 })
+
+  test('writes the names that stand apart', () => {
+    expect(uncrowded([name(100, 100), name(190, 100), name(100, 130)])).toStrictEqual([
+      true,
+      true,
+      true,
+    ])
+  })
+
+  test('leaves out the one that would touch a more important one, above or beside it', () => {
+    expect(uncrowded([name(100, 100), name(150, 105), name(100, 85)])).toStrictEqual([
+      true,
+      false,
+      false,
+    ])
+  })
+
+  test('writes a name whose only neighbour is left out', () => {
+    expect(uncrowded([name(100, 100), name(170, 100), name(240, 100)])).toStrictEqual([
+      true,
+      false,
+      true,
+    ])
+  })
+
+  test('has nothing to say of no names', () => {
+    expect(uncrowded([])).toStrictEqual([])
   })
 })
 

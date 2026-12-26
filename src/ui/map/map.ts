@@ -1,6 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-import { Array as Arr, String as Str } from 'effect'
+import { Array as Arr, Order, pipe, String as Str } from 'effect'
 import {
   FullscreenControl,
   MapLibreMap,
@@ -21,7 +21,14 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { Bounds } from '../../races/terrarium.ts'
 
 import type { MapScene } from './race-map.ts'
-import { followCamera, middle, orbitCamera, touchMovesMap, wheelMovesMap } from './race-scene.ts'
+import {
+  followCamera,
+  middle,
+  orbitCamera,
+  touchMovesMap,
+  uncrowded,
+  wheelMovesMap,
+} from './race-scene.ts'
 import type { Mode, Motion } from './race-scene.ts'
 import { EXAGGERATION, paletteOf, PHOTO_LAYERS, styleOf, tintOf, visibility } from './style.ts'
 import { flightMs, nearest, pointAt, pointsOf, routeOf, sameTrack } from './track.ts'
@@ -92,6 +99,14 @@ const same = <A>(a: ReadonlyArray<A>, b: ReadonlyArray<A>, equal: (x: A, y: A) =
       return y !== undefined && equal(x, y)
     }))
 const sameNumber = (x: number, y: number) => x === y
+
+// A mark's name on the map, its size measured once
+interface Name {
+  readonly marker: Marker
+  readonly kind: MapMark['kind']
+  readonly width: number
+  readonly height: number
+}
 const sameMark = (x: MapMark, y: MapMark) =>
   x.km === y.km && x.label === y.label && x.kind === y.kind
 
@@ -118,7 +133,8 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
   let shown: MapScene = { ...scene, hover: null, motion: 'still' }
   let wanted = scene
   let loaded = false
-  let markers: ReadonlyArray<Marker> = []
+  // The names on the map, in their order of importance: the cutoffs, then the others
+  let names: ReadonlyArray<Name> = []
   // The running flight or orbit's end, without a word to the page
   let stop: (() => void) | undefined
 
@@ -132,21 +148,40 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
   }
 
   const place = (track: ReadonlyArray<TrackPoint>, marks: ReadonlyArray<MapMark>) => {
-    for (const marker of markers) {
+    for (const { marker } of names) {
       marker.remove()
     }
-    markers = Arr.flatMap(marks, (mark) => {
-      const point = track[pointAt(track, mark.km)]
-      if (point === undefined) {
-        return []
-      }
-      const label = document.createElement('div')
-      label.className = `race-marker ${mark.kind}`
-      label.textContent = mark.label
-      return [
-        new Marker({ element: label, anchor: 'bottom' }).setLngLat([point[0], point[1]]).addTo(map),
-      ]
-    })
+    names = pipe(
+      marks,
+      Arr.flatMap((mark): ReadonlyArray<Name> => {
+        const point = track[pointAt(track, mark.km)]
+        if (point === undefined) {
+          return []
+        }
+        const label = document.createElement('div')
+        label.className = `race-marker ${mark.kind}`
+        label.textContent = mark.label
+        label.title = mark.label
+        const marker = new Marker({ element: label, anchor: 'bottom' })
+          .setLngLat([point[0], point[1]])
+          .addTo(map)
+        return [{ marker, kind: mark.kind, width: label.offsetWidth, height: label.offsetHeight }]
+      }),
+      Arr.sortWith(({ kind }) => (kind === 'cutoff' ? 0 : 1), Order.Number)
+    )
+  }
+
+  // A name that would cover a more important one is a dot, until the map is closer or turned
+  const declutter = () => {
+    const written = uncrowded(
+      Arr.map(names, ({ marker, width, height }) => {
+        const { x, y } = map.project(marker.getLngLat())
+        return { x, y, width, height }
+      })
+    )
+    for (const [i, { marker }] of names.entries()) {
+      marker.getElement().classList.toggle('crowded', written[i] === false)
+    }
   }
 
   // Point i of the course on the map: the camera there, the page's cursor on it
@@ -262,6 +297,7 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
     }
     if (moved || !same(from.marks, to.marks, sameMark)) {
       place(to.track, to.marks)
+      map.triggerRepaint()
     }
     if (!same(from.bounds, to.bounds, sameNumber)) {
       map.fitBounds(boxOf(to.bounds), { padding: PADDING })
@@ -296,6 +332,7 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
   }
 
   place(scene.track, scene.marks)
+  map.on('render', declutter)
   map.on('mousemove', 'route', (event) => {
     events.hovered(nearest(wanted.track, event.lngLat.lng, event.lngLat.lat))
   })
@@ -319,7 +356,7 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
     },
     remove: () => {
       stop?.()
-      for (const marker of markers) {
+      for (const { marker } of names) {
         marker.remove()
       }
       map.remove()

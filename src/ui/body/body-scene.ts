@@ -58,7 +58,7 @@ export const BodySceneProps = Schema.Struct({
       body: Schema.Struct({ pain: Schema.Finite, point: Schema.optionalKey(BodyPointJson) }),
     })
   ),
-  // Each structure's highest pain over the period, by id (journal/history.ts's heatOf)
+  // Each structure's pain now, by id (journal/history.ts's heatOf)
   heat: Schema.Record(Schema.String, Schema.Finite),
   // What a strength session works (the Renfo page), by id, under the pains
   worked: Schema.optional(Schema.Record(Schema.String, Schema.Literals(['primary', 'secondary']))),

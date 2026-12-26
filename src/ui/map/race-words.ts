@@ -1,7 +1,8 @@
 import { Array as Arr, Number as Num, Option, Order, String as Str, pipe } from 'effect'
 
 import { daysBetween } from '../../days.ts'
-import { fmt, hours, longDay, pace, plural } from '../../format.ts'
+import { duration, fmt, hours, longDay, pace, plural } from '../../format.ts'
+import type { Passing } from '../../races/race.ts'
 
 // What the race pages say, built from their data without I/O: when a race is, the sentence under
 // each title, the figure that leads, and the climbs worth a name.
@@ -280,6 +281,63 @@ export const marginSaid = (marginS: number) => {
     return { text: `${amount} de retard`, tight: true }
   }
   return { text: `${amount} de marge`, tight: marginS < 1800 }
+}
+
+// A place one passes: an aid station, a cutoff
+export interface Place {
+  readonly km: number
+  readonly title: string
+  // Where it is, what it offers, when it closes
+  readonly said: string
+  readonly passed: string
+  readonly margin: ReturnType<typeof marginSaid> | null
+}
+
+// The passings a place a row, in their order on the course: a cutoff at an aid station is on its row
+export const placesOf = (passings: ReadonlyArray<Passing>): ReadonlyArray<Place> => {
+  const aids = Arr.filter(passings, (passing) => passing.kind === 'aid')
+  const cutoffs = Arr.filter(passings, (passing) => passing.kind === 'cutoff')
+  const beside = (km: number) => (other: Passing) => Math.abs(other.km - km) < 0.05
+  const row = (
+    title: string,
+    { km, at_s }: Passing,
+    more: {
+      readonly offers: string | null
+      readonly clock: string | null
+      readonly cutoff: (typeof cutoffs)[number] | undefined
+    }
+  ): Place => ({
+    km,
+    title,
+    said: pipe(
+      [
+        `km ${fmt(km, 1)}`,
+        more.offers,
+        more.cutoff === undefined ? null : `ferme à ${more.cutoff.cutoff}`,
+      ],
+      Arr.filter((part) => part !== null),
+      Arr.join(', ')
+    ),
+    passed: more.clock ?? duration(at_s),
+    margin: Option.getOrNull(
+      Option.map(Option.fromNullishOr(more.cutoff?.timing), ({ margin_s }) => marginSaid(margin_s))
+    ),
+  })
+  return Arr.flatMap(passings, (passing) => {
+    if (passing.kind === 'aid') {
+      const cutoff = Option.getOrUndefined(Arr.findFirst(cutoffs, beside(passing.km)))
+      return [row(passing.name, passing, { offers: passing.offers, clock: passing.clock, cutoff })]
+    }
+    return Arr.some(aids, beside(passing.km))
+      ? []
+      : [
+          row(passing.name === null ? 'Barrière' : `Barrière, ${passing.name}`, passing, {
+            offers: null,
+            clock: passing.timing?.clock ?? null,
+            cutoff: passing,
+          }),
+        ]
+  })
 }
 
 // The clock `seconds` after a start (HH:MM), none without a start

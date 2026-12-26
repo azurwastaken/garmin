@@ -1,6 +1,8 @@
 import { assert, describe, it as test } from '@effect/vitest'
 import { Effect, Option, Array as Arr } from 'effect'
 
+import { HHMMSchema } from '../../races/race.ts'
+
 import {
   climbsOf,
   clockAfter,
@@ -9,6 +11,7 @@ import {
   marginSaid,
   nextRace,
   paceOf,
+  placesOf,
   raceLead,
   racesLead,
   whenSaid,
@@ -251,6 +254,58 @@ describe('raceLead', () => {
         raceLead('2027-06-20', course),
         'Course passée. Son plan reste là, pour t’en servir la prochaine fois.'
       )
+    })
+  )
+})
+
+describe('placesOf', () => {
+  const cutoff = (km: number, name: string | null, timed = true) => ({
+    kind: 'cutoff' as const,
+    km,
+    name,
+    at_s: 3600,
+    cutoff: HHMMSchema.make('10:45'),
+    timing: timed ? { clock: '08:00', margin_s: 9900 } : null,
+  })
+  const aid = (km: number, name: string, offers: string | null) => ({
+    kind: 'aid' as const,
+    km,
+    name,
+    offers,
+    at_s: 3600,
+    clock: '08:00',
+  })
+
+  test.effect('gives a place a row, its cutoff on it', () =>
+    Effect.sync(() => {
+      const margin = { text: '2 h 45 de marge', tight: false }
+      assert.deepStrictEqual(
+        placesOf([aid(7.5, 'Refuge', 'eau, soupe'), cutoff(7.52, 'Refuge'), cutoff(12, null)]),
+        [
+          {
+            km: 7.5,
+            title: 'Refuge',
+            said: 'km 7,5, eau, soupe, ferme à 10:45',
+            passed: '08:00',
+            margin,
+          },
+          { km: 12, title: 'Barrière', said: 'km 12, ferme à 10:45', passed: '08:00', margin },
+        ]
+      )
+    })
+  )
+
+  test.effect('counts from the start without a clock, and has no margin then', () =>
+    Effect.sync(() => {
+      assert.deepStrictEqual(placesOf([cutoff(12, 'Col', false)]), [
+        {
+          km: 12,
+          title: 'Barrière, Col',
+          said: 'km 12, ferme à 10:45',
+          passed: '1:00:00',
+          margin: null,
+        },
+      ])
     })
   )
 })

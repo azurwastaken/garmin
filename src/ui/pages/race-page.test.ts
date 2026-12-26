@@ -221,8 +221,6 @@ const profile = HtmlLocator.role('img', {
   name: 'Profil du parcours : flèches gauche et droite pour le parcourir',
 })
 const download = HtmlLocator.role('button', { name: 'Télécharger le relief et les photos IGN' })
-const passings = (kind: 'aid' | 'cutoff') =>
-  Locator.className(kind).pipe(Locator.inside(Locator.className('race-passings')))
 
 // Saturday 26 December 2026, 85 days before the race; the day before it
 const TODAY = Date.parse('2026-12-26T09:00:00Z')
@@ -336,7 +334,7 @@ describe('RacePage', () => {
         yield* play
           .expect(climb)
           .toHaveText(
-            '1Montéekm 0 → 4,2+400 m 9,5 %8,2 km-effort8:00/km cible FC 150–16032:0008:321 gel, 267 mlun gel au sommet, marcher les raidillons'
+            '1Montéekm 0 → 4,2+400 m à 9,5 %8,2 km-effort8:00/km cible FC 150–16032:0008:321 gel267 mlun gel au sommet, marcher les raidillons'
           )
         yield* play
           .expect(Locator.text('Montée').pipe(Locator.inside(climb)))
@@ -345,7 +343,7 @@ describe('RacePage', () => {
         yield* play
           .expect(row(/^2 ?Descente/u))
           .toHaveText(
-            '2Descentekm 4,2 → 9,5−450 m −8,7 %5,2 km-effort7:33/km prévue40:001:12:002 gels, 333 ml'
+            '2Descentekm 4,2 → 9,5−450 m à 8,7 %5,2 km-effort7:33/km40:001:12:002 gels333 ml'
           )
         yield* play
           .expect(Locator.tag('td').pipe(Locator.inside(row(/^2 ?Descente/u))))
@@ -362,17 +360,16 @@ describe('RacePage', () => {
     onTheDay(
       Effect.gen(function* () {
         const play = yield* HtmlPlay.make(RacePage, { route })
-        yield* play.expect(passings('aid')).toHaveText('Refugekm 4,2, eau, coca08:32')
-        yield* play.expect(passings('cutoff')).toHaveCount(3)
         yield* play
-          .expect(Locator.className('race-passings'))
-          .toHaveText(
-            'Ravitos et barrières' +
-              'Refugekm 4,2, eau, coca08:32' +
-              'Barrièrekm 4,2, fermée à 09:3008:3258 min de marge' +
-              'Barrière, Colkm 8,4, fermée à 09:1509:0411 min de marge' +
-              'Barrière, Arrivéekm 9, fermée à 09:0609:082 min de retard'
-          )
+          .expect(Locator.tag('li').pipe(Locator.inside(Locator.className('race-passings'))))
+          .toHaveCount(3)
+        yield* play.expect(Locator.className('race-passings')).toHaveText(
+          'Ravitos et barrières' +
+            // The cutoff of an aid station is on its row
+            'Refugekm 4,2, eau, coca, ferme à 09:3008:3258 min de marge' +
+            'Barrière, Colkm 8,4, ferme à 09:1509:0411 min de marge' +
+            'Barrière, Arrivéekm 9, ferme à 09:0609:082 min de retard'
+        )
         yield* play.expect(Locator.text('58 min de marge')).toHaveAttribute('class', 'status good')
         // Under half an hour of margin, and past the cutoff: said, and coloured
         yield* play.expect(Locator.text('11 min de marge')).toHaveAttribute('class', 'status bad')
@@ -409,7 +406,7 @@ describe('RacePage', () => {
           .toHaveText('dimanche 21 mars 2027')
         yield* play
           .expect(row(/^1 ?Montée/u))
-          .toHaveText('1Montéekm 0 → 4,2+400 m 9,5 %8,2 km-effort––––')
+          .toHaveText('1Montéekm 0 → 4,2+400 m à 9,5 %8,2 km-effort––––')
         yield* play.expect(Locator.className('race-passings')).toBeAbsent()
         yield* play.expect(Locator.className('race-fuel')).toBeAbsent()
         yield* play.expect(Locator.className('race-warnings')).toBeAbsent()
@@ -451,7 +448,7 @@ describe('RacePage', () => {
         yield* play
           .expect(Locator.className('race-map-hint'))
           .toHaveText(
-            'Clic droit + glisser (ou Ctrl + glisser) : pivoter et incliner · Maj + ← → sur la carte sélectionnéeDeux doigts : déplacer, zoomer, pivoter · trois doigts : incliner · la boussole remet le nord et à plat'
+            'Glisse avec le clic droit (ou avec Ctrl) pour pivoter et incliner la carte, ou prends Maj et les flèches.Deux doigts déplacent, zooment et tournent la carte, trois doigts l’inclinent. La boussole la remet à plat, le nord en haut.'
           )
         // The climbs the profile numbers, named under it
         yield* play
@@ -469,7 +466,9 @@ describe('RacePage', () => {
     onTheDay(
       Effect.gen(function* () {
         const play = yield* HtmlPlay.make(RacePage, { route })
-        yield* play.expect(readout).toHaveText('Survole le profil ou le tracé')
+        yield* play
+          .expect(readout)
+          .toHaveText('Survole le profil ou le tracéSuis le profil ou le tracé du doigt')
         yield* play.expect(readout).toHaveAttribute('aria-live', 'polite')
         yield* play.expect(profile).toHaveAttributes({ viewBox: '0 0 358 172', tabindex: '0' })
         yield* play.expect(Locator.className('crosshair')).toBeAbsent()
@@ -504,7 +503,9 @@ describe('RacePage', () => {
           .toHaveText('km 9,45 · 950 m · segment 2 (descente) · passage 09:12')
 
         yield* play.blur(profile)
-        yield* play.expect(readout).toHaveText('Survole le profil ou le tracé')
+        yield* play
+          .expect(readout)
+          .toHaveText('Survole le profil ou le tracéSuis le profil ou le tracé du doigt')
         yield* play.expectMount(ShowRaceMap(scene()))
       })
     ).pipe(over(found))

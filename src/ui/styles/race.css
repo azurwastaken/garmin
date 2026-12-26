@@ -224,11 +224,22 @@
     order: 2;
   }
 }
-/* From 1024px the course stays in sight while the plan beside it scrolls */
+.race-stage .race-map-canvas {
+  height: 360px;
+}
+@media (min-width: 600px) {
+  .race-stage .race-map-canvas {
+    height: min(56vh, 520px);
+  }
+}
+/* From 1024px the course stays in sight while the plan beside it scrolls: it fits the window */
 @media (min-width: 1024px) {
   .race-page .with-pane > :first-child {
     position: sticky;
     top: 24px;
+  }
+  .race-page .race-stage .race-map-canvas {
+    height: min(44vh, 520px);
   }
 }
 .race-page .pane {
@@ -240,14 +251,6 @@
 @media (min-width: 600px) {
   .race-stage > :is(.hud-readout, .race-profile, .race-climbs, .race-area, .race-map-hint) {
     margin-inline: 24px;
-  }
-}
-.race-stage .race-map-canvas {
-  height: 280px;
-}
-@media (min-width: 600px) {
-  .race-stage .race-map-canvas {
-    height: min(56vh, 520px);
   }
 }
 .hud-readout {
@@ -432,7 +435,8 @@
 .p-pace small {
   color: var(--ink-2);
 }
-.seg-effort::before {
+.seg-effort::before,
+.p-fuel:not(:has(> .seg-water:first-child)) .seg-water::before {
   content: ', ';
 }
 .p-pass {
@@ -468,8 +472,8 @@
 .hud-kind.flat::before {
   background: var(--series-3);
 }
-/* Rows on a phone and in the pane: a segment's place and its passage, its relief and its time,
-   its pace and its fuel, its notes */
+/* Rows on a phone and in the pane, on two lines: a segment and its passage, its pace, its relief
+   and its gel; its notes under them. The time it takes, its effort and its water are the table's */
 .race-plan thead {
   position: absolute;
   width: 1px;
@@ -482,13 +486,12 @@
   display: grid;
 }
 .race-plan tr {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(80px, auto) minmax(0, 1fr) auto;
   grid-template-areas:
-    'seg pass'
-    'pace time'
-    'relief fuel'
-    'notes notes';
-  gap: 4px 16px;
+    'seg seg pass'
+    'pace relief fuel'
+    'notes notes notes';
+  gap: 4px 12px;
   padding-block: 12px;
   border-bottom: 1px solid var(--grid);
 }
@@ -509,10 +512,6 @@
 .p-relief {
   grid-area: relief;
 }
-.p-time {
-  grid-area: time;
-  justify-self: end;
-}
 .p-pace {
   grid-area: pace;
 }
@@ -526,8 +525,10 @@
 .p-notes:empty {
   display: none;
 }
-.p-time::before {
-  content: 'en ';
+@media (max-width: 599px), (min-width: 1024px) {
+  .race-plan :is(.p-time, th:nth-child(4), .seg-effort, .seg-water) {
+    display: none;
+  }
 }
 /* A table where it has the room: from 600px under the course, and on paper */
 @media (min-width: 600px) and (max-width: 1023px), print {
@@ -571,8 +572,7 @@
     display: block;
     margin-top: 4px;
   }
-  .race-plan .seg-effort::before,
-  .p-time::before {
+  .race-plan .seg-effort::before {
     content: none;
   }
   .race-plan .p-pass {
@@ -765,6 +765,20 @@
 .race-marker.cutoff {
   color: var(--critical);
   box-shadow: 0 0 0 1px var(--critical);
+}
+.race-marker:not(.crowded) {
+  z-index: 1;
+}
+/* A name that would cover another: a dot on its point, its name in its title */
+.race-marker.crowded {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--pill);
+  background: var(--ink);
+  color: transparent;
+  translate: 0 5px;
 }
 /* A map area's download from IGN: its line, its progress, its button */
 .race-area {

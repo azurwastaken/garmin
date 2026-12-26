@@ -330,15 +330,15 @@ describe('ActivitiesPage', () => {
     Effect.gen(function* () {
       const play = yield* pageAt()
       yield* play
-        .expect(sportLink('Tout (5)'))
+        .expect(sportLink('Tout'))
         .toHaveAttributes({ href: '/activities', class: 'on', 'aria-current': 'page' })
-      yield* play.expect(sportLink('Course à pied (3)')).toHaveAttributes({
+      yield* play.expect(sportLink('Course à pied')).toHaveAttributes({
         href: '/activities?sport=running',
         class: false,
         'aria-current': false,
       })
       yield* play
-        .expect(sportLink('Renfo (1)'))
+        .expect(sportLink('Renfo'))
         .toHaveAttribute('href', '/activities?sport=strength_training')
     }).pipe(over(serverOf(all)))
   )
@@ -348,10 +348,10 @@ describe('ActivitiesPage', () => {
       const play = yield* pageAt('running')
       yield* play.expect(rows).toHaveCount(2)
       yield* play
-        .expect(sportLink('Course à pied (3)'))
+        .expect(sportLink('Course à pied'))
         .toHaveAttributes({ class: 'on', 'aria-current': 'page' })
       yield* play
-        .expect(sportLink('Tout (5)'))
+        .expect(sportLink('Tout'))
         .toHaveAttributes({ class: false, 'aria-current': false })
       // What following the Vélo link does: the route's search changes, the page stays
       play.root.setProps({ route: AppRoute.Activities({ search: { sport: 'cycling' } }) })
@@ -360,9 +360,9 @@ describe('ActivitiesPage', () => {
         .expect(lead)
         .toHaveText('Pas encore de séance cette semaine. D’habitude tu en fais 1 par semaine.')
       yield* play
-        .expect(sportLink('Vélo (1)'))
+        .expect(sportLink('Vélo'))
         .toHaveAttributes({ class: 'on', 'aria-current': 'page' })
-      yield* play.expect(sportLink('Course à pied (3)')).toHaveAttribute('aria-current', false)
+      yield* play.expect(sportLink('Course à pied')).toHaveAttribute('aria-current', false)
     }).pipe(over(serverOf(all)))
   )
 
@@ -381,7 +381,7 @@ describe('ActivitiesPage', () => {
     Effect.gen(function* () {
       const play = yield* pageAt('swimming')
       yield* play.expect(lead).toHaveText('Aucune séance de ce sport.')
-      yield* play.expect(sportLink('Tout (5)')).toHaveAttribute('href', '/activities')
+      yield* play.expect(sportLink('Tout')).toHaveAttribute('href', '/activities')
       yield* play.expect(rows).toHaveCount(0)
     }).pipe(over(serverOf(all)))
   )

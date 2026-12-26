@@ -49,7 +49,7 @@ export const BodySection = <M>(
                   heatOf(
                     Arr.map(view.pains, (pain) => ({
                       structure: pain.structure,
-                      max_pain: pain.pain,
+                      latest_pain: pain.pain,
                     }))
                   )
                 ),
@@ -83,10 +83,12 @@ export const BodySection = <M>(
           'douleur 0 à 3, 4 à 6, 7 à 10'
         )
       ),
-    h.div
+    h.details
       .class('renfo-worked')
+      // Without the model, the words are all there is
+      .open(catalog.tag === 'absent')
       .children(
-        h.h3('Les muscles, en mots'),
+        h.summary('Les muscles, en mots'),
         h.dl(
           h.dt('En principal'),
           h.dd(worked('primary')),

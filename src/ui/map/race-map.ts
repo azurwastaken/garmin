@@ -388,10 +388,19 @@ export const RaceMapHint = <M>(h: Html.H<M>) =>
       h.span
         .class('hint-mouse')
         .children(
-          'Clic droit + glisser (ou Ctrl + glisser) : pivoter et incliner · Maj + ← → sur la carte sélectionnée'
+          'Glisse avec le clic droit (ou avec Ctrl) pour pivoter et incliner la carte, ou prends Maj et les flèches.'
         ),
       h.span
         .class('hint-touch')
-        .children('Deux doigts : déplacer, zoomer, pivoter · trois doigts : incliner'),
-      ' · la boussole remet le nord et à plat'
+        .children('Deux doigts déplacent, zooment et tournent la carte, trois doigts l’inclinent.'),
+      ' La boussole la remet à plat, le nord en haut.'
+    )
+
+// What to do for a point's figures, in their place until one is under the cursor
+export const PointHint = <M>(h: Html.H<M>, where: string) =>
+  h.span
+    .class('muted')
+    .children(
+      h.span.class('hint-mouse').children(`Survole ${where}`),
+      h.span.class('hint-touch').children(`Suis ${where} du doigt`)
     )
