@@ -185,6 +185,19 @@ describe('NutritionPage', () => {
     })
   )
 
+  test.effect(
+    'writes the target to its tenth and the pace to its hundredth, the same everywhere',
+    () =>
+      Effect.gen(function* () {
+        const plan = { ...DEFAULT_PLAN, target_kg: 68.5, loss_kg_per_week: { min: 0.25, max: 0.5 } }
+        const play = yield* pageOf(Effect.succeed(viewOf({ plan }))).play
+        yield* play.expect(Locator.className('weight-figure-words')).toHaveText(/jusqu’à 68,5 kg$/u)
+        yield* play
+          .expect(Locator.inside(Locator.className('weight-plan'), Locator.className('note')))
+          .toHaveText(/^Vers 68,5\skg, à 0,25 à 0,5\skg de moins par semaine/u)
+      })
+  )
+
   test.effect('warns beside the drawing of a loss too fast, kindly', () =>
     Effect.gen(function* () {
       const play = yield* pageOf(Effect.succeed({ ...viewOf(), status: 'too-fast' as const })).play
@@ -218,6 +231,30 @@ describe('NutritionPage', () => {
       yield* play
         .expect(Locator.inside(Locator.className('weight-plan'), Locator.tag('b')))
         .toHaveText('Marathon de Paris')
+    })
+  )
+
+  test.effect('says « au moins » of what was eaten when a food gives no kcal', () =>
+    Effect.gen(function* () {
+      const entry = (id: string, kcal: number | null) => ({
+        day: TODAY,
+        id,
+        time: `${TODAY} 08:00:00`,
+        meal: 'breakfast' as const,
+        name: 'Pain',
+        amount: 100,
+        unit: 'g',
+        kcal,
+        carb_g: null,
+        protein_g: null,
+        fat_g: null,
+      })
+      const play = yield* pageOf(
+        Effect.succeed(viewOf({ food: [entry('a', 1200), entry('b', null)] }))
+      ).play
+      yield* play
+        .expect(Locator.inside(Locator.className('weight-need'), Locator.text('Tu en es à')))
+        .toHaveText(/^Tu en es à au moins 1\s200 kcal\./u)
     })
   )
 
@@ -286,6 +323,31 @@ describe('NutritionPage', () => {
         .expect(nutrients)
         .toHaveText(/Vitamine D25\sµg.{0,4}Sous la limite.{0,4}100\sµg, aliments compris/u)
       yield* play.expect(nutrients).toHaveText(/Ashwagandha600\smgpas de limite/u)
+    })
+  )
+
+  test.effect('ticks one of two supplements of one name at one moment, the other not', () =>
+    Effect.gen(function* () {
+      const iron = (brand: string): Supplement => ({
+        name: 'Fer',
+        brand,
+        unit_name: 'gélule',
+        intakes: [{ moment: 'breakfast', units: 1 }],
+        serving_units: 1,
+        contents: [{ nutrient: 'iron', amount: 14, unit: 'mg' }],
+        every_days: 1,
+        start: '2026-11-01',
+      })
+      const play = yield* pageOf(
+        Effect.succeed(viewOf({ supplements: [iron('Marque A'), iron('Marque B')] }))
+      ).play
+      const today = Locator.className('supp-today')
+      yield* play.expect(Locator.inside(today, HtmlLocator.role('checkbox'))).toHaveCount(2)
+      // One tick, one taken: a key shared by both would tick both
+      yield* play.click(HtmlLocator.role('checkbox', { name: /^FerMarque B/u }))
+      yield* play
+        .expect(Locator.inside(today, Locator.className('supp-head')))
+        .toHaveText('À prendre aujourd’hui1 sur 2')
     })
   )
 

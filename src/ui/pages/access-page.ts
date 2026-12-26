@@ -10,23 +10,20 @@ import { GetAccess } from '../queries/get-access.ts'
 import { AccessTag } from '../queries/tags.ts'
 import { AppRoute } from '../routes.ts'
 import { Api } from '../rpc.ts'
+import { dayOf, PARIS, timeOf } from '../strava/account-row.ts'
 
 // The applications allowed on the MCP (OAuth): who reads, what an access can do, each revocable,
 // and how to connect one
 
-// The date and the time are written apart and joined here: what an ICU puts between them varies,
-// and the server's HTML and the browser's render must agree
-const PARIS = { locale: 'fr-FR', timeZone: 'Europe/Paris' } as const
-const dayOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'short', year: 'numeric' })
-const dateOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'short' })
-const timeOf = DateTime.format({ ...PARIS, hour: '2-digit', minute: '2-digit' })
+const withYearOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'short', year: 'numeric' })
 
-const day = (iso: string) => Option.match(DateTime.make(iso), { onNone: () => iso, onSome: dayOf })
+const day = (iso: string) =>
+  Option.match(DateTime.make(iso), { onNone: () => iso, onSome: withYearOf })
 // The last use, without its year: a grant unused for 30 days is gone
 const when = (iso: string) =>
   Option.match(DateTime.make(iso), {
     onNone: () => iso,
-    onSome: (at) => `${dateOf(at)} à ${timeOf(at)}`,
+    onSome: (at) => `${dayOf(at)} à ${timeOf(at)}`,
   })
 
 // The last one in first

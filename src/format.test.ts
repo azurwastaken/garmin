@@ -8,12 +8,20 @@ import {
   dayLetter,
   hrvStatus,
   longDay,
+  namesSaid,
   nearDay,
   fullDate,
   sessionName,
   sport,
   unbroken,
 } from './format.ts'
+
+test('names one, two or three in a sentence', () => {
+  expect(namesSaid([])).toBe('')
+  expect(namesSaid(['Withings'])).toBe('Withings')
+  expect(namesSaid(['Withings', 'Strava'])).toBe('Withings et Strava')
+  expect(namesSaid(['Withings', 'Strava', 'Yazio'])).toBe('Withings, Strava et Yazio')
+})
 
 describe('a clock in a sentence', () => {
   test.for([

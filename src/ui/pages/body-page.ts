@@ -40,11 +40,15 @@ const SIDE_FILTERS: ReadonlyArray<readonly [SideFilter, string]> = [
 const SideJson = Schema.Literals(SIDES)
 
 // What the pane opens above its list: nothing, a pain being placed on a structure (with the point
-// touched on the model, if any), an area from the list, or the area of a note (a pin on the
-// model, a pain just written)
+// touched on the model, if any, and the side of the area noted again, else the structure's own), an
+// area from the list, or the area of a note (a pin on the model, a pain just written)
 const Panel = UiSchema.TaggedEnum({
   None: {},
-  Report: { id: Schema.String, point: Schema.NullOr(BodyPointJson) },
+  Report: {
+    id: Schema.String,
+    point: Schema.NullOr(BodyPointJson),
+    side: Schema.NullOr(SideJson),
+  },
   Area: { structure: Schema.String, side: SideJson },
   Pin: { time: Schema.String },
 })
@@ -54,7 +58,11 @@ const BodyPageMessage = UiSchema.TaggedEnum({
   ToggledLayer: { layer: LayerJson },
   SelectedSide: { side: SideFilterJson },
   HoveredStructure: { id: Schema.NullOr(Schema.String) },
-  PickedStructure: { id: Schema.String, point: Schema.NullOr(BodyPointJson) },
+  PickedStructure: {
+    id: Schema.String,
+    point: Schema.NullOr(BodyPointJson),
+    side: Schema.NullOr(SideJson),
+  },
   ClickedPin: { time: Schema.String },
   OpenedArea: { structure: Schema.String, side: SideJson },
   ClosedPanel: {},
@@ -252,7 +260,8 @@ export const BodyPageNoDeps = BodyPageDef.make({
       }),
     SelectedSide: ($, { side }) => $.evolve({ side }),
     HoveredStructure: ($, { id }) => $.evolve({ hovered: id }),
-    PickedStructure: ($, { id, point }) => $.evolve({ panel: Panel.Report({ id, point }) }),
+    PickedStructure: ($, { id, point, side }) =>
+      $.evolve({ panel: Panel.Report({ id, point, side }) }),
     ClickedPin: ($, { time }) => $.evolve({ panel: Panel.Pin({ time }) }),
     OpenedArea: ($, { structure, side }) => $.evolve({ panel: Panel.Area({ structure, side }) }),
     ClosedPanel: ($) => $.evolve({ panel: Panel.None() }),
@@ -267,13 +276,13 @@ export const BodyPageNoDeps = BodyPageDef.make({
     // The pane's panel: the form of the structure picked, or the area opened
     const PanelView = (catalog: Catalog, read: BodyHistoryView) => {
       if (model.panel._tag === 'Report') {
-        const { id, point } = model.panel
+        const { id, point, side } = model.panel
         const structure = structureOf(catalog, id)
         return (
           structure !== undefined &&
           PainForm(h, {
             key: formKey(id, point),
-            props: { id, structure, point, days, today: read.to },
+            props: { id, structure, side: side ?? structure.side, point, days, today: read.to },
             onEmit: {
               Saved: ({ time }) => BodyPageMessage.SavedPain({ time }),
               Closed: () => BodyPageMessage.ClosedPanel(),
@@ -310,6 +319,7 @@ export const BodyPageNoDeps = BodyPageDef.make({
           noteAgain: BodyPageMessage.PickedStructure({
             id: area.structure,
             point: pointOfArea(read.pins, area),
+            side: area.side,
           }),
         }
       )
@@ -356,7 +366,8 @@ export const BodyPageNoDeps = BodyPageDef.make({
                 },
                 onEmit: {
                   Hovered: ({ id }) => BodyPageMessage.HoveredStructure({ id }),
-                  Picked: ({ id, point }) => BodyPageMessage.PickedStructure({ id, point }),
+                  Picked: ({ id, point }) =>
+                    BodyPageMessage.PickedStructure({ id, point, side: null }),
                   ClickedPin: ({ time }) => BodyPageMessage.ClickedPin({ time }),
                 },
                 // The scene fails alone (no WebGL): the list and the search still do everything
@@ -374,7 +385,9 @@ export const BodyPageNoDeps = BodyPageDef.make({
           Pains(h, read, days, area),
           StructureList(h, {
             props: { catalog, layers: model.layers, side: model.side },
-            onEmit: { Picked: ({ id }) => BodyPageMessage.PickedStructure({ id, point: null }) },
+            onEmit: {
+              Picked: ({ id }) => BodyPageMessage.PickedStructure({ id, point: null, side: null }),
+            },
           }),
           Controls(h, model.layers, model.side)
         )

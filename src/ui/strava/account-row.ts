@@ -1,4 +1,4 @@
-import { Array as Arr, DateTime, Option } from 'effect'
+import { DateTime, Option } from 'effect'
 import type { View } from 'effect/ui'
 import type { Html } from 'effect/ui/html'
 
@@ -9,11 +9,11 @@ import type { IconName } from '../kit/icons.ts'
 // for or as whom, its state in a word, and its detail opened on demand. Shared by the page and the
 // accounts that are components of their own (ui/strava, ui/yazio).
 
-// The date and the time are written apart and joined here: what an ICU puts between them varies,
-// and the server's HTML and the browser's render must agree
-const PARIS = { locale: 'fr-FR', timeZone: 'Europe/Paris' } as const
-const dayOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'short' })
-const timeOf = DateTime.format({ ...PARIS, hour: '2-digit', minute: '2-digit' })
+// The date and the time are written apart and joined by each caller, for the accounts page and its
+// rows: what an ICU puts between them varies, and the server's HTML and the browser's render must agree
+export const PARIS = { locale: 'fr-FR', timeZone: 'Europe/Paris' } as const
+export const dayOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'short' })
+export const timeOf = DateTime.format({ ...PARIS, hour: '2-digit', minute: '2-digit' })
 
 const MINUTE = 60_000
 
@@ -34,13 +34,6 @@ export const since = (iso: string, now: number | null) =>
     },
   })
 
-// Names as said: « Withings », « Withings et Strava », « Withings, Strava et Yazio »
-export const namesSaid = (names: ReadonlyArray<string>) =>
-  Arr.matchRight(names, {
-    onEmpty: () => '',
-    onNonEmpty: (init, last) => (init.length === 0 ? last : `${Arr.join(init, ', ')} et ${last}`),
-  })
-
 type Tone = 'good' | 'bad' | 'wait' | 'off'
 
 export interface AccountState {
@@ -51,7 +44,7 @@ export interface AccountState {
   readonly sub: string
 }
 
-// Open, it shows its detail; one that needs a hand opens by itself (see its caller)
+// Open, it shows its detail, held while closed; one that needs a hand opens by itself (see its caller)
 export const AccountRow = <M, const C extends ReadonlyArray<View.Input<M, unknown>>>(
   h: Html.H<M>,
   account: {
@@ -87,9 +80,9 @@ export const AccountRow = <M, const C extends ReadonlyArray<View.Input<M, unknow
             Icon(h, 'chevron-down', 18)
           )
       ),
-      account.open &&
-        h.div
-          .class('account-body')
-          .attr('id', `account-${account.key}`)
-          .children(...body)
+      // Closed, it stays drawn and hidden: a login under way and what was typed survive a close
+      h.div
+        .class('account-body')
+        .attrs({ id: `account-${account.key}`, hidden: account.open ? undefined : '' })
+        .children(...body)
     )

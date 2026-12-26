@@ -254,11 +254,17 @@ const AddFoodModel = Schema.Struct({
   asks: Schema.Finite,
 })
 
-// A meal's « Ajouter » brings the way to add into view and puts the finger in its field: the
-// sentence's, else the name typed by hand, opened
-const FocusAsk = Mount.make('FocusAsk', {}, (node: HTMLElement) =>
+// A meal's « Ajouter » brings into view the list being made, which then goes to that meal; without one,
+// the way to add, the finger in its field: the sentence's, else the name typed by hand, opened
+const ShowAsked = Mount.make('ShowAsked', {}, (node: HTMLElement) =>
   Effect.sync(() => {
     const add = node.closest('.food-add')
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    const draft = add?.querySelector('.food-draft-card')
+    if (draft !== null && draft !== undefined) {
+      draft.scrollIntoView({ block: 'start', behavior })
+      return
+    }
     const hand = add?.querySelector('details.food-hand')
     const field = add?.querySelector<HTMLElement>('.food-say textarea')
     if (field === null || field === undefined) {
@@ -266,10 +272,7 @@ const FocusAsk = Mount.make('FocusAsk', {}, (node: HTMLElement) =>
     }
     const target = field ?? add?.querySelector<HTMLElement>('.food-hand input')
     target?.focus({ preventScroll: true })
-    add?.scrollIntoView({
-      block: 'start',
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    })
+    add?.scrollIntoView({ block: 'start', behavior })
   }).pipe(Effect.as(Component.noop))
 )
 
@@ -281,7 +284,7 @@ const Draft = (h: Html.H<Message>, model: Model, meal: MealKind | null) => {
     .class('card food-draft-card')
     .onMount(RevealPanel())
     .children(
-      h.h3('À ajouter'),
+      h.h3(meal === null ? 'À ajouter' : `À ajouter ${INTO[meal]}`),
       h.ul
         .class('lines')
         .attr('aria-label', 'À ajouter')
@@ -366,18 +369,14 @@ const Ask = (h: Html.H<Message>, model: Model, assistant: boolean) =>
 const ChosenMeal = (h: Html.H<Message>, model: Model) =>
   model.meal !== null &&
   model.draft.length === 0 &&
-  h.p
-    .key(`asked ${model.asks}`)
-    .class('food-for')
-    .onMount(FocusAsk())
-    .children(
-      h.span(`Pour le ${Str.toLowerCase(MEAL_LABELS[model.meal])}`),
-      h.button
-        .attrs({ type: 'button', 'aria-label': 'Laisser l’heure choisir le repas' })
-        .class('icon-button')
-        .on('click', AddFoodMessage.ClearedMeal())
-        .children(Icon(h, 'x', 16))
-    )
+  h.p.class('food-for').children(
+    h.span(`Pour le ${Str.toLowerCase(MEAL_LABELS[model.meal])}`),
+    h.button
+      .attrs({ type: 'button', 'aria-label': 'Laisser l’heure choisir le repas' })
+      .class('icon-button')
+      .on('click', AddFoodMessage.ClearedMeal())
+      .children(Icon(h, 'x', 16))
+  )
 
 // The foods eaten often, one tap each, on one line that scrolls
 const Recents = (h: Html.H<Message>, recents: ReadonlyArray<Helping>, pending: boolean) =>
@@ -626,17 +625,22 @@ const AddFoodNoDeps = Html.component({
   // then the day's meals
   view: (h, model) =>
     h.div.class('food-adding').children(
-      h.section
-        .class('food-add')
-        .children(
-          h.h2.class('sr-only').children('Ajouter'),
-          ChosenMeal(h, model),
-          Ask(h, model, h.props.assistant),
-          model.draft.length > 0 && Draft(h, model, model.meal ?? h.props.meal),
-          Added(h, model),
-          Recents(h, h.props.recents, model.pending),
-          ByHand(h, model)
-        ),
+      h.section.class('food-add').children(
+        // Drawn again on each meal's « Ajouter », and only then: a line removed never moves the page
+        model.asks === 0
+          ? h.h2.class('sr-only').children('Ajouter')
+          : h.h2
+              .key(`asked ${model.asks}`)
+              .class('sr-only')
+              .onMount(ShowAsked())
+              .children('Ajouter'),
+        ChosenMeal(h, model),
+        Ask(h, model, h.props.assistant),
+        model.draft.length > 0 && Draft(h, model, model.meal ?? h.props.meal),
+        Added(h, model),
+        Recents(h, h.props.recents, model.pending),
+        ByHand(h, model)
+      ),
       DayFoods(h, {
         key: h.props.day,
         props: { day: h.props.day, eaten: h.props.eaten },

@@ -202,6 +202,11 @@ describe('BloodPage', () => {
       yield* play.click(start)
       yield* play.click(button('Saisir à la main'))
       yield* play.expect(text('Étape 2 sur 2')).toExist()
+      // Another page can still be read: what leaves is said beside it
+      yield* play.expect(more).toExist()
+      yield* play
+        .expect(text('Le document part chez Anthropic pour être lu'))
+        .toHaveText(/Anthropic garde l’échange 30 jours/u)
       yield* play.type(HtmlLocator.label('Prélevé le'), '2026-12-18')
       yield* play.type(HtmlLocator.label('Nom'), 'Ferritine')
       yield* play.click(button('Enregistrer'))

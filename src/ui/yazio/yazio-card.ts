@@ -7,7 +7,7 @@ import { plural } from '../../format.ts'
 import type { YazioLoginResult, YazioStatus } from '../../yazio/sync.ts'
 import { GarminTag } from '../queries/tags.ts'
 import { Api } from '../rpc.ts'
-import { AccountRow, since } from '../strava/account-row.ts'
+import { AccountRow, dayOf, since, timeOf } from '../strava/account-row.ts'
 import type { AccountState } from '../strava/account-row.ts'
 
 // The Yazio account, as a row of the accounts page: is it connected, log it in (email, password),
@@ -26,12 +26,6 @@ const LOGIN: Record<YazioLoginResult, { readonly good: boolean; readonly text: s
     text: 'La connexion à Yazio a échoué (voir les logs du serveur). Réessaie.',
   },
 }
-
-// The date and the time are written apart and joined here: what an ICU puts between them varies,
-// and the server's HTML and the browser's render must agree
-const PARIS = { locale: 'fr-FR', timeZone: 'Europe/Paris' } as const
-const dayOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'short' })
-const timeOf = DateTime.format({ ...PARIS, hour: '2-digit', minute: '2-digit' })
 
 // An instant written, a dash without one
 const written = (iso: string | null, write: (at: DateTime.DateTime) => string) =>

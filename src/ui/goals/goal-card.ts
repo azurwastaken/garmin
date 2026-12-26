@@ -317,16 +317,16 @@ const Actions = (
           h.div.class('line-main').children(row.action.text, h.small(row.action.cue)),
           Side(h, row),
           Days(h, row, props.today, props.pending),
-          props.adapting &&
-            AdaptForm(h, {
-              key: `${row.action.id}:${row.action.from}`,
-              props: {
-                goal: goal.id,
-                action: row.action,
-                metrics: props.metrics,
-                named: row.action.id === weak,
-              },
-            })
+          AdaptForm(h, {
+            key: `${row.action.id}:${row.action.from}`,
+            props: {
+              goal: goal.id,
+              action: row.action,
+              metrics: props.metrics,
+              named: row.action.id === weak,
+              hidden: !props.adapting,
+            },
+          })
         )
       )
     ),
@@ -425,6 +425,7 @@ const Change = (
   h: H,
   goal: GoalView,
   props: {
+    readonly hidden: boolean
     readonly today: string
     readonly metrics: ReadonlyArray<Metric>
     readonly assistant: boolean
@@ -434,23 +435,26 @@ const Change = (
     readonly error: Failure | null
   }
 ) =>
-  h.section.class('goal-change').children(
-    h.h3(goal.followed === null ? 'Choisir une méthode' : 'Changer de méthode'),
-    h.div.class('ask').children(
-      h.button
-        .attr('type', 'button')
-        .class('primary')
-        .disabled(!props.assistant || props.asking || props.pending)
-        .on('click', GoalCardMessage.ClickedPropose())
-        .children(props.asking ? 'Claude cherche…' : 'Proposer trois méthodes'),
-      AskNote(h, { assistant: props.assistant, leaves: LEAVES, without: WITHOUT }),
-      ErrorAt(h, props.error, 'ask'),
-      props.plans !== null && Plans(h, props.plans, props.pending || props.asking),
-      ErrorAt(h, props.error, 'plans')
-    ),
-    HandPlan(h, { props: { goal: goal.id, metrics: props.metrics } }),
-    goal.tried.length > 0 && TriedMethods(h, goal.tried, props.today)
-  )
+  h.section
+    .class('goal-change')
+    .attr('hidden', props.hidden ? '' : undefined)
+    .children(
+      h.h3(goal.followed === null ? 'Choisir une méthode' : 'Changer de méthode'),
+      h.div.class('ask').children(
+        h.button
+          .attr('type', 'button')
+          .class('primary')
+          .disabled(!props.assistant || props.asking || props.pending)
+          .on('click', GoalCardMessage.ClickedPropose())
+          .children(props.asking ? 'Claude cherche…' : 'Proposer trois méthodes'),
+        AskNote(h, { assistant: props.assistant, leaves: LEAVES, without: WITHOUT }),
+        ErrorAt(h, props.error, 'ask'),
+        props.plans !== null && Plans(h, props.plans, props.pending || props.asking),
+        ErrorAt(h, props.error, 'plans')
+      ),
+      HandPlan(h, { props: { goal: goal.id, metrics: props.metrics } }),
+      goal.tried.length > 0 && TriedMethods(h, goal.tried, props.today)
+    )
 
 const End = (h: H, pending: boolean, error: Failure | null) =>
   h.details.children(
@@ -620,16 +624,17 @@ const GoalCardNoDeps = Html.component({
         error: model.error,
       }),
       verdict !== null && VerdictBlock(h, verdict, mode),
-      mode === 'change' &&
-        Change(h, goal, {
-          today,
-          metrics,
-          assistant,
-          plans: model.plans,
-          asking: model.asking,
-          pending: model.pending,
-          error: model.error,
-        }),
+      // Both ways on stay drawn, the one not chosen hidden: a look at another keeps what was typed
+      Change(h, goal, {
+        hidden: mode !== 'change',
+        today,
+        metrics,
+        assistant,
+        plans: model.plans,
+        asking: model.asking,
+        pending: model.pending,
+        error: model.error,
+      }),
       h.div
         .class('goal-more')
         .children(GoalEdit(h, { props: { goal } }), End(h, model.pending, model.error))

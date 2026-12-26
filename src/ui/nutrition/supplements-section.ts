@@ -76,7 +76,12 @@ const tickedOf = (stored: string | null, today: string): ReadonlyArray<string> =
     onSome: (kept) => (kept.day === today ? kept.ticked : []),
   })
 
-const intakeKey = (moment: Moment, name: string) => `${moment} ${name}`
+// A moment's intakes, each its key: by name, and a second of one name counted (« dinner Fer 2 »)
+const intakeKeys = (moment: Moment, take: ReadonlyArray<{ readonly name: string }>) =>
+  Arr.map(take, ({ name }, index) => {
+    const before = Arr.filter(Arr.take(take, index), (one) => one.name === name).length
+    return before === 0 ? `${moment} ${name}` : `${moment} ${name} ${before + 1}`
+  })
 
 const RestoreTicks = Command.make(
   'RestoreTicks',
@@ -120,19 +125,15 @@ const OverLine = <M>(
 export const SupplementsToday = Html.component({
   name: 'SupplementsToday',
   props: Schema.Struct({ day: Json<SupplementDay>() }),
-  model: Schema.Struct({
-    ticked: Schema.Array(Schema.String),
-    // What this browser kept is read: until then nothing is written over it
-    restored: Schema.Boolean,
-  }),
+  model: Schema.Struct({ ticked: Schema.Array(Schema.String) }),
   message: SupplementsTodayMessage,
   restore: false,
 }).make({
-  init: ($) => $.set({ ticked: [], restored: false }).run(RestoreTicks.make()),
+  init: ($) => $.set({ ticked: [] }).run(RestoreTicks.make()),
   update: ($, message) =>
     SupplementsTodayMessage.match(message, {
       CompletedRestoreTicks: ({ stored }) =>
-        $.evolve({ ticked: tickedOf(stored, $.props.day.today), restored: true }),
+        $.evolve({ ticked: tickedOf(stored, $.props.day.today) }),
       Ticked: ({ key, on }) => {
         const ticked = on
           ? Arr.union($.model.ticked, [key])
@@ -147,9 +148,7 @@ export const SupplementsToday = Html.component({
       const line = rhythmLine(item, day.today)
       return line === null ? [] : [{ key: index, name: item.name, line }]
     })
-    const keys = Arr.flatMap(day.moments, ({ moment, take }) =>
-      Arr.map(take, (intake) => intakeKey(moment, intake.name))
-    )
+    const keys = Arr.flatMap(day.moments, ({ moment, take }) => intakeKeys(moment, take))
     const done = Arr.filter(keys, (key) => model.ticked.includes(key)).length
     return h.section.class('card supp-today').children(
       h.div
@@ -175,9 +174,8 @@ export const SupplementsToday = Html.component({
           .children(
             h.h3(MOMENT_LABEL[moment]),
             h.ul.class('lines').children(
-              Arr.map(take, (intake) => {
-                const key = intakeKey(moment, intake.name)
-                return h.li.key(key).children(
+              Arr.map(Arr.zip(take, intakeKeys(moment, take)), ([intake, key]) =>
+                h.li.key(key).children(
                   h.label.class('supp-take').children(
                     h.input
                       .attrs({ type: 'checkbox' })
@@ -191,7 +189,7 @@ export const SupplementsToday = Html.component({
                     h.span.class('num').children(plural(intake.units, intake.unit_name))
                   )
                 )
-              })
+              )
             )
           )
       ),

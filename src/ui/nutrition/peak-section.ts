@@ -98,7 +98,7 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
   const target = h.p
     .class('note')
     .children(
-      h.b(`Cible proche du plan : ${kg(view.plan.target_kg, 0)}`),
+      h.b(`Cible proche du plan : ${kg(view.plan.target_kg, 1)}`),
       ` (moyenne actuelle ${kg(peak.weight_kg)}). ${Arr.join(goalLines(peak.target, pace), ' ')}`
     )
   if (peak.kind === 'too-few') {

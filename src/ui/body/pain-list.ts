@@ -77,8 +77,9 @@ const HistoryLine = <M>(
             Arr.join(' ')
           ),
         }),
-      Arr.map(Arr.zip(points, trend.series), ([[x, y], { day, pain }]) =>
-        h.g.key(day).children(
+      // By position: two notes of one day are two dots
+      Arr.map(Arr.zip(points, trend.series), ([[x, y], { pain }], index) =>
+        h.g.key(String(index)).children(
           h.circle.attrs({ cx: String(x), cy: String(y), r: '4' }).style(levelColor(pain)),
           h.svgText
             .class('body-history-figure')

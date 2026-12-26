@@ -19,6 +19,7 @@ import { Html, HtmlCommand } from 'effect/ui/html'
 import { WebRpcs } from '../../api/rpcs.ts'
 import type { Refused } from '../../api/rpcs.ts'
 import type { ConnectionsView, LoginAnswer, SyncRunView, WithingsView } from '../../api/views.ts'
+import { namesSaid } from '../../format.ts'
 import type { ConnectResult } from '../../withings/sync.ts'
 import { FOLLOWS_EVERY, FollowSync, SyncNow } from '../garmin/sync.ts'
 import { Icon } from '../kit/icons.ts'
@@ -26,7 +27,7 @@ import { GetConnections } from '../queries/get-connections.ts'
 import { GarminTag } from '../queries/tags.ts'
 import { AppRoute } from '../routes.ts'
 import { Api, failureOf } from '../rpc.ts'
-import { AccountRow, namesSaid, since } from '../strava/account-row.ts'
+import { AccountRow, dayOf, since, timeOf } from '../strava/account-row.ts'
 import type { AccountState } from '../strava/account-row.ts'
 import { StravaCard, stravaState } from '../strava/strava-card.ts'
 import { YazioCard, yazioState } from '../yazio/yazio-card.ts'
@@ -46,12 +47,6 @@ const CONNECTED: Record<ConnectResult, { readonly good: boolean; readonly text: 
   },
   off: { good: false, text: 'Withings n’est pas configuré sur le serveur.' },
 }
-
-// The date and the time are written apart and joined here: what an ICU puts between them varies,
-// and the server's HTML and the browser's render must agree
-const PARIS = { locale: 'fr-FR', timeZone: 'Europe/Paris' } as const
-const dayOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'short' })
-const timeOf = DateTime.format({ ...PARIS, hour: '2-digit', minute: '2-digit' })
 
 // One that is no date reads "Invalid Date" for each, as a Date's own writing does
 const when = (iso: string | null) => {

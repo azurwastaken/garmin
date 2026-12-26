@@ -1,5 +1,5 @@
 // How the pages write numbers, durations, paces, days and sports (French, Paris time)
-import { DateTime, Option, String as Str, pipe } from 'effect'
+import { Array as Arr, DateTime, Option, String as Str, pipe } from 'effect'
 
 import { addDays } from './days.ts'
 
@@ -21,6 +21,13 @@ export const percentSaid = (percent: number, signed: boolean) => {
   const sign = percent < 0 ? '−' : '+'
   return `${signed ? sign : ''}${fmt(size, size < 10 ? 1 : 0)}\u00A0%`
 }
+
+// Names as said in a sentence: « Withings », « Withings et Strava », « Withings, Strava et Yazio »
+export const namesSaid = (names: ReadonlyArray<string>) =>
+  Arr.matchRight(names, {
+    onEmpty: () => '',
+    onNonEmpty: (init, last) => (init.length === 0 ? last : `${Arr.join(init, ', ')} et ${last}`),
+  })
 
 // A count and its word, with an s past one
 export const plural = (count: number, word: string) =>

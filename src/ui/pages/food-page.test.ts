@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer } from 'effect'
+import { Array as Arr, Effect, Layer, String as Str } from 'effect'
 import type { Duration } from 'effect'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
@@ -485,6 +485,36 @@ describe('FoodPage', () => {
       ])
     }).pipe(over(layer))
   })
+
+  test.effect(
+    'brings the list under way to the meal whose « Ajouter » was tapped, and says it',
+    () => {
+      const { layer } = diaryOf([])
+      // Each time the page moved to the adding or took the focus, by its log: every mount but a
+      // panel's reveal
+      const shown = (play: Effect.Success<ReturnType<typeof page>>) =>
+        Arr.filter(
+          Str.split(TestHost.formatTimeline(play.root.log()), '\n'),
+          (line) => Str.includes(' MountStarted ')(line) && !Str.includes('RevealPanel')(line)
+        ).length
+      return Effect.gen(function* () {
+        const play = yield* page()
+        yield* byHand(play, 'Pomme', '78')
+        yield* play.click(button('Ajouter un aliment au dîner'))
+        yield* play
+          .expect(HtmlLocator.role('heading', { name: 'À ajouter au dîner', level: 3 }))
+          .toExist()
+        yield* play.expect(button('Ajouter au dîner')).toExist()
+        assert.strictEqual(shown(play), 1)
+        // The last line removed: the meal stays chosen, and nothing moves nor takes the focus
+        yield* play.click(button('Retirer : Pomme'))
+        yield* play.expect(Locator.className('food-for')).toHaveText('Pour le dîner')
+        assert.strictEqual(shown(play), 1)
+        yield* play.click(button('Ajouter un aliment au déjeuner'))
+        assert.strictEqual(shown(play), 2)
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect('shows no day to come', () => {
     const { layer } = diaryOf([])
