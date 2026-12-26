@@ -1,3 +1,4 @@
+import type { Instant } from '../caffeine/intake.ts'
 import type { SessionKind } from '../morning/decision.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import type { Slug } from '../races/slug.ts'
@@ -41,8 +42,8 @@ export type MomentPlace = 'day' | 'sport' | 'meals' | 'health' | 'ahead'
 
 // What a tap on a moment's box writes: ChangeThing (done), or TickAction (today)
 export type Tick =
-  | { readonly of: 'thing'; readonly id: string }
-  | { readonly of: 'action'; readonly goal: string; readonly action: string }
+  | { readonly of: 'thing'; readonly id: Instant }
+  | { readonly of: 'action'; readonly goal: Instant; readonly action: Instant }
 
 export interface Moment {
   // Stable from one read to the next

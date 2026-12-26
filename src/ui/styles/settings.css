@@ -1,0 +1,53 @@
+/* --- The settings (ui/pages/SettingsPage.ts): each choice a row, as a table's --- */
+.settings {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+}
+.settings > section {
+  margin-top: 0;
+}
+.settings > [role='alert'] {
+  margin: 0;
+}
+.settings .card > .muted {
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+.choices {
+  min-width: 0;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+}
+.choices legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.choice {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--grid);
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+/* On the first line of its words */
+.choice input {
+  margin-top: 2px;
+}
+.choice span {
+  display: grid;
+  gap: 1px;
+}
+.choice strong {
+  font-weight: 600;
+}
+.choice small {
+  font-size: 13px;
+}
+/* --- end settings --- */

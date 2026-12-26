@@ -1,0 +1,148 @@
+/* --- /objectifs, and the day's actions on the home page --- */
+.goal > h2 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.goal-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 16px;
+  max-width: 720px;
+  margin: 16px 0 14px;
+}
+.goal > :is(.status, .note) {
+  margin: 0;
+}
+.goal > .note {
+  max-width: 62ch;
+  margin-top: 4px;
+}
+/* The last seven days of an action, today at the end: a bar of cells, filled when kept. A cell is a
+   button when the day is ticked by hand, so a forgotten day is put right with one tap */
+.goal-week {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 3px;
+}
+.goal-week > * {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  max-width: 52px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink-2);
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--grid);
+}
+.goal-week button {
+  cursor: pointer;
+}
+.goal-week button:hover:not(:disabled, .kept) {
+  background: var(--wash);
+}
+.goal-week button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.goal-week .today {
+  font-weight: 500;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.goal-week .kept {
+  color: var(--accent-ink);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.goal-week .unknown {
+  color: var(--muted);
+  border-bottom: 1px dashed var(--field);
+  box-shadow: none;
+}
+.goal-week .before {
+  color: var(--muted);
+  box-shadow: none;
+}
+/* A day missed, or still to do: an empty cell, a fact and no more */
+.goal-week :is(.missed, .open) {
+  background: var(--surface);
+}
+.goal-actions {
+  margin-top: 14px;
+}
+/* The new goal's fields, as wide as the method written by hand */
+.goal-new form {
+  max-width: 560px;
+}
+/* A goal's card is an article: the sections' gap, between two goals and before the closed ones */
+.goal + .goal {
+  margin-top: 26px;
+}
+.goal-new + details {
+  margin-top: 26px;
+}
+/* A home row the data check has no tick: its words under the ticked rows' words */
+.goals-home .line-main:first-child {
+  padding-left: 52px;
+}
+.goals-home .line-side {
+  padding-top: 11px;
+}
+.goal-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin: 16px 0;
+}
+.goal-value input {
+  width: 8em;
+}
+.goal-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 28px;
+  margin: 20px 0;
+}
+/* In the ask, as wide as the card */
+.ask > .goal-plans {
+  justify-self: stretch;
+}
+.goal-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--grid);
+}
+.goal-plan h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.goal-plan :is(p, ul) {
+  margin: 0;
+}
+.goal-plan > button {
+  margin-top: auto;
+}
+.goal-plan li + li {
+  margin-top: 6px;
+}
+.goal-plan small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.goal-hand {
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+}
+/* --- end /objectifs --- */

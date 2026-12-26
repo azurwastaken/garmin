@@ -14,8 +14,8 @@ import { App } from './app.ts'
 import { AppRoute } from './routes.ts'
 import { apiOf } from './testing.ts'
 
-// The whole app on a test host: the shell around a page (the tabs, a tab's pages, the Réglages
-// menu), the settings that shape it. A page's own data is not answered here: it says it failed.
+// The whole app on a test host: the shell around a page (the five places, a place's pages, the
+// Réglages menu), the settings that shape it. A page's own data is not answered here: it says it failed.
 
 const refused = () => Effect.fail(new Refused({ status: 500, message: 'Not in this test.' }))
 
@@ -38,8 +38,13 @@ const appAt = (url: string, initial: SettingsJson) => {
 }
 
 const nav = HtmlLocator.role('navigation', { name: 'Navigation' })
-// The tab bar's tabs, by their label (the header's tabs are the same links)
-const tabIn = (name: string | RegExp) => Locator.inside(nav, HtmlLocator.role('link', { name }))
+// A place of the navigation: its own link, not those of its pages
+const placeIn = (place: string) =>
+  Locator.inside(
+    Locator.and(Locator.className('place'), Locator.attr('data-place', place)),
+    Locator.className('place-link')
+  )
+const button = Locator.inside(nav, HtmlLocator.role('button', { name: 'Réglages' }))
 // A closed popover: out of the accessibility tree, found by its id
 const menu = Locator.attr('id', 'settings')
 
@@ -66,36 +71,32 @@ const HOLOGRAM = [
 ]
 
 describe('App', () => {
-  test.effect('shows the core’s tabs only until a part is turned on', () =>
+  test.effect('shows the core’s places only until a part is turned on', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       assert.strictEqual(play.root.head().title, 'Réglages · Health')
-      yield* play.expect(Locator.inside(nav, Locator.tag('a'))).toHaveCount(4)
+      yield* play.expect(Locator.className('place-link')).toHaveCount(4)
       yield* play.expect(HtmlLocator.role('checkbox')).toHaveCount(11)
-      yield* play.expect(tabIn(/Stats$/u)).toHaveAttribute('href', '/')
-      yield* play.expect(tabIn(/Nutrition$/u)).toBeAbsent()
-      // Vision keeps the core's projections; the races open it on theirs
-      yield* play.expect(tabIn(/Vision$/u)).toHaveAttribute('href', '/projections')
+      yield* play.expect(placeIn('day')).toHaveAttribute('href', '/')
+      yield* play.expect(placeIn('meals')).toBeAbsent()
+      // What lies ahead keeps the core's projections; the races open it on theirs
+      yield* play.expect(placeIn('ahead')).toHaveAttribute('href', '/projections')
       yield* play.click(HtmlLocator.role('checkbox', { name: /^Courses/u }))
-      yield* play.expect(tabIn(/Vision$/u)).toHaveAttribute('href', '/races')
-      // The goals lead Vision once on
+      yield* play.expect(placeIn('ahead')).toHaveAttribute('href', '/races')
+      // The goals lead it once on
       yield* play.click(HtmlLocator.role('checkbox', { name: /^Objectifs/u }))
-      yield* play.expect(tabIn(/Vision$/u)).toHaveAttribute('href', '/objectifs')
-      // Café alone opens the Nutrition tab on its page
+      yield* play.expect(placeIn('ahead')).toHaveAttribute('href', '/objectifs')
+      // Café alone opens the meals on its page, the food diary leads them
       yield* play.click(HtmlLocator.role('checkbox', { name: /^Café/u }))
-      yield* play.expect(tabIn(/Nutrition$/u)).toHaveAttribute('href', '/cafe')
-      // The food diary leads Nutrition
+      yield* play.expect(placeIn('meals')).toHaveAttribute('href', '/cafe')
       yield* play.click(HtmlLocator.role('checkbox', { name: /^Nutrition/u }))
-      yield* play.expect(tabIn(/Nutrition$/u)).toHaveAttribute('href', '/repas')
-      yield* play.click(HtmlLocator.role('checkbox', { name: /^Aujourd’hui/u }))
-      yield* play.expect(tabIn(/Aujourd’hui$/u)).toHaveAttribute('href', '/')
+      yield* play.expect(placeIn('meals')).toHaveAttribute('href', '/repas')
     }).pipe(over(appAt('/settings', { theme: 'classic', features: [] })))
   )
 
   test.effect('keeps the settings in the Réglages menu, lit on one of them', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-      const button = HtmlLocator.role('button', { name: 'Réglages' })
       yield* play
         .expect(button)
         .toHaveAttributes({ popovertarget: 'settings', 'data-status': 'active' })
@@ -106,42 +107,40 @@ describe('App', () => {
       yield* play
         .expect(Locator.inside(menu, Locator.attr('aria-current')))
         .toHaveAttribute('href', '/settings')
-      // No tab is the page's
+      // No place is the page's
       yield* play.expect(Locator.inside(nav, Locator.attr('aria-current'))).toBeAbsent()
     }).pipe(over(appAt('/settings', { theme: 'classic', features: [] })))
   )
 
-  test.effect('switches between a tab’s pages over each, the tab lit on all of them', () =>
+  test.effect('switches between a place’s pages over each, the place lit on all of them', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-      const pages = HtmlLocator.role('navigation', { name: 'Entraînement' })
-      yield* play.expect(pages).toHaveText('SéancesSortiesRenfo')
+      const pages = HtmlLocator.role('navigation', { name: 'Sport' })
+      yield* play.expect(pages).toHaveText('SéancesTendancesRenfo')
       yield* play
-        .expect(Locator.inside(pages, HtmlLocator.role('link', { name: 'Sorties' })))
-        .toHaveAttributes({ href: '/runs', class: 'active', 'aria-current': 'page' })
-      // The tab opens on its first page, lit while one of its others is shown
+        .expect(Locator.inside(pages, HtmlLocator.role('link', { name: 'Tendances' })))
+        .toHaveAttributes({ href: '/runs', 'aria-current': 'page' })
+      // The place opens on its first page, lit while one of its others is shown
       yield* play
-        .expect(tabIn(/Entraînement$/u))
-        .toHaveAttributes({ href: '/activities', class: 'active', 'aria-current': 'true' })
-      yield* play
-        .expect(HtmlLocator.role('button', { name: 'Réglages' }))
-        .toHaveAttribute('data-status', false)
+        .expect(placeIn('sport'))
+        .toHaveAttributes({ href: '/activities', 'aria-current': 'true' })
+      yield* play.expect(button).toHaveAttribute('data-status', false)
     }).pipe(over(appAt('/runs?span=52', { theme: 'classic', features: ['strength'] })))
   )
 
-  test.effect('leaves the switch out where a tab holds one page, and under a tab’s pages', () =>
+  test.effect('leaves the switch out where a place holds one page, and under a place’s pages', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-      yield* play.expect(HtmlLocator.role('navigation', { name: 'Récup' })).toBeAbsent()
-      yield* play.expect(tabIn(/Récup$/u)).toHaveAttribute('aria-current', 'page')
+      yield* play.expect(HtmlLocator.role('navigation', { name: 'Santé' })).toBeAbsent()
+      yield* play.expect(placeIn('health')).toHaveAttribute('aria-current', 'page')
     }).pipe(over(appAt('/sleep', { theme: 'classic', features: [] })))
   )
 
-  test.effect('lights the tab of a page under its pages, with no switch over it', () =>
+  test.effect('lights the place of a page under its pages, with no switch over it', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-      yield* play.expect(HtmlLocator.role('navigation', { name: 'Entraînement' })).toBeAbsent()
-      yield* play.expect(tabIn(/Entraînement$/u)).toHaveAttribute('aria-current', 'true')
+      yield* play.expect(HtmlLocator.role('navigation', { name: 'Sport' })).toBeAbsent()
+      yield* play.expect(placeIn('sport')).toHaveAttribute('aria-current', 'true')
     }).pipe(over(appAt('/activities/31', { theme: 'classic', features: [] })))
   )
 
@@ -150,23 +149,29 @@ describe('App', () => {
       url: '/repas?day=2026-12-20',
       on: 'nutrition',
       title: 'Repas',
-      tab: 'Nutrition',
+      place: 'Repas',
       pages: 'RepasPoids',
     },
-    { url: '/bilans', on: 'blood', title: 'Prises de sang', tab: 'Récup', pages: 'SommeilBilans' },
-    { url: '/memoire', on: 'memory', title: 'Mémoire', tab: 'Stats', pages: 'StatsMémoire' },
+    {
+      url: '/bilans',
+      on: 'blood',
+      title: 'Prises de sang',
+      place: 'Santé',
+      pages: 'SommeilBilans',
+    },
+    { url: '/memoire', on: 'memory', title: 'Mémoire', place: 'Jour', pages: 'Aujourd’huiMémoire' },
     {
       url: '/objectifs',
       on: 'goals',
       title: 'Objectifs',
-      tab: 'Vision',
+      place: 'Cap',
       pages: 'ObjectifsProjections',
     },
-  ] as const)('shows $url under its tab while its part is on', ({ url, on, title, tab, pages }) =>
+  ] as const)('shows $url in its place while its part is on', ({ url, on, title, place, pages }) =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       yield* play.expect(HtmlLocator.role('heading', { name: title })).toExist()
-      yield* play.expect(HtmlLocator.role('navigation', { name: tab })).toHaveText(pages)
+      yield* play.expect(HtmlLocator.role('navigation', { name: place })).toHaveText(pages)
       assert.strictEqual(play.root.head().title, `${title} · Health`)
     }).pipe(over(appAt(url, { theme: 'classic', features: [on] })))
   )

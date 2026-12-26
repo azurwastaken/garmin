@@ -1,0 +1,46 @@
+/* --- /memoire, and its box on the home page --- */
+.memory-box {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.memory-box label {
+  width: 100%;
+}
+.memory-box textarea {
+  font-size: 17px;
+  line-height: 1.4;
+}
+.memory-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 14px 0 16px;
+}
+.memory-said > p {
+  margin: 0;
+}
+.memory-said > .lines {
+  flex-basis: 100%;
+}
+.memory-search {
+  max-width: 420px;
+  margin: 28px 0 0;
+}
+.things > li {
+  align-items: start;
+  justify-content: flex-start;
+  gap: 4px 8px;
+}
+.things .line-main {
+  padding-top: 11px;
+}
+.things .done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.things .line-more[open] {
+  padding-left: 52px;
+}
+/* --- end /memoire --- */

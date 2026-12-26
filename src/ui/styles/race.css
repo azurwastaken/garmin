@@ -1,0 +1,215 @@
+/* --- Races (the race pages and the activity's 3D track): .hud and .race-* only --- */
+.hud-kicker {
+  color: var(--ink-2);
+  font-size: 13px;
+  margin: 0 0 4px;
+}
+.hud-title {
+  margin: 0 0 10px;
+}
+.hud-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px 18px;
+}
+.hud-fact .label {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.hud-fact .value {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* The map to the panel's edges, cut to its corners; its words keep the panel's margin */
+.hud-map {
+  padding: 0;
+  overflow: hidden;
+}
+.hud-panel.hud-map > :is(.race-area, .race-map-hint, .hud-readout) {
+  padding-inline: 16px;
+}
+/* In a card of its own (an activity's track): a frame inside the card's margin */
+.card > .hud-map {
+  margin-top: 10px;
+}
+.card > .hud-map .race-map-canvas {
+  border-radius: 8px;
+}
+.race-map {
+  position: relative;
+}
+.race-map-canvas {
+  height: min(68vh, 560px);
+  overflow: hidden;
+  background: var(--page);
+}
+.race-map-bar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  /* Clear of the map's controls on the right and its attribution at the bottom */
+  right: 56px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.race-map-hint {
+  margin: 0;
+  padding-block: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* A button over the map: the secondary one, small, on a ground of its own */
+.hud-button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--field);
+  cursor: pointer;
+}
+/* ↺ ↻: a glyph, not a word, so a size up on the same height */
+.hud-button.turn {
+  font-size: 16px;
+  padding: 4px 10px;
+}
+.hud-button:hover:not(:disabled) {
+  background: var(--wash);
+}
+/* Satellite | Relief: one control, the ground shown filled */
+.hud-toggle {
+  display: inline-flex;
+}
+.hud-toggle .hud-button {
+  border-radius: 0;
+}
+.hud-toggle .hud-button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.hud-toggle .hud-button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.hud-toggle .hud-button + .hud-button {
+  margin-left: -1px;
+}
+.hud-button[aria-pressed='true'],
+.hud-button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+.hud-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+  padding: 5px 9px;
+  background: var(--surface);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--ring);
+}
+.hud-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  margin-left: 6px;
+}
+.hud-readout {
+  margin: 0;
+  padding-block: 10px;
+  font-size: 13px;
+  color: var(--ink);
+  border-top: 1px solid var(--grid);
+  font-variant-numeric: tabular-nums;
+}
+.race-marker {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px var(--ring),
+    0 1px 4px rgba(0, 0, 0, 0.12);
+}
+.race-marker.cutoff {
+  color: var(--critical);
+  box-shadow: 0 0 0 1px var(--critical);
+}
+.hud-table td.num {
+  white-space: nowrap;
+}
+.hud-table .hud-notes {
+  color: var(--ink-2);
+  max-width: 280px;
+}
+/* A segment's kind in words, a dot of its color before them (the words keep the text's ink) */
+.hud-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.hud-kind::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.hud-kind.climb::before {
+  background: var(--warning-ink);
+}
+.hud-kind.descent::before {
+  background: var(--series-1);
+}
+.hud-kind.flat::before {
+  background: var(--series-3);
+}
+.hud-warnings {
+  color: var(--warning-ink);
+  font-size: 13px;
+}
+.hud-gels {
+  columns: 2;
+  font-size: 13px;
+  color: var(--ink-2);
+  margin: 0;
+}
+/* A map area's download from IGN: its button, its line and its progress */
+.race-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: 12px;
+}
+.race-area .note {
+  flex: 1 1 280px;
+  margin: 0;
+}
+.race-area-bar {
+  flex: 1 0 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--grid);
+}
+.race-area-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+/* --- end Races --- */

@@ -1,0 +1,74 @@
+/* --- /sleep's meal card --- */
+.meals p {
+  margin: 6px 0;
+}
+.meal-actions {
+  margin: 14px 0 6px;
+}
+.meal-actions button.primary {
+  min-height: 48px;
+  min-width: 160px;
+}
+.meal-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+/* --- end meals --- */
+/* --- /nutrition: the supplements by moment and the peak weight's levers --- */
+.moments {
+  display: grid;
+  gap: 0;
+  margin: 0 0 12px;
+}
+.moments div {
+  display: grid;
+  grid-template-columns: 9.5em 1fr;
+  gap: 2px 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--grid);
+}
+.moments div:last-child {
+  border-bottom: 0;
+}
+.moments dt {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.moments dd {
+  grid-column: 2;
+  margin: 0;
+}
+.levers {
+  margin: 0;
+  padding-left: 1.4em;
+  display: grid;
+  gap: 14px;
+}
+.levers li::marker {
+  color: var(--muted);
+}
+.lever-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.lever-head h3 {
+  margin: 0;
+}
+.levers .note {
+  margin: 4px 0 0;
+}
+@media (max-width: 480px) {
+  .moments div {
+    grid-template-columns: 1fr;
+  }
+  .moments dd {
+    grid-column: 1;
+  }
+}
+/* --- end /nutrition --- */

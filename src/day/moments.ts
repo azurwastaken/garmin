@@ -1,7 +1,7 @@
 import { Array as Arr, DateTime, Option, Order, String as Str, pipe } from 'effect'
 
 import { DRINKS } from '../caffeine/intake.ts'
-import type { DrinkKind } from '../caffeine/intake.ts'
+import type { DrinkKind, Instant } from '../caffeine/intake.ts'
 import { minuteOf, parisWall } from '../days.ts'
 import { mealAt } from '../food/food.ts'
 import { fmt, sport } from '../format.ts'
@@ -49,8 +49,8 @@ export interface CoffeeTaken {
 
 // An action of an open goal, today
 export interface ActionToday {
-  readonly goal: string
-  readonly action: string
+  readonly goal: Instant
+  readonly action: Instant
   readonly text: string
   readonly cue: string
   readonly kept: boolean

@@ -6,8 +6,9 @@ import { Html, HtmlHead } from 'effect/ui/html'
 import { DEFAULT_THEME, PAGE_COLOR } from '../features.ts'
 import type { Feature } from '../features.ts'
 
-import { placeOf, SETTINGS, tabsOf } from './nav.ts'
-import type { Page, Tab, TabKey } from './nav.ts'
+import { Icon } from './kit/icons.ts'
+import { placeOf, placesOf, SETTINGS } from './nav.ts'
+import type { Page, Place, PlaceKey } from './nav.ts'
 import { AccessPage } from './pages/access-page.ts'
 import { ActivitiesPage } from './pages/activities-page.ts'
 import { ActivityPage } from './pages/activity-page.ts'
@@ -36,62 +37,83 @@ import { StrengthPage } from './pages/strength-page.ts'
 import { StrengthSessionPage } from './pages/strength-session-page.ts'
 import { GetSettings } from './queries/get-settings.ts'
 import { AppRoute, BARE, FEATURE_OF } from './routes.ts'
-import { TabIcon } from './tab-icons.ts'
 
-// The app's root: the route, the chrome around the page (the tabs: the header's, a phone's tab
-// bar; a tab's pages over the page; the Réglages menu) and the page itself. The settings choose
-// the stylesheet and which optional pages exist.
+// The app's root: the route, the chrome around the page and the page itself. One navigation, the
+// five places: along the bottom on a phone, a rail on a tablet, a sidebar with each place's pages on
+// a wide screen (styles/shell.css). Under it, over the page, the place's pages where the sidebar
+// does not show them. The settings choose the stylesheet and which optional pages exist.
 
 const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
 })
 
-// A tab: lit on its pages and on the pages under them (Entraînement on a session), which its own
-// address alone would not tell. The tab bar draws its icon over the label.
-const TabLink = <M>(
-  h: Html.H<M>,
-  tab: Tab,
-  options: {
-    readonly place: TabKey | 'settings' | null
-    readonly path: string
-    readonly icon: boolean
-  }
-) => {
-  const active = options.place === tab.key
-  return h.a
-    .key(tab.key)
-    .attr('href', tab.href)
-    .attr('aria-current', active ? (options.path === tab.href ? 'page' : 'true') : undefined)
-    .class(active && 'active')
-    .children(options.icon && TabIcon(h, tab.key), tab.label)
-}
-
-const PageLink = <M>(h: Html.H<M>, page: Page, current: AppRoute['_tag']) => {
-  const active = page.route === current
-  return h.a
+const PageLink = <M>(h: Html.H<M>, page: Page, current: AppRoute['_tag']) =>
+  h.a
     .key(page.href)
     .attr('href', page.href)
-    .attr('aria-current', active ? 'page' : undefined)
-    .class(active && 'active')
+    .attr('aria-current', page.route === current ? 'page' : undefined)
     .children(page.label)
+
+// A place: lit on its pages and on the pages under them (Sport on a session), which its own address
+// alone would not tell
+const PlaceItem = <M>(
+  h: Html.H<M>,
+  place: Place,
+  options: {
+    readonly active: boolean
+    readonly path: string
+    readonly route: AppRoute['_tag']
+  }
+) => {
+  const here = options.path === place.href ? 'page' : 'true'
+  return h.li
+    .key(place.key)
+    .class('place')
+    .attr('data-place', place.key)
+    .children(
+      h.a
+        .class('place-link')
+        .attr('href', place.href)
+        .attr('aria-current', options.active ? here : undefined)
+        .children(Icon(h, place.icon, 22), h.span(place.label)),
+      place.pages.length > 1 &&
+        h.ul
+          .class('place-pages')
+          .children(Arr.map(place.pages, (page) => h.li(PageLink(h, page, options.route))))
+    )
 }
 
-// A tab's pages (Jour · Mémoire, Séances · Sorties · Renfo, Sommeil · Corps · Bilans, Repas · Poids
-// · Café, Objectifs · Courses · Projections · Analyses), over the page
-// of each: text tabs, the current one underlined, so they never read as the page's own periods
-const TabPages = <M>(h: Html.H<M>, tab: Tab, current: AppRoute['_tag']) =>
-  tab.pages.length > 1 &&
-  Arr.some(tab.pages, (page) => page.route === current) &&
+// The current place's pages over the page of each (Séances, Tendances, Renfo); the day keeps its
+// first line to itself, its memory is one of its cards
+const PagesStrip = <M>(h: Html.H<M>, place: Place, current: AppRoute['_tag']) =>
+  current !== 'Home' &&
+  place.pages.length > 1 &&
+  Arr.some(place.pages, (page) => page.route === current) &&
   h.nav
-    .class('tab-pages')
-    .attr('aria-label', tab.label)
-    .children(Arr.map(tab.pages, (page) => PageLink(h, page, current)))
+    .class('strip')
+    .attr('aria-label', place.label)
+    .children(Arr.map(place.pages, (page) => PageLink(h, page, current)))
+
+// The settings' menu opens from the sidebar's foot, and on a phone from the page's top
+const SettingsButton = <M>(h: Html.H<M>, active: boolean) =>
+  h.button
+    .class('settings-button')
+    .attrs({ type: 'button', popovertarget: 'settings' })
+    .attr('data-status', active ? 'active' : undefined)
+    .children(Icon(h, 'settings-2', 20), h.span('Réglages'))
 
 // A plain form: the server ends the session and redirects (see server/session.ts)
 const LogoutForm = <M>(h: Html.H<M>) =>
   h.form
     .attrs({ method: 'post', action: '/auth/logout' })
     .children(h.button.attr('type', 'submit').children('Déconnexion'))
+
+// Always at hand: a meal, a coffee, a thing to remember, a question (ui/say)
+const SayButton = <M>(h: Html.H<M>) =>
+  h.button
+    .class('say-button')
+    .attrs({ type: 'button', popovertarget: 'say' })
+    .children(Icon(h, 'plus', 24), h.span('Dis-moi…'))
 
 const NotFound = <M>(h: Html.H<M>) =>
   h.main
@@ -176,36 +198,53 @@ const AppNoDeps = Html.component({
     if (BARE.has(route._tag)) {
       return page
     }
-    const tabs = tabsOf(features)
-    const place = placeOf(route._tag)
-    const tab = Arr.findFirst(tabs, (candidate) => candidate.key === place)
-    const tabLinks = (icon: boolean) =>
-      Arr.map(tabs, (candidate) => TabLink(h, candidate, { place, path: key, icon }))
-    return h.div.class('shell').children(
-      h.header.class('top').children(
-        h.a.class('brand').attr('href', AppRoute.Home.href()).children('Health'),
-        h.nav(tabLinks(false)),
-        h.button
-          .class('top-settings')
-          .attrs({ type: 'button', popovertarget: 'settings' })
-          .attr('data-status', place === 'settings' ? 'active' : undefined)
-          .children('Réglages')
-      ),
-      // The settings and the way out: a popover (light dismiss, Esc) under the header's end, keyed
-      // by the path, so following one of its links closes it
-      h.nav
-        .key(`settings ${key}`)
-        .attrs({ id: 'settings', popover: 'auto', 'aria-label': 'Réglages' })
-        .class('menu')
-        .children(
-          Arr.map(SETTINGS, (page) => PageLink(h, page, route._tag)),
-          LogoutForm(h)
-        ),
-      Option.isSome(tab) && TabPages(h, tab.value, route._tag),
-      page,
-      // Phones: the tabs along the bottom edge, each an icon over its label
-      h.nav.class('tabs').attr('aria-label', 'Navigation').children(tabLinks(true))
-    )
+    const places = placesOf(features)
+    const here: PlaceKey | 'settings' | null = placeOf(route._tag)
+    const place = Arr.findFirst(places, (candidate) => candidate.key === here)
+    // A page takes its place's colour (`data-place`)
+    return h.div
+      .class('shell')
+      .attr('data-place', here ?? undefined)
+      .children(
+        h.nav
+          .class('places')
+          .attr('aria-label', 'Navigation')
+          .children(
+            h.a.class('brand').attr('href', AppRoute.Home.href()).children('Health'),
+            h.ul.children(
+              Arr.map(places, (candidate) =>
+                PlaceItem(h, candidate, {
+                  active: candidate.key === here,
+                  path: key,
+                  route: route._tag,
+                })
+              )
+            ),
+            SettingsButton(h, here === 'settings')
+          ),
+        // The settings and the way out: a popover (light dismiss, Esc), keyed by the path, so
+        // following one of its links closes it
+        h.nav
+          .key(`settings ${key}`)
+          .attrs({ id: 'settings', popover: 'auto', 'aria-label': 'Réglages' })
+          .class('menu')
+          .children(
+            Arr.map(SETTINGS, (page) => PageLink(h, page, route._tag)),
+            LogoutForm(h)
+          ),
+        h.div
+          .class('view')
+          .children(
+            h.div
+              .class('topbar')
+              .children(
+                Option.isSome(place) && PagesStrip(h, place.value, route._tag),
+                SettingsButton(h, here === 'settings')
+              ),
+            page
+          ),
+        SayButton(h)
+      )
   },
 })
 

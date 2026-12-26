@@ -1,0 +1,409 @@
+/* The chrome around the page: one navigation, drawn for the room there is. A phone has it in a pill
+   that floats over the bottom edge, the round button beside it; from 600px it is a rail, from 1024px
+   a sidebar with each place's pages. */
+.shell {
+  --bar: 64px;
+}
+.view {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    calc(var(--bar) + 48px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+html:has(.shell) {
+  scroll-padding: 24px 0 calc(64px + 32px + env(safe-area-inset-bottom));
+}
+
+.places {
+  position: fixed;
+  inset: auto 88px calc(12px + env(safe-area-inset-bottom)) 12px;
+  z-index: 20;
+  height: var(--bar);
+  padding: 4px;
+  border-radius: var(--pill);
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+.places > ul {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  height: 100%;
+}
+.places ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.place-link {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  height: 100%;
+  border-radius: var(--pill);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 580;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.place-link[aria-current] {
+  background: var(--place-tint);
+  color: var(--place-ink);
+}
+.place-link[aria-current] .icon {
+  color: var(--place);
+}
+.place-link:hover {
+  color: var(--ink);
+}
+.place-pages,
+.brand,
+.places .settings-button {
+  display: none;
+}
+.icon {
+  flex: none;
+}
+
+/* Say anything, from anywhere */
+.say-button {
+  position: fixed;
+  inset: auto 12px calc(12px + env(safe-area-inset-bottom)) auto;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: var(--bar);
+  height: var(--bar);
+  padding: 0;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--lift);
+  font: 540 15px/1 var(--sans);
+  cursor: pointer;
+}
+.say-button > :is(span, kbd) {
+  display: none;
+}
+
+/* Over the page: the place's pages, and the settings on a phone */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 12px;
+}
+/* A page with no strip has its own first line there */
+.topbar:not(:has(.strip)) {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 2;
+}
+.strip {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.strip a {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--pill);
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 580;
+  text-decoration: none;
+}
+.strip a[aria-current] {
+  background: var(--place-tint);
+  color: var(--place-ink);
+}
+.strip a:hover {
+  color: var(--ink);
+}
+.settings-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pill);
+  background: none;
+  color: var(--ink-2);
+  font: 540 15px/1 var(--sans);
+  cursor: pointer;
+}
+.settings-button:hover,
+.settings-button[data-status='active'] {
+  background: var(--wash);
+  color: var(--ink);
+}
+.topbar .settings-button span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The settings and the way out: a popover (light dismiss, Esc), at the top right on a phone, over
+   its button elsewhere */
+.menu {
+  display: none;
+}
+.menu:popover-open {
+  display: grid;
+  position: fixed;
+  inset: calc(60px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto auto;
+  min-width: 248px;
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--round-3);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--lift);
+}
+.menu a,
+.menu form button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--round-2);
+  background: none;
+  color: var(--ink-2);
+  font: 540 15px/1.2 var(--sans);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.menu :is(a, form button):hover,
+.menu a[aria-current] {
+  background: var(--wash);
+  color: var(--ink);
+}
+.menu form {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+/* An address that leads nowhere */
+.state {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  max-width: 560px;
+  padding-top: 12dvh;
+}
+
+@media (min-width: 600px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+  .view {
+    width: 100%;
+    padding: 24px 24px 64px;
+  }
+  html:has(.shell) {
+    scroll-padding: 24px 0;
+  }
+  .places {
+    position: sticky;
+    inset: 0 auto auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    height: 100dvh;
+    padding: 96px 8px 16px;
+    border-right: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .places > ul {
+    grid-auto-flow: row;
+    align-content: start;
+    gap: 4px;
+    width: 100%;
+    height: auto;
+  }
+  .place-link {
+    height: 60px;
+    border-radius: var(--round-3);
+    font-size: 13px;
+  }
+  .places .settings-button {
+    display: flex;
+    margin-top: auto;
+  }
+  .places .settings-button span,
+  .topbar .settings-button {
+    display: none;
+  }
+  .topbar:not(:has(.strip)) {
+    display: none;
+  }
+  .say-button {
+    inset: 24px auto auto 16px;
+    width: 56px;
+    height: 56px;
+    box-shadow: none;
+  }
+  .menu:popover-open {
+    inset: auto auto 16px 96px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell {
+    grid-template-columns: 248px minmax(0, 1fr);
+  }
+  .view {
+    padding: 32px 48px 96px;
+  }
+  .places {
+    align-items: stretch;
+    gap: 0;
+    padding: 24px 16px 16px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .brand {
+    display: block;
+    padding: 0 12px;
+    color: var(--ink);
+    font: var(--voice-weight) 26px/1.2 var(--voice);
+    letter-spacing: var(--voice-spacing);
+    text-decoration: none;
+  }
+  .places > ul {
+    margin-top: 88px;
+  }
+  .place-link {
+    display: flex;
+    justify-content: flex-start;
+    gap: 12px;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: var(--round-2);
+    color: var(--ink-2);
+    font-size: 15px;
+    font-weight: 580;
+  }
+  .place .icon {
+    color: var(--place);
+  }
+  .place:has(.place-pages) > a[aria-current] {
+    background: none;
+  }
+  /* The pages of the place one is in; the others' stay behind their place's name */
+  .place:has(.place-link[aria-current]) .place-pages {
+    display: grid;
+    gap: 4px;
+    padding: 0 0 12px;
+  }
+  .place-pages a {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 12px 0 46px;
+    border-radius: var(--round-2);
+    color: var(--ink-2);
+    font-size: 14px;
+    text-decoration: none;
+  }
+  .place-pages a:hover {
+    background: var(--wash);
+  }
+  .place-pages a[aria-current] {
+    background: var(--place-tint);
+    color: var(--place-ink);
+    font-weight: 620;
+  }
+  .places .settings-button {
+    justify-content: flex-start;
+    padding: 0 12px;
+    color: var(--ink-2);
+  }
+  .places .settings-button span {
+    display: inline;
+  }
+  .topbar {
+    display: none;
+  }
+  .say-button {
+    inset: 72px auto auto 16px;
+    display: flex;
+    gap: 12px;
+    width: 216px;
+    height: 48px;
+    padding: 0 12px;
+  }
+  .say-button > span {
+    display: inline;
+  }
+  .say-button > kbd {
+    display: block;
+    margin-left: auto;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent-ink) 16%, transparent);
+    font: 13px/1 var(--sans);
+  }
+  .menu:popover-open {
+    inset: auto auto 72px 16px;
+  }
+}
+@media (min-width: 1440px) {
+  .view {
+    padding-inline: 64px;
+  }
+}
+
+/* The keyboard is up: the bar and the button out of its way at once. They come back a moment after
+   the field is left: the tap that leaves it is for the button under the finger. A delay on
+   visibility alone, nothing moves: it stands for whoever asked for less motion too. */
+@media (pointer: coarse) and (max-width: 599px) {
+  .places,
+  .say-button {
+    transition: visibility 0s 0.4s;
+  }
+  body:has(
+      input:not([type='checkbox'], [type='radio'], [type='range']):focus,
+      textarea:focus,
+      select:focus
+    )
+    :is(.places, .say-button) {
+    visibility: hidden;
+    transition: visibility 0s;
+  }
+}
+@media print {
+  .places,
+  .topbar,
+  .say-button {
+    display: none;
+  }
+  .shell {
+    display: block;
+  }
+}
