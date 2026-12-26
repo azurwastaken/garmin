@@ -833,7 +833,6 @@ layer(Project.layer)((test) => {
     const WRITTEN = new Set([
       '.body-tip',
       '.periods a.on',
-      '.race-marker',
       '.demo video',
       '.demo-angles button',
       '.player-plan .still',
@@ -1247,10 +1246,6 @@ layer(Project.layer)((test) => {
           '.race-profile .tick',
           '.place-link',
           '.hud-fact .label',
-          '.race-map-hint',
-          '.hud-legend',
-          '.race-marker',
-          '.hud-kind',
           '.renfo-legend',
           '.player-block',
           '.studio-btn',
