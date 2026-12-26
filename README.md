@@ -405,8 +405,8 @@ editor, step for step, and the course body is the one Connect's web client saves
 
 ## 🎛️ Themes and optional parts
 
-`/settings` picks the theme and turns the optional parts on, one by one. A part that is off has no
-page, no link, no MCP tool, no REST route and no `guide` topic.
+`/settings` picks the home page's arrangement, the theme, and turns the optional parts on, one by
+one. A part that is off has no page, no link, no MCP tool, no REST route and no `guide` topic.
 
 | Part        | Adds                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -422,9 +422,14 @@ page, no link, no MCP tool, no REST route and no `guide` topic.
 | `memory`    | `/memoire`, its box and what is due on the home page, the memory tools                                                                      |
 | `goals`     | `/objectifs`, the day's actions on the home page, the goal tools                                                                            |
 
-Three themes: `classic` (the default) and `paper` (ink on paper; at night, off-white ink on a
-near-black page), each light or dark with the system, and `hologram` (ice lines on black, big
-figures, one red for what is wrong), always dark.
+The home page comes in three arrangements, over the same day: a **dial** (the default: 24 hours as a
+clock, the thing to do now at its centre), a **thread** (the coach's words, then the day from top to
+bottom) and a **board** (every figure at a glance).
+
+Three themes: `classic` (the default: warm paper, a serif that speaks, one colour a place) and
+`paper` (ink on paper; at night, off-white ink on a near-black page), each light or dark with the
+system, and `hologram` (ice lines on black, big figures, one red for what is wrong), always dark. A
+theme is its tokens, `public/themes/<theme>.css`; the drawing they share is `src/ui/styles/`.
 
 The choice is kept in a file beside the password (`SETTINGS_PATH`). Until one is saved,
 `HEALTH_THEME` and `HEALTH_FEATURES` (`all`, or a comma-separated list) set the defaults.
@@ -890,7 +895,7 @@ src/
 - `/garmin`: the connection, the login, sync now, the whole history, and the last syncs; the
   Withings and Strava connections, and Yazio's with the `nutrition` part.
 - `/access`: the apps allowed on the MCP, each revocable.
-- `/settings`: the theme, and the optional parts turned on or off.
+- `/settings`: the home page's arrangement, the theme, and the optional parts turned on or off.
 - `/setup`, `/login`, `/password`: the app's password.
 
 </details>

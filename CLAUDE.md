@@ -31,8 +31,11 @@ keep anything personal out of it.
 - **Optional parts:** what is not the core dashboard is a feature of `src/features.ts`, off by
   default and turned on in `/settings`: its tools carry `feature`, its pages are in `FEATURE_OF`
   (`src/ui/routes.ts`), its sections on a core page read the settings.
-- **Themes:** one stylesheet per theme in `public/themes/`. A class a page uses is styled in each
-  of them.
+- **Look:** the drawing is in `src/ui/styles/`, a file a family of parts, shared by the themes; a
+  theme (`public/themes/<theme>.css`) is its tokens, plus the rare override that starts with
+  `:root`. No colour, font or radius outside the tokens, space from the scale 4 8 12 16 24 32 48 64
+  96, and a class a page uses is styled there (`src/ui/themes.test.ts`). A page says what its data
+  mean in one sentence, then the figure that matters, its drawing, and the rest folded.
 - **The running server:** never `pkill`/`killall` node by pattern; stop only processes you
   started, and use another port for test servers. Deployment and the single-writer rule:
   `deploy/README.md`.
