@@ -367,16 +367,6 @@ a.back:hover {
   background: var(--wash);
   color: var(--ink);
 }
-@media (prefers-reduced-motion: no-preference) {
-  :is(button.primary, button.secondary, a.cta, .say-button) {
-    transition:
-      background 140ms,
-      scale 140ms;
-  }
-  :is(button.primary, button.secondary, a.cta, .say-button):active {
-    scale: 0.97;
-  }
-}
 /* The period, the sports, a day's meal: one choice of a few, over what it changes */
 .periods {
   display: inline-flex;

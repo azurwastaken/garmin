@@ -524,13 +524,9 @@ details.renfo-home-moves > summary {
 .player-progress i {
   display: block;
   height: 100%;
+  width: var(--share, 0%);
   border-radius: inherit;
   background: var(--place);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .player-progress i {
-    transition: width 240ms ease-out;
-  }
 }
 .player-where {
   flex: 1 1 auto;

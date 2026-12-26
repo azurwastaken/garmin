@@ -1,0 +1,279 @@
+/* The app answers: a motion says what changed, or that a tap was heard. Nothing moves by itself,
+   nothing loops, nothing waits: every part is in place from the first frame, and a browser that
+   lacks a property simply shows it still. Only transform, opacity, stroke-dashoffset and clip-path
+   move; the same in every theme, which gives no colour of its own here.
+   What answers a tap is a transition, so that a second tap starts from where it is. What arrives
+   often (the home, its rows, the charts) plays once, when the app is opened: `:root.opened`, set by
+   client.ts once that is over, stops it for every page that comes after. */
+
+:root {
+  /* What is pressed or lands: two damped springs, sampled, their overshoot kept */
+  --spring-soft: linear(
+    0,
+    0.144,
+    0.42,
+    0.681,
+    0.871,
+    0.982,
+    1.033,
+    1.046,
+    1.04,
+    1.027,
+    1.015,
+    1.006,
+    1.001,
+    0.999,
+    0.998,
+    0.998,
+    1
+  );
+  --spring-snappy: linear(
+    0,
+    0.208,
+    0.589,
+    0.906,
+    1.079,
+    1.126,
+    1.101,
+    1.053,
+    1.012,
+    0.99,
+    0.984,
+    0.987,
+    0.993,
+    0.998,
+    1.001,
+    1.002,
+    1
+  );
+  /* What arrives, and what goes from one place to another on the screen */
+  --arrive: cubic-bezier(0.23, 1, 0.32, 1);
+  --move: cubic-bezier(0.77, 0, 0.175, 1);
+  --tap: 240ms;
+  --settle: 400ms;
+  --fill: 500ms;
+}
+
+/* The night slept, pale under the arc that draws over it: drawn only where the arc moves */
+.dial-night-track {
+  fill: none;
+  stroke: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 1. A press: the part gives under the finger, and comes back on the snappy spring */
+  :is(
+    button.primary,
+    button.secondary,
+    a.cta,
+    .say-button,
+    .place-link,
+    .strip a,
+    .place-pages a,
+    button.tick
+  ) {
+    transition: scale var(--tap) var(--spring-snappy);
+  }
+  :is(
+    button.primary,
+    button.secondary,
+    a.cta,
+    .say-button,
+    .place-link,
+    .strip a,
+    .place-pages a,
+    button.tick
+  ):active {
+    scale: 0.97;
+    transition-duration: 120ms;
+  }
+
+  /* 2. The dial, the home's signature, when the app is opened: the night draws itself from the
+     bedtime to the wake over its pale track, the pins land in the order of the hours (closer and
+     closer), the sun goes round the rim from the wake to now. 760ms in all. */
+  .dial-night-track {
+    stroke: var(--place);
+    stroke-width: 30;
+    stroke-linecap: round;
+    opacity: 0.25;
+  }
+  .dial .dial-arc > path[pathLength] {
+    stroke-dasharray: 1 1;
+  }
+  .dial-pin {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .dial-now.travels {
+    transform-box: view-box;
+    transform-origin: 200px 200px;
+  }
+  :root:not(.opened) .dial-arc > path[pathLength] {
+    animation: drawn var(--fill) var(--arrive) backwards;
+  }
+  :root:not(.opened) .dial-pin {
+    animation: landed var(--tap) var(--spring-soft) backwards;
+    animation-delay: calc(sqrt(min(var(--order, 0), 6)) * 30ms);
+  }
+  :root:not(.opened) .dial-now.travels {
+    animation: went-round 560ms var(--move) 200ms backwards;
+  }
+
+  /* 3. Rings and bars fill to their value as they arrive, and go from the old value to the new */
+  .goal-ring .fill {
+    transition: stroke-dashoffset var(--fill) var(--move);
+    animation: drawn var(--fill) var(--arrive) backwards;
+  }
+  :is(.bar, .player-progress) > i {
+    width: 100%;
+    transform-origin: left;
+    scale: var(--share, 0%) 1;
+    transition: scale var(--fill) var(--move);
+    animation: filled var(--fill) var(--arrive) backwards;
+  }
+
+  /* 4. A tick: pressed as any part, and its check draws itself */
+  button.tick::after {
+    transition: clip-path 160ms var(--spring-snappy);
+  }
+  button.tick:not([aria-pressed='true'], :hover)::after {
+    clip-path: inset(100% 0 0 0);
+  }
+
+  /* 5. The toast rises; the line at its foot burns down in the time « Annuler » lasts */
+  .toast.timed {
+    transition:
+      translate var(--settle) var(--arrive),
+      opacity var(--tap) var(--arrive);
+  }
+  @starting-style {
+    .toast.timed {
+      translate: 0 16px;
+      opacity: 0.4;
+    }
+  }
+  .toast.timed::after {
+    content: '';
+    position: absolute;
+    inset: auto 24px 0;
+    height: 2px;
+    border-radius: var(--pill);
+    background: currentcolor;
+    opacity: 0.4;
+    transform-origin: left;
+    animation: burnt var(--stays) linear forwards;
+  }
+
+  /* 6. The chosen place: its pill glides from the old place to the new one at a navigation */
+  .place-link[aria-current] {
+    view-transition-name: place-pill;
+  }
+  .strip a[aria-current] {
+    view-transition-name: strip-pill;
+  }
+  .place-pages a[aria-current] {
+    view-transition-name: page-pill;
+  }
+  ::view-transition-group(place-pill),
+  ::view-transition-group(strip-pill),
+  ::view-transition-group(page-pill) {
+    animation-duration: var(--settle);
+    animation-timing-function: var(--move);
+  }
+
+  /* 7. « Dis-moi »: the first draft leads, the others come together just after */
+  .say .drafts > li {
+    animation: dealt var(--tap) var(--arrive) backwards;
+  }
+  .say .drafts > li + li {
+    animation-delay: 40ms;
+  }
+
+  /* 8. The day's rows, when the app is opened (« Ta journée », the week's days): the first moves
+     most, past the fourth all arrive together */
+  :root:not(.opened) :is(.day-moments > li, .week-day) {
+    --rise: 3px;
+    animation: risen var(--tap) var(--arrive) 60ms backwards;
+  }
+  :root:not(.opened) :is(.day-moments > li, .week-day):nth-child(1) {
+    --rise: 6px;
+    animation-delay: 0ms;
+  }
+  :root:not(.opened) :is(.day-moments > li, .week-day):nth-child(2) {
+    --rise: 5px;
+    animation-delay: 30ms;
+  }
+  :root:not(.opened) :is(.day-moments > li, .week-day):nth-child(3) {
+    --rise: 4px;
+    animation-delay: 50ms;
+  }
+
+  /* 9. The charts, when the app is opened: the main line uncovered from left to right, its last
+     point lands; the columns grow from their base, closer and closer */
+  .chart circle.last {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .chart g.mark {
+    transform-box: view-box;
+    transform-origin: 0 var(--base, 100%);
+  }
+  :root:not(.opened) .chart path.line.main {
+    animation: uncovered var(--settle) var(--arrive) backwards;
+  }
+  :root:not(.opened) .chart circle.last {
+    animation: landed var(--tap) var(--spring-soft) 160ms backwards;
+  }
+  :root:not(.opened) .chart g.mark {
+    animation: grown var(--tap) var(--arrive) backwards;
+    animation-delay: calc(sqrt(min(var(--order, 0), 16)) * 40ms);
+  }
+}
+
+@keyframes drawn {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes landed {
+  from {
+    scale: 0.7;
+  }
+}
+@keyframes went-round {
+  from {
+    rotate: var(--since, 0deg);
+  }
+}
+@keyframes filled {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes burnt {
+  to {
+    scale: 0 1;
+  }
+}
+@keyframes dealt {
+  from {
+    translate: 0 8px;
+    opacity: 0.4;
+  }
+}
+@keyframes risen {
+  from {
+    translate: 0 var(--rise, 6px);
+    opacity: 0.5;
+  }
+}
+@keyframes uncovered {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes grown {
+  from {
+    scale: 1 0;
+  }
+}
