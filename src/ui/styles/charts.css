@@ -1,0 +1,172 @@
+/* Charts: thin marks, a quiet grid, the words in the text's ink; what is under the pointer beside
+   it, and every chart's figures in a table under it. */
+.chart {
+  position: relative;
+}
+.facts + .chart {
+  margin-top: 24px;
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.chart svg:focus-visible {
+  outline-offset: 6px;
+}
+.chart .gridline {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+.chart .baseline,
+.chart .crosshair {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+.chart .tick {
+  fill: var(--muted);
+  font: 400 12px var(--figure);
+}
+.chart .endlabel {
+  fill: var(--ink-2);
+  font-size: 12px;
+  font-weight: 620;
+}
+.chart .line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chart .hit {
+  fill: transparent;
+  cursor: default;
+}
+.chart .mark:hover,
+.chart .mark.on,
+.segmented .part.on {
+  filter: brightness(1.1);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.legend i.line {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+}
+.legend i.band {
+  opacity: 0.18;
+}
+/* A projection's: dashed, in the series' colour (set as color) */
+.legend i.line.dashed {
+  height: 0;
+  border-top: 2px dashed currentColor;
+  border-radius: 0;
+  background: none;
+}
+.legend .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.legend .dot.hollow {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2.5px var(--series-1);
+}
+.tooltip {
+  position: absolute;
+  z-index: 2;
+  padding: 8px 12px;
+  border-radius: var(--round-2);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 10px));
+}
+.tooltip .when {
+  margin-bottom: 4px;
+  opacity: 0.8;
+}
+.tooltip .r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tooltip .r b {
+  font-weight: 640;
+}
+.tooltip .key {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+}
+.tooltip .key.band {
+  height: 8px;
+  opacity: 0.4;
+}
+details.table-view {
+  margin-top: 12px;
+  font-size: 13px;
+}
+details.table-view summary {
+  color: var(--muted);
+  font-size: 13px;
+}
+.stack-charts h3 {
+  margin: 20px 0 8px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.stack-charts h3:first-child {
+  margin-top: 0;
+}
+
+/* A whole split into parts: a night's stages, a session's zones */
+.segmented .bar {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+  background: none;
+}
+.segmented .part {
+  min-width: 3px;
+  padding: 0 8px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 620;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.segmented .part:first-child {
+  border-radius: 14px 0 0 14px;
+}
+.segmented .part:last-child {
+  border-radius: 0 14px 14px 0;
+}
+.segmented .readout {
+  min-height: 24px;
+  margin-top: 8px;
+}

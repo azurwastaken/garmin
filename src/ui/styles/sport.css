@@ -1,0 +1,66 @@
+/* The sessions (ui/pages/activities-page.ts) on a phone: each row a card of its own lines, the name,
+   then the day and the sport, then km, time and pace; the whole row opens the session. */
+@media (max-width: 599px) {
+  .sessions thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sessions,
+  .sessions tbody {
+    display: block;
+  }
+  .sessions tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+  }
+  /* The line break between the day and the figures */
+  .sessions tr::after {
+    content: '';
+    order: 2;
+    flex: 0 0 100%;
+  }
+  .table-wrap .sessions td {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .sessions .s-name {
+    order: 0;
+    flex: 0 0 100%;
+    font-size: 16px;
+    font-weight: 580;
+    overflow-wrap: anywhere;
+  }
+  .sessions .s-name a {
+    text-decoration: none;
+  }
+  .sessions .s-name a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .sessions :is(.s-day, .s-sport) {
+    order: 1;
+    color: var(--muted);
+  }
+  .sessions .s-fact {
+    order: 3;
+    color: var(--ink-2);
+  }
+  .sessions .s-fact[data-unit]::after {
+    content: ' ' attr(data-unit);
+  }
+  .sessions td:not(.s-day, .s-name, .s-sport, .s-fact) {
+    display: none;
+  }
+}

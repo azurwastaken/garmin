@@ -4,7 +4,17 @@ import { Command, Component, Head, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
-import { Feature, FEATURE_LABELS, FEATURES, Theme, THEMES } from '../../features.ts'
+import {
+  DEFAULT_HOME,
+  Feature,
+  FEATURE_LABELS,
+  FEATURES,
+  Home,
+  HOMES,
+  Theme,
+  THEMES,
+} from '../../features.ts'
+import type { SettingsJson } from '../../features.ts'
 import { GetSettings, SettingsTag } from '../queries/get-settings.ts'
 import { Api } from '../rpc.ts'
 
@@ -24,8 +34,15 @@ const THEME_LABELS: Record<Theme, { readonly name: string; readonly about: strin
   },
 }
 
+const HOME_LABELS: Record<Home, { readonly name: string; readonly about: string }> = {
+  dial: { name: 'Cadran', about: 'Ta journée en horloge, l’action du moment au centre.' },
+  thread: { name: 'Fil', about: 'Le coach te parle, puis ta journée se lit de haut en bas.' },
+  board: { name: 'Tableau', about: 'Tes chiffres et leurs tendances d’un coup d’œil.' },
+}
+
 const SettingsPageMessage = UiSchema.TaggedEnum({
   SelectedTheme: { theme: Theme },
+  SelectedHome: { home: Home },
   ToggledFeature: { feature: Feature, on: Schema.Boolean },
   SucceededSaveSettings: {},
   FailedSaveSettings: {},
@@ -50,7 +67,7 @@ const SettingsPageNoDeps = Html.component({
     const settings = AsyncResult.isSuccess($.queries.settings)
       ? $.queries.settings.value
       : undefined
-    const save = (next: { readonly theme: Theme; readonly features: ReadonlyArray<Feature> }) =>
+    const save = (next: SettingsJson) =>
       $.evolve({ failed: false }).run(
         SaveSettings.make(next).pipe(
           Command.match({
@@ -61,12 +78,13 @@ const SettingsPageNoDeps = Html.component({
       )
     return SettingsPageMessage.match(message, {
       SelectedTheme: ({ theme }) =>
-        settings === undefined ? $.model : save({ theme, features: settings.features }),
+        settings === undefined ? $.model : save({ ...settings, theme }),
+      SelectedHome: ({ home }) => (settings === undefined ? $.model : save({ ...settings, home })),
       ToggledFeature: ({ feature, on }) =>
         settings === undefined
           ? $.model
           : save({
-              theme: settings.theme,
+              ...settings,
               features: Arr.filter(FEATURES, (known) =>
                 known === feature ? on : settings.features.includes(known)
               ),
@@ -100,6 +118,27 @@ const SettingsPageNoDeps = Html.component({
                       h.span(
                         h.strong(THEME_LABELS[theme].name),
                         h.small.class('muted').children(THEME_LABELS[theme].about)
+                      )
+                    )
+                )
+              )
+            ),
+            h.section.class('card').children(
+              h.h2('Page d’accueil'),
+              h.fieldset.class('choices').children(
+                h.legend('Disposition'),
+                Arr.map(HOMES, (home) =>
+                  h.label
+                    .key(home)
+                    .class('choice')
+                    .children(
+                      h.input
+                        .attrs({ type: 'radio', name: 'home', value: home })
+                        .checked((settings.home ?? DEFAULT_HOME) === home)
+                        .on('change', SettingsPageMessage.SelectedHome({ home })),
+                      h.span(
+                        h.strong(HOME_LABELS[home].name),
+                        h.small.class('muted').children(HOME_LABELS[home].about)
                       )
                     )
                 )

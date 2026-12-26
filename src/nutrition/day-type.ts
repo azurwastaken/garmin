@@ -243,16 +243,18 @@ export const plannedType = (
   return { type: 'easy', from: 'planned', reason: 'séance prévue sans intensité' }
 }
 
-// The planned sessions still to come: those no done session of their sport family (every run one
-// family) has replaced; a session of unknown sport is replaced by any done session
+// A sport's family: every run one family, any other sport its own
+export const sportFamily = (sport: string) => (isRun(sport) ? 'running' : sport)
+
+// The planned sessions still to come: those no done session of their sport family has replaced; a
+// session of unknown sport is replaced by any done session
 export const stillPlanned = <P extends PlannedSession>(
   done: ReadonlyArray<DoneSession>,
   planned: ReadonlyArray<P>
 ): Array<P> => {
-  const family = (sport: string) => (isRun(sport) ? 'running' : sport)
-  const doneFamilies = new Set(Arr.map(done, (session) => family(session.sport)))
+  const doneFamilies = new Set(Arr.map(done, (session) => sportFamily(session.sport)))
   return Arr.filter(planned, (session) =>
-    session.sport === null ? done.length === 0 : !doneFamilies.has(family(session.sport))
+    session.sport === null ? done.length === 0 : !doneFamilies.has(sportFamily(session.sport))
   )
 }
 

@@ -13,7 +13,7 @@ import {
   String as Str,
 } from 'effect'
 
-import { DEFAULT_THEME, FEATURES, parseFeatures, SettingsJson, THEMES } from './features.ts'
+import { DEFAULT_THEME, FEATURES, HOMES, parseFeatures, SettingsJson, THEMES } from './features.ts'
 import type { Feature } from './features.ts'
 import { writeAtomic } from './files.ts'
 
@@ -34,11 +34,14 @@ const decodeFile = (value: unknown): Partial<SettingsJson> => {
   const theme =
     'theme' in value &&
     Option.getOrUndefined(Arr.findFirst(THEMES, (known) => known === value.theme))
+  const home =
+    'home' in value && Option.getOrUndefined(Arr.findFirst(HOMES, (known) => known === value.home))
   const listed = 'features' in value && Arr.isArray(value.features) ? value.features : undefined
   const features =
     listed === undefined ? undefined : Arr.filter(FEATURES, (known) => listed.includes(known))
   return {
     ...(theme === false || theme === undefined ? {} : { theme }),
+    ...(home === false || home === undefined ? {} : { home }),
     ...(features === undefined ? {} : { features }),
   }
 }
@@ -83,8 +86,10 @@ export class Settings extends Context.Service<
         enabled: (feature) => Effect.sync(() => current.features.includes(feature)),
         set: (next) =>
           Effect.gen(function* () {
+            const home = next.home ?? current.home
             const settings: SettingsJson = {
               theme: next.theme,
+              ...(home === undefined ? {} : { home }),
               features: Arr.filter(FEATURES, (feature) => next.features.includes(feature)),
             }
             yield* writeAtomic(fs, path, `${yield* encodeFile(settings)}\n`, {

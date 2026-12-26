@@ -1,0 +1,29 @@
+/* How the app is drawn, whatever the theme: the tokens are the theme's (public/themes/<theme>.css),
+   the rules are here, a file a family of parts. Space only from the scale 4 8 12 16 24 32 48 64 96;
+   phones first, then the room there is: a rail from 600px, a sidebar and two panes from 1024px. */
+@import './base.css';
+@import './shell.css';
+@import './parts.css';
+@import './charts.css';
+@import './lines.css';
+@import './home.css';
+@import './home-thread.css';
+@import './home-board.css';
+@import './say.css';
+@import './week.css';
+@import './sport.css';
+@import './runs.css';
+@import './race.css';
+@import './strength.css';
+@import './body.css';
+@import './sleep.css';
+@import './food.css';
+@import './nutrition.css';
+@import './caffeine.css';
+@import './blood.css';
+@import './memory.css';
+@import './goals.css';
+@import './projections.css';
+@import './settings.css';
+@import './bare.css';
+@import './touch.css';

@@ -1,0 +1,77 @@
+import { Array as Arr, String as Str } from 'effect'
+import type { Html } from 'effect/ui/html'
+
+import type { DayView, Span } from '../../day/day.ts'
+import { dayLabel, longDay } from '../../format.ts'
+import { StatusLine, statusKey } from '../home/status-line.ts'
+import { AppRoute } from '../routes.ts'
+
+// What every arrangement of the home page says first, the day and the coach's words, and last, the
+// journal.
+
+const Words = <M>(h: Html.H<M>, spans: ReadonlyArray<Span>) =>
+  Arr.map(spans, (span) =>
+    typeof span === 'string' ? span : h.a.attr('href', span.href).children(span.text)
+  )
+
+const capitalized = (text: string) =>
+  `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
+
+// The brief as one paragraph, its figures the way to their pages
+export const CoachWords = <M>(h: Html.H<M>, view: DayView) =>
+  h.p
+    .class('coach-words')
+    .children(
+      Arr.map(view.brief.lines, (line, index) =>
+        h.span.key(String(index)).children(index > 0 && ' ', Words(h, line))
+      )
+    )
+
+// Ill, injured, away: said, and ended from here
+export const Status = <M>(h: Html.H<M>, view: DayView) =>
+  view.status !== null &&
+  StatusLine(h, {
+    key: statusKey(view.status),
+    props: { status: view.status, today: view.today },
+  })
+
+export const Hello = <M>(h: Html.H<M>, view: DayView) => [
+  h.header
+    .class('hello')
+    .children(
+      h.p.class('kicker').children(capitalized(longDay(view.today))),
+      h.h1(view.brief.hello)
+    ),
+  h.div.class('coach').children(CoachWords(h, view), Status(h, view)),
+]
+
+// What was noted in the last two weeks, folded
+export const Journal = <M>(h: Html.H<M>, notes: DayView['notes'], body: boolean) =>
+  notes.length > 0 &&
+  h.details
+    .class('card journal')
+    .children(
+      h.summary('Ton journal des 14 derniers jours'),
+      h.ul
+        .class('lines')
+        .children(
+          Arr.map(notes, (note) =>
+            h.li
+              .key(note.time)
+              .children(
+                h.span.class('when').children(dayLabel(note.day)),
+                h.span
+                  .class('line-main')
+                  .children(
+                    note.text,
+                    note.where !== null &&
+                      h.small(
+                        body
+                          ? h.a.attr('href', AppRoute.Body.href()).children(note.where)
+                          : note.where
+                      )
+                  )
+              )
+          )
+        )
+    )

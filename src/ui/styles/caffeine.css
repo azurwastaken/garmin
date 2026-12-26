@@ -1,0 +1,89 @@
+/* --- Café (the caffeine card and its page) --- */
+.cafe p {
+  margin: 6px 0;
+}
+/* The home page's café: one line, « + café » at its end, the usual drinks under it once open */
+.cafe-line-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+.cafe-line-row p {
+  margin: 0;
+}
+button.cafe-add[aria-expanded='true'],
+button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.cafe-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+.cafe-quick button.secondary {
+  display: grid;
+  gap: 2px;
+  min-height: 52px;
+  font-size: 14px;
+  text-align: left;
+}
+.cafe-quick small {
+  font-weight: 400;
+  color: var(--muted);
+}
+/* What opens a form: a link's words, a 44px target */
+.cafe-other summary,
+.meal-other summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  text-decoration: underline;
+}
+.cafe-other form.stack {
+  max-width: none;
+}
+/* A day's entries: a table's rows */
+.cafe-list,
+.meal-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+.cafe-list li,
+.meal-list li {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--grid);
+}
+.cafe-list li:last-child,
+.meal-list li:last-child {
+  border-bottom: 0;
+}
+.cafe-list li {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+.meal-list li {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.cafe-list button.secondary,
+.meal-last button.secondary,
+.meal-list button.secondary {
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.cafe-page figure {
+  margin: 0;
+}
+/* --- end Café --- */

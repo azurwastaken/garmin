@@ -1,0 +1,548 @@
+/* The parts every page is made of. A page reads the same everywhere: its head (what it means, in one
+   sentence), the figure that matters, the drawing, then the rest, folded or beside it. */
+
+/* --- The page's frame --- */
+.page-head,
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 24px;
+}
+.page-head > :first-child,
+.heading > :first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+/* A line over the title: the date, the place it belongs to, the way back */
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 540;
+}
+.kicker a {
+  color: var(--place-ink);
+  text-decoration: none;
+}
+/* What the page says, in the coach's voice */
+.lead {
+  max-width: 34em;
+  margin-top: 12px;
+  color: var(--ink-2);
+  font: var(--voice-weight) 21px/1.4 var(--voice);
+  letter-spacing: -0.005em;
+  text-wrap: pretty;
+}
+.lead :is(b, strong) {
+  color: var(--ink);
+  font-weight: 560;
+}
+.sub {
+  color: var(--ink-2);
+  font-size: 15px;
+}
+h1 + .sub {
+  margin-top: 8px;
+}
+:is(h2, h3) + .sub {
+  margin-top: 4px;
+}
+.muted {
+  color: var(--muted);
+}
+.note {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.note > a:has(+ br),
+.note > br + a {
+  display: inline-block;
+  padding: 4px 0;
+}
+/* A name that is data keeps its own case */
+.as-is {
+  text-transform: none;
+}
+
+section {
+  margin-top: 40px;
+}
+section > h2 + *,
+section > .sub + * {
+  margin-top: 16px;
+}
+section > h2 + .sub {
+  margin-top: 4px;
+}
+main > * + :is(.grid, .card),
+section > * + :is(.grid, .card) {
+  margin-top: 16px;
+}
+section > .grid + .grid,
+section > .card + .card {
+  margin-top: 12px;
+}
+/* The page, and what supports it beside it from 1024px, under it before */
+.with-pane {
+  display: grid;
+  gap: 40px;
+}
+.pane {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.with-pane > * > section:first-child,
+.pane > section {
+  margin-top: 0;
+}
+@media (min-width: 1024px) {
+  .with-pane {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 48px;
+    align-items: start;
+  }
+}
+.grid {
+  display: grid;
+  gap: 12px;
+}
+.grid > section {
+  margin-top: 0;
+}
+.cols-4 {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.cols-3 {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.cols-2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+
+/* --- A card: a surface, never one inside another --- */
+.card,
+.hud-panel {
+  padding: 20px;
+  border-radius: var(--round-4);
+  background: var(--surface);
+}
+@media (min-width: 600px) {
+  .card,
+  .hud-panel {
+    padding: 24px;
+  }
+}
+/* Its title: a small label in the place's ink, the figure under it is what speaks */
+.card > :is(h2, h3):first-child,
+.card-title {
+  color: var(--place-ink);
+  font: 620 14px/1.3 var(--sans);
+  letter-spacing: 0;
+}
+.card > :is(h2, h3):first-child + * {
+  margin-top: 12px;
+}
+.card > * + p {
+  margin-top: 8px;
+}
+a.card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.card.tinted {
+  background: var(--place-tint);
+}
+
+/* --- Figures --- */
+.hero {
+  font: 700 56px/0.95 var(--figure);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.tile,
+.stat {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+:is(.tile, .facts, .hud-fact) .label {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 540;
+}
+.tile .value {
+  font: 700 34px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+:is(.hero, .value) small {
+  margin-left: 4px;
+  color: var(--muted);
+  font: 540 14px/1 var(--sans);
+  letter-spacing: 0;
+}
+.hero small {
+  font-size: 18px;
+}
+.tile .delta {
+  color: var(--muted);
+  font-size: 13px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+  gap: 20px 16px;
+  margin-top: 16px;
+}
+:is(.facts, .hud-fact) .value {
+  margin-top: 4px;
+  font: 700 24px/1.05 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+/* A share of a whole, as a thick track */
+.bar {
+  position: relative;
+  height: 10px;
+  border-radius: var(--pill);
+  background: var(--wash);
+  overflow: hidden;
+}
+.bar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--share, 0%);
+  border-radius: inherit;
+  background: var(--place);
+}
+/* The same, round, its figure inside */
+.ring {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 112px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--surface) calc(100% - 12px), transparent calc(100% - 11px)),
+    conic-gradient(var(--place) var(--share, 0%), var(--wash) 0);
+  font: 700 26px/1 var(--figure);
+}
+
+/* --- Words that carry a state --- */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 620;
+}
+.status::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status.good {
+  color: var(--good);
+}
+.status.bad {
+  color: var(--critical);
+}
+.status.wait {
+  color: var(--warning-ink);
+}
+.error,
+[role='alert'] {
+  color: var(--critical);
+  font-size: 14px;
+}
+/* A word beside a line: « maintenant », « en retard », « estimé » */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: var(--pill);
+  background: var(--place-tint);
+  color: var(--place-ink);
+  font-size: 13px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+/* What the coach suggests, set apart from the figures */
+.tip {
+  display: flex;
+  gap: 12px;
+  padding: 16px 20px;
+  border-radius: var(--round-3);
+  background: var(--place-tint);
+  color: var(--place-ink);
+  font-weight: 540;
+}
+
+/* --- Controls: round, they float over what they act on --- */
+button.primary,
+a.cta,
+button.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 620 16px/1.2 var(--sans);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+button.secondary,
+a.cta.quiet {
+  background: var(--wash);
+  color: var(--ink);
+}
+.card.tinted button.secondary {
+  background: var(--surface);
+}
+:is(button.primary, a.cta:not(.quiet)):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 86%, var(--page));
+}
+:is(button.secondary, a.cta.quiet):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--wash) 90%, var(--ink));
+}
+button.small {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+/* A drawing for a name: an icon alone, a finger wide */
+.icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.icon-button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(button.primary, button.secondary, a.cta, .say-button) {
+    transition:
+      background 140ms,
+      scale 140ms;
+  }
+  :is(button.primary, button.secondary, a.cta, .say-button):active {
+    scale: 0.97;
+  }
+}
+/* The period, the sports, a day's meal: one choice of a few, over what it changes */
+.periods {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: var(--pill);
+  background: var(--wash);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.periods a {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: var(--pill);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 580;
+  text-decoration: none;
+}
+.periods a:hover {
+  color: var(--ink);
+}
+.periods a.on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.row.starts {
+  gap: 8px;
+}
+form.stack {
+  display: grid;
+  gap: 16px;
+  max-width: 420px;
+}
+
+/* --- What is folded until asked for --- */
+details > summary:not(.maplibregl-ctrl-attrib-button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 540;
+  list-style: none;
+}
+details > summary:not(.maplibregl-ctrl-attrib-button)::-webkit-details-marker {
+  display: none;
+}
+details > summary:not(.maplibregl-ctrl-attrib-button)::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 4px auto;
+  border: solid var(--muted);
+  border-width: 0 1.75px 1.75px 0;
+  rotate: 45deg;
+}
+details[open] > summary:not(.maplibregl-ctrl-attrib-button)::after {
+  margin-bottom: -4px;
+  rotate: 225deg;
+}
+details.card {
+  margin-top: 12px;
+}
+.install > summary {
+  color: var(--ink);
+  font-weight: 620;
+}
+.install[open] > summary {
+  margin-bottom: 12px;
+}
+ol.steps {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+ol.steps li {
+  margin-bottom: 8px;
+}
+abbr.code-hint {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--field);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+  cursor: help;
+}
+
+/* --- Nothing yet, and what waits --- */
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding: 32px 24px;
+  border-radius: var(--round-4);
+  background: var(--place-tint);
+}
+.empty > p {
+  max-width: 30em;
+}
+/* The shape of what comes, while it comes */
+.skeleton {
+  min-height: 160px;
+  border-radius: var(--round-4);
+  background: var(--wash);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: waiting 1.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes waiting {
+  to {
+    opacity: 0.55;
+  }
+}
+/* What was just done, and its undo: over the bar, gone by itself */
+.toast {
+  position: fixed;
+  inset: auto 12px calc(88px + env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 420px;
+  min-height: 56px;
+  margin: 0 auto;
+  padding: 0 8px 0 24px;
+  border-radius: var(--pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: var(--lift);
+  font-weight: 540;
+}
+.toast button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--pill);
+  background: none;
+  color: inherit;
+  font: 620 15px/1 var(--sans);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+@media (min-width: 600px) {
+  .toast {
+    bottom: 24px;
+  }
+}
+
+/* A table wider than its frame scrolls in it, never the page */
+.table-wrap,
+details.table-view {
+  overflow-x: auto;
+}
+.table-wrap :is(th, td):first-child {
+  white-space: nowrap;
+}

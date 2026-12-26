@@ -131,6 +131,10 @@ const STRENGTH = 'strength_training'
 
 type Sourced = PlannedSession & Pick<MorningSession, 'id' | 'from'>
 
+// A planned session's kind: strength by its sport, else as the nutrition plan types its day
+export const plannedKind = (row: PlannedSession, z4FloorBpm: number | null): SessionKind =>
+  row.sport === STRENGTH ? 'strength' : plannedType([row], z4FloorBpm).type
+
 const sessionOf = (row: Sourced, z4FloorBpm: number | null, done: boolean): MorningSession => {
   const typed = row.sport === STRENGTH ? null : plannedType([row], z4FloorBpm)
   return {

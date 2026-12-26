@@ -7,6 +7,7 @@ import type { BloodTest } from '../blood/analysis.ts'
 import type { ReportAnswer } from '../blood/reading.ts'
 import { CaffeineIntakeJson, ClockSchema, InstantSchema, Mg } from '../caffeine/intake.ts'
 import type { CaffeineIntake } from '../caffeine/intake.ts'
+import type { DayView } from '../day/day.ts'
 import { SettingsJson } from '../features.ts'
 import { HelpingJson, MAX_FOODS } from '../food/food.ts'
 import type { Helping } from '../food/food.ts'
@@ -19,7 +20,7 @@ import type { Meal } from '../meals/meal.ts'
 import { DueJson } from '../memory/due.ts'
 import { BOX_LENGTH, MAX_TEXT } from '../memory/thing.ts'
 import type { Thing } from '../memory/thing.ts'
-import { StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
+import { Monday, StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
@@ -55,6 +56,7 @@ import type {
   StrengthMovesView,
   StrengthRunView,
   StrengthView,
+  WeekView,
 } from './views.ts'
 
 // The web pages' calls (behind the web session): what their queries read and their buttons do,
@@ -96,6 +98,19 @@ export class WebRpcs extends RpcGroup.make(
 
   // The home page: the dashboard, the Garmin session and its syncs, today's caffeine
   Rpc.make('Dashboard', { success: Json<DashboardView>(), error: Refused }),
+  // The new home page: the whole day, its words, its moments, its week
+  Rpc.make('Day', { success: Json<DayView>(), error: Refused }),
+  // « Je ne me sens pas bien » and the like: a status period, as the MCP's set_status writes it
+  Rpc.make('SetStatus', {
+    payload: {
+      from: StatusDay,
+      to: opt(StatusDay),
+      kind: StatusKindSchema,
+      note: StatusJson.fields.note,
+    },
+    success: Json<StatusPeriod>(),
+    error: Refused,
+  }),
   // « C'est fini »: the status period on « Ce matin » ends today
   Rpc.make('EndStatus', {
     payload: { from: StatusDay, kind: StatusKindSchema },
@@ -128,6 +143,24 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('SyncNow', { error: Refused }),
   // The whole history, from the oldest activity: in the background, resumed until it completes
   Rpc.make('Backfill', { error: Refused }),
+
+  // The week's page: the week of a Monday (this one by default) as the coach reads it
+  Rpc.make('Week', {
+    payload: { week: opt(Monday) },
+    success: Json<WeekView>(),
+    error: Refused,
+  }),
+  // A session still to come moved to another day of its week or the next, on Garmin's calendar:
+  // the entry named as the week's page shows it
+  Rpc.make('MoveWorkout', {
+    payload: {
+      schedule_id: Schema.Int.check(Schema.isGreaterThan(0)),
+      name: Text(200),
+      from: StatusDay,
+      to: StatusDay,
+    },
+    error: Refused,
+  }),
 
   Rpc.make('Runs', {
     payload: { span: Schema.Literals(RUNS_SPANS) },
@@ -416,20 +449,10 @@ export class WebRpcs extends RpcGroup.make(
   }),
 
   // « Dis-le », the field for anything: whether Claude reads and which parts are on, then what was
-  // said or photographed sorted in drafts (nothing saved), and the writes its drafts need beside
-  // the others': a status period (set_status's payload), and the undo of a note or a period
+  // said or photographed sorted in drafts (nothing saved), and the undo its drafts need beside the
+  // others': a note's and a status period's (SetStatus writes the period)
   Rpc.make('SayBox', { success: Json<SayBoxView>(), error: Refused }),
   Rpc.make('Say', { payload: FoodAsked, success: Json<Said>(), error: Refused }),
-  Rpc.make('SetStatus', {
-    payload: {
-      from: StatusDay,
-      to: opt(StatusDay),
-      kind: StatusKindSchema,
-      note: StatusJson.fields.note,
-    },
-    success: Json<StatusPeriod>(),
-    error: Refused,
-  }),
   Rpc.make('DeleteStatus', {
     payload: { from: StatusDay, kind: StatusKindSchema },
     success: Json<StatusPeriod>(),

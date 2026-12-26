@@ -26,11 +26,12 @@ export class Assets extends Context.Service<
     readonly scripts: string
   }
 >()('health/server/Assets') {
-  // `vite dev` serves the sources, hot reload included
+  // `vite dev` serves the sources, hot reload included; the sheet is named for the first paint, which
+  // the script would have wait
   static readonly layerDev = Layer.succeed(
     Assets,
     Assets.of({
-      head: '',
+      head: '<link rel="stylesheet" href="/src/ui/styles/index.css">',
       scripts: `<script type="module" src="/@vite/client"></script><script type="module" src="/${ENTRY}"></script>`,
     })
   )

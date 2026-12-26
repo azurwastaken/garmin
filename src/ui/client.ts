@@ -1,3 +1,5 @@
+import './styles/index.css'
+
 import { Effect, Layer, Schema } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 import { Router } from 'effect/ui'

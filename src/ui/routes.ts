@@ -9,7 +9,7 @@ import {
   SLEEP_PERIODS,
 } from '../api/periods.ts'
 import type { Feature } from '../features.ts'
-import { StatusDay } from '../morning/status.ts'
+import { Monday, StatusDay } from '../morning/status.ts'
 import { EXERCISE_IDS } from '../strength/lighter.ts'
 
 // The app's pages: one route a page, its params and search decoded here. A search value that
@@ -24,6 +24,8 @@ const LibraryChoice = Schema.String.check(Schema.isPattern(/^[a-z-]{1,40}$/u))
 export const AppRoute = Route.union({
   Home: Route.make('/'),
   Memory: Route.make('/memoire'),
+  // The coach's week, of a Monday (this one when left out)
+  Week: Route.make('/semaine', { search: { week: Schema.optional(Monday) } }),
   Activities: Route.make('/activities', {
     search: { sport: Schema.optional(Schema.String.check(Schema.isPattern(/^[a-z_]{1,40}$/u))) },
   }),

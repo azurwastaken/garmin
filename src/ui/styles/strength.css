@@ -1,0 +1,537 @@
+/* --- The Renfo page: the body map's stage, shorter; what to regress, in the warning's ink --- */
+.renfo-stage {
+  /* Not sticky as on /body: nothing to click beside it */
+  position: relative;
+  top: 0;
+  height: min(64vh, 600px);
+  min-height: 380px;
+}
+.renfo-warn {
+  color: var(--warning-ink);
+}
+p.renfo-warn {
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+.renfo-slots,
+.renfo-flags {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+.renfo-slots li,
+.renfo-flags li {
+  padding: 9px 0;
+  border-top: 1px solid var(--grid);
+}
+.renfo-legend {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+/* A key and its label, never apart */
+.renfo-legend > span {
+  display: inline-block;
+}
+.renfo-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin: 0 4px 0 8px;
+  vertical-align: -1px;
+}
+.renfo-swatch.primary {
+  background: var(--series-2);
+}
+.renfo-swatch.secondary {
+  background: var(--series-3);
+}
+.renfo-swatch.pain-low {
+  background: var(--good);
+}
+.renfo-swatch.pain-mid {
+  background: var(--warning-ink);
+}
+.renfo-swatch.pain-high {
+  background: var(--critical);
+}
+.renfo-session {
+  margin-top: 14px;
+}
+.renfo-progress {
+  margin-top: 14px;
+}
+.renfo-empty .hero {
+  margin: 0;
+  color: var(--muted);
+}
+.renfo-home .cta {
+  margin-top: 12px;
+}
+.renfo-home-list,
+.renfo-log {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.renfo-home-list li {
+  padding: 6px 0;
+  border-top: 1px solid var(--grid);
+}
+.renfo-log > li {
+  padding: 10px 0;
+  border-top: 1px solid var(--grid);
+}
+.renfo-log ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+/* --- end Renfo --- */
+
+/* --- The session player: one column, the clock as the page's headline number --- */
+.seance-page .player {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.player h1 {
+  margin-bottom: 8px;
+}
+.player-block {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 20px 0 6px;
+}
+.player-name {
+  font-size: clamp(26px, 6vw, 34px);
+  line-height: 1.15;
+}
+.player-target {
+  font-size: 18px;
+  color: var(--ink-2);
+  margin: 0 0 12px;
+}
+.player-clock {
+  font-size: clamp(64px, 20vw, 112px);
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0 16px;
+}
+.player-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.player-progress {
+  flex: 1 0 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--grid);
+}
+.player-progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.player-tools {
+  display: flex;
+  gap: 16px;
+  margin-left: auto;
+  font-size: 13px;
+}
+.player-plan {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px;
+  font-size: 14px;
+}
+.player-plan li {
+  padding: 10px 0;
+  border-top: 1px solid var(--grid);
+}
+.player-start {
+  margin: 12px 0 24px;
+  min-width: 200px;
+}
+.player-inputs {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--grid);
+}
+.player-actions {
+  margin: 16px 0 8px;
+}
+.player-actions button.primary {
+  min-width: 160px;
+}
+.player-next {
+  margin-top: 26px;
+}
+.player-more {
+  margin-top: 16px;
+  font-size: 13px;
+}
+.player-totals {
+  /* Three short figures in the player's narrow column: one row */
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  margin: 16px 0 24px;
+}
+/* The saved session's word, on a line of its own above the way back */
+.player > p.status {
+  display: flex;
+  margin: 0 0 14px;
+}
+.player label {
+  margin: 0 0 14px;
+}
+.stepper {
+  display: grid;
+  gap: 6px;
+}
+.stepper-label {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.stepper-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stepper-row input {
+  width: 96px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 6px 8px;
+}
+.stepper-row button.secondary {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  font-size: 22px;
+}
+.stepper-unit {
+  color: var(--muted);
+  font-size: 13px;
+  min-width: 28px;
+}
+/* How the set felt: one control, the choice filled as a map's ground is */
+.effort {
+  display: flex;
+  gap: 0;
+}
+.effort button.secondary {
+  flex: 1;
+  border-radius: 0;
+}
+.effort button.secondary:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.effort button.secondary:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.effort button.secondary + button.secondary {
+  margin-left: -1px;
+}
+.effort button[aria-pressed='true'],
+.effort button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+.machine summary {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.machine label {
+  margin-top: 10px;
+}
+/* An exercise's animation: Garmin's white stage (white in the dark too: the film is), framed by
+   a hairline, its angles as stills */
+.demo {
+  margin: 16px 0 0;
+}
+.demo video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #fff;
+  border: 1px solid var(--grid);
+  border-radius: 8px;
+}
+.demo.compact video {
+  max-width: 320px;
+  margin: 4px 0 8px;
+}
+.demo-angles {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.demo-angles button {
+  flex: 0 1 72px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--grid);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  line-height: 0;
+}
+.demo-angles button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.demo-angles img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.demo figcaption {
+  margin-top: 6px;
+}
+.demo-search {
+  margin: 16px 0 0;
+}
+.player-plan li.with-still {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  column-gap: 12px;
+  align-items: start;
+}
+.player-plan .still {
+  width: 96px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #fff;
+  border: 1px solid var(--grid);
+  border-radius: 6px;
+}
+.place strong {
+  font-weight: 600;
+}
+/* The exercise library: what is asked, the muscles as an index, the exercises as ruled rows of one
+   card, with the app's animation beside the text when it has the movement */
+.library-asked {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+  margin: 0 0 20px;
+}
+.library-name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.library-asked :is(input, select, button) {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+}
+.library-index,
+.library-moves {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0 16px;
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--ring);
+}
+/* The line under a column's last muscle stays clear of the card's edge */
+.library-index {
+  columns: 3 220px;
+  column-gap: 28px;
+  padding-block: 4px 16px;
+}
+.library-index li {
+  break-inside: avoid;
+  border-bottom: 1px solid var(--grid);
+}
+.library-index a {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 11px 0;
+  font-size: 15px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.library-index a:hover {
+  background: var(--wash);
+}
+.library-index a .muted {
+  font-size: 13px;
+}
+.library-moves > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 4px 28px;
+  padding: 16px 0;
+}
+.library-moves > li + li {
+  border-top: 1px solid var(--grid);
+}
+.library-moves .note {
+  max-width: 68ch;
+  margin: 4px 0 0;
+}
+.library-moves .demo {
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .library-asked {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .library-name {
+    grid-column: 1 / -1;
+  }
+  .library-moves > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .library-moves .demo {
+    margin-top: 8px;
+  }
+}
+/* An animation until tapped (the exercises' page): its still and a play mark */
+.demo-start {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+.demo-start img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #fff;
+  border: 1px solid var(--grid);
+  border-radius: 8px;
+}
+.demo-play {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+/* A studio move: the 3D mannequin on the same white stage (white in the dark too), turned by a
+   drag, its pause and half speed in a corner, its five angles under it */
+.studio-stage {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--grid);
+  border-radius: 8px;
+}
+.demo.compact .studio-stage {
+  max-width: 320px;
+  margin: 4px 0 8px;
+}
+.studio-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.studio-canvas:active {
+  cursor: grabbing;
+}
+.studio-canvas.still-mode {
+  cursor: inherit;
+  pointer-events: none;
+}
+.studio-controls {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 4px;
+}
+/* On the white stage: the same ink in the dark */
+.studio-btn {
+  min-width: 34px;
+  padding: 4px 8px;
+  border: 1px solid #e1e0d9;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.92);
+  color: #0b0b0b;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.studio-btn:hover {
+  border-color: #6c6a64;
+}
+.studio-mark {
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 2px auto;
+  fill: currentColor;
+}
+.studio-btn[aria-pressed='true'] {
+  background: #2671cd;
+  border-color: #2671cd;
+  color: #fff;
+}
+.studio-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.studio-views button {
+  padding: 4px 10px;
+  border: 1px solid var(--grid);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.studio-views button:hover {
+  background: var(--wash);
+}
+.studio-views button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.demo-start .studio-stage {
+  pointer-events: none;
+}
+.player-plan div.still {
+  line-height: 0;
+  border: 0;
+  background: none;
+}
+/* --- end player --- */

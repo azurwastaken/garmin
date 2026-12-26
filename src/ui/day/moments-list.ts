@@ -1,0 +1,65 @@
+import { Array as Arr } from 'effect'
+import type { Html } from 'effect/ui/html'
+
+import type { DayView, Moment } from '../../day/day.ts'
+import { minuteOf } from '../../days.ts'
+import { plural } from '../../format.ts'
+import { Icon } from '../kit/icons.ts'
+
+import { stopsOf } from './dial.ts'
+import { momentIcon, momentWhen } from './moment-look.ts'
+import { MomentTick } from './tick.ts'
+
+// The day's moments as rows, the same in every arrangement of the home page: what it is, when, the
+// box of what can be ticked; the row opens its page.
+
+export const MomentMark = <M>(h: Html.H<M>, moment: Moment, size = 18) =>
+  h.span
+    .class('moment-mark')
+    .attr('data-place', moment.place)
+    .children(Icon(h, momentIcon(moment), size))
+
+const Row = <M>(h: Html.H<M>, moment: Moment, today: string) =>
+  h.li
+    .key(moment.id)
+    .class('moment')
+    .attrs({ 'data-place': moment.place, 'data-state': moment.state })
+    .children(
+      MomentMark(h, moment),
+      h.div
+        .class('moment-main')
+        .children(
+          moment.href === null
+            ? h.span.class('moment-title').children(moment.title)
+            : h.a.class('moment-title').attr('href', moment.href).children(moment.title),
+          moment.detail !== null && h.small(moment.detail)
+        ),
+      (moment.clock !== null || moment.state !== 'ahead') &&
+        h.span.class('moment-when').children(momentWhen(moment)),
+      MomentTick(h, moment, { today, look: 'box' })
+    )
+
+export const MomentRows = <M>(h: Html.H<M>, moments: ReadonlyArray<Moment>, today: string) =>
+  h.ol.class('day-moments').children(Arr.map(moments, (moment) => Row(h, moment, today)))
+
+// The day in order: what is now and has no hour is in it, at now; the others without one are free
+export const dayOf = (view: DayView) => ({
+  timed: Arr.map(stopsOf(view.moments, view.anytime, minuteOf(view.clock)), ({ moment }) => moment),
+  free: Arr.filter(view.anytime, (moment) => moment.state !== 'now'),
+})
+
+// What is done, on one line until it is asked for
+export const DoneFold = <M>(h: Html.H<M>, done: ReadonlyArray<Moment>, today: string) =>
+  h.details
+    .class('day-done')
+    .children(
+      h.summary(
+        h.span
+          .class('day-marks')
+          .children(
+            Arr.map(Arr.take(done, 5), (moment) => MomentMark(h, moment, 16).key(moment.id))
+          ),
+        h.span(`${plural(done.length, 'moment')} depuis ce matin`)
+      ),
+      MomentRows(h, done, today)
+    )

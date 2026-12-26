@@ -3,22 +3,27 @@ import { describe, expect, test } from 'vitest'
 
 import { FEATURES } from '../features.ts'
 
-import { placeOf, SETTINGS, tabsOf } from './nav.ts'
+import { placeOf, placesOf, SETTINGS } from './nav.ts'
 import { AppRoute } from './routes.ts'
 
-// Five tabs, a tab's pages, the settings apart; the optional parts' pages only while they are on
+// Five places, a place's pages, the settings apart; the optional parts' pages only while they are on
 
-const labels = (features: Parameters<typeof tabsOf>[0]) =>
-  Arr.map(tabsOf(features), (tab) => [tab.label, Arr.map(tab.pages, (page) => page.label)])
+type Features = Parameters<typeof placesOf>[0]
+
+const labels = (features: Features) =>
+  Arr.map(placesOf(features), (place) => [place.label, Arr.map(place.pages, (page) => page.label)])
+
+const placeIn = (features: Features, label: string) =>
+  Option.getOrUndefined(Arr.findFirst(placesOf(features), (place) => place.label === label))
 
 describe('the navigation', () => {
-  test('puts every page in five tabs, the settings apart', () => {
+  test('puts every page in five places, the settings apart', () => {
     expect(labels(FEATURES)).toStrictEqual([
-      ['Aujourd’hui', ['Jour', 'Mémoire']],
-      ['Entraînement', ['Séances', 'Sorties', 'Renfo']],
-      ['Récup', ['Sommeil', 'Corps', 'Bilans']],
-      ['Nutrition', ['Repas', 'Poids', 'Café']],
-      ['Vision', ['Objectifs', 'Courses', 'Projections', 'Analyses']],
+      ['Jour', ['Aujourd’hui', 'Mémoire']],
+      ['Sport', ['Semaine', 'Séances', 'Tendances', 'Renfo']],
+      ['Repas', ['Repas', 'Poids', 'Café']],
+      ['Santé', ['Sommeil', 'Corps', 'Bilans', 'Analyses']],
+      ['Cap', ['Objectifs', 'Courses', 'Projections']],
     ])
     expect(Arr.map(SETTINGS, (page) => page.href)).toStrictEqual([
       '/settings',
@@ -28,64 +33,41 @@ describe('the navigation', () => {
     ])
   })
 
-  test('keeps the core’s tabs alone while every part is off, the home page as its stats', () => {
+  test('keeps the core’s places alone while every part is off', () => {
     expect(labels([])).toStrictEqual([
-      ['Stats', ['Stats']],
-      ['Entraînement', ['Séances', 'Sorties']],
-      ['Récup', ['Sommeil']],
-      ['Vision', ['Projections']],
+      ['Jour', ['Aujourd’hui']],
+      ['Sport', ['Semaine', 'Séances', 'Tendances']],
+      ['Santé', ['Sommeil']],
+      ['Cap', ['Projections']],
     ])
   })
 
-  // Each new part alone puts its page in its tab, first where it leads the tab
+  // Each part alone puts its page in its place, first where it leads the place
   test.for([
+    { features: ['memory'], place: ['Jour', ['Aujourd’hui', 'Mémoire']], href: '/' },
+    { features: ['blood'], place: ['Santé', ['Sommeil', 'Bilans']], href: '/sleep' },
+    { features: ['goals'], place: ['Cap', ['Objectifs', 'Projections']], href: '/objectifs' },
+    { features: ['races'], place: ['Cap', ['Courses', 'Projections']], href: '/races' },
+    { features: ['nutrition'], place: ['Repas', ['Repas', 'Poids']], href: '/repas' },
+    { features: ['caffeine'], place: ['Repas', ['Café']], href: '/cafe' },
     {
-      features: ['memory'],
-      tab: ['Stats', ['Stats', 'Mémoire']],
-      href: '/',
+      features: ['strength'],
+      place: ['Sport', ['Semaine', 'Séances', 'Tendances', 'Renfo']],
+      href: '/semaine',
     },
-    {
-      features: ['today', 'memory'],
-      tab: ['Aujourd’hui', ['Jour', 'Mémoire']],
-      href: '/',
-    },
-    { features: ['today'], tab: ['Aujourd’hui', ['Jour']], href: '/' },
-    { features: ['blood'], tab: ['Récup', ['Sommeil', 'Bilans']], href: '/sleep' },
-    { features: ['goals'], tab: ['Vision', ['Objectifs', 'Projections']], href: '/objectifs' },
-    { features: ['nutrition'], tab: ['Nutrition', ['Repas', 'Poids']], href: '/repas' },
-  ] as const)('puts the pages of $features in their tab', ({ features, tab, href }) => {
-    const found = Arr.findFirst(tabsOf(features), (candidate) => candidate.label === tab[0])
-    const shown = Option.getOrUndefined(found)
-    expect([shown?.label, Arr.map(shown?.pages ?? [], (page) => page.label)]).toStrictEqual(tab)
-    expect(shown?.href).toBe(href)
+  ] as const)('puts the pages of $features in their place', ({ features, place, href }) => {
+    const found = placeIn(features, place[0])
+    expect([found?.label, Arr.map(found?.pages ?? [], (page) => page.label)]).toStrictEqual(place)
+    expect(found?.href).toBe(href)
   })
 
-  test('opens a tab on its first page that is on', () => {
-    const nutrition = Arr.findFirst(tabsOf(['caffeine']), (tab) => tab.key === 'nutrition')
-    expect(Option.getOrUndefined(nutrition)?.href).toBe('/cafe')
-    expect(Arr.map(tabsOf(['races']), (tab) => tab.href)).toStrictEqual([
-      '/',
-      '/activities',
-      '/sleep',
-      '/races',
-    ])
-    // Without the races, Vision opens on the projections; the analyses are the sleep part's
-    const vision = (features: Parameters<typeof tabsOf>[0]) =>
-      Option.getOrUndefined(Arr.findFirst(tabsOf(features), (tab) => tab.key === 'vision'))
-    expect(vision([])?.href).toBe('/projections')
-    expect(Arr.map(vision(['sleep'])?.pages ?? [], (page) => page.href)).toStrictEqual([
-      '/projections',
-      '/analyses',
-    ])
-  })
-
-  test('lists each page once, in the tab or the menu it sits in', () => {
-    const pages = [...Arr.flatMap(tabsOf(FEATURES), (tab) => tab.pages), ...SETTINGS]
+  test('lists each page once, in the place or the menu it sits in', () => {
+    const pages = [...Arr.flatMap(placesOf(FEATURES), (place) => place.pages), ...SETTINGS]
     const addresses = Arr.map(pages, (page) => page.href)
     expect(new Set(addresses).size).toBe(addresses.length)
-    for (const tab of tabsOf(FEATURES)) {
-      for (const page of tab.pages) {
-        expect(placeOf(page.route), page.href).toBe(tab.key)
+    for (const place of placesOf(FEATURES)) {
+      for (const page of place.pages) {
+        expect(placeOf(page.route), page.href).toBe(place.key)
       }
     }
     for (const page of SETTINGS) {
@@ -93,30 +75,31 @@ describe('the navigation', () => {
     }
   })
 
-  test('lights a tab on its pages and under them', () => {
-    const tabAt = (url: string) =>
+  test('lights a place on its pages and under them', () => {
+    const placeAt = (url: string) =>
       pipe(
         AppRoute.parse(url),
         Option.map((route) => placeOf(route._tag)),
         Option.getOrUndefined
       )
-    expect(tabAt('/')).toBe('today')
-    expect(tabAt('/memoire')).toBe('today')
-    expect(tabAt('/bilans?day=2026-05-03')).toBe('recovery')
-    expect(tabAt('/repas')).toBe('nutrition')
-    expect(tabAt('/objectifs')).toBe('vision')
-    expect(tabAt('/activities/25161183480')).toBe('training')
-    expect(tabAt('/runs')).toBe('training')
-    expect(tabAt('/renfo/seance')).toBe('training')
-    expect(tabAt('/renfo/exercices')).toBe('training')
-    expect(tabAt('/renfo/bibliotheque')).toBe('training')
-    expect(tabAt('/body')).toBe('recovery')
-    expect(tabAt('/cafe')).toBe('nutrition')
-    expect(tabAt('/races/marathon-de-paris-2027')).toBe('vision')
-    expect(tabAt('/projections')).toBe('vision')
-    expect(tabAt('/analyses?days=365')).toBe('vision')
-    expect(tabAt('/garmin')).toBe('settings')
-    expect(tabAt('/nope')).toBeNull()
-    expect(tabAt('/login')).toBeNull()
+    expect(placeAt('/')).toBe('day')
+    expect(placeAt('/memoire')).toBe('day')
+    expect(placeAt('/bilans?day=2026-05-03')).toBe('health')
+    expect(placeAt('/analyses?days=365')).toBe('health')
+    expect(placeAt('/body')).toBe('health')
+    expect(placeAt('/repas')).toBe('meals')
+    expect(placeAt('/cafe')).toBe('meals')
+    expect(placeAt('/objectifs')).toBe('ahead')
+    expect(placeAt('/races/marathon-de-paris-2027')).toBe('ahead')
+    expect(placeAt('/projections')).toBe('ahead')
+    expect(placeAt('/semaine?week=2026-12-14')).toBe('sport')
+    expect(placeAt('/activities/25161183480')).toBe('sport')
+    expect(placeAt('/runs')).toBe('sport')
+    expect(placeAt('/renfo/seance')).toBe('sport')
+    expect(placeAt('/renfo/exercices')).toBe('sport')
+    expect(placeAt('/renfo/bibliotheque')).toBe('sport')
+    expect(placeAt('/garmin')).toBe('settings')
+    expect(placeAt('/nope')).toBeNull()
+    expect(placeAt('/login')).toBeNull()
   })
 })

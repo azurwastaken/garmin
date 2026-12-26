@@ -63,6 +63,7 @@ const inNutrition = inPart('nutrition')
 const inBlood = inPart('blood')
 const inGoals = inPart('goals')
 const inMemory = inPart('memory')
+const inToday = inPart('today')
 
 // The site as the caller names it: the request's Host, which the server's own render passes on
 const siteOf = (options: { readonly headers: Headers.Headers }) => originOf(options.headers.host)
@@ -72,7 +73,9 @@ export const Handlers = WebRpcs.toLayer({
   SaveSettings: (next) => Settings.use((settings) => settings.set(next)),
 
   Dashboard: () => refusing(Views.dashboard),
+  Day: () => refusing(Views.day),
   EndStatus: (key) => refusing(Views.endStatus(key)),
+  SetStatus: (status) => refusing(inToday(Views.setStatus(status))),
 
   Connections: (_, options) => refusing(Views.connections(siteOf(options))),
   GarminLogin: (credentials) => refusing(Views.garminLogin(credentials)),
@@ -96,6 +99,8 @@ export const Handlers = WebRpcs.toLayer({
     ),
   Backfill: () => refusing(GarminSync.use((sync) => sync.backfill)),
 
+  Week: ({ week }) => refusing(Views.week(week)),
+  MoveWorkout: (move) => refusing(Views.moveWorkout(move)),
   Runs: ({ span }) => refusing(Views.runs(span)),
   Activities: ({ sport }) => refusing(Views.activities(sport)),
   Activity: ({ id }) => refusing(Views.activity(id)),
@@ -170,7 +175,6 @@ export const Handlers = WebRpcs.toLayer({
 
   SayBox: () => refusing(Views.sayBox),
   Say: (asked) => refusing(say(asked)),
-  SetStatus: (status) => refusing(Statuses.use((statuses) => statuses.set(status))),
   DeleteStatus: (key) => refusing(Statuses.use((statuses) => statuses.remove(key))),
   DeleteNote: ({ time }) => refusing(Journal.use((journal) => journal.remove(time))),
 

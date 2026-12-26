@@ -1,0 +1,265 @@
+/* The ground: the page, its type, its links, its fields. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 16px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Where a page or a part lives gives it its colour: a fill for its marks, an ink for its words, a
+   tint for its quiet ground, and what is written on the fill. A chart's first series is the place's;
+   the others follow in an order whose neighbours stay apart for every eye. */
+:root,
+[data-place='day'] {
+  --place: var(--day);
+  --place-ink: var(--day-ink);
+  --place-tint: var(--day-tint);
+  --place-on: var(--day-on);
+  --series-1: var(--day);
+  --series-1-ink: var(--day-on);
+  --series-2: var(--sport);
+  --series-2-ink: var(--sport-on);
+  --series-3: var(--ahead);
+  --series-3-ink: var(--ahead-on);
+  --series-4: var(--meals);
+  --series-4-ink: var(--meals-on);
+}
+[data-place='sport'] {
+  --place: var(--sport);
+  --place-ink: var(--sport-ink);
+  --place-tint: var(--sport-tint);
+  --place-on: var(--sport-on);
+  --series-1: var(--sport);
+  --series-1-ink: var(--sport-on);
+  --series-2: var(--day);
+  --series-2-ink: var(--day-on);
+  --series-3: var(--ahead);
+  --series-3-ink: var(--ahead-on);
+  --series-4: var(--meals);
+  --series-4-ink: var(--meals-on);
+}
+[data-place='meals'] {
+  --place: var(--meals);
+  --place-ink: var(--meals-ink);
+  --place-tint: var(--meals-tint);
+  --place-on: var(--meals-on);
+  --series-1: var(--meals);
+  --series-1-ink: var(--meals-on);
+  --series-2: var(--sport);
+  --series-2-ink: var(--sport-on);
+  --series-3: var(--ahead);
+  --series-3-ink: var(--ahead-on);
+  --series-4: var(--day);
+  --series-4-ink: var(--day-on);
+}
+[data-place='health'] {
+  --place: var(--health);
+  --place-ink: var(--health-ink);
+  --place-tint: var(--health-tint);
+  --place-on: var(--health-on);
+  --series-1: var(--health);
+  --series-1-ink: var(--health-on);
+  --series-2: var(--day);
+  --series-2-ink: var(--day-on);
+  --series-3: var(--ahead);
+  --series-3-ink: var(--ahead-on);
+  --series-4: var(--meals);
+  --series-4-ink: var(--meals-on);
+}
+[data-place='ahead'] {
+  --place: var(--ahead);
+  --place-ink: var(--ahead-ink);
+  --place-tint: var(--ahead-tint);
+  --place-on: var(--ahead-on);
+  --series-1: var(--ahead);
+  --series-1-ink: var(--ahead-on);
+  --series-2: var(--sport);
+  --series-2-ink: var(--sport-on);
+  --series-3: var(--day);
+  --series-3-ink: var(--day-on);
+  --series-4: var(--meals);
+  --series-4-ink: var(--meals-on);
+}
+
+/* The coach speaks in the voice; titles and controls in the grotesque; figures in the DIN */
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font: var(--voice-weight) 36px/1.08 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  text-wrap: balance;
+}
+h2 {
+  font-size: 20px;
+  font-weight: 640;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+h3 {
+  font-size: 16px;
+  font-weight: 640;
+  line-height: 1.3;
+}
+@media (min-width: 600px) {
+  h1 {
+    font-size: 44px;
+  }
+}
+a {
+  color: var(--place-ink);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+:focus-visible {
+  outline: 2px solid var(--place);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+/* The router gives a page's title the focus after a link: a landing, not a control */
+[tabindex='-1']:focus {
+  outline: none;
+}
+ul,
+ol {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+small {
+  font-size: 13px;
+}
+summary {
+  cursor: pointer;
+}
+code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--wash);
+  font: 13px/1.4 var(--mono);
+  overflow-wrap: anywhere;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 540;
+  text-align: left;
+}
+td {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+tr:last-child td {
+  border-bottom: 0;
+}
+:is(th, td):first-child {
+  padding-left: 0;
+}
+:is(th, td):last-child {
+  padding-right: 0;
+}
+:is(td, th).num {
+  text-align: right;
+}
+td a {
+  color: inherit;
+  text-decoration: none;
+}
+td a:hover {
+  text-decoration: underline;
+}
+
+/* Fields: one box for a line, a list and a paragraph, 16px so iOS never zooms */
+label {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 540;
+}
+input,
+select,
+textarea {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid var(--field);
+  border-radius: var(--round-2);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 16px/1.4 var(--sans);
+}
+textarea {
+  resize: vertical;
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+:is(input, select, textarea):focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+}
+input:is([type='checkbox'], [type='radio']) {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--ink);
+}
+input[type='range'] {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--ink);
+}
+
+/* Said to a screen reader only */
+.sr-only,
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The page changes under the finger: a short fade, only for whoever has not asked for less motion */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(root) {
+    animation-duration: 180ms;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}

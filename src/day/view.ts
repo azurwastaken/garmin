@@ -1,0 +1,318 @@
+import { Array as Arr, DateTime, Option, Order, String as Str, pipe } from 'effect'
+
+import type { CaffeineToday } from '../caffeine/kinetics.ts'
+import { addDays, daysBetween, parisWall } from '../days.ts'
+import { clock, longDay } from '../format.ts'
+import type { GoalView } from '../goals/plans.ts'
+import type { Things } from '../memory/thing.ts'
+import { EASY_SWAP_MIN } from '../morning/decision.ts'
+import type { SessionDecision } from '../morning/decision.ts'
+import type { Morning } from '../morning/morning.ts'
+import type { Eaten } from '../nutrition/eaten.ts'
+import type { DayTarget } from '../nutrition/plan.ts'
+import type { ListedRace } from '../races/races.ts'
+import type { Plan } from '../sleep-insights.ts'
+import type { DayFacts, HomeDay, Night } from '../stats.ts'
+import { lightSearch } from '../strength/lighter.ts'
+import { AppRoute } from '../ui/routes.ts'
+
+import { briefOf } from './brief.ts'
+import { partOf } from './day.ts'
+import type { DayGarmin, DayGoal, DayNight, DayRace, DayView, Energy } from './day.ts'
+import { momentsOf } from './moments.ts'
+import type { ActionToday, SessionToDo } from './moments.ts'
+import { weekOf } from './week.ts'
+
+// The home page's day put together from what the services read, without I/O (views.ts's `day`
+// reads them). A part of the app that is off comes as null and gives nothing.
+
+export interface DayInput {
+  // Now, epoch ms
+  readonly at: number
+  // The part `today`: the night's verdict, the morning's decision, the sessions, the bedtime
+  readonly today_on: boolean
+  readonly morning: Morning
+  readonly sleep_plan: Plan
+  // The dashboard's latest night
+  readonly night: Night | null
+  readonly facts: DayFacts
+  readonly load: { readonly last7: number; readonly before7: number }
+  readonly notes: HomeDay['notes']
+  readonly garmin: DayGarmin
+  // A scale is connected, and a weigh-in came today
+  readonly scale: boolean
+  readonly weighed: boolean
+  // Null: that part is off
+  readonly food: { readonly target: DayTarget; readonly eaten: Eaten } | null
+  readonly caffeine: CaffeineToday | null
+  readonly things: Things | null
+  readonly goals: ReadonlyArray<GoalView> | null
+  readonly races: ReadonlyArray<ListedRace> | null
+}
+
+type MorningSession = Morning['today']['sessions'][number]
+
+// The player of the programme's session, lightened as the morning lightens it; null for a
+// session that is none of the programme's
+const playerOf = (
+  morning: Morning,
+  decision: Morning['decision']['sessions'][number] | undefined
+) => {
+  const { strength } = morning
+  if (strength?.session === null || strength?.session === undefined) {
+    return null
+  }
+  const light =
+    decision?.action === 'lighten' && decision.lighter !== null
+      ? lightSearch(Arr.map(decision.lighter.swapped, (swap) => swap.id))
+      : {}
+  return AppRoute.StrengthSession.href({
+    search: {
+      source: 'program',
+      id: strength.session,
+      variant: strength.place?.best === 'home' ? 'maison' : 'gym',
+      ...light,
+    },
+  })
+}
+
+// A session's few words of its own, as the morning decided it: the brief says the decision whole
+const sessionDetail = (decided: SessionDecision, minutes: number | null, today: string) => {
+  const lasting = minutes === null ? null : `${Math.round(minutes)} min`
+  switch (decided.action) {
+    case 'rest': {
+      if (decided.move_to === null) {
+        return 'Repos conseillé'
+      }
+      return decided.move_to === addDays(today, 1)
+        ? 'Repoussée à demain'
+        : `Repoussée au ${longDay(decided.move_to)}`
+    }
+    case 'swap_easy': {
+      return `${Math.round(Math.min(minutes ?? EASY_SWAP_MIN, EASY_SWAP_MIN))} min en facile`
+    }
+    case 'lighten': {
+      return 'Version allégée'
+    }
+    case 'do': {
+      const easy = decided.rule === 'pain-easy'
+      if (lasting === null) {
+        return easy ? 'En facile' : null
+      }
+      return easy ? `${lasting}, en facile` : lasting
+    }
+  }
+}
+
+// The sessions not done yet, each with the morning's decision (the decision reads them in order)
+const sessionsOf = (morning: Morning): Array<SessionToDo> => {
+  const left = Arr.filter(morning.today.sessions, (session) => !session.done)
+  return Arr.map(left, (session: MorningSession, index): SessionToDo => {
+    const decided = morning.decision.sessions[index]
+    return {
+      id: session.id === null ? 'proposal' : String(session.id),
+      name: session.name,
+      sport: session.sport,
+      minutes: session.minutes,
+      decided: decided === undefined ? null : sessionDetail(decided, session.minutes, morning.day),
+      href: session.kind === 'strength' ? playerOf(morning, decided) : null,
+      rest: decided?.action === 'rest',
+    }
+  })
+}
+
+const actionsOf = (open: ReadonlyArray<GoalView>, today: string): Array<ActionToday> =>
+  Arr.flatMap(open, (goal) =>
+    Arr.flatMap(goal.followed?.adherence.actions ?? [], (row): Array<ActionToday> =>
+      pipe(
+        Arr.last(row.days),
+        Option.filter((day) => day.day === today && (day.state === 'kept' || day.state === 'open')),
+        Option.match({
+          onNone: () => [],
+          onSome: (day) => [
+            {
+              goal: goal.id,
+              action: row.action.id,
+              text: row.action.text,
+              cue: row.action.cue,
+              kept: day.state === 'kept',
+              by_hand: row.action.check === null,
+            },
+          ],
+        })
+      )
+    )
+  )
+
+const goalOf = (goal: GoalView): DayGoal => {
+  const kind = goal.followed?.verdict?.kind
+  return {
+    id: goal.id,
+    title: goal.title,
+    done: goal.followed?.adherence.week.done ?? 0,
+    due: goal.followed?.adherence.week.due ?? 0,
+    verdict: kind === 'keep' || kind === 'adapt' || kind === 'change' ? kind : null,
+  }
+}
+
+const byDate = Order.mapInput(Order.String, (race: DayRace) => race.date)
+
+const raceOf = (races: ReadonlyArray<ListedRace>, today: string): DayRace | null =>
+  pipe(
+    races,
+    Arr.flatMap((race): Array<DayRace> =>
+      race._tag === 'Race' && race.date >= today
+        ? [
+            {
+              slug: race.slug,
+              name: race.name,
+              date: race.date,
+              days: daysBetween(today, race.date),
+              km: race.km,
+              predicted_s: race.predicted_s,
+            },
+          ]
+        : []
+    ),
+    (listed) => Arr.head(Arr.sort(listed, byDate)),
+    Option.getOrNull
+  )
+
+const energyOf = ({ target, eaten }: NonNullable<DayInput['food']>): Energy => ({
+  eaten_kcal: eaten.logged ? eaten.kcal : null,
+  target_kcal: target.kcal,
+  protein_g: eaten.logged ? eaten.protein_g : null,
+  protein_target_g: target.protein_g,
+  at_least: Arr.some(eaten.partial, (nutrient) => nutrient === 'kcal' || nutrient === 'protein_g'),
+})
+
+const mealsOf = (eaten: Eaten) =>
+  Arr.flatMap(eaten.meals, (meal) =>
+    pipe(
+      Arr.head(meal.entries),
+      Option.match({
+        onNone: () => [],
+        onSome: (first) => [
+          {
+            meal: meal.meal,
+            clock: Str.slice(first.time, 11, 16),
+            kcal: meal.kcal,
+            protein_g: meal.protein_g,
+          },
+        ],
+      })
+    )
+  )
+
+// An instant's Paris clock; null for none or one that does not read
+const wallClock = (iso: string | null) =>
+  pipe(
+    Option.fromNullishOr(iso),
+    Option.flatMap(DateTime.make),
+    Option.map((instant) => parisWall(DateTime.toEpochMillis(instant)).clock),
+    Option.getOrNull
+  )
+
+// Tonight's bedtime and the night it gives until the planned wake time
+const bedOf = (plan: Plan) =>
+  plan.kind === 'plan'
+    ? {
+        clock: clock(plan.tonight.bed_min),
+        sleep_s: (plan.tonight.wake_min - plan.tonight.bed_min) * 60,
+      }
+    : null
+
+// The night's clocks, when the latest sleep read is that night's
+const clocksOf = (sleep: DayFacts['sleep'], day: string) =>
+  sleep?.day === day
+    ? { from: wallClock(sleep.start), to: wallClock(sleep.end) }
+    : { from: null, to: null }
+
+// The dashboard's latest night, with its clocks and today's normals
+const nightOf = (input: DayInput): DayNight | null => {
+  const { night } = input
+  if (night === null) {
+    return null
+  }
+  const { verdict } = input.morning
+  const judged = verdict.kind === 'judged' ? verdict : null
+  return {
+    ...night,
+    ...clocksOf(input.facts.sleep, night.day),
+    hrv_normal: judged?.hrv?.normal ?? null,
+    resting_hr_normal: judged?.resting_hr?.normal ?? null,
+  }
+}
+
+const caffeineOf = (caffeine: CaffeineToday | null) => ({
+  coffees: caffeine?.intakes ?? [],
+  // The cut-off while a coffee is still allowed
+  last_coffee:
+    caffeine === null || caffeine.cutoff_passed || caffeine.over_day_limit
+      ? null
+      : caffeine.cutoff.clock,
+})
+
+const openGoals = (goals: ReadonlyArray<GoalView> | null) =>
+  Arr.filter(goals ?? [], (goal) => goal.state.kind === 'open')
+
+export const dayViewOf = (input: DayInput): DayView => {
+  const { at, morning, today_on: todayOn } = input
+  const wall = parisWall(at)
+  const today = wall.day
+  const part = partOf(wall.clock)
+  const { sleep } = input.facts
+  const sleep_s = input.night?.day === today ? input.night.sleep_s : null
+  const activities = Arr.filter(input.facts.activities, (activity) => activity.day === today)
+  const bed = todayOn ? bedOf(input.sleep_plan) : null
+  const wake = sleep?.day === today ? wallClock(sleep.end) : null
+  const open = openGoals(input.goals)
+  const { moments, anytime } = momentsOf({
+    at,
+    wake: wake === null ? null : { clock: wake, sleep_s },
+    activities,
+    sessions: todayOn ? sessionsOf(morning) : [],
+    meals: input.food === null ? null : mealsOf(input.food.eaten),
+    ...caffeineOf(input.caffeine),
+    things: input.things ?? [],
+    actions: actionsOf(open, today),
+    weigh: input.scale && !input.weighed,
+    bed,
+  })
+  const energy = input.food === null ? null : energyOf(input.food)
+  return {
+    at,
+    today,
+    clock: wall.clock,
+    part,
+    light: todayOn && morning.verdict.kind === 'judged' ? morning.verdict.light : null,
+    brief: briefOf({
+      part,
+      verdict: todayOn ? morning.verdict : null,
+      sleep_s,
+      decision: todayOn ? morning.decision.text : null,
+      status: morning.status,
+      pains: todayOn ? morning.pains : [],
+      activities,
+      energy,
+      bed,
+      moments: [...moments, ...anytime],
+      garmin: input.garmin,
+    }),
+    moments,
+    anytime,
+    night: nightOf(input),
+    energy,
+    week: weekOf({
+      today,
+      activities: input.facts.activities,
+      planned: input.facts.planned,
+      load: input.load,
+    }),
+    race: input.races === null ? null : raceOf(input.races, today),
+    goals: Arr.map(open, goalOf),
+    status: morning.status,
+    garmin: input.garmin,
+    notes: input.notes,
+  }
+}

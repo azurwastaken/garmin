@@ -36,7 +36,7 @@ const HEAD = Arr.join(
 // The page's own head (title, theme) and markup come escaped from the render; its state is every
 // query the render settled, for the browser to start from
 const document = (page: HtmlServer.Rendered<unknown>, assets: typeof Assets.Service) =>
-  `<!doctype html><html ${page.htmlAttributes}><head>${HEAD}${page.head}${assets.head}</head><body ${page.bodyAttributes}><div id="app">${page.html}</div><script type="application/json" id="state">${HtmlServer.serializeState(page.state)}</script>${assets.scripts}</body></html>`
+  `<!doctype html><html ${page.htmlAttributes}><head>${HEAD}${assets.head}${page.head}</head><body ${page.bodyAttributes}><div id="app">${page.html}</div><script type="application/json" id="state">${HtmlServer.serializeState(page.state)}</script>${assets.scripts}</body></html>`
 
 const html = (body: string, status: number) =>
   HttpServerResponse.text(body, { status, contentType: 'text/html; charset=utf-8' })
