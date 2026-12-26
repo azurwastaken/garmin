@@ -32,6 +32,14 @@ describe('weightLead', () => {
       0.2,
       'Tu prends 200 g par semaine, le plan vise plutôt une perte. Ça se rattrape, un jour à la fois.',
     ],
+    // Under 50 g a week is no change: not « un peu moins que visé, ça avance »
+    [
+      'slow',
+      -0.03,
+      'Ton poids est stable, le plan vise plutôt une perte. Ça se rattrape, un jour à la fois.',
+    ],
+    // Rounded before the unit: 996 g is 1 kg, never « 1 000 g »
+    ['on-track', -0.996, 'Tu perds 1 kg par semaine, c’est ce que tu visais.'],
     [
       'stalled',
       -0.02,

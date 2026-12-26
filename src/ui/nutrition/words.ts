@@ -79,10 +79,10 @@ export const trendLine = (trend: Trend) =>
     ? `${trend.kg_per_week > 0 ? '+' : ''}${perWeek(trend.kg_per_week)}`
     : 'pas assez de pesées'
 
-// A pace as said: 280 g, 1,2 kg
+// A pace as said: 280 g, 1 kg, 1,2 kg; rounded to 10 g before the unit is chosen, so 996 g is 1 kg
 const paceOf = (kgPerWeek: number) => {
-  const size = Math.abs(kgPerWeek)
-  return size < 1 ? `${fmt(Math.round(size * 100) * 10)}\u00A0g` : `${fmt(size, 1)}\u00A0kg`
+  const grams = Math.round(Math.abs(kgPerWeek) * 100) * 10
+  return grams < 1000 ? `${fmt(grams)}\u00A0g` : `${fmt(grams / 1000, 1)}\u00A0kg`
 }
 
 // A pace under this is no change
@@ -102,7 +102,8 @@ export const weightLead = (
     Math.abs(change) < STABLE_KG_PER_WEEK
       ? 'Ton poids est stable'
       : `Tu ${change < 0 ? 'perds' : 'prends'} ${paceOf(change)} par semaine`
-  const gaining = change >= STABLE_KG_PER_WEEK
+  // Stable or gaining, while the plan wants a loss: no « ça avance »
+  const losing = change <= -STABLE_KG_PER_WEEK
   switch (status) {
     case 'on-track': {
       return `${pace}, c’est ce que tu visais.`
@@ -111,9 +112,9 @@ export const weightLead = (
       return `${pace}, plus vite que prévu. Mange un peu plus les jours faciles, pour garder ton muscle.`
     }
     case 'slow': {
-      return gaining
-        ? `${pace}, le plan vise plutôt une perte. Ça se rattrape, un jour à la fois.`
-        : `${pace}, un peu moins que visé. Ça avance quand même.`
+      return losing
+        ? `${pace}, un peu moins que visé. Ça avance quand même.`
+        : `${pace}, le plan vise plutôt une perte. Ça se rattrape, un jour à la fois.`
     }
     case 'stalled': {
       return `${pace}, après plus de ${plan.stall_after_days} jours de déficit. C’est le moment d’en parler avec le coach.`
