@@ -1450,6 +1450,9 @@
 :root .player-summary .player-done {
   padding: 8px 16px;
 }
+:root .player-summary .player-done > li:last-child {
+  border-bottom: 0;
+}
 /* The session under way: the clock on a sheet, how the movement is done and what comes after the
    rest on paper */
 :root .player-breath {
