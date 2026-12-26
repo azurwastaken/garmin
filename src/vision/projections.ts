@@ -5,6 +5,7 @@ import { addDays, parisToday } from '../days.ts'
 import { Database } from '../db.ts'
 import type { RaceSummary } from '../races/race.ts'
 import type { ListedRace } from '../races/races.ts'
+import type { Predictions } from '../stats.ts'
 
 import { CHRONIC_DAYS, loadSeries } from './load.ts'
 import type { LoadPoint } from './load.ts'
@@ -55,6 +56,8 @@ interface ProjectionsView {
     readonly projection: Projection
   } | null
   readonly weight: { readonly last: Reading | null; readonly projection: Projection }
+  // Garmin's latest prediction for each distance, null before the first
+  readonly predictions: Predictions | null
   readonly load: {
     readonly points: ReadonlyArray<LoadPoint>
     readonly planned: ReadonlyArray<PlannedLoad>
@@ -107,6 +110,9 @@ export const projections = Effect.fn('Vision.projections')(function* (
         SELECT day, ${column} AS value FROM daily
         WHERE ${column} IS NOT NULL AND day >= ${since} ORDER BY day`
     : []
+  const [predictions] = yield* sql<Predictions>`
+    SELECT day, race_5k_s, race_10k_s, race_half_s, race_marathon_s FROM daily
+    WHERE race_5k_s IS NOT NULL OR race_marathon_s IS NOT NULL ORDER BY day DESC LIMIT 1`
   const weights = yield* sql<Reading>`
     SELECT day, weight_kg AS value FROM body
     WHERE weight_kg IS NOT NULL AND day >= ${since} ORDER BY day`
@@ -157,6 +163,7 @@ export const projections = Effect.fn('Vision.projections')(function* (
       last: Option.getOrNull(Arr.last(weights)),
       projection: project(weights, today, race?.date ?? null),
     },
+    predictions: predictions ?? null,
     load: {
       points:
         first === null ? [] : loadSeries(loads, { first, from: since, to: lastEstimated, today }),

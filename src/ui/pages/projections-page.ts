@@ -3,7 +3,7 @@ import { AsyncResult } from 'effect/reactivity'
 import { Component, Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import type { ProjectionsView, RunsView } from '../../api/views.ts'
+import type { ProjectionsView } from '../../api/views.ts'
 import { dayLabel, fmt, hours, longDay, sport, unbroken } from '../../format.ts'
 import { SAFE_HIGH, SAFE_LOW } from '../../vision/load.ts'
 import type { TargetRace } from '../../vision/projections.ts'
@@ -23,7 +23,6 @@ import {
 } from '../projections/words.ts'
 import type { Time } from '../projections/words.ts'
 import { GetProjections } from '../queries/get-projections.ts'
-import { GetRuns } from '../queries/get-runs.ts'
 import { GetSettings } from '../queries/get-settings.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -170,7 +169,7 @@ const DISTANCES = [
   { label: 'semi-marathon', name: 'Semi', of: (p: Predictions) => p.race_half_s },
   { label: 'marathon', name: 'Marathon', of: (p: Predictions) => p.race_marathon_s },
 ] as const
-type Predictions = NonNullable<RunsView['predictions']>
+type Predictions = NonNullable<ProjectionsView['predictions']>
 
 // The distances other than the race's, as Garmin predicts them today
 const Others = (h: H, predictions: Predictions | null, shown: string | null) => {
@@ -384,22 +383,12 @@ const Empty = (h: H) =>
         .children('Relier ma montre')
     )
 
-const predictionsOf = (runs: AsyncResult.AsyncResult<RunsView, unknown>) =>
-  Option.getOrNull(Option.map(AsyncResult.value(runs), (view) => view.predictions))
-
-const Loaded = (
-  h: H,
-  view: ProjectionsView,
-  parts: {
-    readonly nutrition: boolean
-    readonly predictions: Predictions | null
-  }
-) => {
-  const { race, time, load } = view
+const Loaded = (h: H, view: ProjectionsView, nutrition: boolean) => {
+  const { race, time, load, predictions } = view
   const lead = timeLead(time, race)
   const hasLoad = load.points.length > 0 || load.planned.length > 0
-  const hasWeight = parts.nutrition && view.weight.last !== null
-  const empty = lead === null && parts.predictions === null && !hasLoad && !hasWeight
+  const hasWeight = nutrition && view.weight.last !== null
+  const empty = lead === null && predictions === null && !hasLoad && !hasWeight
   const hero =
     time === null
       ? TrailHero(h, race)
@@ -425,7 +414,7 @@ const Loaded = (
               h.div
                 .class('pane')
                 .children(
-                  Others(h, parts.predictions, time?.last === null ? null : (time?.label ?? null)),
+                  Others(h, predictions, time?.last === null ? null : (time?.label ?? null)),
                   Levers(h, load),
                   hasWeight && Weight(h, view)
                 )
@@ -434,7 +423,7 @@ const Loaded = (
     h.div
       .key('method')
       .class('card folds')
-      .children(Method(h, view, parts.nutrition)),
+      .children(Method(h, view, nutrition)),
   ]
 }
 
@@ -445,8 +434,6 @@ const ProjectionsPageNoDeps = Html.component({
   queries: {
     projections: { query: GetProjections, args: () => ({}) },
     settings: { query: GetSettings, args: () => ({}) },
-    // Garmin's prediction for every distance, the latest
-    runs: { query: GetRuns, args: () => ({ span: 26 as const }) },
   },
 }).make({
   init: () => ({}),
@@ -469,13 +456,12 @@ const ProjectionsPageNoDeps = Html.component({
           h.h1('Projections'),
           h.p.attr('role', 'alert').children('Les projections ne se chargent pas.'),
         ],
-        onSuccess: ({ value }) =>
-          Loaded(h, value, { nutrition, predictions: predictionsOf(h.queries.runs) }),
+        onSuccess: ({ value }) => Loaded(h, value, nutrition),
       })
     )
   },
 })
 
 export const ProjectionsPage = ProjectionsPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetProjections.layer, GetSettings.layer, GetRuns.layer))
+  Component.provide(Layer.mergeAll(GetProjections.layer, GetSettings.layer))
 )
