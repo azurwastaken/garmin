@@ -115,9 +115,9 @@ export const session = (name: string, extra: Partial<WeekPlanned> = {}): WeekPla
   ...extra,
 })
 
-export const pain = (value: number, structure = 'patellar_ligament_r') => ({
-  time: `${DAY}T07:00:00.000Z`,
-  day: DAY,
+export const pain = (value: number, structure = 'patellar_ligament_r', day = DAY) => ({
+  time: `${day}T07:00:00.000Z`,
+  day,
   text: `${value}/10`,
   body: {
     structure,

@@ -123,13 +123,84 @@ const statusLine = (status: StatusPeriod | null): Line | null => {
 const decisionLine = (decision: string | null): Line | null =>
   decision === null ? null : [Str.endsWith('.')(decision) ? decision : `${decision}.`]
 
-const capitalized = (text: string) =>
-  `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
-
 const TREND: Record<BriefInput['pains'][number]['trend'], string> = {
-  worse: ', en hausse',
+  worse: ', et ça monte',
   steady: '',
-  better: ', en baisse',
+  better: ', et ça baisse',
+}
+
+type Gender = 'm' | 'f' | 'pl'
+
+// The everyday names the catalog gives between parentheses (« gastrocnémien médial (mollet) »), the
+// coach's word for the structure; any other note between parentheses is no everyday name
+const EVERYDAY: Record<string, Gender> = {
+  mollet: 'm',
+  quadriceps: 'm',
+  'ischio-jambier': 'm',
+  'coiffe des rotateurs': 'f',
+  'plancher pelvien': 'm',
+  'dos du pied': 'm',
+  pommette: 'f',
+  'psoas-iliaque': 'm',
+  'canal carpien': 'm',
+}
+
+// The catalog's names by their first word: masculine unless listed
+const FEMININE = new Set([
+  'aponévrose',
+  'arcade',
+  'bandelette',
+  'bourse',
+  'clavicule',
+  'fibula',
+  'gaine',
+  'graisse',
+  'ligne',
+  'membrane',
+  'phalange',
+  'rotule',
+  'scapula',
+  'vertèbre',
+  '1re',
+])
+const PLURAL = new Set([
+  'bourses',
+  'intercostaux',
+  'intertransversaires',
+  'ligaments',
+  'lombricaux',
+  'plaques',
+])
+
+const genderOf = (name: string): Gender => {
+  const first = Str.toLowerCase(Arr.headNonEmpty(Str.split(name, ' ')))
+  if (PLURAL.has(first)) {
+    return 'pl'
+  }
+  return FEMININE.has(first) ? 'f' : 'm'
+}
+
+const POSSESSIVE: Record<Gender, string> = { m: 'Ton', f: 'Ta', pl: 'Tes' }
+const SIDE: Record<'droit' | 'gauche', Record<Gender, string>> = {
+  droit: { m: 'droit', f: 'droite', pl: 'droits' },
+  gauche: { m: 'gauche', f: 'gauche', pl: 'gauches' },
+}
+
+// « gastrocnémien médial (mollet), côté droit » said plainly: « Ton mollet droit est »
+export const painSubject = (label: string): string => {
+  const parts = Option.getOrNull(
+    Str.match(/^(.*?)(?: \(([^)]+)\))?(?:, côté (droit|gauche))?$/u)(label)
+  )
+  const main = parts?.[1] ?? label
+  const between = parts?.[2]
+  const everyday = between === undefined ? undefined : EVERYDAY[between]
+  const name = everyday === undefined || between === undefined ? main : between
+  const gender = everyday ?? genderOf(name)
+  const side = parts?.[3] === 'droit' || parts?.[3] === 'gauche' ? parts[3] : null
+  // « Ton épaule »: a feminine word that starts with a vowel takes ton
+  const possessive = gender === 'f' && /^[aeiouhéèêâîôû]/u.test(name) ? 'Ton' : POSSESSIVE[gender]
+  const verb = gender === 'pl' ? 'sont' : 'est'
+  return `${possessive} ${name}${side === null ? '' : ` ${SIDE[side][gender]}`} ${verb}`
 }
 
 // The worst pain as a fact: what to do with it is the morning's decision
@@ -138,7 +209,7 @@ const painLine = (input: BriefInput): Line | null =>
     Arr.head(input.pains),
     Option.filter(() => input.status?.kind !== 'injured'),
     Option.map((pain): Line => [
-      `${capitalized(pain.label)}, à `,
+      `${painSubject(pain.label)} à `,
       link(`${pain.latest} sur 10`, AppRoute.Body.href()),
       `${TREND[pain.trend]}.`,
     ]),
@@ -189,6 +260,16 @@ const doneLine = (activities: ReadonlyArray<WeekActivity>): Line | null => {
 
 const pendingSession = (moments: ReadonlyArray<Moment>) =>
   Arr.findFirst(moments, (moment) => moment.kind === 'session' && moment.state === 'now')
+
+// The session still to do, its length and its sport
+const leftLine = (moments: ReadonlyArray<Moment>): Line =>
+  Option.match(pendingSession(moments), {
+    onNone: () => ['Ta séance du jour reste à faire.'],
+    onSome: ({ minutes, sport }) =>
+      minutes === null || sport === null
+        ? ['Ta séance du jour reste à faire.']
+        : [`Il te reste ${lasted(minutes)} ${sportWords(sport)}.`],
+  })
 
 const missedLine = (moments: ReadonlyArray<Moment>): Line | null =>
   Arr.some(moments, (moment) => moment.kind === 'session' && moment.state === 'missed')
@@ -242,16 +323,17 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
   const decision = input.garmin.connected ? decisionLine(input.decision) : null
   switch (part) {
     case 'morning': {
-      return [
-        statusLine(input.status),
-        input.status?.kind === 'ill' ? null : nightLine(input),
-        decision,
-        painLine(input),
-      ]
+      const pain = painLine(input)
+      // Three sentences at most: the night gives way to a status beside a pain, and to an illness
+      const night =
+        input.status?.kind === 'ill' || (input.status !== null && pain !== null)
+          ? null
+          : nightLine(input)
+      return [statusLine(input.status), night, pain, decision]
     }
     case 'afternoon': {
       return Option.isSome(pendingSession(moments))
-        ? [['Ta séance n’est pas encore faite.'], decision, painLine(input)]
+        ? [leftLine(moments), painLine(input), decision]
         : [
             statusLine(input.status),
             doneLine(input.activities) ?? decision,

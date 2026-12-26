@@ -1,6 +1,7 @@
-import { Array as Arr } from 'effect'
+import { Array as Arr, Option, pipe } from 'effect'
 import { describe, expect, test } from 'vitest'
 
+import { painSubject } from './brief.ts'
 import type { Brief, Span } from './day.ts'
 import {
   activity,
@@ -148,14 +149,14 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonjour.',
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Ton tendon rotulien droit est à 3 sur 10.',
       'Fais la séance prévue en facile, arrête si la douleur dépasse 3/10.',
-      'Tendon rotulien, côté droit, à 3 sur 10.',
     ],
   ],
   [
     'the afternoon with the session still to do',
     { clock: '15:20', planned: [session('Footing 45’')] },
-    ['Bon après-midi.', 'Ta séance n’est pas encore faite.', 'Fais la séance prévue.'],
+    ['Bon après-midi.', 'Il te reste 45 min de course.', 'Fais la séance prévue.'],
   ],
   [
     'the evening with food left to eat',
@@ -247,6 +248,37 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Bonsoir.',
       'La séance n’est pas faite, ce n’est pas grave.',
       'Au lit vers 23:10 pour 8 h de sommeil.',
+    ],
+  ],
+  [
+    'a pain with its everyday name, rising',
+    {
+      clock: '07:42',
+      pains: [pain(2, 'vastus_lateralis_r', '2026-12-05'), pain(4, 'vastus_lateralis_r')],
+      planned: [
+        session('Seuil', { kind: 'quality', steps: 'warmup 15:00\n3× [interval 10:00 HR zone 4]' }),
+      ],
+    },
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Ton quadriceps droit est à 4 sur 10, et ça monte.',
+      "Remplace par 30' facile, arrête si la douleur dépasse 3/10.",
+    ],
+  ],
+  [
+    'away with a pain',
+    {
+      clock: '08:00',
+      statuses: [{ from: '2026-12-05', to: '2026-12-12', kind: 'travel', note: 'Lyon' }],
+      pains: [pain(3)],
+      planned: [session('Footing 45’')],
+    },
+    [
+      'Bonjour.',
+      'Tu es en voyage.',
+      'Ton tendon rotulien droit est à 3 sur 10.',
+      'Fais la séance prévue en facile, arrête si la douleur dépasse 3/10.',
     ],
   ],
 ]
@@ -402,5 +434,65 @@ describe('the day', () => {
     expect(Arr.findFirst(view.moments, (moment) => moment.kind === 'bed')).toMatchObject({
       value: { clock: '23:30', state: 'now', detail: 'pour 8 h de sommeil' },
     })
+  })
+})
+
+describe('a pain said plainly', () => {
+  test.for([
+    ['gastrocnémien médial (mollet), côté droit', 'Ton mollet droit est'],
+    ['vaste latéral (quadriceps), côté gauche', 'Ton quadriceps gauche est'],
+    ['supra-épineux (coiffe des rotateurs), côté droit', 'Ta coiffe des rotateurs droite est'],
+    ['tendon rotulien, côté droit', 'Ton tendon rotulien droit est'],
+    ['bourse sous-acromiale, côté droit', 'Ta bourse sous-acromiale droite est'],
+    ['aponévrose plantaire, côté gauche', 'Ton aponévrose plantaire gauche est'],
+    ['ligaments croisés, côté droit', 'Tes ligaments croisés droits sont'],
+    ['multifide (érecteur du rachis), côté droit', 'Ton multifide droit est'],
+    ['ligne blanche', 'Ta ligne blanche est'],
+  ] as const)('%s', ([label, said]) => {
+    expect(painSubject(label)).toBe(said)
+  })
+})
+
+describe('a session’s own words', () => {
+  const detailOf = (situation: Situation) =>
+    pipe(
+      dayViewOf(dayInput(situation)).anytime,
+      Arr.findFirst((moment) => moment.kind === 'session'),
+      Option.map((moment) => moment.detail),
+      Option.getOrUndefined
+    )
+  const quality = session('Seuil', {
+    kind: 'quality',
+    steps: 'warmup 15:00\n3× [interval 10:00 HR zone 4]',
+    minutes: 50,
+  })
+  test.for([
+    ['as planned', { clock: '07:42', planned: [session('Footing 45’')] }, '45 min'],
+    [
+      'in easy for a pain',
+      { clock: '07:42', pains: [pain(3)], planned: [session('Footing')] },
+      '45 min, en facile',
+    ],
+    [
+      'swapped for an easy one',
+      { clock: '07:42', readings: readings({ hrv: 31 }), planned: [quality] },
+      '30 min en facile',
+    ],
+    [
+      'an easy one skipped on a red day',
+      {
+        clock: '07:42',
+        readings: readings({ hrv: 31, resting_hr: 62 }),
+        planned: [session('Footing')],
+      },
+      'Repos conseillé',
+    ],
+    [
+      'a hard one moved on a red day',
+      { clock: '07:42', readings: readings({ hrv: 31, resting_hr: 62 }), planned: [quality] },
+      'Repoussée à demain',
+    ],
+  ] as const)('%s', ([, situation, detail]) => {
+    expect(detailOf(situation)).toBe(detail)
   })
 })
