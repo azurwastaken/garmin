@@ -1,6 +1,8 @@
 import { minuteOf } from '../days.ts'
 import { hours } from '../format.ts'
 
+import type { MomentState } from './day.ts'
+
 // The day's words that the server's day and the pages share, without I/O.
 
 // « 45 min », « 2 h 04 »: a duration in the day's words, in hours from an hour up
@@ -9,8 +11,17 @@ export const minutesSaid = (minutes: number) => {
   return whole < 60 ? `${whole} min` : hours(whole * 60)
 }
 
+// Minutes in a day
+export const DAY = 24 * 60
+
 // Where the day starts, in minutes after midnight: a bedtime past midnight is the evening's
 export const DAWN = 5 * 60
 
 // A clock's minutes on the day's axis, from 05:00
-export const dayMinute = (clock: string) => (minuteOf(clock) - DAWN + 1440) % 1440
+export const dayMinute = (clock: string) => (minuteOf(clock) - DAWN + DAY) % DAY
+
+// Where a moment falls in the day's order, in minutes after midnight: one before 05:00 that is
+// still to come (a bedtime past midnight) ends the day, one done (an early wake, a run at 04:45)
+// stays at its hour. The list, the dial and the band all sort by it
+export const dayOrder = (minute: number, state: MomentState) =>
+  minute < DAWN && state !== 'done' ? minute + DAY : minute

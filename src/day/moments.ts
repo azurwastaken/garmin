@@ -2,7 +2,7 @@ import { Array as Arr, DateTime, Option, Order, pipe } from 'effect'
 
 import { DRINKS } from '../caffeine/intake.ts'
 import type { DrinkKind, Instant } from '../caffeine/intake.ts'
-import { parisWall } from '../days.ts'
+import { minuteOf, parisWall } from '../days.ts'
 import { mealAt, USUAL_CLOCKS } from '../food/food.ts'
 import { fmt, hours, sessionName, sport } from '../format.ts'
 import { MEAL_LABELS } from '../meals/meal.ts'
@@ -13,7 +13,7 @@ import { AppRoute } from '../ui/routes.ts'
 
 import type { Moment, MomentKind, MomentPlace, MomentState } from './day.ts'
 import type { WeekActivity } from './week.ts'
-import { dayMinute, minutesSaid } from './words.ts'
+import { dayMinute, dayOrder, minutesSaid } from './words.ts'
 
 // The day's moments, without I/O: what was done, what is late, what comes, each at its hour when it
 // has one, and the one that is now (nowOf). Every list is the caller's: a part of the app that is
@@ -368,7 +368,7 @@ const bedOf = (bed: MomentsInput['bed'], now: number): Array<Draft> =>
       ]
 
 const byClock = Order.mapInput(Order.Number, (moment: Draft) =>
-  moment.clock === null ? 0 : dayMinute(moment.clock)
+  moment.clock === null ? 0 : dayOrder(minuteOf(moment.clock), moment.state)
 )
 // Anytime: the late first, then as listed
 const lateFirst = Order.mapInput(Order.Number, (moment: Draft) => (moment.state === 'late' ? 0 : 1))

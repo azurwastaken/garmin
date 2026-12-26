@@ -1,7 +1,7 @@
 import { Array as Arr, Number as Num, pipe } from 'effect'
 
 import type { Moment, MomentPlace } from '../../day/day.ts'
-import { DAWN } from '../../day/words.ts'
+import { DAY, dayOrder } from '../../day/words.ts'
 
 import { lastingOf, lastNightOf, spanOf, tonightOf } from './dial.ts'
 import type { Nights, Stop } from './dial.ts'
@@ -11,7 +11,6 @@ import type { Nights, Stop } from './dial.ts'
 // are stretches of the track, every other moment a pin on it, now a line across it. From the day's
 // stops to shapes in pixels (board-day.ts draws them).
 
-const DAY = 24 * 60
 // Under this width the band folds in two
 const FOLD_WIDTH = 600
 // Room on each side for the end pins and the hours
@@ -100,10 +99,6 @@ export const piecesOf = (
     }))
   })
 
-// Where a stop sits on the day: one past midnight that is still to come (a bedtime) ends the band
-export const minuteOnBand = ({ moment, at }: Stop) =>
-  at < DAWN && moment.state !== 'done' ? DAY : at
-
 const radiusOf = (moment: Moment) => (moment.state === 'done' ? PIN.small : PIN.big)
 
 export interface Pin {
@@ -128,7 +123,10 @@ export const pinsOnBand = (
     Arr.map((stop) => ({
       moment: stop.moment,
       r: radiusOf(stop.moment),
-      at: (Num.clamp(minuteOnBand(stop), { minimum: 0, maximum: DAY }) / DAY) * span,
+      // One past midnight still to come (a bedtime) ends the band
+      at:
+        (Num.clamp(dayOrder(stop.at, stop.moment.state), { minimum: 0, maximum: DAY }) / DAY) *
+        span,
     }))
   )
   const pushed = Arr.mapAccum(shown, { at: -Infinity, r: 0 }, (last, pin) => {

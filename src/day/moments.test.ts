@@ -139,6 +139,23 @@ describe('the moments', () => {
     expect(moments[0]).toMatchObject({ detail: '7 h 21 de sommeil', place: 'health' })
   })
 
+  test('keeps a wake and a run before 05:00 first, at their hour, as the band does', () => {
+    const { moments } = momentsOf(
+      input('10:00', {
+        wake: { clock: '04:30', sleep_s: 21_600 },
+        activities: [activity(7, '04:45', { name: 'Footing' })],
+        meals: [{ meal: 'breakfast', clock: '08:10', kcal: 320, protein_g: 17 }],
+      })
+    )
+    expect(brief(moments)).toStrictEqual([
+      '04:30 Réveil (done)',
+      '04:45 Footing (done)',
+      '08:10 Petit-déjeuner (done)',
+      '12:30 Déjeuner (ahead)',
+      '23:10 Au lit (ahead)',
+    ])
+  })
+
   test('asks for the next main meal, never a snack, none at night or once a later one is noted', () => {
     const titles = (clock: string, meals: MomentsInput['meals'] = []) =>
       Arr.map(
