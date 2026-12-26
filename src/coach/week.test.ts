@@ -5,7 +5,7 @@ import { addDays } from '../days.ts'
 import { Monday } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 
-import { moveRefusal, weekOf } from './week.ts'
+import { METHOD, moveRefusal, weekOf } from './week.ts'
 import type { WeekActivity, WeekInputs, WeekPlanned } from './week.ts'
 
 // The week as the coach reads it, over made-up weeks. The week read is the one of Monday 14
@@ -283,8 +283,17 @@ const CASES: ReadonlyArray<{
     },
     says: [
       '2 séances faites sur 3, 1 encore à venir.',
-      'Tu as noté une douleur à 4/10 (tendon rotulien, côté droit).',
+      'Ton tendon rotulien droit est à 4 sur 10.',
     ],
+  },
+  {
+    name: 'a pain in a week gone, said in the past',
+    inputs: {
+      ...ON_PLAN,
+      today: day(9),
+      pains: [{ label: 'tendon rotulien, côté gauche', worst: 3 }],
+    },
+    says: ['1 séance manquée sur 3 prévues.', 'Ton tendon rotulien gauche a été à 3 sur 10.'],
   },
   {
     name: 'three sentences at most: goals and weight after the rest',
@@ -406,7 +415,7 @@ describe('weekOf', () => {
     )
     expect(week.reference_weeks).toBe(4)
     expect(week.figures).toStrictEqual([
-      { key: 'hours', value: 3.67, reference: 2.5, word: 'plus que d’habitude' },
+      { key: 'hours', value: 3.6667, reference: 2.5, word: 'plus que d’habitude' },
       { key: 'distance', value: 42, reference: 27, word: 'plus que d’habitude' },
       { key: 'load', value: 160, reference: 180, word: 'comme d’habitude' },
       { key: 'ascent', value: 480, reference: 120, word: 'plus que d’habitude' },
@@ -414,13 +423,13 @@ describe('weekOf', () => {
     ])
   })
 
-  test('says a week still going is under way, not under its usual', () => {
+  test('says how far a week still going is, not that it is under its usual', () => {
     const week = weekOf(inputsOf({ activities: [...HISTORY, run(day(0))] }))
     expect(week.figures[0]).toStrictEqual({
       key: 'hours',
-      value: 0.83,
+      value: 0.8333,
       reference: 2.5,
-      word: 'en cours',
+      word: '33 % de l’habitude',
     })
     const over = weekOf(inputsOf({ activities: [...HISTORY, run(day(0))], today: day(7) }))
     expect(over.figures[0]?.word).toBe('moins que d’habitude')
@@ -448,7 +457,28 @@ describe('weekOf', () => {
   test('has no reference before the first data', () => {
     const week = weekOf(inputsOf({ first_day: day(0), activities: [run(day(0))] }))
     expect(week.reference_weeks).toBe(0)
-    expect(week.figures[0]).toMatchObject({ value: 0.83, reference: null, word: 'sans référence' })
+    expect(week.figures[0]).toMatchObject({
+      value: 0.8333,
+      reference: null,
+      word: 'sans référence',
+    })
+  })
+
+  test('is empty with nothing measured nor planned, this week or before', () => {
+    expect(weekOf(inputsOf({ first_day: null, activities: [] })).empty).toBe(true)
+    expect(weekOf(inputsOf(ON_PLAN)).empty).toBe(false)
+    expect(weekOf(inputsOf({ first_day: null, activities: [], nights: nights(7, 1) })).empty).toBe(
+      false
+    )
+  })
+
+  test('says its method from its own thresholds', () => {
+    expect(METHOD).toContain(
+      'Une charge au-delà de 1,3 fois sa moyenne monte trop vite, sous 0,8 fois elle baisse (Gabbett, 2016).'
+    )
+    expect(METHOD).toContain(
+      'Une nuit est courte sous 7 h, le minimum conseillé aux adultes (AASM et SRS, 2015).'
+    )
   })
 
   describe('the one thing to change next week', () => {
@@ -507,7 +537,9 @@ describe('weekOf', () => {
     })
 
     test('asks for the strength sessions the programme wants', () => {
-      expect(weekOf(inputsOf({ ...ON_PLAN, strength: { target: 2 } })).change).toStrictEqual({
+      expect(
+        weekOf(inputsOf({ ...ON_PLAN, strength: { target: 2, done: 0 } })).change
+      ).toStrictEqual({
         kind: 'strength',
         text: 'Cale 2 séances de renfo la semaine prochaine.',
         why: '0 sur 2 cette semaine.',
@@ -518,10 +550,19 @@ describe('weekOf', () => {
           ...ON_PLAN,
           planned: [...ON_PLAN.planned, plan(day(4), { sport: 'strength_training' })],
           activities: [...ON_PLAN.activities, run(day(1), { sport: 'strength_training' })],
-          strength: { target: 2 },
+          strength: { target: 2, done: 1 },
         })
       )
       expect(planned.change?.kind).toBe('go_on')
+      // Logged in the app alone: the strength history counts it, the watch never saw it
+      const logged = weekOf(
+        inputsOf({
+          ...ON_PLAN,
+          planned: [...ON_PLAN.planned, plan(day(4), { sport: 'strength_training' })],
+          strength: { target: 2, done: 1 },
+        })
+      )
+      expect(logged.change?.kind).toBe('go_on')
     })
 
     test('asks for protein when the diary falls short of the plan', () => {
