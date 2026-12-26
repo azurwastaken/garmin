@@ -1,4 +1,4 @@
-import { Array as Arr, DateTime, Effect, Option, Schema, String as Str } from 'effect'
+import { Array as Arr, DateTime, Option, Schema, String as Str } from 'effect'
 import { Command, Component, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -9,6 +9,7 @@ import type { ConnectResult } from '../../strava/sync.ts'
 import type { Sent } from '../../strava/upload.ts'
 import { GarminTag } from '../queries/tags.ts'
 import { Api, failureOf } from '../rpc.ts'
+import { Confirm } from '../strength/device.ts'
 
 import { AccountRow, dayOf, PARIS, since, timeOf } from './account-row.ts'
 import type { AccountState } from './account-row.ts'
@@ -60,12 +61,6 @@ class StravaLogout extends UiRpc.CommandService<StravaLogout>()('strava/StravaLo
   tag: 'StravaLogout',
   invalidates: () => [GarminTag],
 }) {}
-
-// The browser's own yes or no
-const Confirm = Command.make('Confirm', { args: { question: Schema.String } }, ({ question }) =>
-  // oxlint-disable-next-line eslint/no-alert -- the browser's own dialog is the question asked
-  Effect.sync(() => globalThis.confirm(question))
-)
 
 const Status = <M>(h: Html.H<M>, view: StravaView) => {
   if (view.connected_at === null) {

@@ -1,4 +1,4 @@
-import { DateTime, Effect, Layer, Option, Redacted, Schema, String as Str, pipe } from 'effect'
+import { DateTime, Layer, Option, Redacted, Schema, String as Str, pipe } from 'effect'
 import { Command, Component, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -9,6 +9,7 @@ import { GarminTag } from '../queries/tags.ts'
 import { Api } from '../rpc.ts'
 import { AccountRow, dayOf, since, timeOf } from '../strava/account-row.ts'
 import type { AccountState } from '../strava/account-row.ts'
+import { Confirm } from '../strength/device.ts'
 
 // The Yazio account, as a row of the accounts page: is it connected, log it in (email, password),
 // its last sync, log it out. Every call goes through the API; the queries carrying the Garmin tag then read
@@ -67,12 +68,6 @@ class YazioLogout extends UiRpc.CommandService<YazioLogout>()('yazio/YazioLogout
   tag: 'YazioLogout',
   invalidates: () => [GarminTag],
 }) {}
-
-// The browser's own yes or no
-const Confirm = Command.make('Confirm', { args: { question: Schema.String } }, ({ question }) =>
-  // oxlint-disable-next-line eslint/no-alert -- the browser's own dialog is the question asked
-  Effect.sync(() => globalThis.confirm(question))
-)
 
 // A call holds the card until the page's data is read again, so the account's state is the new one
 // when its answer shows; no longer than this

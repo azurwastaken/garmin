@@ -1,4 +1,4 @@
-import { Array as Arr, Effect, Layer, Option, Result, Schema } from 'effect'
+import { Array as Arr, Layer, Option, Result, Schema } from 'effect'
 import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -10,6 +10,7 @@ import type { Due } from '../../memory/due.ts'
 import type { Thing } from '../../memory/thing.ts'
 import { Icon } from '../kit/icons.ts'
 import { failureOf } from '../rpc.ts'
+import { Confirm } from '../strength/device.ts'
 
 import { ChangeThing, ForgetThings, REFETCH_BUDGET } from './commands.ts'
 import { shelvesOf } from './shelves.ts'
@@ -39,12 +40,6 @@ const ThingLineMessage = UiSchema.TaggedEnum({
 })
 
 type H = Html.H<typeof ThingLineMessage.Type>
-
-// The browser's own yes or no, as /connexions asks before a logout
-const Confirm = Command.make('Confirm', { args: { question: Schema.String } }, ({ question }) =>
-  // oxlint-disable-next-line eslint/no-alert -- the browser's own dialog is the question asked
-  Effect.sync(() => globalThis.confirm(question))
-)
 
 // The fields as the thing has them
 const typedOf = (thing: Thing): Typed => ({

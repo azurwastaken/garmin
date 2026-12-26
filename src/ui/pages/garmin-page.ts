@@ -30,6 +30,7 @@ import { Api, failureOf } from '../rpc.ts'
 import { AccountRow, dayOf, since, timeOf } from '../strava/account-row.ts'
 import type { AccountState } from '../strava/account-row.ts'
 import { StravaCard, stravaState } from '../strava/strava-card.ts'
+import { Confirm } from '../strength/device.ts'
 import { YazioCard, yazioState } from '../yazio/yazio-card.ts'
 
 // The accounts the app reads and writes: Garmin first (log it in with its email, its password, then
@@ -279,12 +280,6 @@ const QUESTIONS: Record<typeof Account.Type, string> = {
   garmin: 'Oublier la session Garmin ? Il faudra se reconnecter (avec le code reçu).',
   withings: 'Oublier la session Withings ?',
 }
-
-// The browser's own yes or no
-const Confirm = Command.make('Confirm', { args: { question: Schema.String } }, ({ question }) =>
-  // oxlint-disable-next-line eslint/no-alert -- the browser's own dialog is the question asked
-  Effect.sync(() => globalThis.confirm(question))
-)
 
 const GarminPageMessage = UiSchema.TaggedEnum({
   ClickedSyncNow: {},
