@@ -1,0 +1,815 @@
+import { Array as Arr, Number as Num, Option, Order, Schema, String as Str, pipe } from 'effect'
+
+import { addDays, daysBetween, isDay, mondayOf } from '../days.ts'
+import { fmt, hours, longDay, plural, shortDate, sport as sportName } from '../format.ts'
+import { PAIN_CAP } from '../morning/decision.ts'
+import { restingOn, StatusDay } from '../morning/status.ts'
+import type { StatusPeriod } from '../morning/status.ts'
+import { mean, present, round } from '../numbers.ts'
+import { sportFamily, stillPlanned } from '../nutrition/day-type.ts'
+import type { DoneSession, PlannedSession } from '../nutrition/day-type.ts'
+
+// The week as a coach reads it, without I/O: what was planned and what was done day by day, what it
+// means in one to three sentences, the figures against the weeks before, and the one thing to
+// change next week. The calendar's planned sessions and the activities are matched as the
+// nutrition plan matches them (day-type.ts's stillPlanned). Each optional part (strength, body,
+// goals, nutrition, races) is read only while it is on: off, its input is null.
+
+// A Monday, the week's key
+export const Monday = StatusDay.check(
+  Schema.makeFilter((day) => (isDay(day) && mondayOf(day) === day) || 'a Monday, YYYY-MM-DD')
+)
+
+// The thresholds, each with its source
+// The week's load against the mean of the REFERENCE_WEEKS before: above LOAD_RATIO it rose too
+// fast, under LOAD_LOW it fell. The acute:chronic workload ratio's bounds and its four-week chronic
+// window (Gabbett 2016, Br J Sports Med 50(5):273-280)
+export const LOAD_RATIO = 1.3
+const LOAD_LOW = 0.8
+export const REFERENCE_WEEKS = 4
+// A race this close changes the week: the app's own rule (a taper's last days)
+const RACE_WITHIN_DAYS = 10
+// Hours a night: AASM and SRS 2015, adults 7 h at least (the nutrition levers' SLEEP_MIN_H)
+const SLEEP_MIN_H = 7
+// Nights measured before the week's sleep says anything: the app's own rule
+const MIN_NIGHTS = 3
+// Missed sessions that ask for a lighter calendar: the app's own rule
+const MISSED_LIMIT = 2
+// A figure within this share of its reference reads as usual: the app's own rule
+const USUAL_SHARE = 0.2
+// A week's nights within this many hours of the reference read as usual: the app's own rule
+const USUAL_SLEEP_H = 0.5
+// Days of the food diary before its protein is read, and the shortfall that asks for more: the
+// app's own rule
+const MIN_FOOD_DAYS = 3
+const PROTEIN_SHORT = 0.1
+
+// The weeks of the volume's columns, the week read the last
+export const VOLUME_WEEKS = 12
+
+const STRENGTH = 'strength_training'
+
+export interface WeekActivity extends DoneSession {
+  readonly id: number
+  readonly day: string
+  readonly name: string | null
+  readonly load: number | null
+  readonly ascent_m: number | null
+}
+
+// A calendar entry (planned_workouts)
+export interface WeekPlanned extends PlannedSession {
+  readonly id: number
+  readonly day: string
+}
+
+export interface WeekInputs {
+  // The week's Monday
+  readonly week: string
+  readonly today: string
+  // The first activity's day, the last planned day; null for none
+  readonly first_day: string | null
+  readonly last_planned: string | null
+  // The week's calendar entries
+  readonly planned: ReadonlyArray<WeekPlanned>
+  // The activities of the VOLUME_WEEKS weeks ending with the week
+  readonly activities: ReadonlyArray<WeekActivity>
+  // The nights measured over the REFERENCE_WEEKS weeks before and the week
+  readonly nights: ReadonlyArray<{ readonly day: string; readonly sleep_s: number }>
+  readonly statuses: ReadonlyArray<StatusPeriod>
+  // Today's decision (the morning's), when the week holds today
+  readonly decision: string | null
+  // Today's programme session for the player (A, B…), when the strength part is on
+  readonly player: string | null
+  // The strength sessions a week the programme asks for
+  readonly strength: { readonly target: number } | null
+  // The pains pinned over the week, by structure
+  readonly pains: ReadonlyArray<{ readonly label: string; readonly worst: number }> | null
+  // The goals' actions over the week's days: kept, and kept or missed
+  readonly goals: { readonly done: number; readonly due: number } | null
+  // The weight trend, when measured
+  readonly weight: { readonly kg_per_week: number } | null
+  // The plan's protein a day, and the protein of each day of the week the diary holds
+  readonly protein: {
+    readonly target_g: number | null
+    readonly days: ReadonlyArray<{ readonly day: string; readonly protein_g: number }>
+  } | null
+  readonly races: ReadonlyArray<{
+    readonly slug: string
+    readonly name: string
+    readonly date: string
+  }> | null
+}
+
+export type SessionState = 'done' | 'planned' | 'missed' | 'extra'
+
+export interface WeekSession {
+  readonly key: string
+  readonly state: SessionState
+  readonly name: string
+  readonly sport: string | null
+  // Done: what the watch measured; planned: the calendar's estimate
+  readonly minutes: number | null
+  readonly km: number | null
+  readonly load: number | null
+  // The activity that did it
+  readonly activity: number | null
+  // Its calendar entry, the one a move names
+  readonly schedule: number | null
+  // Today's strength session in the player
+  readonly player: string | null
+}
+
+export interface WeekDay {
+  readonly day: string
+  readonly today: boolean
+  readonly sessions: ReadonlyArray<WeekSession>
+  readonly decision: string | null
+}
+
+export type FigureKey = 'hours' | 'distance' | 'load' | 'ascent' | 'nights'
+
+export interface Figure {
+  readonly key: FigureKey
+  // null: to come, or unknown (a load no activity measured)
+  readonly value: number | null
+  // The mean of the weeks before; null without them
+  readonly reference: number | null
+  readonly word: string
+}
+
+export type ChangeKind = 'load' | 'missed' | 'sleep' | 'strength' | 'protein' | 'go_on'
+
+export interface Change {
+  readonly kind: ChangeKind
+  readonly text: string
+  readonly why: string
+  // Where to act: the next week, the nights, the strength programme, the food diary
+  readonly link: 'next' | 'sleep' | 'strength' | 'food' | null
+}
+
+export interface VolumeWeek {
+  readonly week: string
+  readonly run_h: number
+  readonly bike_h: number
+  readonly other_h: number
+}
+
+export interface Week {
+  readonly week: string
+  readonly today: string
+  readonly when: 'past' | 'current' | 'future'
+  // The Mondays around; null at the first data and past the last planned day
+  readonly previous: string | null
+  readonly next: string | null
+  readonly says: ReadonlyArray<string>
+  readonly days: ReadonlyArray<WeekDay>
+  // The weeks the figures are compared to (0 to REFERENCE_WEEKS)
+  readonly reference_weeks: number
+  readonly figures: ReadonlyArray<Figure>
+  // None for a week to come
+  readonly change: Change | null
+  // The days a session still to come can move to: today on, this week and the next
+  readonly move_days: ReadonlyArray<string>
+  readonly volume: ReadonlyArray<VolumeWeek>
+}
+
+const sumOf = (values: ReadonlyArray<number | null>) => Num.sumAll(present(values))
+const isOnFoot = (sport: string) => /running|walking/u.test(sport) || sport === 'hiking'
+const isBike = (sport: string) => /cycling|biking/u.test(sport)
+
+// The first of a list by an order
+const firstBy = <A>(list: ReadonlyArray<A>, order: Order.Order<A>): A | undefined =>
+  Option.getOrUndefined(Arr.head(Arr.sort(list, order)))
+
+// mardi
+const weekday = (day: string) => pipe(longDay(day), Str.split(' '), Arr.headNonEmpty)
+
+// « 2 séances manquées », agreeing with the count
+const counted = (count: number, noun: string, adjective: string) =>
+  `${plural(count, noun)} ${adjective}${count > 1 ? 's' : ''}`
+
+// --- The seven days
+
+const plannedSession = (
+  entry: WeekPlanned,
+  state: 'planned' | 'missed',
+  player: string | null
+): WeekSession => ({
+  key: `planned:${entry.id}`,
+  state,
+  name: entry.name,
+  sport: entry.sport,
+  minutes: round(entry.minutes),
+  km: round(entry.km, 1),
+  load: null,
+  activity: null,
+  schedule: entry.id,
+  player: state === 'planned' && entry.sport === STRENGTH ? player : null,
+})
+
+const doneSession = (entry: WeekPlanned, activity: WeekActivity | undefined): WeekSession => ({
+  key: `planned:${entry.id}`,
+  state: 'done',
+  name: entry.name,
+  sport: activity?.sport ?? entry.sport,
+  minutes: round(activity?.minutes ?? entry.minutes),
+  km: round(activity?.km ?? entry.km, 1),
+  load: round(activity?.load),
+  activity: activity?.id ?? null,
+  schedule: null,
+  player: null,
+})
+
+const extraSession = (activity: WeekActivity): WeekSession => ({
+  key: `activity:${activity.id}`,
+  state: 'extra',
+  name: activity.name ?? sportName(activity.sport),
+  sport: activity.sport,
+  minutes: round(activity.minutes),
+  km: round(activity.km, 1),
+  load: round(activity.load),
+  activity: activity.id,
+  schedule: null,
+  player: null,
+})
+
+// The activity that replaced a planned session: the first of its sport family, any for a session
+// of unknown sport (stillPlanned's rule)
+const replacing = (done: ReadonlyArray<WeekActivity>, entry: WeekPlanned) =>
+  Option.getOrUndefined(
+    Arr.findFirst(
+      done,
+      (activity) => entry.sport === null || sportFamily(activity.sport) === sportFamily(entry.sport)
+    )
+  )
+
+const dayOf = (inputs: WeekInputs, day: string): WeekDay => {
+  const done = Arr.filter(inputs.activities, (activity) => activity.day === day)
+  const planned = Arr.filter(inputs.planned, (entry) => entry.day === day)
+  const pending: ReadonlySet<WeekPlanned> = new Set(stillPlanned(done, planned))
+  const replaced = Arr.filter(planned, (entry) => !pending.has(entry))
+  const used = new Set(present(Arr.map(replaced, (entry) => replacing(done, entry)?.id ?? null)))
+  const state = day < inputs.today ? 'missed' : 'planned'
+  return {
+    day,
+    today: day === inputs.today,
+    sessions: [
+      ...Arr.map(planned, (entry) =>
+        pending.has(entry)
+          ? plannedSession(entry, state, day === inputs.today ? inputs.player : null)
+          : doneSession(entry, replacing(done, entry))
+      ),
+      ...Arr.map(
+        Arr.filter(done, (activity) => !used.has(activity.id)),
+        extraSession
+      ),
+    ],
+    decision: day === inputs.today ? inputs.decision : null,
+  }
+}
+
+// --- The figures
+
+interface Totals {
+  readonly count: number
+  readonly hours: number
+  readonly distance: number
+  // null when activities were done and none has a load
+  readonly load: number | null
+  readonly ascent: number
+}
+
+const totalsOf = (activities: ReadonlyArray<WeekActivity>): Totals => {
+  const loads = present(Arr.map(activities, (activity) => activity.load))
+  return {
+    count: activities.length,
+    hours: sumOf(Arr.map(activities, (activity) => activity.minutes)) / 60,
+    distance: sumOf(
+      Arr.map(activities, (activity) => (isOnFoot(activity.sport) ? activity.km : null))
+    ),
+    load: activities.length > 0 && loads.length === 0 ? null : Num.sumAll(loads),
+    ascent: sumOf(Arr.map(activities, (activity) => activity.ascent_m)),
+  }
+}
+
+const inWeek = (activities: ReadonlyArray<WeekActivity>, monday: string) =>
+  Arr.filter(activities, (activity) => activity.day >= monday && activity.day <= addDays(monday, 6))
+
+// The REFERENCE_WEEKS Mondays before, from the first activity's week on
+const referenceMondays = (week: string, firstDay: string | null): Array<string> =>
+  firstDay === null
+    ? []
+    : pipe(
+        Arr.range(1, REFERENCE_WEEKS),
+        Arr.map((back) => addDays(week, -7 * back)),
+        Arr.filter((monday) => monday >= mondayOf(firstDay)),
+        Arr.reverse
+      )
+
+// The mean of the reference weeks' totals: one figure's
+const meanOf = (weeks: ReadonlyArray<Totals>, pick: (totals: Totals) => number | null) =>
+  mean(present(Arr.map(weeks, pick)))
+
+// -1 under the reference, 0 as usual, 1 over it
+type Side = -1 | 0 | 1
+
+const byShare = (low: number, high: number) => (value: number, reference: number) => {
+  if (reference === 0) {
+    return value === 0 ? 0 : 1
+  }
+  const ratio = value / reference
+  if (ratio > high) {
+    return 1
+  }
+  return ratio < low ? -1 : 0
+}
+
+const byHours = (value: number, reference: number): Side => {
+  if (value - reference > USUAL_SLEEP_H) {
+    return 1
+  }
+  return reference - value > USUAL_SLEEP_H ? -1 : 0
+}
+
+const SIDES: Record<FigureKey, (value: number, reference: number) => Side> = {
+  hours: byShare(1 - USUAL_SHARE, 1 + USUAL_SHARE),
+  distance: byShare(1 - USUAL_SHARE, 1 + USUAL_SHARE),
+  load: byShare(LOAD_LOW, LOAD_RATIO),
+  ascent: byShare(1 - USUAL_SHARE, 1 + USUAL_SHARE),
+  nights: byHours,
+}
+
+// The figure's word: a week still going is not « moins » before its end (its nights are a mean)
+const wordOf = (
+  key: FigureKey,
+  value: number | null,
+  reference: number | null,
+  when: Week['when']
+): string => {
+  if (value === null) {
+    return when === 'future' ? 'à venir' : 'inconnue'
+  }
+  if (reference === null) {
+    return 'sans référence'
+  }
+  const side = SIDES[key](value, reference)
+  if (side === 0) {
+    return 'comme d’habitude'
+  }
+  if (side === 1) {
+    return 'plus que d’habitude'
+  }
+  return when === 'current' && key !== 'nights' ? 'en cours' : 'moins que d’habitude'
+}
+
+interface Measured {
+  readonly week: Totals
+  readonly reference: ReadonlyArray<Totals>
+  readonly nights: ReadonlyArray<number>
+  readonly referenceNights: ReadonlyArray<number>
+}
+
+const figuresOf = (measured: Measured, when: Week['when']): Array<Figure> => {
+  const known = when !== 'future'
+  const values: Record<FigureKey, readonly [number | null, number | null]> = {
+    hours: [measured.week.hours, meanOf(measured.reference, (totals) => totals.hours)],
+    distance: [measured.week.distance, meanOf(measured.reference, (totals) => totals.distance)],
+    load: [measured.week.load, meanOf(measured.reference, (totals) => totals.load)],
+    ascent: [measured.week.ascent, meanOf(measured.reference, (totals) => totals.ascent)],
+    nights: [mean(measured.nights), mean(measured.referenceNights)],
+  }
+  const digits: Record<FigureKey, number> = { hours: 1, distance: 1, load: 0, ascent: 0, nights: 1 }
+  return Arr.map(['hours', 'distance', 'load', 'ascent', 'nights'] as const, (key) => {
+    const [value, reference] = values[key]
+    const shown = known ? round(value, digits[key]) : null
+    const usual = round(reference, digits[key])
+    return { key, value: shown, reference: usual, word: wordOf(key, shown, usual, when) }
+  })
+}
+
+// --- What the week says
+
+interface Facts {
+  readonly inputs: WeekInputs
+  readonly when: Week['when']
+  readonly sunday: string
+  readonly sessions: ReadonlyArray<WeekSession & { readonly day: string }>
+  readonly measured: Measured
+  readonly referenceWeeks: number
+  // The week's load over the reference's; null when either is unknown
+  readonly ratio: number | null
+}
+
+const countOf = (facts: Facts, state: SessionState) =>
+  Arr.filter(facts.sessions, (session) => session.state === state).length
+
+const plannedCount = (facts: Facts) => facts.inputs.planned.length
+
+// The days the week has been ill or injured, up to today (a week to come: all of them), and the
+// heaviest of those periods
+const restingOf = (facts: Facts) => {
+  const last = facts.when === 'current' ? facts.inputs.today : facts.sunday
+  const days = Arr.filter(
+    Arr.map(Arr.range(0, daysBetween(facts.inputs.week, last)), (offset) =>
+      restingOn(facts.inputs.statuses, addDays(facts.inputs.week, offset))
+    ),
+    (status) => status !== null
+  )
+  return Arr.match(days, {
+    onEmpty: () => null,
+    onNonEmpty: (all) => ({ status: Arr.headNonEmpty(all), days: all.length }),
+  })
+}
+
+const isEmpty = (facts: Facts) =>
+  facts.when !== 'future' &&
+  facts.measured.week.count === 0 &&
+  facts.measured.nights.length === 0 &&
+  plannedCount(facts) === 0 &&
+  (facts.inputs.first_day === null || facts.inputs.first_day > facts.sunday)
+
+const restingSays = (
+  facts: Facts,
+  resting: NonNullable<ReturnType<typeof restingOf>>
+): Array<string> => {
+  const word = resting.status.kind === 'ill' ? 'malade' : 'blessé'
+  const waiting = countOf(facts, 'planned') + countOf(facts, 'missed')
+  return [
+    `Tu es ${word} depuis le ${shortDate(resting.status.from)}, ${plural(resting.days, 'jour')} cette semaine.`,
+    ...(waiting > 0
+      ? [
+          `${plural(waiting, 'séance')} ${waiting > 1 ? 'prévues attendent' : 'prévue attend'} que tu ailles mieux.`,
+        ]
+      : []),
+  ]
+}
+
+const futureSays = (facts: Facts): Array<string> => {
+  const count = plannedCount(facts)
+  if (count === 0) {
+    return ['Aucune séance prévue sur la montre pour cette semaine.']
+  }
+  const minutes = sumOf(Arr.map(facts.inputs.planned, (entry) => entry.minutes))
+  return [
+    `${counted(count, 'séance', 'prévue')}${minutes > 0 ? `, ${hours(minutes * 60)} au total` : ''}.`,
+  ]
+}
+
+// The longest session still to come: the one to drop when the load ran ahead
+const longestToCome = (facts: Facts) =>
+  firstBy(
+    Arr.filter(facts.sessions, (session) => session.state === 'planned'),
+    Order.flip(Order.mapInput(Order.Number, (session: WeekSession) => session.minutes ?? 0))
+  )
+
+const aheadSays = (facts: Facts, ratio: number): Array<string> => {
+  const reference = meanOf(facts.measured.reference, (totals) => totals.load)
+  const weeks =
+    facts.referenceWeeks === 1
+      ? 'de la semaine d’avant'
+      : `des ${facts.referenceWeeks} semaines d’avant`
+  const said = `Ta charge est de ${fmt(facts.measured.week.load)}, ${fmt(ratio, 1)} fois ta moyenne ${weeks} (${fmt(reference)}).`
+  if (facts.when !== 'current') {
+    return [said]
+  }
+  const drop = longestToCome(facts)
+  const left = daysBetween(facts.inputs.today, facts.sunday)
+  if (drop !== undefined) {
+    const minutes = drop.minutes === null ? '' : `, ${fmt(drop.minutes)} min`
+    return [said, `Retire ou raccourcis « ${drop.name} » de ${weekday(drop.day)}${minutes}.`]
+  }
+  return left > 0 ? [said, `Garde les ${plural(left, 'jour')} restants faciles.`] : [said]
+}
+
+const behindSays = (facts: Facts, missed: number): Array<string> => {
+  const toCome = countOf(facts, 'planned')
+  return [
+    `${counted(missed, 'séance', 'manquée')} sur ${plannedCount(facts)} ${plannedCount(facts) > 1 ? 'prévues' : 'prévue'}.`,
+    ...(facts.when === 'current' && toCome > 0 ? [`Il en reste ${toCome} d’ici dimanche.`] : []),
+  ]
+}
+
+const unplannedSays = (facts: Facts): string => {
+  const count = facts.measured.week.count
+  if (count === 0) {
+    return 'Aucune séance prévue sur la montre cette semaine.'
+  }
+  return `Rien n’était prévu sur la montre, tu as fait ${plural(count, 'séance')}.`
+}
+
+const onPlanSays = (facts: Facts): Array<string> => {
+  const planned = plannedCount(facts)
+  const done = countOf(facts, 'done')
+  const toCome = countOf(facts, 'planned')
+  const extra = countOf(facts, 'extra')
+  const all =
+    planned > 1 ? `Les ${planned} séances prévues sont faites.` : 'La séance prévue est faite.'
+  const said =
+    toCome === 0
+      ? all
+      : `${counted(done, 'séance', 'faite')} sur ${planned}, ${toCome} encore à venir.`
+  return [said, ...(extra > 0 ? [`Tu en as ajouté ${extra} en dehors du plan.`] : [])]
+}
+
+// The first sentences: the first case that applies
+const headline = (facts: Facts): Array<string> => {
+  if (isEmpty(facts)) {
+    return ['Aucune séance ni nuit enregistrée pour cette semaine.']
+  }
+  const resting = restingOf(facts)
+  if (resting !== null) {
+    return restingSays(facts, resting)
+  }
+  if (facts.when === 'future') {
+    return futureSays(facts)
+  }
+  if (facts.ratio !== null && facts.ratio > LOAD_RATIO) {
+    return aheadSays(facts, facts.ratio)
+  }
+  const missed = countOf(facts, 'missed')
+  if (missed > 0) {
+    return behindSays(facts, missed)
+  }
+  if (facts.when === 'past' && facts.measured.week.count === 0 && plannedCount(facts) === 0) {
+    return ['Semaine de repos, aucune séance faite ni prévue.']
+  }
+  return plannedCount(facts) === 0 ? [unplannedSays(facts)] : onPlanSays(facts)
+}
+
+const firstWeekSays = (facts: Facts) =>
+  facts.when !== 'future' && facts.referenceWeeks === 0 && facts.measured.week.count > 0
+    ? 'C’est ta première semaine avec des données, pas encore de moyenne pour comparer.'
+    : null
+
+// The nearest race within RACE_WITHIN_DAYS of today (of its Monday, for a week to come)
+const raceSays = (facts: Facts) => {
+  if (facts.when === 'past') {
+    return null
+  }
+  const from = facts.when === 'future' ? facts.inputs.week : facts.inputs.today
+  const race = firstBy(
+    Arr.filter(
+      facts.inputs.races ?? [],
+      (one) => one.date >= from && daysBetween(from, one.date) <= RACE_WITHIN_DAYS
+    ),
+    Order.mapInput(Order.String, (one: { readonly date: string }) => one.date)
+  )
+  if (race === undefined) {
+    return null
+  }
+  const days = daysBetween(facts.inputs.today, race.date)
+  return days === 0
+    ? `« ${race.name} » est aujourd’hui.`
+    : `« ${race.name} » est dans ${plural(days, 'jour')}, garde la semaine légère.`
+}
+
+const nightsSays = (facts: Facts) => {
+  const { nights } = facts.measured
+  const average = mean(nights)
+  return average !== null &&
+    nights.length >= MIN_NIGHTS &&
+    Arr.every(nights, (night) => night < SLEEP_MIN_H)
+    ? `Tes ${nights.length} nuits font ${hours(average * 3600)} en moyenne, toutes sous ${SLEEP_MIN_H} h.`
+    : null
+}
+
+const painSays = (facts: Facts) => {
+  const pain = firstBy(
+    Arr.filter(facts.inputs.pains ?? [], (one) => one.worst >= PAIN_CAP),
+    Order.flip(Order.mapInput(Order.Number, (one: { readonly worst: number }) => one.worst))
+  )
+  return pain === undefined
+    ? null
+    : `Tu as noté une douleur à ${fmt(pain.worst)}/10 (${pain.label}).`
+}
+
+const goalsSays = (facts: Facts) => {
+  const goals = facts.inputs.goals
+  return goals === null || goals.due === 0
+    ? null
+    : `Tu as tenu ${plural(goals.done, 'action')} de tes objectifs sur ${goals.due}.`
+}
+
+const weightSays = (facts: Facts) => {
+  const weight = facts.inputs.weight
+  if (weight === null) {
+    return null
+  }
+  const size = Math.abs(weight.kg_per_week)
+  if (size < 0.05) {
+    return 'Ton poids est stable, moins de 0,1 kg par semaine.'
+  }
+  return `Ton poids ${weight.kg_per_week < 0 ? 'baisse' : 'monte'} de ${fmt(size, 1)} kg par semaine.`
+}
+
+const saysOf = (facts: Facts): Array<string> =>
+  Arr.take(
+    [
+      ...headline(facts),
+      ...present([
+        firstWeekSays(facts),
+        raceSays(facts),
+        nightsSays(facts),
+        painSays(facts),
+        goalsSays(facts),
+        weightSays(facts),
+      ]),
+    ],
+    3
+  )
+
+// --- The one thing to change next week
+
+const strengthChange = (facts: Facts): Change | null => {
+  const { strength } = facts.inputs
+  if (strength === null) {
+    return null
+  }
+  // shortcut: the watch's strength sessions alone, not the app's logbook; read it if they part
+  const count = Arr.filter(
+    facts.sessions,
+    (session) =>
+      session.sport === STRENGTH &&
+      (session.state === 'done' || session.state === 'extra' || session.state === 'planned')
+  ).length
+  return count >= strength.target
+    ? null
+    : {
+        kind: 'strength',
+        text: `Cale ${plural(strength.target, 'séance')} de renfo la semaine prochaine.`,
+        why: `${fmt(count)} sur ${strength.target} cette semaine.`,
+        link: 'strength',
+      }
+}
+
+const proteinChange = (facts: Facts): Change | null => {
+  const { protein } = facts.inputs
+  const target = protein?.target_g ?? null
+  const days = Arr.filter(protein?.days ?? [], (day) => day.day <= facts.inputs.today)
+  const eaten = mean(Arr.map(days, (day) => day.protein_g))
+  if (target === null || eaten === null || days.length < MIN_FOOD_DAYS) {
+    return null
+  }
+  return eaten >= target * (1 - PROTEIN_SHORT)
+    ? null
+    : {
+        kind: 'protein',
+        text: `Ajoute des protéines, vise ${fmt(target)} g par jour.`,
+        why: `${fmt(eaten)} g par jour en moyenne sur ${days.length} jours notés.`,
+        link: 'food',
+      }
+}
+
+const changeOf = (facts: Facts): Change | null => {
+  if (facts.when === 'future') {
+    return null
+  }
+  const missed = countOf(facts, 'missed')
+  const nights = mean(facts.measured.nights)
+  const load = facts.measured.week.load
+  if (facts.ratio !== null && facts.ratio > LOAD_RATIO) {
+    return {
+      kind: 'load',
+      text: `Allège la semaine prochaine, vise une charge vers ${fmt(meanOf(facts.measured.reference, (totals) => totals.load))}.`,
+      why: `Cette semaine ${fmt(load)}, ${fmt(facts.ratio, 1)} fois ta moyenne.`,
+      link: 'next',
+    }
+  }
+  if (missed >= MISSED_LIMIT) {
+    return {
+      kind: 'missed',
+      text: 'Prévois moins de séances la semaine prochaine, et tiens-les.',
+      why: `${counted(missed, 'séance', 'manquée')} sur ${plannedCount(facts)}.`,
+      link: 'next',
+    }
+  }
+  if (nights !== null && facts.measured.nights.length >= MIN_NIGHTS && nights < SLEEP_MIN_H) {
+    return {
+      kind: 'sleep',
+      text: `Couche-toi plus tôt pour viser ${SLEEP_MIN_H} h par nuit.`,
+      why: `Tes nuits font ${hours(nights * 3600)} en moyenne cette semaine.`,
+      link: 'sleep',
+    }
+  }
+  return (
+    strengthChange(facts) ??
+    proteinChange(facts) ?? {
+      kind: 'go_on',
+      text: 'Rien à changer, continue sur ce rythme.',
+      why: `${missed === 0 ? 'Aucune séance manquée' : counted(missed, 'séance', 'manquée')}${facts.ratio === null ? '' : `, charge à ${fmt(facts.ratio, 1)} fois ta moyenne`}.`,
+      link: null,
+    }
+  )
+}
+
+// --- The week
+
+const volumeOf = (activities: ReadonlyArray<WeekActivity>, week: string): Array<VolumeWeek> =>
+  Arr.map(Arr.range(1 - VOLUME_WEEKS, 0), (back) => {
+    const monday = addDays(week, 7 * back)
+    const within = inWeek(activities, monday)
+    const hoursOf = (keep: (sport: string) => boolean) =>
+      round(
+        sumOf(Arr.map(within, (activity) => (keep(activity.sport) ? activity.minutes : null))) / 60,
+        1
+      ) ?? 0
+    return {
+      week: monday,
+      run_h: hoursOf((sport) => sportFamily(sport) === 'running'),
+      bike_h: hoursOf(isBike),
+      other_h: hoursOf((sport) => sportFamily(sport) !== 'running' && !isBike(sport)),
+    }
+  })
+
+const whenOf = (week: string, today: string): Week['when'] => {
+  if (addDays(week, 6) < today) {
+    return 'past'
+  }
+  return week > today ? 'future' : 'current'
+}
+
+// The days a session still to come can move to: from today (the week's Monday, for a week to
+// come) to the next week's Sunday
+const moveDaysOf = (week: string, today: string): Array<string> => {
+  const from = week > today ? week : today
+  const last = addDays(week, 13)
+  return from > last
+    ? []
+    : Arr.map(Arr.range(0, daysBetween(from, last)), (offset) => addDays(from, offset))
+}
+
+export const weekOf = (inputs: WeekInputs): Week => {
+  const { week, today } = inputs
+  const sunday = addDays(week, 6)
+  const when = whenOf(week, today)
+  const mondays = referenceMondays(week, inputs.first_day)
+  const nightsWithin = (from: string, to: string) =>
+    Arr.map(
+      Arr.filter(inputs.nights, (night) => night.day >= from && night.day <= to),
+      (night) => night.sleep_s / 3600
+    )
+  const measured: Measured = {
+    week: totalsOf(inWeek(inputs.activities, week)),
+    reference: Arr.map(mondays, (monday) => totalsOf(inWeek(inputs.activities, monday))),
+    nights: nightsWithin(week, sunday),
+    referenceNights: nightsWithin(addDays(week, -7 * REFERENCE_WEEKS), addDays(week, -1)),
+  }
+  const referenceLoad = meanOf(measured.reference, (totals) => totals.load)
+  const days = Arr.map(Arr.range(0, 6), (offset) => dayOf(inputs, addDays(week, offset)))
+  const facts: Facts = {
+    inputs,
+    when,
+    sunday,
+    sessions: Arr.flatMap(days, (day) =>
+      Arr.map(day.sessions, (session) => ({ ...session, day: day.day }))
+    ),
+    measured,
+    referenceWeeks: mondays.length,
+    ratio:
+      measured.week.load !== null && referenceLoad !== null && referenceLoad > 0
+        ? measured.week.load / referenceLoad
+        : null,
+  }
+  // The last week to go to: today's, or the last planned day's when later
+  const planned = inputs.last_planned === null ? null : mondayOf(inputs.last_planned)
+  const lastWeek = planned !== null && planned > mondayOf(today) ? planned : mondayOf(today)
+  return {
+    week,
+    today,
+    when,
+    previous:
+      inputs.first_day !== null && mondayOf(inputs.first_day) < week ? addDays(week, -7) : null,
+    next: addDays(week, 7) <= lastWeek ? addDays(week, 7) : null,
+    says: saysOf(facts),
+    days,
+    reference_weeks: mondays.length,
+    figures: figuresOf(measured, when),
+    change: changeOf(facts),
+    move_days: moveDaysOf(week, today),
+    volume: volumeOf(inputs.activities, week),
+  }
+}
+
+// Why a move is refused, in French; null when it can go to Garmin. `taken`: the calendar entries
+// already on its new day
+export const moveRefusal = (move: {
+  readonly today: string
+  readonly from: string
+  readonly to: string
+  readonly taken: number
+}): string | null => {
+  if (move.from < move.today) {
+    return 'Cette séance est passée, elle ne se déplace plus.'
+  }
+  if (move.to < move.today) {
+    return 'Ce jour est passé. Choisis aujourd’hui ou un jour à venir.'
+  }
+  if (move.to === move.from) {
+    return 'La séance est déjà ce jour-là.'
+  }
+  if (move.to > addDays(mondayOf(move.from), 13)) {
+    return 'Choisis un jour de cette semaine ou de la suivante.'
+  }
+  return move.taken > 0 ? `Le ${longDay(move.to)} a déjà une séance. Choisis un autre jour.` : null
+}
