@@ -780,6 +780,9 @@
   color: transparent;
   translate: 0 5px;
 }
+.race-marker.crowded.cutoff {
+  background: var(--critical);
+}
 /* A map area's download from IGN: its line, its progress, its button */
 .race-area {
   display: flex;

@@ -52,7 +52,7 @@
   --accent-ink: #fbfaf6;
   /* The five places, each a fill for its marks, an ink for its words, a tint for its quiet ground,
      and what is written on the fill. A chart's series are these (src/ui/styles/base.css) */
-  --day: #e8501a;
+  --day: #e54f1a;
   --day-ink: #a63807;
   --day-tint: #fde6da;
   --day-on: #17160f;
@@ -60,7 +60,7 @@
   --sport-ink: #0a50ab;
   --sport-tint: #dfeafb;
   --sport-on: #ffffff;
-  --meals: #b47a00;
+  --meals: #af7700;
   --meals-ink: #7c5200;
   --meals-tint: #fbefcf;
   --meals-on: #17160f;
