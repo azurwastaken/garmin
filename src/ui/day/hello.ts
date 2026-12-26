@@ -36,12 +36,12 @@ export const CoachWords = <M>(h: Html.H<M>, view: DayView) =>
       )
     )
 
-// What « Dis-moi » asks for at this part of the day
+// What « Dis-moi » asks for at this part of the day, short enough for a phone's field, whole
 const SAY_WORDS: Record<Part, string> = {
-  morning: 'Dis-moi ce que tu manges, ce que tu ressens…',
-  afternoon: 'Dis-moi ton déjeuner, ou envoie sa photo…',
-  evening: 'Dis-moi ce qu’il faut retenir pour demain…',
-  night: 'Dis-moi ce qui te trotte dans la tête…',
+  morning: 'Dis-moi un repas, une douleur…',
+  afternoon: 'Dis-moi ce que tu as mangé…',
+  evening: 'Dis-moi à quoi penser demain…',
+  night: 'Dis-moi ce que tu veux retenir…',
 }
 
 // « Dis-moi » under the coach's words: a field that is a button, it opens the sheet (ui/say), which

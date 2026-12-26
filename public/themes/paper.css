@@ -27,6 +27,8 @@
   --surface: #ffffff;
   /* What is sunk: a track, a chosen row, a hover */
   --wash: #ebebe8;
+  /* The one chosen of a few, raised on their track */
+  --chosen: #ffffff;
   --ink: #0a0a0a;
   --ink-2: #3a3a3a;
   --muted: #636363;
@@ -122,6 +124,7 @@
     --page: #141311;
     --surface: #1c1b18;
     --wash: #272521;
+    --chosen: #45413a;
     --ink: #ece8df;
     --ink-2: #c4bfb4;
     --muted: #9a958c;

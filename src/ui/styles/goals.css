@@ -260,9 +260,10 @@
   grid-template-columns: repeat(7, 44px);
   justify-content: start;
 }
+/* Beside the tick, its first mark under the action's first letter: 8px inside its 44px target */
 @media (min-width: 600px) {
   .goal-days {
-    padding-left: 56px;
+    padding-left: 48px;
   }
 }
 .goal-days > * {

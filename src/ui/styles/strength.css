@@ -73,7 +73,6 @@ p.renfo-warn {
   color: var(--muted);
   font: 400 13px/1.3 var(--sans);
 }
-/* What the pain rule changes, beside the exercise it changes */
 /* An exercise taken lighter: its sign in ochre, its words in the text's own grey */
 .renfo-soft {
   display: flex;
@@ -798,7 +797,7 @@ button.link.player-finish {
   cursor: pointer;
 }
 .player-effort button[aria-pressed='true'] {
-  background: var(--surface);
+  background: var(--chosen);
   color: var(--ink);
   box-shadow: var(--lift);
   font-weight: 680;
@@ -1044,7 +1043,7 @@ a.player-switch {
   color: var(--ink);
 }
 .exercises-kinds button[aria-pressed='true'] {
-  background: var(--surface);
+  background: var(--chosen);
   color: var(--ink);
   box-shadow: var(--lift);
 }

@@ -361,7 +361,6 @@ const LINED_UP = new Set([
   '.place-pages a { padding: 0 12px 0 46px }',
   // Under a row's words, past its 44px tick, or its mark and the gap after it
   '.thing-more { padding: 4px 0 16px 44px }',
-  '.goal-days { padding-left: 56px }',
   '.account-body { padding-left: 56px }',
   // The room of a row's button, 44px wide and 8px past the row's end
   '.things > li.thing { padding: 4px 36px 4px 0 }',
@@ -590,6 +589,7 @@ layer(Project.layer)((test) => {
         for (const text of ['ink', 'ink-2', 'muted']) {
           holds(text, 'wash')
         }
+        holds('ink', 'chosen')
         holds('accent-ink', 'accent')
         // A place's words on the page, on a panel, on its own tint; and on its fill, its -on
         for (const place of PLACES) {
@@ -611,20 +611,20 @@ layer(Project.layer)((test) => {
 
     test.effect.skipIf(!screen)('keeps an arc’s title at 4.5:1 on the dial and on the band', () =>
       Effect.gen(function* () {
-        const { shared } = yield* Project
+        const { css, shared } = yield* Project
         const tokens = yield* palette
         const rgb = (token: string) => channels(tokens[token] ?? '')
-        // The shares the sheets mix a place into the dial with (home.css, home-board.css)
+        // The shares a place is mixed into the dial with, in the shared sheets and in the theme's
         const shares = Arr.map(
           [
             ...Str.matchAll(
-              shared,
+              `${shared}\n${css[theme]}`,
               /color-mix\(in srgb, var\(--place\) (\d+)%, var\(--dial-lit\)\)/gu
             ),
           ],
           ([, share]) => Number(share) / 100
         )
-        expect(shares).toHaveLength(2)
+        expect(shares).not.toHaveLength(0)
         for (const place of PLACES) {
           for (const share of shares) {
             expect(
@@ -658,6 +658,12 @@ layer(Project.layer)((test) => {
         }
         // What is late on the day's dial: the panel's colour drawn on the alarm's
         holds('surface', 'critical')
+      })
+    )
+
+    test.effect('raises the one chosen of a few: lighter than its track, day and night', () =>
+      Effect.map(palette, (tokens) => {
+        expect(luminance(tokens['chosen'] ?? '')).toBeGreaterThan(luminance(tokens['wash'] ?? ''))
       })
     )
 

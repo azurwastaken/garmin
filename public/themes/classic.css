@@ -38,6 +38,8 @@
   --surface: #ffffff;
   /* What is sunk in either: a track, a chosen row, a quiet button */
   --wash: #e9e5da;
+  /* The one chosen of a few, raised on their track */
+  --chosen: #ffffff;
   --ink: #17160f;
   --ink-2: #4a473d;
   --muted: #666256;
@@ -129,6 +131,7 @@
     --page: #0f0f0d;
     --surface: #1b1b18;
     --wash: #262620;
+    --chosen: #45433a;
     --ink: #f3f0e7;
     --ink-2: #cfcbbf;
     --muted: #a19d90;

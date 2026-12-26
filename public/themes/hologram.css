@@ -43,6 +43,8 @@
   /* A panel: a black a step above the page */
   --surface: #0b1115;
   --wash: #141d22;
+  /* The one chosen of a few, raised on their track */
+  --chosen: #2b3b44;
   --ink: #eaf5f9;
   --ink-2: #b3c3ca;
   --muted: #8a9ca4;
@@ -156,6 +158,7 @@
     --page: #ffffff;
     --surface: #ffffff;
     --wash: #ebebe8;
+    --chosen: #ffffff;
     --ink: #0a0a0a;
     --ink-2: #3a3a3a;
     --muted: #636363;

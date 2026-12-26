@@ -314,7 +314,6 @@
   min-width: 4.5em;
   text-align: right;
 }
-/* The list to add, its meal and its one button, on a surface of its own */
 .food-draft-card {
   display: grid;
   gap: 16px;
@@ -359,7 +358,7 @@
   cursor: pointer;
 }
 .food-meal label:has(:checked) {
-  background: var(--surface);
+  background: var(--chosen);
   color: var(--ink);
   box-shadow: var(--lift);
 }
