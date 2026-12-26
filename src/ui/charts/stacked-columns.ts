@@ -247,56 +247,60 @@ export const StackedColumns = Html.component({
                   const cx = pad.left + band * index + band / 2
                   const segments = segmentsOf(valuesOf(column))
                   const left = cx - barW / 2
-                  return h.g
-                    .key(`column:${column.key}`)
-                    .class('mark', hover === index && 'on', h.props.lit === column.key && 'lit')
-                    .children(
-                      h.props.lit === column.key &&
-                        h.rect.class('lit-band').attrs({
-                          x: String(pad.left + band * index + 2),
-                          y: String(pad.top),
-                          width: String(Math.max(band - 4, 0)),
-                          height: String(plotH),
-                          rx: '6',
-                        }),
-                      Arr.map(segments, ({ series: at, from, to }, order) => {
-                        const color = series[at]?.color
-                        const y0 = y(from)
-                        const y1 = y(to)
-                        // The 2px gap: each segment above another gives up its bottom 2px
-                        const bottom = from > 0 ? y0 - 2 : y0
-                        const height = Math.max(bottom - y1, 0.5)
-                        if (order !== segments.length - 1) {
-                          return h.rect.key(String(at)).attrs({
-                            x: String(left),
-                            y: String(y1),
-                            width: String(barW),
-                            height: String(height),
+                  return (
+                    h.g
+                      .key(`column:${column.key}`)
+                      .class('mark', hover === index && 'on', h.props.lit === column.key && 'lit')
+                      // Its rank and the base it grows from on arrival (motion.css)
+                      .style({ '--order': String(index), '--base': `${y(0)}px` })
+                      .children(
+                        h.props.lit === column.key &&
+                          h.rect.class('lit-band').attrs({
+                            x: String(pad.left + band * index + 2),
+                            y: String(pad.top),
+                            width: String(Math.max(band - 4, 0)),
+                            height: String(plotH),
+                            rx: '6',
+                          }),
+                        Arr.map(segments, ({ series: at, from, to }, order) => {
+                          const color = series[at]?.color
+                          const y0 = y(from)
+                          const y1 = y(to)
+                          // The 2px gap: each segment above another gives up its bottom 2px
+                          const bottom = from > 0 ? y0 - 2 : y0
+                          const height = Math.max(bottom - y1, 0.5)
+                          if (order !== segments.length - 1) {
+                            return h.rect.key(String(at)).attrs({
+                              x: String(left),
+                              y: String(y1),
+                              width: String(barW),
+                              height: String(height),
+                              fill: color,
+                            })
+                          }
+                          const r = Math.min(4, height, barW / 2)
+                          return h.path.key(String(at)).attrs({
                             fill: color,
+                            d: `M${left},${bottom} V${y1 + r} Q${left},${y1} ${left + r},${y1} H${left + barW - r} Q${left + barW},${y1} ${left + barW},${y1 + r} V${bottom} Z`,
                           })
-                        }
-                        const r = Math.min(4, height, barW / 2)
-                        return h.path.key(String(at)).attrs({
-                          fill: color,
-                          d: `M${left},${bottom} V${y1 + r} Q${left},${y1} ${left + r},${y1} H${left + barW - r} Q${left + barW},${y1} ${left + barW},${y1 + r} V${bottom} Z`,
-                        })
-                      }),
-                      (columns.length - 1 - index) % every === 0 &&
-                        h.svgText
-                          .class('tick')
-                          .attrs({ x: String(cx), y: String(H - 6), 'text-anchor': 'middle' })
-                          .children(column.tick ?? shortDay(column.key)),
-                      h.rect
-                        .class('hit')
-                        .attrs({
-                          x: String(pad.left + band * index),
-                          y: String(pad.top),
-                          width: String(band),
-                          height: String(plotH),
-                        })
-                        .on('pointerenter', StackedColumnsMessage.EnteredColumn({ index }))
-                        .on('pointerleave', keptOnTouch(StackedColumnsMessage.LeftColumn()))
-                    )
+                        }),
+                        (columns.length - 1 - index) % every === 0 &&
+                          h.svgText
+                            .class('tick')
+                            .attrs({ x: String(cx), y: String(H - 6), 'text-anchor': 'middle' })
+                            .children(column.tick ?? shortDay(column.key)),
+                        h.rect
+                          .class('hit')
+                          .attrs({
+                            x: String(pad.left + band * index),
+                            y: String(pad.top),
+                            width: String(band),
+                            height: String(plotH),
+                          })
+                          .on('pointerenter', StackedColumnsMessage.EnteredColumn({ index }))
+                          .on('pointerleave', keptOnTouch(StackedColumnsMessage.LeftColumn()))
+                      )
+                  )
                 })
               ),
           ]

@@ -17,6 +17,14 @@ import { Api } from './rpc.ts'
 // decodes its own
 const Rendered = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown))
 
+// The app is opened: what plays on its arrival alone (the home's dial, the rows, the charts,
+// motion.css) has played by the time this runs, and stops for every page that comes after
+Effect.runFork(
+  Effect.sleep('1 second').pipe(
+    Effect.andThen(Effect.sync(() => document.documentElement.classList.add('opened')))
+  )
+)
+
 const container = document.querySelector('#app')
 const state = document.querySelector('#state')
 

@@ -851,7 +851,7 @@ const SessionPlayerNoDeps = Def.make({
         h.div
           .class('player-progress')
           .attr('aria-hidden', 'true')
-          .children(h.i.style({ width: `${Math.round((run.index / steps) * 100)}%` })),
+          .children(h.i.style({ '--share': `${Math.round((run.index / steps) * 100)}%` })),
         h.p
           .class('player-where')
           .children(

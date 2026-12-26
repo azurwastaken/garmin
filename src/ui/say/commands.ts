@@ -317,9 +317,11 @@ export class UndoKept extends Command.Service<UndoKept>()('say/UndoKept', {
   )
 }
 
-// « C'est noté. » stays this long
+// « C'est noté. » stays this long, in milliseconds: its line burns down in the same time (motion.css)
+export const TOAST_MS = 8000
+
 export const HideToast = Command.make(
   'HideToast',
   { args: { toast: Schema.Finite } },
-  ({ toast }) => Effect.as(Effect.sleep('8 seconds'), SayBoxMessage.ExpiredToast({ toast }))
+  ({ toast }) => Effect.as(Effect.sleep(TOAST_MS), SayBoxMessage.ExpiredToast({ toast }))
 )

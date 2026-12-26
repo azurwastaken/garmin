@@ -32,6 +32,7 @@ import { failureOf } from '../rpc.ts'
 import {
   AskSay,
   HideToast,
+  TOAST_MS,
   KeepAsIs,
   KeepDrafts,
   KeptJson,
@@ -1082,8 +1083,10 @@ const SayBoxNoDeps = Html.component({
       h.div.attrs({ 'aria-live': 'polite', 'aria-atomic': 'true' }).children(
         model.toast !== null &&
           h.div
-            .class('toast')
+            .class('toast', model.toast.error === null && 'timed')
             .attr('role', 'status')
+            // How long « Annuler » lasts, burnt down by a line at its foot (motion.css)
+            .style({ '--stays': `${TOAST_MS}ms` })
             .children(
               h.span(model.toast.error ?? 'C’est noté.'),
               h.button
