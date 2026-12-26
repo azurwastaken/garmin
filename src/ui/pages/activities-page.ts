@@ -1,42 +1,36 @@
-import {
-  Array as Arr,
-  Number as Num,
-  Option,
-  Order,
-  Record as Rec,
-  Schema,
-  String as Str,
-  pipe,
-} from 'effect'
+import { Array as Arr, Option, Order, Record as Rec, Schema, String as Str, pipe } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Component, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { ActivitiesView } from '../../api/views.ts'
-import { addDays, daysBetween, mondayOf, monthOf } from '../../days.ts'
+import { addDays, mondayOf, monthOf } from '../../days.ts'
 import {
   dayWords,
   fmt,
   hours,
   localTime,
   monthName,
+  ofWords,
   pace,
   plural,
   sessionName,
   shortDate,
   sport,
+  sportSaid,
   unbroken,
   withYear,
 } from '../../format.ts'
-import { StackedColumns } from '../charts/stacked-columns.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
 import { GetActivities } from '../queries/get-activities.ts'
 import { AppRoute } from '../routes.ts'
 
-// Séances, Sport's diary: what this week is against the usual one, twelve weeks of hours by sport,
-// then every session of the period, by week or by month, each row a link to it. One sport at a time
-// when the URL asks; the period is the page's own choice. From 1024px the period's sums stand
+// Séances, Sport's diary, where any session is found: what the period chosen holds in one
+// sentence, the sport and the period to choose, the period's time with its sessions, distance and
+// load and each sport's share (a way to that sport), then every session of the period, by week or
+// by month, each row a link to it. One sport at a time when the URL asks; the period is the page's
+// own choice. The week and its twelve weeks are Semaine's. From 1024px the period's card stands
 // beside the list.
 
 type Activity = ActivitiesView['activities'][number]
@@ -57,14 +51,13 @@ const PERIOD_SAID: Record<Period, string> = {
   all: 'Depuis le début',
 }
 
-// The weeks the usual one is the mean of (as the coach's week reads it, coach/week.ts), and the
-// weeks of the drawing
-const USUAL_WEEKS = 4
-const DRAWN_WEEKS = 12
-// Within this share of the usual week, a week is as usual; past HEAVY, it rose too fast (the
-// acute:chronic ratio's 1.3, Gabbett 2016, Br J Sports Med 50(5):273-280)
-const USUAL_SHARE = 0.1
-const HEAVY = 1.3
+// The period said within a sentence
+const PERIOD_WORDS: Record<Period, string> = {
+  weeks: 'en quatre semaines',
+  quarter: 'en trois mois',
+  year: 'en douze mois',
+  all: 'en tout',
+}
 
 // oxlint-disable-next-line eslint/no-redeclare -- one name for the schema and its type
 const ActivitiesMessage = UiSchema.TaggedEnum({
@@ -140,125 +133,61 @@ const groupsOf = (activities: ReadonlyArray<Activity>, period: Period) =>
       )
     : []
 
-// This week against the usual one: its time and sessions, the mean of the USUAL_WEEKS before (of
-// those since the first session), null when there is no week before
-export interface WeekStory {
-  readonly seconds: number
-  readonly count: number
-  readonly usual: { readonly seconds: number; readonly count: number } | null
-  // Days left in the week after today
-  readonly left: number
-  // The last session's day, when this week has none
-  readonly last: string | null
+// What the period holds, in one sentence: its sessions and where their time went; one sport's
+// sessions with their hours and the longest; an empty period, when the last one was; the first
+// session, as such. `all` is every session of the list, `ever` how many there are of every sport.
+export const periodLead = (
+  shown: ReadonlyArray<Activity>,
+  all: ReadonlyArray<Activity>,
+  ever: number,
+  period: Period,
+  today: string
+) => {
+  const words = PERIOD_WORDS[period]
+  const [last] = all
+  if (last === undefined) {
+    return 'Pas encore de séance.'
+  }
+  if (shown.length === 0) {
+    return `Aucune séance ${words}. La dernière, ${dayWords(last.day, today)}.`
+  }
+  if (ever === 1) {
+    return `Ta première séance, ${dayWords(last.day, today)}. Les suivantes s’ajouteront ici.`
+  }
+  const sums = periodSums(shown)
+  const [top] = sums.sports
+  if (top === undefined || sums.sports.length === 1) {
+    return `${plural(shown.length, 'séance')} ${ofWords(sportSaid(shown[0]?.sport ?? ''))} ${words}, ${timeSaid(sums.seconds)}${longestSaid(shown)}.`
+  }
+  return `${plural(shown.length, 'séance')} ${words}${whereTimeWent(top, sums.seconds)}.`
 }
 
-export const weekStory = (activities: ReadonlyArray<Activity>, today: string): WeekStory => {
-  const monday = mondayOf(today)
-  const thisWeek = Arr.filter(activities, (a) => a.day >= monday && a.day <= today)
-  const first = Arr.last(activities).pipe(Option.map((a) => mondayOf(a.day)))
-  const from = addDays(monday, -7 * USUAL_WEEKS)
-  const weeks = Option.match(first, {
-    onNone: () => 0,
-    onSome: (start) =>
-      Num.clamp(daysBetween(start > from ? start : from, monday) / 7, {
-        minimum: 0,
-        maximum: USUAL_WEEKS,
-      }),
-  })
-  const before = Arr.filter(activities, (a) => a.day >= from && a.day < monday)
-  return {
-    seconds: sumOf(thisWeek, secondsOf),
-    count: thisWeek.length,
-    usual:
-      weeks === 0
-        ? null
-        : { seconds: sumOf(before, secondsOf) / weeks, count: before.length / weeks },
-    left: 6 - daysBetween(monday, today),
-    last: thisWeek.length > 0 ? null : (activities[0]?.day ?? null),
+// The longest of one sport's sessions, by its distance when it has one, else by its time
+const longestSaid = (shown: ReadonlyArray<Activity>) => {
+  if (shown.length < 2) {
+    return ''
   }
+  const km = Arr.reduce(shown, 0, (most, a) => Math.max(most, a.distance_km ?? 0))
+  return km >= 0.05
+    ? `, la plus longue ${fmt(km, 1)} km`
+    : `, la plus longue ${timeSaid(Arr.reduce(shown, 0, (most, a) => Math.max(most, secondsOf(a))))}`
 }
 
-// What the week means, in the coach's words
-export const weekLead = (story: WeekStory, today: string) => {
-  const { seconds, count, usual } = story
-  if (count === 0) {
-    if (usual !== null && usual.count >= 0.5) {
-      return `Pas encore de séance cette semaine. D’habitude tu en fais ${fmt(usual.count)} par semaine.`
-    }
-    return story.last === null
-      ? 'Pas encore de séance.'
-      : `Pas de séance depuis ${dayWords(story.last, today)}.`
+// Where the time went: the sport that took the most of it
+const whereTimeWent = (
+  top: { readonly sport: string; readonly seconds: number },
+  total: number
+) => {
+  if (total === 0) {
+    return ''
   }
-  const done = plural(count, 'séance')
-  if (usual === null || usual.seconds === 0) {
-    return `${done} cette semaine, la reprise.`
+  const share = top.seconds / total
+  if (share >= 0.9) {
+    return `, presque tout le temps en ${sportSaid(top.sport)}`
   }
-  const share = seconds / usual.seconds
-  if (share >= HEAVY) {
-    return `Une semaine plus chargée que d’habitude, ${done} déjà. Garde les prochaines faciles.`
-  }
-  if (share >= 1 - USUAL_SHARE) {
-    return share > 1 + USUAL_SHARE
-      ? `Un peu plus que d’habitude cette semaine, ${done}.`
-      : `Une semaine comme d’habitude, ${done} jusqu’ici.`
-  }
-  if (story.left === 0) {
-    return `Une semaine plus calme que d’habitude, ${done}.`
-  }
-  return `${done} jusqu’ici, ${shareSaid(share)} de ton temps habituel.`
-}
-
-// How much of the usual week is done, in words
-const shareSaid = (share: number) => {
-  if (share < 0.4) {
-    return 'moins de la moitié'
-  }
-  return share < 0.6 ? 'la moitié' : 'les trois quarts'
-}
-
-// The sports drawn in the columns, the colour following the sport
-const FAMILIES = [
-  {
-    key: 'run',
-    label: 'Course',
-    color: 'var(--series-1)',
-    has: (s: string) => Str.includes(s, 'running'),
-  },
-  {
-    key: 'bike',
-    label: 'Vélo',
-    color: 'var(--series-2)',
-    has: (s: string) => Str.includes(s, 'cycling') || Str.includes(s, 'biking'),
-  },
-  { key: 'other', label: 'Autre', color: 'var(--series-3)', has: () => true },
-] as const
-const familyOf = (sportKey: string) =>
-  Arr.findFirstIndex(FAMILIES, (family) => family.has(sportKey)).pipe(Option.getOrElse(() => 2))
-
-// The DRAWN_WEEKS weeks ending with this one: hours by family, the families of none left out
-const weekColumns = (activities: ReadonlyArray<Activity>, today: string) => {
-  const monday = mondayOf(today)
-  const weeks = Arr.makeBy(DRAWN_WEEKS, (index) => addDays(monday, -7 * (DRAWN_WEEKS - 1 - index)))
-  const hoursOf = (week: string, family: number) =>
-    sumOf(
-      Arr.filter(activities, (a) => mondayOf(a.day) === week && familyOf(a.sport) === family),
-      secondsOf
-    ) / 3600
-  const table = Arr.map(weeks, (week) => Arr.map(FAMILIES, (_, family) => hoursOf(week, family)))
-  const kept = Arr.filter(
-    Arr.map(FAMILIES, (_, family) => family),
-    (family) => Arr.some(table, (values) => (values[family] ?? 0) > 0)
-  )
-  return {
-    columns: Arr.map(weeks, (week, index) => ({
-      key: week,
-      values: Arr.map(kept, (family) => table[index]?.[family] ?? 0),
-    })),
-    series: Arr.map(kept, (family) => {
-      const { key, label, color } = FAMILIES[family] ?? FAMILIES[2]
-      return { key, label, color }
-    }),
-  }
+  return share > 0.5
+    ? `, plus de la moitié du temps en ${sportSaid(top.sport)}`
+    : `, le plus de temps en ${sportSaid(top.sport)}`
 }
 
 // How hard a session was against the others of the list: their training loads in thirds
@@ -450,46 +379,17 @@ const Group = <M>(
         .children(Arr.map(group.activities, (activity) => SessionRow(h, activity, today, effort)))
     )
 
-// The week's figure against the usual one, and the twelve weeks that explain it
-const WeekCard = <M>(
-  h: Html.H<M>,
-  activities: ReadonlyArray<Activity>,
-  story: WeekStory,
-  today: string
-) => {
-  const { columns, series } = weekColumns(activities, today)
-  return h.section.class('card', 'session-week').children(
-    h.h2('Cette semaine'),
-    h.p.class('hero').children(timeSaid(story.seconds)),
-    h.p
-      .class('sub')
-      .children(
-        story.usual === null
-          ? plural(story.count, 'séance')
-          : `${plural(story.count, 'séance')}, sur ${timeSaid(story.usual.seconds)} d’habitude`
-      ),
-    StackedColumns(h, {
-      key: 'weeks',
-      props: {
-        columns,
-        series,
-        unit: 'h',
-        title: 'Heures par semaine et par sport, douze semaines',
-        height: 160,
-      },
-    })
-  )
-}
-
+// The period's card: its time large, its sessions, distance and load small, each sport's share of
+// the time a way to that sport's sessions, and the weeks one by one on Semaine
 const Sums = <M>(h: Html.H<M>, activities: ReadonlyArray<Activity>, period: Period) => {
   const sums = periodSums(activities)
   return h.section.class('card', 'session-sums').children(
     h.h2(PERIOD_SAID[period]),
+    h.p.class('hero').children(timeSaid(sums.seconds)),
     h.div
       .class('facts')
       .children(
         Fact(h, 'Séances', fmt(sums.count)),
-        Fact(h, 'Temps', timeSaid(sums.seconds)),
         Fact(h, 'Distance', fmt(sums.km), 'km'),
         Fact(h, 'Charge', fmt(sums.load))
       ),
@@ -497,27 +397,48 @@ const Sums = <M>(h: Html.H<M>, activities: ReadonlyArray<Activity>, period: Peri
       h.ul.class('sport-shares').children(
         Arr.map(sums.sports, (row) =>
           h.li.key(row.sport).children(
-            h.span
-              .class('sport-share-name')
+            h.a
+              .class('sport-share')
+              .attr('href', AppRoute.Activities.href({ search: { sport: row.sport } }))
               .children(
-                Icon(h, sportIcon(row.sport), 16),
-                sport(row.sport),
-                h.span.class('muted').children(fmt(row.count))
-              ),
-            h.span.class('sport-share-time').children(timeSaid(row.seconds)),
-            h.span
-              .class('bar')
-              .attr('aria-hidden', 'true')
-              .children(
-                h.i.style({
-                  width: `${Math.round((row.seconds / Math.max(sums.seconds, 1)) * 100)}%`,
-                })
+                h.span
+                  .class('sport-share-name')
+                  .children(
+                    Icon(h, sportIcon(row.sport), 16),
+                    sport(row.sport),
+                    h.span.class('muted').children(fmt(row.count))
+                  ),
+                h.span.class('sport-share-time').children(timeSaid(row.seconds)),
+                h.span
+                  .class('bar')
+                  .attr('aria-hidden', 'true')
+                  .children(
+                    h.i.style({
+                      width: `${Math.round((row.seconds / Math.max(sums.seconds, 1)) * 100)}%`,
+                    })
+                  )
               )
           )
         )
-      )
+      ),
+    h.a
+      .class('session-weekly')
+      .attr('href', AppRoute.Week.href())
+      .children('Voir semaine par semaine', Icon(h, 'arrow-right', 16))
   )
 }
+
+// What the three little bars of a row mean, once over the list
+const EffortKey = <M>(h: Html.H<M>) =>
+  h.p
+    .class('effort-key')
+    .children(
+      'Charge, de légère à forte',
+      h.span
+        .class('effort')
+        .attrs({ 'data-level': '3', 'aria-hidden': 'true' })
+        .children(h.i, h.i, h.i)
+    )
 
 // A figure with its label, its unit small beside it when it is known
 export const Fact = <M>(h: Html.H<M>, label: string, value: string, unit?: string) =>
@@ -563,26 +484,35 @@ const ActivitiesPageNoDeps = Html.component({
       const effort = effortOf(
         Arr.flatMap(shown, (a) => (a.training_load === null ? [] : [a.training_load]))
       )
-      const story = weekStory(activities, today)
+      const rated = Arr.some(shown, (a) => effort(a.training_load) !== null)
       return [
-        PageHead(h, weekLead(story, today)),
+        PageHead(
+          h,
+          periodLead(
+            shown,
+            activities,
+            Arr.reduce(sports, 0, (sum, row) => sum + row.count),
+            model.period,
+            today
+          )
+        ),
         h.div.class('sessions-page').children(
-          WeekCard(h, activities, story, today),
           Filters(h, chosen, sports, model.period),
           shown.length > 0 && Sums(h, shown, model.period),
           h.div.class('session-groups').children(
-            shown.length === 0
-              ? h.div.class('empty').children(
-                  h.p('Aucune séance sur cette période.'),
-                  h.button
-                    .class('secondary')
-                    .attr('type', 'button')
-                    .on('click', ActivitiesMessage.ChosePeriod({ period: 'all' }))
-                    .children('Voir tout')
-                )
-              : Arr.map(groupsOf(shown, model.period), (group) =>
-                  Group(h, group, byMonth(model.period), today, effort)
-                )
+            // The sentence over it says the period is empty
+            shown.length === 0 &&
+              h.div.class('empty').children(
+                h.button
+                  .class('secondary')
+                  .attr('type', 'button')
+                  .on('click', ActivitiesMessage.ChosePeriod({ period: 'all' }))
+                  .children('Voir toutes les séances')
+              ),
+            rated && EffortKey(h),
+            Arr.map(groupsOf(shown, model.period), (group) =>
+              Group(h, group, byMonth(model.period), today, effort)
+            )
           )
         ),
       ]

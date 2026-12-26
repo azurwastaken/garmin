@@ -16,14 +16,12 @@ import {
   effortOf,
   figuresOf,
   groupTitle,
+  periodLead,
   periodStart,
   timeSaid,
-  weekLead,
-  weekStory,
 } from './activities-page.ts'
-import type { WeekStory } from './activities-page.ts'
 
-// The diary of sessions: the week against the usual one, the sessions of the period by week or by
+// The diary of sessions: what the period holds, its card, the sessions of the period by week or by
 // month, the sport filter (links to the page with its search), and the sentences it is made of
 
 type Activity = ActivitiesView['activities'][number]
@@ -192,93 +190,84 @@ describe('the sentences of the diary', () => {
     })
   )
 
-  test.effect('holds this week against the four before', () =>
+  test.effect('says what the period holds, and where its time went', () =>
     Effect.sync(() => {
-      assert.deepStrictEqual(weekStory(all, TODAY), {
-        seconds: 2700,
-        count: 1,
-        usual: { seconds: 3000, count: 0.5 },
-        left: 4,
-        last: null,
-      })
-      // Only the weeks since the first session make the usual one
-      assert.deepStrictEqual(weekStory(Arr.take(all, 2), TODAY).usual, { seconds: 6600, count: 1 })
-      assert.strictEqual(weekStory([], TODAY).usual, null)
-      assert.strictEqual(weekStory(Arr.drop(all, 1), TODAY).last, '2026-03-14')
+      const quarter = Arr.take(all, 4)
+      assert.strictEqual(
+        periodLead(quarter, all, 5, 'quarter', TODAY),
+        '4 séances en trois mois, plus de la moitié du temps en course à pied.'
+      )
+      assert.strictEqual(
+        periodLead(Arr.drop(quarter, 2), all, 5, 'quarter', TODAY),
+        '2 séances en trois mois, plus de la moitié du temps en vélo.'
+      )
+      assert.strictEqual(
+        periodLead(Arr.drop(quarter, 1), all, 5, 'quarter', TODAY),
+        '3 séances en trois mois, le plus de temps en course à pied.'
+      )
+      assert.strictEqual(
+        periodLead(Arr.take(all, 3), all, 5, 'weeks', TODAY),
+        '3 séances en quatre semaines, plus de la moitié du temps en course à pied.'
+      )
+      assert.strictEqual(
+        periodLead(
+          [...Arr.take(all, 2), ...Arr.take(all, 2), ...Arr.take(Arr.drop(all, 3), 1)],
+          all,
+          5,
+          'all',
+          TODAY
+        ),
+        '5 séances en tout, presque tout le temps en course à pied.'
+      )
     })
   )
 
-  test.effect('says what the week means', () =>
+  test.effect('says one sport’s sessions with their time and the longest', () =>
     Effect.sync(() => {
-      const story = (changes: Partial<WeekStory>): WeekStory => ({
-        seconds: 3600,
-        count: 2,
-        usual: { seconds: 7200, count: 4 },
-        left: 3,
-        last: null,
-        ...changes,
-      })
+      const runs = Arr.filter(all, (a) => a.sport === 'running')
       assert.strictEqual(
-        weekLead(story({ seconds: 0, count: 0 }), TODAY),
-        'Pas encore de séance cette semaine. D’habitude tu en fais 4 par semaine.'
+        periodLead(runs, runs, 5, 'all', TODAY),
+        '3 séances de course à pied en tout, 3 h 20, la plus longue 21,1 km.'
+      )
+      // Without a distance, the longest by its time; alone, no longest
+      const strength = activity(13, '2026-02-03T19:00:00', 'strength_training', { moving_s: 2400 })
+      const renfo = Arr.filter(all, (a) => a.sport === 'strength_training')
+      assert.strictEqual(
+        periodLead([strength, ...renfo], [strength, ...renfo], 5, 'quarter', TODAY),
+        '2 séances de renfo en trois mois, 1 h 10, la plus longue 40 min.'
       )
       assert.strictEqual(
-        weekLead(story({ seconds: 0, count: 0, usual: null, last: '2026-03-14' }), TODAY),
-        'Pas de séance depuis samedi 14 mars.'
+        periodLead(renfo, [strength, ...renfo], 5, 'quarter', TODAY),
+        '1 séance de renfo en trois mois, 30 min.'
+      )
+    })
+  )
+
+  test.effect('says when the last session was, and the first one as such', () =>
+    Effect.sync(() => {
+      assert.strictEqual(
+        periodLead([], Arr.drop(all, 4), 5, 'weeks', TODAY),
+        'Aucune séance en quatre semaines. La dernière, dimanche 1er juin 2025.'
       )
       assert.strictEqual(
-        weekLead(story({ seconds: 0, count: 0, usual: null }), TODAY),
-        'Pas encore de séance.'
+        periodLead(Arr.take(all, 1), Arr.take(all, 1), 1, 'quarter', TODAY),
+        'Ta première séance, hier. Les suivantes s’ajouteront ici.'
       )
-      assert.strictEqual(
-        weekLead(story({ count: 1, usual: null }), TODAY),
-        '1 séance cette semaine, la reprise.'
-      )
-      assert.strictEqual(
-        weekLead(story({ seconds: 9800 }), TODAY),
-        'Une semaine plus chargée que d’habitude, 2 séances déjà. Garde les prochaines faciles.'
-      )
-      assert.strictEqual(
-        weekLead(story({ seconds: 8500 }), TODAY),
-        'Un peu plus que d’habitude cette semaine, 2 séances.'
-      )
-      assert.strictEqual(
-        weekLead(story({ seconds: 7000 }), TODAY),
-        'Une semaine comme d’habitude, 2 séances jusqu’ici.'
-      )
-      assert.strictEqual(
-        weekLead(story({ left: 0 }), TODAY),
-        'Une semaine plus calme que d’habitude, 2 séances.'
-      )
-      assert.strictEqual(
-        weekLead(story({ seconds: 2000 }), TODAY),
-        '2 séances jusqu’ici, moins de la moitié de ton temps habituel.'
-      )
-      assert.strictEqual(
-        weekLead(story({}), TODAY),
-        '2 séances jusqu’ici, la moitié de ton temps habituel.'
-      )
-      assert.strictEqual(
-        weekLead(story({ seconds: 5000 }), TODAY),
-        '2 séances jusqu’ici, les trois quarts de ton temps habituel.'
-      )
+      assert.strictEqual(periodLead([], [], 0, 'quarter', TODAY), 'Pas encore de séance.')
     })
   )
 })
 
 describe('ActivitiesPage', () => {
-  test.effect('holds the week against the usual one, then lists three months by week', () =>
+  test.effect('says what three months hold, their card, then lists them by week', () =>
     Effect.gen(function* () {
       const play = yield* pageAt()
       assert.strictEqual(play.root.head().title, 'Séances')
-      yield* play.expect(lead).toHaveText('Une semaine comme d’habitude, 1 séance jusqu’ici.')
-      yield* play.expect(Locator.className('hero')).toHaveText('45 min')
       yield* play
-        .expect(Locator.text('1 séance, sur 50 min d’habitude'))
-        .toHaveAttribute('class', 'sub')
-      yield* play
-        .expect(HtmlLocator.role('img', { name: /Heures par semaine et par sport/u }))
-        .toExist()
+        .expect(lead)
+        .toHaveText('4 séances en trois mois, plus de la moitié du temps en course à pied.')
+      // The week and its twelve weeks are Semaine's
+      yield* play.expect(HtmlLocator.role('img', { name: /Heures par semaine/u })).toBeAbsent()
       yield* play.expect(period).toHaveValue('quarter')
       yield* play.expect(groups).toHaveCount(3)
       for (const name of ['Cette semaine', 'La semaine dernière', 'Semaine du 19 janvier']) {
@@ -303,11 +292,23 @@ describe('ActivitiesPage', () => {
         .toHaveText(
           'Renfo A · Lourd et lentMardi 20 janvier, 19:0030 min110 bpmCharge parmi les plus légères de la liste'
         )
-      // The period summed up
+      // The period summed up: its time large, the rest small, each sport a way to its sessions
       yield* play.expect(HtmlLocator.role('heading', { name: 'Sur 3 mois' })).toExist()
+      yield* play.expect(Locator.className('hero')).toHaveText('4 h 35')
       yield* play
         .expect(Locator.className('facts').pipe(Locator.inside(Locator.className('session-sums'))))
-        .toHaveText('Séances4Temps4 h 35Distance71kmCharge420')
+        .toHaveText('Séances4Distance71kmCharge420')
+      const share = (name: RegExp) =>
+        Locator.inside(Locator.className('sport-shares'), HtmlLocator.role('link', { name }))
+      yield* play.expect(share(/^Vélo/u)).toHaveAttribute('href', '/activities?sport=cycling')
+      yield* play
+        .expect(share(/^Course à pied/u))
+        .toHaveAttribute('href', '/activities?sport=running')
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Voir semaine par semaine' }))
+        .toHaveAttribute('href', '/semaine')
+      // The rows' three bars, named once over the list
+      yield* play.expect(Locator.className('effort-key')).toHaveText('Charge, de légère à forte')
     }).pipe(over(serverOf(all)))
   )
 
@@ -356,9 +357,9 @@ describe('ActivitiesPage', () => {
       // What following the Vélo link does: the route's search changes, the page stays
       play.root.setProps({ route: AppRoute.Activities({ search: { sport: 'cycling' } }) })
       yield* play.expect(rows).toHaveCount(1)
-      yield* play
-        .expect(lead)
-        .toHaveText('Pas encore de séance cette semaine. D’habitude tu en fais 1 par semaine.')
+      yield* play.expect(lead).toHaveText('1 séance de vélo en trois mois, 1 h 30.')
+      // One sport: no shares to choose from
+      yield* play.expect(Locator.className('sport-shares')).toBeAbsent()
       yield* play
         .expect(sportLink('Vélo'))
         .toHaveAttributes({ class: 'on', 'aria-current': 'page' })
@@ -370,10 +371,15 @@ describe('ActivitiesPage', () => {
     Effect.gen(function* () {
       const play = yield* pageAt()
       yield* play.change(period, 'weeks')
-      yield* play.expect(Locator.text('Aucune séance sur cette période.')).toExist()
-      yield* play.click(HtmlLocator.role('button', { name: 'Voir tout' }))
+      yield* play
+        .expect(lead)
+        .toHaveText('Aucune séance en quatre semaines. La dernière, dimanche 1er juin 2025.')
+      yield* play.click(HtmlLocator.role('button', { name: 'Voir toutes les séances' }))
       yield* play.expect(rows).toHaveCount(1)
       yield* play.expect(period).toHaveValue('all')
+      // One session: nothing to rank it against
+      yield* play.expect(lead).toHaveText('1 séance de course à pied en tout, 45 min.')
+      yield* play.expect(Locator.className('effort-key')).toBeAbsent()
     }).pipe(over(serverOf(Arr.drop(all, 4))))
   )
 
