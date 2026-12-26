@@ -210,4 +210,41 @@ describe('HomeBoard', () => {
       yield* play.expect(heading('Énergie')).toExist()
     }).pipe(over(layer))
   })
+
+  test.effect('says what will come before the first night, and leaves out an empty load', () => {
+    const empty: DayView = {
+      ...VIEW,
+      night: null,
+      week: { ...VIEW.week, load: { last7: 0, before7: 0 } },
+      garmin: { ...VIEW.garmin, connected: false },
+    }
+    const memory = memoryTrackerOf(THINGS)
+    const layer = apiOf({
+      Settings: () => Effect.succeed({ theme: 'classic', home: 'board', features: [] }),
+      Day: () => Effect.succeed(empty),
+      Dashboard: () =>
+        Effect.sync(() => {
+          const read = dashboardOf()
+          return {
+            ...read,
+            dashboard: {
+              ...read.dashboard,
+              night: null,
+              nights: [],
+              weeks: Arr.map(WEEKS, (week) => ({ ...week, training_load: 0 })),
+            },
+          }
+        }),
+      ...memory.calls,
+    }).pipe(Layer.provideMerge(TestHost.layer()))
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play
+        .expect(Locator.className('board-waiting'))
+        .toHaveText(/dès que ta montre sera connectée/u)
+      yield* play.expect(link('Connecter Garmin')).toHaveAttribute('href', '/garmin')
+      yield* play.expect(heading('Ta nuit')).toBeAbsent()
+      yield* play.expect(heading('Charge d’entraînement')).toBeAbsent()
+    }).pipe(over(layer))
+  })
 })

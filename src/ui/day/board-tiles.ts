@@ -187,7 +187,9 @@ const ReadyTile = <M>(h: Html.H<M>, readiness: number | null, debt_h: number | n
 
 type Weeks = DashboardView['dashboard']['weeks']
 
+// No load in 12 weeks: no tile
 const LoadTile = <M>(h: Html.H<M>, load: DayView['week']['load'], weeks: Weeks) =>
+  (load.last7 > 0 || load.before7 > 0 || Arr.some(weeks, (week) => week.training_load > 0)) &&
   Tile(
     h,
     {
@@ -396,6 +398,21 @@ const TicksTile = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Featu
   )
 }
 
+// No night yet: what will come, and the way to it while the watch is not connected
+const Waiting = <M>(h: Html.H<M>, connected: boolean) =>
+  h.div
+    .key('waiting')
+    .class('empty board-waiting')
+    .children(
+      h.p(
+        connected
+          ? 'Ta nuit, ton cœur et ta charge viendront ici dès la prochaine synchro de ta montre.'
+          : 'Ta nuit, ton cœur et ta charge viendront ici dès que ta montre sera connectée.'
+      ),
+      !connected &&
+        h.a.class('cta quiet').attr('href', AppRoute.Garmin.href()).children('Connecter Garmin')
+    )
+
 const BoardTilesNoDeps = Html.component({
   name: 'BoardTiles',
   props: Schema.Struct({
@@ -425,6 +442,7 @@ const BoardTilesNoDeps = Html.component({
       .class('board-tiles')
       .attr('aria-label', 'Tes chiffres')
       .children(
+        night === null && Waiting(h, view.garmin.connected),
         night !== null && NightTile(h, night, nights),
         ReadyTile(h, night?.readiness ?? null, read?.dashboard.morning.sleep.debt_h ?? null),
         night !== null && HrvTile(h, night, nights),
