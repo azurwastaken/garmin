@@ -45,6 +45,9 @@ const card = (title: string) => HtmlLocator.role('heading', { name: title, level
 const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
 const text = (part: string) => Locator.text(part, { exact: false })
 const alert = HtmlLocator.role('alert')
+// What is drawn and in sight: not under a `hidden` element
+const shown = (locator: Locator.Locator) =>
+  Locator.and(locator, Locator.not(Locator.inside(Locator.attr('hidden'), locator)))
 // An action's last days, one of them, and today's tick
 const week = (action: string) => HtmlLocator.role('group', { name: `Derniers jours : ${action}` })
 const day = (action: string, named: string) => Locator.inside(week(action), button(named))
@@ -154,7 +157,7 @@ describe('GoalsPage', () => {
         .expect(HtmlLocator.role('heading', { name: 'Choisir une méthode', level: 3 }))
         .toExist()
       yield* play.expect(button('Proposer trois méthodes')).toHaveCount(1)
-      yield* play.expect(text('Ton objectif, ses chiffres')).toHaveCount(1)
+      yield* play.expect(shown(text('Ton objectif, ses chiffres'))).toHaveCount(1)
       // The closed one folded at the end, its day and its method as it ended
       yield* play.expect(text('Terminés (1)')).toExist()
       yield* play.expect(text('Atteint le 30 novembre')).toExist()
@@ -442,6 +445,24 @@ describe('GoalsPage', () => {
       yield* play.click(choice('Adapter'))
       yield* play.expect(adapter('Lire dix pages')).toExist()
       yield* play.expect(text('Ses jours comptent de nouveau')).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('keeps what was typed in a way on through a look at another', () => {
+    const { layer } = page([READING])
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(GoalsPage, {})
+      yield* play.type(adapting('Téléphone hors de la chambre', 'Quoi'), 'Téléphone dans l’entrée')
+      yield* play.click(choice('Changer'))
+      yield* play.expect(adapter('Téléphone hors de la chambre')).toBeAbsent()
+      yield* play.type(folded('textbox', 'Son nom'), 'Le soir au calme')
+      yield* play.click(choice('Adapter'))
+      yield* play.expect(shown(folded('textbox', 'Son nom'))).toBeAbsent()
+      yield* play
+        .expect(adapting('Téléphone hors de la chambre', 'Quoi'))
+        .toHaveValue('Téléphone dans l’entrée')
+      yield* play.click(choice('Changer'))
+      yield* play.expect(folded('textbox', 'Son nom')).toHaveValue('Le soir au calme')
     }).pipe(over(layer))
   })
 

@@ -391,6 +391,9 @@
   gap: 12px;
   margin-top: 24px;
 }
+.goal-change[hidden] {
+  display: none;
+}
 .goal-change > :is(details, .ask) {
   margin-top: 0;
 }
@@ -448,7 +451,7 @@
   margin-top: 24px;
   border-top: 1px solid var(--line);
 }
-.goal-change + .goal-more {
+.goal-change:not([hidden]) + .goal-more {
   margin-top: 12px;
 }
 .goal-more > details {

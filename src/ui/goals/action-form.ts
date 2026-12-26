@@ -105,7 +105,8 @@ const AdaptFormMessage = UiSchema.TaggedEnum({
 })
 
 // One action changed in place (« Adapter »): the same method and history, counted from today.
-// Open while the verdict names it, until the user opens or closes it.
+// Open while the verdict names it, until the user opens or closes it. Hidden while another way on is
+// chosen, it keeps what was typed.
 const AdaptFormNoDeps = Html.component({
   name: 'AdaptForm',
   props: Schema.Struct({
@@ -113,6 +114,7 @@ const AdaptFormNoDeps = Html.component({
     action: Json<Action>(),
     metrics: Json<ReadonlyArray<Metric>>(),
     named: Schema.Boolean,
+    hidden: Schema.Boolean,
   }),
   // What the user chose and typed, null until then: the action as the goals say shows
   model: Schema.Struct({
@@ -151,7 +153,10 @@ const AdaptFormNoDeps = Html.component({
   view: (h, model) =>
     h.details
       .class('line-more')
-      .attr('aria-label', `Adapter : ${h.props.action.text}`)
+      .attrs({
+        'aria-label': `Adapter : ${h.props.action.text}`,
+        hidden: h.props.hidden ? '' : undefined,
+      })
       .open(model.open ?? h.props.named)
       .on('toggle', ({ open }) => AdaptFormMessage.ToggledAdapt({ open }))
       .children(
