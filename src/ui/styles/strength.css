@@ -199,12 +199,12 @@ p.renfo-warn {
   outline: 2px dashed var(--place);
   outline-offset: -2px;
 }
-/* The 3D scene reads the page's root, not the place: the root's second and third series */
+/* The muscles worked, in the place's blue at the two strengths the 3D scene draws them */
 .renfo-key i.is-primary {
-  background: var(--sport);
+  background: var(--place);
 }
 .renfo-key i.is-secondary {
-  background: var(--ahead);
+  background: color-mix(in srgb, var(--place) 45%, var(--page));
 }
 .renfo-key i.is-pain-low {
   background: var(--good);
