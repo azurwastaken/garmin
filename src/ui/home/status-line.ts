@@ -135,7 +135,7 @@ const StatusLineNoDeps = Html.component({
             .class('secondary')
             .disabled(model.pending)
             .on('click', StatusLineMessage.ClickedEnd({ from: status.from, kind: status.kind }))
-            .children("C'est fini"),
+            .children('C’est fini'),
       model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error)
     )
   },
