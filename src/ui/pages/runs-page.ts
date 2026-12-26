@@ -5,14 +5,14 @@ import { Html } from 'effect/ui/html'
 
 import { RUNS_SPANS } from '../../api/periods.ts'
 import { addDays } from '../../days.ts'
-import { dayLabel, duration, fmt, pace, shortDate, unbroken } from '../../format.ts'
+import { dayLabel, duration, fmt, monthName, pace, shortDate, unbroken } from '../../format.ts'
 import { median, round } from '../../numbers.ts'
 import type { RunPeriod, RunRow, RunsSpan, RunsView } from '../../stats.ts'
 import { LineChart } from '../charts/line-chart.ts'
 import type { LinePoint } from '../charts/line-chart.ts'
 import { zoneParts } from '../charts/parts.ts'
 import { SegmentedBar } from '../charts/segmented-bar.ts'
-import { monthName, shortDay } from '../charts/shared.ts'
+import { shortDay } from '../charts/shared.ts'
 import type { ValueFormat } from '../charts/shared.ts'
 import { GetRuns } from '../queries/get-runs.ts'
 import { AppRoute } from '../routes.ts'
@@ -100,7 +100,7 @@ export const sameHeart = (runs: ReadonlyArray<RunRow>, today: string): SameHeart
     before: {
       pace_s: Math.round(paceAt(b, rate)),
       runs: before.length,
-      month: monthName(shortDate, addDays(today, -41)),
+      month: monthName(addDays(today, -41)),
     },
   }
 }

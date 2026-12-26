@@ -1,7 +1,5 @@
 import { assert, describe, test } from '@effect/vitest'
 
-import { shortDate } from '../../format.ts'
-
 import {
   arrowKey,
   formatValue,
@@ -9,9 +7,9 @@ import {
   labelEvery,
   minuteMark,
   minuteMarks,
-  monthName,
   niceMax,
   shortDay,
+  shortMonth,
 } from './shared.ts'
 
 const key = (
@@ -50,12 +48,10 @@ describe('shortDay', () => {
   })
 })
 
-describe('monthName', () => {
-  test('takes the month of a day as it is written, in full or short', () => {
-    assert.strictEqual(monthName(shortDate, '2026-08-01'), 'août')
-    assert.strictEqual(monthName(shortDate, '2026-02-14'), 'février')
-    assert.strictEqual(monthName(shortDay, '2026-07-01'), 'juil.')
-    assert.strictEqual(monthName(shortDay, '2026-05-20'), 'mai')
+describe('shortMonth', () => {
+  test('takes the month of a day, short', () => {
+    assert.strictEqual(shortMonth('2026-07-01'), 'juil.')
+    assert.strictEqual(shortMonth('2026-05-20'), 'mai')
   })
 })
 

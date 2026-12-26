@@ -15,10 +15,11 @@ import { Html } from 'effect/ui/html'
 import type { ActivitiesView } from '../../api/views.ts'
 import { addDays, daysBetween, mondayOf, monthOf } from '../../days.ts'
 import {
+  dayWords,
   fmt,
   hours,
   localTime,
-  longDay,
+  monthName,
   pace,
   plural,
   sessionName,
@@ -27,7 +28,6 @@ import {
   unbroken,
   withYear,
 } from '../../format.ts'
-import { monthName } from '../charts/shared.ts'
 import { StackedColumns } from '../charts/stacked-columns.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
@@ -84,16 +84,7 @@ const sumOf = (activities: ReadonlyArray<Activity>, value: (activity: Activity) 
 export const timeSaid = (seconds: number) =>
   seconds < 3600 ? `${fmt(Math.round(seconds / 60))} min` : hours(seconds)
 
-// aujourd’hui, hier, jeudi 24 décembre, mardi 3 juin 2025
-const dayWords = (day: string, today: string) => {
-  const ago = daysBetween(day, today)
-  if (ago === 0) {
-    return 'aujourd’hui'
-  }
-  return ago === 1 ? 'hier' : withYear(longDay, day, today)
-}
-
-// The same at the head of a line
+// A day as said, at the head of a line
 export const daySaid = (day: string, today: string) => Str.capitalize(dayWords(day, today))
 
 // A group of the list: its week's Monday or its month's first day, as said
@@ -110,7 +101,7 @@ export const groupTitle = (key: string, byMonth: boolean, today: string) => {
     : `Semaine du ${withYear(shortDate, key, today)}`
 }
 const monthTitle = (month: string, today: string) => {
-  const name = Str.capitalize(monthName(shortDate, month))
+  const name = Str.capitalize(monthName(month))
   return Str.slice(month, 0, 4) === Str.slice(today, 0, 4)
     ? name
     : `${name} ${Str.slice(month, 0, 4)}`

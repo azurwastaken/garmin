@@ -7,7 +7,7 @@ import type { RacesView } from '../../api/views.ts'
 import { daysBetween } from '../../days.ts'
 import { fmt, hours, unbroken } from '../../format.ts'
 import { SlugSchema } from '../../races/slug.ts'
-import { monthName, shortDay } from '../charts/shared.ts'
+import { shortMonth } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import { RaceProfile } from '../map/race-profile.ts'
 import {
@@ -134,7 +134,7 @@ const RaceRow = <M>(h: Html.H<M>, race: Listed, today: string) =>
           .attr('aria-hidden', 'true')
           .children(
             h.b(String(Number(Str.slice(race.date, 8, 10)))),
-            h.small(monthName(shortDay, race.date))
+            h.small(shortMonth(race.date))
           ),
         h.span
           .class('line-main')

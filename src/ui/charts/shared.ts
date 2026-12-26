@@ -75,11 +75,6 @@ export const formatValue = (format: ValueFormat, value: number): string => {
   }
 }
 
-// A day's month as `write` writes it: « novembre » with format.ts's shortDate, « nov. » with
-// shortDay
-export const monthName = (write: (day: string) => string, day: string) =>
-  Option.getOrElse(Arr.last(Str.split(write(day), ' ')), () => '')
-
 // 3 nov., from a day (YYYY-MM-DD)
 export const shortDay = (day: string) =>
   Option.match(DateTime.make(`${day}T12:00:00Z`), {
@@ -87,6 +82,10 @@ export const shortDay = (day: string) =>
     onNone: () => 'Invalid Date',
     onSome: DateTime.format({ locale: 'fr-FR', day: 'numeric', month: 'short', timeZone: 'UTC' }),
   })
+
+// nov.
+export const shortMonth = (day: string) =>
+  Option.getOrElse(Arr.last(Str.split(shortDay(day), ' ')), () => '')
 
 // The top of a value axis: the first round number at or above the largest value
 export const niceMax = (value: number) => {
