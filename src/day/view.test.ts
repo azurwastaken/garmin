@@ -256,3 +256,151 @@ describe('the brief', () => {
     expect(said(dayViewOf(dayInput(situation)).brief)).toStrictEqual(expected)
   })
 })
+
+describe('the day', () => {
+  test('links the figures to their page, and launches the programme’s session in the player', () => {
+    const view = dayViewOf(
+      dayInput({
+        clock: '07:42',
+        planned: [session('Renfo B', { sport: 'strength_training', kind: 'strength' })],
+        morning: {
+          strength: {
+            from: 'calendar',
+            title: 'Renfo B',
+            exercises: [],
+            flags: 0,
+            moves: [],
+            session: 'B',
+            place: { best: 'home', why: 'sans charge lourde' },
+            min_days_apart: 2,
+          },
+        },
+      })
+    )
+    expect(view.brief.lines[0]).toStrictEqual([
+      'Tu as bien dormi, ',
+      { text: '7 h 21', href: '/sleep' },
+      ', et ton cœur est calme.',
+    ])
+    expect(view.brief.action).toStrictEqual({
+      label: 'Lancer la séance',
+      href: '/renfo/seance?id=B&variant=maison',
+    })
+    expect(view.anytime[0]).toMatchObject({
+      kind: 'session',
+      state: 'now',
+      sport: 'strength_training',
+      href: '/renfo/seance?id=B&variant=maison',
+    })
+  })
+
+  test('says the night with its clocks and normals, the light, the week and the load', () => {
+    const view = dayViewOf(
+      dayInput({
+        clock: '13:00',
+        readings: readings({ hrv: 31 }),
+        activities: [
+          activity(1, '07:00', { day: '2026-12-07', minutes: 50 }),
+          activity(2, '18:00', { day: '2026-12-07', sport: 'cycling', minutes: 60 }),
+        ],
+        planned: [
+          session('Seuil', { day: '2026-12-07', minutes: 40 }),
+          session('Sortie longue', { day: '2026-12-09', minutes: 100, kind: 'long' }),
+        ],
+      })
+    )
+    expect(view).toMatchObject({
+      today: '2026-12-07',
+      clock: '13:00',
+      part: 'afternoon',
+      light: 'orange',
+      night: { from: '23:30', to: '06:51', hrv_normal: 40, resting_hr_normal: 54 },
+    })
+    expect(view.week.load).toStrictEqual({ last7: 420, before7: 380 })
+    expect(view.week.done_min).toBe(110)
+    expect(view.week.planned_min).toBe(100)
+    expect(
+      Arr.map(view.week.days, (day) => Arr.map(day.sessions, (one) => `${one.name} ${one.state}`))
+    ).toStrictEqual([
+      ['Course à pied done', 'Vélo done'],
+      [],
+      ['Sortie longue planned'],
+      [],
+      [],
+      [],
+      [],
+    ])
+    expect(view.week.days[0]?.today).toBe(true)
+  })
+
+  test('gives nothing of a part that is off, and no light or session without `today`', () => {
+    const view = dayViewOf(
+      dayInput({ clock: '07:42', today_on: false, planned: [session('Footing')] })
+    )
+    expect(view).toMatchObject({ light: null, energy: null, race: null, goals: [] })
+    expect(Arr.map([...view.moments, ...view.anytime], (moment) => moment.kind)).toStrictEqual([
+      'wake',
+    ])
+  })
+
+  test('gives the energy, the nearest race to come and the open goals of the parts on', () => {
+    const view = dayViewOf(
+      dayInput({
+        clock: '12:00',
+        food: food([
+          { kcal: 600, protein_g: 40 },
+          { kcal: null, protein_g: 5 },
+        ]),
+        races: [
+          {
+            _tag: 'Race',
+            slug: 'paris' as never,
+            name: 'Marathon de Paris',
+            date: '2027-04-11',
+            km: 42.2,
+            d_plus: 100,
+            d_minus: 100,
+            km_effort: 43,
+            planned: true,
+            predicted_s: 11_400,
+          },
+          {
+            _tag: 'Race',
+            slug: 'old' as never,
+            name: 'Semi passé',
+            date: '2026-10-01',
+            km: 21.1,
+            d_plus: 0,
+            d_minus: 0,
+            km_effort: 21,
+            planned: false,
+            predicted_s: null,
+          },
+          { _tag: 'Broken', slug: 'broken' as never, problem: 'GPX illisible' },
+        ],
+      })
+    )
+    expect(view.energy).toStrictEqual({
+      eaten_kcal: 600,
+      target_kcal: 2400,
+      protein_g: 45,
+      protein_target_g: 130,
+      at_least: true,
+    })
+    expect(view.race).toStrictEqual({
+      slug: 'paris',
+      name: 'Marathon de Paris',
+      date: '2027-04-11',
+      days: 125,
+      km: 42.2,
+      predicted_s: 11_400,
+    })
+  })
+
+  test('a plan sets tonight’s bed', () => {
+    const view = dayViewOf(dayInput({ clock: '22:05', plan: planned(690, 1170) }))
+    expect(Arr.findFirst(view.moments, (moment) => moment.kind === 'bed')).toMatchObject({
+      value: { clock: '23:30', state: 'now', detail: 'pour 8 h de sommeil' },
+    })
+  })
+})
