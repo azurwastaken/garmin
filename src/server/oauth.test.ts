@@ -317,7 +317,7 @@ layer(
       const html = yield* textOf(consent)
       expect(html).toContain('<title>Autoriser une application · Health</title>')
       // The client's name is the client's word: escaped
-      expect(html).toContain('<h1>Autoriser &lt;b&gt;Claude&lt;/b&gt; &amp; Code ?</h1>')
+      expect(html).toContain('<h1>Autoriser &lt;b&gt;Claude&lt;/b&gt; &amp; Code\u202F?</h1>')
       expect(html).not.toContain('<b>Claude</b>')
       expect(html).toContain('Retour vers <code>localhost:4567</code>')
       expect(html).toContain('<form method="post" action="/oauth/authorize">')

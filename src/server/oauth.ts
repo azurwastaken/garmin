@@ -168,7 +168,7 @@ const consentPage = (request: AuthorizeRequest, authorization: Authorization, th
   const back = new URL(authorization.redirect_uri)
   return page(
     'Autoriser une application',
-    `<h1>Autoriser ${escapeHtml(authorization.client_name)} ?</h1>
+    `<h1>Autoriser ${escapeHtml(authorization.client_name)}\u202F?</h1>
 <p><strong>${escapeHtml(authorization.client_name)}</strong> demande l’accès au MCP Health.</p>
 <ul>
 <li>Il pourra lire toutes tes données : activités, sommeil, santé, synchronisations.</li>
