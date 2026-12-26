@@ -168,7 +168,8 @@ describe('progressOf', () => {
 
   test('writes a catalog name with the typographic apostrophe', () => {
     assert.strictEqual(
-      typographic('tendon d’Achille, côté gauche'),
+      // The catalog's straight apostrophe, escaped
+      typographic('tendon d\u0027Achille, côté gauche'),
       'tendon d’Achille, côté gauche'
     )
     assert.strictEqual(typographic('Mollets'), 'Mollets')
