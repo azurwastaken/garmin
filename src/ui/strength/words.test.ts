@@ -81,7 +81,7 @@ describe('the end', () => {
       lighter: ['Fente bulgare'],
     })
     assert.deepStrictEqual(loadChanges([set('a', null), set('c', 20)], exercises), {
-      loaded: true,
+      loaded: false,
       heavier: [],
       lighter: [],
     })
@@ -114,6 +114,13 @@ describe('the end', () => {
     const bodyweight = loadChanges([set('a', null), set('b', null)], exercises)
     assert.isFalse(bodyweight.loaded)
     assert.strictEqual(summaryWords(2, bodyweight), '2 séries notées.')
+  })
+
+  // A first time on an exercise, its load to test, was « Mêmes charges que prévu. »
+  test('says nothing of the loads after loads nothing was planned for', () => {
+    const first = loadChanges([set('t', 20), set('t', 20)], { t: exercise('t', null, 'test') })
+    assert.isFalse(first.loaded)
+    assert.strictEqual(summaryWords(2, first), '2 séries notées.')
   })
 
   test('lists names inside a sentence', () => {
