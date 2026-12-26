@@ -7,7 +7,7 @@ import type { GoalView } from '../goals/plans.ts'
 import type { Things } from '../memory/thing.ts'
 import { EASY_SWAP_MIN } from '../morning/decision.ts'
 import type { SessionDecision } from '../morning/decision.ts'
-import type { Morning } from '../morning/morning.ts'
+import type { Morning, MorningSession } from '../morning/morning.ts'
 import type { Eaten } from '../nutrition/eaten.ts'
 import type { DayTarget } from '../nutrition/plan.ts'
 import type { ListedRace } from '../races/races.ts'
@@ -49,8 +49,6 @@ export interface DayInput {
   readonly goals: ReadonlyArray<GoalView> | null
   readonly races: ReadonlyArray<ListedRace> | null
 }
-
-type MorningSession = Morning['today']['sessions'][number]
 
 // The player of the programme's session, lightened as the morning lightens it; null for a
 // session that is none of the programme's
