@@ -404,6 +404,28 @@ describe('SayBox', () => {
     }).pipe(over(server.layer))
   })
 
+  test.effect('keeps the words that came to nothing, to keep as they are or say again', () => {
+    const server = serverOf({
+      say: () => Effect.succeed({ drafts: [], answer: null, dropped: [], at: AT }),
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'le code du portail est 4512')
+      yield* play.click(button('Envoyer'))
+      yield* play.expect(Locator.text('Rien à garder là-dedans.')).toExist()
+      yield* play.click(button('Dire autre chose'))
+      yield* play.expect(field).toHaveValue('le code du portail est 4512')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(button('Garder tel quel dans la mémoire'))
+      expect(server.calls.at(-1)).toStrictEqual([
+        'Remember',
+        { text: 'le code du portail est 4512' },
+      ])
+      yield* play.expect(toast).toHaveText('C’est noté.Annuler')
+    }).pipe(over(server.layer))
+  })
+
   test('Back brings neither the open box nor « Annuler » back', () => {
     const model = {
       open: true,

@@ -421,11 +421,21 @@ const Again = (h: Html.H<SayMessage>) =>
 const countWords = (count: number) =>
   count === 1 ? 'Une chose à garder' : `${count} choses à garder`
 
+const AsIsButton = (h: Html.H<SayMessage>, disabled: boolean) =>
+  h.button
+    .attrs({ type: 'button' })
+    .class('secondary')
+    .disabled(disabled)
+    .on('click', SayBoxMessage.ClickedKeepAsIs())
+    .children('Garder tel quel dans la mémoire')
+
+// `asIs`: the words that came to nothing can go to the memory as they are
 const Sorted = (
   h: Html.H<SayMessage>,
   state: Extract<State, { _tag: 'Sorted' }>,
-  pending: boolean
+  options: { readonly pending: boolean; readonly asIs: boolean }
 ) => {
+  const { pending } = options
   const alone = state.rows.length === 1
   return [
     h.div.class('say-body').children(
@@ -451,6 +461,7 @@ const Sorted = (
           .disabled(pending)
           .on('click', SayBoxMessage.ClickedKeepAll())
           .children(alone ? 'Garder' : 'Tout garder'),
+      options.asIs && !Arr.isReadonlyArrayNonEmpty(state.rows) && AsIsButton(h, pending),
       Again(h)
     ),
   ]
@@ -623,14 +634,7 @@ const Field = (h: Html.H<SayMessage>, model: Model, box: Box) => {
                 .children(sendLabel(box, failed !== null), Icon(h, 'arrow-up', 18))
           )
         ),
-        failed !== null &&
-          memory &&
-          h.button
-            .attrs({ type: 'button' })
-            .class('secondary')
-            .disabled(model.pending || Str.trim(model.text) === '')
-            .on('click', SayBoxMessage.ClickedKeepAsIs())
-            .children('Garder tel quel dans la mémoire'),
+        failed !== null && memory && AsIsButton(h, model.pending || Str.trim(model.text) === ''),
         box.assistant &&
           h.div.class('say-note').children(
             AskNote(h, {
@@ -681,7 +685,10 @@ const Body = (h: Html.H<SayMessage>, model: Model, box: Box) => {
       return Reading(h, state)
     }
     case 'Sorted': {
-      return Sorted(h, state, model.pending)
+      return Sorted(h, state, {
+        pending: model.pending,
+        asIs: Arr.contains(box.features, 'memory') && Str.isNonEmpty(Str.trim(model.text)),
+      })
     }
     case 'Answered': {
       return [
@@ -817,7 +824,13 @@ const SayBoxNoDeps = Html.component({
                 dropped,
               }
             : { _tag: 'Sorted', rows: rowsOf(drafts, model.next), answer, dropped, at, kept: [] }
-        return $.evolve({ state, text: '', photo: null, next: model.next + drafts.length })
+        // Nothing came of it: the words stay, to keep as they are or to say again
+        const empty = answer === null && !Arr.isReadonlyArrayNonEmpty(drafts)
+        return $.evolve({
+          state,
+          ...(empty ? {} : { text: '', photo: null }),
+          next: model.next + drafts.length,
+        })
       },
       FailedSay: ({ asked, reason }) =>
         asked === model.asked ? $.evolve({ state: { _tag: 'Failed', reason } }) : model,
@@ -898,8 +911,8 @@ const SayBoxNoDeps = Html.component({
       // What was kept of the drafts left keeps its « Annuler »
       ClickedNewSay: () =>
         model.state._tag === 'Sorted' && Arr.isReadonlyArrayNonEmpty(model.state.kept)
-          ? noted(model.state.kept, { state: WRITING, text: '', photo: null, error: null })
-          : $.evolve({ state: WRITING, text: '', photo: null, error: null }),
+          ? noted(model.state.kept, { state: WRITING, error: null })
+          : $.evolve({ state: WRITING, error: null }),
     })
   },
   subscriptions: () => [
