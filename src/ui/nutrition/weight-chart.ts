@@ -5,7 +5,16 @@ import { Html } from 'effect/ui/html'
 import { Json } from '../../api/rpcs.ts'
 import { fmt, longDay } from '../../format.ts'
 import type { WeightDay } from '../../nutrition/trend.ts'
-import { arrowKey, FollowPointer, Readout, Tooltip, WatchWidth } from '../charts/shared.ts'
+import {
+  arrowKey,
+  FollowPointer,
+  Readout,
+  shortMonth,
+  Tooltip,
+  WatchWidth,
+} from '../charts/shared.ts'
+
+import { kg } from './words.ts'
 
 // The weight as a trend (/nutrition): the 7-day mean as the line that speaks, each weigh-in a pale
 // dot under it, the plan's corridor faint behind, the target as a dashed line named on it. A
@@ -17,21 +26,6 @@ const PAD = { top: 24, right: 44, bottom: 28, left: 4 }
 const TARGET_REACH = 4
 
 type Day = Pick<WeightDay, 'day' | 'weight_kg' | 'mean' | 'lo' | 'hi'>
-
-const MONTHS = [
-  'janv.',
-  'févr.',
-  'mars',
-  'avr.',
-  'mai',
-  'juin',
-  'juil.',
-  'août',
-  'sept.',
-  'oct.',
-  'nov.',
-  'déc.',
-]
 
 const known = (value: number | null): value is number => value !== null
 
@@ -124,9 +118,7 @@ export const weightShape = (
   )
   const lastMean = last?.mean ?? null
   const months = Arr.flatMap(days, (day, index) =>
-    Str.endsWith('-01')(day.day)
-      ? [{ x: x(index), label: MONTHS[Number(Str.slice(5, 7)(day.day)) - 1] ?? '' }]
-      : []
+    Str.endsWith('-01')(day.day) ? [{ x: x(index), label: shortMonth(day.day) }] : []
   )
   return {
     lo,
@@ -155,8 +147,6 @@ const WeightMessage = UiSchema.TaggedEnum({
   PressedKey: { index: Schema.Finite },
   BlurredChart: {},
 })
-
-const kg = (value: number) => `${fmt(value, 1)}\u00A0kg`
 
 export const WeightChart = Html.component({
   name: 'WeightChart',

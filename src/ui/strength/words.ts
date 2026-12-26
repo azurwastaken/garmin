@@ -1,6 +1,7 @@
 import { Array as Arr, Number as Num, String as Str, pipe } from 'effect'
 
 import { fmt, namesSaid, plural } from '../../format.ts'
+import type { LastSession } from '../../strength/history.ts'
 import { EQUIPMENT_LABEL, kgLabel } from '../../strength/loads.ts'
 import type { LoggedSet } from '../../strength/log.ts'
 import type { Step } from '../../strength/steps.ts'
@@ -28,6 +29,23 @@ export const setLabel = (step: Step) =>
         step.side === null ? null : SIDE[step.side],
       ])
     : BLOCK[step.block]
+
+// A set the watch counted: « 10 × 22,5 kg », « 30 s », held together by no-break spaces (a line
+// breaks between two sets, never inside one)
+export const watchSetSaid = (set: LastSession['exercises'][number]['sets'][number]) => {
+  const said = Arr.join(
+    Arr.filter(
+      [
+        set.reps === null ? null : `${set.reps}`,
+        set.weight_kg === null ? null : `${fmt(set.weight_kg, 1)}\u00A0kg`,
+        set.reps === null && set.duration_s !== null ? `${fmt(set.duration_s)}\u00A0s` : null,
+      ],
+      (part) => part !== null
+    ),
+    '\u00A0×\u00A0'
+  )
+  return said === '' ? '–' : said
+}
 
 // A hold or a drill's time: « 30 s », whole minutes as such (« 5 min »)
 export const holdWords = (seconds: number) =>

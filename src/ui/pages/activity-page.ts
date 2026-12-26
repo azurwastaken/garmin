@@ -29,6 +29,7 @@ import { GetActivity } from '../queries/get-activity.ts'
 import { GetSettings } from '../queries/get-settings.ts'
 import { GetStrength } from '../queries/get-strength.ts'
 import { AppRoute } from '../routes.ts'
+import { watchSetSaid } from '../strength/words.ts'
 
 import { Fact, sportIcon, timeSaid } from './activities-page.ts'
 
@@ -445,24 +446,7 @@ const Intensity = <M>(h: Html.H<M>, zones: Zones) =>
   )
 
 type StrengthHistory = StrengthView['history']
-type WatchSet = NonNullable<StrengthHistory['last']>['exercises'][number]['sets'][number]
 type ProgressPoint = StrengthHistory['progressions'][number]['points'][number]
-
-// A set in words: « 10 × 22,5 kg », « 30 s », held together by no-break spaces
-const setSaid = (set: WatchSet) => {
-  const label = Arr.join(
-    Arr.filter(
-      [
-        set.reps === null ? null : `${set.reps}`,
-        set.weight_kg === null ? null : `${fmt(set.weight_kg, 1)}\u00A0kg`,
-        set.reps === null && set.duration_s !== null ? `${fmt(set.duration_s)}\u00A0s` : null,
-      ],
-      (part) => part !== null
-    ),
-    '\u00A0×\u00A0'
-  )
-  return label === '' ? '–' : label
-}
 
 // An exercise's sets in a session, as its progression keeps them
 const pointSaid = (point: ProgressPoint) =>
@@ -495,7 +479,7 @@ export const exercisesOf = (
       from: 'watch',
       exercises: Arr.map(last.exercises, (exercise) => ({
         name: exercise.name,
-        summary: Arr.join(Arr.map(exercise.sets, setSaid), ', '),
+        summary: Arr.join(Arr.map(exercise.sets, watchSetSaid), ', '),
       })),
     }
   }

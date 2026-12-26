@@ -26,6 +26,3 @@ export class ForgetThings extends UiRpc.CommandService<ForgetThings>()('memory/F
   tag: 'ForgetThings',
   invalidates: () => [MemoryTag],
 }) {}
-
-// The pages' one budget, still named here for src/ui/day/tick.ts
-export { REFETCH_BUDGET } from '../rpc.ts'

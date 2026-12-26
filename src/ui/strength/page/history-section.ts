@@ -6,6 +6,7 @@ import type { LastSession } from '../../../strength/history.ts'
 import type { LoggedView, StrengthView } from '../../../strength/strength.ts'
 import { StackedColumns } from '../../charts/stacked-columns.ts'
 import { Icon } from '../../kit/icons.ts'
+import { watchSetSaid } from '../words.ts'
 
 // The sessions done, folded: a week's count against the target over twelve weeks, the watch's last
 // session in full, the logbook of the sessions followed here, each removable
@@ -56,21 +57,6 @@ const Logbook = <M>(h: Html.H<M>, logged: ReadonlyArray<LoggedView>, state: Logb
         .children('La séance n’a pas été supprimée, réessaie.')
   )
 
-// A set in words: "10 × 22,5 kg", "30 s", held together by no-break spaces (a line breaks
-// between two sets, never inside one)
-const setLabel = (set: LastSession['exercises'][number]['sets'][number]) => {
-  const label = pipe(
-    [
-      set.reps === null ? null : `${set.reps}`,
-      set.weight_kg === null ? null : `${fmt(set.weight_kg, 1)}\u00A0kg`,
-      set.reps === null && set.duration_s !== null ? `${fmt(set.duration_s)}\u00A0s` : null,
-    ],
-    Arr.filter((part) => part !== null),
-    Arr.join('\u00A0×\u00A0')
-  )
-  return label === '' ? '–' : label
-}
-
 const LastWatch = <M>(h: Html.H<M>, last: LastSession) =>
   h.div.class('renfo-last').children(
     h.h3(`Dernière séance sur la montre, ${longDay(last.activity.day)}`),
@@ -82,20 +68,18 @@ const LastWatch = <M>(h: Html.H<M>, last: LastSession) =>
         }`
       ),
     // A fixed list: an exercise may come back later in the session
-    h.ul.class('lines').children(
-      Arr.map(last.exercises, (exercise) =>
-        h.li(
-          h.span.class('line-main').children(exercise.name),
-          h.span.class('line-side').children(
-            pipe(
-              exercise.sets,
-              Arr.map((set) => setLabel(set)),
-              Arr.join(' · ')
-            )
+    h.ul
+      .class('lines')
+      .children(
+        Arr.map(last.exercises, (exercise) =>
+          h.li(
+            h.span.class('line-main').children(exercise.name),
+            h.span
+              .class('line-side')
+              .children(pipe(exercise.sets, Arr.map(watchSetSaid), Arr.join(' · ')))
           )
         )
       )
-    )
   )
 
 export const HistorySection = <M>(

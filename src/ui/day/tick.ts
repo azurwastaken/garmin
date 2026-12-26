@@ -5,8 +5,8 @@ import { Html } from 'effect/ui/html'
 import { Json } from '../../api/rpcs.ts'
 import type { Moment, Tick } from '../../day/day.ts'
 import { TickAction } from '../goals/commands.ts'
-import { ChangeThing, REFETCH_BUDGET } from '../memory/commands.ts'
-import { failureOf } from '../rpc.ts'
+import { ChangeThing } from '../memory/commands.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 // Done, or not yet: a moment that has a box, a thing to remember or an action of a goal. The day is
 // read again once it is written, wherever it is ticked from.

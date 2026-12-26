@@ -12,7 +12,7 @@ import type { Plan } from '../../sleep-insights.ts'
 import type { SleepView } from '../../stats.ts'
 import { Icon } from '../kit/icons.ts'
 import { MealsTag } from '../queries/tags.ts'
-import { Api, failureOf } from '../rpc.ts'
+import { Api, failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 // The /sleep page's meal card: tonight's dinner and tomorrow's daylight from tonight's target (the
 // sleep analysis's plan), « J'ai dîné » in one tap, a meal at another time (yesterday's dinner after
@@ -47,10 +47,6 @@ class DeleteMeal extends UiRpc.CommandService<DeleteMeal>()('meals/DeleteMeal', 
   tag: 'DeleteMeal',
   invalidates: () => [MealsTag],
 }) {}
-
-// A write holds the card until the page's data is read again, so today's list has the meal when
-// the buttons come back; no longer than this
-const REFETCH_BUDGET = '10 seconds'
 
 // « Dîner du 26 novembre 2026 à 20:30 »
 const mealText = (meal: Meal) => {

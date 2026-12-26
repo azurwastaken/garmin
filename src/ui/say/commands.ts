@@ -4,7 +4,7 @@ import { Command, UiSchema } from 'effect/ui'
 
 import { Refused } from '../../api/rpcs.ts'
 import { PhotoJson } from '../../assistant/attachment.ts'
-import { InstantSchema } from '../../caffeine/intake.ts'
+import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
 import { StatusDay, StatusJson, StatusKindSchema } from '../../morning/status.ts'
 import { DraftJson } from '../../say/said.ts'
 import type { Draft } from '../../say/said.ts'
@@ -127,7 +127,6 @@ export class AskSay extends Command.Service<AskSay>()('say/AskSay', {
   )
 }
 
-const isInstant = Schema.is(InstantSchema)
 const decodeInstant = Schema.decodeUnknownEffect(InstantSchema)
 
 type Calls = typeof Api.Service

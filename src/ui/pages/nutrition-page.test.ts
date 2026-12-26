@@ -154,7 +154,7 @@ describe('NutritionPage', () => {
         .toHaveAttributes({ href: '/nutrition?days=365', 'aria-current': 'page', class: 'on' })
       yield* play
         .expect(
-          Locator.attr('aria-label', /^Poids sur 1 an, dernière pesée 70,4 kg le jeu\. 10 déc\./u)
+          Locator.attr('aria-label', /^Poids sur 1 an, dernière pesée 70,4\u00A0kg le jeu\. 10 déc\./u)
         )
         .toExist()
     })

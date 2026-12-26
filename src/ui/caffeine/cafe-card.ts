@@ -15,7 +15,7 @@ import type { CaffeineToday } from '../../caffeine/kinetics.ts'
 import { fmt, hours, plural } from '../../format.ts'
 import { Icon } from '../kit/icons.ts'
 import { CaffeineTag } from '../queries/tags.ts'
-import { Api, failureOf } from '../rpc.ts'
+import { Api, failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 // The Café card (/cafe): one tap per usual drink on its drawn cup, any other with its mg and time,
 // today's intakes (each deletable, the last tap undoable), the day's warnings (its limit, a strong
@@ -67,10 +67,6 @@ export class DeleteCaffeine extends UiRpc.CommandService<DeleteCaffeine>()(
     invalidates: () => [CaffeineTag],
   }
 ) {}
-
-// A write holds the card until the day is read again, so the intake it saved is in the list when
-// its undo shows; no longer than this
-const REFETCH_BUDGET = '10 seconds'
 
 // When coffee stops today: after the last one more that keeps the night, the page's own hour
 const noMoreSaid = (today: CaffeineToday) => {

@@ -12,7 +12,7 @@ export const DAY_LABEL: Record<DayType, string> = {
   long: 'Sortie longue',
 }
 
-export const kg = (value: number, digits = 1) => `${fmt(value, digits)} kg`
+export const kg = (value: number, digits = 1) => `${fmt(value, digits)}\u00A0kg`
 const perWeek = (value: number) => `${fmt(value, 2)} kg / semaine`
 
 // The status as words too, never as a color alone, with the plan's own thresholds

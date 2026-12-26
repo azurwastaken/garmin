@@ -7,7 +7,7 @@ import { dayWords, unbroken } from '../../format.ts'
 import { periodSaid, StatusDay, StatusKindSchema } from '../../morning/status.ts'
 import type { StatusPeriod } from '../../morning/status.ts'
 import { StatusTag } from '../queries/tags.ts'
-import { Api, failureOf } from '../rpc.ts'
+import { Api, failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 // The status period the day reads (ill, injured, away): since when, the athlete's own words under it,
 // two lines of them, and its end: « C'est fini » makes today its last day (today stays covered,
@@ -31,9 +31,6 @@ class EndStatus extends UiRpc.CommandService<EndStatus>()('home/EndStatus', {
   tag: 'EndStatus',
   invalidates: () => [StatusTag],
 }) {}
-
-// A write holds the line until the morning is read again: no longer than this
-const REFETCH_BUDGET = '10 seconds'
 
 // « Je ne me sens pas bien »: a status period, ill from today until it ends, the day read again
 export class SetStatus extends UiRpc.CommandService<SetStatus>()('home/SetStatus', {
