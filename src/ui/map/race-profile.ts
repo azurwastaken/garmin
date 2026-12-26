@@ -56,12 +56,12 @@ const RaceProfileMessage = UiSchema.TaggedEnum({
   BlurredProfile: {},
 })
 
-export const RaceProfileEvents = UiSchema.TaggedEnum({
+const RaceProfileEvents = UiSchema.TaggedEnum({
   Hovered: { index: Schema.NullOr(Schema.Finite) },
 })
 
 // A step of the arrows, in course points: 100 m
-export const PROFILE_STEP = 4
+const PROFILE_STEP = 4
 
 // The course point nearest a distance (m): the points go up with the distance
 export const indexAt = (track: ReadonlyArray<TrackPoint>, metres: number) => {
@@ -141,17 +141,19 @@ export const RaceProfile = Html.component({
     const span = Math.max(high - low, (total / 1000) * 8, 40)
     const floor = low - span * 0.08
     // The height drawn for that span; a flatter course keeps its scale and loses the empty sky
-    const full = height - pad.top - pad.bottom
+    // The numbered pins stand above the line; without them the drawing starts near its top
+    const top = numbered ? pad.top : 12
+    const full = height - top - pad.bottom
     const perMetre = full / (span * 1.12)
     const plotH = Num.clamp((high + span * 0.04 - floor) * perMetre, {
       minimum: full * 0.4,
       maximum: full,
     })
     const ceiling = floor + plotH / perMetre
-    const H = pad.top + plotH + pad.bottom
+    const H = top + plotH + pad.bottom
     const x = (metres: number) => pad.left + (metres / total) * plotW
-    const y = (altitude: number) => pad.top + (1 - (altitude - floor) / (ceiling - floor)) * plotH
-    const base = pad.top + plotH
+    const y = (altitude: number) => top + (1 - (altitude - floor) / (ceiling - floor)) * plotH
+    const base = top + plotH
     // One point in four for the drawing (every 100 m), the finish kept
     const drawn = Arr.filter(track, (_, i) => i % PROFILE_STEP === 0 || i === track.length - 1)
     const lineOf = (points: ReadonlyArray<TrackPoint>) =>
@@ -294,7 +296,7 @@ export const RaceProfile = Html.component({
               h.line.class('crosshair').attrs({
                 x1: String(x(hovered[3])),
                 x2: String(x(hovered[3])),
-                y1: String(pad.top - 8),
+                y1: String(top - 8),
                 y2: String(base),
               }),
               h.circle.class('profile-cursor').attrs({
