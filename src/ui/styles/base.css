@@ -85,10 +85,10 @@ body {
   --place-on: var(--ahead-on);
   --series-1: var(--ahead);
   --series-1-ink: var(--ahead-on);
-  --series-2: var(--sport);
-  --series-2-ink: var(--sport-on);
-  --series-3: var(--day);
-  --series-3-ink: var(--day-on);
+  --series-2: var(--day);
+  --series-2-ink: var(--day-on);
+  --series-3: var(--sport);
+  --series-3-ink: var(--sport-on);
   --series-4: var(--meals);
   --series-4-ink: var(--meals-on);
 }

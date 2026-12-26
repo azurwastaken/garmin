@@ -104,7 +104,7 @@
   --relief-3: #e4dfd3;
   --relief-4: #ddd8ca;
   --relief-5: #d7d1c2;
-  --relief-shade: #d2ccbd;
+  --relief-shade: #d4cebf;
   --relief-light: #ffffff;
   /* How the 3D body is drawn (src/ui/body/scene.ts): ink, its contours */
   --body-drawing: ink;
@@ -138,7 +138,7 @@
     --ring: #33322b;
     --accent: #f3f0e7;
     --accent-ink: #17160f;
-    --day: #ff7442;
+    --day: #f86f39;
     --day-ink: #ff9a72;
     --day-tint: #3a1e12;
     --day-on: #17160f;
@@ -146,24 +146,24 @@
     --sport-ink: #8fc1ff;
     --sport-tint: #11253d;
     --sport-on: #17160f;
-    --meals: #f0b52a;
+    --meals: #ca9400;
     --meals-ink: #f5c75c;
     --meals-tint: #33270b;
     --meals-on: #17160f;
-    --health: #b98bff;
+    --health: #ae83f7;
     --health-ink: #cfb0ff;
     --health-tint: #2a1e42;
     --health-on: #17160f;
-    --ahead: #33c48f;
+    --ahead: #29b985;
     --ahead-ink: #6fdbb1;
     --ahead-tint: #0f2e22;
     --ahead-on: #17160f;
-    --sky-morning: #4a2a17;
+    --sky-morning: #432614;
     --sky-afternoon: #16304c;
     --sky-evening: #40223a;
     --sky-night: #1c1c3e;
-    --sky-clouds: 0.09;
-    --sky-halo: 0.2;
+    --sky-clouds: 0.07;
+    --sky-halo: 0.15;
     --dial-lit: #2b2a24;
     --dial-dark: #171714;
     --dial-track: rgba(243, 240, 231, 0.07);

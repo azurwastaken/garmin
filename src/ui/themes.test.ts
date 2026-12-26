@@ -331,7 +331,6 @@ const HOOKS = new Set([
   // Parts of a page
   'home-day',
   'body-controls',
-  'body-form',
   'exercise',
   'renfo-evidence',
   // The session player's states
@@ -366,10 +365,6 @@ const GROUND = [
 ]
 // The places whose pages draw the race map: a race (ahead), an activity's track (sport)
 const MAPPED = ['ahead', 'sport']
-// The course's marks against the map's ground. Classic's day is 2.8:1 on its grid: a mark under 3:1
-// there always has its words beside it (the map's legend, the profile, the table) and never falls
-// under 2:1
-const MAP_MARK: Record<Theme, number> = { classic: 2, paper: 3, hologram: 3 }
 
 // Each theme's light or dark: the system's, or always dark
 const SCHEMES: Record<Theme, 'system' | 'dark'> = {
@@ -394,13 +389,6 @@ const PALETTES = Arr.flatMap(SHEETS, ({ theme, scheme }) =>
         { name: `${theme}, printed`, theme, over: PRINT, screen: false, dark: false },
       ]
 )
-// shortcut: classic's series miss the validator (in the light, its ahead and sport too close for a
-// colour-blind eye; at night, fills lighter than its band), its marks and contrasts hold; the theme
-// is the lead's, asked in the redesign's requests. Drop this once they pass.
-const UNVALIDATED = new Set(['classic, light', 'classic, dark'])
-// shortcut: classic's dark morning, under its clouds and its halo at their strongest, leaves --ink-2
-// at 4.35:1; asked in the redesign's requests. Drop this once its sky holds.
-const SKY_UNDER = new Set(['classic, dark'])
 const paletteOf = (css: string, over: string | undefined) => ({
   ...rootTokens(css),
   ...(over === undefined ? {} : rootTokens(css, over)),
@@ -599,23 +587,21 @@ layer(Project.layer)((test) => {
       })
     )
 
-    test.effect.skipIf(!screen || UNVALIDATED.has(name))(
-      'draws every place’s series to the data-viz bar',
-      () =>
-        Effect.gen(function* () {
-          const { seriesOf } = yield* Project
-          const tokens = yield* palette
-          for (const place of PLACES) {
-            const series = Arr.map(seriesOf[place] ?? [], (token: string) => tokens[token] ?? token)
-            expect(series, place).toHaveLength(4)
-            for (const ground of ['surface', 'page']) {
-              expect(
-                vizFailures(series, tokens[ground] ?? '', dark),
-                `${place} on --${ground}`
-              ).toStrictEqual([])
-            }
+    test.effect.skipIf(!screen)('draws every place’s series to the data-viz bar', () =>
+      Effect.gen(function* () {
+        const { seriesOf } = yield* Project
+        const tokens = yield* palette
+        for (const place of PLACES) {
+          const series = Arr.map(seriesOf[place] ?? [], (token: string) => tokens[token] ?? token)
+          expect(series, place).toHaveLength(4)
+          for (const ground of ['surface', 'page']) {
+            expect(
+              vizFailures(series, tokens[ground] ?? '', dark),
+              `${place} on --${ground}`
+            ).toStrictEqual([])
           }
-        })
+        }
+      })
     )
 
     test.effect.skipIf(!screen)('keeps the race map’s marks readable and apart', () =>
@@ -636,19 +622,14 @@ layer(Project.layer)((test) => {
           // blend these in sRGB with weights summing to at most 1, so no blend is lighter than its
           // lightest color nor darker than its darkest: the ends of the list bound them all
           for (const surface of GROUND) {
-            for (const mark of ['warning-ink', 'critical', 'accent']) {
+            for (const mark of [...marks, 'accent']) {
               expect(contrast(mark, surface), `--${mark} on --${surface}`).toBeGreaterThanOrEqual(3)
-            }
-            for (const mark of [down, flat]) {
-              expect(contrast(mark, surface), `--${mark} on --${surface}`).toBeGreaterThanOrEqual(
-                MAP_MARK[theme]
-              )
             }
           }
         }
       })
     )
-    test.effect.skipIf(!screen || SKY_UNDER.has(name))(
+    test.effect.skipIf(!screen)(
       'keeps the home’s words at 4.5:1 over its sky, its clouds and its halo at their strongest',
       () =>
         Effect.gen(function* () {

@@ -193,7 +193,7 @@
 }
 .body-history text {
   fill: var(--muted);
-  font: 540 12px/1 var(--sans);
+  font: 540 13px/1 var(--sans);
 }
 .body-history .body-history-figure {
   fill: var(--ink);
