@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html'
 import { Json, WebRpcs } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import { parisWall } from '../../days.ts'
-import { clock, fullDate } from '../../format.ts'
+import { clock, fullDate, unbroken } from '../../format.ts'
 import { MEAL_KINDS, MEAL_LABELS, MealJson } from '../../meals/meal.ts'
 import type { Meal } from '../../meals/meal.ts'
 import type { Plan } from '../../sleep-insights.ts'
@@ -58,7 +58,7 @@ const mealText = (meal: Meal) => {
 // Tonight's dinner and tomorrow's light, or why the plan has none yet
 const Advice = <M>(h: Html.H<M>, plan: Plan) => {
   if (plan.kind === 'too-few') {
-    return h.p.class('note muted').children(plan.reason)
+    return h.p.class('note muted').children(unbroken(plan.reason))
   }
   const advice = plan.meal_timing
   const line = (label: string, value: string, note?: string) =>
@@ -84,8 +84,8 @@ const Advice = <M>(h: Html.H<M>, plan: Plan) => {
       .class('meal-why')
       .children(
         h.summary('Pourquoi ces heures'),
-        h.p.class('note').children(advice.dinner_sentence),
-        h.p.class('note').children(advice.light_sentence)
+        h.p.class('note').children(unbroken(advice.dinner_sentence)),
+        h.p.class('note').children(unbroken(advice.light_sentence))
       ),
   ]
 }

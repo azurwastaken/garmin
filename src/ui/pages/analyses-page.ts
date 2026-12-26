@@ -10,7 +10,7 @@ import { shortDate, unbroken } from '../../format.ts'
 import { GetAnalyses } from '../queries/get-analyses.ts'
 import { GetSettings } from '../queries/get-settings.ts'
 import { AppRoute } from '../routes.ts'
-import { AssociationItem, WaitingLines } from '../sleep/association-view.ts'
+import { AssociationItem, DotsKey, WaitingLines } from '../sleep/association-view.ts'
 import { analysesLead, associationsOf } from '../sleep/associations.ts'
 import { RegularitySection, TaggedSection } from '../sleep/insights.ts'
 
@@ -90,6 +90,7 @@ const Loaded = <M>(h: Html.H<M>, days: Period, view: AnalysesView, caffeine: boo
       .class('with-pane')
       .children(
         h.div.class('assoc-main').children(
+          first !== undefined && DotsKey(h),
           first === undefined
             ? h.p
                 .class('note')

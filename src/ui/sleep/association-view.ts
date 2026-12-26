@@ -1,7 +1,7 @@
 import { Array as Arr, Number as Num, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import { fmt } from '../../format.ts'
+import { fmt, unbroken } from '../../format.ts'
 
 import { strengthWords } from './associations.ts'
 import type { Association, Group, NumberRow, Waiting } from './associations.ts'
@@ -85,9 +85,21 @@ export const AssociationItem = <M>(
           h.h3(association.title),
           h.span.class('tag').children(strengthWords(association.strength))
         ),
-      h.p.class('assoc-sentence').children(association.sentence),
+      h.p.class('assoc-sentence').children(unbroken(association.sentence)),
       options.drawing && Dots(h, association),
       Numbers(h, association.numbers, association.title)
+    )
+
+// What the drawings show, said once a page above them
+export const DotsKey = <M>(h: Html.H<M>) =>
+  h.p
+    .class('assoc-key')
+    .children(
+      h.span(h.b.class('assoc-key-dot').attr('aria-hidden', 'true'), 'le score moyen de ces nuits'),
+      h.span(
+        h.i.class('assoc-key-ci').attr('aria-hidden', 'true'),
+        'là où cette moyenne se tient, 95 fois sur 100'
+      )
     )
 
 // What waits for more nights, one line each
@@ -97,6 +109,8 @@ export const WaitingLines = <M>(h: Html.H<M>, waiting: ReadonlyArray<Waiting>) =
     .attr('aria-label', 'En attente de nuits')
     .children(
       Arr.map(waiting, (w) =>
-        h.li.key(w.key).children(h.div.class('line-main').children(h.b(w.title), h.small(w.reason)))
+        h.li
+          .key(w.key)
+          .children(h.div.class('line-main').children(h.b(w.title), h.small(unbroken(w.reason))))
       )
     )

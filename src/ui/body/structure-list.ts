@@ -73,7 +73,7 @@ export const StructureList = Html.component({
       h.label(
         'Chercher une zone',
         h.input
-          .attrs({ type: 'search', placeholder: 'mollet, rotule, IT band…' })
+          .attrs({ type: 'search', placeholder: 'mollet, rotule, bandelette…' })
           .value(model.query)
           .on('input', ({ value }) => StructureListMessage.UpdatedSearch({ query: value }))
       ),

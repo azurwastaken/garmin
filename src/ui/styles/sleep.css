@@ -416,6 +416,32 @@
 .assoc-dots li.best :is(.assoc-ci, .assoc-dot) {
   background: var(--place);
 }
+/* The drawings' key, once above them: a dot, a line, each with its words */
+.assoc-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.assoc-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.assoc-key-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--place);
+}
+.assoc-key-ci {
+  width: 24px;
+  height: 2px;
+  border-radius: min(1px, var(--round-1));
+  background: var(--place);
+}
 .assoc-value {
   font: 700 14px/1 var(--figure);
   text-align: end;

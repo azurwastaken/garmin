@@ -271,7 +271,7 @@ const PeriodSection = <M>(h: Html.H<M>, view: SleepView) => {
           Trend(h, {
             key: 'resting-hr',
             heading: 'Cœur au repos (bpm), plus bas quand tu récupères',
-            title: 'FC au repos',
+            title: 'Cœur au repos',
             nights: view.nights,
             value: (n) => n.resting_hr,
           }),
@@ -298,7 +298,7 @@ const HelpsSection = <M>(h: Html.H<M>, view: SleepView) => {
     .key('helps')
     .class('helps')
     .children(
-      h.h2('Ce qui t’aide à mieux dormir'),
+      h.h2('Ce qui joue sur ton sommeil'),
       h.p
         .class('sub')
         .children(

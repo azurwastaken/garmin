@@ -64,7 +64,7 @@ const scheduleReadout = Locator.className('hud-readout')
 const todayMeals = HtmlLocator.role('list', { name: 'Repas d’aujourd’hui' })
 
 const CORE = ['Cette nuit', 'Tes 30 dernières nuits', 'Ton corps cette nuit']
-const PART = ['Ce qui t’aide à mieux dormir', 'Ce soir', 'Repas et lumière']
+const PART = ['Ce qui joue sur ton sommeil', 'Ce soir', 'Repas et lumière']
 
 describe('SleepPage', () => {
   test.effect('shows its shape until the nights arrive, the period switch first', () => {
@@ -160,7 +160,7 @@ describe('SleepPage', () => {
         /^Durée :/u,
         /^HRV :/u,
         /^Score :/u,
-        /^FC au repos :/u,
+        /^Cœur au repos :/u,
         /^Body Battery au réveil :/u,
       ]) {
         yield* play.expect(chart(name)).toExist()
@@ -282,7 +282,9 @@ describe('SleepPage', () => {
       yield* play
         .expect(
           Locator.text(
-            'Après 7 h à 7 h 30 de sommeil, ton score de sommeil est de 84 en moyenne, 8 points de plus qu’après 6 h 30 à 7 h de sommeil.'
+            unbroken(
+              'Après 7 h à 7 h 30 de sommeil, ton score de sommeil est de 84 en moyenne, 8 points de plus qu’après 6 h 30 à 7 h de sommeil.'
+            )
           )
         )
         .toExist()
@@ -301,12 +303,14 @@ describe('SleepPage', () => {
         .expect(Locator.text('Endormi à 23:00 pour un lever à 06:45.', { exact: false }))
         .toExist()
       yield* play
-        .expect(Locator.text('Ce soir, 30 min plus tôt : la dette de la semaine.'))
+        .expect(Locator.text(unbroken('Ce soir, 30 min plus tôt : la dette de la semaine.')))
         .toExist()
       yield* play
         .expect(
           Locator.text(
-            'Lu sur les 23 nuits mesurées depuis le 11 décembre, 90 jours au moins quelle que soit la période. Des associations, pas des causes.'
+            unbroken(
+              'Lu sur les 23 nuits mesurées depuis le 11 décembre, 90 jours au moins quelle que soit la période. Des associations, pas des causes.'
+            )
           )
         )
         .toExist()
