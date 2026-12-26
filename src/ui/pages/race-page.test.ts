@@ -9,6 +9,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import type { RaceView } from '../../api/views.ts'
+import { unbroken } from '../../format.ts'
 import type { AreaProgress } from '../../races/areas.ts'
 import { HHMMSchema } from '../../races/race.ts'
 import { SlugSchema } from '../../races/slug.ts'
@@ -325,7 +326,7 @@ describe('RacePage', () => {
       Effect.gen(function* () {
         const play = yield* HtmlPlay.make(RacePage, { route })
         yield* play
-          .expect(Locator.text('D’après « Sortie longue » du dimanche 14 février.'))
+          .expect(Locator.text(unbroken('D’après « Sortie longue » du dimanche 14 février.')))
           .toHaveAttribute('class', 'sub')
         // Read before the day: folded behind its title and its count
         yield* play
@@ -383,7 +384,9 @@ describe('RacePage', () => {
         yield* play
           .expect(
             Locator.text(
-              '60 g de glucides par heure, soit un gel de 25 g toutes les 25 min. Bois 500 ml d’eau par heure.'
+              unbroken(
+                '60 g de glucides par heure, soit un gel de 25 g toutes les 25 min. Bois 500\u00A0ml d’eau par heure.'
+              )
             )
           )
           .toExist()

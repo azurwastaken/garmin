@@ -215,11 +215,13 @@ const Fuelling = <M>(h: Html.H<M>, view: View, prediction: Prediction) =>
   h.section.class('race-fuel').children(
     h.h2('Manger et boire'),
     h.p.children(
-      `${fmt(view.fuel.carbs_g_per_h)} g de glucides par heure, ${
-        view.gel_every_s === null
-          ? 'sans gel'
-          : `soit un gel de ${fmt(view.fuel.gel_carbs_g)} g toutes les ${fmt(view.gel_every_s / 60)} min`
-      }. Bois ${fmt(view.fuel.water_ml_per_h)} ml d’eau par heure.`
+      unbroken(
+        `${fmt(view.fuel.carbs_g_per_h)} g de glucides par heure, ${
+          view.gel_every_s === null
+            ? 'sans gel'
+            : `soit un gel de ${fmt(view.fuel.gel_carbs_g)} g toutes les ${fmt(view.gel_every_s / 60)} min`
+        }. Bois ${fmt(view.fuel.water_ml_per_h)}\u00A0ml d’eau par heure.`
+      )
     ),
     !view.planned &&
       h.p.class('note').children('Les valeurs par défaut, tant que le plan ne dit rien.'),
@@ -311,7 +313,9 @@ const Climbs = <M>(h: Html.H<M>, climbs: ReadonlyArray<Climb>) =>
             .children(
               h.strong.class('as-is').children(climb.name),
               h.small(
-                `${kmSaid(climb.from_km, climb.to_km)}, +${fmt(climb.d_plus)} m à ${fmt(climb.grade_pct, 0)} %`
+                unbroken(
+                  `${kmSaid(climb.from_km, climb.to_km)}, +${fmt(climb.d_plus)} m à ${fmt(climb.grade_pct, 0)} %`
+                )
               )
             )
         )
@@ -325,11 +329,17 @@ const Method = <M>(h: Html.H<M>, view: View) => {
     h.summary('Comment c’est calculé'),
     h.p(
       reference === undefined
-        ? 'Pas de sortie de 3 km ou plus sur l’année, donc pas de prévision. Le plan reste lisible.'
-        : `Prévision d’après « ${reference.name ?? 'ta sortie'} » du ${longDay(reference.day)}, ${fmt(reference.distance_m / 1000, 1)} km en ${duration(reference.moving_s)} (${fmt(reference.equivalent_m / 1000, 1)} km à plat équivalents). Elle est étendue à la distance de la course (Riegel 1,06), puis répartie selon la pente avec la courbe de Strava, pas la tienne. Tes sorties sont plates, rien ne la vérifie dans les pentes raides.`
+        ? unbroken(
+            'Pas de sortie de 3 km ou plus sur l’année, donc pas de prévision. Le plan reste lisible.'
+          )
+        : unbroken(
+            `Prévision d’après « ${reference.name ?? 'ta sortie'} » du ${longDay(reference.day)}, ${fmt(reference.distance_m / 1000, 1)} km en ${duration(reference.moving_s)} (${fmt(reference.equivalent_m / 1000, 1)} km à plat équivalents). Elle est étendue à la distance de la course (Riegel 1,06), puis répartie selon la pente avec la courbe de Strava, pas la tienne. Tes sorties sont plates, rien ne la vérifie dans les pentes raides.`
+          )
     ),
     h.p(
-      `Le parcours fait ${fmt(view.km_effort, 1)} km-effort, ses kilomètres plus un par 100 m de montée. Il est coupé en segments de montée, de descente et de plat, chacun avec son allure.`
+      unbroken(
+        `Le parcours fait ${fmt(view.km_effort, 1)} km-effort, ses kilomètres plus un par 100 m de montée. Il est coupé en segments de montée, de descente et de plat, chacun avec son allure.`
+      )
     ),
     h.p(
       view.facts.elevation.source === 'gpx'
@@ -456,7 +466,9 @@ const RacePageNoDeps = Html.component({
                   : h.p
                       .class('sub')
                       .children(
-                        `D’après « ${prediction.reference.name ?? 'ta sortie'} » du ${longDay(prediction.reference.day)}.`
+                        unbroken(
+                          `D’après « ${prediction.reference.name ?? 'ta sortie'} » du ${longDay(prediction.reference.day)}.`
+                        )
                       ),
                 view.notes !== null &&
                   h.p.class('tip').children(Icon(h, 'lightbulb', 20), h.span(view.notes)),

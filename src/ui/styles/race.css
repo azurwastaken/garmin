@@ -395,6 +395,18 @@
 }
 
 /* --- The plan, beside the course from 1024px --- */
+/* Every segment, folded: its title set as the pane's other titles */
+.race-segments > summary {
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+  cursor: pointer;
+}
+.race-segments[open] > .race-plan {
+  margin-top: 8px;
+}
 .race-plan-part > .sub {
   margin-top: 4px;
 }
@@ -701,6 +713,13 @@
     padding-inline: 0;
     background: none;
     box-shadow: none;
+  }
+  /* Its four buttons on one line at 390: the words alone say what they start */
+  .race-map-bar {
+    gap: 6px;
+  }
+  .race-map-bar > .hud-button:not(.turn) .icon {
+    display: none;
   }
 }
 .race-map > .note {
