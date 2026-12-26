@@ -1,9 +1,10 @@
 import { Array as Arr, String as Str } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import type { DayView, Span } from '../../day/day.ts'
+import type { DayView, Part, Span } from '../../day/day.ts'
 import { dayLabel, longDay, unbroken } from '../../format.ts'
 import { StatusLine, statusKey, Unwell } from '../home/status-line.ts'
+import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
 // What every arrangement of the home page says first, the day and the coach's words, and last, the
@@ -33,6 +34,22 @@ export const CoachWords = <M>(h: Html.H<M>, view: DayView) =>
       )
     )
 
+// What « Dis-moi » asks for at this part of the day
+const SAY_WORDS: Record<Part, string> = {
+  morning: 'Dis-moi ce que tu manges, ce que tu ressens…',
+  afternoon: 'Dis-moi ton déjeuner, ou envoie sa photo…',
+  evening: 'Dis-moi ce qu’il faut retenir pour demain…',
+  night: 'Dis-moi ce qui te trotte dans la tête…',
+}
+
+// « Dis-moi » under the coach's words: a field that is a button, it opens the sheet (ui/say), which
+// takes a text or a photo. From 1200px the sidebar has its own (styles/home.css)
+export const SayField = <M>(h: Html.H<M>, view: DayView) =>
+  h.button
+    .class('home-say')
+    .attrs({ type: 'button', popovertarget: 'say', 'aria-keyshortcuts': '/ Control+K' })
+    .children(h.span(SAY_WORDS[view.part]), Icon(h, 'camera', 20))
+
 // Ill, injured, away: said, and ended from here
 export const Status = <M>(h: Html.H<M>, view: DayView) =>
   view.status !== null &&
@@ -47,7 +64,7 @@ export const UnwellButton = <M>(h: Html.H<M>, view: DayView) =>
 
 export const Hello = <M>(h: Html.H<M>, view: DayView) => [
   h.header.class('hello').children(Greeting(h, view)),
-  h.div.class('coach').children(CoachWords(h, view), Status(h, view)),
+  h.div.class('coach').children(CoachWords(h, view), SayField(h, view), Status(h, view)),
 ]
 
 // What was noted in the last two weeks, folded

@@ -351,7 +351,7 @@ const streakOfGoals = (open: ReadonlyArray<GoalView>) =>
       Arr.head(
         Arr.sort(
           streaks,
-          Order.mapInput(Order.Number, (streak) => -streak.days)
+          Order.mapInput(Order.Number, (streak: { readonly days: number }) => -streak.days)
         )
       ),
     Option.getOrNull

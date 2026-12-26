@@ -156,6 +156,9 @@ const WeekCard = <M>(h: Html.H<M>, week: WeekView, href: string) => {
           )
       )
     ),
+    // The bars' key, once, in words
+    week.planned_min > 0 &&
+      h.p.class('note').children('En plein ce qui est fait, en pâle ce qui est prévu.'),
   ])
 }
 

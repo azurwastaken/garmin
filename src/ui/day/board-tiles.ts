@@ -260,11 +260,8 @@ const WeightTile = <M>(h: Html.H<M>, nutrition: NutritionView) => {
   )
 }
 
-// The weeks to go, a dot each, up to four months
-const WEEK_DOTS = 16
-
+// The days to go, and the race against its prediction: the figure says the wait, no dots beside it
 const RaceTile = <M>(h: Html.H<M>, race: NonNullable<DayView['race']>) => {
-  const weeks = Math.ceil(race.days / 7)
   const countdown = countdownOf(race.days)
   return Tile(
     h,
@@ -278,12 +275,6 @@ const RaceTile = <M>(h: Html.H<M>, race: NonNullable<DayView['race']>) => {
     [
       Figure(h, countdown.figure, countdown.unit === '' ? null : countdown.unit),
       Against(h, raceSaid(race)),
-      weeks <= WEEK_DOTS &&
-        weeks > 0 &&
-        h.ol
-          .class('board-weeks')
-          .attr('aria-hidden', 'true')
-          .children(Arr.makeBy(weeks, (index) => h.li.key(String(index)))),
     ]
   )
 }

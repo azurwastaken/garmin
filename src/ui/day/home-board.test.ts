@@ -161,7 +161,7 @@ describe('HomeBoard', () => {
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(HomePage, {})
       yield* play.expect(HtmlLocator.role('heading', { level: 1 })).toHaveText(VIEW.brief.hello)
-      yield* play.expect(Locator.className('board-words')).toExist()
+      yield* play.expect(Locator.className('coach-words')).toExist()
       yield* play.expect(HtmlLocator.role('img', { name: /^Ta journée en 24 heures\./u })).toExist()
       yield* play.expect(link('Ta nuit')).toHaveAttribute('href', '/sleep')
       yield* play.expect(text('Comme d’habitude, 40')).toExist()
