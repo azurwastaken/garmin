@@ -1,9 +1,9 @@
 import { Array as Arr, Number as Num, pipe } from 'effect'
 
-import type { DayNight, Moment, MomentPlace } from '../../day/day.ts'
+import type { Moment, MomentPlace } from '../../day/day.ts'
 
-import { arcsOf, spanOf } from './dial.ts'
-import type { Stop } from './dial.ts'
+import { lastingOf, lastNightOf, spanOf, tonightOf } from './dial.ts'
+import type { Nights, Stop } from './dial.ts'
 
 // The day as a band of 24 hours, without I/O: the dial (dial.ts) unrolled from midnight to midnight,
 // in one row when there is room, folded in two rows of 12 hours on a phone. The night and what lasts
@@ -71,7 +71,7 @@ export const stretchesOf = (frame: Frame, from: number, to: number) =>
   )
 
 export interface Piece {
-  // The moment it shows; 'wake' for the night
+  // The moment it shows; 'wake' for the night slept, 'bed' for the one to come
   readonly id: string
   readonly place: MomentPlace
   readonly done: boolean
@@ -81,14 +81,14 @@ export interface Piece {
   readonly width: number
 }
 
-// What lasts, as stretches: last night from midnight (its evening was yesterday's), a session at its
-// hour, one past midnight cut there
+// What lasts, as stretches: last night from midnight (its evening was yesterday's), the night to come
+// once the evening is there, a session at its hour, one past midnight cut there
 export const piecesOf = (
   frame: Frame,
-  night: Pick<DayNight, 'from' | 'to'> | null,
+  nights: Nights,
   stops: ReadonlyArray<Stop>
 ): ReadonlyArray<Piece> =>
-  Arr.flatMap(arcsOf(night, stops), (arc) => {
+  Arr.flatMap([...lastNightOf(nights), ...tonightOf(nights), ...lastingOf(stops)], (arc) => {
     const to = arc.from + spanOf(arc.from, arc.to)
     const [from, end] =
       arc.id === 'wake' && to > DAY ? [0, to - DAY] : [arc.from, Math.min(to, DAY)]
@@ -96,7 +96,7 @@ export const piecesOf = (
       id: arc.id,
       place: arc.place,
       done: arc.done,
-      label: arc.id === 'wake' ? 'Nuit' : arc.label,
+      label: arc.label,
       ...stretch,
     }))
   })

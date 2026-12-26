@@ -356,7 +356,8 @@ const raceLine = (race: DayRace | null): Line | null =>
 const racePlanLine = ({ race, status, pains }: BriefInput): Line | null =>
   race === null ||
   race.days > 0 ||
-  (status !== null && status.kind !== 'away') ||
+  status?.kind === 'ill' ||
+  status?.kind === 'injured' ||
   Arr.some(pains, (pain) => pain.latest >= PAIN_STOP)
     ? null
     : ['Suis ', link('ton plan', raceHref(race)), ', sans partir trop vite.']

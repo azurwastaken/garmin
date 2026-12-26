@@ -41,6 +41,13 @@ const BED = moment({ id: 'bed', clock: '00:20', place: 'health' })
 const RUN = moment({ id: 'run', minutes: 50, state: 'now', place: 'sport' })
 const READ = moment({ id: 'read', place: 'ahead' })
 
+// The night that ended, the one to come
+const MORNING = {
+  part: 'morning',
+  night: { from: '23:10', to: '07:10' },
+  tonight: { from: '21:30', to: '06:20' },
+} as const
+
 const NOW = 14 * 60
 const STOPS = stopsOf([WAKE, COFFEE, RIDE, CALL, BED], [RUN, READ], NOW)
 const ids = (stops: typeof STOPS) => Arr.map(stops, (stop) => stop.moment.id)
@@ -73,14 +80,24 @@ describe('the dial', () => {
   })
 
   test('draws what lasts as an arc, the night first', () => {
-    const arcs = arcsOf({ from: '23:10', to: '07:10' }, STOPS)
+    const arcs = arcsOf(MORNING, STOPS)
     expect(Arr.map(arcs, ({ id, from, to, label }) => ({ id, from, to, label }))).toStrictEqual([
       { id: 'wake', from: 1390, to: 430, label: 'Nuit' },
       { id: 'ride', from: 600, to: 720, label: 'ride' },
       // Too short for its name
       { id: 'run', from: NOW, to: NOW + 50, label: '' },
     ])
-    expect(arcsOf({ from: null, to: '07:10' }, [])).toStrictEqual([])
+    expect(arcsOf({ ...MORNING, night: { from: null, to: '07:10' } }, [])).toStrictEqual([])
+  })
+
+  test('draws the night to come from the evening on, in the place of the last one', () => {
+    const night = { id: 'bed', from: 1290, to: 380, label: 'Cette nuit', done: false }
+    for (const part of ['evening', 'night'] as const) {
+      expect(arcsOf({ ...MORNING, part }, [])).toStrictEqual([{ ...night, place: 'health' }])
+    }
+    // Without a plan for it, the last one stays
+    const [slept] = arcsOf({ ...MORNING, part: 'evening', tonight: null }, [])
+    expect(slept?.id).toBe('wake')
   })
 
   test('never lays a pin on the one before', () => {
@@ -103,7 +120,7 @@ describe('the dial', () => {
   })
 
   test('finds what the finger is on: a pin near it, the arc under it, else the nearest pin', () => {
-    const arcs = arcsOf({ from: '23:10', to: '07:10' }, STOPS)
+    const arcs = arcsOf(MORNING, STOPS)
     const under = (minutes: number) => underFinger(arcs, pinsOf(STOPS), minutes)
     expect(under(18 * 60 + 40)).toBe('call')
     expect(under(11 * 60)).toBe('ride')

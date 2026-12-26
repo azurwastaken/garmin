@@ -504,13 +504,16 @@ const freeDayText = (input: DecisionInput, pain: PainLevel): string => {
   return 'Rien de prévu : repos, ou une sortie libre facile'
 }
 
+// A session's name inside the day's line, whose own « · » parts the sessions
+const nameInLine = (name: string) => Str.replaceAll(sessionName(name), ' · ', ', ')
+
 // The day's line: one text for every session, else each session's own
 const dayText = (sessions: ReadonlyArray<SessionDecision>) => {
   const texts = Arr.dedupe(Arr.map(sessions, (session) => session.text))
   const [only] = texts
   if (texts.length > 1 || only === undefined) {
     return Arr.join(
-      Arr.map(sessions, (session) => `${sessionName(session.name)} : ${lowerFirst(session.text)}`),
+      Arr.map(sessions, (session) => `${nameInLine(session.name)} : ${lowerFirst(session.text)}`),
       ' · '
     )
   }

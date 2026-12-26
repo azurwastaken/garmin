@@ -37,7 +37,11 @@ const LUNCH = moment({ id: 'lunch', clock: '12:30', place: 'meals' })
 const CALL = moment({ id: 'call', clock: '12:40' })
 const BED = moment({ id: 'bed', clock: '00:20', place: 'health' })
 const STOPS = stopsOf([COFFEE, RIDE, LUNCH, CALL, BED], [], 14 * 60)
-const NIGHT = { from: '23:10', to: '07:02' }
+const MORNING = {
+  part: 'morning',
+  night: { from: '23:10', to: '07:02' },
+  tonight: { from: '21:30', to: '06:20' },
+} as const
 
 const PHONE = frameOf(358)
 const DESK = frameOf(1064)
@@ -67,7 +71,7 @@ describe('the band', () => {
 
   test('draws last night from midnight and what lasts at its hour', () => {
     expect(
-      Arr.map(piecesOf(DESK, NIGHT, STOPS), ({ id, label, x, width, done }) => ({
+      Arr.map(piecesOf(DESK, MORNING, STOPS), ({ id, label, x, width, done }) => ({
         id,
         label,
         x,
@@ -79,8 +83,19 @@ describe('the band', () => {
       { id: 'ride', label: 'ride', x: 445.7, width: 86.3, done: true },
     ])
     // A night that started after midnight starts where it started
-    expect(piecesOf(DESK, { from: '01:00', to: '07:00' }, [])[0]?.x).toBe(57.2)
-    expect(piecesOf(DESK, null, [])).toStrictEqual([])
+    const early = { ...MORNING, night: { from: '01:00', to: '07:00' } }
+    expect(piecesOf(DESK, early, [])[0]?.x).toBe(57.2)
+    expect(piecesOf(DESK, { ...MORNING, night: null }, [])).toStrictEqual([])
+  })
+
+  test('adds the night to come in the evening, up to midnight', () => {
+    const pieces = piecesOf(DESK, { ...MORNING, part: 'evening' }, [])
+    expect(Arr.map(pieces, ({ id, label, done }) => [id, label, done])).toStrictEqual([
+      ['wake', 'Nuit', true],
+      ['bed', 'Cette nuit', false],
+    ])
+    const [, bed] = pieces
+    expect((bed?.x ?? 0) + (bed?.width ?? 0)).toBeCloseTo(placeOf(DESK, 1440).x)
   })
 
   test('ends the band with a bedtime past midnight, keeps a done one where it was', () => {
@@ -90,7 +105,7 @@ describe('the band', () => {
   })
 
   test('sets the pins apart, never past the band, the stretches left to themselves', () => {
-    const pieces = piecesOf(PHONE, NIGHT, STOPS)
+    const pieces = piecesOf(PHONE, MORNING, STOPS)
     const pins = pinsOnBand(PHONE, STOPS, pieces)
     expect(Arr.map(pins, ({ moment: { id } }) => id)).toStrictEqual([
       'coffee',

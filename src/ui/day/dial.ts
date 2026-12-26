@@ -1,6 +1,6 @@
 import { Array as Arr, Number as Num, Option, Order, String as Str, pipe } from 'effect'
 
-import type { DayNight, Moment } from '../../day/day.ts'
+import type { DayView, Moment } from '../../day/day.ts'
 import { minuteOf, parisInstant } from '../../days.ts'
 
 // The day as a 24-hour dial, without I/O: noon at the top, midnight at the bottom, so that the mark
@@ -150,40 +150,62 @@ export const stopsOf = (
   )
 }
 
-// The arcs: last night, then what lasts, at its hour
-export const arcsOf = (
-  night: Pick<DayNight, 'from' | 'to'> | null,
-  stops: ReadonlyArray<Stop>
-): ReadonlyArray<Arc> => {
+// What the two nights of a day are read from: the one slept, the one to come
+export type Nights = Pick<DayView, 'part' | 'tonight'> & {
+  readonly night: Pick<NonNullable<DayView['night']>, 'from' | 'to'> | null
+}
+
+export const lastNightOf = ({ night }: Nights): ReadonlyArray<Arc> => {
   const { from, to } = night ?? { from: null, to: null }
-  const slept: ReadonlyArray<Arc> =
-    from === null || to === null
-      ? []
-      : [
-          {
-            id: 'wake',
-            place: 'health',
-            from: minuteOf(from),
-            to: minuteOf(to),
-            label: 'Nuit',
-            done: true,
-          },
-        ]
-  return [
-    ...slept,
-    ...pipe(
-      stops,
-      Arr.filter(({ moment }) => longEnough(moment)),
-      Arr.map(({ moment, at }) => ({
-        id: moment.id,
-        place: moment.place,
-        from: at,
-        to: at + (moment.minutes ?? 0),
-        label: (moment.minutes ?? 0) >= SHORTEST_LABEL ? moment.title : '',
-        done: moment.state === 'done',
-      }))
-    ),
-  ]
+  return from === null || to === null
+    ? []
+    : [
+        {
+          id: 'wake',
+          place: 'health',
+          from: minuteOf(from),
+          to: minuteOf(to),
+          label: 'Nuit',
+          done: true,
+        },
+      ]
+}
+
+// The night to come, as it is planned: from the evening on, before it only its bedtime shows
+export const tonightOf = ({ part, tonight }: Nights): ReadonlyArray<Arc> =>
+  tonight === null || (part !== 'evening' && part !== 'night')
+    ? []
+    : [
+        {
+          id: 'bed',
+          place: 'health',
+          from: minuteOf(tonight.from),
+          to: minuteOf(tonight.to),
+          label: 'Cette nuit',
+          done: false,
+        },
+      ]
+
+// What lasts, at its hour
+export const lastingOf = (stops: ReadonlyArray<Stop>): ReadonlyArray<Arc> =>
+  pipe(
+    stops,
+    Arr.filter(({ moment }) => longEnough(moment)),
+    Arr.map(({ moment, at }) => ({
+      id: moment.id,
+      place: moment.place,
+      from: at,
+      to: at + (moment.minutes ?? 0),
+      label: (moment.minutes ?? 0) >= SHORTEST_LABEL ? moment.title : '',
+      done: moment.state === 'done',
+    }))
+  )
+
+// The dial's arcs: a night, then what lasts. A face of 24 hours has room for one night: once the
+// next is near, last night's hours would read as its own
+export const arcsOf = (nights: Nights, stops: ReadonlyArray<Stop>): ReadonlyArray<Arc> => {
+  const tonight = tonightOf(nights)
+  return [...(tonight.length > 0 ? tonight : lastNightOf(nights)), ...lastingOf(stops)]
 }
 
 // How far from the centre of a pin to its edge: what is done is a dot, the rest shows its drawing

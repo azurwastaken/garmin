@@ -181,7 +181,7 @@ describe('the morning', () => {
     expect(morning.today.kind).toBe('easy')
     expect(morning.decision).toMatchObject({
       action: 'lighten',
-      text: 'Footing : fais la séance prévue · Renfo B - Hanches et chaîne postérieure : version allégée : 2 séries, sans Nordic curl excentrique (sa régression à la place)',
+      text: 'Footing : fais la séance prévue · Renfo B, Hanches et chaîne postérieure : version allégée : 2 séries, sans Nordic curl excentrique (sa régression à la place)',
     })
   })
 

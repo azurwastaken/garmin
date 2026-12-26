@@ -78,7 +78,7 @@ export const DayDial = Html.component({
   update: {
     TurnedDial: ($, { minutes }) => {
       const stops = stopsOfView($.props.view)
-      const chosen = underFinger(arcsOf($.props.view.night, stops), pinsOf(stops), minutes)
+      const chosen = underFinger(arcsOf($.props.view, stops), pinsOf(stops), minutes)
       return chosen === $.model.chosen ? $.model : { chosen }
     },
     PressedKey: ($, { index }) => ({

@@ -24,7 +24,7 @@ import {
   TICKS,
   WELL,
 } from './dial.ts'
-import type { Arc, Stop } from './dial.ts'
+import type { Arc, Nights, Stop } from './dial.ts'
 import { momentIcon, momentWhen } from './moment-look.ts'
 
 // The day as a clock of 24 hours, noon at the top: its lit part from sunrise to sunset in Paris, the
@@ -161,13 +161,13 @@ export const saidOf = (moment: Moment) => `${momentWhen(moment)}, ${moment.title
 // The drawing alone, decorative: the slider around it (day-board.ts) and the centre say it
 export const DialFace = <M>(
   h: Html.H<M>,
-  view: Pick<DayView, 'clock' | 'today' | 'night'>,
+  view: Pick<DayView, 'clock' | 'today'> & Nights,
   stops: ReadonlyArray<Stop>,
   shown: string | null
 ) => {
   const now = minuteOf(view.clock)
   const sun = sunOf(view.today)
-  const arcs = arcsOf(view.night, stops)
+  const arcs = arcsOf(view, stops)
   const pins = pinsOf(stops)
   // An hour under the sun gives it its place
   const clear = (minutes: number) => Math.min(spanOf(minutes, now), spanOf(now, minutes)) > 38

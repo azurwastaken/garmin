@@ -151,6 +151,8 @@ export interface DayView {
   // The day's others
   readonly anytime: ReadonlyArray<Moment>
   readonly night: DayNight | null
+  // The night to come, HH:MM in Paris: its bed and its wake; null while the part `today` is off
+  readonly tonight: { readonly from: string; readonly to: string } | null
   readonly energy: Energy | null
   readonly week: WeekView
   // The nearest to come

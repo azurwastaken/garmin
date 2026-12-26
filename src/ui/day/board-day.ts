@@ -118,7 +118,7 @@ export const DayBand = Html.component({
     const { view } = h.props
     const frame = frameOf(model.width)
     const stops = stopsOf(view.moments, view.anytime, minuteOf(view.clock))
-    const pieces = piecesOf(frame, view.night, stops)
+    const pieces = piecesOf(frame, view, stops)
     const pins = pinsOnBand(frame, stops, pieces)
     return h.figure
       .class('day-band')

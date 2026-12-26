@@ -212,18 +212,18 @@ const wallClock = (iso: string | null) =>
     Option.getOrNull
   )
 
-// Tonight's bedtime and the night it gives until the planned wake time
-// Tonight's bed and the sleep it gives; once its hour is past, the sleep still left before the wake
+// Tonight's bed, the wake it leads to and the sleep it gives; once its hour is past, the sleep still
+// left before the wake
 const bedOf = (plan: Plan, now: string) => {
   if (plan.kind !== 'plan') {
     return null
   }
   const { bed_min, wake_min } = plan.tonight
-  const bed = clock(bed_min)
+  const [bed, wake] = [clock(bed_min), clock(wake_min)]
   const past = dayMinute(now) > dayMinute(bed)
   // The plan counts from noon
-  const left = (minuteOf(clock(wake_min)) - minuteOf(now) + 1440) % 1440
-  return { clock: bed, sleep_s: (past ? left : wake_min - bed_min) * 60, past }
+  const left = (minuteOf(wake) - minuteOf(now) + 1440) % 1440
+  return { clock: bed, wake, sleep_s: (past ? left : wake_min - bed_min) * 60, past }
 }
 
 // The night's clocks, when the latest sleep read is that night's
@@ -308,6 +308,7 @@ export const dayViewOf = (input: DayInput): DayView => {
     moments,
     anytime,
     night: nightOf(input),
+    tonight: bed === null ? null : { from: bed.clock, to: bed.wake },
     energy,
     week: weekOf({
       today,
