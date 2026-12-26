@@ -1279,7 +1279,8 @@
   box-shadow: inset 0 0 0 1px var(--line);
 }
 /* An exercise as a card: its picture, then its name as a card's small title */
-:root :is(.exercises-grid > li h2, .library-text h2) {
+/* (the class twice: the titles' rule above weighs as much as its heaviest selector) */
+:root :is(.exercises-grid.exercises-grid > li h2, .library-text.library-text h2) {
   font: 465 17px/1.25 var(--voice);
   letter-spacing: -0.015em;
 }
