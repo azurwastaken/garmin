@@ -41,19 +41,19 @@
   stroke-width: 4px;
   stroke-linejoin: round;
 }
-/* A band (its series' colour set as color): a light tint on paper, a stronger one on black, where
+/* A band (its series' colour set as --band): a light tint on paper, a stronger one on black, where
    a tenth of a colour is lost */
 .chart .band-area {
   fill: light-dark(
-    color-mix(in srgb, currentColor 13%, transparent),
-    color-mix(in srgb, currentColor 30%, transparent)
+    color-mix(in srgb, var(--band) 13%, transparent),
+    color-mix(in srgb, var(--band) 30%, transparent)
   );
 }
 .chart .legend i.band {
   opacity: 1;
   background: light-dark(
-    color-mix(in srgb, currentColor 22%, transparent),
-    color-mix(in srgb, currentColor 45%, transparent)
+    color-mix(in srgb, var(--band) 22%, transparent),
+    color-mix(in srgb, var(--band) 45%, transparent)
   );
 }
 .chart .line {

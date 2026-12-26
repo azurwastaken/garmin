@@ -215,7 +215,7 @@ const Legend = <Message>(
       h.span(h.i.class('line').style({ background: props.color }), props.title),
       shown.projection &&
         h.span(h.i.class('line dashed').style({ color: props.color }), props.projectionLabel),
-      shown.band && h.span(h.i.class('band').style({ color: props.color }), props.bandLabel),
+      shown.band && h.span(h.i.class('band').style({ '--band': props.color }), props.bandLabel),
       shown.readings &&
         h.span(
           h.i.class('dot hollow').style({ boxShadow: `inset 0 0 0 2.5px ${props.color}` }),
@@ -448,7 +448,11 @@ export const LineChart = Html.component({
           .children(
             // Its tint is the sheet's, stronger on a dark ground
             Arr.map(areas, (area) =>
-              h.path.key(`area:${area}`).class('band-area').attrs({ d: area, color })
+              h.path
+                .key(`area:${area}`)
+                .class('band-area')
+                .attr('d', area)
+                .style({ '--band': color })
             ),
             Arr.map(rules, (rule) =>
               h.line
