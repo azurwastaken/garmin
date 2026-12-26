@@ -1,148 +1,475 @@
-/* --- /objectifs, and the day's actions on the home page --- */
-.goal > h2 {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.25;
+/* --- /objectifs: a goal's story, the list beside it from 1024px, a new goal as a conversation --- */
+.goals .page-head {
+  margin-bottom: 0;
 }
-.goal-figures {
+.goals .lead {
+  margin-bottom: 32px;
+}
+
+/* List and detail: one column on a phone, every story shown; from 1024px the list, the one chosen
+   beside it, the closed ones under the list */
+.goal-list {
+  display: none;
+}
+.goal-slot + .goal-slot {
+  margin-top: 16px;
+}
+.goal-closed {
+  margin-top: 32px;
+}
+@media (min-width: 1024px) {
+  .goals-layout:not(.alone) {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 16px 32px;
+    align-items: start;
+  }
+  .goals-layout:not(.alone) .goal-list {
+    display: block;
+    grid-column: 1;
+  }
+  .goals-layout:not(.alone) .goal-detail {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .goals-layout:not(.alone) .goal-closed {
+    grid-column: 1;
+    margin-top: 16px;
+  }
+  .goals-layout:not(.alone) .goal-slot:not(.on) {
+    display: none;
+  }
+  .goals-layout:not(.alone) .goal-slot + .goal-slot {
+    margin-top: 0;
+  }
+}
+@media (min-width: 1440px) {
+  .goals-layout:not(.alone) {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+.goal-list ul {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 16px;
-  max-width: 720px;
-  margin: 16px 0 14px;
-}
-.goal > :is(.status, .note) {
+  gap: 4px;
   margin: 0;
-}
-.goal > .note {
-  max-width: 62ch;
-  margin-top: 4px;
-}
-/* The last seven days of an action, today at the end: a bar of cells, filled when kept. A cell is a
-   button when the day is ticked by hand, so a forgotten day is put right with one tap */
-.goal-week {
-  display: flex;
-  flex: 1 0 100%;
-  gap: 3px;
-}
-.goal-week > * {
-  flex: 1 1 0;
-  display: grid;
-  place-items: center;
-  max-width: 52px;
-  min-height: 44px;
   padding: 0;
-  border: 0;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink-2);
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--grid);
+  list-style: none;
 }
-.goal-week button {
+.goal-list button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: var(--round-3);
+  background: none;
+  color: var(--ink);
+  font: 560 15px/1.3 var(--sans);
+  text-align: left;
   cursor: pointer;
 }
-.goal-week button:hover:not(:disabled, .kept) {
+.goal-list button:hover {
   background: var(--wash);
 }
-.goal-week button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.goal-week .today {
-  font-weight: 500;
-  color: var(--ink);
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-.goal-week .kept {
-  color: var(--accent-ink);
-  background: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-.goal-week .unknown {
-  color: var(--muted);
-  border-bottom: 1px dashed var(--field);
-  box-shadow: none;
-}
-.goal-week .before {
-  color: var(--muted);
-  box-shadow: none;
-}
-/* A day missed, or still to do: an empty cell, a fact and no more */
-.goal-week :is(.missed, .open) {
+.goal-list button[aria-current='true'] {
   background: var(--surface);
 }
-.goal-actions {
-  margin-top: 14px;
+.goal-list .status {
+  font-size: 13px;
 }
-/* The new goal's fields, as wide as the method written by hand */
-.goal-new form {
-  max-width: 560px;
+.goal-list .goal-list-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  color: var(--ink-2);
 }
-/* A goal's card is an article: the sections' gap, between two goals and before the closed ones */
-.goal + .goal {
-  margin-top: 26px;
+.goal-closed > summary {
+  min-height: 44px;
 }
-.goal-new + details {
-  margin-top: 26px;
+
+/* --- A goal's story --- */
+.goal-story > .kicker {
+  margin-bottom: 4px;
+  color: var(--place-ink);
 }
-/* A home row the data check has no tick: its words under the ticked rows' words */
-.goals-home .line-main:first-child {
-  padding-left: 52px;
+.card.goal-story > h2:first-child,
+.goal-story > h2 {
+  color: var(--ink);
+  font: var(--voice-weight) 28px/1.15 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  text-wrap: balance;
 }
-.goals-home .line-side {
-  padding-top: 11px;
+.goal-story > h2 + .sub {
+  margin-top: 8px;
+  max-width: 40em;
+}
+
+/* How it holds and how far it is: a ring and a bar, side by side when there is room */
+.goal-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 24px;
+  margin-top: 24px;
+}
+.goal-held {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.goal-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+}
+.goal-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 599px) {
+  .goal-ring {
+    width: 80px;
+    height: 80px;
+  }
+  .goal-ring-value {
+    font-size: 22px;
+  }
+}
+.goal-ring circle {
+  fill: none;
+  stroke-width: 8;
+}
+.goal-ring .track {
+  stroke: var(--wash);
+}
+.goal-ring .fill {
+  stroke: var(--place);
+  stroke-linecap: round;
+}
+.goal-ring-value {
+  font: 700 26px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.goal-ring-value small {
+  margin-left: 2px;
+  color: var(--muted);
+  font: 540 13px/1 var(--sans);
+}
+:is(.goal-held, .goal-measure) .label {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 540;
+}
+.goal-held .muted {
+  font-size: 13px;
+}
+.goal-measure {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.goal-measure > .value {
+  font: 700 34px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
 }
 .goal-value {
   display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 10px;
-  margin: 16px 0;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
 }
 .goal-value input {
-  width: 8em;
+  width: 9em;
+}
+
+/* What I do: today's tick, the action, its rate, then its last days as round marks */
+.goal-method {
+  margin-top: 32px;
+}
+.goal-method > h3 + .sub {
+  margin-top: 4px;
+  font-size: 14px;
+}
+.goal-actions {
+  max-width: none;
+  margin-top: 12px;
+}
+.goal-actions > li {
+  align-items: start;
+  gap: 4px 12px;
+  padding: 12px 0 16px;
+}
+.goal-actions .line-main {
+  padding-top: 10px;
+}
+.goal-actions .line-side {
+  padding-top: 12px;
+}
+/* On a phone the data's value alone, beside its action's words */
+@media (max-width: 599px) {
+  .goal-now {
+    display: none;
+  }
+}
+.goal-auto {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+}
+.goal-days {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(7, 44px);
+  justify-content: start;
+}
+@media (min-width: 600px) {
+  .goal-days {
+    padding-left: 56px;
+  }
+}
+.goal-days > * {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+}
+.goal-days button {
+  cursor: pointer;
+}
+.goal-days .dot {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1.75px solid var(--field);
+  border-radius: 50%;
+  color: var(--ink-2);
+  font: 540 13px/1 var(--sans);
+}
+.goal-days button:hover:not(:disabled) .dot {
+  border-color: var(--place);
+}
+.goal-days .kept .dot {
+  border-color: var(--place);
+  background: var(--place);
+  color: var(--place-on);
+}
+.goal-days .unknown .dot {
+  border-style: dashed;
+  color: var(--muted);
+}
+.goal-days .before .dot {
+  border-color: transparent;
+  color: var(--muted);
+}
+.goal-days .today .dot {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ink);
+}
+/* The marks' shapes, said once */
+.goal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.goal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.goal-legend i {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--field);
+  border-radius: 50%;
+}
+.goal-legend .kept i {
+  border-color: var(--place);
+  background: var(--place);
+}
+.goal-legend .unknown i {
+  border-style: dashed;
+}
+
+/* The coach's verdict and the three ways on */
+.goal-verdict {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 24px;
+  padding: 16px;
+  border-radius: var(--round-3);
+  background: var(--place-tint);
+}
+.goal-verdict > .note {
+  margin-top: -4px;
+}
+.goal-choice {
+  display: inline-flex;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 4px;
+  border-radius: var(--pill);
+  background: var(--surface);
+}
+.goal-choice button {
+  min-width: 88px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--pill);
+  background: none;
+  color: var(--ink-2);
+  font: 580 15px/1 var(--sans);
+  cursor: pointer;
+}
+.goal-choice button:hover {
+  color: var(--ink);
+}
+.goal-choice button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* A new method: the ask, the plans side by side, one by hand, the ones tried */
+.goal-change {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+.goal-change > :is(details, .ask) {
+  margin-top: 0;
 }
 .goal-plans {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  gap: 28px;
-  margin: 20px 0;
-}
-/* In the ask, as wide as the card */
-.ask > .goal-plans {
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
   justify-self: stretch;
+  margin-top: 8px;
 }
 .goal-plan {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--grid);
+  padding: 16px;
+  border-radius: var(--round-3);
+  background: var(--wash);
 }
-.goal-plan h3 {
+.goal-plan h4 {
   margin: 0;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.2;
+  font: var(--voice-weight) 20px/1.2 var(--voice);
 }
 .goal-plan :is(p, ul) {
   margin: 0;
+  font-size: 15px;
 }
-.goal-plan > button {
-  margin-top: auto;
+.goal-plan ul {
+  padding-left: 16px;
 }
 .goal-plan li + li {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 .goal-plan small {
   display: block;
-  font-size: 13px;
   color: var(--muted);
+}
+.goal-plan > button {
+  margin-top: auto;
+  background: var(--surface);
 }
 .goal-hand {
   display: grid;
   gap: 12px;
   max-width: 560px;
+  margin-top: 12px;
+}
+.goal-change details > summary,
+.goal-more details > summary {
+  min-height: 44px;
+}
+
+/* Its words and its end, folded at the bottom */
+.goal-more {
+  display: grid;
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.goal-more > details {
+  border-bottom: 1px solid var(--line);
+}
+.goal-more > details:last-child {
+  border-bottom: 0;
+}
+.goal-more > details[open] {
+  padding-bottom: 16px;
+}
+.goal-more .row {
+  margin-top: 12px;
+}
+
+/* --- A new goal, one question a step --- */
+.goal-new > .kicker {
+  color: var(--place-ink);
+}
+.card.goal-new > h2 {
+  margin-top: 8px;
+  color: var(--ink);
+  font: var(--voice-weight) 28px/1.15 var(--voice);
+  letter-spacing: var(--voice-spacing);
+}
+.goal-new > h2 + .note {
+  margin-top: 8px;
+  max-width: 34em;
+}
+.goal-answers {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.goal-answers:empty {
+  display: none;
+}
+.goal-answers li {
+  color: var(--ink);
+  font-size: 15px;
+}
+.goal-answers small {
+  display: block;
+  color: var(--muted);
+}
+.goal-step {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+  margin-top: 16px;
+}
+.goal-step .row {
+  gap: 16px 24px;
+}
+.goal-step button.link {
+  min-height: 44px;
+}
+.goals-layout.alone .goal-new {
+  max-width: 640px;
 }
 /* --- end /objectifs --- */

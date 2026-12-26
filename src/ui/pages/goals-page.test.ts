@@ -45,9 +45,15 @@ const card = (title: string) => HtmlLocator.role('heading', { name: title, level
 const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
 const text = (part: string) => Locator.text(part, { exact: false })
 const alert = HtmlLocator.role('alert')
-// An action's last seven days, and one of them
-const week = (action: string) => HtmlLocator.role('group', { name: `Sept jours : ${action}` })
+// An action's last days, one of them, and today's tick
+const week = (action: string) => HtmlLocator.role('group', { name: `Derniers jours : ${action}` })
 const day = (action: string, named: string) => Locator.inside(week(action), button(named))
+const tick = (action: string) => button(`Fait aujourd’hui : ${action}`)
+// The way on chosen for a method
+const choice = (name: 'Garder' | 'Adapter' | 'Changer') =>
+  Locator.inside(HtmlLocator.role('group', { name: 'Que faire de cette méthode ?' }), button(name))
+const story = Locator.className('goal-story')
+const newGoal = Locator.className('goal-new')
 // An action's « Adapter », and a field of it: found only while it is open
 const adapter = (action: string) => HtmlLocator.role('group', { name: `Adapter : ${action}` })
 const adapting = (action: string, name: string) =>
@@ -82,23 +88,29 @@ const folder = (summary: string) =>
 const later = <A, E>(answer: Effect.Effect<A, E>) => Effect.delay(answer, '1 second')
 
 describe('GoalsPage', () => {
-  test.effect('says what to do today, whether it holds and what to change', () => {
+  test.effect('tells each goal as a story: what, by when, how it holds and what to do now', () => {
     const { layer } = page([READING, WALKING, SUGAR_FREE])
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GoalsPage, {})
       assert.strictEqual(play.root.head().title, 'Objectifs')
       yield* play
-        .expect(text('Ce que tu veux changer'))
-        .toHaveText('Ce que tu veux changer. Une méthode à la fois, et ce que disent les faits.')
+        .expect(Locator.className('lead'))
+        .toHaveText(
+          'Lire tous les soirs coince sur « Téléphone hors de la chambre ». Marcher après le déjeuner n’a pas encore commencé.'
+        )
       yield* play.expect(card('Lire tous les soirs')).toExist()
       yield* play
-        .expect(text('Parce que'))
-        .toHaveText('Parce que je dors mieux sans écran. D’ici le 1 mars 2027.')
-      // 6 of 7, 3 of 7 and 4 of 6: 13 of 20. The goal without a method has no figure.
+        .expect(text('D’ici le 1 mars 2027'))
+        .toHaveText('D’ici le 1 mars 2027, dans 2 mois')
+      yield* play.expect(text('Parce que')).toHaveText('Parce que je dors mieux sans écran.')
+      // 6 of 7, 3 of 7 and 4 of 6: 13 of 20. The goal without a method or a measure has no figure.
       yield* play.expect(Locator.className('goal-figures')).toHaveCount(1)
       yield* play
-        .expect(Locator.className('goal-figures'))
-        .toHaveText(/^7 jours65%28 jours\d+%Livres finis1départ 0, cible 4$/u)
+        .expect(Locator.className('goal-held'))
+        .toHaveText(/^\d+%Tenue sur 28 jours7 derniers jours, 65 %$/u)
+      yield* play
+        .expect(Locator.className('goal-measure'))
+        .toHaveText(/^Livres finis1sur 4, départ 0/u)
       yield* play
         .expect(Locator.and(Locator.className('wait'), text('qui coince')))
         .toHaveText('C’est « Téléphone hors de la chambre » qui coince.')
@@ -107,32 +119,75 @@ describe('GoalsPage', () => {
         .toHaveText('Rends-la plus facile, ou change son moment.')
       yield* play.expect(text('6 sur 7')).toExist()
       yield* play.expect(text('3 sur 7')).toExist()
-      // What the watch says of tonight, on time; its days are no buttons
-      yield* play.expect(Locator.and(Locator.className('good'), text('23:12'))).toExist()
+      // What the watch says of tonight, on time; its days are no buttons, nor has it a tick
+      yield* play
+        .expect(Locator.and(Locator.className('good'), text('23:12')))
+        .toHaveText('couché à 23:12')
       yield* play.expect(Locator.inside(week('Couché avant 23:30'), button(/./u))).toBeAbsent()
+      yield* play.expect(tick('Couché avant 23:30')).toBeAbsent()
       yield* play
         .expect(day('Lire dix pages', 'dimanche 20 décembre'))
         .toHaveAttribute('aria-pressed', 'false')
       yield* play
         .expect(day('Lire dix pages', 'samedi 19 décembre'))
         .toHaveAttribute('aria-pressed', 'true')
+      // Today is ticked from the action's own round tick; its mark says it, with a word
+      yield* play.expect(tick('Lire dix pages')).toHaveAttribute('aria-pressed', 'false')
       yield* play
-        .expect(day('Lire dix pages', 'jeudi 24 décembre'))
-        .toHaveAttribute('class', 'open today')
-      // The weak action's « Adapter » is open, the others folded
+        .expect(tick('Téléphone hors de la chambre'))
+        .toHaveAttribute('aria-pressed', 'true')
+      yield* play.expect(day('Lire dix pages', 'jeudi 24 décembre')).toBeAbsent()
+      yield* play
+        .expect(Locator.inside(week('Lire dix pages'), text('jeudi 24 décembre : à faire')))
+        .toExist()
+      // The verdict picks « Adapter »: the weak action's form is open, the others folded
+      yield* play.expect(choice('Adapter')).toHaveAttribute('aria-pressed', 'true')
       yield* play
         .expect(adapting('Téléphone hors de la chambre', 'Quoi'))
         .toHaveValue('Téléphone hors de la chambre')
       yield* play.expect(adapting('Lire dix pages', 'Quoi')).toBeAbsent()
-      yield* play.expect(button('Revoir la méthode')).toExist()
-      yield* play.expect(button('Proposer trois méthodes')).toExist()
-      yield* play.expect(text('Ton objectif, ses chiffres')).toHaveCount(2)
+      // The goal without a method asks for one first
+      yield* play
+        .expect(HtmlLocator.role('heading', { name: 'Choisir une méthode', level: 3 }))
+        .toExist()
+      yield* play.expect(button('Proposer trois méthodes')).toHaveCount(1)
+      yield* play.expect(text('Ton objectif, ses chiffres')).toHaveCount(1)
       // The closed one folded at the end, its day and its method as it ended
       yield* play.expect(text('Terminés (1)')).toExist()
       yield* play.expect(text('Atteint le 30 novembre')).toExist()
       yield* play.expect(text('La tisane : 100 % sur ses 28 derniers jours.')).toExist()
       yield* play.expect(folded('button', 'Rouvrir')).toExist()
       yield* play.expect(alert).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('lists the open goals beside the one shown, and a new one', () => {
+    const { layer } = page([READING, WALKING])
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const list = HtmlLocator.role('navigation', { name: 'Tes objectifs' })
+      const slot = (title: string) =>
+        Locator.make(`the slot of ${title}`, (root) =>
+          Arr.filter(
+            Locator.all(root, Locator.className('goal-slot')),
+            (node) => card(title).all(node).length > 0
+          )
+        )
+      yield* play
+        .expect(Locator.inside(list, button(/Lire tous les soirs/u)))
+        .toHaveText('Lire tous les soirsUne action coince')
+      yield* play
+        .expect(Locator.inside(list, button(/Marcher/u)))
+        .toHaveText('Marcher après le déjeunerSans méthode')
+      yield* play.expect(slot('Lire tous les soirs')).toHaveAttribute('class', 'goal-slot on')
+      yield* play.click(Locator.inside(list, button(/Marcher/u)))
+      yield* play.expect(slot('Marcher après le déjeuner')).toHaveAttribute('class', 'goal-slot on')
+      yield* play.expect(slot('Lire tous les soirs')).toHaveAttribute('class', 'goal-slot')
+      // A new goal shown beside the list starts at its first question
+      yield* play.click(Locator.inside(list, button('Un nouvel objectif')))
+      yield* play
+        .expect(HtmlLocator.role('heading', { name: 'Qu’est-ce que tu veux changer ?', level: 2 }))
+        .toExist()
     }).pipe(over(layer))
   })
 
@@ -158,16 +213,19 @@ describe('GoalsPage', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('puts a forgotten day right with one tap, and takes it back', () => {
+  test.effect('ticks today with one tap, and puts a forgotten day right', () => {
     const { layer, tracker } = page([READING])
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GoalsPage, {})
+      yield* play.click(tick('Lire dix pages'))
+      yield* play.expect(tick('Lire dix pages')).toHaveAttribute('aria-pressed', 'true')
       const sunday = day('Lire dix pages', 'dimanche 20 décembre')
       yield* play.click(sunday)
       yield* play.expect(sunday).toHaveAttribute('aria-pressed', 'true')
       yield* play.expect(text('7 sur 7')).toExist()
       yield* play.click(sunday)
       assert.deepStrictEqual(tracker.called, [
+        ['TickAction', { id: GOAL, action: READ, day: TODAY, done: true }],
         ['TickAction', { id: GOAL, action: READ, day: '2026-12-20', done: true }],
         ['TickAction', { id: GOAL, action: READ, day: '2026-12-20', done: false }],
       ])
@@ -175,25 +233,32 @@ describe('GoalsPage', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('asks Claude for three plans and takes one', () => {
+  test.effect('asks Claude for three plans to compare and starts one with a tap', () => {
     const { layer, tracker } = page([READING])
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GoalsPage, {})
-      yield* play.click(button('Revoir la méthode'))
+      yield* play.expect(button('Proposer trois méthodes')).toBeAbsent()
+      yield* play.click(choice('Changer'))
       yield* play
-        .expect(HtmlLocator.role('heading', { name: 'Le livre sur l’oreiller', level: 3 }))
+        .expect(HtmlLocator.role('heading', { name: 'Changer de méthode', level: 3 }))
+        .toExist()
+      yield* play.click(button('Proposer trois méthodes'))
+      yield* play
+        .expect(HtmlLocator.role('heading', { name: 'Le livre sur l’oreiller', level: 4 }))
         .toExist()
       yield* play.expect(text('en faisant le lit. 7 fois par semaine')).toExist()
       yield* play.expect(text('après la tisane. 7 fois par semaine, couché avant 23:00')).toExist()
-      yield* play.click(button('Prendre celle-ci : Le livre sur l’oreiller'))
+      yield* play.click(button('Commencer celle-ci : Le livre sur l’oreiller'))
       assert.deepStrictEqual(tracker.called, [
         ['ProposePlans', { id: GOAL }],
         ['StartMethod', { id: GOAL, plan: PLANS[0] }],
       ])
       yield* play.expect(Locator.className('goal-plans')).toBeAbsent()
       yield* play.expect(week('Poser le livre sur l’oreiller')).toExist()
-      // Begun today: too early to judge, the method before among the ones tried
+      // Begun today: too early to judge, kept as it is; the method before among the ones tried
       yield* play.expect(text('Trop tôt pour juger.')).toExist()
+      yield* play.expect(choice('Garder')).toHaveAttribute('aria-pressed', 'true')
+      yield* play.click(choice('Changer'))
       yield* play.expect(text('Du 1 décembre au 23 décembre, tenue à')).toExist()
     }).pipe(over(layer))
   })
@@ -213,8 +278,8 @@ describe('GoalsPage', () => {
       yield* play.expect(alert).toBeAbsent()
       // To two decimals: 0,84 is not « 0,8 », as if a target of 0,8 were reached
       yield* play
-        .expect(Locator.className('goal-figures'))
-        .toHaveText(/Livres finis2,25départ 0, cible 4$/u)
+        .expect(Locator.className('goal-measure'))
+        .toHaveText(/^Livres finis2,25sur 4, départ 0/u)
     }).pipe(over(layer))
   })
 
@@ -222,12 +287,12 @@ describe('GoalsPage', () => {
     const tracker = goalsTrackerOf([READING])
     const layer = apiOf({
       ...tracker.calls,
-      TickAction: (tick) => later(tracker.calls.TickAction(tick)),
+      TickAction: (ticked) => later(tracker.calls.TickAction(ticked)),
     }).pipe(Layer.provideMerge(TestHost.layer()))
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GoalsPage, {})
       const books = HtmlLocator.label('Livres finis')
-      const title = Locator.inside(Locator.className('goal'), HtmlLocator.label('Je veux…'))
+      const title = Locator.inside(story, HtmlLocator.label('Je veux…'))
       yield* play.expect(books).toHaveValue('')
       yield* play.click(day('Lire dix pages', 'dimanche 20 décembre'))
       yield* play.expect(books).toBeDisabled()
@@ -257,15 +322,16 @@ describe('GoalsPage', () => {
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GoalsPage, {})
       const books = HtmlLocator.label('Livres finis')
-      const take = button('Prendre celle-ci : Le livre sur l’oreiller')
-      yield* play.click(button('Revoir la méthode'))
+      const take = button('Commencer celle-ci : Le livre sur l’oreiller')
+      yield* play.click(choice('Changer'))
+      yield* play.click(button('Proposer trois méthodes'))
       yield* play.expect(button('Claude cherche…')).toBeDisabled()
       yield* play.type(books, '2')
       yield* TestClock.adjust('1 second')
       yield* play.expect(take).toBeDisabled(false)
       yield* play.expect(books).toHaveValue('2')
       // Asked again: the three plans shown wait for the answer
-      yield* play.click(button('Revoir la méthode'))
+      yield* play.click(button('Proposer trois méthodes'))
       yield* play.expect(take).toBeDisabled()
       yield* TestClock.adjust('1 second')
       yield* play.expect(take).toBeDisabled(false)
@@ -283,7 +349,7 @@ describe('GoalsPage', () => {
     let asked = 0
     const layer = apiOf({
       ...tracker.calls,
-      TickAction: refused('Un jour à venir ne se coche pas.'),
+      TickAction: refused('Ce jour ne se coche pas.'),
       NoteValue: refused('Cette valeur ne se note pas.'),
       // The first time Claude does not answer
       ProposePlans: (id) =>
@@ -295,10 +361,10 @@ describe('GoalsPage', () => {
       const play = yield* HtmlPlay.make(GoalsPage, {})
       const books = HtmlLocator.label('Livres finis')
       // A day's tick, under the actions
-      yield* play.click(day('Lire dix pages', 'jeudi 24 décembre'))
+      yield* play.click(tick('Lire dix pages'))
       yield* play
         .expect(after(Locator.className('goal-actions'), alert))
-        .toHaveText('Un jour à venir ne se coche pas.')
+        .toHaveText('Ce jour ne se coche pas.')
       // The value's, under its form; one failure at a time
       yield* play.type(books, '2')
       yield* play.submit(books)
@@ -307,12 +373,13 @@ describe('GoalsPage', () => {
         .toHaveText('Cette valeur ne se note pas.')
       yield* play.expect(alert).toHaveCount(1)
       // The ask's under its sentence, the plans' under the plans, both in div.ask
-      yield* play.click(button('Revoir la méthode'))
+      yield* play.click(choice('Changer'))
+      yield* play.click(button('Proposer trois méthodes'))
       yield* play
         .expect(after(Locator.className('ask-sent'), alert))
         .toHaveText('Claude n’a pas répondu.')
-      yield* play.click(button('Revoir la méthode'))
-      yield* play.click(button('Prendre celle-ci : Le livre sur l’oreiller'))
+      yield* play.click(button('Proposer trois méthodes'))
+      yield* play.click(button('Commencer celle-ci : Le livre sur l’oreiller'))
       yield* play
         .expect(
           Locator.inside(Locator.className('ask'), after(Locator.className('goal-plans'), alert))
@@ -363,6 +430,18 @@ describe('GoalsPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('adapts an action of a method that holds, once asked', () => {
+    const { layer } = page([READING])
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(GoalsPage, {})
+      yield* play.click(choice('Garder'))
+      yield* play.expect(adapter('Lire dix pages')).toBeAbsent()
+      yield* play.click(choice('Adapter'))
+      yield* play.expect(adapter('Lire dix pages')).toExist()
+      yield* play.expect(text('Ses jours comptent de nouveau')).toExist()
+    }).pipe(over(layer))
+  })
+
   test.effect('writes a method by hand, checked by the watch', () => {
     const { layer, tracker } = page([WALKING])
     return Effect.gen(function* () {
@@ -403,20 +482,31 @@ describe('GoalsPage', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('creates a goal, refusing one without its words', () => {
+  test.effect('creates a goal in a conversation, refusing one without its words', () => {
     const { layer, tracker } = page([])
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GoalsPage, {})
       yield* play.expect(text('Aucun objectif en cours.')).toExist()
+      yield* play.expect(text('étape 1 sur 4')).toExist()
       const wanted = HtmlLocator.label('Je veux…')
       yield* play.submit(wanted)
       yield* play.expect(alert).toHaveText('Écris ce que tu veux.')
       yield* play.type(wanted, 'Perdre trois kilos')
-      yield* play.type(folded('textbox', 'Quoi'), 'Poids')
-      yield* play.type(folded('textbox', 'Unité'), 'kg')
-      yield* play.type(folded('textbox', 'Départ'), '74,5')
-      yield* play.type(folded('textbox', 'Cible'), '71,5')
       yield* play.submit(wanted)
+      // Each answer read back above the next question
+      yield* play.expect(text('étape 2 sur 4')).toExist()
+      yield* play.expect(Locator.className('goal-answers')).toHaveText('Je veuxPerdre trois kilos')
+      yield* play.click(button('Passer'))
+      yield* play.expect(HtmlLocator.role('heading', { name: 'D’ici quand ?', level: 2 })).toExist()
+      yield* play.click(button('Retour'))
+      yield* play.expect(HtmlLocator.label('Pourquoi c’est important')).toHaveValue('')
+      yield* play.submit(HtmlLocator.label('Pourquoi c’est important'))
+      yield* play.submit(HtmlLocator.label('D’ici le'))
+      yield* play.type(HtmlLocator.label('Quoi'), 'Poids')
+      yield* play.type(HtmlLocator.label('Unité'), 'kg')
+      yield* play.type(HtmlLocator.label('Départ'), '74,5')
+      yield* play.type(HtmlLocator.label('Cible'), '71,5')
+      yield* play.click(button('Créer l’objectif'))
       assert.deepStrictEqual(tracker.called, [
         [
           'CreateGoal',
@@ -428,8 +518,32 @@ describe('GoalsPage', () => {
           },
         ],
       ])
+      // Shown at once, to choose its method
       yield* play.expect(card('Perdre trois kilos')).toExist()
-      yield* play.expect(Locator.inside(Locator.className('goal-new'), wanted)).toHaveValue('')
+      yield* play
+        .expect(HtmlLocator.role('heading', { name: 'Choisir une méthode', level: 3 }))
+        .toExist()
+      yield* play.expect(Locator.inside(newGoal, button('Un nouvel objectif'))).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('creates a goal without a date nor a measure', () => {
+    const { layer, tracker } = page([WALKING])
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(GoalsPage, {})
+      yield* play.click(Locator.inside(newGoal, button('Un nouvel objectif')))
+      yield* play.type(Locator.inside(newGoal, HtmlLocator.label('Je veux…')), 'Cuisiner')
+      yield* play.submit(Locator.inside(newGoal, HtmlLocator.label('Je veux…')))
+      yield* play.type(
+        Locator.inside(newGoal, HtmlLocator.label('Pourquoi c’est important')),
+        'manger mieux'
+      )
+      yield* play.submit(Locator.inside(newGoal, HtmlLocator.label('Pourquoi c’est important')))
+      yield* play.click(button('Pas de date'))
+      yield* play.click(button('Sans chiffre'))
+      assert.deepStrictEqual(tracker.called, [
+        ['CreateGoal', { title: 'Cuisiner', why: 'manger mieux', by: null, measure: null }],
+      ])
     }).pipe(over(layer))
   })
 
@@ -454,8 +568,7 @@ describe('GoalsPage', () => {
     const { layer, tracker } = page([WALKING])
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GoalsPage, {})
-      const field = (label: string) =>
-        Locator.inside(Locator.className('goal'), HtmlLocator.label(label))
+      const field = (label: string) => Locator.inside(story, HtmlLocator.label(label))
       yield* play.expect(field('Je veux…')).toHaveValue('Marcher après le déjeuner')
       yield* play.type(field('Je veux…'), 'Marcher chaque midi')
       yield* play.type(field('D’ici le'), '2027-02-01')
@@ -464,7 +577,7 @@ describe('GoalsPage', () => {
         ['EditGoal', { id: WALK, title: 'Marcher chaque midi', why: null, by: '2027-02-01' }],
       ])
       yield* play.expect(card('Marcher chaque midi')).toExist()
-      yield* play.expect(text('D’ici le 1 février 2027.')).toExist()
+      yield* play.expect(text('D’ici le 1 février 2027')).toExist()
     }).pipe(over(layer))
   })
 
@@ -479,21 +592,22 @@ describe('GoalsPage', () => {
         { assistant: false },
         {
           TickAction: () =>
-            Effect.fail(new Refused({ status: 400, message: 'Un jour à venir ne se coche pas.' })),
+            Effect.fail(new Refused({ status: 400, message: 'Ce jour ne se coche pas.' })),
           NoteValue: () => Effect.fail(cut),
         }
       )
       return Effect.gen(function* () {
         const play = yield* HtmlPlay.make(GoalsPage, {})
-        yield* play.expect(button('Revoir la méthode')).toBeDisabled()
+        yield* play.click(choice('Changer'))
+        yield* play.expect(button('Proposer trois méthodes')).toBeDisabled()
         yield* play
           .expect(text('Pour proposer ici, Health a besoin de ton abonnement Claude.'))
           .toHaveText(
             'Pour proposer ici, Health a besoin de ton abonnement Claude. En attendant, demande des méthodes à Claude dans son app, il les écrit ici une fois que tu es d’accord.'
           )
-        yield* play.click(day('Lire dix pages', 'jeudi 24 décembre'))
-        yield* play.expect(alert).toHaveText('Un jour à venir ne se coche pas.')
-        yield* play.expect(day('Lire dix pages', 'jeudi 24 décembre')).toBeDisabled(false)
+        yield* play.click(tick('Lire dix pages'))
+        yield* play.expect(alert).toHaveText('Ce jour ne se coche pas.')
+        yield* play.expect(tick('Lire dix pages')).toBeDisabled(false)
         // A cut network's own words are English: the page says it in its own
         yield* play.type(HtmlLocator.label('Livres finis'), '2')
         yield* play.submit(HtmlLocator.label('Livres finis'))
@@ -510,9 +624,10 @@ describe('GoalsPage', () => {
     )
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GoalsPage, {})
-      const wanted = Locator.inside(Locator.className('goal-new'), HtmlLocator.label('Je veux…'))
+      yield* play.click(Locator.inside(newGoal, button('Un nouvel objectif')))
+      const wanted = Locator.inside(newGoal, HtmlLocator.label('Je veux…'))
       yield* play.type(wanted, 'Marcher chaque midi')
-      yield* play.click(day('Lire dix pages', 'jeudi 24 décembre'))
+      yield* play.click(tick('Lire dix pages'))
       assert.deepStrictEqual(tracker.called, [
         ['TickAction', { id: GOAL, action: READ, day: TODAY, done: true }],
       ])

@@ -1,15 +1,17 @@
-import { Result, Schema } from 'effect'
+import { Array as Arr, Option, Result, Schema, String as Str } from 'effect'
 import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
+import { InstantSchema } from '../../caffeine/intake.ts'
 import { goalTyped } from '../../goals/goal.ts'
 import type { GoalView } from '../../goals/plans.ts'
+import { Icon } from '../kit/icons.ts'
 import { failureOf } from '../rpc.ts'
 
 import { CreateGoal, EditGoal, REFETCH_BUDGET } from './commands.ts'
 
-// A goal's own fields as typed: the new goal's card, and the change of an open one's words and
+// A goal's own fields as typed: the new goal's conversation, and the change of an open one's words and
 // date (its measure never changes)
 
 const FieldJson = Schema.Literals(['title', 'why', 'by', 'label', 'unit', 'start', 'target'])
@@ -81,89 +83,248 @@ export const ErrorLine = <M>(h: Html.H<M>, error: string | null) =>
   error !== null && h.p.class('error').attr('role', 'alert').children(error)
 
 const NewGoalMessage = UiSchema.TaggedEnum({
+  ClickedStart: {},
   ChangedGoalField: { field: FieldJson, value: Schema.String },
-  SubmittedGoal: {},
-  SucceededCreateGoal: {},
+  SubmittedStep: {},
+  ClickedSkip: {},
+  ClickedBack: {},
+  SucceededCreateGoal: { id: InstantSchema },
   FailedCreateGoal: { reason: Schema.String },
 })
+const NewGoalEvents = UiSchema.TaggedEnum({ Created: { id: InstantSchema } })
 
+// The conversation's questions, one a step; each but the first can be passed
+const STEPS = 4
+const QUESTIONS: ReadonlyArray<{
+  readonly question: string
+  readonly hint: string
+  readonly skip: string | null
+}> = [
+  {
+    question: 'Qu’est-ce que tu veux changer ?',
+    hint: 'Une phrase, comme « Lire tous les soirs » ou « Cuisiner trois fois par semaine ».',
+    skip: null,
+  },
+  {
+    question: 'Pourquoi c’est important pour toi ?',
+    hint: 'Ce qui te tiendra les jours sans envie.',
+    skip: 'Passer',
+  },
+  {
+    question: 'D’ici quand ?',
+    hint: 'Une date aide à juger. Tu peux t’en passer.',
+    skip: 'Pas de date',
+  },
+  {
+    question: 'Comment tu sauras que ça avance ?',
+    hint: 'Un chiffre que tu noteras, comme des livres finis ou ton poids. Ensuite, Claude te propose trois méthodes à comparer.',
+    skip: 'Sans chiffre',
+  },
+]
+
+// What a passed step leaves empty
+const CLEARED: Readonly<Record<number, Partial<TypedGoal>>> = {
+  2: { why: '' },
+  3: { by: '' },
+  4: NO_MEASURE,
+}
+
+// What was answered before the step shown, to read back
+const answered = (typed: TypedGoal, step: number) =>
+  Arr.filter(
+    [
+      { step: 1, label: 'Je veux', value: typed.title },
+      { step: 2, label: 'Parce que', value: typed.why },
+      { step: 3, label: 'D’ici le', value: typed.by },
+    ],
+    (answer) => answer.step < step && Str.trim(answer.value) !== ''
+  )
+
+// The fields of a step
+const stepFields = <M>(
+  h: Html.H<M>,
+  step: number,
+  typed: TypedGoal,
+  pending: boolean,
+  changed: (field: Field, value: string) => M
+) => {
+  switch (step) {
+    case 1: {
+      return textField(
+        h,
+        { label: 'Je veux…', value: typed.title, pending },
+        (value) => changed('title', value),
+        { maxlength: '200' }
+      )
+    }
+    case 2: {
+      return textField(
+        h,
+        { label: 'Pourquoi c’est important', value: typed.why, pending },
+        (value) => changed('why', value),
+        { maxlength: '1000' }
+      )
+    }
+    case 3: {
+      return h.label(
+        'D’ici le',
+        h.input
+          .attr('type', 'date')
+          .value(typed.by)
+          .disabled(pending)
+          .on('input', ({ value }) => changed('by', value))
+      )
+    }
+    default: {
+      return h.div.class('line-edit').children(
+        textField(
+          h,
+          { label: 'Quoi', value: typed.label, pending },
+          (value) => changed('label', value),
+          { maxlength: '60', placeholder: 'Livres finis' }
+        ),
+        textField(
+          h,
+          { label: 'Unité', value: typed.unit, pending },
+          (value) => changed('unit', value),
+          { maxlength: '20', placeholder: 'livres' }
+        ),
+        textField(
+          h,
+          { label: 'Départ', value: typed.start, pending },
+          (value) => changed('start', value),
+          { inputmode: 'decimal' }
+        ),
+        textField(
+          h,
+          { label: 'Cible', value: typed.target, pending },
+          (value) => changed('target', value),
+          { inputmode: 'decimal' }
+        )
+      )
+    }
+  }
+}
+
+// A new goal as a conversation: what, why, by when, how it is measured, one question a step, what
+// was answered read back above. Created, it tells the page, which shows it to choose its method.
 const NewGoalNoDeps = Html.component({
   name: 'NewGoal',
+  // Started: shown as the page's detail, or the page has no goal yet
+  props: Schema.Struct({ started: Schema.Boolean }),
   model: Schema.Struct({
+    // 0: not started
+    step: Schema.Int,
     typed: TypedGoalJson,
     pending: Schema.Boolean,
     error: Schema.NullOr(Schema.String),
   }),
   message: NewGoalMessage,
+  events: NewGoalEvents,
   restore: (model) => UiStruct.evolve(model, { pending: false }),
 }).make({
-  init: () => ({ typed: EMPTY, pending: false, error: null }),
-  update: {
-    ChangedGoalField: ($, { field, value }) =>
-      $.evolve({ typed: { ...$.model.typed, [field]: value } }),
-    SubmittedGoal: ($) =>
-      $.model.pending
-        ? $.model
-        : Result.match(goalTyped($.model.typed), {
-            onFailure: (error) => $.evolve({ error }),
-            onSuccess: (input) =>
-              $.evolve({ pending: true, error: null }).run(
-                CreateGoal.make(input).pipe(
-                  Command.match({
-                    onSuccess: () => NewGoalMessage.SucceededCreateGoal(),
-                    onFailure: (error) =>
-                      NewGoalMessage.FailedCreateGoal({ reason: failureOf(error) }),
-                  }),
-                  Command.afterRefetch(REFETCH_BUDGET)
-                )
-              ),
-          }),
-    SucceededCreateGoal: ($) => $.evolve({ typed: EMPTY, pending: false }),
-    FailedCreateGoal: ($, { reason }) => $.evolve({ pending: false, error: reason }),
+  init: () => ({ step: 0, typed: EMPTY, pending: false, error: null }),
+  update: ($, message) => {
+    const step = $.model.step === 0 && $.props.started ? 1 : $.model.step
+    const create = (typed: TypedGoal) =>
+      Result.match(goalTyped(typed), {
+        onFailure: (error) => $.evolve({ typed, error }),
+        onSuccess: (input) =>
+          $.evolve({ typed, pending: true, error: null }).run(
+            CreateGoal.make(input).pipe(
+              Command.match({
+                onSuccess: (goal) => NewGoalMessage.SucceededCreateGoal({ id: goal.id }),
+                onFailure: (error) => NewGoalMessage.FailedCreateGoal({ reason: failureOf(error) }),
+              }),
+              Command.afterRefetch(REFETCH_BUDGET)
+            )
+          ),
+      })
+    return NewGoalMessage.match(message, {
+      ClickedStart: () => $.evolve({ step: 1, error: null }),
+      ChangedGoalField: ({ field, value }) =>
+        $.evolve({ typed: { ...$.model.typed, [field]: value } }),
+      SubmittedStep: () => {
+        if ($.model.pending) {
+          return $.model
+        }
+        if (step >= STEPS) {
+          return create($.model.typed)
+        }
+        return Result.match(goalTyped($.model.typed), {
+          onFailure: (error) => $.evolve({ step, error }),
+          onSuccess: () => $.evolve({ step: step + 1, error: null }),
+        })
+      },
+      ClickedSkip: () => {
+        const typed = { ...$.model.typed, ...CLEARED[step] }
+        if ($.model.pending) {
+          return $.model
+        }
+        return step >= STEPS ? create(typed) : $.evolve({ typed, step: step + 1, error: null })
+      },
+      ClickedBack: () =>
+        $.evolve({ step: Math.max(step - 1, $.props.started ? 1 : 0), error: null }),
+      SucceededCreateGoal: ({ id }) =>
+        $.evolve({ step: 0, typed: EMPTY, pending: false }).emit(NewGoalEvents.Created({ id })),
+      FailedCreateGoal: ({ reason }) => $.evolve({ pending: false, error: reason }),
+    })
   },
   view: (h, model) => {
     const changed = (field: Field, value: string) =>
       NewGoalMessage.ChangedGoalField({ field, value })
+    const step = model.step === 0 && h.props.started ? 1 : model.step
+    const asked = Arr.get(QUESTIONS, step - 1)
+    if (step === 0 || Option.isNone(asked)) {
+      return h.div.class('goal-new').children(
+        h.button
+          .attr('type', 'button')
+          .class('secondary')
+          .on('click', NewGoalMessage.ClickedStart())
+          .children(Icon(h, 'plus', 20), 'Un nouvel objectif')
+      )
+    }
+    const { question, hint, skip } = asked.value
     const { pending } = model
     return h.section.class('card goal-new').children(
-      h.h2('Un nouvel objectif'),
-      h.form
-        .class('stack')
-        .on('submit', NewGoalMessage.SubmittedGoal())
+      h.p.class('kicker').children(`Nouvel objectif, étape ${step} sur ${STEPS}`),
+      h.ul
+        .class('goal-answers')
         .children(
-          goalFields(h, model.typed, pending, changed),
-          h.details.children(
-            h.summary('Le mesurer'),
-            h.div.class('line-edit').children(
-              textField(
-                h,
-                { label: 'Quoi', value: model.typed.label, pending },
-                (value) => changed('label', value),
-                { maxlength: '60', placeholder: 'Poids' }
-              ),
-              textField(
-                h,
-                { label: 'Unité', value: model.typed.unit, pending },
-                (value) => changed('unit', value),
-                { maxlength: '20', placeholder: 'kg' }
-              ),
-              textField(
-                h,
-                { label: 'Départ', value: model.typed.start, pending },
-                (value) => changed('start', value),
-                { inputmode: 'decimal' }
-              ),
-              textField(
-                h,
-                { label: 'Cible', value: model.typed.target, pending },
-                (value) => changed('target', value),
-                { inputmode: 'decimal' }
-              )
-            )
-          ),
-          h.button.attr('type', 'submit').class('primary').disabled(model.pending).children('Créer')
+          Arr.map(answered(model.typed, step), (answer) =>
+            h.li.key(String(answer.step)).children(h.small(answer.label), answer.value)
+          )
         ),
-      ErrorLine(h, model.error)
+      h.h2(question),
+      h.p.class('note').children(hint),
+      h.form
+        .class('goal-step')
+        .on('submit', NewGoalMessage.SubmittedStep())
+        .children(
+          stepFields(h, step, model.typed, pending, changed),
+          ErrorLine(h, model.error),
+          h.div.class('row').children(
+            h.button
+              .attr('type', 'submit')
+              .class('primary')
+              .disabled(pending)
+              .children(step >= STEPS ? 'Créer l’objectif' : 'Suivant'),
+            skip !== null &&
+              h.button
+                .attr('type', 'button')
+                .class('link')
+                .disabled(pending)
+                .on('click', NewGoalMessage.ClickedSkip())
+                .children(skip),
+            (step > 1 || !h.props.started) &&
+              h.button
+                .attr('type', 'button')
+                .class('link')
+                .disabled(pending)
+                .on('click', NewGoalMessage.ClickedBack())
+                .children(step > 1 ? 'Retour' : 'Annuler')
+          )
+        )
     )
   },
 })
