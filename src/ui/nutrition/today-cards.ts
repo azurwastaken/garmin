@@ -39,7 +39,7 @@ export const DayNeed = <M>(h: Html.H<M>, view: NutritionView) => {
         .class('note')
         .children(
           eaten.logged
-            ? `Tu en es à ${fmt(eaten.kcal)} kcal. Le détail est dans `
+            ? `Tu en es à ${eaten.partial.includes('kcal') ? 'au moins ' : ''}${fmt(eaten.kcal)} kcal. Le détail est dans `
             : 'Ce que tu manges se note dans ',
           h.a.attr('href', AppRoute.Food.href()).children('Repas'),
           '.'

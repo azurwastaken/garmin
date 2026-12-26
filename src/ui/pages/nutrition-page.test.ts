@@ -234,6 +234,30 @@ describe('NutritionPage', () => {
     })
   )
 
+  test.effect('says « au moins » of what was eaten when a food gives no kcal', () =>
+    Effect.gen(function* () {
+      const entry = (id: string, kcal: number | null) => ({
+        day: TODAY,
+        id,
+        time: `${TODAY} 08:00:00`,
+        meal: 'breakfast' as const,
+        name: 'Pain',
+        amount: 100,
+        unit: 'g',
+        kcal,
+        carb_g: null,
+        protein_g: null,
+        fat_g: null,
+      })
+      const play = yield* pageOf(
+        Effect.succeed(viewOf({ food: [entry('a', 1200), entry('b', null)] }))
+      ).play
+      yield* play
+        .expect(Locator.inside(Locator.className('weight-need'), Locator.text('Tu en es à')))
+        .toHaveText(/^Tu en es à au moins 1\s200 kcal\./u)
+    })
+  )
+
   test.effect('lists a day of meals for the target, with their total', () =>
     Effect.gen(function* () {
       const play = yield* pageOf(Effect.succeed(viewOf())).play
