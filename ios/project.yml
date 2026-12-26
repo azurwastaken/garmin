@@ -141,10 +141,9 @@ targets:
   HealthTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests, Shared, Widgets/DayView.swift]
+    sources: [Tests]
     dependencies:
       - target: Health
-      - package: HealthCore
     settings:
       base:
         GENERATE_INFOPLIST_FILE: true
