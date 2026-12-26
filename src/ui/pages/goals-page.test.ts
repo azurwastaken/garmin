@@ -105,7 +105,7 @@ describe('GoalsPage', () => {
       yield* play.expect(text('Parce que')).toHaveText('Parce que je dors mieux sans écran.')
       yield* play
         .expect(Locator.className('goal-obstacle'))
-        .toHaveText('Ce qui bloquele téléphone au lit')
+        .toHaveText('Ce qui bloque le téléphone au lit')
       // 6 of 7, 3 of 7 and 4 of 6: 13 of 20. The goal without a method or a measure has no figure.
       yield* play.expect(Locator.className('goal-figures')).toHaveCount(1)
       yield* play
@@ -124,7 +124,7 @@ describe('GoalsPage', () => {
       yield* play.expect(text('3 sur 7')).toExist()
       // What the watch says of tonight, on time; its days are no buttons, nor has it a tick
       yield* play
-        .expect(Locator.and(Locator.className('good'), text('23:12')))
+        .expect(Locator.inside(Locator.className('good'), text('23:12')))
         .toHaveText('couché à 23:12')
       yield* play.expect(Locator.inside(week('Couché avant 23:30'), button(/./u))).toBeAbsent()
       yield* play.expect(tick('Couché avant 23:30')).toBeAbsent()
@@ -498,7 +498,7 @@ describe('GoalsPage', () => {
       yield* play.submit(wanted)
       // Each answer read back above the next question
       yield* play.expect(text('étape 2 sur 5')).toExist()
-      yield* play.expect(Locator.className('goal-answers')).toHaveText('Je veuxPerdre trois kilos')
+      yield* play.expect(Locator.className('goal-answers')).toHaveText('Je veux Perdre trois kilos')
       yield* play.click(button('Passer'))
       yield* play
         .expect(HtmlLocator.role('heading', { name: 'Qu’est-ce qui t’en empêche ?', level: 2 }))
@@ -510,7 +510,7 @@ describe('GoalsPage', () => {
       yield* play.submit(HtmlLocator.label('Ce qui t’en empêche'))
       yield* play
         .expect(Locator.className('goal-answers'))
-        .toHaveText('Je veuxPerdre trois kilosCe qui bloqueles apéros')
+        .toHaveText('Je veux Perdre trois kilosCe qui bloque les apéros')
       yield* play.submit(HtmlLocator.label('D’ici le'))
       yield* play.type(HtmlLocator.label('Quoi'), 'Poids')
       yield* play.type(HtmlLocator.label('Unité'), 'kg')
@@ -601,7 +601,7 @@ describe('GoalsPage', () => {
           },
         ],
       ])
-      yield* play.expect(Locator.className('goal-obstacle')).toHaveText('Ce qui bloquela pluie')
+      yield* play.expect(Locator.className('goal-obstacle')).toHaveText('Ce qui bloque la pluie')
       yield* play.expect(card('Marcher chaque midi')).toExist()
       yield* play.expect(text('D’ici le 1 février 2027')).toExist()
     }).pipe(over(layer))

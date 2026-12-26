@@ -83,7 +83,7 @@ export const verdictWords = (
     case 'adapt': {
       return {
         tone: 'wait',
-        title: `C’est « ${verdict.action.text} » qui coince.`,
+        title: `C’est « ${verdict.action.text} » qui coince.`,
         note: 'Rends-la plus facile, ou change son moment.',
       }
     }
@@ -177,7 +177,7 @@ const stateSentence = (goal: Pick<GoalView, 'title' | 'followed'>) => {
       return `${goal.title} tient bien.`
     }
     case 'adapt': {
-      return `${goal.title} coince sur « ${verdict.action.text} ».`
+      return `${goal.title} coince sur « ${verdict.action.text} ».`
     }
     case 'change': {
       return verdict.because === 'not-followed'

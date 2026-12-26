@@ -89,6 +89,10 @@
 .goal-closed > summary {
   min-height: 44px;
 }
+.goal-closed .lines button.secondary {
+  min-height: 44px;
+  padding: 0 16px;
+}
 
 /* --- A goal's story --- */
 .goal-story > .kicker {
@@ -114,11 +118,31 @@
   font-size: 14px;
 }
 .goal-obstacle > span {
-  margin-right: 8px;
+  margin-right: 4px;
   color: var(--muted);
   font-weight: 540;
 }
 
+/* On a phone what to do today comes before how far the measure is */
+@media (max-width: 599px) {
+  .goal-story {
+    display: flex;
+    flex-direction: column;
+  }
+  .goal-story > .goal-figures {
+    display: contents;
+  }
+  .goal-held {
+    margin-top: 24px;
+  }
+  .goal-measure {
+    order: 1;
+    margin-top: 24px;
+  }
+  .goal-story > :is(.goal-verdict, .goal-change, .goal-more) {
+    order: 2;
+  }
+}
 /* How it holds and how far it is: a ring and a bar, side by side when there is room */
 .goal-figures {
   display: grid;
@@ -423,6 +447,9 @@
   display: grid;
   margin-top: 24px;
   border-top: 1px solid var(--line);
+}
+.goal-change + .goal-more {
+  margin-top: 12px;
 }
 .goal-more > details {
   border-bottom: 1px solid var(--line);
