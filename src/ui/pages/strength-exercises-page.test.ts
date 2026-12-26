@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Layer, Array as Arr, String as Str } from 'effect'
+import { Effect, Layer, Array as Arr } from 'effect'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
@@ -21,7 +21,7 @@ const press: LibraryEntry = {
   id: 'press',
   name: 'Développé couché',
   cue: 'Les omoplates serrées.',
-  where: ['Séance A', 'Séance B (maison)'],
+  where: ['Séance A · salle', 'Séance B · maison'],
   demo: { key: KEY, move: null, note: null, search: '' },
   video: null,
 }
@@ -55,10 +55,12 @@ const hostOf = (calls: Parameters<typeof apiOf>[0], device = deviceOf()) =>
   Layer.mergeAll(apiOf(calls), device.layer).pipe(Layer.provideMerge(TestHost.layer()))
 
 const cards = Locator.className('exercise')
-// An exercise's card, which opens on its name
+// An exercise's tile, by the name in its heading
 const card = (name: string) =>
   Locator.make(`the card of ${name}`, (root) =>
-    Arr.filter(cards.all(root), (node) => Str.startsWith(Locator.textOf(node), name))
+    Arr.filter(cards.all(root), (node) =>
+      Arr.some(Locator.tag('h2').all(node), (heading) => Locator.textOf(heading) === name)
+    )
   )
 const start = (name: string) =>
   HtmlLocator.role('button', { name: `Voir la démonstration : ${name}` })
@@ -72,23 +74,22 @@ describe('StrengthExercisesPage', () => {
       assert.strictEqual(play.root.head().title, 'Exercices')
       yield* play.expect(Locator.tag('main')).toHaveAttribute('class', 'exercises-page')
       yield* play
-        .expect(HtmlLocator.role('link', { name: '← Renfo' }))
-        .toHaveAttribute('href', '/renfo')
+        .expect(HtmlLocator.role('link', { name: 'Renfo' }))
+        .toHaveAttributes({ href: '/renfo', class: 'back' })
       yield* play.expect(HtmlLocator.role('heading', { name: 'Exercices', level: 1 })).toExist()
       yield* play
-        .expect(Locator.className('sub'))
-        .toHaveText(
-          'Tous les exercices des séances en 3D : l’animation Garmin quand elle existe, sinon notre mannequin 3D de studio (glisse pour tourner autour, 5 angles, ralenti 0,5×).'
-        )
-      yield* play.expect(Locator.className('grid')).toHaveAttribute('class', 'grid cols-3')
+        .expect(Locator.className('lead'))
+        .toHaveText('Les 4 exercices de tes séances, à voir bouger avant de les faire.')
+      yield* play.expect(HtmlLocator.role('status')).toHaveText('4 exercices')
       yield* play.expect(cards).toHaveCount(4)
       yield* play.expect(HtmlLocator.role('heading', { level: 2 })).toHaveCount(4)
 
-      // Garmin's animation: its still until tapped
-      yield* play.expect(card('Développé couché')).toHaveAttribute('class', 'card exercise')
+      // Garmin's animation: its still until tapped, how to do it folded
       yield* play
         .expect(card('Développé couché'))
-        .toHaveText('Développé couché▶Les omoplates serrées.Séance A · Séance B (maison)')
+        .toHaveText(
+          'Développé couchéSéance A · salle, Séance B · maisonComment le faireLes omoplates serrées.'
+        )
       yield* play
         .expect(Locator.inside(start('Développé couché'), Locator.tag('img')))
         .toHaveAttribute('src', `/demo/${KEY}/0.jpg`)
@@ -99,12 +100,44 @@ describe('StrengthExercisesPage', () => {
 
       // A video search, and nothing at all
       yield* play
-        .expect(Locator.inside(card('Étirement du mollet'), HtmlLocator.role('link')))
+        .expect(
+          Locator.inside(card('Étirement du mollet'), HtmlLocator.role('link', { hidden: true }))
+        )
         .toHaveAttribute(
           'href',
           'https://www.youtube.com/results?search_query=%C3%A9tirement%20mollet%20mur'
         )
-      yield* play.expect(card('Marche')).toHaveText('MarcheDeux minutes.Échauffement')
+      yield* play
+        .expect(card('Marche'))
+        .toHaveText('MarcheÉchauffementComment le faireDeux minutes.')
+    }).pipe(over(hostOf({ StrengthLibrary: () => Effect.succeed(LIBRARY) })))
+  )
+
+  test.effect('finds an exercise by a word, accents aside, or by where it is done', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(StrengthExercisesPage, {})
+      const search = HtmlLocator.role('searchbox', { name: 'Chercher un exercice' })
+      const kinds = HtmlLocator.role('group', { name: 'Où elles se font' })
+      yield* play.expect(kinds).toHaveText('Tous 4Programme 1Maison 1Échauffement 1Étirements 1')
+      yield* play
+        .expect(HtmlLocator.role('button', { name: 'Tous 4' }))
+        .toHaveAttribute('aria-pressed', 'true')
+
+      yield* play.type(search, 'etirement')
+      yield* play.expect(cards).toHaveCount(1)
+      yield* play.expect(HtmlLocator.role('status')).toHaveText('1 exercice sur 4')
+
+      yield* play.type(search, 'saut')
+      yield* play.expect(cards).toBeAbsent()
+      yield* play.expect(HtmlLocator.role('status')).toHaveText('Aucun exercice pour ces choix.')
+
+      yield* play.type(search, '')
+      yield* play.click(HtmlLocator.role('button', { name: 'Maison 1' }))
+      yield* play
+        .expect(HtmlLocator.role('button', { name: 'Maison 1' }))
+        .toHaveAttribute('aria-pressed', 'true')
+      yield* play.expect(cards).toHaveCount(1)
+      yield* play.expect(card('Chaise au mur')).toExist()
     }).pipe(over(hostOf({ StrengthLibrary: () => Effect.succeed(LIBRARY) })))
   )
 
@@ -112,18 +145,14 @@ describe('StrengthExercisesPage', () => {
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(StrengthExercisesPage, {})
       yield* play
-        .expect(
-          HtmlLocator.role('link', {
-            name: 'Chercher un autre exercice, par muscle ou par matériel →',
-          })
-        )
+        .expect(HtmlLocator.role('link', { name: 'Un autre exercice, dans la bibliothèque' }))
         .toHaveAttribute('href', '/renfo/bibliotheque')
       // The mannequin's, not Garmin's own animation of the exercise
       yield* play
-        .expect(HtmlLocator.role('link', { name: /^Voir la vidéo chez MoveKit/u }))
+        .expect(HtmlLocator.role('link', { name: /^Voir la vidéo chez MoveKit/u, hidden: true }))
         .toHaveCount(1)
       yield* play
-        .expect(Locator.inside(card('Chaise au mur'), HtmlLocator.role('link')))
+        .expect(Locator.inside(card('Chaise au mur'), HtmlLocator.role('link', { hidden: true })))
         .toHaveAttributes({
           href: 'https://movekit.com/exercises/wall-sit',
           target: '_blank',
@@ -166,7 +195,7 @@ describe('StrengthExercisesPage', () => {
   test.effect('waits for the library', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(StrengthExercisesPage, {})
-      yield* play.expect(Locator.className('muted')).toHaveText('Chargement…')
+      yield* play.expect(Locator.className('skeleton')).toHaveText('Chargement…')
       yield* play.expect(cards).toBeAbsent()
     }).pipe(over(hostOf({ StrengthLibrary: () => Effect.never })))
   )
