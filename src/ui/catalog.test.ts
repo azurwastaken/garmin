@@ -103,7 +103,7 @@ describe('catalogState', () => {
       assert.deepStrictEqual(catalogState(AsyncResult.success(catalog)), { tag: 'ready', catalog })
       assert.deepStrictEqual(
         catalogState(AsyncResult.fail(new CatalogFailed({ message: 'HTTP 500' }))),
-        { tag: 'failed', message: 'HTTP 500' }
+        { tag: 'failed' }
       )
     })
   )

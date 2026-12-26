@@ -71,7 +71,7 @@ export class GetCatalog extends Query.Service<GetCatalog>()('anatomy/GetCatalog'
 export type CatalogState =
   | { readonly tag: 'loading' }
   | { readonly tag: 'absent' }
-  | { readonly tag: 'failed'; readonly message: string }
+  | { readonly tag: 'failed' }
   | { readonly tag: 'ready'; readonly catalog: Catalog }
 
 // The query's result as the pages show it
@@ -80,11 +80,8 @@ export const catalogState = (
 ): CatalogState =>
   AsyncResult.matchWithError(result, {
     onInitial: (): CatalogState => ({ tag: 'loading' }),
-    onError: (error): CatalogState => ({ tag: 'failed', message: error.message }),
-    onDefect: (defect): CatalogState => ({
-      tag: 'failed',
-      message: defect instanceof Error ? defect.message : String(defect),
-    }),
+    onError: (): CatalogState => ({ tag: 'failed' }),
+    onDefect: (): CatalogState => ({ tag: 'failed' }),
     onSuccess: ({ value }): CatalogState =>
       value === null ? { tag: 'absent' } : { tag: 'ready', catalog: value },
   })

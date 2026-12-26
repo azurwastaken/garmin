@@ -24,7 +24,7 @@ import type { RunExercise, SessionRun } from '../../strength/strength.ts'
 import { Icon } from '../kit/icons.ts'
 import { StrengthTag } from '../queries/tags.ts'
 import { AppRoute } from '../routes.ts'
-import { Api } from '../rpc.ts'
+import { Api, failureOf } from '../rpc.ts'
 
 import { Demonstration } from './demo-view.ts'
 import { Device } from './device.ts'
@@ -727,7 +727,7 @@ const SessionPlayerNoDeps = Def.make({
                     Command.match({
                       onSuccess: () => SessionPlayerMessage.SucceededSaveSession(),
                       onFailure: (error) =>
-                        SessionPlayerMessage.FailedSaveSession({ reason: error.message }),
+                        SessionPlayerMessage.FailedSaveSession({ reason: failureOf(error) }),
                     })
                   )
                 )

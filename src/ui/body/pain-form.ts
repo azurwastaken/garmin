@@ -18,7 +18,7 @@ import { JournalNoteJson, NoteBodyJson } from '../../journal/note.ts'
 import { Icon } from '../kit/icons.ts'
 import { GetBodyHistory } from '../queries/get-body-history.ts'
 import { JournalTag } from '../queries/tags.ts'
-import { Api } from '../rpc.ts'
+import { Api, failureOf } from '../rpc.ts'
 
 import { BodyPointJson } from './body-scene.ts'
 import { RevealPanel } from './reveal-panel.ts'
@@ -68,15 +68,6 @@ const isText = Schema.is(JournalNoteJson.fields.text)
 const isBody = Schema.is(NoteBodyJson)
 const sideOf = (value: string) =>
   Option.getOrUndefined(Arr.findFirst(SIDES, (known) => known === value))
-
-// Why a read failed, in the server's or the network's words
-const failureOf = (result: AsyncResult.Failure<unknown, { readonly message: string }>) =>
-  AsyncResult.matchWithError(result, {
-    onInitial: () => '',
-    onSuccess: () => '',
-    onError: (error) => error.message,
-    onDefect: (defect) => (defect instanceof Error ? defect.message : String(defect)),
-  })
 
 const STEPS = Arr.range(0, 10)
 
@@ -207,7 +198,7 @@ const PainFormNoDeps = Html.component({
         LogPain.make({ text, body }).pipe(
           Command.match({
             onSuccess: (note) => PainFormMessage.SucceededLogPain({ time: note.time }),
-            onFailure: (error) => PainFormMessage.FailedLogPain({ reason: error.message }),
+            onFailure: (error) => PainFormMessage.FailedLogPain({ reason: failureOf(error) }),
           }),
           Command.afterRefetch(REFETCH_BUDGET)
         )
@@ -219,7 +210,7 @@ const PainFormNoDeps = Html.component({
       AsyncResult.isFailure($.queries.history)
         ? $.evolve({
             pending: false,
-            error: `Enregistré, mais la page ne s’est pas rechargée : ${failureOf($.queries.history)}`,
+            error: 'Enregistré, mais la page ne s’est pas rechargée.',
           })
         : $.evolve({ pending: false }).emit(PainFormEvents.Saved({ time })),
     FailedLogPain: ($, { reason }) => $.evolve({ pending: false, error: reason }),

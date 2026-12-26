@@ -12,7 +12,7 @@ import type { Plan } from '../../sleep-insights.ts'
 import type { SleepView } from '../../stats.ts'
 import { Icon } from '../kit/icons.ts'
 import { MealsTag } from '../queries/tags.ts'
-import { Api } from '../rpc.ts'
+import { Api, failureOf } from '../rpc.ts'
 
 // The /sleep page's meal card: tonight's dinner and tomorrow's daylight from tonight's target (the
 // sleep analysis's plan), « J'ai dîné » in one tap, a meal at another time (yesterday's dinner after
@@ -124,7 +124,7 @@ const MealCardNoDeps = Html.component({
             LogMeal.make(input).pipe(
               Command.match({
                 onSuccess: (meal) => MealCardMessage.SucceededLogMeal({ meal }),
-                onFailure: (error) => MealCardMessage.FailedWrite({ reason: error.message }),
+                onFailure: (error) => MealCardMessage.FailedWrite({ reason: failureOf(error) }),
               }),
               Command.afterRefetch(REFETCH_BUDGET)
             )
@@ -151,7 +151,7 @@ const MealCardNoDeps = Html.component({
               DeleteMeal.make({ time }).pipe(
                 Command.match({
                   onSuccess: () => MealCardMessage.SucceededDeleteMeal({ time }),
-                  onFailure: (error) => MealCardMessage.FailedWrite({ reason: error.message }),
+                  onFailure: (error) => MealCardMessage.FailedWrite({ reason: failureOf(error) }),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )

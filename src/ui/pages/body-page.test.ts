@@ -248,7 +248,9 @@ describe('BodyPage', () => {
 
   test.effect('says why the model does not load', () =>
     withPage({ catalog: Effect.fail(new CatalogFailed({ message: 'HTTP 500' })) }, (play) =>
-      play.expect(Locator.className('error')).toHaveText('Le modèle ne se charge pas : HTTP 500')
+      play
+        .expect(Locator.className('error'))
+        .toHaveText('Le modèle du corps ne se charge pas. Recharge la page.')
     )
   )
 
@@ -650,9 +652,7 @@ describe('BodyPage', () => {
         assert.strictEqual(server.logged.length, 1)
         yield* play
           .expect(HtmlLocator.role('alert'))
-          .toHaveText(
-            'Enregistré, mais la page ne s’est pas rechargée : The server could not answer.'
-          )
+          .toHaveText('Enregistré, mais la page ne s’est pas rechargée.')
         // The pains read before stay on the page
         yield* play.expect(Locator.className('body-atlas')).toExist()
       })

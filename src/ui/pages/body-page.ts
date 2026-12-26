@@ -415,7 +415,7 @@ export const BodyPageNoDeps = BodyPageDef.make({
           )
       }
       if (catalog.tag === 'failed') {
-        return h.p.class('error').children(`Le modèle ne se charge pas : ${catalog.message}`)
+        return h.p.class('error').children('Le modèle du corps ne se charge pas. Recharge la page.')
       }
       // A reload that failed keeps the pains read before it
       if (history !== null) {
