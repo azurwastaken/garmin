@@ -26,7 +26,7 @@ const STRENGTH_PER_WEEK = 2
 const STEPS_GOAL = 10_000
 const KCAL_PER_2000_STEPS = 100
 // Hours a night: AASM and SRS 2015, adults 7 h at least
-const SLEEP_MIN_H = 7
+export const SLEEP_MIN_H = 7
 // 00:30 on parisMinutesFromNoon's axis: a later bedtime is a late night
 const LATE_BEDTIME = 750
 // More than one late night a week is room

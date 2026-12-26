@@ -13,7 +13,7 @@ import { addDays, daysBetween, mondayOf, parisToday, parisWall } from '../days.t
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { mealAt } from '../food/food.ts'
-import { longDay } from '../format.ts'
+import { longDay, shortDate } from '../format.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
@@ -540,12 +540,12 @@ export const week = (asked: string | undefined) =>
     const today = yield* parisToday
     const monday = asked ?? mondayOf(today)
     const { features } = yield* Settings.use((settings) => settings.get)
-    const on = (feature: (typeof features)[number]) => features.includes(feature)
+    const on = (feature: Feature) => Arr.contains(features, feature)
     const read = yield* readWeek(monday)
-    const morning =
-      monday <= today && today <= addDays(monday, 6)
-        ? yield* Stats.use((stats) => stats.morning(today, { strength: on('strength') }))
-        : null
+    const current = monday === mondayOf(today)
+    const morning = current
+      ? yield* Stats.use((stats) => stats.morning(today, { strength: on('strength') }))
+      : null
     // A part's broken file leaves its line out: its own page says why
     const nutrition = on('nutrition')
       ? yield* Nutrition.use((service) => service.view(90)).pipe(
@@ -589,8 +589,11 @@ export const week = (asked: string | undefined) =>
           )
         : null,
       goals: on('goals') ? goalsOver(yield* Goals.use((service) => service.views), monday) : null,
+      // Its trend is today's: nothing to say of another week
       weight:
-        nutrition?.trend.kind === 'measured' ? { kg_per_week: nutrition.trend.kg_per_week } : null,
+        current && nutrition?.trend.kind === 'measured'
+          ? { kg_per_week: nutrition.trend.kg_per_week }
+          : null,
       protein:
         nutrition === null ? null : { target_g: nutrition.plan.protein_g, days: read.protein },
       races: on('races')
@@ -625,10 +628,12 @@ export const moveWorkout = (move: {
     yield* GarminWorkouts.use((workouts) => workouts.move(move)).pipe(
       Effect.tapError((error) => Effect.logWarning('Garmin refused a move', error.message)),
       Effect.mapError(
-        () =>
+        ({ both_days }) =>
           new BadRequest({
             message:
-              'Garmin n’a pas déplacé la séance. Regarde ton calendrier Garmin avant de réessayer.',
+              both_days === true
+                ? `La séance est bien au ${shortDate(move.to)}, mais Garmin n’a pas retiré celle du ${shortDate(move.from)}. Supprime-la dans Garmin Connect.`
+                : 'Garmin n’a pas déplacé la séance. Regarde ton calendrier Garmin avant de réessayer.',
           })
       )
     )

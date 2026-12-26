@@ -96,8 +96,8 @@ describe('the goals’ words', () => {
     expect(byWords('2026-12-25', '2026-12-24')).toBe('D’ici le 25 décembre, dans 1 jour')
     expect(byWords('2026-12-24', '2026-12-24')).toBe('D’ici le 24 décembre, aujourd’hui')
     expect(byWords('2027-01-21', '2026-12-24')).toBe('D’ici le 21 janvier 2027, dans 4 semaines')
-    expect(byWords('2027-03-01', '2026-12-24')).toBe('D’ici le 1 mars 2027, dans 2 mois')
-    expect(byWords('2026-12-01', '2026-12-24')).toBe('D’ici le 1 décembre, la date est passée')
+    expect(byWords('2027-03-01', '2026-12-24')).toBe('D’ici le 1er mars 2027, dans 2 mois')
+    expect(byWords('2026-12-01', '2026-12-24')).toBe('D’ici le 1er décembre, la date est passée')
     expect(closedWords({ kind: 'reached', on: '2026-02-03' }, '2026-12-24')).toBe(
       'Atteint le 3 février'
     )
@@ -112,10 +112,10 @@ describe('the goals’ words', () => {
       until: '2026-12-01',
     }
     expect(triedWords({ ...tried, share: 0.64 }, '2026-12-24')).toBe(
-      'Du 2 novembre au 1 décembre, tenue à 64 %.'
+      'Du 2 novembre au 1er décembre, tenue à 64 %.'
     )
     expect(triedWords({ ...tried, share: null }, '2027-01-02')).toBe(
-      'Du 2 novembre 2026 au 1 décembre 2026, trop peu de jours connus pour un taux.'
+      'Du 2 novembre 2026 au 1er décembre 2026, trop peu de jours connus pour un taux.'
     )
   })
 

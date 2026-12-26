@@ -65,7 +65,8 @@ export const clock = (minutes: number) => {
   return `${Str.padStart(String(Math.floor(wrapped / 60)), 2, '0')}:${Str.padStart(String(wrapped % 60), 2, '0')}`
 }
 
-// A day written in French; one that is no date reads "Invalid Date", as a Date's own writing does
+// A day written in French, the first of a month as it is said (1er mai); one that is no date reads
+// "Invalid Date", as a Date's own writing does
 const written = (options: Intl.DateTimeFormatOptions) => {
   const format = DateTime.formatIntl(
     new Intl.DateTimeFormat('fr-FR', { ...options, timeZone: 'UTC' })
@@ -73,7 +74,7 @@ const written = (options: Intl.DateTimeFormatOptions) => {
   return (day: string) =>
     Option.match(DateTime.make(`${day}T12:00:00Z`), {
       onNone: () => 'Invalid Date',
-      onSome: format,
+      onSome: (date) => pipe(format(date), Str.replace(/(?<=^| )1(?= \p{L})/u, '1er')),
     })
 }
 

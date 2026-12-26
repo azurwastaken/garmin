@@ -1,12 +1,14 @@
 import {
   Context,
   Effect,
+  Fiber,
   Layer,
   Number as Num,
   Option,
   Order,
   Result,
   Schema,
+  Semaphore,
   String as Str,
   Array as Arr,
   pipe,
@@ -32,6 +34,8 @@ import type { WorkoutInput } from './workout-builder.ts'
 
 export class WorkoutError extends Schema.TaggedError<WorkoutError>()('WorkoutError', {
   message: Schema.String,
+  // A move half done: the session is on its new day and still on the old one
+  both_days: Schema.optional(Schema.Boolean),
 }) {}
 
 // A request a write sends (or would, in a dry run)
@@ -569,6 +573,12 @@ export class GarminWorkouts extends Context.Service<
         return { unscheduled: removed, planned_that_day: yield* entriesOn(date) }
       })
 
+      // One move at a time, and each to its end: a caller who leaves between the two writes (a phone
+      // that locks) would let the session on both days, and a second tap waits for the first
+      const moving = yield* Semaphore.make(1)
+      const whole = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        moving.withPermits(1)(effect).pipe(Effect.forkDetach, Effect.flatMap(Fiber.join))
+
       const move = Effect.fn('GarminWorkouts.move')(function* (options: {
         readonly schedule_id: number
         readonly name: string
@@ -597,7 +607,7 @@ export class GarminWorkouts extends Context.Service<
           body: { date: to },
         }
         const drop: WriteRequest = { method: 'DELETE', path: `${SCHEDULE}/${entry.id}` }
-        const moving = {
+        const that = {
           schedule_id: entry.id,
           workout_id: workoutId,
           name: entry.title ?? '',
@@ -605,25 +615,29 @@ export class GarminWorkouts extends Context.Service<
           to,
         }
         if (options.dry_run === true) {
-          return { dry_run: true, move: moving, requests: [add, drop] }
+          return { dry_run: true, move: that, requests: [add, drop] }
         }
         const answer = yield* send(add)
         const scheduleId = decode(Scheduled)(answer)?.workoutScheduleId ?? null
-        yield* send(drop).pipe(
-          Effect.mapError(
-            (error) =>
-              new WorkoutError({
-                message: `Workout ${workoutId} "${moving.name}" was scheduled on ${to}${scheduleId === null ? '' : ` (entry ${scheduleId})`}, but removing entry ${entry.id} on ${from} failed: ${error.message}. Remove it with unschedule_workout.`,
-              })
+        const dropped = yield* Effect.result(send(drop))
+        // Garmin has it: a calendar that cannot be read again now is read at the next sync
+        yield* refresh([from, to]).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning('the calendar was not read again after a move', error.message)
           )
         )
-        yield* refresh([from, to])
+        if (Result.isFailure(dropped)) {
+          return yield* new WorkoutError({
+            message: `Workout ${workoutId} "${that.name}" was scheduled on ${to}${scheduleId === null ? '' : ` (entry ${scheduleId})`}, but removing entry ${entry.id} on ${from} failed: ${dropped.failure.message}. Remove it with unschedule_workout.`,
+            both_days: true,
+          })
+        }
         return {
-          moved: { ...moving, new_schedule_id: scheduleId },
+          moved: { ...that, new_schedule_id: scheduleId },
           planned_from: yield* entriesOn(from),
           planned_to: yield* entriesOn(to),
         }
-      })
+      }, whole)
 
       const remove = Effect.fn('GarminWorkouts.remove')(function* (options: {
         readonly workout_id: number

@@ -1,5 +1,5 @@
 import { expect, layer } from '@effect/vitest'
-import { Effect, Option, Schema, Array as Arr, String as Str, pipe } from 'effect'
+import { Effect, Fiber, Option, Schema, Array as Arr, String as Str, pipe } from 'effect'
 
 import { rows, sql, testLayer } from '../../test/fixtures.ts'
 import { fakeGarmin, inHours, json, jwt } from '../../test/garmin.ts'
@@ -23,6 +23,9 @@ let calendar: Array<Entry> = []
 let nextId = 9000
 // Garmin's calendar answers no more (a refusal the client does not retry)
 let calendarDown = false
+// What happens once a workout is scheduled or an entry removed: an answer other than Garmin's
+let onSchedule = () => {}
+let onUnschedule: () => Response | null = () => null
 
 // The bodies the app sends
 const Json = Schema.fromJsonString(Schema.Unknown)
@@ -72,9 +75,14 @@ const handle = ({ method, url, body }: FakeRequest): Response => {
       title: String(library.get(id)?.['workoutName']),
       date,
     })
+    onSchedule()
     return json({ workoutScheduleId: nextId, calendarDate: date })
   }
   if (schedule !== null && method === 'DELETE') {
+    const refused = onUnschedule()
+    if (refused !== null) {
+      return refused
+    }
     calendar = Arr.filter(calendar, (entry) => entry.id !== Number(schedule[1]))
     return new Response(null, { status: 204 })
   }
@@ -391,6 +399,85 @@ layer(TestLayer, { excludeTestServices: true })('GarminWorkouts', (test) => {
         '2099-01-22',
         '2099-02-03',
       ])
+    })
+  )
+
+  // The first entry of the calendar, to the day after the last move
+  const nextMove = (to: string) =>
+    Effect.map(planned(), (rows) => {
+      const [entry] = rows
+      return { schedule_id: entry?.id ?? 0, name: EASY.name, from: entry?.day ?? '', to }
+    })
+  const daysOf = Effect.map(planned(), (rows) => Arr.map(rows, (row) => row.day))
+
+  test.effect('goes to its end when its caller leaves between the two writes', () =>
+    Effect.gen(function* () {
+      const workouts = yield* GarminWorkouts
+      const caller = yield* Effect.forkChild(workouts.move(yield* nextMove('2099-01-23')))
+      yield* Effect.sync(() => {
+        onSchedule = () => caller.interruptUnsafe()
+      })
+      yield* Fiber.await(caller)
+      yield* Effect.sync(() => {
+        onSchedule = () => {}
+      })
+      // The next move waits for it, and finds the entry gone from its old day
+      const again = yield* failure(
+        workouts.move({ schedule_id: 1, name: EASY.name, from: '2099-01-22', to: '2099-01-24' })
+      )
+      expect(again).toBe('No calendar entry 1 on 2099-01-22. The workouts that day: none.')
+      expect(yield* daysOf).toStrictEqual(['2099-01-23', '2099-02-03'])
+    })
+  )
+
+  test.effect('says it when the session is left on both days, and shows both', () =>
+    Effect.gen(function* () {
+      const workouts = yield* GarminWorkouts
+      const move = yield* nextMove('2099-01-22')
+      yield* Effect.sync(() => {
+        onUnschedule = () => json({ message: 'no' }, { status: 400 })
+      })
+      const bothDays = yield* Effect.match(workouts.move(move), {
+        onFailure: (error) => error.both_days,
+        onSuccess: () => false,
+      })
+      yield* Effect.sync(() => {
+        onUnschedule = () => null
+      })
+      expect(bothDays).toBe(true)
+      expect(yield* daysOf).toStrictEqual(['2099-01-22', '2099-01-23', '2099-02-03'])
+      yield* workouts.unschedule({
+        schedule_id: move.schedule_id,
+        date: '2099-01-23',
+        name: EASY.name,
+      })
+    })
+  )
+
+  test.effect('is done once Garmin has it, even when the calendar is not read again', () =>
+    Effect.gen(function* () {
+      const workouts = yield* GarminWorkouts
+      yield* Effect.sync(() => {
+        onUnschedule = () => {
+          calendarDown = true
+          return null
+        }
+      })
+      const moved = yield* workouts.move(yield* nextMove('2099-01-24'))
+      yield* Effect.sync(() => {
+        onUnschedule = () => null
+        calendarDown = false
+      })
+      expect(moved).toMatchObject({ moved: { from: '2099-01-22', to: '2099-01-24' } })
+      expect(Arr.map(calendar, (entry) => entry.date)).toContain('2099-01-24')
+      // As the tests after it expect it
+      yield* workouts.move({
+        schedule_id: (moved as { moved: { new_schedule_id: number } }).moved.new_schedule_id,
+        name: EASY.name,
+        from: '2099-01-24',
+        to: '2099-01-22',
+      })
+      expect(yield* daysOf).toStrictEqual(['2099-01-22', '2099-02-03'])
     })
   )
 

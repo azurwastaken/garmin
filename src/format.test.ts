@@ -16,7 +16,7 @@ import {
 describe('a day written in French', () => {
   test.for([
     ['2026-10-28', 'mer. 28 oct.', 'mercredi 28 octobre', '28/10/2026'],
-    ['2027-01-01', 'ven. 1 janv.', 'vendredi 1 janvier', '01/01/2027'],
+    ['2027-01-01', 'ven. 1er janv.', 'vendredi 1er janvier', '01/01/2027'],
     ['2028-02-29', 'mar. 29 févr.', 'mardi 29 février', '29/02/2028'],
   ] as const)('%s', ([day, short, long, numeric]) => {
     expect(dayLabel(day)).toBe(short)

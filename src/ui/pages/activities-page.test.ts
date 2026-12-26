@@ -134,7 +134,7 @@ describe('the sentences of the diary', () => {
       assert.strictEqual(daySaid(TODAY, TODAY), 'Aujourd’hui')
       assert.strictEqual(daySaid('2026-03-17', TODAY), 'Hier')
       assert.strictEqual(daySaid('2026-03-14', TODAY), 'Samedi 14 mars')
-      assert.strictEqual(daySaid('2025-06-01', TODAY), 'Dimanche 1 juin 2025')
+      assert.strictEqual(daySaid('2025-06-01', TODAY), 'Dimanche 1er juin 2025')
     })
   )
 
