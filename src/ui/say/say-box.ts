@@ -200,7 +200,7 @@ const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
       const { replaces } = draft
       return [
         h.p(
-          `${Str.capitalize(STATUS_WORDS[draft.status])} depuis ${dayWords(draft.from, at)}${draft.to === null ? ', jusqu’à nouvel ordre' : `, jusqu’au ${dayWords(draft.to, at)}`}`
+          `${Str.capitalize(STATUS_WORDS[draft.status])} ${draft.from > today(at) ? 'à partir du' : 'depuis'} ${dayWords(draft.from, at)}${draft.to === null ? ', jusqu’à nouvel ordre' : `, jusqu’au ${dayWords(draft.to, at)}`}`
         ),
         h.small(draft.note),
         replaces !== null &&

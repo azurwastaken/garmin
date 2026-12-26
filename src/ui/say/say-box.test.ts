@@ -324,6 +324,9 @@ describe('SayBox', () => {
       yield* play.type(field, 'malade depuis lundi')
       yield* play.click(button('Envoyer'))
       yield* play.expect(Locator.text('Remplace', { exact: false })).toBeAbsent()
+      yield* play
+        .expect(drafts)
+        .toHaveText(/Malade depuis lundi 21 décembre, jusqu’à nouvel ordre/u)
       yield* play.click(button('Garder'))
       yield* play.click(button('Annuler'))
       expect(server.calls.at(-1)).toStrictEqual([
@@ -440,6 +443,36 @@ describe('SayBox', () => {
       toast: { id: 1, receipts: [{ kind: 'coffee' as const, time: T2 }], error: null },
     }
     expect(restored(model)).toStrictEqual({ ...model, open: false, pending: false, toast: null })
+  })
+
+  test.effect('says a period to come from its first day', () => {
+    const server = serverOf({
+      say: () =>
+        Effect.succeed({
+          drafts: [
+            {
+              kind: 'status',
+              status: 'holiday',
+              from: '2026-12-28',
+              to: '2026-12-31',
+              note: 'vacances',
+              replaces: null,
+            },
+          ],
+          answer: null,
+          dropped: [],
+          at: AT,
+        }),
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'en vacances du 28 au 31')
+      yield* play.click(button('Envoyer'))
+      yield* play
+        .expect(drafts)
+        .toHaveText(/En vacances à partir du lundi 28 décembre, jusqu’au jeudi 31 décembre/u)
+    }).pipe(over(server.layer))
   })
 
   test.effect('sends on Enter at a desk, and makes a line of it on a phone', () => {
