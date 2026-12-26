@@ -1159,6 +1159,9 @@
     .runs .pane > section,
     .renfo-main > section:not(.card),
     .renfo-body,
+    .exercises-grid > li,
+    .library-index,
+    .library-moves,
     /* the meals */
     .food-add,
     /* the health */
@@ -1266,11 +1269,74 @@
 }
 
 /* --- The sport: the week, the sessions, the trends, the strength --- */
+/* The week's sum on a sheet of its own in the head, not on the ground over the lake */
+:root .week-hero {
+  justify-self: start;
+  margin-top: 16px;
+  padding: 12px 20px;
+  border-radius: var(--round-4);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* An exercise as a card: its picture, then its name as a card's small title */
+:root :is(.exercises-grid > li h2, .library-text h2) {
+  font: 465 17px/1.25 var(--voice);
+  letter-spacing: -0.015em;
+}
+:root .exercises-grid {
+  gap: 12px;
+}
+:root .library-moves {
+  border-top: 0;
+}
+:root .library-moves > li:last-child {
+  border-bottom: 0;
+}
+/* The session before it starts: its plan on paper, two exercises abreast once there is room */
+:root .player-plan {
+  padding: 8px 16px;
+  border-top: 0;
+}
+:root .player-plan li:last-child {
+  border-bottom: 0;
+}
+:root .player-summary .player-done {
+  padding: 8px 16px;
+}
 @media (min-width: 1024px) {
-  :root .week-next {
-    align-items: stretch;
+  :root .seance-page:has(.player-overview) {
+    max-width: none;
   }
-  /* A run: its sums over both columns, the route beside its zones and its minutes */
+  :root .player-overview .player-actions {
+    max-width: 640px;
+  }
+  :root .player-plan {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+    padding: 8px 20px;
+  }
+  /* The week: its change on paper beside the four figures in a row, as tall as each other */
+  :root .week-next {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.42fr);
+  }
+  :root .week-figures ul {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* The sessions: the legend over the list, the period's card as low as the list's first week */
+  :root .session-groups > .effort-key {
+    height: 20px;
+    margin: 0;
+  }
+  :root .sessions-page:has(.effort-key) .session-sums {
+    margin-top: 32px;
+  }
+  /* A run: its sums over both columns, the route beside its zones and its minutes; the last row
+     takes what the minutes leave, so that the folds come right under the route */
+  :root .session-page:has(.session-route):has(.session-minutes) {
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    align-items: start;
+  }
   :root .session-page:has(.session-route):has(.session-minutes) > * {
     display: contents;
   }
@@ -1288,6 +1354,23 @@
   }
   :root .session-page:has(.session-route):has(.session-minutes) .folds {
     grid-area: 4 / 1;
+  }
+  /* A strength session: its sums over both columns, its exercises under them, the rest beside */
+  :root .session-page:has(.session-exercises) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    align-items: start;
+  }
+  :root .session-page:has(.session-exercises) > * {
+    display: contents;
+  }
+  :root .session-page:has(.session-exercises) .session-figure {
+    grid-column: 1 / -1;
+  }
+  :root .session-page:has(.session-exercises) .session-exercises {
+    grid-area: 2 / 1 / span 2;
+  }
+  :root .session-page:has(.session-exercises) .pane > :not(.session-exercises) {
+    grid-column: 2;
   }
 }
 
@@ -1363,6 +1446,8 @@
       .memory-box,
       .say-form,
       .change,
+      .player-plan,
+      .player-summary .player-done,
       .card.meals,
       .race-passings,
       .blood-reading
