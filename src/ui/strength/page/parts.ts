@@ -6,6 +6,8 @@ import type { Place, Variant } from '../../../strength/program.ts'
 import { Icon } from '../../kit/icons.ts'
 import { AppRoute } from '../../routes.ts'
 
+import { typographic } from './words.ts'
+
 // What the Renfo page's sections share: the muscles in words, the player's links, where a session
 // is best done
 
@@ -15,7 +17,7 @@ export const WATCH_HOW =
 // The structure's name without its side: the lists name a muscle once for both legs
 const sideless = (label: string) => Str.replace(label, /, côté (?:gauche|droit)$/u, '')
 export const muscles = (ids: ReadonlyArray<string>, labels: Readonly<Record<string, string>>) =>
-  Arr.join([...new Set(Arr.map(ids, (id) => sideless(labels[id] ?? id)))], ', ')
+  Arr.join([...new Set(Arr.map(ids, (id) => sideless(typographic(labels[id] ?? id))))], ', ')
 
 export const startHref = (source: 'program' | 'home', id: string, variant: Variant) =>
   AppRoute.StrengthSession.href({ search: { source, id, variant } })

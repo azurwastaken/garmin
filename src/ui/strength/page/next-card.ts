@@ -234,7 +234,7 @@ export const WeekSection = <M>(h: Html.H<M>, view: StrengthView) => {
   const done = view.history.weeks.at(-1)?.sessions ?? 0
   const [now, coming] = view.weeks
   const missing = now.placement.missing + coming.placement.missing
-  return h.section.class('renfo-week').children(
+  return h.section(
     h.h2('Ta semaine'),
     h.div
       .class('renfo-week-body')

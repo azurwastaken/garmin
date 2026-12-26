@@ -74,6 +74,7 @@ const Loaded = <M>(
         NextCard(h, view),
         WeekSection(h, view),
         ProgressSection(h, view),
+        BodySection(h, { view, catalog: options.catalog }),
         h.nav
           .class('row renfo-links')
           .attr('aria-label', 'Exercices')
@@ -90,12 +91,8 @@ const Loaded = <M>(
       ),
       h.aside
         .class('pane')
-        .attr('aria-label', 'Douleurs, maison et muscles')
-        .children(
-          PainSection(h, { view, bodyMap: options.bodyMap }),
-          HomeSection(h, view.home),
-          BodySection(h, { view, catalog: options.catalog })
-        )
+        .attr('aria-label', 'Douleurs et maison')
+        .children(PainSection(h, { view, bodyMap: options.bodyMap }), HomeSection(h, view.home))
     ),
     h.div
       .class('renfo-folds')

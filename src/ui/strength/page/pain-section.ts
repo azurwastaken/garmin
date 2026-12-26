@@ -6,6 +6,8 @@ import type { PainFlag } from '../../../strength/pain.ts'
 import type { StrengthView } from '../../../strength/strength.ts'
 import { AppRoute } from '../../routes.ts'
 
+import { typographic } from './words.ts'
+
 // The pain rule against the journal's pains: the exercises that take their gentle version, and the
 // pains of the window
 
@@ -19,7 +21,7 @@ const FlagLine = <M>(h: Html.H<M>, flag: PainFlag, labels: Readonly<Record<strin
           flag.structures,
           Arr.map(
             (structure) =>
-              `${labels[structure.structure] ?? structure.structure} (${structure.pain}/10${structure.role === 'secondary' ? ', en secondaire' : ''})`
+              `${typographic(labels[structure.structure] ?? structure.structure)} (${structure.pain}/10${structure.role === 'secondary' ? ', en secondaire' : ''})`
           ),
           Arr.join(', ')
         )}`
@@ -51,13 +53,15 @@ export const PainSection = <M>(
     view.pains.length === 0
       ? h.p.class('note').children('Aucune douleur épinglée.')
       : h.ul
-          .class('lines renfo-pain-list')
+          .class('lines')
           .children(
             Arr.map(view.pains, (pain) =>
               h.li
                 .key(pain.structure)
                 .children(
-                  h.span.class('line-main').children(pain.label, h.small(dayLabel(pain.day))),
+                  h.span
+                    .class('line-main')
+                    .children(typographic(pain.label), h.small(dayLabel(pain.day))),
                   h.span
                     .class('renfo-score', pain.pain >= threshold && 'renfo-warn')
                     .children(`${pain.pain}/10`)

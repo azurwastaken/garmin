@@ -108,29 +108,25 @@ const Movement = <M>(h: Html.H<M>, progression: Progression) => {
 export const ProgressSection = <M>(h: Html.H<M>, view: StrengthView) => {
   const { progressions } = view.history
   if (view.history.total === 0 && view.logged.length === 0) {
-    return h.section
-      .class('renfo-progress')
-      .children(
-        h.h2('Tes progrès'),
-        h.div
-          .class('empty renfo-empty')
-          .children(
-            h.p(h.strong('Aucune séance de renfo enregistrée.')),
-            h.p.children(
-              'Tes progrès arrivent ici après ta première séance, mouvement par mouvement, avec la charge conseillée pour la suivante.'
-            ),
-            h.p.class('note').children(WATCH_HOW)
-          )
-      )
+    return h.section.children(
+      h.h2('Tes progrès'),
+      h.div
+        .class('empty renfo-empty')
+        .children(
+          h.p(h.strong('Aucune séance de renfo enregistrée.')),
+          h.p.children(
+            'Tes progrès arrivent ici après ta première séance, mouvement par mouvement, avec la charge conseillée pour la suivante.'
+          ),
+          h.p.class('note').children(WATCH_HOW)
+        )
+    )
   }
   return (
     progressions.length > 0 &&
-    h.section
-      .class('renfo-progress')
-      .children(
-        h.h2('Tes progrès'),
-        h.p.class('sub').children('Un mouvement par ligne, touche-le pour ses dates.'),
-        h.ul.class('renfo-movements').children(Arr.map(progressions, (each) => Movement(h, each)))
-      )
+    h.section.children(
+      h.h2('Tes progrès'),
+      h.p.class('sub').children('Un mouvement par ligne, touche-le pour ses dates.'),
+      h.ul.class('renfo-movements').children(Arr.map(progressions, (each) => Movement(h, each)))
+    )
   )
 }

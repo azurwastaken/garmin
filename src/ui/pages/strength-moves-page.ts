@@ -163,7 +163,7 @@ const StrengthMovesPageNoDeps = Html.component({
   head: () => [Head.title('Bibliothèque')],
   view: (h) => {
     const { muscle, equipment, q = '' } = h.props.route.search
-    return h.main.class('library-page').children(
+    return h.main(
       h.a
         .class('back')
         .attr('href', AppRoute.Strength.href())
