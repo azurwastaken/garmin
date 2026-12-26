@@ -2,16 +2,38 @@ import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import {
+  clockSaid,
   dayLabel,
   fmt,
   dayLetter,
   hrvStatus,
   longDay,
+  nearDay,
   numericDay,
   sessionName,
   sport,
   unbroken,
 } from './format.ts'
+
+describe('a clock in a sentence', () => {
+  test.for([
+    ['13:52', '13\u00A0h\u00A052'],
+    ['14:00', '14\u00A0h'],
+    ['07:05', '7\u00A0h\u00A005'],
+    ['00:05', '0\u00A0h\u00A005'],
+  ] as const)('says %s as « %s »', ([clock, said]) => {
+    expect(clockSaid(clock)).toBe(said)
+  })
+})
+
+describe('a near day', () => {
+  test('is hier, aujourd’hui or demain, and nothing further', () => {
+    expect(nearDay('2026-12-25', '2026-12-26')).toBe('hier')
+    expect(nearDay('2026-12-26', '2026-12-26')).toBe('aujourd’hui')
+    expect(nearDay('2027-01-01', '2026-12-31')).toBe('demain')
+    expect(nearDay('2026-12-24', '2026-12-26')).toBeNull()
+  })
+})
 
 describe('a day written in French', () => {
   test.for([

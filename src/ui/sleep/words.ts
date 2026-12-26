@@ -2,7 +2,7 @@ import { Array as Arr, Number as Num, String as Str, pipe } from 'effect'
 
 import { MIN_NIGHTS } from '../../api/periods.ts'
 import { addDays } from '../../days.ts'
-import { clock, fmt, hours, longDay } from '../../format.ts'
+import { clock, fmt, hours, longDay, nearDay } from '../../format.ts'
 import { median } from '../../numbers.ts'
 import type { Regularity } from '../../sleep-insights.ts'
 import type { SleepAverages, SleepNight, SleepSpan } from '../../stats.ts'
@@ -110,12 +110,8 @@ export const nightLead = (night: SleepNight, usual: UsualNight, today: string) =
 }
 
 // A day as said: « hier », « avant-hier », else « jeudi 24 décembre »
-export const dayWords = (day: string, today: string) => {
-  if (day === addDays(today, -1)) {
-    return 'hier'
-  }
-  return day === addDays(today, -2) ? 'avant-hier' : longDay(day)
-}
+export const dayWords = (day: string, today: string) =>
+  nearDay(day, today) ?? (day === addDays(today, -2) ? 'avant-hier' : longDay(day))
 
 // The night's name over its figure: « Cette nuit », or « Nuit du mercredi au jeudi 24 décembre »
 export const nightName = (day: string, today: string) =>

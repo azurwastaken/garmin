@@ -1,7 +1,6 @@
 import { Array as Arr, Option, String as Str } from 'effect'
 
-import { addDays } from '../../days.ts'
-import { fmt, longDay, withYear } from '../../format.ts'
+import { clockSaid, fmt, longDay, nearDay, withYear } from '../../format.ts'
 import type { Due } from '../../memory/due.ts'
 import type { Thing, Things } from '../../memory/thing.ts'
 
@@ -15,14 +14,8 @@ const at = (said: string, due: Due) => (due.clock === null ? said : `${said} à 
 const weekday = (day: string) => Arr.headNonEmpty(Str.split(longDay(day), ' '))
 
 // A row's date: hier, aujourd’hui, demain, else the day in full (its year when not this one)
-export const whenWords = (due: Due, today: string) => {
-  const near: Readonly<Record<string, string>> = {
-    [addDays(today, -1)]: 'hier',
-    [today]: 'aujourd’hui',
-    [addDays(today, 1)]: 'demain',
-  }
-  return at(near[due.day] ?? withYear(longDay, due.day, today), due)
-}
+export const whenWords = (due: Due, today: string) =>
+  at(nearDay(due.day, today) ?? withYear(longDay, due.day, today), due)
 
 // A date kept, in full: « vendredi 25 décembre à 14:00 », or « sans date »
 export const dueWords = (due: Due | null, today: string) =>
@@ -35,13 +28,6 @@ export const keptWords = (kept: ReadonlyArray<Thing>, today: string) => {
     return `${kept.length} choses gardées.`
   }
   return thing.due === null ? 'Gardé, sans date.' : `Gardé pour le ${dueWords(thing.due, today)}.`
-}
-
-// « 14 h », « 9 h 30 »: a clock as it is said in a sentence, kept on one line
-export const clockSaid = (clock: string) => {
-  const [hour, minute] = Str.split(clock, ':')
-  const said = `${Str.replace(/^0(?=\d)/u, '')(hour)}\u00A0h`
-  return minute === undefined || minute === '00' ? said : `${said}\u00A0${minute}`
 }
 
 // A row's moment, its shelf's title saying the rest: « 19:00 » today, « mardi à 14:00 » within
@@ -84,7 +70,7 @@ const NUMBERS = [
 // « une », « trois », « 12 »: a count of things in words while it is short
 const counted = (count: number) => NUMBERS[count] ?? fmt(count)
 const things = (count: number) => `${counted(count)} ${count > 1 ? 'choses' : 'chose'}`
-const sentence = (text: string) => `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}.`
+const sentence = (text: string) => `${Str.capitalize(text)}.`
 
 // « à 19 h » for one, « , la première à 19 h » for several, nothing without a clock
 const firstAt = (open: Things) => {

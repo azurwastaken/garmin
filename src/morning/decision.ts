@@ -233,9 +233,6 @@ const listFr = (items: ReadonlyArray<string>, last: string) => {
   return `${Arr.join(Arr.dropRight(items, 1), ', ')} ${last} ${Arr.lastNonEmpty(items)}`
 }
 
-const lowerFirst = (text: string) =>
-  `${Str.toLowerCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
-
 // A run's stop cue, whenever a pain runs with it
 const STOP_CUE = `arrête si la douleur dépasse ${PAIN_CAP} sur 10`
 
@@ -395,7 +392,7 @@ const sessionText = (
       const lighter = lightenText(input.moves)
       return said(
         rule.id === 'injured-strength' && pains.length === 0
-          ? `${ASK_FIRST}, puis ${lowerFirst(lighter)}`
+          ? `${ASK_FIRST}, puis ${Str.uncapitalize(lighter)}`
           : lighter
       )
     }
@@ -408,7 +405,7 @@ const sessionText = (
 // What strength spares for the pains: the exercises that load their region, by name
 const sparedWhy = (input: DecisionInput, pains: ReadonlyArray<PainInput>): string => {
   if (pains.length === 0) {
-    return `blessure sans zone notée sur la carte du corps : ${lowerFirst(ASK_FIRST)}`
+    return `blessure sans zone notée sur la carte du corps : ${Str.uncapitalize(ASK_FIRST)}`
   }
   const sites = listFr(
     Arr.map(pains, (pain) => pain.label),
@@ -513,7 +510,10 @@ const dayText = (sessions: ReadonlyArray<SessionDecision>) => {
   const [only] = texts
   if (texts.length > 1 || only === undefined) {
     return Arr.join(
-      Arr.map(sessions, (session) => `${nameInLine(session.name)} : ${lowerFirst(session.text)}`),
+      Arr.map(
+        sessions,
+        (session) => `${nameInLine(session.name)} : ${Str.uncapitalize(session.text)}`
+      ),
       ' · '
     )
   }
