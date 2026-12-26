@@ -57,7 +57,7 @@ describe('the week', () => {
       state: 'done',
       href: '/activities/1',
     })
-    expect(week.days[6]?.sessions[0]).toMatchObject({ kind: 'long', km: 20, href: null })
+    expect(week.days[6]?.sessions[0]).toMatchObject({ kind: 'long', km: 20, href: '/semaine' })
     expect(week).toMatchObject({
       done_min: 106,
       planned_min: 140,

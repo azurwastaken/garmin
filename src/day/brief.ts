@@ -269,7 +269,7 @@ const doneLine = (activities: ReadonlyArray<WeekActivity>): Line | null => {
   const total = Num.sumAll(Arr.map(activities, (activity) => activity.minutes))
   return [
     `${fmt(activities.length)} séances faites, `,
-    link(lasted(total), AppRoute.Activities.href()),
+    link(lasted(total), AppRoute.Week.href()),
     ' en tout.',
   ]
 }
@@ -284,7 +284,7 @@ const leftLine = (moments: ReadonlyArray<Moment>): Line =>
     onSome: ({ minutes, sport }) =>
       minutes === null || sport === null
         ? ['Ta séance du jour reste à faire.']
-        : [`Il te reste ${lasted(minutes)} ${sportWords(sport)}.`],
+        : ['Il te reste ', link(lasted(minutes), AppRoute.Week.href()), ` ${sportWords(sport)}.`],
   })
 
 const missedLine = (moments: ReadonlyArray<Moment>): Line | null =>

@@ -59,7 +59,7 @@ const plannedOf =
     minutes: round(planned.minutes),
     km: round(planned.km, 1),
     state: missed ? 'missed' : 'planned',
-    href: null,
+    href: AppRoute.Week.href(),
   })
 
 const minutesOf = (sessions: ReadonlyArray<WeekSession>, state: WeekSession['state']) =>
