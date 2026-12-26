@@ -489,10 +489,11 @@ const RacePageNoDeps = Html.component({
               Plan(h, view, (km) =>
                 RacePageMessage.HoveredTrack({ index: km === null ? null : pointAt(track, km) })
               )
-            )
+            ),
+            // How it is counted closes the plan's column: the course beside it stays in sight
+            h.div.class('card folds').children(Method(h, view))
           )
-        ),
-        h.div.class('card folds').children(Method(h, view))
+        )
       )
     }
 
