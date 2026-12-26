@@ -16,6 +16,9 @@ import { apiOf } from '../testing.ts'
 
 import { ProjectionsPage } from './projections-page.ts'
 
+// The neighbours of a row read as one text
+// cspell:words longuedim Natationlun
+
 // The /projections page on a test host, over made-up trends: the race's parts only while the races
 // part is on, the weight only while the nutrition part is
 

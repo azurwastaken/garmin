@@ -14,6 +14,9 @@ import { apiOf } from '../testing.ts'
 
 import { RacesPage } from './races-page.ts'
 
+// The neighbours of a row read as one text
+// cspell:words Quaisdimanche
+
 // The races' list on a test host, on Saturday 26 December 2026: the next race large, the others
 // down a line of time, the past ones folded, and the upload's plain form
 

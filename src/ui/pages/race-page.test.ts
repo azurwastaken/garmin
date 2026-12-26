@@ -18,6 +18,9 @@ import { apiOf } from '../testing.ts'
 
 import { RacePage } from './race-page.ts'
 
+// The neighbours of a row read as one text
+// cspell:words Montéekm Descentekm Refugekm Barrièrekm Colkm Arrivéekm
+
 // A race's page on a test host: its states, its plan, the cursor its map and its profile share,
 // and the download of its map area. The map itself never runs: the test reports for it.
 

@@ -110,7 +110,7 @@
   height: 16px;
   margin-top: 16px;
   color: var(--muted);
-  font: 400 12px/1 var(--figure);
+  font: 400 13px/1 var(--figure);
 }
 .night-ticks span {
   position: absolute;
@@ -252,7 +252,7 @@
   right: 0;
   translate: 0 -50%;
   color: var(--muted);
-  font: 400 12px/1 var(--figure);
+  font: 400 13px/1 var(--figure);
 }
 .schedule-hour::after {
   content: '';
@@ -297,7 +297,7 @@
   justify-content: space-between;
   margin: 8px 0 0 48px;
   color: var(--muted);
-  font: 400 12px/1 var(--figure);
+  font: 400 13px/1 var(--figure);
 }
 .schedule .legend {
   margin: 16px 0 0;

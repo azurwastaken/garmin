@@ -31,7 +31,7 @@ const Dots = <M>(h: Html.H<M>, association: Association) => {
           .key(group.key)
           .class(group.best && 'best')
           .children(
-            h.span.class('assoc-label').children(group.label),
+            h.span.children(group.label),
             h.span.class('assoc-track').children(
               group.ci95 !== null &&
                 h.i.class('assoc-ci').style({

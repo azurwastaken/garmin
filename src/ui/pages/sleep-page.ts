@@ -190,7 +190,7 @@ const PeriodSection = <M>(h: Html.H<M>, view: SleepView) => {
           h.p.class('sub').children(scheduleSentence(view.averages)),
           Schedule(h, { columns: cols, usual: view.averages })
         ),
-      h.div.class('grid cols-2 trends').children(
+      h.div.class('grid cols-2').children(
         h.div.class('card').children(
           Trend(h, {
             key: 'length',
