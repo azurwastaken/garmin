@@ -67,6 +67,18 @@ export const caffeineAt = (doses: ReadonlyArray<Dose>, at: number) =>
 export const CUTOFF_BEFORE_MS =
   Math.round(HALF_LIFE_H * 3600 * Math.log2(STANDARD_COFFEE_MG / BEDTIME_LEFT_MG)) * 1000
 
+// The last instant one more standard coffee still leaves at most BEDTIME_LEFT_MG at bedtime, what
+// the doses leave then counted (the cut-off when they leave nothing); null once it is behind `now`
+// or when they already leave too much
+export const lastOneMore = (doses: ReadonlyArray<Dose>, now: number, bedtime: number) => {
+  const room = BEDTIME_LEFT_MG - caffeineAt(doses, bedtime)
+  if (room <= 0) {
+    return null
+  }
+  const at = bedtime - Math.round(HALF_LIFE_H * 3600 * Math.log2(STANDARD_COFFEE_MG / room)) * 1000
+  return at < now ? null : at
+}
+
 // The estimate every `stepMin` minutes from `from`, and at `to`
 export const curveOf = (doses: ReadonlyArray<Dose>, from: number, to: number, stepMin: number) => {
   const step = stepMin * 60_000

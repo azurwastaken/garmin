@@ -12,6 +12,7 @@ import {
   curveOf,
   DEFAULT_BEDTIME_MIN,
   dailyHistory,
+  lastOneMore,
   shortNightOf,
   todayView,
 } from './kinetics.ts'
@@ -70,6 +71,35 @@ describe('the cut-off', () => {
     ['the day they go back', '2026-10-25', '2026-10-25T22:30:00.000Z'],
   ] as const)('puts bedtime at 23:30 Paris %s', ([_, day, iso]) => {
     expect(bedtimeOn(day, DEFAULT_BEDTIME_MIN)).toBe(at(iso))
+  })
+})
+
+describe('one more coffee', () => {
+  const bedtime = bedtimeOn('2026-11-24', DEFAULT_BEDTIME_MIN)
+  // A standard coffee at 08:00 in Paris: 11 mg of it left at 23:30
+  const morning = { at: at('2026-11-24T07:00:00.000Z'), mg: 95 }
+
+  test('fits until the cut-off when nothing is left at bedtime', () => {
+    expect(lastOneMore([], at('2026-11-24T08:00:00.000Z'), bedtime)).toBe(
+      bedtime - CUTOFF_BEFORE_MS
+    )
+  })
+
+  test('fits until it and what is already there leave 25 mg at bedtime', () => {
+    const last = lastOneMore([morning], at('2026-11-24T08:00:00.000Z'), bedtime) ?? 0
+    expect(new Date(last).toISOString()).toBe('2026-11-24T08:38:47.000Z')
+    expect(caffeineAt([morning, { at: last, mg: 95 }], bedtime)).toBeCloseTo(25, 2)
+    // The one taken at the cut-off would leave 36 mg
+    expect(caffeineAt([morning, { at: bedtime - CUTOFF_BEFORE_MS, mg: 95 }], bedtime)).toBeCloseTo(
+      36.1,
+      1
+    )
+  })
+
+  test('is no more once that moment is behind now, or when tonight is already over', () => {
+    expect(lastOneMore([morning], at('2026-11-24T12:30:00.000Z'), bedtime)).toBeNull()
+    const strong = { at: at('2026-11-24T12:00:00.000Z'), mg: 300 }
+    expect(lastOneMore([strong], at('2026-11-24T08:00:00.000Z'), bedtime)).toBeNull()
   })
 })
 
