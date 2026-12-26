@@ -18,7 +18,7 @@
   .proj-page > * > :is(.proj-others, .proj-levers) {
     order: 1;
   }
-  .proj-page > * > .proj-load {
+  .proj-page > * > :is(.proj-load, .proj-planned) {
     order: 2;
   }
   .proj-page > * > .proj-weight {
@@ -30,7 +30,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
-  .proj-page > * > :is(.proj-hero, .proj-load, .proj-weight, .proj-levers:first-child) {
+  .proj-page > * > :is(.proj-hero, .proj-load, .proj-planned, .proj-weight, .proj-levers:first-child) {
     grid-column: 1 / -1;
   }
 }
@@ -90,11 +90,8 @@
 :is(.proj-load, .proj-weight) .chart {
   margin-top: 16px;
 }
-.proj-planned {
-  margin-top: 16px;
-}
-.proj-planned > summary {
-  min-height: 44px;
+.proj-planned > .lines > li:last-child {
+  border-bottom: 0;
 }
 
 .proj-waiting {

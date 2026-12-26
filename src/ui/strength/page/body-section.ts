@@ -31,7 +31,7 @@ export const BodySection = <M>(
     )
     return names === '' ? '–' : names
   }
-  return h.section.class('renfo-body').children(
+  return h.section.class('card renfo-body').children(
     h.h2('Ce que la semaine travaille'),
     h.div
       .class('body-stage renfo-stage')

@@ -477,6 +477,26 @@ form.stack {
   .with-pane ~ .folds {
     max-width: calc(100% - 408px);
   }
+  /* Right after them, they stand under the first, the longer pane beside both */
+  main:has(> .page-head + .with-pane + .folds) {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    column-gap: 48px;
+    align-items: start;
+  }
+  main > .page-head:has(+ .with-pane + .folds) {
+    grid-column: 1 / -1;
+  }
+  main > .page-head + .with-pane:has(+ .folds) {
+    display: contents;
+  }
+  main > .page-head + .with-pane:has(+ .folds) > .pane {
+    grid-area: 2 / 2 / span 2;
+  }
+  main > .page-head + .with-pane + .folds {
+    max-width: none;
+  }
 }
 .install > summary {
   color: var(--ink);

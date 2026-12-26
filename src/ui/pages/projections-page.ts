@@ -230,35 +230,54 @@ const Levers = (h: H, load: ProjectionsView['load']) =>
         )
     )
 
-const Planned = (h: H, planned: ProjectionsView['load']['planned']) =>
-  planned.length > 0 &&
-  h.details.class('proj-planned').children(
-    h.summary(`Les séances prévues (${planned.length})`),
-    h.ul
-      .class('lines')
-      .attr('aria-label', 'Séances prévues')
+type Sessions = ProjectionsView['load']['planned']
+
+const SessionLines = (h: H, sessions: Sessions, label: string) =>
+  h.ul
+    .class('lines')
+    .attr('aria-label', label)
+    .children(
+      Arr.map(sessions, (session, index) =>
+        h.li
+          .key(`${session.day}-${index}`)
+          .children(
+            h.div
+              .class('line-main')
+              .children(
+                session.name,
+                ' ',
+                h.small(
+                  session.load === null
+                    ? `${dayLabel(session.day)}, non estimée, pas de séance récente de ${session.sport === null ? 'ce sport' : sport(session.sport)}`
+                    : dayLabel(session.day)
+                )
+              ),
+            session.load !== null &&
+              h.div.class('line-side').children(`charge ${fmt(session.load)}`)
+          )
+      )
+    )
+
+// The next sessions of the calendar, the others one tap away
+const SHOWN_SESSIONS = 3
+const Planned = (h: H, planned: Sessions) => {
+  const others = Arr.drop(planned, SHOWN_SESSIONS)
+  return (
+    planned.length > 0 &&
+    h.section
+      .key('planned')
+      .class('card proj-planned')
       .children(
-        Arr.map(planned, (session, index) =>
-          h.li
-            .key(`${session.day}-${index}`)
-            .children(
-              h.div
-                .class('line-main')
-                .children(
-                  session.name,
-                  ' ',
-                  h.small(
-                    session.load === null
-                      ? `${dayLabel(session.day)}, non estimée, pas de séance récente de ${session.sport === null ? 'ce sport' : sport(session.sport)}`
-                      : dayLabel(session.day)
-                  )
-                ),
-              session.load !== null &&
-                h.div.class('line-side').children(`charge ${fmt(session.load)}`)
-            )
-        )
+        h.h2('Séances prévues'),
+        SessionLines(h, Arr.take(planned, SHOWN_SESSIONS), 'Séances prévues'),
+        others.length > 0 &&
+          h.details.children(
+            h.summary(others.length === 1 ? 'La suivante' : `Les ${others.length} suivantes`),
+            SessionLines(h, others, 'Les suivantes')
+          )
       )
   )
+}
 
 const Load = (h: H, load: ProjectionsView['load']) => {
   const today = Option.getOrUndefined(Arr.findLast(load.points, (point) => !point.projected))
@@ -311,8 +330,7 @@ const Load = (h: H, load: ProjectionsView['load']) => {
             ],
             height: 150,
           },
-        }),
-      Planned(h, load.planned)
+        })
     )
 }
 
@@ -434,6 +452,7 @@ const Loaded = (h: H, view: ProjectionsView, nutrition: boolean) => {
                 .children(
                   Others(h, predictions, time?.last === null ? null : (time?.label ?? null)),
                   Levers(h, load),
+                  Planned(h, load.planned),
                   hasWeight && Weight(h, view)
                 )
             ),

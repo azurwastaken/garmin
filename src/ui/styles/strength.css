@@ -360,15 +360,7 @@ details.renfo-home-moves > summary {
   padding-left: 16px;
   font-size: 14px;
 }
-/* What the week works: under both panes, as wide as the first */
-.renfo-body {
-  margin-top: 48px;
-}
-@media (min-width: 1024px) {
-  .renfo-body {
-    max-width: calc(100% - 408px);
-  }
-}
+/* What the week works, on the body */
 .renfo-stage {
   /* Not sticky as on /body: nothing to click beside it */
   position: relative;
