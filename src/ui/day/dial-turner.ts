@@ -7,6 +7,7 @@ import type { DayView, Moment } from '../../day/day.ts'
 import { minuteOf } from '../../days.ts'
 import { arrowKey } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
+import { AppRoute } from '../routes.ts'
 
 import { DialFace, saidOf, TurnDial } from './day-dial.ts'
 import { arcsOf, pinsOf, shownOf, stopsOf, underFinger } from './dial.ts'
@@ -26,6 +27,10 @@ type H = Html.H<typeof DialMessage.Type>
 
 const stopsOfView = (view: DayView) => stopsOf(view.moments, view.anytime, minuteOf(view.clock))
 
+// Nothing came from the watch yet: the day's action is the connection (brief.ts), and the dial's
+// centre, turned to nothing, is it; the other moments are a turn away
+const watchFirst = (view: DayView) => view.brief.action?.href === AppRoute.Garmin.href()
+
 // What to do about the moment shown: its box, the day's own action when it is the one of now, or
 // the page it opens
 const Act = (h: H, view: DayView, moment: Moment) => {
@@ -33,7 +38,7 @@ const Act = (h: H, view: DayView, moment: Moment) => {
     return MomentTick(h, moment, { today: view.today, look: 'button' })
   }
   const { action } = view.brief
-  if (moment.state === 'now' && action !== null) {
+  if (moment.state === 'now' && action !== null && !watchFirst(view)) {
     return h.a.class('cta').attr('href', action.href).children(action.label)
   }
   return (
@@ -42,8 +47,18 @@ const Act = (h: H, view: DayView, moment: Moment) => {
   )
 }
 
+const WatchCentre = (h: H, action: NonNullable<DayView['brief']['action']>) =>
+  h.div
+    .class('dial-centre')
+    .attr('data-place', 'health')
+    .children(
+      h.h2('Ta montre d’abord'),
+      h.p.class('dial-detail').children('Elle remplit tes nuits, tes séances et ton cœur.'),
+      h.a.class('cta').attr('href', action.href).children(action.label)
+    )
+
 const Centre = (h: H, view: DayView, stop: Stop | null) => {
-  // No moment at all: the day's own action (a new account's « Connecter Garmin »)
+  // No moment at all: the day's own action
   if (stop === null) {
     const { action } = view.brief
     return h.div
@@ -71,6 +86,13 @@ const Centre = (h: H, view: DayView, stop: Stop | null) => {
     )
 }
 
+const valueText = (watch: DayView['brief']['action'], stop: Stop | null) => {
+  if (watch !== null) {
+    return 'Ta montre d’abord'
+  }
+  return stop === null ? 'Rien de prévu' : saidOf(stop.moment)
+}
+
 export const DayDial = Html.component({
   name: 'DayDial',
   props: Schema.Struct({ view: Json<DayView>() }),
@@ -95,7 +117,9 @@ export const DayDial = Html.component({
   view: (h, model) => {
     const { view } = h.props
     const stops = stopsOfView(view)
-    const stop = shownOf(stops, model.chosen)
+    const { action } = view.brief
+    const watch = model.chosen === null && watchFirst(view) && action !== null ? action : null
+    const stop = watch === null ? shownOf(stops, model.chosen) : null
     const index = Option.getOrElse(
       Arr.findFirstIndex(stops, ({ moment }) => moment.id === stop?.moment.id),
       () => 0
@@ -114,7 +138,7 @@ export const DayDial = Html.component({
             'aria-valuemin': '0',
             'aria-valuemax': String(Math.max(0, stops.length - 1)),
             'aria-valuenow': String(index),
-            'aria-valuetext': stop === null ? 'Rien de prévu' : saidOf(stop.moment),
+            'aria-valuetext': valueText(watch, stop),
           })
           .on(
             'keydown',
@@ -126,10 +150,10 @@ export const DayDial = Html.component({
           )
           .onMount(TurnDial().pipe(Mount.map((minutes) => DialMessage.TurnedDial({ minutes }))))
           .children(DialFace(h, view, stops, stop?.moment.id ?? null)),
-        Centre(h, view, stop),
+        watch === null ? Centre(h, view, stop) : WatchCentre(h, watch),
         // Back to what matters, once turned away from it
-        now &&
-          stop?.moment.state !== 'now' &&
+        watch === null &&
+          (watchFirst(view) || (now && stop?.moment.state !== 'now')) &&
           h.button
             .attrs({ type: 'button', 'aria-label': 'Revenir à maintenant' })
             .class('dial-back')

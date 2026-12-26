@@ -6,7 +6,15 @@ import type { Feature } from '../../features.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
-import { CoachWords, Greeting, Journal, Status, UnwellButton } from './hello.ts'
+import {
+  CoachWords,
+  Greeting,
+  Journal,
+  PainQuestion,
+  SayField,
+  Status,
+  UnwellButton,
+} from './hello.ts'
 import { momentVerb } from './moment-look.ts'
 import { dayOf, MomentMark } from './moments-list.ts'
 import { figuresOf, goalsSaid, pastSaid } from './thread-words.ts'
@@ -92,7 +100,7 @@ const Act = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {
 const NowCard = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {
   const act = Act(h, view, now)
   if (now.length === 0) {
-    return act !== null && act !== false && h.div.class('thread-act bare').children(act)
+    return act !== null && act !== false && h.div.class('thread-act loose').children(act)
   }
   // The box stays on the moment's line when the button is not it
   const boxed = (index: number) => view.brief.action !== null || index > 0
@@ -114,9 +122,12 @@ const NowCard = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => 
   )
 }
 
-// Now: the hour, the coach's letter, what to do
-const Now = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) =>
-  h.li
+// Now: the hour, the coach's letter, « Dis-moi », what to do. The connection, while nothing came
+// from the watch, is its own button first: what is now keeps its own
+const Now = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {
+  const { action } = view.brief
+  const watch = action !== null && action.href === AppRoute.Garmin.href()
+  return h.li
     .key('now')
     .class('thread-now')
     .children(
@@ -125,8 +136,12 @@ const Now = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) =>
         .class('thread-when')
         .children(h.span('Maintenant'), h.span.class('thread-clock').children(view.clock)),
       view.brief.lines.length > 0 && CoachWords(h, view),
-      NowCard(h, view, now)
+      PainQuestion(h, view),
+      SayField(h, view),
+      watch && h.div.class('thread-act loose').children(Act(h, view, [])),
+      NowCard(h, watch ? { ...view, brief: { ...view.brief, action: null } } : view, now)
     )
+}
 
 // What is behind, done or missed, on one line until it is asked for
 const Past = <M>(h: Html.H<M>, view: DayView, past: ReadonlyArray<Moment>) =>

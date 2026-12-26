@@ -217,7 +217,7 @@ a.thread-title:hover {
 .card.thread-act {
   margin: 8px 0 0;
 }
-.thread-act.bare {
+.thread-act.loose {
   justify-items: start;
 }
 .thread-act-moment {
@@ -237,7 +237,7 @@ a.thread-title:hover {
 .thread-act > .tick-hold button {
   width: 100%;
 }
-.thread-act.bare > a.cta {
+.thread-act.loose > a.cta {
   width: auto;
 }
 

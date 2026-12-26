@@ -216,12 +216,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
   [
     'the afternoon with the session still to do',
     { clock: '15:20', planned: [session('Footing 45’')] },
-    [
-      'Bonjour.',
-      'Il te reste 45 min de course.',
-      'Fais la séance prévue.',
-      '[Voir la séance → /semaine]',
-    ],
+    ['Bonjour.', 'Fais la séance prévue.', '[Voir la séance → /semaine]'],
   ],
   [
     'the evening with food left to eat',
@@ -235,21 +230,17 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     },
     [
       'Bonsoir.',
-      'Séance faite, 2 h 04 de vélo.',
+      // The dinner is now: what is left to eat first, then tomorrow
       'Il te manque 22 g de protéines.',
-      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
+      'Séance faite, 2 h 04 de vélo.',
+      'Demain, repos.',
       '[Noter le dîner → /repas]',
     ],
   ],
   [
     'over the target',
     { clock: '21:00', food: food([{ kcal: 2700, protein_g: 140 }]) },
-    [
-      'Bonsoir.',
-      'Tu as dépassé ta cible de 300 kcal, rien de grave.',
-      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
-      '[Noter le dîner → /repas]',
-    ],
+    ['Bonsoir.', 'Tu as dépassé ta cible de 300 kcal, rien de grave.', '[Noter le dîner → /repas]'],
   ],
   [
     'over the target with a food without its kcal',
@@ -263,7 +254,6 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonsoir.',
       'Tu as dépassé ta cible d’au moins 300 kcal, rien de grave.',
-      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
       '[Noter le dîner → /repas]',
     ],
   ],
@@ -285,12 +275,17 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       planned: [session('Footing 45’')],
       food: food([{ kcal: 2300, protein_g: 90 }]),
     },
-    ['Bonsoir.', 'Au lit vers 23:10 pour 8 h 00 de sommeil.', 'Séance faite, 45 min de course.'],
+    [
+      'Bonsoir.',
+      'Endormi vers 23:10, lever à 07:10.',
+      'Séance faite, 45 min de course.',
+      'Demain, repos.',
+    ],
   ],
   [
     'past midnight',
     { clock: '00:40' },
-    ['Il est tard.', 'Couche-toi maintenant. Il te reste 6 h 30 de sommeil.'],
+    ['Il est tard.', 'Couche-toi maintenant. Tu peux encore dormir 6 h 30.'],
   ],
   [
     'only the core on',
@@ -325,11 +320,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
   [
     'the evening, session not done',
     { clock: '20:30', planned: [session('Footing 45’')] },
-    [
-      'Bonsoir.',
-      'La séance n’est pas faite, ce n’est pas grave.',
-      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
-    ],
+    ['Bonsoir.', 'Ta séance n’est pas faite, déplace-la ou laisse-la passer.', 'Demain, repos.'],
   ],
   [
     'a pain with its everyday name, rising',
@@ -406,12 +397,12 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
   [
     'bed past its hour, Garmin disconnected',
     { clock: '22:40', plan: planned(615), garmin: OFF },
-    ['Bonsoir.', 'Il est l’heure d’aller au lit. Il te reste 8 h 30 de sommeil.'],
+    ['Bonsoir.', 'Il est l’heure de dormir. Tu peux encore dormir 8 h 30.'],
   ],
   [
     'late in the evening, before a bedtime past midnight',
     { clock: '23:05', plan: planned(750) },
-    ['Il est tard.', 'Au lit vers 00:30 pour 6 h 40 de sommeil.'],
+    ['Il est tard.', 'Endormi vers 00:30, lever à 07:10.'],
   ],
   [
     'up early, two hours before the wake',
@@ -425,12 +416,17 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
   [
     'in the night, Garmin disconnected',
     { clock: '02:30', garmin: OFF },
-    ['Il est tard.', 'Couche-toi maintenant. Il te reste 4 h 40 de sommeil.'],
+    ['Il est tard.', 'Couche-toi maintenant. Tu peux encore dormir 4 h 40.'],
   ],
   [
     'the session still to do while a thing is now',
     { clock: '18:30', planned: [session('Footing 45’')], things: [CHICKEN] },
-    ['Bonsoir.', 'Fais la séance prévue.', 'Au lit vers 23:10 pour 8 h 00 de sommeil.'],
+    [
+      'Bonsoir.',
+      'N’oublie pas «\u00A0Sortir le poulet du congélateur\u00A0».',
+      'Ta séance n’est pas faite, déplace-la ou laisse-la passer.',
+      'Demain, repos.',
+    ],
   ],
   [
     'Garmin disconnected, the day has its own',
@@ -451,7 +447,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Bonsoir.',
       'Connecte ta montre Garmin pour que ta journée se remplisse.',
       'Rien de noté à manger aujourd’hui, note tes repas.',
-      '[Noter le dîner → /repas]',
+      '[Connecter Garmin → /garmin]',
     ],
   ],
   [
@@ -476,7 +472,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonsoir.',
       'Demain, Ronde des Cratères, 26,3 km.',
-      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
+      'Endormi vers 23:10, lever à 07:10.',
       '[Noter le dîner → /repas]',
     ],
   ],
@@ -585,8 +581,8 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     { clock: '13:00', food: food([{ kcal: 500, protein_g: 40 }]) },
     [
       'Bonjour.',
-      'Rien de prévu, repos ou sortie libre facile.',
       'Il te reste 1\u202F900 kcal à manger.',
+      'Rien de prévu, repos ou sortie libre facile.',
       '[Noter le déjeuner → /repas]',
     ],
   ],
@@ -595,8 +591,8 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     { clock: '13:00', food: food([{ kcal: 1500, protein_g: 40 }]) },
     [
       'Bonjour.',
-      'Rien de prévu, repos ou sortie libre facile.',
       'Il te manque 90 g de protéines.',
+      'Rien de prévu, repos ou sortie libre facile.',
       '[Noter le déjeuner → /repas]',
     ],
   ],
@@ -618,6 +614,38 @@ describe('the brief', () => {
 })
 
 describe('the day', () => {
+  test('leaves out the programme’s proposal while nothing came from the watch', () => {
+    const proposal = {
+      morning: {
+        strength: {
+          from: 'proposal' as const,
+          title: 'Renfo A',
+          exercises: [],
+          flags: 0,
+          moves: [],
+          session: 'A',
+          place: { best: 'home' as const, why: 'sans charge lourde' },
+          min_days_apart: 2,
+        },
+      },
+    }
+    const sessions = (view: ReturnType<typeof dayViewOf>) =>
+      Arr.filter([...view.moments, ...view.anytime], (moment) => moment.kind === 'session')
+    const empty = dayViewOf(
+      dayInput({
+        clock: '10:00',
+        readings: [],
+        night: null,
+        plan: tooFew,
+        garmin: OFF,
+        ...proposal,
+      })
+    )
+    expect(sessions(empty)).toStrictEqual([])
+    expect(empty.brief.action).toStrictEqual({ label: 'Connecter Garmin', href: '/garmin' })
+    expect(sessions(dayViewOf(dayInput({ clock: '10:00', ...proposal })))).toHaveLength(1)
+  })
+
   test('links the figures to their page, and launches the programme’s session in the player', () => {
     const view = dayViewOf(
       dayInput({
@@ -654,17 +682,14 @@ describe('the day', () => {
     })
   })
 
-  test('opens the week for a session that is no strength session, and says its time there', () => {
+  test('opens the week for a session that is no strength session, and says its decision there', () => {
     const afternoon = dayViewOf(
       dayInput({ clock: '14:00', planned: [session('Footing 45’', { minutes: 45 })] })
     )
     expect(afternoon.anytime[0]).toMatchObject({ kind: 'session', href: '/semaine' })
     expect(afternoon.brief.action).toStrictEqual({ label: 'Voir la séance', href: '/semaine' })
-    expect(afternoon.brief.lines[0]).toStrictEqual([
-      'Il te reste ',
-      { text: '45 min', href: '/semaine' },
-      ' de course.',
-    ])
+    // What the dial shows first: the session, as the morning decided it
+    expect(afternoon.brief.lines[0]).toStrictEqual(['Fais la séance prévue.'])
     const evening = dayViewOf(
       dayInput({
         clock: '19:00',
@@ -798,12 +823,13 @@ describe('the day', () => {
   })
 
   test('counts the night the clocks go forward an hour shorter', () => {
-    const input = dayInput({ clock: '22:00' })
-    const view = dayViewOf({ ...input, at: at('22:00', '2027-03-27') })
+    const input = dayInput({ clock: '23:30' })
+    const view = dayViewOf({ ...input, at: at('23:30', '2027-03-27') })
     expect(view.brief.lines).toContainEqual([
-      'Au lit vers ',
-      { text: '23:10', href: '/sleep' },
-      ' pour 7 h 00 de sommeil.',
+      'Couche-toi maintenant. ',
+      'Tu peux encore dormir ',
+      { text: '6 h 40', href: '/sleep' },
+      '.',
     ])
   })
 
@@ -815,7 +841,7 @@ describe('the day', () => {
         planned: [session('Seuil', { kind: 'quality', minutes: 75 })],
       })
     )
-    expect(said(view.brief)[1]).toBe('Il te reste 30 min de course.')
+    expect(said(view.brief)[1]).toBe('Remplace par 30 min en facile.')
     expect(view.anytime[0]).toMatchObject({ minutes: 30, detail: '30 min en facile' })
   })
 
@@ -849,8 +875,109 @@ describe('the day', () => {
   test('a plan sets tonight’s bed', () => {
     const view = dayViewOf(dayInput({ clock: '22:05', plan: planned(690, 1170) }))
     expect(Arr.findFirst(view.moments, (moment) => moment.kind === 'bed')).toMatchObject({
-      value: { clock: '23:30', state: 'now', detail: 'pour 8 h 00 de sommeil' },
+      // The hour to be asleep by: until the wake is time in bed, not sleep
+      value: { clock: '23:30', state: 'now', title: 'Dormir', detail: 'lever à 07:30' },
     })
+  })
+})
+
+// An open goal whose one action, read by hand, was kept on the days given (the last one today)
+const reading = (states: ReadonlyArray<'kept' | 'missed' | 'open'>) =>
+  ({
+    id: instantOf(at('06:00', '2026-11-01')),
+    title: 'Lire plus',
+    state: { kind: 'open' },
+    followed: {
+      verdict: null,
+      adherence: {
+        week: { done: 0, due: 0 },
+        actions: [
+          {
+            action: {
+              id: instantOf(at('06:01', '2026-11-01')),
+              text: 'lire dix pages',
+              cue: 'Au lit',
+              check: null,
+            },
+            days: Arr.map(states, (state, index) => ({
+              day: addDays(DAY, index - states.length + 1),
+              state,
+            })),
+          },
+        ],
+      },
+    },
+  }) as never
+
+describe('the evening’s last words', () => {
+  test('say tomorrow’s session as the morning reads it, or its rest, and nothing when nobody plans', () => {
+    const tomorrow = addDays(DAY, 1)
+    const evening = (rows: Situation['planned'], planned: Situation['planned'] = []) =>
+      said(
+        dayViewOf(
+          dayInput({
+            clock: '20:30',
+            planned,
+            morning: { planned: Arr.map(rows ?? [], (row, index) => ({ ...row, id: index + 1 })) },
+          })
+        ).brief
+      )
+    expect(
+      evening([session('Sortie longue', { day: tomorrow, kind: 'long', minutes: 100 })])
+    ).toStrictEqual(['Bonsoir.', 'Demain, sortie longue, 1 h 40.'])
+    expect(
+      evening([
+        session('Renfo A', { day: tomorrow, sport: 'strength_training', kind: 'strength' }),
+        session('Footing', { day: tomorrow, minutes: 40 }),
+      ])
+    ).toStrictEqual(['Bonsoir.', 'Demain, footing, 40 min.'])
+    expect(evening([], [session('Seuil', { day: addDays(DAY, 2) })])).toStrictEqual([
+      'Bonsoir.',
+      'Demain, repos.',
+    ])
+    expect(evening([])).toStrictEqual(['Bonsoir.'])
+  })
+
+  test('say a streak of five days and more, never at night nor beside an illness', () => {
+    const kept = reading(['missed', 'kept', 'kept', 'kept', 'kept', 'kept', 'kept', 'open'])
+    expect(said(dayViewOf(dayInput({ clock: '15:00', goals: [kept] })).brief)).toContain(
+      'Lire dix pages, six jours de suite.'
+    )
+    const short = reading(['missed', 'kept', 'kept', 'kept', 'kept', 'open'])
+    expect(
+      Arr.join(said(dayViewOf(dayInput({ clock: '15:00', goals: [short] })).brief), ' ')
+    ).not.toContain('de suite')
+    expect(
+      Arr.join(said(dayViewOf(dayInput({ clock: '00:30', goals: [kept] })).brief), ' ')
+    ).not.toContain('de suite')
+    // The bed is now: the sentence is the night's
+    expect(
+      Arr.join(said(dayViewOf(dayInput({ clock: '22:00', goals: [kept] })).brief), ' ')
+    ).not.toContain('de suite')
+    expect(
+      Arr.join(
+        said(
+          dayViewOf(
+            dayInput({
+              clock: '15:00',
+              goals: [kept],
+              statuses: [{ from: '2026-12-06', kind: 'ill', note: 'Rhume' }],
+            })
+          ).brief
+        ),
+        ' '
+      )
+    ).not.toContain('de suite')
+  })
+
+  test('say a thing to remember in its words, or without them when they are long', () => {
+    const long = {
+      ...CHICKEN,
+      text: 'Appeler le garage pour la révision et demander le devis des pneus avant',
+    }
+    expect(said(dayViewOf(dayInput({ clock: '19:10', things: [long] })).brief)[1]).toBe(
+      'Une chose à ne pas oublier maintenant.'
+    )
   })
 })
 

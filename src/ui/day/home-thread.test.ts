@@ -47,7 +47,7 @@ describe('HomeThread', () => {
         .toHaveText(/^Footing 45’/u)
       yield* play.expect(Locator.inside(now, Locator.className('cta'))).toHaveText('Voir la séance')
       // What comes is on the thread with its hour; the night is not given twice
-      yield* play.expect(Locator.inside(thread, text('Au lit'))).toExist()
+      yield* play.expect(Locator.inside(thread, text('Dormir'))).toExist()
       yield* play.expect(link('Ta nuit')).toBeAbsent()
       yield* play.expect(text('Ta semaine')).toExist()
       yield* play

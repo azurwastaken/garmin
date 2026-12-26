@@ -54,6 +54,78 @@
   align-content: start;
   margin-top: -8px;
 }
+/* « Dis-moi » under the words: a field that is a button, calm over the sky; from 1200px the
+   sidebar has its own */
+.home-say {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 28em;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--field);
+  border-radius: var(--round-2);
+  background: var(--surface);
+  color: var(--muted);
+  font: 400 16px/1.3 var(--sans);
+  text-align: left;
+  cursor: text;
+  /* Its one line never widens the column it sits in */
+  contain: inline-size;
+}
+.home-say > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-say > .icon {
+  color: var(--ink-2);
+}
+.home-say:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+}
+@media (min-width: 1200px) {
+  .home-say {
+    display: none;
+  }
+}
+/* The coach's question after a session run with a pain: its words, then 0 to 10 in two rows */
+.pain-ask {
+  display: grid;
+  gap: 12px;
+  max-width: 28em;
+  margin: 0;
+  padding: 16px;
+}
+.pain-ask-words {
+  margin: 0;
+  font: var(--voice-weight) 19px/1.35 var(--voice);
+}
+.pain-ask-steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.pain-ask-steps > button {
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--round-2);
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--figure-weight) 18px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .pain-ask-steps > button:hover:not(:disabled) {
+    border-color: var(--ink-2);
+  }
+}
 /* The coach's words, a figure in them set apart: it opens the page that tells more */
 .coach-words {
   max-width: 28em;
@@ -408,6 +480,10 @@ a.moment-title::after {
   z-index: 1;
   margin-right: -8px;
 }
+/* The hour at the same place on every row: where a list has boxes, a row without one keeps its room */
+.day-moments:has(.tick-hold) > .moment:not(:has(.tick-hold)) {
+  padding-right: 48px;
+}
 @media (hover: hover) {
   .moment:hover .moment-title {
     text-decoration: underline;
@@ -625,11 +701,15 @@ a.moment-title::after {
     gap: 40px;
     align-items: start;
   }
-  /* The day goes by beside it */
+  .dial {
+    margin: 0;
+  }
+}
+/* The day goes by beside it, the dial in view, where the window is tall enough to hold it */
+@media (min-width: 760px) and (min-height: 720px) {
   .dial {
     position: sticky;
     top: 24px;
-    margin: 0;
   }
 }
 @media (min-width: 1024px) {
@@ -641,8 +721,9 @@ a.moment-title::after {
   .home > :not(.hello, .coach) {
     grid-column: 1 / -1;
   }
+  /* The hello and the words start at the same height */
   .hello {
-    align-self: end;
+    align-self: start;
   }
   .hello h1 {
     font-size: 60px;

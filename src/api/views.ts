@@ -170,6 +170,7 @@ export const day = Effect.gen(function* () {
     facts: yield* stats.week(today),
     load: { last7: board.last7.training_load, before7: board.previous7.training_load },
     notes: on('journal') ? board.day.notes : [],
+    pain_notes: on('body') ? board.day.notes : null,
     garmin: dayGarminOf(yield* garminView, yield* lastGoodSync),
     scale: withings.user_id !== null,
     weighed: board.day.weighed,

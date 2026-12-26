@@ -351,7 +351,7 @@ describe('HomePage', () => {
     const { layer } = homeOf(empty)
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play.expect(Locator.inside(centre, heading('Rien de prévu'))).toExist()
+      yield* play.expect(Locator.inside(centre, heading('Ta montre d’abord'))).toExist()
       yield* play
         .expect(Locator.inside(centre, link('Connecter Garmin')))
         .toHaveAttribute('href', '/garmin')
@@ -373,6 +373,7 @@ describe('HomePage', () => {
     day: '2026-12-06',
     text: 'tiraillement en descente',
     where: 'tendon rotulien, côté droit',
+    body: null,
   }
   const FULL: DayView = {
     ...dayOf({ food: food([{}]) }),

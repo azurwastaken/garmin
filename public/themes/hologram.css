@@ -311,7 +311,7 @@
   filter: var(--glow);
 }
 :root .dial-arc > path:first-child {
-  stroke: color-mix(in srgb, var(--place) 38%, var(--dial-lit));
+  stroke: color-mix(in srgb, var(--place) 62%, var(--dial-lit));
 }
 :root .dial-arc.done > path:first-child {
   stroke: var(--place);

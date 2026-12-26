@@ -194,6 +194,7 @@ export interface Situation {
   readonly scale?: boolean
   readonly weighed?: boolean
   readonly morning?: Partial<MorningInputs>
+  readonly pain_notes?: DayInput['pain_notes']
 }
 
 // The whole day's input of a situation: the morning decided by the real morningOf over it
@@ -237,6 +238,7 @@ export const dayInput = (situation: Situation): DayInput => {
     },
     load: { last7: 420, before7: 380 },
     notes: [],
+    pain_notes: situation.pain_notes ?? null,
     garmin: situation.garmin ?? connected,
     scale: situation.scale ?? false,
     weighed: situation.weighed ?? false,
