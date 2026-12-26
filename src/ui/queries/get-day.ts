@@ -1,0 +1,36 @@
+import { UiRpc } from 'effect/ui'
+
+import { WebRpcs } from '../../api/rpcs.ts'
+import { Api } from '../rpc.ts'
+
+import {
+  CaffeineTag,
+  FoodTag,
+  GarminTag,
+  GoalsTag,
+  JournalTag,
+  MealsTag,
+  MemoryTag,
+  StatusTag,
+  StrengthTag,
+} from './tags.ts'
+
+// The new home page: the whole day in one call, read again after every write that changes it (a
+// coffee, a food, a meal, a thing ticked, an action ticked, a status, a note, a sync)
+export class GetDay extends UiRpc.QueryService<GetDay>()('day/GetDay', {
+  group: WebRpcs,
+  client: Api,
+  tag: 'Day',
+  staleTime: '1 minute',
+  tags: [
+    GarminTag,
+    CaffeineTag,
+    FoodTag,
+    MealsTag,
+    MemoryTag,
+    GoalsTag,
+    StatusTag,
+    JournalTag,
+    StrengthTag,
+  ],
+}) {}

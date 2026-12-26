@@ -70,6 +70,7 @@ export const Handlers = WebRpcs.toLayer({
   SaveSettings: (next) => Settings.use((settings) => settings.set(next)),
 
   Dashboard: () => refusing(Views.dashboard),
+  Day: () => refusing(Views.day),
   EndStatus: (key) => refusing(Views.endStatus(key)),
 
   Connections: (_, options) => refusing(Views.connections(siteOf(options))),

@@ -97,16 +97,24 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
   ] as const)('the web calls, %s', ([, client]) => {
     test.effect('reads the pages of an empty history', () =>
       Effect.gen(function* () {
-        const [dashboard, runs, activities, sleep, races] = yield* run(client, (api) =>
+        const [dashboard, runs, activities, sleep, races, day] = yield* run(client, (api) =>
           Effect.all([
             api.Dashboard(),
             api.Runs({ span: 26 }),
             api.Activities({ sport: null }),
             api.Sleep({ days: 30 }),
             api.Races(),
+            api.Day(),
           ])
         )
         expect(dashboard.garmin.session.logged_in).toBe(false)
+        expect(day.garmin).toStrictEqual({
+          connected: false,
+          trouble: 'Garmin non connecté',
+          syncing: false,
+          last_ok: null,
+        })
+        expect(day.light).toBeNull()
         expect(dashboard.garmin.runs).toStrictEqual([])
         expect(dashboard.caffeine.intakes).toStrictEqual([])
         expect(runs).toBeTypeOf('object')

@@ -7,6 +7,7 @@ import type { BloodTest } from '../blood/analysis.ts'
 import type { ReportAnswer } from '../blood/reading.ts'
 import { CaffeineIntakeJson, ClockSchema, InstantSchema, Mg } from '../caffeine/intake.ts'
 import type { CaffeineIntake } from '../caffeine/intake.ts'
+import type { DayView } from '../day/day.ts'
 import { SettingsJson } from '../features.ts'
 import { HelpingJson, MAX_FOODS } from '../food/food.ts'
 import type { Helping } from '../food/food.ts'
@@ -93,6 +94,8 @@ export class WebRpcs extends RpcGroup.make(
 
   // The home page: the dashboard, the Garmin session and its syncs, today's caffeine
   Rpc.make('Dashboard', { success: Json<DashboardView>(), error: Refused }),
+  // The new home page: the whole day, its words, its moments, its week
+  Rpc.make('Day', { success: Json<DayView>(), error: Refused }),
   // « C'est fini »: the status period on « Ce matin » ends today
   Rpc.make('EndStatus', {
     payload: { from: StatusDay, kind: StatusKindSchema },

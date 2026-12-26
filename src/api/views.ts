@@ -4,6 +4,8 @@ import { Anatomy, readableCatalog } from '../anatomy/anatomy.ts'
 import { Assistant } from '../assistant/assistant.ts'
 import { Blood } from '../blood/blood.ts'
 import { Caffeine } from '../caffeine/caffeine.ts'
+import { partOf } from '../day/day.ts'
+import type { DayGarmin, DayView } from '../day/day.ts'
 import { parisToday, parisWall } from '../days.ts'
 import { Diary } from '../food/diary.ts'
 import { mealAt } from '../food/food.ts'
@@ -97,6 +99,58 @@ export const dashboard = Effect.gen(function* () {
   }
 })
 export type DashboardView = Effect.Success<typeof dashboard>
+
+// The connection as the day says it: what it needs a hand for, and its last good sync
+const dayGarminOf = (garmin: Effect.Success<typeof garminView>): DayGarmin => {
+  const last = Arr.findFirst(garmin.runs, (run) => run.finished_at !== null).pipe(Option.getOrNull)
+  const connected = garmin.session.logged_in
+  const trouble = () => {
+    if (!connected) {
+      return 'Garmin non connecté'
+    }
+    if (last?.logged_out === true) {
+      return 'Session Garmin refusée'
+    }
+    return last?.ok === false ? 'Dernière synchro en échec' : null
+  }
+  return {
+    connected,
+    trouble: trouble(),
+    syncing: garmin.syncing,
+    last_ok: Arr.findFirst(garmin.runs, (run) => run.ok === true).pipe(
+      Option.map((run) => run.finished_at),
+      Option.getOrNull
+    ),
+  }
+}
+
+// The new home page: the whole day in one call (see day/day.ts)
+export const day = Effect.gen(function* () {
+  const at = yield* Clock.currentTimeMillis
+  const wall = parisWall(at)
+  const { dashboard: board, garmin } = yield* dashboard
+  const { morning } = board
+  const view: DayView = {
+    at,
+    today: wall.day,
+    clock: wall.clock,
+    part: partOf(wall.clock),
+    light: morning.verdict.kind === 'judged' ? morning.verdict.light : null,
+    brief: { hello: 'Bonjour.', lines: [[`${morning.decision.text}.`]], action: null },
+    moments: [],
+    anytime: [],
+    night:
+      board.night === null ? null : { ...board.night, hrv_normal: null, resting_hr_normal: null },
+    energy: null,
+    week: { days: [], load: { last7: 0, before7: 0 }, done_min: 0, planned_min: 0 },
+    race: null,
+    goals: [],
+    status: morning.status,
+    garmin: dayGarminOf(garmin),
+    notes: board.day.notes,
+  }
+  return view
+})
 
 // « C'est fini » on « Ce matin »: the period ends today (Paris)
 export const endStatus = (key: StatusKey) =>
