@@ -384,7 +384,7 @@ a.thread-title:hover {
   }
   .thread-pane {
     position: sticky;
-    top: 32px;
+    top: calc(var(--head) + 32px);
     padding-top: 96px;
   }
   .thread-figures {

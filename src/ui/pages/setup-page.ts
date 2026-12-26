@@ -30,6 +30,7 @@ export const SetupPage = Html.component({
     return Bare(
       h,
       {
+        page: 'setup',
         title: 'Bienvenue.',
         lead: 'Choisis le mot de passe de Health. Il protège tes données, et Claude s’en sert pour les lire.',
       },

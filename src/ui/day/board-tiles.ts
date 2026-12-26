@@ -177,7 +177,7 @@ const ReadyTile = <M>(h: Html.H<M>, readiness: number | null, debt_h: number | n
 type Weeks = DashboardView['dashboard']['weeks']
 
 // No load in 12 weeks: no tile
-const LoadTile = <M>(h: Html.H<M>, load: DayView['week']['load'], weeks: Weeks) =>
+export const LoadTile = <M>(h: Html.H<M>, load: DayView['week']['load'], weeks: Weeks) =>
   (load.last7 > 0 || load.before7 > 0 || Arr.some(weeks, (week) => week.training_load > 0)) &&
   Tile(
     h,
@@ -231,7 +231,7 @@ const EnergyTile = <M>(h: Html.H<M>, energy: Energy) => {
   )
 }
 
-const WeightTile = <M>(h: Html.H<M>, nutrition: NutritionView) => {
+export const WeightTile = <M>(h: Html.H<M>, nutrition: NutritionView) => {
   const { latest, trend } = nutrition
   return (
     latest !== null &&
@@ -354,7 +354,7 @@ const TicksTile = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Featu
 }
 
 // No night yet: what will come, and the way to it while the watch is not connected
-const Waiting = <M>(h: Html.H<M>, connected: boolean) =>
+export const Waiting = <M>(h: Html.H<M>, connected: boolean) =>
   h.div
     .key('waiting')
     .class('empty board-waiting')

@@ -4,10 +4,10 @@ import { Component, Head, Router, UiSchema } from 'effect/ui'
 import { Html, HtmlHead } from 'effect/ui/html'
 
 import { DEFAULT_THEME, PAGE_COLOR } from '../features.ts'
-import type { Feature } from '../features.ts'
+import type { Feature, Theme } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
-import { movementOf, placeOf, placesOf, SETTINGS } from './nav.ts'
+import { iconOf, movementOf, placeOf, placesOf, SETTINGS } from './nav.ts'
 import type { Page, Place, PlaceKey } from './nav.ts'
 import { AccessPage } from './pages/access-page.ts'
 import { ActivitiesPage } from './pages/activities-page.ts'
@@ -66,6 +66,7 @@ const PlaceItem = <M>(
     readonly active: boolean
     readonly path: string
     readonly route: AppRoute['_tag']
+    readonly theme: Theme
   }
 ) => {
   const here = options.path === place.href ? 'page' : 'true'
@@ -78,7 +79,7 @@ const PlaceItem = <M>(
         .class('place-link')
         .attr('href', place.href)
         .attr('aria-current', options.active ? here : undefined)
-        .children(Icon(h, place.icon, 22), h.span(place.label)),
+        .children(Icon(h, iconOf(place, options.theme), 22), h.span(place.label)),
       place.pages.length > 1 &&
         h.ul
           .class('place-pages')
@@ -130,7 +131,7 @@ const LogoutForm = <M>(h: Html.H<M>) =>
 
 // Always at hand: a meal, a coffee, a thing to remember, a question (ui/say). `/` or Ctrl+K opens it
 // too, unless one is typing; the sidebar's button shows the key
-const SayButton = <M>(h: Html.H<M>) =>
+const SayButton = <M>(h: Html.H<M>, theme: Theme) =>
   h.button
     .class('say-button')
     .attrs({
@@ -140,7 +141,7 @@ const SayButton = <M>(h: Html.H<M>) =>
       'aria-keyshortcuts': '/ Control+K',
     })
     .children(
-      Icon(h, 'plus', 24),
+      Icon(h, theme === 'refuge' ? 'sparkles' : 'plus', 24),
       h.span('Dis-moi'),
       h.kbd.attr('aria-hidden', 'true').children('/')
     )
@@ -186,9 +187,9 @@ const AppNoDeps = Html.component({
     ]
   },
   view: (h, { route }) => {
-    const features: ReadonlyArray<Feature> = AsyncResult.isSuccess(h.queries.settings)
-      ? h.queries.settings.value.features
-      : []
+    const settings = AsyncResult.isSuccess(h.queries.settings) ? h.queries.settings.value : null
+    const features: ReadonlyArray<Feature> = settings?.features ?? []
+    const theme = settings?.theme ?? DEFAULT_THEME
     const feature = FEATURE_OF[route._tag]
     const key = AppRoute.printPath(route)
     // Each page keyed by its path: a new path mounts a fresh page, a search change updates it
@@ -247,6 +248,7 @@ const AppNoDeps = Html.component({
                   active: candidate.key === here,
                   path: key,
                   route: route._tag,
+                  theme,
                 })
               )
             ),
@@ -263,7 +265,7 @@ const AppNoDeps = Html.component({
             LogoutForm(h)
           ),
         h.div.class('view').children(TopBar(h, { place, here, route: route._tag }), page),
-        SayButton(h),
+        SayButton(h, theme),
         // Its box, the same one from page to page: what is typed, read or not kept yet stays in it
         SayBox(h, { key: 'say' })
       )

@@ -108,6 +108,7 @@
   /* A small one, an axis' or an hour's: too narrow in the condensed */
   --figure-small: 'Archivo', system-ui, sans-serif;
   --figure-weight: 800;
+  --figure-strong: 700;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   --round-1: 3px;
   --round-2: 6px;

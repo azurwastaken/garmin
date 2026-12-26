@@ -404,6 +404,7 @@ const SCHEMES: Record<Theme, 'system' | 'dark'> = {
   track: 'system',
   aurora: 'dark',
   hologram: 'dark',
+  refuge: 'dark',
 }
 const SHEETS = Arr.map(Rec.toEntries(SCHEMES), ([theme, scheme]) => ({ theme, scheme }))
 const PRINT = '@media print'

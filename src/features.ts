@@ -6,16 +6,29 @@ import { Schema, pipe, String as Str, Array as Arr } from 'effect'
 
 // The looks. Four are light or dark as the system asks: `classic` (the app's own, warm paper and white
 // cards), `paper` (ink on paper: a serif, hairlines, square corners), `pastel` (a wash a place,
-// everything round) and `track` (tall black type and a fluorescent yellow). Two are always dark:
-// `aurora` (a blue night under the northern lights) and `hologram` (ice lines on black).
-export const THEMES = ['classic', 'paper', 'pastel', 'track', 'aurora', 'hologram'] as const
+// everything round) and `track` (tall black type and a fluorescent yellow). Three are always dark:
+// `aurora` (a blue night under the northern lights), `hologram` (ice lines on black) and `refuge` (a
+// lake between the firs, its light the hour's, what is planned on beige paper).
+export const THEMES = [
+  'classic',
+  'paper',
+  'pastel',
+  'track',
+  'aurora',
+  'hologram',
+  'refuge',
+] as const
 // oxlint-disable-next-line eslint/no-redeclare -- one name for the schema and its type
 export const Theme = Schema.Literals(THEMES)
 export type Theme = typeof Theme.Type
 export const DEFAULT_THEME: Theme = 'classic'
 // The page's colour of a theme that has only one, its sheet's --page: a phone's status bar takes it.
 // Those that follow the system have two pages, and a head's meta carries no `media`.
-export const PAGE_COLOR: Partial<Record<Theme, string>> = { aurora: '#0b0b21', hologram: '#05080a' }
+export const PAGE_COLOR: Partial<Record<Theme, string>> = {
+  aurora: '#0b0b21',
+  hologram: '#05080a',
+  refuge: '#0c251e',
+}
 
 // The home page's arrangements, the same day in each: `dial` (a 24-hour dial, the one thing to do now
 // at its centre), `thread` (the coach's words, then the day read from top to bottom) and `board`
@@ -25,6 +38,9 @@ export const HOMES = ['dial', 'thread', 'board'] as const
 export const Home = Schema.Literals(HOMES)
 export type Home = typeof Home.Type
 export const DEFAULT_HOME: Home = 'dial'
+// The arrangement shown: the one chosen, else the one the theme was drawn around
+export const homeOf = (settings: { readonly theme: Theme; readonly home?: Home }): Home =>
+  settings.home ?? (settings.theme === 'refuge' ? 'board' : DEFAULT_HOME)
 
 // The optional parts, each with its pages and its MCP tools (see api/public.ts's `feature`):
 // - today: the home page opens on the day (the night's verdict, the planned session, energy)
@@ -98,7 +114,7 @@ export const FEATURE_LABELS: Record<Feature, { readonly name: string; readonly a
 // oxlint-disable-next-line eslint/no-redeclare -- one name for the schema and its type
 export const SettingsJson = Schema.Struct({
   theme: Theme,
-  // Left out: DEFAULT_HOME, or what it was when it is saved again
+  // Left out: the theme's own (`homeOf`), or what it was when it is saved again
   home: Schema.optionalKey(Home),
   features: Schema.Array(Feature),
 })

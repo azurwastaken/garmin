@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html'
 
 import type { DayView } from '../../day/day.ts'
 import { minuteOf } from '../../days.ts'
-import { DEFAULT_HOME } from '../../features.ts'
+import { DEFAULT_HOME, DEFAULT_THEME, homeOf } from '../../features.ts'
 import type { Feature, Home } from '../../features.ts'
 import { sunOf } from '../day/dial.ts'
 import { HomeBoard } from '../day/home-board.ts'
@@ -40,14 +40,17 @@ const HomeNoDeps = Html.component({
   view: (h) => {
     const settings = Option.getOrUndefined(AsyncResult.value(h.queries.settings))
     const features: ReadonlyArray<Feature> = settings?.features ?? []
-    const home = settings?.home ?? DEFAULT_HOME
+    const home = settings === undefined ? DEFAULT_HOME : homeOf(settings)
+    const theme = settings?.theme ?? DEFAULT_THEME
     const day: DayView | undefined = Option.getOrUndefined(AsyncResult.value(h.queries.day))
     const sun = day && { minutes: minuteOf(day.clock), ...sunOf(day.today) }
     return h.main
       .class('home')
       .attrs({ 'data-sky': day && sun && tintOf(day.part, lightOf(sun)), 'data-home': home })
       .children(
-        day !== undefined &&
+        // Refuge has its own sky, a lake at the hour (public/themes/refuge.css)
+        theme !== 'refuge' &&
+          day !== undefined &&
           sun !== undefined &&
           h.canvas
             .key(`sky ${day.today} ${day.clock}`)
@@ -55,7 +58,7 @@ const HomeNoDeps = Html.component({
             .attr('aria-hidden', 'true')
             .onMount(PaintSky(sun)),
         ...lastRead(h, h.queries.day, 'Ta journée ne se charge pas.', (view) => [
-          ...ARRANGED[home](h, view, features),
+          ...ARRANGED[home](h, view, features, theme),
           view.garmin.connected && WatchLine(h, { key: 'watch' }),
         ])
       )

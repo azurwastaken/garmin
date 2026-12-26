@@ -9,6 +9,7 @@ import type { HttpServerRequest } from 'effect/http'
 import { testLayer } from '../../test/fixtures.ts'
 import { Auth, SESSION_COOKIE } from '../auth.ts'
 import { OAuth } from '../oauth/oauth.ts'
+import { Settings } from '../settings.ts'
 
 import * as Gate from './gate.ts'
 import * as OAuthRoutes from './oauth.ts'
@@ -165,7 +166,7 @@ const mcp = (token: string) =>
 
 layer(
   Layer.mergeAll(Site.layer, Digest.layerWebCrypto, SecureRandom.layerWebCrypto).pipe(
-    Layer.provideMerge(testLayer(Layer.merge(Auth.layer, OAuth.layer)))
+    Layer.provideMerge(testLayer(Layer.mergeAll(Auth.layer, OAuth.layer, Settings.layer)))
   ),
   { excludeTestServices: true }
 )('the OAuth server over HTTP', (test) => {

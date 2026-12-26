@@ -109,6 +109,7 @@
   /* A small one, an axis' or an hour's */
   --figure-small: var(--figure);
   --figure-weight: 400;
+  --figure-strong: 700;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   /* Square corners; what floats is held by a hairline, not a shadow */
   --round-1: 0px;

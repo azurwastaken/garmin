@@ -144,7 +144,7 @@
   font-size: 13px;
 }
 .stages b {
-  font: 700 18px/1.1 var(--figure);
+  font: var(--figure-strong) 18px/1.1 var(--figure);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -181,7 +181,7 @@
   margin-top: 8px;
 }
 .night-body .line-side {
-  font: 700 18px/1 var(--figure);
+  font: var(--figure-strong) 18px/1 var(--figure);
 }
 
 /* --- The period: one switch over the schedule and the trends --- */
@@ -567,7 +567,7 @@ details.assoc-list:not([open]) {
   margin-top: 8px;
 }
 .meal-times .line-side {
-  font: 700 18px/1 var(--figure);
+  font: var(--figure-strong) 18px/1 var(--figure);
 }
 .meal-why {
   margin-top: 8px;

@@ -3,6 +3,8 @@
    600px it is a rail, from 1200px a sidebar with each place's pages. */
 .shell {
   --bar: 64px;
+  /* What a theme keeps along the top (Refuge's bar): what sticks under it clears it */
+  --head: 0px;
 }
 .view {
   max-width: 1240px;

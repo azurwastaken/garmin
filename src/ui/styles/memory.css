@@ -49,8 +49,10 @@
 .memory-empty {
   margin: 0;
 }
-.shelves {
+.shelves,
+.shelf-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 32px;
   align-content: start;
   min-width: 0;
@@ -219,7 +221,7 @@
   }
   .memory-board > .pane {
     position: sticky;
-    top: 32px;
+    top: calc(var(--head) + 32px);
     gap: 16px;
   }
 }

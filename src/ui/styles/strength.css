@@ -63,7 +63,7 @@ p.renfo-warn {
   align-items: start;
 }
 .renfo-load {
-  font: 700 18px/1.2 var(--figure);
+  font: var(--figure-strong) 18px/1.2 var(--figure);
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
@@ -504,7 +504,7 @@ details.renfo-home-moves > summary {
 /* Where the run is, always there, quietly: a thin line, the exercise, the time */
 .player-bar {
   position: sticky;
-  top: 0;
+  top: var(--head);
   z-index: 5;
   display: flex;
   align-items: center;

@@ -109,7 +109,7 @@
   text-align: right;
 }
 .race-row-time {
-  font: 700 18px/1 var(--figure);
+  font: var(--figure-strong) 18px/1 var(--figure);
   font-variant-numeric: tabular-nums;
 }
 .race-date {
@@ -125,7 +125,7 @@
   text-align: center;
 }
 .race-date b {
-  font: 700 18px/1 var(--figure);
+  font: var(--figure-strong) 18px/1 var(--figure);
 }
 .race-date small {
   font-size: 13px;
@@ -237,7 +237,7 @@
 @media (min-width: 1024px) {
   .race-page .with-pane > :first-child {
     position: sticky;
-    top: 24px;
+    top: calc(var(--head) + 24px);
   }
   .race-page .race-stage .race-map-canvas {
     height: min(44vh, 520px);
@@ -471,7 +471,7 @@
   content: ', ';
 }
 .p-pass {
-  font: 700 18px/1 var(--figure);
+  font: var(--figure-strong) 18px/1 var(--figure);
 }
 .p-pace {
   font-weight: 620;
@@ -628,7 +628,7 @@
   gap: 4px;
 }
 .race-clock {
-  font: 700 18px/1 var(--figure);
+  font: var(--figure-strong) 18px/1 var(--figure);
 }
 .race-passings .status {
   font-size: 13px;

@@ -98,6 +98,7 @@
   /* A small one, an axis' or an hour's */
   --figure-small: var(--figure);
   --figure-weight: 760;
+  --figure-strong: 700;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   --round-1: 12px;
   --round-2: 18px;

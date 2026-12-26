@@ -57,7 +57,7 @@
 @media (min-width: 1024px) {
   .body-main {
     position: sticky;
-    top: 24px;
+    top: calc(var(--head) + 24px);
   }
   .body-page .body-stage {
     height: clamp(520px, calc(100vh - 220px), 820px);

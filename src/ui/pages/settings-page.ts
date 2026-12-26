@@ -5,11 +5,11 @@ import { Html } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
 import {
-  DEFAULT_HOME,
   Feature,
   FEATURE_LABELS,
   FEATURES,
   Home,
+  homeOf,
   HOMES,
   SettingsJson,
   Theme,
@@ -39,6 +39,7 @@ const THEME_LABELS: Record<Theme, { readonly name: string; readonly about: strin
   track: { name: 'Piste', about: 'Titres de dossard et jaune fluo.' },
   aurora: { name: 'Aurore', about: 'Toujours la nuit, lueurs du nord.' },
   hologram: { name: 'Hologramme', about: 'Toujours noir, traits de glace.' },
+  refuge: { name: 'Refuge', about: 'Un lac dans les sapins, à la lumière de l’heure.' },
 }
 
 // What makes someone want each part, in the order of the five places
@@ -80,7 +81,7 @@ const HOME_WORDS: Record<Home, string> = {
 
 // What the settings come to today, in the coach's words
 export const leadOf = (settings: SettingsJson) => {
-  const look = `Ta journée s’ouvre ${HOME_WORDS[settings.home ?? DEFAULT_HOME]}, dans le thème ${
+  const look = `Ta journée s’ouvre ${HOME_WORDS[homeOf(settings)]}, dans le thème ${
     THEME_LABELS[settings.theme].name
   }.`
   const on = Arr.filter(FEATURES, (feature) => settings.features.includes(feature)).length
@@ -242,6 +243,16 @@ const PREVIEW: Record<
     face: 'D-DIN, Bahnschrift, system-ui, sans-serif',
     panel: 'M18 32 H108 V60 L102 66 H12 V38 Z',
   },
+  refuge: {
+    page: '#0c251e',
+    card: '#16352b',
+    edge: '#365245',
+    ink: '#ffedc5',
+    soft: '#365245',
+    mark: '#ffcf88',
+    face: 'Newsreader, Georgia, serif',
+    panel: 'M18 32 H102 Q108 32 108 38 V60 Q108 66 102 66 H18 Q12 66 12 60 V38 Q12 32 18 32 Z',
+  },
 }
 
 // The themes whose lines end square
@@ -398,7 +409,7 @@ const SettingsPageNoDeps = Html.component({
                   Pick(h, {
                     name: 'home',
                     value: home,
-                    checked: (settings.home ?? DEFAULT_HOME) === home,
+                    checked: homeOf(settings) === home,
                     label: HOME_LABELS[home],
                     art: HomeArt(h, home),
                     message: SettingsPageMessage.SelectedHome({ home }),

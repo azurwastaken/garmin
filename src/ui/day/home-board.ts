@@ -1,7 +1,7 @@
 import type { Html } from 'effect/ui/html'
 
 import type { DayView } from '../../day/day.ts'
-import type { Feature } from '../../features.ts'
+import type { Feature, Theme } from '../../features.ts'
 
 import { DayBand } from './board-day.ts'
 import { BoardTiles } from './board-tiles.ts'
@@ -14,6 +14,7 @@ import {
   Status,
   UnwellButton,
 } from './hello.ts'
+import { LakeCards } from './home-lake.ts'
 
 // The home page as a board, for whoever likes their data: everything at a glance. A compact head
 // (the hello, the coach's words with the one thing to do beside them), the day as a band of 24
@@ -37,10 +38,20 @@ const Head = <M>(h: Html.H<M>, view: DayView) => {
     )
 }
 
-export const HomeBoard = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Feature>) => [
+export const HomeBoard = <M>(
+  h: Html.H<M>,
+  view: DayView,
+  features: ReadonlyArray<Feature>,
+  theme: Theme
+) => [
   Head(h, view),
-  DayBand(h, { key: 'band', props: { view } }),
-  BoardTiles(h, { key: 'tiles', props: { view, features } }),
-  UnwellButton(h, view),
-  Journal(h, view.notes, features.includes('body')),
+  // Refuge composes its own under the lake: the programme and the reminders on paper
+  ...(theme === 'refuge'
+    ? [LakeCards(h, { key: 'lake', props: { view, features } })]
+    : [
+        DayBand(h, { key: 'band', props: { view } }),
+        BoardTiles(h, { key: 'tiles', props: { view, features } }),
+        UnwellButton(h, view),
+        Journal(h, view.notes, features.includes('body')),
+      ]),
 ]

@@ -41,7 +41,7 @@ const Card = <M, Children extends View.Children<M>>(
     )
 
 // What is left to eat, or eaten when there is no plan
-const EnergyCard = <M>(h: Html.H<M>, energy: Energy, href: string) => {
+export const EnergyCard = <M>(h: Html.H<M>, energy: Energy, href: string) => {
   const { eaten_kcal: eaten, target_kcal: target, protein_g, protein_target_g } = energy
   const figure = energyFigure(energy)
   const protein = proteinSaid(energy)
@@ -116,7 +116,7 @@ const NightCard = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>) =>
   )
 
 // Seven days, a column each: what is done, full; what is planned, pale
-const WeekCard = <M>(h: Html.H<M>, week: WeekView, href: string) => {
+export const WeekCard = <M>(h: Html.H<M>, week: WeekView, href: string) => {
   const columns = Arr.map(week.days, ({ day, today, sessions }) => {
     const sum = (state: 'done' | 'planned') =>
       Arr.reduce(
@@ -169,7 +169,7 @@ const Countdown = <M>(h: Html.H<M>, days: number) => {
 }
 
 // The race in so many days, the goals and how their method holds
-const AheadCard = <M>(
+export const AheadCard = <M>(
   h: Html.H<M>,
   view: Pick<DayView, 'race' | 'goals'>,
   features: ReadonlyArray<Feature>

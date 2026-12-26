@@ -2,8 +2,10 @@ import { Effect, String as Str, Record as Rec, Array as Arr, pipe } from 'effect
 import { HttpRouter, HttpServerResponse } from 'effect/http'
 import type { HttpServerRequest } from 'effect/http'
 
+import type { Theme } from '../features.ts'
 import { OAuth, SCOPE } from '../oauth/oauth.ts'
 import type { AuthorizeRequest, Authorization, Refusal } from '../oauth/oauth.ts'
+import { Settings } from '../settings.ts'
 
 import { capped, clientOf, formOf, publicOrigin, sized, tooLarge, urlOf } from './request.ts'
 
@@ -65,18 +67,20 @@ const escapeHtml = (value: string) =>
     Str.replaceAll("'", '&#39;')
   )
 
-// The OAuth pages: plain HTML from the server, in the app's own look (classic: warm paper, a white
-// card, the voice in a serif, the controls in a grotesque, round buttons; at night as the system
-// asks, its dark values), its token values copied and its two typefaces from /fonts. Every value
-// in them goes through escapeHtml.
+// The OAuth pages: plain HTML from the server, framed as the login is (ui/pages/login-page.ts), in the
+// app's own look (classic: warm paper, a white card, the voice in a serif, the controls in a
+// grotesque, round buttons; at night as the system asks, its dark values), its token values copied
+// and its two typefaces from /fonts; the sheet of the theme chosen in the settings goes over it.
+// Every value in them goes through escapeHtml.
 const STYLE = `
 @font-face{font-family:'Newsreader';font-weight:200 800;font-display:swap;src:url('/fonts/newsreader.woff2') format('woff2')}
 @font-face{font-family:'Archivo';font-weight:100 900;font-display:swap;src:url('/fonts/archivo.woff2') format('woff2')}
 :root{color-scheme:light;--page:#f3f0e8;--surface:#ffffff;--wash:#e9e5da;--ink:#17160f;--ink-2:#4a473d;--line:#ddd8cb;--accent:#17160f;--accent-ink:#fbfaf6;--critical:#b5123e;--voice:'Newsreader',Georgia,serif;font-family:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0f0f0d;--surface:#1b1b18;--wash:#262620;--ink:#f3f0e7;--ink-2:#cfcbbf;--line:#33322b;--accent:#f3f0e7;--accent-ink:#17160f;--critical:#ff7f9f}}
 body{margin:0;background:var(--page);color:var(--ink);-webkit-font-smoothing:antialiased}
-.shell{max-width:480px;margin:0 auto;padding:12vh 16px 32px}
-.card{padding:32px 24px;border-radius:28px;background:var(--surface)}
+.bare{max-width:480px;margin:0 auto;padding:8vh 16px 32px}
+.bare-brand{margin-bottom:24px;font:420 22px/1.2 var(--voice);letter-spacing:-.02em}
+.bare-body{padding:32px 24px;border-radius:28px;background:var(--surface)}
 h1{font-family:var(--voice);font-weight:420;font-size:36px;line-height:1.08;letter-spacing:-.02em;margin:0 0 16px}
 p{color:var(--ink-2);font-size:16px;line-height:1.5;margin:8px 0}
 strong{color:var(--ink);font-weight:620}
@@ -93,10 +97,14 @@ a{color:var(--ink);text-underline-offset:3px}`
 const page = (
   title: string,
   body: string,
-  { status = 200, head = '' }: { readonly status?: number; readonly head?: string } = {}
+  {
+    theme,
+    status = 200,
+    head = '',
+  }: { readonly theme: Theme; readonly status?: number; readonly head?: string }
 ) =>
   HttpServerResponse.text(
-    `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">${head}<title>${escapeHtml(title)} · Health</title><style>${STYLE}</style></head><body><div class="shell"><div class="card">${body}</div></div></body></html>`,
+    `<!doctype html><html lang="fr" data-theme="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">${head}<title>${escapeHtml(title)} · Health</title><style>${STYLE}</style><link rel="stylesheet" href="/themes/${theme}.css"></head><body><div class="bare" data-page="consent"><header class="bare-brand">Health</header><main class="bare-body">${body}</main></div></body></html>`,
     { status, contentType: 'text/html; charset=utf-8' }
   )
 
@@ -129,15 +137,15 @@ const REFUSALS: Record<Refusal, string> = {
   state: 'Le paramètre state est trop long.',
 }
 
-const refusedPage = (refusal: Refusal) =>
+const refusedPage = (refusal: Refusal, theme: Theme) =>
   page(
     'Demande refusée',
     `<h1>Demande refusée</h1><p class="error">${escapeHtml(REFUSALS[refusal])}</p><p><a href="/">Retour à l’app</a></p>`,
-    { status: 400 }
+    { theme, status: 400 }
   )
 
 // /authorize's page: who asks, what for, allow or deny (posted to /oauth/authorize)
-const consentPage = (request: AuthorizeRequest, authorization: Authorization) => {
+const consentPage = (request: AuthorizeRequest, authorization: Authorization, theme: Theme) => {
   const hidden = pipe(
     AUTHORIZE_FIELDS,
     Arr.flatMap((name) => {
@@ -155,18 +163,19 @@ const consentPage = (request: AuthorizeRequest, authorization: Authorization) =>
 <p><strong>${escapeHtml(authorization.client_name)}</strong> demande l’accès au MCP Health.</p>
 <ul>
 <li>Il pourra lire toutes tes données : activités, sommeil, santé, synchronisations.</li>
-<li>Lecture seule : il ne peut rien modifier, ni sur Garmin ni ici.</li>
+<li>Il pourra noter ce que tu lui dis, au journal, aux repas ou dans ta mémoire, et envoyer une séance ou un parcours sur ta montre quand tu le lui demandes.</li>
 <li>Jusqu’à ce que tu le révoques sur <a href="/access">Accès pour Claude</a>, ou changes le mot de passe.</li>
 </ul>
 <p>Retour vers <code>${escapeHtml(back.host)}</code>. Si tu n’as pas lancé cette connexion, refuse.</p>
-<form method="post" action="/oauth/authorize">${hidden}<div class="actions"><button class="primary" type="submit" name="decision" value="allow">Autoriser</button><button class="secondary" type="submit" name="decision" value="deny">Refuser</button></div></form>`
+<form method="post" action="/oauth/authorize">${hidden}<div class="actions"><button class="primary" type="submit" name="decision" value="allow">Autoriser</button><button class="secondary" type="submit" name="decision" value="deny">Refuser</button></div></form>`,
+    { theme }
   )
 }
 
 // Back to the client (its loopback redirect, out of this site): a page that goes there, as a
 // redirect answering the consent form would be stopped by the CSP's form-action 'self'. Denied,
 // only a local app is gone back to at once: a web address gets a link to follow, or not.
-const backTo = (location: string, allowed: boolean) => {
+const backTo = (location: string, allowed: boolean, theme: Theme) => {
   const href = escapeHtml(location)
   const title = allowed ? 'Accès autorisé' : 'Accès refusé'
   const atOnce = allowed || new URL(location).protocol === 'http:'
@@ -175,13 +184,15 @@ const backTo = (location: string, allowed: boolean) => {
     atOnce
       ? `<h1>${title}</h1><p>Retour vers l’application… <a href="${href}">Continuer</a></p>`
       : `<h1>${title}</h1><p>L’application n’a reçu aucun accès. <a href="${href}">Le lui dire</a> · <a href="/">Retour à l’app</a></p>`,
-    atOnce ? { head: `<meta http-equiv="refresh" content="0;url=${href}">` } : {}
+    atOnce ? { theme, head: `<meta http-equiv="refresh" content="0;url=${href}">` } : { theme }
   )
 }
 
 export const layer = HttpRouter.use(
   Effect.fnUntraced(function* (router) {
     const oauth = yield* OAuth
+    const settings = yield* Settings
+    const chosen = Effect.map(settings.get, ({ theme }) => theme)
 
     // The metadata MCP clients look for: the MCP's (RFC 9728, at the root and suffixed with its
     // path), then its authorization server's (RFC 8414)
@@ -215,7 +226,10 @@ export const layer = HttpRouter.use(
         const query = urlOf(request).searchParams
         const asked = authorizeRequest((name) => query.get(name))
         const checked = yield* oauth.check(asked, `${publicOrigin(request)}/mcp`)
-        return typeof checked === 'string' ? refusedPage(checked) : consentPage(asked, checked)
+        const theme = yield* chosen
+        return typeof checked === 'string'
+          ? refusedPage(checked, theme)
+          : consentPage(asked, checked, theme)
       })
     )
 
@@ -237,7 +251,10 @@ export const layer = HttpRouter.use(
           origin,
           allowed
         )
-        return typeof answer === 'string' ? refusedPage(answer) : backTo(answer.location, allowed)
+        const theme = yield* chosen
+        return typeof answer === 'string'
+          ? refusedPage(answer, theme)
+          : backTo(answer.location, allowed, theme)
       })
     )
 

@@ -90,21 +90,28 @@ const MemoryPageNoDeps = Html.component({
             .class('page-head')
             .children(h.div(h.h1(TITLE), h.p.class('lead').children(lead))),
           h.div.class('with-pane memory-board').children(
-            h.div.class('shelves').children(
-              MemoryBox(h, { props: { at: value.at } }),
-              value.things.length === 0 && Empty(h),
-              model.query !== '' &&
-                shelves.length === 0 &&
-                done.length === 0 &&
-                h.p.class('note').children(`Rien ne correspond à « ${model.query} ».`),
-              Arr.map(shelves, (shelf) =>
-                h.section
-                  .key(shelf.key)
-                  .class('shelf')
-                  .attr('data-shelf', shelf.key)
-                  .children(h.h2(shelf.title), rows(shelf.things))
-              )
-            ),
+            h.div
+              .class('shelves')
+              .children(
+                MemoryBox(h, { props: { at: value.at } }),
+                value.things.length === 0 && Empty(h),
+                model.query !== '' &&
+                  shelves.length === 0 &&
+                  done.length === 0 &&
+                  h.p.class('note').children(`Rien ne correspond à « ${model.query} ».`),
+                shelves.length > 0 &&
+                  h.div
+                    .class('shelf-list')
+                    .children(
+                      Arr.map(shelves, (shelf) =>
+                        h.section
+                          .key(shelf.key)
+                          .class('shelf')
+                          .attr('data-shelf', shelf.key)
+                          .children(h.h2(shelf.title), rows(shelf.things))
+                      )
+                    )
+              ),
             value.things.length > 0 &&
               h.aside
                 .class('pane')

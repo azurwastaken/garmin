@@ -1,6 +1,6 @@
 import { Array as Arr } from 'effect'
 
-import type { Feature } from '../features.ts'
+import type { Feature, Theme } from '../features.ts'
 
 import type { IconName } from './kit/icons.ts'
 import { AppRoute, FEATURE_OF } from './routes.ts'
@@ -128,6 +128,17 @@ export const placesOf = (features: ReadonlyArray<Feature>): ReadonlyArray<Place>
       ? [{ ...place, href: Arr.headNonEmpty(pages).href, pages }]
       : []
   })
+
+// Refuge draws the five its own way: the sun over the lake, the summit, the orchard, the night
+const LAKE_ICONS: Record<PlaceKey, IconName> = {
+  day: 'sunrise',
+  sport: 'mountain',
+  meals: 'apple',
+  health: 'moon',
+  ahead: 'compass',
+}
+export const iconOf = (place: Pick<Place, 'key' | 'icon'>, theme: Theme): IconName =>
+  theme === 'refuge' ? LAKE_ICONS[place.key] : place.icon
 
 // The Réglages menu, then the way out
 export const SETTINGS: Arr.NonEmptyReadonlyArray<Page> = [

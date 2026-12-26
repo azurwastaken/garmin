@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 80" fill="none" stroke="#455735" stroke-linecap="round" stroke-linejoin="round">
+ <defs>
+  <g id="a">
+   <path d="M0 0Q-10-12 2-26Q9-11 0 0Z" fill="#627349" fill-opacity=".12" stroke-width="1.25"/>
+   <path d="M0 4Q-1-12 2-24M0-5L-3-10M.5-9L4-14M-.4-12L-2-17M1-16L3-19" stroke-width=".75"/>
+  </g>
+ </defs>
+ <path d="M8 69C50 62 77 40 104 17" stroke-width="1.75"/>
+ <path d="M26 65Q49 50 51 24M53 54Q73 56 92 44M72 40Q79 29 78 15M35 61Q48 67 62 66"/>
+ <use href="#a" transform="translate(49 35) rotate(5) scale(.93)"/>
+ <use href="#a" transform="translate(39 52) rotate(-35) scale(.82)"/>
+ <use href="#a" transform="translate(44 43) rotate(55) scale(.72)"/>
+ <use href="#a" transform="translate(79 25) rotate(-13) scale(.88)"/>
+ <use href="#a" transform="translate(79 24) rotate(42) scale(.81)"/>
+ <use href="#a" transform="translate(98 22) rotate(55) scale(1.05)"/>
+ <use href="#a" transform="translate(92 27) rotate(98) scale(.73)"/>
+ <use href="#a" transform="translate(85 48) rotate(72)"/>
+ <use href="#a" transform="translate(73 52) rotate(113) scale(.75)"/>
+ <use href="#a" transform="translate(52 66) rotate(101) scale(.83)"/>
+ <path d="M52 54l12-18m-6 10 12-1m-15 6 1-13M25 64l-1-12m3 12 6-10"/>
+ <g fill="#455735"><circle cx="64" cy="36" r="2"/><circle cx="70" cy="45" r="1.5"/><circle cx="56" cy="38" r="2"/><circle cx="24" cy="52" r="1.5"/><circle cx="33" cy="54" r="2"/></g>
+</svg>

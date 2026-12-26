@@ -716,7 +716,7 @@ a.moment-title::after {
 @media (min-width: 760px) and (min-height: 720px) {
   .dial {
     position: sticky;
-    top: 24px;
+    top: calc(var(--head) + 24px);
   }
 }
 @media (min-width: 1024px) {
@@ -744,7 +744,7 @@ a.moment-title::after {
     gap: 64px;
   }
   .dial {
-    top: 32px;
+    top: calc(var(--head) + 32px);
   }
 }
 @media (min-width: 600px) and (max-width: 1439px) {
