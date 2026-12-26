@@ -5,7 +5,7 @@ import { Api } from '../rpc.ts'
 
 import { SettingsTag } from './get-settings.ts'
 
-// « Dis-le »: whether Claude reads here and the parts on, read again when the settings change
+// « Dis-moi »: whether Claude reads here and the parts on, read again when the settings change
 export class GetSayBox extends UiRpc.QueryService<GetSayBox>()('say/GetSayBox', {
   group: WebRpcs,
   client: Api,

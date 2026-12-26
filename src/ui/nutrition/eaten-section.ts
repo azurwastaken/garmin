@@ -30,7 +30,7 @@ export const WeekCard = <M>(
 ) => {
   const latest = Arr.reverse(days)
   const most = Math.max(1, ...Arr.map(days, (eaten) => eaten.kcal))
-  return h.section.class('card food-week').children(
+  return h.section.class('card').children(
     h.h2(
       day === today
         ? `Les ${EATEN_DAYS} derniers jours`

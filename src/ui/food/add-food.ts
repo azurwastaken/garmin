@@ -283,7 +283,7 @@ const Draft = (h: Html.H<Message>, model: Model, meal: MealKind | null) => {
     .children(
       h.h3('À ajouter'),
       h.ul
-        .class('lines food-draft')
+        .class('lines')
         .attr('aria-label', 'À ajouter')
         .children(Arr.map(model.draft, (line) => DraftLine(h, line))),
       h.fieldset.class('food-meal').children(

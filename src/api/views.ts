@@ -634,7 +634,7 @@ export const moveWorkout = (move: {
     )
   })
 
-// « Dis-le »: whether Claude reads here (the server's sign-in), and the parts on, which say what
+// « Dis-moi »: whether Claude reads here (the server's sign-in), and the parts on, which say what
 // the field keeps and which shortcuts it shows
 export const sayBox = Effect.gen(function* () {
   return {

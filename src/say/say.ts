@@ -15,7 +15,7 @@ import { Tools } from '../tools.ts'
 import { factsOf } from './facts.ts'
 import { isQuestion, saidOf, sayQuestion } from './said.ts'
 
-// « Dis-le » over the app's services: the facts of the day read for a question only, Claude asked,
+// « Dis-moi » over the app's services: the facts of the day read for a question only, Claude asked,
 // its answer sorted by said.ts. Nothing is written here.
 
 // A part of the facts, read only while its part of the app is on; one that cannot be read is left

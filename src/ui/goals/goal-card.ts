@@ -280,7 +280,7 @@ const Legend = (h: H) =>
     .attr('aria-hidden', 'true')
     .children(
       h.span.class('kept').children(h.i(), 'tenu'),
-      h.span.class('missed').children(h.i(), 'pas tenu'),
+      h.span.children(h.i(), 'pas tenu'),
       h.span.class('unknown').children(h.i(), 'pas de données')
     )
 

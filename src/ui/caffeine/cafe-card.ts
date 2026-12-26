@@ -24,7 +24,7 @@ import { Api } from '../rpc.ts'
 // caffeine in the body and the cut-off above it. Every write goes through the API; the queries
 // carrying the caffeine tag then read again, and the card's `today` comes back in its props.
 
-// The drink one tap logs where only one is offered (« Dis-le »'s « Café »): the first of the card's quick drinks
+// The drink one tap logs where only one is offered (« Dis-moi »'s « Café »): the first of the card's quick drinks
 export const USUAL_DRINK: DrinkKind = 'double_long'
 
 const QUICK: ReadonlyArray<DrinkKind> = [

@@ -337,7 +337,7 @@
 }
 @keyframes rising {
   from {
-    opacity: 0;
+    opacity: 0.2;
     translate: 0 8px;
   }
 }

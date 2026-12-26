@@ -15,7 +15,7 @@ import { Settings } from '../settings.ts'
 
 import { MAX_BYTES } from './facts.ts'
 
-// « Dis-le » through the pages' calls, in process, over the app's services on an empty history, a
+// « Dis-moi » through the pages' calls, in process, over the app's services on an empty history, a
 // fake `claude` answering under the real assistant; then each draft kept by its own call, and undone
 
 const AT = Date.UTC(2026, 11, 23, 9, 0)
@@ -88,7 +88,7 @@ layer(
     Layer.provideMerge(testLayer(Layer.mergeAll(Services, Settings.layer, withClaude)))
   )
 )((test) => {
-  describe('the « Dis-le » calls', () => {
+  describe('the « Dis-moi » calls', () => {
     test.effect('sort what is said, with no fact sent, and each draft keeps and undoes', () =>
       Effect.scoped(
         Effect.gen(function* () {

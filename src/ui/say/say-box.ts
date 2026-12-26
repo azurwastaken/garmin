@@ -39,7 +39,7 @@ import {
 } from './commands.ts'
 import type { Kept, Row, SayMessage } from './commands.ts'
 
-// « Dis-le », the one field for anything: a popover (id `say`) any `popovertarget="say"` opens, as
+// « Dis-moi », the one field for anything: a popover (id `say`) any `popovertarget="say"` opens, as
 // `/` or Ctrl+K do from anywhere. What is typed or photographed goes to Claude, and comes back as
 // drafts, each changed in place, dropped or kept with a tap; a question gets a short answer. Nothing
 // is saved before the tap. Once all is kept it closes, and « C'est noté. » offers to undo it.
@@ -575,7 +575,7 @@ const Field = (h: Html.H<SayMessage>, model: Model, box: Box) => {
           h.textarea
             .class('say-field')
             .attrs({
-              'aria-label': 'Dis-le',
+              'aria-label': 'Dis-moi',
               placeholder: placeholderOf(box, model.photo !== null),
               rows: '2',
               maxlength: '4000',

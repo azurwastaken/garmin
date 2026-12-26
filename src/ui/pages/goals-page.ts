@@ -43,10 +43,7 @@ const ListRow = (h: H, goal: GoalView, shown: string) => {
     h.button
       .attrs({ type: 'button', 'aria-current': goal.id === shown ? 'true' : undefined })
       .on('click', GoalsPageMessage.ClickedGoal({ id: goal.id }))
-      .children(
-        h.span.class('goal-list-title').children(goal.title),
-        h.span.class('status', state.tone).children(state.word)
-      )
+      .children(h.span(goal.title), h.span.class('status', state.tone).children(state.word))
   )
 }
 

@@ -15,7 +15,7 @@ const FoodAnswerJson = Schema.Struct({
 })
 export type FoodAnswer = typeof FoodAnswerJson.Type
 
-// How a food is read, measured with the real Claude: the « Dis-le » question (say/said.ts) asks it
+// How a food is read, measured with the real Claude: the « Dis-moi » question (say/said.ts) asks it
 // in the same words
 export const FOOD_RULES = `- name: short, in French, as it would be written in a food diary (« Skyr nature », « Riz basmati cuit »);
 - grams: the weight eaten (millilitres for a drink, taken as grams); quantity: "given" when the person said it, "printed" when it is read on the pack, "guessed" when you estimate it by eye or from a usual portion;

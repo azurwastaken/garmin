@@ -259,7 +259,7 @@ const Method = <M>(h: Html.H<M>) =>
   )
 
 const WeekHead = <M>(h: Html.H<M>, view: WeekView) =>
-  h.header.class('page-head', 'week-head').children(
+  h.header.class('page-head').children(
     h.div.children(
       WeekNav(h, view),
       h.h1(titleOf(view)),
@@ -339,7 +339,7 @@ const WeekPageNoDeps = Html.component({
   head: () => [Head.title(TITLE)],
   // The heading is the view's, with the week's dates: before the first read, the title alone
   view: (h) =>
-    h.main.class('page', 'week').children(
+    h.main.class('page').children(
       Option.isNone(AsyncResult.value(h.queries.week)) && h.h1(TITLE),
       lastRead(h, h.queries.week, 'La semaine ne se charge pas.', (view) => Loaded(h, view))
     ),

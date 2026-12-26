@@ -78,7 +78,7 @@ const Day = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u))
 const Variant = Schema.Literals(['gym', 'maison'])
 const opt = Schema.optionalKey
 
-// What Claude is asked to read for the food diary, or to sort (« Dis-le »): a sentence, a photo,
+// What Claude is asked to read for the food diary, or to sort (« Dis-moi »): a sentence, a photo,
 // or both
 const FoodSaid = Text(4000).check(Schema.isMinLength(1))
 const FoodAsked = Schema.Union([
@@ -449,7 +449,7 @@ export class WebRpcs extends RpcGroup.make(
     error: Refused,
   }),
 
-  // « Dis-le », the field for anything: whether Claude reads and which parts are on, then what was
+  // « Dis-moi », the field for anything: whether Claude reads and which parts are on, then what was
   // said or photographed sorted in drafts (nothing saved), and the undo its drafts need beside the
   // others': a note's and a status period's (SetStatus writes the period)
   Rpc.make('SayBox', { success: Json<SayBoxView>(), error: Refused }),

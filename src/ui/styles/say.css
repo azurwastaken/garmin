@@ -426,7 +426,7 @@
   @starting-style {
     .say:popover-open {
       translate: 0 -8px;
-      opacity: 0;
+      opacity: 0.2;
     }
   }
 }

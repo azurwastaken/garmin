@@ -13,7 +13,7 @@ import { apiOf } from '../testing.ts'
 
 import { SayBox } from './say-box.ts'
 
-// « Dis-le » on a test host: opened by its key, what is said sorted by a made-up server, each state
+// « Dis-moi » on a test host: opened by its key, what is said sorted by a made-up server, each state
 // as the owner sees it, and every write by its own call
 
 const AT = Date.UTC(2026, 11, 23, 9, 0)
@@ -48,7 +48,7 @@ const said: Said = {
   at: AT,
 }
 
-const field = HtmlLocator.role('textbox', { name: 'Dis-le' })
+const field = HtmlLocator.role('textbox', { name: 'Dis-moi' })
 const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
 const drafts = HtmlLocator.role('list', { name: 'À garder' })
 const toast = Locator.attr('role', 'status')

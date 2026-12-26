@@ -78,7 +78,7 @@ const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => {
           h.p.class('lead').children(foodLead(view.eaten, view.target, isToday))
         )
       ),
-    h.div.class('with-pane food-page').children(
+    h.div.class('with-pane').children(
       h.div.class('food-main').children(
         // Another day with nothing noted has nothing to weigh: the sentence says it
         (isToday || view.eaten.logged) && DayHero(h, view.eaten, view.target, isToday),

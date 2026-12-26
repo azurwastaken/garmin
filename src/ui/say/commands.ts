@@ -11,7 +11,7 @@ import { shrunk } from '../assistant/photo.ts'
 import { CaffeineTag, FoodTag, JournalTag, MemoryTag, StatusTag } from '../queries/tags.ts'
 import { Api, failureOf } from '../rpc.ts'
 
-// What « Dis-le » says to itself and asks of the server: Claude's sorting, each draft kept by the
+// What « Dis-moi » says to itself and asks of the server: Claude's sorting, each draft kept by the
 // call that keeps its kind, and what was kept undone (« Annuler »).
 
 // What was kept, so that « Annuler » takes it back

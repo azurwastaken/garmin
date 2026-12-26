@@ -348,9 +348,12 @@ const HOOKS = new Set([
 // or built from a variable (`--zone-${n}`), is not matched.
 const propertiesIn = (source: string): ReadonlyArray<string> =>
   Arr.map(
-    [...Str.matchAll(source, /var\(\s*--([a-z][\w-]*)\s*\)|['"`]--([a-z][\w-]*)['"`]/gu)],
+    [...Str.matchAll(source, /var\(\s*--([a-z][\w-]*)\s*\)|['"`]--([a-z][\w-]*)['"`](?!\s*:)/gu)],
     (match) => match[1] ?? match[2] ?? ''
   )
+// Those they set on an element, for the sheets to draw with (`.style({ '--share': … })`)
+const setIn = (source: string): ReadonlyArray<string> =>
+  Arr.map([...Str.matchAll(source, /['"`]--([a-z][\w-]*)['"`]\s*:/gu)], (match) => match[1] ?? '')
 
 const TEXTS = ['ink', 'ink-2', 'muted', 'good', 'critical', 'warning-ink', 'accent']
 const ZONES = ['zone-1', 'zone-2', 'zone-3', 'zone-4', 'zone-5']
@@ -945,8 +948,12 @@ layer(Project.layer)((test) => {
 
     test.effect.each(SHEETS)('defines every custom property read, in $theme', ({ theme }) =>
       Effect.gen(function* () {
-        const { css, shared, properties } = yield* Project
-        const defined = new Set([...definedIn(css[theme]), ...definedIn(shared)])
+        const { css, shared, ui, properties } = yield* Project
+        const defined = new Set([
+          ...definedIn(css[theme]),
+          ...definedIn(shared),
+          ...Arr.flatMap(ui, (source) => setIn(source)),
+        ])
         // By the pages, by the shared rules, by the theme's own
         const read = new Set([...properties, ...readIn(shared), ...readIn(css[theme])])
         expect(read.size).toBeGreaterThan(50)

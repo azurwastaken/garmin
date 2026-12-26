@@ -21,7 +21,7 @@ import { MAX_TEXT } from '../memory/thing.ts'
 import { StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
 import { words } from '../words.ts'
 
-// « Dis-le »: one field for anything, without I/O. What the owner wrote or photographed goes to
+// « Dis-moi »: one field for anything, without I/O. What the owner wrote or photographed goes to
 // Claude with fixed instructions; its answer comes back sorted in drafts, each a thing the app
 // already keeps (a meal's foods, a coffee, a thing to remember, a note, a status period), checked
 // here by the app's own schemas. Nothing is saved: the page keeps a draft at the owner's tap. Claude

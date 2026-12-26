@@ -15,6 +15,11 @@ interface Payload {
   make(payload: unknown): unknown
 }
 
+// What the app's frame asks around every page: its say field, with nothing on unless a test says so
+const FRAME = {
+  SayBox: () => Effect.succeed({ assistant: false, features: [] }),
+}
+
 // The pages' client for a test: the calls it expects, each answered by a function of its payload;
 // any other call is a defect. Each payload is built by its call's own schema, as the real client
 // builds it: what the call refuses throws there, and no page test goes green past it
@@ -25,15 +30,20 @@ export const apiOf = (calls: {
 }) =>
   Layer.succeed(
     Api,
-    new Proxy(calls, {
-      get: (target, tag): unknown => {
-        const answer: Answer | undefined = Reflect.get(target, tag)
-        const payloadOf: Payload | undefined =
-          typeof tag === 'string' ? WebRpcs.requests.get(tag)?.payloadSchema : undefined
-        if (answer === undefined || payloadOf === undefined) {
-          return answer ?? (() => Effect.die(new Error(`The test answers no ${String(tag)} call`)))
-        }
-        return (payload: unknown) => answer(payloadOf.make(payload))
-      },
-    }) as Calls
+    new Proxy(
+      { ...FRAME, ...calls },
+      {
+        get: (target, tag): unknown => {
+          const answer: Answer | undefined = Reflect.get(target, tag)
+          const payloadOf: Payload | undefined =
+            typeof tag === 'string' ? WebRpcs.requests.get(tag)?.payloadSchema : undefined
+          if (answer === undefined || payloadOf === undefined) {
+            return (
+              answer ?? (() => Effect.die(new Error(`The test answers no ${String(tag)} call`)))
+            )
+          }
+          return (payload: unknown) => answer(payloadOf.make(payload))
+        },
+      }
+    ) as Calls
   )
