@@ -4,7 +4,7 @@ import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
-import { dayLetter, fmt, longDay, shortDate, withYear } from '../../format.ts'
+import { dayLetter, fmt, longDay, shortDate, spanWords, withYear } from '../../format.ts'
 import { shareOf, weeksOf } from '../../goals/adherence.ts'
 import type { ActionAdherence, DayState, ShownWeek, Verdict } from '../../goals/adherence.ts'
 import { meets, PlanJson } from '../../goals/goal.ts'
@@ -25,7 +25,6 @@ import {
   percentWords,
   planActionWords,
   rateWords,
-  spanWords,
   STATE_WORDS,
   triedWords,
   valueWords,
@@ -237,10 +236,13 @@ const Today = (h: H, row: ActionAdherence, today: string, pending: boolean) => {
 const Week = (h: H, row: ActionAdherence, week: ShownWeek, today: string, pending: boolean) => {
   const rate = rateWords(week.rate)
   const days = Arr.map(week.days, ({ day }) => day)
-  const name = spanWords(
-    Option.getOrElse(Arr.head(days), () => today),
-    Option.getOrElse(Arr.last(days), () => today),
-    today
+  const name = Str.capitalize(
+    spanWords(
+      shortDate,
+      Option.getOrElse(Arr.head(days), () => today),
+      Option.getOrElse(Arr.last(days), () => today),
+      today
+    )
   )
   return h.div.class('goal-days').children(
     h.p.class('goal-week-name').children(h.span(name), rate !== null && h.span(rate)),

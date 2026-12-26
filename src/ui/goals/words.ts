@@ -1,7 +1,7 @@
-import { Array as Arr, Option, String as Str } from 'effect'
+import { Array as Arr, String as Str } from 'effect'
 
 import { daysBetween } from '../../days.ts'
-import { clock, fmt, hours, shortDate, withYear } from '../../format.ts'
+import { clock, fmt, hours, shortDate, spanWords, withYear } from '../../format.ts'
 import { shareOf } from '../../goals/adherence.ts'
 import type { Rate, ShownState, Verdict } from '../../goals/adherence.ts'
 import type { ActionInput, Check, Goal, Metric } from '../../goals/goal.ts'
@@ -50,16 +50,6 @@ export const measureFieldWords = (measure: { readonly label: string; readonly un
   measure.unit === '' || Str.includes(Str.toLowerCase(measure.unit))(Str.toLowerCase(measure.label))
     ? `${measure.label} à ce jour`
     : `${measure.label} à ce jour, en ${measure.unit}`
-
-// A span of days: Du 13 au 19 décembre, Du 28 décembre au 3 janvier, the year when not today's
-export const spanWords = (from: string, to: string, today: string) => {
-  const until = withYear(shortDate, to, today)
-  const start =
-    Str.slice(from, 0, 7) === Str.slice(to, 0, 7)
-      ? Option.getOrElse(Arr.head(Str.split(shortDate(from), ' ')), () => from)
-      : withYear(shortDate, from, today)
-  return `Du ${start} au ${until}`
-}
 
 // The days kept of the days due: 5 sur 7; null when nothing was due
 export const rateWords = (rate: Rate) => (rate.due === 0 ? null : `${rate.done} sur ${rate.due}`)
@@ -132,7 +122,7 @@ export const closedWords = (
 
 // A method tried: its days and how much of it was kept
 export const triedWords = (tried: Tried, today: string) => {
-  const days = `Du ${withYear(shortDate, tried.from, today)} au ${withYear(shortDate, tried.until, today)}`
+  const days = Str.capitalize(spanWords(shortDate, tried.from, tried.until, today))
   return tried.share === null
     ? `${days}, trop peu de jours connus pour un taux.`
     : `${days}, tenue à ${fmt(Math.round(tried.share * 100))} %.`

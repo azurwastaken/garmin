@@ -3,7 +3,7 @@ import { Command, Component, UiRpc, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json, WebRpcs } from '../../api/rpcs.ts'
-import { dayWords, unbroken } from '../../format.ts'
+import { unbroken } from '../../format.ts'
 import { periodSaid, StatusDay, StatusKindSchema } from '../../morning/status.ts'
 import type { StatusPeriod } from '../../morning/status.ts'
 import { StatusTag } from '../queries/tags.ts'
@@ -121,15 +121,7 @@ const StatusLineNoDeps = Html.component({
       h.div
         .class('status-said')
         .children(
-          h.p(
-            h.strong(
-              unbroken(
-                periodSaid({ ...status, to: status.to ?? null }, today, (day) =>
-                  dayWords(day, today)
-                )
-              )
-            )
-          ),
+          h.p(h.strong(unbroken(periodSaid({ ...status, to: status.to ?? null }, today)))),
           h.p.class('status-note').children(status.note)
         ),
       status.to === today

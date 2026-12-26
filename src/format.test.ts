@@ -12,6 +12,8 @@ import {
   nearDay,
   fullDate,
   sessionName,
+  shortDate,
+  spanWords,
   sport,
   sportSaid,
   unbroken,
@@ -73,6 +75,24 @@ describe('a day written in French', () => {
       'D',
     ])
   })
+})
+
+test('says from a day to another, what both share once', () => {
+  const now = '2026-12-26'
+  expect(spanWords(shortDate, '2026-12-13', '2026-12-19', now)).toBe('du 13 au 19 décembre')
+  expect(spanWords(shortDate, '2026-12-01', '2026-12-07', now)).toBe('du 1er au 7 décembre')
+  expect(spanWords(shortDate, '2026-12-28', '2027-01-03', now)).toBe(
+    'du 28 décembre au 3 janvier 2027'
+  )
+  expect(spanWords(shortDate, '2026-12-28', '2027-01-03', '2027-01-03')).toBe(
+    'du 28 décembre 2026 au 3 janvier'
+  )
+  expect(spanWords(longDay, '2027-01-04', '2027-01-08', now)).toBe(
+    'du lundi 4 au vendredi 8 janvier 2027'
+  )
+  expect(spanWords(longDay, '2027-02-22', '2027-03-05', now)).toBe(
+    'du lundi 22 février au vendredi 5 mars 2027'
+  )
 })
 
 describe('a session’s name', () => {

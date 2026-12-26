@@ -346,7 +346,7 @@ describe('SayBox', () => {
       yield* play.click(button('Envoyer'))
       yield* play
         .expect(drafts)
-        .toHaveText(/Remplace la période du lundi 21 décembre au jeudi 31 décembre\./u)
+        .toHaveText(/Remplace la période du lundi 21 au jeudi 31 décembre\./u)
       yield* play.click(button('Garder'))
       expect(server.calls.at(-1)).toStrictEqual([
         'SetStatus',
@@ -596,9 +596,7 @@ describe('SayBox', () => {
       yield* play.press('/')
       yield* play.type(field, 'en vacances du 28 au 31')
       yield* play.click(button('Envoyer'))
-      yield* play
-        .expect(drafts)
-        .toHaveText(/En vacances à partir du lundi 28 décembre, jusqu’au jeudi 31 décembre/u)
+      yield* play.expect(drafts).toHaveText(/En vacances du lundi 28 au jeudi 31 décembre/u)
     }).pipe(over(server.layer))
   })
 

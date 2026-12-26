@@ -10,7 +10,7 @@ import type { DrinkKind } from '../../caffeine/intake.ts'
 import { isDay, parisWall } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import { eaten } from '../../food/food.ts'
-import { dayWords, fmt, longDay, unbroken, withYear } from '../../format.ts'
+import { dayWords, fmt, longDay, spanWords, unbroken, withYear } from '../../format.ts'
 import { PAIN_KIND_LABEL, PAIN_KINDS } from '../../journal/body-terms.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import { dueIn } from '../../memory/due.ts'
@@ -159,12 +159,10 @@ const rowsIn = (state: State): ReadonlyArray<Row> => (state._tag === 'Sorted' ? 
 const today = (at: number) => parisWall(at).day
 
 // A period on file in words, as « Remplace la période du … » ends: its days, never « aujourd’hui »
-const spanWords = (period: StatusPeriod, at: number) => {
-  const words = (day: string) => withYear(longDay, day, today(at))
-  return period.to === undefined
-    ? `du ${words(period.from)}, sans fin`
-    : `du ${words(period.from)} au ${words(period.to)}`
-}
+const periodDays = ({ from, to }: StatusPeriod, day: string) =>
+  to === undefined
+    ? `du ${withYear(longDay, from, day)}, sans fin`
+    : spanWords(longDay, from, to, day)
 
 // The foods of a meal, each with its grams and its calories; those guessed said once
 const FoodMain = (h: Html.H<SayMessage>, draft: Extract<Draft, { kind: 'food' }>) => [
@@ -221,13 +219,13 @@ const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
       const { replaces } = draft
       return [
         h.p(
-          `${periodSaid({ kind: draft.status, from: draft.from, to: draft.to }, today(at), (day) => dayWords(day, today(at)))}${draft.to === null ? ', jusqu’à nouvel ordre' : ''}`
+          `${periodSaid({ kind: draft.status, from: draft.from, to: draft.to }, today(at))}${draft.to === null ? ', jusqu’à nouvel ordre' : ''}`
         ),
         h.small(draft.note),
         replaces !== null &&
           replaces.from === draft.from &&
           replaces.kind === draft.status &&
-          h.small(`Remplace la période ${spanWords(replaces, at)}.`),
+          h.small(`Remplace la période ${periodDays(replaces, today(at))}.`),
       ]
     }
   }

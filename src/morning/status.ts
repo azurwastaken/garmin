@@ -1,6 +1,7 @@
 import { Array as Arr, Option, Order, Schema, String as Str, pipe } from 'effect'
 
 import { isDay, mondayOf } from '../days.ts'
+import { dayWords, longDay, ofWords, spanWords } from '../format.ts'
 
 // The athlete's status periods, without I/O: ill, injured, travelling or on holiday from one day
 // to another (or until further notice). One file each in data/status/ (the source of truth, as
@@ -31,25 +32,31 @@ export const STATUS_WORDS: Record<StatusKind, string> = {
   holiday: 'en vacances',
 }
 
-// « Malade depuis lundi 21 décembre », « En voyage depuis hier, jusqu’à demain », « En vacances à
-// partir du lundi 28 décembre »: a day as `words` writes it, of one word (« demain ») or named
+// « Malade depuis lundi 21 décembre », « Blessé depuis hier, jusqu’à demain », « En vacances du lundi
+// 28 au jeudi 31 décembre », « En voyage de demain au dimanche 3 janvier 2027 »
 export const periodSaid = (
   period: { readonly kind: StatusKind; readonly from: string; readonly to: string | null },
-  today: string,
-  words: (day: string) => string
+  today: string
 ) => {
-  const from = words(period.from)
   const kind = Str.capitalize(STATUS_WORDS[period.kind])
+  // A day of one word (« demain ») or named (« lundi 28 décembre »)
   const named = Str.includes(' ')
+  const from = dayWords(period.from, today)
   if (period.to === period.from) {
     return `${kind} ${named(from) ? 'le ' : ''}${from}`
   }
-  const start = period.from > today ? `à partir ${named(from) ? 'du' : 'de'}` : 'depuis'
+  const start = named(from) ? `du ${from}` : ofWords(from)
   if (period.to === null) {
-    return `${kind} ${start} ${from}`
+    return `${kind} ${period.from > today ? `à partir ${start}` : `depuis ${from}`}`
   }
-  const to = words(period.to)
-  return `${kind} ${start} ${from}, ${named(to) ? 'jusqu’au' : 'jusqu’à'} ${to}`
+  const to = dayWords(period.to, today)
+  if (named(from) && named(to)) {
+    return `${kind} ${spanWords(longDay, period.from, period.to, today)}`
+  }
+  const end = named(to) ? `au ${to}` : `à ${to}`
+  return period.from <= today && today <= period.to
+    ? `${kind} depuis ${from}, jusqu’${end}`
+    : `${kind} ${start} ${end}`
 }
 
 export const StatusJson = Schema.Struct({
