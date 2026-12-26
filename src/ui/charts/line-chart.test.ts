@@ -9,6 +9,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 
 import {
+  axisOf,
   bandAreas,
   LineChart,
   LineChartEvents,
@@ -96,6 +97,19 @@ describe('bandAreas', () => {
   )
 })
 
+describe('axisOf', () => {
+  test.effect(
+    'keeps a range as wide as the least span, widens a narrower one around its middle',
+    () =>
+      Effect.sync(() => {
+        assert.deepStrictEqual(axisOf(310, 360, 40), { lo: 310, hi: 360 })
+        assert.deepStrictEqual(axisOf(325, 335, 40), { lo: 310, hi: 350 })
+        assert.deepStrictEqual(axisOf(330, 330, 40), { lo: 310, hi: 350 })
+        assert.deepStrictEqual(axisOf(52, 61, 0), { lo: 52, hi: 61 })
+      })
+  )
+})
+
 describe('pointAt', () => {
   const plot = { width: 320, left: 6, plotW: 270 }
 
@@ -138,6 +152,14 @@ describe('LineChart', () => {
       yield* play.expect(Locator.className('legend')).toBeAbsent()
       yield* play.expect(Locator.tag('thead')).toBeAbsent()
       yield* play.expect(tooltip).toBeAbsent()
+    }).pipe(over(TestHost.layer()))
+  )
+
+  test.effect('names the ends of its least span when the values move less', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(LineChart, { ...props, minSpan: 40 })
+      // 52 to 61, widened to 40 around 56.5: 36.5 and 76.5, written whole
+      yield* play.expect(hrv).toHaveText(/^7737/u)
     }).pipe(over(TestHost.layer()))
   )
 
