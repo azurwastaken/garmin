@@ -142,7 +142,7 @@ const RaceRow = <M>(h: Html.H<M>, race: Listed, today: string) =>
             h.strong.class('as-is').children(race.name),
             h.small(
               h.span.class('sr-only').children(`${dateSaid(race.date, today)}, `),
-              `${fmt(race.km, 1)} km, ${fmt(race.d_plus)} m de montée`
+              unbroken(`${fmt(race.km, 1)} km, ${fmt(race.d_plus)} m de montée`)
             )
           ),
         h.span

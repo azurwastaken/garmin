@@ -68,14 +68,18 @@ const TooFar = (h: H, race: TargetRace | null) =>
   h.p
     .class('note muted')
     .children(
-      `${race.name} est à plus de ${MAX_AHEAD_WEEKS} semaines, trop loin pour y prolonger ${FIT_WEEKS} semaines.`
+      unbroken(
+        `${race.name} est à plus de ${MAX_AHEAD_WEEKS} semaines, trop loin pour y prolonger ${FIT_WEEKS} semaines.`
+      )
     )
 
 const TooFew = (h: H, weeks: number, what: string) =>
   h.p
     .class('note muted')
     .children(
-      `Pas encore assez de recul. ${weeks} semaine${weeks > 1 ? 's' : ''} sur les ${MIN_WEEKS} qu’il faut, avec ${what}.`
+      unbroken(
+        `Pas encore assez de recul. ${weeks} semaine${weeks > 1 ? 's' : ''} sur les ${MIN_WEEKS} qu’il faut, avec ${what}.`
+      )
     )
 
 const raceLink = (h: H, race: TargetRace, words: string) =>
@@ -84,7 +88,10 @@ const raceLink = (h: H, race: TargetRace, words: string) =>
 // The course's own prediction is the page's sentence: the card leads to its race
 const Course = (h: H, race: TargetRace | null) =>
   race !== null &&
-  h.p.class('note proj-course').children(raceLink(h, race, 'Voir le parcours de ta course'))
+  h.a
+    .class('cta', 'quiet', 'proj-course')
+    .attr('href', AppRoute.Race.href({ params: { slug: race.slug } }))
+    .children('Voir le parcours de ta course', Icon(h, 'arrow-right', 18))
 
 // The time that matters, on a flat road, how it moved, its band on race day, then its drawing, in
 // the order of the page's sentence
@@ -198,7 +205,7 @@ const Others = (h: H, predictions: Predictions | null, shown: string | null) => 
                 )
             )
           ),
-        h.p.class('note muted').children(`Selon Garmin, le ${longDay(predictions.day)}.`)
+        h.p.class('note muted').children(unbroken(`Selon Garmin, le ${longDay(predictions.day)}.`))
       )
   )
 }
@@ -362,9 +369,11 @@ const Method = (h: H, view: ProjectionsView, nutrition: boolean) => {
   return h.details.children(
     h.summary('Comment c’est calculé'),
     h.p(
-      `Où mènent les ${FIT_WEEKS} dernières semaines si rien ne change. Une tendance, pas une promesse.`
+      unbroken(
+        `Où mènent les ${FIT_WEEKS} dernières semaines si rien ne change. Une tendance, pas une promesse.`
+      )
     ),
-    said.length > 0 && h.p(`Sur ${FIT_WEEKS} semaines, ${Arr.join(said, ', ')}.`),
+    said.length > 0 && h.p(unbroken(`Sur ${FIT_WEEKS} semaines, ${Arr.join(said, ', ')}.`)),
     h.p(
       'La médiane de chaque semaine, puis la pente de Theil–Sen, la médiane des pentes entre toutes les paires de semaines, qu’une semaine à part ne fait pas pencher. La fourchette vient de l’intervalle à 80 % de cette pente. Le bruit d’une semaine à l’autre s’y ajoute.'
     ),

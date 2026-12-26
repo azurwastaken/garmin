@@ -209,7 +209,7 @@ describe('ProjectionsPage', () => {
           'Semi',
           '1 h 31',
         ])
-        yield* play.expect(text('Selon Garmin, le samedi 5 décembre.')).toExist()
+        yield* play.expect(text(unbroken('Selon Garmin, le samedi 5 décembre.'))).toExist()
 
         // What would move it: today's load in its zone, the plan taking it into a spike
         assert.deepStrictEqual(
@@ -270,7 +270,7 @@ describe('ProjectionsPage', () => {
           )
         // The slopes, with the method, folded
         yield* play
-          .expect(text('Sur 12 semaines, ta prédiction'))
+          .expect(text(unbroken('Sur 12 semaines, ta prédiction')))
           .toHaveText(
             'Sur 12 semaines, ta prédiction −45 s par semaine, ton poids −0,2 kg par semaine.'
           )
@@ -384,7 +384,9 @@ describe('ProjectionsPage', () => {
       yield* play
         .expect(
           Locator.text(
-            'Marathon de Paris est à plus de 24 semaines, trop loin pour y prolonger 12 semaines.'
+            unbroken(
+              'Marathon de Paris est à plus de 24 semaines, trop loin pour y prolonger 12 semaines.'
+            )
           )
         )
         .toHaveCount(2)
