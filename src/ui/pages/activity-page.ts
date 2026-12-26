@@ -89,6 +89,9 @@ const partOf = (part: number, whole: number | null) => {
   if (whole === null) {
     return timeSaid(part)
   }
+  if (Math.round(part / 60) === Math.round(whole / 60)) {
+    return 'entièrement'
+  }
   return whole < 3600
     ? `${fmt(Math.round(part / 60))} des ${fmt(Math.round(whole / 60))} minutes`
     : `${timeSaid(part)} sur ${timeSaid(whole)}`
@@ -120,11 +123,13 @@ export const strengthLead = (
 const character = (a: Activity) => {
   const noun = hasDistance(a) ? 'Une sortie' : 'Une séance'
   const thirds = a.zones === null ? null : zoneThirds(a.zones)
-  // The zones say which kind; the whole is the session's own time, the zones may cover less
+  // The zones say which kind; the whole is the session's own time, the zones may cover less of it,
+  // or more: Garmin counts them over the pauses too
   const total = thirds === null ? 0 : thirds.easy + thirds.tempo + thirds.hard
   if (thirds !== null && total > 0) {
     if (thirds.easy / total >= EASY_SHARE) {
-      return `${noun} facile, ${partOf(thirds.easy, a.moving_s)} en endurance.`
+      const whole = a.moving_s === null ? null : Math.max(a.moving_s, total)
+      return `${noun} facile, ${partOf(thirds.easy, whole)} en endurance.`
     }
     if (thirds.hard / total >= HARD_SHARE) {
       return `${noun} dure, ${timeSaid(thirds.hard)} au seuil ou au-delà.`

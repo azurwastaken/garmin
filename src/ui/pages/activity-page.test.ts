@@ -656,6 +656,15 @@ describe('the sentences of a session', () => {
         sessionLead({ ...under, moving_s: null }),
         'Une sortie facile, 45 min en endurance.'
       )
+      // Garmin counts the zones over the pauses too: never more minutes in endurance than in all
+      assert.strictEqual(
+        sessionLead({
+          ...under,
+          moving_s: 3310,
+          zones: { z1_s: 900, z2_s: 2550, z3_s: 0, z4_s: 0, z5_s: 0 },
+        }),
+        'Une sortie facile, entièrement en endurance.'
+      )
       assert.strictEqual(
         sessionLead({
           ...run,
