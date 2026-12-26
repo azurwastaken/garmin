@@ -394,6 +394,15 @@ describe('ActivitiesPage', () => {
     }).pipe(over(serverOf(Arr.drop(all, 4))))
   )
 
+  test.effect('keeps the sports when the address names one without a session', () =>
+    Effect.gen(function* () {
+      const play = yield* pageAt('swimming')
+      yield* play.expect(lead).toHaveText('Aucune séance de ce sport.')
+      yield* play.expect(sportLink('Tout (5)')).toHaveAttribute('href', '/activities')
+      yield* play.expect(rows).toHaveCount(0)
+    }).pipe(over(serverOf(all)))
+  )
+
   test.effect('points to the Garmin connection when there is no activity', () =>
     Effect.gen(function* () {
       const play = yield* pageAt()
