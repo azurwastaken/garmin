@@ -210,7 +210,7 @@ const PREVIEW: Record<
 const ThemeArt = <M>(h: Html.H<M>, theme: Theme) => {
   const look = PREVIEW[theme]
   return h.svg
-    .class('pick-art', 'theme-art')
+    .class('pick-art')
     .attrs({ viewBox: '0 0 120 76', 'aria-hidden': 'true' })
     .children(
       h.rect.attrs({ width: '120', height: '76', fill: look.page }),

@@ -232,7 +232,7 @@ const YazioCardNoDeps = Html.component({
           ),
       (!yazio.logged_in || yazio.refused || model.relogin) &&
         h.form
-          .class('stack', 'account-form')
+          .class('stack')
           .on('submit', ({ fields }) =>
             YazioCardMessage.SubmittedLogin({
               email: fields['email'] ?? '',

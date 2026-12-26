@@ -155,12 +155,12 @@ const AccessPageNoDeps = Html.component({
           Arr.isReadonlyArrayEmpty(grants)
             ? [
                 head(leadOf(grants)),
-                h.section.class('card', 'connect').children(h.h2('Connecter Claude'), flow(mcp)),
+                h.section.class('card').children(h.h2('Connecter Claude'), flow(mcp)),
                 can,
               ]
             : [
                 head(leadOf(grants)),
-                h.ul.class('card', 'accounts', 'grants').children(
+                h.ul.class('card', 'accounts').children(
                   Arr.map(Arr.sort(grants, byUse), (grant) =>
                     h.li
                       .key(grant.id)
