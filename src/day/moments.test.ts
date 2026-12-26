@@ -296,6 +296,25 @@ describe('the moments', () => {
     ).toBe('ahead')
   })
 
+  test('with two sessions left, the second waits for the first, then both are not done', () => {
+    const one = {
+      id: '1',
+      name: 'Footing 45’',
+      sport: 'running',
+      minutes: 45,
+      decided: null,
+      href: null,
+      rest: false,
+    }
+    const states = (clock: string) =>
+      Arr.map(
+        momentsOf(input(clock, { sessions: [one, { ...one, id: '2', name: 'Renfo A' }] })).anytime,
+        (moment) => moment.state
+      )
+    expect(states('18:30')).toStrictEqual(['now', 'ahead'])
+    expect(states('20:30')).toStrictEqual(['missed', 'missed'])
+  })
+
   test('puts the dinner still to note at the sleep plan’s hour when it is before the usual one', () => {
     const dinner = (dinner_by: string | null) =>
       Arr.findFirst(

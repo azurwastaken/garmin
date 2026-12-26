@@ -6,9 +6,9 @@ import { dayWords } from '../../format.ts'
 
 import {
   bodyLead,
-  freshFirst,
   levelWord,
   noteAge,
+  openFirst,
   physioSays,
   physioShort,
   trendWords,
@@ -111,18 +111,36 @@ describe('the page’s sentence', () => {
     )
   })
 
-  test('tells an old note by its age, and puts the fresh areas first', () => {
-    expect(noteAge({ last_day: '2026-12-20' }, TODAY)).toBeNull()
-    expect(noteAge({ last_day: '2026-12-15' }, TODAY)).toBe(11)
+  test('tells an old note by its age, and asks nothing more of a pain closed at 0', () => {
+    expect(noteAge({ last_day: '2026-12-20', latest_pain: 3 }, TODAY)).toBeNull()
+    expect(noteAge({ last_day: '2026-12-15', latest_pain: 3 }, TODAY)).toBe(11)
+    expect(noteAge({ last_day: '2026-12-15', latest_pain: 0 }, TODAY)).toBeNull()
+  })
+
+  test('puts what hurts first, then what waits for a fresh note, then what is over', () => {
     expect(
       Arr.map(
-        freshFirst(
-          [{ last_day: '2026-12-15' }, { last_day: '2026-12-25' }, { last_day: '2026-12-01' }],
+        openFirst(
+          [
+            { last_day: '2026-12-15', latest_pain: 5 },
+            { last_day: '2026-12-25', latest_pain: 2 },
+            { last_day: '2026-12-25', latest_pain: 0 },
+            { last_day: '2026-12-01', latest_pain: 1 },
+          ],
           TODAY
         ),
-        (trend) => trend.last_day
+        (one) => `${one.last_day} ${one.latest_pain}`
       )
-    ).toStrictEqual(['2026-12-25', '2026-12-15', '2026-12-01'])
+    ).toStrictEqual(['2026-12-25 2', '2026-12-15 5', '2026-12-01 1', '2026-12-25 0'])
+  })
+
+  test('says « plus rien » only once no area hurts any more', () => {
+    const achilles = trend('tendon d’Achille', 'left', ['2026-12-18', 3])
+    const closed = trend('quadriceps', 'right', ['2026-12-20', 6], ['2026-12-25', 0])
+    expect(bodyLead([achilles, closed], 30, TODAY)).toMatch(
+      /^Ton tendon d’Achille gauche était à 3 sur 10 /u
+    )
+    expect(bodyLead([closed], 30, TODAY)).toBe('Plus rien ne te fait mal à ta dernière note.')
   })
 
   test('counts the other areas, lighter or not', () => {
@@ -154,45 +172,54 @@ describe('what a physio’s rule of thumb says', () => {
   const at = (...pains: ReadonlyArray<readonly [string, number]>) => trend('x', 'right', ...pains)
 
   test('stops running on a leg at 5 and more, caps it at easy from 3', () => {
-    expect(physioSays(at([TODAY, 6]), 'knee')).toBe(
+    expect(physioSays(at([TODAY, 6]), 'knee', TODAY)).toBe(
       'Pas de course tant qu’elle est à 5 ou plus. Si elle ne baisse pas en une semaine, montre-la à un kiné.'
     )
-    expect(physioSays(at([TODAY, 3]), 'leg')).toBe(
+    expect(physioSays(at([TODAY, 3]), 'leg', TODAY)).toBe(
       'Course en facile seulement, arrête si elle dépasse 3. Elle doit être retombée le lendemain matin.'
     )
-    expect(physioSays(at([TODAY, 2]), 'foot')).toBe(
+    expect(physioSays(at([TODAY, 2]), 'foot', TODAY)).toBe(
       'Tu peux courir. Arrête si elle dépasse 3 pendant l’effort.'
     )
   })
 
   test('says when a pain rises by two or more', () => {
-    expect(physioSays(at(['2026-12-20', 2], [TODAY, 4]), 'thigh')).toMatch(
+    expect(physioSays(at(['2026-12-20', 2], [TODAY, 4]), 'thigh', TODAY)).toMatch(
       / Elle monte, montre-la à un kiné si ça continue\.$/u
     )
   })
 
   test('caps a back’s running at easy from 5, leaves an arm’s alone', () => {
-    expect(physioSays(at([TODAY, 5]), 'back')).toMatch(/^Course en facile seulement\./u)
-    expect(physioSays(at([TODAY, 4]), 'back')).toMatch(/^Tu peux courir\./u)
-    expect(physioSays(at([TODAY, 7]), 'shoulder')).toBe(
+    expect(physioSays(at([TODAY, 5]), 'back', TODAY)).toMatch(/^Course en facile seulement\./u)
+    expect(physioSays(at([TODAY, 4]), 'back', TODAY)).toMatch(/^Tu peux courir\./u)
+    expect(physioSays(at([TODAY, 7]), 'shoulder', TODAY)).toBe(
       'Sans effet sur la course. En renfo, évite ce qui la réveille.'
     )
   })
 
   test('says the same in a word or two for a row', () => {
-    expect(physioShort({ latest_pain: 5 }, 'knee')).toBe('Pas de course')
-    expect(physioShort({ latest_pain: 3 }, 'knee')).toBe('Course en facile')
-    expect(physioShort({ latest_pain: 2 }, 'knee')).toBe('Tu peux courir')
-    expect(physioShort({ latest_pain: 5 }, 'back')).toBe('Course en facile')
-    expect(physioShort({ latest_pain: 4 }, 'back')).toBe('Tu peux courir')
-    expect(physioShort({ latest_pain: 8 }, 'hand')).toBe('Sans effet sur la course')
-    expect(physioShort({ latest_pain: 0 }, 'knee')).toBe('Reprends en douceur')
+    const short = (pain: number, region: string) => physioShort(at([TODAY, pain]), region, TODAY)
+    expect(short(5, 'knee')).toBe('Pas de course')
+    expect(short(3, 'knee')).toBe('Course en facile')
+    expect(short(2, 'knee')).toBe('Tu peux courir')
+    expect(short(5, 'back')).toBe('Course en facile')
+    expect(short(4, 'back')).toBe('Tu peux courir')
+    expect(short(8, 'hand')).toBe('Sans effet sur la course')
+    expect(short(0, 'knee')).toBe('Reprends en douceur')
+  })
+
+  // The home's own decision reads the worst of the seven days: the page never allows more
+  test('keeps a run easy while a pain coming down was at 3 within the week', () => {
+    const down = at(['2026-12-24', 4], [TODAY, 2])
+    expect(physioShort(down, 'knee', TODAY)).toBe('Course en facile')
+    expect(physioSays(down, 'knee', TODAY)).toMatch(/^Course en facile seulement, /u)
+    expect(physioShort(at(['2026-12-19', 4], [TODAY, 2]), 'knee', TODAY)).toBe('Tu peux courir')
   })
 
   test('says a pain gone is gone, and takes an unknown region for a leg', () => {
-    expect(physioSays(at([TODAY, 0]), 'knee')).toBe(
+    expect(physioSays(at([TODAY, 0]), 'knee', TODAY)).toBe(
       'Plus de douleur à ta dernière note. Reprends en douceur.'
     )
-    expect(physioSays(at([TODAY, 5]), null)).toMatch(/^Pas de course/u)
+    expect(physioSays(at([TODAY, 5]), null, TODAY)).toMatch(/^Pas de course/u)
   })
 })

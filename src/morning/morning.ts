@@ -98,7 +98,10 @@ export interface Morning {
   // The status period active that day, the heaviest one (an illness over a trip)
   readonly status: StatusPeriod | null
   readonly today: MorningDay
-  readonly tomorrow: MorningDay
+  readonly tomorrow: MorningDay & {
+    // An illness or an injury covers it: no session goes there
+    readonly blocked: boolean
+  }
   // Today's strength session as the Renfo page has it, for its player
   readonly strength: StrengthToday | null
   readonly decision: Decision
@@ -295,7 +298,7 @@ export const morningOf = (inputs: MorningInputs): Morning => {
     pains,
     status,
     today,
-    tomorrow,
+    tomorrow: { ...tomorrow, blocked: restingOn(inputs.statuses, tomorrowDay) !== null },
     strength: inputs.strength,
     decision: decide({
       day,

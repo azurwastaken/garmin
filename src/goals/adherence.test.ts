@@ -2,6 +2,7 @@ import { Array as Arr, Record as Rec, String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
+import { addDays } from '../days.ts'
 
 import {
   adherenceOf,
@@ -9,11 +10,12 @@ import {
   ratesOf,
   shareOf,
   statesOf,
+  streakOf,
   sumOf,
   verdictOf,
   weeksOf,
 } from './adherence.ts'
-import type { ActionAdherence, Adherence, Known, Verdict } from './adherence.ts'
+import type { ActionAdherence, Adherence, DayState, Known, Verdict } from './adherence.ts'
 import type { Action, Check, Measure } from './goal.ts'
 
 // The adherence worked out by hand: a day's state at its edges, the rates by blocks of seven
@@ -239,6 +241,37 @@ describe('the rates', () => {
   })
 })
 
+describe('a streak', () => {
+  const CASES: ReadonlyArray<readonly [string, ReadonlyArray<DayState>, number]> = [
+    ['kept up to today', ['missed', 'kept', 'kept', 'kept'], 3],
+    ['today not kept yet', ['kept', 'kept', 'open'], 2],
+    ['a day it does not ask for is skipped', ['kept', 'unknown', 'kept', 'open'], 2],
+    ['a day missed ends it', ['kept', 'missed', 'open'], 0],
+    ['before the action', ['before', 'kept', 'kept'], 2],
+    ['nothing', [], 0],
+  ]
+  test.for(CASES)('%s', ([, states, expected]) => {
+    expect(streakOf(states)).toBe(expected)
+  })
+
+  test('counts every day since the action began, past the two weeks shown', () => {
+    const from = addDays(TODAY, -53)
+    const { actions } = adherenceOf(
+      {
+        name: 'Lire',
+        why: null,
+        from,
+        actions: [actionOf(null, { from, per_week: 7 })],
+        former: [],
+      },
+      ticked(...Arr.makeBy(53, (index) => addDays(from, index))),
+      knownOf()
+    )
+    expect(actions[0]).toMatchObject({ streak: 53 })
+    expect(actions[0]?.days).toHaveLength(14)
+  })
+})
+
 describe('the measure’s progress', () => {
   // From 65 kg down to 58
   const measure = (values: Measure['values']): Measure => ({
@@ -329,6 +362,7 @@ describe('the verdict', () => {
     action: actionOf(null, { text: name }),
     week: { done, due },
     month: { done, due },
+    streak: 0,
     days: [],
     now: null,
   })

@@ -10,7 +10,7 @@ import type { BodyPin, StructureTrend } from '../../journal/history.ts'
 import { Icon } from '../kit/icons.ts'
 
 import { RevealStage } from './reveal-panel.ts'
-import { freshFirst, levelWord, noteAge, physioSays, physioShort, trendWords } from './words.ts'
+import { levelWord, noteAge, openFirst, physioSays, physioShort, trendWords } from './words.ts'
 
 // The body map's pane: the period's pains by area, the worst now first, each with its level, its
 // trend as a line and what a physio's rule of thumb makes of it; an area opened, its notes. View
@@ -153,7 +153,7 @@ export const PainRows = <M>(
     .class('body-rows')
     .attr('aria-label', 'Tes douleurs')
     .children(
-      Arr.map(freshFirst(history.structures, history.to), (trend) => {
+      Arr.map(openFirst(history.structures, history.to), (trend) => {
         const key = `${trend.structure}/${trend.side}`
         const on =
           opened !== null && opened.structure === trend.structure && opened.side === trend.side
@@ -179,7 +179,10 @@ export const PainRows = <M>(
                 age === null &&
                   h.span
                     .class('tag body-row-physio')
-                    .children(Icon(h, 'bandage', 16), physioShort(trend, regionOf(trend)))
+                    .children(
+                      Icon(h, 'bandage', 16),
+                      physioShort(trend, regionOf(trend), history.to)
+                    )
               ),
             // An old note's advice waits for a fresh one: its age, and the way to tell it again
             age !== null &&
@@ -275,13 +278,11 @@ export const AreaView = <M>(
           Icon(h, 'bandage', 18),
           age === null
             ? h.span(
-                physioSays(trend, region),
+                physioSays(trend, region, period.to),
                 ' ',
                 h.span.class('muted').children('Une règle de prudence, pas un diagnostic.')
               )
-            : h.span(
-                `${ageWords(age)}. Redis-moi où ${trend.latest_pain === 0 ? 'tu en es' : 'elle en est'} pour un conseil à jour.`
-              )
+            : h.span(`${ageWords(age)}. Redis-moi où elle en est pour un conseil à jour.`)
         ),
       HistoryLine(h, trend, period),
       h.ul

@@ -65,23 +65,25 @@ const epochOf = (time: string) =>
   Option.map(DateTime.make(time), (instant) => DateTime.toEpochMillis(instant))
 
 const latestFirst = Order.flip(Order.mapInput(Order.String, (note: { time: string }) => note.time))
+const byStart = Order.mapInput(
+  Order.String,
+  (session: { readonly activity: WeekActivity }) => session.activity.clock
+)
 
 export const painAskOf = (input: PainAskInput): PainAsk | null => {
   if (!input.body) {
     return null
   }
+  const sessions = Arr.flatMap(input.activities, (activity) => {
+    const load = loadOf(activity.sport)
+    return load === null ? [] : [{ activity, load }]
+  })
   // The latest session on foot or in strength
-  const session = Arr.last(
-    Arr.sort(
-      Arr.filter(input.activities, (activity) => loadOf(activity.sport) !== null),
-      Order.mapInput(Order.String, (activity: WeekActivity) => activity.clock)
-    )
-  )
+  const session = Arr.last(Arr.sort(sessions, byStart))
   if (Option.isNone(session)) {
     return null
   }
-  const activity = session.value
-  const load = loadOf(activity.sport) ?? 'foot'
+  const { activity, load } = session.value
   const ended = Option.getOrElse(endOf(activity), () => Infinity)
   const notes = Arr.sort(input.notes, latestFirst)
   return pipe(

@@ -211,7 +211,7 @@ const morningCheck = tool(
   {
     name: 'morning_check',
     title: 'Morning check',
-    description: `Today's go/no-go, the home page's own answer: start every morning here. Returns day, verdict (light green/orange/red, reasons, HRV and resting HR against their normal and limit, Garmin's recovery hours), sleep (last night, 7-night debt, tonight's bedtime), pains of ${PAIN_CAP}/10 or more over ${PAIN_DAYS} days with their trend, the active status period, today and tomorrow (each session's kind: easy, quality, long, strength), today's strength session, and decision {action: do|lighten|swap_easy|rest, text, why, sessions}. The rules: guide morning.`,
+    description: `Today's go/no-go, the home page's own answer: start every morning here. Returns day, verdict (light green/orange/red, reasons, HRV and resting HR against their normal and limit, Garmin's recovery hours), sleep (last night, 7-night debt, tonight's bedtime), pains of ${PAIN_CAP}/10 or more over ${PAIN_DAYS} days with their trend, the active status period, today and tomorrow (each session's kind: easy, quality, long, strength; tomorrow.blocked: an illness or an injury covers it), today's strength session, and decision {action: do|lighten|swap_easy|rest, text, why, sessions}. The rules: guide morning.`,
     method: 'GET',
     path: '/morning',
     tags: ['wellness'],
@@ -1181,7 +1181,7 @@ const goalsTool = tool(
     name: 'goals',
     title: 'Read the goals',
     description:
-      "The user's goals (data/goals.json), each as of today: title, why, by, state (open, or reached/dropped and its day), the measure (start, target, its values, progress), the method followed (its actions: text, cue, times a week, a check read from the app's data or null for a tick by hand; each action's last 7 days, its 7- and 28-day rates; the verdict: early, unknown, keep, adapt and its weak action, change) and the methods tried with their rate. metrics: the checks a method may use. How it is worked out: guide goals.",
+      "The user's goals (data/goals.json), each as of today: title, why, by, state (open, or reached/dropped and its day), the measure (start, target, its values, progress), the method followed (its actions: text, cue, times a week, a check read from the app's data or null for a tick by hand; each action's last 14 days, its 7- and 28-day rates, its streak of days kept; the verdict: early, unknown, keep, adapt and its weak action, change) and the methods tried with their rate. metrics: the checks a method may use. How it is worked out: guide goals.",
     method: 'GET',
     path: '/goals',
     tags: ['goals'],

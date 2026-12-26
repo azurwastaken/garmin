@@ -113,8 +113,8 @@ export const painZone = (region: string | null): PainZone => {
   return UNLOADED_REGIONS.has(region) ? 'unloaded' : 'trunk'
 }
 
-// What the pains allow a run: as planned with the stop cue, easy at most, none
-type PainLevel = 'none' | 'watch' | 'cap' | 'stop'
+// What a pain does to a run: nothing, the stop cue, easy at most, no run
+export type PainLevel = 'none' | 'watch' | 'cap' | 'stop'
 const LEVEL_RANK: Record<PainLevel, number> = { none: 0, watch: 1, cap: 2, stop: 3 }
 
 // One session in its morning
@@ -211,7 +211,7 @@ export interface Decision {
   readonly sessions: ReadonlyArray<SessionDecision>
 }
 
-const KIND_LABEL: Record<SessionKind, string> = {
+export const KIND_LABEL: Record<SessionKind, string> = {
   easy: 'séance facile',
   quality: 'séance de qualité',
   long: 'sortie longue',
@@ -235,10 +235,13 @@ const listFr = (items: ReadonlyArray<string>, last: string) => {
 // A run's stop cue, whenever a pain runs with it
 const STOP_CUE = `arrête si la douleur dépasse ${PAIN_CAP} sur 10`
 
-// What a pain does to a run: a lower limb's stops it past PAIN_STOP on its latest report and caps it
-// from PAIN_CAP; a back or trunk pain caps it from PAIN_STOP and is watched under; a head or arm
-// pain changes none
-const painLevel = (pain: PainInput): PainLevel => {
+// It counts from PAIN_CAP, the worst of the days. A lower limb's then stops a run from PAIN_STOP on
+// its latest report and caps it under; a back or trunk pain caps it from PAIN_STOP and is watched
+// under; a head or arm pain changes none. The body page's advice is this one too.
+export const painLevel = (pain: Pick<PainInput, 'zone' | 'latest' | 'worst'>): PainLevel => {
+  if (pain.worst < PAIN_CAP) {
+    return 'none'
+  }
   switch (pain.zone) {
     case 'lower_limb': {
       return pain.latest >= PAIN_STOP ? 'stop' : 'cap'

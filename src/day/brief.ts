@@ -6,14 +6,24 @@ import { fmt, hours, numberWord } from '../format.ts'
 import type { PainTrend } from '../journal/history.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
-import { PAIN_STOP } from '../morning/decision.ts'
+import { KIND_LABEL, PAIN_STOP } from '../morning/decision.ts'
 import type { SessionKind } from '../morning/decision.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import { proteinLags } from '../nutrition/plan.ts'
 import type { Light, Verdict } from '../today.ts'
 import { AppRoute } from '../ui/routes.ts'
 
-import type { Brief, DayGarmin, DayRace, Energy, FigureKey, Moment, Part, Span } from './day.ts'
+import type {
+  Brief,
+  DayGarmin,
+  DayRace,
+  Energy,
+  FigureKey,
+  Moment,
+  MomentKind,
+  Part,
+  Span,
+} from './day.ts'
 import type { WeekActivity } from './week.ts'
 import { minutesSaid } from './words.ts'
 
@@ -239,6 +249,13 @@ const painLine = (input: BriefInput): Line | null =>
 
 // --- The day
 
+// The moment that is now, as the dial shows it
+const nowOf = (moments: ReadonlyArray<Moment>) =>
+  Arr.findFirst(moments, (moment) => moment.state === 'now')
+
+const isNow = (moments: ReadonlyArray<Moment>, kind: MomentKind) =>
+  Option.exists(nowOf(moments), (moment) => moment.kind === kind)
+
 // What a sport makes of a duration: « 2 h 04 de vélo »
 const sportWords = (sport: string) => {
   if (Str.includes('running')(sport)) {
@@ -280,32 +297,48 @@ const doneLine = (activities: ReadonlyArray<WeekActivity>): Line | null => {
   ]
 }
 
-const pendingSession = (moments: ReadonlyArray<Moment>) =>
-  Arr.findFirst(moments, (moment) => moment.kind === 'session' && moment.state === 'now')
-
-// The session still to do, its length and its sport
-const leftLine = (moments: ReadonlyArray<Moment>): Line =>
-  Option.match(pendingSession(moments), {
-    onNone: () => ['Ta séance du jour reste à faire.'],
-    onSome: ({ minutes, sport }) =>
+// The session still to do now, its length and its sport
+const leftLine = (moments: ReadonlyArray<Moment>): Line | null =>
+  pipe(
+    nowOf(moments),
+    Option.filter((moment) => moment.kind === 'session'),
+    Option.map(({ minutes, sport }): Line =>
       minutes === null || sport === null
         ? ['Ta séance du jour reste à faire.']
         : [
             'Il te reste ',
             link(minutesSaid(minutes), AppRoute.Week.href()),
             ` ${sportWords(sport)}.`,
-          ],
-  })
+          ]
+    ),
+    Option.getOrNull
+  )
 
-// The session not done that is not now, in the evening, with its way out
-const missedLine = (moments: ReadonlyArray<Moment>): Line | null =>
-  Arr.some(moments, (moment) => moment.kind === 'session' && moment.state === 'missed')
-    ? [
-        'Ta séance n’est pas faite, ',
-        link('déplace-la', AppRoute.Week.href()),
-        ' ou laisse-la passer.',
-      ]
-    : null
+// The evening's sessions not done, with their way out, after what was done. The programme's proposal
+// is in no calendar: nothing moves it, and it is said only when it is alone
+const missedLine = ({ moments, activities }: BriefInput): Line | null => {
+  const missed = Arr.filter(
+    moments,
+    (moment) => moment.kind === 'session' && moment.state === 'missed'
+  )
+  if (Arr.isReadonlyArrayEmpty(missed)) {
+    return null
+  }
+  const planned = Arr.filter(missed, (moment) => moment.id !== 'session:proposal').length
+  if (planned === 0) {
+    return ['Ta séance de renfo n’est pas faite, ce n’est pas grave.']
+  }
+  const { fact, them } =
+    planned === 1
+      ? { fact: 'Ta séance n’est pas faite', them: 'la' }
+      : { fact: 'Tes séances ne sont pas faites', them: 'les' }
+  const left = `Il en reste ${numberWord(planned) ?? fmt(planned)}`
+  return [
+    `${Arr.isReadonlyArrayEmpty(activities) ? fact : left}, `,
+    link(`déplace-${them}`, AppRoute.Week.href()),
+    ` ou laisse-${them} passer.`,
+  ]
+}
 
 // What the food says: over the target, protein left, or energy left. In the afternoon the protein is
 // said apart as the food page says it, only when it lags behind the kcal
@@ -415,11 +448,8 @@ const thingLine = (title: string): Line =>
     ? ['Une ', link('chose à ne pas oublier', AppRoute.Memory.href()), ' maintenant.']
     : ['N’oublie pas ', link(`«\u00A0${title}\u00A0»`, AppRoute.Memory.href()), '.']
 
-// The moment that is now, as the dial shows it: a thing, the session (the decision as it is said),
-// a meal (what is left to eat), the bed; none for the rest
-const nowOf = (moments: ReadonlyArray<Moment>) =>
-  Arr.findFirst(moments, (moment) => moment.state === 'now')
-
+// The moment that is now in words: a thing, the session (the decision as it is said), a meal (what is
+// left to eat), the bed; none for the rest
 const nowLine = (input: BriefInput, decision: Line | null): Line | null => {
   const now = nowOf(input.moments)
   if (Option.isNone(now)) {
@@ -449,13 +479,6 @@ const nowLine = (input: BriefInput, decision: Line | null): Line | null => {
   }
 }
 
-const KIND_SAID: Record<SessionKind, string> = {
-  easy: 'sortie facile',
-  quality: 'séance de qualité',
-  long: 'sortie longue',
-  strength: 'renfo',
-}
-
 // « Demain, repos. », « Demain, sortie longue, 1 h 40. », « Demain, renfo. »
 const tomorrowLine = (tomorrow: Tomorrow | null): Line | null => {
   if (tomorrow === null) {
@@ -466,7 +489,7 @@ const tomorrowLine = (tomorrow: Tomorrow | null): Line | null => {
     return ['Demain, repos.']
   }
   const easyRun = session.kind === 'easy' && Str.includes('running')(session.sport ?? '')
-  const what = easyRun ? 'footing' : KIND_SAID[session.kind]
+  const what = easyRun ? 'footing' : KIND_LABEL[session.kind]
   return session.minutes === null || session.kind === 'strength'
     ? [`Demain, ${what}.`]
     : [`Demain, ${what}, ${minutesSaid(session.minutes)}.`]
@@ -491,9 +514,7 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
       : lines
   // A streak only where there is room for it, never beside an illness or the night (at night, or
   // once the bed is now)
-  const night =
-    input.part === 'night' ||
-    Arr.some(input.moments, (moment) => moment.kind === 'bed' && moment.state === 'now')
+  const night = input.part === 'night' || isNow(input.moments, 'bed')
   return night || input.status?.kind === 'ill'
     ? asked
     : [
@@ -508,30 +529,27 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
 // The afternoon without a race: what the dial shows first, then the day as it went
 const afternoonLines = (input: BriefInput, decision: Line | null): ReadonlyArray<Line | null> => {
   const { moments } = input
-  const now = nowLine(input, decision)
-  if (Option.isSome(pendingSession(moments))) {
+  if (isNow(moments, 'session')) {
     return [decision, painLine(input)]
   }
-  // A meal now has said the energy first
-  const mealNow = Option.exists(nowOf(moments), (moment) => moment.kind === 'meal')
   return [
-    now,
+    nowLine(input, decision),
     statusLine(input.status),
     doneLine(input.activities) ?? decision,
-    mealNow ? null : energyLine(input.energy, input.part),
+    // A meal now has said the energy first
+    isNow(moments, 'meal') ? null : energyLine(input.energy, input.part),
     // Nothing from the watch is not a day done
     nothingFromTheWatch(input) ? null : allDoneLine(moments),
   ]
 }
 
-// The evening without a race: what the dial shows, the session left with its way out, then the
-// energy while dinner is not noted, else tomorrow
+// The evening without a race: what the dial shows, what was done, the sessions left with their way
+// out, then the energy while dinner is not noted, else tomorrow
 const eveningLines = (input: BriefInput, decision: Line | null): ReadonlyArray<Line | null> => {
   const { moments } = input
   const now = nowLine(input, decision)
-  const bedNear = Arr.some(moments, (moment) => moment.kind === 'bed' && moment.state === 'now')
   const tomorrow = tomorrowLine(input.tomorrow)
-  if (bedNear) {
+  if (isNow(moments, 'bed')) {
     // Too late to eat: what is missing waits for tomorrow
     return [now, doneLine(input.activities), tomorrow]
   }
@@ -539,13 +557,8 @@ const eveningLines = (input: BriefInput, decision: Line | null): ReadonlyArray<L
     moments,
     (moment) => moment.id === 'meal:dinner' && moment.state !== 'done'
   )
-  const mealNow = Option.exists(nowOf(moments), (moment) => moment.kind === 'meal')
-  return [
-    now,
-    missedLine(moments),
-    doneLine(input.activities),
-    (dinnerLeft && !mealNow ? energyLine(input.energy, input.part) : null) ?? tomorrow,
-  ]
+  const energy = dinnerLeft && !isNow(moments, 'meal') ? energyLine(input.energy, input.part) : null
+  return [now, doneLine(input.activities), missedLine(input), energy ?? tomorrow]
 }
 
 const partLines = (input: BriefInput): ReadonlyArray<Line | null> => {
@@ -573,25 +586,16 @@ const partLines = (input: BriefInput): ReadonlyArray<Line | null> => {
     case 'afternoon': {
       const race = raceLine(input.race)
       if (race !== null) {
-        return [race, Option.isSome(pendingSession(moments)) ? leftLine(moments) : null, decision]
+        return [race, leftLine(moments), decision]
       }
       return afternoonLines(input, decision)
     }
     case 'evening': {
       const race = raceLine(input.race)
-      if (race !== null) {
-        const bedNear = Arr.some(
-          moments,
-          (moment) => moment.kind === 'bed' && moment.state === 'now'
-        )
-        const pending = Arr.some(
-          moments,
-          (moment) => moment.kind === 'session' && moment.state === 'now'
-        )
-        // A race tomorrow is already said: no line for tomorrow
-        return [race, pending && !bedNear ? decision : null, bedLine(input.bed)]
-      }
-      return eveningLines(input, decision)
+      // A race tomorrow is already said: no line for tomorrow
+      return race === null
+        ? eveningLines(input, decision)
+        : [race, isNow(moments, 'session') ? decision : null, bedLine(input.bed)]
     }
     case 'night': {
       return nightLines(input.bed)
@@ -619,14 +623,14 @@ const PLAYER = AppRoute.StrengthSession.href()
 const CONNECT_ACTION = { label: 'Connecter Garmin', href: AppRoute.Garmin.href() }
 
 const actionOf = (input: BriefInput): Brief['action'] => {
-  const now = Arr.findFirst(input.moments, (moment) => moment.state === 'now')
   // Bedtime asks for nothing but sleep
-  if (input.part === 'night' || Option.exists(now, (moment) => moment.kind === 'bed')) {
+  if (input.part === 'night' || isNow(input.moments, 'bed')) {
     return null
   }
   if (nothingFromTheWatch(input)) {
     return CONNECT_ACTION
   }
+  const now = nowOf(input.moments)
   const session = Option.filter(now, (moment) => moment.kind === 'session' && moment.href !== null)
   if (Option.isSome(session) && session.value.href !== null) {
     const { href } = session.value

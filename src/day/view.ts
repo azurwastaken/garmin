@@ -4,7 +4,6 @@ import type { CaffeineToday } from '../caffeine/kinetics.ts'
 import { addDays, daysBetween, minuteOf, parisInstant, parisWall } from '../days.ts'
 import { clock, longDay, sessionName } from '../format.ts'
 import type { GoalView } from '../goals/plans.ts'
-import { streakOf } from '../goals/streak.ts'
 import type { Things } from '../memory/thing.ts'
 import { EASY_SWAP_MIN } from '../morning/decision.ts'
 import type { SessionDecision } from '../morning/decision.ts'
@@ -81,17 +80,21 @@ const playerOf = (
   })
 }
 
-// Today's strength session still to do, in its player: the week's page links it as the home does
-export const strengthToday = (morning: Morning) => {
-  const left = Arr.filter(morning.today.sessions, (session) => !session.done)
-  return Option.match(
-    Arr.findFirstIndex(left, (session) => session.kind === 'strength'),
-    {
-      onNone: () => null,
-      onSome: (index) => playerOf(morning, morning.decision.sessions[index]),
-    }
+// Today's sessions not done yet, each with the morning's decision, which reads them in that order
+const leftOf = (morning: Morning) =>
+  Arr.map(
+    Arr.filter(morning.today.sessions, (session) => !session.done),
+    (session, index) => ({ session, decided: morning.decision.sessions[index] })
   )
-}
+
+// Today's strength session still to do, in its player: the week's page links it as the home does
+export const strengthToday = (morning: Morning) =>
+  pipe(
+    leftOf(morning),
+    Arr.findFirst(({ session }) => session.kind === 'strength'),
+    Option.map(({ decided }) => playerOf(morning, decided)),
+    Option.getOrNull
+  )
 
 // A session's few words of its own, as the morning decided it (its minutes those it is left with):
 // the brief says the decision whole
@@ -122,18 +125,12 @@ const sessionDetail = (decided: SessionDecision, minutes: number | null, today: 
   }
 }
 
-// The sessions not done yet, each with the morning's decision (the decision reads them in order);
-// one it swaps for an easy one lasts the swap's minutes, in the sentence, the row and the dial
-const sessionsOf = (morning: Morning, proposal: boolean): Array<SessionToDo> => {
-  const left = Arr.filter(morning.today.sessions, (session) => !session.done)
-  const shown = Arr.filter(
-    Arr.map(left, (session, index) => ({ session, index })),
-    ({ session }) => proposal || session.from !== 'proposal'
-  )
-  return Arr.map(
-    shown,
-    ({ session, index }: { session: MorningSession; index: number }): SessionToDo => {
-      const decided = morning.decision.sessions[index]
+// The day's rows of the sessions left; one the morning swaps for an easy one lasts the swap's
+// minutes, in the sentence, the row and the dial
+const sessionsOf = (morning: Morning, proposal: boolean): Array<SessionToDo> =>
+  Arr.map(
+    Arr.filter(leftOf(morning), ({ session }) => proposal || session.from !== 'proposal'),
+    ({ session, decided }): SessionToDo => {
       const minutes =
         decided?.action === 'swap_easy'
           ? Math.min(session.minutes ?? EASY_SWAP_MIN, EASY_SWAP_MIN)
@@ -150,7 +147,6 @@ const sessionsOf = (morning: Morning, proposal: boolean): Array<SessionToDo> => 
       }
     }
   )
-}
 
 const actionsOf = (open: ReadonlyArray<GoalView>, today: string): Array<ActionToday> =>
   Arr.flatMap(open, (goal) =>
@@ -321,11 +317,18 @@ const openGoals = (goals: ReadonlyArray<GoalView> | null) =>
 // The rank a session takes in tomorrow's words: the one that weighs most is said
 const WEIGHT: Record<MorningSession['kind'], number> = { long: 0, quality: 1, easy: 2, strength: 3 }
 
-// Tomorrow as the morning reads it: its heaviest session, or rest; nothing when nobody plans (no
-// session tomorrow nor this week in the calendar)
+// Tomorrow as the morning reads it: its heaviest session, one the decision moves there among them,
+// or rest; nothing when nobody plans (no session tomorrow nor this week in the calendar), nor on a
+// day an illness or an injury covers
 const tomorrowOf = (morning: Morning, planned: DayFacts['planned']): Tomorrow | null => {
+  if (morning.tomorrow.blocked) {
+    return null
+  }
+  const moved = Arr.flatMap(leftOf(morning), ({ session, decided }) =>
+    decided?.move_to === addDays(morning.day, 1) ? [session] : []
+  )
   const sessions = Arr.sort(
-    morning.tomorrow.sessions,
+    [...morning.tomorrow.sessions, ...moved],
     Order.mapInput(Order.Number, (session: MorningSession) => WEIGHT[session.kind])
   )
   return pipe(
@@ -346,7 +349,7 @@ const streakOfGoals = (open: ReadonlyArray<GoalView>) =>
     Arr.flatMap(open, (goal) =>
       Arr.map(goal.followed?.adherence.actions ?? [], (row) => ({
         text: row.action.text,
-        days: streakOf(row.days),
+        days: row.streak,
       }))
     ),
     Arr.filter((streak) => streak.days >= STREAK_SAID),

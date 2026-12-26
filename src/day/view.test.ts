@@ -1,4 +1,4 @@
-import { Array as Arr, Option, pipe } from 'effect'
+import { Array as Arr, Option, String as Str, pipe } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { anatomyCatalog } from '../../test/fixtures.ts'
@@ -50,6 +50,22 @@ const CHICKEN: Thing = {
   due: { day: DAY, clock: '19:00' },
   done: null,
 }
+
+// The programme's session of today, proposed and in no calendar
+const PROPOSAL = {
+  strength: {
+    from: 'proposal' as const,
+    title: 'Renfo A',
+    exercises: [],
+    flags: 0,
+    moves: [],
+    session: 'A',
+    place: { best: 'home' as const, why: 'sans charge lourde' },
+    min_days_apart: 2,
+  },
+}
+
+const RENFO = session('Renfo A', { sport: 'strength_training', kind: 'strength', minutes: 40 })
 
 const textOf = (span: Span) => (typeof span === 'string' ? span : span.text)
 const said = (brief: Brief) => [
@@ -320,6 +336,44 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
   [
     'the evening, session not done',
     { clock: '20:30', planned: [session('Footing 45’')] },
+    ['Bonsoir.', 'Ta séance n’est pas faite, déplace-la ou laisse-la passer.', 'Demain, repos.'],
+  ],
+  [
+    'early in the evening, two sessions left',
+    { clock: '18:30', planned: [session('Footing 45’'), RENFO] },
+    ['Bonsoir.', 'Fais les séances prévues.', 'Demain, repos.', '[Voir la séance → /semaine]'],
+  ],
+  [
+    'the evening, two sessions not done',
+    { clock: '20:30', planned: [session('Footing 45’'), RENFO] },
+    [
+      'Bonsoir.',
+      'Tes séances ne sont pas faites, déplace-les ou laisse-les passer.',
+      'Demain, repos.',
+    ],
+  ],
+  [
+    'the evening, one session done and one not',
+    {
+      clock: '20:30',
+      planned: [session('Footing 45’'), RENFO],
+      activities: [activity(1, '07:30', { sport: 'strength_training', minutes: 40, km: null })],
+    },
+    [
+      'Bonsoir.',
+      'Séance faite, 40 min de renfo.',
+      'Il en reste une, déplace-la ou laisse-la passer.',
+      'Demain, repos.',
+    ],
+  ],
+  [
+    'the evening, the programme’s proposal alone not done',
+    { clock: '20:30', morning: PROPOSAL },
+    ['Bonsoir.', 'Ta séance de renfo n’est pas faite, ce n’est pas grave.'],
+  ],
+  [
+    'the evening, a session planned and the proposal not done',
+    { clock: '20:30', planned: [session('Footing 45’')], morning: PROPOSAL },
     ['Bonsoir.', 'Ta séance n’est pas faite, déplace-la ou laisse-la passer.', 'Demain, repos.'],
   ],
   [
@@ -615,20 +669,6 @@ describe('the brief', () => {
 
 describe('the day', () => {
   test('leaves out the programme’s proposal while nothing came from the watch', () => {
-    const proposal = {
-      morning: {
-        strength: {
-          from: 'proposal' as const,
-          title: 'Renfo A',
-          exercises: [],
-          flags: 0,
-          moves: [],
-          session: 'A',
-          place: { best: 'home' as const, why: 'sans charge lourde' },
-          min_days_apart: 2,
-        },
-      },
-    }
     const sessions = (view: ReturnType<typeof dayViewOf>) =>
       Arr.filter([...view.moments, ...view.anytime], (moment) => moment.kind === 'session')
     const empty = dayViewOf(
@@ -638,12 +678,12 @@ describe('the day', () => {
         night: null,
         plan: tooFew,
         garmin: OFF,
-        ...proposal,
+        morning: PROPOSAL,
       })
     )
     expect(sessions(empty)).toStrictEqual([])
     expect(empty.brief.action).toStrictEqual({ label: 'Connecter Garmin', href: '/garmin' })
-    expect(sessions(dayViewOf(dayInput({ clock: '10:00', ...proposal })))).toHaveLength(1)
+    expect(sessions(dayViewOf(dayInput({ clock: '10:00', morning: PROPOSAL })))).toHaveLength(1)
   })
 
   test('links the figures to their page, and launches the programme’s session in the player', () => {
@@ -881,8 +921,8 @@ describe('the day', () => {
   })
 })
 
-// An open goal whose one action, read by hand, was kept on the days given (the last one today)
-const reading = (states: ReadonlyArray<'kept' | 'missed' | 'open'>) =>
+// An open goal whose one action, read by hand, was kept that many days in a row, up to yesterday
+const reading = (streak: number) =>
   ({
     id: instantOf(at('06:00', '2026-11-01')),
     title: 'Lire plus',
@@ -899,10 +939,8 @@ const reading = (states: ReadonlyArray<'kept' | 'missed' | 'open'>) =>
               cue: 'Au lit',
               check: null,
             },
-            days: Arr.map(states, (state, index) => ({
-              day: addDays(DAY, index - states.length + 1),
-              state,
-            })),
+            streak,
+            days: [{ day: DAY, state: 'open' }],
           },
         ],
       },
@@ -938,14 +976,54 @@ describe('the evening’s last words', () => {
     expect(evening([])).toStrictEqual(['Bonsoir.'])
   })
 
+  test.for([
+    ['ill until further notice', { from: '2026-12-06', kind: 'ill' }, []],
+    ['injured until further notice', { from: '2026-12-01', kind: 'injured' }, []],
+    [
+      'ill until today',
+      { from: '2026-12-06', to: DAY, kind: 'ill' },
+      ['Demain, sortie longue, 1 h 40.'],
+    ],
+    ['away', { from: '2026-12-06', kind: 'travel' }, ['Demain, sortie longue, 1 h 40.']],
+  ] as const)('%s, tomorrow’s session', ([, status, expected]) => {
+    const long = { ...session('Sortie longue', { kind: 'long', minutes: 100 }), id: 1 }
+    const lines = (clock: string) =>
+      said(
+        dayViewOf(
+          dayInput({
+            clock,
+            statuses: [{ ...status, note: 'Notée' }],
+            morning: { planned: [{ ...long, day: addDays(DAY, 1) }] },
+          })
+        ).brief
+      )
+    const tomorrow = (clock: string) => Arr.filter(lines(clock), Str.startsWith('Demain'))
+    expect(tomorrow('20:30')).toStrictEqual(expected)
+    expect(tomorrow('22:00')).toStrictEqual(expected)
+  })
+
+  test('say the session the morning moves to tomorrow, as its row does', () => {
+    const view = dayViewOf(
+      dayInput({
+        clock: '20:30',
+        readings: readings({ hrv: 31, resting_hr: 62 }),
+        planned: [session('Seuil', { steps: '3× [interval 10:00 HR zone 4]' })],
+      })
+    )
+    expect(view.anytime[0]?.detail).toBe('Repoussée à demain')
+    expect(said(view.brief)).toStrictEqual(['Bonsoir.', 'Demain, séance de qualité, 45 min.'])
+  })
+
   test('say a streak of five days and more, never at night nor beside an illness', () => {
-    const kept = reading(['missed', 'kept', 'kept', 'kept', 'kept', 'kept', 'kept', 'open'])
+    const kept = reading(6)
     expect(said(dayViewOf(dayInput({ clock: '15:00', goals: [kept] })).brief)).toContain(
       'Lire dix pages, six jours de suite.'
     )
-    const short = reading(['missed', 'kept', 'kept', 'kept', 'kept', 'open'])
+    expect(said(dayViewOf(dayInput({ clock: '15:00', goals: [reading(53)] })).brief)).toContain(
+      'Lire dix pages, 53 jours de suite.'
+    )
     expect(
-      Arr.join(said(dayViewOf(dayInput({ clock: '15:00', goals: [short] })).brief), ' ')
+      Arr.join(said(dayViewOf(dayInput({ clock: '15:00', goals: [reading(4)] })).brief), ' ')
     ).not.toContain('de suite')
     expect(
       Arr.join(said(dayViewOf(dayInput({ clock: '00:30', goals: [kept] })).brief), ' ')

@@ -328,7 +328,12 @@ describe('the morning', () => {
     // The illness weighs more than the trip
     expect(morning.status).toStrictEqual(ill)
     expect(morning.decision).toMatchObject({ action: 'rest', text: 'Repos, décale à demain' })
+    // It ends today: tomorrow takes the session
+    expect(morning.tomorrow.blocked).toBe(false)
     const next = morningOf(inputs({ day: addDays(DAY, 1), statuses: [travel, ill] }))
     expect(next.status).toStrictEqual(travel)
+    // An injury from tomorrow keeps it free
+    const hurt = { from: addDays(DAY, 1), kind: 'injured' as const, note: 'Cheville' }
+    expect(morningOf(inputs({ statuses: [travel, hurt] })).tomorrow.blocked).toBe(true)
   })
 })

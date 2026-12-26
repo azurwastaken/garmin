@@ -166,14 +166,30 @@ export const weeksOf = (
     Arr.reverse
   )
 
+// The days in a row an action was kept, up to today or yesterday (today not kept yet does not break
+// it), the days it does not ask for (unknown: an illness, no data) skipped. A day missed, or before
+// the action, ends it
+export const streakOf = (states: ReadonlyArray<DayState>): number => {
+  const back = Arr.reverse(states)
+  // Today still open: the streak runs to yesterday
+  const counted = Option.contains(Arr.head(back), 'open') ? Arr.drop(back, 1) : back
+  return pipe(
+    counted,
+    Arr.takeWhile((state) => state === 'kept' || state === 'unknown'),
+    Arr.filter((state) => state === 'kept')
+  ).length
+}
+
 // The days shown: two weeks, the shape a habit takes
 const SHOWN_DAYS = 14
 
-// `days`: the last SHOWN_DAYS; now: what the data say today
+// streak: over every day since the action began; `days`: the last SHOWN_DAYS; now: what the data
+// say today
 export interface ActionAdherence {
   readonly action: Action
   readonly week: Rate
   readonly month: Rate
+  readonly streak: number
   readonly days: ReadonlyArray<{ readonly day: string; readonly state: DayState }>
   readonly now: number | null
 }
@@ -198,6 +214,7 @@ const actionAdherence =
       action,
       week: Option.getOrElse(Arr.head(rates), () => NOTHING),
       month: sumOf(Arr.take(rates, 4)),
+      streak: streakOf(states),
       days: Arr.zipWith(
         Arr.takeRight(daysIn(span), SHOWN_DAYS),
         Arr.takeRight(states, SHOWN_DAYS),

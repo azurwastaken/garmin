@@ -1,11 +1,11 @@
-import { Array as Arr, Option, String as Str } from 'effect'
+import { Array as Arr, Option, Order, String as Str } from 'effect'
 
 import { plainArea } from '../../anatomy/area.ts'
 import { addDays, daysBetween } from '../../days.ts'
 import { dayWords, numberWord, ofWords } from '../../format.ts'
 import { painTrend } from '../../journal/history.ts'
 import type { StructureTrend } from '../../journal/history.ts'
-import { PAIN_CAP, PAIN_DAYS, PAIN_STOP, painZone } from '../../morning/decision.ts'
+import { PAIN_CAP, PAIN_DAYS, PAIN_STOP, painLevel, painZone } from '../../morning/decision.ts'
 
 // What the body map says in French, without I/O: a pain's level in a word, its trend, the page's
 // sentence, and what a physio's rule of thumb makes of it. Never a diagnosis.
@@ -67,19 +67,33 @@ const othersSaid = (others: ReadonlyArray<Trend>, worst: number) => {
 // `label` as structureLabel writes it, null for an area the catalog does not name
 type LeadTrend = Trend & { readonly label: string | null }
 
-// The days since an area's last note when it is older than the days the home counts (PAIN_DAYS):
-// its advice then waits for a fresh note. Null for a note within them.
-export const noteAge = (trend: Pick<StructureTrend, 'last_day'>, today: string): number | null =>
-  trend.last_day < addDays(today, 1 - PAIN_DAYS) ? daysBetween(trend.last_day, today) : null
+// The first of the days the home counts a pain over (PAIN_DAYS)
+const countedFrom = (today: string) => addDays(today, 1 - PAIN_DAYS)
 
-// The areas noted within the days the home counts first, each part in its order (the worst now
-// first)
-export const freshFirst = <T extends Pick<StructureTrend, 'last_day'>>(
+// The days since the last note of a pain still there, once that note is older than the days the
+// home counts: its advice then waits for a fresh one. Null within them, and for a pain closed at 0,
+// which asks for nothing.
+export const noteAge = (
+  trend: Pick<StructureTrend, 'last_day' | 'latest_pain'>,
+  today: string
+): number | null =>
+  trend.latest_pain > 0 && trend.last_day < countedFrom(today)
+    ? daysBetween(trend.last_day, today)
+    : null
+
+// What hurts first, then what waits for a fresh note, then what no longer hurts, each part in its
+// order (the worst now first)
+export const openFirst = <T extends Pick<StructureTrend, 'last_day' | 'latest_pain'>>(
   structures: ReadonlyArray<T>,
   today: string
 ): Array<T> => {
-  const fresh = (trend: T) => noteAge(trend, today) === null
-  return [...Arr.filter(structures, fresh), ...Arr.filter(structures, (trend) => !fresh(trend))]
+  const rank = (trend: T) => {
+    if (trend.latest_pain === 0) {
+      return 2
+    }
+    return noteAge(trend, today) === null ? 0 : 1
+  }
+  return Arr.sort(structures, Order.mapInput(Order.Number, rank))
 }
 
 // The page's sentence: the area that hurts most now, how it goes, and how many others there are;
@@ -89,7 +103,7 @@ export const bodyLead = (
   days: number,
   today: string
 ): string => {
-  const [worst, ...others] = freshFirst(structures, today)
+  const [worst, ...others] = openFirst(structures, today)
   if (worst === undefined) {
     return `Rien ne t’a fait mal ces ${days} derniers jours.`
   }
@@ -131,36 +145,55 @@ export const trendWords = (trend: Pick<StructureTrend, 'latest_pain' | 'series'>
     },
   })
 
+// What an area does to a run, as the home decides it (morning/decision.ts): its latest note, and
+// its worst of the days that count
+const levelOf = (
+  trend: Pick<StructureTrend, 'latest_pain' | 'series'>,
+  region: string | null,
+  today: string
+) =>
+  painLevel({
+    zone: painZone(region),
+    latest: trend.latest_pain,
+    worst: Arr.reduce(
+      Arr.filter(trend.series, (note) => note.day >= countedFrom(today)),
+      0,
+      (worst, note) => Math.max(worst, note.pain)
+    ),
+  })
+
 // The same in a word or two, for a row of the list: what it allows a run
 export const physioShort = (
-  trend: Pick<StructureTrend, 'latest_pain'>,
-  region: string | null
+  trend: Pick<StructureTrend, 'latest_pain' | 'series'>,
+  region: string | null,
+  today: string
 ): string => {
-  const pain = trend.latest_pain
-  if (pain === 0) {
+  if (trend.latest_pain === 0) {
     return 'Reprends en douceur'
   }
-  switch (painZone(region)) {
-    case 'lower_limb': {
-      if (pain >= PAIN_STOP) {
-        return 'Pas de course'
-      }
-      return pain >= PAIN_CAP ? 'Course en facile' : 'Tu peux courir'
+  if (painZone(region) === 'unloaded') {
+    return 'Sans effet sur la course'
+  }
+  switch (levelOf(trend, region, today)) {
+    case 'stop': {
+      return 'Pas de course'
     }
-    case 'trunk': {
-      return pain >= PAIN_STOP ? 'Course en facile' : 'Tu peux courir'
+    case 'cap': {
+      return 'Course en facile'
     }
-    case 'unloaded': {
-      return 'Sans effet sur la course'
+    case 'watch':
+    case 'none': {
+      return 'Tu peux courir'
     }
   }
 }
 
-// What a physio's rule of thumb makes of an area's latest pain, by what a run does to its region:
-// the home page's rules (morning/decision.ts, the pain-monitoring model). Never a diagnosis.
+// What a physio's rule of thumb makes of an area, by what a run does to its region: the home page's
+// rules (levelOf, the pain-monitoring model). Never a diagnosis.
 export const physioSays = (
   trend: Pick<StructureTrend, 'latest_pain' | 'series'>,
-  region: string | null
+  region: string | null,
+  today: string
 ): string => {
   const pain = trend.latest_pain
   const rising = Option.match(previousOf(trend), {
@@ -171,22 +204,22 @@ export const physioSays = (
   if (pain === 0) {
     return 'Plus de douleur à ta dernière note. Reprends en douceur.'
   }
-  switch (painZone(region)) {
-    case 'lower_limb': {
-      if (pain >= PAIN_STOP) {
-        return `Pas de course tant qu’elle est à ${PAIN_STOP} ou plus. Si elle ne baisse pas en une semaine, montre-la à un kiné.`
-      }
-      return pain >= PAIN_CAP
-        ? `Course en facile seulement, arrête si elle dépasse ${PAIN_CAP}. Elle doit être retombée le lendemain matin.${watch}`
-        : `Tu peux courir. Arrête si elle dépasse ${PAIN_CAP} pendant l’effort.${watch}`
+  const zone = painZone(region)
+  if (zone === 'unloaded') {
+    return `Sans effet sur la course. En renfo, évite ce qui la réveille.${watch}`
+  }
+  switch (levelOf(trend, region, today)) {
+    case 'stop': {
+      return `Pas de course tant qu’elle est à ${PAIN_STOP} ou plus. Si elle ne baisse pas en une semaine, montre-la à un kiné.`
     }
-    case 'trunk': {
-      return pain >= PAIN_STOP
-        ? `Course en facile seulement. Si elle ne baisse pas en une semaine, montre-la à un kiné.`
-        : `Tu peux courir. Arrête si elle dépasse ${PAIN_CAP} pendant l’effort.${watch}`
+    case 'cap': {
+      return zone === 'trunk'
+        ? 'Course en facile seulement. Si elle ne baisse pas en une semaine, montre-la à un kiné.'
+        : `Course en facile seulement, arrête si elle dépasse ${PAIN_CAP}. Elle doit être retombée le lendemain matin.${watch}`
     }
-    case 'unloaded': {
-      return `Sans effet sur la course. En renfo, évite ce qui la réveille.${watch}`
+    case 'watch':
+    case 'none': {
+      return `Tu peux courir. Arrête si elle dépasse ${PAIN_CAP} pendant l’effort.${watch}`
     }
   }
 }

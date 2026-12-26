@@ -199,21 +199,19 @@ const activityOf = (activity: WeekActivity): Draft =>
     href: AppRoute.Activity.href({ params: { id: String(activity.id) } }),
   })
 
-const sessionOf =
-  (late: boolean) =>
-  (session: SessionToDo): Draft =>
-    draft({
-      id: `session:${session.id}`,
-      kind: 'session',
-      clock: null,
-      state: late && !session.rest ? 'missed' : 'ahead',
-      minutes: session.minutes,
-      sport: session.sport,
-      title: session.name,
-      detail: session.decided,
-      href: session.href,
-      open: !session.rest,
-    })
+const sessionOf = (session: SessionToDo): Draft =>
+  draft({
+    id: `session:${session.id}`,
+    kind: 'session',
+    clock: null,
+    state: 'ahead',
+    minutes: session.minutes,
+    sport: session.sport,
+    title: session.name,
+    detail: session.decided,
+    href: session.href,
+    open: !session.rest,
+  })
 
 const mealOf = (meal: MealNoted): Draft =>
   draft({
@@ -383,15 +381,13 @@ const byClock = Order.mapInput(Order.Number, (moment: Draft) =>
 // Anytime: the late first, then as listed
 const lateFirst = Order.mapInput(Order.Number, (moment: Draft) => (moment.state === 'late' ? 0 : 1))
 
-// From 18:00 to midnight, a session to do that is not now is not done: its row says so
-const settled = (moment: Draft, now: string | null, evening: boolean): Moment => {
+// missed: the sessions still to do are too late for today
+const settled = (moment: Draft, now: string | null, missed: boolean): Moment => {
   const { open, ...shown } = moment
   if (moment.id === now) {
     return { ...shown, state: 'now' }
   }
-  return moment.kind === 'session' && open && moment.state === 'ahead' && evening
-    ? { ...shown, state: 'missed' }
-    : shown
+  return moment.kind === 'session' && open && missed ? { ...shown, state: 'missed' } : shown
 }
 
 export const momentsOf = (
@@ -402,8 +398,7 @@ export const momentsOf = (
   const drafts = [
     ...wakeOf(input.wake),
     ...Arr.map(input.activities, activityOf),
-    // Late from 20:00 to midnight: after it, the sessions are the new day's
-    ...Arr.map(input.sessions, sessionOf(now >= SESSION_UNTIL && wall.clock >= '05:00')),
+    ...Arr.map(input.sessions, sessionOf),
     ...(input.meals === null
       ? []
       : [
@@ -418,11 +413,15 @@ export const momentsOf = (
     ...bedOf(input.bed, now),
   ]
   const chosen = nowOf(drafts, now)
-  const evening = wall.clock >= '18:00'
+  // From 18:00 to midnight (after it, they are the new day's), unless one of them is now: the others
+  // still follow it
+  const missed =
+    wall.clock >= '18:00' &&
+    !Arr.some(drafts, (moment) => moment.kind === 'session' && moment.id === chosen)
   const timed = Arr.filter(drafts, (moment) => moment.clock !== null)
   const untimed = Arr.filter(drafts, (moment) => moment.clock === null)
   return {
-    moments: Arr.map(Arr.sort(timed, byClock), (moment) => settled(moment, chosen, evening)),
-    anytime: Arr.map(Arr.sort(untimed, lateFirst), (moment) => settled(moment, chosen, evening)),
+    moments: Arr.map(Arr.sort(timed, byClock), (moment) => settled(moment, chosen, missed)),
+    anytime: Arr.map(Arr.sort(untimed, lateFirst), (moment) => settled(moment, chosen, missed)),
   }
 }
