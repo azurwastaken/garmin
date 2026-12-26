@@ -1,7 +1,7 @@
 import { Array as Arr, Option, String as Str } from 'effect'
 
 import { areaOf } from '../../anatomy/area.ts'
-import { dayWords } from '../../format.ts'
+import { dayWords, numberWord, ofWords } from '../../format.ts'
 import { painTrend } from '../../journal/history.ts'
 import type { StructureTrend } from '../../journal/history.ts'
 import { PAIN_CAP, PAIN_STOP, painZone } from '../../morning/decision.ts'
@@ -20,12 +20,6 @@ export const levelWord = (pain: number) => {
   return pain <= 6 ? 'modérée' : 'forte'
 }
 
-// « de mardi 15 décembre », « d’hier »
-const ofDay = (day: string, today: string) => {
-  const said = dayWords(day, today)
-  return /^[ah]/u.test(said) ? `d’${said}` : `de ${said}`
-}
-
 // The note before the latest, when there is one
 const previousOf = (trend: Pick<StructureTrend, 'series'>) =>
   Arr.get(trend.series, -2 + trend.series.length)
@@ -36,7 +30,7 @@ type Trend = Pick<StructureTrend, 'latest_pain' | 'last_day' | 'series'>
 const trendClause = (trend: Trend, plural: boolean, today: string) =>
   Option.match(previousOf(trend), {
     onNone: () =>
-      `${plural ? 'sont' : 'est'} à ${trend.latest_pain} sur 10 depuis ta note ${ofDay(trend.last_day, today)}`,
+      `${plural ? 'sont' : 'est'} à ${trend.latest_pain} sur 10 depuis ta note ${ofWords(dayWords(trend.last_day, today))}`,
     onSome: (before) => {
       const against = `${trend.latest_pain} sur 10 contre ${before.pain} ${dayWords(before.day, today)}`
       switch (painTrend(trend.series)) {
@@ -53,8 +47,6 @@ const trendClause = (trend: Trend, plural: boolean, today: string) =>
     },
   })
 
-const COUNTS = ['', 'Une', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf']
-
 // « Deux autres zones sont notées, plus légères. »
 const othersSaid = (others: ReadonlyArray<Trend>, worst: number) => {
   if (others.length === 0) {
@@ -64,11 +56,11 @@ const othersSaid = (others: ReadonlyArray<Trend>, worst: number) => {
   if (others.length === 1) {
     return ` Une autre zone est notée${lighter ? ', plus légère' : ''}.`
   }
-  const count = COUNTS[others.length]
+  const count = numberWord(others.length)
   const rest = lighter ? ', plus légères' : ''
   return count === undefined
     ? ` Il y a aussi ${others.length} autres zones notées${rest}.`
-    : ` ${count} autres zones sont notées${rest}.`
+    : ` ${Str.capitalize(count)} autres zones sont notées${rest}.`
 }
 
 type LeadTrend = Trend & Pick<StructureTrend, 'side'> & { readonly french: string | null }

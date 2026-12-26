@@ -2,7 +2,7 @@ import { Array as Arr, Number as Num, String as Str, pipe } from 'effect'
 
 import { MIN_NIGHTS } from '../../api/periods.ts'
 import { addDays } from '../../days.ts'
-import { clock, dayWords, fmt, hours, longDay, vowelFirst, weekdayName } from '../../format.ts'
+import { clock, dayWords, fmt, hours, longDay, ofWords, weekdayName } from '../../format.ts'
 import type { Regularity } from '../../sleep-insights.ts'
 import type { SleepAverages, SleepNight, SleepSpan, UsualNight } from '../../stats.ts'
 
@@ -36,9 +36,6 @@ export const gapWords = (seconds: number) => {
   }
   return minutes < 60 ? `${minutes} min` : hours(minutes * 60)
 }
-
-// « de 12 min », « d’une heure »
-const ofWords = (phrase: string) => (vowelFirst(phrase) ? `d’${phrase}` : `de ${phrase}`)
 
 // The night's length against the usual one
 const lengthSentence = (slept: number, usual: number | null) => {
