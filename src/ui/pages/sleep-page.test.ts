@@ -57,6 +57,10 @@ const heading = (name: string | RegExp, level = 2) => HtmlLocator.role('heading'
 // A chart by the start of its label: its title, before the chart's own reading hint; folded ones
 // among the hidden (the test host opens no <details>)
 const chart = (name: RegExp) => HtmlLocator.role('img', { name, hidden: true })
+const schedule = HtmlLocator.role('list', {
+  name: 'Heures de coucher et de lever : flèches gauche et droite pour les lire',
+})
+const scheduleReadout = Locator.className('hud-readout')
 const todayMeals = HtmlLocator.role('list', { name: 'Repas d’aujourd’hui' })
 
 const CORE = ['Cette nuit', 'Tes 30 dernières nuits', 'Ton corps cette nuit']
@@ -146,9 +150,7 @@ describe('SleepPage', () => {
           )
         )
         .toExist()
-      yield* play
-        .expect(HtmlLocator.role('list', { name: 'Heures de coucher et de lever' }))
-        .toHaveText(/Nuit du mar\. 10 mars : 23:10 à 06:40$/u)
+      yield* play.expect(schedule).toHaveText(/Nuit du mar\. 10 mars : couché 23:10, levé 06:40$/u)
       yield* play.expect(Locator.text('Les phases, nuit par nuit')).toExist()
       yield* play
         .expect(Locator.text('En moyenne, 21 % de profond et 24 % de paradoxal, sur 3 nuits.'))
@@ -163,7 +165,45 @@ describe('SleepPage', () => {
       ]) {
         yield* play.expect(chart(name)).toExist()
       }
+      // The period's mean score against the one before, with its trend
+      yield* play
+        .expect(Locator.text(unbroken('Score moyen 78 sur 100, autant que la période d’avant.')))
+        .toExist()
       yield* play.expect(Locator.text('Comment c’est calculé')).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('reads one night of the schedule by keyboard, every night in its table', () => {
+    const { layer } = sleep([], {
+      over: { previous: { ...sleepViewOf(30).previous, sleep_score: 74.6 } },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SleepPage, { route: AppRoute.Sleep() })
+      yield* play.expect(scheduleReadout).toHaveText('Survole les nuitsSuis les nuits du doigt')
+      // From the last night measured, then the one before
+      yield* play.focus(schedule)
+      yield* play.press('ArrowLeft')
+      yield* play
+        .expect(scheduleReadout)
+        .toHaveText('Nuit du mar. 10 mars : couché 23:10, levé 06:40')
+      yield* play.press('ArrowLeft')
+      yield* play.expect(scheduleReadout).toHaveText(/^Nuit du lun\. 9 mars : couché/u)
+      yield* play.press('Home')
+      yield* play.expect(scheduleReadout).toHaveText(/^Nuit du sam\. 7 mars : couché/u)
+      yield* play.blur(schedule)
+      yield* play.expect(scheduleReadout).toHaveText('Survole les nuitsSuis les nuits du doigt')
+      yield* play
+        .expect(
+          HtmlLocator.role('row', { name: /^Nuit du mar\. 10 mars/u, hidden: true }).pipe(
+            Locator.inside(Locator.className('schedule'))
+          )
+        )
+        .toHaveText('Nuit du mar. 10 mars23:1006:40')
+      yield* play
+        .expect(
+          Locator.text(unbroken('Score moyen 78 sur 100, 3 points de plus que la période d’avant.'))
+        )
+        .toExist()
     }).pipe(over(layer))
   })
 

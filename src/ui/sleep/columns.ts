@@ -17,19 +17,12 @@ export interface Column {
   readonly awake_s: number
   readonly bed_min: number | null
   readonly wake_min: number | null
-  // From falling asleep to waking, by the timestamps (a DST night is an hour off the clock)
-  readonly span_min: number | null
 }
 
 const average = (values: ReadonlyArray<number | null>) => {
   const known = Arr.filter(values, (value) => value !== null)
   return Option.getOrNull(Num.divide(Num.sumAll(known), known.length))
 }
-
-const span = (night: SleepNight) =>
-  night.sleep_start === null || night.sleep_end === null
-    ? null
-    : (Date.parse(night.sleep_end) - Date.parse(night.sleep_start)) / 60_000
 
 export const columns = (nights: ReadonlyArray<SleepNight>, weekly: boolean): Array<Column> => {
   if (!weekly) {
@@ -42,7 +35,6 @@ export const columns = (nights: ReadonlyArray<SleepNight>, weekly: boolean): Arr
       awake_s: night.awake_s ?? 0,
       bed_min: night.bed_min,
       wake_min: night.wake_min,
-      span_min: span(night),
     }))
   }
   const weeks = new Map<string, Array<SleepNight>>()
@@ -66,7 +58,6 @@ export const columns = (nights: ReadonlyArray<SleepNight>, weekly: boolean): Arr
       awake_s: average(Arr.map(slept, (night) => night.awake_s)) ?? 0,
       bed_min: average(Arr.map(slept, (night) => night.bed_min)),
       wake_min: average(Arr.map(slept, (night) => night.wake_min)),
-      span_min: average(Arr.map(slept, (night) => span(night))),
     }
   })
 }

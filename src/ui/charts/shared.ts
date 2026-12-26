@@ -190,32 +190,35 @@ export const WatchWidth = Mount.makeStream('WatchWidth', {}, (node: Element) =>
 // Where the pointer is over the element, as a share of its width (0 at its left edge, 1 at its
 // right), and null once a mouse or a pen left it (a finger's readout stays, as with keptOnTouch).
 // An element's own pointer events say where the pointer is in the viewport, not in its box.
-export const FollowPointer = Mount.makeStream('FollowPointer', {}, (node: SVGElement) =>
-  Stream.callback<number | null>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        const listening = new AbortController()
-        const options = { signal: listening.signal }
-        const move = (event: PointerEvent) => {
-          const box = node.getBoundingClientRect()
-          Queue.offerUnsafe(queue, box.width > 0 ? (event.clientX - box.left) / box.width : 0)
-        }
-        node.addEventListener('pointermove', move, options)
-        node.addEventListener('pointerdown', move, options)
-        node.addEventListener(
-          'pointerleave',
-          (event) => {
-            if (event.pointerType !== 'touch') {
-              Queue.offerUnsafe(queue, null)
-            }
-          },
-          options
-        )
-        return listening
-      }),
-      (listening) => Effect.sync(() => listening.abort())
+export const FollowPointer = Mount.makeStream(
+  'FollowPointer',
+  {},
+  (node: Element & GlobalEventHandlers) =>
+    Stream.callback<number | null>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const listening = new AbortController()
+          const options = { signal: listening.signal }
+          const move = (event: PointerEvent) => {
+            const box = node.getBoundingClientRect()
+            Queue.offerUnsafe(queue, box.width > 0 ? (event.clientX - box.left) / box.width : 0)
+          }
+          node.addEventListener('pointermove', move, options)
+          node.addEventListener('pointerdown', move, options)
+          node.addEventListener(
+            'pointerleave',
+            (event: PointerEvent) => {
+              if (event.pointerType !== 'touch') {
+                Queue.offerUnsafe(queue, null)
+              }
+            },
+            options
+          )
+          return listening
+        }),
+        (listening) => Effect.sync(() => listening.abort())
+      )
     )
-  )
 )
 
 // The hovered mark's values, above it. Kept inside the chart: it moves left by as much of its own
