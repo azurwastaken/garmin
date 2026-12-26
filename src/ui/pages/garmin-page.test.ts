@@ -305,6 +305,27 @@ describe('GarminPage', () => {
       }).pipe(over(layer))
     })
 
+    test.effect('keeps the code Garmin asks through a close of its row and a reopen', () => {
+      const { layer, server } = serverOf(loggedOut)
+      return Effect.gen(function* () {
+        const play = yield* pageAt()
+        yield* fill(play, email, 'ada@example.org')
+        yield* fill(play, password, 'correct horse')
+        server.answers.push({ status: 'mfa', id: 'pending-1', method: 'email' })
+        yield* play.click(submit)
+        // Closed, the form is out of sight, still drawn
+        const shown = HtmlLocator.role('textbox', { name: 'Code reçu' })
+        yield* opening(play, 'Garmin')
+        yield* play.expect(shown).toBeAbsent()
+        yield* opening(play, 'Garmin')
+        yield* play.expect(shown).toExist()
+        yield* fill(play, code, '123456')
+        server.answers.push({ status: 'logged_in', account: 'Ada Lovelace' })
+        yield* play.click(button('Valider'))
+        assert.deepStrictEqual(server.codes, [{ id: 'pending-1', code: '123456' }])
+      }).pipe(over(layer))
+    })
+
     test.effect('keeps the password out of the messages, the commands and the models', () => {
       const { layer, server } = serverOf(loggedOut)
       return Effect.gen(function* () {

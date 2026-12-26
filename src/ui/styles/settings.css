@@ -472,6 +472,9 @@
 .account-body > * {
   margin: 0;
 }
+.account-body[hidden] {
+  display: none;
+}
 .account-actions {
   gap: 8px 24px;
 }

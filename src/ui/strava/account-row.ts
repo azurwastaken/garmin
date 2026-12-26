@@ -51,7 +51,7 @@ export interface AccountState {
   readonly sub: string
 }
 
-// Open, it shows its detail; one that needs a hand opens by itself (see its caller)
+// Open, it shows its detail, held while closed; one that needs a hand opens by itself (see its caller)
 export const AccountRow = <M, const C extends ReadonlyArray<View.Input<M, unknown>>>(
   h: Html.H<M>,
   account: {
@@ -87,9 +87,9 @@ export const AccountRow = <M, const C extends ReadonlyArray<View.Input<M, unknow
             Icon(h, 'chevron-down', 18)
           )
       ),
-      account.open &&
-        h.div
-          .class('account-body')
-          .attr('id', `account-${account.key}`)
-          .children(...body)
+      // Closed, it stays drawn and hidden: a login under way and what was typed survive a close
+      h.div
+        .class('account-body')
+        .attrs({ id: `account-${account.key}`, hidden: account.open ? undefined : '' })
+        .children(...body)
     )
