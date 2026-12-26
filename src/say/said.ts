@@ -18,7 +18,8 @@ import { foldedOf, writtenOf } from '../memory/done.ts'
 import { dueIn, DueJson } from '../memory/due.ts'
 import { weekdayOf } from '../memory/named.ts'
 import { MAX_TEXT } from '../memory/thing.ts'
-import { StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
+import { sameKey, StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
+import type { StatusPeriod } from '../morning/status.ts'
 import { words } from '../words.ts'
 
 // « Dis-moi »: one field for anything, without I/O. What the owner wrote or photographed goes to
@@ -162,6 +163,8 @@ export const DraftJson = Schema.Union([
     from: StatusDay,
     to: Schema.NullOr(StatusDay),
     note: StatusJson.fields.note,
+    // The period on file it would rewrite (its first day and its kind), as it was sorted
+    replaces: Schema.NullOr(StatusJson),
   }),
 ])
 export type Draft = typeof DraftJson.Type
@@ -189,6 +192,8 @@ export interface SaidContext {
   // Only while the body map is on: a pain is pinned on a structure it holds
   readonly catalog: Catalog | null
   readonly asking: boolean
+  // The status periods on file, while the day is on: a period kept rewrites the one of its key
+  readonly statuses: ReadonlyArray<StatusPeriod>
 }
 
 type Outcome = Result.Result<Draft, string>
@@ -442,7 +447,14 @@ const statusDraft = (
   const to = status.to === null ? null : periodDay(status.to, context.at, now.day)
   const period = { from, kind: status.status, note, ...(to === null ? {} : { to }) }
   return isStatus(period)
-    ? Result.succeed({ kind: 'status', status: status.status, from, to, note })
+    ? Result.succeed({
+        kind: 'status',
+        status: status.status,
+        from,
+        to,
+        note,
+        replaces: sameKey(context.statuses, { from, kind: status.status }),
+      })
     : Result.fail(`« ${note} » : sa fin tombe avant son début, ou la note est trop longue.`)
 }
 

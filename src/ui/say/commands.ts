@@ -4,7 +4,7 @@ import { Command, UiSchema } from 'effect/ui'
 
 import { PhotoJson } from '../../assistant/attachment.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
-import { StatusDay, StatusKindSchema } from '../../morning/status.ts'
+import { StatusDay, StatusJson, StatusKindSchema } from '../../morning/status.ts'
 import { DraftJson } from '../../say/said.ts'
 import type { Draft } from '../../say/said.ts'
 import { shrunk } from '../assistant/photo.ts'
@@ -20,7 +20,13 @@ export const KeptJson = Schema.Union([
   Schema.Struct({ kind: Schema.Literal('coffee'), time: InstantSchema }),
   Schema.Struct({ kind: Schema.Literal('thing'), ids: Schema.Array(InstantSchema) }),
   Schema.Struct({ kind: Schema.Literal('note'), time: InstantSchema }),
-  Schema.Struct({ kind: Schema.Literal('status'), from: StatusDay, status: StatusKindSchema }),
+  Schema.Struct({
+    kind: Schema.Literal('status'),
+    from: StatusDay,
+    status: StatusKindSchema,
+    // The period of its key it rewrote, put back by « Annuler »; none: it is deleted
+    replaced: Schema.NullOr(StatusJson),
+  }),
 ])
 export type Kept = typeof KeptJson.Type
 
@@ -177,7 +183,12 @@ const keep = (api: Calls, draft: Draft) => {
           note: draft.note,
           ...(draft.to === null ? {} : { to: draft.to }),
         }),
-        (period): Kept => ({ kind: 'status', from: period.from, status: period.kind })
+        ({ saved, replaced }): Kept => ({
+          kind: 'status',
+          from: saved.from,
+          status: saved.kind,
+          replaced,
+        })
       )
     }
   }
@@ -258,7 +269,9 @@ const undo = (api: Calls, kept: Kept) => {
       return Effect.asVoid(api.DeleteNote({ time: kept.time }))
     }
     case 'status': {
-      return Effect.asVoid(api.DeleteStatus({ from: kept.from, kind: kept.status }))
+      return kept.replaced === null
+        ? Effect.asVoid(api.DeleteStatus({ from: kept.from, kind: kept.status }))
+        : Effect.asVoid(api.SetStatus(kept.replaced))
     }
   }
 }

@@ -7,6 +7,7 @@ import { addDays, parisWall } from '../days.ts'
 import type { Feature } from '../features.ts'
 import { Memory } from '../memory/memory.ts'
 import { boardOf } from '../memory/thing.ts'
+import { Statuses } from '../morning/statuses.ts'
 import { Nutrition, todayOf } from '../nutrition/nutrition.ts'
 import { Settings } from '../settings.ts'
 import { Stats } from '../stats.ts'
@@ -70,5 +71,17 @@ export const say = Effect.fn('say')(function* (input: {
   const catalog = Arr.contains(features, 'body')
     ? yield* Anatomy.use((anatomy) => readableCatalog(anatomy))
     : null
-  return saidOf(answer, { text, photo: input.photo !== null, at, features, catalog, asking })
+  const statuses =
+    Arr.contains(features, 'today') && Arr.isReadonlyArrayNonEmpty(answer.statuses)
+      ? yield* Statuses.use((store) => store.list)
+      : []
+  return saidOf(answer, {
+    text,
+    photo: input.photo !== null,
+    at,
+    features,
+    catalog,
+    asking,
+    statuses,
+  })
 })

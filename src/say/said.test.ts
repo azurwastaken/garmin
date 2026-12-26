@@ -494,9 +494,36 @@ describe('what is said, sorted in drafts', () => {
         features: Arr.filter(FEATURES, (feature) => !(row.off ?? []).includes(feature)),
         catalog: (row.off ?? []).includes('body') ? null : anatomyCatalog,
         asking: isQuestion(row.said),
+        statuses: [],
       }
     )
     expect(said).toMatchObject(row.expected)
+  })
+
+  test('names the period on file a status would rewrite, of its first day and its kind', () => {
+    const ill = { from: '2026-12-21', to: '2026-12-22', kind: 'ill', note: 'grippe' } as const
+    const travel = { from: '2026-12-21', kind: 'travel', note: 'Lyon' } as const
+    const said = saidOf(
+      {
+        ...nothing,
+        statuses: [
+          { status: 'ill', from: 'depuis lundi', to: null, note: 'toujours malade' },
+          { status: 'injured', from: 'depuis lundi', to: null, note: 'mal au genou' },
+        ],
+      },
+      {
+        text: 'toujours malade depuis lundi, et mal au genou depuis lundi',
+        photo: false,
+        at: AT,
+        features: FEATURES,
+        catalog: null,
+        asking: false,
+        statuses: [travel, ill],
+      }
+    )
+    expect(
+      Arr.map(said.drafts, (draft) => (draft.kind === 'status' ? draft.replaces : 0))
+    ).toStrictEqual([ill, null])
   })
 
   test('keeps fifty things at once and says how many are left', () => {
@@ -509,6 +536,7 @@ describe('what is said, sorted in drafts', () => {
         features: FEATURES,
         catalog: null,
         asking: false,
+        statuses: [],
       }
     )
     expect(said.drafts).toHaveLength(MAX_DRAFTS)

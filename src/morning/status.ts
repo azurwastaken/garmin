@@ -72,6 +72,20 @@ export const overlapping = (
       (status.to === undefined || other.from <= status.to)
   )
 
+// The period on file under the key of `status` (its first day and its kind), the one setting
+// `status` rewrites; null when there is none
+export const sameKey = (
+  statuses: ReadonlyArray<StatusPeriod>,
+  { from, kind }: StatusKey
+): StatusPeriod | null =>
+  Option.getOrNull(Arr.findFirst(statuses, (other) => other.from === from && other.kind === kind))
+
+// A period set: as written, and the one of its key it rewrote (null: none)
+export interface Rewritten {
+  readonly saved: StatusPeriod
+  readonly replaced: StatusPeriod | null
+}
+
 // The kinds that keep sessions off a day
 export type RestingKind = 'ill' | 'injured'
 type Resting = StatusPeriod & { readonly kind: RestingKind }

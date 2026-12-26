@@ -857,7 +857,7 @@ const setStatus = tool(
     }),
     handler: (input) =>
       Effect.gen(function* () {
-        const saved = yield* Statuses.use((statuses) => statuses.set(input))
+        const { saved } = yield* Statuses.use((statuses) => statuses.set(input))
         return { saved, ...(yield* statusAnswer) }
       }),
   }

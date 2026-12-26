@@ -25,7 +25,10 @@ describe('Unwell', () => {
         .expectExact(ill)
         .expect(unwell)
         .toBeDisabled()
-        .resolve(SetStatus, { from: '2026-12-07', kind: 'ill', note: 'Je ne me sens pas bien' })
+        .resolve(SetStatus, {
+          saved: { from: '2026-12-07', kind: 'ill', note: 'Je ne me sens pas bien' },
+          replaced: null,
+        })
         .expectNone()
         .expect(unwell)
         .toBeDisabled(false)

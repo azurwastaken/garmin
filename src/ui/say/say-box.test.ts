@@ -8,6 +8,7 @@ import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
 import type { Feature } from '../../features.ts'
+import type { StatusPeriod } from '../../morning/status.ts'
 import type { Said } from '../../say/said.ts'
 import { apiOf } from '../testing.ts'
 
@@ -61,6 +62,8 @@ const serverOf = (options: {
   readonly assistant?: boolean
   readonly features?: ReadonlyArray<Feature>
   readonly say?: () => Effect.Effect<Said, Refused>
+  // The period of its key a status kept rewrites
+  readonly replaced?: StatusPeriod
 }) => {
   const calls: Array<readonly [string, unknown]> = []
   const log = <A>(name: string, payload: unknown, answer: A) =>
@@ -84,9 +87,22 @@ const serverOf = (options: {
     DeleteCaffeine: (payload) =>
       log('DeleteCaffeine', payload, { time: T2, kind: 'filter', mg: 95 }),
     ForgetThings: (payload) => log('ForgetThings', payload, []),
+    SetStatus: (payload) =>
+      log('SetStatus', payload, { saved: payload, replaced: options.replaced ?? null }),
+    DeleteStatus: (payload) => log('DeleteStatus', payload, { ...payload, note: 'malade' }),
   }).pipe(Layer.provideMerge(Layer.merge(TestHost.layer(), TestMediaQueries.layer)))
   return { calls, layer }
 }
+
+const ILL: StatusPeriod = { from: '2026-12-21', to: '2026-12-31', kind: 'ill', note: 'grippe' }
+const stillIll = (replaces: StatusPeriod | null): Said => ({
+  drafts: [
+    { kind: 'status', status: 'ill', from: '2026-12-21', to: null, note: 'malade', replaces },
+  ],
+  answer: null,
+  dropped: [],
+  at: AT,
+})
 
 const names = (calls: ReadonlyArray<readonly [string, unknown]>) => Arr.map(calls, ([name]) => name)
 const row = (kind: string, name: string) =>
@@ -258,6 +274,43 @@ describe('SayBox', () => {
       expect(server.calls).toStrictEqual([['LogCaffeine', { kind: 'double_long' }]])
       yield* play.click(button('Annuler'))
       expect(server.calls.at(-1)).toStrictEqual(['DeleteCaffeine', { time: T2 }])
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('puts back the period a kept one rewrote when it is undone', () => {
+    const server = serverOf({ say: () => Effect.succeed(stillIll(ILL)), replaced: ILL })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'toujours malade depuis lundi')
+      yield* play.click(button('Envoyer'))
+      yield* play
+        .expect(drafts)
+        .toHaveText(/Remplace la période du lundi 21 décembre au jeudi 31 décembre\./u)
+      yield* play.click(button('Garder'))
+      expect(server.calls.at(-1)).toStrictEqual([
+        'SetStatus',
+        { from: '2026-12-21', kind: 'ill', note: 'malade' },
+      ])
+      yield* play.click(button('Annuler'))
+      expect(server.calls.at(-1)).toStrictEqual(['SetStatus', ILL])
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('deletes a kept period that rewrote none when it is undone', () => {
+    const server = serverOf({ say: () => Effect.succeed(stillIll(null)) })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'malade depuis lundi')
+      yield* play.click(button('Envoyer'))
+      yield* play.expect(Locator.text('Remplace', { exact: false })).toBeAbsent()
+      yield* play.click(button('Garder'))
+      yield* play.click(button('Annuler'))
+      expect(server.calls.at(-1)).toStrictEqual([
+        'DeleteStatus',
+        { from: '2026-12-21', kind: 'ill' },
+      ])
     }).pipe(over(server.layer))
   })
 

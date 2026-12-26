@@ -14,7 +14,7 @@ import { PAIN_KIND_LABEL, PAIN_KINDS } from '../../journal/body-terms.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import { dueIn } from '../../memory/due.ts'
 import { StatusDay } from '../../morning/status.ts'
-import type { StatusKind } from '../../morning/status.ts'
+import type { StatusKind, StatusPeriod } from '../../morning/status.ts'
 import { DraftJson, isQuestion } from '../../say/said.ts'
 import type { Draft } from '../../say/said.ts'
 import { AskNote } from '../assistant/ask-note.ts'
@@ -140,6 +140,14 @@ const today = (at: number) => parisWall(at).day
 const dayWords = (day: string, at: number) =>
   day === today(at) ? 'aujourd’hui' : withYear(longDay, day, today(at))
 
+// A period on file in words, as « Remplace la période du … » ends: its days, never « aujourd’hui »
+const spanWords = (period: StatusPeriod, at: number) => {
+  const words = (day: string) => withYear(longDay, day, today(at))
+  return period.to === undefined
+    ? `du ${words(period.from)}, sans fin`
+    : `du ${words(period.from)} au ${words(period.to)}`
+}
+
 // The foods of a meal, each with its grams and its calories; those guessed said once
 const FoodMain = (h: Html.H<SayMessage>, draft: Extract<Draft, { kind: 'food' }>) => [
   h.ul
@@ -189,11 +197,16 @@ const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
       ]
     }
     case 'status': {
+      const { replaces } = draft
       return [
         h.p(
           `${STATUS_LABEL[draft.status]} depuis ${dayWords(draft.from, at)}${draft.to === null ? ', jusqu’à nouvel ordre' : `, jusqu’au ${dayWords(draft.to, at)}`}`
         ),
         h.small(draft.note),
+        replaces !== null &&
+          replaces.from === draft.from &&
+          replaces.kind === draft.status &&
+          h.small(`Remplace la période ${spanWords(replaces, at)}.`),
       ]
     }
   }
