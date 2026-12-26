@@ -93,7 +93,7 @@ describe('the goals’ words', () => {
     expect(whyWords('je dors mieux sans écran')).toBe('Parce que je dors mieux sans écran.')
     expect(whyWords('je dors mieux !')).toBe('Parce que je dors mieux !')
     expect(byWords('2026-12-31', '2026-12-24')).toBe('D’ici le 31 décembre, dans 7 jours')
-    expect(byWords('2026-12-25', '2026-12-24')).toBe('D’ici le 25 décembre, dans 1 jour')
+    expect(byWords('2026-12-25', '2026-12-24')).toBe('D’ici le 25 décembre, demain')
     expect(byWords('2026-12-24', '2026-12-24')).toBe('D’ici le 24 décembre, aujourd’hui')
     expect(byWords('2027-01-21', '2026-12-24')).toBe('D’ici le 21 janvier 2027, dans 4 semaines')
     expect(byWords('2027-03-01', '2026-12-24')).toBe('D’ici le 1er mars 2027, dans 2 mois')

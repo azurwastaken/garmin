@@ -6,6 +6,7 @@ import { shareOf } from '../../goals/adherence.ts'
 import type { DayState, Rate, Verdict } from '../../goals/adherence.ts'
 import type { ActionInput, Check, Goal, Metric } from '../../goals/goal.ts'
 import type { GoalView, Tried } from '../../goals/plans.ts'
+import { whenSaid } from '../map/race-words.ts'
 
 // What /objectifs and the home page say of a goal, in French: the metrics, a rate, a verdict, a
 // closed goal's day. A missed day is a fact, never a reproach.
@@ -203,16 +204,5 @@ export const goalsLead = (open: ReadonlyArray<Pick<GoalView, 'title' | 'followed
 export const byWords = (by: string, today: string) => {
   const days = daysBetween(today, by)
   const date = `D’ici le ${withYear(shortDate, by, today)}`
-  if (days < 0) {
-    return `${date}, la date est passée`
-  }
-  if (days === 0) {
-    return `${date}, aujourd’hui`
-  }
-  if (days < 14) {
-    return `${date}, dans ${days} jour${days > 1 ? 's' : ''}`
-  }
-  return days < 60
-    ? `${date}, dans ${Math.round(days / 7)} semaines`
-    : `${date}, dans ${Math.round(days / 30.44)} mois`
+  return days < 0 ? `${date}, la date est passée` : `${date}, ${whenSaid(days)}`
 }
