@@ -76,28 +76,40 @@ export const changeOf = (trend: Trend): Change | null => {
 export const raceDay = (projection: Projection) =>
   projection.kind === 'trend' ? Option.getOrNull(Arr.last(projection.ahead)) : null
 
-// The page's sentence: the race's distance today and how it moved, then where it leads. Null
-// without any prediction yet.
-export const timeLead = (read: Time | null, race: TargetRace | null) => {
-  if (read === null) {
-    return `${race?.name ?? 'La prochaine course'} est un trail. Les prédictions de Garmin, sur route, ne s’y appliquent pas.`
-  }
-  const { last, projection } = read
-  if (last === null) {
-    return null
-  }
-  const now = `${distanceName(read.label)}, ${unbroken(raceTime(last.value))} aujourd’hui`
+// How the time moved, as the card writes it under the figure: « 3 min de mieux qu'en novembre. »
+// Null without a trend over two weeks apart.
+export const changeSaid = (projection: Projection) => {
+  const change = projection.kind === 'trend' ? changeOf(projection) : null
+  return change === null ? null : unbroken(`${Str.capitalize(change.gain)} ${change.since}.`)
+}
+
+// Garmin's flat time today, then where its trend leads by race day when it reaches it
+const flatSaid = (last: Reading, projection: Projection, race: TargetRace | null) => {
+  const now = `Sur route plate, ${raceTime(last.value)} aujourd’hui`
   if (projection.kind === 'too-few') {
     const left = MIN_WEEKS - projection.weeks
     return `${now}. Encore ${left} semaine${left > 1 ? 's' : ''} de prédictions pour voir où ça mène.`
   }
-  const change = changeOf(projection)
-  const first = change === null ? `${now}.` : `${now}, ${change.gain} ${change.since}.`
   const ahead = raceDay(projection)
   return race === null || ahead === null
-    ? first
-    : // A race's name takes no article: « au Ronde des Cratères » is wrong, « au Marathon » too
-      `${first} Si ça continue, ${race.name} en ${unbroken(raceTime(ahead.value))} le ${longDay(race.date)}.`
+    ? `${now}.`
+    : `${now} et ${raceTime(ahead.value)} le ${longDay(race.date)} si ça continue.`
+}
+
+// The page's sentence: Garmin's flat time, then the course's own, two truths of two different
+// things, each said of which (the home and Courses say the course's). Null without any prediction.
+export const timeLead = (read: Time | null, race: TargetRace | null) => {
+  if (read === null) {
+    return `${race?.name ?? 'La prochaine course'} est un trail. Les prédictions de Garmin, sur route, ne s’y appliquent pas.`
+  }
+  if (read.last === null) {
+    return null
+  }
+  const course =
+    race?.predicted_s === null || race?.predicted_s === undefined
+      ? ''
+      : ` Sur le parcours de ta course, compte ${hours(race.predicted_s)}.`
+  return unbroken(`${flatSaid(read.last, read.projection, race)}${course}`)
 }
 
 // Where a ratio of the load stands against the zone where form builds safely
@@ -114,19 +126,21 @@ export const zoneOf = (ratio: number): Zone => {
 
 const ratioSaid = (ratio: number) => fmt(ratio, 2)
 
+// The ratio said as the drawing names it: the 7 days' load against the habit, 1 as usual
 const NOW_WORDS: Readonly<Record<Zone, (ratio: string) => string>> = {
   under: (ratio) =>
-    `Ta charge retombe, ${ratio} de ta moyenne. Des semaines régulières te feraient progresser.`,
-  in: (ratio) => `Ta charge est dans la zone où la forme se construit, ${ratio} de ta moyenne.`,
+    `Ta charge retombe, ${ratio} fois ton habitude. Des semaines régulières te feraient progresser.`,
+  in: (ratio) => `Ta charge est à ${ratio} fois ton habitude, là où la forme se construit.`,
   over: (ratio) =>
-    `Ta charge monte vite, ${ratio} de ta moyenne. Au-dessus de ${fmt(SAFE_HIGH, 1)}, le risque de blessure grandit.`,
-  spike: (ratio) => `Ta charge fait un pic, ${ratio} de ta moyenne. Lève le pied quelques jours.`,
+    `Ta charge monte trop vite, ${ratio} fois ton habitude. Au-dessus de ${fmt(SAFE_HIGH, 1)}, le risque de blessure grandit.`,
+  spike: (ratio) =>
+    `Ta charge fait un pic, ${ratio} fois ton habitude. Lève le pied quelques jours.`,
 }
 
 const AHEAD_WORDS: Readonly<Record<Zone, string>> = {
-  under: 'sous la zone. Une séance de plus la garderait dedans.',
-  in: 'dans la zone. Garde ce plan.',
-  over: 'au-dessus de la zone. Allège une séance.',
+  under: 'sous la zone où la forme se construit. Une séance de plus l’y garderait.',
+  in: 'là où la forme se construit. Garde ce plan.',
+  over: 'ça monte trop vite. Allège une séance.',
   spike: 'en plein pic. Allège une séance.',
 }
 
@@ -169,7 +183,7 @@ export const leversOf = (load: {
     now,
     {
       icon: 'calendar',
-      text: `Avec les séances prévues, elle sera à ${ratioSaid(ahead.ratio)} le ${longDay(ahead.day)}, ${AHEAD_WORDS[zoneOf(ahead.ratio)]}`,
+      text: `Avec les séances prévues, elle sera à ${ratioSaid(ahead.ratio)} fois ton habitude le ${longDay(ahead.day)}, ${AHEAD_WORDS[zoneOf(ahead.ratio)]}`,
     },
   ]
 }
