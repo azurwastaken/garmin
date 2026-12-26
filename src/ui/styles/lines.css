@@ -91,6 +91,12 @@
 .line-more {
   flex: none;
 }
+.line-more > summary {
+  min-height: 44px;
+  text-decoration: underline;
+  text-decoration-color: var(--field);
+  text-underline-offset: 3px;
+}
 .line-more[open] {
   flex: 1 0 100%;
 }

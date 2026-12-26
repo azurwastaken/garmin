@@ -224,7 +224,7 @@
   letter-spacing: -0.01em;
 }
 /* The serif's figures set a little closer; a chart's small ones stay in the grotesque */
-:root :is(.hero, .tile .value, .facts .value, .hud-fact .value, .ring) {
+:root :is(.hero, .tile .value, .facts .value, .ring) {
   letter-spacing: -0.01em;
 }
 :root .chart .tick {

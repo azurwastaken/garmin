@@ -28,11 +28,6 @@
   fill: var(--muted);
   font: 400 12px var(--figure);
 }
-.chart .endlabel {
-  fill: var(--ink-2);
-  font-size: 12px;
-  font-weight: 620;
-}
 .chart .line {
   fill: none;
   stroke-width: 2;

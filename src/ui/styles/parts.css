@@ -117,12 +117,6 @@ section > .card + .card {
 .grid > section {
   margin-top: 0;
 }
-.cols-4 {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-}
-.cols-3 {
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-}
 .cols-2 {
   grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
 }
@@ -168,13 +162,12 @@ a.card {
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-.tile,
-.stat {
+.tile {
   display: grid;
   align-content: start;
   gap: 4px;
 }
-:is(.tile, .facts, .hud-fact) .label {
+:is(.tile, .facts) .label {
   color: var(--ink-2);
   font-size: 14px;
   font-weight: 540;
@@ -202,7 +195,7 @@ a.card {
   gap: 20px 16px;
   margin-top: 16px;
 }
-:is(.facts, .hud-fact) .value {
+.facts .value {
   margin-top: 4px;
   font: var(--figure-weight) 24px/1.05 var(--figure);
   font-variant-numeric: tabular-nums;

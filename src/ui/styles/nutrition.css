@@ -1,21 +1,3 @@
-/* --- /sleep's meal card --- */
-.meals p {
-  margin: 6px 0;
-}
-.meal-actions {
-  margin: 14px 0 6px;
-}
-.meal-actions button.primary {
-  min-height: 48px;
-  min-width: 160px;
-}
-.meal-last {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-/* --- end meals --- */
 /* --- /nutrition: the weight as a trend, beside it the day, the plan and the supplements --- */
 .weight-page {
   gap: 24px;

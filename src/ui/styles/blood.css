@@ -177,7 +177,7 @@
   color: var(--muted);
   font-size: 14px;
 }
-details.blood-family > summary:not(.blood-x)::after {
+.blood-family > summary::after {
   margin-left: 8px;
 }
 .blood-family .blood-list > li.blood-row:last-child {

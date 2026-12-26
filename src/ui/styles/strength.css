@@ -59,8 +59,7 @@ p.renfo-warn {
   border-top: 1px solid var(--line);
 }
 .renfo-moves > li,
-.renfo-fold .lines > li,
-.renfo-pane-lines > li {
+.renfo-fold .lines > li {
   align-items: start;
 }
 .renfo-load {

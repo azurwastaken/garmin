@@ -532,6 +532,50 @@ details.assoc-list:not([open]) {
 .meal-why .note + .note {
   margin-top: 8px;
 }
+/* « J’ai dîné », another meal's form, the meals noted */
+.meals p {
+  margin: 8px 0;
+}
+.meal-actions {
+  margin: 16px 0 8px;
+}
+.meal-actions button.primary {
+  min-width: 160px;
+}
+.meal-other > summary {
+  min-height: 44px;
+  text-decoration: underline;
+}
+.meal-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.meal-list {
+  display: grid;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.meal-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--grid);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.meal-list li:last-child {
+  border-bottom: 0;
+}
+:is(.meal-last, .meal-list) button.secondary {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+}
 .analyses-page .page-head .note {
   margin-top: 8px;
 }

@@ -256,23 +256,14 @@
   }
 }
 
-/* What a row lets one correct, and « Saisir à la main »: words that open, a finger tall */
-.food-hand summary,
-.line-more summary,
-.goal details summary,
-.goal-new summary,
-.blood-more summary {
-  display: flex;
-  align-items: center;
+/* « Saisir à la main »: words that open, a finger tall */
+.food-hand > summary {
+  justify-self: start;
   min-height: 44px;
-  cursor: pointer;
+  font-size: 14px;
   text-decoration: underline;
   text-decoration-color: var(--field);
   text-underline-offset: 3px;
-}
-.food-hand summary {
-  justify-self: start;
-  font-size: 14px;
 }
 .food-grams {
   display: inline-flex;

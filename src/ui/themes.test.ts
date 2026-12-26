@@ -16,6 +16,7 @@ import {
   pipe,
 } from 'effect'
 
+import { painLevel } from '../anatomy/catalog.ts'
 import { PAGE_COLOR, THEMES } from '../features.ts'
 import type { Theme } from '../features.ts'
 
@@ -878,6 +879,21 @@ layer(Project.layer)((test) => {
         ).toStrictEqual([])
         // A hook that got a rule is no longer one
         expect(Arr.filter([...HOOKS], (name) => styled.has(name))).toStrictEqual([])
+        // And no rule outlives its class: a name no source writes any more (a pain's level is the
+        // anatomy's word, MapLibre's classes its own)
+        const written = new Set([
+          ...Arr.flatMap(ui, (source) =>
+            Arr.map([...Str.matchAll(source, /[a-z][\w-]*/giu)], ([word]) => word)
+          ),
+          ...Arr.map(Arr.range(0, 10), painLevel),
+        ])
+        expect(
+          pipe(
+            [...styled],
+            Arr.filter((name) => !written.has(name) && !Str.startsWith(name, 'maplibregl')),
+            Arr.sortBy(Order.String)
+          )
+        ).toStrictEqual([])
       })
     )
 

@@ -2,19 +2,6 @@
 
 /* The model's stage, here and on Renfo's page (strength/page/body-section.ts): the page's own ground,
    which the model is drawn for */
-.body-layout {
-  display: grid;
-  gap: 24px;
-  align-items: start;
-}
-@media (min-width: 1024px) {
-  .body-layout {
-    grid-template-columns: minmax(0, 1fr) 360px;
-  }
-}
-.body-layout > section {
-  margin-top: 0;
-}
 .body-stage {
   position: relative;
   height: clamp(380px, 70vh, 720px);
