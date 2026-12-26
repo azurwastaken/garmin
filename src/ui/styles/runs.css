@@ -1,1 +1,72 @@
-/* Tendances, what the runs become over the weeks */
+/* Tendances (ui/pages/runs-page.ts): the trend that matters large, the other measures small on the
+   same weeks, the four weeks and the records beside them from 1024px. */
+.runs-hero .hero-block {
+  display: grid;
+  gap: 8px;
+}
+.runs-chart-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 580;
+}
+.runs-chart-title b {
+  color: var(--ink);
+  font: 700 16px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.runs-hero .runs-chart-title {
+  margin-top: 32px;
+}
+.runs-hero .runs-chart-title + .chart,
+.runs-multiple .chart {
+  margin-top: 8px;
+}
+/* One table for every chart, folded at the end: theirs would say the same four times */
+.runs .chart .table-view {
+  display: none;
+}
+.runs-hero .legend {
+  margin-top: 32px;
+}
+.runs-small {
+  display: grid;
+  gap: 8px;
+  margin-top: 32px;
+}
+.runs-multiple + .runs-multiple {
+  border-top: 1px solid var(--line);
+}
+.runs-table,
+.runs-method {
+  margin-top: 32px;
+}
+.runs-method p {
+  max-width: 40em;
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.runs-all {
+  margin-top: 24px;
+}
+.runs .pane {
+  gap: 40px;
+}
+/* The small ones share the weeks of the last: its dates are theirs */
+.runs-multiple:not(:last-child) .tick[text-anchor] {
+  display: none;
+}
+.runs .pane .lines {
+  margin-top: 8px;
+}
+.runs .pane .line-side b {
+  font: 700 17px/1 var(--figure);
+}
+.runs .pane .facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
