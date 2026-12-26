@@ -19,10 +19,11 @@ import { isQuestion, saidOf, sayQuestion } from './said.ts'
 // « Dis-moi » over the app's services: the facts of the day read for a question only, Claude asked,
 // its answer sorted by said.ts. Nothing is written here.
 
-// A part of the facts, read only while its part of the app is on; one that cannot be read is left
-// out rather than failing the question
+// A part of the facts that cannot be read is left out rather than failing the question
+const orNone = <A, E, R>(read: Effect.Effect<A, E, R>) => Effect.orElseSucceed(read, () => null)
+// A part read only while its part of the app is on
 const partOf = <A, E, R>(on: boolean, read: Effect.Effect<A, E, R>) =>
-  on ? Effect.orElseSucceed(read, () => null) : Effect.succeed(null)
+  on ? orNone(read) : Effect.succeed(null)
 
 const factsNow = Effect.fnUntraced(function* (features: ReadonlyArray<Feature>, at: number) {
   const now = parisWall(at)
@@ -39,14 +40,8 @@ const factsNow = Effect.fnUntraced(function* (features: ReadonlyArray<Feature>, 
         todayOf
       )
     ),
-    partOf(
-      true,
-      Tools.use((tools) => tools.plannedWorkouts({ from: now.day, to: addDays(now.day, 6) }))
-    ),
-    partOf(
-      true,
-      Tools.use((tools) => tools.weeklyLoad({ weeks: 2 }))
-    ),
+    orNone(Tools.use((tools) => tools.plannedWorkouts({ from: now.day, to: addDays(now.day, 6) }))),
+    orNone(Tools.use((tools) => tools.weeklyLoad({ weeks: 2 }))),
     partOf(
       has('memory'),
       Effect.map(

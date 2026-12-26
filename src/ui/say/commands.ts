@@ -59,7 +59,6 @@ export const SayBoxMessage = UiSchema.TaggedEnum({
     at: Schema.Finite,
   },
   FailedSay: { asked: Schema.Finite, reason: Schema.String },
-  ClickedRetry: {},
   ClickedKeepAsIs: {},
   ClickedUsualCoffee: {},
   ClickedKeep: { key: Schema.Finite },
@@ -238,12 +237,9 @@ export class KeepAsIs extends Command.Service<KeepAsIs>()('say/KeepAsIs', {
     Effect.gen(function* () {
       const api = yield* Api
       return ({ text }) =>
-        api.Remember({ text }).pipe(
+        keep(api, { kind: 'thing', text }).pipe(
           Effect.match({
-            onSuccess: (things) =>
-              SayBoxMessage.KeptAsIs({
-                receipt: { kind: 'thing', ids: Arr.map(things, (thing) => thing.id) },
-              }),
+            onSuccess: (receipt) => SayBoxMessage.KeptAsIs({ receipt }),
             onFailure: (error) => SayBoxMessage.FailedWrite({ reason: failureOf(error) }),
           })
         )
@@ -252,8 +248,9 @@ export class KeepAsIs extends Command.Service<KeepAsIs>()('say/KeepAsIs', {
 }
 
 // A delete the server refused: what it would take back is gone already (only a 500 is no answer)
-const gone = (error: { readonly _tag: string }) => error instanceof Refused && error.status !== 500
-const deleted = <A, E extends { readonly _tag: string }>(call: Effect.Effect<A, E>) =>
+const isRefused = Schema.is(Refused)
+const gone = (error: unknown) => isRefused(error) && error.status !== 500
+const deleted = <A, E>(call: Effect.Effect<A, E>) =>
   Effect.catchIf(Effect.asVoid(call), gone, () => Effect.void)
 
 // What was just kept, taken back; what is gone already counts as taken back

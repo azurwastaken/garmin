@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it as test } from '@effect/vitest'
-import { Array as Arr, Duration, Effect, Layer } from 'effect'
+import { Array as Arr, Effect, Layer } from 'effect'
+import type { Duration } from 'effect'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay, TestMediaQueries } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -426,33 +427,37 @@ describe('SayBox', () => {
     }).pipe(over(server.layer))
   })
 
-  test('names what a question sends, of the parts on, its photo too', () => {
-    expect(leavesOf('je peux courir ?', true, ['today', 'body', 'nutrition', 'memory'])).toBe(
-      'Ta question, ta photo, tes nuits, tes séances, tes repas, ton poids, une maladie ou une blessure notée, tes douleurs et ce que tu as noté partent chez Claude.'
-    )
-    expect(leavesOf('je peux courir ?', false, [])).toBe(
-      'Ta question et tes séances partent chez Claude.'
-    )
-    expect(leavesOf('deux œufs', true, ['today'])).toBe(
-      'Ce que tu écris et ta photo partent chez Claude.'
-    )
-  })
+  test.effect('names what a question sends, of the parts on, its photo too', () =>
+    Effect.sync(() => {
+      expect(leavesOf('je peux courir ?', true, ['today', 'body', 'nutrition', 'memory'])).toBe(
+        'Ta question, ta photo, tes nuits, tes séances, tes repas, ton poids, une maladie ou une blessure notée, tes douleurs et ce que tu as noté partent chez Claude.'
+      )
+      expect(leavesOf('je peux courir ?', false, [])).toBe(
+        'Ta question et tes séances partent chez Claude.'
+      )
+      expect(leavesOf('deux œufs', true, ['today'])).toBe(
+        'Ce que tu écris et ta photo partent chez Claude.'
+      )
+    })
+  )
 
-  test('Back brings neither the open box nor « Annuler » back', () => {
-    const model = {
-      open: true,
-      desktop: false,
-      text: '',
-      photo: null,
-      state: { _tag: 'Writing' as const },
-      asked: 1,
-      next: 2,
-      pending: true,
-      error: null,
-      toast: { id: 1, receipts: [{ kind: 'coffee' as const, time: T2 }], error: null },
-    }
-    expect(restored(model)).toStrictEqual({ ...model, open: false, pending: false, toast: null })
-  })
+  test.effect('Back brings neither the open box nor « Annuler » back', () =>
+    Effect.sync(() => {
+      const model = {
+        open: true,
+        desktop: false,
+        text: '',
+        photo: null,
+        state: { _tag: 'Writing' as const },
+        asked: 1,
+        next: 2,
+        pending: true,
+        error: null,
+        toast: { id: 1, receipts: [{ kind: 'coffee' as const, time: T2 }], error: null },
+      }
+      expect(restored(model)).toStrictEqual({ ...model, open: false, pending: false, toast: null })
+    })
+  )
 
   test.effect('says a period to come from its first day', () => {
     const server = serverOf({

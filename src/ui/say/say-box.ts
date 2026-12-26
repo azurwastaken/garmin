@@ -6,14 +6,14 @@ import { Html, HtmlSubscription } from 'effect/ui/html'
 import { PhotoJson } from '../../assistant/attachment.ts'
 import { DRINK_KINDS, DRINKS } from '../../caffeine/intake.ts'
 import type { DrinkKind } from '../../caffeine/intake.ts'
-import { parisWall } from '../../days.ts'
+import { isDay, parisWall } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import { eaten } from '../../food/food.ts'
 import { fmt, longDay, withYear } from '../../format.ts'
 import { PAIN_KIND_LABEL, PAIN_KINDS } from '../../journal/body-terms.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import { dueIn } from '../../memory/due.ts'
-import { STATUS_KINDS, STATUS_WORDS, StatusDay } from '../../morning/status.ts'
+import { STATUS_KINDS, STATUS_WORDS } from '../../morning/status.ts'
 import type { StatusPeriod } from '../../morning/status.ts'
 import { DraftJson, isQuestion } from '../../say/said.ts'
 import type { Draft } from '../../say/said.ts'
@@ -267,8 +267,6 @@ const TextField = (
       .value(value)
       .on('input', ({ value: text }) => typed(text))
   )
-
-const isDay = Schema.is(StatusDay)
 
 const DayField = (
   h: Html.H<SayMessage>,
@@ -823,7 +821,6 @@ const SayBoxNoDeps = Html.component({
       ReadyPhoto: (photo) => $.evolve({ photo }),
       ClickedRemovePhoto: () => $.evolve({ photo: null }),
       SubmittedSay: ask,
-      ClickedRetry: ask,
       ClickedDropReading: () => $.evolve({ state: WRITING, asked: model.asked + 1 }),
       SortedSaid: ({ asked, drafts, answer, dropped, at }) => {
         if (asked !== model.asked) {
