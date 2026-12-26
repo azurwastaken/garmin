@@ -119,6 +119,53 @@ export const sumOf = (rates: ReadonlyArray<Rate>): Rate => ({
 export const shareOf = (rate: Rate): number | null =>
   Option.getOrNull(Num.divide(rate.done, rate.due))
 
+// A day drawn on /objectifs: its state, or free, a miss past what its week asked
+export type ShownState = DayState | 'free'
+
+export interface ShownDay {
+  readonly day: string
+  readonly state: ShownState
+}
+
+// A row of 7 days drawn, and what it asked: done, the days kept, even past the due; due, the
+// times a week over the days that can be asked (today too, still open), none under half of them
+export interface ShownWeek {
+  readonly days: ReadonlyArray<ShownDay>
+  readonly rate: Rate
+}
+
+const isAskable = (state: DayState) => state !== 'unknown' && state !== 'before'
+
+// In a row, the misses past the days still due are free, the oldest first; a row too little
+// known to ask anything keeps its misses, since nothing was judged
+const weekOf =
+  (perWeek: number) =>
+  (row: ReadonlyArray<{ readonly day: string; readonly state: DayState }>): ShownWeek => {
+    const askable = Arr.filter(row, (day) => isAskable(day.state)).length
+    const due = 2 * askable < row.length ? 0 : Math.round((perWeek * askable) / 7)
+    const done = Arr.filter(row, (day) => day.state === 'kept').length
+    const misses = Arr.filter(row, (day) => day.state === 'missed')
+    const open = Arr.filter(row, (day) => day.state === 'open').length
+    const spare = due === 0 ? 0 : Math.max(0, misses.length - Math.max(0, due - done - open))
+    const freed = new Set(Arr.map(Arr.take(misses, spare), (day) => day.day))
+    return {
+      days: Arr.map(row, (day) => (freed.has(day.day) ? { ...day, state: 'free' as const } : day)),
+      rate: { done, due },
+    }
+  }
+
+// The days shown in rows of 7, the oldest row first, today at the end of the last one
+export const weeksOf = (
+  perWeek: number,
+  days: ReadonlyArray<{ readonly day: string; readonly state: DayState }>
+): ReadonlyArray<ShownWeek> =>
+  pipe(
+    Arr.reverse(days),
+    Arr.chunksOf(7),
+    Arr.map((row) => weekOf(perWeek)(Arr.reverse(row))),
+    Arr.reverse
+  )
+
 // The days shown: two weeks, the shape a habit takes
 const SHOWN_DAYS = 14
 

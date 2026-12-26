@@ -1,9 +1,9 @@
-import { Array as Arr } from 'effect'
+import { Array as Arr, String as Str } from 'effect'
 
 import { daysBetween } from '../../days.ts'
 import { clock, fmt, hours, shortDate, withYear } from '../../format.ts'
 import { shareOf } from '../../goals/adherence.ts'
-import type { DayState, Rate, Verdict } from '../../goals/adherence.ts'
+import type { Rate, ShownState, Verdict } from '../../goals/adherence.ts'
 import type { ActionInput, Check, Goal, Metric } from '../../goals/goal.ts'
 import type { GoalView, Tried } from '../../goals/plans.ts'
 import { whenSaid } from '../map/race-words.ts'
@@ -43,6 +43,13 @@ export const checkWords = (check: Check) =>
   check.metric === 'bedtime'
     ? `couché avant ${check.before}`
     : `au moins ${fmt(check.at_least, 1)} ${METRIC_WORDS[check.metric].unit}`
+
+// What to write in a measure's field, its unit said when its name does not say it: Livres finis à
+// ce jour, Poids à ce jour, en kg
+export const measureFieldWords = (measure: { readonly label: string; readonly unit: string }) =>
+  measure.unit === '' || Str.includes(Str.toLowerCase(measure.unit))(Str.toLowerCase(measure.label))
+    ? `${measure.label} à ce jour`
+    : `${measure.label} à ce jour, en ${measure.unit}`
 
 // The days kept of the days due: 5 sur 7; null when nothing was due
 export const rateWords = (rate: Rate) => (rate.due === 0 ? null : `${rate.done} sur ${rate.due}`)
@@ -126,9 +133,10 @@ export const planActionWords = (action: ActionInput) =>
   `${action.cue}. ${action.per_week} fois par semaine${action.check === null ? '' : `, ${checkWords(action.check)}`}`
 
 // What a day of the week is for an action, for a screen reader
-export const STATE_WORDS: Readonly<Record<DayState, string>> = {
+export const STATE_WORDS: Readonly<Record<ShownState, string>> = {
   kept: 'tenu',
   missed: 'pas tenu',
+  free: 'pas prévu',
   unknown: 'pas de données',
   open: 'à faire',
   before: 'avant son début',

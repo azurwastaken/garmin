@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer, Option } from 'effect'
+import { Array as Arr, Effect, Layer, Option, String as Str } from 'effect'
 import { RpcClientError } from 'effect/rpc'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
@@ -51,6 +51,12 @@ const shown = (locator: Locator.Locator) =>
 // An action's last days, one of them, and today's tick
 const week = (action: string) => HtmlLocator.role('group', { name: `Derniers jours : ${action}` })
 const day = (action: string, named: string) => Locator.inside(week(action), button(named))
+// The row of an action's last 7 days, by its name
+const lastWeek = Locator.make('the row of the last 7 days', (root) =>
+  Arr.filter(Locator.all(root, Locator.className('goal-week-name')), (row) =>
+    Str.startsWith('7 derniers jours')(Locator.textOf(row))
+  )
+)
 const tick = (action: string) => button(`Fait aujourd’hui : ${action}`)
 // The way on chosen for a method
 const choice = (name: 'Garder' | 'Adapter' | 'Changer') =>
@@ -123,8 +129,16 @@ describe('GoalsPage', () => {
       yield* play
         .expect(text('Rends-la plus facile'))
         .toHaveText('Rends-la plus facile, ou change son moment.')
-      yield* play.expect(text('6 sur 7')).toExist()
-      yield* play.expect(text('3 sur 7')).toExist()
+      // Each row of days named, with what it kept of what it asked, today still open: 18-24
+      yield* play
+        .expect(Locator.inside(week('Lire dix pages'), Locator.className('goal-week-name')))
+        .toHaveCount(2)
+      yield* play
+        .expect(Locator.inside(week('Lire dix pages'), lastWeek))
+        .toHaveText('7 derniers jours5 sur 7')
+      yield* play
+        .expect(Locator.inside(week('Téléphone hors de la chambre'), lastWeek))
+        .toHaveText('7 derniers jours3 sur 7')
       // What the watch says of tonight, on time; its days are no buttons, nor has it a tick
       yield* play
         .expect(Locator.inside(Locator.className('good'), text('23:12')))
@@ -273,7 +287,7 @@ describe('GoalsPage', () => {
     const { layer, tracker } = page([READING])
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GoalsPage, {})
-      const books = HtmlLocator.label('Livres finis')
+      const books = HtmlLocator.label('Livres finis à ce jour')
       yield* play.type(books, 'deux')
       yield* play.submit(books)
       yield* play.expect(alert).toHaveText('Écris un nombre : 71,5.')
@@ -297,7 +311,7 @@ describe('GoalsPage', () => {
     }).pipe(Layer.provideMerge(TestHost.layer()))
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GoalsPage, {})
-      const books = HtmlLocator.label('Livres finis')
+      const books = HtmlLocator.label('Livres finis à ce jour')
       const title = Locator.inside(story, HtmlLocator.label('Je veux…'))
       yield* play.expect(books).toHaveValue('')
       yield* play.click(day('Lire dix pages', 'dimanche 20 décembre'))
@@ -327,7 +341,7 @@ describe('GoalsPage', () => {
     }).pipe(Layer.provideMerge(TestHost.layer()))
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GoalsPage, {})
-      const books = HtmlLocator.label('Livres finis')
+      const books = HtmlLocator.label('Livres finis à ce jour')
       const take = button('Commencer celle-ci : Le livre sur l’oreiller')
       yield* play.click(choice('Changer'))
       yield* play.click(button('Proposer trois méthodes'))
@@ -365,7 +379,7 @@ describe('GoalsPage', () => {
     }).pipe(Layer.provideMerge(TestHost.layer()))
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GoalsPage, {})
-      const books = HtmlLocator.label('Livres finis')
+      const books = HtmlLocator.label('Livres finis à ce jour')
       // A day's tick, under the actions
       yield* play.click(tick('Lire dix pages'))
       yield* play
@@ -678,8 +692,8 @@ describe('GoalsPage', () => {
         yield* play.expect(alert).toHaveText('Ce jour ne se coche pas.')
         yield* play.expect(tick('Lire dix pages')).toBeDisabled(false)
         // A cut network's own words are English: the page says it in its own
-        yield* play.type(HtmlLocator.label('Livres finis'), '2')
-        yield* play.submit(HtmlLocator.label('Livres finis'))
+        yield* play.type(HtmlLocator.label('Livres finis à ce jour'), '2')
+        yield* play.submit(HtmlLocator.label('Livres finis à ce jour'))
         yield* play.expect(alert).toHaveText('Le serveur ne répond pas.')
       }).pipe(over(layer))
     }

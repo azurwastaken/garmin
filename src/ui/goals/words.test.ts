@@ -13,6 +13,7 @@ import {
   goalsLead,
   nowPrefix,
   rateWords,
+  measureFieldWords,
   shortWords,
   triedWords,
   valueWords,
@@ -64,6 +65,14 @@ describe('the goals’ words', () => {
   test('count the days kept of the days due, and nothing when nothing was due', () => {
     expect(rateWords({ done: 5, due: 7 })).toBe('5 sur 7')
     expect(rateWords({ done: 0, due: 0 })).toBeNull()
+  })
+
+  test('says what to write in a measure’s field, with its unit when its name lacks it', () => {
+    expect(measureFieldWords({ label: 'Livres finis', unit: 'livres' })).toBe(
+      'Livres finis à ce jour'
+    )
+    expect(measureFieldWords({ label: 'Poids', unit: 'kg' })).toBe('Poids à ce jour, en kg')
+    expect(measureFieldWords({ label: 'Tractions', unit: '' })).toBe('Tractions à ce jour')
     expect(percentWords({ done: 13, due: 20 })).toBe('65')
     expect(percentWords({ done: 2, due: 3 })).toBe('67')
     expect(percentWords({ done: 0, due: 0 })).toBe('–')
