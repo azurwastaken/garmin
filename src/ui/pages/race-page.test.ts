@@ -189,8 +189,8 @@ const scene = (changes: Partial<MapScene> = {}): MapScene => ({
   bounds: race.bounds,
   cuts: [4],
   marks: [
-    { km: 4.2, label: 'Refuge ⏱ 09:30', kind: 'cutoff' },
-    { km: 8.4, label: '⏱ 09:15', kind: 'cutoff' },
+    { km: 4.2, label: 'Refuge, ferme à 09:30', kind: 'cutoff' },
+    { km: 8.4, label: 'Ferme à 09:15', kind: 'cutoff' },
   ],
   dem: IGN,
   ortho: PHOTOS,
@@ -344,7 +344,7 @@ describe('RacePage', () => {
         yield* play
           .expect(row(/^2 ?Descente/u))
           .toHaveText(
-            '2Descentekm 4,2 → 9,5−450 m -8,7 %5,2 km-effort7:33/km prévue40:001:12:002 gels, 333 ml'
+            '2Descentekm 4,2 → 9,5−450 m −8,7 %5,2 km-effort7:33/km prévue40:001:12:002 gels, 333 ml'
           )
         yield* play
           .expect(Locator.tag('td').pipe(Locator.inside(row(/^2 ?Descente/u))))

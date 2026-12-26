@@ -2,14 +2,15 @@
 import { DateTime, Option, String as Str, pipe } from 'effect'
 
 // The thousands separator is a narrow no-break space in every ICU we know of, but not in all of
-// them: one character for all, so that the server's HTML and the browser's render agree
+// them: one character for all, so that the server's HTML and the browser's render agree. A minus is
+// the sign, as wide as a plus, never the hyphen, and nothing before a zero
 export const fmt = (value: number | null | undefined, digits = 0) =>
   value === null || value === undefined
     ? '–'
-    : Str.replaceAll(
-        value.toLocaleString('fr-FR', { maximumFractionDigits: digits }),
-        /[\u00A0\u202F]/gu,
-        '\u202F'
+    : pipe(
+        value.toLocaleString('fr-FR', { maximumFractionDigits: digits, signDisplay: 'negative' }),
+        Str.replaceAll(/[\u00A0\u202F]/gu, '\u202F'),
+        Str.replace('-', '−')
       )
 
 // −48 %, +3,5 %: a small one keeps its tenth

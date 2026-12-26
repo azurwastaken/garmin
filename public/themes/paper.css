@@ -104,6 +104,7 @@
   --voice-spacing: -0.02em;
   --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --figure: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --figure-weight: 400;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   /* Square corners; what floats is held by a hairline, not a shadow */
   --round-1: 0px;
@@ -222,9 +223,8 @@
   font-weight: 460;
   letter-spacing: -0.01em;
 }
-/* Figures in the serif's book weight; a chart's small figures stay in the grotesque */
+/* The serif's figures set a little closer; a chart's small ones stay in the grotesque */
 :root :is(.hero, .tile .value, .facts .value, .hud-fact .value, .ring) {
-  font-weight: 400;
   letter-spacing: -0.01em;
 }
 :root .chart .tick {

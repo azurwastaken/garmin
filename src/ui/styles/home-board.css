@@ -186,7 +186,7 @@
   }
 }
 .board-figure {
-  font: 700 32px/1 var(--figure);
+  font: var(--figure-weight) 32px/1 var(--figure);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

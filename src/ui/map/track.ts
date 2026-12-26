@@ -85,12 +85,16 @@ export const marksOf = (
       const cutoff = Option.getOrUndefined(Arr.findFirst(cutoffs, at(aid.km)))
       return cutoff === undefined
         ? { km: aid.km, label: aid.name, kind: 'aid' }
-        : { km: aid.km, label: `${aid.name} ⏱ ${cutoff.time}`, kind: 'cutoff' }
+        : { km: aid.km, label: `${aid.name}, ferme à ${cutoff.time}`, kind: 'cutoff' }
     }),
     ...pipe(
       cutoffs,
       Arr.filter((cutoff) => !Arr.some(aids, at(cutoff.km))),
-      Arr.map((cutoff): MapMark => ({ km: cutoff.km, label: `⏱ ${cutoff.time}`, kind: 'cutoff' }))
+      Arr.map((cutoff): MapMark => ({
+        km: cutoff.km,
+        label: `Ferme à ${cutoff.time}`,
+        kind: 'cutoff',
+      }))
     ),
   ]
 }

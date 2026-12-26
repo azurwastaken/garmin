@@ -162,7 +162,7 @@
   margin: 8px 0 4px;
 }
 .weight-need-figure strong {
-  font: 700 34px/1 var(--figure);
+  font: var(--figure-weight) 34px/1 var(--figure);
   font-variant-numeric: tabular-nums;
 }
 .weight-need-figure small {

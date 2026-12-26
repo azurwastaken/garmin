@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   dayLabel,
+  fmt,
   dayLetter,
   hrvStatus,
   longDay,
@@ -55,6 +56,18 @@ describe('a session’s name', () => {
   test('is left as it is without one', () => {
     expect(sessionName('Footing 50 min et lignes droites')).toBe('Footing 50 min et lignes droites')
     expect(sessionName('Paris-Versailles')).toBe('Paris-Versailles')
+  })
+})
+
+describe('a figure', () => {
+  test.for([
+    [1250, 0, '1\u202F250'],
+    [-0.14, 1, '−0,1'],
+    [-0.04, 1, '0'],
+    [3.5, 1, '3,5'],
+    [null, 0, '–'],
+  ] as const)('writes %o with %d decimals as « %s »', ([value, digits, written]) => {
+    expect(fmt(value, digits)).toBe(written)
   })
 })
 

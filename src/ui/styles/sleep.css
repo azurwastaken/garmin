@@ -507,7 +507,7 @@ details.assoc-list:not([open]) {
   align-items: baseline;
   gap: 4px 12px;
   margin-top: 12px;
-  font: 700 40px/1 var(--figure);
+  font: var(--figure-weight) 40px/1 var(--figure);
   font-variant-numeric: tabular-nums;
 }
 .tonight-figure small {

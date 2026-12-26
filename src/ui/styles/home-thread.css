@@ -292,7 +292,7 @@ a.thread-title:hover {
 }
 .thread-figure {
   color: var(--ink);
-  font: 600 28px/1.1 var(--figure);
+  font: var(--figure-weight) 28px/1.1 var(--figure);
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
