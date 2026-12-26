@@ -328,6 +328,26 @@ describe('HomePage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('asks a new account to connect Garmin in the dial', () => {
+    const empty = dayViewOf(
+      dayInput({
+        clock: '10:00',
+        readings: [],
+        night: null,
+        plan: { kind: 'too-few', missing: ['plateau'], mornings: 0, reason: 'Pas assez de nuits.' },
+        garmin: { connected: false, trouble: 'Garmin non connecté', syncing: false, last_ok: null },
+      })
+    )
+    const { layer } = homeOf(empty)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.expect(Locator.inside(centre, heading('Rien de prévu'))).toExist()
+      yield* play
+        .expect(Locator.inside(centre, link('Connecter Garmin')))
+        .toHaveAttribute('href', '/garmin')
+    }).pipe(over(layer))
+  })
+
   // The server leaves out what a part that is off would give (day/view.ts); the page draws what is
   // left, and links only to the pages that are on
   const RACE = {

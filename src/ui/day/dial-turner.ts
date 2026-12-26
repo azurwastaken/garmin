@@ -43,10 +43,16 @@ const Act = (h: H, view: DayView, moment: Moment) => {
 }
 
 const Centre = (h: H, view: DayView, stop: Stop | null) => {
+  // No moment at all: the day's own action (a new account's « Connecter Garmin »)
   if (stop === null) {
+    const { action } = view.brief
     return h.div
       .class('dial-centre')
-      .children(h.p.class('dial-when').children(view.clock), h.h2('Rien de prévu'))
+      .children(
+        h.p.class('dial-when').children(view.clock),
+        h.h2('Rien de prévu'),
+        action !== null && h.a.class('cta').attr('href', action.href).children(action.label)
+      )
   }
   const { moment } = stop
   return h.div
