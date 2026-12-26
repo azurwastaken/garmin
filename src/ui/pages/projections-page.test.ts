@@ -231,8 +231,8 @@ describe('ProjectionsPage', () => {
             (node) => Locator.textOf(node)
           ),
           [
-            'Sortie longuedim. 6 déc.charge 140',
-            'Natationlun. 7 déc., non estimée, pas de séance récente de Natation',
+            'Sortie longue dim. 6 déc.charge 140',
+            'Natation lun. 7 déc., non estimée, pas de séance récente de Natation',
           ]
         )
         assert.deepStrictEqual(
@@ -359,7 +359,7 @@ describe('ProjectionsPage', () => {
   test.effect('gives a slope that reads zero no sign', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ProjectionsPage, {})
-      yield* play.expect(text('ton poids 0 kg par semaine')).toExist()
+      yield* play.expect(text('ton poids 0 kg par semaine')).toExist()
     }).pipe(
       over(
         projections(['races', 'nutrition'], {

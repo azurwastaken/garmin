@@ -55,7 +55,7 @@ describe('the goals’ words', () => {
     if (phone !== undefined) {
       expect(verdictWords({ kind: 'adapt', action: phone })).toStrictEqual({
         tone: 'wait',
-        title: 'C’est « Téléphone hors de la chambre » qui coince.',
+        title: 'C’est « Téléphone hors de la chambre » qui coince.',
         note: 'Rends-la plus facile, ou change son moment.',
       })
     }
@@ -147,7 +147,7 @@ describe('the goals’ words', () => {
     expect(phone).toBeDefined()
     if (phone !== undefined) {
       expect(goalsLead([view('Dormir', { kind: 'adapt', action: phone })])).toBe(
-        'Dormir coince sur « Téléphone hors de la chambre ».'
+        'Dormir coince sur « Téléphone hors de la chambre ».'
       )
     }
     expect(

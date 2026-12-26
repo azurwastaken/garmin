@@ -245,6 +245,7 @@ const Planned = (h: H, planned: ProjectionsView['load']['planned']) =>
                 .class('line-main')
                 .children(
                   session.name,
+                  ' ',
                   h.small(
                     session.load === null
                       ? `${dayLabel(session.day)}, non estimée, pas de séance récente de ${session.sport === null ? 'ce sport' : sport(session.sport)}`
@@ -347,7 +348,7 @@ const signed = (value: number, text: (magnitude: number) => string) => {
   return `${value < 0 ? '−' : '+'}${magnitude}`
 }
 const seconds = (value: number) => `${Math.round(value)} s`
-const kg = (value: number) => `${fmt(value, 1)} kg`
+const kg = (value: number) => `${fmt(value, 1)} kg`
 
 const Method = (h: H, view: ProjectionsView, nutrition: boolean) => {
   const slopes = [

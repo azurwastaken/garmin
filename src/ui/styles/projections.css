@@ -123,7 +123,8 @@
   margin-top: 24px;
 }
 .proj-others .facts {
-  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 16px 12px;
 }
 .projections .empty {
   max-width: 640px;

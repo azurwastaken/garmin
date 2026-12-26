@@ -211,8 +211,10 @@ const Side = (h: H, row: ActionAdherence) => {
         h.span
           .class('status', meets(check, row.now) ? 'good' : 'wait')
           .children(
-            h.span.class('goal-now').children(nowPrefix(check.metric)),
-            valueWords(check.metric, row.now)
+            h.span(
+              h.span.class('goal-now').children(nowPrefix(check.metric)),
+              valueWords(check.metric, row.now)
+            )
           )
       )
   }
@@ -306,7 +308,7 @@ const Actions = (
     h.p
       .class('sub')
       .children(
-        `« ${followed.name} », depuis le ${withYear(shortDate, followed.from, props.today)}`
+        `« ${followed.name} », depuis le ${withYear(shortDate, followed.from, props.today)}`
       ),
     h.ul.class('lines goal-actions').children(
       Arr.map(followed.adherence.actions, (row) =>
@@ -605,7 +607,7 @@ const GoalCardNoDeps = Html.component({
       h.h2(goal.title),
       goal.why !== null && h.p.class('sub').children(whyWords(goal.why)),
       goal.obstacle !== null &&
-        h.p.class('goal-obstacle').children(h.span('Ce qui bloque'), goal.obstacle),
+        h.p.class('goal-obstacle').children(h.span('Ce qui bloque'), ' ', goal.obstacle),
       figures &&
         h.div
           .class('goal-figures')

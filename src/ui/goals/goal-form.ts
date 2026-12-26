@@ -120,7 +120,7 @@ const QUESTIONS: ReadonlyArray<{
 }> = [
   {
     question: 'Qu’est-ce que tu veux changer ?',
-    hint: 'Une phrase, comme « Lire tous les soirs » ou « Cuisiner trois fois par semaine ».',
+    hint: 'Une phrase, comme « Lire tous les soirs » ou « Cuisiner trois fois par semaine ».',
     skip: null,
   },
   {
@@ -325,7 +325,7 @@ const NewGoalNoDeps = Html.component({
         .class('goal-answers')
         .children(
           Arr.map(answered(model.typed, step), (answer) =>
-            h.li.key(String(answer.step)).children(h.small(answer.label), answer.value)
+            h.li.key(String(answer.step)).children(h.small(answer.label), ' ', answer.value)
           )
         ),
       h.h2(question),
