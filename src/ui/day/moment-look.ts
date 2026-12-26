@@ -69,7 +69,9 @@ export const momentWhen = (moment: Moment) => {
     case 'missed': {
       return 'Pas faite'
     }
-    case 'done':
+    case 'done': {
+      return moment.clock ?? 'Fait'
+    }
     case 'ahead': {
       return moment.clock ?? 'Aujourd’hui'
     }

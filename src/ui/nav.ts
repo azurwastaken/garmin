@@ -117,6 +117,13 @@ const PLACES: ReadonlyArray<Omit<Place, 'href'>> = [
   },
 ]
 
+// A page the navigation leads to, rather than one opened from a page (a session, a race)
+export const isOwnPage = (tag: AppRoute['_tag']) =>
+  Arr.some(
+    [...Arr.flatMap(PLACES, ({ pages }) => pages), ...SETTINGS],
+    ({ route }) => route === tag
+  )
+
 // The places of the parts that are on, each with its pages that are on
 export const placesOf = (features: ReadonlyArray<Feature>): ReadonlyArray<Place> =>
   Arr.flatMap(PLACES, (place) => {

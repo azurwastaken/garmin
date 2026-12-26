@@ -7,7 +7,7 @@ import { DEFAULT_THEME, PAGE_COLOR } from '../features.ts'
 import type { Feature } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
-import { placeOf, placesOf, SETTINGS } from './nav.ts'
+import { isOwnPage, placeOf, placesOf, SETTINGS } from './nav.ts'
 import type { Page, Place, PlaceKey } from './nav.ts'
 import { AccessPage } from './pages/access-page.ts'
 import { ActivitiesPage } from './pages/activities-page.ts'
@@ -116,6 +116,15 @@ const SayButton = <M>(h: Html.H<M>) =>
     .attrs({ type: 'button', popovertarget: 'say' })
     .children(Icon(h, 'plus', 24), h.span('Dis-moi…'))
 
+// How a page arrives (styles/shell.css): one under the page left comes from the right, the page it
+// is under comes back from the left, any other just takes its place
+const movementOf = (from: AppRoute['_tag'], to: AppRoute['_tag']): ReadonlyArray<string> => {
+  if (placeOf(from) !== placeOf(to) || isOwnPage(from) === isOwnPage(to)) {
+    return []
+  }
+  return isOwnPage(from) ? ['deeper'] : ['back']
+}
+
 const NotFound = <M>(h: Html.H<M>) =>
   h.main
     .class('state')
@@ -133,7 +142,15 @@ const AppNoDeps = Html.component({
   queries: { settings: { query: GetSettings, args: () => ({}) } },
 }).make({
   init: ($) => ({ route: $.props.route }),
-  update: { ChangedRoute: (_, { route }) => ({ route }) },
+  update: {
+    // A search change (a period, a filter) redraws its page in place; another page arrives
+    ChangedRoute: ($, { route }) => {
+      const [from, to] = [$.model.route, route]
+      return AppRoute.printPath(from) === AppRoute.printPath(to)
+        ? { route }
+        : $.set({ route }).viewTransition(movementOf(from._tag, to._tag))
+    },
+  },
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
   ],
