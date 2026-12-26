@@ -2,7 +2,9 @@ import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import {
+  closer,
   followCamera,
+  frameOf,
   GLIDE_MS,
   groundOf,
   middle,
@@ -111,6 +113,31 @@ describe('orbitCamera', () => {
       expect(lat).toBeCloseTo(46, 9)
     }
     expect(orbitCamera(from, to, -20, 90_000).bearing).toBeCloseTo(340, 9)
+  })
+})
+
+describe('closer', () => {
+  const at = { x: 200, y: 150 }
+  const room = { left: 20, top: 90, right: 340, bottom: 270 }
+
+  test('brings a course drawn small to the room it has, its middle on the room’s', () => {
+    const drawn = frameOf([
+      { x: 180, y: 140 },
+      { x: 260, y: 170 },
+      { x: 200, y: 185 },
+    ])
+    expect(drawn).toStrictEqual({ left: 180, top: 140, right: 260, bottom: 185 })
+    const camera = closer(drawn, room, at)
+    // 80 by 45 px in 320 by 180: four times larger
+    expect(camera?.zoom).toBe(2)
+    const landed = (value: number, from: number, middle: number) => middle + (value - from) * 4
+    expect(landed(220, camera?.x ?? 0, at.x)).toBe(180)
+    expect(landed(162.5, camera?.y ?? 0, at.y)).toBe(180)
+  })
+
+  test('goes no closer than the relief is worth, and not at all when the room is full', () => {
+    expect(closer({ left: 200, top: 150, right: 201, bottom: 151 }, room, at)?.zoom).toBe(2)
+    expect(closer({ left: 0, top: 80, right: 400, bottom: 280 }, room, at)).toBeNull()
   })
 })
 

@@ -22,7 +22,9 @@ import type { Bounds } from '../../races/terrarium.ts'
 
 import type { MapScene } from './race-map.ts'
 import {
+  closer,
   followCamera,
+  frameOf,
   middle,
   orbitCamera,
   touchMovesMap,
@@ -63,6 +65,13 @@ const MAP_FR = {
   'CooperativeGesturesHandler.MobileHelpText': 'Deux doigts pour déplacer la carte',
 }
 const PADDING = 48
+// What the map's bar, its controls and its credits leave of it to the course (px from each side):
+// the bar over a wide map, under a phone's (race.css)
+const ROOM = {
+  wide: { left: 48, top: 112, right: 80, bottom: 48 },
+  narrow: { left: 32, top: 48, right: 72, bottom: 48 },
+}
+const WIDE = 560
 
 // What the map tells its page
 export interface MapEvents {
@@ -184,6 +193,24 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
     }
   }
 
+  // The whole course, as large as its room allows
+  const frame = ({ track, bounds }: MapScene) => {
+    map.fitBounds(boxOf(bounds), { padding: PADDING, animate: false })
+    const { clientWidth: width, clientHeight: height } = element
+    const { left, top, right, bottom } = width < WIDE ? ROOM.narrow : ROOM.wide
+    const camera = closer(
+      frameOf(Arr.map(track, ([lon, lat]) => map.project([lon, lat]))),
+      { left, top, right: width - right, bottom: height - bottom },
+      { x: width / 2, y: height / 2 }
+    )
+    if (camera !== null) {
+      map.jumpTo({
+        center: map.unproject([camera.x, camera.y]),
+        zoom: map.getZoom() + camera.zoom,
+      })
+    }
+  }
+
   // Point i of the course on the map: the camera there, the page's cursor on it
   const follow = (track: ReadonlyArray<TrackPoint>, i: number) => {
     const camera = followCamera(track, i)
@@ -300,7 +327,7 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
       map.triggerRepaint()
     }
     if (!same(from.bounds, to.bounds, sameNumber)) {
-      map.fitBounds(boxOf(to.bounds), { padding: PADDING })
+      frame(to)
     }
     if (from.ground !== to.ground) {
       for (const id of PHOTO_LAYERS) {
@@ -331,6 +358,7 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
     }
   }
 
+  frame(scene)
   place(scene.track, scene.marks)
   map.on('render', declutter)
   map.on('mousemove', 'route', (event) => {

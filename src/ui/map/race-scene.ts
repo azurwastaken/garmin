@@ -106,6 +106,59 @@ export const touchMovesMap = (cooperative: boolean, touches: number) => !coopera
 export const wheelMovesMap = (cooperative: boolean, ctrl: boolean, bypassed: boolean) =>
   !cooperative || ctrl || bypassed
 
+// A box on the screen (px)
+export interface Frame {
+  readonly left: number
+  readonly top: number
+  readonly right: number
+  readonly bottom: number
+}
+const middleOf = (frame: Frame) => ({
+  x: (frame.left + frame.right) / 2,
+  y: (frame.top + frame.bottom) / 2,
+})
+export const frameOf = (points: ReadonlyArray<{ readonly x: number; readonly y: number }>) =>
+  Arr.reduce(
+    points,
+    {
+      left: Number.POSITIVE_INFINITY,
+      top: Number.POSITIVE_INFINITY,
+      right: Number.NEGATIVE_INFINITY,
+      bottom: Number.NEGATIVE_INFINITY,
+    },
+    (frame, { x, y }): Frame => ({
+      left: Math.min(frame.left, x),
+      top: Math.min(frame.top, y),
+      right: Math.max(frame.right, x),
+      bottom: Math.max(frame.bottom, y),
+    })
+  )
+// Closer than this, the relief has no more to show
+const MAX_CLOSER = 2
+// MapLibre fits bounds as if seen from above: tilted, a course is small in the middle of the map.
+// How much closer (zoom levels) a course drawn in `drawn` fills `room`, and the point of the screen
+// to look at from there, on a screen whose middle is `at`; null when it fills it already.
+export const closer = (
+  drawn: Frame,
+  room: Frame,
+  at: { readonly x: number; readonly y: number }
+) => {
+  const fits = Math.min(
+    (room.right - room.left) / Math.max(1, drawn.right - drawn.left),
+    (room.bottom - room.top) / Math.max(1, drawn.bottom - drawn.top)
+  )
+  const scale = Math.min(fits, 2 ** MAX_CLOSER)
+  const course = middleOf(drawn)
+  const middleOfRoom = middleOf(room)
+  return scale > 1
+    ? {
+        zoom: Math.log2(scale),
+        x: course.x - (middleOfRoom.x - at.x) / scale,
+        y: course.y - (middleOfRoom.y - at.y) / scale,
+      }
+    : null
+}
+
 // A name on the map: the point it stands on, and its size (px)
 export interface NameBox {
   readonly x: number
