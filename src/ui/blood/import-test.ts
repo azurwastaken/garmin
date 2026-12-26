@@ -436,7 +436,15 @@ const ImportTestNoDeps = Html.component({
       },
       // Everything was held while it was sent: what is cleared is what was saved
       Saved: ({ day }) =>
-        $.evolve({ pending: false, open: false, saved: day, day: '', lines: [], unread: [] }),
+        $.evolve({
+          pending: false,
+          open: false,
+          saved: day,
+          day: '',
+          lines: [],
+          unread: [],
+          readError: null,
+        }),
       FailedSave: ({ reason }) => $.evolve({ pending: false, saveError: reason }),
     })
   },

@@ -67,7 +67,7 @@ const COUNTS = ['Aucune', 'Une', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept
 // « Trois », past nine in figures
 const counted = (count: number) => COUNTS[count] ?? fmt(count)
 
-const isUrgent = (row: Pick<BloodRow, 'level'>) =>
+export const isUrgent = (row: Pick<BloodRow, 'level'>) =>
   row.level.urgent.kind === 'low' || row.level.urgent.kind === 'high'
 
 // The page's sentence: how many values sit in the lab's range, how many to look at first, and

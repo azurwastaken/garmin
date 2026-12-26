@@ -11,13 +11,13 @@ import {
   RULE_HOURS,
   STANDARD_COFFEE_MG,
 } from '../../caffeine/kinetics.ts'
-import { clock, dayLabel, fmt, unbroken } from '../../format.ts'
+import { dayLabel, fmt, unbroken } from '../../format.ts'
 import { CafeCard } from '../caffeine/cafe-card.ts'
 import { CaffeineCurve } from '../caffeine/curve.ts'
 import { SleepComparison } from '../caffeine/sleep-comparison.ts'
 import { cafeLead } from '../caffeine/words.ts'
 import { LineChart } from '../charts/line-chart.ts'
-import { shortDay } from '../charts/shared.ts'
+import { formatValue, shortDay } from '../charts/shared.ts'
 import { StackedColumns } from '../charts/stacked-columns.ts'
 import { GetCaffeine } from '../queries/get-caffeine.ts'
 import { GetSettings } from '../queries/get-settings.ts'
@@ -29,8 +29,8 @@ import { AppRoute } from '../routes.ts'
 // association (caffeine/sleep.ts), are on /analyses beside the rest of the nights' analysis while
 // the sleep part is on, here otherwise.
 
-// Minutes after midnight as 13:52 (format.ts's clock counts from noon)
-const atMinute = (minutes: number) => clock(minutes - 720)
+// Minutes after midnight as 13:52
+const atMinute = (minutes: number) => formatValue({ kind: 'minuteOfDay' }, minutes)
 
 const DAY_SERIES = [{ key: 'mg', label: 'Caféine', color: 'var(--series-1)' }]
 

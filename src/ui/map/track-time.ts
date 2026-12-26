@@ -1,10 +1,10 @@
 // An activity's map and its minute charts on one cursor, without I/O: a track point (its seconds
 // from the start, track.ts's TrackPoint[4]) to a chart's minute and back.
 
-type Timed = readonly [number, number, number, number, number | null]
+import type { TrackPoint } from './track.ts'
 
 // The track point nearest a time (s); null when the track has no times
-export const pointAtTime = (track: ReadonlyArray<Timed>, seconds: number) => {
+export const pointAtTime = (track: ReadonlyArray<TrackPoint>, seconds: number) => {
   let best: number | null = null
   let gap = Number.POSITIVE_INFINITY
   for (const [i, point] of track.entries()) {
@@ -20,7 +20,7 @@ export const pointAtTime = (track: ReadonlyArray<Timed>, seconds: number) => {
 // The index of a track point's minute among the charts' minutes (which run from `first` with
 // none skipped); null without a time or past the charts
 export const minuteIndexAt = (
-  track: ReadonlyArray<Timed>,
+  track: ReadonlyArray<TrackPoint>,
   index: number,
   first: number,
   count: number

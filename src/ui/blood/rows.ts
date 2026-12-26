@@ -6,7 +6,7 @@ import { G158 } from '../../blood/markers.ts'
 import { fmt, percentSaid, shortDate, withYear } from '../../format.ts'
 import { Icon } from '../kit/icons.ts'
 
-import { PLAIN, rangeOf, standing } from './words.ts'
+import { isUrgent, PLAIN, rangeOf, standing } from './words.ts'
 
 // A test's rows on /bilans, as the rules read them: each value in plain words before the lab's term,
 // on a bar of the lab's range with its mark, said in words; its change since the last test against
@@ -178,9 +178,6 @@ export const ByGroup = <M>(h: Html.H<M>, rows: ReadonlyArray<BloodRow>, today: s
         RowList(h, group, members, today)
       )
   })
-
-const isUrgent = (row: BloodRow) =>
-  row.level.urgent.kind === 'low' || row.level.urgent.kind === 'high'
 
 // One alert per value a lab would telephone a doctor for, before anything else
 export const Alerts = <M>(

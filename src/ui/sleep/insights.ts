@@ -77,7 +77,7 @@ export const Insights = <M>(
     readonly floored: boolean
     readonly today: string
     readonly meals: SleepView['meals']
-    // The food diary is on: a meal at another time is noted there
+    // The food diary is on: what was eaten is noted in Repas, which has no hour; the card keeps the hours
     readonly diary: boolean
   }
 ) => {

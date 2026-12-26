@@ -9,7 +9,7 @@ import { Icon } from '../kit/icons.ts'
 import { GetAccess } from '../queries/get-access.ts'
 import { AccessTag } from '../queries/tags.ts'
 import { AppRoute } from '../routes.ts'
-import { Api } from '../rpc.ts'
+import { Api, REFETCH_BUDGET } from '../rpc.ts'
 import { dayOf, PARIS, timeOf } from '../strava/account-row.ts'
 
 // The applications allowed on the MCP (OAuth): who reads, what an access can do, each revocable,
@@ -71,7 +71,7 @@ const AccessPageNoDeps = Html.component({
             onSuccess: () => AccessPageMessage.SucceededRevokeAccess(),
             onFailure: () => AccessPageMessage.FailedRevokeAccess(),
           }),
-          Command.afterRefetch('5 seconds')
+          Command.afterRefetch(REFETCH_BUDGET)
         )
       ),
     SucceededRevokeAccess: ($) => $.model,
