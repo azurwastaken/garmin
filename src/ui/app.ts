@@ -141,7 +141,7 @@ const SayButton = <M>(h: Html.H<M>) =>
     })
     .children(
       Icon(h, 'plus', 24),
-      h.span('Dis-moi…'),
+      h.span('Dis-moi'),
       h.kbd.attr('aria-hidden', 'true').children('/')
     )
 

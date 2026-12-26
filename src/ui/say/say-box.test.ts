@@ -4,6 +4,7 @@ import { Array as Arr, Effect, Layer } from 'effect'
 import type { Duration } from 'effect'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay, TestMediaQueries } from 'effect/ui/html/testing'
+import { VirtualKeyboard } from 'effect/ui/kit'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
@@ -128,6 +129,13 @@ describe('SayBox', () => {
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SayBox, {})
       yield* play.press('/')
+      // It follows an iPhone's keyboard, which covers the page's bottom
+      yield* play.mounted(VirtualKeyboard.TrackKeyboard, {
+        top: 0,
+        bottom: 508,
+        inset: 336,
+        resizing: false,
+      })
       yield* play
         .expect(Locator.text('Ce que tu écris part chez Claude.', { exact: false }))
         .toExist()

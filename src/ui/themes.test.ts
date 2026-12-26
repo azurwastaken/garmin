@@ -355,7 +355,7 @@ const SCALE = new Set([0, 2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 96])
 // What lines a part up with another rather than spaces it: off the scale on purpose
 const LINED_UP = new Set([
   // Under the rail's round button: its height, then the space after it
-  '.places { padding: calc(72px + max(24px, env(safe-area-inset-top))) 8px max(16px, env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)) }',
+  '.places { padding: calc(76px + max(24px, env(safe-area-inset-top))) 8px max(16px, env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)) }',
   '.places { padding: calc(60px + max(12px, env(safe-area-inset-top))) 8px max(16px, env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)) }',
   // A page's name under its place's, past the place's 22px icon
   '.place-pages a { padding: 0 12px 0 46px }',
@@ -1147,6 +1147,8 @@ layer(Project.layer)((test) => {
           ...definedIn(css[theme]),
           ...definedIn(shared),
           ...Arr.flatMap(ui, (source) => setIn(source)),
+          // Written on the sheet by Effect UI's VirtualKeyboard, while a phone's keyboard is up
+          'keyboard-inset',
         ])
         // By the pages, by the shared rules, by the theme's own
         const read = new Set([...properties, ...readIn(shared), ...readIn(css[theme])])
@@ -1269,11 +1271,17 @@ layer(Project.layer)((test) => {
         Effect.gen(function* () {
           const { rules, at } = yield* sheet
           expect(at(undefined, '.places', 'position')).toBe('fixed')
-          expect(at(undefined, '.places', 'inset')).toContain('env(safe-area-inset-bottom)')
+          expect(at(undefined, '.places', 'padding')).toContain('env(safe-area-inset-bottom)')
           expect(at(undefined, '.say-button', 'inset')).toContain('env(safe-area-inset-bottom)')
           // The page's last line stays above the bar
           expect(at(undefined, '.view', 'padding')).toContain('var(--bar)')
           expect(at(undefined, '.view', 'padding')).toContain('env(safe-area-inset-bottom)')
+          // « Dis-moi » stands on the keyboard, its button in sight
+          for (const property of ['inset', 'max-height']) {
+            expect(at(undefined, '.say:popover-open', property), property).toContain(
+              'var(--keyboard-inset, 0px)'
+            )
+          }
           const corners = Arr.filter(rules, (d) =>
             Str.startsWith(d.within.at(-1) ?? '', '.maplibregl-pseudo-fullscreen')
           )
@@ -1487,7 +1495,7 @@ layer(Project.layer)((test) => {
       Effect.gen(function* () {
         const { css, shared } = yield* Project
         // A chart's axis and the bar's names, at the size the systems' own have them
-        const ALLOWED = new Set(['.chart .tick', '.chart .endlabel', '.place-link'])
+        const ALLOWED = new Set(['.chart .tick', '.chart .endlabel', '.place-link', '.say-button'])
         const small = pipe(
           outsideKeyframes(`${shared}\n${css[theme]}`),
           // From 600px wide, no phone

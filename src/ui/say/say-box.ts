@@ -1,7 +1,8 @@
 import { Array as Arr, Layer, Option, Schema, String as Str, Struct } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Command, Component } from 'effect/ui'
+import { Command, Component, Mount } from 'effect/ui'
 import { Html, HtmlSubscription } from 'effect/ui/html'
+import { VirtualKeyboard } from 'effect/ui/kit'
 
 import { PhotoJson } from '../../assistant/attachment.ts'
 import { ClockSchema, DRINK_KINDS, DRINKS } from '../../caffeine/intake.ts'
@@ -9,7 +10,7 @@ import type { DrinkKind } from '../../caffeine/intake.ts'
 import { isDay, parisWall } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import { eaten } from '../../food/food.ts'
-import { dayWords, fmt, longDay, withYear } from '../../format.ts'
+import { dayWords, fmt, longDay, unbroken, withYear } from '../../format.ts'
 import { PAIN_KIND_LABEL, PAIN_KINDS } from '../../journal/body-terms.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import { dueIn } from '../../memory/due.ts'
@@ -330,20 +331,20 @@ const DraftEdit = (h: Html.H<SayMessage>, row: Row, at: number) => {
           day === null ? undefined : edited(key, { ...draft, day })
         ),
         draft.foods.length > 1 &&
-          h.ul.children(
+          h.ul.class('draft-foods').children(
             Arr.map(draft.foods, ({ helping }, index) =>
               h.li.key(String(index)).children(
                 helping.name,
                 h.button
                   .attrs({ type: 'button', 'aria-label': `Retirer : ${helping.name}` })
-                  .class('secondary')
+                  .class('icon-button')
                   .on('click', () => {
                     const foods = Arr.remove(draft.foods, index)
                     return Arr.isReadonlyArrayNonEmpty(foods)
                       ? edited(key, { ...draft, foods })
                       : undefined
                   })
-                  .children('Retirer')
+                  .children(Icon(h, 'x', 18))
               )
             )
           ),
@@ -438,7 +439,7 @@ const DraftItem = (
         !options.alone &&
           h.button
             .attrs({ type: 'button' })
-            .class('secondary small')
+            .class('draft-keep')
             .disabled(options.pending)
             .on('click', SayBoxMessage.ClickedKeep({ key: row.key }))
             .children('Garder'),
@@ -498,7 +499,7 @@ const Sorted = (
   const alone = state.rows.length === 1
   return [
     h.div.class('say-body').children(
-      state.answer !== null && h.p.class('answer').children(state.answer),
+      state.answer !== null && h.p.class('answer').children(unbroken(state.answer)),
       Arr.isReadonlyArrayNonEmpty(state.rows)
         ? [
             h.p.class('say-count').children(countWords(state.rows.length)),
@@ -646,11 +647,14 @@ const Field = (h: Html.H<SayMessage>, model: Model, box: Box) => {
   return [
     h.div.class('say-body').children(
       empty &&
-        failed === null && [
-          h.p.class('say-lead').children(leadOf(box)),
-          Examples(h, box),
-          Shortcuts(h, box, model.pending),
-        ],
+        failed === null &&
+        h.div
+          .class('say-start')
+          .children(
+            h.p.class('say-lead').children(leadOf(box)),
+            Examples(h, box),
+            Shortcuts(h, box, model.pending)
+          ),
       failed !== null &&
         h.p
           .class('say-failed')
@@ -755,7 +759,7 @@ const Body = (h: Html.H<SayMessage>, model: Model, box: Box) => {
           .class('say-body')
           .children(
             Str.isNonEmpty(state.said) && h.p.class('say-asked').children(`« ${state.said} »`),
-            h.p.class('answer').children(state.answer),
+            h.p.class('answer').children(unbroken(state.answer)),
             Dropped(h, state.dropped)
           ),
         h.div.class('say-foot').children(Again(h, model.pending)),
@@ -998,6 +1002,9 @@ const SayBoxNoDeps = Html.component({
         .attr('data-state', model.state._tag)
         .popover('auto', model.open)
         .on('toggle', ({ open }) => SayBoxMessage.ToggledBox({ open }))
+        // An iPhone's keyboard covers the bottom of the page, the sheet's button with it: the
+        // sheet stands on `--keyboard-inset` (say.css)
+        .onMount(VirtualKeyboard.TrackKeyboard().pipe(Mount.map(() => Component.noop)))
         .children(
           h.div.class('say-head').children(
             h.h2.attr('id', 'say-title').children('Dis-moi'),

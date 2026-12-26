@@ -4,14 +4,16 @@
 
 .say:popover-open {
   position: fixed;
-  inset: auto 0 0;
+  /* On the keyboard, where it covers the page rather than resize it (VirtualKeyboard, say-box.ts) */
+  inset: auto 0 var(--keyboard-inset, 0px);
   display: flex;
   flex-direction: column;
   width: 100%;
   max-width: none;
-  max-height: calc(100dvh - 24px - env(safe-area-inset-top));
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - var(--keyboard-inset, 0px));
   margin: 0;
-  padding: 8px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+  padding: 8px max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom) - var(--keyboard-inset, 0px))
     max(16px, env(safe-area-inset-left));
   border: 0;
   border-radius: var(--round-4) var(--round-4) 0 0;
@@ -53,6 +55,17 @@
 }
 .say-body:empty {
   display: none;
+}
+/* The keyboard leaves it a few lines: it opens at its end, the shortcuts against the field, the
+   words above them a scroll away */
+.say-body:has(> .say-start) {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.say-start {
+  display: grid;
+  flex: none;
+  gap: 16px;
 }
 .say-lead {
   max-width: 30em;
@@ -306,6 +319,7 @@
 }
 .draft-foods li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   font-size: 16px;
@@ -322,10 +336,19 @@
   gap: 4px;
   margin: -8px -8px -8px 0;
 }
-.draft-side button.small {
-  margin-right: 4px;
-  border: 1px solid var(--line);
+/* A word rather than a box: its two neighbours are icons, on the line of what the draft is */
+.draft-keep {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--round-1);
   background: none;
+  color: var(--ink);
+  font: 620 14px/1.2 var(--sans);
+  cursor: pointer;
+}
+.draft-keep:hover {
+  background: var(--wash);
 }
 .draft-edit {
   display: grid;
@@ -336,8 +359,8 @@
   border-radius: var(--round-2);
   background: var(--wash);
 }
-.draft-edit .icon-button {
-  justify-self: start;
+.draft-edit .draft-foods .icon-button {
+  margin-right: -12px;
 }
 .draft .error {
   grid-area: error;
@@ -364,7 +387,7 @@
   padding-top: 12px;
 }
 .say-foot > button {
-  flex: 1 1 160px;
+  flex: 1 1 max-content;
 }
 
 @media (min-width: 600px) {
@@ -386,6 +409,9 @@
   }
   .say-body {
     padding: 24px 0 0;
+  }
+  .say-body:has(> .say-start) {
+    display: block;
   }
   .say-foot {
     padding-top: 24px;
