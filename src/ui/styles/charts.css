@@ -70,7 +70,7 @@
 .legend i.line {
   width: 14px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: min(1px, var(--round-1));
 }
 .legend i.band {
   opacity: 0.18;
@@ -120,7 +120,7 @@
   display: inline-block;
   width: 10px;
   height: 3px;
-  border-radius: 2px;
+  border-radius: min(2px, var(--round-1));
 }
 .tooltip .key.band {
   height: 8px;

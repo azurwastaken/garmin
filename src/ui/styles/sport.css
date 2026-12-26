@@ -149,7 +149,7 @@
 .effort i {
   width: 4px;
   height: 6px;
-  border-radius: 1px;
+  border-radius: min(1px, var(--round-1));
   background: var(--line);
 }
 .effort i:nth-child(2) {
