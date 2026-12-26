@@ -97,6 +97,8 @@ export const Handlers = WebRpcs.toLayer({
     ),
   Backfill: () => refusing(GarminSync.use((sync) => sync.backfill)),
 
+  Week: ({ week }) => refusing(Views.week(week)),
+  MoveWorkout: (move) => refusing(Views.moveWorkout(move)),
   Runs: ({ span }) => refusing(Views.runs(span)),
   Activities: ({ sport }) => refusing(Views.activities(sport)),
   Activity: ({ id }) => refusing(Views.activity(id)),

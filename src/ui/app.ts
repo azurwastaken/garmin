@@ -35,6 +35,7 @@ import { StrengthExercisesPage } from './pages/strength-exercises-page.ts'
 import { StrengthMovesPage } from './pages/strength-moves-page.ts'
 import { StrengthPage } from './pages/strength-page.ts'
 import { StrengthSessionPage } from './pages/strength-session-page.ts'
+import { WeekPage } from './pages/week-page.ts'
 import { GetSettings } from './queries/get-settings.ts'
 import { AppRoute, BARE, FEATURE_OF } from './routes.ts'
 
@@ -169,6 +170,7 @@ const AppNoDeps = Html.component({
         : AppRoute.match(route, {
             Home: () => HomePage(h, { key }),
             Memory: () => MemoryPage(h, { key }),
+            Week: (route) => WeekPage(h, { key, props: { route } }),
             Activities: (route) => ActivitiesPage(h, { key, props: { route } }),
             Activity: (route) => ActivityPage(h, { key, props: { route } }),
             Runs: (route) => RunsPage(h, { key, props: { route } }),

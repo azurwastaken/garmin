@@ -1,12 +1,17 @@
-import { Array as Arr } from 'effect'
+import { Array as Arr, Schema } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { instantOf } from '../caffeine/intake.ts'
+import { InstantSchema, instantOf } from '../caffeine/intake.ts'
 import type { Thing } from '../memory/thing.ts'
 
 import { dayMinute, momentsOf, nowOf } from './moments.ts'
 import type { Candidate, MomentsInput } from './moments.ts'
 import { DAY, activity, at } from './testing.ts'
+
+const id = Schema.decodeSync(InstantSchema)
+const GOAL = id('2026-12-01T08:00:00.000Z')
+const WALK = id('2026-12-01T08:00:00.001Z')
+const SLEEP = id('2026-12-01T08:00:00.002Z')
 
 const c = (id: string, kind: Candidate['kind'], extra: Partial<Candidate> = {}): Candidate => ({
   id,
@@ -164,16 +169,16 @@ describe('the moments', () => {
         ],
         actions: [
           {
-            goal: 'g',
-            action: 'a1',
+            goal: GOAL,
+            action: WALK,
             text: 'Marcher 20 min',
             cue: 'après le déjeuner',
             kept: false,
             by_hand: true,
           },
           {
-            goal: 'g',
-            action: 'a2',
+            goal: GOAL,
+            action: SLEEP,
             text: 'Dormir 7 h',
             cue: 'le soir',
             kept: true,
@@ -212,7 +217,7 @@ describe('the moments', () => {
       id: 'action:g:a1',
       detail: 'après le déjeuner',
       place: 'ahead',
-      tick: { of: 'action', goal: 'g', action: 'a1' },
+      tick: { of: 'action', goal: GOAL, action: 'a1' },
     })
     expect(anytime[4]?.tick).toBeNull()
     expect(anytime[1]).toMatchObject({ minutes: 45, sport: 'running', place: 'sport' })

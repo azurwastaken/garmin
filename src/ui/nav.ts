@@ -18,6 +18,7 @@ export type PlaceKey = 'day' | 'sport' | 'meals' | 'health' | 'ahead'
 const PLACE: Record<AppRoute['_tag'], PlaceKey | 'settings' | null> = {
   Home: 'day',
   Memory: 'day',
+  Week: 'sport',
   Activities: 'sport',
   Activity: 'sport',
   Runs: 'sport',
@@ -77,6 +78,7 @@ const PLACES: ReadonlyArray<Omit<Place, 'href'>> = [
     label: 'Sport',
     icon: 'activity',
     pages: [
+      { route: 'Week', href: AppRoute.Week.href(), label: 'Semaine' },
       { route: 'Activities', href: AppRoute.Activities.href(), label: 'Séances' },
       { route: 'Runs', href: AppRoute.Runs.href(), label: 'Tendances' },
       { route: 'Strength', href: AppRoute.Strength.href(), label: 'Renfo' },

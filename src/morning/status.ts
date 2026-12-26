@@ -1,6 +1,6 @@
 import { Array as Arr, Option, Order, Schema, pipe } from 'effect'
 
-import { isDay } from '../days.ts'
+import { isDay, mondayOf } from '../days.ts'
 
 // The athlete's status periods, without I/O: ill, injured, travelling or on holiday from one day
 // to another (or until further notice). One file each in data/status/ (the source of truth, as
@@ -11,6 +11,11 @@ import { isDay } from '../days.ts'
 export const StatusDay = Schema.String.check(
   Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u),
   Schema.makeFilter((day) => isDay(day) || 'a real day, YYYY-MM-DD')
+)
+
+// A Monday, a week's key (the week's page)
+export const Monday = StatusDay.check(
+  Schema.makeFilter((day) => (isDay(day) && mondayOf(day) === day) || 'a Monday, YYYY-MM-DD')
 )
 
 // The order of precedence: an illness outweighs an injury, which outweighs a trip

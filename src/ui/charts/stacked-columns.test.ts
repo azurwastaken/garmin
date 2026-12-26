@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect } from 'effect'
+import { Array as Arr, Effect } from 'effect'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
@@ -131,6 +131,33 @@ describe('StackedColumns', () => {
       yield* play.expect(chart).toHaveText('00,51')
       yield* play.keydown(chart, 'ArrowLeft')
       yield* play.expectIgnored()
+    }).pipe(over(TestHost.layer()))
+  )
+
+  test.effect('lays a link over each column that leads somewhere, read as its column', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(StackedColumns, {
+        ...props,
+        columns: Arr.map(props.columns, (column) => ({
+          ...column,
+          href: `/semaine?week=${column.key}`,
+        })),
+      })
+      const second = HtmlLocator.role('link', { name: 'Semaine du 26 oct.' })
+      yield* play.expect(HtmlLocator.role('link')).toHaveCount(3)
+      yield* play.expect(second).toHaveAttribute('href', '/semaine?week=2026-10-26')
+      yield* play
+        .expect(second)
+        .toHaveAttribute(
+          'style',
+          'position:absolute;left:36.458%;width:31.146%;top:5.455%;height:83.636%'
+        )
+      yield* play.fire(second, 'pointerenter', { pointerType: 'mouse' })
+      yield* play.expect(tooltip).toHaveText(/Semaine du 26 oct\./u)
+      yield* play.fire(second, 'pointerleave', { pointerType: 'mouse' })
+      yield* play.expect(tooltip).toBeAbsent()
+      yield* play.focus(second)
+      yield* play.expect(readout).toHaveText(/^Semaine du 26 oct\. : Facile 12,5 km/u)
     }).pipe(over(TestHost.layer()))
   )
 

@@ -20,7 +20,7 @@ describe('the navigation', () => {
   test('puts every page in five places, the settings apart', () => {
     expect(labels(FEATURES)).toStrictEqual([
       ['Jour', ['Aujourd’hui', 'Mémoire']],
-      ['Sport', ['Séances', 'Tendances', 'Renfo']],
+      ['Sport', ['Semaine', 'Séances', 'Tendances', 'Renfo']],
       ['Repas', ['Repas', 'Poids', 'Café']],
       ['Santé', ['Sommeil', 'Corps', 'Bilans', 'Analyses']],
       ['Cap', ['Objectifs', 'Courses', 'Projections']],
@@ -36,7 +36,7 @@ describe('the navigation', () => {
   test('keeps the core’s places alone while every part is off', () => {
     expect(labels([])).toStrictEqual([
       ['Jour', ['Aujourd’hui']],
-      ['Sport', ['Séances', 'Tendances']],
+      ['Sport', ['Semaine', 'Séances', 'Tendances']],
       ['Santé', ['Sommeil']],
       ['Cap', ['Projections']],
     ])
@@ -52,8 +52,8 @@ describe('the navigation', () => {
     { features: ['caffeine'], place: ['Repas', ['Café']], href: '/cafe' },
     {
       features: ['strength'],
-      place: ['Sport', ['Séances', 'Tendances', 'Renfo']],
-      href: '/activities',
+      place: ['Sport', ['Semaine', 'Séances', 'Tendances', 'Renfo']],
+      href: '/semaine',
     },
   ] as const)('puts the pages of $features in their place', ({ features, place, href }) => {
     const found = placeIn(features, place[0])
@@ -92,6 +92,7 @@ describe('the navigation', () => {
     expect(placeAt('/objectifs')).toBe('ahead')
     expect(placeAt('/races/marathon-de-paris-2027')).toBe('ahead')
     expect(placeAt('/projections')).toBe('ahead')
+    expect(placeAt('/semaine?week=2026-12-14')).toBe('sport')
     expect(placeAt('/activities/25161183480')).toBe('sport')
     expect(placeAt('/runs')).toBe('sport')
     expect(placeAt('/renfo/seance')).toBe('sport')

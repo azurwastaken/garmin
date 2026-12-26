@@ -205,7 +205,7 @@ export class Races extends Context.Service<
       // changes (raw_files stamps each ingest)
       const kept = yield* Ref.make<{
         readonly key: string
-        readonly best: ReturnType<typeof bestEffort>
+        readonly best: Run | null
       } | null>(null)
       const reference = Effect.gen(function* () {
         const today = yield* parisToday

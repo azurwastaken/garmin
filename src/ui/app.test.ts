@@ -116,14 +116,14 @@ describe('App', () => {
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       const pages = HtmlLocator.role('navigation', { name: 'Sport' })
-      yield* play.expect(pages).toHaveText('SéancesTendancesRenfo')
+      yield* play.expect(pages).toHaveText('SemaineSéancesTendancesRenfo')
       yield* play
         .expect(Locator.inside(pages, HtmlLocator.role('link', { name: 'Tendances' })))
         .toHaveAttributes({ href: '/runs', 'aria-current': 'page' })
       // The place opens on its first page, lit while one of its others is shown
       yield* play
         .expect(placeIn('sport'))
-        .toHaveAttributes({ href: '/activities', 'aria-current': 'true' })
+        .toHaveAttributes({ href: '/semaine', 'aria-current': 'true' })
       yield* play.expect(button).toHaveAttribute('data-status', false)
     }).pipe(over(appAt('/runs?span=52', { theme: 'classic', features: ['strength'] })))
   )

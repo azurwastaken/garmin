@@ -8,6 +8,7 @@ import { fakeGarmin, json } from '../../test/garmin.ts'
 import { over } from '../../test/over.ts'
 import { Services } from '../app.ts'
 import { InstantSchema } from '../caffeine/intake.ts'
+import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { SlugSchema } from '../races/slug.ts'
 import { Settings } from '../settings.ts'
@@ -154,6 +155,48 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           ])
         )
         expect([activity, race, area, built]).toStrictEqual([null, null, null, null])
+      })
+    )
+
+    test.effect('reads an empty week, and refuses a move in French before Garmin hears of it', () =>
+      Effect.gen(function* () {
+        const [week, past, far] = yield* run(client, (api) =>
+          Effect.all([
+            api.Week({}),
+            Effect.flip(
+              api.MoveWorkout({
+                schedule_id: 1,
+                name: 'Footing',
+                from: '2020-01-07',
+                to: '2020-01-08',
+              })
+            ),
+            Effect.flip(
+              api.MoveWorkout({
+                schedule_id: 1,
+                name: 'Footing',
+                from: '2099-01-06',
+                to: '2099-02-06',
+              })
+            ),
+          ])
+        )
+        expect(week.days.length).toBe(7)
+        expect(week.says).toStrictEqual(['Aucune séance ni nuit enregistrée pour cette semaine.'])
+        expect(week.volume.length).toBe(12)
+        expect(past).toMatchObject({
+          _tag: 'Refused',
+          status: 400,
+          message: 'Cette séance est passée, elle ne se déplace plus.',
+        })
+        expect(far.message).toBe('Choisis un jour de cette semaine ou de la suivante.')
+
+        // Every part on: each is read, and an empty history still says the same
+        yield* parts(client, FEATURES)
+        const full = yield* run(client, (api) => api.Week({}))
+        yield* parts(client, [])
+        expect(full.says).toStrictEqual(week.says)
+        expect([week.change, full.change]).toStrictEqual([null, null])
       })
     )
 

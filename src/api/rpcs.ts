@@ -20,7 +20,7 @@ import type { Meal } from '../meals/meal.ts'
 import { DueJson } from '../memory/due.ts'
 import { BOX_LENGTH, MAX_TEXT } from '../memory/thing.ts'
 import type { Thing } from '../memory/thing.ts'
-import { StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
+import { Monday, StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
@@ -54,6 +54,7 @@ import type {
   StrengthMovesView,
   StrengthRunView,
   StrengthView,
+  WeekView,
 } from './views.ts'
 
 // The web pages' calls (behind the web session): what their queries read and their buttons do,
@@ -139,6 +140,24 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('SyncNow', { error: Refused }),
   // The whole history, from the oldest activity: in the background, resumed until it completes
   Rpc.make('Backfill', { error: Refused }),
+
+  // The week's page: the week of a Monday (this one by default) as the coach reads it
+  Rpc.make('Week', {
+    payload: { week: opt(Monday) },
+    success: Json<WeekView>(),
+    error: Refused,
+  }),
+  // A session still to come moved to another day of its week or the next, on Garmin's calendar:
+  // the entry named as the week's page shows it
+  Rpc.make('MoveWorkout', {
+    payload: {
+      schedule_id: Schema.Int.check(Schema.isGreaterThan(0)),
+      name: Text(200),
+      from: StatusDay,
+      to: StatusDay,
+    },
+    error: Refused,
+  }),
 
   Rpc.make('Runs', {
     payload: { span: Schema.Literals(RUNS_SPANS) },
