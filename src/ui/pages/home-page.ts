@@ -12,6 +12,7 @@ import { HomeBoard } from '../day/home-board.ts'
 import { HomeDial } from '../day/home-dial.ts'
 import { HomeThread } from '../day/home-thread.ts'
 import { lightOf, PaintSky, tintOf } from '../day/sky.ts'
+import { WatchLine } from '../day/watch-line.ts'
 import { lastRead } from '../last-read.ts'
 import { GetDay } from '../queries/get-day.ts'
 import { GetSettings } from '../queries/get-settings.ts'
@@ -53,9 +54,10 @@ const HomeNoDeps = Html.component({
             .class('sky')
             .attr('aria-hidden', 'true')
             .onMount(PaintSky(sun)),
-        ...lastRead(h, h.queries.day, 'Ta journée ne se charge pas.', (view) =>
-          ARRANGED[home](h, view, features)
-        )
+        ...lastRead(h, h.queries.day, 'Ta journée ne se charge pas.', (view) => [
+          ...ARRANGED[home](h, view, features),
+          view.garmin.connected && WatchLine(h, { key: 'watch' }),
+        ])
       )
   },
 })
