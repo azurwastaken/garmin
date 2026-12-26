@@ -22,6 +22,7 @@ import { GoalsPage } from './pages/goals-page.ts'
 import { HomePage } from './pages/home-page.ts'
 import { LoginPage } from './pages/login-page.ts'
 import { MemoryPage } from './pages/memory-page.ts'
+import { NotFound } from './pages/not-found.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
 import { PasswordPage } from './pages/password-page.ts'
 import { ProjectionsPage } from './pages/projections-page.ts'
@@ -115,15 +116,6 @@ const SayButton = <M>(h: Html.H<M>) =>
     .class('say-button')
     .attrs({ type: 'button', popovertarget: 'say' })
     .children(Icon(h, 'plus', 24), h.span('Dis-moi…'))
-
-const NotFound = <M>(h: Html.H<M>) =>
-  h.main
-    .class('state')
-    .children(
-      h.h1('Page introuvable'),
-      h.p.class('sub').children('Cette adresse ne mène à aucune page de l’app.'),
-      h.a.class('cta').attr('href', AppRoute.Home.href()).children('Retour à l’accueil')
-    )
 
 const AppNoDeps = Html.component({
   name: 'App',
