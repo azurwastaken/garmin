@@ -571,6 +571,11 @@ a.moment-title::after {
   }
 }
 @media (max-width: 599px) {
+  /* A half without its other half takes the whole row */
+  .day-card[data-place='meals']:not(:has(+ [data-place='health'])),
+  .day-card[data-place='health']:first-child {
+    grid-column: 1 / -1;
+  }
   .day-card {
     padding: 16px;
   }

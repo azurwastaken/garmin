@@ -2,7 +2,7 @@ import { Array as Arr, DateTime, Option, Order, String as Str, pipe } from 'effe
 
 import type { CaffeineToday } from '../caffeine/kinetics.ts'
 import { addDays, daysBetween, minuteOf, parisWall } from '../days.ts'
-import { clock, longDay } from '../format.ts'
+import { clock, longDay, sessionName } from '../format.ts'
 import type { GoalView } from '../goals/plans.ts'
 import type { Things } from '../memory/thing.ts'
 import { EASY_SWAP_MIN } from '../morning/decision.ts'
@@ -111,7 +111,7 @@ const sessionsOf = (morning: Morning): Array<SessionToDo> => {
     const decided = morning.decision.sessions[index]
     return {
       id: session.id === null ? 'proposal' : String(session.id),
-      name: session.name,
+      name: sessionName(session.name),
       sport: session.sport,
       minutes: session.minutes,
       decided: decided === undefined ? null : sessionDetail(decided, session.minutes, morning.day),

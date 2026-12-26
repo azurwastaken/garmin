@@ -1,7 +1,7 @@
 import { Array as Arr, Number as Num } from 'effect'
 
 import { addDays, mondayOf } from '../days.ts'
-import { sport } from '../format.ts'
+import { sessionName, sport } from '../format.ts'
 import type { SessionKind } from '../morning/decision.ts'
 import { round } from '../numbers.ts'
 import { stillPlanned } from '../nutrition/day-type.ts'
@@ -41,7 +41,7 @@ export interface WeekInput {
 }
 
 const doneOf = (activity: WeekActivity): WeekSession => ({
-  name: activity.name ?? sport(activity.sport),
+  name: activity.name === null ? sport(activity.sport) : sessionName(activity.name),
   kind: null,
   sport: activity.sport,
   minutes: round(activity.minutes),
@@ -53,7 +53,7 @@ const doneOf = (activity: WeekActivity): WeekSession => ({
 const plannedOf =
   (missed: boolean) =>
   (planned: WeekPlanned): WeekSession => ({
-    name: planned.name,
+    name: sessionName(planned.name),
     kind: planned.kind,
     sport: planned.sport,
     minutes: round(planned.minutes),

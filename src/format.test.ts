@@ -1,7 +1,15 @@
 import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { dayLabel, dayLetter, hrvStatus, longDay, numericDay, sport } from './format.ts'
+import {
+  dayLabel,
+  dayLetter,
+  hrvStatus,
+  longDay,
+  numericDay,
+  sessionName,
+  sport,
+} from './format.ts'
 
 describe('a day written in French', () => {
   test.for([
@@ -31,6 +39,21 @@ describe('a day written in French', () => {
       'S',
       'D',
     ])
+  })
+})
+
+describe('a session’s name', () => {
+  test('loses the day its plan put in the middle', () => {
+    expect(sessionName('Reprise - sam 26/12 - Boucle sous 150')).toBe('Reprise · Boucle sous 150')
+    expect(sessionName('Renfo A - lun 30/11 - Lourd et lent (maison)')).toBe(
+      'Renfo A · Lourd et lent (maison)'
+    )
+    expect(sessionName('Sortie longue - dim. 3/1')).toBe('Sortie longue')
+  })
+
+  test('is left as it is without one', () => {
+    expect(sessionName('Footing 50 min et lignes droites')).toBe('Footing 50 min et lignes droites')
+    expect(sessionName('Paris-Versailles')).toBe('Paris-Versailles')
   })
 })
 
