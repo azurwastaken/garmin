@@ -179,12 +179,12 @@ const PeriodSection = <M>(h: Html.H<M>, view: SleepView) => {
       PeriodHead(h, view.span),
       h.p
         .class('period-sentence')
-        .children(periodSentence(view.span, view.averages, view.previous)),
+        .children(unbroken(periodSentence(view.span, view.averages, view.previous))),
       h.div
         .class('card period-schedule')
         .children(
           h.h3('Horaires'),
-          h.p.class('sub').children(scheduleSentence(view.averages)),
+          h.p.class('sub').children(unbroken(scheduleSentence(view.averages))),
           Schedule(h, { columns: cols, usual: view.averages })
         ),
       h.div.class('grid cols-2').children(

@@ -13,14 +13,7 @@ import { LineChart } from '../charts/line-chart.ts'
 import type { LinePoint } from '../charts/line-chart.ts'
 import { shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
-import {
-  changeOf,
-  distanceName,
-  leversOf,
-  raceDay,
-  timeLead,
-  weightSaid,
-} from '../projections/words.ts'
+import { distanceName, leversOf, raceDay, timeLead, weightSaid } from '../projections/words.ts'
 import type { Time } from '../projections/words.ts'
 import { GetProjections } from '../queries/get-projections.ts'
 import { GetRuns } from '../queries/get-runs.ts'
@@ -92,10 +85,10 @@ const Course = (h: H, race: TargetRace | null) =>
       raceLink(h, race, 'Voir la course')
     )
 
-// The time that matters: today's, how it moved, where it leads in its band, then its drawing
+// The time that matters, its band on race day, then its drawing: the page's sentence says how it
+// moved and where it leads
 const TimeHero = (h: H, time: Time & { readonly last: object }, race: TargetRace | null) => {
   const { projection } = time
-  const change = projection.kind === 'trend' ? changeOf(projection) : null
   const ahead = raceDay(projection)
   return h.section
     .key('time')
@@ -103,22 +96,16 @@ const TimeHero = (h: H, time: Time & { readonly last: object }, race: TargetRace
     .children(
       h.h2(`${distanceName(time.label)}, selon ta montre`),
       h.p.class('hero').children(hours(time.last.value)),
-      h.p
-        .class('proj-against')
-        .children(
-          change !== null && [h.strong(change.gain), ` ${change.since}. `],
-          h.span.class('muted').children('Une estimation de Garmin, sur route plate.')
-        ),
+      h.p.class('proj-against').children('Une estimation de Garmin, sur route plate.'),
       ahead !== null &&
         race !== null &&
+        hours(ahead.low) !== hours(ahead.high) &&
         h.p
-          .class('proj-ahead')
+          .class('proj-against')
           .children(
-            `Le ${longDay(race.date)}, si ça continue, `,
-            h.strong(hours(ahead.value)),
-            hours(ahead.low) === hours(ahead.high)
-              ? '.'
-              : `, entre ${hours(ahead.low)} et ${hours(ahead.high)}.`
+            unbroken(
+              `Le ${longDay(race.date)}, entre ${hours(ahead.low)} et ${hours(ahead.high)} si ça continue.`
+            )
           ),
       projection.kind === 'too-few'
         ? TooFew(h, projection.weeks, 'une prédiction Garmin')
@@ -224,7 +211,10 @@ const Levers = (h: H, load: ProjectionsView['load']) =>
           Arr.map(leversOf(load), (lever, index) =>
             h.li
               .key(String(index))
-              .children(Icon(h, lever.icon, 20), h.p.class('line-main').children(lever.text))
+              .children(
+                Icon(h, lever.icon, 20),
+                h.p.class('line-main').children(unbroken(lever.text))
+              )
           )
         )
     )
@@ -318,7 +308,7 @@ const Weight = (h: H, view: ProjectionsView) => {
     .class('card proj-weight')
     .children(
       h.h2('Poids'),
-      said !== null && h.p.class('proj-said').children(said),
+      said !== null && h.p.class('proj-said').children(unbroken(said)),
       projection.kind === 'too-few'
         ? TooFew(h, projection.weeks, 'une pesée')
         : [
@@ -423,22 +413,18 @@ const Loaded = (
       ? Empty(h)
       : [
           h.div
-            .key('top')
-            .class('proj-top')
+            .key('panes')
+            .class('with-pane', 'proj-page')
             .children(
-              hero,
+              h.div.class('proj-main').children(hero, hasLoad && Load(h, load)),
               h.div
-                .class('proj-pane')
+                .class('pane')
                 .children(
                   Others(h, parts.predictions, time?.last === null ? null : (time?.label ?? null)),
-                  Levers(h, load)
+                  Levers(h, load),
+                  hasWeight && Weight(h, view)
                 )
             ),
-          (hasLoad || hasWeight) &&
-            h.div
-              .key('more')
-              .class('proj-more')
-              .children(hasLoad && Load(h, load), parts.nutrition && Weight(h, view)),
         ],
     h.div
       .key('method')

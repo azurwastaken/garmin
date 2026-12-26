@@ -7,6 +7,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import { addDays } from '../../days.ts'
+import { unbroken } from '../../format.ts'
 import { leverWindows } from '../../nutrition/levers.ts'
 import { nutritionView } from '../../nutrition/nutrition.ts'
 import type { NutritionView } from '../../nutrition/nutrition.ts'
@@ -212,7 +213,7 @@ describe('NutritionPage', () => {
         )
         .toHaveAttribute('href', '/repas')
       yield* play
-        .expect(Locator.text('Déficit jusqu’au 31 janvier 2027, encore 53 jours.'))
+        .expect(Locator.text(unbroken('Déficit jusqu’au 31 janvier 2027, encore 53 jours.')))
         .toExist()
       yield* play
         .expect(Locator.inside(Locator.className('weight-plan'), Locator.tag('b')))

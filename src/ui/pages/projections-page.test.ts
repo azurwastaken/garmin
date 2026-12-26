@@ -9,6 +9,7 @@ import { Refused } from '../../api/rpcs.ts'
 import type { ProjectionsView } from '../../api/views.ts'
 import { addDays } from '../../days.ts'
 import type { Feature } from '../../features.ts'
+import { unbroken } from '../../format.ts'
 import type { Slug } from '../../races/slug.ts'
 import type { RunsView } from '../../stats.ts'
 import type { Projection } from '../../vision/trend.ts'
@@ -169,19 +170,20 @@ describe('ProjectionsPage', () => {
           )
         assert.deepStrictEqual(textsOf(play.root.all(H2)), [
           'Marathon, selon ta montre',
+          'Charge et forme',
           'Tes autres distances',
           'Ce qui le ferait bouger',
-          'Charge et forme',
           'Poids',
         ])
         yield* play.expect(Locator.className('hero')).toHaveText('3 h 37')
-        yield* play
-          .expect(Locator.className('proj-against'))
-          .toHaveText('3 min de mieux qu’en novembre. Une estimation de Garmin, sur route plate.')
-        // The uncertainty beside the figure on race day
-        yield* play
-          .expect(Locator.className('proj-ahead'))
-          .toHaveText('Le samedi 19 décembre, si ça continue, 3 h 36, entre 3 h 35 et 3 h 38.')
+        // The sentence says how it moved and where it leads: the card, its band only
+        assert.deepStrictEqual(
+          Arr.map(play.root.all(Locator.className('proj-against')), (node) => Locator.textOf(node)),
+          [
+            'Une estimation de Garmin, sur route plate.',
+            unbroken('Le samedi 19 décembre, entre 3 h 35 et 3 h 38 si ça continue.'),
+          ]
+        )
         yield* play
           .expect(Locator.className('proj-course'))
           .toHaveText(
@@ -193,7 +195,7 @@ describe('ProjectionsPage', () => {
         yield* play.expect(chart('Prédiction Garmin')).toExist()
 
         // The other distances, the race's own left out
-        const [others, load] = play.root.all(Locator.className('facts'))
+        const [load, others] = play.root.all(Locator.className('facts'))
         assert.deepStrictEqual(partsOf(others), [
           '5 km',
           '19:43',
@@ -214,7 +216,9 @@ describe('ProjectionsPage', () => {
           ),
           [
             'Ta charge est dans la zone où la forme se construit, 1,05 de ta moyenne.',
-            'Avec les séances prévues, elle sera à 1,6 le dimanche 6 décembre, en plein pic. Allège une séance.',
+            unbroken(
+              'Avec les séances prévues, elle sera à 1,6 le dimanche 6 décembre, en plein pic. Allège une séance.'
+            ),
           ]
         )
 
@@ -273,9 +277,9 @@ describe('ProjectionsPage', () => {
       const play = yield* HtmlPlay.make(ProjectionsPage, {})
       assert.deepStrictEqual(textsOf(play.root.all(H2)), [
         'Marathon, selon ta montre',
+        'Charge et forme',
         'Tes autres distances',
         'Ce qui le ferait bouger',
-        'Charge et forme',
       ])
       yield* play
         .expect(lead)
@@ -317,7 +321,7 @@ describe('ProjectionsPage', () => {
       yield* play
         .expect(text('Pas encore assez de recul'))
         .toHaveText('Pas encore assez de recul. 4 semaines sur les 6 qu’il faut, avec une pesée.')
-      yield* play.expect(text('Pas encore 28 jours de séances')).toExist()
+      yield* play.expect(text(unbroken('Pas encore 28 jours de séances'))).toExist()
       yield* play.expect(text('Rien n’est prévu au calendrier Garmin')).toExist()
       yield* play.expect(Locator.className('proj-load')).toBeAbsent()
     }).pipe(

@@ -127,7 +127,7 @@ a.thread-title:hover {
   color: var(--critical);
   font-weight: 620;
 }
-.thread-moment[data-state='missed'] .thread-state {
+.thread-moment:is([data-state='missed'], [data-state='done']) .thread-state {
   color: var(--muted);
 }
 .thread-moment[data-state='missed'] .thread-title {

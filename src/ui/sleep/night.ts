@@ -80,6 +80,7 @@ export const NightStrip = <M>(h: Html.H<M>, night: SleepNight, usual: UsualNight
           Arr.map(axis.ticks, (hour) =>
             h.span
               .key(String(hour))
+              .class(hour * 60 === axis.from && 'opens')
               .style({ left: at(hour * 60, axis) })
               .children(hourLabel(hour))
           )

@@ -1,13 +1,13 @@
 /* --- /nutrition: the weight as a trend, beside it the day, the plan and the supplements --- */
-.weight-page {
-  gap: 24px;
-}
 .weight-page section {
   margin-top: 0;
 }
 /* Before 1024px, one column in the order of importance: the trend, the day, the plan, the
    supplements, the ideas, the folds */
 @media (max-width: 1023px) {
+  .weight-page {
+    gap: 24px;
+  }
   .weight-main,
   .weight-pane {
     display: contents;

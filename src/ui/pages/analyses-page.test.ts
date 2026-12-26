@@ -10,6 +10,7 @@ import type { ANALYSIS_PERIODS } from '../../api/periods.ts'
 import { Refused } from '../../api/rpcs.ts'
 import type { AnalysesView } from '../../api/views.ts'
 import type { Feature } from '../../features.ts'
+import { unbroken } from '../../format.ts'
 import { App } from '../app.ts'
 import { AppRoute } from '../routes.ts'
 import { insightsOf, mealOf, TODAY } from '../sleep/testing.ts'
@@ -152,7 +153,9 @@ describe('AnalysesPage', () => {
       yield* play
         .expect(
           Locator.text(
-            'Il faut 5 nuits pour dire si tes horaires sont réguliers, tu en as 3. Le vendredi et le samedi, ta nuit se décale de 48 min plus tard.'
+            unbroken(
+              'Il faut 5 nuits pour dire si tes horaires sont réguliers, tu en as 3. Le vendredi et le samedi, ta nuit se décale de 48 min plus tard.'
+            )
           )
         )
         .toExist()

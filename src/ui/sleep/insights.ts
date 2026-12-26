@@ -2,7 +2,7 @@ import { Array as Arr, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { INSIGHT_MIN_DAYS } from '../../api/periods.ts'
-import { clock, fmt, fullDate, hours, shortDate } from '../../format.ts'
+import { clock, fmt, fullDate, hours, shortDate, unbroken } from '../../format.ts'
 import type {
   Measured,
   Plan,
@@ -99,7 +99,7 @@ export const RegularitySection = <M>(h: Html.H<M>, regularity: Regularity) => {
     .class('card')
     .children(
       h.h2('Régularité'),
-      h.p.children(regularityWords(regularity)),
+      h.p.children(unbroken(regularityWords(regularity))),
       h.details.children(
         h.summary('Soir par soir'),
         h.ul

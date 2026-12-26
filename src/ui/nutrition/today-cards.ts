@@ -2,7 +2,7 @@ import { Array as Arr, Option, String as Str } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { daysBetween } from '../../days.ts'
-import { fmt, shortDate, withYear } from '../../format.ts'
+import { fmt, shortDate, unbroken, withYear } from '../../format.ts'
 import type { NutritionView } from '../../nutrition/nutrition.ts'
 import type { Phase } from '../../nutrition/plan.ts'
 import { AppRoute } from '../routes.ts'
@@ -64,17 +64,23 @@ export const PlanCard = <M>(h: Html.H<M>, view: NutritionView) => {
       h.p.children(
         phase === null
           ? 'Hors plan. Aucune phase ne couvre aujourd’hui.'
-          : `${Str.capitalize(PHASE_WORD[phase.kind])} jusqu’au ${dateSaid(phase.to, today)}, encore ${left} jour${left === 1 ? '' : 's'}.`
+          : unbroken(
+              `${Str.capitalize(PHASE_WORD[phase.kind])} jusqu’au ${dateSaid(phase.to, today)}, encore ${left} jour${left === 1 ? '' : 's'}.`
+            )
       ),
       next !== undefined &&
         h.p.children(
-          `Ensuite, ${PHASE_WORD[next.kind]} du ${dateSaid(next.from, today)} au ${dateSaid(next.to, today)}`,
+          unbroken(
+            `Ensuite, ${PHASE_WORD[next.kind]} du ${dateSaid(next.from, today)} au ${dateSaid(next.to, today)}`
+          ),
           next.label === undefined ? '.' : [', pour le ', h.b(next.label), '.']
         ),
       h.p
         .class('note muted')
         .children(
-          `Vers ${kg(plan.target_kg, 0)}, à ${fmt(min, 1)} à ${fmt(max, 1)} kg de moins par semaine en déficit. Convenu le ${dateSaid(plan.agreed, today)} avec le coach.`
+          unbroken(
+            `Vers ${kg(plan.target_kg, 0)}, à ${fmt(min, 1)} à ${fmt(max, 1)} kg de moins par semaine en déficit. Convenu le ${dateSaid(plan.agreed, today)} avec le coach.`
+          )
         )
     )
 }

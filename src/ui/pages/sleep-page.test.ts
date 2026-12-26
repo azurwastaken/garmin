@@ -8,6 +8,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import type { Feature } from '../../features.ts'
+import { unbroken } from '../../format.ts'
 import type { SleepSpan, SleepView } from '../../stats.ts'
 import { App } from '../app.ts'
 import { AppRoute } from '../routes.ts'
@@ -131,13 +132,17 @@ describe('SleepPage', () => {
       // The period, its schedule and its trends; the rest folded
       yield* play
         .expect(
-          Locator.text('7 h 15 par nuit en moyenne, 15 min de plus que les 30 nuits d’avant.')
+          Locator.text(
+            unbroken('7 h 15 par nuit en moyenne, 15 min de plus que les 30 nuits d’avant.')
+          )
         )
         .toExist()
       yield* play
         .expect(
           Locator.text(
-            'Tu t’endors vers 23:10 et tu te lèves vers 06:40. Ton coucher est régulier, à 25 min près.'
+            unbroken(
+              'Tu t’endors vers 23:10 et tu te lèves vers 06:40. Ton coucher est régulier, à 25 min près.'
+            )
           )
         )
         .toExist()
@@ -194,7 +199,9 @@ describe('SleepPage', () => {
       yield* play.expect(periodLink('1 an')).toHaveAttribute('href', '/sleep?days=365')
       // The whole history: nothing before it, and past 120 nights a column per week
       yield* play.expect(heading('Toutes tes nuits')).toExist()
-      yield* play.expect(Locator.text('7 h 15 par nuit en moyenne, sur 3 nuits.')).toExist()
+      yield* play
+        .expect(Locator.text(unbroken('7 h 15 par nuit en moyenne, sur 3 nuits.')))
+        .toExist()
       yield* play.expect(Locator.text('Les phases, semaine par semaine')).toExist()
       yield* play.expect(chart(/^Phases par semaine, moyenne par nuit/u)).toExist()
     }).pipe(over(layer))

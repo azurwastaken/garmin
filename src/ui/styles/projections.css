@@ -1,39 +1,37 @@
-/* Projections: the time today's form is worth and where it leads, the other distances and what
-   would move it beside it from 1440px (under it before), then the load and the weight */
-.proj-top,
-.proj-pane,
-.proj-more {
+/* Projections: the time today's form is worth and where it leads, then the load; beside them from
+   1024px the other distances, what would move it and the weight, in the order they matter before */
+.proj-main {
   display: grid;
   gap: 16px;
 }
-.proj-top > section,
-.proj-pane > section,
-.proj-more > section {
+.proj-page section {
   margin-top: 0;
 }
-.proj-more {
-  margin-top: 16px;
-}
-@media (min-width: 600px) {
-  .proj-pane {
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    align-items: start;
+@media (max-width: 1023px) {
+  .proj-page {
+    gap: 16px;
+  }
+  .proj-main,
+  .proj-page > .pane {
+    display: contents;
+  }
+  .proj-page > * > :is(.proj-others, .proj-levers) {
+    order: 1;
+  }
+  .proj-page > * > .proj-load {
+    order: 2;
+  }
+  .proj-page > * > .proj-weight {
+    order: 3;
   }
 }
-@media (min-width: 1024px) {
-  .proj-more {
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+@media (min-width: 600px) and (max-width: 1023px) {
+  .proj-page {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
-}
-@media (min-width: 1440px) {
-  .proj-top {
-    grid-template-columns: minmax(0, 1fr) 360px;
-    gap: 24px;
-    align-items: start;
-  }
-  .proj-pane {
-    grid-template-columns: minmax(0, 1fr);
+  .proj-page > * > :is(.proj-hero, .proj-load, .proj-weight, .proj-levers:first-child) {
+    grid-column: 1 / -1;
   }
 }
 
@@ -41,19 +39,13 @@
 .proj-hero > .hero {
   margin-top: 12px;
 }
-.proj-against,
-.proj-ahead {
+.proj-against {
   max-width: 40em;
   color: var(--ink-2);
   font-size: 15px;
 }
-.card > .proj-against {
+.hero + .proj-against {
   margin-top: 12px;
-}
-.proj-against strong,
-.proj-ahead strong {
-  color: var(--ink);
-  font-weight: 620;
 }
 .proj-hero .chart {
   margin-top: 24px;

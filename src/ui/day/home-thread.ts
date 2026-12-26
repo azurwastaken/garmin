@@ -17,10 +17,23 @@ import { MomentTick } from './tick.ts'
 // hanging from them; what is done folded above, what comes down a dotted thread below, what has
 // no hour after it; at the end, or beside it from 1024px, a few quiet figures and the journal.
 
-// « En retard », « pas faite »: what the hour in the margin does not say
-const STATE_WORD: Partial<Record<Moment['state'], string>> = {
-  late: 'en retard',
-  missed: 'pas faite',
+// « En retard », « pas faite », « fait »: what neither the hour in the margin nor the box says
+const stateSaid = ({ clock, state, tick }: Moment) => {
+  switch (state) {
+    case 'late': {
+      return 'en retard'
+    }
+    case 'missed': {
+      return 'pas faite'
+    }
+    case 'done': {
+      return clock === null && tick === null ? 'fait' : null
+    }
+    case 'now':
+    case 'ahead': {
+      return null
+    }
+  }
 }
 
 const Title = <M>(h: Html.H<M>, moment: Moment) =>
@@ -29,8 +42,9 @@ const Title = <M>(h: Html.H<M>, moment: Moment) =>
     : h.a.class('thread-title').attr('href', moment.href).children(moment.title)
 
 // A moment on the thread: its hour in the margin, its mark on the thread, its words, its box
-const Row = <M>(h: Html.H<M>, moment: Moment, today: string) =>
-  h.li
+const Row = <M>(h: Html.H<M>, moment: Moment, today: string) => {
+  const state = stateSaid(moment)
+  return h.li
     .key(moment.id)
     .class('thread-moment')
     .attrs({ 'data-state': moment.state, 'data-place': moment.place })
@@ -41,16 +55,16 @@ const Row = <M>(h: Html.H<M>, moment: Moment, today: string) =>
         .class('thread-main')
         .children(
           Title(h, moment),
-          (moment.detail !== null || STATE_WORD[moment.state] !== undefined) &&
+          (moment.detail !== null || state !== null) &&
             h.small(
-              STATE_WORD[moment.state] !== undefined &&
-                h.span.class('thread-state').children(STATE_WORD[moment.state]),
-              STATE_WORD[moment.state] !== undefined && moment.detail !== null && ', ',
+              state !== null && h.span.class('thread-state').children(state),
+              state !== null && moment.detail !== null && ', ',
               moment.detail
             )
         ),
       MomentTick(h, moment, { today, look: 'box' })
     )
+}
 
 // The one button of now: the coach's action, else the box of what is now, else its page
 const Act = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {

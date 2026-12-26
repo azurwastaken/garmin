@@ -117,6 +117,10 @@
   translate: -50% 0;
   white-space: nowrap;
 }
+/* The hour the axis opens on keeps to the card's edge */
+.night-ticks .opens {
+  translate: 0;
+}
 .stages {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
