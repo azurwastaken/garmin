@@ -1,5 +1,6 @@
 import { Schema, Array as Arr, Number as Num, pipe } from 'effect'
 import { Mount, UiSchema } from 'effect/ui'
+import type { View } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { fmt } from '../../format.ts'
@@ -24,6 +25,7 @@ import {
 //                      ("Semaine du 3 nov." from the key when left out)
 //              tick?   its axis label ("3 nov." from the key when left out)
 //              values  one number per series, in the series' order
+//              href?   where the column leads (its week's page): a link over it
 //   series   the stacked parts, bottom first: { key, label, color } (color: a CSS value)
 //   unit     written after each value ("km", "h", "/ 100")
 //   title    the chart's label
@@ -49,6 +51,7 @@ export const StackColumn = Schema.Struct({
   label: Schema.optional(Schema.String),
   tick: Schema.optional(Schema.String),
   values: Schema.Array(Schema.Finite),
+  href: Schema.optional(Schema.String),
 })
 export type StackColumn = typeof StackColumn.Type
 
@@ -94,6 +97,52 @@ export const segmentsOf = (values: ReadonlyArray<number>) => {
 }
 
 const columnLabel = (column: StackColumn) => column.label ?? `Semaine du ${shortDay(column.key)}`
+
+type StackedMessage = typeof StackedColumnsMessage.Type
+
+// The chart, and over each column that leads somewhere its link, placed in percent of the chart
+// (the theme needs no rule for it); the link answers the pointer and the focus as its column does
+const Linked = <C extends View.Children<StackedMessage>>(
+  h: Html.H<StackedMessage>,
+  columns: ReadonlyArray<StackColumn>,
+  place: (
+    column: StackColumn,
+    index: number
+  ) => {
+    readonly left: number
+    readonly width: number
+    readonly top: number
+    readonly height: number
+    readonly label: string
+  },
+  chart: C
+) =>
+  Arr.some(columns, (column) => column.href !== undefined)
+    ? h.div.style({ position: 'relative' }).children(
+        chart,
+        Arr.map(columns, (column, index) => {
+          const { left, width, top, height, label } = place(column, index)
+          return (
+            column.href !== undefined &&
+            h.a
+              .key(column.key)
+              .class('column-link')
+              .attrs({ href: column.href, 'aria-label': label })
+              .style({
+                position: 'absolute',
+                left: `${Num.round(left, 3)}%`,
+                width: `${Num.round(width, 3)}%`,
+                top: `${Num.round(top, 3)}%`,
+                height: `${Num.round(height, 3)}%`,
+              })
+              .on('pointerenter', StackedColumnsMessage.EnteredColumn({ index }))
+              .on('pointerleave', keptOnTouch(StackedColumnsMessage.LeftColumn()))
+              .on('focus', StackedColumnsMessage.EnteredColumn({ index }))
+              .on('blur', StackedColumnsMessage.LeftColumn())
+          )
+        })
+      )
+    : chart
 
 export const StackedColumns = Html.component({
   name: 'StackedColumns',
@@ -144,85 +193,104 @@ export const StackedColumns = Html.component({
                 h.span.key(s.key).children(h.i.style({ background: s.color }), s.label)
               )
             ),
-        h.svg
-          .attrs({
-            viewBox: `0 0 ${W} ${H}`,
-            role: 'img',
-            'aria-label': `${title} : flèches gauche et droite pour lire les valeurs`,
-            tabindex: '0',
-          })
-          .on(
-            'keydown',
-            (pressed) => {
-              const index = arrowKey(pressed, columns.length, hover, columns.length - 1)
-              return index === undefined ? undefined : StackedColumnsMessage.PressedKey({ index })
-            },
-            { preventDefault: true }
-          )
-          .on('blur', StackedColumnsMessage.BlurredChart())
-          .children(
-            Arr.map([0, max / 2, max], (value) =>
-              h.g.key(`tick:${value}`).children(
-                h.line.class(value === 0 ? 'baseline' : 'gridline').attrs({
-                  x1: String(pad.left),
-                  x2: String(W - pad.right),
-                  y1: String(y(value)),
-                  y2: String(y(value)),
-                }),
-                h.svgText
-                  .class('tick')
-                  .attrs({ x: String(pad.left - 6), y: String(y(value) + 4), 'text-anchor': 'end' })
-                  .children(fmt(value, 1))
+        Linked(
+          h,
+          columns,
+          (column, index) => ({
+            left: ((pad.left + band * index) / W) * 100,
+            width: (band / W) * 100,
+            top: (pad.top / H) * 100,
+            height: (plotH / H) * 100,
+            label: columnLabel(column),
+          }),
+          [
+            h.svg
+              .attrs({
+                viewBox: `0 0 ${W} ${H}`,
+                role: 'img',
+                'aria-label': `${title} : flèches gauche et droite pour lire les valeurs`,
+                tabindex: '0',
+              })
+              .on(
+                'keydown',
+                (pressed) => {
+                  const index = arrowKey(pressed, columns.length, hover, columns.length - 1)
+                  return index === undefined
+                    ? undefined
+                    : StackedColumnsMessage.PressedKey({ index })
+                },
+                { preventDefault: true }
               )
-            ),
-            Arr.map(columns, (column, index) => {
-              const cx = pad.left + band * index + band / 2
-              const segments = segmentsOf(valuesOf(column))
-              const left = cx - barW / 2
-              return h.g
-                .key(`column:${column.key}`)
-                .class(hover === index ? 'mark on' : 'mark')
-                .children(
-                  Arr.map(segments, ({ series: at, from, to }, order) => {
-                    const color = series[at]?.color
-                    const y0 = y(from)
-                    const y1 = y(to)
-                    // The 2px gap: each segment above another gives up its bottom 2px
-                    const bottom = from > 0 ? y0 - 2 : y0
-                    const height = Math.max(bottom - y1, 0.5)
-                    if (order !== segments.length - 1) {
-                      return h.rect.key(String(at)).attrs({
-                        x: String(left),
-                        y: String(y1),
-                        width: String(barW),
-                        height: String(height),
-                        fill: color,
-                      })
-                    }
-                    const r = Math.min(4, height, barW / 2)
-                    return h.path.key(String(at)).attrs({
-                      fill: color,
-                      d: `M${left},${bottom} V${y1 + r} Q${left},${y1} ${left + r},${y1} H${left + barW - r} Q${left + barW},${y1} ${left + barW},${y1 + r} V${bottom} Z`,
-                    })
-                  }),
-                  (columns.length - 1 - index) % every === 0 &&
+              .on('blur', StackedColumnsMessage.BlurredChart())
+              .children(
+                Arr.map([0, max / 2, max], (value) =>
+                  h.g.key(`tick:${value}`).children(
+                    h.line.class(value === 0 ? 'baseline' : 'gridline').attrs({
+                      x1: String(pad.left),
+                      x2: String(W - pad.right),
+                      y1: String(y(value)),
+                      y2: String(y(value)),
+                    }),
                     h.svgText
                       .class('tick')
-                      .attrs({ x: String(cx), y: String(H - 6), 'text-anchor': 'middle' })
-                      .children(column.tick ?? shortDay(column.key)),
-                  h.rect
-                    .class('hit')
-                    .attrs({
-                      x: String(pad.left + band * index),
-                      y: String(pad.top),
-                      width: String(band),
-                      height: String(plotH),
-                    })
-                    .on('pointerenter', StackedColumnsMessage.EnteredColumn({ index }))
-                    .on('pointerleave', keptOnTouch(StackedColumnsMessage.LeftColumn()))
-                )
-            })
-          ),
+                      .attrs({
+                        x: String(pad.left - 6),
+                        y: String(y(value) + 4),
+                        'text-anchor': 'end',
+                      })
+                      .children(fmt(value, 1))
+                  )
+                ),
+                Arr.map(columns, (column, index) => {
+                  const cx = pad.left + band * index + band / 2
+                  const segments = segmentsOf(valuesOf(column))
+                  const left = cx - barW / 2
+                  return h.g
+                    .key(`column:${column.key}`)
+                    .class(hover === index ? 'mark on' : 'mark')
+                    .children(
+                      Arr.map(segments, ({ series: at, from, to }, order) => {
+                        const color = series[at]?.color
+                        const y0 = y(from)
+                        const y1 = y(to)
+                        // The 2px gap: each segment above another gives up its bottom 2px
+                        const bottom = from > 0 ? y0 - 2 : y0
+                        const height = Math.max(bottom - y1, 0.5)
+                        if (order !== segments.length - 1) {
+                          return h.rect.key(String(at)).attrs({
+                            x: String(left),
+                            y: String(y1),
+                            width: String(barW),
+                            height: String(height),
+                            fill: color,
+                          })
+                        }
+                        const r = Math.min(4, height, barW / 2)
+                        return h.path.key(String(at)).attrs({
+                          fill: color,
+                          d: `M${left},${bottom} V${y1 + r} Q${left},${y1} ${left + r},${y1} H${left + barW - r} Q${left + barW},${y1} ${left + barW},${y1 + r} V${bottom} Z`,
+                        })
+                      }),
+                      (columns.length - 1 - index) % every === 0 &&
+                        h.svgText
+                          .class('tick')
+                          .attrs({ x: String(cx), y: String(H - 6), 'text-anchor': 'middle' })
+                          .children(column.tick ?? shortDay(column.key)),
+                      h.rect
+                        .class('hit')
+                        .attrs({
+                          x: String(pad.left + band * index),
+                          y: String(pad.top),
+                          width: String(band),
+                          height: String(plotH),
+                        })
+                        .on('pointerenter', StackedColumnsMessage.EnteredColumn({ index }))
+                        .on('pointerleave', keptOnTouch(StackedColumnsMessage.LeftColumn()))
+                    )
+                })
+              ),
+          ]
+        ),
         hovered !== undefined &&
           hover !== null &&
           Tooltip(h, {
