@@ -40,8 +40,10 @@
   color: inherit;
   text-decoration: none;
 }
-.race-next h2 a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .race-next h2 a:hover {
+    text-decoration: underline;
+  }
 }
 .race-next-profile {
   margin-inline: -4px;
@@ -86,8 +88,10 @@
   color: inherit;
   text-decoration: none;
 }
-.race-row > a:hover strong {
-  text-decoration: underline;
+@media (hover: hover) {
+  .race-row > a:hover strong {
+    text-decoration: underline;
+  }
 }
 .race-row .line-main {
   display: grid;
@@ -308,6 +312,24 @@
 }
 .race-profile .profile-cutoff {
   fill: var(--critical);
+}
+/* Their key under the drawing, drawn as they are */
+.profile-key {
+  margin: 8px 0 0;
+}
+.profile-key i.key-aid {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--ink-2);
+}
+.profile-key i.key-cutoff {
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+  background: var(--critical);
+  transform: rotate(45deg);
 }
 .race-profile .profile-pin circle {
   fill: var(--surface);
@@ -707,8 +729,10 @@
 .hud-button.turn.cw .icon {
   scale: -1 1;
 }
-.hud-button:hover:not(:disabled) {
-  background: var(--wash);
+@media (hover: hover) {
+  .hud-button:hover:not(:disabled) {
+    background: var(--wash);
+  }
 }
 /* Satellite | Relief: one control, the ground shown filled */
 .hud-toggle {
