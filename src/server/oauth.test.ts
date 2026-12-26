@@ -317,7 +317,7 @@ layer(
       const html = yield* textOf(consent)
       expect(html).toContain('<title>Autoriser une application · Health</title>')
       // The client's name is the client's word: escaped
-      expect(html).toContain('<h1>Autoriser &lt;b&gt;Claude&lt;/b&gt; &amp; Code ?</h1>')
+      expect(html).toContain('<h1>Autoriser &lt;b&gt;Claude&lt;/b&gt; &amp; Code\u202F?</h1>')
       expect(html).not.toContain('<b>Claude</b>')
       expect(html).toContain('Retour vers <code>localhost:4567</code>')
       expect(html).toContain('<form method="post" action="/oauth/authorize">')
@@ -349,6 +349,43 @@ layer(
     })
   )
 
+  test.effect('dresses its pages in the theme chosen in the settings', () =>
+    Effect.gen(function* () {
+      const settings = yield* Settings
+      const before = yield* settings.get
+      yield* settings.set({ ...before, theme: 'refuge' })
+      const clientId = yield* registered()
+      const { challenge } = yield* pkce
+      const form = asked(clientId, challenge)
+      const consent = yield* textOf(
+        yield* get(`/authorize?${new URLSearchParams(form).toString()}`, session)
+      )
+      const refused = yield* textOf(
+        yield* get(
+          `/authorize?${new URLSearchParams({ ...form, client_id: 'nope' }).toString()}`,
+          session
+        )
+      )
+      const denied = yield* textOf(
+        yield* postForm('/oauth/authorize', { ...form, decision: 'deny' }, browser())
+      )
+      yield* settings.set(before)
+      // The sheet of the chosen theme over the page's own copy of classic's tokens, and which page
+      // it is, for a theme that lights them apart
+      for (const [html, kind] of [
+        [consent, 'consent'],
+        [refused, 'refused'],
+        [denied, 'denied'],
+      ] as const) {
+        expect(html, kind).toContain('<html lang="fr" data-theme="refuge">')
+        expect(html, kind).toMatch(
+          /<\/style><link rel="stylesheet" href="\/themes\/refuge\.css"><\/head>/u
+        )
+        expect(html, kind).toContain(`<div class="bare" data-page="${kind}">`)
+      }
+    })
+  )
+
   test.effect('goes back to the client with a code, or with the refusal', () =>
     Effect.gen(function* () {
       const clientId = yield* registered()
@@ -376,7 +413,7 @@ layer(
       // RFC 9207: which server answers
       expect(back.searchParams.get('iss')).toBe(ORIGIN)
       expect(page).toContain(
-        `<a href="${Str.replaceAll(back.toString(), '&', '&amp;')}">Continuer</a>`
+        `<a class="primary" href="${Str.replaceAll(back.toString(), '&', '&amp;')}">Continuer</a>`
       )
 
       // Denied: a local app hears it at once
@@ -399,7 +436,7 @@ layer(
       )
       expect(webDenied).not.toContain('http-equiv="refresh"')
       expect(webDenied).toContain(
-        '<a href="https://app.test/callback?error=access_denied&amp;state=x%26y&amp;iss=https%3A%2F%2Fgarmin.test">Le lui dire</a>'
+        '<a class="secondary" href="https://app.test/callback?error=access_denied&amp;state=x%26y&amp;iss=https%3A%2F%2Fgarmin.test">Le lui dire</a>'
       )
       const webAllowed = yield* textOf(
         yield* postForm('/oauth/authorize', { ...webForm, decision: 'allow' }, browser())

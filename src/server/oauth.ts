@@ -71,7 +71,8 @@ const escapeHtml = (value: string) =>
 // app's own look (classic: warm paper, a white card, the voice in a serif, the controls in a
 // grotesque, round buttons; at night as the system asks, its dark values), its token values copied
 // and its two typefaces from /fonts; the sheet of the theme chosen in the settings goes over it.
-// Every value in them goes through escapeHtml.
+// Every value in them goes through escapeHtml. A page says which it is (data-page): a theme may light
+// the asking and the allowed apart from the denied and the refused.
 const STYLE = `
 @font-face{font-family:'Newsreader';font-weight:200 800;font-display:swap;src:url('/fonts/newsreader.woff2') format('woff2')}
 @font-face{font-family:'Archivo';font-weight:100 900;font-display:swap;src:url('/fonts/archivo.woff2') format('woff2')}
@@ -87,24 +88,32 @@ strong{color:var(--ink);font-weight:620}
 ul{color:var(--ink-2);font-size:16px;line-height:1.5;padding-left:20px;margin:8px 0}
 code{padding:2px 6px;border-radius:6px;background:var(--wash);font-size:13px}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
-button{min-height:48px;padding:0 24px;border:0;border-radius:999px;font:inherit;font-size:16px;font-weight:620;cursor:pointer}
+button,.actions a{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border:0;border-radius:999px;font:inherit;font-size:16px;font-weight:620;text-decoration:none;cursor:pointer}
 .primary{background:var(--accent);color:var(--accent-ink)}
 .secondary{background:var(--wash);color:var(--ink)}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .error{color:var(--critical)}
 a{color:var(--ink);text-underline-offset:3px}`
 
+type Kind = 'consent' | 'allowed' | 'denied' | 'refused'
+
 const page = (
   title: string,
   body: string,
   {
+    kind,
     theme,
     status = 200,
     head = '',
-  }: { readonly theme: Theme; readonly status?: number; readonly head?: string }
+  }: {
+    readonly kind: Kind
+    readonly theme: Theme
+    readonly status?: number
+    readonly head?: string
+  }
 ) =>
   HttpServerResponse.text(
-    `<!doctype html><html lang="fr" data-theme="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">${head}<title>${escapeHtml(title)} · Health</title><style>${STYLE}</style><link rel="stylesheet" href="/themes/${theme}.css"></head><body><div class="bare" data-page="consent"><header class="bare-brand">Health</header><main class="bare-body">${body}</main></div></body></html>`,
+    `<!doctype html><html lang="fr" data-theme="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">${head}<title>${escapeHtml(title)} · Health</title><style>${STYLE}</style><link rel="stylesheet" href="/themes/${theme}.css"></head><body><div class="bare" data-page="${kind}"><header class="bare-brand">Health</header><main class="bare-body">${body}</main></div></body></html>`,
     { status, contentType: 'text/html; charset=utf-8' }
   )
 
@@ -129,7 +138,7 @@ const authorizeRequest = (field: (name: string) => string | null | undefined): A
   )
 
 const REFUSALS: Record<Refusal, string> = {
-  client: 'Cette application n’est pas enregistrée (ou plus) : reconnecte-la depuis son côté.',
+  client: 'Cette application n’est pas enregistrée (ou plus). Reconnecte-la depuis son côté.',
   redirect: 'L’adresse de retour ne correspond pas à celle que l’application a enregistrée.',
   response_type: 'Seul le flux « code » est accepté.',
   pkce: 'La demande doit porter un défi PKCE (S256).',
@@ -140,8 +149,8 @@ const REFUSALS: Record<Refusal, string> = {
 const refusedPage = (refusal: Refusal, theme: Theme) =>
   page(
     'Demande refusée',
-    `<h1>Demande refusée</h1><p class="error">${escapeHtml(REFUSALS[refusal])}</p><p><a href="/">Retour à l’app</a></p>`,
-    { theme, status: 400 }
+    `<h1>Demande refusée</h1><p class="error">${escapeHtml(REFUSALS[refusal])}</p><div class="actions"><a class="primary" href="/">Retour à l’app</a></div>`,
+    { kind: 'refused', theme, status: 400 }
   )
 
 // /authorize's page: who asks, what for, allow or deny (posted to /oauth/authorize)
@@ -159,7 +168,7 @@ const consentPage = (request: AuthorizeRequest, authorization: Authorization, th
   const back = new URL(authorization.redirect_uri)
   return page(
     'Autoriser une application',
-    `<h1>Autoriser ${escapeHtml(authorization.client_name)} ?</h1>
+    `<h1>Autoriser ${escapeHtml(authorization.client_name)}\u202F?</h1>
 <p><strong>${escapeHtml(authorization.client_name)}</strong> demande l’accès au MCP Health.</p>
 <ul>
 <li>Il pourra lire toutes tes données : activités, sommeil, santé, synchronisations.</li>
@@ -168,7 +177,7 @@ const consentPage = (request: AuthorizeRequest, authorization: Authorization, th
 </ul>
 <p>Retour vers <code>${escapeHtml(back.host)}</code>. Si tu n’as pas lancé cette connexion, refuse.</p>
 <form method="post" action="/oauth/authorize">${hidden}<div class="actions"><button class="primary" type="submit" name="decision" value="allow">Autoriser</button><button class="secondary" type="submit" name="decision" value="deny">Refuser</button></div></form>`,
-    { theme }
+    { kind: 'consent', theme }
   )
 }
 
@@ -179,12 +188,15 @@ const backTo = (location: string, allowed: boolean, theme: Theme) => {
   const href = escapeHtml(location)
   const title = allowed ? 'Accès autorisé' : 'Accès refusé'
   const atOnce = allowed || new URL(location).protocol === 'http:'
+  const kind = allowed ? 'allowed' : 'denied'
   return page(
     title,
     atOnce
-      ? `<h1>${title}</h1><p>Retour vers l’application… <a href="${href}">Continuer</a></p>`
-      : `<h1>${title}</h1><p>L’application n’a reçu aucun accès. <a href="${href}">Le lui dire</a> · <a href="/">Retour à l’app</a></p>`,
-    atOnce ? { theme, head: `<meta http-equiv="refresh" content="0;url=${href}">` } : { theme }
+      ? `<h1>${title}</h1><p>Retour vers l’application…</p><div class="actions"><a class="primary" href="${href}">Continuer</a></div>`
+      : `<h1>${title}</h1><p>L’application n’a reçu aucun accès.</p><div class="actions"><a class="primary" href="/">Retour à l’app</a><a class="secondary" href="${href}">Le lui dire</a></div>`,
+    atOnce
+      ? { kind, theme, head: `<meta http-equiv="refresh" content="0;url=${href}">` }
+      : { kind, theme }
   )
 }
 
