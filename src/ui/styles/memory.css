@@ -236,10 +236,24 @@
     gap: 16px;
   }
 }
+/* Where there is room, what is done is open beside the things, a title over its rows: a browser
+   without ::details-content keeps it folded */
+@media (min-width: 1024px) {
+  .memory-done::details-content {
+    content-visibility: visible;
+  }
+  .memory-done > summary {
+    cursor: default;
+    pointer-events: none;
+  }
+  .memory-done > summary::after {
+    display: none;
+  }
+}
 @media (min-width: 1440px) {
   .memory-board {
-    grid-template-columns: minmax(0, 656px) 320px;
-    gap: 64px;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 48px;
   }
 }
 /* --- end /memoire --- */
