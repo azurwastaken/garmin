@@ -85,7 +85,7 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
   const { peak } = view
   if (peak.kind === 'no-weigh-in') {
     return h.div
-      .class('card tile')
+      .class('tile weight-peak')
       .children(
         h.div.class('label').children('Poids de forme'),
         h.div.class('value').children('–'),
@@ -103,7 +103,7 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
     )
   if (peak.kind === 'too-few') {
     return h.div
-      .class('card tile')
+      .class('tile weight-peak')
       .children(
         h.div.class('label').children('Poids de forme'),
         h.div.class('value').children('–'),
@@ -117,7 +117,7 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
   }
   const goal = peak.peak
   return h.div
-    .class('card tile')
+    .class('tile weight-peak')
     .children(
       h.div.class('label').children('Poids de forme · long terme'),
       h.div.class('value').children(`${fmt(goal.kg.min, 1)}–${fmt(goal.kg.max, 1)}`, h.small('kg')),
@@ -181,8 +181,8 @@ const leverFacts = (lever: Lever) => {
 }
 
 export const LeversCard = <M>(h: Html.H<M>, levers: ReadonlyArray<Lever>) =>
-  h.div.class('card').children(
-    h.h2('Leviers'),
+  h.div.class('weight-levers').children(
+    h.h3('Leviers'),
     h.p
       .class('sub')
       .children(

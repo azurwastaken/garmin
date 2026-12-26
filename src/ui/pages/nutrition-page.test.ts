@@ -121,9 +121,10 @@ describe('NutritionPage', () => {
   test.effect('shows a loading line until the server answers', () =>
     Effect.gen(function* () {
       const play = yield* pageOf(Effect.never).play
-      assert.strictEqual(play.root.head().title, 'Poids & nutrition')
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Poids & nutrition' })).toExist()
+      assert.strictEqual(play.root.head().title, 'Poids')
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Poids', level: 1 })).toExist()
       yield* play.expect(Locator.text('Chargement…')).toExist()
+      yield* play.expect(Locator.className('lead')).toBeAbsent()
     })
   )
 
@@ -132,9 +133,7 @@ describe('NutritionPage', () => {
       const play = yield* pageOf(
         Effect.fail(new Refused({ status: 500, message: 'The server could not answer.' }))
       ).play
-      yield* play
-        .expect(HtmlLocator.role('alert'))
-        .toHaveText('Le poids et la nutrition ne se chargent pas.')
+      yield* play.expect(HtmlLocator.role('alert')).toHaveText('Le poids ne se charge pas.')
     })
   )
 
@@ -157,28 +156,64 @@ describe('NutritionPage', () => {
     })
   )
 
-  test.effect('shows today’s target, the trend against the plan and the phase', () =>
+  test.effect('says the pace against the plan, and draws the mean toward the target', () =>
     Effect.gen(function* () {
       const play = yield* pageOf(Effect.succeed(viewOf())).play
-      yield* play.expect(Locator.text('Cible du jour · Jour de repos')).toExist()
-      yield* play.expect(Locator.text('rien au calendrier', { exact: false })).toExist()
-      yield* play.expect(Locator.text('Dans la cible')).toHaveAttribute('class', 'status good')
-      yield* play.expect(Locator.text('-0,4', { exact: false })).toExist()
-      yield* play.expect(Locator.text('Jusqu’au 31/01/2027 · encore 53 jours')).toExist()
       yield* play
-        .expect(Locator.text('Ensuite : Maintien du 01/02/2027 au 11/04/2027 (Marathon de Paris)'))
+        .expect(Locator.className('lead'))
+        .toHaveText(/^Tu perds 400\sg par semaine, c’est ce que tu visais\.$/u)
+      yield* play.expect(Locator.className('hero')).toHaveText(/^70,[0-9]kg$/u)
+      yield* play
+        .expect(Locator.className('weight-figure-words'))
+        .toHaveText(/^moyenne sur 7 jours, encore 2,[0-9] kg jusqu’à 68 kg$/u)
+      yield* play.expect(Locator.text('Dans la cible')).toHaveAttribute('class', 'status good')
+      yield* play
+        .expect(HtmlLocator.role('img', { name: /^Poids, moyenne sur 7 jours : 70,[0-9]\skg/u }))
         .toExist()
+      yield* play.expect(Locator.text('68\u00A0kg, ta cible')).toExist()
+      yield* play
+        .expect(Locator.inside(Locator.className('weight-legend'), Locator.tag('li')))
+        .toHaveCount(4)
+      // On track: no warning beside the drawing
+      yield* play
+        .expect(Locator.inside(Locator.className('weight-hero'), Locator.className('tip')))
+        .toBeAbsent()
     })
   )
 
-  test.effect('sends to /repas for what was eaten', () =>
+  test.effect('warns beside the drawing of a loss too fast, kindly', () =>
+    Effect.gen(function* () {
+      const play = yield* pageOf(Effect.succeed({ ...viewOf(), status: 'too-fast' as const })).play
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText(/plus vite que prévu\. Mange un peu plus les jours faciles/u)
+      yield* play
+        .expect(Locator.inside(Locator.className('weight-hero'), Locator.className('tip')))
+        .toHaveText(/souviens-toi de la tendinite/u)
+    })
+  )
+
+  test.effect('says what today needs, from its type, and the plan with the phase after', () =>
     Effect.gen(function* () {
       const play = yield* pageOf(Effect.succeed(viewOf())).play
-      const eaten = section('Mangé')
       yield* play
-        .expect(Locator.inside(eaten, HtmlLocator.role('link', { name: 'Repas' })))
+        .expect(Locator.className('weight-need-figure'))
+        .toHaveText(/^1\s900kcalet 130\sg de protéines$/u)
+      yield* play.expect(Locator.text('Jour de repos, rien de prévu ni de fait.')).toExist()
+      yield* play
+        .expect(
+          Locator.inside(
+            Locator.className('weight-need'),
+            HtmlLocator.role('link', { name: 'Repas' })
+          )
+        )
         .toHaveAttribute('href', '/repas')
-      yield* play.expect(Locator.inside(eaten, Locator.tag('table'))).toBeAbsent()
+      yield* play
+        .expect(Locator.text('Déficit jusqu’au 31 janvier 2027, encore 53 jours.'))
+        .toExist()
+      yield* play
+        .expect(Locator.inside(Locator.className('weight-plan'), Locator.tag('b')))
+        .toHaveText('Marathon de Paris')
     })
   )
 
@@ -186,7 +221,7 @@ describe('NutritionPage', () => {
     Effect.gen(function* () {
       const play = yield* pageOf(Effect.succeed(viewOf())).play
       const ideas = section('Idées pour aujourd’hui')
-      yield* play.expect(Locator.inside(ideas, Locator.className('tile'))).toHaveCount(4)
+      yield* play.expect(Locator.inside(ideas, Locator.tag('li'))).toHaveCount(4)
       yield* play.expect(Locator.inside(ideas, Locator.text('Déjeuner au bureau'))).toExist()
       yield* play.expect(Locator.inside(ideas, Locator.text('Collation 17–18 h'))).toExist()
       yield* play
@@ -207,72 +242,74 @@ describe('NutritionPage', () => {
       yield* play
         .expect(Locator.inside(ideas, Locator.className('note')))
         .toHaveText('Aucune combinaison du catalogue ne tient 1 900 kcal et 130 g de protéines.')
-      yield* play.expect(Locator.inside(ideas, Locator.className('tile'))).toBeAbsent()
+      yield* play.expect(Locator.inside(ideas, Locator.tag('li'))).toBeAbsent()
     })
   )
 
-  test.effect(
-    'lists today’s supplements, their rhythm and the nutrients against their limits',
-    () =>
-      Effect.gen(function* () {
-        const play = yield* pageOf(Effect.succeed(viewOf())).play
-        const supplements = section('Compléments')
-        const row = (name: string) =>
+  test.effect('lists today’s supplements to tick, their rhythm and a nutrient over its limit', () =>
+    Effect.gen(function* () {
+      const play = yield* pageOf(Effect.succeed(viewOf())).play
+      const today = Locator.className('supp-today')
+      yield* play.expect(Locator.inside(today, HtmlLocator.role('checkbox'))).toHaveCount(2)
+      yield* play
+        .expect(Locator.inside(today, Locator.className('supp-head')))
+        .toHaveText('À prendre aujourd’hui0 sur 2')
+      yield* play
+        .expect(HtmlLocator.role('checkbox', { name: /^MagnésiumMarque A2 gélules$/u }))
+        .toExist()
+      // Not a dose day: its rhythm, not a moment
+      yield* play
+        .expect(
           Locator.inside(
-            supplements,
-            HtmlLocator.role('row', { name: new RegExp(`^${name}`, 'u') })
+            today,
+            Locator.text('Vitamine D, pas aujourd’hui, tous les 7 jours, prochaine le 15/12/2026.')
           )
-        yield* play.expect(Locator.inside(supplements, Locator.tag('dd'))).toHaveCount(2)
-        yield* play
-          .expect(Locator.inside(supplements, Locator.text('Magnésium (Marque A) · 2 gélules')))
-          .toExist()
-        // Not a dose day: its rhythm, not a moment
-        yield* play
-          .expect(
-            Locator.inside(
-              supplements,
-              Locator.text(
-                'Vitamine D : pas aujourd’hui (tous les 7 jours) · prochaine le 15/12/2026'
-              )
-            )
-          )
-          .toExist()
-        yield* play.expect(row('Magnésium')).toHaveText(/300 mg.*Au-dessus.*compléments seuls/u)
-        yield* play.expect(row('Vitamine D')).toHaveText(/25 µg.*Sous la limite.*aliments compris/u)
-        yield* play.expect(row('Ashwagandha')).toHaveText(/pas de limite/u)
-        yield* play
-          .expect(
-            Locator.inside(
-              supplements,
-              Locator.text('le risque est surtout un effet laxatif.', { exact: false })
-            )
-          )
-          .toExist()
-      })
+        )
+        .toExist()
+      yield* play
+        .expect(Locator.inside(today, Locator.className('tip')))
+        .toHaveText(/^Magnésium, 300\smg par jour\. .*le risque est surtout un effet laxatif\.$/u)
+      yield* play.click(HtmlLocator.role('checkbox', { name: /^Magnésium/u }))
+      yield* play
+        .expect(Locator.inside(today, Locator.className('supp-head')))
+        .toHaveText('À prendre aujourd’hui1 sur 2')
+      // The table of nutrients is folded
+      const nutrients = Locator.inside(Locator.className('supp-nutrients'), Locator.tag('tbody'))
+      yield* play
+        .expect(nutrients)
+        .toHaveText(/Magnésium300\smg.{0,4}Au-dessus.{0,4}250\smg, compléments seuls/u)
+      yield* play
+        .expect(nutrients)
+        .toHaveText(/Vitamine D25\sµg.{0,4}Sous la limite.{0,4}100\sµg, aliments compris/u)
+      yield* play.expect(nutrients).toHaveText(/Ashwagandha600\smgpas de limite/u)
+    })
   )
 
   test.effect('says when no supplement is recorded', () =>
     Effect.gen(function* () {
       const play = yield* pageOf(Effect.succeed(viewOf({ supplements: [] }))).play
-      const supplements = section('Compléments')
+      const today = Locator.className('supp-today')
       yield* play
-        .expect(Locator.inside(supplements, Locator.className('note')))
-        .toHaveText('Aucun complément enregistré : demande à Claude d’en ajouter un.')
-      yield* play.expect(Locator.inside(supplements, Locator.tag('table'))).toBeAbsent()
+        .expect(Locator.inside(today, Locator.className('supp-none')))
+        .toHaveText('Aucun complément enregistré. Demande à Claude d’en ajouter un.')
+      yield* play.expect(Locator.className('supp-nutrients')).toBeAbsent()
     })
   )
 
-  test.effect('estimates the peak weight and ranks the levers', () =>
+  test.effect('folds the peak weight and its levers', () =>
     Effect.gen(function* () {
       const play = yield* pageOf(Effect.succeed(viewOf())).play
-      yield* play.expect(Locator.text('Poids de forme · long terme')).toExist()
-      yield* play.expect(Locator.text('Cible proche du plan : 68 kg')).toExist()
+      yield* play
+        .expect(Locator.className('weight-peak-levers'))
+        .toHaveText(/^Poids de forme · long terme.*Cible proche du plan : 68 kg/u)
       const levers = Locator.inside(Locator.className('levers'), Locator.tag('li'))
       yield* play.expect(levers).toHaveCount(10)
       // 6 000 steps a day, under the goal: room, with its number and its window
       yield* play
-        .expect(holding(levers, Locator.text('Pas au quotidien')))
-        .toHaveText(/À travailler.*6 000 pas\/jour · du 12\/11\/2026 au 09\/12\/2026/u)
+        .expect(Locator.className('levers'))
+        .toHaveText(
+          /Pas au quotidienÀ travailler6\s000 pas\/jour · du 12\/11\/2026 au 09\/12\/2026/u
+        )
     })
   )
 
@@ -283,8 +320,15 @@ describe('NutritionPage', () => {
           viewOf({ plan: { ...DEFAULT_PLAN, phases: [] }, weighIns: dailyWeighIns([]) })
         )
       ).play
-      yield* play.expect(Locator.text('Hors plan', { exact: true })).toHaveCount(2)
-      yield* play.expect(Locator.text('Aucune phase du plan ne couvre aujourd’hui.')).toExist()
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText(
+          'Pas encore assez de pesées pour une tendance. Pèse-toi le matin, plusieurs fois par semaine.'
+        )
+      yield* play
+        .expect(Locator.inside(Locator.className('weight-hero'), Locator.className('empty')))
+        .toHaveText(/^Pas encore de pesée sur cette période\./u)
+      yield* play.expect(Locator.text('Hors plan. Aucune phase ne couvre aujourd’hui.')).toExist()
       yield* play.expect(Locator.text('Aucune pesée.')).toExist()
       yield* play.expect(Locator.text('Aucune pesée du 27/11/2026 au 10/12/2026.')).toExist()
       yield* play
@@ -298,21 +342,15 @@ describe('NutritionPage', () => {
     })
   )
 
-  test.effect('draws the weight with its corridor, then fat and muscle', () =>
+  test.effect('folds fat and muscle, and how it is computed', () =>
     Effect.gen(function* () {
       const play = yield* pageOf(Effect.succeed(viewOf())).play
-      const chart = (name: string) =>
-        HtmlLocator.role('img', { name: new RegExp(`^${name} :`, 'u') })
-      yield* play.expect(chart('Moyenne sur 7 jours')).toExist()
-      yield* play.expect(chart('Masse grasse')).toExist()
-      yield* play.expect(chart('Masse musculaire')).toExist()
-      // The weight chart names its readings and its band
       yield* play
-        .expect(Locator.inside(Locator.className('legend'), Locator.text('Couloir du plan')))
-        .toExist()
+        .expect(Locator.inside(Locator.className('weight-composition'), Locator.tag('svg')))
+        .toHaveCount(2)
       yield* play
-        .expect(Locator.inside(Locator.className('legend'), Locator.text('Pesée')))
-        .toExist()
+        .expect(Locator.className('weight-method'))
+        .toHaveText(/La ligne est la moyenne de tes pesées sur 7 jours/u)
     })
   )
 
@@ -325,7 +363,7 @@ describe('NutritionPage', () => {
           )
         )
       )
-      assert.include(result.html, 'Cible du jour · Jour de repos')
+      assert.include(result.html, 'Ce qu’il te faut aujourd’hui')
       assert.include(result.html, 'Poids de forme · long terme')
     })
   )

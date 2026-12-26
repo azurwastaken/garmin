@@ -1,106 +1,80 @@
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, Option, String as Str } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { daysBetween } from '../../days.ts'
-import { dayLabel, fmt, numericDay } from '../../format.ts'
-import type { Classified } from '../../nutrition/day-type.ts'
+import { fmt, shortDate, withYear } from '../../format.ts'
 import type { NutritionView } from '../../nutrition/nutrition.ts'
 import type { Phase } from '../../nutrition/plan.ts'
+import { AppRoute } from '../routes.ts'
 
-import { DAY_LABEL, kg, statusText } from './words.ts'
+import { DAY_LABEL, kg } from './words.ts'
 
-// The page's first row: today's target from the day's type, the weight trend against the plan,
-// the phase
+// Beside the weight: what today needs from its type of day, and the plan with its phases
 
-const FROM_LABEL: Record<Classified['from'], string> = {
-  done: 'd’après ta séance du jour',
-  planned: 'd’après la séance prévue',
-  nothing: 'rien au calendrier',
-}
+// 31 janvier, with the year when it is not this one's
+const dateSaid = (day: string, today: string) => withYear(shortDate, day, today)
 
-export const TargetCard = <M>(h: Html.H<M>, view: NutritionView) => {
-  const { day, target } = view
+export const DayNeed = <M>(h: Html.H<M>, view: NutritionView) => {
+  const { day, target, eaten } = view
   const carbs = target.run_carbs_g_per_h
-  return h.div
-    .class('card tile')
+  return h.section
+    .class('card weight-need')
     .children(
-      h.div.class('label').children(`Cible du jour · ${DAY_LABEL[day.type]}`),
-      h.div.class('value').children(fmt(target.kcal), h.small('kcal')),
+      h.h2('Ce qu’il te faut aujourd’hui'),
       h.p
-        .class('note')
+        .class('weight-need-figure')
         .children(
-          `${fmt(target.protein_g)} g de protéines${
-            carbs === null
-              ? ''
-              : ` · pendant la sortie : ${fmt(carbs.min)} à ${fmt(carbs.max)} g de glucides par heure`
-          }`
+          h.strong(fmt(target.kcal)),
+          h.small('kcal'),
+          h.span(`et ${fmt(target.protein_g)}\u00A0g de protéines`)
         ),
-      h.p.class('note muted').children(`${FROM_LABEL[day.from]} : ${day.reason}`)
-    )
-}
-
-export const TrendCard = <M>(h: Html.H<M>, view: NutritionView) => {
-  const { trend, latest } = view
-  const status = statusText(view.status, view.plan)
-  return h.div
-    .class('card tile')
-    .children(
-      h.div.class('label').children('Tendance du poids'),
-      h.div
-        .class('value')
-        .children(
-          trend.kind === 'measured'
-            ? [
-                `${trend.kg_per_week > 0 ? '+' : ''}${fmt(trend.kg_per_week, 2)}`,
-                h.small('kg / sem.'),
-              ]
-            : '–'
-        ),
-      h.span.class('status', status.tone).children(status.label),
-      h.p.class('note').children(status.advice),
-      h.p
-        .class('note muted')
-        .children(
-          `Pente de la moyenne sur 7 jours du ${numericDay(trend.from)} au ${numericDay(trend.to)} · ${trend.weigh_ins} pesée${trend.weigh_ins > 1 ? 's' : ''}`
-        ),
-      h.p
-        .class('note muted')
-        .children(
-          latest === null
-            ? 'Aucune pesée.'
-            : `Dernière pesée : ${kg(latest.weight_kg)} le ${dayLabel(latest.day)}${latest.body_fat_pct === null ? '' : ` · ${fmt(latest.body_fat_pct, 1)} % de graisse`}${latest.muscle_mass_kg === null ? '' : ` · ${kg(latest.muscle_mass_kg)} de muscle`}`
-        )
-    )
-}
-
-const PHASE_LABEL: Record<Phase['kind'], string> = { deficit: 'Déficit', maintenance: 'Maintien' }
-
-const phaseLine = (phase: Phase) =>
-  `${PHASE_LABEL[phase.kind]} du ${numericDay(phase.from)} au ${numericDay(phase.to)}${phase.label === undefined ? '' : ` (${phase.label})`}`
-
-export const PhaseCard = <M>(h: Html.H<M>, view: NutritionView) => {
-  const { phase, plan, today } = view
-  const next = Option.getOrUndefined(
-    Arr.findFirst(plan.phases, (candidate) => candidate.from > today)
-  )
-  const left = phase === null ? null : daysBetween(today, phase.to) + 1
-  return h.div
-    .class('card tile')
-    .children(
-      h.div.class('label').children('Phase'),
-      h.div.class('value').children(phase === null ? 'Hors plan' : PHASE_LABEL[phase.kind]),
-      phase !== null &&
+      h.p.class('note').children(`${DAY_LABEL[day.type]}, ${day.reason}.`),
+      carbs !== null &&
         h.p
           .class('note')
           .children(
-            `Jusqu’au ${numericDay(phase.to)}${phase.label === undefined ? '' : ` · ${phase.label}`} · encore ${left} jour${left === 1 ? '' : 's'}`
+            `Pendant la sortie, ${fmt(carbs.min)} à ${fmt(carbs.max)}\u00A0g de glucides par heure.`
           ),
       h.p
         .class('note')
         .children(
-          `Poids visé : environ ${kg(plan.target_kg, 0)} · perte visée en déficit ${fmt(plan.loss_kg_per_week.min, 2)} à ${fmt(plan.loss_kg_per_week.max, 2)} kg / semaine`
+          eaten.logged
+            ? `Tu en es à ${fmt(eaten.kcal)} kcal. Le détail est dans `
+            : 'Ce que tu manges se note dans ',
+          h.a.attr('href', AppRoute.Food.href()).children('Repas'),
+          '.'
+        )
+    )
+}
+
+const PHASE_WORD: Record<Phase['kind'], string> = { deficit: 'déficit', maintenance: 'maintien' }
+
+// The plan in words: today's phase and how long it lasts, the one after (a race's), the aim
+export const PlanCard = <M>(h: Html.H<M>, view: NutritionView) => {
+  const { phase, plan, today } = view
+  const next = Option.getOrUndefined(
+    Arr.findFirst(plan.phases, (candidate) => candidate.from > today)
+  )
+  const left = phase === null ? 0 : daysBetween(today, phase.to) + 1
+  const { min, max } = plan.loss_kg_per_week
+  return h.section
+    .class('card weight-plan')
+    .children(
+      h.h2('Le plan'),
+      h.p.children(
+        phase === null
+          ? 'Hors plan. Aucune phase ne couvre aujourd’hui.'
+          : `${Str.capitalize(PHASE_WORD[phase.kind])} jusqu’au ${dateSaid(phase.to, today)}, encore ${left} jour${left === 1 ? '' : 's'}.`
+      ),
+      next !== undefined &&
+        h.p.children(
+          `Ensuite, ${PHASE_WORD[next.kind]} du ${dateSaid(next.from, today)} au ${dateSaid(next.to, today)}`,
+          next.label === undefined ? '.' : [', pour le ', h.b(next.label), '.']
         ),
-      next !== undefined && h.p.class('note muted').children(`Ensuite : ${phaseLine(next)}`),
-      h.p.class('note muted').children(`Plan convenu le ${numericDay(plan.agreed)} avec le coach.`)
+      h.p
+        .class('note muted')
+        .children(
+          `Vers ${kg(plan.target_kg, 0)}, à ${fmt(min, 1)} à ${fmt(max, 1)} kg de moins par semaine en déficit. Convenu le ${dateSaid(plan.agreed, today)} avec le coach.`
+        )
     )
 }

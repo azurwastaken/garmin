@@ -28,53 +28,50 @@ export const IdeasSection = <M>(
 ) => {
   const aim = `${fmt(target.kcal)} kcal et ${fmt(target.protein_g)} g de protéines`
   const carbs = target.run_carbs_g_per_h
-  return h.section(
+  return h.section.class('card weight-ideas').children(
     h.h2('Idées pour aujourd’hui'),
     h.p
       .class('sub')
       .children(
-        `Une journée type pour la cible (${DAY_LABEL[type]}) : sans four, le déjeuner en boîte pour le micro-ondes du bureau ; kcal et protéines d’après la table CIQUAL de l’ANSES`
+        `Une journée pour ta cible de ${Str.toLowerCase(DAY_LABEL[type])}, sans four. Le déjeuner tient dans une boîte pour le micro-ondes du bureau.`
       ),
     ideas.kind === 'none'
-      ? h.div
-          .class('card')
-          .children(h.p.class('note').children(`Aucune combinaison du catalogue ne tient ${aim}.`))
+      ? h.p.class('note').children(`Aucune combinaison du catalogue ne tient ${aim}.`)
       : [
-          h.div.class('grid cols-2').children(
+          h.ul.class('lines weight-ideas-list').children(
             Arr.map(ideas.meals, (meal) =>
-              h.div
-                .key(meal.slot)
-                .class('card tile')
-                .children(
-                  h.div.class('label').children(SLOT_LABEL[meal.slot]),
+              h.li.key(meal.slot).children(
+                h.span.class('line-main').children(
+                  h.small.class('muted').children(SLOT_LABEL[meal.slot]),
                   h.h3(meal.name),
-                  h.p.class('note').children(
+                  h.span.class('muted').children(
                     pipe(
                       meal.portions,
                       Arr.map(
                         ({ food, g }) => `${fmt(g)}\u00A0g ${Str.toLowerCase(FOODS[food].name)}`
                       ),
-                      Arr.join(' · ')
+                      Arr.join(', ')
                     )
-                  ),
-                  h.p
-                    .class('note muted')
-                    .children(`${fmt(meal.kcal)} kcal · ${fmt(meal.protein_g)} g de protéines`)
-                )
+                  )
+                ),
+                h.span
+                  .class('num')
+                  .children(`${fmt(meal.kcal)} kcal`, h.small(`${fmt(meal.protein_g)} g prot.`))
+              )
             )
           ),
           h.p
             .class('note')
             .children(
-              h.b(`Total : ${fmt(ideas.kcal)} kcal · ${fmt(ideas.protein_g)} g de protéines`),
-              `, pour ${aim}${
+              h.b(`En tout ${fmt(ideas.kcal)} kcal et ${fmt(ideas.protein_g)} g de protéines`),
+              `, pour ${aim}.${
                 ideas.scale === 1
-                  ? '.'
-                  : ` (portions ×\u00A0${fmt(ideas.scale, 2)} par rapport aux recettes).`
+                  ? ''
+                  : ` Les portions sont celles des recettes ×\u00A0${fmt(ideas.scale, 2)}.`
               }${
                 carbs === null
                   ? ''
-                  : ` Hors glucides pendant la sortie (${fmt(carbs.min)} à ${fmt(carbs.max)} g par heure).`
+                  : ` Sans les glucides de la sortie, ${fmt(carbs.min)} à ${fmt(carbs.max)} g par heure.`
               }`
             ),
         ]
