@@ -16,12 +16,16 @@
     gap: 32px 48px;
     align-items: start;
   }
-  .sessions-page > :not(.session-sums) {
+  /* The choices over both, so that the sports have room beside the period */
+  .session-filters {
+    grid-column: 1 / -1;
+  }
+  .session-groups {
     grid-column: 1;
   }
   .session-sums {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 2;
     position: sticky;
     top: 24px;
   }
@@ -361,4 +365,8 @@ tr.effort-lap td {
 }
 .session-exercises .sub + .lines {
   margin-top: 8px;
+}
+/* A figure of the kilometres' table on one line: the table scrolls rather than break « 26,4 km/h » */
+.session-page .table-wrap td.num {
+  white-space: nowrap;
 }

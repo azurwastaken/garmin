@@ -321,10 +321,10 @@ describe('ActivityPage', () => {
         .expect(Locator.className('session-about'))
         .toHaveText('Séance prévueSeuil 3x10MatérielSpeedgoat 6MontreForerunner')
       yield* play
-        .expect(Locator.text('Découplage : de combien la vitesse par battement baisse'))
+        .expect(Locator.text('Le découplage dit de combien la vitesse par battement baisse'))
         .toHaveAttribute('class', 'note muted')
       yield* play
-        .expect(Locator.text('mesurés au poignet, ils suivent la vitesse'))
+        .expect(Locator.text('mesurés au poignet et suivent la vitesse'))
         .toHaveAttribute('class', 'note muted')
       yield* play
         .expect(Locator.className('session-zones-said'))
@@ -422,7 +422,7 @@ describe('ActivityPage', () => {
           'FC max171bpmD−305mCadence84tr/minPuissance185WCharge95Effet aérobie / anaérobie3,1 / 0,4Calories820kcal'
         )
       yield* play.expect(Locator.className('session-about')).toHaveText('MontreForerunner')
-      yield* play.expect(Locator.text('mesurés au poignet, ils suivent la vitesse')).toBeAbsent()
+      yield* play.expect(Locator.text('mesurés au poignet et suivent la vitesse')).toBeAbsent()
       yield* play.expect(flatRoute('l’activité')).toExist()
       // No card for zones the watch did not send
       yield* play.expect(heading('Intensité')).toBeAbsent()
@@ -519,6 +519,16 @@ describe('ActivityPage', () => {
     )
   )
 
+  test.effect('leaves out the training effect neither half of which was measured', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ActivityPage, { route })
+      yield* play.expect(Locator.text('Effet aérobie / anaérobie')).toBeAbsent()
+      yield* play.expect(Locator.text('FC max')).toExist()
+    }).pipe(
+      over(hostOf(['races'], Effect.succeed({ ...run, aerobic_te: null, anaerobic_te: null })))
+    )
+  )
+
   test.effect(
     'offers the 3D where no local area holds the route, and downloads it when asked',
     () => {
@@ -544,7 +554,7 @@ describe('ActivityPage', () => {
         yield* play
           .expect(status)
           .toHaveText(
-            'La 3D télécharge une fois, depuis le serveur, le relief et les photos IGN de la zone : IGN (et AWS hors de France) reçoit un rectangle autour de la sortie.'
+            'Pour la 3D, le serveur demande une fois le relief et les photos de la zone à IGN. IGN reçoit un rectangle autour de ta sortie, et AWS aussi hors de France.'
           )
         // Not a map, nor anything of it, before the visitor asks
         yield* play.expect(map).toBeAbsent()
