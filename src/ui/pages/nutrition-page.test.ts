@@ -289,6 +289,31 @@ describe('NutritionPage', () => {
     })
   )
 
+  test.effect('ticks one of two supplements of one name at one moment, the other not', () =>
+    Effect.gen(function* () {
+      const iron = (brand: string): Supplement => ({
+        name: 'Fer',
+        brand,
+        unit_name: 'gélule',
+        intakes: [{ moment: 'breakfast', units: 1 }],
+        serving_units: 1,
+        contents: [{ nutrient: 'iron', amount: 14, unit: 'mg' }],
+        every_days: 1,
+        start: '2026-11-01',
+      })
+      const play = yield* pageOf(
+        Effect.succeed(viewOf({ supplements: [iron('Marque A'), iron('Marque B')] }))
+      ).play
+      const today = Locator.className('supp-today')
+      yield* play.expect(Locator.inside(today, HtmlLocator.role('checkbox'))).toHaveCount(2)
+      // One tick, one taken: a key shared by both would tick both
+      yield* play.click(HtmlLocator.role('checkbox', { name: /^FerMarque B/u }))
+      yield* play
+        .expect(Locator.inside(today, Locator.className('supp-head')))
+        .toHaveText('À prendre aujourd’hui1 sur 2')
+    })
+  )
+
   test.effect('says when no supplement is recorded', () =>
     Effect.gen(function* () {
       const play = yield* pageOf(Effect.succeed(viewOf({ supplements: [] }))).play
