@@ -386,12 +386,12 @@ export const dayViewOf = (input: DayInput): DayView => {
   const open = openGoals(input.goals)
   const verdict = todayOn ? morning.verdict : null
   // Nothing from the watch yet: the programme's proposal, which nobody chose, is no session of the day
-  const watchless = nothingFromTheWatch({ garmin: input.garmin, verdict, sleep_s })
+  const noWatch = nothingFromTheWatch({ garmin: input.garmin, verdict, sleep_s })
   const { moments, anytime } = momentsOf({
     at,
     wake: wake === null ? null : { clock: wake, sleep_s },
     activities,
-    sessions: todayOn ? sessionsOf(morning, !watchless) : [],
+    sessions: todayOn ? sessionsOf(morning, !noWatch) : [],
     meals: input.food === null ? null : mealsOf(input.food.eaten),
     ...caffeineOf(input.caffeine),
     things: input.things ?? [],

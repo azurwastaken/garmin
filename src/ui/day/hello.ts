@@ -13,7 +13,7 @@ import { PainAskCard } from './pain-ask.ts'
 // journal.
 
 // A line of the brief, its figures the way to their pages and kept with their unit
-export const Words = <M>(h: Html.H<M>, spans: ReadonlyArray<Span>) =>
+const Words = <M>(h: Html.H<M>, spans: ReadonlyArray<Span>) =>
   Arr.map(spans, (span) =>
     typeof span === 'string'
       ? unbroken(span)

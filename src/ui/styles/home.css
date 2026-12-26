@@ -72,6 +72,8 @@
   font: 400 16px/1.3 var(--sans);
   text-align: left;
   cursor: text;
+  /* Its one line never widens the column it sits in */
+  contain: inline-size;
 }
 .home-say > span {
   min-width: 0;
@@ -96,6 +98,7 @@
   display: grid;
   gap: 12px;
   max-width: 28em;
+  margin: 0;
   padding: 16px;
 }
 .pain-ask-words {

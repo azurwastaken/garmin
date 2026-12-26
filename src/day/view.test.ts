@@ -950,6 +950,10 @@ describe('the evening’s last words', () => {
     expect(
       Arr.join(said(dayViewOf(dayInput({ clock: '00:30', goals: [kept] })).brief), ' ')
     ).not.toContain('de suite')
+    // The bed is now: the sentence is the night's
+    expect(
+      Arr.join(said(dayViewOf(dayInput({ clock: '22:00', goals: [kept] })).brief), ' ')
+    ).not.toContain('de suite')
     expect(
       Arr.join(
         said(

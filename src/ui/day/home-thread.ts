@@ -100,7 +100,7 @@ const Act = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {
 const NowCard = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {
   const act = Act(h, view, now)
   if (now.length === 0) {
-    return act !== null && act !== false && h.div.class('thread-act bare').children(act)
+    return act !== null && act !== false && h.div.class('thread-act loose').children(act)
   }
   // The box stays on the moment's line when the button is not it
   const boxed = (index: number) => view.brief.action !== null || index > 0
@@ -138,7 +138,7 @@ const Now = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {
       view.brief.lines.length > 0 && CoachWords(h, view),
       PainQuestion(h, view),
       SayField(h, view),
-      watch && h.div.class('thread-act bare').children(Act(h, view, [])),
+      watch && h.div.class('thread-act loose').children(Act(h, view, [])),
       NowCard(h, watch ? { ...view, brief: { ...view.brief, action: null } } : view, now)
     )
 }

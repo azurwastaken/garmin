@@ -190,8 +190,8 @@ layer(TestLayer, { excludeTestServices: true })('Stats, the morning', (test) => 
       expect(day.protein_g).toBe(130)
       expect(day.weighed).toBe(true)
       expect(day.notes).toStrictEqual([
-        { ...note, where: null },
-        { ...lastNote, where: null },
+        { ...note, where: null, body: null },
+        { ...lastNote, where: null, body: null },
       ])
     })
   )

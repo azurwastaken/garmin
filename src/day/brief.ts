@@ -507,8 +507,12 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
     nothingFromTheWatch(input) && (input.part === 'afternoon' || input.part === 'evening')
       ? [CONNECT, ...lines]
       : lines
-  // A streak only where there is room for it, never beside an illness or at night
-  return input.part === 'night' || input.status?.kind === 'ill'
+  // A streak only where there is room for it, never beside an illness or the night (at night, or
+  // once the bed is now)
+  const night =
+    input.part === 'night' ||
+    Arr.some(input.moments, (moment) => moment.kind === 'bed' && moment.state === 'now')
+  return night || input.status?.kind === 'ill'
     ? asked
     : [
         ...Arr.take(
@@ -630,7 +634,7 @@ const PLAYER = AppRoute.StrengthSession.href()
 
 // The connection, while nothing came from the watch: the day's one action, first on every
 // arrangement of the home (the dial's centre is it)
-export const CONNECT_ACTION = { label: 'Connecter Garmin', href: AppRoute.Garmin.href() }
+const CONNECT_ACTION = { label: 'Connecter Garmin', href: AppRoute.Garmin.href() }
 
 const actionOf = (input: BriefInput): Brief['action'] => {
   const now = Arr.findFirst(input.moments, (moment) => moment.state === 'now')
