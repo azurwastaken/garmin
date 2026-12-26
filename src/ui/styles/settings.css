@@ -372,6 +372,8 @@
    word with a dot (hollow while not set up), its detail opened under it */
 .accounts-page {
   display: grid;
+  /* No wider than the screen, whatever a long error in its table says */
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   max-width: 760px;
 }
@@ -488,6 +490,9 @@ li.account h2 {
 }
 .facts-table td {
   padding: 8px 8px 8px 0;
+}
+.facts-table td:last-child {
+  overflow-wrap: anywhere;
 }
 .facts-table td:first-child {
   width: 42%;
