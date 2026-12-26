@@ -199,6 +199,31 @@ const anchorOf = (index: number, count: number) => {
 }
 
 type Props = typeof LineChartProps.Type
+type Rules = Props['rules']
+
+// The values the line is held against: hairlines under it, then their names over it, on a halo of
+// the card so that they read where the line crosses them
+const ruleValues = (rules: Rules) => Arr.map(rules ?? [], (rule) => rule.value)
+const ruleLines = <Message>(h: Html.H<Message>, rules: Rules, y: Scale, from: number, to: number) =>
+  Arr.map(rules ?? [], (rule) =>
+    h.line
+      .key(`rule:${rule.value}`)
+      .class('rule')
+      .attrs({
+        x1: String(from),
+        x2: String(to),
+        y1: String(y(rule.value)),
+        y2: String(y(rule.value)),
+      })
+  )
+const ruleLabels = <Message>(h: Html.H<Message>, rules: Rules, y: Scale, at: number) =>
+  Arr.map(rules ?? [], (rule) =>
+    h.svgText
+      .key(`rule-label:${rule.value}`)
+      .class('tick rule-label')
+      .attrs({ x: String(at), y: String(y(rule.value) - 4) })
+      .children(rule.label)
+  )
 
 // What the marks are, when the line is not alone: the projection, the band and the readings that
 // are drawn
@@ -354,7 +379,6 @@ export const LineChart = Html.component({
   view: (h, model) => {
     const { points, color, format, title, bandLabel, readingLabel, projectionLabel, marks } =
       h.props
-    const rules = h.props.rules ?? []
     const invert = h.props.invert ?? false
     const dots = h.props.dots ?? false
     const hover = h.props.hover === undefined ? model.hover : h.props.hover
@@ -379,7 +403,7 @@ export const LineChart = Html.component({
     const bands = Arr.flatMap(points, (p) => (known(p.lo) && known(p.hi) ? [p.lo, p.hi] : []))
     const lo = Arr.min(values, Order.Number)
     const hi = Arr.max(values, Order.Number)
-    const ruled = Arr.map(rules, (rule) => rule.value)
+    const ruled = ruleValues(h.props.rules)
     const domainLo = Math.min(lo, ...bands, ...ruled)
     const domainHi = Math.max(hi, ...bands, ...ruled)
     // All the values the same: the line runs at mid-height
@@ -454,17 +478,7 @@ export const LineChart = Html.component({
                 .attr('d', area)
                 .style({ '--band': color })
             ),
-            Arr.map(rules, (rule) =>
-              h.line
-                .key(`rule:${rule.value}`)
-                .class('rule')
-                .attrs({
-                  x1: String(pad.left),
-                  x2: String(W - pad.right),
-                  y1: String(y(rule.value)),
-                  y2: String(y(rule.value)),
-                })
-            ),
+            ruleLines(h, h.props.rules, y, pad.left, W - pad.right),
             gridline(hi),
             gridline(lo),
             h.svgText
@@ -506,14 +520,7 @@ export const LineChart = Html.component({
               dashed !== '' &&
               h.path.class('line').attrs({ d: dashed, stroke: color, 'stroke-dasharray': '5 5' }),
             !dots && last !== undefined && last.value !== null && dot(lastIndex, last.value, 4),
-            // Over the line, on a halo of the card, so that it reads where the line crosses it
-            Arr.map(rules, (rule) =>
-              h.svgText
-                .key(`rule-label:${rule.value}`)
-                .class('tick rule-label')
-                .attrs({ x: String(pad.left + 4), y: String(y(rule.value) - 4) })
-                .children(rule.label)
-            ),
+            ruleLabels(h, h.props.rules, y, pad.left + 4),
             Arr.map(
               points,
               (p, index) =>

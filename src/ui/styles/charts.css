@@ -41,20 +41,14 @@
   stroke-width: 4px;
   stroke-linejoin: round;
 }
-/* A band (its series' colour set as --band): a light tint on paper, a stronger one on black, where
-   a tenth of a colour is lost */
+/* A band (its series' colour set as --band): a tint that a black ground does not swallow. No
+   light-dark(): the build turns it into variables the theme sheets never set */
 .chart .band-area {
-  fill: light-dark(
-    color-mix(in srgb, var(--band) 13%, transparent),
-    color-mix(in srgb, var(--band) 30%, transparent)
-  );
+  fill: color-mix(in srgb, var(--band) 20%, transparent);
 }
 .chart .legend i.band {
   opacity: 1;
-  background: light-dark(
-    color-mix(in srgb, var(--band) 22%, transparent),
-    color-mix(in srgb, var(--band) 45%, transparent)
-  );
+  background: color-mix(in srgb, var(--band) 30%, transparent);
 }
 .chart .line {
   fill: none;
