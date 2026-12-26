@@ -5,11 +5,12 @@ import {
   Order,
   Record as Rec,
   Schema,
+  SchemaTransformation,
   String as Str,
   pipe,
 } from 'effect'
 
-import { SIDE_LABEL } from '../journal/body-terms.ts'
+import { SIDE_LABEL, SIDES } from '../journal/body-terms.ts'
 import type { Side } from '../journal/body-terms.ts'
 import type { NoteBody } from '../journal/note.ts'
 import { fold, inFrench, words } from '../words.ts'
@@ -18,7 +19,7 @@ import { fold, inFrench, words } from '../words.ts'
 // without Effect, for the server and the browser alike: the names of a structure, the layers the
 // body map peels, the search, the checks of a pinned pain, its colour and size
 
-export const TISSUES = [
+const TISSUES = [
   'bone',
   'muscle',
   'tendon',
@@ -43,6 +44,30 @@ export interface Structure {
 
 // By the model's mesh names (e.g. vastus_lateralis_r)
 export type Catalog = Readonly<Record<string, Structure>>
+
+// A French name of the catalogue, written « tendon d'Achille » there: read with the typographic
+// apostrophe, as every page writes its own text. Encoded as it is: decoding twice changes nothing.
+const FrenchName = Schema.String.pipe(
+  Schema.decodeTo(
+    Schema.String,
+    SchemaTransformation.transform({
+      decode: Str.replaceAll("'", '’'),
+      encode: (name) => name,
+    })
+  )
+)
+
+// structures.json, as the server reads it and the browser fetches it
+export const StructureJson = Schema.Struct({
+  latin: Schema.String,
+  english: Schema.String,
+  french: FrenchName,
+  french_alt: Schema.NullOr(FrenchName),
+  kind: Schema.Literals(TISSUES),
+  side: Schema.Literals(SIDES),
+  region: Schema.String,
+})
+export const CatalogJson = Schema.Record(Schema.String, StructureJson)
 
 export type BodyPoint = NonNullable<NoteBody['point']>
 

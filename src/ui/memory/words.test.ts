@@ -5,7 +5,7 @@ import type { Due } from '../../memory/due.ts'
 import type { Thing } from '../../memory/thing.ts'
 
 import type { Shelf, ShelfKey } from './shelves.ts'
-import { clockSaid, dueWords, keptWords, memoryLead, rowWhen, whenWords } from './words.ts'
+import { dueWords, keptWords, memoryLead, rowWhen, whenWords } from './words.ts'
 
 const TODAY = '2026-12-24'
 
@@ -46,16 +46,6 @@ describe('keptWords', () => {
     [[thingOf(null), thingOf(null), thingOf(null)], '3 choses gardées.'],
   ] as const)('says %o as « %s »', ([kept, words]) => {
     expect(keptWords(kept, TODAY)).toBe(words)
-  })
-})
-
-describe('clockSaid', () => {
-  test.for([
-    ['14:00', '14\u00A0h'],
-    ['09:30', '9\u00A0h\u00A030'],
-    ['00:05', '0\u00A0h\u00A005'],
-  ] as const)('says %s as « %s »', ([clock, words]) => {
-    expect(clockSaid(clock)).toBe(words)
   })
 })
 

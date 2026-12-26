@@ -5,9 +5,8 @@ import { dayLabel, fmt, longDay, withYear } from '../../format.ts'
 import { EATEN_DAYS } from '../../nutrition/eaten.ts'
 import type { EatenDay } from '../../nutrition/eaten.ts'
 
-// What was eaten: the week of the food diary (/repas). Nothing
-// logged is a dash, never a zero: it is not nothing eaten; a total one of the foods does not give is
-// at least what it shows.
+// What was eaten: the week of the food diary (/repas). Nothing logged is a dash, never a zero: it
+// is not nothing eaten; a total one of the foods does not give is at least what it shows.
 
 // A cell of the week: ≥ 62 g when a food of the day does not give it, on one line
 const cellOf = (day: EatenDay, nutrient: EatenDay['partial'][number], unit: string) => {

@@ -466,6 +466,8 @@ describe('the words of a step', () => {
       targetLabel({ ...left, tempo: '3-0-3' }, advised),
       '12 répétitions · tempo 3-0-3'
     )
+    // « 1 répétitions »
+    assert.strictEqual(targetLabel({ ...left, reps: 1 }, undefined), '1 répétition')
     assert.strictEqual(targetLabel({ ...left, reps: null, seconds: 45 }, undefined), '45 s')
     // The sets and the repetitions held together, the rest free to wrap
     assert.strictEqual(doseText({ ...left, sets: 3 }, lunge), '3\u00A0×\u00A010 par côté')

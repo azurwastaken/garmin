@@ -38,7 +38,7 @@ export const targetLabel = (step: Step, exercise: RunExercise | undefined) => {
   const reps = exercise?.advice.reps ?? step.reps
   const seconds = exercise?.advice.seconds ?? step.seconds
   return joined([
-    reps === null ? holdWords(seconds ?? 0) : `${reps} répétitions`,
+    reps === null ? holdWords(seconds ?? 0) : plural(reps, 'répétition'),
     step.tempo === null ? null : `tempo ${step.tempo}`,
   ])
 }
@@ -80,55 +80,73 @@ export const whereLabel = (steps: ReadonlyArray<Step>, index: number) => {
 export const planWords = (exercises: number, drills: number, minutes: number) => {
   const about = `environ ${fmt(minutes)} minute${minutes > 1 ? 's' : ''}`
   if (exercises === 0) {
-    return `${capitalFirst(plural(drills, 'posture'))} guidée${drills > 1 ? 's' : ''}, ${about}.`
+    return `${Str.capitalize(plural(drills, 'posture'))} guidée${drills > 1 ? 's' : ''}, ${about}.`
   }
-  return `${capitalFirst(plural(exercises, 'exercice'))}, ${about}${drills > 0 ? ', échauffement et étirements guidés compris' : ''}.`
+  return `${Str.capitalize(plural(exercises, 'exercice'))}, ${about}${drills > 0 ? ', échauffement et étirements guidés compris' : ''}.`
 }
 
-const capitalFirst = (text: string) =>
-  `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
+// How an exercise's loads compare with the plan: above the load planned today, or planned above the
+// last time, is heavier; any set under the load planned is lighter
+const changeOf = (exercise: RunExercise, loads: ReadonlyArray<number>) => {
+  if (!Arr.isReadonlyArrayNonEmpty(loads)) {
+    return null
+  }
+  const planned = exercise.advice.kg
+  const top = Arr.max(loads, Num.Order)
+  if (
+    (planned !== null && top > planned) ||
+    (exercise.advice.basis === 'up' && top >= (planned ?? 0))
+  ) {
+    return 'heavier'
+  }
+  return planned !== null && Arr.some(loads, (load) => load < planned) ? 'lighter' : null
+}
 
-// The exercises whose load went up: above the load planned today, or planned above the last time
-export const heavierOf = (
+interface LoadChanges {
+  readonly heavier: ReadonlyArray<string>
+  readonly lighter: ReadonlyArray<string>
+}
+
+// The exercises done heavier and those done lighter than planned, by name
+export const loadChanges = (
   sets: ReadonlyArray<LoggedSet>,
   exercises: Readonly<Record<string, RunExercise>>
-): ReadonlyArray<string> =>
-  pipe(
-    Arr.dedupe(Arr.map(sets, (set) => set.exercise)),
-    Arr.flatMap((id) => {
-      const exercise = exercises[id]
-      const loads = Arr.flatMap(sets, (set) =>
-        set.exercise === id && set.weight_kg !== null ? [set.weight_kg] : []
-      )
-      if (exercise === undefined || loads.length === 0) {
-        return []
-      }
-      const top = Arr.reduce(loads, 0, (most, load) => Num.max(most, load))
-      const planned = exercise.advice.kg
-      const moved = planned !== null && top > planned
-      const raised = exercise.advice.basis === 'up' && top >= (planned ?? 0)
-      return moved || raised ? [exercise.name] : []
-    })
-  )
+): LoadChanges => {
+  const changes = Arr.flatMap(Arr.dedupe(Arr.map(sets, (set) => set.exercise)), (id) => {
+    const exercise = exercises[id]
+    const loads = Arr.flatMap(sets, (set) =>
+      set.exercise === id && set.weight_kg !== null ? [set.weight_kg] : []
+    )
+    const change = exercise === undefined ? null : changeOf(exercise, loads)
+    return exercise === undefined || change === null ? [] : [{ name: exercise.name, change }]
+  })
+  const named = (wanted: 'heavier' | 'lighter') =>
+    Arr.flatMap(changes, ({ name, change }) => (change === wanted ? [name] : []))
+  return { heavier: named('heavier'), lighter: named('lighter') }
+}
 
-// The end in one or two sentences: what was done, what got heavier
-export const summaryWords = (sets: number, heavier: ReadonlyArray<string>) => {
+// The end in one or two sentences: what was done, what changed in the loads
+export const summaryWords = (sets: number, changes: LoadChanges) => {
   if (sets === 0) {
     return 'Aucune série notée, rien à enregistrer.'
   }
-  const done = `${capitalFirst(plural(sets, 'série'))} notée${sets > 1 ? 's' : ''}.`
-  if (heavier.length === 0) {
+  const done = `${Str.capitalize(plural(sets, 'série'))} notée${sets > 1 ? 's' : ''}.`
+  if (changes.heavier.length === 0 && changes.lighter.length === 0) {
     return `${done} Mêmes charges que prévu.`
   }
-  return `${done} Plus lourd en ${listed(heavier)}.`
+  return Arr.join(
+    [
+      done,
+      ...(changes.heavier.length === 0 ? [] : [`Plus lourd en ${listed(changes.heavier)}.`]),
+      ...(changes.lighter.length === 0 ? [] : [`Plus léger en ${listed(changes.lighter)}.`]),
+    ],
+    ' '
+  )
 }
 
 // Names inside a sentence: « a », « a et b », « a, b et c », each first letter lowered
 export const listed = (names: ReadonlyArray<string>) => {
-  const lowered = Arr.map(
-    names,
-    (name) => `${Str.toLowerCase(Str.slice(name, 0, 1))}${Str.slice(name, 1)}`
-  )
+  const lowered = Arr.map(names, Str.uncapitalize)
   const last = lowered.at(-1) ?? ''
   return lowered.length < 2
     ? last

@@ -3,7 +3,7 @@ import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, UiRpc, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import { painLevel, structureLabel } from '../../anatomy/catalog.ts'
+import { StructureJson, painLevel, structureLabel } from '../../anatomy/catalog.ts'
 import { BODY_PERIODS } from '../../api/periods.ts'
 import { WebRpcs } from '../../api/rpcs.ts'
 import {
@@ -15,7 +15,6 @@ import {
   SIDES,
 } from '../../journal/body-terms.ts'
 import { JournalNoteJson, NoteBodyJson } from '../../journal/note.ts'
-import { StructureJson } from '../catalog.ts'
 import { Icon } from '../kit/icons.ts'
 import { GetBodyHistory } from '../queries/get-body-history.ts'
 import { JournalTag } from '../queries/tags.ts'
@@ -23,7 +22,7 @@ import { Api } from '../rpc.ts'
 
 import { BodyPointJson } from './body-scene.ts'
 import { RevealPanel } from './reveal-panel.ts'
-import { capitalized, levelWord } from './words.ts'
+import { levelWord } from './words.ts'
 
 // A pain placed on a structure of the body map, written to the journal as a note (the MCP's
 // body_history reads it back for Claude). The page keys it by the structure and the point: another
@@ -234,7 +233,7 @@ const PainFormNoDeps = Html.component({
           .class('body-panel-head')
           .children(
             h.div(
-              h.h2(capitalized(where)),
+              h.h2(Str.capitalize(where)),
               h.p
                 .class('note')
                 .children(

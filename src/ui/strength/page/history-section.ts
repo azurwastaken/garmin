@@ -1,4 +1,4 @@
-import { Array as Arr, pipe } from 'effect'
+import { Array as Arr, String as Str, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { dayLabel, fmt, longDay } from '../../../format.ts'
@@ -6,8 +6,6 @@ import type { LastSession } from '../../../strength/history.ts'
 import type { LoggedView, StrengthView } from '../../../strength/strength.ts'
 import { StackedColumns } from '../../charts/stacked-columns.ts'
 import { Icon } from '../../kit/icons.ts'
-
-import { capitalized } from './words.ts'
 
 // The sessions done, folded: a week's count against the target over twelve weeks, the watch's last
 // session in full, the logbook of the sessions followed here, each removable
@@ -28,7 +26,7 @@ const Logbook = <M>(h: Html.H<M>, logged: ReadonlyArray<LoggedView>, state: Logb
       Arr.map(logged, (session) =>
         h.li.key(session.time).children(
           h.div.class('line-main').children(
-            h.strong(`${capitalized(dayLabel(session.day))}, ${session.title}`),
+            h.strong(`${Str.capitalize(dayLabel(session.day))}, ${session.title}`),
             h.small(
               `${fmt(session.minutes)} min${session.volume_kg > 0 ? ` · ${fmt(session.volume_kg)} kg soulevés` : ''}`
             ),

@@ -14,9 +14,7 @@ import {
 } from 'effect'
 import type { PlatformError } from 'effect/PlatformError'
 
-import { SIDES } from '../journal/body-terms.ts'
-
-import { TISSUES } from './catalog.ts'
+import { CatalogJson } from './catalog.ts'
 import type { Catalog } from './catalog.ts'
 
 // The anatomy model of the body map, in DATA_DIR/anatomy/ (CC BY-SA, outside git like all of
@@ -51,18 +49,6 @@ export class CatalogBroken extends Schema.TaggedError<CatalogBroken>()('CatalogB
   message: Schema.String,
 }) {}
 
-const CatalogJson = Schema.Record(
-  Schema.String,
-  Schema.Struct({
-    latin: Schema.String,
-    english: Schema.String,
-    french: Schema.String,
-    french_alt: Schema.NullOr(Schema.String),
-    kind: Schema.Literals(TISSUES),
-    side: Schema.Literals(SIDES),
-    region: Schema.String,
-  })
-)
 const decodeCatalog = Schema.decodeUnknownEffect(Schema.fromJsonString(CatalogJson))
 const parseCatalog = (text: string): Effect.Effect<Catalog, CatalogBroken> =>
   decodeCatalog(text).pipe(

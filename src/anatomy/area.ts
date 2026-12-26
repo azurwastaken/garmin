@@ -1,0 +1,130 @@
+import { Array as Arr, Option, Order, String as Str, pipe } from 'effect'
+
+import type { Side } from '../journal/body-terms.ts'
+
+// cspell:words intertransversaires lombricaux
+// An area of the anatomy catalog as one speaks of it to its owner (« ta bandelette ilio-tibiale
+// droite »), without I/O, for the server and the browser alike: the body page and the home's coach
+// say it the same way.
+
+// The first words of the catalogue's French names (and of the everyday names the coach uses) that
+// are feminine or plural: every other is masculine (a muscle, a tendon, a bone). An ordinal
+// (« 10e côte ») gives way to the word after it.
+const FEMININE: ReadonlySet<string> = new Set([
+  'aponévrose',
+  'apophyse',
+  'arcade',
+  'articulation',
+  'bandelette',
+  'bourse',
+  'capsule',
+  'clavicule',
+  'coiffe',
+  'côte',
+  'crête',
+  'épine',
+  'fibula',
+  'gaine',
+  'graisse',
+  'ligne',
+  'malléole',
+  'mandibule',
+  'membrane',
+  'phalange',
+  'plaque',
+  'pommette',
+  'rotule',
+  'scapula',
+  'symphyse',
+  'tête',
+  'ulna',
+  'vertèbre',
+])
+const FEMININE_PLURAL: ReadonlySet<string> = new Set(['bourses', 'phalanges', 'plaques'])
+const PLURAL: ReadonlySet<string> = new Set([
+  'intercostaux',
+  'intertransversaires',
+  'ligaments',
+  'lombricaux',
+  'sésamoïdes',
+  'tendons',
+])
+
+type Gender = 'masculine' | 'feminine' | 'masculine-plural' | 'feminine-plural'
+
+const isOrdinal = (word: string) => /^\d+(?:e|er|re)$|^(?:premier|deuxième|troisième)$/u.test(word)
+
+// The noun a name starts with: its first word, past an ordinal, without its punctuation
+const nounOf = (french: string) =>
+  pipe(
+    Str.split(Str.toLowerCase(french), /[\s'’]+/u),
+    Arr.map((word) => Str.replaceAll(word, /[,()]/gu, '')),
+    Arr.filter((word) => word !== ''),
+    Arr.findFirst((word) => !isOrdinal(word)),
+    Option.getOrElse(() => '')
+  )
+
+const genderOf = (french: string): Gender => {
+  const noun = nounOf(french)
+  if (FEMININE_PLURAL.has(noun)) {
+    return 'feminine-plural'
+  }
+  if (PLURAL.has(noun)) {
+    return 'masculine-plural'
+  }
+  return FEMININE.has(noun) ? 'feminine' : 'masculine'
+}
+
+const isPlural = (gender: Gender) => gender === 'masculine-plural' || gender === 'feminine-plural'
+
+const SIDE_WORD: Record<Gender, Record<'left' | 'right', string>> = {
+  masculine: { left: 'gauche', right: 'droit' },
+  feminine: { left: 'gauche', right: 'droite' },
+  'masculine-plural': { left: 'gauches', right: 'droits' },
+  'feminine-plural': { left: 'gauches', right: 'droites' },
+}
+
+// « ton », « ta », « tes »; « ton » before a vowel whatever the gender (« ton aponévrose »), never
+// before an h (« ta hanche »). Accents are taken off first.
+const possessive = (gender: Gender, name: string) => {
+  if (isPlural(gender)) {
+    return 'tes'
+  }
+  return gender === 'feminine' && !/^[aeiouy]/iu.test(Str.normalize('NFD')(name)) ? 'ta' : 'ton'
+}
+
+// The side after the noun and its words, before what is in brackets or after a comma:
+// « vaste latéral droit (quadriceps) »
+const withSide = (french: string, side: Side, gender: Gender) => {
+  if (side === 'midline') {
+    return french
+  }
+  const word = SIDE_WORD[gender][side]
+  const cut = pipe(
+    Arr.getSomes([Str.indexOf(' (')(french), Str.indexOf(',')(french)]),
+    Arr.filter((at) => at > 0),
+    Arr.match({
+      onEmpty: () => Option.none<number>(),
+      onNonEmpty: (cuts) => Option.some(Arr.min(cuts, Order.Number)),
+    })
+  )
+  return Option.match(cut, {
+    onNone: () => `${french} ${word}`,
+    onSome: (at) => `${Str.slice(french, 0, at)} ${word}${Str.slice(french, at)}`,
+  })
+}
+
+export interface Area {
+  // « ta bandelette ilio-tibiale droite »
+  readonly said: string
+  readonly plural: boolean
+}
+
+// An area as one speaks of it to its owner, from its French name and its side
+export const areaOf = (french: string, side: Side): Area => {
+  const gender = genderOf(french)
+  return {
+    said: `${possessive(gender, french)} ${withSide(french, side, gender)}`,
+    plural: isPlural(gender),
+  }
+}

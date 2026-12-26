@@ -1,6 +1,8 @@
 // How the pages write numbers, durations, paces, days and sports (French, Paris time)
 import { DateTime, Option, String as Str, pipe } from 'effect'
 
+import { addDays } from './days.ts'
+
 // The thousands separator is a narrow no-break space in every ICU we know of, but not in all of
 // them: one character for all, so that the server's HTML and the browser's render agree. A minus is
 // the sign, as wide as a plus, never the hyphen, and nothing before a zero
@@ -98,6 +100,24 @@ export const withYear = (write: (day: string) => string, day: string, today: str
   Str.slice(day, 0, 4) === Str.slice(today, 0, 4)
     ? write(day)
     : `${write(day)} ${Str.slice(day, 0, 4)}`
+
+// « hier », « aujourd’hui », « demain », null for any other day
+export const nearDay = (day: string, today: string) => {
+  if (day === today) {
+    return 'aujourd’hui'
+  }
+  if (day === addDays(today, 1)) {
+    return 'demain'
+  }
+  return day === addDays(today, -1) ? 'hier' : null
+}
+
+// « 14 h », « 9 h 30 », from 14:00 and 09:30: a clock as it is said in a sentence, kept on one line
+export const clockSaid = (clock: string) => {
+  const [hour, minute] = Str.split(clock, ':')
+  const said = `${Str.replace(/^0(?=\d)/u, '')(hour)}\u00A0h`
+  return minute === undefined || minute === '00' ? said : `${said}\u00A0${minute}`
+}
 
 // A stored local time (YYYY-MM-DDTHH:MM:SS) as 08:47
 export const localTime = (local: string) => Str.slice(local, 11, 16)

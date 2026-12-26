@@ -1,28 +1,18 @@
 import { Array as Arr, Option, String as Str, pipe } from 'effect'
 
 import { addDays, daysBetween } from '../../../days.ts'
-import { fmt, longDay, plural } from '../../../format.ts'
+import { fmt, longDay, nearDay, plural } from '../../../format.ts'
 import type { Progression } from '../../../strength/history.ts'
 import type { PlannedStrength, WeekProposal } from '../../../strength/strength.ts'
 
 // What the Renfo page says, from its data: the day as one says it, the coach's sentence, the week's
 // seven days, each movement's progress. Pure, so that each case has its test.
 
-// The first letter up, or down: a session's name inside a sentence
-export const capitalized = (text: string) =>
-  `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
-const lowered = (text: string) => `${Str.toLowerCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
-
 // A day as said: aujourd'hui, demain, hier, its weekday within the coming week, else in full
 export const spokenDay = (day: string, today: string) => {
-  if (day === today) {
-    return 'aujourd’hui'
-  }
-  if (day === addDays(today, 1)) {
-    return 'demain'
-  }
-  if (day === addDays(today, -1)) {
-    return 'hier'
+  const near = nearDay(day, today)
+  if (near !== null) {
+    return near
   }
   const ahead = daysBetween(today, day)
   const full = longDay(day)
@@ -41,7 +31,7 @@ export const nextWords = (
   const when = spokenDay(next.day, today)
   return next.session === null || name === null
     ? `${next.title}, ${when}.`
-    : `Séance ${next.session} ${when}, ${lowered(name)}.`
+    : `Séance ${next.session} ${when}, ${Str.uncapitalize(name)}.`
 }
 
 // The week against its target
@@ -199,6 +189,3 @@ export const changeWords = ({ change, unit }: Progress) => {
   }
   return `${change > 0 ? '+' : '−'}${fmt(size, unit === 'kg' ? 1 : 0)}\u00A0${UNIT_WORD[unit]}`
 }
-
-// A name from the catalog as the page writes its own: the typographic apostrophe
-export const typographic = (text: string) => Str.replaceAll(text, "'", '’')

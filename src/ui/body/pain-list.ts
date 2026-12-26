@@ -9,7 +9,7 @@ import type { BodyPin, StructureTrend } from '../../journal/history.ts'
 import { Icon } from '../kit/icons.ts'
 
 import { RevealStage } from './reveal-panel.ts'
-import { capitalized, levelWord, physioSays, physioShort, trendWords } from './words.ts'
+import { levelWord, physioSays, physioShort, trendWords } from './words.ts'
 
 // The body map's pane: the period's pains by area, the worst now first, each with its level, its
 // trend as a line and what a physio's rule of thumb makes of it; an area opened, its notes. View
@@ -108,10 +108,10 @@ const rowTrend = (trend: StructureTrend) => {
   const words = trendWords(trend)
   const said = `${Str.toLowerCase(Str.slice(words, 0, 1))}${Str.slice(words, 1)}`
   const when = trend.series.length > 1 ? '' : `, ${dayLabel(trend.last_day)}`
-  return `${capitalized(levelWord(trend.latest_pain))} · ${said}${when}`
+  return `${Str.capitalize(levelWord(trend.latest_pain))} · ${said}${when}`
 }
 
-const nameOf = (trend: StructureTrend) => capitalized(trend.names?.label ?? trend.structure)
+const nameOf = (trend: StructureTrend) => Str.capitalize(trend.names?.label ?? trend.structure)
 
 // The period's areas, each a button that opens it
 export const PainRows = <M>(
@@ -178,7 +178,7 @@ const NoteLine = <M>(h: Html.H<M>, pin: BodyPin) => {
           h.span
             .class('body-note-what')
             .children(
-              capitalized(PAIN_KIND_LABEL[pin.body.kind]),
+              Str.capitalize(PAIN_KIND_LABEL[pin.body.kind]),
               moments === '' ? '' : `, ${moments}`
             ),
           h.small(

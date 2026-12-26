@@ -165,7 +165,7 @@ describe('ProjectionsPage', () => {
         yield* play
           .expect(lead)
           .toHaveText(
-            'Marathon, 3 h 37 aujourd’hui, 3 min de mieux qu’en novembre. Si ça continue, 3 h 36 au Marathon de Paris le samedi 19 décembre.'
+            'Marathon, 3 h 37 aujourd’hui, 3 min de mieux qu’en novembre. Si ça continue, Marathon de Paris en 3 h 36 le samedi 19 décembre.'
           )
         assert.deepStrictEqual(textsOf(play.root.all(H2)), [
           'Marathon, selon ta montre',

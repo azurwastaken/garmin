@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../../caffeine/intake.ts'
 
-import { cafeLead, clockSaid } from './words.ts'
+import { cafeLead } from './words.ts'
 
 const at = instantOf(0)
 
@@ -13,16 +13,6 @@ const today = (over: Partial<Parameters<typeof cafeLead>[0]> = {}) => ({
   cutoff: { at, clock: '14:30' },
   bedtime_mg: 12,
   ...over,
-})
-
-describe('clockSaid', () => {
-  test.for([
-    ['13:52', '13\u00A0h\u00A052'],
-    ['14:00', '14\u00A0h'],
-    ['07:05', '7\u00A0h\u00A005'],
-  ] as const)('says %s as « %s »', ([clock, said]) => {
-    expect(clockSaid(clock)).toBe(said)
-  })
 })
 
 describe('cafeLead', () => {

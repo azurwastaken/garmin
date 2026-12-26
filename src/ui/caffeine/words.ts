@@ -1,16 +1,8 @@
-import { String as Str } from 'effect'
-
 import { BEDTIME_LEFT_MG, DAY_LIMIT_MG } from '../../caffeine/kinetics.ts'
 import type { CaffeineToday } from '../../caffeine/kinetics.ts'
+import { clockSaid } from '../../format.ts'
 
 // What /cafe answers first: « je peux encore en prendre un ? »
-
-// A clock as it is said: 13 h 52, 14 h, 7 h 05
-export const clockSaid = (clock: string) => {
-  const [hour, minute = ''] = Str.split(clock, ':')
-  const h = String(Number(hour))
-  return minute === '00' ? `${h}\u00A0h` : `${h}\u00A0h\u00A0${minute}`
-}
 
 // The answer: no past the day's limit or the cut-off, not advised when tonight is already over the
 // sleep's threshold, else yes until the cut-off

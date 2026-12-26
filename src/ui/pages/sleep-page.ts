@@ -19,7 +19,7 @@ import { Insights } from '../sleep/insights.ts'
 import { NightStrip, STAGE_RAMP, Stages } from '../sleep/night.ts'
 import { Schedule } from '../sleep/schedule.ts'
 import {
-  heartOf,
+  hrvPlace,
   nightLead,
   nightName,
   periodSentence,
@@ -94,11 +94,10 @@ const NightHero = <M>(h: Html.H<M>, night: SleepNight, usual: UsualNight, today:
 // « 62 ms », and where it sits against Garmin's usual range
 const hrvWords = (night: SleepNight) => {
   const { hrv_baseline_low: low, hrv_baseline_high: high } = night
-  if (low === null || high === null) {
-    return hrvStatus(night.hrv_status)
-  }
-  const where = heartOf(night) === 'tired' ? 'sous ta plage' : 'dans ta plage'
-  return `${night.hrv !== null && night.hrv > high ? 'au-dessus de ta plage' : where} ${fmt(low)} à ${fmt(high)}`
+  const place = hrvPlace(night)
+  return place === null || low === null || high === null
+    ? hrvStatus(night.hrv_status)
+    : `${place} ${fmt(low)} à ${fmt(high)}`
 }
 
 // The body that night, one line a measure

@@ -73,36 +73,38 @@ describe('gapWords', () => {
 })
 
 describe('nightLead', () => {
-  test('says the night against the usual one, then what the heart asks', () => {
+  test('says the night against the usual one, then where its HRV sits', () => {
     const night = nightOf(TODAY, { sleep_s: 29_040 })
     assert.strictEqual(
       nightLead(night, usual(25_200), TODAY),
-      'Tu as dormi 8 h 04, une heure de plus que d’habitude. Ton cœur est calme, tu peux y aller.'
+      'Tu as dormi 8 h 04, une heure de plus que d’habitude. Ta HRV est dans ta plage habituelle.'
     )
     assert.strictEqual(
-      nightLead(night, usual(28_800), TODAY),
-      'Tu as dormi 8 h 04, comme d’habitude. Ton cœur est calme, tu peux y aller.'
+      nightLead(nightOf(TODAY, { hrv: 75 }), usual(26_100), TODAY),
+      'Tu as dormi 7 h 15, comme d’habitude. Ta HRV est au-dessus de ta plage habituelle.'
     )
   })
 
-  test('tempers a calm heart after a short night, and a tired one always', () => {
-    const short = nightOf(TODAY, { sleep_s: 21_600 })
-    assert.strictEqual(
-      nightLead(short, usual(25_200), TODAY),
-      'Tu as dormi 6 h 00, une heure de moins que d’habitude. Ton cœur est calme, mais la nuit a été courte. Vas-y doucement.'
-    )
+  // What to do today is the home's decision, from the 28-night mean and the resting heart: the
+  // sleep page, which reads Garmin's range, never says « tu peux y aller » nor « garde la journée
+  // facile » against it
+  test('says the facts only, never what to do today', () => {
     const tired = nightOf(TODAY, { hrv: 40 })
     assert.strictEqual(
       nightLead(tired, usual(null), TODAY),
-      'Tu as dormi 7 h 15. Ton cœur est encore fatigué, garde la journée facile.'
+      'Tu as dormi 7 h 15. Ta HRV est sous ta plage habituelle.'
+    )
+    const short = nightOf(TODAY, { sleep_s: 21_600 })
+    assert.strictEqual(
+      nightLead(short, usual(25_200), TODAY),
+      'Tu as dormi 6 h 00, une heure de moins que d’habitude. Ta HRV est dans ta plage habituelle.'
     )
   })
 
-  test('without the heart, speaks of the length alone', () => {
-    const night = nightOf(TODAY, { sleep_s: 21_600, hrv: null })
+  test('without the HRV, speaks of the length alone', () => {
     assert.strictEqual(
-      nightLead(night, usual(25_200), TODAY),
-      'Tu as dormi 6 h 00, une heure de moins que d’habitude. La nuit a été courte, couche-toi un peu plus tôt ce soir.'
+      nightLead(nightOf(TODAY, { sleep_s: 21_600, hrv: null }), usual(25_200), TODAY),
+      'Tu as dormi 6 h 00, une heure de moins que d’habitude.'
     )
     assert.strictEqual(
       nightLead(nightOf(TODAY, { hrv_baseline_low: null }), usual(26_100), TODAY),

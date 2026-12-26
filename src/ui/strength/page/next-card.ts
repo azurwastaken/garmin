@@ -1,4 +1,4 @@
-import { Array as Arr, Option, pipe } from 'effect'
+import { Array as Arr, Option, String as Str, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { dayLabel, dayLetter, fmt, longDay, plural } from '../../../format.ts'
@@ -12,7 +12,7 @@ import { Icon } from '../../kit/icons.ts'
 import { AppRoute } from '../../routes.ts'
 
 import { PlaceNote, Start } from './parts.ts'
-import { capitalized, spokenDay, stripOf } from './words.ts'
+import { spokenDay, stripOf } from './words.ts'
 import type { StripDay } from './words.ts'
 
 // The page's first card, the next session with its start; then the week, its sessions done and
@@ -102,7 +102,7 @@ export const NextCard = <M>(h: Html.H<M>, view: StrengthView) => {
   }
   const found = nextPlan(view)
   const near = next.day === view.today || spokenDay(next.day, view.today) === 'demain'
-  const when = capitalized(near ? spokenDay(next.day, view.today) : longDay(next.day))
+  const when = Str.capitalize(near ? spokenDay(next.day, view.today) : longDay(next.day))
   const warning = found?.proposed?.warning ?? null
   return h.section.class('card renfo-next').children(
     h.div
@@ -202,7 +202,7 @@ const Reasons = <M>(h: Html.H<M>, weeks: ReadonlyArray<WeekProposal>) => {
                 h.div
                   .class('line-main')
                   .children(
-                    h.strong(`${capitalized(dayLabel(session.day))}, séance ${session.session}`),
+                    h.strong(`${Str.capitalize(dayLabel(session.day))}, séance ${session.session}`),
                     ` ${session.plan.session.name}`,
                     h.small(session.reason),
                     session.pain.length > 0 &&
@@ -221,7 +221,7 @@ const Reasons = <M>(h: Html.H<M>, weeks: ReadonlyArray<WeekProposal>) => {
           h.strong('Jours écartés. '),
           pipe(
             rejected,
-            Arr.map((each) => `${capitalized(dayLabel(each.day))}, ${each.why}.`),
+            Arr.map((each) => `${Str.capitalize(dayLabel(each.day))}, ${each.why}.`),
             Arr.join(' ')
           )
         )
