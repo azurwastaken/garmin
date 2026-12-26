@@ -1,17 +1,22 @@
-import { Array as Arr, Option, Record as Rec, Schema } from 'effect'
+import { Array as Arr, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Component, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import { boardOf, doneShown, matching } from '../../memory/thing.ts'
+import { parisWall } from '../../days.ts'
+import { doneShown, matching } from '../../memory/thing.ts'
 import type { Things } from '../../memory/thing.ts'
+import { Icon } from '../kit/icons.ts'
 import { lastRead } from '../last-read.ts'
 import { MemoryBox } from '../memory/memory-box.ts'
+import { shelvesOf } from '../memory/shelves.ts'
 import { thingLines } from '../memory/thing-line.ts'
+import { memoryLead } from '../memory/words.ts'
 import { GetMemory } from '../queries/get-memory.ts'
 
-// What must not be forgotten: the box, then the things late, due today, later, undated and done,
-// found by a search. The memory part's.
+// What must not be forgotten, put down so as not to carry it: what waits in one sentence, the box,
+// then the things by when they matter (late, today, tomorrow, within the week, later, without a
+// date); beside them from 1024px, the search and what is done, folded. The memory part's.
 
 const MemoryPageMessage = UiSchema.TaggedEnum({ UpdatedQuery: { query: Schema.String } })
 
@@ -24,21 +29,23 @@ const Search = (h: H, query: string) =>
     .on('submit', ({ fields }) => MemoryPageMessage.UpdatedQuery({ query: fields['q'] ?? '' }))
     .children(
       h.label(
-        'Chercher',
+        Icon(h, 'search', 18),
+        h.span.class('sr-only').children('Chercher'),
         h.input
-          .attrs({ type: 'search', name: 'q', enterkeyhint: 'search' })
+          .attrs({ type: 'search', name: 'q', enterkeyhint: 'search', placeholder: 'Chercher' })
           .value(query)
           .on('input', ({ value }) => MemoryPageMessage.UpdatedQuery({ query: value }))
       )
     )
 
-const Nothing = (h: H, query: string) =>
-  h.p
-    .class('note')
+// A new memory: how a thing finds its day
+const Empty = (h: H) =>
+  h.div
+    .class('empty memory-empty')
     .children(
-      query === ''
-        ? 'Rien à retenir pour l’instant. Ce que tu écris dans la boîte se range ici.'
-        : `Rien ne correspond à « ${query} ».`
+      h.p(
+        'Une chose par ligne. Un jour ou une heure dans la phrase, « dentiste mardi 14h », et elle se range au bon jour.'
+      )
     )
 
 const MemoryPageNoDeps = Html.component({
@@ -59,24 +66,47 @@ const MemoryPageNoDeps = Html.component({
   view: (h, model) => {
     const rows = (things: Things) =>
       h.ul.class('lines things').children(Arr.map(things, (thing) => h.children.lines(thing.id)))
-    const list = (title: string, things: Things) =>
-      things.length > 0 && h.section.class('card').children(h.h2(title), rows(things))
-    return h.main.children(
+    return h.main.class('memory-page').children(
       h.h1('Mémoire'),
       lastRead(h, h.queries.memory, 'Ta mémoire ne se charge pas.', (value) => {
-        const board = boardOf(matching(value.things, model.query), value.at)
-        const done = doneShown(board.done, model.query)
+        const today = parisWall(value.at).day
+        // The sentence says what waits, whatever is searched
+        const lead = memoryLead(shelvesOf(value.things, value.at).shelves, today)
+        const { shelves, done: allDone } = shelvesOf(matching(value.things, model.query), value.at)
+        const done = doneShown(allDone, model.query)
         return [
-          MemoryBox(h, { props: { at: value.at } }),
-          Search(h, model.query),
-          Arr.every(Rec.values(board), (things: Things) => things.length === 0) &&
-            Nothing(h, model.query),
-          list('En retard', board.late),
-          list('Aujourd’hui', board.today),
-          list('À venir', board.later),
-          list('À garder', board.undated),
-          done.length > 0 &&
-            h.section.class('card').children(h.details.children(h.summary('Fait'), rows(done))),
+          h.p.class('lead').children(lead),
+          h.div.class('with-pane memory-board').children(
+            h.div.class('shelves').children(
+              MemoryBox(h, { props: { at: value.at } }),
+              value.things.length === 0 && Empty(h),
+              model.query !== '' &&
+                shelves.length === 0 &&
+                done.length === 0 &&
+                h.p.class('note').children(`Rien ne correspond à « ${model.query} ».`),
+              Arr.map(shelves, (shelf) =>
+                h.section
+                  .key(shelf.key)
+                  .class('shelf')
+                  .attr('data-shelf', shelf.key)
+                  .children(h.h2(shelf.title), rows(shelf.things))
+              )
+            ),
+            value.things.length > 0 &&
+              h.aside
+                .class('pane')
+                .attr('aria-label', 'Chercher et retrouver')
+                .children(
+                  Search(h, model.query),
+                  done.length > 0 &&
+                    h.details
+                      .class('memory-done')
+                      .children(
+                        h.summary('Déjà fait', h.span.class('muted').children(String(done.length))),
+                        rows(done)
+                      )
+                )
+          ),
         ]
       })
     )

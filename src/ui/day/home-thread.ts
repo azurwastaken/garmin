@@ -1,11 +1,233 @@
+import { Array as Arr, String as Str } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import type { DayView } from '../../day/day.ts'
+import type { DayView, Moment } from '../../day/day.ts'
 import type { Feature } from '../../features.ts'
+import { longDay } from '../../format.ts'
+import { Icon } from '../kit/icons.ts'
+import { AppRoute } from '../routes.ts'
 
-import { HomeDial } from './home-dial.ts'
+import { Journal, Status } from './hello.ts'
+import { momentVerb } from './moment-look.ts'
+import { dayOf, MomentMark } from './moments-list.ts'
+import { figuresOf, goalsSaid, pastSaid, unbroken } from './thread-words.ts'
+import type { Figure } from './thread-words.ts'
+import { MomentTick } from './tick.ts'
 
-// The home page as a letter: the coach’s words, then the day read from top to bottom.
+// The home page as a letter: the coach's words at the knot of now, with the one thing to do
+// hanging from them; what is done folded above, what comes down a dotted thread below, what has
+// no hour after it; at the end, or beside it from 1024px, a few quiet figures and the journal.
 
-export const HomeThread = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Feature>) =>
-  HomeDial(h, view, features)
+const capitalized = (text: string) =>
+  `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
+
+// « En retard », « pas faite »: what the hour in the margin does not say
+const STATE_WORD: Partial<Record<Moment['state'], string>> = {
+  late: 'en retard',
+  missed: 'pas faite',
+}
+
+const Title = <M>(h: Html.H<M>, moment: Moment) =>
+  moment.href === null
+    ? h.span.class('thread-title').children(moment.title)
+    : h.a.class('thread-title').attr('href', moment.href).children(moment.title)
+
+// A moment on the thread: its hour in the margin, its mark on the thread, its words, its box
+const Row = <M>(h: Html.H<M>, moment: Moment, today: string) =>
+  h.li
+    .key(moment.id)
+    .class('thread-moment')
+    .attrs({ 'data-state': moment.state, 'data-place': moment.place })
+    .children(
+      h.span.class('thread-dot').attr('aria-hidden', 'true'),
+      h.span.class('thread-clock').children(moment.clock ?? ''),
+      h.div
+        .class('thread-main')
+        .children(
+          Title(h, moment),
+          (moment.detail !== null || STATE_WORD[moment.state] !== undefined) &&
+            h.small(
+              STATE_WORD[moment.state] !== undefined &&
+                h.span.class('thread-state').children(STATE_WORD[moment.state]),
+              STATE_WORD[moment.state] !== undefined && moment.detail !== null && ', ',
+              moment.detail
+            )
+        ),
+      MomentTick(h, moment, { today, look: 'box' })
+    )
+
+// The one button of now: the coach's action, else the box of what is now, else its page
+const Act = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {
+  const { action } = view.brief
+  if (action !== null) {
+    return h.a
+      .class('cta')
+      .attr('href', action.href)
+      .children(action.label, Icon(h, 'arrow-right', 18))
+  }
+  const [first] = now
+  if (first === undefined) {
+    return null
+  }
+  if (first.tick !== null) {
+    return MomentTick(h, first, { today: view.today, look: 'button' })
+  }
+  return (
+    first.href !== null &&
+    h.a.class('cta quiet').attr('href', first.href).children(momentVerb(first))
+  )
+}
+
+// What is now, hanging from the letter with its button
+const NowCard = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {
+  const act = Act(h, view, now)
+  if (now.length === 0) {
+    return act !== null && act !== false && h.div.class('thread-act bare').children(act)
+  }
+  // The box stays on the moment's line when the button is not it
+  const boxed = (index: number) => view.brief.action !== null || index > 0
+  return h.div.class('card thread-act').children(
+    Arr.map(now, (moment, index) =>
+      h.div
+        .key(moment.id)
+        .class('thread-act-moment')
+        .attr('data-place', moment.place)
+        .children(
+          MomentMark(h, moment, 20),
+          h.div
+            .class('thread-main')
+            .children(Title(h, moment), moment.detail !== null && h.small(moment.detail)),
+          boxed(index) && MomentTick(h, moment, { today: view.today, look: 'box' })
+        )
+    ),
+    act
+  )
+}
+
+// The coach's words as a letter, its figures the way to their pages
+const Letter = <M>(h: Html.H<M>, view: DayView) =>
+  h.p.class('coach-words').children(
+    Arr.map(view.brief.lines, (line, index) =>
+      h.span.key(String(index)).children(
+        index > 0 && ' ',
+        Arr.map(line, (span) =>
+          typeof span === 'string'
+            ? unbroken(span)
+            : h.a.attr('href', span.href).children(unbroken(span.text))
+        )
+      )
+    )
+  )
+
+// Now: the hour, the coach's letter, what to do
+const Now = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) =>
+  h.li
+    .key('now')
+    .class('thread-now')
+    .children(
+      h.span.class('thread-dot').attr('aria-hidden', 'true'),
+      h.p
+        .class('thread-when')
+        .children(h.span('Maintenant'), h.span.class('thread-clock').children(view.clock)),
+      view.brief.lines.length > 0 && Letter(h, view),
+      NowCard(h, view, now)
+    )
+
+// What is behind, done or missed, on one line until it is asked for
+const Past = <M>(h: Html.H<M>, view: DayView, past: ReadonlyArray<Moment>) =>
+  h.li
+    .key('done')
+    .class('thread-fold')
+    .children(
+      h.span.class('thread-dot').attr('aria-hidden', 'true'),
+      h.details
+        .class('thread-done')
+        .children(
+          h.summary(
+            pastSaid(
+              Arr.filter(past, (moment) => moment.state === 'done').length,
+              Arr.filter(past, (moment) => moment.state === 'missed').length,
+              view.clock
+            )
+          ),
+          h.ol.class('thread').children(Arr.map(past, (moment) => Row(h, moment, view.today)))
+        )
+    )
+
+const FigureLink = <M>(h: Html.H<M>, figure: Figure) =>
+  h.li
+    .key(figure.key)
+    .children(
+      h.a
+        .attr('href', figure.href)
+        .children(
+          h.span.class('thread-label').children(figure.label),
+          h.span
+            .class('thread-figure')
+            .children(figure.value, figure.unit !== null && h.small(figure.unit)),
+          figure.sub !== null && h.span.class('thread-sub').children(figure.sub)
+        )
+    )
+
+export const HomeThread = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Feature>) => {
+  const { timed, free: all } = dayOf(view)
+  const behind = (moment: Moment) => moment.state === 'done' || moment.state === 'missed'
+  // A session missed is behind, with or without its hour
+  const past = [
+    ...Arr.filter(timed, behind),
+    ...Arr.filter(all, (moment) => moment.state === 'missed'),
+  ]
+  const now = Arr.filter(timed, (moment) => moment.state === 'now')
+  const coming = Arr.filter(timed, (moment) => !behind(moment) && moment.state !== 'now')
+  const free = Arr.filter(all, (moment) => moment.state !== 'missed')
+  const figures = figuresOf(view)
+  const goals = features.includes('goals') ? goalsSaid(view.goals) : null
+  return [
+    h.div.class('thread-page').children(
+      h.div.class('thread-column').children(
+        h.header
+          .class('hello')
+          .children(
+            h.p.class('kicker').children(capitalized(longDay(view.today))),
+            h.h1(view.brief.hello)
+          ),
+        Status(h, view),
+        h.ol
+          .class('thread')
+          .attr('aria-label', 'Le fil du jour')
+          .children(
+            past.length > 0 && Past(h, view, past),
+            Now(h, view, now),
+            Arr.map(coming, (moment) => Row(h, moment, view.today))
+          ),
+        free.length > 0 &&
+          h.section
+            .class('thread-free')
+            .children(
+              h.h2('Quand tu veux'),
+              h.ol.class('thread').children(Arr.map(free, (moment) => Row(h, moment, view.today)))
+            ),
+        timed.length + free.length === 0 &&
+          h.p
+            .class('note thread-nothing')
+            .children('Rien pour l’instant. Dis-moi ce que tu manges, bois ou dois retenir.')
+      ),
+      (figures.length > 0 || goals !== null || view.notes.length > 0) &&
+        h.aside
+          .class('pane thread-pane')
+          .attr('aria-label', 'Où tu en es')
+          .children(
+            figures.length > 0 &&
+              h.ul
+                .class('thread-figures')
+                .children(Arr.map(figures, (figure) => FigureLink(h, figure))),
+            goals !== null &&
+              h.a
+                .class('thread-goals')
+                .attr('href', AppRoute.Goals.href())
+                .children(Icon(h, 'goal', 18), h.span(goals), Icon(h, 'chevron-right', 18)),
+            Journal(h, view.notes, features.includes('body'))
+          )
+    ),
+  ]
+}

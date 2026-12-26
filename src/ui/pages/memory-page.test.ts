@@ -60,43 +60,64 @@ const dated = (thing: string, name: 'Jour' | 'Heure') =>
 const later = <A, E>(answer: Effect.Effect<A, E>) => Effect.delay(answer, '1 second')
 
 describe('MemoryPage', () => {
-  test.effect('lists what is late, due today, to come, undated and done, in that order', () => {
-    const { layer } = page()
-    return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(MemoryPage, {})
-      assert.strictEqual(play.root.head().title, 'Mémoire')
-      yield* play.expect(text('Pas de mots de passe')).toHaveText('Pas de mots de passe ici.')
-      yield* play.expect(box).toHaveAttribute('placeholder', 'Vide ta tête. Une ligne, une chose.')
-      yield* play
-        .expect(Locator.tag('main'))
-        .toHaveText(
-          /En retard.*Rappeler le garage pour la courroie(hier) à 10:00.*Aujourd’hui.*Acheter des piles(aujourd’hui à 20:00).*À venir.*Dentiste(mardi) 29 décembre à 14:00.*À garder.*La taille du filtre.*Fait.*Envoyer la facture de novembre/su
-        )
-      yield* play.expect(Locator.className('bad')).toHaveText('hier à 10:00')
-      yield* play
-        .expect(button('Fait : Acheter des piles'))
-        .toHaveAttribute('aria-pressed', 'false')
-      // Done things are folded
-      yield* play.expect(button('Fait : Envoyer la facture de novembre')).toBeAbsent()
-      yield* play
-        .expect(
-          HtmlLocator.role('button', {
-            name: 'Fait : Envoyer la facture de novembre',
-            hidden: true,
-          })
-        )
-        .toHaveAttribute('aria-pressed', 'true')
-      yield* play.expect(alert).toBeAbsent()
-    }).pipe(over(layer))
-  })
+  test.effect(
+    'says what waits, then lists the things by when they matter, done ones folded',
+    () => {
+      const { layer } = page()
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(MemoryPage, {})
+        assert.strictEqual(play.root.head().title, 'Mémoire')
+        yield* play.expect(text('Pas de mots de passe')).toHaveText('Pas de mots de passe ici.')
+        yield* play
+          .expect(box)
+          .toHaveAttribute('placeholder', 'Vide ta tête. Une ligne, une chose.')
+        yield* play
+          .expect(Locator.className('lead'))
+          .toHaveText('Une chose en retard, et une aujourd’hui à 20 h.')
+        yield* play
+          .expect(Locator.tag('main'))
+          .toHaveText(
+            /En retard.*Rappeler le garage pour la courroiehier à 10:00.*Aujourd’hui.*Acheter des piles20:00.*Dans la semaine.*Dentistemardi à 14:00.*Sans date.*La taille du filtre.*Déjà fait.*Envoyer la facture de novembre/su
+          )
+        yield* play.expect(Locator.className('thing-late')).toHaveText('hier à 10:00')
+        yield* play
+          .expect(button('Fait : Acheter des piles'))
+          .toHaveAttribute('aria-pressed', 'false')
+        // Done things are folded
+        yield* play.expect(button('Fait : Envoyer la facture de novembre')).toBeAbsent()
+        yield* play
+          .expect(
+            HtmlLocator.role('button', {
+              name: 'Fait : Envoyer la facture de novembre',
+              hidden: true,
+            })
+          )
+          .toHaveAttribute('aria-pressed', 'true')
+        yield* play.expect(alert).toBeAbsent()
+      }).pipe(over(layer))
+    }
+  )
 
-  test.effect('says an empty memory, then a search that finds nothing', () => {
+  test.effect('says an empty memory and how a thing finds its day, with nothing to search', () => {
     const { layer } = page([])
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(MemoryPage, {})
-      yield* play.expect(text('Rien à retenir')).toExist()
+      yield* play.expect(Locator.className('lead')).toHaveText('Rien à retenir pour l’instant.')
+      yield* play.expect(text('« dentiste mardi 14h »')).toExist()
+      yield* play.expect(HtmlLocator.role('searchbox', { name: 'Chercher' })).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says a search that finds nothing', () => {
+    const { layer } = page()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MemoryPage, {})
       yield* play.type(HtmlLocator.role('searchbox', { name: 'Chercher' }), 'portail')
       yield* play.expect(text('Rien ne correspond')).toHaveText('Rien ne correspond à « portail ».')
+      // The sentence still says what waits
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText('Une chose en retard, et une aujourd’hui à 20 h.')
     }).pipe(over(layer))
   })
 
@@ -229,10 +250,10 @@ describe('MemoryPage', () => {
       const play = yield* HtmlPlay.make(MemoryPage, {})
       yield* play.type(HtmlLocator.role('searchbox', { name: 'Chercher' }), 'FACTURE nov')
       yield* play.expect(heading('En retard')).toBeAbsent()
-      yield* play.expect(heading('À garder')).toBeAbsent()
+      yield* play.expect(heading('Sans date')).toBeAbsent()
       yield* play.expect(text('Envoyer la facture de novembre')).toExist()
       yield* play.type(HtmlLocator.role('searchbox', { name: 'Chercher' }), 'filtre a eau')
-      yield* play.expect(heading('À garder')).toExist()
+      yield* play.expect(heading('Sans date')).toExist()
       yield* play.expect(text('Envoyer la facture')).toBeAbsent()
     }).pipe(over(layer))
   })
@@ -263,8 +284,20 @@ describe('MemoryPage', () => {
     const { layer, tracker } = page()
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(MemoryPage, {})
+      // Ticked, it stays a moment where it was, shown done: a second tap takes it back
       yield* play.click(button('Fait : Acheter des piles'))
+      yield* play.expect(button('Fait : Acheter des piles')).toHaveAttribute('aria-pressed', 'true')
+      yield* play.expect(heading('Aujourd’hui')).toExist()
+      yield* play.click(button('Fait : Acheter des piles'))
+      yield* play
+        .expect(button('Fait : Acheter des piles'))
+        .toHaveAttribute('aria-pressed', 'false')
+      yield* play.click(button('Fait : Acheter des piles'))
+      // At the next read it joins the done ones
+      tracker.clock.at = AT + 60_000
+      yield* TestClock.adjust('1 minute')
       yield* play.expect(heading('Aujourd’hui')).toBeAbsent()
+      yield* play.expect(button('Fait : Acheter des piles')).toBeAbsent()
       // A clock without its day is refused, and nothing leaves
       yield* play.type(dated('Dentiste', 'Jour'), '')
       yield* play.type(dated('Dentiste', 'Heure'), '15:30')
@@ -286,11 +319,31 @@ describe('MemoryPage', () => {
       yield* play.expect(text('Dentiste')).toBeAbsent()
       assert.deepStrictEqual(tracker.called, [
         ['ChangeThing', { id: BATTERIES.id, done: true }],
+        ['ChangeThing', { id: BATTERIES.id, done: false }],
+        ['ChangeThing', { id: BATTERIES.id, done: true }],
         [
           'ChangeThing',
           { id: DENTIST.id, text: 'Dentiste', due: { day: '2027-01-05', clock: '15:30' } },
         ],
         ['ForgetThings', { ids: [DENTIST.id] }],
+      ])
+    }).pipe(over(layer))
+  })
+
+  test.effect('moves a thing to tomorrow, its clock kept, from its one quiet button', () => {
+    const { layer, tracker } = page()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MemoryPage, {})
+      yield* play.click(editing('Dentiste', 'button', 'À demain'))
+      yield* play.expect(heading('Demain')).toExist()
+      yield* play.expect(Locator.tag('main')).toHaveText(/Demain.*Dentiste14:00.*Sans date/su)
+      // Already tomorrow, it is not offered again; a done thing is not moved
+      yield* play.expect(editing('Dentiste', 'button', 'À demain')).toBeAbsent()
+      yield* play
+        .expect(editing('Envoyer la facture de novembre', 'button', 'À demain'))
+        .toBeAbsent()
+      assert.deepStrictEqual(tracker.called, [
+        ['ChangeThing', { id: DENTIST.id, due: { day: '2026-12-25', clock: '14:00' } }],
       ])
     }).pipe(over(layer))
   })
@@ -302,7 +355,7 @@ describe('MemoryPage', () => {
       yield* play.type(editing('Dentiste', 'textbox', 'Quoi'), '')
       yield* play.submit(editing('Dentiste', 'textbox', 'Quoi'))
       yield* play.expect(alert).toHaveText('Écris la chose, ou oublie-la.')
-      yield* play.expect(heading('À venir')).toExist()
+      yield* play.expect(heading('Dans la semaine')).toExist()
       yield* play.expect(button('Fait : Dentiste')).toExist()
       assert.deepStrictEqual(tracker.called, [
         ['ChangeThing', { id: DENTIST.id, text: '', due: { day: '2026-12-29', clock: '14:00' } }],
@@ -351,7 +404,9 @@ describe('MemoryPage', () => {
       // The rows stay, and still answer a tap
       yield* play.click(button('Fait : La taille du filtre à eau est P1000'))
       yield* play.expect(alert).toBeAbsent()
-      yield* play.expect(heading('À garder')).toBeAbsent()
+      yield* play
+        .expect(button('Fait : La taille du filtre à eau est P1000'))
+        .toHaveAttribute('aria-pressed', 'true')
       yield* play.expect(box).toHaveValue('Rappeler Paul\nAcheter du pain')
     }).pipe(over(layer))
   })
@@ -372,7 +427,9 @@ describe('MemoryPage', () => {
         yield* play.expect(heading('Aujourd’hui')).toBeAbsent()
         yield* play
           .expect(Locator.tag('main'))
-          .toHaveText(/En retard.*Rappeler le garage.*Acheter des piles.*À venir/su)
+          .toHaveText(
+            /En retard.*Rappeler le garage.*Acheter des pilesaujourd’hui à 20:00.*Dans la semaine/su
+          )
         yield* play.expect(box).toHaveValue('Rappeler Paul')
         yield* play.expect(box).toBeFocused()
         yield* play.expect(editing('Dentiste', 'textbox', 'Quoi')).toHaveValue('Dentiste à 15h')
@@ -404,9 +461,11 @@ describe('MemoryPage', () => {
           .toHaveValue('Dentiste, cabinet du 2e')
         yield* play
           .expect(Locator.tag('main'))
-          .toHaveText(/En retard.*Rappeler le garage.*Acheter des piles.*À venir/su)
+          .toHaveText(
+            /En retard.*Rappeler le garage.*Acheter des pilesaujourd’hui à 20:00.*Dans la semaine/su
+          )
         yield* play.expect(heading('Aujourd’hui')).toBeAbsent()
-        yield* play.expect(Locator.className('bad')).toHaveCount(2)
+        yield* play.expect(Locator.className('thing-late')).toHaveCount(2)
         assert.deepStrictEqual(
           Arr.map(tracker.called, ([tag]) => tag),
           ['ChangeThing', 'ChangeThing']

@@ -1,1 +1,396 @@
-/* The home as a thread: the coach's letter, then the day from top to bottom */
+/* The home as a thread (ui/day/home-thread.ts): one calm column, a letter from the coach at the knot
+   of now, the day down a drawn thread, solid until now and dotted after; at its end, or beside it
+   from 1024px, a few quiet figures and the journal. */
+.thread-page {
+  display: grid;
+  gap: 48px;
+}
+.thread-column {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  min-width: 0;
+  container-type: inline-size;
+}
+.thread-column > .hello {
+  margin-bottom: 8px;
+}
+/* The hello as large as the column lets it be, on one line */
+.thread-column > .hello h1 {
+  font-size: clamp(44px, 13cqi, 64px);
+}
+
+/* --- The thread: a mark a moment on one line, its hour in the margin --- */
+.thread {
+  --thread-x: 11px;
+  --thread-y: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.thread > li {
+  position: relative;
+  padding-left: 32px;
+}
+/* The line, through each moment: solid where the day is lived, dotted where it is still to come */
+.thread > li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--thread-x);
+  border-left: 2px solid var(--muted);
+}
+.thread > li:first-child::before {
+  top: var(--thread-y);
+}
+.thread > li:last-child::before {
+  bottom: calc(100% - var(--thread-y));
+}
+.thread > li:only-child::before {
+  display: none;
+}
+.thread-now ~ li::before {
+  border-left-style: dotted;
+}
+.thread-dot {
+  position: absolute;
+  top: calc(var(--thread-y) - 6px);
+  left: calc(var(--thread-x) - 5px);
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  background: var(--page);
+}
+
+.thread-moment {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 0 8px;
+  align-items: start;
+  min-height: 48px;
+  padding-block: 12px;
+}
+.thread-clock {
+  color: var(--ink-2);
+  font: 400 16px/24px var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.thread-main {
+  min-width: 0;
+}
+.thread-title {
+  display: block;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+/* A finger wide, the row's height unchanged */
+a.thread-title {
+  margin-block: -10px;
+  padding-block: 10px;
+}
+a.thread-title:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.thread-main small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.thread-moment .tick-hold {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  margin: -10px -8px -10px 0;
+}
+.thread-moment[data-state='done'] .thread-dot {
+  border-color: var(--ink-2);
+  background: var(--ink-2);
+}
+.thread-moment[data-state='done'] :is(.thread-title, .thread-clock) {
+  color: var(--ink-2);
+}
+.thread-moment[data-state='late'] .thread-dot {
+  border-color: var(--critical);
+  background: var(--critical);
+}
+.thread-state {
+  color: var(--critical);
+  font-weight: 620;
+}
+.thread-moment[data-state='missed'] .thread-state {
+  color: var(--muted);
+}
+.thread-moment[data-state='missed'] .thread-title {
+  color: var(--ink-2);
+}
+
+/* What is done: one line, opened on the same thread */
+.thread-fold {
+  min-height: 48px;
+}
+.thread-fold > .thread-dot {
+  border-color: var(--ink-2);
+  background: var(--ink-2);
+}
+.thread-done > summary {
+  min-height: 48px;
+  color: var(--ink-2);
+}
+.thread-done .thread {
+  margin-left: -32px;
+}
+.thread-done .thread > li:first-child::before {
+  top: 0;
+}
+.thread-done .thread > li:last-child::before {
+  bottom: 0;
+}
+
+/* Now: the knot, the coach's letter, what to do */
+.thread-now {
+  --thread-y: 36px;
+  display: grid;
+  gap: 16px;
+  padding-block: 24px 32px;
+}
+.thread > li.thread-now::before {
+  bottom: calc(100% - var(--thread-y));
+}
+.thread-now:first-child::before {
+  display: none;
+}
+.thread-now:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: var(--thread-y);
+  bottom: 0;
+  left: var(--thread-x);
+  border-left: 2px dotted var(--muted);
+}
+.thread-now > .thread-dot {
+  top: calc(var(--thread-y) - 9px);
+  left: calc(var(--thread-x) - 8px);
+  width: 18px;
+  height: 18px;
+  border: 0;
+  background: var(--place);
+  box-shadow: 0 0 0 4px var(--place-tint);
+}
+.thread-when {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--place-ink);
+  font-size: 15px;
+  font-weight: 620;
+}
+.thread-when .thread-clock {
+  color: var(--ink-2);
+}
+.thread .coach-words {
+  max-width: 24em;
+  font-size: clamp(25px, 3.2cqi + 14px, 34px);
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+}
+/* Its figures, a finger high without moving a line */
+.thread .coach-words a {
+  padding-block: 10px;
+}
+.thread-act {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+}
+.card.thread-act {
+  margin: 8px 0 0;
+}
+.thread-act.bare {
+  justify-items: start;
+}
+.thread-act-moment {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.thread-act-moment .thread-main {
+  flex: 1 1 0;
+}
+.thread-act-moment .tick-hold {
+  margin: -8px -8px -8px 0;
+}
+.thread-act > :is(a.cta, .tick-hold) {
+  width: 100%;
+}
+.thread-act > .tick-hold button {
+  width: 100%;
+}
+.thread-act.bare > a.cta {
+  width: auto;
+}
+
+/* What has no hour: after the thread, on hairlines */
+.thread-free {
+  margin: 8px 0 0;
+  padding-left: 32px;
+}
+.thread-free > h2 {
+  color: var(--ink-2);
+  font: 620 14px/1.3 var(--sans);
+}
+.thread-free .thread > li {
+  padding-left: 0;
+  border-bottom: 1px solid var(--line);
+}
+.thread-free .thread > li::before,
+.thread-free :is(.thread-dot, .thread-clock) {
+  display: none;
+}
+.thread-free .thread-moment {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.thread-nothing {
+  padding-left: 32px;
+}
+
+/* --- The quiet figures, each to its page, and the journal --- */
+.thread-pane {
+  gap: 32px;
+}
+.thread-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.thread-figures a {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-height: 44px;
+  padding: 8px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.thread-label {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 540;
+}
+.thread-figure {
+  color: var(--ink);
+  font: 600 28px/1.1 var(--figure);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.thread-figure small {
+  margin-left: 4px;
+  color: var(--muted);
+  font: 540 14px var(--sans);
+  letter-spacing: 0;
+}
+.thread-sub {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thread-figures a:hover .thread-label {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.thread-goals {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 540;
+  text-decoration: none;
+}
+.thread-goals .icon {
+  color: var(--ink-2);
+}
+.thread-goals .icon:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.thread-goals:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.thread-pane > .journal {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.thread-pane > .thread-goals + .journal {
+  margin-top: -32px;
+}
+.thread-pane > .journal > summary {
+  min-height: 48px;
+}
+.thread-pane > .journal small a {
+  padding-block: 15px;
+}
+
+@media (min-width: 600px) {
+  .thread-page {
+    max-width: 680px;
+  }
+  .thread-act > a.cta {
+    justify-self: start;
+    width: auto;
+  }
+  .thread-moment {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+  }
+  .thread-figures {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .thread-page {
+    grid-template-columns: minmax(0, 680px) 240px;
+    gap: 48px;
+    align-items: start;
+    max-width: none;
+  }
+  .thread-pane {
+    position: sticky;
+    top: 32px;
+    padding-top: 96px;
+  }
+  .thread-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+@media (min-width: 1440px) {
+  .thread-page {
+    grid-template-columns: minmax(0, 680px) 300px;
+    gap: 64px;
+  }
+}

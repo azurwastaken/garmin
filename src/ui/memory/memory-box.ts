@@ -118,12 +118,16 @@ const MemoryBoxNoDeps = Html.component({
               .disabled(model.pending)
               .on('input', ({ value }) => MemoryBoxMessage.UpdatedText({ text: value }))
           ),
-          h.button
-            .attr('type', 'submit')
-            .class('primary')
-            .disabled(model.pending)
-            .children('Garder'),
-          h.p.class('note').children('Pas de mots de passe ici.')
+          h.div
+            .class('memory-box-foot')
+            .children(
+              h.p.class('note').children('Pas de mots de passe ici.'),
+              h.button
+                .attr('type', 'submit')
+                .class('primary')
+                .disabled(model.pending)
+                .children('Garder')
+            )
         ),
       model.kept !== null &&
         h.div
