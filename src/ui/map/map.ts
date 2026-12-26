@@ -137,7 +137,8 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
   })
   map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right')
   map.addControl(new TerrainControl({ source: 'dem', exaggeration: EXAGGERATION }), 'top-right')
-  map.addControl(new FullscreenControl(), 'top-right')
+  const fullscreen = new FullscreenControl()
+  map.addControl(fullscreen, 'top-right')
 
   // What the map draws, and what it is asked to: the same once loaded
   let shown: MapScene = { ...scene, hover: null, motion: 'still' }
@@ -394,8 +395,20 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
   frame(scene)
   place(scene.track, scene.marks)
   controls = controlsOf()
+  // In and out of full screen, the whole course framed again in its new room, at the resize that
+  // follows (at once for the CSS full screen of an iPhone, later for the browser's)
+  let refit = false
+  const toRefit = () => {
+    refit = true
+  }
+  fullscreen.on('fullscreenstart', toRefit)
+  fullscreen.on('fullscreenend', toRefit)
   map.on('resize', () => {
     controls = controlsOf()
+    if (refit) {
+      refit = false
+      frame(wanted)
+    }
   })
   map.on('render', declutter)
   map.on('mousemove', 'route', (event) => {
