@@ -24,7 +24,7 @@ services:
     environment:
       TZ: Europe/Paris
       # What the app starts with, until /settings saves a choice
-      HEALTH_THEME: ${HEALTH_THEME:-paper}
+      HEALTH_THEME: ${HEALTH_THEME:-refuge}
       HEALTH_FEATURES: ${HEALTH_FEATURES:-all}
     volumes:
       # Both owned by uid 1000 (the image's node user), 0700

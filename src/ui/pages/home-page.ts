@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html'
 
 import type { DayView } from '../../day/day.ts'
 import { minuteOf } from '../../days.ts'
-import { DEFAULT_HOME, DEFAULT_THEME, homeOf } from '../../features.ts'
+import { DEFAULT_THEME, homeOf } from '../../features.ts'
 import type { Feature, Home } from '../../features.ts'
 import { sunOf } from '../day/dial.ts'
 import { HomeBoard } from '../day/home-board.ts'
@@ -40,8 +40,8 @@ const HomeNoDeps = Html.component({
   view: (h) => {
     const settings = Option.getOrUndefined(AsyncResult.value(h.queries.settings))
     const features: ReadonlyArray<Feature> = settings?.features ?? []
-    const home = settings === undefined ? DEFAULT_HOME : homeOf(settings)
     const theme = settings?.theme ?? DEFAULT_THEME
+    const home = homeOf(settings ?? { theme })
     const day: DayView | undefined = Option.getOrUndefined(AsyncResult.value(h.queries.day))
     const sun = day && { minutes: minuteOf(day.clock), ...sunOf(day.today) }
     return h.main

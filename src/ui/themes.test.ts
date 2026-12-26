@@ -17,7 +17,7 @@ import {
 } from 'effect'
 
 import { painLevel } from '../anatomy/catalog.ts'
-import { PAGE_COLOR, THEMES } from '../features.ts'
+import { DEFAULT_THEME, PAGE_COLOR, THEMES } from '../features.ts'
 import type { Theme } from '../features.ts'
 
 import { RELIEF, SHADING } from './map/race-scene.ts'
@@ -953,7 +953,7 @@ layer(Project.layer)((test) => {
     )
 
     test.effect(
-      'names the page’s colour of a one-page theme only, and the home screen classic’s',
+      'names the page’s colour of a one-page theme only, and opens on the default’s',
       () =>
         Effect.gen(function* () {
           const { css, read } = yield* Project
@@ -967,8 +967,10 @@ layer(Project.layer)((test) => {
           const manifest = yield* Schema.decodeEffect(Manifest)(
             yield* read('public/manifest.webmanifest')
           )
+          // The bar of an installed app under a theme that names none, so a light one
           expect(manifest['theme_color']).toBe(rootTokens(css.classic)['page'])
-          expect(manifest['background_color']).toBe(manifest['theme_color'])
+          // What it opens on, before the page is there
+          expect(manifest['background_color']).toBe(rootTokens(css[DEFAULT_THEME])['page'])
         })
     )
 
