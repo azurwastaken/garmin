@@ -19,6 +19,8 @@ import { DraftJson, isQuestion } from '../../say/said.ts'
 import type { Draft } from '../../say/said.ts'
 import { AskNote } from '../assistant/ask-note.ts'
 import { LogCaffeine, USUAL_DRINK } from '../caffeine/cafe-card.ts'
+import { Icon } from '../kit/icons.ts'
+import type { IconName } from '../kit/icons.ts'
 import { whenWords } from '../memory/words.ts'
 import { GetSayBox } from '../queries/get-say-box.ts'
 import { AppRoute } from '../routes.ts'
@@ -55,6 +57,8 @@ const StateJson = Schema.Union([
     kept: Schema.Array(KeptJson),
   }),
   Schema.TaggedStruct('Answered', {
+    // The question, over its answer
+    said: Schema.String,
     answer: Schema.String,
     dropped: Schema.Array(Schema.String),
   }),
@@ -90,6 +94,14 @@ const KIND_LABEL: Record<Draft['kind'], string> = {
   thing: 'À retenir',
   note: 'Note',
   status: 'Période',
+}
+// Each kind in the colour and the drawing of the place that keeps it
+const KIND_LOOK: Record<Draft['kind'], { readonly place: string; readonly icon: IconName }> = {
+  food: { place: 'meals', icon: 'utensils' },
+  coffee: { place: 'meals', icon: 'coffee' },
+  thing: { place: 'day', icon: 'notebook-pen' },
+  note: { place: 'health', icon: 'heart-pulse' },
+  status: { place: 'day', icon: 'calendar' },
 }
 const STATUS_LABEL: Record<StatusKind, string> = {
   ill: 'Malade',
@@ -128,27 +140,40 @@ const today = (at: number) => parisWall(at).day
 const dayWords = (day: string, at: number) =>
   day === today(at) ? 'aujourd’hui' : withYear(longDay, day, today(at))
 
-const FoodMain = (h: Html.H<SayMessage>, draft: Extract<Draft, { kind: 'food' }>) =>
-  h.ul.children(
-    Arr.map(draft.foods, ({ helping, guessed }, index) =>
-      h.li
-        .key(String(index))
-        .children(
-          `${helping.name} · ${fmt(helping.quantity?.amount ?? null)} g · ${fmt(eaten(helping).nutrients.kcal)} kcal`,
-          guessed && h.small(' estimé à l’œil')
-        )
-    )
-  )
+// The foods of a meal, each with its grams and its calories; those guessed said once
+const FoodMain = (h: Html.H<SayMessage>, draft: Extract<Draft, { kind: 'food' }>) => [
+  h.ul
+    .class('draft-foods')
+    .children(
+      Arr.map(draft.foods, ({ helping }, index) =>
+        h.li
+          .key(String(index))
+          .children(
+            h.span(helping.name),
+            h.span
+              .class('figures')
+              .children(
+                `${fmt(helping.quantity?.amount ?? null)} g, ${fmt(eaten(helping).nutrients.kcal)} kcal`
+              )
+          )
+      )
+    ),
+  Arr.some(draft.foods, ({ guessed }) => guessed) &&
+    h.small(draft.foods.length === 1 ? 'Quantité estimée à l’œil' : 'Quantités estimées à l’œil'),
+]
 
 const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
   switch (draft.kind) {
     case 'food': {
-      return [h.p(`${MEAL_LABELS[draft.meal]}, ${dayWords(draft.day, at)}`), FoodMain(h, draft)]
+      return [h.p(`${MEAL_LABELS[draft.meal]}, ${dayWords(draft.day, at)}`), ...FoodMain(h, draft)]
     }
     case 'coffee': {
-      return h.p(
-        `${DRINKS[draft.drink].label} · ${fmt(draft.mg)} mg · ${draft.clock === null ? 'maintenant' : `${dayWords(draft.day, at)} à ${draft.clock}`}`
-      )
+      return [
+        h.p(DRINKS[draft.drink].label),
+        h.small(
+          `${fmt(draft.mg)} mg, ${draft.clock === null ? 'maintenant' : `${dayWords(draft.day, at)} à ${draft.clock}`}`
+        ),
+      ]
     }
     case 'thing': {
       const due = dueIn(draft.text, at)
@@ -159,7 +184,7 @@ const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
         h.p(draft.text),
         draft.body !== null &&
           h.small(
-            `Sur la carte du corps : ${Str.replaceAll('_', ' ')(draft.body.structure)}, ${draft.body.pain}/10, ${PAIN_KIND_LABEL[draft.body.kind]}`
+            `Sur ta carte du corps, ${Str.replaceAll('_', ' ')(draft.body.structure)} à ${draft.body.pain} sur 10, ${PAIN_KIND_LABEL[draft.body.kind]}`
           ),
       ]
     }
@@ -304,7 +329,7 @@ const DraftEdit = (h: Html.H<SayMessage>, row: Row) => {
         DayField(h, 'Depuis', draft.from, (from) =>
           from === null ? undefined : edited(key, { ...draft, from })
         ),
-        DayField(h, 'Jusqu’au (vide : jusqu’à nouvel ordre)', draft.to, (to) =>
+        DayField(h, 'Jusqu’au (vide si tu ne sais pas)', draft.to, (to) =>
           edited(key, { ...draft, to })
         ),
       ]
@@ -312,45 +337,57 @@ const DraftEdit = (h: Html.H<SayMessage>, row: Row) => {
   }
 }
 
-const DraftItem = (h: Html.H<SayMessage>, row: Row, at: number, pending: boolean) =>
-  h.li
+// A draft on its line: what it is, what it says, and its three actions (« Garder » alone when it
+// is the only one: the foot's button keeps it)
+const DraftItem = (
+  h: Html.H<SayMessage>,
+  row: Row,
+  options: { readonly at: number; readonly pending: boolean; readonly alone: boolean }
+) => {
+  const look = KIND_LOOK[row.draft.kind]
+  return h.li
     .key(String(row.key))
     .class('draft')
+    .attr('data-place', look.place)
     .attr('aria-labelledby', `say-draft-${row.key}`)
     .children(
       h.span
         .class('draft-kind')
-        .attr('id', `say-draft-${row.key}`)
-        .children(KIND_LABEL[row.draft.kind]),
-      h.div.class('draft-main').children(DraftMain(h, row.draft, at)),
+        .children(
+          Icon(h, look.icon, 16),
+          h.span.attr('id', `say-draft-${row.key}`).children(KIND_LABEL[row.draft.kind])
+        ),
+      h.div.class('draft-main').children(DraftMain(h, row.draft, options.at)),
       h.div.class('draft-side').children(
+        !options.alone &&
+          h.button
+            .attrs({ type: 'button' })
+            .class('secondary small')
+            .disabled(options.pending)
+            .on('click', SayBoxMessage.ClickedKeep({ key: row.key }))
+            .children('Garder'),
         h.button
-          .attrs({ type: 'button' })
-          .class('secondary')
-          .disabled(pending)
-          .on('click', SayBoxMessage.ClickedKeep({ key: row.key }))
-          .children('Garder'),
-        h.button
-          .attrs({ type: 'button', 'aria-expanded': `${row.editing}` })
-          .class('secondary')
+          .attrs({ type: 'button', 'aria-label': 'Modifier', 'aria-expanded': `${row.editing}` })
+          .class('icon-button')
           .on('click', SayBoxMessage.ClickedEdit({ key: row.key }))
-          .children('Modifier'),
+          .children(Icon(h, 'pencil', 18)),
         h.button
-          .attrs({ type: 'button' })
-          .class('secondary')
+          .attrs({ type: 'button', 'aria-label': 'Retirer' })
+          .class('icon-button')
           .on('click', SayBoxMessage.ClickedDrop({ key: row.key }))
-          .children('Retirer')
+          .children(Icon(h, 'x', 18))
       ),
       row.editing && h.div.class('draft-edit').children(DraftEdit(h, row)),
       row.error !== null && h.p.class('error').attr('role', 'alert').children(row.error)
     )
+}
 
 const Dropped = (h: Html.H<SayMessage>, dropped: ReadonlyArray<string>) =>
   Arr.isReadonlyArrayNonEmpty(dropped) &&
   h.div
-    .class('note')
+    .class('say-dropped')
     .children(
-      h.p('Pas repris :'),
+      h.p.class('note').children('Pas repris'),
       h.ul.children(Arr.map(dropped, (reason, index) => h.li.key(String(index)).children(reason)))
     )
 
@@ -361,30 +398,43 @@ const Again = (h: Html.H<SayMessage>) =>
     .on('click', SayBoxMessage.ClickedNewSay())
     .children('Dire autre chose')
 
+const countWords = (count: number) =>
+  count === 1 ? 'Une chose à garder' : `${count} choses à garder`
+
 const Sorted = (
   h: Html.H<SayMessage>,
   state: Extract<State, { _tag: 'Sorted' }>,
   pending: boolean
-) => [
-  state.answer !== null && h.p.class('answer').children(state.answer),
-  Arr.isReadonlyArrayNonEmpty(state.rows)
-    ? h.ul
-        .class('drafts')
-        .attr('aria-label', 'À garder')
-        .children(Arr.map(state.rows, (row) => DraftItem(h, row, state.at, pending)))
-    : h.p.class('note').children('Rien à garder là-dedans.'),
-  Dropped(h, state.dropped),
-  h.p(
-    state.rows.length > 1 &&
-      h.button
-        .attrs({ type: 'button' })
-        .class('primary')
-        .disabled(pending)
-        .on('click', SayBoxMessage.ClickedKeepAll())
-        .children('Tout garder'),
-    Again(h)
-  ),
-]
+) => {
+  const alone = state.rows.length === 1
+  return [
+    h.div.class('say-body').children(
+      state.answer !== null && h.p.class('answer').children(state.answer),
+      Arr.isReadonlyArrayNonEmpty(state.rows)
+        ? [
+            h.p.class('say-count').children(countWords(state.rows.length)),
+            h.ul
+              .class('drafts')
+              .attr('aria-label', 'À garder')
+              .children(
+                Arr.map(state.rows, (row) => DraftItem(h, row, { at: state.at, pending, alone }))
+              ),
+          ]
+        : h.p.class('say-lead').children('Rien à garder là-dedans.'),
+      Dropped(h, state.dropped)
+    ),
+    h.div.class('say-foot').children(
+      Arr.isReadonlyArrayNonEmpty(state.rows) &&
+        h.button
+          .attrs({ type: 'button' })
+          .class('primary')
+          .disabled(pending)
+          .on('click', SayBoxMessage.ClickedKeepAll())
+          .children(alone ? 'Garder' : 'Tout garder'),
+      Again(h)
+    ),
+  ]
+}
 
 // --- The field
 
@@ -395,30 +445,75 @@ interface Box {
 
 const PHOTO_INPUT = 'say-file'
 
+// What one can say, for an empty field: a tap writes it, to send or to change
+const examplesOf = (box: Box): ReadonlyArray<string> => {
+  const on = (feature: Feature) => Arr.contains(box.features, feature)
+  return [
+    ...(box.assistant && on('nutrition') ? ['deux œufs et une tartine ce matin'] : []),
+    ...(on('memory') ? ['rappeler le garage lundi matin'] : []),
+    ...(box.assistant ? ['je peux courir ce soir ?'] : []),
+  ]
+}
+
+// What the empty field says first: what it takes, or why Claude does not read it
+const leadOf = (box: Box) => {
+  if (box.assistant) {
+    return 'Un repas, un café, une chose à ne pas oublier, une question. Écris comme ça vient, je range.'
+  }
+  return Arr.contains(box.features, 'memory') ? NO_CLAUDE : NOTHING_KEEPS
+}
+
+const Examples = (h: Html.H<SayMessage>, box: Box) =>
+  Arr.isReadonlyArrayNonEmpty(examplesOf(box)) &&
+  h.ul
+    .class('say-examples')
+    .attr('aria-label', 'Par exemple')
+    .children(
+      Arr.map(examplesOf(box), (example) =>
+        h.li.key(example).children(
+          h.button
+            .attrs({ type: 'button' })
+            .on('click', SayBoxMessage.UpdatedText({ text: example }))
+            .children(`« ${example} »`)
+        )
+      )
+    )
+
 // What can be said without typing, while the field is empty: only the parts on
 const Shortcuts = (h: Html.H<SayMessage>, box: Box, pending: boolean) => {
   const on = (feature: Feature) => Arr.contains(box.features, feature)
-  return h.div
-    .class('say-shortcuts')
-    .children(
-      box.assistant &&
-        on('nutrition') &&
-        h.label.attr('for', PHOTO_INPUT).class('secondary').children('Photo d’un repas'),
-      on('caffeine') &&
-        h.button
-          .attrs({ type: 'button' })
-          .class('secondary')
-          .disabled(pending)
-          .on('click', SayBoxMessage.ClickedUsualCoffee())
-          .children('Café'),
-      on('body') && h.a.attr('href', AppRoute.Body.href()).children('Une douleur'),
-      on('blood') && h.a.attr('href', AppRoute.Blood.href()).children('Une prise de sang')
-    )
+  return h.div.class('say-shortcuts').children(
+    box.assistant &&
+      on('nutrition') &&
+      h.label
+        .attr('for', PHOTO_INPUT)
+        .attr('data-place', 'meals')
+        .children(Icon(h, 'camera', 18), 'Photo d’un repas'),
+    on('caffeine') &&
+      h.button
+        .attrs({ type: 'button' })
+        .attr('data-place', 'meals')
+        .disabled(pending)
+        .on('click', SayBoxMessage.ClickedUsualCoffee())
+        .children(Icon(h, 'coffee', 18), `Un ${Str.toLowerCase(DRINKS[USUAL_DRINK].label)}`),
+    on('body') &&
+      h.a
+        .attr('href', AppRoute.Body.href())
+        .attr('data-place', 'health')
+        .children(Icon(h, 'person-standing', 18), 'Une douleur'),
+    on('blood') &&
+      h.a
+        .attr('href', AppRoute.Blood.href())
+        .attr('data-place', 'health')
+        .children(Icon(h, 'test-tube', 18), 'Une prise de sang')
+  )
 }
 
 const PhotoControl = (h: Html.H<SayMessage>, photo: Model['photo']) => [
   h.label.class('say-photo').children(
-    photo === null ? 'Photo' : h.img.attrs({ src: photo.thumbnail, alt: 'Ta photo' }),
+    photo === null
+      ? [Icon(h, 'camera', 20), h.span.class('sr-only').children('Photo')]
+      : h.img.attrs({ src: photo.thumbnail, alt: 'Ta photo' }),
     h.input
       .attrs({ type: 'file', accept: 'image/*', id: PHOTO_INPUT })
       .class('visually-hidden')
@@ -427,15 +522,30 @@ const PhotoControl = (h: Html.H<SayMessage>, photo: Model['photo']) => [
   ),
   photo !== null &&
     h.button
-      .attrs({ type: 'button' })
-      .class('secondary')
+      .attrs({ type: 'button', 'aria-label': 'Retirer la photo' })
+      .class('icon-button')
       .on('click', SayBoxMessage.ClickedRemovePhoto())
-      .children('Retirer la photo'),
+      .children(Icon(h, 'x', 18)),
 ]
 
-const NO_CLAUDE = 'Claude ne lit pas ici : ce que tu écris va tel quel dans ta mémoire.'
+const NO_CLAUDE = 'Claude ne lit pas ici. Ce que tu écris va tel quel dans ta mémoire.'
 const NOTHING_KEEPS =
-  'Claude ne lit pas ici et la Mémoire est éteinte : rien ne se garde depuis ce champ.'
+  'Claude ne lit pas ici et la Mémoire est éteinte. Rien ne se garde depuis ce champ.'
+
+// The field's hint: with a photo, the word it may want (how much, which meal)
+const placeholderOf = (box: Box, photo: boolean) => {
+  if (!box.assistant) {
+    return 'Écris ici'
+  }
+  return photo ? 'Un mot si tu veux, « 60 g au dîner »' : 'Écris ici, ou prends une photo'
+}
+
+const sendLabel = (box: Box, failed: boolean) => {
+  if (!box.assistant) {
+    return 'Garder dans la mémoire'
+  }
+  return failed ? 'Réessayer' : 'Envoyer'
+}
 
 const Field = (h: Html.H<SayMessage>, model: Model, box: Box) => {
   const memory = Arr.contains(box.features, 'memory')
@@ -443,67 +553,101 @@ const Field = (h: Html.H<SayMessage>, model: Model, box: Box) => {
   const send = box.assistant ? SayBoxMessage.SubmittedSay() : SayBoxMessage.ClickedKeepAsIs()
   const failed = model.state._tag === 'Failed' ? model.state.reason : null
   const writable = box.assistant || memory
-  return h.form.on('submit', send).children(
-    h.textarea
-      .class('say-field')
-      .attrs({
-        'aria-label': 'Dis-le',
-        placeholder: 'Un repas, un café, une chose à ne pas oublier, une question…',
-        rows: '3',
-        maxlength: '4000',
-        autofocus: '',
-      })
-      .disabled(!writable)
-      .value(model.text)
-      .on('input', ({ value }) => SayBoxMessage.UpdatedText({ text: value }))
-      .on(
-        'keydown',
-        (key) =>
-          key.key === 'Enter' && !key.shift && !key.composing && model.desktop ? send : undefined,
-        { preventDefault: true }
-      ),
-    empty && failed === null && Shortcuts(h, box, model.pending),
-    failed !== null && h.p.class('error').attr('role', 'alert').children(failed),
-    h.p(
-      box.assistant && PhotoControl(h, model.photo),
-      writable &&
-        h.button
-          .attrs({ type: 'submit' })
-          .class('primary say-send')
-          .disabled(empty || model.pending)
-          .children(
-            box.assistant ? (failed === null ? 'Envoyer' : 'Réessayer') : 'Garder dans la mémoire'
-          ),
+  return [
+    h.div.class('say-body').children(
+      empty &&
+        failed === null && [
+          h.p.class('say-lead').children(leadOf(box)),
+          Examples(h, box),
+          Shortcuts(h, box, model.pending),
+        ],
       failed !== null &&
-        memory &&
-        h.button
-          .attrs({ type: 'button' })
-          .class('secondary')
-          .disabled(model.pending || Str.trim(model.text) === '')
-          .on('click', SayBoxMessage.ClickedKeepAsIs())
-          .children('Garder tel quel dans la mémoire')
+        h.p
+          .class('say-failed')
+          .attr('role', 'alert')
+          .children(Icon(h, 'circle-alert', 18), h.span(failed))
     ),
-    h.div.class('say-note').children(
-      AskNote(h, {
-        assistant: box.assistant,
-        leaves: leavesOf(model.text, model.photo !== null),
-        without: memory ? NO_CLAUDE : NOTHING_KEEPS,
-      })
-    )
-  )
+    h.form
+      .class('say-form')
+      .on('submit', send)
+      .children(
+        h.div.class('say-compose').children(
+          h.textarea
+            .class('say-field')
+            .attrs({
+              'aria-label': 'Dis-le',
+              placeholder: placeholderOf(box, model.photo !== null),
+              rows: '2',
+              maxlength: '4000',
+              enterkeyhint: model.desktop ? 'send' : 'enter',
+              autofocus: '',
+            })
+            .disabled(!writable)
+            .value(model.text)
+            .on('input', ({ value }) => SayBoxMessage.UpdatedText({ text: value }))
+            .on(
+              'keydown',
+              (key) =>
+                key.key === 'Enter' && !key.shift && !key.composing && model.desktop
+                  ? send
+                  : undefined,
+              { preventDefault: true }
+            ),
+          h.div.class('say-tools').children(
+            box.assistant && PhotoControl(h, model.photo),
+            writable &&
+              h.button
+                .attrs({ type: 'submit' })
+                .class('primary say-send')
+                .disabled(empty || model.pending)
+                .children(sendLabel(box, failed !== null), Icon(h, 'arrow-up', 18))
+          )
+        ),
+        failed !== null &&
+          memory &&
+          h.button
+            .attrs({ type: 'button' })
+            .class('secondary')
+            .disabled(model.pending || Str.trim(model.text) === '')
+            .on('click', SayBoxMessage.ClickedKeepAsIs())
+            .children('Garder tel quel dans la mémoire'),
+        box.assistant &&
+          h.div.class('say-note').children(
+            AskNote(h, {
+              assistant: true,
+              leaves: leavesOf(model.text, model.photo !== null),
+              without: NO_CLAUDE,
+            })
+          )
+      ),
+  ]
 }
 
 const Reading = (h: Html.H<SayMessage>, state: Extract<State, { _tag: 'Reading' }>) => [
-  h.p.attr('role', 'status').children('Claude lit…'),
-  h.blockquote.children(
-    state.thumbnail !== null && h.img.attrs({ src: state.thumbnail, alt: 'Ta photo' }),
-    state.said
-  ),
-  h.button
-    .attrs({ type: 'button' })
-    .class('secondary')
-    .on('click', SayBoxMessage.ClickedDropReading())
-    .children('Laisse tomber'),
+  h.div
+    .class('say-body')
+    .children(
+      h.blockquote
+        .class('say-said')
+        .children(
+          state.thumbnail !== null && h.img.attrs({ src: state.thumbnail, alt: 'Ta photo' }),
+          Str.isNonEmpty(state.said) && h.p(state.said)
+        ),
+      h.p.class('say-wait').attr('role', 'status').children('Claude lit…'),
+      h.div
+        .class('say-ghosts')
+        .attr('aria-hidden', 'true')
+        .children(h.i.key('1'), h.i.key('2'), h.i.key('3'))
+    ),
+  h.div
+    .class('say-foot')
+    .children(
+      h.button
+        .attrs({ type: 'button' })
+        .class('secondary')
+        .on('click', SayBoxMessage.ClickedDropReading())
+        .children('Laisse tomber')
+    ),
 ]
 
 const Body = (h: Html.H<SayMessage>, model: Model, box: Box) => {
@@ -520,7 +664,16 @@ const Body = (h: Html.H<SayMessage>, model: Model, box: Box) => {
       return Sorted(h, state, model.pending)
     }
     case 'Answered': {
-      return [h.p.class('answer').children(state.answer), Dropped(h, state.dropped), h.p(Again(h))]
+      return [
+        h.div
+          .class('say-body')
+          .children(
+            Str.isNonEmpty(state.said) && h.p.class('say-asked').children(`« ${state.said} »`),
+            h.p.class('answer').children(state.answer),
+            Dropped(h, state.dropped)
+          ),
+        h.div.class('say-foot').children(Again(h)),
+      ]
     }
   }
 }
@@ -628,7 +781,12 @@ const SayBoxNoDeps = Html.component({
         }
         const state: State =
           answer !== null && !Arr.isReadonlyArrayNonEmpty(drafts)
-            ? { _tag: 'Answered', answer, dropped }
+            ? {
+                _tag: 'Answered',
+                said: model.state._tag === 'Reading' ? model.state.said : '',
+                answer,
+                dropped,
+              }
             : { _tag: 'Sorted', rows: rowsOf(drafts, model.next), answer, dropped, at, kept: [] }
         return $.evolve({ state, text: '', photo: null, next: model.next + drafts.length })
       },
@@ -715,11 +873,24 @@ const SayBoxNoDeps = Html.component({
       : { assistant: false, features: [] }
     return h.div(
       h.div
-        .attrs({ id: 'say', role: 'dialog', 'aria-label': 'Dis-le' })
+        .attrs({ id: 'say', role: 'dialog', 'aria-labelledby': 'say-title' })
         .class('say')
+        .attr('data-state', model.state._tag)
         .popover('auto', model.open)
         .on('toggle', ({ open }) => SayBoxMessage.ToggledBox({ open }))
         .children(
+          h.div.class('say-head').children(
+            h.h2.attr('id', 'say-title').children('Dis-moi'),
+            h.button
+              .attrs({
+                type: 'button',
+                popovertarget: 'say',
+                popovertargetaction: 'hide',
+                'aria-label': 'Fermer',
+              })
+              .class('icon-button')
+              .children(Icon(h, 'x', 20))
+          ),
           Body(h, model, box),
           model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error)
         ),

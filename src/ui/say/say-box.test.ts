@@ -102,12 +102,12 @@ describe('SayBox', () => {
         .expect(Locator.text('Ce que tu écris part chez Claude.', { exact: false }))
         .toExist()
       // The empty field's shortcuts, of the parts on
-      yield* play.expect(button('Café')).toExist()
+      yield* play.expect(button('Un double long')).toExist()
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Une douleur' }))
         .toHaveAttribute('href', '/body')
       yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
-      yield* play.expect(button('Café')).toBeAbsent()
+      yield* play.expect(button('Un double long')).toBeAbsent()
       yield* play.click(button('Envoyer'))
       expect(server.calls[0]).toStrictEqual([
         'Say',
@@ -115,8 +115,10 @@ describe('SayBox', () => {
       ])
       yield* play
         .expect(drafts)
-        .toHaveText(/RepasPetit-déjeuner, aujourd’huiŒuf · 100 g · 143 kcal estimé à l’œil/u)
-      yield* play.expect(drafts).toHaveText(/CaféCafé filtre \/ allongé · 95 mg · maintenant/u)
+        .toHaveText(
+          /Repas\s*Petit-déjeuner, aujourd’hui\s*Œuf\s*100 g, 143 kcal\s*Quantité estimée à l’œil/u
+        )
+      yield* play.expect(drafts).toHaveText(/Café\s*Café filtre \/ allongé\s*95 mg, maintenant/u)
       yield* play
         .expect(drafts)
         .toHaveText(/À retenir\s*rappeler le garage lundi matin\s*lundi 28 décembre à 09:00/u)
@@ -155,7 +157,11 @@ describe('SayBox', () => {
       expect(server.calls.at(-1)).toStrictEqual(['Remember', { text: 'rappeler le garage mardi' }])
       yield* play.click(row('Café', 'Retirer'))
       yield* play.expect(HtmlLocator.role('listitem', { name: 'Café' })).toBeAbsent()
-      yield* play.expect(drafts).toHaveText(/^RepasPetit-déjeuner/u)
+      yield* play.expect(drafts).toHaveText(/^Repas\s*Petit-déjeuner/u)
+      // The last one is kept from the foot
+      yield* play.expect(row('Repas', 'Garder')).toBeAbsent()
+      yield* play.click(button('Garder'))
+      expect(server.calls.at(-1)?.[0]).toBe('LogFood')
     }).pipe(over(server.layer))
   })
 
@@ -166,7 +172,9 @@ describe('SayBox', () => {
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SayBox, {})
       yield* play.press('/')
-      yield* play.type(field, 'je peux courir ce soir ?')
+      // An example of the empty field, written by a tap
+      yield* play.click(button('« je peux courir ce soir ? »'))
+      yield* play.expect(field).toHaveValue('je peux courir ce soir ?')
       yield* play
         .expect(
           Locator.text('Ta question et les chiffres de ta semaine partent chez Claude.', {
@@ -176,6 +184,8 @@ describe('SayBox', () => {
         .toExist()
       yield* play.click(button('Envoyer'))
       yield* play.expect(Locator.text('Oui, en facile.')).toExist()
+      // Under the question it answers
+      yield* play.expect(Locator.text('« je peux courir ce soir ? »')).toExist()
       yield* play.click(button('Dire autre chose'))
       yield* play.expect(field).toHaveValue('')
     }).pipe(over(server.layer))
@@ -229,12 +239,10 @@ describe('SayBox', () => {
       const play = yield* HtmlPlay.make(SayBox, {})
       yield* play.press('/')
       yield* play
-        .expect(
-          Locator.text('Claude ne lit pas ici : ce que tu écris va tel quel dans ta mémoire.')
-        )
+        .expect(Locator.text('Claude ne lit pas ici. Ce que tu écris va tel quel dans ta mémoire.'))
         .toExist()
       yield* play.expect(HtmlLocator.label('Photo')).toBeAbsent()
-      yield* play.expect(button('Café')).toBeAbsent()
+      yield* play.expect(button('Un double long')).toBeAbsent()
       yield* play.type(field, 'acheter du pain')
       yield* play.click(button('Garder dans la mémoire'))
       expect(names(server.calls)).toStrictEqual(['Remember'])
@@ -246,7 +254,7 @@ describe('SayBox', () => {
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SayBox, {})
       yield* play.press('/')
-      yield* play.click(button('Café'))
+      yield* play.click(button('Un double long'))
       expect(server.calls).toStrictEqual([['LogCaffeine', { kind: 'double_long' }]])
       yield* play.click(button('Annuler'))
       expect(server.calls.at(-1)).toStrictEqual(['DeleteCaffeine', { time: T2 }])
