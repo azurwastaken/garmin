@@ -4,9 +4,8 @@ import type { Html } from 'effect/ui/html'
 import { dayLabel, fmt, longDay, withYear } from '../../format.ts'
 import { EATEN_DAYS } from '../../nutrition/eaten.ts'
 import type { EatenDay } from '../../nutrition/eaten.ts'
-import { AppRoute } from '../routes.ts'
 
-// What was eaten: the week of the food diary (/repas), and on /nutrition the way there. Nothing
+// What was eaten: the week of the food diary (/repas). Nothing
 // logged is a dash, never a zero: it is not nothing eaten; a total one of the foods does not give is
 // at least what it shows.
 
@@ -80,16 +79,3 @@ export const WeekCard = <M>(
     )
   )
 }
-
-// The food diary is on its own page
-export const EatenSection = <M>(h: Html.H<M>) =>
-  h.section(
-    h.h2('Mangé'),
-    h.p
-      .class('note')
-      .children(
-        'Ce que tu manges, par photo, par phrase ou depuis Yazio, est dans ',
-        h.a.attr('href', AppRoute.Food.href()).children('Repas'),
-        ' : la journée face à la cible, et la semaine.'
-      )
-  )

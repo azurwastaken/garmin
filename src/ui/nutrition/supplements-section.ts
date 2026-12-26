@@ -37,7 +37,7 @@ const NUTRIENT_LABEL: Record<string, string> = {
 const nutrientName = (slug: string) => NUTRIENT_LABEL[slug] ?? Str.replaceAll(slug, '_', ' ')
 
 // A supplement's rhythm when it is not a daily dose already listed by moment; null for those
-export const rhythmLine = (item: SupplementDay['items'][number]): string | null => {
+const rhythmLine = (item: SupplementDay['items'][number]): string | null => {
   const { schedule, every_days: every } = item
   const each = every > 1 ? `tous les ${every} jours` : 'tous les jours'
   const next = (day: string | null) =>
@@ -68,7 +68,7 @@ const decodeKept = Schema.decodeUnknownOption(Kept)
 const encodeKept = Schema.encodeOption(Kept)
 
 // The intakes ticked today, from what this browser kept: another day's ticks count for nothing
-export const tickedOf = (stored: string | null, today: string): ReadonlyArray<string> =>
+const tickedOf = (stored: string | null, today: string): ReadonlyArray<string> =>
   Option.match(stored === null ? Option.none() : decodeKept(stored), {
     onNone: () => [],
     onSome: (kept) => (kept.day === today ? kept.ticked : []),

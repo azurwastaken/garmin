@@ -201,7 +201,7 @@ describe('NutritionPage', () => {
       const play = yield* pageOf(Effect.succeed(viewOf())).play
       yield* play
         .expect(Locator.className('weight-need-figure'))
-        .toHaveText(/^1\s900kcalet 130\sg de protéines$/u)
+        .toHaveText(/^1\s900kcal(?:et) 130\sg de protéines$/u)
       yield* play.expect(Locator.text('Jour de repos, rien de prévu ni de fait.')).toExist()
       yield* play
         .expect(
