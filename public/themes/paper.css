@@ -73,12 +73,12 @@
   --dial-lit: #ffffff;
   --dial-dark: #e7e7e3;
   --dial-track: rgba(10, 10, 10, 0.05);
-  /* Heart rate zones: the sport's ink, more is darker */
-  --zone-1: #8daed6;
-  --zone-2: #5b87bd;
+  /* Heart rate zones: grey, then the sport's ink more and more dark, then the red line */
+  --zone-1: #9da5ae;
+  --zone-2: #6b98cf;
   --zone-3: #255b9c;
-  --zone-4: #1a4476;
-  --zone-5: #0e2a4d;
+  --zone-4: #0e2a4d;
+  --zone-5: #bf3f1c;
   --zone-1-ink: #0a0a0a;
   --zone-2-ink: #0a0a0a;
   --zone-3-ink: #ffffff;
@@ -161,12 +161,12 @@
     --dial-lit: #24231f;
     --dial-dark: #141311;
     --dial-track: rgba(236, 232, 223, 0.06);
-    /* The other way at night: more is lighter */
-    --zone-1: #3c6ca8;
-    --zone-2: #619dda;
-    --zone-3: #8fb2de;
-    --zone-4: #b6cdeb;
-    --zone-5: #dde8f6;
+    /* The other way at night: grey, then the ink more and more light, then the red line */
+    --zone-1: #5a6878;
+    --zone-2: #4f8ccf;
+    --zone-3: #98bce6;
+    --zone-4: #e2eaf5;
+    --zone-5: #ec6a48;
     --zone-1-ink: #ffffff;
     --zone-2-ink: #141311;
     --zone-3-ink: #141311;

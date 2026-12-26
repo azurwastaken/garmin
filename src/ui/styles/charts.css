@@ -145,10 +145,13 @@ details.table-view summary {
   height: 28px;
   background: none;
 }
+/* A share from 8 %: at a phone's width its part is 28 px, so its figure stands in the middle, with
+   little padding */
 .segmented .part {
   min-width: 3px;
-  padding: 0 8px;
+  padding: 0 2px;
   overflow: hidden;
+  text-align: center;
   font-size: 13px;
   font-weight: 620;
   line-height: 28px;

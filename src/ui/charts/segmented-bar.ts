@@ -96,7 +96,8 @@ export const SegmentedBar = Html.component({
                 .on('pointerleave', keptOnTouch(SegmentedBarMessage.LeftPart()))
                 .on('focus', SegmentedBarMessage.FocusedPart({ key: part.key }))
                 .on('blur', SegmentedBarMessage.BlurredPart())
-                .children(share(part.value) >= 9 ? `${share(part.value)} %` : '')
+                // From 8 %, its share inside it, a narrow space keeping it short enough to fit
+                .children(share(part.value) >= 8 ? `${share(part.value)}\u202F%` : '')
           )
         ),
       h.div

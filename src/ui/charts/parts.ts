@@ -2,8 +2,8 @@ import { Array as Arr } from 'effect'
 
 import type { Part } from './segmented-bar.ts'
 
-// The parts of a segmented bar: an activity's time per HR zone (ordinal: one cyan, more is
-// lighter)
+// The parts of a segmented bar: an activity's time per HR zone (ordinal: the themes draw them
+// from a quiet steel to the red line, each zone a step apart)
 
 export const zoneParts = (zones: {
   readonly z1_s: number

@@ -83,12 +83,12 @@
   --dial-lit: #fffdf8;
   --dial-dark: #e2ddd0;
   --dial-track: rgba(23, 22, 15, 0.055);
-  /* Heart rate zones: one blue, more is darker */
-  --zone-1: #6c9ff0;
-  --zone-2: #3d82e8;
-  --zone-3: #0a6be0;
-  --zone-4: #0a50ab;
-  --zone-5: #0a3270;
+  /* Heart rate zones, as the hologram's: steel, a blue darker and darker, then the red line */
+  --zone-1: #97a4b0;
+  --zone-2: #5d9be6;
+  --zone-3: #0a5fd6;
+  --zone-4: #0c2c63;
+  --zone-5: #c43d0b;
   --zone-1-ink: #17160f;
   --zone-2-ink: #17160f;
   --zone-3-ink: #ffffff;
@@ -168,12 +168,12 @@
     --dial-lit: #2b2a24;
     --dial-dark: #171714;
     --dial-track: rgba(243, 240, 231, 0.07);
-    /* The other way at night: more is lighter */
-    --zone-1: #2f72c4;
-    --zone-2: #4a9dff;
-    --zone-3: #7db8ff;
-    --zone-4: #a9d0ff;
-    --zone-5: #d6e8ff;
+    /* The other way at night: steel, then blue more and more light, then the red line */
+    --zone-1: #566b7c;
+    --zone-2: #3f8ae6;
+    --zone-3: #93c3ff;
+    --zone-4: #e6f0ff;
+    --zone-5: #ff6a45;
     --zone-1-ink: #ffffff;
     --zone-2-ink: #17160f;
     --zone-3-ink: #17160f;
