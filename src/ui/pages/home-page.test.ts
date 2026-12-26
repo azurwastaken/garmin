@@ -147,7 +147,7 @@ describe('HomePage', () => {
       const play = yield* HtmlPlay.make(HomePage, {})
       assert.strictEqual(play.root.head().title, 'Aujourd’hui')
       yield* play.expect(Locator.tag('main')).toHaveAttribute('data-home', 'dial')
-      yield* play.expect(Locator.tag('main')).toHaveAttribute('data-part', 'morning')
+      yield* play.expect(Locator.tag('main')).toHaveAttribute('data-sky', 'morning')
       yield* play.expect(text('Lundi 7 décembre')).toExist()
       yield* play.expect(HtmlLocator.role('heading', { level: 1 })).toHaveText('Bonjour.')
       yield* play
