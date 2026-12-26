@@ -1,5 +1,5 @@
 /* Refuge: a lake between the firs, always dark whatever the system asks. A lamp in a cabin's window:
-   titles in a serif's cream, the words in a plain grotesque, gold for what is chosen. Its ground is
+   titles in a serif's cream, the words in a plain grotesque, gold for the day's light. Its ground is
    the light of the place: fir green at dawn (the day, the meals), the lake's teal at noon (the sport,
    what lies ahead, the settings), blue at night (the health); the home takes the hour's. What is
    planned, noted or to remember is written on a sheet of beige paper; the figures and the charts stay
@@ -42,27 +42,27 @@
   /* The one filled button: the lamp */
   --accent: #ffedc5;
   --accent-ink: #152f26;
-  /* The five places: a fill for the marks, an ink for the words, a tint for the quiet ground, and
-     what is written on the fill */
-  --day: #cf8f43;
-  --day-ink: #ffd299;
-  --day-tint: #2e4331;
+  /* Honey, sage, clay, twilight and lake blue. The marks need more colour than the
+     labels and icons. Each tint mixes 11.5% of the mark into the local surface. */
+  --day: #c89249;
+  --day-ink: #f4ce92;
+  --day-tint: #2a402e;
   --day-on: #0c251e;
-  --sport: #61b27e;
-  --sport-ink: #b2e4be;
-  --sport-tint: #234639;
+  --sport: #57b47b;
+  --sport-ink: #b8d9ad;
+  --sport-tint: #1d4434;
   --sport-on: #0c251e;
-  --meals: #ed7752;
-  --meals-ink: #ffbca6;
-  --meals-tint: #324031;
+  --meals: #df804e;
+  --meals-ink: #f1b293;
+  --meals-tint: #2d3e2f;
   --meals-on: #0c251e;
-  --health: #8a98e2;
-  --health-ink: #c5d6ff;
-  --health-tint: #274544;
+  --health: #8a99df;
+  --health-ink: #c5cbeb;
+  --health-tint: #234140;
   --health-on: #0c251e;
-  --ahead: #5ea5dd;
-  --ahead-ink: #b5dcf6;
-  --ahead-tint: #234643;
+  --ahead: #53a8d9;
+  --ahead-ink: #a6d9e3;
+  --ahead-tint: #1d423f;
   --ahead-on: #0c251e;
   /* Behind the pages without the lake, by the part of the day; the dial's face, lit and dark */
   --sky-morning: #254134;
@@ -96,18 +96,16 @@
   --relief-5: #23473a;
   --relief-shade: #081b15;
   --relief-light: #294e40;
-  /* Refuge's own: the titles, what is chosen, a link; the bar, a field's ground, a card's sheen; a
-     quiet button's edge; a lit pill and its edge */
+  /* Refuge's own: the titles, what is chosen, a link; the bar, a field's ground,
+     an action card and a quiet button's edge */
   --title: #ffedc5;
-  --gold: #ffcf88;
-  --link: #addbb6;
+  --gold: var(--day-ink);
+  --link: var(--sport-ink);
   --roof: #102d23;
   --pool: #102c23;
   --shine: #254333;
   --stroke: rgba(226, 235, 204, 0.25);
   --accent-warm: #ffda99;
-  --lamp: rgba(255, 232, 179, 0.09);
-  --lamp-edge: rgba(255, 239, 192, 0.13);
   /* The hello over the sky, and the glow that keeps it apart from the clouds */
   --hello: #173629;
   --hello-glow: #fbe6bf;
@@ -153,11 +151,11 @@
     --grid: #214a42;
     --axis: #6c857f;
     --field: #6c857f;
-    --day-tint: #2a4737;
-    --sport-tint: #204a3f;
-    --meals-tint: #2e4438;
-    --health-tint: #23484a;
-    --ahead-tint: #1f4a49;
+    --day-tint: #274335;
+    --sport-tint: #1a473a;
+    --meals-tint: #2a4135;
+    --health-tint: #204446;
+    --ahead-tint: #194645;
     --dial-lit: #214b43;
     --dial-dark: #0b2c27;
     --relief-1: #0b2c27;
@@ -167,7 +165,7 @@
     --relief-5: #1f4b43;
     --relief-shade: #061c19;
     --relief-light: #25534a;
-    --link: #b2e3cc;
+    --link: var(--ahead-ink);
     --roof: #0c302a;
     --pool: #0a2b26;
     --shine: #234d42;
@@ -201,11 +199,11 @@
     --axis: #697385;
     --field: #697385;
     --ring: rgba(213, 223, 255, 0.157);
-    --day-tint: #2c3643;
-    --sport-tint: #21394c;
-    --meals-tint: #303344;
-    --health-tint: #253857;
-    --ahead-tint: #213956;
+    --day-tint: #293241;
+    --sport-tint: #1c3647;
+    --meals-tint: #2b3042;
+    --health-tint: #223352;
+    --ahead-tint: #1b3552;
     --dial-lit: #293b59;
     --dial-dark: #0c1a30;
     --relief-1: #0c1a30;
@@ -215,7 +213,7 @@
     --relief-5: #223853;
     --relief-shade: #060e1c;
     --relief-light: #29405d;
-    --link: #bbcfea;
+    --link: var(--health-ink);
     --roof: #0e1e35;
     --pool: #0e2038;
     --shine: #263451;
@@ -300,8 +298,6 @@
     --link: #0a0a0a;
     --accent-warm: #3a3a3a;
     --stroke: #8a8a86;
-    --lamp: #ebebe8;
-    --lamp-edge: #c9c9c5;
     --hello: #0a0a0a;
     --hello-glow: #ffffff;
     --dusk: #ffffff;
@@ -505,12 +501,12 @@
 
 /* --- The bar --- */
 :root .place-link[aria-current] {
-  background: var(--lamp);
+  background: var(--place-tint);
   color: var(--title);
-  box-shadow: inset 0 0 0 1px var(--lamp-edge);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 :root .place-link[aria-current] .icon {
-  color: var(--gold);
+  color: var(--place-ink);
 }
 :root .strip a {
   color: var(--muted);
@@ -519,7 +515,7 @@
   border-radius: 0;
   background: none;
   color: var(--title);
-  box-shadow: inset 0 -2px var(--gold);
+  box-shadow: inset 0 -2px var(--place-ink);
 }
 :root .shell {
   --edge: 16px;
@@ -622,11 +618,11 @@
     color: inherit;
   }
   :root .place-link[aria-current] {
-    background: var(--lamp);
+    background: var(--place-tint);
     color: var(--title);
   }
   :root .place-link[aria-current] .icon {
-    color: var(--gold);
+    color: var(--place-ink);
   }
   :root .place-link + .place-pages {
     display: none;
@@ -661,7 +657,7 @@
     background: none;
     color: var(--title);
     font-weight: 600;
-    box-shadow: inset 0 -2px var(--gold);
+    box-shadow: inset 0 -2px var(--place-ink);
   }
   /* The drawing alone: its word goes past the box, which hides it */
   :root .places .settings-button {
@@ -978,7 +974,7 @@
   box-shadow: inset 0 0 0 1px var(--line);
 }
 :root .thread-column > .thread-free.thread-free {
-  background: linear-gradient(120deg, var(--shine), var(--wash));
+  background: var(--shine);
 }
 :root .thread-free .thread > li:last-child {
   border-bottom: 0;
@@ -1091,16 +1087,9 @@
   }
 }
 
-/* --- The sage of the actions, the strip's gleam --- */
+/* --- A flat wash of sage for the day's actions --- */
 :root .lake-actions {
-  background: linear-gradient(120deg, var(--shine), var(--wash));
-}
-:root .lake-metrics {
-  background: linear-gradient(
-    102deg,
-    color-mix(in srgb, var(--surface) 92%, var(--gold)),
-    var(--surface) 64%
-  );
+  background: var(--shine);
 }
 :root .lake .card {
   padding: 16px;
@@ -1337,14 +1326,6 @@
 /* Folds alone on their card: a row's height when they are closed */
 :root .card.folds {
   padding-block: 4px;
-}
-/* The sums over the rest, with the strip's gleam */
-:root :is(.session-figure, .race-hero) {
-  background: linear-gradient(
-    102deg,
-    color-mix(in srgb, var(--surface) 92%, var(--gold)),
-    var(--surface) 64%
-  );
 }
 :root main:not(.home) :is(section, .week-next, .with-pane) {
   margin-top: 0;
@@ -1743,7 +1724,7 @@
   border-radius: var(--round-2);
 }
 :root .body-pains .body-row:hover {
-  background: var(--shade);
+  background: var(--wash);
   box-shadow: none;
 }
 :root .body-pains .body-row.on {
@@ -2179,23 +2160,23 @@
     --accent: #26553a;
     --accent-ink: #fff3d4;
     --day: #a7610c;
-    --day-ink: #80471e;
+    --day-ink: #764b16;
     --day-tint: #e6cba5;
     --day-on: #fff8e6;
     --sport: #3c7c4c;
-    --sport-ink: #2a5238;
+    --sport-ink: #365938;
     --sport-tint: #dacdab;
     --sport-on: #fff8e6;
     --meals: #b85039;
-    --meals-ink: #8a3527;
+    --meals-ink: #883e25;
     --meals-tint: #e9cbad;
     --meals-on: #fff8e6;
     --health: #5365a3;
-    --health-ink: #41507c;
+    --health-ink: #444f77;
     --health-tint: #d8ceb8;
     --health-on: #fff8e6;
     --ahead: #1c7e92;
-    --ahead-ink: #1f5663;
+    --ahead-ink: #235960;
     --ahead-tint: #d5d2b9;
     --ahead-on: #ffffff;
     --dial-lit: #f8ecd3;
@@ -2221,7 +2202,6 @@
     --shine: #e1d0a9;
     --stroke: rgba(99, 80, 45, 0.45);
     --accent-warm: #123d29;
-    --shade: #eddbb6;
     --edge-light: rgba(255, 243, 218, 0.44);
     --place: var(--accent);
     --place-ink: var(--link);
@@ -2229,13 +2209,9 @@
     --place-on: var(--accent-ink);
     border-radius: var(--round-4);
     background-color: var(--page);
-    background-image:
-      url('/themes/refuge/grain.webp'),
-      linear-gradient(112deg, var(--surface), var(--shade) 74%, var(--surface));
-    background-size:
-      178px 178px,
-      100% 100%;
-    background-blend-mode: multiply, normal;
+    background-image: url('/themes/refuge/grain.webp');
+    background-size: 178px 178px;
+    background-blend-mode: multiply;
     box-shadow: inset 0 0 0 1px var(--edge-light);
     color: var(--ink);
   }
