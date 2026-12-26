@@ -237,7 +237,7 @@ const lowerFirst = (text: string) =>
   `${Str.toLowerCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
 
 // A run's stop cue, whenever a pain runs with it
-const STOP_CUE = `arrête si la douleur dépasse ${PAIN_CAP}/10`
+const STOP_CUE = `arrête si la douleur dépasse ${PAIN_CAP} sur 10`
 
 // What a pain does to a run: a lower limb's stops it past PAIN_STOP on its latest report and caps it
 // from PAIN_CAP; a back or trunk pain caps it from PAIN_STOP and is watched under; a head or arm
@@ -270,16 +270,16 @@ const painOf = (input: ReadonlyArray<PainInput>) => {
 const painWhy = (pain: PainInput): string => {
   switch (painLevel(pain)) {
     case 'stop': {
-      return `${pain.label} à ${pain.latest}/10 : pas de course au-delà de ${PAIN_STOP}/10`
+      return `${pain.label} à ${pain.latest} sur 10 : pas de course au-delà de ${PAIN_STOP} sur 10`
     }
     case 'cap': {
-      return `${pain.label} à ${pain.worst}/10 sur ${PAIN_DAYS} jours : course plafonnée en facile`
+      return `${pain.label} jusqu’à ${pain.worst} sur 10 ces ${PAIN_DAYS} derniers jours : course plafonnée en facile`
     }
     case 'watch': {
-      return `${pain.label} à ${pain.worst}/10 sur ${PAIN_DAYS} jours : arrête si elle dépasse ${PAIN_CAP}/10`
+      return `${pain.label} jusqu’à ${pain.worst} sur 10 ces ${PAIN_DAYS} derniers jours : arrête si elle dépasse ${PAIN_CAP} sur 10`
     }
     case 'none': {
-      return `${pain.label} à ${pain.worst}/10 sur ${PAIN_DAYS} jours : sans effet sur la course`
+      return `${pain.label} jusqu’à ${pain.worst} sur 10 ces ${PAIN_DAYS} derniers jours : sans effet sur la course`
     }
   }
 }

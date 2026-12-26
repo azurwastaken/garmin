@@ -112,7 +112,7 @@ const LIGHTER =
 const KNEE_MOVES = MOVES.with(1, { ...SPLIT_SQUAT, flagged: true })
 const KNEE_LIGHTER =
   'Version allégée : 2 séries, sans Fente bulgare, Nordic curl excentrique ni Pogo hops (leurs régressions à la place)'
-const CUE = 'arrête si la douleur dépasse 3/10'
+const CUE = 'arrête si la douleur dépasse 3 sur 10'
 
 describe('the decision table', () => {
   // light × planned kind × pains × status → action, rule, the line
@@ -303,7 +303,7 @@ describe('the decision table', () => {
       { pains: [knee(3)], sessions: [easy] },
       'do',
       'pain-easy',
-      'Fais la séance prévue en facile, arrête si la douleur dépasse 3/10',
+      'Fais la séance prévue en facile, arrête si la douleur dépasse 3 sur 10',
     ],
     [
       'green, easy, knee 6/10 on its latest report',
@@ -417,14 +417,15 @@ describe('the decision table', () => {
       'pas de verdict ce matin, prudence : renfo allégé, sans excentrique ni pliométrie',
     ])
     expect(decide(input({ pains: [knee(4, 2)], sessions: [quality] })).why).toStrictEqual([
-      'tendon rotulien, côté droit à 4/10 sur 7 jours : course plafonnée en facile',
+      'tendon rotulien, côté droit jusqu’à 4 sur 10 ces 7 derniers jours : course plafonnée en facile',
     ])
     expect(decide(input({ sessions: [quality] })).why).toStrictEqual([])
   })
 
   test('shows every pain of 3/10 or more, whatever rule wins', () => {
-    const KNEE = 'tendon rotulien, côté droit à 4/10 sur 7 jours : course plafonnée en facile'
-    const BACK = 'lombaires à 3/10 sur 7 jours : arrête si elle dépasse 3/10'
+    const KNEE =
+      'tendon rotulien, côté droit jusqu’à 4 sur 10 ces 7 derniers jours : course plafonnée en facile'
+    const BACK = 'lombaires jusqu’à 3 sur 10 ces 7 derniers jours : arrête si elle dépasse 3 sur 10'
     const pains = [knee(4), lowBack(3)]
     // Held back on an orange morning or before the sync: the light's line, then each pain
     expect(decide(input({ light: 'orange', pains, sessions: [quality] })).why).toStrictEqual([
@@ -441,7 +442,7 @@ describe('the decision table', () => {
       decide(input({ light: 'red', pains: [knee(6)], sessions: [quality] })).why
     ).toStrictEqual([
       'jour rouge (HRV et FC au repos hors de leur normale) : repos',
-      'tendon rotulien, côté droit à 6/10 : pas de course au-delà de 5/10',
+      'tendon rotulien, côté droit à 6 sur 10 : pas de course au-delà de 5 sur 10',
     ])
     expect(
       decide(input({ status: { kind: 'ill', from: DAY }, pains, sessions: [quality] })).why
@@ -450,10 +451,12 @@ describe('the decision table', () => {
     expect(decide(input({ pains })).why).toStrictEqual([KNEE, BACK])
     expect(
       decide(input({ pains: [lowBack(6)], sessions: [{ ...quality, sport: 'cycling' }] })).why
-    ).toStrictEqual(['lombaires à 6/10 sur 7 jours : course plafonnée en facile'])
+    ).toStrictEqual([
+      'lombaires jusqu’à 6 sur 10 ces 7 derniers jours : course plafonnée en facile',
+    ])
     // A pain a run does not load is said too, and adds no stop cue to the knee's
     expect(decide(input({ pains: [wrist(6)], sessions: [quality] })).why).toStrictEqual([
-      'scaphoïde, côté gauche à 6/10 sur 7 jours : sans effet sur la course',
+      'scaphoïde, côté gauche jusqu’à 6 sur 10 ces 7 derniers jours : sans effet sur la course',
     ])
   })
 
@@ -479,7 +482,7 @@ describe('the decision table', () => {
       decide(input({ pains: [knee(6)], sessions: [strength], moves: KNEE_MOVES })).why
     ).toStrictEqual([
       'tendon rotulien, côté droit : Fente bulgare en régression',
-      'tendon rotulien, côté droit à 6/10 : pas de course au-delà de 5/10',
+      'tendon rotulien, côté droit à 6 sur 10 : pas de course au-delà de 5 sur 10',
     ])
     expect(
       decide(input({ status: injured, pains: [knee(6)], sessions: [strength], moves: KNEE_MOVES }))
@@ -487,7 +490,7 @@ describe('the decision table', () => {
     ).toStrictEqual([
       'blessure déclarée le lundi 7 décembre : pas de course',
       'tendon rotulien, côté droit : Fente bulgare en régression',
-      'tendon rotulien, côté droit à 6/10 : pas de course au-delà de 5/10',
+      'tendon rotulien, côté droit à 6 sur 10 : pas de course au-delà de 5 sur 10',
     ])
     expect(decide(input({ status: injured, sessions: [strength] })).why).toStrictEqual([
       'blessure déclarée le lundi 7 décembre : pas de course',
@@ -496,13 +499,13 @@ describe('the decision table', () => {
     // A pain no exercise of the session loads; a calendar entry that is not the programme's
     expect(decide(input({ pains: [lowBack(5)], sessions: [strength] })).why).toStrictEqual([
       'lombaires : aucun exercice de la séance ne charge la zone',
-      'lombaires à 5/10 sur 7 jours : course plafonnée en facile',
+      'lombaires jusqu’à 5 sur 10 ces 7 derniers jours : course plafonnée en facile',
     ])
     expect(
       decide(input({ pains: [lowBack(5)], sessions: [strength], moves: [] })).why
     ).toStrictEqual([
       'lombaires : évite ce qui charge la zone',
-      'lombaires à 5/10 sur 7 jours : course plafonnée en facile',
+      'lombaires jusqu’à 5 sur 10 ces 7 derniers jours : course plafonnée en facile',
     ])
   })
 

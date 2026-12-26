@@ -213,7 +213,7 @@ describe('the morning', () => {
     ])
     expect(knee.decision.why).toStrictEqual([
       'tendon rotulien, côté droit : Fente bulgare en régression',
-      'tendon rotulien, côté droit à 4/10 sur 7 jours : course plafonnée en facile',
+      'tendon rotulien, côté droit jusqu’à 4 sur 10 ces 7 derniers jours : course plafonnée en facile',
     ])
     // The other knee: its own region, not this one
     const left = morningOf(
@@ -313,7 +313,9 @@ describe('the morning', () => {
     ])
     expect(morning.decision).toMatchObject({
       action: 'swap_easy',
-      why: ['tendon rotulien, côté droit à 5/10 sur 7 jours : course plafonnée en facile'],
+      why: [
+        'tendon rotulien, côté droit jusqu’à 5 sur 10 ces 7 derniers jours : course plafonnée en facile',
+      ],
     })
   })
 
