@@ -19,7 +19,7 @@ import { fold, inFrench, words } from '../words.ts'
 // without Effect, for the server and the browser alike: the names of a structure, the layers the
 // body map peels, the search, the checks of a pinned pain, its colour and size
 
-export const TISSUES = [
+const TISSUES = [
   'bone',
   'muscle',
   'tendon',
