@@ -108,9 +108,10 @@ A question is answered, never kept as an entry. A blood test report, a prescript
 const PHOTO_ONLY = 'La photo de ce que je veux noter.'
 const FACTS = 'Les faits de l’app, pour répondre (JSON) :'
 
-// A question: a « ? », or words that open one
+// A question: a « ? », or words that open one (« je dois … » and « je peux … » open a plan as
+// often: only their « ? » makes them one)
 const ASKS =
-  /^(?:est-ce|qu'est-ce|combien|pourquoi|comment|quels?|quelles?|puis-je|dois-je|peux-tu|je peux|je dois|ai-je|suis-je|faut-il|vais-je|est-il|y a-t-il)(?![a-z])/u
+  /^(?:est-ce|qu'est-ce|combien|pourquoi|comment|quels?|quelles?|puis-je|dois-je|peux-tu|ai-je|suis-je|faut-il|vais-je|est-il|y a-t-il)(?![a-z])/u
 export const isQuestion = (text: string) =>
   Str.includes('?')(text) || ASKS.test(foldedOf(writtenOf(Str.trim(text))))
 
@@ -471,6 +472,15 @@ const thingDraft = (said: string, context: SaidContext): Outcome => {
     : Result.fail(refusal)
 }
 
+// The answer to a question; none said is « not in the data » only when nothing else came of it
+const answerOf = (said: string | null, drafts: ReadonlyArray<Draft>) => {
+  const replied = Str.trim(said ?? '')
+  if (Str.isNonEmpty(replied)) {
+    return replied
+  }
+  return Arr.isReadonlyArrayEmpty(drafts) ? NOT_IN_DATA : null
+}
+
 // Claude's answer as drafts the app's schemas accept, the others dropped with their reason; an
 // answer only to a question
 export const saidOf = (answer: SayAnswer, context: SaidContext): Said => {
@@ -484,11 +494,9 @@ export const saidOf = (answer: SayAnswer, context: SaidContext): Said => {
   ]
   const drafts = Arr.getSuccesses(outcomes)
   const left = drafts.length - MAX_DRAFTS
-  const replied = Str.trim(answer.answer ?? '')
-  const answered = Str.isNonEmpty(replied) ? replied : NOT_IN_DATA
   return {
     drafts: Arr.take(drafts, MAX_DRAFTS),
-    answer: context.asking ? answered : null,
+    answer: context.asking ? answerOf(answer.answer, drafts) : null,
     dropped: [
       ...Arr.getFailures(outcomes),
       ...(left > 0

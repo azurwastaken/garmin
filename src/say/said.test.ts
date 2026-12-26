@@ -475,6 +475,12 @@ const ROWS: ReadonlyArray<Row> = [
     expected: { drafts: [{ kind: 'thing' }], answer: null },
   },
   {
+    said: 'je dois rappeler le garage lundi ?',
+    answer: { answer: null, things: ['je dois rappeler le garage lundi'] },
+    // A draft came of it: no « not in the data » above it
+    expected: { drafts: [{ kind: 'thing' }], answer: null },
+  },
+  {
     said: 'un caillou',
     answer: {},
     expected: { drafts: [], answer: null, dropped: [] },
@@ -543,8 +549,10 @@ describe('what is said, sorted in drafts', () => {
     expect(said.dropped).toStrictEqual(['50 de plus ne sont pas repris : 50 à la fois au plus.'])
   })
 
-  test('reads a question by its mark or its first words, not by a « quand » that opens a plan', () => {
-    expect(isQuestion('je peux courir ce soir')).toBe(true)
+  test('reads a question by its mark or its first words, not by those that open a plan', () => {
+    expect(isQuestion('je peux courir ce soir ?')).toBe(true)
+    expect(isQuestion('je dois rappeler le garage lundi')).toBe(false)
+    expect(isQuestion('je peux passer chercher le colis samedi')).toBe(false)
     expect(isQuestion('Est-ce que je mange assez')).toBe(true)
     expect(isQuestion('quelle allure demain')).toBe(true)
     expect(isQuestion('ça va ?')).toBe(true)
