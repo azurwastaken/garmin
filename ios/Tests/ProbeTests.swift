@@ -5,6 +5,12 @@ import UserNotifications
 import WebKit
 @testable import Health
 
+@MainActor final class Loads: NSObject, WKNavigationDelegate {
+  var done = 0
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { done += 1 }
+  func next(_ from: Int) async throws { for _ in 0..<600 where done == from { try await Task.sleep(for: .milliseconds(10)) } }
+}
+
 @MainActor @Suite struct HostedTests {
   @Test func keychainAndPictures() {
     #expect(Probe.write("test") == 0)
@@ -48,22 +54,21 @@ import WebKit
     let web = WKWebView(frame: window.bounds, configuration: settings)
     window.addSubview(web)
     window.makeKeyAndVisible()
-    func loaded() async throws {
-      try await Task.sleep(for: .milliseconds(200))
-      for _ in 0..<150 where web.isLoading || web.url == nil { try await Task.sleep(for: .milliseconds(20)) }
-    }
+    let loads = Loads()
+    web.navigationDelegate = loads
+    func after(_ act: () -> Void) async throws { let from = loads.done; act(); try await loads.next(from) }
     func give(_ words: String?, _ photo: String?) async throws -> Any? {
       try await web.callAsyncJavaScript(source + "\nreturn await say(words, photo)", arguments: ["words": words ?? NSNull(), "photo": photo ?? NSNull()], contentWorld: .defaultClient)
     }
-    web.load(URLRequest(url: URL(string: server + "/")!))
-    try await loaded()
+    try await after { web.load(URLRequest(url: URL(string: server + "/")!)) }
     print("PROBE say at \(web.url?.path ?? "?")", try await give("rien", nil) ?? "nil")
+    let from = loads.done
     _ = try await web.callAsyncJavaScript("document.querySelector('input[name=password]').value = word; document.querySelector('form').submit()", arguments: ["word": ProcessInfo.processInfo.environment["PASSWORD"] ?? "made-up-only"], contentWorld: .page)
-    try await loaded()
-    let contents: [(String, String?, String?)] = [("nothing", nil, nil), ("words", "rappeler le garage lundi matin", nil), ("photo", nil, photo), ("both", "au dîner", photo)]
+    try await loads.next(from)
+    print("PROBE in at \(web.url?.path ?? "?")")
+    let contents: [(String, String?, String?)] = [("nothing", nil, nil), ("again", nil, nil), ("words", "rappeler le garage lundi matin", nil), ("photo", nil, photo), ("both", "au dîner", photo)]
     for (name, words, picture) in contents {
-      web.load(URLRequest(url: URL(string: server + "/")!))
-      try await loaded()
+      try await after { web.load(URLRequest(url: URL(string: server + "/")!)) }
       let start = ContinuousClock.now
       let answer = try await give(words, picture)
       let took = ContinuousClock.now - start
