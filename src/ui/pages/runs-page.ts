@@ -439,8 +439,10 @@ const Records = (h: H, view: RunsView) => {
 const WeeksTable = (h: H, weeks: ReadonlyArray<WeekRow>) =>
   h.details.children(
     h.summary('Les semaines en chiffres'),
+    // On a phone it scrolls sideways: the keyboard reaches it too
     h.div
       .class('table-wrap')
+      .attrs({ role: 'region', tabindex: '0', 'aria-label': 'Les semaines en chiffres' })
       .children(
         h.table(
           h.thead(

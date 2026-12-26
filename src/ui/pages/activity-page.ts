@@ -337,8 +337,10 @@ const AllFigures = <M>(h: Html.H<M>, a: Activity) => {
 const Splits = <M>(h: Html.H<M>, a: Activity) =>
   h.details.children(
     h.summary(h.h2('Kilomètre par kilomètre')),
+    // On a phone it scrolls sideways: the keyboard reaches it too
     h.div
       .class('table-wrap')
+      .attrs({ role: 'region', tabindex: '0', 'aria-label': 'Kilomètre par kilomètre' })
       .children(
         h.table(
           h.thead(
@@ -391,41 +393,46 @@ const Laps = <M>(h: Html.H<M>, a: Activity) => {
   const efforts = effortsOf(a.laps)
   return h.details.children(
     h.summary(h.h2(`Les ${fmt(a.laps.length)} tours`)),
-    h.div.class('table-wrap').children(
-      h.table(
-        h.thead(
-          h.tr(
-            h.th('Tour'),
-            h.th('Type'),
-            h.th.class('num').children('Distance'),
-            h.th.class('num').children('Temps'),
-            h.th.class('num').children(a.on_foot ? 'Allure' : 'Vitesse'),
-            h.th.class('num').children('FC moy.'),
-            h.th.class('num').children('FC max'),
-            h.th.class('num').children('D+')
-          )
-        ),
-        h.tbody(
-          Arr.map(a.laps, (lap) =>
-            h.tr
-              .key(String(lap.lap))
-              .class(Arr.contains(efforts, lap) && 'effort-lap')
-              .children(
-                h.td(String(lap.lap)),
-                h.td(intensityOf(lap.intensity)),
-                h.td
-                  .class('num')
-                  .children(lap.distance_m === null ? '–' : `${fmt(lap.distance_m / 1000, 2)} km`),
-                h.td.class('num').children(duration(lap.moving_s)),
-                h.td.class('num').children(lapSpeed(a.on_foot, lap)),
-                h.td.class('num').children(fmt(lap.avg_hr)),
-                h.td.class('num').children(fmt(lap.max_hr)),
-                h.td.class('num').children(fmt(lap.ascent_m))
-              )
+    h.div
+      .class('table-wrap')
+      .attrs({ role: 'region', tabindex: '0', 'aria-label': 'Les tours' })
+      .children(
+        h.table(
+          h.thead(
+            h.tr(
+              h.th('Tour'),
+              h.th('Type'),
+              h.th.class('num').children('Distance'),
+              h.th.class('num').children('Temps'),
+              h.th.class('num').children(a.on_foot ? 'Allure' : 'Vitesse'),
+              h.th.class('num').children('FC moy.'),
+              h.th.class('num').children('FC max'),
+              h.th.class('num').children('D+')
+            )
+          ),
+          h.tbody(
+            Arr.map(a.laps, (lap) =>
+              h.tr
+                .key(String(lap.lap))
+                .class(Arr.contains(efforts, lap) && 'effort-lap')
+                .children(
+                  h.td(String(lap.lap)),
+                  h.td(intensityOf(lap.intensity)),
+                  h.td
+                    .class('num')
+                    .children(
+                      lap.distance_m === null ? '–' : `${fmt(lap.distance_m / 1000, 2)} km`
+                    ),
+                  h.td.class('num').children(duration(lap.moving_s)),
+                  h.td.class('num').children(lapSpeed(a.on_foot, lap)),
+                  h.td.class('num').children(fmt(lap.avg_hr)),
+                  h.td.class('num').children(fmt(lap.max_hr)),
+                  h.td.class('num').children(fmt(lap.ascent_m))
+                )
+            )
           )
         )
       )
-    )
   )
 }
 

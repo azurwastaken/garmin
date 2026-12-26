@@ -1048,6 +1048,7 @@ a.player-switch {
   box-shadow: var(--lift);
 }
 .exercises-kinds button .muted {
+  color: inherit;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
