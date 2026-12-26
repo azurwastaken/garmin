@@ -11,15 +11,17 @@ import { shortDate, withYear } from '../../format.ts'
 import { AskNote } from '../assistant/ask-note.ts'
 import { attachmentOf } from '../assistant/photo.ts'
 import { RevealPanel } from '../body/reveal-panel.ts'
+import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 import { Api, failureOf } from '../rpc.ts'
 
 import { REFETCH_BUDGET, SaveBlood } from './writes.ts'
 
-// A lab's report added on /bilans: Claude copies its lines, the user checks each one (its value,
-// and behind « Corriger » its name, its marker, its unit and its bounds) and its day, then saves.
-// One test is one day: lines read later join the list, each once, when their document is of that
-// day; nothing read erases what was typed.
+// A lab's report added on /bilans, one step a screen: where it comes from (a photo or a PDF that
+// Claude copies, or by hand), then the check of each line (its value, and behind « Corriger » its
+// name, its marker, its unit and its bounds) and its day, then the save. One test is one day:
+// lines read later join the list, each once, when their document is of that day; nothing read
+// erases what was typed.
 
 // A photo of a report is made this small before it leaves: its small print still reads
 const PHOTO_EDGE = 2576
@@ -40,10 +42,14 @@ const TypedJson = Schema.Struct({
   qualifier: Qualifier,
 })
 
-const LineJson = Schema.Struct({ key: Schema.Finite, fields: TypedJson })
+// manual: added by hand, its fields open to be filled
+const LineJson = Schema.Struct({ key: Schema.Finite, fields: TypedJson, manual: Schema.Boolean })
 type Line = typeof LineJson.Type
 
 const ImportMessage = UiSchema.TaggedEnum({
+  ClickedStart: {},
+  ClickedCancel: {},
+  ClickedAddLine: {},
   ChoseFiles: { files: Schema.Array(Schema.instanceOf(File)) },
   ReadReport: {
     day: Schema.NullOr(Schema.String),
@@ -166,68 +172,74 @@ const TextField = (
   )
 
 const CheckLine = (h: Html.H<Message>, line: Line, held: boolean) => {
-  const { key, fields } = line
+  const { key, fields, manual } = line
+  const name = fields.name === '' ? 'Nouvelle analyse' : fields.name
   const changed = (field: FieldName) => (value: string) =>
     ImportMessage.UpdatedLine({ key, field, value })
   const detail = detailOf(fields)
   return h.li.key(String(key)).children(
-    h.div.class('line-main').children(fields.name, detail !== '' && h.small(detail)),
+    h.div.class('line-main').children(name, detail !== '' && h.small(detail)),
     h.div.class('line-side').children(
       fields.qualifier,
       h.input
-        .attrs({ inputmode: 'decimal', 'aria-label': fields.name })
+        .attrs({ inputmode: 'decimal', 'aria-label': name })
         .value(fields.value)
         .disabled(held)
         .on('input', ({ value }) => ImportMessage.UpdatedLine({ key, field: 'value', value })),
       h.button
-        .attrs({ type: 'button', 'aria-label': `Retirer : ${fields.name}` })
-        .class('secondary')
+        .attrs({ type: 'button', 'aria-label': `Retirer : ${name}` })
+        .class('icon-button')
         .disabled(held)
         .on('click', ImportMessage.ClickedRemove({ key }))
-        .children('Retirer')
+        .children(Icon(h, 'trash-2', 18))
     ),
-    h.details.class('line-more').children(
-      h.summary('Corriger'),
-      h.div.class('line-edit').children(
-        TextField(h, 'Nom', fields.name, { maxlength: '120' }, held, changed('name')),
-        h.label(
-          'C’est',
-          h.select
-            .value(fields.marker ?? '')
-            .disabled(held)
-            .on('change', ({ value }) =>
-              ImportMessage.SelectedMarker({ key, marker: markerOf(value) })
-            )
-            .children(
-              Arr.map(MARKER_KEYS, (marker) =>
-                h.option.key(marker).attr('value', marker).children(MARKERS[marker].label)
-              ),
-              h.option.key('other').attr('value', '').children('Autre analyse')
-            )
-        ),
-        h.label(
-          'Valeur',
-          h.select
-            .value(fields.qualifier ?? '')
-            .disabled(held)
-            .on('change', ({ value }) =>
-              ImportMessage.SelectedQualifier({ key, qualifier: qualifierOf(value) })
-            )
-            .children(
-              Arr.map(QUALIFIERS, ({ value, label }) =>
-                h.option.key(label).attr('value', value).children(label)
+    h.details
+      .class('line-more')
+      .attr('open', manual ? '' : undefined)
+      .children(
+        h.summary(manual ? 'Nom, unité et norme' : 'Corriger'),
+        h.div.class('line-edit').children(
+          TextField(h, 'Nom', fields.name, { maxlength: '120' }, held, changed('name')),
+          h.label(
+            'C’est',
+            h.select
+              .value(fields.marker ?? '')
+              .disabled(held)
+              .on('change', ({ value }) =>
+                ImportMessage.SelectedMarker({ key, marker: markerOf(value) })
               )
-            )
-        ),
-        TextField(h, 'Unité', fields.unit, { maxlength: '30' }, held, changed('unit')),
-        TextField(h, 'Borne basse', fields.low, { inputmode: 'decimal' }, held, changed('low')),
-        TextField(h, 'Borne haute', fields.high, { inputmode: 'decimal' }, held, changed('high'))
+              .children(
+                Arr.map(MARKER_KEYS, (marker) =>
+                  h.option.key(marker).attr('value', marker).children(MARKERS[marker].label)
+                ),
+                h.option.key('other').attr('value', '').children('Autre analyse')
+              )
+          ),
+          h.label(
+            'Valeur',
+            h.select
+              .value(fields.qualifier ?? '')
+              .disabled(held)
+              .on('change', ({ value }) =>
+                ImportMessage.SelectedQualifier({ key, qualifier: qualifierOf(value) })
+              )
+              .children(
+                Arr.map(QUALIFIERS, ({ value, label }) =>
+                  h.option.key(label).attr('value', value).children(label)
+                )
+              )
+          ),
+          TextField(h, 'Unité', fields.unit, { maxlength: '30' }, held, changed('unit')),
+          TextField(h, 'Borne basse', fields.low, { inputmode: 'decimal' }, held, changed('low')),
+          TextField(h, 'Borne haute', fields.high, { inputmode: 'decimal' }, held, changed('high'))
+        )
       )
-    )
   )
 }
 
 const ImportModel = Schema.Struct({
+  // Past the first screen: where the report comes from is asked
+  open: Schema.Boolean,
   reading: Schema.Boolean,
   pending: Schema.Boolean,
   readError: Schema.NullOr(Schema.String),
@@ -261,24 +273,53 @@ const Check = (h: Html.H<Message>, model: Model, today: string) => [
 ]
 
 const Save = (h: Html.H<Message>, model: Model) => [
+  model.saveError !== null && h.p.class('error').attr('role', 'alert').children(model.saveError),
   h.button
     .attr('type', 'button')
     .class('primary')
     .disabled(model.reading || model.pending)
     .on('click', ImportMessage.Submitted())
     .children(model.pending ? 'Enregistrement…' : 'Enregistrer'),
-  model.saveError !== null && h.p.class('error').attr('role', 'alert').children(model.saveError),
 ]
+
+// A photo or a PDF for Claude to copy: the first step's way in, then more pages of the same day
+const FileButton = (h: Html.H<Message>, model: Model, label: string, quiet: boolean) =>
+  h.label.class('file-button', quiet && 'quiet', model.reading && 'busy').children(
+    h.input
+      .attrs({ type: 'file', accept: 'application/pdf,image/*', multiple: '' })
+      .class('visually-hidden')
+      .disabled(model.reading || model.pending)
+      .value('')
+      .on('change', ({ files }) => ImportMessage.ChoseFiles({ files })),
+    Icon(h, 'camera', 18),
+    model.reading ? 'Lecture…' : label
+  )
+
+const EMPTY_LINE: TypedMarker = {
+  name: '',
+  value: '',
+  unit: '',
+  low: '',
+  high: '',
+  marker: null,
+  qualifier: null,
+}
 
 const ImportTestNoDeps = Html.component({
   name: 'ImportTest',
-  props: Schema.Struct({ today: Schema.String, assistant: Schema.Boolean }),
+  props: Schema.Struct({
+    today: Schema.String,
+    assistant: Schema.Boolean,
+    // No test yet: the flow is the page's way in, open from the start
+    first: Schema.Boolean,
+  }),
   model: ImportModel,
   message: ImportMessage,
   // Back never brings a question or a write in flight with it
   restore: (model) => UiStruct.evolve(model, { pending: false, reading: false }),
 }).make({
-  init: () => ({
+  init: ($) => ({
+    open: $.props.first,
     reading: false,
     pending: false,
     readError: null,
@@ -299,6 +340,19 @@ const ImportTestNoDeps = Html.component({
             ),
           })
     return ImportMessage.match(message, {
+      ClickedStart: () => $.evolve({ open: true, saved: null }),
+      // Only from the first step: lines being checked are never dropped by a tap
+      ClickedCancel: () =>
+        $.model.lines.length > 0 || $.model.reading
+          ? $.model
+          : $.evolve({ open: false, readError: null }),
+      ClickedAddLine: () =>
+        $.model.pending
+          ? $.model
+          : $.evolve({
+              lines: [...$.model.lines, { key: $.model.next, fields: EMPTY_LINE, manual: true }],
+              next: $.model.next + 1,
+            }),
       // One question at a time, never while a test is being saved
       ChoseFiles: ({ files }) =>
         files.length === 0 || $.model.reading || $.model.pending
@@ -333,7 +387,11 @@ const ImportTestNoDeps = Html.component({
           day: dated ? $.model.day : (day ?? ''),
           lines: [
             ...$.model.lines,
-            ...Arr.map(fresh, (fields, index) => ({ key: $.model.next + index, fields })),
+            ...Arr.map(fresh, (fields, index) => ({
+              key: $.model.next + index,
+              fields,
+              manual: false,
+            })),
           ],
           next: $.model.next + fresh.length,
           unread: known,
@@ -377,49 +435,106 @@ const ImportTestNoDeps = Html.component({
         )
       },
       // Everything was held while it was sent: what is cleared is what was saved
-      Saved: ({ day }) => $.evolve({ pending: false, saved: day, day: '', lines: [], unread: [] }),
+      Saved: ({ day }) =>
+        $.evolve({ pending: false, open: false, saved: day, day: '', lines: [], unread: [] }),
       FailedSave: ({ reason }) => $.evolve({ pending: false, saveError: reason }),
     })
   },
-  view: (h, model) =>
-    h.section.class('card').children(
-      h.h2('Ajouter un bilan'),
-      h.div.class('ask').children(
-        h.props.assistant &&
-          h.label.class('file-button', model.reading && 'busy').children(
-            h.input
-              .attrs({ type: 'file', accept: 'application/pdf,image/*', multiple: '' })
-              .class('visually-hidden')
-              .disabled(model.reading || model.pending)
-              .value('')
-              .on('change', ({ files }) => ImportMessage.ChoseFiles({ files })),
-            model.reading ? 'Lecture…' : 'Choisir le PDF ou les photos'
-          ),
-        AskNote(h, {
-          assistant: h.props.assistant,
-          leaves:
-            'Le document part chez Anthropic pour être lu, avec ton nom s’il est écrit dessus. Health ne le garde pas.',
-          without:
-            'Pour lire ici, Health a besoin de ton abonnement Claude. En attendant, envoie le PDF à Claude dans son app, il l’ajoute ici.',
-        }),
-        model.readError !== null &&
-          h.p.class('error').attr('role', 'alert').children(model.readError)
-      ),
-      model.saved !== null &&
-        h.p
-          .class('status good')
-          .attr('role', 'status')
-          .children(
-            `Bilan du ${withYear(shortDate, model.saved, h.props.today)} enregistré. `,
-            h.a
-              .attr('href', AppRoute.Blood.href({ search: { day: model.saved } }))
-              .children('Le voir')
-          ),
-      model.lines.length > 0 && Check(h, model, h.props.today),
+  view: (h, model) => {
+    const { assistant, first, today } = h.props
+    const Ask = () =>
+      AskNote(h, {
+        assistant,
+        leaves:
+          'Le document part chez Anthropic pour être lu, avec ton nom s’il est écrit dessus. Health ne le garde pas.',
+        without:
+          'Pour lire une photo ici, Health a besoin de ton abonnement Claude. Tu peux saisir les valeurs à la main, ou envoyer le PDF à Claude dans son app, il l’ajoute ici.',
+      })
+    const ReadError = () =>
+      model.readError !== null && h.p.class('error').attr('role', 'alert').children(model.readError)
+    const Unread = () =>
       model.unread.length > 0 &&
-        h.p.class('note').children(`Pas repris : ${Arr.join(model.unread, ', ')}`),
-      model.lines.length > 0 && Save(h, model)
-    ),
+      h.p.class('note').children(`Pas repris : ${Arr.join(model.unread, ', ')}`)
+    const Saved = () =>
+      model.saved !== null &&
+      h.p
+        .class('status good')
+        .attr('role', 'status')
+        .children(
+          `Bilan du ${withYear(shortDate, model.saved, today)} enregistré. `,
+          h.a
+            .attr('href', AppRoute.Blood.href({ search: { day: model.saved } }))
+            .children('Le voir')
+        )
+    // The first screen: what this does, and the way in
+    const Closed = () => [
+      h.p
+        .class('note')
+        .children(
+          'Une photo, un PDF ou à la main. Tu vérifies chaque ligne avant qu’elle soit gardée.'
+        ),
+      h.button
+        .attr('type', 'button')
+        .class('secondary')
+        .on('click', ImportMessage.ClickedStart())
+        .children(Icon(h, 'plus', 18), 'Commencer'),
+    ]
+    // Step 1: where it comes from
+    const Source = () => [
+      h.p.class('blood-step').children('Étape 1 sur 2 · d’où vient-il ?'),
+      h.div
+        .class('ask')
+        .children(
+          assistant && FileButton(h, model, 'Photo ou PDF', false),
+          Ask(),
+          ReadError(),
+          Unread()
+        ),
+      h.div.class('row').children(
+        h.button
+          .attr('type', 'button')
+          .class('secondary')
+          .disabled(model.reading)
+          .on('click', ImportMessage.ClickedAddLine())
+          .children(Icon(h, 'pencil', 18), 'Saisir à la main'),
+        !first &&
+          h.button
+            .attr('type', 'button')
+            .class('link')
+            .disabled(model.reading)
+            .on('click', ImportMessage.ClickedCancel())
+            .children('Annuler')
+      ),
+    ]
+    // Step 2: the check of each line, then the save
+    const Checking = () => [
+      h.p.class('blood-step').children('Étape 2 sur 2 · vérifie chaque ligne'),
+      ...Check(h, model, today),
+      h.div
+        .class('row blood-more-lines')
+        .children(
+          h.button
+            .attr('type', 'button')
+            .class('link')
+            .disabled(model.pending)
+            .on('click', ImportMessage.ClickedAddLine())
+            .children('Ajouter une ligne'),
+          assistant && FileButton(h, model, 'Lire une autre page', true)
+        ),
+      ReadError(),
+      Unread(),
+      ...Save(h, model),
+    ]
+    const step = () => {
+      if (model.lines.length > 0) {
+        return Checking()
+      }
+      return model.open || model.reading ? Source() : Closed()
+    }
+    return h.section
+      .class('card blood-import')
+      .children(h.h2('Ajouter un bilan'), Saved(), ...step())
+  },
 })
 
 export const ImportTest = ImportTestNoDeps.pipe(

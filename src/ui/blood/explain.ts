@@ -72,7 +72,7 @@ const ExplainNoDeps = Html.component({
   view: (h, model) => {
     const { reading, today, assistant } = h.props
     const asked = reading === null ? 'Demander une lecture' : 'Relire'
-    return h.section.class('card blood-reading').children(
+    return h.section.class('card tinted blood-reading').children(
       h.h2('La lecture de Claude'),
       reading !== null && Said(h, reading, today),
       h.div.class('ask').children(
@@ -88,7 +88,7 @@ const ExplainNoDeps = Html.component({
           leaves:
             'Les valeurs, leurs dates, leurs écarts et ce qui peut les fausser (séance dure, maladie, compléments) partent chez Anthropic. Pas ton nom.',
           without:
-            'Pour lire ici, Health a besoin de ton abonnement Claude. En attendant, demande à Claude dans son app de lire ce bilan : il le trouve ici.',
+            'Pour lire ici, Health a besoin de ton abonnement Claude. En attendant, demande à Claude dans son app de lire ce bilan, il le trouve ici.',
         }),
         model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error)
       )
