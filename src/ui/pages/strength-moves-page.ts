@@ -120,7 +120,7 @@ const Credit = <M>(h: Html.H<M>) => {
   const Source = (href: string, label: string) =>
     h.a.attrs({ href, target: '_blank', rel: 'noopener noreferrer' }).children(label)
   return h.p
-    .class('note', 'muted')
+    .class('note', 'muted', 'library-credit')
     .children(
       'Données : ',
       Source('https://movekit.com', 'MoveKit'),

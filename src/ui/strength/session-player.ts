@@ -587,7 +587,7 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
             big: true,
           }),
         h.div
-          .class('effort')
+          .class('player-effort')
           .attrs({ role: 'group', 'aria-label': 'Ressenti de la série' })
           .children(
             Arr.map(EFFORTS, (effort) =>

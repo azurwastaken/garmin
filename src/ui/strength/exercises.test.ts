@@ -1,3 +1,4 @@
+// cspell:ignore etirement -- typed without its accent, as a search may be
 import { assert, describe, test } from '@effect/vitest'
 
 import type { LibraryEntry } from '../../strength/strength.ts'

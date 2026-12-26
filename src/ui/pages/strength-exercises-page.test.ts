@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// cspell:ignore etirement -- typed without its accent, as a search may be
 import { assert, describe, it as test } from '@effect/vitest'
 import { Effect, Layer, Array as Arr } from 'effect'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
