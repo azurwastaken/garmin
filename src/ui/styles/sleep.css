@@ -1,1 +1,567 @@
-/* The nights (ui/pages/sleep-page.ts, analyses-page.ts) */
+/* The nights (ui/pages/sleep-page.ts, analyses-page.ts, ui/sleep/) */
+
+/* The stages' one violet ramp, from the place's colour: light sleep toward the surface, deep toward
+   the ink, awake apart in the axis' neutral. Its three steps keep apart and the lightest clears the
+   surface, on this theme's light and dark (checked with a palette validator, 2026-12-26). */
+.sleep-page {
+  --stage-light: color-mix(in srgb, var(--place) 58%, var(--surface));
+  --stage-rem: var(--place);
+  --stage-deep: color-mix(in srgb, var(--place) 62%, var(--ink));
+  --stage-awake: var(--axis);
+}
+.stage.deep {
+  background: var(--stage-deep);
+}
+.stage.rem {
+  background: var(--stage-rem);
+}
+.stage.light {
+  background: var(--stage-light);
+}
+.stage.awake {
+  background: var(--stage-awake);
+}
+
+/* --- The page: the night and the body beside it from 1024px; before, the body under the night --- */
+.sleep-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+.sleep-layout section {
+  margin-top: 0;
+}
+.sleep-main,
+.sleep-pane {
+  display: contents;
+}
+.sleep-layout > * > * {
+  order: 2;
+}
+.sleep-layout .night {
+  order: 0;
+}
+.sleep-layout .night-body {
+  order: 1;
+}
+.sleep-pane > :not(.night-body) {
+  order: 3;
+}
+@media (min-width: 1024px) {
+  .sleep-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 48px;
+    align-items: start;
+  }
+  .sleep-main,
+  .sleep-pane {
+    display: grid;
+    gap: 32px;
+    align-content: start;
+  }
+  .sleep-main {
+    gap: 48px;
+  }
+}
+
+/* --- The night --- */
+.night .hero {
+  margin-top: 12px;
+}
+.night .hero + .sub {
+  margin-top: 8px;
+}
+.night-strip {
+  margin-top: 24px;
+}
+.night-times {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 96px;
+  margin-bottom: 8px;
+  font: 700 15px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.night-track {
+  position: relative;
+  height: 36px;
+}
+.night-usual {
+  position: absolute;
+  inset-block: -8px;
+  border-radius: var(--round-1);
+  background: var(--place-tint);
+}
+.night-bar {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  gap: 2px;
+  border-radius: var(--round-1);
+  overflow: hidden;
+}
+.night-bar .stage {
+  min-width: 2px;
+}
+.night-ticks {
+  position: relative;
+  height: 16px;
+  margin-top: 16px;
+  color: var(--muted);
+  font: 400 12px/1 var(--figure);
+}
+.night-ticks span {
+  position: absolute;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+.stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 8px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.stages li {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.stages i {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+}
+.stages span {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.stages b {
+  font: 700 18px/1.1 var(--figure);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (min-width: 600px) {
+  .stages {
+    grid-template-columns: repeat(4, minmax(0, 120px));
+    gap: 16px 24px;
+  }
+  .stages span {
+    font-size: 14px;
+  }
+  .stages b {
+    font-size: 20px;
+  }
+}
+/* The usual night's line, its band's key in front */
+.usual-line i {
+  display: inline-block;
+  width: 16px;
+  height: 12px;
+  margin-right: 8px;
+  border-radius: 4px;
+  background: var(--place-tint);
+  box-shadow: inset 0 0 0 1px var(--place);
+  vertical-align: -1px;
+}
+
+/* The body that night: rows on hairlines, beside the night */
+.night-body h2,
+.helps h2 {
+  font: 620 20px/1.25 var(--sans);
+}
+.night-body .lines {
+  margin-top: 8px;
+}
+.night-body .line-side {
+  font: 700 18px/1 var(--figure);
+}
+
+/* --- The period: one switch over the schedule and the trends --- */
+.period .heading {
+  align-items: center;
+  margin-bottom: 0;
+}
+.period .heading h2 {
+  flex: 1 1 auto;
+}
+.period-sentence {
+  margin-top: 8px;
+  color: var(--ink-2);
+  font: var(--voice-weight) 19px/1.4 var(--voice);
+}
+.period > .card,
+.period > .grid {
+  margin-top: 16px;
+}
+.period > .grid > .card,
+.period > .card + .card {
+  margin-top: 0;
+}
+.period > .folds {
+  margin-top: 12px;
+}
+.period-schedule .sub {
+  max-width: 34em;
+}
+:is(.trend, .period-schedule) h3 {
+  color: var(--place-ink);
+  font: 620 14px/1.3 var(--sans);
+}
+.trend h3 + * {
+  margin-top: 12px;
+}
+.folds {
+  padding-block: 8px;
+}
+.fold > summary {
+  min-height: 48px;
+  color: var(--ink);
+}
+.fold + .fold {
+  border-top: 1px solid var(--line);
+}
+.fold[open] {
+  padding-bottom: 16px;
+}
+.fold[open] > summary {
+  margin-bottom: 16px;
+}
+.fold .trend + .trend {
+  margin-top: 32px;
+}
+.fold > .note + .chart {
+  margin-top: 16px;
+}
+
+/* Bed and wake times: a column a night, the evening on top, the mean night behind */
+.schedule {
+  margin: 16px 0 0;
+}
+.schedule-plot {
+  position: relative;
+  height: 200px;
+  margin-left: 48px;
+}
+.schedule-hour {
+  position: absolute;
+  left: -48px;
+  right: 0;
+  translate: 0 -50%;
+  color: var(--muted);
+  font: 400 12px/1 var(--figure);
+}
+.schedule-hour::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 48px;
+  right: 0;
+  border-top: 1px solid var(--grid);
+}
+.schedule-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: var(--round-1);
+  background: var(--place-tint);
+}
+.schedule-columns {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.schedule-columns li {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.schedule-columns i {
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  border-radius: 4px;
+  background: var(--place);
+}
+.schedule-columns li:hover i {
+  background: var(--place-ink);
+}
+.schedule-days {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 0 48px;
+  color: var(--muted);
+  font: 400 12px/1 var(--figure);
+}
+.schedule .legend {
+  margin: 16px 0 0;
+}
+.schedule .legend i {
+  background: var(--place-tint);
+  box-shadow: inset 0 0 0 1px var(--place);
+}
+
+/* --- What goes with a better night: sentences on hairlines, a strength in words each --- */
+.helps-list,
+.assoc-list {
+  display: grid;
+  margin-top: 16px;
+  padding: 0 20px;
+  border-radius: var(--round-4);
+  background: var(--surface);
+}
+.assoc {
+  padding: 20px 0 8px;
+}
+.assoc + .assoc {
+  border-top: 1px solid var(--line);
+}
+.assoc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.assoc-head h3 {
+  color: var(--ink-2);
+  font: 620 14px/1.3 var(--sans);
+}
+.assoc.net .tag {
+  background: var(--place);
+  color: var(--place-on);
+}
+.assoc.faible .tag {
+  background: var(--wash);
+  color: var(--ink-2);
+}
+.assoc-sentence {
+  max-width: 34em;
+  margin-top: 8px;
+  color: var(--ink);
+  font: var(--voice-weight) 19px/1.4 var(--voice);
+  text-wrap: pretty;
+}
+.assoc-numbers {
+  margin-top: 4px;
+}
+.assoc-numbers > summary {
+  min-height: 44px;
+  font-size: 14px;
+}
+.assoc-numbers .lines {
+  margin: 0 0 12px;
+}
+.assoc-numbers .line-main b {
+  font-weight: 620;
+}
+.helps .more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--place-ink);
+  font-weight: 620;
+}
+
+/* Each group's mean score and its interval, on one scale; the best in the place's colour */
+.assoc-dots {
+  display: grid;
+  gap: 4px;
+  max-width: 480px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.assoc-dots li {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr) 2.5em;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.assoc-dots li.best {
+  color: var(--ink);
+  font-weight: 620;
+}
+.assoc-track {
+  position: relative;
+  height: 16px;
+}
+.assoc-track::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--grid);
+}
+.assoc-ci {
+  position: absolute;
+  top: calc(50% - 1px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--axis);
+}
+.assoc-dot {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--axis);
+  translate: -50% -50%;
+  box-sizing: content-box;
+}
+.assoc-dots li.best :is(.assoc-ci, .assoc-dot) {
+  background: var(--place);
+}
+.assoc-value {
+  font: 700 14px/1 var(--figure);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Analyses: the strongest large, the others with their drawing beside from 600px */
+.assoc-first {
+  margin-top: 0;
+}
+.assoc-first .assoc {
+  padding: 0;
+}
+.assoc-first .assoc-sentence {
+  font-size: 24px;
+}
+.assoc-main > * + * {
+  margin-top: 32px;
+}
+.assoc-main > section.assoc-list {
+  padding-top: 4px;
+}
+.assoc-list > h2 {
+  padding-top: 20px;
+  font: 620 20px/1.25 var(--sans);
+}
+.assoc-list > summary {
+  min-height: 64px;
+  color: var(--ink);
+}
+details.assoc-list:not([open]) {
+  padding-bottom: 0;
+}
+.assoc-waiting h2 {
+  font: 620 20px/1.25 var(--sans);
+}
+@media (min-width: 600px) {
+  .assoc-list .assoc {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
+    grid-template-areas:
+      'head dots'
+      'sentence dots'
+      'numbers numbers';
+    column-gap: 32px;
+  }
+  .assoc-list .assoc-head {
+    grid-area: head;
+  }
+  .assoc-list .assoc-sentence {
+    grid-area: sentence;
+  }
+  .assoc-list .assoc-dots {
+    grid-area: dots;
+    align-self: center;
+    margin: 0;
+  }
+  .assoc-list .assoc-numbers {
+    grid-area: numbers;
+  }
+  .helps-list,
+  .assoc-list {
+    padding: 0 24px;
+  }
+}
+.analyses-page .pane > .card + .card {
+  margin-top: 0;
+}
+.analyses-page .pane details {
+  margin-top: 8px;
+}
+.analyses-page .pane summary {
+  min-height: 44px;
+}
+
+/* --- Tonight, the sleep part's --- */
+.tonight-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-top: 12px;
+  font: 700 40px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.tonight-figure small {
+  margin-left: 4px;
+  color: var(--muted);
+  font: 540 14px/1 var(--sans);
+}
+.tonight-arrow {
+  color: var(--muted);
+  font-size: 24px;
+}
+.tonight .facts {
+  margin-top: 16px;
+}
+.tonight-why {
+  margin-top: 16px;
+}
+.tonight-why > summary {
+  min-height: 44px;
+}
+.tonight-why .note + .note {
+  margin-top: 8px;
+}
+
+/* The meal card's times on hairlines, their reasons folded */
+.meal-times {
+  margin-top: 8px;
+}
+.meal-times .line-side {
+  font: 700 18px/1 var(--figure);
+}
+.meal-why {
+  margin-top: 8px;
+}
+.meal-why > summary {
+  min-height: 44px;
+}
+.meal-why .note + .note {
+  margin-top: 8px;
+}
+.analyses-page .page-head .note {
+  margin-top: 8px;
+}
+
+/* --- The method, last --- */
+.method {
+  max-width: 640px;
+  margin-top: 48px;
+}
+.method > summary {
+  min-height: 44px;
+}
+.method p {
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 15px;
+}

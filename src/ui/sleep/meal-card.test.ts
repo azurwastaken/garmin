@@ -43,13 +43,13 @@ describe('MealCard', () => {
         meals: [mealOf('12:40', 'lunch'), { ...mealOf('16:00', 'snack'), note: 'une pomme' }],
       })
       yield* play
-        .expect(Locator.className('facts'))
+        .expect(Locator.className('meal-times'))
         .toHaveText(
-          'Dîner conseillé avant20:30Petit-déj à partir de08:3012 h de jeûneLumière du jour, 10 à 20 min06:45–07:45'
+          'Dîner conseillé avant20:30Petit-déj à partir de12 h de jeûne08:30Dehors à la lumière du jour10 à 20 min06:45 à 07:45'
         )
       yield* play.expect(Locator.text('Dîner fini à 20:30, deux heures avant de dormir.')).toExist()
       yield* play.expect(Locator.text('Dehors entre 06:45 et 07:45.')).toExist()
-      yield* play.expect(HtmlLocator.role('listitem')).toHaveCount(2)
+      yield* play.expect(HtmlLocator.role('listitem').pipe(Locator.inside(today))).toHaveCount(2)
       yield* play.expect(today).toHaveText(/12:40Déjeuner.*16:00Collation · une pomme/u)
       yield* play
         .expect(HtmlLocator.role('button', { name: 'Supprimer : Déjeuner de 12:40' }))
@@ -62,7 +62,7 @@ describe('MealCard', () => {
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(MealCard, { plan: TOO_FEW, today: TODAY, meals: [] })
       yield* play.expect(Locator.text('Trop peu de nuits pour une fenêtre.')).toExist()
-      yield* play.expect(Locator.className('facts')).toBeAbsent()
+      yield* play.expect(Locator.className('meal-times')).toBeAbsent()
       yield* play.expect(Locator.text("Aucun repas noté aujourd'hui.")).toExist()
       yield* play.expect(today).toBeAbsent()
     }).pipe(over(hostOf({})))
