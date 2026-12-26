@@ -56,7 +56,10 @@ export const IdeasSection = <M>(
                 ),
                 h.span
                   .class('num')
-                  .children(`${fmt(meal.kcal)} kcal`, h.small(`${fmt(meal.protein_g)} g prot.`))
+                  .children(
+                    `${fmt(meal.kcal)} kcal`,
+                    h.small(`${fmt(meal.protein_g)} g de protéines`)
+                  )
               )
             )
           ),

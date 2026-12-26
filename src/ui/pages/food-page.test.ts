@@ -182,9 +182,7 @@ describe('FoodPage', () => {
         Locator.inside(Locator.className('table-view'), Locator.tag('tr'))
       )
       assert.deepStrictEqual(
-        latest === undefined
-          ? []
-          : Arr.map(Locator.all(latest, Locator.tag('td')), Locator.textOf),
+        latest === undefined ? [] : Arr.map(Locator.all(latest, Locator.tag('td')), Locator.textOf),
         ['jeu. 10 déc.', '≥\u00A017\u00A0g', '≥\u00A06\u00A0g', '≥\u00A00\u00A0g']
       )
     }).pipe(over(layer))
