@@ -446,6 +446,29 @@ html:has(.shell) {
   }
 }
 
+/* The iPhone app shows the page under the clock: as it scrolls, its own colour comes down between them */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .shell::after {
+      content: '';
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 10;
+      height: env(safe-area-inset-top);
+      background: linear-gradient(var(--page) 72%, transparent);
+      pointer-events: none;
+      animation: under-the-clock linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 64px;
+    }
+  }
+}
+@keyframes under-the-clock {
+  from {
+    translate: 0 -100%;
+  }
+}
+
 /* The keyboard is up: the bar and the button out of its way at once. They come back a moment after
    the field is left: the tap that leaves it is for the button under the finger. A delay on
    visibility alone, nothing moves: it stands for whoever asked for less motion too. */

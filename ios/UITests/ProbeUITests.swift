@@ -29,22 +29,31 @@ final class ProbeUITests: XCTestCase {
   func test1Site() {
     launch()
     let field = app.webViews.secureTextFields.firstMatch
-    XCTAssert(field.waitForExistence(timeout: 40))
-    picture("1-login")
-    field.tap()
-    sleep(2)
-    picture("2-keyboard")
-    field.typeText((ProcessInfo.processInfo.environment["PASSWORD"] ?? "made-up-only") + "\n")
-    XCTAssert(field.waitForNonExistence(timeout: 30))
-    sleep(4)
-    picture("3-home")
-    words("home-tree", app.debugDescription)
+    if field.waitForExistence(timeout: 12) {
+      field.tap()
+      field.typeText((ProcessInfo.processInfo.environment["PASSWORD"] ?? "made-up-only") + "\n")
+      XCTAssert(field.waitForNonExistence(timeout: 30))
+    }
+    sleep(3)
+    picture("1-top")
+    let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+    middle.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.56)), withVelocity: .slow, thenHoldForDuration: 0.4)
+    picture("2-a-little")
+    middle.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.4)
+    picture("3-more")
     app.swipeUp()
     sleep(2)
-    picture("4-home-down")
-    app.swipeDown()
-    sleep(1)
-    picture("5-home-up")
+    picture("4-down")
+    for place in ["Sport", "Santé", "Cap"] {
+      let link = app.webViews.links[place].firstMatch
+      guard link.waitForExistence(timeout: 5) else { print("PROBE no", place); continue }
+      link.tap()
+      sleep(3)
+      picture("5-\(place)-top")
+      app.swipeUp()
+      sleep(2)
+      picture("6-\(place)-down")
+    }
   }
 
   func test2Widget() throws {

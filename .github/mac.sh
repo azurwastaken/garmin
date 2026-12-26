@@ -41,6 +41,7 @@ try() {
 }
 
 xcrun simctl boot 'iPhone 17 Pro' 2>/dev/null &
+[ -f "$RUNNER_TEMP/veil" ] || { rm -rf dist "$RUNNER_TEMP/read"; touch "$RUNNER_TEMP/veil"; }
 server & app; built=$?; wait %2 2>/dev/null; wait
-[ $built = 0 ] && LIMIT=640 try -only-testing:HealthUITests/ProbeUITests/test2Widget
+[ $built = 0 ] && LIMIT=400 try -only-testing:HealthUITests/ProbeUITests/test1Site
 said done
