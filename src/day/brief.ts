@@ -92,10 +92,12 @@ const judgedLine = (light: Light, sleep_s: number | null): Line => {
 const nothingFromTheWatch = ({ garmin, verdict, sleep_s }: BriefInput) =>
   !garmin.connected && verdict?.kind !== 'judged' && sleep_s === null
 
+const CONNECT: Line = ['Connecte ta montre Garmin pour que ta journée se remplisse.']
+
 const nightLine = (input: BriefInput): Line | null => {
   const { verdict, sleep_s, garmin } = input
   if (nothingFromTheWatch(input)) {
-    return ['Connecte ta montre Garmin pour que ta journée se remplisse.']
+    return CONNECT
   }
   if (verdict === null) {
     return sleep_s === null ? null : ['Tu as dormi ', sleepLink(sleep_s), '.']
@@ -354,6 +356,14 @@ const allDoneLine = (moments: ReadonlyArray<Moment>): Line | null =>
     : ['Tout est fait pour aujourd’hui.']
 
 const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
+  const lines = partLines(input)
+  // Nothing from the watch: the afternoon and the evening ask for it first, as the morning does
+  return nothingFromTheWatch(input) && (input.part === 'afternoon' || input.part === 'evening')
+    ? [CONNECT, ...lines]
+    : lines
+}
+
+const partLines = (input: BriefInput): ReadonlyArray<Line | null> => {
   const { part, moments } = input
   // Without anything from the watch, the morning decides on nothing
   const decision = nothingFromTheWatch(input) ? null : decisionLine(input.decision)
@@ -458,8 +468,10 @@ const actionOf = (input: BriefInput): Brief['action'] => {
   if (Option.isSome(meal)) {
     return { label: ACTION_MEAL[meal.value], href: AppRoute.Food.href() }
   }
+  // The connection only where the day has nothing of its own: a button about something else is
+  // worse than none
   const { garmin } = input
-  return garmin.trouble === null
+  return garmin.trouble === null || !nothingFromTheWatch(input)
     ? null
     : {
         label: garmin.connected ? 'Reconnecter Garmin' : 'Connecter Garmin',

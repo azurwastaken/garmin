@@ -374,6 +374,28 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     ['Bonsoir.', 'Fais la séance prévue.', 'Au lit vers 23:10 pour 8 h de sommeil.'],
   ],
   [
+    'Garmin disconnected, the day has its own',
+    { clock: '15:00', activities: [activity(1, '07:00')], garmin: OFF },
+    ['Bonjour.', 'Séance faite, 45 min de course.', 'Tout est fait pour aujourd’hui.'],
+  ],
+  [
+    'a new account in the evening',
+    {
+      clock: '18:30',
+      readings: [],
+      plan: tooFew,
+      night: null,
+      garmin: OFF,
+      food: food([]),
+    },
+    [
+      'Bonsoir.',
+      'Connecte ta montre Garmin pour que ta journée se remplisse.',
+      'Rien de noté à manger aujourd’hui, note tes repas.',
+      '[Noter le dîner → /repas]',
+    ],
+  ],
+  [
     'a race tomorrow, and a pain',
     {
       clock: '07:42',
