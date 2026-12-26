@@ -14,6 +14,7 @@ import { zoneParts } from '../charts/parts.ts'
 import { SegmentedBar } from '../charts/segmented-bar.ts'
 import { shortDay } from '../charts/shared.ts'
 import type { ValueFormat } from '../charts/shared.ts'
+import { Icon } from '../kit/icons.ts'
 import { GetRuns } from '../queries/get-runs.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -197,11 +198,16 @@ interface Series {
   readonly title: string
   readonly format: ValueFormat
   readonly invert: boolean
+  // The least span its axis covers: a pace that moves by a few seconds draws flat
+  readonly minSpan?: number
   readonly value: (week: WeekRow) => number | null
   readonly write: (value: number) => string
   // The values the line smooths, drawn as dots under it
   readonly reading?: { readonly label: string; readonly value: (week: WeekRow) => number | null }
 }
+
+// A pace's axis spans 40 s a km at least: under it, a few seconds of noise would look like a trend
+const PACE_SPAN = 40
 
 const SERIES = {
   heart: {
@@ -209,6 +215,7 @@ const SERIES = {
     title: 'Allure au même cœur, sur 4 semaines',
     format: { kind: 'pace' },
     invert: true,
+    minSpan: PACE_SPAN,
     value: (week) => week.trend_s,
     reading: { label: 'Chaque semaine', value: (week) => week.same_heart_s },
     write: (value) => `${pace(value)} /km`,
@@ -226,6 +233,7 @@ const SERIES = {
     title: 'Allure moyenne',
     format: { kind: 'pace' },
     invert: true,
+    minSpan: PACE_SPAN,
     value: (week) => week.pace_s,
     write: (value) => `${pace(value)} /km`,
   },
@@ -262,6 +270,7 @@ const Chart = (
       format: series.format,
       title: series.title,
       invert: series.invert,
+      ...(series.minSpan === undefined ? {} : { minSpan: series.minSpan }),
       height: options.height,
       hover: options.hover,
       ...(series.reading === undefined ? {} : { readingLabel: series.reading.label }),
@@ -278,6 +287,10 @@ const shownValue = (weeks: ReadonlyArray<WeekRow>, series: Series, hover: number
   const value = week === undefined ? null : series.value(week)
   return value === null ? '–' : series.write(value)
 }
+
+// Over a pace's drawing, which way is faster: its axis runs the other way round
+const Faster = (h: H) =>
+  h.span.class('runs-faster').children(Icon(h, 'arrow-up', 14), 'plus haut, plus rapide')
 
 // The hero: the pace at the same heart, or the distance of four weeks
 const Hero = (h: H, view: RunsView, heart: SameHeart | null) =>
@@ -487,6 +500,7 @@ const Sections = (h: H, view: RunsView, hover: number | null) => {
           h.h2.class('sr-only').children(hero.title),
           Hero(h, view, heart),
           hero.reading === undefined && h.p.class('runs-chart-title').children(hero.title),
+          hero.invert && Faster(h),
           Chart(h, weeks, hero, { height: 200, hover })
         ),
       h.section.class('runs-small').children(
@@ -498,7 +512,10 @@ const Sections = (h: H, view: RunsView, hover: number | null) => {
             .children(
               h.p
                 .class('runs-chart-title')
-                .children(series.title, h.b(shownValue(weeks, series, hover))),
+                .children(
+                  h.span(series.title, series.invert && Faster(h)),
+                  h.b(shownValue(weeks, series, hover))
+                ),
               Chart(h, weeks, series, { height: 84, hover })
             )
         )

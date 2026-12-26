@@ -43,7 +43,7 @@ describe('SegmentedBar', () => {
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SegmentedBar, props)
       yield* play.expect(Locator.className('part')).toHaveCount(4)
-      // A share is printed inside its part when it fits
+      // A share is printed inside its part from 8 %
       yield* play.expect(bar).toHaveText('19 %50 %25 %')
       yield* play.expect(deep).toHaveStyle({
         'flex-grow': '5400',
@@ -60,6 +60,20 @@ describe('SegmentedBar', () => {
         )
       yield* play.expect(readout).toHaveText('')
       yield* play.expect(readout).toHaveAttribute('aria-live', 'polite')
+    }).pipe(over(TestHost.layer()))
+  )
+
+  test.effect('prints a share of 8 % inside its part, and none under', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SegmentedBar, {
+        ...props,
+        parts: [
+          { key: 'z1', label: 'Z1', value: 8, color: 'var(--zone-1)', ink: 'var(--zone-1-ink)' },
+          { key: 'z2', label: 'Z2', value: 7, color: 'var(--zone-2)', ink: 'var(--zone-2-ink)' },
+          { key: 'z3', label: 'Z3', value: 85, color: 'var(--zone-3)', ink: 'var(--zone-3-ink)' },
+        ],
+      })
+      yield* play.expect(bar).toHaveText('8 %85 %')
     }).pipe(over(TestHost.layer()))
   )
 

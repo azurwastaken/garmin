@@ -289,54 +289,49 @@ const About = <M>(h: Html.H<M>, a: Activity) =>
 
 const AllFigures = <M>(h: Html.H<M>, a: Activity) => {
   const distance = hasDistance(a)
-  return h.details
-    .class('session-more')
-    .children(
-      h.summary(h.h2('Tous les chiffres')),
-      h.div
-        .class('facts')
-        .children(
-          a.elapsed_s !== null &&
-            a.moving_s !== null &&
-            a.elapsed_s - a.moving_s > 60 &&
-            Fact(h, 'Pauses comprises', duration(a.elapsed_s)),
-          !distance && Fact(h, 'Durée', duration(a.moving_s)),
-          Fact(h, 'FC max', fmt(a.max_hr), 'bpm'),
-          distance && (a.descent_m ?? 0) > 0 && Fact(h, 'D−', fmt(a.descent_m), 'm'),
-          a.cadence !== null &&
-            Fact(h, 'Cadence', fmt(a.cadence), a.on_foot ? 'pas/min' : 'tr/min'),
-          StrideFacts(h, a),
-          a.avg_power !== null && Fact(h, 'Puissance', fmt(a.avg_power), 'W'),
-          distance && Fact(h, 'Charge', fmt(a.training_load)),
-          Fact(
-            h,
-            'Effet aérobie / anaérobie',
-            `${fmt(a.aerobic_te, 1)} / ${fmt(a.anaerobic_te, 1)}`
-          ),
-          a.decoupling_pct !== null &&
-            Fact(
-              h,
-              a.on_foot ? 'Découplage allure/FC' : 'Découplage vitesse/FC',
-              fmt(a.decoupling_pct, 1),
-              '%'
-            ),
-          a.rpe !== null && Fact(h, 'Effort ressenti', fmt(a.rpe), '/ 10'),
-          distance && Fact(h, 'Calories', fmt(a.calories), 'kcal')
-        ),
+  return h.details.class('session-more').children(
+    h.summary(h.h2('Tous les chiffres')),
+    h.div.class('facts').children(
+      a.elapsed_s !== null &&
+        a.moving_s !== null &&
+        a.elapsed_s - a.moving_s > 60 &&
+        Fact(h, 'Pauses comprises', duration(a.elapsed_s)),
+      !distance && Fact(h, 'Durée', duration(a.moving_s)),
+      Fact(h, 'FC max', fmt(a.max_hr), 'bpm'),
+      distance && (a.descent_m ?? 0) > 0 && Fact(h, 'D−', fmt(a.descent_m), 'm'),
+      a.cadence !== null && Fact(h, 'Cadence', fmt(a.cadence), a.on_foot ? 'pas/min' : 'tr/min'),
+      StrideFacts(h, a),
+      a.avg_power !== null && Fact(h, 'Puissance', fmt(a.avg_power), 'W'),
+      distance && Fact(h, 'Charge', fmt(a.training_load)),
+      // Neither measured, as after a breathing session: nothing to say
+      (a.aerobic_te !== null || a.anaerobic_te !== null) &&
+        Fact(h, 'Effet aérobie / anaérobie', `${fmt(a.aerobic_te, 1)} / ${fmt(a.anaerobic_te, 1)}`),
       a.decoupling_pct !== null &&
-        h.p
-          .class('note', 'muted')
-          .children(
-            'Découplage : de combien la vitesse par battement baisse de la 1re à la 2e moitié. Sous 5 %, l’effort est resté aérobie.'
-          ),
-      a.ground_contact_ms !== null &&
-        h.p
-          .class('note', 'muted')
-          .children(
-            'Contact au sol, oscillation, rapport vertical et longueur de pas : mesurés au poignet, ils suivent la vitesse. Compare deux sorties à la même allure.'
-          ),
-      About(h, a)
-    )
+        Fact(
+          h,
+          a.on_foot ? 'Découplage allure/FC' : 'Découplage vitesse/FC',
+          fmt(a.decoupling_pct, 1),
+          '%'
+        ),
+      a.rpe !== null && Fact(h, 'Effort ressenti', fmt(a.rpe), '/ 10'),
+      distance && Fact(h, 'Calories', fmt(a.calories), 'kcal')
+    ),
+    a.decoupling_pct !== null &&
+      h.p
+        .class('note', 'muted')
+        .children(
+          unbroken(
+            'Le découplage dit de combien la vitesse par battement baisse de la première à la seconde moitié. Sous 5 %, l’effort est resté aérobie.'
+          )
+        ),
+    a.ground_contact_ms !== null &&
+      h.p
+        .class('note', 'muted')
+        .children(
+          'Le contact au sol, l’oscillation, le rapport vertical et la longueur de pas sont mesurés au poignet et suivent la vitesse. Compare deux sorties à la même allure.'
+        ),
+    About(h, a)
+  )
 }
 
 const Splits = <M>(h: Html.H<M>, a: Activity) =>
@@ -663,7 +658,7 @@ const ActivityPageNoDeps = Html.component({
                     AreaStatus(
                       h,
                       areaDownload.progress,
-                      'La 3D télécharge une fois, depuis le serveur, le relief et les photos IGN de la zone : IGN (et AWS hors de France) reçoit un rectangle autour de la sortie.'
+                      'Pour la 3D, le serveur demande une fois le relief et les photos de la zone à IGN. IGN reçoit un rectangle autour de ta sortie, et AWS aussi hors de France.'
                     )
                   )
               ),

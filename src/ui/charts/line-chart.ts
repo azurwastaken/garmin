@@ -24,6 +24,8 @@ import {
 //   format        how a value is written (shared.ts ValueFormat)
 //   title         the measure's name: the chart's label, its legend, its tooltip
 //   invert?       smaller is better (a pace): up is smaller
+//   minSpan?      the least span the axis covers, around the values' middle (a pace's 40 s: a
+//                 few seconds of noise then draw flat)
 //   dots?         one dot per point instead of a line
 //   height?       in pixels, 110 when left out
 //   bandLabel?    the band's name (legend, tooltip, table); without it the band is not named
@@ -66,6 +68,7 @@ const LineChartProps = Schema.Struct({
   format: ValueFormat,
   title: Schema.String,
   invert: Schema.optional(Schema.Boolean),
+  minSpan: Schema.optional(Schema.Finite),
   dots: Schema.optional(Schema.Boolean),
   height: Schema.optional(Schema.Finite),
   bandLabel: Schema.optional(Schema.String),
@@ -160,6 +163,15 @@ export const bandAreas = (
   }
   flush()
   return areas
+}
+
+// The values' range, widened around its middle to the least span when it is narrower
+export const axisOf = (lo: number, hi: number, minSpan: number) => {
+  if (hi - lo >= minSpan) {
+    return { lo, hi }
+  }
+  const middle = (lo + hi) / 2
+  return { lo: middle - minSpan / 2, hi: middle + minSpan / 2 }
 }
 
 // The point nearest to the pointer, given as a share of the chart's width: the hit area spans the
@@ -365,8 +377,12 @@ export const LineChart = Html.component({
         .children(h.p.class('note muted').children('Pas encore de données.'))
     }
     const bands = Arr.flatMap(points, (p) => (known(p.lo) && known(p.hi) ? [p.lo, p.hi] : []))
-    const lo = Arr.min(values, Order.Number)
-    const hi = Arr.max(values, Order.Number)
+    // The axis's two named values: the values' own, or the least span around them
+    const { lo, hi } = axisOf(
+      Arr.min(values, Order.Number),
+      Arr.max(values, Order.Number),
+      h.props.minSpan ?? 0
+    )
     const domainLo = Math.min(lo, ...bands)
     const domainHi = Math.max(hi, ...bands)
     // All the values the same: the line runs at mid-height

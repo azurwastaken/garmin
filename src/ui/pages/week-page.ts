@@ -245,7 +245,7 @@ const Volume = <M>(h: Html.H<M>, view: WeekView) =>
   )
 
 const Method = <M>(h: Html.H<M>) =>
-  h.div.class('card folds').children(
+  h.div.class('card', 'folds', 'week-method').children(
     h.details.children(
       h.summary('Comment c’est calculé'),
       Arr.map(METHOD, (sentence, index) => h.p.key(String(index)).children(sentence))
