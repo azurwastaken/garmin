@@ -12,7 +12,7 @@ import { DAY, dayInput, night } from '../../day/testing.ts'
 import { dayViewOf } from '../../day/view.ts'
 import { addDays } from '../../days.ts'
 import { FEATURES } from '../../features.ts'
-import type { Feature } from '../../features.ts'
+import type { Feature, Theme } from '../../features.ts'
 import { leverWindows } from '../../nutrition/levers.ts'
 import { nutritionView } from '../../nutrition/nutrition.ts'
 import { DEFAULT_PLAN } from '../../nutrition/plan.ts'
@@ -136,13 +136,14 @@ const WEIGHT = nutritionView({
 const board = (
   features: ReadonlyArray<Feature>,
   dashboard: Effect.Effect<DashboardView, Refused> = Effect.sync(dashboardOf),
-  view: DayView = VIEW
+  view: DayView = VIEW,
+  theme: Theme = 'classic'
 ) => {
   const memory = memoryTrackerOf(THINGS)
   return {
     memory,
     layer: apiOf({
-      Settings: () => Effect.succeed({ theme: 'classic', home: 'board', features }),
+      Settings: () => Effect.succeed({ theme, home: 'board', features }),
       Day: () => Effect.succeed(view),
       Dashboard: () => dashboard,
       ...(features.includes('nutrition') ? { Nutrition: () => Effect.succeed(WEIGHT) } : {}),
@@ -265,9 +266,82 @@ describe('HomeBoard', () => {
       yield* play
         .expect(Locator.className('board-waiting'))
         .toHaveText(/dès que ta montre sera connectée/u)
-      yield* play.expect(link('Connecter Garmin')).toHaveAttribute('href', '/garmin')
       yield* play.expect(heading('Ta nuit')).toBeAbsent()
       yield* play.expect(heading('Charge d’entraînement')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+})
+
+describe('HomeBoard in Refuge', () => {
+  const lake = (features: ReadonlyArray<Feature>, view: DayView = VIEW) =>
+    board(features, Effect.sync(dashboardOf), view, 'refuge')
+  const metric = (name: RegExp) => Locator.inside(Locator.className('lake-metrics'), link(name))
+
+  test.effect(
+    'gives the night in four figures, the programme and the reminders a card each',
+    () => {
+      const { layer } = lake(FEATURES)
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(HomePage, {})
+        yield* play.expect(metric(/^Sommeil/u)).toHaveAttribute('href', '/sleep')
+        yield* play.expect(metric(/^Variabilité du cœur.*D’habitude 40$/u)).toExist()
+        yield* play.expect(metric(/^Cœur au repos/u)).toExist()
+        yield* play.expect(heading('Au programme')).toExist()
+        yield* play.expect(link('Semaine')).toHaveAttribute('href', '/semaine')
+        yield* play.expect(heading('À retenir')).toExist()
+        yield* play.expect(heading('Énergie')).toExist()
+        yield* play.expect(link('Charge d’entraînement')).toHaveAttribute('href', '/semaine')
+        yield* play.expect(link('Poids')).toHaveAttribute('href', '/nutrition')
+        yield* play.expect(Locator.className('board-tile-ticks')).toBeAbsent()
+        yield* play.expect(HtmlLocator.role('img', { name: /en 24 heures/u })).toBeAbsent()
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect('ticks a reminder on its paper, which the programme leaves to it', () => {
+    const { layer, memory } = lake(FEATURES)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play
+        .expect(Locator.inside(Locator.className('lake-programme'), text(TICKED.title)))
+        .toBeAbsent()
+      yield* play.click(
+        Locator.inside(
+          Locator.className('lake-reminders'),
+          HtmlLocator.role('button', { name: 'Fait : Acheter des piles' })
+        )
+      )
+      assert.deepStrictEqual(memory.called[0]?.[1], { id: BATTERIES.id, done: true })
+    }).pipe(over(layer))
+  })
+
+  test.effect('leaves out the card of a part that is off, or that has nothing today', () => {
+    const { layer } = lake([])
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.expect(heading('Au programme')).toExist()
+      yield* play.expect(heading('À retenir')).toBeAbsent()
+      yield* play.expect(heading('Poids')).toBeAbsent()
+      yield* play.expect(heading('Tes actions')).toBeAbsent()
+      yield* play.expect(heading('Ton journal')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('shows the last two notes, the others folded, and the way to the body', () => {
+    const notes = Arr.makeBy(3, (index) => ({
+      time: `2026-12-0${7 - index}T19:00:00.000Z`,
+      day: addDays(DAY, -index),
+      text: `Note ${index + 1}`,
+      where: index === 0 ? 'Mollet droit' : null,
+      body: null,
+    }))
+    const { layer } = lake(FEATURES, { ...VIEW, notes })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      const card = Locator.className('lake-notes')
+      yield* play.expect(Locator.inside(card, text('mollet droit'))).toExist()
+      yield* play.expect(Locator.inside(card, text('Les 14 derniers jours'))).toExist()
+      yield* play.expect(Locator.inside(card, link('Corps'))).toHaveAttribute('href', '/body')
     }).pipe(over(layer))
   })
 })

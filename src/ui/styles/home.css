@@ -401,6 +401,10 @@
   font-size: 14px;
   font-weight: 580;
 }
+/* What has an hour and what has none, one under the other or side by side */
+:is(.day-timed, .day-free) {
+  min-width: 0;
+}
 .day-moments {
   margin: 8px 0 0;
   padding: 0;

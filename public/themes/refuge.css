@@ -574,6 +574,7 @@
     color: var(--title);
     font: 560 28px/1 var(--voice);
     letter-spacing: -0.05em;
+    text-decoration: none;
   }
   :root .brand::before {
     content: '';
@@ -823,7 +824,7 @@
   letter-spacing: -0.05em;
 }
 :root .board-coach {
-  flex-direction: column;
+  flex-flow: column nowrap;
   gap: 12px;
   padding-bottom: 12px;
   text-align: center;
@@ -835,9 +836,12 @@
   line-height: 1.4;
   text-wrap: balance;
 }
-:root .board-coach > .home-say {
+:root .board-coach > :is(.home-say, .status-period, .pain-ask) {
   flex: none;
+  align-self: stretch;
   max-width: none;
+}
+:root .board-coach > .home-say {
   background: var(--pool);
 }
 @media (min-width: 600px) {
@@ -893,68 +897,75 @@
   line-height: 1.07;
   letter-spacing: -0.045em;
 }
-:root .home[data-home='dial'] {
+:root :is(.home[data-home='dial'], .day-board, .thread-page, .thread-column, .thread-pane) {
   gap: 12px;
 }
 :root .home[data-home='dial'] > .coach {
   max-width: 600px;
   margin: 0 0 12px;
 }
+/* The dial's card is as high as the day beside it */
+:root .day-board::before {
+  content: '';
+  grid-area: 1 / 1;
+  border-radius: var(--round-4);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
 :root .dial {
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: center;
   width: calc(100% - 32px);
   max-width: 420px;
-  margin: 16px auto;
-  isolation: isolate;
-}
-:root .dial::before {
-  content: '';
-  position: absolute;
-  inset: -16px;
-  z-index: -1;
-  border-radius: var(--round-4);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-:root .day-board {
-  gap: 12px;
+  margin: 16px 0;
 }
 :root .day-board > .thread {
-  padding: 16px;
+  padding: var(--sheet);
 }
-:root .thread-column > .thread {
-  padding: 4px 16px;
+:root .home > .journal {
+  margin: 0;
+}
+/* What has no hour in the sage of the actions, the rest of the thread on dark sheets */
+:root
+  :is(
+    .thread-column > .thread,
+    .thread-free,
+    .thread-figures,
+    .thread-goals,
+    .thread-pane > .journal.journal
+  ) {
+  margin: 0;
+  padding: var(--sheet);
+  border: 0;
   border-radius: var(--round-4);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .thread-column > .thread-free.thread-free {
+  background: linear-gradient(120deg, var(--shine), var(--wash));
+}
+:root .thread-free .thread > li:last-child {
+  border-bottom: 0;
+}
+:root :is(.thread-goals, .thread-pane > .journal.journal) {
+  padding-block: 0;
+}
+:root .thread-column > .thread {
+  padding-block: 4px;
 }
 :root .thread .coach-words {
   max-width: 30em;
   font: 440 19px/1.45 var(--sans);
   letter-spacing: -0.005em;
 }
-:root .thread-free {
-  margin: 0;
-  padding: 16px;
-  border-radius: var(--round-4);
-  background: linear-gradient(120deg, var(--shine), var(--wash));
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-:root .thread-free .thread > li:last-child {
-  border-bottom: 0;
-}
-:root .thread-column {
-  gap: 12px;
-}
 :root .thread-column > .unwell {
   padding: 0;
 }
-:root .thread-pane > .thread-figures {
-  padding: 16px;
-  border-radius: var(--round-4);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
 @media (min-width: 600px) {
+  :root .thread-page {
+    max-width: none;
+  }
   :root .home[data-home='thread'] .hello {
     min-height: 120px;
     margin: 0;
@@ -962,46 +973,86 @@
   :root .home[data-home='dial'] > .coach {
     margin-bottom: 20px;
   }
-  :root .day-board > .thread,
-  :root .thread-free,
-  :root .thread-pane > .thread-figures {
-    padding: 16px 20px;
-  }
-  :root .thread-column > .thread {
-    padding: 8px 20px;
-  }
 }
-@media (min-width: 760px) {
-  :root .day-board {
+/* On a tablet the paper is longer than the dial: the first cards go under the dial, beside it */
+@media (min-width: 760px) and (max-width: 1139px) {
+  :root .home[data-home='dial'] {
     grid-template-columns: minmax(0, 372px) minmax(0, 1fr);
+    grid-auto-flow: row dense;
+  }
+  :root .home[data-home='dial'] > :is(.day-board, .day-cards) {
+    display: contents;
+  }
+  :root .home[data-home='dial'] > :not(.day-board, .day-cards) {
+    grid-column: 1 / -1;
+  }
+  :root .day-board::before,
+  :root .dial {
+    grid-area: 3 / 1;
+  }
+  :root .day-board > .thread {
+    grid-area: 3 / 2 / span 3;
   }
 }
 @media (min-width: 1024px) {
+  /* The day at one side; at the other what has no hour, the figures, the goals and the journal */
+  :root .thread-page {
+    grid-template-rows: repeat(7, auto) 1fr;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  }
+  :root :is(.thread-column, .thread-pane) {
+    display: contents;
+  }
+  :root .thread-page :is(.hello, .status-period) {
+    grid-column: 1 / -1;
+  }
+  :root .thread-column > .thread {
+    grid-area: 2 / 1 / -1;
+  }
+  :root .thread-page:has(.status-period) .thread-column > .thread {
+    grid-row-start: 3;
+  }
+  :root .thread-column > :is(.thread-free, .thread-nothing, .unwell),
+  :root .thread-pane > * {
+    grid-column: 2;
+  }
+  :root .thread-column > .unwell {
+    order: 1;
+  }
+}
+/* The paper as an open notebook, as high as the dial's card: the hours at one side, the rest at the
+   other */
+@media (min-width: 1140px) {
   :root .home[data-home='dial'] {
     grid-template-columns: minmax(0, 1fr);
   }
+  :root .day-board {
+    grid-template-columns: minmax(0, 372px) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  :root .day-board > .thread:has(> .day-timed) {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+  }
+  :root .day-board > .thread:has(> .day-timed + .day-free) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+  :root .day-board > .thread > :not(.day-timed, .day-free) {
+    grid-column: 1 / -1;
+  }
+  :root .day-timed + .day-free > h3 {
+    margin: 8px 0 0;
+    line-height: 60px;
+  }
+}
+@media (min-width: 1280px) {
   :root .day-board {
     grid-template-columns: minmax(0, 468px) minmax(0, 1fr);
   }
   :root .dial {
     width: calc(100% - 48px);
-    margin: 24px auto;
-  }
-  :root .dial::before {
-    inset: -24px;
-  }
-  :root .thread-page {
-    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
-    gap: 12px;
-  }
-  /* Beside the day, under the landscape: as low as the hello is high */
-  :root .thread-pane {
-    gap: 12px;
-    padding-top: 0;
-  }
-  :root .thread-pane::before {
-    content: '';
-    height: 120px;
+    margin: 24px 0;
   }
 }
 
@@ -1030,6 +1081,30 @@
   :root .lake .card {
     padding: 16px 20px;
   }
+}
+
+/* --- « Dis-moi »: what one writes is on paper, the field a pool in it --- */
+:root .say-form.say-form {
+  gap: 8px;
+  padding: 12px;
+}
+:root .say-compose {
+  gap: 8px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+:root .say-compose:focus-within {
+  outline: 0;
+}
+:root .say-compose .say-field {
+  border: 1px solid var(--stroke);
+  border-radius: var(--round-2);
+  background: var(--pool);
+}
+:root .say-compose .say-field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
 }
 
 /* --- The way in, and a request for an access: one card, the lake with the name in its sky at one
@@ -1408,6 +1483,16 @@
     --good: #25603a;
     --critical: #8a3527;
     --warning-ink: #724918;
+    --zone-1: #80a289;
+    --zone-2: #549070;
+    --zone-3: #b58326;
+    --zone-4: #ab5524;
+    --zone-5: #8a3527;
+    --zone-1-ink: #152a1f;
+    --zone-2-ink: #0c1a13;
+    --zone-3-ink: #1e1504;
+    --zone-4-ink: #ffffff;
+    --zone-5-ink: #fff3d4;
     --title: #213728;
     --gold: #724918;
     --link: #26553a;

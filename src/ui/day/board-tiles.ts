@@ -353,7 +353,7 @@ const TicksTile = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Featu
   )
 }
 
-// No night yet: what will come, and the way to it while the watch is not connected
+// No night yet: what will come. The head has the button that connects the watch
 export const Waiting = <M>(h: Html.H<M>, connected: boolean) =>
   h.div
     .key('waiting')
@@ -363,9 +363,7 @@ export const Waiting = <M>(h: Html.H<M>, connected: boolean) =>
         connected
           ? 'Ta nuit, ton cœur et ta charge viendront ici dès la prochaine synchro de ta montre.'
           : 'Ta nuit, ton cœur et ta charge viendront ici dès que ta montre sera connectée.'
-      ),
-      !connected &&
-        h.a.class('cta quiet').attr('href', AppRoute.Garmin.href()).children('Connecter Garmin')
+      )
     )
 
 const BoardTilesNoDeps = Html.component({

@@ -23,13 +23,19 @@ const Thread = <M>(h: Html.H<M>, view: DayView) => {
     .class('thread')
     .children(
       h.h2('Ta journée'),
-      folded && DoneFold(h, done, view),
-      MomentRows(
-        h,
-        folded ? Arr.filter(timed, (moment) => moment.state !== 'done') : timed,
-        view.today
-      ),
-      free.length > 0 && [h.h3('Quand tu veux'), MomentRows(h, free, view.today)],
+      timed.length > 0 &&
+        h.div
+          .class('day-timed')
+          .children(
+            folded && DoneFold(h, done, view),
+            MomentRows(
+              h,
+              folded ? Arr.filter(timed, (moment) => moment.state !== 'done') : timed,
+              view.today
+            )
+          ),
+      free.length > 0 &&
+        h.div.class('day-free').children(h.h3('Quand tu veux'), MomentRows(h, free, view.today)),
       timed.length + free.length === 0 &&
         h.p
           .class('note')

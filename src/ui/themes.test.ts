@@ -408,24 +408,84 @@ const SCHEMES: Record<Theme, 'system' | 'dark'> = {
 }
 const SHEETS = Arr.map(Rec.toEntries(SCHEMES), ([theme, scheme]) => ({ theme, scheme }))
 const PRINT = '@media print'
+interface Palette {
+  readonly name: string
+  readonly theme: Theme
+  // The at-rule whose tokens replace the light ones
+  readonly over?: string
+  // What a rule under it lays over them for a part of the app: a word of its selector
+  readonly ground?: string
+  // Drawn on a screen (a print keeps the map's canvas and the charts as drawn there)
+  readonly screen: boolean
+  // Its series are held to the validator's dark band
+  readonly dark: boolean
+}
+// A theme's other grounds: the light of a place, a sheet of paper. Every rule that sets --page below
+// :root is one of them
+const GROUNDS: ReadonlyArray<Palette & { readonly ground: string }> = [
+  {
+    name: 'refuge, at noon',
+    theme: 'refuge',
+    ground: "[data-place='sport']",
+    screen: true,
+    dark: true,
+  },
+  {
+    name: 'refuge, at night',
+    theme: 'refuge',
+    ground: "[data-place='health']",
+    screen: true,
+    dark: true,
+  },
+  {
+    name: 'refuge, on paper',
+    theme: 'refuge',
+    ground: '.lake-programme',
+    screen: false,
+    dark: false,
+  },
+]
 // Every palette a theme shows: a light and a dark one for one that follows the system, its own and
-// the printed one for one always dark. `over`: the at-rule whose tokens replace the light ones.
-// `screen`: drawn on a screen (a print keeps the map's canvas and the charts as drawn there).
-// `dark`: its series are held to the validator's dark band.
-const PALETTES = Arr.flatMap(SHEETS, ({ theme, scheme }) =>
-  scheme === 'system'
-    ? [
-        { name: `${theme}, light`, theme, over: undefined, screen: true, dark: false },
-        { name: `${theme}, dark`, theme, over: DARK, screen: true, dark: true },
-      ]
-    : [
-        { name: theme, theme, over: undefined, screen: true, dark: true },
-        { name: `${theme}, printed`, theme, over: PRINT, screen: false, dark: false },
-      ]
-)
-const paletteOf = (css: string, over: string | undefined) => ({
+// the printed one for one always dark, then its other grounds
+const PALETTES: ReadonlyArray<Palette> = [
+  ...Arr.flatMap(SHEETS, ({ theme, scheme }) =>
+    scheme === 'system'
+      ? [
+          { name: `${theme}, light`, theme, screen: true, dark: false },
+          { name: `${theme}, dark`, theme, over: DARK, screen: true, dark: true },
+        ]
+      : [
+          { name: theme, theme, screen: true, dark: true },
+          { name: `${theme}, printed`, theme, over: PRINT, screen: false, dark: false },
+        ]
+  ),
+  ...GROUNDS,
+]
+// The rules that lay a ground of their own over the theme's, by their selector
+const groundsIn = (css: string) =>
+  Arr.dedupe(
+    pipe(
+      declarations(css),
+      Arr.filter((d) => d.property === '--page' && d.within.at(-1) !== ':root'),
+      Arr.map((d) => d.within.at(-1) ?? '')
+    )
+  )
+const layerOf = (css: string, { over, ground }: Pick<Palette, 'over' | 'ground'>) => {
+  if (ground === undefined) {
+    return over === undefined ? {} : rootTokens(css, over)
+  }
+  const laid = new Set(Arr.filter(groundsIn(css), Str.includes(ground)))
+  return Rec.fromEntries(
+    pipe(
+      declarations(css),
+      Arr.filter((d) => Str.startsWith(d.property, '--') && laid.has(d.within.at(-1) ?? '')),
+      Arr.map((d) => [Str.slice(d.property, 2), d.value])
+    )
+  )
+}
+const paletteOf = (css: string, palette: Pick<Palette, 'over' | 'ground'>) => ({
   ...rootTokens(css),
-  ...(over === undefined ? {} : rootTokens(css, over)),
+  ...layerOf(css, palette),
 })
 
 const Manifest = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown))
@@ -569,15 +629,20 @@ const overridesOf = (css: string) =>
   )
 
 layer(Project.layer)((test) => {
-  describe.for(PALETTES)('the palette of $name', ({ theme, over, screen, dark }) => {
-    const palette = Effect.map(Project, ({ css }) => paletteOf(css[theme], over))
+  describe.for(PALETTES)('the palette of $name', ({ theme, over, ground, screen, dark }) => {
+    const laid = {
+      ...(over === undefined ? {} : { over }),
+      ...(ground === undefined ? {} : { ground }),
+    }
+    const palette = Effect.map(Project, ({ css }) => paletteOf(css[theme], laid))
     const measured = Effect.map(palette, measures)
 
     // Its at-rule's tokens are laid over the screen's: without a page of its own there, the
     // screen's palette would be measured in its place
     test.effect('has a page of its own', () =>
       Effect.map(Project, ({ css }) => {
-        expect(rootTokens(css[theme], ...(over === undefined ? [] : [over]))['page']).toBeDefined()
+        const own = over === undefined && ground === undefined
+        expect((own ? rootTokens(css[theme]) : layerOf(css[theme], laid))['page']).toBeDefined()
       })
     )
 
@@ -764,6 +829,18 @@ layer(Project.layer)((test) => {
   })
 
   describe('the tokens', () => {
+    test.effect.each(SHEETS)('measures every ground $theme lays over its own', ({ theme }) =>
+      Effect.map(Project, ({ css }) => {
+        const known = Arr.filter(GROUNDS, (ground) => ground.theme === theme)
+        expect(
+          Arr.filter(
+            groundsIn(css[theme]),
+            (selector) => !Arr.some(known, ({ ground }) => Str.includes(ground)(selector))
+          )
+        ).toStrictEqual([])
+      })
+    )
+
     test.effect.each(Arr.filter(SHEETS, ({ theme }) => theme !== 'classic'))(
       'gives every token of classic in $theme, and no token of its own it does not use',
       ({ theme }) =>
@@ -862,8 +939,8 @@ layer(Project.layer)((test) => {
         expect(Rec.keys(copy).length).toBeGreaterThan(5)
         expect(Rec.keys(darkCopy)).toStrictEqual(Rec.keys(copy))
         const [classicLight, classicDark] = [
-          paletteOf(css.classic, undefined),
-          paletteOf(css.classic, DARK),
+          paletteOf(css.classic, {}),
+          paletteOf(css.classic, { over: DARK }),
         ]
         for (const [token, hex] of Rec.toEntries(copy)) {
           expect(hex, `--${token}`).toBe(classicLight[token])
