@@ -15,6 +15,15 @@ export const PARIS = { locale: 'fr-FR', timeZone: 'Europe/Paris' } as const
 export const dayOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'short' })
 export const timeOf = DateTime.format({ ...PARIS, hour: '2-digit', minute: '2-digit' })
 
+// An instant of the server's as « 12 déc., 09:05 »: a dash without one, as it came when it is no date
+export const when = (iso: string | null) =>
+  iso === null
+    ? '–'
+    : Option.match(DateTime.make(iso), {
+        onNone: () => iso,
+        onSome: (at) => `${dayOf(at)}, ${timeOf(at)}`,
+      })
+
 const MINUTE = 60_000
 
 // When something happened, as said: « il y a 12 min », « il y a 3 h », else its date. Without the

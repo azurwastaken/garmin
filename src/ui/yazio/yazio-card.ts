@@ -7,7 +7,7 @@ import { plural } from '../../format.ts'
 import type { YazioLoginResult, YazioStatus } from '../../yazio/sync.ts'
 import { GarminTag } from '../queries/tags.ts'
 import { Api, REFETCH_BUDGET } from '../rpc.ts'
-import { AccountRow, dayOf, since, timeOf } from '../strava/account-row.ts'
+import { AccountRow, dayOf, since, when } from '../strava/account-row.ts'
 import type { AccountState } from '../strava/account-row.ts'
 import { Confirm } from '../strength/device.ts'
 
@@ -35,7 +35,6 @@ const written = (iso: string | null, write: (at: DateTime.DateTime) => string) =
     Option.flatMap((text) => DateTime.make(text)),
     Option.match({ onNone: () => '–', onSome: write })
   )
-const when = (iso: string | null) => written(iso, (at) => `${dayOf(at)}, ${timeOf(at)}`)
 
 const LoginResult = Schema.Literals(['connected', 'refused', 'failed'])
 const Secret = Schema.Redacted(Schema.String)
