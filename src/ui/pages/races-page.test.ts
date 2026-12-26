@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// The rows read as one text, their cells joined: cspell:words Quaisdimanche
 import { assert, describe, it as test } from '@effect/vitest'
 import { Effect, Layer, Array as Arr } from 'effect'
 import { TestClock } from 'effect/testing'
