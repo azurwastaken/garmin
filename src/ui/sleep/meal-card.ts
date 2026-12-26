@@ -96,7 +96,8 @@ const MealCardNoDeps = Html.component({
     plan: Json<Plan>(),
     today: Schema.String,
     meals: Json<SleepView['meals']>(),
-    // The food diary is on: another meal is noted in Repas, with what was eaten
+    // The food diary is on: what was eaten is noted in Repas, which has no hour; this card keeps the
+    // hours, the night is read from them
     diary: Schema.Boolean,
   }),
   model: Schema.Struct({
@@ -179,56 +180,56 @@ const MealCardNoDeps = Html.component({
             .on('click', MealCardMessage.ClickedDinner())
             .children('J’ai dîné')
         ),
-      diary
-        ? h.p
-            .class('meal-other')
-            .children(
-              h.a.attr('href', AppRoute.Food.href()).children('Noter un autre repas dans Repas')
-            )
-        : h.details.class('meal-other').children(
-            h.summary('Un repas à une autre heure…'),
-            h.form
-              .class('stack')
-              .on('submit', MealCardMessage.SubmittedOther())
-              .children(
-                h.label(
-                  'Repas',
-                  h.select
-                    .attr('name', 'kind')
-                    .value(model.kind)
-                    .on('change', ({ value }) => {
-                      const kind = Option.getOrUndefined(
-                        Arr.findFirst(MEAL_KINDS, (known) => known === value)
-                      )
-                      return kind === undefined ? undefined : MealCardMessage.SelectedKind({ kind })
-                    })
-                    .children(
-                      Arr.map(MEAL_KINDS, (kind) =>
-                        h.option.key(kind).attr('value', kind).children(MEAL_LABELS[kind])
-                      )
-                    )
-                ),
-                h.label(
-                  'Jour',
-                  h.input
-                    .attrs({ name: 'day', type: 'date', max: today, required: '' })
-                    .value(model.day ?? today)
-                    .on('input', ({ value }) => MealCardMessage.UpdatedDay({ day: value }))
-                ),
-                h.label(
-                  'Heure',
-                  h.input
-                    .attrs({ name: 'time', type: 'time', required: '' })
-                    .value(model.time)
-                    .on('input', ({ value }) => MealCardMessage.UpdatedTime({ time: value }))
-                ),
-                h.button
-                  .attr('type', 'submit')
-                  .class('primary')
-                  .disabled(model.pending)
-                  .children('Ajouter')
-              )
+      diary &&
+        h.p
+          .class('meal-diary')
+          .children(
+            h.a.attr('href', AppRoute.Food.href()).children('Noter ce que tu as mangé dans Repas')
           ),
+      h.details.class('meal-other').children(
+        h.summary('Un repas à une autre heure…'),
+        h.form
+          .class('stack')
+          .on('submit', MealCardMessage.SubmittedOther())
+          .children(
+            h.label(
+              'Repas',
+              h.select
+                .attr('name', 'kind')
+                .value(model.kind)
+                .on('change', ({ value }) => {
+                  const kind = Option.getOrUndefined(
+                    Arr.findFirst(MEAL_KINDS, (known) => known === value)
+                  )
+                  return kind === undefined ? undefined : MealCardMessage.SelectedKind({ kind })
+                })
+                .children(
+                  Arr.map(MEAL_KINDS, (kind) =>
+                    h.option.key(kind).attr('value', kind).children(MEAL_LABELS[kind])
+                  )
+                )
+            ),
+            h.label(
+              'Jour',
+              h.input
+                .attrs({ name: 'day', type: 'date', max: today, required: '' })
+                .value(model.day ?? today)
+                .on('input', ({ value }) => MealCardMessage.UpdatedDay({ day: value }))
+            ),
+            h.label(
+              'Heure',
+              h.input
+                .attrs({ name: 'time', type: 'time', required: '' })
+                .value(model.time)
+                .on('input', ({ value }) => MealCardMessage.UpdatedTime({ time: value }))
+            ),
+            h.button
+              .attr('type', 'submit')
+              .class('primary')
+              .disabled(model.pending)
+              .children('Ajouter')
+          )
+      ),
 
       last !== null &&
         h.p.class('meal-last').children(

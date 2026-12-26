@@ -176,33 +176,40 @@ describe('MealCard', () => {
     )
   })
 
-  test.effect('with the food diary on, sends another meal to Repas and keeps its meals there', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(MealCard, {
-        plan: PLAN,
-        today: TODAY,
-        diary: true,
-        meals: [
-          { ...mealOf('08:00', 'breakfast'), from: 'diary', timed: false },
-          { ...mealOf('12:40', 'lunch'), from: 'diary' },
-          mealOf('20:10', 'dinner'),
-        ],
-      })
-      yield* play.expect(dinner).toExist()
-      yield* play.expect(add).toBeAbsent()
-      yield* play
-        .expect(HtmlLocator.role('link', { name: 'Noter un autre repas dans Repas' }))
-        .toHaveAttribute('href', '/repas')
-      // A food noted later has no hour of its own
-      yield* play.expect(today).toHaveText(/–Petit-déjeunerRepas.*12:40DéjeunerRepas.*20:10Dîner/u)
-      yield* play.expect(HtmlLocator.role('link', { name: 'Repas' })).toHaveCount(2)
-      yield* play
-        .expect(HtmlLocator.role('button', { name: 'Supprimer : Déjeuner de 12:40' }))
-        .toBeAbsent()
-      yield* play
-        .expect(HtmlLocator.role('button', { name: 'Supprimer : Dîner de 20:10' }))
-        .toExist()
-    }).pipe(over(hostOf({})))
+  test.effect(
+    'with the food diary on, sends what was eaten to Repas and still takes an hour',
+    () => {
+      const tracker = trackerOf([])
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(MealCard, {
+          plan: PLAN,
+          today: TODAY,
+          diary: true,
+          meals: [
+            { ...mealOf('08:00', 'breakfast'), from: 'diary', timed: false },
+            { ...mealOf('12:40', 'lunch'), from: 'diary' },
+            mealOf('20:10', 'dinner'),
+          ],
+        })
+        yield* play
+          .expect(HtmlLocator.role('link', { name: 'Noter ce que tu as mangé dans Repas' }))
+          .toHaveAttribute('href', '/repas')
+        yield* play.type(HtmlLocator.label('Heure'), '19:30')
+        yield* play.click(add)
+        assert.deepStrictEqual(tracker.logged, [{ kind: 'dinner', time: '19:30' }])
+        // A food noted later has no hour of its own
+        yield* play
+          .expect(today)
+          .toHaveText(/–Petit-déjeunerRepas.*12:40DéjeunerRepas.*20:10Dîner/u)
+        yield* play.expect(HtmlLocator.role('link', { name: 'Repas' })).toHaveCount(2)
+        yield* play
+          .expect(HtmlLocator.role('button', { name: 'Supprimer : Déjeuner de 12:40' }))
+          .toBeAbsent()
+        yield* play
+          .expect(HtmlLocator.role('button', { name: 'Supprimer : Dîner de 20:10' }))
+          .toExist()
+      }).pipe(over(hostOf(tracker.calls)))
+    }
   )
 
   test.effect('holds its buttons while a write is on its way', () =>

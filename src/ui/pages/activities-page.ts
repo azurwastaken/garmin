@@ -83,7 +83,7 @@ export const daySaid = (day: string, today: string) => Str.capitalize(dayWords(d
 // A group of the list: its week's Monday or its month's first day, as said
 export const groupTitle = (key: string, byMonth: boolean, today: string) => {
   if (byMonth) {
-    return monthTitle(key, today)
+    return Str.capitalize(withYear(monthName, key, today))
   }
   const thisWeek = mondayOf(today)
   if (key === thisWeek) {
@@ -92,12 +92,6 @@ export const groupTitle = (key: string, byMonth: boolean, today: string) => {
   return key === addDays(thisWeek, -7)
     ? 'La semaine dernière'
     : `Semaine du ${withYear(shortDate, key, today)}`
-}
-const monthTitle = (month: string, today: string) => {
-  const name = Str.capitalize(monthName(month))
-  return Str.slice(month, 0, 4) === Str.slice(today, 0, 4)
-    ? name
-    : `${name} ${Str.slice(month, 0, 4)}`
 }
 
 // The first day the period holds, null for all of them
@@ -386,13 +380,12 @@ const Sums = <M>(h: Html.H<M>, activities: ReadonlyArray<Activity>, period: Peri
   return h.section.class('card', 'session-sums').children(
     h.h2(PERIOD_SAID[period]),
     h.p.class('hero').children(timeSaid(sums.seconds)),
-    h.div
-      .class('facts')
-      .children(
-        Fact(h, 'Séances', fmt(sums.count)),
-        Fact(h, 'Distance', fmt(sums.km), 'km'),
-        Fact(h, 'Charge', fmt(sums.load))
-      ),
+    h.div.class('facts').children(
+      Fact(h, 'Séances', fmt(sums.count)),
+      // None for a sport without one (renfo, yoga)
+      sums.km > 0 && Fact(h, 'Distance', fmt(sums.km), 'km'),
+      Fact(h, 'Charge', fmt(sums.load))
+    ),
     sums.sports.length > 1 &&
       h.ul.class('sport-shares').children(
         Arr.map(sums.sports, (row) =>

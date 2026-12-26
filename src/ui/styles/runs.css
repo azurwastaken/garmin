@@ -26,6 +26,10 @@
 .runs-multiple .chart {
   margin-top: 8px;
 }
+/* A small chart's title names its line already: its legend keeps the week under way alone */
+.runs-multiple .legend > span:first-child {
+  display: none;
+}
 /* One table for every chart, folded at the end: theirs would say the same four times */
 .runs .chart .table-view {
   display: none;

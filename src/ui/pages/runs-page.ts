@@ -4,7 +4,7 @@ import { Component, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { RUNS_SPANS } from '../../api/periods.ts'
-import { addDays } from '../../days.ts'
+import { addDays, mondayOf } from '../../days.ts'
 import { dayLabel, duration, fmt, monthName, pace, shortDate, unbroken } from '../../format.ts'
 import { median, round } from '../../numbers.ts'
 import type { RunPeriod, RunRow, RunsSpan, RunsView } from '../../stats.ts'
@@ -141,6 +141,8 @@ export const runsLead = (
 
 export interface WeekRow {
   readonly week: string
+  // The week of today: its distance still grows
+  readonly running: boolean
   readonly km: number
   readonly runs: number
   // Over the moving time of the runs (under 15 min/km); null without one
@@ -161,7 +163,7 @@ const weighed = (runs: ReadonlyArray<RunRow>, value: (run: RunRow) => number | n
 
 // Each week of the span, oldest first: its distance, its pace and heart rate, its pace at the same
 // heart
-export const weeksOf = (view: Pick<RunsView, 'weeks' | 'runs'>, hr: number | null) =>
+export const weeksOf = (view: Pick<RunsView, 'weeks' | 'runs' | 'today'>, hr: number | null) =>
   Arr.map(view.weeks, (week): WeekRow => {
     const inside = Arr.filter(
       view.runs,
@@ -179,6 +181,7 @@ export const weeksOf = (view: Pick<RunsView, 'weeks' | 'runs'>, hr: number | nul
     const km = Arr.reduce(runs, 0, (sum, run) => sum + (run.distance_km ?? 0))
     return {
       week: week.week,
+      running: week.week === mondayOf(view.today),
       km: week.distance_km,
       runs: week.runs,
       pace_s: km > 0 ? Math.round(seconds / km) : null,
@@ -202,7 +205,7 @@ interface Series {
   readonly minSpan?: number
   readonly value: (week: WeekRow) => number | null
   readonly write: (value: number) => string
-  // The values the line smooths, drawn as dots under it
+  // What is drawn as dots beside the line: the values it smooths, the week not over yet
   readonly reading?: { readonly label: string; readonly value: (week: WeekRow) => number | null }
 }
 
@@ -223,9 +226,11 @@ const SERIES = {
   km: {
     key: 'km',
     title: 'Distance',
-    format: { kind: 'number', unit: 'km' },
+    format: { kind: 'number', digits: 1, unit: 'km' },
     invert: false,
-    value: (week) => week.km,
+    // Whole weeks make the line: on a Monday the running one would draw a fall to zero
+    value: (week) => (week.running ? null : week.km),
+    reading: { label: 'Semaine en cours', value: (week) => (week.running ? week.km : null) },
     write: (value) => `${fmt(value, 1)} km`,
   },
   pace: {
@@ -278,13 +283,14 @@ const Chart = (
     onEmit: { Hovered: ({ index }) => RunsMessage.HoveredWeek({ index }) },
   })
 
-// The week pointed at, else the last one with a value
+// The week pointed at, else the last one the line reaches
 const shownValue = (weeks: ReadonlyArray<WeekRow>, series: Series, hover: number | null) => {
   const week =
     hover === null
       ? Option.getOrUndefined(Arr.findLast(weeks, (one) => series.value(one) !== null))
       : weeks[hover]
-  const value = week === undefined ? null : series.value(week)
+  const value =
+    week === undefined ? null : (series.value(week) ?? series.reading?.value(week) ?? null)
   return value === null ? '–' : series.write(value)
 }
 
@@ -452,7 +458,7 @@ const WeeksTable = (h: H, weeks: ReadonlyArray<WeekRow>) =>
               h.tr
                 .key(week.week)
                 .children(
-                  h.td(shortDay(week.week)),
+                  h.td(shortDay(week.week), week.running && ', en cours'),
                   h.td.class('num').children(fmt(week.runs)),
                   h.td.class('num').children(`${fmt(week.km, 1)} km`),
                   h.td.class('num').children(pace(week.pace_s)),
@@ -567,13 +573,7 @@ const Sections = (h: H, view: RunsView, hover: number | null) => {
         h.p
           .class('note runs-all')
           .children(
-            h.a
-              .attr('href', AppRoute.Activities.href())
-              .children(
-                view.runs.length === 0
-                  ? 'Toutes les séances'
-                  : `Les ${fmt(view.runs.length)} sorties de la période, une à une, dans Séances`
-              )
+            h.a.attr('href', AppRoute.Activities.href()).children('Toutes tes séances, une à une')
           )
       )
   )

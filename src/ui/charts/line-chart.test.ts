@@ -50,9 +50,12 @@ const x = (index: number) => index * 10
 const y = (value: number) => 100 - value
 
 describe('linePath', () => {
-  test.effect('breaks the line where a point has no value', () =>
+  test.effect('breaks the line where a point has no value, and keeps a point alone as a dot', () =>
     Effect.sync(() => {
-      assert.strictEqual(linePath([1, 2, null, 4], x, y), 'M0.0,99.0 L10.0,98.0 M30.0,96.0 ')
+      assert.strictEqual(
+        linePath([1, 2, null, 4, null, 6, 7], x, y),
+        'M0.0,99.0 L10.0,98.0 M30.0,96.0 h0 M50.0,94.0 L60.0,93.0 '
+      )
       assert.strictEqual(linePath([null, null], x, y), '')
     })
   )
@@ -165,7 +168,7 @@ describe('LineChart', () => {
       const play = yield* HtmlPlay.make(LineChart, props)
       yield* play.expect(hrv).toHaveAttribute('viewBox', '0 0 320 110')
       // Broken at the day without a value
-      yield* play.expect(line).toHaveAttribute('d', /^M6\.0,\S+ M186\.0,\S+ L276\.0,\S+ $/u)
+      yield* play.expect(line).toHaveAttribute('d', /^M6\.0,\S+ h0 M186\.0,\S+ L276\.0,\S+ $/u)
       yield* play.expect(line).toHaveAttribute('stroke', 'var(--series-1)')
       // The last value's dot only
       yield* play.expect(Locator.tag('circle')).toHaveCount(1)
@@ -222,6 +225,27 @@ describe('LineChart', () => {
         .expect(tooltip)
         .toHaveText('lundi70,2Moyenne sur 7 jours70,6Pesée69–71Couloir du plan')
       yield* play.expect(readout).toHaveText('lundi : 70,2, Pesée 70,6, Couloir du plan 69–71')
+    }).pipe(over(TestHost.layer()))
+  )
+
+  test.effect('says a reading alone where the line has no value', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(LineChart, {
+        ...props,
+        points: [
+          { key: 'a', label: 'Semaine du 2 mars', value: 42.5, reading: null },
+          { key: 'b', label: 'Semaine du 9 mars', value: null, reading: 4.2 },
+        ],
+        format: { kind: 'number', digits: 1, unit: 'km' },
+        title: 'Distance',
+        readingLabel: 'Semaine en cours',
+      })
+      yield* play.focus(chart('Distance'))
+      yield* play.press('End')
+      yield* play.expect(tooltip).toHaveText('Semaine du 9 mars4,2 kmSemaine en cours')
+      yield* play.expect(readout).toHaveText('Semaine du 9 mars : Semaine en cours 4,2 km')
+      yield* play.press('Home')
+      yield* play.expect(tooltip).toHaveText('Semaine du 2 mars42,5 kmDistance')
     }).pipe(over(TestHost.layer()))
   )
 

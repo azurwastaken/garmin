@@ -57,6 +57,8 @@ const runsView = (span: RunsSpan, runs: ReadonlyArray<RunRow>): RunsView => ({
   weeks: [
     { week: '2026-02-23', distance_km: 31, runs: 3 },
     { week: '2026-03-02', distance_km: 42.5, runs: 4 },
+    // The week of today, a Tuesday
+    { week: '2026-03-09', distance_km: 4.2, runs: 1 },
   ],
   zones: { z1_s: 600, z2_s: 7200, z3_s: 1800, z4_s: 900, z5_s: 120 },
   runs,
@@ -192,6 +194,7 @@ describe('week by week', () => {
       )
       assert.deepStrictEqual(weeks[0], {
         week: '2026-02-23',
+        running: false,
         km: 31,
         runs: 3,
         pace_s: null,
@@ -203,6 +206,10 @@ describe('week by week', () => {
       assert.strictEqual(weeks[1]?.hr, 144)
       // The short one does not count: 5:00 at 140 bpm is 4:40 at 150
       assert.strictEqual(weeks[1]?.same_heart_s, 280)
+      assert.deepStrictEqual(
+        Arr.map(weeks, (week) => week.running),
+        [false, false, true]
+      )
     })
   )
 })
@@ -315,6 +322,10 @@ describe('RunsPage', () => {
       yield* play.expect(Locator.className('hero')).toHaveText('5:00/km à 150 bpm')
       yield* play.expect(Locator.text('5:12 /km en janvier, au même cœur')).toExist()
       yield* play.expect(Locator.className('runs-multiple')).toHaveCount(3)
+      // The last whole week is the distance's, the one under way named beside it and in the table
+      const titled = Locator.inside(Locator.className('runs-chart-title'), Locator.tag('b'))
+      yield* play.expect(Locator.and(titled, Locator.text('42,5 km'))).toExist()
+      yield* play.expect(Locator.text('9 mars, en cours')).toExist()
       // The four weeks against the four before
       yield* play.expect(Locator.text('+11,5 km')).toExist()
       yield* play.expect(Locator.text('0:15 /km plus vite')).toExist()
@@ -323,9 +334,7 @@ describe('RunsPage', () => {
       yield* play.expect(Locator.text('Les semaines en chiffres')).toExist()
       yield* play.expect(Locator.text('Comment c’est calculé')).toExist()
       yield* play
-        .expect(
-          HtmlLocator.role('link', { name: 'Les 6 sorties de la période, une à une, dans Séances' })
-        )
+        .expect(HtmlLocator.role('link', { name: 'Toutes tes séances, une à une' }))
         .toHaveAttribute('href', '/activities')
       yield* play
         .expect(HtmlLocator.role('link', { name: '12,3 km' }))

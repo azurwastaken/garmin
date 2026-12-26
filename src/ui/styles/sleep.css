@@ -618,7 +618,7 @@ details.assoc-list:not([open]) {
   border-bottom: 0;
 }
 /* A meal of the food diary is changed in Repas: its link as tall as a delete button */
-.meal-other a,
+.meal-diary a,
 .meal-in-diary {
   display: inline-flex;
   align-items: center;

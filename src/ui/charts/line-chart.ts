@@ -34,7 +34,8 @@ import {
 //                 in the legend while the band is too thin to be seen
 //   rules?        values the reader holds the line against, each a hairline named at its left
 //                 (« comme d'habitude » at 1)
-//   readingLabel? the readings' name (legend, tooltip, table)
+//   readingLabel? the readings' name (legend, tooltip, table); a reading without a value is said
+//                 alone (the week not over yet)
 //   projectionLabel? the projected points' name (legend, tooltip, table)
 //   hover?        the hovered point's index, or null, when the parent holds it (two charts sharing
 //                 their crosshair); left out, the chart holds its own
@@ -103,16 +104,15 @@ export const LineChartEvents = UiSchema.TaggedEnum({
 
 type Scale = (value: number) => number
 
-// The line, broken where a point has no value
+// The line, broken where a point has no value; a point alone between two gaps is a dot, its line of
+// no length seen by its round ends
 export const linePath = (values: ReadonlyArray<number | null>, x: Scale, y: Scale) => {
+  const drawn = (index: number) => (values[index] ?? null) !== null
   let d = ''
-  let open = false
   for (const [index, value] of values.entries()) {
-    if (value === null) {
-      open = false
-    } else {
-      d += `${open ? 'L' : 'M'}${x(index).toFixed(1)},${y(value).toFixed(1)} `
-      open = true
+    if (value !== null) {
+      const alone = !drawn(index - 1) && !drawn(index + 1)
+      d += `${drawn(index - 1) ? 'L' : 'M'}${x(index).toFixed(1)},${y(value).toFixed(1)} ${alone ? 'h0 ' : ''}`
     }
   }
   return d
@@ -268,18 +268,23 @@ const Legend = <Message>(
 const nameOf = (props: Props, p: LinePoint) =>
   p.projected === true && props.projectionLabel !== undefined ? props.projectionLabel : props.title
 
+// A reading where the line has no value: said alone, not beside a value it lacks
+const readingAlone = (props: Props, p: LinePoint) =>
+  p.value === null && props.readingLabel !== undefined && known(p.reading)
+
 // The hovered point in its tooltip: when, its value, then its reading and its band when named
 const tooltipRows = <Message>(h: Html.H<Message>, props: Props, hovered: LinePoint) => {
   const { color, format, readingLabel, bandLabel } = props
   return [
     h.div.class('when').children(hovered.label),
-    h.div
-      .class('r')
-      .children(
-        h.i.class('key').style({ background: color }),
-        h.b(hovered.value === null ? '–' : formatValue(format, hovered.value)),
-        h.span(nameOf(props, hovered))
-      ),
+    !readingAlone(props, hovered) &&
+      h.div
+        .class('r')
+        .children(
+          h.i.class('key').style({ background: color }),
+          h.b(hovered.value === null ? '–' : formatValue(format, hovered.value)),
+          h.span(nameOf(props, hovered))
+        ),
     readingLabel !== undefined &&
       known(hovered.reading) &&
       h.div
@@ -301,13 +306,20 @@ const tooltipRows = <Message>(h: Html.H<Message>, props: Props, hovered: LinePoi
   ]
 }
 
+const valueSaid = (props: Props, p: LinePoint) => {
+  if (p.value === null) {
+    return readingAlone(props, p) ? null : 'pas de donnée'
+  }
+  const named = p.projected === true && props.projectionLabel !== undefined
+  return `${formatValue(props.format, p.value)}${named ? ` (${nameOf(props, p)})` : ''}`
+}
+
 // The same in one sentence, for the readout
 const readoutOf = (props: Props, hovered: LinePoint) => {
   const { format, readingLabel, bandLabel } = props
-  const named = hovered.projected === true && props.projectionLabel !== undefined
-  return pipe(
+  const parts = Arr.filter(
     [
-      `${hovered.label} : ${hovered.value === null ? 'pas de donnée' : `${formatValue(format, hovered.value)}${named ? ` (${nameOf(props, hovered)})` : ''}`}`,
+      valueSaid(props, hovered),
       readingLabel !== undefined && known(hovered.reading)
         ? `${readingLabel} ${formatValue(format, hovered.reading)}`
         : null,
@@ -315,9 +327,9 @@ const readoutOf = (props: Props, hovered: LinePoint) => {
         ? `${bandLabel} ${bandOf(format, hovered)}`
         : null,
     ],
-    Arr.filter((part) => part !== null),
-    Arr.join(', ')
+    (part) => part !== null
   )
+  return `${hovered.label} : ${Arr.join(parts, ', ')}`
 }
 
 // The values as a table. Built again only when the data changes, not at each hovered point.

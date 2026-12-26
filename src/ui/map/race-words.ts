@@ -1,7 +1,7 @@
 import { Array as Arr, Number as Num, Option, Order, String as Str, pipe } from 'effect'
 
 import { daysBetween } from '../../days.ts'
-import { duration, fmt, hours, longDay, monthName, pace, plural } from '../../format.ts'
+import { duration, fmt, hours, longDay, monthName, pace, plural, withYear } from '../../format.ts'
 import type { Passing } from '../../races/race.ts'
 
 // What the race pages say, built from their data without I/O: when a race is, the sentence under
@@ -47,10 +47,7 @@ export interface Course {
 const lower = (text: string) => `${Str.toLowerCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
 
 // A day as said, its year only when it is not this one's: « dimanche 13 juin 2027 »
-export const dateSaid = (day: string, today: string) =>
-  Str.slice(day, 0, 4) === Str.slice(today, 0, 4)
-    ? longDay(day)
-    : `${longDay(day)} ${Str.slice(day, 0, 4)}`
+export const dateSaid = (day: string, today: string) => withYear(longDay, day, today)
 
 // A span of days as one counts it: days for two weeks, then weeks for two months, then months
 const amountOf = (days: number) => {
