@@ -3,6 +3,8 @@ import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
 import type { Thing } from '../memory/thing.ts'
+import type { ListedRace } from '../races/races.ts'
+import { SlugSchema } from '../races/slug.ts'
 
 import { painSubject } from './brief.ts'
 import type { Brief, Span } from './day.ts'
@@ -24,6 +26,19 @@ import type { Situation } from './testing.ts'
 import { dayViewOf } from './view.ts'
 
 const OFF = { connected: false, trouble: 'Garmin non connecté', syncing: false, last_ok: null }
+
+const raceOn = (date: string): ListedRace => ({
+  _tag: 'Race',
+  slug: SlugSchema.make('ronde'),
+  name: 'Ronde des Cratères',
+  date,
+  km: 26.3,
+  d_plus: 1100,
+  d_minus: 1100,
+  km_effort: 37,
+  planned: true,
+  predicted_s: 10_560,
+})
 
 const CHICKEN: Thing = {
   id: instantOf(at('06:00', '2026-12-01')),
@@ -357,6 +372,42 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     'the session still to do while a thing is now',
     { clock: '18:30', planned: [session('Footing 45’')], things: [CHICKEN] },
     ['Bonsoir.', 'Fais la séance prévue.', 'Au lit vers 23:10 pour 8 h de sommeil.'],
+  ],
+  [
+    'a race tomorrow, and a pain',
+    {
+      clock: '07:42',
+      planned: [session('Footing 20’')],
+      pains: [pain(3)],
+      races: [raceOn('2026-12-08')],
+    },
+    [
+      'Bonjour.',
+      'Demain, la Ronde des Cratères, 26,3 km.',
+      'Ton tendon rotulien droit est à 3 sur 10.',
+      'Fais la séance prévue en facile, arrête si la douleur dépasse 3/10.',
+      '[Voir la séance → /semaine]',
+    ],
+  ],
+  [
+    'the evening before a race',
+    { clock: '19:00', races: [raceOn('2026-12-08')], food: food([{ kcal: 2300, protein_g: 128 }]) },
+    [
+      'Bonsoir.',
+      'Demain, la Ronde des Cratères, 26,3 km.',
+      'Au lit vers 23:10 pour 8 h de sommeil.',
+      '[Noter le dîner → /repas]',
+    ],
+  ],
+  [
+    'the day of a race',
+    { clock: '06:30', races: [raceOn(DAY)] },
+    [
+      'Bonjour.',
+      'C’est le jour de la Ronde des Cratères.',
+      // The morning's own words: it does not know of the race
+      'Rien de prévu : repos, ou une sortie libre facile.',
+    ],
   ],
 ]
 

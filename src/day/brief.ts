@@ -8,7 +8,7 @@ import type { StatusPeriod } from '../morning/status.ts'
 import type { Light, Verdict } from '../today.ts'
 import { AppRoute } from '../ui/routes.ts'
 
-import type { Brief, DayGarmin, Energy, Moment, Part, Span } from './day.ts'
+import type { Brief, DayGarmin, DayRace, Energy, Moment, Part, Span } from './day.ts'
 import { sleepSaid } from './moments.ts'
 import type { WeekActivity } from './week.ts'
 
@@ -39,6 +39,8 @@ export interface BriefInput {
   // The day's, timed and anytime
   readonly moments: ReadonlyArray<Moment>
   readonly garmin: DayGarmin
+  // The nearest race to come
+  readonly race: DayRace | null
 }
 
 type Line = ReadonlyArray<Span>
@@ -333,6 +335,17 @@ const bedLine = (bed: BriefInput['bed']): Line | null => {
       ]
 }
 
+// The race of today or of tomorrow, its name the way to its page
+const raceLine = (race: DayRace | null): Line | null => {
+  if (race === null || race.days > 1) {
+    return null
+  }
+  const name = link(race.name, AppRoute.Race.href({ params: { slug: race.slug } }))
+  return race.days === 0
+    ? ['C’est le jour de la ', name, '.']
+    : ['Demain, la ', name, `, ${fmt(race.km, 1)} km.`]
+}
+
 const LEFT: ReadonlySet<Moment['state']> = new Set(['now', 'ahead', 'late'])
 
 const allDoneLine = (moments: ReadonlyArray<Moment>): Line | null =>
@@ -352,9 +365,19 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
         input.status?.kind === 'ill' || (input.status !== null && pain !== null)
           ? null
           : nightLine(input)
+      // A race near takes the night's place, and the pain gives way to it rather than the decision
+      const race = raceLine(input.race)
+      if (race !== null) {
+        const said = Arr.filter([statusLine(input.status), race, pain], (line) => line !== null)
+        return [...Arr.take(said, decision === null ? 3 : 2), decision]
+      }
       return [statusLine(input.status), night, pain, decision]
     }
     case 'afternoon': {
+      const race = raceLine(input.race)
+      if (race !== null) {
+        return [race, Option.isSome(pendingSession(moments)) ? leftLine(moments) : null, decision]
+      }
       return Option.isSome(pendingSession(moments))
         ? [leftLine(moments), painLine(input), decision]
         : [
@@ -366,17 +389,20 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
     }
     case 'evening': {
       const bedNear = Arr.some(moments, (moment) => moment.kind === 'bed' && moment.state === 'now')
+      const pending = Arr.some(
+        moments,
+        (moment) =>
+          moment.kind === 'session' && (moment.state === 'now' || moment.state === 'ahead')
+      )
+      const race = raceLine(input.race)
+      if (race !== null) {
+        return [race, pending && !bedNear ? decision : null, bedLine(input.bed)]
+      }
       return bedNear
         ? [bedLine(input.bed), doneLine(input.activities), energyLine(input.energy, part)]
         : [
             // The session not done yet, even while something else is now
-            Arr.some(
-              moments,
-              (moment) =>
-                moment.kind === 'session' && (moment.state === 'now' || moment.state === 'ahead')
-            )
-              ? decision
-              : null,
+            pending ? decision : null,
             doneLine(input.activities) ?? missedLine(moments),
             energyLine(input.energy, part),
             bedLine(input.bed),

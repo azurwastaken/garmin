@@ -286,6 +286,7 @@ export const dayViewOf = (input: DayInput): DayView => {
     bed,
   })
   const energy = input.food === null ? null : energyOf(input.food)
+  const race = input.races === null ? null : raceOf(input.races, today)
   return {
     at,
     today,
@@ -303,6 +304,7 @@ export const dayViewOf = (input: DayInput): DayView => {
       energy,
       bed,
       moments: [...moments, ...anytime],
+      race,
       garmin: input.garmin,
     }),
     moments,
@@ -315,7 +317,7 @@ export const dayViewOf = (input: DayInput): DayView => {
       planned: input.facts.planned,
       load: input.load,
     }),
-    race: input.races === null ? null : raceOf(input.races, today),
+    race,
     goals: Arr.map(open, goalOf),
     status: morning.status,
     garmin: input.garmin,
