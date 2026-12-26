@@ -10,6 +10,7 @@ import type { WeekInputs } from '../coach/week.ts'
 import type { DayGarmin } from '../day/day.ts'
 import { dayViewOf } from '../day/view.ts'
 import { addDays, daysBetween, mondayOf, parisToday, parisWall } from '../days.ts'
+import { Database } from '../db.ts'
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { mealAt } from '../food/food.ts'
@@ -109,8 +110,12 @@ export const dashboard = Effect.gen(function* () {
 })
 export type DashboardView = Effect.Success<typeof dashboard>
 
-// The connection as the day says it: what it needs a hand for, and its last good sync
-const dayGarminOf = (garmin: Effect.Success<typeof garminView>): DayGarmin => {
+// The connection as the day says it: what it needs a hand for, and its last good sync (read on its
+// own: the runs shown are the last eight, all failed after a long outage)
+const dayGarminOf = (
+  garmin: Effect.Success<typeof garminView>,
+  lastOk: string | null
+): DayGarmin => {
   const last = Arr.findFirst(garmin.runs, (run) => run.finished_at !== null).pipe(Option.getOrNull)
   const connected = garmin.session.logged_in
   const trouble = () => {
@@ -126,12 +131,16 @@ const dayGarminOf = (garmin: Effect.Success<typeof garminView>): DayGarmin => {
     connected,
     trouble: trouble(),
     syncing: garmin.syncing,
-    last_ok: Arr.findFirst(garmin.runs, (run) => run.ok === true).pipe(
-      Option.map((run) => run.finished_at),
-      Option.getOrNull
-    ),
+    last_ok: lastOk,
   }
 }
+
+const lastGoodSync = Effect.gen(function* () {
+  const { sql } = yield* Database
+  const [run] = yield* sql<{ readonly finished_at: string | null }>`
+    SELECT finished_at FROM sync_runs WHERE ok = 1 ORDER BY id DESC LIMIT 1`
+  return run?.finished_at ?? null
+})
 
 const left = (feature: Feature, error: unknown) =>
   Effect.as(Effect.logWarning(`the day leaves ${feature} out`, error), null)
@@ -163,7 +172,7 @@ export const day = Effect.gen(function* () {
     facts: yield* stats.week(today),
     load: { last7: board.last7.training_load, before7: board.previous7.training_load },
     notes: on('journal') ? board.day.notes : [],
-    garmin: dayGarminOf(yield* garminView),
+    garmin: dayGarminOf(yield* garminView, yield* lastGoodSync),
     scale: withings.user_id !== null,
     weighed: board.day.weighed,
     food: yield* when(

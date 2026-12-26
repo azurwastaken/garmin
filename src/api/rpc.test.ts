@@ -12,7 +12,7 @@ import {
 import { FetchHttpClient, HttpRouter } from 'effect/http'
 import { RpcClient, RpcSerialization, RpcTest } from 'effect/rpc'
 
-import { dataDir, put, testLayer } from '../../test/fixtures.ts'
+import { dataDir, put, rows, sql, testLayer } from '../../test/fixtures.ts'
 import { fakeGarmin, json } from '../../test/garmin.ts'
 import { over } from '../../test/over.ts'
 import { Services } from '../app.ts'
@@ -418,6 +418,21 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(day.garmin.connected).toBe(false)
         yield* parts(client, [])
       }).pipe(Effect.scoped)
+    )
+
+    test.effect('finds the last good sync past eight failed ones', () =>
+      Effect.gen(function* () {
+        // One good run, then nine that failed, a minute apart
+        const at = (minute: number) => `2026-12-01T08:${10 + minute}:00.000Z`
+        yield* Effect.forEach(Arr.range(0, 9), (minute) =>
+          rows(
+            sql`INSERT INTO sync_runs (started_at, finished_at, ok)
+              VALUES (${at(minute)}, ${at(minute)}, ${minute === 0 ? 1 : 0})`
+          )
+        )
+        const day = yield* run(client, (api) => api.Day())
+        expect(day.garmin.last_ok).toBe(at(0))
+      }).pipe(Effect.ensuring(Effect.orDie(rows(sql`DELETE FROM sync_runs`))))
     )
 
     test.effect('logs a coffee, shows it today, then deletes it', () =>
