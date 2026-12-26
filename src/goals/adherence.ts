@@ -119,7 +119,10 @@ export const sumOf = (rates: ReadonlyArray<Rate>): Rate => ({
 export const shareOf = (rate: Rate): number | null =>
   Option.getOrNull(Num.divide(rate.done, rate.due))
 
-// The last seven days; now: what the data say today
+// The days shown: two weeks, the shape a habit takes
+const SHOWN_DAYS = 14
+
+// `days`: the last SHOWN_DAYS; now: what the data say today
 export interface ActionAdherence {
   readonly action: Action
   readonly week: Rate
@@ -140,17 +143,19 @@ export interface Adherence {
 const actionAdherence =
   (ticks: Goal['ticks'], known: Known) =>
   (action: Action): ActionAdherence => {
-    const span = { from: earlierDay(action.from, addDays(known.today, -6)), to: known.today }
+    const from = earlierDay(action.from, addDays(known.today, 1 - SHOWN_DAYS))
+    const span = { from, to: known.today }
     const states = statesOf(action, ticks, known, span)
     const rates = ratesOf(action.per_week, states)
     return {
       action,
       week: Option.getOrElse(Arr.head(rates), () => NOTHING),
       month: sumOf(Arr.take(rates, 4)),
-      days: Arr.zipWith(Arr.takeRight(daysIn(span), 7), Arr.takeRight(states, 7), (day, state) => ({
-        day,
-        state,
-      })),
+      days: Arr.zipWith(
+        Arr.takeRight(daysIn(span), SHOWN_DAYS),
+        Arr.takeRight(states, SHOWN_DAYS),
+        (day, state) => ({ day, state })
+      ),
       now: valueOn(action, known, known.today),
     }
   }

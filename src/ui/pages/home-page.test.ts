@@ -7,1130 +7,417 @@ import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
-import type { DashboardView, RacesView } from '../../api/views.ts'
+import { instantOf } from '../../caffeine/intake.ts'
+import type { DayView, Moment, Tick } from '../../day/day.ts'
+import { DAY, dayInput, food, session } from '../../day/testing.ts'
+import type { Situation } from '../../day/testing.ts'
+import { dayViewOf } from '../../day/view.ts'
 import { FEATURES } from '../../features.ts'
-import type { Feature } from '../../features.ts'
-import { decide } from '../../morning/decision.ts'
-import type { Morning, MorningSession } from '../../morning/morning.ts'
-import type { StatusPeriod } from '../../morning/status.ts'
+import type { Feature, Home } from '../../features.ts'
+import type { Thing } from '../../memory/thing.ts'
 import { SlugSchema } from '../../races/slug.ts'
-import type { Dashboard, HomeDay, Night } from '../../stats.ts'
-import type { StrengthToday } from '../../strength/strength.ts'
-import type { Verdict } from '../../today.ts'
-import { intakeOf, todayOf, trackerOf } from '../caffeine/testing.ts'
-import { GOAL, goalsTrackerOf, PHONE, READ, READING, readOnce, TODAY } from '../goals/testing.ts'
-import { BATTERIES, memoryTrackerOf, THINGS } from '../memory/testing.ts'
+import { GOAL, READ, READING } from '../goals/testing.ts'
 import { apiOf } from '../testing.ts'
 
 import { HomePage } from './home-page.ts'
 
-// The home page on a test host, over a made-up dashboard
+// The home page as a dial on a test host, over a day made by the server's own functions
+// (day/view.ts) on Monday 7 December 2026
 
-const night: Night = {
-  day: '2026-03-10',
-  sleep_s: 27_000,
-  sleep_score: 82,
-  hrv: 61,
-  hrv_status: 'BALANCED',
-  resting_hr: 47,
-  readiness: 74,
-  body_battery_wake: 88,
-  vo2max: 55,
-}
+const thingOf = (n: number, text: string, due: Thing['due']): Thing => ({
+  id: instantOf(Date.parse('2026-12-01T08:00:00.000Z') + n),
+  text,
+  due,
+  done: null,
+})
+const PHYSIO = thingOf(1, 'Appeler le kiné', { day: DAY, clock: '18:00' })
 
-const homeDay: HomeDay = {
-  planned: [
-    {
-      id: 11,
-      name: 'Footing en aisance',
-      sport: 'running',
-      minutes: 45,
-      steps: 'Échauffement 10 min\nFooting 30 min\nRetour au calme 5 min',
-      kcal: 520,
-    },
-    {
-      id: 12,
-      name: 'Renfo bas du corps',
-      sport: 'strength_training',
-      minutes: 30,
-      steps: null,
-      kcal: null,
-    },
-  ],
-  burn: { kind: 'known', rest: 2100, sessions: 450, total: 2550 },
-  protein_g: 150,
-  weighed: true,
-  notes: [
-    {
-      time: '2026-03-09T18:00:00.000Z',
-      day: '2026-03-09',
-      text: 'tiraillement en descente',
-      where: 'tendon rotulien, côté droit',
-    },
-    { time: '2026-03-08T07:30:00.000Z', day: '2026-03-08', text: 'jambes lourdes', where: null },
-  ],
-}
-
-const VERDICT: Verdict = {
-  kind: 'judged',
-  light: 'orange',
-  reasons: ['FC au repos 52 (normale 48)'],
-  hrv: { value: 61, normal: 58, limit: 54 },
-  resting_hr: { value: 52, normal: 48, limit: 51 },
-  recovery_h: 6,
-}
-
-// The squat as prescribed, the bridge eccentric: the lighter version regresses it
-const STRENGTH: StrengthToday = {
-  from: 'calendar',
-  title: 'Renfo bas du corps',
-  exercises: ['Squat bulgare', 'Pont fessier'],
-  flags: 2,
-  moves: [
-    {
-      id: 'split_squat',
-      name: 'Squat bulgare',
-      sets: 3,
-      tempo: '2-0-1',
-      regression: 'Fente statique',
-      flagged: false,
-      primary: [],
-      secondary: [],
-    },
-    {
-      id: 'glute_bridge',
-      name: 'Pont fessier',
-      sets: 3,
-      tempo: '4-0-1',
-      regression: 'Pont fessier au sol',
-      flagged: false,
-      primary: [],
-      secondary: [],
-    },
-  ],
-  session: 'B',
-  place: { best: 'home', why: 'rien de lourd à charger' },
-  min_days_apart: 2,
-}
-
-const sessionOf = (
-  over: Partial<MorningSession> & Pick<MorningSession, 'name'>
-): MorningSession => ({
-  id: null,
-  from: 'calendar',
-  sport: 'running',
+const moment = (over: Partial<Moment> & Pick<Moment, 'id'>): Moment => ({
+  kind: 'thing',
+  clock: null,
+  state: 'ahead',
   minutes: null,
-  km: null,
-  steps: null,
-  kind: 'easy',
-  why: 'séance prévue sans intensité',
-  done: false,
+  place: 'day',
+  sport: null,
+  title: over.id,
+  detail: null,
+  href: null,
+  tick: null,
   ...over,
 })
 
-const SESSIONS: Arr.NonEmptyReadonlyArray<MorningSession> = [
-  sessionOf({
-    id: 11,
-    name: 'Footing en aisance',
-    minutes: 45,
-    km: 8,
-    steps: 'Échauffement 10 min\nFooting 30 min\nRetour au calme 5 min',
-  }),
-  sessionOf({
-    id: 12,
-    name: 'Renfo bas du corps',
-    sport: 'strength_training',
-    minutes: 30,
-    kind: 'strength',
-    why: 'séance de renfo',
-  }),
-]
-
-// The morning as morning.ts puts it together, its decision the rule's own (decision.ts)
-const morningWith = (
-  over: {
-    readonly verdict?: Verdict
-    readonly sessions?: ReadonlyArray<MorningSession>
-    readonly status?: StatusPeriod | null
-    readonly strength?: StrengthToday | null
-  } = {}
-): Morning => {
-  const verdict = over.verdict ?? VERDICT
-  const sessions = over.sessions ?? SESSIONS
-  const status = over.status ?? null
-  const strength = over.strength === undefined ? STRENGTH : over.strength
-  return {
-    day: '2026-03-10',
-    verdict,
-    sleep: {
-      last_h: 7.5,
-      score: 82,
-      debt_h: 1.2,
-      tonight: '22:45',
-      sentence: 'Couche-toi vers 22:45.',
-    },
-    pains: [],
-    status,
-    today: { day: '2026-03-10', kind: 'easy', why: 'séance prévue sans intensité', sessions },
-    tomorrow: { day: '2026-03-11', kind: 'rest', why: 'rien de prévu ni de fait', sessions: [] },
-    strength,
-    decision: decide({
-      day: '2026-03-10',
-      light: verdict.kind === 'judged' ? verdict.light : null,
-      status,
-      pains: [],
-      sessions: Arr.filter(sessions, (session) => !session.done),
-      done: 0,
-      moves: strength?.moves ?? [],
-      ahead: [],
-      strengthDaysApart: 2,
-    }),
-  }
-}
-
-const morning = morningWith()
-
-const dashboardOf = (over: Partial<Dashboard> = {}): Dashboard => ({
-  today: '2026-03-10',
-  morning,
-  day: homeDay,
-  totals: { activities: 312, first_day: '2023-01-02', days: 900, distance_km: 5400 },
-  last7: { activities: 4, distance_km: 42.5, moving_h: 5.2, training_load: 410 },
-  previous7: { activities: 3, distance_km: 40, moving_h: 5.2, training_load: 380 },
-  night,
-  nights: [{ ...night, day: '2026-03-09', hrv: 57, sleep_s: null }, night],
-  weeks: [
-    { week: '2026-03-02', run_h: 3, bike_h: 1, other_h: 0.5, moving_h: 4.5, training_load: 300 },
-    { week: '2026-03-09', run_h: 1.5, bike_h: 0, other_h: 0, moving_h: 1.5, training_load: 110 },
-  ],
-  recent: [
-    {
-      id: 77,
-      day: '2026-03-09',
-      sport: 'trail_running',
-      name: 'Sortie des crêtes',
-      distance_km: 18.4,
-      moving_min: 125,
-      pace_s: 408,
-      avg_hr: 148,
-      training_load: 210,
-    },
-    {
-      id: 76,
-      day: '2026-03-08',
-      sport: 'indoor_cycling',
-      name: null,
-      distance_km: null,
-      moving_min: null,
-      pace_s: null,
-      avg_hr: null,
-      training_load: null,
-    },
-  ],
-  ...over,
+// An action of a goal, to tick today
+const READING_TODAY = moment({
+  id: 'action reading',
+  kind: 'action',
+  place: 'ahead',
+  title: 'Lire dix pages',
+  detail: 'avant de dormir',
+  tick: { of: 'action', goal: GOAL, action: READ },
 })
 
-type Garmin = DashboardView['garmin']
-type Run = Garmin['runs'][number]
+const dayOf = (situation: Partial<Situation> = {}): DayView =>
+  dayViewOf(
+    dayInput({
+      clock: '10:00',
+      planned: [session('Footing 45’', { minutes: 45 })],
+      things: [PHYSIO],
+      ...situation,
+    })
+  )
 
-const runOf = (over: Partial<Run> = {}): Run => ({
-  started_at: '2026-03-10T06:04:00.000Z',
-  finished_at: '2026-03-10T06:05:00.000Z',
-  ok: true,
-  logged_out: false,
-  account: 'Camille',
-  files_written: 12,
-  warnings: [],
-  error: null,
-  ...over,
-})
+const DAY_VIEW: DayView = (() => {
+  const view = dayOf()
+  return { ...view, anytime: [...view.anytime, READING_TODAY] }
+})()
 
-const garminOf = (over: Partial<Garmin> = {}): Garmin => ({
-  session: {
-    logged_in: true,
-    account: null,
-    expires_at: null,
-    saved_at: null,
-    refreshable: true,
-  },
-  syncing: false,
-  backfilling: false,
-  runs: [runOf()],
-  ...over,
-})
+type Calls = NonNullable<Parameters<typeof apiOf>[0]>
 
-const races: RacesView = [
-  {
-    _tag: 'Race',
-    slug: SlugSchema.make('trail-des-cretes'),
-    name: 'Trail des Crêtes',
-    date: '2026-03-22',
-    km: 42.3,
-    d_plus: 2150,
-    d_minus: 2150,
-    km_effort: 63.8,
-    planned: true,
-    predicted_s: 19_500,
-  },
-  {
-    _tag: 'Race',
-    slug: SlugSchema.make('dix-km-du-parc'),
-    name: '10 km du parc',
-    date: '2026-03-10',
-    km: 10,
-    d_plus: 40,
-    d_minus: 40,
-    km_effort: 10.4,
-    planned: false,
-    predicted_s: null,
-  },
-  {
-    _tag: 'Race',
-    slug: SlugSchema.make('semi-passe'),
-    name: 'Semi déjà couru',
-    date: '2026-02-01',
-    km: 21.1,
-    d_plus: 120,
-    d_minus: 120,
-    km_effort: 22.3,
-    planned: false,
-    predicted_s: 5400,
-  },
-  { _tag: 'Broken', slug: SlugSchema.make('casse'), problem: 'facts.json illisible' },
-]
-
-const espresso = intakeOf('07:12', 'espresso', 63)
-
-// The page over the parts that are on; the races, the memory and the goals are answered only while
-// theirs is
-const home = (
-  features: ReadonlyArray<Feature>,
+// The day behind the page, and the ticks it is sent: each moves its moment, as the server's next
+// read would; `refuse`: the writes fail as the server says, `slow`: they take a second
+const homeOf = (
+  first: DayView,
   options: {
-    readonly dashboard?: Dashboard
-    readonly garmin?: Garmin
-    readonly calls?: Parameters<typeof apiOf>[0]
+    readonly features?: ReadonlyArray<Feature>
+    readonly home?: Home
+    readonly refuse?: boolean
+    readonly slow?: boolean
+    readonly calls?: Calls
   } = {}
 ) => {
-  const tracker = trackerOf([espresso])
-  const goals = goalsTrackerOf([READING])
-  const memory = memoryTrackerOf(THINGS)
-  return {
-    tracker,
-    goals,
-    memory,
-    layer: apiOf({
-      Settings: () => Effect.succeed({ theme: 'classic', features }),
-      Dashboard: () =>
-        Effect.sync(() => ({
-          dashboard: options.dashboard ?? dashboardOf(),
-          garmin: options.garmin ?? garminOf(),
-          caffeine: tracker.today(),
-        })),
-      ...(features.includes('races') ? { Races: () => Effect.succeed(races) } : {}),
-      ...(features.includes('memory') ? memory.calls : {}),
-      ...(features.includes('goals') ? goals.calls : {}),
-      ...tracker.calls,
-      ...options.calls,
-    }).pipe(Layer.provideMerge(TestHost.layer())),
+  let view = first
+  const called: Array<readonly [string, unknown]> = []
+  const settle = (match: (tick: Tick) => boolean, done: boolean) => {
+    const set = (one: Moment): Moment =>
+      one.tick !== null && match(one.tick) ? { ...one, state: done ? 'done' : 'ahead' } : one
+    view = { ...view, moments: Arr.map(view.moments, set), anytime: Arr.map(view.anytime, set) }
   }
+  const write = <A>(tag: string, payload: unknown, apply: () => void, answer: A) => {
+    called.push([tag, payload])
+    if (options.refuse === true) {
+      return Effect.fail(new Refused({ status: 404, message: 'Cette chose n’existe plus.' }))
+    }
+    const done = Effect.sync(() => {
+      apply()
+      return answer
+    })
+    return options.slow === true ? Effect.andThen(Effect.sleep('1 second'), done) : done
+  }
+  const calls: Calls = {
+    Settings: () =>
+      Effect.succeed({
+        theme: 'classic',
+        features: options.features ?? FEATURES,
+        ...(options.home === undefined ? {} : { home: options.home }),
+      }),
+    Day: () => Effect.sync(() => view),
+    ChangeThing: (payload) =>
+      write(
+        'ChangeThing',
+        payload,
+        () =>
+          settle((tick) => tick.of === 'thing' && tick.id === payload.id, payload.done ?? false),
+        { ...PHYSIO, done: payload.done === true ? payload.id : null }
+      ),
+    TickAction: (payload) =>
+      write(
+        'TickAction',
+        payload,
+        () =>
+          settle((tick) => tick.of === 'action' && tick.action === payload.action, payload.done),
+        READING
+      ),
+    ...options.calls,
+  }
+  return { called, layer: apiOf(calls).pipe(Layer.provideMerge(TestHost.layer())) }
 }
 
-const without = (...off: ReadonlyArray<Feature>) =>
-  Arr.filter(FEATURES, (feature) => !off.includes(feature))
-
-const heading = (name: string) => HtmlLocator.role('heading', { name })
+const heading = (name: string | RegExp) => HtmlLocator.role('heading', { name })
 const link = (name: string | RegExp) => HtmlLocator.role('link', { name })
+const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
 const text = (part: string) => Locator.text(part, { exact: false })
-const drinks = HtmlLocator.role('list', { name: "Aujourd'hui" })
+const thread = Locator.className('thread')
+const centre = Locator.className('dial-centre')
+const slider = HtmlLocator.role('slider', { name: 'Les moments de la journée' })
 
 describe('HomePage', () => {
-  test.effect('says how to start when there is no data yet', () =>
-    Effect.gen(function* () {
-      const emptyWith = (features: ReadonlyArray<Feature>) =>
-        HtmlPlay.make(HomePage, {}).pipe(
-          over(
-            home(features, {
-              dashboard: dashboardOf({
-                totals: { activities: 0, first_day: null, days: 0, distance_km: 0 },
-                night: null,
-                nights: [],
-                recent: [],
-              }),
-              garmin: garminOf({
-                session: { ...garminOf().session, logged_in: false },
-                runs: [],
-              }),
-            }).layer
-          )
-        )
-
-      // The core's page
-      const play = yield* emptyWith([])
-      assert.strictEqual(play.root.head().title, 'Stats')
-      yield* play.expect(HtmlLocator.role('heading', { level: 1 })).toHaveText('Stats')
-      yield* play
-        .expect(text('0 activités et 0 jours en base'))
-        .toHaveText('0 activités et 0 jours en base · 0 km au total')
-      yield* play
-        .expect(Locator.className('stats-garmin'))
-        .toHaveText('Garmin non connectéDernière synchro réussie : –Connecter mon compte →')
-      yield* play.expect(link('Connecter mon compte →')).toHaveAttribute('href', '/garmin')
-      yield* play.expect(heading("Aucune donnée pour l'instant")).toExist()
-      yield* play.expect(link('Connexion Garmin')).toHaveAttribute('href', '/garmin')
-      yield* play.expect(text('Pas encore de nuit enregistrée')).toExist()
-
-      // The day's
-      const day = yield* emptyWith(['today'])
-      assert.strictEqual(day.root.head().title, 'Aujourd’hui')
-      yield* day.expect(HtmlLocator.role('heading', { level: 1 })).toHaveText('mardi 10 mars')
-      yield* day.expect(text('Ta journée, ta forme')).toExist()
-      yield* day
-        .expect(Locator.className('home-garmin'))
-        .toHaveText('Garmin non connectédernière synchro –Reconnecter →')
-      yield* day.expect(link('Reconnecter →')).toHaveAttribute('href', '/garmin')
-      yield* day.expect(heading("Aucune donnée pour l'instant")).toExist()
-      yield* day.expect(text('Pas encore de séance enregistrée.')).toExist()
-      yield* day.expect(text('jours en base')).toBeAbsent()
-    })
-  )
-
-  test.effect('shows the whole dashboard with every part on', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play
-        .expect(Locator.className('home-sub'))
-        .toHaveText(/^Garmin connecté · dernière synchro mar\. 10 mars.*07:05$/u)
-      yield* play.expect(heading("Aucune donnée pour l'instant")).toBeAbsent()
-
-      // This morning: the verdict and the decision, its gauge and legend, the night's figures
-      yield* play.expect(heading('Ce matin')).toExist()
-      yield* play.expect(text('nuit du mardi 10 mars')).toExist()
-      yield* play.expect(link('tout le sommeil →')).toHaveAttribute('href', '/sleep')
-      // The off measure's reason is its legend line, marked
-      yield* play
-        .expect(Locator.className('verdict-text'))
-        .toHaveText(
-          'Facile seulement' +
-            'Footing en aisance : fais la séance prévue · Renfo bas du corps : version allégée : 2 séries, sans Pont fessier (sa régression à la place)' +
-            'jour orange : renfo allégé, sans excentrique ni pliométrie' +
-            'HRV 61 ms (normale 58, seuil 54)' +
-            'FC au repos 52 bpm, hors normale (normale 48, seuil 51)' +
-            'récupération Garmin : encore 6 h, sous les 12 h qui retiennent'
-        )
-      yield* play.expect(Locator.className('status-period')).toBeAbsent()
-      yield* play.expect(Locator.className('gauge')).toHaveAttribute('class', 'gauge status wait')
-      // The ring, then a track and an arc per measure
-      yield* play
-        .expect(Locator.inside(Locator.className('gauge'), Locator.tag('circle')))
-        .toHaveCount(5)
-      yield* play
-        .expect(Locator.inside(Locator.className('gauge'), Locator.tag('line')))
-        .toHaveCount(4)
-      yield* play
-        .expect(Locator.inside(Locator.className('home-morning'), Locator.className('tile')))
-        .toHaveCount(4)
-      yield* play.expect(text('Body Battery 88')).toExist()
-      // Garmin's codes in words
-      yield* play.expect(text('statut équilibré')).toExist()
-      yield* play.expect(text('Disponibilité')).toExist()
-
-      // Today: the plan with the strength session's player, lightened as decided, the energy, the
-      // caffeine in one line
-      yield* play.expect(heading("Aujourd'hui")).toExist()
-      yield* play
-        .expect(text('Footing en aisance ·'))
-        .toHaveText('Footing en aisance · 45 min · ~520 kcal')
-      yield* play
-        .expect(text('Renfo : Renfo bas du corps'))
-        .toHaveText('Renfo : Renfo bas du corps · 30 min')
-      yield* play.expect(text('Squat bulgare')).toHaveText('Squat bulgare · Pont fessier')
-      yield* play
-        .expect(text('Règle des 3/10'))
-        .toHaveText('Règle des 3/10 : 2 exercices à régresser')
-      yield* play
-        .expect(Locator.className('place'))
-        .toHaveText('Mieux à la maison · rien de lourd à charger')
-      yield* play
-        .expect(Locator.className('starts'))
-        .toHaveText('▶ À la maison, allégée▶ À la salle, allégée')
-      yield* play.expect(link('▶ À la maison, allégée')).toHaveAttributes({
-        href: '/renfo/seance?id=B&variant=maison&light=true&regress=glute_bridge',
-        class: 'cta',
-      })
-      yield* play.expect(link('▶ À la salle, allégée')).toHaveAttributes({
-        href: '/renfo/seance?id=B&light=true&regress=glute_bridge',
-        class: 'cta quiet',
-      })
-      yield* play.expect(link('Les charges et les régressions →')).toHaveAttribute('href', '/renfo')
-      yield* play
-        .expect(text('kcal dépensées'))
-        .toHaveText(
-          '~2 550 kcal dépensées (repos 2 100 + séances 450) · 150 g de protéines · pesée faite'
-        )
-      yield* play
-        .expect(link('La cible du jour et la tendance du poids →'))
-        .toHaveAttribute('href', '/nutrition')
-      yield* play
-        .expect(Locator.className('cafe-line-row'))
-        .toHaveText('Café · 63 mg, 1 boisson · le dernier avant 13:52+ café')
-      yield* play.expect(link('Café')).toHaveAttribute('href', '/cafe')
-      // One line: the drinks folded, neither the list, the method's note nor the custom drink
-      yield* play.expect(Locator.className('cafe-quick')).toBeAbsent()
-      yield* play.expect(drinks).toBeAbsent()
-      yield* play.expect(text('Estimations')).toBeAbsent()
-      yield* play.expect(text('Autre…')).toBeAbsent()
-
-      // The races to come, the nearest first; the past and the broken ones left out
-      yield* play.expect(heading('Courses')).toExist()
-      yield* play.expect(link('toutes les courses →')).toHaveAttribute('href', '/races')
-      yield* play.expect(Locator.className('race-ahead')).toHaveCount(2)
-      yield* play
-        .expect(link(/Trail des Crêtes/u))
-        .toHaveAttribute('href', '/races/trail-des-cretes')
-      yield* play
-        .expect(link(/Trail des Crêtes/u))
-        .toHaveText(
-          'J−12Trail des Crêtesdimanche 22 mars · 42,3 km · 2 150 m D+prédit 5 h 25 · plan prêt'
-        )
-      yield* play
-        .expect(link(/10 km du parc/u))
-        .toHaveText("aujourd'hui10 km du parcmardi 10 mars · 10 kmpas encore de prédiction")
-
-      yield* play.expect(heading('Journal, 14 jours')).toExist()
-      yield* play
-        .expect(text('tiraillement en descente'))
-        .toHaveText('lun. 9 mars · tendon rotulien, côté droit : tiraillement en descente')
-      yield* play.expect(link('tendon rotulien, côté droit')).toHaveAttribute('href', '/body')
-      yield* play.expect(text('jambes lourdes')).toHaveText('dim. 8 mars : jambes lourdes')
-
-      // The last session, then the week against the one before over 12 weeks; the trends on their
-      // own pages
-      yield* play.expect(heading('Dernière séance')).toExist()
-      yield* play.expect(link('toutes les séances →')).toHaveAttribute('href', '/activities')
-      yield* play.expect(link(/Sortie des crêtes/u)).toHaveAttribute('href', '/activities/77')
-      yield* play
-        .expect(link(/Sortie des crêtes/u))
-        .toHaveText('lun. 9 marsSortie des crêtesTrail18,4 km2 h 056:48 /km148 bpm')
-      yield* play.expect(link(/Home trainer/u)).toBeAbsent()
-      yield* play.expect(heading('Cette semaine')).toExist()
-      yield* play
-        .expect(text('face aux 7 jours'))
-        .toHaveText(
-          "Du 04/03/2026 à aujourd'hui, face aux 7 jours d'avant · les tendances des sorties →"
-        )
-      yield* play.expect(link('les tendances des sorties →')).toHaveAttribute('href', '/runs')
-      yield* play.expect(text("▲ 2,5 km vs les 7 jours d'avant")).toExist()
-      yield* play.expect(text("= les 7 jours d'avant")).toExist()
-      yield* play
-        .expect(HtmlLocator.role('img', { name: /^Heures en mouvement par semaine et par sport/u }))
-        .toExist()
-      yield* play.expect(heading('Récupération, 28 jours')).toBeAbsent()
-      yield* play.expect(text('jours en base')).toBeAbsent()
-      // In its order: the four questions, then the races and the journal
-      yield* play
-        .expect(Locator.tag('main'))
-        .toHaveText(
-          /Ce matin.*Aujourd'hui.*Dernière séance.*Cette semaine.*Courses.*Journal, 14 jours/su
-        )
-    }).pipe(over(home(FEATURES).layer))
-  )
-
-  test.effect('keeps to the core while every part is off', () =>
-    // No Races call is answered: the page does not read them
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play.expect(heading('Ce matin')).toBeAbsent()
-      yield* play.expect(heading("Aujourd'hui")).toBeAbsent()
-      yield* play.expect(heading('Au programme')).toBeAbsent()
-      yield* play.expect(heading('Énergie')).toBeAbsent()
-      yield* play.expect(heading('Café')).toBeAbsent()
-      yield* play.expect(heading('Courses')).toBeAbsent()
-      yield* play.expect(heading('Journal, 14 jours')).toBeAbsent()
-      for (const href of ['/cafe', '/races', '/renfo', '/body', '/nutrition']) {
-        yield* play.expect(Locator.attr('href', new RegExp(`^${href}`, 'u'))).toBeAbsent()
-      }
-
-      // The core's page: what the database holds, the Garmin connection in its card
-      yield* play.expect(HtmlLocator.role('heading', { level: 1 })).toHaveText('Stats')
-      yield* play
-        .expect(text('jours en base'))
-        .toHaveText('312 activités et 900 jours en base depuis le 02/01/2023 · 5 400 km au total')
-      yield* play
-        .expect(Locator.className('stats-garmin'))
-        .toHaveText(
-          /^Garmin connectéDernière synchro réussie : mar\. 10 mars.*Gérer la connexion$/u
-        )
-      yield* play.expect(link('Gérer la connexion')).toHaveAttribute('href', '/garmin')
-      yield* play.expect(text('Ta journée, ta forme')).toBeAbsent()
-
-      // In its order: the week, the night, the volume, the recovery, the latest activities
-      yield* play
-        .expect(Locator.tag('main'))
-        .toHaveText(
-          /7 derniers jours.*Dernière nuit.*Volume par semaine.*Récupération, 28 jours.*Dernières activités/su
-        )
-      yield* play.expect(text('Du 04/03/2026')).toHaveText("Du 04/03/2026 à aujourd'hui")
-      yield* play.expect(text('Temps en mouvement')).toExist()
-      yield* play.expect(text("Charge d'entraînement")).toExist()
-      yield* play.expect(text("▲ 2,5 km vs les 7 jours d'avant")).toExist()
-
-      yield* play.expect(text('mardi 10 mars ·')).toHaveText('mardi 10 mars · tout le sommeil →')
-      yield* play.expect(text('HRV de la nuit')).toExist()
-      yield* play.expect(text('Body Battery au réveil 88')).toExist()
-      yield* play.expect(text('Disponibilité')).toExist()
-
-      // The latest activities in a table, a row an activity
-      yield* play.expect(link('toutes les séances →')).toHaveAttribute('href', '/activities')
-      const recent = Locator.className('table-wrap')
-      yield* play.expect(Locator.inside(recent, Locator.tag('th'))).toHaveCount(8)
-      yield* play
-        .expect(Locator.inside(recent, Locator.tag('tr')))
-        .toHaveCount(1 + dashboardOf().recent.length)
-      yield* play.expect(link('Sortie des crêtes')).toHaveAttribute('href', '/activities/77')
-      yield* play.expect(Locator.className('recent')).toBeAbsent()
-    }).pipe(over(home([]).layer))
-  )
-
-  test.effect('opens on the day alone, without the parts it borrows from', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play.expect(HtmlLocator.role('heading', { level: 1 })).toHaveText('mardi 10 mars')
-      yield* play
-        .expect(Locator.className('home-sub'))
-        .toHaveText(/^Garmin connecté · dernière synchro mar\. 10 mars/u)
-      yield* play.expect(heading('Ce matin')).toExist()
-      yield* play
-        .expect(Locator.className('decision'))
-        .toHaveText(
-          'Footing en aisance : fais la séance prévue · Renfo bas du corps : version allégée : moitié des séries, sans excentrique ni sauts'
-        )
-      yield* play.expect(heading('Dernière nuit')).toBeAbsent()
-      yield* play.expect(Locator.className('table-wrap')).toBeAbsent()
-      yield* play.expect(link('toutes les séances →')).toHaveAttribute('href', '/activities')
-      // The calendar's strength workout is a workout like any other
-      yield* play.expect(text('Renfo bas du corps ·')).toHaveText('Renfo bas du corps · 30 min')
-      yield* play.expect(text('Squat bulgare')).toBeAbsent()
-      yield* play.expect(Locator.className('starts')).toBeAbsent()
-      yield* play
-        .expect(text('kcal dépensées'))
-        .toHaveText('~2 550 kcal dépensées (repos 2 100 + séances 450) · pesée faite')
-      yield* play.expect(Locator.className('cafe')).toBeAbsent()
-      for (const href of ['/cafe', '/races', '/renfo', '/body', '/nutrition']) {
-        yield* play.expect(Locator.attr('href', new RegExp(`^${href}`, 'u'))).toBeAbsent()
-      }
-    }).pipe(
-      // The server reads no strength session while that part is off
-      over(
-        home(['today'], { dashboard: dashboardOf({ morning: morningWith({ strength: null }) }) })
-          .layer
-      )
-    )
-  )
-
-  test.effect('leaves the strength session out while that part is off', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play.expect(text('Renfo proposé')).toBeAbsent()
-      yield* play.expect(text('Squat bulgare')).toBeAbsent()
-      yield* play.expect(Locator.attr('href', /^\/renfo/u)).toBeAbsent()
-      yield* play.expect(text('Footing en aisance ·')).toExist()
-      yield* play.expect(Locator.className('cafe-line-row')).toExist()
-    }).pipe(
-      over(
-        home(without('strength'), {
-          dashboard: dashboardOf({
-            morning: morningWith({
-              sessions: [
-                Arr.headNonEmpty(SESSIONS),
-                sessionOf({
-                  name: 'Renfo B',
-                  from: 'proposal',
-                  sport: 'strength_training',
-                  kind: 'strength',
-                }),
-              ],
-              strength: { ...STRENGTH, from: 'proposal' },
-            }),
-            day: { ...homeDay, planned: Arr.take(homeDay.planned, 1) },
-          }),
-        }).layer
-      )
-    )
-  )
-
-  test.effect('leaves each other part out while it is off', () =>
-    Effect.gen(function* () {
-      const off = (feature: Feature) =>
-        HtmlPlay.make(HomePage, {}).pipe(over(home(without(feature)).layer))
-
-      const noJournal = yield* off('journal')
-      yield* noJournal.expect(heading('Journal, 14 jours')).toBeAbsent()
-      yield* noJournal.expect(heading('Courses')).toExist()
-
-      const noRaces = yield* off('races')
-      yield* noRaces.expect(heading('Courses')).toBeAbsent()
-      yield* noRaces.expect(Locator.attr('href', /^\/races/u)).toBeAbsent()
-      yield* noRaces.expect(heading('Journal, 14 jours')).toExist()
-
-      const noCaffeine = yield* off('caffeine')
-      yield* noCaffeine.expect(Locator.className('cafe')).toBeAbsent()
-      yield* noCaffeine.expect(Locator.attr('href', /^\/cafe/u)).toBeAbsent()
-      yield* noCaffeine.expect(heading('Énergie')).toExist()
-
-      const noNutrition = yield* off('nutrition')
-      yield* noNutrition.expect(Locator.attr('href', /^\/nutrition/u)).toBeAbsent()
-      yield* noNutrition.expect(text('g de protéines')).toBeAbsent()
-      yield* noNutrition.expect(heading('Énergie')).toExist()
-
-      // The pinned pain stays a word, without its link to the body map
-      const noBody = yield* off('body')
-      yield* noBody.expect(Locator.attr('href', /^\/body/u)).toBeAbsent()
-      yield* noBody
-        .expect(text('tiraillement en descente'))
-        .toHaveText('lun. 9 mars · tendon rotulien, côté droit : tiraillement en descente')
-
-      const noGoals = yield* off('goals')
-      yield* noGoals.expect(heading('Tes actions du jour')).toBeAbsent()
-      yield* noGoals.expect(heading('Courses')).toExist()
-
-      const noMemory = yield* off('memory')
-      yield* noMemory.expect(heading('À retenir')).toBeAbsent()
-      yield* noMemory.expect(heading('Tes actions du jour')).toExist()
-
-      const noToday = yield* off('today')
-      yield* noToday.expect(heading('Ce matin')).toBeAbsent()
-      yield* noToday.expect(Locator.className('cafe')).toBeAbsent()
-      yield* noToday.expect(heading('Dernière nuit')).toExist()
-      yield* noToday.expect(heading('Courses')).toExist()
-      yield* noToday.expect(heading('Journal, 14 jours')).toExist()
-    })
-  )
-
-  test.effect('proposes a strength session that is not on the watch yet', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play.expect(heading('Au programme')).toExist()
-      yield* play.expect(text('Rien de prévu')).toBeAbsent()
-      yield* play
-        .expect(Locator.className('home-plan-title'))
-        .toHaveText('Renfo proposé : Séance A · pas encore sur la montre')
-      // No place said: the gym first, both as loud
-      yield* play.expect(Locator.className('starts')).toHaveText('▶ À la salle▶ À la maison')
-      yield* play
-        .expect(link('▶ À la maison'))
-        .toHaveAttributes({ href: '/renfo/seance?variant=maison', class: 'cta' })
-      yield* play.expect(text('Règle des 3/10')).toBeAbsent()
-      yield* play
-        .expect(text('kcal au repos'))
-        .toHaveText(
-          '~2 100 kcal au repos, plus la séance · plan nutrition illisible · pesée pas encore faite'
-        )
-    }).pipe(
-      over(
-        home(FEATURES, {
-          dashboard: dashboardOf({
-            // A green night: the session as planned
-            morning: morningWith({
-              verdict: { ...VERDICT, light: 'green', reasons: [] },
-              sessions: [
-                sessionOf({
-                  name: 'Séance A',
-                  from: 'proposal',
-                  sport: 'strength_training',
-                  kind: 'strength',
-                }),
-              ],
-              strength: {
-                from: 'proposal',
-                title: 'Séance A',
-                exercises: ['Squat'],
-                flags: 0,
-                moves: [],
-                session: 'A',
-                place: null,
-                min_days_apart: 2,
-              },
-            }),
-            day: {
-              ...homeDay,
-              planned: [],
-              burn: { kind: 'session-unknown', rest: 2100 },
-              protein_g: null,
-              weighed: false,
-            },
-          }),
-        }).layer
-      )
-    )
-  )
-
-  test.effect("shows the status period, and « C'est fini » ends it today", () => {
-    const ended: Array<{ readonly from: string; readonly kind: string }> = []
-    let status: StatusPeriod = { from: '2026-03-09', kind: 'ill', note: 'grippe' }
-    const { layer } = home(['today'], {
-      calls: {
-        Dashboard: () =>
-          Effect.sync(() => ({
-            dashboard: dashboardOf({ morning: morningWith({ status, strength: null }) }),
-            garmin: garminOf(),
-            caffeine: todayOf([]),
-          })),
-        EndStatus: (key) =>
-          Effect.sync(() => {
-            ended.push(key)
-            status = { ...status, to: '2026-03-10' }
-            return status
-          }),
-      },
-    })
+  test.effect('opens on the dial, with the coach’s words and the one thing to do now', () => {
+    const { layer } = homeOf(DAY_VIEW)
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play.expect(Locator.className('status-period')).toHaveText("Malade · grippeC'est fini")
-      // An illness rests every session, and says why first
+      assert.strictEqual(play.root.head().title, 'Aujourd’hui')
+      yield* play.expect(Locator.tag('main')).toHaveAttribute('data-home', 'dial')
+      yield* play.expect(Locator.tag('main')).toHaveAttribute('data-sky', 'morning')
+      yield* play.expect(text('Lundi 7 décembre')).toExist()
+      yield* play.expect(HtmlLocator.role('heading', { level: 1 })).toHaveText('Bonjour.')
       yield* play
-        .expect(Locator.className('decision'))
-        .toHaveText(
-          'Footing en aisance : repos : saute cette séance facile · Renfo bas du corps : repos, décale-la une fois guéri'
-        )
+        .expect(Locator.className('coach-words'))
+        .toHaveText('Tu as bien dormi, 7 h 21, et ton cœur est calme. Fais la séance prévue.')
       yield* play
-        .expect(Locator.className('decision-why'))
-        .toHaveText(/^malade depuis le lundi 9 mars : pas d'entraînement/u)
-
-      yield* play.click(HtmlLocator.role('button', { name: "C'est fini" }))
-      assert.deepStrictEqual(ended, [{ from: '2026-03-09', kind: 'ill' }])
-      // The morning is read again: today is its last day
+        .expect(Locator.inside(Locator.className('coach-words'), link('7 h 21')))
+        .toHaveAttribute('href', '/sleep')
+      // The centre of the dial: the session of now, and the day's action
+      yield* play.expect(Locator.inside(centre, heading('Footing 45’'))).toExist()
+      yield* play.expect(Locator.inside(centre, text('Maintenant'))).toExist()
       yield* play
-        .expect(Locator.className('status-period'))
-        .toHaveText("Malade · grippeDernier jour aujourd'hui.")
-      yield* play.expect(HtmlLocator.role('button', { name: "C'est fini" })).toBeAbsent()
+        .expect(Locator.inside(centre, link('Voir la séance')))
+        .toHaveAttribute('href', '/semaine')
+      yield* play.expect(slider).toHaveAttribute('aria-valuetext', /Footing 45’/u)
+      yield* play.expect(button('Revenir à maintenant')).toBeAbsent()
     }).pipe(over(layer))
   })
 
-  test.effect('starts no strength session the morning rests', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play.expect(Locator.className('gauge')).toHaveAttribute('class', 'gauge status bad')
-      yield* play.expect(Locator.className('starts')).toBeAbsent()
-      yield* play
-        .expect(text('Repos : pas de jour libre'))
-        .toHaveText('Repos : pas de jour libre sûr cette semaine, saute-la')
-      yield* play.expect(link('Les charges et les régressions →')).toHaveAttribute('href', '/renfo')
-    }).pipe(
-      over(
-        home(FEATURES, {
-          dashboard: dashboardOf({
-            morning: morningWith({
-              verdict: {
-                ...VERDICT,
-                light: 'red',
-                reasons: ['HRV 50 (normale 58)', 'FC au repos 52 (normale 48)'],
-                hrv: { value: 50, normal: 58, limit: 54 },
-              },
-            }),
-          }),
-        }).layer
-      )
-    )
-  )
-
-  test.effect('says so when the night is missing or the normal unknown', () =>
-    Effect.gen(function* () {
-      const verdictOf = (verdict: Verdict) =>
-        HtmlPlay.make(HomePage, {}).pipe(
-          over(
-            home(['today'], {
-              dashboard: dashboardOf({
-                morning: morningWith({ verdict, sessions: [] }),
-                day: { ...homeDay, planned: [], burn: { kind: 'no-rest' } },
-              }),
-            }).layer
-          )
-        )
-
-      const noNight = yield* verdictOf({ kind: 'no-night' })
-      yield* noNight.expect(text('Nuit pas encore synchronisée')).toExist()
-      yield* noNight
-        .expect(text('Synchronise ta montre'))
-        .toHaveText('Synchronise ta montre : la décision se fera sur ta nuit.')
-      yield* noNight.expect(Locator.className('gauge')).toBeAbsent()
-      // No verdict holds back as one sign would; the plan card says the same
-      yield* noNight
-        .expect(Locator.className('decision'))
-        .toHaveText("Rien de prévu : repos, ou 30' facile au plus")
-      yield* noNight
-        .expect(Locator.inside(Locator.className('home-day'), text('Rien de prévu')))
-        .toHaveText("Rien de prévu : repos, ou 30' facile au plus")
-      yield* noNight
-        .expect(text('Dépense'))
-        .toHaveText('Dépense : pas encore de jour de repos mesuré · pesée faite')
-
-      const tooFew = yield* verdictOf({ kind: 'too-few', nights: { hrv: 3, resting_hr: 5 } })
-      yield* tooFew.expect(text('Pas assez de données')).toExist()
-      yield* tooFew
-        .expect(text('Il faut 7 nuits'))
-        .toHaveText(
-          'Il faut 7 nuits sur les 28 derniers jours pour connaître ta normale : HRV 3, FC au repos 5.'
-        )
-
-      // A measure without its normal draws no ring
-      const partial = yield* verdictOf({
-        kind: 'judged',
-        light: 'green',
-        reasons: [],
-        hrv: null,
-        resting_hr: { value: 47, normal: 48, limit: 51 },
-        recovery_h: null,
-      })
-      yield* partial
-        .expect(Locator.className('verdict-text'))
-        .toHaveText(
-          'Feu vertRien de prévu : repos, ou une sortie libre facileHRV –FC au repos 47 bpm (normale 48, seuil 51)'
-        )
-      yield* partial
-        .expect(Locator.inside(Locator.className('gauge'), Locator.tag('circle')))
-        .toHaveCount(3)
-    })
-  )
-
-  test.effect("says the Garmin connection's state in the core's card", () =>
-    Effect.gen(function* () {
-      const garminAs = (garmin: Garmin) =>
-        HtmlPlay.make(HomePage, {}).pipe(over(home([], { garmin }).layer))
-      const card = Locator.className('stats-garmin')
-
-      const refused = yield* garminAs(garminOf({ runs: [runOf({ ok: false, logged_out: true })] }))
-      yield* refused
-        .expect(card)
-        .toHaveText('Session Garmin refuséeDernière synchro réussie : –Gérer la connexion')
-
-      const failed = yield* garminAs(garminOf({ runs: [runOf({ ok: false }), runOf()] }))
-      yield* failed
-        .expect(card)
-        .toHaveText(
-          /^Dernière synchro en échecDernière synchro réussie : mar\. 10 mars.*07:05Gérer la connexion$/u
-        )
-
-      const syncing = yield* garminAs(garminOf({ syncing: true }))
-      yield* syncing.expect(card).toHaveText('Garmin connectéSynchro en cours…Gérer la connexion')
-
-      const named = yield* garminAs(
-        garminOf({
-          session: {
-            ...garminOf().session,
-            account: { display_name: 'runner', full_name: 'A Runner' },
-          },
-        })
-      )
-      yield* named.expect(card).toHaveText(/^Garmin connecté : A RunnerDernière synchro réussie/u)
-    })
-  )
-
-  test.effect('asks for a hand when the Garmin connection needs one', () =>
-    Effect.gen(function* () {
-      const garminAs = (garmin: Garmin) =>
-        HtmlPlay.make(HomePage, {}).pipe(over(home(['today'], { garmin }).layer))
-
-      const refused = yield* garminAs(garminOf({ runs: [runOf({ ok: false, logged_out: true })] }))
-      yield* refused
-        .expect(Locator.className('home-garmin'))
-        .toHaveText(/^Session Garmin refuséedernière synchro –Reconnecter →$/u)
-
-      const failed = yield* garminAs(garminOf({ runs: [runOf({ ok: false }), runOf()] }))
-      yield* failed
-        .expect(Locator.className('home-garmin'))
-        .toHaveText(
-          /^Dernière synchro en échecdernière synchro mar\. 10 mars.*07:05Reconnecter →$/u
-        )
-      yield* failed.expect(text('Ta journée, ta forme')).toExist()
-
-      const syncing = yield* garminAs(garminOf({ syncing: true }))
-      yield* syncing
-        .expect(Locator.className('home-sub'))
-        .toHaveText('Garmin connecté · synchro en cours…')
-      yield* syncing.expect(Locator.className('home-garmin')).toBeAbsent()
-    })
-  )
-
-  test.effect(
-    'keeps a thing from the box, under the title and above the goals, in both layouts',
-    () =>
-      Effect.gen(function* () {
-        for (const features of [FEATURES, without('today')]) {
-          const { layer, memory } = home(features)
-          const play = yield* HtmlPlay.make(HomePage, {}).pipe(over(layer))
-          yield* play.expect(heading('À retenir')).toExist()
-          // What is late, then what is due today; the rest is on /memoire
-          yield* play
-            .expect(Locator.className('memory-home'))
-            .toHaveText(
-              /^À retenir.*Pas de mots de passe ici\.Rappeler le garage pour la courroie(hier) à 10:00.*Acheter des piles(aujourd’hui) à 20:00.*toute la mémoire →$/su
-            )
-          yield* play.expect(text('Dentiste')).toBeAbsent()
-          yield* play.expect(link('toute la mémoire →')).toHaveAttribute('href', '/memoire')
-          yield* play.expect(Locator.tag('main')).toHaveText(/À retenir.*Tes actions du jour/su)
-
-          yield* play.type(HtmlLocator.label('À retenir'), 'Appeler maman à 18h')
-          yield* play.click(HtmlLocator.role('button', { name: 'Garder' }))
-          yield* play
-            .expect(Locator.inside(Locator.className('memory-said'), Locator.className('good')))
-            .toHaveText('Gardé pour le jeudi 24 décembre à 18:00.')
-          yield* play.expect(text('Appeler maman à 18h')).toExist()
-          // Done, it leaves the home page
-          yield* play.click(HtmlLocator.role('button', { name: 'Fait : Acheter des piles' }))
-          yield* play.expect(text('Acheter des piles')).toBeAbsent()
-          assert.deepStrictEqual(memory.called[1], [
-            'ChangeThing',
-            { id: BATTERIES.id, done: true },
-          ])
-        }
-      })
-  )
-
-  test.effect(
-    'reads the things to remember again by itself: past midnight, today is yesterday',
-    () => {
-      const { layer, memory } = home(FEATURES)
-      return Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(HomePage, {})
-        const said = (part: string) => Locator.inside(Locator.className('memory-home'), text(part))
-        yield* play.expect(said('aujourd’hui à 20:00')).toExist()
-        memory.clock.at = Date.parse('2026-12-25T08:00:00.000Z')
-        yield* TestClock.adjust('1 minute')
-        yield* play.expect(said('hier à 20:00')).toExist()
-        yield* play.expect(said('aujourd’hui')).toBeAbsent()
-      }).pipe(over(layer))
-    }
-  )
-
-  test.effect('keeps the day’s actions, still ticked, when their read again fails', () => {
-    const { layer, goals } = home(FEATURES, {
-      calls: { Goals: readOnce(goalsTrackerOf([READING]).calls.Goals) },
-    })
+  test.effect('draws the dial when the settings ask for it, as when they say nothing', () => {
+    const { layer } = homeOf(DAY_VIEW, { home: 'dial' })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play.click(HtmlLocator.role('button', { name: 'Fait aujourd’hui : Lire dix pages' }))
+      yield* play.expect(Locator.tag('main')).toHaveAttribute('data-home', 'dial')
+      yield* play.expect(Locator.className('dial')).toExist()
+      yield* play.expect(heading('Ta journée')).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('makes a row that has a page a link to it, and the others plain', () => {
+    const { layer } = homeOf(DAY_VIEW)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
       yield* play
-        .expect(Locator.inside(Locator.className('goals-home'), HtmlLocator.role('alert')))
-        .toHaveText('Pas à jour : la dernière lecture a échoué.')
-      // What was read stays, and a tick still goes out from it
-      yield* play.click(
-        HtmlLocator.role('button', { name: 'Fait aujourd’hui : Téléphone hors de la chambre' })
-      )
-      assert.deepStrictEqual(goals.called, [
-        ['TickAction', { id: GOAL, action: READ, day: TODAY, done: true }],
-        ['TickAction', { id: GOAL, action: PHONE, day: TODAY, done: false }],
+        .expect(Locator.inside(thread, link('Footing 45’')))
+        .toHaveAttribute('href', '/semaine')
+      yield* play
+        .expect(Locator.inside(thread, link('Appeler le kiné')))
+        .toHaveAttribute('href', '/memoire')
+      yield* play.expect(Locator.inside(thread, text('Lire dix pages'))).toExist()
+      yield* play.expect(Locator.inside(thread, link('Lire dix pages'))).toBeAbsent()
+      yield* play.expect(Locator.inside(thread, heading('Quand tu veux'))).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('ticks a thing once, while it is sent, then undoes it', () => {
+    const { layer, called } = homeOf(DAY_VIEW, { slow: true })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      const box = Locator.inside(thread, button('Fait : Appeler le kiné'))
+      yield* play.expect(box).toHaveAttribute('aria-pressed', 'false')
+      yield* play.click(box)
+      // Shown at the tap; a second tap finds it waiting for the server, and nothing else goes out
+      yield* play.expect(box).toHaveAttribute('aria-pressed', 'true')
+      yield* play.expect(box).toBeDisabled()
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(box).toHaveAttribute('aria-pressed', 'true')
+      yield* play.click(box)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(box).toHaveAttribute('aria-pressed', 'false')
+      assert.deepStrictEqual(called, [
+        ['ChangeThing', { id: PHYSIO.id, done: true }],
+        ['ChangeThing', { id: PHYSIO.id, done: false }],
       ])
     }).pipe(over(layer))
   })
 
-  test.effect('says so when the day’s actions cannot be read', () => {
-    const { layer } = home(FEATURES, {
+  test.effect('ticks an action of a goal for today', () => {
+    const { layer, called } = homeOf(DAY_VIEW)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      const box = Locator.inside(thread, button('Fait : Lire dix pages'))
+      yield* play.click(box)
+      yield* play.expect(box).toHaveAttribute('aria-pressed', 'true')
+      assert.deepStrictEqual(called, [
+        ['TickAction', { id: GOAL, action: READ, day: DAY, done: true }],
+      ])
+    }).pipe(over(layer))
+  })
+
+  test.effect('says a refused tick beside its box, and leaves it as it was', () => {
+    const { layer } = homeOf(DAY_VIEW, { refuse: true })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      const box = Locator.inside(thread, button('Fait : Appeler le kiné'))
+      yield* play.click(box)
+      yield* play
+        .expect(Locator.inside(thread, HtmlLocator.role('alert')))
+        .toHaveText('Cette chose n’existe plus.')
+      yield* play.expect(box).toHaveAttribute('aria-pressed', 'false')
+    }).pipe(over(layer))
+  })
+
+  test.effect('folds what is done from three moments on, and keeps two in the day', () => {
+    const done = (id: string, clock: string) =>
+      moment({ id, title: id, clock, state: 'done', place: 'meals' })
+    const view = (count: number): DayView => ({
+      ...DAY_VIEW,
+      moments: [
+        ...Arr.take(
+          [done('Café', '07:20'), done('Petit-déjeuner', '07:40'), done('Thé', '09:00')],
+          count
+        ),
+        moment({ id: 'Déjeuner', clock: '12:30', place: 'meals' }),
+      ],
+    })
+    return Effect.gen(function* () {
+      const folded = yield* HtmlPlay.make(HomePage, {}).pipe(over(homeOf(view(3)).layer))
+      const fold = Locator.inside(thread, Locator.tag('details'))
+      yield* folded
+        .expect(Locator.inside(fold, Locator.tag('summary')))
+        .toHaveText('3 moments depuis ce matin')
+      yield* folded.expect(Locator.inside(fold, text('Petit-déjeuner'))).toExist()
+      yield* folded.expect(Locator.inside(fold, text('Déjeuner'))).toBeAbsent()
+
+      const open = yield* HtmlPlay.make(HomePage, {}).pipe(over(homeOf(view(2)).layer))
+      yield* open.expect(Locator.inside(thread, Locator.tag('details'))).toBeAbsent()
+      yield* open.expect(Locator.inside(thread, text('Petit-déjeuner'))).toExist()
+    })
+  })
+
+  test.effect('turns the dial with the arrow keys, and comes back to now', () => {
+    const view: DayView = {
+      ...DAY_VIEW,
+      moments: [
+        moment({
+          id: 'wake',
+          kind: 'wake',
+          clock: '06:51',
+          state: 'done',
+          place: 'health',
+          title: 'Réveil',
+        }),
+        moment({ id: 'lunch', kind: 'meal', clock: '12:30', place: 'meals', title: 'Déjeuner' }),
+      ],
+      anytime: [
+        moment({
+          id: 'run',
+          kind: 'session',
+          state: 'now',
+          place: 'sport',
+          title: 'Footing 45’',
+          minutes: 45,
+          href: '/semaine',
+        }),
+      ],
+    }
+    const { layer } = homeOf(view)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.expect(slider).toHaveAttribute('aria-valuenow', '1')
+      yield* play.focus(slider)
+      yield* play.press('ArrowRight')
+      yield* play.expect(slider).toHaveAttribute('aria-valuenow', '2')
+      yield* play.expect(Locator.inside(centre, heading('Déjeuner'))).toExist()
+      yield* play.expect(Locator.inside(centre, text('12:30'))).toExist()
+      yield* play.press('ArrowLeft')
+      yield* play.press('ArrowLeft')
+      yield* play.expect(Locator.inside(centre, heading('Réveil'))).toExist()
+      // Past the first, it stays there
+      yield* play.press('ArrowLeft')
+      yield* play.expect(slider).toHaveAttribute('aria-valuenow', '0')
+      yield* play.click(button('Revenir à maintenant'))
+      yield* play.expect(Locator.inside(centre, heading('Footing 45’'))).toExist()
+      yield* play.expect(button('Revenir à maintenant')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says what to do on a day with nothing in it', () => {
+    const { layer } = homeOf({ ...DAY_VIEW, moments: [], anytime: [] })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.expect(Locator.inside(centre, heading('Rien de prévu'))).toExist()
+      yield* play
+        .expect(Locator.inside(thread, Locator.className('note')))
+        .toHaveText('Rien pour l’instant. Dis-moi ce que tu manges, bois ou dois retenir.')
+      yield* play.expect(Locator.inside(thread, Locator.tag('li'))).toHaveCount(0)
+    }).pipe(over(layer))
+  })
+
+  // The server leaves out what a part that is off would give (day/view.ts); the page draws what is
+  // left, and links only to the pages that are on
+  const RACE = {
+    slug: SlugSchema.make('trail-des-cretes'),
+    name: 'Trail des Crêtes',
+    date: '2026-12-20',
+    days: 13,
+    km: 42.3,
+    predicted_s: null,
+  }
+  const NOTE = {
+    time: '2026-12-06T18:00:00.000Z',
+    day: '2026-12-06',
+    text: 'tiraillement en descente',
+    where: 'tendon rotulien, côté droit',
+  }
+  const FULL: DayView = {
+    ...dayOf({ food: food([{}]) }),
+    race: RACE,
+    goals: [{ id: GOAL, title: 'Lire chaque soir', done: 0, due: 0, verdict: null }],
+    notes: [NOTE],
+  }
+
+  test.effect('draws each part that is on', () => {
+    const { layer } = homeOf(FULL)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      for (const name of ['Énergie', 'Ta semaine', 'Ta nuit', 'Le cap']) {
+        yield* play.expect(heading(name)).toExist()
+      }
+      yield* play.expect(link('Le cap')).toHaveAttribute('href', '/objectifs')
+      yield* play.expect(text('nouveau')).toExist()
+      yield* play.expect(link(/^13jours/u)).toHaveAttribute('href', '/races/trail-des-cretes')
+      // Folded: its rows are read by their tags
+      const journal = Locator.className('journal')
+      yield* play
+        .expect(Locator.inside(journal, Locator.tag('summary')))
+        .toHaveText('Ton journal des 14 derniers jours')
+      yield* play
+        .expect(Locator.inside(journal, Locator.tag('a')))
+        .toHaveAttribute('href', /^\/body/u)
+    }).pipe(over(layer))
+  })
+
+  // The cap shows while either the races or the goals give it something
+  test.effect.each([
+    ['nutrition', { energy: null }, () => heading('Énergie')],
+    ['races', { race: null }, () => link(/^13jours/u)],
+    ['goals', { goals: [] }, () => text('nouveau')],
+    ['journal', { notes: [] }, () => text('Ton journal')],
+  ] as const)('leaves out what %s gives while it is off', ([feature, off, gone]) =>
+    Effect.gen(function* () {
+      const { layer } = homeOf(
+        { ...FULL, ...off },
+        { features: Arr.filter(FEATURES, (one) => one !== feature) }
+      )
+      const play = yield* HtmlPlay.make(HomePage, {}).pipe(over(layer))
+      yield* play.expect(gone()).toBeAbsent()
+      yield* play.expect(heading('Ta semaine')).toExist()
+    })
+  )
+
+  test.effect('names the body part of a note as plain words while the body map is off', () => {
+    const { layer } = homeOf(FULL, { features: Arr.filter(FEATURES, (one) => one !== 'body') })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      const journal = Locator.className('journal')
+      yield* play.expect(Locator.inside(journal, text('tendon rotulien, côté droit'))).toExist()
+      yield* play.expect(Locator.inside(journal, Locator.tag('a'))).toHaveCount(0)
+    }).pipe(over(layer))
+  })
+
+  test.effect('says so when the day cannot be read', () => {
+    const { layer } = homeOf(DAY_VIEW, {
       calls: {
-        Goals: () =>
+        Day: () =>
           Effect.fail(new Refused({ status: 500, message: 'The server could not answer.' })),
       },
     })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play
-        .expect(Locator.inside(Locator.className('goals-home'), HtmlLocator.role('alert')))
-        .toHaveText('Tes actions ne se chargent pas.')
+      yield* play.expect(HtmlLocator.role('alert')).toHaveText('Ta journée ne se charge pas.')
     }).pipe(over(layer))
   })
-
-  test.effect('ticks the day’s actions of the goals, and says a method is to adapt', () => {
-    const { layer, goals } = home(FEATURES)
-    return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(HomePage, {})
-      const reading = HtmlLocator.role('button', { name: 'Fait aujourd’hui : Lire dix pages' })
-      yield* play.expect(heading('Tes actions du jour')).toExist()
-      yield* play
-        .expect(
-          HtmlLocator.role('button', { name: 'Fait aujourd’hui : Téléphone hors de la chambre' })
-        )
-        .toHaveAttribute('aria-pressed', 'true')
-      yield* play
-        .expect(text('après m’être brossé les dents'))
-        .toHaveText('après m’être brossé les dents. 6 sur 7 en 7 jours')
-      // Read from the watch: no button, and at its right what the watch says today, as on its card
-      yield* play.expect(text('Couché avant 23:30')).toExist()
-      yield* play.expect(HtmlLocator.role('button', { name: /Couché avant/u })).toBeAbsent()
-      yield* play
-        .expect(
-          Locator.inside(
-            Locator.className('goals-home'),
-            Locator.inside(Locator.className('line-side'), Locator.className('good'))
-          )
-        )
-        .toHaveText('23:12')
-      // Ticked by hand: the rate under it is enough
-      yield* play
-        .expect(Locator.inside(Locator.className('goals-home'), Locator.className('line-side')))
-        .toHaveCount(1)
-      yield* play
-        .expect(Locator.inside(Locator.className('goals-home'), Locator.className('wait')))
-        .toHaveText('Une méthode est à adapter. voir →')
-      yield* play.expect(link('voir →')).toHaveAttribute('href', '/objectifs')
-      // Under the title, before the morning
-      yield* play.expect(Locator.tag('main')).toHaveText(/Tes actions du jour.*Ce matin/su)
-
-      yield* play.click(reading)
-      assert.deepStrictEqual(goals.called, [
-        ['TickAction', { id: GOAL, action: READ, day: TODAY, done: true }],
-      ])
-      yield* play.expect(reading).toHaveAttribute('aria-pressed', 'true')
-    }).pipe(over(layer))
-  })
-
-  test.effect('logs a coffee from the card, then undoes it', () => {
-    const { layer, tracker } = home(['today', 'caffeine'])
-    return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(HomePage, {})
-      const add = HtmlLocator.role('button', { name: '+ café' })
-      yield* play.expect(add).toHaveAttribute('aria-expanded', 'false')
-      yield* play.click(add)
-      yield* play.expect(add).toHaveAttribute('aria-expanded', 'true')
-      yield* play.click(HtmlLocator.role('button', { name: /^Double long/u }))
-      assert.deepStrictEqual(tracker.logged, [{ kind: 'double_long' }])
-      // The dashboard is read again: the line says the day with it, its drinks folded back
-      yield* play.expect(text('213 mg')).toExist()
-      yield* play.expect(text('2 boissons')).toExist()
-      yield* play.expect(Locator.className('cafe-quick')).toBeAbsent()
-
-      yield* play.click('Annuler : Double long de 09:20')
-      assert.deepStrictEqual(tracker.deleted, ['2026-03-10T09:20:00.000Z'])
-      yield* play.expect(text('63 mg')).toExist()
-      yield* play.expect(text('1 boisson')).toExist()
-      // One line: never the list of the day
-      yield* play.expect(drinks).toBeAbsent()
-    }).pipe(over(layer))
-  })
-
-  test.effect('says so when the dashboard cannot be read', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play
-        .expect(HtmlLocator.role('alert'))
-        .toHaveText('Le tableau de bord ne se charge pas.')
-    }).pipe(
-      over(
-        home([], {
-          calls: {
-            Dashboard: () =>
-              Effect.fail(new Refused({ status: 500, message: 'The server could not answer.' })),
-          },
-        }).layer
-      )
-    )
-  )
 
   test.effect('hydrates what the server rendered', () =>
     Effect.gen(function* () {
       const result = yield* ssr(HomePage, {})
-      assert.include(result.html, 'Trail des Crêtes')
-      assert.include(result.html, 'Journal, 14 jours')
-      assert.include(result.adopted, '/HomePage/CafeCard[]')
-      assert.include(result.adopted, '/HomePage/StackedColumns[weeks]')
-    }).pipe(over(home(FEATURES).layer))
+      assert.include(result.html, 'Footing 45’')
+      assert.include(result.adopted, '/HomePage/DayDial[2026-12-07]')
+    }).pipe(over(homeOf(DAY_VIEW).layer))
   )
 })

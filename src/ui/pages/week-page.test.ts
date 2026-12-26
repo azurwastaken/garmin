@@ -50,7 +50,8 @@ const HISTORY = Arr.flatMap(Arr.range(1, 4), (back) =>
   Arr.map([1, 3, 5], (offset) => run(back * 10 + offset, addDays(WEEK, -7 * back + offset)))
 )
 
-const SEUIL = plan(503, day(5), { name: 'Seuil 3 × 10 min', minutes: 60 })
+// Named as a plan names it, its day inside: the page writes it without
+const SEUIL = plan(503, day(5), { name: 'Seuil - sam 19/12 - 3 × 10 min', minutes: 60 })
 
 const INPUTS: WeekInputs = {
   week: WEEK,
@@ -127,7 +128,8 @@ const holding = (outer: Locator.Locator, inner: Locator.Locator) =>
   )
 
 const days = Locator.className('week-day')
-const coach = Locator.className('coach')
+const lead = Locator.className('lead')
+const hero = Locator.className('week-hero')
 const figures = Locator.className('figure')
 const today = Locator.attr('aria-current', 'date')
 const sessionOf = (name: string) => holding(Locator.className('session'), Locator.text(name))
@@ -140,10 +142,10 @@ describe('WeekPage', () => {
       assert.strictEqual(play.root.head().title, 'Semaine')
       assert.deepStrictEqual(weeks, [{}])
       yield* play.expect(HtmlLocator.role('heading', { name: 'Cette semaine', level: 1 })).toExist()
-      yield* play.expect(Locator.text('Du 14 décembre au 20 décembre')).toExist()
+      yield* play.expect(Locator.text('Du 14 au 20 décembre')).toExist()
       yield* play
-        .expect(coach)
-        .toHaveText('1 séance manquée sur 4 prévues.Il en reste 2 d’ici dimanche.')
+        .expect(lead)
+        .toHaveText('1 séance manquée sur 4 prévues. Il en reste 2 d’ici dimanche.')
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Semaine précédente' }))
         .toHaveAttribute('href', '/semaine?week=2026-12-07')
@@ -151,13 +153,18 @@ describe('WeekPage', () => {
 
       yield* play.expect(days).toHaveCount(7)
       yield* play
+        .expect(Locator.inside(today, HtmlLocator.role('heading', { level: 3 })))
+        .toHaveAttribute('aria-label', 'Aujourd’hui, jeudi 17 décembre')
+      yield* play
         .expect(today)
-        .toHaveText(/^Aujourd’hui, jeu\. 17 déc\.Fais la séance prévue, ta nuit le permet\./u)
-      yield* play.expect(sessionOf('Footing')).toHaveText('FaiteFooting52 min · 9,4 km · charge 71')
+        .toHaveText(/^Aujourd’hui17Fais la séance prévue, ta nuit le permet\./u)
+      yield* play.expect(sessionOf('Footing')).toHaveText(/^FaiteFooting52 min9,4 km/u)
+      yield* play.expect(Locator.inside(sessionOf('Footing'), Locator.text('charge 71'))).toExist()
+      yield* play.expect(sessionOf('Footing')).toHaveAttribute('data-state', 'done')
       yield* play
         .expect(Locator.inside(sessionOf('Footing'), HtmlLocator.role('link')))
         .toHaveAttribute('href', '/activities/9001')
-      yield* play.expect(sessionOf('Fractionné')).toHaveText('ManquéeFractionné50 min · 9 km')
+      yield* play.expect(sessionOf('Fractionné')).toHaveText('ManquéeFractionné50 min9 km')
       yield* play
         .expect(Locator.inside(sessionOf('Renfo A'), HtmlLocator.role('link', { name: 'Renfo A' })))
         .toHaveAttribute('href', '/renfo/seance?id=B')
@@ -170,10 +177,17 @@ describe('WeekPage', () => {
       yield* play
         .expect(HtmlLocator.role('heading', { name: 'Face aux 4 semaines d’avant', level: 2 }))
         .toExist()
-      yield* play.expect(figures).toHaveCount(5)
+      // The hours are the hero, held against the usual; the four other figures under it
       yield* play
-        .expect(holding(figures, Locator.text('Heures')))
-        .toHaveText('Heures0 h 52moyenne 2 h 30en cours')
+        .expect(hero)
+        .toHaveText('En mouvement cette semaine0 h 5235 % de tes 2 h 30 habituelles')
+      yield* play.expect(figures).toHaveCount(4)
+      yield* play
+        .expect(Locator.text('La semaine est en cours, ses chiffres montent jusqu’à dimanche.'))
+        .toExist()
+      yield* play
+        .expect(holding(figures, Locator.text('Charge')))
+        .toHaveText('Charge71moyenne 18039 % de l’habitude')
       yield* play.expect(holding(figures, Locator.text('Nuits'))).toHaveText('Nuits–inconnue')
 
       yield* play
@@ -188,9 +202,10 @@ describe('WeekPage', () => {
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Semaine du 28 sept.' }))
         .toHaveAttribute('href', '/semaine?week=2026-09-28')
-      yield* play
-        .expect(HtmlLocator.role('link', { name: 'Semaine du 14 déc.' }))
-        .toHaveAttribute('href', '/semaine?week=2026-12-14')
+      // The week read is lit, and leads nowhere: it is this page
+      yield* play.expect(HtmlLocator.role('link', { name: 'Semaine du 14 déc.' })).toBeAbsent()
+      yield* play.expect(Locator.className('lit')).toHaveCount(1)
+      yield* play.expect(Locator.text('Comment c’est calculé')).toExist()
     }).pipe(over(layer))
   })
 
@@ -198,7 +213,7 @@ describe('WeekPage', () => {
     const { layer, weeks, moves } = tracked()
     return Effect.gen(function* () {
       const play = yield* page()
-      const seuil = sessionOf('Seuil 3 × 10 min')
+      const seuil = sessionOf('Seuil · 3 × 10 min')
       const pick = Locator.inside(
         seuil,
         HtmlLocator.role('combobox', { name: 'Nouveau jour', hidden: true })
@@ -208,16 +223,16 @@ describe('WeekPage', () => {
       assert.deepStrictEqual(moves, [])
       yield* play
         .expect(Locator.inside(seuil, Locator.text('Ça change le calendrier', { exact: false })))
-        .toHaveText(/^« Seuil 3 × 10 min » passe au dimanche 20 décembre\./u)
+        .toHaveText(/^« Seuil · 3 × 10 min » passe au dimanche 20 décembre\./u)
       yield* play.click(HtmlLocator.role('button', { name: 'Confirmer', hidden: true }))
       assert.deepStrictEqual(moves, [
-        { schedule_id: 503, name: 'Seuil 3 × 10 min', from: day(5), to: day(6) },
+        { schedule_id: 503, name: 'Seuil - sam 19/12 - 3 × 10 min', from: day(5), to: day(6) },
       ])
       yield* play.expect(Locator.text('Ça change le calendrier', { exact: false })).toBeAbsent()
       assert.deepStrictEqual(weeks, [{}, {}])
       yield* play
-        .expect(holding(days, Locator.text('dim. 20 déc.')))
-        .toHaveText(/Seuil 3 × 10 min/u)
+        .expect(holding(days, HtmlLocator.role('heading', { name: 'dimanche 20 décembre' })))
+        .toHaveText(/Seuil · 3 × 10 min/u)
     }).pipe(over(layer))
   })
 
@@ -226,7 +241,7 @@ describe('WeekPage', () => {
     const { layer } = tracked(refusal)
     return Effect.gen(function* () {
       const play = yield* page()
-      const seuil = sessionOf('Seuil 3 × 10 min')
+      const seuil = sessionOf('Seuil · 3 × 10 min')
       const pick = Locator.inside(
         seuil,
         HtmlLocator.role('combobox', { name: 'Nouveau jour', hidden: true })
@@ -246,10 +261,10 @@ describe('WeekPage', () => {
       yield* play
         .expect(HtmlLocator.role('heading', { name: 'Semaine du 21 décembre', level: 1 }))
         .toExist()
-      yield* play.expect(coach).toHaveText('Aucune séance prévue sur la montre pour cette semaine.')
-      yield* play
-        .expect(holding(figures, Locator.text('Charge')))
-        .toHaveText('Charge–moyenne 153à venir')
+      yield* play.expect(lead).toHaveText('Aucune séance prévue sur la montre pour cette semaine.')
+      // Nothing measured yet, nothing planned: no figure, no hero
+      yield* play.expect(Locator.className('week-figures')).toBeAbsent()
+      yield* play.expect(hero).toBeAbsent()
       yield* play.expect(Locator.className('change')).toBeAbsent()
       yield* play.expect(Locator.className('move')).toHaveCount(0)
     }).pipe(
@@ -269,10 +284,17 @@ describe('WeekPage', () => {
   test.effect('reads a week without data right, and says when it cannot load', () =>
     Effect.gen(function* () {
       const play = yield* page()
-      yield* play.expect(coach).toHaveText('Aucune séance ni nuit enregistrée pour cette semaine.')
+      // What comes here, and the one thing to do, in place of the days, figures and change
       yield* play
-        .expect(HtmlLocator.role('heading', { name: 'Les chiffres de la semaine', level: 2 }))
-        .toExist()
+        .expect(Locator.className('empty'))
+        .toHaveText(
+          'Ta semaine se dessine ici dès que ta montre envoie une séance ou une nuit.Connecter Garmin'
+        )
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Connecter Garmin' }))
+        .toHaveAttribute('href', '/garmin')
+      yield* play.expect(lead).toBeAbsent()
+      yield* play.expect(days).toHaveCount(0)
       yield* play.expect(Locator.className('change')).toBeAbsent()
       yield* play.expect(HtmlLocator.role('link', { name: 'Semaine précédente' })).toBeAbsent()
     }).pipe(

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 
 import { FEATURES } from '../features.ts'
 
-import { placeOf, placesOf, SETTINGS } from './nav.ts'
+import { movementOf, placeOf, placesOf, SETTINGS } from './nav.ts'
 import { AppRoute } from './routes.ts'
 
 // Five places, a place's pages, the settings apart; the optional parts' pages only while they are on
@@ -101,5 +101,15 @@ describe('the navigation', () => {
     expect(placeAt('/garmin')).toBe('settings')
     expect(placeAt('/nope')).toBeNull()
     expect(placeAt('/login')).toBeNull()
+  })
+
+  test('says where a page comes from: under the one left, back over it, or neither', () => {
+    expect(movementOf('Activities', 'Activity')).toStrictEqual(['deeper'])
+    expect(movementOf('Race', 'Races')).toStrictEqual(['back'])
+    expect(movementOf('Strength', 'StrengthSession')).toStrictEqual(['deeper'])
+    // Side by side, or in another place, even a session opened from the day
+    expect(movementOf('Activities', 'Runs')).toStrictEqual([])
+    expect(movementOf('Home', 'Activity')).toStrictEqual([])
+    expect(movementOf('Home', 'Sleep')).toStrictEqual([])
   })
 })

@@ -166,7 +166,7 @@ export const caffeine = (extra: Partial<CaffeineToday> = {}): CaffeineToday => (
   ...extra,
 })
 
-export const connected: DayGarmin = {
+const connected: DayGarmin = {
   connected: true,
   trouble: null,
   syncing: false,

@@ -1,8 +1,8 @@
 import { Array as Arr, DateTime, Option, Order, String as Str, pipe } from 'effect'
 
 import type { CaffeineToday } from '../caffeine/kinetics.ts'
-import { addDays, daysBetween, parisWall } from '../days.ts'
-import { clock, longDay } from '../format.ts'
+import { addDays, daysBetween, minuteOf, parisWall } from '../days.ts'
+import { clock, longDay, sessionName } from '../format.ts'
 import type { GoalView } from '../goals/plans.ts'
 import type { Things } from '../memory/thing.ts'
 import { EASY_SWAP_MIN } from '../morning/decision.ts'
@@ -19,7 +19,7 @@ import { AppRoute } from '../ui/routes.ts'
 import { briefOf } from './brief.ts'
 import { partOf } from './day.ts'
 import type { DayGarmin, DayGoal, DayNight, DayRace, DayView, Energy } from './day.ts'
-import { momentsOf } from './moments.ts'
+import { dayMinute, momentsOf } from './moments.ts'
 import type { ActionToday, SessionToDo } from './moments.ts'
 import { weekOf } from './week.ts'
 
@@ -111,11 +111,12 @@ const sessionsOf = (morning: Morning): Array<SessionToDo> => {
     const decided = morning.decision.sessions[index]
     return {
       id: session.id === null ? 'proposal' : String(session.id),
-      name: session.name,
+      name: sessionName(session.name),
       sport: session.sport,
       minutes: session.minutes,
       decided: decided === undefined ? null : sessionDetail(decided, session.minutes, morning.day),
-      href: session.kind === 'strength' ? playerOf(morning, decided) : null,
+      // A strength session opens its player, any other the week, where it is planned
+      href: session.kind === 'strength' ? playerOf(morning, decided) : AppRoute.Week.href(),
       rest: decided?.action === 'rest',
     }
   })
@@ -214,13 +215,18 @@ const wallClock = (iso: string | null) =>
   )
 
 // Tonight's bedtime and the night it gives until the planned wake time
-const bedOf = (plan: Plan) =>
-  plan.kind === 'plan'
-    ? {
-        clock: clock(plan.tonight.bed_min),
-        sleep_s: (plan.tonight.wake_min - plan.tonight.bed_min) * 60,
-      }
-    : null
+// Tonight's bed and the sleep it gives; once its hour is past, the sleep still left before the wake
+const bedOf = (plan: Plan, now: string) => {
+  if (plan.kind !== 'plan') {
+    return null
+  }
+  const { bed_min, wake_min } = plan.tonight
+  const bed = clock(bed_min)
+  const past = dayMinute(now) > dayMinute(bed)
+  // The plan counts from noon
+  const left = (minuteOf(clock(wake_min)) - minuteOf(now) + 1440) % 1440
+  return { clock: bed, sleep_s: (past ? left : wake_min - bed_min) * 60, past }
+}
 
 // The night's clocks, when the latest sleep read is that night's
 const clocksOf = (sleep: DayFacts['sleep'], day: string) =>
@@ -264,7 +270,7 @@ export const dayViewOf = (input: DayInput): DayView => {
   const { sleep } = input.facts
   const sleep_s = input.night?.day === today ? input.night.sleep_s : null
   const activities = Arr.filter(input.facts.activities, (activity) => activity.day === today)
-  const bed = todayOn ? bedOf(input.sleep_plan) : null
+  const bed = todayOn ? bedOf(input.sleep_plan, wall.clock) : null
   const wake = sleep?.day === today ? wallClock(sleep.end) : null
   const open = openGoals(input.goals)
   const { moments, anytime } = momentsOf({
@@ -280,6 +286,7 @@ export const dayViewOf = (input: DayInput): DayView => {
     bed,
   })
   const energy = input.food === null ? null : energyOf(input.food)
+  const race = input.races === null ? null : raceOf(input.races, today)
   return {
     at,
     today,
@@ -297,6 +304,7 @@ export const dayViewOf = (input: DayInput): DayView => {
       energy,
       bed,
       moments: [...moments, ...anytime],
+      race,
       garmin: input.garmin,
     }),
     moments,
@@ -309,7 +317,7 @@ export const dayViewOf = (input: DayInput): DayView => {
       planned: input.facts.planned,
       load: input.load,
     }),
-    race: input.races === null ? null : raceOf(input.races, today),
+    race,
     goals: Arr.map(open, goalOf),
     status: morning.status,
     garmin: input.garmin,

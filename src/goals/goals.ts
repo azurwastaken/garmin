@@ -26,7 +26,7 @@ import {
   withTick,
   withValue,
 } from './goal.ts'
-import type { ActionInput, Goal, GoalInput, GoalList, OpenGoal, Plan } from './goal.ts'
+import type { ActionInput, Goal, GoalEdit, GoalInput, GoalList, OpenGoal, Plan } from './goal.ts'
 import { factsSpan, goalView, planQuestion } from './plans.ts'
 import type { GoalView } from './plans.ts'
 
@@ -44,10 +44,7 @@ export class Goals extends Context.Service<
     // Every goal as of today, as created
     readonly views: Effect.Effect<ReadonlyArray<GoalView>, Unreadable | SqlError.SqlError>
     readonly create: (input: GoalInput) => Effect.Effect<Goal, Refusal>
-    readonly edit: (
-      id: Instant,
-      edit: { readonly title?: string; readonly why?: string | null; readonly by?: string | null }
-    ) => Effect.Effect<Goal, Refusal>
+    readonly edit: (id: Instant, edit: GoalEdit) => Effect.Effect<Goal, Refusal>
     readonly setState: (id: Instant, to: Goal['state']['kind']) => Effect.Effect<Goal, Refusal>
     readonly start: (id: Instant, plan: Plan) => Effect.Effect<Goal, Refusal>
     readonly adapt: (id: Instant, action: Instant, to: ActionInput) => Effect.Effect<Goal, Refusal>

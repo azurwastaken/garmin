@@ -1,53 +1,364 @@
-/* --- The settings (ui/pages/SettingsPage.ts): each choice a row, as a table's --- */
-.settings {
+/* --- The settings (ui/pages/settings-page.ts): the look drawn to choose from, the parts as switches
+   grouped by place, the account's pages; and the accounts' rows (ui/pages/garmin-page.ts, ui/strava,
+   ui/yazio) and the access page --- */
+.settings-page {
   display: grid;
-  gap: 14px;
-  max-width: 640px;
+  gap: 48px;
+  max-width: 1040px;
 }
-.settings > section {
+.settings-page > .page-head {
+  margin-bottom: 0;
+}
+.settings-group {
+  display: grid;
+  gap: 16px;
   margin-top: 0;
 }
-.settings > [role='alert'] {
-  margin: 0;
+.group-head .sub {
+  max-width: 30em;
+  margin-top: 4px;
 }
-.settings .card > .muted {
-  font-size: 13px;
-  margin: 0 0 12px;
+@media (min-width: 1024px) {
+  .settings-group {
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
 }
-.choices {
+
+/* A choice of a few, each drawn: the radio is hidden behind its picture, the chosen one ringed
+   and ticked */
+.group-body:has(> .picks) {
+  display: grid;
+  gap: 32px;
+}
+.picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
   min-width: 0;
-  margin: 10px 0 0;
+  margin: 0;
   padding: 0;
   border: 0;
 }
-.choices legend {
+.picks legend {
+  margin-bottom: 8px;
   padding: 0;
-  margin-bottom: 6px;
-  font-size: 13px;
-  color: var(--muted);
+  color: var(--ink-2);
+  font: 620 14px/1.3 var(--sans);
 }
-.choice {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-  padding: 10px 0;
-  border-top: 1px solid var(--grid);
-  font-size: 14px;
+.pick {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 6px 6px 12px;
+  border-radius: var(--round-3);
+  background: var(--surface);
   color: var(--ink);
   cursor: pointer;
 }
-/* On the first line of its words */
-.choice input {
-  margin-top: 2px;
+.pick-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--round-2);
+  background: var(--page);
+  overflow: hidden;
 }
-.choice span {
+.pick-words {
   display: grid;
-  gap: 1px;
+  gap: 2px;
+  padding: 0 4px;
 }
-.choice strong {
-  font-weight: 600;
+.pick-words strong {
+  font-size: 15px;
+  font-weight: 620;
 }
-.choice small {
+.pick-words small {
+  color: var(--ink-2);
   font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+/* Over the picture's corner: empty, or ticked */
+.pick-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.75px solid var(--field);
+  border-radius: 50%;
+  background: var(--surface);
+  color: transparent;
+}
+.pick:has(:checked) {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.pick:has(:checked) .pick-check {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+.pick:has(:focus-visible) {
+  outline: 2px solid var(--place);
+  outline-offset: 3px;
+}
+@media (min-width: 600px) {
+  .picks {
+    gap: 12px;
+  }
+  .pick {
+    gap: 12px;
+    padding: 12px 12px 16px;
+  }
+  .pick-words strong {
+    font-size: 16px;
+  }
+  .pick-words small {
+    font-size: 14px;
+  }
+  .pick-check {
+    top: 20px;
+    right: 20px;
+    width: 28px;
+    height: 28px;
+  }
+}
+/* The home's arrangements, in the place's colours */
+.art-track {
+  fill: none;
+  stroke: var(--wash);
+  stroke-width: 7;
+}
+.art-mark {
+  fill: none;
+  stroke: var(--place);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.art-face,
+.art-tile {
+  fill: var(--surface);
+}
+.art-ink {
+  fill: var(--ink-2);
+}
+.art-soft {
+  fill: var(--line);
+}
+.art-sun,
+.art-mark-fill {
+  fill: var(--place);
+}
+.art-dot {
+  fill: var(--surface);
+  stroke: var(--axis);
+  stroke-width: 1.5;
+}
+.art-thread {
+  stroke: var(--line);
+  stroke-width: 2;
+}
+.art-line {
+  fill: none;
+  stroke: var(--place);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The parts, a switch a row, grouped by the place that shows them */
+.switch-board {
+  display: grid;
+  gap: 32px;
+}
+/* Wide, two columns that share the rows out evenly */
+@media (min-width: 1440px) {
+  .switch-board {
+    display: block;
+    columns: 2;
+    column-gap: 48px;
+  }
+  .switch-group {
+    break-inside: avoid;
+  }
+  .switch-group + .switch-group {
+    margin-top: 32px;
+  }
+}
+.switch-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--place-ink);
+  font: 620 14px/1.3 var(--sans);
+}
+.switch-group h3 .icon {
+  color: var(--place);
+}
+.switches {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.switches li + li {
+  border-top: 1px solid var(--grid);
+}
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 12px 0;
+  color: var(--ink);
+  font-size: 16px;
+  cursor: pointer;
+}
+.switch-words {
+  display: grid;
+  gap: 2px;
+}
+.switch-words strong {
+  font-weight: 620;
+}
+.switch-words small {
+  max-width: 34em;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+/* Off: an outlined track, the knob on the left; on: the place's fill, the knob on the right */
+.switch input[type='checkbox'] {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  border-radius: var(--pill);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.75px var(--field);
+  appearance: none;
+  cursor: pointer;
+}
+.switch input[type='checkbox']::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--field);
+}
+.switch input[type='checkbox']:checked {
+  background: var(--place);
+  box-shadow: none;
+}
+.switch input[type='checkbox']:checked::before {
+  translate: 20px 0;
+  background: var(--place-on);
+}
+.switch input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .switch input[type='checkbox'],
+  .switch input[type='checkbox']::before {
+    transition:
+      background 160ms,
+      translate 160ms;
+  }
+}
+
+/* The account's pages: rows that lead on */
+.settings-links {
+  margin: 0;
+  padding-block: 4px;
+  list-style: none;
+}
+.settings-links li + li {
+  border-top: 1px solid var(--grid);
+}
+.settings-links :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.settings-links :is(a, button) > span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.settings-links strong {
+  font-weight: 620;
+}
+.settings-links small {
+  color: var(--muted);
+}
+.settings-links .icon:first-child {
+  color: var(--ink-2);
+}
+.settings-links .icon:last-child {
+  color: var(--muted);
+}
+
+/* How the last change went, over the bar */
+.save-live .toast,
+.toast.failed {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 24px;
+}
+.toast.failed {
+  background: var(--critical);
+  color: var(--page);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .save-live .toast,
+  .toast.failed {
+    animation: rising 200ms ease-out;
+  }
+}
+@keyframes rising {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+/* The password: its form in one card, the reading width */
+.password-page {
+  max-width: 560px;
+}
+.password-page .card {
+  max-width: 460px;
+}
+.password-page form.stack {
+  max-width: none;
+}
+/* The way back over a page of the settings, a finger high */
+.settings-back {
+  margin-bottom: 0;
+}
+.settings-back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
 }
 /* --- end settings --- */

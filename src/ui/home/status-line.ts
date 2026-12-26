@@ -82,15 +82,17 @@ const UnwellNoDeps = Html.component({
       FailedUnwell: ({ reason }) => $.evolve({ pending: false, error: reason }),
     }),
   view: (h, model) =>
-    h.div.children(
-      h.button
-        .attr('type', 'button')
-        .class('secondary')
-        .disabled(model.pending)
-        .on('click', UnwellMessage.ClickedUnwell())
-        .children(UNWELL),
-      model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error)
-    ),
+    h.div
+      .class('unwell')
+      .children(
+        h.button
+          .attr('type', 'button')
+          .class('secondary small')
+          .disabled(model.pending)
+          .on('click', UnwellMessage.ClickedUnwell())
+          .children(UNWELL),
+        model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error)
+      ),
 })
 
 export const Unwell = UnwellNoDeps.pipe(Component.provide(SetStatus.layer))

@@ -18,7 +18,13 @@ import { GarminSync } from '../garmin/sync.ts'
 import type { SyncOutcome, SyncWait } from '../garmin/sync.ts'
 import { buildWorkout, findExercises, WorkoutSchema } from '../garmin/workout-builder.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
-import { ActionInputJson, GoalInputJson, PlanJson, StateKindJson } from '../goals/goal.ts'
+import {
+  ActionInputJson,
+  GoalInputJson,
+  ObstacleJson,
+  PlanJson,
+  StateKindJson,
+} from '../goals/goal.ts'
 import { Goals } from '../goals/goals.ts'
 import { Journal } from '../journal/log.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
@@ -1194,7 +1200,7 @@ const saveGoal = tool(
     name: 'save_goal',
     title: 'Create or change a goal',
     description:
-      'Without id: a new goal, from title, why, by (its date, not past) and measure (label, unit, start, target), each but title optional. With id: the title, why or by given (the others stay), or the state alone: reached or dropped closes the goal that day, open reopens it (a later day starts its method again, the first try kept). A closed goal changes only once reopened; a measure never changes. Write what the user asked for. Returns the goal.',
+      'Without id: a new goal, from title, why, obstacle, by (its date, not past) and measure (label, unit, start, target), each but title optional. With id: the title, why, obstacle or by given (the others stay), or the state alone: reached or dropped closes the goal that day, open reopens it (a later day starts its method again, the first try kept). A closed goal changes only once reopened; a measure never changes. Write what the user asked for. Returns the goal.',
     method: 'POST',
     path: '/goals',
     tags: ['goals'],
@@ -1207,6 +1213,9 @@ const saveGoal = tool(
       id: opt(GoalId.annotate({ description: 'A goal to change (goals); none for a new one' })),
       title: opt(GoalInputJson.fields.title),
       why: opt(GoalInputJson.fields.why),
+      obstacle: opt(
+        ObstacleJson.annotate({ description: 'What has stopped them so far, in their words' })
+      ),
       by: opt(GoalInputJson.fields.by.annotate({ description: 'The date it is for, or null' })),
       measure: opt(GoalInputJson.fields.measure),
       state: opt(StateKindJson),
@@ -1223,6 +1232,7 @@ const saveGoal = tool(
           return yield* goals.create({
             title: fields.title,
             why: fields.why ?? null,
+            obstacle: fields.obstacle ?? null,
             by: fields.by ?? null,
             measure: measure ?? null,
           })
@@ -1233,7 +1243,7 @@ const saveGoal = tool(
           })
         }
         const unchanged = Arr.every(
-          [fields.title, fields.why, fields.by],
+          [fields.title, fields.why, fields.obstacle, fields.by],
           (field) => field === undefined
         )
         if (state !== undefined && unchanged) {
@@ -1241,7 +1251,7 @@ const saveGoal = tool(
         }
         if (state !== undefined || unchanged) {
           return yield* new BadRequest({
-            message: 'Give the state alone, or the title, why or by to change.',
+            message: 'Give the state alone, or the title, why, obstacle or by to change.',
           })
         }
         return yield* goals.edit(id, fields)
