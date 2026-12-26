@@ -10,7 +10,7 @@ import type { Sent } from '../../strava/upload.ts'
 import { GarminTag } from '../queries/tags.ts'
 import { Api, failureOf } from '../rpc.ts'
 
-import { AccountRow, since } from './account-row.ts'
+import { AccountRow, dayOf, PARIS, since, timeOf } from './account-row.ts'
 import type { AccountState } from './account-row.ts'
 
 // The Strava account the app sends the watch's activities to, as a row of the accounts page: is it
@@ -38,12 +38,7 @@ const RESULTS: Record<Sent['result'], string> = {
   refused: 'refusée par Strava',
 }
 
-// The date and the time are written apart and joined here: what an ICU puts between them varies,
-// and the server's HTML and the browser's render must agree
-const PARIS = { locale: 'fr-FR', timeZone: 'Europe/Paris' } as const
 const longDayOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'long' })
-const dayOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'short' })
-const timeOf = DateTime.format({ ...PARIS, hour: '2-digit', minute: '2-digit' })
 
 // A day or an instant of the server's, one that is no date as it came
 const written = (iso: string, format: (at: DateTime.DateTime) => string) =>

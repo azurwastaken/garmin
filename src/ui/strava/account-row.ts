@@ -1,4 +1,4 @@
-import { Array as Arr, DateTime, Option } from 'effect'
+import { DateTime, Option } from 'effect'
 import type { View } from 'effect/ui'
 import type { Html } from 'effect/ui/html'
 
@@ -9,11 +9,11 @@ import type { IconName } from '../kit/icons.ts'
 // for or as whom, its state in a word, and its detail opened on demand. Shared by the page and the
 // accounts that are components of their own (ui/strava, ui/yazio).
 
-// The date and the time are written apart and joined here: what an ICU puts between them varies,
-// and the server's HTML and the browser's render must agree
-const PARIS = { locale: 'fr-FR', timeZone: 'Europe/Paris' } as const
-const dayOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'short' })
-const timeOf = DateTime.format({ ...PARIS, hour: '2-digit', minute: '2-digit' })
+// The date and the time are written apart and joined by each caller, for the accounts page and its
+// rows: what an ICU puts between them varies, and the server's HTML and the browser's render must agree
+export const PARIS = { locale: 'fr-FR', timeZone: 'Europe/Paris' } as const
+export const dayOf = DateTime.format({ ...PARIS, day: 'numeric', month: 'short' })
+export const timeOf = DateTime.format({ ...PARIS, hour: '2-digit', minute: '2-digit' })
 
 const MINUTE = 60_000
 
@@ -32,13 +32,6 @@ export const since = (iso: string, now: number | null) =>
       }
       return minutes < 60 ? `il y a ${minutes} min` : `il y a ${Math.floor(minutes / 60)} h`
     },
-  })
-
-// Names as said: « Withings », « Withings et Strava », « Withings, Strava et Yazio »
-export const namesSaid = (names: ReadonlyArray<string>) =>
-  Arr.matchRight(names, {
-    onEmpty: () => '',
-    onNonEmpty: (init, last) => (init.length === 0 ? last : `${Arr.join(init, ', ')} et ${last}`),
   })
 
 type Tone = 'good' | 'bad' | 'wait' | 'off'

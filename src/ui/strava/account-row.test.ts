@@ -1,9 +1,9 @@
 import { assert, describe, it as test } from '@effect/vitest'
 import { Effect } from 'effect'
 
-import { namesSaid, since } from './account-row.ts'
+import { since } from './account-row.ts'
 
-// When an account last did something, and the accounts named, as said
+// When an account last did something, as said
 
 const AT = '2026-12-26T11:00:00.000Z'
 const at = Date.parse(AT)
@@ -26,12 +26,3 @@ describe('since', () => {
     })
   )
 })
-
-test.effect('names one, two or three accounts', () =>
-  Effect.sync(() => {
-    assert.strictEqual(namesSaid([]), '')
-    assert.strictEqual(namesSaid(['Withings']), 'Withings')
-    assert.strictEqual(namesSaid(['Withings', 'Strava']), 'Withings et Strava')
-    assert.strictEqual(namesSaid(['Withings', 'Strava', 'Yazio']), 'Withings, Strava et Yazio')
-  })
-)

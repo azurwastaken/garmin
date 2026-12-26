@@ -1,6 +1,6 @@
 import { Array as Arr, Number as Num, String as Str, pipe } from 'effect'
 
-import { fmt, plural } from '../../format.ts'
+import { fmt, namesSaid, plural } from '../../format.ts'
 import { EQUIPMENT_LABEL, kgLabel } from '../../strength/loads.ts'
 import type { LoggedSet } from '../../strength/log.ts'
 import type { Step } from '../../strength/steps.ts'
@@ -151,10 +151,4 @@ export const summaryWords = (sets: number, changes: LoadChanges) => {
 }
 
 // Names inside a sentence: « a », « a et b », « a, b et c », each first letter lowered
-export const listed = (names: ReadonlyArray<string>) => {
-  const lowered = Arr.map(names, Str.uncapitalize)
-  const last = lowered.at(-1) ?? ''
-  return lowered.length < 2
-    ? last
-    : `${Arr.join(Arr.take(lowered, lowered.length - 1), ', ')} et ${last}`
-}
+export const listed = (names: ReadonlyArray<string>) => namesSaid(Arr.map(names, Str.uncapitalize))
