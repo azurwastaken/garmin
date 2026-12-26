@@ -149,10 +149,15 @@ const GoalStateJson = Schema.Union([
 // What a goal's state is asked to become
 export const StateKindJson = Schema.Literals(['open', 'reached', 'dropped'])
 
+// What has stopped the person so far: the methods must get around it
+export const ObstacleJson = Schema.NullOr(Text(1000))
+
 const GoalJson = Schema.Struct({
   id: InstantSchema,
   title: Text(200),
   why: Schema.NullOr(Text(1000)),
+  // Absent from the goals written before it was asked
+  obstacle: Schema.optionalKey(ObstacleJson),
   by: Schema.NullOr(StatusDay),
   state: GoalStateJson,
   measure: Schema.NullOr(MeasureJson),
@@ -179,10 +184,13 @@ export type GoalList = ReadonlyArray<Goal>
 export const GoalInputJson = Schema.Struct({
   title: Text(200),
   why: Schema.NullOr(Text(1000)),
+  obstacle: Schema.optionalKey(ObstacleJson),
   by: Schema.NullOr(StatusDay),
   measure: Schema.NullOr(MeasureInputJson),
 })
 export type GoalInput = typeof GoalInputJson.Type
+// What changes in a goal, the rest left as it is
+export type GoalEdit = Partial<Omit<GoalInput, 'measure'>>
 
 const CLOSED = 'Cet objectif est terminé. Rouvre-le d’abord.'
 const GONE = 'Cet objectif n’existe plus.'
@@ -308,7 +316,7 @@ export const withState = (
 
 export const editedGoal = (
   goal: OpenGoal,
-  edit: { readonly title?: string; readonly why?: string | null; readonly by?: string | null },
+  edit: GoalEdit,
   at: number
 ): Result.Result<Goal, string> =>
   // A date that passed while the goal was open stays as it is

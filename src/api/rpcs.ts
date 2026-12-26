@@ -307,6 +307,7 @@ export class WebRpcs extends RpcGroup.make(
       id: InstantSchema,
       title: GoalInputJson.fields.title,
       why: GoalInputJson.fields.why,
+      obstacle: GoalInputJson.fields.obstacle,
       by: GoalInputJson.fields.by,
     },
     success: Json<Goal>(),

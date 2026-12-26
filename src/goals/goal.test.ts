@@ -299,6 +299,10 @@ describe('a new goal and its fields', () => {
       ...late,
       title: 'Lire',
     })
+    expect(succeeded(editedGoal(late, { obstacle: 'Mon téléphone au lit' }, AT))).toStrictEqual({
+      ...late,
+      obstacle: 'Mon téléphone au lit',
+    })
     expect(editedGoal(late, { by: '2026-12-02' }, AT)).toStrictEqual(
       Result.fail('Cette date est déjà passée.')
     )
