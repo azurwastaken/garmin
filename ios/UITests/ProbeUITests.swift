@@ -71,15 +71,15 @@ final class ProbeUITests: XCTestCase {
     sleep(4)
     picture("7-placed")
     words("placed-tree", board.debugDescription)
-    for (name, cold) in [("cold", true), ("warm", false)] {
+    for (name, cold) in [("cold", true), ("cold again", true), ("warm", false)] {
       if cold { app.terminate() } else { XCUIDevice.shared.press(.home) }
       sleep(2)
       let link = board.buttons["Ranger"].firstMatch
       XCTAssert(link.waitForExistence(timeout: 20))
       link.tap()
-      sleep(6)
+      sleep(10)
       picture("9-\(name)")
-      print("PROBE link", name, app.state.rawValue, app.staticTexts["probe"].firstMatch.label)
+      print("PROBE link", name, app.state.rawValue, app.staticTexts["came"].firstMatch.label)
     }
   }
 }

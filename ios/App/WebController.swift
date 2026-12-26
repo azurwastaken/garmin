@@ -5,7 +5,8 @@ import WebKit
 final class WebController: UIViewController {
   let web = WKWebView()
   let label = UILabel()
-  var came = ""
+  let heard = UILabel()
+  var came = "" { didSet { heard.text = came } }
   override func loadView() { view = web }
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -16,6 +17,10 @@ final class WebController: UIViewController {
     label.font = .systemFont(ofSize: 1)
     label.frame = CGRect(x: 0, y: 200, width: 10, height: 10)
     view.addSubview(label)
+    heard.accessibilityIdentifier = "came"
+    heard.font = .systemFont(ofSize: 1)
+    heard.frame = CGRect(x: 0, y: 220, width: 10, height: 10)
+    view.addSubview(heard)
     NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
       MainActor.assumeIsolated { self.tell() }
     }
