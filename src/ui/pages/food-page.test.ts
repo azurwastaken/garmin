@@ -3,6 +3,7 @@ import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Layer, String as Str } from 'effect'
 import type { Duration } from 'effect'
 import { TestClock } from 'effect/testing'
+import { Router } from 'effect/ui'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
@@ -13,6 +14,7 @@ import { eaten } from '../../food/food.ts'
 import type { Helping } from '../../food/food.ts'
 import { eatenDays, eatenOn } from '../../nutrition/eaten.ts'
 import type { FoodEntry } from '../../nutrition/eaten.ts'
+import { App } from '../app.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
@@ -515,6 +517,34 @@ describe('FoodPage', () => {
       }).pipe(over(layer))
     }
   )
+
+  test.effect('neither moves nor takes the focus again when Back brings the page back', () => {
+    const { layer } = diaryOf(
+      [],
+      {},
+      {
+        Settings: () => Effect.succeed({ theme: 'paper' as const, features: ['nutrition'] }),
+      }
+    )
+    // How many times a meal's « Ajouter » brought the adding into view, by the app's log
+    const asked = (play: Effect.Success<ReturnType<typeof page>>) =>
+      Arr.filter(Str.split(TestHost.formatTimeline(play.root.log()), '\n'), (line) =>
+        Str.includes(' MountStarted ShowAsked')(line)
+      ).length
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const router = yield* Router.Router
+      yield* play.click(button('Ajouter un aliment au dîner'))
+      yield* play.click(button(/^Skyr/u))
+      yield* play.expect(HtmlLocator.role('status')).toHaveText(/^Ajouté au dîner : Skyr/u)
+      assert.strictEqual(asked(play), 1)
+      yield* router.navigate('/settings')
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Réglages', level: 1 })).toExist()
+      yield* router.back
+      yield* play.expect(button('Ajouter un aliment au dîner')).toExist()
+      assert.strictEqual(asked(play), 1)
+    }).pipe(over(Layer.merge(layer, Router.memory({ routes: AppRoute, url: '/repas' }))))
+  })
 
   test.effect('shows no day to come', () => {
     const { layer } = diaryOf([])

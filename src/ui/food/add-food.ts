@@ -462,8 +462,8 @@ const AddFoodNoDeps = Html.component({
   }),
   model: AddFoodModel,
   message: AddFoodMessage,
-  // Back never brings a question or a write in flight with it
-  restore: (model) => UiStruct.evolve(model, { pending: false, reading: false }),
+  // Back never brings a question or a write in flight with it, nor a tap that moves the page
+  restore: (model) => UiStruct.evolve(model, { pending: false, reading: false, asks: 0 }),
 }).make({
   init: () => ({
     text: '',
