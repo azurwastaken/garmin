@@ -132,8 +132,8 @@ export const placesOf = (features: ReadonlyArray<Feature>): ReadonlyArray<Place>
 // The Réglages menu, then the way out
 export const SETTINGS: Arr.NonEmptyReadonlyArray<Page> = [
   { route: 'Settings', href: AppRoute.Settings.href(), label: 'Apparence et fonctions' },
-  { route: 'Garmin', href: AppRoute.Garmin.href(), label: 'Connexion Garmin' },
-  { route: 'Access', href: AppRoute.Access.href(), label: 'Accès MCP' },
+  { route: 'Garmin', href: AppRoute.Garmin.href(), label: 'Tes comptes' },
+  { route: 'Access', href: AppRoute.Access.href(), label: 'Accès pour Claude' },
   { route: 'Password', href: AppRoute.Password.href(), label: 'Mot de passe' },
 ]
 

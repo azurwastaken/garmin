@@ -41,13 +41,11 @@ const Rows = <M>(h: Html.H<M>, test: BloodTestView, today: string) => {
   return [
     ...Alerts(h, test, today),
     look.length > 0 &&
-      h.section
-        .class('blood-look')
-        .children(
-          h.h2('À regarder d’abord'),
-          h.p.class('sub').children('Ce que les règles relèvent, pas un diagnostic.'),
-          RowList(h, 'À regarder', look, today)
-        ),
+      h.section.children(
+        h.h2('À regarder d’abord'),
+        h.p.class('sub').children('Ce que les règles relèvent, pas un diagnostic.'),
+        RowList(h, 'À regarder', look, today)
+      ),
     (fine.length > 0 || unranked.length > 0) &&
       h.section
         .class('blood-others')

@@ -93,7 +93,10 @@ const judgedLine = (light: Light, sleep_s: number | null): Line => {
 const nothingFromTheWatch = ({ garmin, verdict, sleep_s }: BriefInput) =>
   !garmin.connected && verdict?.kind !== 'judged' && sleep_s === null
 
-const CONNECT: Line = ['Connecte ta montre Garmin pour que ta journée se remplisse.']
+const CONNECT: Line = [
+  link('Connecte ta montre Garmin', AppRoute.Garmin.href()),
+  ' pour que ta journée se remplisse.',
+]
 
 const nightLine = (input: BriefInput): Line | null => {
   const { verdict, sleep_s, garmin } = input
@@ -487,13 +490,9 @@ const actionOf = (input: BriefInput): Brief['action'] => {
   }
   // The connection only where the day has nothing of its own: a button about something else is
   // worse than none
-  const { garmin } = input
-  return garmin.trouble === null || !nothingFromTheWatch(input)
-    ? null
-    : {
-        label: garmin.connected ? 'Reconnecter Garmin' : 'Connecter Garmin',
-        href: AppRoute.Garmin.href(),
-      }
+  return nothingFromTheWatch(input)
+    ? { label: 'Connecter Garmin', href: AppRoute.Garmin.href() }
+    : null
 }
 
 export const briefOf = (input: BriefInput): Brief => ({

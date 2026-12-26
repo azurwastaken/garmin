@@ -316,6 +316,13 @@ const caffeineOf = (sleep: CaffeineVsSleep): Association | Waiting => {
   }
 }
 
+// Before and after are said from now, whichever is the better
+const sinceSentence = (before: number, after: number) => {
+  const points = Math.round(Math.abs(after - before))
+  const than = `${points === 1 ? 'un point' : `${fmt(points)} points`} de ${after > before ? 'plus' : 'moins'} qu’avant`
+  return `Depuis tes compléments, ton score de sommeil est de ${fmt(after)} en moyenne, ${points === 0 ? 'comme avant' : than}.`
+}
+
 // The nights since the first supplement against the 28 days before it
 const supplementsOf = (tags: Tags): Association | Waiting | null => {
   const since = tags.supplements
@@ -334,13 +341,11 @@ const supplementsOf = (tags: Tags): Association | Waiting | null => {
     {
       key: 'before',
       label: `${TAG_BEFORE_DAYS} jours avant`,
-      when: 'avant tes compléments',
       side: since.before,
     },
     {
       key: 'after',
       label: `depuis le ${first}`,
-      when: 'depuis tes compléments',
       side: since.after,
     },
   ] as const
@@ -361,9 +366,7 @@ const supplementsOf = (tags: Tags): Association | Waiting | null => {
     key: 'supplements',
     title: TITLE.supplements,
     about: ABOUT.supplements,
-    sentence: afterBest
-      ? sentenceOf({ when: after.when, score: a.mean }, { when: before.when, score: b.mean })
-      : sentenceOf({ when: before.when, score: b.mean }, { when: after.when, score: a.mean }),
+    sentence: sinceSentence(b.mean, a.mean),
     strength: strengthOf(gap, noise),
     weight: noise > 0 ? gap / noise : 0,
     groups: [

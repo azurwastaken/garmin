@@ -208,7 +208,7 @@ describe('associationsOf', () => {
     assert.strictEqual(supplements?.strength, 'net')
     assert.strictEqual(
       supplements?.sentence,
-      'Avant tes compléments, ton score de sommeil est de 85 en moyenne, 3 points de plus que depuis tes compléments.'
+      'Depuis tes compléments, ton score de sommeil est de 83 en moyenne, 3 points de moins qu’avant.'
     )
     const { waiting } = associationsOf(
       insightsOf({

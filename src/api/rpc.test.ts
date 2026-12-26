@@ -365,9 +365,9 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           expect(Arr.map(refused, (refusal) => refusal.message)).toStrictEqual([
             'La partie Nutrition est éteinte. Rallume-la dans les Réglages.',
             'La partie Nutrition est éteinte. Rallume-la dans les Réglages.',
-            'La partie Prises de sang est éteinte. Rallume-la dans les Réglages.',
-            'La partie Prises de sang est éteinte. Rallume-la dans les Réglages.',
-            'La partie Prises de sang est éteinte. Rallume-la dans les Réglages.',
+            'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
+            'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
+            'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Objectifs est éteinte. Rallume-la dans les Réglages.',
             'La partie Objectifs est éteinte. Rallume-la dans les Réglages.',
             'La partie Mémoire est éteinte. Rallume-la dans les Réglages.',

@@ -156,7 +156,7 @@ const consentPage = (request: AuthorizeRequest, authorization: Authorization) =>
 <ul>
 <li>Il pourra lire toutes tes données : activités, sommeil, santé, synchronisations.</li>
 <li>Lecture seule : il ne peut rien modifier, ni sur Garmin ni ici.</li>
-<li>Jusqu’à ce que tu le révoques sur <a href="/access">Accès MCP</a>, ou changes le mot de passe.</li>
+<li>Jusqu’à ce que tu le révoques sur <a href="/access">Accès pour Claude</a>, ou changes le mot de passe.</li>
 </ul>
 <p>Retour vers <code>${escapeHtml(back.host)}</code>. Si tu n’as pas lancé cette connexion, refuse.</p>
 <form method="post" action="/oauth/authorize">${hidden}<div class="actions"><button class="primary" type="submit" name="decision" value="allow">Autoriser</button><button class="secondary" type="submit" name="decision" value="deny">Refuser</button></div></form>`

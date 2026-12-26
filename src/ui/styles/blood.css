@@ -77,7 +77,7 @@
 }
 .blood-value {
   flex: none;
-  font: 700 24px/1.1 var(--figure);
+  font: var(--figure-weight) 24px/1.1 var(--figure);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

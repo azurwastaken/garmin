@@ -388,7 +388,7 @@ const sessionText = (
     }
     case 'swap_easy': {
       return said(
-        `Remplace par ${Math.round(Math.min(session.minutes ?? EASY_SWAP_MIN, EASY_SWAP_MIN))}' facile${cue}`
+        `Remplace par ${Math.round(Math.min(session.minutes ?? EASY_SWAP_MIN, EASY_SWAP_MIN))} min en facile${cue}`
       )
     }
     case 'lighten': {
@@ -499,7 +499,7 @@ const freeDayText = (input: DecisionInput, pain: PainLevel): string => {
     return 'Rien de prévu : repos, pas de course'
   }
   if (heldBack(input.light) || pain === 'cap') {
-    return `Rien de prévu : repos, ou ${EASY_SWAP_MIN}' facile au plus`
+    return `Rien de prévu : repos, ou ${EASY_SWAP_MIN} min en facile au plus`
   }
   return 'Rien de prévu : repos, ou une sortie libre facile'
 }

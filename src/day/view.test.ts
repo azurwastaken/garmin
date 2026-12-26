@@ -90,7 +90,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonjour.',
       'Tu as dormi 7 h 21, mais ton corps récupère encore.',
-      "Remplace par 30' facile.",
+      'Remplace par 30 min en facile.',
       '[Voir la séance → /semaine]',
     ],
   ],
@@ -123,7 +123,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonjour.',
       'Encore quelques nuits avant de lire ta récupération.',
-      "Rien de prévu : repos, ou 30' facile au plus.",
+      'Rien de prévu : repos, ou 30 min en facile au plus.',
     ],
   ],
   [
@@ -324,7 +324,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Bonjour.',
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
       'Ton quadriceps droit est à 4 sur 10, et ça monte.',
-      "Remplace par 30' facile, arrête si la douleur dépasse 3/10.",
+      'Remplace par 30 min en facile, arrête si la douleur dépasse 3/10.',
       '[Voir la séance → /semaine]',
     ],
   ],

@@ -68,7 +68,7 @@ export const FEATURE_LABELS: Record<Feature, { readonly name: string; readonly a
   },
   body: { name: 'Corps', about: 'La carte du corps en 3D, pour situer une douleur.' },
   blood: {
-    name: 'Prises de sang',
+    name: 'Bilans sanguins',
     about:
       'Tes analyses lues depuis le PDF ou une photo, ce qui sort des bornes, ce qui a vraiment changé.',
   },
