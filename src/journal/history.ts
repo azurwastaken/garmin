@@ -93,6 +93,18 @@ const trendOf = (pins: ReadonlyArray<BodyPin>): StructureTrend | null => {
   }
 }
 
+export type PainTrend = 'worse' | 'steady' | 'better'
+
+// How a pain goes: its latest note against the one before it, the one reading of the home and the
+// body page; steady with a single note
+export const painTrend = (series: ReadonlyArray<{ readonly pain: number }>): PainTrend => {
+  const [before, latest] = Arr.takeRight(series, 2)
+  if (before === undefined || latest === undefined || latest.pain === before.pain) {
+    return 'steady'
+  }
+  return latest.pain > before.pain ? 'worse' : 'better'
+}
+
 const worstNowFirst = Order.combine(
   Order.mapInput(Order.flip(Order.Number), (trend: StructureTrend) => trend.latest_pain),
   Order.mapInput(Order.flip(Order.String), (trend: StructureTrend) => trend.last_day)

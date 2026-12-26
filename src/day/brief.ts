@@ -3,6 +3,7 @@ import { Array as Arr, Number as Num, Option, String as Str, pipe } from 'effect
 import { plainArea } from '../anatomy/area.ts'
 import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import { fmt, hours } from '../format.ts'
+import type { PainTrend } from '../journal/history.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
 import { PAIN_STOP } from '../morning/decision.ts'
@@ -32,7 +33,7 @@ export interface BriefInput {
   readonly pains: ReadonlyArray<{
     readonly label: string
     readonly latest: number
-    readonly trend: 'worse' | 'steady' | 'better'
+    readonly trend: PainTrend
   }>
   // Today's
   readonly activities: ReadonlyArray<WeekActivity>

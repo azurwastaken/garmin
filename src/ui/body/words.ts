@@ -2,6 +2,7 @@ import { Array as Arr, Option, String as Str } from 'effect'
 
 import { areaOf } from '../../anatomy/area.ts'
 import { dayWords } from '../../format.ts'
+import { painTrend } from '../../journal/history.ts'
 import type { StructureTrend } from '../../journal/history.ts'
 import { PAIN_CAP, PAIN_STOP, painZone } from '../../morning/decision.ts'
 
@@ -38,13 +39,17 @@ const trendClause = (trend: Trend, plural: boolean, today: string) =>
       `${plural ? 'sont' : 'est'} à ${trend.latest_pain} sur 10 depuis ta note ${ofDay(trend.last_day, today)}`,
     onSome: (before) => {
       const against = `${trend.latest_pain} sur 10 contre ${before.pain} ${dayWords(before.day, today)}`
-      if (trend.latest_pain < before.pain) {
-        return `${plural ? 'vont' : 'va'} mieux, ${against}`
+      switch (painTrend(trend.series)) {
+        case 'better': {
+          return `${plural ? 'vont' : 'va'} mieux, ${against}`
+        }
+        case 'worse': {
+          return `${plural ? 'font' : 'fait'} plus mal, ${against}`
+        }
+        case 'steady': {
+          return `${plural ? 'restent' : 'reste'} à ${trend.latest_pain} sur 10 depuis ${dayWords(before.day, today)}`
+        }
       }
-      if (trend.latest_pain > before.pain) {
-        return `${plural ? 'font' : 'fait'} plus mal, ${against}`
-      }
-      return `${plural ? 'restent' : 'reste'} à ${trend.latest_pain} sur 10 depuis ${dayWords(before.day, today)}`
     },
   })
 
@@ -93,12 +98,17 @@ export const trendWords = (trend: Pick<StructureTrend, 'latest_pain' | 'series'>
   Option.match(previousOf(trend), {
     onNone: () => 'Une note',
     onSome: (before) => {
-      if (trend.latest_pain < before.pain) {
-        return `En baisse, ${before.pain} puis ${trend.latest_pain}`
+      switch (painTrend(trend.series)) {
+        case 'better': {
+          return `En baisse, ${before.pain} puis ${trend.latest_pain}`
+        }
+        case 'worse': {
+          return `En hausse, ${before.pain} puis ${trend.latest_pain}`
+        }
+        case 'steady': {
+          return `Stable à ${trend.latest_pain}`
+        }
       }
-      return trend.latest_pain > before.pain
-        ? `En hausse, ${before.pain} puis ${trend.latest_pain}`
-        : `Stable à ${trend.latest_pain}`
     },
   })
 
