@@ -19,7 +19,7 @@ export class MoveWorkout extends UiRpc.CommandService<MoveWorkout>()('coach/Move
   invalidates: () => [GarminTag],
 }) {}
 
-export const MoveFormMessage = UiSchema.TaggedEnum({
+const MoveFormMessage = UiSchema.TaggedEnum({
   PickedDay: { to: Schema.String },
   AskedMove: {},
   Confirmed: {},

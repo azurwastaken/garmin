@@ -133,7 +133,7 @@ export interface Figure {
   readonly word: string
 }
 
-export type ChangeKind = 'load' | 'missed' | 'sleep' | 'strength' | 'protein' | 'go_on'
+type ChangeKind = 'load' | 'missed' | 'sleep' | 'strength' | 'protein' | 'go_on'
 
 export interface Change {
   readonly kind: ChangeKind
@@ -143,7 +143,7 @@ export interface Change {
   readonly link: 'next' | 'sleep' | 'strength' | 'food' | null
 }
 
-export interface VolumeWeek {
+interface VolumeWeek {
   readonly week: string
   readonly run_h: number
   readonly bike_h: number
@@ -746,7 +746,7 @@ export const weekOf = (inputs: WeekInputs): Week => {
   const { week, today } = inputs
   const sunday = addDays(week, 6)
   const when = whenOf(week, today)
-  const mondays = referenceMondays(week, inputs.first_day)
+  const earlier = referenceMondays(week, inputs.first_day)
   const nightsWithin = (from: string, to: string) =>
     Arr.map(
       Arr.filter(inputs.nights, (night) => night.day >= from && night.day <= to),
@@ -754,7 +754,7 @@ export const weekOf = (inputs: WeekInputs): Week => {
     )
   const measured: Measured = {
     week: totalsOf(inWeek(inputs.activities, week)),
-    reference: Arr.map(mondays, (monday) => totalsOf(inWeek(inputs.activities, monday))),
+    reference: Arr.map(earlier, (monday) => totalsOf(inWeek(inputs.activities, monday))),
     nights: nightsWithin(week, sunday),
     referenceNights: nightsWithin(addDays(week, -7 * REFERENCE_WEEKS), addDays(week, -1)),
   }
@@ -768,7 +768,7 @@ export const weekOf = (inputs: WeekInputs): Week => {
       Arr.map(day.sessions, (session) => ({ ...session, day: day.day }))
     ),
     measured,
-    referenceWeeks: mondays.length,
+    referenceWeeks: earlier.length,
     ratio:
       measured.week.load !== null && referenceLoad !== null && referenceLoad > 0
         ? measured.week.load / referenceLoad
@@ -786,7 +786,7 @@ export const weekOf = (inputs: WeekInputs): Week => {
     next: addDays(week, 7) <= lastWeek ? addDays(week, 7) : null,
     says: saysOf(facts),
     days,
-    reference_weeks: mondays.length,
+    reference_weeks: earlier.length,
     figures: figuresOf(measured, when),
     change: changeOf(facts),
     move_days: moveDaysOf(week, today),
