@@ -50,7 +50,8 @@ const HISTORY = Arr.flatMap(Arr.range(1, 4), (back) =>
   Arr.map([1, 3, 5], (offset) => run(back * 10 + offset, addDays(WEEK, -7 * back + offset)))
 )
 
-const SEUIL = plan(503, day(5), { name: 'Seuil 3 × 10 min', minutes: 60 })
+// Named as a plan names it, its day inside: the page writes it without
+const SEUIL = plan(503, day(5), { name: 'Seuil - sam 19/12 - 3 × 10 min', minutes: 60 })
 
 const INPUTS: WeekInputs = {
   week: WEEK,
@@ -212,7 +213,7 @@ describe('WeekPage', () => {
     const { layer, weeks, moves } = tracked()
     return Effect.gen(function* () {
       const play = yield* page()
-      const seuil = sessionOf('Seuil 3 × 10 min')
+      const seuil = sessionOf('Seuil · 3 × 10 min')
       const pick = Locator.inside(
         seuil,
         HtmlLocator.role('combobox', { name: 'Nouveau jour', hidden: true })
@@ -222,16 +223,16 @@ describe('WeekPage', () => {
       assert.deepStrictEqual(moves, [])
       yield* play
         .expect(Locator.inside(seuil, Locator.text('Ça change le calendrier', { exact: false })))
-        .toHaveText(/^« Seuil 3 × 10 min » passe au dimanche 20 décembre\./u)
+        .toHaveText(/^« Seuil · 3 × 10 min » passe au dimanche 20 décembre\./u)
       yield* play.click(HtmlLocator.role('button', { name: 'Confirmer', hidden: true }))
       assert.deepStrictEqual(moves, [
-        { schedule_id: 503, name: 'Seuil 3 × 10 min', from: day(5), to: day(6) },
+        { schedule_id: 503, name: 'Seuil - sam 19/12 - 3 × 10 min', from: day(5), to: day(6) },
       ])
       yield* play.expect(Locator.text('Ça change le calendrier', { exact: false })).toBeAbsent()
       assert.deepStrictEqual(weeks, [{}, {}])
       yield* play
         .expect(holding(days, HtmlLocator.role('heading', { name: 'dimanche 20 décembre' })))
-        .toHaveText(/Seuil 3 × 10 min/u)
+        .toHaveText(/Seuil · 3 × 10 min/u)
     }).pipe(over(layer))
   })
 
@@ -240,7 +241,7 @@ describe('WeekPage', () => {
     const { layer } = tracked(refusal)
     return Effect.gen(function* () {
       const play = yield* page()
-      const seuil = sessionOf('Seuil 3 × 10 min')
+      const seuil = sessionOf('Seuil · 3 × 10 min')
       const pick = Locator.inside(
         seuil,
         HtmlLocator.role('combobox', { name: 'Nouveau jour', hidden: true })

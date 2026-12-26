@@ -2,7 +2,15 @@ import { Array as Arr, Number as Num, Option, Order, String as Str, pipe } from 
 
 import { painSubject } from '../day/brief.ts'
 import { addDays, daysBetween, mondayOf } from '../days.ts'
-import { fmt, hours, longDay, plural, shortDate, sport as sportName } from '../format.ts'
+import {
+  fmt,
+  hours,
+  longDay,
+  plural,
+  sessionName,
+  shortDate,
+  sport as sportName,
+} from '../format.ts'
 import { PAIN_CAP } from '../morning/decision.ts'
 import { restingOn } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
@@ -489,7 +497,10 @@ const aheadSays = (facts: Facts, ratio: number): Array<string> => {
   const left = daysBetween(facts.inputs.today, facts.sunday)
   if (drop !== undefined) {
     const minutes = drop.minutes === null ? '' : `, ${fmt(drop.minutes)} min`
-    return [said, `Retire ou raccourcis « ${drop.name} » de ${weekday(drop.day)}${minutes}.`]
+    return [
+      said,
+      `Retire ou raccourcis « ${sessionName(drop.name)} » de ${weekday(drop.day)}${minutes}.`,
+    ]
   }
   return left > 0 ? [said, `Garde les ${plural(left, 'jour')} restants faciles.`] : [said]
 }

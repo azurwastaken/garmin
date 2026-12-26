@@ -147,14 +147,17 @@ const CASES: ReadonlyArray<{
     says: ['2 séances manquées sur 3 prévues.'],
   },
   {
-    name: 'ahead of the load, the longest session to come dropped',
+    name: 'ahead of the load, the longest session to come dropped, named without its date',
     inputs: {
-      planned: [plan(day(5), { name: 'Sortie longue', minutes: 110 }), plan(day(6))],
+      planned: [
+        plan(day(5), { name: 'Sortie longue - sam 19/12 - Z2', minutes: 110 }),
+        plan(day(6)),
+      ],
       activities: [...HISTORY, run(day(0), { load: 150 }), run(day(2), { load: 150 })],
     },
     says: [
       'Ta charge est de 300, 1,7 fois ta moyenne des 4 semaines d’avant (180).',
-      'Retire ou raccourcis « Sortie longue » de samedi, 110 min.',
+      'Retire ou raccourcis « Sortie longue · Z2 » de samedi, 110 min.',
     ],
   },
   {

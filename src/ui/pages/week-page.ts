@@ -7,7 +7,7 @@ import type { WeekView } from '../../api/views.ts'
 import { METHOD } from '../../coach/week.ts'
 import type { Change, Figure, SessionState, WeekDay, WeekSession } from '../../coach/week.ts'
 import { addDays } from '../../days.ts'
-import { longDay, shortDate, withYear } from '../../format.ts'
+import { longDay, sessionName, shortDate, withYear } from '../../format.ts'
 import { StackedColumns } from '../charts/stacked-columns.ts'
 import { MoveForm } from '../coach/move-form.ts'
 import { FIGURES, dayParts, heroOf, sessionFigures, weekSpan } from '../coach/week-words.ts'
@@ -94,7 +94,7 @@ const SessionName = <M>(h: Html.H<M>, session: WeekSession) => {
     return h.a
       .class('session-name')
       .attr('href', AppRoute.Activity.href({ params: { id: String(session.activity) } }))
-      .children(session.name)
+      .children(sessionName(session.name))
   }
   if (session.player !== null) {
     return h.a
@@ -105,9 +105,9 @@ const SessionName = <M>(h: Html.H<M>, session: WeekSession) => {
           search: { source: 'program', id: session.player, variant: 'gym' },
         })
       )
-      .children(session.name)
+      .children(sessionName(session.name))
   }
-  return h.span.class('session-name').children(session.name)
+  return h.span.class('session-name').children(sessionName(session.name))
 }
 
 const Session = <M>(

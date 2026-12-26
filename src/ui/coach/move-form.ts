@@ -3,7 +3,7 @@ import { Command, Component, UiRpc, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
-import { longDay } from '../../format.ts'
+import { longDay, sessionName } from '../../format.ts'
 import { StatusDay } from '../../morning/status.ts'
 import { GarminTag } from '../queries/tags.ts'
 import { Api } from '../rpc.ts'
@@ -85,7 +85,9 @@ const MoveFormNoDeps = Html.component({
     })
   },
   view: (h, model) => {
-    const { days, name } = h.props
+    const { days } = h.props
+    // The name as the page writes it; the move names the calendar entry by its own
+    const name = sessionName(h.props.name)
     const to = model.to === '' ? (days[0] ?? '') : model.to
     return h.details.class('move').children(
       h.summary.attr('aria-label', `Déplacer « ${name} »`).children('Déplacer'),
