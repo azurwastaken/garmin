@@ -456,9 +456,13 @@ details.renfo-home-moves > summary {
 
 /* --- The session player: a screen to act on at arm's length. One set at a time, its figures large,
    its one action at the thumb over the bottom edge; the rest as a ring that empties --- */
-/* Its column starts where every page's does */
+/* Its column starts where every page's does; a run under way, the frame stepped aside, is a
+   screen of its own in the middle */
 .seance-page {
   max-width: 640px;
+}
+.shell:has(.player-running) .seance-page {
+  margin-inline: auto;
 }
 .player h1 {
   margin-top: 4px;
@@ -1083,8 +1087,13 @@ a.player-switch {
 :is(.exercises-grid, .library-moves) .demo-search {
   order: 2;
 }
+/* How the moves are drawn, then the way to the library, apart from the list or its empty line */
 .exercises-how {
   max-width: 68ch;
+  margin-top: 32px;
+}
+.exercises-how + .cta {
+  margin-top: 16px;
 }
 /* The library: what is asked in two rows on a phone (the name, then muscle and gear side by side),
    one from 1024 px; the muscles as a ruled index; the exercises as ruled rows, the figure first */

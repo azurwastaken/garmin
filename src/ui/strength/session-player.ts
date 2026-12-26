@@ -14,7 +14,7 @@ import { Html } from 'effect/ui/html'
 
 import { Json, WebRpcs } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
-import { duration, fmt } from '../../format.ts'
+import { duration, fmt, unbroken } from '../../format.ts'
 import { clipUrl } from '../../strength/demos.ts'
 import { PLACE_LABEL } from '../../strength/dose.ts'
 import { lightSearch } from '../../strength/lighter.ts'
@@ -518,11 +518,13 @@ const Rest = Def.fragment((h, model: Model) => {
         h.p
           .class('note')
           .children(
-            `${setLabel(next)} · ${targetLabel(next, nextExercise)}${
-              next.logged && nextExercise !== undefined && nextExercise.advice.step_kg !== null
-                ? ` · ${loadLabel(nextExercise, run.kg[next.exercise] ?? null)}`
-                : ''
-            }`
+            unbroken(
+              `${setLabel(next)} · ${targetLabel(next, nextExercise)}${
+                next.logged && nextExercise !== undefined && nextExercise.advice.step_kg !== null
+                  ? ` · ${loadLabel(nextExercise, run.kg[next.exercise] ?? null)}`
+                  : ''
+              }`
+            )
           ),
         Demonstration(h, {
           demo: nextExercise?.demo ?? next.demo,

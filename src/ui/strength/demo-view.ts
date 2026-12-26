@@ -126,7 +126,7 @@ export const DemoView = Html.component({
         .children(
           h.a
             .attrs({ href: searchUrl(demo.search), target: '_blank', rel: 'noopener noreferrer' })
-            .children('Voir une démonstration en vidéo ↗'),
+            .children('Voir une démonstration en vidéo\u00A0↗'),
           ' ',
           h.span.class('muted').children('(une recherche YouTube, dans un autre onglet)')
         )

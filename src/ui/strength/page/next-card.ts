@@ -10,7 +10,7 @@ import { programSteps, sessionMinutes } from '../../../strength/steps.ts'
 import type { StrengthView, WeekProposal } from '../../../strength/strength.ts'
 import { Icon } from '../../kit/icons.ts'
 import { AppRoute } from '../../routes.ts'
-import { firstTempoSaid } from '../words.ts'
+import { firstTempoSaid, keptWhole } from '../words.ts'
 
 import { PlaceNote, Start } from './parts.ts'
 import { firstSentence, spokenDay, stripOf } from './words.ts'
@@ -59,7 +59,7 @@ const Move = <M>(h: Html.H<M>, view: StrengthView, exercise: Prescribed) => {
         .class('line-main')
         .children(
           exercise.name,
-          h.small(doseLabel(exercise)),
+          h.small(keptWhole(doseLabel(exercise))),
           flag !== undefined &&
             h.span
               .class('renfo-soft')
@@ -220,11 +220,11 @@ const Reasons = <M>(h: Html.H<M>, weeks: ReadonlyArray<WeekProposal>) => {
                     h.small(session.reason),
                     session.pain.length > 0 &&
                       h.p
-                        .class('renfo-warn')
+                        .class('note')
                         .children(
                           `${Str.capitalize(plural(session.pain.length, 'exercice'))} en version douce, pour une douleur à 3 sur 10 ou plus.`
                         ),
-                    session.warning !== null && h.p.class('renfo-warn').children(session.warning)
+                    session.warning !== null && h.p.class('note').children(session.warning)
                   )
               )
           )

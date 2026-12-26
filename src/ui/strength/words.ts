@@ -51,6 +51,9 @@ export const watchSetSaid = (set: LastSession['exercises'][number]['sets'][numbe
 export const holdWords = (seconds: number) =>
   seconds >= 120 && seconds % 60 === 0 ? `${fmt(seconds / 60)} min` : `${fmt(seconds)} s`
 
+// A dose whose tempo is never parted at a line's end: « 2-0-1 » with no-break hyphens
+export const keptWhole = (dose: string) => Str.replaceAll(/(\d)-(?=\d)/gu, '$1\u2011')(dose)
+
 // A tempo said in words, once a page: « 3-0-3 » is « 3 s pour descendre, 0 s en bas, 3 s pour
 // remonter »; null for any other shape
 export const tempoWords = (tempo: string | null) => {
@@ -84,7 +87,7 @@ export const targetLabel = (
   const seconds = exercise?.advice.seconds ?? step.seconds
   return joined([
     reps === null ? holdWords(seconds ?? 0) : plural(reps, 'répétition'),
-    step.tempo === null || options?.tempo === false ? null : `tempo ${step.tempo}`,
+    step.tempo === null || options?.tempo === false ? null : keptWhole(`tempo ${step.tempo}`),
   ])
 }
 
@@ -94,7 +97,7 @@ export const doseText = (step: Step, exercise: RunExercise) => {
   const seconds = exercise.advice.seconds ?? step.seconds
   return joined([
     `${step.sets}\u00A0×\u00A0${reps ?? `${seconds ?? 0}\u00A0s`}${step.side === null ? '' : ' par côté'}`,
-    step.tempo === null ? null : `tempo ${step.tempo}`,
+    step.tempo === null ? null : keptWhole(`tempo ${step.tempo}`),
   ])
 }
 

@@ -6,6 +6,7 @@ import { EQUIPMENT_LABEL, kgLabel } from '../../../strength/loads.ts'
 import type { LoadAdvice } from '../../../strength/loads.ts'
 import type { Prescribed } from '../../../strength/program.ts'
 import type { StrengthView } from '../../../strength/strength.ts'
+import { keptWhole } from '../words.ts'
 
 import { muscles, PlaceNote, Start, WATCH_HOW } from './parts.ts'
 
@@ -30,7 +31,7 @@ const Exercise = <M>(
   return h.li.key(exercise.id).children(
     h.div.class('line-main').children(
       h.strong(exercise.name),
-      h.small(`${doseLabel(exercise)} · ${exercise.load}`),
+      h.small(`${keptWhole(doseLabel(exercise))} · ${exercise.load}`),
       h.p.class('note').children(exercise.cue),
       h.small(
         muscles(exercise.primary, labels),

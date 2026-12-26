@@ -14,5 +14,5 @@ export const MoveVideoLink = <M>(
         rel: 'noopener noreferrer',
         'aria-label': `Voir la vidéo chez MoveKit : ${name}`,
       })
-      .children('Voir la vidéo chez MoveKit ↗')
+      .children('Voir la vidéo chez MoveKit\u00A0↗')
   )
