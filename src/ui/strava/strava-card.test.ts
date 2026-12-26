@@ -14,7 +14,7 @@ import { apiOf } from '../testing.ts'
 import { StravaCard } from './strava-card.ts'
 import { connectedOf, stravaOf } from './testing.ts'
 
-// The Strava card on a test host: what it says of the connection and of the sends, and the session
+// The Strava row on a test host: what it says of the connection and of the sends, and the session
 // forgotten. The page's test follows a logout back into what it reads.
 
 const hostOf = (calls: Parameters<typeof apiOf>[0] = {}) =>
@@ -43,6 +43,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// The row, opened when it is not open by itself; its detail read
+const head = Locator.className('account-head')
+const shown = (props: Omit<Parameters<typeof StravaCard>[1]['props'], 'now'>) =>
+  Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(StravaCard, { now: null, ...props })
+    const node = play.root.get(head)
+    if (node._tag === 'Element' && node.attrs['aria-expanded'] === 'false') {
+      yield* play.click(head)
+    }
+    return play
+  })
+
 const button = (name: string) => HtmlLocator.role('button', { name })
 const link = (name: string) => HtmlLocator.role('link', { name })
 const rowOf = (label: string) => HtmlLocator.role('row', { name: new RegExp(`^${label}`, 'u') })
@@ -55,9 +67,9 @@ const alert = HtmlLocator.role('alert')
 describe('StravaCard', () => {
   test.effect('says how to set it up while the server has no application', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(StravaCard, { view: stravaOf() })
+      const play = yield* shown({ view: stravaOf() })
       yield* play
-        .expect(Locator.text("Pas encore branché : l'app n'envoie pas tes activités sur Strava."))
+        .expect(Locator.text('Pas encore branché. L’app n’envoie pas tes activités sur Strava.'))
         .toExist()
       yield* play
         .expect(Locator.tag('details'))
@@ -74,7 +86,7 @@ describe('StravaCard', () => {
 
   test.effect('connects through the server', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(StravaCard, { view: stravaOf({ configured: true }) })
+      const play = yield* shown({ view: stravaOf({ configured: true }) })
       yield* play.expect(status).toHaveText('Non connecté')
       yield* play
         .expect(link('Connecter Strava'))
@@ -88,7 +100,7 @@ describe('StravaCard', () => {
 
   test.effect('shows since when it sends, and what became of the last activities', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(StravaCard, {
+      const play = yield* shown({
         view: connectedOf({
           last: {
             _tag: 'Sent',
@@ -110,7 +122,7 @@ describe('StravaCard', () => {
       })
       yield* play
         .expect(status)
-        .toHaveText('Connecté : tes activités depuis le 31 octobre partent sur Strava')
+        .toHaveText('Connecté. Tes activités partent sur Strava depuis le 31 octobre')
       yield* play.expect(cell('Session enregistrée', '18 nov., 14:03')).toExist()
       yield* play
         .expect(cell('Envoi', 'dernier le 18 nov., 15:00 : 2 activités envoyées'))
@@ -131,8 +143,7 @@ describe('StravaCard', () => {
 
   test.effect('says when Strava refused the session, or when the sends failed', () =>
     Effect.gen(function* () {
-      const told = (last: StravaView['last']) =>
-        HtmlPlay.make(StravaCard, { view: connectedOf({ last }) })
+      const told = (last: StravaView['last']) => shown({ view: connectedOf({ last }) })
       const at = '2026-11-18T14:00:00.000Z'
       const lost = yield* told({ _tag: 'LoggedOut', at, error: 'refused\nat a line' })
       yield* lost.expect(status).toHaveText('Strava a refusé la session : reconnecte-toi')
@@ -154,17 +165,17 @@ describe('StravaCard', () => {
   test.effect('says what its callback came to', () =>
     Effect.gen(function* () {
       for (const [result, text, tone] of [
-        ['connected', 'Strava connecté : tes prochaines activités y partent.', 'good'],
-        ['denied', 'Strava : accès refusé ou annulé.', 'bad'],
+        ['connected', 'Strava est connecté, tes prochaines activités y partent.', 'good'],
+        ['denied', 'Strava a refusé l’accès, ou tu l’as annulé.', 'bad'],
         [
           'scope',
-          "Strava : laisse cochée l'autorisation d'envoyer des activités, sinon l'app ne peut rien y mettre.",
+          'Laisse cochée l’autorisation d’envoyer des activités, sinon l’app ne peut rien mettre sur Strava.',
           'bad',
         ],
-        ['failed', 'Strava : la connexion a échoué (voir les logs du serveur), réessaie.', 'bad'],
-        ['off', "Strava n'est pas configuré sur le serveur.", 'bad'],
+        ['failed', 'La connexion à Strava a échoué (voir les logs du serveur). Réessaie.', 'bad'],
+        ['off', 'Strava n’est pas configuré sur le serveur.', 'bad'],
       ] as const) {
-        const play = yield* HtmlPlay.make(StravaCard, { view: stravaOf(), result })
+        const play = yield* shown({ view: stravaOf(), result })
         yield* play.expect(status).toHaveText(text)
         yield* play.expect(status).toHaveAttribute('class', `status ${tone}`)
       }
@@ -182,11 +193,11 @@ describe('StravaCard', () => {
         }),
     })
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(StravaCard, { view: connectedOf() })
+      const play = yield* shown({ view: connectedOf() })
       const no = confirming(false)
       yield* play.click(button('Déconnecter'))
       assert.deepStrictEqual(no.mock.calls, [
-        ["Oublier la session Strava ? Plus rien n'y sera envoyé."],
+        ['Oublier la session Strava ? Plus rien n’y sera envoyé.'],
       ])
       assert.strictEqual(calls, 0)
 
@@ -201,7 +212,11 @@ describe('StravaCard', () => {
 
   test.effect('hydrates what the server rendered', () =>
     Effect.gen(function* () {
-      const result = yield* ssr(StravaCard, { view: connectedOf({ recent: [sent(104)] }) })
+      const result = yield* ssr(StravaCard, {
+        view: connectedOf({ recent: [sent(104)] }),
+        result: 'connected',
+        now: null,
+      })
       assert.include(result.html, '31 octobre')
       assert.include(result.adopted, '/StravaCard')
     }).pipe(over(hostOf()))

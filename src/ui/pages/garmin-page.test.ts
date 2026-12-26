@@ -13,11 +13,11 @@ import { AppRoute } from '../routes.ts'
 import { connectedOf, stravaOf } from '../strava/testing.ts'
 import { apiOf } from '../testing.ts'
 
-import { GarminPage } from './garmin-page.ts'
+import { GarminPage, garminState, leadOf, withingsState } from './garmin-page.ts'
 
-// The connection page: the Garmin login (email, password, then the code), the syncs it starts
-// and follows, the session forgotten, and Withings, Strava and Yazio beside (the last two have a test of
-// their own)
+// The accounts page: the Garmin login (email, password, then the code), the syncs it starts and
+// follows, the session forgotten, and Withings, Strava and Yazio beside (the last two have a test of
+// their own). Each account a row, opened by itself when it needs a hand, by its name otherwise.
 
 const loggedOut: ConnectionsView = {
   session: {
@@ -207,19 +207,35 @@ afterEach(() => {
 const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
 const link = (name: string) => HtmlLocator.role('link', { name })
 const line = (text: string) => Locator.text(text, { exact: true })
-const cardOf = (title: string) =>
+const startingWith = (className: string, title: string) =>
   Locator.and(
-    Locator.className('card'),
-    Locator.make(`the card "${title}"`, (root) =>
+    Locator.className(className),
+    Locator.make(`the ${className} "${title}"`, (root) =>
       Arr.filter(Locator.elements(root), (node) => Str.startsWith(Locator.textOf(node), title))
     )
   )
-const state = cardOf('État')
-const withings = cardOf('Withings')
-const syncs = cardOf('Dernières synchros')
+const accountOf = (name: string) => startingWith('account', name)
+const state = accountOf('Garmin')
+const withings = accountOf('Withings')
+const syncs = startingWith('runs', 'Dernières synchros')
 const inState = (locator: Locator.Locator) => Locator.inside(state, locator)
 const inWithings = (locator: Locator.Locator) => Locator.inside(withings, locator)
-const rowOf = (label: string) => HtmlLocator.role('row', { name: new RegExp(`^${label}`, 'u') })
+// A row by its first words, a closed fold's too (out of the accessibility tree)
+const rowOf = (label: string) =>
+  Locator.and(
+    Locator.tag('tr'),
+    Locator.make(`the row "${label}"`, (root) =>
+      Arr.filter(Locator.elements(root), (node) => Str.startsWith(Locator.textOf(node), label))
+    )
+  )
+// The word on an account's row
+const wordOf = (account: Locator.Locator) =>
+  Locator.inside(account, Locator.className('account-state'))
+// An account opened by its name: one other than Garmin's that needs no hand
+const opening = <E>(
+  play: { readonly click: (locator: Locator.Locator) => Effect.Effect<void, E> },
+  name: string
+) => play.click(button(new RegExp(`^${name}`, 'u')))
 
 const login = Locator.className('stack')
 const email = HtmlLocator.label('Email Garmin')
@@ -228,7 +244,7 @@ const code = HtmlLocator.label('Code reçu')
 const loginError = Locator.inside(login, Locator.className('error'))
 const submit = button('Se connecter à Garmin')
 const syncNow = button(/^Synchro/u)
-const backfill = button(/^(Récupérer tout l'historique|Historique en cours…)$/u)
+const backfill = button(/^(Récupérer tout l’historique|Historique en cours…)$/u)
 const alert = HtmlLocator.role('alert')
 
 describe('GarminPage', () => {
@@ -237,8 +253,8 @@ describe('GarminPage', () => {
       const { layer, server } = serverOf(loggedOut)
       return Effect.gen(function* () {
         const play = yield* pageAt()
-        assert.strictEqual(play.root.head().title, 'Connexion Garmin')
-        yield* play.expect(inState(Locator.className('status'))).toHaveText('Non connecté')
+        assert.strictEqual(play.root.head().title, 'Tes comptes')
+        yield* play.expect(wordOf(state)).toHaveText('Non connecté')
         yield* play.expect(syncNow).toBeAbsent()
         yield* play.expect(email).toHaveAttributes({
           name: 'email',
@@ -263,7 +279,7 @@ describe('GarminPage', () => {
         yield* play
           .expect(Locator.inside(login, Locator.className('note')))
           .toHaveText(
-            "Garmin vient d'envoyer un code à 6 chiffres par email. Il reste valable quelques minutes."
+            'Garmin vient d’envoyer un code à 6 chiffres par email. Il reste valable quelques minutes.'
           )
         yield* play.expect(code).toHaveAttributes({
           name: 'code',
@@ -335,7 +351,7 @@ describe('GarminPage', () => {
         yield* play.expect(loginError).toHaveText('Garmin a refusé l’email ou le mot de passe.')
         yield* play.expect(email).toHaveValue('ada@example.org')
         yield* play.expect(submit).toBeDisabled(false)
-        yield* play.expect(inState(Locator.className('status'))).toHaveText('Non connecté')
+        yield* play.expect(wordOf(state)).toHaveText('Non connecté')
 
         yield* fill(play, password, 'correct horse')
         server.answers.push({ status: 'mfa', id: 'pending-2', method: 'sms' })
@@ -348,7 +364,7 @@ describe('GarminPage', () => {
         yield* play
           .expect(Locator.inside(login, Locator.className('note')))
           .toHaveText(
-            "Garmin vient d'envoyer un code à 6 chiffres (sms). Il reste valable quelques minutes."
+            'Garmin vient d’envoyer un code à 6 chiffres (sms). Il reste valable quelques minutes.'
           )
       }).pipe(over(layer))
     })
@@ -456,7 +472,7 @@ describe('GarminPage', () => {
           .toHaveText('Session enregistrée18 nov., 14:03')
         yield* play
           .expect(inState(rowOf('Jeton')))
-          .toHaveText("Jeton d'accès valable jusqu'au19 nov., 14:03 (renouvelé automatiquement)")
+          .toHaveText('Jeton d’accès valable jusqu’au19 nov., 14:03 (renouvelé automatiquement)')
         yield* play
           .expect(inState(rowOf('Synchro')))
           .toHaveText('Synchrodernière le 18 nov., 15:02')
@@ -465,17 +481,21 @@ describe('GarminPage', () => {
         yield* play.expect(backfill).toBeDisabled(false)
         yield* play.expect(login).toBeAbsent()
         yield* play
-          .expect(Locator.className('sub'))
-          .toHaveText("Le compte Garmin Connect dont l'app récupère les données toutes les heures.")
+          .expect(Locator.className('lead'))
+          .toHaveText('Garmin est à jour, dernière synchro le 18 nov. à 15:02.')
+        yield* play.expect(wordOf(state)).toHaveText('À jour')
         yield* play
           .expect(
-            Locator.inside(cardOf('Installation : comment la connexion marche'), Locator.tag('li'))
+            Locator.inside(
+              startingWith('install', 'Comment la connexion marche'),
+              Locator.tag('li')
+            )
           )
           .toHaveCount(5)
         // Folded, under its name
         yield* play
-          .expect(cardOf('Installation : comment la connexion marche'))
-          .toHaveAttribute('class', 'card install')
+          .expect(startingWith('install', 'Comment la connexion marche'))
+          .toHaveAttribute('class', 'install')
         yield* play.expect(Locator.text('Toutes les heures, l')).toExist()
         // Said in words: no tool name on a page
         yield* play.expect(Locator.text('ou demande à Claude de synchroniser')).toExist()
@@ -500,7 +520,7 @@ describe('GarminPage', () => {
           yield* play.expect(inState(Locator.className('status'))).toHaveText('Connecté : ada')
           yield* play
             .expect(inState(rowOf('Jeton')))
-            .toHaveText("Jeton d'accès valable jusqu'au19 nov., 14:03 (non renouvelable)")
+            .toHaveText('Jeton d’accès valable jusqu’au19 nov., 14:03 (non renouvelable)')
           yield* play.expect(inState(rowOf('Synchro'))).toHaveText('Synchrodernière le –')
         }).pipe(over(layer))
       }
@@ -547,7 +567,7 @@ describe('GarminPage', () => {
         confirming(true)
         yield* play.click(inState(button('Déconnecter')))
         assert.deepStrictEqual(server.calls, ['GarminLogout'])
-        yield* play.expect(inState(Locator.className('status'))).toHaveText('Non connecté')
+        yield* play.expect(wordOf(state)).toHaveText('Non connecté')
         yield* play.expect(syncNow).toBeAbsent()
         yield* play.expect(login).toExist()
       }).pipe(over(layer))
@@ -601,7 +621,7 @@ describe('GarminPage', () => {
       const { layer, server } = serverOf(loggedIn)
       return Effect.gen(function* () {
         const play = yield* pageAt()
-        yield* play.click(button("Récupérer tout l'historique"))
+        yield* play.click(button('Récupérer tout l’historique'))
         assert.deepStrictEqual(server.calls, ['Backfill'])
         yield* TestClock.adjust('800 millis')
         yield* play.expect(button('Historique en cours…')).toBeDisabled()
@@ -609,7 +629,7 @@ describe('GarminPage', () => {
         yield* play
           .expect(inState(rowOf('Historique complet')))
           .toHaveText(
-            'Historique completen cours, depuis la plus ancienne activité, une requête par seconde ; si Garmin limite, il reprend tout seul une demi-heure plus tard'
+            'Historique completen cours, depuis la plus ancienne activité, une requête par seconde. Si Garmin limite, il reprend tout seul une demi-heure plus tard.'
           )
 
         // Garmin limits: the run ended, the history is still owed
@@ -624,11 +644,11 @@ describe('GarminPage', () => {
 
         server.view = { ...server.view, backfilling: false }
         yield* TestClock.adjust('3 seconds')
-        yield* play.expect(button("Récupérer tout l'historique")).toBeDisabled(false)
+        yield* play.expect(button('Récupérer tout l’historique')).toBeDisabled(false)
         yield* play.expect(inState(rowOf('Historique complet'))).toBeAbsent()
         const after = server.reads
         yield* TestClock.adjust('30 seconds')
-        yield* play.expect(button("Récupérer tout l'historique")).toBeDisabled(false)
+        yield* play.expect(button('Récupérer tout l’historique')).toBeDisabled(false)
         assert.strictEqual(server.reads, after)
       }).pipe(over(layer))
     })
@@ -769,7 +789,7 @@ describe('GarminPage', () => {
         const play = yield* pageAt()
         yield* play
           .expect(Locator.inside(syncs, Locator.className('note')))
-          .toHaveText("Aucune pour l'instant.")
+          .toHaveText('Aucune pour l’instant.')
         yield* play.expect(Locator.inside(syncs, Locator.tag('table'))).toBeAbsent()
       }).pipe(over(layer))
     })
@@ -780,14 +800,15 @@ describe('GarminPage', () => {
       const { layer } = serverOf(loggedIn)
       return Effect.gen(function* () {
         const play = yield* pageAt()
+        yield* opening(play, 'Withings')
         yield* play
           .expect(inWithings(Locator.text('Pas encore branché', { exact: false })))
-          .toHaveText('Pas encore branché : les pesées de la balance Withings n’arrivent pas.')
+          .toHaveText('Pas encore branché. Les pesées de ta balance n’arrivent pas.')
         // The setup, folded
         yield* play
           .expect(inWithings(Locator.className('install')))
           .toHaveText(
-            "InstallationCrée une application sur developer.withings.com avec l'URL de callback https://health.example/withings/callback, puis donne son identifiant et son secret à la configuration du serveur."
+            'InstallationCrée une application sur developer.withings.com avec l’URL de callback https://health.example/withings/callback, puis donne son identifiant et son secret à la configuration du serveur.'
           )
         // A closed fold: out of the accessibility tree, found by its address
         yield* play
@@ -805,6 +826,7 @@ describe('GarminPage', () => {
       const { layer } = serverOf(withingsOf({}))
       return Effect.gen(function* () {
         const play = yield* pageAt()
+        yield* opening(play, 'Withings')
         yield* play.expect(inWithings(Locator.className('status'))).toHaveText('Non connecté')
         yield* play
           .expect(inWithings(link('Connecter Withings')))
@@ -828,6 +850,7 @@ describe('GarminPage', () => {
       )
       return Effect.gen(function* () {
         const play = yield* pageAt()
+        yield* opening(play, 'Withings')
         yield* play
           .expect(inWithings(Locator.className('status')))
           .toHaveText('Connecté : utilisateur 1234')
@@ -901,14 +924,14 @@ describe('GarminPage', () => {
     test.effect('says what its callback came to', () =>
       Effect.gen(function* () {
         for (const [result, text, tone] of [
-          ['connected', 'Withings connecté : la première synchro démarre.', 'good'],
-          ['denied', 'Withings : accès refusé ou annulé.', 'bad'],
+          ['connected', 'Withings est connecté, la première synchro démarre.', 'good'],
+          ['denied', 'Withings a refusé l’accès, ou tu l’as annulé.', 'bad'],
           [
             'failed',
-            'Withings : la connexion a échoué (voir les logs du serveur), réessaie.',
+            'La connexion à Withings a échoué (voir les logs du serveur). Réessaie.',
             'bad',
           ],
-          ['off', "Withings n'est pas configuré sur le serveur.", 'bad'],
+          ['off', 'Withings n’est pas configuré sur le serveur.', 'bad'],
         ] as const) {
           const { layer } = serverOf(loggedOut)
           yield* Effect.gen(function* () {
@@ -927,13 +950,13 @@ describe('GarminPage', () => {
 
   test.effect('places Strava, what its callback came to, and reads it again once forgotten', () => {
     const { layer, server } = serverOf({ ...loggedIn, strava: connectedOf() })
-    const inStrava = (locator: Locator.Locator) => Locator.inside(cardOf('Strava'), locator)
+    const inStrava = (locator: Locator.Locator) => Locator.inside(accountOf('Strava'), locator)
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GarminPage, {
         route: AppRoute.Garmin({ search: { strava: 'connected' } }),
       })
       yield* play
-        .expect(inStrava(line('Strava connecté : tes prochaines activités y partent.')))
+        .expect(inStrava(line('Strava est connecté, tes prochaines activités y partent.')))
         .toExist()
       confirming(true)
       yield* play.click(inStrava(button('Déconnecter')))
@@ -947,7 +970,7 @@ describe('GarminPage', () => {
     const { layer, server } = serverOf(loggedIn)
     return Effect.gen(function* () {
       const without = yield* pageAt()
-      yield* without.expect(cardOf('Yazio')).toBeAbsent()
+      yield* without.expect(accountOf('Yazio')).toBeAbsent()
       server.view = {
         ...loggedIn,
         yazio: {
@@ -959,18 +982,16 @@ describe('GarminPage', () => {
         },
       }
       const play = yield* pageAt()
-      yield* play
-        .expect(Locator.inside(cardOf('Yazio'), Locator.className('status')))
-        .toHaveText('Non connecté')
+      yield* play.expect(wordOf(accountOf('Yazio'))).toHaveText('Non connecté')
     }).pipe(over(layer))
   })
 
   test.effect('waits for the connection', () =>
     Effect.gen(function* () {
       const play = yield* pageAt()
-      yield* play.expect(line('Chargement…')).toExist()
+      yield* play.expect(Locator.className('skeleton')).toExist()
       yield* play.expect(Locator.className('card')).toBeAbsent()
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Connexion Garmin' })).toExist()
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Tes comptes' })).toExist()
     }).pipe(
       over(apiOf({ Connections: () => Effect.never }).pipe(Layer.provideMerge(TestHost.layer())))
     )
@@ -999,7 +1020,7 @@ describe('GarminPage', () => {
         route: AppRoute.Garmin({ search: { withings: 'connected' } }),
       })
       assert.include(result.html, 'Connecté : Ada Lovelace')
-      assert.include(result.html, 'Withings connecté : la première synchro démarre.')
+      assert.include(result.html, 'Withings est connecté, la première synchro démarre.')
       assert.include(result.html, '18 nov., 14:03')
       assert.include(result.adopted, '/GarminPage')
     }).pipe(over(layer))
@@ -1012,5 +1033,90 @@ describe('GarminPage', () => {
       assert.include(result.html, 'Se connecter à Garmin')
       assert.include(result.adopted, '/GarminPage/GarminLoginForm[]')
     }).pipe(over(layer))
+  })
+
+  describe('in words', () => {
+    const finished = Date.parse('2026-11-18T14:02:00.000Z')
+    const minutes = (count: number) => finished + count * 60_000
+    const off = (name: string) => ({
+      name,
+      state: { tone: 'off' as const, word: 'Non branché', sub: '' },
+    })
+    const refusing = (name: string) => ({
+      name,
+      state: { tone: 'bad' as const, word: 'Session refusée', sub: '' },
+    })
+
+    test.effect('says Garmin first, from not connected to up to date', () =>
+      Effect.sync(() => {
+        assert.strictEqual(
+          leadOf(loggedOut, null, []),
+          'Connecte ton compte Garmin, tes nuits et tes séances en viennent.'
+        )
+        assert.strictEqual(
+          leadOf(loggedIn, minutes(12), [off('Withings')]),
+          'Garmin est à jour, dernière synchro il y a 12 min.'
+        )
+        assert.strictEqual(
+          leadOf(loggedIn, minutes(5 * 60), []),
+          'Garmin est en retard, dernière synchro il y a 5 h.'
+        )
+        assert.strictEqual(
+          leadOf({ ...loggedIn, syncing: true }, null, []),
+          'Garmin se synchronise en ce moment.'
+        )
+        assert.strictEqual(
+          leadOf({ ...loggedIn, runs: [] }, null, []),
+          'Garmin est connecté, sa première synchro arrive.'
+        )
+      })
+    )
+
+    test.effect('then the others that need a hand', () =>
+      Effect.sync(() => {
+        const failed = { ...loggedIn, runs: [run('2026-11-18T14:00:00.000Z', { ok: false })] }
+        assert.strictEqual(
+          leadOf(failed, null, [refusing('Withings')]),
+          'La dernière synchro Garmin a échoué, le 18 nov. à 15:02. Withings demande un coup d’œil.'
+        )
+        assert.strictEqual(
+          leadOf(loggedIn, null, [refusing('Withings'), off('Strava'), refusing('Yazio')]),
+          'Garmin est à jour, dernière synchro le 18 nov. à 15:02. Withings et Yazio demandent un coup d’œil.'
+        )
+      })
+    )
+
+    test.effect('gives each account its word', () =>
+      Effect.sync(() => {
+        assert.strictEqual(garminState(loggedOut, null).word, 'Non connecté')
+        assert.deepStrictEqual(garminState(loggedIn, minutes(12)), {
+          tone: 'good',
+          word: 'À jour',
+          sub: 'Ada Lovelace, synchro il y a 12 min',
+        })
+        assert.strictEqual(
+          garminState(
+            {
+              ...loggedIn,
+              runs: [run('2026-11-18T14:00:00.000Z', { ok: false, logged_out: true })],
+            },
+            null
+          ).word,
+          'Session refusée'
+        )
+        assert.strictEqual(withingsState(loggedIn.withings, null).word, 'Non branché')
+        assert.strictEqual(withingsState(withingsOf({}).withings, null).word, 'Non connecté')
+        assert.deepStrictEqual(
+          withingsState(
+            withingsOf({
+              user_id: '1234',
+              last: { _tag: 'Synced', at: '2026-11-18T14:00:00.000Z', files_written: 2 },
+            }).withings,
+            null
+          ),
+          { tone: 'good', word: 'À jour', sub: 'Synchro le 18 nov. à 15:00' }
+        )
+      })
+    )
   })
 })

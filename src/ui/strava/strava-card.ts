@@ -10,23 +10,26 @@ import type { Sent } from '../../strava/upload.ts'
 import { GarminTag } from '../queries/tags.ts'
 import { Api, failureOf } from '../rpc.ts'
 
-// The Strava account the app sends the watch's activities to: is it connected, since when, how the
-// last sends went, and how to set it up. The page that places it gives the view it read, and what
-// the callback came to (its route's search).
+import { AccountRow, since } from './account-row.ts'
+import type { AccountState } from './account-row.ts'
+
+// The Strava account the app sends the watch's activities to, as a row of the accounts page: is it
+// connected, since when, how the last sends went, and how to set it up. The page that places it
+// gives the view it read, what the callback came to (its route's search) and its clock.
 
 // What the Strava callback came to: a fixed word, never Strava's text
 const CONNECTED: Record<ConnectResult, { readonly good: boolean; readonly text: string }> = {
-  connected: { good: true, text: 'Strava connecté : tes prochaines activités y partent.' },
-  denied: { good: false, text: 'Strava : accès refusé ou annulé.' },
+  connected: { good: true, text: 'Strava est connecté, tes prochaines activités y partent.' },
+  denied: { good: false, text: 'Strava a refusé l’accès, ou tu l’as annulé.' },
   scope: {
     good: false,
-    text: "Strava : laisse cochée l'autorisation d'envoyer des activités, sinon l'app ne peut rien y mettre.",
+    text: 'Laisse cochée l’autorisation d’envoyer des activités, sinon l’app ne peut rien mettre sur Strava.',
   },
   failed: {
     good: false,
-    text: 'Strava : la connexion a échoué (voir les logs du serveur), réessaie.',
+    text: 'La connexion à Strava a échoué (voir les logs du serveur). Réessaie.',
   },
-  off: { good: false, text: "Strava n'est pas configuré sur le serveur." },
+  off: { good: false, text: 'Strava n’est pas configuré sur le serveur.' },
 }
 
 const RESULTS: Record<Sent['result'], string> = {
@@ -49,6 +52,7 @@ const longDay = (iso: string) => written(iso, longDayOf)
 const when = (iso: string) => written(iso, (at) => `${dayOf(at)}, ${timeOf(at)}`)
 
 const StravaCardMessage = UiSchema.TaggedEnum({
+  ClickedRow: { open: Schema.Boolean },
   ClickedLogout: {},
   CompletedConfirm: { confirmed: Schema.Boolean },
   SucceededLogout: {},
@@ -77,7 +81,7 @@ const Status = <M>(h: Html.H<M>, view: StravaView) => {
     : h.span
         .class('status', 'good')
         .children(
-          `Connecté : tes activités depuis le ${longDay(view.connected_at)} partent sur Strava`
+          `Connecté. Tes activités partent sur Strava depuis le ${longDay(view.connected_at)}`
         )
 }
 
@@ -120,9 +124,30 @@ const SentRow = <M>(h: Html.H<M>, sent: Sent) => {
   )
 }
 
+// The row: whether the sends go, and when the last one did
+export const stravaState = (view: StravaView, now: number | null): AccountState => {
+  const sub = 'Tes séances envoyées sur Strava'
+  if (!view.configured) {
+    return { tone: 'off', word: 'Non branché', sub }
+  }
+  if (view.connected_at === null) {
+    return { tone: 'wait', word: 'Non connecté', sub }
+  }
+  const { last } = view
+  if (last === null) {
+    return { tone: 'good', word: 'Connecté', sub }
+  }
+  if (last._tag === 'LoggedOut') {
+    return { tone: 'bad', word: 'Session refusée', sub }
+  }
+  return last._tag === 'Sent'
+    ? { tone: 'good', word: 'À jour', sub: `Envoi ${since(last.at, now)}` }
+    : { tone: 'bad', word: 'Envoi en échec', sub: `Essai ${since(last.at, now)}` }
+}
+
 // Without the API application: how to create it, folded
 const SetUp = <M>(h: Html.H<M>, view: StravaView) => [
-  h.p.class('note').children("Pas encore branché : l'app n'envoie pas tes activités sur Strava."),
+  h.p.class('note').children('Pas encore branché. L’app n’envoie pas tes activités sur Strava.'),
   h.details.class('install').children(
     h.summary('Installation'),
     h.p.class('note').children(
@@ -146,23 +171,28 @@ const StravaCardNoDeps = Html.component({
   props: Schema.Struct({
     view: Json<StravaView>(),
     result: Schema.optional(Schema.Literals(['connected', 'denied', 'scope', 'failed', 'off'])),
+    now: Schema.NullOr(Schema.Finite),
   }),
-  // Why the session could not be forgotten
-  model: Schema.Struct({ failure: Schema.NullOr(Schema.String) }),
+  // Why the session could not be forgotten; the row opened or closed by hand
+  model: Schema.Struct({
+    failure: Schema.NullOr(Schema.String),
+    open: Schema.NullOr(Schema.Boolean),
+  }),
   message: StravaCardMessage,
   restore: false,
 }).make({
-  init: () => ({ failure: null }),
+  init: () => ({ failure: null, open: null }),
   update: {
+    ClickedRow: ($, { open }) => $.evolve({ open: () => open }),
     ClickedLogout: ($) =>
       $.run(
-        Confirm.make({ question: "Oublier la session Strava ? Plus rien n'y sera envoyé." }).pipe(
+        Confirm.make({ question: 'Oublier la session Strava ? Plus rien n’y sera envoyé.' }).pipe(
           Command.map((confirmed) => StravaCardMessage.CompletedConfirm({ confirmed }))
         )
       ),
     CompletedConfirm: ($, { confirmed }) =>
       confirmed
-        ? $.set({ failure: null }).run(
+        ? $.evolve({ failure: null }).run(
             StravaLogout.make().pipe(
               Command.match({
                 onSuccess: () => StravaCardMessage.SucceededLogout(),
@@ -172,13 +202,23 @@ const StravaCardNoDeps = Html.component({
           )
         : $.model,
     SucceededLogout: ($) => $.model,
-    FailedLogout: ($, { message }) => $.set({ failure: message }),
+    FailedLogout: ($, { message }) => $.evolve({ failure: message }),
   },
   view: (h, model) => {
-    const { view, result } = h.props
+    const { view, result, now } = h.props
     const connected = result === undefined ? undefined : CONNECTED[result]
-    return h.div.class('card').children(
-      h.h2('Strava'),
+    const state = stravaState(view, now)
+    const open = model.open ?? (state.tone === 'bad' || result !== undefined)
+    return AccountRow(
+      h,
+      {
+        key: 'strava',
+        name: 'Strava',
+        icon: 'route',
+        state,
+        open,
+        toggle: StravaCardMessage.ClickedRow({ open: !open }),
+      },
       connected !== undefined &&
         h.p
           .class('note')
@@ -191,10 +231,10 @@ const StravaCardNoDeps = Html.component({
             h.p
               .class('note', 'muted')
               .children(
-                "L'app envoie à Strava chaque activité de la montre, quelques minutes après sa synchro, sauf la respiration et la méditation. Coupe Strava dans les applications connectées de Garmin Connect, sinon Garmin y envoie encore tout."
+                'L’app envoie à Strava chaque activité de la montre, quelques minutes après sa synchro, sauf la respiration et la méditation. Coupe Strava dans les applications connectées de Garmin Connect, sinon Garmin y envoie encore tout.'
               ),
             h.div.class('table-wrap').children(
-              h.table(
+              h.table.class('facts-table').children(
                 h.tbody(
                   view.saved_at !== null &&
                     h.tr(
@@ -210,25 +250,21 @@ const StravaCardNoDeps = Html.component({
                 )
               )
             ),
-            h.div
-              .class('row')
-              .style({ marginTop: '12px' })
-              .children(
-                // The server sends the browser on to Strava: a link out of the pages' router, not a
-                // form, whose redirect the CSP's form-action 'self' would stop
-                h.a
-                  .class('cta')
-                  .attrs({ href: '/strava/connect', rel: 'external' })
-                  .style({ margin: '0' })
-                  .children(view.connected_at === null ? 'Connecter Strava' : 'Reconnecter Strava'),
-                view.connected_at !== null &&
-                  h.button
-                    .class('secondary')
-                    .attr('type', 'button')
-                    .disabled(h.isRunning(StravaLogout))
-                    .on('click', StravaCardMessage.ClickedLogout())
-                    .children('Déconnecter')
-              ),
+            h.div.class('row', 'account-actions').children(
+              // The server sends the browser on to Strava: a link out of the pages' router, not a
+              // form, whose redirect the CSP's form-action 'self' would stop
+              h.a
+                .class('cta', 'quiet')
+                .attrs({ href: '/strava/connect', rel: 'external' })
+                .children(view.connected_at === null ? 'Connecter Strava' : 'Reconnecter Strava'),
+              view.connected_at !== null &&
+                h.button
+                  .class('link')
+                  .attr('type', 'button')
+                  .disabled(h.isRunning(StravaLogout))
+                  .on('click', StravaCardMessage.ClickedLogout())
+                  .children('Déconnecter')
+            ),
           ]
         : SetUp(h, view),
       model.failure !== null && h.p.class('error').attr('role', 'alert').children(model.failure)
