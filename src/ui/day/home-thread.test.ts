@@ -88,7 +88,7 @@ describe('HomeThread', () => {
         .expect(Locator.inside(Locator.className('thread-done'), Locator.tag('summary')))
         .toHaveText('1 moment depuis ce matin, une séance pas faite')
       yield* play
-        .expect(Locator.inside(Locator.className('thread-done'), text('pas faite, ')))
+        .expect(Locator.inside(Locator.className('thread-done'), text('pas fait, ')))
         .toExist()
       yield* play
         .expect(Locator.inside(Locator.className('thread-free'), text('Footing')))

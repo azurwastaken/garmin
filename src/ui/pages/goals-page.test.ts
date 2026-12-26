@@ -279,7 +279,7 @@ describe('GoalsPage', () => {
       yield* play.expect(text('Trop tôt pour juger.')).toExist()
       yield* play.expect(choice('Garder')).toHaveAttribute('aria-pressed', 'true')
       yield* play.click(choice('Changer'))
-      yield* play.expect(text('Du 1er décembre au 23 décembre, tenue à')).toExist()
+      yield* play.expect(text('Du 1er au 23 décembre, tenue à')).toExist()
     }).pipe(over(layer))
   })
 

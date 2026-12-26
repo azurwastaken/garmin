@@ -25,14 +25,14 @@ import { MomentTick } from './tick.ts'
 // hanging from them; what is done folded above, what comes down a dotted thread below, what has
 // no hour after it; at the end, or beside it from 1024px, a few quiet figures and the journal.
 
-// « En retard », « pas faite », « fait »: what neither the hour in the margin nor the box says
+// « En retard », « pas fait », « fait »: what neither the hour in the margin nor the box says
 const stateSaid = ({ clock, state, tick }: Moment) => {
   switch (state) {
     case 'late': {
       return 'en retard'
     }
     case 'missed': {
-      return 'pas faite'
+      return 'pas fait'
     }
     case 'done': {
       return clock === null && tick === null ? 'fait' : null

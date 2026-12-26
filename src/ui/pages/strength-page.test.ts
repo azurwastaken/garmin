@@ -408,7 +408,7 @@ describe('StrengthPage', () => {
         .expect(holding(Locator.inside(flags, Locator.tag('li')), Locator.text('Fente bulgare')))
         .toHaveText(/^Fente bulgare.+Pour ton droit fémoral droit \(4\ssur\s10\)\.$/u)
       yield* play
-        .expect(Locator.inside(Locator.className('renfo-pains'), Locator.className('renfo-warn')))
+        .expect(Locator.inside(Locator.className('renfo-pains'), Locator.className('renfo-score')))
         .toHaveText('4/10')
       // The same beside the exercise in the next session, and in the lead
       yield* play.expect(Locator.inside(next, Locator.className('renfo-soft'))).toExist()

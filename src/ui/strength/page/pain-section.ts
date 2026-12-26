@@ -2,6 +2,7 @@ import { Array as Arr, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { plainArea } from '../../../anatomy/area.ts'
+import { PAIN_COLOR_VAR, painLevel } from '../../../anatomy/catalog.ts'
 import { dayLabel, plural, unbroken } from '../../../format.ts'
 import type { PainFlag } from '../../../strength/pain.ts'
 import type { StrengthView } from '../../../strength/strength.ts'
@@ -57,21 +58,20 @@ export const PainSection = <M>(
       : h.ul.class('lines').children(
           Arr.map(view.pains, (pain) => {
             const { name, anatomy } = painName(pain.label)
-            return h.li
-              .key(pain.structure)
-              .children(
-                h.span
-                  .class('line-main')
-                  .children(
-                    name,
-                    h.small(
-                      anatomy === null ? dayLabel(pain.day) : `${anatomy} · ${dayLabel(pain.day)}`
-                    )
-                  ),
-                h.span
-                  .class('renfo-score', pain.pain >= threshold && 'renfo-warn')
-                  .children(`${pain.pain}/10`)
-              )
+            return h.li.key(pain.structure).children(
+              h.span
+                .class('line-main')
+                .children(
+                  name,
+                  h.small(
+                    anatomy === null ? dayLabel(pain.day) : `${anatomy} · ${dayLabel(pain.day)}`
+                  )
+                ),
+              h.span
+                .class('renfo-score')
+                .style({ color: `var(${PAIN_COLOR_VAR[painLevel(pain.pain)]})` })
+                .children(`${pain.pain}/10`)
+            )
           })
         ),
     view.pains.length > 0 &&

@@ -174,7 +174,7 @@ export const bandAreas = (
 }
 
 // The values' range, widened around its middle to the least span when it is narrower
-export const axisOf = (lo: number, hi: number, minSpan: number) => {
+export const axisOf = (lo: number, hi: number, minSpan = 0) => {
   if (hi - lo >= minSpan) {
     return { lo, hi }
   }
@@ -423,7 +423,7 @@ export const LineChart = Html.component({
     const { lo, hi } = axisOf(
       Arr.min(values, Order.Number),
       Arr.max(values, Order.Number),
-      h.props.minSpan ?? 0
+      h.props.minSpan
     )
     const ruled = ruleValues(h.props.rules)
     const domainLo = Math.min(lo, ...bands, ...ruled)

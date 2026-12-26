@@ -67,7 +67,7 @@ export const momentWhen = (moment: Moment) => {
       return moment.clock === null ? 'En retard' : `En retard, ${moment.clock}`
     }
     case 'missed': {
-      return 'Pas faite'
+      return 'Pas fait'
     }
     case 'done': {
       return moment.clock ?? 'Fait'

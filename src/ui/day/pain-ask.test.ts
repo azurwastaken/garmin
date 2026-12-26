@@ -13,8 +13,8 @@ import { LogAnswer, PainAskCard, UndoAnswer } from './pain-ask.ts'
 
 const ASK: PainAsk = {
   key: '1 medial_head_of_gastrocnemius_r right',
-  question: 'Ton mollet droit, après ce footing\u00A0?',
-  after: 'après ce footing',
+  question: 'Ton mollet droit, après cette sortie\u00A0?',
+  after: 'après cette sortie',
   body: {
     structure: 'medial_head_of_gastrocnemius_r',
     side: 'right',
@@ -26,7 +26,7 @@ const ASK: PainAsk = {
 const NOTE = {
   time: '2026-12-26T09:10:00.000Z',
   day: '2026-12-26',
-  text: '4/10 après ce footing',
+  text: '4/10 après cette sortie',
   body: { ...ASK.body, pain: 4 },
 }
 
@@ -48,7 +48,7 @@ describe('PainAskCard', () => {
         .toBeAbsent()
         .click(step('4 sur 10'))
         .expectExact(
-          LogAnswer.make({ text: '4/10 après ce footing', body: { ...ASK.body, pain: 4 } }).pipe(
+          LogAnswer.make({ text: '4/10 après cette sortie', body: { ...ASK.body, pain: 4 } }).pipe(
             Command.match(silent)
           )
         )

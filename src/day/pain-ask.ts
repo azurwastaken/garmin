@@ -14,9 +14,9 @@ import type { WeekActivity } from './week.ts'
 export interface PainAsk {
   // Stable for the day: the session and the pain
   readonly key: string
-  // « Ton mollet droit, après ce footing ? »
+  // « Ton mollet droit, après cette sortie ? »
   readonly question: string
-  // The note's text but its figure: « après ce footing »
+  // The note's text but its figure: « après cette sortie »
   readonly after: string
   // The note written, but its pain
   readonly body: Omit<NoteBody, 'pain' | 'point' | 'since'>
@@ -51,7 +51,7 @@ const sessionWords = (sport: string, load: Load) => {
   if (Str.includes('walking')(sport)) {
     return 'cette marche'
   }
-  return Str.includes('hiking')(sport) ? 'cette rando' : 'ce footing'
+  return Str.includes('hiking')(sport) ? 'cette rando' : 'cette sortie'
 }
 
 // When the session ended, epoch ms

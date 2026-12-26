@@ -2,25 +2,15 @@ import { Array as Arr, Number as Num, Option, String as Str } from 'effect'
 
 import type { Figure, FigureKey, Week, WeekSession } from '../../coach/week.ts'
 import { addDays } from '../../days.ts'
-import { dayLabel, fmt, hours, shortDate } from '../../format.ts'
+import { dayLabel, fmt, hours, shortDate, spanWords } from '../../format.ts'
 import { present } from '../../numbers.ts'
 
 // What the week's page writes that is not the coach's: its dates, its hero, a session's figures.
 // coach/week.ts says what the week means; these only write its numbers.
 
 // « Du 21 au 27 décembre », « Du 28 décembre au 3 janvier », the year when it is not today's
-export const weekSpan = (week: string, today: string) => {
-  const sunday = addDays(week, 6)
-  const year = (day: string) =>
-    Str.slice(day, 0, 4) === Str.slice(today, 0, 4) ? '' : ` ${Str.slice(day, 0, 4)}`
-  if (Str.slice(week, 0, 4) !== Str.slice(sunday, 0, 4)) {
-    return `Du ${shortDate(week)}${year(week)} au ${shortDate(sunday)}${year(sunday)}`
-  }
-  const sameMonth = Str.slice(week, 0, 7) === Str.slice(sunday, 0, 7)
-  // « 14 », « 1er »: the month is said once when both days share it
-  const from = sameMonth ? Str.replace(/ .*$/u, '')(shortDate(week)) : shortDate(week)
-  return `Du ${from} au ${shortDate(sunday)}${year(sunday)}`
-}
+export const weekSpan = (week: string, today: string) =>
+  Str.capitalize(spanWords(shortDate, week, addDays(week, 6), today))
 
 // A day of the strip: « lun. » and « 21 »
 export const dayParts = (day: string) => {

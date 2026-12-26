@@ -140,7 +140,6 @@
   text-decoration-color: var(--day);
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
-  white-space: nowrap;
 }
 /* Ill, injured, away: said under the coach's words, and ended from here */
 .status-period {

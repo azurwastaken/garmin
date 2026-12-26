@@ -43,8 +43,8 @@ describe('the question after a session run with a pain', () => {
   test('asks in the coach’s words, the note to write like the last one', () => {
     expect(painAskOf(input())).toStrictEqual({
       key: `1 ${CALF.structure} right`,
-      question: 'Ton mollet droit, après ce footing\u00A0?',
-      after: 'après ce footing',
+      question: 'Ton mollet droit, après cette sortie\u00A0?',
+      after: 'après cette sortie',
       body: { structure: CALF.structure, side: 'right', kind: 'sourde', when: ['effort'] },
     })
   })

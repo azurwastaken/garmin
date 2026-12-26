@@ -230,12 +230,12 @@ const mealOf = (meal: MealNoted): Draft =>
 const MAIN_MEALS = ['breakfast', 'lunch', 'dinner'] as const
 const ORDER: Record<MealKind, number> = { breakfast: 0, lunch: 1, snack: 2, dinner: 3 }
 
-// The next main meal not noted, from the one whose window it is, none once a later one is noted,
-// none at night
 // The sleep plan's dinner, when it is before the usual clock: the dinner still to note stands there
 const dinnerClock = (dinnerBy: string | null) =>
   dinnerBy !== null && dinnerBy < USUAL_CLOCKS.dinner && dinnerBy >= '17:00' ? dinnerBy : null
 
+// The next main meal not noted, from the one whose window it is, none once a later one is noted,
+// none at night
 const nextMealOf = (
   meals: ReadonlyArray<MealNoted>,
   clock: string,
@@ -419,7 +419,6 @@ export const momentsOf = (
   ]
   const chosen = nowOf(drafts, now)
   const evening = wall.clock >= '18:00'
-
   const timed = Arr.filter(drafts, (moment) => moment.clock !== null)
   const untimed = Arr.filter(drafts, (moment) => moment.clock === null)
   return {

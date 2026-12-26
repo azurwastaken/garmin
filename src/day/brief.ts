@@ -2,7 +2,7 @@ import { Array as Arr, Number as Num, Option, String as Str, pipe } from 'effect
 
 import { plainArea } from '../anatomy/area.ts'
 import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
-import { fmt, hours } from '../format.ts'
+import { fmt, hours, numberWord } from '../format.ts'
 import type { PainTrend } from '../journal/history.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
@@ -472,31 +472,13 @@ const tomorrowLine = (tomorrow: Tomorrow | null): Line | null => {
     : [`Demain, ${what}, ${minutesSaid(session.minutes)}.`]
 }
 
-const COUNT_WORDS = [
-  'zéro',
-  'un',
-  'deux',
-  'trois',
-  'quatre',
-  'cinq',
-  'six',
-  'sept',
-  'huit',
-  'neuf',
-  'dix',
-  'onze',
-  'douze',
-  'treize',
-  'quatorze',
-]
-
 // « Lire dix pages, cinq jours de suite. »
 const streakLine = (streak: BriefInput['streak']): Line | null =>
   streak === null
     ? null
     : [
         `${Str.capitalize(streak.text)}, `,
-        link(`${COUNT_WORDS[streak.days] ?? fmt(streak.days)} jours`, AppRoute.Goals.href()),
+        link(`${numberWord(streak.days) ?? fmt(streak.days)} jours`, AppRoute.Goals.href()),
         ' de suite.',
       ]
 
