@@ -361,4 +361,177 @@
   gap: 4px;
   min-height: 44px;
 }
+/* The accounts (ui/pages/garmin-page.ts, ui/strava/account-row.ts): a row each, its state in a
+   word with a dot (hollow while not set up), its detail opened under it */
+.accounts-page {
+  display: grid;
+  gap: 24px;
+  max-width: 760px;
+}
+.accounts-page > .page-head {
+  margin-bottom: 8px;
+}
+.accounts {
+  margin: 0;
+  padding-block: 4px;
+  list-style: none;
+}
+.account + .account {
+  border-top: 1px solid var(--grid);
+}
+.account h3 {
+  font: inherit;
+}
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.account-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--ink-2);
+}
+.account-name {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.account-name strong {
+  font-weight: 620;
+}
+.account-name small {
+  color: var(--muted);
+}
+.account-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 620;
+}
+.account-state::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.account[data-tone='good'] .account-state {
+  color: var(--good);
+}
+.account[data-tone='bad'] .account-state {
+  color: var(--critical);
+}
+.account[data-tone='wait'] .account-state {
+  color: var(--warning-ink);
+}
+.account[data-tone='off'] .account-state::before {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  background: none;
+}
+.account-head > .icon:last-child {
+  flex: none;
+  color: var(--muted);
+}
+.account-head[aria-expanded='true'] > .icon:last-child {
+  rotate: 180deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-head > .icon:last-child {
+    transition: rotate 160ms;
+  }
+}
+.account-body {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 24px;
+}
+.account-body > * {
+  margin: 0;
+}
+.account-actions {
+  gap: 8px 24px;
+}
+.facts-table td {
+  padding: 8px 8px 8px 0;
+}
+.facts-table td:first-child {
+  width: 42%;
+  white-space: normal;
+}
+@media (min-width: 600px) {
+  .accounts {
+    padding-inline: 24px;
+  }
+  .account-head {
+    gap: 16px;
+  }
+  .account-body {
+    padding-left: 56px;
+  }
+}
+/* What is folded under the accounts, in one card */
+.folds {
+  display: grid;
+  padding-block: 4px;
+}
+.folds > details > summary {
+  min-height: 56px;
+}
+.folds > details + details {
+  border-top: 1px solid var(--grid);
+}
+.folds > details[open] {
+  padding-bottom: 16px;
+}
+/* The last syncs, folded under a mark each, the oldest first: tall and filled when it went, short
+   when it failed, hollow while it runs */
+.runs > summary {
+  flex-wrap: wrap;
+}
+.run-strip {
+  display: inline-flex;
+  align-items: end;
+  gap: 4px;
+  height: 16px;
+  margin-left: auto;
+}
+.run-strip i {
+  width: 6px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--good);
+}
+.run-strip i[data-ok='false'] {
+  height: 8px;
+  background: var(--critical);
+}
+.run-strip i[data-ok='wait'] {
+  box-shadow: inset 0 0 0 1.5px var(--warning-ink);
+  background: none;
+}
+.runs > summary small {
+  font-size: 13px;
+}
+.runs > summary::after {
+  margin-left: 4px;
+}
 /* --- end settings --- */
