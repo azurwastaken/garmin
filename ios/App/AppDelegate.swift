@@ -13,8 +13,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
     guard let scene = scene as? UIWindowScene else { return }
     let window = UIWindow(windowScene: scene)
-    window.rootViewController = WebController()
+    let web = WebController()
+    web.came = "cold " + options.urlContexts.map(\.url.absoluteString).joined(separator: " ")
+    window.rootViewController = web
     window.makeKeyAndVisible()
     self.window = window
+  }
+  func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+    (window?.rootViewController as? WebController)?.came = "warm " + contexts.map(\.url.absoluteString).joined(separator: " ")
   }
 }

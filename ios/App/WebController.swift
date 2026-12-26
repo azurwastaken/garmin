@@ -5,6 +5,7 @@ import WebKit
 final class WebController: UIViewController {
   let web = WKWebView()
   let label = UILabel()
+  var came = ""
   override func loadView() { view = web }
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -26,7 +27,7 @@ final class WebController: UIViewController {
       let before = Probe.read()
       let wrote = Probe.write("app")
       let pending = await center.pendingNotificationRequests().map(\.identifier)
-      label.text = "allowed \(allowed) keychain \(before) wrote \(wrote) folder \(Probe.folder) pending \(pending) fonts \(["Newsreader-Regular", "Newsreader-Medium", "Archivo-Regular", "Archivo-SemiBold"].filter { UIFont(name: $0, size: 12) != nil })"
+      label.text = "came [\(came)] allowed \(allowed) keychain \(before) wrote \(wrote) folder \(Probe.folder) pending \(pending) fonts \(["Newsreader-Regular", "Newsreader-Medium", "Archivo-Regular", "Archivo-SemiBold"].filter { UIFont(name: $0, size: 12) != nil })"
     }
   }
 }
