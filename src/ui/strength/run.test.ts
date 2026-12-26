@@ -464,7 +464,7 @@ describe('the words of a step', () => {
     const advised = { ...lunge, advice: { ...lunge.advice, reps: 12 } }
     assert.strictEqual(
       targetLabel({ ...left, tempo: '3-0-3' }, advised),
-      '12 répétitions · tempo 3\u20110\u20113'
+      '12 répétitions · tempo 3-\u20600-\u20603'
     )
     // « 1 répétitions »
     assert.strictEqual(targetLabel({ ...left, reps: 1 }, undefined), '1 répétition')

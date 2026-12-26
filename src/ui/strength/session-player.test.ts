@@ -450,7 +450,7 @@ describe('SessionPlayer', () => {
       words: '3 s pour descendre, 0 s en bas, 1 s pour remonter',
     },
     // No words for it: its own figures stay
-    { tempo: '3-0-X', target: '10 répétitions · tempo 3‑0‑X', words: null },
+    { tempo: '3-0-X', target: '10 répétitions · tempo 3-\u20600-\u2060X', words: null },
   ])('says the tempo of a set once: $tempo', ({ tempo, target, words }) => {
     const device = deviceOf({ store: { [STORE]: jsonOf(atSquats) } })
     const steps = Arr.map(SESSION.steps, (step) => ({ ...step, tempo }))
