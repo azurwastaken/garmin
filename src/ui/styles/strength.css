@@ -499,6 +499,9 @@ details.renfo-home-moves > summary {
   color: var(--ink-2);
   font-size: 18px;
 }
+.player-tempo {
+  margin-top: 4px;
+}
 /* Where the run is, always there, quietly: a thin line, the exercise, the time */
 .player-bar {
   position: sticky;

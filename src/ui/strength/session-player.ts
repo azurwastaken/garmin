@@ -543,6 +543,20 @@ const Rest = Def.fragment((h, model: Model) => {
   )
 })
 
+// What a set holds folded: why its load (`loaded`, a set with one to put on), easier, harder, the
+// muscles
+const More = <M>(h: Html.H<M>, exercise: RunExercise, loaded: boolean) =>
+  h.details
+    .class('player-more')
+    .children(
+      h.summary(loaded ? 'La charge, plus facile, plus dur' : 'Plus facile, plus dur, muscles'),
+      loaded && h.p.class('note').children(h.strong('La charge.'), ` ${exercise.advice.why}`),
+      h.p.class('note').children(h.strong('Plus facile.'), ` ${exercise.regression}`),
+      exercise.harder !== null &&
+        h.p.class('note').children(h.strong('Plus dur.'), ` ${exercise.harder}`),
+      h.p.class('note').children(h.strong('Muscles.'), ` ${exercise.muscles}`)
+    )
+
 // Why the exercise is not done as prescribed: the morning's lighter version, else the pain rule
 const SwapWarning = <M>(h: Html.H<M>, exercise: RunExercise) => {
   if (exercise.swap !== null) {
@@ -574,8 +588,6 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
   const left = running ? secondsLeft(session, run, model.now) : target
   // The tempo in words where it is done, the figures for the rest of the page
   const said = tempoWords(step.tempo)
-  // A set with a load to put on: why that load, in the fold
-  const loaded = step.logged && exercise !== undefined && exercise.advice.step_kg !== null
   // A hold: its clock started by a tap, then stopped early if need be
   const clock = running
     ? h.button
@@ -639,17 +651,7 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
           exercise.advice.equipment === 'machine' &&
           MachineNote(h, { key: exercise.id, props: { exercise } }),
       ],
-    exercise !== undefined &&
-      h.details
-        .class('player-more')
-        .children(
-          h.summary(loaded ? 'La charge, plus facile, plus dur' : 'Plus facile, plus dur, muscles'),
-          loaded && h.p.class('note').children(h.strong('La charge.'), ` ${exercise.advice.why}`),
-          h.p.class('note').children(h.strong('Plus facile.'), ` ${exercise.regression}`),
-          exercise.harder !== null &&
-            h.p.class('note').children(h.strong('Plus dur.'), ` ${exercise.harder}`),
-          h.p.class('note').children(h.strong('Muscles.'), ` ${exercise.muscles}`)
-        ),
+    exercise !== undefined && More(h, exercise, step.logged && exercise.advice.step_kg !== null),
     // The one action of the screen, at the thumb
     h.div.class('player-actions').children(
       run.index > 0 &&

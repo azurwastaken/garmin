@@ -184,8 +184,7 @@ describe('the scene palette', () => {
     '--good': '#a3e635',
     '--warning-ink': '#fbbf24',
     '--critical': ' #ff5470',
-    '--series-2': '#f9a8d4',
-    '--series-3': '#a78bfa',
+    '--sport': ' #0a6be0',
     '--body-drawing': ' ink',
   }
 
@@ -196,7 +195,8 @@ describe('the scene palette', () => {
       axis: '#8a8a86',
       highlight: '#0f6b67',
       pain: { low: '#a3e635', mid: '#fbbf24', high: '#ff5470' },
-      worked: { primary: '#f9a8d4', secondary: '#a78bfa' },
+      // One blue at two strengths: look.ts's opacities tell them apart
+      worked: { primary: '#0a6be0', secondary: '#0a6be0' },
       drawing: 'ink',
     })
   })
