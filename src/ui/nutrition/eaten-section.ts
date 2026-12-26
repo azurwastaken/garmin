@@ -1,7 +1,7 @@
 import { Array as Arr } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import { dayLabel, fmt, longDay, withYear } from '../../format.ts'
+import { dayLabel, fmt, longDay, unbroken, withYear } from '../../format.ts'
 import { EATEN_DAYS } from '../../nutrition/eaten.ts'
 import type { EatenDay } from '../../nutrition/eaten.ts'
 
@@ -32,7 +32,7 @@ export const WeekCard = <M>(
     h.h2(
       day === today
         ? `Les ${EATEN_DAYS} derniers jours`
-        : `Les ${EATEN_DAYS} jours jusqu’au ${withYear(longDay, day, today)}`
+        : unbroken(`Les ${EATEN_DAYS} jours jusqu’au ${withYear(longDay, day, today)}`)
     ),
     h.ul.class('food-week-days').children(
       Arr.map(latest, (eaten) =>

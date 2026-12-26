@@ -14,7 +14,7 @@ import {
   TypedHelpingJson,
 } from '../../food/food.ts'
 import type { Helping, TypedHelping } from '../../food/food.ts'
-import { fmt } from '../../format.ts'
+import { fmt, unbroken } from '../../format.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import type { MealKind } from '../../meals/meal.ts'
 import type { Eaten } from '../../nutrition/eaten.ts'
@@ -138,7 +138,7 @@ const kcalOf = (helping: Helping) => eaten(helping).nutrients.kcal
 const recentSaid = (helping: Helping) => {
   const amount = helping.quantity === null ? null : amountOf(helping.quantity)
   const kcal = `${fmt(kcalOf(helping))} kcal`
-  return amount === null ? kcal : `${amount} · ${kcal}`
+  return unbroken(amount === null ? kcal : `${amount} · ${kcal}`)
 }
 
 // The draft's total, from the lines that read: 640 kcal, 38 g de protéines
@@ -148,12 +148,12 @@ const totalOf = (helpings: ReadonlyArray<Helping>) => {
   const proteins = Arr.map(added, (food) => food.nutrients.protein_g)
   const protein = Num.sumAll(Arr.map(proteins, (g) => g ?? 0))
   const atLeast = Arr.some(proteins, (g) => g === null) ? 'au moins ' : ''
-  return `${fmt(kcal)} kcal, ${atLeast}${fmt(protein)} g de protéines`
+  return unbroken(`${fmt(kcal)} kcal, ${atLeast}${fmt(protein)} g de protéines`)
 }
 
 // The figures' basis, as a field's label says it
 const basisOf = (of: TypedHelping['of']) => {
-  return of === null ? 'en tout' : `pour ${fmt(of.per, 1)} ${of.unit}`
+  return of === null ? 'en tout' : unbroken(`pour ${fmt(of.per, 1)} ${of.unit}`)
 }
 
 const lineNote = (line: Line, helping: Helping | null) => {

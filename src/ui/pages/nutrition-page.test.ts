@@ -269,7 +269,16 @@ describe('NutritionPage', () => {
         .expect(
           Locator.inside(
             ideas,
-            Locator.text(', pour 1\u202F900 kcal et 130 g de protéines', { exact: false })
+            Locator.text(', pour 1\u202F900\u00A0kcal et 130\u00A0g de protéines', { exact: false })
+          )
+        )
+        .toExist()
+      // The day's total kept whole, each figure with its unit
+      yield* play
+        .expect(
+          Locator.inside(
+            ideas,
+            Locator.text('En tout 1\u202F902\u00A0kcal et 140\u00A0g de protéines')
           )
         )
         .toExist()
@@ -303,7 +312,9 @@ describe('NutritionPage', () => {
         .expect(
           Locator.inside(
             today,
-            Locator.text('Vitamine D, pas aujourd’hui, tous les 7 jours, prochaine le 15 décembre.')
+            Locator.text(
+              'Vitamine D, pas aujourd’hui, tous les 7\u00A0jours, prochaine le 15\u00A0décembre.'
+            )
           )
         )
         .toExist()
@@ -397,7 +408,7 @@ describe('NutritionPage', () => {
       yield* play.expect(Locator.text('Hors plan. Aucune phase ne couvre aujourd’hui.')).toExist()
       yield* play.expect(Locator.text('Aucune pesée.')).toExist()
       yield* play
-        .expect(Locator.text('Aucune pesée du 27 novembre 2026 au 10 décembre 2026.'))
+        .expect(Locator.text('Aucune pesée du 27\u00A0novembre 2026 au 10\u00A0décembre 2026.'))
         .toExist()
       yield* play
         .expect(

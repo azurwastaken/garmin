@@ -28,18 +28,22 @@ export const DayNeed = <M>(h: Html.H<M>, view: NutritionView) => {
           h.small('kcal'),
           h.span(`et ${fmt(target.protein_g)}\u00A0g de protéines`)
         ),
-      h.p.class('note').children(`${DAY_LABEL[day.type]}, ${day.reason}.`),
+      h.p.class('note').children(unbroken(`${DAY_LABEL[day.type]}, ${day.reason}.`)),
       carbs !== null &&
         h.p
           .class('note')
           .children(
-            `Pendant la sortie, ${fmt(carbs.min)} à ${fmt(carbs.max)}\u00A0g de glucides par heure.`
+            unbroken(
+              `Pendant la sortie, ${fmt(carbs.min)} à ${fmt(carbs.max)} g de glucides par heure.`
+            )
           ),
       h.p
         .class('note')
         .children(
           eaten.logged
-            ? `Tu en es à ${eaten.partial.includes('kcal') ? 'au moins ' : ''}${fmt(eaten.kcal)} kcal. Le détail est dans `
+            ? unbroken(
+                `Tu en es à ${eaten.partial.includes('kcal') ? 'au moins ' : ''}${fmt(eaten.kcal)} kcal. Le détail est dans `
+              )
             : 'Ce que tu manges se note dans ',
           h.a.attr('href', AppRoute.Food.href()).children('Repas'),
           '.'

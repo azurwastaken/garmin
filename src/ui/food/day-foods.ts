@@ -4,7 +4,7 @@ import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
-import { fmt } from '../../format.ts'
+import { fmt, unbroken } from '../../format.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import type { Eaten, FoodEntry } from '../../nutrition/eaten.ts'
 import type { DayTarget } from '../../nutrition/plan.ts'
@@ -90,7 +90,7 @@ const FoodLine = (h: Html.H<typeof DayFoodsMessage.Type>, entry: FoodEntry, pend
   return h.li.key(id).children(
     h.div.class('line-main').children(entry.name, amount !== null && h.small(amount)),
     h.div.class('line-side').children(
-      h.span(`${fmt(entry.kcal)} kcal`),
+      h.span(unbroken(`${fmt(entry.kcal)} kcal`)),
       isOurs(id) &&
         h.button
           .attrs({ type: 'button', 'aria-label': `Supprimer : ${entry.name}` })
@@ -158,7 +158,9 @@ const DayFoodsNoDeps = Html.component({
                 h.span
                   .class('muted')
                   .children(
-                    meal === undefined ? '–' : `${atLeast(meal, 'kcal')}${fmt(meal.kcal)} kcal`
+                    meal === undefined
+                      ? '–'
+                      : unbroken(`${atLeast(meal, 'kcal')}${fmt(meal.kcal)} kcal`)
                   )
               ),
             meal !== undefined &&
