@@ -1,7 +1,7 @@
 import { String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { foodLead, macrosOf, ringOf } from './words.ts'
+import { foodLead, macrosOf, ringOf, targetWords } from './words.ts'
 
 const TARGET = { kcal: 2500, protein_g: 125, run_carbs_g_per_h: null }
 
@@ -41,7 +41,7 @@ describe('foodLead', () => {
     [
       day({ logged: false, kcal: 0, protein_g: 0 }),
       true,
-      'Rien de noté aujourd’hui. Ta cible est de 2 500 kcal, dont 125 g de protéines.',
+      'Rien de noté aujourd’hui. Note ton premier repas, le compte se fait seul.',
     ],
     [
       day({ logged: false }),
@@ -55,6 +55,15 @@ describe('foodLead', () => {
     ],
   ] as const)('says %o (today: %s) as « %s »', ([eaten, isToday, words]) => {
     expect(said(foodLead(eaten, TARGET, isToday))).toBe(words)
+  })
+})
+
+describe('targetWords', () => {
+  test('says the day’s type and its target, and what a run asks on the way', () => {
+    expect(said(targetWords('easy', TARGET))).toBe('Jour facile, 2 500 kcal et 125 g de protéines.')
+    expect(said(targetWords('long', { ...TARGET, run_carbs_g_per_h: { min: 60, max: 90 } }))).toBe(
+      'Sortie longue, 2 500 kcal et 125 g de protéines. Pendant la sortie, 60 à 90 g de glucides par heure.'
+    )
   })
 })
 

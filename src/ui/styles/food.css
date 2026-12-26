@@ -12,7 +12,11 @@
   min-width: 0;
   color: var(--ink);
 }
+/* Back to today: a finger tall */
 .food-days > a:not(.icon-button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   margin-left: 8px;
   font-size: 14px;
 }
@@ -86,10 +90,12 @@
   grid-column: 1 / -1;
   height: 6px;
 }
-.food-hero .food-macros-note {
+/* Today's target, under the ring and the bars */
+.food-hero .food-hero-note {
   grid-column: 1 / -1;
-  margin-top: -8px;
-  font-size: 13px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
 }
 @media (max-width: 599px) {
   .food-hero {
@@ -266,6 +272,30 @@
   text-decoration-color: var(--field);
   text-underline-offset: 3px;
 }
+/* A food's fields, by hand or « Corriger »: the name on its line, the four figures under it in
+   one row of equal columns, the quantity and « Mettre dans la liste » after */
+:is(.food-hand, .food-draft-card) .line-edit {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px 8px;
+}
+:is(.food-hand, .food-draft-card) .line-edit > label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+:is(.food-hand, .food-draft-card) .line-edit > label:first-child,
+.food-hand .line-edit > .error {
+  grid-column: 1 / -1;
+}
+:is(.food-hand, .food-draft-card) .line-edit input {
+  width: 100%;
+}
+.food-hand .line-edit > label:nth-child(6),
+.food-hand .line-edit > button {
+  grid-column: span 2;
+}
 .food-grams {
   display: inline-flex;
   align-items: center;
@@ -278,6 +308,12 @@
   text-align: right;
 }
 
+/* The list to add, its meal and its one button, on a surface of its own; each line's kcal on one
+   column, whatever its figure */
+.food-draft-card .line-side > span {
+  min-width: 4.5em;
+  text-align: right;
+}
 /* The list to add, its meal and its one button, on a surface of its own */
 .food-draft-card {
   display: grid;
@@ -413,5 +449,77 @@
 .food-week-days .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+/* Today's supplements to tick, by moment, a round box a row */
+.supp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.supp-head h2 {
+  margin: 0;
+}
+.supp-head .muted {
+  font-size: 14px;
+}
+.supp-moment {
+  margin-top: 16px;
+}
+.supp-moment h3 {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 540;
+}
+.supp-moment .lines {
+  margin-top: 0;
+}
+.supp-moment .lines > li {
+  padding: 0;
+}
+/* The whole row is the target: the round box at its start, the box's 44px over the hairline */
+.supp-take {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  margin-left: -8px;
+  cursor: pointer;
+}
+.supp-take .line-main small {
+  display: inline;
+  margin-left: 8px;
+}
+.supp-take:has([aria-pressed='true']) .line-main {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.supp-today .note {
+  margin: 12px 0 0;
+}
+.supp-today .tip {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.food-ideas-list h3 {
+  margin: 2px 0;
+  font-size: 16px;
+}
+.food-ideas-list .line-main > .muted {
+  font-size: 14px;
+}
+.food-ideas-list .num {
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+}
+.food-ideas-list .num small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.food-ideas .note {
+  margin: 12px 0 0;
 }
 /* --- end /repas --- */

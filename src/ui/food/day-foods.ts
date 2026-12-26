@@ -7,11 +7,11 @@ import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
 import { fmt, unbroken } from '../../format.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import type { Eaten, FoodEntry } from '../../nutrition/eaten.ts'
-import type { DayTarget } from '../../nutrition/plan.ts'
+import type { DayTarget, DayType } from '../../nutrition/plan.ts'
 import { Icon } from '../kit/icons.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
-import { macrosOf, ringOf } from './words.ts'
+import { macrosOf, ringOf, targetWords } from './words.ts'
 import { DeleteFood } from './writes.ts'
 
 // A day of the food diary (/repas): what is left of its target as a ring, its macros as bars, and
@@ -34,8 +34,10 @@ const atLeast = (eaten: Pick<Eaten, 'partial'>, nutrient: Eaten['partial'][numbe
 
 const percent = (share: number) => `${(share * 100).toFixed(1)}%`
 
-// The figure that matters: what is left of the day's kcal in its ring, the macros beside it
-export const DayHero = <M>(h: Html.H<M>, eaten: Eaten, target: DayTarget, isToday: boolean) => {
+// The figure that matters: what is left of the day's kcal in its ring, the macros beside it; under
+// them, today's target from its type of day, said once on the page
+export const DayHero = <M>(h: Html.H<M>, eaten: Eaten, target: DayTarget, type: DayType | null) => {
+  const isToday = type !== null
   const ring = ringOf(eaten, target, isToday)
   return h.section.class('card food-hero').children(
     h.h2.class('sr-only').children(isToday ? 'Ce qu’il reste' : 'La journée'),
@@ -64,9 +66,7 @@ export const DayHero = <M>(h: Html.H<M>, eaten: Eaten, target: DayTarget, isToda
         )
       )
     ),
-    h.p
-      .class('note muted food-macros-note')
-      .children('Les glucides et les lipides en part des kcal mangées.')
+    type !== null && h.p.class('note food-hero-note').children(unbroken(targetWords(type, target)))
   )
 }
 

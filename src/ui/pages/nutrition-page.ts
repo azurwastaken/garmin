@@ -10,21 +10,18 @@ import { LEAN_WINDOW_DAYS } from '../../nutrition/peak.ts'
 import { MIN_SLOPE_SPAN_DAYS, MIN_SLOPE_WEIGH_INS } from '../../nutrition/trend.ts'
 import { LineChart } from '../charts/line-chart.ts'
 import { shortDay } from '../charts/shared.ts'
-import { IdeasSection } from '../nutrition/ideas-section.ts'
 import { LeversCard, PeakCard } from '../nutrition/peak-section.ts'
-import { NutrientsFold, SupplementsToday } from '../nutrition/supplements-section.ts'
-import { DayNeed, PlanCard } from '../nutrition/today-cards.ts'
+import { PlanCard } from '../nutrition/today-cards.ts'
 import { WeightChart } from '../nutrition/weight-chart.ts'
 import { kg, statusText, trendLine, weightLead } from '../nutrition/words.ts'
 import { GetNutrition } from '../queries/get-nutrition.ts'
 import { AppRoute } from '../routes.ts'
 
 // The weight, as a trend: the sentence says the pace against the plan agreed with the coach, the
-// hero draws the 7-day mean large over the weigh-ins with the target. Beside it, what today needs
-// from its type of day, the plan and its phases (a race's), today's supplements to tick; under
-// it a day of meal ideas; then, folded, the peak weight and its levers, fat and muscle, the
-// supplements' nutrients and how it is all computed. The plan is data/nutrition/plan.json (the
-// MCP's set_nutrition_plan), the supplements data/nutrition/supplements.json (set_supplements)
+// hero draws the 7-day mean large over the weigh-ins with the target. Beside it the plan and its
+// phases (a race's); then, folded, the peak weight and its levers, fat and muscle, and how it is
+// all computed. What to eat and take today is /repas'. The plan is data/nutrition/plan.json (the
+// MCP's set_nutrition_plan)
 
 type Span = (typeof NUTRITION_SPANS)[number]
 
@@ -196,9 +193,6 @@ const Method = <M>(h: Html.H<M>, view: NutritionView) => {
         : unbroken(
             `Dernière pesée, ${kg(latest.weight_kg)} le ${dayLabel(latest.day)}${latest.body_fat_pct === null ? '' : `, ${fmt(latest.body_fat_pct, 1)} % de graisse`}${latest.muscle_mass_kg === null ? '' : `, ${kg(latest.muscle_mass_kg)} de muscle`}.`
           )
-    ),
-    h.p(
-      'La cible du jour vient de ta séance, faite ou prévue. Les idées de repas comptent kcal et protéines d’après la table CIQUAL de l’ANSES.'
     )
   )
 }
@@ -211,23 +205,11 @@ const Loaded = <M>(h: Html.H<M>, view: NutritionView) =>
         .class('weight-main')
         .children(
           Hero(h, view),
-          IdeasSection(h, { ideas: view.ideas, target: view.target, type: view.day.type }),
           h.div
             .class('card folds')
-            .children(
-              Peak(h, view),
-              Composition(h, view.days),
-              NutrientsFold(h, view.supplements),
-              Method(h, view)
-            )
+            .children(Peak(h, view), Composition(h, view.days), Method(h, view))
         ),
-      h.div
-        .class('pane weight-pane')
-        .children(
-          DayNeed(h, view),
-          PlanCard(h, view),
-          SupplementsToday(h, { key: view.today, props: { day: view.supplements } })
-        )
+      h.div.class('pane weight-pane').children(PlanCard(h, view))
     )
 
 const NutritionPageNoDeps = Html.component({

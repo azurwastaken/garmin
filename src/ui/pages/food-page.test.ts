@@ -14,6 +14,9 @@ import { eaten } from '../../food/food.ts'
 import type { Helping } from '../../food/food.ts'
 import { eatenDays, eatenOn } from '../../nutrition/eaten.ts'
 import type { FoodEntry } from '../../nutrition/eaten.ts'
+import { dayIdeas } from '../../nutrition/ideas.ts'
+import { supplementsOn } from '../../nutrition/supplements.ts'
+import type { Supplement } from '../../nutrition/supplements.ts'
 import { App } from '../app.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
@@ -44,6 +47,41 @@ const UNKNOWN: FoodEntry = {
   protein_g: null,
   fat_g: null,
 }
+
+const SUPPLEMENTS: ReadonlyArray<Supplement> = [
+  {
+    name: 'Magnésium',
+    brand: 'Marque A',
+    unit_name: 'gélule',
+    intakes: [{ moment: 'dinner', units: 2 }],
+    serving_units: 2,
+    contents: [{ nutrient: 'magnesium', amount: 300, unit: 'mg' }],
+    every_days: 1,
+    start: '2026-11-01',
+  },
+  {
+    name: 'Vitamine D',
+    brand: 'Marque B',
+    unit_name: 'goutte',
+    intakes: [{ moment: 'breakfast', units: 1 }],
+    serving_units: 1,
+    contents: [{ nutrient: 'vitamin_d', amount: 175, unit: 'µg' }],
+    every_days: 7,
+    start: '2026-12-08',
+  },
+  {
+    name: 'Ashwagandha',
+    brand: 'Marque C',
+    unit_name: 'gélule',
+    intakes: [{ moment: 'bedtime', units: 1 }],
+    serving_units: 1,
+    contents: [{ nutrient: 'ashwagandha', amount: 600, unit: 'mg' }],
+    every_days: 1,
+    start: '2026-11-01',
+  },
+]
+
+const TARGET = { kcal: 1900, protein_g: 130, run_carbs_g_per_h: null }
 
 type Calls = Parameters<typeof apiOf>[0]
 type Logged = Parameters<NonNullable<Calls['LogFood']>>[0]
@@ -79,11 +117,15 @@ const diaryOf = (
               today: server.today,
               day,
               meal: day === server.today ? server.meal : null,
-              target: { kcal: 1900, protein_g: 130, run_carbs_g_per_h: null },
+              target: TARGET,
+              type: 'easy',
               eaten: eatenOn(rows, day),
               days: eatenDays(rows, day),
               recents: [SKYR],
               assistant: true,
+              // Today's alone, none recorded unless a test says
+              supplements: day === server.today ? supplementsOn([], day) : null,
+              ideas: day === server.today ? dayIdeas(TARGET) : null,
               ...view,
             })
       ),
@@ -337,6 +379,10 @@ describe('FoodPage', () => {
       yield* play.click(button('Ajouter au dîner'))
       assert.deepStrictEqual(logged, [{ day: '2026-12-08', meal: 'dinner', foods: [SKYR] }])
       yield* play.expect(Locator.className('food-ring')).toHaveText(/^95kcal sur 1\s?900$/u)
+      // Another day is its diary alone: neither today's target nor its supplements and ideas
+      yield* play.expect(Locator.className('food-hero-note')).toBeAbsent()
+      yield* play.expect(Locator.className('supp-today')).toBeAbsent()
+      yield* play.expect(Locator.className('food-ideas')).toBeAbsent()
     }).pipe(over(layer))
   })
 
@@ -527,7 +573,9 @@ describe('FoodPage', () => {
       }
     )
     // How many times a meal's « Ajouter » brought the adding into view, by the app's log
-    const asked = (play: Effect.Success<ReturnType<typeof page>>) =>
+    const asked = (play: {
+      readonly root: Pick<Effect.Success<ReturnType<typeof page>>['root'], 'log'>
+    }) =>
       Arr.filter(Str.split(TestHost.formatTimeline(play.root.log()), '\n'), (line) =>
         Str.includes(' MountStarted ShowAsked')(line)
       ).length
@@ -546,6 +594,131 @@ describe('FoodPage', () => {
     }).pipe(over(Layer.merge(layer, Router.memory({ routes: AppRoute, url: '/repas' }))))
   })
 
+  test.effect(
+    'lists today’s supplements to tick, their rhythm and a nutrient over its limit',
+    () => {
+      const { layer } = diaryOf([], { supplements: supplementsOn(SUPPLEMENTS, TODAY) })
+      return Effect.gen(function* () {
+        const play = yield* page()
+        const today = Locator.className('supp-today')
+        const ticks = Locator.inside(today, Locator.className('tick'))
+        yield* play.expect(ticks).toHaveCount(2)
+        yield* play.expect(HtmlLocator.role('status')).toHaveText('0 sur 2')
+        // Not a dose day: its rhythm, not a moment
+        yield* play
+          .expect(
+            Locator.inside(
+              today,
+              Locator.text(
+                'Vitamine D, pas aujourd’hui, tous les 7\u00A0jours, prochaine le 15\u00A0décembre.'
+              )
+            )
+          )
+          .toExist()
+        yield* play
+          .expect(Locator.inside(today, Locator.className('tip')))
+          .toHaveText(/^Magnésium, 300\smg par jour\. .*le risque est surtout un effet laxatif\.$/u)
+        // A tick says the count at once, and a second tap takes it back
+        const magnesium = button('Pris : Magnésium, Marque A, 2 gélules')
+        yield* play.click(magnesium)
+        yield* play.expect(magnesium).toHaveAttribute('aria-pressed', 'true')
+        yield* play.expect(HtmlLocator.role('status')).toHaveText('1 sur 2')
+        yield* play.click(button(/^Pris : Ashwagandha/u))
+        yield* play.expect(HtmlLocator.role('status')).toHaveText('Tout est pris')
+        yield* play.click(magnesium)
+        yield* play.expect(HtmlLocator.role('status')).toHaveText('1 sur 2')
+        // The table of nutrients is folded
+        const nutrients = Locator.inside(Locator.className('supp-nutrients'), Locator.tag('tbody'))
+        yield* play
+          .expect(nutrients)
+          .toHaveText(/Magnésium300\smg.{0,4}Au-dessus.{0,4}250\smg, compléments seuls/u)
+        yield* play
+          .expect(nutrients)
+          .toHaveText(/Vitamine D25\sµg.{0,4}Sous la limite.{0,4}100\sµg, aliments compris/u)
+        yield* play.expect(nutrients).toHaveText(/Ashwagandha600\smgpas de limite/u)
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect('ticks one of two supplements of one name at one moment, the other not', () => {
+    const iron = (brand: string): Supplement => ({
+      name: 'Fer',
+      brand,
+      unit_name: 'gélule',
+      intakes: [{ moment: 'breakfast', units: 1 }],
+      serving_units: 1,
+      contents: [{ nutrient: 'iron', amount: 14, unit: 'mg' }],
+      every_days: 1,
+      start: '2026-11-01',
+    })
+    const { layer } = diaryOf([], {
+      supplements: supplementsOn([iron('Marque A'), iron('Marque B')], TODAY),
+    })
+    return Effect.gen(function* () {
+      const play = yield* page()
+      // One tick, one taken: a key shared by both would tick both
+      yield* play.click(button(/^Pris : Fer, Marque B/u))
+      yield* play.expect(HtmlLocator.role('status')).toHaveText('1 sur 2')
+      yield* play.expect(button(/^Pris : Fer, Marque A/u)).toHaveAttribute('aria-pressed', 'false')
+    }).pipe(over(layer))
+  })
+
+  test.effect('says when no supplement is recorded', () => {
+    const { layer } = diaryOf([])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play
+        .expect(Locator.inside(Locator.className('supp-today'), Locator.className('supp-none')))
+        .toHaveText('Aucun complément enregistré. Demande à Claude d’en ajouter un.')
+      yield* play.expect(Locator.className('supp-nutrients')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('opens a day of meal ideas while nothing is noted, folds it once a food is', () => {
+    const { layer } = diaryOf([])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      // Open as a property: the page sets it, the reader toggles it
+      const opened = () =>
+        Arr.map(
+          play.root.all(Locator.inside(Locator.className('food-ideas'), Locator.tag('details'))),
+          (node) => node.props?.['open']
+        )
+      assert.deepStrictEqual(opened(), [true])
+      const meals = Locator.inside(Locator.className('food-ideas-list'), Locator.tag('li'))
+      yield* play.expect(meals).toHaveCount(4)
+      yield* play
+        .expect(Locator.inside(Locator.className('food-ideas'), Locator.text('Collation 17–18 h')))
+        .toExist()
+      // The day's total kept whole, each figure with its unit
+      yield* play
+        .expect(Locator.inside(Locator.className('food-ideas'), Locator.className('note')))
+        .toHaveText(/^En tout 1\s902\skcal et 140\sg de protéines\.$/u)
+      // The browser says so of the page's own setting too: no choice of the reader's
+      const details = Locator.inside(Locator.className('food-ideas'), Locator.tag('details'))
+      yield* play.fire(details, 'toggle', { open: true })
+      yield* play.click(button(/^Skyr/u))
+      yield* play.expect(list('Déjeuner')).toExist()
+      assert.deepStrictEqual(opened(), [false])
+      // Opened again by the reader, it stays open through what the page draws again
+      yield* play.fire(details, 'toggle', { open: true })
+      yield* play.click(button(/^Skyr/u))
+      yield* play.expect(list('Déjeuner')).toHaveText(/^Skyr.*Skyr/u)
+      assert.deepStrictEqual(opened(), [true])
+    }).pipe(over(layer))
+  })
+
+  test.effect('says when no combination of meals fits the target', () => {
+    const { layer } = diaryOf([], { ideas: { kind: 'none' } })
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play
+        .expect(Locator.inside(Locator.className('food-ideas'), Locator.className('note')))
+        .toHaveText('Aucune combinaison du catalogue ne tient ta cible du jour.')
+      yield* play.expect(Locator.className('food-ideas-list')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
   test.effect('shows no day to come', () => {
     const { layer } = diaryOf([])
     return Effect.gen(function* () {
@@ -555,9 +728,11 @@ describe('FoodPage', () => {
       yield* play.expect(HtmlLocator.role('link', { name: 'Aujourd’hui' })).toBeAbsent()
       yield* play
         .expect(Locator.className('lead'))
-        .toHaveText(
-          /^Rien de noté aujourd’hui\. Ta cible est de 1\s?900\s?kcal, dont 130\s?g de protéines\.$/u
-        )
+        .toHaveText('Rien de noté aujourd’hui. Note ton premier repas, le compte se fait seul.')
+      // The target is said once, under the ring, with the day's type
+      yield* play
+        .expect(Locator.className('food-hero-note'))
+        .toHaveText(/^Jour facile, 1\s?900\s?kcal et 130\s?g de protéines\.$/u)
       // Every meal is there to be added to
       yield* play.expect(button(/^Ajouter un aliment/u)).toHaveCount(4)
     }).pipe(over(layer))

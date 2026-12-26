@@ -1,9 +1,8 @@
-/* --- /nutrition: the weight as a trend, beside it the day, the plan and the supplements --- */
+/* --- /nutrition: the weight as a trend, beside it the plan --- */
 .weight-page section {
   margin-top: 0;
 }
-/* Before 1024px, one column in the order of importance: the trend, the day, the plan, the
-   supplements, the ideas, the folds */
+/* Before 1024px, one column in the order of importance: the trend, the plan, the folds */
 @media (max-width: 1023px) {
   .weight-page {
     gap: 24px;
@@ -15,20 +14,11 @@
   .weight-hero {
     order: 0;
   }
-  .weight-need {
+  .weight-plan {
     order: 1;
   }
-  .weight-plan {
-    order: 2;
-  }
-  .supp-today {
-    order: 3;
-  }
-  .weight-ideas {
-    order: 4;
-  }
   .weight-page .folds {
-    order: 5;
+    order: 2;
     margin-top: 0;
   }
 }
@@ -136,106 +126,11 @@
   width: 16px;
   border-top: 1px dashed var(--ink-2);
 }
-.weight-need-figure {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  margin: 8px 0 4px;
-}
-.weight-need-figure strong {
-  font: var(--figure-weight) 34px/1 var(--figure);
-  font-variant-numeric: tabular-nums;
-}
-.weight-need-figure small {
-  color: var(--muted);
-  font-size: 14px;
-}
-.weight-need-figure span {
-  color: var(--ink-2);
-}
-.weight-need .note,
 .weight-plan .note {
   margin: 4px 0 0;
 }
 .weight-plan p {
   margin: 8px 0 0;
-}
-.supp-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-.supp-head h2 {
-  margin: 0;
-}
-.supp-head .muted {
-  font-size: 14px;
-}
-.supp-moment {
-  margin-top: 16px;
-}
-.supp-moment h3 {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 13px;
-  font-weight: 540;
-}
-.supp-moment .lines {
-  margin-top: 0;
-}
-.supp-moment .lines > li {
-  padding: 0;
-}
-.supp-take {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  cursor: pointer;
-}
-.supp-take input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--place);
-}
-.supp-take .line-main small {
-  display: inline;
-  margin-left: 8px;
-}
-.supp-take:has(input:checked) .line-main {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-.supp-today .note {
-  margin: 12px 0 0;
-}
-.supp-today .tip {
-  margin: 12px 0 0;
-  font-size: 14px;
-}
-.weight-ideas-list h3 {
-  margin: 2px 0;
-  font-size: 16px;
-}
-.weight-ideas-list .line-main > .muted {
-  font-size: 14px;
-}
-.weight-ideas-list .num {
-  display: grid;
-  justify-items: end;
-  font-variant-numeric: tabular-nums;
-}
-.weight-ideas-list .num small {
-  color: var(--muted);
-  font-size: 13px;
-}
-.weight-ideas .note {
-  margin: 12px 0 0;
 }
 .weight-composition,
 .weight-peak-levers {

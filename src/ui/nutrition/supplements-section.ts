@@ -104,7 +104,7 @@ const KeepTicks = Command.make(
 
 const SupplementsTodayMessage = UiSchema.TaggedEnum({
   CompletedRestoreTicks: { stored: Schema.NullOr(Schema.String) },
-  Ticked: { key: Schema.String, on: Schema.Boolean },
+  ClickedTick: { key: Schema.String },
 })
 
 // A nutrient over its limit, said beside the supplements that bring it
@@ -134,10 +134,10 @@ export const SupplementsToday = Html.component({
     SupplementsTodayMessage.match(message, {
       CompletedRestoreTicks: ({ stored }) =>
         $.evolve({ ticked: tickedOf(stored, $.props.day.today) }),
-      Ticked: ({ key, on }) => {
-        const ticked = on
-          ? Arr.union($.model.ticked, [key])
-          : Arr.filter($.model.ticked, (one) => one !== key)
+      ClickedTick: ({ key }) => {
+        const ticked = $.model.ticked.includes(key)
+          ? Arr.filter($.model.ticked, (one) => one !== key)
+          : Arr.union($.model.ticked, [key])
         return $.evolve({ ticked }).run(KeepTicks.make({ day: $.props.day.today, ticked }))
       },
     }),
@@ -151,15 +151,15 @@ export const SupplementsToday = Html.component({
     const keys = Arr.flatMap(day.moments, ({ moment, take }) => intakeKeys(moment, take))
     const done = Arr.filter(keys, (key) => model.ticked.includes(key)).length
     return h.section.class('card supp-today').children(
-      h.div
-        .class('supp-head')
-        .children(
-          h.h2.class('card-title').children('À prendre aujourd’hui'),
-          keys.length > 0 &&
-            h.span
-              .class('muted')
-              .children(done === keys.length ? 'Tout est pris' : `${done} sur ${keys.length}`)
-        ),
+      h.div.class('supp-head').children(
+        h.h2.class('card-title').children('À prendre aujourd’hui'),
+        // Said again at each tick, to who listens too
+        keys.length > 0 &&
+          h.span
+            .class('muted')
+            .attr('role', 'status')
+            .children(done === keys.length ? 'Tout est pris' : `${done} sur ${keys.length}`)
+      ),
       day.items.length === 0 &&
         h.p
           .class('note supp-none')
@@ -175,14 +175,17 @@ export const SupplementsToday = Html.component({
             h.h3(MOMENT_LABEL[moment]),
             h.ul.class('lines').children(
               Arr.map(Arr.zip(take, intakeKeys(moment, take)), ([intake, key]) =>
+                // The whole row taps: a label clicks the round box it holds
                 h.li.key(key).children(
                   h.label.class('supp-take').children(
-                    h.input
-                      .attrs({ type: 'checkbox' })
-                      .checked(model.ticked.includes(key))
-                      .on('change', ({ checked }) =>
-                        SupplementsTodayMessage.Ticked({ key, on: checked })
-                      ),
+                    h.button
+                      .attrs({
+                        type: 'button',
+                        'aria-pressed': `${model.ticked.includes(key)}`,
+                        'aria-label': `Pris : ${intake.name}, ${intake.brand}, ${plural(intake.units, intake.unit_name)}`,
+                      })
+                      .class('tick')
+                      .on('click', SupplementsTodayMessage.ClickedTick({ key })),
                     h.span
                       .class('line-main')
                       .children(intake.name, h.small.class('muted').children(intake.brand)),
