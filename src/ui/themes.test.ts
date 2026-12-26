@@ -832,7 +832,6 @@ layer(Project.layer)((test) => {
     // stage and its buttons), each one in the redesign's requests. A new one fails.
     const WRITTEN = new Set([
       '.body-tip',
-      '.periods a.on',
       '.demo video',
       '.demo-angles button',
       '.player-plan .still',

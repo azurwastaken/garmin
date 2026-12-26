@@ -19,7 +19,7 @@ export type Light = 'green' | 'orange' | 'red'
 
 // Tonight's value (rounded, as Garmin shows it), its normal (the mean, rounded) and where the
 // verdict calls it off (unrounded)
-export interface Measure {
+interface Measure {
   readonly value: number
   readonly normal: number
   readonly limit: number
@@ -44,10 +44,10 @@ export type Verdict =
     }
 
 // The measures' names, as the reasons and the home page's legend say them
-export const MEASURE_LABELS = { hrv: 'HRV', resting_hr: 'FC au repos' } as const
+const MEASURE_LABELS = { hrv: 'HRV', resting_hr: 'FC au repos' } as const
 
 // The reason a measure off its normal gives
-export const offReason = (label: string, { value, normal }: Pick<Measure, 'value' | 'normal'>) =>
+const offReason = (label: string, { value, normal }: Pick<Measure, 'value' | 'normal'>) =>
   `${label} ${value} (normale ${normal})`
 
 const NORMAL_DAYS = 28

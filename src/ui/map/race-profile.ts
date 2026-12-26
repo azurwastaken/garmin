@@ -56,12 +56,12 @@ const RaceProfileMessage = UiSchema.TaggedEnum({
   BlurredProfile: {},
 })
 
-export const RaceProfileEvents = UiSchema.TaggedEnum({
+const RaceProfileEvents = UiSchema.TaggedEnum({
   Hovered: { index: Schema.NullOr(Schema.Finite) },
 })
 
 // A step of the arrows, in course points: 100 m
-export const PROFILE_STEP = 4
+const PROFILE_STEP = 4
 
 // The course point nearest a distance (m): the points go up with the distance
 export const indexAt = (track: ReadonlyArray<TrackPoint>, metres: number) => {

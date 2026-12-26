@@ -281,7 +281,7 @@
 .board-columns i {
   display: block;
   width: 100%;
-  border-radius: 4px 4px 0 0;
+  border-radius: min(4px, var(--round-1)) min(4px, var(--round-1)) 0 0;
   background: color-mix(in srgb, var(--place) 30%, var(--wash));
 }
 .board-columns li.last {

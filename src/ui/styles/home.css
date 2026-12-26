@@ -500,13 +500,13 @@ a.moment-title::after {
   gap: 2px;
   height: 56px;
   margin-bottom: 4px;
-  border-radius: 8px;
+  border-radius: var(--round-1);
   background: var(--wash);
   overflow: hidden;
 }
 .week-bar i {
   display: block;
-  border-radius: 8px;
+  border-radius: var(--round-1);
   background: var(--place);
 }
 .week-bar i.planned {

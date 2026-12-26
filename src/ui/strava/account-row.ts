@@ -41,7 +41,7 @@ export const namesSaid = (names: ReadonlyArray<string>) =>
     onNonEmpty: (init, last) => (init.length === 0 ? last : `${Arr.join(init, ', ')} et ${last}`),
   })
 
-export type Tone = 'good' | 'bad' | 'wait' | 'off'
+type Tone = 'good' | 'bad' | 'wait' | 'off'
 
 export interface AccountState {
   readonly tone: Tone

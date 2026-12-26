@@ -211,7 +211,7 @@ topics follow the parts that are on, like the tools.
   supplements, strength, races, caffeine, pains).
 - `list_activities` (a page at a time: `limit` and `offset`), `get_activity` (laps, zones, km
   splits; the route's polyline if asked), `compare_runs`.
-- `morning_check`: the home page's « Ce matin », the same answer: the night's verdict (green,
+- `morning_check`: the home page's morning, the same answer: the night's verdict (green,
   orange or red, and why), last night's sleep, the 7-night debt and tonight's bedtime, the pains of
   3/10 or more over 7 days with their trend, the status period, today's and tomorrow's sessions
   (easy, quality, long or strength) and the decision: do the plan, a lighter version, an easy
@@ -268,8 +268,8 @@ topics follow the parts that are on, like the tools.
 **Your caffeine** (one file per drink in `data/caffeine/`, the `caffeine` table for the SQL)
 
 - `log_caffeine`: a drink and its time ("un double expresso à 15h"), its mg from a cited catalog
-  (double long 150, espresso 63, filtre 95, thé noir 47…) or given. The Café card on the home page
-  logs the usual ones in one tap, and the last tap can be undone.
+  (double long 150, espresso 63, filtre 95, thé noir 47…) or given. « Dis-moi » and `/cafe` log the
+  usual ones in one tap, and the last tap can be undone.
 - `delete_caffeine`: one intake logged by mistake, by its time: its file, then its row.
 - `caffeine_today`: today's, or another day's, total against EFSA 2015's limits (400 mg a day,
   200 mg at once), the caffeine in the body now and at bedtime (an estimate: a 5 h half-life), and the
@@ -416,7 +416,7 @@ one. A part that is off has no page, no link, no MCP tool, no REST route and no 
 | `journal`   | the notes on the home page, `log_note`, `journal`, `delete_note`                                                                            |
 | `body`      | `/body`, the 3D body map, `body_history`                                                                                                    |
 | `sleep`     | the sleep page's advice and meals, `/analyses`, `sleep_insights`, `log_meal`, `delete_meal`                                                 |
-| `caffeine`  | `/cafe`, the Café card, the caffeine tools, caffeine on `/analyses`                                                                         |
+| `caffeine`  | `/cafe`, the coffees on the day, the caffeine tools, caffeine on `/analyses`                                                                |
 | `races`     | `/races`, the 3D maps, the race and course tools, the race on `/projections`                                                                |
 | `nutrition` | `/repas`, the food diary (a photo, a sentence, Yazio), `/nutrition`, the food, nutrition and supplement tools, the weight on `/projections` |
 | `strength`  | `/renfo`, the session player, the strength tools                                                                                            |
@@ -568,7 +568,7 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `goals.json`                               | the goals, their methods, ticks and values (read on each request, not in SQL)           | `/objectifs`, the MCP |
 | `connect/calendar/YYYY-MM.json`            | a month of the Garmin calendar (scheduled workouts)                                     | sync                  |
 | `journal/YYYY/<instant>.json`              | one note of your journal                                                                | `log_note`            |
-| `caffeine/YYYY/<instant>.json`             | one drink with caffeine (time, kind, mg, note), from the MCP or the Café card           | the MCP               |
+| `caffeine/YYYY/<instant>.json`             | one drink with caffeine (time, kind, mg, note), from the MCP or the app                 | the MCP               |
 | `meals/YYYY/<instant>.json`                | one meal (time, kind, note), from the MCP or the /sleep page                            | the MCP               |
 | `status/<from>.<kind>.json`                | one status period: ill, injured, travel or holiday (read on each request, not in SQL)   | `set_status`          |
 | `connect/workouts/<workoutId>.json`        | a workout's steps                                                                       | sync                  |
@@ -695,6 +695,12 @@ src/
   morning/              the morning: its parts put together (morning.ts), the decision rule
                         (decision.ts), the status periods (status.ts), all without I/O;
                         statuses.ts (their files)
+  day/                  the day of the home page: its moments (moments.ts), the week around it
+                        (week.ts), the coach's words (brief.ts), put together (view.ts), all
+                        without I/O
+  coach/                the week as a coach reads it (week.ts, without I/O), its queries and its move
+  say/                  « Dis-moi »: what Claude is told and may answer, what it understood turned
+                        into cards, then into the journal, the meals, the memory
   caffeine/             an intake and the drink catalog (intake.ts), the decay, cut-off and views
                         (kinetics.ts), caffeine against the nights (sleep.ts), all without I/O;
                         caffeine.ts (the writer, the views)
@@ -739,21 +745,32 @@ src/
 <details>
 <summary><b>🌐 Web pages</b></summary>
 
-- `/`: the day first, dated.
-  - This morning: the night against its 28-day normal (green, orange or red, and why) and what to
-    do today, the line `morning_check` says too (do the plan, a lighter version, an easy 30'
-    instead, or rest and the day to move it to); the status period, ended by « C'est fini »; its
-    sleep, HRV, resting HR and readiness.
-  - Beside it, today: the planned workout, or the strength session with its exercises, started
-    from here at the gym or at home (where it is best done, and why), lighter when the morning
-    says so; the day's burn, the plan's protein, the weigh-in; the caffeine in a line, « + café »
-    for the usual drinks (the method and a custom drink on `/cafe`).
-  - The last session; the last 7 days against the 7 before, hours per week by sport.
-  - The target races to come: days to go, the course, the predicted time.
-  - The journal when it has notes.
-  - Garmin's connection is a word in the header, a card when it needs a hand.
-  - With the `memory` part, the box under the title and what is late or due today; with the `goals`
-    part, the open goals' actions of the day.
+Five places, each with its pages: the day (`/`, `/memoire`), the sport (`/semaine`, `/activities`,
+`/runs`, `/renfo`), the meals (`/repas`, `/nutrition`, `/cafe`), the health (`/sleep`, `/body`,
+`/bilans`, `/analyses`) and what is ahead (`/objectifs`, `/races`, `/projections`). A bar at the
+bottom of a phone, a rail on a tablet, a sidebar on a desk. A page opens on one sentence and the
+figure that matters; what explains it is drawn below, the rest folded.
+
+- `/`: the day, arranged as the settings say: on a 24-hour dial, as a thread of moments or as a
+  board.
+  - The coach's words, one to three sentences: how the night was, against its 28-day normal, the
+    morning's decision as `morning_check` gives it (do the plan, a lighter version, an easy 30'
+    instead, or rest and the day to move it to), what is left to do. One button, for now.
+  - The day's moments, each at its hour: the night, the planned workout or the strength session, the
+    meals, the coffees and the last one advised, what is to be remembered and the goals' actions,
+    ticked from here, the bedtime; from the evening on, the night to come.
+  - What is left to eat, the night, the week's hours, the next race and the open goals, each to its
+    page.
+  - The status period, ended by « C'est fini »; the journal when it has notes; when the watch was
+    last read, and the tap that reads it again.
+- « Dis-moi », on every page (the `/` key opens it): a sentence, a photo or a question. Claude sorts
+  it (a meal, a coffee, a pain, a thing to remember, a day ill or away, a note) or answers from your
+  data; what it understood is shown as cards to correct, nothing is kept before « Garder », and one
+  tap takes it back. Without Claude, the same words go to the journal, the memory or a coffee by
+  hand.
+- `/semaine`: a week as a coach reads it: one sentence, its seven days (done, planned, missed,
+  added), its hours against the usual ones, and one change for the next week, moved on Garmin's
+  calendar after a yes.
 - `/repas`: the food diary, a day at a time.
   - What is left of the day's target, the protein, the carbs and the fat.
   - A photo, a sentence, a usual food or figures typed by hand: each food is shown with its grams and

@@ -7,6 +7,7 @@ import {
   bodyMismatch,
   closestIds,
   isShown,
+  labelFrom,
   painLevel,
   pinRadius,
   readPalette,
@@ -26,6 +27,9 @@ describe('the structures', () => {
     )
     expect(structureLabel('ligne blanche', 'left')).toBe('ligne blanche, côté gauche')
     expect(structureLabel('ligne blanche', 'midline')).toBe('ligne blanche')
+    // By its id, which stays when the catalog is not there
+    expect(labelFrom(catalog)('vastus_lateralis_r')).toBe('vaste latéral (quadriceps), côté droit')
+    expect(labelFrom(null)('vastus_lateralis_r')).toBe('vastus_lateralis_r')
   })
 
   test('peels by layer and side, the midline always on its side', () => {

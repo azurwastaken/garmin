@@ -17,7 +17,7 @@ import {
 import type { SqlError } from 'effect/sql'
 
 import { Anatomy, readableCatalog } from '../anatomy/anatomy.ts'
-import { closestIds, structureLabel, structureOf } from '../anatomy/catalog.ts'
+import { closestIds, labelFrom, structureOf } from '../anatomy/catalog.ts'
 import type { Catalog } from '../anatomy/catalog.ts'
 import { addDays, mondayOf, parisToday } from '../days.ts'
 import { Database } from '../db.ts'
@@ -521,14 +521,6 @@ const loggedView = (session: LoggedSession): LoggedView => {
     ),
   }
 }
-
-// A structure in French when the catalog knows it, else its id
-export const labelFrom =
-  (catalog: Catalog | null) =>
-  (id: string): string => {
-    const structure = structureOf(catalog, id)
-    return structure === undefined ? id : structureLabel(structure.french, structure.side)
-  }
 
 // A sport's family: every run one (a treadmill run replaces the run planned)
 const familyOf = (sport: string | null) =>

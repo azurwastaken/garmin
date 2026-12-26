@@ -557,8 +557,7 @@ const GarminBody = (
           .children('Déconnecter')
       ),
     ],
-    (!session.logged_in || refused || options.relogin) &&
-      h.div.class('account-form').children(GarminLoginForm(h, {})),
+    (!session.logged_in || refused || options.relogin) && h.div(GarminLoginForm(h, {})),
   ]
 }
 

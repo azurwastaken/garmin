@@ -259,10 +259,6 @@
   color: var(--accent-ink);
   box-shadow: none;
 }
-/* A share of a whole: square ends */
-:root :is(.segmented .part, .week-bar, .week-bar i) {
-  border-radius: 0;
-}
 /* A choice among a few, and the clocks: in the mono */
 :root :is(.periods a, .moment-when, .dial-clock) {
   font-family: var(--mono);

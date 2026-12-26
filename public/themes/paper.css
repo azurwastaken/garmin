@@ -106,11 +106,11 @@
   --figure: 'Newsreader', Georgia, 'Times New Roman', serif;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   /* Square corners; what floats is held by a hairline, not a shadow */
-  --round-1: 0;
-  --round-2: 0;
-  --round-3: 0;
-  --round-4: 0;
-  --pill: 0;
+  --round-1: 0px;
+  --round-2: 0px;
+  --round-3: 0px;
+  --round-4: 0px;
+  --pill: 0px;
   --lift: 0 0 0 1px var(--line);
 }
 /* At night the page reversed: warm off-white ink on a warm near-black, its hairlines a step lighter
@@ -229,10 +229,6 @@
 }
 :root .chart .tick {
   font-family: var(--sans);
-}
-/* A share of a whole: square ends */
-:root :is(.segmented .part, .week-bar, .week-bar i) {
-  border-radius: 0;
 }
 /* A second button is outlined, never a grey slab */
 :root :is(button.secondary, a.cta.quiet) {

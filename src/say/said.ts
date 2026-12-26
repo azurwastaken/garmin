@@ -1,6 +1,6 @@
 import { Array as Arr, Option, Order, Result, Schema, String as Str, pipe } from 'effect'
 
-import { bodyMismatch } from '../anatomy/catalog.ts'
+import { bodyMismatch, labelFrom } from '../anatomy/catalog.ts'
 import type { Catalog } from '../anatomy/catalog.ts'
 import type { Photo } from '../assistant/attachment.ts'
 import type { Question } from '../assistant/claude-code.ts'
@@ -153,6 +153,8 @@ export const DraftJson = Schema.Union([
     kind: Schema.Literal('note'),
     text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000)),
     body: Schema.NullOr(NoteBodyJson),
+    // The structure of the body in French, for the draft's line: the page has no catalog
+    where: Schema.NullOr(Schema.String),
   }),
   Schema.Struct({
     kind: Schema.Literal('status'),
@@ -414,7 +416,8 @@ const noteDraft = (note: SayAnswer['notes'][number], context: SaidContext, now: 
     return Result.fail(refusal)
   }
   const body = note.pain === null ? null : bodyOf(note.pain, context.catalog, now)
-  return Result.succeed({ kind: 'note', text, body })
+  const where = body === null ? null : labelFrom(context.catalog)(body.structure)
+  return Result.succeed({ kind: 'note', text, body, where })
 }
 
 const STATUS_WORDS: Record<SayAnswer['statuses'][number]['status'], string> = {

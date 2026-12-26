@@ -76,6 +76,14 @@ export type SideFilter = 'both' | 'left' | 'right'
 export const structureLabel = (french: string, side: Side) =>
   side === 'midline' ? french : `${french}, ${SIDE_LABEL[side]}`
 
+// A structure in French when the catalog knows it, else its id
+export const labelFrom =
+  (catalog: Catalog | null) =>
+  (id: string): string => {
+    const structure = structureOf(catalog, id)
+    return structure === undefined ? id : structureLabel(structure.french, structure.side)
+  }
+
 export const isShown = (
   structure: Pick<Structure, 'kind' | 'side'>,
   layers: ReadonlySet<Layer>,

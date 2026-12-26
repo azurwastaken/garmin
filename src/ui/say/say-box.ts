@@ -184,7 +184,7 @@ const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
         h.p(draft.text),
         draft.body !== null &&
           h.small(
-            `Sur ta carte du corps, ${Str.replaceAll('_', ' ')(draft.body.structure)} à ${draft.body.pain} sur 10, ${PAIN_KIND_LABEL[draft.body.kind]}`
+            `Sur ta carte du corps, ${draft.where ?? ''} à ${draft.body.pain} sur 10, ${PAIN_KIND_LABEL[draft.body.kind]}`
           ),
       ]
     }
