@@ -5,6 +5,7 @@ import {
   Stream,
   Record as Rec,
   Array as Arr,
+  Number as Num,
   Option,
   pipe,
   String as Str,
@@ -20,6 +21,7 @@ import { PLACE_LABEL } from '../../strength/dose.ts'
 import { lightSearch } from '../../strength/lighter.ts'
 import { EFFORT_LABEL, EFFORTS, EQUIPMENT_LABEL, setsSummary } from '../../strength/loads.ts'
 import type { RunExercise, SessionRun } from '../../strength/strength.ts'
+import { Icon } from '../kit/icons.ts'
 import { StrengthTag } from '../queries/tags.ts'
 import { AppRoute } from '../routes.ts'
 import { Api } from '../rpc.ts'
@@ -52,7 +54,17 @@ import {
   volumeOf,
 } from './run.ts'
 import { Stepper } from './stepper.ts'
-import { doseText, loadLabel, setLabel, targetLabel } from './words.ts'
+import {
+  doseText,
+  heavierOf,
+  holdWords,
+  loadLabel,
+  planWords,
+  setLabel,
+  summaryWords,
+  targetLabel,
+  whereLabel,
+} from './words.ts'
 
 // The session player: a session step by step as a coach app runs it. Each set shows its target
 // and the load to put on; the reps, the load and how it felt are typed in one tap each; the rest
@@ -246,45 +258,70 @@ type Model = typeof Def.model.Type
 
 const startedMs = (run: Run) => (run.started === null ? null : Date.parse(run.started))
 
+// A clock as a ring that empties: the seconds left in the middle, the share left as the arc
+const Ring = <M>(h: Html.H<M>, left: number, total: number, label: string) => {
+  const share = total <= 0 ? 0 : Num.clamp(left / total, { minimum: 0, maximum: 1 })
+  return h.div.class('player-ring').children(
+    h.svg.attrs({ viewBox: '0 0 200 200', 'aria-hidden': 'true' }).children(
+      h.circle.class('player-ring-track').attrs({ cx: '100', cy: '100', r: String(RING_R) }),
+      h.circle.class('player-ring-arc').attrs({
+        cx: '100',
+        cy: '100',
+        r: String(RING_R),
+        'stroke-dasharray': String(RING_C),
+        'stroke-dashoffset': String(Num.round(RING_C * (1 - share), 1)),
+      })
+    ),
+    h.p
+      .class('player-clock')
+      .attrs({ 'aria-live': 'off', role: 'timer', 'aria-label': label })
+      .children(duration(left))
+  )
+}
+const RING_R = 92
+const RING_C = Num.round(2 * Math.PI * RING_R, 1)
+
+// The other place's version, lightened alike: the same exercises regressed
+const OtherVersion = Def.fragment((h, session: SessionRun) =>
+  session.variant === null
+    ? null
+    : h.a
+        .class('player-switch')
+        .attr(
+          'href',
+          AppRoute.StrengthSession.href({
+            search: {
+              source: 'program',
+              id: session.session,
+              variant: session.variant === 'gym' ? 'maison' : 'gym',
+              ...(session.light === null ? {} : lightSearch(session.light)),
+            },
+          })
+        )
+        .children(session.variant === 'gym' ? 'Version maison' : 'Version salle')
+)
+
 const Overview = Def.fragment((h, session: SessionRun) => {
   const exercises = Rec.values(session.exercises)
   const drills = Arr.filter(session.steps, (step) => !step.logged).length
-  return h.div.class('player').children(
-    h.p.class('player-block').children(session.subtitle),
+  return h.div.class('player player-overview').children(
+    h.p.class('kicker').children(session.subtitle),
     h.h1.class('as-is').children(session.title),
-    h.p
-      .class('sub')
-      .children(
-        `Environ ${fmt(session.minutes)} min · ${exercises.length} exercice${exercises.length > 1 ? 's' : ''}${drills > 0 ? ' · échauffement et étirements guidés' : ''}`
-      ),
+    h.p.class('lead').children(planWords(exercises.length, drills, session.minutes)),
     session.place !== null &&
-      h.p.class('note', 'place').children(
-        h.strong(PLACE_LABEL[session.place.best]),
-        ` · ${session.place.why}`,
-        session.variant !== null && [
-          ' ',
-          h.a
-            .attr(
-              'href',
-              AppRoute.StrengthSession.href({
-                search: {
-                  source: 'program',
-                  id: session.session,
-                  variant: session.variant === 'gym' ? 'maison' : 'gym',
-                  // The other variant lightened alike: the same exercises regressed
-                  ...(session.light === null ? {} : lightSearch(session.light)),
-                },
-              })
-            )
-            .children(session.variant === 'gym' ? 'Version maison →' : 'Version salle →'),
-        ]
-      ),
+      h.p
+        .class('note', 'place')
+        .children(h.strong(`${PLACE_LABEL[session.place.best]}.`), ` ${session.place.why}`),
+    session.place !== null && OtherVersion(h, session),
     session.note !== null && h.p.class('note').children(session.note),
-    h.button
-      .attr('type', 'button')
-      .class('primary', 'player-start')
-      .on('click', SessionPlayerMessage.ClickedStart())
-      .children('▶ Commencer'),
+    // The one action of the screen, at the thumb
+    h.div.class('player-actions').children(
+      h.button
+        .attr('type', 'button')
+        .class('primary', 'player-start')
+        .on('click', SessionPlayerMessage.ClickedStart())
+        .children(Icon(h, 'play', 20), 'Commencer')
+    ),
     exercises.length > 0 &&
       h.ol.class('player-plan').children(
         Arr.map(exercises, (exercise) => {
@@ -292,45 +329,51 @@ const Overview = Def.fragment((h, session: SessionRun) => {
             Arr.findFirst(session.steps, (step) => step.logged && step.exercise === exercise.id)
           )
           const { key, move } = exercise.demo
-          return h.li
-            .key(exercise.id)
-            .class((key !== null || move !== null) && 'with-still')
-            .children(
+          return h.li.key(exercise.id).children(
+            h.div.class('still').children(
               key === null
                 ? move !== null &&
-                    h.div.class('still').children(
-                      Move3D(h, {
-                        key: exercise.id,
-                        props: { id: move, label: exercise.name, still: true },
-                      })
-                    )
-                : h.img
-                    .class('still')
-                    .attrs({ src: clipUrl(key, 0, 'jpg'), alt: '', loading: 'lazy' }),
-              h.div(
+                    Move3D(h, {
+                      key: exercise.id,
+                      props: { id: move, label: exercise.name, still: true },
+                    })
+                : h.img.attrs({ src: clipUrl(key, 0, 'jpg'), alt: '', loading: 'lazy' })
+            ),
+            h.div
+              .class('player-plan-main')
+              .children(
                 h.strong(exercise.name),
+                h.span
+                  .class('note')
+                  .children(
+                    first !== undefined && doseText(first, exercise),
+                    exercise.advice.step_kg !== null && [
+                      ' · ',
+                      h.b(
+                        exercise.advice.kg === null
+                          ? `à tester (${EQUIPMENT_LABEL[exercise.advice.equipment]})`
+                          : loadLabel(exercise, exercise.advice.kg)
+                      ),
+                    ]
+                  ),
                 exercise.swap === null
                   ? exercise.flag !== null &&
-                      h.span.class('renfo-warn').children(' · règle des 3/10')
+                      h.span
+                        .class('renfo-soft')
+                        .children(
+                          Icon(h, 'bandage', 16),
+                          `Règle des 3/10. ${exercise.flag.regression}`
+                        )
                   : h.span
-                      .class('renfo-warn')
-                      .children(` · en régression : ${exercise.swap.regression}`),
-                h.br,
-                first !== undefined && doseText(first, exercise),
-                exercise.advice.step_kg !== null && [
-                  ' · ',
-                  h.strong(
-                    exercise.advice.kg === null
-                      ? `à tester (${EQUIPMENT_LABEL[exercise.advice.equipment]})`
-                      : loadLabel(exercise, exercise.advice.kg)
-                  ),
-                  h.br,
-                  h.span.class('note', 'muted').children(exercise.advice.why),
-                ],
-                h.br,
-                h.span.class('note', 'muted').children(exercise.muscles)
+                      .class('renfo-soft')
+                      .children(
+                        Icon(h, 'bandage', 16),
+                        `En version douce. ${exercise.swap.regression}`
+                      ),
+                exercise.advice.step_kg !== null &&
+                  h.span.class('note', 'muted').children(exercise.advice.why)
               )
-            )
+          )
         })
       )
   )
@@ -342,55 +385,57 @@ const Summary = Def.fragment((h, model: Model) => {
   const logged = loggedSets(session, run.entries)
   const volume = volumeOf(logged)
   const started = startedMs(run)
-  return h.div.class('player').children(
-    h.p.class('player-block').children('Terminé'),
+  const heavier = heavierOf(logged, session.exercises)
+  return h.div.class('player player-summary').children(
+    h.p.class('kicker').children('Terminé'),
     h.h1.class('as-is').children(session.title),
-    h.div
-      .class('grid', 'cols-3', 'player-totals')
+    h.p.class('lead').children(summaryWords(logged.length, heavier)),
+    h.dl
+      .class('facts player-totals')
       .children(
-        h.div
-          .class('tile')
-          .children(
-            h.div.class('label').children('Durée'),
-            h.div
-              .class('value')
-              .children(started === null ? '–' : duration(Math.max(0, model.now - started) / 1000))
-          ),
-        h.div
-          .class('tile')
-          .children(
-            h.div.class('label').children('Séries notées'),
-            h.div.class('value').children(fmt(logged.length))
-          ),
+        h.div(
+          h.dt.class('label').children('Durée'),
+          h.dd
+            .class('value')
+            .children(started === null ? '–' : duration(Math.max(0, model.now - started) / 1000))
+        ),
+        h.div(
+          h.dt.class('label').children('Séries'),
+          h.dd.class('value').children(fmt(logged.length))
+        ),
         volume > 0 &&
-          h.div
-            .class('tile')
-            .children(
-              h.div.class('label').children('Volume'),
-              h.div.class('value').children(fmt(volume), h.small('kg'))
-            )
+          h.div(
+            h.dt.class('label').children('Volume'),
+            h.dd.class('value').children(fmt(volume), h.small('kg'))
+          )
       ),
     logged.length > 0 &&
-      h.ul.class('player-plan').children(
+      h.ul.class('lines player-done').children(
         // A fixed list: an exercise may come back in a circuit
         Arr.map(byExercise(logged), (exercise, index) =>
           h.li.key(String(index)).children(
-            h.strong(exercise.name),
-            h.br,
-            setsSummary(
-              exercise.sets,
-              Arr.some(exercise.sets, (set) => set.side !== null)
-            )
+            h.span.class('line-main').children(
+              exercise.name,
+              h.small(
+                setsSummary(
+                  exercise.sets,
+                  Arr.some(exercise.sets, (set) => set.side !== null)
+                )
+              )
+            ),
+            heavier.includes(exercise.name) && h.span.class('tag').children('Plus lourd')
           )
         )
       ),
-    h.label(
-      'Une note (comment c’était, une gêne…)',
-      h.textarea
-        .attrs({ maxlength: '500', rows: '3' })
-        .value(run.note)
-        .on('input', ({ value }) => SessionPlayerMessage.UpdatedNote({ note: value }))
-    ),
+    model.saving !== 'saved' &&
+      h.label(
+        'Une note (comment c’était, une gêne…)',
+        h.textarea
+          .attrs({ maxlength: '500', rows: '3' })
+          .value(run.note)
+          .on('input', ({ value }) => SessionPlayerMessage.UpdatedNote({ note: value }))
+      ),
+    model.error !== null && h.p.class('error').children(model.error),
     model.saving === 'saved'
       ? [
           h.p
@@ -399,72 +444,76 @@ const Summary = Def.fragment((h, model: Model) => {
             .children('Séance enregistrée dans le carnet.'),
           h.a.class('cta').attr('href', AppRoute.Strength.href()).children('Retour au renfo'),
         ]
-      : h.div.class('row').children(
-          h.button
-            .attr('type', 'button')
-            .class('primary')
-            .disabled(model.saving === 'saving' || logged.length === 0)
-            .on('click', SessionPlayerMessage.ClickedSave())
-            .children('Enregistrer la séance'),
-          h.button
-            .attr('type', 'button')
-            .class('secondary')
-            .on('click', SessionPlayerMessage.ClickedResume())
-            .children('Revenir à la séance'),
-          h.button
-            .attr('type', 'button')
-            .class('secondary')
-            .on('click', SessionPlayerMessage.ClickedRestart())
-            .children('Abandonner')
-        ),
-    logged.length === 0 && h.p.class('note').children('Aucune série notée : rien à enregistrer.'),
-    model.error !== null && h.p.class('error').children(model.error)
+      : [
+          // The one action of the screen, at the thumb
+          h.div.class('player-actions').children(
+            h.button
+              .attr('type', 'button')
+              .class('primary')
+              .disabled(model.saving === 'saving' || logged.length === 0)
+              .on('click', SessionPlayerMessage.ClickedSave())
+              .children('Enregistrer la séance')
+          ),
+          h.div
+            .class('row player-after')
+            .children(
+              h.button
+                .attr('type', 'button')
+                .class('secondary')
+                .on('click', SessionPlayerMessage.ClickedResume())
+                .children('Revenir à la séance'),
+              h.button
+                .attr('type', 'button')
+                .class('link')
+                .on('click', SessionPlayerMessage.ClickedRestart())
+                .children('Abandonner')
+            ),
+        ]
   )
 })
 
 const Rest = Def.fragment((h, model: Model) => {
   const { session } = h.props
   const { run } = model
+  const step = session.steps[run.index]
   const next = session.steps[run.index + 1]
   const nextExercise = next === undefined ? undefined : session.exercises[next.exercise]
+  const left = secondsLeft(session, run, model.now)
   return h.div.class('player-rest').children(
-    h.p.class('player-block').children('Repos'),
-    h.p
-      .class('player-clock')
-      .attr('aria-live', 'off')
-      .children(duration(secondsLeft(session, run, model.now))),
-    h.div
-      .class('row')
-      .children(
-        h.button
-          .attr('type', 'button')
-          .class('secondary')
-          .on('click', SessionPlayerMessage.ClickedAddRest())
-          .children('+15 s'),
-        h.button
-          .attr('type', 'button')
-          .class('primary')
-          .on('click', SessionPlayerMessage.ClickedSkipRest())
-          .children('Passer le repos')
-      ),
+    h.h1.class('player-block').children('Repos'),
+    Ring(h, left, Math.max(step?.rest_s ?? 0, left), 'Repos restant'),
+    h.button
+      .attr('type', 'button')
+      .class('secondary', 'small', 'player-more-rest')
+      .on('click', SessionPlayerMessage.ClickedAddRest())
+      .children('+15 s'),
     next !== undefined &&
-      h.div.class('card', 'player-next').children(
-        h.h2('À suivre'),
+      h.section.class('player-next').children(
+        h.h2.class('player-block').children('À suivre'),
+        h.p.class('player-next-name').children(next.name),
+        h.p
+          .class('note')
+          .children(
+            `${setLabel(next)} · ${targetLabel(next, nextExercise)}${
+              next.logged && nextExercise !== undefined && nextExercise.advice.step_kg !== null
+                ? ` · ${loadLabel(nextExercise, run.kg[next.exercise] ?? null)}`
+                : ''
+            }`
+          ),
         Demonstration(h, {
           demo: nextExercise?.demo ?? next.demo,
           name: next.name,
           compact: true,
-        }),
-        h.p(
-          h.strong(next.name),
-          h.br,
-          `${setLabel(next)} · ${targetLabel(next, nextExercise)}${
-            next.logged && nextExercise !== undefined && nextExercise.advice.step_kg !== null
-              ? ` · ${loadLabel(nextExercise, run.kg[next.exercise] ?? null)}`
-              : ''
-          }`
-        )
-      )
+        })
+      ),
+    // The one action of the screen, at the thumb
+    h.div.class('player-actions').children(
+      h.button
+        .attr('type', 'button')
+        .class('primary')
+        .on('click', SessionPlayerMessage.ClickedSkipRest())
+        .children(Icon(h, 'skip-forward', 20), 'Passer le repos')
+    )
   )
 })
 
@@ -472,17 +521,21 @@ const Rest = Def.fragment((h, model: Model) => {
 const SwapWarning = <M>(h: Html.H<M>, exercise: RunExercise) => {
   if (exercise.swap !== null) {
     return h.p
-      .class('renfo-warn')
-      .children(`Version allégée (${SWAP_WHY[exercise.swap.why]}) : ${exercise.swap.regression}`)
+      .class('renfo-soft')
+      .children(
+        Icon(h, 'bandage', 16),
+        `Version allégée (${SWAP_WHY[exercise.swap.why]}). ${exercise.swap.regression}`
+      )
   }
   return (
     exercise.flag !== null &&
-    h.p.class('renfo-warn').children(
+    h.p.class('renfo-soft').children(
+      Icon(h, 'bandage', 16),
       `Règle des 3/10 (${pipe(
         exercise.flag.structures,
         Arr.map((s) => `${s.pain}/10`),
         Arr.join(', ')
-      )}) : ${exercise.flag.regression}`
+      )}). ${exercise.flag.regression}`
     )
   )
 }
@@ -491,47 +544,39 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
   const { session } = h.props
   const { run } = model
   const { step, exercise, timed, target, entry } = current
+  const running = run.clockFrom !== null
+  const left = running ? secondsLeft(session, run, model.now) : target
+  // A hold: its clock started by a tap, then stopped early if need be
+  const clock = running
+    ? h.button
+        .attr('type', 'button')
+        .class('secondary', 'player-main')
+        .on('click', SessionPlayerMessage.ClickedFinishNow())
+        .children('Terminer')
+    : h.button
+        .attr('type', 'button')
+        .class('primary', 'player-main')
+        .on('click', SessionPlayerMessage.ClickedStartClock())
+        .children(Icon(h, 'play', 20), `Démarrer ${holdWords(target)}`)
   return h.div.class('player-work').children(
     Demonstration(h, { demo: exercise?.demo ?? step.demo, name: step.name }),
     h.p.class('player-block').children(setLabel(step)),
     h.h1.class('player-name', 'as-is').children(step.name),
     h.p.class('player-target').children(targetLabel(step, exercise)),
     exercise !== undefined && SwapWarning(h, exercise),
-    h.p.class('note').children(step.cue),
-    timed &&
-      h.div.class('player-timer').children(
-        h.p
-          .class('player-clock')
-          .children(
-            duration(run.clockFrom === null ? target : secondsLeft(session, run, model.now))
-          ),
-        run.clockFrom === null
-          ? h.button
-              .attr('type', 'button')
-              .class('primary')
-              .on('click', SessionPlayerMessage.ClickedStartClock())
-              .children(`▶ Démarrer ${fmt(target)} s`)
-          : h.button
-              .attr('type', 'button')
-              .class('secondary')
-              .on('click', SessionPlayerMessage.ClickedFinishNow())
-              .children('Terminer maintenant')
-      ),
+    timed && Ring(h, left, target, 'Temps restant'),
     step.logged &&
       exercise !== undefined &&
       h.div.class('player-inputs').children(
-        exercise.advice.step_kg !== null && [
+        exercise.advice.step_kg !== null &&
           Stepper(h, {
             label: `Charge${exercise.advice.per_hand ? ' par main' : ''} (${EQUIPMENT_LABEL[exercise.advice.equipment]})`,
             value: entry.kg,
             step: exercise.advice.step_kg,
             unit: 'kg',
             onChange: (kg) => SessionPlayerMessage.UpdatedKg({ kg }),
+            big: true,
           }),
-          step.set === 1 &&
-            step.side !== 'right' &&
-            h.p.class('note').children(exercise.advice.why),
-        ],
         step.reps !== null &&
           Stepper(h, {
             label: 'Répétitions faites',
@@ -539,6 +584,7 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
             step: 1,
             unit: 'reps',
             onChange: (reps) => SessionPlayerMessage.UpdatedReps({ reps }),
+            big: true,
           }),
         h.div
           .class('effort')
@@ -548,46 +594,55 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
               h.button
                 .key(effort)
                 .attrs({ type: 'button', 'aria-pressed': `${entry.effort === effort}` })
-                .class('secondary')
                 .on('click', SessionPlayerMessage.ClickedEffort({ effort }))
                 .children(EFFORT_LABEL[effort])
             )
-          ),
+          )
+      ),
+    h.p.class('note', 'player-cue').children(step.cue),
+    step.logged &&
+      exercise !== undefined && [
+        exercise.advice.step_kg !== null &&
+          step.set === 1 &&
+          step.side !== 'right' &&
+          h.p.class('note').children(exercise.advice.why),
         exercise.advice.last !== null &&
           h.p.class('note', 'muted').children(`Dernière fois : ${exercise.advice.last.summary}`),
         exercise.advice.step_kg !== null &&
           exercise.advice.equipment === 'machine' &&
-          MachineNote(h, { key: exercise.id, props: { exercise } })
-      ),
-    h.div.class('row', 'player-actions').children(
-      !timed &&
-        h.button
-          .attr('type', 'button')
-          .class('primary')
-          .on('click', SessionPlayerMessage.ClickedDone())
-          .children(step.logged ? 'Série faite' : 'Fait'),
-      h.button
-        .attr('type', 'button')
-        .class('secondary')
-        .on('click', SessionPlayerMessage.ClickedSkip())
-        .children('Passer'),
-      run.index > 0 &&
-        h.button
-          .attr('type', 'button')
-          .class('secondary')
-          .on('click', SessionPlayerMessage.ClickedBack())
-          .children('◀ Précédent')
-    ),
+          MachineNote(h, { key: exercise.id, props: { exercise } }),
+      ],
     exercise !== undefined &&
       h.details
         .class('player-more')
         .children(
           h.summary('Plus facile, plus dur, muscles'),
-          h.p.class('note').children(h.strong('Plus facile :'), ` ${exercise.regression}`),
+          h.p.class('note').children(h.strong('Plus facile.'), ` ${exercise.regression}`),
           exercise.harder !== null &&
-            h.p.class('note').children(h.strong('Plus dur :'), ` ${exercise.harder}`),
-          h.p.class('note').children(h.strong('Muscles :'), ` ${exercise.muscles}`)
-        )
+            h.p.class('note').children(h.strong('Plus dur.'), ` ${exercise.harder}`),
+          h.p.class('note').children(h.strong('Muscles.'), ` ${exercise.muscles}`)
+        ),
+    // The one action of the screen, at the thumb
+    h.div.class('player-actions').children(
+      run.index > 0 &&
+        h.button
+          .attrs({ type: 'button', 'aria-label': 'Précédent' })
+          .class('icon-button', 'player-back')
+          .on('click', SessionPlayerMessage.ClickedBack())
+          .children(Icon(h, 'chevron-left', 24)),
+      h.button
+        .attr('type', 'button')
+        .class('secondary')
+        .on('click', SessionPlayerMessage.ClickedSkip())
+        .children('Passer'),
+      timed
+        ? clock
+        : h.button
+            .attr('type', 'button')
+            .class('primary', 'player-main')
+            .on('click', SessionPlayerMessage.ClickedDone())
+            .children(Icon(h, 'check', 20), step.logged ? 'Série faite' : 'Fait')
+    )
   )
 })
 
@@ -747,33 +802,35 @@ const SessionPlayerNoDeps = Def.make({
     }
     const steps = session.steps.length
     const started = startedMs(run)
-    return h.div.class('player').children(
+    return h.div.class('player', run.phase === 'rest' ? 'is-resting' : 'is-working').children(
       h.div.class('player-bar').children(
         h.div
           .class('player-progress')
           .attr('aria-hidden', 'true')
           .children(h.i.style({ width: `${Math.round((run.index / steps) * 100)}%` })),
-        h.span
-          .class('note')
+        h.p
+          .class('player-where')
           .children(
-            `${run.index + 1} / ${steps}${started === null ? '' : ` · ${duration(Math.max(0, model.now - started) / 1000)}`}`
+            h.strong(whereLabel(session.steps, run.index)),
+            started !== null &&
+              h.span
+                .class('muted')
+                .children(` · ${duration(Math.max(0, model.now - started) / 1000)}`)
           ),
-        h.span.class('player-tools').children(
-          h.button
-            .attrs({ type: 'button', 'aria-pressed': `${model.sound}` })
-            .class('link')
-            .on('click', SessionPlayerMessage.ClickedSound())
-            .children(model.sound ? 'Son activé' : 'Son coupé'),
-          h.button
-            .attr('type', 'button')
-            .class('link')
-            .on('click', SessionPlayerMessage.ClickedEnd())
-            .children('Finir la séance')
-        )
+        h.button
+          .attrs({ type: 'button', 'aria-pressed': `${model.sound}`, 'aria-label': 'Son' })
+          .class('icon-button', 'player-sound', !model.sound && 'off')
+          .on('click', SessionPlayerMessage.ClickedSound())
+          .children(Icon(h, 'bell', 20)),
+        h.button
+          .attr('type', 'button')
+          .class('link', 'player-finish')
+          .on('click', SessionPlayerMessage.ClickedEnd())
+          .children('Finir')
       ),
       run.phase === 'rest' ? Rest(h, model) : Work(h, model, current),
       h.p
-        .class('note', 'muted')
+        .class('player-restart')
         .children(
           h.button
             .attr('type', 'button')

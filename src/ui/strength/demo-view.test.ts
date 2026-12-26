@@ -133,7 +133,9 @@ describe('DemoView', () => {
         alt: '',
         loading: 'lazy',
       })
-      yield* play.expect(Locator.className('demo-play')).toHaveText('▶')
+      yield* play
+        .expect(Locator.inside(Locator.className('demo-play'), Locator.tag('svg')))
+        .toExist()
       yield* play.expect(video).toBeAbsent()
 
       yield* play.click(start)

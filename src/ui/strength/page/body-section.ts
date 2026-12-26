@@ -9,7 +9,7 @@ import type { CatalogState } from '../../catalog.ts'
 import { muscles } from './parts.ts'
 
 // What the week works, on the anatomy model: the muscles of its sessions, the window's pains
-// over them, and the same in words beside it
+// over them, and the same in words under it
 
 // The model without its skin
 const SCENE_LAYERS = ['muscle', 'tendon', 'ligament', 'bone'] as const
@@ -29,74 +29,70 @@ export const BodySection = <M>(
       ),
       view.labels
     )
-    return names === '' ? '—' : names
+    return names === '' ? '–' : names
   }
-  return h.section(
+  return h.section.class('renfo-body').children(
     h.h2('Ce que la semaine travaille'),
-    h.p
-      .class('sub')
+    h.div
+      .class('body-stage renfo-stage')
+      .attrs({ role: 'region', 'aria-label': 'Modèle 3D' })
       .children(
-        `Les muscles des séances de la semaine sur le modèle, les douleurs des ${view.program.pain_rule.days} derniers jours par-dessus.`
+        catalog.tag === 'ready'
+          ? BodyScene(h, {
+              props: {
+                catalog: catalog.catalog,
+                layers: SCENE_LAYERS,
+                side: 'both',
+                selected: null,
+                pins: view.pins,
+                heat: Rec.fromEntries(
+                  heatOf(
+                    Arr.map(view.pains, (pain) => ({
+                      structure: pain.structure,
+                      max_pain: pain.pain,
+                    }))
+                  )
+                ),
+                worked: Rec.fromEntries(
+                  Arr.map(view.worked, (each) => [each.structure, each.role])
+                ),
+              },
+              fallback: () =>
+                h.p
+                  .class('note body-stage-note')
+                  .children('Vue 3D indisponible sur ce navigateur, la liste dessous dit tout.'),
+            })
+          : h.p
+              .class('note body-stage-note')
+              .children(
+                catalog.tag === 'loading'
+                  ? 'Chargement du modèle…'
+                  : 'Modèle anatomique absent, la liste dessous dit tout.'
+              )
       ),
-    h.div.class('body-layout').children(
-      h.section
-        .class('body-stage renfo-stage')
-        .attr('aria-label', 'Modèle 3D')
-        .children(
-          catalog.tag === 'ready'
-            ? BodyScene(h, {
-                props: {
-                  catalog: catalog.catalog,
-                  layers: SCENE_LAYERS,
-                  side: 'both',
-                  selected: null,
-                  pins: view.pins,
-                  heat: Rec.fromEntries(
-                    heatOf(
-                      Arr.map(view.pains, (pain) => ({
-                        structure: pain.structure,
-                        max_pain: pain.pain,
-                      }))
-                    )
-                  ),
-                  worked: Rec.fromEntries(
-                    Arr.map(view.worked, (each) => [each.structure, each.role])
-                  ),
-                },
-                fallback: () =>
-                  h.p
-                    .class('note body-stage-note')
-                    .children('Vue 3D indisponible sur ce navigateur : la liste à côté dit tout.'),
-              })
-            : h.p
-                .class('note body-stage-note')
-                .children(
-                  catalog.tag === 'loading'
-                    ? 'Chargement du modèle…'
-                    : 'Modèle anatomique absent : la liste à côté dit tout.'
-                )
-        ),
-      h.div.class('card').children(
-        h.p
-          .class('renfo-legend')
-          // Each key with its label, so a line never parts them
-          .children(
-            h.span(h.i.class('renfo-swatch primary'), ' travaillé en principal'),
-            ' ',
-            h.span(h.i.class('renfo-swatch secondary'), ' en secondaire'),
-            ' ',
-            h.span(
-              h.i.class('renfo-swatch pain-low'),
-              h.i.class('renfo-swatch pain-mid'),
-              h.i.class('renfo-swatch pain-high'),
-              ' douleur notée (0–3, 4–6, 7–10)'
-            )
-          ),
-        h.h2('En principal'),
-        h.p.class('note').children(worked('primary')),
-        h.h2('En secondaire'),
-        h.p.class('note').children(worked('secondary'))
+    h.p
+      .class('renfo-key')
+      // Each key with its label, so that a line never parts them
+      .children(
+        h.span(h.i.class('is-primary'), 'en principal'),
+        h.span(h.i.class('is-secondary'), 'en secondaire'),
+        h.span(
+          h.i.class('is-pain-low'),
+          h.i.class('is-pain-mid'),
+          h.i.class('is-pain-high'),
+          'douleur 0 à 3, 4 à 6, 7 à 10'
+        )
+      ),
+    h.details
+      .class('renfo-worked')
+      .children(
+        h.summary('Les muscles, en mots'),
+        h.dl(
+          h.dt('En principal'),
+          h.dd(worked('primary')),
+          h.dt('En secondaire'),
+          h.dd(worked('secondary'))
+        )
       )
-    )
   )
 }

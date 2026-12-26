@@ -1,15 +1,15 @@
-import { Effect, Layer, Schema, Array as Arr } from 'effect'
+import { Effect, Layer, Option, Schema, Array as Arr, pipe } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Head, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
-import { dayLabel } from '../../format.ts'
-import type { Variant } from '../../strength/program.ts'
+import { shortDate } from '../../format.ts'
 import type { StrengthView } from '../../strength/strength.ts'
 import { catalogState, GetCatalog } from '../catalog.ts'
 import type { CatalogState } from '../catalog.ts'
+import { Icon } from '../kit/icons.ts'
 import { GetSettings } from '../queries/get-settings.ts'
 import { GetStrength } from '../queries/get-strength.ts'
 import { StrengthTag } from '../queries/tags.ts'
@@ -20,9 +20,11 @@ import { BodySection } from '../strength/page/body-section.ts'
 import { HistorySection } from '../strength/page/history-section.ts'
 import type { LogbookState } from '../strength/page/history-section.ts'
 import { HomeSection } from '../strength/page/home-section.ts'
+import { NextCard, WeekSection } from '../strength/page/next-card.ts'
 import { PainSection } from '../strength/page/pain-section.ts'
 import { Evidence, ProgramSection } from '../strength/page/program-section.ts'
-import { NextCard, WeekCard } from '../strength/page/week-cards.ts'
+import { ProgressSection } from '../strength/page/progress-section.ts'
+import { leadOf } from '../strength/page/words.ts'
 
 // Strength training for a runner: the next session, to follow here set after set (the session
 // player, /renfo/seance) or on the watch; the week placed around the runs, the pain rule against
@@ -30,9 +32,6 @@ import { NextCard, WeekCard } from '../strength/page/week-cards.ts'
 // the sessions done (the logbook and the watch) and each exercise's progression, the programme of
 // the phase with each exercise's next load. The programme is data/strength/program.json (the
 // MCP's set_strength_program); schedule_strength pushes the week to the watch.
-
-const VARIANTS: ReadonlyArray<Variant> = ['gym', 'maison']
-const VARIANT_LABEL: Record<Variant, string> = { gym: 'Salle', maison: 'Maison' }
 
 const StrengthPageMessage = UiSchema.TaggedEnum({
   ClickedDelete: { time: InstantSchema },
@@ -69,32 +68,65 @@ const Loaded = <M>(
   }
 ) => {
   const { view } = options
-  const target = view.program.sessions_per_week
   return [
-    h.div.class('grid cols-3').children(
-      NextCard(h, { next: view.next, empty: view.history.total === 0, places: view.places }),
-      WeekCard(h, {
-        title: 'Cette semaine',
-        proposal: view.weeks[0],
-        done: view.history.weeks.at(-1)?.sessions ?? 0,
-        target,
-        places: view.places,
-      }),
-      WeekCard(h, {
-        title: 'Semaine prochaine',
-        proposal: view.weeks[1],
-        done: 0,
-        target,
-        places: view.places,
-      })
+    h.div.class('with-pane renfo-layout').children(
+      h.div.class('renfo-main').children(
+        NextCard(h, view),
+        WeekSection(h, view),
+        ProgressSection(h, view),
+        h.nav
+          .class('row renfo-links')
+          .attr('aria-label', 'Exercices')
+          .children(
+            h.a
+              .class('cta quiet')
+              .attr('href', AppRoute.StrengthExercises.href())
+              .children(Icon(h, 'play', 18), 'Les exercices en animation'),
+            h.a
+              .class('cta quiet')
+              .attr('href', AppRoute.StrengthMoves.href())
+              .children(Icon(h, 'search', 18), 'La bibliothèque')
+          )
+      ),
+      h.aside
+        .class('pane')
+        .attr('aria-label', 'Douleurs, maison et muscles')
+        .children(
+          PainSection(h, { view, bodyMap: options.bodyMap }),
+          HomeSection(h, view.home),
+          BodySection(h, { view, catalog: options.catalog })
+        )
     ),
-    PainSection(h, { view, bodyMap: options.bodyMap }),
-    HomeSection(h, view.home),
-    BodySection(h, { view, catalog: options.catalog }),
-    HistorySection(h, { view, logbook: options.logbook }),
-    ProgramSection(h, view),
-    Evidence(h),
+    h.div
+      .class('renfo-folds')
+      .children(
+        ProgramSection(h, view),
+        HistorySection(h, { view, logbook: options.logbook }),
+        Evidence(h, view.program.pain_rule)
+      ),
   ]
+}
+
+// The coach's sentence, from the next session, the week and the pains
+const leadFor = (view: StrengthView) => {
+  const { next } = view
+  const name =
+    next?.session === null || next === null
+      ? null
+      : pipe(
+          view.plans,
+          Arr.findFirst((plan) => plan.session.id === next.session),
+          Option.match({ onNone: () => null, onSome: (plan) => plan.session.name })
+        )
+  return leadOf({
+    inPhase: view.phase !== null,
+    next,
+    name,
+    today: view.today,
+    done: view.history.weeks.at(-1)?.sessions ?? 0,
+    target: view.program.sessions_per_week,
+    flags: view.flags.length,
+  })
 }
 
 export const StrengthPageNoDeps = Html.component({
@@ -135,38 +167,28 @@ export const StrengthPageNoDeps = Html.component({
   },
   head: () => [Head.title('Renfo')],
   view: (h, model) => {
-    const { variant } = h.props.route.search
     const { strength, settings } = h.queries
-    const phase = AsyncResult.isSuccess(strength) ? strength.value.phase : undefined
+    const view = AsyncResult.isSuccess(strength) ? strength.value : undefined
     return h.main.class('renfo-page').children(
-      h.div.class('heading').children(
-        h.div(
-          h.h1('Renfo'),
-          phase !== undefined &&
-            h.p
-              .class('sub')
-              .children(
-                phase === null
-                  ? 'Hors phase : semaine de récupération, pas de renfo prévu'
-                  : `${phase.label} · du ${dayLabel(phase.from)} au ${dayLabel(phase.to)} · ${phase.note}`
-              )
-        ),
-        h.nav
-          .class('periods')
-          .attr('aria-label', 'Lieu')
-          .children(
-            Arr.map(VARIANTS, (each) =>
-              h.a
-                .key(each)
-                .attr('href', AppRoute.Strength.href({ search: { variant: each } }))
-                .attr('aria-current', each === variant ? 'page' : undefined)
-                .class(each === variant && 'on')
-                .children(VARIANT_LABEL[each])
-            )
+      h.header
+        .class('page-head')
+        .children(
+          h.div(
+            view !== undefined &&
+              h.p
+                .class('kicker')
+                .children(
+                  view.phase === null
+                    ? 'Hors phase'
+                    : `${view.phase.label}, jusqu’au ${shortDate(view.phase.to)}`
+                ),
+            h.h1('Renfo'),
+            view !== undefined && h.p.class('lead').children(leadFor(view))
           )
-      ),
+        ),
       AsyncResult.match(strength, {
-        onInitial: () => h.p.class('muted').children('Chargement…'),
+        onInitial: () =>
+          h.div.class('skeleton').children(h.span.class('sr-only').children('Chargement…')),
         onFailure: () => h.p.attr('role', 'alert').children('Le renfo ne se charge pas.'),
         onSuccess: ({ value }) =>
           Loaded(h, {

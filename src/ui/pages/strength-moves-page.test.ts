@@ -84,18 +84,16 @@ describe('StrengthMovesPage', () => {
     Effect.gen(function* () {
       const play = yield* open
       assert.strictEqual(play.root.head().title, 'Bibliothèque · Health')
-      yield* play.expect(link('← Renfo')).toHaveAttribute('href', '/renfo')
+      yield* play.expect(Locator.className('back')).toHaveAttribute('href', '/renfo')
       yield* play.expect(HtmlLocator.role('heading', { name: 'Bibliothèque', level: 1 })).toExist()
       yield* play
-        .expect(Locator.className('sub'))
-        .toHaveText(
-          '697 exercices : comment les faire, les muscles qu’ils travaillent, le matériel qu’ils demandent.'
-        )
+        .expect(Locator.className('lead'))
+        .toHaveText('697 exercices à chercher par nom, par muscle ou par matériel.')
       yield* play
         .expect(Locator.inside(index, link('Fessiers 153')))
         .toHaveAttribute('href', `${PATH}?muscle=glutes`)
       yield* play
-        .expect(link('Les 124 exercices à faire à la maison, avec une chaise →'))
+        .expect(link('Les 124 exercices à faire à la maison, avec une chaise'))
         .toHaveAttribute('href', `${PATH}?equipment=maison`)
       yield* play.expect(status).toBeAbsent()
       yield* play.expect(rows).toBeAbsent()
@@ -113,12 +111,15 @@ describe('StrengthMovesPage', () => {
       yield* play.expect(status).toHaveText('11 exercices · Tout effacer')
       yield* play.expect(rows).toHaveCount(11)
       yield* play
-        .expect(Locator.inside(row('Sauts pogo'), Locator.className('muted')))
-        .toHaveText('Mollets · aussi Quadriceps · Poids du corps · Débutant')
+        .expect(Locator.inside(row('Sauts pogo'), Locator.className('library-worked')))
+        .toHaveText('Mollets, aussi Quadriceps')
+      yield* play
+        .expect(Locator.inside(row('Sauts pogo'), Locator.className('library-needs')))
+        .toHaveText('Poids du corps · Débutant')
       yield* play
         .expect(row('Rotation de cheville en position assise'))
         .toHaveText(
-          'Rotation de cheville en position assiseAssis, tracez des cercles lents avec un pied. Gardez le tibia immobile et l’autre pied au sol.Mollets, Tibial antérieur · Poids du corps, Chaise · DébutantVoir la vidéo chez MoveKit ↗'
+          'Rotation de cheville en position assiseMollets, Tibial antérieurPoids du corps, Chaise · DébutantComment le faireAssis, tracez des cercles lents avec un pied. Gardez le tibia immobile et l’autre pied au sol.Voir la vidéo chez MoveKit ↗'
         )
     }).pipe(over(appAt(`${PATH}?muscle=calves&equipment=maison`, { asked })))
   })
@@ -133,8 +134,11 @@ describe('StrengthMovesPage', () => {
       yield* play.expect(demonstration('Sauts pogo')).toExist()
       yield* play.expect(HtmlLocator.role('button', { name: /^Voir la/u })).toHaveCount(2)
 
-      yield* play.expect(link(/^Voir la vidéo chez MoveKit : /u)).toHaveCount(11)
-      yield* play.expect(link('Voir la vidéo chez MoveKit : Sauts pogo')).toHaveAttributes({
+      // How to do it and the video, folded under each row
+      const video = (label: string | RegExp) =>
+        HtmlLocator.role('link', { name: label, hidden: true })
+      yield* play.expect(video(/^Voir la vidéo chez MoveKit : /u)).toHaveCount(11)
+      yield* play.expect(video('Voir la vidéo chez MoveKit : Sauts pogo')).toHaveAttributes({
         href: 'https://movekit.com/exercises/pogo-hops',
         target: '_blank',
         rel: 'noopener noreferrer',

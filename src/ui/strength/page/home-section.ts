@@ -1,61 +1,61 @@
-import { Array as Arr, pipe } from 'effect'
+import { Array as Arr } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { fmt } from '../../../format.ts'
 import type { HomeSessionView } from '../../../strength/strength.ts'
+import { Icon } from '../../kit/icons.ts'
+import { listed } from '../words.ts'
 
-import { Start } from './parts.ts'
+import { startHref } from './parts.ts'
 
-// The home sessions, with a chair: what each one works, its exercises, its start in the player
+// The home sessions, with a chair: what each one works, its exercises folded, its start in the
+// player beside it
 export const HomeSection = <M>(h: Html.H<M>, sessions: ReadonlyArray<HomeSessionView>) =>
-  h.section(
-    h.h2('À la maison, sans matériel'),
-    h.p
-      .class('sub')
-      .children(
-        'Des séances complètes avec une chaise pour seul accessoire : échauffement, séries guidées, étirements. Les répétitions vont au carnet, comme à la salle.'
-      ),
-    h.div.class('grid cols-2').children(
+  h.section.class('card renfo-home').children(
+    h.h2('À la maison'),
+    h.p.class('note').children('Sans matériel, une chaise suffit. Les répétitions vont au carnet.'),
+    h.ul.class('lines').children(
       Arr.map(sessions, (session) =>
-        h.div
-          .key(session.id)
-          .class('card renfo-home')
-          .children(
-            h.h2(
-              `${session.name} `,
-              h.span
-                .class('muted')
-                .children(
-                  `· ${fmt(session.minutes)} min${session.format === 'circuit' ? ` · circuit, ${session.rounds} tours` : ''}`
-                )
-            ),
-            h.p.class('note').children(session.focus),
-            session.exercises.length === 0
-              ? h.p
-                  .class('note muted')
-                  .children(`${session.drills} postures guidées, chronométrées.`)
-              : h.ul
-                  .class('renfo-home-list')
-                  .children(
-                    Arr.map(session.exercises, (exercise) =>
-                      h.li
-                        .key(exercise.id)
-                        .children(
-                          `${exercise.name} `,
-                          h.span.class('muted').children(`· ${exercise.dose}`)
-                        )
-                    )
-                  ),
-            session.flags.length > 0 &&
-              h.p.class('renfo-warn').children(
-                `Règle des 3/10 : ${pipe(
-                  session.flags,
-                  Arr.map((flag) => flag.exercise),
-                  Arr.join(', ')
-                )} à régresser (le détail s’affiche pendant la séance).`
+        h.li.key(session.id).children(
+          h.div
+            .class('line-main')
+            .children(
+              h.strong(session.name),
+              h.small(
+                `${fmt(session.minutes)} min${session.format === 'circuit' ? `, circuit en ${session.rounds} tours` : ''}. ${session.focus}`
               ),
-            Start(h, { source: 'home', id: session.id, variant: 'maison' })
-          )
+              session.exercises.length === 0
+                ? h.small(`${session.drills} postures guidées, chronométrées.`)
+                : h.details
+                    .class('renfo-home-moves')
+                    .children(
+                      h.summary(`${session.exercises.length} exercices`),
+                      h.ul.children(
+                        Arr.map(session.exercises, (exercise) =>
+                          h.li
+                            .key(exercise.id)
+                            .children(
+                              `${exercise.name} `,
+                              h.span.class('muted').children(exercise.dose)
+                            )
+                        )
+                      )
+                    ),
+              session.flags.length > 0 &&
+                h.p
+                  .class('renfo-warn')
+                  .children(
+                    `Version douce pour ${listed(Arr.map(session.flags, (flag) => flag.exercise))}, le détail pendant la séance.`
+                  )
+            ),
+          h.a
+            .class('icon-button renfo-play')
+            .attrs({
+              href: startHref('home', session.id, 'maison'),
+              'aria-label': `Commencer ${session.name}`,
+            })
+            .children(Icon(h, 'play', 20))
+        )
       )
     )
   )

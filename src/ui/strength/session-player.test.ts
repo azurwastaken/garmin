@@ -48,20 +48,20 @@ describe('SessionPlayer', () => {
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SessionPlayer, { session: SESSION })
       yield* play.expect(title('Séance A')).toExist()
-      yield* play.expect(Locator.className('player-block')).toHaveText('Phase 1 · force')
+      yield* play.expect(Locator.className('kicker')).toHaveText('Phase 1 · force')
       yield* play
-        .expect(Locator.className('sub'))
-        .toHaveText('Environ 12 min · 1 exercice · échauffement et étirements guidés')
+        .expect(Locator.className('lead'))
+        .toHaveText('1 exercice, environ 12 minutes, échauffement et étirements guidés compris.')
       yield* play
         .expect(Locator.className('place'))
-        .toHaveText(/^Mieux à la salle · Les charges y sont\. Version maison →$/u)
+        .toHaveText('Mieux à la salle. Les charges y sont.')
       yield* play
-        .expect(HtmlLocator.role('link', { name: 'Version maison →' }))
+        .expect(HtmlLocator.role('link', { name: 'Version maison' }))
         .toHaveAttribute('href', '/renfo/seance?variant=maison')
       yield* play
         .expect(HtmlLocator.role('listitem'))
         .toHaveText(/^Squat gobelet2 × 10 · 10 kg par main · haltèresGarde 10 kg/u)
-      yield* play.expect(button('▶ Commencer')).toExist()
+      yield* play.expect(button('Commencer')).toExist()
       assert.isNull(yield* keptIn(device))
       assert.isFalse(device.device.awake)
     }).pipe(over(hostOf(apiOf({}), device)))
@@ -80,12 +80,12 @@ describe('SessionPlayer', () => {
       const play = yield* HtmlPlay.make(SessionPlayer, { session: SESSION })
 
       // The warm-up drill counts down by itself, three beeps before its end
-      yield* play.click(button('▶ Commencer'))
+      yield* play.click(button('Commencer'))
       yield* play.expect(title('Montées sur pointes')).toExist()
       yield* play.expect(Locator.className('player-block')).toHaveText('Échauffement')
       yield* play.expect(Locator.className('player-target')).toHaveText('30 s')
       yield* play.expect(clock).toHaveText('0:30')
-      yield* play.expect(Locator.text('1 / 3 · 0:00')).toExist()
+      yield* play.expect(Locator.className('player-where')).toHaveText('Échauffement · 0:00')
       assert.strictEqual(device.device.unlocked, 1)
       assert.isTrue(device.device.awake)
       assert.deepInclude(yield* keptIn(device), { phase: 'work', index: 0, clockFrom: 0 })
@@ -98,7 +98,7 @@ describe('SessionPlayer', () => {
       assert.deepStrictEqual(device.device.buzzes, [[300]])
 
       // Its rest, the first set under it
-      yield* play.expect(Locator.className('player-block')).toHaveText('Repos')
+      yield* play.expect(title('Repos')).toExist()
       yield* play.expect(clock).toHaveText('0:05')
       yield* play
         .expect(Locator.className('player-next'))
@@ -118,7 +118,7 @@ describe('SessionPlayer', () => {
       yield* play.click(button('Facile'))
       yield* play.expect(button('Facile')).toHaveAttribute('aria-pressed', 'true')
       yield* TestClock.adjust('40 seconds')
-      yield* play.expect(Locator.text('2 / 3 · 1:10')).toExist()
+      yield* play.expect(Locator.className('player-where')).toHaveText('Exercice 1 sur 1 · 1:10')
       yield* play.click(button('Série faite'))
 
       // A minute's rest: the next set's load moved with how this one went
@@ -138,13 +138,16 @@ describe('SessionPlayer', () => {
       yield* play.click(button('Série faite'))
 
       // The summary, then the logbook
-      yield* play.expect(Locator.className('player-block')).toHaveText('Terminé')
+      yield* play.expect(Locator.className('kicker')).toHaveText('Terminé')
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText('2 séries notées. Plus lourd en squat gobelet.')
       yield* play
         .expect(Locator.className('player-totals'))
-        .toHaveText('Durée2:10Séries notées2Volume232kg')
+        .toHaveText('Durée2:10Séries2Volume232kg')
       yield* play
         .expect(HtmlLocator.role('listitem'))
-        .toHaveText('Squat gobelet10 à 12 kg, 8 à 14 kg')
+        .toHaveText('Squat gobelet10 à 12 kg, 8 à 14 kgPlus lourd')
       assert.isFalse(device.device.awake)
       yield* play.type(
         HtmlLocator.role('textbox', { name: 'Une note (comment c’était, une gêne…)' }),
@@ -201,7 +204,7 @@ describe('SessionPlayer', () => {
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SessionPlayer, { session: SESSION })
       yield* play.click(button('Série faite'))
-      yield* play.click(button('Finir la séance'))
+      yield* play.click(button('Finir'))
       yield* play.click(button('Enregistrer la séance'))
       yield* play.expect(Locator.className('error')).toHaveText('Le carnet est en lecture seule.')
       assert.deepInclude(yield* keptIn(device), { phase: 'done' })
@@ -233,7 +236,7 @@ describe('SessionPlayer', () => {
       yield* play.expect(load).toHaveValue('12')
       yield* play.expect(reps).toHaveValue('9')
       yield* play.expect(button('Dur')).toHaveAttribute('aria-pressed', 'true')
-      yield* play.expect(button('Son coupé')).toHaveAttribute('aria-pressed', 'false')
+      yield* play.expect(button('Son')).toHaveAttribute('aria-pressed', 'false')
       assert.isTrue(device.device.awake)
 
       // Cut, a clock's end still vibrates
@@ -243,10 +246,10 @@ describe('SessionPlayer', () => {
       assert.deepStrictEqual(device.device.beeps, [])
       assert.deepStrictEqual(device.device.buzzes, [[200, 100, 200]])
 
-      yield* play.click(button('Son coupé'))
-      yield* play.expect(button('Son activé')).toHaveAttribute('aria-pressed', 'true')
+      yield* play.click(button('Son'))
+      yield* play.expect(button('Son')).toHaveAttribute('aria-pressed', 'true')
       assert.isFalse(device.device.store.has(SOUND))
-      yield* play.click(button('Son activé'))
+      yield* play.click(button('Son'))
       assert.strictEqual(device.device.store.get(SOUND), 'off')
     }).pipe(over(hostOf(apiOf({}), device)))
   })
@@ -257,10 +260,10 @@ describe('SessionPlayer', () => {
     })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SessionPlayer, { session: SESSION })
-      yield* play.expect(button('▶ Commencer')).toExist()
+      yield* play.expect(button('Commencer')).toExist()
       // The other session's run stays until this one starts
       assert.deepInclude(yield* keptIn(device), { key: 'program/B/gym' })
-      yield* play.click(button('▶ Commencer'))
+      yield* play.click(button('Commencer'))
       assert.deepInclude(yield* keptIn(device), { key: 'program/A/gym', index: 0 })
     }).pipe(over(hostOf(apiOf({}), device)))
   })
@@ -269,20 +272,22 @@ describe('SessionPlayer', () => {
     const device = deviceOf({ store: { [STORE]: jsonOf(atSquats) } })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SessionPlayer, { session: SESSION })
-      yield* play.expect(Locator.text('2 / 3', { exact: false })).toExist()
+      yield* play.expect(Locator.className('player-where')).toHaveText(/^Exercice 1 sur 1/u)
       yield* play.click(button('Passer'))
       yield* play.expect(Locator.className('player-block')).toHaveText('Série 2 sur 2')
 
       // Ended with nothing done: nothing to write
-      yield* play.click(button('Finir la séance'))
-      yield* play.expect(Locator.className('player-block')).toHaveText('Terminé')
-      yield* play.expect(Locator.text('Aucune série notée : rien à enregistrer.')).toExist()
+      yield* play.click(button('Finir'))
+      yield* play.expect(Locator.className('kicker')).toHaveText('Terminé')
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText('Aucune série notée, rien à enregistrer.')
       yield* play.expect(button('Enregistrer la séance')).toBeDisabled()
       yield* play.expect(Locator.text('Volume')).toBeAbsent()
 
       yield* play.click(button('Revenir à la séance'))
       yield* play.expect(Locator.className('player-block')).toHaveText('Série 2 sur 2')
-      yield* play.click(button('◀ Précédent'))
+      yield* play.click(button('Précédent'))
       yield* play.expect(Locator.className('player-block')).toHaveText('Série 1 sur 2')
 
       // A set is typed; a second tap on how it felt takes it back
@@ -325,7 +330,7 @@ describe('SessionPlayer', () => {
     const device = deviceOf()
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SessionPlayer, { session: hold })
-      yield* play.click(button('▶ Commencer'))
+      yield* play.click(button('Commencer'))
       yield* play.expect(clock).toHaveText('0:45')
       yield* play.expect(button('Série faite')).toBeAbsent()
       yield* play.expect(HtmlLocator.role('textbox')).toBeAbsent()
@@ -333,11 +338,11 @@ describe('SessionPlayer', () => {
       // The clock waits for its tap
       yield* TestClock.adjust('10 seconds')
       yield* play.expect(clock).toHaveText('0:45')
-      yield* play.click(button('▶ Démarrer 45 s'))
+      yield* play.click(button('Démarrer 45 s'))
       yield* TestClock.adjust('31 seconds')
       yield* play.expect(clock).toHaveText('0:14')
-      yield* play.click(button('Terminer maintenant'))
-      yield* play.expect(Locator.className('player-block')).toHaveText('Repos')
+      yield* play.click(button('Terminer'))
+      yield* play.expect(title('Repos')).toExist()
       yield* play.expect(clock).toHaveText('0:20')
       assert.deepInclude(yield* keptIn(device), {
         entries: { 'plank-0-1': { reps: null, kg: null, seconds: 31, effort: null } },
@@ -349,7 +354,7 @@ describe('SessionPlayer', () => {
     const device = deviceOf({ confirm: false })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SessionPlayer, { session: SESSION })
-      yield* play.click(button('▶ Commencer'))
+      yield* play.click(button('Commencer'))
       yield* play.click(button('Recommencer la séance'))
       assert.deepStrictEqual(device.device.questions, ['Effacer cette séance et recommencer ?'])
       // Refused: the session goes on
@@ -362,11 +367,11 @@ describe('SessionPlayer', () => {
     const device = deviceOf({ confirm: true })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SessionPlayer, { session: SESSION })
-      yield* play.click(button('▶ Commencer'))
-      yield* play.click(button('Finir la séance'))
+      yield* play.click(button('Commencer'))
+      yield* play.click(button('Finir'))
       yield* play.click(button('Abandonner'))
       assert.deepStrictEqual(device.device.questions, ['Effacer cette séance et recommencer ?'])
-      yield* play.expect(button('▶ Commencer')).toExist()
+      yield* play.expect(button('Commencer')).toExist()
       assert.isNull(yield* keptIn(device))
       assert.isFalse(device.device.awake)
     }).pipe(over(hostOf(apiOf({}), device)))
@@ -390,13 +395,13 @@ describe('SessionPlayer', () => {
         session: { ...SESSION, exercises: { squat } },
       })
       yield* play
-        .expect(Locator.className('renfo-warn'))
-        .toHaveText('Règle des 3/10 (4/10) : Squat sur chaise, sans charge.')
+        .expect(Locator.className('renfo-soft'))
+        .toHaveText('Règle des 3/10 (4/10). Squat sur chaise, sans charge.')
       yield* play.expect(Locator.text('Dernière fois : 2 × 10 à 10 kg')).toExist()
       yield* play
         .expect(Locator.className('player-more'))
         .toHaveText(
-          'Plus facile, plus dur, musclesPlus facile : Sans charge.Plus dur : Sur une jambe.Muscles : Quadriceps, fessiers'
+          'Plus facile, plus dur, musclesPlus facile. Sans charge.Plus dur. Sur une jambe.Muscles. Quadriceps, fessiers'
         )
     }).pipe(over(hostOf(apiOf({}), device)))
   })
@@ -429,7 +434,7 @@ describe('SessionPlayer', () => {
     const settings = folded('textbox', 'Ce que tu règles (siège, dossier, goupille…)')
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SessionPlayer, { session })
-      yield* play.click(button('▶ Commencer'))
+      yield* play.click(button('Commencer'))
       yield* play.expect(Locator.text('Réglages : Siège 4')).toExist()
       yield* play.expect(settings).toHaveValue('Siège 4')
       yield* play.expect(folded('textbox', 'Pas de charge de cette machine')).toHaveValue('5')
