@@ -125,9 +125,7 @@ export const RaceProfile = Html.component({
   view: (h, model) => {
     const { track, climbs, marks, hover, numbered, height, label, interactive } = h.props
     const W = model.width
-    const H = height
     const plotW = W - pad.left - pad.right
-    const plotH = H - pad.top - pad.bottom
     const measure = WatchWidth().pipe(
       Mount.map((width) => RaceProfileMessage.ResizedProfile({ width }))
     )
@@ -142,7 +140,12 @@ export const RaceProfile = Html.component({
     // A flat course stays flat: at least 8 m drawn a kilometre, so a bridge is no col
     const span = Math.max(high - low, (total / 1000) * 8, 40)
     const floor = low - span * 0.08
-    const ceiling = low + span * 1.04
+    // The height drawn for that span; a flatter course keeps its scale and loses the empty sky
+    const full = height - pad.top - pad.bottom
+    const perMetre = full / (span * 1.12)
+    const plotH = Math.min(full, Math.max(full * 0.4, (high + span * 0.04 - floor) * perMetre))
+    const ceiling = floor + plotH / perMetre
+    const H = pad.top + plotH + pad.bottom
     const x = (metres: number) => pad.left + (metres / total) * plotW
     const y = (altitude: number) => pad.top + (1 - (altitude - floor) / (ceiling - floor)) * plotH
     const base = pad.top + plotH
@@ -212,7 +215,10 @@ export const RaceProfile = Html.component({
             .children(`${fmt(high)} m`),
           h.svgText
             .class('tick')
-            .attrs({ x: String(W - pad.right + 6), y: String(Math.min(base, y(low)) + 4) })
+            .attrs({
+              x: String(W - pad.right + 6),
+              y: String(Math.max(Math.min(base, y(low)), y(high) + 14) + 4),
+            })
             .children(`${fmt(low)} m`),
           h.path.class('profile-area').attrs({ d: areaOf(drawn) }),
           Arr.map(climbs, (climb) =>
