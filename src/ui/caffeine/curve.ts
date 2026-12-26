@@ -9,8 +9,6 @@ import { fmt } from '../../format.ts'
 import { arrowKey, FollowPointer, niceMax, Readout, Tooltip, WatchWidth } from '../charts/shared.ts'
 import { Glyph } from '../kit/icons.ts'
 
-import { lastCoffee } from './words.ts'
-
 // Today's caffeine in the body until bedtime (/cafe), an estimate: the curve, solid up to now and
 // dashed after it, over the threshold that lets one sleep (BEDTIME_LEFT_MG); each coffee a cup on
 // the baseline, the last coffee's hour and bedtime marked. The day is drawn from 6 h, or from the
@@ -183,8 +181,7 @@ export const CaffeineCurve = Html.component({
   name: 'CaffeineCurve',
   props: Schema.Struct({
     curve: Json<ReadonlyArray<CurvePoint>>(),
-    today:
-      Json<Pick<CaffeineToday, 'intakes' | 'cutoff' | 'cutoff_passed' | 'one_more' | 'bedtime'>>(),
+    today: Json<Pick<CaffeineToday, 'intakes' | 'one_more' | 'bedtime'>>(),
   }),
   model: Schema.Struct({
     width: Schema.Finite,
@@ -217,7 +214,7 @@ export const CaffeineCurve = Html.component({
     const shape = shapeOf({
       curve: h.props.curve,
       intakes: today.intakes,
-      cutoff: lastCoffee(today),
+      cutoff: today.one_more,
       now: model.now,
       plot: { width, height },
     })

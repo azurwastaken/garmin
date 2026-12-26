@@ -58,7 +58,7 @@ describe('CaffeinePage', () => {
       // The question the page answers, first
       yield* play
         .expect(Locator.className('lead'))
-        .toHaveText(/^Tu peux en prendre un jusqu’à 13\sh\s52\.$/u)
+        .toHaveText(/^Tu peux en prendre un jusqu’à 13\sh\s40\.$/u)
       yield* play
         .expect(HtmlLocator.role('img', { name: /^Caféine estimée dans le corps, de 08:00/u }))
         .toExist()

@@ -17,8 +17,6 @@ import { Icon } from '../kit/icons.ts'
 import { CaffeineTag } from '../queries/tags.ts'
 import { Api, failureOf } from '../rpc.ts'
 
-import { lastCoffee } from './words.ts'
-
 // The Café card (/cafe): one tap per usual drink on its drawn cup, any other with its mg and time,
 // today's intakes (each deletable, the last tap undoable), the day's warnings (its limit, a strong
 // dose, last night against SHORT_NIGHT_H). /cafe says the caffeine in the body and the last coffee
@@ -74,13 +72,14 @@ export class DeleteCaffeine extends UiRpc.CommandService<DeleteCaffeine>()(
 // its undo shows; no longer than this
 const REFETCH_BUDGET = '10 seconds'
 
-// When coffee stops today
+// When coffee stops today: after the last one more that keeps the night, the page's own hour
 const noMoreSaid = (today: CaffeineToday) => {
   if (today.cutoff_passed) {
-    return `plus de café aujourd’hui (le seuil de ${today.cutoff.clock} est passé)`
+    return 'Plus de café aujourd’hui, il serait encore là au coucher.'
   }
-  const last = lastCoffee(today)
-  return last === null ? 'plus de café aujourd’hui' : `plus de café après ${last.clock}`
+  return today.one_more === null
+    ? 'Plus de café aujourd’hui.'
+    : `Plus de café après ${today.one_more.clock}.`
 }
 
 // Last night against SHORT_NIGHT_H: a word before the watch syncs it, and on a short night with
@@ -105,7 +104,7 @@ const ShortNightNote = <M>(h: Html.H<M>, today: CaffeineToday) => {
       h.p
         .class('note')
         .children(
-          `La caféine masque la fatigue sans la rembourser, et elle repousse l’endormissement. Le mieux : ${noMoreSaid(today)}, ${MORNING_LIGHT_MIN.min} à ${MORNING_LIGHT_MIN.max} min dehors à la lumière du jour dans l’heure qui suit le réveil (la lumière du matin avance l’horloge interne), et viser le coucher de ${today.bedtime.clock} ce soir. Dormir trop peu fait manger environ ${SHORT_SLEEP_EXTRA_KCAL} kcal de plus par jour (Al Khatib et al. 2017).`
+          `La caféine masque la fatigue sans la rembourser, et elle repousse l’endormissement. ${noMoreSaid(today)} Passe ${MORNING_LIGHT_MIN.min} à ${MORNING_LIGHT_MIN.max} min dehors à la lumière du jour dans l’heure qui suit le réveil (la lumière du matin avance l’horloge interne), et vise le coucher de ${today.bedtime.clock} ce soir. Dormir trop peu fait manger environ ${SHORT_SLEEP_EXTRA_KCAL} kcal de plus par jour (Al Khatib et al. 2017).`
         )
     )
 }

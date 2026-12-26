@@ -835,6 +835,16 @@ describe('the day', () => {
     expect(view.brief.lines[0]?.[0]).toStrictEqual({ text: 'La synchro Garmin', href: '/garmin' })
   })
 
+  test('names the last coffee at the last one more, not at the cut-off of a coffee alone', () => {
+    const lastCoffee = (today: ReturnType<typeof caffeine>) =>
+      Arr.findFirst(
+        dayViewOf(dayInput({ clock: '08:30', caffeine: today })).moments,
+        (moment) => moment.title === 'Dernier café'
+      )
+    expect(lastCoffee(caffeine())).toMatchObject({ value: { clock: '13:40' } })
+    expect(Option.isNone(lastCoffee(caffeine({ one_more: null })))).toBe(true)
+  })
+
   test('a plan sets tonight’s bed', () => {
     const view = dayViewOf(dayInput({ clock: '22:05', plan: planned(690, 1170) }))
     expect(Arr.findFirst(view.moments, (moment) => moment.kind === 'bed')).toMatchObject({

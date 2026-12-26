@@ -1,9 +1,13 @@
-import { Array as Arr, String as Str } from 'effect'
+import { it } from '@effect/vitest'
+import { Array as Arr, Effect, String as Str } from 'effect'
+import { HtmlScene } from 'effect/ui/html/testing'
+import { Locator } from 'effect/ui/testing'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../../caffeine/intake.ts'
+import { FollowPointer, WatchWidth } from '../charts/shared.ts'
 
-import { cutoffPath, shapeOf } from './curve.ts'
+import { CaffeineCurve, cutoffPath, shapeOf } from './curve.ts'
 
 // A day of points every hour, Paris taken as UTC for the test: a coffee at 8 h, bed at 23 h
 const at = (hour: number, minute = 0) => Date.UTC(2026, 2, 10, hour, minute)
@@ -72,4 +76,28 @@ describe('cutoffPath', () => {
     // Up against the top, nothing above the name
     expect(cutoffPath(line, { left: 120, right: 240, y: 44 })).toBe('M200.0,50.0V180.0')
   })
+})
+
+describe('CaffeineCurve', () => {
+  const today = (one_more: { at: string; clock: string } | null) => ({
+    intakes: [{ ...coffee, day: '2026-03-10', kind: 'filter' as const, note: null }],
+    one_more,
+    bedtime: { at: instantOf(at(23)), clock: '23:00' },
+  })
+
+  it.effect('draws the last coffee at the last one more, and none once it is gone', () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(CaffeineCurve, {
+        curve,
+        today: today({ at: instantOf(at(12, 40)), clock: '12:40' }),
+      })
+      s.expectMount(WatchWidth())
+        .expectMount(FollowPointer())
+        .expect(Locator.text('Dernier café 12:40'))
+        .toExist()
+        .props({ curve, today: today(null) })
+        .expect(Locator.text('Dernier café', { exact: false }))
+        .toBeAbsent()
+    })
+  )
 })
