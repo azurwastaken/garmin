@@ -233,6 +233,7 @@ describe('RunsPage', () => {
         .expect(HtmlLocator.role('link', { name: 'Connecter ta montre' }))
         .toHaveAttribute('href', '/garmin')
       yield* play.expect(Locator.className('lead')).toBeAbsent()
+      yield* play.expect(HtmlLocator.role('navigation', { name: 'Période' })).toBeAbsent()
     }).pipe(
       over(
         hostOf((span) => {

@@ -502,7 +502,7 @@ const Sections = (h: H, view: RunsView, hover: number | null) => {
     [SERIES.km, SERIES.pace, SERIES.hr],
     Arr.filter((series) => series.key !== hero.key)
   )
-  return [
+  return h.div.class('runs-body').children(
     h.div.class('with-pane').children(
       h.div.class('runs-main').children(
         h.section
@@ -582,9 +582,13 @@ const Sections = (h: H, view: RunsView, hover: number | null) => {
               ? 'Toutes les séances'
               : `Les ${fmt(view.runs.length)} sorties de la période, une à une, dans Séances`
           )
-      ),
-  ]
+      )
+  )
 }
+
+// No run at all yet: nothing to compare, no period to choose
+const isEmpty = (view: RunsView) =>
+  view.runs.length === 0 && view.year.runs === 0 && view.last28.runs === 0
 
 const Empty = (h: H) =>
   h.div
@@ -614,30 +618,29 @@ const RunsPageNoDeps = Html.component({
     const runs = h.queries.runs
     const value = AsyncResult.isSuccess(runs) ? runs.value : null
     const lead = value === null ? null : runsLead(value, sameHeart(value.runs, value.today))
+    const empty = value !== null && isEmpty(value)
     return h.main.class('runs').children(
       h.div.class('page-head').children(
         h.div(h.h1('Tendances'), lead !== null && h.p.class('lead').children(lead)),
-        h.nav
-          .class('periods')
-          .attr('aria-label', 'Période')
-          .children(
-            Arr.map(RUNS_SPANS, (option) =>
-              h.a
-                .key(String(option))
-                .attr('href', AppRoute.Runs.href({ search: { span: option } }))
-                .class(option === span && 'on')
-                .attr('aria-current', option === span ? 'page' : undefined)
-                .children(SPAN_LABEL[option])
+        !empty &&
+          h.nav
+            .class('periods')
+            .attr('aria-label', 'Période')
+            .children(
+              Arr.map(RUNS_SPANS, (option) =>
+                h.a
+                  .key(String(option))
+                  .attr('href', AppRoute.Runs.href({ search: { span: option } }))
+                  .class(option === span && 'on')
+                  .attr('aria-current', option === span ? 'page' : undefined)
+                  .children(SPAN_LABEL[option])
+              )
             )
-          )
       ),
       AsyncResult.match(runs, {
         onInitial: () => h.div.class('skeleton').attr('aria-label', 'Chargement…'),
         onFailure: () => h.p.attr('role', 'alert').children('Tes sorties ne se chargent pas.'),
-        onSuccess: ({ value: view }) =>
-          view.runs.length === 0 && view.year.runs === 0 && view.last28.runs === 0
-            ? Empty(h)
-            : Sections(h, view, model.hover),
+        onSuccess: ({ value: view }) => (isEmpty(view) ? Empty(h) : Sections(h, view, model.hover)),
       })
     )
   },
