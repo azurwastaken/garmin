@@ -37,7 +37,7 @@ import WebKit
   }
 
   @Test func picture() throws {
-    let image = try #require(ImageRenderer(content: DayView(text: "Fais la séance prévue").frame(width: 170, height: 170)).uiImage?.pngData())
-    Attachment.record(image, named: "day-view.png")
+    let image = try #require(ImageRenderer(content: DayView(text: "Fais la séance prévue").frame(width: 170, height: 170)).uiImage)
+    Attachment.record(image, named: "day-view")
   }
 }

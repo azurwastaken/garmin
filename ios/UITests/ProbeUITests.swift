@@ -47,20 +47,21 @@ final class ProbeUITests: XCTestCase {
     picture("5-home-up")
   }
 
-  func test2Widget() {
+  func test2Widget() throws {
     launch()
     sleep(2)
     words("probe-before", app.staticTexts["probe"].firstMatch.label)
     XCUIDevice.shared.press(.home)
     sleep(2)
-    let icon = board.icons["Health"].firstMatch
-    words("board", board.debugDescription)
-    XCTAssert(icon.waitForExistence(timeout: 10))
+    // Apple's own Health is on another page, out of reach
+    let icon = try XCTUnwrap(board.icons.matching(identifier: "Health").allElementsBoundByIndex.first { $0.isHittable })
     picture("6-board")
     icon.press(forDuration: 1.6)
     sleep(2)
     picture("7-menu")
     words("menu-tree", board.debugDescription)
+    XCUIDevice.shared.press(.home)
+    sleep(1)
     XCUIDevice.shared.press(.home)
     sleep(1)
     // The other way, by the gallery
