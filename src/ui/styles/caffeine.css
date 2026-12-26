@@ -96,6 +96,11 @@ button.cafe-add[aria-expanded='true']:hover:not(:disabled) {
   stroke-width: 1;
 }
 .cafe-curve .cafe-label {
+  /* A halo of the card's own colour: a line behind never cuts the words */
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
   fill: var(--ink-2);
   font: 540 13px var(--sans);
 }
