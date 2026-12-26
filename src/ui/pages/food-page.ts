@@ -1,6 +1,6 @@
 import { Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Component, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { FoodDayView } from '../../api/views.ts'
@@ -68,7 +68,18 @@ const Method = <M>(h: Html.H<M>) =>
     )
   )
 
-const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => {
+// A toggle of the ideas, with how the page itself would have them: the page's own setting also
+// fires it, and is no choice of the reader's
+const FoodPageMessage = UiSchema.TaggedEnum({
+  ToggledIdeas: { open: Schema.Boolean, unasked: Schema.Boolean },
+})
+
+const Loaded = (
+  h: Html.H<typeof FoodPageMessage.Type>,
+  view: FoodDayView,
+  // The ideas as the reader left them; null: open while nothing is noted today
+  ideasOpen: boolean | null
+) => {
   const isToday = view.day === view.today
   return [
     h.div
@@ -98,17 +109,20 @@ const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => {
           },
         })
       ),
-      h.div
-        .class('pane')
-        .children(
-          view.supplements !== null &&
-            SupplementsToday(h, { key: view.today, props: { day: view.supplements } }),
-          view.ideas !== null && IdeasSection(h, { ideas: view.ideas, open: !view.eaten.logged }),
-          WeekCard(h, { days: view.days, day: view.day, today: view.today }),
-          h.div
-            .class('card folds')
-            .children(view.supplements !== null && NutrientsFold(h, view.supplements), Method(h))
-        )
+      h.div.class('pane').children(
+        view.supplements !== null &&
+          SupplementsToday(h, { key: view.today, props: { day: view.supplements } }),
+        view.ideas !== null &&
+          IdeasSection(h, {
+            ideas: view.ideas,
+            open: ideasOpen ?? !view.eaten.logged,
+            toggled: (open) => FoodPageMessage.ToggledIdeas({ open, unasked: !view.eaten.logged }),
+          }),
+        WeekCard(h, { days: view.days, day: view.day, today: view.today }),
+        h.div
+          .class('card folds')
+          .children(view.supplements !== null && NutrientsFold(h, view.supplements), Method(h))
+      )
     ),
   ]
 }
@@ -116,8 +130,8 @@ const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => {
 const FoodPageNoDeps = Html.component({
   name: 'FoodPage',
   props: Schema.Struct({ route: AppRoute.subset(['Food']) }),
-  model: Schema.Struct({}),
-  message: Schema.Never,
+  model: Schema.Struct({ ideasOpen: Schema.NullOr(Schema.Boolean) }),
+  message: FoodPageMessage,
   queries: {
     food: {
       query: GetFoodDay,
@@ -128,15 +142,17 @@ const FoodPageNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({}),
-  update: ($) => $.model,
+  init: () => ({ ideasOpen: null }),
+  update: {
+    ToggledIdeas: ($, { open, unasked }) => $.evolve({ ideasOpen: open === unasked ? null : open }),
+  },
   head: () => [Head.title('Repas')],
   // The heading is the view's, with the day and its links: before the first read, the title alone
-  view: (h) =>
+  view: (h, model) =>
     h.main.children(
       Option.isNone(AsyncResult.value(h.queries.food)) && h.h1('Repas'),
       lastRead(h, h.queries.food, 'Le journal des repas ne se charge pas.', (value) =>
-        Loaded(h, value)
+        Loaded(h, value, model.ideasOpen)
       )
     ),
 })

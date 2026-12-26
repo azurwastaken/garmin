@@ -573,7 +573,9 @@ describe('FoodPage', () => {
       }
     )
     // How many times a meal's « Ajouter » brought the adding into view, by the app's log
-    const asked = (play: Effect.Success<ReturnType<typeof page>>) =>
+    const asked = (play: {
+      readonly root: Pick<Effect.Success<ReturnType<typeof page>>['root'], 'log'>
+    }) =>
       Arr.filter(Str.split(TestHost.formatTimeline(play.root.log()), '\n'), (line) =>
         Str.includes(' MountStarted ShowAsked')(line)
       ).length
@@ -692,9 +694,17 @@ describe('FoodPage', () => {
       yield* play
         .expect(Locator.inside(Locator.className('food-ideas'), Locator.className('note')))
         .toHaveText(/^En tout 1\s902\skcal et 140\sg de protéines\.$/u)
+      // The browser says so of the page's own setting too: no choice of the reader's
+      const details = Locator.inside(Locator.className('food-ideas'), Locator.tag('details'))
+      yield* play.fire(details, 'toggle', { open: true })
       yield* play.click(button(/^Skyr/u))
       yield* play.expect(list('Déjeuner')).toExist()
       assert.deepStrictEqual(opened(), [false])
+      // Opened again by the reader, it stays open through what the page draws again
+      yield* play.fire(details, 'toggle', { open: true })
+      yield* play.click(button(/^Skyr/u))
+      yield* play.expect(list('Déjeuner')).toHaveText(/^Skyr.*Skyr/u)
+      assert.deepStrictEqual(opened(), [true])
     }).pipe(over(layer))
   })
 
