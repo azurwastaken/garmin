@@ -267,16 +267,16 @@ const painOf = (input: ReadonlyArray<PainInput>) => {
 const painWhy = (pain: PainInput): string => {
   switch (painLevel(pain)) {
     case 'stop': {
-      return `${pain.label} à ${pain.latest} sur 10 : pas de course au-delà de ${PAIN_STOP} sur 10`
+      return `${pain.label} à ${pain.latest} sur 10, pas de course au-delà de ${PAIN_STOP} sur 10`
     }
     case 'cap': {
-      return `${pain.label} jusqu’à ${pain.worst} sur 10 ces ${PAIN_DAYS} derniers jours : course plafonnée en facile`
+      return `${pain.label} jusqu’à ${pain.worst} sur 10 ces ${PAIN_DAYS} derniers jours, course plafonnée en facile`
     }
     case 'watch': {
-      return `${pain.label} jusqu’à ${pain.worst} sur 10 ces ${PAIN_DAYS} derniers jours : arrête si elle dépasse ${PAIN_CAP} sur 10`
+      return `${pain.label} jusqu’à ${pain.worst} sur 10 ces ${PAIN_DAYS} derniers jours, arrête si elle dépasse ${PAIN_CAP} sur 10`
     }
     case 'none': {
-      return `${pain.label} jusqu’à ${pain.worst} sur 10 ces ${PAIN_DAYS} derniers jours : sans effet sur la course`
+      return `${pain.label} jusqu’à ${pain.worst} sur 10 ces ${PAIN_DAYS} derniers jours, sans effet sur la course`
     }
   }
 }
@@ -322,7 +322,7 @@ const dayWord = (today: string, day: string) =>
 
 const lightenText = (moves: ReadonlyArray<StrengthMove>) => {
   if (moves.length === 0) {
-    return 'Version allégée : moitié des séries, sans excentrique ni sauts'
+    return 'Version allégée, moitié des séries, sans excentrique ni sauts'
   }
   const lighter = lighterSession(moves)
   const counts = Arr.dedupe(Arr.map(lighter.sets, (kept) => kept.sets))
@@ -336,7 +336,7 @@ const lightenText = (moves: ReadonlyArray<StrengthMove>) => {
     swapped.length === 0
       ? ''
       : `, sans ${listFr(swapped, 'ni')} (${swapped.length > 1 ? 'leurs régressions' : 'sa régression'} à la place)`
-  return `Version allégée : ${sets}${instead}`
+  return `Version allégée, ${sets}${instead}`
 }
 
 // Asked before loading an injury no pain places
@@ -353,17 +353,17 @@ const restText = (
   ahead: ReadonlyArray<AheadDay>
 ) => {
   if (rule === 'pain-stop' || rule === 'injured-run') {
-    return said('Pas de course aujourd’hui : repos')
+    return said('Repos, pas de course aujourd’hui')
   }
   if (session.kind === 'easy') {
-    return said('Repos : saute cette séance facile')
+    return said('Repos, saute cette séance facile')
   }
   if (rule === 'ill' && input.status?.to === undefined) {
     return said('Repos, décale-la une fois guéri')
   }
   const to = nextFreeDay(ahead, session.kind, input.strengthDaysApart)
   return to === null
-    ? said('Repos : pas de jour libre sûr cette semaine, saute-la')
+    ? said('Repos, saute-la, aucun jour libre sûr cette semaine')
     : said(`Repos, décale à ${dayWord(input.day, to)}`, to)
 }
 
@@ -405,14 +405,14 @@ const sessionText = (
 // What strength spares for the pains: the exercises that load their region, by name
 const sparedWhy = (input: DecisionInput, pains: ReadonlyArray<PainInput>): string => {
   if (pains.length === 0) {
-    return `blessure sans zone notée sur la carte du corps : ${Str.uncapitalize(ASK_FIRST)}`
+    return `blessure sans zone notée sur la carte du corps, ${Str.uncapitalize(ASK_FIRST)}`
   }
   const sites = listFr(
     Arr.map(pains, (pain) => pain.label),
     'et'
   )
   if (input.moves.length === 0) {
-    return `${sites} : évite ce qui charge la zone`
+    return `${sites}, évite ce qui charge la zone`
   }
   const spared = pipe(
     input.moves,
@@ -420,7 +420,7 @@ const sparedWhy = (input: DecisionInput, pains: ReadonlyArray<PainInput>): strin
     Arr.map((move) => shortName(move.name))
   )
   return spared.length === 0
-    ? `${sites} : aucun exercice de la séance ne charge la zone`
+    ? `${sites}, aucun exercice de la séance ne charge la zone`
     : `${sites} : ${listFr(spared, 'et')} en régression`
 }
 
@@ -433,16 +433,16 @@ const statusWhy = (status: NonNullable<DecisionInput['status']>) => {
       : `depuis le ${longDay(status.from)}${until}`
   switch (status.kind) {
     case 'ill': {
-      return `malade ${span} : pas d’entraînement`
+      return `malade ${span}, pas d’entraînement`
     }
     case 'injured': {
-      return `blessure déclarée ${span} : pas de course`
+      return `blessure déclarée ${span}, pas de course`
     }
     case 'travel': {
-      return `en voyage${until} : la séance se fait où tu es`
+      return `en voyage${until}, la séance se fait où tu es`
     }
     case 'holiday': {
-      return `en vacances${until} : la séance se fait où tu es`
+      return `en vacances${until}, la séance se fait où tu es`
     }
   }
 }
@@ -457,14 +457,14 @@ const ruleWhy = (
   const night = input.light === null ? 'pas de verdict ce matin, prudence' : 'jour orange'
   switch (rule) {
     case 'red': {
-      return ['jour rouge (HRV et FC au repos hors de leur normale) : repos']
+      return ['jour rouge (HRV et FC au repos hors de leur normale), repos']
     }
     case 'held-hard': {
-      return [`${night} : pas d’intensité (« ${session.name} », ${KIND_LABEL[session.kind]})`]
+      return [`${night}, pas d’intensité (« ${session.name} », ${KIND_LABEL[session.kind]})`]
     }
     case 'held-strength': {
       return [
-        `${night} : renfo allégé, sans excentrique ni pliométrie`,
+        `${night}, renfo allégé, sans excentrique ni pliométrie`,
         ...(pains.length > 0 ? [sparedWhy(input, pains)] : []),
       ]
     }
@@ -487,18 +487,18 @@ const ruleWhy = (
 // Nothing (left) to do today: what the day is
 const freeDayText = (input: DecisionInput, pain: PainLevel): string => {
   if (input.done > 0) {
-    return 'Séance du jour faite : place à la récupération'
+    return 'Séance du jour faite, place à la récupération'
   }
   if (input.status?.kind === 'ill' || input.light === 'red') {
     return 'Repos complet aujourd’hui'
   }
   if (input.status?.kind === 'injured' || pain === 'stop') {
-    return 'Rien de prévu : repos, pas de course'
+    return 'Rien de prévu, repos sans course'
   }
   if (heldBack(input.light) || pain === 'cap') {
-    return `Rien de prévu : repos, ou ${EASY_SWAP_MIN} min en facile au plus`
+    return `Rien de prévu, repos ou ${EASY_SWAP_MIN} min en facile au plus`
   }
-  return 'Rien de prévu : repos, ou une sortie libre facile'
+  return 'Rien de prévu, repos ou sortie libre facile'
 }
 
 // A session's name inside the day's line, whose own « · » parts the sessions

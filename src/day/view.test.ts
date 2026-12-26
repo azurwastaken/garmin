@@ -104,7 +104,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonjour.',
       'Tu as dormi 7 h 21, mais ton corps demande du repos.',
-      'Repos : saute cette séance facile.',
+      'Repos, saute cette séance facile.',
     ],
   ],
   [
@@ -123,7 +123,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonjour.',
       'Encore quelques nuits avant de lire ta récupération.',
-      'Rien de prévu : repos, ou 30 min en facile au plus.',
+      'Rien de prévu, repos ou 30 min en facile au plus.',
     ],
   ],
   [
@@ -133,7 +133,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       statuses: [{ from: '2026-12-06', kind: 'ill', note: 'Rhume' }],
       planned: [session('Footing 45’')],
     },
-    ['Bonjour.', 'Tu es malade, le repos passe avant tout.', 'Repos : saute cette séance facile.'],
+    ['Bonjour.', 'Tu es malade, le repos passe avant tout.', 'Repos, saute cette séance facile.'],
   ],
   [
     'injured',
@@ -146,7 +146,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Bonjour.',
       'Tu te remets d’une blessure.',
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
-      'Pas de course aujourd’hui : repos.',
+      'Repos, pas de course aujourd’hui.',
     ],
   ],
   [
@@ -170,7 +170,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonjour.',
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
-      'Rien de prévu : repos, ou une sortie libre facile.',
+      'Rien de prévu, repos ou sortie libre facile.',
     ],
   ],
   [
@@ -179,7 +179,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonjour.',
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
-      'Séance du jour faite : place à la récupération.',
+      'Séance du jour faite, place à la récupération.',
     ],
   ],
   [
@@ -314,7 +314,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonjour.',
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
-      'Rien de prévu : repos, ou une sortie libre facile.',
+      'Rien de prévu, repos ou sortie libre facile.',
       '[Noter le petit-déjeuner → /repas]',
     ],
   ],
@@ -390,7 +390,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonjour.',
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
-      'Rien de prévu : repos, ou une sortie libre facile.',
+      'Rien de prévu, repos ou sortie libre facile.',
     ],
   ],
   [
@@ -523,7 +523,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonjour.',
       'Tu as dormi 7 h 21, ta récupération n’est pas encore lue.',
-      'Rien de prévu : repos, ou 30 min en facile au plus.',
+      'Rien de prévu, repos ou 30 min en facile au plus.',
     ],
   ],
   [
@@ -537,7 +537,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonjour.',
       'La synchro Garmin a besoin de toi, ta nuit n’est pas arrivée.',
-      'Rien de prévu : repos, ou 30 min en facile au plus.',
+      'Rien de prévu, repos ou 30 min en facile au plus.',
     ],
   ],
   [
@@ -547,7 +547,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Bonjour.',
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
       'Ton tendon rotulien droit ne fait plus mal.',
-      'Rien de prévu : repos, ou 30 min en facile au plus.',
+      'Rien de prévu, repos ou 30 min en facile au plus.',
     ],
   ],
   [
@@ -555,7 +555,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     { clock: '13:00', food: food([{ kcal: 500, protein_g: 40 }]) },
     [
       'Bonjour.',
-      'Rien de prévu : repos, ou une sortie libre facile.',
+      'Rien de prévu, repos ou sortie libre facile.',
       'Il te reste 1\u202F900 kcal à manger.',
       '[Noter le déjeuner → /repas]',
     ],
@@ -565,7 +565,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     { clock: '13:00', food: food([{ kcal: 1500, protein_g: 40 }]) },
     [
       'Bonjour.',
-      'Rien de prévu : repos, ou une sortie libre facile.',
+      'Rien de prévu, repos ou sortie libre facile.',
       'Il te manque 90 g de protéines.',
       '[Noter le déjeuner → /repas]',
     ],

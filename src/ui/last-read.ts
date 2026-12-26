@@ -25,7 +25,7 @@ export const lastRead = <M, A, E, C extends View.Children<M>>(
         h.p
           .class('error')
           .attr('role', 'alert')
-          .children('Pas à jour : la dernière lecture a échoué.'),
+          .children('Pas à jour, la dernière lecture a échoué.'),
       ...view(value),
     ],
   })

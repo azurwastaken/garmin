@@ -13,7 +13,7 @@ import { fmt, longDay, withYear } from '../../format.ts'
 import { PAIN_KIND_LABEL, PAIN_KINDS } from '../../journal/body-terms.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import { dueIn } from '../../memory/due.ts'
-import { STATUS_KINDS, STATUS_WORDS } from '../../morning/status.ts'
+import { periodSaid, STATUS_KINDS, STATUS_WORDS } from '../../morning/status.ts'
 import type { StatusPeriod } from '../../morning/status.ts'
 import { DraftJson, isQuestion } from '../../say/said.ts'
 import type { Draft } from '../../say/said.ts'
@@ -221,7 +221,7 @@ const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
       const { replaces } = draft
       return [
         h.p(
-          `${Str.capitalize(STATUS_WORDS[draft.status])} ${draft.from > today(at) ? 'à partir du' : 'depuis'} ${dayWords(draft.from, at)}${draft.to === null ? ', jusqu’à nouvel ordre' : `, jusqu’au ${dayWords(draft.to, at)}`}`
+          `${periodSaid({ kind: draft.status, from: draft.from, to: draft.to }, today(at), (day) => dayWords(day, at))}${draft.to === null ? ', jusqu’à nouvel ordre' : ''}`
         ),
         h.small(draft.note),
         replaces !== null &&

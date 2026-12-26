@@ -605,7 +605,7 @@ describe('BloodPage', () => {
       yield* play.type(HtmlLocator.label('Ferritine'), '23')
       // Asking for a reading reads the page again, and that read fails
       yield* play.click(button('Demander une lecture'))
-      yield* play.expect(text('Pas à jour : la dernière lecture a échoué.')).toExist()
+      yield* play.expect(text('Pas à jour, la dernière lecture a échoué.')).toExist()
       yield* play.expect(HtmlLocator.label('Ferritine')).toHaveValue('23')
       yield* play.expect(HtmlLocator.label('Prélevé le')).toHaveValue('2026-12-20')
       yield* play.expect(HtmlLocator.role('list', { name: 'À regarder' })).toExist()

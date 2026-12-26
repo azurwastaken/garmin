@@ -1524,7 +1524,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           data: { day: today, status: ill, decision: { action: 'rest' } },
         })
         const { decision } = morning.data as { decision: { why: Array<string> } }
-        expect(decision.why[0]).toMatch(/^malade depuis le .+ : pas d’entraînement$/u)
+        expect(decision.why[0]).toMatch(/^malade depuis le .+, pas d’entraînement$/u)
         expect(yield* call('nutrition_today', {})).toMatchObject({
           isError: false,
           data: { period: ill },

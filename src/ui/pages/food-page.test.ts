@@ -458,7 +458,7 @@ describe('FoodPage', () => {
       // A food deleted reads the day again, and that read fails
       server.down = true
       yield* play.click(button('Supprimer : Skyr'))
-      yield* play.expect(Locator.text('Pas à jour : la dernière lecture a échoué.')).toExist()
+      yield* play.expect(Locator.text('Pas à jour, la dernière lecture a échoué.')).toExist()
       yield* play.expect(list('À ajouter')).toHaveText(/^Banane/u)
       yield* play.expect(HtmlLocator.role('heading', { name: 'Repas' })).toExist()
     }).pipe(over(layer))

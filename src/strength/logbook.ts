@@ -95,7 +95,9 @@ export class Logbook extends Context.Service<
         const now = yield* Clock.currentTimeMillis
         const started = Date.parse(input.time)
         if (started > now + AHEAD_MS || Date.parse(input.finished) > now + AHEAD_MS) {
-          return yield* new LogRefused({ message: 'Une séance dans le futur : vérifie l’heure.' })
+          return yield* new LogRefused({
+            message: 'Cette séance est dans le futur, vérifie l’heure.',
+          })
         }
         return yield* lock.withPermits(1)(
           Effect.gen(function* () {

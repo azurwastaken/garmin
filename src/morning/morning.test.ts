@@ -161,7 +161,7 @@ describe('the morning', () => {
     expect(unsynced.decision).toMatchObject({
       action: 'swap_easy',
       why: [
-        'pas de verdict ce matin, prudence : pas d’intensité (« Seuil 3×10 », séance de qualité)',
+        'pas de verdict ce matin, prudence, pas d’intensité (« Seuil 3×10 », séance de qualité)',
       ],
     })
   })
@@ -184,7 +184,7 @@ describe('the morning', () => {
     expect(morning.today.kind).toBe('easy')
     expect(morning.decision).toMatchObject({
       action: 'lighten',
-      text: 'Footing : fais la séance prévue · Renfo B, Hanches et chaîne postérieure : version allégée : 2 séries, sans Nordic curl excentrique (sa régression à la place)',
+      text: 'Footing : fais la séance prévue · Renfo B, Hanches et chaîne postérieure : version allégée, 2 séries, sans Nordic curl excentrique (sa régression à la place)',
     })
   })
 
@@ -208,12 +208,12 @@ describe('the morning', () => {
       {
         action: 'lighten',
         rule: 'pain-strength',
-        text: 'Version allégée : 2 séries, sans Nordic curl excentrique ni Fente bulgare (leurs régressions à la place)',
+        text: 'Version allégée, 2 séries, sans Nordic curl excentrique ni Fente bulgare (leurs régressions à la place)',
       },
     ])
     expect(knee.decision.why).toStrictEqual([
       'tendon rotulien, côté droit : Fente bulgare en régression',
-      'tendon rotulien, côté droit jusqu’à 4 sur 10 ces 7 derniers jours : course plafonnée en facile',
+      'tendon rotulien, côté droit jusqu’à 4 sur 10 ces 7 derniers jours, course plafonnée en facile',
     ])
     // The other knee: its own region, not this one
     const left = morningOf(
@@ -264,7 +264,7 @@ describe('the morning', () => {
     expect(morning.today.sessions[0]?.done).toBe(true)
     expect(morning.decision).toMatchObject({
       action: 'do',
-      text: 'Séance du jour faite : place à la récupération',
+      text: 'Séance du jour faite, place à la récupération',
     })
   })
 
@@ -279,7 +279,7 @@ describe('the morning', () => {
     expect(morning.tomorrow.kind).toBe('rest')
     expect(morning.decision).toMatchObject({
       action: 'rest',
-      text: 'Rien de prévu : repos, ou une sortie libre facile',
+      text: 'Rien de prévu, repos ou sortie libre facile',
     })
   })
 
@@ -314,7 +314,7 @@ describe('the morning', () => {
     expect(morning.decision).toMatchObject({
       action: 'swap_easy',
       why: [
-        'tendon rotulien, côté droit jusqu’à 5 sur 10 ces 7 derniers jours : course plafonnée en facile',
+        'tendon rotulien, côté droit jusqu’à 5 sur 10 ces 7 derniers jours, course plafonnée en facile',
       ],
     })
   })

@@ -1,4 +1,4 @@
-import { Array as Arr, Option, Order, Schema, pipe } from 'effect'
+import { Array as Arr, Option, Order, Schema, String as Str, pipe } from 'effect'
 
 import { isDay, mondayOf } from '../days.ts'
 
@@ -29,6 +29,27 @@ export const STATUS_WORDS: Record<StatusKind, string> = {
   injured: 'blessé',
   travel: 'en voyage',
   holiday: 'en vacances',
+}
+
+// « Malade depuis lundi 21 décembre », « En voyage depuis hier, jusqu’à demain », « En vacances à
+// partir du lundi 28 décembre »: a day as `words` writes it, of one word (« demain ») or named
+export const periodSaid = (
+  period: { readonly kind: StatusKind; readonly from: string; readonly to: string | null },
+  today: string,
+  words: (day: string) => string
+) => {
+  const from = words(period.from)
+  const kind = Str.capitalize(STATUS_WORDS[period.kind])
+  const named = Str.includes(' ')
+  if (period.to === period.from) {
+    return `${kind} ${named(from) ? 'le ' : ''}${from}`
+  }
+  const start = period.from > today ? `à partir ${named(from) ? 'du' : 'de'}` : 'depuis'
+  if (period.to === null) {
+    return `${kind} ${start} ${from}`
+  }
+  const to = words(period.to)
+  return `${kind} ${start} ${from}, ${named(to) ? 'jusqu’au' : 'jusqu’à'} ${to}`
 }
 
 export const StatusJson = Schema.Struct({

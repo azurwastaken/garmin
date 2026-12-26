@@ -232,7 +232,7 @@ const bodyweightAdvice = (input: LoadInput, base: Omit<LoadAdvice, 'basis' | 'wh
         ...base,
         reps: input.reps + 2,
         basis: 'up' as const,
-        why: `Facile la dernière fois : vise ${input.reps + 2} répétitions, ou passe à la version plus dure.`,
+        why: `Facile la dernière fois, vise ${input.reps + 2} répétitions, ou passe à la version plus dure.`,
       }
     }
     return {
@@ -248,7 +248,7 @@ const bodyweightAdvice = (input: LoadInput, base: Omit<LoadAdvice, 'basis' | 'wh
       ...base,
       seconds: target + 10,
       basis: 'up' as const,
-      why: `Facile la dernière fois : tiens ${target + 10} s.`,
+      why: `Facile la dernière fois, tiens ${target + 10} s.`,
     }
   }
   return { ...base, basis: 'hold' as const, why: input.load }
@@ -290,7 +290,7 @@ export const adviseLoad = (input: LoadInput): LoadAdvice => {
         ...base,
         kg: fromCue,
         basis: 'cue',
-        why: `La charge du programme pour commencer : ${kgLabel(fromCue)}. Ajuste dès la première série.`,
+        why: `Commence à la charge du programme, ${kgLabel(fromCue)}. Ajuste dès la première série.`,
       }
     }
     if (input.start_bw !== null && input.body_kg !== null) {
@@ -299,7 +299,7 @@ export const adviseLoad = (input: LoadInput): LoadAdvice => {
         ...base,
         kg,
         basis: 'start',
-        why: `Première fois : environ ${Math.round(input.start_bw * 100)} % de ton poids (${kgLabel(input.body_kg)}), pour garder ${reserve} répétitions en réserve. Ajuste dès la première série.`,
+        why: `Première fois, environ ${Math.round(input.start_bw * 100)} % de ton poids (${kgLabel(input.body_kg)}), pour garder ${reserve} répétitions en réserve. Ajuste dès la première série.`,
       }
     }
     return {
@@ -307,8 +307,8 @@ export const adviseLoad = (input: LoadInput): LoadAdvice => {
       basis: 'test',
       why:
         target === null
-          ? 'Première fois : une charge que tu tiens sans trembler jusqu’au bout.'
-          : `Première fois : une charge que tu soulèverais ${target + reserve} fois, pour en faire ${target}. La suite se calcule ensuite.`,
+          ? 'Première fois, prends une charge que tu tiens sans trembler jusqu’au bout.'
+          : `Première fois, prends une charge que tu soulèverais ${target + reserve} fois, pour en faire ${target}. La suite se calcule ensuite.`,
     }
   }
 
@@ -337,7 +337,7 @@ export const adviseLoad = (input: LoadInput): LoadAdvice => {
         ...base,
         kg,
         basis: 'convert',
-        why: `Nouvelle dose (${target} répétitions) : ${kgLabel(kg)}, d’après ton 1RM estimé de ${kgLabel(Num.round(best, 1))}.`,
+        why: `Nouvelle dose (${target} répétitions), ${kgLabel(kg)} d’après ton 1RM estimé de ${kgLabel(Num.round(best, 1))}.`,
       }
     }
   }
@@ -358,7 +358,7 @@ export const adviseLoad = (input: LoadInput): LoadAdvice => {
       ...base,
       kg,
       basis: 'up',
-      why: `Toutes tes séries à ${target} avec ${kgLabel(top)} la dernière fois : passe à ${kgLabel(kg)}.`,
+      why: `Toutes tes séries à ${target} avec ${kgLabel(top)} la dernière fois, passe à ${kgLabel(kg)}.`,
     }
   }
   if (short) {
@@ -367,7 +367,7 @@ export const adviseLoad = (input: LoadInput): LoadAdvice => {
       ...base,
       kg,
       basis: 'down',
-      why: `Séries incomplètes à ${kgLabel(top)} la dernière fois : redescends à ${kgLabel(kg)} et reconstruis.`,
+      why: `Séries incomplètes à ${kgLabel(top)} la dernière fois, redescends à ${kgLabel(kg)} et reconstruis.`,
     }
   }
   return {

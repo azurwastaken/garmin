@@ -81,8 +81,23 @@
   border-radius: var(--round-3);
   background: var(--surface);
 }
-.status-period > p {
+/* Since when, then the owner's own words, two lines of them */
+.status-said {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 4px;
+}
+.status-period p {
   margin: 0;
+}
+.status-note {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .status-period > .error {
   flex-basis: 100%;

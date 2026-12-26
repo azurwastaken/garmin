@@ -3,21 +3,15 @@ import { Command, Component, UiRpc, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json, WebRpcs } from '../../api/rpcs.ts'
-import { StatusDay, StatusKindSchema } from '../../morning/status.ts'
-import type { StatusKind, StatusPeriod } from '../../morning/status.ts'
+import { dayWords, unbroken } from '../../format.ts'
+import { periodSaid, StatusDay, StatusKindSchema } from '../../morning/status.ts'
+import type { StatusPeriod } from '../../morning/status.ts'
 import { StatusTag } from '../queries/tags.ts'
 import { Api, failureOf } from '../rpc.ts'
 
-// The status period « Ce matin » reads (ill, injured, away), in the athlete's words, and its end:
-// « C'est fini » makes today its last day (today stays covered, tomorrow plans as usual). The
-// decision's why says its dates and what it rests.
-
-const STATUS_LABEL: Record<StatusKind, string> = {
-  ill: 'Malade',
-  injured: 'Blessure',
-  travel: 'En voyage',
-  holiday: 'En vacances',
-}
+// The status period the day reads (ill, injured, away): since when, the athlete's own words under it,
+// two lines of them, and its end: « C'est fini » makes today its last day (today stays covered,
+// tomorrow plans as usual).
 
 // One line a period: a period ended and another of its kind are two
 export const statusKey = (status: Pick<StatusPeriod, 'from' | 'kind'>) =>
@@ -127,7 +121,20 @@ const StatusLineNoDeps = Html.component({
   view: (h, model) => {
     const { status, today } = h.props
     return h.div.class('status-period').children(
-      h.p(h.strong(STATUS_LABEL[status.kind]), ` · ${status.note}`),
+      h.div
+        .class('status-said')
+        .children(
+          h.p(
+            h.strong(
+              unbroken(
+                periodSaid({ ...status, to: status.to ?? null }, today, (day) =>
+                  dayWords(day, today)
+                )
+              )
+            )
+          ),
+          h.p.class('status-note').children(status.note)
+        ),
       status.to === today
         ? h.p.class('note').children('Dernier jour aujourd’hui.')
         : h.button

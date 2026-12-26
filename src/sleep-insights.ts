@@ -601,7 +601,7 @@ const windowSentence = ({
     `Levé à ${clock(wake)}, la médiane de tes réveils en semaine (${anchor.mornings} matins). ` +
     `Au-delà de ${hours(plateau.sleep_s)} de sommeil, le score ne monte presque plus (tranche ${plateau.label} : ${fmt(plateau.score, 1)} sur ${plateau.nights} nuits, ${fmt(plateau.best_score, 1)} au mieux). ` +
     `Avec ${minutesText(awake_s / 60)} d’éveil par nuit en médiane, endormi à ${clock(bed)}.${bestText} ` +
-    `Garmin ne mesure pas le temps pour s’endormir : éteins un peu avant.`
+    `Garmin ne mesure pas le temps pour s’endormir, éteins un peu avant.`
   )
 }
 
@@ -700,8 +700,8 @@ export const mealAdviceOf = ({
     breakfast_from,
     light_from: wake_min,
     light_to,
-    dinner_sentence: `Dîner fini avant ${clock(dinner_by)}, 2 h avant l’endormissement visé (${clock(bed_min)}) : un repère courant pour la digestion et le reflux, aux preuves modestes. Petit-déj à partir de ${clock(breakfast_from)} pour 12 h sans manger, une habitude répandue plutôt qu’un seuil démontré.`,
-    light_sentence: `Demain, 10 à 20 min dehors à la lumière du jour entre ${clock(wake_min)} et ${clock(light_to)}, dans l’heure après le lever : la lumière du matin avance l’horloge interne, ce qui aide surtout quand on s’endort tard.`,
+    dinner_sentence: `Dîner fini avant ${clock(dinner_by)}, 2 h avant l’endormissement visé (${clock(bed_min)}). C’est un repère courant pour la digestion et le reflux, aux preuves modestes. Petit-déj à partir de ${clock(breakfast_from)} pour 12 h sans manger, une habitude répandue plutôt qu’un seuil démontré.`,
+    light_sentence: `Demain, 10 à 20 min dehors à la lumière du jour entre ${clock(wake_min)} et ${clock(light_to)}, dans l’heure après le lever. La lumière du matin avance l’horloge interne, ce qui aide surtout quand on s’endort tard.`,
   }
 }
 

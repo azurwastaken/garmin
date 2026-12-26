@@ -398,7 +398,7 @@ describe('MemoryPage', () => {
       yield* play.type(box, 'Rappeler Paul\nAcheter du pain')
       yield* play.type(editing('Dentiste', 'textbox', 'Quoi'), 'Dentiste à 15h')
       yield* play.click(button('Fait : Acheter des piles'))
-      yield* play.expect(alert).toHaveText('Pas à jour : la dernière lecture a échoué.')
+      yield* play.expect(alert).toHaveText('Pas à jour, la dernière lecture a échoué.')
       yield* play.expect(box).toHaveValue('Rappeler Paul\nAcheter du pain')
       yield* play.expect(editing('Dentiste', 'textbox', 'Quoi')).toHaveValue('Dentiste à 15h')
       // The rows stay, and still answer a tap

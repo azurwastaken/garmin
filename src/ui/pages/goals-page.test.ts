@@ -700,7 +700,7 @@ describe('GoalsPage', () => {
       assert.deepStrictEqual(tracker.called, [
         ['TickAction', { id: GOAL, action: READ, day: TODAY, done: true }],
       ])
-      yield* play.expect(alert).toHaveText('Pas à jour : la dernière lecture a échoué.')
+      yield* play.expect(alert).toHaveText('Pas à jour, la dernière lecture a échoué.')
       yield* play.expect(wanted).toHaveValue('Marcher chaque midi')
       yield* play.expect(card('Lire tous les soirs')).toExist()
     }).pipe(over(layer))

@@ -59,7 +59,7 @@ export type Feature = typeof Feature.Type
 export const FEATURE_LABELS: Record<Feature, { readonly name: string; readonly about: string }> = {
   today: {
     name: 'Aujourd’hui',
-    about: 'La page d’accueil s’ouvre sur le jour : la nuit, la séance prévue, l’énergie.',
+    about: 'La page d’accueil s’ouvre sur ta journée, avec la nuit, la séance prévue et l’énergie.',
   },
   journal: { name: 'Journal', about: 'Des notes datées (une douleur, un ressenti), via le MCP.' },
   memory: {
@@ -79,7 +79,8 @@ export const FEATURE_LABELS: Record<Feature, { readonly name: string; readonly a
   caffeine: { name: 'Café', about: 'Le suivi de la caféine et son effet sur les nuits.' },
   races: {
     name: 'Courses',
-    about: 'Les courses visées : leur parcours en 3D, l’allure, le parcours sur la montre.',
+    about:
+      'Les courses que tu vises, avec leur parcours en 3D, l’allure et le parcours sur ta montre.',
   },
   goals: {
     name: 'Objectifs',
