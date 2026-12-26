@@ -1,7 +1,7 @@
 import { Array as Arr, String as Str, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import { dayLabel, fmt, longDay } from '../../../format.ts'
+import { dayLabel, fmt, longDay, unbroken } from '../../../format.ts'
 import type { LastSession } from '../../../strength/history.ts'
 import type { LoggedView, StrengthView } from '../../../strength/strength.ts'
 import { StackedColumns } from '../../charts/stacked-columns.ts'
@@ -36,7 +36,11 @@ const Logbook = <M>(h: Html.H<M>, logged: ReadonlyArray<LoggedView>, state: Logb
               .class('renfo-sets')
               .children(
                 Arr.map(session.exercises, (exercise) =>
-                  h.li(h.span(exercise.name), ' ', h.span.class('muted').children(exercise.summary))
+                  h.li(
+                    h.span(exercise.name),
+                    ' ',
+                    h.span.class('muted').children(unbroken(exercise.summary))
+                  )
                 )
               )
           ),
@@ -68,18 +72,19 @@ const LastWatch = <M>(h: Html.H<M>, last: LastSession) =>
         }`
       ),
     // A fixed list: an exercise may come back later in the session
-    h.ul
-      .class('lines')
-      .children(
-        Arr.map(last.exercises, (exercise) =>
-          h.li(
-            h.span.class('line-main').children(exercise.name),
-            h.span
-              .class('line-side')
-              .children(pipe(exercise.sets, Arr.map(watchSetSaid), Arr.join(' · ')))
-          )
+    h.ul.class('lines').children(
+      Arr.map(last.exercises, (exercise) =>
+        // Its sets under its name, every row alike whatever their number
+        h.li(
+          h.span
+            .class('line-main')
+            .children(
+              exercise.name,
+              h.small(pipe(exercise.sets, Arr.map(watchSetSaid), Arr.join(' · ')))
+            )
         )
       )
+    )
   )
 
 export const HistorySection = <M>(
