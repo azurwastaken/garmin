@@ -77,7 +77,7 @@ describe('parseGpx', () => {
   test('refuses a hostile or broken file with its reason', () => {
     const cases: Array<[string, string]> = [
       [`<!DOCTYPE gpx [<!ENTITY a "aaaa">]>${two('')}`, 'DOCTYPE ou ENTITY refusés'],
-      [`<trk>${point()}${point()}</trk>`, "pas un fichier GPX (pas d'élément <gpx>)"],
+      [`<trk>${point()}${point()}</trk>`, 'pas un fichier GPX (pas d’élément <gpx>)'],
       [gpx(`<!-- ${point()}`), 'un commentaire ou un CDATA non fermé'],
       [gpx(point()), 'moins de 2 points de trace (trkpt) ou de route (rtept)'],
       [two('<ele>0x10</ele>'), 'une altitude illisible (0x10)'],

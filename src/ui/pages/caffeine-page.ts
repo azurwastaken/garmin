@@ -40,7 +40,7 @@ const Hero = <M>(h: Html.H<M>, page: CaffeineView) => {
   return h.section
     .class('card cafe-hero')
     .children(
-      h.h2.class('sr-only').children("Aujourd'hui dans le corps"),
+      h.h2.class('sr-only').children('Aujourd’hui dans le corps'),
       CaffeineCurve(h, { key: 'curve', props: { curve: page.curve, today } }),
       h.dl
         .class('facts cafe-facts')
@@ -52,7 +52,7 @@ const Hero = <M>(h: Html.H<M>, page: CaffeineView) => {
               .children(`~${fmt(today.bedtime_mg)}`, h.small(`mg, seuil ${BEDTIME_LEFT_MG}`))
           ),
           h.div(
-            h.dt.class('label').children("Bu aujourd'hui"),
+            h.dt.class('label').children('Bu aujourd’hui'),
             h.dd.class('value').children(fmt(today.total_mg), h.small(`mg sur ${DAY_LIMIT_MG}`))
           )
         )
@@ -91,7 +91,7 @@ const History = <M>(h: Html.H<M>, page: CaffeineView) => {
     h.figure(
       h.figcaption
         .class('note')
-        .children("L'heure du dernier café de chaque jour. La bande, après le seuil."),
+        .children('L’heure du dernier café de chaque jour. La bande, après le seuil.'),
       LineChart(h, {
         key: 'last',
         props: {

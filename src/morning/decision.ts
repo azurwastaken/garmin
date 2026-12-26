@@ -343,7 +343,7 @@ const lightenText = (moves: ReadonlyArray<StrengthMove>) => {
 }
 
 // Asked before loading an injury no pain places
-const ASK_FIRST = "Demande ce qu'il faut éviter avant de charger"
+const ASK_FIRST = 'Demande ce qu’il faut éviter avant de charger'
 
 const said = (text: string, moveTo: string | null = null) => ({ text, move_to: moveTo })
 
@@ -356,7 +356,7 @@ const restText = (
   ahead: ReadonlyArray<AheadDay>
 ) => {
   if (rule === 'pain-stop' || rule === 'injured-run') {
-    return said("Pas de course aujourd'hui : repos")
+    return said('Pas de course aujourd’hui : repos')
   }
   if (session.kind === 'easy') {
     return said('Repos : saute cette séance facile')
@@ -428,7 +428,7 @@ const sparedWhy = (input: DecisionInput, pains: ReadonlyArray<PainInput>): strin
 }
 
 const statusWhy = (status: NonNullable<DecisionInput['status']>) => {
-  const until = status.to === undefined ? '' : ` jusqu'au ${longDay(status.to)}`
+  const until = status.to === undefined ? '' : ` jusqu’au ${longDay(status.to)}`
   // A one-day period says its day once
   const span =
     status.to === status.from
@@ -436,7 +436,7 @@ const statusWhy = (status: NonNullable<DecisionInput['status']>) => {
       : `depuis le ${longDay(status.from)}${until}`
   switch (status.kind) {
     case 'ill': {
-      return `malade ${span} : pas d'entraînement`
+      return `malade ${span} : pas d’entraînement`
     }
     case 'injured': {
       return `blessure déclarée ${span} : pas de course`
@@ -463,7 +463,7 @@ const ruleWhy = (
       return ['jour rouge (HRV et FC au repos hors de leur normale) : repos']
     }
     case 'held-hard': {
-      return [`${night} : pas d'intensité (« ${session.name} », ${KIND_LABEL[session.kind]})`]
+      return [`${night} : pas d’intensité (« ${session.name} », ${KIND_LABEL[session.kind]})`]
     }
     case 'held-strength': {
       return [
@@ -493,7 +493,7 @@ const freeDayText = (input: DecisionInput, pain: PainLevel): string => {
     return 'Séance du jour faite : place à la récupération'
   }
   if (input.status?.kind === 'ill' || input.light === 'red') {
-    return "Repos complet aujourd'hui"
+    return 'Repos complet aujourd’hui'
   }
   if (input.status?.kind === 'injured' || pain === 'stop') {
     return 'Rien de prévu : repos, pas de course'

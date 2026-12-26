@@ -311,7 +311,7 @@ export const RaceMap = Html.component({
         h.p
           .class('note')
           .children(
-            "La carte 3D n'a pas pu s'afficher (WebGL indisponible ?). Le profil et le plan restent là."
+            'La carte 3D n’a pas pu s’afficher (WebGL indisponible ?). Le profil et le plan restent là.'
           ),
       h.div.class('race-map-bar').children(
         h.button

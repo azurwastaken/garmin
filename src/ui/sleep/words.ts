@@ -73,9 +73,9 @@ const lengthSentence = (slept: number, usual: number | null) => {
   }
   const gap = slept - usual
   if (Math.abs(gap) < SAME_S) {
-    return `Tu as dormi ${hours(slept)}, comme d'habitude.`
+    return `Tu as dormi ${hours(slept)}, comme d’habitude.`
   }
-  return `Tu as dormi ${hours(slept)}, ${gapWords(gap)} de ${gap > 0 ? 'plus' : 'moins'} que d'habitude.`
+  return `Tu as dormi ${hours(slept)}, ${gapWords(gap)} de ${gap > 0 ? 'plus' : 'moins'} que d’habitude.`
 }
 
 // Where the night's HRV sits against Garmin's usual range: under it, the body is still tired
@@ -141,14 +141,14 @@ export const scheduleSentence = (averages: SleepAverages) => {
   if (bed === null || wake === null) {
     return 'Pas encore d’heure de coucher sur la période.'
   }
-  const when = `Tu t'endors vers ${clock(bed)} et tu te lèves vers ${clock(wake)}.`
+  const when = `Tu t’endors vers ${clock(bed)} et tu te lèves vers ${clock(wake)}.`
   if (spread === null) {
     return when
   }
   return `${when} ${
     spread <= REGULAR_MIN
       ? `Ton coucher est régulier, à ${fmt(spread)} min près.`
-      : `Ton coucher varie de ${fmt(spread)} min d'un soir à l'autre.`
+      : `Ton coucher varie de ${fmt(spread)} min d’un soir à l’autre.`
   }`
 }
 
@@ -181,7 +181,7 @@ export const regularityWords = (regularity: Regularity) => {
   const { bed_sd: bed, wake_sd: wake, social_jetlag: jetlag } = regularity
   const spreads =
     bed.kind === 'measured' && wake.kind === 'measured'
-      ? `Tu t'endors à ${bed.minutes} min près et tu te lèves à ${wake.minutes} min près.`
+      ? `Tu t’endors à ${bed.minutes} min près et tu te lèves à ${wake.minutes} min près.`
       : `Il faut ${MIN_NIGHTS} nuits pour dire si tes horaires sont réguliers, tu en as ${Math.min(bed.nights, wake.nights)}.`
   if (jetlag.kind === 'few') {
     return `${spreads} Trop peu de nuits pour comparer le week-end.`

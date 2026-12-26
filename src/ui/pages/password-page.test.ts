@@ -58,7 +58,7 @@ describe('PasswordPage', () => {
         ['empty', 'Choisis un nouveau mot de passe.'],
         ['mismatch', 'Les deux nouveaux mots de passe diffèrent.'],
         ['wrong', 'Mot de passe actuel refusé.'],
-        ['throttled', "Trop d'essais : réessaie dans une minute."],
+        ['throttled', 'Trop d’essais : réessaie dans une minute.'],
       ] as const) {
         const play = yield* passwordAt({ error })
         yield* play.expect(refusal).toHaveText(message)

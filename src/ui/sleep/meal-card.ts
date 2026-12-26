@@ -167,7 +167,7 @@ const MealCardNoDeps = Html.component({
     const { last } = model
     return h.section.class('card meals').children(
       h.h2('Repas et lumière'),
-      h.p.class('sub').children("D'après l'heure visée ce soir. Des repères, pas des règles."),
+      h.p.class('sub').children('D’après l’heure visée ce soir. Des repères, pas des règles.'),
       Advice(h, plan),
 
       h.div
@@ -178,7 +178,7 @@ const MealCardNoDeps = Html.component({
             .class('primary')
             .disabled(model.pending)
             .on('click', MealCardMessage.ClickedDinner())
-            .children("J'ai dîné")
+            .children('J’ai dîné')
         ),
       h.details.class('meal-other').children(
         h.summary('Un repas à une autre heure…'),
@@ -238,10 +238,10 @@ const MealCardNoDeps = Html.component({
       model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error),
 
       meals.length === 0
-        ? h.p.class('note').children("Aucun repas noté aujourd'hui.")
+        ? h.p.class('note').children('Aucun repas noté aujourd’hui.')
         : h.ul
             .class('meal-list')
-            .attr('aria-label', "Repas d'aujourd'hui")
+            .attr('aria-label', 'Repas d’aujourd’hui')
             .children(
               Arr.map(meals, (meal) =>
                 h.li.key(meal.time).children(

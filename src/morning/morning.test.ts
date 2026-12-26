@@ -158,7 +158,7 @@ describe('the morning', () => {
     expect(unsynced.decision).toMatchObject({
       action: 'swap_easy',
       why: [
-        "pas de verdict ce matin, prudence : pas d'intensité (« Seuil 3×10 », séance de qualité)",
+        'pas de verdict ce matin, prudence : pas d’intensité (« Seuil 3×10 », séance de qualité)',
       ],
     })
   })

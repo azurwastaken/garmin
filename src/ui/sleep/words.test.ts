@@ -77,11 +77,11 @@ describe('nightLead', () => {
     const night = nightOf(TODAY, { sleep_s: 29_040 })
     assert.strictEqual(
       nightLead(night, usual(25_200), TODAY),
-      "Tu as dormi 8 h 04, une heure de plus que d'habitude. Ton cœur est calme, tu peux y aller."
+      'Tu as dormi 8 h 04, une heure de plus que d’habitude. Ton cœur est calme, tu peux y aller.'
     )
     assert.strictEqual(
       nightLead(night, usual(28_800), TODAY),
-      "Tu as dormi 8 h 04, comme d'habitude. Ton cœur est calme, tu peux y aller."
+      'Tu as dormi 8 h 04, comme d’habitude. Ton cœur est calme, tu peux y aller.'
     )
   })
 
@@ -89,7 +89,7 @@ describe('nightLead', () => {
     const short = nightOf(TODAY, { sleep_s: 21_600 })
     assert.strictEqual(
       nightLead(short, usual(25_200), TODAY),
-      "Tu as dormi 6 h 00, une heure de moins que d'habitude. Ton cœur est calme, mais la nuit a été courte. Vas-y doucement."
+      'Tu as dormi 6 h 00, une heure de moins que d’habitude. Ton cœur est calme, mais la nuit a été courte. Vas-y doucement.'
     )
     const tired = nightOf(TODAY, { hrv: 40 })
     assert.strictEqual(
@@ -102,11 +102,11 @@ describe('nightLead', () => {
     const night = nightOf(TODAY, { sleep_s: 21_600, hrv: null })
     assert.strictEqual(
       nightLead(night, usual(25_200), TODAY),
-      "Tu as dormi 6 h 00, une heure de moins que d'habitude. La nuit a été courte, couche-toi un peu plus tôt ce soir."
+      'Tu as dormi 6 h 00, une heure de moins que d’habitude. La nuit a été courte, couche-toi un peu plus tôt ce soir.'
     )
     assert.strictEqual(
       nightLead(nightOf(TODAY, { hrv_baseline_low: null }), usual(26_100), TODAY),
-      "Tu as dormi 7 h 15, comme d'habitude."
+      'Tu as dormi 7 h 15, comme d’habitude.'
     )
   })
 
@@ -144,15 +144,15 @@ describe('scheduleSentence', () => {
   test('says when, and how regular', () => {
     assert.strictEqual(
       scheduleSentence(averages()),
-      "Tu t'endors vers 23:10 et tu te lèves vers 06:40. Ton coucher est régulier, à 25 min près."
+      'Tu t’endors vers 23:10 et tu te lèves vers 06:40. Ton coucher est régulier, à 25 min près.'
     )
     assert.strictEqual(
       scheduleSentence(averages({ bed_spread_min: 44 })),
-      "Tu t'endors vers 23:10 et tu te lèves vers 06:40. Ton coucher varie de 44 min d'un soir à l'autre."
+      'Tu t’endors vers 23:10 et tu te lèves vers 06:40. Ton coucher varie de 44 min d’un soir à l’autre.'
     )
     assert.strictEqual(
       scheduleSentence(averages({ bed_spread_min: null })),
-      "Tu t'endors vers 23:10 et tu te lèves vers 06:40."
+      'Tu t’endors vers 23:10 et tu te lèves vers 06:40.'
     )
     assert.strictEqual(
       scheduleSentence(averages({ bed_min: null })),
@@ -205,13 +205,13 @@ describe('regularityWords', () => {
   test('gives the spreads and the weekend’s shift', () => {
     assert.strictEqual(
       regularityWords(regularity()),
-      "Tu t'endors à 42 min près et tu te lèves à 35 min près. Le vendredi et le samedi, ta nuit se décale d’une heure plus tard."
+      'Tu t’endors à 42 min près et tu te lèves à 35 min près. Le vendredi et le samedi, ta nuit se décale d’une heure plus tard.'
     )
     assert.strictEqual(
       regularityWords(
         regularity({ social_jetlag: { kind: 'measured', minutes: -5, weekend: 6, weekday: 14 } })
       ),
-      "Tu t'endors à 42 min près et tu te lèves à 35 min près. Le week-end, tes nuits restent à la même heure."
+      'Tu t’endors à 42 min près et tu te lèves à 35 min près. Le week-end, tes nuits restent à la même heure.'
     )
   })
 

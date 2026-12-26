@@ -67,7 +67,7 @@ export const SleepComparison = <M>(h: Html.H<M>, sleep: CaffeineVsSleep) =>
       h.p
         .class('sub')
         .children(
-          `Les nuits avec plus de ${HIGH_MG} mg encore dans le corps à l'endormissement (estimé au début de la nuit selon Garmin) contre les autres. Une association, jamais une cause. Le temps d'endormissement n'est pas dans les données Garmin : il n'est pas comparé.`
+          `Les nuits avec plus de ${HIGH_MG} mg encore dans le corps à l’endormissement (estimé au début de la nuit selon Garmin) contre les autres. Une association, jamais une cause. Le temps d’endormissement n’est pas dans les données Garmin : il n’est pas comparé.`
         ),
       sleep.kind === 'too-few'
         ? h.p
@@ -78,7 +78,7 @@ export const SleepComparison = <M>(h: Html.H<M>, sleep: CaffeineVsSleep) =>
         : h.div.class('table-wrap').children(
             h.table(
               h.caption.class('sr-only').children(
-                `Plus de ${HIGH_MG} mg à l'endormissement est associé à : ${pipe(
+                `Plus de ${HIGH_MG} mg à l’endormissement est associé à : ${pipe(
                   sleep.metrics,
                   Arr.flatMap((gap) =>
                     gap.kind === 'compared'

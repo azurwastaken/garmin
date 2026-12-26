@@ -558,7 +558,7 @@ describe('BodyPage', () => {
         yield* play.click(level('3 sur 10, légère'))
         yield* play.type(Locator.attr('type', 'date'), 'hier')
         yield* play.click(save)
-        yield* play.expect(HtmlLocator.role('alert')).toHaveText("La date s'écrit AAAA-MM-JJ.")
+        yield* play.expect(HtmlLocator.role('alert')).toHaveText('La date s’écrit AAAA-MM-JJ.')
         assert.deepStrictEqual(server.logged, [])
       })
     )
@@ -608,7 +608,7 @@ describe('BodyPage', () => {
         yield* play
           .expect(HtmlLocator.role('alert'))
           .toHaveText(
-            "Enregistré, mais la page ne s'est pas rechargée : The server could not answer."
+            'Enregistré, mais la page ne s’est pas rechargée : The server could not answer.'
           )
         // The pains read before stay on the page
         yield* play.expect(Locator.className('body-atlas')).toExist()

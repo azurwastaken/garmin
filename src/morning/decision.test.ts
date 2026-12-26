@@ -242,14 +242,14 @@ describe('the decision table', () => {
       { status: { kind: 'injured', from: DAY }, sessions: [easy] },
       'rest',
       'injured-run',
-      "Pas de course aujourd'hui : repos",
+      'Pas de course aujourd’hui : repos',
     ],
     [
       'injured, strength, no pain noted: ask before loading',
       { status: { kind: 'injured', from: DAY }, sessions: [strength] },
       'lighten',
       'injured-strength',
-      `Demande ce qu'il faut éviter avant de charger, puis v${Str.slice(LIGHTER, 1)}`,
+      `Demande ce qu’il faut éviter avant de charger, puis v${Str.slice(LIGHTER, 1)}`,
     ],
     [
       'injured, strength, the knee in pain: its moves regressed',
@@ -310,7 +310,7 @@ describe('the decision table', () => {
       { pains: [knee(6)], sessions: [easy] },
       'rest',
       'pain-stop',
-      "Pas de course aujourd'hui : repos",
+      'Pas de course aujourd’hui : repos',
     ],
     [
       'green, quality, knee down to 2/10 from 6',
@@ -405,13 +405,13 @@ describe('the decision table', () => {
         input({ status: { kind: 'ill', from: DAY, to: addDays(DAY, 1) }, sessions: [quality] })
       ).why
     ).toStrictEqual([
-      "malade depuis le lundi 7 décembre jusqu'au mardi 8 décembre : pas d'entraînement",
+      'malade depuis le lundi 7 décembre jusqu’au mardi 8 décembre : pas d’entraînement',
     ])
     expect(
       decide(input({ status: { kind: 'injured', from: DAY, to: DAY }, sessions: [quality] })).why
     ).toStrictEqual(['blessure déclarée le lundi 7 décembre : pas de course'])
     expect(decide(input({ light: 'orange', sessions: [quality] })).why).toStrictEqual([
-      "jour orange : pas d'intensité (« Seuil 3×10 », séance de qualité)",
+      'jour orange : pas d’intensité (« Seuil 3×10 », séance de qualité)',
     ])
     expect(decide(input({ light: null, sessions: [strength] })).why).toStrictEqual([
       'pas de verdict ce matin, prudence : renfo allégé, sans excentrique ni pliométrie',
@@ -428,12 +428,12 @@ describe('the decision table', () => {
     const pains = [knee(4), lowBack(3)]
     // Held back on an orange morning or before the sync: the light's line, then each pain
     expect(decide(input({ light: 'orange', pains, sessions: [quality] })).why).toStrictEqual([
-      "jour orange : pas d'intensité (« Seuil 3×10 », séance de qualité)",
+      'jour orange : pas d’intensité (« Seuil 3×10 », séance de qualité)',
       KNEE,
       BACK,
     ])
     expect(decide(input({ light: null, pains, sessions: [long] })).why).toStrictEqual([
-      "pas de verdict ce matin, prudence : pas d'intensité (« Sortie longue », sortie longue)",
+      'pas de verdict ce matin, prudence : pas d’intensité (« Sortie longue », sortie longue)',
       KNEE,
       BACK,
     ])
@@ -445,7 +445,7 @@ describe('the decision table', () => {
     ])
     expect(
       decide(input({ status: { kind: 'ill', from: DAY }, pains, sessions: [quality] })).why
-    ).toStrictEqual(["malade depuis le lundi 7 décembre : pas d'entraînement", KNEE, BACK])
+    ).toStrictEqual(['malade depuis le lundi 7 décembre : pas d’entraînement', KNEE, BACK])
     // Nothing planned, a bike session: the pains still said
     expect(decide(input({ pains })).why).toStrictEqual([KNEE, BACK])
     expect(
@@ -491,7 +491,7 @@ describe('the decision table', () => {
     ])
     expect(decide(input({ status: injured, sessions: [strength] })).why).toStrictEqual([
       'blessure déclarée le lundi 7 décembre : pas de course',
-      "blessure sans zone notée sur la carte du corps : demande ce qu'il faut éviter avant de charger",
+      'blessure sans zone notée sur la carte du corps : demande ce qu’il faut éviter avant de charger',
     ])
     // A pain no exercise of the session loads; a calendar entry that is not the programme's
     expect(decide(input({ pains: [lowBack(5)], sessions: [strength] })).why).toStrictEqual([
@@ -559,8 +559,8 @@ describe('a day without a session to decide', () => {
       "Rien de prévu : repos, ou 30' facile au plus",
     ],
     ['a knee at 6/10', { pains: [knee(6)] }, 'rest', 'Rien de prévu : repos, pas de course'],
-    ['red', { light: 'red' }, 'rest', "Repos complet aujourd'hui"],
-    ['ill', { status: { kind: 'ill', from: DAY } }, 'rest', "Repos complet aujourd'hui"],
+    ['red', { light: 'red' }, 'rest', 'Repos complet aujourd’hui'],
+    ['ill', { status: { kind: 'ill', from: DAY } }, 'rest', 'Repos complet aujourd’hui'],
     [
       'the session done already',
       { done: 1 },

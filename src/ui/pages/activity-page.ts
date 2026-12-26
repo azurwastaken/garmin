@@ -18,6 +18,7 @@ import { LineChart } from '../charts/line-chart.ts'
 import { zoneParts } from '../charts/parts.ts'
 import { RouteMap } from '../charts/route-map.ts'
 import { SegmentedBar } from '../charts/segmented-bar.ts'
+import { minuteMark, minuteMarks } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import { AreaDownload, AreaDownloadLayer, AreaStatus } from '../map/area-download.ts'
 import { RaceMap, RaceMapHint } from '../map/race-map.ts'
@@ -201,7 +202,7 @@ const NotFound = <M>(h: Html.H<M>) =>
           h.p
             .class('note')
             .children(
-              "Elle n'est pas (encore) en base. ",
+              'Elle n’est pas (encore) en base. ',
               h.a.attr('href', AppRoute.Activities.href()).children('Retour aux séances')
             )
         )
@@ -685,8 +686,13 @@ const ActivityPageNoDeps = Html.component({
         Arr.map(a.minutes, (m) => ({
           key: String(m.minute),
           label: `${m.minute} min`,
+          tick: minuteMark(m.minute),
           value: value(m),
         }))
+      const marks = Arr.map(
+        minuteMarks(firstMinute, firstMinute + a.minutes.length - 1),
+        (minute) => minute - firstMinute
+      )
       // Slower than this, a stop rather than a pace: 15 min/km running, 30 walking or hiking
       const slowest = Str.includes(a.sport, 'running') ? 900 : 1800
       const hasHr = Arr.some(a.minutes, (m) => m.hr !== null)
@@ -717,6 +723,7 @@ const ActivityPageNoDeps = Html.component({
                     invert: true,
                     height: 130,
                     hover: minuteHover,
+                    marks,
                   },
                   onEmit,
                 }),
@@ -732,6 +739,7 @@ const ActivityPageNoDeps = Html.component({
                     title: 'Vitesse',
                     height: 130,
                     hover: minuteHover,
+                    marks,
                   },
                   onEmit,
                 }),
@@ -747,6 +755,7 @@ const ActivityPageNoDeps = Html.component({
                 title: 'FC',
                 height: 130,
                 hover: minuteHover,
+                marks,
               },
               onEmit,
             }),
@@ -762,6 +771,7 @@ const ActivityPageNoDeps = Html.component({
                 title: 'Altitude',
                 height: 110,
                 hover: minuteHover,
+                marks,
               },
               onEmit,
             }),

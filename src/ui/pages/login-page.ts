@@ -47,7 +47,7 @@ const refusalOf = (error: string | undefined) => {
   if (error === undefined) {
     return
   }
-  return error === 'busy' ? "Trop d'essais : réessaie dans une minute." : 'Mot de passe refusé.'
+  return error === 'busy' ? 'Trop d’essais : réessaie dans une minute.' : 'Mot de passe refusé.'
 }
 
 export const LoginPage = Html.component({

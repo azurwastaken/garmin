@@ -500,7 +500,7 @@ const Sections = (h: H, view: RunsView, hover: number | null) => {
     [SERIES.km, SERIES.pace, SERIES.hr],
     Arr.filter((series) => series.key !== hero.key)
   )
-  return h.div.class('runs-body').children(
+  return h.div.children(
     h.div.class('with-pane').children(
       h.div.children(
         h.section

@@ -212,7 +212,7 @@ layer(Site.layer.pipe(Layer.provideMerge(Layer.merge(testLayer(Services), settin
         yield* upload({ name: 'Faux', date: '2027-01-01', gpx: gpx('<html/>') })
       )
       expect(unreadable).toBe(
-        `/races?error=gpx&detail=${encodeURIComponent("pas un fichier GPX (pas d'élément <gpx>)")}`
+        `/races?error=gpx&detail=${encodeURIComponent('pas un fichier GPX (pas d’élément <gpx>)')}`
       )
       expect(yield* slugs).toStrictEqual(['montee-du-soir-2027', 'trail-du-test-2027'])
     })

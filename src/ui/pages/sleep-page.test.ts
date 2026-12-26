@@ -56,7 +56,7 @@ const heading = (name: string | RegExp, level = 2) => HtmlLocator.role('heading'
 // A chart by the start of its label: its title, before the chart's own reading hint; folded ones
 // among the hidden (the test host opens no <details>)
 const chart = (name: RegExp) => HtmlLocator.role('img', { name, hidden: true })
-const todayMeals = HtmlLocator.role('list', { name: "Repas d'aujourd'hui" })
+const todayMeals = HtmlLocator.role('list', { name: 'Repas d’aujourd’hui' })
 
 const CORE = ['Cette nuit', 'Tes 30 dernières nuits', 'Ton corps cette nuit']
 const PART = ['Ce qui t’aide à mieux dormir', 'Ce soir', 'Repas et lumière']
@@ -110,16 +110,16 @@ describe('SleepPage', () => {
         yield* play.expect(heading(name)).toBeAbsent()
       }
       yield* play.expect(todayMeals).toBeAbsent()
-      yield* play.expect(HtmlLocator.role('button', { name: "J'ai dîné" })).toBeAbsent()
+      yield* play.expect(HtmlLocator.role('button', { name: 'J’ai dîné' })).toBeAbsent()
 
       // The lead, the night, its shape and its stages
       yield* play
         .expect(Locator.className('lead'))
-        .toHaveText("Tu as dormi 7 h 15, comme d'habitude. Ton cœur est calme, tu peux y aller.")
+        .toHaveText('Tu as dormi 7 h 15, comme d’habitude. Ton cœur est calme, tu peux y aller.')
       yield* play.expect(Locator.className('hero')).toHaveText(/^7 h 15/u)
       yield* play.expect(Locator.text('D’habitude 7 h 15, de 23:10 à 06:40.')).toExist()
       yield* play
-        .expect(chart(/^Endormi à 23:10, levé à 06:40, d'habitude de 23:10 à 06:40/u))
+        .expect(chart(/^Endormi à 23:10, levé à 06:40, d’habitude de 23:10 à 06:40/u))
         .toExist()
       yield* play
         .expect(HtmlLocator.role('list', { name: 'Les phases de la nuit' }))
@@ -137,7 +137,7 @@ describe('SleepPage', () => {
       yield* play
         .expect(
           Locator.text(
-            "Tu t'endors vers 23:10 et tu te lèves vers 06:40. Ton coucher est régulier, à 25 min près."
+            'Tu t’endors vers 23:10 et tu te lèves vers 06:40. Ton coucher est régulier, à 25 min près.'
           )
         )
         .toExist()
@@ -295,8 +295,8 @@ describe('SleepPage', () => {
     const { layer, tracker, asked } = sleep(['sleep'])
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SleepPage, { route: AppRoute.Sleep() })
-      yield* play.expect(Locator.text("Aucun repas noté aujourd'hui.")).toExist()
-      yield* play.click(HtmlLocator.role('button', { name: "J'ai dîné" }))
+      yield* play.expect(Locator.text('Aucun repas noté aujourd’hui.')).toExist()
+      yield* play.click(HtmlLocator.role('button', { name: 'J’ai dîné' }))
       assert.deepStrictEqual(tracker.logged, [{ kind: 'dinner' }])
       // The meals tag made the page's nights stale
       assert.deepStrictEqual(asked, [30, 30])
@@ -309,7 +309,7 @@ describe('SleepPage', () => {
       assert.deepStrictEqual(tracker.deleted, ['2026-03-10T19:30:00.000Z'])
       yield* play.expect(todayMeals).toBeAbsent()
       yield* play.expect(Locator.className('meal-last')).toBeAbsent()
-      yield* play.expect(Locator.text("Aucun repas noté aujourd'hui.")).toExist()
+      yield* play.expect(Locator.text('Aucun repas noté aujourd’hui.')).toExist()
     }).pipe(over(layer))
   })
 

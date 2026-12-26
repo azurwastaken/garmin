@@ -121,8 +121,8 @@ const authorizeRequest = (field: (name: string) => string | null | undefined): A
   )
 
 const REFUSALS: Record<Refusal, string> = {
-  client: "Cette application n'est pas enregistrée (ou plus) : reconnecte-la depuis son côté.",
-  redirect: "L'adresse de retour ne correspond pas à celle que l'application a enregistrée.",
+  client: 'Cette application n’est pas enregistrée (ou plus) : reconnecte-la depuis son côté.',
+  redirect: 'L’adresse de retour ne correspond pas à celle que l’application a enregistrée.',
   response_type: 'Seul le flux « code » est accepté.',
   pkce: 'La demande doit porter un défi PKCE (S256).',
   resource: 'La demande vise un autre serveur que ce MCP.',
@@ -132,7 +132,7 @@ const REFUSALS: Record<Refusal, string> = {
 const refusedPage = (refusal: Refusal) =>
   page(
     'Demande refusée',
-    `<h1>Demande refusée</h1><p class="error">${escapeHtml(REFUSALS[refusal])}</p><p><a href="/">Retour à l'app</a></p>`,
+    `<h1>Demande refusée</h1><p class="error">${escapeHtml(REFUSALS[refusal])}</p><p><a href="/">Retour à l’app</a></p>`,
     { status: 400 }
   )
 
@@ -152,13 +152,13 @@ const consentPage = (request: AuthorizeRequest, authorization: Authorization) =>
   return page(
     'Autoriser une application',
     `<h1>Autoriser ${escapeHtml(authorization.client_name)} ?</h1>
-<p><strong>${escapeHtml(authorization.client_name)}</strong> demande l'accès au MCP Health.</p>
+<p><strong>${escapeHtml(authorization.client_name)}</strong> demande l’accès au MCP Health.</p>
 <ul>
 <li>Il pourra lire toutes tes données : activités, sommeil, santé, synchronisations.</li>
 <li>Lecture seule : il ne peut rien modifier, ni sur Garmin ni ici.</li>
-<li>Jusqu'à ce que tu le révoques sur <a href="/access">Accès MCP</a>, ou changes le mot de passe.</li>
+<li>Jusqu’à ce que tu le révoques sur <a href="/access">Accès MCP</a>, ou changes le mot de passe.</li>
 </ul>
-<p>Retour vers <code>${escapeHtml(back.host)}</code>. Si tu n'as pas lancé cette connexion, refuse.</p>
+<p>Retour vers <code>${escapeHtml(back.host)}</code>. Si tu n’as pas lancé cette connexion, refuse.</p>
 <form method="post" action="/oauth/authorize">${hidden}<div class="actions"><button class="primary" type="submit" name="decision" value="allow">Autoriser</button><button class="secondary" type="submit" name="decision" value="deny">Refuser</button></div></form>`
   )
 }
@@ -173,8 +173,8 @@ const backTo = (location: string, allowed: boolean) => {
   return page(
     title,
     atOnce
-      ? `<h1>${title}</h1><p>Retour vers l'application… <a href="${href}">Continuer</a></p>`
-      : `<h1>${title}</h1><p>L'application n'a reçu aucun accès. <a href="${href}">Le lui dire</a> · <a href="/">Retour à l'app</a></p>`,
+      ? `<h1>${title}</h1><p>Retour vers l’application… <a href="${href}">Continuer</a></p>`
+      : `<h1>${title}</h1><p>L’application n’a reçu aucun accès. <a href="${href}">Le lui dire</a> · <a href="/">Retour à l’app</a></p>`,
     atOnce ? { head: `<meta http-equiv="refresh" content="0;url=${href}">` } : {}
   )
 }

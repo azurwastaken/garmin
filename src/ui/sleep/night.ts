@@ -53,7 +53,7 @@ export const NightStrip = <M>(h: Html.H<M>, night: SleepNight, usual: UsualNight
     .attr('role', 'img')
     .attr(
       'aria-label',
-      `Endormi à ${clock(bed)}, levé à ${clock(wake)}${band === null ? '' : `, d'habitude de ${clock(band.bed)} à ${clock(band.wake)}`}`
+      `Endormi à ${clock(bed)}, levé à ${clock(wake)}${band === null ? '' : `, d’habitude de ${clock(band.bed)} à ${clock(band.wake)}`}`
     )
     .children(
       h.div

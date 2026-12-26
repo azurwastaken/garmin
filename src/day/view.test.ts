@@ -146,7 +146,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Bonjour.',
       'Tu te remets d’une blessure.',
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
-      "Pas de course aujourd'hui : repos.",
+      'Pas de course aujourd’hui : repos.',
     ],
   ],
   [

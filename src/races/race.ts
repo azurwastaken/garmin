@@ -330,7 +330,7 @@ export const raceView = ({
     (point) => point.km > all.km + 0.05
   )
   for (const point of outside) {
-    warnings.push(`Le point au km ${point.km} est après l'arrivée (${round(all.km, 2)} km).`)
+    warnings.push(`Le point au km ${point.km} est après l’arrivée (${round(all.km, 2)} km).`)
   }
   return {
     slug,

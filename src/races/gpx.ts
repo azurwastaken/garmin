@@ -182,7 +182,7 @@ export const parseGpx = (xml: string): Result.Result<ReadonlyArray<Fix>, string>
     return Result.fail('un commentaire ou un CDATA non fermé')
   }
   if (!/<gpx\b/u.test(text)) {
-    return Result.fail("pas un fichier GPX (pas d'élément <gpx>)")
+    return Result.fail('pas un fichier GPX (pas d’élément <gpx>)')
   }
   const scan: Scan = { track: [], route: [], point: null }
   for (const match of Str.matchAll(text, TOKEN)) {

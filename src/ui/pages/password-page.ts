@@ -12,7 +12,7 @@ const ERRORS: Record<string, string> = {
   empty: 'Choisis un nouveau mot de passe.',
   mismatch: 'Les deux nouveaux mots de passe diffèrent.',
   wrong: 'Mot de passe actuel refusé.',
-  throttled: "Trop d'essais : réessaie dans une minute.",
+  throttled: 'Trop d’essais : réessaie dans une minute.',
 }
 
 export const PasswordPage = Html.component({

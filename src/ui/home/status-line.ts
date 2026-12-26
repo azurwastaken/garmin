@@ -129,7 +129,7 @@ const StatusLineNoDeps = Html.component({
     return h.div.class('status-period').children(
       h.p(h.strong(STATUS_LABEL[status.kind]), ` · ${status.note}`),
       status.to === today
-        ? h.p.class('note').children("Dernier jour aujourd'hui.")
+        ? h.p.class('note').children('Dernier jour aujourd’hui.')
         : h.button
             .attr('type', 'button')
             .class('secondary')

@@ -25,14 +25,14 @@ const TOO_FEW: Plan = {
   reason: 'Trop peu de nuits pour une fenêtre.',
 }
 
-const dinner = HtmlLocator.role('button', { name: "J'ai dîné" })
+const dinner = HtmlLocator.role('button', { name: 'J’ai dîné' })
 // The other meal's form sits in a closed <details>: its button is found among the hidden
 const add = HtmlLocator.role('button', { name: 'Ajouter', hidden: true })
 // A select's label reads its options too
 const kind = HtmlLocator.label('Repas', { exact: false })
 const undo = HtmlLocator.role('button', { name: 'Annuler' })
 const last = Locator.className('meal-last')
-const today = HtmlLocator.role('list', { name: "Repas d'aujourd'hui" })
+const today = HtmlLocator.role('list', { name: 'Repas d’aujourd’hui' })
 
 describe('MealCard', () => {
   test.effect("shows tonight's dinner and tomorrow's light, and today's meals", () =>
@@ -63,7 +63,7 @@ describe('MealCard', () => {
       const play = yield* HtmlPlay.make(MealCard, { plan: TOO_FEW, today: TODAY, meals: [] })
       yield* play.expect(Locator.text('Trop peu de nuits pour une fenêtre.')).toExist()
       yield* play.expect(Locator.className('meal-times')).toBeAbsent()
-      yield* play.expect(Locator.text("Aucun repas noté aujourd'hui.")).toExist()
+      yield* play.expect(Locator.text('Aucun repas noté aujourd’hui.')).toExist()
       yield* play.expect(today).toBeAbsent()
     }).pipe(over(hostOf({})))
   )
