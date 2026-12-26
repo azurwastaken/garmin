@@ -1,6 +1,6 @@
-import { Array as Arr, Option, Schema } from 'effect'
+import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head, UiSchema } from 'effect/ui'
+import { Component, Head, Mount, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { parisWall } from '../../days.ts'
@@ -16,7 +16,8 @@ import { GetMemory } from '../queries/get-memory.ts'
 
 // What must not be forgotten, put down so as not to carry it: what waits in one sentence, the box,
 // then the things by when they matter (late, today, tomorrow, within the week, later, without a
-// date); beside them from 1024px, the search and what is done, folded. The memory part's.
+// date); beside them from 1024px, the search and what is done, open there since there is room
+// (folded under them on a phone). The memory part's.
 
 const TITLE = 'Mémoire'
 
@@ -39,6 +40,13 @@ const Search = (h: H, query: string) =>
           .on('input', ({ value }) => MemoryPageMessage.UpdatedQuery({ query: value }))
       )
     )
+
+// What is done opens by itself where it stands beside the things
+const OpenBeside = Mount.make('OpenBeside', {}, (node: HTMLDetailsElement) =>
+  Effect.sync(() => {
+    node.open = matchMedia('(min-width: 1024px)').matches
+  }).pipe(Effect.as(Component.noop))
+)
 
 // A new memory: how a thing finds its day
 const Empty = (h: H) =>
@@ -106,6 +114,7 @@ const MemoryPageNoDeps = Html.component({
                   done.length > 0 &&
                     h.details
                       .class('memory-done')
+                      .onMount(OpenBeside())
                       .children(
                         h.summary('Déjà fait', h.span.class('muted').children(String(done.length))),
                         rows(done)
