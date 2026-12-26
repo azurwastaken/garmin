@@ -198,9 +198,9 @@ export const weightSaid = (
   if (last === null) {
     return null
   }
-  const now = `${fmt(last.value, 1)} kg à ta dernière pesée, ${longDay(last.day)}.`
+  const now = `${fmt(last.value, 1)} kg à ta dernière pesée, ${longDay(last.day)}.`
   const ahead = raceDay(projection)
   return race === null || ahead === null
     ? now
-    : `${now} Si ça continue, ${fmt(ahead.value, 1)} kg le ${longDay(race.date)}, entre ${fmt(ahead.low, 1)} et ${fmt(ahead.high, 1)}.`
+    : `${now} Si ça continue, ${fmt(ahead.value, 1)} kg le ${longDay(race.date)}, entre ${fmt(ahead.low, 1)} et ${fmt(ahead.high, 1)}.`
 }

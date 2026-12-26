@@ -137,9 +137,9 @@ describe('the projections’ words', () => {
       },
     }
     expect(weightSaid(weight, RACE)).toBe(
-      '71,4 kg à ta dernière pesée, samedi 26 décembre. Si ça continue, 69,2 kg le dimanche 11 avril, entre 68,6 et 69,6.'
+      '71,4 kg à ta dernière pesée, samedi 26 décembre. Si ça continue, 69,2 kg le dimanche 11 avril, entre 68,6 et 69,6.'
     )
-    expect(weightSaid(weight, null)).toBe('71,4 kg à ta dernière pesée, samedi 26 décembre.')
+    expect(weightSaid(weight, null)).toBe('71,4 kg à ta dernière pesée, samedi 26 décembre.')
     expect(weightSaid({ last: null, projection: { kind: 'too-few', weeks: 0 } }, RACE)).toBeNull()
   })
 })
