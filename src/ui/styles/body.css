@@ -1,142 +1,470 @@
-/* --- /body: the body map. Only .body-* classes. --- */
-.body-page .body-label,
-.body-page legend,
-.body-page .body-readout,
-.body-tip {
-  font-size: 12px;
-}
+/* --- /body: the body map, large and frameless, its pains beside it from 1024px. Only .body-* classes. --- */
+
+/* The model's stage, here and on Renfo's page (strength/page/body-section.ts): the page's own ground,
+   which the model is drawn for */
 .body-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr);
-  gap: 14px;
+  gap: 24px;
   align-items: start;
+}
+@media (min-width: 1024px) {
+  .body-layout {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
 }
 .body-layout > section {
   margin-top: 0;
 }
-@media (max-width: 820px) {
-  .body-layout {
-    grid-template-columns: 1fr;
-  }
-}
-/* The 3D view: the page's ground (the model is drawn for it), framed as a card */
 .body-stage {
-  position: sticky;
-  top: 12px;
-  height: min(78vh, 720px);
-  min-height: 420px;
+  position: relative;
+  height: clamp(380px, 70vh, 720px);
   overflow: hidden;
   background: var(--page);
-  border-radius: 12px;
-  box-shadow: inset 0 0 0 1px var(--ring);
-  /* A drag turns the model: it never selects the readout */
+  /* A drag turns the model: it never selects the text around it */
   user-select: none;
 }
 .body-stage canvas {
   cursor: crosshair;
 }
 .body-stage-note {
-  padding: 16px;
-}
-.body-readout {
-  position: absolute;
-  left: 16px;
-  bottom: 14px;
-  margin: 0;
-  color: var(--ink);
-  pointer-events: none;
-}
-.body-readout .body-label {
-  color: var(--muted);
+  padding: 16px 0;
 }
 /* What is under the pointer: a chart's tooltip */
 .body-tip {
-  white-space: nowrap;
   padding: 4px 8px;
-  color: var(--ink);
+  border-radius: var(--round-1);
   background: var(--surface);
-  border-radius: 8px;
-  box-shadow:
-    0 0 0 1px var(--ring),
-    0 4px 14px rgba(0, 0, 0, 0.12);
-  transform: translate(10px, -50%);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translate(12px, -50%);
 }
+
+/* --- The page: the question, the model, the pane --- */
+.body-page .page-head {
+  margin-bottom: 16px;
+}
+.body-atlas {
+  gap: 32px;
+}
+.body-ask h2 {
+  font: var(--voice-weight) 26px/1.15 var(--voice);
+  letter-spacing: var(--voice-spacing);
+}
+.body-readout {
+  min-height: 24px;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+/* On a phone the model keeps the rest of the first screen; beside the pane it stays in view */
+.body-page .body-stage {
+  height: clamp(360px, 54svh, 560px);
+  margin-top: 4px;
+}
+@media (min-width: 600px) {
+  .body-page .body-stage {
+    height: clamp(440px, 64vh, 680px);
+  }
+}
+@media (min-width: 1024px) {
+  .body-main {
+    position: sticky;
+    top: 24px;
+  }
+  .body-page .body-stage {
+    height: clamp(520px, calc(100vh - 220px), 820px);
+  }
+}
+
+/* The pane: what is open, the pains, the search, the layers */
 .body-side {
-  display: grid;
-  gap: 14px;
+  gap: 32px;
 }
-.body-side .card {
+.body-side > * {
   margin: 0;
 }
-.body-page fieldset {
-  border: 0;
-  margin: 0 0 10px;
-  padding: 0;
+.body-pains-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-}
-.body-page legend {
-  color: var(--ink-2);
-  padding: 0;
-  margin-bottom: 6px;
-}
-.body-page label.body-check {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 14px;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.body-pains-head .periods a {
+  padding: 0 12px;
+}
+.body-pains > .note {
+  margin-top: 12px;
+}
+
+/* An area: its level, its name and trend, its line, what the physio's rule says */
+.body-rows {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.body-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-areas:
+    'level main'
+    'level physio';
+  gap: 4px 12px;
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--round-3);
+  background: var(--surface);
   color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.body-page form.stack {
-  max-width: none;
+.body-row:hover {
+  box-shadow: var(--lift);
 }
+.body-row.on {
+  background: var(--place-tint);
+}
+.body-row.on .tag {
+  background: var(--surface);
+}
+.body-row .body-level {
+  grid-area: level;
+}
+.body-row-main {
+  grid-area: main;
+  min-width: 0;
+}
+.body-row-main strong {
+  display: block;
+  font-weight: 620;
+  line-height: 1.3;
+}
+.body-row-trend {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.body-row-physio {
+  grid-area: physio;
+  justify-self: start;
+  gap: 6px;
+  margin-top: 8px;
+}
+/* A level: its figure in its colour */
+.body-level {
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  white-space: nowrap;
+}
+.body-level b {
+  font: 700 32px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.body-level small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* An area's history: one line over the period, each note a dot in its level's colour */
+.body-history {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 16px;
+  overflow: visible;
+}
+.body-history polyline {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.body-history-base {
+  stroke: var(--line);
+}
+.body-history text {
+  fill: var(--muted);
+  font: 540 12px/1 var(--sans);
+}
+.body-history .body-history-figure {
+  fill: var(--ink);
+  font: 700 14px/1 var(--figure);
+}
+
+/* An area open, a pain being noted: the pane's first card */
 .body-panel-head {
   display: flex;
-  justify-content: space-between;
   align-items: flex-start;
+  justify-content: space-between;
   gap: 8px;
 }
 .body-panel-head h2 {
-  margin: 0;
+  font: var(--voice-weight) 24px/1.15 var(--voice);
+  letter-spacing: var(--voice-spacing);
 }
-/* A list to pick from: a table's rows, each a button */
-.body-list {
-  list-style: none;
+.body-panel-head .note {
+  margin-top: 4px;
+}
+.body-panel-head .icon-button {
+  margin: -10px -10px 0 0;
+}
+.body-physio {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.body-physio .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--place-ink);
+}
+.body-notes {
+  margin-top: 16px;
+}
+.body-notes > li {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+}
+.body-notes .body-level {
+  flex: none;
+  width: 48px;
+}
+.body-notes .body-level b {
+  font-size: 22px;
+}
+.body-note-what {
+  font-weight: 560;
+}
+.body-area > button.primary {
+  margin-top: 16px;
+}
+
+/* Noting a pain: how much in one tap, the rest folded */
+.body-form-fields {
+  max-width: none;
+  margin-top: 20px;
+}
+.body-page fieldset {
+  min-width: 0;
   margin: 0;
   padding: 0;
+  border: 0;
+}
+.body-page legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 540;
+}
+.body-scale legend {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 620;
+}
+.body-steps {
   display: grid;
-  gap: 0;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 600px) and (max-width: 1023px) {
+  .body-steps {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+  }
+}
+.body-step {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  border-radius: var(--round-2);
+  background: var(--wash);
+  color: var(--ink);
+  font: 700 20px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.body-step:hover {
+  box-shadow: inset 0 0 0 1px var(--ink-2);
+}
+/* The step chosen: ringed and written in its level's colour */
+.body-step:has(:checked) {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.body-step.low:has(:checked) {
+  color: var(--good);
+}
+.body-step.mid:has(:checked) {
+  color: var(--warning-ink);
+}
+.body-step.high:has(:checked) {
+  color: var(--critical);
+}
+.body-step:has(:focus-visible),
+.body-chip:has(:focus-visible) {
+  outline: 2px solid var(--place);
+  outline-offset: 2px;
+}
+.body-scale-said {
+  min-height: 24px;
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.body-scale-said strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+.body-more[open] > summary {
+  margin-bottom: 16px;
+}
+.body-more {
+  display: grid;
+}
+.body-more > * + * {
+  margin-top: 24px;
+}
+.body-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.body-chips legend {
+  width: 100%;
+}
+.body-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--pill);
+  background: var(--wash);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 540;
+  cursor: pointer;
+}
+.body-chip:has(:checked) {
+  background: var(--place);
+  color: var(--place-on);
+}
+.body-form textarea {
+  width: 100%;
+}
+
+/* Finding a zone without the model */
+.body-find > label {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 620;
+}
+.body-find > label input {
+  margin-top: 4px;
+}
+.body-find > .note,
+.body-browse {
+  margin-top: 12px;
+}
+.body-browse > summary {
+  min-height: 44px;
+}
+/* A list to pick from: rows on hairlines, each a button */
+.body-list {
+  display: grid;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
 }
 .body-list button {
   width: 100%;
-  text-align: left;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink);
-  background: transparent;
+  min-height: 44px;
+  padding: 8px 0;
   border: 0;
-  border-bottom: 1px solid var(--grid);
-  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
   cursor: pointer;
 }
 .body-list li:last-child button {
   border-bottom: 0;
 }
 .body-list button:hover {
-  background: var(--wash);
+  color: var(--place-ink);
 }
 .body-list button:focus-visible {
   outline-offset: -2px;
 }
 .body-structures {
-  max-height: 320px;
+  max-height: 360px;
   overflow-y: auto;
 }
+
+/* The layers and the side, folded */
+.body-layers > summary {
+  min-height: 44px;
+}
+.body-layers[open] > summary {
+  margin-bottom: 8px;
+}
+.body-layers fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 16px;
+}
+.body-layers legend {
+  width: 100%;
+}
+.body-page label.body-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+/* How it is read, and the model's licences, at the end */
+.body-method {
+  max-width: 640px;
+  margin-top: 64px;
+}
+.body-method > summary {
+  min-height: 44px;
+}
+.body-method p {
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
 .body-credits {
-  margin-top: 26px;
+  max-width: 640px;
+  margin-top: 32px;
+  color: var(--muted);
+  font-size: 13px;
 }
 .body-credits p {
-  margin: 2px 0;
+  margin: 4px 0;
+}
+.body-credits a {
+  color: inherit;
+  overflow-wrap: anywhere;
 }
 /* --- end /body --- */

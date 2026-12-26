@@ -3,7 +3,7 @@ import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, UiRpc, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import { structureLabel } from '../../anatomy/catalog.ts'
+import { painLevel, structureLabel } from '../../anatomy/catalog.ts'
 import { BODY_PERIODS } from '../../api/periods.ts'
 import { WebRpcs } from '../../api/rpcs.ts'
 import {
@@ -16,12 +16,14 @@ import {
 } from '../../journal/body-terms.ts'
 import { JournalNoteJson, NoteBodyJson } from '../../journal/note.ts'
 import { StructureJson } from '../catalog.ts'
+import { Icon } from '../kit/icons.ts'
 import { GetBodyHistory } from '../queries/get-body-history.ts'
 import { JournalTag } from '../queries/tags.ts'
 import { Api } from '../rpc.ts'
 
 import { BodyPointJson } from './body-scene.ts'
 import { RevealPanel } from './reveal-panel.ts'
+import { capitalized, levelWord } from './words.ts'
 
 // A pain placed on a structure of the body map, written to the journal as a note (the MCP's
 // body_history reads it back for Claude). The page keys it by the structure and the point: another
@@ -77,6 +79,40 @@ const failureOf = (result: AsyncResult.Failure<unknown, { readonly message: stri
     onDefect: (defect) => (defect instanceof Error ? defect.message : String(defect)),
   })
 
+const STEPS = Arr.range(0, 10)
+
+// How much, in one tap: the eleven steps from 0 to 10, each a finger wide, the word of the one
+// chosen under them
+const Scale = (h: Html.H<typeof PainFormMessage.Type>, pain: number | null) =>
+  h.fieldset.class('body-scale').children(
+    h.legend('Combien, de 0 à 10 ?'),
+    h.div.class('body-steps').children(
+      Arr.map(STEPS, (step) =>
+        h.label
+          .key(String(step))
+          .class('body-step', painLevel(step))
+          .children(
+            h.input
+              .attrs({
+                type: 'radio',
+                name: 'body-pain',
+                'aria-label': `${step} sur 10, ${levelWord(step)}`,
+              })
+              .class('visually-hidden')
+              .checked(pain === step)
+              .on('change', PainFormMessage.UpdatedPain({ pain: step })),
+            String(step)
+          )
+      )
+    ),
+    h.p
+      .class('body-scale-said')
+      .attr('aria-live', 'polite')
+      .children(
+        pain === null ? 'Touche un chiffre.' : [h.strong(`${pain} sur 10`), `, ${levelWord(pain)}`]
+      )
+  )
+
 const PainFormNoDeps = Html.component({
   name: 'PainForm',
   props: Schema.Struct({
@@ -91,7 +127,8 @@ const PainFormNoDeps = Html.component({
   }),
   model: Schema.Struct({
     side: Side,
-    pain: Schema.Finite,
+    // None until a step is touched: a level is chosen, never assumed
+    pain: Schema.NullOr(Schema.Finite),
     kind: Kind,
     when: Schema.Array(When),
     since: Schema.String,
@@ -107,7 +144,7 @@ const PainFormNoDeps = Html.component({
 }).make({
   init: ($) => ({
     side: $.props.structure.side,
-    pain: 5,
+    pain: null,
     kind: 'sourde',
     when: [],
     since: '',
@@ -119,7 +156,9 @@ const PainFormNoDeps = Html.component({
     SelectedSide: ($, { side }) => $.evolve({ side }),
     UpdatedPain: ($, { pain }) =>
       $.evolve({
-        pain: Number.isFinite(pain) ? Math.round(Num.clamp(pain, { minimum: 0, maximum: 10 })) : 5,
+        pain: Number.isFinite(pain)
+          ? Math.round(Num.clamp(pain, { minimum: 0, maximum: 10 }))
+          : null,
       }),
     SelectedKind: ($, { kind }) => $.evolve({ kind }),
     ToggledWhen: ($, { when, on }) =>
@@ -134,6 +173,9 @@ const PainFormNoDeps = Html.component({
       const { model, props } = $
       if (model.pending) {
         return model
+      }
+      if (model.pain === null) {
+        return $.evolve({ error: 'Choisis un chiffre, de 0 à 10.' })
       }
       if (model.since !== '' && !isDay(model.since)) {
         return $.evolve({ error: "La date s'écrit AAAA-MM-JJ." })
@@ -183,6 +225,7 @@ const PainFormNoDeps = Html.component({
   },
   view: (h, model) => {
     const { point, structure, today } = h.props
+    const where = structureLabel(structure.french, model.side)
     return h.section
       .class('card body-form')
       .onMount(RevealPanel())
@@ -190,22 +233,24 @@ const PainFormNoDeps = Html.component({
         h.div
           .class('body-panel-head')
           .children(
-            h.h2(structureLabel(structure.french, model.side)),
+            h.div(
+              h.h2(capitalized(where)),
+              h.p
+                .class('note')
+                .children(
+                  `${structure.english} · `,
+                  h.i(structure.latin),
+                  point === null && ' · sans point sur le modèle'
+                )
+            ),
             h.button
-              .attr('type', 'button')
-              .class('secondary')
+              .attrs({ type: 'button', 'aria-label': 'Fermer' })
+              .class('icon-button')
               .on('click', PainFormMessage.ClickedClose())
-              .children('Fermer')
-          ),
-        h.p
-          .class('note')
-          .children(
-            `${structure.english} · `,
-            h.i(structure.latin),
-            point === null && ' · sans point sur le modèle'
+              .children(Icon(h, 'x'))
           ),
         h.form
-          .class('stack')
+          .class('stack body-form-fields')
           .on('submit', PainFormMessage.SubmittedForm())
           .children(
             structure.side === 'midline' &&
@@ -223,62 +268,61 @@ const PainFormNoDeps = Html.component({
                     h.option.attr('value', 'left').children('Gauche')
                   )
               ),
-            h.label(
-              `Intensité : ${model.pain}/10`,
-              h.input
-                .attrs({ type: 'range', min: '0', max: '10', step: '1' })
-                .value(String(model.pain))
-                .on('input', ({ value }) => PainFormMessage.UpdatedPain({ pain: Number(value) }))
-            ),
-            h.fieldset(
-              h.legend('Type'),
-              Arr.map(PAIN_KINDS, (kind) =>
-                h.label
-                  .key(kind)
-                  .class('body-check')
-                  .children(
-                    h.input
-                      .attrs({ type: 'radio', name: 'body-kind' })
-                      .checked(model.kind === kind)
-                      .on('change', PainFormMessage.SelectedKind({ kind })),
-                    PAIN_KIND_LABEL[kind]
-                  )
+            Scale(h, model.pain),
+            h.details.class('body-more').children(
+              h.summary('Préciser le type, le moment, une note'),
+              h.fieldset.class('body-chips').children(
+                h.legend('Type'),
+                Arr.map(PAIN_KINDS, (kind) =>
+                  h.label
+                    .key(kind)
+                    .class('body-chip')
+                    .children(
+                      h.input
+                        .attrs({ type: 'radio', name: 'body-kind' })
+                        .class('visually-hidden')
+                        .checked(model.kind === kind)
+                        .on('change', PainFormMessage.SelectedKind({ kind })),
+                      PAIN_KIND_LABEL[kind]
+                    )
+                )
+              ),
+              h.fieldset.class('body-chips').children(
+                h.legend('Quand'),
+                Arr.map(PAIN_WHEN, (when) =>
+                  h.label
+                    .key(when)
+                    .class('body-chip')
+                    .children(
+                      h.input
+                        .attr('type', 'checkbox')
+                        .class('visually-hidden')
+                        .checked(model.when.includes(when))
+                        .on('change', ({ checked }) =>
+                          PainFormMessage.ToggledWhen({ when, on: checked })
+                        ),
+                      PAIN_WHEN_LABEL[when]
+                    )
+                )
+              ),
+              h.label(
+                'Depuis le',
+                h.input
+                  .attrs({ type: 'date', max: today })
+                  .value(model.since)
+                  .on('input', ({ value }) => PainFormMessage.UpdatedSince({ since: value }))
+              ),
+              h.label(
+                'Note',
+                h.textarea
+                  .attrs({
+                    rows: '3',
+                    maxlength: '2000',
+                    placeholder: "Ce que tu ressens, ce qui l'a déclenché…",
+                  })
+                  .value(model.text)
+                  .on('input', ({ value }) => PainFormMessage.UpdatedText({ text: value }))
               )
-            ),
-            h.fieldset(
-              h.legend('Quand'),
-              Arr.map(PAIN_WHEN, (when) =>
-                h.label
-                  .key(when)
-                  .class('body-check')
-                  .children(
-                    h.input
-                      .attr('type', 'checkbox')
-                      .checked(model.when.includes(when))
-                      .on('change', ({ checked }) =>
-                        PainFormMessage.ToggledWhen({ when, on: checked })
-                      ),
-                    PAIN_WHEN_LABEL[when]
-                  )
-              )
-            ),
-            h.label(
-              'Depuis le',
-              h.input
-                .attrs({ type: 'date', max: today })
-                .value(model.since)
-                .on('input', ({ value }) => PainFormMessage.UpdatedSince({ since: value }))
-            ),
-            h.label(
-              'Note',
-              h.textarea
-                .attrs({
-                  rows: '3',
-                  maxlength: '2000',
-                  placeholder: "Ce que tu ressens, ce qui l'a déclenché…",
-                })
-                .value(model.text)
-                .on('input', ({ value }) => PainFormMessage.UpdatedText({ text: value }))
             ),
             model.error !== null &&
               h.div.class('error').attr('role', 'alert').children(model.error),
@@ -286,7 +330,7 @@ const PainFormNoDeps = Html.component({
               .class('primary')
               .attr('type', 'submit')
               .disabled(model.pending)
-              .children(model.pending ? 'Enregistrement…' : 'Enregistrer')
+              .children(model.pending ? 'Enregistrement…' : 'Noter')
           )
       )
   },

@@ -62,6 +62,9 @@ export const BodySceneProps = Schema.Struct({
   heat: Schema.Record(Schema.String, Schema.Finite),
   // What a strength session works (the Renfo page), by id, under the pains
   worked: Schema.optional(Schema.Record(Schema.String, Schema.Literals(['primary', 'secondary']))),
+  // A point to face: the camera turns round the model to it when it changes (a pain opened from
+  // the page's list)
+  focus: Schema.optionalKey(BodyPointJson),
 })
 export type BodySceneProps = typeof BodySceneProps.Type
 
