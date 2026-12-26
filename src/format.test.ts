@@ -9,6 +9,7 @@ import {
   numericDay,
   sessionName,
   sport,
+  unbroken,
 } from './format.ts'
 
 describe('a day written in French', () => {
@@ -54,6 +55,21 @@ describe('a session’s name', () => {
   test('is left as it is without one', () => {
     expect(sessionName('Footing 50 min et lignes droites')).toBe('Footing 50 min et lignes droites')
     expect(sessionName('Paris-Versailles')).toBe('Paris-Versailles')
+  })
+})
+
+describe('a figure and its unit', () => {
+  test.for([
+    [
+      'Au lit vers 23:10 pour 9 h 05 de sommeil.',
+      'Au lit vers 23:10 pour 9\u00A0h\u00A005 de sommeil.',
+    ],
+    ['Il te manque 45 g de protéines.', 'Il te manque 45\u00A0g de protéines.'],
+    ['Il te reste 50 min de course.', 'Il te reste 50\u00A0min de course.'],
+    ['7 h 21', '7\u00A0h\u00A021'],
+    ['2 heures', '2 heures'],
+  ] as const)('keeps « %s » together', ([text, kept]) => {
+    expect(unbroken(text)).toBe(kept)
   })
 })
 

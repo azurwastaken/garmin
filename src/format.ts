@@ -32,6 +32,14 @@ export const hours = (seconds: number | null | undefined) => {
   return `${Math.floor(minutes / 60)} h ${Str.padStart(String(minutes % 60), 2, '0')}`
 }
 
+// « 9 h 05 », « 45 g »: a figure and its unit kept on one line in a sentence
+export const unbroken = (text: string) =>
+  pipe(
+    text,
+    Str.replaceAll(/(\d) (h|kcal|g|min|km|ms|bpm)(?!\p{L})/gu, '$1\u00A0$2'),
+    Str.replaceAll(/(\d\u00A0h) (\d\d)(?!\d)/gu, '$1\u00A0$2')
+  )
+
 // 1:02:05 or 42:05, from seconds
 export const duration = (seconds: number | null | undefined) => {
   if (seconds === null || seconds === undefined) {

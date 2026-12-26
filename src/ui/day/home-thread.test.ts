@@ -41,11 +41,11 @@ describe('HomeThread', () => {
         .toHaveText('Tu as bien dormi, 7 h 21, et ton cœur est calme. Fais la séance prévue.')
       // Its figure opens its page
       yield* play.expect(link('7 h 21')).toHaveAttribute('href', '/sleep')
-      // What is now hangs from it; a session with no page to open has no button
+      // What is now hangs from it, with the coach's one button
       yield* play
         .expect(Locator.inside(now, Locator.className('thread-act-moment')))
         .toHaveText(/^Footing 45’/u)
-      yield* play.expect(Locator.inside(now, Locator.className('cta'))).toHaveCount(0)
+      yield* play.expect(Locator.inside(now, Locator.className('cta'))).toHaveText('Voir la séance')
       // What comes is on the thread with its hour; the night is not given twice
       yield* play.expect(Locator.inside(thread, text('Au lit'))).toExist()
       yield* play.expect(link('Ta nuit')).toBeAbsent()
@@ -110,6 +110,7 @@ describe('HomeThread', () => {
           day({
             clock: '09:00',
             night: null,
+            readings: [],
             garmin: { connected: false, trouble: 'Pas connecté', syncing: false, last_ok: null },
           })
         )

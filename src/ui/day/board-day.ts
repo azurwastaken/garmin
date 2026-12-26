@@ -106,7 +106,9 @@ const Now = (h: H, frame: Frame, clock: string) => {
 export const DayBand = Html.component({
   name: 'DayBand',
   props: Schema.Struct({
-    view: Json<Pick<DayView, 'clock' | 'today' | 'night' | 'moments' | 'anytime'>>(),
+    view: Json<
+      Pick<DayView, 'clock' | 'today' | 'part' | 'night' | 'tonight' | 'moments' | 'anytime'>
+    >(),
   }),
   model: Schema.Struct({ width: Schema.Finite }),
   message: BandMessage,
