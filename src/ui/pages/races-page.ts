@@ -114,7 +114,7 @@ const NextRace = <M>(h: Html.H<M>, race: Listed, today: string) => {
       ),
     NextProfile(h, { key: race.slug, props: { slug: race.slug, name: race.name } }),
     h.dl
-      .class('facts', 'race-next-facts')
+      .class('facts')
       .children(
         h.div(
           h.dt.class('label').children('Distance'),
@@ -320,7 +320,7 @@ const RacesPageNoDeps = Html.component({
     const { error, detail } = h.props.route.search
     const refusal = Refusal(h, error, detail)
     const loaded = AsyncResult.all({ races: h.queries.races, today: h.queries.today })
-    return h.main.class('races-page').children(
+    return h.main.children(
       AsyncResult.match(loaded, {
         onInitial: () => [
           h.header.class('page-head').children(h.div.children(h.h1('Courses'))),

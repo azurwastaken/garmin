@@ -238,18 +238,16 @@ const EnergyTile = <M>(h: Html.H<M>, energy: Energy) => {
       Figure(h, fmt(left === null ? (eaten ?? target) : Math.abs(left)), word()),
       eaten !== null && target !== null && Bar(h, share(eaten, target)),
       protein_target_g !== null &&
-        h.div
-          .class('board-protein')
-          .children(
-            h.p
-              .class('board-against')
-              .children(
-                protein_g === null
-                  ? `${fmt(protein_target_g)} g de protéines à viser`
-                  : `Protéines ${fmt(protein_g)} g sur ${fmt(protein_target_g)}`
-              ),
-            protein_g !== null && Bar(h, share(protein_g, protein_target_g))
-          ),
+        h.div.children(
+          h.p
+            .class('board-against')
+            .children(
+              protein_g === null
+                ? `${fmt(protein_target_g)} g de protéines à viser`
+                : `Protéines ${fmt(protein_g)} g sur ${fmt(protein_target_g)}`
+            ),
+          protein_g !== null && Bar(h, share(protein_g, protein_target_g))
+        ),
     ]
   )
 }

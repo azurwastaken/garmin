@@ -341,7 +341,7 @@ const Change = (
 
 // The four weeks against the four before: what the hero does not say already
 const Last28 = (h: H, now: RunPeriod, before: RunPeriod, heroKm: boolean) =>
-  h.section.class('runs-period').children(
+  h.section.children(
     h.h2('Ces 4 semaines'),
     h.p.class('sub').children('Contre les 4 semaines d’avant'),
     h.ul.class('lines').children(
@@ -400,39 +400,37 @@ const Records = (h: H, view: RunsView) => {
   const { longest, vo2max, predictions } = view
   const predicted = (label: string, seconds: number | null | undefined) =>
     h.div(h.div.class('label').children(label), h.div.class('value').children(duration(seconds)))
-  return h.section
-    .class('runs-records')
-    .children(
-      h.h2('Records et prédictions'),
-      h.div
-        .class('facts')
-        .children(
-          h.div(
-            h.div.class('label').children('Plus longue sortie'),
-            h.div
-              .class('value')
-              .children(
-                longest === null
-                  ? '–'
-                  : h.a
-                      .attr('href', activityHref(longest))
-                      .children(`${fmt(longest.distance_km, 1)} km`)
-              ),
-            h.div.class('note muted').children(longest === null ? '' : dayLabel(longest.day))
-          ),
-          h.div(
-            h.div.class('label').children('VO2max'),
-            h.div.class('value').children(fmt(vo2max?.value, 1)),
-            h.div.class('note muted').children(vo2max === null ? '' : dayLabel(vo2max.day))
-          ),
-          predicted('5 km prédit', predictions?.race_5k_s),
-          predicted('10 km prédit', predictions?.race_10k_s),
-          predicted('Semi prédit', predictions?.race_half_s),
-          predicted('Marathon prédit', predictions?.race_marathon_s)
+  return h.section.children(
+    h.h2('Records et prédictions'),
+    h.div
+      .class('facts')
+      .children(
+        h.div(
+          h.div.class('label').children('Plus longue sortie'),
+          h.div
+            .class('value')
+            .children(
+              longest === null
+                ? '–'
+                : h.a
+                    .attr('href', activityHref(longest))
+                    .children(`${fmt(longest.distance_km, 1)} km`)
+            ),
+          h.div.class('note muted').children(longest === null ? '' : dayLabel(longest.day))
         ),
-      predictions !== null &&
-        h.p.class('note muted').children(`Prédictions Garmin du ${dayLabel(predictions.day)}`)
-    )
+        h.div(
+          h.div.class('label').children('VO2max'),
+          h.div.class('value').children(fmt(vo2max?.value, 1)),
+          h.div.class('note muted').children(vo2max === null ? '' : dayLabel(vo2max.day))
+        ),
+        predicted('5 km prédit', predictions?.race_5k_s),
+        predicted('10 km prédit', predictions?.race_10k_s),
+        predicted('Semi prédit', predictions?.race_half_s),
+        predicted('Marathon prédit', predictions?.race_marathon_s)
+      ),
+    predictions !== null &&
+      h.p.class('note muted').children(`Prédictions Garmin du ${dayLabel(predictions.day)}`)
+  )
 }
 
 // The weeks as a table, the one of every chart above
@@ -504,7 +502,7 @@ const Sections = (h: H, view: RunsView, hover: number | null) => {
   )
   return [
     h.div.class('with-pane').children(
-      h.div.class('runs-main').children(
+      h.div.children(
         h.section
           .class('runs-hero')
           .children(
@@ -530,7 +528,7 @@ const Sections = (h: H, view: RunsView, hover: number | null) => {
       ),
       h.aside.class('pane').children(
         Last28(h, view.last28, view.previous28, heart === null),
-        h.section.class('runs-zones').children(
+        h.section.children(
           h.h2('Temps par zone de cœur'),
           h.p.class('sub').children('Les sorties des 28 derniers jours'),
           SegmentedBar(h, {
@@ -543,31 +541,29 @@ const Sections = (h: H, view: RunsView, hover: number | null) => {
           })
         ),
         Records(h, view),
-        h.section
-          .class('runs-year')
-          .children(
-            h.h2('Depuis le 1er janvier'),
-            h.div
-              .class('facts')
-              .children(
-                h.div(
-                  h.div.class('label').children('Sorties'),
-                  h.div.class('value').children(fmt(view.year.runs))
-                ),
-                h.div(
-                  h.div.class('label').children('Distance'),
-                  h.div.class('value').children(`${fmt(view.year.distance_km)} km`)
-                ),
-                h.div(
-                  h.div.class('label').children('Temps'),
-                  h.div.class('value').children(`${fmt(view.year.moving_h)} h`)
-                ),
-                h.div(
-                  h.div.class('label').children('Montée'),
-                  h.div.class('value').children(`${fmt(view.year.ascent_m)} m`)
-                )
+        h.section.children(
+          h.h2('Depuis le 1er janvier'),
+          h.div
+            .class('facts')
+            .children(
+              h.div(
+                h.div.class('label').children('Sorties'),
+                h.div.class('value').children(fmt(view.year.runs))
+              ),
+              h.div(
+                h.div.class('label').children('Distance'),
+                h.div.class('value').children(`${fmt(view.year.distance_km)} km`)
+              ),
+              h.div(
+                h.div.class('label').children('Temps'),
+                h.div.class('value').children(`${fmt(view.year.moving_h)} h`)
+              ),
+              h.div(
+                h.div.class('label').children('Montée'),
+                h.div.class('value').children(`${fmt(view.year.ascent_m)} m`)
               )
-          )
+            )
+        )
       )
     ),
     WeeksTable(h, weeks),

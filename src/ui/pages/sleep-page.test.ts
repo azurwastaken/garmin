@@ -33,7 +33,6 @@ const sleep = (
   const calls = {
     Settings: () => Effect.succeed({ theme: 'classic' as const, features }),
     // The shell's « Dis-moi », not read here
-    SayBox: () => Effect.succeed({ assistant: false, features: [] }),
     Sleep: ({ days }) =>
       Effect.sync(() => {
         asked.push(days)

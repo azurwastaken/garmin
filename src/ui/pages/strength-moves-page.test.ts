@@ -37,7 +37,6 @@ const appAt = (
     apiOf({
       Settings: () => Effect.succeed({ theme: 'paper' as const, features }),
       // The shell's « Dis-moi », not read here
-      SayBox: () => Effect.succeed({ assistant: false, features: [] }),
       StrengthMoves:
         answer ??
         ((query) =>

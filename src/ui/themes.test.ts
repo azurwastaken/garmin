@@ -529,7 +529,7 @@ const overridesOf = (css: string) =>
   )
 
 layer(Project.layer)((test) => {
-  describe.for(PALETTES)('the palette of $name', ({ name, theme, over, screen, dark }) => {
+  describe.for(PALETTES)('the palette of $name', ({ theme, over, screen, dark }) => {
     const palette = Effect.map(Project, ({ css }) => paletteOf(css[theme], over))
     const measured = Effect.map(palette, measures)
 
@@ -1164,9 +1164,7 @@ layer(Project.layer)((test) => {
         })
     )
 
-    // shortcut: race.css lost the rule the old sheets had; asked in the redesign's requests. Make
-    // this a plain test again once it is back.
-    test.effect.fails('keeps MapLibre’s cooperative-gesture overlay (99999) inside the map', () =>
+    test.effect('keeps MapLibre’s cooperative-gesture overlay (99999) inside the map', () =>
       Effect.gen(function* () {
         const { rules } = yield* sheet
         expect(
@@ -1246,6 +1244,7 @@ layer(Project.layer)((test) => {
         const ALLOWED = new Set([
           '.chart .tick',
           '.chart .endlabel',
+          '.race-profile .tick',
           '.place-link',
           '.hud-fact .label',
           '.race-map-hint',
