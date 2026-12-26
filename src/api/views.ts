@@ -8,7 +8,7 @@ import { plannedOn, readWeek } from '../coach/read.ts'
 import { moveRefusal, weekOf } from '../coach/week.ts'
 import type { WeekInputs } from '../coach/week.ts'
 import type { DayGarmin } from '../day/day.ts'
-import { dayViewOf } from '../day/view.ts'
+import { dayViewOf, strengthToday } from '../day/view.ts'
 import { addDays, daysBetween, mondayOf, parisToday, parisWall } from '../days.ts'
 import { Database } from '../db.ts'
 import type { Feature } from '../features.ts'
@@ -580,7 +580,7 @@ export const week = (asked: string | undefined) =>
       nights: read.nights,
       statuses: on('today') ? yield* Statuses.use((statuses) => statuses.list) : [],
       decision: on('today') ? (morning?.decision.text ?? null) : null,
-      player: on('strength') ? (morning?.strength?.session ?? null) : null,
+      player: on('strength') && morning !== null ? strengthToday(morning) : null,
       strength: target,
       pains: on('body')
         ? Arr.map(

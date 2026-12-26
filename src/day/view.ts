@@ -76,6 +76,18 @@ const playerOf = (
   })
 }
 
+// Today's strength session still to do, in its player: the week's page links it as the home does
+export const strengthToday = (morning: Morning) => {
+  const left = Arr.filter(morning.today.sessions, (session) => !session.done)
+  return Option.match(
+    Arr.findFirstIndex(left, (session) => session.kind === 'strength'),
+    {
+      onNone: () => null,
+      onSome: (index) => playerOf(morning, morning.decision.sessions[index]),
+    }
+  )
+}
+
 // A session's few words of its own, as the morning decided it (its minutes those it is left with):
 // the brief says the decision whole
 const sessionDetail = (decided: SessionDecision, minutes: number | null, today: string) => {

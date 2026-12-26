@@ -98,15 +98,7 @@ const SessionName = <M>(h: Html.H<M>, session: WeekSession) => {
       .children(name)
   }
   if (session.player !== null) {
-    return h.a
-      .class('week-session-name')
-      .attr(
-        'href',
-        AppRoute.StrengthSession.href({
-          search: { source: 'program', id: session.player, variant: 'gym' },
-        })
-      )
-      .children(name)
+    return h.a.class('week-session-name').attr('href', session.player).children(name)
   }
   return h.span.class('week-session-name').children(name)
 }
@@ -200,7 +192,6 @@ const FigureItem = <M>(h: Html.H<M>, figure: Figure) => {
   return h.li
     .key(figure.key)
     .class('figure')
-    .attr('data-word', figure.word)
     .children(
       h.span.class('figure-name').children(name),
       h.strong.class('figure-value').children(figure.value === null ? '–' : write(figure.value)),

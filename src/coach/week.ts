@@ -15,7 +15,7 @@ import { PAIN_CAP } from '../morning/decision.ts'
 import { restingOn } from '../morning/status.ts'
 import type { Resting, StatusPeriod } from '../morning/status.ts'
 import { mean, present, round } from '../numbers.ts'
-import { isStrength, sportFamily, stillPlanned } from '../nutrition/day-type.ts'
+import { isStrength, sportFamily } from '../nutrition/day-type.ts'
 import type { DoneSession, PlannedSession } from '../nutrition/day-type.ts'
 import { SLEEP_MIN_H } from '../nutrition/levers.ts'
 
@@ -88,7 +88,7 @@ export interface WeekInputs {
   readonly statuses: ReadonlyArray<StatusPeriod>
   // Today's decision (the morning's), when the week holds today
   readonly decision: string | null
-  // Today's programme session for the player (A, B…), when the strength part is on
+  // The address of today's strength session in its player, when that part is on
   readonly player: string | null
   // The strength sessions a week the programme asks for, and those of the week done, as the
   // strength history counts them (the watch's and the logbook's, a session logged twice once)
@@ -126,7 +126,7 @@ export interface WeekSession {
   readonly activity: number | null
   // Its calendar entry, the one a move names
   readonly schedule: number | null
-  // Today's strength session in the player
+  // Today's strength session: its address in the player
   readonly player: string | null
 }
 
@@ -222,15 +222,15 @@ const plannedSession = (
   player: state === 'planned' && isStrength(entry.sport) ? player : null,
 })
 
-const doneSession = (entry: WeekPlanned, activity: WeekActivity | undefined): WeekSession => ({
+const doneSession = ({ entry, activity }: Pair): WeekSession => ({
   key: `planned:${entry.id}`,
   state: 'done',
   name: entry.name,
-  sport: activity?.sport ?? entry.sport,
-  minutes: round(activity?.minutes ?? entry.minutes),
-  km: round(activity?.km ?? entry.km, 1),
-  load: round(activity?.load),
-  activity: activity?.id ?? null,
+  sport: activity.sport,
+  minutes: round(activity.minutes),
+  km: round(activity.km ?? entry.km, 1),
+  load: round(activity.load),
+  activity: activity.id,
   schedule: null,
   player: null,
 })
@@ -248,34 +248,61 @@ const extraSession = (activity: WeekActivity): WeekSession => ({
   player: null,
 })
 
-// The activity that replaced a planned session: the first of its sport family, any for a session
-// of unknown sport (stillPlanned's rule)
-const replacing = (done: ReadonlyArray<WeekActivity>, entry: WeekPlanned) =>
-  Option.getOrUndefined(
-    Arr.findFirst(
+// A planned session and the activity that stands for it
+interface Pair {
+  readonly entry: WeekPlanned
+  readonly activity: WeekActivity
+}
+
+// The nearest in length to the session planned; the longest when its length is not known
+const nearest = ({ minutes }: WeekPlanned) =>
+  Order.mapInput(Order.Number, (activity: WeekActivity) =>
+    minutes === null ? -activity.minutes : Math.abs(activity.minutes - minutes)
+  )
+
+// Each planned session with an activity of its sport family (any for a session of unknown sport:
+// stillPlanned's rule), none twice while another is left: a warm-up is not the race after it. A
+// session with none of its family is not in it
+const pairsOf = (
+  done: ReadonlyArray<WeekActivity>,
+  planned: ReadonlyArray<WeekPlanned>
+): ReadonlyArray<Pair> =>
+  Arr.reduce(planned, Arr.empty<Pair>(), (pairs, entry) => {
+    const family = Arr.filter(
       done,
       (activity) => entry.sport === null || sportFamily(activity.sport) === sportFamily(entry.sport)
     )
-  )
+    const free = Arr.filter(
+      family,
+      (activity) => !Arr.some(pairs, (pair) => pair.activity === activity)
+    )
+    const left = Arr.isReadonlyArrayNonEmpty(free) ? free : family
+    return Option.match(Arr.head(Arr.sort(left, nearest(entry))), {
+      onNone: () => pairs,
+      onSome: (activity) => [...pairs, { entry, activity }],
+    })
+  })
 
 const dayOf = (inputs: WeekInputs, day: string): WeekDay => {
   const done = Arr.filter(inputs.activities, (activity) => activity.day === day)
   const planned = Arr.filter(inputs.planned, (entry) => entry.day === day)
-  const pending: ReadonlySet<WeekPlanned> = new Set(stillPlanned(done, planned))
-  const replaced = Arr.filter(planned, (entry) => !pending.has(entry))
-  const used = new Set(present(Arr.map(replaced, (entry) => replacing(done, entry)?.id ?? null)))
+  const pairs = pairsOf(done, planned)
   const state = day < inputs.today ? 'missed' : 'planned'
   return {
     day,
     today: day === inputs.today,
     sessions: [
       ...Arr.map(planned, (entry) =>
-        pending.has(entry)
-          ? plannedSession(entry, state, day === inputs.today ? inputs.player : null)
-          : doneSession(entry, replacing(done, entry))
+        Option.match(
+          Arr.findFirst(pairs, (pair) => pair.entry === entry),
+          {
+            onNone: () => plannedSession(entry, state, day === inputs.today ? inputs.player : null),
+            onSome: doneSession,
+          }
+        )
       ),
       ...Arr.map(
-        Arr.filter(done, (activity) => !used.has(activity.id)),
+        Arr.filter(done, (activity) => !Arr.some(pairs, (pair) => pair.activity === activity)),
         extraSession
       ),
     ],

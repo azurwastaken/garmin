@@ -376,7 +376,7 @@ describe('weekOf', () => {
         planned: [done, missed, strength],
         activities: [...HISTORY, ran, bike],
         decision: 'Fais la séance prévue.',
-        player: 'A',
+        player: '/renfo/seance?id=A',
       })
     )
     expect(week.days.length).toBe(7)
@@ -410,7 +410,9 @@ describe('weekOf', () => {
     expect(week.days[3]).toMatchObject({
       today: true,
       decision: 'Fais la séance prévue.',
-      sessions: [{ state: 'planned', schedule: strength.id, player: 'A', minutes: 40 }],
+      sessions: [
+        { state: 'planned', schedule: strength.id, player: '/renfo/seance?id=A', minutes: 40 },
+      ],
     })
     expect(Arr.map(week.days, (one) => one.decision !== null)).toStrictEqual([
       false,
@@ -421,6 +423,32 @@ describe('weekOf', () => {
       false,
       false,
     ])
+  })
+
+  test('gives a planned session the activity nearest in length, the others beside it', () => {
+    const race = plan(day(0), { name: 'Semi', minutes: 105, km: 21.1 })
+    const warmUp = run(day(0), { name: 'Échauffement', minutes: 12, km: 2 })
+    const half = run(day(0), { name: 'Semi de Lyon', minutes: 104, km: 21.2 })
+    const week = weekOf(inputsOf({ planned: [race], activities: [...HISTORY, warmUp, half] }))
+    expect(week.days[0]?.sessions).toMatchObject([
+      { state: 'done', name: 'Semi', activity: half.id, km: 21.2 },
+      { state: 'extra', name: 'Échauffement', activity: warmUp.id },
+    ])
+  })
+
+  test('gives two planned sessions of a day an activity each, or the only one to both', () => {
+    const long = plan(day(0), { name: 'Sortie longue', minutes: 90 })
+    const easy = plan(day(0), { name: 'Footing du soir', minutes: null })
+    const evening = run(day(0), { minutes: 35 })
+    const morning = run(day(0), { minutes: 88 })
+    const activitiesOf = (activities: ReadonlyArray<WeekActivity>) =>
+      Arr.map(
+        weekOf(inputsOf({ planned: [long, easy], activities: [...HISTORY, ...activities] })).days[0]
+          ?.sessions ?? [],
+        (session) => session.activity
+      )
+    expect(activitiesOf([evening, morning])).toStrictEqual([morning.id, evening.id])
+    expect(activitiesOf([morning])).toStrictEqual([morning.id, morning.id])
   })
 
   test('names an activity without a name by its sport', () => {

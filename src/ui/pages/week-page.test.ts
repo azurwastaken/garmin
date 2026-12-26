@@ -68,7 +68,7 @@ const INPUTS: WeekInputs = {
   nights: [],
   statuses: [],
   decision: 'Fais la séance prévue, ta nuit le permet.',
-  player: 'B',
+  player: '/renfo/seance?id=B&variant=maison',
   strength: null,
   pains: null,
   goals: null,
@@ -167,7 +167,7 @@ describe('WeekPage', () => {
       yield* play.expect(sessionOf('Fractionné')).toHaveText('ManquéeFractionné50 min9 km')
       yield* play
         .expect(Locator.inside(sessionOf('Renfo A'), HtmlLocator.role('link', { name: 'Renfo A' })))
-        .toHaveAttribute('href', '/renfo/seance?id=B')
+        .toHaveAttribute('href', '/renfo/seance?id=B&variant=maison')
       yield* play.expect(Locator.inside(days, Locator.text('Repos'))).toHaveCount(1)
       yield* play.expect(Locator.inside(days, Locator.text('Rien de prévu'))).toHaveCount(2)
       // A session missed or done moves no more; those to come do
