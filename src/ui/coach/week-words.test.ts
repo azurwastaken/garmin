@@ -51,7 +51,7 @@ describe('weekSpan', () => {
     ['2026-12-14', '2026-12-17', 'Du 14 au 20 décembre'],
     ['2026-12-28', '2026-12-17', 'Du 28 décembre au 3 janvier 2027'],
     ['2026-11-30', '2026-12-17', 'Du 30 novembre au 6 décembre'],
-    ['2025-12-01', '2026-12-17', 'Du 1 au 7 décembre 2025'],
+    ['2025-12-01', '2026-12-17', 'Du 1er au 7 décembre 2025'],
   ])('%s', ([monday = '', today = '', said]) => {
     expect(weekSpan(monday, today)).toBe(said)
   })

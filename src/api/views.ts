@@ -539,7 +539,7 @@ const goalsOver = (
 
 // The week's page (/semaine): the week of the Monday asked (this one by default) as the coach reads
 // it (coach/week.ts), each optional part read only while it is on. Today's decision is the
-// morning's, as on the home page.
+// morning's, as on the home page, and is said with « Aujourd'hui » on.
 export const week = (asked: string | undefined) =>
   Effect.gen(function* () {
     const today = yield* parisToday
@@ -580,8 +580,8 @@ export const week = (asked: string | undefined) =>
       planned: read.planned,
       activities: read.activities,
       nights: read.nights,
-      statuses: yield* Statuses.use((statuses) => statuses.list),
-      decision: morning?.decision.text ?? null,
+      statuses: on('today') ? yield* Statuses.use((statuses) => statuses.list) : [],
+      decision: on('today') ? (morning?.decision.text ?? null) : null,
       player: on('strength') ? (morning?.strength?.session ?? null) : null,
       strength: target,
       pains: on('body')

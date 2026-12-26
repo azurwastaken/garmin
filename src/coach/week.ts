@@ -15,7 +15,7 @@ import { PAIN_CAP } from '../morning/decision.ts'
 import { restingOn } from '../morning/status.ts'
 import type { Resting, StatusPeriod } from '../morning/status.ts'
 import { mean, present, round } from '../numbers.ts'
-import { sportFamily, stillPlanned } from '../nutrition/day-type.ts'
+import { isStrength, sportFamily, stillPlanned } from '../nutrition/day-type.ts'
 import type { DoneSession, PlannedSession } from '../nutrition/day-type.ts'
 import { SLEEP_MIN_H } from '../nutrition/levers.ts'
 
@@ -57,8 +57,6 @@ export const METHOD: ReadonlyArray<string> = [
 
 // The weeks of the volume's columns, the week read the last
 export const VOLUME_WEEKS = 12
-
-const STRENGTH = 'strength_training'
 
 export interface WeekActivity extends DoneSession {
   readonly id: number
@@ -148,6 +146,8 @@ export interface Figure {
   // The mean of the weeks before; null without them
   readonly reference: number | null
   readonly word: string
+  // A week still going under its usual: how far it is (0.48); null else
+  readonly share: number | null
 }
 
 type ChangeKind = 'load' | 'missed' | 'sleep' | 'strength' | 'protein' | 'go_on'
@@ -219,7 +219,7 @@ const plannedSession = (
   load: null,
   activity: null,
   schedule: entry.id,
-  player: state === 'planned' && entry.sport === STRENGTH ? player : null,
+  player: state === 'planned' && isStrength(entry.sport) ? player : null,
 })
 
 const doneSession = (entry: WeekPlanned, activity: WeekActivity | undefined): WeekSession => ({
@@ -354,30 +354,33 @@ const SIDES: Record<FigureKey, (value: number, reference: number) => Side> = {
   nights: byHours,
 }
 
-// The figure's word: a week still going is not « moins » before its end, it is at a share of the
-// usual (its nights are a mean)
-const wordOf = (
+// How a figure stands: its word, and for a week still going under its usual the share it has
+// reached. Such a week is not « moins » before its end (its nights are a mean, so they may be)
+const standingOf = (
   key: FigureKey,
   value: number | null,
   reference: number | null,
   when: Week['when']
-): string => {
+): Pick<Figure, 'word' | 'share'> => {
+  const plain = (word: string) => ({ word, share: null })
   if (value === null) {
-    return when === 'future' ? 'à venir' : 'inconnue'
+    return plain(when === 'future' ? 'à venir' : 'inconnue')
   }
   if (reference === null) {
-    return 'sans référence'
+    return plain('sans référence')
   }
   const side = SIDES[key](value, reference)
   if (side === 0) {
-    return 'comme d’habitude'
+    return plain('comme d’habitude')
   }
   if (side === 1) {
-    return 'plus que d’habitude'
+    return plain('plus que d’habitude')
   }
-  return when === 'current' && key !== 'nights'
-    ? `${fmt((value / reference) * 100)} % de l’habitude`
-    : 'moins que d’habitude'
+  if (when !== 'current' || key === 'nights') {
+    return plain('moins que d’habitude')
+  }
+  const share = value / reference
+  return { word: `${fmt(share * 100)} % de l’habitude`, share }
 }
 
 interface Measured {
@@ -403,7 +406,7 @@ const figuresOf = (measured: Measured, when: Week['when']): Array<Figure> => {
     const [value, reference] = values[key]
     const shown = known ? round(value, digits[key]) : null
     const usual = round(reference, digits[key])
-    return { key, value: shown, reference: usual, word: wordOf(key, shown, usual, when) }
+    return { key, value: shown, reference: usual, ...standingOf(key, shown, usual, when) }
   })
 }
 
@@ -425,20 +428,16 @@ const countOf = (facts: Facts, state: SessionState) =>
 
 const plannedCount = (facts: Facts) => facts.inputs.planned.length
 
-// The days the week has been ill or injured, up to today (a week to come: all of them), and the
-// heaviest of those periods
-const restingOf = (facts: Facts) => {
+// The kind of each day the week has been ill or injured, up to today (a week to come: all of them);
+// a day both cover is the heavier's
+const restingDays = (facts: Facts): ReadonlyArray<Resting['kind']> => {
   const last = facts.when === 'current' ? facts.inputs.today : facts.sunday
-  const days = Arr.filter(
-    Arr.map(Arr.range(0, daysBetween(facts.inputs.week, last)), (offset) =>
-      restingOn(facts.inputs.statuses, addDays(facts.inputs.week, offset))
-    ),
-    (status) => status !== null
+  return present(
+    Arr.map(
+      Arr.range(0, daysBetween(facts.inputs.week, last)),
+      (offset) => restingOn(facts.inputs.statuses, addDays(facts.inputs.week, offset))?.kind ?? null
+    )
   )
-  return Arr.match(days, {
-    onEmpty: () => null,
-    onNonEmpty: (all) => ({ status: Arr.headNonEmpty(all), days: all.length }),
-  })
 }
 
 const isEmpty = (facts: Facts) =>
@@ -546,7 +545,11 @@ const headline = (facts: Facts): Array<string> => {
     return ['Aucune séance ni nuit enregistrée pour cette semaine.']
   }
   const resting = restingOn(facts.inputs.statuses, facts.inputs.today)
-  if (resting !== null && facts.when !== 'past' && restingOf(facts) !== null) {
+  if (
+    resting !== null &&
+    facts.when !== 'past' &&
+    Arr.isReadonlyArrayNonEmpty(restingDays(facts))
+  ) {
     return restingSays(facts, resting)
   }
   if (facts.when === 'future') {
@@ -567,12 +570,23 @@ const headline = (facts: Facts): Array<string> => {
 
 // Well again, or a week gone: what the days ill or injured took from it
 const restedSays = (facts: Facts) => {
-  const resting = restingOf(facts)
-  return resting === null ||
+  const days = restingDays(facts)
+  if (
+    !Arr.isReadonlyArrayNonEmpty(days) ||
     facts.when === 'future' ||
     (facts.when === 'current' && restingOn(facts.inputs.statuses, facts.inputs.today) !== null)
-    ? null
-    : `Tu as été ${RESTING[resting.status.kind]} ${plural(resting.days, 'jour')} cette semaine.`
+  ) {
+    return null
+  }
+  const each = Arr.map(
+    Arr.dedupe(days),
+    (kind) =>
+      `${RESTING[kind]} ${plural(
+        Arr.countBy(days, (one) => one === kind),
+        'jour'
+      )}`
+  )
+  return `Tu as été ${Arr.join(each, ' et ')} cette semaine.`
 }
 
 const firstWeekSays = (facts: Facts) =>
@@ -667,6 +681,10 @@ const saysOf = (facts: Facts): Array<string> =>
 
 // --- The one thing to change next week
 
+// The strength sessions the week's days left still hold, one day out of two
+const stillHolds = (facts: Facts) =>
+  facts.when === 'current' ? Math.ceil((daysBetween(facts.inputs.today, facts.sunday) + 1) / 2) : 0
+
 const strengthChange = (facts: Facts): Change | null => {
   const { strength } = facts.inputs
   if (strength === null) {
@@ -677,9 +695,9 @@ const strengthChange = (facts: Facts): Change | null => {
     strength.done +
     Arr.filter(
       facts.sessions,
-      (session) => session.sport === STRENGTH && session.state === 'planned'
+      (session) => isStrength(session.sport) && session.state === 'planned'
     ).length
-  return count >= strength.target
+  return count + stillHolds(facts) >= strength.target
     ? null
     : {
         kind: 'strength',
@@ -692,7 +710,8 @@ const strengthChange = (facts: Facts): Change | null => {
 const proteinChange = (facts: Facts): Change | null => {
   const { protein } = facts.inputs
   const target = protein?.target_g ?? null
-  const days = Arr.filter(protein?.days ?? [], (day) => day.day <= facts.inputs.today)
+  // The days over: today's meals are not all eaten
+  const days = Arr.filter(protein?.days ?? [], (day) => day.day < facts.inputs.today)
   const eaten = mean(Arr.map(days, (day) => day.protein_g))
   if (target === null || eaten === null || days.length < MIN_FOOD_DAYS) {
     return null

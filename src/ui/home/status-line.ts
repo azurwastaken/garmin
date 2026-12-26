@@ -6,7 +6,7 @@ import { Json, WebRpcs } from '../../api/rpcs.ts'
 import { StatusDay, StatusKindSchema } from '../../morning/status.ts'
 import type { StatusKind, StatusPeriod } from '../../morning/status.ts'
 import { StatusTag } from '../queries/tags.ts'
-import { Api } from '../rpc.ts'
+import { Api, failureOf } from '../rpc.ts'
 
 // The status period « Ce matin » reads (ill, injured, away), in the athlete's words, and its end:
 // « C'est fini » makes today its last day (today stays covered, tomorrow plans as usual). The
@@ -73,7 +73,7 @@ const UnwellNoDeps = Html.component({
               SetStatus.make({ from: $.props.today, kind: 'ill', note: UNWELL }).pipe(
                 Command.match({
                   onSuccess: () => UnwellMessage.SucceededUnwell(),
-                  onFailure: (error) => UnwellMessage.FailedUnwell({ reason: error.message }),
+                  onFailure: (error) => UnwellMessage.FailedUnwell({ reason: failureOf(error) }),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
@@ -116,7 +116,7 @@ const StatusLineNoDeps = Html.component({
               EndStatus.make({ from: key.from, kind: key.kind }).pipe(
                 Command.match({
                   onSuccess: () => StatusLineMessage.SucceededEnd(),
-                  onFailure: (error) => StatusLineMessage.FailedEnd({ reason: error.message }),
+                  onFailure: (error) => StatusLineMessage.FailedEnd({ reason: failureOf(error) }),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )

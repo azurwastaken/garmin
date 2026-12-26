@@ -1,11 +1,11 @@
-import { Array as Arr, Option, Order, Result, Schema, String as Str, pipe } from 'effect'
+import { Array as Arr, Result, Schema, String as Str, pipe } from 'effect'
 
 import { bodyMismatch, labelFrom } from '../anatomy/catalog.ts'
 import type { Catalog } from '../anatomy/catalog.ts'
 import type { Photo } from '../assistant/attachment.ts'
 import type { Question } from '../assistant/claude-code.ts'
 import { ClockSchema, DRINK_KINDS, DRINKS, Mg, resolveIntake } from '../caffeine/intake.ts'
-import { addDays, daysBetween, isDay, parisInstant, parisWall } from '../days.ts'
+import { parisWall } from '../days.ts'
 import { FEATURE_LABELS } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { helpingOf, HelpingJson, mealAt, Per100gJson, ReadFoodJson } from '../food/food.ts'
@@ -13,11 +13,6 @@ import { FOOD_RULES } from '../food/reading.ts'
 import { PAIN_KINDS, PAIN_WHEN, SIDES } from '../journal/body-terms.ts'
 import { NoteBodyJson } from '../journal/note.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
-import { clocksIn, pad } from '../memory/clocks.ts'
-import type { Clock } from '../memory/clocks.ts'
-import { foldedOf, writtenOf } from '../memory/done.ts'
-import { dueIn } from '../memory/due.ts'
-import { lastDayN, MONTH, monthNumber, weekdayOf, WEEKDAYS } from '../memory/named.ts'
 import { MAX_TEXT } from '../memory/thing.ts'
 import {
   sameKey,
@@ -26,8 +21,11 @@ import {
   StatusKindSchema,
   STATUS_WORDS,
 } from '../morning/status.ts'
-import type { StatusKind, StatusPeriod } from '../morning/status.ts'
+import type { StatusPeriod } from '../morning/status.ts'
 import { words } from '../words.ts'
+
+import { beganOn, drankAt, foldedWords, hadAt, periodOf } from './when.ts'
+import type { Now } from './when.ts'
 
 // « Dis-moi »: one field for anything, without I/O. What the owner wrote or photographed goes to
 // Claude with fixed instructions; its answer comes back sorted in drafts, each a thing the app
@@ -44,7 +42,6 @@ const SaidFoodJson = Schema.Struct({
   ...ReadFoodJson.fields,
   per_100g: Schema.Struct(Per100gJson.fields),
 })
-type SaidFood = typeof SaidFoodJson.Type
 
 // The words of the message that say when, as written
 const When = Schema.NullOr(Schema.String.check(Schema.isMaxLength(200)))
@@ -114,7 +111,7 @@ const FACTS = 'Les faits de l’app, pour répondre (JSON) :'
 const ASKS =
   /^(?:est-ce|qu'est-ce|combien|pourquoi|comment|quels?|quelles?|puis-je|dois-je|peux-tu|ai-je|suis-je|faut-il|vais-je|est-il|y a-t-il)(?![a-z])/u
 export const isQuestion = (text: string) =>
-  Str.includes('?')(text) || ASKS.test(foldedOf(writtenOf(Str.trim(text))))
+  Str.includes('?')(text) || ASKS.test(foldedWords(Str.trim(text)))
 
 // The question: what was said, and the facts of the day after it when it asks something
 export const sayQuestion = (input: {
@@ -205,119 +202,6 @@ export interface SaidContext {
 
 type Outcome = Result.Result<Draft, string>
 
-// --- When: the day and the clock out of the words Claude quoted
-
-interface Now {
-  readonly day: string
-  readonly clock: string
-}
-
-const foldedWords = (text: string) => foldedOf(writtenOf(text))
-
-// A date said without its year, its month in words or in figures: « 3 février », « 3/02 »
-const DATE = new RegExp(
-  `(?<![0-9])([0-9]{1,2})(?:er)?(?:\\s+${MONTH}|\\/([0-9]{1,2}))(?![a-z0-9])`,
-  'u'
-)
-// A day of the month alone, after « le » or « du » (« depuis le 20 »), or all that was quoted
-const NTH = /^\s*([0-9]{1,2})(?:er)?\s*$|(?<![a-z])(?:le|du)\s+([0-9]{1,2})(?:er)?(?![a-z0-9/])/u
-
-// A date said without its year: this year's, else last year's when it is still to come; a day of
-// the month alone, its latest on or before today
-const pastDate = (text: string, today: string): string | null => {
-  const found = DATE.exec(text)
-  if (found === null) {
-    const nth = NTH.exec(text)
-    if (nth === null) {
-      return null
-    }
-    const n = Number(nth[1] ?? nth[2])
-    return `${Str.slice(today, 0, 8)}${pad(n)}` === today
-      ? today
-      : Option.getOrNull(lastDayN(today, n))
-  }
-  const month = found[3] === undefined ? monthNumber(found[2]) : Number(found[3])
-  const of = (year: number) => `${year}-${pad(month)}-${pad(Number(found[1]))}`
-  const year = Number(Str.slice(today, 0, 4))
-  const day = of(year) <= today ? of(year) : of(year - 1)
-  return isDay(day) ? day : null
-}
-
-// The day said, on or before today: avant-hier, hier, a weekday (its latest), a date; else today
-const pastDayIn = (text: string, today: string): string => {
-  if (/(?<![a-z])avant[- ]hier(?![a-z])/u.test(text)) {
-    return addDays(today, -2)
-  }
-  if (/(?<![a-z])hier(?![a-z])/u.test(text)) {
-    return addDays(today, -1)
-  }
-  const weekday = Arr.findFirstIndex(WEEKDAYS, (name) =>
-    new RegExp(`(?<![a-z])${name}(?![a-z])`, 'u').test(text)
-  )
-  if (Option.isSome(weekday)) {
-    return addDays(today, -((weekdayOf(today) - weekday.value + 7) % 7))
-  }
-  return pastDate(text, today) ?? today
-}
-
-// The clock said: a figure over a word of the day (« ce matin à 8h » is 08:00), the first of each
-const figuresFirst = Order.combine(
-  Order.mapInput(Order.Boolean, (clock: Clock) => clock.word),
-  Order.mapInput(Order.Number, (clock: Clock) => clock.start)
-)
-const clockIn = (text: string): Clock | null =>
-  Option.getOrNull(Arr.head(Arr.sort(clocksIn(text, []), figuresFirst)))
-
-// When something was had: none said is now
-const hadAt = (when: string | null, now: Now) => {
-  if (when === null) {
-    return { day: now.day, clock: null }
-  }
-  const text = foldedWords(when)
-  return { day: pastDayIn(text, now.day), clock: clockIn(text) }
-}
-
-// When a drink was had: a word of the day said of today whose clock is still ahead is now too
-// (« un café ce matin » at 08:30); a meal keeps it, to tell which meal it was
-const drankAt = (when: string | null, now: Now) => {
-  const { day, clock } = hadAt(when, now)
-  const ahead = clock !== null && clock.word && day === now.day && clock.clock > now.clock
-  return { day, clock: clock === null || ahead ? null : clock.clock }
-}
-
-const SINCE = /(?<![a-z])(?:depuis|hier|avant[- ]hier|ce matin|aujourd'hui|ajd)(?![a-z])/u
-
-// A period's first day: gone by when the words say it (« depuis lundi »), the nearest of a date's
-// two years (« 20 décembre »), else the last « lundi » of an illness, which no one tells ahead, and
-// the next one of a trip, as the memory reads it
-const startOf = (when: string, kind: StatusKind, at: number, today: string): string => {
-  const text = foldedWords(when)
-  const past = pastDayIn(text, today)
-  const due = dueIn(when, at)?.day ?? past
-  const gone = DATE.test(text)
-    ? daysBetween(past, today) <= daysBetween(today, due)
-    : kind === 'ill' || kind === 'injured'
-  return gone || SINCE.test(text) ? past : due
-}
-
-// Its last day: one gone by since it began (« du 20 au 24 », said on the 26th), else the first to
-// come, from its beginning when that is still ahead (« de mardi à lundi »)
-const endOf = (when: string, from: string, at: number, today: string): string => {
-  const past = pastDayIn(foldedWords(when), today)
-  if (past < today && past >= from) {
-    return past
-  }
-  const due = dueIn(when, at)?.day ?? past
-  if (due >= from) {
-    return due
-  }
-  return (
-    Option.getOrUndefined(
-      Option.map(parisInstant(from, '12:00'), (noon) => dueIn(when, noon)?.day)
-    ) ?? due
-  )
-}
-
 // --- Each kind
 
 // Claude's words are the owner's: a thing or a note in other words than theirs is not kept
@@ -359,12 +243,13 @@ const mealDrafts = (
   if (off !== null) {
     return [Result.fail(off)]
   }
-  const read = Arr.map(foods, (food): Result.Result<SaidFood, string> => {
+  const read = Arr.map(foods, (food): Result.Result<typeof ReadJson.Type, string> => {
     if (food.name === '') {
       return Result.fail('Un aliment sans nom n’est pas repris.')
     }
-    return isFood(food) && isHelping(helpingOf(food))
-      ? Result.succeed(food)
+    const helping = helpingOf(food)
+    return isFood(food) && isHelping(helping)
+      ? Result.succeed({ helping, guessed: food.quantity === 'guessed' })
       : Result.fail(`${food.name} : ses valeurs pour 100 g ne sont pas possibles.`)
   })
   const kept = Arr.getSuccesses(read)
@@ -373,12 +258,9 @@ const mealDrafts = (
     ? [
         Result.succeed({
           kind: 'food',
-          meal: meal.meal ?? mealAt(clock?.clock ?? now.clock),
+          meal: meal.meal ?? mealAt(clock ?? now.clock),
           day,
-          foods: Arr.map(kept, (food) => ({
-            helping: helpingOf(food),
-            guessed: food.quantity === 'guessed',
-          })),
+          foods: kept,
         }),
       ]
     : []
@@ -436,14 +318,16 @@ const bodyOf = (
   if (catalog === null || pain.level === null) {
     return null
   }
-  const since = heard(pain.since, context)
+  const said = heard(pain.since, context)
+  // Its beginning only when a day is read: « depuis longtemps » stays in the note's words
+  const since = said === null ? null : beganOn(said, now)
   const body = {
     structure: pain.structure,
     side: pain.side,
     pain: pain.level,
     kind: pain.kind ?? 'sourde',
     when: Arr.dedupe(pain.when),
-    ...(since === null ? {} : { since: pastDayIn(foldedWords(since), now.day) }),
+    ...(since === null ? {} : { since }),
   }
   return isBody(body) && bodyMismatch(body, catalog) === null ? body : null
 }
@@ -478,10 +362,11 @@ const statusDraft = (
   if (off !== null) {
     return Result.fail(off)
   }
-  const first = heard(status.from, context)
-  const last = heard(status.to, context)
-  const from = first === null ? now.day : startOf(first, status.status, context.at, now.day)
-  const to = last === null ? null : endOf(last, from, context.at, now.day)
+  const { from, to } = periodOf(
+    { from: heard(status.from, context), to: heard(status.to, context), kind: status.status },
+    context.text,
+    now
+  )
   const period = { from, kind: status.status, note, ...(to === null ? {} : { to }) }
   return isStatus(period)
     ? Result.succeed({
@@ -518,7 +403,7 @@ const answerOf = (said: string | null, drafts: ReadonlyArray<Draft>) => {
 // Claude's answer as drafts the app's schemas accept, the others dropped with their reason; an
 // answer only to a question
 export const saidOf = (answer: SayAnswer, context: SaidContext): Said => {
-  const now = parisWall(context.at)
+  const now: Now = { ...parisWall(context.at), at: context.at }
   const outcomes: ReadonlyArray<Outcome> = [
     ...Arr.flatMap(answer.meals, (meal) => mealDrafts(meal, context, now)),
     ...Arr.map(answer.coffees, (coffee) => coffeeDraft(coffee, context, now)),

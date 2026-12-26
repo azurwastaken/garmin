@@ -8,7 +8,7 @@ import type { Side } from '../journal/body-terms.ts'
 import { bodyHistory } from '../journal/history.ts'
 import type { BodyNote } from '../journal/history.ts'
 import { round } from '../numbers.ts'
-import { dayType, plannedType, stillPlanned } from '../nutrition/day-type.ts'
+import { dayType, isStrength, plannedType, stillPlanned } from '../nutrition/day-type.ts'
 import type { DoneSession, PlannedSession } from '../nutrition/day-type.ts'
 import type { DayType } from '../nutrition/plan.ts'
 import type { Plan } from '../sleep-insights.ts'
@@ -127,16 +127,14 @@ export interface MorningInputs {
   readonly strength: StrengthToday | null
 }
 
-const STRENGTH = 'strength_training'
-
 type Sourced = PlannedSession & Pick<MorningSession, 'id' | 'from'>
 
 // A planned session's kind: strength by its sport, else as the nutrition plan types its day
 export const plannedKind = (row: PlannedSession, z4FloorBpm: number | null): SessionKind =>
-  row.sport === STRENGTH ? 'strength' : plannedType([row], z4FloorBpm).type
+  isStrength(row.sport) ? 'strength' : plannedType([row], z4FloorBpm).type
 
 const sessionOf = (row: Sourced, z4FloorBpm: number | null, done: boolean): MorningSession => {
-  const typed = row.sport === STRENGTH ? null : plannedType([row], z4FloorBpm)
+  const typed = isStrength(row.sport) ? null : plannedType([row], z4FloorBpm)
   return {
     id: row.id,
     from: row.from,
@@ -160,7 +158,7 @@ const proposalOf = (proposal: StrengthToday | null): Array<Sourced> =>
           from: 'proposal',
           name: proposal.title,
           description: null,
-          sport: STRENGTH,
+          sport: 'strength_training',
           steps: null,
           minutes: null,
           km: null,

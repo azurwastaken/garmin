@@ -4,6 +4,7 @@ import {
   Effect,
   FileSystem,
   Layer,
+  Option,
   Path,
   Schema,
   Array as Arr,
@@ -208,6 +209,32 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(full.says).toStrictEqual(week.says)
         expect([week.change, full.change]).toStrictEqual([null, null])
       })
+    )
+
+    test.effect('reads an illness and the decision in the week only with « Aujourd’hui » on', () =>
+      Effect.gen(function* () {
+        const read = run(client, (api) => api.Week({}))
+        yield* parts(client, ['today'])
+        const today = Option.getOrThrow(Arr.findFirst((yield* read).days, (one) => one.today)).day
+        // A session of long ago: a week with nothing before it only says that it is empty
+        yield* rows(
+          sql`INSERT INTO activities (id, sport, start_time, start_local, day)
+            VALUES (1, 'running', '2026-01-05T07:00:00Z', '2026-01-05T08:00:00', '2026-01-05')`
+        )
+        yield* run(client, (api) => api.SetStatus({ from: today, kind: 'ill', note: 'Rhume' }))
+        const on = yield* read
+        yield* parts(client, [])
+        const off = yield* read
+        yield* run(client, (api) => api.DeleteStatus({ from: today, kind: 'ill' }))
+        const shown = (week: typeof on) => ({
+          ill: Arr.some(week.says, Str.includes('malade')),
+          decided: Arr.some(week.days, (one) => one.decision !== null),
+        })
+        expect([shown(on), shown(off)]).toStrictEqual([
+          { ill: true, decided: true },
+          { ill: false, decided: false },
+        ])
+      }).pipe(Effect.ensuring(Effect.orDie(rows(sql`DELETE FROM activities WHERE id = 1`))))
     )
 
     test.effect('logs a meal and deletes it, and refuses one it cannot place with its reason', () =>

@@ -466,6 +466,82 @@ const ROWS: ReadonlyArray<Row> = [
       dropped: ['« voyage » : sa fin tombe avant son début, ou la note est trop longue.'],
     },
   },
+  // To come, said in figures, or with its days alone; running already
+  {
+    said: 'en vacances du 3/01 au 10/01',
+    answer: { statuses: [{ status: 'holiday', from: '3/01', to: '10/01', note: 'vacances' }] },
+    expected: { drafts: [{ kind: 'status', from: '2027-01-03', to: '2027-01-10' }] },
+  },
+  ...Arr.map(
+    [
+      ['du 28', '3'],
+      ['28', '3'],
+      ['du 28', 'au 3'],
+    ] as const,
+    ([from, to]): Row => ({
+      said: 'en voyage du 28 au 3',
+      answer: { statuses: [{ status: 'travel', from, to, note: 'voyage' }] },
+      expected: { drafts: [{ kind: 'status', from: '2026-12-28', to: '2027-01-03' }] },
+    })
+  ),
+  {
+    said: 'en voyage du 28 au 3',
+    at: Date.UTC(2026, 11, 30, 9, 0),
+    answer: { statuses: [{ status: 'travel', from: 'du 28', to: '3', note: 'voyage' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-28', to: '2027-01-03' }] },
+  },
+  {
+    said: 'en voyage depuis le 20',
+    answer: { statuses: [{ status: 'travel', from: 'le 20', to: null, note: 'voyage' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-20', to: null }] },
+  },
+  {
+    said: 'j’étais en voyage du 18 au 21',
+    answer: { statuses: [{ status: 'travel', from: 'du 18', to: '21', note: 'voyage' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-18', to: '2026-12-21' }] },
+  },
+  // An illness told ahead, one told until a day to come, one counted back
+  {
+    said: 'blessé à partir de demain',
+    answer: { statuses: [{ status: 'injured', from: 'demain', to: null, note: 'blessé' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-24' }] },
+  },
+  {
+    said: 'opéré, arrêt à partir de lundi',
+    answer: { statuses: [{ status: 'injured', from: 'lundi', to: null, note: 'opéré' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-28' }] },
+  },
+  {
+    said: 'opéré lundi prochain',
+    answer: { statuses: [{ status: 'injured', from: 'lundi prochain', to: null, note: 'opéré' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-28' }] },
+  },
+  {
+    said: 'malade depuis lundi, arrêté jusqu’à mardi',
+    answer: { statuses: [{ status: 'ill', from: 'lundi', to: 'mardi', note: 'malade' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-21', to: '2026-12-29' }] },
+  },
+  {
+    said: 'j’ai été malade de lundi jusqu’à mardi',
+    answer: { statuses: [{ status: 'ill', from: 'lundi', to: 'mardi', note: 'malade' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-21', to: '2026-12-22' }] },
+  },
+  {
+    said: 'malade depuis 3 jours',
+    answer: { statuses: [{ status: 'ill', from: 'depuis 3 jours', to: null, note: 'malade' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-20' }] },
+  },
+  // Counted back from now: never two in the morning
+  {
+    said: 'un café il y a 2h',
+    answer: { coffees: [{ drink: 'filter', mg: null, when: 'il y a 2h' }] },
+    expected: { drafts: [{ kind: 'coffee', day: '2026-12-23', clock: '08:00' }] },
+  },
+  {
+    said: 'un café il y a une demi-heure',
+    answer: { coffees: [{ drink: 'filter', mg: null, when: 'il y a une demi-heure' }] },
+    expected: { drafts: [{ kind: 'coffee', day: '2026-12-23', clock: null }] },
+  },
   {
     said: 'rendez-vous dentiste le 31 février',
     answer: { things: ['rendez-vous dentiste le 31 février'] },
@@ -598,6 +674,42 @@ describe('what is said, sorted in drafts', () => {
       }
     )
     expect(said).toMatchObject(row.expected)
+  })
+
+  test.for([
+    ['depuis hier', '2026-12-22'],
+    ['depuis ce matin', '2026-12-23'],
+    ['depuis 3 jours', '2026-12-20'],
+    ['depuis une semaine', '2026-12-16'],
+    ['depuis deux mois', '2026-10-23'],
+    // No day is read: none is made up
+    ['depuis la semaine dernière', undefined],
+    ['depuis longtemps', undefined],
+  ] as const)('a pain %s began on %s', ([since, day]) => {
+    const text = `mal au genou droit ${since}, 4 sur 10`
+    const pain = {
+      structure: 'patellar_ligament_r',
+      side: 'right',
+      level: 4,
+      kind: null,
+      when: [],
+      since,
+    } as const
+    const { drafts } = saidOf(
+      { ...nothing, notes: [{ text, pain }] },
+      {
+        text,
+        photo: false,
+        at: AT,
+        features: FEATURES,
+        catalog: anatomyCatalog,
+        asking: false,
+        statuses: [],
+      }
+    )
+    expect(
+      Arr.map(drafts, (draft) => (draft.kind === 'note' ? draft.body?.since : 0))
+    ).toStrictEqual([day])
   })
 
   test('names the period on file a status would rewrite, of its first day and its kind', () => {

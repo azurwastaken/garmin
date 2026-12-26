@@ -6,7 +6,7 @@ import { WebRpcs } from '../../api/rpcs.ts'
 import { longDay, sessionName } from '../../format.ts'
 import { StatusDay } from '../../morning/status.ts'
 import { GarminTag } from '../queries/tags.ts'
-import { Api } from '../rpc.ts'
+import { Api, failureOf } from '../rpc.ts'
 
 // « Déplacer » under a session still to come on the week's page: a day of this week or the next,
 // then a confirmation that says the watch's calendar changes, and only then the move (MoveWorkout,
@@ -30,6 +30,12 @@ const MoveFormMessage = UiSchema.TaggedEnum({
 
 // A move holds the form until the week is read again, no longer than this
 const REFETCH_BUDGET = '10 seconds'
+
+// The server's own words when it refused. No answer is no refusal: Garmin may have moved it
+const reasonOf = (error: Parameters<typeof failureOf>[0]) =>
+  error._tag === 'Refused'
+    ? error.message
+    : `${failureOf(error)} Regarde la semaine avant de recommencer, la séance a pu bouger.`
 
 // jeudi 24
 const dayName = (day: string) => pipe(longDay(day), Str.split(' '), Arr.take(2), Arr.join(' '))
@@ -75,7 +81,7 @@ const MoveFormNoDeps = Html.component({
               }).pipe(
                 Command.match({
                   onSuccess: () => MoveFormMessage.SucceededMove(),
-                  onFailure: (error) => MoveFormMessage.FailedMove({ reason: error.message }),
+                  onFailure: (error) => MoveFormMessage.FailedMove({ reason: reasonOf(error) }),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )

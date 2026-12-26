@@ -216,6 +216,20 @@ const CASES: ReadonlyArray<{
     says: ['2 séances faites sur 3, 1 encore à venir.', 'Tu as été malade 2 jours cette semaine.'],
   },
   {
+    name: 'an illness, then an injury, both over by today',
+    inputs: {
+      ...ON_PLAN,
+      statuses: [
+        { ...ill(day(0)), to: day(0) },
+        { ...ill(day(1), 'injured'), to: day(2) },
+      ],
+    },
+    says: [
+      '2 séances faites sur 3, 1 encore à venir.',
+      'Tu as été malade 1 jour et blessé 2 jours cette semaine.',
+    ],
+  },
+  {
     name: 'an illness that goes on into the week to come',
     inputs: {
       week: day(7),
@@ -432,11 +446,11 @@ describe('weekOf', () => {
     )
     expect(week.reference_weeks).toBe(4)
     expect(week.figures).toStrictEqual([
-      { key: 'hours', value: 3.6667, reference: 2.5, word: 'plus que d’habitude' },
-      { key: 'distance', value: 42, reference: 27, word: 'plus que d’habitude' },
-      { key: 'load', value: 160, reference: 180, word: 'comme d’habitude' },
-      { key: 'ascent', value: 480, reference: 120, word: 'plus que d’habitude' },
-      { key: 'nights', value: 6.4, reference: 7.5, word: 'moins que d’habitude' },
+      { key: 'hours', value: 3.6667, reference: 2.5, word: 'plus que d’habitude', share: null },
+      { key: 'distance', value: 42, reference: 27, word: 'plus que d’habitude', share: null },
+      { key: 'load', value: 160, reference: 180, word: 'comme d’habitude', share: null },
+      { key: 'ascent', value: 480, reference: 120, word: 'plus que d’habitude', share: null },
+      { key: 'nights', value: 6.4, reference: 7.5, word: 'moins que d’habitude', share: null },
     ])
   })
 
@@ -447,9 +461,10 @@ describe('weekOf', () => {
       value: 0.8333,
       reference: 2.5,
       word: '33 % de l’habitude',
+      share: 0.8333 / 2.5,
     })
     const over = weekOf(inputsOf({ activities: [...HISTORY, run(day(0))], today: day(7) }))
-    expect(over.figures[0]?.word).toBe('moins que d’habitude')
+    expect(over.figures[0]).toMatchObject({ word: 'moins que d’habitude', share: null })
   })
 
   test('reads a load no activity measured as unknown, and a week to come as to come', () => {
@@ -461,6 +476,7 @@ describe('weekOf', () => {
       value: null,
       reference: 180,
       word: 'inconnue',
+      share: null,
     })
     expect(unknown.says).toStrictEqual(['La séance prévue est faite.'])
     expect(weekOf(inputsOf({ first_day: null, activities: [] })).change).toBeNull()
@@ -554,10 +570,12 @@ describe('weekOf', () => {
       })
     })
 
-    test('asks for the strength sessions the programme wants', () => {
-      expect(
-        weekOf(inputsOf({ ...ON_PLAN, strength: { target: 2, done: 0 } })).change
-      ).toStrictEqual({
+    test('asks for the strength sessions the days left no longer hold', () => {
+      const none = { ...ON_PLAN, strength: { target: 2, done: 0 } }
+      // Two of them still fit from a Thursday on, a day apart: nothing to change yet
+      expect(weekOf(inputsOf({ ...none, today: day(0) })).change?.kind).toBe('go_on')
+      expect(weekOf(inputsOf(none)).change?.kind).toBe('go_on')
+      expect(weekOf(inputsOf({ ...none, today: day(5) })).change).toStrictEqual({
         kind: 'strength',
         text: 'Cale 2 séances de renfo la semaine prochaine.',
         why: '0 sur 2 cette semaine.',
@@ -584,6 +602,7 @@ describe('weekOf', () => {
     })
 
     test('asks for protein when the diary falls short of the plan', () => {
+      // The day read is not over: its breakfast alone says nothing of it
       const protein = (grams: number, count: number) => ({
         target_g: 140,
         days: Arr.map(Arr.range(0, count - 1), (offset) => ({
@@ -594,9 +613,13 @@ describe('weekOf', () => {
       expect(weekOf(inputsOf({ ...ON_PLAN, protein: protein(110, 4) })).change).toStrictEqual({
         kind: 'protein',
         text: 'Ajoute des protéines, vise 140 g par jour.',
-        why: '110 g par jour en moyenne sur 4 jours notés.',
+        why: '110 g par jour en moyenne sur 3 jours notés.',
         link: 'food',
       })
+      const breakfast = [...protein(140, 3).days, { day: day(3), protein_g: 25 }]
+      expect(
+        weekOf(inputsOf({ ...ON_PLAN, protein: { target_g: 140, days: breakfast } })).change?.kind
+      ).toBe('go_on')
       expect(weekOf(inputsOf({ ...ON_PLAN, protein: protein(130, 4) })).change?.kind).toBe('go_on')
       expect(weekOf(inputsOf({ ...ON_PLAN, protein: protein(90, 2) })).change?.kind).toBe('go_on')
     })

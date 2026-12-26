@@ -132,7 +132,7 @@ const REP_METRES = 200
 const QUALITY_WORDS = /tempo|seuil|threshold|fractionn|vma|intervalles|fartlek|côtes/iu
 
 const isRun = (sport: string | null) => sport !== null && /running/u.test(sport)
-const isStrength = (sport: string | null) => sport === 'strength_training'
+export const isStrength = (sport: string | null) => sport === 'strength_training'
 
 // The day's runs together, when they make a long day: why (an unknown duration or distance counts
 // as none, and is not named), else null

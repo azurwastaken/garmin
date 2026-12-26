@@ -160,11 +160,12 @@ describe('SayBox', () => {
       yield* play.expect(toast).toHaveText('C’est noté.Annuler')
       yield* play.expect(Locator.attr('id', 'say')).toHaveAttribute('popover', 'auto')
 
+      // The last kept is undone first
       yield* play.click(button('Annuler'))
       expect(Arr.drop(names(server.calls), 4)).toStrictEqual([
-        'DeleteFood',
-        'DeleteCaffeine',
         'ForgetThings',
+        'DeleteCaffeine',
+        'DeleteFood',
       ])
       yield* play.expect(toast).toBeAbsent()
     }).pipe(over(server.layer))
@@ -314,6 +315,27 @@ describe('SayBox', () => {
     }).pipe(over(server.layer))
   })
 
+  test.effect('changes the days of a period in place', () => {
+    const server = serverOf({ say: () => Effect.succeed(stillIll(null)) })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'malade depuis lundi')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(row('Période', 'Modifier'))
+      yield* play.type(HtmlLocator.label('Depuis'), '2026-12-22')
+      yield* play.type(HtmlLocator.label('Jusqu’au (vide si tu ne sais pas)'), '2026-12-27')
+      yield* play
+        .expect(drafts)
+        .toHaveText(/Malade depuis mardi 22 décembre, jusqu’au dimanche 27 décembre/u)
+      yield* play.click(button('Garder'))
+      expect(server.calls.at(-1)).toStrictEqual([
+        'SetStatus',
+        { from: '2026-12-22', to: '2026-12-27', kind: 'ill', note: 'malade' },
+      ])
+    }).pipe(over(server.layer))
+  })
+
   test.effect('deletes a kept period that rewrote none when it is undone', () => {
     const server = serverOf({ say: () => Effect.succeed(stillIll(null)) })
     return Effect.gen(function* () {
@@ -357,9 +379,9 @@ describe('SayBox', () => {
         yield* play.click(button('Tout garder'))
         yield* play.click(button('Annuler'))
         expect(Arr.drop(names(server.calls), 4)).toStrictEqual([
-          'DeleteFood',
-          'DeleteCaffeine',
           'ForgetThings',
+          'DeleteCaffeine',
+          'DeleteFood',
         ])
         yield* play.expect(toast).toHaveText('Le serveur ne répond pas.Réessayer d’annuler')
         // It stays while it failed
@@ -388,7 +410,7 @@ describe('SayBox', () => {
     }).pipe(over(server.layer))
   })
 
-  test.effect('keeps « Annuler » for what is kept after the drafts were left', () => {
+  test.effect('leaves and drops no draft while one is being kept', () => {
     const server = serverOf({ remembering: '1 second' })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SayBox, {})
@@ -396,12 +418,65 @@ describe('SayBox', () => {
       yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
       yield* play.click(button('Envoyer'))
       yield* play.click(row('À retenir', 'Garder'))
-      yield* play.click(button('Dire autre chose'))
-      yield* play.expect(toast).toBeAbsent()
+      yield* play.expect(button('Dire autre chose')).toBeDisabled()
+      yield* play.expect(row('Café', 'Retirer')).toBeDisabled()
       yield* TestClock.adjust('1 second')
+      yield* play.click(button('Dire autre chose'))
       yield* play.expect(toast).toHaveText('C’est noté.Annuler')
       yield* play.click(button('Annuler'))
       expect(server.calls.at(-1)).toStrictEqual(['ForgetThings', { ids: [T1] }])
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('says an undo that failed after « C’est noté. » had gone', () => {
+    const server = serverOf({
+      deleteCaffeine: () =>
+        Effect.delay(
+          Effect.fail(new Refused({ status: 500, message: 'Le serveur ne répond pas.' })),
+          '5 seconds'
+        ),
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.click(button('Un double long'))
+      yield* TestClock.adjust('5 seconds')
+      yield* play.click(button('Annuler'))
+      yield* TestClock.adjust('4 seconds')
+      yield* play.expect(toast).toBeAbsent()
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(toast).toHaveText('Le serveur ne répond pas.Réessayer d’annuler')
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('shows when a pain began, to change or to leave out', () => {
+    const pain = {
+      kind: 'note',
+      text: 'mal au genou depuis 3 jours',
+      body: {
+        structure: 'patellar_ligament_r',
+        side: 'right',
+        pain: 4,
+        kind: 'sourde',
+        when: [],
+        since: '2026-12-20',
+      },
+      where: 'Tendon rotulien droit',
+    } as const
+    const server = serverOf({
+      say: () => Effect.succeed({ drafts: [pain], answer: null, dropped: [], at: AT }),
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'mal au genou depuis 3 jours')
+      yield* play.click(button('Envoyer'))
+      yield* play.expect(drafts).toHaveText(/à 4 sur 10, sourde, depuis dimanche 20 décembre/u)
+      yield* play.click(row('Note', 'Modifier'))
+      yield* play.type(HtmlLocator.label('Depuis (vide si tu ne sais pas)'), '2026-12-21')
+      yield* play.expect(drafts).toHaveText(/depuis lundi 21 décembre/u)
+      yield* play.type(HtmlLocator.label('Depuis (vide si tu ne sais pas)'), '')
+      yield* play.expect(drafts).toHaveText(/à 4 sur 10, sourde(?!, depuis)/u)
     }).pipe(over(server.layer))
   })
 

@@ -280,7 +280,8 @@ const undo = (api: Calls, kept: Kept) => {
   }
 }
 
-// Each receipt undone on its own; those that failed come back, to be tried again
+// Each receipt undone on its own, the last kept first: two periods of one key put back what stood
+// before both. Those that failed come back in their order, to be tried again
 export class UndoKept extends Command.Service<UndoKept>()('say/UndoKept', {
   args: { receipts: Schema.Array(KeptJson) },
   success: SayBoxMessage,
@@ -291,7 +292,7 @@ export class UndoKept extends Command.Service<UndoKept>()('say/UndoKept', {
       const api = yield* Api
       return ({ receipts }) =>
         Effect.map(
-          Effect.forEach(receipts, (kept) =>
+          Effect.forEach(Arr.reverse(receipts), (kept) =>
             undo(api, kept).pipe(
               Effect.match({
                 onSuccess: () => Result.succeed(kept),
@@ -303,7 +304,7 @@ export class UndoKept extends Command.Service<UndoKept>()('say/UndoKept', {
             const failed = Arr.getFailures(outcomes)
             return Arr.isReadonlyArrayNonEmpty(failed)
               ? SayBoxMessage.FailedUndo({
-                  receipts: Arr.map(failed, ({ kept }) => kept),
+                  receipts: Arr.reverse(Arr.map(failed, ({ kept }) => kept)),
                   reason: failed[0].reason,
                 })
               : SayBoxMessage.SucceededUndo()

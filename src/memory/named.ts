@@ -244,35 +244,59 @@ const isDayNumber = (text: string, index: number, written: string) => {
 const HOLIDAY = /(?<![a-z])(?:noel|paques|nouvel\s+an|jour\s+de\s+l'an|1er\s+de\s+l'an)(?![a-z])/gu
 const holidays: Reader = (text) => Arr.map(all(HOLIDAY, text), (found) => named(found, DATE, null))
 
+// So many days, weeks, months, years, hours or minutes
+const COUNT = `(\\d{1,3}|${Arr.join(
+  Arr.map(NUMBER_WORDS, ([word]) => word),
+  '|'
+)})\\s*(?:(jours?|semaines?|mois|ans?|annees?|minutes?|min|mn)(?![a-z])|(heures?|h)(?![a-z])(?:\\s?([0-5]\\d)(?!\\d))?)`
+type Count = ReadonlyArray<string | undefined>
+
+// The day so many of them away from `at`, ahead or behind; hours and minutes give a clock too
+const countedFrom = (
+  at: number,
+  [written, other, hours, minutes]: Count,
+  way: 1 | -1
+): { readonly day: string; readonly clock?: string } => {
+  const { day: today } = parisWall(at)
+  const unit = other ?? hours ?? ''
+  const n = way * countOf(written)
+  if (/^(?:h|heures?|min|minutes?|mn)$/u.test(unit)) {
+    const total = Str.startsWith('h')(unit) ? n * 60 + way * Number(minutes ?? 0) : n
+    const wall = parisWall(at + total * 60_000)
+    return { day: wall.day, clock: wall.clock }
+  }
+  if (unit === 'mois') {
+    return { day: addMonths(today, n) }
+  }
+  if (/^(?:ans?|annees?)$/u.test(unit)) {
+    return { day: addMonths(today, n * 12) }
+  }
+  return { day: addDays(today, Str.startsWith('semaine')(unit) ? n * 7 : n) }
+}
+
 // dans 3 jours, sous 48h, d'ici 10 jours, dans 1h30; il y a 2h is behind
-const COUNTED = new RegExp(
-  `(?<![a-z])(dans|sous|d'ici|il\\s+y\\s+a)\\s+(\\d{1,3}|${Arr.join(
-    Arr.map(NUMBER_WORDS, ([word]) => word),
-    '|'
-  )})\\s*(?:(jours?|semaines?|mois|ans?|annees?|minutes?|min|mn)(?![a-z])|(heures?|h)(?![a-z])(?:\\s?([0-5]\\d)(?!\\d))?)`,
-  'gu'
-)
+const COUNTED = new RegExp(`(?<![a-z])(dans|sous|d'ici|il\\s+y\\s+a)\\s+${COUNT}`, 'gu')
 const counted: Reader = (text, said) =>
   Arr.map(all(COUNTED, text), (found): Named => {
-    const [, word, written, other, hours, minutes] = found
-    const unit = other ?? hours ?? ''
-    const n = countOf(written)
-    if (Str.startsWith('il')(word ?? '')) {
-      return named(found, DATE, null)
-    }
-    if (/^(?:h|heures?|min|minutes?|mn)$/u.test(unit)) {
-      const total = Str.startsWith('h')(unit) ? n * 60 + Number(minutes ?? 0) : n
-      const wall = parisWall(said.at + total * 60_000)
-      return { ...named(found, DATE, wall.day), clock: wall.clock }
-    }
-    if (unit === 'mois') {
-      return named(found, DATE, addMonths(said.today, n))
-    }
-    if (/^(?:ans?|annees?)$/u.test(unit)) {
-      return named(found, DATE, addMonths(said.today, n * 12))
-    }
-    return named(found, DATE, addDays(said.today, Str.startsWith('semaine')(unit) ? n * 7 : n))
+    const [, word, ...count] = found
+    return Str.startsWith('il')(word ?? '')
+      ? named(found, DATE, null)
+      : { ...named(found, DATE, null), ...countedFrom(said.at, count, 1) }
   })
+
+// il y a 2h, ça fait 3 jours, depuis une semaine: when it was, for what is told as gone by.
+// « depuis 8h » is a clock, or a few hours: today
+const AGO = new RegExp(`(?<![a-z])(depuis|il\\s+y\\s+a|ca\\s+fait)\\s+${COUNT}`, 'u')
+export const agoIn = (folded: string, at: number) => {
+  const found = AGO.exec(folded)
+  if (found === null) {
+    return null
+  }
+  const [, word, written, other, hours, minutes] = found
+  return word === 'depuis' && hours !== undefined
+    ? { day: parisWall(at).day }
+    : countedFrom(at, [written, other, hours, minutes], -1)
+}
 
 // 03/02/2027, 03/02/27, 12.03.2027, 12-03-2027, 2027-01-12, 3 février 2027: past, it is behind
 const WITH_YEAR = new RegExp(

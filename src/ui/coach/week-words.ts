@@ -17,7 +17,8 @@ export const weekSpan = (week: string, today: string) => {
     return `Du ${shortDate(week)}${year(week)} au ${shortDate(sunday)}${year(sunday)}`
   }
   const sameMonth = Str.slice(week, 0, 7) === Str.slice(sunday, 0, 7)
-  const from = sameMonth ? Str.replace(/^0/u, '')(Str.slice(week, 8, 10)) : shortDate(week)
+  // « 14 », « 1er »: the month is said once when both days share it
+  const from = sameMonth ? Str.replace(/ .*$/u, '')(shortDate(week)) : shortDate(week)
   return `Du ${from} au ${shortDate(sunday)}${year(sunday)}`
 }
 
@@ -75,11 +76,8 @@ export const heroOf = (week: Week): Hero | null => {
   const reference = usual(figure)
   // A week still going under its usual: how far it is, « 48 % de tes 6 h 17 habituelles »
   const share =
-    figure.value !== null &&
-    figure.reference !== null &&
-    figure.reference > 0 &&
-    Str.endsWith('% de l’habitude')(figure.word)
-      ? `${fmt((figure.value / figure.reference) * 100)} % de tes ${hours(figure.reference * 3600)} habituelles`
+    figure.share !== null && figure.reference !== null
+      ? `${fmt(figure.share * 100)} % de tes ${hours(figure.reference * 3600)} habituelles`
       : null
   return {
     label: week.when === 'current' ? 'En mouvement cette semaine' : 'En mouvement',

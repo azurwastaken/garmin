@@ -1,5 +1,6 @@
 import { describe, it as test } from '@effect/vitest'
 import { Effect } from 'effect'
+import { RpcClientError } from 'effect/rpc'
 import { Command, Component } from 'effect/ui'
 import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
 import { Locator } from 'effect/ui/testing'
@@ -91,6 +92,22 @@ describe('MoveForm', () => {
         .toHaveText('Le dimanche 20 décembre a déjà une séance. Choisis un autre jour.')
         .expect(ask('Déplacer au dimanche 20'))
         .toBeDisabled(false)
+    })
+  )
+
+  test.effect('says to look at the week first when no answer came back', () =>
+    Effect.gen(function* () {
+      const cut = new RpcClientError.RpcClientError({
+        reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
+      })
+      const s = yield* HtmlScene.make(MoveForm, props)
+      s.submit(day)
+        .click(confirm)
+        .fail(MoveWorkout, cut)
+        .expect(alert)
+        .toHaveText(
+          'Le serveur ne répond pas. Regarde la semaine avant de recommencer, la séance a pu bouger.'
+        )
     })
   )
 })
