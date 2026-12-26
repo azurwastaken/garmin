@@ -102,9 +102,21 @@
   letter-spacing: var(--voice-spacing);
   text-wrap: balance;
 }
-.goal-story > h2 + .sub {
+.goal-story > h2 + :is(.sub, .goal-obstacle) {
   margin-top: 8px;
   max-width: 40em;
+}
+/* What stops it, a quiet line under why it matters */
+.goal-obstacle {
+  max-width: 40em;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.goal-obstacle > span {
+  margin-right: 8px;
+  color: var(--muted);
+  font-weight: 540;
 }
 
 /* How it holds and how far it is: a ring and a bar, side by side when there is room */

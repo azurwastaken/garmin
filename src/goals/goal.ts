@@ -577,18 +577,20 @@ const measureTyped = (typed: {
 export const goalTyped = (typed: {
   readonly title: string
   readonly why: string
+  readonly obstacle: string
   readonly by: string
   readonly label: string
   readonly unit: string
   readonly start: string
   readonly target: string
-}): Result.Result<GoalInput, string> =>
+}): Result.Result<GoalInput & { readonly obstacle: string | null }, string> =>
   Result.gen(function* () {
     const title = yield* written(typed.title, 200, 'Écris ce que tu veux.')
     const why = yield* optional(typed.why, 1000)
+    const obstacle = yield* optional(typed.obstacle, 1000)
     const by = Str.trim(typed.by)
     if (by !== '' && !isDay(by)) {
       return yield* Result.fail('La date s’écrit AAAA-MM-JJ.')
     }
-    return { title, why, by: by === '' ? null : by, measure: yield* measureTyped(typed) }
+    return { title, why, obstacle, by: by === '' ? null : by, measure: yield* measureTyped(typed) }
   })

@@ -604,6 +604,8 @@ const GoalCardNoDeps = Html.component({
       goal.by !== null && h.p.class('kicker').children(byWords(goal.by, today)),
       h.h2(goal.title),
       goal.why !== null && h.p.class('sub').children(whyWords(goal.why)),
+      goal.obstacle !== null &&
+        h.p.class('goal-obstacle').children(h.span('Ce qui bloque'), goal.obstacle),
       figures &&
         h.div
           .class('goal-figures')

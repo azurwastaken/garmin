@@ -50,6 +50,7 @@ export const READING: Goal = {
   id: GOAL,
   title: 'Lire tous les soirs',
   why: 'je dors mieux sans écran',
+  obstacle: 'le téléphone au lit',
   by: '2027-03-01',
   state: { kind: 'open' },
   measure: {

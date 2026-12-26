@@ -14,12 +14,22 @@ import { CreateGoal, EditGoal, REFETCH_BUDGET } from './commands.ts'
 // A goal's own fields as typed: the new goal's conversation, and the change of an open one's words and
 // date (its measure never changes)
 
-const FieldJson = Schema.Literals(['title', 'why', 'by', 'label', 'unit', 'start', 'target'])
+const FieldJson = Schema.Literals([
+  'title',
+  'why',
+  'obstacle',
+  'by',
+  'label',
+  'unit',
+  'start',
+  'target',
+])
 type Field = typeof FieldJson.Type
 
 const TypedGoalJson = Schema.Struct({
   title: Schema.String,
   why: Schema.String,
+  obstacle: Schema.String,
   by: Schema.String,
   label: Schema.String,
   unit: Schema.String,
@@ -29,7 +39,7 @@ const TypedGoalJson = Schema.Struct({
 type TypedGoal = typeof TypedGoalJson.Type
 
 const NO_MEASURE = { label: '', unit: '', start: '', target: '' }
-const EMPTY: TypedGoal = { title: '', why: '', by: '', ...NO_MEASURE }
+const EMPTY: TypedGoal = { title: '', why: '', obstacle: '', by: '', ...NO_MEASURE }
 
 // A field is held while its form is sent: an answer never erases what was typed meanwhile
 const textField = <M>(
@@ -47,9 +57,11 @@ const textField = <M>(
       .on('input', (event) => changed(event.value))
   )
 
-type Words = Pick<TypedGoal, 'title' | 'why' | 'by'>
+type Words = Pick<TypedGoal, 'title' | 'why' | 'obstacle' | 'by'>
 
-// What, why and by when
+const OBSTACLE = 'Ce qui t’en empêche'
+
+// What, why, what stops it and by when
 const goalFields = <M>(
   h: Html.H<M>,
   typed: Words,
@@ -66,6 +78,12 @@ const goalFields = <M>(
     h,
     { label: 'Pourquoi c’est important', value: typed.why, pending },
     (value) => changed('why', value),
+    { maxlength: '1000' }
+  ),
+  textField(
+    h,
+    { label: OBSTACLE, value: typed.obstacle, pending },
+    (value) => changed('obstacle', value),
     { maxlength: '1000' }
   ),
   h.label(
@@ -94,7 +112,7 @@ const NewGoalMessage = UiSchema.TaggedEnum({
 const NewGoalEvents = UiSchema.TaggedEnum({ Created: { id: InstantSchema } })
 
 // The conversation's questions, one a step; each but the first can be passed
-const STEPS = 4
+const STEPS = 5
 const QUESTIONS: ReadonlyArray<{
   readonly question: string
   readonly hint: string
@@ -108,6 +126,11 @@ const QUESTIONS: ReadonlyArray<{
   {
     question: 'Pourquoi c’est important pour toi ?',
     hint: 'Ce qui te tiendra les jours sans envie.',
+    skip: 'Passer',
+  },
+  {
+    question: 'Qu’est-ce qui t’en empêche ?',
+    hint: 'Ce qui t’a arrêté jusqu’ici. Claude en tient compte dans chaque méthode.',
     skip: 'Passer',
   },
   {
@@ -125,8 +148,9 @@ const QUESTIONS: ReadonlyArray<{
 // What a passed step leaves empty
 const CLEARED: Readonly<Record<number, Partial<TypedGoal>>> = {
   2: { why: '' },
-  3: { by: '' },
-  4: NO_MEASURE,
+  3: { obstacle: '' },
+  4: { by: '' },
+  5: NO_MEASURE,
 }
 
 // What was answered before the step shown, to read back
@@ -135,7 +159,8 @@ const answered = (typed: TypedGoal, step: number) =>
     [
       { step: 1, label: 'Je veux', value: typed.title },
       { step: 2, label: 'Parce que', value: typed.why },
-      { step: 3, label: 'D’ici le', value: typed.by },
+      { step: 3, label: 'Ce qui bloque', value: typed.obstacle },
+      { step: 4, label: 'D’ici le', value: typed.by },
     ],
     (answer) => answer.step < step && Str.trim(answer.value) !== ''
   )
@@ -166,6 +191,14 @@ const stepFields = <M>(
       )
     }
     case 3: {
+      return textField(
+        h,
+        { label: OBSTACLE, value: typed.obstacle, pending },
+        (value) => changed('obstacle', value),
+        { maxlength: '1000' }
+      )
+    }
+    case 4: {
       return h.label(
         'D’ici le',
         h.input
@@ -206,7 +239,7 @@ const stepFields = <M>(
   }
 }
 
-// A new goal as a conversation: what, why, by when, how it is measured, one question a step, what
+// A new goal as a conversation: what, why, what stops it, by when, how it is measured, one question a step, what
 // was answered read back above. Created, it tells the page, which shows it to choose its method.
 const NewGoalNoDeps = Html.component({
   name: 'NewGoal',
@@ -343,17 +376,19 @@ const GoalEditMessage = UiSchema.TaggedEnum({
 const EditedJson = Schema.Struct({
   title: Schema.NullOr(Schema.String),
   why: Schema.NullOr(Schema.String),
+  obstacle: Schema.NullOr(Schema.String),
   by: Schema.NullOr(Schema.String),
 })
-const UNTOUCHED = { title: null, why: null, by: null }
+const UNTOUCHED = { title: null, why: null, obstacle: null, by: null }
 
 const shownOf = (typed: typeof EditedJson.Type, goal: GoalView): Words => ({
   title: typed.title ?? goal.title,
   why: typed.why ?? goal.why ?? '',
+  obstacle: typed.obstacle ?? goal.obstacle ?? '',
   by: typed.by ?? goal.by ?? '',
 })
 
-// « Modifier l’objectif »: its words and its date
+// « Modifier l’objectif »: its words, what stops it and its date
 const GoalEditNoDeps = Html.component({
   name: 'GoalEdit',
   props: Schema.Struct({ goal: Json<GoalView>() }),
@@ -376,9 +411,9 @@ const GoalEditNoDeps = Html.component({
         ? $.model
         : Result.match(goalTyped({ ...shownOf($.model.typed, $.props.goal), ...NO_MEASURE }), {
             onFailure: (error) => $.evolve({ error }),
-            onSuccess: ({ title, why, by }) =>
+            onSuccess: ({ title, why, obstacle, by }) =>
               $.evolve({ pending: true, error: null }).run(
-                EditGoal.make({ id: $.props.goal.id, title, why, by }).pipe(
+                EditGoal.make({ id: $.props.goal.id, title, why, obstacle, by }).pipe(
                   Command.match({
                     onSuccess: () => GoalEditMessage.SucceededEditGoal(),
                     onFailure: (error) =>
