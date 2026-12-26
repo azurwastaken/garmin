@@ -320,8 +320,9 @@ export const nutrition = (span: (typeof NUTRITION_SPANS)[number]) =>
   Nutrition.use((service) => service.view(span))
 export type NutritionView = Effect.Success<ReturnType<typeof nutrition>>
 
-// The /repas page: a day's foods by meal against its target (today by default, and for a day to
-// come), the week up to it, the foods eaten often, and whether Claude can read here
+// The /repas page: a day's foods by meal against its target and its type (today by default, and
+// for a day to come), the week up to it, the foods eaten often, whether Claude can read here; and
+// today's alone, its supplements to take and a day of meal ideas
 export const foodDay = (asked: string | undefined) =>
   Effect.gen(function* () {
     const now = parisWall(yield* Clock.currentTimeMillis)
@@ -334,10 +335,13 @@ export const foodDay = (asked: string | undefined) =>
       // Today's meal by the clock, where a food goes by default; another day asks for it
       meal: day === today ? mealAt(now.clock) : null,
       target: view.target,
+      type: view.day.type,
       eaten: view.eaten,
       days: view.eaten_days,
       recents: yield* Diary.use((diary) => diary.recents),
       assistant: Option.isSome(yield* Assistant),
+      supplements: day === today ? view.supplements : null,
+      ideas: day === today ? view.ideas : null,
     }
   })
 export type FoodDayView = Effect.Success<ReturnType<typeof foodDay>>

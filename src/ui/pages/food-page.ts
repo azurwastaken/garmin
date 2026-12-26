@@ -12,12 +12,17 @@ import { foodLead } from '../food/words.ts'
 import { Icon } from '../kit/icons.ts'
 import { lastRead } from '../last-read.ts'
 import { WeekCard } from '../nutrition/eaten-section.ts'
+import { IdeasSection } from '../nutrition/ideas-section.ts'
+import { NutrientsFold, SupplementsToday } from '../nutrition/supplements-section.ts'
 import { GetFoodDay } from '../queries/get-food-day.ts'
 import { AppRoute } from '../routes.ts'
 
 // The food diary of a day (?day=, today by default; a day to come shows today): what is left of its
-// target in one sentence and a ring, the way to add (a sentence, a photo, the foods eaten often, by
-// hand), its four meals, and the week beside. The nutrition part's.
+// target in one sentence and a ring, today's target from its type of day, the way to add (a
+// sentence, a photo, the foods eaten often, by hand), its four meals. Beside them, from 1024px,
+// today's supplements to tick, a day of meal ideas (open while nothing is noted), the week, and
+// folded the supplements' nutrients and how it counts. Another day is its diary and its week
+// alone. The nutrition part's: the weight, its plan and its peak are /nutrition's.
 
 // A day's page: today's has no ?day=
 const hrefOf = (day: string, today: string) =>
@@ -53,7 +58,10 @@ const Method = <M>(h: Html.H<M>) =>
   h.details.children(
     h.summary('Comment c’est calculé'),
     h.p.children(
-      'La cible du jour vient de ton plan, selon ta séance. Un total « au moins » (≥) compte un aliment qui ne donne pas tout, ce qu’il reste est alors dit « environ ». Les glucides et les lipides se lisent en part des kcal mangées, car le plan ne leur donne pas de cible.'
+      'La cible du jour vient de ton plan, selon ta séance, faite ou prévue. Un total « au moins » (≥) compte un aliment qui ne donne pas tout, ce qu’il reste est alors dit « environ ». Les barres des glucides et des lipides montrent leur part des kcal mangées, car le plan ne leur donne pas de cible.'
+    ),
+    h.p.children(
+      'Les idées de repas partent de recettes dont les portions grandissent ou rapetissent pour tenir ta cible. Leurs kcal et leurs protéines viennent de la table CIQUAL de l’ANSES.'
     ),
     h.p.children(
       'Un jour sans rien de noté (–) n’est pas un jour sans manger. Les aliments venus de Yazio se changent dans Yazio.'
@@ -75,7 +83,8 @@ const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => {
     h.div.class('with-pane').children(
       h.div.class('food-main').children(
         // Another day with nothing noted has nothing to weigh: the sentence says it
-        (isToday || view.eaten.logged) && DayHero(h, view.eaten, view.target, isToday),
+        (isToday || view.eaten.logged) &&
+          DayHero(h, view.eaten, view.target, isToday ? view.type : null),
         AddFood(h, {
           // A day of its own: another day's page starts its list afresh
           key: view.day,
@@ -92,8 +101,13 @@ const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => {
       h.div
         .class('pane')
         .children(
+          view.supplements !== null &&
+            SupplementsToday(h, { key: view.today, props: { day: view.supplements } }),
+          view.ideas !== null && IdeasSection(h, { ideas: view.ideas, open: !view.eaten.logged }),
           WeekCard(h, { days: view.days, day: view.day, today: view.today }),
-          h.div.class('card folds').children(Method(h))
+          h.div
+            .class('card folds')
+            .children(view.supplements !== null && NutrientsFold(h, view.supplements), Method(h))
         )
     ),
   ]

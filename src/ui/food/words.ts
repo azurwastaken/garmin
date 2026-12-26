@@ -1,7 +1,8 @@
 import { fmt } from '../../format.ts'
 import type { Eaten } from '../../nutrition/eaten.ts'
 import { proteinLags } from '../../nutrition/plan.ts'
-import type { DayTarget } from '../../nutrition/plan.ts'
+import type { DayTarget, DayType } from '../../nutrition/plan.ts'
+import { DAY_LABEL } from '../nutrition/words.ts'
 
 // What /repas says of a day, in the coach's words, and the figures its ring and bars draw. A total
 // one of the foods does not give is at least what it shows, so what is left of it is about.
@@ -26,11 +27,23 @@ const leftWords = (day: Day, target: DayTarget) => {
     : `${kcalLeft}, dont ${grams} de protéines.`
 }
 
-// The page's sentence: what is left of today, or what another day was
+// Today's target, from its type of day: « Jour facile, 2 500 kcal et 125 g de protéines. », and
+// what a run asks on the way
+export const targetWords = (type: DayType, target: DayTarget) => {
+  const carbs = target.run_carbs_g_per_h
+  const run =
+    carbs === null
+      ? ''
+      : ` Pendant la sortie, ${fmt(carbs.min)} à ${fmt(carbs.max)}\u00A0g de glucides par heure.`
+  return `${DAY_LABEL[type]}, ${kcal(target.kcal)} et ${fmt(target.protein_g)}\u00A0g de protéines.${run}`
+}
+
+// The page's sentence: what is left of today, or what another day was. Today's target is said
+// under the ring, not here
 export const foodLead = (day: Day, target: DayTarget, isToday: boolean) => {
   if (!day.logged) {
     return isToday
-      ? `Rien de noté aujourd’hui. Ta cible est de ${kcal(target.kcal)}, dont ${fmt(target.protein_g)}\u00A0g de protéines.`
+      ? 'Rien de noté aujourd’hui. Note ton premier repas, le compte se fait seul.'
       : 'Rien de noté ce jour-là. Un jour sans rien de noté n’est pas un jour sans manger.'
   }
   const unsure = day.partial.includes('kcal')
