@@ -4,11 +4,14 @@ import { Component, Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { DayView } from '../../day/day.ts'
+import { minuteOf } from '../../days.ts'
 import { DEFAULT_HOME } from '../../features.ts'
 import type { Feature, Home } from '../../features.ts'
+import { sunOf } from '../day/dial.ts'
 import { HomeBoard } from '../day/home-board.ts'
 import { HomeDial } from '../day/home-dial.ts'
 import { HomeThread } from '../day/home-thread.ts'
+import { lightOf, PaintSky, tintOf } from '../day/sky.ts'
 import { lastRead } from '../last-read.ts'
 import { GetDay } from '../queries/get-day.ts'
 import { GetSettings } from '../queries/get-settings.ts'
@@ -38,11 +41,19 @@ const HomeNoDeps = Html.component({
     const features: ReadonlyArray<Feature> = settings?.features ?? []
     const home = settings?.home ?? DEFAULT_HOME
     const day: DayView | undefined = Option.getOrUndefined(AsyncResult.value(h.queries.day))
+    const sun = day && { minutes: minuteOf(day.clock), ...sunOf(day.today) }
     return h.main
       .class('home')
-      .attrs({ 'data-part': day?.part, 'data-home': home })
+      .attrs({ 'data-sky': day && sun && tintOf(day.part, lightOf(sun)), 'data-home': home })
       .children(
-        lastRead(h, h.queries.day, 'Ta journée ne se charge pas.', (view) =>
+        day !== undefined &&
+          sun !== undefined &&
+          h.canvas
+            .key(`sky ${day.today} ${day.clock}`)
+            .class('sky')
+            .attr('aria-hidden', 'true')
+            .onMount(PaintSky(sun)),
+        ...lastRead(h, h.queries.day, 'Ta journée ne se charge pas.', (view) =>
           ARRANGED[home](h, view, features)
         )
       )

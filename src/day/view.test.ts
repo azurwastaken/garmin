@@ -1,11 +1,18 @@
 import { Array as Arr, Option, pipe } from 'effect'
 import { describe, expect, test } from 'vitest'
 
+import { instantOf } from '../caffeine/intake.ts'
+import type { Thing } from '../memory/thing.ts'
+import type { ListedRace } from '../races/races.ts'
+import { SlugSchema } from '../races/slug.ts'
+
 import { painSubject } from './brief.ts'
 import type { Brief, Span } from './day.ts'
 import {
   activity,
+  at,
   caffeine,
+  DAY,
   dayInput,
   food,
   night,
@@ -18,6 +25,28 @@ import {
 import type { Situation } from './testing.ts'
 import { dayViewOf } from './view.ts'
 
+const OFF = { connected: false, trouble: 'Garmin non connecté', syncing: false, last_ok: null }
+
+const raceOn = (date: string): ListedRace => ({
+  _tag: 'Race',
+  slug: SlugSchema.make('ronde'),
+  name: 'Ronde des Cratères',
+  date,
+  km: 26.3,
+  d_plus: 1100,
+  d_minus: 1100,
+  km_effort: 37,
+  planned: true,
+  predicted_s: 10_560,
+})
+
+const CHICKEN: Thing = {
+  id: instantOf(at('06:00', '2026-12-01')),
+  text: 'Sortir le poulet du congélateur',
+  due: { day: DAY, clock: '19:00' },
+  done: null,
+}
+
 const textOf = (span: Span) => (typeof span === 'string' ? span : span.text)
 const said = (brief: Brief) => [
   brief.hello,
@@ -29,12 +58,22 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
   [
     'good night and a session',
     { clock: '07:42', planned: [session('Footing 45’')] },
-    ['Bonjour.', 'Tu as bien dormi, 7 h 21, et ton cœur est calme.', 'Fais la séance prévue.'],
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Fais la séance prévue.',
+      '[Voir la séance → /semaine]',
+    ],
   ],
   [
     'short night but the body ready',
     { clock: '07:42', night: night(19_800), planned: [session('Footing 45’')] },
-    ['Bonjour.', 'Nuit courte, 5 h 30, mais ton corps est prêt.', 'Fais la séance prévue.'],
+    [
+      'Bonjour.',
+      'Nuit courte, 5 h 30, mais ton corps est prêt.',
+      'Fais la séance prévue.',
+      '[Voir la séance → /semaine]',
+    ],
   ],
   [
     'orange',
@@ -48,7 +87,12 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
         }),
       ],
     },
-    ['Bonjour.', 'Tu as dormi 7 h 21, mais ton corps récupère encore.', "Remplace par 30' facile."],
+    [
+      'Bonjour.',
+      'Tu as dormi 7 h 21, mais ton corps récupère encore.',
+      "Remplace par 30' facile.",
+      '[Voir la séance → /semaine]',
+    ],
   ],
   [
     'red',
@@ -66,7 +110,12 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
   [
     'no night yet',
     { clock: '06:10', readings: readings(null), night: null, planned: [session('Footing 45’')] },
-    ['Bonjour.', 'La montre n’a pas encore envoyé ta nuit.', 'Fais la séance prévue.'],
+    [
+      'Bonjour.',
+      'La montre n’a pas encore envoyé ta nuit.',
+      'Fais la séance prévue.',
+      '[Voir la séance → /semaine]',
+    ],
   ],
   [
     'too few nights',
@@ -112,6 +161,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Tu es en voyage.',
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
       'Fais la séance prévue.',
+      '[Voir la séance → /semaine]',
     ],
   ],
   [
@@ -141,7 +191,12 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
         session('Renfo A', { sport: 'strength_training', kind: 'strength' }),
       ],
     },
-    ['Bonjour.', 'Tu as bien dormi, 7 h 21, et ton cœur est calme.', 'Fais les séances prévues.'],
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Fais les séances prévues.',
+      '[Voir la séance → /semaine]',
+    ],
   ],
   [
     'a pain that caps running',
@@ -151,12 +206,18 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
       'Ton tendon rotulien droit est à 3 sur 10.',
       'Fais la séance prévue en facile, arrête si la douleur dépasse 3/10.',
+      '[Voir la séance → /semaine]',
     ],
   ],
   [
     'the afternoon with the session still to do',
     { clock: '15:20', planned: [session('Footing 45’')] },
-    ['Bon après-midi.', 'Il te reste 45 min de course.', 'Fais la séance prévue.'],
+    [
+      'Bonjour.',
+      'Il te reste 45 min de course.',
+      'Fais la séance prévue.',
+      '[Voir la séance → /semaine]',
+    ],
   ],
   [
     'the evening with food left to eat',
@@ -194,7 +255,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       planned: [session('Footing 45’')],
       plan: tooFew,
     },
-    ['Bon après-midi.', 'Séance faite, 45 min de course.', 'Tout est fait pour aujourd’hui.'],
+    ['Bonjour.', 'Séance faite, 45 min de course.', 'Tout est fait pour aujourd’hui.'],
   ],
   [
     'bedtime near',
@@ -209,7 +270,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
   [
     'past midnight',
     { clock: '00:40' },
-    ['Il est tard.', 'Couche-toi maintenant, chaque heure de sommeil compte.'],
+    ['Il est tard.', 'Couche-toi maintenant. Il te reste 6 h 30 de sommeil.'],
   ],
   [
     'only the core on',
@@ -264,6 +325,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
       'Ton quadriceps droit est à 4 sur 10, et ça monte.',
       "Remplace par 30' facile, arrête si la douleur dépasse 3/10.",
+      '[Voir la séance → /semaine]',
     ],
   ],
   [
@@ -279,6 +341,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Tu es en voyage.',
       'Ton tendon rotulien droit est à 3 sur 10.',
       'Fais la séance prévue en facile, arrête si la douleur dépasse 3/10.',
+      '[Voir la séance → /semaine]',
     ],
   ],
   [
@@ -292,7 +355,58 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Bonjour.',
       'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
       'Fais la séance prévue.',
-      '[Connecter Garmin → /garmin]',
+      '[Voir la séance → /semaine]',
+    ],
+  ],
+  [
+    'bed past its hour, Garmin disconnected',
+    { clock: '22:40', plan: planned(615), garmin: OFF },
+    ['Bonsoir.', 'Il est l’heure d’aller au lit. Il te reste 8 h 30 de sommeil.'],
+  ],
+  [
+    'in the night, Garmin disconnected',
+    { clock: '02:30', garmin: OFF },
+    ['Il est tard.', 'Couche-toi maintenant. Il te reste 4 h 40 de sommeil.'],
+  ],
+  [
+    'the session still to do while a thing is now',
+    { clock: '18:30', planned: [session('Footing 45’')], things: [CHICKEN] },
+    ['Bonsoir.', 'Fais la séance prévue.', 'Au lit vers 23:10 pour 8 h de sommeil.'],
+  ],
+  [
+    'a race tomorrow, and a pain',
+    {
+      clock: '07:42',
+      planned: [session('Footing 20’')],
+      pains: [pain(3)],
+      races: [raceOn('2026-12-08')],
+    },
+    [
+      'Bonjour.',
+      'Demain, la Ronde des Cratères, 26,3 km.',
+      'Ton tendon rotulien droit est à 3 sur 10.',
+      'Fais la séance prévue en facile, arrête si la douleur dépasse 3/10.',
+      '[Voir la séance → /semaine]',
+    ],
+  ],
+  [
+    'the evening before a race',
+    { clock: '19:00', races: [raceOn('2026-12-08')], food: food([{ kcal: 2300, protein_g: 128 }]) },
+    [
+      'Bonsoir.',
+      'Demain, la Ronde des Cratères, 26,3 km.',
+      'Au lit vers 23:10 pour 8 h de sommeil.',
+      '[Noter le dîner → /repas]',
+    ],
+  ],
+  [
+    'the day of a race',
+    { clock: '06:30', races: [raceOn(DAY)] },
+    [
+      'Bonjour.',
+      'C’est le jour de la Ronde des Cratères.',
+      // The morning's own words: it does not know of the race
+      'Rien de prévu : repos, ou une sortie libre facile.',
     ],
   ],
 ]
@@ -338,6 +452,30 @@ describe('the day', () => {
       sport: 'strength_training',
       href: '/renfo/seance?id=B&variant=maison',
     })
+  })
+
+  test('opens the week for a session that is no strength session, and says its time there', () => {
+    const afternoon = dayViewOf(
+      dayInput({ clock: '14:00', planned: [session('Footing 45’', { minutes: 45 })] })
+    )
+    expect(afternoon.anytime[0]).toMatchObject({ kind: 'session', href: '/semaine' })
+    expect(afternoon.brief.action).toStrictEqual({ label: 'Voir la séance', href: '/semaine' })
+    expect(afternoon.brief.lines[0]).toStrictEqual([
+      'Il te reste ',
+      { text: '45 min', href: '/semaine' },
+      ' de course.',
+    ])
+    const evening = dayViewOf(
+      dayInput({
+        clock: '19:00',
+        activities: [activity(1, '07:00', { minutes: 50 }), activity(2, '12:00', { minutes: 40 })],
+      })
+    )
+    expect(evening.brief.lines).toContainEqual([
+      '2 séances faites, ',
+      { text: '1 h 30', href: '/semaine' },
+      ' en tout.',
+    ])
   })
 
   test('says the night with its clocks and normals, the light, the week and the load', () => {

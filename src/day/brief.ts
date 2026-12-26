@@ -8,7 +8,7 @@ import type { StatusPeriod } from '../morning/status.ts'
 import type { Light, Verdict } from '../today.ts'
 import { AppRoute } from '../ui/routes.ts'
 
-import type { Brief, DayGarmin, Energy, Moment, Part, Span } from './day.ts'
+import type { Brief, DayGarmin, DayRace, Energy, Moment, Part, Span } from './day.ts'
 import { sleepSaid } from './moments.ts'
 import type { WeekActivity } from './week.ts'
 
@@ -34,17 +34,21 @@ export interface BriefInput {
   // Today's
   readonly activities: ReadonlyArray<WeekActivity>
   readonly energy: Energy | null
-  readonly bed: { readonly clock: string; readonly sleep_s: number } | null
+  // past: its hour is gone, and sleep_s is what is left before the wake
+  readonly bed: { readonly clock: string; readonly sleep_s: number; readonly past: boolean } | null
   // The day's, timed and anytime
   readonly moments: ReadonlyArray<Moment>
   readonly garmin: DayGarmin
+  // The nearest race to come
+  readonly race: DayRace | null
 }
 
 type Line = ReadonlyArray<Span>
 
 const HELLO: Record<Part, string> = {
   morning: 'Bonjour.',
-  afternoon: 'Bon après-midi.',
+  // « Bon après-midi » is said when leaving
+  afternoon: 'Bonjour.',
   evening: 'Bonsoir.',
   night: 'Il est tard.',
 }
@@ -185,6 +189,10 @@ const genderOf = (name: string): Gender => {
   return FEMININE.has(first) ? 'f' : 'm'
 }
 
+// Accents taken off first (NFD); an h is left out, « ta hanche »
+// cspell:disable-next-line
+const STARTS_WITH_A_VOWEL = /^[aeiou]/u
+
 const POSSESSIVE: Record<Gender, string> = { m: 'Ton', f: 'Ta', pl: 'Tes' }
 const SIDE: Record<'droit' | 'gauche', Record<Gender, string>> = {
   droit: { m: 'droit', f: 'droite', pl: 'droits' },
@@ -207,7 +215,10 @@ export const painSubject = (label: string): string => {
   const gender = everyday ?? genderOf(name)
   const side = parts?.[3] === 'droit' || parts?.[3] === 'gauche' ? parts[3] : null
   // « Ton épaule »: a feminine word that starts with a vowel takes ton
-  const possessive = gender === 'f' && /^[aeiouhéèêâîôû]/u.test(name) ? 'Ton' : POSSESSIVE[gender]
+  const possessive =
+    gender === 'f' && STARTS_WITH_A_VOWEL.test(Str.normalize('NFD')(name))
+      ? 'Ton'
+      : POSSESSIVE[gender]
   const verb = gender === 'pl' ? 'sont' : 'est'
   return `${possessive} ${name}${side === null ? '' : ` ${SIDE[side][gender]}`} ${verb}`
 }
@@ -262,7 +273,7 @@ const doneLine = (activities: ReadonlyArray<WeekActivity>): Line | null => {
   const total = Num.sumAll(Arr.map(activities, (activity) => activity.minutes))
   return [
     `${fmt(activities.length)} séances faites, `,
-    link(lasted(total), AppRoute.Activities.href()),
+    link(lasted(total), AppRoute.Week.href()),
     ' en tout.',
   ]
 }
@@ -277,7 +288,7 @@ const leftLine = (moments: ReadonlyArray<Moment>): Line =>
     onSome: ({ minutes, sport }) =>
       minutes === null || sport === null
         ? ['Ta séance du jour reste à faire.']
-        : [`Il te reste ${lasted(minutes)} ${sportWords(sport)}.`],
+        : ['Il te reste ', link(lasted(minutes), AppRoute.Week.href()), ` ${sportWords(sport)}.`],
   })
 
 const missedLine = (moments: ReadonlyArray<Moment>): Line | null =>
@@ -310,14 +321,30 @@ const energyLine = (energy: Energy | null, part: Part): Line | null => {
   return null
 }
 
-const bedLine = (bed: BriefInput['bed']): Line | null =>
-  bed === null
-    ? null
+const bedLine = (bed: BriefInput['bed']): Line | null => {
+  if (bed === null) {
+    return null
+  }
+  const sleep = link(sleepSaid(bed.sleep_s), AppRoute.Sleep.href())
+  return bed.past
+    ? ['Il est l’heure d’aller au lit. Il te reste ', sleep, ' de sommeil.']
     : [
         'Au lit vers ',
         link(bed.clock, AppRoute.Sleep.href()),
         ` pour ${sleepSaid(bed.sleep_s)} de sommeil.`,
       ]
+}
+
+// The race of today or of tomorrow, its name the way to its page
+const raceLine = (race: DayRace | null): Line | null => {
+  if (race === null || race.days > 1) {
+    return null
+  }
+  const name = link(race.name, AppRoute.Race.href({ params: { slug: race.slug } }))
+  return race.days === 0
+    ? ['C’est le jour de la ', name, '.']
+    : ['Demain, la ', name, `, ${fmt(race.km, 1)} km.`]
+}
 
 const LEFT: ReadonlySet<Moment['state']> = new Set(['now', 'ahead', 'late'])
 
@@ -338,9 +365,19 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
         input.status?.kind === 'ill' || (input.status !== null && pain !== null)
           ? null
           : nightLine(input)
+      // A race near takes the night's place, and the pain gives way to it rather than the decision
+      const race = raceLine(input.race)
+      if (race !== null) {
+        const said = Arr.filter([statusLine(input.status), race, pain], (line) => line !== null)
+        return [...Arr.take(said, decision === null ? 3 : 2), decision]
+      }
       return [statusLine(input.status), night, pain, decision]
     }
     case 'afternoon': {
+      const race = raceLine(input.race)
+      if (race !== null) {
+        return [race, Option.isSome(pendingSession(moments)) ? leftLine(moments) : null, decision]
+      }
       return Option.isSome(pendingSession(moments))
         ? [leftLine(moments), painLine(input), decision]
         : [
@@ -352,17 +389,35 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
     }
     case 'evening': {
       const bedNear = Arr.some(moments, (moment) => moment.kind === 'bed' && moment.state === 'now')
+      const pending = Arr.some(
+        moments,
+        (moment) =>
+          moment.kind === 'session' && (moment.state === 'now' || moment.state === 'ahead')
+      )
+      const race = raceLine(input.race)
+      if (race !== null) {
+        return [race, pending && !bedNear ? decision : null, bedLine(input.bed)]
+      }
       return bedNear
         ? [bedLine(input.bed), doneLine(input.activities), energyLine(input.energy, part)]
         : [
-            Option.isSome(pendingSession(moments)) ? decision : null,
+            // The session not done yet, even while something else is now
+            pending ? decision : null,
             doneLine(input.activities) ?? missedLine(moments),
             energyLine(input.energy, part),
             bedLine(input.bed),
           ]
     }
     case 'night': {
-      return [['Couche-toi maintenant, chaque heure de sommeil compte.']]
+      return [
+        input.bed === null
+          ? ['Couche-toi maintenant, chaque heure de sommeil compte.']
+          : [
+              'Couche-toi maintenant. Il te reste ',
+              link(sleepSaid(input.bed.sleep_s), AppRoute.Sleep.href()),
+              ' de sommeil.',
+            ],
+      ]
     }
   }
 }
@@ -384,6 +439,10 @@ const PLAYER = AppRoute.StrengthSession.href()
 
 const actionOf = (input: BriefInput): Brief['action'] => {
   const now = Arr.findFirst(input.moments, (moment) => moment.state === 'now')
+  // Bedtime asks for nothing but sleep
+  if (input.part === 'night' || Option.exists(now, (moment) => moment.kind === 'bed')) {
+    return null
+  }
   const session = Option.filter(now, (moment) => moment.kind === 'session' && moment.href !== null)
   if (Option.isSome(session) && session.value.href !== null) {
     const { href } = session.value

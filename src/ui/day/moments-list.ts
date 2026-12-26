@@ -19,6 +19,10 @@ export const MomentMark = <M>(h: Html.H<M>, moment: Moment, size = 18) =>
     .attr('data-place', moment.place)
     .children(Icon(h, momentIcon(moment), size))
 
+// A row says no hour for what has none, nor « Fait » beside the box that shows it
+const saysWhen = ({ clock, state, tick }: Moment) =>
+  clock !== null || (state !== 'ahead' && (state !== 'done' || tick === null))
+
 const Row = <M>(h: Html.H<M>, moment: Moment, today: string) =>
   h.li
     .key(moment.id)
@@ -34,8 +38,8 @@ const Row = <M>(h: Html.H<M>, moment: Moment, today: string) =>
             : h.a.class('moment-title').attr('href', moment.href).children(moment.title),
           moment.detail !== null && h.small(moment.detail)
         ),
-      (moment.clock !== null || moment.state !== 'ahead') &&
-        h.span.class('moment-when').children(momentWhen(moment)),
+      saysWhen(moment) &&
+        h.span.class('moment-when', moment.clock === null && 'said').children(momentWhen(moment)),
       MomentTick(h, moment, { today, look: 'box' })
     )
 
@@ -57,7 +61,7 @@ export const DoneFold = <M>(h: Html.H<M>, done: ReadonlyArray<Moment>, today: st
         h.span
           .class('day-marks')
           .children(
-            Arr.map(Arr.take(done, 5), (moment) => MomentMark(h, moment, 16).key(moment.id))
+            Arr.map(Arr.take(done, 4), (moment) => MomentMark(h, moment, 15).key(moment.id))
           ),
         h.span(`${plural(done.length, 'moment')} depuis ce matin`)
       ),

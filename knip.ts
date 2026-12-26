@@ -6,6 +6,8 @@ export default {
     'src/read-only.ts',
     // The routes `vite dev` hands every other request to (vite.config.ts)
     'src/server/dev.ts',
+    // The new home's query: the page the redesign draws reads it (feat/redesign)
+    'src/ui/queries/get-day.ts',
   ],
   project: ['src/**/*.ts', 'test/**/*.ts'],
   ignoreDependencies: [
