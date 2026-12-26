@@ -1379,6 +1379,10 @@
 :root .body-pains .body-row-foot {
   padding: 0 0 12px;
 }
+/* No night yet: the words as wide as a test's first step, not a band across the page */
+:root :is(.sleep-page, .analyses-page) > .empty {
+  max-width: 640px;
+}
 /* Claude's reading without the sign-in: words to read, not a footnote */
 :root .blood-reading .ask:not(:has(button)) > .ask-sent {
   color: var(--ink-2);
@@ -1467,9 +1471,6 @@
     grid-area: 3 / 2;
     max-width: none;
     margin: 0;
-  }
-  :root main.blood-page > .with-pane ~ .blood-import:has(.blood-check) {
-    grid-area: 6 / 1;
   }
   :root main.blood-page > .blood-delete {
     grid-area: 4 / 2;
