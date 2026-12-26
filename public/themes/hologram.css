@@ -329,6 +329,14 @@
   stroke: var(--ink);
 }
 
+/* The night's stages as lights on black: light sleep, the longest, the brightest, deep the dimmest
+   violet, awake the grey of the axes */
+:root .sleep-page {
+  --stage-light: color-mix(in srgb, var(--place) 45%, var(--ink));
+  --stage-rem: var(--place);
+  --stage-deep: color-mix(in srgb, var(--place) 62%, var(--surface));
+}
+
 /* Panels arrive as the screen lights them: by their opacity alone, never from nothing */
 @media (prefers-reduced-motion: no-preference) {
   :root :is(.card, .hud-panel, .dial, .hero) {
