@@ -418,6 +418,16 @@ describe('HomePage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('leaves out of the night a measure it does not have', () => {
+    const night = FULL.night === null ? null : { ...FULL.night, hrv: null }
+    const { layer } = homeOf({ ...FULL, night })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.expect(text('Cœur au repos 54 bpm')).toExist()
+      yield* play.expect(text('HRV')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
   test.effect('names the body part of a note as plain words while the body map is off', () => {
     const { layer } = homeOf(FULL, { features: Arr.filter(FEATURES, (one) => one !== 'body') })
     return Effect.gen(function* () {

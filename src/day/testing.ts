@@ -14,7 +14,7 @@ import { eatenOn } from '../nutrition/eaten.ts'
 import type { FoodEntry } from '../nutrition/eaten.ts'
 import type { ListedRace } from '../races/races.ts'
 import type { Plan } from '../sleep-insights.ts'
-import type { Night } from '../stats.ts'
+import type { Night, SleepNight } from '../stats.ts'
 import type { Reading } from '../today.ts'
 
 import type { DayGarmin } from './day.ts'
@@ -84,6 +84,33 @@ export const night = (sleep_s: number | null = 26_460, day = DAY): Night => ({
   readiness: 70,
   body_battery_wake: 80,
   vo2max: 52,
+})
+
+// A night as the sleep page reads it, only its length known
+export const sleepNight = (day: string, sleep_s: number | null): SleepNight => ({
+  day,
+  sleep_start: null,
+  sleep_end: null,
+  bed_min: null,
+  wake_min: null,
+  sleep_s,
+  deep_s: null,
+  light_s: null,
+  rem_s: null,
+  awake_s: null,
+  nap_s: null,
+  sleep_score: null,
+  hrv: null,
+  hrv_weekly: null,
+  hrv_status: null,
+  hrv_baseline_low: null,
+  hrv_baseline_high: null,
+  resting_hr: null,
+  respiration_avg: null,
+  spo2_avg: null,
+  body_battery_charged: null,
+  body_battery_wake: null,
+  readiness: null,
 })
 
 export const activity = (
@@ -179,6 +206,7 @@ export interface Situation {
   readonly readings?: ReadonlyArray<Reading>
   readonly plan?: Plan
   readonly night?: Night | null
+  readonly sleep_nights?: ReadonlyArray<SleepNight>
   readonly activities?: ReadonlyArray<WeekActivity>
   readonly planned?: ReadonlyArray<WeekPlanned>
   readonly pains?: ReadonlyArray<ReturnType<typeof pain>>
@@ -220,6 +248,7 @@ export const dayInput = (situation: Situation): DayInput => {
     morning,
     sleep_plan: plan,
     night: lastNight,
+    sleep_nights: situation.sleep_nights ?? [],
     facts: {
       sleep:
         lastNight === null

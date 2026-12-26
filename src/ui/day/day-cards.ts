@@ -60,8 +60,18 @@ const EnergyCard = <M>(h: Html.H<M>, energy: Energy, href: string) => {
   ])
 }
 
-const against = (value: number | null, normal: number | null) =>
-  value === null || normal === null ? '' : `, d’habitude ${fmt(normal)}`
+// « HRV 42 ms, d’habitude 40 »; no line for a measure the night does not have
+const Measure = <M>(
+  h: Html.H<M>,
+  label: string,
+  measure: { readonly value: number | null; readonly unit: string; readonly normal: number | null }
+) =>
+  measure.value !== null &&
+  h.p
+    .class('note')
+    .children(
+      `${label} ${fmt(measure.value)} ${measure.unit}${measure.normal === null ? '' : `, d’habitude ${fmt(measure.normal)}`}`
+    )
 
 // The night on the clock it is slept on, from 20:00 to noon: where it began, where it ended
 const EVENING = 20 * 60
@@ -101,12 +111,12 @@ const NightCard = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>) =>
           night.sleep_score !== null && h.small(`score ${fmt(night.sleep_score)}`)
         ),
       night.from !== null && night.to !== null && NightBar(h, night.from, night.to),
-      h.p.class('note').children(`HRV ${fmt(night.hrv)} ms${against(night.hrv, night.hrv_normal)}`),
-      h.p
-        .class('note')
-        .children(
-          `Cœur au repos ${fmt(night.resting_hr)} bpm${against(night.resting_hr, night.resting_hr_normal)}`
-        ),
+      Measure(h, 'HRV', { value: night.hrv, unit: 'ms', normal: night.hrv_normal }),
+      Measure(h, 'Cœur au repos', {
+        value: night.resting_hr,
+        unit: 'bpm',
+        normal: night.resting_hr_normal,
+      }),
     ]
   )
 

@@ -164,7 +164,7 @@ describe('HomeBoard', () => {
       yield* play.expect(Locator.className('board-words')).toExist()
       yield* play.expect(HtmlLocator.role('img', { name: /^Ta journée en 24 heures\./u })).toExist()
       yield* play.expect(link('Ta nuit')).toHaveAttribute('href', '/sleep')
-      yield* play.expect(text('Dans ta plage habituelle')).toExist()
+      yield* play.expect(text('Comme d’habitude, 40')).toExist()
       yield* play.expect(heading('Cœur au repos')).toExist()
       yield* play.expect(link('Charge d’entraînement')).toHaveAttribute('href', '/semaine')
       yield* play.expect(text('11 % de plus que les 7 jours d’avant')).toExist()
@@ -187,6 +187,16 @@ describe('HomeBoard', () => {
       const tile = Locator.inside(Locator.className('board-tile'), text('Jour J'))
       yield* play.expect(tile).toExist()
       yield* play.expect(text('0 jours')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says that all is ticked, never « 0 reste »', () => {
+    const ticked = { ...VIEW, moments: [...BASE.moments, { ...TICKED, state: 'done' as const }] }
+    const { layer } = board(FEATURES, Effect.sync(dashboardOf), ticked)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.expect(text('est coché')).toExist()
+      yield* play.expect(text('0reste')).toBeAbsent()
     }).pipe(over(layer))
   })
 

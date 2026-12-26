@@ -1,8 +1,9 @@
-import { Array as Arr, Option, Order, pipe } from 'effect'
+import { Array as Arr, Option, Order, String as Str, pipe } from 'effect'
 
 import type { Moment } from '../../day/day.ts'
+import { minutesSaid } from '../../day/words.ts'
 import { fmt, hours, plural } from '../../format.ts'
-import { mean, present, round, spread } from '../../numbers.ts'
+import { round } from '../../numbers.ts'
 
 import { momentWhen } from './moment-look.ts'
 
@@ -12,55 +13,37 @@ import { momentWhen } from './moment-look.ts'
 // Under this many minutes a night is as long as usual
 const SAME_NIGHT_MIN = 10
 
-// « 23 min de plus que ta moyenne de 28 nuits »; null without a night or a mean
-export const nightAgainst = (
-  sleep_s: number | null,
-  nights: ReadonlyArray<{ readonly sleep_s: number | null }>
-) => {
-  const usual = mean(present(Arr.map(nights, (night) => night.sleep_s)))
-  if (sleep_s === null || usual === null) {
+// « 23 min de plus que d’habitude, 7 h 26 », the usual night the sleep page's; null without either
+export const nightAgainst = (sleep_s: number | null, usual_s: number | null) => {
+  if (sleep_s === null || usual_s === null) {
     return null
   }
-  const diff = Math.round((sleep_s - usual) / 60)
-  const count = plural(nights.length, 'nuit')
+  const diff = Math.round((sleep_s - usual_s) / 60)
+  const usual = hours(usual_s)
   if (Math.abs(diff) < SAME_NIGHT_MIN) {
-    return `Comme ta moyenne de ${count}`
+    return `Comme d’habitude, ${usual}`
   }
-  const size = Math.abs(diff) < 60 ? `${Math.abs(diff)} min` : hours(Math.abs(diff) * 60)
-  return `${size} de ${diff > 0 ? 'plus' : 'moins'} que ta moyenne de ${count}`
+  return `${minutesSaid(Math.abs(diff))} de ${diff > 0 ? 'plus' : 'moins'} que d’habitude, ${usual}`
 }
-
-// A usual band takes a week of values
-const BAND_MIN = 7
 
 export interface Band {
   readonly lo: number
   readonly hi: number
 }
 
-// What is usual for a measure: the mean of the values before the last, give or take one standard
-// deviation; null with fewer than a week of them
-export const usualBand = (values: ReadonlyArray<number | null>): Band | null => {
-  const before = present(Arr.dropRight(values, 1))
-  const middle = mean(before)
-  const width = spread(before)
-  return before.length < BAND_MIN || middle === null || width === null
+// The HRV's usual band as the morning's verdict has it: its normal, give or take the spread under
+// which it calls the HRV off; null without a verdict
+export const hrvBand = (normal: number | null, limit: number | null): Band | null =>
+  normal === null || limit === null
     ? null
-    : { lo: Math.round(middle - width), hi: Math.round(middle + width) }
-}
+    : { lo: Math.round(limit), hi: Math.round(2 * normal - limit) }
 
-// « Dans ta plage habituelle, 55 à 68 »
-export const bandAgainst = (value: number | null, band: Band | null) => {
-  if (value === null || band === null) {
-    return null
-  }
-  const range = `${fmt(band.lo)} à ${fmt(band.hi)}`
-  if (value < band.lo) {
-    return `Sous ta plage habituelle, ${range}`
-  }
-  return value > band.hi
-    ? `Au-dessus de ta plage habituelle, ${range}`
-    : `Dans ta plage habituelle, ${range}`
+// « Sous ta normale, 9 de moins que d’habitude, 40 » at or under the verdict's limit
+export const hrvAgainst = (value: number | null, normal: number | null, limit: number | null) => {
+  const said = restingAgainst(value, normal)
+  return said !== null && value !== null && limit !== null && value <= limit
+    ? `Sous ta normale, ${Str.uncapitalize(said)}`
+    : said
 }
 
 // « 2 de moins que d’habitude »; the same within one beat

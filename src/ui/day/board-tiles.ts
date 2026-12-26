@@ -22,13 +22,13 @@ import { AppRoute } from '../routes.ts'
 
 import { Columns, Ring, Spark } from './board-marks.ts'
 import {
-  bandAgainst,
   debtSaid,
+  hrvAgainst,
+  hrvBand,
   loadAgainst,
   nightAgainst,
   restingAgainst,
   toTick,
-  usualBand,
   weightAgainst,
 } from './board-words.ts'
 import { energyFigure, proteinSaid } from './figures.ts'
@@ -105,7 +105,7 @@ const NightTile = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>, nights
             night.to !== null &&
             h.p.class('board-side').children(`${night.from} à ${night.to}`)
         ),
-      Against(h, nightAgainst(night.sleep_s, nights)),
+      Against(h, nightAgainst(night.sleep_s, night.sleep_usual_s)),
       nights.length > 1 &&
         Columns(
           h,
@@ -116,7 +116,7 @@ const NightTile = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>, nights
 
 const HrvTile = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>, nights: Nights) => {
   const values = Arr.map(nights, (one) => one.hrv)
-  const band = usualBand(values)
+  const band = hrvBand(night.hrv_normal, night.hrv_limit)
   return (
     night.hrv !== null &&
     Tile(
@@ -130,7 +130,7 @@ const HrvTile = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>, nights: 
       },
       [
         Figure(h, fmt(night.hrv), 'ms'),
-        Against(h, bandAgainst(night.hrv, band) ?? restingAgainst(night.hrv, night.hrv_normal)),
+        Against(h, hrvAgainst(night.hrv, night.hrv_normal, night.hrv_limit)),
         Spark(h, values, band),
       ]
     )
@@ -361,7 +361,9 @@ const TicksTile = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Featu
         size: 'tall',
       },
       [
-        Figure(h, fmt(left), left > 1 ? 'restent' : 'reste'),
+        left === 0
+          ? Figure(h, 'Tout', 'est coché')
+          : Figure(h, fmt(left), left > 1 ? 'restent' : 'reste'),
         h.ul.class('board-ticks').children(
           Arr.map(Arr.take(all, SHOWN_TICKS), (moment) =>
             h.li

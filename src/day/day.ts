@@ -95,13 +95,16 @@ export interface WeekView {
   readonly planned_min: number
 }
 
-// Last night as the dashboard gives it, with its measures' normals (the 28 nights before) when
-// known
+// Last night as the dashboard gives it, with what is usual for it, each null when unknown: its
+// length as the sleep page has it (the median of the 30 nights before), its measures as the
+// morning's verdict does (the mean of the 28 nights before, and the HRV under which it is off)
 export interface DayNight extends Night {
   // When sleep started and ended, HH:MM in Paris; null when unknown
   readonly from: string | null
   readonly to: string | null
+  readonly sleep_usual_s: number | null
   readonly hrv_normal: number | null
+  readonly hrv_limit: number | null
   readonly resting_hr_normal: number | null
 }
 
