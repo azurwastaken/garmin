@@ -3,11 +3,13 @@ import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Head, Router, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import { fmt, plural } from '../../format.ts'
+import { fmt } from '../../format.ts'
 import type { Choice, LibraryMove, MoveLibrary } from '../../strength/library.ts'
+import { Icon } from '../kit/icons.ts'
 import { GetStrengthMoves } from '../queries/get-strength-moves.ts'
 import { AppRoute } from '../routes.ts'
 import { Demonstration } from '../strength/demo-view.ts'
+import { foundWords, workedWords } from '../strength/exercises.ts'
 import { MoveVideoLink } from '../strength/move-video-link.ts'
 
 // The exercise library: MoveKit's open data (strength/library.ts), by muscle, equipment and name,
@@ -55,63 +57,58 @@ const Filter = <M>(
 
 // Before anything is asked: the muscles as an index, and what a chair at home is enough for
 const Index = <M>(h: Html.H<M>, { muscles, home }: MoveLibrary) =>
-  h.nav
-    .attr('aria-label', 'Muscles')
-    .children(
-      h.ul
-        .class('library-index')
-        .children(
-          Arr.map(muscles, ({ id, label, count }) =>
-            h.li
-              .key(id)
-              .children(
-                h.a
-                  .attr('href', AppRoute.StrengthMoves.href({ search: { muscle: id } }))
-                  .children(label, ' ', h.span.class('muted').children(fmt(count)))
-              )
-          )
-        ),
-      h.p
-        .class('note')
-        .children(
-          h.a
-            .attr('href', AppRoute.StrengthMoves.href({ search: { equipment: home.id } }))
-            .children(`Les ${fmt(home.count)} exercices à faire à la maison, avec une chaise →`)
+  h.nav.attr('aria-label', 'Muscles').children(
+    h.ul
+      .class('library-index')
+      .children(
+        Arr.map(muscles, ({ id, label, count }) =>
+          h.li
+            .key(id)
+            .children(
+              h.a
+                .attr('href', AppRoute.StrengthMoves.href({ search: { muscle: id } }))
+                .children(label, ' ', h.span.class('muted').children(fmt(count)))
+            )
         )
-    )
+      ),
+    h.a
+      .class('cta quiet')
+      .attr('href', AppRoute.StrengthMoves.href({ search: { equipment: home.id } }))
+      .children(
+        Icon(h, 'house', 18),
+        `Les ${fmt(home.count)} exercices à faire à la maison, avec une chaise`
+      )
+  )
 
+// An exercise as a row: its figure when the app has the movement, what it works and needs, how
+// to do it and its video a tap away
 const Move = <M>(h: Html.H<M>, move: LibraryMove) =>
   h.li
     .key(move.slug)
     .children(
-      h.div(
-        h.h2(move.name),
-        h.p.class('note').children(move.how),
-        h.p
-          .class('note', 'muted')
-          .children(
-            Arr.join(
-              [
-                Arr.join(move.muscles, ', '),
-                ...(move.secondary.length === 0 ? [] : [`aussi ${Arr.join(move.secondary, ', ')}`]),
-                Arr.join(move.equipment, ', '),
-                move.level,
-              ],
-              ' · '
-            )
-          ),
-        MoveVideoLink(h, move)
-      ),
-      Demonstration(h, { key: move.slug, demo: move.demo, name: move.name, lazy: true })
+      Demonstration(h, { key: move.slug, demo: move.demo, name: move.name, lazy: true }),
+      h.div
+        .class('library-text')
+        .children(
+          h.h2(move.name),
+          h.p.class('library-worked').children(workedWords(move.muscles, move.secondary)),
+          h.p
+            .class('muted', 'library-needs')
+            .children(`${Arr.join(move.equipment, ', ')} · ${move.level}`),
+          h.details.children(
+            h.summary('Comment le faire'),
+            h.p.class('note').children(move.how),
+            MoveVideoLink(h, move)
+          )
+        )
     )
 
 const Found = <M>(h: Html.H<M>, { count, moves }: NonNullable<MoveLibrary['found']>) => [
   h.p
-    .class('sub')
+    .class('sub', 'library-count')
     .attr('role', 'status')
     .children(
-      count === 0 ? 'Aucun exercice pour ces choix.' : plural(count, 'exercice'),
-      moves.length < count && `, les ${fmt(moves.length)} premiers ici`,
+      foundWords(count, moves.length),
       ' · ',
       h.a.attr('href', AppRoute.StrengthMoves.href()).children('Tout effacer')
     ),
@@ -166,17 +163,32 @@ const StrengthMovesPageNoDeps = Html.component({
   head: () => [Head.title('Bibliothèque')],
   view: (h) => {
     const { muscle, equipment, q = '' } = h.props.route.search
-    return h.main(
-      h.p.class('note').children(h.a.attr('href', AppRoute.Strength.href()).children('← Renfo')),
-      h.h1('Bibliothèque'),
+    return h.main.class('library-page').children(
+      h.a
+        .class('back')
+        .attr('href', AppRoute.Strength.href())
+        .children(Icon(h, 'chevron-left', 20), 'Renfo'),
       AsyncResult.match(h.queries.library, {
-        onInitial: () => h.p.class('muted').children('Chargement…'),
-        onFailure: () => h.p.attr('role', 'alert').children('La bibliothèque ne se charge pas.'),
+        onInitial: () => [
+          h.h1('Bibliothèque'),
+          h.div.class('skeleton').children(h.span.class('sr-only').children('Chargement…')),
+        ],
+        onFailure: () => [
+          h.h1('Bibliothèque'),
+          h.p.attr('role', 'alert').children('La bibliothèque ne se charge pas.'),
+        ],
         onSuccess: ({ value: library }) => [
-          h.p
-            .class('sub')
+          h.header
+            .class('page-head')
             .children(
-              `${fmt(library.total)} exercices : comment les faire, les muscles qu’ils travaillent, le matériel qu’ils demandent.`
+              h.div(
+                h.h1('Bibliothèque'),
+                h.p
+                  .class('lead')
+                  .children(
+                    `${fmt(library.total)} exercices à chercher par nom, par muscle ou par matériel.`
+                  )
+              )
             ),
           h.form
             .class('library-asked')
@@ -186,8 +198,9 @@ const StrengthMovesPageNoDeps = Html.component({
             )
             .children(
               h.div.class('library-name').children(
-                h.label(
-                  'Nom',
+                h.label.class('library-search').children(
+                  Icon(h, 'search', 20),
+                  h.span.class('sr-only').children('Nom'),
                   // A new field for new words in the address (a Back, « Tout effacer »); after a
                   // search it leaves the focus with the old one, which closes a phone's keyboard
                   h.input.key(q).attrs({
@@ -199,7 +212,7 @@ const StrengthMovesPageNoDeps = Html.component({
                     value: q,
                   })
                 ),
-                h.button.attr('type', 'submit').class('primary').children('Chercher')
+                h.button.attr('type', 'submit').class('secondary').children('Chercher')
               ),
               Filter(h, {
                 name: 'muscle',
