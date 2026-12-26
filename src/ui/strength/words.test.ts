@@ -66,29 +66,37 @@ describe('the end', () => {
 
   test('finds the exercises done heavier, and those done lighter than planned', () => {
     assert.deepStrictEqual(loadChanges([set('a', 12), set('a', 14), set('b', 50)], exercises), {
+      loaded: true,
       heavier: ['Fente bulgare', 'Soulevé de terre'],
       lighter: [],
     })
     assert.deepStrictEqual(loadChanges([set('a', 12), set('b', 47.5)], exercises), {
+      loaded: true,
       heavier: [],
       lighter: ['Soulevé de terre'],
     })
     assert.deepStrictEqual(loadChanges([set('a', 12), set('a', 10)], exercises), {
+      loaded: true,
       heavier: [],
       lighter: ['Fente bulgare'],
     })
     assert.deepStrictEqual(loadChanges([set('a', null), set('c', 20)], exercises), {
+      loaded: true,
       heavier: [],
       lighter: [],
     })
   })
 
   test('says what was done and how the loads changed', () => {
-    const none = { heavier: [], lighter: [] }
+    const none = { loaded: true, heavier: [], lighter: [] }
     assert.strictEqual(summaryWords(0, none), 'Aucune série notée, rien à enregistrer.')
     assert.strictEqual(summaryWords(1, none), '1 série notée. Mêmes charges que prévu.')
     assert.strictEqual(
-      summaryWords(22, { heavier: ['Fente bulgare', 'Soulevé de terre'], lighter: [] }),
+      summaryWords(22, {
+        loaded: true,
+        heavier: ['Fente bulgare', 'Soulevé de terre'],
+        lighter: [],
+      }),
       '22 séries notées. Plus lourd en fente bulgare et soulevé de terre.'
     )
   })
@@ -99,6 +107,13 @@ describe('the end', () => {
       summaryWords(4, loadChanges([set('a', 14), set('b', 40)], exercises)),
       '4 séries notées. Plus lourd en fente bulgare. Plus léger en soulevé de terre.'
     )
+  })
+
+  // A session without a load was « Mêmes charges que prévu. »
+  test('says nothing of the loads after a session without one', () => {
+    const bodyweight = loadChanges([set('a', null), set('b', null)], exercises)
+    assert.isFalse(bodyweight.loaded)
+    assert.strictEqual(summaryWords(2, bodyweight), '2 séries notées.')
   })
 
   test('lists names inside a sentence', () => {
