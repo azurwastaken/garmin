@@ -58,11 +58,11 @@ const summaryOf = (view: NutritionView) => {
 const toTarget = (mean: number, target: number) => {
   const gap = mean - target
   if (Math.abs(gap) < 0.05) {
-    return `pile sur ta cible de ${kg(target, 0)}`
+    return `pile sur ta cible de ${kg(target, 1)}`
   }
   return gap > 0
-    ? `encore ${kg(gap)} jusqu’à ${kg(target, 0)}`
-    : `${kg(-gap)} sous ta cible de ${kg(target, 0)}`
+    ? `encore ${kg(gap)} jusqu’à ${kg(target, 1)}`
+    : `${kg(-gap)} sous ta cible de ${kg(target, 1)}`
 }
 
 const Hero = <M>(h: Html.H<M>, view: NutritionView) => {

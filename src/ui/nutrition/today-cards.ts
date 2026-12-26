@@ -79,7 +79,7 @@ export const PlanCard = <M>(h: Html.H<M>, view: NutritionView) => {
         .class('note muted')
         .children(
           unbroken(
-            `Vers ${kg(plan.target_kg, 0)}, à ${fmt(min, 1)} à ${fmt(max, 1)} kg de moins par semaine en déficit. Convenu le ${dateSaid(plan.agreed, today)} avec le coach.`
+            `Vers ${kg(plan.target_kg, 1)}, à ${fmt(min, 2)} à ${fmt(max, 2)} kg de moins par semaine en déficit. Convenu le ${dateSaid(plan.agreed, today)} avec le coach.`
           )
         )
     )

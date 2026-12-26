@@ -185,6 +185,19 @@ describe('NutritionPage', () => {
     })
   )
 
+  test.effect(
+    'writes the target to its tenth and the pace to its hundredth, the same everywhere',
+    () =>
+      Effect.gen(function* () {
+        const plan = { ...DEFAULT_PLAN, target_kg: 68.5, loss_kg_per_week: { min: 0.25, max: 0.5 } }
+        const play = yield* pageOf(Effect.succeed(viewOf({ plan }))).play
+        yield* play.expect(Locator.className('weight-figure-words')).toHaveText(/jusqu’à 68,5 kg$/u)
+        yield* play
+          .expect(Locator.inside(Locator.className('weight-plan'), Locator.className('note')))
+          .toHaveText(/^Vers 68,5\skg, à 0,25 à 0,5\skg de moins par semaine/u)
+      })
+  )
+
   test.effect('warns beside the drawing of a loss too fast, kindly', () =>
     Effect.gen(function* () {
       const play = yield* pageOf(Effect.succeed({ ...viewOf(), status: 'too-fast' as const })).play
