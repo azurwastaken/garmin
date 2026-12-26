@@ -374,11 +374,6 @@
   flex: 1 1 160px;
 }
 
-/* « C'est noté. » is always in the page, so that a screen reader says it: shown when it says it */
-.toast:empty {
-  display: none;
-}
-
 @media (min-width: 600px) {
   .say:popover-open {
     inset: 0;
