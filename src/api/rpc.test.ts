@@ -424,8 +424,9 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             kind: 'ill',
             note: 'Rhume',
           })
-          expect((yield* set('2026-01-06')).message).toBe(
-            'Rien n’est gardé. Une période « malade » est déjà notée du lundi 5 janvier au mercredi 7 janvier.'
+          // Its year too, once that year is over
+          expect((yield* set('2026-01-06')).message).toMatch(
+            /^Rien n’est gardé\. Une période « malade » est déjà notée du lundi 5 au mercredi 7 janvier(?: 2026)?\.$/u
           )
           yield* parts(client, [])
         })

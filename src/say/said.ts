@@ -66,6 +66,7 @@ const SayAnswerJson = Schema.Struct({
   notes: Schema.Array(
     Schema.Struct({
       text: Schema.String,
+      day: SaidDay,
       pain: Schema.NullOr(
         Schema.Struct({
           structure: Schema.String,
@@ -137,7 +138,7 @@ The message opens with the moment it is said, in Paris, and a calendar of the we
 - meals: what they ate, one entry a meal: the foods eaten together are one meal, two meals are two entries. meal: breakfast, lunch, snack or dinner when they say it or give its hour (« ce matin à 8h », « hier soir »), else null. day: the day it was eaten, the last « lundi » or « 20 » there was, never one to come (a meal to come is a thing). foods: each food eaten, one entry each, at most 20, with:
 ${FOOD_RULES}
 - coffees: each drink with caffeine (coffee, tea, cola, energy drink), one entry a drink and never in meals: « deux cafés » are two entries. drink: the nearest kind of this list: ${DRINK_LIST}; mg: only when they say it or a label prints it, else null (custom needs it); day: as for a meal; clock: HH:MM, the hour they say, « il y a 2 h » counted back from now; a word of the day alone gives its usual hour (matin 09:00, midi 12:30, après-midi 15:00, soir 20:00), but null when that hour is still ahead of now; null when nothing says the hour.
-- notes: how their body feels: a pain, a symptom, how a session or a night felt. One entry a sentence about it, never split (« mal dormi, jambes lourdes » is one note); only a pain to pin on the body gets its own. text: their words, copied exactly. pain: for a pain only, else null, with structure (the anatomy model's id: the anatomical name in snake_case, with _l or _r for a side, none on the midline; a place named without more is ${PLACES}), side (left, right or midline; pain is null when they name no side of a place that has two), level (0 to 10 when they give it, else null), kind (${Arr.join(PAIN_KINDS, ', ')}, when they say it, else null), when (the moments it hurts, among ${Arr.join(PAIN_WHEN, ', ')}), since (the day it started, null when their words name none: « depuis longtemps »).
+- notes: how their body feels: a pain, a symptom, how a session or a night felt. One entry a sentence about it, never split (« mal dormi, jambes lourdes » is one note); only a pain to pin on the body gets its own. text: their words, copied exactly. day: the day they felt it, as for a meal (« hier soir mal au genou » is yesterday); today for what still lasts (« depuis hier »). pain: for a pain only, else null, with structure (the anatomy model's id: the anatomical name in snake_case, with _l or _r for a side, none on the midline; a place named without more is ${PLACES}), side (left, right or midline; pain is null when they name no side of a place that has two), level (0 to 10 when they give it, else null), kind (${Arr.join(PAIN_KINDS, ', ')}, when they say it, else null), when (the moments it hurts, among ${Arr.join(PAIN_WHEN, ', ')}), since (the day it started, null when their words name none: « depuis longtemps »).
 - statuses: a period they are ill, injured, travelling or on holiday. status: ill, injured (an operation is one, from its day on), travel or holiday. from: its first day. to: its last day, included, or null when they say no end. An illness or an injury began on the last day they name (« depuis lundi », « malade lundi »), unless they say it is to come (« à partir de lundi », « lundi prochain », a date ahead). A trip or a holiday starts on the next one (« de mardi à lundi »), unless they say it began (« depuis »), or the dates they give run already (« du 28 au 3 » said on the 30th) or have just ended (« du 18 au 21 décembre » said on the 23rd). « Depuis 3 jours » began 3 days before today; « pendant 3 jours » counts its first day (from Monday, it ends on Wednesday). « La semaine dernière » runs from its Monday to its Sunday; what is told as over in one day ends on it (« j'étais malade hier »); « retour lundi » ends on Monday, « reprise lundi » on the day before. A last day comes after its first: « du 28 au 3 » ends the month after. note: their words. Its words are not also a note.
 - things: everything else they want to keep or not forget (a task, an appointment, an idea, something to buy), one entry a thing, copied exactly from their message, never reworded, its words of day and hour kept in it (« rappeler le garage lundi matin »).
 - answer: null, unless they ask a question. Then the app's facts of their day follow the message: answer from them only, in French, with « tu », in three short sentences at most: what to do first, then the figure it rests on. Never a diagnosis. When the facts do not hold the answer, say « Je ne le vois pas dans tes données. ».
@@ -218,6 +219,8 @@ export const DraftJson = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal('note'),
     text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000)),
+    // The day it was felt
+    day: StatusDay,
     body: Schema.NullOr(NoteBodyJson),
     // The structure of the body in French, for the draft's line: the page has no catalog
     where: Schema.NullOr(Schema.String),
@@ -356,15 +359,15 @@ const isBody = Schema.is(NoteBodyJson)
 const bodyOf = (
   pain: NonNullable<SayAnswer['notes'][number]['pain']>,
   context: SaidContext,
-  now: Now
+  day: string
 ) => {
   const { catalog } = context
   if (catalog === null || pain.level === null) {
     return null
   }
-  // Its beginning only when it is a day behind: « depuis longtemps » stays in the note's words
+  // Its beginning only when it is a day behind the note's: « depuis longtemps » stays in its words
   const { since } = pain
-  const began = since !== null && isDay(since) && since <= now.day ? { since } : {}
+  const began = since !== null && isDay(since) && since <= day ? { since } : {}
   const body = {
     structure: pain.structure,
     side: pain.side,
@@ -376,10 +379,12 @@ const bodyOf = (
   return isBody(body) && bodyMismatch(body, catalog) === null ? body : null
 }
 
-// A pain pinned on the body is kept while the journal is off, as the body page keeps one
+// A pain pinned on the body is kept while the journal is off, as the body page keeps one. A day
+// still to come is no day it was felt: the note is today's, which its draft says
 const noteDraft = (note: SayAnswer['notes'][number], context: SaidContext, now: Now): Outcome => {
   const text = Str.trim(note.text)
-  const body = note.pain === null ? null : bodyOf(note.pain, context, now)
+  const day = isDay(note.day) && note.day <= now.day ? note.day : now.day
+  const body = note.pain === null ? null : bodyOf(note.pain, context, day)
   const refusal =
     (body === null ? offIn('journal', text, context) : null) ??
     (text === '' || text.length > 2000
@@ -393,6 +398,7 @@ const noteDraft = (note: SayAnswer['notes'][number], context: SaidContext, now: 
   return Result.succeed({
     kind: 'note',
     text,
+    day,
     body,
     where: where === null ? null : (plainArea(where)?.name ?? where),
   })

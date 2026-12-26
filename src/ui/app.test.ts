@@ -19,7 +19,7 @@ import { apiOf } from './testing.ts'
 
 const refused = () => Effect.fail(new Refused({ status: 500, message: 'Not in this test.' }))
 
-const appAt = (url: string, initial: SettingsJson) => {
+const appAt = (url: string, initial: SettingsJson, calls: Parameters<typeof apiOf>[0] = {}) => {
   let settings = initial
   return Layer.mergeAll(
     Router.memory({ routes: AppRoute, url }),
@@ -27,6 +27,7 @@ const appAt = (url: string, initial: SettingsJson) => {
       Settings: () => Effect.sync(() => settings),
       SaveSettings: (next) => Effect.sync(() => (settings = next)),
       Runs: refused,
+      Projections: refused,
       Sleep: refused,
       FoodDay: refused,
       Blood: refused,
@@ -34,6 +35,7 @@ const appAt = (url: string, initial: SettingsJson) => {
       Goals: refused,
       Memory: refused,
       SayBox: refused,
+      ...calls,
     })
   ).pipe(Layer.provideMerge(TestHost.layer()))
 }
@@ -124,6 +126,45 @@ describe('App', () => {
       yield* play.press('/')
       yield* play.expect(HtmlLocator.role('dialog', { name: 'Dis-moi' })).toExist()
     }).pipe(over(appAt('/settings', { theme: 'classic', features: ['memory'] })))
+  )
+
+  test.effect('keeps what « Dis-moi » holds from page to page, Back included', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const router = yield* Router.Router
+      const field = HtmlLocator.role('textbox', { name: 'Dis-moi' })
+      const drafts = HtmlLocator.role('list', { name: 'À garder' })
+      yield* play.press('/')
+      yield* play.type(field, 'acheter du pain')
+      yield* play.click(HtmlLocator.role('button', { name: 'Envoyer' }))
+      yield* play.expect(drafts).toHaveText(/acheter du pain/u)
+      yield* router.navigate('/projections')
+      yield* play.expect(placeIn('ahead')).toHaveAttribute('aria-current', 'page')
+      yield* play.press('/')
+      yield* play.expect(drafts).toHaveText(/acheter du pain/u)
+      // What Back restores is the page's: the drafts dropped since do not come back
+      yield* play.click(HtmlLocator.role('button', { name: 'Dire autre chose' }))
+      yield* play.type(field, 'un café')
+      yield* router.back
+      yield* play.expect(field).toHaveValue('un café')
+    }).pipe(
+      over(
+        appAt(
+          '/settings',
+          { theme: 'classic', features: ['memory'] },
+          {
+            SayBox: () => Effect.succeed({ assistant: true, features: ['memory'] }),
+            Say: () =>
+              Effect.succeed({
+                drafts: [{ kind: 'thing', text: 'acheter du pain' }],
+                answer: null,
+                dropped: [],
+                at: 0,
+              }),
+          }
+        )
+      )
+    )
   )
 
   test.effect('switches between a place’s pages over each, the place lit on all of them', () =>

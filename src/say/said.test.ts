@@ -231,6 +231,7 @@ const ROWS: ReadonlyArray<Row> = [
       notes: [
         {
           text: 'mal au genou droit depuis hier, 4/10, vive en descente',
+          day: TODAY,
           pain: {
             ...knee,
             kind: 'vive',
@@ -245,6 +246,7 @@ const ROWS: ReadonlyArray<Row> = [
         {
           kind: 'note',
           text: 'mal au genou droit depuis hier, 4/10, vive en descente',
+          day: TODAY,
           body: {
             structure: 'patellar_ligament_r',
             side: 'right',
@@ -264,6 +266,7 @@ const ROWS: ReadonlyArray<Row> = [
       notes: [
         {
           text: 'une douleur au mollet gauche',
+          day: TODAY,
           pain: { ...knee, structure: 'gastrocnemius_l', side: 'left', level: 3, kind: 'sourde' },
         },
       ],
@@ -277,6 +280,7 @@ const ROWS: ReadonlyArray<Row> = [
       notes: [
         {
           text: 'tendon rotulien droit qui tire',
+          day: TODAY,
           pain: { ...knee, level: null, kind: 'tiraillement' },
         },
       ],
@@ -286,19 +290,23 @@ const ROWS: ReadonlyArray<Row> = [
   },
   {
     said: 'sous la rotule droite, 4/10',
-    answer: { notes: [{ text: 'sous la rotule droite, 4/10', pain: knee }] },
+    answer: { notes: [{ text: 'sous la rotule droite, 4/10', day: TODAY, pain: knee }] },
     // No kind said: the body page's first choice, shown on the draft
     expected: { drafts: [{ kind: 'note', body: { pain: 4, kind: 'sourde', when: [] } }] },
   },
   {
     said: 'mal au genou droit, 5/10',
-    answer: { notes: [{ text: 'mal au genou droit, 5/10', pain: { ...knee, level: 5 } }] },
+    answer: {
+      notes: [{ text: 'mal au genou droit, 5/10', day: TODAY, pain: { ...knee, level: 5 } }],
+    },
     off: ['body'],
     expected: { drafts: [{ kind: 'note', body: null }] },
   },
   {
     said: 'bien dormi, jambes lourdes',
-    answer: { notes: [{ text: 'Le sommeil était bon et les jambes lourdes', pain: null }] },
+    answer: {
+      notes: [{ text: 'Le sommeil était bon et les jambes lourdes', day: TODAY, pain: null }],
+    },
     expected: {
       drafts: [],
       dropped: [
@@ -391,14 +399,16 @@ const ROWS: ReadonlyArray<Row> = [
   },
   {
     said: 'mal au genou droit, 5/10',
-    answer: { notes: [{ text: 'mal au genou droit, 5/10', pain: { ...knee, level: 5 } }] },
+    answer: {
+      notes: [{ text: 'mal au genou droit, 5/10', day: TODAY, pain: { ...knee, level: 5 } }],
+    },
     off: ['journal'],
     // Pinned on the body, as the body page keeps one with the journal off
     expected: { drafts: [{ kind: 'note', body: { structure: 'patellar_ligament_r', pain: 5 } }] },
   },
   {
     said: 'mal au dos',
-    answer: { notes: [{ text: 'mal au dos', pain: null }] },
+    answer: { notes: [{ text: 'mal au dos', day: TODAY, pain: null }] },
     off: ['journal'],
     expected: {
       drafts: [],
@@ -472,7 +482,7 @@ describe('what is said, sorted in drafts', () => {
   ] as const)('a pain said since %s is pinned since %s', ([since, day]) => {
     const text = 'mal au genou droit, 4 sur 10'
     const { drafts } = saidOf(
-      { ...nothing, notes: [{ text, pain: { ...knee, since } }] },
+      { ...nothing, notes: [{ text, day: TODAY, pain: { ...knee, since } }] },
       {
         text,
         photo: false,
@@ -486,6 +496,35 @@ describe('what is said, sorted in drafts', () => {
     expect(
       Arr.map(drafts, (draft) => (draft.kind === 'note' ? draft.body?.since : 0))
     ).toStrictEqual([day])
+  })
+
+  test.for([
+    ['2026-12-22', '2026-12-22'],
+    [TODAY, TODAY],
+    // Still to come, or no day at all: it was not felt then, the note is today's
+    ['2026-12-24', TODAY],
+    ['2026-02-30', TODAY],
+  ] as const)('a pain said of %s is kept on %s', ([said, day]) => {
+    const text = 'hier soir mal au genou droit, 4 sur 10'
+    const { drafts } = saidOf(
+      { ...nothing, notes: [{ text, day: said, pain: { ...knee, since: TODAY } }] },
+      {
+        text,
+        photo: false,
+        at: AT,
+        features: FEATURES,
+        catalog: anatomyCatalog,
+        asking: false,
+        statuses: [],
+      }
+    )
+    // It never begins after the day it was felt
+    const since = day === TODAY ? TODAY : undefined
+    expect(
+      Arr.map(drafts, (draft) =>
+        draft.kind === 'note' ? { day: draft.day, since: draft.body?.since } : draft.kind
+      )
+    ).toStrictEqual([{ day, since }])
   })
 
   test('names the period on file a status would rewrite, of its first day and its kind', () => {

@@ -96,6 +96,17 @@ type Model = typeof ModelJson.Type
 const WRITING: State = { _tag: 'Writing' }
 const isDraft = Schema.is(DraftJson)
 
+// Why a draft changed in place cannot be kept yet; null when it can. Nothing of it leaves before
+const unready = (draft: Draft): string | null => {
+  if (draft.kind === 'status' && draft.to !== null && draft.to < draft.from) {
+    return 'Son dernier jour tombe avant le premier.'
+  }
+  if (draft.kind === 'note' && (draft.body?.since ?? draft.day) > draft.day) {
+    return 'Cette douleur commence après le jour de la note.'
+  }
+  return isDraft(draft) ? null : 'Ce brouillon est incomplet, complète-le.'
+}
+
 const KIND_LABEL: Record<Draft['kind'], string> = {
   food: 'Repas',
   coffee: 'Café',
@@ -207,12 +218,14 @@ const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
       return [h.p(draft.text), h.small(due === null ? 'sans date' : whenWords(due, today(at)))]
     }
     case 'note': {
+      const { body } = draft
+      const pinned =
+        body === null
+          ? ''
+          : `, sur ta carte du corps, ${draft.where ?? ''} à ${body.pain} sur 10, ${PAIN_KIND_LABEL[body.kind]}${body.since === undefined ? '' : `, depuis ${dayWords(body.since, today(at))}`}`
       return [
         h.p(draft.text),
-        draft.body !== null &&
-          h.small(
-            `Sur ta carte du corps, ${draft.where ?? ''} à ${draft.body.pain} sur 10, ${PAIN_KIND_LABEL[draft.body.kind]}${draft.body.since === undefined ? '' : `, depuis ${dayWords(draft.body.since, today(at))}`}`
-          ),
+        h.small(`${Str.capitalize(dayWords(draft.day, today(at)))}${pinned}`),
       ]
     }
     case 'status': {
@@ -370,6 +383,9 @@ const DraftEdit = (h: Html.H<SayMessage>, row: Row, at: number) => {
       const { body } = draft
       return [
         TextField(h, 'Note', draft.text, (text) => edited(key, { ...draft, text })),
+        DayField(h, 'Jour', draft.day, (day) =>
+          day === null ? undefined : edited(key, { ...draft, day })
+        ),
         ...(body === null
           ? []
           : [
@@ -589,11 +605,13 @@ const Shortcuts = (h: Html.H<SayMessage>, box: Box, pending: boolean) => {
       h.a
         .attr('href', AppRoute.Body.href())
         .attr('data-place', 'health')
+        .on('click', SayBoxMessage.ToggledBox({ open: false }))
         .children(Icon(h, 'person-standing', 18), 'Une douleur'),
     on('blood') &&
       h.a
         .attr('href', AppRoute.Blood.href())
         .attr('data-place', 'health')
+        .on('click', SayBoxMessage.ToggledBox({ open: false }))
         .children(Icon(h, 'test-tube', 18), 'Une prise de sang')
   )
 }
@@ -836,18 +854,11 @@ const SayBoxNoDeps = Html.component({
           )
     }
     const keepRows = (rows: ReadonlyArray<Row>) => {
-      const ready = Arr.filter(rows, (row) => isDraft(row.draft))
-      const unready = new Set(
-        Arr.map(
-          Arr.filter(rows, (row) => !isDraft(row.draft)),
-          (row) => row.key
-        )
-      )
+      const ready = Arr.filter(rows, (row) => unready(row.draft) === null)
+      const asked = new Set(Arr.map(rows, (row) => row.key))
       const marked = withRows(model.state, (all) =>
         Arr.map(all, (row) =>
-          unready.has(row.key)
-            ? { ...row, error: 'Ce brouillon est incomplet : complète-le.' }
-            : row
+          asked.has(row.key) ? { ...row, error: unready(row.draft) ?? row.error } : row
         )
       )
       return model.pending || !Arr.isReadonlyArrayNonEmpty(ready)

@@ -264,8 +264,8 @@ const AppNoDeps = Html.component({
           ),
         h.div.class('view').children(TopBar(h, { place, here, route: route._tag }), page),
         SayButton(h),
-        // Its box, keyed by the path: following a link closes it
-        SayBox(h, { key: `say ${key}` })
+        // Its box, the same one from page to page: what is typed, read or not kept yet stays in it
+        SayBox(h, { key: 'say' })
       )
   },
 })

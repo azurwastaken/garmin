@@ -38,7 +38,7 @@ const sorted = {
     },
   ],
   coffees: [{ drink: 'filter', mg: null, day: '2026-12-23', clock: null }],
-  notes: [{ text: 'mal au dos', pain: null }],
+  notes: [{ text: 'mal au dos', day: '2026-12-22', pain: null }],
   statuses: [{ status: 'ill', from: '2026-12-23', to: null, note: 'enrhumé' }],
   things: ['rappeler le garage lundi'],
   answer: null,
@@ -120,7 +120,8 @@ layer(
             ],
           })
           const coffee = yield* api.LogCaffeine({ kind: 'filter' })
-          const note = yield* api.LogNote({ text: 'mal au dos' })
+          const note = yield* api.LogNote({ day: '2026-12-22', text: 'mal au dos' })
+          expect(note.day).toBe('2026-12-22')
           const status = yield* api.SetStatus({ from: '2026-12-23', kind: 'ill', note: 'enrhumé' })
           const kept = yield* api.Remember({ text: 'rappeler le garage lundi' })
           expect(Arr.map(kept, (thing) => thing.due)).toStrictEqual([

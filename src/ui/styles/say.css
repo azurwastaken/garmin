@@ -49,7 +49,10 @@
   align-content: start;
   gap: 16px;
   min-height: 0;
-  padding: 8px 0 16px;
+  /* Up to the sheet's edge on the right: the drafts' last button hangs 8 px past their text, and
+     what sticks out of a box that scrolls makes it scroll sideways */
+  margin-right: -8px;
+  padding: 8px 8px 16px 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -408,7 +411,7 @@
     padding-top: 0;
   }
   .say-body {
-    padding: 24px 0 0;
+    padding: 24px 8px 0 0;
   }
   .say-body:has(> .say-start) {
     display: block;

@@ -102,6 +102,8 @@ const serverOf = (options: {
           (() => Effect.succeed({ time: T2, kind: 'filter' as const, mg: 95 }))
       ),
     ForgetThings: (payload) => log('ForgetThings', payload, []),
+    LogNote: (payload) =>
+      log('LogNote', payload, { time: T1, day: payload.day ?? '2026-12-23', text: payload.text }),
     SetStatus: (payload) =>
       log('SetStatus', payload, { saved: payload, replaced: options.replaced ?? null }),
     DeleteStatus: (payload) => log('DeleteStatus', payload, { ...payload, note: 'malade' }),
@@ -376,6 +378,26 @@ describe('SayBox', () => {
     }).pipe(over(server.layer))
   })
 
+  test.effect('sends no period whose last day comes before its first', () => {
+    const server = serverOf({ say: () => Effect.succeed(stillIll(null)) })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'malade depuis lundi')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(row('Période', 'Modifier'))
+      yield* play.type(HtmlLocator.label('Jusqu’au (vide si tu ne sais pas)'), '2026-12-20')
+      yield* play.click(button('Garder'))
+      expect(names(server.calls)).toStrictEqual(['Say'])
+      const refused = Locator.text('Son dernier jour tombe avant le premier.')
+      yield* play.expect(refused).toExist()
+      yield* play.type(HtmlLocator.label('Jusqu’au (vide si tu ne sais pas)'), '2026-12-21')
+      yield* play.expect(refused).toBeAbsent()
+      yield* play.click(button('Garder'))
+      expect(names(server.calls)).toStrictEqual(['Say', 'SetStatus'])
+    }).pipe(over(server.layer))
+  })
+
   test.effect('deletes a kept period that rewrote none when it is undone', () => {
     const server = serverOf({ say: () => Effect.succeed(stillIll(null)) })
     return Effect.gen(function* () {
@@ -491,6 +513,7 @@ describe('SayBox', () => {
     const pain = {
       kind: 'note',
       text: 'mal au genou depuis 3 jours',
+      day: '2026-12-23',
       body: {
         structure: 'patellar_ligament_r',
         side: 'right',
@@ -509,12 +532,52 @@ describe('SayBox', () => {
       yield* play.press('/')
       yield* play.type(field, 'mal au genou depuis 3 jours')
       yield* play.click(button('Envoyer'))
-      yield* play.expect(drafts).toHaveText(/à 4 sur 10, sourde, depuis dimanche 20 décembre/u)
+      yield* play
+        .expect(drafts)
+        .toHaveText(
+          /Aujourd’hui, sur ta carte du corps, tendon rotulien droit à 4 sur 10, sourde, depuis dimanche 20 décembre/u
+        )
       yield* play.click(row('Note', 'Modifier'))
       yield* play.type(HtmlLocator.label('Depuis (vide si tu ne sais pas)'), '2026-12-21')
       yield* play.expect(drafts).toHaveText(/depuis avant-hier/u)
       yield* play.type(HtmlLocator.label('Depuis (vide si tu ne sais pas)'), '')
       yield* play.expect(drafts).toHaveText(/à 4 sur 10, sourde(?!, depuis)/u)
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('keeps a pain on the day it was felt, never one before it began', () => {
+    const body = {
+      structure: 'patella_r',
+      side: 'right',
+      pain: 6,
+      kind: 'sourde',
+      when: [],
+      since: '2026-12-22',
+    } as const
+    const text = 'hier soir mal au genou droit, 6 sur 10'
+    const server = serverOf({
+      say: () =>
+        Effect.succeed({
+          drafts: [{ kind: 'note', text, day: '2026-12-22', body, where: 'genou droit' }],
+          answer: null,
+          dropped: [],
+          at: AT,
+        }),
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, text)
+      yield* play.click(button('Envoyer'))
+      yield* play.expect(drafts).toHaveText(/Hier, sur ta carte du corps, genou droit à 6 sur 10/u)
+      yield* play.click(row('Note', 'Modifier'))
+      yield* play.type(HtmlLocator.label('Jour'), '2026-12-21')
+      yield* play.click(button('Garder'))
+      expect(names(server.calls)).toStrictEqual(['Say'])
+      yield* play.expect(Locator.text('Cette douleur commence après le jour de la note.')).toExist()
+      yield* play.type(HtmlLocator.label('Jour'), '2026-12-22')
+      yield* play.click(button('Garder'))
+      expect(server.calls.at(-1)).toStrictEqual(['LogNote', { day: '2026-12-22', text, body }])
     }).pipe(over(server.layer))
   })
 

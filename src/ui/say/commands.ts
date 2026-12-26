@@ -169,7 +169,11 @@ const keep = (api: Calls, draft: Draft) => {
     }
     case 'note': {
       return api
-        .LogNote({ text: draft.text, ...(draft.body === null ? {} : { body: draft.body }) })
+        .LogNote({
+          day: draft.day,
+          text: draft.text,
+          ...(draft.body === null ? {} : { body: draft.body }),
+        })
         .pipe(
           Effect.flatMap((note) => Effect.orDie(decodeInstant(note.time))),
           Effect.map((time): Kept => ({ kind: 'note', time }))

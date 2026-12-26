@@ -14,7 +14,7 @@ import { Database } from '../db.ts'
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { mealAt } from '../food/food.ts'
-import { longDay, shortDate } from '../format.ts'
+import { longDay, shortDate, spanWords, withYear } from '../format.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
@@ -205,14 +205,14 @@ export const day = Effect.gen(function* () {
 
 // Why a period overlapping another of its kind is refused, said for the page (the store's words
 // are the MCP's)
-const overlapSaid = (other: StatusPeriod | undefined) => {
+const overlapSaid = (other: StatusPeriod | undefined, today: string) => {
   if (other === undefined) {
     return 'Rien n’est gardé. Cette période en chevauche une autre de son genre.'
   }
   const span =
     other.to === undefined
-      ? `depuis le ${longDay(other.from)}`
-      : `du ${longDay(other.from)} au ${longDay(other.to)}`
+      ? `depuis le ${withYear(longDay, other.from, today)}`
+      : spanWords(longDay, other.from, other.to, today)
   return `Rien n’est gardé. Une période « ${STATUS_WORDS[other.kind]} » est déjà notée ${span}.`
 }
 
@@ -223,8 +223,10 @@ export const setStatus = (status: StatusPeriod) =>
       .set(status)
       .pipe(
         Effect.catchTag('StatusRefused', () =>
-          Effect.flatMap(statuses.list, (list) =>
-            Effect.fail(new BadRequest({ message: overlapSaid(overlapping(list, status)[0]) }))
+          Effect.flatMap(Effect.all([statuses.list, parisToday]), ([list, today]) =>
+            Effect.fail(
+              new BadRequest({ message: overlapSaid(overlapping(list, status)[0], today) })
+            )
           )
         )
       )
