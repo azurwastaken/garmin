@@ -2,7 +2,7 @@ import { Array as Arr, Number as Num, String as Str, pipe } from 'effect'
 
 import { MIN_NIGHTS } from '../../api/periods.ts'
 import { addDays } from '../../days.ts'
-import { clock, fmt, hours, longDay, nearDay } from '../../format.ts'
+import { clock, dayWords, fmt, hours, longDay, vowelFirst, weekdayName } from '../../format.ts'
 import type { Regularity } from '../../sleep-insights.ts'
 import type { SleepAverages, SleepNight, SleepSpan, UsualNight } from '../../stats.ts'
 
@@ -36,9 +36,6 @@ export const gapWords = (seconds: number) => {
   }
   return minutes < 60 ? `${minutes} min` : hours(minutes * 60)
 }
-
-// Whether a phrase starts with a vowel, accented or not: « que » and « de » elide before it
-export const vowelFirst = (phrase: string) => /^[aeiouy]/iu.test(Str.normalize('NFD')(phrase))
 
 // « de 12 min », « d’une heure »
 const ofWords = (phrase: string) => (vowelFirst(phrase) ? `d’${phrase}` : `de ${phrase}`)
@@ -89,15 +86,9 @@ export const nightLead = (night: SleepNight, usual: UsualNight, today: string) =
   )
 }
 
-// A day as said: « hier », « avant-hier », else « jeudi 24 décembre »
-export const dayWords = (day: string, today: string) =>
-  nearDay(day, today) ?? (day === addDays(today, -2) ? 'avant-hier' : longDay(day))
-
 // The night's name over its figure: « Cette nuit », or « Nuit du mercredi au jeudi 24 décembre »
 export const nightName = (day: string, today: string) =>
-  day === today
-    ? 'Cette nuit'
-    : `Nuit du ${Arr.headNonEmpty(Str.split(longDay(addDays(day, -1)), ' '))} au ${longDay(day)}`
+  day === today ? 'Cette nuit' : `Nuit du ${weekdayName(addDays(day, -1))} au ${longDay(day)}`
 
 // Under this spread of the bedtimes, the schedule is regular
 const REGULAR_MIN = 30

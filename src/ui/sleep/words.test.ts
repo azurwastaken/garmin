@@ -1,12 +1,12 @@
 import { assert, describe, test } from '@effect/vitest'
 
 import { addDays } from '../../days.ts'
+import { dayWords } from '../../format.ts'
 import type { Regularity } from '../../sleep-insights.ts'
 import type { SleepAverages } from '../../stats.ts'
 
 import { nightOf, TODAY } from './testing.ts'
 import {
-  dayWords,
   gapWords,
   nightLead,
   nightName,

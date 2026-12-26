@@ -1,7 +1,9 @@
 import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { bodyLead, dayWords, levelWord, physioSays, physioShort, trendWords } from './words.ts'
+import { dayWords } from '../../format.ts'
+
+import { bodyLead, levelWord, physioSays, physioShort, trendWords } from './words.ts'
 
 // What the body map says, over made-up pains
 

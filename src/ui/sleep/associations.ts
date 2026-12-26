@@ -3,7 +3,7 @@ import { Array as Arr, Option, Order, String as Str, pipe } from 'effect'
 import { MIN_NIGHTS, TAG_BEFORE_DAYS } from '../../api/periods.ts'
 import { HIGH_MG, MIN_NIGHTS as CAFFEINE_NIGHTS } from '../../caffeine/sleep.ts'
 import type { CaffeineVsSleep, MetricKey } from '../../caffeine/sleep.ts'
-import { clock, fmt, shortDate } from '../../format.ts'
+import { clock, fmt, shortDate, vowelFirst } from '../../format.ts'
 import type {
   BedtimeBucket,
   Bucket,
@@ -14,8 +14,6 @@ import type {
   SleepInsights,
   Tags,
 } from '../../sleep-insights.ts'
-
-import { vowelFirst } from './words.ts'
 
 // What goes with a better night, said as sentences: each comparison of the nights (by bedtime, by
 // length, by the day before's load, by dinner, by the caffeine left at bedtime, before and after

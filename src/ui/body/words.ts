@@ -1,7 +1,7 @@
 import { Array as Arr, Option, String as Str } from 'effect'
 
 import { areaOf } from '../../anatomy/area.ts'
-import { longDay, nearDay, withYear } from '../../format.ts'
+import { dayWords } from '../../format.ts'
 import type { StructureTrend } from '../../journal/history.ts'
 import { PAIN_CAP, PAIN_STOP, painZone } from '../../morning/decision.ts'
 
@@ -18,10 +18,6 @@ export const levelWord = (pain: number) => {
   }
   return pain <= 6 ? 'modérée' : 'forte'
 }
-
-// hier, aujourd’hui, else the day in full (its year when not this one)
-export const dayWords = (day: string, today: string) =>
-  nearDay(day, today) ?? withYear(longDay, day, today)
 
 // « de mardi 15 décembre », « d’hier »
 const ofDay = (day: string, today: string) => {
