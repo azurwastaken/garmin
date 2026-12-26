@@ -78,7 +78,12 @@ export const countdownOf = (days: number, start?: string) => {
     const day = days === 0 ? 'Jour J' : 'Demain'
     return start === undefined ? { figure: day, unit: '' } : { figure: start, unit: 'départ' }
   }
-  return { figure: fmt(Math.abs(days)), unit: Math.abs(days) === 1 ? 'jour' : 'jours' }
+  // A race run counts the days since it, said so, never as if they were still to come
+  const unit = Math.abs(days) === 1 ? 'jour' : 'jours'
+  return {
+    figure: fmt(Math.abs(days)),
+    unit: days < 0 ? `${unit} ${days === -1 ? 'écoulé' : 'écoulés'}` : unit,
+  }
 }
 
 const upcoming = <R extends Listed>(today: string, races: ReadonlyArray<R>) =>
