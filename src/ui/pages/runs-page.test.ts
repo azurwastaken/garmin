@@ -256,6 +256,41 @@ describe('RunsPage', () => {
     )
   )
 
+  test.effect('keeps the periods for a runner back from a long break', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RunsPage, { route: AppRoute.Runs() })
+      yield* play.expect(Locator.className('empty')).toBeAbsent()
+      yield* play
+        .expect(
+          HtmlLocator.role('link', { name: 'Tout' }).pipe(
+            Locator.inside(HtmlLocator.role('navigation', { name: 'Période' }))
+          )
+        )
+        .toHaveAttribute('href', '/runs?span=all')
+    }).pipe(
+      over(
+        hostOf((span) => {
+          const none = {
+            runs: 0,
+            distance_km: 0,
+            moving_h: 0,
+            ascent_m: 0,
+            pace_s: null,
+            avg_hr: null,
+          }
+          // A run more than 26 weeks ago, none since
+          return Effect.succeed({
+            ...runsView(span, []),
+            year: none,
+            last28: none,
+            previous28: none,
+            longest: run(3, '2025-06-01', 'Sortie longue', { distance_km: 21.1 }),
+          })
+        })
+      )
+    )
+  )
+
   test.effect('shows the pace at the same heart, large, the other measures small', () => {
     const asked: Array<RunsSpan> = []
     return Effect.gen(function* () {
