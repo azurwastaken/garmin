@@ -15,7 +15,7 @@ export const minutesSaid = (minutes: number) => {
 export const DAY = 24 * 60
 
 // Where the day starts, in minutes after midnight: a bedtime past midnight is the evening's
-export const DAWN = 5 * 60
+const DAWN = 5 * 60
 
 // A clock's minutes on the day's axis, from 05:00
 export const dayMinute = (clock: string) => (minuteOf(clock) - DAWN + DAY) % DAY
