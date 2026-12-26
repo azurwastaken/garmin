@@ -242,8 +242,9 @@
 :root .hero {
   text-shadow: 0 0 24px color-mix(in srgb, var(--place) 40%, transparent);
 }
-/* The buttons: two corners cut (but under the focus ring, which the cut would hide) */
-:root :is(button.primary, a.cta, button.secondary, .file-button, .say-button):not(:focus-visible) {
+/* The filled buttons: two corners cut (but under the focus ring, which the cut would hide); an
+   outlined one keeps its four, the cut would open its outline */
+:root :is(button.primary, a.cta:not(.quiet), .file-button, .say-button):not(:focus-visible) {
   clip-path: var(--cut);
 }
 :root :is(button.secondary, a.cta.quiet) {
