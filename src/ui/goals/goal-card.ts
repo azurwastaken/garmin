@@ -25,6 +25,7 @@ import {
   percentWords,
   planActionWords,
   rateWords,
+  spanWords,
   STATE_WORDS,
   triedWords,
   valueWords,
@@ -233,15 +234,14 @@ const Today = (h: H, row: ActionAdherence, today: string, pending: boolean) => {
 // end: filled when kept, a ring when missed, dashed when the data say nothing, a small dot when the
 // week asked no more. A past day ticked by hand is a button, so a forgotten day is put right with
 // one tap.
-const Week = (
-  h: H,
-  row: ActionAdherence,
-  week: ShownWeek,
-  name: string,
-  today: string,
-  pending: boolean
-) => {
+const Week = (h: H, row: ActionAdherence, week: ShownWeek, today: string, pending: boolean) => {
   const rate = rateWords(week.rate)
+  const days = Arr.map(week.days, ({ day }) => day)
+  const name = spanWords(
+    Option.getOrElse(Arr.head(days), () => today),
+    Option.getOrElse(Arr.last(days), () => today),
+    today
+  )
   return h.div.class('goal-days').children(
     h.p.class('goal-week-name').children(h.span(name), rate !== null && h.span(rate)),
     Arr.map(week.days, ({ day, state }) => {
@@ -270,16 +270,12 @@ const Week = (
   )
 }
 
-const WEEK_NAMES = ['7 jours d’avant', '7 derniers jours']
-
 const Days = (h: H, row: ActionAdherence, today: string, pending: boolean) =>
   h.div
     .class('goal-weeks')
     .attrs({ role: 'group', 'aria-label': `Derniers jours : ${row.action.text}` })
     .children(
-      Arr.map(weeksOf(row.action.per_week, row.days), (week, index) =>
-        Week(h, row, week, WEEK_NAMES[index] ?? '', today, pending)
-      )
+      Arr.map(weeksOf(row.action.per_week, row.days), (week) => Week(h, row, week, today, pending))
     )
 
 // The marks' shapes in words, once under the actions

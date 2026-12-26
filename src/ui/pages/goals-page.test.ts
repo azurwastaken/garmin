@@ -51,10 +51,10 @@ const shown = (locator: Locator.Locator) =>
 // An action's last days, one of them, and today's tick
 const week = (action: string) => HtmlLocator.role('group', { name: `Derniers jours : ${action}` })
 const day = (action: string, named: string) => Locator.inside(week(action), button(named))
-// The row of an action's last 7 days, by its name
+// The row of an action's last 7 days, the 18th to today, by its name
 const lastWeek = Locator.make('the row of the last 7 days', (root) =>
   Arr.filter(Locator.all(root, Locator.className('goal-week-name')), (row) =>
-    Str.startsWith('7 derniers jours')(Locator.textOf(row))
+    Str.startsWith('Du 18 au 24 décembre')(Locator.textOf(row))
   )
 )
 const tick = (action: string) => button(`Fait aujourd’hui : ${action}`)
@@ -135,10 +135,10 @@ describe('GoalsPage', () => {
         .toHaveCount(2)
       yield* play
         .expect(Locator.inside(week('Lire dix pages'), lastWeek))
-        .toHaveText('7 derniers jours5 sur 7')
+        .toHaveText('Du 18 au 24 décembre5 sur 7')
       yield* play
         .expect(Locator.inside(week('Téléphone hors de la chambre'), lastWeek))
-        .toHaveText('7 derniers jours3 sur 7')
+        .toHaveText('Du 18 au 24 décembre3 sur 7')
       // What the watch says of tonight, on time; its days are no buttons, nor has it a tick
       yield* play
         .expect(Locator.inside(Locator.className('good'), text('23:12')))

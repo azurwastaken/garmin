@@ -13,6 +13,7 @@ import {
   goalsLead,
   nowPrefix,
   rateWords,
+  spanWords,
   measureFieldWords,
   shortWords,
   triedWords,
@@ -65,6 +66,14 @@ describe('the goals’ words', () => {
   test('count the days kept of the days due, and nothing when nothing was due', () => {
     expect(rateWords({ done: 5, due: 7 })).toBe('5 sur 7')
     expect(rateWords({ done: 0, due: 0 })).toBeNull()
+  })
+
+  test('says a span of days, its month once when both days share it', () => {
+    expect(spanWords('2026-12-13', '2026-12-19', '2026-12-26')).toBe('Du 13 au 19 décembre')
+    expect(spanWords('2026-12-01', '2026-12-07', '2026-12-26')).toBe('Du 1er au 7 décembre')
+    expect(spanWords('2026-12-28', '2027-01-03', '2027-01-03')).toBe(
+      'Du 28 décembre 2026 au 3 janvier'
+    )
   })
 
   test('says what to write in a measure’s field, with its unit when its name lacks it', () => {
