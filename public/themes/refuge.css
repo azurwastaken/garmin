@@ -1529,6 +1529,189 @@
 }
 
 /* --- The health: the nights, the body, the blood tests, the links --- */
+/* A heading straight on the ground keeps its air over the sheet before it */
+:root .sleep-layout :is(.period, .helps) {
+  padding-top: 20px;
+}
+/* The last row of a list on a sheet closes on the sheet's edge, not on a hairline */
+:root
+  :is(.night-body, .assoc-waiting, .blood-main > section, .analyses-page .pane > .card)
+  .lines
+  > li:last-child,
+:root .blood-main > section > .blood-list > li.blood-row:last-child,
+:root .blood-others > .blood-family:last-child {
+  border-bottom: 0;
+}
+:root .blood-main > section > .blood-list > li.blood-row:last-child {
+  padding-bottom: 4px;
+}
+:root .assoc-waiting .lines > li:last-child {
+  padding-bottom: 0;
+}
+/* The links: the key under the strongest, which it reads; the others' paddings the sheets' */
+:root .assoc-main > * + * {
+  margin-top: 0;
+}
+:root .assoc-main > .assoc-key {
+  order: 1;
+  margin: 0 4px;
+}
+:root .assoc-main > :not(.assoc-key, .assoc-first) {
+  order: 2;
+}
+:root :is(.helps-list, section.assoc-list) {
+  padding: 0 16px;
+  border-radius: var(--round-4);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .assoc-list > h2 {
+  padding-top: 16px;
+}
+:root .assoc-list > h2 + .assoc {
+  margin-top: 0;
+  padding-top: 12px;
+}
+:root details.assoc-list > summary {
+  min-height: 44px;
+}
+:root details.assoc-list[open] > summary {
+  margin-bottom: 4px;
+}
+@media (min-width: 600px) {
+  :root :is(.helps-list, section.assoc-list) {
+    padding: 0 20px;
+  }
+}
+/* The pains: rows on hairlines in their sheet, not a sheet each */
+:root .body-pains .body-rows {
+  gap: 0;
+}
+:root .body-pains .body-rows > li + li {
+  border-top: 1px solid var(--line);
+}
+:root .body-pains :is(.body-row, .body-row-old) {
+  background: transparent;
+}
+:root .body-pains .body-row-old {
+  border-radius: 0;
+}
+:root .body-pains .body-row {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 12px 8px;
+  border-radius: var(--round-2);
+}
+:root .body-pains .body-row:hover {
+  background: var(--shade);
+  box-shadow: none;
+}
+:root .body-pains .body-row.on {
+  background: var(--place-tint);
+}
+:root .body-pains .body-row-old .body-row {
+  padding-bottom: 4px;
+}
+:root .body-pains .body-row-foot {
+  padding: 0 0 12px;
+}
+/* No night yet: the words as wide as a test's first step, not a band across the page */
+:root :is(.sleep-page, .analyses-page) > .empty {
+  max-width: 640px;
+}
+/* Claude's reading without the sign-in: words to read, not a footnote */
+:root .blood-reading .ask:not(:has(button)) > .ask-sent {
+  color: var(--ink-2);
+  font-size: 15px;
+}
+@media (min-width: 1024px) {
+  /* The night and the period beside the pane, what goes with a better night under both */
+  :root .sleep-layout {
+    grid-template-rows: auto 1fr auto;
+  }
+  :root .sleep-main {
+    display: contents;
+  }
+  :root .sleep-main > .night {
+    grid-area: 1 / 1;
+  }
+  :root .sleep-main > .period {
+    grid-area: 2 / 1;
+  }
+  :root .sleep-main > .helps {
+    grid-area: 3 / 1 / auto / -1;
+  }
+  :root .sleep-pane {
+    grid-area: 1 / 2 / span 2;
+  }
+  :root main.sleep-page > .sleep-layout ~ .folds {
+    max-width: none;
+  }
+  :root .helps-list {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    column-gap: 20px;
+  }
+  :root .helps-list > .assoc + .assoc {
+    padding-left: 20px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  /* The model with how it is drawn under it, the pains beside both: no void under the stage */
+  :root main.body-page:has(> .with-pane) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  :root main.body-page > .page-head {
+    grid-column: 1 / -1;
+  }
+  :root main.body-page > .with-pane {
+    display: contents;
+  }
+  :root main.body-page > .with-pane > .body-main {
+    position: static;
+    grid-area: 2 / 1;
+  }
+  :root main.body-page > .with-pane > .body-side {
+    grid-area: 2 / 2 / 4;
+  }
+  :root main.body-page > .with-pane ~ .folds {
+    grid-area: 3 / 1;
+    max-width: none;
+    margin: 0;
+  }
+  /* A test: its values on the left, its reading, the adding and the bin on the right */
+  :root main.blood-page:has(> .with-pane) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  :root main.blood-page > .page-head {
+    grid-column: 1 / -1;
+  }
+  :root main.blood-page > .with-pane {
+    display: contents;
+  }
+  :root main.blood-page > .with-pane > .blood-main {
+    grid-area: 2 / 1 / 6;
+  }
+  :root main.blood-page > .with-pane > .blood-side {
+    grid-area: 2 / 2;
+  }
+  :root main.blood-page > .with-pane ~ .blood-import {
+    grid-area: 3 / 2;
+    max-width: none;
+    margin: 0;
+  }
+  :root main.blood-page > .blood-delete {
+    grid-area: 4 / 2;
+    margin: 0 4px;
+  }
+}
 
 /* --- What is ahead: the goals, the races, the projections --- */
 @media (min-width: 1024px) {
