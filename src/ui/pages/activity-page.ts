@@ -658,7 +658,7 @@ const ActivityPageNoDeps = Html.component({
                     AreaStatus(
                       h,
                       areaDownload.progress,
-                      'Pour la 3D, le serveur demande une fois le relief et les photos de la zone à IGN. IGN reçoit un rectangle autour de ta sortie, et AWS aussi hors de France.'
+                      'Pour la 3D, le relief vient d’IGN, qui reçoit la zone de ta sortie (AWS hors de France).'
                     )
                   )
               ),

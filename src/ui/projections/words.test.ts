@@ -4,7 +4,16 @@ import { addDays } from '../../days.ts'
 import type { Slug } from '../../races/slug.ts'
 import type { Projection } from '../../vision/trend.ts'
 
-import { changeOf, distanceName, gapSaid, leversOf, timeLead, weightSaid, zoneOf } from './words.ts'
+import {
+  changeOf,
+  changeSaid,
+  distanceName,
+  gapSaid,
+  leversOf,
+  timeLead,
+  weightSaid,
+  zoneOf,
+} from './words.ts'
 
 // What /projections says, word for word, over made-up trends
 
@@ -52,6 +61,9 @@ describe('the projections’ words', () => {
   })
 
   test('say how the time moved since four weeks before, by its month', () => {
+    expect(changeSaid(trend(11_700, -45))).toBe('3\u00A0min de mieux qu’en novembre.')
+    expect(changeSaid(trend(11_000, 5))).toBe('Autant qu’en novembre.')
+    expect(changeSaid({ kind: 'too-few', weeks: 3 })).toBeNull()
     // 28 days back from the 26th is the 28th of November
     expect(changeOf(trend(11_700, -45))).toStrictEqual({
       seconds: -180,
@@ -72,22 +84,22 @@ describe('the projections’ words', () => {
   test('lead with the race’s distance today, then where it leads', () => {
     const time = { label: 'marathon', last: { day: TODAY, value: 11_520 } }
     expect(timeLead({ ...time, projection: trend(11_700, -45) }, RACE)).toBe(
-      'Marathon, 3\u00A0h\u00A012 aujourd’hui, 3 min de mieux qu’en novembre. Si ça continue, Marathon des Brumes en 3\u00A0h\u00A005 le dimanche 11 avril.'
+      'Sur route plate, 3\u00A0h\u00A012 aujourd’hui et 3\u00A0h\u00A005 le dimanche 11\u00A0avril si ça continue. Sur le parcours de ta course, compte 3\u00A0h\u00A043.'
     )
-    // A feminine name: never « au Ronde des Cratères »
+    // Without the course's own prediction, the flat one alone
     expect(
-      timeLead({ ...time, projection: trend(11_700, -45) }, { ...RACE, name: 'Ronde des Cratères' })
+      timeLead({ ...time, projection: trend(11_700, -45) }, { ...RACE, predicted_s: null })
     ).toBe(
-      'Marathon, 3\u00A0h\u00A012 aujourd’hui, 3 min de mieux qu’en novembre. Si ça continue, Ronde des Cratères en 3\u00A0h\u00A005 le dimanche 11 avril.'
+      'Sur route plate, 3\u00A0h\u00A012 aujourd’hui et 3\u00A0h\u00A005 le dimanche 11\u00A0avril si ça continue.'
     )
     expect(timeLead({ ...time, projection: trend(11_700, -45) }, null)).toBe(
-      'Marathon, 3\u00A0h\u00A012 aujourd’hui, 3 min de mieux qu’en novembre.'
+      'Sur route plate, 3\u00A0h\u00A012 aujourd’hui.'
     )
     expect(timeLead({ ...time, projection: { kind: 'too-few', weeks: 5 } }, RACE)).toBe(
-      'Marathon, 3\u00A0h\u00A012 aujourd’hui. Encore 1 semaine de prédictions pour voir où ça mène.'
+      'Sur route plate, 3\u00A0h\u00A012 aujourd’hui. Encore 1\u00A0semaine de prédictions pour voir où ça mène. Sur le parcours de ta course, compte 3\u00A0h\u00A043.'
     )
     expect(timeLead({ ...time, projection: { kind: 'too-few', weeks: 2 } }, RACE)).toContain(
-      'Encore 4 semaines'
+      'Encore 4\u00A0semaines'
     )
     // Under an hour, as a watch writes it
     const fast = trend(1300, -10)
@@ -101,7 +113,7 @@ describe('the projections’ words', () => {
         RACE
       )
     ).toBe(
-      '5 km, 19:43 aujourd’hui, 40 s de mieux qu’en novembre. Si ça continue, Marathon des Brumes en 18:47 le dimanche 11 avril.'
+      'Sur route plate, 19:43 aujourd’hui et 18:47 le dimanche 11\u00A0avril si ça continue. Sur le parcours de ta course, compte 3\u00A0h\u00A043.'
     )
     expect(timeLead(null, RACE)).toBe(
       'Marathon des Brumes est un trail. Les prédictions de Garmin, sur route, ne s’y appliquent pas.'
@@ -124,11 +136,11 @@ describe('the projections’ words', () => {
     ).toStrictEqual([
       {
         icon: 'gauge',
-        text: 'Ta charge est dans la zone où la forme se construit, 0,94 de ta moyenne.',
+        text: 'Ta charge est à 0,94 fois ton habitude, là où la forme se construit.',
       },
       {
         icon: 'calendar',
-        text: 'Avec les séances prévues, elle sera à 0,8 le mardi 5 janvier, dans la zone. Garde ce plan.',
+        text: 'Avec les séances prévues, elle sera à 0,8 fois ton habitude le mardi 5 janvier, là où la forme se construit. Garde ce plan.',
       },
     ])
     expect(leversOf({ points: [], planned: [] })).toStrictEqual([
@@ -144,7 +156,7 @@ describe('the projections’ words', () => {
     )
     const [spike] = leversOf({ points: [point(TODAY, 1.6, false)], planned: [] })
     expect(spike?.text).toBe(
-      'Ta charge fait un pic, 1,6 de ta moyenne. Lève le pied quelques jours.'
+      'Ta charge fait un pic, 1,6 fois ton habitude. Lève le pied quelques jours.'
     )
   })
 

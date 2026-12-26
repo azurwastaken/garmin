@@ -30,12 +30,12 @@ import { AppRoute } from '../routes.ts'
 // redirects to the race's page, or back here with what it refused
 
 const ERRORS: Record<string, string> = {
-  size: 'Fichier trop gros : 20 Mo au plus.',
+  size: 'Fichier trop gros, 20 Mo au plus.',
   fields: 'Il faut un nom (avec au moins une lettre ou un chiffre), une date et un fichier GPX.',
   gpx: 'Ce fichier n’est pas un GPX lisible.',
   exists: 'Une course de ce nom existe déjà cette année.',
   file: 'La course n’a pas pu être enregistrée sur le disque.',
-  terrain: 'Le GPX n’a pas d’altitudes et les tuiles d’élévation n’ont pas répondu : réessaie.',
+  terrain: 'Le GPX n’a pas d’altitudes et les tuiles d’élévation n’ont pas répondu. Réessaie.',
 }
 
 type Listed = Extract<RacesView[number], { readonly _tag: 'Race' }>
@@ -142,7 +142,7 @@ const RaceRow = <M>(h: Html.H<M>, race: Listed, today: string) =>
             h.strong.class('as-is').children(race.name),
             h.small(
               h.span.class('sr-only').children(`${dateSaid(race.date, today)}, `),
-              `${fmt(race.km, 1)} km, ${fmt(race.d_plus)} m de montée`
+              unbroken(`${fmt(race.km, 1)} km, ${fmt(race.d_plus)} m de montée`)
             )
           ),
         h.span

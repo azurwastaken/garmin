@@ -49,6 +49,23 @@ const RaceProfileProps = Schema.Struct({
   interactive: Schema.Boolean,
 })
 
+type Mark = (typeof RaceProfileProps.Type)['marks'][number]
+
+// The marks' key, once under the drawing, of the kinds the race has only
+const MarksKey = <M>(h: Html.H<M>, marks: ReadonlyArray<Mark>) => {
+  const aid = Arr.some(marks, (mark) => mark.kind === 'aid')
+  const cutoff = Arr.some(marks, (mark) => mark.kind === 'cutoff')
+  return (
+    (aid || cutoff) &&
+    h.p
+      .class('legend', 'profile-key')
+      .children(
+        aid && h.span(h.i.class('key-aid'), 'ravitaillement'),
+        cutoff && h.span(h.i.class('key-cutoff'), 'barrière horaire')
+      )
+  )
+}
+
 const RaceProfileMessage = UiSchema.TaggedEnum({
   ResizedProfile: { width: Schema.Finite },
   MovedPointer: { share: Schema.NullOr(Schema.Finite) },
@@ -314,7 +331,8 @@ export const RaceProfile = Html.component({
                   Mount.map((share) => RaceProfileMessage.MovedPointer({ share }))
                 )
               )
-        )
+        ),
+        MarksKey(h, marks)
       )
   },
 })

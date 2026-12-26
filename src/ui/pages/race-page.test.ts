@@ -9,6 +9,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import type { RaceView } from '../../api/views.ts'
+import { unbroken } from '../../format.ts'
 import type { AreaProgress } from '../../races/areas.ts'
 import { HHMMSchema } from '../../races/race.ts'
 import { SlugSchema } from '../../races/slug.ts'
@@ -215,7 +216,8 @@ const hostOf = (answer: Effect.Effect<RaceView, Refused>) =>
 
 const found = hostOf(Effect.succeed(race))
 
-const row = (name: RegExp) => HtmlLocator.role('row', { name })
+// The plan's rows, folded behind « Segment par segment »
+const row = (name: RegExp) => HtmlLocator.role('row', { name, hidden: true })
 const readout = Locator.className('hud-readout')
 const profile = HtmlLocator.role('img', {
   name: 'Profil du parcours : flèches gauche et droite pour le parcourir',
@@ -324,8 +326,13 @@ describe('RacePage', () => {
       Effect.gen(function* () {
         const play = yield* HtmlPlay.make(RacePage, { route })
         yield* play
-          .expect(Locator.text('D’après « Sortie longue » du dimanche 14 février.'))
+          .expect(Locator.text(unbroken('D’après « Sortie longue » du dimanche 14 février.')))
           .toHaveAttribute('class', 'sub')
+        // Read before the day: folded behind its title and its count
+        yield* play
+          .expect(Locator.tag('summary').pipe(Locator.inside(Locator.className('race-segments'))))
+          .toHaveText('Segment par segment (2)')
+        yield* play.expect(HtmlLocator.role('row', { name: /^1 ?Montée/u })).toBeAbsent()
         yield* play
           .expect(Locator.tag('thead').pipe(Locator.inside(Locator.className('race-plan'))))
           .toHaveText('SegmentReliefAllureTempsPassageRavitoNotes')
@@ -334,7 +341,7 @@ describe('RacePage', () => {
         yield* play
           .expect(climb)
           .toHaveText(
-            '1Montéekm 0 → 4,2+400 m à 9,5 %8,2 km-effort8:00/km cible FC 150–16032:0008:321 gel267 mlun gel au sommet, marcher les raidillons'
+            '1Montéekm 0 → 4,2+400 m à 9,5 %8,2 km-effort8:00 /km cible FC 150–16032:0008:321 gel267 mlun gel au sommet, marcher les raidillons'
           )
         yield* play
           .expect(Locator.text('Montée').pipe(Locator.inside(climb)))
@@ -343,7 +350,7 @@ describe('RacePage', () => {
         yield* play
           .expect(row(/^2 ?Descente/u))
           .toHaveText(
-            '2Descentekm 4,2 → 9,5−450 m à 8,7 %5,2 km-effort7:33/km40:001:12:002 gels333 ml'
+            '2Descentekm 4,2 → 9,5−450 m à 8,7 %5,2 km-effort7:33 /km40:001:12:002 gels333 ml'
           )
         yield* play
           .expect(Locator.tag('td').pipe(Locator.inside(row(/^2 ?Descente/u))))
@@ -377,7 +384,9 @@ describe('RacePage', () => {
         yield* play
           .expect(
             Locator.text(
-              '60 g de glucides par heure, soit un gel de 25 g toutes les 25 min. Bois 500 ml d’eau par heure.'
+              unbroken(
+                '60 g de glucides par heure, soit un gel de 25 g toutes les 25 min. Bois 500\u00A0ml d’eau par heure.'
+              )
             )
           )
           .toExist()
@@ -537,7 +546,7 @@ describe('RacePage', () => {
           yield* play
             .expect(Locator.className('note').pipe(Locator.inside(Locator.className('race-area'))))
             .toHaveText(
-              'Le relief vient des tuiles d’AWS, à 30 m. IGN donne le relief au mètre et les photos aériennes, téléchargés une fois sur ce serveur.'
+              'Le relief vient d’AWS, à 30 m. Au mètre et avec les photos, il vient d’IGN, qui reçoit la zone de ta course (AWS hors de France).'
             )
           assert.strictEqual(server.races, 1)
 

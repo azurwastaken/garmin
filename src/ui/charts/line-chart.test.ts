@@ -11,6 +11,7 @@ import { over } from '../../../test/over.ts'
 import {
   axisOf,
   bandAreas,
+  bandSeen,
   LineChart,
   LineChartEvents,
   linePath,
@@ -110,6 +111,32 @@ describe('axisOf', () => {
   )
 })
 
+describe('bandSeen', () => {
+  test.effect('sees a band 3px wide at its widest, not one thinner', () =>
+    Effect.sync(() => {
+      assert.isTrue(
+        bandSeen(
+          [
+            { lo: 10, hi: 10 },
+            { lo: 9, hi: 12 },
+          ],
+          y
+        )
+      )
+      assert.isFalse(
+        bandSeen(
+          [
+            { lo: 10, hi: 10 },
+            { lo: 9, hi: 11 },
+          ],
+          y
+        )
+      )
+      assert.isFalse(bandSeen([{ lo: null, hi: 12 }], y))
+    })
+  )
+})
+
 describe('pointAt', () => {
   const plot = { width: 320, left: 6, plotW: 270 }
 
@@ -180,7 +207,7 @@ describe('LineChart', () => {
       yield* play
         .expect(Locator.className('legend'))
         .toHaveText('Moyenne sur 7 joursCouloir du planPesée')
-      yield* play.expect(Locator.attr('fill-opacity', '0.12')).toHaveCount(1)
+      yield* play.expect(Locator.className('band-area')).toHaveCount(1)
       // Two hollow readings and the last value
       yield* play.expect(Locator.tag('circle')).toHaveCount(3)
       yield* play
@@ -195,6 +222,26 @@ describe('LineChart', () => {
         .expect(tooltip)
         .toHaveText('lundi70,2Moyenne sur 7 jours70,6Pesée69–71Couloir du plan')
       yield* play.expect(readout).toHaveText('lundi : 70,2, Pesée 70,6, Couloir du plan 69–71')
+    }).pipe(over(TestHost.layer()))
+  )
+
+  test.effect('leaves a band too thin to be seen out of the legend, and names its rules', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(LineChart, {
+        ...props,
+        points: [
+          { key: 'a', label: 'lundi', value: 0.9, lo: 0.9, hi: 0.9 },
+          { key: 'b', label: 'mardi', value: 1.6, lo: 1.6, hi: 1.601, projected: true },
+        ],
+        format: { kind: 'number', digits: 2 },
+        title: 'Charge',
+        projectionLabel: 'avec le plan',
+        bandLabel: 'fourchette',
+        rules: [{ value: 1, label: 'comme d’habitude' }],
+      })
+      yield* play.expect(Locator.className('legend')).toHaveText('Chargeavec le plan')
+      yield* play.expect(Locator.className('rule')).toHaveCount(1)
+      yield* play.expect(Locator.className('rule-label')).toHaveText('comme d’habitude')
     }).pipe(over(TestHost.layer()))
   )
 

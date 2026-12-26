@@ -28,6 +28,28 @@
   fill: var(--muted);
   font: 400 12px var(--figure);
 }
+/* A value the line is held against (« comme d'habitude » at 1): a hairline, its name on a halo */
+.chart .rule {
+  stroke: var(--axis);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.chart .rule-label {
+  fill: var(--ink-2);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+/* A band (its series' colour set as --band): a tint that a black ground does not swallow. No
+   light-dark(): the build turns it into variables the theme sheets never set */
+.chart .band-area {
+  fill: color-mix(in srgb, var(--band) 20%, transparent);
+}
+.chart .legend i.band {
+  opacity: 1;
+  background: color-mix(in srgb, var(--band) 30%, transparent);
+}
 .chart .line {
   fill: none;
   stroke-width: 2;

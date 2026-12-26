@@ -126,7 +126,7 @@ describe('RaceMap', () => {
         .expectMount(ShowRaceMap(scene()))
         .click(orbit)
         .expectMount(ShowRaceMap(scene({ motion: 'orbit' })))
-        .expect(button('Arrêter l’orbite'))
+        .expect(button('Arrêter'))
         .toExist()
         // One motion at a time
         .click(fly)

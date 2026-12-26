@@ -14,6 +14,7 @@ import type { LinePoint } from '../charts/line-chart.ts'
 import { shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import {
+  changeSaid,
   distanceName,
   leversOf,
   raceDay,
@@ -67,42 +68,48 @@ const TooFar = (h: H, race: TargetRace | null) =>
   h.p
     .class('note muted')
     .children(
-      `${race.name} est à plus de ${MAX_AHEAD_WEEKS} semaines, trop loin pour y prolonger ${FIT_WEEKS} semaines.`
+      unbroken(
+        `${race.name} est à plus de ${MAX_AHEAD_WEEKS} semaines, trop loin pour y prolonger ${FIT_WEEKS} semaines.`
+      )
     )
 
 const TooFew = (h: H, weeks: number, what: string) =>
   h.p
     .class('note muted')
     .children(
-      `Pas encore assez de recul. ${weeks} semaine${weeks > 1 ? 's' : ''} sur les ${MIN_WEEKS} qu’il faut, avec ${what}.`
+      unbroken(
+        `Pas encore assez de recul. ${weeks} semaine${weeks > 1 ? 's' : ''} sur les ${MIN_WEEKS} qu’il faut, avec ${what}.`
+      )
     )
 
 const raceLink = (h: H, race: TargetRace, words: string) =>
   h.a.attr('href', AppRoute.Race.href({ params: { slug: race.slug } })).children(words)
 
-// The course's own prediction, beside Garmin's flat one
+// The course's own prediction is the page's sentence: the card leads to its race
 const Course = (h: H, race: TargetRace | null) =>
   race !== null &&
-  race.predicted_s !== null &&
-  h.p
-    .class('note proj-course')
-    .children(
-      `Sur son parcours, avec le dénivelé, la prévision de la course dit ${hours(race.predicted_s)}. `,
-      raceLink(h, race, 'Voir la course')
-    )
+  h.a
+    .class('cta', 'quiet', 'proj-course')
+    .attr('href', AppRoute.Race.href({ params: { slug: race.slug } }))
+    .children('Voir le parcours de ta course', Icon(h, 'arrow-right', 18))
 
-// The time that matters, its band on race day, then its drawing: the page's sentence says how it
-// moved and where it leads
+// The time that matters, on a flat road, how it moved, its band on race day, then its drawing, in
+// the order of the page's sentence
 const TimeHero = (h: H, time: Time & { readonly last: object }, race: TargetRace | null) => {
   const { projection } = time
   const ahead = raceDay(projection)
+  const change = changeSaid(projection)
   return h.section
     .key('time')
     .class('card proj-hero')
     .children(
       h.h2(`${distanceName(time.label)}, selon ta montre`),
       h.p.class('hero').children(raceTime(time.last.value)),
-      h.p.class('proj-against').children('Une estimation de Garmin, sur route plate.'),
+      h.p
+        .class('proj-against')
+        .children(
+          `Une estimation de Garmin, sur route plate.${change === null ? '' : ` ${change}`}`
+        ),
       ahead !== null &&
         race !== null &&
         raceTime(ahead.low) !== raceTime(ahead.high) &&
@@ -198,7 +205,7 @@ const Others = (h: H, predictions: Predictions | null, shown: string | null) => 
                 )
             )
           ),
-        h.p.class('note muted').children(`Selon Garmin, le ${longDay(predictions.day)}.`)
+        h.p.class('note muted').children(unbroken(`Selon Garmin, le ${longDay(predictions.day)}.`))
       )
   )
 }
@@ -263,7 +270,9 @@ const Load = (h: H, load: ProjectionsView['load']) => {
       h.p
         .class('note')
         .children(
-          `Ta charge des 7 derniers jours sur ta semaine moyenne des 28. Entre ${fmt(SAFE_LOW, 1)} et ${fmt(SAFE_HIGH, 1)}, la forme se construit sans à-coup.`
+          unbroken(
+            `Ta charge des 7 derniers jours face à ton habitude, ta semaine moyenne des 4 dernières. À 1, c’est comme d’habitude. Entre ${fmt(SAFE_LOW, 1)} et ${fmt(SAFE_HIGH, 1)}, la forme se construit. Au-dessus, ça monte trop vite.`
+          )
         ),
       today !== undefined &&
         h.div
@@ -274,7 +283,7 @@ const Load = (h: H, load: ProjectionsView['load']) => {
               h.div.class('value').children(fmt(today.acute))
             ),
             h.div(
-              h.div.class('label').children('Semaine moyenne'),
+              h.div.class('label').children('Ton habitude'),
               h.div.class('value').children(fmt(today.chronic))
             )
           ),
@@ -293,9 +302,13 @@ const Load = (h: H, load: ProjectionsView['load']) => {
             })),
             color: 'var(--series-1)',
             format: { kind: 'number', digits: 2 },
-            title: 'Ratio aiguë / chronique',
+            title: 'Ta charge des 7 jours face à ton habitude',
             projectionLabel: 'avec les séances prévues',
-            bandLabel: `zone ${fmt(SAFE_LOW, 1)}–${fmt(SAFE_HIGH, 1)}`,
+            bandLabel: 'la forme se construit',
+            rules: [
+              { value: 1, label: 'comme d’habitude' },
+              { value: SAFE_HIGH, label: 'ça monte trop vite' },
+            ],
             height: 150,
           },
         }),
@@ -356,14 +369,19 @@ const Method = (h: H, view: ProjectionsView, nutrition: boolean) => {
   return h.details.children(
     h.summary('Comment c’est calculé'),
     h.p(
-      `Où mènent les ${FIT_WEEKS} dernières semaines si rien ne change. Une tendance, pas une promesse.`
+      unbroken(
+        `Où mènent les ${FIT_WEEKS} dernières semaines si rien ne change. Une tendance, pas une promesse.`
+      )
     ),
-    said.length > 0 && h.p(`Sur ${FIT_WEEKS} semaines, ${Arr.join(said, ', ')}.`),
+    said.length > 0 && h.p(unbroken(`Sur ${FIT_WEEKS} semaines, ${Arr.join(said, ', ')}.`)),
     h.p(
       'La médiane de chaque semaine, puis la pente de Theil–Sen, la médiane des pentes entre toutes les paires de semaines, qu’une semaine à part ne fait pas pencher. La fourchette vient de l’intervalle à 80 % de cette pente. Le bruit d’une semaine à l’autre s’y ajoute.'
     ),
     h.p(
-      'La charge d’une séance prévue est sa durée fois la charge par minute de tes séances récentes du même sport. Les prédictions de Garmin valent pour une route plate.'
+      `Ta charge face à ton habitude est le rapport de la charge aiguë, la somme des 7 derniers jours, à la charge chronique, la moyenne d’une semaine sur les 28 derniers jours (ratio aiguë / chronique). Entre ${fmt(SAFE_LOW, 1)} et ${fmt(SAFE_HIGH, 1)}, la forme se construit sans à-coup. Au-dessus, le risque de blessure grandit.`
+    ),
+    h.p(
+      'La charge d’une séance prévue est sa durée fois la charge par minute de tes séances récentes du même sport. Les prédictions de Garmin valent pour une route plate. Celle du parcours de ta course ajoute son dénivelé.'
     )
   )
 }

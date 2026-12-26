@@ -145,7 +145,7 @@ describe('ProjectionsPage', () => {
   test.effect('writes a time under an hour as a watch does', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ProjectionsPage, {})
-      yield* play.expect(lead).toHaveText(/^10 km, 47:10 aujourd’hui/u)
+      yield* play.expect(lead).toHaveText(/^Sur route plate, 47:10 aujourd’hui/u)
       yield* play.expect(Locator.className('hero')).toHaveText('47:10')
     }).pipe(
       over(
@@ -172,7 +172,7 @@ describe('ProjectionsPage', () => {
         yield* play
           .expect(lead)
           .toHaveText(
-            'Marathon, 3 h 37 aujourd’hui, 3 min de mieux qu’en novembre. Si ça continue, Marathon de Paris en 3 h 36 le samedi 19 décembre.'
+            'Sur route plate, 3 h 37 aujourd’hui et 3 h 36 le samedi 19 décembre si ça continue. Sur le parcours de ta course, compte 3 h 35.'
           )
         assert.deepStrictEqual(textsOf(play.root.all(H2)), [
           'Marathon, selon ta montre',
@@ -182,21 +182,20 @@ describe('ProjectionsPage', () => {
           'Poids',
         ])
         yield* play.expect(Locator.className('hero')).toHaveText('3 h 37')
-        // The sentence says how it moved and where it leads: the card, its band only
+        // The card in the sentence's order: the flat time and how it moved, its band, the course
         assert.deepStrictEqual(
           Arr.map(play.root.all(Locator.className('proj-against')), (node) => Locator.textOf(node)),
           [
-            'Une estimation de Garmin, sur route plate.',
+            unbroken('Une estimation de Garmin, sur route plate. 3 min de mieux qu’en novembre.'),
             unbroken('Le samedi 19 décembre, entre 3 h 35 et 3 h 38 si ça continue.'),
           ]
         )
+        // The course's time is the sentence's: the card only leads to it
         yield* play
           .expect(Locator.className('proj-course'))
-          .toHaveText(
-            'Sur son parcours, avec le dénivelé, la prévision de la course dit 3 h 35. Voir la course'
-          )
+          .toHaveText('Voir le parcours de ta course')
         yield* play
-          .expect(HtmlLocator.role('link', { name: 'Voir la course' }))
+          .expect(HtmlLocator.role('link', { name: 'Voir le parcours de ta course' }))
           .toHaveAttribute('href', '/races/marathon-de-paris-2027')
         yield* play.expect(chart('Prédiction Garmin')).toExist()
 
@@ -210,7 +209,7 @@ describe('ProjectionsPage', () => {
           'Semi',
           '1 h 31',
         ])
-        yield* play.expect(text('Selon Garmin, le samedi 5 décembre.')).toExist()
+        yield* play.expect(text(unbroken('Selon Garmin, le samedi 5 décembre.'))).toExist()
 
         // What would move it: today's load in its zone, the plan taking it into a spike
         assert.deepStrictEqual(
@@ -221,16 +220,16 @@ describe('ProjectionsPage', () => {
             (node) => Locator.textOf(node)
           ),
           [
-            'Ta charge est dans la zone où la forme se construit, 1,05 de ta moyenne.',
+            'Ta charge est à 1,05 fois ton habitude, là où la forme se construit.',
             unbroken(
-              'Avec les séances prévues, elle sera à 1,6 le dimanche 6 décembre, en plein pic. Allège une séance.'
+              'Avec les séances prévues, elle sera à 1,6 fois ton habitude le dimanche 6 décembre, en plein pic. Allège une séance.'
             ),
           ]
         )
 
         // The load, its chart and the sessions planned, folded
-        assert.deepStrictEqual(partsOf(load), ['7 derniers jours', '420', 'Semaine moyenne', '400'])
-        yield* play.expect(chart('Ratio aiguë / chronique')).toExist()
+        assert.deepStrictEqual(partsOf(load), ['7 derniers jours', '420', 'Ton habitude', '400'])
+        yield* play.expect(chart('Ta charge des 7 jours face à ton habitude')).toExist()
         assert.deepStrictEqual(
           Arr.map(
             play.root.all(
@@ -254,9 +253,9 @@ describe('ProjectionsPage', () => {
             'Prédiction Garmin',
             'si la tendance continue',
             'fourchette à 80 %',
-            'Ratio aiguë / chronique',
+            'Ta charge des 7 jours face à ton habitude',
             'avec les séances prévues',
-            'zone 0,8–1,3',
+            'la forme se construit',
             'Poids',
             'si la tendance continue',
             'fourchette à 80 %',
@@ -271,7 +270,7 @@ describe('ProjectionsPage', () => {
           )
         // The slopes, with the method, folded
         yield* play
-          .expect(text('Sur 12 semaines, ta prédiction'))
+          .expect(text(unbroken('Sur 12 semaines, ta prédiction')))
           .toHaveText(
             'Sur 12 semaines, ta prédiction −45 s par semaine, ton poids −0,2 kg par semaine.'
           )
@@ -287,9 +286,7 @@ describe('ProjectionsPage', () => {
         'Tes autres distances',
         'Ce qui le ferait bouger',
       ])
-      yield* play
-        .expect(lead)
-        .toHaveText('Marathon, 3 h 37 aujourd’hui, 3 min de mieux qu’en novembre.')
+      yield* play.expect(lead).toHaveText('Sur route plate, 3 h 37 aujourd’hui.')
       // Carried nowhere, and no word of a race
       yield* play.expect(text('si ça continue')).toBeAbsent()
       yield* play.expect(text('trop loin')).toBeAbsent()
@@ -387,7 +384,9 @@ describe('ProjectionsPage', () => {
       yield* play
         .expect(
           Locator.text(
-            'Marathon de Paris est à plus de 24 semaines, trop loin pour y prolonger 12 semaines.'
+            unbroken(
+              'Marathon de Paris est à plus de 24 semaines, trop loin pour y prolonger 12 semaines.'
+            )
           )
         )
         .toHaveCount(2)

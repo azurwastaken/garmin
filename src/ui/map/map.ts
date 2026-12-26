@@ -32,7 +32,7 @@ import {
   uncrowded,
   wheelMovesMap,
 } from './race-scene.ts'
-import type { Mode, Motion } from './race-scene.ts'
+import type { Mode, Motion, NameBox } from './race-scene.ts'
 import { EXAGGERATION, paletteOf, PHOTO_LAYERS, styleOf, tintOf, visibility } from './style.ts'
 import { flightMs, nearest, pointAt, pointsOf, routeOf, sameTrack } from './track.ts'
 import type { MapMark, TrackPoint } from './track.ts'
@@ -137,7 +137,8 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
   })
   map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right')
   map.addControl(new TerrainControl({ source: 'dem', exaggeration: EXAGGERATION }), 'top-right')
-  map.addControl(new FullscreenControl(), 'top-right')
+  const fullscreen = new FullscreenControl()
+  map.addControl(fullscreen, 'top-right')
 
   // What the map draws, and what it is asked to: the same once loaded
   let shown: MapScene = { ...scene, hover: null, motion: 'still' }
@@ -145,6 +146,8 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
   let loaded = false
   // The names on the map, in their order of importance: the cutoffs, then the others
   let names: ReadonlyArray<Name> = []
+  // What the map and the page keep for themselves over it: no name there
+  let controls: ReadonlyArray<NameBox> = []
   // The running flight or orbit's end, without a word to the page
   let stop: (() => void) | undefined
 
@@ -181,13 +184,37 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
     )
   }
 
-  // A name that would cover a more important one is a dot, until the map is closer or turned
+  // The map's own corners, its buttons and its credit, and the page's bar over it from 600px: no
+  // name goes under them (the bar under a phone's map is past its edge, and holds no name).
+  // Measured at the start and at each resize, not at each frame.
+  const controlsOf = (): ReadonlyArray<NameBox> => {
+    const frame = element.getBoundingClientRect()
+    return pipe(
+      [
+        ...element.querySelectorAll<HTMLElement>(
+          '.maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right'
+        ),
+        ...(element.parentElement?.querySelectorAll<HTMLElement>('.race-map-bar > *') ?? []),
+      ],
+      Arr.map((corner) => corner.getBoundingClientRect()),
+      Arr.filter((box) => box.width > 0),
+      Arr.map((box) => ({
+        x: box.left - frame.left + box.width / 2,
+        y: box.bottom - frame.top,
+        width: box.width,
+        height: box.height,
+      }))
+    )
+  }
+
+  // A name that would cover a more important one, or go under the map's controls, is a dot, until
+  // the map is closer or turned
   const declutter = () => {
     const boxes = Arr.map(names, ({ marker, width, height }) => {
       const { x, y } = map.project(marker.getLngLat())
       return { x: x + inwards({ x, width }, element.clientWidth), y, width, height, point: x }
     })
-    const written = uncrowded(boxes)
+    const written = uncrowded(boxes, controls)
     for (const [i, { marker }] of names.entries()) {
       const box = boxes[i]
       const crowded = written[i] === false
@@ -367,6 +394,22 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
 
   frame(scene)
   place(scene.track, scene.marks)
+  controls = controlsOf()
+  // In and out of full screen, the whole course framed again in its new room, at the resize that
+  // follows (at once for the CSS full screen of an iPhone, later for the browser's)
+  let refit = false
+  const toRefit = () => {
+    refit = true
+  }
+  fullscreen.on('fullscreenstart', toRefit)
+  fullscreen.on('fullscreenend', toRefit)
+  map.on('resize', () => {
+    controls = controlsOf()
+    if (refit) {
+      refit = false
+      frame(wanted)
+    }
+  })
   map.on('render', declutter)
   map.on('mousemove', 'route', (event) => {
     events.hovered(nearest(wanted.track, event.lngLat.lng, event.lngLat.lat))

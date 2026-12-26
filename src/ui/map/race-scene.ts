@@ -183,9 +183,12 @@ const touching = (a: NameBox, b: NameBox) =>
   b.y - b.height < a.y + NAME_GAP
 
 // Which names are written, the first the most important: one that would touch a name already
-// written is not
-export const uncrowded = (names: ReadonlyArray<NameBox>): ReadonlyArray<boolean> =>
-  Arr.mapAccum(names, Arr.empty<NameBox>(), (written, name) =>
+// written, or what the map keeps for itself (its controls), is not
+export const uncrowded = (
+  names: ReadonlyArray<NameBox>,
+  taken: ReadonlyArray<NameBox> = []
+): ReadonlyArray<boolean> =>
+  Arr.mapAccum(names, taken, (written, name) =>
     Arr.some(written, (other) => touching(other, name))
       ? [written, false]
       : [[...written, name], true]

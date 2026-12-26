@@ -343,7 +343,7 @@ export const RaceMap = Html.component({
           .disabled(idle)
           .children(
             model.motion === 'orbit'
-              ? [Icon(h, 'pause', 16), 'Arrêter l’orbite']
+              ? [Icon(h, 'pause', 16), 'Arrêter']
               : [Icon(h, 'refresh-cw', 16), 'Orbite']
           ),
         props.ortho !== null &&

@@ -2,6 +2,8 @@ import { Schema, Array as Arr, Number as Num, Option, Order, pipe } from 'effect
 import { Mount, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
+import { unbroken } from '../../format.ts'
+
 import {
   arrowKey,
   FollowPointer,
@@ -28,7 +30,10 @@ import {
 //                 few seconds of noise then draw flat)
 //   dots?         one dot per point instead of a line
 //   height?       in pixels, 110 when left out
-//   bandLabel?    the band's name (legend, tooltip, table); without it the band is not named
+//   bandLabel?    the band's name (legend, tooltip, table); without it the band is not named, nor
+//                 in the legend while the band is too thin to be seen
+//   rules?        values the reader holds the line against, each a hairline named at its left
+//                 (« comme d'habitude » at 1)
 //   readingLabel? the readings' name (legend, tooltip, table)
 //   projectionLabel? the projected points' name (legend, tooltip, table)
 //   hover?        the hovered point's index, or null, when the parent holds it (two charts sharing
@@ -77,6 +82,9 @@ const LineChartProps = Schema.Struct({
   hover: Schema.optional(Schema.NullOr(Schema.Finite)),
   // The points the axis names, by their index: one in n, back from the last, without it
   marks: Schema.optional(Schema.Array(Schema.Finite)),
+  rules: Schema.optional(
+    Schema.Array(Schema.Struct({ value: Schema.Finite, label: Schema.String }))
+  ),
 })
 
 const LineChartMessage = UiSchema.TaggedEnum({
@@ -174,6 +182,11 @@ export const axisOf = (lo: number, hi: number, minSpan: number) => {
   return { lo: middle - minSpan / 2, hi: middle + minSpan / 2 }
 }
 
+// A band under 3px at its widest is not seen: its name stays out of the legend
+const SEEN_BAND = 3
+export const bandSeen = (points: ReadonlyArray<Pick<LinePoint, 'lo' | 'hi'>>, y: Scale): boolean =>
+  Arr.some(points, (p) => known(p.lo) && known(p.hi) && Math.abs(y(p.hi) - y(p.lo)) >= SEEN_BAND)
+
 // The point nearest to the pointer, given as a share of the chart's width: the hit area spans the
 // whole chart, the points only the plot between its paddings
 export const pointAt = (
@@ -189,7 +202,9 @@ export const pointAt = (
 }
 
 const bandOf = (format: ValueFormat, p: LinePoint) =>
-  known(p.lo) && known(p.hi) ? `${formatValue(format, p.lo)}–${formatValue(format, p.hi)}` : null
+  known(p.lo) && known(p.hi)
+    ? unbroken(`${formatValue(format, p.lo)}–${formatValue(format, p.hi)}`)
+    : null
 
 // An axis label at an end of the plot hangs inwards from its point
 const anchorOf = (index: number, count: number) => {
@@ -200,6 +215,31 @@ const anchorOf = (index: number, count: number) => {
 }
 
 type Props = typeof LineChartProps.Type
+type Rules = Props['rules']
+
+// The values the line is held against: hairlines under it, then their names over it, on a halo of
+// the card so that they read where the line crosses them
+const ruleValues = (rules: Rules) => Arr.map(rules ?? [], (rule) => rule.value)
+const ruleLines = <Message>(h: Html.H<Message>, rules: Rules, y: Scale, from: number, to: number) =>
+  Arr.map(rules ?? [], (rule) =>
+    h.line
+      .key(`rule:${rule.value}`)
+      .class('rule')
+      .attrs({
+        x1: String(from),
+        x2: String(to),
+        y1: String(y(rule.value)),
+        y2: String(y(rule.value)),
+      })
+  )
+const ruleLabels = <Message>(h: Html.H<Message>, rules: Rules, y: Scale, at: number) =>
+  Arr.map(rules ?? [], (rule) =>
+    h.svgText
+      .key(`rule-label:${rule.value}`)
+      .class('tick rule-label')
+      .attrs({ x: String(at), y: String(y(rule.value) - 4) })
+      .children(rule.label)
+  )
 
 // What the marks are, when the line is not alone: the projection, the band and the readings that
 // are drawn
@@ -216,7 +256,7 @@ const Legend = <Message>(
       h.span(h.i.class('line').style({ background: props.color }), props.title),
       shown.projection &&
         h.span(h.i.class('line dashed').style({ color: props.color }), props.projectionLabel),
-      shown.band && h.span(h.i.class('band').style({ background: props.color }), props.bandLabel),
+      shown.band && h.span(h.i.class('band').style({ '--band': props.color }), props.bandLabel),
       shown.readings &&
         h.span(
           h.i.class('dot hollow').style({ boxShadow: `inset 0 0 0 2.5px ${props.color}` }),
@@ -315,11 +355,13 @@ const Table = <Message>(
                     projectionLabel !== undefined &&
                     h.small.class('muted').children(` · ${projectionLabel}`)
                 ),
-                h.td.class('num').children(p.value === null ? '–' : formatValue(format, p.value)),
+                h.td
+                  .class('num')
+                  .children(p.value === null ? '–' : unbroken(formatValue(format, p.value))),
                 readingLabel !== undefined &&
                   h.td
                     .class('num')
-                    .children(known(p.reading) ? formatValue(format, p.reading) : '–'),
+                    .children(known(p.reading) ? unbroken(formatValue(format, p.reading)) : '–'),
                 bandLabel !== undefined && h.td.class('num').children(bandOf(format, p) ?? '–')
               )
           )
@@ -383,8 +425,9 @@ export const LineChart = Html.component({
       Arr.max(values, Order.Number),
       h.props.minSpan ?? 0
     )
-    const domainLo = Math.min(lo, ...bands)
-    const domainHi = Math.max(hi, ...bands)
+    const ruled = ruleValues(h.props.rules)
+    const domainLo = Math.min(lo, ...bands, ...ruled)
+    const domainHi = Math.max(hi, ...bands, ...ruled)
     // All the values the same: the line runs at mid-height
     const span = domainHi > domainLo ? domainHi - domainLo : 1
     const min = domainLo - span * 0.12
@@ -404,7 +447,7 @@ export const LineChart = Html.component({
     )
     const last = points[lastIndex]
     const hovered = hover === null ? undefined : points[hover]
-    const showBand = bandLabel !== undefined && areas.length > 0
+    const showBand = bandLabel !== undefined && areas.length > 0 && bandSeen(points, y)
     const showReadings = readingLabel !== undefined && Arr.some(points, (p) => known(p.reading))
     const showProjection = projectionLabel !== undefined && dashed !== ''
     const every = labelEvery(points.length, Math.max(2, Math.floor(plotW / 90)))
@@ -449,9 +492,15 @@ export const LineChart = Html.component({
           )
           .on('blur', LineChartMessage.BlurredChart())
           .children(
+            // Its tint is the sheet's, stronger on a dark ground
             Arr.map(areas, (area) =>
-              h.path.key(`area:${area}`).attrs({ d: area, fill: color, 'fill-opacity': '0.12' })
+              h.path
+                .key(`area:${area}`)
+                .class('band-area')
+                .attr('d', area)
+                .style({ '--band': color })
             ),
+            ruleLines(h, h.props.rules, y, pad.left, W - pad.right),
             gridline(hi),
             gridline(lo),
             h.svgText
@@ -493,6 +542,7 @@ export const LineChart = Html.component({
               dashed !== '' &&
               h.path.class('line').attrs({ d: dashed, stroke: color, 'stroke-dasharray': '5 5' }),
             !dots && last !== undefined && last.value !== null && dot(lastIndex, last.value, 4),
+            ruleLabels(h, h.props.rules, y, pad.left + 4),
             Arr.map(
               points,
               (p, index) =>
