@@ -31,7 +31,7 @@ import {
   toTick,
   weightAgainst,
 } from './board-words.ts'
-import { Bar, energyFigure, GoalTag, proteinSaid, share } from './figures.ts'
+import { Bar, energyFigure, GoalTag, proteinSaid, raceSaid, share } from './figures.ts'
 import { momentWhen } from './moment-look.ts'
 import { MomentTick } from './tick.ts'
 
@@ -277,10 +277,7 @@ const RaceTile = <M>(h: Html.H<M>, race: NonNullable<DayView['race']>) => {
     },
     [
       Figure(h, countdown.figure, countdown.unit === '' ? null : countdown.unit),
-      Against(
-        h,
-        `${fmt(race.km, 1)} km le ${shortDay(race.date)}${race.predicted_s === null ? '' : `, prédit en ${hours(race.predicted_s)}`}`
-      ),
+      Against(h, raceSaid(race)),
       weeks <= WEEK_DOTS &&
         weeks > 0 &&
         h.ol

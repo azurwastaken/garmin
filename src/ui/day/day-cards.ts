@@ -7,14 +7,13 @@ import { minutesSaid } from '../../day/words.ts'
 import { minuteOf } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import { dayLabel, dayLetter, fmt, hours, plural, unbroken } from '../../format.ts'
-import { shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
 import { countdownOf } from '../map/race-words.ts'
 import type { PlaceKey } from '../nav.ts'
 import { AppRoute } from '../routes.ts'
 
-import { Bar, energyFigure, GoalTag, proteinSaid, share } from './figures.ts'
+import { Bar, energyFigure, GoalTag, proteinSaid, raceSaid, share } from './figures.ts'
 
 // Under the day, the four things it stands on: what was eaten, the night, the week, what lies
 // ahead. One figure each and the drawing that explains it; the card opens its page.
@@ -188,13 +187,7 @@ const AheadCard = <M>(
           .attr('href', AppRoute.Race.href({ params: { slug: race.slug } }))
           .children(
             h.span.class('hero').children(Countdown(h, race.days)),
-            h.span
-              .class('note')
-              .children(
-                unbroken(
-                  `${race.name}, ${fmt(race.km, 1)} km le ${shortDay(race.date)}${race.predicted_s === null ? '' : `, prédit en ${hours(race.predicted_s)}`}`
-                )
-              )
+            h.span.class('note').children(unbroken(`${race.name}, ${raceSaid(race)}`))
           ),
       goals.length > 0 &&
         h.ul
