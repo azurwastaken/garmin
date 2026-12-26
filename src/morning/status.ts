@@ -19,9 +19,17 @@ export const Monday = StatusDay.check(
 )
 
 // The order of precedence: an illness outweighs an injury, which outweighs a trip
-const STATUS_KINDS = ['ill', 'injured', 'travel', 'holiday'] as const
+export const STATUS_KINDS = ['ill', 'injured', 'travel', 'holiday'] as const
 export type StatusKind = (typeof STATUS_KINDS)[number]
 export const StatusKindSchema = Schema.Literals(STATUS_KINDS)
+
+// Each kind as the pages say it: « malade depuis lundi », a period « blessé » already noted
+export const STATUS_WORDS: Record<StatusKind, string> = {
+  ill: 'malade',
+  injured: 'blessé',
+  travel: 'en voyage',
+  holiday: 'en vacances',
+}
 
 export const StatusJson = Schema.Struct({
   // Its first day

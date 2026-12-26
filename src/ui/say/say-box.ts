@@ -13,8 +13,8 @@ import { fmt, longDay, withYear } from '../../format.ts'
 import { PAIN_KIND_LABEL, PAIN_KINDS } from '../../journal/body-terms.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import { dueIn } from '../../memory/due.ts'
-import { StatusDay } from '../../morning/status.ts'
-import type { StatusKind, StatusPeriod } from '../../morning/status.ts'
+import { STATUS_KINDS, STATUS_WORDS, StatusDay } from '../../morning/status.ts'
+import type { StatusPeriod } from '../../morning/status.ts'
 import { DraftJson, isQuestion } from '../../say/said.ts'
 import type { Draft } from '../../say/said.ts'
 import { AskNote } from '../assistant/ask-note.ts'
@@ -110,13 +110,6 @@ const KIND_LOOK: Record<Draft['kind'], { readonly place: string; readonly icon: 
   note: { place: 'health', icon: 'heart-pulse' },
   status: { place: 'day', icon: 'calendar' },
 }
-const STATUS_LABEL: Record<StatusKind, string> = {
-  ill: 'Malade',
-  injured: 'Blessé',
-  travel: 'En voyage',
-  holiday: 'En vacances',
-}
-const STATUS_KINDS = ['ill', 'injured', 'travel', 'holiday'] as const
 
 // What leaves for Claude, true to the case, before anything is sent
 const leavesOf = (text: string, photo: boolean) => {
@@ -207,7 +200,7 @@ const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
       const { replaces } = draft
       return [
         h.p(
-          `${STATUS_LABEL[draft.status]} depuis ${dayWords(draft.from, at)}${draft.to === null ? ', jusqu’à nouvel ordre' : `, jusqu’au ${dayWords(draft.to, at)}`}`
+          `${Str.capitalize(STATUS_WORDS[draft.status])} depuis ${dayWords(draft.from, at)}${draft.to === null ? ', jusqu’à nouvel ordre' : `, jusqu’au ${dayWords(draft.to, at)}`}`
         ),
         h.small(draft.note),
         replaces !== null &&
@@ -343,7 +336,10 @@ const DraftEdit = (h: Html.H<SayMessage>, row: Row) => {
           h,
           'Période',
           draft.status,
-          Arr.map(STATUS_KINDS, (status) => [status, STATUS_LABEL[status]] as const),
+          Arr.map(
+            STATUS_KINDS,
+            (status) => [status, Str.capitalize(STATUS_WORDS[status])] as const
+          ),
           (status) => edited(key, { ...draft, status })
         ),
         DayField(h, 'Depuis', draft.from, (from) =>

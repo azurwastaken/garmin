@@ -18,7 +18,13 @@ import { foldedOf, writtenOf } from '../memory/done.ts'
 import { dueIn, DueJson } from '../memory/due.ts'
 import { weekdayOf } from '../memory/named.ts'
 import { MAX_TEXT } from '../memory/thing.ts'
-import { sameKey, StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
+import {
+  sameKey,
+  StatusDay,
+  StatusJson,
+  StatusKindSchema,
+  STATUS_WORDS,
+} from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import { words } from '../words.ts'
 
@@ -425,12 +431,6 @@ const noteDraft = (note: SayAnswer['notes'][number], context: SaidContext, now: 
   return Result.succeed({ kind: 'note', text, body, where })
 }
 
-const STATUS_WORDS: Record<SayAnswer['statuses'][number]['status'], string> = {
-  ill: 'malade',
-  injured: 'blessé',
-  travel: 'en voyage',
-  holiday: 'en vacances',
-}
 const isStatus = Schema.is(StatusJson)
 
 const statusDraft = (
