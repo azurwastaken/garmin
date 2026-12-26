@@ -33,14 +33,14 @@ export interface SessionToDo {
 }
 
 // A meal of the food diary today: its first food's clock, its totals
-export interface MealNoted {
+interface MealNoted {
   readonly meal: MealKind
   readonly clock: string
   readonly kcal: number
   readonly protein_g: number
 }
 
-export interface CoffeeTaken {
+interface CoffeeTaken {
   readonly time: string
   readonly clock: string
   readonly kind: DrinkKind

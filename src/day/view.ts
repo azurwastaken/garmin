@@ -115,7 +115,8 @@ const sessionsOf = (morning: Morning): Array<SessionToDo> => {
       sport: session.sport,
       minutes: session.minutes,
       decided: decided === undefined ? null : sessionDetail(decided, session.minutes, morning.day),
-      href: session.kind === 'strength' ? playerOf(morning, decided) : null,
+      // A strength session opens its player, any other the week, where it is planned
+      href: session.kind === 'strength' ? playerOf(morning, decided) : AppRoute.Week.href(),
       rest: decided?.action === 'rest',
     }
   })
