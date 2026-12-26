@@ -126,12 +126,26 @@ layer(
           expect(Arr.map(kept, (thing) => thing.due)).toStrictEqual([
             { day: '2026-12-28', clock: null },
           ])
-          expect(status).toStrictEqual({ from: '2026-12-23', kind: 'ill', note: 'enrhumé' })
+          expect(status).toStrictEqual({
+            saved: { from: '2026-12-23', kind: 'ill', note: 'enrhumé' },
+            replaced: null,
+          })
+          // Said again from the same day, it rewrites that period and answers it, which
+          // « Annuler » puts back
+          const again = yield* api.SetStatus({
+            from: '2026-12-23',
+            kind: 'ill',
+            note: 'toujours malade',
+          })
+          expect(again.replaced).toStrictEqual(status.saved)
+          yield* api.SetStatus(again.replaced ?? status.saved)
 
           yield* api.DeleteFood({ day: food.day, id: yield* decodeInstant(food.foods[0]?.id) })
           yield* api.DeleteCaffeine({ time: coffee.time })
           yield* api.DeleteNote({ time: yield* decodeInstant(note.time) })
-          yield* api.DeleteStatus({ from: '2026-12-23', kind: 'ill' })
+          expect(yield* api.DeleteStatus({ from: '2026-12-23', kind: 'ill' })).toStrictEqual(
+            status.saved
+          )
           const ids = Arr.map(kept, (thing) => thing.id)
           yield* Arr.isReadonlyArrayNonEmpty(ids)
             ? api.ForgetThings({ ids })

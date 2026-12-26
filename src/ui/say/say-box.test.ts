@@ -1,17 +1,21 @@
 // @vitest-environment happy-dom
 import { describe, expect, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Layer } from 'effect'
+import type { Duration } from 'effect'
+import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay, TestMediaQueries } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
+import type { CaffeineIntake } from '../../caffeine/intake.ts'
 import type { Feature } from '../../features.ts'
+import type { StatusPeriod } from '../../morning/status.ts'
 import type { Said } from '../../say/said.ts'
 import { apiOf } from '../testing.ts'
 
-import { SayBox } from './say-box.ts'
+import { leavesOf, restored, SayBox } from './say-box.ts'
 
 // « Dis-moi » on a test host: opened by its key, what is said sorted by a made-up server, each state
 // as the owner sees it, and every write by its own call
@@ -37,11 +41,7 @@ const said: Said = {
       ],
     },
     { kind: 'coffee', drink: 'filter', mg: 95, day: '2026-12-23', clock: null },
-    {
-      kind: 'thing',
-      text: 'rappeler le garage lundi matin',
-      due: { day: '2026-12-28', clock: '09:00' },
-    },
+    { kind: 'thing', text: 'rappeler le garage lundi matin' },
   ],
   answer: null,
   dropped: ['Un aliment sans nom n’est pas repris.'],
@@ -61,6 +61,12 @@ const serverOf = (options: {
   readonly assistant?: boolean
   readonly features?: ReadonlyArray<Feature>
   readonly say?: () => Effect.Effect<Said, Refused>
+  // The period of its key a status kept rewrites
+  readonly replaced?: StatusPeriod
+  readonly deleteFood?: () => Effect.Effect<never, Refused>
+  // How long the memory takes to keep a thing
+  readonly remembering?: Duration.Input
+  readonly deleteCaffeine?: () => Effect.Effect<CaffeineIntake, Refused>
 }) => {
   const calls: Array<readonly [string, unknown]> = []
   const log = <A>(name: string, payload: unknown, answer: A) =>
@@ -79,14 +85,38 @@ const serverOf = (options: {
       log('LogFood', payload, { day: '2026-12-23', foods: [{ id: T1, name: 'Œuf' }] } as never),
     LogCaffeine: (payload) => log('LogCaffeine', payload, { time: T2, kind: payload.kind, mg: 95 }),
     Remember: (payload) =>
-      log('Remember', payload, [{ id: T1, text: payload.text, due: null, done: null }]),
-    DeleteFood: (payload) => log('DeleteFood', payload, {} as never),
+      Effect.delay(
+        log('Remember', payload, [{ id: T1, text: payload.text, due: null, done: null }]),
+        options.remembering ?? 0
+      ),
+    DeleteFood: (payload) =>
+      Effect.andThen(
+        log('DeleteFood', payload, null),
+        options.deleteFood ?? (() => Effect.succeed({} as never))
+      ),
     DeleteCaffeine: (payload) =>
-      log('DeleteCaffeine', payload, { time: T2, kind: 'filter', mg: 95 }),
+      Effect.andThen(
+        log('DeleteCaffeine', payload, null),
+        options.deleteCaffeine ??
+          (() => Effect.succeed({ time: T2, kind: 'filter' as const, mg: 95 }))
+      ),
     ForgetThings: (payload) => log('ForgetThings', payload, []),
+    SetStatus: (payload) =>
+      log('SetStatus', payload, { saved: payload, replaced: options.replaced ?? null }),
+    DeleteStatus: (payload) => log('DeleteStatus', payload, { ...payload, note: 'malade' }),
   }).pipe(Layer.provideMerge(Layer.merge(TestHost.layer(), TestMediaQueries.layer)))
   return { calls, layer }
 }
+
+const ILL: StatusPeriod = { from: '2026-12-21', to: '2026-12-31', kind: 'ill', note: 'grippe' }
+const stillIll = (replaces: StatusPeriod | null): Said => ({
+  drafts: [
+    { kind: 'status', status: 'ill', from: '2026-12-21', to: null, note: 'malade', replaces },
+  ],
+  answer: null,
+  dropped: [],
+  at: AT,
+})
 
 const names = (calls: ReadonlyArray<readonly [string, unknown]>) => Arr.map(calls, ([name]) => name)
 const row = (kind: string, name: string) =>
@@ -177,9 +207,10 @@ describe('SayBox', () => {
       yield* play.expect(field).toHaveValue('je peux courir ce soir ?')
       yield* play
         .expect(
-          Locator.text('Ta question et les chiffres de ta semaine partent chez Claude.', {
-            exact: false,
-          })
+          Locator.text(
+            'Ta question, tes séances, tes repas, ton poids et ce que tu as noté partent chez Claude.',
+            { exact: false }
+          )
         )
         .toExist()
       yield* play.click(button('Envoyer'))
@@ -230,6 +261,8 @@ describe('SayBox', () => {
       yield* play.expect(toast).toHaveText('C’est noté.Annuler')
       yield* play.press('/')
       yield* play.expect(field).toHaveValue('')
+      yield* TestClock.adjust('10 seconds')
+      yield* play.expect(toast).toBeAbsent()
     }).pipe(over(server.layer))
   })
 
@@ -258,6 +291,201 @@ describe('SayBox', () => {
       expect(server.calls).toStrictEqual([['LogCaffeine', { kind: 'double_long' }]])
       yield* play.click(button('Annuler'))
       expect(server.calls.at(-1)).toStrictEqual(['DeleteCaffeine', { time: T2 }])
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('puts back the period a kept one rewrote when it is undone', () => {
+    const server = serverOf({ say: () => Effect.succeed(stillIll(ILL)), replaced: ILL })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'toujours malade depuis lundi')
+      yield* play.click(button('Envoyer'))
+      yield* play
+        .expect(drafts)
+        .toHaveText(/Remplace la période du lundi 21 décembre au jeudi 31 décembre\./u)
+      yield* play.click(button('Garder'))
+      expect(server.calls.at(-1)).toStrictEqual([
+        'SetStatus',
+        { from: '2026-12-21', kind: 'ill', note: 'malade' },
+      ])
+      yield* play.click(button('Annuler'))
+      expect(server.calls.at(-1)).toStrictEqual(['SetStatus', ILL])
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('deletes a kept period that rewrote none when it is undone', () => {
+    const server = serverOf({ say: () => Effect.succeed(stillIll(null)) })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'malade depuis lundi')
+      yield* play.click(button('Envoyer'))
+      yield* play.expect(Locator.text('Remplace', { exact: false })).toBeAbsent()
+      yield* play
+        .expect(drafts)
+        .toHaveText(/Malade depuis lundi 21 décembre, jusqu’à nouvel ordre/u)
+      yield* play.click(button('Garder'))
+      yield* play.click(button('Annuler'))
+      expect(server.calls.at(-1)).toStrictEqual([
+        'DeleteStatus',
+        { from: '2026-12-21', kind: 'ill' },
+      ])
+    }).pipe(over(server.layer))
+  })
+
+  test.effect(
+    'undoes each receipt on its own, says a failure in the toast, and retries it alone',
+    () => {
+      let refusals = 1
+      const server = serverOf({
+        // Gone already: counted as taken back
+        deleteFood: () =>
+          Effect.fail(
+            new Refused({ status: 400, message: 'Cet aliment n’est plus dans le journal.' })
+          ),
+        deleteCaffeine: () =>
+          refusals-- > 0
+            ? Effect.fail(new Refused({ status: 500, message: 'Le serveur ne répond pas.' }))
+            : Effect.succeed({ time: T2, kind: 'filter' as const, mg: 95 }),
+      })
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(SayBox, {})
+        yield* play.press('/')
+        yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
+        yield* play.click(button('Envoyer'))
+        yield* play.click(button('Tout garder'))
+        yield* play.click(button('Annuler'))
+        expect(Arr.drop(names(server.calls), 4)).toStrictEqual([
+          'DeleteFood',
+          'DeleteCaffeine',
+          'ForgetThings',
+        ])
+        yield* play.expect(toast).toHaveText('Le serveur ne répond pas.Réessayer d’annuler')
+        // It stays while it failed
+        yield* TestClock.adjust('10 seconds')
+        yield* play.expect(toast).toExist()
+        yield* play.click(button('Réessayer d’annuler'))
+        expect(Arr.drop(names(server.calls), 7)).toStrictEqual(['DeleteCaffeine'])
+        yield* play.expect(toast).toBeAbsent()
+      }).pipe(over(server.layer))
+    }
+  )
+
+  test.effect('keeps « Annuler » for what was kept when the drafts are left', () => {
+    const server = serverOf({})
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(row('À retenir', 'Garder'))
+      yield* play.expect(toast).toBeAbsent()
+      yield* play.click(button('Dire autre chose'))
+      yield* play.expect(toast).toHaveText('C’est noté.Annuler')
+      yield* play.click(button('Annuler'))
+      expect(server.calls.at(-1)).toStrictEqual(['ForgetThings', { ids: [T1] }])
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('keeps « Annuler » for what is kept after the drafts were left', () => {
+    const server = serverOf({ remembering: '1 second' })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(row('À retenir', 'Garder'))
+      yield* play.click(button('Dire autre chose'))
+      yield* play.expect(toast).toBeAbsent()
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(toast).toHaveText('C’est noté.Annuler')
+      yield* play.click(button('Annuler'))
+      expect(server.calls.at(-1)).toStrictEqual(['ForgetThings', { ids: [T1] }])
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('keeps the words that came to nothing, to keep as they are or say again', () => {
+    const server = serverOf({
+      say: () => Effect.succeed({ drafts: [], answer: null, dropped: [], at: AT }),
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'le code du portail est 4512')
+      yield* play.click(button('Envoyer'))
+      yield* play.expect(Locator.text('Rien à garder là-dedans.')).toExist()
+      yield* play.click(button('Dire autre chose'))
+      yield* play.expect(field).toHaveValue('le code du portail est 4512')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(button('Garder tel quel dans la mémoire'))
+      expect(server.calls.at(-1)).toStrictEqual([
+        'Remember',
+        { text: 'le code du portail est 4512' },
+      ])
+      yield* play.expect(toast).toHaveText('C’est noté.Annuler')
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('names what a question sends, of the parts on, its photo too', () =>
+    Effect.sync(() => {
+      expect(leavesOf('je peux courir ?', true, ['today', 'body', 'nutrition', 'memory'])).toBe(
+        'Ta question, ta photo, tes nuits, tes séances, tes repas, ton poids, une maladie ou une blessure notée, tes douleurs et ce que tu as noté partent chez Claude.'
+      )
+      expect(leavesOf('je peux courir ?', false, [])).toBe(
+        'Ta question et tes séances partent chez Claude.'
+      )
+      expect(leavesOf('deux œufs', true, ['today'])).toBe(
+        'Ce que tu écris et ta photo partent chez Claude.'
+      )
+    })
+  )
+
+  test.effect('Back brings neither the open box nor « Annuler » back', () =>
+    Effect.sync(() => {
+      const model = {
+        open: true,
+        desktop: false,
+        text: '',
+        photo: null,
+        state: { _tag: 'Writing' as const },
+        asked: 1,
+        next: 2,
+        pending: true,
+        error: null,
+        toast: { id: 1, receipts: [{ kind: 'coffee' as const, time: T2 }], error: null },
+      }
+      expect(restored(model)).toStrictEqual({ ...model, open: false, pending: false, toast: null })
+    })
+  )
+
+  test.effect('says a period to come from its first day', () => {
+    const server = serverOf({
+      say: () =>
+        Effect.succeed({
+          drafts: [
+            {
+              kind: 'status',
+              status: 'holiday',
+              from: '2026-12-28',
+              to: '2026-12-31',
+              note: 'vacances',
+              replaces: null,
+            },
+          ],
+          answer: null,
+          dropped: [],
+          at: AT,
+        }),
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'en vacances du 28 au 31')
+      yield* play.click(button('Envoyer'))
+      yield* play
+        .expect(drafts)
+        .toHaveText(/En vacances à partir du lundi 28 décembre, jusqu’au jeudi 31 décembre/u)
     }).pipe(over(server.layer))
   })
 

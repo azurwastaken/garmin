@@ -40,6 +40,8 @@ interface Row {
   readonly expected: object
   readonly off?: ReadonlyArray<Feature>
   readonly photo?: boolean
+  // When it was said, if not at AT
+  readonly at?: number
 }
 
 const helping = (name: string, grams: number) => ({
@@ -74,11 +76,7 @@ const ROWS: ReadonlyArray<Row> = [
           ],
         },
         { kind: 'coffee', drink: 'filter', mg: 95, day: '2026-12-23', clock: null },
-        {
-          kind: 'thing',
-          text: 'penser à rappeler le garage lundi matin',
-          due: { day: '2026-12-28', clock: '09:00' },
-        },
+        { kind: 'thing', text: 'penser à rappeler le garage lundi matin' },
       ],
       answer: null,
       dropped: [],
@@ -187,6 +185,30 @@ const ROWS: ReadonlyArray<Row> = [
         { kind: 'coffee', drink: 'double_espresso', mg: 126, day: '2026-12-23', clock: '08:00' },
       ],
     },
+  },
+  {
+    said: 'un café ce matin à 8h',
+    answer: { coffees: [{ drink: 'filter', mg: null, when: 'ce matin à 8h' }] },
+    // The figure, not the word of the day before it
+    expected: { drafts: [{ kind: 'coffee', day: '2026-12-23', clock: '08:00' }] },
+  },
+  {
+    said: 'un expresso hier soir à 22h',
+    answer: { coffees: [{ drink: 'espresso', mg: null, when: 'hier soir à 22h' }] },
+    expected: { drafts: [{ kind: 'coffee', day: '2026-12-22', clock: '22:00' }] },
+  },
+  {
+    said: 'un café ce matin',
+    at: Date.UTC(2026, 11, 23, 7, 30),
+    answer: { coffees: [{ drink: 'filter', mg: null, when: 'ce matin' }] },
+    // At 08:30 « matin » (09:00) is still ahead: now
+    expected: { drafts: [{ kind: 'coffee', day: '2026-12-23', clock: null }], dropped: [] },
+  },
+  {
+    said: 'un café',
+    answer: { coffees: [{ drink: 'filter', mg: null, when: 'à 8h' }] },
+    // Words the owner did not say: as if none were
+    expected: { drafts: [{ kind: 'coffee', day: '2026-12-23', clock: null }] },
   },
   {
     said: 'deux cafés',
@@ -363,6 +385,32 @@ const ROWS: ReadonlyArray<Row> = [
     },
   },
   {
+    said: 'malade depuis le 20',
+    answer: { statuses: [{ status: 'ill', from: 'depuis le 20', to: null, note: 'malade' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-20' }] },
+  },
+  {
+    said: 'blessé depuis le 25',
+    answer: { statuses: [{ status: 'injured', from: 'depuis le 25', to: null, note: 'blessé' }] },
+    // Its latest on or before today: last month's
+    expected: { drafts: [{ kind: 'status', from: '2026-11-25' }] },
+  },
+  {
+    said: 'malade depuis le 23',
+    answer: { statuses: [{ status: 'ill', from: 'le 23', to: null, note: 'malade' }] },
+    expected: { drafts: [{ kind: 'status', from: '2026-12-23' }] },
+  },
+  {
+    said: 'pas bien',
+    answer: {
+      statuses: [{ status: 'ill', from: 'depuis lundi', to: 'dimanche', note: 'grippe' }],
+    },
+    // Neither its days nor its note are the owner's words: today, until further notice, « malade »
+    expected: {
+      drafts: [{ kind: 'status', from: '2026-12-23', to: null, note: 'malade' }],
+    },
+  },
+  {
     said: 'en vacances du 3 au 10 janvier',
     answer: {
       statuses: [{ status: 'holiday', from: '3 janvier', to: '10 janvier', note: 'vacances' }],
@@ -393,10 +441,7 @@ const ROWS: ReadonlyArray<Row> = [
   {
     said: 'rendez-vous dentiste le 31 février',
     answer: { things: ['rendez-vous dentiste le 31 février'] },
-    // No such day: undated
-    expected: {
-      drafts: [{ kind: 'thing', text: 'rendez-vous dentiste le 31 février', due: null }],
-    },
+    expected: { drafts: [{ kind: 'thing', text: 'rendez-vous dentiste le 31 février' }] },
   },
   {
     said: 'rappeler le garage',
@@ -411,7 +456,7 @@ const ROWS: ReadonlyArray<Row> = [
     photo: true,
     answer: { things: ['Vaccin grippe le 5 janvier'] },
     // From a photo: its words are not typed
-    expected: { drafts: [{ kind: 'thing', due: { day: '2027-01-05', clock: null } }] },
+    expected: { drafts: [{ kind: 'thing', text: 'Vaccin grippe le 5 janvier' }] },
   },
   {
     said: 'acheter du pain',
@@ -439,6 +484,27 @@ const ROWS: ReadonlyArray<Row> = [
       drafts: [],
       dropped: ['La partie Café est éteinte : « Espresso » n’est pas gardé.'],
     },
+  },
+  {
+    said: 'mal au genou droit, 5/10',
+    answer: {
+      notes: [
+        {
+          text: 'mal au genou droit, 5/10',
+          pain: {
+            structure: 'patellar_ligament_r',
+            side: 'right',
+            level: 5,
+            kind: 'vive',
+            when: [],
+            since: 'depuis mardi',
+          },
+        },
+      ],
+    },
+    off: ['journal'],
+    // Pinned on the body, as the body page keeps one with the journal off; its start not said
+    expected: { drafts: [{ kind: 'note', body: { structure: 'patellar_ligament_r', pain: 5 } }] },
   },
   {
     said: 'mal au dos',
@@ -475,6 +541,12 @@ const ROWS: ReadonlyArray<Row> = [
     expected: { drafts: [{ kind: 'thing' }], answer: null },
   },
   {
+    said: 'je dois rappeler le garage lundi ?',
+    answer: { answer: null, things: ['je dois rappeler le garage lundi'] },
+    // A draft came of it: no « not in the data » above it
+    expected: { drafts: [{ kind: 'thing' }], answer: null },
+  },
+  {
     said: 'un caillou',
     answer: {},
     expected: { drafts: [], answer: null, dropped: [] },
@@ -490,13 +562,40 @@ describe('what is said, sorted in drafts', () => {
       {
         text: row.said,
         photo: row.photo ?? false,
-        at: AT,
+        at: row.at ?? AT,
         features: Arr.filter(FEATURES, (feature) => !(row.off ?? []).includes(feature)),
         catalog: (row.off ?? []).includes('body') ? null : anatomyCatalog,
         asking: isQuestion(row.said),
+        statuses: [],
       }
     )
     expect(said).toMatchObject(row.expected)
+  })
+
+  test('names the period on file a status would rewrite, of its first day and its kind', () => {
+    const ill = { from: '2026-12-21', to: '2026-12-22', kind: 'ill', note: 'grippe' } as const
+    const travel = { from: '2026-12-21', kind: 'travel', note: 'Lyon' } as const
+    const said = saidOf(
+      {
+        ...nothing,
+        statuses: [
+          { status: 'ill', from: 'depuis lundi', to: null, note: 'toujours malade' },
+          { status: 'injured', from: 'depuis lundi', to: null, note: 'mal au genou' },
+        ],
+      },
+      {
+        text: 'toujours malade depuis lundi, et mal au genou depuis lundi',
+        photo: false,
+        at: AT,
+        features: FEATURES,
+        catalog: null,
+        asking: false,
+        statuses: [travel, ill],
+      }
+    )
+    expect(
+      Arr.map(said.drafts, (draft) => (draft.kind === 'status' ? draft.replaces : 0))
+    ).toStrictEqual([ill, null])
   })
 
   test('keeps fifty things at once and says how many are left', () => {
@@ -509,14 +608,17 @@ describe('what is said, sorted in drafts', () => {
         features: FEATURES,
         catalog: null,
         asking: false,
+        statuses: [],
       }
     )
     expect(said.drafts).toHaveLength(MAX_DRAFTS)
     expect(said.dropped).toStrictEqual(['50 de plus ne sont pas repris : 50 à la fois au plus.'])
   })
 
-  test('reads a question by its mark or its first words, not by a « quand » that opens a plan', () => {
-    expect(isQuestion('je peux courir ce soir')).toBe(true)
+  test('reads a question by its mark or its first words, not by those that open a plan', () => {
+    expect(isQuestion('je peux courir ce soir ?')).toBe(true)
+    expect(isQuestion('je dois rappeler le garage lundi')).toBe(false)
+    expect(isQuestion('je peux passer chercher le colis samedi')).toBe(false)
     expect(isQuestion('Est-ce que je mange assez')).toBe(true)
     expect(isQuestion('quelle allure demain')).toBe(true)
     expect(isQuestion('ça va ?')).toBe(true)

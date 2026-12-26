@@ -17,8 +17,8 @@ import {
 import { addDays } from '../days.ts'
 import { writeAtomic } from '../files.ts'
 
-import { overlapping, StatusJson, statusPath } from './status.ts'
-import type { StatusKey, StatusPeriod } from './status.ts'
+import { overlapping, sameKey, StatusJson, statusPath } from './status.ts'
+import type { Rewritten, StatusKey, StatusPeriod } from './status.ts'
 
 // The status periods' store (the MCP's set_status, status and delete_status, the home page's
 // « C'est fini », the morning's read): one file per period in data/status/, written beside itself
@@ -59,10 +59,11 @@ export class Statuses extends Context.Service<
   {
     // Every period on file, the latest first day first; a file that does not read is left out
     readonly list: Effect.Effect<ReadonlyArray<StatusPeriod>>
-    // The period as written
+    // The period as written, and the one of its key it rewrote (null: none was there), so that
+    // what set it can put that one back
     readonly set: (
       status: StatusPeriod
-    ) => Effect.Effect<StatusPeriod, Schema.SchemaError | StatusRefused>
+    ) => Effect.Effect<Rewritten, Schema.SchemaError | StatusRefused>
     // The period ended on `day` (its last day), as written; unchanged when it ends by then already
     readonly end: (
       key: StatusKey,
@@ -130,12 +131,13 @@ export class Statuses extends Context.Service<
         const status = yield* Schema.decodeEffect(StatusJson)(input)
         return yield* lock.withPermits(1)(
           Effect.gen(function* () {
-            const other = Arr.head(overlapping(yield* list, status))
+            const all = yield* list
+            const other = Arr.head(overlapping(all, status))
             if (Option.isSome(other)) {
               return yield* new StatusRefused({ message: overlapMessage(status, other.value) })
             }
             yield* write(status)
-            return status
+            return { saved: status, replaced: sameKey(all, status) }
           })
         )
       })

@@ -390,7 +390,8 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           const saved = yield* run(client, (api) =>
             api.SetStatus({ from: '2026-01-05', to: '2026-01-07', kind: 'ill', note: 'Rhume' })
           )
-          expect(saved).toStrictEqual({
+          // Run twice over one data folder: the second time it rewrites the first one's
+          expect(saved.saved).toStrictEqual({
             from: '2026-01-05',
             to: '2026-01-07',
             kind: 'ill',

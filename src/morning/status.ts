@@ -19,9 +19,17 @@ export const Monday = StatusDay.check(
 )
 
 // The order of precedence: an illness outweighs an injury, which outweighs a trip
-const STATUS_KINDS = ['ill', 'injured', 'travel', 'holiday'] as const
+export const STATUS_KINDS = ['ill', 'injured', 'travel', 'holiday'] as const
 export type StatusKind = (typeof STATUS_KINDS)[number]
 export const StatusKindSchema = Schema.Literals(STATUS_KINDS)
+
+// Each kind as the pages say it: « malade depuis lundi », a period « blessé » already noted
+export const STATUS_WORDS: Record<StatusKind, string> = {
+  ill: 'malade',
+  injured: 'blessé',
+  travel: 'en voyage',
+  holiday: 'en vacances',
+}
 
 export const StatusJson = Schema.Struct({
   // Its first day
@@ -71,6 +79,20 @@ export const overlapping = (
       (other.to === undefined || status.from <= other.to) &&
       (status.to === undefined || other.from <= status.to)
   )
+
+// The period on file under the key of `status` (its first day and its kind), the one setting
+// `status` rewrites; null when there is none
+export const sameKey = (
+  statuses: ReadonlyArray<StatusPeriod>,
+  { from, kind }: StatusKey
+): StatusPeriod | null =>
+  Option.getOrNull(Arr.findFirst(statuses, (other) => other.from === from && other.kind === kind))
+
+// A period set: as written, and the one of its key it rewrote (null: none)
+export interface Rewritten {
+  readonly saved: StatusPeriod
+  readonly replaced: StatusPeriod | null
+}
 
 // The kinds that keep sessions off a day
 export type RestingKind = 'ill' | 'injured'

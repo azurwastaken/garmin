@@ -13,12 +13,20 @@ import { FOOD_RULES } from '../food/reading.ts'
 import { PAIN_KINDS, PAIN_WHEN, SIDES } from '../journal/body-terms.ts'
 import { NoteBodyJson } from '../journal/note.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
-import { clocksIn } from '../memory/clocks.ts'
+import { clocksIn, pad } from '../memory/clocks.ts'
+import type { Clock } from '../memory/clocks.ts'
 import { foldedOf, writtenOf } from '../memory/done.ts'
-import { dueIn, DueJson } from '../memory/due.ts'
-import { weekdayOf } from '../memory/named.ts'
+import { dueIn } from '../memory/due.ts'
+import { lastDayN, MONTH, monthNumber, weekdayOf, WEEKDAYS } from '../memory/named.ts'
 import { MAX_TEXT } from '../memory/thing.ts'
-import { StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
+import {
+  sameKey,
+  StatusDay,
+  StatusJson,
+  StatusKindSchema,
+  STATUS_WORDS,
+} from '../morning/status.ts'
+import type { StatusPeriod } from '../morning/status.ts'
 import { words } from '../words.ts'
 
 // « Dis-moi »: one field for anything, without I/O. What the owner wrote or photographed goes to
@@ -101,9 +109,10 @@ A question is answered, never kept as an entry. A blood test report, a prescript
 const PHOTO_ONLY = 'La photo de ce que je veux noter.'
 const FACTS = 'Les faits de l’app, pour répondre (JSON) :'
 
-// A question: a « ? », or words that open one
+// A question: a « ? », or words that open one (« je dois … » and « je peux … » open a plan as
+// often: only their « ? » makes them one)
 const ASKS =
-  /^(?:est-ce|qu'est-ce|combien|pourquoi|comment|quels?|quelles?|puis-je|dois-je|peux-tu|je peux|je dois|ai-je|suis-je|faut-il|vais-je|est-il|y a-t-il)(?![a-z])/u
+  /^(?:est-ce|qu'est-ce|combien|pourquoi|comment|quels?|quelles?|puis-je|dois-je|peux-tu|ai-je|suis-je|faut-il|vais-je|est-il|y a-t-il)(?![a-z])/u
 export const isQuestion = (text: string) =>
   Str.includes('?')(text) || ASKS.test(foldedOf(writtenOf(Str.trim(text))))
 
@@ -147,7 +156,6 @@ export const DraftJson = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal('thing'),
     text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MAX_TEXT)),
-    due: Schema.NullOr(DueJson),
   }),
   Schema.Struct({
     kind: Schema.Literal('note'),
@@ -162,6 +170,8 @@ export const DraftJson = Schema.Union([
     from: StatusDay,
     to: Schema.NullOr(StatusDay),
     note: StatusJson.fields.note,
+    // The period on file it would rewrite (its first day and its kind), as it was sorted
+    replaces: Schema.NullOr(StatusJson),
   }),
 ])
 export type Draft = typeof DraftJson.Type
@@ -189,6 +199,8 @@ export interface SaidContext {
   // Only while the body map is on: a pain is pinned on a structure it holds
   readonly catalog: Catalog | null
   readonly asking: boolean
+  // The status periods on file, while the day is on: a period kept rewrites the one of its key
+  readonly statuses: ReadonlyArray<StatusPeriod>
 }
 
 type Outcome = Result.Result<Draft, string>
@@ -202,38 +214,30 @@ interface Now {
 
 const foldedWords = (text: string) => foldedOf(writtenOf(text))
 
-const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
-// Each month by the start of its name: « 3 fév », « 3 février »
-const MONTHS = [
-  'jan',
-  'fev',
-  'mar',
-  'avr',
-  'mai',
-  'juin',
-  'juil',
-  'aou',
-  'sep',
-  'oct',
-  'nov',
-  'dec',
-]
-const DATE = /(?<![0-9])([0-9]{1,2})(?:er)?(?:\s+([a-z]{3,9})|\/([0-9]{1,2}))(?![a-z0-9])/u
+// A date said without its year, its month in words or in figures: « 3 février », « 3/02 »
+const DATE = new RegExp(
+  `(?<![0-9])([0-9]{1,2})(?:er)?(?:\\s+${MONTH}|\\/([0-9]{1,2}))(?![a-z0-9])`,
+  'u'
+)
+// A day of the month alone, after « le » or « du » (« depuis le 20 »), or all that was quoted
+const NTH = /^\s*([0-9]{1,2})(?:er)?\s*$|(?<![a-z])(?:le|du)\s+([0-9]{1,2})(?:er)?(?![a-z0-9/])/u
 
-const pad = (value: number) => Str.padStart(2, '0')(String(value))
-
-// A date said without its year: this year's, else last year's when it is still to come
+// A date said without its year: this year's, else last year's when it is still to come; a day of
+// the month alone, its latest on or before today
 const pastDate = (text: string, today: string): string | null => {
   const found = DATE.exec(text)
   if (found === null) {
-    return null
+    const nth = NTH.exec(text)
+    if (nth === null) {
+      return null
+    }
+    const n = Number(nth[1] ?? nth[2])
+    return `${Str.slice(today, 0, 8)}${pad(n)}` === today
+      ? today
+      : Option.getOrNull(lastDayN(today, n))
   }
-  const byName = Arr.findFirstIndex(MONTHS, (month) => Str.startsWith(month)(found[2] ?? '-'))
-  const month = found[3] === undefined ? Option.getOrUndefined(byName) : Number(found[3]) - 1
-  if (month === undefined) {
-    return null
-  }
-  const of = (year: number) => `${year}-${pad(month + 1)}-${pad(Number(found[1]))}`
+  const month = found[3] === undefined ? monthNumber(found[2]) : Number(found[3])
+  const of = (year: number) => `${year}-${pad(month)}-${pad(Number(found[1]))}`
   const year = Number(Str.slice(today, 0, 4))
   const day = of(year) <= today ? of(year) : of(year - 1)
   return isDay(day) ? day : null
@@ -256,14 +260,13 @@ const pastDayIn = (text: string, today: string): string => {
   return pastDate(text, today) ?? today
 }
 
-// The first clock said: « 8h », « midi », « ce soir »
-const byPlace = Order.mapInput(Order.Number, (clock: { readonly start: number }) => clock.start)
-const clockIn = (text: string): string | null =>
-  pipe(
-    Arr.head(Arr.sort(clocksIn(text, []), byPlace)),
-    Option.map(({ clock }) => clock),
-    Option.getOrNull
-  )
+// The clock said: a figure over a word of the day (« ce matin à 8h » is 08:00), the first of each
+const figuresFirst = Order.combine(
+  Order.mapInput(Order.Boolean, (clock: Clock) => clock.word),
+  Order.mapInput(Order.Number, (clock: Clock) => clock.start)
+)
+const clockIn = (text: string): Clock | null =>
+  Option.getOrNull(Arr.head(Arr.sort(clocksIn(text, []), figuresFirst)))
 
 // When something was had: none said is now
 const hadAt = (when: string | null, now: Now) => {
@@ -272,6 +275,14 @@ const hadAt = (when: string | null, now: Now) => {
   }
   const text = foldedWords(when)
   return { day: pastDayIn(text, now.day), clock: clockIn(text) }
+}
+
+// When a drink was had: a word of the day said of today whose clock is still ahead is now too
+// (« un café ce matin » at 08:30); a meal keeps it, to tell which meal it was
+const drankAt = (when: string | null, now: Now) => {
+  const { day, clock } = hadAt(when, now)
+  const ahead = clock !== null && clock.word && day === now.day && clock.clock > now.clock
+  return { day, clock: clock === null || ahead ? null : clock.clock }
 }
 
 const SINCE = /(?<![a-z])(?:depuis|hier|avant[- ]hier|ce matin|aujourd'hui|ajd)(?![a-z])/u
@@ -291,6 +302,16 @@ const periodDay = (when: string, at: number, today: string): string => {
 // Claude's words are the owner's: a thing or a note in other words than theirs is not kept
 const quoted = (text: string, context: SaidContext) =>
   context.photo || Str.includes(Arr.join(words(text), ' '))(Arr.join(words(context.text), ' '))
+
+// The words that say when, kept only when each is the owner's, else as if none were said; one by
+// one, since Claude gives a month said once with each day (« du 3 au 10 janvier »)
+const heard = (when: string | null, context: SaidContext): string | null => {
+  if (when === null || context.photo) {
+    return when
+  }
+  const said = words(context.text)
+  return Arr.every(words(when), (word) => Arr.contains(said, word)) ? when : null
+}
 
 const offIn = (feature: Feature, what: string, context: SaidContext): string | null =>
   Arr.contains(context.features, feature)
@@ -326,12 +347,12 @@ const mealDrafts = (
       : Result.fail(`${food.name} : ses valeurs pour 100 g ne sont pas possibles.`)
   })
   const kept = Arr.getSuccesses(read)
-  const { day, clock } = hadAt(meal.when, now)
+  const { day, clock } = hadAt(heard(meal.when, context), now)
   const drafts: ReadonlyArray<Outcome> = Arr.isReadonlyArrayNonEmpty(kept)
     ? [
         Result.succeed({
           kind: 'food',
-          meal: meal.meal ?? mealAt(clock ?? now.clock),
+          meal: meal.meal ?? mealAt(clock?.clock ?? now.clock),
           day,
           foods: Arr.map(kept, (food) => ({
             helping: helpingOf(food),
@@ -362,7 +383,7 @@ const coffeeDraft = (
   if (off !== null) {
     return Result.fail(off)
   }
-  const { day, clock } = hadAt(coffee.when, now)
+  const { day, clock } = drankAt(heard(coffee.when, context), now)
   const mg = coffee.mg ?? DRINKS[coffee.drink].mg
   if (mg !== null && !Schema.is(Mg)(mg)) {
     return Result.fail(`${label} : la caféine se compte entre 1 et 1000 mg.`)
@@ -387,27 +408,31 @@ const isBody = Schema.is(NoteBodyJson)
 // is the body page's own first choice, shown on the draft and changed there
 const bodyOf = (
   pain: NonNullable<SayAnswer['notes'][number]['pain']>,
-  catalog: Catalog | null,
+  context: SaidContext,
   now: Now
 ) => {
+  const { catalog } = context
   if (catalog === null || pain.level === null) {
     return null
   }
+  const since = heard(pain.since, context)
   const body = {
     structure: pain.structure,
     side: pain.side,
     pain: pain.level,
     kind: pain.kind ?? 'sourde',
     when: Arr.dedupe(pain.when),
-    ...(pain.since === null ? {} : { since: pastDayIn(foldedWords(pain.since), now.day) }),
+    ...(since === null ? {} : { since: pastDayIn(foldedWords(since), now.day) }),
   }
   return isBody(body) && bodyMismatch(body, catalog) === null ? body : null
 }
 
+// A pain pinned on the body is kept while the journal is off, as the body page keeps one
 const noteDraft = (note: SayAnswer['notes'][number], context: SaidContext, now: Now): Outcome => {
   const text = Str.trim(note.text)
+  const body = note.pain === null ? null : bodyOf(note.pain, context, now)
   const refusal =
-    offIn('journal', text, context) ??
+    (body === null ? offIn('journal', text, context) : null) ??
     (text === '' || text.length > 2000
       ? 'Une note vide ou trop longue n’est pas reprise.'
       : null) ??
@@ -415,17 +440,10 @@ const noteDraft = (note: SayAnswer['notes'][number], context: SaidContext, now: 
   if (refusal !== null) {
     return Result.fail(refusal)
   }
-  const body = note.pain === null ? null : bodyOf(note.pain, context.catalog, now)
   const where = body === null ? null : labelFrom(context.catalog)(body.structure)
   return Result.succeed({ kind: 'note', text, body, where })
 }
 
-const STATUS_WORDS: Record<SayAnswer['statuses'][number]['status'], string> = {
-  ill: 'malade',
-  injured: 'blessé',
-  travel: 'en voyage',
-  holiday: 'en vacances',
-}
 const isStatus = Schema.is(StatusJson)
 
 const statusDraft = (
@@ -433,16 +451,26 @@ const statusDraft = (
   context: SaidContext,
   now: Now
 ): Outcome => {
-  const note = Str.trim(status.note) === '' ? STATUS_WORDS[status.status] : Str.trim(status.note)
+  const said = Str.trim(status.note)
+  const note = said !== '' && quoted(said, context) ? said : STATUS_WORDS[status.status]
   const off = offIn('today', note, context)
   if (off !== null) {
     return Result.fail(off)
   }
-  const from = status.from === null ? now.day : periodDay(status.from, context.at, now.day)
-  const to = status.to === null ? null : periodDay(status.to, context.at, now.day)
+  const first = heard(status.from, context)
+  const last = heard(status.to, context)
+  const from = first === null ? now.day : periodDay(first, context.at, now.day)
+  const to = last === null ? null : periodDay(last, context.at, now.day)
   const period = { from, kind: status.status, note, ...(to === null ? {} : { to }) }
   return isStatus(period)
-    ? Result.succeed({ kind: 'status', status: status.status, from, to, note })
+    ? Result.succeed({
+        kind: 'status',
+        status: status.status,
+        from,
+        to,
+        note,
+        replaces: sameKey(context.statuses, { from, kind: status.status }),
+      })
     : Result.fail(`« ${note} » : sa fin tombe avant son début, ou la note est trop longue.`)
 }
 
@@ -454,9 +482,16 @@ const thingDraft = (said: string, context: SaidContext): Outcome => {
       ? 'Une chose vide ou trop longue n’est pas reprise.'
       : null) ??
     (quoted(text, context) ? null : `« ${text} » ne reprend pas tes mots : rien n’est gardé.`)
-  return refusal === null
-    ? Result.succeed({ kind: 'thing', text, due: dueIn(text, context.at) })
-    : Result.fail(refusal)
+  return refusal === null ? Result.succeed({ kind: 'thing', text }) : Result.fail(refusal)
+}
+
+// The answer to a question; none said is « not in the data » only when nothing else came of it
+const answerOf = (said: string | null, drafts: ReadonlyArray<Draft>) => {
+  const replied = Str.trim(said ?? '')
+  if (Str.isNonEmpty(replied)) {
+    return replied
+  }
+  return Arr.isReadonlyArrayEmpty(drafts) ? NOT_IN_DATA : null
 }
 
 // Claude's answer as drafts the app's schemas accept, the others dropped with their reason; an
@@ -472,11 +507,9 @@ export const saidOf = (answer: SayAnswer, context: SaidContext): Said => {
   ]
   const drafts = Arr.getSuccesses(outcomes)
   const left = drafts.length - MAX_DRAFTS
-  const replied = Str.trim(answer.answer ?? '')
-  const answered = Str.isNonEmpty(replied) ? replied : NOT_IN_DATA
   return {
     drafts: Arr.take(drafts, MAX_DRAFTS),
-    answer: context.asking ? answered : null,
+    answer: context.asking ? answerOf(answer.answer, drafts) : null,
     dropped: [
       ...Arr.getFailures(outcomes),
       ...(left > 0

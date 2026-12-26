@@ -22,8 +22,8 @@ import { Goals } from '../goals/goals.ts'
 import { bodyHistory } from '../journal/history.ts'
 import { Memory } from '../memory/memory.ts'
 import { PAIN_CAP } from '../morning/decision.ts'
-import { overlapping } from '../morning/status.ts'
-import type { StatusKey, StatusKind, StatusPeriod } from '../morning/status.ts'
+import { overlapping, STATUS_WORDS } from '../morning/status.ts'
+import type { StatusKey, StatusPeriod } from '../morning/status.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { Nutrition } from '../nutrition/nutrition.ts'
 import { OAuth } from '../oauth/oauth.ts'
@@ -192,13 +192,6 @@ export const day = Effect.gen(function* () {
   })
 })
 
-const STATUS_SAID: Record<StatusKind, string> = {
-  ill: 'malade',
-  injured: 'blessure',
-  travel: 'en voyage',
-  holiday: 'en vacances',
-}
-
 // Why a period overlapping another of its kind is refused, said for the page (the store's words
 // are the MCP's)
 const overlapSaid = (other: StatusPeriod | undefined) => {
@@ -209,7 +202,7 @@ const overlapSaid = (other: StatusPeriod | undefined) => {
     other.to === undefined
       ? `depuis le ${longDay(other.from)}`
       : `du ${longDay(other.from)} au ${longDay(other.to)}`
-  return `Rien n’est gardé. Une période « ${STATUS_SAID[other.kind]} » est déjà notée ${span}.`
+  return `Rien n’est gardé. Une période « ${STATUS_WORDS[other.kind]} » est déjà notée ${span}.`
 }
 
 // « Je ne me sens pas bien » and the like: set_status's period, its refusal said in French

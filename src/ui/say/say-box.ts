@@ -6,15 +6,15 @@ import { Html, HtmlSubscription } from 'effect/ui/html'
 import { PhotoJson } from '../../assistant/attachment.ts'
 import { DRINK_KINDS, DRINKS } from '../../caffeine/intake.ts'
 import type { DrinkKind } from '../../caffeine/intake.ts'
-import { parisWall } from '../../days.ts'
+import { isDay, parisWall } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import { eaten } from '../../food/food.ts'
 import { fmt, longDay, withYear } from '../../format.ts'
 import { PAIN_KIND_LABEL, PAIN_KINDS } from '../../journal/body-terms.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import { dueIn } from '../../memory/due.ts'
-import { StatusDay } from '../../morning/status.ts'
-import type { StatusKind } from '../../morning/status.ts'
+import { STATUS_KINDS, STATUS_WORDS } from '../../morning/status.ts'
+import type { StatusPeriod } from '../../morning/status.ts'
 import { DraftJson, isQuestion } from '../../say/said.ts'
 import type { Draft } from '../../say/said.ts'
 import { AskNote } from '../assistant/ask-note.ts'
@@ -81,7 +81,14 @@ const ModelJson = Schema.Struct({
   // One write at a time
   pending: Schema.Boolean,
   error: Schema.NullOr(Schema.String),
-  toast: Schema.NullOr(Schema.Struct({ id: Schema.Finite, receipts: Schema.Array(KeptJson) })),
+  // « C'est noté. » with what « Annuler » takes back; while that failed, why, and it stays
+  toast: Schema.NullOr(
+    Schema.Struct({
+      id: Schema.Finite,
+      receipts: Schema.Array(KeptJson),
+      error: Schema.NullOr(Schema.String),
+    })
+  ),
 })
 type Model = typeof ModelJson.Type
 
@@ -103,18 +110,29 @@ const KIND_LOOK: Record<Draft['kind'], { readonly place: string; readonly icon: 
   note: { place: 'health', icon: 'heart-pulse' },
   status: { place: 'day', icon: 'calendar' },
 }
-const STATUS_LABEL: Record<StatusKind, string> = {
-  ill: 'Malade',
-  injured: 'Blessé',
-  travel: 'En voyage',
-  holiday: 'En vacances',
+
+const AND = new Intl.ListFormat('fr', { type: 'conjunction' })
+
+// What a question carries besides its words: the facts of the parts that are on (say/facts.ts),
+// the week's sessions and load always
+const askedOf = (photo: boolean, features: ReadonlyArray<Feature>) => {
+  const on = (feature: Feature) => Arr.contains(features, feature)
+  return AND.format([
+    'Ta question',
+    ...(photo ? ['ta photo'] : []),
+    ...(on('today') ? ['tes nuits'] : []),
+    'tes séances',
+    ...(on('nutrition') ? ['tes repas', 'ton poids'] : []),
+    ...(on('today') ? ['une maladie ou une blessure notée'] : []),
+    ...(on('today') && on('body') ? ['tes douleurs'] : []),
+    ...(on('memory') ? ['ce que tu as noté'] : []),
+  ])
 }
-const STATUS_KINDS = ['ill', 'injured', 'travel', 'holiday'] as const
 
 // What leaves for Claude, true to the case, before anything is sent
-const leavesOf = (text: string, photo: boolean) => {
+export const leavesOf = (text: string, photo: boolean, features: ReadonlyArray<Feature>) => {
   if (isQuestion(text)) {
-    return 'Ta question et les chiffres de ta semaine partent chez Claude.'
+    return `${askedOf(photo, features)} partent chez Claude.`
   }
   if (!photo) {
     return 'Ce que tu écris part chez Claude.'
@@ -139,6 +157,14 @@ const today = (at: number) => parisWall(at).day
 // A day in words, its year when not this one
 const dayWords = (day: string, at: number) =>
   day === today(at) ? 'aujourd’hui' : withYear(longDay, day, today(at))
+
+// A period on file in words, as « Remplace la période du … » ends: its days, never « aujourd’hui »
+const spanWords = (period: StatusPeriod, at: number) => {
+  const words = (day: string) => withYear(longDay, day, today(at))
+  return period.to === undefined
+    ? `du ${words(period.from)}, sans fin`
+    : `du ${words(period.from)} au ${words(period.to)}`
+}
 
 // The foods of a meal, each with its grams and its calories; those guessed said once
 const FoodMain = (h: Html.H<SayMessage>, draft: Extract<Draft, { kind: 'food' }>) => [
@@ -189,11 +215,16 @@ const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
       ]
     }
     case 'status': {
+      const { replaces } = draft
       return [
         h.p(
-          `${STATUS_LABEL[draft.status]} depuis ${dayWords(draft.from, at)}${draft.to === null ? ', jusqu’à nouvel ordre' : `, jusqu’au ${dayWords(draft.to, at)}`}`
+          `${Str.capitalize(STATUS_WORDS[draft.status])} ${draft.from > today(at) ? 'à partir du' : 'depuis'} ${dayWords(draft.from, at)}${draft.to === null ? ', jusqu’à nouvel ordre' : `, jusqu’au ${dayWords(draft.to, at)}`}`
         ),
         h.small(draft.note),
+        replaces !== null &&
+          replaces.from === draft.from &&
+          replaces.kind === draft.status &&
+          h.small(`Remplace la période ${spanWords(replaces, at)}.`),
       ]
     }
   }
@@ -236,8 +267,6 @@ const TextField = (
       .value(value)
       .on('input', ({ value: text }) => typed(text))
   )
-
-const isDay = Schema.is(StatusDay)
 
 const DayField = (
   h: Html.H<SayMessage>,
@@ -323,7 +352,10 @@ const DraftEdit = (h: Html.H<SayMessage>, row: Row) => {
           h,
           'Période',
           draft.status,
-          Arr.map(STATUS_KINDS, (status) => [status, STATUS_LABEL[status]] as const),
+          Arr.map(
+            STATUS_KINDS,
+            (status) => [status, Str.capitalize(STATUS_WORDS[status])] as const
+          ),
           (status) => edited(key, { ...draft, status })
         ),
         DayField(h, 'Depuis', draft.from, (from) =>
@@ -401,11 +433,21 @@ const Again = (h: Html.H<SayMessage>) =>
 const countWords = (count: number) =>
   count === 1 ? 'Une chose à garder' : `${count} choses à garder`
 
+const AsIsButton = (h: Html.H<SayMessage>, disabled: boolean) =>
+  h.button
+    .attrs({ type: 'button' })
+    .class('secondary')
+    .disabled(disabled)
+    .on('click', SayBoxMessage.ClickedKeepAsIs())
+    .children('Garder tel quel dans la mémoire')
+
+// `asIs`: the words that came to nothing can go to the memory as they are
 const Sorted = (
   h: Html.H<SayMessage>,
   state: Extract<State, { _tag: 'Sorted' }>,
-  pending: boolean
+  options: { readonly pending: boolean; readonly asIs: boolean }
 ) => {
+  const { pending } = options
   const alone = state.rows.length === 1
   return [
     h.div.class('say-body').children(
@@ -431,6 +473,7 @@ const Sorted = (
           .disabled(pending)
           .on('click', SayBoxMessage.ClickedKeepAll())
           .children(alone ? 'Garder' : 'Tout garder'),
+      options.asIs && !Arr.isReadonlyArrayNonEmpty(state.rows) && AsIsButton(h, pending),
       Again(h)
     ),
   ]
@@ -603,19 +646,12 @@ const Field = (h: Html.H<SayMessage>, model: Model, box: Box) => {
                 .children(sendLabel(box, failed !== null), Icon(h, 'arrow-up', 18))
           )
         ),
-        failed !== null &&
-          memory &&
-          h.button
-            .attrs({ type: 'button' })
-            .class('secondary')
-            .disabled(model.pending || Str.trim(model.text) === '')
-            .on('click', SayBoxMessage.ClickedKeepAsIs())
-            .children('Garder tel quel dans la mémoire'),
+        failed !== null && memory && AsIsButton(h, model.pending || Str.trim(model.text) === ''),
         box.assistant &&
           h.div.class('say-note').children(
             AskNote(h, {
               assistant: true,
-              leaves: leavesOf(model.text, model.photo !== null),
+              leaves: leavesOf(model.text, model.photo !== null, box.features),
               without: NO_CLAUDE,
             })
           )
@@ -661,7 +697,10 @@ const Body = (h: Html.H<SayMessage>, model: Model, box: Box) => {
       return Reading(h, state)
     }
     case 'Sorted': {
-      return Sorted(h, state, model.pending)
+      return Sorted(h, state, {
+        pending: model.pending,
+        asIs: Arr.contains(box.features, 'memory') && Str.isNonEmpty(Str.trim(model.text)),
+      })
     }
     case 'Answered': {
       return [
@@ -680,17 +719,21 @@ const Body = (h: Html.H<SayMessage>, model: Model, box: Box) => {
 
 // --- The model's changes
 
+// Back never brings a write or a question in flight with it, nor « Annuler » without its timer
+export const restored = (model: Model): Model => ({
+  ...model,
+  open: false,
+  pending: false,
+  toast: null,
+  state: model.state._tag === 'Reading' ? WRITING : model.state,
+})
+
 const SayBoxNoDeps = Html.component({
   name: 'SayBox',
   model: ModelJson,
   message: SayBoxMessage,
   queries: { box: { query: GetSayBox, args: () => ({}) } },
-  // Back never brings a write or a question in flight with it
-  restore: (model) => ({
-    ...model,
-    pending: false,
-    state: model.state._tag === 'Reading' ? WRITING : model.state,
-  }),
+  restore: restored,
 }).make({
   init: () => ({
     open: false,
@@ -706,18 +749,23 @@ const SayBoxNoDeps = Html.component({
   }),
   update: ($, message) => {
     const model = $.model
-    // All kept: the box closes and says so, with « Annuler » for a while
-    const finish = (receipts: ReadonlyArray<Kept>) =>
+    // What was kept, said by « C’est noté. » with « Annuler » for a while
+    const noted = (receipts: ReadonlyArray<Kept>, fields: Partial<Model>) =>
       $.evolve({
+        ...fields,
+        toast: { id: model.next, receipts, error: null },
+        next: model.next + 1,
+      }).run(HideToast.make({ toast: model.next }))
+    // All kept: the box closes and says so
+    const finish = (receipts: ReadonlyArray<Kept>) =>
+      noted(receipts, {
         open: false,
         text: '',
         photo: null,
         state: WRITING,
         pending: false,
         error: null,
-        toast: { id: model.next, receipts },
-        next: model.next + 1,
-      }).run(HideToast.make({ toast: model.next }))
+      })
     const ask = () => {
       const empty = Str.trim(model.text) === '' && model.photo === null
       return empty || model.pending
@@ -773,7 +821,6 @@ const SayBoxNoDeps = Html.component({
       ReadyPhoto: (photo) => $.evolve({ photo }),
       ClickedRemovePhoto: () => $.evolve({ photo: null }),
       SubmittedSay: ask,
-      ClickedRetry: ask,
       ClickedDropReading: () => $.evolve({ state: WRITING, asked: model.asked + 1 }),
       SortedSaid: ({ asked, drafts, answer, dropped, at }) => {
         if (asked !== model.asked) {
@@ -788,7 +835,13 @@ const SayBoxNoDeps = Html.component({
                 dropped,
               }
             : { _tag: 'Sorted', rows: rowsOf(drafts, model.next), answer, dropped, at, kept: [] }
-        return $.evolve({ state, text: '', photo: null, next: model.next + drafts.length })
+        // Nothing came of it: the words stay, to keep as they are or to say again
+        const empty = answer === null && !Arr.isReadonlyArrayNonEmpty(drafts)
+        return $.evolve({
+          state,
+          ...(empty ? {} : { text: '', photo: null }),
+          next: model.next + drafts.length,
+        })
       },
       FailedSay: ({ asked, reason }) =>
         asked === model.asked ? $.evolve({ state: { _tag: 'Failed', reason } }) : model,
@@ -835,8 +888,13 @@ const SayBoxNoDeps = Html.component({
           ),
         }),
       KeptDrafts: ({ kept, failed }) => {
+        // Kept after the drafts were left: said beside what the toast already holds of them
         if (model.state._tag !== 'Sorted') {
-          return $.evolve({ pending: false })
+          return Arr.isReadonlyArrayNonEmpty(kept)
+            ? noted([...(model.toast?.receipts ?? []), ...Arr.map(kept, (one) => one.receipt)], {
+                pending: false,
+              })
+            : $.evolve({ pending: false })
         }
         const keys = new Set(Arr.map(kept, (one) => one.key))
         const reasons = new Map(Arr.map(failed, (one) => [one.key, one.reason] as const))
@@ -854,8 +912,18 @@ const SayBoxNoDeps = Html.component({
           ? model
           : $.evolve({ pending: true }).run(UndoKept.make({ receipts: model.toast.receipts })),
       SucceededUndo: () => $.evolve({ pending: false, toast: null }),
-      ExpiredToast: ({ toast }) => (model.toast?.id === toast ? $.evolve({ toast: null }) : model),
-      ClickedNewSay: () => $.evolve({ state: WRITING, text: '', photo: null, error: null }),
+      FailedUndo: ({ receipts, reason }) =>
+        $.evolve({
+          pending: false,
+          toast: model.toast === null ? null : { ...model.toast, receipts, error: reason },
+        }),
+      ExpiredToast: ({ toast }) =>
+        model.toast?.id === toast && model.toast.error === null ? $.evolve({ toast: null }) : model,
+      // What was kept of the drafts left keeps its « Annuler »
+      ClickedNewSay: () =>
+        model.state._tag === 'Sorted' && Arr.isReadonlyArrayNonEmpty(model.state.kept)
+          ? noted(model.state.kept, { state: WRITING, error: null })
+          : $.evolve({ state: WRITING, error: null }),
     })
   },
   subscriptions: () => [
@@ -902,13 +970,13 @@ const SayBoxNoDeps = Html.component({
             .class('toast')
             .attr('role', 'status')
             .children(
-              h.span('C’est noté.'),
+              h.span(model.toast.error ?? 'C’est noté.'),
               h.button
                 .attrs({ type: 'button' })
                 .class('secondary')
                 .disabled(model.pending)
                 .on('click', SayBoxMessage.ClickedUndo())
-                .children('Annuler')
+                .children(model.toast.error === null ? 'Annuler' : 'Réessayer d’annuler')
             )
       )
     )
