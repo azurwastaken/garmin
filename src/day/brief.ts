@@ -34,7 +34,8 @@ export interface BriefInput {
   // Today's
   readonly activities: ReadonlyArray<WeekActivity>
   readonly energy: Energy | null
-  readonly bed: { readonly clock: string; readonly sleep_s: number } | null
+  // past: its hour is gone, and sleep_s is what is left before the wake
+  readonly bed: { readonly clock: string; readonly sleep_s: number; readonly past: boolean } | null
   // The day's, timed and anytime
   readonly moments: ReadonlyArray<Moment>
   readonly garmin: DayGarmin
@@ -44,7 +45,8 @@ type Line = ReadonlyArray<Span>
 
 const HELLO: Record<Part, string> = {
   morning: 'Bonjour.',
-  afternoon: 'Bon après-midi.',
+  // « Bon après-midi » is said when leaving
+  afternoon: 'Bonjour.',
   evening: 'Bonsoir.',
   night: 'Il est tard.',
 }
@@ -317,14 +319,19 @@ const energyLine = (energy: Energy | null, part: Part): Line | null => {
   return null
 }
 
-const bedLine = (bed: BriefInput['bed']): Line | null =>
-  bed === null
-    ? null
+const bedLine = (bed: BriefInput['bed']): Line | null => {
+  if (bed === null) {
+    return null
+  }
+  const sleep = link(sleepSaid(bed.sleep_s), AppRoute.Sleep.href())
+  return bed.past
+    ? ['Il est l’heure d’aller au lit. Il te reste ', sleep, ' de sommeil.']
     : [
         'Au lit vers ',
         link(bed.clock, AppRoute.Sleep.href()),
         ` pour ${sleepSaid(bed.sleep_s)} de sommeil.`,
       ]
+}
 
 const LEFT: ReadonlySet<Moment['state']> = new Set(['now', 'ahead', 'late'])
 
@@ -362,14 +369,29 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
       return bedNear
         ? [bedLine(input.bed), doneLine(input.activities), energyLine(input.energy, part)]
         : [
-            Option.isSome(pendingSession(moments)) ? decision : null,
+            // The session not done yet, even while something else is now
+            Arr.some(
+              moments,
+              (moment) =>
+                moment.kind === 'session' && (moment.state === 'now' || moment.state === 'ahead')
+            )
+              ? decision
+              : null,
             doneLine(input.activities) ?? missedLine(moments),
             energyLine(input.energy, part),
             bedLine(input.bed),
           ]
     }
     case 'night': {
-      return [['Couche-toi maintenant, chaque heure de sommeil compte.']]
+      return [
+        input.bed === null
+          ? ['Couche-toi maintenant, chaque heure de sommeil compte.']
+          : [
+              'Couche-toi maintenant. Il te reste ',
+              link(sleepSaid(input.bed.sleep_s), AppRoute.Sleep.href()),
+              ' de sommeil.',
+            ],
+      ]
     }
   }
 }
@@ -391,6 +413,10 @@ const PLAYER = AppRoute.StrengthSession.href()
 
 const actionOf = (input: BriefInput): Brief['action'] => {
   const now = Arr.findFirst(input.moments, (moment) => moment.state === 'now')
+  // Bedtime asks for nothing but sleep
+  if (input.part === 'night' || Option.exists(now, (moment) => moment.kind === 'bed')) {
+    return null
+  }
   const session = Option.filter(now, (moment) => moment.kind === 'session' && moment.href !== null)
   if (Option.isSome(session) && session.value.href !== null) {
     const { href } = session.value

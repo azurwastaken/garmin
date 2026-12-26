@@ -1,11 +1,16 @@
 import { Array as Arr, Option, pipe } from 'effect'
 import { describe, expect, test } from 'vitest'
 
+import { instantOf } from '../caffeine/intake.ts'
+import type { Thing } from '../memory/thing.ts'
+
 import { painSubject } from './brief.ts'
 import type { Brief, Span } from './day.ts'
 import {
   activity,
+  at,
   caffeine,
+  DAY,
   dayInput,
   food,
   night,
@@ -17,6 +22,15 @@ import {
 } from './testing.ts'
 import type { Situation } from './testing.ts'
 import { dayViewOf } from './view.ts'
+
+const OFF = { connected: false, trouble: 'Garmin non connecté', syncing: false, last_ok: null }
+
+const CHICKEN: Thing = {
+  id: instantOf(at('06:00', '2026-12-01')),
+  text: 'Sortir le poulet du congélateur',
+  due: { day: DAY, clock: '19:00' },
+  done: null,
+}
 
 const textOf = (span: Span) => (typeof span === 'string' ? span : span.text)
 const said = (brief: Brief) => [
@@ -184,7 +198,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     'the afternoon with the session still to do',
     { clock: '15:20', planned: [session('Footing 45’')] },
     [
-      'Bon après-midi.',
+      'Bonjour.',
       'Il te reste 45 min de course.',
       'Fais la séance prévue.',
       '[Voir la séance → /semaine]',
@@ -226,7 +240,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       planned: [session('Footing 45’')],
       plan: tooFew,
     },
-    ['Bon après-midi.', 'Séance faite, 45 min de course.', 'Tout est fait pour aujourd’hui.'],
+    ['Bonjour.', 'Séance faite, 45 min de course.', 'Tout est fait pour aujourd’hui.'],
   ],
   [
     'bedtime near',
@@ -241,7 +255,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
   [
     'past midnight',
     { clock: '00:40' },
-    ['Il est tard.', 'Couche-toi maintenant, chaque heure de sommeil compte.'],
+    ['Il est tard.', 'Couche-toi maintenant. Il te reste 6 h 30 de sommeil.'],
   ],
   [
     'only the core on',
@@ -328,6 +342,21 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Fais la séance prévue.',
       '[Voir la séance → /semaine]',
     ],
+  ],
+  [
+    'bed past its hour, Garmin disconnected',
+    { clock: '22:40', plan: planned(615), garmin: OFF },
+    ['Bonsoir.', 'Il est l’heure d’aller au lit. Il te reste 8 h 30 de sommeil.'],
+  ],
+  [
+    'in the night, Garmin disconnected',
+    { clock: '02:30', garmin: OFF },
+    ['Il est tard.', 'Couche-toi maintenant. Il te reste 4 h 40 de sommeil.'],
+  ],
+  [
+    'the session still to do while a thing is now',
+    { clock: '18:30', planned: [session('Footing 45’')], things: [CHICKEN] },
+    ['Bonsoir.', 'Fais la séance prévue.', 'Au lit vers 23:10 pour 8 h de sommeil.'],
   ],
 ]
 
