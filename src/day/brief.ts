@@ -185,6 +185,10 @@ const genderOf = (name: string): Gender => {
   return FEMININE.has(first) ? 'f' : 'm'
 }
 
+// Accents taken off first (NFD); an h is left out, « ta hanche »
+// cspell:disable-next-line
+const STARTS_WITH_A_VOWEL = /^[aeiou]/u
+
 const POSSESSIVE: Record<Gender, string> = { m: 'Ton', f: 'Ta', pl: 'Tes' }
 const SIDE: Record<'droit' | 'gauche', Record<Gender, string>> = {
   droit: { m: 'droit', f: 'droite', pl: 'droits' },
@@ -207,7 +211,10 @@ export const painSubject = (label: string): string => {
   const gender = everyday ?? genderOf(name)
   const side = parts?.[3] === 'droit' || parts?.[3] === 'gauche' ? parts[3] : null
   // « Ton épaule »: a feminine word that starts with a vowel takes ton
-  const possessive = gender === 'f' && /^[aeiouhéèêâîôû]/u.test(name) ? 'Ton' : POSSESSIVE[gender]
+  const possessive =
+    gender === 'f' && STARTS_WITH_A_VOWEL.test(Str.normalize('NFD')(name))
+      ? 'Ton'
+      : POSSESSIVE[gender]
   const verb = gender === 'pl' ? 'sont' : 'est'
   return `${possessive} ${name}${side === null ? '' : ` ${SIDE[side][gender]}`} ${verb}`
 }
