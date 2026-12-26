@@ -186,7 +186,7 @@ describe('YazioCard', () => {
         .toHaveText('Yazio est connecté, la première synchro prend les 90 derniers jours.')
       yield* play
         .expect(Locator.text('Connecté. Ton journal', { exact: false }))
-        .toHaveText('Connecté. Ton journal arrive sur la page Nutrition depuis le 17 déc.')
+        .toHaveText('Connecté. Ton journal arrive sur la page Repas depuis le 17 déc.')
       yield* play
         .expect(rowOf('Session enregistrée'))
         .toHaveText('Session enregistrée18 déc., 08:30')

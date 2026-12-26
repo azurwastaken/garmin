@@ -212,9 +212,9 @@ export const painName = (label: string) => {
 }
 
 // A text's first sentence, cut before a list (« : ») too, ended by its full stop: what a card says
-// in one line, the whole text in a fold
+// in one line, the whole text in a fold. What stands between « and » is a name, never cut
 export const firstSentence = (text: string) =>
   pipe(
-    Str.match(/^(.+?)(?: :|\. )/u)(text),
+    Str.match(/^((?:«[^»]*»|[^«])+?)(?: :|\. )/u)(text),
     Option.match({ onNone: () => text, onSome: (found) => `${found[1]}.` })
   )

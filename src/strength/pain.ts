@@ -23,6 +23,8 @@ export interface PainFlag {
     readonly pain: number
     readonly day: string
   }>
+  // The programme's level: a pain past it during the exercise stops it too
+  readonly threshold: number
   readonly regression: string
 }
 
@@ -73,6 +75,7 @@ export const painFlags = (
               (structure) => structure.pain,
               Order.flip(Order.Number)
             ),
+            threshold,
             regression: exercise.regression,
           },
         ]

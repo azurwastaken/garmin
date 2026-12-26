@@ -51,8 +51,8 @@ export const watchSetSaid = (set: LastSession['exercises'][number]['sets'][numbe
 export const holdWords = (seconds: number) =>
   seconds >= 120 && seconds % 60 === 0 ? `${fmt(seconds / 60)} min` : `${fmt(seconds)} s`
 
-// A dose whose tempo is never parted at a line's end: « 2-0-1 » with no-break hyphens
-export const keptWhole = (dose: string) => Str.replaceAll(/(\d)-(?=\d)/gu, '$1\u2011')(dose)
+// A dose whose tempo is never parted at a line's end: « 2-0-1 », « 3-0-X » with no-break hyphens
+export const keptWhole = (dose: string) => Str.replaceAll(/(\d)-(?=\w)/gu, '$1\u2011')(dose)
 
 // A tempo said in words, once a page: « 3-0-3 » is « 3 s pour descendre, 0 s en bas, 3 s pour
 // remonter »; null for any other shape

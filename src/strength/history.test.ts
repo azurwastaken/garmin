@@ -152,6 +152,7 @@ describe('the pain rule', () => {
         structures: [
           { structure: 'rectus_femoris_r', role: 'primary', pain: 3, day: '2026-11-22' },
         ],
+        threshold: 3,
         regression: 'Fente statique',
       },
       {
@@ -160,6 +161,7 @@ describe('the pain rule', () => {
         structures: [
           { structure: 'rectus_femoris_r', role: 'secondary', pain: 3, day: '2026-11-22' },
         ],
+        threshold: 3,
         regression: 'Jambes seules',
       },
     ])

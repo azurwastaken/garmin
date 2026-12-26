@@ -7,7 +7,7 @@ import { kgLabel } from '../../../strength/loads.ts'
 import type { LoadAdvice } from '../../../strength/loads.ts'
 import type { Prescribed, Variant } from '../../../strength/program.ts'
 import { programSteps, sessionMinutes } from '../../../strength/steps.ts'
-import type { StrengthView, WeekProposal } from '../../../strength/strength.ts'
+import type { StrengthView } from '../../../strength/strength.ts'
 import { Icon } from '../../kit/icons.ts'
 import { AppRoute } from '../../routes.ts'
 import { firstTempoSaid, keptWhole } from '../words.ts'
@@ -106,6 +106,11 @@ export const NextCard = <M>(h: Html.H<M>, view: StrengthView) => {
   const when = Str.capitalize(near ? spokenDay(next.day, view.today) : longDay(next.day))
   const warning = found?.proposed?.warning ?? null
   const place = next.session === null ? undefined : view.places[next.session]
+  // What the lines above say whole already is not said again
+  const more = Arr.filter(
+    [place?.why ?? null, warning],
+    (text): text is string => text !== null && firstSentence(text) !== text
+  )
   const tempo =
     found === null ? null : firstTempoSaid(Arr.map(found.plan.exercises, (each) => each.tempo))
   return h.section.class('card renfo-next').children(
@@ -139,14 +144,11 @@ export const NextCard = <M>(h: Html.H<M>, view: StrengthView) => {
         .children(Arr.map(found.plan.exercises, (exercise) => Move(h, view, exercise))),
     tempo !== null && h.p.class('note renfo-tempo').children(tempo),
     warning !== null && h.p.class('renfo-warn').children(firstSentence(warning)),
-    (place !== undefined || warning !== null) &&
-      h.details
-        .class('renfo-why')
-        .children(
-          h.summary('Pourquoi'),
-          place !== undefined && h.p.class('note').children(place.why),
-          warning !== null && h.p.class('note').children(warning)
-        ),
+    Arr.isReadonlyArrayNonEmpty(more) &&
+      h.details.class('renfo-why').children(
+        h.summary('Pourquoi'),
+        Arr.map(more, (text) => h.p.key(text).class('note').children(text))
+      ),
     h.p
       .class('note muted')
       .children(
@@ -194,7 +196,7 @@ const Strip = <M>(h: Html.H<M>, title: string, days: ReadonlyArray<StripDay>) =>
     )
 
 // Why each proposed day, what the rules refused, what no day could take
-const Reasons = <M>(h: Html.H<M>, weeks: ReadonlyArray<WeekProposal>) => {
+const Reasons = <M>(h: Html.H<M>, { weeks, program }: StrengthView) => {
   const sessions = Arr.flatMap(weeks, (week) => week.sessions)
   const rejected = Arr.flatMap(weeks, (week) => week.placement.rejected)
   const warned = Arr.filter(sessions, (session) => session.warning !== null).length
@@ -222,7 +224,7 @@ const Reasons = <M>(h: Html.H<M>, weeks: ReadonlyArray<WeekProposal>) => {
                       h.p
                         .class('note')
                         .children(
-                          `${Str.capitalize(plural(session.pain.length, 'exercice'))} en version douce, pour une douleur à 3 sur 10 ou plus.`
+                          `${Str.capitalize(plural(session.pain.length, 'exercice'))} en version douce, pour une douleur à ${program.pain_rule.threshold} sur 10 ou plus.`
                         ),
                     session.warning !== null && h.p.class('note').children(session.warning)
                   )
@@ -277,6 +279,6 @@ export const WeekSection = <M>(h: Html.H<M>, view: StrengthView) => {
       h.p
         .class('renfo-warn')
         .children(`${plural(missing, 'séance')} sans jour possible ces deux semaines.`),
-    Reasons(h, view.weeks)
+    Reasons(h, view)
   )
 }

@@ -202,5 +202,14 @@ describe('firstSentence', () => {
       'Déjà prévu ce jour-là.'
     )
     assert.strictEqual(firstSentence('Une seule phrase.'), 'Une seule phrase.')
+    // A session's own name, its colon or its full stop left as they are
+    assert.strictEqual(
+      firstSentence('« Seuil : 3 x 10 min » est déjà prévu ce jour-là. Garde le renfo.'),
+      '« Seuil : 3 x 10 min » est déjà prévu ce jour-là.'
+    )
+    assert.strictEqual(
+      firstSentence('« Footing 45 min. + lignes droites » est déjà prévu ce jour-là.'),
+      '« Footing 45 min. + lignes droites » est déjà prévu ce jour-là.'
+    )
   })
 })

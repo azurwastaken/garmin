@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Layer, Schema } from 'effect'
+import { Array as Arr, Effect, Layer, Schema } from 'effect'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
@@ -415,7 +415,11 @@ describe('SessionPlayer', () => {
       flag: {
         exercise_id: 'squat',
         exercise: 'Squat gobelet',
-        structures: [{ structure: 'Genou gauche', role: 'primary', pain: 4, day: '2026-03-09' }],
+        structures: [
+          { structure: 'Genou gauche', role: 'primary', pain: 6, day: '2026-03-09' },
+          { structure: 'Cuisse gauche', role: 'secondary', pain: 4, day: '2026-03-09' },
+        ],
+        threshold: 4,
         regression: 'Squat sur chaise, sans charge.',
       },
       advice: { last: { day: '2026-03-08', summary: '2 × 10 à 10 kg' } },
@@ -428,7 +432,7 @@ describe('SessionPlayer', () => {
       yield* play
         .expect(Locator.className('renfo-soft'))
         .toHaveText(
-          'Version douce, ta douleur est à 4 sur 10. Squat sur chaise, sans charge. Arrête-toi si elle dépasse 3 sur 10.'
+          'Version douce, tu as noté une douleur à 6 sur 10. Squat sur chaise, sans charge. Pendant l’exercice, arrête-toi si la douleur dépasse 4 sur 10.'
         )
       yield* play.expect(Locator.text('Dernière fois : 2 × 10 à 10 kg')).toExist()
       yield* play
@@ -436,6 +440,25 @@ describe('SessionPlayer', () => {
         .toHaveText(
           'La charge, plus facile, plus durLa charge. Garde 10 kg jusqu’à 10 répétitions à chaque série.Plus facile. Sans charge.Plus dur. Sur une jambe.Muscles. Quadriceps, fessiers'
         )
+    }).pipe(over(hostOf(apiOf({}), device)))
+  })
+
+  test.effect.each([
+    {
+      tempo: '3-0-1',
+      target: '10 répétitions',
+      words: '3 s pour descendre, 0 s en bas, 1 s pour remonter',
+    },
+    // No words for it: its own figures stay
+    { tempo: '3-0-X', target: '10 répétitions · tempo 3‑0‑X', words: null },
+  ])('says the tempo of a set once: $tempo', ({ tempo, target, words }) => {
+    const device = deviceOf({ store: { [STORE]: jsonOf(atSquats) } })
+    const steps = Arr.map(SESSION.steps, (step) => ({ ...step, tempo }))
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, { session: { ...SESSION, steps } })
+      yield* play.expect(Locator.className('player-target')).toHaveText(target)
+      const said = play.expect(Locator.className('player-tempo'))
+      yield* words === null ? said.toBeAbsent() : said.toHaveText(words)
     }).pipe(over(hostOf(apiOf({}), device)))
   })
 

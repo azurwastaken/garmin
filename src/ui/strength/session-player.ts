@@ -57,7 +57,6 @@ import {
   doseText,
   firstTempoSaid,
   holdWords,
-  listed,
   loadChanges,
   loadLabel,
   planWords,
@@ -567,17 +566,19 @@ const SwapWarning = <M>(h: Html.H<M>, exercise: RunExercise) => {
         `Version allégée (${SWAP_WHY[exercise.swap.why]}). ${exercise.swap.regression}`
       )
   }
-  return (
-    exercise.flag !== null &&
-    h.p
-      .class('renfo-soft')
-      .children(
-        Icon(h, 'bandage', 16),
-        `Version douce, ta douleur est à ${listed(
-          Arr.map(exercise.flag.structures, (each) => String(each.pain))
-        )} sur 10. ${exercise.flag.regression} Arrête-toi si elle dépasse 3 sur 10.`
-      )
-  )
+  const { flag } = exercise
+  if (flag === null) {
+    return null
+  }
+  // The worst first (painFlags)
+  const [worst] = flag.structures
+  const noted = worst === undefined ? '' : `, tu as noté une douleur à ${worst.pain} sur 10`
+  return h.p
+    .class('renfo-soft')
+    .children(
+      Icon(h, 'bandage', 16),
+      `Version douce${noted}. ${flag.regression} Pendant l’exercice, arrête-toi si la douleur dépasse ${flag.threshold} sur 10.`
+    )
 }
 
 const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<typeof currentOf>>) => {
@@ -586,7 +587,7 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
   const { step, exercise, timed, target, entry } = current
   const running = run.clockFrom !== null
   const left = running ? secondsLeft(session, run, model.now) : target
-  // The tempo in words where it is done, the figures for the rest of the page
+  // The tempo in words where it is done, its figures there when no words say them
   const said = tempoWords(step.tempo)
   // A hold: its clock started by a tap, then stopped early if need be
   const clock = running
@@ -604,7 +605,7 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
     Demonstration(h, { demo: exercise?.demo ?? step.demo, name: step.name }),
     h.p.class('player-block').children(setLabel(step)),
     h.h1.class('player-name', 'as-is').children(step.name),
-    h.p.class('player-target').children(targetLabel(step, exercise, { tempo: false })),
+    h.p.class('player-target').children(targetLabel(step, exercise, { tempo: said === null })),
     said !== null && h.p.class('note player-tempo').children(Str.capitalize(said)),
     exercise !== undefined && SwapWarning(h, exercise),
     timed && Ring(h, left, target, 'Temps restant'),

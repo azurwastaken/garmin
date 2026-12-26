@@ -77,7 +77,7 @@ const Status = <M>(h: Html.H<M>, { logged_in, refused, connected_at }: YazioStat
     : h.span
         .class('status', 'good')
         .children(
-          `Connecté. Ton journal arrive sur la page Nutrition depuis le ${written(connected_at, dayOf)}`
+          `Connecté. Ton journal arrive sur la page Repas depuis le ${written(connected_at, dayOf)}`
         )
 }
 
