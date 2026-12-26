@@ -3,30 +3,35 @@
 .view:has(> .home) {
   isolation: isolate;
 }
+/* The sky spans the whole width, under the navigation too */
 .shell:has(.home) {
-  overflow-x: clip;
+  position: relative;
 }
 .home {
   --sky: var(--sky-afternoon);
-  position: relative;
   display: grid;
   gap: 24px;
 }
-.home[data-part='morning'] {
+.home[data-sky='morning'] {
   --sky: var(--sky-morning);
 }
-.home[data-part='evening'] {
+.home[data-sky='evening'] {
   --sky: var(--sky-evening);
 }
-.home[data-part='night'] {
+.home[data-sky='night'] {
   --sky: var(--sky-night);
+}
+.home::before,
+.home > .sky {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  width: 100%;
+  height: 560px;
+  pointer-events: none;
 }
 .home::before {
   content: '';
-  position: absolute;
-  inset: -40px -100vw auto;
-  z-index: -1;
-  height: 520px;
   background: linear-gradient(var(--sky), transparent);
 }
 .home > section {
