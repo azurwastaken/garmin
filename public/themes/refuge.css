@@ -874,6 +874,7 @@
   flex: none;
   align-self: stretch;
   max-width: none;
+  text-align: left;
 }
 :root .board-coach > .home-say {
   background: var(--pool);
@@ -1939,6 +1940,19 @@
 }
 :root .maplibregl-ctrl-group button:hover:not(:disabled) {
   background: var(--wash);
+}
+/* Whose relief it is, on the same green rather than white */
+:root .maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: var(--roof);
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+:root .maplibregl-ctrl-attrib.maplibregl-compact a {
+  color: inherit;
+}
+:root .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
+  filter: invert(1) sepia(0.3);
 }
 
 /* --- The settings, the accounts and the accesses: a sheet each, two abreast once there is room --- */
