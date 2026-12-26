@@ -1,6 +1,7 @@
 import { Array as Arr, String as Str, pipe } from 'effect'
 
 import type { DayView, Span } from '../../day/day.ts'
+import { minutesSaid } from '../../day/words.ts'
 import { fmt, hours, plural } from '../../format.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -32,8 +33,6 @@ export interface Figure {
   readonly sub: string | null
   readonly href: string
 }
-
-const minutesSaid = (minutes: number) => hours(minutes * 60)
 
 const nightOf = (night: DayView['night']): Figure | null => {
   const sleep = night?.sleep_s ?? null

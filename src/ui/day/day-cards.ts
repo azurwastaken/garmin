@@ -3,6 +3,7 @@ import type { View } from 'effect/ui'
 import type { Html } from 'effect/ui/html'
 
 import type { DayGoal, DayView, Energy, WeekView } from '../../day/day.ts'
+import { minutesSaid } from '../../day/words.ts'
 import { minuteOf } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import { dayLabel, dayLetter, fmt, hours, plural } from '../../format.ts'
@@ -107,8 +108,6 @@ const NightCard = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>) =>
         ),
     ]
   )
-
-const minutesSaid = (minutes: number) => hours(minutes * 60)
 
 // Seven days, a column each: what is done, full; what is planned, pale
 const WeekCard = <M>(h: Html.H<M>, week: WeekView, href: string) => {

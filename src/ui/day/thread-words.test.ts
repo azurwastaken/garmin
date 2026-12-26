@@ -59,9 +59,9 @@ describe('figuresOf', () => {
       {
         key: 'week',
         label: 'Ta semaine',
-        value: '0 h 00',
+        value: '0 min',
         unit: null,
-        sub: 'sur 0 h 45 prévues',
+        sub: 'sur 45 min prévues',
         href: '/activities',
       },
     ])

@@ -233,7 +233,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Bonsoir.',
       'Séance faite, 2 h 04 de vélo.',
       'Il te manque 22 g de protéines.',
-      'Au lit vers 23:10 pour 8 h de sommeil.',
+      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
       '[Noter le dîner → /repas]',
     ],
   ],
@@ -243,7 +243,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonsoir.',
       'Tu as dépassé ta cible de 300 kcal, rien de grave.',
-      'Au lit vers 23:10 pour 8 h de sommeil.',
+      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
       '[Noter le dîner → /repas]',
     ],
   ],
@@ -259,7 +259,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonsoir.',
       'Tu as dépassé ta cible d’au moins 300 kcal, rien de grave.',
-      'Au lit vers 23:10 pour 8 h de sommeil.',
+      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
       '[Noter le dîner → /repas]',
     ],
   ],
@@ -281,7 +281,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       planned: [session('Footing 45’')],
       food: food([{ kcal: 2300, protein_g: 90 }]),
     },
-    ['Bonsoir.', 'Au lit vers 23:10 pour 8 h de sommeil.', 'Séance faite, 45 min de course.'],
+    ['Bonsoir.', 'Au lit vers 23:10 pour 8 h 00 de sommeil.', 'Séance faite, 45 min de course.'],
   ],
   [
     'past midnight',
@@ -324,7 +324,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonsoir.',
       'La séance n’est pas faite, ce n’est pas grave.',
-      'Au lit vers 23:10 pour 8 h de sommeil.',
+      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
     ],
   ],
   [
@@ -401,7 +401,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
   [
     'the session still to do while a thing is now',
     { clock: '18:30', planned: [session('Footing 45’')], things: [CHICKEN] },
-    ['Bonsoir.', 'Fais la séance prévue.', 'Au lit vers 23:10 pour 8 h de sommeil.'],
+    ['Bonsoir.', 'Fais la séance prévue.', 'Au lit vers 23:10 pour 8 h 00 de sommeil.'],
   ],
   [
     'Garmin disconnected, the day has its own',
@@ -447,7 +447,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonsoir.',
       'Demain, Ronde des Cratères, 26,3 km.',
-      'Au lit vers 23:10 pour 8 h de sommeil.',
+      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
       '[Noter le dîner → /repas]',
     ],
   ],
@@ -675,14 +675,14 @@ describe('the day', () => {
     expect(view.brief.lines).toContainEqual([
       'Au lit vers ',
       { text: '23:10', href: '/sleep' },
-      ' pour 7 h de sommeil.',
+      ' pour 7 h 00 de sommeil.',
     ])
   })
 
   test('a plan sets tonight’s bed', () => {
     const view = dayViewOf(dayInput({ clock: '22:05', plan: planned(690, 1170) }))
     expect(Arr.findFirst(view.moments, (moment) => moment.kind === 'bed')).toMatchObject({
-      value: { clock: '23:30', state: 'now', detail: 'pour 8 h de sommeil' },
+      value: { clock: '23:30', state: 'now', detail: 'pour 8 h 00 de sommeil' },
     })
   })
 })
