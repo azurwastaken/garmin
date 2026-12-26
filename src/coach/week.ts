@@ -306,9 +306,12 @@ const dayOf = (inputs: WeekInputs, day: string): WeekDay => {
         extraSession
       ),
     ],
-    decision: day === inputs.today ? inputs.decision : null,
+    decision: day === inputs.today && inputs.decision !== null ? stopped(inputs.decision) : null,
   }
 }
+
+// The morning's decision as the home says it, with its full stop
+const stopped = (sentence: string) => (Str.endsWith('.')(sentence) ? sentence : `${sentence}.`)
 
 // --- The figures
 

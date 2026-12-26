@@ -122,15 +122,16 @@
   list-style: none;
 }
 
-/* A session: its length draws it (--minutes, from the page), its look says its state, a word with it */
+/* A session: as wide as its day, whatever its words; its length draws its height (--minutes, from
+   the page), its look says its state, a word with it */
 .session {
   position: relative;
   display: flex;
-  flex: 0 1 calc(132px + var(--minutes) * 1.3px);
+  flex: 1 1 100%;
   flex-direction: column;
   gap: 4px;
   max-width: 100%;
-  min-height: calc(56px + var(--minutes) * 0.3px);
+  min-height: calc(64px + var(--minutes) * 0.8px);
   padding: 12px;
   border: 1.5px solid transparent;
   border-radius: var(--round-2);
@@ -280,7 +281,6 @@ a.week-session-name:hover {
   }
   .session {
     flex: none;
-    min-height: calc(64px + var(--minutes) * 0.8px);
   }
   /* The form floats over the days, under its session, inside the strip's edges */
   .move-panel {
@@ -368,6 +368,11 @@ a.week-session-name:hover {
   .week-figures ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* The method, as wide as the weeks over it; its sentences keep their reading width */
+.week-method.folds {
+  max-width: none;
 }
 
 /* --- Twelve weeks, the one read on a band of the place's tint */

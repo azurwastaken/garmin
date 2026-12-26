@@ -375,7 +375,8 @@ describe('weekOf', () => {
       inputsOf({
         planned: [done, missed, strength],
         activities: [...HISTORY, ran, bike],
-        decision: 'Fais la séance prévue.',
+        // The morning's words end without a stop: the day's card adds it, as the home does
+        decision: 'Fais la séance prévue',
         player: '/renfo/seance?id=A',
       })
     )
