@@ -488,7 +488,7 @@ const WeekCard = <M>(
   const { columns, series } = weekColumns(activities, today)
   return h.section.class('card', 'session-week').children(
     h.h2('Cette semaine'),
-    h.p.class('hero').children(story.seconds === 0 ? '0 h' : timeSaid(story.seconds)),
+    h.p.class('hero').children(timeSaid(story.seconds)),
     h.p
       .class('sub')
       .children(
@@ -582,7 +582,10 @@ const ActivitiesPageNoDeps = Html.component({
     const today = AsyncResult.isSuccess(h.queries.runs) ? h.queries.runs.value.today : null
     const Loaded = ({ activities, sports }: ActivitiesView) => {
       if (activities.length === 0) {
-        return [PageHead(h, 'Pas encore de séance.'), Empty(h)]
+        // None at all, or none of the sport the address names
+        return sports.length === 0
+          ? [PageHead(h, 'Pas encore de séance.'), Empty(h)]
+          : [PageHead(h, 'Aucune séance de ce sport.'), Filters(h, chosen, sports, model.period)]
       }
       const day = today ?? activities[0]?.day ?? ''
       const start = periodStart(model.period, day)
