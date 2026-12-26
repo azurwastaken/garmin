@@ -47,7 +47,7 @@ type Tone = 'good' | 'bad' | 'wait' | 'off'
 
 export interface AccountState {
   readonly tone: Tone
-  // The word on the row: « À jour », « Session refusée », « Non branché »
+  // The word on the row: « À jour », « Session refusée », « Non connecté »
   readonly word: string
   // Under the name: as whom, or what it brings
   readonly sub: string

@@ -390,10 +390,10 @@ export const garminState = (view: ConnectionsView, now: number | null): AccountS
 export const withingsState = (view: WithingsView, now: number | null): AccountState => {
   const sub = 'Ta balance et tes pesées'
   if (!view.configured) {
-    return { tone: 'off', word: 'Non branché', sub }
+    return { tone: 'off', word: 'Non connecté', sub }
   }
   if (view.user_id === null) {
-    return { tone: 'wait', word: 'Non connecté', sub }
+    return { tone: 'off', word: 'Non connecté', sub }
   }
   const { last } = view
   if (last === null) {
