@@ -62,6 +62,3 @@ export class ProposePlans extends UiRpc.CommandService<ProposePlans>()('goals/Pr
   tag: 'ProposePlans',
   invalidates: () => [],
 }) {}
-
-// A write holds its form until the goals are read again; no longer than this
-export const REFETCH_BUDGET = '10 seconds'

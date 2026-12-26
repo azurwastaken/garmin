@@ -6,7 +6,7 @@ import { Json, WebRpcs } from '../../api/rpcs.ts'
 import { plural } from '../../format.ts'
 import type { YazioLoginResult, YazioStatus } from '../../yazio/sync.ts'
 import { GarminTag } from '../queries/tags.ts'
-import { Api } from '../rpc.ts'
+import { Api, REFETCH_BUDGET } from '../rpc.ts'
 import { AccountRow, dayOf, since, timeOf } from '../strava/account-row.ts'
 import type { AccountState } from '../strava/account-row.ts'
 import { Confirm } from '../strength/device.ts'
@@ -68,10 +68,6 @@ class YazioLogout extends UiRpc.CommandService<YazioLogout>()('yazio/YazioLogout
   tag: 'YazioLogout',
   invalidates: () => [GarminTag],
 }) {}
-
-// A call holds the card until the page's data is read again, so the account's state is the new one
-// when its answer shows; no longer than this
-const REFETCH_BUDGET = '10 seconds'
 
 const Status = <M>(h: Html.H<M>, { logged_in, refused, connected_at }: YazioStatus) => {
   if (!logged_in) {

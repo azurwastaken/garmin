@@ -13,9 +13,9 @@ import { attachmentOf } from '../assistant/photo.ts'
 import { RevealPanel } from '../body/reveal-panel.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
-import { Api, failureOf } from '../rpc.ts'
+import { Api, failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
-import { REFETCH_BUDGET, SaveBlood } from './writes.ts'
+import { SaveBlood } from './writes.ts'
 
 // A lab's report added on /bilans, one step a screen: where it comes from (a photo or a PDF that
 // Claude copies, or by hand), then the check of each line (its value, and behind « Corriger » its

@@ -9,10 +9,10 @@ import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import type { Eaten, FoodEntry } from '../../nutrition/eaten.ts'
 import type { DayTarget } from '../../nutrition/plan.ts'
 import { Icon } from '../kit/icons.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { macrosOf, ringOf } from './words.ts'
-import { DeleteFood, REFETCH_BUDGET } from './writes.ts'
+import { DeleteFood } from './writes.ts'
 
 // A day of the food diary (/repas): what is left of its target as a ring, its macros as bars, and
 // its four meals, each with its foods and the way to add to it. The app's own foods are deleted

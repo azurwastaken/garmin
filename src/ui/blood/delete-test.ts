@@ -4,9 +4,9 @@ import { Html } from 'effect/ui/html'
 
 import { shortDate, withYear } from '../../format.ts'
 import { Icon } from '../kit/icons.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
-import { DeleteBlood, REFETCH_BUDGET } from './writes.ts'
+import { DeleteBlood } from './writes.ts'
 
 // A test removed from /bilans: a bin by its day, then the question, then the write; the page then
 // shows the latest one left

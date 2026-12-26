@@ -22,10 +22,10 @@ import { AskNote } from '../assistant/ask-note.ts'
 import { shrunk } from '../assistant/photo.ts'
 import { RevealPanel } from '../body/reveal-panel.ts'
 import { Icon } from '../kit/icons.ts'
-import { Api, failureOf } from '../rpc.ts'
+import { Api, failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { amountOf, DayFoods, INTO } from './day-foods.ts'
-import { DeleteFood, LogFood, REFETCH_BUDGET } from './writes.ts'
+import { DeleteFood, LogFood } from './writes.ts'
 
 // Adding to the food diary (/repas): a photo or a sentence that Claude reads, a recent food, or a
 // food typed by hand, into a list checked before « Ajouter ». The list's lines are kept as typed;

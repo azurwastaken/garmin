@@ -9,10 +9,10 @@ import { dueTyped } from '../../memory/due.ts'
 import type { Due } from '../../memory/due.ts'
 import type { Thing } from '../../memory/thing.ts'
 import { Icon } from '../kit/icons.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 import { Confirm } from '../strength/device.ts'
 
-import { ChangeThing, ForgetThings, REFETCH_BUDGET } from './commands.ts'
+import { ChangeThing, ForgetThings } from './commands.ts'
 import { shelvesOf } from './shelves.ts'
 import { rowWhen } from './words.ts'
 

@@ -27,5 +27,5 @@ export class ForgetThings extends UiRpc.CommandService<ForgetThings>()('memory/F
   invalidates: () => [MemoryTag],
 }) {}
 
-// A write holds its control until the things are read again; no longer than this
-export const REFETCH_BUDGET = '10 seconds'
+// The pages' one budget, still named here for src/ui/day/tick.ts
+export { REFETCH_BUDGET } from '../rpc.ts'

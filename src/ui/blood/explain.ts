@@ -7,9 +7,9 @@ import type { Reading } from '../../blood/analysis.ts'
 import { parisWall } from '../../days.ts'
 import { shortDate, withYear } from '../../format.ts'
 import { AskNote } from '../assistant/ask-note.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
-import { ExplainBlood, REFETCH_BUDGET } from './writes.ts'
+import { ExplainBlood } from './writes.ts'
 
 // Claude's reading of a test on /bilans, asked by its button: what the rules found, explained, and
 // what to ask the doctor. The reading comes from the test as read again, never from the model.

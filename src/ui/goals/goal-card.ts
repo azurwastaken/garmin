@@ -14,17 +14,10 @@ import { typedNumber } from '../../numbers.ts'
 import { AskNote } from '../assistant/ask-note.ts'
 import { RevealPanel } from '../body/reveal-panel.ts'
 import { Icon } from '../kit/icons.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { AdaptForm, HandPlan } from './action-form.ts'
-import {
-  NoteValue,
-  ProposePlans,
-  REFETCH_BUDGET,
-  SetGoalState,
-  StartMethod,
-  TickAction,
-} from './commands.ts'
+import { NoteValue, ProposePlans, SetGoalState, StartMethod, TickAction } from './commands.ts'
 import { ErrorLine, GoalEdit } from './goal-form.ts'
 import {
   byWords,
