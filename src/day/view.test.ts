@@ -405,7 +405,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     },
     [
       'Bonjour.',
-      'Demain, la Ronde des Cratères, 26,3 km.',
+      'Demain, Ronde des Cratères, 26,3 km.',
       'Ton tendon rotulien droit est à 3 sur 10.',
       'Fais la séance prévue en facile, arrête si la douleur dépasse 3/10.',
       '[Voir la séance → /semaine]',
@@ -416,7 +416,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     { clock: '19:00', races: [raceOn('2026-12-08')], food: food([{ kcal: 2300, protein_g: 128 }]) },
     [
       'Bonsoir.',
-      'Demain, la Ronde des Cratères, 26,3 km.',
+      'Demain, Ronde des Cratères, 26,3 km.',
       'Au lit vers 23:10 pour 8 h de sommeil.',
       '[Noter le dîner → /repas]',
     ],
@@ -426,9 +426,19 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     { clock: '06:30', races: [raceOn(DAY)] },
     [
       'Bonjour.',
-      'C’est le jour de la Ronde des Cratères.',
-      // The morning's own words: it does not know of the race
-      'Rien de prévu : repos, ou une sortie libre facile.',
+      'C’est jour de course, Ronde des Cratères, 26,3 km.',
+      // The race's own plan: the morning does not know of the race
+      'Suis ton plan, sans partir trop vite.',
+    ],
+  ],
+  [
+    'the day of a race, with a pain that stops a run',
+    { clock: '06:30', races: [raceOn(DAY)], pains: [pain(5)] },
+    [
+      'Bonjour.',
+      'C’est jour de course, Ronde des Cratères, 26,3 km.',
+      'Ton tendon rotulien droit est à 5 sur 10.',
+      'Rien de prévu : repos, pas de course.',
     ],
   ],
 ]

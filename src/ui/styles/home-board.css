@@ -342,6 +342,7 @@
   align-items: center;
   gap: 8px;
   min-height: 48px;
+  padding: 6px 0;
   border-top: 1px solid var(--line);
 }
 .board-ticks li:first-child {

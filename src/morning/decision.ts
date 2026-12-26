@@ -1,7 +1,7 @@
 import { Array as Arr, Option, String as Str, pipe } from 'effect'
 
 import { addDays } from '../days.ts'
-import { longDay } from '../format.ts'
+import { longDay, sessionName } from '../format.ts'
 import { lighterSession } from '../strength/lighter.ts'
 import type { LighterSession, StrengthMove } from '../strength/lighter.ts'
 import type { Light } from '../today.ts'
@@ -510,7 +510,7 @@ const dayText = (sessions: ReadonlyArray<SessionDecision>) => {
   const [only] = texts
   if (texts.length > 1 || only === undefined) {
     return Arr.join(
-      Arr.map(sessions, (session) => `${session.name} : ${lowerFirst(session.text)}`),
+      Arr.map(sessions, (session) => `${sessionName(session.name)} : ${lowerFirst(session.text)}`),
       ' · '
     )
   }

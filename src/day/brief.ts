@@ -4,6 +4,7 @@ import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import { fmt } from '../format.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
+import { PAIN_STOP } from '../morning/decision.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import type { Light, Verdict } from '../today.ts'
 import { AppRoute } from '../ui/routes.ts'
@@ -337,16 +338,28 @@ const bedLine = (bed: BriefInput['bed']): Line | null => {
       ]
 }
 
-// The race of today or of tomorrow, its name the way to its page
-const raceLine = (race: DayRace | null): Line | null => {
-  if (race === null || race.days > 1) {
-    return null
-  }
-  const name = link(race.name, AppRoute.Race.href({ params: { slug: race.slug } }))
-  return race.days === 0
-    ? ['C’est le jour de la ', name, '.']
-    : ['Demain, la ', name, `, ${fmt(race.km, 1)} km.`]
-}
+const raceHref = (race: DayRace) => AppRoute.Race.href({ params: { slug: race.slug } })
+
+// The race of today or of tomorrow, its name the way to its page (without an article: a race is
+// « le Marathon » or « la Ronde »)
+const raceLine = (race: DayRace | null): Line | null =>
+  race === null || race.days > 1
+    ? null
+    : [
+        race.days === 0 ? 'C’est jour de course, ' : 'Demain, ',
+        link(race.name, raceHref(race)),
+        `, ${fmt(race.km, 1)} km.`,
+      ]
+
+// The race's own plan is its day's decision: the morning does not know of the race. An illness, an
+// injury or a pain that stops a run keeps the morning's.
+const racePlanLine = ({ race, status, pains }: BriefInput): Line | null =>
+  race === null ||
+  race.days > 0 ||
+  (status !== null && status.kind !== 'away') ||
+  Arr.some(pains, (pain) => pain.latest >= PAIN_STOP)
+    ? null
+    : ['Suis ', link('ton plan', raceHref(race)), ', sans partir trop vite.']
 
 const LEFT: ReadonlySet<Moment['state']> = new Set(['now', 'ahead', 'late'])
 
@@ -366,7 +379,9 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
 const partLines = (input: BriefInput): ReadonlyArray<Line | null> => {
   const { part, moments } = input
   // Without anything from the watch, the morning decides on nothing
-  const decision = nothingFromTheWatch(input) ? null : decisionLine(input.decision)
+  const decision = nothingFromTheWatch(input)
+    ? null
+    : (racePlanLine(input) ?? decisionLine(input.decision))
   switch (part) {
     case 'morning': {
       const pain = painLine(input)
