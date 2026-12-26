@@ -1,7 +1,7 @@
 import { Array as Arr, Option, String as Str, pipe } from 'effect'
 
 import { addDays, daysBetween } from '../../days.ts'
-import { fmt, hours, longDay, monthName, unbroken } from '../../format.ts'
+import { duration, fmt, hours, longDay, monthName, unbroken } from '../../format.ts'
 import { SAFE_HIGH, SAFE_LOW, SPIKE } from '../../vision/load.ts'
 import type { LoadPoint } from '../../vision/load.ts'
 import type { TargetRace } from '../../vision/projections.ts'
@@ -10,6 +10,9 @@ import type { Projection, Reading, WeekPoint } from '../../vision/trend.ts'
 
 // What /projections says in words: the time the race is worth today and how it moved, where the
 // trend leads, and what the load says of the weeks to come. A trend, never a promise.
+
+// A race's time: under an hour as a watch writes it, 19:42; else 1 h 31
+export const raceTime = (seconds: number) => (seconds < 3600 ? duration(seconds) : hours(seconds))
 
 type Trend = Extract<Projection, { readonly kind: 'trend' }>
 
@@ -83,7 +86,7 @@ export const timeLead = (read: Time | null, race: TargetRace | null) => {
   if (last === null) {
     return null
   }
-  const now = `${distanceName(read.label)}, ${unbroken(hours(last.value))} aujourd’hui`
+  const now = `${distanceName(read.label)}, ${unbroken(raceTime(last.value))} aujourd’hui`
   if (projection.kind === 'too-few') {
     const left = MIN_WEEKS - projection.weeks
     return `${now}. Encore ${left} semaine${left > 1 ? 's' : ''} de prédictions pour voir où ça mène.`
@@ -94,7 +97,7 @@ export const timeLead = (read: Time | null, race: TargetRace | null) => {
   return race === null || ahead === null
     ? first
     : // A race's name takes no article: « au Ronde des Cratères » is wrong, « au Marathon » too
-      `${first} Si ça continue, ${race.name} en ${unbroken(hours(ahead.value))} le ${longDay(race.date)}.`
+      `${first} Si ça continue, ${race.name} en ${unbroken(raceTime(ahead.value))} le ${longDay(race.date)}.`
 }
 
 // Where a ratio of the load stands against the zone where form builds safely

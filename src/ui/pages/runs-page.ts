@@ -1,4 +1,4 @@
-import { Array as Arr, Number as Num, Option, Schema, String as Str, pipe } from 'effect'
+import { Array as Arr, Number as Num, Option, Schema, pipe } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Component, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
@@ -12,7 +12,7 @@ import { LineChart } from '../charts/line-chart.ts'
 import type { LinePoint } from '../charts/line-chart.ts'
 import { zoneParts } from '../charts/parts.ts'
 import { SegmentedBar } from '../charts/segmented-bar.ts'
-import { shortDay } from '../charts/shared.ts'
+import { monthName, shortDay } from '../charts/shared.ts'
 import type { ValueFormat } from '../charts/shared.ts'
 import { GetRuns } from '../queries/get-runs.ts'
 import { AppRoute } from '../routes.ts'
@@ -66,23 +66,6 @@ const meanPerBeat = (runs: ReadonlyArray<Counted>) => {
   return Option.getOrNull(Num.divide(beats, time))
 }
 
-const MONTHS = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-]
-
-const monthOfDay = (day: string) => MONTHS[Number(Str.slice(day, 5, 7)) - 1] ?? ''
-
 export interface SameHeart {
   // The heart rate the paces are read at: the span's median
   readonly hr: number
@@ -117,7 +100,7 @@ export const sameHeart = (runs: ReadonlyArray<RunRow>, today: string): SameHeart
     before: {
       pace_s: Math.round(paceAt(b, rate)),
       runs: before.length,
-      month: monthOfDay(addDays(today, -41)),
+      month: monthName(shortDate, addDays(today, -41)),
     },
   }
 }
@@ -579,9 +562,10 @@ const Sections = (h: H, view: RunsView, hover: number | null) => {
   )
 }
 
-// No run at all yet: nothing to compare, no period to choose
+// No run at all yet: nothing to compare, no period to choose. A longest run is one, however long
+// ago: a runner back from a break keeps the periods, « Tout » among them
 const isEmpty = (view: RunsView) =>
-  view.runs.length === 0 && view.year.runs === 0 && view.last28.runs === 0
+  view.runs.length === 0 && view.year.runs === 0 && view.last28.runs === 0 && view.longest === null
 
 const Empty = (h: H) =>
   h.div

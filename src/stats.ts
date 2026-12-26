@@ -218,7 +218,7 @@ interface Zones {
   readonly z5_s: number
 }
 
-interface Predictions {
+export interface Predictions {
   readonly day: string
   readonly race_5k_s: number | null
   readonly race_10k_s: number | null

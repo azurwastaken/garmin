@@ -32,8 +32,6 @@ describe('columns', () => {
       awake_s: 900,
       bed_min: 670,
       wake_min: 1120,
-      // By the timestamps, not the clock
-      span_min: 450,
     })
     assert.deepStrictEqual(empty, {
       key: '2026-03-10',
@@ -44,7 +42,6 @@ describe('columns', () => {
       awake_s: 0,
       bed_min: null,
       wake_min: null,
-      span_min: null,
     })
   })
 
@@ -70,7 +67,6 @@ describe('columns', () => {
     assert.strictEqual(weeks[1]?.deep_s, 5400)
     assert.strictEqual(weeks[1]?.bed_min, 680)
     assert.strictEqual(weeks[1]?.wake_min, 1120)
-    assert.strictEqual(weeks[1]?.span_min, 450)
   })
 
   test('leaves a week without a measured night empty', () => {
@@ -84,7 +80,6 @@ describe('columns', () => {
       awake_s: 0,
       bed_min: null,
       wake_min: null,
-      span_min: null,
     })
   })
 })

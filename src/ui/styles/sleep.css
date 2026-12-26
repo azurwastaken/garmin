@@ -264,6 +264,8 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  /* A finger read across the nights, the page still scrolls up and down */
+  touch-action: pan-y;
 }
 .schedule-columns li {
   position: relative;
@@ -277,7 +279,8 @@
   border-radius: min(4px, var(--round-1));
   background: var(--place);
 }
-.schedule-columns li:hover i {
+.schedule-columns li:hover i,
+.schedule-columns li.on i {
   background: var(--place-ink);
 }
 .schedule-days {
@@ -288,7 +291,7 @@
   font: 400 13px/1 var(--figure);
 }
 .schedule .legend {
-  margin: 16px 0 0;
+  margin: 0 0 12px;
 }
 .schedule .legend i {
   background: var(--place-tint);

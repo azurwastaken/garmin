@@ -11,7 +11,6 @@ import { addDays } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import { unbroken } from '../../format.ts'
 import type { Slug } from '../../races/slug.ts'
-import type { RunsView } from '../../stats.ts'
 import type { Projection } from '../../vision/trend.ts'
 import { apiOf } from '../testing.ts'
 
@@ -69,6 +68,14 @@ const viewOf = (over: Partial<ProjectionsView> = {}): ProjectionsView => ({
     projection: trend(13_500, -40, -45),
   },
   weight: { last: { day: addDays(TODAY, -1), value: 72.4 }, projection: trend(74, -0.2, -0.2) },
+  // Garmin's latest prediction for each distance
+  predictions: {
+    day: TODAY,
+    race_5k_s: 1183,
+    race_10k_s: 2467,
+    race_half_s: 5460,
+    race_marathon_s: 13_020,
+  },
   load: {
     points: [
       { day: addDays(TODAY, -1), acute: 400, chronic: 380, ratio: 400 / 380, projected: false },
@@ -83,27 +90,6 @@ const viewOf = (over: Partial<ProjectionsView> = {}): ProjectionsView => ({
   ...over,
 })
 
-// Garmin's latest prediction for each distance, beside an empty runs page
-const RUNS: RunsView = {
-  today: TODAY,
-  span: 26,
-  year: { runs: 0, distance_km: 0, moving_h: 0, ascent_m: 0, pace_s: null, avg_hr: null },
-  last28: { runs: 0, distance_km: 0, moving_h: 0, ascent_m: 0, pace_s: null, avg_hr: null },
-  previous28: { runs: 0, distance_km: 0, moving_h: 0, ascent_m: 0, pace_s: null, avg_hr: null },
-  longest: null,
-  vo2max: null,
-  predictions: {
-    day: TODAY,
-    race_5k_s: 1183,
-    race_10k_s: 2467,
-    race_half_s: 5460,
-    race_marathon_s: 13_020,
-  },
-  weeks: [],
-  zones: { z1_s: 0, z2_s: 0, z3_s: 0, z4_s: 0, z5_s: 0 },
-  runs: [],
-}
-
 const projections = (
   features: ReadonlyArray<Feature>,
   options: { readonly view?: ProjectionsView; readonly calls?: Parameters<typeof apiOf>[0] } = {}
@@ -111,7 +97,6 @@ const projections = (
   apiOf({
     Settings: () => Effect.succeed({ theme: 'classic' as const, features }),
     Projections: () => Effect.succeed(options.view ?? viewOf()),
-    Runs: () => Effect.succeed(RUNS),
     ...options.calls,
   }).pipe(Layer.provideMerge(TestHost.layer()))
 
@@ -152,6 +137,27 @@ describe('ProjectionsPage', () => {
       over(
         projections([], {
           calls: { Projections: () => Effect.fail(new Refused({ status: 500, message: 'boom' })) },
+        })
+      )
+    )
+  )
+
+  test.effect('writes a time under an hour as a watch does', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ProjectionsPage, {})
+      yield* play.expect(lead).toHaveText(/^10 km, 47:10 aujourd’hui/u)
+      yield* play.expect(Locator.className('hero')).toHaveText('47:10')
+    }).pipe(
+      over(
+        projections([], {
+          view: viewOf({
+            race: { ...RACE, name: '10 km de la ville', km: 10, km_effort: 10.1 },
+            time: {
+              label: '10 km',
+              last: { day: TODAY, value: 2830 },
+              projection: trend(2900, -5, -5),
+            },
+          }),
         })
       )
     )
@@ -353,8 +359,8 @@ describe('ProjectionsPage', () => {
             time: { label: 'marathon', last: null, projection: { kind: 'too-few', weeks: 0 } },
             weight: { last: null, projection: { kind: 'too-few', weeks: 0 } },
             load: { points: [], planned: [] },
+            predictions: null,
           }),
-          calls: { Runs: () => Effect.succeed({ ...RUNS, predictions: null }) },
         })
       )
     )

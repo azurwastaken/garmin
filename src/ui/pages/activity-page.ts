@@ -28,8 +28,9 @@ import { GetActivity } from '../queries/get-activity.ts'
 import { GetSettings } from '../queries/get-settings.ts'
 import { GetStrength } from '../queries/get-strength.ts'
 import { AppRoute } from '../routes.ts'
+import { listed } from '../strength/words.ts'
 
-import { sportIcon, timeSaid } from './activities-page.ts'
+import { Fact, sportIcon, timeSaid } from './activities-page.ts'
 
 // One session, as the coach reads it: what it was in one or two sentences, its main figure, its
 // route large, its pace, heart and climb on one time axis with one cursor (the map's too), its
@@ -83,11 +84,15 @@ const idOf = (route: { readonly params: { readonly id: string } }) => {
 const hasDistance = (a: Pick<Activity, 'distance_km'>) =>
   a.distance_km !== null && a.distance_km >= 0.05
 
-// « 52 des 58 minutes », « 1 h 40 sur 2 h 05 »
-const partOf = (part: number, whole: number) =>
-  whole < 3600
+// « 52 des 58 minutes », « 1 h 40 sur 2 h 05 », « 45 min » without the whole
+const partOf = (part: number, whole: number | null) => {
+  if (whole === null) {
+    return timeSaid(part)
+  }
+  return whole < 3600
     ? `${fmt(Math.round(part / 60))} des ${fmt(Math.round(whole / 60))} minutes`
     : `${timeSaid(part)} sur ${timeSaid(whole)}`
+}
 
 // The zones in three: easy (1, 2), tempo (3), hard (4, 5)
 const zoneThirds = (zones: Zones) => ({
@@ -96,14 +101,31 @@ const zoneThirds = (zones: Zones) => ({
   hard: zones.z4_s + zones.z5_s,
 })
 
+const isStrength = (a: Pick<Activity, 'sport'>) => Str.includes(a.sport, 'strength')
+
+type StrengthFigures = Pick<Activity, 'sport' | 'moving_s' | 'rpe'>
+type Exercise = { readonly name: string; readonly summary: string }
+
+// A strength session says nothing of endurance: its exercises and their sets when they are known,
+// else its time and its effort
+export const strengthLead = (a: StrengthFigures, exercises: ReadonlyArray<Exercise>) => {
+  const noun = `Une séance de ${Str.toLowerCase(sport(a.sport))}`
+  if (exercises.length > 0) {
+    return `${noun}, ${listed(Arr.map(exercises, (exercise) => `${exercise.name} (${exercise.summary})`))}.`
+  }
+  const time = a.moving_s === null ? noun : `${noun} de ${timeSaid(a.moving_s)}`
+  return a.rpe === null ? `${time}.` : `${time}, effort ressenti ${fmt(a.rpe)} sur 10.`
+}
+
 // What the session was, from its time in each zone, else from its figures
 const character = (a: Activity) => {
   const noun = hasDistance(a) ? 'Une sortie' : 'Une séance'
   const thirds = a.zones === null ? null : zoneThirds(a.zones)
+  // The zones say which kind; the whole is the session's own time, the zones may cover less
   const total = thirds === null ? 0 : thirds.easy + thirds.tempo + thirds.hard
   if (thirds !== null && total > 0) {
     if (thirds.easy / total >= EASY_SHARE) {
-      return `${noun} facile, ${partOf(thirds.easy, total)} en endurance.`
+      return `${noun} facile, ${partOf(thirds.easy, a.moving_s)} en endurance.`
     }
     if (thirds.hard / total >= HARD_SHARE) {
       return `${noun} dure, ${timeSaid(thirds.hard)} au seuil ou au-delà.`
@@ -154,10 +176,12 @@ const notable = (a: Activity) => {
 
 // The coach's one or two sentences
 export const sessionLead = (a: Activity) =>
-  Arr.join(
-    Arr.filter([character(a), notable(a)], (part) => part !== null),
-    ' '
-  )
+  isStrength(a)
+    ? strengthLead(a, [])
+    : Arr.join(
+        Arr.filter([character(a), notable(a)], (part) => part !== null),
+        ' '
+      )
 
 // The zones in words: « 52 min facile, 4 min au tempo, 2 min au seuil et au-delà. »
 export const zonesSaid = (zones: Zones) => {
@@ -179,12 +203,6 @@ export const zonesSaid = (zones: Zones) => {
         )
       )}.`
 }
-
-const Fact = <M>(h: Html.H<M>, label: string, value: string, unit?: string) =>
-  h.div(
-    h.div.class('label').children(label),
-    h.div.class('value').children(value, unit !== undefined && value !== '–' && h.small(unit))
-  )
 
 const Back = <M>(h: Html.H<M>) =>
   h.a
@@ -553,6 +571,34 @@ const StrengthDone = Html.component({
   })
   .pipe(Component.provide(GetStrength.layer))
 
+// The lead of a strength session, its exercises named once the Renfo part has them (the same query
+// as the exercises' card: one read for both)
+const StrengthLead = Html.component({
+  name: 'StrengthLead',
+  props: Schema.Struct({
+    id: Schema.Finite,
+    day: Schema.String,
+    sport: Schema.String,
+    moving_s: Schema.NullOr(Schema.Finite),
+    rpe: Schema.NullOr(Schema.Finite),
+  }),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+  queries: { strength: { query: GetStrength, args: () => ({ variant: 'gym' as const }) } },
+})
+  .make({
+    init: () => ({}),
+    update: ($) => $.model,
+    view: (h) => {
+      const { strength } = h.queries
+      const exercises = AsyncResult.isSuccess(strength)
+        ? exercisesOf(strength.value, h.props.id, h.props.day).exercises
+        : []
+      return h.p.class('lead').children(unbroken(strengthLead(h.props, exercises)))
+    },
+  })
+  .pipe(Component.provide(GetStrength.layer))
+
 const ActivityPageNoDeps = Html.component({
   name: 'ActivityPage',
   props: Schema.Struct({ route: AppRoute.subset(['Activity']) }),
@@ -782,24 +828,32 @@ const ActivityPageNoDeps = Html.component({
     const Found = (a: Activity) => {
       const hasAlt = Arr.some(a.minutes, (m) => m.alt !== null)
       const lead = sessionLead(a)
-      const strength = Str.includes(a.sport, 'strength') && features.includes('strength')
+      const strength = isStrength(a) && features.includes('strength')
       const tracked = a.route.length >= 2 || a.track.length >= 2
       return h.main(
-        h.header
-          .class('page-head')
-          .children(
-            h.div(
-              Back(h),
-              h.p
-                .class('kicker')
-                .children(
-                  Icon(h, sportIcon(a.sport), 18),
-                  `${sport(a.sport)}, ${longDay(a.day)} ${Str.slice(a.day, 0, 4)} à ${localTime(a.start_local)}`
-                ),
-              h.h1.class('as-is').children(a.name === null ? sport(a.sport) : sessionName(a.name)),
-              lead !== '' && h.p.class('lead').children(unbroken(lead))
-            )
-          ),
+        h.header.class('page-head').children(
+          h.div(
+            Back(h),
+            h.p
+              .class('kicker')
+              .children(
+                Icon(h, sportIcon(a.sport), 18),
+                `${sport(a.sport)}, ${longDay(a.day)} ${Str.slice(a.day, 0, 4)} à ${localTime(a.start_local)}`
+              ),
+            h.h1.class('as-is').children(a.name === null ? sport(a.sport) : sessionName(a.name)),
+            strength
+              ? StrengthLead(h, {
+                  props: {
+                    id: a.id,
+                    day: a.day,
+                    sport: a.sport,
+                    moving_s: a.moving_s,
+                    rpe: a.rpe,
+                  },
+                })
+              : lead !== '' && h.p.class('lead').children(unbroken(lead))
+          )
+        ),
         h.div
           .class('with-pane', 'session-page')
           .children(

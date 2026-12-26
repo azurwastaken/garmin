@@ -94,6 +94,14 @@ layer(TestLayer, { excludeTestServices: true })('projections', (test) => {
       })
       expect(view.time?.label).toBe('marathon')
       expect(view.time?.last).toStrictEqual({ day: today, value: 12_600 })
+      // Garmin's latest prediction for every distance, whatever the race
+      expect(view.predictions).toStrictEqual({
+        day: today,
+        race_5k_s: null,
+        race_10k_s: 2700,
+        race_half_s: null,
+        race_marathon_s: 12_600,
+      })
       const time = view.time?.projection
       if (time?.kind !== 'trend') {
         return expect.fail('no trend')
@@ -127,6 +135,7 @@ layer(TestLayer, { excludeTestServices: true })('projections', (test) => {
       expect(tenK.time?.last).toStrictEqual({ day: today, value: 2700 })
       const trail = yield* projections([raceOn(addDays(today, 30), 42, 60)])
       expect(trail.time).toBeNull()
+      expect(trail.predictions?.race_marathon_s).toBe(12_600)
       // No race: the marathon's, carried nowhere
       const none = yield* projections([])
       expect(none.race).toBeNull()

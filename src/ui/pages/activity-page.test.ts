@@ -15,7 +15,14 @@ import type { MapScene } from '../map/race-map.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
-import { ActivityPage, effortsOf, exercisesOf, sessionLead, zonesSaid } from './activity-page.ts'
+import {
+  ActivityPage,
+  effortsOf,
+  exercisesOf,
+  sessionLead,
+  strengthLead,
+  zonesSaid,
+} from './activity-page.ts'
 
 // An activity's page on a test host: its states, the flat route without the races, the 3D map
 // and its area's download with them, and the cursor the charts and the map share. The map itself
@@ -630,11 +637,25 @@ describe('the sentences of a session', () => {
       assert.strictEqual(
         sessionLead({
           ...run,
+          moving_s: 3480,
           decoupling_pct: null,
           ascent_m: 0,
           zones: { z1_s: 600, z2_s: 2520, z3_s: 360, z4_s: 0, z5_s: 0 },
         }),
         'Une sortie facile, 52 des 58 minutes en endurance.'
+      )
+      // The whole is the session's time, not the zones', which may cover less of it
+      const under = {
+        ...run,
+        moving_s: 3480,
+        decoupling_pct: null,
+        ascent_m: 0,
+        zones: { z1_s: 600, z2_s: 2100, z3_s: 0, z4_s: 0, z5_s: 0 },
+      }
+      assert.strictEqual(sessionLead(under), 'Une sortie facile, 45 des 58 minutes en endurance.')
+      assert.strictEqual(
+        sessionLead({ ...under, moving_s: null }),
+        'Une sortie facile, 45 min en endurance.'
       )
       assert.strictEqual(
         sessionLead({
@@ -662,10 +683,44 @@ describe('the sentences of a session', () => {
     Effect.sync(() => {
       assert.strictEqual(sessionLead(ride), '12,3 km en 1 h 07, à 27,4 km/h.')
       assert.strictEqual(
-        sessionLead({ ...ride, sport: 'strength_training', distance_km: null, laps: [] }),
-        'Une séance de renfo.'
+        sessionLead({ ...ride, sport: 'yoga', distance_km: null, laps: [] }),
+        'Une séance de yoga.'
       )
       assert.strictEqual(sessionLead({ ...ride, moving_s: null, laps: [] }), '')
+    })
+  )
+
+  test.effect('says nothing of endurance for a strength session', () =>
+    Effect.sync(() => {
+      const strength = {
+        ...ride,
+        sport: 'strength_training',
+        distance_km: null,
+        moving_s: 3300,
+        rpe: 7,
+        decoupling_pct: 2,
+        zones: { z1_s: 600, z2_s: 120, z3_s: 0, z4_s: 0, z5_s: 0 },
+        laps: [lap(1, 'active'), lap(2, 'rest'), lap(3, 'active')],
+      }
+      assert.strictEqual(
+        sessionLead(strength),
+        'Une séance de renfo de 55 min, effort ressenti 7 sur 10.'
+      )
+      assert.strictEqual(
+        sessionLead({ ...strength, moving_s: null, rpe: null }),
+        'Une séance de renfo.'
+      )
+      // Its sets, as the exercises' card writes them, once they are known
+      assert.strictEqual(
+        strengthLead(strength, [
+          {
+            name: 'Fente bulgare',
+            summary: '10\u00A0×\u00A012\u00A0kg, 10\u00A0×\u00A012\u00A0kg',
+          },
+          { name: 'Gainage', summary: '30\u00A0s' },
+        ]),
+        'Une séance de renfo, fente bulgare (10\u00A0×\u00A012\u00A0kg, 10\u00A0×\u00A012\u00A0kg) et gainage (30\u00A0s).'
+      )
     })
   )
 

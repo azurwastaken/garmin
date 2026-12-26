@@ -4,7 +4,7 @@ import { Component, Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { INSIGHT_MIN_DAYS, SLEEP_PERIODS } from '../../api/periods.ts'
-import { dayLabel, fmt, hours, hrvStatus, unbroken } from '../../format.ts'
+import { dayLabel, fmt, hours, hrvStatus, plural, unbroken } from '../../format.ts'
 import type { SleepNight, SleepSpan, SleepView, UsualNight } from '../../stats.ts'
 import { LineChart } from '../charts/line-chart.ts'
 import { shortDay } from '../charts/shared.ts'
@@ -166,6 +166,21 @@ const Trend = <M>(
       })
     )
 
+// The period's mean score, against the period before when there is one
+const scoreWords = (now: number | null, before: number | null) => {
+  if (now === null) {
+    return 'Aucun score sur la période.'
+  }
+  const mean = `Score moyen ${fmt(now)} sur 100`
+  const gap = before === null ? null : Math.round(now - before)
+  if (gap === null) {
+    return `${mean}.`
+  }
+  return gap === 0
+    ? `${mean}, autant que la période d’avant.`
+    : `${mean}, ${plural(Math.abs(gap), 'point')} de ${gap > 0 ? 'plus' : 'moins'} que la période d’avant.`
+}
+
 // The period: its length against the one before, the schedule, the length and the heart; the
 // stages and the other measures night by night folded
 const PeriodSection = <M>(h: Html.H<M>, view: SleepView) => {
@@ -180,13 +195,17 @@ const PeriodSection = <M>(h: Html.H<M>, view: SleepView) => {
       h.p
         .class('period-sentence')
         .children(unbroken(periodSentence(view.span, view.averages, view.previous))),
-      h.div
-        .class('card period-schedule')
-        .children(
-          h.h3('Horaires'),
-          h.p.class('sub').children(unbroken(scheduleSentence(view.averages))),
-          Schedule(h, { columns: cols, usual: view.averages })
-        ),
+      h.div.class('card period-schedule').children(
+        h.h3('Horaires'),
+        h.p.class('sub').children(unbroken(scheduleSentence(view.averages))),
+        Schedule(h, {
+          key: 'schedule',
+          props: {
+            columns: cols,
+            usual: { bed_min: view.averages.bed_min, wake_min: view.averages.wake_min },
+          },
+        })
+      ),
       h.div.class('grid cols-2').children(
         h.div.class('card').children(
           Trend(h, {
@@ -239,6 +258,9 @@ const PeriodSection = <M>(h: Html.H<M>, view: SleepView) => {
         ),
         h.details.children(
           h.summary('Score, cœur au repos et Body Battery'),
+          h.p
+            .class('note')
+            .children(unbroken(scoreWords(view.averages.sleep_score, view.previous.sleep_score))),
           Trend(h, {
             key: 'score',
             heading: 'Score de sommeil, sur 100',

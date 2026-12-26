@@ -42,6 +42,15 @@ const pathOf = (points: ReadonlyArray<{ readonly x: number; readonly y: number }
     ' '
   )
 
+// The points drawn: from the start's hour on
+const shownOf = (
+  curve: ReadonlyArray<CurvePoint>,
+  intakes: ReadonlyArray<{ readonly clock: string }>
+) => {
+  const start = startOf(intakes)
+  return Arr.dropWhile(curve, (p) => p.clock < start)
+}
+
 // Everything the drawing places, from the day's figures: no I/O, so a test reads it
 export const shapeOf = (input: {
   readonly curve: ReadonlyArray<CurvePoint>
@@ -55,8 +64,7 @@ export const shapeOf = (input: {
   readonly now: number | null
   readonly plot: Plot
 }) => {
-  const start = startOf(input.intakes)
-  const shown = Arr.dropWhile(input.curve, (p) => p.clock < start)
+  const shown = shownOf(input.curve, input.intakes)
   const first = shown[0]
   const last = shown.at(-1)
   if (first === undefined || last === undefined || shown.length < 2) {
@@ -139,7 +147,7 @@ export const cutoffPath = (
   return `${above > from ? `${at}${from.toFixed(1)}V${above.toFixed(1)} ` : ''}${at}${below.toFixed(1)}V${to.toFixed(1)}`
 }
 
-// The point nearest to a share of the drawing's width
+// The point drawn nearest to a share of the drawing's width, of `count` drawn
 const nearest = (share: number, width: number, count: number) => {
   const plotW = width - PAD.left - PAD.right
   const ratio = Num.clamp((share * width - PAD.left) / Math.max(plotW, 1), {
@@ -185,7 +193,10 @@ export const CaffeineCurve = Html.component({
     Ticked: ($, { now }) => $.evolve({ now }),
     MovedPointer: ($, { share }) =>
       $.evolve({
-        hover: share === null ? null : nearest(share, $.model.width, $.props.curve.length),
+        hover:
+          share === null
+            ? null
+            : nearest(share, $.model.width, shownOf($.props.curve, $.props.today.intakes).length),
       }),
     PressedKey: ($, { index }) => $.evolve({ hover: index }),
     BlurredCurve: ($) => $.evolve({ hover: null }),

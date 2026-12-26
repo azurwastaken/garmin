@@ -137,7 +137,9 @@ const Method = <M>(h: Html.H<M>, page: CaffeineView) => {
 const Loaded = <M>(h: Html.H<M>, page: CaffeineView, analyses: boolean) => [
   h.div
     .class('page-head')
-    .children(h.div(h.h1('Café'), h.p.class('lead').children(unbroken(cafeLead(page.today))))),
+    .children(
+      h.div(h.h1('Café'), h.p.class('lead').children(unbroken(cafeLead(page.today, page.one_more))))
+    ),
   h.div
     .class('cafe-layout')
     .children(

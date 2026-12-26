@@ -56,6 +56,7 @@ export const pageOf = (today: CaffeineToday, over: Partial<CaffeineView> = {}): 
   ],
   cutoff_min: 832,
   bedtime_min: 1410,
+  one_more: today.cutoff_passed ? null : today.cutoff,
   curve: [
     { at: at('00:00'), clock: '00:00', mg: 4 },
     { at: at('08:00'), clock: '08:00', mg: 60 },

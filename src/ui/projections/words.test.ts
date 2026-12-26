@@ -89,6 +89,20 @@ describe('the projections’ words', () => {
     expect(timeLead({ ...time, projection: { kind: 'too-few', weeks: 2 } }, RACE)).toContain(
       'Encore 4 semaines'
     )
+    // Under an hour, as a watch writes it
+    const fast = trend(1300, -10)
+    expect(
+      timeLead(
+        {
+          label: '5 km',
+          last: { day: TODAY, value: 1183 },
+          projection: { ...fast, ahead: [{ day: RACE.date, value: 1127, low: 1100, high: 1150 }] },
+        },
+        RACE
+      )
+    ).toBe(
+      '5 km, 19:43 aujourd’hui, 40 s de mieux qu’en novembre. Si ça continue, Marathon des Brumes en 18:47 le dimanche 11 avril.'
+    )
     expect(timeLead(null, RACE)).toBe(
       'Marathon des Brumes est un trail. Les prédictions de Garmin, sur route, ne s’y appliquent pas.'
     )
