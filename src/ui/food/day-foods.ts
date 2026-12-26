@@ -3,7 +3,7 @@ import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
-import { InstantSchema } from '../../caffeine/intake.ts'
+import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
 import { fmt, unbroken } from '../../format.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import type { Eaten, FoodEntry } from '../../nutrition/eaten.ts'
@@ -70,8 +70,6 @@ export const DayHero = <M>(h: Html.H<M>, eaten: Eaten, target: DayTarget, isToda
   )
 }
 
-const isOurs = Schema.is(InstantSchema)
-
 const Meal = Schema.Literals(MEAL_KINDS)
 
 const DayFoodsMessage = UiSchema.TaggedEnum({
@@ -91,7 +89,8 @@ const FoodLine = (h: Html.H<typeof DayFoodsMessage.Type>, entry: FoodEntry, pend
     h.div.class('line-main').children(entry.name, amount !== null && h.small(amount)),
     h.div.class('line-side').children(
       h.span(unbroken(`${fmt(entry.kcal)} kcal`)),
-      isOurs(id) &&
+      // The app's own foods are keyed by an instant; Yazio's are its own to change
+      isInstant(id) &&
         h.button
           .attrs({ type: 'button', 'aria-label': `Supprimer : ${entry.name}` })
           .class('icon-button')

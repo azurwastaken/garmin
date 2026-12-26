@@ -64,6 +64,7 @@ export const InstantSchema = Schema.String.check(
   )
 ).pipe(Schema.brand('Instant'))
 export type Instant = typeof InstantSchema.Type
+export const isInstant = Schema.is(InstantSchema)
 
 // toISOString's output always passes Instant: its one constructor from epoch ms
 const instant = Brand.nominal<Instant>()

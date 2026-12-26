@@ -3,7 +3,7 @@ import { Command, Component, Mount, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
-import { InstantSchema } from '../../caffeine/intake.ts'
+import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
 import {
   eaten,
   helpingTyped,
@@ -122,8 +122,6 @@ const SHORT_MEALS: Record<MealKind, string> = {
 }
 
 const NOTHING_READ = 'Rien à manger trouvé là-dessus.'
-
-const isInstant = Schema.is(InstantSchema)
 
 // The food « Annuler » deletes: the one just added
 const undoOf = (foods: ReadonlyArray<{ readonly id: string }>) => {

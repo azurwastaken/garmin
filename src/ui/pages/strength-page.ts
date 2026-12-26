@@ -4,7 +4,7 @@ import { Command, Component, Head, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
-import { InstantSchema } from '../../caffeine/intake.ts'
+import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
 import { shortDate, unbroken } from '../../format.ts'
 import type { StrengthView } from '../../strength/strength.ts'
 import { catalogState, GetCatalog } from '../catalog.ts'
@@ -54,9 +54,6 @@ export class DeleteSession extends UiRpc.CommandService<DeleteSession>()('streng
   tag: 'StrengthDelete',
   invalidates: () => [StrengthTag],
 }) {}
-
-// A logbook session's time as the server wrote it: the delete's key
-const isInstant = Schema.is(InstantSchema)
 
 const Loaded = <M>(
   h: Html.H<M>,
@@ -195,6 +192,7 @@ export const StrengthPageNoDeps = Html.component({
             logbook: {
               busy: model.busy,
               failed: model.failed,
+              // A logbook session's time as the server wrote it: the delete's key
               onDelete: (time) =>
                 isInstant(time) ? StrengthPageMessage.ClickedDelete({ time }) : undefined,
             },
