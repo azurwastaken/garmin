@@ -87,14 +87,17 @@ const sumOf = (activities: ReadonlyArray<Activity>, value: (activity: Activity) 
 export const timeSaid = (seconds: number) =>
   seconds < 3600 ? `${fmt(Math.round(seconds / 60))} min` : hours(seconds)
 
-// Aujourd'hui, Hier, Jeudi 24 décembre, Mardi 3 juin 2025
-export const daySaid = (day: string, today: string) => {
+// aujourd’hui, hier, jeudi 24 décembre, mardi 3 juin 2025
+const dayWords = (day: string, today: string) => {
   const ago = daysBetween(day, today)
   if (ago === 0) {
-    return 'Aujourd’hui'
+    return 'aujourd’hui'
   }
-  return ago === 1 ? 'Hier' : Str.capitalize(withYear(longDay, day, today))
+  return ago === 1 ? 'hier' : withYear(longDay, day, today)
 }
+
+// The same at the head of a line
+export const daySaid = (day: string, today: string) => Str.capitalize(dayWords(day, today))
 
 const MONTHS = [
   'janvier',
@@ -155,7 +158,7 @@ const byMonth = (period: Period) => period === 'year' || period === 'all'
 const groupKey = (period: Period, day: string) => (byMonth(period) ? monthOf(day) : mondayOf(day))
 
 // The sessions in groups, newest first, as they came
-export const groupsOf = (activities: ReadonlyArray<Activity>, period: Period) =>
+const groupsOf = (activities: ReadonlyArray<Activity>, period: Period) =>
   Arr.isReadonlyArrayNonEmpty(activities)
     ? pipe(
         activities,
@@ -211,7 +214,7 @@ export const weekLead = (story: WeekStory, today: string) => {
     }
     return story.last === null
       ? 'Pas encore de séance.'
-      : `Pas de séance depuis ${Str.uncapitalize(daySaid(story.last, today))}.`
+      : `Pas de séance depuis ${dayWords(story.last, today)}.`
   }
   const done = plural(count, 'séance')
   if (usual === null || usual.seconds === 0) {
@@ -260,7 +263,7 @@ const familyOf = (sportKey: string) =>
   Arr.findFirstIndex(FAMILIES, (family) => family.has(sportKey)).pipe(Option.getOrElse(() => 2))
 
 // The DRAWN_WEEKS weeks ending with this one: hours by family, the families of none left out
-export const weekColumns = (activities: ReadonlyArray<Activity>, today: string) => {
+const weekColumns = (activities: ReadonlyArray<Activity>, today: string) => {
   const monday = mondayOf(today)
   const weeks = Arr.makeBy(DRAWN_WEEKS, (index) => addDays(monday, -7 * (DRAWN_WEEKS - 1 - index)))
   const hoursOf = (week: string, family: number) =>
@@ -345,7 +348,7 @@ export const sportIcon = (sportKey: string): IconName =>
   )
 
 // The period summed up: sessions, time, distance, load, and the time of each sport
-export const periodSums = (activities: ReadonlyArray<Activity>) => {
+const periodSums = (activities: ReadonlyArray<Activity>) => {
   const sports = pipe(
     Arr.groupBy(activities, (a) => a.sport),
     (bySport) =>
