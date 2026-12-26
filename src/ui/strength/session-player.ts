@@ -479,7 +479,7 @@ const Rest = Def.fragment((h, model: Model) => {
   const next = session.steps[run.index + 1]
   const nextExercise = next === undefined ? undefined : session.exercises[next.exercise]
   const left = secondsLeft(session, run, model.now)
-  return h.div.class('player-rest').children(
+  return h.div.class('player-pause').children(
     h.h1.class('player-block').children('Repos'),
     Ring(h, left, Math.max(step?.rest_s ?? 0, left), 'Repos restant'),
     h.button
@@ -558,7 +558,7 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
         .class('primary', 'player-main')
         .on('click', SessionPlayerMessage.ClickedStartClock())
         .children(Icon(h, 'play', 20), `Démarrer ${holdWords(target)}`)
-  return h.div.class('player-work').children(
+  return h.div.class('player-set').children(
     Demonstration(h, { demo: exercise?.demo ?? step.demo, name: step.name }),
     h.p.class('player-block').children(setLabel(step)),
     h.h1.class('player-name', 'as-is').children(step.name),
@@ -802,7 +802,7 @@ const SessionPlayerNoDeps = Def.make({
     }
     const steps = session.steps.length
     const started = startedMs(run)
-    return h.div.class('player', run.phase === 'rest' ? 'is-resting' : 'is-working').children(
+    return h.div.class('player', 'player-running').children(
       h.div.class('player-bar').children(
         h.div
           .class('player-progress')
