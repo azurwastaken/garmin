@@ -1,10 +1,10 @@
-import { Array as Arr, DateTime, Option, Order, String as Str, pipe } from 'effect'
+import { Array as Arr, DateTime, Option, Order, pipe } from 'effect'
 
 import { DRINKS } from '../caffeine/intake.ts'
 import type { DrinkKind, Instant } from '../caffeine/intake.ts'
-import { minuteOf, parisWall } from '../days.ts'
+import { parisWall } from '../days.ts'
 import { mealAt } from '../food/food.ts'
-import { fmt, sessionName, sport } from '../format.ts'
+import { fmt, hours, sessionName, sport } from '../format.ts'
 import { MEAL_LABELS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
 import { boardOf } from '../memory/thing.ts'
@@ -13,6 +13,7 @@ import { AppRoute } from '../ui/routes.ts'
 
 import type { Moment, MomentKind, MomentPlace, MomentState } from './day.ts'
 import type { WeekActivity } from './week.ts'
+import { dayMinute, minutesSaid } from './words.ts'
 
 // The day's moments, without I/O: what was done, what is late, what comes, each at its hour when it
 // has one, and the one that is now (nowOf). Every list is the caller's: a part of the app that is
@@ -79,9 +80,6 @@ export interface MomentsInput {
 }
 
 // --- The one that is now
-
-// A clock's minutes on the day's axis, from 05:00: a bedtime after midnight comes after 23:00
-export const dayMinute = (clock: string) => (minuteOf(clock) + 1140) % 1440
 
 const NEAR_BEFORE = 120
 const NEAR_AFTER = 30
@@ -162,17 +160,10 @@ const draft = (
   ...moment,
 })
 
-// 8 h, 7 h 21
-export const sleepSaid = (seconds: number) => {
-  const minutes = Math.round(seconds / 60)
-  const rest = minutes % 60
-  return `${Math.floor(minutes / 60)} h${rest === 0 ? '' : ` ${Str.padStart(2, '0')(String(rest))}`}`
-}
-
 const activityDetail = (activity: WeekActivity) =>
   Arr.join(
     [
-      `${Math.round(activity.minutes)} min`,
+      minutesSaid(activity.minutes),
       ...(activity.km !== null && activity.km > 0 ? [`${fmt(activity.km, 1)} km`] : []),
     ],
     ', '
@@ -188,7 +179,7 @@ const wakeOf = (wake: MomentsInput['wake']): Array<Draft> =>
           clock: wake.clock,
           state: 'done',
           title: 'Réveil',
-          detail: wake.sleep_s === null ? null : `${sleepSaid(wake.sleep_s)} de sommeil`,
+          detail: wake.sleep_s === null ? null : `${hours(wake.sleep_s)} de sommeil`,
           href: AppRoute.Sleep.href(),
         }),
       ]
@@ -375,7 +366,7 @@ const bedOf = (bed: MomentsInput['bed'], now: number): Array<Draft> =>
           clock: bed.clock,
           state: now > dayMinute(bed.clock) ? 'late' : 'ahead',
           title: 'Au lit',
-          detail: `pour ${sleepSaid(bed.sleep_s)} de sommeil`,
+          detail: `pour ${hours(bed.sleep_s)} de sommeil`,
           href: AppRoute.Sleep.href(),
         }),
       ]
@@ -399,7 +390,8 @@ export const momentsOf = (
   const drafts = [
     ...wakeOf(input.wake),
     ...Arr.map(input.activities, activityOf),
-    ...Arr.map(input.sessions, sessionOf(now >= SESSION_UNTIL)),
+    // Late from 20:00 to midnight: after it, the sessions are the new day's
+    ...Arr.map(input.sessions, sessionOf(now >= SESSION_UNTIL && wall.clock >= '05:00')),
     ...(input.meals === null
       ? []
       : [

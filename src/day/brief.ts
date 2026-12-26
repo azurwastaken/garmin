@@ -2,7 +2,7 @@ import { Array as Arr, Number as Num, Option, String as Str, pipe } from 'effect
 
 import { areaOf } from '../anatomy/area.ts'
 import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
-import { fmt } from '../format.ts'
+import { fmt, hours } from '../format.ts'
 import { SIDE_LABEL } from '../journal/body-terms.ts'
 import type { Side } from '../journal/body-terms.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
@@ -12,9 +12,9 @@ import type { StatusPeriod } from '../morning/status.ts'
 import type { Light, Verdict } from '../today.ts'
 import { AppRoute } from '../ui/routes.ts'
 
-import type { Brief, DayGarmin, DayRace, Energy, Moment, Part, Span } from './day.ts'
-import { sleepSaid } from './moments.ts'
+import type { Brief, DayGarmin, DayRace, Energy, FigureKey, Moment, Part, Span } from './day.ts'
 import type { WeekActivity } from './week.ts'
+import { minutesSaid } from './words.ts'
 
 // The coach's words at the top of the home page, without I/O: a hello, one to three short
 // sentences, the one thing to do now. Facts first, then what to do; figures that have a page are
@@ -57,8 +57,10 @@ const HELLO: Record<Part, string> = {
   night: 'Il est tard.',
 }
 
-const link = (text: string, href: string): Span => ({ text, href })
-const sleepLink = (seconds: number) => link(sleepSaid(seconds), AppRoute.Sleep.href())
+const link = (text: string, href: string, of?: FigureKey): Span =>
+  of === undefined ? { text, href } : { text, href, of }
+// Last night's length, the home's figure of the night
+const nightLink = (seconds: number) => link(hours(seconds), AppRoute.Sleep.href(), 'night')
 
 // --- The night
 
@@ -85,7 +87,7 @@ const judgedLine = (light: Light, sleep_s: number | null): Line => {
     }
     return [body[light]]
   }
-  const slept = sleepLink(sleep_s)
+  const slept = nightLink(sleep_s)
   return isShort(sleep_s)
     ? ['Nuit courte, ', slept, AFTER_SHORT[light]]
     : [light === 'green' ? 'Tu as bien dormi, ' : 'Tu as dormi ', slept, AFTER[light]]
@@ -107,7 +109,7 @@ const nightLine = (input: BriefInput): Line | null => {
     return CONNECT
   }
   if (verdict === null) {
-    return sleep_s === null ? null : ['Tu as dormi ', sleepLink(sleep_s), '.']
+    return sleep_s === null ? null : ['Tu as dormi ', nightLink(sleep_s), '.']
   }
   switch (verdict.kind) {
     case 'no-night': {
@@ -224,9 +226,6 @@ const sportWords = (sport: string) => {
   return words[sport] ?? 'd’activité'
 }
 
-const lasted = (minutes: number) =>
-  minutes < 60 ? `${Math.round(minutes)} min` : sleepSaid(minutes * 60)
-
 const doneLine = (activities: ReadonlyArray<WeekActivity>): Line | null => {
   const [first, ...more] = activities
   if (first === undefined) {
@@ -234,12 +233,16 @@ const doneLine = (activities: ReadonlyArray<WeekActivity>): Line | null => {
   }
   const href = AppRoute.Activity.href({ params: { id: String(first.id) } })
   if (more.length === 0) {
-    return ['Séance faite, ', link(lasted(first.minutes), href), ` ${sportWords(first.sport)}.`]
+    return [
+      'Séance faite, ',
+      link(minutesSaid(first.minutes), href),
+      ` ${sportWords(first.sport)}.`,
+    ]
   }
   const total = Num.sumAll(Arr.map(activities, (activity) => activity.minutes))
   return [
     `${fmt(activities.length)} séances faites, `,
-    link(lasted(total), AppRoute.Week.href()),
+    link(minutesSaid(total), AppRoute.Week.href()),
     ' en tout.',
   ]
 }
@@ -254,7 +257,11 @@ const leftLine = (moments: ReadonlyArray<Moment>): Line =>
     onSome: ({ minutes, sport }) =>
       minutes === null || sport === null
         ? ['Ta séance du jour reste à faire.']
-        : ['Il te reste ', link(lasted(minutes), AppRoute.Week.href()), ` ${sportWords(sport)}.`],
+        : [
+            'Il te reste ',
+            link(minutesSaid(minutes), AppRoute.Week.href()),
+            ` ${sportWords(sport)}.`,
+          ],
   })
 
 const missedLine = (moments: ReadonlyArray<Moment>): Line | null =>
@@ -271,18 +278,28 @@ const energyLine = (energy: Energy | null, part: Part): Line | null => {
   }
   const food = AppRoute.Food.href()
   const { eaten_kcal, target_kcal, protein_g, protein_target_g } = energy
-  if (target_kcal !== null && !energy.at_least && eaten_kcal - target_kcal > 100) {
+  // A food without its kcal: what is eaten is at least the total, what is left about it
+  const unsure = (nutrient: 'kcal' | 'protein_g') => energy.partial.includes(nutrient)
+  if (target_kcal !== null && eaten_kcal - target_kcal > 100) {
     return [
-      'Tu as dépassé ta cible de ',
-      link(`${fmt(eaten_kcal - target_kcal)} kcal`, food),
+      `Tu as dépassé ta cible ${unsure('kcal') ? 'd’au moins ' : 'de '}`,
+      link(`${fmt(eaten_kcal - target_kcal)} kcal`, food, 'energy'),
       ', rien de grave.',
     ]
   }
   if (protein_g !== null && protein_target_g !== null && protein_target_g - protein_g >= 10) {
-    return ['Il te manque ', link(`${fmt(protein_target_g - protein_g)} g`, food), ' de protéines.']
+    return [
+      `Il te manque ${unsure('protein_g') ? 'environ ' : ''}`,
+      link(`${fmt(protein_target_g - protein_g)} g`, food),
+      ' de protéines.',
+    ]
   }
   if (target_kcal !== null && target_kcal - eaten_kcal >= 300) {
-    return ['Il te reste ', link(`${fmt(target_kcal - eaten_kcal)} kcal`, food), ' à manger.']
+    return [
+      `Il te reste ${unsure('kcal') ? 'environ ' : ''}`,
+      link(`${fmt(target_kcal - eaten_kcal)} kcal`, food, 'energy'),
+      ' à manger.',
+    ]
   }
   return null
 }
@@ -291,13 +308,13 @@ const bedLine = (bed: BriefInput['bed']): Line | null => {
   if (bed === null) {
     return null
   }
-  const sleep = link(sleepSaid(bed.sleep_s), AppRoute.Sleep.href())
+  const sleep = link(hours(bed.sleep_s), AppRoute.Sleep.href())
   return bed.past
     ? ['Il est l’heure d’aller au lit. Il te reste ', sleep, ' de sommeil.']
     : [
         'Au lit vers ',
         link(bed.clock, AppRoute.Sleep.href()),
-        ` pour ${sleepSaid(bed.sleep_s)} de sommeil.`,
+        ` pour ${hours(bed.sleep_s)} de sommeil.`,
       ]
 }
 
@@ -310,20 +327,21 @@ const raceLine = (race: DayRace | null): Line | null =>
     ? null
     : [
         race.days === 0 ? 'C’est jour de course, ' : 'Demain, ',
-        link(race.name, raceHref(race)),
+        link(race.name, raceHref(race), 'race'),
         `, ${fmt(race.km, 1)} km.`,
       ]
 
-// The race's own plan is its day's decision: the morning does not know of the race. An illness, an
-// injury or a pain that stops a run keeps the morning's.
-const racePlanLine = ({ race, status, pains }: BriefInput): Line | null =>
-  race === null ||
-  race.days > 0 ||
-  status?.kind === 'ill' ||
-  status?.kind === 'injured' ||
-  Arr.some(pains, (pain) => pain.latest >= PAIN_STOP)
-    ? null
+// The race's own plan is its day's decision: the morning does not know of the race, and says of a
+// free day « Rien de prévu ». An injury or a pain that stops a run keeps the start away, an illness
+// the morning's rest.
+const racePlanLine = ({ race, status, pains }: BriefInput): Line | null => {
+  if (race === null || race.days > 0 || status?.kind === 'ill') {
+    return null
+  }
+  return status?.kind === 'injured' || Arr.some(pains, (pain) => pain.latest >= PAIN_STOP)
+    ? ['Pas de départ aujourd’hui, repos.']
     : ['Suis ', link('ton plan', raceHref(race)), ', sans partir trop vite.']
+}
 
 const LEFT: ReadonlySet<Moment['state']> = new Set(['now', 'ahead', 'late'])
 
@@ -331,6 +349,22 @@ const allDoneLine = (moments: ReadonlyArray<Moment>): Line | null =>
   Arr.some(moments, (moment) => moment.kind !== 'bed' && LEFT.has(moment.state))
     ? null
     : ['Tout est fait pour aujourd’hui.']
+
+// Before the bedtime, the bedtime; past it, what is left of the night
+const nightLines = (bed: BriefInput['bed']): ReadonlyArray<Line | null> => {
+  if (bed === null) {
+    return [['Couche-toi maintenant, chaque heure de sommeil compte.']]
+  }
+  return bed.past
+    ? [
+        [
+          'Couche-toi maintenant. Il te reste ',
+          link(hours(bed.sleep_s), AppRoute.Sleep.href()),
+          ' de sommeil.',
+        ],
+      ]
+    : [bedLine(bed)]
+}
 
 const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
   const lines = partLines(input)
@@ -373,7 +407,8 @@ const partLines = (input: BriefInput): ReadonlyArray<Line | null> => {
             statusLine(input.status),
             doneLine(input.activities) ?? decision,
             energyLine(input.energy, part),
-            allDoneLine(moments),
+            // Nothing from the watch is not a day done
+            nothingFromTheWatch(input) ? null : allDoneLine(moments),
           ]
     }
     case 'evening': {
@@ -399,15 +434,7 @@ const partLines = (input: BriefInput): ReadonlyArray<Line | null> => {
           ]
     }
     case 'night': {
-      return [
-        input.bed === null
-          ? ['Couche-toi maintenant, chaque heure de sommeil compte.']
-          : [
-              'Couche-toi maintenant. Il te reste ',
-              link(sleepSaid(input.bed.sleep_s), AppRoute.Sleep.href()),
-              ' de sommeil.',
-            ],
-      ]
+      return nightLines(input.bed)
     }
   }
 }
@@ -455,11 +482,17 @@ const actionOf = (input: BriefInput): Brief['action'] => {
     : null
 }
 
-export const briefOf = (input: BriefInput): Brief => ({
-  hello: HELLO[input.part],
-  lines: Arr.take(
-    Arr.filter(linesOf(input), (line): line is Line => line !== null),
-    3
-  ),
-  action: actionOf(input),
-})
+// A race of today with an activity done is run: the day goes on as any other
+const raceRun = ({ race, activities }: BriefInput) => race?.days === 0 && activities.length > 0
+
+export const briefOf = (given: BriefInput): Brief => {
+  const input = raceRun(given) ? { ...given, race: null } : given
+  return {
+    hello: HELLO[input.part],
+    lines: Arr.take(
+      Arr.filter(linesOf(input), (line): line is Line => line !== null),
+      3
+    ),
+    action: actionOf(input),
+  }
+}

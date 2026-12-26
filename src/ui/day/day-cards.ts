@@ -1,16 +1,20 @@
-import { Array as Arr, Number as Num } from 'effect'
+import { Array as Arr } from 'effect'
 import type { View } from 'effect/ui'
 import type { Html } from 'effect/ui/html'
 
-import type { DayGoal, DayView, Energy, WeekView } from '../../day/day.ts'
+import type { DayView, Energy, WeekView } from '../../day/day.ts'
+import { minutesSaid } from '../../day/words.ts'
 import { minuteOf } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import { dayLabel, dayLetter, fmt, hours, plural } from '../../format.ts'
 import { shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
+import { countdownOf } from '../map/race-words.ts'
 import type { PlaceKey } from '../nav.ts'
 import { AppRoute } from '../routes.ts'
+
+import { Bar, energyFigure, GoalTag, proteinSaid, share } from './figures.ts'
 
 // Under the day, the four things it stands on: what was eaten, the night, the week, what lies
 // ahead. One figure each and the drawing that explains it; the card opens its page.
@@ -37,44 +41,31 @@ const Card = <M, Children extends View.Children<M>>(
       children
     )
 
-const share = (value: number, whole: number) =>
-  whole <= 0 ? 0 : Num.clamp(Math.round((value / whole) * 100), { minimum: 0, maximum: 100 })
-
-const Bar = <M>(h: Html.H<M>, percent: number) =>
-  h.div.class('bar').children(h.i.style({ width: `${percent}%` }))
-
 // What is left to eat, or eaten when there is no plan
 const EnergyCard = <M>(h: Html.H<M>, energy: Energy, href: string) => {
   const { eaten_kcal: eaten, target_kcal: target, protein_g, protein_target_g } = energy
-  const left = eaten === null || target === null ? null : target - eaten
+  const figure = energyFigure(energy)
+  const protein = proteinSaid(energy)
   return Card(h, { place: 'meals', icon: 'utensils', title: 'Énergie', href }, [
-    left === null
-      ? h.p
-          .class('hero')
-          .children(fmt(eaten ?? target), h.small(eaten === null ? 'kcal à viser' : 'kcal'))
-      : h.p
-          .class('hero')
-          .children(
-            fmt(Math.abs(left)),
-            h.small(
-              left >= 0 ? 'kcal à manger' : `kcal de plus${energy.at_least ? ', c’est bien' : ''}`
-            )
-          ),
+    h.p.class('hero').children(figure.value, h.small(figure.unit)),
     eaten !== null && target !== null && Bar(h, share(eaten, target)),
-    protein_target_g !== null &&
-      h.p
-        .class('note')
-        .children(
-          protein_g === null
-            ? `${fmt(protein_target_g)} g de protéines à viser`
-            : `Protéines ${fmt(protein_g)} g sur ${fmt(protein_target_g)}`
-        ),
+    protein !== null && h.p.class('note').children(protein),
     protein_g !== null && protein_target_g !== null && Bar(h, share(protein_g, protein_target_g)),
   ])
 }
 
-const against = (value: number | null, normal: number | null) =>
-  value === null || normal === null ? '' : `, d’habitude ${fmt(normal)}`
+// « HRV 42 ms, d’habitude 40 »; no line for a measure the night does not have
+const Measure = <M>(
+  h: Html.H<M>,
+  label: string,
+  measure: { readonly value: number | null; readonly unit: string; readonly normal: number | null }
+) =>
+  measure.value !== null &&
+  h.p
+    .class('note')
+    .children(
+      `${label} ${fmt(measure.value)} ${measure.unit}${measure.normal === null ? '' : `, d’habitude ${fmt(measure.normal)}`}`
+    )
 
 // The night on the clock it is slept on, from 20:00 to noon: where it began, where it ended
 const EVENING = 20 * 60
@@ -114,16 +105,14 @@ const NightCard = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>) =>
           night.sleep_score !== null && h.small(`score ${fmt(night.sleep_score)}`)
         ),
       night.from !== null && night.to !== null && NightBar(h, night.from, night.to),
-      h.p.class('note').children(`HRV ${fmt(night.hrv)} ms${against(night.hrv, night.hrv_normal)}`),
-      h.p
-        .class('note')
-        .children(
-          `Cœur au repos ${fmt(night.resting_hr)} bpm${against(night.resting_hr, night.resting_hr_normal)}`
-        ),
+      Measure(h, 'HRV', { value: night.hrv, unit: 'ms', normal: night.hrv_normal }),
+      Measure(h, 'Cœur au repos', {
+        value: night.resting_hr,
+        unit: 'bpm',
+        normal: night.resting_hr_normal,
+      }),
     ]
   )
-
-const minutesSaid = (minutes: number) => hours(minutes * 60)
 
 // Seven days, a column each: what is done, full; what is planned, pale
 const WeekCard = <M>(h: Html.H<M>, week: WeekView, href: string) => {
@@ -169,14 +158,11 @@ const WeekCard = <M>(h: Html.H<M>, week: WeekView, href: string) => {
   ])
 }
 
-const VERDICT: Record<NonNullable<DayGoal['verdict']>, string> = {
-  keep: 'tient',
-  adapt: 'à adapter',
-  change: 'à changer',
+// « 12 jours », « Demain », « Jour J », as the race page says it
+const Countdown = <M>(h: Html.H<M>, days: number) => {
+  const { figure, unit } = countdownOf(days)
+  return [figure, unit !== '' && h.small(unit)]
 }
-
-// Too early for a verdict: what was done of what was due
-const sofarOf = (goal: DayGoal) => (goal.due === 0 ? 'nouveau' : `${goal.done} sur ${goal.due}`)
 
 // The race in so many days, the goals and how their method holds
 const AheadCard = <M>(
@@ -199,9 +185,7 @@ const AheadCard = <M>(
           .class('ahead-race')
           .attr('href', AppRoute.Race.href({ params: { slug: race.slug } }))
           .children(
-            h.span
-              .class('hero')
-              .children(fmt(race.days), h.small(race.days === 1 ? 'jour' : 'jours')),
+            h.span.class('hero').children(Countdown(h, race.days)),
             h.span
               .class('note')
               .children(
@@ -213,14 +197,7 @@ const AheadCard = <M>(
           .class('ahead-goals')
           .children(
             Arr.map(Arr.take(goals, 3), (goal) =>
-              h.li
-                .key(goal.id)
-                .children(
-                  h.span(goal.title),
-                  h.span
-                    .class('tag', goal.verdict !== null && goal.verdict !== 'keep' && 'wait')
-                    .children(goal.verdict === null ? sofarOf(goal) : VERDICT[goal.verdict])
-                )
+              h.li.key(goal.id).children(h.span(goal.title), GoalTag(h, goal))
             )
           ),
       goals.length > 3 && h.p.class('note').children(`et ${plural(goals.length - 3, 'autre')}`),

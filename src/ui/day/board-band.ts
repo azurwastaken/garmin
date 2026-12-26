@@ -1,6 +1,7 @@
 import { Array as Arr, Number as Num, pipe } from 'effect'
 
 import type { Moment, MomentPlace } from '../../day/day.ts'
+import { DAWN } from '../../day/words.ts'
 
 import { lastingOf, lastNightOf, spanOf, tonightOf } from './dial.ts'
 import type { Nights, Stop } from './dial.ts'
@@ -11,8 +12,6 @@ import type { Nights, Stop } from './dial.ts'
 // stops to shapes in pixels (board-day.ts draws them).
 
 const DAY = 24 * 60
-// Where the day starts, as its moments do (day/moments.ts)
-const DAWN = 5 * 60
 // Under this width the band folds in two
 const FOLD_WIDTH = 600
 // Room on each side for the end pins and the hours

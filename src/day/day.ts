@@ -12,8 +12,14 @@ import type { Light } from '../today.ts'
 // The part of the day, from 05:00, 12:00, 18:00 and 23:00 (Paris)
 export type Part = 'morning' | 'afternoon' | 'evening' | 'night'
 
-// A figure in the prose, and the page that tells more about it
-export type Span = string | { readonly text: string; readonly href: string }
+// The figures the home gives beside the prose
+export type FigureKey = 'night' | 'energy' | 'week' | 'race'
+
+// A figure in the prose, and the page that tells more about it; `of`: the home's figure it says,
+// so that the figure is not given twice
+export type Span =
+  | string
+  | { readonly text: string; readonly href: string; readonly of?: FigureKey }
 
 export interface Brief {
   readonly hello: string
@@ -89,13 +95,16 @@ export interface WeekView {
   readonly planned_min: number
 }
 
-// Last night as the dashboard gives it, with its measures' normals (the 28 nights before) when
-// known
+// Last night as the dashboard gives it, with what is usual for it, each null when unknown: its
+// length as the sleep page has it (the median of the 30 nights before), its measures as the
+// morning's verdict does (the mean of the 28 nights before, and the HRV under which it is off)
 export interface DayNight extends Night {
   // When sleep started and ended, HH:MM in Paris; null when unknown
   readonly from: string | null
   readonly to: string | null
+  readonly sleep_usual_s: number | null
   readonly hrv_normal: number | null
+  readonly hrv_limit: number | null
   readonly resting_hr_normal: number | null
 }
 
@@ -105,8 +114,9 @@ export interface Energy {
   readonly target_kcal: number | null
   readonly protein_g: number | null
   readonly protein_target_g: number | null
-  // The target is a floor (a long day's): eating more is no excess
-  readonly at_least: boolean
+  // The totals a food without them leaves a lower bound (« au moins »): what is left is then
+  // « environ »
+  readonly partial: ReadonlyArray<'kcal' | 'protein_g'>
 }
 
 export interface DayRace {

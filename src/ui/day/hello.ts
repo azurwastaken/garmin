@@ -3,7 +3,7 @@ import type { Html } from 'effect/ui/html'
 
 import type { DayView, Span } from '../../day/day.ts'
 import { dayLabel, longDay, unbroken } from '../../format.ts'
-import { StatusLine, statusKey } from '../home/status-line.ts'
+import { StatusLine, statusKey, Unwell } from '../home/status-line.ts'
 import { AppRoute } from '../routes.ts'
 
 // What every arrangement of the home page says first, the day and the coach's words, and last, the
@@ -17,12 +17,9 @@ export const Words = <M>(h: Html.H<M>, spans: ReadonlyArray<Span>) =>
       : h.a.attr('href', span.href).children(unbroken(span.text))
   )
 
-const capitalized = (text: string) =>
-  `${Str.toUpperCase(Str.slice(text, 0, 1))}${Str.slice(text, 1)}`
-
 // The day and the hello, the page's title
 export const Greeting = <M>(h: Html.H<M>, view: DayView) => [
-  h.p.class('kicker').children(capitalized(longDay(view.today))),
+  h.p.class('kicker').children(Str.capitalize(longDay(view.today))),
   h.h1(view.brief.hello),
 ]
 
@@ -43,6 +40,10 @@ export const Status = <M>(h: Html.H<M>, view: DayView) =>
     key: statusKey(view.status),
     props: { status: view.status, today: view.today },
   })
+
+// « Je ne me sens pas bien », in every arrangement, while no status is said
+export const UnwellButton = <M>(h: Html.H<M>, view: DayView) =>
+  view.status === null && Unwell(h, { key: `unwell ${view.today}`, props: { today: view.today } })
 
 export const Hello = <M>(h: Html.H<M>, view: DayView) => [
   h.header.class('hello').children(Greeting(h, view)),

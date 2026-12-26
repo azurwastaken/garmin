@@ -2,6 +2,7 @@ import { Array as Arr, Option, pipe } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
+import { addDays } from '../days.ts'
 import type { Thing } from '../memory/thing.ts'
 import type { ListedRace } from '../races/races.ts'
 import { SlugSchema } from '../races/slug.ts'
@@ -20,6 +21,7 @@ import {
   planned,
   readings,
   session,
+  sleepNight,
   tooFew,
 } from './testing.ts'
 import type { Situation } from './testing.ts'
@@ -233,7 +235,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Bonsoir.',
       'Séance faite, 2 h 04 de vélo.',
       'Il te manque 22 g de protéines.',
-      'Au lit vers 23:10 pour 8 h de sommeil.',
+      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
       '[Noter le dîner → /repas]',
     ],
   ],
@@ -243,7 +245,23 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonsoir.',
       'Tu as dépassé ta cible de 300 kcal, rien de grave.',
-      'Au lit vers 23:10 pour 8 h de sommeil.',
+      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
+      '[Noter le dîner → /repas]',
+    ],
+  ],
+  [
+    'over the target with a food without its kcal',
+    {
+      clock: '21:00',
+      food: food([
+        { kcal: 2700, protein_g: 140 },
+        { kcal: null, protein_g: 0 },
+      ]),
+    },
+    [
+      'Bonsoir.',
+      'Tu as dépassé ta cible d’au moins 300 kcal, rien de grave.',
+      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
       '[Noter le dîner → /repas]',
     ],
   ],
@@ -265,7 +283,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       planned: [session('Footing 45’')],
       food: food([{ kcal: 2300, protein_g: 90 }]),
     },
-    ['Bonsoir.', 'Au lit vers 23:10 pour 8 h de sommeil.', 'Séance faite, 45 min de course.'],
+    ['Bonsoir.', 'Au lit vers 23:10 pour 8 h 00 de sommeil.', 'Séance faite, 45 min de course.'],
   ],
   [
     'past midnight',
@@ -308,7 +326,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonsoir.',
       'La séance n’est pas faite, ce n’est pas grave.',
-      'Au lit vers 23:10 pour 8 h de sommeil.',
+      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
     ],
   ],
   [
@@ -364,6 +382,20 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     ['Bonsoir.', 'Il est l’heure d’aller au lit. Il te reste 8 h 30 de sommeil.'],
   ],
   [
+    'late in the evening, before a bedtime past midnight',
+    { clock: '23:05', plan: planned(750) },
+    ['Il est tard.', 'Au lit vers 00:30 pour 6 h 40 de sommeil.'],
+  ],
+  [
+    'up early, two hours before the wake',
+    { clock: '04:40', plan: planned(670, 1080) },
+    [
+      'Bonjour.',
+      'Tu as bien dormi, 7 h 21, et ton cœur est calme.',
+      'Rien de prévu : repos, ou une sortie libre facile.',
+    ],
+  ],
+  [
     'in the night, Garmin disconnected',
     { clock: '02:30', garmin: OFF },
     ['Il est tard.', 'Couche-toi maintenant. Il te reste 4 h 40 de sommeil.'],
@@ -371,7 +403,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
   [
     'the session still to do while a thing is now',
     { clock: '18:30', planned: [session('Footing 45’')], things: [CHICKEN] },
-    ['Bonsoir.', 'Fais la séance prévue.', 'Au lit vers 23:10 pour 8 h de sommeil.'],
+    ['Bonsoir.', 'Fais la séance prévue.', 'Au lit vers 23:10 pour 8 h 00 de sommeil.'],
   ],
   [
     'Garmin disconnected, the day has its own',
@@ -417,7 +449,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonsoir.',
       'Demain, Ronde des Cratères, 26,3 km.',
-      'Au lit vers 23:10 pour 8 h de sommeil.',
+      'Au lit vers 23:10 pour 8 h 00 de sommeil.',
       '[Noter le dîner → /repas]',
     ],
   ],
@@ -438,7 +470,25 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       'Bonjour.',
       'C’est jour de course, Ronde des Cratères, 26,3 km.',
       'Ton tendon rotulien droit est à 5 sur 10.',
-      'Rien de prévu : repos, pas de course.',
+      'Pas de départ aujourd’hui, repos.',
+    ],
+  ],
+  [
+    'the day of a race, run',
+    {
+      clock: '15:00',
+      races: [raceOn(DAY)],
+      activities: [activity(1, '09:00', { minutes: 160, km: 26.3 })],
+    },
+    ['Bonjour.', 'Séance faite, 2 h 40 de course.', 'Tout est fait pour aujourd’hui.'],
+  ],
+  [
+    'a new account in the afternoon',
+    { clock: '15:00', readings: [], plan: tooFew, night: null, garmin: OFF },
+    [
+      'Bonjour.',
+      'Connecte ta montre Garmin pour que ta journée se remplisse.',
+      '[Connecter Garmin → /garmin]',
     ],
   ],
 ]
@@ -471,7 +521,7 @@ describe('the day', () => {
     )
     expect(view.brief.lines[0]).toStrictEqual([
       'Tu as bien dormi, ',
-      { text: '7 h 21', href: '/sleep' },
+      { text: '7 h 21', href: '/sleep', of: 'night' },
       ', et ton cœur est calme.',
     ])
     expect(view.brief.action).toStrictEqual({
@@ -601,7 +651,7 @@ describe('the day', () => {
       target_kcal: 2400,
       protein_g: 45,
       protein_target_g: 130,
-      at_least: true,
+      partial: ['kcal'],
     })
     expect(view.race).toStrictEqual({
       slug: 'paris',
@@ -613,10 +663,45 @@ describe('the day', () => {
     })
   })
 
+  test('holds the night against the sleep page’s usual one, and the HRV against the verdict', () => {
+    // The 30 nights before last night: their median 7 h 30, the night before them not counted
+    const length = (index: number) => (index % 2 === 0 ? 25_200 : 28_800)
+    const before = Arr.makeBy(31, (index) =>
+      sleepNight(addDays(DAY, index - 31), index === 0 ? 3600 : length(index))
+    )
+    const view = dayViewOf(
+      dayInput({
+        clock: '13:00',
+        readings: readings({ hrv: 31 }),
+        sleep_nights: [...before, sleepNight(DAY, 26_460)],
+      })
+    )
+    expect(view.night).toMatchObject({ sleep_usual_s: 27_000, hrv_normal: 40 })
+    expect(view.night?.hrv_limit).toBeLessThan(40)
+  })
+
+  test('says only last night under « Ta nuit », none of the night before', () => {
+    const view = dayViewOf(
+      dayInput({ clock: '08:00', readings: readings(null), night: night(26_460, '2026-12-06') })
+    )
+    expect(view.night).toBeNull()
+    expect(view.brief.lines[0]).toStrictEqual(['La montre n’a pas encore envoyé ta nuit.'])
+  })
+
+  test('counts the night the clocks go forward an hour shorter', () => {
+    const input = dayInput({ clock: '22:00' })
+    const view = dayViewOf({ ...input, at: at('22:00', '2027-03-27') })
+    expect(view.brief.lines).toContainEqual([
+      'Au lit vers ',
+      { text: '23:10', href: '/sleep' },
+      ' pour 7 h 00 de sommeil.',
+    ])
+  })
+
   test('a plan sets tonight’s bed', () => {
     const view = dayViewOf(dayInput({ clock: '22:05', plan: planned(690, 1170) }))
     expect(Arr.findFirst(view.moments, (moment) => moment.kind === 'bed')).toMatchObject({
-      value: { clock: '23:30', state: 'now', detail: 'pour 8 h de sommeil' },
+      value: { clock: '23:30', state: 'now', detail: 'pour 8 h 00 de sommeil' },
     })
   })
 })

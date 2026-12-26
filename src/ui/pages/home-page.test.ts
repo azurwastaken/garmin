@@ -263,6 +263,16 @@ describe('HomePage', () => {
       yield* folded.expect(Locator.inside(fold, text('Petit-déjeuner'))).toExist()
       yield* folded.expect(Locator.inside(fold, text('Déjeuner'))).toBeAbsent()
 
+      // Before five, the day began at midnight
+      const night = yield* HtmlPlay.make(HomePage, {}).pipe(
+        over(homeOf({ ...view(3), clock: '01:30' }).layer)
+      )
+      yield* night
+        .expect(
+          Locator.inside(Locator.inside(thread, Locator.tag('details')), Locator.tag('summary'))
+        )
+        .toHaveText('3 moments depuis minuit')
+
       const open = yield* HtmlPlay.make(HomePage, {}).pipe(over(homeOf(view(2)).layer))
       yield* open.expect(Locator.inside(thread, Locator.tag('details'))).toBeAbsent()
       yield* open.expect(Locator.inside(thread, text('Petit-déjeuner'))).toExist()
@@ -328,6 +338,26 @@ describe('HomePage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('asks a new account to connect Garmin in the dial', () => {
+    const empty = dayViewOf(
+      dayInput({
+        clock: '10:00',
+        readings: [],
+        night: null,
+        plan: { kind: 'too-few', missing: ['plateau'], mornings: 0, reason: 'Pas assez de nuits.' },
+        garmin: { connected: false, trouble: 'Garmin non connecté', syncing: false, last_ok: null },
+      })
+    )
+    const { layer } = homeOf(empty)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.expect(Locator.inside(centre, heading('Rien de prévu'))).toExist()
+      yield* play
+        .expect(Locator.inside(centre, link('Connecter Garmin')))
+        .toHaveAttribute('href', '/garmin')
+    }).pipe(over(layer))
+  })
+
   // The server leaves out what a part that is off would give (day/view.ts); the page draws what is
   // left, and links only to the pages that are on
   const RACE = {
@@ -389,6 +419,24 @@ describe('HomePage', () => {
       yield* play.expect(heading('Ta semaine')).toExist()
     })
   )
+
+  test.effect('counts down to a race as the race page does, « Jour J » on its day', () => {
+    const { layer } = homeOf({ ...FULL, race: { ...RACE, date: DAY, days: 0 } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.expect(link(/^Jour J/u)).toHaveAttribute('href', '/races/trail-des-cretes')
+    }).pipe(over(layer))
+  })
+
+  test.effect('leaves out of the night a measure it does not have', () => {
+    const night = FULL.night === null ? null : { ...FULL.night, hrv: null }
+    const { layer } = homeOf({ ...FULL, night })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.expect(text('Cœur au repos 54 bpm')).toExist()
+      yield* play.expect(text('HRV')).toBeAbsent()
+    }).pipe(over(layer))
+  })
 
   test.effect('names the body part of a note as plain words while the body map is off', () => {
     const { layer } = homeOf(FULL, { features: Arr.filter(FEATURES, (one) => one !== 'body') })

@@ -1,7 +1,7 @@
 import { Array as Arr, DateTime, Option, Order, String as Str, pipe } from 'effect'
 
 import type { CaffeineToday } from '../caffeine/kinetics.ts'
-import { addDays, daysBetween, minuteOf, parisWall } from '../days.ts'
+import { addDays, daysBetween, minuteOf, parisInstant, parisWall } from '../days.ts'
 import { clock, longDay, sessionName } from '../format.ts'
 import type { GoalView } from '../goals/plans.ts'
 import type { Things } from '../memory/thing.ts'
@@ -12,14 +12,15 @@ import type { Eaten } from '../nutrition/eaten.ts'
 import type { DayTarget } from '../nutrition/plan.ts'
 import type { ListedRace } from '../races/races.ts'
 import type { Plan } from '../sleep-insights.ts'
-import type { DayFacts, HomeDay, Night } from '../stats.ts'
+import type { DayFacts, HomeDay, Night, SleepNight } from '../stats.ts'
 import { lightSearch } from '../strength/lighter.ts'
 import { AppRoute } from '../ui/routes.ts'
+import { usualNight } from '../ui/sleep/words.ts'
 
 import { briefOf } from './brief.ts'
 import { partOf } from './day.ts'
 import type { DayGarmin, DayGoal, DayNight, DayRace, DayView, Energy } from './day.ts'
-import { dayMinute, momentsOf } from './moments.ts'
+import { momentsOf } from './moments.ts'
 import type { ActionToday, SessionToDo } from './moments.ts'
 import { weekOf } from './week.ts'
 
@@ -35,6 +36,8 @@ export interface DayInput {
   readonly sleep_plan: Plan
   // The dashboard's latest night
   readonly night: Night | null
+  // The sleep page's nights, oldest first, today's included
+  readonly sleep_nights: ReadonlyArray<SleepNight>
   readonly facts: DayFacts
   readonly load: { readonly last7: number; readonly before7: number }
   readonly notes: HomeDay['notes']
@@ -182,7 +185,7 @@ const energyOf = ({ target, eaten }: NonNullable<DayInput['food']>): Energy => (
   target_kcal: target.kcal,
   protein_g: eaten.logged ? eaten.protein_g : null,
   protein_target_g: target.protein_g,
-  at_least: Arr.some(eaten.partial, (nutrient) => nutrient === 'kcal' || nutrient === 'protein_g'),
+  partial: Arr.filter(eaten.partial, (nutrient) => nutrient === 'kcal' || nutrient === 'protein_g'),
 })
 
 const mealsOf = (eaten: Eaten) =>
@@ -212,18 +215,43 @@ const wallClock = (iso: string | null) =>
     Option.getOrNull
   )
 
+// The night's bed and wake as instants (the plan counts from noon): the night of the evening before
+// until 05:00, so that a night the clocks change is as long as it is
+const nightInstants = (plan: Extract<Plan, { kind: 'plan' }>, at: number) => {
+  const wall = parisWall(at)
+  const evening = wall.clock < '05:00' ? addDays(wall.day, -1) : wall.day
+  const instant = (minutes: number) =>
+    parisInstant(minutes >= 720 ? addDays(evening, 1) : evening, clock(minutes))
+  return Option.all([instant(plan.tonight.bed_min), instant(plan.tonight.wake_min)])
+}
+
+// Up before 05:00 but within two hours of the wake: a morning that begins early, no night to go
+// back to
+const upEarly = (plan: Plan, now: string) =>
+  plan.kind === 'plan' &&
+  now < '05:00' &&
+  minuteOf(now) >= minuteOf(clock(plan.tonight.wake_min)) - 120
+
 // Tonight's bed, the wake it leads to and the sleep it gives; once its hour is past, the sleep still
 // left before the wake
-const bedOf = (plan: Plan, now: string) => {
+const bedOf = (plan: Plan, at: number) => {
   if (plan.kind !== 'plan') {
     return null
   }
-  const { bed_min, wake_min } = plan.tonight
-  const [bed, wake] = [clock(bed_min), clock(wake_min)]
-  const past = dayMinute(now) > dayMinute(bed)
-  // The plan counts from noon
-  const left = (minuteOf(wake) - minuteOf(now) + 1440) % 1440
-  return { clock: bed, wake, sleep_s: (past ? left : wake_min - bed_min) * 60, past }
+  return pipe(
+    nightInstants(plan, at),
+    Option.map(([bed, wake]) => {
+      const past = at > bed
+      return {
+        clock: clock(plan.tonight.bed_min),
+        wake: clock(plan.tonight.wake_min),
+        // To the minute, as the plan is
+        sleep_s: Math.round((past ? wake - at : wake - bed) / 60_000) * 60,
+        past,
+      }
+    }),
+    Option.getOrNull
+  )
 }
 
 // The night's clocks, when the latest sleep read is that night's
@@ -232,18 +260,25 @@ const clocksOf = (sleep: DayFacts['sleep'], day: string) =>
     ? { from: wallClock(sleep.start), to: wallClock(sleep.end) }
     : { from: null, to: null }
 
-// The dashboard's latest night, with its clocks and today's normals
-const nightOf = (input: DayInput): DayNight | null => {
+// The dashboard's latest night when it is last night, with its clocks and today's normals
+const nightOf = (input: DayInput, today: string): DayNight | null => {
   const { night } = input
-  if (night === null) {
+  if (night === null || night.day !== today) {
     return null
   }
   const { verdict } = input.morning
   const judged = verdict.kind === 'judged' ? verdict : null
+  const usual = pipe(
+    Arr.findFirst(input.sleep_nights, (one) => one.day === today),
+    Option.map((last) => usualNight(input.sleep_nights, last).sleep_s),
+    Option.getOrNull
+  )
   return {
     ...night,
     ...clocksOf(input.facts.sleep, night.day),
+    sleep_usual_s: usual,
     hrv_normal: judged?.hrv?.normal ?? null,
+    hrv_limit: judged?.hrv?.limit ?? null,
     resting_hr_normal: judged?.resting_hr?.normal ?? null,
   }
 }
@@ -264,11 +299,12 @@ export const dayViewOf = (input: DayInput): DayView => {
   const { at, morning, today_on: todayOn } = input
   const wall = parisWall(at)
   const today = wall.day
-  const part = partOf(wall.clock)
+  const early = todayOn && upEarly(input.sleep_plan, wall.clock)
+  const part = early ? 'morning' : partOf(wall.clock)
   const { sleep } = input.facts
   const sleep_s = input.night?.day === today ? input.night.sleep_s : null
   const activities = Arr.filter(input.facts.activities, (activity) => activity.day === today)
-  const bed = todayOn ? bedOf(input.sleep_plan, wall.clock) : null
+  const bed = todayOn && !early ? bedOf(input.sleep_plan, at) : null
   const wake = sleep?.day === today ? wallClock(sleep.end) : null
   const open = openGoals(input.goals)
   const { moments, anytime } = momentsOf({
@@ -307,7 +343,7 @@ export const dayViewOf = (input: DayInput): DayView => {
     }),
     moments,
     anytime,
-    night: nightOf(input),
+    night: nightOf(input, today),
     tonight: bed === null ? null : { from: bed.clock, to: bed.wake },
     energy,
     week: weekOf({

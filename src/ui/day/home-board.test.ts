@@ -49,7 +49,7 @@ const VIEW: DayView = {
     target_kcal: 2600,
     protein_g: 80,
     protein_target_g: 130,
-    at_least: false,
+    partial: [],
   },
   race: {
     slug: SlugSchema.make('trail-des-cretes'),
@@ -135,14 +135,15 @@ const WEIGHT = nutritionView({
 
 const board = (
   features: ReadonlyArray<Feature>,
-  dashboard: Effect.Effect<DashboardView, Refused> = Effect.sync(dashboardOf)
+  dashboard: Effect.Effect<DashboardView, Refused> = Effect.sync(dashboardOf),
+  view: DayView = VIEW
 ) => {
   const memory = memoryTrackerOf(THINGS)
   return {
     memory,
     layer: apiOf({
       Settings: () => Effect.succeed({ theme: 'classic', home: 'board', features }),
-      Day: () => Effect.succeed(VIEW),
+      Day: () => Effect.succeed(view),
       Dashboard: () => dashboard,
       ...(features.includes('nutrition') ? { Nutrition: () => Effect.succeed(WEIGHT) } : {}),
       ...memory.calls,
@@ -163,7 +164,7 @@ describe('HomeBoard', () => {
       yield* play.expect(Locator.className('board-words')).toExist()
       yield* play.expect(HtmlLocator.role('img', { name: /^Ta journée en 24 heures\./u })).toExist()
       yield* play.expect(link('Ta nuit')).toHaveAttribute('href', '/sleep')
-      yield* play.expect(text('Dans ta plage habituelle')).toExist()
+      yield* play.expect(text('Comme d’habitude, 40')).toExist()
       yield* play.expect(heading('Cœur au repos')).toExist()
       yield* play.expect(link('Charge d’entraînement')).toHaveAttribute('href', '/semaine')
       yield* play.expect(text('11 % de plus que les 7 jours d’avant')).toExist()
@@ -175,6 +176,28 @@ describe('HomeBoard', () => {
         .toHaveAttribute('href', '/races/trail-des-cretes')
       yield* play.expect(heading('Ton objectif')).toExist()
       yield* play.expect(heading('À cocher')).toExist()
+      yield* play.expect(HtmlLocator.role('button', { name: 'Je ne me sens pas bien' })).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('counts down to a race as the race page does, « Jour J » on its day', () => {
+    const race = VIEW.race === null ? null : { ...VIEW.race, date: DAY, days: 0 }
+    const { layer } = board(FEATURES, Effect.sync(dashboardOf), { ...VIEW, race })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      const tile = Locator.inside(Locator.className('board-tile'), text('Jour J'))
+      yield* play.expect(tile).toExist()
+      yield* play.expect(text('0 jours')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says that all is ticked, never « 0 reste »', () => {
+    const ticked = { ...VIEW, moments: [...BASE.moments, { ...TICKED, state: 'done' as const }] }
+    const { layer } = board(FEATURES, Effect.sync(dashboardOf), ticked)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.expect(text('est coché')).toExist()
+      yield* play.expect(text('0reste')).toBeAbsent()
     }).pipe(over(layer))
   })
 

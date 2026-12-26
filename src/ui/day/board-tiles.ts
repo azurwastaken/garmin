@@ -1,4 +1,4 @@
-import { Array as Arr, Layer, Number as Num, Option, Schema } from 'effect'
+import { Array as Arr, Layer, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Component } from 'effect/ui'
 import type { View } from 'effect/ui'
@@ -14,6 +14,7 @@ import type { NutritionView } from '../../nutrition/nutrition.ts'
 import { shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
+import { countdownOf } from '../map/race-words.ts'
 import type { PlaceKey } from '../nav.ts'
 import { GetDashboard } from '../queries/get-dashboard.ts'
 import { GetNutrition } from '../queries/get-nutrition.ts'
@@ -21,15 +22,16 @@ import { AppRoute } from '../routes.ts'
 
 import { Columns, Ring, Spark } from './board-marks.ts'
 import {
-  bandAgainst,
   debtSaid,
+  hrvAgainst,
+  hrvBand,
   loadAgainst,
   nightAgainst,
   restingAgainst,
   toTick,
-  usualBand,
   weightAgainst,
 } from './board-words.ts'
+import { Bar, energyFigure, GoalTag, proteinSaid, share } from './figures.ts'
 import { momentWhen } from './moment-look.ts'
 import { MomentTick } from './tick.ts'
 
@@ -68,15 +70,6 @@ const Figure = <M>(h: Html.H<M>, value: string, unit: string | null = null) =>
 const Against = <M>(h: Html.H<M>, text: string | null) =>
   text !== null && h.p.class('board-against').children(text)
 
-const share = (value: number, whole: number) =>
-  whole <= 0 ? 0 : Num.clamp(Math.round((value / whole) * 100), { minimum: 0, maximum: 100 })
-
-const Bar = <M>(h: Html.H<M>, percent: number) =>
-  h.div
-    .class('bar')
-    .attr('aria-hidden', 'true')
-    .children(h.i.style({ width: `${percent}%` }))
-
 type Nights = DashboardView['dashboard']['nights']
 
 const NightTile = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>, nights: Nights) =>
@@ -103,7 +96,7 @@ const NightTile = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>, nights
             night.to !== null &&
             h.p.class('board-side').children(`${night.from} à ${night.to}`)
         ),
-      Against(h, nightAgainst(night.sleep_s, nights)),
+      Against(h, nightAgainst(night.sleep_s, night.sleep_usual_s)),
       nights.length > 1 &&
         Columns(
           h,
@@ -114,7 +107,7 @@ const NightTile = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>, nights
 
 const HrvTile = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>, nights: Nights) => {
   const values = Arr.map(nights, (one) => one.hrv)
-  const band = usualBand(values)
+  const band = hrvBand(night.hrv_normal, night.hrv_limit)
   return (
     night.hrv !== null &&
     Tile(
@@ -128,7 +121,7 @@ const HrvTile = <M>(h: Html.H<M>, night: NonNullable<DayView['night']>, nights: 
       },
       [
         Figure(h, fmt(night.hrv), 'ms'),
-        Against(h, bandAgainst(night.hrv, band) ?? restingAgainst(night.hrv, night.hrv_normal)),
+        Against(h, hrvAgainst(night.hrv, night.hrv_normal, night.hrv_limit)),
         Spark(h, values, band),
       ]
     )
@@ -215,13 +208,8 @@ const LoadTile = <M>(h: Html.H<M>, load: DayView['week']['load'], weeks: Weeks) 
 // What is left to eat, the proteins under it
 const EnergyTile = <M>(h: Html.H<M>, energy: Energy) => {
   const { eaten_kcal: eaten, target_kcal: target, protein_g, protein_target_g } = energy
-  const left = eaten === null || target === null ? null : target - eaten
-  const word = () => {
-    if (left === null) {
-      return eaten === null ? 'kcal à viser' : 'kcal mangées'
-    }
-    return left >= 0 ? 'kcal à manger' : `kcal de plus${energy.at_least ? ', c’est bien' : ''}`
-  }
+  const figure = energyFigure(energy)
+  const protein = proteinSaid(energy)
   return Tile(
     h,
     {
@@ -233,18 +221,14 @@ const EnergyTile = <M>(h: Html.H<M>, energy: Energy) => {
       size: 'broad',
     },
     [
-      Figure(h, fmt(left === null ? (eaten ?? target) : Math.abs(left)), word()),
+      Figure(h, figure.value, figure.unit),
       eaten !== null && target !== null && Bar(h, share(eaten, target)),
-      protein_target_g !== null &&
+      protein !== null &&
         h.div.children(
-          h.p
-            .class('board-against')
-            .children(
-              protein_g === null
-                ? `${fmt(protein_target_g)} g de protéines à viser`
-                : `Protéines ${fmt(protein_g)} g sur ${fmt(protein_target_g)}`
-            ),
-          protein_g !== null && Bar(h, share(protein_g, protein_target_g))
+          h.p.class('board-against').children(protein),
+          protein_g !== null &&
+            protein_target_g !== null &&
+            Bar(h, share(protein_g, protein_target_g))
         ),
     ]
   )
@@ -284,6 +268,7 @@ const WEEK_DOTS = 16
 
 const RaceTile = <M>(h: Html.H<M>, race: NonNullable<DayView['race']>) => {
   const weeks = Math.ceil(race.days / 7)
+  const countdown = countdownOf(race.days)
   return Tile(
     h,
     {
@@ -294,7 +279,7 @@ const RaceTile = <M>(h: Html.H<M>, race: NonNullable<DayView['race']>) => {
       href: AppRoute.Race.href({ params: { slug: race.slug } }),
     },
     [
-      Figure(h, fmt(race.days), race.days === 1 ? 'jour' : 'jours'),
+      Figure(h, countdown.figure, countdown.unit === '' ? null : countdown.unit),
       Against(
         h,
         `${fmt(race.km, 1)} km le ${shortDay(race.date)}${race.predicted_s === null ? '' : `, prédit en ${hours(race.predicted_s)}`}`
@@ -308,15 +293,6 @@ const RaceTile = <M>(h: Html.H<M>, race: NonNullable<DayView['race']>) => {
     ]
   )
 }
-
-const VERDICT: Record<NonNullable<DayGoal['verdict']>, string> = {
-  keep: 'tient',
-  adapt: 'à adapter',
-  change: 'à changer',
-}
-
-// Too early for a verdict: what was done of what was due
-const sofarOf = (goal: DayGoal) => (goal.due === 0 ? 'nouveau' : `${goal.done} sur ${goal.due}`)
 
 const GoalsTile = <M>(h: Html.H<M>, goals: ReadonlyArray<DayGoal>) =>
   Tile(
@@ -338,9 +314,7 @@ const GoalsTile = <M>(h: Html.H<M>, goals: ReadonlyArray<DayGoal>) =>
               .key(goal.id)
               .children(
                 h.span.class('board-goal').children(goal.title),
-                h.span
-                  .class('tag', goal.verdict !== null && goal.verdict !== 'keep' && 'wait')
-                  .children(goal.verdict === null ? sofarOf(goal) : VERDICT[goal.verdict]),
+                GoalTag(h, goal),
                 goal.due > 0 && Bar(h, share(goal.done, goal.due))
               )
           )
@@ -367,7 +341,9 @@ const TicksTile = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Featu
         size: 'tall',
       },
       [
-        Figure(h, fmt(left), left > 1 ? 'restent' : 'reste'),
+        left === 0
+          ? Figure(h, 'Tout', 'est coché')
+          : Figure(h, fmt(left), left > 1 ? 'restent' : 'reste'),
         h.ul.class('board-ticks').children(
           Arr.map(Arr.take(all, SHOWN_TICKS), (moment) =>
             h.li

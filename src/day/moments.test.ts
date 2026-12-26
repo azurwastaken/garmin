@@ -4,9 +4,10 @@ import { describe, expect, test } from 'vitest'
 import { InstantSchema, instantOf } from '../caffeine/intake.ts'
 import type { Thing } from '../memory/thing.ts'
 
-import { dayMinute, momentsOf, nowOf } from './moments.ts'
+import { momentsOf, nowOf } from './moments.ts'
 import type { Candidate, MomentsInput } from './moments.ts'
 import { DAY, activity, at } from './testing.ts'
+import { dayMinute } from './words.ts'
 
 const GOAL = InstantSchema.make('2026-12-01T08:00:00.000Z')
 const WALK = InstantSchema.make('2026-12-01T08:00:00.001Z')
@@ -134,7 +135,7 @@ describe('the moments', () => {
     })
     expect(moments[2]).toMatchObject({ detail: '320 kcal, 17 g de protéines', place: 'meals' })
     expect(moments[3]).toMatchObject({ id: `coffee:${instantOf(at('08:20'))}`, detail: '95 mg' })
-    expect(moments[6]).toMatchObject({ detail: 'pour 7 h de sommeil', place: 'health' })
+    expect(moments[6]).toMatchObject({ detail: 'pour 7 h 00 de sommeil', place: 'health' })
     expect(moments[0]).toMatchObject({ detail: '7 h 21 de sommeil', place: 'health' })
   })
 
@@ -241,6 +242,27 @@ describe('the moments', () => {
     const all = [...day.moments, ...day.anytime]
     expect(Arr.filter(all, (moment) => moment.state === 'now')).toHaveLength(1)
     expect(day.anytime[0]?.state).toBe('missed')
+  })
+
+  test('says an activity of an hour and more in hours, as the brief does', () => {
+    const { moments } = momentsOf(
+      input('20:00', { activities: [activity(1, '12:15', { minutes: 124, km: 61 })] })
+    )
+    expect(moments[1]).toMatchObject({ id: 'activity:1', detail: '2 h 04, 61 km' })
+  })
+
+  test('keeps the session of the day that begins ahead after midnight', () => {
+    const footing = {
+      id: '1',
+      name: 'Footing 45’',
+      sport: 'running',
+      minutes: 45,
+      decided: 'Fais la séance prévue',
+      href: null,
+      rest: false,
+    }
+    expect(momentsOf(input('00:30', { sessions: [footing] })).anytime[0]?.state).toBe('ahead')
+    expect(momentsOf(input('23:30', { sessions: [footing] })).anytime[0]?.state).toBe('missed')
   })
 
   test('gives the same ids from one read to the next', () => {

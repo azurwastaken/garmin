@@ -50,6 +50,10 @@ describe('HomeThread', () => {
       yield* play.expect(Locator.inside(thread, text('Au lit'))).toExist()
       yield* play.expect(link('Ta nuit')).toBeAbsent()
       yield* play.expect(text('Ta semaine')).toExist()
+      yield* play
+        .expect(HtmlLocator.role('link', { name: /^Ta semaine/u }))
+        .toHaveAttribute('href', '/semaine')
+      yield* play.expect(HtmlLocator.role('button', { name: 'Je ne me sens pas bien' })).toExist()
     }).pipe(
       over(home(day({ clock: '07:42', planned: [session('Footing 45’')], garmin: connected })))
     )
