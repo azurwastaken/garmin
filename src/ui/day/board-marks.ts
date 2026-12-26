@@ -89,3 +89,20 @@ export const Columns = <M>(h: Html.H<M>, values: ReadonlyArray<number>) => {
       )
     )
 }
+
+// A share as a ring, its arc from the top: `share` in percent
+export const Ring = <M>(h: Html.H<M>, share: number) =>
+  h.svg
+    .class('board-ring')
+    .attrs({ viewBox: '0 0 44 44', 'aria-hidden': 'true' })
+    .children(
+      h.circle.attrs({ cx: '22', cy: '22', r: '19' }),
+      h.circle.class('arc').attrs({
+        cx: '22',
+        cy: '22',
+        r: '19',
+        pathLength: '100',
+        'stroke-dasharray': `${share} 100`,
+        transform: 'rotate(-90 22 22)',
+      })
+    )

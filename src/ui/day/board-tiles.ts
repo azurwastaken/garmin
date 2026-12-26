@@ -19,14 +19,14 @@ import { GetDashboard } from '../queries/get-dashboard.ts'
 import { GetNutrition } from '../queries/get-nutrition.ts'
 import { AppRoute } from '../routes.ts'
 
-import { Columns, Spark } from './board-marks.ts'
+import { Columns, Ring, Spark } from './board-marks.ts'
 import {
   bandAgainst,
   debtSaid,
   loadAgainst,
   nightAgainst,
   restingAgainst,
-  tickable,
+  toTick,
   usualBand,
   weightAgainst,
 } from './board-words.ts'
@@ -173,13 +173,9 @@ const ReadyTile = <M>(h: Html.H<M>, readiness: number | null, debt_h: number | n
     readiness === null
       ? [Figure(h, hours((debt_h ?? 0) * 3600)), Against(h, 'Sur les 7 dernières nuits')]
       : [
-          h.div.class('board-pair').children(
-            Figure(h, fmt(readiness), 'sur 100'),
-            h.div
-              .class('ring small')
-              .attr('aria-hidden', 'true')
-              .style({ '--share': `${share(readiness, 100)}%` })
-          ),
+          h.div
+            .class('board-pair')
+            .children(Figure(h, fmt(readiness), 'sur 100'), Ring(h, share(readiness, 100))),
           Against(h, debtSaid(debt_h)),
         ]
   )
@@ -356,7 +352,7 @@ const GoalsTile = <M>(h: Html.H<M>, goals: ReadonlyArray<DayGoal>) =>
 const SHOWN_TICKS = 5
 
 const TicksTile = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Feature>) => {
-  const all = tickable([...view.moments, ...view.anytime])
+  const all = toTick([...view.moments, ...view.anytime])
   const left = Arr.filter(all, (moment) => moment.state !== 'done').length
   return (
     all.length > 0 &&

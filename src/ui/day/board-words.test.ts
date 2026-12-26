@@ -10,7 +10,7 @@ import {
   loadAgainst,
   nightAgainst,
   restingAgainst,
-  tickable,
+  toTick,
   usualBand,
   weightAgainst,
 } from './board-words.ts'
@@ -89,7 +89,7 @@ describe('the tiles’ words', () => {
     const done = moment({ id: 'done', state: 'done', tick })
     const late = moment({ id: 'late', state: 'late', tick })
     const none = moment({ id: 'none' })
-    expect(Arr.map(tickable([done, none, late]), ({ id }) => id)).toStrictEqual(['late', 'done'])
+    expect(Arr.map(toTick([done, none, late]), ({ id }) => id)).toStrictEqual(['late', 'done'])
   })
 
   test('say the day for whoever does not see the band', () => {

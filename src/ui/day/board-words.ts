@@ -110,7 +110,7 @@ export const weightAgainst = (kg_per_week: number | null) => {
 }
 
 // What can be ticked today, what is still to do first
-export const tickable = (moments: ReadonlyArray<Moment>) =>
+export const toTick = (moments: ReadonlyArray<Moment>) =>
   pipe(
     moments,
     Arr.filter((moment) => moment.tick !== null),

@@ -60,6 +60,14 @@
   height: auto;
   overflow: visible;
 }
+/* Round as the theme's pills are: the track's ends, the stretches' */
+.band-track,
+.band-lit {
+  rx: min(var(--pill), 13px);
+}
+.band-piece rect {
+  rx: min(var(--pill), 11px);
+}
 .band-track {
   fill: var(--dial-dark);
 }
@@ -216,11 +224,18 @@
   font: 400 14px/1 var(--figure);
   white-space: nowrap;
 }
-.ring.small {
+.board-ring {
+  flex: none;
   width: 44px;
-  background:
-    radial-gradient(closest-side, var(--surface) calc(100% - 6px), transparent calc(100% - 5px)),
-    conic-gradient(var(--place) var(--share, 0%), var(--wash) 0);
+  height: 44px;
+}
+.board-ring circle {
+  fill: none;
+  stroke: var(--wash);
+  stroke-width: 5;
+}
+.board-ring .arc {
+  stroke: var(--place);
 }
 .board-tile .bar {
   height: 8px;
