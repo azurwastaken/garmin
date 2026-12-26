@@ -4,7 +4,7 @@ import type { LoggedSet } from '../../strength/log.ts'
 import type { Step } from '../../strength/steps.ts'
 import type { RunExercise } from '../../strength/strength.ts'
 
-import { heavierOf, holdWords, listed, planWords, summaryWords, whereLabel } from './words.ts'
+import { holdWords, listed, loadChanges, planWords, summaryWords, whereLabel } from './words.ts'
 
 const step = (key: string, block: Step['block'], exercise: string): Step => ({
   key,
@@ -64,21 +64,40 @@ describe('the end', () => {
     ({ exercise: id, weight_kg: weight }) as LoggedSet
   const exercises = { a: exercise('a', 12, 'hold'), b: exercise('b', 50, 'up') }
 
-  test('names what went above the load planned, or was planned above the last time', () => {
-    assert.deepStrictEqual(heavierOf([set('a', 12), set('a', 14), set('b', 50)], exercises), [
-      'Fente bulgare',
-      'Soulevé de terre',
-    ])
-    assert.deepStrictEqual(heavierOf([set('a', 12), set('b', 47.5)], exercises), [])
-    assert.deepStrictEqual(heavierOf([set('a', null), set('c', 20)], exercises), [])
+  test('finds the exercises done heavier, and those done lighter than planned', () => {
+    assert.deepStrictEqual(loadChanges([set('a', 12), set('a', 14), set('b', 50)], exercises), {
+      heavier: ['Fente bulgare', 'Soulevé de terre'],
+      lighter: [],
+    })
+    assert.deepStrictEqual(loadChanges([set('a', 12), set('b', 47.5)], exercises), {
+      heavier: [],
+      lighter: ['Soulevé de terre'],
+    })
+    assert.deepStrictEqual(loadChanges([set('a', 12), set('a', 10)], exercises), {
+      heavier: [],
+      lighter: ['Fente bulgare'],
+    })
+    assert.deepStrictEqual(loadChanges([set('a', null), set('c', 20)], exercises), {
+      heavier: [],
+      lighter: [],
+    })
   })
 
-  test('says what was done and what got heavier', () => {
-    assert.strictEqual(summaryWords(0, []), 'Aucune série notée, rien à enregistrer.')
-    assert.strictEqual(summaryWords(1, []), '1 série notée. Mêmes charges que prévu.')
+  test('says what was done and how the loads changed', () => {
+    const none = { heavier: [], lighter: [] }
+    assert.strictEqual(summaryWords(0, none), 'Aucune série notée, rien à enregistrer.')
+    assert.strictEqual(summaryWords(1, none), '1 série notée. Mêmes charges que prévu.')
     assert.strictEqual(
-      summaryWords(22, ['Fente bulgare', 'Soulevé de terre']),
+      summaryWords(22, { heavier: ['Fente bulgare', 'Soulevé de terre'], lighter: [] }),
       '22 séries notées. Plus lourd en fente bulgare et soulevé de terre.'
+    )
+  })
+
+  // Lighter sets were « Mêmes charges que prévu. »
+  test('never says the loads were as planned after lighter sets', () => {
+    assert.strictEqual(
+      summaryWords(4, loadChanges([set('a', 14), set('b', 40)], exercises)),
+      '4 séries notées. Plus lourd en fente bulgare. Plus léger en soulevé de terre.'
     )
   })
 

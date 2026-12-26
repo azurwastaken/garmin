@@ -56,8 +56,8 @@ import {
 import { Stepper } from './stepper.ts'
 import {
   doseText,
-  heavierOf,
   holdWords,
+  loadChanges,
   loadLabel,
   planWords,
   setLabel,
@@ -385,11 +385,11 @@ const Summary = Def.fragment((h, model: Model) => {
   const logged = loggedSets(session, run.entries)
   const volume = volumeOf(logged)
   const started = startedMs(run)
-  const heavier = heavierOf(logged, session.exercises)
+  const changes = loadChanges(logged, session.exercises)
   return h.div.class('player player-summary').children(
     h.p.class('kicker').children('Terminé'),
     h.h1.class('as-is').children(session.title),
-    h.p.class('lead').children(summaryWords(logged.length, heavier)),
+    h.p.class('lead').children(summaryWords(logged.length, changes)),
     h.dl
       .class('facts player-totals')
       .children(
@@ -423,7 +423,7 @@ const Summary = Def.fragment((h, model: Model) => {
                 )
               )
             ),
-            heavier.includes(exercise.name) && h.span.class('tag').children('Plus lourd')
+            changes.heavier.includes(exercise.name) && h.span.class('tag').children('Plus lourd')
           )
         )
       ),
