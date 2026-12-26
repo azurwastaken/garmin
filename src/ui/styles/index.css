@@ -7,9 +7,12 @@
 @import './charts.css';
 @import './lines.css';
 @import './home.css';
+@import './home-thread.css';
+@import './home-board.css';
 @import './say.css';
 @import './week.css';
 @import './sport.css';
+@import './runs.css';
 @import './race.css';
 @import './strength.css';
 @import './body.css';
@@ -20,5 +23,7 @@
 @import './blood.css';
 @import './memory.css';
 @import './goals.css';
+@import './projections.css';
 @import './settings.css';
+@import './bare.css';
 @import './touch.css';

@@ -214,10 +214,10 @@ describe('the moments', () => {
     ])
     expect(moments[2]?.tick).toStrictEqual({ of: 'thing', id: thing(1, '', null).id })
     expect(anytime[3]).toMatchObject({
-      id: 'action:g:a1',
+      id: `action:${GOAL}:${WALK}`,
       detail: 'après le déjeuner',
       place: 'ahead',
-      tick: { of: 'action', goal: GOAL, action: 'a1' },
+      tick: { of: 'action', goal: GOAL, action: WALK },
     })
     expect(anytime[4]?.tick).toBeNull()
     expect(anytime[1]).toMatchObject({ minutes: 45, sport: 'running', place: 'sport' })
