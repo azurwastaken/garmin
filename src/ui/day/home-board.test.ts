@@ -167,7 +167,7 @@ describe('HomeBoard', () => {
       yield* play.expect(text('Comme d’habitude, 40')).toExist()
       yield* play.expect(heading('Cœur au repos')).toExist()
       yield* play.expect(link('Charge d’entraînement')).toHaveAttribute('href', '/semaine')
-      yield* play.expect(text('11 % de plus que les 7 jours d’avant')).toExist()
+      yield* play.expect(text('11\u00A0% de plus que les 7 jours d’avant')).toExist()
       yield* play.expect(link('Poids')).toHaveAttribute('href', '/nutrition')
       yield* play.expect(text('kcal à manger')).toExist()
       yield* play.expect(text('Protéines 80 g sur 130')).toExist()

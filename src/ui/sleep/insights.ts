@@ -2,7 +2,7 @@ import { Array as Arr, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { INSIGHT_MIN_DAYS } from '../../api/periods.ts'
-import { clock, fmt, hours, numericDay, shortDate } from '../../format.ts'
+import { clock, fmt, fullDate, hours, shortDate } from '../../format.ts'
 import type {
   Measured,
   Plan,
@@ -167,7 +167,7 @@ export const TaggedSection = <M>(h: Html.H<M>, tags: Tags) =>
                       )
                     ),
                     ` ${taggedText(tagged)}`,
-                    h.small(`Nuit du ${numericDay(tagged.night)}`)
+                    h.small(`Nuit du ${fullDate(tagged.night)}`)
                   ),
                   h.span
                     .class('line-side')

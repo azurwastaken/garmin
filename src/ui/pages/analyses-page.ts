@@ -6,7 +6,7 @@ import { Html } from 'effect/ui/html'
 import { ANALYSIS_PERIODS, INSIGHT_MIN_DAYS, MIN_NIGHTS } from '../../api/periods.ts'
 import type { AnalysesView } from '../../api/views.ts'
 import { HIGH_MG } from '../../caffeine/sleep.ts'
-import { shortDate } from '../../format.ts'
+import { shortDate, unbroken } from '../../format.ts'
 import { GetAnalyses } from '../queries/get-analyses.ts'
 import { GetSettings } from '../queries/get-settings.ts'
 import { AppRoute } from '../routes.ts'
@@ -31,7 +31,7 @@ const PageHead = <M>(h: Html.H<M>, days: Period, lead: string | null) =>
   h.div.class('page-head').children(
     h.div(
       h.h1('Analyses'),
-      lead !== null && h.p.class('lead').children(lead),
+      lead !== null && h.p.class('lead').children(unbroken(lead)),
       h.p.class('note muted').children('Une association n’est pas une cause.')
     ),
     h.nav

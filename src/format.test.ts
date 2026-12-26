@@ -9,7 +9,7 @@ import {
   hrvStatus,
   longDay,
   nearDay,
-  numericDay,
+  fullDate,
   sessionName,
   sport,
   unbroken,
@@ -37,19 +37,19 @@ describe('a near day', () => {
 
 describe('a day written in French', () => {
   test.for([
-    ['2026-10-28', 'mer. 28 oct.', 'mercredi 28 octobre', '28/10/2026'],
-    ['2027-01-01', 'ven. 1er janv.', 'vendredi 1er janvier', '01/01/2027'],
-    ['2028-02-29', 'mar. 29 févr.', 'mardi 29 février', '29/02/2028'],
-  ] as const)('%s', ([day, short, long, numeric]) => {
+    ['2026-10-28', 'mer. 28 oct.', 'mercredi 28 octobre', '28 octobre 2026'],
+    ['2027-01-01', 'ven. 1er janv.', 'vendredi 1er janvier', '1er janvier 2027'],
+    ['2028-02-29', 'mar. 29 févr.', 'mardi 29 février', '29 février 2028'],
+  ] as const)('%s', ([day, short, long, full]) => {
     expect(dayLabel(day)).toBe(short)
     expect(longDay(day)).toBe(long)
-    expect(numericDay(day)).toBe(numeric)
+    expect(fullDate(day)).toBe(full)
   })
 
   test.for(['nope', ''])('what is no date (%j) reads as a Date writes it', (day) => {
     expect(dayLabel(day)).toBe('Invalid Date')
     expect(longDay(day)).toBe('Invalid Date')
-    expect(numericDay(day)).toBe('Invalid Date')
+    expect(fullDate(day)).toBe('Invalid Date')
   })
 
   test('a week of days, each by its letter', () => {

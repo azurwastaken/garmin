@@ -344,26 +344,13 @@ details.renfo-home-moves > summary {
   padding-left: 16px;
   font-size: 14px;
 }
-/* What the week works: under both columns, the figure beside its key and its words from 1024 px */
+/* What the week works: under both panes, as wide as the first */
 .renfo-body {
   margin-top: 48px;
 }
 @media (min-width: 1024px) {
   .renfo-body {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    grid-template-rows: auto auto 1fr;
-    align-items: start;
-    column-gap: 48px;
-  }
-  .renfo-body > h2 {
-    grid-column: 1 / -1;
-  }
-  .renfo-body > .renfo-stage {
-    grid-row: 2 / 4;
-  }
-  .renfo-body > .renfo-key {
-    margin-top: 16px;
+    max-width: calc(100% - 408px);
   }
 }
 .renfo-stage {

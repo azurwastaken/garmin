@@ -12,10 +12,9 @@ import type { Eaten } from '../nutrition/eaten.ts'
 import type { DayTarget } from '../nutrition/plan.ts'
 import type { ListedRace } from '../races/races.ts'
 import type { Plan } from '../sleep-insights.ts'
-import type { DayFacts, HomeDay, Night, SleepNight } from '../stats.ts'
+import type { DayFacts, HomeDay, Night } from '../stats.ts'
 import { lightSearch } from '../strength/lighter.ts'
 import { AppRoute } from '../ui/routes.ts'
-import { usualNight } from '../ui/sleep/words.ts'
 
 import { briefOf } from './brief.ts'
 import { partOf } from './day.ts'
@@ -36,8 +35,8 @@ export interface DayInput {
   readonly sleep_plan: Plan
   // The dashboard's latest night
   readonly night: Night | null
-  // The sleep page's nights, oldest first, today's included
-  readonly sleep_nights: ReadonlyArray<SleepNight>
+  // The sleep page's usual night (s), null before the first ones
+  readonly sleep_usual_s: number | null
   readonly facts: DayFacts
   readonly load: { readonly last7: number; readonly before7: number }
   readonly notes: HomeDay['notes']
@@ -268,15 +267,10 @@ const nightOf = (input: DayInput, today: string): DayNight | null => {
   }
   const { verdict } = input.morning
   const judged = verdict.kind === 'judged' ? verdict : null
-  const usual = pipe(
-    Arr.findFirst(input.sleep_nights, (one) => one.day === today),
-    Option.map((last) => usualNight(input.sleep_nights, last).sleep_s),
-    Option.getOrNull
-  )
   return {
     ...night,
     ...clocksOf(input.facts.sleep, night.day),
-    sleep_usual_s: usual,
+    sleep_usual_s: input.sleep_usual_s,
     hrv_normal: judged?.hrv?.normal ?? null,
     hrv_limit: judged?.hrv?.limit ?? null,
     resting_hr_normal: judged?.resting_hr?.normal ?? null,

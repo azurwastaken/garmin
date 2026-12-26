@@ -1,4 +1,4 @@
-import { Array as Arr } from 'effect'
+import { Array as Arr, Number as Num } from 'effect'
 
 import type { Bounds } from '../../races/terrarium.ts'
 
@@ -166,8 +166,17 @@ export interface NameBox {
   readonly width: number
   readonly height: number
 }
-// What stays between two names (px)
+// What stays between two names, and between a name and the map's edge (px)
 const NAME_GAP = 4
+
+// How far a name moves to be whole on a map `room` px wide, its point on it
+export const inwards = ({ x, width }: Pick<NameBox, 'x' | 'width'>, room: number) => {
+  const least = width / 2 + NAME_GAP
+  return x < 0 || x > room || least > room / 2
+    ? 0
+    : Num.clamp(x, { minimum: least, maximum: room - least }) - x
+}
+
 const touching = (a: NameBox, b: NameBox) =>
   Math.abs(a.x - b.x) < (a.width + b.width) / 2 + NAME_GAP &&
   a.y - a.height < b.y + NAME_GAP &&

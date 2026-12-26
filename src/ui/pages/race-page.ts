@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html'
 
 import type { RaceView } from '../../api/views.ts'
 import { daysBetween } from '../../days.ts'
-import { duration, fmt, hours, longDay, pace, plural } from '../../format.ts'
+import { duration, fmt, hours, longDay, pace, plural, unbroken } from '../../format.ts'
 import type { SegmentView } from '../../races/race.ts'
 import { SlugSchema } from '../../races/slug.ts'
 import { keptOnTouch } from '../charts/shared.ts'
@@ -102,12 +102,20 @@ const reliefOf = ({ kind, d_plus, d_minus, grade_pct }: SegmentView) => {
 const passageOf = (timed: Timed | undefined) =>
   timed === undefined ? '–' : (timed.clock?.end ?? duration(timed.end_s))
 
+const notesOf = ({ plan }: SegmentView) =>
+  pipe(
+    [plan?.fuel, plan?.notes],
+    Arr.filter((text) => text !== undefined),
+    Arr.join(', ')
+  )
+
 // The plan, a row a segment: a table from 600px, on a phone and in the pane two lines without the
 // time it takes, its effort nor its water (race.css). Its roles are said, so that a row laid out as a
 // grid stays a row for a screen reader. A row under the pointer (or tapped) puts the course's cursor
 // at its segment's start.
-const Plan = <M>(h: Html.H<M>, view: View, cursorAt: (km: number | null) => M) =>
-  h.table
+const Plan = <M>(h: Html.H<M>, view: View, cursorAt: (km: number | null) => M) => {
+  const noted = Arr.some(view.segments, (segment) => notesOf(segment) !== '')
+  return h.table
     .class('race-plan')
     .attr('role', 'table')
     .on('pointerleave', keptOnTouch(cursorAt(null)))
@@ -117,7 +125,15 @@ const Plan = <M>(h: Html.H<M>, view: View, cursorAt: (km: number | null) => M) =
           .attr('role', 'row')
           .children(
             Arr.map(
-              ['Segment', 'Relief', 'Allure', 'Temps', 'Passage', 'Ravito', 'Notes'],
+              [
+                'Segment',
+                'Relief',
+                'Allure',
+                'Temps',
+                'Passage',
+                'Ravito',
+                ...(noted ? ['Notes'] : []),
+              ],
               (title) =>
                 h.th.key(title).attrs({ role: 'columnheader', scope: 'col' }).children(title)
             )
@@ -128,11 +144,6 @@ const Plan = <M>(h: Html.H<M>, view: View, cursorAt: (km: number | null) => M) =
           const timed = view.prediction?.segments[i]
           const plan = segment.plan
           const segmentPace = paceOf(segment, timed)
-          const notes = pipe(
-            [plan?.fuel, plan?.notes],
-            Arr.filter((text) => text !== undefined),
-            Arr.join(', ')
-          )
           const cell = (name: string) => h.td.class(name).attr('role', 'cell')
           return h.tr
             .key(String(segment.index))
@@ -157,16 +168,17 @@ const Plan = <M>(h: Html.H<M>, view: View, cursorAt: (km: number | null) => M) =
               cell('p-time').children(duration(timed?.time_s)),
               cell('p-pass').children(passageOf(timed)),
               cell('p-fuel').children(
-                timed !== undefined && timed.gels > 0 && plural(timed.gels, 'gel'),
+                timed !== undefined && timed.gels > 0 && h.span(plural(timed.gels, 'gel')),
                 h.span
                   .class('seg-water')
                   .children(timed === undefined ? '–' : `${fmt(timed.water_ml)} ml`)
               ),
-              cell('p-notes').children(notes)
+              noted && cell('p-notes').children(notesOf(segment))
             )
         })
       )
     )
+}
 
 // The aid stations and the cutoffs, in their order on the course
 const Passings = <M>(h: Html.H<M>, prediction: Prediction) =>
@@ -367,7 +379,7 @@ const RacePageNoDeps = Html.component({
           .children(
             h.div.children(
               h.h1.class('as-is').children(view.name),
-              h.p.class('lead').children(raceLead(today, view))
+              h.p.class('lead').children(unbroken(raceLead(today, view)))
             )
           ),
         Hero(h, view, today),

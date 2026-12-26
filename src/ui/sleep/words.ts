@@ -3,36 +3,14 @@ import { Array as Arr, Number as Num, String as Str, pipe } from 'effect'
 import { MIN_NIGHTS } from '../../api/periods.ts'
 import { addDays } from '../../days.ts'
 import { clock, fmt, hours, longDay, nearDay } from '../../format.ts'
-import { median } from '../../numbers.ts'
 import type { Regularity } from '../../sleep-insights.ts'
-import type { SleepAverages, SleepNight, SleepSpan } from '../../stats.ts'
+import type { SleepAverages, SleepNight, SleepSpan, UsualNight } from '../../stats.ts'
 
 // The sleep page's sentences, built from the nights: the lead (the night against the usual one,
 // and its HRV), the night's name, the schedule and the period against the one before
 
-// How many nights before the last one make « d'habitude »
-const USUAL_NIGHTS = 30
 // Under this gap, a night is as long as the usual one
 const SAME_S = 10 * 60
-
-// The usual night: the median length, bedtime and wake time of the 30 nights measured before the
-// last one, null where none is known
-export const usualNight = (nights: ReadonlyArray<SleepNight>, last: SleepNight) => {
-  const before = pipe(
-    nights,
-    Arr.filter((night) => night.day < last.day && night.sleep_s !== null),
-    Arr.takeRight(USUAL_NIGHTS)
-  )
-  const middle = (pick: (night: SleepNight) => number | null) =>
-    median(Arr.filter(Arr.map(before, pick), (value) => value !== null))
-  return {
-    nights: before.length,
-    sleep_s: middle((night) => night.sleep_s),
-    bed_min: middle((night) => night.bed_min),
-    wake_min: middle((night) => night.wake_min),
-  }
-}
-export type UsualNight = ReturnType<typeof usualNight>
 
 // The usual night in one line, under the night's figure: « D’habitude 7 h 26, de 22:46 à 06:23. »
 export const usualWords = (usual: UsualNight) => {

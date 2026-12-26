@@ -303,7 +303,7 @@ describe('SleepPage', () => {
       yield* play.expect(todayMeals).toHaveText(/20:30Dîner/u)
       yield* play
         .expect(Locator.className('meal-last'))
-        .toHaveText(/Noté : Dîner du 10\/03\/2026 à 20:30/u)
+        .toHaveText(/Noté : Dîner du 10 mars 2026 à 20:30/u)
 
       yield* play.click(HtmlLocator.role('button', { name: 'Supprimer : Dîner de 20:30' }))
       assert.deepStrictEqual(tracker.deleted, ['2026-03-10T19:30:00.000Z'])

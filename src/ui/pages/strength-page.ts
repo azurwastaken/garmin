@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
-import { shortDate } from '../../format.ts'
+import { shortDate, unbroken } from '../../format.ts'
 import type { StrengthView } from '../../strength/strength.ts'
 import { catalogState, GetCatalog } from '../catalog.ts'
 import type { CatalogState } from '../catalog.ts'
@@ -180,7 +180,7 @@ export const StrengthPageNoDeps = Html.component({
                     : `${view.phase.label}, jusqu’au ${shortDate(view.phase.to)}`
                 ),
             h.h1('Renfo'),
-            view !== undefined && h.p.class('lead').children(leadFor(view))
+            view !== undefined && h.p.class('lead').children(unbroken(leadFor(view)))
           )
         ),
       AsyncResult.match(strength, {

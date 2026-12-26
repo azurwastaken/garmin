@@ -121,6 +121,24 @@ export const shapeOf = (input: {
   }
 }
 
+// The width of a character of a name on the drawing (px), a little over the truth
+const LETTER = 7
+
+// The last coffee's line, broken where the name of now crosses it: `name` from its left to its
+// right, on its baseline
+export const cutoffPath = (
+  line: { readonly x: number; readonly from: number; readonly to: number },
+  name: { readonly left: number; readonly right: number; readonly y: number } | null
+) => {
+  const { x, from, to } = line
+  const at = `M${x.toFixed(1)},`
+  if (name === null || x < name.left || x > name.right) {
+    return `${at}${from.toFixed(1)}V${to.toFixed(1)}`
+  }
+  const [above, below] = [name.y - 16, name.y + 6]
+  return `${above > from ? `${at}${from.toFixed(1)}V${above.toFixed(1)} ` : ''}${at}${below.toFixed(1)}V${to.toFixed(1)}`
+}
+
 // The point nearest to a share of the drawing's width
 const nearest = (share: number, width: number, count: number) => {
   const plotW = width - PAD.left - PAD.right
@@ -196,6 +214,22 @@ export const CaffeineCurve = Html.component({
         .class(cls)
         .attrs({ x: at.x.toFixed(1), y: at.y.toFixed(1), 'text-anchor': anchor })
         .children(words)
+    // Now's name, right of its point, or left of it near the end
+    const nowName = Option.getOrNull(
+      Option.map(Option.fromNullishOr(shape.now), ({ x, y, mg: left }) => {
+        const words = `maintenant, ${mg(Math.round(left))}`
+        const wide = Str.length(words) * LETTER
+        const ends = x > width * 0.7
+        return {
+          words,
+          anchor: ends ? 'end' : 'start',
+          x: ends ? x - 8 : x + 8,
+          y: y - 10,
+          left: ends ? x - 8 - wide : x + 8,
+          right: ends ? x - 8 : x + 8 + wide,
+        }
+      })
+    )
     // A label near an edge hangs inwards
     const anchorAt = (at: number) => {
       if (at < width * 0.2) {
@@ -246,12 +280,16 @@ export const CaffeineCurve = Html.component({
             text('tick', { x: width - PAD.right, y: shape.top - 8 }, 'end', mg(shape.max)),
             // The last coffee advised
             shape.cutoff !== null && [
-              h.line.class('cafe-cutoff').attrs({
-                x1: shape.cutoff.x.toFixed(1),
-                x2: shape.cutoff.x.toFixed(1),
-                y1: String(shape.top),
-                // Down to the threshold when its name is written under it
-                y2: String(labelUnder ? shape.threshold : shape.baseline),
+              h.path.class('cafe-cutoff').attrs({
+                d: cutoffPath(
+                  {
+                    x: shape.cutoff.x,
+                    from: shape.top,
+                    // Down to the threshold when its name is written under it
+                    to: labelUnder ? shape.threshold : shape.baseline,
+                  },
+                  nowName
+                ),
               }),
               text(
                 'cafe-label strong',
@@ -296,12 +334,7 @@ export const CaffeineCurve = Html.component({
                 cy: shape.now.y.toFixed(1),
                 r: '5',
               }),
-              text(
-                'cafe-label',
-                { x: shape.now.x + 8, y: shape.now.y - 10 },
-                shape.now.x > width * 0.7 ? 'end' : 'start',
-                `maintenant, ${mg(Math.round(shape.now.mg))}`
-              ),
+              nowName !== null && text('cafe-label', nowName, nowName.anchor, nowName.words),
             ],
             // The hours, under the cups
             Arr.map(shape.hours, (hour) =>

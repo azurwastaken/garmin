@@ -235,8 +235,8 @@ export const mealAt = (clock: string): MealKind => {
   return clock < '18:30' ? 'snack' : 'dinner'
 }
 
-// A meal's usual clock, for a food of another day
-const USUAL_CLOCKS: Record<MealKind, string> = {
+// A meal's usual clock
+export const USUAL_CLOCKS: Record<MealKind, string> = {
   breakfast: '08:00',
   lunch: '12:30',
   snack: '16:30',

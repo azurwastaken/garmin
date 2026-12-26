@@ -21,9 +21,10 @@ import {
   longDay,
   pace,
   plural,
-  shortDate,
   sessionName,
+  shortDate,
   sport,
+  unbroken,
   withYear,
 } from '../../format.ts'
 import { StackedColumns } from '../charts/stacked-columns.ts'
@@ -625,6 +626,6 @@ const ActivitiesPageNoDeps = Html.component({
 const PageHead = <M>(h: Html.H<M>, lead: string | null) =>
   h.header
     .class('page-head')
-    .children(h.div(h.h1('Séances'), lead !== null && h.p.class('lead').children(lead)))
+    .children(h.div(h.h1('Séances'), lead !== null && h.p.class('lead').children(unbroken(lead))))
 
 export const ActivitiesPage = ActivitiesPageNoDeps.pipe(Component.provide(GetActivities.layer))

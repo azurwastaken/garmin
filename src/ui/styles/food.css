@@ -174,7 +174,8 @@
   background: color-mix(in srgb, var(--accent) 86%, var(--page));
   color: var(--accent-ink);
 }
-.food-add .ask-sent {
+/* Under the field, on its words' edge */
+.food-add .ask ~ .ask-sent {
   padding: 0 16px;
 }
 /* The meal a « Ajouter » of the day chose */

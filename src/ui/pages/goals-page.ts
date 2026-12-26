@@ -4,6 +4,7 @@ import { Html } from 'effect/ui/html'
 
 import type { GoalsView } from '../../api/views.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
+import { unbroken } from '../../format.ts'
 import type { GoalView } from '../../goals/plans.ts'
 import { REFETCH_BUDGET, SetGoalState } from '../goals/commands.ts'
 import { GoalCard } from '../goals/goal-card.ts'
@@ -102,8 +103,10 @@ const Loaded = (
       .key('lead')
       .class('lead')
       .children(
-        goalsLead(open) ??
-          'Aucun objectif en cours. Dis ce que tu veux changer, Claude te propose trois méthodes et tu en prends une.'
+        unbroken(
+          goalsLead(open) ??
+            'Aucun objectif en cours. Dis ce que tu veux changer, Claude te propose trois méthodes et tu en prends une.'
+        )
       ),
     h.div
       .key('goals')

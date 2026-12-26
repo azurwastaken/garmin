@@ -4,7 +4,7 @@ import { Component, Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { NUTRITION_SPANS } from '../../api/periods.ts'
-import { dayLabel, fmt, numericDay } from '../../format.ts'
+import { dayLabel, fmt, fullDate, unbroken } from '../../format.ts'
 import type { NutritionView } from '../../nutrition/nutrition.ts'
 import { LEAN_WINDOW_DAYS } from '../../nutrition/peak.ts'
 import { MIN_SLOPE_SPAN_DAYS, MIN_SLOPE_WEIGH_INS } from '../../nutrition/trend.ts'
@@ -180,7 +180,7 @@ const Method = <M>(h: Html.H<M>, view: NutritionView) => {
   return h.details.children(
     h.summary('Comment c’est calculé'),
     h.p(
-      `La ligne est la moyenne de tes pesées sur 7 jours, qui lisse l’eau et le sel d’un jour. Sa pente, du ${numericDay(trend.from)} au ${numericDay(trend.to)}, donne ton rythme, sur ${trend.weigh_ins} pesée${trend.weigh_ins > 1 ? 's' : ''}. Il en faut au moins ${MIN_SLOPE_WEIGH_INS}, sur ${MIN_SLOPE_SPAN_DAYS} jours.`
+      `La ligne est la moyenne de tes pesées sur 7 jours, qui lisse l’eau et le sel d’un jour. Sa pente, du ${fullDate(trend.from)} au ${fullDate(trend.to)}, donne ton rythme, sur ${trend.weigh_ins} pesée${trend.weigh_ins > 1 ? 's' : ''}. Il en faut au moins ${MIN_SLOPE_WEIGH_INS}, sur ${MIN_SLOPE_SPAN_DAYS} jours.`
     ),
     h.p(
       `En déficit, la bande part de ta moyenne au début de la phase et descend de ${fmt(loss.min, 2)} à ${fmt(loss.max, 2)} kg par semaine, le rythme convenu.`
@@ -246,7 +246,9 @@ const NutritionPageNoDeps = Html.component({
           AsyncResult.isSuccess(result) &&
             h.p
               .class('lead')
-              .children(weightLead(result.value.status, result.value.trend, result.value.plan))
+              .children(
+                unbroken(weightLead(result.value.status, result.value.trend, result.value.plan))
+              )
         ),
         h.nav
           .class('periods')

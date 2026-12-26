@@ -171,6 +171,7 @@ export const sleepViewOf = (span: SleepSpan, over: Partial<SleepView> = {}): Sle
     span,
     days: span === 'all' ? 400 : span,
     last: nightOf(TODAY),
+    usual: { nights: 30, sleep_s: 26_100, bed_min: 670, wake_min: 1120 },
     nights,
     averages: {
       nights: 3,

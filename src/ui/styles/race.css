@@ -436,7 +436,7 @@
   color: var(--ink-2);
 }
 .seg-effort::before,
-.p-fuel:not(:has(> .seg-water:first-child)) .seg-water::before {
+.seg-water:not(:first-child)::before {
   content: ', ';
 }
 .p-pass {

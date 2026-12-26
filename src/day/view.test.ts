@@ -2,7 +2,6 @@ import { Array as Arr, Option, pipe } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
-import { addDays } from '../days.ts'
 import type { Thing } from '../memory/thing.ts'
 import type { ListedRace } from '../races/races.ts'
 import { SlugSchema } from '../races/slug.ts'
@@ -21,7 +20,6 @@ import {
   planned,
   readings,
   session,
-  sleepNight,
   tooFew,
 } from './testing.ts'
 import type { Situation } from './testing.ts'
@@ -664,17 +662,8 @@ describe('the day', () => {
   })
 
   test('holds the night against the sleep page’s usual one, and the HRV against the verdict', () => {
-    // The 30 nights before last night: their median 7 h 30, the night before them not counted
-    const length = (index: number) => (index % 2 === 0 ? 25_200 : 28_800)
-    const before = Arr.makeBy(31, (index) =>
-      sleepNight(addDays(DAY, index - 31), index === 0 ? 3600 : length(index))
-    )
     const view = dayViewOf(
-      dayInput({
-        clock: '13:00',
-        readings: readings({ hrv: 31 }),
-        sleep_nights: [...before, sleepNight(DAY, 26_460)],
-      })
+      dayInput({ clock: '13:00', readings: readings({ hrv: 31 }), sleep_usual_s: 27_000 })
     )
     expect(view.night).toMatchObject({ sleep_usual_s: 27_000, hrv_normal: 40 })
     expect(view.night?.hrv_limit).toBeLessThan(40)

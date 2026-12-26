@@ -213,7 +213,7 @@ describe('WeekPage', () => {
     const { layer, weeks, moves } = tracked()
     return Effect.gen(function* () {
       const play = yield* page()
-      const seuil = sessionOf('Seuil · 3 × 10 min')
+      const seuil = sessionOf('Seuil · 3\u00A0×\u00A010\u00A0min')
       const pick = Locator.inside(
         seuil,
         HtmlLocator.role('combobox', { name: 'Nouveau jour', hidden: true })
@@ -241,7 +241,7 @@ describe('WeekPage', () => {
     const { layer } = tracked(refusal)
     return Effect.gen(function* () {
       const play = yield* page()
-      const seuil = sessionOf('Seuil · 3 × 10 min')
+      const seuil = sessionOf('Seuil · 3\u00A0×\u00A010\u00A0min')
       const pick = Locator.inside(
         seuil,
         HtmlLocator.role('combobox', { name: 'Nouveau jour', hidden: true })

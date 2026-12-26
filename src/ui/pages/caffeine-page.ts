@@ -11,7 +11,7 @@ import {
   RULE_HOURS,
   STANDARD_COFFEE_MG,
 } from '../../caffeine/kinetics.ts'
-import { clock, dayLabel, fmt } from '../../format.ts'
+import { clock, dayLabel, fmt, unbroken } from '../../format.ts'
 import { CafeCard } from '../caffeine/cafe-card.ts'
 import { CaffeineCurve } from '../caffeine/curve.ts'
 import { SleepComparison } from '../caffeine/sleep-comparison.ts'
@@ -137,7 +137,7 @@ const Method = <M>(h: Html.H<M>, page: CaffeineView) => {
 const Loaded = <M>(h: Html.H<M>, page: CaffeineView, analyses: boolean) => [
   h.div
     .class('page-head')
-    .children(h.div(h.h1('Café'), h.p.class('lead').children(cafeLead(page.today)))),
+    .children(h.div(h.h1('Café'), h.p.class('lead').children(unbroken(cafeLead(page.today))))),
   h.div
     .class('cafe-layout')
     .children(

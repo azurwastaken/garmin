@@ -1,7 +1,7 @@
 import { Array as Arr } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import { fmt } from '../../../format.ts'
+import { fmt, unbroken } from '../../../format.ts'
 import type { HomeSessionView } from '../../../strength/strength.ts'
 import { Icon } from '../../kit/icons.ts'
 import { listed } from '../words.ts'
@@ -22,7 +22,9 @@ export const HomeSection = <M>(h: Html.H<M>, sessions: ReadonlyArray<HomeSession
             .children(
               h.strong(session.name),
               h.small(
-                `${fmt(session.minutes)} min${session.format === 'circuit' ? `, circuit en ${session.rounds} tours` : ''}. ${session.focus}`
+                unbroken(
+                  `${fmt(session.minutes)} min${session.format === 'circuit' ? `, circuit en ${session.rounds} tours` : ''}. ${session.focus}`
+                )
               ),
               session.exercises.length === 0
                 ? h.small(`${session.drills} postures guidées, chronométrées.`)

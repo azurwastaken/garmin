@@ -6,7 +6,7 @@ import type { DayView, Energy, WeekView } from '../../day/day.ts'
 import { minutesSaid } from '../../day/words.ts'
 import { minuteOf } from '../../days.ts'
 import type { Feature } from '../../features.ts'
-import { dayLabel, dayLetter, fmt, hours, plural } from '../../format.ts'
+import { dayLabel, dayLetter, fmt, hours, plural, unbroken } from '../../format.ts'
 import { shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
@@ -49,7 +49,7 @@ const EnergyCard = <M>(h: Html.H<M>, energy: Energy, href: string) => {
   return Card(h, { place: 'meals', icon: 'utensils', title: 'Énergie', href }, [
     h.p.class('hero').children(figure.value, h.small(figure.unit)),
     eaten !== null && target !== null && Bar(h, share(eaten, target)),
-    protein !== null && h.p.class('note').children(protein),
+    protein !== null && h.p.class('note').children(unbroken(protein)),
     protein_g !== null && protein_target_g !== null && Bar(h, share(protein_g, protein_target_g)),
   ])
 }
@@ -64,7 +64,9 @@ const Measure = <M>(
   h.p
     .class('note')
     .children(
-      `${label} ${fmt(measure.value)} ${measure.unit}${measure.normal === null ? '' : `, d’habitude ${fmt(measure.normal)}`}`
+      unbroken(
+        `${label} ${fmt(measure.value)} ${measure.unit}${measure.normal === null ? '' : `, d’habitude ${fmt(measure.normal)}`}`
+      )
     )
 
 // The night on the clock it is slept on, from 20:00 to noon: where it began, where it ended
@@ -189,7 +191,9 @@ const AheadCard = <M>(
             h.span
               .class('note')
               .children(
-                `${race.name}, ${fmt(race.km, 1)} km le ${shortDay(race.date)}${race.predicted_s === null ? '' : `, prédit en ${hours(race.predicted_s)}`}`
+                unbroken(
+                  `${race.name}, ${fmt(race.km, 1)} km le ${shortDay(race.date)}${race.predicted_s === null ? '' : `, prédit en ${hours(race.predicted_s)}`}`
+                )
               )
           ),
       goals.length > 0 &&

@@ -117,10 +117,7 @@
   min-width: 0;
 }
 .session-name {
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .session-when {
   color: var(--muted);

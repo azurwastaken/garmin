@@ -4,7 +4,7 @@ import { Component, Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { ProjectionsView, RunsView } from '../../api/views.ts'
-import { dayLabel, duration, fmt, hours, longDay, sport } from '../../format.ts'
+import { dayLabel, duration, fmt, hours, longDay, sport, unbroken } from '../../format.ts'
 import { SAFE_HIGH, SAFE_LOW } from '../../vision/load.ts'
 import type { TargetRace } from '../../vision/projections.ts'
 import { FIT_WEEKS, MAX_AHEAD_WEEKS, MIN_WEEKS } from '../../vision/trend.ts'
@@ -416,7 +416,7 @@ const Loaded = (
       .children(
         h.div(
           h.h1('Projections'),
-          h.p.class('lead').children(lead ?? 'Ta montre n’a pas encore de prédiction.')
+          h.p.class('lead').children(unbroken(lead ?? 'Ta montre n’a pas encore de prédiction.'))
         )
       ),
     empty

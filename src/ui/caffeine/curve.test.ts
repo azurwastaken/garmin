@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../../caffeine/intake.ts'
 
-import { shapeOf } from './curve.ts'
+import { cutoffPath, shapeOf } from './curve.ts'
 
 // A day of points every hour, Paris taken as UTC for the test: a coffee at 8 h, bed at 23 h
 const at = (hour: number, minute = 0) => Date.UTC(2026, 2, 10, hour, minute)
@@ -49,5 +49,22 @@ describe('shapeOf', () => {
 
   test('draws nothing without two points to join', () => {
     expect(shapeOf({ curve: Arr.take(curve, 6), intakes: [], cutoff, now: null, plot })).toBeNull()
+  })
+})
+
+describe('cutoffPath', () => {
+  const line = { x: 200, from: 32, to: 180 }
+
+  test('is a line from the top to the threshold', () => {
+    expect(cutoffPath(line, null)).toBe('M200.0,32.0V180.0')
+    expect(cutoffPath(line, { left: 40, right: 180, y: 90 })).toBe('M200.0,32.0V180.0')
+  })
+
+  test('leaves the name of now whole where it crosses it', () => {
+    expect(cutoffPath(line, { left: 120, right: 240, y: 90 })).toBe(
+      'M200.0,32.0V74.0 M200.0,96.0V180.0'
+    )
+    // Up against the top, nothing above the name
+    expect(cutoffPath(line, { left: 120, right: 240, y: 44 })).toBe('M200.0,50.0V180.0')
   })
 })

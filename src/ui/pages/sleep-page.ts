@@ -4,8 +4,8 @@ import { Component, Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { INSIGHT_MIN_DAYS, SLEEP_PERIODS } from '../../api/periods.ts'
-import { dayLabel, fmt, hours, hrvStatus } from '../../format.ts'
-import type { SleepNight, SleepSpan, SleepView } from '../../stats.ts'
+import { dayLabel, fmt, hours, hrvStatus, unbroken } from '../../format.ts'
+import type { SleepNight, SleepSpan, SleepView, UsualNight } from '../../stats.ts'
 import { LineChart } from '../charts/line-chart.ts'
 import { shortDay } from '../charts/shared.ts'
 import { StackedColumns } from '../charts/stacked-columns.ts'
@@ -24,10 +24,8 @@ import {
   nightName,
   periodSentence,
   scheduleSentence,
-  usualNight,
   usualWords,
 } from '../sleep/words.ts'
-import type { UsualNight } from '../sleep/words.ts'
 
 // Sleep, read half awake: the lead says last night against the usual one and what it asks of
 // today; the night itself is the figure (its length, its shape on the clock, its stages); the body
@@ -51,7 +49,7 @@ const PERIOD_TITLE: Record<SleepSpan, string> = {
 const PageHead = <M>(h: Html.H<M>, lead: string | null) =>
   h.div
     .class('page-head')
-    .children(h.div(h.h1('Sommeil'), lead !== null && h.p.class('lead').children(lead)))
+    .children(h.div(h.h1('Sommeil'), lead !== null && h.p.class('lead').children(unbroken(lead))))
 
 const Periods = <M>(h: Html.H<M>, days: SleepSpan) =>
   h.nav
@@ -328,14 +326,13 @@ const Loaded = <M>(h: Html.H<M>, view: SleepView, analysis: boolean) => {
         ),
     ]
   }
-  const usual = usualNight(view.nights, night)
   return [
-    PageHead(h, nightLead(night, usual, view.today)),
+    PageHead(h, nightLead(night, view.usual, view.today)),
     h.div.class('sleep-layout').children(
       h.div
         .class('sleep-main')
         .children(
-          NightHero(h, night, usual, view.today),
+          NightHero(h, night, view.usual, view.today),
           PeriodSection(h, view),
           analysis && HelpsSection(h, view)
         ),

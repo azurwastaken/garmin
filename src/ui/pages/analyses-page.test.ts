@@ -298,10 +298,10 @@ describe('AnalysesPage', () => {
         const tagged = HtmlLocator.role('list', { name: 'Nuits notées : journal et compléments' })
         yield* play
           .expect(tagged)
-          .toHaveText(/^Alcool deux bièresNuit du 09\/03\/2026score 71, HRV 48, cœur 52/u)
+          .toHaveText(/^Alcool deux bièresNuit du 9 mars 2026score 71, HRV 48, cœur 52/u)
         yield* play
           .expect(tagged)
-          .toHaveText(/Compléments début de magnésiumNuit du 02\/03\/2026score –, HRV –, cœur –$/u)
+          .toHaveText(/Compléments début de magnésiumNuit du 2 mars 2026score –, HRV –, cœur –$/u)
         // The same score before and since: a weak link, folded, its numbers on demand
         yield* play.expect(Locator.text('Un lien faible')).toExist()
         yield* play

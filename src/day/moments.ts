@@ -3,7 +3,7 @@ import { Array as Arr, DateTime, Option, Order, pipe } from 'effect'
 import { DRINKS } from '../caffeine/intake.ts'
 import type { DrinkKind, Instant } from '../caffeine/intake.ts'
 import { parisWall } from '../days.ts'
-import { mealAt } from '../food/food.ts'
+import { mealAt, USUAL_CLOCKS } from '../food/food.ts'
 import { fmt, hours, sessionName, sport } from '../format.ts'
 import { MEAL_LABELS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
@@ -224,12 +224,8 @@ const mealOf = (meal: MealNoted): Draft =>
     href: AppRoute.Food.href(),
   })
 
-// A main meal's usual clock; a snack is never asked for
-const USUAL: ReadonlyArray<readonly [MealKind, string]> = [
-  ['breakfast', '08:00'],
-  ['lunch', '12:30'],
-  ['dinner', '20:00'],
-]
+// The meals the day expects: a snack is never asked for
+const MAIN_MEALS = ['breakfast', 'lunch', 'dinner'] as const
 const ORDER: Record<MealKind, number> = { breakfast: 0, lunch: 1, snack: 2, dinner: 3 }
 
 // The next main meal not noted, from the one whose window it is, none once a later one is noted,
@@ -242,16 +238,16 @@ const nextMealOf = (
   const current = mealAt(clock)
   const latest = Math.max(-1, ...Arr.map(meals, (meal) => ORDER[meal.meal]))
   return pipe(
-    USUAL,
-    Arr.findFirst(([meal]) => ORDER[meal] >= ORDER[current] && ORDER[meal] > latest),
+    MAIN_MEALS,
+    Arr.findFirst((meal) => ORDER[meal] >= ORDER[current] && ORDER[meal] > latest),
     Option.filter(() => !night),
     Option.match({
       onNone: () => [],
-      onSome: ([meal, usual]) => [
+      onSome: (meal) => [
         draft({
           id: `meal:${meal}`,
           kind: 'meal',
-          clock: usual,
+          clock: USUAL_CLOCKS[meal],
           state: 'ahead',
           title: MEAL_LABELS[meal],
           detail: 'À noter',

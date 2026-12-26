@@ -3,7 +3,7 @@ import { Command, Component, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
-import { fmt, numericDay, plural } from '../../format.ts'
+import { fmt, nearDay, plural, shortDate, withYear } from '../../format.ts'
 import type { Moment, NutrientTotal, SupplementDay } from '../../nutrition/supplements.ts'
 import { Device } from '../strength/device.ts'
 
@@ -37,14 +37,16 @@ const NUTRIENT_LABEL: Record<string, string> = {
 const nutrientName = (slug: string) => NUTRIENT_LABEL[slug] ?? Str.replaceAll(slug, '_', ' ')
 
 // A supplement's rhythm when it is not a daily dose already listed by moment; null for those
-const rhythmLine = (item: SupplementDay['items'][number]): string | null => {
+const rhythmLine = (item: SupplementDay['items'][number], today: string): string | null => {
   const { schedule, every_days: every } = item
   const each = every > 1 ? `tous les ${every} jours` : 'tous les jours'
+  // « demain », « le 2 janvier 2027 »
+  const said = (day: string) => nearDay(day, today) ?? `le ${withYear(shortDate, day, today)}`
   const next = (day: string | null) =>
-    day === null ? 'plus de prise avant l’arrêt' : `prochaine le ${numericDay(day)}`
+    day === null ? 'plus de prise avant l’arrêt' : `prochaine ${said(day)}`
   switch (schedule.kind) {
     case 'upcoming': {
-      return `commence le ${numericDay(schedule.next)}, puis ${each}`
+      return `commence ${said(schedule.next)}, puis ${each}`
     }
     case 'off': {
       return `pas aujourd’hui, ${each}, ${next(schedule.next)}`
@@ -142,7 +144,7 @@ export const SupplementsToday = Html.component({
     const { day } = h.props
     // Keyed by position: two entries may share a name (a product paused, then resumed)
     const rhythms = Arr.flatMap(day.items, (item, index) => {
-      const line = rhythmLine(item)
+      const line = rhythmLine(item, day.today)
       return line === null ? [] : [{ key: index, name: item.name, line }]
     })
     const keys = Arr.flatMap(day.moments, ({ moment, take }) =>
@@ -231,7 +233,7 @@ export const NutrientsFold = <M>(h: Html.H<M>, day: SupplementDay) => {
         .class('sub')
         .children(
           from > day.today
-            ? `À partir du ${numericDay(from)}, quand tous les compléments auront commencé.`
+            ? `À partir du ${withYear(shortDate, from, day.today)}, quand tous les compléments auront commencé.`
             : 'Les compléments en cours.'
         ),
       h.div

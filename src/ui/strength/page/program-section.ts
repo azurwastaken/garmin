@@ -71,7 +71,7 @@ export const ProgramSection = <M>(h: Html.H<M>, view: StrengthView) => {
       .children(
         view.saved
           ? 'Celui convenu avec Claude.'
-          : 'Le programme par défaut du 24/11/2026, demande à Claude de l’adapter.',
+          : 'Le programme par défaut du 24 novembre 2026, demande à Claude de l’adapter.',
         phase === undefined ? '' : ` Doses de la phase « ${phase.label} ». ${phase.note}`
       ),
     h.p

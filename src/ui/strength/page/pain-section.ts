@@ -1,31 +1,42 @@
 import { Array as Arr, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import { dayLabel, plural } from '../../../format.ts'
+import { plainArea } from '../../../anatomy/area.ts'
+import { dayLabel, plural, unbroken } from '../../../format.ts'
 import type { PainFlag } from '../../../strength/pain.ts'
 import type { StrengthView } from '../../../strength/strength.ts'
 import { AppRoute } from '../../routes.ts'
+import { listed } from '../words.ts'
 
 // The journal's pains of the window, then what the pain rule makes of them: the exercises that take
 // their gentle version, folded (each says it too where the session lists it)
 
-const FlagLine = <M>(h: Html.H<M>, flag: PainFlag, labels: Readonly<Record<string, string>>) =>
-  h.li.key(flag.exercise_id).children(
-    h.div.class('line-main').children(
-      h.strong(flag.exercise),
-      h.p.class('note').children(flag.regression),
-      h.small(
-        `Charge ${pipe(
-          flag.structures,
-          Arr.map(
-            (structure) =>
-              `${labels[structure.structure] ?? structure.structure} (${structure.pain}/10${structure.role === 'secondary' ? ', en secondaire' : ''})`
-          ),
-          Arr.join(', ')
-        )}`
-      )
-    )
+// « Pour ton mollet droit (5 sur 10) et ton genou gauche (4 sur 10). »: the areas an exercise is
+// gentle for, the worst first, two muscles of one everyday name said once
+const reasonOf = (flag: PainFlag, labels: Readonly<Record<string, string>>) =>
+  pipe(
+    flag.structures,
+    Arr.map(({ structure, pain }) => {
+      const label = labels[structure] ?? structure
+      return { said: plainArea(label)?.said ?? label, pain }
+    }),
+    Arr.dedupeWith((a, b) => a.said === b.said),
+    Arr.map(({ said, pain }) => unbroken(`${said} (${pain} sur 10)`)),
+    (areas) => `Pour ${listed(areas)}.`
   )
+
+const FlagLine = <M>(h: Html.H<M>, flag: PainFlag, labels: Readonly<Record<string, string>>) =>
+  h.li
+    .key(flag.exercise_id)
+    .children(
+      h.div
+        .class('line-main')
+        .children(
+          h.strong(flag.exercise),
+          h.p.class('note').children(flag.regression),
+          h.small(reasonOf(flag, labels))
+        )
+    )
 
 export const PainSection = <M>(
   h: Html.H<M>,

@@ -1,5 +1,4 @@
 import { assert, describe, test } from '@effect/vitest'
-import { Array as Arr } from 'effect'
 
 import { addDays } from '../../days.ts'
 import type { Regularity } from '../../sleep-insights.ts'
@@ -14,7 +13,6 @@ import {
   periodSentence,
   regularityWords,
   scheduleSentence,
-  usualNight,
   usualWords,
 } from './words.ts'
 
@@ -34,33 +32,6 @@ const averages = (over: Partial<SleepAverages> = {}): SleepAverages => ({
   hrv: 60,
   resting_hr: 48,
   ...over,
-})
-
-describe('usualNight', () => {
-  test('is the median of the 30 nights measured before the last one', () => {
-    const nights = Arr.map(Arr.range(1, 40), (n) =>
-      nightOf(addDays(TODAY, n - 40), { sleep_s: n * 60, bed_min: n })
-    )
-    const last = nightOf(TODAY, { sleep_s: 1 })
-    // Nights 10 to 39 (the 40th is the last one's day), their median 24 h 30 min… in minutes
-    assert.deepStrictEqual(usualNight([...nights, last], last), {
-      nights: 30,
-      sleep_s: 24.5 * 60,
-      bed_min: 24.5,
-      wake_min: 1120,
-    })
-  })
-
-  test('skips the nights not measured, and knows none before the first', () => {
-    const last = nightOf(TODAY)
-    const unmeasured = nightOf(addDays(TODAY, -1), { sleep_s: null })
-    assert.deepStrictEqual(usualNight([unmeasured, last], last), {
-      nights: 0,
-      sleep_s: null,
-      bed_min: null,
-      wake_min: null,
-    })
-  })
 })
 
 describe('gapWords', () => {

@@ -7,7 +7,7 @@ import type { WeekView } from '../../api/views.ts'
 import { METHOD } from '../../coach/week.ts'
 import type { Change, Figure, SessionState, WeekDay, WeekSession } from '../../coach/week.ts'
 import { addDays } from '../../days.ts'
-import { longDay, sessionName, shortDate, withYear } from '../../format.ts'
+import { longDay, sessionName, shortDate, unbroken, withYear } from '../../format.ts'
 import { StackedColumns } from '../charts/stacked-columns.ts'
 import { MoveForm } from '../coach/move-form.ts'
 import { FIGURES, dayParts, heroOf, sessionFigures, weekSpan } from '../coach/week-words.ts'
@@ -90,11 +90,12 @@ const Hero = <M>(h: Html.H<M>, view: WeekView) => {
 
 // The session's name, a link to the activity that did it or to today's strength session
 const SessionName = <M>(h: Html.H<M>, session: WeekSession) => {
+  const name = unbroken(sessionName(session.name))
   if (session.activity !== null) {
     return h.a
       .class('week-session-name')
       .attr('href', AppRoute.Activity.href({ params: { id: String(session.activity) } }))
-      .children(sessionName(session.name))
+      .children(name)
   }
   if (session.player !== null) {
     return h.a
@@ -105,9 +106,9 @@ const SessionName = <M>(h: Html.H<M>, session: WeekSession) => {
           search: { source: 'program', id: session.player, variant: 'gym' },
         })
       )
-      .children(sessionName(session.name))
+      .children(name)
   }
-  return h.span.class('week-session-name').children(sessionName(session.name))
+  return h.span.class('week-session-name').children(name)
 }
 
 const Session = <M>(
@@ -160,7 +161,7 @@ const Day = <M>(h: Html.H<M>, day: WeekDay, view: WeekView) => {
       h.div
         .class('week-day-body')
         .children(
-          day.decision !== null && h.p.class('week-decision').children(day.decision),
+          day.decision !== null && h.p.class('week-decision').children(unbroken(day.decision)),
           day.sessions.length === 0
             ? h.p.class('week-rest').children(day.day < view.today ? 'Repos' : 'Rien de prévu')
             : h.ul
@@ -266,7 +267,9 @@ const WeekHead = <M>(h: Html.H<M>, view: WeekView) =>
       WeekNav(h, view),
       h.h1(titleOf(view)),
       // Empty, the box under it says what comes
-      !view.empty && view.says.length > 0 && h.p.class('lead').children(Arr.join(view.says, ' '))
+      !view.empty &&
+        view.says.length > 0 &&
+        h.p.class('lead').children(unbroken(Arr.join(view.says, ' ')))
     ),
     !view.empty && Hero(h, view)
   )

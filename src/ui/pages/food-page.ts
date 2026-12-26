@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html'
 
 import type { FoodDayView } from '../../api/views.ts'
 import { addDays } from '../../days.ts'
-import { longDay, withYear } from '../../format.ts'
+import { longDay, unbroken, withYear } from '../../format.ts'
 import { AddFood } from '../food/add-food.ts'
 import { DayHero } from '../food/day-foods.ts'
 import { foodLead } from '../food/words.ts'
@@ -69,7 +69,7 @@ const Loaded = <M>(h: Html.H<M>, view: FoodDayView) => {
         h.div(
           DayNav(h, view),
           h.h1('Repas'),
-          h.p.class('lead').children(foodLead(view.eaten, view.target, isToday))
+          h.p.class('lead').children(unbroken(foodLead(view.eaten, view.target, isToday)))
         )
       ),
     h.div.class('with-pane').children(

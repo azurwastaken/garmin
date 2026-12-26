@@ -35,14 +35,14 @@ export const hours = (seconds: number | null | undefined) => {
   return `${Math.floor(minutes / 60)} h ${Str.padStart(String(minutes % 60), 2, '0')}`
 }
 
-// « 9 h 05 », « 45 g », « 3 sur 10 », « 58 à 70 »: a figure kept on one line in a sentence, with
-// its unit or with what it is held against
+// « 9 h 05 », « 45 g », « 3 sur 10 », « 58 à 70 », « 9 × 4 min »: a figure kept on one line in a
+// sentence, with its unit or with what it is held against
 export const unbroken = (text: string) =>
   pipe(
     text,
     Str.replaceAll(/(\d) (h|kcal|kg|mg|g|min|km|ms|m|bpm|%)(?!\p{L})/gu, '$1\u00A0$2'),
     Str.replaceAll(/(\d\u00A0h) (\d\d)(?!\d)/gu, '$1\u00A0$2'),
-    Str.replaceAll(/(\d) (à|sur) (?=\d)/gu, '$1\u00A0$2\u00A0')
+    Str.replaceAll(/(\d) (à|sur|×) (?=\d)/gu, '$1\u00A0$2\u00A0')
   )
 
 // 1:02:05 or 42:05, from seconds
@@ -86,8 +86,8 @@ export const dayLabel = written({ weekday: 'short', day: 'numeric', month: 'shor
 // mardi 28 octobre
 export const longDay = written({ weekday: 'long', day: 'numeric', month: 'long' })
 
-// 28/10/2026
-export const numericDay = written({})
+// 28 octobre 2026
+export const fullDate = written({ day: 'numeric', month: 'long', year: 'numeric' })
 
 // L, a Monday's letter
 export const dayLetter = written({ weekday: 'narrow' })

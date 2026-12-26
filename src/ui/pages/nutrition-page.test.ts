@@ -265,7 +265,7 @@ describe('NutritionPage', () => {
         .expect(
           Locator.inside(
             today,
-            Locator.text('Vitamine D, pas aujourd’hui, tous les 7 jours, prochaine le 15/12/2026.')
+            Locator.text('Vitamine D, pas aujourd’hui, tous les 7 jours, prochaine le 15 décembre.')
           )
         )
         .toExist()
@@ -311,7 +311,7 @@ describe('NutritionPage', () => {
       yield* play
         .expect(Locator.className('levers'))
         .toHaveText(
-          /Pas au quotidienÀ travailler6\s000 pas\/jour · du 12\/11\/2026 au 09\/12\/2026/u
+          /Pas au quotidienÀ travailler6\s000 pas\/jour · du 12 novembre 2026 au 9 décembre 2026/u
         )
     })
   )
@@ -333,7 +333,9 @@ describe('NutritionPage', () => {
         .toHaveText(/^Pas encore de pesée sur cette période\./u)
       yield* play.expect(Locator.text('Hors plan. Aucune phase ne couvre aujourd’hui.')).toExist()
       yield* play.expect(Locator.text('Aucune pesée.')).toExist()
-      yield* play.expect(Locator.text('Aucune pesée du 27/11/2026 au 10/12/2026.')).toExist()
+      yield* play
+        .expect(Locator.text('Aucune pesée du 27 novembre 2026 au 10 décembre 2026.'))
+        .toExist()
       yield* play
         .expect(
           Locator.attr(

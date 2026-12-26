@@ -2,9 +2,7 @@ import { Array as Arr, Order, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { clock, hours } from '../../format.ts'
-import type { SleepNight } from '../../stats.ts'
-
-import type { UsualNight } from './words.ts'
+import type { SleepNight, UsualNight } from '../../stats.ts'
 
 // The night as one drawing: from falling asleep to waking on the clock, the usual night behind it,
 // its stages laid end to end by their length in one violet ramp (awake apart), and each stage's

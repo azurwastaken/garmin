@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html'
 import { Json, WebRpcs } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import { parisWall } from '../../days.ts'
-import { clock, numericDay } from '../../format.ts'
+import { clock, fullDate } from '../../format.ts'
 import { MEAL_KINDS, MEAL_LABELS, MealJson } from '../../meals/meal.ts'
 import type { Meal } from '../../meals/meal.ts'
 import type { Plan } from '../../sleep-insights.ts'
@@ -52,10 +52,10 @@ class DeleteMeal extends UiRpc.CommandService<DeleteMeal>()('meals/DeleteMeal', 
 // the buttons come back; no longer than this
 const REFETCH_BUDGET = '10 seconds'
 
-// "Dîner du 26/11/2026 à 20:30"
+// « Dîner du 26 novembre 2026 à 20:30 »
 const mealText = (meal: Meal) => {
   const wall = parisWall(Date.parse(meal.time))
-  return `${MEAL_LABELS[meal.kind]} du ${numericDay(wall.day)} à ${wall.clock}`
+  return `${MEAL_LABELS[meal.kind]} du ${fullDate(wall.day)} à ${wall.clock}`
 }
 
 // Tonight's dinner and tomorrow's light, or why the plan has none yet

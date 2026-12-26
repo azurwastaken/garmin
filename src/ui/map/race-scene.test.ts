@@ -7,6 +7,7 @@ import {
   frameOf,
   GLIDE_MS,
   groundOf,
+  inwards,
   middle,
   orbitCamera,
   pressed,
@@ -138,6 +139,19 @@ describe('closer', () => {
   test('goes no closer than the relief is worth, and not at all when the room is full', () => {
     expect(closer({ left: 200, top: 150, right: 201, bottom: 151 }, room, at)?.zoom).toBe(2)
     expect(closer({ left: 0, top: 80, right: 400, bottom: 280 }, room, at)).toBeNull()
+  })
+})
+
+describe('inwards', () => {
+  test('moves a name near an edge to be whole, and leaves the others', () => {
+    expect(inwards({ x: 30, width: 100 }, 360)).toBe(24)
+    expect(inwards({ x: 340, width: 100 }, 360)).toBe(-34)
+    expect(inwards({ x: 180, width: 100 }, 360)).toBe(0)
+  })
+
+  test('leaves a point off the map, and a name wider than the map', () => {
+    expect(inwards({ x: -5, width: 100 }, 360)).toBe(0)
+    expect(inwards({ x: 30, width: 400 }, 360)).toBe(0)
   })
 })
 

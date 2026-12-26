@@ -9,7 +9,7 @@ import type { DashboardView } from '../../api/views.ts'
 import type { DayGoal, DayView, Energy } from '../../day/day.ts'
 import { FEATURES } from '../../features.ts'
 import type { Feature } from '../../features.ts'
-import { fmt, hours, plural } from '../../format.ts'
+import { fmt, hours, plural, unbroken } from '../../format.ts'
 import type { NutritionView } from '../../nutrition/nutrition.ts'
 import { shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
@@ -68,7 +68,7 @@ const Figure = <M>(h: Html.H<M>, value: string, unit: string | null = null) =>
   h.p.class('board-figure').children(value, unit !== null && h.small(unit))
 
 const Against = <M>(h: Html.H<M>, text: string | null) =>
-  text !== null && h.p.class('board-against').children(text)
+  text !== null && h.p.class('board-against').children(unbroken(text))
 
 type Nights = DashboardView['dashboard']['nights']
 

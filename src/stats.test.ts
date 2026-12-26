@@ -9,6 +9,8 @@ import {
   fitRun,
   noStride,
   put,
+  rows,
+  sql,
   testLayer,
 } from '../test/fixtures.ts'
 
@@ -18,7 +20,7 @@ import { Ingest, Storage } from './ingest.ts'
 import { Statuses } from './morning/statuses.ts'
 import { Nutrition } from './nutrition/nutrition.ts'
 import { DEFAULT_PLAN } from './nutrition/plan.ts'
-import { minutesOf, sleepAverages, Stats, withClock } from './stats.ts'
+import { minutesOf, sleepAverages, Stats, usualNight, withClock } from './stats.ts'
 import type { SleepNight } from './stats.ts'
 import { Logbook } from './strength/logbook.ts'
 import { DEFAULT_PROGRAM, phaseOn } from './strength/program.ts'
@@ -322,6 +324,30 @@ const night = (overrides: Partial<SleepNight>): SleepNight => ({
   ...overrides,
 })
 
+layer(TestLayer, { excludeTestServices: true })('Stats, the usual night', (test) => {
+  test.effect('is that of the 30 nights measured before the last one, whatever the period', () =>
+    Effect.gen(function* () {
+      const today = yield* parisToday
+      // The last night, a night not measured, then 31 nights: the oldest, short, counts for nothing
+      const nights = [
+        { day: today, sleep_s: 20_000 },
+        { day: addDays(today, -1), sleep_s: null },
+        ...Arr.makeBy(31, (index) => ({
+          day: addDays(today, -2 - index),
+          sleep_s: index === 30 ? 60 : 25_000 + (index % 2) * 1000,
+        })),
+      ]
+      yield* Effect.forEach(nights, ({ day, sleep_s }) =>
+        rows(sql`INSERT INTO daily (day, sleep_s) VALUES (${day}, ${sleep_s})`)
+      )
+      const stats = yield* Stats
+      const month = yield* stats.sleep(30)
+      expect(month.usual).toMatchObject({ nights: 30, sleep_s: 25_500 })
+      expect((yield* stats.sleep(90)).usual).toStrictEqual(month.usual)
+    })
+  )
+})
+
 describe('stats helpers', () => {
   test('puts bedtimes and wake times on one axis, in Paris time', () => {
     // Asleep at 03:00, awake at 13:15: the wake time goes past the axis's end, after the bedtime
@@ -347,6 +373,24 @@ describe('stats helpers', () => {
       bed_spread_min: 30,
     })
     expect(sleepAverages([]).sleep_s).toBeNull()
+  })
+
+  test('knows the usual night by its medians, none before the first', () => {
+    const before = Arr.map([60, 120, 600], (minutes) =>
+      night({ sleep_s: minutes * 60, bed_min: minutes, wake_min: 1120 })
+    )
+    expect(usualNight(before)).toStrictEqual({
+      nights: 3,
+      sleep_s: 7200,
+      bed_min: 120,
+      wake_min: 1120,
+    })
+    expect(usualNight([])).toStrictEqual({
+      nights: 0,
+      sleep_s: null,
+      bed_min: null,
+      wake_min: null,
+    })
   })
 
   test('averages the samples per minute, a pace only when moving', () => {

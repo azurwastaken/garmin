@@ -74,7 +74,7 @@ describe('MealCard', () => {
       const play = yield* HtmlPlay.make(MealCard, { plan: PLAN, today: TODAY, meals: [] })
       yield* play.click(dinner)
       assert.deepStrictEqual(tracker.logged, [{ kind: 'dinner' }])
-      yield* play.expect(last).toHaveText('Noté : Dîner du 10/03/2026 à 20:30Annuler')
+      yield* play.expect(last).toHaveText('Noté : Dîner du 10 mars 2026 à 20:30Annuler')
       yield* play.expect(dinner).toBeDisabled(false)
 
       yield* play.click(undo)
@@ -97,7 +97,7 @@ describe('MealCard', () => {
       yield* play.type(HtmlLocator.label('Heure'), '19:45')
       yield* play.click(add)
       assert.deepStrictEqual(tracker.logged, [{ kind: 'dinner', time: '19:45' }])
-      yield* play.expect(last).toHaveText(/Dîner du 10\/03\/2026 à 19:45/u)
+      yield* play.expect(last).toHaveText(/Dîner du 10 mars 2026 à 19:45/u)
 
       // Yesterday's lunch
       yield* play.change(kind, 'lunch')
@@ -105,7 +105,7 @@ describe('MealCard', () => {
       yield* play.type(HtmlLocator.label('Heure'), '12:30')
       yield* play.submit(HtmlLocator.label('Heure'))
       assert.deepStrictEqual(tracker.logged[1], { kind: 'lunch', day: '2026-03-09', time: '12:30' })
-      yield* play.expect(last).toHaveText(/Déjeuner du 09\/03\/2026 à 12:30/u)
+      yield* play.expect(last).toHaveText(/Déjeuner du 9 mars 2026 à 12:30/u)
       // The form keeps what was chosen
       yield* play.expect(kind).toHaveValue('lunch')
     }).pipe(over(hostOf(tracker.calls)))

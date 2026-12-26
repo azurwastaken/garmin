@@ -547,10 +547,6 @@ a.moment-title::after {
   background: var(--meals-tint);
   color: var(--meals-ink);
 }
-.journal > summary {
-  min-height: 24px;
-}
-
 /* When the watch was last read, and the tap that reads it again */
 .watch {
   display: flex;

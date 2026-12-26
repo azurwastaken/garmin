@@ -157,7 +157,7 @@ export const day = Effect.gen(function* () {
   const when = <A, E, R>(feature: Feature, read: Effect.Effect<A, E, R>) =>
     on(feature) ? read.pipe(Effect.catch((error) => left(feature, error))) : Effect.succeed(null)
   const stats = yield* Stats
-  // The sleep page's read: its nights make the usual night, its analysis the plan
+  // The sleep page's read: its usual night, and its analysis for the plan
   const sleep = yield* stats.sleep(INSIGHT_MIN_DAYS)
   const { plan } = sleep.insights
   const board = yield* stats.dashboard({ sleepPlan: plan, strength: on('strength') })
@@ -168,7 +168,7 @@ export const day = Effect.gen(function* () {
     morning: board.morning,
     sleep_plan: plan,
     night: board.night,
-    sleep_nights: sleep.nights,
+    sleep_usual_s: sleep.usual.sleep_s,
     facts: yield* stats.week(today),
     load: { last7: board.last7.training_load, before7: board.previous7.training_load },
     notes: on('journal') ? board.day.notes : [],

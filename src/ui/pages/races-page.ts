@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html'
 
 import type { RacesView } from '../../api/views.ts'
 import { daysBetween } from '../../days.ts'
-import { fmt, hours } from '../../format.ts'
+import { fmt, hours, unbroken } from '../../format.ts'
 import { SlugSchema } from '../../races/slug.ts'
 import { Icon } from '../kit/icons.ts'
 import { RaceProfile } from '../map/race-profile.ts'
@@ -260,7 +260,10 @@ const Loaded = <M>(
     h.header
       .class('page-head')
       .children(
-        h.div.children(h.h1('Courses'), h.p.class('lead').children(racesLead(today, listed)))
+        h.div.children(
+          h.h1('Courses'),
+          h.p.class('lead').children(unbroken(racesLead(today, listed)))
+        )
       ),
     h.div.class('with-pane').children(
       h.div.children(

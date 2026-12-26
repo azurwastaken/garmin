@@ -1,10 +1,8 @@
 import { Array as Arr, Number as Num, Option, String as Str, pipe } from 'effect'
 
-import { areaOf } from '../anatomy/area.ts'
+import { plainArea } from '../anatomy/area.ts'
 import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import { fmt, hours } from '../format.ts'
-import { SIDE_LABEL } from '../journal/body-terms.ts'
-import type { Side } from '../journal/body-terms.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
 import { PAIN_STOP } from '../morning/decision.ts'
@@ -149,46 +147,12 @@ const TREND: Record<BriefInput['pains'][number]['trend'], string> = {
   better: ', et ça baisse',
 }
 
-// The everyday names the catalog gives between parentheses (« gastrocnémien médial (mollet) »), the
-// coach's word for the structure; any other note between parentheses is left out
-const EVERYDAY: ReadonlySet<string> = new Set([
-  'mollet',
-  'quadriceps',
-  'ischio-jambier',
-  'coiffe des rotateurs',
-  'plancher pelvien',
-  'dos du pied',
-  'pommette',
-  'psoas-iliaque',
-  'canal carpien',
-])
-
-// A label as structureLabel writes it, back to the French name and the side
-const nameAndSide = (label: string): readonly [string, Side] =>
-  pipe(
-    Arr.findFirst(['left', 'right'] as const, (side) =>
-      Str.endsWith(`, ${SIDE_LABEL[side]}`)(label)
-    ),
-    Option.match({
-      onNone: () => [label, 'midline'] as const,
-      onSome: (side) => [Str.slice(label, 0, -`, ${SIDE_LABEL[side]}`.length), side] as const,
-    })
-  )
-
 // « gastrocnémien médial (mollet), côté droit » said plainly: « Ton mollet droit est »
 export const painSubject = (label: string): string => {
-  // An id without the anatomy catalog to name it
-  if (/^[a-z0-9_]+$/u.test(label)) {
-    return 'Ta douleur notée est'
-  }
-  const [french, side] = nameAndSide(label)
-  const between = Option.getOrNull(Str.match(/ \(([^)]+)\)/u)(french))?.[1]
-  const name =
-    between !== undefined && EVERYDAY.has(between)
-      ? between
-      : Str.replace(/ \([^)]+\)/u, '')(french)
-  const area = areaOf(name, side)
-  return `${Str.capitalize(area.said)} ${area.plural ? 'sont' : 'est'}`
+  const area = plainArea(label)
+  return area === null
+    ? 'Ta douleur notée est'
+    : `${Str.capitalize(area.said)} ${area.plural ? 'sont' : 'est'}`
 }
 
 // The worst pain as a fact: what to do with it is the morning's decision

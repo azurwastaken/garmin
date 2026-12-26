@@ -1,5 +1,6 @@
 import { Array as Arr, Option, Order, String as Str, pipe } from 'effect'
 
+import { SIDE_LABEL } from '../journal/body-terms.ts'
 import type { Side } from '../journal/body-terms.ts'
 
 // cspell:words intertransversaires lombricaux
@@ -127,4 +128,45 @@ export const areaOf = (french: string, side: Side): Area => {
     said: `${possessive(gender, french)} ${withSide(french, side, gender)}`,
     plural: isPlural(gender),
   }
+}
+
+// The everyday names the catalog gives between parentheses (« gastrocnémien médial (mollet) »), the
+// coach's word for the structure; any other note between parentheses is left out
+const EVERYDAY: ReadonlySet<string> = new Set([
+  'mollet',
+  'quadriceps',
+  'ischio-jambier',
+  'coiffe des rotateurs',
+  'plancher pelvien',
+  'dos du pied',
+  'pommette',
+  'psoas-iliaque',
+  'canal carpien',
+])
+
+// A label as structureLabel writes it, back to the French name and the side
+const nameAndSide = (label: string): readonly [string, Side] =>
+  pipe(
+    Arr.findFirst(['left', 'right'] as const, (side) =>
+      Str.endsWith(`, ${SIDE_LABEL[side]}`)(label)
+    ),
+    Option.match({
+      onNone: () => [label, 'midline'] as const,
+      onSome: (side) => [Str.slice(label, 0, -`, ${SIDE_LABEL[side]}`.length), side] as const,
+    })
+  )
+
+// A label as structureLabel writes it, said plainly: « gastrocnémien médial (mollet), côté droit »
+// is « ton mollet droit »; null for an id without the catalog to name it
+export const plainArea = (label: string): Area | null => {
+  if (/^[a-z0-9_]+$/u.test(label)) {
+    return null
+  }
+  const [french, side] = nameAndSide(label)
+  const between = Option.getOrNull(Str.match(/ \(([^)]+)\)/u)(french))?.[1]
+  const name =
+    between !== undefined && EVERYDAY.has(between)
+      ? between
+      : Str.replace(/ \([^)]+\)/u, '')(french)
+  return areaOf(name, side)
 }

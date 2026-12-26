@@ -13,6 +13,7 @@ import {
   plural,
   sessionName,
   sport,
+  unbroken,
 } from '../../format.ts'
 import { LineChart } from '../charts/line-chart.ts'
 import { zoneParts } from '../charts/parts.ts'
@@ -796,7 +797,7 @@ const ActivityPageNoDeps = Html.component({
                   `${sport(a.sport)}, ${longDay(a.day)} ${Str.slice(a.day, 0, 4)} à ${localTime(a.start_local)}`
                 ),
               h.h1.class('as-is').children(a.name === null ? sport(a.sport) : sessionName(a.name)),
-              lead !== '' && h.p.class('lead').children(lead)
+              lead !== '' && h.p.class('lead').children(unbroken(lead))
             )
           ),
         h.div

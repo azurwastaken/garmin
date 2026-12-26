@@ -350,7 +350,6 @@ a.thread-title:hover {
 .thread-pane > .thread-goals + .journal {
   margin-top: -32px;
 }
-/* A line of its own, not a card's title (`.pane details.card > summary`) */
 .thread-page .thread-pane > .journal > summary {
   min-height: 48px;
   margin: 0;

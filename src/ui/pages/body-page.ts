@@ -7,6 +7,7 @@ import { LAYERS, structureLabel, structureOf } from '../../anatomy/catalog.ts'
 import type { Catalog, Layer as BodyLayer, SideFilter } from '../../anatomy/catalog.ts'
 import { BODY_PERIODS } from '../../api/periods.ts'
 import type { BodyHistoryView } from '../../api/views.ts'
+import { unbroken } from '../../format.ts'
 import { SIDES } from '../../journal/body-terms.ts'
 import type { Side } from '../../journal/body-terms.ts'
 import { heatOf } from '../../journal/history.ts'
@@ -418,13 +419,15 @@ export const BodyPageNoDeps = BodyPageDef.make({
           h.h1('Corps'),
           history !== null &&
             h.p.class('lead').children(
-              bodyLead(
-                Arr.map(history.structures, (trend) => ({
-                  ...trend,
-                  french: trend.names?.french ?? null,
-                })),
-                days,
-                history.to
+              unbroken(
+                bodyLead(
+                  Arr.map(history.structures, (trend) => ({
+                    ...trend,
+                    french: trend.names?.french ?? null,
+                  })),
+                  days,
+                  history.to
+                )
               )
             )
         )

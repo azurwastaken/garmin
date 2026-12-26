@@ -433,7 +433,7 @@ describe('HomePage', () => {
     const { layer } = homeOf({ ...FULL, night })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play.expect(text('Cœur au repos 54 bpm')).toExist()
+      yield* play.expect(text('Cœur au repos 54\u00A0bpm')).toExist()
       yield* play.expect(text('HRV')).toBeAbsent()
     }).pipe(over(layer))
   })

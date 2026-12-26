@@ -35,7 +35,7 @@ import { PAIN_DAYS } from './morning/decision.ts'
 import { AHEAD_DAYS, morningOf, plannedKind } from './morning/morning.ts'
 import type { Morning, PlannedRow } from './morning/morning.ts'
 import { Statuses } from './morning/statuses.ts'
-import { mean, present, round } from './numbers.ts'
+import { mean, median, present, round } from './numbers.ts'
 import { dayType } from './nutrition/day-type.ts'
 import { Nutrition, sessionsOn, z4Floor } from './nutrition/nutrition.ts'
 import { decode } from './polyline.ts'
@@ -378,12 +378,22 @@ export interface SleepAverages {
 // The sleep page's span: nights, or the whole history
 export type SleepSpan = 30 | 90 | 365 | 'all'
 
+// What is usual for a night: the medians of the nights measured before it, null where none is known
+export interface UsualNight {
+  readonly nights: number
+  readonly sleep_s: number | null
+  readonly bed_min: number | null
+  readonly wake_min: number | null
+}
+
 export interface SleepView {
   readonly today: string
   readonly span: SleepSpan
   // How many nights that is
   readonly days: number
   readonly last: SleepNight | null
+  // For the last one, over the USUAL_NIGHTS before it whatever the span
+  readonly usual: UsualNight
   // Every day of the period, oldest first (a night without data has nulls)
   readonly nights: ReadonlyArray<SleepNight>
   readonly averages: SleepAverages
@@ -412,6 +422,20 @@ const PACE =
 const SPEED =
   Statement.literal(`CASE WHEN distance_m > 0 AND moving_s > 0 THEN round(distance_m / moving_s * 3.6, 1)
   ELSE round(avg_speed * 3.6, 1) END`)
+
+// How many nights before the last one make « d’habitude »
+const USUAL_NIGHTS = 30
+
+export const usualNight = (before: ReadonlyArray<SleepNight>): UsualNight => {
+  const middle = (pick: (night: SleepNight) => number | null) =>
+    median(present(Arr.map(before, pick)))
+  return {
+    nights: before.length,
+    sleep_s: middle((night) => night.sleep_s),
+    bed_min: middle((night) => night.bed_min),
+    wake_min: middle((night) => night.wake_min),
+  }
+}
 
 export const sleepAverages = (nights: ReadonlyArray<SleepNight>): SleepAverages => {
   const slept = Arr.filter(nights, (night) => night.sleep_s !== null)
@@ -975,11 +999,18 @@ export class Stats extends Context.Service<
         })
         const [last] = yield* sql<NightRow>`
           SELECT ${NIGHT} FROM daily WHERE sleep_s IS NOT NULL ORDER BY day DESC LIMIT 1`
+        const before =
+          last === undefined
+            ? []
+            : yield* sql<NightRow>`
+                SELECT ${NIGHT} FROM daily WHERE sleep_s IS NOT NULL AND day < ${last.day}
+                ORDER BY day DESC LIMIT ${USUAL_NIGHTS}`
         return {
           today,
           span: asked,
           days: span,
           last: last === undefined ? null : withClock(last),
+          usual: usualNight(Arr.map(before, (night) => withClock(night))),
           nights,
           averages: sleepAverages(rows),
           previous: sleepAverages(previous),

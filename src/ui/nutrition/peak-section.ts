@@ -1,7 +1,7 @@
 import { Array as Arr, Option, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import { fmt, numericDay } from '../../format.ts'
+import { fmt, fullDate } from '../../format.ts'
 import type { Lever, LeverKey } from '../../nutrition/levers.ts'
 import type { NutritionView } from '../../nutrition/nutrition.ts'
 import {
@@ -44,8 +44,8 @@ const goalLines = (goal: Goal, { loss, phase, phases }: Pace): Array<string> => 
       const { min, max } = loss
       const when =
         slowest === null
-          ? `au plus tôt le ${numericDay(fastest.by)}`
-          : `entre le ${numericDay(fastest.by)} et le ${numericDay(slowest.by)}`
+          ? `au plus tôt le ${fullDate(fastest.by)}`
+          : `entre le ${fullDate(fastest.by)} et le ${fullDate(slowest.by)}`
       const weeks =
         slowest === null
           ? `${fmt(fastest.weeks, 1)} semaines au moins`
@@ -56,7 +56,7 @@ const goalLines = (goal: Goal, { loss, phase, phases }: Pace): Array<string> => 
       if (goal.deficit === null || phase === null) {
         return lines
       }
-      const until = `(jusqu’au ${numericDay(phase.to)})`
+      const until = `(jusqu’au ${fullDate(phase.to)})`
       const label = Option.getOrUndefined(
         Arr.findFirst(phases, (next) => next.from > phase.to)
       )?.label
@@ -91,7 +91,7 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
         h.div.class('value').children('–'),
         h.p
           .class('note')
-          .children(`Aucune pesée du ${numericDay(peak.from)} au ${numericDay(peak.to)}.`)
+          .children(`Aucune pesée du ${fullDate(peak.from)} au ${fullDate(peak.to)}.`)
       )
   }
   const pace = { loss: view.plan.loss_kg_per_week, phase: view.phase, phases: view.plan.phases }
@@ -110,7 +110,7 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
         h.p
           .class('note')
           .children(
-            `Il faut au moins ${MIN_LEAN_WEIGH_INS} pesées avec la masse grasse sur ${LEAN_WINDOW_DAYS} jours : ${peak.weigh_ins.with_fat} du ${numericDay(peak.from)} au ${numericDay(peak.to)}.`
+            `Il faut au moins ${MIN_LEAN_WEIGH_INS} pesées avec la masse grasse sur ${LEAN_WINDOW_DAYS} jours : ${peak.weigh_ins.with_fat} du ${fullDate(peak.from)} au ${fullDate(peak.to)}.`
           ),
         target
       )
@@ -124,7 +124,7 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
       h.p
         .class('note')
         .children(
-          `Ta masse maigre, ${kg(peak.lean_kg)} (${kg(peak.weight_kg)} à ${fmt(peak.body_fat_pct, 1)} % de graisse, ${peak.weigh_ins.with_fat} pesées du ${numericDay(peak.from)} au ${numericDay(peak.to)}), gardée, à ${RUNNER_BODY_FAT_PCT.min}–${RUNNER_BODY_FAT_PCT.max} % de graisse : la fourchette d’un coureur d’endurance.`
+          `Ta masse maigre, ${kg(peak.lean_kg)} (${kg(peak.weight_kg)} à ${fmt(peak.body_fat_pct, 1)} % de graisse, ${peak.weigh_ins.with_fat} pesées du ${fullDate(peak.from)} au ${fullDate(peak.to)}), gardée, à ${RUNNER_BODY_FAT_PCT.min}–${RUNNER_BODY_FAT_PCT.max} % de graisse : la fourchette d’un coureur d’endurance.`
         ),
       h.p
         .class('note')
@@ -168,7 +168,7 @@ const leverFacts = (lever: Lever) => {
   const value =
     measured === null
       ? null
-      : `${fmt(measured.value, 2)} ${measured.unit} · du ${numericDay(measured.from)} au ${numericDay(measured.to)}`
+      : `${fmt(measured.value, 2)} ${measured.unit} · du ${fullDate(measured.from)} au ${fullDate(measured.to)}`
   const effect =
     kcal === null
       ? null

@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html'
 
 import { RUNS_SPANS } from '../../api/periods.ts'
 import { addDays } from '../../days.ts'
-import { dayLabel, duration, fmt, pace, shortDate } from '../../format.ts'
+import { dayLabel, duration, fmt, pace, shortDate, unbroken } from '../../format.ts'
 import { median, round } from '../../numbers.ts'
 import type { RunPeriod, RunRow, RunsSpan, RunsView } from '../../stats.ts'
 import { LineChart } from '../charts/line-chart.ts'
@@ -614,7 +614,7 @@ const RunsPageNoDeps = Html.component({
     const empty = value !== null && isEmpty(value)
     return h.main.class('runs').children(
       h.div.class('page-head').children(
-        h.div(h.h1('Tendances'), lead !== null && h.p.class('lead').children(lead)),
+        h.div(h.h1('Tendances'), lead !== null && h.p.class('lead').children(unbroken(lead))),
         !empty &&
           h.nav
             .class('periods')

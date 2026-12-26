@@ -406,7 +406,7 @@ describe('StrengthPage', () => {
       const flags = HtmlLocator.role('list', { name: 'Exercices en version douce', hidden: true })
       yield* play
         .expect(holding(Locator.inside(flags, Locator.tag('li')), Locator.text('Fente bulgare')))
-        .toHaveText(/^Fente bulgare.+Charge droit fémoral, côté droit \(4\/10\)$/u)
+        .toHaveText(/^Fente bulgare.+Pour ton droit fémoral droit \(4\ssur\s10\)\.$/u)
       yield* play
         .expect(Locator.inside(Locator.className('renfo-pains'), Locator.className('renfo-warn')))
         .toHaveText('4/10')
@@ -547,7 +547,7 @@ describe('StrengthPage', () => {
         .expect(
           Locator.inside(
             programme,
-            Locator.text('Le programme par défaut du 24/11/2026', { exact: false })
+            Locator.text('Le programme par défaut du 24 novembre 2026', { exact: false })
           )
         )
         .toHaveText(/Doses de la phase « Bloc marathon de Paris »\. /u)

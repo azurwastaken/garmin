@@ -25,6 +25,7 @@ import {
   closer,
   followCamera,
   frameOf,
+  inwards,
   middle,
   orbitCamera,
   touchMovesMap,
@@ -182,14 +183,20 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
 
   // A name that would cover a more important one is a dot, until the map is closer or turned
   const declutter = () => {
-    const written = uncrowded(
-      Arr.map(names, ({ marker, width, height }) => {
-        const { x, y } = map.project(marker.getLngLat())
-        return { x, y, width, height }
-      })
-    )
+    const boxes = Arr.map(names, ({ marker, width, height }) => {
+      const { x, y } = map.project(marker.getLngLat())
+      return { x: x + inwards({ x, width }, element.clientWidth), y, width, height, point: x }
+    })
+    const written = uncrowded(boxes)
     for (const [i, { marker }] of names.entries()) {
-      marker.getElement().classList.toggle('crowded', written[i] === false)
+      const box = boxes[i]
+      const crowded = written[i] === false
+      marker.getElement().classList.toggle('crowded', crowded)
+      // A dot stays on its point
+      const aside = box === undefined || crowded ? 0 : Math.round(box.x - box.point)
+      if (marker.getOffset().x !== aside) {
+        marker.setOffset([aside, 0])
+      }
     }
   }
 
