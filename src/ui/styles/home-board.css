@@ -1,1 +1,455 @@
-/* The home as a board: every figure of the day at a glance */
+/* The home as a board (ui/day/home-board.ts): a compact head, the day as a band of 24 hours, then
+   tiles whose size says their weight. Two columns on a phone; the whole day on one screen of a
+   desktop. */
+.home[data-home='board'] {
+  gap: 24px;
+}
+
+/* --- The head: the hello on one line, the coach's first sentence, the one thing to do --- */
+.board-head {
+  display: grid;
+  gap: 12px;
+}
+.board-hello .kicker {
+  min-height: 44px;
+  margin: 0;
+  padding-right: 52px;
+  color: var(--ink-2);
+}
+.board-hello h1 {
+  font-size: 36px;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.board-coach {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.board-words {
+  max-width: 34em;
+  font: var(--voice-weight) 19px/1.35 var(--voice);
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+.board-more {
+  max-width: 48em;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+:is(.board-words, .board-more) a {
+  color: var(--ink);
+  font-weight: 640;
+  text-decoration-color: var(--day);
+  text-decoration-thickness: 2px;
+  white-space: nowrap;
+}
+.board-head > .cta {
+  justify-self: start;
+}
+
+/* --- The day as a band --- */
+.day-band {
+  margin: 0;
+}
+.day-band svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.band-track {
+  fill: var(--dial-dark);
+}
+.band-lit {
+  fill: var(--dial-lit);
+}
+.band-hour {
+  fill: var(--muted);
+  font: 400 13px var(--figure);
+}
+.band-hour.major {
+  fill: var(--ink);
+  font-weight: 700;
+}
+.band-piece rect {
+  fill: color-mix(in srgb, var(--place) 38%, var(--dial-lit));
+}
+.band-piece.done rect {
+  fill: var(--place);
+}
+.band-piece text {
+  fill: var(--place-ink);
+  font: 640 13px var(--sans);
+}
+.band-piece.done text {
+  fill: var(--place-on);
+}
+.band-pin circle {
+  fill: var(--surface);
+  stroke: var(--place);
+  stroke-width: 2;
+}
+.band-pin .glyph {
+  color: var(--place-ink);
+}
+.band-pin:is([data-state='done'], [data-state='now']) circle {
+  fill: var(--place);
+}
+.band-pin[data-state='done'] circle {
+  stroke: var(--surface);
+}
+.band-pin[data-state='now'] .glyph {
+  color: var(--place-on);
+}
+.band-pin[data-state='late'] circle {
+  fill: var(--critical);
+  stroke: var(--critical);
+}
+.band-pin[data-state='late'] .glyph {
+  color: var(--surface);
+}
+.band-pin[data-state='missed'] circle {
+  stroke: var(--axis);
+}
+.band-pin[data-state='missed'] .glyph {
+  color: var(--muted);
+}
+.band-now line {
+  stroke: var(--day);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.band-now text {
+  fill: var(--day-ink);
+  font: 700 13px var(--figure);
+}
+
+/* --- The tiles --- */
+.board-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: 12px;
+  margin: 0;
+}
+.board-tile {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  gap: 4px;
+  min-width: 0;
+  padding: 16px;
+}
+.board-tiles > .card.board-tile {
+  margin: 0;
+}
+.board-tile.wide,
+.board-tile.tall {
+  grid-column: span 2;
+}
+.board-tile > h2:first-child {
+  font-size: 13px;
+}
+.board-tile > h2 + * {
+  margin-top: 8px;
+}
+.board-tile h2 a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  margin: -12px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.board-tile h2 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--round-4);
+}
+.board-tile h2 a:focus-visible {
+  outline: none;
+}
+.board-tile:has(h2 a:focus-visible) {
+  outline: 2px solid var(--place);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .board-tile:hover h2 a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+}
+.board-figure {
+  font: 700 32px/1 var(--figure);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.board-figure small {
+  margin-left: 4px;
+  color: var(--muted);
+  font: 540 13px/1 var(--sans);
+  letter-spacing: 0;
+}
+.board-against {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.board-tile > * + .board-against {
+  margin-top: 0;
+}
+.board-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.board-side {
+  color: var(--muted);
+  font: 400 14px/1 var(--figure);
+  white-space: nowrap;
+}
+.ring.small {
+  width: 44px;
+  background:
+    radial-gradient(closest-side, var(--surface) calc(100% - 6px), transparent calc(100% - 5px)),
+    conic-gradient(var(--place) var(--share, 0%), var(--wash) 0);
+}
+.board-tile .bar {
+  height: 8px;
+  margin-top: 8px;
+}
+
+/* A line over its usual band, its last point marked */
+.board-spark {
+  position: relative;
+  align-self: end;
+  height: 36px;
+  margin-top: 8px;
+}
+.board-spark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.board-line {
+  fill: none;
+  stroke: var(--place);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.board-band {
+  fill: var(--place-tint);
+}
+.board-spark i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--place);
+  translate: -50% -50%;
+}
+
+/* Columns from one floor, the last one apart: this week, or last night */
+.board-columns {
+  display: flex;
+  align-self: end;
+  align-items: flex-end;
+  gap: 2px;
+  height: 40px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.board-columns li {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  height: 100%;
+}
+.board-columns i {
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, var(--place) 30%, var(--wash));
+}
+.board-columns li.last {
+  margin-left: 6px;
+}
+.board-columns li.last i {
+  background: var(--place);
+}
+
+/* The weeks to the race, a dot each */
+.board-weeks {
+  display: flex;
+  align-self: end;
+  gap: 3px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.board-weeks li {
+  flex: 1 1 0;
+  max-width: 8px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--place);
+}
+
+.board-goals,
+.board-ticks {
+  display: grid;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.board-goals {
+  gap: 12px;
+}
+.board-goals li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  font-size: 14px;
+}
+.board-goals .bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  margin-top: 4px;
+}
+.board-goal {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-ticks li {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+}
+.board-ticks li:first-child {
+  border-top: 0;
+}
+.board-tick-main {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.board-tick-main small {
+  color: var(--muted);
+}
+.board-ticks li[data-state='late'] small {
+  color: var(--critical);
+}
+.board-ticks li[data-state='done'] .board-tick-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.board-ticks button.tick {
+  margin-right: -8px;
+}
+.board-tiles > [role='alert'] {
+  grid-column: 1 / -1;
+}
+/* The journal, folded, a line under the board rather than another card */
+.home[data-home='board'] > .journal {
+  margin: 0;
+  padding: 0 4px;
+  background: none;
+}
+.home[data-home='board'] > .journal > summary {
+  min-height: 44px;
+}
+
+@media (min-width: 600px) {
+  .board-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 16px 32px;
+  }
+  .board-hello .kicker {
+    min-height: 24px;
+    margin-bottom: 4px;
+    padding: 0;
+  }
+  .board-hello h1 {
+    font-size: 44px;
+  }
+  .board-coach {
+    grid-column: 1;
+  }
+  .board-head > .cta {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    align-self: end;
+  }
+  .board-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  }
+  .board-tile {
+    padding: 20px;
+  }
+  .board-tile.tall {
+    grid-column: auto;
+    grid-row: span 2;
+  }
+}
+@media (min-width: 600px) and (max-width: 1023px) {
+  /* The goals end the board across it: no hole beside them */
+  .board-tiles > .board-tile:last-of-type.wide {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1024px) {
+  /* The whole day on one screen: the page ends with the board */
+  .view:has(> .home[data-home='board']) {
+    padding-bottom: 32px;
+  }
+  /* One column: the head, the band and the tiles each across the page */
+  .home[data-home='board'] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .board-tile {
+    padding: 16px 20px;
+  }
+  .board-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .board-coach {
+    grid-column: 2;
+    align-self: end;
+  }
+  .board-head > .cta {
+    grid-row: auto;
+    grid-column: 3;
+  }
+  .board-tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .board-tile.broad {
+    grid-column: span 2;
+  }
+  .board-tile.tall {
+    grid-column: -2;
+  }
+}
