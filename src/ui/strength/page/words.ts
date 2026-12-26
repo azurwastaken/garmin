@@ -1,5 +1,6 @@
 import { Array as Arr, Option, String as Str, pipe } from 'effect'
 
+import { plainArea } from '../../../anatomy/area.ts'
 import { addDays, daysBetween } from '../../../days.ts'
 import { fmt, longDay, nearDay, plural } from '../../../format.ts'
 import type { Progression } from '../../../strength/history.ts'
@@ -189,3 +190,31 @@ export const changeWords = ({ change, unit }: Progress) => {
   }
   return `${change > 0 ? '+' : '−'}${fmt(size, unit === 'kg' ? 1 : 0)}\u00A0${UNIT_WORD[unit]}`
 }
+
+// A pain's area as the home says it, capitalised, then its anatomical name when that says more:
+// « gastrocnémien médial (mollet), côté droit » is « Mollet droit », « gastrocnémien médial »
+export const painName = (label: string) => {
+  const area = plainArea(label)
+  if (area === null) {
+    return { name: Str.capitalize(label), anatomy: null }
+  }
+  // « ton mollet droit » without its possessive
+  const name = Str.capitalize(Str.replace(/^\S+ /u, '')(area.said))
+  const anatomy = pipe(
+    label,
+    Str.replace(/, côté (?:gauche|droit)$/u, ''),
+    Str.replace(/ \([^)]+\)/u, '')
+  )
+  return {
+    name,
+    anatomy: Str.startsWith(Str.toLowerCase(anatomy))(Str.toLowerCase(name)) ? null : anatomy,
+  }
+}
+
+// A text's first sentence, cut before a list (« : ») too, ended by its full stop: what a card says
+// in one line, the whole text in a fold
+export const firstSentence = (text: string) =>
+  pipe(
+    Str.match(/^(.+?)(?: :|\. )/u)(text),
+    Option.match({ onNone: () => text, onSome: (found) => `${found[1]}.` })
+  )

@@ -9,6 +9,8 @@ import {
   flagWords,
   leadOf,
   nextWords,
+  painName,
+  firstSentence,
   progressOf,
   spokenDay,
   stripOf,
@@ -163,5 +165,42 @@ describe('progressOf', () => {
     assert.isNull(one.change)
     assert.isNull(changeWords(one))
     assert.strictEqual(changeWords(of([point({ seconds: 30 }), point({ seconds: 30 })])), 'stable')
+  })
+})
+
+describe('painName', () => {
+  test('the plain name first, capitalised, the anatomical one when it says more', () => {
+    assert.deepStrictEqual(painName('gastrocnémien médial (mollet), côté droit'), {
+      name: 'Mollet droit',
+      anatomy: 'gastrocnémien médial',
+    })
+    assert.deepStrictEqual(painName('tendon d’Achille, côté gauche'), {
+      name: 'Tendon d’Achille gauche',
+      anatomy: null,
+    })
+    assert.deepStrictEqual(painName('moyen fessier, côté gauche'), {
+      name: 'Moyen fessier gauche',
+      anatomy: null,
+    })
+    assert.deepStrictEqual(painName('rectus_femoris_r'), {
+      name: 'Rectus_femoris_r',
+      anatomy: null,
+    })
+  })
+})
+
+describe('firstSentence', () => {
+  test('cuts at the first full stop or list, and leaves one sentence whole', () => {
+    assert.strictEqual(
+      firstSentence(
+        'Le lourd et lent soigne le tendon par la charge : haltères, barre. À la maison, non.'
+      ),
+      'Le lourd et lent soigne le tendon par la charge.'
+    )
+    assert.strictEqual(
+      firstSentence('Déjà prévu ce jour-là. Garde le renfo.'),
+      'Déjà prévu ce jour-là.'
+    )
+    assert.strictEqual(firstSentence('Une seule phrase.'), 'Une seule phrase.')
   })
 })

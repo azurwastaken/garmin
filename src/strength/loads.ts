@@ -337,7 +337,7 @@ export const adviseLoad = (input: LoadInput): LoadAdvice => {
         ...base,
         kg,
         basis: 'convert',
-        why: `Nouvelle dose (${target} répétitions), ${kgLabel(kg)} d’après ton 1RM estimé de ${kgLabel(Num.round(best, 1))}.`,
+        why: `Nouvelle dose (${target} répétitions), ${kgLabel(kg)} d’après ta charge max estimée de ${kgLabel(Num.round(best, 1))}.`,
       }
     }
   }

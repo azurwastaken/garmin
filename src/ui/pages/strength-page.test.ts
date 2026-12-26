@@ -501,7 +501,7 @@ describe('StrengthPage', () => {
         .expect(Locator.inside(lunge, Locator.className('renfo-move-now')))
         .toHaveText('16kg+2,7 kg')
       yield* play.expect(Locator.inside(lunge, chart('Fente bulgare, 2 séances'))).toExist()
-      yield* play.expect(chart('Fente bulgare (kg, 1RM estimé)')).toExist()
+      yield* play.expect(chart('Fente bulgare (kg, charge max estimée)')).toExist()
       yield* play.expect(chart('Gainage latéral (secondes tenues)')).toExist()
       const history = fold('Historique')
       yield* play

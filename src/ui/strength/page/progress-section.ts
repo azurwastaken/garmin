@@ -14,7 +14,11 @@ import type { Progress } from './words.ts'
 // Each movement's progress in one line: its name, its curve, where it is now and how far it came;
 // the dated chart on a tap; the programme's first movements, the others folded
 
-const UNIT_LABEL = { kg: 'kg, 1RM estimé', s: 'secondes tenues', reps: 'répétitions' } as const
+const UNIT_LABEL = {
+  kg: 'kg, charge max estimée',
+  s: 'secondes tenues',
+  reps: 'répétitions',
+} as const
 const UNIT_SHORT = { kg: 'kg', s: 's', reps: 'reps' } as const
 
 // The movements shown before the fold

@@ -98,7 +98,7 @@ const warningOf = (day: WeekDay): string | null =>
         day.calendar,
         Arr.map((name) => `« ${name} »`),
         Arr.join(', ')
-      )} déjà au calendrier ce jour-là. Avec deux séances programmées, la montre risque de ne plus proposer la course. Garde le renfo hors calendrier, lance-le depuis Entraînements, ou choisis un autre jour.`
+      )} est déjà au calendrier ce jour-là. Avec deux séances programmées, la montre risque de ne plus proposer la course. Garde le renfo hors calendrier, lance-le depuis Entraînements, ou choisis un autre jour.`
 
 // Every way to pick `size` of `items`, in order
 const combinations = <A>(items: ReadonlyArray<A>, size: number): Array<Array<A>> => {

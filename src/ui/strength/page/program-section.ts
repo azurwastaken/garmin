@@ -129,7 +129,7 @@ export const Evidence = <M>(
         .class('renfo-reasons-list')
         .children(
           h.li(
-            `La règle des ${rule.threshold}/10. Une structure notée à ${rule.threshold}/10 ou plus sur la carte du corps ces ${rule.days} derniers jours fait passer l’exercice qui la charge à sa version douce.`
+            `Une douleur notée à ${rule.threshold} sur 10 ou plus sur la carte du corps ces ${rule.days} derniers jours fait passer l’exercice qui la charge à sa version douce. Pendant la séance, arrête-toi si la douleur dépasse ${rule.threshold} sur 10.`
           ),
           h.li(
             'Deux séances par semaine, 48 h d’écart, jamais la veille d’une séance de qualité ou de la sortie longue. Les jours durs durs, les jours faciles faciles.'
@@ -141,7 +141,7 @@ export const Evidence = <M>(
             ' 2016.'
           ),
           h.li(
-            'Le renfo lourd et lent (tempo 3-0-3) soigne la tendinopathie rotulienne aussi bien que l’excentrique, avec de meilleurs résultats durables. Kongsgaard et al., ',
+            'Le renfo lourd et lent (3 s pour descendre, 3 s pour remonter) soigne la tendinopathie rotulienne aussi bien que l’excentrique, avec de meilleurs résultats durables. Kongsgaard et al., ',
             h.em('Scand J Med Sci Sports'),
             ' 2009.'
           )

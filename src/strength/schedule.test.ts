@@ -56,7 +56,9 @@ describe('placing the week', () => {
       'après la séance de qualité (« VMA » dans la séance) : jours durs durs, jours faciles faciles'
     )
     // A run already in the calendar that day: the coach is told before the push
-    expect(placement.slots[1]?.warning).toContain('« Plan - VMA » déjà au calendrier ce jour-là')
+    expect(placement.slots[1]?.warning).toContain(
+      '« Plan - VMA » est déjà au calendrier ce jour-là'
+    )
   })
 
   test('keeps 48 h from another strength session, the Sunday before included', () => {

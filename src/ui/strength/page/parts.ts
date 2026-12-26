@@ -6,6 +6,8 @@ import type { Place, Variant } from '../../../strength/program.ts'
 import { Icon } from '../../kit/icons.ts'
 import { AppRoute } from '../../routes.ts'
 
+import { firstSentence } from './words.ts'
+
 // What the Renfo page's sections share: the muscles in words, the player's links, where a session
 // is best done
 
@@ -36,7 +38,17 @@ export const Start = <M>(
     .class('cta', options.quiet === true && 'quiet')
     .children(options.quiet === true ? null : Icon(h, 'play', 18), options.label)
 
-// Where a session is best done, and why, in one line
-export const PlaceNote = <M>(h: Html.H<M>, place: Place | undefined) =>
+// Where a session is best done, and why; `short`, its reason's first sentence, the whole of it
+// in the card's fold
+export const PlaceNote = <M>(
+  h: Html.H<M>,
+  place: Place | undefined,
+  options?: { readonly short: boolean }
+) =>
   place !== undefined &&
-  h.p.class('note place').children(h.strong(`${PLACE_LABEL[place.best]}.`), ` ${place.why}`)
+  h.p
+    .class('note place')
+    .children(
+      h.strong(`${PLACE_LABEL[place.best]}.`),
+      ` ${options?.short === true ? firstSentence(place.why) : place.why}`
+    )

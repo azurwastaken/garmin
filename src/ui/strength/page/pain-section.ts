@@ -8,6 +8,8 @@ import type { StrengthView } from '../../../strength/strength.ts'
 import { AppRoute } from '../../routes.ts'
 import { listed } from '../words.ts'
 
+import { painName } from './words.ts'
+
 // The journal's pains of the window, then what the pain rule makes of them: the exercises that take
 // their gentle version, folded (each says it too where the session lists it)
 
@@ -52,20 +54,26 @@ export const PainSection = <M>(
     h.h2(`Tes douleurs, ${days} jours`),
     view.pains.length === 0
       ? h.p.class('note').children('Aucune douleur notée, rien à alléger.')
-      : h.ul
-          .class('lines')
-          .children(
-            Arr.map(view.pains, (pain) =>
-              h.li
-                .key(pain.structure)
-                .children(
-                  h.span.class('line-main').children(pain.label, h.small(dayLabel(pain.day))),
-                  h.span
-                    .class('renfo-score', pain.pain >= threshold && 'renfo-warn')
-                    .children(`${pain.pain}/10`)
-                )
-            )
-          ),
+      : h.ul.class('lines').children(
+          Arr.map(view.pains, (pain) => {
+            const { name, anatomy } = painName(pain.label)
+            return h.li
+              .key(pain.structure)
+              .children(
+                h.span
+                  .class('line-main')
+                  .children(
+                    name,
+                    h.small(
+                      anatomy === null ? dayLabel(pain.day) : `${anatomy} · ${dayLabel(pain.day)}`
+                    )
+                  ),
+                h.span
+                  .class('renfo-score', pain.pain >= threshold && 'renfo-warn')
+                  .children(`${pain.pain}/10`)
+              )
+          })
+        ),
     view.pains.length > 0 &&
       view.flags.length === 0 &&
       h.p
