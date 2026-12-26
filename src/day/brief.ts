@@ -3,6 +3,7 @@ import { Array as Arr, Number as Num, Option, String as Str, pipe } from 'effect
 import { plainArea } from '../anatomy/area.ts'
 import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import { fmt, hours } from '../format.ts'
+import type { PainTrend } from '../journal/history.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
 import { PAIN_STOP } from '../morning/decision.ts'
@@ -32,7 +33,7 @@ export interface BriefInput {
   readonly pains: ReadonlyArray<{
     readonly label: string
     readonly latest: number
-    readonly trend: 'worse' | 'steady' | 'better'
+    readonly trend: PainTrend
   }>
   // Today's
   readonly activities: ReadonlyArray<WeekActivity>
@@ -77,7 +78,34 @@ const AFTER_SHORT: Record<Light, string> = {
   red: ', et ton corps demande du repos.',
 }
 
-const judgedLine = (light: Light, sleep_s: number | null): Line => {
+type Judged = Extract<Verdict, { kind: 'judged' }>
+
+const MEASURE_WORDS = { hrv: 'ta HRV', resting_hr: 'ta FC au repos' }
+
+// « ta HRV n’a pas été mesurée cette nuit »: what is missing, said as it is
+const missingWords = (missing: Judged['missing_only']) =>
+  Arr.join(
+    Arr.map(missing, ({ measure, tonight }) =>
+      tonight
+        ? `${MEASURE_WORDS[measure]} n’a pas été mesurée cette nuit`
+        : `pas encore assez de nuits pour la normale de ${MEASURE_WORDS[measure]}`
+    ),
+    ' et '
+  )
+
+// A light held orange by a missing measure alone says the fact, not a body that recovers
+const missingLine = (missing: Judged['missing_only'], sleep_s: number | null): Line => {
+  const said = missingWords(missing)
+  if (sleep_s === null) {
+    return [`${Str.capitalize(said)}.`]
+  }
+  return [isShort(sleep_s) ? 'Nuit courte, ' : 'Tu as dormi ', nightLink(sleep_s), `, ${said}.`]
+}
+
+const judgedLine = ({ light, missing_only }: Judged, sleep_s: number | null): Line => {
+  if (Arr.isReadonlyArrayNonEmpty(missing_only)) {
+    return missingLine(missing_only, sleep_s)
+  }
   if (sleep_s === null) {
     const body = {
       green: 'Ton cœur est calme ce matin.',
@@ -127,7 +155,7 @@ const nightLine = (input: BriefInput): Line | null => {
       return ['Encore quelques nuits avant de lire ta récupération.']
     }
     case 'judged': {
-      return judgedLine(verdict.light, sleep_s)
+      return judgedLine(verdict, sleep_s)
     }
   }
 }
@@ -469,12 +497,13 @@ const actionOf = (input: BriefInput): Brief['action'] => {
     : null
 }
 
-// Run 0,8 of a race's distance, the race is run; without a distance on either side, a run of an
-// hour. A warm-up or the ride to the start is not it
+// A run of 0,8 of a race's distance, the race is run; without a distance on either side, a run of
+// an hour. A warm-up or the ride to the start is not it
 const isTheRace = (race: DayRace) => (activity: WeekActivity) =>
-  race.km > 0 && activity.km !== null && activity.km > 0
+  Str.includes('running')(activity.sport) &&
+  (race.km > 0 && activity.km !== null && activity.km > 0
     ? activity.km >= race.km * 0.8
-    : Str.includes('running')(activity.sport) && activity.minutes >= 60
+    : activity.minutes >= 60)
 
 // A race of today that is run: the day goes on as any other
 const raceRun = ({ race, activities }: BriefInput) =>

@@ -137,8 +137,29 @@ export const nearDay = (day: string, today: string) => {
 export const dayWords = (day: string, today: string) =>
   nearDay(day, today) ?? (day === addDays(today, -2) ? 'avant-hier' : withYear(longDay, day, today))
 
+const NUMBERS = [
+  'zéro',
+  'une',
+  'deux',
+  'trois',
+  'quatre',
+  'cinq',
+  'six',
+  'sept',
+  'huit',
+  'neuf',
+  'dix',
+]
+
+// « une », « trois »: a count of feminine things in words, up to ten
+export const numberWord = (count: number): string | undefined => NUMBERS[count]
+
 // Whether a phrase starts with a vowel, accented or not: « que », « de » and « ta » elide before it
 export const vowelFirst = (phrase: string) => /^[aeiouy]/iu.test(Str.normalize('NFD')(phrase))
+
+// « de 12 min », « d’une heure », « d’hier »: « de » elides before a vowel and the mute h of « hier »
+export const ofWords = (phrase: string) =>
+  vowelFirst(phrase) || Str.startsWith('hier')(phrase) ? `d’${phrase}` : `de ${phrase}`
 
 // « 14 h », « 9 h 30 », from 14:00 and 09:30: a clock as it is said in a sentence, kept on one line
 export const clockSaid = (clock: string) => {

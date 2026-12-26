@@ -1,9 +1,10 @@
 import { String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
+import { DEFAULT_PLAN } from '../../nutrition/plan.ts'
 import type { Status, Trend } from '../../nutrition/trend.ts'
 
-import { weightLead } from './words.ts'
+import { statusText, weightLead } from './words.ts'
 
 const PLAN = { stall_after_days: 21 }
 
@@ -65,5 +66,28 @@ describe('weightLead', () => {
     ).toBe(
       'Pas encore assez de pesées pour une tendance. Pèse-toi le matin, plusieurs fois par semaine.'
     )
+  })
+})
+
+describe('statusText', () => {
+  const statuses: ReadonlyArray<Status> = [
+    'on-track',
+    'too-fast',
+    'slow',
+    'stalled',
+    'too-few',
+    'maintenance',
+    'no-phase',
+  ]
+
+  // A weight that rises is slow too: the advice says the fact, never « ça avance »
+  test('says a slow trend as it is, under the plan’s target', () => {
+    expect(said(statusText('slow', DEFAULT_PLAN).advice)).toBe(
+      'Moins de 0,3 kg perdus par semaine, sous la cible du plan.'
+    )
+  })
+
+  test.for(statuses)('joins no two clauses with a colon, %s', (status) => {
+    expect(statusText(status, DEFAULT_PLAN).advice).not.toMatch(/ : /u)
   })
 })

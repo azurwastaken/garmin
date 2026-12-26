@@ -42,7 +42,7 @@ export const todayOf = (
     cutoff: { at: at('12:52'), clock: '13:52' },
     cutoff_passed: false,
     rule_cutoff: { at: at('13:42'), clock: '14:42' },
-    one_more: over.cutoff_passed === true ? null : { at: at('12:52'), clock: '13:52' },
+    one_more: over.cutoff_passed === true ? null : { at: at('12:40'), clock: '13:40' },
     short_night: { kind: 'fine', sleep_h: 7.5 },
     ...over,
   }

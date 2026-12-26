@@ -5,8 +5,8 @@ import type { Catalog } from '../anatomy/catalog.ts'
 import { addDays } from '../days.ts'
 import { clock } from '../format.ts'
 import type { Side } from '../journal/body-terms.ts'
-import { bodyHistory } from '../journal/history.ts'
-import type { BodyNote } from '../journal/history.ts'
+import { bodyHistory, painTrend } from '../journal/history.ts'
+import type { BodyNote, PainTrend } from '../journal/history.ts'
 import { round } from '../numbers.ts'
 import { dayType, isStrength, plannedType, stillPlanned } from '../nutrition/day-type.ts'
 import type { DoneSession, PlannedSession } from '../nutrition/day-type.ts'
@@ -82,9 +82,10 @@ interface MorningPain {
   readonly zone: PainZone
   readonly latest: number
   readonly worst: number
-  // Its trend over the days: the latest minus the first
+  // Its change over the days: the latest minus the first
   readonly change: number
-  readonly trend: 'worse' | 'steady' | 'better'
+  // Its latest note against the one before (painTrend)
+  readonly trend: PainTrend
   readonly last_day: string
 }
 
@@ -190,13 +191,6 @@ const dayOf = (
   }
 }
 
-const trendOf = (change: number): MorningPain['trend'] => {
-  if (change > 0) {
-    return 'worse'
-  }
-  return change < 0 ? 'better' : 'steady'
-}
-
 const painsOf = (
   day: string,
   notes: ReadonlyArray<BodyNote>,
@@ -218,7 +212,7 @@ const painsOf = (
         latest: trend.latest_pain,
         worst: trend.max_pain,
         change: trend.change,
-        trend: trendOf(trend.change),
+        trend: painTrend(trend.series),
         last_day: trend.last_day,
       }
     })

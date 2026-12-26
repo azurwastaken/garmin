@@ -100,7 +100,7 @@ describe('CafeCard', () => {
         .toHaveText('Nuit courte (5 h 30) et déjà 2 boissons')
         .expect(starting('La caféine masque la fatigue'))
         .toHaveText(
-          /Le mieux : plus de café après 13:52, 10 à 20 min dehors .* viser le coucher de 23:30 ce soir\. Dormir trop peu fait manger environ 385 kcal de plus par jour/u
+          /Plus de café après 13:40\. Passe 10 à 20 min dehors .* vise le coucher de 23:30 ce soir\. Dormir trop peu fait manger environ 385 kcal de plus par jour/u
         )
         .props({
           today: todayOf(two, {
@@ -109,7 +109,9 @@ describe('CafeCard', () => {
           }),
         })
         .expect(starting('La caféine masque la fatigue'))
-        .toHaveText(/Le mieux : plus de café aujourd’hui \(le seuil de 13:52 est passé\), 10 à 20/u)
+        .toHaveText(
+          /l’endormissement\. Plus de café aujourd’hui, il serait encore là au coucher\. Passe 10 à 20/u
+        )
         // Before the cut-off, but the two already drunk leave no room for a third
         .props({
           today: todayOf(two, {
@@ -118,7 +120,7 @@ describe('CafeCard', () => {
           }),
         })
         .expect(starting('La caféine masque la fatigue'))
-        .toHaveText(/Le mieux : plus de café aujourd’hui, 10 à 20/u)
+        .toHaveText(/l’endormissement\. Plus de café aujourd’hui\. Passe 10 à 20/u)
         // A short night before the second drink starts no loop yet
         .props({
           today: todayOf([espresso], {

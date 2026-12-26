@@ -1,7 +1,6 @@
 import { Array as Arr, Option, String as Str, pipe } from 'effect'
 
-import { addDays } from '../days.ts'
-import { longDay, sessionName } from '../format.ts'
+import { dayWords, longDay, sessionName } from '../format.ts'
 import { lighterSession } from '../strength/lighter.ts'
 import type { LighterSession, StrengthMove } from '../strength/lighter.ts'
 import type { Light } from '../today.ts'
@@ -317,9 +316,6 @@ export const nextFreeDay = (
   )
 }
 
-const dayWord = (today: string, day: string) =>
-  day === addDays(today, 1) ? 'demain' : longDay(day)
-
 const lightenText = (moves: ReadonlyArray<StrengthMove>) => {
   if (moves.length === 0) {
     return 'Version allégée, moitié des séries, sans excentrique ni sauts'
@@ -364,7 +360,7 @@ const restText = (
   const to = nextFreeDay(ahead, session.kind, input.strengthDaysApart)
   return to === null
     ? said('Repos, saute-la, aucun jour libre sûr cette semaine')
-    : said(`Repos, décale à ${dayWord(input.day, to)}`, to)
+    : said(`Repos, décale à ${dayWords(to, input.day)}`, to)
 }
 
 const sessionText = (

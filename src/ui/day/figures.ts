@@ -1,8 +1,9 @@
 import { Number as Num } from 'effect'
 import type { Html } from 'effect/ui/html'
 
-import type { DayGoal, Energy } from '../../day/day.ts'
-import { fmt } from '../../format.ts'
+import type { DayGoal, DayRace, Energy } from '../../day/day.ts'
+import { fmt, hours } from '../../format.ts'
+import { shortDay } from '../charts/shared.ts'
 
 // The figures the arrangements of the home page share, in the same words. A total with a food
 // without its kcal or its proteins is a lower bound: « au moins » what is eaten, « environ » what is
@@ -23,6 +24,10 @@ export const energyFigure = (energy: Energy) => {
     ? { value: fmt(left), unit: about ? 'kcal à manger, environ' : 'kcal à manger' }
     : { value: fmt(-left), unit: about ? 'kcal de plus, au moins' : 'kcal de plus' }
 }
+
+// « 26,3 km le 12 avr., prédit en 2 h 56 »
+export const raceSaid = (race: Pick<DayRace, 'km' | 'date' | 'predicted_s'>) =>
+  `${fmt(race.km, 1)} km le ${shortDay(race.date)}${race.predicted_s === null ? '' : `, prédit en ${hours(race.predicted_s)}`}`
 
 // « Protéines 80 g sur 130 », « 130 g de protéines à viser »
 export const proteinSaid = (energy: Energy) => {

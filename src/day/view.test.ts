@@ -1,10 +1,14 @@
 import { Array as Arr, Option, pipe } from 'effect'
 import { describe, expect, test } from 'vitest'
 
+import { anatomyCatalog } from '../../test/fixtures.ts'
 import { instantOf } from '../caffeine/intake.ts'
+import { addDays } from '../days.ts'
+import { bodyHistory } from '../journal/history.ts'
 import type { Thing } from '../memory/thing.ts'
 import type { ListedRace } from '../races/races.ts'
 import { SlugSchema } from '../races/slug.ts'
+import { bodyLead } from '../ui/body/words.ts'
 
 import { painSubject } from './brief.ts'
 import type { Brief, Span } from './day.ts'
@@ -345,6 +349,31 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     ],
   ],
   [
+    'an orange from a measure only missing',
+    { clock: '07:42', readings: readings({ hrv: null }), planned: [session('Footing 45’')] },
+    [
+      'Bonjour.',
+      'Tu as dormi 7 h 21, ta HRV n’a pas été mesurée cette nuit.',
+      'Fais la séance prévue.',
+      '[Voir la séance → /semaine]',
+    ],
+  ],
+  [
+    'an orange from a measure only missing, the watch off at night',
+    {
+      clock: '07:42',
+      readings: readings({ hrv: null }),
+      night: null,
+      planned: [session('Footing 45’')],
+    },
+    [
+      'Bonjour.',
+      'Ta HRV n’a pas été mesurée cette nuit.',
+      'Fais la séance prévue.',
+      '[Voir la séance → /semaine]',
+    ],
+  ],
+  [
     'away with a pain',
     {
       clock: '08:00',
@@ -508,7 +537,8 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       clock: '13:00',
       races: [raceOn(DAY)],
       activities: [
-        activity(1, '11:30', { sport: 'cycling', minutes: 20, elapsed_minutes: 20, km: 7 }),
+        // As long as the race: a ride is never the race
+        activity(1, '11:30', { sport: 'cycling', minutes: 50, elapsed_minutes: 50, km: 22 }),
       ],
     },
     [
@@ -806,11 +836,40 @@ describe('the day', () => {
     expect(view.brief.lines[0]?.[0]).toStrictEqual({ text: 'La synchro Garmin', href: '/garmin' })
   })
 
+  test('names the last coffee at the last one more, not at the cut-off of a coffee alone', () => {
+    const lastCoffee = (today: ReturnType<typeof caffeine>) =>
+      Arr.findFirst(
+        dayViewOf(dayInput({ clock: '08:30', caffeine: today })).moments,
+        (moment) => moment.title === 'Dernier café'
+      )
+    expect(lastCoffee(caffeine())).toMatchObject({ value: { clock: '13:40' } })
+    expect(Option.isNone(lastCoffee(caffeine({ one_more: null })))).toBe(true)
+  })
+
   test('a plan sets tonight’s bed', () => {
     const view = dayViewOf(dayInput({ clock: '22:05', plan: planned(690, 1170) }))
     expect(Arr.findFirst(view.moments, (moment) => moment.kind === 'bed')).toMatchObject({
       value: { clock: '23:30', state: 'now', detail: 'pour 8 h 00 de sommeil' },
     })
+  })
+})
+
+describe('a pain that rises or falls', () => {
+  const from = addDays(DAY, -2)
+  test.for([
+    [[3, 6, 4], 'Ton tendon rotulien droit est à 4 sur 10, et ça baisse.', 'va mieux'],
+    [[6, 3, 4], 'Ton tendon rotulien droit est à 4 sur 10, et ça monte.', 'fait plus mal'],
+  ] as const)('%j: the home and the body page say the same', ([levels, home, body]) => {
+    const pains = Arr.map(levels, (level, index) =>
+      pain(level, 'patellar_ligament_r', addDays(from, index))
+    )
+    expect(said(dayViewOf(dayInput({ clock: '07:42', pains })).brief)).toContain(home)
+    const history = bodyHistory({ from, to: DAY }, pains, anatomyCatalog)
+    const structures = Arr.map(history.structures, (trend) => ({
+      ...trend,
+      french: trend.names?.french ?? null,
+    }))
+    expect(bodyLead(structures, 7, DAY)).toContain(`Ton tendon rotulien droit ${body}`)
   })
 })
 

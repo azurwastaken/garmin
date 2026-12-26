@@ -1,6 +1,14 @@
 import { Array as Arr, Option, String as Str } from 'effect'
 
-import { clockSaid, fmt, longDay, nearDay, weekdayName, withYear } from '../../format.ts'
+import {
+  clockSaid,
+  fmt,
+  longDay,
+  nearDay,
+  numberWord,
+  weekdayName,
+  withYear,
+} from '../../format.ts'
 import type { Due } from '../../memory/due.ts'
 import type { Thing, Things } from '../../memory/thing.ts'
 
@@ -50,22 +58,8 @@ export const rowWhen = (due: Due | null, today: string, shelf: ShelfKey | 'done'
   }
 }
 
-const NUMBERS = [
-  'zéro',
-  'une',
-  'deux',
-  'trois',
-  'quatre',
-  'cinq',
-  'six',
-  'sept',
-  'huit',
-  'neuf',
-  'dix',
-]
-
 // « une », « trois », « 12 »: a count of things in words while it is short
-const counted = (count: number) => NUMBERS[count] ?? fmt(count)
+const counted = (count: number) => numberWord(count) ?? fmt(count)
 const things = (count: number) => `${counted(count)} ${count > 1 ? 'choses' : 'chose'}`
 const sentence = (text: string) => `${Str.capitalize(text)}.`
 
