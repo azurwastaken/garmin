@@ -5,20 +5,23 @@ import { Html } from 'effect/ui/html'
 import { WatchWidth } from './shared.ts'
 
 // The route, drawn on a local plane (no map tiles: nothing leaves the app): a 2px line, the start
-// a ringed hollow dot, the finish a filled one.
+// a ringed hollow dot, the finish a filled one, and where the charts' cursor is, a larger dot.
 //
 // Props:
 //   points  the track, in order: [latitude, longitude] pairs, in degrees
 //   title   the drawing's label
+//   cursor? a point to mark, [latitude, longitude], or null
 //
 //   RouteMap(h, {
 //     key: 'route',
 //     props: { points: activity.route, title: `Tracé de ${activity.name ?? 'l’activité'}` },
 //   })
 
+const LatLon = Schema.Tuple([Schema.Finite, Schema.Finite])
 const RouteMapProps = Schema.Struct({
-  points: Schema.Array(Schema.Tuple([Schema.Finite, Schema.Finite])),
+  points: Schema.Array(LatLon),
   title: Schema.String,
+  cursor: Schema.optional(Schema.NullOr(LatLon)),
 })
 
 const RouteMapMessage = UiSchema.TaggedEnum({ ResizedChart: { width: Schema.Finite } })
@@ -38,11 +41,17 @@ const spanOf = ([min, max]: Pair) => {
 }
 
 // The track fitted in a box of that width: its height (the track's own proportions, between 180
-// and 360 pixels), its line and its two ends. East is right and north is up, a degree of longitude
-// shortened as it is at the start's latitude.
-export const projectRoute = (points: ReadonlyArray<Pair>, width: number) => {
+// pixels and 360 or six tenths of the width, the larger), its line, its two ends and the cursor's
+// place. East is right and north is up, a degree of longitude shortened as it is at the start's
+// latitude.
+export const projectRoute = (
+  points: ReadonlyArray<Pair>,
+  width: number,
+  cursor: Pair | null = null
+) => {
   const lat0 = ((points[0]?.[0] ?? 0) * Math.PI) / 180
-  const projected = Arr.map(points, ([lat, lon]): Pair => [lon * Math.cos(lat0), -lat])
+  const plane = ([lat, lon]: Pair): Pair => [lon * Math.cos(lat0), -lat]
+  const projected = Arr.map(points, plane)
   const xs = extent(Arr.map(projected, (p) => p[0]))
   const ys = extent(Arr.map(projected, (p) => p[1]))
   const [minX] = xs
@@ -50,7 +59,12 @@ export const projectRoute = (points: ReadonlyArray<Pair>, width: number) => {
   const spanX = spanOf(xs)
   const spanY = spanOf(ys)
   const margin = 14
-  const height = Math.round(Num.clamp((width * spanY) / spanX, { minimum: 180, maximum: 360 }))
+  const height = Math.round(
+    Num.clamp((width * spanY) / spanX, {
+      minimum: 180,
+      maximum: Math.max(360, Math.round(width * 0.6)),
+    })
+  )
   const scale = Math.min((width - margin * 2) / spanX, (height - margin * 2) / spanY)
   const offsetX = (width - spanX * scale) / 2
   const offsetY = (height - spanY * scale) / 2
@@ -71,6 +85,7 @@ export const projectRoute = (points: ReadonlyArray<Pair>, width: number) => {
     path,
     start: at(projected[0] ?? [0, 0]),
     end: at(projected.at(-1) ?? [0, 0]),
+    cursor: cursor === null ? null : at(plane(cursor)),
   }
 }
 
@@ -88,7 +103,7 @@ export const RouteMap = Html.component({
     if (points.length < 2) {
       return h.p.class('note muted').children('Pas de tracé GPS.')
     }
-    const { height: H, path, start, end } = projectRoute(points, W)
+    const { height: H, path, start, end, cursor } = projectRoute(points, W, h.props.cursor ?? null)
     return h.div
       .class('chart route')
       .onMount(WatchWidth().pipe(Mount.map((width) => RouteMapMessage.ResizedChart({ width }))))
@@ -110,7 +125,16 @@ export const RouteMap = Html.component({
             fill: 'var(--ink)',
             stroke: 'var(--surface)',
             'stroke-width': '2',
-          })
+          }),
+          cursor !== null &&
+            h.circle.class('route-cursor').attrs({
+              cx: String(cursor[0]),
+              cy: String(cursor[1]),
+              r: '7',
+              fill: 'var(--series-1)',
+              stroke: 'var(--surface)',
+              'stroke-width': '2.5',
+            })
         ),
         h.div
           .class('legend')
