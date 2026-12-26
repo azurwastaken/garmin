@@ -1,0 +1,204 @@
+/* Pastel: candy washes, everything round, a colour a place. A card takes its place's own wash, the
+   one filled button is a raspberry, the type is a rounded sans, fat in the titles; at night, as the
+   system asks, the same sweets in the dark. After the soft product pages of the day, for the mood
+   alone. A theme is its tokens; how a part is drawn is in src/ui/styles, the same for every theme,
+   and the few rules below only make what pastel is itself. src/ui/themes.test.ts holds the text at
+   4.5:1 and the marks at 3:1, in both. */
+/* Served by the app itself (public/fonts, SIL OFL): nothing leaves for a font service */
+@font-face {
+  font-family: 'SN Pro';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('/fonts/sn-pro.woff2') format('woff2');
+}
+:root {
+  color-scheme: light;
+  --page: #faf5fd;
+  --surface: #ffffff;
+  /* What is sunk in either: a track, a chosen row, a quiet button */
+  --wash: #ebe5f3;
+  /* The one chosen of a few, raised on their track */
+  --chosen: #ffffff;
+  --ink: #241a35;
+  --ink-2: #4e4060;
+  --muted: #695d7b;
+  /* Gridlines; the hairline between two rows; a chart's axis; a field's boundary */
+  --grid: #e9e4ef;
+  --line: #dfd8e7;
+  --axis: #847996;
+  --field: #847996;
+  --ring: #dfd8e7;
+  /* The one filled button, the only loud colour */
+  --accent: #d90d63;
+  --accent-ink: #ffffff;
+  /* The five places: a fill for the marks, an ink for the words, a wash for the cards, and what is
+     written on the fill */
+  --day: #da5324;
+  --day-ink: #993613;
+  --day-tint: #fedfd1;
+  --day-on: #160d22;
+  --sport: #057bbc;
+  --sport-ink: #006095;
+  --sport-tint: #d3eeff;
+  --sport-on: #ffffff;
+  --meals: #a47703;
+  --meals-ink: #755402;
+  --meals-tint: #feecb8;
+  --meals-on: #160d22;
+  --health: #9864e2;
+  --health-ink: #6b3baa;
+  --health-tint: #eadbfe;
+  --health-on: #160d22;
+  --ahead: #008561;
+  --ahead-ink: #006c4e;
+  --ahead-tint: #ccf7e5;
+  --ahead-on: #ffffff;
+  /* The light behind the top of the day, by the part of it, its white clouds and the sun's halo
+     (ui/day/sky.ts); the dial's face, lit and dark */
+  --sky-morning: #ffd1c0;
+  --sky-afternoon: #ace0fe;
+  --sky-evening: #fbc5e2;
+  --sky-night: #c6c0f5;
+  --sky-clouds: 0.8;
+  --sky-halo: 0.45;
+  --dial-lit: #ffffff;
+  --dial-dark: #e7def7;
+  --dial-track: rgba(74, 40, 110, 0.06);
+  /* Heart rate zones: lilac, a blue darker and darker, then the red line */
+  --zone-1: #a99fbd;
+  --zone-2: #54a6e3;
+  --zone-3: #366bd3;
+  --zone-4: #35247b;
+  --zone-5: #d21d53;
+  --zone-1-ink: #160d22;
+  --zone-2-ink: #160d22;
+  --zone-3-ink: #ffffff;
+  --zone-4-ink: #ffffff;
+  --zone-5-ink: #ffffff;
+  --good: #02704d;
+  --critical: #ba022f;
+  --warning-ink: #885703;
+  /* The race map's ground, low to high, and the hillshade's shade and light */
+  --relief-1: #f3eff8;
+  --relief-2: #ece8f2;
+  --relief-3: #e6e1eb;
+  --relief-4: #dfdbe5;
+  --relief-5: #d9d5de;
+  --relief-shade: #d5d1da;
+  --relief-light: #ffffff;
+  /* How the 3D body is drawn (src/ui/body/scene.ts): ink, its contours */
+  --body-drawing: ink;
+  /* One rounded sans for the words, the controls and the figures */
+  --voice: 'SN Pro', ui-rounded, system-ui, sans-serif;
+  --voice-weight: 480;
+  --voice-spacing: -0.03em;
+  --sans: 'SN Pro', ui-rounded, system-ui, sans-serif;
+  --figure: 'SN Pro', ui-rounded, system-ui, sans-serif;
+  /* A small one, an axis' or an hour's */
+  --figure-small: var(--figure);
+  --figure-weight: 760;
+  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --round-1: 12px;
+  --round-2: 18px;
+  --round-3: 24px;
+  --round-4: 32px;
+  --pill: 999px;
+  --lift: 0 14px 34px -18px rgba(74, 40, 110, 0.45);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #140d1a;
+    --surface: #201829;
+    --wash: #30263b;
+    --chosen: #524362;
+    --ink: #f4f0f8;
+    --ink-2: #d6cce1;
+    --muted: #ab9eba;
+    --grid: #2c2335;
+    --line: #3a3045;
+    --axis: #786b87;
+    --field: #786b87;
+    --ring: #3a3045;
+    --accent: #ff9cb5;
+    --accent-ink: #1a1326;
+    --day: #ee7149;
+    --day-ink: #ffb7a0;
+    --day-tint: #411f15;
+    --day-on: #1a1326;
+    --sport: #359de4;
+    --sport-ink: #99d2ff;
+    --sport-tint: #112d41;
+    --sport-on: #1a1326;
+    --meals: #c89310;
+    --meals-ink: #eec474;
+    --meals-tint: #34280d;
+    --meals-on: #1a1326;
+    --health: #a679ed;
+    --health-ink: #d3bdfe;
+    --health-tint: #312046;
+    --health-on: #1a1326;
+    --ahead: #34b086;
+    --ahead-ink: #88e0bc;
+    --ahead-tint: #0f3126;
+    --ahead-on: #1a1326;
+    --sky-morning: #521a2a;
+    --sky-afternoon: #0d2f4f;
+    --sky-evening: #4c1943;
+    --sky-night: #291f4f;
+    --sky-clouds: 0.07;
+    --sky-halo: 0.14;
+    --dial-lit: #33283f;
+    --dial-dark: #1a1222;
+    --dial-track: rgba(240, 225, 255, 0.07);
+    --zone-1: #675d7c;
+    --zone-2: #3694d4;
+    --zone-3: #80c2f6;
+    --zone-4: #e0ecff;
+    --zone-5: #fb7188;
+    --zone-1-ink: #ffffff;
+    --zone-2-ink: #1a1326;
+    --zone-3-ink: #1a1326;
+    --zone-4-ink: #1a1326;
+    --zone-5-ink: #1a1326;
+    --good: #76d4a9;
+    --critical: #fd8994;
+    --warning-ink: #f5c66d;
+    --relief-1: #191221;
+    --relief-2: #201928;
+    --relief-3: #282030;
+    --relief-4: #2f2837;
+    --relief-5: #372f3f;
+    --relief-shade: #0c0613;
+    --relief-light: #403848;
+    --lift: 0 14px 34px -16px rgba(0, 0, 0, 0.8);
+  }
+}
+
+/* What makes pastel itself, over the shared parts. A card takes its place's wash; what sits in it on
+   a wash of its own turns white, or it would be lost there */
+:root :is(.card, .hud-panel) {
+  background: var(--place-tint);
+}
+:root :is(.card, .hud-panel) > * {
+  --place-tint: var(--surface);
+  --wash: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+/* Titles fat and close */
+:root h1 {
+  font-weight: 820;
+}
+:root :is(h2, h3) {
+  font-weight: 720;
+}
+:root .card > :is(h2, h3):first-child,
+:root .card-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+/* The one loud button sits on its own soft shade */
+:root :is(button.primary, a.cta:not(.quiet), .say-button) {
+  font-weight: 700;
+  box-shadow: 0 12px 24px -14px var(--accent);
+}

@@ -2,7 +2,7 @@
    recorder, a city at night). A cold black, ice lines and amber light, thin rules, corner marks on
    a panel, a ruler under a title, the words and the figures in a DIN, the clocks in a mono. Always
    dark, whatever the system asks. A theme is its tokens; how a part is drawn is in src/ui/styles,
-   the same for the three, and the rules below only add what makes the screen itself: the glow of
+   the same for every theme, and the rules below only add what makes the screen itself: the glow of
    the dial, the panels' marks, their arrival. Every colour is an opaque token: src/ui/themes.test.ts
    holds the text at 4.5:1, the marks at 3:1 and the series to the data-viz bar. */
 /* Served by the app itself (public/fonts, SIL OFL). D-DIN has two weights: a weight under 600 is its
@@ -120,6 +120,8 @@
   --voice-spacing: 0;
   --sans: 'D-DIN', 'DIN Alternate', 'Bahnschrift', system-ui, sans-serif;
   --figure: 'D-DIN', 'DIN Alternate', 'Bahnschrift', system-ui, sans-serif;
+  /* A small one, an axis' or an hour's */
+  --figure-small: var(--figure);
   --figure-weight: 700;
   --mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --round-1: 2px;

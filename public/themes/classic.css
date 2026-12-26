@@ -1,8 +1,8 @@
 /* The app's own look, light and dark: warm paper and white cards, the coach's words in a serif, the
    controls in a grotesque, every figure in a watch face's DIN, and a colour a place (the day, the
    sport, the meals, the health, what is ahead). A theme is its tokens; how a part is drawn is in
-   src/ui/styles, the same for the three. src/ui/themes.test.ts holds the text at 4.5:1 and the marks
-   at 3:1, in both. */
+   src/ui/styles, the same for every theme. src/ui/themes.test.ts holds the text at 4.5:1 and the
+   marks at 3:1, in both. */
 /* Served by the app itself (public/fonts, SIL OFL): nothing leaves for a font service */
 @font-face {
   font-family: 'Newsreader';
@@ -116,6 +116,8 @@
   --voice-spacing: -0.02em;
   --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --figure: 'D-DIN', 'Archivo', system-ui, sans-serif;
+  /* A small one, an axis' or an hour's */
+  --figure-small: var(--figure);
   --figure-weight: 700;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   --round-1: 8px;

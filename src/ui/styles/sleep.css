@@ -81,7 +81,7 @@
   gap: 8px;
   min-width: 96px;
   margin-bottom: 8px;
-  font: 700 15px/1 var(--figure);
+  font: 700 15px/1 var(--figure-small);
   font-variant-numeric: tabular-nums;
 }
 .night-track {
@@ -110,7 +110,7 @@
   height: 16px;
   margin-top: 16px;
   color: var(--muted);
-  font: 400 13px/1 var(--figure);
+  font: 400 13px/1 var(--figure-small);
 }
 .night-ticks span {
   position: absolute;
@@ -252,7 +252,7 @@
   right: 0;
   translate: 0 -50%;
   color: var(--muted);
-  font: 400 13px/1 var(--figure);
+  font: 400 13px/1 var(--figure-small);
 }
 .schedule-hour::after {
   content: '';
@@ -300,7 +300,7 @@
   justify-content: space-between;
   margin: 8px 0 0 48px;
   color: var(--muted);
-  font: 400 13px/1 var(--figure);
+  font: 400 13px/1 var(--figure-small);
 }
 .schedule .legend {
   margin: 0 0 12px;
@@ -455,7 +455,7 @@
   background: var(--axis);
 }
 .assoc-value {
-  font: 700 14px/1 var(--figure);
+  font: 700 14px/1 var(--figure-small);
   text-align: end;
   font-variant-numeric: tabular-nums;
 }

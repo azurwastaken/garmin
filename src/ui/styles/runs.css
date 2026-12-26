@@ -16,7 +16,7 @@
 }
 .runs-chart-title b {
   color: var(--ink);
-  font: 700 16px/1 var(--figure);
+  font: 700 16px/1 var(--figure-small);
   font-variant-numeric: tabular-nums;
 }
 .runs-hero .runs-chart-title {
@@ -72,7 +72,7 @@
   margin-top: 8px;
 }
 .runs .pane .line-side b {
-  font: 700 17px/1 var(--figure);
+  font: 700 17px/1 var(--figure-small);
 }
 .runs .pane .facts + .note {
   margin-top: 12px;

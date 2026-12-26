@@ -64,7 +64,7 @@
 }
 .band-hour {
   fill: var(--ink-2);
-  font: 400 13px var(--figure);
+  font: 400 13px var(--figure-small);
 }
 .band-hour.major {
   fill: var(--ink);
@@ -120,7 +120,7 @@
 }
 .band-now text {
   fill: var(--day-ink);
-  font: 700 13px var(--figure);
+  font: 700 13px var(--figure-small);
 }
 
 /* --- The tiles --- */
@@ -209,7 +209,7 @@
 }
 .board-side {
   color: var(--muted);
-  font: 400 14px/1 var(--figure);
+  font: 400 14px/1 var(--figure-small);
   white-space: nowrap;
 }
 .board-ring {

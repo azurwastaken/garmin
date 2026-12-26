@@ -73,6 +73,11 @@ const HOLOGRAM = [
   ['theme-color', '#05080a'],
 ]
 
+const AURORA = [
+  ['apple-mobile-web-app-status-bar-style', 'black'],
+  ['theme-color', '#0b0b21'],
+]
+
 describe('App', () => {
   test.effect('shows the core’s places only until a part is turned on', () =>
     Effect.gen(function* () {
@@ -242,6 +247,9 @@ describe('App', () => {
 
   test.effect.each([
     { name: /^Papier/u, sheet: '/themes/paper.css' },
+    { name: /^Pastel/u, sheet: '/themes/pastel.css' },
+    { name: /^Piste/u, sheet: '/themes/track.css' },
+    { name: /^Aurore/u, sheet: '/themes/aurora.css' },
     { name: /^Hologramme/u, sheet: '/themes/hologram.css' },
   ])('swaps the stylesheet with the theme: $sheet', ({ name, sheet }) =>
     Effect.gen(function* () {
@@ -256,6 +264,9 @@ describe('App', () => {
   test.effect.each([
     { theme: 'classic', bars: LIGHT },
     { theme: 'paper', bars: LIGHT },
+    { theme: 'pastel', bars: LIGHT },
+    { theme: 'track', bars: LIGHT },
+    { theme: 'aurora', bars: AURORA },
     { theme: 'hologram', bars: HOLOGRAM },
   ] as const)('serves the page with its theme’s bars: $theme', ({ theme, bars }) =>
     Effect.gen(function* () {

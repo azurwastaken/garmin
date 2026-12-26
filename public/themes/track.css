@@ -1,0 +1,289 @@
+/* Piste: a race day. Concrete and white, black type as tall as a bib's number, and one fluorescent
+   yellow that marks what counts: a figure in the coach's words, the place one is in, the words on
+   the black button. The top of the day is a flat field of colour, cut on a slant. At night, as the
+   system asks, the stadium's lights: black, white and the same yellow. After sportswear and results
+   sheets, for the mood alone. A theme is its tokens; how a part is drawn is in src/ui/styles, the
+   same for every theme, and the few rules below only make what the track is itself.
+   src/ui/themes.test.ts holds the text at 4.5:1 and the marks at 3:1, in both. */
+/* Served by the app itself (public/fonts, SIL OFL): nothing leaves for a font service */
+@font-face {
+  font-family: 'Big Shoulders';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/big-shoulders.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/archivo.woff2') format('woff2');
+}
+:root {
+  color-scheme: light;
+  --page: #f0f1f3;
+  --surface: #ffffff;
+  /* What is sunk in either: a track, a chosen row, a quiet button */
+  --wash: #e0e2e4;
+  /* The one chosen of a few, raised on their track */
+  --chosen: #ffffff;
+  --ink: #0b0c0e;
+  --ink-2: #36383b;
+  --muted: #5e6165;
+  /* Gridlines; the hairline between two rows; a chart's axis; a field's boundary */
+  --grid: #dee0e1;
+  --line: #cfd1d3;
+  --axis: #84868a;
+  --field: #84868a;
+  --ring: #0b0c0e;
+  /* The one filled button, and the highlighter: a ground, never a letter on the page */
+  --accent: #0b0c0e;
+  --accent-ink: #dbfc1e;
+  --volt: #dbfc1e;
+  --volt-ink: #0b0c0e;
+  /* The five places, as loud as a club's shirt: a fill for the marks, an ink for the words, a tint
+     for the quiet ground, and what is written on the fill */
+  --day: #ee3c0b;
+  --day-ink: #a92501;
+  --day-tint: #ffe7df;
+  --day-on: #0b0c0e;
+  --sport: #014bee;
+  --sport-ink: #003dcb;
+  --sport-tint: #e1ecff;
+  --sport-on: #ffffff;
+  --meals: #ae7406;
+  --meals-ink: #784e00;
+  --meals-tint: #faeec9;
+  --meals-on: #0b0c0e;
+  --health: #d30186;
+  --health-ink: #9e0163;
+  --health-tint: #fce3ee;
+  --health-on: #ffffff;
+  --ahead: #038268;
+  --ahead-ink: #04614d;
+  --ahead-tint: #d3f6ea;
+  --ahead-on: #ffffff;
+  /* The field of colour behind the top of the day, by the part of it: flat, no cloud nor halo
+     (ui/day/sky.ts); the dial's face, lit and dark */
+  --sky-morning: #d9f74e;
+  --sky-afternoon: #aedffe;
+  --sky-evening: #ffa475;
+  --sky-night: #b0bedc;
+  --sky-clouds: 0;
+  --sky-halo: 0;
+  --dial-lit: #ffffff;
+  --dial-dark: #dadcdf;
+  --dial-track: rgba(11, 12, 14, 0.06);
+  /* Heart rate zones: grey, a blue darker and darker, then the red line */
+  --zone-1: #a2a5a8;
+  --zone-2: #5aa3ec;
+  --zone-3: #014bee;
+  --zone-4: #061c6c;
+  --zone-5: #e40908;
+  --zone-1-ink: #0b0c0e;
+  --zone-2-ink: #0b0c0e;
+  --zone-3-ink: #ffffff;
+  --zone-4-ink: #ffffff;
+  --zone-5-ink: #ffffff;
+  --good: #02703f;
+  --critical: #c50124;
+  --warning-ink: #845502;
+  /* The race map's ground, low to high, and the hillshade's shade and light */
+  --relief-1: #edeff0;
+  --relief-2: #e6e8ea;
+  --relief-3: #e0e1e3;
+  --relief-4: #d9dbdd;
+  --relief-5: #d3d4d6;
+  --relief-shade: #cfd0d2;
+  --relief-light: #ffffff;
+  /* How the 3D body is drawn (src/ui/body/scene.ts): ink, its contours */
+  --body-drawing: ink;
+  /* The coach and the controls in a grotesque, the titles and the figures in a tall condensed */
+  --voice: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --voice-weight: 480;
+  --voice-spacing: 0;
+  --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --figure: 'Big Shoulders', 'Archivo', system-ui, sans-serif;
+  /* A small one, an axis' or an hour's: too narrow in the condensed */
+  --figure-small: 'Archivo', system-ui, sans-serif;
+  --figure-weight: 800;
+  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --round-1: 3px;
+  --round-2: 6px;
+  --round-3: 6px;
+  --round-4: 8px;
+  --pill: 6px;
+  --lift: 0 0 0 1px var(--line), 0 12px 24px -18px rgba(11, 12, 14, 0.6);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #090a0c;
+    --surface: #161719;
+    --wash: #232528;
+    --chosen: #424549;
+    --ink: #f6f7f8;
+    --ink-2: #c8cbce;
+    --muted: #989ba0;
+    --grid: #212326;
+    --line: #2e3034;
+    --axis: #696c71;
+    --field: #696c71;
+    --ring: #f6f7f8;
+    --accent: #dbfc1e;
+    --accent-ink: #0b0c0e;
+    --volt: #dbfc1e;
+    --volt-ink: #0b0c0e;
+    --day: #fd622d;
+    --day-ink: #ffad8d;
+    --day-tint: #3b1b10;
+    --day-on: #0b0c0e;
+    --sport: #2b83f5;
+    --sport-ink: #92c1fd;
+    --sport-tint: #112542;
+    --sport-on: #0b0c0e;
+    --meals: #d08e00;
+    --meals-ink: #f5c761;
+    --meals-tint: #2e240c;
+    --meals-on: #0b0c0e;
+    --health: #ea4ca4;
+    --health-ink: #f9a7d1;
+    --health-tint: #391929;
+    --health-on: #0b0c0e;
+    --ahead: #15ad6e;
+    --ahead-ink: #76e1a7;
+    --ahead-tint: #0f2c1d;
+    --ahead-on: #0b0c0e;
+    --sky-morning: #21221c;
+    --sky-afternoon: #162330;
+    --sky-evening: #311d16;
+    --sky-night: #141a29;
+    --sky-clouds: 0;
+    --sky-halo: 0;
+    --dial-lit: #232528;
+    --dial-dark: #0e0f11;
+    --dial-track: rgba(246, 247, 248, 0.07);
+    --zone-1: #616368;
+    --zone-2: #3986e4;
+    --zone-3: #80c7f8;
+    --zone-4: #eff4fa;
+    --zone-5: #fe674c;
+    --zone-1-ink: #ffffff;
+    --zone-2-ink: #0b0c0e;
+    --zone-3-ink: #0b0c0e;
+    --zone-4-ink: #0b0c0e;
+    --zone-5-ink: #0b0c0e;
+    --good: #61da92;
+    --critical: #fe7d85;
+    --warning-ink: #f7cb58;
+    --relief-1: #0f1113;
+    --relief-2: #161719;
+    --relief-3: #1d1e20;
+    --relief-4: #242528;
+    --relief-5: #2b2d2f;
+    --relief-shade: #040406;
+    --relief-light: #343538;
+    --lift: 0 0 0 1px var(--line), 0 14px 30px -16px rgba(0, 0, 0, 0.9);
+  }
+}
+
+/* What makes the track itself, over the shared parts. Titles in capitals, as tall as a bib's number */
+:root h1 {
+  font-family: var(--figure);
+  font-size: 56px;
+  font-weight: 900;
+  line-height: 0.92;
+  text-transform: uppercase;
+}
+:root .brand {
+  line-height: 32px;
+}
+:root .hello h1 {
+  font-size: clamp(64px, 21vw, 112px);
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+}
+:root :is(h2, .brand) {
+  font-family: var(--figure);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+/* A card's title, a fold's, a shelf's: smaller, in the same letters */
+:root .card > :is(h2, h3):first-child,
+:root .card-title,
+:root :is(summary, .shelf, .thread-free, .account, .exercises-grid, .library-text) h2,
+:root .session-route > .heading h2,
+:root .trend h3 {
+  color: var(--ink);
+  font: 800 20px/1 var(--figure);
+  text-transform: uppercase;
+}
+/* The name a page is about: a race's, a goal's, a session's */
+:root .card:is(.race-next, .goal-story, .goal-new, .renfo-next) h2,
+:root .goal-story > h2 {
+  font: 800 36px/1 var(--figure);
+  letter-spacing: 0;
+}
+:root .hero {
+  font-size: 72px;
+}
+/* Whole in half a phone's width */
+:root .day-card .hero {
+  font-size: clamp(38px, 12.4vw, 64px);
+}
+:root .tile .value {
+  font-size: 42px;
+}
+:root .facts .value {
+  font-size: 30px;
+}
+/* The field of colour: flat, cut on a slant by a line */
+:root .home::before {
+  background: linear-gradient(174deg, var(--sky) 72%, var(--accent) 72.1% 72.9%, transparent 73%);
+}
+@media (min-width: 1024px) {
+  /* Beside the dial, the day's rows on white: the line passes behind them */
+  :root .day-board > .thread {
+    align-self: start;
+    padding: 16px 24px;
+    border-radius: var(--round-4);
+    background: var(--surface);
+  }
+}
+/* The highlighter: a figure in the coach's words, the place and the page one is in */
+:root .coach-words a {
+  padding: 0 4px;
+  background: var(--volt);
+  color: var(--volt-ink);
+  font-weight: 760;
+  text-decoration: none;
+}
+:root .home[data-sky='morning'] .coach-words a {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+:root :is(.strip, .place-pages) a[aria-current] {
+  background: var(--volt);
+  color: var(--volt-ink);
+}
+/* The home's morning is of the same yellow: a bar of ink says it there */
+:root .place-pages a[aria-current] {
+  box-shadow: inset 4px 0 0 var(--ink);
+}
+@media (max-width: 1199px) {
+  :root .place-link[aria-current],
+  :root .place-link[aria-current] .icon {
+    background: var(--volt);
+    color: var(--volt-ink);
+  }
+}
+/* The buttons speak as the titles do */
+:root :is(button.primary, button.secondary, a.cta) {
+  font: 800 19px/1 var(--figure);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}

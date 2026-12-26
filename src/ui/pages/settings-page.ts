@@ -35,6 +35,9 @@ const HOME_LABELS: Record<Home, { readonly name: string; readonly about: string 
 const THEME_LABELS: Record<Theme, { readonly name: string; readonly about: string }> = {
   classic: { name: 'Health', about: 'Papier chaud et cartes blanches.' },
   paper: { name: 'Papier', about: 'Encre, filets et angles droits.' },
+  pastel: { name: 'Pastel', about: 'Tout en rondeurs, une couleur par page.' },
+  track: { name: 'Piste', about: 'Titres de dossard et jaune fluo.' },
+  aurora: { name: 'Aurore', about: 'Toujours la nuit, lueurs du nord.' },
   hologram: { name: 'Hologramme', about: 'Toujours noir, traits de glace.' },
 }
 
@@ -199,6 +202,36 @@ const PREVIEW: Record<
     face: 'Newsreader, Georgia, serif',
     panel: 'M12 32 H108 V66 H12 Z',
   },
+  pastel: {
+    page: '#faf5fd',
+    card: '#fedfd1',
+    edge: '#fedfd1',
+    ink: '#241a35',
+    soft: '#ffffff',
+    mark: '#d90d63',
+    face: 'SN Pro, ui-rounded, system-ui, sans-serif',
+    panel: 'M23 32 H97 Q108 32 108 43 V55 Q108 66 97 66 H23 Q12 66 12 55 V43 Q12 32 23 32 Z',
+  },
+  track: {
+    page: '#dbfc1e',
+    card: '#ffffff',
+    edge: '#ffffff',
+    ink: '#0b0c0e',
+    soft: '#e0e2e4',
+    mark: '#0b0c0e',
+    face: 'Big Shoulders, Archivo, system-ui, sans-serif',
+    panel: 'M14 32 H106 Q108 32 108 34 V64 Q108 66 106 66 H14 Q12 66 12 64 V34 Q12 32 14 32 Z',
+  },
+  aurora: {
+    page: '#0b0b21',
+    card: '#161734',
+    edge: '#2e3151',
+    ink: '#f2f3fb',
+    soft: '#414575',
+    mark: '#76f4d0',
+    face: 'Mona Sans Expanded, Mona Sans, system-ui, sans-serif',
+    panel: 'M20 32 H100 Q108 32 108 40 V58 Q108 66 100 66 H20 Q12 66 12 58 V40 Q12 32 20 32 Z',
+  },
   hologram: {
     page: '#05080a',
     card: '#0b1115',
@@ -210,6 +243,9 @@ const PREVIEW: Record<
     panel: 'M18 32 H108 V60 L102 66 H12 V38 Z',
   },
 }
+
+// The themes whose lines end square
+const SQUARE: ReadonlyArray<Theme> = ['paper', 'track', 'hologram']
 
 const ThemeArt = <M>(h: Html.H<M>, theme: Theme) => {
   const look = PREVIEW[theme]
@@ -240,7 +276,7 @@ const ThemeArt = <M>(h: Html.H<M>, theme: Theme) => {
         fill: 'none',
         stroke: look.mark,
         'stroke-width': '3.5',
-        'stroke-linecap': theme === 'classic' ? 'round' : 'butt',
+        'stroke-linecap': Arr.contains(SQUARE, theme) ? 'butt' : 'round',
       }),
       h.rect.attrs({ x: '46', y: '43', width: '50', height: '3', fill: look.ink }),
       h.rect.attrs({ x: '46', y: '51', width: '34', height: '3', fill: look.soft })

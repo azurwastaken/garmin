@@ -286,7 +286,7 @@
 }
 .race-profile .tick {
   fill: var(--muted);
-  font: 400 13px var(--figure);
+  font: 400 13px var(--figure-small);
 }
 .race-profile .profile-area {
   fill: var(--place);
@@ -335,7 +335,7 @@
 }
 .race-profile .profile-pin text {
   fill: var(--ink);
-  font: 700 13px var(--figure);
+  font: 700 13px var(--figure-small);
 }
 .race-profile .profile-cursor {
   fill: var(--place-ink);
@@ -377,7 +377,7 @@
   border: 1.5px solid var(--place-ink);
   border-radius: var(--pill);
   background: var(--surface);
-  font: 700 13px/1 var(--figure);
+  font: 700 13px/1 var(--figure-small);
 }
 .race-map-hint {
   margin: 16px 0 0;
@@ -453,7 +453,7 @@
 .seg-n {
   min-width: 1.5em;
   color: var(--muted);
-  font: 400 13px var(--figure);
+  font: 400 13px var(--figure-small);
 }
 .seg-km {
   color: var(--ink);
@@ -654,7 +654,7 @@
   color: var(--place-ink);
 }
 .race-gels b {
-  font: 700 16px/1 var(--figure);
+  font: 700 16px/1 var(--figure-small);
 }
 .race-gels small {
   font-size: 13px;

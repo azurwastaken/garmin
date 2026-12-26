@@ -151,7 +151,7 @@ p.renfo-warn {
   border-radius: 50%;
   background: var(--wash);
   color: var(--muted);
-  font: 700 15px/1 var(--figure);
+  font: 700 15px/1 var(--figure-small);
 }
 .is-today .renfo-dot {
   box-shadow:
@@ -333,7 +333,7 @@ p.renfo-warn {
   min-height: 44px;
 }
 .renfo-score {
-  font: 700 16px/1 var(--figure);
+  font: 700 16px/1 var(--figure-small);
   font-variant-numeric: tabular-nums;
 }
 .renfo-home .lines > li {

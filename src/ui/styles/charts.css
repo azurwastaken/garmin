@@ -26,7 +26,7 @@
 }
 .chart .tick {
   fill: var(--muted);
-  font: 400 12px var(--figure);
+  font: 400 12px var(--figure-small);
 }
 /* A value the line is held against (« comme d'habitude » at 1): a hairline, its name on a halo */
 .chart .rule {

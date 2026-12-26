@@ -400,6 +400,9 @@ const MAPPED = ['ahead', 'sport']
 const SCHEMES: Record<Theme, 'system' | 'dark'> = {
   classic: 'system',
   paper: 'system',
+  pastel: 'system',
+  track: 'system',
+  aurora: 'dark',
   hologram: 'dark',
 }
 const SHEETS = Arr.map(Rec.toEntries(SCHEMES), ([theme, scheme]) => ({ theme, scheme }))
@@ -921,7 +924,7 @@ layer(Project.layer)((test) => {
     test.effect('writes its colours as tokens, in the shared sheets', () =>
       Effect.gen(function* () {
         const { shared } = yield* Project
-        // A theme changes its tokens: a colour written in a rule stays the same in all three
+        // A theme changes its tokens: a colour written in a rule stays the same in all of them
         expect(
           pipe(
             outsideKeyframes(shared),

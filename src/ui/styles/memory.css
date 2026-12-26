@@ -101,7 +101,7 @@
 .things .line-main small {
   margin-top: 2px;
   color: var(--ink-2);
-  font: 400 15px/1.3 var(--figure);
+  font: 400 15px/1.3 var(--figure-small);
   font-variant-numeric: tabular-nums;
 }
 .things .thing-late {
@@ -214,7 +214,7 @@
   min-height: 48px;
 }
 .memory-done > summary .muted {
-  font: 400 15px var(--figure);
+  font: 400 15px var(--figure-small);
 }
 .memory-done .lines {
   margin-top: 0;

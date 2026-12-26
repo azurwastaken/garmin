@@ -2,7 +2,7 @@
    square corners, a serif for the titles, the voice and the figures, a grotesque for the controls),
    and at night, as the system asks, the same page reversed. Almost no colour: a place's colour is an
    ink, dark and muted, that still tells the five apart. A theme is its tokens; how a part is drawn
-   is in src/ui/styles, the same for the three, and the few rules below only change what makes paper
+   is in src/ui/styles, the same for every theme, and the few rules below only change what makes paper
    itself (ruled areas instead of cards, outlined buttons, underlines for a choice). Every colour is
    an opaque token: src/ui/themes.test.ts holds the text at 4.5:1, the marks at 3:1 and the series
    to the data-viz bar, in both. */
@@ -106,6 +106,8 @@
   --voice-spacing: -0.02em;
   --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --figure: 'Newsreader', Georgia, 'Times New Roman', serif;
+  /* A small one, an axis' or an hour's */
+  --figure-small: var(--figure);
   --figure-weight: 400;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   /* Square corners; what floats is held by a hairline, not a shadow */

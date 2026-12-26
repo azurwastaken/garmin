@@ -4,17 +4,18 @@ import { Schema, pipe, String as Str, Array as Arr } from 'effect'
 // pages and the API read them. Everything beyond the Garmin core (activities, runs, sleep, the
 // watch's workouts) is optional and off until asked for.
 
-// The looks. Two are light or dark as the system asks: `classic` (the app's own, the system's
-// typeface) and `paper` (ink on paper: a serif for headings, hairlines, square corners). The third,
-// `hologram` (ice lines on black), is always dark.
-export const THEMES = ['classic', 'paper', 'hologram'] as const
+// The looks. Four are light or dark as the system asks: `classic` (the app's own, warm paper and white
+// cards), `paper` (ink on paper: a serif, hairlines, square corners), `pastel` (a wash a place,
+// everything round) and `track` (tall black type and a fluorescent yellow). Two are always dark:
+// `aurora` (a blue night under the northern lights) and `hologram` (ice lines on black).
+export const THEMES = ['classic', 'paper', 'pastel', 'track', 'aurora', 'hologram'] as const
 // oxlint-disable-next-line eslint/no-redeclare -- one name for the schema and its type
 export const Theme = Schema.Literals(THEMES)
 export type Theme = typeof Theme.Type
 export const DEFAULT_THEME: Theme = 'classic'
 // The page's colour of a theme that has only one, its sheet's --page: a phone's status bar takes it.
-// The two that follow the system have two pages, and a head's meta carries no `media`.
-export const PAGE_COLOR: Partial<Record<Theme, string>> = { hologram: '#05080a' }
+// Those that follow the system have two pages, and a head's meta carries no `media`.
+export const PAGE_COLOR: Partial<Record<Theme, string>> = { aurora: '#0b0b21', hologram: '#05080a' }
 
 // The home page's arrangements, the same day in each: `dial` (a 24-hour dial, the one thing to do now
 // at its centre), `thread` (the coach's words, then the day read from top to bottom) and `board`

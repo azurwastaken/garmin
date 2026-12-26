@@ -129,7 +129,7 @@
 }
 .cafe-cup small {
   color: var(--muted);
-  font: 700 14px/1 var(--figure);
+  font: 700 14px/1 var(--figure-small);
   font-variant-numeric: tabular-nums;
 }
 .cafe-cup-drawn {

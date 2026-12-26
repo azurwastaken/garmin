@@ -75,7 +75,7 @@
 }
 .thread-clock {
   color: var(--ink-2);
-  font: 400 16px/24px var(--figure);
+  font: 400 16px/24px var(--figure-small);
   font-variant-numeric: tabular-nums;
 }
 .thread-main {

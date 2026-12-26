@@ -135,7 +135,7 @@
   white-space: nowrap;
 }
 .session-figures b {
-  font: 700 17px/1.1 var(--figure);
+  font: 700 17px/1.1 var(--figure-small);
 }
 .session-figures span {
   color: var(--ink-2);

@@ -214,7 +214,7 @@
 }
 .body-history .body-history-figure {
   fill: var(--ink);
-  font: 700 14px/1 var(--figure);
+  font: 700 14px/1 var(--figure-small);
 }
 
 /* An area open, a pain being noted: the pane's first card */
