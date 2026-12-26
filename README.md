@@ -430,8 +430,8 @@ bottom) and a **board** (every figure at a glance).
 
 Three themes: `classic` (the default: warm paper, a serif that speaks, one colour a place) and
 `paper` (ink on paper; at night, off-white ink on a near-black page), each light or dark with the
-system, and `hologram` (ice lines on black, big figures, one red for what is wrong), always dark. A
-theme is its tokens, `public/themes/<theme>.css`; the drawing they share is `src/ui/styles/`.
+system, and `hologram` (ice lines on black, amber light, big figures, red kept for an alarm), always
+dark. A theme is its tokens, `public/themes/<theme>.css`; the drawing they share is `src/ui/styles/`.
 
 The choice is kept in a file beside the password (`SETTINGS_PATH`). Until one is saved,
 `HEALTH_THEME` and `HEALTH_FEATURES` (`all`, or a comma-separated list) set the defaults.

@@ -18,6 +18,9 @@ import { apiOf } from '../testing.ts'
 
 import { NutritionPage } from './nutrition-page.ts'
 
+// The neighbours of a row read as one text
+// cspell:words kcalet
+
 // The nutrition page on a test host, over made-up weigh-ins, sessions, supplements and diary
 
 const TODAY = '2026-12-10'
