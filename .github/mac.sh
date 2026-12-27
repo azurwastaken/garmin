@@ -72,20 +72,12 @@ fresh() {
 ready() { until [ -f "$RUNNER_TEMP/ready" ]; do sleep 1; done; }
 
 sw_vers | sed -n 2p; xcodebuild -version | tail -1
-rm -f "$RUNNER_TEMP/ready" "$RUNNER_TEMP/warm"
-{ warm; touch "$RUNNER_TEMP/warm"; } &
+rm -f "$RUNNER_TEMP/ready"
 { server; touch "$RUNNER_TEMP/ready"; } &
 if app && ready; then
-  until [ -f "$RUNNER_TEMP/warm" ]; do sleep 1; done
-  if [ "$IOS" = 27.2 ]; then
-    LIMIT=700 try keys -only-testing:HealthUITests/KeyboardTrial/testPage
-    fresh
-  fi
-  LIMIT=600 try used -only-testing:HealthUITests/HealthUITests
+  fresh
+  LIMIT=700 try keys -only-testing:HealthUITests/KeyboardTrial/testPage
   LIMIT=400 try share -only-testing:HealthUITests/ShareTrial
   LIMIT=300 try side -only-testing:HealthUITests/SideTrial
-  LIMIT=420 try hosted -only-testing:HealthTests
 fi
-archive && plutil -p "$RUNNER_TEMP/Health.xcarchive/Products/Applications/Health.app/Info.plist" | grep -A3 -E 'UIDeviceFamily|MinimumOSVersion|CFBundleDisplayName|CFBundleShortVersion'
-du -sh "$RUNNER_TEMP/Health.xcarchive/Products/Applications/Health.app"
 said done

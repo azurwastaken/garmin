@@ -1476,6 +1476,18 @@ layer(Project.layer)((test) => {
           expect(at(undefined, '.say:popover-open', 'inset')).toContain('var(--keyboard-top, 0px)')
           for (const covered of ['var(--keyboard-inset, 0px)', 'var(--keyboard-top, 0px)']) {
             expect(at(undefined, '.say:popover-open', 'padding')).toContain(covered)
+            expect(at(undefined, '.say:popover-open', 'scroll-padding-bottom')).toContain(covered)
+          }
+          // A phone on its side has it so too: the panel asks for a window both wide and high
+          const panel = Arr.filter(
+            rules,
+            (d) =>
+              d.within.at(-1) === '.say:popover-open' &&
+              Arr.some(d.within, Str.includes('min-width'))
+          )
+          expect(panel.length).toBeGreaterThan(0)
+          for (const d of panel) {
+            expect(Arr.join(d.within, ' '), d.property).toContain('(min-height: 500px)')
           }
           const corners = Arr.filter(rules, (d) =>
             Str.startsWith(d.within.at(-1) ?? '', '.maplibregl-pseudo-fullscreen')

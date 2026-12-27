@@ -9,7 +9,8 @@ import XCTest
   func testPhoto() throws {
     let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
     photos.launch()
-    for name in ["Continue", "Get Started", "Not Now"] where photos.buttons[name].firstMatch.waitForExistence(timeout: 4) {
+    // What is new in Photos comes late on a phone as new
+    for (name, wait) in [("Continue", 25), ("Get Started", 3), ("Not Now", 3)] where photos.buttons[name].firstMatch.waitForExistence(timeout: TimeInterval(wait)) {
       photos.buttons[name].firstMatch.tap()
     }
     // Its own question, for its own notifications

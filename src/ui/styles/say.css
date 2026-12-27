@@ -1,6 +1,7 @@
 /* « Dis-moi », the one field for everything (ui/say). A phone has it as a sheet that rises from the
-   bottom, the field last, at the thumb; from 600px it is a panel over the page, the field first. What
-   was said sits between the two: the examples, what Claude is reading, the drafts, the answer. */
+   bottom, the field last, at the thumb, held on its side too; from 600px it is a panel over the page,
+   the field first. What was said sits between the two: the examples, what Claude is reading, the
+   drafts, the answer. */
 
 .say:popover-open {
   position: fixed;
@@ -16,6 +17,8 @@
   padding: 8px max(16px, env(safe-area-inset-right))
     max(env(safe-area-inset-bottom), 16px + var(--keyboard-inset, 0px) + var(--keyboard-top, 0px))
     max(16px, env(safe-area-inset-left));
+  /* On its side it scrolls whole, and a field is in sight above the keyboard alone */
+  scroll-padding-bottom: calc(16px + var(--keyboard-inset, 0px) + var(--keyboard-top, 0px));
   border: 0;
   border-radius: var(--round-4) var(--round-4) 0 0;
   background: var(--surface);
@@ -407,7 +410,7 @@
   flex: 1 1 max-content;
 }
 
-@media (min-width: 600px) {
+@media (min-width: 600px) and (min-height: 500px) {
   .say:popover-open {
     inset: 0;
     width: min(640px, calc(100% - 48px));
@@ -453,7 +456,7 @@
     animation: waiting 1.2s ease-in-out infinite alternate;
   }
 }
-@media (prefers-reduced-motion: no-preference) and (min-width: 600px) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 600px) and (min-height: 500px) {
   @starting-style {
     .say:popover-open {
       translate: 0 -8px;
