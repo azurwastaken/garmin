@@ -1196,6 +1196,25 @@ layer(Project.layer)((test) => {
       })
     )
 
+    // What a component gives itself is built as it mounts, in a task of its own once the browser
+    // has no time left: it would be drawn empty first, though its data are there
+    test.effect('lets no part of a page give itself what it reads: the app gives it', () =>
+      Effect.gen(function* () {
+        const { ui } = yield* Project
+        const given = pipe(
+          ui,
+          Arr.flatMap((source) => [
+            ...Str.matchAll(source, /Component\.provide\(((?:[^()]|\([^()]*\))*)\)/gu),
+          ]),
+          Arr.flatMap(([, layers = '']) => [...Str.matchAll(layers, /\b(?:Get\w+|\w+Layer)\b/gu)]),
+          Arr.map(([name]) => name),
+          Arr.sortBy(Order.String)
+        )
+        // By the app, and by the box that every page shares, closed at first
+        expect(given).toStrictEqual(['GetLight', 'GetSayBox', 'PagesLayer'])
+      })
+    )
+
     test.effect('styles every class the pages use, in the shared sheets', () =>
       Effect.gen(function* () {
         const { shared, ui } = yield* Project
@@ -1364,6 +1383,20 @@ layer(Project.layer)((test) => {
       })
     )
 
+    // Heavier or wider once lit, a tab of a line would push its neighbours along at each click
+    test.effect('lights a tab without making it wider', () =>
+      Effect.gen(function* () {
+        const all = yield* rules
+        const wider = Arr.filter(
+          all,
+          (d) =>
+            /^(?:font|letter-spacing|padding|gap)/u.test(d.property) &&
+            /(?:\.place-link|\.strip a)\[aria-current\]$/u.test(d.within.at(-1) ?? '')
+        )
+        expect(wider).toStrictEqual([])
+      })
+    )
+
     test.effect('never hides content behind an animation, nor at its start', () =>
       Effect.gen(function* () {
         const all = yield* rules
@@ -1377,6 +1410,26 @@ layer(Project.layer)((test) => {
       })
     )
   })
+
+  test.effect('keeps the bar and the page under it in place, from a page to another', () =>
+    Effect.gen(function* () {
+      const { css, shared } = yield* Project
+      const valuesOf = (sheet: string, selector: string, property: string) =>
+        pipe(
+          declarations(sheet),
+          Arr.filter((d) => d.within.at(-1) === selector && d.property === property),
+          Arr.map((d) => d.value)
+        )
+      // The scrollbar's room is there on a page that fits its window
+      expect(valuesOf(shared, 'html', 'overflow-y')).toStrictEqual(['scroll'])
+      // Refuge has a place's pages on a line under the places: the one shown as wide as unlit, the
+      // line's height the same in every place
+      expect(
+        valuesOf(css.refuge, ':root .place-pages a[aria-current]', 'font-weight')
+      ).toStrictEqual(valuesOf(css.refuge, ':root .place-pages a', 'font-weight'))
+      expect(valuesOf(css.refuge, ':root .shell', '--head')).toStrictEqual(['104px'])
+    })
+  )
 
   describe('the shared sheets on a phone', () => {
     const KEYBOARD = '@media (pointer: coarse) and (max-width: 599px)'

@@ -12,7 +12,7 @@ import { GoalCard } from '../goals/goal-card.ts'
 import { NewGoal } from '../goals/goal-form.ts'
 import { closedWords, goalsLead, monthWords, shortWords, triedWords } from '../goals/words.ts'
 import { Icon } from '../kit/icons.ts'
-import { lastRead } from '../last-read.ts'
+import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetGoals } from '../queries/get-goals.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
@@ -200,7 +200,7 @@ export const GoalsPage = Html.component({
   // The heading is the view's, with its sentence: before the first read, the title alone
   view: (h, model) =>
     h.main.children(
-      Option.isNone(AsyncResult.value(h.queries.goals)) && h.h1(TITLE),
+      Option.isNone(AsyncResult.value(h.queries.goals)) && TitleAlone(h, TITLE),
       lastRead(h, h.queries.goals, 'Les objectifs ne se chargent pas.', (value) =>
         Loaded(h, value, model)
       )

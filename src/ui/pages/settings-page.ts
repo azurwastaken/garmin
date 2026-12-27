@@ -17,6 +17,7 @@ import {
 } from '../../features.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
+import { TitleAlone } from '../last-read.ts'
 import type { PlaceKey } from '../nav.ts'
 import { GetSettings, SettingsTag } from '../queries/get-settings.ts'
 import { AppRoute } from '../routes.ts'
@@ -383,12 +384,9 @@ export const SettingsPage = Html.component({
     )
     return h.main.class('settings-page').children(
       AsyncResult.match(shown, {
-        onInitial: () => [
-          h.header.class('page-head').children(h.div(h.h1('Réglages'))),
-          h.div.class('skeleton'),
-        ],
+        onInitial: () => [TitleAlone(h, 'Réglages'), h.div.class('skeleton')],
         onFailure: () => [
-          h.header.class('page-head').children(h.div(h.h1('Réglages'))),
+          TitleAlone(h, 'Réglages'),
           h.p.attr('role', 'alert').children('Les réglages ne se chargent pas.'),
         ],
         onSuccess: ({ value: settings }) => [

@@ -4,8 +4,8 @@
    move; the same in every theme, which gives no colour of its own here.
    What answers a tap is a transition, so that a second tap starts from where it is. What arrives
    plays once, when the app is opened: `:root.opened`, set by client.ts once that is over, stops it
-   for every page that comes after. Going from a page to another moves nothing: the navigation stays
-   where it is, the tab is lit at the click and the page takes the place of the one before. */
+   for every page that comes after. Going from a page to another plays nothing: the tab is lit at
+   the click and the page takes the place of the one before. */
 
 :root {
   /* What is pressed or lands: two damped springs, sampled, their overshoot kept */

@@ -3,12 +3,12 @@ import { AsyncResult } from 'effect/reactivity'
 import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import type { RacesView } from '../../api/views.ts'
+import type { RaceView, RacesView } from '../../api/views.ts'
 import { daysBetween } from '../../days.ts'
 import { fmt, hours, unbroken } from '../../format.ts'
-import { SlugSchema } from '../../races/slug.ts'
 import { shortMonth } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
+import { TitleAlone } from '../last-read.ts'
 import { RaceProfile } from '../map/race-profile.ts'
 import {
   climbsOf,
@@ -20,7 +20,6 @@ import {
 } from '../map/race-words.ts'
 import { GetToday } from '../map/today.ts'
 import { marksOf } from '../map/track.ts'
-import { GetRace } from '../queries/get-race.ts'
 import { GetRaces } from '../queries/get-races.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -38,50 +37,31 @@ const ERRORS: Record<string, string> = {
   terrain: 'Le GPX n’a pas d’altitudes et les tuiles d’élévation n’ont pas répondu. Réessaie.',
 }
 
-type Listed = Extract<RacesView[number], { readonly _tag: 'Race' }>
-type Broken = Extract<RacesView[number], { readonly _tag: 'Broken' }>
+type Row = RacesView['races'][number]
+type Listed = Extract<Row, { readonly _tag: 'Race' }>
+type Broken = Extract<Row, { readonly _tag: 'Broken' }>
 
 const hrefOf = (race: Listed) => AppRoute.Race.href({ params: { slug: race.slug } })
 
-// The next race's profile: its course is read on its own, the rest of the card stands meanwhile
-const NextProfile = Html.component({
-  name: 'NextProfile',
-  props: Schema.Struct({ slug: SlugSchema, name: Schema.String }),
-  model: Schema.Struct({}),
-  message: Schema.Never,
-  queries: { race: { query: GetRace, args: ({ props }) => ({ slug: props.slug }) } },
-}).make({
-  init: () => ({}),
-  update: ($) => $.model,
-  view: (h) =>
-    h.div.class('race-next-profile').children(
-      AsyncResult.match(h.queries.race, {
-        onInitial: () => h.div.class('skeleton'),
-        onFailure: () => null,
-        onSuccess: ({ value }) =>
-          value === null
-            ? null
-            : RaceProfile(h, {
-                props: {
-                  track: value.track,
-                  climbs: climbsOf(value.view),
-                  marks: marksOf(
-                    value.view.facts.aid_stations ?? [],
-                    value.view.facts.cutoffs ?? []
-                  ),
-                  hover: null,
-                  numbered: false,
-                  height: 132,
-                  label: `Profil de ${h.props.name}`,
-                  interactive: false,
-                },
-              }),
-      })
-    ),
-})
+// The next race's profile, over its whole course
+const NextProfile = <M>(h: Html.H<M>, { view, track }: NonNullable<RaceView>) =>
+  h.div.class('race-next-profile').children(
+    RaceProfile(h, {
+      props: {
+        track,
+        climbs: climbsOf(view),
+        marks: marksOf(view.facts.aid_stations ?? [], view.facts.cutoffs ?? []),
+        hover: null,
+        numbered: false,
+        height: 132,
+        label: `Profil de ${view.name}`,
+        interactive: false,
+      },
+    })
+  )
 
 // The race one trains for: its countdown, its course, how it would go
-const NextRace = <M>(h: Html.H<M>, race: Listed, today: string) => {
+const NextRace = <M>(h: Html.H<M>, race: Listed, course: RaceView, today: string) => {
   const days = daysBetween(today, race.date)
   const { figure, unit } = countdownOf(days)
   return h.section.class('card', 'race-next').children(
@@ -96,7 +76,8 @@ const NextRace = <M>(h: Html.H<M>, race: Listed, today: string) => {
           .class('race-count')
           .children(h.span.class('hero').children(figure, unit !== '' && h.small(unit)))
       ),
-    NextProfile(h, { key: race.slug, props: { slug: race.slug, name: race.name } }),
+    // The server's next race is another one when the day has changed since it was read
+    course !== null && course.view.slug === race.slug && NextProfile(h, course),
     h.dl
       .class('facts')
       .children(
@@ -221,7 +202,7 @@ const AddRace = <M>(h: Html.H<M>, open: boolean, refusal: ReturnType<typeof Refu
 
 const Loaded = <M>(
   h: Html.H<M>,
-  races: RacesView,
+  { races, next: course }: RacesView,
   today: string,
   refusal: ReturnType<typeof Refusal<M>>
 ) => {
@@ -262,7 +243,7 @@ const Loaded = <M>(
                     : 'Pas de course à venir. La prochaine viendra ici, avec son compte à rebours.'
                 )
               ),
-          onSome: (race) => NextRace(h, race, today),
+          onSome: (race) => NextRace(h, race, course, today),
         })
       ),
       h.div.class('pane').children(
@@ -310,7 +291,7 @@ export const RacesPage = Html.component({
     return h.main.children(
       AsyncResult.match(loaded, {
         onInitial: () => [
-          h.header.class('page-head').children(h.div.children(h.h1('Courses'))),
+          TitleAlone(h, 'Courses'),
           h.div
             .class('skeleton')
             .attr('aria-busy', 'true')
@@ -318,7 +299,7 @@ export const RacesPage = Html.component({
           AddRace(h, refusal !== false, refusal),
         ],
         onFailure: () => [
-          h.header.class('page-head').children(h.div.children(h.h1('Courses'))),
+          TitleAlone(h, 'Courses'),
           h.p.attr('role', 'alert').children('Les courses ne se chargent pas.'),
           AddRace(h, true, refusal),
         ],

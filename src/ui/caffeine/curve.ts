@@ -1,5 +1,5 @@
-import { Array as Arr, Clock, Number as Num, Option, Schema, Stream, String as Str } from 'effect'
-import { Mount, Subscription, UiSchema } from 'effect/ui'
+import { Array as Arr, Number as Num, Option, Schema, String as Str } from 'effect'
+import { Mount, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
@@ -7,6 +7,7 @@ import { BEDTIME_LEFT_MG } from '../../caffeine/kinetics.ts'
 import type { CaffeineToday } from '../../caffeine/kinetics.ts'
 import { fmt } from '../../format.ts'
 import { arrowKey, FollowPointer, niceMax, Readout, Tooltip, WatchWidth } from '../charts/shared.ts'
+import { WatchClock } from '../clock.ts'
 import { Glyph } from '../kit/icons.ts'
 
 // Today's caffeine in the body until bedtime (/cafe), an estimate: the curve, solid up to now and
@@ -169,12 +170,6 @@ const CurveMessage = UiSchema.TaggedEnum({
   BlurredCurve: {},
 })
 
-// The browser's clock, read now and each minute: the server draws no now
-const minutes = Stream.tick('1 minute').pipe(
-  Stream.mapEffect(() => Clock.currentTimeMillis),
-  Stream.map((now) => CurveMessage.Ticked({ now }))
-)
-
 const mg = (value: number) => `${fmt(value)}\u00A0mg`
 
 export const CaffeineCurve = Html.component({
@@ -205,7 +200,6 @@ export const CaffeineCurve = Html.component({
     PressedKey: ($, { index }) => $.evolve({ hover: index }),
     BlurredCurve: ($) => $.evolve({ hover: null }),
   },
-  subscriptions: () => [Subscription.make('now', minutes)],
   view: (h, model) => {
     const { today } = h.props
     const width = model.width
@@ -257,6 +251,7 @@ export const CaffeineCurve = Html.component({
       .onMount(measure)
       .children(
         h.svg
+          .onMount(WatchClock().pipe(Mount.map((now) => CurveMessage.Ticked({ now }))))
           .attrs({
             viewBox: `0 0 ${width} ${height}`,
             role: 'img',

@@ -11,7 +11,7 @@ import { Explain } from '../blood/explain.ts'
 import { ImportTest } from '../blood/import-test.ts'
 import { Alerts, ByGroup, placed, RowList } from '../blood/rows.ts'
 import { bloodLead } from '../blood/words.ts'
-import { lastRead } from '../last-read.ts'
+import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetBlood } from '../queries/get-blood.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -141,7 +141,7 @@ export const BloodPage = Html.component({
   // The heading is the view's, with the tests' days: before the first read, the title alone
   view: (h) =>
     h.main.class('blood-page').children(
-      Option.isNone(AsyncResult.value(h.queries.blood)) && h.h1(TITLE),
+      Option.isNone(AsyncResult.value(h.queries.blood)) && TitleAlone(h, TITLE),
       lastRead(h, h.queries.blood, 'Les prises de sang ne se chargent pas.', (value) =>
         Loaded(h, value)
       )

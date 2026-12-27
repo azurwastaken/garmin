@@ -10,7 +10,7 @@ import { AddFood } from '../food/add-food.ts'
 import { DayHero } from '../food/day-foods.ts'
 import { foodLead } from '../food/words.ts'
 import { Icon } from '../kit/icons.ts'
-import { lastRead } from '../last-read.ts'
+import { lastRead, TitleAlone } from '../last-read.ts'
 import { WeekCard } from '../nutrition/eaten-section.ts'
 import { IdeasSection } from '../nutrition/ideas-section.ts'
 import { NutrientsFold, SupplementsToday } from '../nutrition/supplements-section.ts'
@@ -150,7 +150,7 @@ export const FoodPage = Html.component({
   // The heading is the view's, with the day and its links: before the first read, the title alone
   view: (h, model) =>
     h.main.children(
-      Option.isNone(AsyncResult.value(h.queries.food)) && h.h1('Repas'),
+      Option.isNone(AsyncResult.value(h.queries.food)) && TitleAlone(h, 'Repas'),
       lastRead(h, h.queries.food, 'Le journal des repas ne se charge pas.', (value) =>
         Loaded(h, value, model.ideasOpen)
       )

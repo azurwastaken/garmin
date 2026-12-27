@@ -4,7 +4,7 @@ import { Command, Component, Head, Router, UiSchema } from 'effect/ui'
 import { Html, HtmlHead } from 'effect/ui/html'
 
 import { DEFAULT_THEME } from '../features.ts'
-import type { Feature, Theme } from '../features.ts'
+import type { SettingsJson, Theme } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
 import { GetLight } from './light.ts'
@@ -38,7 +38,7 @@ import { StrengthMovesPage } from './pages/strength-moves-page.ts'
 import { StrengthPage } from './pages/strength-page.ts'
 import { StrengthSessionPage } from './pages/strength-session-page.ts'
 import { WeekPage } from './pages/week-page.ts'
-import { PagesLayer, Prepare } from './prepare.ts'
+import { PagesLayer, prepare } from './prepare.ts'
 import { GetSettings } from './queries/get-settings.ts'
 import { AppRoute, BARE, FEATURE_OF } from './routes.ts'
 import { SayBox } from './say/say-box.ts'
@@ -54,9 +54,14 @@ const AppMessage = UiSchema.TaggedEnum({
   PreparedPage: { route: AppRoute },
 })
 
-// How long the page before stays while the next one's data come: past it the next one shows, its
-// waiting state in it
-const PATIENCE = '300 millis'
+// How long the page before stays, the next one's tab lit, while its data come: past it the next one
+// shows, its waiting state in it
+const PATIENCE = '1 second'
+
+// The settings as last read: a read that fails (the server restarting) leaves the look and the
+// places as they are
+const settingsOf = (read: AsyncResult.AsyncResult<SettingsJson, unknown>): SettingsJson =>
+  AsyncResult.getOrElse(read, () => ({ theme: DEFAULT_THEME, features: [] }))
 
 const PageLink = <M>(h: Html.H<M>, page: Page, current: AppRoute['_tag']) =>
   h.a
@@ -101,12 +106,11 @@ const PlaceItem = <M>(
 const PagesStrip = <M>(
   h: Html.H<M>,
   place: Place,
-  current: AppRoute['_tag'],
-  lit: AppRoute['_tag']
+  { shown, lit }: { readonly shown: AppRoute['_tag']; readonly lit: AppRoute['_tag'] }
 ) =>
-  current !== 'Home' &&
+  shown !== 'Home' &&
   place.pages.length > 1 &&
-  Arr.some(place.pages, (page) => page.route === current) &&
+  Arr.some(place.pages, (page) => page.route === shown) &&
   h.nav
     .class('strip')
     .attr('aria-label', place.label)
@@ -133,7 +137,7 @@ const TopBar = <M>(
   }
 ) => {
   const { place, here, route, lit } = options
-  const strip = Option.isSome(place) && PagesStrip(h, place.value, route, lit)
+  const strip = Option.isSome(place) && PagesStrip(h, place.value, { shown: route, lit })
   const settings =
     (route === 'Home' || here === 'settings') && SettingsButton(h, here === 'settings')
   return (strip !== false || settings !== false) && h.div.class('topbar').children(strip, settings)
@@ -192,17 +196,15 @@ const AppNoDeps = Html.component({
         ? { route, next: null }
         : $.model,
   },
-  subscriptions: ({ model }) => [
+  subscriptions: ({ model, queries }) => [
     Router.subscription(AppRoute, model.next ?? model.route, (route) =>
       AppMessage.ChangedRoute({ route })
     ),
     model.next !== null && Router.unsettled,
-    Prepare,
+    prepare(settingsOf(queries.settings)),
   ],
   head: ({ queries }) => {
-    const theme = AsyncResult.isSuccess(queries.settings)
-      ? queries.settings.value.theme
-      : DEFAULT_THEME
+    const { theme } = settingsOf(queries.settings)
     // The server's while it renders, so always there: golden is what the sheet starts from
     const light = AsyncResult.isSuccess(queries.light) ? queries.light.value : 'golden'
     const color = pageColorOf(theme, light)
@@ -223,9 +225,7 @@ const AppNoDeps = Html.component({
     ]
   },
   view: (h, { route, next }) => {
-    const settings = AsyncResult.isSuccess(h.queries.settings) ? h.queries.settings.value : null
-    const features: ReadonlyArray<Feature> = settings?.features ?? []
-    const theme = settings?.theme ?? DEFAULT_THEME
+    const { features, theme } = settingsOf(h.queries.settings)
     const feature = FEATURE_OF[route._tag]
     const key = AppRoute.printPath(route)
     // Each page keyed by its path: a new path mounts a fresh page, a search change updates it
@@ -293,8 +293,8 @@ const AppNoDeps = Html.component({
               )
             ),
             SettingsButton(h, litPlace === 'settings'),
-            // Refuge's bar keeps its two lines among the settings: from them to a place, the page
-            // does not go down by one. Elsewhere the menu alone leads to them
+            // Among the settings, their pages on the second line of Refuge's bar, as a place's
+            // are. Elsewhere the menu alone leads to them
             litPlace === 'settings' &&
               h.div.class('settings-pages').children(PagesList(h, SETTINGS, lit._tag))
           ),

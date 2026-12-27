@@ -13,6 +13,7 @@ import { LineChart } from '../charts/line-chart.ts'
 import type { LinePoint } from '../charts/line-chart.ts'
 import { shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
+import { TitleAlone } from '../last-read.ts'
 import {
   changeSaid,
   distanceName,
@@ -484,13 +485,13 @@ export const ProjectionsPage = Html.component({
     return h.main.class('projections').children(
       ...AsyncResult.match(h.queries.projections, {
         onInitial: () => [
-          h.h1('Projections'),
+          TitleAlone(h, 'Projections'),
           h.div
             .class('skeleton proj-waiting')
             .children(h.span.class('sr-only').children('Chargement…')),
         ],
         onFailure: () => [
-          h.h1('Projections'),
+          TitleAlone(h, 'Projections'),
           h.p.attr('role', 'alert').children('Les projections ne se chargent pas.'),
         ],
         onSuccess: ({ value }) => Loaded(h, value, nutrition),

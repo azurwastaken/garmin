@@ -282,6 +282,7 @@ export class WebRpcs extends RpcGroup.make(
     error: Refused,
   }),
 
+  // The races, and the next one with its course
   Rpc.make('Races', { success: Json<RacesView>(), error: Refused }),
   // A race with its course for the map and the profile; null when there is none of that slug
   Rpc.make('Race', {

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Deferred, Effect, Layer, Option, pipe } from 'effect'
+import { Array as Arr, Deferred, Effect, Layer, Option, String as Str, pipe } from 'effect'
+import { RpcClientError } from 'effect/rpc'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import type { HtmlHead } from 'effect/ui/html'
@@ -9,33 +10,14 @@ import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../test/over.ts'
 import { Refused } from '../api/rpcs.ts'
+import { dayInput } from '../day/testing.ts'
+import { dayViewOf } from '../day/view.ts'
 import { parisInstant } from '../days.ts'
 import type { SettingsJson } from '../features.ts'
 
 import { App } from './app.ts'
-import { BoardTiles } from './day/board-tiles.ts'
-import { LakeCards } from './day/home-lake.ts'
-import { WatchLine } from './day/watch-line.ts'
+import { dashboardOf, WEIGHT } from './day/testing.ts'
 import { AT, THINGS } from './memory/testing.ts'
-import { AccessPage } from './pages/access-page.ts'
-import { ActivitiesPage } from './pages/activities-page.ts'
-import { AnalysesPage } from './pages/analyses-page.ts'
-import { BloodPage } from './pages/blood-page.ts'
-import { BodyPage } from './pages/body-page.ts'
-import { CaffeinePage } from './pages/caffeine-page.ts'
-import { FoodPage } from './pages/food-page.ts'
-import { GarminPage } from './pages/garmin-page.ts'
-import { GoalsPage } from './pages/goals-page.ts'
-import { HomePage } from './pages/home-page.ts'
-import { MemoryPage } from './pages/memory-page.ts'
-import { NutritionPage } from './pages/nutrition-page.ts'
-import { ProjectionsPage } from './pages/projections-page.ts'
-import { RacesPage } from './pages/races-page.ts'
-import { RunsPage } from './pages/runs-page.ts'
-import { SettingsPage } from './pages/settings-page.ts'
-import { SleepPage } from './pages/sleep-page.ts'
-import { StrengthPage } from './pages/strength-page.ts'
-import { WeekPage } from './pages/week-page.ts'
 import { AppRoute } from './routes.ts'
 import { apiOf } from './testing.ts'
 
@@ -117,6 +99,16 @@ const lightOf = (head: HtmlHead.HtmlHead) => [
   ),
 ]
 const REFUGE: SettingsJson = { theme: 'refuge', features: ['memory'] }
+const DAY_VIEW = {
+  ...dayViewOf(dayInput({ clock: '14:00' })),
+  energy: {
+    eaten_kcal: 1200,
+    target_kcal: 2600,
+    protein_g: 80,
+    protein_target_g: 130,
+    partial: [],
+  },
+}
 
 describe('App', () => {
   test.effect('shows the core’s places only until a part is turned on', () =>
@@ -247,7 +239,7 @@ describe('App', () => {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       const router = yield* Router.Router
       yield* router.navigate('/runs')
-      yield* TestClock.adjust('299 millis')
+      yield* TestClock.adjust('999 millis')
       yield* play.expect(title('Projections')).toExist()
       yield* TestClock.adjust('1 millis')
       yield* play.expect(title('Tendances')).toExist()
@@ -273,7 +265,7 @@ describe('App', () => {
       // Back on the page shown while another is awaited: it stays, the tab lit again
       yield* router.navigate('/runs')
       yield* router.navigate('/sleep')
-      yield* TestClock.adjust('1 second')
+      yield* TestClock.adjust('2 seconds')
       yield* play.expect(title('Sommeil')).toExist()
       yield* play.expect(placeIn('health')).toHaveAttribute('aria-current', 'page')
     }).pipe(
@@ -320,41 +312,75 @@ describe('App', () => {
     )
   })
 
-  // The app gives them all (PagesLayer). What a component gives itself is built as it is mounted,
-  // in a task of its own once the browser has no time left: it would be drawn empty before that
-  test.effect('draws a page with what it reads at once, which none of them gives itself', () =>
-    Effect.sync(() => {
-      const readers = [
-        AccessPage,
-        ActivitiesPage,
-        AnalysesPage,
-        BloodPage,
-        BoardTiles,
-        BodyPage,
-        CaffeinePage,
-        FoodPage,
-        GarminPage,
-        GoalsPage,
-        HomePage,
-        LakeCards,
-        MemoryPage,
-        NutritionPage,
-        ProjectionsPage,
-        RacesPage,
-        RunsPage,
-        SettingsPage,
-        SleepPage,
-        StrengthPage,
-        WatchLine,
-        WeekPage,
-      ]
-      const giving = Arr.filter(readers, ({ layer }) => layer !== undefined)
-      assert.deepStrictEqual(
-        Arr.map(giving, ({ definition }) => definition.name),
-        []
+  // Its figures are parts of their own, shown once the day is there: named in prepare.ts, they come
+  // with it
+  test.effect.each(['refuge', 'classic'] as const)(
+    'opens the board from another page whole, all it reads asked for: %s',
+    (theme) => {
+      const asked: Array<string> = []
+      const tell = <A>(call: string, answer: A) =>
+        Effect.sync(() => {
+          asked.push(call)
+          return answer
+        })
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+        const router = yield* Router.Router
+        yield* router.intent('/')
+        yield* play.expect(title('Réglages')).toExist()
+        assert.deepStrictEqual(asked, ['Day', 'Dashboard', 'Nutrition'])
+        yield* router.navigate('/')
+        yield* play.expect(HtmlLocator.role('link', { name: 'Poids' })).toExist()
+        assert.strictEqual(asked.length, 3)
+        const days = Arr.filter(play.root.frames(), (frame) => Str.includes(frame, 'Énergie'))
+        assert.isAbove(days.length, 0)
+        for (const day of days) {
+          assert.include(day, '12 semaines')
+          assert.include(day, 'Poids')
+        }
+      }).pipe(
+        over(
+          appAt(
+            '/settings',
+            { theme, home: 'board', features: ['nutrition'] },
+            {
+              Day: () => tell('Day', DAY_VIEW),
+              Dashboard: () => tell('Dashboard', dashboardOf()),
+              Nutrition: () => tell('Nutrition', WEIGHT),
+            }
+          )
+        )
       )
-    })
+    }
   )
+
+  test.effect('keeps the places and the look when the settings cannot be read again', () => {
+    const settings: SettingsJson = { theme: 'paper', features: ['nutrition'] }
+    // The server restarting, say
+    const cut = new RpcClientError.RpcClientError({
+      reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
+    })
+    let reads = 0
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.expect(placeIn('meals')).toExist()
+      const before = reads
+      yield* play.click(HtmlLocator.role('switch', { name: /^Café/u }))
+      yield* play.expect(placeIn('meals')).toExist()
+      assert.isAbove(reads, before)
+      assert.deepStrictEqual(sheetsOf(play.root.head()), ['/themes/paper.css'])
+    }).pipe(
+      over(
+        appAt('/settings', settings, {
+          Settings: () =>
+            Effect.suspend(() => {
+              reads += 1
+              return reads === 1 ? Effect.succeed(settings) : Effect.fail(cut)
+            }),
+        })
+      )
+    )
+  })
 
   test.effect('switches between a place’s pages over each, the place lit on all of them', () =>
     Effect.gen(function* () {

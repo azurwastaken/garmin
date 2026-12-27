@@ -2,13 +2,14 @@
 import { assert, describe, it as test } from '@effect/vitest'
 import { Effect, Latch, Layer, Schema, String as Str, Array as Arr } from 'effect'
 import { TestClock } from 'effect/testing'
-import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
+import { HtmlLocator, HtmlPlay, HtmlScene, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 import { afterEach, vi } from 'vitest'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import type { ConnectionsView, LoginAnswer, SyncRunView } from '../../api/views.ts'
+import { WatchClock } from '../clock.ts'
 import { AppRoute } from '../routes.ts'
 import { connectedOf, stravaOf } from '../strava/testing.ts'
 import { apiOf } from '../testing.ts'
@@ -1020,6 +1021,17 @@ describe('GarminPage', () => {
       yield* play.expect(Locator.className('card')).toBeAbsent()
     }).pipe(over(layer))
   })
+
+  // With the page's own drawing: read by a subscription, « il y a » came a frame later
+  test.effect('reads its clock as it shows', () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(GarminPage, { route: AppRoute.Garmin({ search: {} }) })
+      s.loaded('connections', loggedIn)
+        .mounted(WatchClock, Date.parse('2026-11-18T14:14:00.000Z'))
+        .expect(Locator.className('lead'))
+        .toHaveText('Garmin est à jour, dernière synchro il y a 12 min.')
+    })
+  )
 
   test.effect('hydrates what the server rendered', () => {
     const { layer } = serverOf(

@@ -19,6 +19,7 @@ import { cafeLead } from '../caffeine/words.ts'
 import { LineChart } from '../charts/line-chart.ts'
 import { formatValue, shortDay } from '../charts/shared.ts'
 import { StackedColumns } from '../charts/stacked-columns.ts'
+import { TitleAlone } from '../last-read.ts'
 import { GetCaffeine } from '../queries/get-caffeine.ts'
 import { GetSettings } from '../queries/get-settings.ts'
 import { AppRoute } from '../routes.ts'
@@ -179,9 +180,9 @@ export const CaffeinePage = Html.component({
       h.queries.settings.value.features.includes('sleep')
     return h.main.class('cafe-page').children(
       AsyncResult.match(h.queries.page, {
-        onInitial: () => [h.h1('Café'), h.p.class('muted').children('Chargement…')],
+        onInitial: () => [TitleAlone(h, 'Café'), h.p.class('muted').children('Chargement…')],
         onFailure: () => [
-          h.h1('Café'),
+          TitleAlone(h, 'Café'),
           h.p.attr('role', 'alert').children('Le suivi de la caféine ne se charge pas.'),
         ],
         onSuccess: ({ value }) => Loaded(h, value, analyses),

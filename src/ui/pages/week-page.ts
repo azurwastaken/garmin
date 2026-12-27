@@ -12,7 +12,7 @@ import { StackedColumns } from '../charts/stacked-columns.ts'
 import { MoveForm } from '../coach/move-form.ts'
 import { FIGURES, dayParts, heroOf, sessionFigures, weekSpan } from '../coach/week-words.ts'
 import { Icon } from '../kit/icons.ts'
-import { lastRead } from '../last-read.ts'
+import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetWeek } from '../queries/get-week.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -336,7 +336,7 @@ export const WeekPage = Html.component({
   // The heading is the view's, with the week's dates: before the first read, the title alone
   view: (h) =>
     h.main(
-      Option.isNone(AsyncResult.value(h.queries.week)) && h.h1(TITLE),
+      Option.isNone(AsyncResult.value(h.queries.week)) && TitleAlone(h, TITLE),
       lastRead(h, h.queries.week, 'La semaine ne se charge pas.', (view) => Loaded(h, view))
     ),
 })

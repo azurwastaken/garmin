@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../../caffeine/intake.ts'
 import { FollowPointer, WatchWidth } from '../charts/shared.ts'
+import { WatchClock } from '../clock.ts'
 
 import { CaffeineCurve, cutoffPath, shapeOf } from './curve.ts'
 import { intakeOf, todayOf } from './testing.ts'
@@ -87,6 +88,11 @@ describe('CaffeineCurve', () => {
       const s = yield* HtmlScene.make(CaffeineCurve, { curve, today: todayOf(coffees) })
       s.expectMount(WatchWidth())
         .expectMount(FollowPointer())
+        .expect(Locator.text('maintenant', { exact: false }))
+        .toBeAbsent()
+        .mounted(WatchClock, at(12, 30))
+        .expect(Locator.text('maintenant', { exact: false }))
+        .toExist()
         .expect(Locator.text('Dernier café 13:40'))
         .toExist()
         // Past the cut-off of a coffee alone (13:52), no hour at all

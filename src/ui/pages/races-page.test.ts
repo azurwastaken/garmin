@@ -21,7 +21,7 @@ import { RacesPage } from './races-page.ts'
 // The races' list on a test host, on Saturday 26 December 2026: the next race large, the others
 // down a line of time, the past ones folded, and the upload's plain form
 
-const RACES: RacesView = [
+const RACES: RacesView['races'] = [
   {
     _tag: 'Race',
     slug: SlugSchema.make('dix-km-du-parc-2027'),
@@ -68,6 +68,8 @@ const COURSE = {
     (altitude, i) => [6.1 + i * 0.01, 45.5, altitude, i * 1050, null] as const
   ),
   view: {
+    slug: 'trail-des-cretes-2027',
+    name: 'Trail des Crêtes',
     facts: { aid_stations: [{ km: 4.2, name: 'Refuge' }] },
     segments: [
       {
@@ -96,13 +98,9 @@ const COURSE = {
 
 const TODAY = Date.parse('2026-12-26T09:00:00Z')
 
-const hostOf = (races: Effect.Effect<RacesView, Refused>, course: RaceView = null) =>
+const hostOf = (races: Effect.Effect<RacesView['races'], Refused>, next: RaceView = null) =>
   apiOf({
-    Races: () => races,
-    Race: (payload) => {
-      assert.deepStrictEqual(payload, { slug: 'trail-des-cretes-2027' })
-      return Effect.succeed(course)
-    },
+    Races: () => Effect.map(races, (listed) => ({ races: listed, next })),
   }).pipe(Layer.provideMerge(TestHost.layer()))
 
 const listed = hostOf(Effect.succeed(RACES))
@@ -184,7 +182,7 @@ describe('RacesPage', () => {
         yield* play
           .expect(HtmlLocator.role('link', { name: 'Voir le plan' }))
           .toHaveAttributes({ href: '/races/trail-des-cretes-2027', class: 'cta quiet' })
-        // The course read on its own: its profile, still
+        // Its profile, still
         yield* play
           .expect(HtmlLocator.role('img', { name: 'Profil de Trail des Crêtes' }))
           .toHaveAttributes({ tabindex: false })
@@ -192,6 +190,15 @@ describe('RacesPage', () => {
         yield* play.expect(Locator.className('profile-aid')).toHaveCount(1)
       })
     ).pipe(over(hostOf(Effect.succeed(RACES), COURSE)))
+  )
+
+  test.effect('draws no other course than the next race’s, the day changed since it was read', () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse('2027-03-22T09:00:00Z'))
+      const play = yield* HtmlPlay.make(RacesPage, { route: AppRoute.Races() })
+      yield* play.expect(HtmlLocator.role('heading', { name: '10 km du parc' })).toExist()
+      yield* play.expect(Locator.className('race-next-profile')).toBeAbsent()
+    }).pipe(over(hostOf(Effect.succeed(RACES), COURSE)))
   )
 
   test.effect('lists the others down a line of time, a broken one with what is wrong', () =>

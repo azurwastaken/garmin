@@ -50,9 +50,6 @@
 .race-next-profile {
   margin-inline: -4px;
 }
-.race-next-profile .skeleton {
-  min-height: 132px;
-}
 .race-next .facts {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 0;

@@ -374,9 +374,6 @@ export type StrengthLibraryView = Effect.Success<typeof strengthLibrary>
 export const strengthMoves = (query: LibraryQuery) => Effect.sync(() => moveLibrary(query))
 export type StrengthMovesView = Effect.Success<ReturnType<typeof strengthMoves>>
 
-export const races = Races.use((service) => service.list)
-export type RacesView = Effect.Success<typeof races>
-
 // A race: get_race's view, its course point by point (every 25 m: lon, lat, altitude, metres
 // from the start, predicted seconds or null) for the map and the profile, the elevation tiles
 // to draw it on and the aerial photos to drape on them (or none), and the course's box for the
@@ -406,6 +403,15 @@ export const race = (slug: Slug) =>
     })
   )
 export type RaceView = Effect.Success<ReturnType<typeof race>>
+
+// The /races page: the races by date, and the next one in full, its profile drawn over the others
+export const races = Effect.gen(function* () {
+  const listed = yield* Races.use((service) => service.list)
+  const today = yield* parisToday
+  const next = Arr.findFirst(listed, (one) => one._tag === 'Race' && one.date >= today)
+  return { races: listed, next: Option.isNone(next) ? null : yield* race(next.value.slug) }
+})
+export type RacesView = Effect.Success<typeof races>
 
 // The /objectifs page and the home page's actions: each goal as of today, today, the metrics a plan
 // may use (those of the parts on), and whether Claude can propose plans (the server's sign-in)

@@ -147,7 +147,6 @@ export const AreaDownload = Html.component({
   },
 })
 
-// What the page that places it provides (a component without a view provides nothing itself)
 export const AreaDownloadLayer = Layer.mergeAll(GetArea.layer, BuildArea.layer, ShowArea.layer)
 
 const STAGES: Record<AreaPhase, string> = {

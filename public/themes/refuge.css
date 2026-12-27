@@ -575,21 +575,16 @@
   }
 }
 /* From a tablet on, one bar along the top: the name, the five places, « Dis-moi » and the settings;
-   under it the pages of the place one is in */
+   under it the pages of the place one is in, their line kept where it has but one: the page under
+   it stands at the same height from a place to another */
 @media (min-width: 600px) {
   :root .shell {
-    --head: 60px;
+    --head: 104px;
     --edge: max(24px, calc((100% - 1380px) / 2 + 24px));
     --lake: var(--lake-wide);
     --shore: 20.1vw;
     --sky-height: clamp(230px, 20.2vw, 340px);
     display: block;
-  }
-  :root
-    .shell:has(.place-link[aria-current] + .place-pages, .settings-pages):not(
-      :has(.player-running)
-    ) {
-    --head: 104px;
   }
   :root:has(.shell) {
     scroll-padding: 128px 0 24px;

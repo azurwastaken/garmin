@@ -132,7 +132,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(runs).toBeTypeOf('object')
         expect(activities).toBeTypeOf('object')
         expect(sleep).toBeTypeOf('object')
-        expect(races).toStrictEqual([])
+        expect(races).toStrictEqual({ races: [], next: null })
       })
     )
 

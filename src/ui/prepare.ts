@@ -1,7 +1,12 @@
 import { Layer } from 'effect'
 import { Router } from 'effect/ui'
 
+import { homeOf } from '../features.ts'
+import type { SettingsJson } from '../features.ts'
+
 import { GetCatalog } from './catalog.ts'
+import { BoardTiles } from './day/board-tiles.ts'
+import { LakeCards } from './day/home-lake.ts'
 import { FollowSync, SyncNow } from './garmin/sync.ts'
 import { SetGoalState } from './goals/commands.ts'
 import { AreaDownloadLayer } from './map/area-download.ts'
@@ -19,10 +24,12 @@ import { HomePage } from './pages/home-page.ts'
 import { MemoryPage } from './pages/memory-page.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
 import { ProjectionsPage } from './pages/projections-page.ts'
+import { RacePage } from './pages/race-page.ts'
 import { RacesPage } from './pages/races-page.ts'
 import { RunsPage } from './pages/runs-page.ts'
-import { SaveSettings } from './pages/settings-page.ts'
+import { SaveSettings, SettingsPage } from './pages/settings-page.ts'
 import { SleepPage } from './pages/sleep-page.ts'
+import { StrengthExercisesPage } from './pages/strength-exercises-page.ts'
 import { DeleteSession, StrengthPage } from './pages/strength-page.ts'
 import { WeekPage } from './pages/week-page.ts'
 import { GetAccess } from './queries/get-access.ts'
@@ -52,53 +59,51 @@ import { GetStrength } from './queries/get-strength.ts'
 import { GetWeek } from './queries/get-week.ts'
 import { AppRoute } from './routes.ts'
 
-// What the pages of the navigation read, asked for as soon as the pointer is on their tab: the app
-// waits for it a moment (PATIENCE of app.ts), so that a page shows whole rather than empty then
-// full. The pages opened from a list (a session, a race) are left out: running the pointer down
-// the list would ask for each of them, its track with it.
-
-export const Prepare = Router.prefetch(
-  AppRoute.subset([
-    'Home',
-    'Memory',
-    'Week',
-    'Activities',
-    'Runs',
-    'Strength',
-    'Food',
-    'Nutrition',
-    'Caffeine',
-    'Sleep',
-    'Body',
-    'Blood',
-    'Analyses',
-    'Goals',
-    'Races',
-    'Projections',
-    'Garmin',
-    'Access',
-  ]),
-  {
-    Home: () => [Router.page(HomePage)],
+// What a page reads, asked for as soon as the pointer is on its tab: the app waits for it a moment
+// (PATIENCE of app.ts), so that it shows whole rather than empty then full. The framework finds it
+// in the page's first view, before any data: a part that shows once they are there and reads more
+// is named beside its page, as the board's figures are. Nothing is asked for a page opened from a
+// long list (a session, a muscle's moves): the pointer going down it would ask for each.
+export const prepare = (settings: SettingsJson) =>
+  Router.prefetch(AppRoute, {
+    Home: () => [
+      Router.page(HomePage),
+      ...(homeOf(settings) === 'board'
+        ? [
+            Router.page(settings.theme === 'refuge' ? LakeCards : BoardTiles, {
+              features: settings.features,
+            }),
+          ]
+        : []),
+    ],
     Memory: () => [Router.page(MemoryPage)],
     Week: (route) => [Router.page(WeekPage, { route })],
     Activities: (route) => [Router.page(ActivitiesPage, { route })],
+    Activity: () => [],
     Runs: (route) => [Router.page(RunsPage, { route })],
+    Sleep: (route) => [Router.page(SleepPage, { route })],
+    Races: (route) => [Router.page(RacesPage, { route })],
+    Race: (route) => [Router.page(RacePage, { route })],
+    Goals: () => [Router.page(GoalsPage)],
+    Projections: () => [Router.page(ProjectionsPage)],
+    Analyses: (route) => [Router.page(AnalysesPage, { route })],
+    Body: (route) => [Router.page(BodyPage, { route })],
+    Blood: (route) => [Router.page(BloodPage, { route })],
     Strength: (route) => [Router.page(StrengthPage, { route })],
+    StrengthSession: () => [],
+    StrengthExercises: () => [Router.page(StrengthExercisesPage)],
+    StrengthMoves: () => [],
     Food: (route) => [Router.page(FoodPage, { route })],
     Nutrition: (route) => [Router.page(NutritionPage, { route })],
     Caffeine: () => [Router.page(CaffeinePage)],
-    Sleep: (route) => [Router.page(SleepPage, { route })],
-    Body: (route) => [Router.page(BodyPage, { route })],
-    Blood: (route) => [Router.page(BloodPage, { route })],
-    Analyses: (route) => [Router.page(AnalysesPage, { route })],
-    Goals: () => [Router.page(GoalsPage)],
-    Races: (route) => [Router.page(RacesPage, { route })],
-    Projections: () => [Router.page(ProjectionsPage)],
     Garmin: (route) => [Router.page(GarminPage, { route })],
     Access: () => [Router.page(AccessPage)],
-  }
-)
+    Settings: () => [Router.page(SettingsPage)],
+    Password: () => [],
+    Login: () => [],
+    Setup: () => [],
+    NotFound: () => [],
+  })
 
 // What the pages read, and what they change themselves, given once by the app's root. A page that
 // gave its own would build it as it shows: it would be drawn empty first, though its data are there
