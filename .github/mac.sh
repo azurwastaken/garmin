@@ -72,16 +72,21 @@ fresh() {
 ready() { until [ -f "$RUNNER_TEMP/ready" ]; do sleep 1; done; }
 
 sw_vers | sed -n 2p; xcodebuild -version | tail -1
-# What the phone wrote while the first page of round 15 stayed blank
-if [ "$IOS" = 26.5 ]; then
-  within 100 xcrun simctl spawn booted log show --start '2026-12-27 15:48:36' --end '2026-12-27 15:49:56' --style compact --info > "$RUNNER_TEMP/all.log" 2>&1; said 'the log read' $?
-  wc -l "$RUNNER_TEMP/all.log"
-  grep -E ' Health\[| com\.apple\.WebKit| ReportCrash| runningboardd\[' "$RUNNER_TEMP/all.log" | cut -c1-420 | head -6000 > "$OUT/blank.log"; wc -l "$OUT/blank.log"
-fi
+# wrote <name> <start> <end>: what the phone wrote then, of the app and of WebKit
+wrote() {
+  within 110 xcrun simctl spawn booted log show --start "$2" --end "$3" --style compact --info > "$RUNNER_TEMP/$1.all" 2>&1; said "the log $1 read, $(wc -l < "$RUNNER_TEMP/$1.all") lines" $?
+  grep -E ' Health\[|com\.apple\.WebKit|ReportCrash|azurwastaken' "$RUNNER_TEMP/$1.all" | cut -c1-420 | head -9000 > "$OUT/$1.log"
+}
+# While the first page stayed blank, in the rounds before
+if [ "$IOS" = 26.5 ]; then wrote blank '2026-12-27 15:48:36' '2026-12-27 15:49:56'; else wrote blank '2026-12-27 15:54:20' '2026-12-27 15:55:06'; fi
 rm -f "$RUNNER_TEMP/ready"
 { server; touch "$RUNNER_TEMP/ready"; } &
 if app && ready; then
-  fresh
-  LIMIT=700 try used -only-testing:HealthUITests/HealthUITests
+  for wait in 0 150; do
+    warm; sleep "$wait"
+    from=$(date '+%Y-%m-%d %H:%M:%S')
+    LIMIT=420 try "first-$wait" -only-testing:HealthUITests/FirstTrial
+    wrote "first-$wait" "$from" "$(date '+%Y-%m-%d %H:%M:%S')"
+  done
 fi
 said done
