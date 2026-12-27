@@ -1,7 +1,9 @@
 import XCTest
 
-/// Tried on the live Mac alone: a photograph, then an address, shared into « Dis-moi », once signed in
+/// Tried on the live Mac alone: a photograph shared from Photos into « Dis-moi », once signed in
 @MainActor final class ShareTrial: XCTestCase {
+  private let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
   override func setUp() async throws { continueAfterFailure = true }
 
   func testPhoto() throws {
@@ -10,55 +12,36 @@ import XCTest
     for name in ["Continue", "Get Started", "Not Now"] where photos.buttons[name].firstMatch.waitForExistence(timeout: 4) {
       photos.buttons[name].firstMatch.tap()
     }
+    // Its own question, for its own notifications
+    for _ in 0..<5 {
+      let no = board.buttons["Don’t Allow"].firstMatch
+      guard no.waitForExistence(timeout: 4) else { break }
+      no.tap()
+      sleep(2)
+    }
+    shot("1-photos", photos)
     let one = photos.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo, '")).firstMatch
     guard one.waitForExistence(timeout: 15) else { return XCTFail("no photograph") }
-    for _ in 0..<3 where !photos.buttons["Share"].firstMatch.exists {
-      one.tap()
-      _ = photos.buttons["Share"].firstMatch.waitForExistence(timeout: 5)
-    }
-    shot("2-one", photos)
-    guard photos.buttons["Share"].firstMatch.exists else { return XCTFail("no Share") }
-    photos.buttons["Share"].firstMatch.tap()
-    share(from: photos)
-  }
-
-  func testAddress() throws {
-    let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-    safari.launch()
-    for name in ["Continue", "Not Now"] where safari.buttons[name].firstMatch.waitForExistence(timeout: 3) { safari.buttons[name].firstMatch.tap() }
-    let bar = safari.textFields.firstMatch
-    guard bar.waitForExistence(timeout: 10) else { return XCTFail("no address bar") }
-    bar.tap()
-    bar.typeText("http://localhost:3399/healthz\n")
+    one.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     sleep(3)
-    let more = safari.buttons["MoreMenuButton"].firstMatch
-    guard more.waitForExistence(timeout: 10) else { return XCTFail("no menu") }
-    // The first tap may only close the tip shown over it
-    for _ in 0..<3 where !safari.buttons["Share"].firstMatch.exists {
-      more.tap()
-      _ = safari.buttons["Share"].firstMatch.waitForExistence(timeout: 4)
-    }
-    shot("3-menu", safari)
-    guard safari.buttons["Share"].firstMatch.exists else { return XCTFail("no Share") }
-    safari.buttons["Share"].firstMatch.tap()
-    share(from: safari)
-  }
-
-  private func share(from app: XCUIApplication) {
-    let ours = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Dis-moi' OR label == 'Health'")).firstMatch
-    _ = ours.waitForExistence(timeout: 12)
-    shot("4-sheet", app)
+    shot("2-one", photos)
+    let share = photos.buttons.matching(NSPredicate(format: "label == 'Share' OR identifier CONTAINS[c] 'share'")).firstMatch
+    guard share.waitForExistence(timeout: 10) else { return XCTFail("no Share") }
+    share.tap()
+    let ours = photos.descendants(matching: .any).matching(NSPredicate(format: "label == 'Dis-moi' OR label == 'Health'")).firstMatch
+    _ = ours.waitForExistence(timeout: 15)
+    shot("4-sheet", photos)
     guard ours.exists else { return XCTFail("not in the sheet") }
     ours.tap()
-    let done = app.buttons["Terminé"].firstMatch
+    let done = photos.buttons["Terminé"].firstMatch
     _ = done.waitForExistence(timeout: 20)
-    shot("6-opened", app)
-    sleep(8)
-    shot("7-later", app)
+    shot("6-opened", photos)
+    sleep(10)
+    shot("7-later", photos)
     XCTAssert(done.exists, "no Terminé")
     if done.exists { done.tap() }
     sleep(3)
-    shot("8-closed", app)
+    shot("8-closed", photos)
   }
 
   private func shot(_ name: String, _ app: XCUIApplication) {

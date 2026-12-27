@@ -1298,8 +1298,9 @@ layer(Project.layer)((test) => {
           ...definedIn(css[theme]),
           ...definedIn(shared),
           ...Arr.flatMap(ui, (source) => setIn(source)),
-          // Written on the sheet by Effect UI's VirtualKeyboard, while a phone's keyboard is up
+          // Written on « Dis-moi » by StandOnKeyboard (say-box.ts)
           'keyboard-inset',
+          'keyboard-top',
         ])
         // By the pages, by the shared rules, by the theme's own
         const read = new Set([...properties, ...readIn(shared), ...readIn(css[theme])])
@@ -1420,6 +1421,14 @@ layer(Project.layer)((test) => {
           Arr.filter((d) => d.within.at(-1) === selector && d.property === property),
           Arr.map((d) => d.value)
         )
+      // The bar and « Dis-moi » hold to the window alike, at every width and in every theme: one that
+      // sticks follows the page when it bounces past its top, the other does not
+      for (const part of ['.places', '.say-button']) {
+        expect(valuesOf(shared, part, 'position'), part).toStrictEqual(['fixed'])
+        for (const sheet of Rec.values(css)) {
+          expect(valuesOf(sheet, `:root ${part}`, 'position'), part).toStrictEqual([])
+        }
+      }
       // The scrollbar's room is there on a page that fits its window
       expect(valuesOf(shared, 'html', 'overflow-y')).toStrictEqual(['scroll'])
       // Refuge has a place's pages on a line under the places: the one shown as wide as unlit, the
@@ -1463,11 +1472,10 @@ layer(Project.layer)((test) => {
           // The page's last line stays above the bar
           expect(at(undefined, '.view', 'padding')).toContain('var(--bar)')
           expect(at(undefined, '.view', 'padding')).toContain('env(safe-area-inset-bottom)')
-          // « Dis-moi » stands on the keyboard, its button in sight
-          for (const property of ['inset', 'max-height']) {
-            expect(at(undefined, '.say:popover-open', property), property).toContain(
-              'var(--keyboard-inset, 0px)'
-            )
+          // « Dis-moi » goes down behind the keyboard, what it holds stands on it, its top in sight
+          expect(at(undefined, '.say:popover-open', 'inset')).toContain('var(--keyboard-top, 0px)')
+          for (const covered of ['var(--keyboard-inset, 0px)', 'var(--keyboard-top, 0px)']) {
+            expect(at(undefined, '.say:popover-open', 'padding')).toContain(covered)
           }
           const corners = Arr.filter(rules, (d) =>
             Str.startsWith(d.within.at(-1) ?? '', '.maplibregl-pseudo-fullscreen')

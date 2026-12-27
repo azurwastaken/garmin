@@ -1,5 +1,6 @@
 import HealthCore
 import SafariServices
+import SwiftUI
 import UIKit
 import WebKit
 
@@ -37,8 +38,8 @@ final class WebController: UIViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = UIColor(named: "Launch") ?? .systemBackground
-    // Until the first page is drawn
+    // The page's own colour, until it is drawn
+    view.backgroundColor = UIColor(Sky(at: .now).page)
     web.isOpaque = false
     web.backgroundColor = .clear
     web.frame = view.bounds

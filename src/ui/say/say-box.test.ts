@@ -4,7 +4,6 @@ import { Array as Arr, Effect, Layer } from 'effect'
 import type { Duration } from 'effect'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay, TestMediaQueries } from 'effect/ui/html/testing'
-import { VirtualKeyboard } from 'effect/ui/kit'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
@@ -16,7 +15,7 @@ import type { StatusPeriod } from '../../morning/status.ts'
 import type { Said } from '../../say/said.ts'
 import { apiOf } from '../testing.ts'
 
-import { leavesOf, restored, SayBox } from './say-box.ts'
+import { leavesOf, restored, SayBox, StandOnKeyboard } from './say-box.ts'
 
 // « Dis-moi » on a test host: opened by its key, what is said sorted by a made-up server, each state
 // as the owner sees it, and every write by its own call
@@ -53,6 +52,9 @@ const field = HtmlLocator.role('textbox', { name: 'Dis-moi' })
 const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
 const drafts = HtmlLocator.role('list', { name: 'À garder' })
 const toast = Locator.attr('role', 'status')
+// « Dire autre chose » is its last button: the iPhone app finds it there (ios/App/say.js)
+const foot = Locator.className('say-foot')
+const AGAIN_LAST = /Dire autre chose$/u
 
 const T1 = instantOf(AT)
 const T2 = instantOf(AT + 1)
@@ -132,7 +134,7 @@ describe('SayBox', () => {
       const play = yield* HtmlPlay.make(SayBox, {})
       yield* play.press('/')
       // It follows an iPhone's keyboard, which covers the page's bottom
-      yield* play.mounted(VirtualKeyboard.TrackKeyboard, {
+      yield* play.mounted(StandOnKeyboard, {
         top: 0,
         bottom: 508,
         inset: 336,
@@ -293,6 +295,7 @@ describe('SayBox', () => {
       yield* play.expect(Locator.text('Oui, en facile.')).toExist()
       // Under the question it answers
       yield* play.expect(Locator.text('« je peux courir ce soir ? »')).toExist()
+      yield* play.expect(foot).toHaveText(AGAIN_LAST)
       yield* play.click(button('Dire autre chose'))
       yield* play.expect(field).toHaveValue('')
     }).pipe(over(server.layer))
@@ -622,6 +625,7 @@ describe('SayBox', () => {
       yield* play.type(field, 'le code du portail est 4512')
       yield* play.click(button('Envoyer'))
       yield* play.expect(Locator.text('Rien à garder là-dedans.')).toExist()
+      yield* play.expect(foot).toHaveText(AGAIN_LAST)
       yield* play.click(button('Dire autre chose'))
       yield* play.expect(field).toHaveValue('le code du portail est 4512')
       yield* play.click(button('Envoyer'))

@@ -140,7 +140,7 @@ struct DayView: View {
   private func box(_ weather: Weather) -> some View {
     HStack(spacing: 5) {
       Image(systemName: weather.symbol).font(.system(size: 13)).foregroundStyle(fir)
-      Text("\(weather.degrees)°").font(.strong(13)).foregroundStyle(ink)
+      Text("\(weather.degrees)°".replacing("-", with: "−")).font(.strong(13)).foregroundStyle(ink)
       Text("Paris").font(.label(11.5)).foregroundStyle(faint)
     }
     .padding(.horizontal, 10)

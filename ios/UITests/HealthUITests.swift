@@ -47,6 +47,9 @@ import XCTest
     site.buttons["Dis-moi"].tap()
     let field = there(site.textViews["Dis-moi"])
     field.tap()
+    // The sheet stands on the keyboard, its top in sight
+    XCTAssert(site.buttons["Fermer"].isHittable)
+    picture("say-open")
     field.typeText("appeler le plombier")
     picture("say")
     site.buttons["Envoyer"].tap()
@@ -62,7 +65,7 @@ import XCTest
   private func confirm() {
     site.links["Sport"].tap()
     there(site.links["Renfo"]).tap()
-    there(site.staticTexts["Historique"]).tap()
+    there(site.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Historique'")).firstMatch).tap()
     let delete = there(site.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Supprimer la séance'")).firstMatch)
     delete.tap()
     let question = there(app.alerts["Supprimer cette séance du carnet ?"])

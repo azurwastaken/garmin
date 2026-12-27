@@ -4,16 +4,17 @@
 
 .say:popover-open {
   position: fixed;
-  /* On the keyboard, where it covers the page rather than resize it (VirtualKeyboard, say-box.ts) */
-  inset: auto 0 var(--keyboard-inset, 0px);
+  /* Down to the screen's end, what it holds on the keyboard: one that covers the page lets the sheet
+     show through, and may have pushed the page up under the clock (StandOnKeyboard, say-box.ts) */
+  inset: auto 0 calc(-1 * var(--keyboard-top, 0px));
   display: flex;
   flex-direction: column;
   width: 100%;
   max-width: none;
-  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - var(--keyboard-inset, 0px));
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top));
   margin: 0;
   padding: 8px max(16px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom) - var(--keyboard-inset, 0px))
+    max(env(safe-area-inset-bottom), 16px + var(--keyboard-inset, 0px) + var(--keyboard-top, 0px))
     max(16px, env(safe-area-inset-left));
   border: 0;
   border-radius: var(--round-4) var(--round-4) 0 0;

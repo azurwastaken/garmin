@@ -1,4 +1,14 @@
-import { Array as Arr, Layer, Option, Result, Schema, String as Str, Struct } from 'effect'
+import {
+  Array as Arr,
+  Effect,
+  Layer,
+  Option,
+  Result,
+  Schema,
+  Stream,
+  String as Str,
+  Struct,
+} from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Mount } from 'effect/ui'
 import { Html, HtmlSubscription } from 'effect/ui/html'
@@ -843,6 +853,19 @@ export const restored = (model: Model): Model => ({
   state: model.state._tag === 'Reading' ? WRITING : model.state,
 })
 
+// What a phone's keyboard does to the page, on the sheet (say.css): an iPhone's covers the bottom by
+// `--keyboard-inset`, and to show the field may push the top off the screen by `--keyboard-top`
+export const StandOnKeyboard = Mount.makeStream('StandOnKeyboard', {}, (node: HTMLElement) =>
+  VirtualKeyboard.watch(node).pipe(
+    Stream.tap((band) =>
+      Effect.sync(() => {
+        node.style.setProperty('--keyboard-inset', `${band?.inset ?? 0}px`)
+        node.style.setProperty('--keyboard-top', `${band?.top ?? 0}px`)
+      })
+    )
+  )
+)
+
 const SayBoxNoDeps = Html.component({
   name: 'SayBox',
   model: ModelJson,
@@ -1059,9 +1082,7 @@ const SayBoxNoDeps = Html.component({
         .attr('data-state', model.state._tag)
         .popover('auto', model.open)
         .on('toggle', ({ open }) => SayBoxMessage.ToggledBox({ open }))
-        // An iPhone's keyboard covers the bottom of the page, the sheet's button with it: the
-        // sheet stands on `--keyboard-inset` (say.css)
-        .onMount(VirtualKeyboard.TrackKeyboard().pipe(Mount.map(() => Component.noop)))
+        .onMount(StandOnKeyboard().pipe(Mount.map(() => Component.noop)))
         .children(
           h.div.class('say-head').children(
             h.h2.attr('id', 'say-title').children('Dis-moi'),
