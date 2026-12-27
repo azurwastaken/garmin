@@ -24,7 +24,8 @@ import type { Machine, Machines, SessionLog } from './log.ts'
 // The logbook's writer (the session player of the Renfo page): a session done is written to its
 // own file in data/strength/log/, then ingested; one logged by mistake is deleted by its time, file
 // and rows. Its file is never written over another's: two sessions started in the same millisecond
-// take the next free one. And the machines' settings, one file for all of them.
+// take the next free one, and one sent again (its answer lost on the way) its own. And the machines'
+// settings, one file for all of them.
 
 // A session the logbook cannot take (its message says why, for the page)
 export class LogRefused extends Schema.TaggedError<LogRefused>()('LogRefused', {
@@ -73,11 +74,27 @@ export class Logbook extends Context.Service<
 
       const fileOf = (time: Instant) => path.join(dataDir, logPath(time))
 
-      // The first instant from `at` whose file is free
-      const freeTime = (at: number) =>
+      // Whether another session's file is there: one started at that instant is told by its name
+      const taken = (time: Instant, input: SessionLog) =>
         Effect.gen(function* () {
-          let ms = at
-          while (yield* fs.exists(fileOf(instantOf(ms)))) {
+          if (!(yield* fs.exists(fileOf(time)))) {
+            return false
+          }
+          const there = decodeFile(yield* fs.readFileString(fileOf(time)))
+          return !Option.exists(
+            there,
+            (log) =>
+              log.source === input.source &&
+              log.session === input.session &&
+              log.variant === input.variant
+          )
+        })
+
+      // The first instant from its start whose file is free, or its own
+      const freeTime = (input: SessionLog) =>
+        Effect.gen(function* () {
+          let ms = Date.parse(input.time)
+          while (yield* taken(instantOf(ms), input)) {
             ms += 1
           }
           return instantOf(ms)
@@ -101,7 +118,7 @@ export class Logbook extends Context.Service<
         }
         return yield* lock.withPermits(1)(
           Effect.gen(function* () {
-            const time = yield* freeTime(started)
+            const time = yield* freeTime(input)
             const saved: SessionLog = {
               ...input,
               time,

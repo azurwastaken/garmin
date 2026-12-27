@@ -90,8 +90,13 @@ layer(TestLayer)('Logbook', (test) => {
         expect(Exit.isFailure(ahead)).toBe(true)
 
         const first = yield* logbook.save(session('1969-12-31T23:10:00.000Z'))
-        // The same instant: the next millisecond, never over the first
-        const second = yield* logbook.save(session('1969-12-31T23:10:00.000Z'))
+        // Sent again, its answer lost on the way: written once
+        expect(yield* logbook.save(session('1969-12-31T23:10:00.000Z'))).toStrictEqual(first)
+        // Another of the same instant: the next millisecond, never over the first
+        const second = yield* logbook.save({
+          ...session('1969-12-31T23:10:00.000Z'),
+          session: 'mollets',
+        })
         expect(second.time).toBe('1969-12-31T23:10:00.001Z')
         expect(yield* files).toStrictEqual([
           '1969-12-31T23-10-00.000Z.json',
