@@ -58,14 +58,18 @@ try() {
   tail -n 30 "$RUNNER_TEMP"/server-*.log > "$OUT/server.txt"
 }
 
-# The Mac's own WebKit, at every width, a second witness beside the simulator's
+# The Mac's own WebKit, a second witness beside the simulator's: a race's map in the three lights, then the
+# same page left open, its clock moved on to the next one
 mac() {
   swiftc .github/shots.swift -o "$RUNNER_TEMP/shots" 2>&1 | grep -E 'error' | head -20
   mkdir -p "$OUT/mac"
-  echo "$HOURS" | while read -r light port clock; do
+  while read -r light port clock later; do
     wanted=$(TZ=Europe/Paris date -j -f '%Y-%m-%d %H:%M' "2026-12-26 $clock" +%s)
-    within 150 "$RUNNER_TEMP/shots" "http://localhost:$port" $(((wanted - $(date +%s)) * 1000)) "$OUT/mac" "$light" 390,640,768,820,1023,1280 / /sleep /semaine /renfo/bibliotheque < /dev/null 2>&1 | grep -E 'PROBE|rror' | head -40
-  done
+    TALL=1700 WAIT=7 LATER=$later within 150 "$RUNNER_TEMP/shots" "http://localhost:$port" $(((wanted - $(date +%s)) * 1000)) "$OUT/mac" "$light" 390,1280 /races/marathon-des-brumes-2027 < /dev/null 2>&1 | grep -E 'PROBE|rror' | head -40 &
+  done <<< 'golden 3401 17:00 3600000
+day 3402 13:00 14400000
+night 3403 22:00 36000000'
+  wait
   said 'the Mac drew' $?; ls "$OUT/mac" | wc -l
 }
 
