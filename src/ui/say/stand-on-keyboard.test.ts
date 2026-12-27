@@ -34,15 +34,17 @@ const opened = Effect.gen(function* () {
   // Of `100svh`, which a document without a layout does not measure
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(SCREEN)
   const sheet = document.createElement('div')
+  const label = document.createElement('label')
   const field = document.createElement('textarea')
-  sheet.append(field)
+  label.append('À retenir', field)
+  sheet.append(label)
   document.body.append(sheet)
   yield* Effect.addFinalizer(() => Effect.sync(() => sheet.remove()))
   yield* Effect.forkScoped(
     Mount.run(StandOnKeyboard, { node: sheet, args: {}, send: () => Effect.void })
   )
   yield* settled
-  return { viewport, sheet, field }
+  return { viewport, sheet, label, field }
 })
 
 const stands = (sheet: HTMLElement) => [
@@ -58,8 +60,11 @@ afterEach(() => {
 describe('StandOnKeyboard', () => {
   test.live('a field takes the focus without the page moving', () =>
     Effect.gen(function* () {
-      const { field } = yield* opened
+      const { label, field } = yield* opened
       const focus = vi.spyOn(field, 'focus')
+      // Its name touched: WebKit gives it the focus after this, and that one is to be the first
+      label.click()
+      assert.deepStrictEqual(focus.mock.calls, [])
       field.focus()
       // Once on `focus`, once on `focusin`
       assert.deepStrictEqual(focus.mock.calls, [

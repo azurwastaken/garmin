@@ -77,16 +77,13 @@ wrote() {
   within 110 xcrun simctl spawn booted log show --start "$2" --end "$3" --style compact --info > "$RUNNER_TEMP/$1.all" 2>&1; said "the log $1 read, $(wc -l < "$RUNNER_TEMP/$1.all") lines" $?
   grep -E ' Health\[|com\.apple\.WebKit|ReportCrash|azurwastaken' "$RUNNER_TEMP/$1.all" | cut -c1-420 | head -9000 > "$OUT/$1.log"
 }
-# While the first page stayed blank, in the rounds before
-if [ "$IOS" = 26.5 ]; then wrote blank '2026-12-27 15:48:36' '2026-12-27 15:49:56'; else wrote blank '2026-12-27 15:54:20' '2026-12-27 15:55:06'; fi
 rm -f "$RUNNER_TEMP/ready"
 { server; touch "$RUNNER_TEMP/ready"; } &
 if app && ready; then
-  for wait in 0 150; do
-    warm; sleep "$wait"
-    from=$(date '+%Y-%m-%d %H:%M:%S')
-    LIMIT=420 try "first-$wait" -only-testing:HealthUITests/FirstTrial
-    wrote "first-$wait" "$from" "$(date '+%Y-%m-%d %H:%M:%S')"
-  done
+  fresh 2> /dev/null
+  LIMIT=600 try keys -only-testing:HealthUITests/KeyboardTrial/testPage
+  LIMIT=400 try side -only-testing:HealthUITests/SideTrial
+  server; fresh 2> /dev/null
+  LIMIT=500 try used -only-testing:HealthUITests/HealthUITests
 fi
 said done
