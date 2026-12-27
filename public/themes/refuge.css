@@ -596,6 +596,7 @@
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: start;
+    width: auto;
     height: var(--head);
     padding: 0 var(--edge);
     overflow: visible;
@@ -781,6 +782,8 @@
   :root .shell {
     position: relative;
     isolation: isolate;
+    /* The page starts under the bar */
+    padding-top: var(--head);
   }
   :root .shell::before {
     content: '';

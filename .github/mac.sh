@@ -60,9 +60,30 @@ warm() {
   xcrun simctl bootstatus 'iPhone 17 Pro' > /dev/null 2>&1; said 'the phone is up' $?
 }
 
-sw_vers; xcodebuild -version; swift --version 2>&1 | head -2
+# The phone as new: no app, nobody signed in
+fresh() {
+  xcrun simctl uninstall booted com.azurwastaken.health
+  xcrun simctl keychain booted reset
+}
+
+# The bar and « Dis-moi » in the Mac's own WebKit, the bar as it was then as it is, a trackpad then a mouse
+bounce() {
+  swiftc .github/bounce.swift -o "$RUNNER_TEMP/bounce" 2>&1 | grep -E 'error' | head -20
+  mkdir -p "$OUT/bounce"
+  for bars in WhenScrolling Always; do
+    defaults write -g AppleShowScrollBars -string $bars
+    within 60 "$RUNNER_TEMP/bounce" http://localhost:3399 "$OUT/bounce" "was-$bars" '@media (min-width: 600px) { :root .places { position: sticky; inset: 0 auto auto; } :root .shell { padding-top: 0; } }' < /dev/null 2>&1 | grep -E 'PROBE|rror'
+    within 60 "$RUNNER_TEMP/bounce" http://localhost:3399 "$OUT/bounce" "is-$bars" '' < /dev/null 2>&1 | grep -E 'PROBE|rror'
+  done
+  said 'the bounce tried' $?
+}
+
+ready() { until [ -f "$RUNNER_TEMP/ready" ]; do sleep 1; done; }
+
+sw_vers; xcodebuild -version | tail -1
+rm -f "$RUNNER_TEMP/ready"
 warm &
-server &
-app && archive
+{ server; touch "$RUNNER_TEMP/ready"; bounce; } &
+app && ready && fresh && try hosted -only-testing:HealthTests
 wait
 said done

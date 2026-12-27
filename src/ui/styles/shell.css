@@ -214,25 +214,28 @@ html:has(.shell) {
 
 @media (min-width: 600px) {
   .shell {
+    --rail: 88px;
     display: grid;
-    grid-template-columns: calc(88px + env(safe-area-inset-left)) minmax(0, 1fr);
+    grid-template-columns: calc(var(--rail) + env(safe-area-inset-left)) minmax(0, 1fr);
   }
+  /* The last column: beside the rail, or the only one when a session fills the screen */
   .view {
+    grid-column: -2 / -1;
     width: 100%;
     padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 64px 24px;
   }
   html:has(.shell) {
     scroll-padding: 24px 0;
   }
-  /* A window shorter than the rail scrolls it, Réglages at its end */
+  /* Fixed, as « Dis-moi » is: one that sticks follows the page when it bounces past its top, and
+     leaves the button behind. A window shorter than the rail scrolls it, Réglages at its end */
   .places {
-    position: sticky;
-    inset: 0 auto auto;
+    inset: 0 auto 0 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
-    height: 100dvh;
+    width: calc(var(--rail) + env(safe-area-inset-left));
     padding: calc(76px + max(24px, env(safe-area-inset-top))) 8px
       max(16px, env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
     overflow-y: auto;
@@ -310,7 +313,7 @@ html:has(.shell) {
 /* The sidebar from 1200px: below, the rail leaves the two panes their room */
 @media (min-width: 1200px) {
   .shell {
-    grid-template-columns: calc(248px + env(safe-area-inset-left)) minmax(0, 1fr);
+    --rail: 248px;
   }
   .places {
     align-items: stretch;
