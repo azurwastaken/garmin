@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Layer, Option, Schema } from 'effect'
+import { Array as Arr, Effect, Layer, Option, Schema } from 'effect'
+import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -8,7 +9,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
-import type { SessionRun } from '../../strength/strength.ts'
+import type { RunExercise, SessionRun } from '../../strength/strength.ts'
 import { AppRoute } from '../routes.ts'
 import { fresh, Run } from '../strength/run.ts'
 import { deviceOf, exerciseOf, SESSION } from '../strength/testing.ts'
@@ -217,6 +218,63 @@ describe('StrengthSessionPage', () => {
       )
     }
   )
+
+  test.effect('goes on, its answer lost, by the session it was saved as', () => {
+    const device = deviceOf({ store: { [STORE]: UNDER_WAY } })
+    // Two holds on a machine, for so many seconds each
+    const holdsOf = (seconds: number, known: Partial<RunExercise>): SessionRun => ({
+      ...SESSION,
+      steps: Arr.map(SESSION.steps, (step) => ({ ...step, reps: null, seconds: 45 })),
+      exercises: {
+        squat: exerciseOf({
+          id: 'squat',
+          name: 'Presse tenue',
+          advice: { equipment: 'machine', reps: null, seconds },
+          ...known,
+        }),
+      },
+    })
+    let reads = 0
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(StrengthSessionPage, { route })
+      yield* play.click(button('Démarrer 45 s'))
+      yield* TestClock.adjust('30 seconds')
+      yield* play.click(button('Terminer'))
+      yield* play.click(button('Enregistrer la séance'))
+      yield* play.expect(Locator.className('error')).toHaveText('Réponse perdue.')
+      // Read again, it has this very hold for a best and asks more; the settings were written since
+      assert.strictEqual(reads, 2)
+      yield* play.click(button('Revenir à la séance'))
+      yield* play.expect(Locator.text('Réglages : Siège 4')).toExist()
+      yield* play.click(button('Précédent'))
+      yield* play.click(button('Démarrer 45 s'))
+      yield* TestClock.adjust('5 seconds')
+      yield* play.expect(HtmlLocator.role('timer')).toHaveText('0:40')
+      yield* TestClock.adjust('40 seconds')
+      yield* play.expect(Locator.className('player-next')).toHaveText(/45 s/u)
+      yield* play.expect(Locator.className('record-last')).toBeAbsent()
+    }).pipe(
+      over(
+        hostOf(
+          {
+            StrengthRun: () =>
+              Effect.sync(() => {
+                reads += 1
+                return reads === 1
+                  ? holdsOf(45, {})
+                  : holdsOf(55, {
+                      best: { top_kg: null, e1rm_kg: null, seconds: 30 },
+                      machine: { note: 'Siège 4', step_kg: null },
+                    })
+              }),
+            StrengthSave: () =>
+              Effect.fail(new Refused({ status: 500, message: 'Réponse perdue.' })),
+          },
+          device
+        )
+      )
+    )
+  })
 
   test.effect('keeps a run on the screen when its session is not read again', () => {
     const device = deviceOf({ store: { [STORE]: UNDER_WAY } })

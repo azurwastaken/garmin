@@ -549,6 +549,21 @@ describe('SessionPlayer', () => {
     }).pipe(over(hostOf(apiOf({}), device)))
   })
 
+  // Taken up again or given up meanwhile, what came next would go with the answer
+  test.effect('waits for its save before it goes on or is given up', () => {
+    const device = deviceOf({ store: { [STORE]: jsonOf(atSquats) } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, { session: SESSION })
+      yield* play.click(button('Série faite'))
+      yield* play.click(button('Finir'))
+      yield* play.expect(button('Revenir à la séance')).toBeDisabled(false)
+      yield* play.expect(button('Abandonner')).toBeDisabled(false)
+      yield* play.click(button('Enregistrer la séance'))
+      yield* play.expect(button('Revenir à la séance')).toBeDisabled()
+      yield* play.expect(button('Abandonner')).toBeDisabled()
+    }).pipe(over(hostOf(apiOf({ StrengthSave: () => Effect.never }), device)))
+  })
+
   test.effect('shows what hurts and how the exercise went last time', () => {
     const squat = exerciseOf({
       id: 'squat',

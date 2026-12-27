@@ -514,20 +514,21 @@ const Summary = Def.fragment((h, model: Model) => {
               .on('click', SessionPlayerMessage.ClickedSave())
               .children('Enregistrer la séance')
           ),
-          h.div
-            .class('row player-after')
-            .children(
-              h.button
-                .attr('type', 'button')
-                .class('secondary')
-                .on('click', SessionPlayerMessage.ClickedResume())
-                .children('Revenir à la séance'),
-              h.button
-                .attr('type', 'button')
-                .class('link')
-                .on('click', SessionPlayerMessage.ClickedRestart())
-                .children('Abandonner')
-            ),
+          h.div.class('row player-after').children(
+            // Not while a save is on its way: its answer erases what this browser keeps
+            h.button
+              .attr('type', 'button')
+              .class('secondary')
+              .disabled(model.saving === 'saving')
+              .on('click', SessionPlayerMessage.ClickedResume())
+              .children('Revenir à la séance'),
+            h.button
+              .attr('type', 'button')
+              .class('link')
+              .disabled(model.saving === 'saving')
+              .on('click', SessionPlayerMessage.ClickedRestart())
+              .children('Abandonner')
+          ),
         ]
   )
 })
@@ -549,7 +550,7 @@ const RestRecord = <M>(h: Html.H<M>, { step, exercise, set, record }: RecordMark
 }
 
 const Rest = Def.fragment((h, model: Model, mark: RecordMark | null) => {
-  const { session } = h.props
+  const session = model.asSaved ?? h.props.session
   const { run } = model
   const step = session.steps[run.index]
   const next = session.steps[run.index + 1]
@@ -640,9 +641,11 @@ const SwapWarning = <M>(h: Html.H<M>, exercise: RunExercise) => {
 }
 
 const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<typeof currentOf>>) => {
-  const { session } = h.props
+  const session = model.asSaved ?? h.props.session
   const { run } = model
   const { step, exercise, timed, target, entry } = current
+  // For the machine's settings, as read last: they may be written while a run goes on
+  const latest = h.props.session.exercises[step.exercise]
   const running = run.clockFrom !== null
   const left = running ? secondsLeft(session, run, model.now) : target
   // The tempo in words where it is done, its figures there when no words say them
@@ -715,7 +718,7 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
                 .children(`Dernière fois : ${exercise.advice.last.summary}`),
             exercise.advice.step_kg !== null &&
               exercise.advice.equipment === 'machine' &&
-              MachineNote(h, { key: exercise.id, props: { exercise } }),
+              MachineNote(h, { key: exercise.id, props: { exercise: latest ?? exercise } }),
           ],
         exercise !== undefined && More(h, exercise, step.logged && exercise.advice.step_kg !== null)
       ),
@@ -757,7 +760,10 @@ const SessionPlayerNoDeps = Def.make({
       asSaved: null,
     }).run(RestorePlayer.make()),
   update: ($, message) => {
-    const { session } = $.props
+    // Once a save was tried, the session it was saved as: read again, it may count this very run.
+    // shortcut: after a reload, or when the watch's copy comes in before the first save, what was
+    // asked is the next session's; keep it with each set if that ever misleads
+    const session = $.model.asSaved ?? $.props.session
     const { run } = $.model
     // The run moved: kept in this browser too, until it is in the logbook
     const moved = (next: Run, now = $.model.now) =>
@@ -765,7 +771,7 @@ const SessionPlayerNoDeps = Def.make({
         ? $.evolve({ run: next, now }).run(KeepRun.make({ value: kept(next) }))
         : $.evolve({ run: next, now })
     const forgotten = () =>
-      $.evolve({ run: fresh(session), saving: 'idle', error: null, asSaved: null }).run(
+      $.evolve({ run: fresh($.props.session), saving: 'idle', error: null, asSaved: null }).run(
         KeepRun.make({ value: null })
       )
     return SessionPlayerMessage.match(message, {
@@ -808,15 +814,11 @@ const SessionPlayerNoDeps = Def.make({
             return moved(end(run), now)
           }
           case 'save': {
-            // A save whose answer was lost may be in the logbook: its targets stay those of the first.
-            // shortcut: after a reload they are the next session's; keep them with the run if it is
-            // ever seen
-            const asSaved = $.model.asSaved ?? session
-            const sets = loggedSets(asSaved, run.entries)
+            const sets = loggedSets(session, run.entries)
             const note = Str.trim(run.note)
             return run.started === null || sets.length === 0 || $.model.saving === 'saving'
               ? $.evolve({ now })
-              : $.evolve({ saving: 'saving', error: null, asSaved, now }).run(
+              : $.evolve({ saving: 'saving', error: null, asSaved: session, now }).run(
                   SaveSession.make({
                     time: run.started,
                     finished: instantOf(Math.max(now, Date.parse(run.started))),
@@ -906,7 +908,7 @@ const SessionPlayerNoDeps = Def.make({
     ]
   },
   view: (h, model) => {
-    const { session } = h.props
+    const session = model.asSaved ?? h.props.session
     const { run } = model
     const current = currentOf(session, run)
     if (run.phase === 'overview' || current === undefined) {
