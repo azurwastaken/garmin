@@ -24,7 +24,8 @@ import XCTest
     picture("address")
     address.tap()
     address.typeText("\(try XCTUnwrap(told["SERVER"]))\n")
-    let password = there(site.secureTextFields.firstMatch)
+    // The first page of all waits for WebKit's own processes: half a minute, on a phone just made
+    let password = there(site.secureTextFields.firstMatch, within: 120)
     picture("login")
     password.tap()
     password.typeText("\(try XCTUnwrap(told["PASSWORD"]))\n")
@@ -96,8 +97,8 @@ import XCTest
     picture("widget-ticked")
   }
 
-  @discardableResult private func there(_ element: XCUIElement, line: UInt = #line) -> XCUIElement {
-    XCTAssert(element.waitForExistence(timeout: 30), "no \(element)", line: line)
+  @discardableResult private func there(_ element: XCUIElement, within seconds: TimeInterval = 30, line: UInt = #line) -> XCUIElement {
+    XCTAssert(element.waitForExistence(timeout: seconds), "no \(element)", line: line)
     return element
   }
 
