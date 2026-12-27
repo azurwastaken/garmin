@@ -5,8 +5,6 @@
 /* --- The head: the dates and their chevrons over the title, the hours beside it when there is room */
 .week-nav {
   gap: 4px;
-  min-height: 44px;
-  margin: -8px 0 4px;
 }
 .week-dates {
   margin-right: 8px;

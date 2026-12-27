@@ -14,11 +14,10 @@ import type { BodyNote } from '../../journal/history.ts'
 import type { JournalNote } from '../../journal/note.ts'
 import { AttachBodyScene, BodySceneMessage } from '../body/body-scene.ts'
 import { CatalogFailed, GetCatalog } from '../catalog.ts'
-import { GetBodyHistory } from '../queries/get-body-history.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
-import { BodyPageNoDeps } from './body-page.ts'
+import { BodyPage } from './body-page.ts'
 
 // The body map on a test host, over a made-up catalog and made-up pains. No mount runs there: the
 // 3D scene is what the tests report for it.
@@ -129,14 +128,7 @@ interface Server {
 
 // The page over a catalog read as `catalog` says
 const pageOf = (catalog: Effect.Effect<Catalog | null, CatalogFailed>) =>
-  BodyPageNoDeps.pipe(
-    Component.provide(
-      Layer.mergeAll(
-        GetBodyHistory.layer,
-        GetCatalog.toLayer(() => catalog)
-      )
-    )
-  )
+  BodyPage.pipe(Component.provide(GetCatalog.toLayer(() => catalog)))
 
 const playOf = (catalog: Effect.Effect<Catalog | null, CatalogFailed>, days: 7 | 30 | 90) =>
   HtmlPlay.make(pageOf(catalog), { route: AppRoute.Body({ search: { days } }) })

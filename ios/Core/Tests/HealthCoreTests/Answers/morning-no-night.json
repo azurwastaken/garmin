@@ -1,0 +1,42 @@
+{
+  "day": "2026-11-02",
+  "verdict": {
+    "kind": "no-night"
+  },
+  "sleep": {
+    "last_h": null,
+    "score": null,
+    "debt_h": null,
+    "tonight": null,
+    "sentence": "Pas assez de nuits, aucune tranche de durée n’a 5 nuits avec un score, 0 réveil en semaine sur les 5 qu’il faut, pas de temps d’éveil mesuré."
+  },
+  "pains": [],
+  "status": {
+    "from": "2026-11-02",
+    "to": "2026-11-08",
+    "kind": "injured",
+    "note": "Cheville"
+  },
+  "today": {
+    "day": "2026-11-02",
+    "kind": "rest",
+    "why": "rien de prévu ni de fait",
+    "sessions": []
+  },
+  "tomorrow": {
+    "day": "2026-11-03",
+    "kind": "rest",
+    "why": "rien de prévu ni de fait",
+    "sessions": [],
+    "blocked": true
+  },
+  "strength": null,
+  "decision": {
+    "action": "rest",
+    "text": "Rien de prévu, repos sans course",
+    "why": [
+      "blessure déclarée depuis le lundi 2 novembre jusqu’au dimanche 8 novembre, pas de course"
+    ],
+    "sessions": []
+  }
+}

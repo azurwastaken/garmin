@@ -1,5 +1,4 @@
 import {
-  Clock,
   DateTime,
   Effect,
   Layer,
@@ -13,7 +12,7 @@ import {
   Array as Arr,
 } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Command, Component, Head, Subscription, UiRpc, UiSchema } from 'effect/ui'
+import { Command, Component, Head, Mount, Subscription, UiRpc, UiSchema } from 'effect/ui'
 import { Html, HtmlCommand } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
@@ -21,6 +20,7 @@ import type { Refused } from '../../api/rpcs.ts'
 import type { ConnectionsView, LoginAnswer, SyncRunView, WithingsView } from '../../api/views.ts'
 import { namesSaid } from '../../format.ts'
 import type { ConnectResult } from '../../withings/sync.ts'
+import { WatchClock } from '../clock.ts'
 import { FOLLOWS_EVERY, FollowSync, STARTS_IN, SyncNow } from '../garmin/sync.ts'
 import { Icon } from '../kit/icons.ts'
 import { GetConnections } from '../queries/get-connections.ts'
@@ -233,7 +233,7 @@ const GarminLoginForm = GarminLoginFormNoDeps.pipe(
 // The page's own calls
 
 // The whole history starts in the background too
-class Backfill extends UiRpc.CommandService<Backfill>()('connections/Backfill', {
+export class Backfill extends UiRpc.CommandService<Backfill>()('connections/Backfill', {
   group: WebRpcs,
   client: Api,
   tag: 'Backfill',
@@ -247,19 +247,22 @@ class Backfill extends UiRpc.CommandService<Backfill>()('connections/Backfill', 
   )
 }
 
-class GarminLogout extends UiRpc.CommandService<GarminLogout>()('connections/GarminLogout', {
+export class GarminLogout extends UiRpc.CommandService<GarminLogout>()('connections/GarminLogout', {
   group: WebRpcs,
   client: Api,
   tag: 'GarminLogout',
   invalidates: () => [GarminTag],
 }) {}
 
-class WithingsLogout extends UiRpc.CommandService<WithingsLogout>()('connections/WithingsLogout', {
-  group: WebRpcs,
-  client: Api,
-  tag: 'WithingsLogout',
-  invalidates: () => [GarminTag],
-}) {}
+export class WithingsLogout extends UiRpc.CommandService<WithingsLogout>()(
+  'connections/WithingsLogout',
+  {
+    group: WebRpcs,
+    client: Api,
+    tag: 'WithingsLogout',
+    invalidates: () => [GarminTag],
+  }
+) {}
 
 const Account = Schema.Literals(['garmin', 'withings'])
 
@@ -663,13 +666,13 @@ const RunsFold = <M>(h: Html.H<M>, runs: ConnectionsView['runs']) => {
     )
 }
 
-const GarminPageNoDeps = Html.component({
+export const GarminPage = Html.component({
   name: 'GarminPage',
   props: Schema.Struct({ route: AppRoute.subset(['Garmin']) }),
   model: Schema.Struct({
     relogin: Schema.Boolean,
     failure: Schema.NullOr(Schema.String),
-    // The clock, read once the page lives in the browser: « il y a 12 min »
+    // The browser's clock, none on the server: « il y a 12 min »
     now: Schema.NullOr(Schema.Finite),
     // A row opened or closed by hand; else Garmin's is open, the others while they need a hand
     opened: Schema.Record(Schema.String, Schema.Boolean),
@@ -707,17 +710,10 @@ const GarminPageNoDeps = Html.component({
     ClickedAccount: ($, { account, open }) =>
       $.evolve({ opened: (opened) => ({ ...opened, [account]: open }) }),
   },
-  // While a sync or the whole history runs, the page follows it; the clock, each minute
+  // While a sync or the whole history runs, the page follows it
   subscriptions: ({ queries }) => {
     const view = lastOf(queries.connections)
     return [
-      Subscription.make(
-        'clock',
-        Stream.tick('1 minute').pipe(
-          Stream.mapEffect(() => Clock.currentTimeMillis),
-          Stream.map((now) => GarminPageMessage.TickedClock({ now }))
-        )
-      ),
       view !== undefined &&
         (view.syncing || view.backfilling) &&
         Subscription.make(
@@ -768,68 +764,62 @@ const GarminPageNoDeps = Html.component({
       'withings',
       withings.tone === 'bad' || search.withings !== undefined
     )
-    return h.main.class('accounts-page').children(
-      h.header.class('page-head').children(
-        h.div(back, h.h1('Tes comptes'), h.p.class('lead').children(leadOf(view, now, others))),
-        session.logged_in &&
-          h.button
-            .class('primary')
-            .disabled(busy || syncing)
-            .on('click', GarminPageMessage.ClickedSyncNow())
-            .children(
-              Icon(h, 'refresh-cw', 18),
-              syncing ? 'Synchro en cours…' : 'Synchroniser maintenant'
-            )
-      ),
-      AsyncResult.isFailure(result) &&
-        h.p.attr('role', 'alert').children('La connexion n’a pas pu être relue.'),
-      model.failure !== null && h.p.attr('role', 'alert').children(model.failure),
-      h.ul.class('card', 'accounts').children(
-        AccountRow(
-          h,
-          {
-            key: 'garmin',
-            name: 'Garmin',
-            icon: 'watch',
-            state: garmin,
-            open: garminOpen,
-            toggle: GarminPageMessage.ClickedAccount({ account: 'garmin', open: !garminOpen }),
-          },
-          ...GarminBody(h, view, { relogin: model.relogin, busy })
+    const clock = WatchClock().pipe(Mount.map((now) => GarminPageMessage.TickedClock({ now })))
+    return h.main
+      .class('accounts-page')
+      .onMount(clock)
+      .children(
+        h.header.class('page-head').children(
+          h.div(back, h.h1('Tes comptes'), h.p.class('lead').children(leadOf(view, now, others))),
+          session.logged_in &&
+            h.button
+              .class('primary')
+              .disabled(busy || syncing)
+              .on('click', GarminPageMessage.ClickedSyncNow())
+              .children(
+                Icon(h, 'refresh-cw', 18),
+                syncing ? 'Synchro en cours…' : 'Synchroniser maintenant'
+              )
         ),
-        AccountRow(
-          h,
-          {
-            key: 'withings',
-            name: 'Withings',
-            icon: 'scale',
-            state: withings,
-            open: withingsOpen,
-            toggle: GarminPageMessage.ClickedAccount({ account: 'withings', open: !withingsOpen }),
-          },
-          ...WithingsBody(
+        AsyncResult.isFailure(result) &&
+          h.p.attr('role', 'alert').children('La connexion n’a pas pu être relue.'),
+        model.failure !== null && h.p.attr('role', 'alert').children(model.failure),
+        h.ul.class('card', 'accounts').children(
+          AccountRow(
             h,
-            view.withings,
-            search.withings === undefined ? undefined : CONNECTED[search.withings]
-          )
+            {
+              key: 'garmin',
+              name: 'Garmin',
+              icon: 'watch',
+              state: garmin,
+              open: garminOpen,
+              toggle: GarminPageMessage.ClickedAccount({ account: 'garmin', open: !garminOpen }),
+            },
+            ...GarminBody(h, view, { relogin: model.relogin, busy })
+          ),
+          AccountRow(
+            h,
+            {
+              key: 'withings',
+              name: 'Withings',
+              icon: 'scale',
+              state: withings,
+              open: withingsOpen,
+              toggle: GarminPageMessage.ClickedAccount({
+                account: 'withings',
+                open: !withingsOpen,
+              }),
+            },
+            ...WithingsBody(
+              h,
+              view.withings,
+              search.withings === undefined ? undefined : CONNECTED[search.withings]
+            )
+          ),
+          StravaCard(h, { props: { view: view.strava, result: search.strava, now } }),
+          view.yazio !== null && YazioCard(h, { props: { yazio: view.yazio, now } })
         ),
-        StravaCard(h, { props: { view: view.strava, result: search.strava, now } }),
-        view.yazio !== null && YazioCard(h, { props: { yazio: view.yazio, now } })
-      ),
-      h.div.class('card', 'folds').children(RunsFold(h, view.runs), HowItWorks(h))
-    )
+        h.div.class('card', 'folds').children(RunsFold(h, view.runs), HowItWorks(h))
+      )
   },
 })
-
-export const GarminPage = GarminPageNoDeps.pipe(
-  Component.provide(
-    Layer.mergeAll(
-      GetConnections.layer,
-      SyncNow.layerStarted,
-      Backfill.layerStarted,
-      FollowSync.layer,
-      GarminLogout.layer,
-      WithingsLogout.layer
-    )
-  )
-)

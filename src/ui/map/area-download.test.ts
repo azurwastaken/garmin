@@ -2,7 +2,6 @@
 import { assert, describe, it as test } from '@effect/vitest'
 import { Effect, Layer, Schema } from 'effect'
 import { TestClock } from 'effect/testing'
-import { Component } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -13,7 +12,7 @@ import type { AreaPhase, AreaProgress } from '../../races/areas.ts'
 import { SlugSchema } from '../../races/slug.ts'
 import { apiOf } from '../testing.ts'
 
-import { AreaDownload, AreaDownloadLayer, AreaStatus, AreaTarget } from './area-download.ts'
+import { AreaDownload, AreaStatus, AreaTarget } from './area-download.ts'
 
 // A map area's download on a test host: the server's side is the test's, the clock too
 
@@ -25,23 +24,21 @@ const Host = Html.component({
   props: Schema.Struct({ target: AreaTarget }),
   model: Schema.Struct({}),
   message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    AreaDownload(h, {
+      props: { target: h.props.target },
+      view: (areaDownload) =>
+        h.div
+          .class('race-area')
+          .children(
+            areaDownload.start(h.button.class('secondary')).children('Télécharger'),
+            AreaStatus(h, areaDownload.progress, IDLE)
+          ),
+    }),
 })
-  .make({
-    init: () => ({}),
-    update: ($) => $.model,
-    view: (h) =>
-      AreaDownload(h, {
-        props: { target: h.props.target },
-        view: (areaDownload) =>
-          h.div
-            .class('race-area')
-            .children(
-              areaDownload.start(h.button.class('secondary')).children('Télécharger'),
-              AreaStatus(h, areaDownload.progress, IDLE)
-            ),
-      }),
-  })
-  .pipe(Component.provide(AreaDownloadLayer))
 
 const target = { race: SlugSchema.make('trail-test-2027') }
 

@@ -1,4 +1,4 @@
-import { Layer, Schema, Array as Arr, Number as Num, Option, String as Str } from 'effect'
+import { Schema, Array as Arr, Number as Num, Option, String as Str } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, UiRpc, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
@@ -330,6 +330,4 @@ const PainFormNoDeps = Html.component({
   },
 })
 
-export const PainForm = PainFormNoDeps.pipe(
-  Component.provide(Layer.mergeAll(LogPain.layer, GetBodyHistory.layer))
-)
+export const PainForm = PainFormNoDeps.pipe(Component.provide(LogPain.layer))

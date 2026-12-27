@@ -31,6 +31,11 @@
   color: var(--place-ink);
   text-decoration: none;
 }
+/* With an arrow or the way back in it, a finger tall: the title under it keeps its place, the same
+   from a page to the next */
+.kicker:is(:has(> .icon-button), .settings-back) {
+  margin-block: -10px -2px;
+}
 /* What the page says, in the coach's voice */
 .lead {
   max-width: 34em;

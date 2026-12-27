@@ -1,10 +1,13 @@
 import { expect, layer } from '@effect/vitest'
 import { Effect, Exit, FileSystem, Layer, Option, Path, Result, Array as Arr } from 'effect'
 import { Digest } from 'effect/crypto'
+import { TestClock } from 'effect/testing'
 
 import { apiSummary, dataDir, fitRun, put, testLayer } from '../../test/fixtures.ts'
 import { fakeGarmin } from '../../test/garmin.ts'
+import { over } from '../../test/over.ts'
 import { gpxText, syntheticCourse, terrariumPng } from '../../test/races.ts'
+import * as Views from '../api/views.ts'
 import { Ingest, Storage } from '../ingest.ts'
 
 import { raceArea } from './area.ts'
@@ -282,6 +285,18 @@ layer(TestLayer, { excludeTestServices: true })('Races', (test) => {
         expect(listed.at(-1)).toMatchObject({
           problem: expect.stringMatching(/un saut de \d+ km/u),
         })
+        // The /races page has them, and the next one with its course; none once all are run
+        const pageOn = (day: string) =>
+          TestClock.setTime(Date.parse(`${day}T09:00:00Z`)).pipe(
+            Effect.andThen(Views.races),
+            over(TestClock.layer())
+          )
+        const page = yield* pageOn('2027-03-02')
+        expect(page.races).toStrictEqual(listed)
+        expect(page.next?.view.slug).toBe('local-2027')
+        expect(page.next?.track.length).toBeGreaterThan(300)
+        expect((yield* pageOn('2027-03-01')).next?.view.slug).toBe('printemps-2027')
+        expect((yield* pageOn('2027-09-26')).next).toBeNull()
         // Its facts cannot be replaced without its GPX: where its altitudes come from is unreadable
         const repaired = yield* races
           .update('avec-altitudes-2027' as Slug, { facts: facts('Avec altitudes') })

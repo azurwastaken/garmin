@@ -1,7 +1,6 @@
 import { assert, describe, it as test } from '@effect/vitest'
 import { Effect, Latch, Layer, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -26,18 +25,16 @@ const Host = Html.component({
   model: Schema.Struct({}),
   message: Schema.Never,
   queries: { connections: { query: GetConnections, args: () => ({}) } },
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    h.main(
+      AsyncResult.isSuccess(h.queries.connections) &&
+        h.queries.connections.value.yazio !== null &&
+        YazioCard(h, { props: { yazio: h.queries.connections.value.yazio, now: null } })
+    ),
 })
-  .make({
-    init: () => ({}),
-    update: ($) => $.model,
-    view: (h) =>
-      h.main(
-        AsyncResult.isSuccess(h.queries.connections) &&
-          h.queries.connections.value.yazio !== null &&
-          YazioCard(h, { props: { yazio: h.queries.connections.value.yazio, now: null } })
-      ),
-  })
-  .pipe(Component.provide(GetConnections.layer))
 
 const CONNECTIONS: ConnectionsView = {
   session: {

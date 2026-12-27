@@ -1,6 +1,6 @@
 import { Array as Arr, Number as Num, Option, Schema, pipe } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head, UiSchema } from 'effect/ui'
+import { Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { RUNS_SPANS } from '../../api/periods.ts'
@@ -596,7 +596,7 @@ const Empty = (h: H) =>
       h.a.class('cta').attr('href', AppRoute.Garmin.href()).children('Connecter ta montre')
     )
 
-const RunsPageNoDeps = Html.component({
+export const RunsPage = Html.component({
   name: 'RunsPage',
   props: Schema.Struct({ route: AppRoute.subset(['Runs']) }),
   // The week pointed at, the same on every chart
@@ -641,5 +641,3 @@ const RunsPageNoDeps = Html.component({
     )
   },
 })
-
-export const RunsPage = RunsPageNoDeps.pipe(Component.provide(GetRuns.layer))

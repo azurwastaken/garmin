@@ -62,30 +62,26 @@ export const LoginPage = Html.component({
   view: (h) => {
     const { error, next } = h.props.route.search
     const refusal = refusalOf(error)
-    return Bare(
-      h,
-      { title: 'Bonjour.', lead: 'Ton mot de passe, et ta journée est là.' },
-      [
-        h.form
-          .class('stack')
-          .attrs({ method: 'post', action: '/auth/login' })
-          .children(
-            h.input.attrs({ type: 'hidden', name: 'next', value: next ?? '/' }),
-            h.label(
-              'Mot de passe',
-              h.input.attrs({
-                type: 'password',
-                name: 'password',
-                autocomplete: 'current-password',
-                autofocus: '',
-                required: '',
-              })
-            ),
-            refusal !== undefined && h.div.class('error').attr('role', 'alert').children(refusal),
-            h.button.class('primary').attr('type', 'submit').children('Entrer')
+    return Bare(h, { title: 'Bonjour.', lead: 'Ton mot de passe, et ta journée est là.' }, [
+      h.form
+        .class('stack')
+        .attrs({ method: 'post', action: '/auth/login' })
+        .children(
+          h.input.attrs({ type: 'hidden', name: 'next', value: next ?? '/' }),
+          h.label(
+            'Mot de passe',
+            h.input.attrs({
+              type: 'password',
+              name: 'password',
+              autocomplete: 'current-password',
+              autofocus: '',
+              required: '',
+            })
           ),
-        h.p.class('note').children('Le même que celui donné à Claude.'),
-      ]
-    )
+          refusal !== undefined && h.div.class('error').attr('role', 'alert').children(refusal),
+          h.button.class('primary').attr('type', 'submit').children('Entrer')
+        ),
+      h.p.class('note').children('Le même que celui donné à Claude.'),
+    ])
   },
 })

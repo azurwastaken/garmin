@@ -18,13 +18,13 @@ extensions read it. It talks to that server and to nothing else.
 | Folder               | What it holds                                                                                                                                                                                                    |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Core/`              | what the app decides, without Apple's frameworks: who is signed in, what a widget says and when, the reminders, the life of the web view. Tested on any machine with Swift: `swift test --package-path ios/Core` |
-| `Shared/`            | what the app and its two extensions share: the Keychain, the last reading, the notifications, the intents, the look                                                                                              |
+| `Shared/`            | what the app and its two extensions share: the Keychain, the last reading, the notifications, the intents, the widget's drawing                                                                                  |
 | `App/`               | the web view, the address's screen, Siri's phrases                                                                                                                                                               |
 | `Widgets/`, `Share/` | the two extensions                                                                                                                                                                                               |
 | `Tests/`, `UITests/` | run in the simulator: the first inside the app, the second by hand on its screen                                                                                                                                 |
 
-`Core/Tests/HealthCoreTests/Answers` is the server's own JSON, written by `test/iphone.test.ts`: a
-changed answer fails there first, then in Swift. The landscapes and the typefaces are the site's
+`Core/Tests/HealthCoreTests/Answers` is the server's own JSON, written by `src/api/iphone.test.ts`:
+a changed answer fails there first, then in Swift. The landscapes and the typefaces are the site's
 (`public/`); `scripts/ios-fonts.py` cuts the four weights in `Fonts/` from them.
 
 ## Building it

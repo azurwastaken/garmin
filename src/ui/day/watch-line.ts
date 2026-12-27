@@ -1,6 +1,6 @@
-import { DateTime, Layer, Option, Schedule, Schema, Stream } from 'effect'
+import { DateTime, Option, Schedule, Schema, Stream } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Command, Component, Subscription, UiSchema } from 'effect/ui'
+import { Command, Subscription, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { DayView } from '../../day/day.ts'
@@ -46,7 +46,7 @@ const said = (day: DayView | undefined, reading: boolean) => {
     : `Montre lue ${readSaid(last, day.today)}`
 }
 
-const WatchLineNoDeps = Html.component({
+export const WatchLine = Html.component({
   name: 'WatchLine',
   model: Schema.Struct({ error: Schema.NullOr(Schema.String) }),
   message: WatchMessage,
@@ -97,7 +97,3 @@ const WatchLineNoDeps = Html.component({
       )
   },
 })
-
-export const WatchLine = WatchLineNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetDay.layer, SyncNow.layerStarted, FollowSync.layer))
-)

@@ -126,9 +126,7 @@ describe('styleOf', () => {
     const by = (light: string) =>
       styleOf(course, { ...page, palette: paletteOf((name) => `${name} by ${light}`) })
     const [day, night] = [by('day'), by('night')]
-    expect(Struct.omit(day, ['layers', 'sky'])).toStrictEqual(
-      Struct.omit(night, ['layers', 'sky'])
-    )
+    expect(Struct.omit(day, ['layers', 'sky'])).toStrictEqual(Struct.omit(night, ['layers', 'sky']))
     expect(layerIds(day)).toStrictEqual(layerIds(night))
     expect(day.sky).not.toStrictEqual(night.sky)
   })

@@ -1,6 +1,6 @@
 import { Array as Arr, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { WeekView } from '../../api/views.ts'
@@ -12,7 +12,7 @@ import { StackedColumns } from '../charts/stacked-columns.ts'
 import { MoveForm } from '../coach/move-form.ts'
 import { FIGURES, dayParts, heroOf, sessionFigures, weekSpan } from '../coach/week-words.ts'
 import { Icon } from '../kit/icons.ts'
-import { lastRead } from '../last-read.ts'
+import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetWeek } from '../queries/get-week.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -315,7 +315,7 @@ const Loaded = <M>(h: Html.H<M>, view: WeekView) =>
         Method(h),
       ]
 
-const WeekPageNoDeps = Html.component({
+export const WeekPage = Html.component({
   name: 'WeekPage',
   props: Schema.Struct({ route: AppRoute.subset(['Week']) }),
   model: Schema.Struct({}),
@@ -336,9 +336,7 @@ const WeekPageNoDeps = Html.component({
   // The heading is the view's, with the week's dates: before the first read, the title alone
   view: (h) =>
     h.main(
-      Option.isNone(AsyncResult.value(h.queries.week)) && h.h1(TITLE),
+      Option.isNone(AsyncResult.value(h.queries.week)) && TitleAlone(h, TITLE),
       lastRead(h, h.queries.week, 'La semaine ne se charge pas.', (view) => Loaded(h, view))
     ),
 })
-
-export const WeekPage = WeekPageNoDeps.pipe(Component.provide(GetWeek.layer))

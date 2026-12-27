@@ -343,9 +343,10 @@
   --stage-deep: color-mix(in srgb, var(--place) 62%, var(--surface));
 }
 
-/* Panels arrive as the screen lights them: by their opacity alone, never from nothing */
+/* Panels arrive as the screen lights them, when the app is opened: by their opacity alone, never
+   from nothing */
 @media (prefers-reduced-motion: no-preference) {
-  :root :is(.card, .hud-panel, .dial, .hero) {
+  :root:not(.opened) :is(.card, .hud-panel, .dial, .hero) {
     animation: lit 280ms ease-out both;
   }
 }

@@ -1,6 +1,6 @@
-import { Layer, Schema, Array as Arr, Option } from 'effect'
+import { Schema, Array as Arr, Option } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { ProjectionsView } from '../../api/views.ts'
@@ -13,6 +13,7 @@ import { LineChart } from '../charts/line-chart.ts'
 import type { LinePoint } from '../charts/line-chart.ts'
 import { shortDay } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
+import { TitleAlone } from '../last-read.ts'
 import {
   changeSaid,
   distanceName,
@@ -464,7 +465,7 @@ const Loaded = (h: H, view: ProjectionsView, nutrition: boolean) => {
   ]
 }
 
-const ProjectionsPageNoDeps = Html.component({
+export const ProjectionsPage = Html.component({
   name: 'ProjectionsPage',
   model: Schema.Struct({}),
   message: Schema.Never,
@@ -484,13 +485,13 @@ const ProjectionsPageNoDeps = Html.component({
     return h.main.class('projections').children(
       ...AsyncResult.match(h.queries.projections, {
         onInitial: () => [
-          h.h1('Projections'),
+          TitleAlone(h, 'Projections'),
           h.div
             .class('skeleton proj-waiting')
             .children(h.span.class('sr-only').children('Chargement…')),
         ],
         onFailure: () => [
-          h.h1('Projections'),
+          TitleAlone(h, 'Projections'),
           h.p.attr('role', 'alert').children('Les projections ne se chargent pas.'),
         ],
         onSuccess: ({ value }) => Loaded(h, value, nutrition),
@@ -498,7 +499,3 @@ const ProjectionsPageNoDeps = Html.component({
     )
   },
 })
-
-export const ProjectionsPage = ProjectionsPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetProjections.layer, GetSettings.layer))
-)

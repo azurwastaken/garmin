@@ -1,29 +1,56 @@
+import BackgroundTasks
 import HealthCore
 import UIKit
 import UserNotifications
-import WebKit
 
 @main
-final class AppDelegate: UIResponder, UIApplicationDelegate {
-  func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { true }
-}
+final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+  /// The background task's name (ios/project.yml)
+  private static let round = "\(Bundle.main.bundleIdentifier ?? "").round"
 
-final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
-  var window: UIWindow?
-  func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
-    guard let scene = scene as? UIWindowScene else { return }
-    let window = UIWindow(windowScene: scene)
-    let web = WebController()
-    web.came = "connected with urls \(options.urlContexts.map(\.url.absoluteString)) activities \(options.userActivities.map { "\($0.activityType) \($0.userInfo ?? [:])" })"
-    window.rootViewController = web
-    window.makeKeyAndVisible()
-    self.window = window
+  func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+    let done = UNNotificationAction(identifier: Reminding.done, title: "C’est fait")
+    let center = UNUserNotificationCenter.current()
+    center.setNotificationCategories([UNNotificationCategory(identifier: Reminding.category, actions: [done], intentIdentifiers: [])])
+    center.delegate = self
+    BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.round, using: .main) { task in
+      MainActor.assumeIsolated {
+        Self.askForRound()
+        let round = Task {
+          await Round.run(at: .now)
+          task.setTaskCompleted(success: true)
+        }
+        task.expirationHandler = { round.cancel() }
+      }
+    }
+    return true
   }
-  func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
-    (window?.rootViewController as? WebController)?.came += " then urls \(contexts.map(\.url.absoluteString))"
+
+  /// A round from time to time, when iOS finds the moment
+  static func askForRound() {
+    let request = BGAppRefreshTaskRequest(identifier: round)
+    request.earliestBeginDate = Date(timeIntervalSinceNow: 3600)
+    try? BGTaskScheduler.shared.submit(request)
   }
-  func scene(_ scene: UIScene, continue activity: NSUserActivity) {
-    (window?.rootViewController as? WebController)?.came += " then activity \(activity.activityType) \(activity.userInfo ?? [:])"
+
+  /// « C’est fait », or a tap on the notification
+  nonisolated func userNotificationCenter(
+    _: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler heard: @escaping @Sendable () -> Void
+  ) {
+    let request = response.notification.request
+    let action = response.actionIdentifier
+    Task { @MainActor in
+      if action == Reminding.done {
+        do throws(Refusal) { try await Round.done(request.identifier, at: .now) } catch { await Reminding.again(request, error) }
+      } else {
+        Door.shared.enter(.page(.memory))
+      }
+      heard()
+    }
   }
-  func sceneDidBecomeActive(_ scene: UIScene) { (window?.rootViewController as? WebController)?.came += " then active" }
+
+  nonisolated func userNotificationCenter(
+    _: UNUserNotificationCenter, willPresent _: UNNotification,
+    withCompletionHandler present: @escaping (UNNotificationPresentationOptions) -> Void
+  ) { present([.banner, .list, .sound]) }
 }

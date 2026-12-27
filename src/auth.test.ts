@@ -1,6 +1,16 @@
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import { describe, expect, it as test, layer } from '@effect/vitest'
-import { Config, ConfigProvider, Effect, FileSystem, Layer, Path, String as Str } from 'effect'
+import {
+  Config,
+  ConfigProvider,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  String as Str,
+} from 'effect'
+import { TestClock } from 'effect/testing'
 
 import { over } from '../test/over.ts'
 
@@ -27,10 +37,13 @@ const modeOf = (file: string) =>
     (info) => info.mode & 0o777
   )
 
+const fresh = Auth.layer.pipe(
+  Layer.provideMerge(passwordDir),
+  Layer.provideMerge(NodeServices.layer)
+)
+
 // The real clock: a wrong password's second is waited
-layer(Auth.layer.pipe(Layer.provideMerge(passwordDir), Layer.provideMerge(NodeServices.layer)), {
-  excludeTestServices: true,
-})('Auth', (test) => {
+layer(fresh, { excludeTestServices: true })('Auth', (test) => {
   test.effect('takes a first password once, then as bearer token', () =>
     Effect.gen(function* () {
       const auth = yield* Auth
@@ -112,6 +125,29 @@ layer(Auth.layer.pipe(Layer.provideMerge(passwordDir), Layer.provideMerge(NodeSe
       expect(yield* auth.verifySession(after.value)).toBe(true)
       expect(yield* auth.verifyBearer(PASSWORD, 'e')).toBe('wrong')
       expect(yield* auth.verifyBearer('a brand new password', 'e')).toBe('ok')
+    })
+  )
+})
+
+layer(fresh)('a browser that comes back', (test) => {
+  test.effect('takes a new session past half the life of its own, while that one still opens', () =>
+    Effect.gen(function* () {
+      const auth = yield* Auth
+      yield* auth.setup(PASSWORD)
+      const first = yield* auth.issueSession
+      yield* TestClock.adjust('14 days')
+      expect(yield* auth.renewed(first.value)).toStrictEqual(Option.none())
+      yield* TestClock.adjust('2 days')
+      const second = Option.getOrThrow(yield* auth.renewed(first.value))
+      expect(yield* auth.renewed(`${first.value}x`)).toStrictEqual(Option.none())
+      // The day the first ends
+      yield* TestClock.adjust('14 days')
+      expect(yield* auth.renewed(first.value)).toStrictEqual(Option.none())
+      expect(yield* auth.verifySession(second.value)).toBe(true)
+      // Logged out: past half its life too, and never renewed
+      yield* TestClock.adjust('2 days')
+      yield* auth.logout
+      expect(yield* auth.renewed(second.value)).toStrictEqual(Option.none())
     })
   )
 })

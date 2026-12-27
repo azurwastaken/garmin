@@ -1,10 +1,8 @@
-import { Array as Arr, Layer, Option, Schema } from 'effect'
+import { Array as Arr, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component } from 'effect/ui'
 import type { View } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import { Json } from '../../api/rpcs.ts'
 import type { DashboardView } from '../../api/views.ts'
 import type { DayGoal, DayView, Energy } from '../../day/day.ts'
 import { FEATURES } from '../../features.ts'
@@ -17,6 +15,7 @@ import type { IconName } from '../kit/icons.ts'
 import { countdownOf } from '../map/race-words.ts'
 import type { PlaceKey } from '../nav.ts'
 import { GetDashboard } from '../queries/get-dashboard.ts'
+import { GetDay } from '../queries/get-day.ts'
 import { GetNutrition } from '../queries/get-nutrition.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -366,15 +365,13 @@ export const Waiting = <M>(h: Html.H<M>, connected: boolean) =>
       )
     )
 
-const BoardTilesNoDeps = Html.component({
+export const BoardTiles = Html.component({
   name: 'BoardTiles',
-  props: Schema.Struct({
-    view: Json<DayView>(),
-    features: Schema.Array(Schema.Literals(FEATURES)),
-  }),
+  props: Schema.Struct({ features: Schema.Array(Schema.Literals(FEATURES)) }),
   model: Schema.Struct({}),
   message: Schema.Never,
   queries: {
+    day: { query: GetDay, args: () => ({}) },
     dashboard: { query: GetDashboard, args: () => ({}) },
     nutrition: {
       query: GetNutrition,
@@ -386,7 +383,11 @@ const BoardTilesNoDeps = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) => {
-    const { view, features } = h.props
+    const { features } = h.props
+    const view = Option.getOrUndefined(AsyncResult.value(h.queries.day))
+    if (view === undefined) {
+      return h.section.class('board-tiles')
+    }
     const read = Option.getOrUndefined(AsyncResult.value(h.queries.dashboard))
     const nutrition = Option.getOrUndefined(AsyncResult.value(h.queries.nutrition))
     const nights = read?.dashboard.nights ?? []
@@ -411,7 +412,3 @@ const BoardTilesNoDeps = Html.component({
       )
   },
 })
-
-export const BoardTiles = BoardTilesNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetDashboard.layer, GetNutrition.layer))
-)

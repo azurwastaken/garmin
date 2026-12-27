@@ -1,6 +1,6 @@
-import { Layer, Schema, Array as Arr } from 'effect'
+import { Schema, Array as Arr } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { ANALYSIS_PERIODS, INSIGHT_MIN_DAYS, MIN_NIGHTS } from '../../api/periods.ts'
@@ -137,7 +137,7 @@ const Loaded = <M>(h: Html.H<M>, days: Period, view: AnalysesView, caffeine: boo
   ]
 }
 
-const AnalysesPageNoDeps = Html.component({
+export const AnalysesPage = Html.component({
   name: 'AnalysesPage',
   props: Schema.Struct({ route: AppRoute.subset(['Analyses']) }),
   model: Schema.Struct({}),
@@ -171,7 +171,3 @@ const AnalysesPageNoDeps = Html.component({
     )
   },
 })
-
-export const AnalysesPage = AnalysesPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetAnalyses.layer, GetSettings.layer))
-)

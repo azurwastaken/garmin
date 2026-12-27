@@ -1,6 +1,6 @@
 import './styles/index.css'
 
-import { Effect, Layer, Schema } from 'effect'
+import { Effect, Layer, Schema, Stream } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 import { Router } from 'effect/ui'
 import { BrowserRouter, HtmlHydrate } from 'effect/ui/html'
@@ -18,9 +18,11 @@ import { Api } from './rpc.ts'
 const Rendered = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown))
 
 // The app is opened: what plays on its arrival alone (the home's dial, the rows, the charts,
-// motion.css) has played by the time this runs, and stops for every page that comes after
+// motion.css) has played by the time this runs, or was cut short by a first click, and stops for
+// every page that comes after
 Effect.runFork(
-  Effect.sleep('1 second').pipe(
+  Stream.runHead(Stream.fromEventListener(document, 'click', { capture: true })).pipe(
+    Effect.timeoutOrElse({ duration: '1 second', orElse: () => Effect.void }),
     Effect.andThen(Effect.sync(() => document.documentElement.classList.add('opened')))
   )
 )

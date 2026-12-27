@@ -1,6 +1,6 @@
-import { Array as Arr, DateTime, Layer, Option, Order, Schema } from 'effect'
+import { Array as Arr, DateTime, Option, Order, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Command, Component, Head, UiRpc, UiSchema } from 'effect/ui'
+import { Command, Head, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
@@ -47,7 +47,7 @@ const AccessPageMessage = UiSchema.TaggedEnum({
 })
 
 // One run per grant, so that each row's button is held on its own
-class RevokeAccess extends UiRpc.CommandService<RevokeAccess>()('access/RevokeAccess', {
+export class RevokeAccess extends UiRpc.CommandService<RevokeAccess>()('access/RevokeAccess', {
   group: WebRpcs,
   client: Api,
   tag: 'RevokeAccess',
@@ -55,7 +55,7 @@ class RevokeAccess extends UiRpc.CommandService<RevokeAccess>()('access/RevokeAc
   invalidates: () => [AccessTag],
 }) {}
 
-const AccessPageNoDeps = Html.component({
+export const AccessPage = Html.component({
   name: 'AccessPage',
   model: Schema.Struct({ failed: Schema.Boolean }),
   message: AccessPageMessage,
@@ -193,7 +193,3 @@ const AccessPageNoDeps = Html.component({
     )
   },
 })
-
-export const AccessPage = AccessPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetAccess.layer, RevokeAccess.layer))
-)

@@ -1,6 +1,6 @@
 import { Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head, UiSchema } from 'effect/ui'
+import { Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { FoodDayView } from '../../api/views.ts'
@@ -10,7 +10,7 @@ import { AddFood } from '../food/add-food.ts'
 import { DayHero } from '../food/day-foods.ts'
 import { foodLead } from '../food/words.ts'
 import { Icon } from '../kit/icons.ts'
-import { lastRead } from '../last-read.ts'
+import { lastRead, TitleAlone } from '../last-read.ts'
 import { WeekCard } from '../nutrition/eaten-section.ts'
 import { IdeasSection } from '../nutrition/ideas-section.ts'
 import { NutrientsFold, SupplementsToday } from '../nutrition/supplements-section.ts'
@@ -127,7 +127,7 @@ const Loaded = (
   ]
 }
 
-const FoodPageNoDeps = Html.component({
+export const FoodPage = Html.component({
   name: 'FoodPage',
   props: Schema.Struct({ route: AppRoute.subset(['Food']) }),
   model: Schema.Struct({ ideasOpen: Schema.NullOr(Schema.Boolean) }),
@@ -150,11 +150,9 @@ const FoodPageNoDeps = Html.component({
   // The heading is the view's, with the day and its links: before the first read, the title alone
   view: (h, model) =>
     h.main.children(
-      Option.isNone(AsyncResult.value(h.queries.food)) && h.h1('Repas'),
+      Option.isNone(AsyncResult.value(h.queries.food)) && TitleAlone(h, 'Repas'),
       lastRead(h, h.queries.food, 'Le journal des repas ne se charge pas.', (value) =>
         Loaded(h, value, model.ideasOpen)
       )
     ),
 })
-
-export const FoodPage = FoodPageNoDeps.pipe(Component.provide(GetFoodDay.layer))

@@ -1,14 +1,14 @@
 import { Schema, Option, Array as Arr, Layer } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head, Router, UiSchema } from 'effect/ui'
+import { Command, Component, Head, Router, UiSchema } from 'effect/ui'
 import { Html, HtmlHead } from 'effect/ui/html'
 
 import { DEFAULT_THEME } from '../features.ts'
-import type { Feature, Theme } from '../features.ts'
+import type { SettingsJson, Theme } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
 import { GetLight } from './light.ts'
-import { iconOf, movementOf, pageColorOf, placeOf, placesOf, SETTINGS } from './nav.ts'
+import { iconOf, pageColorOf, placeOf, placesOf, SETTINGS } from './nav.ts'
 import type { Page, Place, PlaceKey } from './nav.ts'
 import { AccessPage } from './pages/access-page.ts'
 import { ActivitiesPage } from './pages/activities-page.ts'
@@ -38,6 +38,7 @@ import { StrengthMovesPage } from './pages/strength-moves-page.ts'
 import { StrengthPage } from './pages/strength-page.ts'
 import { StrengthSessionPage } from './pages/strength-session-page.ts'
 import { WeekPage } from './pages/week-page.ts'
+import { PagesLayer, prepare } from './prepare.ts'
 import { GetSettings } from './queries/get-settings.ts'
 import { AppRoute, BARE, FEATURE_OF } from './routes.ts'
 import { SayBox } from './say/say-box.ts'
@@ -49,7 +50,18 @@ import { SayBox } from './say/say-box.ts'
 
 const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
+  // What the page reads is there (prepare.ts), or was waited for long enough
+  PreparedPage: { route: AppRoute },
 })
+
+// How long the page before stays, the next one's tab lit, while its data come: past it the next one
+// shows, its waiting state in it
+const PATIENCE = '1 second'
+
+// The settings as last read: a read that fails (the server restarting) leaves the look and the
+// places as they are
+const settingsOf = (read: AsyncResult.AsyncResult<SettingsJson, unknown>): SettingsJson =>
+  AsyncResult.getOrElse(read, () => ({ theme: DEFAULT_THEME, features: [] }))
 
 const PageLink = <M>(h: Html.H<M>, page: Page, current: AppRoute['_tag']) =>
   h.a
@@ -57,6 +69,10 @@ const PageLink = <M>(h: Html.H<M>, page: Page, current: AppRoute['_tag']) =>
     .attr('href', page.href)
     .attr('aria-current', page.route === current ? 'page' : undefined)
     .children(page.label)
+
+// The pages of where one is, in the sidebar or, in Refuge, on the bar's second line
+const PagesList = <M>(h: Html.H<M>, pages: ReadonlyArray<Page>, current: AppRoute['_tag']) =>
+  h.ul.class('place-pages').children(Arr.map(pages, (page) => h.li(PageLink(h, page, current))))
 
 // A place: lit on its pages and on the pages under them (Sport on a session), which its own address
 // alone would not tell
@@ -81,23 +97,24 @@ const PlaceItem = <M>(
         .attr('href', place.href)
         .attr('aria-current', options.active ? here : undefined)
         .children(Icon(h, iconOf(place, options.theme), 22), h.span(place.label)),
-      place.pages.length > 1 &&
-        h.ul
-          .class('place-pages')
-          .children(Arr.map(place.pages, (page) => h.li(PageLink(h, page, options.route))))
+      place.pages.length > 1 && PagesList(h, place.pages, options.route)
     )
 }
 
 // The current place's pages over the page of each (Séances, Tendances, Renfo); the day keeps its
 // first line to itself, its memory is one of its cards
-const PagesStrip = <M>(h: Html.H<M>, place: Place, current: AppRoute['_tag']) =>
-  current !== 'Home' &&
+const PagesStrip = <M>(
+  h: Html.H<M>,
+  place: Place,
+  { shown, lit }: { readonly shown: AppRoute['_tag']; readonly lit: AppRoute['_tag'] }
+) =>
+  shown !== 'Home' &&
   place.pages.length > 1 &&
-  Arr.some(place.pages, (page) => page.route === current) &&
+  Arr.some(place.pages, (page) => page.route === shown) &&
   h.nav
     .class('strip')
     .attr('aria-label', place.label)
-    .children(Arr.map(place.pages, (page) => PageLink(h, page, current)))
+    .children(Arr.map(place.pages, (page) => PageLink(h, page, lit)))
 
 // The settings' menu opens from the sidebar's foot, and on a phone from the page's top
 const SettingsButton = <M>(h: Html.H<M>, active: boolean) =>
@@ -115,10 +132,12 @@ const TopBar = <M>(
     readonly place: Option.Option<Place>
     readonly here: PlaceKey | 'settings' | null
     readonly route: AppRoute['_tag']
+    // The page asked for, when it is of this place too
+    readonly lit: AppRoute['_tag']
   }
 ) => {
-  const { place, here, route } = options
-  const strip = Option.isSome(place) && PagesStrip(h, place.value, route)
+  const { place, here, route, lit } = options
+  const strip = Option.isSome(place) && PagesStrip(h, place.value, { shown: route, lit })
   const settings =
     (route === 'Home' || here === 'settings') && SettingsButton(h, here === 'settings')
   return (strip !== false || settings !== false) && h.div.class('topbar').children(strip, settings)
@@ -150,30 +169,42 @@ const SayButton = <M>(h: Html.H<M>, theme: Theme) =>
 const AppNoDeps = Html.component({
   name: 'App',
   props: Schema.Struct({ route: AppRoute }),
-  model: Schema.Struct({ route: AppRoute }),
+  // The page shown, and the one asked for until it takes its place
+  model: Schema.Struct({ route: AppRoute, next: Schema.NullOr(AppRoute) }),
   message: AppMessage,
   queries: {
     settings: { query: GetSettings, args: () => ({}) },
     light: { query: GetLight, args: () => ({}) },
   },
 }).make({
-  init: ($) => ({ route: $.props.route }),
+  init: ($) => ({ route: $.props.route, next: null }),
   update: {
-    // A search change (a period, a filter) redraws its page in place; another page arrives
-    ChangedRoute: ($, { route }) => {
-      const [from, to] = [$.model.route, route]
-      return AppRoute.printPath(from) === AppRoute.printPath(to)
-        ? { route }
-        : $.set({ route }).viewTransition(movementOf(from._tag, to._tag))
-    },
+    // A search change (a period, a filter) redraws its page in place. Another page shows in one go,
+    // once it has its data: its tab is lit at the click, nothing moves, and no click is lost, as
+    // each would be under the pictures of a view transition
+    ChangedRoute: ($, { route }) =>
+      AppRoute.printPath($.model.route) === AppRoute.printPath(route)
+        ? { route, next: null }
+        : $.evolve({ next: route }).run(
+            Router.awaitPrefetch(AppRoute, route, { timeout: PATIENCE }).pipe(
+              Command.map(() => AppMessage.PreparedPage({ route }))
+            )
+          ),
+    // Unless another was asked for since
+    PreparedPage: ($, { route }) =>
+      $.model.next !== null && AppRoute.print($.model.next) === AppRoute.print(route)
+        ? { route, next: null }
+        : $.model,
   },
-  subscriptions: ({ model }) => [
-    Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
+  subscriptions: ({ model, queries }) => [
+    Router.subscription(AppRoute, model.next ?? model.route, (route) =>
+      AppMessage.ChangedRoute({ route })
+    ),
+    model.next !== null && Router.unsettled,
+    prepare(settingsOf(queries.settings)),
   ],
   head: ({ queries }) => {
-    const theme = AsyncResult.isSuccess(queries.settings)
-      ? queries.settings.value.theme
-      : DEFAULT_THEME
+    const { theme } = settingsOf(queries.settings)
     // The server's while it renders, so always there: golden is what the sheet starts from
     const light = AsyncResult.isSuccess(queries.light) ? queries.light.value : 'golden'
     const color = pageColorOf(theme, light)
@@ -193,10 +224,8 @@ const AppNoDeps = Html.component({
       ...(color === undefined ? [] : [HtmlHead.meta({ name: 'theme-color', content: color })]),
     ]
   },
-  view: (h, { route }) => {
-    const settings = AsyncResult.isSuccess(h.queries.settings) ? h.queries.settings.value : null
-    const features: ReadonlyArray<Feature> = settings?.features ?? []
-    const theme = settings?.theme ?? DEFAULT_THEME
+  view: (h, { route, next }) => {
+    const { features, theme } = settingsOf(h.queries.settings)
     const feature = FEATURE_OF[route._tag]
     const key = AppRoute.printPath(route)
     // Each page keyed by its path: a new path mounts a fresh page, a search change updates it
@@ -239,6 +268,10 @@ const AppNoDeps = Html.component({
     const places = placesOf(features)
     const here: PlaceKey | 'settings' | null = placeOf(route._tag)
     const place = Arr.findFirst(places, (candidate) => candidate.key === here)
+    // The navigation answers the click itself: lit on the page asked for, before it shows
+    const lit = next ?? route
+    const litPlace = placeOf(lit._tag)
+    const litPath = AppRoute.printPath(lit)
     // A page takes its place's colour (`data-place`)
     return h.div
       .class('shell')
@@ -252,26 +285,38 @@ const AppNoDeps = Html.component({
             h.ul.children(
               Arr.map(places, (candidate) =>
                 PlaceItem(h, candidate, {
-                  active: candidate.key === here,
-                  path: key,
-                  route: route._tag,
+                  active: candidate.key === litPlace,
+                  path: litPath,
+                  route: lit._tag,
                   theme,
                 })
               )
             ),
-            SettingsButton(h, here === 'settings')
+            SettingsButton(h, litPlace === 'settings'),
+            // Among the settings, their pages on the second line of Refuge's bar, as a place's
+            // are. Elsewhere the menu alone leads to them
+            litPlace === 'settings' &&
+              h.div.class('settings-pages').children(PagesList(h, SETTINGS, lit._tag))
           ),
         // The settings and the way out: a popover (light dismiss, Esc), keyed by the path, so
         // following one of its links closes it
         h.nav
-          .key(`settings ${key}`)
+          .key(`settings ${litPath}`)
           .attrs({ id: 'settings', popover: 'auto', 'aria-label': 'Réglages' })
           .class('menu')
           .children(
-            Arr.map(SETTINGS, (page) => PageLink(h, page, route._tag)),
+            Arr.map(SETTINGS, (page) => PageLink(h, page, lit._tag)),
             LogoutForm(h)
           ),
-        h.div.class('view').children(TopBar(h, { place, here, route: route._tag }), page),
+        h.div.class('view').children(
+          TopBar(h, {
+            place,
+            here,
+            route: route._tag,
+            lit: litPlace === here ? lit._tag : route._tag,
+          }),
+          page
+        ),
         SayButton(h, theme),
         // Its box, the same one from page to page: what is typed, read or not kept yet stays in it
         SayBox(h, { key: 'say' })
@@ -279,6 +324,4 @@ const AppNoDeps = Html.component({
   },
 })
 
-export const App = AppNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetSettings.layer, GetLight.layer))
-)
+export const App = AppNoDeps.pipe(Component.provide(Layer.mergeAll(GetLight.layer, PagesLayer)))

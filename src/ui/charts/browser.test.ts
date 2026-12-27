@@ -143,6 +143,22 @@ describe('the charts in a document', () => {
     })
   )
 
+  test.live('LineChart is drawn at its box’s width before any observer answers', () =>
+    Effect.gen(function* () {
+      const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(412)
+      const container = yield* mounted((element) =>
+        BrowserHost.mount(
+          LineChart,
+          { points, color: 'var(--series-1)', format: { kind: 'number' }, title: 'HRV' },
+          element,
+          { head: false }
+        )
+      )
+      width.mockRestore()
+      assert.strictEqual(one(container, 'svg').getAttribute('viewBox'), '0 0 412 110')
+    })
+  )
+
   test.live('LineChart takes the arrow keys, and leaves the browser its own', () =>
     Effect.gen(function* () {
       const container = yield* mounted((element) =>

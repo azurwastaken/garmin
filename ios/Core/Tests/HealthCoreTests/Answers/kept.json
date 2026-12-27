@@ -1,0 +1,43 @@
+{
+  "kept": [
+    {
+      "id": "2026-12-24T08:00:00.000Z",
+      "text": "Rappeler le garage vendredi",
+      "due": {
+        "day": "2026-12-25",
+        "clock": null
+      },
+      "done": null
+    },
+    {
+      "id": "2026-12-24T08:00:00.001Z",
+      "text": "Sortir le poulet samedi 19h",
+      "due": {
+        "day": "2026-12-26",
+        "clock": "19:00"
+      },
+      "done": null
+    },
+    {
+      "id": "2026-12-24T08:00:00.002Z",
+      "text": "Dentiste jeudi 14h",
+      "due": {
+        "day": "2026-12-31",
+        "clock": "14:00"
+      },
+      "done": null
+    },
+    {
+      "id": "2026-12-24T08:00:00.003Z",
+      "text": "Le double des clés est chez la voisine",
+      "due": null,
+      "done": null
+    },
+    {
+      "id": "2026-12-24T08:00:00.004Z",
+      "text": "Renvoyer le colis",
+      "due": null,
+      "done": null
+    }
+  ]
+}

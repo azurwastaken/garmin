@@ -47,10 +47,10 @@ export const HomeBoard = <M>(
   Head(h, view),
   // Refuge composes its own under the lake: the programme and the reminders on paper
   ...(theme === 'refuge'
-    ? [LakeCards(h, { key: 'lake', props: { view, features } })]
+    ? [LakeCards(h, { key: 'lake', props: { features } })]
     : [
         DayBand(h, { key: 'band', props: { view } }),
-        BoardTiles(h, { key: 'tiles', props: { view, features } }),
+        BoardTiles(h, { key: 'tiles', props: { features } }),
         UnwellButton(h, view),
         Journal(h, view.notes, features.includes('body')),
       ]),

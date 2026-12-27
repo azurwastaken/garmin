@@ -1,10 +1,8 @@
-import { Array as Arr, Layer, Option, Schema, String as Str } from 'effect'
+import { Array as Arr, Option, Schema, String as Str } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component } from 'effect/ui'
 import type { View } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import { Json } from '../../api/rpcs.ts'
 import type { DashboardView } from '../../api/views.ts'
 import type { DayView, Moment } from '../../day/day.ts'
 import { FEATURES } from '../../features.ts'
@@ -12,6 +10,7 @@ import { dayLabel, fmt, hours, unbroken } from '../../format.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
 import { GetDashboard } from '../queries/get-dashboard.ts'
+import { GetDay } from '../queries/get-day.ts'
 import { GetNutrition } from '../queries/get-nutrition.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -321,15 +320,13 @@ const Notes = <M>(h: Html.H<M>, notes: DayView['notes'], body: boolean) =>
     ]
   )
 
-const LakeCardsNoDeps = Html.component({
+export const LakeCards = Html.component({
   name: 'LakeCards',
-  props: Schema.Struct({
-    view: Json<DayView>(),
-    features: Schema.Array(Schema.Literals(FEATURES)),
-  }),
+  props: Schema.Struct({ features: Schema.Array(Schema.Literals(FEATURES)) }),
   model: Schema.Struct({}),
   message: Schema.Never,
   queries: {
+    day: { query: GetDay, args: () => ({}) },
     dashboard: { query: GetDashboard, args: () => ({}) },
     nutrition: {
       query: GetNutrition,
@@ -341,7 +338,11 @@ const LakeCardsNoDeps = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) => {
-    const { view, features } = h.props
+    const { features } = h.props
+    const view = Option.getOrUndefined(AsyncResult.value(h.queries.day))
+    if (view === undefined) {
+      return h.div.class('lake')
+    }
     const read = Option.getOrUndefined(AsyncResult.value(h.queries.dashboard))
     const nutrition = Option.getOrUndefined(AsyncResult.value(h.queries.nutrition))
     const nights = read?.dashboard.nights ?? []
@@ -389,7 +390,3 @@ const LakeCardsNoDeps = Html.component({
     )
   },
 })
-
-export const LakeCards = LakeCardsNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetDashboard.layer, GetNutrition.layer))
-)

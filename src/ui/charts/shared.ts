@@ -173,22 +173,30 @@ export const keptOnTouch =
     pointer.pointerType === 'touch' ? undefined : left
 
 // The element's width in pixels, at first and each time it changes: the charts draw at their real
-// size (text stays 11px). Never run on the server, where a chart draws at its fallback width.
+// size (text stays 11px). The first is read as the chart mounts: the browser then paints it once,
+// at that size, where an observer's answer would come a frame after the fallback width, and the
+// page would jump. Never run on the server, where a chart draws at that fallback.
 export const WatchWidth = Mount.makeStream('WatchWidth', {}, (node: Element) =>
-  Stream.callback<number>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        const observer = new ResizeObserver(([entry]) => {
-          if (entry !== undefined) {
-            Queue.offerUnsafe(queue, Math.max(200, Math.round(entry.contentRect.width)))
-          }
-        })
-        observer.observe(node)
-        return observer
-      }),
-      (observer) => Effect.sync(() => observer.disconnect())
-    )
-  ).pipe(Stream.changes)
+  Stream.fromIterable(node.clientWidth > 0 ? [node.clientWidth] : []).pipe(
+    Stream.concat(
+      Stream.callback<number>((queue) =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            const observer = new ResizeObserver(([entry]) => {
+              if (entry !== undefined) {
+                Queue.offerUnsafe(queue, Math.round(entry.contentRect.width))
+              }
+            })
+            observer.observe(node)
+            return observer
+          }),
+          (observer) => Effect.sync(() => observer.disconnect())
+        )
+      )
+    ),
+    Stream.map((width) => Math.max(200, width)),
+    Stream.changes
+  )
 )
 
 // Where the pointer is over the element, as a share of its width (0 at its left edge, 1 at its

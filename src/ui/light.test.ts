@@ -54,7 +54,10 @@ describe('the light of the hour', () => {
     ])
     for (const [i, turn] of [0, up - 45, up + 45, down - 45, down + 45].entries()) {
       const from = minuteOf(lights[i]?.from ?? '')
-      expect(Math.abs(from - turn), `${lights[i]?.light} at ${lights[i]?.from}`).toBeLessThanOrEqual(5)
+      expect(
+        Math.abs(from - turn),
+        `${lights[i]?.light} at ${lights[i]?.from}`
+      ).toBeLessThanOrEqual(5)
     }
   })
 })

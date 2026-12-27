@@ -3,8 +3,9 @@
    lacks a property simply shows it still. Only transform, opacity, stroke-dashoffset and clip-path
    move; the same in every theme, which gives no colour of its own here.
    What answers a tap is a transition, so that a second tap starts from where it is. What arrives
-   often (the home, its rows, the charts) plays once, when the app is opened: `:root.opened`, set by
-   client.ts once that is over, stops it for every page that comes after. */
+   plays once, when the app is opened: `:root.opened`, set by client.ts once that is over, stops it
+   for every page that comes after. Going from a page to another plays nothing: the tab is lit at
+   the click and the page takes the place of the one before. */
 
 :root {
   /* What is pressed or lands: two damped springs, sampled, their overshoot kept */
@@ -62,28 +63,10 @@
 
 @media (prefers-reduced-motion: no-preference) {
   /* 1. A press: the part gives under the finger, and comes back on the snappy spring */
-  :is(
-    button.primary,
-    button.secondary,
-    a.cta,
-    .say-button,
-    .place-link,
-    .strip a,
-    .place-pages a,
-    button.tick
-  ) {
+  :is(button.primary, button.secondary, a.cta, .say-button, button.tick) {
     transition: scale var(--tap) var(--spring-snappy);
   }
-  :is(
-    button.primary,
-    button.secondary,
-    a.cta,
-    .say-button,
-    .place-link,
-    .strip a,
-    .place-pages a,
-    button.tick
-  ):active {
+  :is(button.primary, button.secondary, a.cta, .say-button, button.tick):active {
     scale: 0.97;
     transition-duration: 120ms;
   }
@@ -119,13 +102,17 @@
     animation: went-round 560ms var(--move) 200ms backwards;
   }
 
-  /* 3. Rings and bars fill to their value as they arrive, and go from the old value to the new */
+  /* 3. Rings and bars go from the old value to the new, and fill to it when the app is opened */
   .goal-ring .fill {
     transition: stroke-dashoffset var(--fill) var(--move);
-    animation: drawn var(--fill) var(--arrive) backwards;
   }
   .bar > i {
     transition: clip-path var(--fill) var(--move);
+  }
+  :root:not(.opened) .goal-ring .fill {
+    animation: drawn var(--fill) var(--arrive) backwards;
+  }
+  :root:not(.opened) .bar > i {
     animation: filled var(--fill) var(--arrive) backwards;
   }
 
@@ -161,24 +148,7 @@
     animation: burnt var(--stays) linear forwards;
   }
 
-  /* 6. The chosen place: its pill glides from the old place to the new one at a navigation */
-  .place-link[aria-current] {
-    view-transition-name: place-pill;
-  }
-  .strip a[aria-current] {
-    view-transition-name: strip-pill;
-  }
-  .place-pages a[aria-current] {
-    view-transition-name: page-pill;
-  }
-  ::view-transition-group(place-pill),
-  ::view-transition-group(strip-pill),
-  ::view-transition-group(page-pill) {
-    animation-duration: var(--settle);
-    animation-timing-function: var(--move);
-  }
-
-  /* 7. « Dis-moi »: the first draft leads, the others come together just after */
+  /* 6. « Dis-moi »: the first draft leads, the others come together just after */
   .say .drafts > li {
     animation: dealt var(--tap) var(--arrive) backwards;
   }
@@ -186,7 +156,7 @@
     animation-delay: 40ms;
   }
 
-  /* 8. The day's rows, when the app is opened (« Ta journée », the week's days): the first moves
+  /* 7. The day's rows, when the app is opened (« Ta journée », the week's days): the first moves
      most, past the fourth all arrive together */
   :root:not(.opened) :is(.day-moments > li, .week-day) {
     --rise: 3px;
@@ -205,7 +175,7 @@
     animation-delay: 50ms;
   }
 
-  /* 9. The charts, when the app is opened: the main line uncovered from left to right, its last
+  /* 8. The charts, when the app is opened: the main line uncovered from left to right, its last
      point lands; the columns grow from their base, closer and closer */
   .chart circle.last {
     transform-box: fill-box;

@@ -14,7 +14,7 @@ import { clientOf, formOf, safeNext, secureCookie, seeOther, tooLarge } from './
 type Request = HttpServerRequest.HttpServerRequest
 
 // The session cookie for a browser: 30 days, or none (maxAge 0)
-const withSession = (
+export const withSession = (
   response: HttpServerResponse.HttpServerResponse,
   request: Request,
   session: Session

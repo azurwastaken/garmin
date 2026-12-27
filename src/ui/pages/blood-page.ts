@@ -1,6 +1,6 @@
 import { Array as Arr, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { BloodView } from '../../api/views.ts'
@@ -11,7 +11,7 @@ import { Explain } from '../blood/explain.ts'
 import { ImportTest } from '../blood/import-test.ts'
 import { Alerts, ByGroup, placed, RowList } from '../blood/rows.ts'
 import { bloodLead } from '../blood/words.ts'
-import { lastRead } from '../last-read.ts'
+import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetBlood } from '../queries/get-blood.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -120,7 +120,7 @@ const Loaded = <M>(h: Html.H<M>, { today, test, assistant }: BloodView) => {
   ]
 }
 
-const BloodPageNoDeps = Html.component({
+export const BloodPage = Html.component({
   name: 'BloodPage',
   props: Schema.Struct({ route: AppRoute.subset(['Blood']) }),
   model: Schema.Struct({}),
@@ -141,11 +141,9 @@ const BloodPageNoDeps = Html.component({
   // The heading is the view's, with the tests' days: before the first read, the title alone
   view: (h) =>
     h.main.class('blood-page').children(
-      Option.isNone(AsyncResult.value(h.queries.blood)) && h.h1(TITLE),
+      Option.isNone(AsyncResult.value(h.queries.blood)) && TitleAlone(h, TITLE),
       lastRead(h, h.queries.blood, 'Les prises de sang ne se chargent pas.', (value) =>
         Loaded(h, value)
       )
     ),
 })
-
-export const BloodPage = BloodPageNoDeps.pipe(Component.provide(GetBlood.layer))

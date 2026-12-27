@@ -551,8 +551,10 @@
 }
 :root .shell {
   --edge: 16px;
+  /* In the iPhone app the page starts under the clock: its words come down, and the lake with them */
+  --under: max(0px, env(safe-area-inset-top) - 12px);
   --lake: var(--lake-square);
-  --lake-at: 50% 55%;
+  --lake-at: 50% calc(55% + 0.45 * var(--under));
   /* How far down its picture the water starts, the picture as wide as the screen */
   --shore: 60.4vw;
   --sky-height: clamp(250px, 70vw, 322px);
@@ -575,18 +577,16 @@
   }
 }
 /* From a tablet on, one bar along the top: the name, the five places, « Dis-moi » and the settings;
-   under it the pages of the place one is in */
+   under it the pages of the place one is in, their line kept where it has but one: the page under
+   it stands at the same height from a place to another */
 @media (min-width: 600px) {
   :root .shell {
-    --head: 60px;
+    --head: 104px;
     --edge: max(24px, calc((100% - 1380px) / 2 + 24px));
     --lake: var(--lake-wide);
     --shore: 20.1vw;
     --sky-height: clamp(230px, 20.2vw, 340px);
     display: block;
-  }
-  :root .shell:has(.place-link[aria-current] + .place-pages):not(:has(.player-running)) {
-    --head: 104px;
   }
   :root:has(.shell) {
     scroll-padding: 128px 0 24px;
@@ -663,7 +663,8 @@
   :root .place-link + .place-pages {
     display: none;
   }
-  :root .place-link[aria-current] + .place-pages {
+  :root .place-link[aria-current] + .place-pages,
+  :root .settings-pages > .place-pages {
     position: absolute;
     inset: 60px 0 auto;
     display: flex;
@@ -682,17 +683,18 @@
     border-radius: 0;
     color: var(--muted);
     font-size: 14px;
-    font-weight: 480;
+    font-weight: 540;
     text-decoration: none;
   }
   :root .place-pages a:hover {
     background: none;
     color: var(--ink);
   }
+  /* Of the others' weight: heavier, it would push its neighbours along at each click */
   :root .place-pages a[aria-current] {
     background: none;
     color: var(--title);
-    font-weight: 600;
+    font-weight: 540;
     box-shadow: inset 0 -2px var(--place-ink);
   }
   /* The drawing alone: its word goes past the box, which hides it */
@@ -785,7 +787,7 @@
     position: absolute;
     inset: var(--head) 0 auto;
     z-index: -1;
-    height: 240px;
+    height: calc(240px + var(--under));
     background:
       var(--lake) var(--lake-at) / cover no-repeat,
       var(--horizon);
@@ -800,9 +802,9 @@
       /* Its sky veiled behind the tabs and the line over the title, whichever the hour */
       linear-gradient(
         to bottom,
-        color-mix(in srgb, black 36%, transparent) 64px,
-        color-mix(in srgb, black 50%, transparent) 92px,
-        black 140px 62%,
+        color-mix(in srgb, black 36%, transparent) calc(64px + var(--under)),
+        color-mix(in srgb, black 50%, transparent) calc(92px + var(--under)),
+        black calc(140px + var(--under)) calc(62% + 0.38 * var(--under)),
         transparent
       );
     mask-composite: intersect;
@@ -838,8 +840,8 @@
       ),
       linear-gradient(
         to bottom,
-        color-mix(in srgb, black 56%, transparent) 64px,
-        black 62%,
+        color-mix(in srgb, black 56%, transparent) calc(64px + var(--under)),
+        black calc(62% + 0.38 * var(--under)),
         transparent
       );
     mask-composite: intersect;
@@ -849,7 +851,15 @@
   }
   /* The moon beside the week's title, not between its two arrows */
   :root .shell:has(.week-nav) {
-    --lake-at: 50% 30%;
+    --lake-at: 50% calc(30% + 0.52 * var(--under));
+  }
+  /* The whole lake a little larger, for its sky to reach up to the clock */
+  :root .shell:has(.home[data-home='board'])::before {
+    height: calc(var(--sky-height) + 48px + env(safe-area-inset-top));
+    background:
+      var(--lake) 50% calc(48% + 0.36 * env(safe-area-inset-top)) /
+        calc(100% + 0.94 * env(safe-area-inset-top)) auto no-repeat,
+      var(--horizon);
   }
 }
 /* On a tablet the sun stands at the far end, past the longest line and its veil */
@@ -903,7 +913,7 @@
   }
   :root .shell:has(.player-running)::before {
     left: 0;
-    height: 56px;
+    height: calc(56px + var(--under));
     background:
       var(--lake) 50% calc(-1 * var(--shore) - 4px) / cover no-repeat,
       var(--horizon);

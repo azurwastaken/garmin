@@ -85,6 +85,9 @@ export class Auth extends Context.Service<
     // logs every browser out)
     readonly issueSession: Effect.Effect<Session>
     readonly verifySession: (value: string) => Effect.Effect<boolean>
+    // A new session for one that still opens and is past half its life: a browser that comes back
+    // every two weeks stays logged in. None for any other
+    readonly renewed: (value: string) => Effect.Effect<Option.Option<Session>>
     // Logs every browser out (the MCP's token stays): the sessions issued until now are refused
     readonly logout: Effect.Effect<void>
     // Whether a password was chosen; until then, the app only offers /setup
@@ -217,6 +220,29 @@ export class Auth extends Context.Service<
         } satisfies Session
       })
 
+      const verifySession = Effect.fnUntraced(function* (value: string) {
+        const now = yield* Clock.currentTimeMillis
+        const parts = Str.split(value, '.')
+        const [expiry, signature] = parts
+        const key = sessionKey
+        if (
+          parts.length !== 2 ||
+          key === undefined ||
+          signature === undefined ||
+          !/^\d+$/u.test(expiry)
+        ) {
+          return false
+        }
+        const expected = encoder.encode(yield* sign(key, expiry))
+        const given = encoder.encode(signature)
+        return (
+          expected.length === given.length &&
+          timingSafeEqual(expected, given) &&
+          Number(expiry) > now &&
+          Number(expiry) - SESSION_MS > loggedOutAt
+        )
+      })
+
       const setup = Effect.fn('Auth.setup')(function* (password: string) {
         if (hash !== undefined) {
           return 'exists' satisfies Refusal
@@ -273,27 +299,12 @@ export class Auth extends Context.Service<
           return verdict
         }),
         issueSession,
-        verifySession: Effect.fnUntraced(function* (value: string) {
-          const now = yield* Clock.currentTimeMillis
-          const parts = Str.split(value, '.')
-          const [expiry, signature] = parts
-          const key = sessionKey
-          if (
-            parts.length !== 2 ||
-            key === undefined ||
-            signature === undefined ||
-            !/^\d+$/u.test(expiry)
-          ) {
-            return false
-          }
-          const expected = encoder.encode(yield* sign(key, expiry))
-          const given = encoder.encode(signature)
-          return (
-            expected.length === given.length &&
-            timingSafeEqual(expected, given) &&
-            Number(expiry) > now &&
-            Number(expiry) - SESSION_MS > loggedOutAt
-          )
+        verifySession,
+        renewed: Effect.fnUntraced(function* (value: string) {
+          const left = Number(Str.split(value, '.')[0]) - (yield* Clock.currentTimeMillis)
+          return left < SESSION_MS / 2 && (yield* verifySession(value))
+            ? Option.some(yield* issueSession)
+            : Option.none()
         }),
         logout: Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis

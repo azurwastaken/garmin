@@ -137,7 +137,8 @@ targets:
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
               NSExtensionActivationSupportsImageWithMaxCount: 1
 
-  # Run inside the app: its Keychain, its notifications, and the widget drawn for its pictures
+  # Run inside the app: its Keychain, its notifications, the site itself, and the widget drawn for
+  # its pictures
   HealthTests:
     type: bundle.unit-test
     platform: iOS

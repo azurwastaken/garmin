@@ -359,9 +359,6 @@
   max-width: none;
 }
 /* The way back over a page of the settings, a finger high */
-.settings-back {
-  margin-bottom: 0;
-}
 .settings-back a {
   display: inline-flex;
   align-items: center;

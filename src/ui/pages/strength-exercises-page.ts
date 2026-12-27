@@ -1,6 +1,6 @@
 import { Schema, Array as Arr } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head, UiSchema } from 'effect/ui'
+import { Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { fmt } from '../../format.ts'
@@ -61,7 +61,7 @@ const Kinds = <M>(
     )
 }
 
-const StrengthExercisesPageNoDeps = Html.component({
+export const StrengthExercisesPage = Html.component({
   name: 'StrengthExercisesPage',
   model: Schema.Struct({ text: Schema.String, kind: Schema.NullOr(Schema.Literals(KINDS)) }),
   message: StrengthExercisesPageMessage,
@@ -143,7 +143,3 @@ const StrengthExercisesPageNoDeps = Html.component({
       })
     ),
 })
-
-export const StrengthExercisesPage = StrengthExercisesPageNoDeps.pipe(
-  Component.provide(GetStrengthLibrary.layer)
-)

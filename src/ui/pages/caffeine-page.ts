@@ -1,6 +1,6 @@
-import { Layer, Schema, Array as Arr, Number as Num } from 'effect'
+import { Schema, Array as Arr, Number as Num } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { CaffeineView } from '../../api/views.ts'
@@ -19,6 +19,7 @@ import { cafeLead } from '../caffeine/words.ts'
 import { LineChart } from '../charts/line-chart.ts'
 import { formatValue, shortDay } from '../charts/shared.ts'
 import { StackedColumns } from '../charts/stacked-columns.ts'
+import { TitleAlone } from '../last-read.ts'
 import { GetCaffeine } from '../queries/get-caffeine.ts'
 import { GetSettings } from '../queries/get-settings.ts'
 import { AppRoute } from '../routes.ts'
@@ -160,7 +161,7 @@ const Loaded = <M>(h: Html.H<M>, page: CaffeineView, analyses: boolean) => [
     ),
 ]
 
-const CaffeinePageNoDeps = Html.component({
+export const CaffeinePage = Html.component({
   name: 'CaffeinePage',
   model: Schema.Struct({}),
   message: Schema.Never,
@@ -179,9 +180,9 @@ const CaffeinePageNoDeps = Html.component({
       h.queries.settings.value.features.includes('sleep')
     return h.main.class('cafe-page').children(
       AsyncResult.match(h.queries.page, {
-        onInitial: () => [h.h1('Café'), h.p.class('muted').children('Chargement…')],
+        onInitial: () => [TitleAlone(h, 'Café'), h.p.class('muted').children('Chargement…')],
         onFailure: () => [
-          h.h1('Café'),
+          TitleAlone(h, 'Café'),
           h.p.attr('role', 'alert').children('Le suivi de la caféine ne se charge pas.'),
         ],
         onSuccess: ({ value }) => Loaded(h, value, analyses),
@@ -189,7 +190,3 @@ const CaffeinePageNoDeps = Html.component({
     )
   },
 })
-
-export const CaffeinePage = CaffeinePageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetCaffeine.layer, GetSettings.layer))
-)

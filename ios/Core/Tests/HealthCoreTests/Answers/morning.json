@@ -1,0 +1,87 @@
+{
+  "day": "2026-12-26",
+  "verdict": {
+    "kind": "judged",
+    "light": "green",
+    "reasons": [],
+    "hrv": {
+      "value": 52,
+      "normal": 52,
+      "limit": 48
+    },
+    "resting_hr": {
+      "value": 58,
+      "normal": 58,
+      "limit": 61
+    },
+    "recovery_h": 6,
+    "missing_only": []
+  },
+  "sleep": {
+    "last_h": 7.3,
+    "score": 78,
+    "debt_h": 0,
+    "tonight": "22:55",
+    "sentence": "Ce soir, endormi à 22:55 pour un lever à 06:20. Dette sous 2 h 00, nuit dernière pas courte, pas de grosse séance demain."
+  },
+  "pains": [
+    {
+      "structure": "soleus_r",
+      "side": "right",
+      "label": "soleus_r",
+      "region": null,
+      "zone": "lower_limb",
+      "latest": 3,
+      "worst": 3,
+      "change": 0,
+      "trend": "steady",
+      "last_day": "2026-12-25"
+    }
+  ],
+  "status": null,
+  "today": {
+    "day": "2026-12-26",
+    "kind": "easy",
+    "why": "séance prévue sans intensité",
+    "sessions": [
+      {
+        "id": 1,
+        "from": "calendar",
+        "name": "Footing",
+        "sport": "running",
+        "minutes": 30,
+        "km": null,
+        "steps": null,
+        "kind": "easy",
+        "why": "séance prévue sans intensité",
+        "done": false
+      }
+    ]
+  },
+  "tomorrow": {
+    "day": "2026-12-27",
+    "kind": "rest",
+    "why": "rien de prévu ni de fait",
+    "sessions": [],
+    "blocked": false
+  },
+  "strength": null,
+  "decision": {
+    "action": "do",
+    "text": "Fais la séance prévue en facile, arrête si la douleur dépasse 3 sur 10",
+    "why": [
+      "soleus_r jusqu’à 3 sur 10 ces 7 derniers jours, course plafonnée en facile"
+    ],
+    "sessions": [
+      {
+        "name": "Footing",
+        "kind": "easy",
+        "action": "do",
+        "rule": "pain-easy",
+        "text": "Fais la séance prévue en facile, arrête si la douleur dépasse 3 sur 10",
+        "move_to": null,
+        "lighter": null
+      }
+    ]
+  }
+}

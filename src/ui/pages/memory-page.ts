@@ -7,7 +7,7 @@ import { parisWall } from '../../days.ts'
 import { doneShown, matching } from '../../memory/thing.ts'
 import type { Things } from '../../memory/thing.ts'
 import { Icon } from '../kit/icons.ts'
-import { lastRead } from '../last-read.ts'
+import { lastRead, TitleAlone } from '../last-read.ts'
 import { MemoryBox } from '../memory/memory-box.ts'
 import { shelvesOf } from '../memory/shelves.ts'
 import { thingLines } from '../memory/thing-line.ts'
@@ -58,7 +58,7 @@ const Empty = (h: H) =>
       )
     )
 
-const MemoryPageNoDeps = Html.component({
+export const MemoryPage = Html.component({
   name: 'MemoryPage',
   // The search as typed
   model: Schema.Struct({ query: Schema.String }),
@@ -78,7 +78,7 @@ const MemoryPageNoDeps = Html.component({
     const rows = (things: Things) =>
       h.ul.class('lines things').children(Arr.map(things, (thing) => h.children.lines(thing.id)))
     return h.main.class('memory-page').children(
-      Option.isNone(AsyncResult.value(h.queries.memory)) && h.h1(TITLE),
+      Option.isNone(AsyncResult.value(h.queries.memory)) && TitleAlone(h, TITLE),
       lastRead(h, h.queries.memory, 'Ta mémoire ne se charge pas.', (value) => {
         const today = parisWall(value.at).day
         // The sentence says what waits, whatever is searched
@@ -133,5 +133,3 @@ const MemoryPageNoDeps = Html.component({
     )
   },
 })
-
-export const MemoryPage = MemoryPageNoDeps.pipe(Component.provide(GetMemory.layer))

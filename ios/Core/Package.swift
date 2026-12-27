@@ -7,6 +7,7 @@ let package = Package(
   products: [.library(name: "HealthCore", targets: ["HealthCore"])],
   targets: [
     .target(name: "HealthCore"),
-    .testTarget(name: "HealthCoreTests", dependencies: ["HealthCore"]),
+    // Answers: the server's own JSON, written by src/api/iphone.test.ts
+    .testTarget(name: "HealthCoreTests", dependencies: ["HealthCore"], resources: [.copy("Answers")]),
   ]
 )

@@ -158,19 +158,3 @@ export const SETTINGS: Arr.NonEmptyReadonlyArray<Page> = [
   { route: 'Access', href: AppRoute.Access.href(), label: 'Accès pour Claude' },
   { route: 'Password', href: AppRoute.Password.href(), label: 'Mot de passe' },
 ]
-
-// A page the navigation leads to, rather than one opened from a page (a session, a race)
-const isOwnPage = (tag: AppRoute['_tag']) =>
-  Arr.some(
-    [...Arr.flatMap(PLACES, ({ pages }) => pages), ...SETTINGS],
-    ({ route }) => route === tag
-  )
-
-// How a page arrives (styles/shell.css): one opened from a page comes from the right, the page it
-// was opened from comes back from the left, any other just takes its place
-export const movementOf = (from: AppRoute['_tag'], to: AppRoute['_tag']): ReadonlyArray<string> => {
-  if (placeOf(from) !== placeOf(to) || isOwnPage(from) === isOwnPage(to)) {
-    return []
-  }
-  return isOwnPage(from) ? ['deeper'] : ['back']
-}

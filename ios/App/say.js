@@ -1,7 +1,8 @@
-// What the page is asked to do for a « Dis-moi »: open its box and put in it what was said, `words`
-// after what is already being written, and `photo` (a JPEG, in base64). It answers whether the page
-// took them; without either, whether the box is open and can be written in.
+// What the app asks of the site for a « Dis-moi »: open its box and put in it what was said, `words`
+// after what is already being written there, and `photo` (a JPEG, in base64). It answers whether the
+// page took them; with neither, whether it has opened its box.
 async function say(words, photo) {
+  // Five seconds at most
   const until = async (found) => {
     for (let tries = 0; tries < 50; tries += 1) {
       const it = found()
@@ -12,11 +13,27 @@ async function say(words, photo) {
   }
   const box = document.querySelector('#say')
   if (box === null) return false
-  if (!box.matches(':popover-open')) box.showPopover()
+
+  // By the site's own shortcut, which only a page that is alive hears: it would close, as it comes
+  // alive, a box opened from here
+  const open = await until(() => {
+    if (box.matches(':popover-open')) return true
+    const shortcut = { key: 'k', ctrlKey: true, bubbles: true }
+    document.body.dispatchEvent(new KeyboardEvent('keydown', shortcut))
+    return false
+  })
+  if (open === null) return false
+  if (words === null && photo === null) return true
+
+  // An answer on screen leaves no field, but « Dire autre chose »
+  const sorted = box.dataset.state === 'Sorted' && box.querySelector('.drafts') === null
+  if (sorted || box.dataset.state === 'Answered') {
+    box.querySelector('.say-foot button:last-child').click()
+  }
   const field = await until(() => box.querySelector('.say-field:enabled'))
   if (field === null) return false
 
-  // Again until the page, alive, lights the button for them
+  // Until the page lights the button for them
   if (words !== null) {
     const all = (field.value === '' ? words : `${field.value}\n${words}`).slice(0, field.maxLength)
     const taken = await until(() => {
@@ -28,7 +45,7 @@ async function say(words, photo) {
     if (taken === null) return false
   }
 
-  // Where Claude reads, and again until the page, alive, empties the input it took it from
+  // Until the page empties the input it takes a photo from. There is none where Claude does not read
   const input = box.querySelector('#say-file')
   if (photo !== null && input !== null) {
     const picture = await (await fetch(`data:image/jpeg;base64,${photo}`)).blob()

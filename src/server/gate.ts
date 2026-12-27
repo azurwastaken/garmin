@@ -6,7 +6,8 @@ import { Auth, SESSION_COOKIE } from '../auth.ts'
 import type { Verdict } from '../auth.ts'
 import { isOAuthToken, OAuth } from '../oauth/oauth.ts'
 
-import { bearerOf, clientOf, publicOrigin, urlOf } from './request.ts'
+import { bearerOf, clientOf, publicOrigin, safeNext, urlOf } from './request.ts'
+import { withSession } from './session.ts'
 
 // The password in front of everything, and the headers of every answer.
 
@@ -110,13 +111,17 @@ const bearerGate = (verdict: Verdict, unauthorized: Refusal): Refusal => {
   return verdict === 'throttled' ? Option.some(throttled) : unauthorized
 }
 
+// A browser that opens a page, rather than a page's own call
+const opensPage = (request: Request) =>
+  request.method === 'GET' && Str.includes(request.headers.accept ?? '', 'text/html')
+
 // The static files, the login page and its form are open, and until a password is chosen only
 // the page that chooses it; everything else (pages, /authorize, the pages' calls) needs the web
 // session, a page redirecting to the login
 const sessionGate = Effect.fnUntraced(function* (request: Request, url: URL) {
   const auth = yield* Auth
   const path = url.pathname
-  const page = request.method === 'GET' && Str.includes(request.headers.accept ?? '', 'text/html')
+  const page = opensPage(request)
   if (OPEN.test(path)) {
     return through
   }
@@ -131,11 +136,13 @@ const sessionGate = Effect.fnUntraced(function* (request: Request, url: URL) {
   if (setup) {
     return page ? redirect('/login') : refuse('The password is already chosen\n', 403)
   }
-  if (path === '/login' || path === '/auth/login') {
-    return through
-  }
   const session = request.cookies[SESSION_COOKIE]
-  if (session !== undefined && (yield* auth.verifySession(session))) {
+  const signedIn = session !== undefined && (yield* auth.verifySession(session))
+  if (path === '/login' || path === '/auth/login') {
+    // Signed in since, in another tab or from the iPhone's share sheet: on to where they were going
+    return signedIn && page ? redirect(safeNext(url.searchParams.get('next'))) : through
+  }
+  if (signedIn) {
     return through
   }
   if (page) {
@@ -200,6 +207,21 @@ export const gate = Effect.fn('Gate.gate')(function* (request: Request) {
   return yield* sessionGate(request, url)
 })
 
+// A page opened with a session past half its life takes a new one with it
+const renewed = Effect.fnUntraced(function* (
+  request: Request,
+  response: HttpServerResponse.HttpServerResponse
+) {
+  const session = request.cookies[SESSION_COOKIE]
+  if (session === undefined || !opensPage(request)) {
+    return response
+  }
+  return Option.match(yield* Auth.use((auth) => auth.renewed(session)), {
+    onNone: () => response,
+    onSome: (next) => withSession(response, request, next),
+  })
+})
+
 const notFound = (error: unknown) =>
   HttpServerError.isHttpServerError(error) && error.reason._tag === 'RouteNotFound'
 
@@ -223,12 +245,11 @@ export const layer = HttpRouter.middleware(
         if (Option.isSome(refused)) {
           return secured(refused.value)
         }
-        return secured(
-          yield* handler.pipe(
-            Effect.catchIf(notFound, () => Effect.succeed(text('Not found\n', 404))),
-            Effect.tapCause((cause) => failed(request, cause))
-          )
+        const response = yield* handler.pipe(
+          Effect.catchIf(notFound, () => Effect.succeed(text('Not found\n', 404))),
+          Effect.tapCause((cause) => failed(request, cause))
         )
+        return secured(yield* renewed(request, response).pipe(Effect.provideContext(context)))
       })
   }),
   { global: true }

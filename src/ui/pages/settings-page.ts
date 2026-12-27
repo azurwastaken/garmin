@@ -1,6 +1,6 @@
-import { Effect, Schema, Layer, Array as Arr, pipe } from 'effect'
+import { Effect, Schema, Array as Arr, pipe } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Command, Component, Head, UiRpc, UiSchema } from 'effect/ui'
+import { Command, Head, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
@@ -17,6 +17,7 @@ import {
 } from '../../features.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
+import { TitleAlone } from '../last-read.ts'
 import type { PlaceKey } from '../nav.ts'
 import { GetSettings, SettingsTag } from '../queries/get-settings.ts'
 import { AppRoute } from '../routes.ts'
@@ -104,7 +105,7 @@ const SettingsPageMessage = UiSchema.TaggedEnum({
 })
 
 // Every page reads the settings again once they are saved: the nav, the stylesheet
-class SaveSettings extends UiRpc.CommandService<SaveSettings>()('settings/SaveSettings', {
+export class SaveSettings extends UiRpc.CommandService<SaveSettings>()('settings/SaveSettings', {
   group: WebRpcs,
   client: Api,
   tag: 'SaveSettings',
@@ -320,7 +321,7 @@ const Pick = <M>(
       h.span.class('pick-check').children(Icon(h, 'check', 16))
     )
 
-const SettingsPageNoDeps = Html.component({
+export const SettingsPage = Html.component({
   name: 'SettingsPage',
   model: Schema.Struct({
     save: Save,
@@ -383,12 +384,9 @@ const SettingsPageNoDeps = Html.component({
     )
     return h.main.class('settings-page').children(
       AsyncResult.match(shown, {
-        onInitial: () => [
-          h.header.class('page-head').children(h.div(h.h1('Réglages'))),
-          h.div.class('skeleton'),
-        ],
+        onInitial: () => [TitleAlone(h, 'Réglages'), h.div.class('skeleton')],
         onFailure: () => [
-          h.header.class('page-head').children(h.div(h.h1('Réglages'))),
+          TitleAlone(h, 'Réglages'),
           h.p.attr('role', 'alert').children('Les réglages ne se chargent pas.'),
         ],
         onSuccess: ({ value: settings }) => [
@@ -543,7 +541,3 @@ const SettingsPageNoDeps = Html.component({
     )
   },
 })
-
-export const SettingsPage = SettingsPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetSettings.layer, SaveSettings.layer))
-)
