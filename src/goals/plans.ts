@@ -14,18 +14,8 @@ import {
   verdictOf,
 } from './adherence.ts'
 import type { Adherence, DoseAdvice, Known, Progress, Rate, Span, Verdict } from './adherence.ts'
-import { amountWords, doseOf, formsOf, methodsOf, needsBody, proposedPlanOf } from './goal.ts'
-import type {
-  ActionInput,
-  Dose,
-  Form,
-  Goal,
-  GoalList,
-  Measure,
-  Method,
-  Metric,
-  Plan,
-} from './goal.ts'
+import { actionWords, doseOf, formsOf, methodsOf, needsBody, proposedPlanOf } from './goal.ts'
+import type { Dose, Form, Goal, GoalList, Measure, Method, Metric, Plan } from './goal.ts'
 
 // What a goal looks like as of a day (its adherence, its verdict, the methods tried), and the
 // question that asks Claude for three plans. Nothing Claude proposes is saved: it is chosen, or
@@ -122,12 +112,6 @@ const formersOf = (method: Method, ticks: Goal['ticks'], known: Known): Readonly
     })
   )
 
-// An action as it is named: « Étudier, 45 min »
-const actionWords = (action: Pick<ActionInput, 'text' | 'dose'>) => {
-  const dose = doseOf(action)
-  return dose === null ? action.text : `${action.text}, ${amountWords(dose.target, dose.unit)}`
-}
-
 // Its share is counted run by run, as the card counted it: the forms that go on with one another
 // together. Replaced, its last day was a whole one and its miss counts; closed with its goal in the
 // middle of a day, that day is open unless kept
@@ -145,7 +129,7 @@ const triedOf = (method: Goal['past'][number], ticks: Goal['ticks'], known: Know
   )
   return {
     name: method.name,
-    actions: Arr.map(method.actions, actionWords),
+    actions: Arr.map(method.actions, (action) => actionWords(action.text, doseOf(action))),
     former: formersOf(method, ticks, known),
     from: method.from,
     until: method.until,

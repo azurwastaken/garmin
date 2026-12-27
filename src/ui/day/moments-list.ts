@@ -6,6 +6,7 @@ import { minuteOf } from '../../days.ts'
 import { Icon } from '../kit/icons.ts'
 
 import { stopsOf } from './dial.ts'
+import { DoseRow } from './dose-row.ts'
 import { momentIcon, momentWhen } from './moment-look.ts'
 import { pastSaid } from './thread-words.ts'
 import { MomentTick } from './tick.ts'
@@ -24,6 +25,7 @@ const saysWhen = ({ clock, state, tick }: Moment) =>
   clock !== null || (state !== 'ahead' && (state !== 'done' || tick === null))
 
 const Row = <M>(h: Html.H<M>, moment: Moment, today: string) =>
+  DoseRow(h, moment, today) ??
   h.li
     .key(moment.id)
     .class('moment')

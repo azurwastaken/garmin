@@ -4,6 +4,7 @@ import { Refused } from '../../api/rpcs.ts'
 import type { GoalsView } from '../../api/views.ts'
 import { instantOf } from '../../caffeine/intake.ts'
 import type { Instant } from '../../caffeine/intake.ts'
+import { addDays } from '../../days.ts'
 import { daysIn } from '../../goals/adherence.ts'
 import type { Known } from '../../goals/adherence.ts'
 import {
@@ -37,6 +38,8 @@ const BED = idOf('2026-12-01', 3)
 export const WALK = idOf('2026-12-10', 0)
 const SUGAR = idOf('2026-10-31', 0)
 const TEA = idOf('2026-11-01', 1)
+export const PIANO = idOf('2026-11-16', 0)
+export const PLAY = idOf('2026-11-16', 1)
 
 const ticks = (action: Instant, days: ReadonlyArray<string>) =>
   Arr.map(days, (day) => ({ action, day }))
@@ -138,6 +141,52 @@ export const SUGAR_FREE: Goal = {
   },
   past: [],
   ticks: ticks(TEA, every('2026-11-01', '2026-11-30')),
+}
+
+// An action with a dose: four weeks held, which earned a joker, then one at 4 of 5 that took it. This
+// week, a whole one on Monday, a short one on Tuesday and nothing on Wednesday
+export const PLAYING: Goal = {
+  id: PIANO,
+  title: 'Apprendre le piano',
+  why: 'je veux jouer pour les autres',
+  by: '2027-06-30',
+  state: { kind: 'open' },
+  measure: null,
+  method: {
+    name: 'Un peu chaque jour',
+    why: null,
+    from: '2026-11-16',
+    actions: [
+      {
+        id: PLAY,
+        from: '2026-11-16',
+        text: 'Jouer',
+        cue: 'après le café',
+        per_week: 5,
+        check: null,
+        dose: { unit: 'min', target: 45, short: 10, step: 5 },
+      },
+    ],
+    former: [],
+  },
+  past: [],
+  ticks: [
+    // Monday to Friday, four weeks in a row, whole
+    ...Arr.flatMap(['2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07'], (monday) =>
+      ticks(PLAY, every(monday, addDays(monday, 4)))
+    ),
+    ...Arr.map(
+      [
+        ['2026-12-14', 45],
+        ['2026-12-15', 45],
+        ['2026-12-16', 10],
+        ['2026-12-17', 45],
+        ['2026-12-21', 45],
+        ['2026-12-22', 10],
+      ] as const,
+      ([day, amount]) => ({ action: PLAY, day, amount })
+    ),
+  ],
 }
 
 // What the watch says: the bedtimes in minutes from noon (690 is 23:30), none on the 21st

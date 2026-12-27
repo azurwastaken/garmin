@@ -30,6 +30,7 @@ import {
   toTick,
   weightAgainst,
 } from './board-words.ts'
+import { DoseRow } from './dose-row.ts'
 import { Bar, energyFigure, GoalTag, proteinSaid, raceSaid, share } from './figures.ts'
 import { momentWhen } from './moment-look.ts'
 import { MomentTick } from './tick.ts'
@@ -329,20 +330,23 @@ const TicksTile = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Featu
           ? Figure(h, 'Tout', 'est coché')
           : Figure(h, fmt(left), left > 1 ? 'restent' : 'reste'),
         h.ul.class('board-ticks').children(
-          Arr.map(Arr.take(all, SHOWN_TICKS), (moment) =>
-            h.li
-              .key(moment.id)
-              .attr('data-state', moment.state)
-              .children(
-                h.span
-                  .class('board-tick-main')
-                  .children(
-                    h.span.class('board-tick-title').children(moment.title),
-                    (moment.clock !== null || moment.state === 'late') &&
-                      h.small(momentWhen(moment))
-                  ),
-                MomentTick(h, moment, { today: view.today, look: 'box' })
-              )
+          Arr.map(
+            Arr.take(all, SHOWN_TICKS),
+            (moment) =>
+              DoseRow(h, moment, view.today) ??
+              h.li
+                .key(moment.id)
+                .attr('data-state', moment.state)
+                .children(
+                  h.span
+                    .class('board-tick-main')
+                    .children(
+                      h.span.class('board-tick-title').children(moment.title),
+                      (moment.clock !== null || moment.state === 'late') &&
+                        h.small(momentWhen(moment))
+                    ),
+                  MomentTick(h, moment, { today: view.today, look: 'box' })
+                )
           )
         ),
         all.length > SHOWN_TICKS &&

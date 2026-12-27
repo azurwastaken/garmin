@@ -312,10 +312,10 @@ a.cta.quiet {
 .card.tinted button.secondary {
   background: var(--surface);
 }
-:is(button.primary, a.cta:not(.quiet)):hover:not(:disabled) {
+:is(button.primary, a.cta:not(.quiet)):hover:not(:disabled, [aria-disabled='true']) {
   background: color-mix(in srgb, var(--accent) 86%, var(--page));
 }
-:is(button.secondary, a.cta.quiet):hover:not(:disabled) {
+:is(button.secondary, a.cta.quiet):hover:not(:disabled, [aria-disabled='true']) {
   background: color-mix(in srgb, var(--wash) 90%, var(--ink));
 }
 button.small {
@@ -333,7 +333,8 @@ button.link {
   text-underline-offset: 3px;
   cursor: pointer;
 }
-button:disabled {
+/* Held for the time of a write; aria-disabled when it is to take the focus meanwhile */
+button:is(:disabled, [aria-disabled='true']) {
   opacity: 0.55;
   cursor: progress;
 }

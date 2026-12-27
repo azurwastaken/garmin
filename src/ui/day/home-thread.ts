@@ -6,6 +6,7 @@ import type { Feature } from '../../features.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
+import { DoseRow } from './dose-row.ts'
 import {
   CoachWords,
   Greeting,
@@ -51,6 +52,10 @@ const Title = <M>(h: Html.H<M>, moment: Moment) =>
 
 // A moment on the thread: its hour in the margin, its mark on the thread, its words, its box
 const Row = <M>(h: Html.H<M>, moment: Moment, today: string) => {
+  const dosed = DoseRow(h, moment, today)
+  if (dosed !== null) {
+    return dosed
+  }
   const state = stateSaid(moment)
   return h.li
     .key(moment.id)

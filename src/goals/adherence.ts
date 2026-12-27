@@ -69,6 +69,14 @@ export interface ActionDay {
 
 const NO_DAY = { state: 'before', dose: null, amount: null } as const
 
+// What so much of a dose makes of its day; null: too little to save it
+export const reachedBy = (dose: Dose, amount: number): 'kept' | 'saved' | null => {
+  if (amount >= dose.target) {
+    return 'kept'
+  }
+  return amount >= dose.short ? 'saved' : null
+}
+
 // An action is ticked by hand or read from the data, never both; null: not done
 const doneOn = (
   action: Action,
@@ -80,14 +88,11 @@ const doneOn = (
   if (check !== null) {
     return value !== null && meets(check, value) ? 'kept' : null
   }
+  if (!ticked) {
+    return null
+  }
   const dose = doseOf(action)
-  if (!ticked || dose === null || amount === null) {
-    return ticked ? 'kept' : null
-  }
-  if (amount >= dose.target) {
-    return 'kept'
-  }
-  return amount >= dose.short ? 'saved' : null
+  return dose === null || amount === null ? 'kept' : reachedBy(dose, amount)
 }
 
 // A day judged by the form in force then, by what it asked and not by what is asked today

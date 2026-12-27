@@ -11,7 +11,10 @@ import {
   percentWords,
   planActionWords,
   goalsLead,
+  notedSaid,
+  notedWords,
   nowPrefix,
+  otherWords,
   rateWords,
   measureFieldWords,
   shortWords,
@@ -182,5 +185,28 @@ describe('the goals’ words', () => {
       tone: 'bad',
       word: 'À changer',
     })
+  })
+
+  test('say what an amount makes of its day, on the page then to a screen reader', () => {
+    const dose = { unit: 'min', target: 45, short: 10, step: 5 }
+    expect(notedWords('kept', 45, dose)).toStrictEqual({
+      title: 'Fait · 45 min',
+      note: 'Cible atteinte',
+    })
+    expect(notedWords('saved', 10, dose)).toStrictEqual({
+      title: 'Sauvé · 10 min',
+      note: 'La journée compte.',
+    })
+    expect(notedWords('open', 6, dose)).toStrictEqual({
+      title: 'En cours · 6 min',
+      note: 'Encore 4 min pour sauver le jour.',
+    })
+    expect(notedSaid('kept', 45, 'min')).toBe('Fait. 45 min')
+    expect(notedSaid('saved', 2.5, 'pages')).toBe('Sauvé. 2,5 pages')
+    expect(notedSaid('open', 6, 'min')).toBe('Sous le minimum. 6 min')
+    expect([otherWords('min'), otherWords('pages')]).toStrictEqual([
+      'Autre durée',
+      'Autre quantité',
+    ])
   })
 })

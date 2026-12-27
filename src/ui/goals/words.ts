@@ -3,8 +3,9 @@ import { Array as Arr, String as Str } from 'effect'
 import { daysBetween } from '../../days.ts'
 import { clock, fmt, hours, shortDate, spanWords, withYear } from '../../format.ts'
 import { shareOf } from '../../goals/adherence.ts'
-import type { Rate, ShownState, Verdict } from '../../goals/adherence.ts'
-import type { ActionInput, Check, Goal, Metric } from '../../goals/goal.ts'
+import type { DayState, Rate, ShownState, Verdict } from '../../goals/adherence.ts'
+import { amountWords } from '../../goals/goal.ts'
+import type { ActionInput, Check, Dose, Goal, Metric } from '../../goals/goal.ts'
 import type { GoalView, Tried } from '../../goals/plans.ts'
 import { whenSaid } from '../map/race-words.ts'
 
@@ -131,6 +132,36 @@ export const triedWords = (tried: Tried, today: string) => {
 // An action of a plan: when, how often, and how the data check it
 export const planActionWords = (action: ActionInput) =>
   `${action.cue}. ${action.per_week} fois par semaine${action.check === null ? '' : `, ${checkWords(action.check)}`}`
+
+// What so much of a dose makes of the day, in bold, then what it means
+export const notedWords = (
+  state: DayState,
+  amount: number,
+  dose: Dose
+): { readonly title: string; readonly note: string } => {
+  const so = amountWords(amount, dose.unit)
+  if (state === 'kept') {
+    return { title: `Fait · ${so}`, note: 'Cible atteinte' }
+  }
+  return state === 'saved'
+    ? { title: `Sauvé · ${so}`, note: 'La journée compte.' }
+    : {
+        title: `En cours · ${so}`,
+        note: `Encore ${amountWords(dose.short - amount, dose.unit)} pour sauver le jour.`,
+      }
+}
+
+// The same said once to a screen reader, when it is written: Sauvé. 10 min
+export const notedSaid = (state: DayState, amount: number, unit: string) => {
+  const so = amountWords(amount, unit)
+  if (state === 'kept') {
+    return `Fait. ${so}`
+  }
+  return state === 'saved' ? `Sauvé. ${so}` : `Sous le minimum. ${so}`
+}
+
+// What to call an amount typed by hand: a time, or so many pages
+export const otherWords = (unit: string) => (unit === 'min' ? 'Autre durée' : 'Autre quantité')
 
 // What a day of the week is for an action, for a screen reader
 export const STATE_WORDS: Readonly<Record<ShownState, string>> = {

@@ -172,6 +172,10 @@ export const doseOf = (action: Pick<ActionInput, 'dose'>): Dose | null => action
 // « 45 min », « 2,5 pages »
 export const amountWords = (amount: number, unit: string) => `${fmt(amount, 2)} ${unit}`
 
+// An action as it is named: « Étudier, 45 min »
+export const actionWords = (text: string, dose: Dose | null) =>
+  dose === null ? text : `${text}, ${amountWords(dose.target, dose.unit)}`
+
 // An action of a method: its id, and the day its present form began
 const ActionJson = Schema.Struct({ id: InstantSchema, from: StatusDay, ...ActionInputJson.fields })
 export type Action = typeof ActionJson.Type
@@ -721,7 +725,7 @@ const checkTyped = (metric: Metric | null, than: string): Result.Result<Check | 
     : Result.fail(`Au moins : de ${fmt(min)} à ${fmt(max)}${whole ? '' : ', virgule permise'}.`)
 }
 
-const amountTyped = (typed: string, label: string): Result.Result<number, string> => {
+export const amountTyped = (typed: string, label: string): Result.Result<number, string> => {
   const value = typedNumber(typed)
   return value !== null && isAmount(value)
     ? Result.succeed(value)

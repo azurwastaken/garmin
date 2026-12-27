@@ -18,6 +18,7 @@ import { Spark } from './board-marks.ts'
 import { LoadTile, Waiting, WeightTile } from './board-tiles.ts'
 import { debtSaid, toTick } from './board-words.ts'
 import { AheadCard, EnergyCard, WeekCard } from './day-cards.ts'
+import { DoseRow } from './dose-row.ts'
 import { Bar, share } from './figures.ts'
 import { UnwellButton } from './hello.ts'
 import { momentWhen } from './moment-look.ts'
@@ -216,6 +217,10 @@ const tickSaid = (moment: Moment) =>
   )
 
 const TickRow = <M>(h: Html.H<M>, moment: Moment, today: string) => {
+  const dosed = DoseRow(h, moment, today)
+  if (dosed !== null) {
+    return dosed
+  }
   const said = tickSaid(moment)
   return h.li
     .key(moment.id)
