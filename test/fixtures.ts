@@ -9,9 +9,11 @@ import {
   Path,
   Schema,
   Array as Arr,
+  String as Str,
 } from 'effect'
 import { HttpClient } from 'effect/http'
 
+import { addDays } from '../src/days.ts'
 import { Database } from '../src/db.ts'
 import type { Stride } from '../src/fit.ts'
 import type { Platform } from '../src/main.ts'
@@ -412,6 +414,28 @@ export const dailyFile = (day: string) => ({
     timeHalfMarathon: 6440,
     timeMarathon: 13_720,
   },
+})
+
+// Forty nights, the last one's morning being `today`: enough for a bedtime
+export const nights = (today: string) =>
+  Effect.forEach(
+    Arr.makeBy(40, (ago) => addDays(today, -ago)),
+    (day) => put(`connect/daily/${Str.slice(day, 0, 4)}/${day}.json`, dailyFile(day)),
+    { discard: true }
+  )
+
+// An easy run in the watch's calendar that day
+export const planned = Effect.fnUntraced(function* (day: string) {
+  yield* put(`connect/calendar/${Str.slice(day, 0, 7)}.json`, {
+    calendarItems: [{ id: 1, itemType: 'workout', title: 'Footing', date: day, workoutId: 9 }],
+  })
+  yield* put('connect/workouts/9.json', {
+    workoutId: 9,
+    workoutName: 'Footing',
+    sportType: { sportTypeKey: 'running' },
+    estimatedDurationInSecs: 1800,
+    workoutSegments: [],
+  })
 })
 
 // A few entries of data/anatomy/structures.json, as the asset writes them (with its `source`)

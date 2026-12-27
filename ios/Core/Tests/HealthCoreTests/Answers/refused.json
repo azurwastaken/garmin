@@ -1,0 +1,5 @@
+{
+  "code": "BAD_REQUEST",
+  "status": 400,
+  "message": "Cette chose n’est plus dans ta mémoire."
+}

@@ -1,0 +1,33 @@
+{
+  "races": [
+    {
+      "_tag": "Race",
+      "slug": "trail-du-test-2026",
+      "name": "Trail du Test",
+      "date": "2026-12-26",
+      "km": 9,
+      "d_plus": 297,
+      "d_minus": 294,
+      "km_effort": 12,
+      "planned": false,
+      "predicted_s": null
+    },
+    {
+      "_tag": "Race",
+      "slug": "marathon-des-brumes-2027",
+      "name": "Marathon des Brumes",
+      "date": "2027-04-11",
+      "km": 9,
+      "d_plus": 297,
+      "d_minus": 294,
+      "km_effort": 12,
+      "planned": false,
+      "predicted_s": null
+    },
+    {
+      "_tag": "Broken",
+      "slug": "perdue-2027",
+      "problem": "races/perdue-2027.json : Missing key\n  at [\"date\"]"
+    }
+  ]
+}

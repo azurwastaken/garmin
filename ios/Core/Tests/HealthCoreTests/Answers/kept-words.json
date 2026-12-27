@@ -1,0 +1,86 @@
+[
+  {
+    "kept": [
+      {
+        "id": "2026-12-26T06:45:00.000Z",
+        "text": "Dentiste",
+        "due": {
+          "day": "2026-12-29",
+          "clock": "14:00"
+        },
+        "done": null
+      }
+    ],
+    "today": "2026-12-26",
+    "words": "Gardé pour le mardi 29 décembre à 14:00."
+  },
+  {
+    "kept": [
+      {
+        "id": "2026-12-26T06:45:00.000Z",
+        "text": "Dentiste",
+        "due": {
+          "day": "2026-12-31",
+          "clock": null
+        },
+        "done": null
+      }
+    ],
+    "today": "2026-12-26",
+    "words": "Gardé pour le jeudi 31 décembre."
+  },
+  {
+    "kept": [
+      {
+        "id": "2026-12-26T06:45:00.000Z",
+        "text": "Dentiste",
+        "due": {
+          "day": "2027-01-01",
+          "clock": "09:30"
+        },
+        "done": null
+      }
+    ],
+    "today": "2026-12-26",
+    "words": "Gardé pour le vendredi 1er janvier 2027 à 09:30."
+  },
+  {
+    "kept": [
+      {
+        "id": "2026-12-26T06:45:00.000Z",
+        "text": "Dentiste",
+        "due": null,
+        "done": null
+      }
+    ],
+    "today": "2026-12-26",
+    "words": "Gardé, sans date."
+  },
+  {
+    "kept": [
+      {
+        "id": "2026-12-26T06:45:00.000Z",
+        "text": "Dentiste",
+        "due": null,
+        "done": null
+      },
+      {
+        "id": "2026-12-26T06:45:00.000Z",
+        "text": "Dentiste",
+        "due": null,
+        "done": null
+      },
+      {
+        "id": "2026-12-26T06:45:00.000Z",
+        "text": "Dentiste",
+        "due": {
+          "day": "2026-12-31",
+          "clock": null
+        },
+        "done": null
+      }
+    ],
+    "today": "2026-12-26",
+    "words": "3 choses gardées."
+  }
+]
