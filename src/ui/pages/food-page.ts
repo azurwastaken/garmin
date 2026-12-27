@@ -1,6 +1,6 @@
 import { Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head, UiSchema } from 'effect/ui'
+import { Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { FoodDayView } from '../../api/views.ts'
@@ -127,7 +127,7 @@ const Loaded = (
   ]
 }
 
-const FoodPageNoDeps = Html.component({
+export const FoodPage = Html.component({
   name: 'FoodPage',
   props: Schema.Struct({ route: AppRoute.subset(['Food']) }),
   model: Schema.Struct({ ideasOpen: Schema.NullOr(Schema.Boolean) }),
@@ -156,5 +156,3 @@ const FoodPageNoDeps = Html.component({
       )
     ),
 })
-
-export const FoodPage = FoodPageNoDeps.pipe(Component.provide(GetFoodDay.layer))

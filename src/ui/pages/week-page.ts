@@ -1,6 +1,6 @@
 import { Array as Arr, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { WeekView } from '../../api/views.ts'
@@ -315,7 +315,7 @@ const Loaded = <M>(h: Html.H<M>, view: WeekView) =>
         Method(h),
       ]
 
-const WeekPageNoDeps = Html.component({
+export const WeekPage = Html.component({
   name: 'WeekPage',
   props: Schema.Struct({ route: AppRoute.subset(['Week']) }),
   model: Schema.Struct({}),
@@ -340,5 +340,3 @@ const WeekPageNoDeps = Html.component({
       lastRead(h, h.queries.week, 'La semaine ne se charge pas.', (view) => Loaded(h, view))
     ),
 })
-
-export const WeekPage = WeekPageNoDeps.pipe(Component.provide(GetWeek.layer))

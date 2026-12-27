@@ -1,6 +1,6 @@
 import { Array as Arr, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { BloodView } from '../../api/views.ts'
@@ -120,7 +120,7 @@ const Loaded = <M>(h: Html.H<M>, { today, test, assistant }: BloodView) => {
   ]
 }
 
-const BloodPageNoDeps = Html.component({
+export const BloodPage = Html.component({
   name: 'BloodPage',
   props: Schema.Struct({ route: AppRoute.subset(['Blood']) }),
   model: Schema.Struct({}),
@@ -147,5 +147,3 @@ const BloodPageNoDeps = Html.component({
       )
     ),
 })
-
-export const BloodPage = BloodPageNoDeps.pipe(Component.provide(GetBlood.layer))

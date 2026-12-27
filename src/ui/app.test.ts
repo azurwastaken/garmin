@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer, Option, pipe } from 'effect'
+import { Array as Arr, Deferred, Effect, Layer, Option, pipe } from 'effect'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import type { HtmlHead } from 'effect/ui/html'
@@ -13,6 +13,29 @@ import { parisInstant } from '../days.ts'
 import type { SettingsJson } from '../features.ts'
 
 import { App } from './app.ts'
+import { BoardTiles } from './day/board-tiles.ts'
+import { LakeCards } from './day/home-lake.ts'
+import { WatchLine } from './day/watch-line.ts'
+import { AT, THINGS } from './memory/testing.ts'
+import { AccessPage } from './pages/access-page.ts'
+import { ActivitiesPage } from './pages/activities-page.ts'
+import { AnalysesPage } from './pages/analyses-page.ts'
+import { BloodPage } from './pages/blood-page.ts'
+import { BodyPage } from './pages/body-page.ts'
+import { CaffeinePage } from './pages/caffeine-page.ts'
+import { FoodPage } from './pages/food-page.ts'
+import { GarminPage } from './pages/garmin-page.ts'
+import { GoalsPage } from './pages/goals-page.ts'
+import { HomePage } from './pages/home-page.ts'
+import { MemoryPage } from './pages/memory-page.ts'
+import { NutritionPage } from './pages/nutrition-page.ts'
+import { ProjectionsPage } from './pages/projections-page.ts'
+import { RacesPage } from './pages/races-page.ts'
+import { RunsPage } from './pages/runs-page.ts'
+import { SettingsPage } from './pages/settings-page.ts'
+import { SleepPage } from './pages/sleep-page.ts'
+import { StrengthPage } from './pages/strength-page.ts'
+import { WeekPage } from './pages/week-page.ts'
 import { AppRoute } from './routes.ts'
 import { apiOf } from './testing.ts'
 
@@ -50,6 +73,8 @@ const placeIn = (place: string) =>
     Locator.className('place-link')
   )
 const button = Locator.inside(nav, HtmlLocator.role('button', { name: 'Réglages' }))
+// The page shown, by its title
+const title = (name: string) => HtmlLocator.role('heading', { name, level: 1 })
 // A closed popover: out of the accessibility tree, found by its id
 const menu = Locator.attr('id', 'settings')
 
@@ -130,8 +155,13 @@ describe('App', () => {
       yield* play
         .expect(Locator.inside(menu, Locator.attr('aria-current')))
         .toHaveAttribute('href', '/settings')
-      // No place is the page's
-      yield* play.expect(Locator.inside(nav, Locator.attr('aria-current'))).toBeAbsent()
+      // No place is the page's; the bar has the settings' own pages (Refuge shows them)
+      yield* play
+        .expect(Locator.and(Locator.className('place-link'), Locator.attr('aria-current')))
+        .toBeAbsent()
+      yield* play
+        .expect(Locator.inside(nav, Locator.attr('aria-current')))
+        .toHaveAttribute('href', '/settings')
     }).pipe(over(appAt('/settings', { theme: 'classic', features: [] })))
   )
 
@@ -185,6 +215,145 @@ describe('App', () => {
         )
       )
     )
+  )
+
+  test.effect('lights a tab at the click, its page shown in one go once it has its data', () => {
+    const answered = Deferred.makeUnsafe<true>()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const router = yield* Router.Router
+      yield* router.navigate('/runs')
+      yield* play.expect(placeIn('sport')).toHaveAttribute('aria-current', 'true')
+      yield* play.expect(placeIn('ahead')).toHaveAttribute('aria-current', false)
+      // The page before stays meanwhile, its title with it
+      yield* play.expect(title('Projections')).toExist()
+      assert.strictEqual(play.root.head().title, 'Projections · Health')
+      yield* Deferred.succeed(answered, true)
+      yield* play.expect(title('Tendances')).toExist()
+      assert.strictEqual(play.root.head().title, 'Tendances · Health')
+    }).pipe(
+      over(
+        appAt(
+          '/projections',
+          { theme: 'classic', features: [] },
+          { Runs: () => Deferred.await(answered).pipe(Effect.andThen(refused)) }
+        )
+      )
+    )
+  })
+
+  test.effect('shows a page whose data take their time, waiting for them', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const router = yield* Router.Router
+      yield* router.navigate('/runs')
+      yield* TestClock.adjust('299 millis')
+      yield* play.expect(title('Projections')).toExist()
+      yield* TestClock.adjust('1 millis')
+      yield* play.expect(title('Tendances')).toExist()
+      yield* play.expect(Locator.className('skeleton')).toExist()
+    }).pipe(
+      over(appAt('/projections', { theme: 'classic', features: [] }, { Runs: () => Effect.never }))
+    )
+  )
+
+  test.effect('goes to the last of the tabs clicked, whichever answers first', () => {
+    const answered = Deferred.makeUnsafe<true>()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const router = yield* Router.Router
+      yield* router.navigate('/runs')
+      yield* router.navigate('/sleep')
+      yield* play.expect(placeIn('health')).toHaveAttribute('aria-current', 'page')
+      yield* play.expect(placeIn('sport')).toHaveAttribute('aria-current', false)
+      yield* play.expect(title('Projections')).toExist()
+      yield* Deferred.succeed(answered, true)
+      yield* play.expect(title('Sommeil')).toExist()
+      yield* play.expect(title('Tendances')).toBeAbsent()
+      // Back on the page shown while another is awaited: it stays, the tab lit again
+      yield* router.navigate('/runs')
+      yield* router.navigate('/sleep')
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(title('Sommeil')).toExist()
+      yield* play.expect(placeIn('health')).toHaveAttribute('aria-current', 'page')
+    }).pipe(
+      over(
+        appAt(
+          '/projections',
+          { theme: 'classic', features: [] },
+          {
+            Runs: () => Effect.never,
+            Sleep: () => Deferred.await(answered).pipe(Effect.andThen(refused)),
+          }
+        )
+      )
+    )
+  })
+
+  test.effect('asks for a page once, as the pointer reaches its tab', () => {
+    let asked = 0
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const router = yield* Router.Router
+      yield* play.expect(title('Réglages')).toExist()
+      assert.strictEqual(asked, 0)
+      yield* router.intent('/memoire')
+      yield* play.expect(title('Réglages')).toExist()
+      assert.strictEqual(asked, 1)
+      yield* router.navigate('/memoire')
+      yield* play.expect(title('Mémoire')).toExist()
+      assert.strictEqual(asked, 1)
+    }).pipe(
+      over(
+        appAt(
+          '/settings',
+          { theme: 'classic', features: ['memory'] },
+          {
+            Memory: () =>
+              Effect.sync(() => {
+                asked += 1
+                return { at: AT, things: THINGS }
+              }),
+          }
+        )
+      )
+    )
+  })
+
+  // The app gives them all (PagesLayer). What a component gives itself is built as it is mounted,
+  // in a task of its own once the browser has no time left: it would be drawn empty before that
+  test.effect('draws a page with what it reads at once, which none of them gives itself', () =>
+    Effect.sync(() => {
+      const readers = [
+        AccessPage,
+        ActivitiesPage,
+        AnalysesPage,
+        BloodPage,
+        BoardTiles,
+        BodyPage,
+        CaffeinePage,
+        FoodPage,
+        GarminPage,
+        GoalsPage,
+        HomePage,
+        LakeCards,
+        MemoryPage,
+        NutritionPage,
+        ProjectionsPage,
+        RacesPage,
+        RunsPage,
+        SettingsPage,
+        SleepPage,
+        StrengthPage,
+        WatchLine,
+        WeekPage,
+      ]
+      const giving = Arr.filter(readers, ({ layer }) => layer !== undefined)
+      assert.deepStrictEqual(
+        Arr.map(giving, ({ definition }) => definition.name),
+        []
+      )
+    })
   )
 
   test.effect('switches between a place’s pages over each, the place lit on all of them', () =>

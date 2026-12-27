@@ -1,6 +1,6 @@
 import { Option, Schema, pipe, Array as Arr } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { NUTRITION_SPANS } from '../../api/periods.ts'
@@ -212,7 +212,7 @@ const Loaded = <M>(h: Html.H<M>, view: NutritionView) =>
       h.div.class('pane weight-pane').children(PlanCard(h, view))
     )
 
-const NutritionPageNoDeps = Html.component({
+export const NutritionPage = Html.component({
   name: 'NutritionPage',
   props: Schema.Struct({ route: AppRoute.subset(['Nutrition']) }),
   model: Schema.Struct({}),
@@ -260,5 +260,3 @@ const NutritionPageNoDeps = Html.component({
     )
   },
 })
-
-export const NutritionPage = NutritionPageNoDeps.pipe(Component.provide(GetNutrition.layer))

@@ -1,6 +1,6 @@
-import { Layer, Schema, Array as Arr } from 'effect'
+import { Schema, Array as Arr } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { INSIGHT_MIN_DAYS, SLEEP_PERIODS } from '../../api/periods.ts'
@@ -380,7 +380,7 @@ const Loaded = <M>(
   ]
 }
 
-const SleepPageNoDeps = Html.component({
+export const SleepPage = Html.component({
   name: 'SleepPage',
   props: Schema.Struct({ route: AppRoute.subset(['Sleep']) }),
   model: Schema.Struct({}),
@@ -417,7 +417,3 @@ const SleepPageNoDeps = Html.component({
     )
   },
 })
-
-export const SleepPage = SleepPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetSleep.layer, GetSettings.layer))
-)

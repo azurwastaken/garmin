@@ -1,6 +1,6 @@
 import { Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { regressedOf } from '../../strength/lighter.ts'
@@ -13,7 +13,7 @@ import { SessionPlayer } from '../strength/session-player.ts'
 // One strength session, guided set after set (see the session player): the programme's (A, B… at
 // the gym or at home) or one of the home sessions with a chair. Its sets go to the logbook.
 
-const StrengthSessionPageNoDeps = Html.component({
+export const StrengthSessionPage = Html.component({
   name: 'StrengthSessionPage',
   props: Schema.Struct({ route: AppRoute.subset(['StrengthSession']) }),
   model: Schema.Struct({}),
@@ -63,7 +63,3 @@ const StrengthSessionPageNoDeps = Html.component({
     )
   },
 })
-
-export const StrengthSessionPage = StrengthSessionPageNoDeps.pipe(
-  Component.provide(GetStrengthRun.layer)
-)

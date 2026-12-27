@@ -16,13 +16,11 @@ import { homeViews, nextOf, proposeWeek } from '../../strength/strength.ts'
 import type { LoggedView, StrengthHistory, StrengthView } from '../../strength/strength.ts'
 import { AttachBodyScene, BodySceneMessage } from '../body/body-scene.ts'
 import { GetCatalog } from '../catalog.ts'
-import { GetSettings } from '../queries/get-settings.ts'
-import { GetStrength } from '../queries/get-strength.ts'
 import { AppRoute } from '../routes.ts'
 import { Device } from '../strength/device.ts'
 import { apiOf } from '../testing.ts'
 
-import { DeleteSession, StrengthPageNoDeps } from './strength-page.ts'
+import { StrengthPage } from './strength-page.ts'
 
 // The Renfo page on a test host, over the default programme and made-up sessions and pains
 
@@ -230,15 +228,8 @@ const pageOf = (setup: Setup = {}) => {
     questions: [] as Array<string>,
     removed: [] as Array<string>,
   }
-  const Page = StrengthPageNoDeps.pipe(
-    Component.provide(
-      Layer.mergeAll(
-        GetStrength.layer,
-        GetSettings.layer,
-        DeleteSession.layer,
-        GetCatalog.toLayer(() => setup.catalog ?? Effect.succeed(CATALOG))
-      )
-    )
+  const Page = StrengthPage.pipe(
+    Component.provide(GetCatalog.toLayer(() => setup.catalog ?? Effect.succeed(CATALOG)))
   )
   const layer = Layer.mergeAll(
     apiOf({
@@ -273,7 +264,10 @@ const pageOf = (setup: Setup = {}) => {
     Page,
     layer,
     route,
-    play: HtmlPlay.make(Page, { route }).pipe(over(layer)),
+    // Over a server that lives as long as the test: what is read again is asked of it
+    play: Effect.flatMap(Layer.build(layer), (context) =>
+      Effect.provideContext(HtmlPlay.make(Page, { route }), context)
+    ),
   }
 }
 
@@ -581,8 +575,8 @@ describe('StrengthPage', () => {
       assert.deepStrictEqual(asked.questions, ['Supprimer cette séance du carnet ?'])
       assert.deepStrictEqual(asked.removed, ['2026-12-08T18:00:00.000Z'])
       // The strength queries read again: the session is gone
-      assert.deepStrictEqual(asked.variants, ['gym', 'gym'])
       yield* play.expect(removeButton('mar. 8 déc.')).toBeAbsent()
+      assert.deepStrictEqual(asked.variants, ['gym', 'gym'])
       yield* play.expect(removeButton('sam. 5 déc.')).toBeDisabled(false)
       yield* play.expect(HtmlLocator.role('alert')).toBeAbsent()
     })

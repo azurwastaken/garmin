@@ -1,6 +1,5 @@
-import { Array as Arr, Layer, Option, Schema } from 'effect'
+import { Array as Arr, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component } from 'effect/ui'
 import type { View } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -366,7 +365,7 @@ export const Waiting = <M>(h: Html.H<M>, connected: boolean) =>
       )
     )
 
-const BoardTilesNoDeps = Html.component({
+export const BoardTiles = Html.component({
   name: 'BoardTiles',
   props: Schema.Struct({
     view: Json<DayView>(),
@@ -411,7 +410,3 @@ const BoardTilesNoDeps = Html.component({
       )
   },
 })
-
-export const BoardTiles = BoardTilesNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetDashboard.layer, GetNutrition.layer))
-)

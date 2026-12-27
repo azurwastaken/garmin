@@ -585,7 +585,10 @@
     --sky-height: clamp(230px, 20.2vw, 340px);
     display: block;
   }
-  :root .shell:has(.place-link[aria-current] + .place-pages):not(:has(.player-running)) {
+  :root
+    .shell:has(.place-link[aria-current] + .place-pages, .settings-pages):not(
+      :has(.player-running)
+    ) {
     --head: 104px;
   }
   :root:has(.shell) {
@@ -663,7 +666,8 @@
   :root .place-link + .place-pages {
     display: none;
   }
-  :root .place-link[aria-current] + .place-pages {
+  :root .place-link[aria-current] + .place-pages,
+  :root .settings-pages > .place-pages {
     position: absolute;
     inset: 60px 0 auto;
     display: flex;
@@ -682,17 +686,18 @@
     border-radius: 0;
     color: var(--muted);
     font-size: 14px;
-    font-weight: 480;
+    font-weight: 540;
     text-decoration: none;
   }
   :root .place-pages a:hover {
     background: none;
     color: var(--ink);
   }
+  /* Of the others' weight: heavier, it would push its neighbours along at each click */
   :root .place-pages a[aria-current] {
     background: none;
     color: var(--title);
-    font-weight: 600;
+    font-weight: 540;
     box-shadow: inset 0 -2px var(--place-ink);
   }
   /* The drawing alone: its word goes past the box, which hides it */

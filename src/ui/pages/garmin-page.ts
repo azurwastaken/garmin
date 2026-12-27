@@ -233,7 +233,7 @@ const GarminLoginForm = GarminLoginFormNoDeps.pipe(
 // The page's own calls
 
 // The whole history starts in the background too
-class Backfill extends UiRpc.CommandService<Backfill>()('connections/Backfill', {
+export class Backfill extends UiRpc.CommandService<Backfill>()('connections/Backfill', {
   group: WebRpcs,
   client: Api,
   tag: 'Backfill',
@@ -247,19 +247,22 @@ class Backfill extends UiRpc.CommandService<Backfill>()('connections/Backfill', 
   )
 }
 
-class GarminLogout extends UiRpc.CommandService<GarminLogout>()('connections/GarminLogout', {
+export class GarminLogout extends UiRpc.CommandService<GarminLogout>()('connections/GarminLogout', {
   group: WebRpcs,
   client: Api,
   tag: 'GarminLogout',
   invalidates: () => [GarminTag],
 }) {}
 
-class WithingsLogout extends UiRpc.CommandService<WithingsLogout>()('connections/WithingsLogout', {
-  group: WebRpcs,
-  client: Api,
-  tag: 'WithingsLogout',
-  invalidates: () => [GarminTag],
-}) {}
+export class WithingsLogout extends UiRpc.CommandService<WithingsLogout>()(
+  'connections/WithingsLogout',
+  {
+    group: WebRpcs,
+    client: Api,
+    tag: 'WithingsLogout',
+    invalidates: () => [GarminTag],
+  }
+) {}
 
 const Account = Schema.Literals(['garmin', 'withings'])
 
@@ -663,7 +666,7 @@ const RunsFold = <M>(h: Html.H<M>, runs: ConnectionsView['runs']) => {
     )
 }
 
-const GarminPageNoDeps = Html.component({
+export const GarminPage = Html.component({
   name: 'GarminPage',
   props: Schema.Struct({ route: AppRoute.subset(['Garmin']) }),
   model: Schema.Struct({
@@ -820,16 +823,3 @@ const GarminPageNoDeps = Html.component({
     )
   },
 })
-
-export const GarminPage = GarminPageNoDeps.pipe(
-  Component.provide(
-    Layer.mergeAll(
-      GetConnections.layer,
-      SyncNow.layerStarted,
-      Backfill.layerStarted,
-      FollowSync.layer,
-      GarminLogout.layer,
-      WithingsLogout.layer
-    )
-  )
-)

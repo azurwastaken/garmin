@@ -1,6 +1,6 @@
-import { Layer, Option, Schema, Array as Arr, pipe, Record as Rec, String as Str } from 'effect'
+import { Option, Schema, Array as Arr, pipe, Record as Rec, String as Str } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head, UiSchema } from 'effect/ui'
+import { Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { wholeName } from '../../anatomy/area.ts'
@@ -264,7 +264,7 @@ const Credits = (h: H) =>
       )
     )
 
-export const BodyPageNoDeps = BodyPageDef.make({
+export const BodyPage = BodyPageDef.make({
   init: () => ({
     layers: Arr.map(LAYERS, (layer) => layer.id),
     side: 'both',
@@ -475,7 +475,3 @@ export const BodyPageNoDeps = BodyPageDef.make({
     )
   },
 })
-
-export const BodyPage = BodyPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetBodyHistory.layer, GetCatalog.layer))
-)

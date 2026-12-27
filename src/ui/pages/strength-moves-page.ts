@@ -1,6 +1,6 @@
 import { Schema, Array as Arr, String as Str } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Command, Component, Head, Router, UiSchema } from 'effect/ui'
+import { Command, Head, Router, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { fmt } from '../../format.ts'
@@ -130,7 +130,7 @@ const Credit = <M>(h: Html.H<M>) => {
     )
 }
 
-const StrengthMovesPageNoDeps = Html.component({
+export const StrengthMovesPage = Html.component({
   name: 'StrengthMovesPage',
   props: Schema.Struct({ route: AppRoute.subset(['StrengthMoves']) }),
   model: Schema.Struct({}),
@@ -238,7 +238,3 @@ const StrengthMovesPageNoDeps = Html.component({
     )
   },
 })
-
-export const StrengthMovesPage = StrengthMovesPageNoDeps.pipe(
-  Component.provide(GetStrengthMoves.layer)
-)

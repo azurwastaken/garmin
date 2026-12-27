@@ -22,7 +22,7 @@ import { Api } from '../rpc.ts'
 //   start     for the page's <button>: its click starts the download, disabled while one runs
 //   progress  for AreaStatus: the download under way or failed, else null
 //
-// The page that places it provides AreaDownloadLayer.
+// AreaDownloadLayer is given with what the pages read (prepare.ts).
 //
 //   AreaDownload(h, {
 //     props: { target: { race: slug } },

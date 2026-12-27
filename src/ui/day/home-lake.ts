@@ -1,6 +1,5 @@
-import { Array as Arr, Layer, Option, Schema, String as Str } from 'effect'
+import { Array as Arr, Option, Schema, String as Str } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component } from 'effect/ui'
 import type { View } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -321,7 +320,7 @@ const Notes = <M>(h: Html.H<M>, notes: DayView['notes'], body: boolean) =>
     ]
   )
 
-const LakeCardsNoDeps = Html.component({
+export const LakeCards = Html.component({
   name: 'LakeCards',
   props: Schema.Struct({
     view: Json<DayView>(),
@@ -389,7 +388,3 @@ const LakeCardsNoDeps = Html.component({
     )
   },
 })
-
-export const LakeCards = LakeCardsNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetDashboard.layer, GetNutrition.layer))
-)

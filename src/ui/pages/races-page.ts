@@ -1,6 +1,6 @@
-import { Layer, Schema, Array as Arr, Option, Order, String as Str, pipe } from 'effect'
+import { Schema, Array as Arr, Option, Order, String as Str, pipe } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { RacesView } from '../../api/views.ts'
@@ -44,7 +44,7 @@ type Broken = Extract<RacesView[number], { readonly _tag: 'Broken' }>
 const hrefOf = (race: Listed) => AppRoute.Race.href({ params: { slug: race.slug } })
 
 // The next race's profile: its course is read on its own, the rest of the card stands meanwhile
-const NextProfileNoDeps = Html.component({
+const NextProfile = Html.component({
   name: 'NextProfile',
   props: Schema.Struct({ slug: SlugSchema, name: Schema.String }),
   model: Schema.Struct({}),
@@ -79,8 +79,6 @@ const NextProfileNoDeps = Html.component({
       })
     ),
 })
-
-const NextProfile = NextProfileNoDeps.pipe(Component.provide(GetRace.layer))
 
 // The race one trains for: its countdown, its course, how it would go
 const NextRace = <M>(h: Html.H<M>, race: Listed, today: string) => {
@@ -292,7 +290,7 @@ const Loaded = <M>(
   ]
 }
 
-const RacesPageNoDeps = Html.component({
+export const RacesPage = Html.component({
   name: 'RacesPage',
   props: Schema.Struct({ route: AppRoute.subset(['Races']) }),
   model: Schema.Struct({}),
@@ -329,7 +327,3 @@ const RacesPageNoDeps = Html.component({
     )
   },
 })
-
-export const RacesPage = RacesPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetRaces.layer, GetToday.layer))
-)

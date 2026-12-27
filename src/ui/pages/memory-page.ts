@@ -58,7 +58,7 @@ const Empty = (h: H) =>
       )
     )
 
-const MemoryPageNoDeps = Html.component({
+export const MemoryPage = Html.component({
   name: 'MemoryPage',
   // The search as typed
   model: Schema.Struct({ query: Schema.String }),
@@ -133,5 +133,3 @@ const MemoryPageNoDeps = Html.component({
     )
   },
 })
-
-export const MemoryPage = MemoryPageNoDeps.pipe(Component.provide(GetMemory.layer))

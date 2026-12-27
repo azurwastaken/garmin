@@ -1,6 +1,6 @@
 import { Array as Arr, Option, Order, Record as Rec, Schema, String as Str, pipe } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head, UiSchema } from 'effect/ui'
+import { Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { ActivitiesView } from '../../api/views.ts'
@@ -448,7 +448,7 @@ const Empty = <M>(h: Html.H<M>) =>
       h.a.class('cta').attr('href', AppRoute.Garmin.href()).children('Connecter Garmin')
     )
 
-const ActivitiesPageNoDeps = Html.component({
+export const ActivitiesPage = Html.component({
   name: 'ActivitiesPage',
   props: Schema.Struct({ route: AppRoute.subset(['Activities']) }),
   model: Schema.Struct({ period: Schema.Literals(PERIODS) }),
@@ -528,5 +528,3 @@ const PageHead = <M>(h: Html.H<M>, lead: string | null) =>
   h.header
     .class('page-head')
     .children(h.div(h.h1('Séances'), lead !== null && h.p.class('lead').children(unbroken(lead))))
-
-export const ActivitiesPage = ActivitiesPageNoDeps.pipe(Component.provide(GetActivities.layer))

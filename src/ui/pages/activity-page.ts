@@ -1,6 +1,6 @@
-import { Layer, Schema, Array as Arr, String as Str } from 'effect'
+import { Schema, Array as Arr, String as Str } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head, UiSchema } from 'effect/ui'
+import { Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { ActivityView, StrengthView } from '../../api/views.ts'
@@ -22,7 +22,7 @@ import { RouteMap } from '../charts/route-map.ts'
 import { SegmentedBar } from '../charts/segmented-bar.ts'
 import { minuteMark, minuteMarks } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
-import { AreaDownload, AreaDownloadLayer, AreaStatus } from '../map/area-download.ts'
+import { AreaDownload, AreaStatus } from '../map/area-download.ts'
 import { PointHint, RaceMap, RaceMapHint } from '../map/race-map.ts'
 import { minuteIndexAt, pointAtTime } from '../map/track-time.ts'
 import { GetActivity } from '../queries/get-activity.ts'
@@ -509,47 +509,45 @@ const StrengthDone = Html.component({
   model: Schema.Struct({}),
   message: Schema.Never,
   queries: { strength: { query: GetStrength, args: () => ({ variant: 'gym' as const }) } },
-})
-  .make({
-    init: () => ({}),
-    update: ($) => $.model,
-    view: (h) =>
-      h.section.class('card', 'session-exercises').children(
-        h.h2('Exercices'),
-        AsyncResult.match(h.queries.strength, {
-          onInitial: () => h.p.class('muted').children('Chargement…'),
-          onFailure: () => h.p.attr('role', 'alert').children('Les exercices ne se chargent pas.'),
-          onSuccess: ({ value }) => {
-            const { from, exercises } = exercisesOf(value, h.props.id, h.props.day)
-            return exercises.length === 0
-              ? h.p
-                  .class('note')
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    h.section.class('card', 'session-exercises').children(
+      h.h2('Exercices'),
+      AsyncResult.match(h.queries.strength, {
+        onInitial: () => h.p.class('muted').children('Chargement…'),
+        onFailure: () => h.p.attr('role', 'alert').children('Les exercices ne se chargent pas.'),
+        onSuccess: ({ value }) => {
+          const { from, exercises } = exercisesOf(value, h.props.id, h.props.day)
+          return exercises.length === 0
+            ? h.p
+                .class('note')
+                .children(
+                  'Aucun exercice noté pour cette séance. ',
+                  h.a.attr('href', AppRoute.Strength.href()).children('Ouvrir Renfo')
+                )
+            : [
+                h.ul
+                  .class('lines')
                   .children(
-                    'Aucun exercice noté pour cette séance. ',
-                    h.a.attr('href', AppRoute.Strength.href()).children('Ouvrir Renfo')
-                  )
-              : [
-                  h.ul
-                    .class('lines')
-                    .children(
-                      Arr.map(exercises, (exercise, index) =>
-                        h.li
-                          .key(String(index))
-                          .children(
-                            h.span.class('line-main').children(exercise.name),
-                            h.span.class('line-side').children(exercise.summary)
-                          )
-                      )
-                    ),
-                  h.p
-                    .class('note', 'muted')
-                    .children(from === 'watch' ? 'Notés par ta montre.' : 'Notés dans Renfo.'),
-                ]
-          },
-        })
-      ),
-  })
-  .pipe(Component.provide(GetStrength.layer))
+                    Arr.map(exercises, (exercise, index) =>
+                      h.li
+                        .key(String(index))
+                        .children(
+                          h.span.class('line-main').children(exercise.name),
+                          h.span.class('line-side').children(exercise.summary)
+                        )
+                    )
+                  ),
+                h.p
+                  .class('note', 'muted')
+                  .children(from === 'watch' ? 'Notés par ta montre.' : 'Notés dans Renfo.'),
+              ]
+        },
+      })
+    ),
+})
 
 // The lead of a strength session, its exercises counted once the Renfo part has them (the same query
 // as the exercises' card: one read for both)
@@ -565,21 +563,19 @@ const StrengthLead = Html.component({
   model: Schema.Struct({}),
   message: Schema.Never,
   queries: { strength: { query: GetStrength, args: () => ({ variant: 'gym' as const }) } },
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) => {
+    const { strength } = h.queries
+    const exercises = AsyncResult.isSuccess(strength)
+      ? exercisesOf(strength.value, h.props.id, h.props.day).exercises.length
+      : 0
+    return h.p.class('lead').children(unbroken(strengthLead(h.props, exercises)))
+  },
 })
-  .make({
-    init: () => ({}),
-    update: ($) => $.model,
-    view: (h) => {
-      const { strength } = h.queries
-      const exercises = AsyncResult.isSuccess(strength)
-        ? exercisesOf(strength.value, h.props.id, h.props.day).exercises.length
-        : 0
-      return h.p.class('lead').children(unbroken(strengthLead(h.props, exercises)))
-    },
-  })
-  .pipe(Component.provide(GetStrength.layer))
 
-const ActivityPageNoDeps = Html.component({
+export const ActivityPage = Html.component({
   name: 'ActivityPage',
   props: Schema.Struct({ route: AppRoute.subset(['Activity']) }),
   // The cursor: a minute of the charts, or a point of the map's track, whichever was hovered last
@@ -871,7 +867,3 @@ const ActivityPageNoDeps = Html.component({
     })
   },
 })
-
-export const ActivityPage = ActivityPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetActivity.layer, GetSettings.layer, AreaDownloadLayer))
-)

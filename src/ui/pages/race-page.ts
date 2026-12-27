@@ -1,6 +1,6 @@
-import { Layer, Schema, pipe, Array as Arr, Option, String as Str } from 'effect'
+import { Schema, pipe, Array as Arr, Option, String as Str } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head, UiSchema } from 'effect/ui'
+import { Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { RaceView } from '../../api/views.ts'
@@ -10,7 +10,7 @@ import type { SegmentView } from '../../races/race.ts'
 import { SlugSchema } from '../../races/slug.ts'
 import { keptOnTouch } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
-import { AreaDownload, AreaDownloadLayer, AreaStatus } from '../map/area-download.ts'
+import { AreaDownload, AreaStatus } from '../map/area-download.ts'
 import { PointHint, RaceMap, RaceMapHint } from '../map/race-map.ts'
 import { RaceProfile } from '../map/race-profile.ts'
 import {
@@ -349,7 +349,7 @@ const Method = <M>(h: Html.H<M>, view: View) => {
   )
 }
 
-const RacePageNoDeps = Html.component({
+export const RacePage = Html.component({
   name: 'RacePage',
   props: Schema.Struct({ route: AppRoute.subset(['Race']) }),
   // The cursor: a point of the course, shared by the map and the profile
@@ -519,7 +519,3 @@ const RacePageNoDeps = Html.component({
     })
   },
 })
-
-export const RacePage = RacePageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetRace.layer, GetToday.layer, AreaDownloadLayer))
-)

@@ -1313,11 +1313,12 @@ layer(Project.layer)((test) => {
   describe.for(SHEETS)('the motion with $theme', ({ theme }) => {
     const rules = Effect.map(Project, ({ css, shared }) => declarations(`${shared}\n${css[theme]}`))
 
+    // A change of visibility put off, with no duration, moves nothing: it stands for everyone
+    const still = (d: { property: string; value: string }) =>
+      d.property === 'transition' && /^visibility 0s(?: [\d.]+s)?$/u.test(d.value)
+
     test.effect('moves only under prefers-reduced-motion: no-preference', () =>
       Effect.gen(function* () {
-        // A change of visibility put off, with no duration, moves nothing: it stands for everyone
-        const still = (d: { property: string; value: string }) =>
-          d.property === 'transition' && /^visibility 0s(?: [\d.]+s)?$/u.test(d.value)
         const moving = Arr.filter(
           yield* rules,
           (d) =>
@@ -1342,30 +1343,31 @@ layer(Project.layer)((test) => {
       })
     )
 
+    // A page's pictures drawn over it would take the clicks made meanwhile, and tabs that glide seem
+    // to swap places: from a page to another the bar is still, and the page changes at once
+    test.effect('goes from a page to another without a motion', () =>
+      Effect.gen(function* () {
+        const all = yield* rules
+        const moved = Arr.filter(
+          all,
+          (d) =>
+            Str.includes(`${d.property} ${Arr.join(d.within, ' ')}`, 'view-transition') ||
+            (/^(?:animation|transition)/u.test(d.property) &&
+              !still(d) &&
+              /\.(?:places?|place-(?:link|pages)|strip|brand|view)(?![\w-])/u.test(
+                d.within.at(-1) ?? ''
+              ))
+        )
+        expect(Arr.map(moved, (d) => `${Arr.join(d.within, ' › ')} ${d.property}`)).toStrictEqual(
+          []
+        )
+      })
+    )
+
     test.effect('never hides content behind an animation, nor at its start', () =>
       Effect.gen(function* () {
         const all = yield* rules
-        // A view transition's snapshots (::view-transition-old, -new) may fade: they are pictures of
-        // the page over it, which shows whole once they are gone
-        const leaving = new Set(
-          pipe(
-            all,
-            Arr.filter(
-              (d) =>
-                Str.startsWith(d.property, 'animation') &&
-                Arr.every(selectorsOf(d.within.at(-1) ?? ''), (selector) =>
-                  Str.includes(selector, '::view-transition-')
-                )
-            ),
-            Arr.flatMap((d) => Str.split(d.value, /[\s,]+/u))
-          )
-        )
-        const opacities = Arr.filter(
-          all,
-          (d) =>
-            d.property === 'opacity' &&
-            !Arr.some(d.within, (p) => leaving.has(Str.replace(p, /^@keyframes\s+/u, '')))
-        )
+        const opacities = Arr.filter(all, (d) => d.property === 'opacity')
         expect(opacities.length).toBeGreaterThan(0)
         for (const declaration of opacities) {
           expect(Number(declaration.value), Arr.join(declaration.within, ' › ')).toBeGreaterThan(

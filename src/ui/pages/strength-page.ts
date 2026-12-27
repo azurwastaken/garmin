@@ -1,6 +1,6 @@
-import { Effect, Layer, Option, Schema, Array as Arr, pipe } from 'effect'
+import { Effect, Option, Schema, Array as Arr, pipe } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Command, Component, Head, UiRpc, UiSchema } from 'effect/ui'
+import { Command, Head, UiRpc, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
@@ -126,7 +126,7 @@ const leadFor = (view: StrengthView) => {
   })
 }
 
-export const StrengthPageNoDeps = Html.component({
+export const StrengthPage = Html.component({
   name: 'StrengthPage',
   props: Schema.Struct({ route: AppRoute.subset(['Strength']) }),
   model: Schema.Struct({
@@ -204,9 +204,3 @@ export const StrengthPageNoDeps = Html.component({
     )
   },
 })
-
-export const StrengthPage = StrengthPageNoDeps.pipe(
-  Component.provide(
-    Layer.mergeAll(GetStrength.layer, GetSettings.layer, GetCatalog.layer, DeleteSession.layer)
-  )
-)

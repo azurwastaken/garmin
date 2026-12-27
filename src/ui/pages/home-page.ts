@@ -1,6 +1,6 @@
-import { Layer, Option, Schema } from 'effect'
+import { Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { DayView } from '../../day/day.ts'
@@ -25,7 +25,7 @@ const ARRANGED = { dial: HomeDial, thread: HomeThread, board: HomeBoard } satisf
   unknown
 >
 
-const HomeNoDeps = Html.component({
+export const HomePage = Html.component({
   name: 'HomePage',
   model: Schema.Struct({}),
   message: Schema.Never,
@@ -64,7 +64,3 @@ const HomeNoDeps = Html.component({
       )
   },
 })
-
-export const HomePage = HomeNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetDay.layer, GetSettings.layer))
-)

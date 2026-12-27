@@ -68,6 +68,11 @@ html:has(.shell) {
 .places .settings-button {
   display: none;
 }
+/* The settings' pages, for a bar that shows where one is on a second line (Refuge): no box of its
+   own */
+.settings-pages {
+  display: contents;
+}
 .icon {
   flex: none;
 }
@@ -406,43 +411,6 @@ html:has(.shell) {
 @media (min-width: 1440px) {
   .view {
     padding-inline: 64px max(64px, env(safe-area-inset-right));
-  }
-}
-
-/* A page arrives: a short move that says where it comes from (`movementOf` in app.ts), the
-   navigation still. Not for whoever asked for less motion. */
-@media (prefers-reduced-motion: no-preference) {
-  .view {
-    view-transition-name: view;
-  }
-  .places {
-    view-transition-name: places;
-  }
-  .say-button {
-    view-transition-name: say;
-  }
-  ::view-transition-old(view) {
-    animation: 90ms ease-out both view-leave;
-  }
-  ::view-transition-new(view) {
-    animation: 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both view-arrive;
-  }
-  :root:active-view-transition-type(deeper)::view-transition-new(view) {
-    --from: 32px 0;
-  }
-  :root:active-view-transition-type(back)::view-transition-new(view) {
-    --from: -32px 0;
-  }
-}
-@keyframes view-leave {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes view-arrive {
-  from {
-    opacity: 0;
-    translate: var(--from, 0 12px);
   }
 }
 

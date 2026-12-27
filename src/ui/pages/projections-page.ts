@@ -1,6 +1,6 @@
-import { Layer, Schema, Array as Arr, Option } from 'effect'
+import { Schema, Array as Arr, Option } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { ProjectionsView } from '../../api/views.ts'
@@ -464,7 +464,7 @@ const Loaded = (h: H, view: ProjectionsView, nutrition: boolean) => {
   ]
 }
 
-const ProjectionsPageNoDeps = Html.component({
+export const ProjectionsPage = Html.component({
   name: 'ProjectionsPage',
   model: Schema.Struct({}),
   message: Schema.Never,
@@ -498,7 +498,3 @@ const ProjectionsPageNoDeps = Html.component({
     )
   },
 })
-
-export const ProjectionsPage = ProjectionsPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetProjections.layer, GetSettings.layer))
-)

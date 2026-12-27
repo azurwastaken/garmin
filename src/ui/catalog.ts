@@ -9,14 +9,13 @@ import type { Catalog } from '../anatomy/catalog.ts'
 // The anatomy model's catalog for the pages that draw the body map (/body, /renfo): read once,
 // in the browser only, from the server's /anatomy/structures.json; absent without the model.
 //
-// A page lists the query, provides its layer, and reads the state:
+// A page lists the query, given with the others (prepare.ts), and reads the state:
 //
 //   queries: { catalog: { query: GetCatalog, args: () => ({}) } },
 //   view: (h) => {
 //     const catalog = catalogState(h.queries.catalog)
 //     return catalog.tag === 'ready' ? Atlas(h, catalog.catalog) : h.p('Chargement du modèle…')
 //   }
-//   … .pipe(Component.provide(GetCatalog.layer))
 //
 // The server never reads it (`server: false`): its render shows the 'loading' state. A test gives
 // its own: `GetCatalog.toLayer(() => Effect.succeed(catalog))`.

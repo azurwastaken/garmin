@@ -3,6 +3,7 @@ import { Effect, Layer } from 'effect'
 import { WebRpcs } from '../api/rpcs.ts'
 import type { Refused } from '../api/rpcs.ts'
 
+import { PagesLayer } from './prepare.ts'
 import { Api } from './rpc.ts'
 
 type Calls = typeof Api.Service
@@ -22,28 +23,32 @@ const FRAME = {
 
 // The pages' client for a test: the calls it expects, each answered by a function of its payload;
 // any other call is a defect. Each payload is built by its call's own schema, as the real client
-// builds it: what the call refuses throws there, and no page test goes green past it
+// builds it: what the call refuses throws there, and no page test goes green past it. Over it, what
+// the pages read and change, as the app gives them
 export const apiOf = (calls: {
   readonly [Tag in keyof Calls]?: (
     payload: Parameters<Calls[Tag]>[0]
   ) => Effect.Effect<Effect.Success<ReturnType<Calls[Tag]>>, Effect.Error<ReturnType<Calls[Tag]>>>
 }) =>
-  Layer.succeed(
-    Api,
-    new Proxy(
-      { ...FRAME, ...calls },
-      {
-        get: (target, tag): unknown => {
-          const answer: Answer | undefined = Reflect.get(target, tag)
-          const payloadOf: Payload | undefined =
-            typeof tag === 'string' ? WebRpcs.requests.get(tag)?.payloadSchema : undefined
-          if (answer === undefined || payloadOf === undefined) {
-            return (
-              answer ?? (() => Effect.die(new Error(`The test answers no ${String(tag)} call`)))
-            )
-          }
-          return (payload: unknown) => answer(payloadOf.make(payload))
-        },
-      }
-    ) as Calls
+  Layer.provideMerge(
+    PagesLayer,
+    Layer.succeed(
+      Api,
+      new Proxy(
+        { ...FRAME, ...calls },
+        {
+          get: (target, tag): unknown => {
+            const answer: Answer | undefined = Reflect.get(target, tag)
+            const payloadOf: Payload | undefined =
+              typeof tag === 'string' ? WebRpcs.requests.get(tag)?.payloadSchema : undefined
+            if (answer === undefined || payloadOf === undefined) {
+              return (
+                answer ?? (() => Effect.die(new Error(`The test answers no ${String(tag)} call`)))
+              )
+            }
+            return (payload: unknown) => answer(payloadOf.make(payload))
+          },
+        }
+      ) as Calls
+    )
   )

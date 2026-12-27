@@ -1,6 +1,6 @@
-import { Array as Arr, Layer, Option, Schema } from 'effect'
+import { Array as Arr, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Command, Component, Head, UiSchema, UiStruct } from 'effect/ui'
+import { Command, Head, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { GoalsView } from '../../api/views.ts'
@@ -164,7 +164,7 @@ const Loaded = (
   ]
 }
 
-const GoalsPageNoDeps = Html.component({
+export const GoalsPage = Html.component({
   name: 'GoalsPage',
   model: Schema.Struct({
     pending: Schema.Boolean,
@@ -206,7 +206,3 @@ const GoalsPageNoDeps = Html.component({
       )
     ),
 })
-
-export const GoalsPage = GoalsPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetGoals.layer, SetGoalState.layer))
-)

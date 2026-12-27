@@ -1,6 +1,6 @@
-import { Layer, Schema, Array as Arr, Number as Num } from 'effect'
+import { Schema, Array as Arr, Number as Num } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Component, Head } from 'effect/ui'
+import { Head } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { CaffeineView } from '../../api/views.ts'
@@ -160,7 +160,7 @@ const Loaded = <M>(h: Html.H<M>, page: CaffeineView, analyses: boolean) => [
     ),
 ]
 
-const CaffeinePageNoDeps = Html.component({
+export const CaffeinePage = Html.component({
   name: 'CaffeinePage',
   model: Schema.Struct({}),
   message: Schema.Never,
@@ -189,7 +189,3 @@ const CaffeinePageNoDeps = Html.component({
     )
   },
 })
-
-export const CaffeinePage = CaffeinePageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(GetCaffeine.layer, GetSettings.layer))
-)
