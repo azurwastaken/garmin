@@ -42,7 +42,8 @@ const textOf = (response: Response) => Effect.promise(() => response.text())
 
 describe('the gate', () => {
   // A password and a session that answer at once: 'demo' is the password, 'many' one guess too
-  // many, 'ok' the session cookie, 'gma_granted' an OAuth access token for this MCP
+  // many, 'ok' the session cookie, 'old' one past half its life, 'gma_granted' an OAuth access
+  // token for this MCP
   let chosen = true
   const checked: Array<string> = []
   const unused = Effect.die('not the gate’s to call')
@@ -58,7 +59,9 @@ describe('the gate', () => {
           }
           return token === 'many' ? 'throttled' : 'wrong'
         }),
-      verifySession: (value) => Effect.succeed(value === 'ok'),
+      verifySession: (value) => Effect.succeed(value === 'ok' || value === 'old'),
+      renewed: (value) =>
+        Effect.succeed(value === 'old' ? Option.some({ value: 'new', maxAge: 60 }) : Option.none()),
       verify: () => unused,
       issueSession: unused,
       logout: unused,
@@ -307,6 +310,39 @@ describe('the gate', () => {
         const again = yield* answer('/auth/setup', session, 'POST')
         expect(again.status).toBe(403)
         expect(yield* textOf(again)).toBe('The password is already chosen\n')
+      })
+    )
+
+    test.effect('sends who is signed in from the login page to where they were going', () =>
+      Effect.gen(function* () {
+        const sent = (path: string, headers: Record<string, string>) =>
+          Effect.map(answer(path, { ...headers, accept: 'text/html' }), (response) =>
+            response.headers.get('location')
+          )
+        expect(yield* sent('/login?next=/memoire?q=x', session)).toBe('/memoire?q=x')
+        expect(yield* sent('/login', session)).toBe('/')
+        expect(yield* sent('/login?next=https%3A%2F%2Fevil.test', session)).toBe('/')
+        // A session refused since still finds the page, and the form takes a password as before
+        expect(yield* sent('/login', { cookie: `${SESSION_COOKIE}=refused` })).toBe(null)
+        expect(yield* status('/auth/login', session, 'POST')).toBe(THROUGH)
+      })
+    )
+
+    test.effect('gives a page opened with a session past half its life a new one', () =>
+      Effect.gen(function* () {
+        const page = { accept: 'text/html' }
+        const old = { cookie: `${SESSION_COOKIE}=old` }
+        const given = (path: string, headers: Record<string, string>, method = 'GET') =>
+          Effect.map(answer(path, headers, method), (response) =>
+            response.headers.get('set-cookie')
+          )
+        expect(yield* given('/sleep', { ...old, ...page })).toBe(
+          `${SESSION_COOKIE}=new; Path=/; HttpOnly; SameSite=Lax; Max-Age=60; Secure`
+        )
+        expect(yield* given('/sleep', { ...session, ...page })).toBe(null)
+        // Nor a page's own calls, nor a form
+        expect(yield* given('/api/memory', old)).toBe(null)
+        expect(yield* given('/auth/logout', { ...old, ...page }, 'POST')).toBe(null)
       })
     )
 
