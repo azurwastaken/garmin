@@ -107,6 +107,8 @@ export const styleOf = (
   }
   return {
     version: 8,
+    // New colours at once: the relief keeps a picture of each tile, which a fade would leave at its start
+    transition: { duration: 0, delay: 0 },
     sources: {
       dem: source,
       relief: { ...source, maxzoom: Math.min(dem.maxzoom, RELIEF_MAXZOOM) },

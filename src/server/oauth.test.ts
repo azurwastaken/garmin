@@ -5,6 +5,7 @@ import { Digest, SecureRandom } from 'effect/crypto'
 import { Base64Url } from 'effect/encoding'
 import { HttpEffect, HttpRouter, HttpServerResponse } from 'effect/http'
 import type { HttpServerRequest } from 'effect/http'
+import { TestClock } from 'effect/testing'
 
 import { testLayer } from '../../test/fixtures.ts'
 import { Auth, SESSION_COOKIE } from '../auth.ts'
@@ -167,8 +168,7 @@ const mcp = (token: string) =>
 layer(
   Layer.mergeAll(Site.layer, Digest.layerWebCrypto, SecureRandom.layerWebCrypto).pipe(
     Layer.provideMerge(testLayer(Layer.mergeAll(Auth.layer, OAuth.layer, Settings.layer)))
-  ),
-  { excludeTestServices: true }
+  )
 )('the OAuth server over HTTP', (test) => {
   test.effect('is closed until a password is chosen', () =>
     Effect.gen(function* () {
@@ -349,11 +349,13 @@ layer(
     })
   )
 
-  test.effect('dresses its pages in the theme chosen in the settings', () =>
+  test.effect('dresses its pages in the theme chosen, in the light of the hour', () =>
     Effect.gen(function* () {
       const settings = yield* Settings
       const before = yield* settings.get
       yield* settings.set({ ...before, theme: 'refuge' })
+      // From one in the morning in Paris to one in the afternoon
+      yield* TestClock.adjust('12 hours')
       const clientId = yield* registered()
       const { challenge } = yield* pkce
       const form = asked(clientId, challenge)
@@ -370,14 +372,14 @@ layer(
         yield* postForm('/oauth/authorize', { ...form, decision: 'deny' }, browser())
       )
       yield* settings.set(before)
-      // The sheet of the chosen theme over the page's own copy of classic's tokens, and which page
-      // it is, for a theme that lights them apart
+      // The sheet of the chosen theme over the page's own copy of classic's tokens, in the light of
+      // the hour, and which page it is
       for (const [html, kind] of [
         [consent, 'consent'],
         [refused, 'refused'],
         [denied, 'denied'],
       ] as const) {
-        expect(html, kind).toContain('<html lang="fr" data-theme="refuge">')
+        expect(html, kind).toContain('<html lang="fr" data-theme="refuge" data-light="day">')
         expect(html, kind).toMatch(
           /<\/style><link rel="stylesheet" href="\/themes\/refuge\.css"><\/head>/u
         )

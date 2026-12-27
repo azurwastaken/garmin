@@ -1,4 +1,4 @@
-import { Array as Arr, Option, Record as Rec } from 'effect'
+import { Array as Arr, Option, Record as Rec, Struct } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import type { Dem, Ortho } from '../../races/terrarium.ts'
@@ -118,6 +118,17 @@ describe('styleOf', () => {
     const style = styleOf({ track, cuts: [], dem, ortho }, { ...page, ground: 'relief' })
     expect(layoutOf(style, 'photos')).toStrictEqual({ visibility: 'none' })
     expect(visibility('relief')).toBe('none')
+  })
+
+  // What the map is given again when the light of the hour moves (map.ts)
+  test('takes the colours of the page in its layers and its sky alone', () => {
+    const course = { track, cuts: [1], dem, ortho }
+    const by = (light: string) =>
+      styleOf(course, { ...page, palette: paletteOf((name) => `${name} by ${light}`) })
+    const [day, night] = [by('day'), by('night')]
+    expect(Struct.omit(day, ['layers', 'sky'])).toStrictEqual(Struct.omit(night, ['layers', 'sky']))
+    expect(layerIds(day)).toStrictEqual(layerIds(night))
+    expect(day.sky).not.toStrictEqual(night.sky)
   })
 
   test('stands on the relief alone where there are no photos', () => {

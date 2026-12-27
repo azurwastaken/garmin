@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer, pipe } from 'effect'
+import { Array as Arr, Effect, Layer, Option, pipe } from 'effect'
+import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import type { HtmlHead } from 'effect/ui/html'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
@@ -8,6 +9,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../test/over.ts'
 import { Refused } from '../api/rpcs.ts'
+import { parisInstant } from '../days.ts'
 import type { SettingsJson } from '../features.ts'
 
 import { App } from './app.ts'
@@ -77,6 +79,19 @@ const AURORA = [
   ['apple-mobile-web-app-status-bar-style', 'black'],
   ['theme-color', '#0b0b21'],
 ]
+
+// An hour of a winter's day in Paris, its sun up from 08:42 to 17:00
+const clockAt = (clock: string) =>
+  TestClock.setTime(Option.getOrThrow(parisInstant('2026-12-27', clock)))
+// The light on the page's root, and the colour of a phone's bar with it
+const lightOf = (head: HtmlHead.HtmlHead) => [
+  head.html.data['data-light'],
+  Arr.findFirst(head.meta, ({ name }) => name === 'theme-color').pipe(
+    Option.map(({ content }) => content),
+    Option.getOrUndefined
+  ),
+]
+const REFUGE: SettingsJson = { theme: 'refuge', features: ['memory'] }
 
 describe('App', () => {
   test.effect('shows the core’s places only until a part is turned on', () =>
@@ -286,6 +301,59 @@ describe('App', () => {
       yield* play.expect(HtmlLocator.role('radio', { name: /^Papier/u })).toBeChecked()
       assert.deepStrictEqual(barsOf(play.root.head()), LIGHT)
     }).pipe(over(appAt('/settings', { theme: 'classic', features: [] })))
+  )
+
+  test.effect.each(
+    Arr.flatMap(
+      [
+        { clock: '06:00', light: ['night', '#091629'] },
+        { clock: '08:30', light: ['golden', '#0c251e'] },
+        { clock: '13:00', light: ['day', '#092723'] },
+        { clock: '17:00', light: ['golden', '#0c251e'] },
+        { clock: '22:00', light: ['night', '#091629'] },
+      ],
+      (hour) =>
+        Arr.map(
+          ['/settings', '/runs', '/sleep?day=2026-06-21', '/login', '/nulle-part'],
+          (url) => ({
+            ...hour,
+            url,
+          })
+        )
+    )
+  )('serves $url at $clock in the light of the hour', ({ clock, light, url }) =>
+    Effect.gen(function* () {
+      yield* clockAt(clock)
+      const result = yield* ssr(App, Router.props(AppRoute))
+      assert.deepStrictEqual(lightOf(result.head), light)
+    }).pipe(over(appAt(url, REFUGE)))
+  )
+
+  test.effect('takes the light of the hour while one types, the words as they were', () =>
+    Effect.gen(function* () {
+      yield* clockAt('17:44')
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const field = HtmlLocator.role('textbox', { name: 'Dis-moi' })
+      yield* play.press('/')
+      yield* play.type(field, 'acheter du')
+      assert.deepStrictEqual(lightOf(play.root.head()), ['golden', '#0c251e'])
+      yield* TestClock.adjust('1 minute')
+      yield* play.expect(field).toHaveValue('acheter du')
+      assert.deepStrictEqual(lightOf(play.root.head()), ['night', '#091629'])
+    }).pipe(over(appAt('/settings', REFUGE)))
+  )
+
+  test.effect('comes back in front in the light of the hour', () =>
+    Effect.gen(function* () {
+      yield* clockAt('16:00')
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* TestHost.setVisible(false)
+      yield* TestClock.adjust('5 hours')
+      assert.deepStrictEqual(lightOf(play.root.head()), ['day', '#092723'])
+      yield* TestHost.setVisible(true)
+      yield* play.expect(nav).toExist()
+      assert.deepStrictEqual(lightOf(play.root.head()), ['night', '#091629'])
+    }).pipe(over(appAt('/settings', REFUGE)))
   )
 
   test.effect('answers a page of a part that is off as not found', () =>

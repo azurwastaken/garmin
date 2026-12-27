@@ -429,14 +429,17 @@ a **dial** (24 hours as a clock, the thing to do now at its centre) and a **thre
 then the day from top to bottom).
 
 Seven themes. Three are always dark: `refuge` (the default: a lake among the firs under every page's
-head, in the light of the hour, the morning's sun, the green of midday, a night blue; what is planned
-and what is noted on beige paper), `aurora` (the polar night, wide thin letters) and `hologram` (ice
-lines on black, amber light, big figures, red kept for an alarm). Four are light or dark with the
-system: `classic` (warm paper, a serif that speaks, one colour a place), `paper` (ink on paper; at
-night, off-white ink on a near-black page), `pastel` (candy washes, everything round) and `track`
-(titles as tall as a bib's number, one fluorescent yellow). Until an arrangement is chosen, Refuge
-opens on the board, the others on the dial. A theme is its tokens, `public/themes/<theme>.css`; the
-drawing they share is `src/ui/styles/`.
+head, what is planned and what is noted on beige paper), `aurora` (the polar night, wide thin
+letters) and `hologram` (ice lines on black, amber light, big figures, red kept for an alarm). Four
+are light or dark with the system: `classic` (warm paper, a serif that speaks, one colour a place),
+`paper` (ink on paper; at night, off-white ink on a near-black page), `pastel` (candy washes,
+everything round) and `track` (titles as tall as a bib's number, one fluorescent yellow). Until an
+arrangement is chosen, Refuge opens on the board, the others on the dial. A theme is its tokens,
+`public/themes/<theme>.css`; the drawing they share is `src/ui/styles/`.
+
+Refuge takes the light of the hour over Paris, the same on every page at once (`src/ui/light.ts`):
+golden from 45 minutes before to 45 minutes after the sun rises, and the same around its setting, the
+lake's teal by day, blue at night. A page left open changes by itself.
 
 The choice is kept in a file beside the password (`SETTINGS_PATH`). Until one is saved,
 `HEALTH_THEME` and `HEALTH_FEATURES` (`all`, or a comma-separated list) set the defaults.

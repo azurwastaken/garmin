@@ -1,6 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 
-import { Array as Arr, Order, pipe, String as Str } from 'effect'
+import { Array as Arr, Option, Order, pipe, String as Str, Struct } from 'effect'
 import {
   FullscreenControl,
   MapLibreMap,
@@ -122,7 +122,11 @@ const sameMark = (x: MapMark, y: MapMark) =>
 
 // The map in `element`, drawing `scene`. Throws where WebGL is not to be had.
 export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents): RaceMapView => {
-  const palette = paletteOf((name, fallback) => token(element, name, fallback))
+  // The page's colours, and what they dress: read again when the light of the hour moves
+  const dressed = () => paletteOf((name, fallback) => token(element, name, fallback))
+  let palette = dressed()
+  const drawn = (of: MapScene) =>
+    styleOf(of, { palette, ground: of.ground, origin: window.location.origin })
   const map = new MapLibreMap({
     container: element,
     maxPitch: 85,
@@ -133,7 +137,7 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
     attributionControl: { compact: true },
     cooperativeGestures: window.matchMedia('(pointer: coarse)').matches,
     locale: MAP_FR,
-    style: styleOf(scene, { palette, ground: scene.ground, origin: window.location.origin }),
+    style: drawn(scene),
   })
   map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right')
   map.addControl(new TerrainControl({ source: 'dem', exaggeration: EXAGGERATION }), 'top-right')
@@ -392,6 +396,22 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
     }
   }
 
+  // The light of the hour has moved (ui/light.ts): the page's new colours on the map as it is, its
+  // course, its cursor, its relief shown or not and its camera untouched
+  const dress = () => {
+    palette = dressed()
+    // None while it loads, and while the map's WebGL context is lost, whatever its type says: the
+    // `style.load` that ends either dresses it
+    const style = Option.getOrUndefined(Option.fromNullishOr(map.getStyle()))
+    if (style !== undefined) {
+      map.setStyle({ ...style, ...Struct.pick(drawn(wanted), ['layers', 'sky']) })
+    }
+  }
+  // Fired by its own change too: that second run finds nothing left to change, and stops there
+  map.on('style.load', dress)
+  const observer = new MutationObserver(dress)
+  observer.observe(document.documentElement, { attributeFilter: ['data-light'] })
+
   frame(scene)
   place(scene.track, scene.marks)
   controls = controlsOf()
@@ -433,6 +453,7 @@ export const openMap = (element: HTMLElement, scene: MapScene, events: MapEvents
       }
     },
     remove: () => {
+      observer.disconnect()
       stop?.()
       for (const { marker } of names) {
         marker.remove()
