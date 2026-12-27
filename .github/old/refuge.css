@@ -1,0 +1,2543 @@
+/* Refuge: a lake between the firs, always dark whatever the system asks. A lamp in a cabin's window:
+   titles in a serif's cream, the words in a plain grotesque, gold for the day's light. Its ground is
+   the light of the hour over Paris, the same on every page (src/ui/light.ts writes it on the root): fir
+   green and honey while the sun rises and sets, the lake's teal by day, blue at night. What is planned,
+   noted or to remember is written on a sheet of beige paper; the figures and the charts stay on the
+   dark. The landscapes, the grain and the branch are its own (public/themes/refuge). A theme is
+   its tokens; how a part is drawn is in src/ui/styles, the same for every theme, and the rules below
+   only make what Refuge is itself. src/ui/themes.test.ts holds each of its lights, and its paper, at
+   4.5:1 for the text, 3:1 for the marks and the series to the data-viz bar. */
+/* Served by the app itself (public/fonts, SIL OFL): nothing leaves for a font service */
+@font-face {
+  font-family: 'Newsreader';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('/fonts/newsreader.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/archivo.woff2') format('woff2');
+}
+:root {
+  color-scheme: dark;
+  --page: #0c251e;
+  --surface: #16352b;
+  /* What is sunk in either: a track, a chosen row, a quiet button */
+  --wash: #244636;
+  /* The one chosen of a few, raised on their track */
+  --chosen: #345849;
+  --ink: #f3f0de;
+  --ink-2: #dbe4d6;
+  --muted: #b6c8bc;
+  /* Gridlines; the hairline between two rows; a chart's axis; a field's boundary */
+  --grid: #29463a;
+  --line: rgba(246, 255, 220, 0.145);
+  --axis: #6c8175;
+  --field: #6c8175;
+  --ring: rgba(246, 255, 220, 0.145);
+  /* The one filled button: the lamp */
+  --accent: #ffedc5;
+  --accent-ink: #152f26;
+  /* Honey, sage, clay, twilight and lake blue. The marks need more colour than the
+     labels and icons. Each tint mixes 11.5% of the mark into the local surface. */
+  --day: #c89249;
+  --day-ink: #f4ce92;
+  --day-tint: #2a402e;
+  --day-on: #0c251e;
+  --sport: #57b47b;
+  --sport-ink: #b8d9ad;
+  --sport-tint: #1d4434;
+  --sport-on: #0c251e;
+  --meals: #df804e;
+  --meals-ink: #f1b293;
+  --meals-tint: #2d3e2f;
+  --meals-on: #0c251e;
+  --health: #8a99df;
+  --health-ink: #c5cbeb;
+  --health-tint: #234140;
+  --health-on: #0c251e;
+  --ahead: #53a8d9;
+  --ahead-ink: #a6d9e3;
+  --ahead-tint: #1d423f;
+  --ahead-on: #0c251e;
+  /* Behind the pages without the lake, by the part of the day; the dial's face, lit and dark */
+  --sky-morning: #254134;
+  --sky-afternoon: #174540;
+  --sky-evening: #232c4c;
+  --sky-night: #15243f;
+  --sky-clouds: 0;
+  --sky-halo: 0;
+  --dial-lit: #2a4a39;
+  --dial-dark: #0f2a21;
+  --dial-track: rgba(243, 240, 222, 0.08);
+  /* Heart rate zones: from the mist to the embers */
+  --zone-1: #b9d6c0;
+  --zone-2: #5a9a78;
+  --zone-3: #e8b35a;
+  --zone-4: #df8749;
+  --zone-5: #cc6048;
+  --zone-1-ink: #0c251e;
+  --zone-2-ink: #0c251e;
+  --zone-3-ink: #0c251e;
+  --zone-4-ink: #0c251e;
+  --zone-5-ink: #06130f;
+  --good: #a6dcb3;
+  --critical: #ff9486;
+  --warning-ink: #ffcf88;
+  /* The race map's ground, low to high, and the hillshade's shade and light */
+  --relief-1: #0f2a21;
+  --relief-2: #133026;
+  --relief-3: #18372c;
+  --relief-4: #1d3f33;
+  --relief-5: #23473a;
+  --relief-shade: #081b15;
+  --relief-light: #294e40;
+  /* Refuge's own: the titles, what is chosen, a link; the bar, a field's ground,
+     an action card and a quiet button's edge, what is ticked in it */
+  --title: #ffedc5;
+  --gold: var(--day-ink);
+  --link: var(--sport-ink);
+  --roof: #102d23;
+  --pool: #102c23;
+  --shine: #254333;
+  --stroke: rgba(226, 235, 204, 0.25);
+  --accent-warm: #ffda99;
+  --done: var(--good);
+  /* The hello over the sky, and the glow that keeps it apart from the clouds */
+  --hello: #173629;
+  --hello-glow: #fbe6bf;
+  /* The sky's colours from its top to the hills, seen while a picture comes; the pictures, wide and for
+     a phone */
+  --dusk: #faedcf;
+  --hill: #d9b47c;
+  /* Over the golden lake where a phone veils it */
+  --honey: #ffbe70;
+  --horizon: linear-gradient(var(--dusk), var(--hill) 62%, var(--page));
+  --lake-wide: url('/themes/refuge/dawn-wide.webp');
+  --lake-square: url('/themes/refuge/dawn-square.webp');
+  /* How the 3D body is drawn (src/ui/body/scene.ts): ink, its contours */
+  --body-drawing: ink;
+  --voice: 'Newsreader', Georgia, serif;
+  --voice-weight: 470;
+  --voice-spacing: -0.04em;
+  --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --figure: 'Newsreader', Georgia, serif;
+  /* A small one, an axis' or an hour's */
+  --figure-small: 'Archivo', system-ui, sans-serif;
+  --figure-weight: 455;
+  --figure-strong: 520;
+  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --round-1: 7px;
+  --round-2: 12px;
+  --round-3: 14px;
+  --round-4: 17px;
+  --pill: 999px;
+  --lift: 0 0 0 1px var(--line), 0 16px 48px -12px rgba(2, 14, 14, 0.7);
+}
+/* The lake by day */
+@media screen {
+  :root[data-light='day'] {
+    --page: #092723;
+    --surface: #123932;
+    --wash: #1b4840;
+    --chosen: #2c5c53;
+    --ink-2: #d6e6dc;
+    --muted: #b1cfc3;
+    --grid: #214a42;
+    --axis: #6c857f;
+    --field: #6c857f;
+    --day-tint: #274335;
+    --sport-tint: #1a473a;
+    --meals-tint: #2a4135;
+    --health-tint: #204446;
+    --ahead-tint: #194645;
+    --dial-lit: #214b43;
+    --dial-dark: #0b2c27;
+    --relief-1: #0b2c27;
+    --relief-2: #0f332d;
+    --relief-3: #143b34;
+    --relief-4: #19433b;
+    --relief-5: #1f4b43;
+    --relief-shade: #061c19;
+    --relief-light: #25534a;
+    --link: var(--ahead-ink);
+    --roof: #0c302a;
+    --pool: #0a2b26;
+    --shine: #234d42;
+    --done: #97d7be;
+    --hello-glow: #dff3ee;
+    --dusk: #b7e3e8;
+    --hill: #b9cdbc;
+    --lake-wide: url('/themes/refuge/noon-wide.webp');
+    --lake-square: url('/themes/refuge/noon-square.webp');
+  }
+}
+/* And at night */
+@media screen {
+  :root[data-light='night'] {
+    --page: #091629;
+    --surface: #142640;
+    --wash: #223650;
+    --chosen: #344a68;
+    --ink-2: #dae2ee;
+    --muted: #bac8dc;
+    --grid: #22344f;
+    --line: rgba(213, 223, 255, 0.157);
+    --axis: #697385;
+    --field: #697385;
+    --ring: rgba(213, 223, 255, 0.157);
+    --day-tint: #293241;
+    --sport-tint: #1c3647;
+    --meals-tint: #2b3042;
+    --health-tint: #223352;
+    --ahead-tint: #1b3552;
+    --dial-lit: #293b59;
+    --dial-dark: #0c1a30;
+    --relief-1: #0c1a30;
+    --relief-2: #112138;
+    --relief-3: #162841;
+    --relief-4: #1c304a;
+    --relief-5: #223853;
+    --relief-shade: #060e1c;
+    --relief-light: #29405d;
+    --link: var(--health-ink);
+    --roof: #0e1e35;
+    --pool: #0e2038;
+    --shine: #263451;
+    --stroke: rgba(175, 202, 235, 0.3);
+    --done: #a9c0e8;
+    --hello: #ffedc5;
+    --hello-glow: #081632;
+    --dusk: #1a2c4e;
+    --hill: #5c5780;
+    --lake-wide: url('/themes/refuge/night-wide.webp');
+    --lake-square: url('/themes/refuge/night-square.webp');
+  }
+}
+/* On white paper the browser leaves the night out: dark ink, and paper's inks */
+@media print {
+  :root {
+    color-scheme: light;
+    --page: #ffffff;
+    --surface: #ffffff;
+    --wash: #ebebe8;
+    --chosen: #ffffff;
+    --ink: #0a0a0a;
+    --ink-2: #3a3a3a;
+    --muted: #636363;
+    --grid: #e2e2de;
+    --line: #c9c9c5;
+    --axis: #8a8a86;
+    --field: #8a8a86;
+    --ring: #0a0a0a;
+    --accent: #0a0a0a;
+    --accent-ink: #ffffff;
+    --day: #ac4403;
+    --day-ink: #8f3f08;
+    --day-tint: #f7efe9;
+    --day-on: #ffffff;
+    --sport: #255b9c;
+    --sport-ink: #255b9c;
+    --sport-tint: #edf1f6;
+    --sport-on: #ffffff;
+    --meals: #9e8406;
+    --meals-ink: #695205;
+    --meals-tint: #f5f1e7;
+    --meals-on: #0a0a0a;
+    --health: #854078;
+    --health-ink: #854078;
+    --health-tint: #f5eef3;
+    --health-on: #ffffff;
+    --ahead: #117555;
+    --ahead-ink: #166845;
+    --ahead-tint: #ebf3f1;
+    --ahead-on: #ffffff;
+    /* The dial and the sky print in paper's greys, the map's ground in paper's (a canvas prints as
+       the screen drew it) */
+    --sky-morning: #f4ebe3;
+    --sky-afternoon: #e9eef2;
+    --sky-evening: #f1e9ec;
+    --sky-night: #e9e9f0;
+    --dial-lit: #ffffff;
+    --dial-dark: #e7e7e3;
+    --dial-track: rgba(10, 10, 10, 0.05);
+    --zone-1: #8daed6;
+    --zone-2: #5b87bd;
+    --zone-3: #255b9c;
+    --zone-4: #1a4476;
+    --zone-5: #0e2a4d;
+    --zone-1-ink: #0a0a0a;
+    --zone-2-ink: #0a0a0a;
+    --zone-3-ink: #ffffff;
+    --zone-4-ink: #ffffff;
+    --zone-5-ink: #ffffff;
+    --good: #377029;
+    --critical: #a71f43;
+    --warning-ink: #756208;
+    --relief-1: #f2f1ec;
+    --relief-2: #e9e6dd;
+    --relief-3: #e0dcd1;
+    --relief-4: #d8d3c6;
+    --relief-5: #d1cbbe;
+    --relief-shade: #cdc7ba;
+    --relief-light: #ffffff;
+    --title: #0a0a0a;
+    --gold: #3a3a3a;
+    --link: #0a0a0a;
+    --accent-warm: #3a3a3a;
+    --stroke: #8a8a86;
+    --hello: #0a0a0a;
+    --hello-glow: #ffffff;
+    --dusk: #ffffff;
+    --hill: #ffffff;
+    --honey: #ffffff;
+    --roof: #ffffff;
+    --pool: #ffffff;
+    --shine: #ffffff;
+  }
+}
+
+/* --- What makes Refuge itself, over the shared parts --- */
+/* The serif speaks: the titles and the figures in a lamp's cream, the words in the grotesque */
+:root :is(h1, h2, h3) {
+  color: var(--title);
+}
+:root h1 {
+  font-size: clamp(34px, 3.8vw, 52px);
+  font-weight: var(--voice-weight);
+  line-height: 1.07;
+  letter-spacing: -0.045em;
+}
+:root :is(h2, .card > :is(h2, h3):first-child, .card-title) {
+  color: var(--title);
+  font: 465 clamp(23px, 2.15vw, 29px) / 1.12 var(--voice);
+  letter-spacing: -0.035em;
+}
+:root :is(h2, h3) small {
+  font-family: var(--sans);
+}
+:root h3 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+:root :is(.lead, .coach-words) {
+  max-width: 36em;
+  color: var(--ink);
+  font: 420 17px/1.5 var(--sans);
+  letter-spacing: 0;
+}
+:root
+  :is(.hero, .value, .board-figure, .thread-figure, .lake-figure, .tonight-figure, .blood-value) {
+  color: var(--title);
+  letter-spacing: -0.04em;
+}
+:root
+  :is(.hero, .value, .board-figure, .thread-figure, .lake-figure, .tonight-figure, .blood-value)
+  small {
+  letter-spacing: 0;
+}
+/* The line over a title, in small capitals of its place's colour, as its mark */
+:root .kicker {
+  color: var(--place-ink);
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+/* Over two lines, the mark keeps to the first */
+:root .page-head .kicker:not(:has(*)) {
+  align-items: start;
+}
+:root .kicker a {
+  color: inherit;
+}
+:root :where(a:not([class])) {
+  color: var(--link);
+}
+:root :is(.lake-more, .session-weekly, .renfo-map, .player-switch) {
+  color: var(--link);
+}
+/* The coach's figures in its own voice, underlined in gold: each opens its page */
+:root .coach-words a {
+  color: var(--title);
+  font: inherit;
+  font-weight: 580;
+  text-decoration-color: var(--gold);
+  text-decoration-thickness: 1px;
+}
+:root :focus-visible {
+  outline-color: var(--gold);
+}
+
+/* --- A page's head, beside its landscape: its place over the title, one line, then what goes with
+   them on a line of its own, clear of the picture --- */
+:root .shell[data-place='day'] {
+  --mark: url('/themes/refuge/sunrise.svg');
+  --word: 'Aujourd’hui' / '';
+}
+:root .shell[data-place='sport'] {
+  --mark: url('/themes/refuge/summit.svg');
+  --word: 'Entraînement' / '';
+}
+:root .shell[data-place='meals'] {
+  --mark: url('/themes/refuge/orchard.svg');
+  --word: 'Nutrition' / '';
+}
+:root .shell[data-place='health'] {
+  --mark: url('/themes/refuge/moon.svg');
+  --word: 'Récupération' / '';
+}
+:root .shell[data-place='ahead'] {
+  --mark: url('/themes/refuge/compass.svg');
+  --word: 'Vision' / '';
+}
+:root .shell[data-place='settings'] {
+  --mark: url('/themes/refuge/sunrise.svg');
+  --word: 'Health' / '';
+}
+:root .page-head > :first-child:not(:has(> .kicker, > .back)) {
+  display: grid;
+  grid-template-rows: 32px;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 0 8px;
+  align-items: start;
+}
+:root .page-head > :first-child:not(:has(> .kicker, > .back)) > * {
+  grid-column: 1 / -1;
+}
+:root .page-head > :first-child:not(:has(> .kicker, > .back))::before,
+:root .page-head .kicker:not(:has(*))::before {
+  content: '';
+  width: 20px;
+  height: 20px;
+  background: var(--place-ink);
+  mask: var(--mark) center / contain no-repeat;
+}
+:root .page-head > :first-child:not(:has(> .kicker, > .back))::before {
+  grid-area: 1 / 1;
+}
+:root .page-head > :first-child:not(:has(> .kicker, > .back))::after {
+  content: var(--word);
+  grid-area: 1 / 2;
+  color: var(--place-ink);
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 20px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+:root .page-head .lead {
+  margin-top: 8px;
+}
+@media (min-width: 600px) {
+  :root .page-head {
+    align-content: start;
+    min-height: 144px;
+  }
+  :root .page-head > :first-child {
+    flex: 1 0 100%;
+  }
+  /* No further than where the sky begins */
+  :root .page-head > :first-child > * {
+    max-width: 600px;
+  }
+}
+
+/* A surface holds its edge by a hairline; a field is a pool in it */
+:root :is(.card, .hud-panel, .empty, .lake-metrics) {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* What comes keeps the shape and the colour of the sheet it will be */
+:root .skeleton:not(.card *) {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .empty {
+  padding: var(--sheet);
+  background: var(--surface);
+}
+:root :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) {
+  background: var(--pool);
+}
+/* A choice's arrow, in its ink and off its edge: the browser's own is drawn against it (the root
+   twice: the fields' rule above weighs as much as its heaviest selector) */
+:root:root select {
+  padding-right: 32px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentcolor 50%),
+    linear-gradient(-45deg, transparent 50%, currentcolor 50%);
+  background-position:
+    right 19px center,
+    right 14px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  appearance: none;
+}
+:root :is(button.primary, a.cta, button.secondary, a.secondary, .file-button) {
+  font-weight: 580;
+  letter-spacing: -0.005em;
+}
+:root :is(button.primary, a.cta:not(.quiet), .file-button, .say-button):hover:not(:disabled) {
+  background: var(--accent-warm);
+}
+:root :is(button.secondary, a.secondary, a.cta.quiet) {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+:root :is(button.secondary, a.secondary, a.cta.quiet):hover:not(:disabled) {
+  background: var(--wash);
+}
+:root button.primary:disabled {
+  background: var(--wash);
+  color: var(--muted);
+  opacity: 1;
+}
+/* One hairline between the rows of every list */
+:root :is(.lines > li, .switches li + li, .settings-links li + li) {
+  border-color: var(--line);
+}
+/* A track is a hairline's shade; a box to tick is a square with round corners */
+:root .bar:where(:not(.segmented > *)) {
+  height: 8px;
+  background: var(--line);
+}
+:root button.tick::before {
+  width: 24px;
+  height: 24px;
+  border-width: 1.5px;
+  border-radius: var(--round-1);
+  background: none;
+}
+:root button.tick[aria-pressed='true']::before {
+  background: var(--place);
+}
+/* One of a few: a pill on the page, the chosen one lit */
+:root .periods {
+  gap: 4px;
+  padding: 0;
+  background: none;
+}
+:root .periods a:not(.on, :hover) {
+  color: var(--muted);
+}
+:root .periods a.on {
+  background: var(--wash);
+  color: var(--title);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* --- The bar --- */
+:root .place-link[aria-current] {
+  background: var(--place-tint);
+  color: var(--title);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .place-link[aria-current] .icon {
+  color: var(--place-ink);
+}
+:root .strip a {
+  color: var(--muted);
+}
+:root .strip a[aria-current] {
+  border-radius: 0;
+  background: none;
+  color: var(--title);
+  box-shadow: inset 0 -2px var(--place-ink);
+}
+:root .shell {
+  --edge: 16px;
+  --lake: var(--lake-square);
+  --lake-at: 50% 55%;
+  /* How far down its picture the water starts, the picture as wide as the screen */
+  --shore: 60.4vw;
+  --sky-height: clamp(250px, 70vw, 322px);
+}
+@media (max-width: 599px) {
+  :root .places > ul {
+    background: var(--roof);
+  }
+  :root .strip a {
+    padding: 0 10px;
+  }
+  /* Over the sky, on its own dark ground */
+  :root .topbar:not(:has(.strip)) {
+    top: calc(12px + env(safe-area-inset-top));
+  }
+  :root .topbar .settings-button {
+    background: var(--roof);
+    color: var(--title);
+    box-shadow: inset 0 0 0 1px var(--stroke);
+  }
+}
+/* From a tablet on, one bar along the top: the name, the five places, « Dis-moi » and the settings;
+   under it the pages of the place one is in, their line kept where it has but one: the page under
+   it stands at the same height from a place to another */
+@media (min-width: 600px) {
+  :root .shell {
+    --head: 104px;
+    --edge: max(24px, calc((100% - 1380px) / 2 + 24px));
+    --lake: var(--lake-wide);
+    --shore: 20.1vw;
+    --sky-height: clamp(230px, 20.2vw, 340px);
+    display: block;
+  }
+  :root:has(.shell) {
+    scroll-padding: 128px 0 24px;
+  }
+  :root .places {
+    inset: 0 0 auto;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: start;
+    height: var(--head);
+    padding: 0 var(--edge);
+    overflow: visible;
+    border: 0;
+    background: var(--roof);
+  }
+  :root .brand {
+    display: flex;
+    align-items: center;
+    justify-self: start;
+    gap: 8px;
+    width: 32px;
+    height: 60px;
+    padding: 0;
+    overflow: hidden;
+    color: var(--title);
+    font: 560 28px/1 var(--voice);
+    letter-spacing: -0.05em;
+    text-decoration: none;
+  }
+  :root .brand::before {
+    content: '';
+    flex: none;
+    width: 32px;
+    height: 32px;
+    background: currentcolor;
+    mask: url('/themes/refuge/sunrise.svg') center / contain no-repeat;
+  }
+  :root .places > ul {
+    grid-auto-flow: column;
+    align-content: stretch;
+    gap: 4px;
+    width: auto;
+    height: 60px;
+    margin: 0;
+    padding: 8px 0;
+  }
+  :root .place-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0 8px;
+    border-radius: var(--round-2);
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 500;
+  }
+  :root .place-link:hover {
+    color: var(--ink);
+  }
+  :root .place-link .icon {
+    width: 19px;
+    height: 19px;
+    color: inherit;
+  }
+  :root .place > .place-link[aria-current] {
+    background: var(--place-tint);
+    color: var(--title);
+  }
+  :root .place-link[aria-current] .icon {
+    color: var(--place-ink);
+  }
+  :root .place-link + .place-pages {
+    display: none;
+  }
+  :root .place-link[aria-current] + .place-pages,
+  :root .settings-pages > .place-pages {
+    position: absolute;
+    inset: 60px 0 auto;
+    display: flex;
+    gap: 24px;
+    height: 44px;
+    padding: 0 var(--edge);
+    box-shadow: inset 0 1px var(--line);
+  }
+  :root .place-pages a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 0;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 540;
+    text-decoration: none;
+  }
+  :root .place-pages a:hover {
+    background: none;
+    color: var(--ink);
+  }
+  /* Of the others' weight: heavier, it would push its neighbours along at each click */
+  :root .place-pages a[aria-current] {
+    background: none;
+    color: var(--title);
+    font-weight: 540;
+    box-shadow: inset 0 -2px var(--place-ink);
+  }
+  /* The drawing alone: its word goes past the box, which hides it */
+  :root .places .settings-button {
+    justify-self: end;
+    justify-content: flex-start;
+    gap: 24px;
+    width: 44px;
+    margin: 8px -12px 8px 0;
+    padding: 0 12px;
+    overflow: hidden;
+  }
+  :root .places .settings-button > span {
+    position: static;
+    width: auto;
+    height: auto;
+    white-space: nowrap;
+  }
+  :root .say-button {
+    inset: 8px calc(var(--edge) + 48px) auto auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    height: 44px;
+    padding: 0 16px 0 12px;
+    border-radius: var(--pill);
+    font: 580 15px/1 var(--sans);
+  }
+  :root .say-button > .icon {
+    width: 20px;
+    height: 20px;
+  }
+  :root .say-button > kbd {
+    display: none;
+  }
+  :root .topbar {
+    display: none;
+  }
+  :root .menu:popover-open {
+    inset: 60px max(16px, env(safe-area-inset-right)) auto auto;
+  }
+  :root .view {
+    max-width: 1380px;
+    padding: 24px 24px 64px;
+  }
+}
+/* Too narrow for the places in the middle, « Dis-moi » beside them */
+@media (min-width: 600px) and (max-width: 819px) {
+  :root .places {
+    grid-template-columns: auto 1fr auto;
+    column-gap: 12px;
+  }
+  :root .places > ul {
+    justify-self: start;
+    gap: 0;
+  }
+}
+@media (min-width: 600px) and (max-width: 759px) {
+  :root .say-button {
+    width: 44px;
+    padding: 0 12px;
+  }
+  :root .say-button > span {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  :root .brand {
+    width: auto;
+    overflow: visible;
+  }
+  :root .places > ul {
+    gap: 8px;
+  }
+  :root .place-link {
+    gap: 8px;
+    padding: 0 16px;
+  }
+}
+
+/* --- The landscape: a fragment of the lake beside a page's title, the whole of it over the board --- */
+@media screen {
+  :root .shell {
+    position: relative;
+    isolation: isolate;
+  }
+  :root .shell::before {
+    content: '';
+    position: absolute;
+    inset: var(--head) 0 auto;
+    z-index: -1;
+    height: 240px;
+    background:
+      var(--lake) var(--lake-at) / cover no-repeat,
+      var(--horizon);
+    mask:
+      linear-gradient(
+        to right,
+        transparent,
+        color-mix(in srgb, black 13%, transparent) 38%,
+        color-mix(in srgb, black 40%, transparent) 75%,
+        color-mix(in srgb, black 66%, transparent)
+      ),
+      /* Its sky veiled behind the tabs and the line over the title, whichever the hour */
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, black 36%, transparent) 64px,
+        color-mix(in srgb, black 50%, transparent) 92px,
+        black 140px 62%,
+        transparent
+      );
+    mask-composite: intersect;
+    pointer-events: none;
+  }
+  :root .shell:has(.home[data-home='board'])::before {
+    height: calc(var(--sky-height) + 48px);
+    background:
+      var(--lake) 50% 48% / cover no-repeat,
+      var(--horizon);
+    mask: linear-gradient(black 65%, color-mix(in srgb, black 73%, transparent) 82%, transparent);
+  }
+}
+/* On a phone, a page without tabs has a clearer sky; the thread's ends where its cards start */
+@media screen and (max-width: 599px) {
+  /* The golden sun, pale, would turn grey under the page's green: the lake under a wash of honey,
+     but where it is shown clear */
+  :root[data-light='golden'] .shell:not(:has(.home[data-home='board'], .player-running))::before {
+    background:
+      linear-gradient(var(--honey), var(--honey)),
+      var(--lake) var(--lake-at) / cover no-repeat,
+      var(--horizon);
+    background-blend-mode: multiply, normal, normal;
+  }
+  :root .shell:is([data-place='settings'], :has(.home))::before {
+    mask:
+      linear-gradient(
+        to right,
+        transparent,
+        color-mix(in srgb, black 13%, transparent) 38%,
+        color-mix(in srgb, black 40%, transparent) 75%,
+        color-mix(in srgb, black 66%, transparent)
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, black 56%, transparent) 64px,
+        black 62%,
+        transparent
+      );
+    mask-composite: intersect;
+  }
+  :root .shell:has(.home[data-home='thread'])::before {
+    height: calc(100px + max(12px, env(safe-area-inset-top)));
+  }
+  /* The moon beside the week's title, not between its two arrows */
+  :root .shell:has(.week-nav) {
+    --lake-at: 50% 30%;
+  }
+}
+/* On a tablet the sun stands at the far end, past the longest line and its veil */
+@media screen and (min-width: 600px) and (max-width: 1023px) {
+  :root .shell {
+    --lake-at: min(0px, 100% + 188px) 55%;
+  }
+}
+@media screen and (min-width: 600px) {
+  /* It starts beside the title, for its sun to be out of the veil */
+  :root .shell::before {
+    left: calc(var(--edge) + 360px);
+    height: 216px;
+    mask:
+      linear-gradient(
+        to right,
+        transparent,
+        color-mix(in srgb, black 7%, transparent) 110px,
+        color-mix(in srgb, black 47%, transparent) clamp(252px, 100% - 140px, 304px),
+        black clamp(332px, 100% - 60px, 490px)
+      ),
+      linear-gradient(to top, transparent, black 42%);
+    mask-composite: intersect;
+  }
+  :root .shell:has(.home[data-home='board'])::before {
+    left: 0;
+    height: calc(var(--sky-height) + 72px);
+    background:
+      var(--lake) 50% 62% / cover no-repeat,
+      var(--horizon);
+    mask: linear-gradient(
+      black 60%,
+      color-mix(in srgb, black 78%, transparent) 70%,
+      color-mix(in srgb, black 14%, transparent) 89%,
+      transparent
+    );
+  }
+  :root .shell:has(.home[data-home='thread'])::before {
+    left: max(var(--edge) + 360px, 100% - 900px);
+    height: 156px;
+    background:
+      var(--lake) right 80% / 900px auto no-repeat,
+      var(--horizon);
+  }
+}
+/* A session under way: a strip of the lake's water over its bar, which holds the top once one
+   scrolls */
+@media screen {
+  :root .shell:has(.player-running) {
+    --head: 0px;
+  }
+  :root .shell:has(.player-running)::before {
+    left: 0;
+    height: 56px;
+    background:
+      var(--lake) 50% calc(-1 * var(--shore) - 4px) / cover no-repeat,
+      var(--horizon);
+    mask:
+      linear-gradient(
+        to right,
+        transparent 20%,
+        color-mix(in srgb, black 40%, transparent) 50%,
+        color-mix(in srgb, black 80%, transparent)
+      ),
+      linear-gradient(to top, transparent, black 40%);
+    mask-composite: intersect;
+  }
+}
+/* The sky is the lake's, not the hour's gradient */
+:root .home::before {
+  content: none;
+}
+
+/* --- The board under the lake: the day and the hello in its sky, the coach's words on its shore --- */
+:root .view:has(> .home[data-home='board']) {
+  padding-top: env(safe-area-inset-top);
+}
+:root .home[data-home='board'] {
+  gap: 12px;
+}
+:root .board-head {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+:root .board-hello {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  justify-items: center;
+  height: var(--sky-height);
+  padding-top: 24px;
+  text-align: center;
+}
+:root .board-hello :is(.kicker, h1) {
+  color: var(--hello);
+  text-shadow: 0 1px 6px var(--hello-glow);
+}
+:root .board-hello .kicker {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  letter-spacing: 0.13em;
+}
+:root .board-hello h1 {
+  font-size: clamp(29px, 8.8vw, 39px);
+  line-height: 1.07;
+  letter-spacing: -0.05em;
+}
+:root .board-coach {
+  flex-flow: column nowrap;
+  gap: 12px;
+  padding-bottom: 12px;
+  text-align: center;
+}
+:root .board-coach > .coach-words {
+  flex: none;
+  max-width: 27em;
+  font-size: 16px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+:root .board-coach > :is(.home-say, .status-period, .pain-ask) {
+  flex: none;
+  align-self: stretch;
+  max-width: none;
+  text-align: left;
+}
+:root .home-say {
+  background: var(--pool);
+}
+@media (min-width: 600px) {
+  :root .board-hello {
+    padding-top: clamp(24px, 2.1vw, 40px);
+  }
+  :root .board-hello h1 {
+    font-size: clamp(40px, 4.6vw, 62px);
+  }
+  :root .board-coach {
+    flex-flow: row wrap;
+    gap: 12px 24px;
+    padding-bottom: 4px;
+    text-align: left;
+  }
+  :root .board-coach > .coach-words {
+    flex: 0 1 36em;
+    margin-right: auto;
+    font-size: 17px;
+    text-wrap: pretty;
+  }
+  :root .home-say.home-say {
+    display: none;
+  }
+}
+/* The coach's mark before its words */
+@media (min-width: 1024px) {
+  :root .board-coach > .coach-words {
+    position: relative;
+    padding-left: 40px;
+  }
+  :root .board-coach > .coach-words::before {
+    content: '';
+    position: absolute;
+    inset: calc(50% - 12px) auto auto 0;
+    width: 24px;
+    height: 24px;
+    background: var(--gold);
+    mask: url('/themes/refuge/sparkles.svg') center / contain no-repeat;
+  }
+}
+
+/* --- The dial and the thread: the hello as a page's head, beside its landscape; the dial on a card
+   of its own, the day on paper --- */
+:root .home:is([data-home='dial'], [data-home='thread']) :is(.kicker, h1) {
+  text-align: left;
+}
+:root .hello .kicker {
+  color: var(--gold);
+}
+:root .hello h1 {
+  font-size: clamp(34px, 3.8vw, 52px);
+  line-height: 1.07;
+  letter-spacing: -0.045em;
+}
+:root :is(.home[data-home='dial'], .day-board, .thread-page, .thread-column, .thread-pane) {
+  gap: 12px;
+}
+:root .home[data-home='dial'] > .coach {
+  max-width: 600px;
+  margin: 0 0 12px;
+}
+/* The dial's card is as high as the day beside it */
+:root .day-board::before {
+  content: '';
+  grid-area: 1 / 1;
+  border-radius: var(--round-4);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .dial {
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: center;
+  width: calc(100% - 32px);
+  max-width: 420px;
+  margin: 16px 0;
+}
+:root .day-board > .thread {
+  padding: var(--sheet);
+}
+:root .home > .journal {
+  margin: 0;
+}
+/* What has no hour in the sage of the actions, the rest of the thread on dark sheets */
+:root
+  :is(
+    .thread-column > .thread,
+    .thread-free,
+    .thread-figures,
+    .thread-goals,
+    .thread-pane > .journal.journal
+  ) {
+  margin: 0;
+  padding: var(--sheet);
+  border: 0;
+  border-radius: var(--round-4);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .thread-column > .thread-free.thread-free {
+  background: var(--shine);
+}
+:root .thread-free .thread > li:last-child {
+  border-bottom: 0;
+}
+:root :is(.thread-goals, .thread-pane > .journal.journal) {
+  padding-block: 0;
+}
+:root .thread-column > .thread {
+  padding-block: 4px;
+}
+:root .thread .coach-words {
+  max-width: 30em;
+  font: 440 19px/1.45 var(--sans);
+  letter-spacing: -0.005em;
+}
+:root .thread-column > .unwell {
+  padding: 0;
+}
+@media (min-width: 600px) {
+  :root .thread-page {
+    max-width: none;
+  }
+  :root .home[data-home='thread'] .hello {
+    min-height: 120px;
+    margin: 0;
+  }
+  :root .home[data-home='dial'] > .coach {
+    margin-bottom: 20px;
+  }
+}
+/* On a tablet the paper is longer than the dial: the first cards go under the dial, beside it */
+@media (min-width: 760px) and (max-width: 1139px) {
+  :root .home[data-home='dial'] {
+    grid-template-columns: minmax(0, 372px) minmax(0, 1fr);
+    grid-auto-flow: row dense;
+  }
+  :root .home[data-home='dial'] > :is(.day-board, .day-cards) {
+    display: contents;
+  }
+  :root .home[data-home='dial'] > :not(.day-board, .day-cards) {
+    grid-column: 1 / -1;
+  }
+  :root .day-board::before,
+  :root .dial {
+    grid-area: 3 / 1;
+  }
+  :root .day-board > .thread {
+    grid-area: 3 / 2 / span 3;
+  }
+}
+@media (min-width: 1024px) {
+  /* The day at one side; at the other what has no hour, the figures, the goals and the journal */
+  :root .thread-page {
+    grid-template-rows: repeat(7, auto) 1fr;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  }
+  :root :is(.thread-column, .thread-pane) {
+    display: contents;
+  }
+  :root .thread-page :is(.hello, .status-period) {
+    grid-column: 1 / -1;
+  }
+  :root .thread-column > .thread {
+    grid-area: 2 / 1 / -1;
+  }
+  :root .thread-page:has(.status-period) .thread-column > .thread {
+    grid-row-start: 3;
+  }
+  :root .thread-column > :is(.thread-free, .thread-nothing, .unwell),
+  :root .thread-pane > * {
+    grid-column: 2;
+  }
+  :root .thread-column > .unwell {
+    order: 1;
+  }
+}
+/* The paper as an open notebook, as high as the dial's card: the hours at one side, the rest at the
+   other */
+@media (min-width: 1140px) {
+  :root .home[data-home='dial'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root .day-board {
+    grid-template-columns: minmax(0, 372px) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  :root .day-board > .thread:has(> .day-timed) {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+  }
+  :root .day-board > .thread:has(> .day-timed + .day-free) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+  :root .day-board > .thread > :not(.day-timed, .day-free) {
+    grid-column: 1 / -1;
+  }
+  :root .day-timed + .day-free > h3 {
+    margin: 8px 0 0;
+    line-height: 60px;
+  }
+}
+@media (min-width: 1280px) {
+  :root .day-board {
+    grid-template-columns: minmax(0, 468px) minmax(0, 1fr);
+  }
+  :root .dial {
+    width: calc(100% - 48px);
+    margin: 24px 0;
+  }
+}
+
+/* --- A flat wash of sage for the day's actions --- */
+:root .lake-actions {
+  background: var(--shine);
+}
+:root .lake .card {
+  padding: 16px;
+}
+:root .lake-actions {
+  --place: var(--done);
+  --place-on: var(--page);
+}
+:root .lake-actions .bar > i {
+  background: var(--done);
+}
+/* Two small cards on a line say their name smaller */
+:root .lake-pair > .card > h2:first-child {
+  font-size: 24px;
+}
+@media (min-width: 600px) {
+  :root .lake .card {
+    padding: 16px 20px;
+  }
+}
+
+/* --- « Dis-moi »: what one writes is on paper, the field a pool in it --- */
+:root .say-form.say-form {
+  gap: 8px;
+  padding: 12px;
+}
+:root .say-compose {
+  gap: 8px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+:root .say-compose:focus-within {
+  outline: 0;
+}
+:root .say-compose .say-field {
+  border: 1px solid var(--stroke);
+  border-radius: var(--round-2);
+  background: color-mix(in srgb, var(--pool) 60%, transparent);
+}
+:root .say-compose .say-field:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+/* What one can say in the links' colour, what is said without typing under a hairline */
+:root .say-examples button {
+  font: 540 15px/1.3 var(--sans);
+}
+:root .say-examples button:not(:hover) {
+  color: var(--link);
+}
+:root .say-shortcuts > :is(label, button, a) {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--stroke);
+  color: var(--ink);
+}
+:root .say-shortcuts .icon {
+  color: var(--link);
+}
+
+/* --- The way in, and a request for an access: one card, the lake with the name in its sky at one
+   side, what is asked at the other; on a phone one over the other --- */
+@media screen {
+  :root .bare {
+    display: grid;
+    grid-template-rows: min(44dvh, 340px) auto;
+    align-content: start;
+    min-height: 100dvh;
+    box-sizing: border-box;
+    max-width: none;
+    margin: 0;
+    padding: 0 0 max(48px, env(safe-area-inset-bottom));
+    background: none;
+    isolation: isolate;
+  }
+  :root .bare::after {
+    content: '';
+    grid-area: 1 / 1;
+    z-index: -1;
+    background:
+      var(--lake-square) 50% 60% / cover no-repeat,
+      var(--horizon);
+    mask: linear-gradient(black 60%, transparent);
+  }
+  :root .bare-brand {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    justify-self: center;
+    align-self: start;
+    gap: 8px;
+    margin: max(40px, env(safe-area-inset-top)) 0 0;
+    color: var(--hello);
+    font: 560 34px/1 var(--voice);
+    letter-spacing: -0.05em;
+  }
+  :root .bare-brand::before {
+    content: '';
+    width: 40px;
+    height: 40px;
+    background: currentcolor;
+    mask: url('/themes/refuge/sunrise.svg') center / contain no-repeat;
+  }
+  :root .bare-body {
+    display: grid;
+    grid-row: 2;
+    align-content: start;
+    gap: 24px;
+    max-width: 440px;
+    padding: 8px 24px 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  :root .bare h1 {
+    font-size: 44px;
+    line-height: 1.05;
+    letter-spacing: -0.045em;
+  }
+  :root .bare .lead {
+    font-size: 17px;
+  }
+  :root .sunrise {
+    display: none;
+  }
+}
+@media screen and (min-width: 760px) {
+  :root .bare {
+    grid-template-rows: minmax(min(520px, 100dvh - 96px), auto);
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-content: center;
+    width: min(100% - 48px, 1080px);
+    margin: 0 auto;
+    padding: 24px 0;
+  }
+  :root .bare::before {
+    content: '';
+    grid-area: 1 / 1 / 2 / 3;
+    z-index: -2;
+    border-radius: var(--round-4);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  :root .bare::after {
+    border: solid transparent;
+    border-width: 1px 0 1px 1px;
+    background-clip: padding-box;
+    border-radius: var(--round-4) 0 0 var(--round-4);
+    mask: none;
+  }
+  :root .bare-brand {
+    margin-top: 48px;
+    font-size: 40px;
+  }
+  :root .bare-body {
+    grid-area: 1 / 2;
+    align-content: center;
+    max-width: none;
+    padding: 40px;
+  }
+}
+
+/* A request for an access, written by the server: its lines closer, its one way on as wide as the
+   column */
+@media screen {
+  :root
+    .bare:is(
+      [data-page='consent'],
+      [data-page='allowed'],
+      [data-page='denied'],
+      [data-page='refused']
+    )
+    .bare-body {
+    gap: 16px;
+  }
+  :root .bare-body > :is(h1, p, ul, form) {
+    margin: 0;
+  }
+  :root .bare-body li + li {
+    margin-top: 8px;
+  }
+  :root .bare[data-page='refused'] .error {
+    color: var(--ink-2);
+  }
+  :root .bare .actions {
+    margin-top: 8px;
+  }
+  :root .bare .actions > :only-child {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* An address that leads nowhere has the lake, not the plain sky of the other looks */
+:root .lost::before {
+  content: none;
+}
+
+/* --- The pages: what another look sets straight on the ground has a sheet of its own here, close to
+   the next, two columns from 1024px with the first the wider --- */
+:root .shell {
+  --sheet: 16px;
+}
+@media (min-width: 600px) {
+  :root .shell {
+    --sheet: 16px 20px;
+  }
+}
+:root
+  :is(
+    /* the day */
+    .shelf-list,
+    .memory-board > .pane,
+    /* the sport */
+    .week-days,
+    .week-figures,
+    .week-volume,
+    .session-groups > section,
+    .session-figure,
+    .runs-hero,
+    .runs-small,
+    .runs .pane > section,
+    .renfo-main > section:not(.card),
+    .exercises-grid > li,
+    .library-index,
+    .library-moves,
+    /* the meals */
+    .food-add > .ask:has(.food-say),
+    .food-hand,
+    /* the health */
+    .night-body,
+    .assoc-waiting,
+    .body-main,
+    .body-pains,
+    .body-find,
+    .body-layers,
+    .blood-main > section,
+    /* what is ahead */
+    .race-hero,
+    .race-coming,
+    .race-add,
+    .race-plan-part,
+    .race-fuel,
+    .race-segments,
+    .goal-list,
+    .goal-closed,
+    /* the accesses */
+    .can
+  ) {
+  padding: var(--sheet);
+  border-radius: var(--round-4);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root :is(.card, .hud-panel:not(.hud-map)) {
+  padding: var(--sheet);
+}
+/* Folds alone on their card: a row's height when they are closed */
+:root .card.folds {
+  padding-block: 4px;
+}
+:root main:not(.home) :is(section, .week-next, .with-pane) {
+  margin-top: 0;
+}
+:root
+  main:not(.home)
+  > :is(section, .card, .folds, .with-pane, .week-next)
+  + :is(section, .card, .folds, .with-pane, .week-next) {
+  margin-top: 12px;
+}
+:root
+  :is(
+    .with-pane,
+    .with-pane > *,
+    .week-next,
+    .sleep-layout,
+    .sleep-main,
+    .sleep-pane,
+    .sessions-page,
+    .session-groups,
+    .session-body,
+    .shelves,
+    .runs .pane,
+    .food-main,
+    .food-adding,
+    .renfo-main
+  ) {
+  gap: 12px;
+}
+/* (the projections order their cards themselves on a phone) */
+:root .session-groups,
+:root .with-pane:where(:not(.proj-page)) > :not(.pane) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+@media (min-width: 1024px) {
+  :root :is(.with-pane, .sleep-layout, .sessions-page) {
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  }
+  /* What closes a page is as wide as its first column */
+  :root main > :is(.with-pane, .sleep-layout) ~ :is(.folds, .blood-import) {
+    max-width: calc((100% - 12px) * 0.5868);
+  }
+  :root main:has(> .page-head + .with-pane + .folds) {
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  :root main > .page-head + .with-pane + .folds {
+    max-width: none;
+  }
+}
+
+/* --- The memory --- */
+@media (min-width: 1024px) {
+  /* The box to write in stands beside what waits, the search under it */
+  :root .memory-board {
+    grid-template-rows: auto 1fr;
+  }
+  :root .memory-board > .shelves {
+    display: contents;
+  }
+  :root .shelves > div:has(> .memory-box) {
+    grid-area: 1 / 2;
+    margin: 0;
+  }
+  :root .shelves > :not(div:has(> .memory-box)) {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  :root .memory-board > .pane {
+    position: static;
+    grid-area: 2 / 2;
+  }
+}
+
+/* --- The sport: the week, the sessions, the trends, the strength --- */
+/* A session done on a quiet sage, one to come in the day's honey */
+:root .session:is([data-state='done'], [data-state='extra']) {
+  background: color-mix(in srgb, var(--place) 24%, var(--surface));
+  color: var(--ink);
+}
+:root .session[data-state='extra'] .session-state {
+  color: var(--place-ink);
+}
+:root .session[data-state='planned'] {
+  border-color: var(--day);
+  background: var(--day-tint);
+}
+:root .session[data-state='planned'] .session-state {
+  color: var(--day-ink);
+}
+:root .session[data-state='missed'] {
+  border-color: var(--stroke);
+}
+:root .week-day.today {
+  background: var(--wash);
+}
+/* Of how long: a pill that opens */
+:root .session-period select {
+  border-color: var(--stroke);
+}
+/* The week's sum on a sheet of its own in the head, not on the ground over the lake */
+:root .week-hero {
+  justify-self: start;
+  margin-top: 16px;
+  padding: 12px 20px;
+  border-radius: var(--round-4);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* An exercise as a card: its picture, then its name as a card's small title */
+/* (the class twice: the titles' rule above weighs as much as its heaviest selector) */
+:root :is(.exercises-grid.exercises-grid > li h2, .library-text.library-text h2) {
+  font: 465 17px/1.25 var(--voice);
+  letter-spacing: -0.015em;
+}
+:root .exercises-grid {
+  gap: 12px;
+}
+:root .exercises-kinds button[aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--title);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root :is(.library-index, .library-moves) {
+  border-top: 0;
+}
+:root
+  :is(
+    .library-moves > li,
+    .library-index li,
+    :is(.shelf:last-child, .runs .pane, .renfo-home) .lines:last-child > li
+  ):last-child {
+  border-bottom: 0;
+}
+/* Today's ring stands off by its sheet's colour */
+:root .is-today .renfo-dot {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ink);
+}
+:root .is-today.is-watch .renfo-dot {
+  box-shadow:
+    inset 0 0 0 2px var(--place),
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ink);
+}
+:root .runs-small > h2 + .runs-multiple .runs-chart-title {
+  margin-top: 0;
+}
+/* The session before it starts: its plan on paper, two exercises abreast once there is room */
+:root .player-plan {
+  padding: 8px 16px;
+  border-top: 0;
+}
+:root .player-plan li:last-child {
+  border-bottom: 0;
+}
+:root .player-summary .player-done {
+  padding: 8px 16px;
+}
+:root .player-summary .player-done > li:last-child {
+  border-bottom: 0;
+}
+/* The session under way: the clock on a sheet, how the movement is done and what comes after the
+   rest on paper */
+:root .player-breath {
+  margin-top: 16px;
+  padding: 0 16px 16px;
+  border-radius: var(--round-4);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .player-help {
+  margin-top: 16px;
+  padding: 16px;
+}
+:root .player-help > :first-child {
+  margin-top: 0;
+}
+:root .player-actions .player-back {
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+:root .player-actions .player-back:not(:hover) {
+  background: none;
+}
+:root main .player-pause > .player-next {
+  margin-top: 12px;
+  padding: 16px;
+  border-top: 0;
+}
+/* The set's figures sit on their sheet, not each in a pool */
+:root .stepper.big input {
+  background: none;
+}
+@media (min-width: 1024px) {
+  :root .seance-page:has(.player-overview) {
+    max-width: none;
+  }
+  :root .player-overview .player-actions {
+    max-width: 640px;
+  }
+  :root .player-plan {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+    padding: 8px 20px;
+  }
+  :root .player-plan li:nth-last-child(2):nth-child(odd) {
+    border-bottom: 0;
+  }
+  :root .player-set:has(> .demo),
+  :root .player-pause:has(> .player-next) {
+    column-gap: 12px;
+  }
+  :root .player-set:has(> .demo) > .player-figures {
+    margin-top: 16px;
+    padding: 4px 20px 20px;
+    border-radius: var(--round-4);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  :root .player-help {
+    padding: 16px 20px;
+  }
+  :root main .player-pause > .player-next {
+    margin-top: 16px;
+    padding: 16px 20px 20px;
+  }
+  :root .player-set:has(> .demo) > .player-actions,
+  :root .player-pause:has(> .player-next) > .player-actions {
+    margin-top: 12px;
+  }
+  /* The end: what was done on paper, the note and what one does of it beside */
+  :root .seance-page:has(.player-done) {
+    max-width: none;
+  }
+  :root .player-summary:has(> .player-done) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    column-gap: 32px;
+    align-items: start;
+  }
+  :root .player-summary:has(> .player-done) > * {
+    grid-column: 2;
+  }
+  :root .player-summary:has(> .player-done) > :is(.kicker, h1, .lead, .player-totals) {
+    grid-column: 1 / -1;
+  }
+  :root .player-summary > .player-done {
+    grid-area: 5 / 1 / span 6;
+  }
+  /* The week: its change on paper beside the four figures in a row, as tall as each other */
+  :root .week-next {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.42fr);
+  }
+  :root .week-figures ul {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* The sessions: the legend over the list, the period's card as low as the list's first week */
+  :root .session-groups > .effort-key {
+    height: 20px;
+    margin: 0;
+  }
+  :root .sessions-page:has(.effort-key) .session-sums {
+    margin-top: 32px;
+  }
+  /* A run: its sums over both columns, the route beside its zones and its minutes; the last row
+     takes what the minutes leave, so that the folds come right under the route */
+  :root .session-page:has(.session-route):has(.session-minutes) {
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    align-items: start;
+  }
+  :root .session-page:has(.session-route):has(.session-minutes) > * {
+    display: contents;
+  }
+  :root .session-page:has(.session-route):has(.session-minutes) .session-figure {
+    grid-column: 1 / -1;
+  }
+  :root .session-page:has(.session-route):has(.session-minutes) .session-route {
+    grid-area: 2 / 1 / span 2;
+  }
+  :root .session-page:has(.session-route):has(.session-minutes) .session-zones {
+    grid-area: 2 / 2;
+  }
+  :root .session-page:has(.session-route):has(.session-minutes) .session-minutes {
+    grid-area: 3 / 2 / span 2;
+  }
+  :root .session-page:has(.session-route):has(.session-minutes) .folds {
+    grid-area: 4 / 1;
+  }
+  /* A strength session: its sums over both columns, its exercises under them, the rest beside */
+  :root .session-page:has(.session-exercises) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    align-items: start;
+  }
+  :root .session-page:has(.session-exercises) > * {
+    display: contents;
+  }
+  :root .session-page:has(.session-exercises) .session-figure {
+    grid-column: 1 / -1;
+  }
+  :root .session-page:has(.session-exercises) .session-exercises {
+    grid-area: 2 / 1 / span 2;
+  }
+  :root .session-page:has(.session-exercises) .pane > :not(.session-exercises) {
+    grid-column: 2;
+  }
+}
+
+/* --- The meals, the weight, the coffee --- */
+/* The way to add has no sheet of its own: the field, the recents on paper and « Saisir à la main »
+   have one each, 12px apart */
+:root .food-add {
+  gap: 12px;
+}
+:root .food-recents {
+  padding: var(--sheet);
+}
+:root .food-recents h3 {
+  margin-bottom: 12px;
+  color: var(--title);
+  font: 465 clamp(23px, 2.15vw, 29px) / 1.12 var(--voice);
+  letter-spacing: -0.035em;
+}
+:root .food-recents .food-chip {
+  border-color: var(--stroke);
+  background: var(--pool);
+}
+:root .food-hand > summary {
+  min-height: 44px;
+  text-decoration: none;
+}
+/* The ring's empty part, as the bars' beside it */
+:root .food-ring:not(.over) {
+  background:
+    radial-gradient(closest-side, var(--surface) calc(100% - 10px), transparent calc(100% - 9px)),
+    conic-gradient(var(--place) var(--share, 0%), var(--line) 0);
+}
+/* What leads on wears the light's colour, and a fold no line under its words */
+:root :is(.food-add-to, .helps .more) {
+  color: var(--link);
+}
+:root :is(.cafe-other, .meal-other) > summary {
+  text-decoration: none;
+}
+/* The plan's corridor, seen under the weight's curve */
+:root .weight-chart .weight-corridor {
+  fill-opacity: 0.2;
+}
+:root .weight-legend .is-corridor::before {
+  background: color-mix(in srgb, var(--place) 20%, var(--surface));
+}
+/* Claude away, the sentence that says so closes the way to add, a quiet line of its own */
+:root :is(.food-add > .ask:not(:has(.food-say)), .cafe-rest > .note) {
+  order: 1;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--round-3);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+:root .food-add > .ask:not(:has(.food-say)) .ask-sent {
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+/* The weight: its curve, its plan on paper, what is folded; from 1024px the plan and the folds
+   on the right */
+:root .weight-page.with-pane > * {
+  display: contents;
+}
+@media (min-width: 1024px) {
+  :root .weight-page .weight-hero {
+    grid-area: 1 / 1 / span 2;
+  }
+  :root .weight-page .weight-plan {
+    grid-area: 1 / 2;
+  }
+  :root .weight-page .weight-main > .folds {
+    grid-area: 2 / 2;
+  }
+  :root .weight-page {
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+  /* The coffee: its columns as wide as the other pages' */
+  :root .cafe-layout {
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+:root .cafe-layout {
+  gap: 12px;
+}
+:root .cafe-rest {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* --- The health: the nights, the body, the blood tests, the links --- */
+/* Awake, a slate beside the night's violets in every light */
+:root .sleep-page {
+  --stage-awake: color-mix(in srgb, var(--place-ink) 50%, var(--surface));
+}
+/* The usual night, a tint close to its sheet's, wears its key's hairline */
+:root .night-usual {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--place) 60%, transparent);
+}
+:root .assoc.net .tag {
+  background: var(--place-tint);
+  color: var(--place-ink);
+}
+/* The model stands on the page's own ground */
+:root .body-page .body-stage {
+  border-radius: var(--round-3);
+  background: var(--page);
+}
+:root .blood-track {
+  background: var(--axis);
+}
+:root .blood-mark {
+  box-shadow: 0 0 0 3px var(--surface);
+}
+:root .blood-delete > button.link {
+  color: var(--critical);
+}
+/* A heading straight on the ground keeps its air over the sheet before it */
+:root .sleep-layout :is(.period, .helps) {
+  padding-top: 20px;
+}
+/* The last row of a list on a sheet closes on the sheet's edge, not on a hairline */
+:root
+  :is(.night-body, .assoc-waiting, .blood-main > section, .analyses-page .pane > .card)
+  .lines
+  > li:last-child,
+:root .blood-main > section > .blood-list > li.blood-row:last-child,
+:root .blood-others > .blood-family:last-child {
+  border-bottom: 0;
+}
+:root .blood-main > section > .blood-list > li.blood-row:last-child {
+  padding-bottom: 4px;
+}
+:root .assoc-waiting .lines > li:last-child {
+  padding-bottom: 0;
+}
+/* The links: the key under the strongest, which it reads; the others' paddings the sheets' */
+:root .assoc-main > * + * {
+  margin-top: 0;
+}
+:root .assoc-main > .assoc-key {
+  order: 1;
+  margin: 0 4px;
+}
+:root .assoc-main > :not(.assoc-key, .assoc-first) {
+  order: 2;
+}
+:root :is(.helps-list, section.assoc-list) {
+  padding: 0 16px;
+  border-radius: var(--round-4);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .assoc-list > h2 {
+  padding-top: 16px;
+}
+:root .assoc-list > h2 + .assoc {
+  margin-top: 0;
+  padding-top: 12px;
+}
+:root details.assoc-list > summary {
+  min-height: 44px;
+}
+:root details.assoc-list[open] > summary {
+  margin-bottom: 4px;
+}
+@media (min-width: 600px) {
+  :root :is(.helps-list, section.assoc-list) {
+    padding: 0 20px;
+  }
+}
+/* The pains: rows on hairlines in their sheet, not a sheet each */
+:root .body-pains .body-rows {
+  gap: 0;
+}
+:root .body-pains .body-rows > li + li {
+  border-top: 1px solid var(--line);
+}
+:root .body-pains :is(.body-row, .body-row-old) {
+  background: transparent;
+}
+:root .body-pains .body-row-old {
+  border-radius: 0;
+}
+:root .body-pains .body-row {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 12px 8px;
+  border-radius: var(--round-2);
+}
+:root .body-pains .body-row:hover {
+  background: var(--wash);
+  box-shadow: none;
+}
+:root .body-pains .body-row.on {
+  background: var(--place-tint);
+}
+:root .body-pains .body-row-old .body-row {
+  padding-bottom: 4px;
+}
+:root .body-pains .body-row-foot {
+  padding: 0 0 12px;
+}
+/* No night yet: the words as wide as a test's first step, not a band across the page */
+:root :is(.sleep-page, .analyses-page) > .empty {
+  max-width: 640px;
+}
+/* Claude's reading without the sign-in: words to read, not a footnote */
+:root .blood-reading .ask:not(:has(button)) > .ask-sent {
+  color: var(--ink-2);
+  font-size: 15px;
+}
+@media (min-width: 1024px) {
+  /* The night and the period beside the pane, what goes with a better night under both */
+  :root .sleep-layout {
+    grid-template-rows: auto 1fr auto;
+  }
+  :root .sleep-main {
+    display: contents;
+  }
+  :root .sleep-main > .night {
+    grid-area: 1 / 1;
+  }
+  :root .sleep-main > .period {
+    grid-area: 2 / 1;
+  }
+  :root .sleep-main > .helps {
+    grid-area: 3 / 1 / auto / -1;
+  }
+  :root .sleep-pane {
+    grid-area: 1 / 2 / span 2;
+  }
+  :root main.sleep-page > .sleep-layout ~ .folds {
+    max-width: none;
+  }
+  :root .helps-list {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    column-gap: 20px;
+  }
+  :root .helps-list > .assoc + .assoc {
+    padding-left: 20px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  /* The model with how it is drawn under it, the pains beside both: no void under the stage */
+  :root main.body-page:has(> .with-pane) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  :root main.body-page > .page-head {
+    grid-column: 1 / -1;
+  }
+  :root main.body-page > .with-pane {
+    display: contents;
+  }
+  :root main.body-page > .with-pane > .body-main {
+    position: static;
+    grid-area: 2 / 1;
+  }
+  :root main.body-page > .with-pane > .body-side {
+    grid-area: 2 / 2 / 4;
+  }
+  :root main.body-page > .with-pane ~ .folds {
+    grid-area: 3 / 1;
+    max-width: none;
+    margin: 0;
+  }
+  /* A test: its values on the left, its reading, the adding and the bin on the right */
+  :root main.blood-page:has(> .with-pane) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  :root main.blood-page > .page-head {
+    grid-column: 1 / -1;
+  }
+  :root main.blood-page > .with-pane {
+    display: contents;
+  }
+  :root main.blood-page > .with-pane > .blood-main {
+    grid-area: 2 / 1 / 6;
+  }
+  :root main.blood-page > .with-pane > .blood-side {
+    grid-area: 2 / 2;
+  }
+  :root main.blood-page > .with-pane ~ .blood-import {
+    grid-area: 3 / 2;
+    max-width: none;
+    margin: 0;
+  }
+  :root main.blood-page > .blood-delete {
+    grid-area: 4 / 2;
+    margin: 0 4px;
+  }
+}
+
+/* --- What is ahead: the goals, the races, the projections --- */
+@media (min-width: 1024px) {
+  :root .goals-layout:not(.alone) {
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 12px;
+  }
+  /* An action's two weeks side by side, each as wide as half the story */
+  :root .goal-weeks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 24px;
+  }
+  :root .goal-days {
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
+    justify-items: center;
+  }
+  :root .goal-days + .goal-days {
+    padding-left: 0;
+  }
+  :root .goal-days > .goal-week-name {
+    justify-self: stretch;
+  }
+  /* A method written by hand: its three actions side by side across the story */
+  :root .goal-hand {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 24px;
+    max-width: none;
+  }
+  :root .goal-hand > :not([role='group']) {
+    grid-column: 1 / -1;
+  }
+  :root .goal-hand > label:first-child {
+    max-width: 560px;
+  }
+  :root .goal-hand > button {
+    justify-self: start;
+  }
+  :root .goal-hand .line-edit {
+    max-width: none;
+  }
+}
+/* The goal shown is lit in the list */
+:root .goal-list button[aria-current='true'] {
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .goal-list button[aria-current='true'] > span:first-child {
+  color: var(--title);
+}
+:root main:not(.home) .goal-story > :is(.goal-method, .goal-change) {
+  margin-top: 24px;
+}
+/* The coach's verdict is a part of the story, under a hairline, not a card in it */
+:root .goal-verdict {
+  padding: 24px 0 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 0 1px 0 var(--line);
+}
+:root .goal-choice {
+  background: var(--roof);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* A race: the map framed inside its sheet, the passings on paper with their margin */
+:root .race-stage > .race-map {
+  margin: 16px 16px 0;
+}
+:root .race-stage .race-map-canvas {
+  border-radius: var(--round-2);
+}
+:root .race-map-canvas:is(:fullscreen, .maplibregl-pseudo-fullscreen) {
+  border-radius: 0;
+}
+:root .race-profile .profile-line {
+  stroke: var(--place);
+}
+:root .race-segments > summary {
+  color: var(--title);
+  font: 465 clamp(23px, 2.15vw, 29px) / 1.12 var(--voice);
+  letter-spacing: -0.035em;
+}
+:root .race-add {
+  border-top: 0;
+}
+/* Under a phone's map, its buttons on one line of the sheet */
+@media (max-width: 599px) {
+  :root .race-map-bar {
+    padding-inline: 0;
+  }
+}
+:root .race-passings {
+  padding: var(--sheet);
+}
+:root .race-passings .lines > li:last-child {
+  border-bottom: 0;
+}
+/* The map's buttons as the app's: the roof's green, a hairline, their marks in cream */
+:root .maplibregl-ctrl-group:not(:empty) {
+  border-radius: var(--round-2);
+  background: var(--roof);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+:root .maplibregl-ctrl-group button + button {
+  border-top-color: var(--line);
+}
+:root .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1) sepia(0.3);
+}
+/* The relief shown: its mark has a lake's blue already */
+:root .maplibregl-ctrl-group .maplibregl-ctrl-terrain-enabled .maplibregl-ctrl-icon {
+  filter: none;
+}
+:root .maplibregl-ctrl-group button:hover:not(:disabled) {
+  background: var(--wash);
+}
+/* Whose relief it is, on the same green rather than white */
+:root .maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: var(--roof);
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+:root .maplibregl-ctrl-attrib.maplibregl-compact a {
+  color: inherit;
+}
+:root .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
+  filter: invert(1) sepia(0.3);
+}
+
+/* --- The settings, the accounts and the accesses: a sheet each, two abreast once there is room --- */
+:root :is(.settings-page, .accounts-page, .password-page) {
+  max-width: none;
+}
+:root main:is(.settings-page, .accounts-page) {
+  gap: 12px;
+}
+/* The page's own gaps part its sheets, not the margins of a page's flow */
+:root
+  main:is(.settings-page, .accounts-page, .password-page)
+  > :is(section, .card, .folds, details):nth-child(n) {
+  margin-top: 0;
+}
+/* The settings: on a phone the line over the title as low as the way back over the others' */
+@media (max-width: 599px) {
+  :root .settings-page > .page-head > :first-child {
+    padding-top: 12px;
+  }
+}
+/* A group of the settings is one sheet, its title in it: the switches lose their own */
+:root .settings-group.settings-group {
+  gap: 16px;
+  padding: var(--sheet);
+  border-radius: var(--round-4);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .settings-group > .group-body.card {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:root .settings-group .group-head .sub {
+  margin-top: 8px;
+}
+:root .settings-group .settings-links {
+  padding-block: 0;
+}
+/* What is on wears the light's colour, the groups their place's mark, the rows that lead on the ink */
+:root .switch input[type='checkbox']:checked {
+  background: var(--link);
+}
+:root .switch-group h3 .icon {
+  color: var(--place-ink);
+}
+:root .settings-links a {
+  color: var(--ink);
+}
+/* The look: the home's three arrangements drawn, the seven themes a list of rows, each a small
+   picture, its words and the tick of the one chosen */
+:root .picks + .picks .pick {
+  grid-template-columns: 64px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 12px 6px 6px;
+  background: var(--wash);
+}
+:root .picks + .picks {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+:root .picks + .picks .pick-art {
+  border-radius: var(--round-1);
+}
+:root .picks + .picks .pick-words {
+  padding: 0;
+}
+:root .picks + .picks .pick-check {
+  position: static;
+  box-shadow: none;
+}
+:root .pick {
+  background: var(--wash);
+}
+:root .pick:has(:checked) {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+:root .pick:has(:checked) .pick-check {
+  background: var(--gold);
+  color: var(--page);
+}
+/* Refuge's own picture, in the light of the hour */
+:root .pick:has([value='refuge']) .pick-art > rect:first-child {
+  fill: var(--page);
+}
+:root .pick:has([value='refuge']) .pick-art > path:first-of-type {
+  fill: var(--surface);
+  stroke: var(--line);
+}
+:root .pick:has([value='refuge']) .pick-art > circle {
+  stroke: var(--chosen);
+}
+:root .pick:has([value='refuge']) .pick-art > rect:last-child {
+  fill: var(--chosen);
+}
+@media (min-width: 600px) {
+  :root .picks + .picks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* The last one, alone on its line, takes it whole */
+  :root .picks + .picks .pick:last-of-type:nth-of-type(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1024px) {
+  :root .settings-group.settings-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The switches at one side, the look at the other, the account's pages under both, two abreast */
+  :root .settings-page:has(> .settings-group) {
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  :root .settings-page > :is(.page-head, .skeleton) {
+    grid-column: 1 / -1;
+  }
+  :root .settings-page > .settings-group:has(.picks) {
+    grid-area: 2 / 2;
+  }
+  :root .settings-page > .settings-group:has(.switch-board) {
+    grid-area: 2 / 1;
+  }
+  :root .settings-page > .settings-group:has(.settings-links) {
+    grid-column: 1 / -1;
+  }
+  :root .settings-group .settings-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+  }
+  :root .settings-links li:nth-child(2) {
+    border-top: 0;
+  }
+  :root .picks + .picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root .picks + .picks .pick:last-of-type:nth-of-type(odd) {
+    grid-column: auto;
+  }
+  :root .switch-board {
+    display: block;
+    columns: 2;
+    column-gap: 32px;
+  }
+  :root .switch-group {
+    break-inside: avoid;
+  }
+  :root .switch-group + .switch-group {
+    margin-top: 24px;
+  }
+}
+/* The accounts */
+:root .accounts.accounts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+:root .accounts > li {
+  padding: 4px 16px;
+  border-top: 0;
+  border-radius: var(--round-4);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .account .account-name strong {
+  color: var(--title);
+  font-weight: inherit;
+}
+:root .account-state {
+  font-family: var(--sans);
+  letter-spacing: 0;
+}
+:root .password-page .card {
+  max-width: 640px;
+}
+@media (min-width: 600px) {
+  :root .accounts > li {
+    padding: 4px 20px;
+  }
+  /* The new password and its copy side by side */
+  :root .password-page form.stack {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  :root .password-page form.stack > :not(label:nth-of-type(n + 2)) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1024px) {
+  :root .accounts:has(> .account) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* The watch opened, at one side of the others, which keep close under one another */
+  :root .accounts:has(> .account:first-child > .account-body:not([hidden])) {
+    grid-template-rows: auto auto 1fr;
+  }
+  :root .accounts > .account:first-child:has(> .account-body:not([hidden])) {
+    grid-row: span 3;
+  }
+  :root .access-page {
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  :root .access-page > :is(.page-head, .skeleton, [role='alert']) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* --- The sheets of paper: what is planned, noted or to remember --- */
+@media screen {
+  :root
+    :is(
+      .lake-programme,
+      .lake-reminders,
+      .day-board > .thread,
+      .card.thread-act,
+      .tip,
+      .memory-box,
+      .say-form,
+      .change,
+      .player-plan,
+      .player-help,
+      .studio-stage,
+      .demo-start,
+      .player-next,
+      .player-summary .player-done,
+      .card.meals,
+      .food-recents,
+      .food-ideas,
+      .weight-plan,
+      .race-passings,
+      .proj-planned,
+      .blood-reading
+    ) {
+    color-scheme: light;
+    --page: #f0dfc0;
+    --surface: #f8ecd3;
+    --wash: #e1d0a9;
+    --chosen: #fbf3e0;
+    --ink: #1e3528;
+    --ink-2: #3a4c3c;
+    --muted: #4b5a47;
+    --grid: #dbc9a2;
+    --line: rgba(108, 84, 51, 0.22);
+    --axis: #897b5e;
+    --field: #897b5e;
+    --ring: rgba(108, 84, 51, 0.22);
+    --accent: #26553a;
+    --accent-ink: #fff3d4;
+    --day: #a7610c;
+    --day-ink: #764b16;
+    --day-tint: #e6cba5;
+    --day-on: #fff8e6;
+    --sport: #3c7c4c;
+    --sport-ink: #365938;
+    --sport-tint: #dacdab;
+    --sport-on: #fff8e6;
+    --meals: #b85039;
+    --meals-ink: #883e25;
+    --meals-tint: #e9cbad;
+    --meals-on: #fff8e6;
+    --health: #5365a3;
+    --health-ink: #444f77;
+    --health-tint: #d8ceb8;
+    --health-on: #fff8e6;
+    --ahead: #1c7e92;
+    --ahead-ink: #235960;
+    --ahead-tint: #d5d2b9;
+    --ahead-on: #ffffff;
+    --dial-lit: #f8ecd3;
+    --dial-dark: #dccba4;
+    --dial-track: rgba(30, 53, 40, 0.08);
+    --good: #25603a;
+    --critical: #8a3527;
+    --warning-ink: #724918;
+    --zone-1: #80a289;
+    --zone-2: #549070;
+    --zone-3: #b58326;
+    --zone-4: #ab5524;
+    --zone-5: #8a3527;
+    --zone-1-ink: #152a1f;
+    --zone-2-ink: #0c1a13;
+    --zone-3-ink: #1e1504;
+    --zone-4-ink: #ffffff;
+    --zone-5-ink: #fff3d4;
+    --title: #213728;
+    --gold: #724918;
+    --link: #26553a;
+    --pool: #f8ecd3;
+    --shine: #e1d0a9;
+    --stroke: rgba(99, 80, 45, 0.45);
+    --accent-warm: #123d29;
+    --edge-light: rgba(255, 243, 218, 0.44);
+    --place: var(--accent);
+    --place-ink: var(--link);
+    --place-tint: var(--wash);
+    --place-on: var(--accent-ink);
+    border-radius: var(--round-4);
+    background-color: var(--page);
+    background-image: url('/themes/refuge/grain.webp');
+    background-size: 178px 178px;
+    background-blend-mode: multiply;
+    box-shadow: inset 0 0 0 1px var(--edge-light);
+    color: var(--ink);
+  }
+  /* A movement is printed on it: the white of its drawing takes the sheet's colour */
+  :root :is(.studio-stage.studio-stage, .demo-start.demo-start) {
+    border-radius: var(--round-2);
+    isolation: isolate;
+  }
+  :root .player-plan .still {
+    background: none;
+  }
+  :root :is(.studio-canvas, .demo-start img, .player-plan .still img) {
+    background: none;
+    mix-blend-mode: multiply;
+  }
+  :root .memory-box {
+    padding: 16px;
+  }
+  :root .memory-page .memory-box textarea {
+    border-color: var(--stroke);
+    border-radius: var(--round-2);
+    background: var(--pool);
+  }
+  :root .lake-reminders button.secondary {
+    color: var(--link);
+  }
+  /* A branch drawn beside what is to remember: the first thing keeps clear of it */
+  :root .lake-reminders .lake-rows {
+    background: url('/themes/refuge/branch.svg') right 0 top 0 / auto 54px no-repeat;
+  }
+  :root .lake-reminders .lake-rows > :first-child {
+    padding-right: 96px;
+  }
+}
