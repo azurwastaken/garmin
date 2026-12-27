@@ -58,7 +58,8 @@ struct Landscape: View {
   }
 }
 
-/// What the widget draws: the day's words, and beside them what is to remember, ticked in place
+/// What the widget draws: the day's words under Paris's weather, and beside them what is to remember,
+/// ticked in place
 struct DayView: View {
   private let moment: Moment
   private let family: WidgetFamily
@@ -95,13 +96,29 @@ struct DayView: View {
   }
 
   private func words(_ size: CGFloat) -> some View {
-    Text(moment.glance.words)
-      // The evening's line is a long one
-      .font(.words(moment.glance.words.count > 60 ? min(size, 16) : size))
-      .foregroundStyle(Color.gold)
-      .minimumScaleFactor(0.7)
-      .padding(4)
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+    VStack(alignment: .leading, spacing: 4) {
+      if let weather = moment.weather { box(weather) }
+      Text(moment.glance.words)
+        // The evening's line is a long one
+        .font(.words(moment.glance.words.count > 60 ? min(size, 16) : size))
+        .foregroundStyle(Color.gold)
+        .minimumScaleFactor(0.7)
+        .padding(4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+    }
+  }
+
+  private func box(_ weather: Weather) -> some View {
+    HStack(spacing: 5) {
+      Image(systemName: weather.symbol).font(.system(size: 13)).foregroundStyle(fir)
+      Text("\(weather.degrees)°").font(.strong(13)).foregroundStyle(ink)
+      Text("Paris").font(.label(11.5)).foregroundStyle(faint)
+    }
+    .padding(.horizontal, 10)
+    .frame(height: 26)
+    .background(paper, in: .capsule)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Paris, \(weather.degrees) degrés, \(weather.words)")
   }
 
   private var sheet: some View {
@@ -114,20 +131,19 @@ struct DayView: View {
     .padding(.horizontal, 12)
     .frame(width: 164)
     .frame(maxHeight: .infinity)
-    // Tinted by the system, a widget keeps its shapes alone: a full sheet would hide its words
-    .background(mode == .fullColor ? Color.sheet : Color.white.opacity(0.12), in: .rect(cornerRadius: 16))
+    .background(paper, in: .rect(cornerRadius: 16))
   }
 
   private func row(_ thing: Thing) -> some View {
     HStack(spacing: 8) {
       Button(intent: DoneIntent(thing.id)) {
-        Circle().strokeBorder(mode == .fullColor ? Color.fir : .primary, lineWidth: 1.6).frame(width: 20, height: 20).contentShape(.rect)
+        Circle().strokeBorder(fir, lineWidth: 1.6).frame(width: 20, height: 20).contentShape(.rect)
       }
       .buttonStyle(.plain)
       .accessibilityLabel("C’est fait, \(thing.text)")
       Link(destination: Place.memory.link) {
         VStack(alignment: .leading, spacing: 1) {
-          Text(thing.text).font(.strong(13)).lineLimit(2).foregroundStyle(mode == .fullColor ? Color.ink : .primary)
+          Text(thing.text).font(.strong(13)).lineLimit(2).foregroundStyle(ink)
           if let when = when(thing) { Text(when).font(.label(11.5)).foregroundStyle(faint) }
         }
       }
@@ -135,6 +151,10 @@ struct DayView: View {
     }
   }
 
+  /// Tinted by the system, a widget keeps its shapes alone: a full sheet would hide its words
+  private var paper: Color { mode == .fullColor ? .sheet : .white.opacity(0.12) }
+  private var ink: Color { mode == .fullColor ? .ink : .primary }
+  private var fir: Color { mode == .fullColor ? .fir : .primary }
   private var faint: Color { mode == .fullColor ? .quiet : .secondary }
 
   private func when(_ thing: Thing) -> String? {

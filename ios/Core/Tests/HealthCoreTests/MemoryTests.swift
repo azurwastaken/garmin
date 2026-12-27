@@ -15,9 +15,9 @@ struct MemoryTests {
     let kept = reminders(
       for: [
         thing("late", "2026-12-25"), thing("today past", "2026-12-26"), thing("tonight", "2026-12-26", "19:00"),
-        thing("undated", nil), thing("july", "2027-07-01"), thing("tomorrow", "2026-12-27", "08:30"),
+        thing("undated", nil), thing("summer", "2027-07-01"), thing("tomorrow", "2026-12-27", "08:30"),
       ], after: now)
-    #expect(kept.map(\.id) == ["tonight", "tomorrow", "july"])
+    #expect(kept.map(\.id) == ["tonight", "tomorrow", "summer"])
     #expect(kept.first?.text == "chose tonight")
     #expect(kept.map(\.at.hour) == [19, 8, 9])
     #expect(kept.allSatisfy { $0.at.timeZone?.identifier == "Europe/Paris" })

@@ -41,16 +41,19 @@ public struct Health: Sendable {
     return (response as? HTTPURLResponse)?.statusCode == 200 && said == Data("ok\n".utf8)
   }
 
-  /// The day, what is to remember and the races, a part that is off left out
-  public func visit(at now: Date) async throws(Refusal) -> Visit {
+  /// The day, what is to remember and the races, a part that is off left out. And Paris's weather, the
+  /// last visit's when it does not come
+  public func visit(at now: Date, after last: Visit? = nil) async throws(Refusal) -> Visit {
     async let morning: Result<Morning?, Refusal> = part("/api/morning")
     async let memory: Result<Memory?, Refusal> = part("/api/memory")
     async let races: Result<Races?, Refusal> = part("/api/races")
+    async let weather = forecast()
     return Visit(
       at: now,
       morning: try await morning.get(),
       things: try await memory.get()?.open ?? [],
-      races: try await races.get()?.races.compactMap(\.whole) ?? []
+      races: try await races.get()?.races.compactMap(\.whole) ?? [],
+      weather: await weather ?? last?.weather
     )
   }
 
@@ -67,6 +70,12 @@ public struct Health: Sendable {
   /// The site's usual coffee, now
   public func coffee() async throws(Refusal) -> Coffee {
     try await ask(post(session, "/api/caffeine", ["kind": "double_long"]))
+  }
+
+  /// Another service's, which is told nothing of the session. The day does not wait long for it
+  private func forecast() async -> Forecast? {
+    guard let (said, _) = try? await send(asking(Forecast.paris, within: 5)) else { return nil }
+    return try? JSONDecoder().decode(Forecast.self, from: said)
   }
 
   /// One part of the day, nothing when it is off
@@ -120,8 +129,8 @@ func body(_ data: Data, _ response: URLResponse) throws(Refusal) -> Data {
 
 private struct Refused: Decodable { let message: String }
 
-private func asking(_ url: URL) -> URLRequest {
-  var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+private func asking(_ url: URL, within seconds: TimeInterval = 15) -> URLRequest {
+  var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: seconds)
   request.httpShouldHandleCookies = false
   return request
 }

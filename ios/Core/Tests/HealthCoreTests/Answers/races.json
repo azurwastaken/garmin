@@ -26,8 +26,8 @@
     },
     {
       "_tag": "Broken",
-      "slug": "abimee-2027",
-      "problem": "races/abimee-2027.json : Missing key\n  at [\"date\"]"
+      "slug": "perdue-2027",
+      "problem": "races/perdue-2027.json : Missing key\n  at [\"date\"]"
     }
   ]
 }

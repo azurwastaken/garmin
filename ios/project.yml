@@ -169,4 +169,5 @@ schemes:
       targets:
         Health: all
     test:
-      targets: [HealthTests, HealthUITests]
+      # The app as new first
+      targets: [HealthUITests, HealthTests]

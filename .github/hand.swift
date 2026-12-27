@@ -37,9 +37,9 @@ case "pull", "down":
     event.location = at
     event.post(tap: .cghidEventTap)
   }
-  let by: Int32 = given[1] == "pull" ? 24 : -20
+  let by: Int32 = given[1] == "pull" ? 40 : -20
   wheel(by, 1)
-  for _ in 0..<15 { wheel(by, 2); wait(0.016) }
+  for _ in 0..<(given[1] == "pull" ? 30 : 15) { wheel(by, 2); wait(0.016) }
   wait(0.12)
   picture(given[4])
   wheel(0, 4)

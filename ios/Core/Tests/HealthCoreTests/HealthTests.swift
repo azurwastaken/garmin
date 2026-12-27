@@ -7,7 +7,7 @@ import Testing
 
 @testable import HealthCore
 
-/// The server's own answers, written by src/api/iphone.test.ts
+/// The server's own answers, written by src/api/iphone.test.ts, and Open-Meteo's
 func answer(_ name: String) throws -> Data {
   try Data(contentsOf: #require(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Answers")))
 }

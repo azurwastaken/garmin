@@ -15,7 +15,7 @@ struct DayWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "day", provider: DayProvider()) { Entry(moment: $0) }
       .configurationDisplayName("Ma journée")
-      .description("Ta journée en une phrase, et ce qu’il y a à retenir.")
+      .description("Ta journée en une phrase, ce qu’il y a à retenir, et la météo de Paris (Open-Meteo).")
       .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
   }
 
