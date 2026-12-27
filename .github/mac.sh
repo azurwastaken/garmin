@@ -16,10 +16,10 @@ server() {
     echo "$of" > "$RUNNER_TEMP/built"
   fi
   pkill -f src/server/main.ts; sleep 1
-  root=$RUNNER_TEMP/invented; rm -rf "$root"; mkdir -p "$root/data" "$root/session"
-  if [ -f test/invented.ts ]; then node test/invented.ts "$root"; said 'data made up' $?; else tar xzf .github/invented.tgz -C "$root/data"; fi
+  root=$RUNNER_TEMP/invented; rm -rf "$root"
+  node test/invented.ts "$root"; said 'data made up' $?; mkdir -p "$root/session"
   PATH=$root:$PATH CLAUDE_CODE_OAUTH_TOKEN=made-up-token PORT=3399 HOST=localhost TZ=Europe/Paris HEALTH_THEME=refuge HEALTH_FEATURES=all \
-    DATA_DIR=$root/data DATABASE_PATH=$root/data/garmin.db GARMIN_SESSION_PATH=$root/session/garmin.json WITHINGS_SESSION_PATH=$root/session/withings.json \
+    DATA_DIR=$root/data DATABASE_PATH=$root/garmin.db GARMIN_SESSION_PATH=$root/session/garmin.json WITHINGS_SESSION_PATH=$root/session/withings.json \
     PASSWORD_PATH=$root/session/password AUTH_DATABASE_PATH=$root/session/auth.db SETTINGS_PATH=$root/session/settings.json \
     nohup node src/server/main.ts > "$RUNNER_TEMP/server.log" 2>&1 < /dev/null &
   curl --silent --show-error --fail --retry 40 --retry-delay 1 --retry-all-errors http://localhost:3399/healthz < /dev/null

@@ -77,21 +77,22 @@ enum Reminding {
     let gone = await center.pendingNotificationRequests().map(\.identifier).filter { !planned.contains($0) }
     center.removePendingNotificationRequests(withIdentifiers: gone)
     for reminder in reminders {
-      let content = UNMutableNotificationContent()
-      content.title = "À retenir"
-      content.body = reminder.text
-      content.sound = .default
-      content.categoryIdentifier = category
-      let trigger = UNCalendarNotificationTrigger(dateMatching: reminder.at, repeats: false)
-      try? await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger))
+      await ring(reminder.id, reminder.text, at: UNCalendarNotificationTrigger(dateMatching: reminder.at, repeats: false))
     }
   }
 
   /// A « C’est fait » that was not kept: the same notification back at once, and why
-  static func again(_ request: UNNotificationRequest, _ refusal: Refusal) async {
-    guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return }
-    content.subtitle = refusal.words
-    try? await UNUserNotificationCenter.current()
-      .add(UNNotificationRequest(identifier: request.identifier, content: content, trigger: nil))
+  static func again(_ thing: Thing.ID, _ text: String, _ refusal: Refusal) async {
+    await ring(thing, text, because: refusal.words, at: nil)
+  }
+
+  private static func ring(_ thing: Thing.ID, _ text: String, because: String = "", at trigger: UNNotificationTrigger?) async {
+    let content = UNMutableNotificationContent()
+    content.title = "À retenir"
+    content.subtitle = because
+    content.body = text
+    content.sound = .default
+    content.categoryIdentifier = category
+    try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: thing, content: content, trigger: trigger))
   }
 }

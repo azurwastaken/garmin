@@ -18,10 +18,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   private func show(_ server: Server?) {
     guard let server else {
       Door.shared.opens = nil
+      let kept = (try? Vault.access())?.server
       window?.rootViewController = UIHostingController(
-        rootView: AddressView { [unowned self] server in
+        rootView: AddressView(kept) { [unowned self] server in
           // The same one keeps its session
-          if (try? Vault.access())?.server != server { Vault.keep(.signedOut(server)) }
+          if server != kept { Vault.keep(.signedOut(server)) }
           show(server)
         })
       return

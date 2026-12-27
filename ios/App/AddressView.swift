@@ -5,11 +5,15 @@ import SwiftUI
 struct AddressView: View {
   private let chosen: (Server) -> Void
 
-  @State private var typed = (try? Vault.access())?.server.origin.absoluteString ?? ""
+  @State private var typed: String
   @State private var problem: String?
   @State private var asking = false
 
-  init(_ chosen: @escaping (Server) -> Void) { self.chosen = chosen }
+  /// `kept`: the address so far, already written
+  init(_ kept: Server?, _ chosen: @escaping (Server) -> Void) {
+    self.chosen = chosen
+    _typed = State(initialValue: kept?.origin.absoluteString ?? "")
+  }
 
   var body: some View {
     let sky = Sky(at: .now)

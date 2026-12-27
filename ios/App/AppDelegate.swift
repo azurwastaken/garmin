@@ -38,10 +38,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationC
     _: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler heard: @escaping @Sendable () -> Void
   ) {
     let request = response.notification.request
-    let action = response.actionIdentifier
+    let (thing, text, done) = (request.identifier, request.content.body, response.actionIdentifier == Reminding.done)
     Task { @MainActor in
-      if action == Reminding.done {
-        do throws(Refusal) { try await Round.done(request.identifier, at: .now) } catch { await Reminding.again(request, error) }
+      if done {
+        do throws(Refusal) { try await Round.done(thing, at: .now) } catch { await Reminding.again(thing, text, error) }
       } else {
         Door.shared.enter(.page(.memory))
       }
