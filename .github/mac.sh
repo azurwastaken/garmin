@@ -72,6 +72,12 @@ fresh() {
 ready() { until [ -f "$RUNNER_TEMP/ready" ]; do sleep 1; done; }
 
 sw_vers | sed -n 2p; xcodebuild -version | tail -1
+# What the phone wrote while the first page of round 15 stayed blank
+if [ "$IOS" = 26.5 ]; then
+  within 100 xcrun simctl spawn booted log show --start '2026-12-27 15:48:36' --end '2026-12-27 15:49:56' --style compact --info > "$RUNNER_TEMP/all.log" 2>&1; said 'the log read' $?
+  wc -l "$RUNNER_TEMP/all.log"
+  grep -E ' Health\[| com\.apple\.WebKit| ReportCrash| runningboardd\[' "$RUNNER_TEMP/all.log" | cut -c1-420 | head -6000 > "$OUT/blank.log"; wc -l "$OUT/blank.log"
+fi
 rm -f "$RUNNER_TEMP/ready"
 { server; touch "$RUNNER_TEMP/ready"; } &
 if app && ready; then
