@@ -114,7 +114,7 @@ final class ProbeUITests: XCTestCase {
     XCTAssertNotNil(until(20) { page.hasPrefix("/login complete") })
     sleep(1)
     shot("\(light)-login")
-    print("PROBE", light, "login", page)
+    print("PROBE", light, "login", page, "words shown", app.webViews.staticTexts.count)
     app.buttons["enter"].firstMatch.tap()
     _ = until(15) { page.hasPrefix("/ complete") }
     sleep(2)

@@ -58,7 +58,9 @@ try() {
   tail -n 30 "$RUNNER_TEMP"/server-*.log > "$OUT/server.txt"
 }
 
-xcrun simctl boot 'iPhone 17 Pro' 2>/dev/null &
+# A fresh one: since the round whose test runner died, the simulator paints no web page at all
+xcrun simctl spawn booted log show --last 20m --predicate 'process CONTAINS "WebKit" AND (eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "GPU process" OR eventMessage CONTAINS[c] "terminated")' --style compact 2>/dev/null | tail -40 | cut -c1-260 > "$OUT/webkit.txt"
+xcrun simctl shutdown 'iPhone 17 Pro' 2>/dev/null; xcrun simctl boot 'iPhone 17 Pro' && xcrun simctl bootstatus 'iPhone 17 Pro' -b > /dev/null; said 'simulator started anew' $?
 server & app; built=$?; wait %2 2>/dev/null; wait
 [ $built = 0 ] && LIMIT=540 try -only-testing:HealthUITests/ProbeUITests/test5Night -only-testing:HealthUITests/ProbeUITests/test6Golden -only-testing:HealthUITests/ProbeUITests/test7Day
 said done
