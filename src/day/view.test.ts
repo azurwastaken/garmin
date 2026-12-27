@@ -942,7 +942,8 @@ const reading = (streak: number) =>
               check: null,
             },
             streak,
-            days: [{ day: DAY, state: 'open' }],
+            days: [{ day: DAY, state: 'open', dose: null, amount: null }],
+            this_week: { done: 0, due: 7 },
           },
         ],
       },
@@ -985,6 +986,7 @@ describe('a goal’s action today', () => {
         today: `2026-12-${today}`,
         facts: new Map(),
         resting: new Set(Arr.map(ill, (day) => `2026-12-${day}`)),
+        away: new Set(),
       }
     )
     const input = dayInput({ clock: '12:00', goals: [goal] })
@@ -1012,6 +1014,104 @@ describe('a goal’s action today', () => {
   ]
   test.for(CASES)('%s', ([, given, expected]) => {
     expect(asked(given)).toStrictEqual(expected)
+  })
+})
+
+describe('a goal’s action with a dose, today', () => {
+  const ID = instantOf(at('06:00', '2026-11-02'))
+  const DOSE = { unit: 'min', target: 45, short: 10, step: 5 }
+  // 45 minutes a day, ten on a bad one, with what is noted today; null: ticked alone
+  const studying = (noted?: number | null) => {
+    const amount = noted === null || noted === undefined ? {} : { amount: noted }
+    return goalView(
+      {
+        id: ID,
+        title: 'Finance quantitative',
+        why: null,
+        by: null,
+        state: { kind: 'open' },
+        measure: null,
+        method: {
+          name: 'Une séance',
+          why: null,
+          from: '2026-11-02',
+          actions: [
+            {
+              id: ID,
+              from: '2026-11-02',
+              text: 'Étudier',
+              cue: 'Après le café',
+              per_week: 5,
+              check: null,
+              dose: DOSE,
+            },
+          ],
+          former: [],
+        },
+        past: [],
+        ticks: noted === undefined ? [] : [{ action: ID, day: DAY, ...amount }],
+      },
+      { today: DAY, facts: new Map(), resting: new Set(), away: new Set() }
+    )
+  }
+  const studied = (situation: Partial<Situation> = {}, noted?: number | null) =>
+    Arr.findFirst(
+      dayViewOf(dayInput({ clock: '12:00', goals: [studying(noted)], ...situation })).anytime,
+      (moment) => moment.kind === 'action'
+    )
+
+  test.for([
+    ['nothing yet', undefined, 'now', { amount: null, state: 'open' }],
+    ['six minutes, too few to save it', 6, 'now', { amount: 6, state: 'open' }],
+    ['the short version', 10, 'done', { amount: 10, state: 'saved' }],
+    ['the target', 45, 'done', { amount: 45, state: 'kept' }],
+    ['ticked alone, a whole one', null, 'done', { amount: 45, state: 'kept' }],
+  ] as const)('says its goal, its dose and what is noted: %s', ([, noted, state, dose]) => {
+    expect(studied({}, noted)).toMatchObject({
+      value: {
+        title: 'Étudier',
+        detail: 'Finance quantitative · Après le café',
+        state,
+        tick: { of: 'action', goal: ID, action: ID, dose: { asked: DOSE, ease: null, ...dose } },
+      },
+    })
+  })
+
+  const RED = readings({ hrv: 20, resting_hr: 70 })
+  const LONG = session('Sortie longue', { kind: 'long', minutes: 120 })
+  const HARD = session('Seuil', { kind: 'quality', minutes: 60 })
+  test.for<readonly [string, Partial<Situation>, string | null]>([
+    ['an easy day', { planned: [session('Footing')] }, null],
+    ['a red light', { readings: RED }, 'Feu rouge ce matin. Tu peux te limiter à 10 min.'],
+    [
+      'a night under 6 h 30',
+      { night: night(21_000) },
+      'Tu as dormi 5 h 50. 10 min suffisent pour aujourd’hui.',
+    ],
+    ['a night of 6 h 30', { night: night(23_400) }, null],
+    [
+      'a long run',
+      { planned: [LONG] },
+      'Tu as une sortie longue aujourd’hui. Essaie la version courte.',
+    ],
+    [
+      'a hard session, done already',
+      { planned: [HARD], activities: [activity(1, '07:00', { z45_minutes: 30, minutes: 60 })] },
+      'Tu as une séance dure aujourd’hui. Essaie la version courte.',
+    ],
+    [
+      'a red light before a long run',
+      { readings: RED, planned: [LONG] },
+      'Feu rouge ce matin. Tu peux te limiter à 10 min.',
+    ],
+    [
+      'a hard session the morning swaps for an easy one',
+      { readings: readings({ hrv: 31 }), planned: [HARD] },
+      null,
+    ],
+    ['the morning’s part off', { today_on: false, readings: RED, planned: [LONG] }, null],
+  ])('puts the short version first on a hard day: %s', ([, situation, ease]) => {
+    expect(studied(situation)).toMatchObject({ value: { tick: { dose: { ease } } } })
   })
 })
 

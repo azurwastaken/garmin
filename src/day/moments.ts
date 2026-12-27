@@ -11,7 +11,7 @@ import { boardOf } from '../memory/thing.ts'
 import type { Thing, Things } from '../memory/thing.ts'
 import { AppRoute } from '../ui/routes.ts'
 
-import type { Moment, MomentKind, MomentPlace, MomentState } from './day.ts'
+import type { DoseToday, Moment, MomentKind, MomentPlace, MomentState } from './day.ts'
 import type { WeekActivity } from './week.ts'
 import { dayMinute, dayOrder, minutesSaid } from './words.ts'
 
@@ -53,10 +53,13 @@ export interface ActionToday {
   readonly goal: Instant
   readonly action: Instant
   readonly text: string
-  readonly cue: string
-  readonly kept: boolean
+  // When it is done, its goal named before it when it has a dose
+  readonly detail: string
+  // Its day holds, whole or by its short version
+  readonly done: boolean
   // Ticked by hand; one read from the data has no tick
   readonly by_hand: boolean
+  readonly dose: DoseToday | null
 }
 
 export interface MomentsInput {
@@ -339,11 +342,13 @@ const actionOf = (action: ActionToday): Draft =>
     id: `action:${action.goal}:${action.action}`,
     kind: 'action',
     clock: null,
-    state: action.kept ? 'done' : 'ahead',
+    state: action.done ? 'done' : 'ahead',
     title: action.text,
-    detail: action.cue,
+    detail: action.detail,
     href: AppRoute.Goals.href(),
-    tick: action.by_hand ? { of: 'action', goal: action.goal, action: action.action } : null,
+    tick: action.by_hand
+      ? { of: 'action', goal: action.goal, action: action.action, dose: action.dose }
+      : null,
   })
 
 const weighOf = (weigh: boolean): Array<Draft> =>

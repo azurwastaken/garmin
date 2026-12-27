@@ -1,4 +1,6 @@
 import type { Instant } from '../caffeine/intake.ts'
+import type { ActionDay } from '../goals/adherence.ts'
+import type { Dose } from '../goals/goal.ts'
 import type { SessionKind } from '../morning/decision.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import type { Slug } from '../races/slug.ts'
@@ -48,10 +50,23 @@ export type MomentState = 'done' | 'late' | 'now' | 'ahead' | 'missed'
 // Whose colour a moment takes on the home page
 export type MomentPlace = 'day' | 'sport' | 'meals' | 'health' | 'ahead'
 
-// What a tap on a moment's box writes: ChangeThing (done), or TickAction (today)
+// The dose of a goal's action today: what a time of it asks, how much of it is noted and what that
+// makes of the day; ease: on a hard day, why its short version is enough
+export interface DoseToday extends Pick<ActionDay, 'amount' | 'state'> {
+  readonly asked: Dose
+  readonly ease: string | null
+}
+
+// What a tap on a moment's box writes: ChangeThing (done), or TickAction (today); dose: null for an
+// action without one
 export type Tick =
   | { readonly of: 'thing'; readonly id: Instant }
-  | { readonly of: 'action'; readonly goal: Instant; readonly action: Instant }
+  | {
+      readonly of: 'action'
+      readonly goal: Instant
+      readonly action: Instant
+      readonly dose: DoseToday | null
+    }
 
 export interface Moment {
   // Stable from one read to the next

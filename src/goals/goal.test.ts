@@ -1,13 +1,19 @@
-import { Array as Arr, Result } from 'effect'
+import { Array as Arr, Result, Schema } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
 
 import {
+  ActionInputJson,
   actionTyped,
+  changedGoal,
   createdGoal,
   editedGoal,
+  followable,
+  formsOf,
+  GoalsJson,
   goalTyped,
+  METRICS,
   needsBody,
   openOf,
   planTyped,
@@ -18,13 +24,23 @@ import {
   withTick,
   withValue,
 } from './goal.ts'
-import type { Action, Goal, Method, OpenGoal, Plan, TypedAction } from './goal.ts'
+import type {
+  Action,
+  ActionInput,
+  Dose,
+  Goal,
+  Method,
+  OpenGoal,
+  Plan,
+  TypedAction,
+} from './goal.ts'
 
 // A goal's changes, without I/O: its states, its methods, its ticks and values, and its forms
 
-// 11:00 in Paris on the 24th, and a later day
+// 11:00 in Paris on the 24th, and two later days
 const AT = Date.parse('2026-12-24T10:00:00.000Z')
 const LATER = Date.parse('2027-01-05T10:00:00.000Z')
+const LAST = Date.parse('2027-01-12T10:00:00.000Z')
 
 const GOAL_ID = instantOf(Date.parse('2026-11-01T08:00:00.000Z'))
 const READ = instantOf(Date.parse('2026-12-01T08:00:00.000Z'))
@@ -240,6 +256,265 @@ describe('a goal’s method', () => {
   })
 })
 
+describe('a dose', () => {
+  const DOSE: Dose = { unit: 'min', target: 45, short: 10, step: 5 }
+  const PAGES: Dose = { unit: 'pages', target: 10, short: 2, step: 2 }
+  const isInput = Schema.is(ActionInputJson)
+
+  test.for([
+    ['45 min, 10 at the least', DOSE, true],
+    ['a short version as long as the target', { ...DOSE, short: 45 }, false],
+    ['a target of nothing', { ...DOSE, target: 0, short: 0 }, false],
+    ['no unit', { ...DOSE, unit: '' }, false],
+    ['half pages', { unit: 'pages', target: 2.5, short: 0.5, step: 0.5 }, true],
+    ['none', null, true],
+  ] as const)('%s', ([, dose, expected]) => {
+    const { id: _id, from: _from, ...input } = READING
+    expect(isInput({ ...input, dose })).toBe(expected)
+  })
+
+  test('reads minutes however they are written', () => {
+    const { id: _id, from: _from, ...input } = READING
+    const read = Schema.decodeResult(ActionInputJson)
+    for (const [unit, expected] of [
+      ['min', 'min'],
+      ['Minutes', 'min'],
+      ['mn.', 'min'],
+      ['pages', 'pages'],
+    ]) {
+      expect(read({ ...input, dose: { ...DOSE, unit: unit ?? '' } })).toStrictEqual(
+        Result.succeed({ ...input, dose: { ...DOSE, unit: expected } })
+      )
+    }
+  })
+
+  test('is for an action ticked by hand: the data already say how much', () => {
+    expect(Result.isSuccess(followable(METRICS, [{ ...READING, dose: DOSE }]))).toBe(true)
+    expect(Result.isSuccess(followable(METRICS, [{ ...WALKING, dose: null }]))).toBe(true)
+    expect(followable(METRICS, [READING, { ...WALKING, dose: DOSE }])).toStrictEqual(
+      Result.fail('La mesure valide cette action : elle n’a pas de durée à noter.')
+    )
+  })
+
+  const changed = (one: OpenGoal, change: Partial<ActionInput>, at: number) => {
+    const [action = READING] = one.method?.actions ?? []
+    const { id: _id, from: _from, ...input } = action
+    return opened(withAction(one, READ, { ...input, ...change }, at))
+  }
+  // Reading adapted on the 24th of December, then on the 5th and the 12th of January
+  const adapted = (...changes: ReadonlyArray<Partial<ActionInput>>) =>
+    Arr.reduce(Arr.zip(changes, [AT, LATER, LAST]), goal, (now, [change, at]) =>
+      changed(now, change, at)
+    )
+  const daysOf = ({ method }: OpenGoal) =>
+    Arr.flatMap(method === null ? [] : [method], (one) =>
+      Arr.map(
+        Arr.flatMap(Arr.take(one.actions, 1), (action) => formsOf(one, action)),
+        ({ action, since }) => [action.from, since]
+      )
+    )
+
+  test.for([
+    {
+      name: 'a dose given, then raised: the same action goes on',
+      changes: [{ dose: DOSE }, { dose: { ...DOSE, target: 50 } }],
+      expected: [
+        ['2026-12-01', '2026-12-01'],
+        ['2026-12-24', '2026-12-01'],
+        ['2027-01-05', '2026-12-01'],
+      ],
+    },
+    {
+      name: 'another unit: minutes and pages do not add up',
+      changes: [{ dose: DOSE }, { dose: PAGES }],
+      expected: [
+        ['2026-12-01', '2026-12-01'],
+        ['2026-12-24', '2026-12-01'],
+        ['2027-01-05', '2027-01-05'],
+      ],
+    },
+    {
+      name: 'another unit after a time without a dose: still two units',
+      changes: [{ dose: DOSE }, { dose: null }, { dose: PAGES }],
+      expected: [
+        ['2026-12-01', '2026-12-01'],
+        ['2026-12-24', '2026-12-01'],
+        ['2027-01-05', '2026-12-01'],
+        ['2027-01-12', '2027-01-12'],
+      ],
+    },
+    {
+      name: 'minutes again after a time without a dose: it goes on',
+      changes: [{ dose: DOSE }, { dose: null }, { dose: DOSE }],
+      expected: [
+        ['2026-12-01', '2026-12-01'],
+        ['2026-12-24', '2026-12-01'],
+        ['2027-01-05', '2026-12-01'],
+        ['2027-01-12', '2026-12-01'],
+      ],
+    },
+    {
+      name: 'saved again as it was, without a dose: it starts again, as before the doses',
+      changes: [{}],
+      expected: [
+        ['2026-12-01', '2026-12-01'],
+        ['2026-12-24', '2026-12-24'],
+      ],
+    },
+    {
+      name: 'other words, then its dose: it starts again once',
+      changes: [{ text: 'Lire au lit' }, { dose: DOSE }],
+      expected: [
+        ['2026-12-01', '2026-12-01'],
+        ['2026-12-24', '2026-12-24'],
+        ['2027-01-05', '2026-12-24'],
+      ],
+    },
+    {
+      name: 'another moment, fewer times a week',
+      changes: [{ cue: 'au lit' }, { per_week: 3 }],
+      expected: [
+        ['2026-12-01', '2026-12-01'],
+        ['2026-12-24', '2026-12-24'],
+        ['2027-01-05', '2027-01-05'],
+      ],
+    },
+    {
+      name: 'read from the steps',
+      changes: [{ check: { metric: 'steps', at_least: 8000 } }],
+      expected: [
+        ['2026-12-01', '2026-12-01'],
+        ['2026-12-24', '2026-12-24'],
+      ],
+    },
+  ] as const)('$name', ({ changes, expected }) => {
+    expect(daysOf(adapted(...changes))).toStrictEqual(expected)
+  })
+
+  test('keeps the forms of each action apart', () => {
+    const walked = opened(withAction(goal, WALK, { ...WALKING, per_week: 5 }, AT))
+    expect(daysOf(walked)).toStrictEqual([['2026-12-01', '2026-12-01']])
+  })
+
+  test('takes the day’s total, replaced and never added to; without one the day is whole', () => {
+    const dosed = adapted({ dose: DOSE })
+    const today = { action: READ, day: '2026-12-24', done: true }
+    const first = opened(withTick(dosed, { ...today, amount: 30 }, AT))
+    expect(first.ticks).toStrictEqual([
+      ...goal.ticks,
+      { action: READ, day: '2026-12-24', amount: 30 },
+    ])
+    const second = opened(withTick(first, { ...today, amount: 45 }, AT))
+    expect(second.ticks).toStrictEqual([
+      ...goal.ticks,
+      { action: READ, day: '2026-12-24', amount: 45 },
+    ])
+    expect(opened(withTick(second, today, AT)).ticks).toStrictEqual([
+      ...goal.ticks,
+      { action: READ, day: '2026-12-24' },
+    ])
+    expect(opened(withTick(second, { ...today, done: false }, AT)).ticks).toStrictEqual(goal.ticks)
+  })
+
+  test.for([
+    ['raised, the same minutes', { ...DOSE, target: 50 }, 45, [{ amount: 45 }]],
+    ['in pages, the minutes no page reads', PAGES, 45, []],
+    ['given up, six minutes no whole time', null, 6, []],
+    ['in pages, a tick alone still a whole one', PAGES, null, [{}]],
+  ] as const)('changed the day it was noted: %s', ([, dose, amount, expected]) => {
+    const noted = amount === null ? {} : { amount }
+    const tick = { action: READ, day: '2026-12-24' }
+    const ticked = opened(withTick(adapted({ dose: DOSE }), { ...tick, done: true, ...noted }, AT))
+    expect(changed(ticked, { dose }, AT).ticks).toStrictEqual([
+      ...goal.ticks,
+      ...Arr.map(expected, (left) => ({ ...tick, ...left })),
+    ])
+  })
+
+  test('raised, leaves the days before to be ticked, each by what it asked then', () => {
+    const dosed = adapted({ dose: DOSE })
+    const before = { action: READ, day: '2026-12-22', done: true }
+    expect(Result.isSuccess(withTick(dosed, before, AT))).toBe(true)
+    // No dose yet that day: an amount would be kept unseen
+    expect(withTick(dosed, { ...before, amount: 45 }, AT)).toStrictEqual(
+      Result.fail('Ce jour-là, cette action n’avait pas de durée : coche-la sans durée.')
+    )
+    // Other words began on the 24th: the days before were not this action's
+    expect(withTick(adapted({ text: 'Lire au lit' }), before, AT)).toStrictEqual(
+      Result.fail('Ce jour est avant le début de cette action.')
+    )
+  })
+})
+
+describe('the goals in front', () => {
+  const input = { title: 'Apprendre à cuisiner', why: null, by: null, measure: null }
+  const CROWDED = 'Deux objectifs sont déjà en avant. Passe-en un en entretien d’abord.'
+  const numbered = (n: number, extra: Partial<Goal> = {}): Goal => ({
+    ...goal,
+    id: instantOf(Date.parse('2026-11-01T08:00:00.000Z') + n),
+    ...extra,
+  })
+  const focus = { priority: 'focus' } as const
+  const TWO = [numbered(1, focus), numbered(2, focus), numbered(3)]
+
+  test('are two at most when one is created, a closed one not counted', () => {
+    expect(createdGoal(TWO, { ...input, ...focus }, AT)).toStrictEqual(Result.fail(CROWDED))
+    expect(
+      succeeded(createdGoal(TWO, { ...input, priority: 'maintain' }, AT)).answer
+    ).toMatchObject({ priority: 'maintain' })
+    const closed = [
+      numbered(1, focus),
+      numbered(2, { ...focus, state: { kind: 'dropped', on: '2026-12-20' } }),
+    ]
+    expect(Result.isSuccess(createdGoal(closed, { ...input, ...focus }, AT))).toBe(true)
+  })
+
+  test('are two at most when one is changed or opened again', () => {
+    const third = numbered(3).id
+    const forward = (one: Goal) =>
+      Result.flatMap(openOf(one), (open) => editedGoal(open, focus, AT))
+    expect(changedGoal(TWO, third, forward)).toStrictEqual(Result.fail(CROWDED))
+    const closed = numbered(3, { ...focus, state: { kind: 'reached', on: '2026-12-24' } })
+    expect(
+      changedGoal([...Arr.take(TWO, 2), closed], third, (one) => withState(one, 'open', AT))
+    ).toStrictEqual(Result.fail(CROWDED))
+  })
+
+  test('a file that already held three still takes every other change', () => {
+    const three = [...Arr.take(TWO, 2), numbered(3, focus)]
+    const ticked = changedGoal(three, numbered(1).id, (one) =>
+      Result.flatMap(openOf(one), (open) =>
+        withTick(open, { action: READ, day: '2026-12-24', done: true }, AT)
+      )
+    )
+    expect(Result.isSuccess(ticked)).toBe(true)
+  })
+})
+
+describe('the file', () => {
+  test('of before the doses reads as it was written', () => {
+    const before = [{ ...goal, obstacle: 'le téléphone', needs_body: true }]
+    expect(Schema.decodeResult(GoalsJson)(before)).toStrictEqual(Result.succeed(before))
+  })
+
+  test('keeps a dose, the amounts, the priority and the delay', () => {
+    const dosed = { ...READING, dose: { unit: 'min', target: 45, short: 10, step: 5 } }
+    const now = [
+      {
+        ...goal,
+        priority: 'focus',
+        result_after_days: 90,
+        method: { ...METHOD, actions: [dosed] },
+        ticks: [{ action: READ, day: '2026-12-20', amount: 10 }],
+      },
+    ]
+    expect(Schema.decodeUnknownResult(GoalsJson)(now)).toStrictEqual(Result.succeed(now))
+    const [first] = now
+    expect(Schema.is(GoalsJson)([{ ...first, result_after_days: 6 }])).toBe(false)
+    expect(Schema.is(GoalsJson)([{ ...first, result_after_days: 366 }])).toBe(false)
+  })
+})
+
 describe('a tick', () => {
   // Reading began on 1 November
   const early: OpenGoal = {
@@ -346,8 +621,10 @@ describe('the forms', () => {
     per_week: '5',
     metric: null,
     than: '',
+    dose: null,
     ...extra,
   })
+  const MINUTES = { unit: ' min ', target: '45', short: '10', step: '5' }
 
   test.for([
     { name: 'by hand', given: {}, expected: { check: null } },
@@ -365,6 +642,46 @@ describe('the forms', () => {
       name: 'a bedtime',
       given: { metric: 'bedtime', than: ' 23:30 ' },
       expected: { check: { metric: 'bedtime', before: '23:30' } },
+    },
+    {
+      name: 'a dose, its unit trimmed',
+      given: { dose: MINUTES },
+      expected: { check: null, dose: { unit: 'min', target: 45, short: 10, step: 5 } },
+    },
+    {
+      name: 'half pages',
+      given: { dose: { unit: 'pages', target: '2,5', short: '0,5', step: '0,5' } },
+      expected: { check: null, dose: { unit: 'pages', target: 2.5, short: 0.5, step: 0.5 } },
+    },
+    {
+      name: 'ten thousand steps counted by hand',
+      given: { dose: { unit: 'pas', target: '10500', short: '3000', step: '500' } },
+      expected: { check: null, dose: { unit: 'pas', target: 10_500, short: 3000, step: 500 } },
+    },
+    {
+      name: 'steps, the dose typed before left out',
+      given: { metric: 'steps', than: '8000', dose: MINUTES },
+      expected: { check: { metric: 'steps', at_least: 8000 } },
+    },
+    {
+      name: 'a dose without its unit',
+      given: { dose: { ...MINUTES, unit: '' } },
+      expected: 'Écris l’unité : min, pages.',
+    },
+    {
+      name: 'a target of nothing',
+      given: { dose: { ...MINUTES, target: '0' } },
+      expected: 'Cible : un nombre, 100\u202F000 au plus.',
+    },
+    {
+      name: 'a step that is no number',
+      given: { dose: { ...MINUTES, step: 'cinq' } },
+      expected: 'Pas : un nombre, 100\u202F000 au plus.',
+    },
+    {
+      name: 'a short version over the target',
+      given: { dose: { ...MINUTES, short: '45' } },
+      expected: 'La version courte doit rester sous la cible.',
     },
     { name: 'no action', given: { text: ' ' }, expected: 'Écris l’action.' },
     { name: 'no cue', given: { cue: '' }, expected: 'Écris quand tu la fais : « après … ».' },
@@ -394,17 +711,20 @@ describe('the forms', () => {
     expect(Result.isFailure(result) ? result.failure : result.success).toStrictEqual(
       typeof expected === 'string'
         ? expected
-        : { text: 'Lire dix pages', cue: 'après le café', per_week: 5, ...expected }
+        : { text: 'Lire dix pages', cue: 'après le café', per_week: 5, dose: null, ...expected }
     )
   })
 
-  test('shows an action as typed, and reads it back', () => {
-    const action = {
-      text: 'Couché',
+  test.for([
+    ['a bedtime', { check: { metric: 'bedtime', before: '23:30' }, dose: null }],
+    ['a dose', { check: null, dose: { unit: 'pages', target: 2.5, short: 0.5, step: 0.5 } }],
+  ] as const)('shows an action as typed, and reads it back: %s', ([, extra]) => {
+    const action: ActionInput = {
+      text: 'Lire',
       cue: 'quand l’alarme sonne',
       per_week: 5,
-      check: { metric: 'bedtime', before: '23:30' },
-    } as const
+      ...extra,
+    }
     expect(succeeded(actionTyped(typedAction(action)))).toStrictEqual(action)
   })
 
@@ -415,7 +735,9 @@ describe('the forms', () => {
     ).toStrictEqual({
       name: 'Le soir',
       why: null,
-      actions: [{ text: 'Lire dix pages', cue: 'après le café', per_week: 5, check: null }],
+      actions: [
+        { text: 'Lire dix pages', cue: 'après le café', per_week: 5, check: null, dose: null },
+      ],
     })
     expect(planTyped({ name: 'Le soir', actions: [empty, empty] })).toStrictEqual(
       Result.fail('Écris au moins une action.')

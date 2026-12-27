@@ -18,7 +18,8 @@ import { longDay, shortDate, spanWords, withYear } from '../format.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
-import { sumOf, tallyOf } from '../goals/adherence.ts'
+import { sumOf } from '../goals/adherence.ts'
+import type { ActionAdherence, Rate } from '../goals/adherence.ts'
 import { metricsOf } from '../goals/facts.ts'
 import { Goals } from '../goals/goals.ts'
 import type { GoalView } from '../goals/plans.ts'
@@ -532,20 +533,28 @@ export const memory = Effect.gen(function* () {
 })
 export type MemoryView = Effect.Success<typeof memory>
 
-// The open goals' actions over a week, each against its times a week. A goal's days go back two
-// weeks: nothing is said of a week they do not hold from its Monday
+// The open goals' actions over a week, each against its times a week. Of a week older than the last
+// one, or to come, nothing is said
 export const goalsOver = (
   goals: ReadonlyArray<GoalView>,
-  week: string
-): NonNullable<WeekInputs['goals']> =>
-  pipe(
+  week: string,
+  today: string
+): NonNullable<WeekInputs['goals']> => {
+  const monday = mondayOf(today)
+  const askedOf = ({ this_week, series }: ActionAdherence): ReadonlyArray<Rate> => {
+    if (week === monday) {
+      return [this_week]
+    }
+    return week === addDays(monday, -7) && series.last !== null ? [series.last.rate] : []
+  }
+  return pipe(
     goals,
     Arr.filter((goal) => goal.state.kind === 'open'),
     Arr.flatMap((goal) => goal.followed?.adherence.actions ?? []),
-    Arr.filter(({ days }) => Arr.some(days, (one) => one.day === week)),
-    Arr.map(({ action, days }) => tallyOf(action.per_week, week, days)),
+    Arr.flatMap(askedOf),
     sumOf
   )
+}
 
 // The week's page (/semaine): the week of the Monday asked (this one by default) as the coach reads
 // it (coach/week.ts), each optional part read only while it is on. Today's decision is the
@@ -603,7 +612,9 @@ export const week = (asked: string | undefined) =>
             (trend) => ({ label: trend.names?.label ?? trend.structure, worst: trend.max_pain })
           )
         : null,
-      goals: on('goals') ? goalsOver(yield* Goals.use((service) => service.views), monday) : null,
+      goals: on('goals')
+        ? goalsOver(yield* Goals.use((service) => service.views), monday, today)
+        : null,
       // Its trend is today's: nothing to say of another week
       weight:
         current && nutrition?.trend.kind === 'measured'

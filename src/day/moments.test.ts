@@ -190,17 +190,19 @@ describe('the moments', () => {
             goal: GOAL,
             action: WALK,
             text: 'Marcher 20 min',
-            cue: 'après le déjeuner',
-            kept: false,
+            detail: 'après le déjeuner',
+            done: false,
             by_hand: true,
+            dose: null,
           },
           {
             goal: GOAL,
             action: SLEEP,
             text: 'Dormir 7 h',
-            cue: 'le soir',
-            kept: true,
+            detail: 'le soir',
+            done: true,
             by_hand: false,
+            dose: null,
           },
         ],
         sessions: [
@@ -235,7 +237,7 @@ describe('the moments', () => {
       id: `action:${GOAL}:${WALK}`,
       detail: 'après le déjeuner',
       place: 'ahead',
-      tick: { of: 'action', goal: GOAL, action: WALK },
+      tick: { of: 'action', goal: GOAL, action: WALK, dose: null },
     })
     expect(anytime[4]?.tick).toBeNull()
     expect(anytime[1]).toMatchObject({ minutes: 45, sport: 'running', place: 'sport' })

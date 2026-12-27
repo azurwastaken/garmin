@@ -53,7 +53,7 @@ const READING_TODAY = moment({
   place: 'ahead',
   title: 'Lire dix pages',
   detail: 'avant de dormir',
-  tick: { of: 'action', goal: GOAL, action: READ },
+  tick: { of: 'action', goal: GOAL, action: READ, dose: null },
 })
 
 const dayOf = (situation: Partial<Situation> = {}): DayView =>

@@ -1,4 +1,14 @@
-import { Array as Arr, Option, Order, Result, Schema, String as Str, pipe } from 'effect'
+import {
+  Array as Arr,
+  Equal,
+  Option,
+  Order,
+  Result,
+  Schema,
+  SchemaTransformation,
+  String as Str,
+  pipe,
+} from 'effect'
 
 import { ClockSchema, freeInstants, instantOf, InstantSchema } from '../caffeine/intake.ts'
 import type { Instant } from '../caffeine/intake.ts'
@@ -7,7 +17,7 @@ import { FEATURE_LABELS } from '../features.ts'
 import { fmt } from '../format.ts'
 import type { Changed } from '../json-files.ts'
 import { StatusDay } from '../morning/status.ts'
-import { typedNumber } from '../numbers.ts'
+import { fieldNumber, typedNumber } from '../numbers.ts'
 import { Between, Text } from '../nutrition/plan.ts'
 
 // A life goal, without I/O: its method (one to three actions, each with its cue, its times a week
@@ -46,10 +56,6 @@ const CHECKS = [
   atLeast('protein_g'),
 ] as const
 
-// The checks of these metrics only (what Claude may propose while some parts are off)
-export const checkOf = (metrics: ReadonlyArray<Metric>) =>
-  Schema.Union(Arr.filter(CHECKS, (check) => metrics.includes(check.fields.metric.literal)))
-
 const CheckJson = Schema.Union(CHECKS)
 export type Check = typeof CheckJson.Type
 export type Metric = Check['metric']
@@ -64,41 +70,107 @@ export const METRICS: ReadonlyArray<Metric> = Arr.map(
 const fromNoon = (clock: string) => (minuteOf(clock) + 720) % 1440
 
 const PART_OFF = `Cette action se lit dans tes repas, et la partie ${FEATURE_LABELS.nutrition.name} est éteinte.`
+const DOSE_READ = 'La mesure valide cette action : elle n’a pas de durée à noter.'
 
-// Actions read only from the metrics of the parts on: the meals' are off with nutrition
-export const readable = (
+// Actions read only from the metrics of the parts on (the meals' are off with nutrition), a dose only
+// for one ticked by hand: the data already say how much of the others was done
+export const followable = (
   metrics: ReadonlyArray<Metric>,
   actions: ReadonlyArray<ActionInput>
-): Result.Result<void, string> =>
-  Arr.every(actions, (action) => action.check === null || metrics.includes(action.check.metric))
+): Result.Result<void, string> => {
+  const checks = Arr.filter(actions, ({ check }) => check !== null)
+  if (Arr.some(checks, (action) => doseOf(action) !== null)) {
+    return Result.fail(DOSE_READ)
+  }
+  return Arr.every(checks, ({ check }) => check === null || metrics.includes(check.metric))
     ? Result.void
     : Result.fail(PART_OFF)
+}
 
 // A day's value against the check; a bedtime on the clock itself is on time
 export const meets = (check: Check, value: number) =>
   check.metric === 'bedtime' ? value <= fromNoon(check.before) : value >= check.at_least
 
-const actionInputOf = <C extends Schema.Top>(check: C) =>
+const MAX_AMOUNT = 100_000
+
+// So much of an action, in its dose's unit
+export const AmountJson = Schema.Finite.check(
+  Schema.isGreaterThan(0),
+  Schema.isLessThanOrEqualTo(MAX_AMOUNT)
+)
+const isAmount = Schema.is(AmountJson)
+
+const SHORT_OVER = 'La version courte doit rester sous la cible.'
+
+// Minutes have one spelling, whoever wrote them: the timer runs for them alone, and two units would
+// start the action again
+const MINUTES = /^(?:min|mins|mn|minutes?)\.?$/iu
+const UnitJson = Text(20).pipe(
+  Schema.decodeTo(
+    Text(20),
+    SchemaTransformation.transform({
+      decode: (unit) => (MINUTES.test(unit) ? 'min' : unit),
+      encode: (unit) => unit,
+    })
+  )
+)
+
+// How much a time of an action is
+const DoseJson = Schema.Struct({
+  unit: UnitJson,
+  target: AmountJson,
+  short: AmountJson.annotate({
+    description: 'The version of a bad day, under the target: it still saves the day',
+  }),
+  step: AmountJson.annotate({ description: 'What the target goes up or down by' }),
+}).check(Schema.makeFilter((dose) => dose.short < dose.target || SHORT_OVER))
+export type Dose = typeof DoseJson.Type
+
+const actionOf = <C extends Schema.Top, D extends Schema.Top>(check: C, dose: D) =>
   Schema.Struct({
     text: Text(200),
     // When it is done: « après le déjeuner »
     cue: Text(200),
     per_week: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 7 })),
-    check: Schema.NullOr(check),
+    check,
+    dose,
   })
 
-// What Claude proposes, what is written by hand, what start_method takes
-export const planOf = <C extends Schema.Top>(check: C) =>
+const planOf = <A extends Schema.Top>(action: A) =>
   Schema.Struct({
     name: Text(120),
     why: Schema.NullOr(Text(1000)),
-    actions: Schema.Array(actionInputOf(check)).check(Schema.isBetweenLength(1, 3)),
+    actions: Schema.Array(action).check(Schema.isBetweenLength(1, 3)),
   })
 
-export const ActionInputJson = actionInputOf(CheckJson)
+// The dose is absent from the actions written before it was asked
+export const ActionInputJson = actionOf(
+  Schema.NullOr(CheckJson),
+  Schema.optionalKey(Schema.NullOr(DoseJson))
+)
 export type ActionInput = typeof ActionInputJson.Type
-export const PlanJson = planOf(CheckJson)
+// An action adapted takes every field: a dose left out would be lost without a word
+export const AdaptedActionJson = actionOf(Schema.NullOr(CheckJson), Schema.NullOr(DoseJson))
+type AdaptedAction = typeof AdaptedActionJson.Type
+export const PlanJson = planOf(ActionInputJson)
 export type Plan = typeof PlanJson.Type
+
+// What Claude may propose while some parts are off, as `followable` takes it: an action read from one
+// of these metrics, or one ticked by hand. Two shapes, so that the JSON Schema it is held to says it
+export const proposedPlanOf = (metrics: ReadonlyArray<Metric>) => {
+  const checks = Arr.filter(CHECKS, (check) => metrics.includes(check.fields.metric.literal))
+  return planOf(
+    Schema.Union([
+      actionOf(Schema.Union(checks), Schema.Null),
+      actionOf(Schema.Null, Schema.NullOr(DoseJson)),
+    ])
+  )
+}
+
+export const doseOf = (action: Pick<ActionInput, 'dose'>): Dose | null => action.dose ?? null
+
+// « 45 min », « 2,5 pages »
+export const amountWords = (amount: number, unit: string) => `${fmt(amount, 2)} ${unit}`
 
 // An action of a method: its id, and the day its present form began
 const ActionJson = Schema.Struct({ id: InstantSchema, from: StatusDay, ...ActionInputJson.fields })
@@ -152,8 +224,18 @@ export const StateKindJson = Schema.Literals(['open', 'reached', 'dropped'])
 // What has stopped the person so far: the methods must get around it
 export const ObstacleJson = Schema.NullOr(Text(1000))
 
-// Said by the person: an injury excuses the goal's days, or not (see needsBody)
-const NeedsBodyJson = Schema.optionalKey(Schema.Boolean)
+// In front, two goals at most, or only kept going
+export const PriorityJson = Schema.Literals(['focus', 'maintain'])
+// After how many days of a method its measure should have moved
+export const ResultAfterJson = Schema.Int.check(Schema.isBetween({ minimum: 7, maximum: 365 }))
+
+// What the person may say of a goal besides, absent until then
+const saidFields = {
+  // An injury excuses the goal's days, or not (see needsBody)
+  needs_body: Schema.optionalKey(Schema.Boolean),
+  priority: Schema.optionalKey(PriorityJson),
+  result_after_days: Schema.optionalKey(ResultAfterJson),
+}
 
 const GoalJson = Schema.Struct({
   id: InstantSchema,
@@ -161,7 +243,7 @@ const GoalJson = Schema.Struct({
   why: Schema.NullOr(Text(1000)),
   // Absent from the goals written before it was asked
   obstacle: Schema.optionalKey(ObstacleJson),
-  needs_body: NeedsBodyJson,
+  ...saidFields,
   by: Schema.NullOr(StatusDay),
   state: GoalStateJson,
   measure: Schema.NullOr(MeasureJson),
@@ -175,8 +257,15 @@ const GoalJson = Schema.Struct({
       ended: Schema.Literals(['replaced', 'closed']),
     })
   ),
-  // The days an action checked by hand was done
-  ticks: Schema.Array(Schema.Struct({ action: InstantSchema, day: StatusDay })),
+  // The days an action checked by hand was done, and how much of it that day in all; without an
+  // amount, the whole of what it asked
+  ticks: Schema.Array(
+    Schema.Struct({
+      action: InstantSchema,
+      day: StatusDay,
+      amount: Schema.optionalKey(AmountJson),
+    })
+  ),
 })
 export type Goal = typeof GoalJson.Type
 export type OpenGoal = Goal & { readonly state: { readonly kind: 'open' } }
@@ -189,7 +278,7 @@ export const GoalInputJson = Schema.Struct({
   title: Text(200),
   why: Schema.NullOr(Text(1000)),
   obstacle: Schema.optionalKey(ObstacleJson),
-  needs_body: NeedsBodyJson,
+  ...saidFields,
   by: Schema.NullOr(StatusDay),
   measure: Schema.NullOr(MeasureInputJson),
 })
@@ -201,6 +290,7 @@ const CLOSED = 'Cet objectif est terminé. Rouvre-le d’abord.'
 const GONE = 'Cet objectif n’existe plus.'
 const PAST = 'Cette date est déjà passée.'
 const NO_ACTION = 'Cette action n’est plus dans la méthode suivie.'
+const CROWDED = 'Deux objectifs sont déjà en avant. Passe-en un en entretien d’abord.'
 
 const todayOf = (at: number) => parisWall(at).day
 
@@ -217,6 +307,17 @@ const freeInstant = (taken: ReadonlySet<string>, at: number): Instant =>
     Arr.head,
     Option.getOrElse(() => instantOf(at))
   )
+
+const inFront = (goals: GoalList) =>
+  Arr.filter(goals, (goal) => isOpen(goal) && goal.priority === 'focus').length
+
+// Two open goals in front at most, whatever put one there; a file that holds more may keep them
+const roomy =
+  (before: GoalList) =>
+  (changed: Changed<GoalList, Goal>): Result.Result<Changed<GoalList, Goal>, string> =>
+    inFront(changed.next) > Math.max(2, inFront(before))
+      ? Result.fail(CROWDED)
+      : Result.succeed(changed)
 
 export const createdGoal = (
   current: GoalList | null,
@@ -236,7 +337,7 @@ export const createdGoal = (
     past: [],
     ticks: [],
   }
-  return Result.succeed({ next: [...goals, goal], answer: goal })
+  return roomy(goals)({ next: [...goals, goal], answer: goal })
 }
 
 export const goalOf = (goals: GoalList, id: Instant): Result.Result<Goal, string> =>
@@ -252,11 +353,14 @@ export const changedGoal = (
   change: (goal: Goal) => Result.Result<Goal, string>
 ): Result.Result<Changed<GoalList, Goal>, string> => {
   const goals = current ?? []
-  return Result.flatMap(goalOf(goals, id), (goal) =>
-    Result.map(change(goal), (next) => ({
+  return pipe(
+    goalOf(goals, id),
+    Result.flatMap(change),
+    Result.map((next) => ({
       next: Arr.map(goals, (other) => (other.id === id ? next : other)),
       answer: next,
-    }))
+    })),
+    Result.flatMap(roomy(goals))
   )
 }
 
@@ -384,7 +488,8 @@ const followedAction = (
 }
 
 // One action changed in place: the same method, its history kept, this action counted from today.
-// The form it had stays with its last day, yesterday; a form begun today leaves no trace
+// The form it had stays with its last day, yesterday; a form begun today leaves no trace. An amount
+// noted today goes when the action is no longer counted in its unit
 export const withAction = (
   goal: OpenGoal,
   id: Instant,
@@ -393,8 +498,14 @@ export const withAction = (
 ): Result.Result<Goal, string> =>
   Result.map(followedAction(goal, id), ({ method, action }) => {
     const today = todayOf(at)
+    const isUnread = (tick: Goal['ticks'][number]) =>
+      tick.action === id &&
+      tick.day === today &&
+      tick.amount !== undefined &&
+      doseOf(action)?.unit !== doseOf(to)?.unit
     return {
       ...goal,
+      ticks: Arr.filter(goal.ticks, (tick) => !isUnread(tick)),
       method: {
         ...method,
         actions: Arr.map(method.actions, (one) =>
@@ -408,13 +519,70 @@ export const withAction = (
     }
   })
 
-// A tick is for today or one of the 28 days before, from the action's first day, by hand only
-export const withTick = (
-  goal: OpenGoal,
-  tick: { readonly action: Instant; readonly day: string; readonly done: boolean },
-  at: number
-): Result.Result<Goal, string> =>
-  Result.flatMap(followedAction(goal, tick.action), ({ action }) => {
+// A form of an action: the first day of the forms it goes on with, its last day (null: in force)
+export interface Form {
+  readonly action: Action
+  readonly since: string
+  readonly until: string | null
+}
+
+// A form, and the last unit the forms it goes on with were counted in
+interface InRun extends Form {
+  readonly unit: string | null
+}
+
+// A form goes on with the one before when its dose alone was changed, in the unit they are counted in:
+// minutes and pages do not add up. Any other change starts the action again, even one that changes
+// nothing: two forms without a dose are two runs, as they were before the doses
+const goesOn = (before: InRun, after: Action): boolean => {
+  const [had, has] = [doseOf(before.action), doseOf(after)]
+  return (
+    before.action.text === after.text &&
+    before.action.cue === after.cue &&
+    before.action.per_week === after.per_week &&
+    Equal.equals(before.action.check, after.check) &&
+    (had !== null || has !== null) &&
+    (has === null || before.unit === null || has.unit === before.unit)
+  )
+}
+
+const nextForm = (before: InRun | null, action: Action, until: string | null): InRun => {
+  const run = before !== null && goesOn(before, action) ? before : null
+  return {
+    action,
+    since: run?.since ?? action.from,
+    until,
+    unit: doseOf(action)?.unit ?? run?.unit ?? null,
+  }
+}
+
+// Every form an action of a method had, the oldest first, the present one last
+export const formsOf = (method: Method, action: Action): Arr.NonEmptyReadonlyArray<Form> => {
+  const former = Arr.reduce(
+    Arr.filter(method.former, (form) => form.id === action.id),
+    Arr.empty<InRun>(),
+    (forms, form) =>
+      Arr.append(forms, nextForm(Option.getOrNull(Arr.last(forms)), form, form.until))
+  )
+  return Arr.append(former, nextForm(Option.getOrNull(Arr.last(former)), action, null))
+}
+
+// The one in force on a day, none before the first
+export const formOn = (forms: ReadonlyArray<Form>, day: string): Option.Option<Form> =>
+  Arr.findLast(forms, (form) => form.action.from <= day)
+
+// A day of an action ticked or unticked; amount: the day's total, in its dose's unit
+export interface Tick {
+  readonly action: Instant
+  readonly day: string
+  readonly done: boolean
+  readonly amount?: number
+}
+
+// A tick is for today or one of the 28 days before, from the action's first day, by hand only. Its
+// amount is for a day the action had a dose
+export const withTick = (goal: OpenGoal, tick: Tick, at: number): Result.Result<Goal, string> =>
+  Result.flatMap(followedAction(goal, tick.action), ({ method, action }) => {
     const today = todayOf(at)
     if (action.check !== null) {
       return Result.fail('Cette action se lit dans tes données : elle ne se coche pas.')
@@ -425,17 +593,20 @@ export const withTick = (
     if (tick.day < addDays(today, -28)) {
       return Result.fail('Un jour se coche jusqu’à 28 jours en arrière.')
     }
-    if (tick.day < action.from) {
+    const forms = formsOf(method, action)
+    if (tick.day < Arr.lastNonEmpty(forms).since) {
       return Result.fail('Ce jour est avant le début de cette action.')
+    }
+    const { done, ...noted } = tick
+    const dosed = Option.exists(formOn(forms, tick.day), (form) => doseOf(form.action) !== null)
+    if (noted.amount !== undefined && !dosed) {
+      return Result.fail('Ce jour-là, cette action n’avait pas de durée : coche-la sans durée.')
     }
     const others = Arr.filter(
       goal.ticks,
       (other) => other.action !== tick.action || other.day !== tick.day
     )
-    return Result.succeed({
-      ...goal,
-      ticks: tick.done ? [...others, { action: tick.action, day: tick.day }] : others,
-    })
+    return Result.succeed({ ...goal, ticks: done ? [...others, noted] : others })
   })
 
 // Values by their day, the earliest first
@@ -466,6 +637,14 @@ export const withValue = (
 
 // The forms, their fields as typed
 
+const TypedDoseJson = Schema.Struct({
+  unit: Schema.String,
+  target: Schema.String,
+  short: Schema.String,
+  step: Schema.String,
+})
+type TypedDose = typeof TypedDoseJson.Type
+
 export const TypedActionJson = Schema.Struct({
   text: Schema.String,
   cue: Schema.String,
@@ -474,6 +653,7 @@ export const TypedActionJson = Schema.Struct({
   metric: Schema.NullOr(Schema.Literals(METRICS)),
   // The metric's number, or the bedtime's clock
   than: Schema.String,
+  dose: Schema.NullOr(TypedDoseJson),
 })
 export type TypedAction = typeof TypedActionJson.Type
 
@@ -484,14 +664,25 @@ const thanOf = (check: Check | null) => {
   return check.metric === 'bedtime' ? check.before : String(check.at_least)
 }
 
-// An action as its form shows it
-export const typedAction = (action: ActionInput): TypedAction => ({
-  text: action.text,
-  cue: action.cue,
-  per_week: String(action.per_week),
-  metric: action.check?.metric ?? null,
-  than: thanOf(action.check),
+const typedDose = (dose: Dose): TypedDose => ({
+  unit: dose.unit,
+  target: fieldNumber(dose.target),
+  short: fieldNumber(dose.short),
+  step: fieldNumber(dose.step),
 })
+
+// An action as its form shows it
+export const typedAction = (action: ActionInput): TypedAction => {
+  const dose = doseOf(action)
+  return {
+    text: action.text,
+    cue: action.cue,
+    per_week: String(action.per_week),
+    metric: action.check?.metric ?? null,
+    than: thanOf(action.check),
+    dose: dose === null ? null : typedDose(dose),
+  }
+}
 
 // A text filled in, within its length
 const written = (value: string, max: number, empty: string): Result.Result<string, string> => {
@@ -530,7 +721,24 @@ const checkTyped = (metric: Metric | null, than: string): Result.Result<Check | 
     : Result.fail(`Au moins : de ${fmt(min)} à ${fmt(max)}${whole ? '' : ', virgule permise'}.`)
 }
 
-export const actionTyped = (typed: TypedAction): Result.Result<ActionInput, string> =>
+const amountTyped = (typed: string, label: string): Result.Result<number, string> => {
+  const value = typedNumber(typed)
+  return value !== null && isAmount(value)
+    ? Result.succeed(value)
+    : Result.fail(`${label} : un nombre, ${fmt(MAX_AMOUNT)} au plus.`)
+}
+
+const doseTyped = (typed: TypedDose): Result.Result<Dose, string> =>
+  Result.gen(function* () {
+    const unit = yield* written(typed.unit, 20, 'Écris l’unité : min, pages.')
+    const target = yield* amountTyped(typed.target, 'Cible')
+    const short = yield* amountTyped(typed.short, 'Version courte')
+    const step = yield* amountTyped(typed.step, 'Pas')
+    return short < target ? { unit, target, short, step } : yield* Result.fail(SHORT_OVER)
+  })
+
+// The dose typed is read only for an action ticked by hand
+export const actionTyped = (typed: TypedAction): Result.Result<AdaptedAction, string> =>
   Result.gen(function* () {
     const text = yield* written(typed.text, 200, 'Écris l’action.')
     const cue = yield* written(typed.cue, 200, 'Écris quand tu la fais : « après … ».')
@@ -538,7 +746,9 @@ export const actionTyped = (typed: TypedAction): Result.Result<ActionInput, stri
     if (perWeek === null || !Number.isInteger(perWeek) || perWeek < 1 || perWeek > 7) {
       return yield* Result.fail('Fois par semaine : de 1 à 7.')
     }
-    return { text, cue, per_week: perWeek, check: yield* checkTyped(typed.metric, typed.than) }
+    const check = yield* checkTyped(typed.metric, typed.than)
+    const dose = typed.dose === null || check !== null ? null : yield* doseTyped(typed.dose)
+    return { text, cue, per_week: perWeek, check, dose }
   })
 
 const isEmpty = (typed: TypedAction) => Str.trim(typed.text) === '' && Str.trim(typed.cue) === ''

@@ -180,7 +180,7 @@ const AdaptFormNoDeps = Html.component({
 
 export const AdaptForm = AdaptFormNoDeps.pipe(Component.provide(AdaptAction.layer))
 
-const EMPTY: TypedAction = { text: '', cue: '', per_week: '', metric: null, than: '' }
+const EMPTY: TypedAction = { text: '', cue: '', per_week: '', metric: null, than: '', dose: null }
 const ACTIONS = 3
 
 const HandPlanMessage = UiSchema.TaggedEnum({

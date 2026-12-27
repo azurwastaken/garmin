@@ -157,6 +157,7 @@ const known: Known = {
     ],
   ]),
   resting: new Set(),
+  away: new Set(),
 }
 
 export const PLANS: ReadonlyArray<Plan> = [

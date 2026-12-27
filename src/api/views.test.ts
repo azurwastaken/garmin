@@ -2,6 +2,7 @@ import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
+import { addDays } from '../days.ts'
 import { goalView } from '../goals/plans.ts'
 import type { GoalView } from '../goals/plans.ts'
 
@@ -49,9 +50,22 @@ describe('the day’s Garmin', () => {
 
 describe('the goals over a week', () => {
   const ID = instantOf(Date.parse('2026-12-01T08:00:00.000Z'))
-  // An open goal of one action ticked by hand since the 1st, as of `today`
-  const ticked = (perWeek: number, today: string, days: ReadonlyArray<string>) =>
-    goalView(
+  // An open goal of one action ticked by hand, as of `today`; from `moved` on, at another moment
+  const ticked = (
+    perWeek: number,
+    today: string,
+    days: ReadonlyArray<string>,
+    { from = '2026-12-01', moved = null }: { from?: string; moved?: string | null } = {}
+  ) => {
+    const action = {
+      id: ID,
+      from,
+      text: 'Lire dix pages',
+      cue: 'après le café',
+      per_week: perWeek,
+      check: null,
+    }
+    return goalView(
       {
         id: ID,
         title: 'Lire plus',
@@ -62,49 +76,54 @@ describe('the goals over a week', () => {
         method: {
           name: 'Dix pages',
           why: null,
-          from: '2026-12-01',
-          actions: [
-            {
-              id: ID,
-              from: '2026-12-01',
-              text: 'Lire dix pages',
-              cue: 'après le café',
-              per_week: perWeek,
-              check: null,
-            },
-          ],
-          former: [],
+          from,
+          actions: [moved === null ? action : { ...action, from: moved, cue: 'au lit' }],
+          former: moved === null ? [] : [{ ...action, until: addDays(moved, -1) }],
         },
         past: [],
         ticks: Arr.map(days, (day) => ({ action: ID, day: `2026-12-${day}` })),
       },
-      { today, facts: new Map(), resting: new Set() }
+      { today, facts: new Map(), resting: new Set(), away: new Set() }
     )
+  }
   const SUNDAY = '2026-12-27'
   const WEEK = '2026-12-21'
 
   test('count what each action asks a week, not every day it was left', () => {
     // Three a week, kept three: the four other days were never asked
     const thrice = ticked(3, SUNDAY, ['21', '23', '25'])
-    expect(goalsOver([thrice], WEEK)).toStrictEqual({ done: 3, due: 3 })
+    expect(goalsOver([thrice], WEEK, SUNDAY)).toStrictEqual({ done: 3, due: 3 })
     // Every day asked, kept twice, this Sunday still open
     const daily = ticked(7, SUNDAY, ['22', '24'])
-    expect(goalsOver([thrice, daily], WEEK)).toStrictEqual({ done: 5, due: 10 })
+    expect(goalsOver([thrice, daily], WEEK, SUNDAY)).toStrictEqual({ done: 5, due: 10 })
     // A goal closed asks nothing more
     const closed: GoalView = { ...daily, state: { kind: 'dropped', on: SUNDAY } }
-    expect(goalsOver([thrice, closed], WEEK)).toStrictEqual({ done: 3, due: 3 })
+    expect(goalsOver([thrice, closed], WEEK, SUNDAY)).toStrictEqual({ done: 3, due: 3 })
   })
 
   test('ask the whole week from its Monday, the days to come still open', () => {
     // Three kept the week before are not this one's
     const thrice = ticked(3, '2026-12-23', ['18', '19', '20', '21'])
-    expect(goalsOver([thrice], WEEK)).toStrictEqual({ done: 1, due: 3 })
+    expect(goalsOver([thrice], WEEK, '2026-12-23')).toStrictEqual({ done: 1, due: 3 })
   })
 
-  test('say nothing of a week the days shown hold in part', () => {
-    // As of Wednesday the 23rd the days go back to the 10th
-    const thrice = ticked(3, '2026-12-23', ['07', '09', '11', '14', '16', '20', '21'])
-    expect(goalsOver([thrice], '2026-12-14')).toStrictEqual({ done: 3, due: 3 })
-    expect(goalsOver([thrice], '2026-12-07')).toStrictEqual({ done: 0, due: 0 })
+  test('say the week before, and nothing of one older nor to come', () => {
+    const today = '2026-12-23'
+    const thrice = ticked(3, today, ['07', '09', '11', '14', '16', '20', '21'])
+    expect(goalsOver([thrice], '2026-12-14', today)).toStrictEqual({ done: 3, due: 3 })
+    expect(goalsOver([thrice], '2026-12-07', today)).toStrictEqual({ done: 0, due: 0 })
+    expect(goalsOver([thrice], '2026-12-28', today)).toStrictEqual({ done: 0, due: 0 })
+  })
+
+  test('go on over an action adapted in the middle of a week', () => {
+    // Monday and Tuesday kept, moved to the evening on Wednesday, kept on Friday
+    const moved = ticked(3, SUNDAY, ['21', '22', '25'], { moved: '2026-12-23' })
+    expect(goalsOver([moved], WEEK, SUNDAY)).toStrictEqual({ done: 3, due: 3 })
+  })
+
+  test('never ask less than was done', () => {
+    // Begun on Saturday: too short a week to ask anything, the two days kept are due
+    const begun = ticked(7, SUNDAY, ['26', '27'], { from: '2026-12-26' })
+    expect(goalsOver([begun], WEEK, SUNDAY)).toStrictEqual({ done: 2, due: 2 })
   })
 })

@@ -828,7 +828,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(yield* call('log_goal', { id })).toMatchObject(refusal)
         // In place: the same id, counted from today, the tick kept
         expect(
-          yield* call('adapt_action', { id, action: reading, ...READING, per_week: 3 })
+          yield* call('adapt_action', { id, action: reading, ...READING, per_week: 3, dose: null })
         ).toMatchObject({
           data: {
             method: { actions: [{ id: reading, per_week: 3, from: today }, { id: bedtime }] },
@@ -845,7 +845,9 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(
           yield* call('start_method', { id, name: 'Noter', why: null, actions: [MEALS] })
         ).toMatchObject(off)
-        expect(yield* call('adapt_action', { id, action: reading, ...MEALS })).toMatchObject(off)
+        expect(
+          yield* call('adapt_action', { id, action: reading, ...MEALS, dose: null })
+        ).toMatchObject(off)
         features = FEATURES
         const read = (yield* call('goals', {})).data as {
           today: string
@@ -887,6 +889,77 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             measure: { label: 'Énergie au réveil' },
           },
         })
+      })
+    )
+
+    test.effect('give an action a dose, and note how much of it was done', () =>
+      Effect.gen(function* () {
+        const today = yield* parisToday
+        const created = yield* call('save_goal', {
+          title: 'Apprendre l’espagnol',
+          priority: 'focus',
+          result_after_days: 90,
+        })
+        const { id } = created.data as { id: string }
+        expect(yield* call('save_goal', { id, priority: 'maintain' })).toMatchObject({
+          isError: false,
+          data: { priority: 'maintain', result_after_days: 90 },
+        })
+        // A state goes alone: beside it, the priority would be lost without a word
+        expect(yield* call('save_goal', { id, state: 'reached', priority: 'focus' })).toMatchObject(
+          refusal
+        )
+
+        const DOSE = { unit: 'min', target: 45, short: 10, step: 5 }
+        const started = yield* call('start_method', {
+          id,
+          name: 'Un peu chaque jour',
+          why: null,
+          actions: [{ ...READING, dose: { ...DOSE, unit: 'minutes' } }],
+        })
+        expect(started).toMatchObject({ data: { method: { actions: [{ dose: DOSE }] } } })
+        const [reading = ''] = Arr.map(
+          (started.data as { method: { actions: Array<{ id: string }> } }).method.actions,
+          (action) => action.id
+        )
+        expect(yield* call('log_goal', { id, action: reading, amount: 10 })).toMatchObject({
+          data: { ticks: [{ action: reading, day: today, amount: 10 }] },
+        })
+        // How much is said of an action, done
+        for (const wrong of [
+          { amount: 10 },
+          { value: 5, amount: 10 },
+          { action: reading, amount: 10, done: false },
+          { action: reading, amount: 0 },
+        ]) {
+          expect(yield* call('log_goal', { id, ...wrong })).toMatchObject(refusal)
+        }
+
+        // The dose goes with the rest, null for none: left out, it would be lost without a word
+        const change = { id, action: reading, ...READING }
+        expect(yield* call('adapt_action', change)).toMatchObject(refusal)
+        const raised = { ...DOSE, target: 50 }
+        expect(yield* call('adapt_action', { ...change, dose: raised })).toMatchObject({
+          data: { method: { actions: [{ dose: raised }] }, ticks: [{ amount: 10 }] },
+        })
+        expect(
+          yield* call('adapt_action', { ...change, check: BEDTIME.check, dose: raised })
+        ).toMatchObject({
+          isError: true,
+          message: 'La mesure valide cette action : elle n’a pas de durée à noter.',
+        })
+
+        const read = (yield* call('goals', {})).data as { goals: Array<{ id: string }> }
+        expect(Arr.findFirst(read.goals, (goal) => goal.id === id)).toMatchObject(
+          Option.some({
+            priority: 'maintain',
+            result_after_days: 90,
+            followed: {
+              advice: null,
+              adherence: { actions: [{ week_volume: { done: 10, unit: 'min' } }] },
+            },
+          })
+        )
       })
     )
 

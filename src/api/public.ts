@@ -1,4 +1,4 @@
-import { Clock, Duration, Effect, Option, Schema, pipe, Array as Arr } from 'effect'
+import { Clock, Duration, Effect, Option, Schema, Struct, pipe, Array as Arr } from 'effect'
 
 import { BloodTestJson } from '../blood/analysis.ts'
 import { Blood } from '../blood/blood.ts'
@@ -19,10 +19,13 @@ import type { SyncOutcome, SyncWait } from '../garmin/sync.ts'
 import { buildWorkout, findExercises, WorkoutSchema } from '../garmin/workout-builder.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
 import {
-  ActionInputJson,
+  AdaptedActionJson,
+  AmountJson,
   GoalInputJson,
   ObstacleJson,
   PlanJson,
+  PriorityJson,
+  ResultAfterJson,
   StateKindJson,
 } from '../goals/goal.ts'
 import { Goals } from '../goals/goals.ts'
@@ -1181,7 +1184,7 @@ const goalsTool = tool(
     name: 'goals',
     title: 'Read the goals',
     description:
-      "The user's goals (data/goals.json), each as of today: title, why, needs_body (an injury excuses its days), by, state (open, or reached/dropped and its day), the measure (start, target, its values, progress), the method followed (its actions: text, cue, times a week, a check read from the app's data or null for a tick by hand; each action's last 14 days, its 7- and 28-day rates, its streak of days kept; the verdict: early, unknown, keep, adapt and its weak action, change) and the methods tried with their rate. metrics: the checks a method may use. How it is worked out: guide goals.",
+      "The user's goals (data/goals.json), each as of today: title, why, needs_body (an injury excuses its days), priority, result_after_days, by, state, the measure (its values, progress), the method followed (per action: its check, null for a tick by hand, its dose, its last 14 days, 7- and 28-day rates, streak, week_volume, this_week and series, its weeks held in a row; the verdict: early, unknown, keep, adapt and its weak action, change; advice: a step of a dose to propose) and the methods tried with their rate. metrics: the checks a method may use. How it is worked out: guide goals.",
     method: 'GET',
     path: '/goals',
     tags: ['goals'],
@@ -1200,7 +1203,7 @@ const saveGoal = tool(
     name: 'save_goal',
     title: 'Create or change a goal',
     description:
-      'Without id: a new goal, from title, why, obstacle, needs_body, by (its date, not past) and measure (label, unit, start, target), each but title optional. With id: the title, why, obstacle, needs_body or by given (the others stay), or the state alone: reached or dropped closes the goal that day, open reopens it (a later day starts its method again, the first try kept). A closed goal changes only once reopened; a measure never changes. Write what the user asked for. Returns the goal.',
+      'Without id: a new goal, from title, why, obstacle, needs_body, priority, result_after_days, by (its date, not past) and measure (label, unit, start, target), each but title optional. With id: the title, why, obstacle, needs_body, priority, result_after_days or by given (the others stay), or the state alone: reached or dropped closes the goal that day, open reopens it (a later day starts its method again, the first try kept). A closed goal changes only once reopened; a measure never changes. Write what the user asked for. Returns the goal.',
     method: 'POST',
     path: '/goals',
     tags: ['goals'],
@@ -1220,6 +1223,17 @@ const saveGoal = tool(
         Schema.Boolean.annotate({
           description:
             'Whether an injury excuses its days; not said: once an action ever read steps or active_min',
+        })
+      ),
+      priority: opt(
+        PriorityJson.annotate({
+          description: 'focus: in front, two open goals at most; maintain: only kept going',
+        })
+      ),
+      result_after_days: opt(
+        ResultAfterJson.annotate({
+          description:
+            'After how many days of a method its measure should move (7 to 365); not said: 28',
         })
       ),
       by: opt(GoalInputJson.fields.by.annotate({ description: 'The date it is for, or null' })),
@@ -1249,17 +1263,14 @@ const saveGoal = tool(
             message: "A goal's measure does not change: create another goal.",
           })
         }
-        const unchanged = Arr.every(
-          [fields.title, fields.why, fields.obstacle, fields.needs_body, fields.by],
-          (field) => field === undefined
-        )
+        const unchanged = Struct.keys(fields).length === 0
         if (state !== undefined && unchanged) {
           return yield* goals.setState(id, state)
         }
         if (state !== undefined || unchanged) {
           return yield* new BadRequest({
             message:
-              'Give the state alone, or the title, why, obstacle, needs_body or by to change.',
+              'Give the state alone, or the title, why, obstacle, needs_body, priority, result_after_days or by to change.',
           })
         }
         return yield* goals.edit(id, fields)
@@ -1272,7 +1283,7 @@ const startMethod = tool(
     name: 'start_method',
     title: 'Start a method for a goal',
     description:
-      "Start a method for an open goal in place of the one followed, which goes to the methods tried with its rate (one begun today leaves no trace): name, why, 1 to 3 actions, each its text, its cue (when it is done: « après le déjeuner »), times a week (1 to 7) and a check the app's data can tell (one of the metrics goals lists, those of the parts on: at_least, or before a clock for bedtime) or null for a tick by hand. Agree the method with the user first: show it, write it once they say yes. Returns the goal. Details: guide goals.",
+      "Start a method for an open goal in place of the one followed, which goes to the methods tried with its rate (one begun today leaves no trace): name, why, 1 to 3 actions, each its text, its cue (when it is done: « après le déjeuner »), times a week (1 to 7) and a check read from the app's data (a metric goals lists: at_least, or before a clock for bedtime) or null for a tick by hand, which may have a dose when how much matters. Agree the method with the user first: show it, write it once they say yes. Returns the goal. Details: guide goals.",
     method: 'POST',
     path: '/goals/{id}/method',
     tags: ['goals'],
@@ -1292,7 +1303,7 @@ const adaptAction = tool(
     name: 'adapt_action',
     title: "Adapt an action of a goal's method",
     description:
-      "Change one action of an open goal's method in place: its text, cue, times a week and check, all sent as start_method's. The same method and history; that action counts from today. What a verdict adapt asks for, on its weak action. Agree the change with the user first: write it once they say yes. Returns the goal. Details: guide goals.",
+      "Change one action of an open goal's method in place: its text, cue, times a week, check and dose, all sent as start_method's (dose: null for none). The same method and history; that action counts from today, unless its dose alone changed, in the same unit: it goes on, its days as they were. What a verdict adapt asks for, on its weak action, or goals' advice on its own. Agree the change with the user first: write it once they say yes. Returns the goal. Details: guide goals.",
     method: 'POST',
     path: '/goals/{id}/actions/{action}',
     tags: ['goals'],
@@ -1305,7 +1316,7 @@ const adaptAction = tool(
     input: Schema.Struct({
       id: GoalId,
       action: InstantSchema.annotate({ description: "The action (goals: the method's actions)" }),
-      ...ActionInputJson.fields,
+      ...AdaptedActionJson.fields,
     }),
     handler: ({ id, action, ...to }) => Goals.use((goals) => goals.adapt(id, action, to)),
   }
@@ -1316,7 +1327,7 @@ const logGoal = tool(
     name: 'log_goal',
     title: 'Tick an action or note a value',
     description:
-      "Log what the user just told of a goal, on day (default today): action, an action ticked by hand, done that day (done: false takes the tick back; today or the 28 days before, not before the action began), or value, the measure's number that day (it replaces that day's). One of them. An action with a check is read from the app's data and is never ticked. Returns the goal.",
+      "Log what the user just told of a goal, on day (default today): action, an action ticked by hand, done that day (done: false takes the tick back; today or the 28 days before, not before the action began), with amount, how much of it that day in all, when it has a dose (none: its whole target), or value, the measure's number that day (it replaces that day's). One of them. An action with a check is read from the app's data and is never ticked. Returns the goal.",
     method: 'POST',
     path: '/goals/{id}/log',
     tags: ['goals'],
@@ -1331,21 +1342,28 @@ const logGoal = tool(
       id: GoalId,
       action: opt(InstantSchema.annotate({ description: 'An action with no check (goals)' })),
       done: opt(Schema.Boolean.annotate({ description: 'Default true' })),
+      amount: opt(
+        AmountJson.annotate({
+          description: "That day's total in the unit of the action's dose, not what to add to it",
+        })
+      ),
       value: opt(Schema.Finite.annotate({ description: "The measure's value that day" })),
       day: opt(StatusDay.annotate({ description: 'YYYY-MM-DD, default today' })),
     }),
-    handler: ({ id, action, done, value, day }) =>
+    handler: ({ id, action, done = true, value, day, ...noted }) =>
       Effect.gen(function* () {
         const goals = yield* Goals
         const on = day ?? (yield* parisToday)
-        if (action !== undefined && value === undefined) {
-          return yield* goals.tick(id, { action, day: on, done: done ?? true })
+        const isAmount = noted.amount !== undefined
+        if (action !== undefined && value === undefined && (done || !isAmount)) {
+          return yield* goals.tick(id, { action, day: on, done, ...noted })
         }
-        if (value !== undefined && action === undefined && done === undefined) {
+        if (value !== undefined && action === undefined && done && !isAmount) {
           return yield* goals.note(id, { day: on, value })
         }
         return yield* new BadRequest({
-          message: 'Give action (and done) for a tick, or value for the measure: one of them.',
+          message:
+            'Give action for a tick (with done: false to take it back, or amount), or value for the measure: one of them.',
         })
       }),
   }

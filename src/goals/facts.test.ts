@@ -7,7 +7,7 @@ import { Database } from '../db.ts'
 import { FEATURES } from '../features.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 
-import { factsBetween, factsOf, metricsOf, restingDays } from './facts.ts'
+import { awayDays, factsBetween, factsOf, metricsOf, restingDays } from './facts.ts'
 import type { Facts, FactRows } from './facts.ts'
 import { METRICS } from './goal.ts'
 
@@ -95,7 +95,7 @@ describe('factsOf', () => {
     ])
   })
 
-  test('rests every goal on a day ill, one that needs the body on a day injured, none on a trip', () => {
+  test('rests every goal on a day ill, one that needs the body on a day injured; away is no rest', () => {
     const cold = { from: '2026-11-28', to: '2026-12-01', kind: 'ill', note: 'rhume' } as const
     const trip = { from: '2026-12-02', kind: 'travel', note: 'voyage' } as const
     const ankle = { from: '2026-12-03', kind: 'injured', note: 'cheville' } as const
@@ -105,6 +105,13 @@ describe('factsOf', () => {
     expect(days(false, [cold, trip, ankle])).toStrictEqual(['2026-12-01'])
     // Ill while injured: the illness rests them all
     expect(days(false, [{ ...ankle, from: '2026-11-30' }, cold])).toStrictEqual(['2026-12-01'])
+    // Away: a trip or a holiday, whatever else covers the day
+    expect(Arr.fromIterable(awayDays([cold, trip, ankle], SPAN))).toStrictEqual([
+      '2026-12-02',
+      '2026-12-03',
+    ])
+    const holiday = { ...cold, kind: 'holiday' } as const
+    expect(Arr.fromIterable(awayDays([holiday, ankle], SPAN))).toStrictEqual(['2026-12-01'])
   })
 })
 

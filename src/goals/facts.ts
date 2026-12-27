@@ -3,7 +3,7 @@ import { Array as Arr, Effect } from 'effect'
 import { parisMinutesFromNoon } from '../days.ts'
 import { Database } from '../db.ts'
 import type { Feature } from '../features.ts'
-import { restingOn } from '../morning/status.ts'
+import { isActiveOn, restingOn } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import type { DailyRow } from '../tables.ts'
 
@@ -109,6 +109,17 @@ export const restingDays = (
       return resting !== null && (needsBody || resting.kind === 'ill')
     })
   )
+
+// The days of a trip or a holiday, whatever else covers them
+export const awayDays = (
+  statuses: ReadonlyArray<StatusPeriod>,
+  span: Span
+): ReadonlySet<string> => {
+  const trips = Arr.filter(statuses, ({ kind }) => kind === 'travel' || kind === 'holiday')
+  return new Set(
+    Arr.filter(daysIn(span), (day) => Arr.some(trips, (trip) => isActiveOn(trip, day)))
+  )
+}
 
 export const factsBetween = Effect.fnUntraced(function* (
   span: Span,

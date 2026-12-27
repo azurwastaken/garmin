@@ -11,23 +11,32 @@ import type { Unreadable } from '../json-files.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { Settings } from '../settings.ts'
 
-import { factsBetween, metricsOf, restingDays } from './facts.ts'
+import { awayDays, factsBetween, metricsOf, restingDays } from './facts.ts'
 import {
   changedGoal,
   createdGoal,
   editedGoal,
+  followable,
   goalOf,
   GoalsJson,
   needsBody,
   openOf,
-  readable,
   withAction,
   withMethod,
   withState,
   withTick,
   withValue,
 } from './goal.ts'
-import type { ActionInput, Goal, GoalEdit, GoalInput, GoalList, OpenGoal, Plan } from './goal.ts'
+import type {
+  ActionInput,
+  Goal,
+  GoalEdit,
+  GoalInput,
+  GoalList,
+  OpenGoal,
+  Plan,
+  Tick,
+} from './goal.ts'
 import { factsSpan, goalView, planQuestion } from './plans.ts'
 import type { GoalView } from './plans.ts'
 
@@ -49,10 +58,7 @@ export class Goals extends Context.Service<
     readonly setState: (id: Instant, to: Goal['state']['kind']) => Effect.Effect<Goal, Refusal>
     readonly start: (id: Instant, plan: Plan) => Effect.Effect<Goal, Refusal>
     readonly adapt: (id: Instant, action: Instant, to: ActionInput) => Effect.Effect<Goal, Refusal>
-    readonly tick: (
-      id: Instant,
-      tick: { readonly action: Instant; readonly day: string; readonly done: boolean }
-    ) => Effect.Effect<Goal, Refusal>
+    readonly tick: (id: Instant, tick: Tick) => Effect.Effect<Goal, Refusal>
     readonly note: (
       id: Instant,
       noted: { readonly day: string; readonly value: number }
@@ -99,8 +105,14 @@ export class Goals extends Context.Service<
           Effect.provideService(Database, database)
         )
         const periods = yield* statuses.list
+        const away = awayDays(periods, span)
         const view = (goal: Goal) =>
-          goalView(goal, { today, facts, resting: restingDays(periods, span, needsBody(goal)) })
+          goalView(goal, {
+            today,
+            facts,
+            resting: restingDays(periods, span, needsBody(goal)),
+            away,
+          })
         return { goals, metrics, view }
       })
 
@@ -127,7 +139,7 @@ export class Goals extends Context.Service<
             change(
               id,
               ofOpen((goal, at) =>
-                Result.map(readable(metrics, plan.actions), () => withMethod(goal, plan, at))
+                Result.map(followable(metrics, plan.actions), () => withMethod(goal, plan, at))
               )
             )
           ),
@@ -136,7 +148,7 @@ export class Goals extends Context.Service<
             change(
               id,
               ofOpen((goal, at) =>
-                Result.flatMap(readable(metrics, [to]), () => withAction(goal, action, to, at))
+                Result.flatMap(followable(metrics, [to]), () => withAction(goal, action, to, at))
               )
             )
           ),

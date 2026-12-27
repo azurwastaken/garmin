@@ -30,7 +30,7 @@ const AT = Date.parse('2026-12-24T10:00:00.000Z')
 const planNamed = (name: string): Plan => ({
   name,
   why: 'Parce que.',
-  actions: [{ text: 'Lire deux pages', cue: 'au lit', per_week: 7, check: null }],
+  actions: [{ text: 'Lire deux pages', cue: 'au lit', per_week: 7, check: null, dose: null }],
 })
 const PLANS = [planNamed('Le livre sur l’oreiller'), planNamed('Le matin'), planNamed('À deux')]
 
@@ -139,6 +139,60 @@ layer(goalsOver(signedIn))('Goals', (test) => {
       expect(yield* days).toStrictEqual([false, 'missed', 'missed', 'open'])
       yield* service.edit(goal.id, { needs_body: true })
       expect(yield* days).toStrictEqual([true, 'unknown', 'missed', 'open'])
+    })
+  )
+
+  test.effect('keeps a day’s minutes, and leaves a trip out of what a dose became', () =>
+    Effect.gen(function* () {
+      const service = yield* Goals
+      const goal = yield* newGoal
+      const dose = { unit: 'min', target: 45, short: 10, step: 5 }
+      const study = { text: 'Étudier', cue: 'après le café', per_week: 7, check: null, dose }
+      expect(
+        yield* Effect.exit(
+          service.start(goal.id, {
+            name: 'Marcher',
+            why: null,
+            actions: [{ ...study, check: { metric: 'steps', at_least: 8000 } }],
+          })
+        )
+      ).toStrictEqual(
+        Exit.fail(
+          expect.objectContaining({
+            message: 'La mesure valide cette action : elle n’a pas de durée à noter.',
+          })
+        )
+      )
+      const started = yield* service.start(goal.id, {
+        name: 'Tous les jours',
+        why: null,
+        actions: [study],
+      })
+      const [action = goal.id] = Arr.map(started.method?.actions ?? [], (one) => one.id)
+      // Two weeks later: nothing the first one, every day of the second, ten minutes today
+      yield* TestClock.setTime(Date.parse('2027-01-08T10:00:00.000Z'))
+      yield* Effect.forEach(Arr.range(1, 7), (day) =>
+        service.tick(goal.id, { action, day: `2027-01-0${day}`, done: true, amount: 45 })
+      )
+      yield* service.tick(goal.id, { action, day: '2027-01-08', done: true, amount: 10 })
+      const followed = Effect.map(
+        service.views,
+        (views) => Option.getOrNull(Arr.findFirst(views, (view) => view.id === goal.id))?.followed
+      )
+      const before = yield* followed
+      expect(Arr.last(before?.adherence.actions[0]?.days ?? [])).toStrictEqual(
+        Option.some({ day: '2027-01-08', state: 'saved', dose, amount: 10 })
+      )
+      expect(before?.advice).toBeNull()
+      yield* Statuses.use((statuses) =>
+        statuses.set({ from: '2026-12-25', to: '2026-12-31', kind: 'travel', note: 'chez mamie' })
+      )
+      expect((yield* followed)?.advice).toStrictEqual({
+        action,
+        way: 'up',
+        to: 50,
+        whole: { done: 7, due: 7 },
+      })
     })
   )
 

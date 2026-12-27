@@ -1,9 +1,12 @@
 import { Array as Arr, DateTime, Option, Order, String as Str, pipe } from 'effect'
 
+import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import type { CaffeineToday } from '../caffeine/kinetics.ts'
-import { addDays, daysBetween, minuteOf, mondayOf, parisInstant, parisWall } from '../days.ts'
-import { clock, longDay, sessionName } from '../format.ts'
-import { tallyOf } from '../goals/adherence.ts'
+import { addDays, daysBetween, minuteOf, parisInstant, parisWall } from '../days.ts'
+import { clock, hours, longDay, sessionName } from '../format.ts'
+import { isDone, isHeld } from '../goals/adherence.ts'
+import { amountWords } from '../goals/goal.ts'
+import type { Dose } from '../goals/goal.ts'
 import type { GoalView } from '../goals/plans.ts'
 import type { Things } from '../memory/thing.ts'
 import { EASY_SWAP_MIN } from '../morning/decision.ts'
@@ -149,31 +152,90 @@ const sessionsOf = (morning: Morning, proposal: boolean): Array<SessionToDo> =>
     }
   )
 
-// Each action of the open goals kept today, or still asked by its week, the one /semaine counts
-const actionsOf = (open: ReadonlyArray<GoalView>, today: string): Array<ActionToday> =>
+// What makes a day hard
+type HardDay =
+  | { readonly kind: 'red' | 'long' | 'quality' }
+  | { readonly kind: 'short-night'; readonly sleep_s: number }
+
+// The first that holds: a red light, a short night, a long or a hard session, done or that the
+// morning keeps; none while the part `today` is off
+const hardDayOf = (
+  { morning, today_on: todayOn }: Pick<DayInput, 'morning' | 'today_on'>,
+  sleep_s: number | null
+): HardDay | null => {
+  if (!todayOn) {
+    return null
+  }
+  const { verdict } = morning
+  if (verdict.kind === 'judged' && verdict.light === 'red') {
+    return { kind: 'red' }
+  }
+  if (sleep_s !== null && sleep_s < SHORT_NIGHT_H * 3600) {
+    return { kind: 'short-night', sleep_s }
+  }
+  const kinds = new Set([
+    ...Arr.flatMap(morning.today.sessions, ({ done, kind }) => (done ? [kind] : [])),
+    ...Arr.flatMap(leftOf(morning), ({ session, decided }) =>
+      decided?.action === 'rest' || decided?.action === 'swap_easy' ? [] : [session.kind]
+    ),
+  ])
+  if (kinds.has('long')) {
+    return { kind: 'long' }
+  }
+  return kinds.has('quality') ? { kind: 'quality' } : null
+}
+
+// Why the short version of a dose is enough on such a day
+const easeWords = (hard: HardDay, { short, unit }: Dose): string => {
+  const least = amountWords(short, unit)
+  switch (hard.kind) {
+    case 'red': {
+      return `Feu rouge ce matin. Tu peux te limiter à ${least}.`
+    }
+    case 'short-night': {
+      return `Tu as dormi ${hours(hard.sleep_s)}. ${least} ${short < 2 ? 'suffit' : 'suffisent'} pour aujourd’hui.`
+    }
+    case 'long': {
+      return 'Tu as une sortie longue aujourd’hui. Essaie la version courte.'
+    }
+    case 'quality': {
+      return 'Tu as une séance dure aujourd’hui. Essaie la version courte.'
+    }
+  }
+}
+
+// Each action of the open goals done today, or still asked by its week, the one /semaine counts
+const actionsOf = (
+  open: ReadonlyArray<GoalView>,
+  today: string,
+  hard: HardDay | null
+): Array<ActionToday> =>
   Arr.flatMap(open, (goal) =>
-    Arr.flatMap(goal.followed?.adherence.actions ?? [], ({ action, days }): Array<ActionToday> => {
-      const { held } = tallyOf(action.per_week, mondayOf(today), days)
-      return pipe(
-        Arr.last(days),
-        Option.filter(
-          ({ day, state }) => day === today && (state === 'kept' || (state === 'open' && !held))
-        ),
-        Option.match({
-          onNone: () => [],
-          onSome: ({ state }) => [
-            {
-              goal: goal.id,
-              action: action.id,
-              text: action.text,
-              cue: action.cue,
-              kept: state === 'kept',
-              by_hand: action.check === null,
-            },
-          ],
-        })
-      )
-    })
+    Arr.flatMap(
+      goal.followed?.adherence.actions ?? [],
+      ({ action, days, this_week }): Array<ActionToday> =>
+        pipe(
+          Arr.last(days),
+          Option.filter(
+            ({ day, state }) =>
+              day === today && (isDone(state) || (state === 'open' && !isHeld(this_week)))
+          ),
+          Option.match({
+            onNone: () => [],
+            onSome: ({ state, dose, amount }) => [
+              {
+                goal: goal.id,
+                action: action.id,
+                text: action.text,
+                detail: dose === null ? action.cue : `${goal.title} · ${action.cue}`,
+                done: isDone(state),
+                by_hand: action.check === null,
+                dose: dose && { asked: dose, amount, state, ease: hard && easeWords(hard, dose) },
+              },
+            ],
+          })
+        )
+    )
   )
 
 const goalOf = (goal: GoalView): DayGoal => {
@@ -403,7 +465,7 @@ export const dayViewOf = (input: DayInput): DayView => {
     meals: input.food === null ? null : mealsOf(input.food.eaten),
     ...caffeineOf(input.caffeine),
     things: input.things ?? [],
-    actions: actionsOf(open, today),
+    actions: actionsOf(open, today, hardDayOf(input, sleep_s)),
     weigh: input.scale && !input.weighed,
     bed,
     dinner_by: todayOn ? dinnerBy(input.sleep_plan) : null,

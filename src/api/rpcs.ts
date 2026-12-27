@@ -11,7 +11,13 @@ import type { DayView } from '../day/day.ts'
 import { SettingsJson } from '../features.ts'
 import { HelpingJson, MAX_FOODS } from '../food/food.ts'
 import type { Helping } from '../food/food.ts'
-import { ActionInputJson, GoalInputJson, PlanJson, StateKindJson } from '../goals/goal.ts'
+import {
+  AdaptedActionJson,
+  AmountJson,
+  GoalInputJson,
+  PlanJson,
+  StateKindJson,
+} from '../goals/goal.ts'
 import type { Goal, Plan } from '../goals/goal.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import type { JournalNote } from '../journal/note.ts'
@@ -314,6 +320,10 @@ export class WebRpcs extends RpcGroup.make(
       why: GoalInputJson.fields.why,
       obstacle: GoalInputJson.fields.obstacle,
       by: GoalInputJson.fields.by,
+      // Each only when it is said: what the page shows in its place is worked out
+      needs_body: GoalInputJson.fields.needs_body,
+      priority: GoalInputJson.fields.priority,
+      result_after_days: GoalInputJson.fields.result_after_days,
     },
     success: Json<Goal>(),
     error: Refused,
@@ -329,12 +339,18 @@ export class WebRpcs extends RpcGroup.make(
     error: Refused,
   }),
   Rpc.make('AdaptAction', {
-    payload: { id: InstantSchema, action: InstantSchema, to: ActionInputJson },
+    payload: { id: InstantSchema, action: InstantSchema, to: AdaptedActionJson },
     success: Json<Goal>(),
     error: Refused,
   }),
   Rpc.make('TickAction', {
-    payload: { id: InstantSchema, action: InstantSchema, day: StatusDay, done: Schema.Boolean },
+    payload: {
+      id: InstantSchema,
+      action: InstantSchema,
+      day: StatusDay,
+      done: Schema.Boolean,
+      amount: Schema.optionalKey(AmountJson),
+    },
     success: Json<Goal>(),
     error: Refused,
   }),

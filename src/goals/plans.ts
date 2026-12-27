@@ -1,10 +1,11 @@
-import { Array as Arr, Option, Order, Schema, String as Str } from 'effect'
+import { Array as Arr, Option, Order, Schema, String as Str, pipe } from 'effect'
 
 import type { Question } from '../assistant/claude-code.ts'
 import { addDays } from '../days.ts'
 
 import {
   adherenceOf,
+  adviceOf,
   progressOf,
   ratesOf,
   shareOf,
@@ -12,9 +13,19 @@ import {
   sumOf,
   verdictOf,
 } from './adherence.ts'
-import type { Adherence, Known, Progress, Rate, Span, Verdict } from './adherence.ts'
-import { checkOf, methodsOf, needsBody, planOf } from './goal.ts'
-import type { Action, Goal, GoalList, Measure, Method, Metric, Plan } from './goal.ts'
+import type { Adherence, DoseAdvice, Known, Progress, Rate, Span, Verdict } from './adherence.ts'
+import { amountWords, doseOf, formsOf, methodsOf, needsBody, proposedPlanOf } from './goal.ts'
+import type {
+  ActionInput,
+  Dose,
+  Form,
+  Goal,
+  GoalList,
+  Measure,
+  Method,
+  Metric,
+  Plan,
+} from './goal.ts'
 
 // What a goal looks like as of a day (its adherence, its verdict, the methods tried), and the
 // question that asks Claude for three plans. Nothing Claude proposes is saved: it is chosen, or
@@ -30,6 +41,7 @@ interface Former {
   readonly text: string
   readonly cue: string
   readonly per_week: number
+  readonly dose: Dose | null
   readonly from: string
   readonly until: string
   readonly share: number | null
@@ -45,7 +57,7 @@ export interface Tried {
   readonly share: number | null
 }
 
-// The method followed; verdict null: the goal is closed
+// The method followed; verdict null: the goal is closed; advice: the one step of a dose to propose
 interface Followed {
   readonly name: string
   readonly why: string | null
@@ -53,6 +65,7 @@ interface Followed {
   readonly former: ReadonlyArray<Former>
   readonly adherence: Adherence
   readonly verdict: Verdict | null
+  readonly advice: DoseAdvice | null
 }
 
 export interface GoalView {
@@ -62,6 +75,10 @@ export interface GoalView {
   readonly obstacle: string | null
   // An injury excuses its days
   readonly needs_body: boolean
+  // In front, two at most, or only kept going; null: never said
+  readonly priority: 'focus' | 'maintain' | null
+  // The days of a method after which its measure should have moved
+  readonly result_after_days: number
   readonly by: string | null
   readonly state: Goal['state']
   readonly measure: (Measure & { readonly progress: Progress | null }) | null
@@ -69,63 +86,108 @@ export interface GoalView {
   readonly tried: ReadonlyArray<Tried>
 }
 
-// A form's rates over its own days, to `until`: as of the next day when that one was whole
+// The rates of some forms of one action over their own days, to `until`: as of the next day when that
+// one was whole
 const ratesUntil = (
-  action: Action,
+  forms: Arr.NonEmptyReadonlyArray<Form>,
   ticks: Goal['ticks'],
   known: Known,
   until: string,
   whole: boolean
 ): ReadonlyArray<Rate> => {
+  const { action } = Arr.headNonEmpty(forms)
   const asOf = { ...known, today: whole ? addDays(until, 1) : until }
-  return ratesOf(action.per_week, statesOf(action, ticks, asOf, { from: action.from, to: until }))
+  return ratesOf(action.per_week, statesOf(forms, ticks, asOf, { from: action.from, to: until }))
 }
 
-// A form had: its last day, yesterday when it was adapted, was a whole one
-const formerOf =
-  (ticks: Goal['ticks'], known: Known) =>
-  (form: Method['former'][number]): Former => ({
-    text: form.text,
-    cue: form.cue,
-    per_week: form.per_week,
-    from: form.from,
-    until: form.until,
-    share: shareOf(sumOf(ratesUntil(form, ticks, known, form.until, true))),
-  })
+// The forms the actions of a method had, each with its share over its own days: its last one,
+// yesterday when it was adapted, was a whole one
+const formersOf = (method: Method, ticks: Goal['ticks'], known: Known): ReadonlyArray<Former> =>
+  Arr.flatMap(method.actions, (now) =>
+    Arr.flatMap(formsOf(method, now), (form) => {
+      const { action, until } = form
+      return until === null
+        ? []
+        : [
+            {
+              text: action.text,
+              cue: action.cue,
+              per_week: action.per_week,
+              dose: doseOf(action),
+              from: action.from,
+              until,
+              share: shareOf(sumOf(ratesUntil([form], ticks, known, until, true))),
+            },
+          ]
+    })
+  )
 
-// Replaced, its last day was a whole one and its miss counts; closed with its goal in the middle of
-// a day, that day is open unless kept
+// An action as it is named: « Étudier, 45 min »
+const actionWords = (action: Pick<ActionInput, 'text' | 'dose'>) => {
+  const dose = doseOf(action)
+  return dose === null ? action.text : `${action.text}, ${amountWords(dose.target, dose.unit)}`
+}
+
+// Its share is counted run by run, as the card counted it: the forms that go on with one another
+// together. Replaced, its last day was a whole one and its miss counts; closed with its goal in the
+// middle of a day, that day is open unless kept
 const triedOf = (method: Goal['past'][number], ticks: Goal['ticks'], known: Known): Tried => {
-  const rates = [
-    ...Arr.flatMap(method.actions, (action) =>
-      ratesUntil(action, ticks, known, method.until, method.ended === 'replaced')
-    ),
-    ...Arr.flatMap(method.former, (form) => ratesUntil(form, ticks, known, form.until, true)),
-  ]
+  const rates = Arr.flatMap(method.actions, (action) =>
+    Arr.flatMap(
+      Arr.groupWith(formsOf(method, action), (form, next) => form.since === next.since),
+      (run) => {
+        const { until } = Arr.lastNonEmpty(run)
+        return until === null
+          ? ratesUntil(run, ticks, known, method.until, method.ended === 'replaced')
+          : ratesUntil(run, ticks, known, until, true)
+      }
+    )
+  )
   return {
     name: method.name,
-    actions: Arr.map(method.actions, (action) => action.text),
-    former: Arr.map(method.former, formerOf(ticks, known)),
+    actions: Arr.map(method.actions, actionWords),
+    former: formersOf(method, ticks, known),
     from: method.from,
     until: method.until,
     share: shareOf(sumOf(rates)),
   }
 }
 
+// One step at a time: down first; up only while the method holds, and never for a goal only kept going
+const proposedOf = (
+  steps: ReadonlyArray<DoseAdvice>,
+  verdict: Verdict,
+  priority: Goal['priority']
+): DoseAdvice | null =>
+  pipe(
+    Arr.findFirst(steps, ({ way }) => way === 'down'),
+    Option.orElse(() =>
+      verdict.kind === 'keep' && priority !== 'maintain' ? Arr.head(steps) : Option.none()
+    ),
+    Option.getOrNull
+  )
+
+// How long a result is waited for when nobody said
+const RESULT_AFTER = 28
+
 // A closed goal as of its last day, without a verdict
 export const goalView = (goal: Goal, known: Known): GoalView => {
   const { method, state } = goal
   const asOf = state.kind === 'open' ? known : { ...known, today: state.on }
   const progress = goal.measure && progressOf(goal.measure, method?.from ?? null)
+  const resultAfter = goal.result_after_days ?? RESULT_AFTER
   const followed = (open: Method): Followed => {
     const adherence = adherenceOf(open, goal.ticks, asOf)
+    const verdict =
+      state.kind === 'open' ? verdictOf(adherence, progress?.moved ?? null, resultAfter) : null
     return {
       name: open.name,
       why: open.why,
       from: open.from,
-      former: Arr.map(open.former, formerOf(goal.ticks, known)),
+      former: formersOf(open, goal.ticks, known),
       adherence,
-      verdict: state.kind === 'open' ? verdictOf(adherence, progress?.moved ?? null) : null,
+      verdict,
+      advice: verdict && proposedOf(adviceOf(open, goal.ticks, asOf), verdict, goal.priority),
     }
   }
   return {
@@ -134,6 +196,8 @@ export const goalView = (goal: Goal, known: Known): GoalView => {
     why: goal.why,
     obstacle: goal.obstacle ?? null,
     needs_body: needsBody(goal),
+    priority: goal.priority ?? null,
+    result_after_days: resultAfter,
     by: goal.by,
     state,
     measure: goal.measure && { ...goal.measure, progress },
@@ -177,6 +241,7 @@ const instructionsFor = (metrics: ReadonlyArray<Metric>) =>
         Arr.map(metrics, (metric) => METRIC_MEANING[metric]),
         '\n- '
       )}\nElse check is null and the person ticks the action by hand. Track the action and the result both: the measure's values show the result.`,
+      'An action ticked by hand may have a dose, when how much is done matters: its unit (min, pages), the target of one time, short (the version of a bad day, always under the target, that still counts as done) and step (what the target is moved by later, up or down). Start low. dose is null when it adds nothing, and always null for an action with a check. What was done under each dose is given, as a volume over the times due.',
       'Write the names, the reasons, the actions and their cues in French, with « tu », short and plain. No medical advice and no diagnosis.',
     ],
     '\n\n'
@@ -204,13 +269,15 @@ const askedOf = (asked: Omit<GoalView, 'id' | 'state'>) => ({
     days_followed: asked.followed.adherence.age,
     // The forms its actions had before they were adapted, each with its share
     former: asked.followed.former,
-    actions: Arr.map(asked.followed.adherence.actions, ({ action, week, month }) => ({
+    actions: Arr.map(asked.followed.adherence.actions, ({ action, week, month, week_volume }) => ({
       text: action.text,
       cue: action.cue,
       per_week: action.per_week,
       check: action.check,
+      dose: doseOf(action),
       last_7_days: rateOf(week),
       last_28_days: rateOf(month),
+      volume_7_days: week_volume,
     })),
     last_7_days: rateOf(asked.followed.adherence.week),
     last_28_days: rateOf(asked.followed.adherence.month),
@@ -228,6 +295,6 @@ export const planQuestion = (
   text: `Here is the goal, as the app has it:\n${Option.getOrElse(encodeJson(askedOf(asked)), () => Str.empty)}`,
   files: [],
   answer: Schema.Struct({
-    plans: Schema.Array(planOf(checkOf(metrics))).check(Schema.isBetweenLength(3, 3)),
+    plans: Schema.Array(proposedPlanOf(metrics)).check(Schema.isBetweenLength(3, 3)),
   }),
 })

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
+import { jsonSchemaOf } from '../json-schema.ts'
 
 import { daysIn } from './adherence.ts'
 import type { Known } from './adherence.ts'
@@ -15,7 +16,7 @@ import {
   withState,
   withTick,
 } from './goal.ts'
-import type { Goal } from './goal.ts'
+import type { ActionInput, Goal } from './goal.ts'
 import { factsSpan, goalView, planQuestion } from './plans.ts'
 
 // A goal as the page and Claude see it: a closed one as of its last day, the methods tried with
@@ -94,6 +95,7 @@ const known: Known = {
     ],
   ]),
   resting: new Set(),
+  away: new Set(),
 }
 
 describe('goalView', () => {
@@ -105,6 +107,8 @@ describe('goalView', () => {
     expect(view.followed?.adherence.month).toStrictEqual({ done: 1, due: 14 })
     expect(view.followed?.verdict).toStrictEqual({ kind: 'change', because: 'not-followed' })
     expect(view.followed?.adherence.actions[0]?.now).toBe(700)
+    // Never said: neither in front nor only kept going, a result in four weeks
+    expect([view.priority, view.result_after_days]).toStrictEqual([null, 28])
     // Replaced the next day: the 1st open, 2-14 counted, 8-14 3 kept of 7 due, 2-7 4 of 6
     expect(view.tried).toStrictEqual([
       {
@@ -122,10 +126,7 @@ describe('goalView', () => {
     const view = goalView({ ...goal, state: { kind: 'reached', on: '2026-12-20' } }, known)
     expect(view.followed?.verdict).toBeNull()
     expect(Arr.last(view.followed?.adherence.actions[0]?.days ?? [])).toStrictEqual(
-      Option.some({
-        day: '2026-12-20',
-        state: 'kept',
-      })
+      Option.some({ day: '2026-12-20', state: 'kept', dose: null, amount: null })
     )
     expect(view.followed?.adherence.age).toBe(19)
   })
@@ -141,7 +142,12 @@ describe('a method tried', () => {
   const dayOf = (n: number) => addDays('2026-03-01', n)
   const at = (n: number) => Date.parse(`${dayOf(n)}T11:00:00.000Z`)
   const hand = (text: string) => ({ text, cue: 'après le café', per_week: 7, check: null })
-  const none = (today: string): Known => ({ today, facts: new Map(), resting: new Set() })
+  const none = (today: string): Known => ({
+    today,
+    facts: new Map(),
+    resting: new Set(),
+    away: new Set(),
+  })
   const open = (one: Goal) => Result.getOrThrow(openOf(one))
   const created = Result.getOrThrow(
     createdGoal([], { title: 'Lire', why: null, by: null, measure: null }, at(0))
@@ -170,6 +176,7 @@ describe('a method tried', () => {
         text: 'Ratée',
         cue: 'après le café',
         per_week: 7,
+        dose: null,
         from: dayOf(0),
         until: dayOf(20),
         share: 0,
@@ -201,7 +208,7 @@ describe('a method tried', () => {
   })
 
   test('tells Claude what has stopped the person so far', () => {
-    const view = goalView(goal, { today: '2026-12-24', facts: new Map(), resting: new Set() })
+    const view = goalView(goal, { ...known, facts: new Map() })
     // A goal written before it was asked has none
     expect(view.obstacle).toBeNull()
     const { id: _id, state: _state, ...said } = view
@@ -213,20 +220,30 @@ describe('a method tried', () => {
 describe('the last day of a method tried', () => {
   const dayOf = (n: number) => addDays('2026-03-01', n)
   const at = (n: number) => Date.parse(`${dayOf(n)}T11:00:00.000Z`)
-  const none = (today: string): Known => ({ today, facts: new Map(), resting: new Set() })
+  const none = (today: string): Known => ({
+    today,
+    facts: new Map(),
+    resting: new Set(),
+    away: new Set(),
+  })
   const open = (one: Goal) => Result.getOrThrow(openOf(one))
-  const plan = (name: string) => ({
+  const READING = { text: 'Lire dix pages', cue: 'après le café', per_week: 7, check: null }
+  const plan = (name: string, action: ActionInput = READING) => ({
     name,
     why: null,
-    actions: [{ text: 'Lire dix pages', cue: 'après le café', per_week: 7, check: null }],
+    actions: [action],
   })
+  // A goal whose method, of one action, begins the 1st
+  const begunWith = (action: ActionInput) => {
+    const { answer } = Result.getOrThrow(
+      createdGoal([], { title: 'Lire', why: null, by: null, measure: null }, at(0))
+    )
+    return withMethod(open(answer), plan('A', action), at(0))
+  }
   // Begun the 1st, ticked the given days
   const ticked = (...days: ReadonlyArray<number>) => {
-    const created = Result.getOrThrow(
-      createdGoal([], { title: 'Lire', why: null, by: null, measure: null }, at(0))
-    ).answer
-    const begun = withMethod(open(created), plan('A'), at(0))
-    const action = begun.method?.actions[0]?.id ?? created.id
+    const begun = begunWith(READING)
+    const action = begun.method?.actions[0]?.id ?? begun.id
     return Arr.reduce(days, begun, (one, n) =>
       Result.getOrThrow(withTick(open(one), { action, day: dayOf(n), done: true }, at(n)))
     )
@@ -243,6 +260,28 @@ describe('the last day of a method tried', () => {
     }
   })
 
+  test('replaced once its target was raised: its rate still the one on its card', () => {
+    const dose = { unit: 'min', target: 45, short: 10, step: 5 }
+    const begun = begunWith({ ...READING, dose })
+    const id = begun.method?.actions[0]?.id ?? begun.id
+    const tick = (one: Goal, n: number) =>
+      Result.getOrThrow(withTick(open(one), { action: id, day: dayOf(n), done: true }, at(n)))
+    // Kept a week, raised on the 8th, which is missed, then kept to the 14th
+    const week = Arr.reduce(Arr.range(0, 6), begun, tick)
+    const to = { ...READING, dose: { ...dose, target: 50 } }
+    const raised = Result.getOrThrow(withAction(open(week), id, to, at(7)))
+    const kept = Arr.reduce(Arr.range(8, 13), raised, tick)
+    const card = goalView(kept, none(dayOf(14))).followed?.adherence.month
+    expect(card).toStrictEqual({ done: 13, due: 14 })
+    const [tried] = goalView(withMethod(open(kept), plan('B'), at(14)), none(dayOf(14))).tried
+    expect(tried).toMatchObject({
+      share: 13 / 14,
+      // Its last target; the one before among its former forms, over its own days
+      actions: ['Lire dix pages, 50 min'],
+      former: [{ dose, share: 1 }],
+    })
+  })
+
   test('closed with its goal: that day was not over, open unless kept', () => {
     // Kept the 2nd to the 4th, closed the 5th before it was kept, opened again the 11th
     const closed = Result.getOrThrow(withState(ticked(1, 2, 3), 'reached', at(4)))
@@ -252,6 +291,113 @@ describe('the last day of a method tried', () => {
     })
     const reopened = Result.getOrThrow(withState(closed, 'open', at(10)))
     expect(goalView(reopened, none(dayOf(10))).tried[0]?.share).toBe(1)
+  })
+})
+
+describe('a goal with a dose', () => {
+  const STUDY = instantOf(Date.parse('2026-11-01T08:00:00.002Z'))
+  const DOSE = { unit: 'min', target: 45, short: 10, step: 5 }
+  const action = {
+    id: STUDY,
+    from: '2026-12-01',
+    text: 'Étudier',
+    cue: 'après le café',
+    per_week: 7,
+    check: null,
+    dose: DOSE,
+  }
+  // Every day of the last four weeks, 45 minutes but on the 20th, ten; two more under a target of 30
+  // before the 1st. The measure where it was
+  const studied: Goal = {
+    ...goal,
+    measure: {
+      label: 'Chapitres lus',
+      unit: '',
+      start: 0,
+      target: 12,
+      values: [
+        { day: '2026-10-30', value: 3 },
+        { day: '2026-12-10', value: 3 },
+      ],
+    },
+    method: {
+      name: 'Une séance par jour',
+      why: null,
+      from: '2026-11-01',
+      actions: [action],
+      former: [
+        { ...action, from: '2026-11-01', until: '2026-11-30', dose: { ...DOSE, target: 30 } },
+      ],
+    },
+    past: [],
+    ticks: Arr.map(daysIn({ from: '2026-11-26', to: '2026-12-23' }), (day) => ({
+      action: STUDY,
+      day,
+      amount: day === '2026-12-20' ? 10 : 45,
+    })),
+  }
+
+  test('waits for its result as long as it was told to', () => {
+    const verdictOf = (one: Goal) => goalView(one, known).followed?.verdict
+    expect(verdictOf(studied)).toStrictEqual({ kind: 'change', because: 'no-result' })
+    expect(verdictOf({ ...studied, result_after_days: 90 })).toStrictEqual({ kind: 'keep' })
+  })
+
+  test('proposes a step up while the method holds, and none to a goal closed or only kept going', () => {
+    const proposed = (change: Partial<Goal>) =>
+      goalView({ ...studied, result_after_days: 90, ...change }, known).followed?.advice
+    const up = { action: STUDY, way: 'up', to: 50, whole: { done: 13, due: 14 } }
+    expect(proposed({})).toStrictEqual(up)
+    expect(proposed({ priority: 'focus' })).toStrictEqual(up)
+    expect(proposed({ priority: 'maintain' })).toBeNull()
+    expect(proposed({ state: { kind: 'reached', on: '2026-12-24' } })).toBeNull()
+    // Followed without a result: the method is what changes, not its dose
+    expect(proposed({ result_after_days: 28 })).toBeNull()
+  })
+
+  test('proposes one step at a time, the one down first', () => {
+    // Beside it, another action held by its short version alone
+    const short = { ...action, id: READ, text: 'Revoir', from: '2026-12-01' }
+    const both: Goal = {
+      ...studied,
+      result_after_days: 90,
+      method: studied.method && { ...studied.method, actions: [action, short] },
+      ticks: [
+        ...studied.ticks,
+        ...Arr.map(daysIn({ from: '2026-12-01', to: '2026-12-23' }), (day) => ({
+          action: READ,
+          day,
+          amount: 10,
+        })),
+      ],
+    }
+    expect(goalView(both, known).followed).toMatchObject({
+      verdict: { kind: 'keep' },
+      advice: { action: READ, way: 'down', to: 40, whole: { done: 0, due: 14 } },
+    })
+  })
+
+  test('tells Claude the dose and its amounts, now and before, never a day’s', () => {
+    const { id: _id, state: _state, ...said } = goalView(studied, known)
+    const { text, instructions } = planQuestion(said, METRICS)
+    const asked = Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))(
+      Str.slice(Option.getOrElse(Str.indexOf('{')(text), () => 0))(text)
+    )
+    expect(Result.getOrThrow(asked)).toMatchObject({
+      followed: {
+        actions: [
+          {
+            dose: DOSE,
+            last_7_days: { done: 7, due: 7 },
+            // Five times 45 and ten, today still to come; seven times 45 asked
+            volume_7_days: { done: 235, due: 315, unit: 'min' },
+          },
+        ],
+        former: [{ text: 'Étudier', dose: { target: 30 } }],
+      },
+    })
+    expect(text).not.toContain('"amount"')
+    expect(instructions).toContain('dose')
   })
 })
 
@@ -283,7 +429,7 @@ describe('planQuestion', () => {
     const plan = {
       name: 'Le livre sur l’oreiller',
       why: null,
-      actions: [{ text: 'Lire deux pages', cue: 'au lit', per_week: 7, check: null }],
+      actions: [{ text: 'Lire deux pages', cue: 'au lit', per_week: 7, check: null, dose: null }],
     }
     const decode = Schema.decodeUnknownResult(question.answer)
     expect(Result.isSuccess(decode({ plans: [plan, plan, plan] }))).toBe(true)
@@ -293,6 +439,36 @@ describe('planQuestion', () => {
       actions: [{ ...plan.actions[0], check: { metric: 'protein_g', at_least: 100 } }],
     }
     expect(Result.isFailure(decode({ plans: [plan, plan, protein] }))).toBe(true)
+    // A dose for one ticked by hand; with a check it could not be started
+    const DOSE = { unit: 'pages', target: 10, short: 2, step: 2 }
+    const dosed = { ...plan, actions: [{ ...plan.actions[0], dose: DOSE }] }
+    expect(Result.isSuccess(decode({ plans: [plan, plan, dosed] }))).toBe(true)
+    const both = {
+      ...plan,
+      actions: [{ ...plan.actions[0], dose: DOSE, check: { metric: 'steps', at_least: 8000 } }],
+    }
+    expect(Result.isFailure(decode({ plans: [plan, plan, both] }))).toBe(true)
     expect(Str.includes(question.instructions, 'three methods')).toBe(true)
+  })
+
+  test('says in the schema it is held to that a check goes without a dose', () => {
+    expect(jsonSchemaOf(question.answer)).toMatchObject({
+      properties: {
+        plans: {
+          items: {
+            properties: {
+              actions: {
+                items: {
+                  anyOf: [
+                    { properties: { dose: { type: 'null' } } },
+                    { properties: { check: { type: 'null' } } },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+    })
   })
 })

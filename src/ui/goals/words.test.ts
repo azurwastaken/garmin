@@ -147,6 +147,7 @@ describe('the goals’ words', () => {
                 settled: 20,
               },
               verdict,
+              advice: null,
             },
     })
     expect(goalsLead([])).toBeNull()

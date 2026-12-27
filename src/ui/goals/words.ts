@@ -135,6 +135,7 @@ export const planActionWords = (action: ActionInput) =>
 // What a day of the week is for an action, for a screen reader
 export const STATE_WORDS: Readonly<Record<ShownState, string>> = {
   kept: 'tenu',
+  saved: 'sauvé',
   missed: 'pas tenu',
   free: 'pas prévu',
   unknown: 'pas de données',
