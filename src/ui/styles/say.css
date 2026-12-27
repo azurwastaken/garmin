@@ -15,11 +15,13 @@
   max-height: calc(100dvh - 24px - env(safe-area-inset-top));
   margin: 0;
   padding: 8px max(16px, env(safe-area-inset-right))
-    max(env(safe-area-inset-bottom), 16px + var(--keyboard-inset, 0px) + var(--keyboard-top, 0px))
+    max(16px, env(safe-area-inset-bottom) - var(--keyboard-inset, 0px))
     max(16px, env(safe-area-inset-left));
-  /* Where it scrolls whole, a field is in sight above the keyboard alone */
-  scroll-padding-bottom: calc(16px + var(--keyboard-inset, 0px) + var(--keyboard-top, 0px));
-  border: 0;
+  /* What the keyboard covers is its border: what it holds is above, and what it scrolls, where iOS
+     brings the caret to the middle as one types */
+  border: 0 solid transparent;
+  border-bottom-width: calc(var(--keyboard-inset, 0px) + var(--keyboard-top, 0px));
+  scroll-padding-bottom: 16px;
   border-radius: var(--round-4) var(--round-4) 0 0;
   background: var(--surface);
   color: var(--ink);
@@ -412,17 +414,22 @@
   flex: 1 1 max-content;
 }
 
-/* A phone on its side has no height for a list that scrolls within: the sheet scrolls whole. A field
-   stands a button's height above the keyboard: the one that sends is in sight under its own */
+/* A phone on its side has no height for a list that scrolls within: the sheet scrolls whole. The
+   field has its buttons beside it, and shows a few lines */
 @media (max-height: 499px) {
   .say:popover-open {
-    max-height: calc(100dvh - 8px);
-    scroll-padding-bottom: calc(8px + 48px + var(--keyboard-inset, 0px) + var(--keyboard-top, 0px));
     overscroll-behavior: contain;
   }
   .say-body {
     flex: none;
     overflow: visible;
+  }
+  .say-compose {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+  .say-field {
+    max-height: 72px;
   }
 }
 
@@ -435,6 +442,7 @@
     max-height: min(76dvh, 88dvh - 16px - var(--keyboard-inset, 0px));
     margin: 12dvh auto auto;
     padding: 8px 24px 24px;
+    border-width: 0;
     scroll-padding-bottom: 24px;
     border-radius: var(--round-4);
   }
