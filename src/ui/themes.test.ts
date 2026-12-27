@@ -1420,6 +1420,14 @@ layer(Project.layer)((test) => {
           Arr.filter((d) => d.within.at(-1) === selector && d.property === property),
           Arr.map((d) => d.value)
         )
+      // The bar and « Dis-moi » hold to the window alike, at every width and in every theme: one that
+      // sticks follows the page when it bounces past its top, the other does not
+      for (const part of ['.places', '.say-button']) {
+        expect(valuesOf(shared, part, 'position'), part).toStrictEqual(['fixed'])
+        for (const sheet of Rec.values(css)) {
+          expect(valuesOf(sheet, `:root ${part}`, 'position'), part).toStrictEqual([])
+        }
+      }
       // The scrollbar's room is there on a page that fits its window
       expect(valuesOf(shared, 'html', 'overflow-y')).toStrictEqual(['scroll'])
       // Refuge has a place's pages on a line under the places: the one shown as wide as unlit, the
