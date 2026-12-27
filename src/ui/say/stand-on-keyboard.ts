@@ -18,7 +18,9 @@ const holdPage = (node: HTMLElement) =>
           event,
           ({ target }) => {
             const field = VirtualKeyboard.textFieldOf(target)
-            if (field === document.activeElement) field?.focus({ preventScroll: true })
+            if (field === document.activeElement) {
+              field?.focus({ preventScroll: true })
+            }
           },
           { capture: true, signal: listening.signal }
         )

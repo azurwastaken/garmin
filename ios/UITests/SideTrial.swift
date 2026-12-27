@@ -16,16 +16,18 @@ import XCTest
     site.textViews["Dis-moi"].typeText("appeler le plombier demain matin")
     sleep(1)
     shot("2-typed")
-    print("PROBE side send \(site.buttons["Envoyer"].isHittable) close \(site.buttons["Fermer"].isHittable) field \(site.textViews["Dis-moi"].isHittable)")
-    // A draft's fields, typed in on its side
-    let field = site.textViews["Dis-moi"]
-    field.typeText(" et un grand repas")
-    let send = site.buttons["Envoyer"]
-    if send.isHittable { send.tap() } else { send.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    let field = site.textViews["Dis-moi"], send = site.buttons["Envoyer"], board = app.keyboards.firstMatch
+    print("PROBE side field \(field.frame) send \(send.frame) keys \(board.frame) bar \(app.toolbars.firstMatch.exists ? "\(app.toolbars.firstMatch.frame)" : "none") phone \(app.frame)")
+    // More lines than fit, and sent from under them
+    field.typeText(", puis passer au garage pour les freins, racheter du café et du pain, et noter un grand repas")
+    sleep(1)
+    shot("3-long")
+    print("PROBE side long field \(field.frame) send \(send.frame) keys \(board.frame)")
+    send.tap()
     let change = site.buttons["Modifier"].firstMatch
     if change.waitForExistence(timeout: 20) {
       sleep(1)
-      shot("3-drafts")
+      shot("4-drafts")
       change.tap()
       sleep(1)
       for (n, name) in ["Fromage blanc", "Poulet rôti"].enumerated() {
@@ -33,15 +35,16 @@ import XCTest
         guard quantity.waitForExistence(timeout: 5) else { print("PROBE side no \(name)"); continue }
         quantity.tap()
         sleep(3)
-        shot("4-\(n)")
-        print("PROBE side \(name) \(quantity.frame) hittable \(quantity.isHittable) keys from \(app.keyboards.firstMatch.frame) bar \(app.toolbars.firstMatch.frame) sheet's cross \(site.buttons["Fermer"].isHittable)")
-        quantity.typeText("5")
         shot("5-\(n)")
+        print("PROBE side \(name) \(quantity.frame) keys \(board.frame) bar \(app.toolbars.firstMatch.exists ? "\(app.toolbars.firstMatch.frame)" : "none")")
+        quantity.typeText("5")
+        sleep(1)
+        shot("6-\(n)")
       }
     } else { print("PROBE side no draft") }
     XCUIDevice.shared.orientation = .portrait
     sleep(2)
-    shot("6-upright")
+    shot("7-upright")
   }
 
   private func shot(_ name: String) {

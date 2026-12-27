@@ -1489,6 +1489,16 @@ layer(Project.layer)((test) => {
           for (const d of panel) {
             expect(Arr.join(d.within, ' '), d.property).toContain('(min-height: 500px)')
           }
+          // Under that height a list that scrolls within would leave its field a slit
+          expect(at('@media (max-height: 499px)', '.say-body', 'overflow')).toBe('visible')
+          // A tablet's panel ends above its keyboard
+          expect(
+            at(
+              '@media (min-width: 600px) and (min-height: 500px)',
+              '.say:popover-open',
+              'max-height'
+            )
+          ).toContain('var(--keyboard-inset, 0px)')
           const corners = Arr.filter(rules, (d) =>
             Str.startsWith(d.within.at(-1) ?? '', '.maplibregl-pseudo-fullscreen')
           )
