@@ -16,6 +16,8 @@ export default defineConfig({
     'data/**',
     // Written by scripts/movekit.mjs, one exercise a line
     'src/strength/movekit.json',
+    // Written by src/api/iphone.test.ts
+    'ios/Core/Tests/HealthCoreTests/Answers/**',
   ],
   experimentalSortImports: {
     groups: [

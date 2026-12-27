@@ -42,7 +42,8 @@ export default defineConfig({
     perf: 'error',
     style: 'off',
   },
-  ignorePatterns: ['node_modules', 'dist', '.claude', 'data'],
+  // The iPhone app's one script runs in the page, without Effect (ios/App/say.js)
+  ignorePatterns: ['node_modules', 'dist', '.claude', 'data', 'ios'],
   rules: {
     // Flags every effect/unstable/* and effect/sql import; the app builds on them
     'effecttsgo/unstable-api-usage': 'off',

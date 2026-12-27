@@ -1,0 +1,125 @@
+name: iPhone
+
+# The iPhone app (ios/), on GitHub's Macs. One job tests what the app decides alone and builds it as
+# a phone takes it, unsigned; the other uses it in the simulator, signed in on the server of this
+# very commit over made-up data. Its pictures are kept a week.
+on:
+  push:
+    paths:
+      - ios/**
+      - public/themes/refuge/**
+      - public/themes/refuge.css
+      - src/auth.ts
+      - src/server/**
+      - src/ui/say/**
+      - src/ui/styles/**
+      - test/invented.ts
+      - mise.toml
+      - .github/actions/setup-mise/**
+      - .github/workflows/ios.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup mise
+        uses: $/.github/actions/setup-mise
+        with:
+          install_args: xcodegen
+
+      - name: Test what the app decides
+        run: swift test --package-path ios/Core
+        env:
+          # Its days are those of Paris, wherever the phone is
+          TZ: Pacific/Auckland
+
+      - name: Build it for a phone
+        run: |
+          xcodegen --spec ios/project.yml
+          xcodebuild archive -quiet -project ios/Health.xcodeproj -scheme Health -destination 'generic/platform=iOS' -archivePath Health.xcarchive CODE_SIGNING_ALLOWED=NO
+
+  use:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      SIMULATOR: platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5
+      # The made-up owner's
+      PASSWORD: made-up-only
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup mise
+        uses: $/.github/actions/setup-mise
+        with:
+          install_args: node pnpm xcodegen
+
+      - name: Build the server
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Start it over made-up data
+        run: |
+          node test/invented.ts "${RUNNER_TEMP}/invented"
+          mkdir "${RUNNER_TEMP}/invented/session"
+          # What stands in for Claude Code, found before any other
+          PATH="${RUNNER_TEMP}/invented:${PATH}" node src/server/main.ts > server.log 2>&1 &
+          curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3399/healthz
+          curl --silent --show-error --fail --data "password=${PASSWORD}&again=${PASSWORD}" http://localhost:3399/auth/setup
+        env:
+          PORT: '3399'
+          HOST: localhost
+          TZ: Europe/Paris
+          HEALTH_THEME: refuge
+          HEALTH_FEATURES: all
+          # Made up: « Dis-moi » then offers the photo, and what stands in for Claude answers
+          CLAUDE_CODE_OAUTH_TOKEN: made-up-token
+          DATA_DIR: ${{ runner.temp }}/invented/data
+          DATABASE_PATH: ${{ runner.temp }}/invented/garmin.db
+          GARMIN_SESSION_PATH: ${{ runner.temp }}/invented/session/garmin.json
+          WITHINGS_SESSION_PATH: ${{ runner.temp }}/invented/session/withings.json
+          PASSWORD_PATH: ${{ runner.temp }}/invented/session/password
+          AUTH_DATABASE_PATH: ${{ runner.temp }}/invented/session/auth.db
+          SETTINGS_PATH: ${{ runner.temp }}/invented/session/settings.json
+
+      - name: Build the app
+        run: |
+          xcodegen --spec ios/project.yml
+          xcodebuild build-for-testing -quiet -project ios/Health.xcodeproj -scheme Health -destination "${SIMULATOR}" -derivedDataPath build
+
+      - name: Use it in the simulator
+        run: xcodebuild test-without-building -project ios/Health.xcodeproj -scheme Health -destination "${SIMULATOR}" -derivedDataPath build -resultBundlePath Health.xcresult
+        env:
+          TEST_RUNNER_SERVER: http://localhost:3399
+          TEST_RUNNER_PASSWORD: ${{ env.PASSWORD }}
+
+      - name: Take its pictures out
+        if: ${{ !cancelled() }}
+        run: xcrun xcresulttool export attachments --path Health.xcresult --output-path pictures
+
+      - name: Keep them
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures
+          path: |
+            pictures
+            server.log
+          retention-days: 7

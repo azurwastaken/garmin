@@ -13,6 +13,7 @@ data
 **/.DS_Store
 **/*.test.ts
 test
+ios
 dist
 *.zip
 *.fit
