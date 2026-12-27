@@ -67,6 +67,10 @@ describe('StandOnKeyboard', () => {
         [{ preventScroll: true }],
         [{ preventScroll: true }],
       ])
+      // A finger has set the caret meanwhile
+      focus.mockClear()
+      field.click()
+      assert.deepStrictEqual(focus.mock.calls, [[{ preventScroll: true }]])
     })
   )
 

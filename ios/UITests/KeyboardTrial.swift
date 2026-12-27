@@ -61,7 +61,7 @@ import XCTest
     shot("7-next")
     told("next")
     print("PROBE \(variant) bars \(app.toolbars.buttons.allElementsBoundByIndex.map(\.label)) keys \(app.keyboards.buttons.allElementsBoundByIndex.map(\.label).prefix(20))")
-    for name in ["Next", "Forward", "chevron.down"] where app.buttons[name].firstMatch.exists {
+    for name in ["Suivant", "Next"] where app.buttons[name].firstMatch.exists {
       app.buttons[name].firstMatch.tap()
       sleep(3)
       shot("8-arrow")

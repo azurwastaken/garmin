@@ -5,13 +5,14 @@ import { VirtualKeyboard } from 'effect/ui/kit'
 // A phone's keyboard, under « Dis-moi » (say.css)
 
 // iOS scrolls the whole page to bring a field above its keyboard, unless the focus was asked for
-// without. It is asked for again so, at once: on `focus` for iOS 26, which keeps the first demand it
-// is told of and hears this one before the field's own, on `focusin` for iOS 27, which keeps the last
+// without. It is asked for again so, at once. iOS 26 keeps the first demand it is told of, and hears
+// the one made on `focus` before the field's own. iOS 27 keeps the last: the one made on `focusin`,
+// or on `click` for a field one touches, where setting the caret is a demand too
 const holdPage = (node: HTMLElement) =>
   Effect.acquireRelease(
     Effect.sync(() => {
       const listening = new AbortController()
-      for (const event of ['focus', 'focusin'] as const) {
+      for (const event of ['focus', 'focusin', 'click'] as const) {
         node.addEventListener(
           event,
           ({ target }) => VirtualKeyboard.textFieldOf(target)?.focus({ preventScroll: true }),

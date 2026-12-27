@@ -76,7 +76,8 @@ rm -f "$RUNNER_TEMP/ready"
 { server; touch "$RUNNER_TEMP/ready"; } &
 if app && ready; then
   fresh
+  LIMIT=700 try keys -only-testing:HealthUITests/KeyboardTrial/testPage
+  fresh
   LIMIT=700 try used -only-testing:HealthUITests/HealthUITests
-  LIMIT=420 try hosted -only-testing:HealthTests
 fi
 said done
