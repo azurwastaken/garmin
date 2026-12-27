@@ -17,9 +17,31 @@ import XCTest
     sleep(1)
     shot("2-typed")
     print("PROBE side send \(site.buttons["Envoyer"].isHittable) close \(site.buttons["Fermer"].isHittable) field \(site.textViews["Dis-moi"].isHittable)")
+    // A draft's fields, typed in on its side
+    let field = site.textViews["Dis-moi"]
+    field.typeText(" et un grand repas")
+    let send = site.buttons["Envoyer"]
+    if send.isHittable { send.tap() } else { send.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    let change = site.buttons["Modifier"].firstMatch
+    if change.waitForExistence(timeout: 20) {
+      sleep(1)
+      shot("3-drafts")
+      change.tap()
+      sleep(1)
+      for (n, name) in ["Fromage blanc", "Poulet rôti"].enumerated() {
+        let quantity = site.textFields["Quantité de \(name)"]
+        guard quantity.waitForExistence(timeout: 5) else { print("PROBE side no \(name)"); continue }
+        quantity.tap()
+        sleep(3)
+        shot("4-\(n)")
+        print("PROBE side \(name) \(quantity.frame) hittable \(quantity.isHittable) keys from \(app.keyboards.firstMatch.frame) bar \(app.toolbars.firstMatch.frame) sheet's cross \(site.buttons["Fermer"].isHittable)")
+        quantity.typeText("5")
+        shot("5-\(n)")
+      }
+    } else { print("PROBE side no draft") }
     XCUIDevice.shared.orientation = .portrait
     sleep(2)
-    shot("3-upright")
+    shot("6-upright")
   }
 
   private func shot(_ name: String) {

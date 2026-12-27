@@ -20,7 +20,7 @@ import XCTest
     app.launchEnvironment["VARIANT"] = variant
     app.launch()
     try signInIfAsked()
-    guard site.buttons["Dis-moi"].waitForExistence(timeout: 30) else { return XCTFail("no Dis-moi") }
+    guard site.buttons["Dis-moi"].waitForExistence(timeout: 90) else { return XCTFail("no Dis-moi") }
     sleep(2)
     shot("0-before")
     site.buttons["Dis-moi"].tap()
@@ -48,6 +48,16 @@ import XCTest
     sleep(1)
     shot("5-draft")
     told("draft")
+    // Its day and its meal: a picker and a menu, no keyboard
+    let first = site.textFields["Quantité de Poulet rôti"]
+    for (name, up) in [("day", 62.0), ("meal", 147.0)] where first.isHittable {
+      first.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -120, dy: -up)).tap()
+      sleep(2)
+      shot("5-\(name)")
+      told(name)
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.135)).tap()
+      sleep(1)
+    }
     let low = site.textFields["Quantité de Fromage blanc"]
     guard low.waitForExistence(timeout: 5) else { return XCTFail("no quantity") }
     low.tap()
@@ -68,7 +78,47 @@ import XCTest
       told("arrow")
       break
     }
+    // The unit beside a quantity is its label: touched with the keyboard up, then with none
+    beside(high).tap()
+    sleep(3)
+    shot("9-unit-next")
+    told("unit-next")
+    down()
+    beside(low).tap()
+    sleep(3)
+    shot("10-unit")
+    told("unit")
+    down()
+    // The words over a field
+    let changes = site.buttons.matching(NSPredicate(format: "label == 'Modifier'"))
+    changes.element(boundBy: changes.count - 1).tap()
+    sleep(1)
+    let thing = site.textFields["À retenir"]
+    if thing.waitForExistence(timeout: 5) {
+      print("PROBE \(variant) the words' field \(thing.frame) hittable \(thing.isHittable)")
+      thing.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 24, dy: -10)).tap()
+      sleep(3)
+      shot("11-label")
+      told("label")
+      down()
+    } else { print("PROBE \(variant) no words' field") }
     XCTFail("done, failed for its film to be kept")
+  }
+
+  /// Just right of a quantity: its unit
+  private func beside(_ field: XCUIElement) -> XCUICoordinate {
+    field.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 9, dy: 0))
+  }
+
+  /// The keyboard put away by its own button
+  private func down() {
+    for name in ["OK", "Done", "Terminé", "Fermé", "selected"] where app.toolbars.buttons[name].firstMatch.exists {
+      app.toolbars.buttons[name].firstMatch.tap()
+      break
+    }
+    sleep(2)
+    print("PROBE \(variant) keyboard still up \(app.keyboards.firstMatch.exists) bars \(app.toolbars.buttons.allElementsBoundByIndex.map(\.label))")
+    told("down")
   }
 
   private func signInIfAsked() throws {
@@ -79,7 +129,7 @@ import XCTest
       address.typeText("\(try XCTUnwrap(told["SERVER"]))\n")
     }
     let password = site.secureTextFields.firstMatch
-    if !site.buttons["Dis-moi"].waitForExistence(timeout: 6), password.waitForExistence(timeout: 20) {
+    if !site.buttons["Dis-moi"].waitForExistence(timeout: 6), password.waitForExistence(timeout: 150) {
       password.tap()
       password.typeText("\(try XCTUnwrap(told["PASSWORD"]))\n")
     }

@@ -1,17 +1,17 @@
-name: Mac 27
+name: Keys Mac 27
 
 # A throwaway branch's own: one Mac kept for a while, that builds each new commit in place. Only
 # made-up data. A change of .github/mac-start starts another.
 on:
   push:
-    branches: [probe/ios]
+    branches: [probe/keys]
     paths: [.github/mac-start-27]
 
 permissions:
   contents: read
 
 concurrency:
-  group: mac-27
+  group: mac-keys-27
   cancel-in-progress: true
 
 jobs:
