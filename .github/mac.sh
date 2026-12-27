@@ -20,6 +20,7 @@ server() {
     touch "$RUNNER_TEMP/lights1"
   fi
   pkill -f src/server/main.ts; sleep 1
+  cp -R public/. dist/client/
   echo "$HOURS" | while read -r light port clock; do
     root=$RUNNER_TEMP/at-$light; rm -rf "$root"; mkdir -p "$root/data" "$root/session"
     tar xzf .github/invented.tgz -C "$root/data"
@@ -59,5 +60,5 @@ try() {
 
 xcrun simctl boot 'iPhone 17 Pro' 2>/dev/null &
 server & app; built=$?; wait %2 2>/dev/null; wait
-[ $built = 0 ] && LIMIT=540 try -only-testing:HealthUITests/ProbeUITests/test3Lights -only-testing:HealthUITests/ProbeUITests/test4Live
+[ $built = 0 ] && LIMIT=540 try -only-testing:HealthUITests/ProbeUITests/test4Live -only-testing:HealthUITests/ProbeUITests/test5Night -only-testing:HealthUITests/ProbeUITests/test6Golden
 said done

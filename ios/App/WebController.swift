@@ -41,7 +41,7 @@ final class WebController: UIViewController {
       web.load(URLRequest(url: url))
     }
     button("later", y: 340) { [unowned self] in web.evaluateJavaScript("window.__shift += 3600000") }
-    button("sooner", y: 380) { [unowned self] in web.evaluateJavaScript("window.__shift -= 3600000") }
+    button("morning", y: 380) { [unowned self] in web.evaluateJavaScript("window.__shift += 16 * 3600000") }
     Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in
       MainActor.assumeIsolated {
         self.web.evaluateJavaScript("""

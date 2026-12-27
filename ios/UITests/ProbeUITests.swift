@@ -124,23 +124,22 @@ final class ProbeUITests: XCTestCase {
     sleep(2)
   }
 
-  func test3Lights() {
-    for (light, port, hour) in Self.hours {
-      open(light, port, hour, paths: Self.paths)
-      print("PROBE", light, page)
-      shot("\(light)-home")
-      app.swipeUp()
-      sleep(1)
-      shot("\(light)-home-down")
-      for path in Self.paths {
-        app.buttons["next"].firstMatch.tap()
-        let took = until(15) { page.hasPrefix("\(path) complete") }
-        sleep(path.hasPrefix("/races") || path == "/body" ? 5 : 1)
-        print("PROBE", light, took.map { String(format: "%.1f s", $0) } ?? "late", page)
-        shot("\(light)\(path.replacingOccurrences(of: "/", with: "-"))")
-      }
+  func see(_ light: String, _ paths: [String]) {
+    let (_, port, hour) = Self.hours.first { $0.0 == light }!
+    open(light, port, hour, paths: paths)
+    print("PROBE", light, page)
+    shot("\(light)-home")
+    for path in paths {
+      app.buttons["next"].firstMatch.tap()
+      let took = until(15) { page.hasPrefix("\(path) complete") }
+      sleep(path.hasPrefix("/races") || path == "/body" ? 5 : 1)
+      print("PROBE", light, took.map { String(format: "%.1f s", $0) } ?? "late", page)
+      shot("\(light)\(path.replacingOccurrences(of: "/", with: "-"))")
     }
   }
+
+  func test5Night() { see("night", ["/objectifs", "/repas", "/settings", "/nulle-part", "/activities", "/races/marathon-des-brumes-2027"]) }
+  func test6Golden() { see("golden", ["/memoire", "/sleep", "/semaine", "/activities", "/renfo/bibliotheque"]) }
 
   // A page left open when the light changes, then one that comes back in front
   func test4Live() {
@@ -151,11 +150,11 @@ final class ProbeUITests: XCTestCase {
     print("PROBE live by itself after", alone ?? -1, page)
     sleep(1)
     shot("live-night")
-    app.buttons["sooner"].firstMatch.tap()
+    app.buttons["morning"].firstMatch.tap()
     XCUIDevice.shared.press(.home)
     sleep(62)
     app.activate()
-    let back = until(75) { page.contains(" golden ") }
+    let back = until(75) { page.contains(" day ") }
     print("PROBE live back in front after", back ?? -1, page)
     sleep(1)
     shot("live-back")
