@@ -87,8 +87,14 @@ import XCTest
     there(board.icons["Health"])
     // Apple's own Health is on another page, out of reach
     let icon = try XCTUnwrap(board.icons.matching(identifier: "Health").allElementsBoundByIndex.first { $0.isHittable })
-    icon.press(forDuration: 1.6)
-    there(board.buttons["Medium-sized widget"]).tap()
+    // The phone learns of a new app's widgets a moment after the app is there: its menu has none before
+    let medium = board.buttons["Medium-sized widget"]
+    for _ in 1...5 {
+      icon.press(forDuration: 1.6)
+      if medium.waitForExistence(timeout: 5) { break }
+      board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65)).tap()
+    }
+    there(medium).tap()
     let done = there(board.buttons["C’est fait, Rappeler le garage"])
     picture("widget")
     done.tap()
