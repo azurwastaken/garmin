@@ -26,11 +26,16 @@ final class WebController: UIViewController {
     let settings = WKWebViewConfiguration()
     // An exercise's film plays in its page
     settings.allowsInlineMediaPlayback = true
+    if Self.variant != nil {
+      settings.userContentController.addUserScript(WKUserScript(source: Self.notes, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+    }
     web = WKWebView(frame: .zero, configuration: settings)
     super.init(nibName: nil, bundle: nil)
     web.navigationDelegate = self
     web.uiDelegate = self
     web.allowsBackForwardNavigationGestures = true
+    NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoves), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(keyboardStands), name: UIResponder.keyboardDidShowNotification, object: nil)
     enter(entrance)
   }
 
@@ -46,6 +51,55 @@ final class WebController: UIViewController {
     web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     view.addSubview(web)
   }
+
+  private static let variant = ProcessInfo.processInfo.environment["VARIANT"]
+
+  @objc private func keyboardMoves(_ note: Notification) {
+    guard let screen = web.window?.screen, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+    let covered = max(0, web.bounds.maxY - web.convert(end, from: screen.coordinateSpace).minY)
+    if Self.variant == "early" {
+      web.evaluateJavaScript("document.querySelector('#say')?.style.setProperty('--keyboard-inset', '\(covered)px')")
+    }
+    if Self.variant != nil { web.evaluateJavaScript("window.__note?.('will\(Int(covered))')") }
+  }
+
+  @objc private func keyboardStands(_: Notification) {
+    if Self.variant != nil { web.evaluateJavaScript("window.__note?.('did')") }
+  }
+
+  private static let notes = """
+    (() => {
+      const log = [], v = visualViewport
+      let t0 = 0, last = ''
+      const state = () => {
+        const s = document.querySelector('#say')
+        const r = (e) => { if (!e) return '-'; const b = e.getBoundingClientRect(); return Math.round(b.top - v.offsetTop) + '/' + Math.round(b.bottom - v.offsetTop) }
+        return `top${Math.round(v.offsetTop)} h${Math.round(v.height)} y${Math.round(scrollY)} inset${s?.style.getPropertyValue('--keyboard-inset')} kt${s?.style.getPropertyValue('--keyboard-top')} head${r(s?.querySelector('.say-head'))} field${r(s?.querySelector('.say-field'))}`
+      }
+      const note = (what) => {
+        if (!t0) return
+        const now = state()
+        if (what === 'f' && now === last) return
+        last = now
+        log.push(`${Math.round(performance.now() - t0)}ms ${what} ${now}`)
+      }
+      window.__note = note
+      const end = () => {
+        const p = document.createElement('p')
+        p.style.cssText = 'position:absolute;top:0;left:0;font-size:1px;white-space:nowrap'
+        p.textContent = 'LOG ' + log.join(' | ')
+        document.body.append(p)
+        t0 = 0
+      }
+      document.addEventListener('focusin', (e) => {
+        if (t0 || log.length || !e.target.closest?.('#say')) return
+        t0 = performance.now(); note('focus')
+        const frame = () => { note('f'); if (performance.now() - t0 < 3000) requestAnimationFrame(frame); else end() }
+        requestAnimationFrame(frame)
+      }, true)
+      v.addEventListener('resize', () => note('resize')); v.addEventListener('scroll', () => note('scroll'))
+    })()
+    """
 
   func enter(_ entrance: Entrance) {
     // Another host's page, over the site

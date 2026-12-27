@@ -85,23 +85,57 @@ const ANSWER = {
   answer: 'Oui, en facile.',
 }
 
-const claude = `#!/bin/sh
-if grep 'je peux courir ce soir' > /dev/null; then
+const food = (name: string, grams: number) => ({
+  name,
+  grams,
+  quantity: 'guessed',
+  per_100g: { kcal: 150, carb: 10, protein: 10, fat: 5 },
+})
+
+const claude = (day: string) => `#!/bin/sh
+said=$(cat)
+case "$said" in
+*'je peux courir ce soir'*)
 cat <<'END'
 ${answered(ANSWER)}
 END
-else
+;;
+*'un grand repas'*)
+cat <<'END'
+${answered({
+  ...ANSWER,
+  answer: null,
+  meals: [
+    {
+      meal: null,
+      day,
+      foods: [
+        food('Poulet rôti', 150),
+        food('Riz', 200),
+        food('Haricots verts', 180),
+        food('Pain complet', 60),
+        food('Pomme', 150),
+        food('Fromage blanc', 100),
+      ],
+    },
+  ],
+  things: ['rappeler le garage lundi matin'],
+})}
+END
+;;
+*)
 cat <<'END'
 ${printed(init, failedResult('API Error: Connection error.'))}
 END
-fi
+;;
+esac
 `
 
 const invent = Effect.fn('invent')(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  yield* fs.writeFileString(path.join(directory, 'claude'), claude, { mode: 0o755 })
   const { day: today } = parisWall(yield* Clock.currentTimeMillis)
+  yield* fs.writeFileString(path.join(directory, 'claude'), claude(today), { mode: 0o755 })
   yield* nights(today)
   yield* run(addDays(today, -2))
   yield* planned(today)

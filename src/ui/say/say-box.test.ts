@@ -15,7 +15,8 @@ import type { StatusPeriod } from '../../morning/status.ts'
 import type { Said } from '../../say/said.ts'
 import { apiOf } from '../testing.ts'
 
-import { leavesOf, restored, SayBox, StandOnKeyboard } from './say-box.ts'
+import { leavesOf, restored, SayBox } from './say-box.ts'
+import { StandOnKeyboard } from './stand-on-keyboard.ts'
 
 // « Dis-moi » on a test host: opened by its key, what is said sorted by a made-up server, each state
 // as the owner sees it, and every write by its own call

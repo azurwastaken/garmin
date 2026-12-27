@@ -5,7 +5,7 @@
 .say:popover-open {
   position: fixed;
   /* Down to the screen's end, what it holds on the keyboard: one that covers the page lets the sheet
-     show through, and may have pushed the page up under the clock (StandOnKeyboard, say-box.ts) */
+     show through, and may have pushed the page up under the clock (StandOnKeyboard, ui/say) */
   inset: auto 0 calc(-1 * var(--keyboard-top, 0px));
   display: flex;
   flex-direction: column;

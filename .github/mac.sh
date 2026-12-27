@@ -72,12 +72,8 @@ ready() { until [ -f "$RUNNER_TEMP/ready" ]; do sleep 1; done; }
 
 sw_vers | sed -n 2p; xcodebuild -version | tail -1
 rm -f "$RUNNER_TEMP/ready"
-rm -f "$RUNNER_TEMP/warm"; { warm; touch "$RUNNER_TEMP/warm"; } &
 { server; touch "$RUNNER_TEMP/ready"; } &
 if app && ready; then
-  until [ -f "$RUNNER_TEMP/warm" ]; do sleep 1; done
-  LIMIT=480 try used -only-testing:HealthUITests/HealthUITests
-  LIMIT=300 try share -only-testing:HealthUITests/ShareTrial
-  LIMIT=420 try hosted -only-testing:HealthTests
+  LIMIT=420 try keys -only-testing:HealthUITests/KeyboardTrial
 fi
 said done

@@ -1298,7 +1298,7 @@ layer(Project.layer)((test) => {
           ...definedIn(css[theme]),
           ...definedIn(shared),
           ...Arr.flatMap(ui, (source) => setIn(source)),
-          // Written on « Dis-moi » by StandOnKeyboard (say-box.ts)
+          // Written on « Dis-moi » by StandOnKeyboard (ui/say)
           'keyboard-inset',
           'keyboard-top',
         ])

@@ -1,18 +1,7 @@
-import {
-  Array as Arr,
-  Effect,
-  Layer,
-  Option,
-  Result,
-  Schema,
-  Stream,
-  String as Str,
-  Struct,
-} from 'effect'
+import { Array as Arr, Layer, Option, Result, Schema, String as Str, Struct } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Mount } from 'effect/ui'
 import { Html, HtmlSubscription } from 'effect/ui/html'
-import { VirtualKeyboard } from 'effect/ui/kit'
 
 import { PhotoJson } from '../../assistant/attachment.ts'
 import { ClockSchema, DRINK_KINDS, DRINKS } from '../../caffeine/intake.ts'
@@ -52,6 +41,7 @@ import {
   UndoKept,
 } from './commands.ts'
 import type { Kept, Row, SayMessage } from './commands.ts'
+import { StandOnKeyboard } from './stand-on-keyboard.ts'
 
 // « Dis-moi », the one field for anything: a popover (id `say`) any `popovertarget="say"` opens, as
 // `/` or Ctrl+K do from anywhere. What is typed or photographed goes to Claude, and comes back as
@@ -852,19 +842,6 @@ export const restored = (model: Model): Model => ({
   toast: null,
   state: model.state._tag === 'Reading' ? WRITING : model.state,
 })
-
-// What a phone's keyboard does to the page, on the sheet (say.css): an iPhone's covers the bottom by
-// `--keyboard-inset`, and to show the field may push the top off the screen by `--keyboard-top`
-export const StandOnKeyboard = Mount.makeStream('StandOnKeyboard', {}, (node: HTMLElement) =>
-  VirtualKeyboard.watch(node).pipe(
-    Stream.tap((band) =>
-      Effect.sync(() => {
-        node.style.setProperty('--keyboard-inset', `${band?.inset ?? 0}px`)
-        node.style.setProperty('--keyboard-top', `${band?.top ?? 0}px`)
-      })
-    )
-  )
-)
 
 const SayBoxNoDeps = Html.component({
   name: 'SayBox',
