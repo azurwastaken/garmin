@@ -55,9 +55,11 @@ try() {
   tail -n 60 "$RUNNER_TEMP/server.log" > "$OUT/server.txt"
 }
 
+# The phone as new: erased, then started
 warm() {
-  xcrun simctl boot 'iPhone 17 Pro' 2> /dev/null
-  xcrun simctl bootstatus 'iPhone 17 Pro' > /dev/null 2>&1; said 'the phone is up' $?
+  local udid; udid=$(xcrun simctl list devices -j | python3 -c "import json,sys; print(next(d['udid'] for r, l in json.load(sys.stdin)['devices'].items() if r.endswith('iOS-26-5') for d in l if d['name'] == 'iPhone 17 Pro'))")
+  xcrun simctl shutdown "$udid" 2> /dev/null; xcrun simctl erase "$udid"; said 'the phone is erased' $?
+  xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" > /dev/null 2>&1; said 'the phone is up' $?
 }
 
 # The phone as new: no app, nobody signed in
@@ -68,19 +70,14 @@ fresh() {
 
 ready() { until [ -f "$RUNNER_TEMP/ready" ]; do sleep 1; done; }
 
-sw_vers; xcodebuild -version | tail -1
-# What a phone takes: the core's tests on a Mac, the archive, and what it says of itself
-( TZ=Pacific/Auckland swift test --package-path ios/Core > "$OUT/core.txt" 2>&1; code=$?; grep -E '✘|Test run|error:|warning:' "$OUT/core.txt"; said 'core tested' $code ) &
-xcodegen --quiet --spec ios/project.yml && archive
-wait
-app=$RUNNER_TEMP/Health.xcarchive/Products/Applications/Health.app
-cat "$RUNNER_TEMP/Health.xcarchive/Info.plist" > "$OUT/archive-info.plist"
-for one in "$app" "$app"/PlugIns/*.appex; do
-  echo "=== ${one#"$app"/}"; plutil -convert xml1 -o "$OUT/$(basename "$one").plist" "$one/Info.plist"; plutil -p "$one/Info.plist"
-  ls -lR "$one" | awk '$5 > 0 { print $5, $9 }' | sort -rn | head -40
-done
-du -sh "$app"; ls ios/Generated; for e in ios/Generated/*.entitlements; do echo "$e"; plutil -p "$e"; done
-xcrun assetutil --info "$app/Assets.car" > "$OUT/assets.json" 2>&1; sips -g hasAlpha -g pixelWidth ios/App/Assets.xcassets/AppIcon.appiconset/*.png
-otool -L "$app/Health" | head -40
-grep -c warning: "$OUT/archive.txt"; grep -E 'warning:' "$OUT/archive.txt" | sort -u | head -20
+sw_vers | sed -n 2p; xcodebuild -version | tail -1
+rm -f "$RUNNER_TEMP/ready"
+rm -f "$RUNNER_TEMP/warm"; { warm; touch "$RUNNER_TEMP/warm"; } &
+{ server; touch "$RUNNER_TEMP/ready"; } &
+if app && ready; then
+  until [ -f "$RUNNER_TEMP/warm" ]; do sleep 1; done
+  LIMIT=480 try used -only-testing:HealthUITests/HealthUITests
+  LIMIT=300 try share -only-testing:HealthUITests/ShareTrial
+  LIMIT=420 try hosted -only-testing:HealthTests
+fi
 said done

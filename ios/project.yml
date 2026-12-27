@@ -15,7 +15,6 @@ settings:
     APP_ID: com.azurwastaken.health
     SWIFT_VERSION: '6.0'
     SWIFT_TREAT_WARNINGS_AS_ERRORS: true
-    TARGETED_DEVICE_FAMILY: '1'
     MARKETING_VERSION: '1.0'
     CURRENT_PROJECT_VERSION: '1'
     CODE_SIGN_STYLE: Automatic
@@ -42,6 +41,10 @@ targetTemplates:
         buildPhase: resources
     dependencies:
       - package: HealthCore
+    settings:
+      base:
+        # An iPhone's alone. Said here: XcodeGen gives each target the iPad too
+        TARGETED_DEVICE_FAMILY: '1'
     entitlements:
       path: Generated/${target_name}.entitlements
       properties:
