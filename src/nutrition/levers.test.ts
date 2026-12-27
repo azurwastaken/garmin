@@ -3,7 +3,6 @@ import { describe, expect, test } from 'vitest'
 
 import { leversOf, leverWindows } from './levers.ts'
 import type { Lever, LeverFacts } from './levers.ts'
-import { DEFAULT_PLAN } from './plan.ts'
 
 // Made-up facts: no real health data in the repository
 
@@ -26,11 +25,12 @@ const FACTS: LeverFacts = {
 }
 
 const WEIGHT = { kg: 70, from: '2026-11-11', to: TODAY }
+const TARGET = { base_kcal: 1900, protein_g: 130 }
 
 const levers = (
   facts: Partial<LeverFacts> = {},
   weight: Parameters<typeof leversOf>[0]['weight'] = WEIGHT
-) => leversOf({ facts: { ...FACTS, ...facts }, windows: WINDOWS, plan: DEFAULT_PLAN, weight })
+) => leversOf({ facts: { ...FACTS, ...facts }, windows: WINDOWS, target: TARGET, weight })
 
 const lever = (key: Lever['key'], ...args: Parameters<typeof levers>) => {
   const found = Option.getOrUndefined(
@@ -58,12 +58,14 @@ describe('leverWindows', () => {
 })
 
 describe('the levers', () => {
-  test('counts the rest days, untracked, with the plan’s rest-day kcal', () => {
+  test('counts the rest days, untracked, with the base the target is on them', () => {
     expect(lever('rest-days')).toMatchObject({
       status: 'untracked',
       measured: { value: 16, unit: 'jours sans séance', from: '2026-10-27', to: '2026-11-23' },
       kcal_per_day: null,
-      text: expect.stringMatching(/^16 jours sans séance sur 28 : à 1 900 kcal.*environ 39 g/u),
+      text: expect.stringMatching(
+        /^16 jours sans séance sur 28\. Sans séance, la cible est ta base, 1 900 kcal\. .*environ 39 g/u
+      ),
     })
   })
 
@@ -199,7 +201,7 @@ describe('the levers', () => {
     const short = leversOf({
       facts: { ...FACTS, active_days: 4, strength_sessions: 4, running_km: 48 },
       windows: fortnight,
-      plan: DEFAULT_PLAN,
+      target: TARGET,
       weight: null,
     })
     expect(

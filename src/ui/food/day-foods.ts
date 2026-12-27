@@ -35,7 +35,7 @@ const atLeast = (eaten: Pick<Eaten, 'partial'>, nutrient: Eaten['partial'][numbe
 const percent = (share: number) => `${(share * 100).toFixed(1)}%`
 
 // The figure that matters: what is left of the day's kcal in its ring, the macros beside it; under
-// them, today's target from its type of day, said once on the page
+// them, today's target and where it comes from, said once on the page
 export const DayHero = <M>(h: Html.H<M>, eaten: Eaten, target: DayTarget, type: DayType | null) => {
   const isToday = type !== null
   const ring = ringOf(eaten, target, isToday)

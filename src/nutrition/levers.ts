@@ -4,7 +4,7 @@ import { addDays, daysBetween, mondayOf, parisMinutesFromNoon } from '../days.ts
 import { fmt, hours, plural } from '../format.ts'
 import { mean, round } from '../numbers.ts'
 
-import type { NutritionPlan } from './plan.ts'
+import type { DayTarget } from './plan.ts'
 
 // The levers toward the peak weight, without I/O: each with its number from the user's own data
 // over its window, its expected effect when it is energy, and a plain French sentence; the ones
@@ -67,7 +67,7 @@ export interface LeverWindows {
 
 // What the shell reads over leverWindows
 export interface LeverFacts {
-  // Days with an activity, in `days`
+  // Days with a session, in `days`: a breathing exercise is none
   readonly active_days: number
   // strength_training activities, in `weeks`
   readonly strength_sessions: number
@@ -135,16 +135,16 @@ const kcalEach = (kcal: number) => {
   return { min: whole, max: whole }
 }
 
-// The days without a session: always untracked (what was eaten is not read); its number, the rest
-// days, is where the plan's deficit is made
-const restDaysLever = (activeDays: number, days: Window, restKcal: number): Lever => {
+// The days without a session: always untracked (what was eaten is not read); its number, the days
+// nothing raises the target, which is the base alone
+const restDaysLever = (activeDays: number, days: Window, baseKcal: number): Lever => {
   const rest = daysIn(days) - activeDays
   return {
     key: 'rest-days',
     status: 'untracked',
     measured: { value: rest, unit: 'jours sans séance', ...days },
     kcal_per_day: null,
-    text: `${plural(rest, 'jour')} sans séance sur ${daysIn(days)} : à ${fmt(restKcal)} kcal, ce sont eux qui font le déficit. ${REST_DAY_OVER_KCAL} kcal de trop un jour de repos effacent environ ${fmt((REST_DAY_OVER_KCAL / KCAL_PER_KG_FAT) * 1000)} g de graisse perdue.`,
+    text: `${plural(rest, 'jour')} sans séance sur ${daysIn(days)}. Sans séance, la cible est ta base, ${fmt(baseKcal)} kcal. ${REST_DAY_OVER_KCAL} kcal de trop ces jours-là effacent environ ${fmt((REST_DAY_OVER_KCAL / KCAL_PER_KG_FAT) * 1000)} g de graisse perdue.`,
   }
 }
 
@@ -346,18 +346,18 @@ const ranked = Order.combine(
 export const leversOf = (input: {
   readonly facts: LeverFacts
   readonly windows: LeverWindows
-  readonly plan: Pick<NutritionPlan, 'protein_g' | 'kcal'>
+  readonly target: Pick<DayTarget, 'protein_g' | 'base_kcal'>
   // The weight protein is per kg of, with the days it is the mean of
   readonly weight: { readonly kg: number; readonly from: string; readonly to: string } | null
 }): Array<Lever> => {
-  const { facts, windows, plan } = input
+  const { facts, windows, target } = input
   const levers = [
-    restDaysLever(facts.active_days, windows.days, plan.kcal.rest),
+    restDaysLever(facts.active_days, windows.days, target.base_kcal),
     BREAKFAST_LEVER,
     BATCH_COOKING_LEVER,
     FROZEN_VEG_LEVER,
     SNACK_LEVER,
-    proteinLever(input.weight, plan.protein_g),
+    proteinLever(input.weight, target.protein_g),
     strengthLever(facts.strength_sessions, windows.weeks),
     runningLever(facts.running_km, windows.weeks),
     stepsLever(facts.steps, windows.days),

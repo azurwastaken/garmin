@@ -184,7 +184,7 @@ const dayOf = (
     ...proposalOf(proposal),
   ]
   const pending: ReadonlySet<Sourced> = new Set(stillPlanned(done, planned))
-  // The calendar's alone, as nutrition_today types the day: the proposal is not on the watch
+  // The calendar's alone, as nutrition_today types a day not over: the proposal is not on the watch
   const type = dayType(done, rows, z4FloorBpm)
   return {
     day,

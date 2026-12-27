@@ -1,3 +1,5 @@
+import { Array as Arr, Number as Num } from 'effect'
+
 import { fmt } from '../../format.ts'
 import type { Eaten } from '../../nutrition/eaten.ts'
 import { proteinLags } from '../../nutrition/plan.ts'
@@ -27,15 +29,30 @@ const leftWords = (day: Day, target: DayTarget) => {
     : `${kcalLeft}, dont ${grams} de protéines.`
 }
 
-// Today's target, from its type of day: « Jour facile, 2 500 kcal et 125 g de protéines. », and
-// what a run asks on the way
+// Where the target comes from: the plan's base, and what the sessions add to it
+const sourceWords = ({ kcal: total, base_kcal, sessions }: DayTarget) => {
+  if (sessions.length === 0) {
+    return 'C’est ta base, sans séance.'
+  }
+  const whose = sessions.length === 1 ? 'ta séance' : 'tes séances'
+  const guesses = Arr.filter(sessions, (session) => session.estimated)
+  const all = guesses.length === sessions.length
+  const part =
+    guesses.length === 0 || all
+      ? ''
+      : `, dont ${fmt(Num.sumAll(Arr.map(guesses, (session) => session.kcal)))} estimés`
+  return `C’est ${fmt(base_kcal)} de base, plus ${fmt(total - base_kcal)}${all ? ' estimés' : ''} pour ${whose}${part}.`
+}
+
+// Today's target and where it comes from: « Jour facile, 2 210 kcal et 130 g de protéines. C’est
+// 1 900 de base, plus 310 pour ta séance. », and what a run asks on the way
 export const targetWords = (type: DayType, target: DayTarget) => {
   const carbs = target.run_carbs_g_per_h
   const run =
     carbs === null
       ? ''
       : ` Pendant la sortie, ${fmt(carbs.min)} à ${fmt(carbs.max)}\u00A0g de glucides par heure.`
-  return `${DAY_LABEL[type]}, ${kcal(target.kcal)} et ${fmt(target.protein_g)}\u00A0g de protéines.${run}`
+  return `${DAY_LABEL[type]}, ${kcal(target.kcal)} et ${fmt(target.protein_g)}\u00A0g de protéines. ${sourceWords(target)}${run}`
 }
 
 // The page's sentence: what is left of today, or what another day was. Today's target is said

@@ -25,7 +25,8 @@ import type { Feature } from '../features.ts'
 import { GarminSession } from '../garmin/session.ts'
 import { Ingest } from '../ingest.ts'
 import { DONE_SHOWN } from '../memory/thing.ts'
-import { DEFAULT_PLAN, PLAN_PATH } from '../nutrition/plan.ts'
+import { baseOn, DEFAULT_PLAN, PLAN_PATH } from '../nutrition/plan.ts'
+import type { Phase } from '../nutrition/plan.ts'
 import { Settings } from '../settings.ts'
 import { DEFAULT_PROGRAM, phaseOn, PROGRAM_PATH } from '../strength/program.ts'
 import { foodPath } from '../yazio/diary.ts'
@@ -1341,11 +1342,19 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         const today = yield* parisToday
         const { isError, data } = yield* call('nutrition_today', {})
         expect(isError).toBe(false)
-        // No session in the test database: a rest day; no weigh-in: too few to say
+        // No session in the test database: a rest day, at its phase's base; no weigh-in: too few to
+        // say
+        const base_kcal = baseOn(DEFAULT_PLAN, (data as { phase: Phase | null }).phase)
         expect(data).toMatchObject({
           today,
           day: { type: 'rest', from: 'nothing' },
-          target: { kcal: 1900, protein_g: 130, run_carbs_g_per_h: null },
+          target: {
+            kcal: base_kcal,
+            base_kcal,
+            sessions: [],
+            protein_g: 130,
+            run_carbs_g_per_h: null,
+          },
           trend: { kind: 'too-few', weigh_ins: 0 },
           latest: null,
         })

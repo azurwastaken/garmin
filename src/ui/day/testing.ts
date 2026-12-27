@@ -73,8 +73,10 @@ export const WEIGHT = nutritionView({
       }
     })
   ),
+  over: false,
   done: [],
   planned: [],
+  burn: { before: [], resting: [] },
   z4FloorBpm: null,
   supplements: [],
   facts: { active_days: 20, strength_sessions: 4, running_km: 240, steps: [], nights: [] },

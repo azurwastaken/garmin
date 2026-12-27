@@ -129,7 +129,13 @@ export const pain = (value: number, structure = 'patellar_ligament_r', day = DAY
 })
 
 export const food = (entries: ReadonlyArray<Partial<FoodEntry>>, kcal = 2400, protein = 130) => ({
-  target: { kcal, protein_g: protein, run_carbs_g_per_h: null },
+  target: {
+    kcal,
+    base_kcal: kcal,
+    sessions: [],
+    protein_g: protein,
+    run_carbs_g_per_h: null,
+  },
   eaten: eatenOn(
     Arr.map(entries, (entry, index) => ({
       day: DAY,

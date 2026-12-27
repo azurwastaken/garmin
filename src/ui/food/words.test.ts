@@ -1,9 +1,18 @@
-import { String as Str } from 'effect'
+import { Array as Arr, String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
+
+import { fmt } from '../../format.ts'
 
 import { foodLead, macrosOf, ringOf, targetWords } from './words.ts'
 
-const TARGET = { kcal: 2500, protein_g: 125, run_carbs_g_per_h: null }
+const RUN = { sport: 'running', kcal: 500, estimated: false }
+const TARGET = {
+  kcal: 2500,
+  base_kcal: 2000,
+  sessions: [RUN],
+  protein_g: 125,
+  run_carbs_g_per_h: null,
+}
 
 const day = (eaten: Partial<Parameters<typeof foodLead>[0]> = {}) => ({
   logged: true,
@@ -59,10 +68,25 @@ describe('foodLead', () => {
 })
 
 describe('targetWords', () => {
-  test('says the day’s type and its target, and what a run asks on the way', () => {
-    expect(said(targetWords('easy', TARGET))).toBe('Jour facile, 2 500 kcal et 125 g de protéines.')
+  const WEIGHTS = { sport: 'strength_training', kcal: 200, estimated: true }
+
+  test.for([
+    [[], 'C’est ta base, sans séance.'],
+    [[RUN], 'C’est 2 000 de base, plus 500 pour ta séance.'],
+    [[WEIGHTS], 'C’est 2 000 de base, plus 200 estimés pour ta séance.'],
+    [[RUN, RUN], 'C’est 2 000 de base, plus 1 000 pour tes séances.'],
+    [[RUN, WEIGHTS], 'C’est 2 000 de base, plus 700 pour tes séances, dont 200 estimés.'],
+    [[WEIGHTS, WEIGHTS], 'C’est 2 000 de base, plus 400 estimés pour tes séances.'],
+  ] as const)('says where the target comes from: %o, « %s »', ([sessions, source]) => {
+    const kcal = 2000 + Arr.reduce(sessions, 0, (sum, session) => sum + session.kcal)
+    expect(said(targetWords('easy', { ...TARGET, kcal, sessions }))).toBe(
+      `Jour facile, ${said(fmt(kcal))} kcal et 125 g de protéines. ${source}`
+    )
+  })
+
+  test('says what a long run asks on the way', () => {
     expect(said(targetWords('long', { ...TARGET, run_carbs_g_per_h: { min: 60, max: 90 } }))).toBe(
-      'Sortie longue, 2 500 kcal et 125 g de protéines. Pendant la sortie, 60 à 90 g de glucides par heure.'
+      'Sortie longue, 2 500 kcal et 125 g de protéines. C’est 2 000 de base, plus 500 pour ta séance. Pendant la sortie, 60 à 90 g de glucides par heure.'
     )
   })
 })

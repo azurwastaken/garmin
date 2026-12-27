@@ -5,10 +5,11 @@ import { parseDuration } from '../garmin/workout-builder.ts'
 import { DAY_TYPES } from './plan.ts'
 import type { DayType } from './plan.ts'
 
-// A day's type for the plan's kcal, without I/O: from what was done that day and what its calendar
-// still plans (a planned session no done session of its sport has replaced), the harder of both. Long is a running day (75 min or 15 km of running); quality any sport's (20 min
-// in zones 4–5 once done; before, the plan's words, its HR targets, its repetitions); any other
-// session makes an easy day; nothing, a rest day.
+// A day's type, without I/O: from what was done that day and what its calendar still plans (a
+// planned session no done session of its sport has replaced), the harder of both. Long is a running
+// day (75 min or 15 km of running); quality any sport's (20 min in zones 4–5 once done; before, the
+// plan's words, its HR targets, its repetitions); any other session makes an easy day; nothing, a
+// rest day.
 
 export interface PlannedSession {
   readonly name: string
@@ -131,7 +132,25 @@ const REP_SECONDS = 60
 const REP_METRES = 200
 const QUALITY_WORDS = /tempo|seuil|threshold|fractionn|vma|intervalles|fartlek|côtes/iu
 
-const isRun = (sport: string | null) => sport !== null && /running/u.test(sport)
+// The names Garmin gives one sport: it plans every ride as cycling and records a road_biking or a
+// virtual_ride, a cardio_training as an indoor_cardio
+const FAMILIES = [
+  ['running', /running|_run$/u],
+  // Never motorcycling
+  ['cycling', /(?:^|_)cycling|biking|_ride$|^e_bike|_mtb$|^bmx$|^cyclocross$/u],
+  ['swimming', /swimming/u],
+  ['cardio', /cardio/u],
+] as const
+
+// The sport's family, any other sport its own
+export const sportFamily = (sport: string): string =>
+  pipe(
+    FAMILIES,
+    Arr.findFirst(([, names]) => names.test(sport)),
+    Option.match({ onNone: () => sport, onSome: ([family]) => family })
+  )
+
+const isRun = (sport: string | null) => sport !== null && sportFamily(sport) === 'running'
 export const isStrength = (sport: string | null) => sport === 'strength_training'
 
 // The day's runs together, when they make a long day: why (an unknown duration or distance counts
@@ -242,9 +261,6 @@ export const plannedType = (
   }
   return { type: 'easy', from: 'planned', reason: 'séance prévue sans intensité' }
 }
-
-// A sport's family: every run one family, any other sport its own
-export const sportFamily = (sport: string) => (isRun(sport) ? 'running' : sport)
 
 // The planned sessions still to come: those no done session of their sport family has replaced; a
 // session of unknown sport is replaced by any done session

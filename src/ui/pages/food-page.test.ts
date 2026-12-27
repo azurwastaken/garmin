@@ -81,7 +81,14 @@ const SUPPLEMENTS: ReadonlyArray<Supplement> = [
   },
 ]
 
-const TARGET = { kcal: 1900, protein_g: 130, run_carbs_g_per_h: null }
+// An easy run still to do
+const TARGET = {
+  kcal: 1900,
+  base_kcal: 1590,
+  sessions: [{ sport: 'running', kcal: 310, estimated: true }],
+  protein_g: 130,
+  run_carbs_g_per_h: null,
+}
 
 type Calls = Parameters<typeof apiOf>[0]
 type Logged = Parameters<NonNullable<Calls['LogFood']>>[0]
@@ -729,10 +736,12 @@ describe('FoodPage', () => {
       yield* play
         .expect(Locator.className('lead'))
         .toHaveText('Rien de noté aujourd’hui. Note ton premier repas, le compte se fait seul.')
-      // The target is said once, under the ring, with the day's type
+      // The target is said once, under the ring, with the day's type and where it comes from
       yield* play
         .expect(Locator.className('food-hero-note'))
-        .toHaveText(/^Jour facile, 1\s?900\s?kcal et 130\s?g de protéines\.$/u)
+        .toHaveText(
+          /^Jour facile, 1\s?900\s?kcal et 130\s?g de protéines\. C’est 1\s?590 de base, plus 310 estimés pour ta séance\.$/u
+        )
       // Every meal is there to be added to
       yield* play.expect(button(/^Ajouter un aliment/u)).toHaveCount(4)
     }).pipe(over(layer))

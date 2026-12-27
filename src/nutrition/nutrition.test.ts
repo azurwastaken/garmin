@@ -10,8 +10,8 @@ import { foodPath } from '../yazio/diary.ts'
 import { eatenDays, eatenOn } from './eaten.ts'
 import type { FoodEntry } from './eaten.ts'
 import { leverWindows } from './levers.ts'
-import { leverFactsOn, Nutrition, nutritionView } from './nutrition.ts'
-import { DEFAULT_PLAN } from './plan.ts'
+import { burnFactsOn, leverFactsOn, Nutrition, nutritionView, sessionsOn } from './nutrition.ts'
+import { DEFAULT_PLAN, PLAN_PATH } from './plan.ts'
 import { SUPPLEMENTS_PATH } from './supplements.ts'
 import { dailyWeighIns } from './trend.ts'
 
@@ -35,7 +35,22 @@ const putWeighIns = (weighIns: ReadonlyArray<readonly [string, number]>) =>
     { discard: true }
   )
 
-const NO_FACTS = { active_days: 0, strength_sessions: 0, running_km: 0, steps: [], nights: [] }
+// A day of the deficit with nothing read
+const QUIET: Parameters<typeof nutritionView>[0] = {
+  plan: DEFAULT_PLAN,
+  today: '2026-11-24',
+  span: 90,
+  weighIns: dailyWeighIns([]),
+  over: false,
+  done: [],
+  planned: [],
+  burn: { before: [], resting: [] },
+  z4FloorBpm: null,
+  supplements: [],
+  facts: { active_days: 0, strength_sessions: 0, running_km: 0, steps: [], nights: [] },
+  windows: leverWindows('2026-11-24'),
+  food: [],
+}
 
 // An entry of the diary: 10.4 g of protein, 30 of carbs and 5 of fat, but for what is given
 const entry = (
@@ -54,9 +69,7 @@ const entry = (
 describe('nutritionView', () => {
   test('judges the trend in the phase today falls in, from that phase’s start', () => {
     const view = nutritionView({
-      plan: DEFAULT_PLAN,
-      today: '2026-11-24',
-      span: 90,
+      ...QUIET,
       weighIns: dailyWeighIns(
         Arr.map(['2026-11-13', '2026-11-16', '2026-11-18', '2026-11-24'], (day) => ({
           time: `${day}T06:00:00.000Z`,
@@ -66,13 +79,6 @@ describe('nutritionView', () => {
           muscle_mass_kg: null,
         }))
       ),
-      done: [],
-      planned: [],
-      z4FloorBpm: null,
-      supplements: [],
-      facts: NO_FACTS,
-      windows: leverWindows('2026-11-24'),
-      food: [],
     })
     expect(view).toMatchObject({
       day: { type: 'rest' },
@@ -107,9 +113,7 @@ describe('nutritionView', () => {
 
   test('weighs protein against the latest weigh-in when none is in the last 14 days', () => {
     const view = nutritionView({
-      plan: DEFAULT_PLAN,
-      today: '2026-11-24',
-      span: 90,
+      ...QUIET,
       weighIns: dailyWeighIns([
         {
           time: '2026-10-01T06:00:00.000Z',
@@ -119,19 +123,72 @@ describe('nutritionView', () => {
           muscle_mass_kg: null,
         },
       ]),
-      done: [],
-      planned: [],
-      z4FloorBpm: null,
-      supplements: [],
-      facts: NO_FACTS,
-      windows: leverWindows('2026-11-24'),
-      food: [],
     })
     expect(view.peak.kind).toBe('no-weigh-in')
     expect(
       Option.getOrUndefined(Arr.findFirst(view.levers, (lever) => lever.key === 'protein'))
     ).toMatchObject({
       measured: { from: '2026-10-01', to: '2026-10-01' },
+    })
+  })
+})
+
+describe('the day’s target', () => {
+  const run = { sport: 'running', minutes: 48, km: 8, z45_minutes: 0, calories: 360 }
+  const plannedRun = {
+    name: 'Footing',
+    description: null,
+    sport: 'running',
+    steps: null,
+    minutes: 40,
+    km: null,
+  }
+  const weights = { ...plannedRun, name: 'Renfo', sport: 'strength_training' }
+
+  test('is the phase’s base and what each session burns beyond rest, those of the levers too', () => {
+    // 1 800 kcal of rest a day, 1.25 a minute: the run's 48 minutes burned 60 of them
+    const burn = {
+      before: Arr.makeBy(3, () => ({
+        sport: 'strength_training',
+        minutes: 40,
+        km: null,
+        calories: 210,
+      })),
+      resting: [1750, 1800, 4800],
+    }
+    const day = { ...QUIET, burn, done: [run], planned: [plannedRun, weights] }
+    expect(nutritionView(day).target).toMatchObject({
+      kcal: 2360,
+      base_kcal: 1900,
+      sessions: [
+        { sport: 'running', kcal: 300, estimated: false },
+        { sport: 'strength_training', kcal: 160, estimated: true },
+      ],
+    })
+    // The marathon's own weeks, then after them
+    expect(nutritionView({ ...day, today: '2027-02-01' }).target.kcal).toBe(2630)
+    const later = nutritionView({ ...QUIET, today: '2027-05-01' })
+    expect(later).toMatchObject({ phase: null, target: { kcal: 2170, sessions: [] } })
+    expect(
+      Option.getOrUndefined(Arr.findFirst(later.levers, (lever) => lever.key === 'rest-days'))?.text
+    ).toContain('2 170 kcal')
+  })
+
+  test('takes a day of the base as the rest of one no watch measured', () => {
+    // 48 minutes of 1 900 kcal: 63
+    expect(nutritionView({ ...QUIET, done: [run] }).target.kcal).toBe(2200)
+  })
+
+  test('counts only what was done of a day gone', () => {
+    const missed = { ...QUIET, planned: [plannedRun, weights] }
+    expect(nutritionView(missed).day).toMatchObject({ type: 'easy', from: 'planned' })
+    expect(nutritionView({ ...missed, over: true })).toMatchObject({
+      day: { type: 'rest', from: 'nothing', reason: 'rien de fait' },
+      target: { kcal: 1900, sessions: [] },
+    })
+    expect(nutritionView({ ...missed, over: true, done: [run] })).toMatchObject({
+      day: { type: 'easy', from: 'done' },
+      target: { kcal: 2200, sessions: { length: 1 } },
     })
   })
 })
@@ -253,7 +310,7 @@ layer(TestLayer, { excludeTestServices: true })('Nutrition', (test) => {
           workoutId: 9,
           workoutName: 'Footing',
           sportType: { sportTypeKey: 'running' },
-          estimatedDurationInSecs: 1800,
+          estimatedDurationInSecs: 2400,
           workoutSegments: [
             {
               workoutSteps: [
@@ -291,7 +348,12 @@ layer(TestLayer, { excludeTestServices: true })('Nutrition', (test) => {
           from: 'planned',
           reason: 'cible FC 150-160 au-dessus de 155 (zone 4)',
         })
-        expect(view.target.kcal).toBe(2850)
+        // Yesterday's run alone tells no rate yet: 40 minutes at a run's METs, over the base
+        expect(view.target).toMatchObject({
+          kcal: 2240,
+          base_kcal: 1900,
+          sessions: [{ sport: 'running', kcal: 340, estimated: true }],
+        })
         expect(view.days).toHaveLength(90)
         // 71.5 on the deficit's first day, 120 days (17 weeks and 1 day) of 0.3 to 0.5 kg a week
         const weeks = 120 / 7
@@ -309,18 +371,27 @@ layer(TestLayer, { excludeTestServices: true })('Nutrition', (test) => {
     Effect.gen(function* () {
       const today = yield* parisToday
       const nutrition = yield* Nutrition
-      // Yesterday: the 20-minute run done, the weigh-ins before today's
+      yield* rows(sql`INSERT INTO planned_workouts (id, day, name, sport, estimated_duration_s)
+        VALUES (2, ${addDays(today, -1)}, 'Renfo', 'strength_training', 2700),
+          (3, ${addDays(today, 1)}, 'Footing', 'running', 2400)`)
+      // At rest, 3 kcal a minute the day before yesterday, 4 yesterday, 6 so far today
+      yield* rows(sql`INSERT INTO daily (day, total_kcal, active_kcal) VALUES
+        (${addDays(today, -2)}, 4320, 0), (${addDays(today, -1)}, 5760, 0), (${today}, 8640, 0)`)
+      // Yesterday: the 20-minute run done, the watch's 300 kcal less 60 of rest, the weights planned
+      // and missed, the weigh-ins before today's
       const yesterday = yield* nutrition.view(90, addDays(today, -1))
       expect(yesterday).toMatchObject({
         today: addDays(today, -1),
         day: { type: 'easy', from: 'done' },
+        target: { kcal: 2140, sessions: [{ sport: 'running', kcal: 240, estimated: false }] },
         latest: { weight_kg: 71 },
       })
-      // Tomorrow: nothing planned, today's weigh-in the latest
+      // Tomorrow: the run planned, at the rest of the whole days, today's weigh-in the latest
       const tomorrow = yield* nutrition.view(90, addDays(today, 1))
       expect(tomorrow).toMatchObject({
         today: addDays(today, 1),
-        day: { type: 'rest', from: 'nothing' },
+        day: { type: 'easy', from: 'planned' },
+        target: { sessions: [{ sport: 'running', kcal: 910, estimated: true }] },
         latest: { day: today, weight_kg: 69.5 },
       })
     })
@@ -382,6 +453,8 @@ layer(TestLayer)('the levers’ facts and the supplements’ file', (test) => {
         yield* activity(1, '2026-11-20', 'treadmill_running', 5000)
         yield* activity(2, '2026-11-20', 'strength_training', null)
         yield* activity(3, '2026-11-10', 'running', 10_500)
+        // Breathing makes no active day
+        yield* activity(5, '2026-11-12', 'breathwork', null)
         // This week's run is outside the 8 full weeks; today is outside the 28 days
         yield* activity(4, '2026-11-24', 'running', 8000)
         const day = (on: string, steps: number | null, sleep: number | null) =>
@@ -403,6 +476,77 @@ layer(TestLayer)('the levers’ facts and the supplements’ file', (test) => {
             { sleep_s: 23_000, sleep_start: '2026-11-24T00:10:00.000Z' },
           ],
         })
+      })
+  )
+
+  test.effect('reads the sessions of a day, and what they are priced from', () =>
+    Effect.gen(function* () {
+      const put = (
+        id: number,
+        at: string,
+        sport: string,
+        [calories, moving, elapsed]: readonly [number | null, number | null, number | null],
+        subSport: string | null = null
+      ) =>
+        rows(sql`INSERT INTO activities
+          (id, sport, fit_sub_sport, start_time, start_local, day, distance_m, calories, moving_s, elapsed_s)
+          VALUES (${id}, ${sport}, ${subSport}, ${`${at}T06:00:00.000Z`}, ${`${at}T07:00:00`}, ${at},
+            6000, ${calories}, ${moving}, ${elapsed})`)
+      yield* put(10, '2026-10-01', 'running', [400, 2400, 2500])
+      // Garmin gives weights no moving time
+      yield* put(11, '2026-10-02', 'strength_training', [200, 0, 3000])
+      yield* put(12, '2026-10-03', 'breathwork', [30, 600, 600])
+      yield* put(13, '2026-10-03', 'training', [30, 600, 600], 'breathing')
+      yield* put(14, '2026-10-03', 'meditation', [30, 600, 600])
+      // A manual entry's 0, and one without a time
+      yield* put(15, '2026-10-04', 'running', [0, 1800, 1800])
+      yield* put(16, '2026-10-05', 'running', [300, null, null])
+      yield* put(17, '2026-10-06', 'running', [500, 3000, 3000])
+      const facts = yield* burnFactsOn('2026-10-06')
+      expect(facts.before).toStrictEqual([
+        { sport: 'strength_training', minutes: 50, km: 6, calories: 200 },
+        { sport: 'running', minutes: 40, km: 6, calories: 400 },
+      ])
+      // 90 days before, no more
+      expect((yield* burnFactsOn('2026-12-31')).before).toHaveLength(2)
+      expect((yield* burnFactsOn('2027-01-01')).before).toHaveLength(1)
+
+      expect((yield* sessionsOn('2026-10-03')).done).toStrictEqual([])
+      expect((yield* sessionsOn('2026-10-04')).done).toMatchObject([
+        { sport: 'running', minutes: 30, calories: null },
+      ])
+
+      const day = (on: string, total: number | null, active: number | null) =>
+        rows(
+          sql`INSERT INTO daily (day, total_kcal, active_kcal) VALUES (${on}, ${total}, ${active})`
+        )
+      yield* day('2026-09-07', 9000, 0)
+      yield* day('2026-09-08', 2400, 600)
+      yield* day('2026-10-05', 2500, 690)
+      yield* day('2026-10-04', null, null)
+      // The day itself, unfinished
+      yield* day('2026-10-06', 700, 100)
+      expect((yield* burnFactsOn('2026-10-06')).resting).toStrictEqual([1800, 1810])
+    })
+  )
+
+  test.effect(
+    'reads a plan written with kcal by type of day, and says what one in no shape misses',
+    () =>
+      Effect.gen(function* () {
+        const nutrition = yield* Nutrition
+        const { base_kcal: _, ...former } = DEFAULT_PLAN
+        yield* put(PLAN_PATH, {
+          ...former,
+          kcal: { rest: 1800, easy: 2500, quality: 2700, long: 3200 },
+        })
+        expect(yield* nutrition.plan).toStrictEqual({
+          plan: { ...former, base_kcal: { deficit: 1800, maintenance: 2170 } },
+          saved: true,
+        })
+        yield* put(PLAN_PATH, { ...DEFAULT_PLAN, base_kcal: { deficit: 1900 } })
+        const { message } = yield* Effect.flip(nutrition.plan)
+        expect(message).toContain('["base_kcal"]["maintenance"]')
       })
   )
 
