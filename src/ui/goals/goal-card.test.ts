@@ -11,6 +11,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import type { GoalsView } from '../../api/views.ts'
+import { daysIn } from '../../goals/adherence.ts'
 import type { Goal } from '../../goals/goal.ts'
 import { GetGoals } from '../queries/get-goals.ts'
 import { deviceOf } from '../strength/testing.ts'
@@ -28,6 +29,7 @@ import {
   READ,
   READING,
   TODAY,
+  viewOf,
   WALK,
   WALKING,
 } from './testing.ts'
@@ -269,11 +271,30 @@ describe('the days of an action with a dose', () => {
       const held = fold('5 semaines de suite')
       yield* play
         .expect(Locator.inside(held, text('Tu as tenu')))
-        .toHaveText('Tu as tenu cette semaine sans joker.')
+        .toHaveText('Tu as tenu les cinq séances prévues.')
     }).pipe(over(layer))
   })
 
-  test.effect('says when the first week ends, before there is one', () => {
+  test.effect('gives no total to a finished week too little known, the row left as it was', () => {
+    const resting = new Set(daysIn({ from: '2026-12-14', to: '2026-12-20' }))
+    const ill: Goal = {
+      ...HOLDING,
+      ticks: Arr.filter(HOLDING.ticks, ({ day }) => !resting.has(day)),
+    }
+    const { layer } = cardOf(ill, { view: { goals: [viewOf(ill, { resting })] } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {})
+      const weeks = fold('4 semaines de suite')
+      yield* play
+        .expect(Locator.inside(weeks, Locator.className('dose-metric')))
+        .toHaveText('Du lun. 14 au dim. 20 déc. Non comptéeSemaine non comptée')
+      yield* play
+        .expect(Locator.inside(weeks, text('Ta série reste')))
+        .toHaveText('Moins de la moitié des jours sont renseignés. Ta série reste à 4 semaines.')
+    }).pipe(over(layer))
+  })
+
+  test.effect('says what the row of weeks waits for, before a first one is over', () => {
     const begun: Goal = {
       ...PLAYING,
       method: PLAYING.method && {
@@ -286,11 +307,11 @@ describe('the days of an action with a dose', () => {
     const { layer } = cardOf(begun)
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Page, {})
-      const weeks = fold('Pas encore de série')
       yield* play
-        .expect(Locator.inside(weeks, text('première semaine')))
-        .toHaveText('Ta première semaine se termine dimanche 27 décembre.')
-      yield* play.expect(Locator.inside(weeks, Locator.className('dose-week'))).toBeAbsent()
+        .expect(text('première semaine'))
+        .toHaveText('Ta série commencera après une première semaine complète.')
+      // No row of a week gone by, nor a line to open on it
+      yield* play.expect(Locator.className('dose-week')).toHaveCount(1)
       yield* play.expect(Locator.className('dose-legend')).toBeAbsent()
     }).pipe(over(layer))
   })
@@ -308,10 +329,11 @@ describe('an action without a dose', () => {
         .expect(Locator.inside(line, Locator.className('dose-text')))
         .toHaveText('Touche un jour pour le cocher ou retirer la coche.')
       yield* play.click(Locator.inside(line, folded('button', 'dimanche 20 décembre, pas tenu')))
-      yield* play.expect(fold('Régularité · 6 sur 7')).toExist()
+      // That Sunday ended the week before, held now
+      yield* play.expect(fold('Régularité · 6 sur 7 · 1 sem. tenue')).toExist()
       yield* play.click(box)
       yield* play.expect(box).toHaveAttribute('aria-checked', 'true')
-      yield* play.expect(fold('Régularité · 7 sur 7')).toExist()
+      yield* play.expect(fold('Régularité · 7 sur 7 · 1 sem. tenue')).toExist()
       assert.deepStrictEqual(tracker.called, [
         ['TickAction', { id: GOAL, action: READ, day: '2026-12-20', done: true }],
         ['TickAction', { id: GOAL, action: READ, day: TODAY, done: true }],

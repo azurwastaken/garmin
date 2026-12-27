@@ -260,8 +260,9 @@ const volumeOf = (perWeek: number, row: ReadonlyArray<ActionDay>): Volume | null
   )
 
 // How a finished week stands in the row: all it asked was done, a joker stands in for it, it ended the
-// row, or too few of its days are known and it is passed over
-type Standing = 'held' | 'joker' | 'lost' | 'passed'
+// row for want of one, it was missed with no row to end, or too few of its days are known and it is
+// passed over
+type Standing = 'held' | 'joker' | 'lost' | 'missed' | 'passed'
 
 // The finished weeks in a row, the jokers left, and the last of the weeks (null before the first one)
 export interface Series {
@@ -293,7 +294,10 @@ const afterWeek = (row: Row, { days, rate, judged }: CalendarWeek): Row => {
   if (isHeld(rate)) {
     return { weeks: row.weeks + 1, jokers, steady, last: last('held') }
   }
-  return row.weeks > 0 && jokers > 0
+  if (row.weeks === 0) {
+    return { weeks: 0, jokers, steady, last: last('missed') }
+  }
+  return jokers > 0
     ? { weeks: row.weeks, jokers: jokers - 1, steady, last: last('joker') }
     : { weeks: 0, jokers, steady, last: last('lost') }
 }

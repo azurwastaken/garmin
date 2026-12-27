@@ -1,7 +1,7 @@
 import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import type { Verdict } from '../../goals/adherence.ts'
+import type { Series, Verdict } from '../../goals/adherence.ts'
 import type { Goal } from '../../goals/goal.ts'
 
 import { PLAY, PLAYING, READING, TODAY, viewOf } from './testing.ts'
@@ -242,24 +242,29 @@ describe('the goals’ words', () => {
 
   test('say the weeks in a row, and how the last finished one stands in it', () => {
     expect(Arr.map([0, 1, 2, 12], seriesWords)).toStrictEqual([
-      'Pas encore de série',
+      'Semaine dernière',
       '1 semaine tenue',
       '2 semaines de suite',
       '12 semaines de suite',
     ])
-    const rate = { done: 4, due: 5 }
-    expect(standingWords({ rate: { done: 5, due: 5 }, stands: 'held' })).toBe(
-      'Tu as tenu cette semaine sans joker.'
-    )
-    expect(standingWords({ rate, stands: 'joker' })).toBe(
+    type Last = NonNullable<Series['last']>
+    const stood = (stands: Last['stands'], weeks: number, due = 5, unit = 'min') =>
+      standingWords({ weeks, last: { rate: { done: Math.min(4, due), due }, stands } }, unit)
+    expect(stood('held', 1)).toBe('Tu as tenu les cinq séances prévues.')
+    expect(stood('held', 4, 1)).toBe('Tu as tenu la séance prévue.')
+    expect(stood('held', 4, 3, 'pages')).toBe('Tu as tenu les trois jours prévus.')
+    expect(stood('held', 4, 1, 'pages')).toBe('Tu as tenu le jour prévu.')
+    expect(stood('joker', 4)).toBe(
       'Un joker a protégé ta série la semaine dernière. Le total reste à 4 sur 5.'
     )
-    expect(standingWords({ rate, stands: 'lost' })).toBe(
-      'Cette semaine-là n’a pas tenu, la série repart de zéro.'
+    expect(stood('lost', 0)).toBe('Tu n’avais plus de joker. Ta série repart de zéro.')
+    // No row to end: neither a joker nor a zero to speak of
+    expect(stood('missed', 0)).toBe('Ta série commencera à la prochaine semaine tenue.')
+    expect(stood('passed', 4)).toBe(
+      'Moins de la moitié des jours sont renseignés. Ta série reste à 4 semaines.'
     )
-    expect(standingWords({ rate, stands: 'passed' })).toBe(
-      'Trop peu de jours connus pour juger cette semaine. Ta série reste où elle était.'
-    )
+    expect(stood('passed', 1)).toBe('Cette semaine ne compte pas. Ta série reste à une semaine.')
+    expect(stood('passed', 0)).toBe('Cette semaine ne compte pas dans ta série.')
   })
 
   test('say the days that held, never more than asked', () => {
@@ -268,9 +273,15 @@ describe('the goals’ words', () => {
     // Begun today, nothing is due yet
     expect(regularWords({ done: 0, due: 0 })).toStrictEqual({ figure: '–', of: null })
     expect(regularWords({ done: 1, due: 0 })).toStrictEqual({ figure: '1', of: null })
-    expect(regularLine({ done: 4, due: 5 }, 2)).toBe('Régularité · 4 sur 5 · 2 sem. de suite')
-    // One week in a row is not said
-    expect(regularLine({ done: 4, due: 5 }, 1)).toBe('Régularité · 4 sur 5')
+    // Cut short for the eye, said whole to a screen reader
+    expect(regularLine({ done: 4, due: 5 }, 2)).toStrictEqual({
+      shown: 'Régularité · 4 sur 5 · 2 sem. de suite',
+      said: 'Régularité · 4 sur 5 · 2 semaines de suite',
+    })
+    expect(regularLine({ done: 4, due: 5 }, 1)).toStrictEqual({
+      shown: 'Régularité · 4 sur 5 · 1 sem. tenue',
+      said: 'Régularité · 4 sur 5 · 1 semaine tenue',
+    })
     expect(regularLine({ done: 0, due: 0 }, 0)).toBe('Régularité · –')
   })
 

@@ -5,22 +5,33 @@ import type { Html } from 'effect/ui/html'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
 
+import type { Shortened } from './words.ts'
+
 // The small parts the goals' components share (styles/dose.css).
 
 // A write's failure, beside its control
 export const ErrorLine = <M>(h: Html.H<M>, error: string | null) =>
   error !== null && h.p.key('error').class('error').attr('role', 'alert').children(error)
 
+// Words that may be cut short, whole to a screen reader
+export const Words = <M>(h: Html.H<M>, words: string | Shortened) =>
+  typeof words === 'string'
+    ? words
+    : [
+        h.span.attr('aria-hidden', 'true').children(words.shown),
+        h.span.class('sr-only').children(words.said),
+      ]
+
 // One line of the card, that opens on the rest
 export const Fold = <M, C extends View.Children<M>>(
   h: Html.H<M>,
-  head: { readonly icon: IconName | null; readonly words: string },
+  head: { readonly icon: IconName | null; readonly words: string | Shortened },
   inside: C
 ) =>
   h.details
     .class('dose-fold')
     .children(
-      h.summary(head.icon !== null && Icon(h, head.icon, 18), head.words),
+      h.summary(head.icon !== null && Icon(h, head.icon, 18), Words(h, head.words)),
       h.div.class('dose-inside').children(inside)
     )
 

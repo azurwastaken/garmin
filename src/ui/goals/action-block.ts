@@ -2,7 +2,7 @@ import { Array as Arr, Option, String as Str } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { addDays, mondayOf } from '../../days.ts'
-import { dayLabel, longDay, spanWords } from '../../format.ts'
+import { dayLabel, spanWords } from '../../format.ts'
 import { isDone, weeksOf } from '../../goals/adherence.ts'
 import type {
   ActionAdherence,
@@ -22,7 +22,7 @@ import { Icon } from '../kit/icons.ts'
 import { DayDot } from './day-dot.ts'
 import { DayStrip } from './day-strip.ts'
 import { DoseEntry } from './dose-entry.ts'
-import { ErrorLine, Fold } from './parts.ts'
+import { ErrorLine, Fold, Words } from './parts.ts'
 import {
   adviceWords,
   nowWords,
@@ -127,31 +127,36 @@ const Legend = <M>(h: Html.H<M>) =>
       )
     )
 
-// The last finished week, named by its Monday and its Sunday
+const NOT_COUNTED = { shown: 'Non comptée', said: 'Semaine non comptée' }
+
+// The last finished week, named by its Monday and its Sunday; no total when it does not count
 const LastWeek = <M>(h: Html.H<M>, block: Block<M>, last: NonNullable<Series['last']>) => {
   const monday = addDays(mondayOf(block.today), -7)
-  const rate = rateWords(last.rate)
+  const total = last.stands === 'passed' ? NOT_COUNTED : rateWords(last.rate)
   return h.div(
     h.div
       .class('dose-metric')
       .children(
         h.span(Str.capitalize(spanWords(dayLabel, monday, addDays(monday, 6), block.today))),
         ' ',
-        rate !== null && h.strong(rate)
+        total !== null && h.strong(Words(h, total))
       ),
     Strip(h, block, 'last', last.days)
   )
 }
 
-// The finished weeks in a row, and the last of them to put right
-const Weeks = <M>(h: Html.H<M>, block: Block<M>) => {
+// The finished weeks in a row, and the last of them to put right; before the first one, what it waits for
+const Weeks = <M>(h: Html.H<M>, block: Block<M>, { unit }: Dose) => {
   const { last, weeks } = block.row.series
-  const sunday = addDays(mondayOf(block.today), 6)
-  const first = `Ta première semaine se termine ${longDay(sunday)}.`
+  if (last === null) {
+    return h.p
+      .class('dose-text')
+      .children('Ta série commencera après une première semaine complète.')
+  }
   return Fold(h, { icon: 'flag', words: seriesWords(weeks) }, [
-    last !== null && LastWeek(h, block, last),
-    h.p.class('dose-text').children(last === null ? first : standingWords(last)),
-    last !== null && Legend(h),
+    LastWeek(h, block, last),
+    h.p.class('dose-text').children(standingWords({ weeks, last }, unit)),
+    Legend(h),
     h.p
       .class('dose-text')
       .children(
@@ -233,7 +238,7 @@ const Dosed = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek, dose: Dose) =>
       Measures(h, block, week),
       // Once today is noted, the target it was noted against stays for the day
       step !== null && amount === null && Step(h, step, dose),
-      Weeks(h, block)
+      Weeks(h, block, dose)
     )
 }
 

@@ -210,8 +210,9 @@ const known: Known = {
   away: new Set(),
 }
 
-// A goal as its page reads it
-export const viewOf = (goal: Goal): GoalView => goalView(goal, known)
+// A goal as its page reads it, over what the watch says and `over`
+export const viewOf = (goal: Goal, over: Partial<Known> = {}): GoalView =>
+  goalView(goal, { ...known, ...over })
 
 export const PLANS: ReadonlyArray<Plan> = [
   {

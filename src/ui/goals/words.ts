@@ -88,11 +88,30 @@ export const volumeWords = ({ done, due, unit }: Volume): Figure => {
   return { figure: fmt(done, 1), of: due === 0 ? unit : `sur ${fmt(due, 1)} ${unit}` }
 }
 
-// The same for an action without a dose, in one line: Régularité · 4 sur 5 · 2 sem. de suite
-export const regularLine = (rate: Rate, weeks: number) => {
+// Words cut short for the eye, and whole for a screen reader
+export interface Shortened {
+  readonly shown: string
+  readonly said: string
+}
+
+// The finished weeks in a row, over the last of them
+export const seriesWords = (weeks: number) => {
+  if (weeks === 0) {
+    return 'Semaine dernière'
+  }
+  return weeks === 1 ? '1 semaine tenue' : `${weeks} semaines de suite`
+}
+
+// The days and the weeks of an action without a dose, in one line: Régularité · 4 sur 5 · 2 sem. de suite
+export const regularLine = (rate: Rate, weeks: number): string | Shortened => {
   const { figure, of } = regularWords(rate)
-  const said = `Régularité · ${of === null ? figure : `${figure} ${of}`}`
-  return weeks > 1 ? `${said} · ${weeks} sem. de suite` : said
+  const line = `Régularité · ${of === null ? figure : `${figure} ${of}`}`
+  return weeks === 0
+    ? line
+    : {
+        shown: `${line} · ${weeks === 1 ? '1 sem. tenue' : `${weeks} sem. de suite`}`,
+        said: `${line} · ${seriesWords(weeks)}`,
+      }
 }
 
 // A step of a dose to propose: what its last days say, and what taking it does
@@ -242,31 +261,51 @@ export const replacedWords = (amount: number | null, unit: string) => {
     : `${so} déjà notées. La nouvelle durée les remplacera.`
 }
 
-// The finished weeks in a row
-export const seriesWords = (weeks: number) => {
-  if (weeks === 0) {
-    return 'Pas encore de série'
+// All a week asked was done: Tu as tenu les cinq séances prévues.
+const heldWords = (due: number, unit: string) => {
+  if (unit === 'min') {
+    return due > 1
+      ? `Tu as tenu les ${numberWord(due)} séances prévues.`
+      : 'Tu as tenu la séance prévue.'
   }
-  return weeks === 1 ? '1 semaine tenue' : `${weeks} semaines de suite`
+  return due > 1 ? `Tu as tenu les ${numberWord(due)} jours prévus.` : 'Tu as tenu le jour prévu.'
 }
 
-// How the last finished week stands in the row
-export const standingWords = ({
-  rate,
-  stands,
-}: Pick<NonNullable<Series['last']>, 'rate' | 'stands'>) => {
+const passedWords = (weeks: number) => {
+  if (weeks === 0) {
+    return 'Cette semaine ne compte pas dans ta série.'
+  }
+  return weeks === 1
+    ? 'Cette semaine ne compte pas. Ta série reste à une semaine.'
+    : `Moins de la moitié des jours sont renseignés. Ta série reste à ${weeks} semaines.`
+}
+
+// How the last finished week stands in the row, of an action whose dose has this unit
+export const standingWords = (
+  {
+    weeks,
+    last: { rate, stands },
+  }: {
+    readonly weeks: number
+    readonly last: Pick<NonNullable<Series['last']>, 'rate' | 'stands'>
+  },
+  unit: string
+) => {
   switch (stands) {
     case 'held': {
-      return 'Tu as tenu cette semaine sans joker.'
+      return heldWords(rate.due, unit)
     }
     case 'joker': {
       return `Un joker a protégé ta série la semaine dernière. Le total reste à ${rate.done} sur ${rate.due}.`
     }
     case 'lost': {
-      return 'Cette semaine-là n’a pas tenu, la série repart de zéro.'
+      return 'Tu n’avais plus de joker. Ta série repart de zéro.'
+    }
+    case 'missed': {
+      return 'Ta série commencera à la prochaine semaine tenue.'
     }
     case 'passed': {
-      return 'Trop peu de jours connus pour juger cette semaine. Ta série reste où elle était.'
+      return passedWords(weeks)
     }
   }
 }
