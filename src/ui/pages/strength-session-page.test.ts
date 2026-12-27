@@ -141,6 +141,9 @@ describe('StrengthSessionPage', () => {
       yield* play.expect(Locator.className('player-block')).toHaveText('Série 2 sur 2')
       yield* play.click(button('Série faite'))
       yield* play.expect(records).toHaveText(/^1 record/u)
+      // Written, its answer lost on the way: the session read again counts its sets already
+      yield* play.click(button('Enregistrer la séance'))
+      yield* play.expect(Locator.className('error')).toHaveText('Réponse perdue.')
       yield* play.click(button('Enregistrer la séance'))
       yield* play
         .expect(HtmlLocator.role('status'))
@@ -150,8 +153,8 @@ describe('StrengthSessionPage', () => {
       yield* play
         .expect(Locator.className('lead'))
         .toHaveText('1 série notée. Mêmes charges que prévu.')
-      assert.strictEqual(saved, 1)
-      assert.strictEqual(reads, 2)
+      assert.strictEqual(saved, 2)
+      assert.strictEqual(reads, 3)
       assert.isFalse(device.device.store.has(STORE))
     }).pipe(
       over(
@@ -163,8 +166,11 @@ describe('StrengthSessionPage', () => {
                 return reads === 1 ? first : next
               }),
             StrengthSave: () =>
-              Effect.sync(() => {
+              Effect.suspend(() => {
                 saved += 1
+                return saved === 1
+                  ? Effect.fail(new Refused({ status: 500, message: 'Réponse perdue.' }))
+                  : Effect.void
               }),
           },
           device

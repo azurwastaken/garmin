@@ -471,7 +471,7 @@ describe('the record a rest follows', () => {
     assert.strictEqual(mark?.set.weight_kg, 12)
   })
 
-  test('is held against no later set, done or only typed', () => {
+  test('is held against no later set already done', () => {
     const entries = { ...resting.entries, 'squat-0-2': { ...heavier, kg: 14 } }
     assert.deepStrictEqual(recordAt(session, { ...resting, entries })?.record, record)
   })

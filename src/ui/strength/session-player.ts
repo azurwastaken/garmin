@@ -274,7 +274,7 @@ const Def = Html.component({
     sounded: Schema.String,
     // Leaving a run under way was agreed to: asked once, then the way is free
     left: Schema.Boolean,
-    // The session as it was once saved: read again since, its bests may count its own sets
+    // The session as it was first saved: read again since, its bests may count its own sets
     asSaved: Schema.NullOr(Json<SessionRun>()),
   }),
   message: SessionPlayerMessage,
@@ -812,7 +812,13 @@ const SessionPlayerNoDeps = Def.make({
             const note = Str.trim(run.note)
             return run.started === null || sets.length === 0 || $.model.saving === 'saving'
               ? $.evolve({ now })
-              : $.evolve({ saving: 'saving', error: null, asSaved: session, now }).run(
+              : $.evolve({
+                  saving: 'saving',
+                  error: null,
+                  // A save whose answer was lost may be in the logbook: the first one is kept
+                  asSaved: $.model.asSaved ?? session,
+                  now,
+                }).run(
                   SaveSession.make({
                     time: run.started,
                     finished: instantOf(Math.max(now, Date.parse(run.started))),

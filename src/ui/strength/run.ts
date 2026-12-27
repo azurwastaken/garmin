@@ -327,7 +327,7 @@ export interface RecordMark {
 }
 
 // The record of the set the rest follows, null when it beat nothing. The sets after it in the
-// session are not looked at: one may be typed already when a set before it is put right
+// session are not looked at: one may be done already when a set before it is put right
 export const recordAt = (session: SessionRun, run: Run): RecordMark | null => {
   const current = currentOf(session, run)
   if (run.phase !== 'rest' || current?.exercise === undefined) {
