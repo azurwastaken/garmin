@@ -8,17 +8,34 @@ SIM='platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
 PASSWORD=made-up-only
 export INVENTED=$RUNNER_TEMP/invented
 
+# Three servers over the same made-up data, each at its hour of 26 December 2026 in Paris
+HOURS='golden 3401 17:00
+day 3402 13:00
+night 3403 22:00'
+
 server() {
-  if [ -f "$RUNNER_TEMP/read" ] && curl -sf http://localhost:3399/healthz > /dev/null; then return; fi
-  touch "$RUNNER_TEMP/read"; pkill -f src/server/main.ts; sleep 2
-  [ -d dist ] || { pnpm install --frozen-lockfile > "$OUT/server-build.txt" 2>&1 && pnpm build >> "$OUT/server-build.txt" 2>&1; said 'server built' $?; }
-  mkdir -p "$INVENTED/data" "$INVENTED/session"
-  CLAUDE_CODE_OAUTH_TOKEN=made-up-token PORT=3399 HOST=localhost TZ=Europe/Paris HEALTH_THEME=refuge HEALTH_FEATURES=all DATA_DIR=$INVENTED/data DATABASE_PATH=$INVENTED/data/garmin.db \
-    GARMIN_SESSION_PATH=$INVENTED/session/garmin.json WITHINGS_SESSION_PATH=$INVENTED/session/withings.json PASSWORD_PATH=$INVENTED/session/password \
-    AUTH_DATABASE_PATH=$INVENTED/session/auth.db SETTINGS_PATH=$INVENTED/session/settings.json nohup node src/server/main.ts > "$RUNNER_TEMP/server.log" 2>&1 &
-  curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3399/healthz
-  curl --silent --show-error --data "password=$PASSWORD&again=$PASSWORD" http://localhost:3399/auth/setup
-  said 'server up' $?
+  if [ ! -f "$RUNNER_TEMP/lights1" ]; then
+    pkill -f src/server/main.ts; rm -rf dist
+    pnpm install --frozen-lockfile > "$OUT/server-build.txt" 2>&1 && pnpm build >> "$OUT/server-build.txt" 2>&1; said 'server built' $?
+    touch "$RUNNER_TEMP/lights1"
+  fi
+  pkill -f src/server/main.ts; sleep 1
+  echo "$HOURS" | while read -r light port clock; do
+    root=$RUNNER_TEMP/at-$light; rm -rf "$root"; mkdir -p "$root/data" "$root/session"
+    tar xzf .github/invented.tgz -C "$root/data"
+    wanted=$(TZ=Europe/Paris date -j -f '%Y-%m-%d %H:%M' "2026-12-26 $clock" +%s)
+    CLOCK_SHIFT=$(((wanted - $(date +%s)) * 1000)) CLAUDE_CODE_OAUTH_TOKEN=made-up-token PORT=$port HOST=localhost TZ=Europe/Paris HEALTH_THEME=refuge HEALTH_FEATURES=all \
+      DATA_DIR=$root/data DATABASE_PATH=$root/data/garmin.db GARMIN_SESSION_PATH=$root/session/garmin.json WITHINGS_SESSION_PATH=$root/session/withings.json \
+      PASSWORD_PATH=$root/session/password AUTH_DATABASE_PATH=$root/session/auth.db SETTINGS_PATH=$root/session/settings.json \
+      nohup node --import ./.github/clock.mjs src/server/main.ts > "$RUNNER_TEMP/server-$light.log" 2>&1 < /dev/null &
+  done
+  sleep 1
+  echo "$HOURS" | while read -r light port clock; do
+    curl --silent --show-error --fail --retry 40 --retry-delay 1 --retry-all-errors "http://localhost:$port/healthz" < /dev/null
+    curl --silent --show-error --output /dev/null --data "password=$PASSWORD&again=$PASSWORD" "http://localhost:$port/auth/setup" < /dev/null
+    curl --silent "http://localhost:$port/login" < /dev/null | grep -o 'data-light="[a-z]*"' | sed "s/^/PROBE server $light says /"
+  done
+  said 'servers up' $?
 }
 
 app() {
@@ -37,11 +54,10 @@ try() {
   grep -E 'error: |Test Case .*(passed|failed)|PROBE|✔|✘|\*\* ' "$OUT/test.txt" | sed "s#$PWD/##g" | head -80
   said 'app tried' $code
   xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Health.xcresult" --output-path "$OUT/pictures" > /dev/null
-  tail -40 "$RUNNER_TEMP/server.log" > "$OUT/server.txt"
+  tail -n 30 "$RUNNER_TEMP"/server-*.log > "$OUT/server.txt"
 }
 
 xcrun simctl boot 'iPhone 17 Pro' 2>/dev/null &
-[ -f "$RUNNER_TEMP/veil2" ] || { rm -rf dist "$RUNNER_TEMP/read"; touch "$RUNNER_TEMP/veil2"; }
 server & app; built=$?; wait %2 2>/dev/null; wait
-[ $built = 0 ] && LIMIT=400 try -only-testing:HealthUITests/ProbeUITests/test1Site
+[ $built = 0 ] && LIMIT=540 try -only-testing:HealthUITests/ProbeUITests/test3Lights -only-testing:HealthUITests/ProbeUITests/test4Live
 said done

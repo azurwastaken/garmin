@@ -36,7 +36,8 @@ keep anything personal out of it.
   `:root`. No colour or font outside the tokens, a radius a token (`50%` a disc, `999px` a pill),
   space from the scale 4 8 12 16 24 32 48 64 96 (2 6 10 20 40 inside a part; what lines a part up
   with another is listed in the test), and a class a page uses is styled there
-  (`src/ui/themes.test.ts`). A page says what its data
+  (`src/ui/themes.test.ts`). Refuge's light is the hour's over Paris, one for the whole app
+  (`src/ui/light.ts`): no page chooses its own. A page says what its data
   mean in one sentence, then the figure that matters, its drawing, and the rest folded.
 - **The running server:** never `pkill`/`killall` node by pattern; stop only processes you
   started, and use another port for test servers. Deployment and the single-writer rule:

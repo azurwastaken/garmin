@@ -1,9 +1,9 @@
 /* Refuge: a lake between the firs, always dark whatever the system asks. A lamp in a cabin's window:
-   titles in a serif's cream, the words in a plain grotesque, gold for what is chosen. Its ground is
-   the light of the place: fir green at dawn (the day, the meals), the lake's teal at noon (the sport,
-   what lies ahead, the settings), blue at night (the health); the home takes the hour's. What is
-   planned, noted or to remember is written on a sheet of beige paper; the figures and the charts stay
-   on the dark. The landscapes, the grain and the branch are its own (public/themes/refuge). A theme is
+   titles in a serif's cream, the words in a plain grotesque, gold for the day's light. Its ground is
+   the light of the hour over Paris, the same on every page (src/ui/light.ts writes it on the root): fir
+   green and honey while the sun rises and sets, the lake's teal by day, blue at night. What is planned,
+   noted or to remember is written on a sheet of beige paper; the figures and the charts stay on the
+   dark. The landscapes, the grain and the branch are its own (public/themes/refuge). A theme is
    its tokens; how a part is drawn is in src/ui/styles, the same for every theme, and the rules below
    only make what Refuge is itself. src/ui/themes.test.ts holds each of its lights, and its paper, at
    4.5:1 for the text, 3:1 for the marks and the series to the data-viz bar. */
@@ -42,27 +42,27 @@
   /* The one filled button: the lamp */
   --accent: #ffedc5;
   --accent-ink: #152f26;
-  /* The five places: a fill for the marks, an ink for the words, a tint for the quiet ground, and
-     what is written on the fill */
-  --day: #cf8f43;
-  --day-ink: #ffd299;
-  --day-tint: #2e4331;
+  /* Honey, sage, clay, twilight and lake blue. The marks need more colour than the
+     labels and icons. Each tint mixes 11.5% of the mark into the local surface. */
+  --day: #c89249;
+  --day-ink: #f4ce92;
+  --day-tint: #2a402e;
   --day-on: #0c251e;
-  --sport: #61b27e;
-  --sport-ink: #b2e4be;
-  --sport-tint: #234639;
+  --sport: #57b47b;
+  --sport-ink: #b8d9ad;
+  --sport-tint: #1d4434;
   --sport-on: #0c251e;
-  --meals: #ed7752;
-  --meals-ink: #ffbca6;
-  --meals-tint: #324031;
+  --meals: #df804e;
+  --meals-ink: #f1b293;
+  --meals-tint: #2d3e2f;
   --meals-on: #0c251e;
-  --health: #8a98e2;
-  --health-ink: #c5d6ff;
-  --health-tint: #274544;
+  --health: #8a99df;
+  --health-ink: #c5cbeb;
+  --health-tint: #234140;
   --health-on: #0c251e;
-  --ahead: #5ea5dd;
-  --ahead-ink: #b5dcf6;
-  --ahead-tint: #234643;
+  --ahead: #53a8d9;
+  --ahead-ink: #a6d9e3;
+  --ahead-tint: #1d423f;
   --ahead-on: #0c251e;
   /* Behind the pages without the lake, by the part of the day; the dial's face, lit and dark */
   --sky-morning: #254134;
@@ -96,25 +96,25 @@
   --relief-5: #23473a;
   --relief-shade: #081b15;
   --relief-light: #294e40;
-  /* Refuge's own: the titles, what is chosen, a link; the bar, a field's ground, a card's sheen; a
-     quiet button's edge; a lit pill and its edge */
+  /* Refuge's own: the titles, what is chosen, a link; the bar, a field's ground,
+     an action card and a quiet button's edge, what is ticked in it */
   --title: #ffedc5;
-  --gold: #ffcf88;
-  --link: #addbb6;
+  --gold: var(--day-ink);
+  --link: var(--sport-ink);
   --roof: #102d23;
   --pool: #102c23;
   --shine: #254333;
   --stroke: rgba(226, 235, 204, 0.25);
   --accent-warm: #ffda99;
-  --lamp: rgba(255, 232, 179, 0.09);
-  --lamp-edge: rgba(255, 239, 192, 0.13);
+  --done: var(--good);
   /* The hello over the sky, and the glow that keeps it apart from the clouds */
   --hello: #173629;
   --hello-glow: #fbe6bf;
-  /* The sky before its picture is there, from the top to the hills; the pictures, wide and for a
-     phone */
+  /* The sky's colours from its top to the hills, seen while a picture comes; the pictures, wide and for
+     a phone */
   --dusk: #faedcf;
   --hill: #d9b47c;
+  --horizon: linear-gradient(var(--dusk), var(--hill) 62%, var(--page));
   --lake-wide: url('/themes/refuge/dawn-wide.webp');
   --lake-square: url('/themes/refuge/dawn-square.webp');
   /* How the 3D body is drawn (src/ui/body/scene.ts): ink, its contours */
@@ -136,14 +136,9 @@
   --pill: 999px;
   --lift: 0 0 0 1px var(--line), 0 16px 48px -12px rgba(2, 14, 14, 0.7);
 }
-/* The lake at noon: the sport, what lies ahead, the settings; the home in the afternoon; a
-   request for an access */
+/* The lake by day */
 @media screen {
-  :root:has(
-    .shell:is([data-place='sport'], [data-place='ahead'], [data-place='settings']),
-    .home[data-sky='afternoon'],
-    .bare:is([data-page='consent'], [data-page='allowed'])
-  ) {
+  :root[data-light='day'] {
     --page: #092723;
     --surface: #123932;
     --wash: #1b4840;
@@ -153,11 +148,11 @@
     --grid: #214a42;
     --axis: #6c857f;
     --field: #6c857f;
-    --day-tint: #2a4737;
-    --sport-tint: #204a3f;
-    --meals-tint: #2e4438;
-    --health-tint: #23484a;
-    --ahead-tint: #1f4a49;
+    --day-tint: #274335;
+    --sport-tint: #1a473a;
+    --meals-tint: #2a4135;
+    --health-tint: #204446;
+    --ahead-tint: #194645;
     --dial-lit: #214b43;
     --dial-dark: #0b2c27;
     --relief-1: #0b2c27;
@@ -167,10 +162,11 @@
     --relief-5: #1f4b43;
     --relief-shade: #061c19;
     --relief-light: #25534a;
-    --link: #b2e3cc;
+    --link: var(--ahead-ink);
     --roof: #0c302a;
     --pool: #0a2b26;
     --shine: #234d42;
+    --done: #97d7be;
     --hello-glow: #dff3ee;
     --dusk: #b7e3e8;
     --hill: #b9cdbc;
@@ -178,18 +174,9 @@
     --lake-square: url('/themes/refuge/noon-square.webp');
   }
 }
-/* And at night: the health; the home from the evening on; the rest between two sets; the password and
-   the accesses; the way in */
+/* And at night */
 @media screen {
-  :root:has(
-    .shell[data-place='health'],
-    .player-pause,
-    .password-page,
-    .access-page,
-    .home:is([data-sky='evening'], [data-sky='night']),
-    .lost,
-    .bare:is([data-page='login'], [data-page='denied'], [data-page='refused'])
-  ) {
+  :root[data-light='night'] {
     --page: #091629;
     --surface: #142640;
     --wash: #223650;
@@ -201,11 +188,11 @@
     --axis: #697385;
     --field: #697385;
     --ring: rgba(213, 223, 255, 0.157);
-    --day-tint: #2c3643;
-    --sport-tint: #21394c;
-    --meals-tint: #303344;
-    --health-tint: #253857;
-    --ahead-tint: #213956;
+    --day-tint: #293241;
+    --sport-tint: #1c3647;
+    --meals-tint: #2b3042;
+    --health-tint: #223352;
+    --ahead-tint: #1b3552;
     --dial-lit: #293b59;
     --dial-dark: #0c1a30;
     --relief-1: #0c1a30;
@@ -215,11 +202,12 @@
     --relief-5: #223853;
     --relief-shade: #060e1c;
     --relief-light: #29405d;
-    --link: #bbcfea;
+    --link: var(--health-ink);
     --roof: #0e1e35;
     --pool: #0e2038;
     --shine: #263451;
     --stroke: rgba(175, 202, 235, 0.3);
+    --done: #a9c0e8;
     --hello: #ffedc5;
     --hello-glow: #081632;
     --dusk: #1a2c4e;
@@ -300,8 +288,6 @@
     --link: #0a0a0a;
     --accent-warm: #3a3a3a;
     --stroke: #8a8a86;
-    --lamp: #ebebe8;
-    --lamp-edge: #c9c9c5;
     --hello: #0a0a0a;
     --hello-glow: #ffffff;
     --dusk: #ffffff;
@@ -341,28 +327,33 @@
   font: 420 17px/1.5 var(--sans);
   letter-spacing: 0;
 }
-:root :is(.hero, .value, .board-figure, .thread-figure, .lake-figure) {
+:root
+  :is(.hero, .value, .board-figure, .thread-figure, .lake-figure, .tonight-figure, .blood-value) {
   color: var(--title);
   letter-spacing: -0.04em;
 }
 :root :is(.hero, .value, .board-figure, .thread-figure, .lake-figure) small {
   letter-spacing: 0;
 }
-/* The line over a title, in small gold capitals */
+/* The line over a title, in small capitals of its place's colour, as its mark */
 :root .kicker {
-  color: var(--gold);
+  color: var(--place-ink);
   font-size: 13px;
   font-weight: 550;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
+/* Over two lines, the mark keeps to the first */
+:root .page-head .kicker:not(:has(*)) {
+  align-items: start;
+}
 :root .kicker a {
   color: inherit;
 }
-:root a:where(:not([class])) {
+:root :where(a:not([class])) {
   color: var(--link);
 }
-:root .lake-more {
+:root :is(.lake-more, .session-weekly, .renfo-map, .player-switch) {
   color: var(--link);
 }
 /* The coach's figures in its own voice, underlined in gold: each opens its page */
@@ -377,8 +368,8 @@
   outline-color: var(--gold);
 }
 
-/* --- A page's head, beside its landscape: its place in gold over the title, one line, then what goes
-   with them on a line of its own, clear of the picture --- */
+/* --- A page's head, beside its landscape: its place over the title, one line, then what goes with
+   them on a line of its own, clear of the picture --- */
 :root .shell[data-place='day'] {
   --mark: url('/themes/refuge/sunrise.svg');
   --word: 'Aujourd’hui' / '';
@@ -418,7 +409,7 @@
   content: '';
   width: 20px;
   height: 20px;
-  background: var(--gold);
+  background: var(--place-ink);
   mask: var(--mark) center / contain no-repeat;
 }
 :root .page-head > :first-child:not(:has(> .kicker, > .back))::before {
@@ -427,7 +418,7 @@
 :root .page-head > :first-child:not(:has(> .kicker, > .back))::after {
   content: var(--word);
   grid-area: 1 / 2;
-  color: var(--gold);
+  color: var(--place-ink);
   font-size: 13px;
   font-weight: 550;
   line-height: 20px;
@@ -455,6 +446,11 @@
 :root :is(.card, .hud-panel, .empty, .lake-metrics) {
   box-shadow: inset 0 0 0 1px var(--line);
 }
+/* What comes keeps the shape and the colour of the sheet it will be */
+:root .skeleton:not(.card *) {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
 :root .empty {
   padding: var(--sheet);
   background: var(--surface);
@@ -462,22 +458,31 @@
 :root :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) {
   background: var(--pool);
 }
-:root :is(button.primary, a.cta, button.secondary, .file-button) {
+:root :is(button.primary, a.cta, button.secondary, a.secondary, .file-button) {
   font-weight: 580;
   letter-spacing: -0.005em;
 }
 :root :is(button.primary, a.cta:not(.quiet), .file-button, .say-button):hover:not(:disabled) {
   background: var(--accent-warm);
 }
-:root :is(button.secondary, a.cta.quiet) {
+:root :is(button.secondary, a.secondary, a.cta.quiet) {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--stroke);
 }
-:root :is(button.secondary, a.cta.quiet):hover:not(:disabled) {
+:root :is(button.secondary, a.secondary, a.cta.quiet):hover:not(:disabled) {
   background: var(--wash);
 }
+:root button.primary:disabled {
+  background: var(--wash);
+  color: var(--muted);
+  opacity: 1;
+}
+/* One hairline between the rows of every list */
+:root :is(.lines > li, .switches li + li, .settings-links li + li) {
+  border-color: var(--line);
+}
 /* A track is a hairline's shade; a box to tick is a square with round corners */
-:root .bar {
+:root .bar:where(:not(.segmented > *)) {
   height: 8px;
   background: var(--line);
 }
@@ -497,6 +502,9 @@
   padding: 0;
   background: none;
 }
+:root .periods a:not(.on, :hover) {
+  color: var(--muted);
+}
 :root .periods a.on {
   background: var(--wash);
   color: var(--title);
@@ -505,12 +513,12 @@
 
 /* --- The bar --- */
 :root .place-link[aria-current] {
-  background: var(--lamp);
+  background: var(--place-tint);
   color: var(--title);
-  box-shadow: inset 0 0 0 1px var(--lamp-edge);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 :root .place-link[aria-current] .icon {
-  color: var(--gold);
+  color: var(--place-ink);
 }
 :root .strip a {
   color: var(--muted);
@@ -519,7 +527,7 @@
   border-radius: 0;
   background: none;
   color: var(--title);
-  box-shadow: inset 0 -2px var(--gold);
+  box-shadow: inset 0 -2px var(--place-ink);
 }
 :root .shell {
   --edge: 16px;
@@ -621,12 +629,12 @@
     height: 19px;
     color: inherit;
   }
-  :root .place-link[aria-current] {
-    background: var(--lamp);
+  :root .place > .place-link[aria-current] {
+    background: var(--place-tint);
     color: var(--title);
   }
   :root .place-link[aria-current] .icon {
-    color: var(--gold);
+    color: var(--place-ink);
   }
   :root .place-link + .place-pages {
     display: none;
@@ -661,7 +669,7 @@
     background: none;
     color: var(--title);
     font-weight: 600;
-    box-shadow: inset 0 -2px var(--gold);
+    box-shadow: inset 0 -2px var(--place-ink);
   }
   /* The drawing alone: its word goes past the box, which hides it */
   :root .places .settings-button {
@@ -743,7 +751,9 @@
     inset: var(--head) 0 auto;
     z-index: -1;
     height: 240px;
-    background: var(--lake) 50% 55% / cover no-repeat;
+    background:
+      var(--lake) 50% 55% / cover no-repeat,
+      var(--horizon);
     mask:
       linear-gradient(
         to right,
@@ -755,40 +765,73 @@
       /* Its sky veiled behind the tabs and the line over the title, whichever the hour */
       linear-gradient(
         to bottom,
-        color-mix(in srgb, black 36%, transparent) 84px,
-        black 130px 62%,
+        color-mix(in srgb, black 36%, transparent) 64px,
+        color-mix(in srgb, black 50%, transparent) 92px,
+        black 140px 62%,
         transparent
       );
     mask-composite: intersect;
     pointer-events: none;
   }
-  /* Its colours first, while the picture comes */
   :root .shell:has(.home[data-home='board'])::before {
     height: calc(var(--sky-height) + 48px);
     background:
       var(--lake) 50% 48% / cover no-repeat,
-      linear-gradient(var(--dusk), var(--hill) 62%, var(--page));
+      var(--horizon);
     mask: linear-gradient(black 65%, color-mix(in srgb, black 73%, transparent) 82%, transparent);
   }
 }
+/* On a phone, a page without tabs has a clearer sky; the thread's ends where its cards start */
+@media screen and (max-width: 599px) {
+  :root .shell:is([data-place='settings'], :has(.home))::before {
+    mask:
+      linear-gradient(
+        to right,
+        transparent,
+        color-mix(in srgb, black 13%, transparent) 38%,
+        color-mix(in srgb, black 40%, transparent) 75%,
+        color-mix(in srgb, black 66%, transparent)
+      ),
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, black 56%, transparent) 64px,
+        black 62%,
+        transparent
+      );
+    mask-composite: intersect;
+  }
+  :root .shell:has(.home[data-home='thread'])::before {
+    height: calc(100px + max(12px, env(safe-area-inset-top)));
+  }
+  /* The moon beside the week's title, not between its two arrows */
+  :root .shell:has(.week-nav)::before {
+    background-position:
+      50% 30%,
+      0 0;
+  }
+}
 @media screen and (min-width: 600px) {
+  /* It starts beside the title, for its sun to be out of the veil */
   :root .shell::before {
+    left: calc(var(--edge) + 360px);
     height: 216px;
     mask:
       linear-gradient(
         to right,
-        transparent calc(var(--edge) + 360px),
-        color-mix(in srgb, black 26%, transparent) calc(var(--edge) + 640px),
-        black calc(var(--edge) + 940px)
+        transparent,
+        color-mix(in srgb, black 7%, transparent) 110px,
+        color-mix(in srgb, black 47%, transparent) 304px,
+        black 490px
       ),
       linear-gradient(to top, transparent, black 42%);
     mask-composite: intersect;
   }
   :root .shell:has(.home[data-home='board'])::before {
+    left: 0;
     height: calc(var(--sky-height) + 72px);
     background:
       var(--lake) 50% 62% / cover no-repeat,
-      linear-gradient(var(--dusk), var(--hill) 62%, var(--page));
+      var(--horizon);
     mask: linear-gradient(
       black 60%,
       color-mix(in srgb, black 78%, transparent) 70%,
@@ -796,25 +839,35 @@
       transparent
     );
   }
+  :root .shell:has(.home[data-home='thread'])::before {
+    left: max(var(--edge) + 360px, 100% - 900px);
+    height: 156px;
+    background:
+      var(--lake) right 80% / 900px auto no-repeat,
+      var(--horizon);
+  }
 }
-/* A session under way: a strip of the lake over its bar, which holds the top once one scrolls */
+/* A session under way: a strip of the lake's water over its bar, which holds the top once one
+   scrolls */
 @media screen {
   :root .shell:has(.player-running) {
     --head: 0px;
   }
   :root .shell:has(.player-running)::before {
+    left: 0;
     height: 56px;
-    mask: linear-gradient(
-      to right,
-      transparent 20%,
-      color-mix(in srgb, black 40%, transparent) 50%,
-      color-mix(in srgb, black 80%, transparent)
-    );
-  }
-}
-@media screen and (min-width: 600px) {
-  :root .shell:has(.player-running)::before {
-    height: 72px;
+    background:
+      var(--lake) 50% 72% / cover no-repeat,
+      var(--horizon);
+    mask:
+      linear-gradient(
+        to right,
+        transparent 20%,
+        color-mix(in srgb, black 40%, transparent) 50%,
+        color-mix(in srgb, black 80%, transparent)
+      ),
+      linear-gradient(to top, transparent, black 40%);
+    mask-composite: intersect;
   }
 }
 /* The sky is the lake's, not the hour's gradient */
@@ -876,7 +929,7 @@
   max-width: none;
   text-align: left;
 }
-:root .board-coach > .home-say {
+:root .home-say {
   background: var(--pool);
 }
 @media (min-width: 600px) {
@@ -978,7 +1031,7 @@
   box-shadow: inset 0 0 0 1px var(--line);
 }
 :root .thread-column > .thread-free.thread-free {
-  background: linear-gradient(120deg, var(--shine), var(--wash));
+  background: var(--shine);
 }
 :root .thread-free .thread > li:last-child {
   border-bottom: 0;
@@ -1091,22 +1144,19 @@
   }
 }
 
-/* --- The sage of the actions, the strip's gleam --- */
+/* --- A flat wash of sage for the day's actions --- */
 :root .lake-actions {
-  background: linear-gradient(120deg, var(--shine), var(--wash));
-}
-:root .lake-metrics {
-  background: linear-gradient(
-    102deg,
-    color-mix(in srgb, var(--surface) 92%, var(--gold)),
-    var(--surface) 64%
-  );
+  background: var(--shine);
 }
 :root .lake .card {
   padding: 16px;
 }
+:root .lake-actions {
+  --place: var(--done);
+  --place-on: var(--page);
+}
 :root .lake-actions .bar > i {
-  background: var(--good);
+  background: var(--done);
 }
 /* Two small cards on a line say their name smaller */
 :root .lake-pair > .card > h2:first-child {
@@ -1135,11 +1185,26 @@
 :root .say-compose .say-field {
   border: 1px solid var(--stroke);
   border-radius: var(--round-2);
-  background: var(--pool);
+  background: color-mix(in srgb, var(--pool) 60%, transparent);
 }
 :root .say-compose .say-field:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 0;
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+/* What one can say in the links' colour, what is said without typing under a hairline */
+:root .say-examples button {
+  font: 540 15px/1.3 var(--sans);
+}
+:root .say-examples button:not(:hover) {
+  color: var(--link);
+}
+:root .say-shortcuts > :is(label, button, a) {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--stroke);
+  color: var(--ink);
+}
+:root .say-shortcuts .icon {
+  color: var(--link);
 }
 
 /* --- The way in, and a request for an access: one card, the lake with the name in its sky at one
@@ -1161,7 +1226,9 @@
     content: '';
     grid-area: 1 / 1;
     z-index: -1;
-    background: var(--lake-square) 50% 60% / cover no-repeat;
+    background:
+      var(--lake-square) 50% 60% / cover no-repeat,
+      var(--horizon);
     mask: linear-gradient(black 60%, transparent);
   }
   :root .bare-brand {
@@ -1261,6 +1328,9 @@
   :root .bare-body li + li {
     margin-top: 8px;
   }
+  :root .bare[data-page='refused'] .error {
+    color: var(--ink-2);
+  }
   :root .bare .actions {
     margin-top: 8px;
   }
@@ -1270,7 +1340,7 @@
   }
 }
 
-/* An address that leads nowhere has the night's lake */
+/* An address that leads nowhere has the lake, not the plain sky of the other looks */
 :root .lost::before {
   content: none;
 }
@@ -1337,14 +1407,6 @@
 /* Folds alone on their card: a row's height when they are closed */
 :root .card.folds {
   padding-block: 4px;
-}
-/* The sums over the rest, with the strip's gleam */
-:root :is(.session-figure, .race-hero) {
-  background: linear-gradient(
-    102deg,
-    color-mix(in srgb, var(--surface) 92%, var(--gold)),
-    var(--surface) 64%
-  );
 }
 :root main:not(.home) :is(section, .week-next, .with-pane) {
   margin-top: 0;
@@ -1422,6 +1484,31 @@
 }
 
 /* --- The sport: the week, the sessions, the trends, the strength --- */
+/* A session done on a quiet sage, one to come in the day's honey */
+:root .session:is([data-state='done'], [data-state='extra']) {
+  background: color-mix(in srgb, var(--place) 24%, var(--surface));
+  color: var(--ink);
+}
+:root .session[data-state='extra'] .session-state {
+  color: var(--place-ink);
+}
+:root .session[data-state='planned'] {
+  border-color: var(--day);
+  background: var(--day-tint);
+}
+:root .session[data-state='planned'] .session-state {
+  color: var(--day-ink);
+}
+:root .session[data-state='missed'] {
+  border-color: var(--stroke);
+}
+:root .week-day.today {
+  background: var(--wash);
+}
+/* Of how long: a pill that opens */
+:root .session-period select {
+  border-color: var(--stroke);
+}
 /* The week's sum on a sheet of its own in the head, not on the ground over the lake */
 :root .week-hero {
   justify-self: start;
@@ -1440,11 +1527,39 @@
 :root .exercises-grid {
   gap: 12px;
 }
-:root .library-moves {
+:root .exercises-kinds button[aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--title);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root .library-asked select {
+  padding-inline: 12px 8px;
+}
+:root :is(.library-index, .library-moves) {
   border-top: 0;
 }
-:root .library-moves > li:last-child {
+:root
+  :is(
+    .library-moves > li,
+    .library-index li,
+    :is(.shelf:last-child, .runs .pane, .renfo-home) .lines:last-child > li
+  ):last-child {
   border-bottom: 0;
+}
+/* Today's ring stands off by its sheet's colour */
+:root .is-today .renfo-dot {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ink);
+}
+:root .is-today.is-watch .renfo-dot {
+  box-shadow:
+    inset 0 0 0 2px var(--place),
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ink);
+}
+:root .runs-small > h2 + .runs-multiple .runs-chart-title {
+  margin-top: 0;
 }
 /* The session before it starts: its plan on paper, two exercises abreast once there is room */
 :root .player-plan {
@@ -1476,6 +1591,12 @@
 :root .player-help > :first-child {
   margin-top: 0;
 }
+:root .player-actions .player-back {
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+:root .player-actions .player-back:not(:hover) {
+  background: none;
+}
 :root main .player-pause > .player-next {
   margin-top: 12px;
   padding: 16px;
@@ -1497,6 +1618,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 32px;
     padding: 8px 20px;
+  }
+  :root .player-plan li:nth-last-child(2):nth-child(odd) {
+    border-bottom: 0;
   }
   :root .player-set:has(> .demo),
   :root .player-pause:has(> .player-next) {
@@ -1620,6 +1744,26 @@
   min-height: 44px;
   text-decoration: none;
 }
+/* The ring's empty part, as the bars' beside it */
+:root .food-ring:not(.over) {
+  background:
+    radial-gradient(closest-side, var(--surface) calc(100% - 10px), transparent calc(100% - 9px)),
+    conic-gradient(var(--place) var(--share, 0%), var(--line) 0);
+}
+/* What leads on wears the light's colour, and a fold no line under its words */
+:root :is(.food-add-to, .helps .more) {
+  color: var(--link);
+}
+:root :is(.cafe-other, .meal-other) > summary {
+  text-decoration: none;
+}
+/* The plan's corridor, seen under the weight's curve */
+:root .weight-chart .weight-corridor {
+  fill-opacity: 0.2;
+}
+:root .weight-legend .is-corridor::before {
+  background: color-mix(in srgb, var(--place) 20%, var(--surface));
+}
 /* Claude away, the sentence that says so closes the way to add, a quiet line of its own */
 :root :is(.food-add > .ask:not(:has(.food-say)), .cafe-rest > .note) {
   order: 1;
@@ -1670,6 +1814,28 @@
 }
 
 /* --- The health: the nights, the body, the blood tests, the links --- */
+/* Awake, a slate beside the night's violets in every light */
+:root .sleep-page {
+  --stage-awake: color-mix(in srgb, var(--place-ink) 50%, var(--surface));
+}
+:root .assoc.net .tag {
+  background: var(--place-tint);
+  color: var(--place-ink);
+}
+/* The model stands on the page's own ground */
+:root .body-page .body-stage {
+  border-radius: var(--round-3);
+  background: var(--page);
+}
+:root .blood-track {
+  background: var(--axis);
+}
+:root .blood-mark {
+  box-shadow: 0 0 0 3px var(--surface);
+}
+:root .blood-delete > button.link {
+  color: var(--critical);
+}
 /* A heading straight on the ground keeps its air over the sheet before it */
 :root .sleep-layout :is(.period, .helps) {
   padding-top: 20px;
@@ -1743,7 +1909,7 @@
   border-radius: var(--round-2);
 }
 :root .body-pains .body-row:hover {
-  background: var(--shade);
+  background: var(--wash);
   box-shadow: none;
 }
 :root .body-pains .body-row.on {
@@ -1902,6 +2068,9 @@
 :root .goal-list button[aria-current='true'] > span:first-child {
   color: var(--title);
 }
+:root main:not(.home) .goal-story > :is(.goal-method, .goal-change) {
+  margin-top: 24px;
+}
 /* The coach's verdict is a part of the story, under a hairline, not a card in it */
 :root .goal-verdict {
   padding: 24px 0 0;
@@ -1920,6 +2089,26 @@
 :root .race-stage .race-map-canvas {
   border-radius: var(--round-2);
 }
+:root .race-map-canvas:is(:fullscreen, .maplibregl-pseudo-fullscreen) {
+  border-radius: 0;
+}
+:root .race-profile .profile-line {
+  stroke: var(--place);
+}
+:root .race-segments > summary {
+  color: var(--title);
+  font: 465 clamp(23px, 2.15vw, 29px) / 1.12 var(--voice);
+  letter-spacing: -0.035em;
+}
+:root .race-add {
+  border-top: 0;
+}
+/* Under a phone's map, its buttons on one line of the sheet */
+@media (max-width: 599px) {
+  :root .race-map-bar {
+    padding-inline: 0;
+  }
+}
 :root .race-passings {
   padding: var(--sheet);
 }
@@ -1927,7 +2116,7 @@
   border-bottom: 0;
 }
 /* The map's buttons as the app's: the roof's green, a hairline, their marks in cream */
-:root .maplibregl-ctrl-group {
+:root .maplibregl-ctrl-group:not(:empty) {
   border-radius: var(--round-2);
   background: var(--roof);
   box-shadow: inset 0 0 0 1px var(--stroke);
@@ -1937,6 +2126,10 @@
 }
 :root .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
   filter: invert(1) sepia(0.3);
+}
+/* The relief shown: its mark has a lake's blue already */
+:root .maplibregl-ctrl-group .maplibregl-ctrl-terrain-enabled .maplibregl-ctrl-icon {
+  filter: none;
 }
 :root .maplibregl-ctrl-group button:hover:not(:disabled) {
   background: var(--wash);
@@ -1994,6 +2187,16 @@
 :root .settings-group .settings-links {
   padding-block: 0;
 }
+/* What is on wears the light's colour, the groups their place's mark, the rows that lead on the ink */
+:root .switch input[type='checkbox']:checked {
+  background: var(--link);
+}
+:root .switch-group h3 .icon {
+  color: var(--place-ink);
+}
+:root .settings-links a {
+  color: var(--ink);
+}
 /* The look: the home's three arrangements drawn, the seven themes a list of rows, each a small
    picture, its words and the tick of the one chosen */
 :root .picks + .picks .pick {
@@ -2027,6 +2230,20 @@
 :root .pick:has(:checked) .pick-check {
   background: var(--gold);
   color: var(--page);
+}
+/* Refuge's own picture, in the light of the hour */
+:root .pick:has([value='refuge']) .pick-art > rect:first-child {
+  fill: var(--page);
+}
+:root .pick:has([value='refuge']) .pick-art > path:first-of-type {
+  fill: var(--surface);
+  stroke: var(--line);
+}
+:root .pick:has([value='refuge']) .pick-art > circle {
+  stroke: var(--chosen);
+}
+:root .pick:has([value='refuge']) .pick-art > rect:last-child {
+  fill: var(--chosen);
 }
 @media (min-width: 600px) {
   :root .picks + .picks {
@@ -2102,6 +2319,14 @@
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
 }
+:root .account .account-name strong {
+  color: var(--title);
+  font-weight: inherit;
+}
+:root .account-state {
+  font-family: var(--sans);
+  letter-spacing: 0;
+}
 :root .password-page .card {
   max-width: 640px;
 }
@@ -2153,6 +2378,8 @@
       .change,
       .player-plan,
       .player-help,
+      .studio-stage,
+      .demo-start,
       .player-next,
       .player-summary .player-done,
       .card.meals,
@@ -2179,23 +2406,23 @@
     --accent: #26553a;
     --accent-ink: #fff3d4;
     --day: #a7610c;
-    --day-ink: #80471e;
+    --day-ink: #764b16;
     --day-tint: #e6cba5;
     --day-on: #fff8e6;
     --sport: #3c7c4c;
-    --sport-ink: #2a5238;
+    --sport-ink: #365938;
     --sport-tint: #dacdab;
     --sport-on: #fff8e6;
     --meals: #b85039;
-    --meals-ink: #8a3527;
+    --meals-ink: #883e25;
     --meals-tint: #e9cbad;
     --meals-on: #fff8e6;
     --health: #5365a3;
-    --health-ink: #41507c;
+    --health-ink: #444f77;
     --health-tint: #d8ceb8;
     --health-on: #fff8e6;
     --ahead: #1c7e92;
-    --ahead-ink: #1f5663;
+    --ahead-ink: #235960;
     --ahead-tint: #d5d2b9;
     --ahead-on: #ffffff;
     --dial-lit: #f8ecd3;
@@ -2221,7 +2448,6 @@
     --shine: #e1d0a9;
     --stroke: rgba(99, 80, 45, 0.45);
     --accent-warm: #123d29;
-    --shade: #eddbb6;
     --edge-light: rgba(255, 243, 218, 0.44);
     --place: var(--accent);
     --place-ink: var(--link);
@@ -2229,15 +2455,23 @@
     --place-on: var(--accent-ink);
     border-radius: var(--round-4);
     background-color: var(--page);
-    background-image:
-      url('/themes/refuge/grain.webp'),
-      linear-gradient(112deg, var(--surface), var(--shade) 74%, var(--surface));
-    background-size:
-      178px 178px,
-      100% 100%;
-    background-blend-mode: multiply, normal;
+    background-image: url('/themes/refuge/grain.webp');
+    background-size: 178px 178px;
+    background-blend-mode: multiply;
     box-shadow: inset 0 0 0 1px var(--edge-light);
     color: var(--ink);
+  }
+  /* A movement is printed on it: the white of its drawing takes the sheet's colour */
+  :root :is(.studio-stage.studio-stage, .demo-start.demo-start) {
+    border-radius: var(--round-2);
+    isolation: isolate;
+  }
+  :root .player-plan .still {
+    background: none;
+  }
+  :root :is(.studio-canvas, .demo-start img, .player-plan .still img) {
+    background: none;
+    mix-blend-mode: multiply;
   }
   :root .memory-box {
     padding: 16px;
@@ -2247,8 +2481,14 @@
     border-radius: var(--round-2);
     background: var(--pool);
   }
-  /* A branch drawn beside what is to remember */
+  :root .lake-reminders button.secondary {
+    color: var(--link);
+  }
+  /* A branch drawn beside what is to remember: the first thing keeps clear of it */
   :root .lake-reminders .lake-rows {
     background: url('/themes/refuge/branch.svg') right 0 top 0 / auto 54px no-repeat;
+  }
+  :root .lake-reminders .lake-rows > :first-child {
+    padding-right: 96px;
   }
 }

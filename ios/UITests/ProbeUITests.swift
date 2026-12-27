@@ -82,4 +82,82 @@ final class ProbeUITests: XCTestCase {
       print("PROBE link", name, app.state.rawValue, app.staticTexts["came"].firstMatch.label)
     }
   }
+
+  // The site under each light of the hour, its server and its page at the same hour
+  static let hours = [("golden", 3401, 17), ("day", 3402, 13), ("night", 3403, 22)]
+  static let paths = ["/semaine", "/activities/21480673115", "/sleep", "/races/marathon-des-brumes-2027", "/objectifs", "/repas", "/body", "/settings", "/nulle-part"]
+  var page: String { app.staticTexts["probe"].firstMatch.label }
+
+  func shot(_ name: String) {
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot(), quality: .medium)
+    shot.name = name
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
+  func until(_ seconds: Double, _ held: () -> Bool) -> Double? {
+    let start = Date()
+    while Date().timeIntervalSince(start) < seconds {
+      if held() { return Date().timeIntervalSince(start) }
+      usleep(250_000)
+    }
+    return nil
+  }
+
+  func open(_ light: String, _ port: Int, _ hour: Int, paths: [String] = []) {
+    var paris = Calendar(identifier: .gregorian)
+    paris.timeZone = TimeZone(identifier: "Europe/Paris")!
+    let wanted = paris.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: hour))!
+    app.terminate()
+    app.launchEnvironment = ["SERVER": "http://localhost:\(port)/", "SHIFT": String(Int(wanted.timeIntervalSinceNow * 1000)), "PATHS": paths.joined(separator: ",")]
+    app.launch()
+    let field = app.webViews.secureTextFields.firstMatch
+    if field.waitForExistence(timeout: 12) {
+      sleep(1)
+      shot("\(light)-login")
+      print("PROBE", light, "login", page)
+      field.tap()
+      field.typeText((ProcessInfo.processInfo.environment["PASSWORD"] ?? "made-up-only") + "\n")
+      XCTAssert(field.waitForNonExistence(timeout: 30))
+    }
+    _ = until(15) { page.hasPrefix("/ complete") }
+    sleep(2)
+  }
+
+  func test3Lights() {
+    for (light, port, hour) in Self.hours {
+      open(light, port, hour, paths: Self.paths)
+      print("PROBE", light, page)
+      shot("\(light)-home")
+      app.swipeUp()
+      sleep(1)
+      shot("\(light)-home-down")
+      for path in Self.paths {
+        app.buttons["next"].firstMatch.tap()
+        let took = until(15) { page.hasPrefix("\(path) complete") }
+        sleep(path.hasPrefix("/races") || path == "/body" ? 5 : 1)
+        print("PROBE", light, took.map { String(format: "%.1f s", $0) } ?? "late", page)
+        shot("\(light)\(path.replacingOccurrences(of: "/", with: "-"))")
+      }
+    }
+  }
+
+  // A page left open when the light changes, then one that comes back in front
+  func test4Live() {
+    open("live", 3401, 17)
+    print("PROBE live opened", page)
+    app.buttons["later"].firstMatch.tap()
+    let alone = until(75) { page.contains(" night ") }
+    print("PROBE live by itself after", alone ?? -1, page)
+    sleep(1)
+    shot("live-night")
+    app.buttons["sooner"].firstMatch.tap()
+    XCUIDevice.shared.press(.home)
+    sleep(62)
+    app.activate()
+    let back = until(75) { page.contains(" golden ") }
+    print("PROBE live back in front after", back ?? -1, page)
+    sleep(1)
+    shot("live-back")
+  }
 }

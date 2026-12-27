@@ -6,6 +6,8 @@ import type { Theme } from '../features.ts'
 import { OAuth, SCOPE } from '../oauth/oauth.ts'
 import type { AuthorizeRequest, Authorization, Refusal } from '../oauth/oauth.ts'
 import { Settings } from '../settings.ts'
+import { lightNow } from '../ui/light.ts'
+import type { DayLight } from '../ui/light.ts'
 
 import { capped, clientOf, formOf, publicOrigin, sized, tooLarge, urlOf } from './request.ts'
 
@@ -70,9 +72,9 @@ const escapeHtml = (value: string) =>
 // The OAuth pages: plain HTML from the server, framed as the login is (ui/pages/login-page.ts), in the
 // app's own look (classic: warm paper, a white card, the voice in a serif, the controls in a
 // grotesque, round buttons; at night as the system asks, its dark values), its token values copied
-// and its two typefaces from /fonts; the sheet of the theme chosen in the settings goes over it.
-// Every value in them goes through escapeHtml. A page says which it is (data-page): a theme may light
-// the asking and the allowed apart from the denied and the refused.
+// and its two typefaces from /fonts; the sheet of the theme chosen in the settings goes over it, in
+// the light of the hour. Every value in them goes through escapeHtml. A page says which it is
+// (data-page), for a theme to draw.
 const STYLE = `
 @font-face{font-family:'Newsreader';font-weight:200 800;font-display:swap;src:url('/fonts/newsreader.woff2') format('woff2')}
 @font-face{font-family:'Archivo';font-weight:100 900;font-display:swap;src:url('/fonts/archivo.woff2') format('woff2')}
@@ -97,23 +99,30 @@ a{color:var(--ink);text-underline-offset:3px}`
 
 type Kind = 'consent' | 'allowed' | 'denied' | 'refused'
 
+// What a page wears: the theme chosen in the settings, under the light of the hour it is asked at.
+// shortcut: no script moves that light while the page stays open, one if it ever holds more than a yes
+interface Look {
+  readonly theme: Theme
+  readonly light: DayLight
+}
+
 const page = (
   title: string,
   body: string,
   {
     kind,
-    theme,
+    look: { theme, light },
     status = 200,
     head = '',
   }: {
     readonly kind: Kind
-    readonly theme: Theme
+    readonly look: Look
     readonly status?: number
     readonly head?: string
   }
 ) =>
   HttpServerResponse.text(
-    `<!doctype html><html lang="fr" data-theme="${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">${head}<title>${escapeHtml(title)} · Health</title><style>${STYLE}</style><link rel="stylesheet" href="/themes/${theme}.css"></head><body><div class="bare" data-page="${kind}"><header class="bare-brand">Health</header><main class="bare-body">${body}</main></div></body></html>`,
+    `<!doctype html><html lang="fr" data-theme="${theme}" data-light="${light}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">${head}<title>${escapeHtml(title)} · Health</title><style>${STYLE}</style><link rel="stylesheet" href="/themes/${theme}.css"></head><body><div class="bare" data-page="${kind}"><header class="bare-brand">Health</header><main class="bare-body">${body}</main></div></body></html>`,
     { status, contentType: 'text/html; charset=utf-8' }
   )
 
@@ -146,15 +155,15 @@ const REFUSALS: Record<Refusal, string> = {
   state: 'Le paramètre state est trop long.',
 }
 
-const refusedPage = (refusal: Refusal, theme: Theme) =>
+const refusedPage = (refusal: Refusal, look: Look) =>
   page(
     'Demande refusée',
     `<h1>Demande refusée</h1><p class="error">${escapeHtml(REFUSALS[refusal])}</p><div class="actions"><a class="primary" href="/">Retour à l’app</a></div>`,
-    { kind: 'refused', theme, status: 400 }
+    { kind: 'refused', look, status: 400 }
   )
 
 // /authorize's page: who asks, what for, allow or deny (posted to /oauth/authorize)
-const consentPage = (request: AuthorizeRequest, authorization: Authorization, theme: Theme) => {
+const consentPage = (request: AuthorizeRequest, authorization: Authorization, look: Look) => {
   const hidden = pipe(
     AUTHORIZE_FIELDS,
     Arr.flatMap((name) => {
@@ -177,14 +186,14 @@ const consentPage = (request: AuthorizeRequest, authorization: Authorization, th
 </ul>
 <p>Retour vers <code>${escapeHtml(back.host)}</code>. Si tu n’as pas lancé cette connexion, refuse.</p>
 <form method="post" action="/oauth/authorize">${hidden}<div class="actions"><button class="primary" type="submit" name="decision" value="allow">Autoriser</button><button class="secondary" type="submit" name="decision" value="deny">Refuser</button></div></form>`,
-    { kind: 'consent', theme }
+    { kind: 'consent', look }
   )
 }
 
 // Back to the client (its loopback redirect, out of this site): a page that goes there, as a
 // redirect answering the consent form would be stopped by the CSP's form-action 'self'. Denied,
 // only a local app is gone back to at once: a web address gets a link to follow, or not.
-const backTo = (location: string, allowed: boolean, theme: Theme) => {
+const backTo = (location: string, allowed: boolean, look: Look) => {
   const href = escapeHtml(location)
   const title = allowed ? 'Accès autorisé' : 'Accès refusé'
   const atOnce = allowed || new URL(location).protocol === 'http:'
@@ -195,8 +204,8 @@ const backTo = (location: string, allowed: boolean, theme: Theme) => {
       ? `<h1>${title}</h1><p>Retour vers l’application…</p><div class="actions"><a class="primary" href="${href}">Continuer</a></div>`
       : `<h1>${title}</h1><p>L’application n’a reçu aucun accès.</p><div class="actions"><a class="primary" href="/">Retour à l’app</a><a class="secondary" href="${href}">Le lui dire</a></div>`,
     atOnce
-      ? { kind, theme, head: `<meta http-equiv="refresh" content="0;url=${href}">` }
-      : { kind, theme }
+      ? { kind, look, head: `<meta http-equiv="refresh" content="0;url=${href}">` }
+      : { kind, look }
   )
 }
 
@@ -204,7 +213,10 @@ export const layer = HttpRouter.use(
   Effect.fnUntraced(function* (router) {
     const oauth = yield* OAuth
     const settings = yield* Settings
-    const chosen = Effect.map(settings.get, ({ theme }) => theme)
+    const worn = Effect.all({
+      theme: Effect.map(settings.get, ({ theme }) => theme),
+      light: lightNow,
+    })
 
     // The metadata MCP clients look for: the MCP's (RFC 9728, at the root and suffixed with its
     // path), then its authorization server's (RFC 8414)
@@ -238,10 +250,10 @@ export const layer = HttpRouter.use(
         const query = urlOf(request).searchParams
         const asked = authorizeRequest((name) => query.get(name))
         const checked = yield* oauth.check(asked, `${publicOrigin(request)}/mcp`)
-        const theme = yield* chosen
+        const look = yield* worn
         return typeof checked === 'string'
-          ? refusedPage(checked, theme)
-          : consentPage(asked, checked, theme)
+          ? refusedPage(checked, look)
+          : consentPage(asked, checked, look)
       })
     )
 
@@ -263,10 +275,10 @@ export const layer = HttpRouter.use(
           origin,
           allowed
         )
-        const theme = yield* chosen
+        const look = yield* worn
         return typeof answer === 'string'
-          ? refusedPage(answer, theme)
-          : backTo(answer.location, allowed, theme)
+          ? refusedPage(answer, look)
+          : backTo(answer.location, allowed, look)
       })
     )
 

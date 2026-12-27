@@ -26,12 +26,11 @@ const Sunrise = <M>(h: Html.H<M>) =>
 
 export const Bare = <M, Children extends View.Children<M>>(
   h: Html.H<M>,
-  words: { readonly page: 'login' | 'setup'; readonly title: string; readonly lead: string },
+  words: { readonly title: string; readonly lead: string },
   children: Children
 ) =>
   h.div
     .class('bare')
-    .attr('data-page', words.page)
     .children(
       h.header.class('bare-brand').children('Health'),
       h.main
@@ -65,7 +64,7 @@ export const LoginPage = Html.component({
     const refusal = refusalOf(error)
     return Bare(
       h,
-      { page: 'login', title: 'Bonjour.', lead: 'Ton mot de passe, et ta journée est là.' },
+      { title: 'Bonjour.', lead: 'Ton mot de passe, et ta journée est là.' },
       [
         h.form
           .class('stack')

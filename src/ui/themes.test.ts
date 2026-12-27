@@ -16,7 +16,7 @@ import {
   pipe,
 } from 'effect'
 
-import { painLevel } from '../anatomy/catalog.ts'
+import { painLevel, readPalette } from '../anatomy/catalog.ts'
 import { DEFAULT_THEME, PAGE_COLOR, THEMES } from '../features.ts'
 import type { Theme } from '../features.ts'
 
@@ -421,20 +421,20 @@ interface Palette {
   // Its series are held to the validator's dark band
   readonly dark: boolean
 }
-// A theme's other grounds: the light of a place, a sheet of paper. Every rule that sets --page below
-// :root is one of them
+// A theme's other grounds: a light of the hour, a sheet of paper. Every rule that sets --page below
+// :root is one of them, so no page has one of its own
 const GROUNDS: ReadonlyArray<Palette & { readonly ground: string }> = [
   {
-    name: 'refuge, at noon',
+    name: 'refuge, by day',
     theme: 'refuge',
-    ground: "[data-place='sport']",
+    ground: "[data-light='day']",
     screen: true,
     dark: true,
   },
   {
     name: 'refuge, at night',
     theme: 'refuge',
-    ground: "[data-place='health']",
+    ground: "[data-light='night']",
     screen: true,
     dark: true,
   },
@@ -974,38 +974,39 @@ layer(Project.layer)((test) => {
         })
     )
 
-    test.effect('gives a phone’s bar the light of the page in Refuge', () =>
+    test.effect('gives a phone’s bar the light of the hour in Refuge', () =>
       Effect.gen(function* () {
         const { css } = yield* Project
-        const dawn = rootTokens(css.refuge)['page']
-        // The page's colour under the light whose selector names this
-        const lit = (mark: string) =>
-          pipe(
-            declarations(css.refuge),
-            Arr.findFirst(
-              (d) =>
-                d.property === '--page' && Arr.some(d.within, (part) => Str.includes(part, mark))
-            ),
-            Option.match({ onNone: () => undefined, onSome: (d) => d.value })
+        expect(pageColorOf('refuge', 'golden')).toBe(rootTokens(css.refuge)['page'])
+        for (const light of ['day', 'night'] as const) {
+          expect(pageColorOf('refuge', light), light).toBe(
+            layerOf(css.refuge, { ground: `[data-light='${light}']` })['page']
           )
-        for (const [tag, color] of [
-          ['Home', dawn],
-          ['Food', dawn],
-          ['Setup', dawn],
-          ['Activities', lit("[data-place='sport']")],
-          ['Goals', lit("[data-place='ahead']")],
-          ['Settings', lit("[data-place='settings']")],
-          ['Sleep', lit("[data-place='health']")],
-          ['Access', lit('.access-page')],
-          ['Password', lit('.password-page')],
-          ['NotFound', lit('.lost')],
-          ['Login', lit("[data-page='login']")],
-        ] as const) {
-          expect(color, tag).toBeDefined()
-          expect(pageColorOf('refuge', tag), tag).toBe(color)
         }
-        expect(pageColorOf('hologram', 'Sleep')).toBe(PAGE_COLOR.hologram)
-        expect(pageColorOf('classic', 'Sleep')).toBeUndefined()
+        expect(pageColorOf('hologram', 'night')).toBe(PAGE_COLOR.hologram)
+        expect(pageColorOf('classic', 'night')).toBeUndefined()
+      })
+    )
+
+    test.effect('leaves the 3D body its colours in every light of Refuge', () =>
+      Effect.gen(function* () {
+        const { css, seriesOf } = yield* Project
+        // The scene reads them once (body/scene.ts). Its stage and its floor are the hologram's: the
+        // ink is drawn on the page itself
+        const inkOf = (palette: Record<string, string>) => {
+          const { stage, axis, ...ink } = readPalette({
+            getPropertyValue: (name) => {
+              const color = palette[(name === '--series-1' ? seriesOf['day']?.[0] : undefined) ?? Str.slice(name, 2)]
+              expect(color, name).toBeDefined()
+              return color ?? ''
+            },
+          })
+          return ink
+        }
+        const golden = inkOf(rootTokens(css.refuge))
+        for (const light of ['day', 'night'] as const) {
+          expect(inkOf(paletteOf(css.refuge, { ground: `[data-light='${light}']` })), light).toStrictEqual(golden)
+        }
       })
     )
   })

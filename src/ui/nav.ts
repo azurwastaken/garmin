@@ -4,6 +4,7 @@ import { PAGE_COLOR } from '../features.ts'
 import type { Feature, Theme } from '../features.ts'
 
 import type { IconName } from './kit/icons.ts'
+import type { DayLight } from './light.ts'
 import { AppRoute, FEATURE_OF } from './routes.ts'
 
 // The app's pages in five places, each a short word: the day, the sport, the meals, the body's
@@ -141,21 +142,14 @@ const LAKE_ICONS: Record<PlaceKey, IconName> = {
 export const iconOf = (place: Pick<Place, 'key' | 'icon'>, theme: Theme): IconName =>
   theme === 'refuge' ? LAKE_ICONS[place.key] : place.icon
 
-// The colour a phone's status bar takes. Refuge's page has the light of its place (its sheet's noon and
-// night), and is told apart here; the home keeps dawn's, its hour being the browser's to know
-const NOON = '#092723'
-const NIGHT = '#091629'
-const LIT_BY_NIGHT = new Set<AppRoute['_tag']>(['Access', 'Password', 'Login', 'NotFound'])
-export const pageColorOf = (theme: Theme, tag: AppRoute['_tag']): string | undefined => {
-  const place = placeOf(tag)
-  if (theme !== 'refuge' || place === 'day' || place === 'meals') {
-    return PAGE_COLOR[theme]
-  }
-  if (place === 'health' || LIT_BY_NIGHT.has(tag)) {
-    return NIGHT
-  }
-  return place === null ? PAGE_COLOR[theme] : NOON
+// The colour a phone's status bar takes: the theme's page, in Refuge under the light of the hour
+const REFUGE_PAGE: Record<DayLight, string | undefined> = {
+  golden: PAGE_COLOR.refuge,
+  day: '#092723',
+  night: '#091629',
 }
+export const pageColorOf = (theme: Theme, light: DayLight): string | undefined =>
+  theme === 'refuge' ? REFUGE_PAGE[light] : PAGE_COLOR[theme]
 
 // The Réglages menu, then the way out
 export const SETTINGS: Arr.NonEmptyReadonlyArray<Page> = [

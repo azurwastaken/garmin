@@ -1,4 +1,4 @@
-import { Schema, Option, Array as Arr } from 'effect'
+import { Schema, Option, Array as Arr, Layer } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Component, Head, Router, UiSchema } from 'effect/ui'
 import { Html, HtmlHead } from 'effect/ui/html'
@@ -7,6 +7,7 @@ import { DEFAULT_THEME } from '../features.ts'
 import type { Feature, Theme } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
+import { GetLight } from './light.ts'
 import { iconOf, movementOf, pageColorOf, placeOf, placesOf, SETTINGS } from './nav.ts'
 import type { Page, Place, PlaceKey } from './nav.ts'
 import { AccessPage } from './pages/access-page.ts'
@@ -151,7 +152,10 @@ const AppNoDeps = Html.component({
   props: Schema.Struct({ route: AppRoute }),
   model: Schema.Struct({ route: AppRoute }),
   message: AppMessage,
-  queries: { settings: { query: GetSettings, args: () => ({}) } },
+  queries: {
+    settings: { query: GetSettings, args: () => ({}) },
+    light: { query: GetLight, args: () => ({}) },
+  },
 }).make({
   init: ($) => ({ route: $.props.route }),
   update: {
@@ -166,15 +170,18 @@ const AppNoDeps = Html.component({
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
   ],
-  head: ({ model, queries }) => {
+  head: ({ queries }) => {
     const theme = AsyncResult.isSuccess(queries.settings)
       ? queries.settings.value.theme
       : DEFAULT_THEME
-    const color = pageColorOf(theme, model.route._tag)
+    // The server's while it renders, so always there: golden is what the sheet starts from
+    const light = AsyncResult.isSuccess(queries.light) ? queries.light.value : 'golden'
+    const color = pageColorOf(theme, light)
     return [
       Head.titleTemplate((title) => `${title} · Health`),
       HtmlHead.lang('fr'),
       HtmlHead.htmlData('data-theme', theme),
+      HtmlHead.htmlData('data-light', light),
       HtmlHead.link({ rel: 'stylesheet', href: `/themes/${theme}.css` }),
       // A theme with two pages, light and dark, names no theme-color: a head's meta carries no
       // `media`, and without the tag a browser takes the page's own background. One with a single
@@ -272,4 +279,6 @@ const AppNoDeps = Html.component({
   },
 })
 
-export const App = AppNoDeps.pipe(Component.provide(GetSettings.layer))
+export const App = AppNoDeps.pipe(
+  Component.provide(Layer.mergeAll(GetSettings.layer, GetLight.layer))
+)
