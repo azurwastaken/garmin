@@ -26,7 +26,7 @@ struct DayWidget: Widget {
     var body: some View {
       DayView(moment, family).containerBackground(for: .widget) {
         // The lock screen shows none
-        if [.systemSmall, .systemMedium].contains(family) { Landscape(moment.sky) }
+        if [.systemSmall, .systemMedium].contains(family) { Landscape(moment.sky, dimmed: moment.glance.long) }
       }
     }
   }

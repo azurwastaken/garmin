@@ -73,8 +73,11 @@ rm -f "$RUNNER_TEMP/ready"
 warm &
 { server; touch "$RUNNER_TEMP/ready"; } &
 if app && ready; then
-  fresh; LIMIT=420 try hosted -only-testing:HealthTests
-  fresh; LIMIT=480 try used -only-testing:HealthUITests
+  # As new first: a cookie of the other bundle's outlives the app removed
+  fresh; LIMIT=480 try used -only-testing:HealthUITests/HealthUITests
+  LIMIT=300 try share -only-testing:HealthUITests/ShareTrial
+  LIMIT=420 try hosted -only-testing:HealthTests
 fi
-ready; within 300 bash .github/browsers.sh "$OUT/browsers"; said 'the browsers tried' $?
+# Whether Safari draws anything at all on this machine
+within 20 open -a Safari 'http://localhost:3399/healthz'; sleep 12; within 10 screencapture -x "$OUT/safari-plain.png"; killall Safari
 said done

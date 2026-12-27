@@ -29,13 +29,22 @@ extension Sky {
   }
 }
 
-/// The site's landscape at that light, the page's colour coming up from below
+extension Glance {
+  /// Words that climb into the sky: written smaller, over a darker landscape
+  var long: Bool { words.count > 60 }
+}
+
+/// The site's landscape at that light, the page's colour coming up from below, or over all of it
 struct Landscape: View {
   let sky: Sky
+  let dimmed: Bool
 
   @Environment(\.displayScale) private var density
 
-  init(_ sky: Sky) { self.sky = sky }
+  init(_ sky: Sky, dimmed: Bool = false) {
+    self.sky = sky
+    self.dimmed = dimmed
+  }
 
   var body: some View {
     GeometryReader { place in
@@ -52,7 +61,8 @@ struct Landscape: View {
     .overlay {
       LinearGradient(
         stops: [
-          .init(color: sky.page.opacity(0), location: 0.4), .init(color: sky.page.opacity(0.4), location: 0.62),
+          .init(color: sky.page.opacity(dimmed ? 0.66 : 0), location: 0.4),
+          .init(color: sky.page.opacity(dimmed ? 0.74 : 0.4), location: 0.62),
           .init(color: sky.page.opacity(0.88), location: 0.9),
         ], startPoint: .top, endPoint: .bottom)
     }
@@ -121,8 +131,7 @@ struct DayView: View {
 
   private func day(_ size: CGFloat) -> some View {
     Text(moment.glance.words)
-      // The evening's line is a long one
-      .font(.words(moment.glance.words.count > 60 ? min(size, 16) : size))
+      .font(.words(moment.glance.long ? min(size, 16) : size))
       .foregroundStyle(Color.gold)
       .padding(4)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)

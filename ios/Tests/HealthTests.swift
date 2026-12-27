@@ -142,7 +142,9 @@ import WidgetKit
       document.body.append(link)
       link.click()
       """)
-    try await until("the other site is over this one") { site.presentedViewController is SFSafariViewController }
+    try await until("the other site is over this one") {
+      (site.presentedViewController as? SFSafariViewController)?.isBeingPresented == false
+    }
     site.enter(.page(.memory))
     try await until("the memory is shown") { await web.shows("/memoire") }
     #expect(site.presentedViewController == nil)
@@ -220,8 +222,10 @@ import WidgetKit
         pains: [])
       let weather = Forecast(hourly: .init(time: [date.timeIntervalSince1970], degrees: [7], code: [sky == .noon ? 61 : 1]))
       let visit = Visit(at: date, morning: morning, things: things, races: [], weather: weather)
-      let widget = DayView(Moment(.read(visit), at: date), family).padding(16)
-        .frame(width: width, height: min(width, 170)).background { Landscape(sky) }.clipShape(.rect(cornerRadius: 24))
+      let moment = Moment(.read(visit), at: date)
+      let widget = DayView(moment, family).padding(16)
+        .frame(width: width, height: min(width, 170)).background { Landscape(sky, dimmed: moment.glance.long) }
+        .clipShape(.rect(cornerRadius: 24))
       let renderer = ImageRenderer(content: widget)
       renderer.scale = 3
       Attachment.record(try #require(renderer.uiImage), named: "widget-\(sky.rawValue)-\(name)")
