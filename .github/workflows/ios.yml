@@ -101,6 +101,11 @@ jobs:
 
       - name: Build the app
         run: |
+          # A machine just made may not see its simulators yet, and xcodebuild then finds no phone
+          for _ in $(seq 60); do
+            xcrun simctl list devices available | grep --quiet 'iPhone 17 Pro (' && break
+            sleep 2
+          done
           xcodegen --spec ios/project.yml
           xcodebuild build-for-testing -quiet -project ios/Health.xcodeproj -scheme Health -destination "${SIMULATOR}" -derivedDataPath build
 
