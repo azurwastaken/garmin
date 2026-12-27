@@ -91,5 +91,7 @@ if app && ready; then
   fresh 2> /dev/null
   LIMIT=600 again keys -only-testing:HealthUITests/KeyboardTrial/testPage
   LIMIT=400 again side -only-testing:HealthUITests/SideTrial
+  server; fresh 2> /dev/null
+  LIMIT=500 again used -only-testing:HealthUITests/HealthUITests
 fi
 said done

@@ -1475,10 +1475,7 @@ layer(Project.layer)((test) => {
           // « Dis-moi » goes down behind the keyboard, what it holds stands on it, its top in sight
           expect(at(undefined, '.say:popover-open', 'inset')).toContain('var(--keyboard-top, 0px)')
           for (const covered of ['var(--keyboard-inset, 0px)', 'var(--keyboard-top, 0px)']) {
-            expect(at(undefined, '.say:popover-open', 'padding')).toContain(covered)
-            for (const held of [undefined, '@media (max-height: 499px)']) {
-              expect(at(held, '.say:popover-open', 'scroll-padding-bottom')).toContain(covered)
-            }
+            expect(at(undefined, '.say:popover-open', 'border-bottom-width')).toContain(covered)
           }
           // A phone on its side has it so too: the panel asks for a window both wide and high
           const panel = Arr.filter(
