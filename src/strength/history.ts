@@ -87,7 +87,8 @@ const keyOf = (set: Pick<SetRow, 'category' | 'exercise_name'>) =>
     ? null
     : `${set.category}/${set.exercise_name}`
 
-const maxOrNull = (values: ReadonlyArray<number | null>) =>
+// The greatest of the values there are, null without one
+export const maxOrNull = (values: ReadonlyArray<number | null>) =>
   pipe(
     values,
     Arr.filter((value) => value !== null),

@@ -4,12 +4,16 @@ import type { LoggedSet } from '../../strength/log.ts'
 import type { Step } from '../../strength/steps.ts'
 import type { RunExercise } from '../../strength/strength.ts'
 
+import { exerciseOf } from './testing.ts'
 import {
+  doneLabel,
   firstTempoSaid,
   holdWords,
   listed,
   loadChanges,
   planWords,
+  recordSaid,
+  recordWords,
   summaryWords,
   tempoWords,
   whereLabel,
@@ -98,22 +102,39 @@ describe('the end', () => {
 
   test('says what was done and how the loads changed', () => {
     const none = { loaded: true, heavier: [], lighter: [] }
-    assert.strictEqual(summaryWords(0, none), 'Aucune série notée, rien à enregistrer.')
-    assert.strictEqual(summaryWords(1, none), '1 série notée. Mêmes charges que prévu.')
+    assert.strictEqual(summaryWords(0, none, []), 'Aucune série notée, rien à enregistrer.')
+    assert.strictEqual(summaryWords(1, none, []), '1 série notée. Mêmes charges que prévu.')
     assert.strictEqual(
-      summaryWords(22, {
-        loaded: true,
-        heavier: ['Fente bulgare', 'Soulevé de terre'],
-        lighter: [],
-      }),
+      summaryWords(
+        22,
+        { loaded: true, heavier: ['Fente bulgare', 'Soulevé de terre'], lighter: [] },
+        []
+      ),
       '22 séries notées. Plus lourd en fente bulgare et soulevé de terre.'
+    )
+  })
+
+  test('leaves out the exercises whose record is told below, never saying their loads were as planned', () => {
+    const changes = { loaded: true, heavier: ['Fente bulgare'], lighter: ['Soulevé de terre'] }
+    assert.strictEqual(
+      summaryWords(4, changes, ['Fente bulgare']),
+      '4 séries notées. Plus léger en soulevé de terre.'
+    )
+    assert.strictEqual(
+      summaryWords(4, changes, ['Fente bulgare', 'Soulevé de terre']),
+      '4 séries notées.'
+    )
+    const none = { loaded: true, heavier: [], lighter: [] }
+    assert.strictEqual(
+      summaryWords(4, none, ['Fente bulgare']),
+      '4 séries notées. Mêmes charges que prévu.'
     )
   })
 
   // Lighter sets were « Mêmes charges que prévu. »
   test('never says the loads were as planned after lighter sets', () => {
     assert.strictEqual(
-      summaryWords(4, loadChanges([set('a', 14), set('b', 40)], exercises)),
+      summaryWords(4, loadChanges([set('a', 14), set('b', 40)], exercises), []),
       '4 séries notées. Plus lourd en fente bulgare. Plus léger en soulevé de terre.'
     )
   })
@@ -122,14 +143,14 @@ describe('the end', () => {
   test('says nothing of the loads after a session without one', () => {
     const bodyweight = loadChanges([set('a', null), set('b', null)], exercises)
     assert.isFalse(bodyweight.loaded)
-    assert.strictEqual(summaryWords(2, bodyweight), '2 séries notées.')
+    assert.strictEqual(summaryWords(2, bodyweight, []), '2 séries notées.')
   })
 
   // A first time on an exercise, its load to test, was « Mêmes charges que prévu. »
   test('says nothing of the loads after loads nothing was planned for', () => {
     const first = loadChanges([set('t', 20), set('t', 20)], { t: exercise('t', null, 'test') })
     assert.isFalse(first.loaded)
-    assert.strictEqual(summaryWords(2, first), '2 séries notées.')
+    assert.strictEqual(summaryWords(2, first, []), '2 séries notées.')
   })
 
   test('lists names inside a sentence', () => {
@@ -164,5 +185,70 @@ describe('tempoWords', () => {
       'Tempo 4-0-1, 4\u00A0s pour descendre, 0\u00A0s en bas, 1\u00A0s pour remonter.'
     )
     assert.isNull(firstTempoSaid([null]))
+  })
+})
+
+describe('a record', () => {
+  const press = exerciseOf({
+    id: 'press',
+    name: 'Presse à cuisses',
+    advice: { equipment: 'machine', per_hand: false },
+  })
+  const lunge = exerciseOf({ id: 'lunge', name: 'Fente bulgare' })
+  const load = { measure: 'top_kg', value: 80, before: 77.5 } as const
+  const second = { ...step('press', 'main', 'press'), set: 2, sets: 3 }
+  const lifted = { reps: 6, weight_kg: 80, seconds: null }
+  const held = (seconds: number) => ({ reps: null, weight_kg: null, seconds })
+
+  test('says the set done, its side, a circuit’s round', () => {
+    assert.strictEqual(doneLabel(second, lifted), 'Série 2 · 6\u00A0×\u00A080\u00A0kg')
+    assert.strictEqual(
+      doneLabel({ ...second, side: 'left' }, { ...lifted, weight_kg: 12.25 }),
+      'Série 2 · côté gauche · 6\u00A0×\u00A012,25\u00A0kg'
+    )
+    assert.strictEqual(doneLabel({ ...second, set: 1, round: 3 }, held(45)), 'Tour 3 · 45\u00A0s')
+  })
+
+  test('says a time held in minutes and seconds', () => {
+    assert.strictEqual(doneLabel(second, held(60)), 'Série 2 · 1\u00A0min')
+    assert.strictEqual(doneLabel(second, held(65)), 'Série 2 · 1\u00A0min\u00A005')
+    assert.strictEqual(doneLabel(second, held(130)), 'Série 2 · 2\u00A0min\u00A010')
+  })
+
+  test('says what was measured, its figure and the one it beats', () => {
+    assert.deepStrictEqual(recordWords(load, press), {
+      what: 'Charge',
+      value: '80\u00A0kg',
+      before: 'avant\u00A077,5\u00A0kg',
+    })
+    assert.deepStrictEqual(recordWords({ measure: 'e1rm_kg', value: 92, before: 90 }, press), {
+      what: 'Force estimée',
+      value: '92\u00A0kg',
+      before: 'avant\u00A090\u00A0kg',
+    })
+    assert.deepStrictEqual(recordWords({ measure: 'seconds', value: 70, before: 60 }, lunge), {
+      what: 'Temps tenu',
+      value: '1\u00A0min\u00A010',
+      before: 'avant\u00A01\u00A0min',
+    })
+  })
+
+  test('says a dumbbell’s load as each hand’s', () => {
+    assert.strictEqual(recordWords(load, lunge).what, 'Charge par main')
+    assert.strictEqual(
+      recordWords({ measure: 'e1rm_kg', value: 92, before: 90 }, lunge).what,
+      'Force estimée par main'
+    )
+  })
+
+  test('is one sentence for a screen reader', () => {
+    assert.strictEqual(
+      recordSaid(second, press, load),
+      'Presse à cuisses, série 2, record de charge : 80\u00A0kg, avant\u00A077,5\u00A0kg.'
+    )
+    assert.strictEqual(
+      recordSaid({ ...second, side: 'right' }, lunge, load),
+      'Fente bulgare, série 2, côté droit, record de charge par main : 80\u00A0kg, avant\u00A077,5\u00A0kg.'
+    )
   })
 })

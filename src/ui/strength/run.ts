@@ -3,6 +3,8 @@ import { Option, Schema, Record as Rec, Array as Arr, Number as Num } from 'effe
 import { instantOf, InstantSchema } from '../../caffeine/intake.ts'
 import { EFFORTS, nextSetKg } from '../../strength/loads.ts'
 import type { LoggedSet } from '../../strength/log.ts'
+import { recordsOf } from '../../strength/pr.ts'
+import type { SetRecord } from '../../strength/pr.ts'
 import type { Step } from '../../strength/steps.ts'
 import type { RunExercise, SessionRun } from '../../strength/strength.ts'
 
@@ -310,6 +312,28 @@ export const loggedSets = (session: SessionRun, entries: Run['entries']): Array<
       },
     ]
   })
+
+export interface RecordMark {
+  readonly step: Step
+  readonly exercise: RunExercise
+  readonly set: LoggedSet
+  readonly record: SetRecord
+}
+
+// The record of the set the rest follows, null when it beat nothing. The sets after it in the
+// session are not looked at: one may be typed already when a set before it is put right
+export const recordAt = (session: SessionRun, run: Run): RecordMark | null => {
+  const current = currentOf(session, run)
+  if (run.phase !== 'rest' || current?.exercise === undefined) {
+    return null
+  }
+  const { step, exercise } = current
+  const steps = Arr.take(session.steps, run.index + 1)
+  const sets = loggedSets({ ...session, steps }, run.entries)
+  const set = sets.at(-1)
+  const record = recordsOf(sets, session.exercises).at(-1) ?? null
+  return set === undefined || record === null ? null : { step, exercise, set, record }
+}
 
 // The kilos lifted, every rep counted
 export const volumeOf = (sets: ReadonlyArray<LoggedSet>) =>

@@ -196,3 +196,88 @@ layer(TestLayer)('Strength.run', (test) => {
       })
   )
 })
+
+// What a record is held against (pr.ts): each exercise's best of the sessions before today
+layer(TestLayer)('Strength.run, the best before today', (test) => {
+  // A strength session of the watch, its sets under a Garmin key
+  const watched = (
+    id: number,
+    day: string,
+    key: readonly [string, string],
+    sets: ReadonlyArray<{ readonly reps: number; readonly kg: number }>
+  ) =>
+    Effect.gen(function* () {
+      yield* rows(sql`INSERT INTO activities (id, sport, start_time, start_local, day)
+        VALUES (${id}, 'strength_training', ${`${day}T17:00:00Z`}, ${`${day}T18:00:00`}, ${day})`)
+      yield* Effect.forEach(sets, ({ reps, kg }, idx) =>
+        rows(sql`INSERT INTO strength_sets
+          (activity_id, idx, category, exercise_name, reps, weight_kg, duration_s, source)
+          VALUES (${id}, ${idx}, ${key[0]}, ${key[1]}, ${reps}, ${kg}, 48, 'fit')`)
+      )
+    })
+  const bestOfRun = (regress: ReadonlyArray<string> | null) =>
+    Effect.map(
+      Strength.use((strength) => strength.run('program', 'A', 'gym', regress)),
+      (run) => (id: string) => run?.exercises[id]?.best
+    )
+
+  test.effect('reads the logbook, the session of today left out', () =>
+    Effect.gen(function* () {
+      const logbook = yield* Logbook
+      const held = (time: string, seconds: number): SessionLog => {
+        const log = session(time)
+        return { ...log, sets: Arr.map(log.sets, (set) => ({ ...set, seconds })) }
+      }
+      const best = Effect.map(
+        Strength.use((strength) => strength.run('home', 'chaise-jambes', 'maison', null)),
+        (run) => run?.exercises['wall_sit']?.best
+      )
+      // Paris is an hour ahead: a session of the evening of the 31st in UTC is one of today
+      yield* logbook.save(held('1969-12-31T23:10:00.000Z', 90))
+      expect(yield* best).toBeNull()
+      yield* logbook.save(held('1969-12-28T18:00:00.000Z', 50))
+      yield* logbook.save(held('1969-12-30T18:00:00.000Z', 45))
+      expect(yield* best).toStrictEqual({ top_kg: null, e1rm_kg: null, seconds: 50 })
+    })
+  )
+
+  test.effect(
+    'reads the watch’s sets under the exact Garmin key, and nothing for what is done softer',
+    () =>
+      Effect.gen(function* () {
+        const lunge = ['LUNGE', 'DUMBBELL_BULGARIAN_SPLIT_SQUAT'] as const
+        yield* watched(1, '1969-12-20', lunge, [
+          { reps: 10, kg: 12 },
+          { reps: 6, kg: 14 },
+        ])
+        yield* watched(2, '1970-01-01', lunge, [{ reps: 10, kg: 30 }])
+        yield* watched(3, '1969-12-20', ['DEADLIFT', 'ROMANIAN_DEADLIFT'], [{ reps: 8, kg: 60 }])
+        // The step-down's key is only the closest: another exercise's sets
+        yield* watched(4, '1969-12-20', ['SQUAT', 'PARTIAL_SINGLE_LEG_SQUAT'], [{ reps: 8, kg: 6 }])
+        const deadlift = { top_kg: 60, e1rm_kg: 76, seconds: null }
+
+        const full = yield* bestOfRun(null)
+        expect(full('split_squat')).toStrictEqual({ top_kg: 14, e1rm_kg: 16.8, seconds: null })
+        expect(full('romanian_deadlift')).toStrictEqual(deadlift)
+        expect(full('step_down')).toBeNull()
+
+        // The morning's lighter version: none for the exercise swapped, the others keep theirs
+        const light = yield* bestOfRun(['split_squat'])
+        expect(light('split_squat')).toBeNull()
+        expect(light('romanian_deadlift')).toStrictEqual(deadlift)
+
+        // A knee pinned at 5 on the body map: none for the exercises that load it
+        yield* rows(sql`INSERT INTO journal (time, day, text, body)
+          VALUES ('1969-12-31T08:00:00.000Z', '1969-12-31', 'Genou',
+            '{"structure":"patellar_ligament_r","side":"right","pain":5,"kind":"sourde","when":[]}')`)
+        const sore = yield* bestOfRun(null)
+        expect(sore('split_squat')).toBeNull()
+        expect(sore('romanian_deadlift')).toStrictEqual(deadlift)
+        const home = yield* Strength.use((strength) =>
+          strength.run('home', 'chaise-jambes', 'maison', null)
+        )
+        expect(home?.exercises['wall_sit']?.flag).not.toBeNull()
+        expect(home?.exercises['wall_sit']?.best).toBeNull()
+      })
+  )
+})

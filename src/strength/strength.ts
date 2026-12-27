@@ -51,6 +51,8 @@ import type { LoggedSession, LogRow, LogSource, Machine, Machines } from './log.
 import { Logbook } from './logbook.ts'
 import { painFlags, worstPains, workedStructures } from './pain.ts'
 import type { PainFlag, RecentPain } from './pain.ts'
+import { bestOf } from './pr.ts'
+import type { ExerciseBest } from './pr.ts'
 import {
   daysApart,
   DEFAULT_PROGRAM,
@@ -145,6 +147,9 @@ export interface RunExercise {
   readonly regression: string
   readonly harder: string | null
   readonly advice: LoadAdvice
+  // What its sets of today are held against to be records (pr.ts); null for a first time, and in a
+  // softer version: nobody is cheered for a load on a painful knee
+  readonly best: ExerciseBest | null
   readonly machine: Machine | null
   readonly flag: PainFlag | null
   // In the morning's lighter version, done as its regression, and why (lighter.ts)
@@ -415,10 +420,18 @@ const workOf = (
     : { ...exercise, id, sets, cue: light.swap.regression, tempo: null }
 }
 
+// What today's sets are held against: the sessions before today, so that the one just saved, read
+// again, leaves its own records standing.
+// shortcut: a run kept in the browser and saved on a later day is held against the watch's copy of
+// itself once that one is in; send the bests day by day if it is ever seen
+const bestBefore = (today: string, done: ReadonlyArray<DoneExercise>) =>
+  bestOf(Arr.filter(done, (session) => session.day < today))
+
 // The player's view of a programme exercise as prescribed that day
 const programExercise = (
   exercise: Prescribed,
   context: {
+    readonly today: string
     readonly done: ReadonlyArray<DoneExercise>
     readonly machine: Machine | null
     readonly body_kg: number | null
@@ -446,6 +459,8 @@ const programExercise = (
     body_kg: context.body_kg,
     painful: context.flag !== null || context.swap !== null,
   }),
+  best:
+    context.flag === null && context.swap === null ? bestBefore(context.today, context.done) : null,
   machine: context.machine,
   flag: context.flag,
   swap: context.swap,
@@ -460,6 +475,7 @@ const programExercise = (
 const homeExercise = (
   exercise: HomeExercise,
   context: {
+    readonly today: string
     readonly done: ReadonlyArray<DoneExercise>
     readonly flag: PainFlag | null
   }
@@ -483,6 +499,7 @@ const homeExercise = (
     body_kg: null,
     painful: context.flag !== null,
   }),
+  best: context.flag === null ? bestBefore(context.today, context.done) : null,
   machine: null,
   flag: context.flag,
   swap: null,
@@ -1066,6 +1083,7 @@ export class Strength extends Context.Service<
             (exercise) => {
               const id = runId(exercise)
               const advice = programExercise(exercise, {
+                today,
                 done: context.doneFor(id),
                 machine: context.machines[id] ?? null,
                 body_kg: context.body,
@@ -1218,6 +1236,7 @@ export class Strength extends Context.Service<
               : Option.getOrNull(Arr.findFirst(lighter.swapped, (swap) => swap.id === exercise.id))
           const exercises = Arr.map(plan.exercises, (exercise) =>
             programExercise(exercise, {
+              today,
               done: context.doneFor(runId(exercise)),
               machine: context.machines[runId(exercise)] ?? null,
               body_kg: context.body,
@@ -1270,6 +1289,7 @@ export class Strength extends Context.Service<
             Arr.map(session.exercises, (exercise) => [
               exercise.id,
               homeExercise(exercise, {
+                today,
                 done: context.doneFor(exercise.id),
                 flag:
                   Option.getOrUndefined(

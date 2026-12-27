@@ -17,6 +17,7 @@ import {
   fresh,
   kept,
   loggedSets,
+  recordAt,
   restored,
   resume,
   secondsLeft,
@@ -426,6 +427,47 @@ describe('the logbook’s sets', () => {
       Arr.map(byExercise([first, back, first]), (group) => group.name),
       ['Squat gobelet', 'Fente', 'Squat gobelet']
     )
+  })
+})
+
+describe('the record a rest follows', () => {
+  const squat = exerciseOf({
+    id: 'squat',
+    name: 'Squat gobelet',
+    best: { top_kg: 10, e1rm_kg: 13.3, seconds: null },
+  })
+  const session: SessionRun = { ...SESSION, exercises: { squat } }
+  const heavier = { reps: 10, kg: 12, seconds: null, effort: null }
+  const resting = finish(session, atSquats(), heavier, T0)
+  const record = { measure: 'top_kg' as const, value: 12, before: 10 }
+
+  test('is the one of the set just done', () => {
+    assert.strictEqual(resting.phase, 'rest')
+    const mark = recordAt(session, resting)
+    assert.deepStrictEqual(mark?.record, record)
+    assert.strictEqual(mark?.step, session.steps[1])
+    assert.strictEqual(mark?.set.weight_kg, 12)
+  })
+
+  test('is held against no later set, done or only typed', () => {
+    const entries = { ...resting.entries, 'squat-0-2': { ...heavier, kg: 14 } }
+    assert.deepStrictEqual(recordAt(session, { ...resting, entries })?.record, record)
+  })
+
+  test('is none after an ordinary set, nor once the rest is over', () => {
+    const ordinary = finish(session, atSquats(), { ...heavier, kg: 10 }, T0)
+    assert.strictEqual(ordinary.phase, 'rest')
+    assert.isNull(recordAt(session, ordinary))
+    assert.isNull(recordAt(session, advance(session, resting, T0)))
+    assert.isNull(recordAt(session, end(resting)))
+  })
+
+  test('is none after a drill, whatever the set before it', () => {
+    const [drill, first, second] = session.steps
+    assert.isDefined(drill)
+    assert.isDefined(first)
+    assert.isDefined(second)
+    assert.isNull(recordAt({ ...session, steps: [first, drill, second] }, resting))
   })
 })
 

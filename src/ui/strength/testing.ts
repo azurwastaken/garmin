@@ -104,6 +104,7 @@ export const exerciseOf = (
   muscles: 'Quadriceps, fessiers',
   regression: 'Sans charge.',
   harder: 'Sur une jambe.',
+  best: null,
   machine: null,
   flag: null,
   swap: null,

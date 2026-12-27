@@ -14,11 +14,13 @@ import { Html } from 'effect/ui/html'
 
 import { Json, WebRpcs } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
-import { duration, fmt, unbroken } from '../../format.ts'
+import { duration, fmt, plural, unbroken } from '../../format.ts'
 import { clipUrl } from '../../strength/demos.ts'
 import { PLACE_LABEL } from '../../strength/dose.ts'
 import { lightSearch } from '../../strength/lighter.ts'
 import { EFFORT_LABEL, EFFORTS, EQUIPMENT_LABEL, setsSummary } from '../../strength/loads.ts'
+import { bestRecords } from '../../strength/pr.ts'
+import type { SetRecord } from '../../strength/pr.ts'
 import type { RunExercise, SessionRun } from '../../strength/strength.ts'
 import { Icon } from '../kit/icons.ts'
 import { StrengthTag } from '../queries/tags.ts'
@@ -43,6 +45,7 @@ import {
   fresh,
   kept,
   loggedSets,
+  recordAt,
   restored,
   resume,
   Run,
@@ -52,14 +55,18 @@ import {
   tick,
   volumeOf,
 } from './run.ts'
+import type { RecordMark } from './run.ts'
 import { Stepper } from './stepper.ts'
 import {
+  doneLabel,
   doseText,
   firstTempoSaid,
   holdWords,
   loadChanges,
   loadLabel,
   planWords,
+  recordSaid,
+  recordWords,
   setLabel,
   summaryWords,
   targetLabel,
@@ -267,6 +274,8 @@ const Def = Html.component({
     sounded: Schema.String,
     // Leaving a run under way was agreed to: asked once, then the way is free
     left: Schema.Boolean,
+    // The session as it was once saved: read again since, its bests may count its own sets
+    asSaved: Schema.NullOr(Json<SessionRun>()),
   }),
   message: SessionPlayerMessage,
   // The storage is what brings a run back, on Back as on a reload
@@ -402,17 +411,42 @@ const Overview = Def.fragment((h, session: SessionRun) => {
   )
 })
 
+// The session's records at its end, a row an exercise
+const EndRecords = <M>(
+  h: Html.H<M>,
+  records: ReadonlyArray<{ readonly exercise: RunExercise; readonly record: SetRecord }>
+) =>
+  h.section.class('record-final').children(
+    h.h2(plural(records.length, 'record')),
+    Arr.map(records, ({ exercise, record }) => {
+      const { what, value, before } = recordWords(record, exercise)
+      return h.div
+        .key(exercise.id)
+        .class('record-row')
+        .children(
+          h.div(
+            h.strong(exercise.name),
+            h.span.class('record-before').children(`${what} · ${before}`)
+          ),
+          h.b(value)
+        )
+    })
+  )
+
 const Summary = Def.fragment((h, model: Model) => {
-  const { session } = h.props
+  const session = model.asSaved ?? h.props.session
   const { run } = model
   const logged = loggedSets(session, run.entries)
   const volume = volumeOf(logged)
   const started = startedMs(run)
   const changes = loadChanges(logged, session.exercises)
+  const records = bestRecords(logged, session.exercises)
+  // Said once: the load of an exercise among the records is not « Plus lourd » too
+  const told = Arr.map(records, ({ exercise }) => exercise.name)
   return h.div.class('player player-summary').children(
     h.p.class('kicker').children('Terminé'),
     h.h1.class('as-is').children(session.title),
-    h.p.class('lead').children(summaryWords(logged.length, changes)),
+    h.p.class('lead').children(summaryWords(logged.length, changes, told)),
     h.dl
       .class('facts player-totals')
       .children(
@@ -446,10 +480,13 @@ const Summary = Def.fragment((h, model: Model) => {
                 )
               )
             ),
-            changes.heavier.includes(exercise.name) && h.span.class('tag').children('Plus lourd')
+            changes.heavier.includes(exercise.name) &&
+              !told.includes(exercise.name) &&
+              h.span.class('tag').children('Plus lourd')
           )
         )
       ),
+    records.length > 0 && EndRecords(h, records),
     model.saving !== 'saved' &&
       h.label(
         'Une note (comment c’était, une gêne…)',
@@ -495,7 +532,23 @@ const Summary = Def.fragment((h, model: Model) => {
   )
 })
 
-const Rest = Def.fragment((h, model: Model) => {
+// What the set just done beat, under the rest that follows it
+const RestRecord = <M>(h: Html.H<M>, { step, exercise, set, record }: RecordMark) => {
+  const { what, value, before } = recordWords(record, exercise)
+  return h.div
+    .class('record-last')
+    .children(
+      h.div
+        .class('record-row')
+        .children(
+          h.span(Icon(h, 'check', 16), doneLabel(step, set)),
+          h.span.class('record-sign').children(Icon(h, 'trophy', 16), 'Record')
+        ),
+      h.span.class('record-before').children(`${what} · `, h.strong(value), ` · ${before}`)
+    )
+}
+
+const Rest = Def.fragment((h, model: Model, mark: RecordMark | null) => {
   const { session } = h.props
   const { run } = model
   const step = session.steps[run.index]
@@ -512,7 +565,8 @@ const Rest = Def.fragment((h, model: Model) => {
           .attr('type', 'button')
           .class('secondary', 'small', 'player-more-rest')
           .on('click', SessionPlayerMessage.ClickedAddRest())
-          .children('+15 s')
+          .children('+15 s'),
+        mark !== null && RestRecord(h, mark)
       ),
     next !== undefined &&
       h.section.class('player-next').children(
@@ -700,6 +754,7 @@ const SessionPlayerNoDeps = Def.make({
       now: 0,
       sounded: '',
       left: false,
+      asSaved: null,
     }).run(RestorePlayer.make()),
   update: ($, message) => {
     const { session } = $.props
@@ -710,7 +765,7 @@ const SessionPlayerNoDeps = Def.make({
         ? $.evolve({ run: next, now }).run(KeepRun.make({ value: kept(next) }))
         : $.evolve({ run: next, now })
     const forgotten = () =>
-      $.evolve({ run: fresh(session), saving: 'idle', error: null }).run(
+      $.evolve({ run: fresh(session), saving: 'idle', error: null, asSaved: null }).run(
         KeepRun.make({ value: null })
       )
     return SessionPlayerMessage.match(message, {
@@ -757,7 +812,7 @@ const SessionPlayerNoDeps = Def.make({
             const note = Str.trim(run.note)
             return run.started === null || sets.length === 0 || $.model.saving === 'saving'
               ? $.evolve({ now })
-              : $.evolve({ saving: 'saving', error: null, now }).run(
+              : $.evolve({ saving: 'saving', error: null, asSaved: session, now }).run(
                   SaveSession.make({
                     time: run.started,
                     finished: instantOf(Math.max(now, Date.parse(run.started))),
@@ -858,6 +913,7 @@ const SessionPlayerNoDeps = Def.make({
     }
     const steps = session.steps.length
     const started = startedMs(run)
+    const mark = recordAt(session, run)
     return h.div.class('player', 'player-running').children(
       h.div.class('player-bar').children(
         h.div
@@ -884,7 +940,14 @@ const SessionPlayerNoDeps = Def.make({
           .on('click', SessionPlayerMessage.ClickedEnd())
           .children('Finir')
       ),
-      run.phase === 'rest' ? Rest(h, model) : Work(h, model, current),
+      run.phase === 'rest' ? Rest(h, model, mark) : Work(h, model, current),
+      // There from the first step to the last, empty but for a record: a screen reader says what
+      // comes into it, not what it is mounted with
+      h.p
+        .key('said')
+        .class('sr-only')
+        .attr('role', 'status')
+        .children(mark === null ? '' : recordSaid(mark.step, mark.exercise, mark.record)),
       h.p
         .class('player-restart')
         .children(

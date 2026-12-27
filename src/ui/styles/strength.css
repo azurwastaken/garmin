@@ -864,6 +864,50 @@ button.link.player-finish {
 .player-more-rest {
   margin-top: 16px;
 }
+/* A record: what the set just done beat, between two hairlines under its rest */
+.record-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* Long words wrap, the sign or the figure keeps the end of the row */
+.record-row > :first-child {
+  flex: 1;
+}
+.record-before {
+  color: var(--ink-2);
+  font: 440 14px/1.42 var(--sans);
+}
+.record-last {
+  width: min(100%, 416px);
+  margin: 16px auto 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+  text-align: left;
+}
+.record-last .record-row {
+  gap: 6px;
+  font-size: 14px;
+}
+.record-last .record-row > span:first-child svg {
+  margin-right: 4px;
+  color: var(--good);
+  vertical-align: middle;
+}
+.record-last .record-before {
+  display: block;
+  margin-top: 4px;
+}
+.record-sign {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--pill);
+  background: var(--place-tint);
+  color: var(--place-ink);
+  font: 580 14px/1.25 var(--sans);
+}
 /* What comes after the rest, under the ring */
 .player-next {
   margin-top: 32px;
@@ -938,6 +982,41 @@ button.link.player-finish {
 }
 .player-summary label {
   margin-top: 24px;
+}
+/* The session's records, a row an exercise: its name, what it beat, the figure. Its space is its
+   padding, without the margin a section has in some themes */
+.record-final {
+  margin-top: 0;
+  padding: 24px 0 8px;
+}
+.record-final h2 {
+  margin-bottom: 4px;
+}
+.record-final .record-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.record-final .record-row > div {
+  display: grid;
+  gap: 4px;
+}
+.record-final .record-row strong {
+  font: 600 16px/1.4 var(--sans);
+}
+.record-final .record-row b {
+  font: var(--figure-weight) 26px/1 var(--figure);
+  white-space: nowrap;
+}
+.record-final .record-before {
+  font-size: 13px;
+}
+.record-final + label {
+  margin-top: 16px;
+}
+@media (min-width: 1024px) {
+  .record-final {
+    padding-top: 16px;
+  }
 }
 .player-summary textarea {
   width: 100%;

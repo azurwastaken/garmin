@@ -119,24 +119,37 @@ describe('StrengthSessionPage', () => {
 
   test.effect('reads the session again once it is in the logbook, the summary kept', () => {
     const device = deviceOf({ store: { [STORE]: UNDER_WAY } })
-    // The loads the logbook advises after this session
-    const next: SessionRun = {
+    const squatOf = (top_kg: number, kg: number): SessionRun => ({
       ...SESSION,
       exercises: {
-        squat: exerciseOf({ id: 'squat', name: 'Squat gobelet', advice: { kg: 12 } }),
+        squat: exerciseOf({
+          id: 'squat',
+          name: 'Squat gobelet',
+          advice: { kg },
+          best: { top_kg, e1rm_kg: null, seconds: null },
+        }),
       },
-    }
+    })
+    // What the logbook says after this session: its loads to come, and its own set among the bests
+    // when it is saved on a later day than it began
+    const [first, next] = [squatOf(8, 10), squatOf(10, 12)]
+    const records = Locator.className('record-final')
     let reads = 0
     let saved = 0
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(StrengthSessionPage, { route })
       yield* play.expect(Locator.className('player-block')).toHaveText('Série 2 sur 2')
       yield* play.click(button('Série faite'))
+      yield* play.expect(records).toHaveText(/^1 record/u)
       yield* play.click(button('Enregistrer la séance'))
       yield* play
         .expect(HtmlLocator.role('status'))
         .toHaveText('Séance enregistrée dans le carnet.')
       yield* play.expect(Locator.className('player-totals')).toHaveText(/Séries1/u)
+      yield* play.expect(records).toHaveText(/^1 record/u)
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText('1 série notée. Mêmes charges que prévu.')
       assert.strictEqual(saved, 1)
       assert.strictEqual(reads, 2)
       assert.isFalse(device.device.store.has(STORE))
@@ -147,7 +160,7 @@ describe('StrengthSessionPage', () => {
             StrengthRun: () =>
               Effect.sync(() => {
                 reads += 1
-                return reads === 1 ? SESSION : next
+                return reads === 1 ? first : next
               }),
             StrengthSave: () =>
               Effect.sync(() => {

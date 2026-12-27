@@ -13,6 +13,7 @@ import type { SessionRun } from '../../strength/strength.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
+import { Device } from './device.ts'
 import { fresh } from './run.ts'
 import type { Run } from './run.ts'
 import { SessionPlayer } from './session-player.ts'
@@ -47,6 +48,20 @@ const keptIn = Effect.fnUntraced(function* (device: ReturnType<typeof deviceOf>)
 
 // A run kept at the first set of squats, started at the epoch
 const atSquats: Run = { ...fresh(SESSION), started: instantOf(0), index: 1, phase: 'work' }
+
+// The same squats with sessions before today: 10 × 10 kg the best of them
+const BEFORE: SessionRun = {
+  ...SESSION,
+  exercises: {
+    squat: exerciseOf({
+      id: 'squat',
+      name: 'Squat gobelet',
+      best: { top_kg: 10, e1rm_kg: 13.3, seconds: null },
+    }),
+  },
+}
+const mark = Locator.className('record-last')
+const status = HtmlLocator.role('status')
 
 describe('SessionPlayer', () => {
   test.effect('opens on the session’s overview, nothing started', () => {
@@ -157,6 +172,8 @@ describe('SessionPlayer', () => {
       yield* play
         .expect(HtmlLocator.role('listitem'))
         .toHaveText('Squat gobelet10 à 12 kg, 8 à 14 kgPlus lourd')
+      // A first time: no session before to hold it against
+      yield* play.expect(Locator.className('record-final')).toBeAbsent()
       assert.isFalse(device.device.awake)
       yield* play.type(
         HtmlLocator.role('textbox', { name: 'Une note (comment c’était, une gêne…)' }),
@@ -359,6 +376,127 @@ describe('SessionPlayer', () => {
     }).pipe(over(hostOf(apiOf({}), device)))
   })
 
+  test.effect('says a record during the rest after its set, and what it beats', () => {
+    const device = deviceOf()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, { session: BEFORE })
+      yield* play.click(button('Commencer'))
+      // There from the first step, empty: a screen reader says what comes into it
+      yield* play.expect(status).toHaveText('')
+      const region = play.root.get(status)
+      yield* TestClock.adjust('30 seconds')
+      yield* play.expect(title('Repos')).toExist()
+      yield* play.expect(mark).toBeAbsent()
+      yield* play.click(button('Passer le repos'))
+
+      yield* play.type(load, '12')
+      yield* play.expect(status).toHaveText('')
+      yield* play.click(button('Série faite'))
+      yield* play
+        .expect(mark)
+        .toHaveText('Série 1 · 10 × 12 kgRecordCharge par main · 12 kg · avant 10 kg')
+      yield* play
+        .expect(status)
+        .toHaveText('Squat gobelet, série 1, record de charge par main : 12 kg, avant 10 kg.')
+      assert.strictEqual(play.root.get(status), region)
+
+      // Gone at the next step
+      yield* TestClock.adjust('1 minute')
+      yield* play.expect(Locator.className('player-block')).toHaveText('Série 2 sur 2')
+      yield* play.expect(mark).toBeAbsent()
+      yield* play.expect(status).toHaveText('')
+
+      // The load put right: no record any more
+      yield* play.click(button('Précédent'))
+      yield* play.type(load, '10')
+      yield* play.click(button('Série faite'))
+      yield* play.expect(title('Repos')).toExist()
+      yield* play.expect(mark).toBeAbsent()
+      yield* play.expect(status).toHaveText('')
+      assert.strictEqual(play.root.get(status), region)
+    }).pipe(over(hostOf(apiOf({}), device)))
+  })
+
+  // Reloaded during the rest that follows a record, the overview's first line became the region
+  // that speaks, and what came into it was said again
+  test.effect('never makes the region that speaks out of a line that was there', () => {
+    const kept = deviceOf({
+      store: {
+        [STORE]: jsonOf({
+          ...atSquats,
+          phase: 'rest',
+          restEnds: 60_000,
+          entries: { 'squat-0-1': { reps: 10, kg: 12, seconds: null, effort: null } },
+        }),
+      },
+    })
+    // A storage that answers after the overview was drawn
+    const layer = Layer.effect(
+      Device,
+      Effect.map(Device, (device) => ({
+        ...device,
+        read: (key: string) => Effect.delay(device.read(key), '1 second'),
+      }))
+    ).pipe(Layer.provide(kept.layer))
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, { session: BEFORE })
+      const line = play.root.get(Locator.className('lead'))
+      yield* TestClock.adjust('5 seconds')
+      yield* play.expect(status).toHaveText(/record de charge par main/u)
+      assert.notStrictEqual(play.root.get(status), line)
+    }).pipe(over(hostOf(apiOf({}), { ...kept, layer })))
+  })
+
+  test.effect('lists the records at the end, one an exercise, told there alone', () => {
+    const lunge = exerciseOf({ id: 'lunge', name: 'Fente' })
+    const session: SessionRun = {
+      ...BEFORE,
+      steps: [
+        ...BEFORE.steps,
+        stepOf({ key: 'lunge-1-1', exercise: 'lunge', name: 'Fente', rest_s: 0 }),
+      ],
+      exercises: { ...BEFORE.exercises, lunge },
+    }
+    const set = { reps: 10, kg: 12, seconds: null, effort: null }
+    const device = deviceOf({
+      store: {
+        [STORE]: jsonOf({
+          ...atSquats,
+          index: 3,
+          entries: { 'squat-0-1': set, 'squat-0-2': { ...set, kg: 14 }, 'lunge-1-1': set },
+        }),
+      },
+    })
+    const lines = Locator.className('player-done')
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, { session })
+      yield* play.click(button('Série faite'))
+      yield* play
+        .expect(Locator.className('record-final'))
+        .toHaveText('1 recordSquat gobeletCharge par main · avant 10 kg14 kg')
+      yield* play.expect(HtmlLocator.role('heading', { name: '1 record', level: 2 })).toExist()
+      // The lunge, a first time, is heavier than planned without being a record
+      yield* play
+        .expect(lines)
+        .toHaveText('Squat gobelet10 à 12 kg, 10 à 14 kgFente10 à 12 kgPlus lourd')
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText('3 séries notées. Plus lourd en fente.')
+    }).pipe(over(hostOf(apiOf({}), device)))
+  })
+
+  test.effect('lists nothing at the end of a session without a record', () => {
+    const device = deviceOf({ store: { [STORE]: jsonOf(atSquats) } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SessionPlayer, { session: BEFORE })
+      yield* play.click(button('Série faite'))
+      yield* play.expect(mark).toBeAbsent()
+      yield* play.click(button('Finir'))
+      yield* play.expect(Locator.className('lead')).toHaveText(/^1 série notée/u)
+      yield* play.expect(Locator.className('record-final')).toBeAbsent()
+    }).pipe(over(hostOf(apiOf({}), device)))
+  })
+
   test.effect('asks before a session under way is erased', () => {
     const device = deviceOf({ confirm: false })
     return Effect.gen(function* () {
@@ -506,6 +644,7 @@ describe('SessionPlayer', () => {
     const folded = (role: 'textbox' | 'button' | 'status', name?: string) =>
       HtmlLocator.role(role, { ...(name === undefined ? {} : { name }), hidden: true })
     const settings = folded('textbox', 'Ce que tu règles (siège, dossier, goupille…)')
+    const answer = Locator.inside(Locator.className('machine'), folded('status'))
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SessionPlayer, { session })
       yield* play.click(button('Commencer'))
@@ -516,11 +655,11 @@ describe('SessionPlayer', () => {
       yield* play.type(settings, 'Siège 5, goupille au 7')
       yield* play.click(folded('button', 'Pas de charge de cette machine : plus 0,5'))
       yield* play.click(folded('button', 'Enregistrer les réglages'))
-      yield* play.expect(folded('status')).toHaveText('Pas enregistré, réessaie.')
+      yield* play.expect(answer).toHaveText('Pas enregistré, réessaie.')
 
       refuse = false
       yield* play.click(folded('button', 'Enregistrer les réglages'))
-      yield* play.expect(folded('status')).toHaveText('Enregistré.')
+      yield* play.expect(answer).toHaveText('Enregistré.')
       const sent = { exercise: 'press', note: 'Siège 5, goupille au 7', step_kg: 5.5 }
       assert.deepStrictEqual(written, [sent, sent])
     }).pipe(over(hostOf(api, device)))

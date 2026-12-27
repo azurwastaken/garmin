@@ -1,9 +1,11 @@
 import { Array as Arr, Number as Num, Option, String as Str, pipe } from 'effect'
 
-import { fmt, namesSaid, plural } from '../../format.ts'
+import { fmt, namesSaid, plural, unbroken } from '../../format.ts'
 import type { LastSession } from '../../strength/history.ts'
 import { EQUIPMENT_LABEL, kgLabel } from '../../strength/loads.ts'
+import type { DoneSet } from '../../strength/loads.ts'
 import type { LoggedSet } from '../../strength/log.ts'
+import type { SetRecord } from '../../strength/pr.ts'
 import type { Step } from '../../strength/steps.ts'
 import type { RunExercise } from '../../strength/strength.ts'
 
@@ -108,6 +110,61 @@ export const loadLabel = (exercise: RunExercise, kg: number | null) =>
     ? EQUIPMENT_LABEL[exercise.advice.equipment]
     : `${kgLabel(kg)}${exercise.advice.per_hand ? ' par main' : ''} · ${EQUIPMENT_LABEL[exercise.advice.equipment]}`
 
+// --- The records (pr.ts), their figures held together by no-break spaces
+
+const MEASURE = { top_kg: 'Charge', e1rm_kg: 'Force estimée', seconds: 'Temps tenu' } as const
+
+// A time held: « 45 s », « 1 min », « 1 min 10 »
+const timeHeld = (seconds: number) => {
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  if (minutes === 0) {
+    return `${rest}\u00A0s`
+  }
+  return rest === 0
+    ? `${minutes}\u00A0min`
+    : `${minutes}\u00A0min\u00A0${Str.padStart(String(rest), 2, '0')}`
+}
+
+// Which set of its exercise: « Série 2 · côté gauche », a circuit's « Tour 2 »
+const setNamed = (step: Step) =>
+  joined([
+    step.round === null ? `Série ${step.set}` : `Tour ${step.round}`,
+    step.side === null ? null : SIDE[step.side],
+  ])
+
+// The set a record was made in, as done: « Série 2 · 6 × 80 kg », « Série 2 · 1 min 10 »
+export const doneLabel = (step: Step, set: Pick<DoneSet, 'reps' | 'weight_kg' | 'seconds'>) =>
+  joined([
+    setNamed(step),
+    set.reps === null
+      ? timeHeld(set.seconds ?? 0)
+      : unbroken(`${set.reps} × ${kgLabel(set.weight_kg ?? 0)}`),
+  ])
+
+// « Charge », « 80 kg », « avant 77,5 kg »; the kilos of dumbbells are each hand's
+export const recordWords = (
+  { measure, value, before }: SetRecord,
+  exercise: Pick<RunExercise, 'advice'>
+) => {
+  const figure = (amount: number) =>
+    measure === 'seconds' ? timeHeld(amount) : unbroken(kgLabel(amount))
+  const perHand = measure !== 'seconds' && exercise.advice.per_hand
+  return {
+    what: `${MEASURE[measure]}${perHand ? ' par main' : ''}`,
+    value: figure(value),
+    before: `avant\u00A0${figure(before)}`,
+  }
+}
+
+// A record in one sentence, for a screen reader: « Presse à cuisses, série 2, record de charge :
+// 80 kg, avant 77,5 kg. »
+export const recordSaid = (step: Step, exercise: RunExercise, record: SetRecord) => {
+  const { what, value, before } = recordWords(record, exercise)
+  const set = Str.uncapitalize(Str.replaceAll(' · ', ', ')(setNamed(step)))
+  return `${exercise.name}, ${set}, record de ${Str.uncapitalize(what)} : ${value}, ${before}.`
+}
+
 // --- Where the run is, what the session holds, what it did
 
 // « Exercice 3 sur 6 », counted over the session's own exercises; a drill's block
@@ -183,23 +240,25 @@ export const loadChanges = (
   }
 }
 
-// The end in one or two sentences: what was done, what changed in the loads
-export const summaryWords = (sets: number, changes: LoadChanges) => {
+// The end in one or two sentences: what was done, what changed in the loads, but for the exercises
+// named in `told`: their record says it below
+export const summaryWords = (
+  sets: number,
+  { loaded, heavier, lighter }: LoadChanges,
+  told: ReadonlyArray<string>
+) => {
   if (sets === 0) {
     return 'Aucune série notée, rien à enregistrer.'
   }
   const done = `${Str.capitalize(plural(sets, 'série'))} notée${sets > 1 ? 's' : ''}.`
-  if (changes.heavier.length === 0 && changes.lighter.length === 0) {
-    return changes.loaded ? `${done} Mêmes charges que prévu.` : done
+  if (heavier.length === 0 && lighter.length === 0) {
+    return loaded ? `${done} Mêmes charges que prévu.` : done
   }
-  return Arr.join(
-    [
-      done,
-      ...(changes.heavier.length === 0 ? [] : [`Plus lourd en ${listed(changes.heavier)}.`]),
-      ...(changes.lighter.length === 0 ? [] : [`Plus léger en ${listed(changes.lighter)}.`]),
-    ],
-    ' '
-  )
+  const said = (how: string, names: ReadonlyArray<string>) => {
+    const left = Arr.filter(names, (name) => !told.includes(name))
+    return left.length === 0 ? [] : [`${how} en ${listed(left)}.`]
+  }
+  return Arr.join([done, ...said('Plus lourd', heavier), ...said('Plus léger', lighter)], ' ')
 }
 
 // Names inside a sentence: « a », « a et b », « a, b et c », each first letter lowered
