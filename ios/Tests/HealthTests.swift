@@ -1,4 +1,3 @@
-import HealthCore
 import SafariServices
 import SwiftUI
 import Testing
@@ -8,6 +7,7 @@ import WebKit
 import WidgetKit
 
 @testable import Health
+@testable import HealthCore
 
 /// Run inside the app on a simulated iPhone, beside a server over made-up data (test/invented.ts): its
 /// address is SERVER, its password PASSWORD
@@ -142,7 +142,9 @@ import WidgetKit
       document.body.append(link)
       link.click()
       """)
-    try await until("the other site is over this one") { site.presentedViewController is SFSafariViewController }
+    try await until("the other site is over this one") {
+      (site.presentedViewController as? SFSafariViewController)?.isBeingPresented == false
+    }
     site.enter(.page(.memory))
     try await until("the memory is shown") { await web.shows("/memoire") }
     #expect(site.presentedViewController == nil)
@@ -194,22 +196,39 @@ import WidgetKit
   // MARK: The widget
 
   @Test("the widget is drawn under each light, with the site's own typefaces", arguments: [Sky.dawn, .noon, .night])
-  func draws(_ sky: Sky) async throws {
+  func draws(_ sky: Sky) throws {
     let picture = try #require(UIImage(named: "\(sky.rawValue)-square.webp"))
     #expect(picture.reduced(by: 0.5).cgImage?.width == picture.cgImage.map { $0.width / 2 })
     for name in ["Newsreader-Regular", "Newsreader-Medium", "Archivo-Regular", "Archivo-SemiBold"] {
       #expect(UIFont(name: name, size: 12) != nil)
     }
-    try await signIn()
-    let reading = await Round.read(at: .now)
-    let midnight = Calendar.current.startOfDay(for: .now)
-    let date = try #require((0..<96).lazy.map { midnight.addingTimeInterval(Double($0) * 900) }.first { Sky(at: $0) == sky })
-    for (family, width) in [(WidgetFamily.systemSmall, 170.0), (.systemMedium, 364)] {
-      let widget = DayView(Moment(reading, at: date), family).padding(16)
-        .frame(width: width, height: 170).background { Landscape(sky) }.clipShape(.rect(cornerRadius: 24))
+    // Before 05:00 the day is still the evening before's, whose words are to go to sleep
+    let begins = Paris.instant(Paris.day(of: .now), "05:00")!
+    let date = try #require((0..<96).lazy.map { begins.addingTimeInterval(Double($0) * 900) }.first { Sky(at: $0) == sky })
+    let day = Paris.day(of: date)
+    let things = [
+      Thing(id: "1", text: "Rappeler le garage", due: Due(day: "2026-12-01", clock: nil)),
+      Thing(id: "2", text: "Sortir le poulet", due: Due(day: day, clock: "19:00")),
+    ]
+    // A painful day's, as long as the server's get (src/morning/decision.ts)
+    let long =
+      "Footing : fais la séance prévue en facile, arrête si la douleur dépasse 3 sur 10 · Renfo B, Hanches et chaîne postérieure : version allégée, 2 séries, sans Nordic curl excentrique ni Fente bulgare (leurs régressions à la place)"
+    for (name, words, family, width) in [
+      ("small", "Fais les séances prévues", WidgetFamily.systemSmall, 170.0), ("medium", "Fais les séances prévues", .systemMedium, 364),
+      ("long", long, .systemSmall, 158),
+    ] {
+      let morning = Morning(
+        day: day, decision: Decision(text: words), sleep: Sleep(tonight: nil, sentence: ""), today: Planned(sessions: []), status: nil,
+        pains: [])
+      let weather = Forecast(hourly: .init(time: [date.timeIntervalSince1970], degrees: [7], code: [sky == .noon ? 61 : 1]))
+      let visit = Visit(at: date, morning: morning, things: things, races: [], weather: weather)
+      let moment = Moment(.read(visit), at: date)
+      let widget = DayView(moment, family).padding(16)
+        .frame(width: width, height: min(width, 170)).background { Landscape(sky, dimmed: moment.glance.long) }
+        .clipShape(.rect(cornerRadius: 24))
       let renderer = ImageRenderer(content: widget)
       renderer.scale = 3
-      Attachment.record(try #require(renderer.uiImage), named: "widget-\(sky.rawValue)-\(Int(width))")
+      Attachment.record(try #require(renderer.uiImage), named: "widget-\(sky.rawValue)-\(name)")
     }
   }
 

@@ -79,11 +79,13 @@ public struct Moment: Equatable, Sendable {
   public let date: Date
   public let glance: Glance
   public let sky: Sky
+  public var weather: Weather?
 
   public init(_ reading: Reading, at date: Date) {
     self.date = date
     glance = Glance(reading, at: date)
     sky = Sky(at: date)
+    if case .read(let visit) = reading { weather = visit.weather?.weather(at: date) }
   }
 }
 
@@ -93,6 +95,8 @@ public func moments(of reading: Reading, from: Date, until: Date) -> [Moment] {
   return stride(from: next, through: until.timeIntervalSinceReferenceDate, by: 60)
     .reduce(into: [Moment(reading, at: from)]) { kept, minute in
       let moment = Moment(reading, at: Date(timeIntervalSinceReferenceDate: minute))
-      if moment.glance != kept.last?.glance || moment.sky != kept.last?.sky { kept.append(moment) }
+      if moment.glance != kept.last?.glance || moment.sky != kept.last?.sky || moment.weather != kept.last?.weather {
+        kept.append(moment)
+      }
     }
 }

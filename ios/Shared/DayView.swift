@@ -29,13 +29,22 @@ extension Sky {
   }
 }
 
-/// The site's landscape at that light, the page's colour coming up from below
+extension Glance {
+  /// Words that climb into the sky: written smaller, over a darker landscape
+  var long: Bool { words.count > 60 }
+}
+
+/// The site's landscape at that light, the page's colour coming up from below, or over all of it
 struct Landscape: View {
   let sky: Sky
+  let dimmed: Bool
 
   @Environment(\.displayScale) private var density
 
-  init(_ sky: Sky) { self.sky = sky }
+  init(_ sky: Sky, dimmed: Bool = false) {
+    self.sky = sky
+    self.dimmed = dimmed
+  }
 
   var body: some View {
     GeometryReader { place in
@@ -52,7 +61,8 @@ struct Landscape: View {
     .overlay {
       LinearGradient(
         stops: [
-          .init(color: sky.page.opacity(0), location: 0.4), .init(color: sky.page.opacity(0.4), location: 0.62),
+          .init(color: sky.page.opacity(dimmed ? 0.66 : 0), location: 0.4),
+          .init(color: sky.page.opacity(dimmed ? 0.74 : 0.4), location: 0.62),
           .init(color: sky.page.opacity(0.88), location: 0.9),
         ], startPoint: .top, endPoint: .bottom)
     }
@@ -68,7 +78,8 @@ extension UIImage {
   }
 }
 
-/// What the widget draws: the day's words, and beside them what is to remember, ticked in place
+/// What the widget draws: the day's words under Paris's weather, and beside them what is to remember,
+/// ticked in place
 struct DayView: View {
   private let moment: Moment
   private let family: WidgetFamily
@@ -105,14 +116,38 @@ struct DayView: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
+  /// The weather only where the day's words keep their size under it: long ones have the whole place
   private func words(_ size: CGFloat) -> some View {
+    ViewThatFits(in: .vertical) {
+      if let weather = moment.weather {
+        VStack(alignment: .leading, spacing: 4) {
+          box(weather)
+          day(size)
+        }
+      }
+      day(size).minimumScaleFactor(0.7)
+    }
+  }
+
+  private func day(_ size: CGFloat) -> some View {
     Text(moment.glance.words)
-      // The evening's line is a long one
-      .font(.words(moment.glance.words.count > 60 ? min(size, 16) : size))
+      .font(.words(moment.glance.long ? min(size, 16) : size))
       .foregroundStyle(Color.gold)
-      .minimumScaleFactor(0.7)
       .padding(4)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+  }
+
+  private func box(_ weather: Weather) -> some View {
+    HStack(spacing: 5) {
+      Image(systemName: weather.symbol).font(.system(size: 13)).foregroundStyle(fir)
+      Text("\(weather.degrees)°".replacing("-", with: "−")).font(.strong(13)).foregroundStyle(ink)
+      Text("Paris").font(.label(11.5)).foregroundStyle(faint)
+    }
+    .padding(.horizontal, 10)
+    .frame(height: 26)
+    .background(paper, in: .capsule)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Paris, \(weather.degrees) degrés, \(weather.words)")
   }
 
   private var sheet: some View {
@@ -125,8 +160,7 @@ struct DayView: View {
     .padding(.horizontal, 12)
     .frame(width: 164)
     .frame(maxHeight: .infinity)
-    // Tinted by the system, a widget keeps its shapes alone: a full sheet would hide its words
-    .background(mode == .fullColor ? Color.sheet : Color.white.opacity(0.12), in: .rect(cornerRadius: 16))
+    .background(paper, in: .rect(cornerRadius: 16))
     // Larger, two things no longer hold in it
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }
@@ -134,13 +168,13 @@ struct DayView: View {
   private func row(_ thing: Thing) -> some View {
     HStack(spacing: 8) {
       Button(intent: DoneIntent(thing.id)) {
-        Circle().strokeBorder(mode == .fullColor ? Color.fir : .primary, lineWidth: 1.6).frame(width: 20, height: 20).contentShape(.rect)
+        Circle().strokeBorder(fir, lineWidth: 1.6).frame(width: 20, height: 20).contentShape(.rect)
       }
       .buttonStyle(.plain)
       .accessibilityLabel("C’est fait, \(thing.text)")
       Link(destination: Place.memory.link) {
         VStack(alignment: .leading, spacing: 1) {
-          Text(thing.text).font(.strong(13)).lineLimit(2).foregroundStyle(mode == .fullColor ? Color.ink : .primary)
+          Text(thing.text).font(.strong(13)).lineLimit(2).foregroundStyle(ink)
           if let when = when(thing) { Text(when).font(.label(11.5)).foregroundStyle(faint) }
         }
       }
@@ -148,6 +182,10 @@ struct DayView: View {
     }
   }
 
+  /// Tinted by the system, a widget keeps its shapes alone: a full sheet would hide its words
+  private var paper: Color { mode == .fullColor ? .sheet : .white.opacity(0.12) }
+  private var ink: Color { mode == .fullColor ? .ink : .primary }
+  private var fir: Color { mode == .fullColor ? .fir : .primary }
   private var faint: Color { mode == .fullColor ? .quiet : .secondary }
 
   private func when(_ thing: Thing) -> String? {

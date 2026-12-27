@@ -15,7 +15,7 @@ struct DayWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "day", provider: DayProvider()) { Entry(moment: $0) }
       .configurationDisplayName("Ma journée")
-      .description("Ta journée en une phrase, et ce qu’il y a à retenir.")
+      .description("Ta journée en une phrase, ce qu’il y a à retenir, et la météo de Paris (Open-Meteo).")
       .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
   }
 
@@ -26,7 +26,7 @@ struct DayWidget: Widget {
     var body: some View {
       DayView(moment, family).containerBackground(for: .widget) {
         // The lock screen shows none
-        if [.systemSmall, .systemMedium].contains(family) { Landscape(moment.sky) }
+        if [.systemSmall, .systemMedium].contains(family) { Landscape(moment.sky, dimmed: moment.glance.long) }
       }
     }
   }

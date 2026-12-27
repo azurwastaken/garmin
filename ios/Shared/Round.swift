@@ -11,7 +11,7 @@ enum Round {
     if let shelved, (0..<age).contains(now.timeIntervalSince(shelved.at)) { return .read(shelved) }
     let answer: Result<Visit, Refusal>
     do throws(Refusal) {
-      let visit = try await asking { health async throws(Refusal) in try await health.visit(at: now) }
+      let visit = try await asking { health async throws(Refusal) in try await health.visit(at: now, after: shelved) }
       Shelf.put(visit)
       answer = .success(visit)
     } catch {

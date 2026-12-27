@@ -3,7 +3,7 @@
 The site in a full-screen web view, and around it what a site cannot do on an iPhone:
 
 - widgets on the home and the lock screen: the day as the server says it, over the landscape of the
-  hour, and what is to remember, ticked in place;
+  hour, with Paris's weather, and what is to remember, ticked in place;
 - a notification at the hour of each dated thing to remember, with « C'est fait »;
 - « Dis-moi », « Retiens », « Un café » and « Ma journée » by Siri, the Action button or Control
   Centre;
@@ -11,7 +11,8 @@ The site in a full-screen web view, and around it what a site cannot do on an iP
 
 The pages stay the site's: nothing is drawn twice. The app asks for the server's address once, signs
 in with the site's own login page, and keeps the session in the phone's Keychain, where its
-extensions read it. It talks to that server and to nothing else.
+extensions read it. It talks to that server, and asks [Open-Meteo](https://open-meteo.com) for
+Paris's weather (CC BY 4.0), telling it nothing else.
 
 ## Where things are
 
@@ -24,7 +25,8 @@ extensions read it. It talks to that server and to nothing else.
 | `Tests/`, `UITests/` | run in the simulator: the first inside the app, the second by hand on its screen                                                                                                                                 |
 
 `Core/Tests/HealthCoreTests/Answers` is the server's own JSON, written by `src/api/iphone.test.ts`:
-a changed answer fails there first, then in Swift. The landscapes and the typefaces are the site's
+a changed answer fails there first, then in Swift. `weather.json` alone is Open-Meteo's, asked by
+hand. The landscapes and the typefaces are the site's
 (`public/`); `scripts/ios-fonts.py` cuts the four weights in `Fonts/` from them.
 
 ## Building it

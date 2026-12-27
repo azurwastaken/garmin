@@ -1,6 +1,6 @@
 import Foundation
 
-/// One reading of the server: the fields a phone reads, and no other
+/// One reading of the day: the fields a phone reads, and no other
 public struct Visit: Codable, Equatable, Sendable {
   public let at: Date
   /// None while that part of Health is off
@@ -8,10 +8,12 @@ public struct Visit: Codable, Equatable, Sendable {
   /// What is open: late, today's, the later ones then the undated, in the server's own order
   public let things: [Thing]
   public let races: [Race]
+  /// None when it never came
+  var weather: Forecast?
 
   /// One just ticked is gone before the next reading
   public func without(_ thing: Thing.ID) -> Visit {
-    Visit(at: at, morning: morning, things: things.filter { $0.id != thing }, races: races)
+    Visit(at: at, morning: morning, things: things.filter { $0.id != thing }, races: races, weather: weather)
   }
 }
 
