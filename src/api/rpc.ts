@@ -149,7 +149,13 @@ export const Handlers = WebRpcs.toLayer({
     refusing(inGoals(Goals.use((goals) => goals.adapt(id, action, to)))),
   TickAction: ({ id, ...tick }) => refusing(inGoals(Goals.use((goals) => goals.tick(id, tick)))),
   NoteValue: ({ id, ...noted }) => refusing(inGoals(Goals.use((goals) => goals.note(id, noted)))),
+  SetMilestone: ({ id, change }) =>
+    refusing(inGoals(Goals.use((goals) => goals.setMilestone(id, change)))),
+  StartChallenge: ({ id, ...asked }) =>
+    refusing(inGoals(Goals.use((goals) => goals.challenge(id, asked)))),
   ProposePlans: ({ id }) => refusing(inGoals(Goals.use((goals) => goals.propose(id)))),
+  ProposeVariants: ({ id, action }) =>
+    refusing(inGoals(Goals.use((goals) => goals.vary(id, action)))),
 
   Projections: () => refusing(Views.projections),
   Analyses: ({ days }) => refusing(Views.analyses(days)),

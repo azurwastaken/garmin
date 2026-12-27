@@ -10,8 +10,11 @@ import type { Known } from '../../goals/adherence.ts'
 import {
   changedGoal,
   createdGoal,
+  dayNoteOf,
   editedGoal,
+  goalOf,
   METRICS,
+  notedOn,
   openOf,
   withAction,
   withMethod,
@@ -20,8 +23,9 @@ import {
   withValue,
 } from '../../goals/goal.ts'
 import type { Goal, GoalList, OpenGoal, Plan } from '../../goals/goal.ts'
-import { goalView } from '../../goals/plans.ts'
+import { goalViews } from '../../goals/plans.ts'
 import type { GoalView } from '../../goals/plans.ts'
+import { goalView } from '../../goals/testing.ts'
 import type { apiOf } from '../testing.ts'
 
 // Made-up goals for the pages' tests, and a tracker answering their writes with the core's own
@@ -207,7 +211,8 @@ const known: Known = {
     ],
   ]),
   resting: new Set(),
-  away: new Set(),
+  away: new Map(),
+  hard: new Map(),
 }
 
 // A goal as its page reads it, over what the watch says and `over`
@@ -281,6 +286,19 @@ export const goalsTrackerOf = (initial: GoalList, over: Partial<GoalsView> = {})
     Effect.suspend(() => answer(changedGoal(goals, id, apply)))
   const ofOpen = (apply: (goal: OpenGoal) => Result.Result<Goal, string>) => (goal: Goal) =>
     Result.flatMap(openOf(goal), apply)
+  // With what `heldIn` finds in the goal before the change
+  const replacing = <A>(
+    id: Instant,
+    heldIn: (goal: Goal) => A | null,
+    apply: (goal: OpenGoal) => Result.Result<Goal, string>
+  ) =>
+    Effect.suspend(() => {
+      const before = Result.map(goalOf(goals, id), heldIn)
+      return Effect.map(change(id, ofOpen(apply)), (saved) => ({
+        saved,
+        replaced: Result.getOrElse(before, () => null),
+      }))
+    })
   const record =
     <P, A>(tag: string, handle: (payload: P) => A) =>
     (payload: P) => {
@@ -289,7 +307,7 @@ export const goalsTrackerOf = (initial: GoalList, over: Partial<GoalsView> = {})
     }
   const view = (): GoalsView => ({
     today: TODAY,
-    goals: Arr.map(goals, (goal) => goalView(goal, known)),
+    goals: goalViews(goals, () => known),
     metrics: METRICS,
     assistant: true,
     ...over,
@@ -329,17 +347,19 @@ export const goalsTrackerOf = (initial: GoalList, over: Partial<GoalsView> = {})
     TickAction: record(
       'TickAction',
       ({ id, ...tick }: Parameters<NonNullable<Calls['TickAction']>>[0]) =>
-        change(
+        replacing(
           id,
-          ofOpen((open) => withTick(open, tick, AT))
+          (goal) => dayNoteOf(goal, tick),
+          (open) => withTick(open, tick, AT)
         )
     ),
     NoteValue: record(
       'NoteValue',
       ({ id, ...noted }: Parameters<NonNullable<Calls['NoteValue']>>[0]) =>
-        change(
+        replacing(
           id,
-          ofOpen((open) => withValue(open, noted, AT))
+          (goal) => notedOn(goal, noted.day),
+          (open) => withValue(open, noted, AT)
         )
     ),
     ProposePlans: record('ProposePlans', () => Effect.succeed(PLANS)),

@@ -11,8 +11,8 @@ import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
-import { METRICS, openOf, withTick } from '../../goals/goal.ts'
-import type { Goal } from '../../goals/goal.ts'
+import { dayNoteOf, METRICS, openOf, withTick } from '../../goals/goal.ts'
+import type { Goal, Tick } from '../../goals/goal.ts'
 import { GetGoals } from '../queries/get-goals.ts'
 import { deviceOf } from '../strength/testing.ts'
 import { apiOf } from '../testing.ts'
@@ -90,9 +90,10 @@ const serverOf = (start: Partial<Server> = {}, store: Readonly<Record<string, st
     ...start,
   }
   const called: Array<string> = []
-  const written = (goal: Goal) => {
+  const written = (tick: Pick<Tick, 'action' | 'day'>) => (goal: Goal) => {
+    const replaced = dayNoteOf(server.goal, tick)
     server.goal = goal
-    return Effect.succeed(goal)
+    return Effect.succeed({ saved: goal, replaced })
   }
   const refused = (message: string) => Effect.fail(new Refused({ status: 400, message }))
   const { device, layer } = deviceOf({ store })
@@ -120,7 +121,7 @@ const serverOf = (start: Partial<Server> = {}, store: Readonly<Record<string, st
                   Result.flatMap(openOf(server.goal), (open) =>
                     withTick(open, tick, Date.parse(`${server.today}T11:00:00.000Z`))
                   ),
-                  { onFailure: refused, onSuccess: written }
+                  { onFailure: refused, onSuccess: written(tick) }
                 )
           ),
           server.writes

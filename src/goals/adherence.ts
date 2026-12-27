@@ -3,7 +3,7 @@ import { Array as Arr, Number as Num, Option, Order, pipe } from 'effect'
 import { addDays, daysBetween, earlierDay, mondayOf } from '../days.ts'
 
 import type { Facts } from './facts.ts'
-import { byDay, doseOf, formOn, formsOf, meets } from './goal.ts'
+import { byDay, doseOf, formOn, formsOf, meets, methodsOf, runOf } from './goal.ts'
 import type { Action, Dose, Form, Goal, Measure, Method } from './goal.ts'
 
 // How well a method is followed, without I/O: the state of each day for each action (from the
@@ -31,15 +31,22 @@ export type DayState = 'kept' | 'saved' | 'missed' | 'unknown' | 'open' | 'befor
 // A day that holds, whole or saved by its short version
 export const isDone = (state: ShownState): boolean => state === 'kept' || state === 'saved'
 
+export type Away = 'holiday' | 'travel'
+
 // What the app knows as of `today` (a closed goal's: its last day); resting: the days nobody judges
-// this goal's method, ill, or injured when it needs the body; away: a trip or a holiday, which
-// excuses nothing and says nothing of a dose
+// this goal's method, ill, or injured when it needs the body; away: a trip or a holiday, the week ahead
+// included, which excuses nothing and says nothing of a dose; hard: whether a day followed a short night
+// or had a hard or a long session, absent when nobody can tell
 export interface Known {
   readonly today: string
   readonly facts: Facts
   readonly resting: ReadonlySet<string>
-  readonly away: ReadonlySet<string>
+  readonly away: ReadonlyMap<string, Away>
+  readonly hard: ReadonlyMap<string, boolean>
 }
+
+// How far ahead a trip is known: the seven days from today
+export const DAYS_AHEAD = 6
 
 // A night counts on the day it ends
 const isNight = (action: Action) =>
@@ -129,17 +136,22 @@ const dayOn =
       },
     })
 
-// A state a day of the span for some forms of one action, the oldest first; the span ends by
-// `known.today`
+// The days of the span for some forms of one action, the oldest first
+export const daysOf = (
+  forms: Arr.NonEmptyReadonlyArray<Form>,
+  ticks: Goal['ticks'],
+  known: Known,
+  span: Span
+): ReadonlyArray<ActionDay> =>
+  Arr.map(daysIn(span), dayOn(forms, notedOf(ticks, Arr.headNonEmpty(forms).action.id), known))
+
+// Their states alone
 export const statesOf = (
   forms: Arr.NonEmptyReadonlyArray<Form>,
   ticks: Goal['ticks'],
   known: Known,
   span: Span
-): ReadonlyArray<DayState> => {
-  const dayOf = dayOn(forms, notedOf(ticks, Arr.headNonEmpty(forms).action.id), known)
-  return Arr.map(daysIn(span), (day) => dayOf(day).state)
-}
+): ReadonlyArray<DayState> => Arr.map(daysOf(forms, ticks, known, span), (day) => day.state)
 
 export interface Rate {
   readonly done: number
@@ -150,11 +162,11 @@ const NOTHING: Rate = { done: 0, due: 0 }
 
 // The times a week over the days known of a row, rounded (7 is odd: no tie), none when they are
 // under half of it
-const dueOf = (perWeek: number, known: number, days: number) =>
+export const dueOf = (perWeek: number, known: number, days: number) =>
   2 * known < days ? 0 : Math.round((perWeek * known) / 7)
 
 // A block of counted days; done is never over the due
-const rateOf =
+export const rateOf =
   (perWeek: number) =>
   (block: ReadonlyArray<DayState>): Rate => {
     const known = Arr.filter(block, (state) => state !== 'unknown').length
@@ -205,6 +217,11 @@ const weekOf = (due: number, row: ReadonlyArray<ActionDay>): ShownWeek => {
   }
 }
 
+// The times a week still running can no longer reach once every day left is done; none, or under it: it
+// can. A miss of such a week is one of them (see weekOf)
+export const shortOf = ({ days, rate }: ShownWeek): number =>
+  rate.due - rate.done - Arr.filter(days, (day) => day.state === 'open').length
+
 // Rows of 7 days, the oldest first, today at the end of the last one
 const rowsOf = (days: ReadonlyArray<ActionDay>): ReadonlyArray<ReadonlyArray<ActionDay>> =>
   pipe(Arr.reverse(days), Arr.chunksOf(7), Arr.map(Arr.reverse), Arr.reverse)
@@ -221,7 +238,7 @@ export const weeksOf = (
 // A calendar week, Monday to Sunday: done, at most the times a week, so that no week makes up for
 // another; due over its days known, however few, and never under what was done; judged: at least half of
 // its days are known
-interface CalendarWeek extends ShownWeek {
+export interface CalendarWeek extends ShownWeek {
   readonly judged: boolean
 }
 
@@ -247,7 +264,7 @@ const askedOf = (perWeek: number, row: ReadonlyArray<ActionDay>): number => {
 }
 
 // Every amount counts, even one too small to save its day; null once the last day has no dose
-const volumeOf = (perWeek: number, row: ReadonlyArray<ActionDay>): Volume | null =>
+export const volumeOf = (perWeek: number, row: ReadonlyArray<ActionDay>): Volume | null =>
   pipe(
     Arr.last(row),
     Option.flatMap((day) => Option.fromNullOr(day.dose)),
@@ -327,7 +344,7 @@ export const streakOf = (states: ReadonlyArray<DayState>): number => {
 const SHOWN_DAYS = 14
 
 // since: the first day of the present run, its dose alone changed after it; streak: over every day of
-// it; `days`: its last SHOWN_DAYS; now: what the data say today; week_volume: over the last seven of the
+// it; `days`: its last SHOWN_DAYS; now: what the data say today; week_volume: over the last 7 of its
 // days, today's included, null without a dose. The calendar weeks, Monday to Sunday, are those of every
 // form the action had: the running one, and the row of the finished ones
 export interface ActionAdherence {
@@ -339,7 +356,7 @@ export interface ActionAdherence {
   readonly days: ReadonlyArray<ActionDay>
   readonly now: number | null
   readonly week_volume: Volume | null
-  readonly this_week: Rate
+  readonly this_week: CalendarWeek
   readonly series: Series
 }
 
@@ -352,45 +369,43 @@ export interface Adherence {
   readonly settled: number
 }
 
-// A calendar week of an action over every form it had: it asks the least any of them asked then
-const calendarWeek = (forms: ReadonlyArray<Form>, noted: Noted, known: Known) => {
-  const dayOf = dayOn(forms, noted, known)
-  return (week: ReadonlyArray<string>): CalendarWeek => {
+// Seven days of an action over the forms given, a calendar week or not: they ask the least any of the
+// forms asked then
+export const weekOver =
+  (forms: Arr.NonEmptyReadonlyArray<Form>) =>
+  (week: ReadonlyArray<ActionDay>): CalendarWeek => {
     const perWeek = Math.min(
       7,
-      ...Arr.flatMap(week, (day) =>
+      ...Arr.flatMap(week, ({ day }) =>
         Arr.map(Option.toArray(formOn(forms, day)), ({ action }) => action.per_week)
       )
     )
-    const row = Arr.map(week, dayOf)
-    const count = Arr.filter(row, isKnown).length
-    const { days, rate } = weekOf(dueOf(perWeek, count, count), row)
+    const count = Arr.filter(week, isKnown).length
+    const { days, rate } = weekOf(dueOf(perWeek, count, count), week)
     const done = Math.min(rate.done, perWeek)
     return {
       days,
       rate: { done, due: Math.max(done, rate.due) },
-      judged: 2 * count >= row.length,
+      judged: 2 * count >= week.length,
     }
   }
-}
 
 const actionAdherence =
   (method: Method, ticks: Goal['ticks'], known: Known) =>
   (action: Action): ActionAdherence => {
     const forms = formsOf(method, action)
     const { since } = Arr.lastNonEmpty(forms)
-    const noted = notedOf(ticks, action.id)
     // The days of the present run, those before it said so
-    const run = Arr.filter(forms, (form) => form.since === since)
-    const days = Arr.map(
-      daysIn({ from: earlierDay(since, addDays(known.today, 1 - SHOWN_DAYS)), to: known.today }),
-      dayOn(run, noted, known)
-    )
+    const days = daysOf(runOf(forms), ticks, known, {
+      from: earlierDay(since, addDays(known.today, 1 - SHOWN_DAYS)),
+      to: known.today,
+    })
     const states = Arr.map(days, (day) => day.state)
     const rates = ratesOf(action.per_week, states)
-    const weekOver = calendarWeek(forms, noted, known)
+    const over = weekOver(forms)
     const monday = mondayOf(known.today)
-    const finished = daysIn({
+    const running = daysOf(forms, ticks, known, { from: monday, to: addDays(monday, 6) })
+    const finished = daysOf(forms, ticks, known, {
       from: mondayOf(Arr.headNonEmpty(forms).action.from),
       to: addDays(monday, -1),
     })
@@ -403,8 +418,8 @@ const actionAdherence =
       days: Arr.takeRight(days, SHOWN_DAYS),
       now: valueOn(action, known, known.today),
       week_volume: volumeOf(action.per_week, Arr.takeRight(days, 7)),
-      this_week: weekOver(daysIn({ from: monday, to: addDays(monday, 6) })).rate,
-      series: seriesOf(Arr.map(Arr.chunksOf(finished, 7), weekOver)),
+      this_week: over(running),
+      series: seriesOf(Arr.map(Arr.chunksOf(finished, 7), over)),
     }
   }
 
@@ -439,6 +454,12 @@ export interface DoseAdvice {
 const TRIED_DAYS = 14
 const LEFT_ALONE_DAYS = 56
 
+// A step less of a dose, never under its short version and a step; null: there is none
+export const stepDown = ({ target, short, step }: Dose): number | null => {
+  const down = Num.round(Math.max(short + step, target - step), 2)
+  return down < target ? down : null
+}
+
 // The step an action's last days of a dose call for, today left out: up at 80 % of the times whole,
 // unless it gave that target up lately; down under 40 %, while a step less stays over the short version
 const stepOf = (
@@ -452,7 +473,7 @@ const stepOf = (
     return null
   }
   const up = Num.round(dose.target + dose.step, 2)
-  const down = Num.round(Math.max(dose.short + dose.step, dose.target - dose.step), 2)
+  const down = stepDown(dose)
   const isGivenUp = ({ action, until }: Form) => {
     const had = doseOf(action)
     return (
@@ -465,30 +486,38 @@ const stepOf = (
   if (share >= STEADY) {
     return Arr.some(forms, isGivenUp) ? null : { way: 'up', to: up }
   }
-  return share < 0.4 && down < dose.target ? { way: 'down', to: down } : null
+  return share < 0.4 && down !== null ? { way: 'down', to: down } : null
+}
+
+// Whether a day says something of what is asked: at home, and well
+export const isAtHome =
+  ({ away, resting }: Known) =>
+  (day: string): boolean =>
+    !away.has(day) && !resting.has(day)
+
+// A day away or ill says nothing of it, whatever was done
+export const atHome = (known: Known) => {
+  const says = isAtHome(known)
+  return (day: ActionDay): ActionDay =>
+    says(day.day) ? day : { ...day, state: 'unknown', amount: null }
 }
 
 // The steps a method's doses call for, in the order of its actions, each after 14 days under the
-// present dose: a short version is no whole time, and a day away says nothing
+// present dose: a short version is no whole time
 export const adviceOf = (
   method: Method,
   ticks: Goal['ticks'],
   known: Known
 ): ReadonlyArray<DoseAdvice> => {
   const span = { from: addDays(known.today, -TRIED_DAYS), to: addDays(known.today, -1) }
-  const wholeOn = ({ day, state }: ActionDay): DayState => {
-    if (known.away.has(day)) {
-      return 'unknown'
-    }
-    return state === 'saved' ? 'missed' : state
-  }
+  const wholeOn = ({ state }: ActionDay): DayState => (state === 'saved' ? 'missed' : state)
   return Arr.flatMap(method.actions, (action) => {
     const dose = doseOf(action)
     if (dose === null || action.from > span.from) {
       return []
     }
     const forms = formsOf(method, action)
-    const days = Arr.map(daysIn(span), dayOn(forms, notedOf(ticks, action.id), known))
+    const days = Arr.map(daysOf(forms, ticks, known, span), atHome(known))
     const whole = sumOf(ratesOf(action.per_week, Arr.map(days, wholeOn)))
     const step = stepOf(forms, dose, whole, known.today)
     return step === null ? [] : [{ action: action.id, ...step, whole }]
@@ -548,18 +577,13 @@ export type Verdict =
 
 const byWeek = Order.mapInput(Order.Number, (action: ActionAdherence) => shareOf(action.week) ?? 0)
 
-// The action with the lowest 7-day rate, the first when equal; none was due: nothing to judge
-const weakest = (actions: ReadonlyArray<ActionAdherence>): Verdict =>
-  pipe(
-    Arr.sort(
-      Arr.filter(actions, (action) => action.week.due > 0),
-      byWeek
-    ),
-    Arr.head,
-    Option.match({
-      onNone: () => ({ kind: 'unknown' }),
-      onSome: ({ action }) => ({ kind: 'adapt', action }),
-    })
+// The actions of which something was due over 7 days, the lowest rate first, as given when equal
+export const weakestFirst = (
+  actions: ReadonlyArray<ActionAdherence>
+): ReadonlyArray<ActionAdherence> =>
+  Arr.sort(
+    Arr.filter(actions, (action) => action.week.due > 0),
+    byWeek
   )
 
 // The first that holds, in this order: too early, too little data, not followed, followed without
@@ -583,5 +607,72 @@ export const verdictOf = (
   if (adherence.age >= resultAfter && month >= 0.8 && moved === false) {
     return { kind: 'change', because: 'no-result' }
   }
-  return week >= 0.8 ? { kind: 'keep' } : weakest(adherence.actions)
+  if (week >= 0.8) {
+    return { kind: 'keep' }
+  }
+  // None was due: nothing to judge
+  return Option.match(Arr.head(weakestFirst(adherence.actions)), {
+    onNone: () => ({ kind: 'unknown' }),
+    onSome: ({ action }) => ({ kind: 'adapt', action }),
+  })
 }
+
+// How long a result is waited for when nobody said
+export const RESULT_AFTER = 28
+
+// What a goal's measure says since its method began
+export const goalProgress = ({ measure, method }: Pick<Goal, 'measure' | 'method'>) =>
+  measure && progressOf(measure, method?.from ?? null)
+
+// A milestone reached since the method began is a result, whatever the measure says. None reached says
+// nothing of a goal without a measure: its date may be months away
+const hasMoved = (goal: Goal, since: string): boolean | null =>
+  Arr.some(goal.milestones ?? [], ({ done }) => done !== null && done >= since)
+    ? true
+    : (goalProgress(goal)?.moved ?? null)
+
+// A goal with a method, judged as of today, or as of its last day once it is closed: what every rule
+// of what to do next reads. Verdict null: it is closed
+export interface Judged {
+  readonly goal: Goal
+  readonly method: Method
+  readonly known: Known
+  readonly adherence: Adherence
+  readonly verdict: Verdict | null
+}
+
+export const judgedOf = (goal: Goal, known: Known): Judged | null => {
+  const { method, state } = goal
+  if (method === null) {
+    return null
+  }
+  const asOf = state.kind === 'open' ? known : { ...known, today: state.on }
+  const adherence = adherenceOf(method, goal.ticks, asOf)
+  const resultAfter = goal.result_after_days ?? RESULT_AFTER
+  return {
+    goal,
+    method,
+    known: asOf,
+    adherence,
+    verdict:
+      state.kind === 'open' ? verdictOf(adherence, hasMoved(goal, method.from), resultAfter) : null,
+  }
+}
+
+// How much a goal was given over some days in a unit, whatever its method was then
+export const givenOver = (
+  { goal, known }: Judged,
+  days: ReadonlyArray<string>,
+  unit: string
+): number =>
+  Num.sumAll(
+    Arr.flatMap(methodsOf(goal), (method) =>
+      Arr.flatMap(method.actions, (action) => {
+        const dayOf = dayOn(formsOf(method, action), notedOf(goal.ticks, action.id), known)
+        return Arr.map(days, (day) => {
+          const { dose, amount } = dayOf(day)
+          return dose?.unit === unit ? (amount ?? 0) : 0
+        })
+      })
+    )
+  )

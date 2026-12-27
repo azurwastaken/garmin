@@ -125,7 +125,7 @@ const homeOf = (
         payload,
         () =>
           settle((tick) => tick.of === 'action' && tick.action === payload.action, payload.done),
-        READING
+        { saved: READING, replaced: null }
       ),
     ...options.calls,
   }

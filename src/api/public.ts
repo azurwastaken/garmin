@@ -22,12 +22,16 @@ import {
   AdaptedActionJson,
   AmountJson,
   GoalInputJson,
+  MilestoneEditJson,
+  NextStepJson,
   ObstacleJson,
   PlanJson,
   PriorityJson,
   ResultAfterJson,
+  SkipReasonJson,
   StateKindJson,
 } from '../goals/goal.ts'
+import type { SkipReason, Tick } from '../goals/goal.ts'
 import { Goals } from '../goals/goals.ts'
 import { Journal } from '../journal/log.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
@@ -1184,7 +1188,7 @@ const goalsTool = tool(
     name: 'goals',
     title: 'Read the goals',
     description:
-      "The user's goals (data/goals.json), each as of today: title, why, needs_body (an injury excuses its days), priority, result_after_days, by, state, the measure (its values, progress), the method followed (per action: its check, null for a tick by hand, its dose, its last 14 days, 7- and 28-day rates, streak, week_volume, this_week and series, its weeks held in a row; the verdict: early, unknown, keep, adapt and its weak action, change; advice: a step of a dose to propose) and the methods tried with their rate. metrics: the checks a method may use. How it is worked out: guide goals.",
+      "The user's goals (data/goals.json), each as of today: title, why, needs_body, priority, result_after_days, by, state, the measure (values, progress), milestones, next_step, pace, the method followed (per action: its check, null for a tick by hand, its dose, last 14 days, 7- and 28-day rates, streak, week_volume, this_week, series; forms, each form an action had; the verdict: early, unknown, keep, adapt and its weak action, change; nudge: the one thing to do next) and the methods tried with their rate. metrics: the checks a method may use. How it is worked out: guide goals.",
     method: 'GET',
     path: '/goals',
     tags: ['goals'],
@@ -1203,7 +1207,7 @@ const saveGoal = tool(
     name: 'save_goal',
     title: 'Create or change a goal',
     description:
-      'Without id: a new goal, from title, why, obstacle, needs_body, priority, result_after_days, by (its date, not past) and measure (label, unit, start, target), each but title optional. With id: the title, why, obstacle, needs_body, priority, result_after_days or by given (the others stay), or the state alone: reached or dropped closes the goal that day, open reopens it (a later day starts its method again, the first try kept). A closed goal changes only once reopened; a measure never changes. Write what the user asked for. Returns the goal.',
+      'Without id: a new goal, from title, why, obstacle, needs_body, priority, result_after_days, next_step, by (its date, not past) and measure (label, unit, start, target), each but title optional. With id: those given but the measure, which never changes (the others stay), or the state alone: reached or dropped closes the goal that day, open reopens it (a later day starts its method again, the first try kept). A closed goal changes only once reopened. Its milestones: save_milestone. Write what the user asked for. Returns the goal.',
     method: 'POST',
     path: '/goals',
     tags: ['goals'],
@@ -1235,6 +1239,9 @@ const saveGoal = tool(
           description:
             'After how many days of a method its measure should move (7 to 365); not said: 28',
         })
+      ),
+      next_step: opt(
+        NextStepJson.annotate({ description: 'The one thing to do next, or null for none' })
       ),
       by: opt(GoalInputJson.fields.by.annotate({ description: 'The date it is for, or null' })),
       measure: opt(GoalInputJson.fields.measure),
@@ -1270,7 +1277,7 @@ const saveGoal = tool(
         if (state !== undefined || unchanged) {
           return yield* new BadRequest({
             message:
-              'Give the state alone, or the title, why, obstacle, needs_body, priority, result_after_days or by to change.',
+              'Give the state alone, or the title, why, obstacle, needs_body, priority, result_after_days, next_step or by to change.',
           })
         }
         return yield* goals.edit(id, fields)
@@ -1303,7 +1310,7 @@ const adaptAction = tool(
     name: 'adapt_action',
     title: "Adapt an action of a goal's method",
     description:
-      "Change one action of an open goal's method in place: its text, cue, times a week, check and dose, all sent as start_method's (dose: null for none). The same method and history; that action counts from today, unless its dose alone changed, in the same unit: it goes on, its days as they were. What a verdict adapt asks for, on its weak action, or goals' advice on its own. Agree the change with the user first: write it once they say yes. Returns the goal. Details: guide goals.",
+      "Change one action of an open goal's method in place: its text, cue, times a week, check and dose, all sent as start_method's (dose: null for none). The same method and history; that action counts from today, unless its dose alone changed, in the same unit: it goes on, its days as they were. What a verdict adapt asks for, on its weak action, or what goals' nudge would change. Agree the change with the user first: write it once they say yes. Returns the goal. Details: guide goals.",
     method: 'POST',
     path: '/goals/{id}/actions/{action}',
     tags: ['goals'],
@@ -1323,12 +1330,32 @@ const adaptAction = tool(
   }
 )
 
+// What is said of a day of an action: done and how much, not done, or skipped and why; null: they do not
+// go together
+const tickSaid = ({
+  done,
+  amount,
+  why,
+}: {
+  readonly done: boolean | undefined
+  readonly amount: number | undefined
+  readonly why: SkipReason | undefined
+}): Omit<Tick, 'action' | 'day'> | null => {
+  if (why !== undefined) {
+    return done === true || amount !== undefined ? null : { done: false, why }
+  }
+  if (done === false) {
+    return amount === undefined ? { done } : null
+  }
+  return amount === undefined ? { done: true } : { done: true, amount }
+}
+
 const logGoal = tool(
   {
     name: 'log_goal',
     title: 'Tick an action or note a value',
     description:
-      "Log what the user just told of a goal, on day (default today): action, an action ticked by hand, done that day (done: false takes the tick back; today or the 28 days before, not before the action began), with amount, how much of it that day in all, when it has a dose (none: its whole target), or value, the measure's number that day (it replaces that day's). One of them. An action with a check is read from the app's data and is never ticked. Returns the goal.",
+      "Log what the user just told of a goal, on day (default today): action, an action ticked by hand, done that day (done: false takes the tick back; today or the 28 days before, not before the action began), with amount, how much of it that day in all, when it has a dose (none: its whole target), or skip_reason, why it was not done; or value, the measure's number that day (it replaces that day's). One of them. An action with a check is read from the app's data and is never ticked. Returns the goal.",
     method: 'POST',
     path: '/goals/{id}/log',
     tags: ['goals'],
@@ -1342,30 +1369,79 @@ const logGoal = tool(
     input: Schema.Struct({
       id: GoalId,
       action: opt(InstantSchema.annotate({ description: 'An action with no check (goals)' })),
-      done: opt(Schema.Boolean.annotate({ description: 'Default true' })),
+      done: opt(
+        Schema.Boolean.annotate({ description: 'Default true, or false with skip_reason' })
+      ),
       amount: opt(
         AmountJson.annotate({
           description: "That day's total in the unit of the action's dose, not what to add to it",
         })
       ),
+      skip_reason: opt(
+        SkipReasonJson.annotate({
+          description:
+            'forgot, no_time, tired, too_long (one time of it is too long) or unclear (where to start)',
+        })
+      ),
       value: opt(Schema.Finite.annotate({ description: "The measure's value that day" })),
       day: opt(StatusDay.annotate({ description: 'YYYY-MM-DD, default today' })),
     }),
-    handler: ({ id, action, done = true, value, day, ...noted }) =>
+    handler: ({ id, action, done, amount, skip_reason: why, value, day }) =>
       Effect.gen(function* () {
         const goals = yield* Goals
         const on = day ?? (yield* parisToday)
-        const isAmount = noted.amount !== undefined
-        if (action !== undefined && value === undefined && (done || !isAmount)) {
-          return yield* goals.tick(id, { action, day: on, done, ...noted })
+        const said = tickSaid({ done, amount, why })
+        if (action !== undefined && value === undefined && said !== null) {
+          return (yield* goals.tick(id, { action, day: on, ...said })).saved
         }
-        if (value !== undefined && action === undefined && done && !isAmount) {
-          return yield* goals.note(id, { day: on, value })
+        const isAlone = action === undefined && said?.done === true && amount === undefined
+        if (value !== undefined && isAlone) {
+          return (yield* goals.note(id, { day: on, value })).saved
         }
         return yield* new BadRequest({
           message:
-            'Give action for a tick (with done: false to take it back, or amount), or value for the measure: one of them.',
+            'Give action for a tick (with done: false to take it back, amount, or skip_reason), or value for the measure: one of them.',
         })
+      }),
+  }
+)
+
+const saveMilestone = tool(
+  {
+    name: 'save_milestone',
+    title: "Add, change or remove a goal's milestone",
+    description:
+      'One milestone of an open goal, a first result on the way to it. Without milestone, a new one: its text, and by (its date) or done (the day it was reached) when there is one. With the id goals gives it, what is given of that one changes and the rest stays, null taking a date away; to: null takes the milestone away. Twenty at most, by their date. Write what the user told you. Returns the goal.',
+    method: 'POST',
+    path: '/goals/{id}/milestones',
+    tags: ['goals'],
+    readOnly: false,
+    destructive: true,
+    openWorld: false,
+    feature: 'goals',
+  },
+  {
+    input: Schema.Struct({
+      id: GoalId,
+      milestone: opt(
+        InstantSchema.annotate({ description: 'The one to change (goals); none for a new one' })
+      ),
+      to: Schema.NullOr(MilestoneEditJson),
+    }),
+    handler: ({ id, milestone, to }) =>
+      Effect.gen(function* () {
+        const goals = yield* Goals
+        if (milestone !== undefined) {
+          return yield* goals.setMilestone(id, { milestone, to })
+        }
+        const { text, by = null, done = null } = to ?? {}
+        if (text === undefined) {
+          return yield* new BadRequest({
+            message:
+              'Give the text of a new milestone, or the milestone to change or take away (its id, in goals).',
+          })
+        }
+        return yield* goals.setMilestone(id, { milestone: null, to: { text, by, done } })
       }),
   }
 )
@@ -1994,6 +2070,7 @@ const all = [
   startMethod,
   adaptAction,
   logGoal,
+  saveMilestone,
   nutritionPlan,
   setNutritionPlan,
   nutritionToday,

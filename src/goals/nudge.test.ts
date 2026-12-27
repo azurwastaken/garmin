@@ -1,0 +1,141 @@
+import { Array as Arr } from 'effect'
+import { describe, expect, test } from 'vitest'
+
+import { instantOf } from '../caffeine/intake.ts'
+
+import { judgedOf } from './adherence.ts'
+import type { Known } from './adherence.ts'
+import type { Challenge, Goal } from './goal.ts'
+import type { Front } from './levers.ts'
+import { nudgeOf } from './nudge.ts'
+import { knownOn, methodOf, PIANO, pianoGoal, PLAY, playing, SING, ticksFrom } from './testing.ts'
+
+// The one thing a goal's card says to do next, worked out by hand as of Thursday the 24th of December
+// 2026, five times a week
+
+const TODAY = '2026-12-24'
+
+const challenge = (from: string): Challenge => ({
+  id: instantOf(Date.parse(`${from}T19:00:00.000Z`)),
+  action: PLAY,
+  lever: 'move_slot',
+  idea: 'Essaie après le déjeuner.',
+  from,
+})
+
+const nudge = (extra: Partial<Goal>, known: Partial<Known> = {}, front: Front | null = null) => {
+  const judged = judgedOf(pianoGoal(extra), knownOn(TODAY, known))
+  return judged && nudgeOf(judged, front)
+}
+
+describe('the one thing to do next', () => {
+  // Nothing from Monday to Wednesday: four days left for five times. No cause asked for once let go by
+  const LOST = ticksFrom('2026-11-26', 'kkkk... kkkk... kkkk...')
+  const letGo = { skips: [{ action: PLAY, day: '2026-12-22', why: null }] }
+  const ASK = { kind: 'ask', action: PLAY, day: '2026-12-23' }
+
+  test('a challenge under way, whatever else there is to say', () => {
+    const challenges = [challenge('2026-12-14'), challenge('2026-12-21')]
+    expect(nudge({ ticks: LOST, challenges })).toMatchObject({
+      kind: 'challenge',
+      challenge: { from: '2026-12-21', state: 'active' },
+    })
+  })
+
+  test('else why a lost week was missed, before the challenge just over', () => {
+    const challenges = [challenge('2026-12-14')]
+    expect(nudge({ ticks: LOST, challenges })).toStrictEqual(ASK)
+    expect(nudge({ ticks: LOST, challenges, ...letGo })).toMatchObject({
+      kind: 'challenge',
+      challenge: { from: '2026-12-14', state: 'expired', over: '2026-12-20' },
+    })
+  })
+
+  test('nothing of a challenge nobody can judge', () => {
+    // Four days in bed of its seven, over since Sunday
+    const resting = new Set(['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'])
+    const challenges = [challenge('2026-12-14')]
+    expect(nudge({ ticks: LOST, challenges, ...letGo }, { resting })?.kind).not.toBe('challenge')
+  })
+
+  test('a challenge over is said for a week', () => {
+    // Five days a week held since, by their short version, which asks nothing more
+    const kept = { ticks: ticksFrom('2026-11-26', 'kkkkk.. kkkkk.. kkkkk.. kkkkk..') }
+    const over = (from: string) => nudge({ ...kept, challenges: [challenge(from)] })?.kind
+    // Won on its fifth day done, or over on its last one: seven days before, then eight
+    expect(over('2026-12-13')).toBe('challenge')
+    expect(over('2026-12-10')).not.toBe('challenge')
+  })
+
+  test('else the rhythm found again, for a week too', () => {
+    // Nine of twenty, then four of five twice since another moment on the 10th of December
+    const found = {
+      method: methodOf([playing({ from: '2026-12-10', cue: 'le soir' })], {
+        former: [{ ...playing(), until: '2026-12-09' }],
+      }),
+      ticks: ticksFrom('2026-11-12', 'kk..... kk.k... kk..... kk..... kkkk... .kk.kk.'),
+    }
+    const as = (today: string) => {
+      const judged = judgedOf(pianoGoal(found), knownOn(today))
+      return judged && nudgeOf(judged, null)
+    }
+    expect(as(TODAY)).toMatchObject({
+      kind: 'comeback',
+      comeback: { since: '2026-12-10', on: '2026-12-23' },
+    })
+    expect(as('2026-12-30')?.kind).toBe('comeback')
+    expect(as('2026-12-31')?.kind).not.toBe('comeback')
+  })
+
+  // cspell:disable
+  // Twenty minutes a time, eight times of ten: the times are held, not the minutes
+  const SHORTENED = { ticks: ticksFrom('2026-12-10', 'tttt... .tt.tt.') }
+  // cspell:enable
+
+  test('else what to try, before the step of a dose it takes the place of', () => {
+    expect(nudge(SHORTENED)).toMatchObject({
+      kind: 'lever',
+      lever: { kind: 'lower_target', action: PLAY },
+    })
+    expect(nudge({ ...SHORTENED, priority: 'maintain' })).toStrictEqual({
+      kind: 'step',
+      step: { action: PLAY, way: 'down', to: 40, whole: { done: 0, due: 10 } },
+    })
+  })
+
+  test('else a step up while the method holds, never of a goal only kept going', () => {
+    const held = { ticks: ticksFrom('2026-11-26', 'kkkkk.. kkkkk.. kkkkk.. .kkkkk.') }
+    const up = { action: PLAY, way: 'up', to: 50, whole: { done: 10, due: 10 } }
+    expect(nudge(held)).toStrictEqual({ kind: 'step', step: up })
+    expect(nudge({ ...held, priority: 'maintain' })).toBeNull()
+  })
+
+  test('asks nothing of a goal only kept going, and tries nothing on it', () => {
+    const kept = { ticks: LOST, priority: 'maintain' } as const
+    expect(nudge(kept)?.kind).not.toBe('ask')
+    const front: Front = {
+      on: PIANO,
+      other: { id: SING, title: 'Lire vingt livres' },
+      planned: 420,
+      best: 300,
+    }
+    expect(nudge({ ticks: LOST, ...letGo }, {}, front)).toMatchObject({
+      lever: { kind: 'narrow_focus' },
+    })
+    expect(nudge({ ...kept, ...letGo }, {}, front)).toBeNull()
+  })
+
+  test('nothing on a day in bed, but the challenge under way', () => {
+    const resting = new Set([TODAY])
+    expect(nudge({ ticks: LOST }, { resting })).toBeNull()
+    expect(nudge(SHORTENED, { resting })).toBeNull()
+    const both = Arr.map(['2026-12-14', '2026-12-21'], challenge)
+    expect(nudge({ challenges: both }, { resting })).toMatchObject({ kind: 'challenge' })
+    expect(nudge({ challenges: Arr.take(both, 1) }, { resting })).toBeNull()
+  })
+
+  test('nothing of a goal closed, its challenge under way included', () => {
+    const state = { kind: 'dropped', on: '2026-12-23' } as const
+    expect(nudge({ state, challenges: [challenge('2026-12-21')] })).toBeNull()
+  })
+})

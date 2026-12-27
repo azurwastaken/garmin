@@ -1,9 +1,9 @@
-import { Array as Arr, Option, String as Str } from 'effect'
+import { Array as Arr, String as Str } from 'effect'
 
 import { minutesSaid } from '../../day/words.ts'
-import { addDays, daysBetween, mondayOf } from '../../days.ts'
+import { daysBetween } from '../../days.ts'
 import { clock, fmt, hours, numberWord, shortDate, spanWords, withYear } from '../../format.ts'
-import { isDone, isHeld, shareOf } from '../../goals/adherence.ts'
+import { isHeld, shareOf, shortOf } from '../../goals/adherence.ts'
 import type {
   ActionAdherence,
   DayState,
@@ -393,26 +393,23 @@ const stateSentence = (goal: Pick<GoalView, 'title' | 'followed'>) => {
 
 // The calendar week of an action ticked by hand: held, or the times still to go; null once the days left
 // are too few for them
-const weekSentence = (row: ActionAdherence, today: string) => {
-  const { action, days, this_week: week } = row
+const weekSentence = ({ action, this_week: week }: ActionAdherence) => {
   const timed = doseOf(action)?.unit === 'min'
-  if (isHeld(week)) {
-    const many = week.due > 1 ? `tes ${numberWord(week.due)} séances` : 'ta séance'
+  const { done, due } = week.rate
+  if (isHeld(week.rate)) {
+    const many = due > 1 ? `tes ${numberWord(due)} séances` : 'ta séance'
     return timed ? `Tu as tenu ${many} cette semaine.` : 'Ta semaine est tenue.'
   }
-  const left = week.due - week.done
-  const isDoneToday = Option.exists(Arr.last(days), (day) => isDone(day.state))
-  const daysLeft = daysBetween(today, addDays(mondayOf(today), 6)) + (isDoneToday ? 0 : 1)
+  const left = due - done
   const times = timed ? `séance${left > 1 ? 's' : ''}` : 'fois'
-  return left > 0 && left <= daysLeft
+  return left > 0 && shortOf(week) <= 0
     ? `Encore ${numberWord(left)} ${times} pour tenir ta semaine.`
     : null
 }
 
 // A goal alone, with one action: its week, unless its method asks for a decision
 const aloneSentence = (
-  open: ReadonlyArray<Pick<GoalView, 'title' | 'followed'>>,
-  today: string
+  open: ReadonlyArray<Pick<GoalView, 'title' | 'followed'>>
 ): string | null => {
   const [goal, ...others] = open
   const [row, ...more] = goal?.followed?.adherence.actions ?? []
@@ -423,21 +420,18 @@ const aloneSentence = (
     decides ||
     row.action.check !== null
     ? null
-    : weekSentence(row, today)
+    : weekSentence(row)
 }
 
 const SHOWN = 3
 
 // The page's sentence: the week of a goal alone, else how each open goal goes, three at most; null
 // without one
-export const goalsLead = (
-  open: ReadonlyArray<Pick<GoalView, 'title' | 'followed'>>,
-  today: string
-) => {
+export const goalsLead = (open: ReadonlyArray<Pick<GoalView, 'title' | 'followed'>>) => {
   if (open.length === 0) {
     return null
   }
-  const alone = aloneSentence(open, today)
+  const alone = aloneSentence(open)
   if (alone !== null) {
     return alone
   }

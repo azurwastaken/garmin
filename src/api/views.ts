@@ -543,7 +543,7 @@ export const goalsOver = (
   const monday = mondayOf(today)
   const askedOf = ({ this_week, series }: ActionAdherence): ReadonlyArray<Rate> => {
     if (week === monday) {
-      return [this_week]
+      return [this_week.rate]
     }
     return week === addDays(monday, -7) && series.last !== null ? [series.last.rate] : []
   }

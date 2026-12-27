@@ -15,6 +15,7 @@ import { TestClock } from 'effect/testing'
 import { answered, fakeClaude } from '../../test/claude.ts'
 import { dataDir, put, testLayer } from '../../test/fixtures.ts'
 import { Assistant } from '../assistant/assistant.ts'
+import { instantOf } from '../caffeine/intake.ts'
 import { Database } from '../db.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { Settings } from '../settings.ts'
@@ -32,9 +33,30 @@ const planNamed = (name: string): Plan => ({
   why: 'Parce que.',
   actions: [{ text: 'Lire deux pages', cue: 'au lit', per_week: 7, check: null, dose: null }],
 })
+const STUDY = {
+  text: 'Étudier',
+  cue: 'après le café',
+  per_week: 5,
+  check: null,
+  dose: { unit: 'min', target: 45, short: 10, step: 5 },
+}
 const PLANS = [planNamed('Le livre sur l’oreiller'), planNamed('Le matin'), planNamed('À deux')]
 
-const claude = fakeClaude(() => ({ stdout: answered({ plans: PLANS }) }))
+// Three ways of keeping « Étudier », as Claude answers when it is asked for them
+const VARIANTS = Arr.map(['au réveil', 'après le dîner', 'dans le train'], (cue) => ({
+  to: {
+    text: 'Étudier',
+    cue,
+    per_week: 4,
+    check: null,
+    dose: { unit: 'min', target: 20, short: 5, step: 5 },
+  },
+  why: 'Tu manques de temps après le café.',
+}))
+
+const claude = fakeClaude(() => ({
+  stdout: answered({ plans: PLANS, variants: VARIANTS }),
+}))
 
 const goalsOver = <E>(assistant: Layer.Layer<Assistant, E, FileSystem.FileSystem>) =>
   testLayer(
@@ -146,8 +168,8 @@ layer(goalsOver(signedIn))('Goals', (test) => {
     Effect.gen(function* () {
       const service = yield* Goals
       const goal = yield* newGoal
-      const dose = { unit: 'min', target: 45, short: 10, step: 5 }
-      const study = { text: 'Étudier', cue: 'après le café', per_week: 7, check: null, dose }
+      const { dose } = STUDY
+      const study = { ...STUDY, per_week: 7 }
       expect(
         yield* Effect.exit(
           service.start(goal.id, {
@@ -183,15 +205,113 @@ layer(goalsOver(signedIn))('Goals', (test) => {
       expect(Arr.last(before?.adherence.actions[0]?.days ?? [])).toStrictEqual(
         Option.some({ day: '2027-01-08', state: 'saved', dose, amount: 10 })
       )
-      expect(before?.advice).toBeNull()
+      expect(before?.nudge).toBeNull()
       yield* Statuses.use((statuses) =>
         statuses.set({ from: '2026-12-25', to: '2026-12-31', kind: 'travel', note: 'chez mamie' })
       )
-      expect((yield* followed)?.advice).toStrictEqual({
-        action,
-        way: 'up',
-        to: 50,
-        whole: { done: 7, due: 7 },
+      expect((yield* followed)?.nudge).toStrictEqual({
+        kind: 'step',
+        step: { action, way: 'up', to: 50, whole: { done: 7, due: 7 } },
+      })
+    })
+  )
+
+  test.effect('says what a change took the place of, and sent back it undoes it', () =>
+    Effect.gen(function* () {
+      const service = yield* Goals
+      const goal = yield* newGoal
+      const started = yield* service.start(goal.id, {
+        name: 'Tous les jours',
+        why: null,
+        actions: [STUDY],
+      })
+      const [action = goal.id] = Arr.map(started.method?.actions ?? [], (one) => one.id)
+      const hand = { action, day: '2026-12-24' }
+      const first = yield* service.tick(goal.id, { ...hand, done: true, amount: 20 })
+      expect(first.replaced).toBeNull()
+      const skipped = yield* service.tick(goal.id, { ...hand, done: false, why: 'tired' })
+      expect(skipped.replaced).toStrictEqual({ done: true, amount: 20 })
+      expect(skipped.saved).toMatchObject({ ticks: [], skips: [{ ...hand, why: 'tired' }] })
+      const back = yield* service.tick(goal.id, { ...hand, done: true, amount: 20 })
+      expect(back.replaced).toStrictEqual({ done: false, why: 'tired' })
+      expect(back.saved.ticks).toStrictEqual(first.saved.ticks)
+      const none = yield* service.tick(goal.id, { ...hand, done: false })
+      expect(none).toMatchObject({ replaced: { done: true }, saved: { ticks: [], skips: [] } })
+
+      const noted = (value: number | null) => service.note(goal.id, { day: '2026-12-24', value })
+      expect((yield* noted(3)).replaced).toBeNull()
+      expect((yield* noted(4)).replaced).toBe(3)
+      const gone = yield* noted(null)
+      expect(gone).toMatchObject({ replaced: 4, saved: { measure: { values: [] } } })
+    })
+  )
+
+  test.effect('starts the seven days of a proposal only as it was read', () =>
+    Effect.gen(function* () {
+      const service = yield* Goals
+      // From a Monday, two sessions a week of the five, « Pas le temps » said once in each
+      yield* newGoal
+      yield* TestClock.setTime(Date.parse('2027-02-01T10:00:00.000Z'))
+      const goal = yield* service.create({
+        title: 'Le solfège',
+        why: null,
+        by: null,
+        measure: null,
+      })
+      const started = yield* service.start(goal.id, {
+        name: 'Après le café',
+        why: null,
+        actions: [STUDY],
+      })
+      const [action = goal.id] = Arr.map(started.method?.actions ?? [], (one) => one.id)
+      yield* TestClock.setTime(Date.parse('2027-02-22T10:00:00.000Z'))
+      yield* Effect.forEach(['02', '03', '09', '10', '16', '17'], (day) =>
+        service.tick(goal.id, { action, day: `2027-02-${day}`, done: true, amount: 45 })
+      )
+      yield* Effect.forEach(['04', '11', '18'], (day) =>
+        service.tick(goal.id, { action, day: `2027-02-${day}`, done: false, why: 'no_time' })
+      )
+      const nudge = Effect.map(
+        service.views,
+        (views) =>
+          Option.getOrNull(Arr.findFirst(views, (view) => view.id === goal.id))?.followed?.nudge
+      )
+      const read = { action, lever: 'move_slot', idea: 'Essaie après le déjeuner.' }
+      expect(yield* nudge).toMatchObject({
+        kind: 'lever',
+        lever: { kind: read.lever, idea: read.idea },
+      })
+
+      // Away until the Thursday, four days of the seven: the week is read ahead
+      const trip = { from: '2027-02-22', kind: 'travel' } as const
+      yield* Statuses.use((statuses) => statuses.set({ ...trip, to: '2027-02-25', note: 'Lyon' }))
+      expect(yield* nudge).toMatchObject({ kind: 'lever', lever: { kind: 'use_short' } })
+      yield* Statuses.use((statuses) => statuses.remove(trip))
+
+      const before = yield* service.views
+      expect(
+        yield* Effect.exit(service.challenge(goal.id, { ...read, idea: 'Essaie après le dîner.' }))
+      ).toStrictEqual(
+        Exit.fail(
+          expect.objectContaining({
+            _tag: 'ChangeRefused',
+            message: 'Cette proposition a changé. Relis-la avant de lancer le défi.',
+          })
+        )
+      )
+      expect(yield* service.views).toStrictEqual(before)
+
+      const saved = yield* service.challenge(goal.id, read)
+      expect(saved).toMatchObject({
+        method: {
+          actions: [{ id: action, from: '2027-02-22', cue: 'après le déjeuner', per_week: 5 }],
+          former: [{ cue: 'après le café', until: '2027-02-21' }],
+        },
+        challenges: [{ ...read, from: '2027-02-22' }],
+      })
+      expect(yield* nudge).toMatchObject({
+        kind: 'challenge',
+        challenge: { state: 'active', until: '2027-02-28', rate: { done: 0, due: 5 }, open: 7 },
       })
     })
   )
@@ -276,6 +396,31 @@ layer(goalsOver(signedIn))('Goals', (test) => {
       const schema = run._tag === 'Some' ? Arr.join(run.value.args, ' ') : ''
       expect(schema).toContain('bedtime')
       expect(schema).not.toContain('protein_g')
+    })
+  )
+})
+
+layer(goalsOver(signedIn))('the variants of an action', (test) => {
+  test.effect('are asked of Claude for it alone, and none of them is saved', () =>
+    Effect.gen(function* () {
+      const service = yield* Goals
+      const goal = yield* newGoal
+      const started = yield* service.start(goal.id, {
+        name: 'Tous les jours',
+        why: null,
+        actions: [STUDY],
+      })
+      const [action = goal.id] = Arr.map(started.method?.actions ?? [], (one) => one.id)
+      const before = yield* service.views
+      expect(yield* service.vary(goal.id, action)).toStrictEqual(VARIANTS)
+      expect(yield* service.views).toStrictEqual(before)
+      const run = Arr.last(claude.runs)
+      expect(run._tag === 'Some' && Str.includes(run.value.input, 'après le café')).toBe(true)
+      expect(yield* Effect.exit(service.vary(goal.id, instantOf(0)))).toStrictEqual(
+        Exit.fail(
+          expect.objectContaining({ message: 'Cette action n’est plus dans la méthode suivie.' })
+        )
+      )
     })
   )
 })

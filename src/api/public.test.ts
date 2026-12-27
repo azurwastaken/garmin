@@ -252,6 +252,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'planned_workouts',
           'remember',
           'save_goal',
+          'save_milestone',
           'schedule_strength',
           'schedule_workout',
           'schema',
@@ -960,11 +961,84 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             priority: 'maintain',
             result_after_days: 90,
             followed: {
-              advice: null,
+              nudge: null,
               adherence: { actions: [{ week_volume: { done: 10, unit: 'min' } }] },
             },
           })
         )
+      })
+    )
+
+    test.effect('say why a day was skipped, and the results on the way to a goal', () =>
+      Effect.gen(function* () {
+        const today = yield* parisToday
+        const created = yield* call('save_goal', {
+          title: 'Apprendre le piano',
+          next_step: 'Lire la première page.',
+          measure: { label: 'Morceaux sus', unit: '', start: 0, target: 5 },
+        })
+        expect(created).toMatchObject({ data: { next_step: 'Lire la première page.' } })
+        const { id } = created.data as { id: string }
+        expect(yield* call('save_goal', { id, next_step: null })).toMatchObject({
+          data: { title: 'Apprendre le piano', next_step: null },
+        })
+        const started = yield* call('start_method', {
+          id,
+          name: 'Un peu chaque jour',
+          why: null,
+          actions: [{ ...READING, dose: { unit: 'min', target: 45, short: 10, step: 5 } }],
+        })
+        const [action = ''] = Arr.map(
+          (started.data as { method: { actions: Array<{ id: string }> } }).method.actions,
+          (one) => one.id
+        )
+        yield* call('log_goal', { id, action, amount: 20 })
+        const skipped = { data: { ticks: [], skips: [{ action, day: today, why: 'no_time' }] } }
+        expect(yield* call('log_goal', { id, action, skip_reason: 'no_time' })).toMatchObject(
+          skipped
+        )
+        expect(
+          yield* call('log_goal', { id, action, done: false, skip_reason: 'no_time' })
+        ).toMatchObject(skipped)
+        // Skipped, a day has no amount, and is a day of an action
+        for (const wrong of [
+          { action, skip_reason: 'no_time', amount: 10 },
+          { action, skip_reason: 'no_time', done: true },
+          { action, skip_reason: 'lazy' },
+          { value: 2, skip_reason: 'no_time' },
+          { skip_reason: 'no_time' },
+        ]) {
+          expect(yield* call('log_goal', { id, ...wrong })).toMatchObject(refusal)
+        }
+
+        const page = { text: 'La première page', by: null, done: null }
+        const added = yield* call('save_milestone', { id, to: page })
+        expect(added).toMatchObject({ data: { milestones: [page] } })
+        const [milestone = ''] = Arr.map(
+          (added.data as { milestones: Array<{ id: string }> }).milestones,
+          (one) => one.id
+        )
+        expect(yield* call('save_milestone', { id, milestone, to: { done: today } })).toMatchObject(
+          { data: { milestones: [{ ...page, id: milestone, done: today }] } }
+        )
+        const read = (yield* call('goals', {})).data as { goals: Array<{ id: string }> }
+        expect(Arr.findFirst(read.goals, (goal) => goal.id === id)).toMatchObject(
+          Option.some({ milestones: [{ id: milestone }], next_step: null, pace: null })
+        )
+        expect(yield* call('save_milestone', { id, milestone, to: null })).toMatchObject({
+          data: { milestones: [] },
+        })
+        expect(yield* call('save_milestone', { id, milestone, to: null })).toMatchObject({
+          isError: true,
+          message: 'Ce jalon n’existe plus.',
+        })
+        for (const wrong of [{ to: null }, { to: { done: today } }]) {
+          expect(yield* call('save_milestone', { id, ...wrong })).toMatchObject(refusal)
+        }
+        // Its text is enough for a new one
+        expect(yield* call('save_milestone', { id, to: { text: page.text } })).toMatchObject({
+          data: { milestones: [page] },
+        })
       })
     )
 

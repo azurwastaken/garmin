@@ -1,0 +1,591 @@
+import { Array as Arr } from 'effect'
+import { describe, expect, test } from 'vitest'
+
+import { instantOf } from '../caffeine/intake.ts'
+import { addDays } from '../days.ts'
+
+import { daysIn, judgedOf } from './adherence.ts'
+import type { Judged, Known } from './adherence.ts'
+import type { Action, Goal, Method, SkipReason } from './goal.ts'
+import { causesOf, frontOf, leverOf, momentOf, skipAskOf } from './levers.ts'
+import type { Front, Lever } from './levers.ts'
+import {
+  DOSE,
+  knownOn,
+  methodOf,
+  PIANO,
+  pianoGoal,
+  PLAY,
+  playing,
+  SING,
+  ticksFrom,
+} from './testing.ts'
+
+// What to try when an action slips, worked out by hand: when the question comes, what a cue says of
+// its moment, what the goals in front ask, and the first of the six rules that holds
+
+const THURSDAY = '2026-12-24'
+const SUNDAY = '2026-12-27'
+
+const judged = (goal: Goal, known: Known): Judged => {
+  const found = judgedOf(goal, known)
+  if (found === null) {
+    throw new Error('a goal without a method')
+  }
+  return found
+}
+
+describe('why it slipped', () => {
+  const asked = (extra: Partial<Goal>, known = knownOn(SUNDAY)) =>
+    skipAskOf(judged(pianoGoal(extra), known))
+  // Monday, Wednesday and Friday of the week from the 21st: three of five, one day left
+  const three = ticksFrom('2026-12-21', 'k.k.k.')
+  const singing = (perWeek: number) =>
+    playing({ id: SING, text: 'Chanter', per_week: perWeek, dose: null })
+
+  test('is asked once the days left are too few, of the last day missed', () => {
+    expect(asked({ ticks: three })).toStrictEqual({ action: PLAY, day: '2026-12-26' })
+    expect(asked({ ticks: ticksFrom('2026-12-21', 'kkk.k.') })).toBeNull()
+    // The same three on the Saturday: two days left for two times
+    expect(asked({ ticks: three }, knownOn('2026-12-26'))).toBeNull()
+  })
+
+  test.for([
+    ['answered on the Tuesday', '2026-12-22', 'tired', null],
+    ['let go by', '2026-12-26', null, null],
+    ['answered the week before', '2026-12-19', 'tired', '2026-12-26'],
+  ] as const)('once a week: %s', ([, day, why, expected]) => {
+    const skips = [{ action: PLAY, day, why }]
+    expect(asked({ ticks: three, skips })?.day ?? null).toBe(expected)
+  })
+
+  test('of the action furthest from what its week asks, the first when equal', () => {
+    const both = (perWeek: number) => methodOf([singing(perWeek), playing()])
+    // On the Saturday, two of five and two days left; nothing yet of the two times a week
+    const ticks = ticksFrom('2026-12-21', 'k.k..')
+    expect(asked({ method: both(2), ticks }, knownOn('2026-12-26'))).toStrictEqual({
+      action: PLAY,
+      day: '2026-12-25',
+    })
+    expect(asked({ method: both(3), ticks }, knownOn('2026-12-26'))?.action).toBe(SING)
+  })
+
+  test('never of the days before the present run, which take no answer', () => {
+    // Nothing until Wednesday, then another moment chosen on the Thursday
+    const method = methodOf([playing({ from: THURSDAY, cue: 'au réveil' })], {
+      former: [{ ...playing(), until: '2026-12-23' }],
+    })
+    expect(asked({ method }, knownOn(THURSDAY))).toBeNull()
+    expect(asked({ method }, knownOn('2026-12-26'))).toStrictEqual({
+      action: PLAY,
+      day: '2026-12-25',
+    })
+  })
+
+  test('only of a week the app judges, half of its days known at least', () => {
+    // In bed for four days, then for three: three days left to judge it by, then four
+    const bed = ['2026-12-21', '2026-12-22', '2026-12-23', THURSDAY]
+    expect(asked({}, knownOn(SUNDAY, { resting: new Set(bed) }))).toBeNull()
+    expect(asked({}, knownOn(SUNDAY, { resting: new Set(Arr.take(bed, 3)) }))).toStrictEqual({
+      action: PLAY,
+      day: '2026-12-26',
+    })
+    // Begun on the Thursday evening
+    const young = methodOf([playing({ from: THURSDAY })], { from: THURSDAY })
+    expect(asked({ method: young })).toBeNull()
+  })
+
+  test('nothing of a week a trip cost, whose reason is known', () => {
+    const away = (...days: ReadonlyArray<string>): Known =>
+      knownOn(SUNDAY, { away: new Map(Arr.map(days, (day) => [day, 'travel'])) })
+    expect(asked({ ticks: three }, away('2026-12-26'))).toBeNull()
+    // Even one day of it, let go by the week
+    expect(asked({ ticks: three }, away('2026-12-22'))).toBeNull()
+    expect(asked({ ticks: three }, away('2026-12-23'))).not.toBeNull()
+  })
+
+  test('nothing of an action the data read, nor of one asked once a week', () => {
+    const steps = playing({ check: { metric: 'steps', at_least: 8000 }, dose: null })
+    const facts = new Map([
+      ['steps', new Map(Arr.makeBy(6, (n) => [addDays('2026-12-21', n), 100]))],
+    ] as const)
+    expect(asked({ method: methodOf([steps]) }, knownOn(SUNDAY, { facts }))).toBeNull()
+    expect(asked({ method: methodOf([singing(1)]) })).toBeNull()
+  })
+})
+
+describe('the moment a cue names', () => {
+  test.for([
+    ['après le café', 'morning'],
+    ['après le café du matin', 'morning'],
+    ['dès le réveil', 'morning'],
+    ['après le petit-déjeuner', 'morning'],
+    ['après le petit dej', 'morning'],
+    ['à 7 h 30', 'morning'],
+    ['après le café de midi', 'noon'],
+    ['après le café du petit-déjeuner', 'morning'],
+    ['après le café du déjeuner', 'noon'],
+    ['après le café du dîner', 'evening'],
+    ['après le déjeuner', 'noon'],
+    ['à la pause de 14 h', 'noon'],
+    ['après la sieste', 'noon'],
+    ['Après le dîner', 'evening'],
+    ['au coucher', 'evening'],
+    ['dès que je suis au lit', 'evening'],
+    ['le soir', 'evening'],
+    ['à 17 h', 'evening'],
+    ['à la fin de la séance', null],
+    ['quand je pose mes clés', null],
+  ] as const)('%s: %s', ([cue, expected]) => {
+    expect(momentOf(cue)).toBe(expected)
+  })
+})
+
+describe('what the goals in front ask', () => {
+  const LIST = instantOf(Date.parse('2026-10-06T08:00:00.000Z'))
+  const READ = instantOf(Date.parse('2026-10-06T08:00:00.001Z'))
+  // 45 minutes twice a week, beside the piano's five times: 5 h 15 in all
+  const reading = (extra: Partial<Goal> = {}, action: Partial<Action> = {}): Goal =>
+    pianoGoal({
+      id: LIST,
+      title: 'Lire vingt livres',
+      priority: 'focus',
+      method: methodOf([playing({ id: READ, text: 'Lire', per_week: 2, ...action })]),
+      ...extra,
+    })
+  const piano = (extra: Partial<Goal> = {}) => pianoGoal({ priority: 'focus', ...extra })
+  const front = (goals: ReadonlyArray<Goal>, known = knownOn('2026-12-21')) =>
+    frontOf(Arr.map(goals, (goal) => judged(goal, known)))
+  // Three times a week at the piano over the last four weeks, and one of reading: 3 h
+  const played = ticksFrom('2026-11-23', 'k.k.k.. k.k.k.. k.k.k.. k.k.k..')
+  const read = ticksFrom('2026-11-23', '.k..... .k..... .k..... .k.....', READ)
+
+  test('more than they were ever given in one of the last four weeks, says the one that slips', () => {
+    expect(front([piano({ ticks: played }), reading({ ticks: read })])).toStrictEqual({
+      on: PIANO,
+      other: { id: LIST, title: 'Lire vingt livres' },
+      planned: 315,
+      best: 180,
+    })
+  })
+
+  test('nothing when a week held it all, counting every amount', () => {
+    const full = ticksFrom('2026-12-07', 'kkkkk..')
+    const twice = ticksFrom('2026-12-07', '.k.k...', READ)
+    expect(front([piano({ ticks: full }), reading({ ticks: twice })])).toBeNull()
+  })
+
+  test('nothing of weeks that could not hold them all', () => {
+    // The second one begun on Wednesday the 16th: no full week yet
+    const late = methodOf([playing({ id: READ, per_week: 2, from: '2026-12-16' })], {
+      from: '2026-12-16',
+    })
+    expect(front([piano({ ticks: played }), reading({ method: late })])).toBeNull()
+    // A dose given on the 16th to an older action: its minutes before are not known
+    const plain = methodOf([playing({ id: READ, per_week: 2, from: '2026-12-16' })], {
+      former: [{ ...playing({ id: READ, per_week: 2, dose: null }), until: '2026-12-15' }],
+    })
+    expect(front([piano({ ticks: played }), reading({ method: plain })])).toBeNull()
+    // Held for three weeks, 5 h 15 each; then a target raised on Thursday the 17th, and no reading
+    const held = ticksFrom('2026-11-23', 'kkkkk.. kkkkk.. kkkkk.. kkkkk..')
+    const twice = ticksFrom('2026-11-23', 'k.k.... k.k.... k.k....', READ)
+    const raised = methodOf([playing({ from: '2026-12-17', dose: { ...DOSE, target: 50 } })], {
+      former: [{ ...playing(), until: '2026-12-16' }],
+    })
+    const all = [piano({ ticks: held, method: raised }), reading({ ticks: twice })]
+    expect(front(all)).toBeNull()
+    // A whole week on it, and it can be said
+    expect(front(all, knownOn('2026-12-28'))).toMatchObject({ planned: 340 })
+    // Four weeks each with a day ill, then three of the four
+    const ill = (...days: ReadonlyArray<string>) =>
+      knownOn('2026-12-21', { resting: new Set(days) })
+    const both = [piano({ ticks: played }), reading({ ticks: read })]
+    const each = ['2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15']
+    expect(front(both, ill(...each))).toBeNull()
+    expect(front(both, ill(...Arr.drop(each, 1)))).not.toBeNull()
+  })
+
+  test('only of two goals in front, open, that ask minutes', () => {
+    const slow = piano({ ticks: played })
+    expect(front([slow])).toBeNull()
+    expect(front([slow, reading({ priority: 'maintain' })])).toBeNull()
+    expect(front([slow, reading({ state: { kind: 'dropped', on: '2026-12-20' } })])).toBeNull()
+    const pages = { unit: 'pages', target: 10, short: 2, step: 2 }
+    expect(front([slow, reading({}, { dose: pages })])).toBeNull()
+  })
+
+  test('the first of those that slip says it, of the other', () => {
+    const steady = piano({ ticks: ticksFrom('2026-11-23', 'kkkkk.. kkkkk.. kkkkk.. kkkkk..') })
+    expect(front([steady, reading()])).toMatchObject({ on: LIST, other: { id: PIANO } })
+    expect(front([reading(), piano()])).toMatchObject({ on: LIST, other: { id: PIANO } })
+  })
+})
+
+describe('what to try', () => {
+  // Three of five a week since the 23rd of November, the last seven days too
+  const THREE = ticksFrom('2026-11-23', 'k.k.k.. k.k.k.. k.k.k.. k.k.k.. k.k')
+  // Missed days of it, a Tuesday and two Saturdays
+  const MISSED = ['2026-12-01', '2026-12-12', '2026-12-19'] as const
+  const said = (why: SkipReason | null, ...days: ReadonlyArray<string>): Goal['skips'] & object =>
+    Arr.map(days, (day) => ({ action: PLAY, day, why }))
+  const lever = (
+    extra: Partial<Goal>,
+    known = knownOn(THURSDAY),
+    front: Front | null = null,
+    tried: Parameters<typeof leverOf>[2] = []
+  ) => leverOf(judged(pianoGoal(extra), known), front, tried)
+  const words = (found: Lever | null) => found && [found.kind, found.fact, found.idea, found.line]
+  const changed = (action: Partial<Action>) => {
+    const { id: _id, from: _from, ...input } = playing(action)
+    return { of: 'action', to: input }
+  }
+
+  describe('the same cause three times', () => {
+    test('no time: another moment, the first it never had', () => {
+      const found = lever({ ticks: THREE, skips: said('no_time', ...MISSED) })
+      expect(words(found)).toStrictEqual([
+        'move_slot',
+        'Trois fois en 28 jours, tu as manqué de temps.',
+        'Essaie après le déjeuner.',
+        'Garde 45 minutes, cinq fois cette semaine.',
+      ])
+      expect(found).toMatchObject({ action: PLAY, change: changed({ cue: 'après le déjeuner' }) })
+    })
+
+    test('not twice, nor once one of the days was done after all, nor when let go by', () => {
+      const twice = said('no_time', ...Arr.take(MISSED, 2))
+      expect(lever({ ticks: THREE, skips: twice })).toBeNull()
+      const late = [...THREE, { action: PLAY, day: MISSED[1] }]
+      expect(lever({ ticks: late, skips: said('no_time', ...MISSED) })).toBeNull()
+      expect(lever({ ticks: THREE, skips: said(null, ...MISSED) })).toBeNull()
+      // The 26th of November is the first of the 28 days
+      const old = said('no_time', '2026-11-24', ...Arr.take(MISSED, 2))
+      expect(lever({ ticks: THREE, skips: old })).toBeNull()
+    })
+
+    test('said of a trip, it says nothing of the days at home', () => {
+      const trip = (...days: ReadonlyArray<string>) =>
+        knownOn(THURSDAY, { away: new Map(Arr.map(days, (day) => [day, 'travel'])) })
+      const skips = said('no_time', ...MISSED)
+      expect(lever({ ticks: THREE, skips }, trip(...MISSED))).toBeNull()
+      expect(lever({ ticks: THREE, skips }, trip(MISSED[1]))).toBeNull()
+    })
+
+    test('said of an older form, it says nothing of this one', () => {
+      const now = playing({ from: '2026-12-13', cue: 'après le dîner' })
+      const method = methodOf([now], { former: [{ ...playing(), until: '2026-12-12' }] })
+      const skips = said('no_time', ...MISSED)
+      expect(lever({ method, ticks: THREE, skips })).toBeNull()
+      expect(causesOf(judged(pianoGoal({ method, skips }), knownOn(THURSDAY)), now)).toStrictEqual([
+        { why: 'no_time', times: 1 },
+      ])
+    })
+
+    test('no time again: the next moment, then a time less a week', () => {
+      const from = '2026-11-28'
+      const skips = said('no_time', ...MISSED)
+      const had = (...cues: ReadonlyArray<string>): Method['former'] =>
+        Arr.map(cues, (cue, index) => ({
+          ...playing({ cue, from: addDays('2026-10-05', 7 * index) }),
+          until: addDays('2026-10-11', 7 * index),
+        }))
+      const at = (cue: string, ...before: ReadonlyArray<string>) =>
+        lever({
+          method: methodOf([playing({ cue, from })], { former: had(...before) }),
+          ticks: THREE,
+          skips,
+        })
+      expect(at('après le déjeuner', 'après le café')?.idea).toBe('Essaie après le dîner.')
+      expect(at('le soir')?.idea).toBe('Essaie après le déjeuner.')
+      // Every moment had already, or one nobody can read
+      const less = ['Essaie quatre fois par semaine.', 'Garde 45 minutes après le dîner.']
+      const all = at('après le dîner', 'après le café', 'après le déjeuner')
+      expect(Arr.drop(words(all) ?? [], 2)).toStrictEqual(less)
+      expect(all?.change).toStrictEqual(changed({ cue: 'après le dîner', per_week: 4 }))
+      expect(at('à la fin du cours')?.idea).toBe('Essaie quatre fois par semaine.')
+    })
+
+    test('too long: a step less, or a time less when there is none', () => {
+      const skips = said('too_long', ...MISSED)
+      const found = lever({ ticks: THREE, skips })
+      expect(words(found)).toStrictEqual([
+        'cut_dose',
+        'En 28 jours, trois séances t’ont paru trop longues.',
+        'Essaie 40 minutes.',
+        'Après le café, cinq fois cette semaine.',
+      ])
+      expect(found?.change).toStrictEqual(changed({ dose: { ...DOSE, target: 40 } }))
+      const low = playing({ dose: { ...DOSE, target: 15 } })
+      const less = lever({ method: methodOf([low]), ticks: THREE, skips })
+      expect(less?.idea).toBe('Essaie quatre fois par semaine.')
+      // Once a week already: nothing to take away
+      const once = playing({ per_week: 1, dose: null })
+      expect(lever({ method: methodOf([once]), skips })).toBeNull()
+    })
+
+    test('forgotten, unclear: nothing changes but how it is prepared', () => {
+      expect(words(lever({ ticks: THREE, skips: said('forgot', ...MISSED) }))).toStrictEqual([
+        'anchor_cue',
+        'En 28 jours, tu as oublié trois séances.',
+        'Prépare tout la veille, bien en vue.',
+        'Ton repère reste «\u00A0après le café\u00A0».',
+      ])
+      const found = lever({ ticks: THREE, skips: said('unclear', ...MISSED) })
+      expect(words(found)).toStrictEqual([
+        'define_next_step',
+        'Trois fois en 28 jours, tu ne savais pas par où commencer.',
+        'Note le premier pas à faire.',
+        'Choisis-le à la fin de la séance d’avant.',
+      ])
+      expect(found?.change).toBeNull()
+    })
+
+    test('tired: the morning in place of an evening, else the days without a long run', () => {
+      const skips = said('tired', ...MISSED)
+      const evening = playing({ cue: 'après le dîner' })
+      const found = lever({ method: methodOf([evening]), ticks: THREE, skips })
+      expect(words(found)).toStrictEqual([
+        'avoid_heavy_days',
+        'Trois fois en 28 jours, la fatigue a pris le dessus.',
+        'Essaie le matin, les jours sans sortie longue.',
+        'Garde 45 minutes, cinq fois cette semaine.',
+      ])
+      expect(found?.change).toStrictEqual(changed({ cue: 'le matin' }))
+      const back = methodOf([{ ...evening, from: '2026-11-20' }], {
+        former: [{ ...playing(), until: '2026-11-19' }],
+      })
+      for (const method of [methodOf(), back]) {
+        const kept = lever({ method, ticks: THREE, skips })
+        expect(kept?.idea).toBe('Choisis les jours sans sortie longue.')
+        expect(kept?.change).toBeNull()
+      }
+    })
+
+    test('the most said first, then in the order they are offered', () => {
+      const more = ['2026-12-03', '2026-12-05', '2026-12-08', '2026-12-10']
+      const both = (times: number) => [
+        ...said('no_time', ...MISSED),
+        ...said('forgot', ...Arr.take(more, times)),
+      ]
+      expect(lever({ ticks: THREE, skips: both(2) })?.kind).toBe('move_slot')
+      expect(lever({ ticks: THREE, skips: both(3) })?.kind).toBe('anchor_cue')
+      expect(lever({ ticks: THREE, skips: both(4) })?.fact).toBe(
+        'En 28 jours, tu as oublié quatre séances.'
+      )
+    })
+
+    test('of an action without a dose, in times', () => {
+      const plain = methodOf([playing({ dose: null })])
+      const found = (why: SkipReason) =>
+        words(lever({ method: plain, ticks: THREE, skips: said(why, ...MISSED) }))
+      expect(Arr.drop(found('no_time') ?? [], 2)).toStrictEqual([
+        'Essaie après le déjeuner.',
+        'Toujours cinq fois cette semaine.',
+      ])
+      expect(found('forgot')?.[1]).toBe('En 28 jours, tu as oublié trois fois.')
+      expect(Arr.drop(found('too_long') ?? [], 1)).toStrictEqual([
+        'Trois fois en 28 jours, c’était trop long.',
+        'Essaie quatre fois par semaine.',
+        'Toujours après le café.',
+      ])
+      expect(found('unclear')?.[3]).toBe('Choisis-le dès la fois d’avant.')
+    })
+  })
+
+  // cspell:disable
+  describe('held but short', () => {
+    // The two weeks to the 23rd of December
+    const since = (written: string) => ticksFrom('2026-12-10', written)
+
+    test('a step less, though the times are held', () => {
+      const found = lever({ ticks: since('tttt... tttt...') })
+      expect(words(found)).toStrictEqual([
+        'lower_target',
+        'Tu as tenu 8 séances sur 10 et fait 2 h 40 sur 7 h 30.',
+        'Essaie 40 minutes après le café.',
+        'Garde cinq séances par semaine.',
+      ])
+      expect(found?.change).toStrictEqual(changed({ dose: { ...DOSE, target: 40 } }))
+      expect(lever({ ticks: since('kkss... kkss...') })?.kind).toBe('lower_target')
+    })
+
+    test('not from 55 % of the minutes, nor under 70 % of the times', () => {
+      // Five whole and two short: 245 minutes of 450; a third short one makes them 255
+      expect(lever({ ticks: since('kkks... kks....') })?.kind).toBe('lower_target')
+      expect(lever({ ticks: since('kkks... kkss...') })).toBeNull()
+      expect(lever({ ticks: since('sss.... sss....') })).toBeNull()
+    })
+
+    test('nothing of a week away or in bed, nor of a form under two weeks old, nor at its floor', () => {
+      const week = Arr.makeBy(7, (n) => addDays('2026-12-10', n))
+      const away = new Map(Arr.map(week, (day) => [day, 'travel'] as const))
+      const ticks = since('sssss.. kkkk...')
+      expect(lever({ ticks }, knownOn(THURSDAY, { away }))).toBeNull()
+      // Short all the same while in bed, then three whole ones: 3 of 5, and 60 % of the minutes
+      const ill = knownOn(THURSDAY, { resting: new Set(week) })
+      expect(lever({ ticks: since('sssss.. kkk....') }, ill)).toBeNull()
+      const young = methodOf([playing({ from: '2026-12-11' })], {
+        former: [{ ...playing({ cue: 'le soir' }), until: '2026-12-10' }],
+      })
+      expect(lever({ method: young, ticks: since('tttt... tttt...') })).toBeNull()
+      const low = methodOf([playing({ dose: { unit: 'min', target: 45, short: 10, step: 40 } })])
+      expect(lever({ method: low, ticks: since('tttt... tttt...') })).toBeNull()
+    })
+  })
+  // cspell:enable
+
+  test('away for most of the week from today: the short version, for an action that has one', () => {
+    const away = (way: 'holiday' | 'travel', ...days: ReadonlyArray<string>) =>
+      knownOn(THURSDAY, { away: new Map(Arr.map(days, (day) => [day, way])) })
+    const until = (last: string) => daysIn({ from: '2026-12-22', to: last })
+    const skips = said('no_time', ...MISSED)
+    // Four days of the seven, today's included
+    expect(words(lever({ ticks: THREE, skips }, away('travel', ...until(SUNDAY))))).toStrictEqual([
+      'use_short',
+      'Tu es en déplacement cette semaine.',
+      'Essaie les séances de 10 minutes.',
+      'Elles comptent pour la régularité. La cible reste à 45 minutes.',
+    ])
+    expect(lever({ ticks: THREE }, away('holiday', ...until('2026-12-31')))?.fact).toBe(
+      'Tu es en vacances cette semaine.'
+    )
+    // Back home, or nearly; not gone yet; without a short version
+    expect(lever({ ticks: THREE }, away('travel', ...until('2026-12-23')))).toBeNull()
+    expect(lever({ ticks: THREE }, away('travel', ...until('2026-12-26')))).toBeNull()
+    const ahead = daysIn({ from: '2026-12-25', to: '2026-12-31' })
+    expect(lever({ ticks: THREE }, away('travel', ...ahead))).toBeNull()
+    const plain = methodOf([playing({ dose: null })])
+    expect(lever({ method: plain, ticks: THREE }, away('travel', ...until(SUNDAY)))).toBeNull()
+  })
+
+  test('too much asked: the other goal kept going', () => {
+    const other = { id: SING, title: 'Lire vingt livres' }
+    const front: Front = { on: PIANO, other, planned: 420, best: 300 }
+    const found = lever({ ticks: THREE }, knownOn(THURSDAY), front)
+    expect(words(found)).toStrictEqual([
+      'narrow_focus',
+      'Tu prévois 7 h par semaine. Ton maximum sur les quatre dernières est de 5 h.',
+      'Passe «\u00A0Lire vingt livres\u00A0» en entretien.',
+      'Garde juste le minimum pour laisser du temps à celui-ci.',
+    ])
+    expect(found?.change).toStrictEqual({ of: 'goal', id: SING, priority: 'maintain' })
+    // Said by another goal
+    expect(lever({ ticks: THREE }, knownOn(THURSDAY), { ...front, on: SING })).toBeNull()
+  })
+
+  test('no next step, on a goal with milestones under 60 %', () => {
+    const milestones = [{ id: PLAY, text: 'La première page', by: '2027-02-01', done: null }]
+    // Two of five over the last seven days, half of the four weeks
+    const ticks = ticksFrom('2026-11-23', 'k.k.k.. k.k.k.. k.k.k.. k.k.k.. ..k')
+    expect(words(lever({ ticks, milestones }))).toStrictEqual([
+      'define_next_step',
+      'Tu as tenu 2 séances sur 5 ces sept derniers jours. La prochaine étape reste à définir.',
+      'Choisis un premier pas précis.',
+      'Note-le dans «\u00A0Prochaine étape\u00A0».',
+    ])
+    expect(lever({ ticks, milestones, next_step: 'Les huit premières mesures' })).toBeNull()
+    expect(lever({ ticks })).toBeNull()
+    expect(lever({ ticks: THREE, milestones })).toBeNull()
+    // Two weeks away with nothing done, back on the Tuesday, both days done since
+    const trip = daysIn({ from: '2026-12-08', to: '2026-12-21' })
+    const away = new Map(Arr.map(trip, (day) => [day, 'holiday'] as const))
+    const back = [...ticksFrom('2026-11-23', 'kkkk... kkkk...'), ...ticksFrom('2026-12-22', 'kk')]
+    expect(lever({ ticks: back, milestones }, knownOn(THURSDAY, { away }))).toBeNull()
+  })
+
+  describe('fewer sessions on hard days', () => {
+    // The 56 days to the 23rd of December, from Thursday the 29th of October: the first 17 of them
+    // hard; four sessions on those, twenty-three on the others, two of them in the last seven days
+    const FIRST = '2026-10-29'
+    const HARD = 17
+    const days = Arr.makeBy(56, (n) => addDays(FIRST, n))
+    const onHard = Arr.take(days, 4)
+    const onOthers = [...Arr.take(Arr.drop(days, HARD), 21), addDays(FIRST, 50), addDays(FIRST, 52)]
+    const ticks = Arr.map([...onHard, ...onOthers], (day) => ({ action: PLAY, day }))
+    const hardUntil = (count: number, known: ReadonlyArray<string> = days) =>
+      new Map(Arr.map(known, (day, index) => [day, index < count] as const))
+    const hard = hardUntil(HARD)
+
+    test('the short version comes first on them', () => {
+      const found = lever({ ticks }, knownOn(THURSDAY, { hard }))
+      expect(words(found)).toStrictEqual([
+        'auto_short',
+        'Sur 56 jours, tu as tenu 4 séances sur 12 les jours de nuit courte ou de grosse séance de sport, et 23 sur 28 les autres jours.',
+        'Commence par 10 minutes les jours difficiles.',
+        'La version courte passe en premier. Ta cible reste à 45 minutes.',
+      ])
+      expect(found?.change).toBeNull()
+    })
+
+    test('not under 56 days known, nor eight of a kind, nor without a short version', () => {
+      const under = (known: Known) => lever({ ticks }, known)
+      expect(under(knownOn(THURSDAY, { hard: hardUntil(HARD, Arr.drop(days, 1)) }))).toBeNull()
+      expect(under(knownOn(THURSDAY, { hard: hardUntil(7) }))).toBeNull()
+      // A day in bed or away, done or not, says nothing
+      for (const day of [addDays(FIRST, 1), addDays(FIRST, 5)]) {
+        expect(under(knownOn(THURSDAY, { hard, resting: new Set([day]) }))).toBeNull()
+        expect(under(knownOn(THURSDAY, { hard, away: new Map([[day, 'travel']]) }))).toBeNull()
+      }
+      const plain = methodOf([playing({ dose: null })])
+      expect(lever({ method: plain, ticks }, knownOn(THURSDAY, { hard }))).toBeNull()
+    })
+
+    test('not when hard days hold as well, or better', () => {
+      const every = Arr.map(days, (day) => [day, false] as const)
+      const better = new Map([...every, ...Arr.map(onOthers, (day) => [day, true] as const)])
+      expect(lever({ ticks }, knownOn(THURSDAY, { hard: better }))).toBeNull()
+    })
+  })
+
+  describe('on which action, and when', () => {
+    const singing = playing({ id: SING, text: 'Chanter', per_week: 2, dose: null })
+
+    test('the first rule that holds, whichever action it is of', () => {
+      // Nothing of the second action: it is the weakest, and nobody said why
+      const method = methodOf([playing(), singing])
+      const found = lever({ method, ticks: THREE, skips: said('no_time', ...MISSED) })
+      expect(found).toMatchObject({ kind: 'move_slot', action: PLAY })
+    })
+
+    test('for the same rule, the weakest action first', () => {
+      const method = methodOf([playing(), singing])
+      const mine = said('no_time', ...MISSED)
+      const skips = [...mine, ...Arr.map(mine, (skip) => ({ ...skip, action: SING }))]
+      expect(lever({ method, ticks: THREE, skips })).toMatchObject({ action: SING })
+    })
+
+    test('never of one that holds, nor of a goal that does', () => {
+      const every = ticksFrom('2026-11-23', 'kkkkk.. kkkkk.. kkkkk.. kkkk... kkk')
+      const skips = said('no_time', '2026-11-28', '2026-12-05', '2026-12-12')
+      expect(lever({ ticks: every, skips })).toBeNull()
+      const method = methodOf([playing(), singing])
+      expect(lever({ method, ticks: every, skips })).toBeNull()
+    })
+
+    test('nothing in the first week, without data, or when it is followed without a result', () => {
+      const skips = said('no_time', '2026-12-19', '2026-12-20', '2026-12-22')
+      const young = methodOf([playing({ from: '2026-12-18' })], { from: '2026-12-18' })
+      expect(lever({ method: young, skips })).toBeNull()
+      const measure = { label: 'Morceaux', unit: '', start: 0, target: 5 }
+      const stuck = { measure: { ...measure, values: [{ day: '2026-12-20', value: 0 }] } }
+      const ticks = ticksFrom('2026-11-23', 'tttt... tttt... tttt... tttt... ttt')
+      expect(lever({ ticks })?.kind).toBe('lower_target')
+      expect(lever({ ticks, ...stuck })).toBeNull()
+    })
+
+    test('nor what was tried on it lately: the next one', () => {
+      const skips = [
+        ...said('no_time', ...MISSED),
+        ...said('forgot', '2026-12-03', '2026-12-05', '2026-12-08'),
+      ]
+      const after = (...tried: Parameters<typeof leverOf>[2]) =>
+        lever({ ticks: THREE, skips }, knownOn(THURSDAY), null, tried)?.kind
+      expect(after()).toBe('anchor_cue')
+      expect(after({ action: PLAY, lever: 'anchor_cue' })).toBe('move_slot')
+      expect(after({ action: SING, lever: 'anchor_cue' })).toBe('anchor_cue')
+      expect(
+        after({ action: PLAY, lever: 'anchor_cue' }, { action: PLAY, lever: 'move_slot' })
+      ).toBeUndefined()
+    })
+  })
+})

@@ -1,14 +1,17 @@
-import { Array as Arr, Effect } from 'effect'
+import { Array as Arr, Effect, Option } from 'effect'
 
+import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import { parisMinutesFromNoon } from '../days.ts'
 import { Database } from '../db.ts'
 import type { Feature } from '../features.ts'
 import { isActiveOn, restingOn } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
+import { dayType } from '../nutrition/day-type.ts'
+import type { DatedSession } from '../nutrition/nutrition.ts'
 import type { DailyRow } from '../tables.ts'
 
 import { daysIn } from './adherence.ts'
-import type { Span } from './adherence.ts'
+import type { Away, Span } from './adherence.ts'
 import { METRICS } from './goal.ts'
 import type { Metric } from './goal.ts'
 
@@ -114,10 +117,37 @@ export const restingDays = (
 export const awayDays = (
   statuses: ReadonlyArray<StatusPeriod>,
   span: Span
-): ReadonlySet<string> => {
-  const trips = Arr.filter(statuses, ({ kind }) => kind === 'travel' || kind === 'holiday')
-  return new Set(
-    Arr.filter(daysIn(span), (day) => Arr.some(trips, (trip) => isActiveOn(trip, day)))
+): ReadonlyMap<string, Away> => {
+  const trips = Arr.flatMap(statuses, ({ kind, ...period }) =>
+    kind === 'travel' || kind === 'holiday' ? [{ ...period, kind }] : []
+  )
+  return new Map(
+    Arr.flatMap(daysIn(span), (day) =>
+      Option.match(
+        Arr.findFirst(trips, (trip) => isActiveOn(trip, day)),
+        { onNone: () => [], onSome: ({ kind }) => [[day, kind] as const] }
+      )
+    )
+  )
+}
+
+// Whether each day was a hard one: after a night under SHORT_NIGHT_H, or with a hard or a long session.
+// A day whose night nobody knows is hard by its sessions, or absent
+export const hardDays = (
+  nights: ReadonlyMap<string, number>,
+  sessions: ReadonlyArray<DatedSession>,
+  span: Span
+): ReadonlyMap<string, boolean> => {
+  const done = Arr.groupBy(sessions, (session) => session.day)
+  return new Map(
+    Arr.flatMap(daysIn(span), (day) => {
+      const night = nights.get(day)
+      const { type } = dayType(done[day] ?? [], [], null)
+      const isHard = type === 'long' || type === 'quality'
+      return isHard || night !== undefined
+        ? [[day, isHard || (night !== undefined && night < SHORT_NIGHT_H)] as const]
+        : []
+    })
   )
 }
 

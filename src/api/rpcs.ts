@@ -15,10 +15,14 @@ import {
   AdaptedActionJson,
   AmountJson,
   GoalInputJson,
+  MilestoneChangeJson,
   PlanJson,
+  SkipReasonJson,
   StateKindJson,
 } from '../goals/goal.ts'
-import type { Goal, Plan } from '../goals/goal.ts'
+import type { DayNote, Goal, Plan } from '../goals/goal.ts'
+import type { Replaced } from '../goals/goals.ts'
+import type { ActionVariant } from '../goals/plans.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import type { JournalNote } from '../journal/note.ts'
 import { MealJson } from '../meals/meal.ts'
@@ -314,16 +318,17 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('Goals', { success: Json<GoalsView>(), error: Refused }),
   Rpc.make('CreateGoal', { payload: GoalInputJson, success: Json<Goal>(), error: Refused }),
   Rpc.make('EditGoal', {
+    // Each only when it is said: the others stay, or what the page shows in their place is worked out
     payload: {
       id: InstantSchema,
-      title: GoalInputJson.fields.title,
-      why: GoalInputJson.fields.why,
+      title: opt(GoalInputJson.fields.title),
+      why: opt(GoalInputJson.fields.why),
       obstacle: GoalInputJson.fields.obstacle,
-      by: GoalInputJson.fields.by,
-      // Each only when it is said: what the page shows in its place is worked out
+      by: opt(GoalInputJson.fields.by),
       needs_body: GoalInputJson.fields.needs_body,
       priority: GoalInputJson.fields.priority,
       result_after_days: GoalInputJson.fields.result_after_days,
+      next_step: GoalInputJson.fields.next_step,
     },
     success: Json<Goal>(),
     error: Refused,
@@ -343,19 +348,34 @@ export class WebRpcs extends RpcGroup.make(
     success: Json<Goal>(),
     error: Refused,
   }),
+  // A day of an action by hand: done, or not, and why (null: the question was let go by); what it held
+  // before comes back with the goal, to undo it
   Rpc.make('TickAction', {
     payload: {
       id: InstantSchema,
       action: InstantSchema,
       day: StatusDay,
       done: Schema.Boolean,
-      amount: Schema.optionalKey(AmountJson),
+      amount: opt(AmountJson),
+      why: opt(Schema.NullOr(SkipReasonJson)),
     },
+    success: Json<Replaced<DayNote>>(),
+    error: Refused,
+  }),
+  // The measure's value of a day, null to take it away; the one before it comes back too
+  Rpc.make('NoteValue', {
+    payload: { id: InstantSchema, day: StatusDay, value: Schema.NullOr(Schema.Finite) },
+    success: Json<Replaced<number>>(),
+    error: Refused,
+  }),
+  Rpc.make('SetMilestone', {
+    payload: { id: InstantSchema, change: MilestoneChangeJson },
     success: Json<Goal>(),
     error: Refused,
   }),
-  Rpc.make('NoteValue', {
-    payload: { id: InstantSchema, day: StatusDay, value: Schema.Finite },
+  // The proposal of a goal's card, taken up as it was read: refused once it is another one
+  Rpc.make('StartChallenge', {
+    payload: { id: InstantSchema, action: InstantSchema, lever: Text(40), idea: Text(300) },
     success: Json<Goal>(),
     error: Refused,
   }),
@@ -363,6 +383,12 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('ProposePlans', {
     payload: { id: InstantSchema },
     success: Json<ReadonlyArray<Plan>>(),
+    error: Refused,
+  }),
+  // Three variants of one action asked of Claude, nothing saved
+  Rpc.make('ProposeVariants', {
+    payload: { id: InstantSchema, action: InstantSchema },
+    success: Json<ReadonlyArray<ActionVariant>>(),
     error: Refused,
   }),
 

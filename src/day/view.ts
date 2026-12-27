@@ -218,7 +218,7 @@ const actionsOf = (
           Arr.last(days),
           Option.filter(
             ({ day, state }) =>
-              day === today && (isDone(state) || (state === 'open' && !isHeld(this_week)))
+              day === today && (isDone(state) || (state === 'open' && !isHeld(this_week.rate)))
           ),
           Option.match({
             onNone: () => [],

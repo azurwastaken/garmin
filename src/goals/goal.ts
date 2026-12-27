@@ -7,6 +7,7 @@ import {
   Schema,
   SchemaTransformation,
   String as Str,
+  Struct,
   pipe,
 } from 'effect'
 
@@ -21,9 +22,10 @@ import { fieldNumber, typedNumber } from '../numbers.ts'
 import { Between, Text } from '../nutrition/plan.ts'
 
 // A life goal, without I/O: its method (one to three actions, each with its cue, its times a week
-// and a check when the app's data can tell), the methods already tried, the days ticked by hand
-// and the values of its measure. Data/goals.json holds them all (see goals.ts); every change here
-// is a pure function of the goal, a refusal a French sentence for the page.
+// and a check when the app's data can tell), the methods already tried, the days ticked by hand or
+// skipped, the challenges taken up, its milestones and the values of its measure. Data/goals.json
+// holds them all (see goals.ts); every change here is a pure function of the goal, a refusal a French
+// sentence for the page.
 
 // What a metric must be at least, a night's sleep in hours and the meals of a day among four
 const AT_LEAST = {
@@ -126,12 +128,15 @@ const DoseJson = Schema.Struct({
 }).check(Schema.makeFilter((dose) => dose.short < dose.target || SHORT_OVER))
 export type Dose = typeof DoseJson.Type
 
+// The times a week an action is due
+const PerWeekJson = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 7 }))
+
 const actionOf = <C extends Schema.Top, D extends Schema.Top>(check: C, dose: D) =>
   Schema.Struct({
     text: Text(200),
     // When it is done: « après le déjeuner »
     cue: Text(200),
-    per_week: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 7 })),
+    per_week: PerWeekJson,
     check,
     dose,
   })
@@ -155,17 +160,16 @@ type AdaptedAction = typeof AdaptedActionJson.Type
 export const PlanJson = planOf(ActionInputJson)
 export type Plan = typeof PlanJson.Type
 
-// What Claude may propose while some parts are off, as `followable` takes it: an action read from one
-// of these metrics, or one ticked by hand. Two shapes, so that the JSON Schema it is held to says it
-export const proposedPlanOf = (metrics: ReadonlyArray<Metric>) => {
+// An action Claude may propose while some parts are off, as `followable` takes it: read from one of
+// these metrics, or ticked by hand. Two shapes, so that the JSON Schema it is held to says it
+export const proposedActionOf = (metrics: ReadonlyArray<Metric>) => {
   const checks = Arr.filter(CHECKS, (check) => metrics.includes(check.fields.metric.literal))
-  return planOf(
-    Schema.Union([
-      actionOf(Schema.Union(checks), Schema.Null),
-      actionOf(Schema.Null, Schema.NullOr(DoseJson)),
-    ])
-  )
+  return Schema.Union([
+    actionOf(Schema.Union(checks), Schema.Null),
+    actionOf(Schema.Null, Schema.NullOr(DoseJson)),
+  ])
 }
+export const proposedPlanOf = (metrics: ReadonlyArray<Metric>) => planOf(proposedActionOf(metrics))
 
 export const doseOf = (action: Pick<ActionInput, 'dose'>): Dose | null => action.dose ?? null
 
@@ -234,13 +238,60 @@ export const PriorityJson = Schema.Literals(['focus', 'maintain'])
 export const ResultAfterJson = Schema.Int.check(Schema.isBetween({ minimum: 7, maximum: 365 }))
 const isResultAfter = Schema.is(ResultAfterJson)
 
+// The one thing to do next
+export const NextStepJson = Schema.NullOr(Text(200))
+
 // What the person may say of a goal besides, absent until then
 const saidFields = {
   // An injury excuses the goal's days, or not (see needsBody)
   needs_body: Schema.optionalKey(Schema.Boolean),
   priority: Schema.optionalKey(PriorityJson),
   result_after_days: Schema.optionalKey(ResultAfterJson),
+  next_step: Schema.optionalKey(NextStepJson),
 }
+
+// A first result on the way: by when, and the day it was reached; null: no date, not yet
+const milestoneFields = {
+  text: Text(200),
+  by: Schema.NullOr(StatusDay),
+  done: Schema.NullOr(StatusDay),
+}
+const MilestoneJson = Schema.Struct({ id: InstantSchema, ...milestoneFields })
+export type Milestone = typeof MilestoneJson.Type
+
+// One milestone at a time, so that a page left open never drops those added since: without an id it is
+// added; with its id what is given of it changes, the rest left as another device put it, or it is taken
+// away (to null)
+const MilestoneInputJson = Schema.Struct(milestoneFields)
+export const MilestoneEditJson = MilestoneInputJson.mapFields(Struct.map(Schema.optionalKey))
+export const MilestoneChangeJson = Schema.Union([
+  Schema.Struct({ milestone: Schema.Null, to: MilestoneInputJson }),
+  Schema.Struct({ milestone: InstantSchema, to: Schema.NullOr(MilestoneEditJson) }),
+])
+export type MilestoneChange = typeof MilestoneChangeJson.Type
+
+// Why an action was skipped, one of five
+export const SkipReasonJson = Schema.Literals(['forgot', 'no_time', 'tired', 'too_long', 'unclear'])
+export type SkipReason = typeof SkipReasonJson.Type
+
+// A day an action went by undone; why null: the question was let go by, and is not asked again
+const SkipJson = Schema.Struct({
+  action: InstantSchema,
+  day: StatusDay,
+  why: Schema.NullOr(SkipReasonJson),
+})
+
+// Seven days of trying something on an action, in the words accepted; how it went is worked out from
+// the days (see challenges.ts). The lever is any text, not one of a list: an older version of the app
+// must still read the file
+const ChallengeJson = Schema.Struct({
+  id: InstantSchema,
+  action: InstantSchema,
+  lever: Text(40),
+  idea: Text(300),
+  from: StatusDay,
+})
+export type Challenge = typeof ChallengeJson.Type
 
 const GoalJson = Schema.Struct({
   id: InstantSchema,
@@ -271,6 +322,10 @@ const GoalJson = Schema.Struct({
       amount: Schema.optionalKey(AmountJson),
     })
   ),
+  // Absent from the goals written before they were
+  milestones: Schema.optionalKey(Schema.Array(MilestoneJson)),
+  skips: Schema.optionalKey(Schema.Array(SkipJson)),
+  challenges: Schema.optionalKey(Schema.Array(ChallengeJson)),
 })
 export type Goal = typeof GoalJson.Type
 export type OpenGoal = Goal & { readonly state: { readonly kind: 'open' } }
@@ -407,10 +462,13 @@ const methodFrom = (goal: Goal, plan: Plan, at: number): Method => {
   }
 }
 
+// An action as it was asked for
+export const inputOf = ({ id: _id, from: _from, ...input }: Action): ActionInput => input
+
 const planOfMethod = (method: Method): Plan => ({
   name: method.name,
   why: method.why,
-  actions: Arr.map(method.actions, ({ id: _id, from: _from, ...action }) => action),
+  actions: Arr.map(method.actions, inputOf),
 })
 
 // Opened again: the same day nothing is lost; on a later one its method goes to the ones tried,
@@ -453,8 +511,46 @@ export const editedGoal = (
     ? Result.fail(PAST)
     : Result.succeed({ ...goal, ...edit })
 
-// The one followed goes to the ones tried, until yesterday; one that began today leaves no trace,
-// its ticks with it: nobody tried it
+const MAX_MILESTONES = 20
+
+const byDate = Order.mapInput(
+  Order.String,
+  // One without a date comes after every other
+  ({ by, done }: Milestone) => by ?? done ?? '9999-12-31'
+)
+
+// A goal's milestones by their date, one of them added, changed or taken away
+export const withMilestone = (
+  goal: OpenGoal,
+  { milestone: id, to }: MilestoneChange,
+  at: number
+): Result.Result<Goal, string> => {
+  const milestones = goal.milestones ?? []
+  const withOne = (others: ReadonlyArray<Milestone>, one: Milestone): Result.Result<Goal, string> =>
+    one.done !== null && one.done > todayOf(at)
+      ? Result.fail('Un jalon ne s’atteint pas un jour à venir.')
+      : Result.succeed({ ...goal, milestones: Arr.sort([...others, one], byDate) })
+  if (id === null) {
+    const taken = new Set(Arr.map(milestones, (one) => one.id))
+    return milestones.length >= MAX_MILESTONES
+      ? Result.fail('Vingt jalons au plus : retire-en un d’abord.')
+      : withOne(milestones, { id: freeInstant(taken, at), ...to })
+  }
+  const others = Arr.filter(milestones, (one) => one.id !== id)
+  return Option.match(
+    Arr.findFirst(milestones, (one) => one.id === id),
+    {
+      onNone: () => Result.fail('Ce jalon n’existe plus.'),
+      onSome: (held) =>
+        to === null
+          ? Result.succeed({ ...goal, milestones: others })
+          : withOne(others, { ...held, ...to }),
+    }
+  )
+}
+
+// The one followed goes to the ones tried, until yesterday; one that began today leaves no trace, all
+// that was said of its actions with it: nobody tried it
 export const withMethod = (goal: OpenGoal, plan: Plan, at: number): Goal => {
   const followed = goal.method
   const next = methodFrom(goal, plan, at)
@@ -463,10 +559,13 @@ export const withMethod = (goal: OpenGoal, plan: Plan, at: number): Goal => {
   }
   if (followed.from === next.from) {
     const gone = new Set(Arr.map(followed.actions, (action) => action.id))
+    const isLeft = ({ action }: { readonly action: Instant }) => !gone.has(action)
     return {
       ...goal,
       method: next,
-      ticks: Arr.filter(goal.ticks, (tick) => !gone.has(tick.action)),
+      ticks: Arr.filter(goal.ticks, isLeft),
+      ...(goal.skips && { skips: Arr.filter(goal.skips, isLeft) }),
+      ...(goal.challenges && { challenges: Arr.filter(goal.challenges, isLeft) }),
     }
   }
   return {
@@ -477,7 +576,7 @@ export const withMethod = (goal: OpenGoal, plan: Plan, at: number): Goal => {
 }
 
 // An action of the method followed, and that method
-const followedAction = (
+export const followedAction = (
   goal: Goal,
   id: Instant
 ): Result.Result<{ readonly method: Method; readonly action: Action }, string> => {
@@ -493,9 +592,9 @@ const followedAction = (
 }
 
 // One action changed in place: the same method, its history kept, this action counted from today.
-// The form it had stays with its last day, yesterday; a form begun today leaves no trace. What was
-// noted today goes when the action is no longer counted in its unit; its dose given up, a day already
-// done is still ticked
+// The form it had stays with its last day, yesterday; a form begun today leaves no trace, nor does the
+// challenge begun with it. What was noted today goes when the action is no longer counted in its unit;
+// its dose given up, a day already done is still ticked
 export const withAction = (
   goal: OpenGoal,
   id: Instant,
@@ -515,9 +614,11 @@ export const withAction = (
       }
       return amount >= had.short ? [ticked] : []
     }
+    const isOlder = ({ action: on, from }: Challenge) => on !== id || from !== today
     return {
       ...goal,
       ticks: Arr.flatMap(goal.ticks, stillTicked),
+      ...(goal.challenges && { challenges: Arr.filter(goal.challenges, isOlder) }),
       method: {
         ...method,
         actions: Arr.map(method.actions, (one) =>
@@ -530,6 +631,17 @@ export const withAction = (
       },
     }
   })
+
+// Seven days of trying something on one of its actions, from today
+export const withChallenge = (
+  goal: OpenGoal,
+  tried: Pick<Challenge, 'action' | 'idea' | 'lever'>,
+  at: number
+): Goal => {
+  const challenges = goal.challenges ?? []
+  const id = freeInstant(new Set(Arr.map(challenges, (one) => one.id)), at)
+  return { ...goal, challenges: [...challenges, { id, ...tried, from: todayOf(at) }] }
+}
 
 // A form of an action: the first day of the forms it goes on with, its last day (null: in force)
 export interface Form {
@@ -579,71 +691,131 @@ export const formsOf = (method: Method, action: Action): Arr.NonEmptyReadonlyArr
   return Arr.append(former, nextForm(Option.getOrNull(Arr.last(former)), action, null))
 }
 
+// The present one with those it goes on with: its run
+export const runOf = (forms: Arr.NonEmptyReadonlyArray<Form>): Arr.NonEmptyReadonlyArray<Form> => {
+  const now = Arr.lastNonEmpty(forms)
+  return Arr.append(
+    Arr.filter(Arr.initNonEmpty(forms), (form) => form.since === now.since),
+    now
+  )
+}
+
 // The one in force on a day, none before the first
 export const formOn = (forms: ReadonlyArray<Form>, day: string): Option.Option<Form> =>
   Arr.findLast(forms, (form) => form.action.from <= day)
 
-// A day of an action ticked or unticked; amount: the day's total, in its dose's unit
+// What is said by hand of a day of an action: done, amount its total in its dose's unit; or not done,
+// and why (null: the question was let go by); not done and no why, nothing is said of it any more
 export interface Tick {
   readonly action: Instant
   readonly day: string
   readonly done: boolean
   readonly amount?: number
+  readonly why?: SkipReason | null
 }
 
-// A tick is for today or one of the 28 days before, from the action's first day, by hand only. Its
-// amount is for a day the action had a dose
-export const withTick = (goal: OpenGoal, tick: Tick, at: number): Result.Result<Goal, string> =>
-  Result.flatMap(followedAction(goal, tick.action), ({ method, action }) => {
+interface HandDay {
+  readonly action: Instant
+  readonly day: string
+}
+
+const isSameDay = (one: HandDay) => (other: HandDay) =>
+  other.action === one.action && other.day === one.day
+
+// The forms of an action of which something is said by hand of a day: today or one of the 28 days
+// before, from its first day; what is read from the data says itself
+const handForms = (
+  goal: OpenGoal,
+  { action: id, day }: HandDay,
+  at: number
+): Result.Result<Arr.NonEmptyReadonlyArray<Form>, string> =>
+  Result.flatMap(followedAction(goal, id), ({ method, action }) => {
     const today = todayOf(at)
     if (action.check !== null) {
       return Result.fail('Cette action se lit dans tes données : elle ne se coche pas.')
     }
-    if (tick.day > today) {
+    if (day > today) {
       return Result.fail('Un jour à venir ne se coche pas.')
     }
-    if (tick.day < addDays(today, -28)) {
+    if (day < addDays(today, -28)) {
       return Result.fail('Un jour se coche jusqu’à 28 jours en arrière.')
     }
     const forms = formsOf(method, action)
-    if (tick.day < Arr.lastNonEmpty(forms).since) {
-      return Result.fail('Ce jour est avant le début de cette action.')
-    }
-    const { done, ...noted } = tick
-    const dosed = Option.exists(formOn(forms, tick.day), (form) => doseOf(form.action) !== null)
+    return day < Arr.lastNonEmpty(forms).since
+      ? Result.fail('Ce jour est avant le début de cette action.')
+      : Result.succeed(forms)
+  })
+
+// The amount of a tick is for a day the action had a dose. A day done keeps the cause it was given
+// before, which says nothing while it is done (see levers.ts); one skipped is no longer done
+export const withTick = (goal: OpenGoal, tick: Tick, at: number): Result.Result<Goal, string> =>
+  Result.flatMap(handForms(goal, tick, at), (forms) => {
+    const { action, day, done, why, ...noted } = tick
+    const dosed = Option.exists(formOn(forms, day), (form) => doseOf(form.action) !== null)
     if (noted.amount !== undefined && !dosed) {
       return Result.fail('Ce jour-là, cette action n’avait pas de durée : coche-la sans durée.')
     }
-    const others = Arr.filter(
-      goal.ticks,
-      (other) => other.action !== tick.action || other.day !== tick.day
-    )
-    return Result.succeed({ ...goal, ticks: done ? [...others, noted] : others })
+    if (done && why !== undefined) {
+      return Result.fail('Une séance faite n’a pas été sautée.')
+    }
+    const isOther = (other: HandDay) => !isSameDay(tick)(other)
+    const ticks = Arr.filter(goal.ticks, isOther)
+    if (done) {
+      return Result.succeed({ ...goal, ticks: [...ticks, { action, day, ...noted }] })
+    }
+    const skips = goal.skips && Arr.filter(goal.skips, isOther)
+    return Result.succeed({
+      ...goal,
+      ticks,
+      ...(skips && { skips }),
+      ...(why !== undefined && { skips: [...(skips ?? []), { action, day, why }] }),
+    })
   })
+
+// What a day of an action holds, said by hand: sent again as a tick, it puts the day back
+export type DayNote =
+  | { readonly done: true; readonly amount?: number }
+  | { readonly done: false; readonly why: SkipReason | null }
+
+export const dayNoteOf = (goal: Goal, hand: HandDay): DayNote | null =>
+  pipe(
+    Arr.findFirst(goal.ticks, isSameDay(hand)),
+    Option.map(({ action: _action, day: _day, ...noted }): DayNote => ({ done: true, ...noted })),
+    Option.orElse(() =>
+      Option.map(Arr.findFirst(goal.skips ?? [], isSameDay(hand)), ({ why }): DayNote => ({
+        done: false,
+        why,
+      }))
+    ),
+    Option.getOrNull
+  )
 
 // Values by their day, the earliest first
 export const byDay = Order.mapInput(Order.String, (value: { readonly day: string }) => value.day)
 
-// The measure's value of a day, the one noted before replaced
+// The measure's value of a day, null when none was noted
+export const notedOn = ({ measure }: Goal, day: string): number | null =>
+  pipe(
+    Arr.findFirst(measure?.values ?? [], (noted) => noted.day === day),
+    Option.map(({ value }) => value),
+    Option.getOrNull
+  )
+
+// The measure's value of a day, the one noted before replaced, or taken away (null)
 export const withValue = (
   goal: OpenGoal,
-  noted: { readonly day: string; readonly value: number },
+  { day, value }: { readonly day: string; readonly value: number | null },
   at: number
 ): Result.Result<Goal, string> => {
   const { measure } = goal
   if (measure === null) {
     return Result.fail('Cet objectif n’a pas de mesure.')
   }
-  if (noted.day > todayOf(at)) {
+  if (day > todayOf(at)) {
     return Result.fail('Un jour à venir ne se note pas.')
   }
-  const values = Arr.sort(
-    Arr.append(
-      Arr.filter(measure.values, (value) => value.day !== noted.day),
-      { day: noted.day, value: noted.value }
-    ),
-    byDay
-  )
+  const others = Arr.filter(measure.values, (other) => other.day !== day)
+  const values = value === null ? others : Arr.sort([...others, { day, value }], byDay)
   return Result.succeed({ ...goal, measure: { ...measure, values } })
 }
 

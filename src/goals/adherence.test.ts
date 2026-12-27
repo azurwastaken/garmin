@@ -7,14 +7,18 @@ import { addDays } from '../days.ts'
 import {
   adherenceOf,
   adviceOf,
+  judgedOf,
   progressOf,
   ratesOf,
   seriesOf,
   shareOf,
+  shortOf,
   statesOf,
+  stepDown,
   streakOf,
   sumOf,
   verdictOf,
+  weakestFirst,
   weeksOf,
 } from './adherence.ts'
 import type { ActionAdherence, Adherence, DayState, Known, Span, Verdict } from './adherence.ts'
@@ -54,7 +58,8 @@ const knownOf = (
     ])
   ),
   resting: new Set(resting),
-  away: new Set(away),
+  away: new Map(Arr.map(away, (day) => [day, 'travel'])),
+  hard: new Map(),
 })
 
 const ticked = (...days: ReadonlyArray<string>) => Arr.map(days, (day) => ({ action: ID, day }))
@@ -520,7 +525,7 @@ describe('the verdict', () => {
     days: [],
     now: null,
     week_volume: null,
-    this_week: { done, due },
+    this_week: { days: [], rate: { done, due }, judged: true },
     series: { weeks: 0, jokers: 0, last: null },
   })
   // A method of two actions, its rates over 7 and 28 days as given
@@ -603,7 +608,7 @@ describe('the verdict', () => {
     expect(said(verdictOf(given, moved, resultAfter))).toBe(expected)
   })
 
-  test('names the first of the weakest actions, one with nothing due left aside', () => {
+  test('names the first of the weakest actions, those with nothing due left aside', () => {
     const given = {
       ...adherence([6, 9], [6, 9]),
       actions: [
@@ -614,12 +619,79 @@ describe('the verdict', () => {
       ],
     }
     expect(said(verdictOf(given, true, 28))).toBe('adapt:Lire')
+    expect(Arr.map(weakestFirst(given.actions), (row) => row.action.text)).toStrictEqual([
+      'Lire',
+      'Ranger',
+      'Courir',
+    ])
     expect(shareOf({ done: 0, due: 0 })).toBeNull()
+  })
+})
+
+describe('a goal judged', () => {
+  // Three times a week, always held since the 1st of November: the method is 53 days old
+  const held = Arr.flatMap(
+    Arr.makeBy(7, (week) => addDays('2026-11-03', 7 * week)),
+    (first) => ticked(first, addDays(first, 2), addDays(first, 4))
+  )
+  const goal: Goal = {
+    id: ID,
+    title: 'Lire vingt livres',
+    why: null,
+    by: null,
+    state: { kind: 'open' },
+    measure: null,
+    method: { ...methodOf(actionOf(null, { from: '2026-11-01' })), from: '2026-11-01' },
+    past: [],
+    ticks: [...held, ...ticked('2026-12-22', TODAY)],
+  }
+  const measure = { label: 'Livres finis', unit: 'livres', start: 0, target: 20 }
+  const stuck: Goal = { ...goal, measure: { ...measure, values: [{ day: TODAY, value: 0 }] } }
+  const milestone = (done: string | null): NonNullable<Goal['milestones']> => [
+    { id: ID, text: 'Le premier livre', by: '2027-03-01', done },
+  ]
+  const verdict = (one: Goal) => judgedOf(one, knownOf())?.verdict
+
+  test('without a result once its method had the days for one', () => {
+    expect(verdict(stuck)).toStrictEqual({ kind: 'change', because: 'no-result' })
+    expect(verdict({ ...stuck, result_after_days: 90 })).toStrictEqual({ kind: 'keep' })
+  })
+
+  test('a milestone reached since the method began is a result', () => {
+    expect(verdict({ ...stuck, milestones: milestone('2026-12-01') })).toStrictEqual({
+      kind: 'keep',
+    })
+    // Reached before it, or not yet, it says nothing: the measure does
+    expect(verdict({ ...stuck, milestones: milestone('2026-10-31') })).toMatchObject({
+      because: 'no-result',
+    })
+    expect(verdict({ ...stuck, milestones: milestone(null) })).toMatchObject({
+      because: 'no-result',
+    })
+    // None reached and no measure: its date may be months away
+    expect(verdict({ ...goal, milestones: milestone(null) })).toStrictEqual({ kind: 'keep' })
+  })
+
+  test('closed, as of its last day and without a verdict', () => {
+    const closed = judgedOf({ ...goal, state: { kind: 'reached', on: '2026-12-13' } }, knownOf())
+    expect(closed).toMatchObject({ known: { today: '2026-12-13' }, verdict: null })
+    expect(closed?.adherence.week).toStrictEqual({ done: 3, due: 3 })
+    expect(judgedOf({ ...goal, method: null }, knownOf())).toBeNull()
   })
 })
 
 // cspell:disable -- the rows of states, a letter a day
 // k kept, s saved, m missed, u unknown, o open, b before
+// A week drawn back, a letter a day
+const LETTERS = {
+  kept: 'k',
+  saved: 's',
+  missed: 'm',
+  unknown: 'u',
+  open: 'o',
+  before: 'b',
+  free: 'f',
+}
 const STATES = {
   k: 'kept',
   s: 'saved',
@@ -637,17 +709,18 @@ const daysOf = (rows: ReadonlyArray<string>, first: string) =>
     amount: null,
   }))
 
+test('a dose goes down a step at a time, never under its short version and a step', () => {
+  const under = (target: number, short: number, step: number) =>
+    stepDown({ unit: 'min', target, short, step })
+  expect(under(45, 10, 5)).toBe(40)
+  expect(under(20, 10, 8)).toBe(18)
+  expect(under(0.4, 0.1, 0.1)).toBe(0.3)
+  expect(under(15, 10, 5)).toBeNull()
+  expect(under(12, 10, 5)).toBeNull()
+})
+
 describe('the days drawn', () => {
   // Rows of 7 from strings of states, drawn back: f is free
-  const LETTERS = {
-    kept: 'k',
-    saved: 's',
-    missed: 'm',
-    unknown: 'u',
-    open: 'o',
-    before: 'b',
-    free: 'f',
-  }
   const drawn = (perWeek: number, rows: ReadonlyArray<string>) =>
     Arr.map(
       weeksOf(perWeek, daysOf(rows, '2026-12-11')),
@@ -686,7 +759,7 @@ describe('the calendar weeks', () => {
       knownOf()
     ).actions
     return {
-      this_week: row?.this_week,
+      this_week: row?.this_week.rate,
       last: row?.series.last?.rate ?? null,
       weeks: row?.series.weeks,
     }
@@ -700,6 +773,28 @@ describe('the calendar weeks', () => {
       weeks: 1,
     })
     expect(weekly(3, ['21', '22', '23']).this_week).toStrictEqual({ done: 3, due: 3 })
+  })
+
+  test('draw the running one, a day missed only once it is out of reach', () => {
+    // From Monday to Wednesday, then four days to come: « kffoooo » is a day kept and two let go
+    const running = (perWeek: number, days: ReadonlyArray<string>) => {
+      const [row] = adherenceOf(
+        methodOf(actionOf(null, { per_week: perWeek })),
+        ticked(...Arr.map(days, (day) => `2026-12-${day}`)),
+        knownOf()
+      ).actions
+      const week = row?.this_week ?? { days: [], rate: { done: 0, due: 0 } }
+      return `${Arr.join(
+        Arr.map(week.days, ({ state }) => LETTERS[state]),
+        ''
+      )} ${shortOf(week)}`
+    }
+    expect(running(5, ['21'])).toBe('kffoooo 0')
+    // None done, four days left for five times: one of the misses can no longer be made up for
+    expect(running(5, [])).toBe('ffmoooo 1')
+    expect(running(7, ['22'])).toBe('mkmoooo 2')
+    // Held already, four days before its end
+    expect(running(3, ['21', '22', '23'])).toBe('kkkoooo -4')
   })
 
   test('go on over the forms the action had, a week asking the least of them', () => {
@@ -828,6 +923,7 @@ describe('a dose’s next step', () => {
     // A form it had before, and its last day
     readonly former?: readonly [Dose, string]
     readonly away?: ReadonlyArray<string>
+    readonly ill?: ReadonlyArray<string>
   }
   const CASES: ReadonlyArray<readonly [string, Asked, string | null]> = [
     ['every time whole', { days: TEN }, 'up 50, 10/10'],
@@ -887,6 +983,11 @@ describe('a dose’s next step', () => {
       'up 50, 5/5',
     ],
     [
+      'nor what was done all the same on days in bed',
+      { days: 'sssss..kkk....', ill: Arr.makeBy(7, (index) => addDays('2026-12-10', index)) },
+      null,
+    ],
+    [
       'two days back from a trip are too few',
       { days: '............kk', away: Arr.makeBy(12, (index) => addDays('2026-12-10', index)) },
       null,
@@ -902,13 +1003,13 @@ describe('a dose’s next step', () => {
     ],
   ]
   test.for(CASES)('%s', ([, asked, expected]) => {
-    const { days, dose = DOSE, from = FIRST, former, away = [] } = asked
+    const { days, dose = DOSE, from = FIRST, former, away = [], ill = [] } = asked
     const action = actionOf(null, { per_week: 5, dose, from })
     const had =
       former === undefined ? [] : [{ ...action, from: FIRST, dose: former[0], until: former[1] }]
     // Whether today is noted already changes nothing
     for (const ticks of [daysAt(days), [...daysAt(days), ...minutes({ 24: 45 })]]) {
-      const advice = adviceOf(methodOf(action, had), ticks, knownOf({}, [], away))
+      const advice = adviceOf(methodOf(action, had), ticks, knownOf({}, ill, away))
       expect(
         Arr.map(advice, ({ way, to, whole }) => `${way} ${to}, ${whole.done}/${whole.due}`)
       ).toStrictEqual(expected === null ? [] : [expected])

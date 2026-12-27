@@ -102,9 +102,14 @@ const savedWords = (form: Form) =>
 const modeOf = (verdict: Verdict | null): Mode =>
   verdict?.kind === 'adapt' || verdict?.kind === 'change' ? verdict.kind : 'keep'
 
+// The step of a dose, when it is the one thing to propose
+const adviceOf = ({ followed }: GoalView) =>
+  followed?.nudge?.kind === 'step' ? followed.nudge.step : null
+
 // The step of a dose to propose, and the action once it is taken
-const steppedOf = ({ followed }: GoalView) => {
-  const advice = followed?.advice ?? null
+const steppedOf = (goal: GoalView) => {
+  const { followed } = goal
+  const advice = adviceOf(goal)
   const action = Arr.findFirst(
     followed?.adherence.actions ?? [],
     (row) => row.action.id === advice?.action
@@ -549,6 +554,7 @@ const GoalCardNoDeps = Html.component({
       })
     }
     const form = formed()
+    const advice = adviceOf(goal)
     const month = followed === null ? '–' : percentWords(followed.adherence.month)
     return h.article.class('card goal-story').children(
       goal.by !== null && h.p.class('kicker').children(byWords(goal.by, today)),
@@ -573,9 +579,9 @@ const GoalCardNoDeps = Html.component({
               row,
               today,
               step:
-                followed?.advice?.action === row.action.id
+                advice?.action === row.action.id
                   ? {
-                      advice: followed.advice,
+                      advice,
                       message: GoalCardMessage.ClickedStep(),
                       pending,
                       error: error?.at === 'step' ? error.message : null,

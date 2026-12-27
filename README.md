@@ -26,7 +26,7 @@ it and write workouts to your watch.
 | 📅  | **The week as a coach reads it.** The seven days as blocks: done, planned, missed, added. The hours against your usual ones, and one change for next week, moved on the watch's calendar once you say yes.                                                                                                                                                                                                                                                                                                                                                                                         |
 | ⚖️  | **Withings weigh-ins too.** Connect a Withings scale once (OAuth): its weight, fat, muscle, water, bone mass and visceral fat land in the same `body` table every hour, on a loop of their own.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 🚴  | **Activities sent to Strava.** Connect Strava once (OAuth, the upload right only): each activity's own FIT file goes there minutes after the watch synced, the breathing and meditation sessions kept off, which Garmin Connect's own link can't do.                                                                                                                                                                                                                                                                                                                                               |
-| 🤖  | **An MCP for Claude.** 63 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, your food diary, your blood tests, what you must remember, your goals, and read-only SQL on everything.                                                                    |
+| 🤖  | **An MCP for Claude.** 64 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, your food diary, your blood tests, what you must remember, your goals, and read-only SQL on everything.                                                                    |
 | 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                                                                                                                                                                                                                                 |
 | 🍽️  | **A food diary in ten seconds.** A photo of the plate or of the label, or a sentence: Claude names each food, its weight and its values per 100 g, the app does the arithmetic, you correct and add. What is left of the day's target, and the usual foods in one tap.                                                                                                                                                                                                                                                                                                                             |
 | 🩸  | **Blood tests, read with you.** The lab's PDF or its photos, copied line by line and checked by you before anything is kept: what is out of the lab's range, what really changed since the last test (past the marker's normal variation), what can distort it (a hard session, an illness, biotin) and what to ask the doctor. Never a diagnosis.                                                                                                                                                                                                                                                 |
@@ -202,7 +202,7 @@ or a plan, and where a morning or a weekly review starts. Each tool's descriptio
 topics follow the parts that are on, like the tools.
 
 <details>
-<summary><b>The 63 tools</b></summary>
+<summary><b>The 64 tools</b></summary>
 
 **Your data (read-only)**
 
@@ -316,17 +316,20 @@ topics follow the parts that are on, like the tools.
 
 **Your goals** (`data/goals.json`, read on each call)
 
-- `goals`: each goal with its measure, the method followed, its actions, their adherence over 7 and
-  28 days, how much was done of what was asked, the weeks held in a row, the verdict (too early, not
-  enough data, it holds, adapt this action, change the method) and the methods already tried.
-- `save_goal`: a goal, its reason, its date and its measure, whether it needs the body, whether it is
-  in front or only kept up; reached, dropped, or open again.
+- `goals`: each goal with its measure and its milestones, the method followed, its actions, their
+  adherence over 7 and 28 days, how much was done of what was asked, the weeks held in a row, the
+  verdict (too early, not enough data, it holds, adapt this action, change the method), the one thing
+  to do next (why a week was lost, what to try for seven days, how it went, a step of a dose), where
+  the pace leads by its date, and the methods already tried.
+- `save_goal`: a goal, its reason, its date, its measure and its next step, whether it needs the
+  body, whether it is in front or only kept up; reached, dropped, or open again.
+- `save_milestone`: a first result on the way to it, its date, the day it was reached.
 - `start_method`: the method agreed with you, one to three actions, each with its cue, its times a
   week and how much it asks (45 min, 10 on a bad day) or, when the app's data can tell, how it is
   checked. The one before closes with its adherence.
 - `adapt_action`: one action made easier or moved, in the same method. Its dose alone changed, its
   days go on.
-- `log_goal`: an action done or not on a day, with its amount, or the measure's value.
+- `log_goal`: an action done on a day, with its amount, or not, and why, or the measure's value.
 
 **Your races** (files in `data/races/`, read on each call)
 
@@ -729,8 +732,10 @@ src/
   memory/               a French date in a sentence (due.ts), a thing and its lists (thing.ts), both
                         without I/O; memory.ts (the file)
   goals/                a goal and its methods (goal.ts), the adherence and the verdict
-                        (adherence.ts), the plans asked (plans.ts), all without I/O; what the data
-                        say of a day (facts.ts), goals.ts (the file)
+                        (adherence.ts), what to try when an action slips (levers.ts), its seven
+                        days (challenges.ts), where the pace leads (pace.ts), the one thing to say
+                        (nudge.ts), the views and the questions to Claude (plans.ts), all without
+                        I/O; what the data say of a day (facts.ts), goals.ts (the file)
   yazio/                Yazio's food diary: Yazio's answers and the day files (diary.ts, without I/O),
                         its API (client.ts), the session's tokens (session.ts), the loop (sync.ts)
   nutrition/            the nutrition plan (plan.ts), the day's type (day-type.ts), the weight

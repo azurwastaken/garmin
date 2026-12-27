@@ -161,7 +161,7 @@ describe('the goals’ words', () => {
               name: 'La méthode',
               why: null,
               from: '2026-12-01',
-              former: [],
+              forms: [],
               adherence: {
                 actions: [],
                 week: { done: 0, due: 0 },
@@ -170,33 +170,30 @@ describe('the goals’ words', () => {
                 settled: 20,
               },
               verdict,
-              advice: null,
+              nudge: null,
             },
     })
-    expect(goalsLead([], TODAY)).toBeNull()
-    expect(goalsLead([view('Lire', { kind: 'keep' }), view('Cuisiner', null)], TODAY)).toBe(
+    expect(goalsLead([])).toBeNull()
+    expect(goalsLead([view('Lire', { kind: 'keep' }), view('Cuisiner', null)])).toBe(
       'Lire tient bien. Cuisiner n’a pas encore commencé.'
     )
     expect(phone).toBeDefined()
     if (phone !== undefined) {
-      expect(goalsLead([view('Dormir', { kind: 'adapt', action: phone })], TODAY)).toBe(
+      expect(goalsLead([view('Dormir', { kind: 'adapt', action: phone })])).toBe(
         'Dormir coince sur « Téléphone hors de la chambre ».'
       )
     }
     expect(
-      goalsLead(
-        [
-          view('Lire', { kind: 'early' }),
-          view('Marcher', { kind: 'unknown' }),
-          view('Courir', { kind: 'change', because: 'not-followed' }),
-          view('Peser', { kind: 'change', because: 'no-result' }),
-        ],
-        TODAY
-      )
+      goalsLead([
+        view('Lire', { kind: 'early' }),
+        view('Marcher', { kind: 'unknown' }),
+        view('Courir', { kind: 'change', because: 'not-followed' }),
+        view('Peser', { kind: 'change', because: 'no-result' }),
+      ])
     ).toBe(
       'Lire vient de commencer. Marcher manque de jours connus pour juger. Courir ne prend pas. Et 1 de plus.'
     )
-    expect(goalsLead([view('Peser', { kind: 'change', because: 'no-result' })], TODAY)).toBe(
+    expect(goalsLead([view('Peser', { kind: 'change', because: 'no-result' })])).toBe(
       'Peser est suivi, sans résultat.'
     )
     expect(shortWords(view('Lire', { kind: 'keep' }))).toStrictEqual({
@@ -211,7 +208,7 @@ describe('the goals’ words', () => {
   })
 
   test('say what is left of the week of a goal alone with one action, while it can be held', () => {
-    const lead = (goal: Goal) => goalsLead([viewOf(goal)], TODAY)
+    const lead = (goal: Goal) => goalsLead([viewOf(goal)])
     const whole = (day: string) => ({ action: PLAY, day, amount: 45 })
     // Three of five on a Thursday, today and three days left
     const three: Goal = { ...PLAYING, ticks: [...PLAYING.ticks, whole('2026-12-23')] }
@@ -253,7 +250,7 @@ describe('the goals’ words', () => {
     ).toBe('Apprendre le piano vient de commencer.')
     // A method that asks for a decision says so first, and two goals each say how they go
     expect(lead(PLAYING)).toBe('Apprendre le piano coince sur « Jouer ».')
-    expect(goalsLead([viewOf(three), viewOf(READING)], TODAY)).toBe(
+    expect(goalsLead([viewOf(three), viewOf(READING)])).toBe(
       'Apprendre le piano tient bien. Lire tous les soirs coince sur « Téléphone hors de la chambre ».'
     )
   })

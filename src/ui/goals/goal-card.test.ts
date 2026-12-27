@@ -317,7 +317,8 @@ describe('the days of an action with a dose', () => {
   })
 
   test.effect('proposes to ask less, but not once today is noted', () => {
-    const { layer } = cardOf(always(10))
+    // Half an hour each time: enough of the amount asked for the target alone to be too far
+    const { layer } = cardOf(always(30))
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Page, {})
       yield* play
@@ -336,6 +337,7 @@ describe('the days of an action with a dose', () => {
     const SING = instantOf(Date.parse('2026-11-16T07:00:00.002Z'))
     const { layer } = cardOf({
       ...played,
+      ticks: Arr.flatMap(played.ticks, (tick) => [tick, { ...tick, action: SING }]),
       method: played.method && {
         ...played.method,
         actions: Arr.flatMap(played.method.actions, (action) => [

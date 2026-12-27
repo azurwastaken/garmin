@@ -385,7 +385,12 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
               Effect.flip(api.ExplainBlood({ day })),
               Effect.flip(api.DeleteBlood({ day })),
               Effect.flip(api.ProposePlans({ id })),
+              Effect.flip(api.ProposeVariants({ id, action: id })),
               Effect.flip(api.TickAction({ id, action: id, day, done: true })),
+              Effect.flip(api.SetMilestone({ id, change: { milestone: id, to: null } })),
+              Effect.flip(
+                api.StartChallenge({ id, action: id, lever: 'move_slot', idea: 'Le matin.' })
+              ),
               Effect.flip(api.Remember({ text: 'appeler le kiné demain' })),
             ])
           )
@@ -395,8 +400,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
-            'La partie Objectifs est éteinte. Rallume-la dans les Réglages.',
-            'La partie Objectifs est éteinte. Rallume-la dans les Réglages.',
+            ...Arr.replicate('La partie Objectifs est éteinte. Rallume-la dans les Réglages.', 5),
             'La partie Mémoire est éteinte. Rallume-la dans les Réglages.',
           ])
         })

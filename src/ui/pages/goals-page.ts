@@ -111,7 +111,7 @@ const Loaded = (
             .class('lead')
             .children(
               unbroken(
-                goalsLead(open, view.today) ??
+                goalsLead(open) ??
                   'Aucun objectif en cours. Dis ce que tu veux changer, Claude te propose trois méthodes et tu en prends une.'
               )
             )

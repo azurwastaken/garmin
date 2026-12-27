@@ -10,7 +10,7 @@ import { foodPath } from '../yazio/diary.ts'
 import { eatenDays, eatenOn } from './eaten.ts'
 import type { FoodEntry } from './eaten.ts'
 import { leverWindows } from './levers.ts'
-import { leverFactsOn, Nutrition, nutritionView } from './nutrition.ts'
+import { leverFactsOn, Nutrition, nutritionView, sessionsBetween, sessionsOn } from './nutrition.ts'
 import { DEFAULT_PLAN } from './plan.ts'
 import { SUPPLEMENTS_PATH } from './supplements.ts'
 import { dailyWeighIns } from './trend.ts'
@@ -429,6 +429,36 @@ layer(TestLayer)('the levers’ facts and the supplements’ file', (test) => {
       yield* put(SUPPLEMENTS_PATH, '{"supplements": [{"name": ""}]}')
       const broken = yield* Effect.flip(nutrition.supplements)
       expect(broken.message).toMatch(/^nutrition\/supplements\.json : /u)
+    })
+  )
+})
+
+layer(TestLayer)('the sessions of some days', (test) => {
+  test.effect('are those from the first to the last, the time moving when it is known', () =>
+    Effect.gen(function* () {
+      yield* rows(sql`INSERT INTO activities
+        (id, day, start_time, start_local, sport, elapsed_s, moving_s, distance_m, hr_z4_s, hr_z5_s)
+        VALUES
+        (1, '2026-11-30', '2026-11-30T09:00:00.000Z', '2026-11-30T10:00:00', 'running',
+          3600, 3600, 12000, 0, 0),
+        (2, '2026-12-01', '2026-12-01T09:00:00.000Z', '2026-12-01T10:00:00', 'trail_running',
+          3600, 3000, 9000, 900, 300),
+        (3, '2026-12-02', '2026-12-02T18:00:00.000Z', '2026-12-02T19:00:00', 'strength_training',
+          2700, 0, NULL, NULL, NULL),
+        (4, '2026-12-03', '2026-12-03T18:00:00.000Z', '2026-12-03T19:00:00', 'running',
+          2700, 2700, 8000, 0, 0)`)
+      const trail = {
+        day: '2026-12-01',
+        sport: 'trail_running',
+        minutes: 50,
+        km: 9,
+        z45_minutes: 20,
+      }
+      expect(yield* sessionsBetween('2026-12-01', '2026-12-02')).toStrictEqual([
+        trail,
+        { day: '2026-12-02', sport: 'strength_training', minutes: 45, km: null, z45_minutes: 0 },
+      ])
+      expect(yield* sessionsOn('2026-12-01')).toStrictEqual({ done: [trail], planned: [] })
     })
   )
 })

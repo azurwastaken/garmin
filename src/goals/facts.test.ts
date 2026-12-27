@@ -6,13 +6,14 @@ import { testLayer } from '../../test/fixtures.ts'
 import { Database } from '../db.ts'
 import { FEATURES } from '../features.ts'
 import type { StatusPeriod } from '../morning/status.ts'
+import type { DatedSession } from '../nutrition/nutrition.ts'
 
-import { awayDays, factsBetween, factsOf, metricsOf, restingDays } from './facts.ts'
+import { awayDays, factsBetween, factsOf, hardDays, metricsOf, restingDays } from './facts.ts'
 import type { Facts, FactRows } from './facts.ts'
 import { METRICS } from './goal.ts'
 
 // What the app's data say of a day: a watch not worn, a night not slept, a day nothing was noted,
-// a food without its protein
+// a food without its protein, a hard day
 
 const SPAN = { from: '2026-12-01', to: '2026-12-03' }
 
@@ -107,11 +108,50 @@ describe('factsOf', () => {
     expect(days(false, [{ ...ankle, from: '2026-11-30' }, cold])).toStrictEqual(['2026-12-01'])
     // Away: a trip or a holiday, whatever else covers the day
     expect(Arr.fromIterable(awayDays([cold, trip, ankle], SPAN))).toStrictEqual([
-      '2026-12-02',
-      '2026-12-03',
+      ['2026-12-02', 'travel'],
+      ['2026-12-03', 'travel'],
     ])
     const holiday = { ...cold, kind: 'holiday' } as const
-    expect(Arr.fromIterable(awayDays([holiday, ankle], SPAN))).toStrictEqual(['2026-12-01'])
+    expect(Arr.fromIterable(awayDays([holiday, ankle], SPAN))).toStrictEqual([
+      ['2026-12-01', 'holiday'],
+    ])
+  })
+
+  test('calls hard a day after a short night, or with a hard or a long session', () => {
+    const run = (day: string, extra: Partial<DatedSession> = {}): DatedSession => ({
+      day,
+      sport: 'running',
+      minutes: 40,
+      km: 7,
+      z45_minutes: 0,
+      ...extra,
+    })
+    const nights = new Map([
+      ['2026-12-01', 6.4],
+      ['2026-12-02', 6.5],
+      ['2026-12-03', 8],
+      ['2026-12-04', 8],
+      // Out of the span
+      ['2026-12-08', 5],
+    ])
+    const sessions = [
+      run('2026-12-02'),
+      run('2026-12-03', { z45_minutes: 25 }),
+      // Two short ones make a long day of running
+      run('2026-12-04', { minutes: 45 }),
+      run('2026-12-04', { minutes: 45 }),
+      // Nobody knows the night before: its run alone says a hard day, never an easy one
+      run('2026-12-05', { km: 16 }),
+      run('2026-12-06'),
+    ]
+    const span = { from: '2026-12-01', to: '2026-12-07' }
+    expect(Rec.fromEntries(hardDays(nights, sessions, span))).toStrictEqual({
+      '2026-12-01': true,
+      '2026-12-02': false,
+      '2026-12-03': true,
+      '2026-12-04': true,
+      '2026-12-05': true,
+    })
   })
 })
 

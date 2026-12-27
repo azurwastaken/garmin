@@ -17,7 +17,26 @@ import {
   withTick,
 } from './goal.ts'
 import type { ActionInput, Goal } from './goal.ts'
-import { factsSpan, goalView, planQuestion } from './plans.ts'
+import {
+  acceptedLever,
+  adaptQuestion,
+  factsSpan,
+  goalViews,
+  planQuestion,
+  variantAsked,
+} from './plans.ts'
+import {
+  DOSE,
+  goalView,
+  knownOn,
+  methodOf,
+  PIANO,
+  pianoGoal,
+  PLAY,
+  playing,
+  SING,
+  ticksFrom,
+} from './testing.ts'
 
 // A goal as the page and Claude see it: a closed one as of its last day, the methods tried with
 // their share, and the question that asks for three plans
@@ -95,7 +114,8 @@ const known: Known = {
     ],
   ]),
   resting: new Set(),
-  away: new Set(),
+  away: new Map(),
+  hard: new Map(),
 }
 
 describe('goalView', () => {
@@ -107,8 +127,9 @@ describe('goalView', () => {
     expect(view.followed?.adherence.month).toStrictEqual({ done: 1, due: 14 })
     expect(view.followed?.verdict).toStrictEqual({ kind: 'change', because: 'not-followed' })
     expect(view.followed?.adherence.actions[0]?.now).toBe(700)
-    // Never said: neither in front nor only kept going, a result in four weeks
+    // Never said: neither in front nor only kept going, a result in four weeks, no step written
     expect([view.priority, view.result_after_days]).toStrictEqual([null, 28])
+    expect([view.milestones, view.next_step, view.pace]).toStrictEqual([[], null, null])
     // Replaced the next day: the 1st open, 2-14 counted, 8-14 3 kept of 7 due, 2-7 4 of 6
     expect(view.tried).toStrictEqual([
       {
@@ -134,7 +155,7 @@ describe('goalView', () => {
   test('a goal closed in the middle of a week: nothing after that day counts', () => {
     // In bed in time on Sunday the 20th, four days after
     const view = goalView({ ...goal, state: { kind: 'dropped', on: '2026-12-16' } }, known)
-    expect(view.followed?.adherence.actions[0]?.this_week).toStrictEqual({ done: 0, due: 7 })
+    expect(view.followed?.adherence.actions[0]?.this_week.rate).toStrictEqual({ done: 0, due: 7 })
   })
 
   test('the facts from the oldest method’s first day, the ones tried included', () => {
@@ -152,7 +173,8 @@ describe('a method tried', () => {
     today,
     facts: new Map(),
     resting: new Set(),
-    away: new Set(),
+    away: new Map(),
+    hard: new Map(),
   })
   const open = (one: Goal) => Result.getOrThrow(openOf(one))
   const created = Result.getOrThrow(
@@ -177,19 +199,39 @@ describe('a method tried', () => {
     const adapted = Result.getOrThrow(
       withAction(open(ticked), missed, hand('Ratée, plus facile'), at(21))
     )
-    const former = [
-      {
-        text: 'Ratée',
-        cue: 'après le café',
-        per_week: 7,
-        dose: null,
-        from: dayOf(0),
-        until: dayOf(20),
-        share: 0,
-      },
-    ]
+    const shared = { cue: 'après le café', per_week: 7, dose: null }
+    const missedForm = {
+      ...shared,
+      action: missed,
+      text: 'Ratée',
+      from: dayOf(0),
+      until: dayOf(20),
+      share: 0,
+      last: { from: dayOf(7), to: dayOf(20), rate: { done: 0, due: 14 } },
+    }
     const followed = goalView(adapted, none(dayOf(21)))
-    expect(followed.followed?.former).toStrictEqual(former)
+    // Every form, the present ones too, action by action
+    expect(followed.followed?.forms).toStrictEqual([
+      {
+        ...shared,
+        action: kept,
+        text: 'Tenue',
+        from: dayOf(0),
+        until: null,
+        share: 1,
+        last: { from: dayOf(7), to: dayOf(20), rate: { done: 14, due: 14 } },
+      },
+      missedForm,
+      {
+        ...shared,
+        action: missed,
+        text: 'Ratée, plus facile',
+        from: dayOf(21),
+        until: null,
+        share: null,
+        last: null,
+      },
+    ])
     const replaced = withMethod(
       open(adapted),
       { name: 'C', why: null, actions: [hand('Autre')] },
@@ -201,7 +243,7 @@ describe('a method tried', () => {
       {
         name: 'A',
         actions: ['Tenue', 'Ratée, plus facile'],
-        former,
+        former: [missedForm],
         from: dayOf(0),
         until: dayOf(20),
         share: 0.5,
@@ -209,7 +251,13 @@ describe('a method tried', () => {
     ])
     for (const asked of [followed, view]) {
       const { id: _id, state: _state, ...goal } = asked
-      expect(planQuestion(goal, METRICS).text).toContain('"text": "Ratée",')
+      const { text } = planQuestion(goal, METRICS)
+      expect(text).toContain('"text": "Ratée",')
+      // The present one is told with its rates, no form with its last two weeks
+      expect(Str.split('"text": "Ratée, plus facile"')(text).length).toBe(
+        asked === followed ? 2 : 1
+      )
+      expect(text).not.toContain('"last"')
     }
   })
 
@@ -230,7 +278,8 @@ describe('the last day of a method tried', () => {
     today,
     facts: new Map(),
     resting: new Set(),
-    away: new Set(),
+    away: new Map(),
+    hard: new Map(),
   })
   const open = (one: Goal) => Result.getOrThrow(openOf(one))
   const READING = { text: 'Lire dix pages', cue: 'après le café', per_week: 7, check: null }
@@ -304,7 +353,6 @@ describe('the last day of a method tried', () => {
 
 describe('a goal with a dose', () => {
   const STUDY = instantOf(Date.parse('2026-11-01T08:00:00.002Z'))
-  const DOSE = { unit: 'min', target: 45, short: 10, step: 5 }
   const action = {
     id: STUDY,
     from: '2026-12-01',
@@ -353,10 +401,10 @@ describe('a goal with a dose', () => {
 
   test('proposes a step up while the method holds, and none to a goal closed or only kept going', () => {
     const proposed = (change: Partial<Goal>) =>
-      goalView({ ...studied, result_after_days: 90, ...change }, known).followed?.advice
-    const up = { action: STUDY, way: 'up', to: 50, whole: { done: 13, due: 14 } }
-    expect(proposed({})).toStrictEqual(up)
-    expect(proposed({ priority: 'focus' })).toStrictEqual(up)
+      goalView({ ...studied, result_after_days: 90, ...change }, known).followed?.nudge
+    const step = { action: STUDY, way: 'up', to: 50, whole: { done: 13, due: 14 } }
+    expect(proposed({})).toStrictEqual({ kind: 'step', step })
+    expect(proposed({ priority: 'focus' })).toStrictEqual({ kind: 'step', step })
     expect(proposed({ priority: 'maintain' })).toBeNull()
     expect(proposed({ state: { kind: 'reached', on: '2026-12-24' } })).toBeNull()
     // Followed without a result: the method is what changes, not its dose
@@ -364,10 +412,11 @@ describe('a goal with a dose', () => {
   })
 
   test('proposes one step at a time, the one down first', () => {
-    // Beside it, another action held by its short version alone
+    // Beside it, another action held by its short version alone; only kept going, no lever comes first
     const short = { ...action, id: READ, text: 'Revoir', from: '2026-12-01' }
     const both: Goal = {
       ...studied,
+      priority: 'maintain',
       result_after_days: 90,
       method: studied.method && { ...studied.method, actions: [action, short] },
       ticks: [
@@ -381,7 +430,10 @@ describe('a goal with a dose', () => {
     }
     expect(goalView(both, known).followed).toMatchObject({
       verdict: { kind: 'keep' },
-      advice: { action: READ, way: 'down', to: 40, whole: { done: 0, due: 14 } },
+      nudge: {
+        kind: 'step',
+        step: { action: READ, way: 'down', to: 40, whole: { done: 0, due: 14 } },
+      },
     })
   })
 
@@ -406,6 +458,271 @@ describe('a goal with a dose', () => {
     })
     expect(text).not.toContain('"amount"')
     expect(instructions).toContain('dose')
+  })
+})
+
+describe('the forms of an action, side by side', () => {
+  // After the coffee for 27 days, after lunch for twelve, then in the evening since the 11th
+  const evening = playing({ from: '2026-12-11', cue: 'le soir' })
+  const method = methodOf([evening], {
+    from: '2026-11-02',
+    former: [
+      { ...playing({ from: '2026-11-02' }), until: '2026-11-28' },
+      { ...playing({ from: '2026-11-29', cue: 'après le déjeuner' }), until: '2026-12-10' },
+    ],
+  })
+  const ticks = [
+    ...ticksFrom('2026-11-15', 'kk..... kk.....'),
+    // Chosen on the evening of the 11th: nothing that day
+    ...ticksFrom('2026-12-11', '.kkkk.. kkkk...'),
+  ]
+  const formsOn = (today: string, more: Partial<Known> = {}) =>
+    goalView(pianoGoal({ method, ticks }), knownOn(today, more)).followed?.forms ?? []
+
+  test('over their last fourteen whole days, the first one of a form included', () => {
+    expect(
+      Arr.map(formsOn('2026-12-25'), ({ cue, until, last }) => ({ cue, until, last }))
+    ).toStrictEqual([
+      {
+        cue: 'après le café',
+        until: '2026-11-28',
+        last: { from: '2026-11-15', to: '2026-11-28', rate: { done: 4, due: 10 } },
+      },
+      // Twelve days say less than fourteen
+      { cue: 'après le déjeuner', until: '2026-12-10', last: null },
+      {
+        cue: 'le soir',
+        until: null,
+        last: { from: '2026-12-11', to: '2026-12-24', rate: { done: 8, due: 10 } },
+      },
+    ])
+    // Thirteen whole days of the present one: today is not over
+    expect(formsOn('2026-12-24')[2]?.last).toBeNull()
+  })
+
+  test('nothing of two weeks nobody can tell', () => {
+    const bed = daysIn({ from: '2026-11-15', to: '2026-11-28' })
+    const week = Arr.drop(bed, 7)
+    // One in bed or away: the other alone
+    const other = { done: 2, due: 5 }
+    expect(formsOn('2026-12-25', { resting: new Set(week) })[0]?.last?.rate).toStrictEqual(other)
+    const away = new Map(Arr.map(week, (day) => [day, 'travel'] as const))
+    expect(formsOn('2026-12-25', { away })[0]?.last?.rate).toStrictEqual(other)
+    const none = pianoGoal({ method })
+    const known = knownOn('2026-12-25', { resting: new Set(bed) })
+    expect(goalView(none, known).followed?.forms[0]?.last).toBeNull()
+  })
+})
+
+describe('what a goal’s card has besides', () => {
+  test('its milestones, its next step and where its pace leads', () => {
+    const milestones = [{ id: SING, text: 'La première page', by: '2027-02-01', done: null }]
+    const view = goalView(
+      pianoGoal({
+        by: '2027-06-30',
+        milestones,
+        next_step: 'Relire la page deux.',
+        ticks: ticksFrom('2026-11-26', 'kk.s... kk.s... kk.s... kk.s...'),
+      }),
+      knownOn('2026-12-24')
+    )
+    expect(view).toMatchObject({
+      milestones,
+      next_step: 'Relire la page deux.',
+      pace: { kind: 'volume', amount: 2685.71, unit: 'min' },
+    })
+  })
+})
+
+describe('a holiday between two steady rhythms', () => {
+  // Four of five every week at the piano, then two weeks away with nothing done, home on Monday the
+  // 30th of November
+  const HOME = '2026-11-30'
+  const trip = daysIn({ from: '2026-11-16', to: '2026-11-29' })
+  const away = new Map(Arr.map(trip, (day) => [day, 'holiday'] as const))
+  const nudgeOn = (today: string, extra: Partial<Goal>) =>
+    goalView(pianoGoal(extra), knownOn(today, { away })).followed?.nudge ?? null
+  const before = ticksFrom('2026-10-05', 'kkkk... kkkk... kkkk... kkkk... kkkk... kkkk...')
+
+  test('no first step to choose on the return', () => {
+    const milestones = [{ id: SING, text: 'La première page', by: '2027-02-01', done: null }]
+    const ticks = [...before, ...ticksFrom(HOME, 'kk')]
+    expect(nudgeOn('2026-12-01', { ticks, milestones })).toBeNull()
+    // The same two days after two weeks at home with nothing done
+    const known = knownOn('2026-12-01')
+    expect(goalView(pianoGoal({ ticks, milestones }), known).followed?.nudge).toMatchObject({
+      lever: { kind: 'define_next_step' },
+    })
+  })
+
+  test('no rhythm found again two weeks later: it was never lost', () => {
+    const ticks = [...before, ...ticksFrom(HOME, 'kkkk... kkkk...')]
+    const challenges = [
+      { id: SING, action: PLAY, lever: 'anchor_cue', idea: 'Prépare tout la veille.', from: HOME },
+    ]
+    expect(nudgeOn('2026-12-15', { ticks, challenges })?.kind).not.toBe('comeback')
+    const known = knownOn('2026-12-15')
+    expect(goalView(pianoGoal({ ticks, challenges }), known).followed?.nudge?.kind).toBe('comeback')
+  })
+})
+
+describe('a proposal', () => {
+  // As of Thursday the 24th of December: twice a week at the piano of the five asked for, 45 minutes a
+  // time, and three hours of reading asked beside it, all held
+  const LIST = instantOf(Date.parse('2026-10-06T08:00:00.000Z'))
+  const READING = instantOf(Date.parse('2026-10-06T08:00:00.001Z'))
+  const TODAY = '2026-12-24'
+  const piano = (extra: Partial<Goal> = {}) =>
+    pianoGoal({
+      priority: 'focus',
+      ticks: ticksFrom('2026-11-23', 'kk..... kk..... kk..... kk..... kk.....'),
+      ...extra,
+    })
+  const reading = pianoGoal({
+    id: LIST,
+    title: 'Lire vingt livres',
+    priority: 'focus',
+    method: methodOf([playing({ id: READING, text: 'Lire', per_week: 4 })]),
+    ticks: ticksFrom('2026-11-23', 'kkkk... kkkk... kkkk... kkkk... kkk....', READING),
+  })
+  const knownOf = () => knownOn(TODAY)
+  const nudgeOf = (goals: ReadonlyArray<Goal>) =>
+    Arr.map(goalViews(goals, knownOf), ({ followed }) => followed?.nudge ?? null)
+
+  test('reads the goals together: what one asks is said of the other', () => {
+    expect(nudgeOf([piano(), reading])).toMatchObject([
+      {
+        kind: 'lever',
+        lever: { kind: 'narrow_focus', change: { of: 'goal', id: LIST, priority: 'maintain' } },
+      },
+      { kind: 'step', step: { way: 'up' } },
+    ])
+    expect(nudgeOf([piano()])).toStrictEqual([null])
+  })
+
+  const said: Goal['skips'] = Arr.map(['2026-12-09', '2026-12-10', '2026-12-16'], (day) => ({
+    action: PLAY,
+    day,
+    why: 'no_time',
+  }))
+  const busy = piano({ skips: said })
+  const READ_THEN = { action: PLAY, lever: 'move_slot', idea: 'Essaie après le déjeuner.' }
+  const accepted = (
+    goals: ReadonlyArray<Goal>,
+    asked: Partial<typeof READ_THEN> = {},
+    id = PIANO
+  ) => acceptedLever(goals, knownOf, id, { ...READ_THEN, ...asked })
+  const CHANGED = Result.fail('Cette proposition a changé. Relis-la avant de lancer le défi.')
+
+  test('is accepted as it was read, worked out again', () => {
+    expect(Result.getOrThrow(accepted([busy, reading]))).toMatchObject({
+      kind: 'move_slot',
+      action: PLAY,
+      change: { of: 'action', to: { cue: 'après le déjeuner', per_week: 5, dose: DOSE } },
+    })
+  })
+
+  test('comes back when most of its seven days were spent in bed', () => {
+    const skips = Arr.map(['2026-12-09', '2026-12-10', '2026-12-11'], (day) => ({
+      action: PLAY,
+      day,
+      why: 'no_time' as const,
+    }))
+    const tried = piano({ skips, challenges: [{ id: SING, ...READ_THEN, from: '2026-12-14' }] })
+    const nudgeWith = (more: Partial<Known>) =>
+      goalView(tried, knownOn(TODAY, more)).followed?.nudge
+    expect(nudgeWith({})).toMatchObject({ kind: 'challenge', challenge: { state: 'expired' } })
+    const resting = new Set(daysIn({ from: '2026-12-16', to: '2026-12-19' }))
+    expect(nudgeWith({ resting })).toMatchObject({ kind: 'lever', lever: { kind: 'move_slot' } })
+  })
+
+  test('is refused once it is another one, or none', () => {
+    expect(accepted([busy], { idea: 'Essaie après le dîner.' })).toStrictEqual(CHANGED)
+    expect(accepted([busy], { lever: 'cut_dose' })).toStrictEqual(CHANGED)
+    expect(accepted([busy], { action: SING })).toStrictEqual(CHANGED)
+    // Said of the piano: another lever comes first now, or nothing does any more
+    expect(accepted([piano(), reading])).toStrictEqual(CHANGED)
+    expect(accepted([piano()])).toStrictEqual(CHANGED)
+    // Its week lost meanwhile, the question comes first
+    const lost = piano({
+      skips: said,
+      ticks: ticksFrom('2026-11-23', 'kk..... kk..... kk..... kk.....'),
+    })
+    expect(accepted([lost])).toStrictEqual(CHANGED)
+  })
+
+  test('is refused of a goal closed or gone', () => {
+    const closed = piano({ skips: said, state: { kind: 'dropped', on: TODAY } })
+    expect(accepted([closed])).toStrictEqual(
+      Result.fail('Cet objectif est terminé. Rouvre-le d’abord.')
+    )
+    expect(accepted([busy], {}, SING)).toStrictEqual(Result.fail('Cet objectif n’existe plus.'))
+  })
+
+  describe('three variants of an action, asked of Claude', () => {
+    const asking = (goals: ReadonlyArray<Goal>, action = PLAY) =>
+      variantAsked(goals, knownOf, PIANO, action)
+    const lost = piano({
+      skips: said,
+      next_step: 'Relire la page deux.',
+      ticks: ticksFrom('2026-11-23', 'kk..... kk..... kk..... kk.....'),
+    })
+
+    test('with the causes counted and the lever, even while the question comes first', () => {
+      const asked = Result.getOrThrow(asking([lost]))
+      expect(asked).toMatchObject({
+        action: { id: PLAY, cue: 'après le café' },
+        causes: [{ why: 'no_time', times: 3 }],
+        lever: { kind: 'move_slot' },
+      })
+      const { text } = adaptQuestion(asked, METRICS)
+      for (const sent of [
+        '"next_step": "Relire la page deux."',
+        '"why": "no_time"',
+        '"times": 3',
+        'Trois fois en 28 jours, tu as manqué de temps.',
+        '"cue": "après le café"',
+        'Apprendre le piano',
+      ]) {
+        expect(text).toContain(sent)
+      }
+      // Never the day of a session or of a skip, nor an id
+      for (const kept of ['2026-12-16', '2026-12-14', '"id"', PLAY]) {
+        expect(text).not.toContain(kept)
+      }
+    })
+
+    test('without the lever of another action, nor of one that is gone', () => {
+      const both = methodOf([playing(), playing({ id: SING, text: 'Chanter', per_week: 1 })])
+      const [play, sing] = [
+        asking([piano({ skips: said, method: both })]),
+        asking([piano({ skips: said, method: both })], SING),
+      ]
+      expect(Result.getOrThrow(play).lever?.kind).toBe('move_slot')
+      expect(Result.getOrThrow(sing)).toMatchObject({ lever: null, causes: [] })
+      expect(asking([busy], SING)).toStrictEqual(
+        Result.fail('Cette action n’est plus dans la méthode suivie.')
+      )
+    })
+
+    test('holds Claude to three of them, each an action it could propose and its reason', () => {
+      const question = adaptQuestion(Result.getOrThrow(asking([busy])), ['steps'])
+      const decode = Schema.decodeUnknownResult(question.answer)
+      const variant = {
+        to: { text: 'Jouer', cue: 'au réveil', per_week: 5, check: null, dose: DOSE },
+        why: 'Le matin est libre.',
+      }
+      expect(Result.isSuccess(decode({ variants: [variant, variant, variant] }))).toBe(true)
+      expect(Result.isFailure(decode({ variants: [variant, variant] }))).toBe(true)
+      const metered = {
+        ...variant,
+        to: { ...variant.to, check: { metric: 'steps', at_least: 8000 } },
+      }
+      expect(Result.isFailure(decode({ variants: [variant, variant, metered] }))).toBe(true)
+      expect(question.instructions).toContain('three variants')
+      expect(question.instructions).toContain('steps:')
+      expect(question.instructions).not.toContain('protein_g')
+    })
   })
 })
 

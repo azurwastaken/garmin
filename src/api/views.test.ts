@@ -3,8 +3,8 @@ import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
-import { goalView } from '../goals/plans.ts'
 import type { GoalView } from '../goals/plans.ts'
+import { goalView } from '../goals/testing.ts'
 
 import { dayGarminOf, goalsOver } from './views.ts'
 import type { SyncRunView } from './views.ts'
@@ -83,7 +83,7 @@ describe('the goals over a week', () => {
         past: [],
         ticks: Arr.map(days, (day) => ({ action: ID, day: `2026-12-${day}` })),
       },
-      { today, facts: new Map(), resting: new Set(), away: new Set() }
+      { today, facts: new Map(), resting: new Set(), away: new Map(), hard: new Map() }
     )
   }
   const SUNDAY = '2026-12-27'

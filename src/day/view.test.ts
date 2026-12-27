@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { anatomyCatalog } from '../../test/fixtures.ts'
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
-import { goalView } from '../goals/plans.ts'
+import { goalView } from '../goals/testing.ts'
 import { bodyHistory } from '../journal/history.ts'
 import type { Thing } from '../memory/thing.ts'
 import type { ListedRace } from '../races/races.ts'
@@ -943,7 +943,7 @@ const reading = (streak: number) =>
             },
             streak,
             days: [{ day: DAY, state: 'open', dose: null, amount: null }],
-            this_week: { done: 0, due: 7 },
+            this_week: { days: [], rate: { done: 0, due: 7 } },
           },
         ],
       },
@@ -986,7 +986,8 @@ describe('a goal’s action today', () => {
         today: `2026-12-${today}`,
         facts: new Map(),
         resting: new Set(Arr.map(ill, (day) => `2026-12-${day}`)),
-        away: new Set(),
+        away: new Map(),
+        hard: new Map(),
       }
     )
     const input = dayInput({ clock: '12:00', goals: [goal] })
@@ -1051,7 +1052,7 @@ describe('a goal’s action with a dose, today', () => {
         past: [],
         ticks: noted === undefined ? [] : [{ action: ID, day: DAY, ...amount }],
       },
-      { today: DAY, facts: new Map(), resting: new Set(), away: new Set() }
+      { today: DAY, facts: new Map(), resting: new Set(), away: new Map(), hard: new Map() }
     )
   }
   const studied = (situation: Partial<Situation> = {}, noted?: number | null) =>

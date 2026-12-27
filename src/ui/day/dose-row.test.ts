@@ -108,7 +108,7 @@ const homeOf = (
               },
               until
             )
-            return READING
+            return { saved: READING, replaced: null }
           }).pipe(Effect.delay('1 second')),
       }).pipe(Layer.provideMerge(TestHost.layer())),
       deviceOf({ store }).layer

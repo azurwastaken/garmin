@@ -135,15 +135,27 @@ const decodeSupplements = Schema.decodeUnknownEffect(Schema.fromJsonString(Suppl
 // The files as they are written: indented, as the value given
 const encodeIndented = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
-// A day's sessions as read: its activities (moving time as the pages count it, minutes in HR zones
-// 4–5) and its calendar's workouts
-export const sessionsOn = Effect.fnUntraced(function* (day: string) {
+// A session done, on its day
+export interface DatedSession extends DoneSession {
+  readonly day: string
+}
+
+// The activities of some days, the first and the last included: moving time as the pages count it,
+// minutes in HR zones 4–5
+export const sessionsBetween = Effect.fnUntraced(function* (from: string, to: string) {
   const { sql } = yield* Database
-  const done = yield* sql<DoneSession>`
-    SELECT sport, coalesce(CASE WHEN moving_s > 0 THEN moving_s END, elapsed_s, 0) / 60.0 AS minutes,
+  return yield* sql<DatedSession>`
+    SELECT day, sport,
+      coalesce(CASE WHEN moving_s > 0 THEN moving_s END, elapsed_s, 0) / 60.0 AS minutes,
       distance_m / 1000.0 AS km,
       (coalesce(hr_z4_s, 0) + coalesce(hr_z5_s, 0)) / 60.0 AS z45_minutes
-    FROM activities WHERE day = ${day} ORDER BY start_time`
+    FROM activities WHERE day BETWEEN ${from} AND ${to} ORDER BY start_time`
+})
+
+// A day's sessions as read: its activities and its calendar's workouts
+export const sessionsOn = Effect.fnUntraced(function* (day: string) {
+  const { sql } = yield* Database
+  const done: ReadonlyArray<DoneSession> = yield* sessionsBetween(day, day)
   const planned = yield* sql<PlannedSession>`
     SELECT name, description, sport, steps, estimated_duration_s / 60.0 AS minutes,
       estimated_distance_m / 1000.0 AS km

@@ -8,6 +8,7 @@ import {
   actionTyped,
   changedGoal,
   createdGoal,
+  dayNoteOf,
   editedGoal,
   followable,
   formsOf,
@@ -21,6 +22,7 @@ import {
   typedAction,
   withAction,
   withMethod,
+  withMilestone,
   withState,
   withTick,
   withValue,
@@ -31,17 +33,21 @@ import type {
   Dose,
   Goal,
   Method,
+  MilestoneChange,
   OpenGoal,
   Plan,
+  Tick,
   TypedAction,
 } from './goal.ts'
 
-// A goal's changes, without I/O: its states, its methods, its ticks and values, and its forms
+// A goal's changes, without I/O: its states, its methods, what is said of its days, its values, its
+// milestones, and its forms
 
 // 11:00 in Paris on the 24th, and two later days
 const AT = Date.parse('2026-12-24T10:00:00.000Z')
 const LATER = Date.parse('2027-01-05T10:00:00.000Z')
 const LAST = Date.parse('2027-01-12T10:00:00.000Z')
+const TODAY = '2026-12-24'
 
 const GOAL_ID = instantOf(Date.parse('2026-11-01T08:00:00.000Z'))
 const READ = instantOf(Date.parse('2026-12-01T08:00:00.000Z'))
@@ -89,6 +95,8 @@ const plan: Plan = {
   why: 'L’objet te rappelle l’action.',
   actions: [{ text: 'Lire deux pages', cue: 'dès que je suis au lit', per_week: 7, check: null }],
 }
+
+const DOSE: Dose = { unit: 'min', target: 45, short: 10, step: 5 }
 
 const succeeded = <A>(result: Result.Result<A, string>): A => Result.getOrThrow(result)
 // A change's goal, still open: the next change takes it
@@ -258,7 +266,6 @@ describe('a goal’s method', () => {
 })
 
 describe('a dose', () => {
-  const DOSE: Dose = { unit: 'min', target: 45, short: 10, step: 5 }
   const PAGES: Dose = { unit: 'pages', target: 10, short: 2, step: 2 }
   const isInput = Schema.is(ActionInputJson)
 
@@ -527,6 +534,35 @@ describe('the file', () => {
     expect(Schema.is(GoalsJson)([{ ...first, result_after_days: 6 }])).toBe(false)
     expect(Schema.is(GoalsJson)([{ ...first, result_after_days: 366 }])).toBe(false)
   })
+
+  test('keeps the skips, a challenge, the milestones and the next step', () => {
+    const now = [
+      {
+        ...goal,
+        next_step: 'Finir le premier chapitre',
+        milestones: [{ id: WALK, text: 'Cinq livres', by: '2027-02-01', done: null }],
+        skips: [
+          { action: READ, day: '2026-12-21', why: 'no_time' },
+          { action: READ, day: '2026-12-14', why: null },
+        ],
+        challenges: [
+          {
+            id: READ,
+            action: READ,
+            // A later version may try something this one does not know
+            lever: 'something_new',
+            idea: 'Essaie après le déjeuner.',
+            from: '2026-12-22',
+          },
+        ],
+      },
+    ]
+    expect(Schema.decodeUnknownResult(GoalsJson)(now)).toStrictEqual(Result.succeed(now))
+    const [first] = now
+    expect(
+      Schema.is(GoalsJson)([{ ...first, skips: [{ action: READ, day: TODAY, why: 'lazy' }] }])
+    ).toBe(false)
+  })
 })
 
 describe('a tick', () => {
@@ -572,6 +608,168 @@ describe('a tick', () => {
   })
 })
 
+describe('a day skipped', () => {
+  const HAND = { action: READ, day: '2026-12-23' }
+  const skipped = (extra: Partial<Tick> = {}): Tick => ({
+    ...HAND,
+    done: false,
+    why: 'no_time',
+    ...extra,
+  })
+
+  test('keeps why, the one said before replaced, and the other days', () => {
+    const first = opened(withTick(goal, skipped(), AT))
+    expect(first.skips).toStrictEqual([{ ...HAND, why: 'no_time' }])
+    const other = opened(withTick(first, skipped({ day: '2026-12-22', why: 'forgot' }), AT))
+    const again = opened(withTick(other, skipped({ why: 'tired' }), AT))
+    const before = { action: READ, day: '2026-12-22', why: 'forgot' }
+    expect(again.skips).toStrictEqual([before, { ...HAND, why: 'tired' }])
+    // Let go by: kept too, so that no other device asks again
+    expect(opened(withTick(again, skipped({ why: null }), AT)).skips).toStrictEqual([
+      before,
+      { ...HAND, why: null },
+    ])
+    expect(again.ticks).toStrictEqual(goal.ticks)
+    // Nothing said of the day any more
+    expect(opened(withTick(again, { ...HAND, done: false }, AT)).skips).toStrictEqual([before])
+  })
+
+  test('takes the day’s tick away; ticked again, it keeps its cause unseen', () => {
+    const ticked = opened(withTick(goal, { ...HAND, done: true }, AT))
+    const skip = opened(withTick(ticked, skipped(), AT))
+    expect(skip.ticks).toStrictEqual(goal.ticks)
+    const late = opened(withTick(skip, { ...HAND, done: true }, AT))
+    expect(late.ticks).toStrictEqual([...goal.ticks, HAND])
+    expect(late.skips).toStrictEqual([{ ...HAND, why: 'no_time' }])
+    expect(dayNoteOf(late, HAND)).toStrictEqual({ done: true })
+  })
+
+  test('says what the day held, which puts it back when it is sent again', () => {
+    const dosed = opened(withAction(goal, READ, { ...READING, dose: DOSE }, AT))
+    const today = { action: READ, day: '2026-12-24' }
+    const held = (one: Goal) => dayNoteOf(one, today)
+    expect(held(dosed)).toBeNull()
+    const short = opened(withTick(dosed, { ...today, done: true, amount: 20 }, AT))
+    expect(held(short)).toStrictEqual({ done: true, amount: 20 })
+    const passed = opened(withTick(short, { ...today, done: false, why: null }, AT))
+    expect(held(passed)).toStrictEqual({ done: false, why: null })
+    const back = opened(withTick(passed, { ...today, done: true, amount: 20 }, AT))
+    expect(held(back)).toStrictEqual(held(short))
+    // The day had nothing: nothing is left of it
+    expect(opened(withTick(short, { ...today, done: false }, AT)).ticks).toStrictEqual(goal.ticks)
+  })
+
+  test('is said of the days that can be ticked, and of none that is done', () => {
+    expect(withTick(goal, skipped({ day: '2026-12-25' }), AT)).toStrictEqual(
+      Result.fail('Un jour à venir ne se coche pas.')
+    )
+    expect(withTick(goal, skipped({ day: '2026-11-30' }), AT)).toStrictEqual(
+      Result.fail('Ce jour est avant le début de cette action.')
+    )
+    expect(withTick(goal, skipped({ action: WALK }), AT)).toStrictEqual(
+      Result.fail('Cette action se lit dans tes données : elle ne se coche pas.')
+    )
+    expect(withTick(goal, skipped({ action: GOAL_ID }), AT)).toStrictEqual(
+      Result.fail('Cette action n’est plus dans la méthode suivie.')
+    )
+    expect(withTick(goal, skipped({ done: true }), AT)).toStrictEqual(
+      Result.fail('Une séance faite n’a pas été sautée.')
+    )
+  })
+})
+
+describe('the milestones', () => {
+  const chapter = { text: 'Premier chapitre', by: '2026-11-20', done: '2026-11-18' }
+  const five = { text: 'Cinq livres', by: '2027-02-15', done: null }
+  const someday = { text: 'En parler à un ami', by: null, done: null }
+  type Said = Extract<MilestoneChange, { readonly milestone: null }>['to']
+  const added = (one: OpenGoal, to: Said) => opened(withMilestone(one, { milestone: null, to }, AT))
+  const texts = (one: Goal) => Arr.map(one.milestones ?? [], ({ text }) => text)
+  const three = Arr.reduce([someday, five, chapter] satisfies ReadonlyArray<Said>, goal, added)
+  const idOf = (index: number) => three.milestones?.[index]?.id ?? GOAL_ID
+
+  test('are sorted by their date, those without one last, each with an id of its own', () => {
+    expect(texts(three)).toStrictEqual(['Premier chapitre', 'Cinq livres', 'En parler à un ami'])
+    expect(new Set(Arr.map(three.milestones ?? [], ({ id }) => id)).size).toBe(3)
+  })
+
+  test('change by what is given of them: an old page puts nothing back', () => {
+    // Reworded and moved elsewhere, then ticked on a page read before
+    const moved = { text: 'Six livres', by: '2027-03-15' }
+    const reworded = opened(withMilestone(three, { milestone: idOf(1), to: moved }, AT))
+    const reached = { milestone: idOf(1), to: { done: '2026-12-24' } }
+    const ticked = opened(withMilestone(reworded, reached, AT))
+    expect(ticked.milestones?.[1]).toStrictEqual({ id: idOf(1), ...moved, done: '2026-12-24' })
+    const undone = opened(withMilestone(ticked, { milestone: idOf(1), to: { done: null } }, AT))
+    expect(undone.milestones).toStrictEqual(reworded.milestones)
+    // Its date taken away, it goes to the end
+    const undated = opened(withMilestone(three, { milestone: idOf(1), to: { by: null } }, AT))
+    expect(texts(undated)).toStrictEqual(['Premier chapitre', 'En parler à un ami', 'Cinq livres'])
+  })
+
+  test('change one at a time: the others stay, those another device added too', () => {
+    const reached = { ...five, done: '2026-12-24' }
+    const ticked = opened(withMilestone(three, { milestone: idOf(1), to: reached }, AT))
+    expect(ticked.milestones).toStrictEqual([
+      { id: idOf(0), ...chapter },
+      { id: idOf(1), ...reached },
+      { id: idOf(2), ...someday },
+    ])
+    const left = opened(withMilestone(ticked, { milestone: idOf(0), to: null }, AT))
+    expect(texts(left)).toStrictEqual(['Cinq livres', 'En parler à un ami'])
+    expect(withMilestone(left, { milestone: idOf(0), to: chapter }, AT)).toStrictEqual(
+      Result.fail('Ce jalon n’existe plus.')
+    )
+  })
+
+  test('are not reached on a day to come, and stop at twenty', () => {
+    const tomorrow = { ...five, done: '2026-12-25' }
+    expect(withMilestone(goal, { milestone: null, to: tomorrow }, AT)).toStrictEqual(
+      Result.fail('Un jalon ne s’atteint pas un jour à venir.')
+    )
+    const full = Arr.reduce(Arr.replicate(five, 20), goal, added)
+    expect(withMilestone(full, { milestone: null, to: five }, AT)).toStrictEqual(
+      Result.fail('Vingt jalons au plus : retire-en un d’abord.')
+    )
+    const first = full.milestones?.[0]?.id ?? GOAL_ID
+    expect(Result.isSuccess(withMilestone(full, { milestone: first, to: chapter }, AT))).toBe(true)
+  })
+})
+
+describe('what a change of the action takes with it', () => {
+  const challenge = {
+    id: instantOf(AT),
+    action: READ,
+    lever: 'cut_dose',
+    idea: 'Essaie 40 minutes.',
+    from: TODAY,
+  }
+  const older = { ...challenge, id: instantOf(AT - 1), from: '2026-12-10' }
+  const other = { ...challenge, id: instantOf(AT - 2), action: WALK }
+  const tried: OpenGoal = { ...goal, challenges: [older, other, challenge] }
+
+  test('drops the challenge begun that day on it, and no other', () => {
+    expect(
+      opened(withAction(tried, READ, { ...READING, per_week: 4 }, AT)).challenges
+    ).toStrictEqual([older, other])
+    expect(withAction(goal, READ, READING, AT)).not.toHaveProperty('success.challenges')
+  })
+
+  test('a method begun and replaced the same day leaves nothing of its actions', () => {
+    const first = opened(Result.succeed(withMethod(goal, plan, AT)))
+    const [begun] = first.method?.actions ?? []
+    const mine = { action: begun?.id ?? READ, day: TODAY }
+    const noted = opened(withTick(first, { ...mine, done: false, why: 'tired' }, AT))
+    const left = withMethod(
+      { ...noted, challenges: [older, { ...challenge, action: mine.action }] },
+      { ...plan, name: 'Encore une autre' },
+      AT
+    )
+    expect(left.skips).toStrictEqual([])
+    expect(left.challenges).toStrictEqual([older])
+  })
+})
+
 describe('a value', () => {
   test('one a day, the oldest first, never a day to come', () => {
     const first = opened(withValue(goal, { day: '2026-12-20', value: 3 }, AT))
@@ -587,6 +785,10 @@ describe('a value', () => {
     expect(
       withValue({ ...goal, measure: null }, { day: '2026-12-20', value: 5 }, AT)
     ).toStrictEqual(Result.fail('Cet objectif n’a pas de mesure.'))
+    // Noted by mistake: taken away, the other days left
+    expect(
+      opened(withValue(fixed, { day: '2026-12-20', value: null }, AT)).measure?.values
+    ).toStrictEqual([{ day: '2026-12-10', value: 2 }])
   })
 })
 

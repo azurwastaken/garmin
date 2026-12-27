@@ -1,52 +1,74 @@
-import { Array as Arr, Clock, Context, Effect, Layer, Result } from 'effect'
+import { Clock, Context, Effect, Layer, Result } from 'effect'
 import type { SqlError } from 'effect/sql'
 
 import { askClaude, Assistant } from '../assistant/assistant.ts'
 import type { AssistantError } from '../assistant/claude-code.ts'
 import type { Instant } from '../caffeine/intake.ts'
-import { parisWall } from '../days.ts'
+import { addDays, parisWall } from '../days.ts'
 import { Database } from '../db.ts'
 import { ChangeRefused, jsonFiles } from '../json-files.ts'
 import type { Unreadable } from '../json-files.ts'
 import { Statuses } from '../morning/statuses.ts'
+import { sessionsBetween } from '../nutrition/nutrition.ts'
 import { Settings } from '../settings.ts'
 
-import { awayDays, factsBetween, metricsOf, restingDays } from './facts.ts'
+import { DAYS_AHEAD } from './adherence.ts'
+import type { Known } from './adherence.ts'
+import { startedChallenge } from './challenges.ts'
+import { awayDays, factsBetween, hardDays, metricsOf, restingDays } from './facts.ts'
 import {
   changedGoal,
   createdGoal,
+  dayNoteOf,
   editedGoal,
   followable,
   goalOf,
   GoalsJson,
   needsBody,
+  notedOn,
   openOf,
   withAction,
   withMethod,
+  withMilestone,
   withState,
   withTick,
   withValue,
 } from './goal.ts'
 import type {
   ActionInput,
+  DayNote,
   Goal,
   GoalEdit,
   GoalInput,
-  GoalList,
+  MilestoneChange,
   OpenGoal,
   Plan,
   Tick,
 } from './goal.ts'
-import { factsSpan, goalView, planQuestion } from './plans.ts'
-import type { GoalView } from './plans.ts'
+import {
+  acceptedLever,
+  adaptQuestion,
+  factsSpan,
+  goalViews,
+  planQuestion,
+  plansAsked,
+  variantAsked,
+} from './plans.ts'
+import type { ActionVariant, GoalView, LeverAsked } from './plans.ts'
 
 // The goals' store (data/goals.json, the source of truth, never in SQLite): each change a pure
-// function of goal.ts under the file's lock, each view the goal as the app's data and the status
-// periods say it holds today, and the plans asked of Claude, never saved.
+// function of the goals under the file's lock, each view the goals as the app's data and the status
+// periods say they hold today, and what is asked of Claude, never saved.
 
 const FILE = 'goals.json'
 
 type Refusal = ChangeRefused | Unreadable
+
+// A goal as saved, and what the change took the place of: sent back, it undoes it
+export interface Replaced<A> {
+  readonly saved: Goal
+  readonly replaced: A | null
+}
 
 export class Goals extends Context.Service<
   Goals,
@@ -58,15 +80,27 @@ export class Goals extends Context.Service<
     readonly setState: (id: Instant, to: Goal['state']['kind']) => Effect.Effect<Goal, Refusal>
     readonly start: (id: Instant, plan: Plan) => Effect.Effect<Goal, Refusal>
     readonly adapt: (id: Instant, action: Instant, to: ActionInput) => Effect.Effect<Goal, Refusal>
-    readonly tick: (id: Instant, tick: Tick) => Effect.Effect<Goal, Refusal>
+    readonly tick: (id: Instant, tick: Tick) => Effect.Effect<Replaced<DayNote>, Refusal>
+    // The measure's value of a day; null takes it away
     readonly note: (
       id: Instant,
-      noted: { readonly day: string; readonly value: number }
-    ) => Effect.Effect<Goal, Refusal>
+      noted: { readonly day: string; readonly value: number | null }
+    ) => Effect.Effect<Replaced<number>, Refusal>
+    readonly setMilestone: (id: Instant, change: MilestoneChange) => Effect.Effect<Goal, Refusal>
+    // The proposal of a goal's card taken up: what it changes, then its seven days from today
+    readonly challenge: (
+      id: Instant,
+      asked: LeverAsked
+    ) => Effect.Effect<Goal, Refusal | SqlError.SqlError>
     // Three plans for an open goal, nothing saved
     readonly propose: (
       id: Instant
     ) => Effect.Effect<ReadonlyArray<Plan>, AssistantError | Refusal | SqlError.SqlError>
+    // Three variants of one of its actions, nothing saved
+    readonly vary: (
+      id: Instant,
+      action: Instant
+    ) => Effect.Effect<ReadonlyArray<ActionVariant>, AssistantError | Refusal | SqlError.SqlError>
   }
 >()('health/Goals') {
   static readonly layer = Layer.effect(
@@ -91,39 +125,56 @@ export class Goals extends Context.Service<
         (apply: (goal: OpenGoal, at: number) => Result.Result<Goal, string>) =>
         (goal: Goal, at: number) =>
           Result.flatMap(openOf(goal), (open) => apply(open, at))
+      // The same, with what `heldIn` finds in the goal before it
+      const replacing = <A>(
+        id: Instant,
+        heldIn: (goal: Goal) => A | null,
+        apply: (goal: OpenGoal, at: number) => Result.Result<Goal, string>
+      ) =>
+        Effect.flatMap(Clock.currentTimeMillis, (at) =>
+          files.update(FILE, (current) =>
+            Result.gen(function* () {
+              const replaced = heldIn(yield* goalOf(current ?? [], id))
+              const { next, answer } = yield* changedGoal(current, id, (goal) =>
+                ofOpen(apply)(goal, at)
+              )
+              return { next, answer: { saved: answer, replaced } }
+            })
+          )
+        )
 
       // The metrics of the parts on: the meals' are off with nutrition
       const metricsOn = Effect.map(settings.get, (now) => metricsOf(now.features))
 
-      // The goals and what the app knows of their days, from the oldest method's first one
-      const known = Effect.gen(function* () {
+      // The goals and what the app knows of the days of each, from the oldest method's first one
+      const seen = Effect.gen(function* () {
         const goals = (yield* files.read(FILE)) ?? []
-        const today = parisWall(yield* Clock.currentTimeMillis).day
+        const at = yield* Clock.currentTimeMillis
+        const today = parisWall(at).day
         const span = factsSpan(goals, today)
         const metrics = yield* metricsOn
-        const facts = yield* factsBetween(span, metrics).pipe(
-          Effect.provideService(Database, database)
-        )
+        const [facts, sessions] = yield* Effect.all([
+          factsBetween(span, metrics),
+          sessionsBetween(span.from, span.to),
+        ]).pipe(Effect.provideService(Database, database))
+        const hard = hardDays(facts.get('sleep_h') ?? new Map(), sessions, span)
         const periods = yield* statuses.list
-        const away = awayDays(periods, span)
-        const view = (goal: Goal) =>
-          goalView(goal, {
-            today,
-            facts,
-            resting: restingDays(periods, span, needsBody(goal)),
-            away,
-          })
-        return { goals, metrics, view }
+        const away = awayDays(periods, { ...span, to: addDays(today, DAYS_AHEAD) })
+        const knownOf = (goal: Goal): Known => ({
+          today,
+          facts,
+          resting: restingDays(periods, span, needsBody(goal)),
+          away,
+          hard,
+        })
+        return { at, goals, metrics, knownOf }
       })
 
-      const findOpen = (goals: GoalList, id: Instant) =>
-        Effect.mapError(
-          Effect.fromResult(Result.flatMap(goalOf(goals, id), openOf)),
-          (message) => new ChangeRefused({ message })
-        )
+      const orRefused = <A>(result: Result.Result<A, string>) =>
+        Effect.mapError(Effect.fromResult(result), (message) => new ChangeRefused({ message }))
 
       return {
-        views: Effect.map(known, ({ goals, view }) => Arr.map(goals, view)),
+        views: Effect.map(seen, ({ goals, knownOf }) => goalViews(goals, knownOf)),
         create: (input) =>
           Effect.flatMap(Clock.currentTimeMillis, (at) =>
             files.update(FILE, (current) => createdGoal(current, input, at))
@@ -153,24 +204,49 @@ export class Goals extends Context.Service<
             )
           ),
         tick: (id, tick) =>
-          change(
+          replacing(
             id,
-            ofOpen((goal, at) => withTick(goal, tick, at))
+            (goal) => dayNoteOf(goal, tick),
+            (goal, at) => withTick(goal, tick, at)
           ),
         note: (id, noted) =>
+          replacing(
+            id,
+            (goal) => notedOn(goal, noted.day),
+            (goal, at) => withValue(goal, noted, at)
+          ),
+        setMilestone: (id, to) =>
           change(
             id,
-            ofOpen((goal, at) => withValue(goal, noted, at))
+            ofOpen((goal, at) => withMilestone(goal, to, at))
           ),
+        challenge: (id, asked) =>
+          Effect.gen(function* () {
+            const { at, knownOf } = yield* seen
+            return yield* files.update(FILE, (current) => {
+              const goals = current ?? []
+              return Result.flatMap(acceptedLever(goals, knownOf, id, asked), (lever) =>
+                startedChallenge(goals, id, lever, at)
+              )
+            })
+          }),
         propose: (id) =>
           Effect.gen(function* () {
-            const { goals, metrics, view } = yield* known
-            const goal = yield* findOpen(goals, id)
-            const { id: _id, state: _state, ...asked } = view(goal)
+            const { goals, metrics, knownOf } = yield* seen
+            const asked = yield* orRefused(plansAsked(goals, knownOf, id))
             const answer = yield* askClaude(planQuestion(asked, metrics)).pipe(
               Effect.provideService(Assistant, assistant)
             )
             return answer.plans
+          }),
+        vary: (id, action) =>
+          Effect.gen(function* () {
+            const { goals, metrics, knownOf } = yield* seen
+            const asked = yield* orRefused(variantAsked(goals, knownOf, id, action))
+            const answer = yield* askClaude(adaptQuestion(asked, metrics)).pipe(
+              Effect.provideService(Assistant, assistant)
+            )
+            return answer.variants
           }),
       }
     })
