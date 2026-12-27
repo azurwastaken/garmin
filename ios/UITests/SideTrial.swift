@@ -2,11 +2,22 @@ import XCTest
 
 /// Tried on the live Mac alone: « Dis-moi » on an iPhone held on its side
 @MainActor final class SideTrial: XCTestCase {
-  func testSide() {
+  func testSide() throws {
     let app = XCUIApplication()
     app.launch()
     let site = app.webViews.firstMatch
-    guard site.buttons["Dis-moi"].waitForExistence(timeout: 30) else { return XCTFail("no Dis-moi") }
+    let told = ProcessInfo.processInfo.environment, address = app.textFields["Adresse"], password = site.secureTextFields.firstMatch
+    if address.waitForExistence(timeout: 3) {
+      address.tap()
+      address.typeText("\(try XCTUnwrap(told["SERVER"]))\n")
+    }
+    if !site.buttons["Dis-moi"].waitForExistence(timeout: 6), password.waitForExistence(timeout: 150) {
+      password.tap()
+      password.typeText("\(try XCTUnwrap(told["PASSWORD"]))\n")
+    }
+    let yes = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"].firstMatch
+    if yes.waitForExistence(timeout: 3) { yes.tap() }
+    guard site.buttons["Dis-moi"].waitForExistence(timeout: 60) else { return XCTFail("no Dis-moi") }
     XCUIDevice.shared.orientation = .landscapeLeft
     sleep(2)
     shot("0-day")
