@@ -72,11 +72,10 @@ fresh() {
 ready() { until [ -f "$RUNNER_TEMP/ready" ]; do sleep 1; done; }
 
 sw_vers | sed -n 2p; xcodebuild -version | tail -1
-rm -f "$RUNNER_TEMP/ready" "$RUNNER_TEMP/warm"
+rm -f "$RUNNER_TEMP/ready"
 { server; touch "$RUNNER_TEMP/ready"; } &
-{ warm; touch "$RUNNER_TEMP/warm"; } &
 if app && ready; then
-  until [ -f "$RUNNER_TEMP/warm" ]; do sleep 1; done
+  fresh
   LIMIT=700 try used -only-testing:HealthUITests/HealthUITests
 fi
 said done
