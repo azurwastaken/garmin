@@ -412,9 +412,12 @@
   flex: 1 1 max-content;
 }
 
-/* A phone on its side has no height for a list that scrolls within: the sheet scrolls whole */
+/* A phone on its side has no height for a list that scrolls within: the sheet scrolls whole. A field
+   stands a button's height above the keyboard: the one that sends is in sight under its own */
 @media (max-height: 499px) {
   .say:popover-open {
+    max-height: calc(100dvh - 8px);
+    scroll-padding-bottom: calc(8px + 48px + var(--keyboard-inset, 0px) + var(--keyboard-top, 0px));
     overscroll-behavior: contain;
   }
   .say-body {

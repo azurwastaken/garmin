@@ -1476,7 +1476,9 @@ layer(Project.layer)((test) => {
           expect(at(undefined, '.say:popover-open', 'inset')).toContain('var(--keyboard-top, 0px)')
           for (const covered of ['var(--keyboard-inset, 0px)', 'var(--keyboard-top, 0px)']) {
             expect(at(undefined, '.say:popover-open', 'padding')).toContain(covered)
-            expect(at(undefined, '.say:popover-open', 'scroll-padding-bottom')).toContain(covered)
+            for (const held of [undefined, '@media (max-height: 499px)']) {
+              expect(at(held, '.say:popover-open', 'scroll-padding-bottom')).toContain(covered)
+            }
           }
           // A phone on its side has it so too: the panel asks for a window both wide and high
           const panel = Arr.filter(
