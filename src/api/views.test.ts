@@ -122,8 +122,8 @@ describe('the goals over a week', () => {
   })
 
   test('never ask less than was done', () => {
-    // Begun on Saturday: too short a week to ask anything, the two days kept are due
-    const begun = ticked(7, SUNDAY, ['26', '27'], { from: '2026-12-26' })
+    // Begun on Saturday, three a week: two days ask for one time, both kept are due
+    const begun = ticked(3, SUNDAY, ['26', '27'], { from: '2026-12-26' })
     expect(goalsOver([begun], WEEK, SUNDAY)).toStrictEqual({ done: 2, due: 2 })
   })
 })

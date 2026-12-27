@@ -99,10 +99,10 @@ layer(goalsOver(signedIn))('Goals', (test) => {
       const states = Arr.map(view?.followed?.adherence.actions ?? [], (action) =>
         Arr.map(Arr.takeRight(action.days, 5), (day) => day.state)
       )
-      // The first day and today open; the watch not worn the 25th; ill the 26th
+      // The first day not counted, today open; the watch not worn the 25th; ill the 26th
       expect(states).toStrictEqual([
-        ['open', 'kept', 'unknown', 'missed', 'open'],
-        ['open', 'unknown', 'unknown', 'kept', 'open'],
+        ['before', 'kept', 'unknown', 'missed', 'open'],
+        ['before', 'unknown', 'unknown', 'kept', 'open'],
       ])
       expect(view?.followed?.verdict).toStrictEqual({ kind: 'early' })
       expect(view?.measure?.progress).toStrictEqual({ now: 1, share: 0.05, moved: true })

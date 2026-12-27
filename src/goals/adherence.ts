@@ -23,9 +23,9 @@ export const daysIn = (span: Span): ReadonlyArray<string> => {
 }
 
 // kept: ticked whole, or its data meet the check; saved: ticked under the target of its dose, but no
-// less than its short version; open: today, a day to come or the action's first day, not done yet,
-// none a miss; before: a day before its first one, or its first one for a night, that night was over
-// before the action existed
+// less than its short version; open: today or a day to come, not done yet, no miss; before: a day
+// before its first one, or its first one when it went by undone (chosen in the evening, it asks nothing
+// of that day) or for a night, over before the action existed
 export type DayState = 'kept' | 'saved' | 'missed' | 'unknown' | 'open' | 'before'
 
 // A day that holds, whole or saved by its short version
@@ -105,7 +105,8 @@ const dayOn =
         const dose = doseOf(action)
         const ticked = noted.has(day)
         const amount = ticked && dose !== null ? (noted.get(day) ?? dose.target) : null
-        const value = valueOn(action, known, day)
+        // A closed goal reads nothing of the days after its last one
+        const value = day > known.today ? null : valueOn(action, known, day)
         const stateNow = (): DayState => {
           if (day === since && isNight(action)) {
             return 'before'
@@ -114,8 +115,11 @@ const dayOn =
           if (done !== null) {
             return done
           }
-          if (day >= known.today || day === since) {
+          if (day >= known.today) {
             return 'open'
+          }
+          if (day === since) {
+            return 'before'
           }
           return known.resting.has(day) || (action.check !== null && value === null)
             ? 'unknown'
@@ -178,8 +182,8 @@ export type ShownState = DayState | 'free'
 
 type ShownDay = Omit<ActionDay, 'state'> & { readonly state: ShownState }
 
-// A week of 7 days: done, the days done, at most the times a week; due, the times a week over the
-// days that can be asked, open ones too
+// A week of 7 days: done, every day done, even past what was asked; due, the times a week over the days
+// that can be asked, open ones too
 export interface ShownWeek {
   readonly days: ReadonlyArray<ShownDay>
   readonly rate: Rate
@@ -189,7 +193,7 @@ const isKnown = ({ state }: ActionDay) => state !== 'unknown' && state !== 'befo
 
 // In a row, the misses past the days still due are free, the oldest first; a row that asks for nothing
 // keeps its misses, since nothing was judged
-const weekOf = (perWeek: number, due: number, row: ReadonlyArray<ActionDay>): ShownWeek => {
+const weekOf = (due: number, row: ReadonlyArray<ActionDay>): ShownWeek => {
   const done = Arr.filter(row, (day) => isDone(day.state)).length
   const misses = Arr.filter(row, (day) => day.state === 'missed')
   const open = Arr.filter(row, (day) => day.state === 'open').length
@@ -197,7 +201,7 @@ const weekOf = (perWeek: number, due: number, row: ReadonlyArray<ActionDay>): Sh
   const freed = new Set(Arr.map(Arr.take(misses, spare), (day) => day.day))
   return {
     days: Arr.map(row, (day) => (freed.has(day.day) ? { ...day, state: 'free' as const } : day)),
-    rate: { done: Math.min(done, perWeek), due },
+    rate: { done, due },
   }
 }
 
@@ -211,11 +215,12 @@ export const weeksOf = (
   days: ReadonlyArray<ActionDay>
 ): ReadonlyArray<ShownWeek> =>
   Arr.map(rowsOf(days), (row) =>
-    weekOf(perWeek, dueOf(perWeek, Arr.filter(row, isKnown).length, row.length), row)
+    weekOf(dueOf(perWeek, Arr.filter(row, isKnown).length, row.length), row)
   )
 
-// A calendar week, Monday to Sunday: due over its days known, however few, and never under what was
-// done; judged: at least half of its days are known
+// A calendar week, Monday to Sunday: done, at most the times a week, so that no week makes up for
+// another; due over its days known, however few, and never under what was done; judged: at least half of
+// its days are known
 interface CalendarWeek extends ShownWeek {
   readonly judged: boolean
 }
@@ -314,9 +319,8 @@ export const streakOf = (states: ReadonlyArray<DayState>): number => {
   ).length
 }
 
-// The days shown: two weeks, the shape a habit takes; and those the rates go back to
+// The days shown: two weeks, the shape a habit takes
 const SHOWN_DAYS = 14
-const MONTH_DAYS = 28
 
 // since: the first day of the present run, its dose alone changed after it; streak: over every day of
 // it; `days`: its last SHOWN_DAYS; now: what the data say today; week_volume: over the last seven of the
@@ -355,12 +359,13 @@ const calendarWeek = (forms: ReadonlyArray<Form>, noted: Noted, known: Known) =>
       )
     )
     const row = Arr.map(week, dayOf)
-    const known = Arr.filter(row, isKnown).length
-    const { days, rate } = weekOf(perWeek, dueOf(perWeek, known, known), row)
+    const count = Arr.filter(row, isKnown).length
+    const { days, rate } = weekOf(dueOf(perWeek, count, count), row)
+    const done = Math.min(rate.done, perWeek)
     return {
       days,
-      rate: { done: rate.done, due: Math.max(rate.done, rate.due) },
-      judged: 2 * known >= row.length,
+      rate: { done, due: Math.max(done, rate.due) },
+      judged: 2 * count >= row.length,
     }
   }
 }
@@ -374,7 +379,7 @@ const actionAdherence =
     // The days of the present run, those before it said so
     const run = Arr.filter(forms, (form) => form.since === since)
     const days = Arr.map(
-      daysIn({ from: earlierDay(since, addDays(known.today, 1 - MONTH_DAYS)), to: known.today }),
+      daysIn({ from: earlierDay(since, addDays(known.today, 1 - SHOWN_DAYS)), to: known.today }),
       dayOn(run, noted, known)
     )
     const states = Arr.map(days, (day) => day.state)
@@ -442,7 +447,8 @@ const stepOf = (
   if (share === null) {
     return null
   }
-  const [up, down] = [Num.round(dose.target + dose.step, 2), dose.target - dose.step]
+  const up = Num.round(dose.target + dose.step, 2)
+  const down = Num.round(Math.max(dose.short + dose.step, dose.target - dose.step), 2)
   const isGivenUp = ({ action, until }: Form) => {
     const had = doseOf(action)
     return (
@@ -455,9 +461,7 @@ const stepOf = (
   if (share >= STEADY) {
     return Arr.some(forms, isGivenUp) ? null : { way: 'up', to: up }
   }
-  return share < 0.4 && down > dose.short
-    ? { way: 'down', to: Num.round(Math.max(dose.short + dose.step, down), 2) }
-    : null
+  return share < 0.4 && down < dose.target ? { way: 'down', to: down } : null
 }
 
 // The steps a method's doses call for, in the order of its actions, each after 14 days under the

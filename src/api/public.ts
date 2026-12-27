@@ -1308,6 +1308,7 @@ const adaptAction = tool(
     path: '/goals/{id}/actions/{action}',
     tags: ['goals'],
     readOnly: false,
+    destructive: true,
     idempotent: true,
     openWorld: false,
     feature: 'goals',

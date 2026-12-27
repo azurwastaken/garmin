@@ -225,7 +225,7 @@ const instructionsFor = (metrics: ReadonlyArray<Metric>) =>
         Arr.map(metrics, (metric) => METRIC_MEANING[metric]),
         '\n- '
       )}\nElse check is null and the person ticks the action by hand. Track the action and the result both: the measure's values show the result.`,
-      'An action ticked by hand may have a dose, when how much is done matters: its unit (min, pages), the target of one time, short (the version of a bad day, always under the target, that still counts as done) and step (what the target is moved by later, up or down). Start low. dose is null when it adds nothing, and always null for an action with a check. What was done under each dose is given, as a volume over the times due.',
+      'An action ticked by hand may have a dose, when how much is done matters: its unit (min, pages), the target of one time, short (the version of a bad day, always under the target, that still counts as done) and step (what the target is moved by later, up or down). Start low. dose is null when it adds nothing, and always null for an action with a check. For the dose followed now, volume_7_days gives the amounts of the last 7 days against those asked; for the ones before, only the share of the times due that were done is given.',
       'Write the names, the reasons, the actions and their cues in French, with « tu », short and plain. No medical advice and no diagnosis.',
     ],
     '\n\n'

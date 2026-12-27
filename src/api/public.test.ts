@@ -824,8 +824,14 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(yield* call('log_goal', { id, value: 5, day: today })).toMatchObject({
           data: { measure: { values: [{ day: today, value: 5 }] } },
         })
-        expect(yield* call('log_goal', { id, action: reading, value: 5 })).toMatchObject(refusal)
-        expect(yield* call('log_goal', { id })).toMatchObject(refusal)
+        for (const wrong of [
+          { action: reading, value: 5 },
+          { value: 5, amount: 10 },
+          { value: 5, done: false },
+          {},
+        ]) {
+          expect(yield* call('log_goal', { id, ...wrong })).toMatchObject(refusal)
+        }
         // In place: the same id, counted from today, the tick kept
         expect(
           yield* call('adapt_action', { id, action: reading, ...READING, per_week: 3, dose: null })
@@ -928,7 +934,6 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         // How much is said of an action, done
         for (const wrong of [
           { amount: 10 },
-          { value: 5, amount: 10 },
           { action: reading, amount: 10, done: false },
           { action: reading, amount: 0 },
         ]) {

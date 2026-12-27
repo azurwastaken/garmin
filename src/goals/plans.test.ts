@@ -131,6 +131,12 @@ describe('goalView', () => {
     expect(view.followed?.adherence.age).toBe(19)
   })
 
+  test('a goal closed in the middle of a week: nothing after that day counts', () => {
+    // In bed in time on Sunday the 20th, four days after
+    const view = goalView({ ...goal, state: { kind: 'dropped', on: '2026-12-16' } }, known)
+    expect(view.followed?.adherence.actions[0]?.this_week).toStrictEqual({ done: 0, due: 7 })
+  })
+
   test('the facts from the oldest method’s first day, the ones tried included', () => {
     expect(factsSpan([goal], '2026-12-24')).toStrictEqual({ from: '2026-11-01', to: '2026-12-24' })
     expect(factsSpan([], '2026-12-24')).toStrictEqual({ from: '2026-12-24', to: '2026-12-24' })
@@ -262,20 +268,22 @@ describe('the last day of a method tried', () => {
 
   test('replaced once its target was raised: its rate still the one on its card', () => {
     const dose = { unit: 'min', target: 45, short: 10, step: 5 }
-    const begun = begunWith({ ...READING, dose })
+    const studying = { ...READING, per_week: 5, dose }
+    const begun = begunWith(studying)
     const id = begun.method?.actions[0]?.id ?? begun.id
     const tick = (one: Goal, n: number) =>
       Result.getOrThrow(withTick(open(one), { action: id, day: dayOf(n), done: true }, at(n)))
-    // Kept a week, raised on the 8th, which is missed, then kept to the 14th
-    const week = Arr.reduce(Arr.range(0, 6), begun, tick)
-    const to = { ...READING, dose: { ...dose, target: 50 } }
-    const raised = Result.getOrThrow(withAction(open(week), id, to, at(7)))
-    const kept = Arr.reduce(Arr.range(8, 13), raised, tick)
+    // Five a week: kept the 1st to the 5th, raised on the 5th, then kept the 8th to the 12th. Counted
+    // each form apart, its first four days would ask three times and the ten others seven
+    const days = Arr.reduce(Arr.range(0, 3), begun, tick)
+    const to = { ...studying, dose: { ...dose, target: 50 } }
+    const raised = Result.getOrThrow(withAction(open(days), id, to, at(4)))
+    const kept = Arr.reduce([4, 7, 8, 9, 10, 11], raised, tick)
     const card = goalView(kept, none(dayOf(14))).followed?.adherence.month
-    expect(card).toStrictEqual({ done: 13, due: 14 })
+    expect(card).toStrictEqual({ done: 10, due: 10 })
     const [tried] = goalView(withMethod(open(kept), plan('B'), at(14)), none(dayOf(14))).tried
     expect(tried).toMatchObject({
-      share: 13 / 14,
+      share: 1,
       // Its last target; the one before among its former forms, over its own days
       actions: ['Lire dix pages, 50 min'],
       former: [{ dose, share: 1 }],

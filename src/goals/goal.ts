@@ -492,8 +492,9 @@ const followedAction = (
 }
 
 // One action changed in place: the same method, its history kept, this action counted from today.
-// The form it had stays with its last day, yesterday; a form begun today leaves no trace. An amount
-// noted today goes when the action is no longer counted in its unit
+// The form it had stays with its last day, yesterday; a form begun today leaves no trace. What was
+// noted today goes when the action is no longer counted in its unit; its dose given up, a day already
+// done is still ticked
 export const withAction = (
   goal: OpenGoal,
   id: Instant,
@@ -502,14 +503,20 @@ export const withAction = (
 ): Result.Result<Goal, string> =>
   Result.map(followedAction(goal, id), ({ method, action }) => {
     const today = todayOf(at)
-    const isUnread = (tick: Goal['ticks'][number]) =>
-      tick.action === id &&
-      tick.day === today &&
-      tick.amount !== undefined &&
-      doseOf(action)?.unit !== doseOf(to)?.unit
+    const [had, has] = [doseOf(action), doseOf(to)]
+    const stillTicked = (tick: Goal['ticks'][number]): Goal['ticks'] => {
+      const { amount, ...ticked } = tick
+      if (tick.action !== id || tick.day !== today || amount === undefined || had === null) {
+        return [tick]
+      }
+      if (has !== null) {
+        return has.unit === had.unit ? [tick] : []
+      }
+      return amount >= had.short ? [ticked] : []
+    }
     return {
       ...goal,
-      ticks: Arr.filter(goal.ticks, (tick) => !isUnread(tick)),
+      ticks: Arr.flatMap(goal.ticks, stillTicked),
       method: {
         ...method,
         actions: Arr.map(method.actions, (one) =>

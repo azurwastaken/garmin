@@ -87,7 +87,8 @@ describe('a day’s state', () => {
   test.for([
     { name: 'today, not ticked yet', check: null, day: TODAY, ticks: [], expected: 'open' },
     { name: 'today, ticked', check: null, day: TODAY, ticks: [TODAY], expected: 'kept' },
-    { name: 'the first day, not ticked', check: null, day: FIRST, ticks: [], expected: 'open' },
+    // Chosen in the evening, it asks nothing of that day
+    { name: 'the first day, not ticked', check: null, day: FIRST, ticks: [], expected: 'before' },
     { name: 'the first day, ticked', check: null, day: FIRST, ticks: [FIRST], expected: 'kept' },
     {
       name: 'a day before the first',
@@ -253,6 +254,19 @@ describe('a week with a dose', () => {
     expect(row.week_volume).toStrictEqual({ done: 151, due: 225, unit: 'min' })
   })
 
+  test('asks no volume of the days ill', () => {
+    const ill = knownOf({}, ['2026-12-20', '2026-12-22'])
+    // Five days known, today's too: four times 45
+    const row = rowOf(methodOf(study()), minutes(FOUR), ill)
+    expect(row.week_volume).toStrictEqual({ done: 145, due: 180, unit: 'min' })
+  })
+
+  test('adds up tenths', () => {
+    const km = study({ dose: { unit: 'km', target: 0.4, short: 0.1, step: 0.1 } })
+    const row = rowOf(methodOf(km), minutes({ 21: 0.1, 22: 0.2 }))
+    expect(row.week_volume).toStrictEqual({ done: 0.3, due: 2, unit: 'km' })
+  })
+
   test('has no volume without a dose, nor once it is given up', () => {
     expect(rowOf(methodOf(actionOf(null)), minutes({ 18: null })).week_volume).toBeNull()
     const plain = study({ from: '2026-12-22', dose: null })
@@ -369,7 +383,7 @@ describe('the rates', () => {
     expect(Arr.map(Arr.takeRight(days, 7), ({ day, state }) => [day, state])).toStrictEqual([
       ['2026-12-18', 'before'],
       ['2026-12-19', 'before'],
-      ['2026-12-20', 'open'],
+      ['2026-12-20', 'before'],
       ['2026-12-21', 'kept'],
       ['2026-12-22', 'kept'],
       ['2026-12-23', 'missed'],
@@ -649,10 +663,10 @@ describe('the days drawn', () => {
     // fifth of this week
     ['all that was asked', 5, ['kmkmkkk', 'kmkmkko'], ['kfkfkkk 5/5', 'kfkfkko 4/5']],
     // Five a week, three kept: two misses count, the oldest of the four are free
-    ['short of the week', 5, ['mmkmkmk', 'kkkkkkk'], ['ffkmkmk 3/5', 'kkkkkkk 5/5']],
+    ['short of the week', 5, ['mmkmkmk', 'kkkkkkk'], ['ffkmkmk 3/5', 'kkkkkkk 7/5']],
     ['one saved by its short version', 5, ['kskmkmk'], ['kskfkfk 5/5']],
     // Once a week, kept three times: the misses free
-    ['more than asked', 1, ['kmkmkmm', 'mmmmmmm'], ['kfkfkff 1/1', 'ffffffm 0/1']],
+    ['more than asked', 1, ['kmkmkmm', 'mmmmmmm'], ['kfkfkff 3/1', 'ffffffm 0/1']],
     // Every day asked: a miss stays a miss
     ['every day', 7, ['kkkmkkk', 'kkkkkko'], ['kkkmkkk 6/7', 'kkkkkko 6/7']],
     // Too little known to count: nothing was judged, the miss is left as it is
@@ -701,6 +715,50 @@ describe('the calendar weeks', () => {
     })
   })
 
+  test('ask of a week over what its own form asked, and of the running one what is asked now', () => {
+    // Three a week, then five at another moment from Thursday the 17th
+    const former = [{ ...actionOf(null, { per_week: 3 }), until: '2026-12-16' }]
+    const actions = [actionOf(null, { from: '2026-12-17', per_week: 5, cue: 'au lit' })]
+    const kept = ['01', '03', '05', '07', '09', '11', '14', '16', '18']
+    expect(weekly(5, kept, { former, actions })).toStrictEqual({
+      this_week: { done: 0, due: 5 },
+      last: { done: 3, due: 3 },
+      weeks: 3,
+    })
+  })
+
+  test('ask nothing of the first day when it was not done', () => {
+    // Every day, chosen in the evening of Monday the 14th
+    const actions = [actionOf(null, { from: '2026-12-14', per_week: 7 })]
+    const since = ['15', '16', '17', '18', '19', '20']
+    const every = weekly(7, since, { actions })
+    expect(every).toMatchObject({ last: { done: 6, due: 6 }, weeks: 1 })
+    const missed = weekly(
+      7,
+      Arr.filter(since, (day) => day !== '17'),
+      { actions }
+    )
+    expect(missed).toMatchObject({ last: { done: 5, due: 6 }, weeks: 0 })
+  })
+
+  test('are judged from half of their days known, and never ask less than was done', () => {
+    const illTo = (last: number) =>
+      adherenceOf(
+        methodOf(actionOf(null, { from: '2026-12-14', per_week: 3 })),
+        ticked('2026-12-18', '2026-12-19'),
+        knownOf(
+          {},
+          Arr.map(Arr.range(14, last), (day) => `2026-12-${day}`)
+        )
+      ).actions[0]?.series
+    // Four days known of seven ask two times, three days one
+    expect(illTo(16)).toMatchObject({ weeks: 1, last: { stands: 'held', rate: { due: 2 } } })
+    expect(illTo(17)).toMatchObject({
+      weeks: 0,
+      last: { stands: 'passed', rate: { done: 2, due: 2 } },
+    })
+  })
+
   test('has no week over yet for an action of this one', () => {
     const actions = [actionOf(null, { from: '2026-12-22' })]
     expect(weekly(3, ['22'], { actions })).toStrictEqual({
@@ -730,6 +788,7 @@ describe('the weeks in a row', () => {
     ['two weeks missed on two jokers', `${four} ${four} 1/5 1/5`, '8 0 joker'],
     ['earned by the very week it saves, at 80 %', '5/5 5/5 5/5 4/5', '3 0 joker'],
     ['none spent without a row to save', '4/5 4/5 4/5 4/5 4/5', '0 1 lost'],
+    ['none earned at three of four', '3/4 3/4 3/4 3/4', '0 0 lost'],
     ['under 80 %, the four begin again', '5/5 5/5 5/5 3/5 5/5 5/5 5/5', '3 0 held'],
     ['a week nobody judged is passed over', '5/5 5/5 0/0 5/5 5/5', '4 1 held'],
     ['after a joker, it stands by none', `${four} 1/5 0/0`, '4 0 passed'],
@@ -791,6 +850,11 @@ describe('a dose’s next step', () => {
       null,
     ],
     [
+      'a step beyond the present one given up',
+      { days: TEN, from: '2026-12-10', former: [{ ...DOSE, target: 60 }, '2026-12-09'] },
+      null,
+    ],
+    [
       'one step less stays over the short version',
       { days: THREE, dose: { ...DOSE, target: 15 } },
       null,
@@ -799,6 +863,16 @@ describe('a dose’s next step', () => {
       'never under a step over the short version',
       { days: THREE, dose: { unit: 'min', target: 20, short: 10, step: 8 } },
       'down 18, 3/10',
+    ],
+    [
+      'one step over the short version already, in tenths',
+      { days: THREE, dose: { unit: 'km', target: 1.8, short: 1.2, step: 0.6 } },
+      null,
+    ],
+    [
+      'tenths taken away',
+      { days: THREE, dose: { unit: 'km', target: 0.4, short: 0.1, step: 0.1 } },
+      'down 0.3, 3/10',
     ],
     [
       'tenths add up',

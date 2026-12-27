@@ -1109,6 +1109,11 @@ describe('a goal’s action with a dose, today', () => {
       { readings: readings({ hrv: 31 }), planned: [HARD] },
       null,
     ],
+    [
+      'a hard session the morning rests',
+      { statuses: [{ from: DAY, kind: 'ill', note: 'Rhume' }], planned: [HARD] },
+      null,
+    ],
     ['the morning’s part off', { today_on: false, readings: RED, planned: [LONG] }, null],
   ])('puts the short version first on a hard day: %s', ([, situation, ease]) => {
     expect(studied(situation)).toMatchObject({ value: { tick: { dose: { ease } } } })

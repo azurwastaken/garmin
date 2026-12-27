@@ -266,6 +266,7 @@ describe('a dose', () => {
     ['a short version as long as the target', { ...DOSE, short: 45 }, false],
     ['a target of nothing', { ...DOSE, target: 0, short: 0 }, false],
     ['no unit', { ...DOSE, unit: '' }, false],
+    ['a target past what is counted', { ...DOSE, target: 100_001 }, false],
     ['half pages', { unit: 'pages', target: 2.5, short: 0.5, step: 0.5 }, true],
     ['none', null, true],
   ] as const)('%s', ([, dose, expected]) => {
@@ -363,28 +364,31 @@ describe('a dose', () => {
     },
     {
       name: 'other words, then its dose: it starts again once',
-      changes: [{ text: 'Lire au lit' }, { dose: DOSE }],
+      changes: [{ dose: DOSE }, { text: 'Lire au lit' }, { dose: { ...DOSE, target: 50 } }],
       expected: [
         ['2026-12-01', '2026-12-01'],
-        ['2026-12-24', '2026-12-24'],
-        ['2027-01-05', '2026-12-24'],
+        ['2026-12-24', '2026-12-01'],
+        ['2027-01-05', '2027-01-05'],
+        ['2027-01-12', '2027-01-05'],
       ],
     },
     {
       name: 'another moment, fewer times a week',
-      changes: [{ cue: 'au lit' }, { per_week: 3 }],
+      changes: [{ dose: DOSE }, { cue: 'au lit' }, { per_week: 3 }],
       expected: [
         ['2026-12-01', '2026-12-01'],
-        ['2026-12-24', '2026-12-24'],
+        ['2026-12-24', '2026-12-01'],
         ['2027-01-05', '2027-01-05'],
+        ['2027-01-12', '2027-01-12'],
       ],
     },
     {
       name: 'read from the steps',
-      changes: [{ check: { metric: 'steps', at_least: 8000 } }],
+      changes: [{ dose: DOSE }, { dose: null, check: { metric: 'steps', at_least: 8000 } }],
       expected: [
         ['2026-12-01', '2026-12-01'],
-        ['2026-12-24', '2026-12-24'],
+        ['2026-12-24', '2026-12-01'],
+        ['2027-01-05', '2027-01-05'],
       ],
     },
   ] as const)('$name', ({ changes, expected }) => {
@@ -419,7 +423,9 @@ describe('a dose', () => {
   test.for([
     ['raised, the same minutes', { ...DOSE, target: 50 }, 45, [{ amount: 45 }]],
     ['in pages, the minutes no page reads', PAGES, 45, []],
-    ['given up, six minutes no whole time', null, 6, []],
+    ['given up, a whole time still ticked', null, 45, [{}]],
+    ['given up, the short version still ticked', null, 10, [{}]],
+    ['given up, six minutes no time at all', null, 6, []],
     ['in pages, a tick alone still a whole one', PAGES, null, [{}]],
   ] as const)('changed the day it was noted: %s', ([, dose, amount, expected]) => {
     const noted = amount === null ? {} : { amount }
@@ -429,6 +435,13 @@ describe('a dose', () => {
       ...goal.ticks,
       ...Arr.map(expected, (left) => ({ ...tick, ...left })),
     ])
+  })
+
+  test('in pages, leaves the minutes of the days before and those of the other actions', () => {
+    const walk = { action: WALK, day: '2027-01-05', amount: 30 }
+    const noted = [{ action: READ, day: '2026-12-24', amount: 45 }, walk]
+    const dosed = { ...adapted({ dose: DOSE }), ticks: noted }
+    expect(changed(dosed, { dose: PAGES }, LATER).ticks).toStrictEqual(noted)
   })
 
   test('raised, leaves the days before to be ticked, each by what it asked then', () => {
