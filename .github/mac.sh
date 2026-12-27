@@ -73,6 +73,14 @@ night 3403 22:00 36000000'
   said 'the Mac drew' $?; ls "$OUT/mac" | wc -l
 }
 
+# The device started before the app is ready for it
+warm() {
+  xcrun simctl boot 'iPhone 17 Pro' 2> /dev/null
+  xcrun simctl bootstatus 'iPhone 17 Pro' > /dev/null 2>&1; said 'the phone is up' $?
+}
+
+sw_vers; xcodebuild -version; swift --version 2>&1 | head -2
+warm &
 server
-mac
+wait
 said done
