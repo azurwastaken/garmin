@@ -17,6 +17,7 @@ import {
   needsBody,
   openOf,
   planTyped,
+  resultAfterTyped,
   typedAction,
   withAction,
   withMethod,
@@ -814,6 +815,16 @@ describe('the forms', () => {
     expect(goalTyped({ ...fields, title: ' ' })).toStrictEqual(Result.fail('Écris ce que tu veux.'))
     expect(goalTyped({ ...fields, by: '2027-02-30' })).toStrictEqual(
       Result.fail('La date s’écrit AAAA-MM-JJ.')
+    )
+  })
+
+  test('read after how many days a result is expected, from a week to a year', () => {
+    expect(succeeded(resultAfterTyped(' 42 '))).toBe(42)
+    expect(succeeded(resultAfterTyped('7'))).toBe(7)
+    expect(succeeded(resultAfterTyped('365'))).toBe(365)
+    const refused = Result.fail('Résultat attendu : de 7 à 365 jours.')
+    expect(Arr.map(['', 'six', '6', '366', '30,5'], resultAfterTyped)).toStrictEqual(
+      Arr.replicate(refused, 5)
     )
   })
 })

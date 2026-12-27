@@ -232,6 +232,7 @@ export const ObstacleJson = Schema.NullOr(Text(1000))
 export const PriorityJson = Schema.Literals(['focus', 'maintain'])
 // After how many days of a method its measure should have moved
 export const ResultAfterJson = Schema.Int.check(Schema.isBetween({ minimum: 7, maximum: 365 }))
+const isResultAfter = Schema.is(ResultAfterJson)
 
 // What the person may say of a goal besides, absent until then
 const saidFields = {
@@ -788,6 +789,13 @@ export const planTyped = (typed: {
     )
     return { name, why: null, actions }
   })
+
+export const resultAfterTyped = (typed: string): Result.Result<number, string> => {
+  const days = typedNumber(typed)
+  return days !== null && isResultAfter(days)
+    ? Result.succeed(days)
+    : Result.fail('Résultat attendu : de 7 à 365 jours.')
+}
 
 const isEveryEmpty = (values: ReadonlyArray<string>) =>
   Arr.every(values, (value) => Str.trim(value) === '')

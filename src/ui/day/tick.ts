@@ -5,6 +5,7 @@ import { Html } from 'effect/ui/html'
 import { Json } from '../../api/rpcs.ts'
 import type { Moment, Tick } from '../../day/day.ts'
 import { TickAction } from '../goals/commands.ts'
+import { Icon } from '../kit/icons.ts'
 import { ChangeThing } from '../memory/commands.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
@@ -25,8 +26,8 @@ const TickNoDeps = Html.component({
     done: Schema.Boolean,
     // The day it is ticked for
     today: Schema.String,
-    // A round box at the end of a row, or a button in words
-    look: Schema.Literals(['box', 'button']),
+    // A round box at the end of a row, a square one before an action, or a button in words
+    look: Schema.Literals(['box', 'square', 'button']),
   }),
   // What is being written, shown at once: true for done, false for not yet, null when nothing is
   model: Schema.Struct({
@@ -71,27 +72,42 @@ const TickNoDeps = Html.component({
   },
   view: (h, model) => {
     const { look, title } = h.props
+    const writing = model.writing !== null
     const done = model.writing ?? h.props.done
-    const button = h.button
-      .attr('type', 'button')
-      .disabled(model.writing !== null)
-      .on('click', TickMessage.ClickedTick())
+    const button = h.button.attr('type', 'button').on('click', TickMessage.ClickedTick())
+    const drawn = {
+      box: () =>
+        button
+          .class('tick')
+          .disabled(writing)
+          .attrs({ 'aria-pressed': `${done}`, 'aria-label': `Fait : ${title}` }),
+      // It keeps the focus while it is written
+      square: () =>
+        button
+          .class('dose-tick')
+          .attrs({
+            role: 'checkbox',
+            'aria-checked': `${done}`,
+            'aria-label': `Fait aujourd’hui : ${title}`,
+            'aria-disabled': writing ? 'true' : undefined,
+          })
+          .children(done && Icon(h, 'check', 15)),
+      button: () =>
+        button
+          .class(done ? 'secondary' : 'primary')
+          .disabled(writing)
+          .children(done ? 'Pas encore' : 'C’est fait'),
+    }
     return h.span
       .class('tick-hold')
       .children(
-        look === 'box'
-          ? button
-              .class('tick')
-              .attrs({ 'aria-pressed': `${done}`, 'aria-label': `Fait : ${title}` })
-          : button
-              .class(done ? 'secondary' : 'primary')
-              .children(done ? 'Pas encore' : 'C’est fait'),
+        drawn[look](),
         model.error !== null && h.span.attr('role', 'alert').children(model.error)
       )
   },
 })
 
-const TickControl = TickNoDeps.pipe(
+export const TickControl = TickNoDeps.pipe(
   Component.provide(Layer.mergeAll(ChangeThing.layer, TickAction.layer))
 )
 

@@ -1,97 +1,131 @@
-import { Array as Arr, Layer, Option, Schema, String as Str } from 'effect'
+import { Array as Arr, Layer, Option, Schema } from 'effect'
 import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
-import { Html } from 'effect/ui/html'
+import { Html, HtmlCommand } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
-import { dayLetter, fmt, longDay, shortDate, spanWords, withYear } from '../../format.ts'
-import { shareOf, weeksOf } from '../../goals/adherence.ts'
-import type { ActionAdherence, DayState, ShownWeek, Verdict } from '../../goals/adherence.ts'
-import { meets, PlanJson } from '../../goals/goal.ts'
-import type { Metric, Plan } from '../../goals/goal.ts'
+import { shortDate, withYear } from '../../format.ts'
+import { shareOf } from '../../goals/adherence.ts'
+import type { Verdict } from '../../goals/adherence.ts'
+import { amountWords, doseOf, PlanJson } from '../../goals/goal.ts'
+import type { Action, Metric, Plan } from '../../goals/goal.ts'
 import type { GoalView, Tried } from '../../goals/plans.ts'
-import { fieldNumber, typedNumber } from '../../numbers.ts'
 import { AskNote } from '../assistant/ask-note.ts'
 import { RevealPanel } from '../body/reveal-panel.ts'
 import { Icon } from '../kit/icons.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
-import { AdaptForm, HandPlan } from './action-form.ts'
-import { NoteValue, ProposePlans, SetGoalState, StartMethod, TickAction } from './commands.ts'
-import { ErrorLine, GoalEdit } from './goal-form.ts'
+import { ActionBlock } from './action-block.ts'
+import { ActionForm, HandPlan } from './action-form.ts'
+import { AdaptAction, ProposePlans, SetGoalState, StartMethod } from './commands.ts'
+import { GoalForm } from './goal-form.ts'
+import { MeasureFold } from './measure-fold.ts'
+import { ErrorLine, Fold } from './parts.ts'
 import {
   byWords,
-  measureFieldWords,
   percentWords,
   planActionWords,
-  rateWords,
-  STATE_WORDS,
   triedWords,
-  valueWords,
-  nowPrefix,
   verdictWords,
   whyWords,
 } from './words.ts'
 
-// An open goal on /objectifs, told as a story: what I want and by when, how far the measure is,
-// what I do for it (today's tick, the last days as round marks), and the coach's verdict with its
-// three ways on: keep, adapt an action in place, or change the method (three plans asked of Claude
-// and one taken, or one written by hand). Its words changed and its end are folded at the end.
-// Every write goes through the API; the goals then read again and come back in its props.
+// An open goal on /objectifs: what I want and by when, each action of its method (today first, then its
+// days), and one line a fold for the rest: the measure, the method and how it holds, the goal's own
+// words, its end. A form takes the place of all that, which waits under it as it was. Every write goes
+// through the API; the goals then read again and come back in its props.
 
 const LEAVES =
   'Ton objectif, ses chiffres, ta méthode et celles déjà essayées, avec ton suivi, partent chez Anthropic.'
 const WITHOUT =
   'Pour proposer ici, Health a besoin de ton abonnement Claude. En attendant, demande des méthodes à Claude dans son app, il les écrit ici une fois que tu es d’accord.'
 
-// Where a failure is said, beside its own control: a day's tick under the actions, the value's
-// under its form, the ask's under its sentence, a plan taken under the plans, the end's in its fold
-const PlaceJson = Schema.Literals(['day', 'value', 'ask', 'plans', 'end'])
+// Where a failure is said, beside its own control
+const PlaceJson = Schema.Literals(['step', 'ask', 'plans', 'end'])
 type Place = typeof PlaceJson.Type
 
 // What to do with the method: the verdict picks one, the user may pick another
 const ModeJson = Schema.Literals(['keep', 'adapt', 'change'])
 type Mode = typeof ModeJson.Type
 
+const FormJson = UiSchema.TaggedEnum({
+  Goal: {},
+  Action: { action: InstantSchema },
+  Method: {},
+})
+type Form = typeof FormJson.Type
+
 const GoalCardMessage = UiSchema.TaggedEnum({
+  ToggledReport: { open: Schema.Boolean },
   ChoseMode: { mode: ModeJson },
-  ClickedDay: { action: InstantSchema, day: Schema.String, done: Schema.Boolean },
-  UpdatedValue: { value: Schema.String },
-  SubmittedValue: {},
-  SucceededNoteValue: {},
+  OpenedForm: { form: FormJson },
+  ClosedForm: {},
+  SavedForm: {},
+  ClickedStep: {},
+  SucceededStep: { target: Schema.String },
   ClickedPropose: {},
   SucceededProposePlans: { plans: Schema.Array(PlanJson) },
   FailedProposePlans: { reason: Schema.String },
   ClickedTake: { index: Schema.Int },
   SucceededStartMethod: {},
   ClickedEnd: { to: Schema.Literals(['reached', 'dropped']) },
-  SucceededWrite: {},
+  SucceededSetGoalState: {},
   FailedWrite: { at: PlaceJson, reason: Schema.String },
 })
+type H = Html.H<typeof GoalCardMessage.Type>
 
-type CardMessage = typeof GoalCardMessage.Type
-type H = Html.H<CardMessage>
+// Where the focus goes: a form's title as it opens, what opened it as it closes, what was written
+const Title = Html.ref('Title', 'h3')
+const Notice = Html.ref('Notice', 'p')
+const Settings = Html.ref('Settings', 'button')
+const Adapt = Html.ref('Adapt', 'button')
+const Write = Html.ref('Write', 'button')
+const silent = () => Component.noop
+const focusTitle = HtmlCommand.focus(Title, silent)
+const focusNotice = HtmlCommand.focus(Notice, silent)
+const focusOpener = (form: Form) =>
+  FormJson.match(form, {
+    Goal: () => HtmlCommand.focus(Settings, silent),
+    Action: ({ action }) => HtmlCommand.focus(Adapt.at(action), silent),
+    Method: () => HtmlCommand.focus(Write, silent),
+  })
 
-interface Failure {
-  readonly at: Place
-  readonly message: string
-}
+const NEW_METHOD = 'Nouvelle méthode à partir d’aujourd’hui.'
+const savedWords = (form: Form) =>
+  FormJson.match(form, {
+    Goal: () => 'Objectif modifié.',
+    Action: () => 'Action modifiée.',
+    Method: () => NEW_METHOD,
+  })
 
-// The failure said at this place, if it is there
-const ErrorAt = (h: H, error: Failure | null, at: Place) =>
-  ErrorLine(h, error?.at === at ? error.message : null)
+// The verdict's own way on
+const modeOf = (verdict: Verdict | null): Mode =>
+  verdict?.kind === 'adapt' || verdict?.kind === 'change' ? verdict.kind : 'keep'
 
-// The verdict's own way on; without a method, a method is to be chosen
-const modeOf = (verdict: Verdict | null): Mode => {
-  if (verdict?.kind === 'adapt') {
-    return 'adapt'
+// The step of a dose to propose, and the action once it is taken
+const steppedOf = ({ followed }: GoalView) => {
+  const advice = followed?.advice ?? null
+  const action = Arr.findFirst(
+    followed?.adherence.actions ?? [],
+    (row) => row.action.id === advice?.action
+  )
+  if (advice === null || Option.isNone(action)) {
+    return null
   }
-  return verdict === null || verdict.kind === 'change' ? 'change' : 'keep'
+  const { id, from: _from, ...rest } = action.value.action
+  const dose = doseOf(rest)
+  return dose === null
+    ? null
+    : {
+        id,
+        target: amountWords(advice.to, dose.unit),
+        to: { ...rest, dose: { ...dose, target: advice.to } },
+      }
 }
 
 const RADIUS = 42
 
-// A share as a ring, its figure inside
+// How much of the last 28 days held, as a ring, its figure inside
 const Ring = (h: H, share: number | null, percent: string) =>
   h.div.class('goal-ring').children(
     h.svg
@@ -114,239 +148,21 @@ const Ring = (h: H, share: number | null, percent: string) =>
     h.span.class('goal-ring-value').children(percent, percent !== '–' && h.small('%'))
   )
 
-// How well the method holds: the last 28 days as a ring, the last 7 under it
-const Held = (h: H, followed: NonNullable<GoalView['followed']>) => {
-  const { month, week } = followed.adherence
-  const weekly = percentWords(week)
-  return h.div
-    .class('goal-held')
-    .children(
-      Ring(h, shareOf(month), percentWords(month)),
-      h.div(
-        h.p.class('label').children('Tenue sur 28 jours'),
-        h.p.class('muted').children(`7 derniers jours, ${weekly === '–' ? '–' : `${weekly} %`}`)
-      )
-    )
-}
-
-// The value noted today, as the field shows it
-const todayValue = (goal: GoalView, today: string) =>
-  Option.match(
-    Arr.findFirst(goal.measure?.values ?? [], (noted) => noted.day === today),
-    { onNone: () => '', onSome: (noted) => fieldNumber(noted.value) }
-  )
-
-// How far the measure is, and today's value to note
-const MeasureBlock = (
-  h: H,
-  goal: GoalView,
-  model: {
-    readonly value: string | null
-    readonly pending: boolean
-    readonly error: Failure | null
-  },
-  today: string
-) => {
-  const { measure } = goal
-  if (measure === null) {
-    return false
-  }
-  const now = measure.progress?.now ?? measure.start
-  const share = Math.round((measure.progress?.share ?? 0) * 100)
-  const unit = measure.unit === '' ? '' : ` ${measure.unit}`
-  return h.div.class('goal-measure').children(
-    h.p.class('label').children(measure.label),
-    h.p
-      .class('value')
-      .children(
-        fmt(now, 2),
-        h.small(`sur ${fmt(measure.target, 2)}${unit}, départ ${fmt(measure.start, 2)}`)
-      ),
+const Held = (h: H, goal: GoalView, followed: NonNullable<GoalView['followed']>, today: string) => {
+  const { month } = followed.adherence
+  const since = withYear(shortDate, followed.from, today)
+  return h.div.children(
     h.div
-      .class('bar')
-      .attrs({ role: 'img', 'aria-label': `${share} % du chemin` })
-      .children(h.i.style({ '--share': `${share}%` })),
-    h.form
-      .class('goal-value')
-      .on('submit', GoalCardMessage.SubmittedValue())
+      .class('goal-held')
       .children(
-        h.label(
-          measureFieldWords(measure),
-          h.input
-            .attrs({ type: 'text', inputmode: 'decimal' })
-            .value(model.value ?? todayValue(goal, today))
-            .disabled(model.pending)
-            .on('input', ({ value }) => GoalCardMessage.UpdatedValue({ value }))
-        ),
-        h.button
-          .attr('type', 'submit')
-          .class('secondary small')
-          .disabled(model.pending)
-          .children('Noter')
-      ),
-    ErrorAt(h, model.error, 'value')
-  )
-}
-
-// Today's state of an action
-const todayOf = (row: ActionAdherence, today: string): DayState =>
-  Option.match(
-    Arr.findFirst(row.days, (day) => day.day === today),
-    { onNone: () => 'open' as const, onSome: (day) => day.state }
-  )
-
-// What the data say today, when they say something
-const Side = (h: H, row: ActionAdherence) => {
-  const { check } = row.action
-  return (
-    check !== null &&
-    row.now !== null &&
-    h.div
-      .class('line-side')
-      .children(
-        h.span
-          .class('status', meets(check, row.now) ? 'good' : 'wait')
-          .children(h.span(`${nowPrefix(check.metric)}${valueWords(check.metric, row.now)}`))
-      )
-  )
-}
-
-// Today: a round tick for an action ticked by hand, the watch for one the data check
-const Today = (h: H, row: ActionAdherence, today: string, pending: boolean) => {
-  if (row.action.check !== null) {
-    return h.span
-      .class('goal-auto')
-      .attr('title', 'Lu sur ta montre')
-      .children(Icon(h, 'watch', 20), h.span.class('sr-only').children('Lu sur ta montre'))
-  }
-  const kept = todayOf(row, today) === 'kept'
-  return h.button
-    .class('tick')
-    .attrs({
-      type: 'button',
-      'aria-pressed': `${kept}`,
-      'aria-label': `Fait aujourd’hui : ${row.action.text}`,
-    })
-    .disabled(pending)
-    .on('click', GoalCardMessage.ClickedDay({ action: row.action.id, day: today, done: !kept }))
-}
-
-// The last two weeks as round marks, a row each with its name and what it asked, today at the
-// end: filled when kept, a ring when missed, dashed when the data say nothing, a small dot when the
-// week asked no more. A past day ticked by hand is a button, so a forgotten day is put right with
-// one tap.
-const Week = (h: H, row: ActionAdherence, week: ShownWeek, today: string, pending: boolean) => {
-  const rate = rateWords(week.rate)
-  const days = Arr.map(week.days, ({ day }) => day)
-  const name = Str.capitalize(
-    spanWords(
-      shortDate,
-      Option.getOrElse(Arr.head(days), () => today),
-      Option.getOrElse(Arr.last(days), () => today),
-      today
-    )
-  )
-  return h.div.class('goal-days').children(
-    h.p.class('goal-week-name').children(h.span(name), rate !== null && h.span(rate)),
-    Arr.map(week.days, ({ day, state }) => {
-      const classes = day === today ? [state, 'today'] : [state]
-      const named = withYear(longDay, day, today)
-      const mark = h.span
-        .class('dot')
-        .attr('aria-hidden', 'true')
-        .children(state === 'free' ? '' : dayLetter(day))
-      return row.action.check === null && state !== 'before' && day !== today
-        ? h.button
-            .key(day)
-            .attrs({ type: 'button', 'aria-pressed': `${state === 'kept'}`, 'aria-label': named })
-            .class(...classes)
-            .disabled(pending)
-            .on(
-              'click',
-              GoalCardMessage.ClickedDay({ action: row.action.id, day, done: state !== 'kept' })
-            )
-            .children(mark)
-        : h.span
-            .key(day)
-            .class(...classes)
-            .children(mark, h.span.class('sr-only').children(`${named} : ${STATE_WORDS[state]}`))
-    })
-  )
-}
-
-const Days = (h: H, row: ActionAdherence, today: string, pending: boolean) =>
-  h.div
-    .class('goal-weeks')
-    .attrs({ role: 'group', 'aria-label': `Derniers jours : ${row.action.text}` })
-    .children(
-      Arr.map(weeksOf(row.action.per_week, row.days), (week) => Week(h, row, week, today, pending))
-    )
-
-// The marks' shapes in words, once under the actions
-const Legend = (h: H, free: boolean) =>
-  h.p
-    .class('goal-legend')
-    .attr('aria-hidden', 'true')
-    .children(
-      h.span.class('kept').children(h.i(), 'tenu'),
-      h.span.children(h.i(), 'pas tenu'),
-      free && h.span.class('free').children(h.i(), 'pas prévu'),
-      h.span.class('unknown').children(h.i(), 'pas de données')
-    )
-
-const Actions = (
-  h: H,
-  goal: GoalView,
-  props: {
-    readonly today: string
-    readonly metrics: ReadonlyArray<Metric>
-    readonly pending: boolean
-    readonly adapting: boolean
-    readonly error: Failure | null
-  }
-) => {
-  const { followed } = goal
-  if (followed === null) {
-    return false
-  }
-  const verdict = followed.verdict
-  const weak = verdict?.kind === 'adapt' ? verdict.action.id : null
-  return h.section.class('goal-method').children(
-    h.h3('Ce que je fais'),
-    h.p
-      .class('sub')
-      .children(
-        `« ${followed.name} », depuis le ${withYear(shortDate, followed.from, props.today)}`
-      ),
-    h.ul.class('lines goal-actions').children(
-      Arr.map(followed.adherence.actions, (row) =>
-        h.li.key(row.action.id).children(
-          Today(h, row, props.today, props.pending),
-          h.div.class('line-main').children(row.action.text, h.small(row.action.cue)),
-          Side(h, row),
-          Days(h, row, props.today, props.pending),
-          AdaptForm(h, {
-            key: `${row.action.id}:${row.action.from}`,
-            props: {
-              goal: goal.id,
-              action: row.action,
-              metrics: props.metrics,
-              named: row.action.id === weak,
-              hidden: !props.adapting,
-            },
-          })
+        Ring(h, shareOf(month), percentWords(month)),
+        h.div(
+          h.p.class('label').children('Tenue sur 28 jours'),
+          h.p.class('dose-text').children(`« ${followed.name} », depuis le ${since}`)
         )
-      )
-    ),
-    ErrorAt(h, props.error, 'day'),
-    Legend(
-      h,
-      Arr.some(followed.adherence.actions, (row) =>
-        Arr.some(weeksOf(row.action.per_week, row.days), (week) =>
-          Arr.some(week.days, (day) => day.state === 'free')
-        )
-      )
-    )
+      ),
+    goal.obstacle !== null &&
+      h.p.class('goal-obstacle').children(h.span('Ce qui bloque'), ' ', goal.obstacle)
   )
 }
 
@@ -356,18 +172,50 @@ const CHOICES: ReadonlyArray<{ readonly mode: Mode; readonly label: string }> = 
   { mode: 'change', label: 'Changer' },
 ]
 
-const MODE_NOTES: Readonly<Record<Mode, string | null>> = {
-  keep: null,
-  adapt: 'Change une action en place. Ses jours comptent de nouveau à partir d’aujourd’hui.',
-  change: null,
+// An action to change: alone, one button; among others, a line each
+const AdaptWay = (h: H, actions: ReadonlyArray<Action>) => {
+  const open = (action: Action) =>
+    h.button
+      .ref(Adapt.at(action.id))
+      .attr('type', 'button')
+      .class('secondary')
+      .on('click', GoalCardMessage.OpenedForm({ form: FormJson.Action({ action: action.id }) }))
+  return [
+    h.p
+      .class('dose-text')
+      .children(
+        'Adapte une seule action. Son suivi repart d’aujourd’hui, sauf si seule la durée change.'
+      ),
+    ...(actions.length > 1
+      ? [
+          h.ul
+            .class('lines')
+            .children(
+              Arr.map(actions, (action) =>
+                h.li
+                  .key(action.id)
+                  .children(
+                    h.div.class('line-main').children(action.text),
+                    open(action)
+                      .attr('aria-label', `Modifier : ${action.text}`)
+                      .children('Modifier')
+                  )
+              )
+            ),
+        ]
+      : Arr.map(actions, (action) =>
+          open(action)
+            .key(action.id)
+            .children(Icon(h, 'pencil', 18), 'Modifier l’action')
+        )),
+  ]
 }
 
 // The coach's reading, and the three ways on
-const VerdictBlock = (h: H, verdict: Verdict, mode: Mode) => {
-  const words = verdictWords(verdict)
-  return h.div.class('goal-verdict').children(
-    h.p.class('status', words.tone).children(words.title),
-    words.note !== null && h.p.class('note').children(words.note),
+const VerdictBlock = (h: H, verdict: Verdict, mode: Mode, actions: ReadonlyArray<Action>) => {
+  const { tone, title, note } = verdictWords(verdict)
+  return h.div.class('dose-verdict').children(
+    h.p.class(tone).children(note === null ? title : `${title} ${note}`),
     h.div
       .class('goal-choice')
       .attrs({ role: 'group', 'aria-label': 'Que faire de cette méthode ?' })
@@ -380,7 +228,7 @@ const VerdictBlock = (h: H, verdict: Verdict, mode: Mode) => {
             .children(choice.label)
         )
       ),
-    MODE_NOTES[mode] !== null && h.p.class('note muted').children(MODE_NOTES[mode])
+    mode === 'adapt' && AdaptWay(h, actions)
   )
 }
 
@@ -435,14 +283,21 @@ const TriedMethods = (h: H, tried: ReadonlyArray<Tried>, today: string) =>
       )
   )
 
+interface Failure {
+  readonly at: Place
+  readonly message: string
+}
+
+// The failure said at this place, if it is there
+const ErrorAt = (h: H, error: Failure | null, at: Place) =>
+  ErrorLine(h, error?.at === at ? error.message : null)
+
 // A new method: three asked of Claude, or one written by hand, and the ones tried
 const Change = (
   h: H,
   goal: GoalView,
   props: {
-    readonly hidden: boolean
     readonly today: string
-    readonly metrics: ReadonlyArray<Metric>
     readonly assistant: boolean
     readonly plans: ReadonlyArray<Plan> | null
     readonly asking: boolean
@@ -450,49 +305,55 @@ const Change = (
     readonly error: Failure | null
   }
 ) =>
-  h.section
-    .class('goal-change')
-    .attr('hidden', props.hidden ? '' : undefined)
-    .children(
-      h.h3(goal.followed === null ? 'Choisir une méthode' : 'Changer de méthode'),
-      h.div.class('ask').children(
-        h.button
-          .attr('type', 'button')
-          .class('primary')
-          .disabled(!props.assistant || props.asking || props.pending)
-          .on('click', GoalCardMessage.ClickedPropose())
-          .children(props.asking ? 'Claude cherche…' : 'Proposer trois méthodes'),
-        AskNote(h, { assistant: props.assistant, leaves: LEAVES, without: WITHOUT }),
-        ErrorAt(h, props.error, 'ask'),
-        props.plans !== null && Plans(h, props.plans, props.pending || props.asking),
-        ErrorAt(h, props.error, 'plans')
-      ),
-      HandPlan(h, { props: { goal: goal.id, metrics: props.metrics } }),
-      goal.tried.length > 0 && TriedMethods(h, goal.tried, props.today)
-    )
-
-const End = (h: H, pending: boolean, error: Failure | null) =>
-  h.details.children(
-    h.summary('Terminer'),
-    h.p
-      .class('note')
-      .children('Il se range en bas de la page, avec son suivi. Tu pourras le rouvrir.'),
-    h.div.class('row').children(
+  h.div.class('goal-change').children(
+    goal.followed === null
+      ? h.h3('Choisir une méthode')
+      : h.p
+          .class('dose-text')
+          .children(
+            'Tu peux choisir une nouvelle méthode. Les essais précédents restent dans ton historique.'
+          ),
+    h.div.class('ask').children(
       h.button
         .attr('type', 'button')
-        .class('secondary')
-        .disabled(pending)
-        .on('click', GoalCardMessage.ClickedEnd({ to: 'reached' }))
-        .children('Atteint'),
-      h.button
-        .attr('type', 'button')
-        .class('secondary')
-        .disabled(pending)
-        .on('click', GoalCardMessage.ClickedEnd({ to: 'dropped' }))
-        .children('Abandonner')
+        .class('primary')
+        .disabled(!props.assistant || props.asking || props.pending)
+        .on('click', GoalCardMessage.ClickedPropose())
+        .children(props.asking ? 'Claude cherche…' : 'Proposer trois méthodes'),
+      AskNote(h, { assistant: props.assistant, leaves: LEAVES, without: WITHOUT }),
+      ErrorAt(h, props.error, 'ask'),
+      props.plans !== null && Plans(h, props.plans, props.pending || props.asking),
+      ErrorAt(h, props.error, 'plans')
     ),
-    ErrorAt(h, error, 'end')
+    h.button
+      .ref(Write)
+      .attr('type', 'button')
+      .class('secondary')
+      .on('click', GoalCardMessage.OpenedForm({ form: FormJson.Method() }))
+      .children(Icon(h, 'notebook-pen', 18), 'Écrire ma méthode'),
+    goal.tried.length > 0 && TriedMethods(h, goal.tried, props.today)
   )
+
+const End = (h: H, pending: boolean, error: Failure | null) => {
+  const button = (to: 'dropped' | 'reached', words: string) =>
+    h.button
+      .attr('type', 'button')
+      .class('secondary')
+      .disabled(pending)
+      .on('click', GoalCardMessage.ClickedEnd({ to }))
+      .children(words)
+  return Fold(h, { icon: 'circle-check', words: 'Terminer' }, [
+    h.p
+      .class('dose-text')
+      .children(
+        'Tu retrouveras cet objectif et son suivi en bas de la page. Tu pourras le rouvrir.'
+      ),
+    h.div
+      .class('dose-controls')
+      .children(button('reached', 'Atteint'), button('dropped', 'Abandonner')),
+    ErrorAt(h, error, 'end'),
+  ])
+}
 
 const GoalCardNoDeps = Html.component({
   name: 'GoalCard',
@@ -505,8 +366,12 @@ const GoalCardNoDeps = Html.component({
   model: Schema.Struct({
     // The way on chosen, null until then: the verdict's own
     mode: Schema.NullOr(ModeJson),
-    // What was typed in the value's field, null until then: the goal's own value of today shows
-    value: Schema.NullOr(Schema.String),
+    // The method's fold as the user left it, null until then: open when something is to decide
+    report: Schema.NullOr(Schema.Boolean),
+    // The form in place of the card's parts
+    form: Schema.NullOr(FormJson),
+    // What was just written, said under the title
+    notice: Schema.NullOr(Schema.String),
     // The three plans Claude proposed, never saved: taken, or asked again
     plans: Schema.NullOr(Schema.Array(PlanJson)),
     asking: Schema.Boolean,
@@ -516,57 +381,64 @@ const GoalCardNoDeps = Html.component({
   }),
   message: GoalCardMessage,
   // Back never brings a call in flight with it
-  restore: (model) => UiStruct.evolve(model, { pending: false, asking: false }),
+  restore: (model) => UiStruct.evolve(model, { pending: false, asking: false, notice: null }),
 }).make({
   init: () => ({
     mode: null,
-    value: null,
+    report: null,
+    form: null,
+    notice: null,
     plans: null,
     asking: false,
     pending: false,
     error: null,
   }),
   update: ($, message) => {
-    const id = $.props.goal.id
+    const { goal } = $.props
+    const { id } = goal
+    const { asking, form } = $.model
     const failed = (at: Place) => (error: { readonly _tag: string; readonly message: string }) =>
       GoalCardMessage.FailedWrite({ at, reason: failureOf(error) })
-    // One write at a time: a double tap never ticks a day twice. While Claude is asked, the plans
-    // it answers stay as they are.
+    // One write at a time. While Claude is asked, the plans it answers stay as they are
     const busy = $.model.pending
-    const asking = $.model.asking
-    const holding = $.evolve({ pending: true, error: null })
+    const holding = $.evolve({ pending: true, error: null, notice: null })
+    const decided = modeOf(goal.followed?.verdict ?? null) !== 'keep'
     return GoalCardMessage.match(message, {
+      // The browser says it too when the fold is drawn open: only a change of the user's is kept
+      ToggledReport: ({ open }) =>
+        open === ($.model.report ?? decided) ? $.model : $.evolve({ report: open }),
       ChoseMode: ({ mode }) => $.evolve({ mode }),
-      ClickedDay: ({ action, day, done }) =>
-        busy
+      OpenedForm: (opened) =>
+        $.evolve({ form: opened.form, notice: null, error: null }).run(focusTitle),
+      ClosedForm: () => (form === null ? $.model : $.evolve({ form: null }).run(focusOpener(form))),
+      // Its method written again, the verdict says what to do with it
+      SavedForm: () =>
+        form === null
+          ? $.model
+          : $.evolve({
+              form: null,
+              notice: savedWords(form),
+              ...(form._tag === 'Goal' ? {} : { mode: null, report: null, plans: null }),
+            }).run(focusNotice),
+      ClickedStep: () => {
+        const stepped = steppedOf(goal)
+        return busy || stepped === null
           ? $.model
           : holding.run(
-              TickAction.make({ id, action, day, done }).pipe(
+              AdaptAction.make({ id, action: stepped.id, to: stepped.to }).pipe(
                 Command.match({
-                  onSuccess: () => GoalCardMessage.SucceededWrite(),
-                  onFailure: failed('day'),
-                }),
-                Command.afterRefetch(REFETCH_BUDGET)
-              )
-            ),
-      UpdatedValue: ({ value }) => $.evolve({ value }),
-      SubmittedValue: () => {
-        const value = typedNumber($.model.value ?? todayValue($.props.goal, $.props.today))
-        if (value === null) {
-          return $.evolve({ error: { at: 'value', message: 'Écris un nombre : 71,5.' } })
-        }
-        return busy
-          ? $.model
-          : holding.run(
-              NoteValue.make({ id, day: $.props.today, value }).pipe(
-                Command.match({
-                  onSuccess: () => GoalCardMessage.SucceededNoteValue(),
-                  onFailure: failed('value'),
+                  onSuccess: () => GoalCardMessage.SucceededStep({ target: stepped.target }),
+                  onFailure: failed('step'),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
             )
       },
+      SucceededStep: ({ target }) =>
+        $.evolve({
+          pending: false,
+          notice: `Nouvelle cible à partir d’aujourd’hui, ${target}.`,
+        }).run(focusNotice),
       ClickedPropose: () =>
         asking || busy
           ? $.model
@@ -596,75 +468,154 @@ const GoalCardNoDeps = Html.component({
               )
             )
       },
-      // A new method begins: the verdict says again what to do with it
-      SucceededStartMethod: () => $.evolve({ pending: false, plans: null, mode: null }),
+      SucceededStartMethod: () =>
+        $.evolve({ pending: false, plans: null, mode: null, report: null, notice: NEW_METHOD }).run(
+          focusNotice
+        ),
       ClickedEnd: ({ to }) =>
         busy
           ? $.model
           : holding.run(
               SetGoalState.make({ id, to }).pipe(
                 Command.match({
-                  onSuccess: () => GoalCardMessage.SucceededWrite(),
+                  onSuccess: () => GoalCardMessage.SucceededSetGoalState(),
                   onFailure: failed('end'),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
             ),
-      SucceededNoteValue: () => $.evolve({ pending: false, value: null }),
-      SucceededWrite: () => $.evolve({ pending: false }),
+      SucceededSetGoalState: () => $.evolve({ pending: false }),
       FailedWrite: ({ at, reason }) => $.evolve({ pending: false, error: { at, message: reason } }),
     })
   },
   view: (h, model) => {
     const { goal, today, metrics, assistant } = h.props
-    const { followed } = goal
+    const { pending, error, notice } = model
+    const { followed, measure } = goal
     const verdict = followed?.verdict ?? null
-    const mode = followed === null ? 'change' : (model.mode ?? modeOf(verdict))
-    const figures = followed !== null || goal.measure !== null
+    const rows = followed?.adherence.actions ?? []
+    const actions = Arr.map(rows, (row) => row.action)
+    const mode = model.mode ?? modeOf(verdict)
+    const change = Change(h, goal, {
+      today,
+      assistant,
+      plans: model.plans,
+      asking: model.asking,
+      pending,
+      error,
+    })
+    const closes = {
+      Closed: () => GoalCardMessage.ClosedForm(),
+      Saved: () => GoalCardMessage.SavedForm(),
+    }
+    const formed = () => {
+      if (model.form === null) {
+        return null
+      }
+      return FormJson.match(model.form, {
+        Goal: () => ({
+          title: 'Modifier l’objectif',
+          fields: GoalForm(h, { key: 'goal', props: { goal }, onEmit: closes }),
+        }),
+        Action: ({ action: id }) =>
+          Option.match(
+            Arr.findFirst(actions, (one) => one.id === id),
+            {
+              // Its method was changed from elsewhere meanwhile
+              onNone: () => null,
+              onSome: (action) => ({
+                title: 'Modifier l’action',
+                fields: ActionForm(h, {
+                  key: `action ${id}`,
+                  props: { goal: goal.id, action, metrics },
+                  onEmit: closes,
+                }),
+              }),
+            }
+          ),
+        Method: () => ({
+          title: 'Écrire ma méthode',
+          fields: HandPlan(h, {
+            key: 'method',
+            props: { goal: goal.id, metrics },
+            onEmit: closes,
+          }),
+        }),
+      })
+    }
+    const form = formed()
+    const month = followed === null ? '–' : percentWords(followed.adherence.month)
     return h.article.class('card goal-story').children(
       goal.by !== null && h.p.class('kicker').children(byWords(goal.by, today)),
       h.h2(goal.title),
       goal.why !== null && h.p.class('sub').children(whyWords(goal.why)),
-      goal.obstacle !== null &&
-        h.p.class('goal-obstacle').children(h.span('Ce qui bloque'), ' ', goal.obstacle),
-      figures &&
+      notice !== null &&
+        h.p.ref(Notice).key('notice').class('dose-hint').attr('tabindex', '-1').children(notice),
+      form !== null &&
         h.div
-          .class('goal-figures')
-          .children(followed !== null && Held(h, followed), MeasureBlock(h, goal, model, today)),
-      Actions(h, goal, {
-        today,
-        metrics,
-        pending: model.pending,
-        adapting: mode === 'adapt',
-        error: model.error,
-      }),
-      verdict !== null && VerdictBlock(h, verdict, mode),
-      // Both ways on stay drawn, the one not chosen hidden: a look at another keeps what was typed
-      Change(h, goal, {
-        hidden: mode !== 'change',
-        today,
-        metrics,
-        assistant,
-        plans: model.plans,
-        asking: model.asking,
-        pending: model.pending,
-        error: model.error,
-      }),
+          .key('form')
+          .class('dose-box dose-whole')
+          .children(h.h3.ref(Title).attr('tabindex', '-1').children(form.title), form.fields),
+      // It keeps its folds and its timer while a form is in its place
       h.div
-        .class('goal-more')
-        .children(GoalEdit(h, { props: { goal } }), End(h, model.pending, model.error))
+        .key('whole')
+        .class('dose-box dose-whole')
+        .attr('hidden', form === null ? undefined : '')
+        .children(
+          Arr.map(rows, (row) =>
+            ActionBlock(h, {
+              goal: goal.id,
+              row,
+              today,
+              step:
+                followed?.advice?.action === row.action.id
+                  ? {
+                      advice: followed.advice,
+                      message: GoalCardMessage.ClickedStep(),
+                      pending,
+                      error: error?.at === 'step' ? error.message : null,
+                    }
+                  : null,
+            })
+          ),
+          followed === null && change,
+          measure !== null && MeasureFold(h, { props: { goal: goal.id, measure, today } }),
+          followed !== null &&
+            verdict !== null &&
+            h.details
+              .key('report')
+              .class('dose-fold dose-report')
+              .open(model.report ?? modeOf(verdict) !== 'keep')
+              .on('toggle', ({ open }) => GoalCardMessage.ToggledReport({ open }))
+              .children(
+                h.summary(
+                  Icon(h, 'history', 18),
+                  month === '–' ? 'Ma méthode' : `Ma méthode · ${month} % sur 28 jours`
+                ),
+                h.div
+                  .class('dose-inside')
+                  .children(
+                    Held(h, goal, followed, today),
+                    VerdictBlock(h, verdict, mode, actions),
+                    mode === 'change' && change
+                  )
+              ),
+          Fold(h, { icon: 'pencil', words: 'Modifier l’objectif' }, [
+            h.button
+              .ref(Settings)
+              .attr('type', 'button')
+              .class('secondary')
+              .on('click', GoalCardMessage.OpenedForm({ form: FormJson.Goal() }))
+              .children('Ouvrir les réglages'),
+          ]),
+          End(h, pending, error)
+        )
     )
   },
 })
 
 export const GoalCard = GoalCardNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(
-      TickAction.layer,
-      NoteValue.layer,
-      ProposePlans.layer,
-      StartMethod.layer,
-      SetGoalState.layer
-    )
+    Layer.mergeAll(AdaptAction.layer, ProposePlans.layer, StartMethod.layer, SetGoalState.layer)
   )
 )

@@ -16,6 +16,7 @@ import { Device } from '../strength/device.ts'
 
 import { TickAction } from './commands.ts'
 import { DayDot } from './day-dot.ts'
+import { ErrorLine } from './parts.ts'
 import { startOf, stopped, timerKey } from './timer.ts'
 import { notedSaid, notedWords, otherWords } from './words.ts'
 
@@ -417,8 +418,7 @@ const DoseEntryNoDeps = Html.component({
       .children(
         Name(h, { words, detail, href }),
         ...now(),
-        model.error !== null &&
-          h.p.key('error').class('error').attr('role', 'alert').children(model.error),
+        ErrorLine(h, model.error),
         // There from the start: a screen reader says what comes into it, not what it is mounted with
         h.p
           .key('said')

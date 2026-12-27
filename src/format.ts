@@ -147,8 +147,8 @@ export const spanWords = (
 ) => {
   const share = (length: number) => Str.slice(from, 0, length) === Str.slice(to, 0, length)
   const first = share(4) ? write(from) : withYear(write, from, today)
-  // « lundi 4 », « 1er »: without its month when the second day says it
-  const start = share(7) ? Str.replace(/ \p{L}+$/u, '')(first) : first
+  // « lundi 4 », « lun. 14 », « 1er »: without its month when the second day says it
+  const start = share(7) ? Str.replace(/ \p{L}+\.?$/u, '')(first) : first
   return `du ${start} au ${withYear(write, to, today)}`
 }
 

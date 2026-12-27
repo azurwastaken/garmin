@@ -93,6 +93,8 @@ test('says from a day to another, what both share once', () => {
   expect(spanWords(longDay, '2027-02-22', '2027-03-05', now)).toBe(
     'du lundi 22 février au vendredi 5 mars 2027'
   )
+  expect(spanWords(dayLabel, '2026-12-14', '2026-12-20', now)).toBe('du lun. 14 au dim. 20 déc.')
+  expect(spanWords(dayLabel, '2026-06-01', '2026-06-07', now)).toBe('du lun. 1er au dim. 7 juin')
 })
 
 describe('a session’s name', () => {

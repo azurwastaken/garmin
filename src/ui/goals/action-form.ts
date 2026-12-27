@@ -1,135 +1,216 @@
 import { Array as Arr, Option, Result, Schema } from 'effect'
 import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
-import { Html } from 'effect/ui/html'
+import { Html, HtmlCommand } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import { actionTyped, METRICS, planTyped, typedAction, TypedActionJson } from '../../goals/goal.ts'
 import type { Action, Metric, TypedAction } from '../../goals/goal.ts'
+import { Icon } from '../kit/icons.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { AdaptAction, StartMethod } from './commands.ts'
-import { ErrorLine } from './goal-form.ts'
+import { ErrorLine, FormButtons, FormEvents, textField } from './parts.ts'
 import { METRIC_WORDS } from './words.ts'
 
-// The fields of an action, as typed (its check included), and the two forms that use them: one
-// action adapted in place, and a method written by hand.
+// The fields of an action, as typed, its check or its dose included, and the two forms of a goal's
+// card that use them: one action adapted in place, and a method written by hand.
 
 const metricOf = (value: string) =>
   Option.getOrNull(Arr.findFirst(METRICS, (metric) => metric === value))
 
 // The metrics offered: those of the parts on, and the action's own if its part was turned off
 const offered = (metrics: ReadonlyArray<Metric>, typed: TypedAction) =>
-  Arr.filter(
-    METRICS,
-    (metric) => metrics.includes(metric) || (typed.metric !== null && typed.metric === metric)
-  )
+  Arr.filter(METRICS, (metric) => metrics.includes(metric) || typed.metric === metric)
 
-const actionFields = <M>(
-  h: Html.H<M>,
-  options: {
-    readonly typed: TypedAction
-    readonly metrics: ReadonlyArray<Metric>
-    readonly changed: (typed: TypedAction) => M
-    // Held while the form is sent: an answer never erases what was typed meanwhile
-    readonly pending: boolean
+// What a check and a dose start from, to be changed
+const STARTS: Readonly<Record<Metric, string>> = {
+  steps: '8000',
+  sleep_h: '7',
+  bedtime: '23:30',
+  active_min: '30',
+  meals_logged: '3',
+  protein_g: '80',
+}
+const DOSE: NonNullable<TypedAction['dose']> = { unit: 'min', target: '45', short: '10', step: '5' }
+
+// The keyboard of an amount
+const AMOUNT = { inputmode: 'decimal' }
+
+// The button that adds a dose, or the one that takes it away in its place
+const DoseSwitch = Html.ref('DoseSwitch', 'button')
+
+// One of them tapped, the focus goes to the other
+const followDose = (before: TypedAction, after: TypedAction, at: string) =>
+  (before.dose === null) === (after.dose === null)
+    ? []
+    : [HtmlCommand.focus(DoseSwitch.at(at), () => Component.noop, { preventScroll: true })]
+
+interface Fields<M> {
+  readonly typed: TypedAction
+  // The action as its form opened: its own check comes back with its number
+  readonly initial: TypedAction
+  readonly metrics: ReadonlyArray<Metric>
+  // Which of the form's actions
+  readonly at: string
+  readonly pending: boolean
+  readonly changed: (typed: TypedAction) => M
+}
+
+// Read from the data: from which number, or before which clock
+const CheckFields = <M>(h: Html.H<M>, metric: Metric, options: Fields<M>) => {
+  const { typed, pending, changed } = options
+  const bedtime = metric === 'bedtime'
+  return h.div
+    .key(metric)
+    .class('dose-source')
+    .children(
+      textField(
+        h,
+        {
+          label: bedtime ? 'Avant' : `Au moins (${METRIC_WORDS[metric].unit})`,
+          value: typed.than,
+          pending,
+        },
+        (than) => changed({ ...typed, than }),
+        bedtime ? { type: 'time' } : AMOUNT
+      ),
+      h.p
+        .class('dose-text')
+        .children(
+          'La mesure valide cette action automatiquement. La durée manuelle est désactivée.'
+        )
+    )
+}
+
+// Ticked by hand: how much a time of it is, if that matters
+const DoseFields = <M>(h: Html.H<M>, options: Fields<M>) => {
+  const { typed, at, pending, changed } = options
+  const { dose } = typed
+  const button = h.button
+    .ref(DoseSwitch.at(at))
+    .attr('type', 'button')
+    .disabled(pending)
+    .on('click', changed({ ...typed, dose: dose === null ? DOSE : null }))
+  if (dose === null) {
+    return h.div
+      .key('hand')
+      .class('dose-source')
+      .children(button.class('secondary').children(Icon(h, 'plus', 18), 'Ajouter une durée'))
   }
-) => {
-  const { typed, changed, pending } = options
-  return h.div.class('line-edit').children(
-    h.label(
-      'Quoi',
-      h.input
-        .attrs({ type: 'text', maxlength: '200' })
-        .value(typed.text)
-        .disabled(pending)
-        .on('input', ({ value }) => changed({ ...typed, text: value }))
+  const field = (label: string, key: keyof typeof dose, attrs: Readonly<Record<string, string>>) =>
+    textField(
+      h,
+      { label, value: dose[key], pending },
+      (value) => changed({ ...typed, dose: { ...dose, [key]: value } }),
+      attrs
+    )
+  return h.div
+    .key('dose')
+    .class('dose-source')
+    .children(
+      h.div
+        .class('dose-section-head')
+        .children(h.h4('Dose'), button.class('link').children('Retirer la durée')),
+      h.div
+        .class('dose-fields')
+        .children(
+          field('Unité', 'unit', { maxlength: '20' }),
+          field('Cible', 'target', AMOUNT),
+          field('Version courte', 'short', AMOUNT),
+          field('Pas', 'step', AMOUNT)
+        ),
+      h.p
+        .class('dose-text')
+        .children('La cible peut monter ou descendre d’un pas, avec ton accord.')
+    )
+}
+
+const actionFields = <M>(h: Html.H<M>, options: Fields<M>) => {
+  const { typed, initial, pending, changed } = options
+  const { metric } = typed
+  const field = (
+    label: string,
+    key: 'cue' | 'per_week' | 'text',
+    attrs: Readonly<Record<string, string>>
+  ) =>
+    textField(
+      h,
+      { label, value: typed[key], pending },
+      (value) => changed({ ...typed, [key]: value }),
+      attrs
+    )
+  const from = (value: string) => {
+    const next = metricOf(value)
+    const start = next === null ? '' : STARTS[next]
+    return changed({
+      ...typed,
+      metric: next,
+      than: next === initial.metric ? initial.than : start,
+    })
+  }
+  return [
+    field('Action', 'text', { maxlength: '200' }),
+    h.div.class('dose-fields').children(
+      field('Fois par semaine', 'per_week', {
+        type: 'number',
+        inputmode: 'numeric',
+        min: '1',
+        max: '7',
+        step: '1',
+      }),
+      field('Quand', 'cue', { maxlength: '200', placeholder: 'après le déjeuner' })
     ),
-    h.label(
-      'Quand',
-      h.input
-        .attrs({ type: 'text', maxlength: '200', placeholder: 'après le déjeuner' })
-        .value(typed.cue)
-        .disabled(pending)
-        .on('input', ({ value }) => changed({ ...typed, cue: value }))
-    ),
-    h.label(
-      'Fois par semaine',
-      h.input
-        .attrs({ type: 'number', inputmode: 'numeric', min: '1', max: '7', step: '1' })
-        .value(typed.per_week)
-        .disabled(pending)
-        .on('input', ({ value }) => changed({ ...typed, per_week: value }))
-    ),
-    h.label(
+    h.label.class('dose-field').children(
       'Vérifié par',
       h.select
-        .value(typed.metric ?? '')
+        .value(metric ?? '')
         .disabled(pending)
-        .on('change', ({ value }) => changed({ ...typed, metric: metricOf(value), than: '' }))
+        .on('change', ({ value }) => from(value))
         .children(
           h.option.key('hand').attr('value', '').children('Je coche'),
-          Arr.map(offered(options.metrics, typed), (metric) =>
-            h.option.key(metric).attr('value', metric).children(METRIC_WORDS[metric].label)
+          Arr.map(offered(options.metrics, typed), (one) =>
+            h.option.key(one).attr('value', one).children(METRIC_WORDS[one].label)
           )
         )
     ),
-    typed.metric === 'bedtime' &&
-      h.label(
-        'Avant',
-        h.input
-          .attr('type', 'time')
-          .value(typed.than)
-          .disabled(pending)
-          .on('input', ({ value }) => changed({ ...typed, than: value }))
-      ),
-    typed.metric !== null &&
-      typed.metric !== 'bedtime' &&
-      h.label(
-        `Au moins (${METRIC_WORDS[typed.metric].unit})`,
-        h.input
-          .attrs({ type: 'text', inputmode: 'decimal' })
-          .value(typed.than)
-          .disabled(pending)
-          .on('input', ({ value }) => changed({ ...typed, than: value }))
-      )
-  )
+    metric === null ? DoseFields(h, options) : CheckFields(h, metric, options),
+  ]
 }
 
-const AdaptFormMessage = UiSchema.TaggedEnum({
-  ToggledAdapt: { open: Schema.Boolean },
+const ActionFormMessage = UiSchema.TaggedEnum({
   ChangedAction: { typed: TypedActionJson },
   SubmittedAction: {},
+  ClickedCancel: {},
   SucceededAdaptAction: {},
   FailedAdaptAction: { reason: Schema.String },
 })
 
-// One action changed in place (« Adapter »): the same method and history, counted from today.
-// Open while the verdict names it, until the user opens or closes it. Hidden while another way on is
-// chosen, it keeps what was typed.
-const AdaptFormNoDeps = Html.component({
-  name: 'AdaptForm',
+// One action changed in place: the same method and history, counted from today, or on from its first
+// day when its dose alone changes
+const ActionFormNoDeps = Html.component({
+  name: 'ActionForm',
   props: Schema.Struct({
     goal: InstantSchema,
     action: Json<Action>(),
     metrics: Json<ReadonlyArray<Metric>>(),
-    named: Schema.Boolean,
-    hidden: Schema.Boolean,
   }),
-  // What the user chose and typed, null until then: the action as the goals say shows
   model: Schema.Struct({
-    open: Schema.NullOr(Schema.Boolean),
+    // null until something is typed: the action as the goals say shows
     typed: Schema.NullOr(TypedActionJson),
     pending: Schema.Boolean,
     error: Schema.NullOr(Schema.String),
   }),
-  message: AdaptFormMessage,
+  message: ActionFormMessage,
+  events: FormEvents,
   restore: (model) => UiStruct.evolve(model, { pending: false }),
 }).make({
-  init: () => ({ open: null, typed: null, pending: false, error: null }),
+  init: () => ({ typed: null, pending: false, error: null }),
   update: {
-    ToggledAdapt: ($, { open }) => $.evolve({ open }),
-    ChangedAction: ($, { typed }) => $.evolve({ typed }),
+    ChangedAction: ($, { typed }) =>
+      $.evolve({ typed }).run(
+        ...followDose($.model.typed ?? typedAction($.props.action), typed, $.props.action.id)
+      ),
     SubmittedAction: ($) =>
       $.model.pending
         ? $.model
@@ -139,46 +220,44 @@ const AdaptFormNoDeps = Html.component({
               $.evolve({ pending: true, error: null }).run(
                 AdaptAction.make({ id: $.props.goal, action: $.props.action.id, to }).pipe(
                   Command.match({
-                    onSuccess: () => AdaptFormMessage.SucceededAdaptAction(),
+                    onSuccess: () => ActionFormMessage.SucceededAdaptAction(),
                     onFailure: (error) =>
-                      AdaptFormMessage.FailedAdaptAction({ reason: failureOf(error) }),
+                      ActionFormMessage.FailedAdaptAction({ reason: failureOf(error) }),
                   }),
                   Command.afterRefetch(REFETCH_BUDGET)
                 )
               ),
           }),
-    SucceededAdaptAction: ($) => $.evolve({ pending: false, open: false, typed: null }),
+    ClickedCancel: ($) => $.emit(FormEvents.Closed()),
+    SucceededAdaptAction: ($) => $.evolve({ pending: false }).emit(FormEvents.Saved()),
     FailedAdaptAction: ($, { reason }) => $.evolve({ pending: false, error: reason }),
   },
-  view: (h, model) =>
-    h.details
-      .class('line-more')
-      .attrs({
-        'aria-label': `Adapter : ${h.props.action.text}`,
-        hidden: h.props.hidden ? '' : undefined,
-      })
-      .open(model.open ?? h.props.named)
-      .on('toggle', ({ open }) => AdaptFormMessage.ToggledAdapt({ open }))
+  view: (h, { typed, pending, error }) => {
+    const { action, metrics } = h.props
+    const initial = typedAction(action)
+    return h.form
+      .class('dose-inside')
+      .on('submit', ActionFormMessage.SubmittedAction())
       .children(
-        h.summary('Adapter'),
-        h.form.on('submit', AdaptFormMessage.SubmittedAction()).children(
-          actionFields(h, {
-            typed: model.typed ?? typedAction(h.props.action),
-            metrics: h.props.metrics,
-            changed: (typed) => AdaptFormMessage.ChangedAction({ typed }),
-            pending: model.pending,
-          }),
-          h.button
-            .attr('type', 'submit')
-            .class('secondary')
-            .disabled(model.pending)
-            .children('Enregistrer')
-        ),
-        ErrorLine(h, model.error)
-      ),
+        ...actionFields(h, {
+          typed: typed ?? initial,
+          initial,
+          metrics,
+          at: action.id,
+          pending,
+          changed: (next) => ActionFormMessage.ChangedAction({ typed: next }),
+        }),
+        ErrorLine(h, error),
+        FormButtons(h, {
+          words: 'Enregistrer',
+          pending,
+          closed: ActionFormMessage.ClickedCancel(),
+        })
+      )
+  },
 })
 
-export const AdaptForm = AdaptFormNoDeps.pipe(Component.provide(AdaptAction.layer))
+export const ActionForm = ActionFormNoDeps.pipe(Component.provide(AdaptAction.layer))
 
 const EMPTY: TypedAction = { text: '', cue: '', per_week: '', metric: null, than: '', dose: null }
 const ACTIONS = 3
@@ -187,12 +266,13 @@ const HandPlanMessage = UiSchema.TaggedEnum({
   ChangedName: { name: Schema.String },
   ChangedPlanAction: { index: Schema.Int, typed: TypedActionJson },
   SubmittedPlan: {},
+  ClickedCancel: {},
   SucceededStartMethod: {},
   FailedStartMethod: { reason: Schema.String },
 })
 
-// A method written by hand (« Écrire ma méthode »): its name and up to three actions, an empty
-// one left out. It replaces the one followed, as a plan taken does.
+// A method written by hand: its name and up to three actions, an empty one left out. It replaces the
+// one followed, as a plan taken does.
 const HandPlanNoDeps = Html.component({
   name: 'HandPlan',
   props: Schema.Struct({ goal: InstantSchema, metrics: Json<ReadonlyArray<Metric>>() }),
@@ -203,15 +283,18 @@ const HandPlanNoDeps = Html.component({
     error: Schema.NullOr(Schema.String),
   }),
   message: HandPlanMessage,
+  events: FormEvents,
   restore: (model) => UiStruct.evolve(model, { pending: false }),
 }).make({
   init: () => ({ name: '', actions: Arr.replicate(EMPTY, ACTIONS), pending: false, error: null }),
   update: {
     ChangedName: ($, { name }) => $.evolve({ name }),
-    ChangedPlanAction: ($, { index, typed }) =>
-      $.evolve({
+    ChangedPlanAction: ($, { index, typed }) => {
+      const before = Option.getOrElse(Arr.get($.model.actions, index), () => EMPTY)
+      return $.evolve({
         actions: Arr.map($.model.actions, (old, at) => (at === index ? typed : old)),
-      }),
+      }).run(...followDose(before, typed, `${index}`))
+    },
     SubmittedPlan: ($) =>
       $.model.pending
         ? $.model
@@ -229,48 +312,46 @@ const HandPlanNoDeps = Html.component({
                 )
               ),
           }),
-    SucceededStartMethod: ($) =>
-      $.evolve({ name: '', actions: Arr.replicate(EMPTY, ACTIONS), pending: false }),
+    ClickedCancel: ($) => $.emit(FormEvents.Closed()),
+    SucceededStartMethod: ($) => $.evolve({ pending: false }).emit(FormEvents.Saved()),
     FailedStartMethod: ($, { reason }) => $.evolve({ pending: false, error: reason }),
   },
-  view: (h, model) =>
-    h.details.children(
-      h.summary('Écrire ma méthode'),
-      h.form
-        .class('goal-hand')
-        .on('submit', HandPlanMessage.SubmittedPlan())
-        .children(
-          h.label(
-            'Son nom',
-            h.input
-              .attrs({ type: 'text', maxlength: '120' })
-              .value(model.name)
-              .disabled(model.pending)
-              .on('input', ({ value }) => HandPlanMessage.ChangedName({ name: value }))
-          ),
-          Arr.map(model.actions, (typed, index) =>
-            h.div
-              .key(String(index))
-              .attrs({ role: 'group', 'aria-label': `Action ${index + 1}` })
-              .children(
-                h.strong(`Action ${index + 1}`),
-                actionFields(h, {
-                  typed,
-                  metrics: h.props.metrics,
-                  changed: (next) => HandPlanMessage.ChangedPlanAction({ index, typed: next }),
-                  pending: model.pending,
-                })
-              )
-          ),
-          h.p.class('note').children('Une action vide est laissée de côté.'),
-          h.button
-            .attr('type', 'submit')
-            .class('primary')
-            .disabled(model.pending)
-            .children('Suivre cette méthode')
+  view: (h, { name, actions, pending, error }) =>
+    h.form
+      .class('dose-inside')
+      .on('submit', HandPlanMessage.SubmittedPlan())
+      .children(
+        textField(
+          h,
+          { label: 'Son nom', value: name, pending },
+          (value) => HandPlanMessage.ChangedName({ name: value }),
+          { maxlength: '120' }
         ),
-      ErrorLine(h, model.error)
-    ),
+        Arr.map(actions, (typed, index) =>
+          h.div
+            .key(`${index}`)
+            .class('dose-source')
+            .attrs({ role: 'group', 'aria-label': `Action ${index + 1}` })
+            .children(
+              h.h4(`Action ${index + 1}`),
+              ...actionFields(h, {
+                typed,
+                initial: EMPTY,
+                metrics: h.props.metrics,
+                at: `${index}`,
+                pending,
+                changed: (next) => HandPlanMessage.ChangedPlanAction({ index, typed: next }),
+              })
+            )
+        ),
+        h.p.class('dose-text').children('Une action vide est laissée de côté.'),
+        ErrorLine(h, error),
+        FormButtons(h, {
+          words: 'Suivre cette méthode',
+          pending,
+          closed: HandPlanMessage.ClickedCancel(),
+        })
+      ),
 })
 
 export const HandPlan = HandPlanNoDeps.pipe(Component.provide(StartMethod.layer))

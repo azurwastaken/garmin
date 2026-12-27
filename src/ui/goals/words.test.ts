@@ -1,9 +1,12 @@
+import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import type { Verdict } from '../../goals/adherence.ts'
+import type { Goal } from '../../goals/goal.ts'
 
-import { READING } from './testing.ts'
+import { PLAY, PLAYING, READING, TODAY, viewOf } from './testing.ts'
 import {
+  adviceWords,
   byWords,
   checkWords,
   closedWords,
@@ -13,14 +16,20 @@ import {
   goalsLead,
   notedSaid,
   notedWords,
-  nowPrefix,
+  nowWords,
   otherWords,
   rateWords,
+  regularLine,
+  regularWords,
+  replacedWords,
   measureFieldWords,
+  seriesWords,
   shortWords,
+  standingWords,
   triedWords,
   valueWords,
   verdictWords,
+  volumeWords,
   whyWords,
 } from './words.ts'
 
@@ -91,9 +100,9 @@ describe('the goals’ words', () => {
     expect(valueWords('bedtime', 672)).toBe('23:12')
     expect(valueWords('bedtime', 750)).toBe('00:30')
     expect(valueWords('meals_logged', 3)).toBe('3 repas')
-    expect(nowPrefix('bedtime')).toBe('couché à ')
-    expect(nowPrefix('sleep_h')).toBe('cette nuit ')
-    expect(nowPrefix('steps')).toBe('')
+    expect(nowWords('bedtime', 672)).toBe('Couché à 23:12')
+    expect(nowWords('sleep_h', 7.5)).toBe('Cette nuit 7 h 30')
+    expect(nowWords('steps', 8240)).toBe('8\u202F240 pas')
     expect(checkWords({ metric: 'bedtime', before: '23:30' })).toBe('couché avant 23:30')
     expect(checkWords({ metric: 'sleep_h', at_least: 7.5 })).toBe('au moins 7,5 h')
     expect(
@@ -153,27 +162,30 @@ describe('the goals’ words', () => {
               advice: null,
             },
     })
-    expect(goalsLead([])).toBeNull()
-    expect(goalsLead([view('Lire', { kind: 'keep' }), view('Cuisiner', null)])).toBe(
+    expect(goalsLead([], TODAY)).toBeNull()
+    expect(goalsLead([view('Lire', { kind: 'keep' }), view('Cuisiner', null)], TODAY)).toBe(
       'Lire tient bien. Cuisiner n’a pas encore commencé.'
     )
     expect(phone).toBeDefined()
     if (phone !== undefined) {
-      expect(goalsLead([view('Dormir', { kind: 'adapt', action: phone })])).toBe(
+      expect(goalsLead([view('Dormir', { kind: 'adapt', action: phone })], TODAY)).toBe(
         'Dormir coince sur « Téléphone hors de la chambre ».'
       )
     }
     expect(
-      goalsLead([
-        view('Lire', { kind: 'early' }),
-        view('Marcher', { kind: 'unknown' }),
-        view('Courir', { kind: 'change', because: 'not-followed' }),
-        view('Peser', { kind: 'change', because: 'no-result' }),
-      ])
+      goalsLead(
+        [
+          view('Lire', { kind: 'early' }),
+          view('Marcher', { kind: 'unknown' }),
+          view('Courir', { kind: 'change', because: 'not-followed' }),
+          view('Peser', { kind: 'change', because: 'no-result' }),
+        ],
+        TODAY
+      )
     ).toBe(
       'Lire vient de commencer. Marcher manque de jours connus pour juger. Courir ne prend pas. Et 1 de plus.'
     )
-    expect(goalsLead([view('Peser', { kind: 'change', because: 'no-result' })])).toBe(
+    expect(goalsLead([view('Peser', { kind: 'change', because: 'no-result' })], TODAY)).toBe(
       'Peser est suivi, sans résultat.'
     )
     expect(shortWords(view('Lire', { kind: 'keep' }))).toStrictEqual({
@@ -185,6 +197,132 @@ describe('the goals’ words', () => {
       tone: 'bad',
       word: 'À changer',
     })
+  })
+
+  test('say what is left of the week of a goal alone with one action, while it can be held', () => {
+    const lead = (goal: Goal) => goalsLead([viewOf(goal)], TODAY)
+    const whole = (day: string) => ({ action: PLAY, day, amount: 45 })
+    // Three of five on a Thursday, today and three days left
+    const three: Goal = { ...PLAYING, ticks: [...PLAYING.ticks, whole('2026-12-23')] }
+    const four: Goal = { ...three, ticks: [...three.ticks, whole(TODAY)] }
+    const asked = (goal: Goal, to: { per_week: number; unit?: string; from?: string }): Goal => {
+      const from = to.from ?? '2026-11-16'
+      const action = {
+        id: PLAY,
+        from,
+        text: 'Jouer',
+        cue: 'après le café',
+        per_week: to.per_week,
+        check: null,
+        dose: { unit: to.unit ?? 'min', target: 45, short: 10, step: 5 },
+      }
+      return {
+        ...goal,
+        method: { name: 'Un peu', why: null, from, actions: [action], former: [] },
+      }
+    }
+    expect(lead(three)).toBe('Encore deux séances pour tenir ta semaine.')
+    expect(lead(four)).toBe('Encore une séance pour tenir ta semaine.')
+    expect(lead(asked(four, { per_week: 4 }))).toBe('Tu as tenu tes quatre séances cette semaine.')
+    expect(lead(asked(four, { per_week: 1 }))).toBe('Tu as tenu ta séance cette semaine.')
+    expect(lead(asked(three, { per_week: 5, unit: 'pages' }))).toBe(
+      'Encore deux fois pour tenir ta semaine.'
+    )
+    expect(lead(asked(three, { per_week: 3, unit: 'pages' }))).toBe('Ta semaine est tenue.')
+    // Begun on Tuesday, nothing done: five times are asked of the four days left
+    expect(lead({ ...asked(PLAYING, { per_week: 7, from: '2026-12-22' }), ticks: [] })).toBe(
+      'Apprendre le piano vient de commencer.'
+    )
+    // A method that asks for a decision says so first, and two goals each say how they go
+    expect(lead(PLAYING)).toBe('Apprendre le piano coince sur « Jouer ».')
+    expect(goalsLead([viewOf(three), viewOf(READING)], TODAY)).toBe(
+      'Apprendre le piano tient bien. Lire tous les soirs coince sur « Téléphone hors de la chambre ».'
+    )
+  })
+
+  test('say the weeks in a row, and how the last finished one stands in it', () => {
+    expect(Arr.map([0, 1, 2, 12], seriesWords)).toStrictEqual([
+      'Pas encore de série',
+      '1 semaine tenue',
+      '2 semaines de suite',
+      '12 semaines de suite',
+    ])
+    const rate = { done: 4, due: 5 }
+    expect(standingWords({ rate: { done: 5, due: 5 }, stands: 'held' })).toBe(
+      'Tu as tenu cette semaine sans joker.'
+    )
+    expect(standingWords({ rate, stands: 'joker' })).toBe(
+      'Un joker a protégé ta série la semaine dernière. Le total reste à 4 sur 5.'
+    )
+    expect(standingWords({ rate, stands: 'lost' })).toBe(
+      'Cette semaine-là n’a pas tenu, la série repart de zéro.'
+    )
+    expect(standingWords({ rate, stands: 'passed' })).toBe(
+      'Trop peu de jours connus pour juger cette semaine. Ta série reste où elle était.'
+    )
+  })
+
+  test('say the days that held, never more than asked', () => {
+    expect(regularWords({ done: 4, due: 5 })).toStrictEqual({ figure: '4', of: 'sur 5' })
+    expect(regularWords({ done: 6, due: 5 })).toStrictEqual({ figure: '5', of: 'sur 5' })
+    // Begun today, nothing is due yet
+    expect(regularWords({ done: 0, due: 0 })).toStrictEqual({ figure: '–', of: null })
+    expect(regularWords({ done: 1, due: 0 })).toStrictEqual({ figure: '1', of: null })
+    expect(regularLine({ done: 4, due: 5 }, 2)).toBe('Régularité · 4 sur 5 · 2 sem. de suite')
+    // One week in a row is not said
+    expect(regularLine({ done: 4, due: 5 }, 1)).toBe('Régularité · 4 sur 5')
+    expect(regularLine({ done: 0, due: 0 }, 0)).toBe('Régularité · –')
+  })
+
+  test('say how much was done of what was asked, in the unit of the dose', () => {
+    expect(volumeWords({ done: 145, due: 225, unit: 'min' })).toStrictEqual({
+      figure: '2 h 25',
+      of: 'sur 3 h 45',
+    })
+    expect(volumeWords({ done: 35, due: 100, unit: 'pages' })).toStrictEqual({
+      figure: '35',
+      of: 'sur 100 pages',
+    })
+    expect(volumeWords({ done: 20, due: 0, unit: 'min' })).toStrictEqual({
+      figure: '20 min',
+      of: null,
+    })
+    expect(volumeWords({ done: 2.5, due: 0, unit: 'pages' })).toStrictEqual({
+      figure: '2,5',
+      of: 'pages',
+    })
+  })
+
+  test('say what a step of the dose rests on, and what taking it does', () => {
+    const dose = { unit: 'min', target: 45, short: 10, step: 5 }
+    expect(
+      adviceWords({ action: PLAY, way: 'up', to: 50, whole: { done: 8, due: 10 } }, dose)
+    ).toStrictEqual({
+      why: 'Sur les 14 derniers jours, tu as atteint 45 min 8 fois sur 10.',
+      act: 'Monter à 50 min',
+    })
+    expect(
+      adviceWords(
+        { action: PLAY, way: 'down', to: 15, whole: { done: 2, due: 10 } },
+        { unit: 'pages', target: 20, short: 5, step: 5 }
+      )
+    ).toStrictEqual({
+      why: 'Sur les 14 derniers jours, tu as atteint 20 pages 2 fois sur 10.',
+      act: 'Descendre à 15 pages',
+    })
+    expect(
+      adviceWords({ action: PLAY, way: 'down', to: 40, whole: { done: 0, due: 10 } }, dose).why
+    ).toBe('Sur les 14 derniers jours, tu n’as pas atteint 45 min.')
+  })
+
+  test('say what a new amount replaces', () => {
+    expect(replacedWords(null, 'min')).toBe('Aucune durée notée ce jour-là.')
+    expect(replacedWords(null, 'pages')).toBe('Aucune quantité notée ce jour-là.')
+    expect(replacedWords(45, 'min')).toBe('45 min déjà notées. La nouvelle durée les remplacera.')
+    expect(replacedWords(1, 'min')).toBe('1 min déjà notée. La nouvelle durée la remplacera.')
+    expect(replacedWords(20, 'pages')).toBe(
+      'Tu as noté 20 pages. Une nouvelle saisie remplace ce total.'
+    )
   })
 
   test('say what an amount makes of its day, on the page then to a screen reader', () => {

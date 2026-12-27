@@ -21,6 +21,7 @@ import {
 } from '../../goals/goal.ts'
 import type { Goal, GoalList, OpenGoal, Plan } from '../../goals/goal.ts'
 import { goalView } from '../../goals/plans.ts'
+import type { GoalView } from '../../goals/plans.ts'
 import type { apiOf } from '../testing.ts'
 
 // Made-up goals for the pages' tests, and a tracker answering their writes with the core's own
@@ -208,6 +209,9 @@ const known: Known = {
   resting: new Set(),
   away: new Set(),
 }
+
+// A goal as its page reads it
+export const viewOf = (goal: Goal): GoalView => goalView(goal, known)
 
 export const PLANS: ReadonlyArray<Plan> = [
   {

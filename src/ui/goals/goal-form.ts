@@ -4,15 +4,16 @@ import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
-import { goalTyped } from '../../goals/goal.ts'
+import { goalTyped, PriorityJson, resultAfterTyped } from '../../goals/goal.ts'
 import type { GoalView } from '../../goals/plans.ts'
 import { Icon } from '../kit/icons.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { CreateGoal, EditGoal } from './commands.ts'
+import { ErrorLine, Fold, FormButtons, FormEvents, textField } from './parts.ts'
 
-// A goal's own fields as typed: the new goal's conversation, and the change of an open one's words and
-// date (its measure never changes)
+// A goal's own fields as typed: the new goal's conversation, and the form of an open one, from its card
+// (its measure never changes)
 
 const FieldJson = Schema.Literals([
   'title',
@@ -41,34 +42,19 @@ type TypedGoal = typeof TypedGoalJson.Type
 const NO_MEASURE = { label: '', unit: '', start: '', target: '' }
 const EMPTY: TypedGoal = { title: '', why: '', obstacle: '', by: '', ...NO_MEASURE }
 
-// A field is held while its form is sent: an answer never erases what was typed meanwhile
-const textField = <M>(
-  h: Html.H<M>,
-  field: { readonly label: string; readonly value: string; readonly pending: boolean },
-  changed: (value: string) => M,
-  attrs: Readonly<Record<string, string>> = {}
-) =>
-  h.label(
-    field.label,
-    h.input
-      .attrs({ type: 'text', ...attrs })
-      .value(field.value)
-      .disabled(field.pending)
-      .on('input', (event) => changed(event.value))
-  )
-
 type Words = Pick<TypedGoal, 'title' | 'why' | 'obstacle' | 'by'>
 
 // What, why, what stops it and by when: the new goal's steps 1 to 4 in order
 const goalFields = <M>(
   h: Html.H<M>,
+  labels: { readonly title: string; readonly by: string },
   typed: Words,
   pending: boolean,
-  changed: (field: Field, value: string) => M
+  changed: (field: keyof Words, value: string) => M
 ) => [
   textField(
     h,
-    { label: 'Je veux…', value: typed.title, pending },
+    { label: labels.title, value: typed.title, pending },
     (value) => changed('title', value),
     { maxlength: '200' }
   ),
@@ -84,19 +70,10 @@ const goalFields = <M>(
     (value) => changed('obstacle', value),
     { maxlength: '1000' }
   ),
-  h.label(
-    'D’ici le',
-    h.input
-      .attr('type', 'date')
-      .value(typed.by)
-      .disabled(pending)
-      .on('input', ({ value }) => changed('by', value))
-  ),
+  textField(h, { label: labels.by, value: typed.by, pending }, (value) => changed('by', value), {
+    type: 'date',
+  }),
 ]
-
-// A write's failure, beside its control
-export const ErrorLine = <M>(h: Html.H<M>, error: string | null) =>
-  error !== null && h.p.class('error').attr('role', 'alert').children(error)
 
 const NewGoalMessage = UiSchema.TaggedEnum({
   ClickedStart: {},
@@ -171,33 +148,38 @@ const stepFields = <M>(
   pending: boolean,
   changed: (field: Field, value: string) => M
 ) =>
-  Option.getOrElse(Arr.get(goalFields(h, typed, pending, changed), step - 1), () =>
-    h.div.class('line-edit').children(
-      textField(
-        h,
-        { label: 'Quoi', value: typed.label, pending },
-        (value) => changed('label', value),
-        { maxlength: '60', placeholder: 'Livres finis' }
-      ),
-      textField(
-        h,
-        { label: 'Unité', value: typed.unit, pending },
-        (value) => changed('unit', value),
-        { maxlength: '20', placeholder: 'livres' }
-      ),
-      textField(
-        h,
-        { label: 'Départ', value: typed.start, pending },
-        (value) => changed('start', value),
-        { inputmode: 'decimal' }
-      ),
-      textField(
-        h,
-        { label: 'Cible', value: typed.target, pending },
-        (value) => changed('target', value),
-        { inputmode: 'decimal' }
+  Option.getOrElse(
+    Arr.get(
+      goalFields(h, { title: 'Je veux…', by: 'D’ici le' }, typed, pending, changed),
+      step - 1
+    ),
+    () =>
+      h.div.class('line-edit').children(
+        textField(
+          h,
+          { label: 'Quoi', value: typed.label, pending },
+          (value) => changed('label', value),
+          { maxlength: '60', placeholder: 'Livres finis' }
+        ),
+        textField(
+          h,
+          { label: 'Unité', value: typed.unit, pending },
+          (value) => changed('unit', value),
+          { maxlength: '20', placeholder: 'livres' }
+        ),
+        textField(
+          h,
+          { label: 'Départ', value: typed.start, pending },
+          (value) => changed('start', value),
+          { inputmode: 'decimal' }
+        ),
+        textField(
+          h,
+          { label: 'Cible', value: typed.target, pending },
+          (value) => changed('target', value),
+          { inputmode: 'decimal' }
+        )
       )
-    )
   )
 
 // A new goal as a conversation: what, why, what stops it, by when, how it is measured, one question a step, what
@@ -326,89 +308,224 @@ const NewGoalNoDeps = Html.component({
 
 export const NewGoal = NewGoalNoDeps.pipe(Component.provide(CreateGoal.layer))
 
-const GoalEditMessage = UiSchema.TaggedEnum({
-  ToggledEdit: { open: Schema.Boolean },
-  ChangedEditField: { field: FieldJson, value: Schema.String },
+const GoalFormMessage = UiSchema.TaggedEnum({
+  ChangedWords: {
+    field: Schema.Literals(['title', 'why', 'obstacle', 'by']),
+    value: Schema.String,
+  },
+  ChoseBody: { needs: Schema.Boolean },
+  ChosePriority: { priority: PriorityJson },
+  ChangedResultAfter: { days: Schema.String },
   SubmittedEdit: {},
+  ClickedCancel: {},
   SucceededEditGoal: {},
   FailedEditGoal: { reason: Schema.String },
 })
 
-// A field typed over the goal's own words, which show until then
+// What was typed or chosen over the goal's own, which shows until then. The last three are sent once
+// touched only: what shows in their place is worked out, not said
 const EditedJson = Schema.Struct({
   title: Schema.NullOr(Schema.String),
   why: Schema.NullOr(Schema.String),
   obstacle: Schema.NullOr(Schema.String),
   by: Schema.NullOr(Schema.String),
+  needs_body: Schema.NullOr(Schema.Boolean),
+  priority: Schema.NullOr(PriorityJson),
+  result_after: Schema.NullOr(Schema.String),
 })
-const UNTOUCHED = { title: null, why: null, obstacle: null, by: null }
+type Edited = typeof EditedJson.Type
 
-const shownOf = (typed: typeof EditedJson.Type, goal: GoalView): Words => ({
+const wordsOf = (typed: Edited, goal: GoalView): Words => ({
   title: typed.title ?? goal.title,
   why: typed.why ?? goal.why ?? '',
   obstacle: typed.obstacle ?? goal.obstacle ?? '',
   by: typed.by ?? goal.by ?? '',
 })
 
-// « Modifier l’objectif »: its words, what stops it and its date
-const GoalEditNoDeps = Html.component({
-  name: 'GoalEdit',
+const editTyped = (typed: Edited, goal: GoalView) =>
+  Result.gen(function* () {
+    const { needs_body, priority, result_after } = typed
+    const { title, why, obstacle, by } = yield* goalTyped({
+      ...wordsOf(typed, goal),
+      ...NO_MEASURE,
+    })
+    return {
+      title,
+      why,
+      obstacle,
+      by,
+      ...(needs_body === null ? {} : { needs_body }),
+      ...(priority === null ? {} : { priority }),
+      ...(result_after === null
+        ? {}
+        : { result_after_days: yield* resultAfterTyped(result_after) }),
+    }
+  })
+
+// One of two, and what it changes
+const Choice = <M>(
+  h: Html.H<M>,
+  props: {
+    readonly legend: string
+    readonly name: string
+    readonly note: string
+    readonly pending: boolean
+    readonly choices: ReadonlyArray<{
+      readonly word: string
+      readonly chosen: boolean
+      readonly message: M
+    }>
+  }
+) =>
+  h.fieldset.class('dose-rare').children(
+    h.legend(props.legend),
+    Arr.map(props.choices, ({ word, chosen, message }) =>
+      h.label
+        .key(word)
+        .children(
+          h.input
+            .attrs({ type: 'radio', name: props.name })
+            .checked(chosen)
+            .disabled(props.pending)
+            .on('change', message),
+          word
+        )
+    ),
+    h.p.class('dose-text').children(props.note)
+  )
+
+// What a goal rarely needs said, folded
+const Rare = (
+  h: Html.H<typeof GoalFormMessage.Type>,
+  goal: GoalView,
+  typed: Edited,
+  pending: boolean
+) => {
+  const body = typed.needs_body ?? goal.needs_body
+  const priority = typed.priority ?? goal.priority
+  return Fold(h, { icon: 'sliders-horizontal', words: 'Réglages avancés' }, [
+    Choice(h, {
+      legend: 'Demande le corps',
+      name: `body ${goal.id}`,
+      note: 'Si tu choisis oui, une blessure excuse les jours manqués. Une maladie les excuse toujours.',
+      pending,
+      choices: [
+        { word: 'Oui', chosen: body, message: GoalFormMessage.ChoseBody({ needs: true }) },
+        { word: 'Non', chosen: !body, message: GoalFormMessage.ChoseBody({ needs: false }) },
+      ],
+    }),
+    Choice(h, {
+      legend: 'Priorité',
+      name: `priority ${goal.id}`,
+      note: 'Tu peux mettre deux objectifs en avant. En entretien, tu gardes le minimum.',
+      pending,
+      choices: [
+        {
+          word: 'En avant',
+          chosen: priority === 'focus',
+          message: GoalFormMessage.ChosePriority({ priority: 'focus' }),
+        },
+        {
+          word: 'En entretien',
+          chosen: priority === 'maintain',
+          message: GoalFormMessage.ChosePriority({ priority: 'maintain' }),
+        },
+      ],
+    }),
+    textField(
+      h,
+      {
+        label: 'Résultat attendu au bout de (jours)',
+        value: typed.result_after ?? `${goal.result_after_days}`,
+        pending,
+      },
+      (days) => GoalFormMessage.ChangedResultAfter({ days }),
+      { inputmode: 'numeric' }
+    ),
+    h.p
+      .class('dose-text')
+      .children(
+        'De 7 à 365 jours. Avant cette échéance, l’absence de résultat ne déclenche aucun changement de méthode.'
+      ),
+  ])
+}
+
+// « Modifier l’objectif »: its words, what stops it, its date, and what it rarely needs said
+const GoalFormNoDeps = Html.component({
+  name: 'GoalForm',
   props: Schema.Struct({ goal: Json<GoalView>() }),
   model: Schema.Struct({
-    open: Schema.Boolean,
     typed: EditedJson,
     pending: Schema.Boolean,
     error: Schema.NullOr(Schema.String),
   }),
-  message: GoalEditMessage,
+  message: GoalFormMessage,
+  events: FormEvents,
   restore: (model) => UiStruct.evolve(model, { pending: false }),
 }).make({
-  init: () => ({ open: false, typed: UNTOUCHED, pending: false, error: null }),
+  init: () => ({
+    typed: {
+      title: null,
+      why: null,
+      obstacle: null,
+      by: null,
+      needs_body: null,
+      priority: null,
+      result_after: null,
+    },
+    pending: false,
+    error: null,
+  }),
   update: {
-    ToggledEdit: ($, { open }) => $.evolve({ open }),
-    ChangedEditField: ($, { field, value }) =>
+    ChangedWords: ($, { field, value }) =>
       $.evolve({ typed: { ...$.model.typed, [field]: value } }),
+    ChoseBody: ($, { needs }) => $.evolve({ typed: { ...$.model.typed, needs_body: needs } }),
+    ChosePriority: ($, { priority }) => $.evolve({ typed: { ...$.model.typed, priority } }),
+    ChangedResultAfter: ($, { days }) =>
+      $.evolve({ typed: { ...$.model.typed, result_after: days } }),
     SubmittedEdit: ($) =>
       $.model.pending
         ? $.model
-        : Result.match(goalTyped({ ...shownOf($.model.typed, $.props.goal), ...NO_MEASURE }), {
+        : Result.match(editTyped($.model.typed, $.props.goal), {
             onFailure: (error) => $.evolve({ error }),
-            onSuccess: ({ title, why, obstacle, by }) =>
+            onSuccess: (edit) =>
               $.evolve({ pending: true, error: null }).run(
-                EditGoal.make({ id: $.props.goal.id, title, why, obstacle, by }).pipe(
+                EditGoal.make({ id: $.props.goal.id, ...edit }).pipe(
                   Command.match({
-                    onSuccess: () => GoalEditMessage.SucceededEditGoal(),
+                    onSuccess: () => GoalFormMessage.SucceededEditGoal(),
                     onFailure: (error) =>
-                      GoalEditMessage.FailedEditGoal({ reason: failureOf(error) }),
+                      GoalFormMessage.FailedEditGoal({ reason: failureOf(error) }),
                   }),
                   Command.afterRefetch(REFETCH_BUDGET)
                 )
               ),
           }),
-    SucceededEditGoal: ($) => $.evolve({ open: false, typed: UNTOUCHED, pending: false }),
+    ClickedCancel: ($) => $.emit(FormEvents.Closed()),
+    SucceededEditGoal: ($) => $.evolve({ pending: false }).emit(FormEvents.Saved()),
     FailedEditGoal: ($, { reason }) => $.evolve({ pending: false, error: reason }),
   },
-  view: (h, model) =>
-    h.details
-      .open(model.open)
-      .on('toggle', ({ open }) => GoalEditMessage.ToggledEdit({ open }))
+  view: (h, { typed, pending, error }) => {
+    const { goal } = h.props
+    return h.form
+      .class('dose-inside')
+      .on('submit', GoalFormMessage.SubmittedEdit())
       .children(
-        h.summary('Modifier l’objectif'),
-        h.form
-          .class('goal-hand')
-          .on('submit', GoalEditMessage.SubmittedEdit())
-          .children(
-            goalFields(h, shownOf(model.typed, h.props.goal), model.pending, (field, value) =>
-              GoalEditMessage.ChangedEditField({ field, value })
-            ),
-            h.button
-              .attr('type', 'submit')
-              .class('secondary')
-              .disabled(model.pending)
-              .children('Enregistrer')
-          ),
-        ErrorLine(h, model.error)
-      ),
+        ...goalFields(
+          h,
+          { title: 'Objectif', by: 'Échéance' },
+          wordsOf(typed, goal),
+          pending,
+          (field, value) => GoalFormMessage.ChangedWords({ field, value })
+        ),
+        Rare(h, goal, typed, pending),
+        ErrorLine(h, error),
+        FormButtons(h, {
+          words: 'Enregistrer',
+          pending,
+          closed: GoalFormMessage.ClickedCancel(),
+        })
+      )
+  },
 })
 
-export const GoalEdit = GoalEditNoDeps.pipe(Component.provide(EditGoal.layer))
+export const GoalForm = GoalFormNoDeps.pipe(Component.provide(EditGoal.layer))

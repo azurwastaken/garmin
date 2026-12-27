@@ -2088,39 +2088,6 @@
     grid-template-columns: 300px minmax(0, 1fr);
     gap: 12px;
   }
-  /* An action's two weeks side by side, each as wide as half the story */
-  :root .goal-weeks {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 24px;
-  }
-  :root .goal-days {
-    grid-template-columns: repeat(7, minmax(44px, 1fr));
-    justify-items: center;
-  }
-  :root .goal-days + .goal-days {
-    padding-left: 0;
-  }
-  :root .goal-days > .goal-week-name {
-    justify-self: stretch;
-  }
-  /* A method written by hand: its three actions side by side across the story */
-  :root .goal-hand {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px 24px;
-    max-width: none;
-  }
-  :root .goal-hand > :not([role='group']) {
-    grid-column: 1 / -1;
-  }
-  :root .goal-hand > label:first-child {
-    max-width: 560px;
-  }
-  :root .goal-hand > button {
-    justify-self: start;
-  }
-  :root .goal-hand .line-edit {
-    max-width: none;
-  }
 }
 /* The goal shown is lit in the list */
 :root .goal-list button[aria-current='true'] {
@@ -2130,18 +2097,7 @@
 :root .goal-list button[aria-current='true'] > span:first-child {
   color: var(--title);
 }
-:root main:not(.home) .goal-story > :is(.goal-method, .goal-change) {
-  margin-top: 24px;
-}
-/* The coach's verdict is a part of the story, under a hairline, not a card in it */
-:root .goal-verdict {
-  padding: 24px 0 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: inset 0 1px 0 var(--line);
-}
 :root .goal-choice {
-  background: var(--roof);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 /* A race: the map framed inside its sheet, the passings on paper with their margin */

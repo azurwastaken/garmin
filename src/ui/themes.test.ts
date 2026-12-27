@@ -363,6 +363,7 @@ const LINED_UP = new Set([
   // Under a row's words, past its 44px tick, or its mark and the gap after it
   '.thing-more { padding: 4px 0 16px 44px }',
   '.account-body { padding-left: 56px }',
+  '.dose-other > .dose-fold > summary { padding-left: 52px }',
   // The room of a row's button, 44px wide and 8px past the row's end
   '.things > li.thing { padding: 4px 36px 4px 0 }',
   '.thing-more { margin-right: -36px }',

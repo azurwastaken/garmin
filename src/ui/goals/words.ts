@@ -1,10 +1,20 @@
-import { Array as Arr, String as Str } from 'effect'
+import { Array as Arr, Option, String as Str } from 'effect'
 
-import { daysBetween } from '../../days.ts'
-import { clock, fmt, hours, shortDate, spanWords, withYear } from '../../format.ts'
-import { shareOf } from '../../goals/adherence.ts'
-import type { DayState, Rate, ShownState, Verdict } from '../../goals/adherence.ts'
-import { amountWords } from '../../goals/goal.ts'
+import { minutesSaid } from '../../day/words.ts'
+import { addDays, daysBetween, mondayOf } from '../../days.ts'
+import { clock, fmt, hours, numberWord, shortDate, spanWords, withYear } from '../../format.ts'
+import { isDone, isHeld, shareOf } from '../../goals/adherence.ts'
+import type {
+  ActionAdherence,
+  DayState,
+  DoseAdvice,
+  Rate,
+  Series,
+  ShownState,
+  Verdict,
+  Volume,
+} from '../../goals/adherence.ts'
+import { amountWords, doseOf } from '../../goals/goal.ts'
 import type { ActionInput, Check, Dose, Goal, Metric } from '../../goals/goal.ts'
 import type { GoalView, Tried } from '../../goals/plans.ts'
 import { whenSaid } from '../map/race-words.ts'
@@ -31,12 +41,13 @@ export const valueWords = (metric: Metric, value: number) => {
   return metric === 'sleep_h' ? hours(value * 3600) : `${fmt(value)} ${METRIC_WORDS[metric].unit}`
 }
 
-// The words before what the data say of today: couché à 23:12, cette nuit 7 h 30
-export const nowPrefix = (metric: Metric) => {
+// What the data say of today: Couché à 23:12, Cette nuit 7 h 30, 8 240 pas
+export const nowWords = (metric: Metric, value: number) => {
+  const said = valueWords(metric, value)
   if (metric === 'bedtime') {
-    return 'couché à '
+    return `Couché à ${said}`
   }
-  return metric === 'sleep_h' ? 'cette nuit ' : ''
+  return metric === 'sleep_h' ? `Cette nuit ${said}` : said
 }
 
 // How an action is checked: couché avant 23:30, au moins 8 000 pas
@@ -54,6 +65,48 @@ export const measureFieldWords = (measure: { readonly label: string; readonly un
 
 // The days kept of the days due: 5 sur 7; null when nothing was due
 export const rateWords = (rate: Rate) => (rate.due === 0 ? null : `${rate.done} sur ${rate.due}`)
+
+// A figure of an action's last seven days, and what it is out of; null when nothing was asked
+interface Figure {
+  readonly figure: string
+  readonly of: string | null
+}
+
+// The days that held of those due, never more: 4, sur 5
+export const regularWords = ({ done, due }: Rate): Figure => {
+  if (due === 0) {
+    return { figure: done === 0 ? '–' : `${done}`, of: null }
+  }
+  return { figure: `${Math.min(done, due)}`, of: `sur ${due}` }
+}
+
+// How much was done of what was asked: 2 h 25, sur 3 h 45; 35, sur 100 pages
+export const volumeWords = ({ done, due, unit }: Volume): Figure => {
+  if (unit === 'min') {
+    return { figure: minutesSaid(done), of: due === 0 ? null : `sur ${minutesSaid(due)}` }
+  }
+  return { figure: fmt(done, 1), of: due === 0 ? unit : `sur ${fmt(due, 1)} ${unit}` }
+}
+
+// The same for an action without a dose, in one line: Régularité · 4 sur 5 · 2 sem. de suite
+export const regularLine = (rate: Rate, weeks: number) => {
+  const { figure, of } = regularWords(rate)
+  const said = `Régularité · ${of === null ? figure : `${figure} ${of}`}`
+  return weeks > 1 ? `${said} · ${weeks} sem. de suite` : said
+}
+
+// A step of a dose to propose: what its last days say, and what taking it does
+export const adviceWords = ({ way, to, whole }: DoseAdvice, { target, unit }: Dose) => {
+  const asked = amountWords(target, unit)
+  const said =
+    whole.done === 0
+      ? `tu n’as pas atteint ${asked}`
+      : `tu as atteint ${asked} ${whole.done} fois sur ${whole.due}`
+  return {
+    why: `Sur les 14 derniers jours, ${said}.`,
+    act: `${way === 'up' ? 'Monter' : 'Descendre'} à ${amountWords(to, unit)}`,
+  }
+}
 
 // A rate as a percentage, without its sign: 64; – when nothing was due
 export const percentWords = (rate: Rate) => {
@@ -171,7 +224,51 @@ export const STATE_WORDS: Readonly<Record<ShownState, string>> = {
   free: 'pas prévu',
   unknown: 'pas de données',
   open: 'à faire',
-  before: 'avant son début',
+  before: 'pas compté',
+}
+
+// What was noted on a day gone by, over the fields that write it again
+export const replacedWords = (amount: number | null, unit: string) => {
+  const minutes = unit === 'min'
+  if (amount === null) {
+    return `Aucune ${minutes ? 'durée' : 'quantité'} notée ce jour-là.`
+  }
+  const so = amountWords(amount, unit)
+  if (!minutes) {
+    return `Tu as noté ${so}. Une nouvelle saisie remplace ce total.`
+  }
+  return amount < 2
+    ? `${so} déjà notée. La nouvelle durée la remplacera.`
+    : `${so} déjà notées. La nouvelle durée les remplacera.`
+}
+
+// The finished weeks in a row
+export const seriesWords = (weeks: number) => {
+  if (weeks === 0) {
+    return 'Pas encore de série'
+  }
+  return weeks === 1 ? '1 semaine tenue' : `${weeks} semaines de suite`
+}
+
+// How the last finished week stands in the row
+export const standingWords = ({
+  rate,
+  stands,
+}: Pick<NonNullable<Series['last']>, 'rate' | 'stands'>) => {
+  switch (stands) {
+    case 'held': {
+      return 'Tu as tenu cette semaine sans joker.'
+    }
+    case 'joker': {
+      return `Un joker a protégé ta série la semaine dernière. Le total reste à ${rate.done} sur ${rate.due}.`
+    }
+    case 'lost': {
+      return 'Cette semaine-là n’a pas tenu, la série repart de zéro.'
+    }
+    case 'passed': {
+      return 'Trop peu de jours connus pour juger cette semaine. Ta série reste où elle était.'
+    }
+  }
 }
 
 // A goal's state in a few words, for the list beside the detail
@@ -228,12 +325,55 @@ const stateSentence = (goal: Pick<GoalView, 'title' | 'followed'>) => {
   }
 }
 
+// The calendar week of an action ticked by hand: held, or the times still to go; null once the days left
+// are too few for them
+const weekSentence = (row: ActionAdherence, today: string) => {
+  const { action, days, this_week: week } = row
+  const timed = doseOf(action)?.unit === 'min'
+  if (isHeld(week)) {
+    const many = week.due > 1 ? `tes ${numberWord(week.due)} séances` : 'ta séance'
+    return timed ? `Tu as tenu ${many} cette semaine.` : 'Ta semaine est tenue.'
+  }
+  const left = week.due - week.done
+  const isDoneToday = Option.exists(Arr.last(days), (day) => isDone(day.state))
+  const daysLeft = daysBetween(today, addDays(mondayOf(today), 6)) + (isDoneToday ? 0 : 1)
+  const times = timed ? `séance${left > 1 ? 's' : ''}` : 'fois'
+  return left > 0 && left <= daysLeft
+    ? `Encore ${numberWord(left)} ${times} pour tenir ta semaine.`
+    : null
+}
+
+// A goal alone, with one action: its week, unless its method asks for a decision
+const aloneSentence = (
+  open: ReadonlyArray<Pick<GoalView, 'title' | 'followed'>>,
+  today: string
+): string | null => {
+  const [goal, ...others] = open
+  const [row, ...more] = goal?.followed?.adherence.actions ?? []
+  const decides = ['adapt', 'change'].includes(goal?.followed?.verdict?.kind ?? '')
+  return row === undefined ||
+    others.length > 0 ||
+    more.length > 0 ||
+    decides ||
+    row.action.check !== null
+    ? null
+    : weekSentence(row, today)
+}
+
 const SHOWN = 3
 
-// The page's sentence: how each open goal goes, three at most; null without one
-export const goalsLead = (open: ReadonlyArray<Pick<GoalView, 'title' | 'followed'>>) => {
+// The page's sentence: the week of a goal alone, else how each open goal goes, three at most; null
+// without one
+export const goalsLead = (
+  open: ReadonlyArray<Pick<GoalView, 'title' | 'followed'>>,
+  today: string
+) => {
   if (open.length === 0) {
     return null
+  }
+  const alone = aloneSentence(open, today)
+  if (alone !== null) {
+    return alone
   }
   const said = Arr.map(Arr.take(open, SHOWN), stateSentence)
   const more = open.length - SHOWN

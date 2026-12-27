@@ -180,7 +180,7 @@ export const shareOf = (rate: Rate): number | null =>
 // A day drawn on /objectifs: its state, or free, a miss past what its week asked
 export type ShownState = DayState | 'free'
 
-type ShownDay = Omit<ActionDay, 'state'> & { readonly state: ShownState }
+export type ShownDay = Omit<ActionDay, 'state'> & { readonly state: ShownState }
 
 // A week of 7 days: done, every day done, even past what was asked; due, the times a week over the days
 // that can be asked, open ones too
@@ -229,7 +229,7 @@ interface CalendarWeek extends ShownWeek {
 export const isHeld = ({ done, due }: Rate) => due > 0 && done >= due
 
 // Amounts added up, against what was asked, in the dose's unit
-interface Volume {
+export interface Volume {
   readonly done: number
   readonly due: number
   readonly unit: string

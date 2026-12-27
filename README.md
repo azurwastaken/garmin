@@ -31,7 +31,7 @@ it and write workouts to your watch.
 | 🍽️  | **A food diary in ten seconds.** A photo of the plate or of the label, or a sentence: Claude names each food, its weight and its values per 100 g, the app does the arithmetic, you correct and add. What is left of the day's target, and the usual foods in one tap.                                                                                                                                                                                                                                                                                                                             |
 | 🩸  | **Blood tests, read with you.** The lab's PDF or its photos, copied line by line and checked by you before anything is kept: what is out of the lab's range, what really changed since the last test (past the marker's normal variation), what can distort it (a hard session, an illness, biotin) and what to ask the doctor. Never a diagnosis.                                                                                                                                                                                                                                                 |
 | 🧠  | **A box for what must not be forgotten.** A line, a thing: « dentiste mardi 14h » gets its date by itself, what is due today or late comes up on the home page, the rest is found by a search.                                                                                                                                                                                                                                                                                                                                                                                                     |
-| 🎯  | **Goals, and whether they hold.** Write what you want to change: Claude proposes three methods, you take one. The app measures it day by day, from your own data when it can (steps, bedtime, meals logged), else from your ticks, and says to keep going, to adapt the weakest action or to try another method.                                                                                                                                                                                                                                                                                   |
+| 🎯  | **Goals, and whether they hold.** Write what you want to change: Claude proposes three methods, you take one. An action can have a dose, and a short version for the bad days (45 minutes, 10 at least). The app measures it day by day, from your own data when it can (steps, bedtime, meals logged), else from what you tick, note or time, counts the weeks held in a row, and says to keep going, to ask a little more or less, to adapt the weakest action or to try another method.                                                                                                         |
 | 🧩  | **One API, two faces.** One list of tools serves the MCP (`/mcp`) and REST with its OpenAPI document (`/api`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 🫀  | **A 3D body map.** Click a 3D anatomical model (the whole body, head to toes) exactly where it hurts: the pain goes to your journal with its structure, and Claude reads it back (`body_history`) to triage it.                                                                                                                                                                                                                                                                                                                                                                                    |
 | 🎛️  | **Only what you use.** The core is the dashboard, the runs, the activities, sleep and the watch. Everything else (the morning verdict, the journal, the body map, the sleep analysis, caffeine, races, nutrition, strength, blood tests, the memory, the goals) is an optional part, off until you turn it on in `/settings`: its pages, its links and its MCP tools come and go with it.                                                                                                                                                                                                          |
@@ -317,13 +317,16 @@ topics follow the parts that are on, like the tools.
 **Your goals** (`data/goals.json`, read on each call)
 
 - `goals`: each goal with its measure, the method followed, its actions, their adherence over 7 and
-  28 days, the verdict (too early, not enough data, it holds, adapt this action, change the method)
-  and the methods already tried.
-- `save_goal`: a goal, its reason, its date and its measure; reached, dropped, or open again.
+  28 days, how much was done of what was asked, the weeks held in a row, the verdict (too early, not
+  enough data, it holds, adapt this action, change the method) and the methods already tried.
+- `save_goal`: a goal, its reason, its date and its measure, whether it needs the body, whether it is
+  in front or only kept up; reached, dropped, or open again.
 - `start_method`: the method agreed with you, one to three actions, each with its cue, its times a
-  week and, when the app's data can tell, how it is checked. The one before closes with its adherence.
-- `adapt_action`: one action made easier or moved, in the same method.
-- `log_goal`: an action done or not on a day, or the measure's value.
+  week and how much it asks (45 min, 10 on a bad day) or, when the app's data can tell, how it is
+  checked. The one before closes with its adherence.
+- `adapt_action`: one action made easier or moved, in the same method. Its dose alone changed, its
+  days go on.
+- `log_goal`: an action done or not on a day, with its amount, or the measure's value.
 
 **Your races** (files in `data/races/`, read on each call)
 
@@ -769,7 +772,7 @@ figure that matters; what explains it is drawn below, the rest folded.
     `body` part).
   - The day's moments, each at its hour: the night, the planned workout or the strength session, the
     meals, the coffees and the last one advised, what is to be remembered and the goals' actions,
-    ticked from here, the bedtime; from the evening on, the night to come.
+    ticked from here or noted with their dose, the bedtime; from the evening on, the night to come.
   - What is left to eat, the night, the week's hours, the next race and the open goals, each to its
     page.
   - The status period, ended by « C'est fini »; the journal when it has notes; when the watch was
@@ -797,9 +800,13 @@ figure that matters; what explains it is drawn below, the rest folded.
   more than the marker's normal variation, what can distort it with its source; Claude's reading when
   asked; a report to import, checked line by line before it is saved.
 - `/memoire`: the box, a search, then what is late, due today, to come, undated and done.
-- `/objectifs`: each goal with its method: the adherence over 7 and 28 days, the verdict and what to
-  do about it, the last two weeks of each action to tick, its measure; three methods proposed, or
-  one written by hand; what was already tried.
+- `/objectifs`: each goal with its method.
+  - An action's dose of the day, noted whole, short, by its amount or with a timer; else its box, or
+    what the watch read.
+  - Its last seven days and its last finished week, each day to put right, how much was done of what
+    was asked, the weeks held in a row, a step up or down when its days allow it.
+  - The measure, how the method held over 28 days and what to do about it: keep it, adapt one
+    action, or change it for one of three proposed or one written by hand; what was already tried.
 - `/runs`: running over 26 or 52 weeks, or all of it.
   - Volume: km per week and the time per HR zone.
   - Each run's pace, and the longest run.
