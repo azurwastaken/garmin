@@ -41,6 +41,9 @@ const sportIcon = (sport: string): IconName =>
 export const momentIcon = (moment: Moment): IconName =>
   moment.sport === null ? ICON[moment.kind] : sportIcon(moment.sport)
 
+// An action with a dose has its own buttons in the day's lists (dose-row.ts), wherever it stands
+export const isDosed = ({ tick }: Moment) => tick?.of === 'action' && tick.dose !== null
+
 // What opening it is for
 const VERB: Record<MomentKind, string> = {
   wake: 'Voir ma nuit',

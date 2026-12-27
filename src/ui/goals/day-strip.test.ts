@@ -266,6 +266,26 @@ describe('the seven days of an action', () => {
     })
   })
 
+  test.effect('says under the row a refusal whose panel was left, until another day opens', () => {
+    const { layer } = stripOf(PLAYING, {
+      TickAction: () =>
+        Effect.fail(new Refused({ status: 400, message: 'Refusé.' })).pipe(
+          Effect.delay('1 second')
+        ),
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      yield* play.click(missedDay('pas tenu'))
+      yield* play.click(button('Fait (45 min)'))
+      yield* play.click(button('mardi 22 décembre, sauvé'))
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(alert).toHaveText('23 décembre. Refusé.')
+      yield* play.expect(Locator.inside(panel('22 décembre'), alert)).toBeAbsent()
+      yield* play.click(button('lundi 21 décembre, tenu'))
+      yield* play.expect(alert).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
   test.effect('says which day is being written, the others waiting', () => {
     const { tracker } = stripOf(READING)
     const slow = stripOf(READING, {

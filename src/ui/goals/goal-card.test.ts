@@ -11,6 +11,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import type { GoalsView } from '../../api/views.ts'
+import { instantOf } from '../../caffeine/intake.ts'
 import { daysIn } from '../../goals/adherence.ts'
 import type { Goal } from '../../goals/goal.ts'
 import { GetGoals } from '../queries/get-goals.ts'
@@ -73,6 +74,8 @@ const cardOf = (
     ),
   }
 }
+
+const NOON = Date.parse(`${TODAY}T11:00:00.000Z`)
 
 const whole = (day: string, amount = 45) => ({ action: PLAY, day, amount })
 
@@ -177,6 +180,109 @@ describe('the days of an action with a dose', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('fills the volume’s bar at most, whatever more was done', () => {
+    const { layer } = cardOf(always(120))
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play
+        .expect(Locator.inside(Locator.className('dose-measures'), Locator.className('bar')))
+        .toExist()
+      yield* play
+        .expect(
+          Locator.inside(
+            Locator.inside(Locator.className('dose-measures'), Locator.className('bar')),
+            Locator.attr('style')
+          )
+        )
+        .toHaveAttribute('style', '--share:100%')
+    }).pipe(over(layer))
+  })
+
+  test.effect('starts over the entry of an action whose unit changes, its timer with it', () => {
+    const { layer, tracker } = cardOf(PLAYING)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(button('Autre durée ou minuteur'))
+      yield* play.click(button('Démarrer le minuteur'))
+      yield* play.click(button('Modifier l’action'))
+      yield* play.type(field('Unité'), 'pages')
+      yield* play.type(field('Cible'), '20')
+      yield* play.click(button('Enregistrer'))
+      yield* TestClock.adjust('12 minutes')
+      // Twelve minutes are not twelve pages
+      yield* play.expect(button('Terminer')).toBeAbsent()
+      yield* play.expect(button('Fait (20 pages)')).toExist()
+      assert.deepStrictEqual(
+        Arr.map(tracker.called, ([tag]) => tag),
+        ['AdaptAction']
+      )
+    }).pipe(over(layer))
+  })
+
+  test.effect('still asks for the time once today is noted from its days', () => {
+    const { layer, tracker } = cardOf(HOLDING)
+    const today = Locator.inside(
+      HtmlLocator.role('group', { name: 'Saisie du 24 décembre' }),
+      button('Fait (45 min)')
+    )
+    const other = HtmlLocator.role('textbox', { name: 'Autre durée (min)' })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOON)
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(button('Autre durée ou minuteur'))
+      yield* play.click(button('Démarrer le minuteur'))
+      yield* play.click(button('jeudi 24 décembre, à faire'))
+      yield* play.click(today)
+      yield* TestClock.adjust('30 seconds')
+      yield* play.click(button('Terminer'))
+      yield* play
+        .expect(Locator.className('dose-complete'))
+        .toHaveText('Fait · 45 minCible atteinte')
+      yield* play.expect(other).toBeFocused()
+      yield* play.type(other, '50')
+      yield* play.click(button('Valider'))
+      yield* play
+        .expect(Locator.className('dose-complete'))
+        .toHaveText('Fait · 50 minCible atteinte')
+      yield* play.expect(other).toBeAbsent()
+      assert.lengthOf(tracker.called, 2)
+    }).pipe(over(layer))
+  })
+
+  test.effect('shows what the timer measured when today was noted and it is refused', () => {
+    const tracker = goalsTrackerOf([HOLDING])
+    const { layer } = cardOf(HOLDING, {
+      calls: {
+        ...tracker.calls,
+        // The row of days is written, the timer is refused
+        TickAction: (payload) =>
+          payload.amount === 20 ? refused('Refusé.')() : tracker.calls.TickAction(payload),
+      },
+    })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOON)
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(button('Autre durée ou minuteur'))
+      yield* play.click(button('Démarrer le minuteur'))
+      yield* play.click(button('jeudi 24 décembre, à faire'))
+      yield* play.click(
+        Locator.inside(
+          HtmlLocator.role('group', { name: 'Saisie du 24 décembre' }),
+          button('Fait (45 min)')
+        )
+      )
+      yield* TestClock.adjust('20 minutes')
+      yield* play.click(button('Terminer'))
+      yield* play.expect(alert).toHaveText('Refusé.')
+      const other = HtmlLocator.role('textbox', { name: 'Autre durée (min)' })
+      yield* play.expect(other).toHaveValue('20')
+      yield* play.expect(other).toBeFocused()
+      yield* play
+        .expect(Locator.className('dose-complete'))
+        .toHaveText('Fait · 45 minCible atteinte')
+    }).pipe(over(layer))
+  })
+
   test.effect('proposes to ask more when the whole dose always fits, taken with a tap', () => {
     const { layer, tracker } = cardOf(always(45))
     return Effect.gen(function* () {
@@ -222,6 +328,47 @@ describe('the days of an action with a dose', () => {
       yield* play.expect(advice).toBeAbsent()
       yield* play.click(button('Annuler'))
       yield* play.expect(button('Descendre à 40 min')).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('proposes a step under its own action only', () => {
+    const played = always(45)
+    const SING = instantOf(Date.parse('2026-11-16T07:00:00.002Z'))
+    const { layer } = cardOf({
+      ...played,
+      method: played.method && {
+        ...played.method,
+        actions: Arr.flatMap(played.method.actions, (action) => [
+          action,
+          { ...action, id: SING, text: 'Chanter' },
+        ]),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(heading('Chanter, 45 min', 3)).toExist()
+      yield* play.expect(advice).toHaveCount(1)
+    }).pipe(over(layer))
+  })
+
+  test.effect('leaves the focus in a form opened before a step is answered', () => {
+    const played = always(45)
+    const tracker = goalsTrackerOf([played])
+    const { layer } = cardOf(played, {
+      calls: {
+        ...tracker.calls,
+        AdaptAction: (payload) => later(tracker.calls.AdaptAction(payload)),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(button('Monter à 50 min'))
+      yield* play.click(settings)
+      const title = heading('Modifier l’objectif', 3)
+      yield* play.expect(title).toBeFocused()
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(notice).toHaveText('Nouvelle cible à partir d’aujourd’hui, 50 min.')
+      yield* play.expect(title).toBeFocused()
     }).pipe(over(layer))
   })
 
@@ -356,6 +503,35 @@ describe('an action without a dose', () => {
       yield* play.expect(Locator.inside(line, folded('button'))).toBeAbsent()
     }).pipe(over(layer))
   })
+
+  test.effect('says of the food diary’s measures that they come from the meals noted', () => {
+    const { layer } = cardOf({
+      ...WALKING,
+      method: {
+        name: 'Trois vrais repas',
+        why: null,
+        from: '2026-12-01',
+        actions: [
+          {
+            id: READ,
+            from: '2026-12-01',
+            text: 'Manger trois fois',
+            cue: 'aux heures des repas',
+            per_week: 7,
+            check: { metric: 'meals_logged', at_least: 3 },
+          },
+        ],
+        former: [],
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.expect(Locator.className('dose-auto')).toHaveText('Lu dans tes repas notés')
+      yield* play
+        .expect(Locator.inside(Locator.className('dose-other'), Locator.className('dose-text')))
+        .toHaveText('Les jours suivent les repas que tu notes.')
+    }).pipe(over(layer))
+  })
 })
 
 describe('the measure', () => {
@@ -385,6 +561,27 @@ describe('the measure', () => {
         .toHaveAttribute('aria-label', '56 % du chemin')
       yield* play.expect(text('Mesure mise à jour.')).toExist()
       yield* play.expect(folded('alert')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('sends the value once, its field held until the answer', () => {
+    const tracker = goalsTrackerOf([READING])
+    const { layer } = cardOf(READING, {
+      calls: {
+        ...tracker.calls,
+        NoteValue: (payload) => later(tracker.calls.NoteValue(payload)),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {})
+      const books = folded('textbox', 'Livres finis à ce jour')
+      yield* play.type(books, '2')
+      yield* play.submit(books)
+      yield* play.expect(books).toHaveAttribute('readonly', '')
+      yield* play.submit(books)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(books).toHaveAttribute('readonly', false)
+      assert.deepStrictEqual(tracker.called, [['NoteValue', { id: GOAL, day: TODAY, value: 2 }]])
     }).pipe(over(layer))
   })
 
@@ -456,6 +653,20 @@ describe('the method and what to do with it', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('folds it again once nothing is to decide, if the user never touched it', () => {
+    const { layer, tracker } = cardOf(READING)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.fire(report, 'toggle', { open: true })
+      const [first] = PLANS
+      assert.isDefined(first)
+      yield* tracker.calls.StartMethod({ id: GOAL, plan: first })
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(heading('Poser le livre sur l’oreiller', 3)).toExist()
+      yield* play.expect(ways).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
   test.effect('asks Claude for three plans to compare, held meanwhile, and starts one', () => {
     const tracker = goalsTrackerOf([READING])
     const { layer } = cardOf(READING, {
@@ -477,6 +688,13 @@ describe('the method and what to do with it', () => {
       yield* play.expect(heading('Le livre sur l’oreiller', 4)).toExist()
       yield* play.expect(text('en faisant le lit. 7 fois par semaine')).toExist()
       yield* play.expect(text('après la tisane. 7 fois par semaine, couché avant 23:00')).toExist()
+      // A dose is saved with its action: it is read before
+      yield* play
+        .expect(Locator.inside(Locator.className('goal-plans'), text('Lire, 20 min')))
+        .toExist()
+      yield* play
+        .expect(text('pendant le café. 5 fois par semaine, version courte 5 min, pas de 5 min'))
+        .toExist()
       // Asked again: the three shown wait for the answer
       yield* play.click(ask)
       yield* play.expect(take).toBeDisabled()
@@ -496,6 +714,31 @@ describe('the method and what to do with it', () => {
       yield* play.expect(Locator.className('wait')).toHaveText(/^Trop tôt pour juger\./u)
       yield* play.click(Locator.inside(report, folded('button', 'Changer')))
       yield* play.expect(text('Du 1er au 23 décembre, tenue à')).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('keeps the plans while the goal’s words change, not once a method is written', () => {
+    const { layer } = cardOf(WALKING)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {})
+      const plans = Locator.className('goal-plans')
+      yield* play.click(button('Proposer trois méthodes'))
+      yield* play.expect(plans).toExist()
+      yield* play.click(settings)
+      yield* play.type(field('Objectif'), 'Marcher chaque midi')
+      yield* play.submit(field('Objectif'))
+      yield* play.expect(notice).toHaveText('Objectif modifié.')
+      yield* play.expect(plans).toExist()
+      yield* play.click(button('Écrire ma méthode'))
+      const first = (locator: Locator.Locator) =>
+        Locator.inside(HtmlLocator.role('group', { name: 'Action 1' }), locator)
+      yield* play.type(field('Son nom'), 'Le tour du parc')
+      yield* play.type(first(HtmlLocator.label('Action')), 'Marcher dix minutes')
+      yield* play.type(first(HtmlLocator.label('Quand')), 'après le café')
+      yield* play.type(first(HtmlLocator.label('Fois par semaine')), '5')
+      yield* play.click(button('Suivre cette méthode'))
+      yield* play.expect(notice).toHaveText('Nouvelle méthode à partir d’aujourd’hui.')
+      yield* play.expect(plans).toBeAbsent()
     }).pipe(over(layer))
   })
 
@@ -658,7 +901,18 @@ describe('a form in place of the card', () => {
   })
 
   test.effect('starts a check from a usual number, and gives the action its own back', () => {
-    const { layer } = cardOf(READING)
+    // Earlier than the usual 23:30
+    const { layer } = cardOf({
+      ...READING,
+      method: READING.method && {
+        ...READING.method,
+        actions: Arr.map(READING.method.actions, (action) =>
+          action.check === null
+            ? action
+            : { ...action, check: { metric: 'bedtime' as const, before: '22:15' } }
+        ),
+      },
+    })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Page, {})
       yield* play.click(button('Modifier : Couché avant 23:30'))
@@ -670,7 +924,20 @@ describe('a form in place of the card', () => {
       yield* play.change(check, '')
       yield* play.expect(button('Ajouter une durée')).toExist()
       yield* play.change(check, 'bedtime')
-      yield* play.expect(field('Avant')).toHaveValue('23:30')
+      yield* play.expect(field('Avant')).toHaveValue('22:15')
+    }).pipe(over(layer))
+  })
+
+  test.effect('offers the measures of the parts turned on, and the action’s own', () => {
+    const { layer } = cardOf(READING, { view: { metrics: ['steps', 'active_min'] } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {})
+      const choices = Locator.inside(form, HtmlLocator.role('option'))
+      yield* play.click(button('Modifier : Couché avant 23:30'))
+      yield* play.expect(choices).toHaveCount(4)
+      yield* play.click(button('Annuler'))
+      yield* play.click(button('Modifier : Lire dix pages'))
+      yield* play.expect(choices).toHaveCount(3)
     }).pipe(over(layer))
   })
 
@@ -809,8 +1076,7 @@ describe('a form in place of the card', () => {
       yield* tracker.calls.StartMethod({ id: GOAL, plan: morning })
       yield* TestClock.adjust('5 minutes')
       yield* play.expect(heading('Modifier l’action', 3)).toBeAbsent()
-      yield* play.expect(heading('Lire dix minutes', 3)).toExist()
-      yield* play.expect(HtmlLocator.role('checkbox')).toExist()
+      yield* play.expect(heading('Lire, 20 min', 3)).toExist()
     }).pipe(over(layer))
   })
 

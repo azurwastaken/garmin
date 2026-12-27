@@ -2,6 +2,7 @@ import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import type { Moment } from '../../day/day.ts'
+import { PIANO, PLAY } from '../goals/testing.ts'
 
 import {
   daySaid,
@@ -86,6 +87,28 @@ describe('the tiles’ words', () => {
     const late = moment({ id: 'late', state: 'late', tick })
     const none = moment({ id: 'none' })
     expect(Arr.map(toTick([done, none, late]), ({ id }) => id)).toStrictEqual(['late', 'done'])
+    // An action with a dose stays where it was: its « Annuler » is there, once it is noted
+    const dosed = moment({
+      id: 'dosed',
+      kind: 'action',
+      state: 'done',
+      tick: {
+        of: 'action',
+        goal: PIANO,
+        action: PLAY,
+        dose: {
+          asked: { unit: 'min', target: 45, short: 10, step: 5 },
+          amount: 45,
+          state: 'kept',
+          ease: null,
+        },
+      },
+    })
+    expect(Arr.map(toTick([done, dosed, late]), ({ id }) => id)).toStrictEqual([
+      'dosed',
+      'late',
+      'done',
+    ])
   })
 
   test('say the day for whoever does not see the band', () => {

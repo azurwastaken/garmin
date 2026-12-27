@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Layer } from 'effect'
+import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
@@ -35,13 +36,16 @@ const actionOf = (over: Pick<Moment, 'id' | 'title' | 'tick'>): Moment => ({
   ...over,
 })
 
-const playing = (dose: Pick<DoseToday, 'amount' | 'state'>): Moment => ({
+// Until it is noted: still ahead, or what is now once nothing else of the day is left
+type Until = 'ahead' | 'now'
+
+const playing = (dose: Pick<DoseToday, 'amount' | 'state'>, until: Until): Moment => ({
   ...actionOf({
     id: 'action play',
     title: 'Jouer',
     tick: { of: 'action', goal: PIANO, action: PLAY, dose: { asked: ASKED, ease: null, ...dose } },
   }),
-  state: dose.state === 'open' ? 'ahead' : 'done',
+  state: dose.state === 'open' ? until : 'done',
 })
 const READING_TODAY = actionOf({
   id: 'action read',
@@ -50,13 +54,15 @@ const READING_TODAY = actionOf({
 })
 
 const BASE = dayViewOf(dayInput({ clock: '14:00' }))
-const viewOf = (dose: Pick<DoseToday, 'amount' | 'state'>): DayView => ({
+const viewOf = (dose: Pick<DoseToday, 'amount' | 'state'>, until: Until): DayView => ({
   ...BASE,
-  anytime: [playing(dose), READING_TODAY],
+  // Another action could be what is now: this day has no other moment
+  ...(until === 'now' ? { moments: [] } : {}),
+  anytime: [playing(dose, until), READING_TODAY],
 })
 
-const homeOf = (home: Home, theme: Theme) => {
-  let view = viewOf({ amount: null, state: 'open' })
+const homeOf = (home: Home, theme: Theme, until: Until = 'ahead') => {
+  let view = viewOf({ amount: null, state: 'open' }, until)
   const called: Array<unknown> = []
   return {
     called,
@@ -74,12 +80,15 @@ const homeOf = (home: Home, theme: Theme) => {
           Effect.sync(() => {
             called.push(payload)
             const amount = payload.done ? (payload.amount ?? ASKED.target) : null
-            view = viewOf({
-              amount,
-              state: amount === null ? 'open' : (reachedBy(ASKED, amount) ?? 'open'),
-            })
+            view = viewOf(
+              {
+                amount,
+                state: amount === null ? 'open' : (reachedBy(ASKED, amount) ?? 'open'),
+              },
+              until
+            )
             return READING
-          }),
+          }).pipe(Effect.delay('1 second')),
       }).pipe(Layer.provideMerge(TestHost.layer())),
       deviceOf().layer
     ),
@@ -106,6 +115,7 @@ describe('an action with a dose on the home', () => {
         yield* play.expect(inList(button('Fait : Jouer'))).toBeAbsent()
         yield* play.expect(inList(button('Fait : Lire dix pages'))).toExist()
         yield* play.click(inList(button('Court (10 min)')))
+        yield* TestClock.adjust('1 second')
         yield* play
           .expect(inList(Locator.className('dose-complete')))
           .toHaveText('Sauvé · 10 minLa journée compte.')
@@ -114,5 +124,32 @@ describe('an action with a dose on the home', () => {
         ])
       }).pipe(over(layer))
     })
+
+    test.effect(`keeps them in ${name} while it is what is now`, () => {
+      const { layer, called } = homeOf(home, theme, 'now')
+      const inList = (locator: Locator.Locator) => Locator.inside(Locator.className(list), locator)
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(HomePage, {})
+        // A box alone would note the whole dose without saying so
+        yield* play.expect(button('C’est fait')).toBeAbsent()
+        yield* play.click(inList(button('Fait (45 min)')))
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(inList(Locator.className('dose-complete'))).toHaveCount(1)
+        yield* play.expect(inList(button('Annuler'))).toBeFocused()
+        assert.lengthOf(called, 1)
+      }).pipe(over(layer))
+    })
   }
+
+  test.effect('leads from the dial’s centre to its goal', () => {
+    const { layer } = homeOf('dial', 'classic', 'now')
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      const centre = Locator.className('dial-centre')
+      yield* play.expect(Locator.inside(centre, Locator.text('Jouer'))).toExist()
+      yield* play
+        .expect(Locator.inside(centre, HtmlLocator.role('link', { name: 'Voir l’objectif' })))
+        .toHaveAttribute('href', '/objectifs')
+    }).pipe(over(layer))
+  })
 })

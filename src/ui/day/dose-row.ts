@@ -14,6 +14,7 @@ export const DoseRow = <M>(h: Html.H<M>, moment: Moment, today: string) =>
         .attr('data-place', moment.place)
         .children(
           DoseEntry(h, {
+            key: moment.tick.dose.asked.unit,
             props: {
               goal: moment.tick.goal,
               action: moment.tick.action,

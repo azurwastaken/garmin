@@ -236,7 +236,8 @@ describe('the entry of a dose', () => {
         .toHaveText('Plus de quatre heures. Indique une durée en minutes.')
       yield* forgotten.type(field('Autre durée (min), mercredi 23 décembre'), '50')
       yield* forgotten.click(button('Valider'))
-      yield* forgotten.expect(said).toHaveText('Mercredi 23 décembre. Fait. 50 min')
+      // The amount alone: what that day asked is not known here, its own mark says how it stands
+      yield* forgotten.expect(said).toHaveText('Mercredi 23 décembre. 50 min')
       yield* forgotten.expect(said).toHaveAttribute('class', 'dose-hint')
       yield* forgotten.expect(button('Fait (45 min)')).toBeFocused()
       assert.deepStrictEqual(late.tracker.called, [
@@ -245,8 +246,56 @@ describe('the entry of a dose', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('takes a button under a question for the day it asks about', () => {
+    const { layer, tracker } = entryOf(PLAYING, {
+      store: { [timerKey(PLAY)]: String(Date.parse('2026-12-23T19:00:00.000Z')) },
+    })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOON)
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      yield* play.click(button('Terminer'))
+      yield* play.expect(field('Autre durée (min), mercredi 23 décembre')).toExist()
+      yield* play.click(button('Fait (45 min)'))
+      yield* play.expect(said).toHaveText('Mercredi 23 décembre. 45 min')
+      yield* play.expect(state).toBeAbsent()
+      assert.deepStrictEqual(tracker.called, [
+        ['TickAction', { id: PIANO, action: PLAY, day: '2026-12-23', done: true, amount: 45 }],
+      ])
+    }).pipe(over(layer))
+  })
+
+  test.effect(
+    'writes a timer begun before midnight on its own day, and nothing else meanwhile',
+    () => {
+      const tracker = goalsTrackerOf([PLAYING])
+      const { layer } = entryOf(PLAYING, {
+        store: { [timerKey(PLAY)]: String(Date.parse('2026-12-23T22:30:00.000Z')) },
+        calls: {
+          ...tracker.calls,
+          TickAction: (payload) => Effect.delay(tracker.calls.TickAction(payload), '1 second'),
+        },
+      })
+      return Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse('2026-12-23T23:30:00.000Z'))
+        const play = yield* HtmlPlay.make(Page, PROPS)
+        yield* play.click(button('Terminer'))
+        // Today is not what is being written
+        yield* play.expect(state).toBeAbsent()
+        yield* play.click(button('Fait (45 min)'))
+        yield* play.click(button('Démarrer le minuteur'))
+        yield* play.click(button('Valider'))
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(HtmlLocator.role('timer')).toBeAbsent()
+        yield* play.expect(said).toHaveText('Mercredi 23 décembre. 60 min')
+        assert.deepStrictEqual(tracker.called, [
+          ['TickAction', { id: PIANO, action: PLAY, day: '2026-12-23', done: true, amount: 60 }],
+        ])
+      }).pipe(over(layer))
+    }
+  )
+
   test.effect('keeps what was measured when the server refuses it, and says why', () => {
-    const { layer } = entryOf(PLAYING, {
+    const { layer, device } = entryOf(PLAYING, {
       calls: {
         TickAction: () => Effect.fail(new Refused({ status: 400, message: 'Pas ce jour-là.' })),
       },
@@ -262,7 +311,42 @@ describe('the entry of a dose', () => {
       yield* play.expect(other).toHaveValue('20')
       yield* play.expect(other).toBeFocused()
       yield* play.expect(state).toBeAbsent()
+
+      // The page read again before it is written: the time is still there
+      const again = yield* HtmlPlay.make(Page, PROPS)
+      yield* again.expect(HtmlLocator.role('timer')).toHaveText('20:00')
+
+      // Closed by hand, it is given up
+      yield* play.click(more)
+      yield* play.expect(other).toBeAbsent()
+      assert.isFalse(device.store.has(timerKey(PLAY)))
     }).pipe(over(layer))
+  })
+
+  test.effect('gives the focus back to the control a refusal brings back', () => {
+    const refusing = (goal: Goal) =>
+      entryOf(goal, {
+        calls: {
+          TickAction: () =>
+            Effect.fail(new Refused({ status: 400, message: 'Refusé.' })).pipe(
+              Effect.delay('1 second')
+            ),
+        },
+      }).layer
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS).pipe(over(refusing(PLAYING)))
+      yield* play.click(button('Court (10 min)'))
+      yield* play.expect(button('Annuler')).toBeFocused()
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(alert).toHaveText('Refusé.')
+      yield* play.expect(button('Fait (45 min)')).toBeFocused()
+
+      const taken = yield* HtmlPlay.make(Page, PROPS).pipe(over(refusing(noted(45))))
+      yield* taken.click(button('Annuler'))
+      yield* taken.expect(button('Fait (45 min)')).toBeFocused()
+      yield* TestClock.adjust('1 second')
+      yield* taken.expect(button('Annuler')).toBeFocused()
+    })
   })
 
   test.effect('sends one write at a time, shown at once', () => {

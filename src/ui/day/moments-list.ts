@@ -1,4 +1,4 @@
-import { Array as Arr } from 'effect'
+import { Array as Arr, pipe } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import type { DayView, Moment } from '../../day/day.ts'
@@ -7,7 +7,7 @@ import { Icon } from '../kit/icons.ts'
 
 import { stopsOf } from './dial.ts'
 import { DoseRow } from './dose-row.ts'
-import { momentIcon, momentWhen } from './moment-look.ts'
+import { isDosed, momentIcon, momentWhen } from './moment-look.ts'
 import { pastSaid } from './thread-words.ts'
 import { MomentTick } from './tick.ts'
 
@@ -48,10 +48,15 @@ const Row = <M>(h: Html.H<M>, moment: Moment, today: string) =>
 export const MomentRows = <M>(h: Html.H<M>, moments: ReadonlyArray<Moment>, today: string) =>
   h.ol.class('day-moments').children(Arr.map(moments, (moment) => Row(h, moment, today)))
 
-// The day in order: what is now and has no hour is in it, at now; the others without one are free
+// The day in order: what is now and has no hour is in it, at now; the others without one are free,
+// and so is an action with a dose: its buttons stay where they are, before it is noted and after
 export const dayOf = (view: DayView) => ({
-  timed: Arr.map(stopsOf(view.moments, view.anytime, minuteOf(view.clock)), ({ moment }) => moment),
-  free: Arr.filter(view.anytime, (moment) => moment.state !== 'now'),
+  timed: pipe(
+    stopsOf(view.moments, view.anytime, minuteOf(view.clock)),
+    Arr.map(({ moment }) => moment),
+    Arr.filter((moment) => !isDosed(moment))
+  ),
+  free: Arr.filter(view.anytime, (moment) => moment.state !== 'now' || isDosed(moment)),
 })
 
 // What is done, on one line until it is asked for

@@ -10,7 +10,7 @@ import { fieldNumber, typedNumber } from '../../numbers.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { NoteValue } from './commands.ts'
-import { ErrorLine, Fold } from './parts.ts'
+import { ErrorLine, Fold, held } from './parts.ts'
 import { measureFieldWords } from './words.ts'
 
 // How far a goal's measure is, one line of its card: open, the way done and today's value to note.
@@ -91,10 +91,11 @@ const MeasureFoldNoDeps = Html.component({
             h.input
               .attrs({ type: 'text', inputmode: 'decimal', autocomplete: 'off' })
               .value(typed ?? fieldNumber(progress?.now ?? null))
+              .attr('readonly', pending ? '' : undefined)
               .on('input', ({ value }) => MeasureFoldMessage.UpdatedValue({ value }))
           ),
           h.button
-            .attrs({ type: 'submit', 'aria-disabled': pending ? 'true' : undefined })
+            .attrs({ type: 'submit', 'aria-disabled': held(pending) })
             .class('secondary')
             .children('Noter')
         ),

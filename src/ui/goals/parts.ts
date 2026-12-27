@@ -9,6 +9,9 @@ import type { Shortened } from './words.ts'
 
 // The small parts the goals' components share (styles/dose.css).
 
+// Held while a write is under way, yet able to take the focus
+export const held = (pending: boolean) => (pending ? 'true' : undefined)
+
 // A write's failure, beside its control
 export const ErrorLine = <M>(h: Html.H<M>, error: string | null) =>
   error !== null && h.p.key('error').class('error').attr('role', 'alert').children(error)

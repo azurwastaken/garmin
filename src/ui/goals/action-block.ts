@@ -22,11 +22,12 @@ import { Icon } from '../kit/icons.ts'
 import { DayDot } from './day-dot.ts'
 import { DayStrip } from './day-strip.ts'
 import { DoseEntry } from './dose-entry.ts'
-import { ErrorLine, Fold, Words } from './parts.ts'
+import { ErrorLine, Fold, held, Words } from './parts.ts'
 import {
   adviceWords,
   nowWords,
   rateWords,
+  readWords,
   regularLine,
   regularWords,
   seriesWords,
@@ -106,7 +107,7 @@ const Step = <M>(h: Html.H<M>, step: NonNullable<Block<M>['step']>, dose: Dose) 
   return h.div.class('dose-suggestion').children(
     h.p.class('dose-text').children(why),
     h.button
-      .attrs({ type: 'button', 'aria-disabled': step.pending ? 'true' : undefined })
+      .attrs({ type: 'button', 'aria-disabled': held(step.pending) })
       .class('secondary')
       .on('click', step.message)
       .children(Icon(h, step.advice.way === 'up' ? 'arrow-up' : 'arrow-down', 18), act),
@@ -179,13 +180,13 @@ const Read = <M>(h: Html.H<M>, { action, now }: ActionAdherence) => {
 const Compact = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek) => {
   const { goal, row, today } = block
   const { action, series } = row
-  const byHand = action.check === null
+  const { check } = action
   return h.div
     .key(action.id)
     .class('dose-other')
     .children(
       h.div.class('dose-other-head').children(
-        byHand
+        check === null
           ? TickControl(h, {
               key: action.id,
               props: {
@@ -198,7 +199,10 @@ const Compact = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek) => {
             })
           : h.span
               .class('dose-auto')
-              .children(Icon(h, 'watch', 21), h.span.class('sr-only').children('Lu sur ta montre')),
+              .children(
+                Icon(h, readWords(check.metric).icon, 21),
+                h.span.class('sr-only').children(readWords(check.metric).said)
+              ),
         h.div(h.h3(action.text), h.span(Str.capitalize(action.cue)), Read(h, row))
       ),
       Fold(h, { icon: null, words: regularLine(week.rate, series.weeks) }, [
@@ -206,9 +210,9 @@ const Compact = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek) => {
         h.p
           .class('dose-text')
           .children(
-            byHand
+            check === null
               ? 'Touche un jour pour le cocher ou retirer la coche.'
-              : 'Mesure de la montre. Les jours se mettent à jour à la synchronisation.'
+              : readWords(check.metric).note
           ),
       ])
     )
@@ -224,7 +228,7 @@ const Dosed = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek, dose: Dose) =>
     .class('dose-one')
     .children(
       DoseEntry(h, {
-        key: action.id,
+        key: `${action.id} ${dose.unit}`,
         props: {
           goal,
           action: action.id,

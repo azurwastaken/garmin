@@ -7,7 +7,7 @@ import { InstantSchema } from '../../caffeine/intake.ts'
 import { shortDate, withYear } from '../../format.ts'
 import { shareOf } from '../../goals/adherence.ts'
 import type { Verdict } from '../../goals/adherence.ts'
-import { amountWords, doseOf, PlanJson } from '../../goals/goal.ts'
+import { actionWords, amountWords, doseOf, PlanJson } from '../../goals/goal.ts'
 import type { Action, Metric, Plan } from '../../goals/goal.ts'
 import type { GoalView, Tried } from '../../goals/plans.ts'
 import { AskNote } from '../assistant/ask-note.ts'
@@ -247,7 +247,12 @@ const Plans = (h: H, plans: ReadonlyArray<Plan>, held: boolean) =>
             plan.why !== null && h.p(plan.why),
             h.ul(
               Arr.map(plan.actions, (action, at) =>
-                h.li.key(String(at)).children(action.text, h.small(planActionWords(action)))
+                h.li
+                  .key(String(at))
+                  .children(
+                    actionWords(action.text, doseOf(action)),
+                    h.small(planActionWords(action))
+                  )
               )
             ),
             h.button
@@ -438,7 +443,7 @@ const GoalCardNoDeps = Html.component({
         $.evolve({
           pending: false,
           notice: `Nouvelle cible à partir d’aujourd’hui, ${target}.`,
-        }).run(focusNotice),
+        }).run(...(form === null ? [focusNotice] : [])),
       ClickedPropose: () =>
         asking || busy
           ? $.model
@@ -470,7 +475,7 @@ const GoalCardNoDeps = Html.component({
       },
       SucceededStartMethod: () =>
         $.evolve({ pending: false, plans: null, mode: null, report: null, notice: NEW_METHOD }).run(
-          focusNotice
+          ...(form === null ? [focusNotice] : [])
         ),
       ClickedEnd: ({ to }) =>
         busy

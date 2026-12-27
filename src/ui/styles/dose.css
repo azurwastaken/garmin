@@ -400,7 +400,7 @@ h3 + .dose-inside {
 .dose-suggestion > .error {
   width: 100%;
 }
-.dose-one:has(.dose-running) > .dose-suggestion {
+.dose-one:has(:is(.dose-running, .dose-state)) > .dose-suggestion {
   display: none;
 }
 

@@ -15,7 +15,7 @@ import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { TickAction } from './commands.ts'
 import { DayDot } from './day-dot.ts'
-import { ErrorLine } from './parts.ts'
+import { ErrorLine, held } from './parts.ts'
 import { notedSaid, otherWords, replacedWords, STATE_WORDS } from './words.ts'
 
 // Seven days of an action as marks, each put right with a tap: ticked at once without a dose, else its
@@ -76,8 +76,6 @@ const openedOf = (
     ),
     Option.getOrNull
   )
-
-const held = (pending: boolean) => (pending ? 'true' : undefined)
 
 const Cell = (
   h: H,

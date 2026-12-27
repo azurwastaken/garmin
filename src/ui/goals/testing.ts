@@ -225,7 +225,15 @@ export const PLANS: ReadonlyArray<Plan> = [
   {
     name: 'La lecture du matin',
     why: null,
-    actions: [{ text: 'Lire dix minutes', cue: 'pendant le café', per_week: 5, check: null }],
+    actions: [
+      {
+        text: 'Lire',
+        cue: 'pendant le café',
+        per_week: 5,
+        check: null,
+        dose: { unit: 'min', target: 20, short: 5, step: 5 },
+      },
+    ],
   },
   {
     name: 'Au lit tôt',

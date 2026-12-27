@@ -201,9 +201,36 @@ export const triedWords = (tried: Tried, today: string) => {
     : `${days}, tenue à ${fmt(Math.round(tried.share * 100))} %.`
 }
 
+// Where the days of a checked action come from: the food diary, or the watch
+export const readWords = (metric: Metric) =>
+  metric === 'meals_logged' || metric === 'protein_g'
+    ? {
+        icon: 'utensils' as const,
+        said: 'Lu dans tes repas notés',
+        note: 'Les jours suivent les repas que tu notes.',
+      }
+    : {
+        icon: 'watch' as const,
+        said: 'Lu sur ta montre',
+        note: 'Mesure de la montre. Les jours se mettent à jour à la synchronisation.',
+      }
+
 // An action of a plan: when, how often, and how the data check it
-export const planActionWords = (action: ActionInput) =>
-  `${action.cue}. ${action.per_week} fois par semaine${action.check === null ? '' : `, ${checkWords(action.check)}`}`
+export const planActionWords = (action: ActionInput) => {
+  const dose = doseOf(action)
+  return Arr.join(
+    [
+      `${action.cue}. ${action.per_week} fois par semaine`,
+      ...(action.check === null ? [] : [checkWords(action.check)]),
+      ...(dose === null
+        ? []
+        : [
+            `version courte ${amountWords(dose.short, dose.unit)}, pas de ${amountWords(dose.step, dose.unit)}`,
+          ]),
+    ],
+    ', '
+  )
+}
 
 // What so much of a dose makes of the day, in bold, then what it means
 export const notedWords = (

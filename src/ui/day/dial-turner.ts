@@ -12,7 +12,7 @@ import { AppRoute } from '../routes.ts'
 import { DialFace, saidOf, TurnDial } from './day-dial.ts'
 import { arcsOf, pinsOf, shownOf, stopsOf, underFinger } from './dial.ts'
 import type { Stop } from './dial.ts'
-import { momentVerb, momentWhen } from './moment-look.ts'
+import { isDosed, momentVerb, momentWhen } from './moment-look.ts'
 import { MomentTick } from './tick.ts'
 
 // The dial in the hand: its centre says one moment and the one thing to do about it. Turning it (a
@@ -32,9 +32,9 @@ const stopsOfView = (view: DayView) => stopsOf(view.moments, view.anytime, minut
 const watchFirst = (view: DayView) => view.brief.action?.href === AppRoute.Garmin.href()
 
 // What to do about the moment shown: its box, the day's own action when it is the one of now, or
-// the page it opens
+// the page it opens. An action with a dose has its buttons in the list beside
 const Act = (h: H, view: DayView, moment: Moment) => {
-  if (moment.tick !== null) {
+  if (moment.tick !== null && !isDosed(moment)) {
     return MomentTick(h, moment, { today: view.today, look: 'button' })
   }
   const { action } = view.brief

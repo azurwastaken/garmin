@@ -108,6 +108,16 @@ describe('the goals’ words', () => {
     expect(
       planActionWords({ text: 'Marcher', cue: 'après le déjeuner', per_week: 5, check: null })
     ).toBe('après le déjeuner. 5 fois par semaine')
+    // All of what is saved with it
+    expect(
+      planActionWords({
+        text: 'Lire',
+        cue: 'après le dîner',
+        per_week: 5,
+        check: null,
+        dose: { unit: 'min', target: 45, short: 10, step: 5 },
+      })
+    ).toBe('après le dîner. 5 fois par semaine, version courte 10 min, pas de 5 min')
   })
 
   test('write a day with its year only when it is not today’s', () => {
@@ -233,6 +243,13 @@ describe('the goals’ words', () => {
     expect(lead({ ...asked(PLAYING, { per_week: 7, from: '2026-12-22' }), ticks: [] })).toBe(
       'Apprendre le piano vient de commencer.'
     )
+    // Begun on Monday, one day missed and today done: four times are asked of the three days left
+    expect(
+      lead({
+        ...asked(PLAYING, { per_week: 7, from: '2026-12-21' }),
+        ticks: [whole('2026-12-21'), whole('2026-12-22'), whole(TODAY)],
+      })
+    ).toBe('Apprendre le piano vient de commencer.')
     // A method that asks for a decision says so first, and two goals each say how they go
     expect(lead(PLAYING)).toBe('Apprendre le piano coince sur « Jouer ».')
     expect(goalsLead([viewOf(three), viewOf(READING)], TODAY)).toBe(

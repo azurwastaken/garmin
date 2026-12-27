@@ -16,7 +16,7 @@ import { Device } from '../strength/device.ts'
 
 import { TickAction } from './commands.ts'
 import { DayDot } from './day-dot.ts'
-import { ErrorLine } from './parts.ts'
+import { ErrorLine, held } from './parts.ts'
 import { startOf, stopped, timerKey } from './timer.ts'
 import { notedSaid, notedWords, otherWords } from './words.ts'
 
@@ -82,11 +82,20 @@ const StartTimer = Command.make(
 
 const StopTimer = Command.make(
   'StopTimer',
+  {},
+  Effect.fnUntraced(function* () {
+    return DoseEntryMessage.StoppedTimer({ now: yield* Clock.currentTimeMillis })
+  })
+)
+
+// Once what it measured is written, or asked for: until then a page left loses nothing
+const ForgetTimer = Command.make(
+  'ForgetTimer',
   ofAction,
   Effect.fnUntraced(function* ({ action }) {
     const device = yield* Device
     yield* device.write(timerKey(action), null)
-    return DoseEntryMessage.StoppedTimer({ now: yield* Clock.currentTimeMillis })
+    return Component.noop
   })
 )
 
@@ -112,9 +121,6 @@ const WHY = {
   short: 'Moins d’une minute. Indique une durée en minutes.',
   forgotten: 'Plus de quatre heures. Indique une durée en minutes.',
 } as const
-
-// Held while a write is under way, yet able to take the focus
-const held = (pending: boolean) => (pending ? 'true' : undefined)
 
 const Name = (
   h: H,
@@ -314,17 +320,21 @@ const DoseEntryNoDeps = Html.component({
           ? $.model
           : $.evolve({ stage: StageJson.Running({ at, now }) }),
       // One write at a time: a double tap never sends two
-      ClickedAmount: ({ amount }) => (pending === null ? write(stage, today, amount) : $.model),
-      ClickedUndo: () => (pending === null ? write(StageJson.Idle(), today, null) : $.model),
+      ClickedAmount: ({ amount }) =>
+        pending === null
+          ? write(stage, stage._tag === 'More' ? stage.day : today, amount)
+          : $.model,
+      ClickedUndo: () => (pending === null ? write(stage, today, null) : $.model),
       ToggledMore: () =>
-        $.evolve({
-          stage:
-            stage._tag === 'More'
-              ? StageJson.Idle()
-              : StageJson.More({ day: today, typed: '', why: null }),
-          error: null,
-          said: silently,
-        }),
+        stage._tag === 'More'
+          ? $.evolve({ stage: StageJson.Idle(), error: null, said: silently }).run(
+              ForgetTimer.make({ action })
+            )
+          : $.evolve({
+              stage: StageJson.More({ day: today, typed: '', why: null }),
+              error: null,
+              said: silently,
+            }),
       UpdatedTyped: ({ typed }) =>
         stage._tag === 'More' ? $.evolve({ stage: { ...stage, typed } }) : $.model,
       SubmittedTyped: () => {
@@ -345,7 +355,7 @@ const DoseEntryNoDeps = Html.component({
         }).run(focusStop),
       Ticked: ({ now }) =>
         stage._tag === 'Running' ? $.evolve({ stage: { ...stage, now } }) : $.model,
-      ClickedStop: () => $.run(StopTimer.make({ action })),
+      ClickedStop: () => $.run(StopTimer.make()),
       StoppedTimer: ({ now }) => {
         if (stage._tag !== 'Running') {
           return $.model
@@ -360,23 +370,33 @@ const DoseEntryNoDeps = Html.component({
           : $.evolve({
               stage: StageJson.More({ day: end.day, typed: '', why: end.kind }),
               said: { words: WHY[end.kind], shown: false },
-            }).run(focusField)
+            }).run(ForgetTimer.make({ action }), focusField)
       },
       SucceededWrite: () => {
         if (pending === null) {
           return $.model
         }
         const { day, amount } = pending
-        const words =
-          amount === null
-            ? 'Saisie annulée.'
-            : notedSaid(reachedBy(dose.asked, amount) ?? 'open', amount, unit)
+        // Another day is judged by its own dose, not by today's
         const said =
-          day === today
-            ? { words, shown: false }
-            : { words: `${Str.capitalize(longDay(day))}. ${words}`, shown: true }
-        const settled = $.evolve({ stage: StageJson.Idle(), pending: null, said })
-        return said.shown ? settled.run(focusFirst) : settled
+          amount !== null && day !== today
+            ? {
+                words: `${Str.capitalize(longDay(day))}. ${amountWords(amount, unit)}`,
+                shown: true,
+              }
+            : {
+                words:
+                  amount === null
+                    ? 'Saisie annulée.'
+                    : notedSaid(reachedBy(dose.asked, amount) ?? 'open', amount, unit),
+                shown: false,
+              }
+        // The question it answers goes; one about another day stays
+        const asking = stage._tag === 'More' && stage.day !== day
+        return $.evolve({ stage: asking ? stage : StageJson.Idle(), pending: null, said }).run(
+          ...(stage._tag === 'More' && !asking ? [ForgetTimer.make({ action })] : []),
+          ...(said.shown ? [dose.amount === null ? focusFirst : focusUndo] : [])
+        )
       },
       // The way back to where it was asked from, what was measured or typed still there
       FailedWrite: ({ reason }) => {
@@ -400,17 +420,24 @@ const DoseEntryNoDeps = Html.component({
     const state =
       writing === null || amount === null ? dose.state : (reachedBy(dose.asked, amount) ?? 'open')
     const words = actionWords(text, dose.asked)
+    // Today noted meanwhile from its row of days: what the timer asks and what was typed stay
+    const asks =
+      stage._tag === 'More' &&
+      writing === null &&
+      (amount === null || stage.day !== today || stage.why !== null || stage.typed !== '')
     const now = () => {
       if (stage._tag === 'Running') {
         return [Running(h, Math.max(0, stage.now - stage.at) / 1000)]
       }
-      return amount === null
-        ? [
-            dose.ease !== null && h.p.key('ease').class('dose-hint').children(dose.ease),
-            Buttons(h, dose, { open: stage._tag === 'More', pending }),
-            stage._tag === 'More' && More(h, stage, { unit: dose.asked.unit, today, pending }),
-          ]
-        : [Noted(h, { state, amount, asked: dose.asked, pending })]
+      return [
+        ...(amount === null
+          ? [
+              dose.ease !== null && h.p.key('ease').class('dose-hint').children(dose.ease),
+              Buttons(h, dose, { open: stage._tag === 'More', pending }),
+            ]
+          : [Noted(h, { state, amount, asked: dose.asked, pending })]),
+        asks && More(h, stage, { unit: dose.asked.unit, today, pending }),
+      ]
     }
     return h.div
       .class('dose-today')

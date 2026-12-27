@@ -6,7 +6,7 @@ import { fmt, hours, plural } from '../../format.ts'
 import { round } from '../../numbers.ts'
 import { asUsual } from '../sleep/words.ts'
 
-import { momentWhen } from './moment-look.ts'
+import { isDosed, momentWhen } from './moment-look.ts'
 
 // What the board's tiles say beside their figure, without I/O: each figure held against what is
 // usual for it, in words, and the day said whole for whoever does not see the band.
@@ -94,12 +94,13 @@ export const weightAgainst = (kg_per_week: number | null) => {
   return `${kg_per_week > 0 ? '+' : '−'}${fmt(size, 1)} kg par semaine`
 }
 
-// What can be ticked today, what is still to do first
+// What can be ticked today, what is still to do first; an action with a dose keeps its place, its
+// « Annuler » with it
 export const toTick = (moments: ReadonlyArray<Moment>) =>
   pipe(
     moments,
     Arr.filter((moment) => moment.tick !== null),
-    Arr.sortWith((moment) => (moment.state === 'done' ? 1 : 0), Order.Number)
+    Arr.sortWith((moment) => (moment.state === 'done' && !isDosed(moment) ? 1 : 0), Order.Number)
   )
 
 // The day said in words, for whoever does not see the band: the night, what is done, what is now,
