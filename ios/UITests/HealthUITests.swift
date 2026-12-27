@@ -6,6 +6,8 @@ import XCTest
   private let app = XCUIApplication()
   private let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
   private var site: XCUIElement { app.webViews.firstMatch }
+  /// GitHub's Macs stand still for up to a minute at times, whatever the app is doing
+  private let patience: TimeInterval = 120
 
   override func setUp() async throws { continueAfterFailure = false }
 
@@ -24,8 +26,7 @@ import XCTest
     picture("address")
     address.tap()
     address.typeText("\(try XCTUnwrap(told["SERVER"]))\n")
-    // The first page of all waits for WebKit's own processes: half a minute, on a phone just made
-    let password = there(site.secureTextFields.firstMatch, within: 120)
+    let password = there(site.secureTextFields.firstMatch)
     picture("login")
     password.tap()
     password.typeText("\(try XCTUnwrap(told["PASSWORD"]))\n")
@@ -80,7 +81,7 @@ import XCTest
     XCTAssert(delete.exists)
     delete.tap()
     there(question.buttons["OK"]).tap()
-    XCTAssert(delete.waitForNonExistence(timeout: 15))
+    XCTAssert(delete.waitForNonExistence(timeout: patience))
   }
 
   private func tickOnTheWidget() throws {
@@ -93,12 +94,12 @@ import XCTest
     let done = there(board.buttons["C’est fait, Rappeler le garage"])
     picture("widget")
     done.tap()
-    XCTAssert(done.waitForNonExistence(timeout: 30))
+    XCTAssert(done.waitForNonExistence(timeout: patience))
     picture("widget-ticked")
   }
 
-  @discardableResult private func there(_ element: XCUIElement, within seconds: TimeInterval = 30, line: UInt = #line) -> XCUIElement {
-    XCTAssert(element.waitForExistence(timeout: seconds), "no \(element)", line: line)
+  @discardableResult private func there(_ element: XCUIElement, line: UInt = #line) -> XCUIElement {
+    XCTAssert(element.waitForExistence(timeout: patience), "no \(element)", line: line)
     return element
   }
 
