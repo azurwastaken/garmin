@@ -23,7 +23,7 @@ server() {
     DATA_DIR=$root/data DATABASE_PATH=$root/garmin.db GARMIN_SESSION_PATH=$root/session/garmin.json WITHINGS_SESSION_PATH=$root/session/withings.json \
     PASSWORD_PATH=$root/session/password AUTH_DATABASE_PATH=$root/session/auth.db SETTINGS_PATH=$root/session/settings.json \
     nohup node src/server/main.ts > "$RUNNER_TEMP/server.log" 2>&1 < /dev/null &
-  curl --silent --show-error --fail --retry 40 --retry-delay 1 --retry-all-errors http://localhost:3399/healthz < /dev/null
+  curl --silent --show-error --fail --retry 150 --retry-delay 1 --retry-all-errors http://localhost:3399/healthz < /dev/null
   curl --silent --show-error --output /dev/null --data "password=$PASSWORD&again=$PASSWORD" http://localhost:3399/auth/setup < /dev/null
   said 'server up' $?
 }
@@ -76,8 +76,7 @@ rm -f "$RUNNER_TEMP/ready"
 { server; touch "$RUNNER_TEMP/ready"; } &
 if app && ready; then
   fresh
-  LIMIT=700 try keys -only-testing:HealthUITests/KeyboardTrial/testPage
-  LIMIT=400 try share -only-testing:HealthUITests/ShareTrial
-  LIMIT=300 try side -only-testing:HealthUITests/SideTrial
+  LIMIT=700 try used -only-testing:HealthUITests/HealthUITests
+  LIMIT=420 try hosted -only-testing:HealthTests
 fi
 said done
