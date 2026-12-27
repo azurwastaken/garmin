@@ -808,17 +808,15 @@ const SessionPlayerNoDeps = Def.make({
             return moved(end(run), now)
           }
           case 'save': {
-            const sets = loggedSets(session, run.entries)
+            // A save whose answer was lost may be in the logbook: its targets stay those of the first.
+            // shortcut: after a reload they are the next session's; keep them with the run if it is
+            // ever seen
+            const asSaved = $.model.asSaved ?? session
+            const sets = loggedSets(asSaved, run.entries)
             const note = Str.trim(run.note)
             return run.started === null || sets.length === 0 || $.model.saving === 'saving'
               ? $.evolve({ now })
-              : $.evolve({
-                  saving: 'saving',
-                  error: null,
-                  // A save whose answer was lost may be in the logbook: the first one is kept
-                  asSaved: $.model.asSaved ?? session,
-                  now,
-                }).run(
+              : $.evolve({ saving: 'saving', error: null, asSaved, now }).run(
                   SaveSession.make({
                     time: run.started,
                     finished: instantOf(Math.max(now, Date.parse(run.started))),

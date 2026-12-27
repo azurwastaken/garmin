@@ -11,7 +11,7 @@ import {
   Record as Rec,
 } from 'effect'
 
-import { dataDir, rows, sql, testLayer } from '../../test/fixtures.ts'
+import { dataDir, put, rows, sql, testLayer } from '../../test/fixtures.ts'
 import { Anatomy } from '../anatomy/anatomy.ts'
 import type { Instant } from '../caffeine/intake.ts'
 import { Storage } from '../ingest.ts'
@@ -90,8 +90,9 @@ layer(TestLayer)('Logbook', (test) => {
         expect(Exit.isFailure(ahead)).toBe(true)
 
         const first = yield* logbook.save(session('1969-12-31T23:10:00.000Z'))
-        // Sent again, its answer lost on the way: written once
-        expect(yield* logbook.save(session('1969-12-31T23:10:00.000Z'))).toStrictEqual(first)
+        // Sent again, its answer lost on the way: written once, as last sent
+        const again = { ...session('1969-12-31T23:10:00.000Z'), note: 'Genou sage' }
+        expect(yield* logbook.save(again)).toStrictEqual({ ...first, note: 'Genou sage' })
         // Another of the same instant: the next millisecond, never over the first
         const second = yield* logbook.save({
           ...session('1969-12-31T23:10:00.000Z'),
@@ -103,7 +104,7 @@ layer(TestLayer)('Logbook', (test) => {
           '1969-12-31T23-10-00.001Z.json',
         ])
         expect(yield* written('log', '1969', '1969-12-31T23-10-00.000Z.json')).toBe(
-          '{"time":"1969-12-31T23:10:00.000Z","finished":"1969-12-31T23:50:00.000Z","source":"home","session":"chaise-jambes","title":"Jambes de coureur","variant":null,"sets":[{"exercise":"wall_sit","name":"Chaise contre le mur (isométrique)","set":1,"side":null,"reps":null,"weight_kg":null,"seconds":45,"effort":"right","target_reps":null,"target_seconds":45,"target_kg":null,"equipment":"bodyweight"}]}'
+          '{"time":"1969-12-31T23:10:00.000Z","finished":"1969-12-31T23:50:00.000Z","source":"home","session":"chaise-jambes","title":"Jambes de coureur","variant":null,"sets":[{"exercise":"wall_sit","name":"Chaise contre le mur (isométrique)","set":1,"side":null,"reps":null,"weight_kg":null,"seconds":45,"effort":"right","target_reps":null,"target_seconds":45,"target_kg":null,"equipment":"bodyweight"}],"note":"Genou sage"}'
         )
         expect(
           yield* rows(
@@ -149,6 +150,20 @@ layer(TestLayer)('Logbook', (test) => {
         expect(yield* rows(sql`SELECT count(*) AS n FROM strength_log`)).toStrictEqual([{ n: 1 }])
         expect(Exit.isFailure(yield* logbook.remove(first.time).pipe(Effect.exit))).toBe(true)
       })
+  )
+
+  test.effect('writes no session over one with more sets, nor over a file it cannot read', () =>
+    Effect.gen(function* () {
+      const logbook = yield* Logbook
+      const one = session('1969-12-29T18:00:00.000Z')
+      yield* logbook.save({ ...one, sets: [...one.sets, ...one.sets] })
+      expect((yield* logbook.save(one)).time).toBe('1969-12-29T18:00:00.001Z')
+
+      yield* put('strength/log/1969/1969-12-30T18-00-00.000Z.json', '{')
+      const beside = yield* logbook.save(session('1969-12-30T18:00:00.000Z'))
+      expect(beside.time).toBe('1969-12-30T18:00:00.001Z')
+      expect(yield* written('log', '1969', '1969-12-30T18-00-00.000Z.json')).toBe('{')
+    })
   )
 
   test.effect('keeps a machine’s settings, and forgets them when emptied', () =>

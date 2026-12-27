@@ -40,6 +40,19 @@ const hostOf = (calls: Parameters<typeof apiOf>[0], device = deviceOf()) =>
 const route = AppRoute.StrengthSession({ search: { source: 'program', id: 'A', variant: 'gym' } })
 const button = (name: string) => HtmlLocator.role('button', { name })
 
+// The session as the logbook makes it: the best of its squats so far, the load it asks
+const squatOf = (top_kg: number, kg: number): SessionRun => ({
+  ...SESSION,
+  exercises: {
+    squat: exerciseOf({
+      id: 'squat',
+      name: 'Squat gobelet',
+      advice: { kg },
+      best: { top_kg, e1rm_kg: null, seconds: null },
+    }),
+  },
+})
+
 describe('StrengthSessionPage', () => {
   test.effect('waits for its session, under its title and the way back', () =>
     Effect.gen(function* () {
@@ -119,23 +132,12 @@ describe('StrengthSessionPage', () => {
 
   test.effect('reads the session again once it is in the logbook, the summary kept', () => {
     const device = deviceOf({ store: { [STORE]: UNDER_WAY } })
-    const squatOf = (top_kg: number, kg: number): SessionRun => ({
-      ...SESSION,
-      exercises: {
-        squat: exerciseOf({
-          id: 'squat',
-          name: 'Squat gobelet',
-          advice: { kg },
-          best: { top_kg, e1rm_kg: null, seconds: null },
-        }),
-      },
-    })
     // What the logbook says after this session: its loads to come, and its own set among the bests
     // when it is saved on a later day than it began
     const [first, next] = [squatOf(8, 10), squatOf(10, 12)]
     const records = Locator.className('record-final')
+    const asked: Array<number | null | undefined> = []
     let reads = 0
-    let saved = 0
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(StrengthSessionPage, { route })
       yield* play.expect(Locator.className('player-block')).toHaveText('Série 2 sur 2')
@@ -153,7 +155,8 @@ describe('StrengthSessionPage', () => {
       yield* play
         .expect(Locator.className('lead'))
         .toHaveText('1 série notée. Mêmes charges que prévu.')
-      assert.strictEqual(saved, 2)
+      // What was asked that day both times, never what the next session will ask
+      assert.deepStrictEqual(asked, [10, 10])
       assert.strictEqual(reads, 3)
       assert.isFalse(device.device.store.has(STORE))
     }).pipe(
@@ -165,10 +168,10 @@ describe('StrengthSessionPage', () => {
                 reads += 1
                 return reads === 1 ? first : next
               }),
-            StrengthSave: () =>
+            StrengthSave: ({ sets }) =>
               Effect.suspend(() => {
-                saved += 1
-                return saved === 1
+                asked.push(sets[0]?.target_kg)
+                return asked.length === 1
                   ? Effect.fail(new Refused({ status: 500, message: 'Réponse perdue.' }))
                   : Effect.void
               }),
@@ -178,6 +181,42 @@ describe('StrengthSessionPage', () => {
       )
     )
   })
+
+  test.effect(
+    'holds a run begun again against the session read since, not the abandoned one',
+    () => {
+      const device = deviceOf({ store: { [STORE]: UNDER_WAY } })
+      let reads = 0
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(StrengthSessionPage, { route })
+        yield* play.click(button('Série faite'))
+        yield* play.click(button('Enregistrer la séance'))
+        yield* play.expect(Locator.className('error')).toHaveText('Non.')
+        yield* play.click(button('Abandonner'))
+        yield* play.click(button('Commencer'))
+        yield* play.click(button('Passer'))
+        yield* play.click(button('Série faite'))
+        yield* play.click(button('Finir'))
+        yield* play
+          .expect(Locator.className('record-final'))
+          .toHaveText('1 recordSquat gobeletCharge par main · avant 10 kg12 kg')
+      }).pipe(
+        over(
+          hostOf(
+            {
+              StrengthRun: () =>
+                Effect.sync(() => {
+                  reads += 1
+                  return reads === 1 ? squatOf(8, 10) : squatOf(10, 12)
+                }),
+              StrengthSave: () => Effect.fail(new Refused({ status: 500, message: 'Non.' })),
+            },
+            device
+          )
+        )
+      )
+    }
+  )
 
   test.effect('keeps a run on the screen when its session is not read again', () => {
     const device = deviceOf({ store: { [STORE]: UNDER_WAY } })

@@ -74,7 +74,8 @@ export class Logbook extends Context.Service<
 
       const fileOf = (time: Instant) => path.join(dataDir, logPath(time))
 
-      // Whether another session's file is there: one started at that instant is told by its name
+      // Whether the file there stays: another session's, one with more sets than this copy of it
+      // (another tab, left at an earlier set), or one that cannot be read
       const taken = (time: Instant, input: SessionLog) =>
         Effect.gen(function* () {
           if (!(yield* fs.exists(fileOf(time)))) {
@@ -86,7 +87,8 @@ export class Logbook extends Context.Service<
             (log) =>
               log.source === input.source &&
               log.session === input.session &&
-              log.variant === input.variant
+              log.variant === input.variant &&
+              log.sets.length <= input.sets.length
           )
         })
 
