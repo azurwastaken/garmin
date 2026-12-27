@@ -68,6 +68,10 @@ struct AccessTests {
     #expect(cookie.isSecure)
     #expect(cookie.path == "/")
     #expect(Access(server, page: nil, cookies: [cookie]) == access)
+    // The server's own end, which keeps it past WebKit's own processes
+    let dated = try #require(Session(server: server, value: "1801000000000.3f9a").cookie)
+    #expect(dated.expiresDate == Date(timeIntervalSince1970: 1_801_000_000))
+    #expect(dated.isSessionOnly == false)
     let local = try #require(Server(typed: "http://localhost:3399"))
     #expect(try #require(Session(server: local, value: "mine").cookie).isSecure == false)
     #expect(Access.signedOut(server).session == nil)

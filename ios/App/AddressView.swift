@@ -25,6 +25,7 @@ struct AddressView: View {
             .accessibilityAddTraits(.isHeader)
           Text("L’adresse de ton Health, celle que tu ouvres dans ton navigateur.").font(.label(17))
           TextField("Adresse", text: $typed, prompt: Text("sante.exemple.fr").foregroundStyle(.white.opacity(0.5)))
+            .accessibilityLabel("Adresse")
             .font(.label(17)).tint(.gold)
             .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             .submitLabel(.go).onSubmit(ask)

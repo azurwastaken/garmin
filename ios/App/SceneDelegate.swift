@@ -40,6 +40,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     if let place = links.lazy.compactMap({ Place(link: $0.url) }).first { Door.shared.enter(.page(place)) }
   }
 
+  /// iOS takes back the scene of an app left behind: what comes then waits for the next one
+  func sceneDidDisconnect(_: UIScene) { Door.shared.opens = nil }
+
   func sceneDidBecomeActive(_: UIScene) {
     web?.returned()
     tend()

@@ -78,6 +78,7 @@ targets:
     info:
       path: Generated/Health.plist
       properties:
+        LSRequiresIPhoneOS: true
         # What Siri may call it too: « Health » is Apple's own app
         INAlternativeAppNames:
           - INAlternativeAppName: Refuge

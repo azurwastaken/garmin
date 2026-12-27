@@ -33,6 +33,8 @@ extension Sky {
 struct Landscape: View {
   let sky: Sky
 
+  @Environment(\.displayScale) private var density
+
   init(_ sky: Sky) { self.sky = sky }
 
   var body: some View {
@@ -40,7 +42,7 @@ struct Landscape: View {
       let picture = UIImage(named: "\(sky.rawValue)-square.webp") ?? UIImage()
       let scale = max(place.size.width / picture.size.width, place.size.height / picture.size.height)
       let height = picture.size.height * scale
-      Image(uiImage: picture)
+      Image(uiImage: picture.reduced(by: scale * density))
         .resizable()
         .frame(width: picture.size.width * scale, height: height)
         // Three quarters down what does not fit: the lake
@@ -55,6 +57,14 @@ struct Landscape: View {
         ], startPoint: .top, endPoint: .bottom)
     }
     .accessibilityHidden(true)
+  }
+}
+
+extension UIImage {
+  /// No more of it than is drawn: WidgetKit refuses the widget whose picture is much larger than itself
+  func reduced(by scale: CGFloat) -> UIImage {
+    guard scale < 1 else { return self }
+    return preparingThumbnail(of: CGSize(width: size.width * scale, height: size.height * scale)) ?? self
   }
 }
 
@@ -75,8 +85,9 @@ struct DayView: View {
 
   var body: some View {
     switch family {
-    case .accessoryInline: Text(moment.glance.short)
-    case .accessoryRectangular: lock
+    // Hidden from a locked phone when its owner says so
+    case .accessoryInline: Text(moment.glance.short).privacySensitive()
+    case .accessoryRectangular: lock.privacySensitive()
     case .systemMedium where !things.isEmpty:
       HStack(alignment: .bottom, spacing: 12) {
         words(18)
@@ -95,17 +106,26 @@ struct DayView: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
+  /// The weather only where the day's words keep their size under it: long ones have the whole place
   private func words(_ size: CGFloat) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      if let weather = moment.weather { box(weather) }
-      Text(moment.glance.words)
-        // The evening's line is a long one
-        .font(.words(moment.glance.words.count > 60 ? min(size, 16) : size))
-        .foregroundStyle(Color.gold)
-        .minimumScaleFactor(0.7)
-        .padding(4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+    ViewThatFits(in: .vertical) {
+      if let weather = moment.weather {
+        VStack(alignment: .leading, spacing: 4) {
+          box(weather)
+          day(size)
+        }
+      }
+      day(size).minimumScaleFactor(0.7)
     }
+  }
+
+  private func day(_ size: CGFloat) -> some View {
+    Text(moment.glance.words)
+      // The evening's line is a long one
+      .font(.words(moment.glance.words.count > 60 ? min(size, 16) : size))
+      .foregroundStyle(Color.gold)
+      .padding(4)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
   }
 
   private func box(_ weather: Weather) -> some View {
@@ -132,6 +152,8 @@ struct DayView: View {
     .frame(width: 164)
     .frame(maxHeight: .infinity)
     .background(paper, in: .rect(cornerRadius: 16))
+    // Larger, two things no longer hold in it
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }
 
   private func row(_ thing: Thing) -> some View {

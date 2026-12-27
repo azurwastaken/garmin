@@ -27,12 +27,14 @@ tried() {
   within 15 "$RUNNER_TEMP/hand" pull 500 500 "$OUT/$1-2-pulled.png"; echo "PROBE $1 pulled $? at $SECONDS"
   within 15 "$RUNNER_TEMP/hand" down 500 500 "$OUT/$1-3-down.png"; echo "PROBE $1 down $? at $SECONDS"
 }
+# Neither draws anything for a while after it is first opened
+warmed() { for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 3; within 10 screencapture -x "$RUNNER_TEMP/warm.png"; [ "$(stat -f %z "$RUNNER_TEMP/warm.png")" -gt "$1" ] && return; done; }
 for port in 3400 3401; do
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check --use-mock-keychain "--user-data-dir=$RUNNER_TEMP/chrome-$port" \
     --window-position=0,25 --window-size=1024,743 "http://localhost:$port/" > /dev/null 2>&1 < /dev/null &
-  chrome=$!; sleep 8; tried "Chrome-$port"; kill $chrome; sleep 1
+  chrome=$!; sleep 5; warmed 400000; sleep 3; tried "Chrome-$port"; kill $chrome; sleep 1
 done
 for port in 3400 3401; do
-  within 20 open -a Safari "http://localhost:$port/"; echo "PROBE open $?"; sleep 8; tried "Safari-$port"; killall Safari; sleep 2
+  within 20 open -a Safari "http://localhost:$port/"; echo "PROBE open $?"; sleep 5; warmed 400000; sleep 3; tried "Safari-$port"; killall Safari; sleep 2
 done
 exit 0

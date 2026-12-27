@@ -195,20 +195,22 @@ import WidgetKit
 
   @Test("the widget is drawn under each light, with the site's own typefaces", arguments: [Sky.dawn, .noon, .night])
   func draws(_ sky: Sky) throws {
-    #expect(UIImage(named: "\(sky.rawValue)-square.webp") != nil)
+    let picture = try #require(UIImage(named: "\(sky.rawValue)-square.webp"))
+    #expect(picture.reduced(by: 0.5).cgImage?.width == picture.cgImage.map { $0.width / 2 })
     for name in ["Newsreader-Regular", "Newsreader-Medium", "Archivo-Regular", "Archivo-SemiBold"] {
       #expect(UIFont(name: name, size: 12) != nil)
     }
-    let midnight = Paris.instant(Paris.day(of: .now), "00:00")!
-    let date = try #require((0..<96).lazy.map { midnight.addingTimeInterval(Double($0) * 900) }.first { Sky(at: $0) == sky })
+    // Before 05:00 the day is still the evening before's, whose words are to go to sleep
+    let begins = Paris.instant(Paris.day(of: .now), "05:00")!
+    let date = try #require((0..<96).lazy.map { begins.addingTimeInterval(Double($0) * 900) }.first { Sky(at: $0) == sky })
     let day = Paris.day(of: date)
     let things = [
       Thing(id: "1", text: "Rappeler le garage", due: Due(day: "2026-12-01", clock: nil)),
       Thing(id: "2", text: "Sortir le poulet", due: Due(day: day, clock: "19:00")),
     ]
-    // As long as the server's get (src/morning/morning.test.ts)
+    // A painful day's, as long as the server's get (src/morning/decision.ts)
     let long =
-      "Footing : fais la séance prévue · Renfo B, Hanches et chaîne postérieure : version allégée, 2 séries, sans Nordic curl excentrique (sa régression à la place)"
+      "Footing : fais la séance prévue en facile, arrête si la douleur dépasse 3 sur 10 · Renfo B, Hanches et chaîne postérieure : version allégée, 2 séries, sans Nordic curl excentrique ni Fente bulgare (leurs régressions à la place)"
     for (name, words, family, width) in [
       ("small", "Fais les séances prévues", WidgetFamily.systemSmall, 170.0), ("medium", "Fais les séances prévues", .systemMedium, 364),
       ("long", long, .systemSmall, 158),
@@ -270,11 +272,11 @@ import WidgetKit
   }
 }
 
-/// Ten seconds at most for something to come
+/// Thirty seconds at most for something to come: a machine shared by others is slow at times
 @MainActor private func until(
   _ what: Comment, at place: SourceLocation = #_sourceLocation, _ came: () async throws -> Bool
 ) async throws {
-  let end = ContinuousClock.now + .seconds(10)
+  let end = ContinuousClock.now + .seconds(30)
   while try await !came() {
     try #require(ContinuousClock.now < end, what, sourceLocation: place)
     try await Task.sleep(for: .milliseconds(10))

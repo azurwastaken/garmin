@@ -72,6 +72,9 @@ sw_vers; xcodebuild -version | tail -1
 rm -f "$RUNNER_TEMP/ready"
 warm &
 { server; touch "$RUNNER_TEMP/ready"; } &
-app && ready && fresh && { LIMIT=300 try used -only-testing:HealthUITests; LIMIT=240 try hosted -only-testing:HealthTests; }
-ready; within 240 bash .github/browsers.sh "$OUT/browsers"; said 'the browsers tried' $?
+if app && ready; then
+  fresh; LIMIT=420 try hosted -only-testing:HealthTests
+  fresh; LIMIT=480 try used -only-testing:HealthUITests
+fi
+ready; within 300 bash .github/browsers.sh "$OUT/browsers"; said 'the browsers tried' $?
 said done

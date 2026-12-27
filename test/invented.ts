@@ -19,19 +19,12 @@ import { logPath } from '../src/strength/log.ts'
 import type { SessionLog } from '../src/strength/log.ts'
 
 import { answered, failedResult, init, printed } from './claude.ts'
-import { apiSummary, dailyFile, fitRun, put } from './fixtures.ts'
+import { apiSummary, fitRun, nights, planned, put } from './fixtures.ts'
 
 // What the iPhone app is used on in its simulator (.github/workflows/ios.yml): a history all made up,
 // laid out as the syncs and the pages lay it, whose last day is today. And beside it `claude`, which
 // stands in for Claude Code: it answers one question, and fails on anything else.
 //   node test/invented.ts <a directory to make>
-
-const nights = (today: string) =>
-  Effect.forEach(
-    Arr.makeBy(40, (ago) => addDays(today, -ago)),
-    (day) => put(`connect/daily/${Str.slice(day, 0, 4)}/${day}.json`, dailyFile(day)),
-    { discard: true }
-  )
 
 const run = Effect.fnUntraced(function* (day: string) {
   const year = Str.slice(day, 0, 4)
@@ -40,19 +33,6 @@ const run = Effect.fnUntraced(function* (day: string) {
     `connect/activities/${year}/101.json`,
     apiSummary(101, { startTimeLocal: `${day} 07:12:40`, startTimeGMT: `${day} 06:12:40` })
   )
-})
-
-const planned = Effect.fnUntraced(function* (day: string) {
-  yield* put(`connect/calendar/${Str.slice(day, 0, 7)}.json`, {
-    calendarItems: [{ id: 1, itemType: 'workout', title: 'Footing', date: day, workoutId: 9 }],
-  })
-  yield* put('connect/workouts/9.json', {
-    workoutId: 9,
-    workoutName: 'Footing',
-    sportType: { sportTypeKey: 'running' },
-    estimatedDurationInSecs: 1800,
-    workoutSegments: [],
-  })
 })
 
 const lifted = (day: string) => {

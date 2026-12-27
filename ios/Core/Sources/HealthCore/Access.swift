@@ -54,6 +54,9 @@ public struct Session: Codable, Hashable, Sendable {
     ]
     // Its presence alone means secure, whatever its value
     if server.origin.scheme == "https" { parts[.secure] = "TRUE" }
+    // Its end, the server's own (« <expiry ms>.<HMAC> », src/auth.ts): without one, WebKit loses it
+    // each time iOS stops its network process
+    if let end = Double(value.prefix { $0 != "." }) { parts[.expires] = Date(timeIntervalSince1970: end / 1000) }
     return HTTPCookie(properties: parts)
   }
 }

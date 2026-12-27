@@ -4,6 +4,7 @@ import {
   Config,
   ConfigProvider,
   Effect,
+  Fiber,
   FileSystem,
   Layer,
   Option,
@@ -144,10 +145,11 @@ layer(fresh)('a browser that comes back', (test) => {
       yield* TestClock.adjust('14 days')
       expect(yield* auth.renewed(first.value)).toStrictEqual(Option.none())
       expect(yield* auth.verifySession(second.value)).toBe(true)
-      // Logged out: past half its life too, and never renewed
+      // Logged out, past half its life too: never renewed, not even while the logout is written
       yield* TestClock.adjust('2 days')
-      yield* auth.logout
+      const out = yield* Effect.forkChild(auth.logout, { startImmediately: true })
       expect(yield* auth.renewed(second.value)).toStrictEqual(Option.none())
+      yield* Fiber.join(out)
     })
   )
 })

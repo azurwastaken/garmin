@@ -302,17 +302,20 @@ export class Auth extends Context.Service<
         verifySession,
         renewed: Effect.fnUntraced(function* (value: string) {
           const left = Number(Str.split(value, '.')[0]) - (yield* Clock.currentTimeMillis)
+          // Issued before the check: a logout or a new password meanwhile ends both
+          const next = yield* issueSession
           return left < SESSION_MS / 2 && (yield* verifySession(value))
-            ? Option.some(yield* issueSession)
+            ? Option.some(next)
             : Option.none()
         }),
         logout: Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis
+          // At once: no session is renewed while the file is written
+          loggedOutAt = now
           yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 })
           const partial = paths.join(directory, `.logged-out.${yield* random.uuidV4()}`)
           yield* fs.writeFileString(partial, `${now}\n`, { mode: 0o600 })
           yield* fs.rename(partial, loggedOutPath)
-          loggedOutAt = now
         }).pipe(Effect.orDie),
       }
     })

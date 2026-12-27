@@ -24,7 +24,10 @@ struct DayWidget: Widget {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-      DayView(moment, family).containerBackground(for: .widget) { Landscape(moment.sky) }
+      DayView(moment, family).containerBackground(for: .widget) {
+        // The lock screen shows none
+        if [.systemSmall, .systemMedium].contains(family) { Landscape(moment.sky) }
+      }
     }
   }
 }

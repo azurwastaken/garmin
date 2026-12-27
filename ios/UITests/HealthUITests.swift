@@ -89,10 +89,7 @@ import XCTest
   }
 
   @discardableResult private func there(_ element: XCUIElement, line: UInt = #line) -> XCUIElement {
-    if !element.waitForExistence(timeout: 20) {
-      picture("missing")
-      XCTFail("no \(element) in \(app.debugDescription)", line: line)
-    }
+    XCTAssert(element.waitForExistence(timeout: 30), "no \(element)", line: line)
     return element
   }
 

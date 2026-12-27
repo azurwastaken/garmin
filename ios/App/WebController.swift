@@ -64,7 +64,7 @@ final class WebController: UIViewController {
 
   private func perform(_ order: Pages.Order) {
     switch order {
-    case .load(let place): leave { [server] web in web.load(URLRequest(url: server.at(place.rawValue))) }
+    case .load(let place): leave { [server] web in web.load(URLRequest(url: server.at(place.rawValue), timeoutInterval: 15)) }
     case .reload: leave { web in web.reload() }
     // Given to a page about to be asked for again, it would be lost: it goes with the next one
     case .say(let say): if kept == access { give(say) } else { follow() }
