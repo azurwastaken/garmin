@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { anatomyCatalog } from '../../test/fixtures.ts'
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
+import { goalView } from '../goals/plans.ts'
 import { bodyHistory } from '../journal/history.ts'
 import type { Thing } from '../memory/thing.ts'
 import type { ListedRace } from '../races/races.ts'
@@ -937,6 +938,7 @@ const reading = (streak: number) =>
               id: instantOf(at('06:01', '2026-11-01')),
               text: 'lire dix pages',
               cue: 'Au lit',
+              per_week: 7,
               check: null,
             },
             streak,
@@ -946,6 +948,72 @@ const reading = (streak: number) =>
       },
     },
   }) as never
+
+describe('a goal’s action today', () => {
+  const ID = instantOf(at('06:00', '2026-11-02'))
+  interface Asked {
+    // Days of December, and as of noon on which
+    readonly ticks: ReadonlyArray<string>
+    readonly today: string
+    readonly perWeek?: number
+    readonly from?: string
+    readonly ill?: ReadonlyArray<string>
+  }
+  // An action ticked by hand, as the home has it: asked for, done, or not there
+  const asked = ({ ticks, today, perWeek = 3, from = '2026-11-02', ill = [] }: Asked) => {
+    const goal = goalView(
+      {
+        id: ID,
+        title: 'Lire plus',
+        why: null,
+        by: null,
+        state: { kind: 'open' },
+        measure: null,
+        method: {
+          name: 'Dix pages',
+          why: null,
+          from,
+          actions: [
+            { id: ID, from, text: 'Dix pages', cue: 'au lit', per_week: perWeek, check: null },
+          ],
+          former: [],
+        },
+        past: [],
+        ticks: Arr.map(ticks, (day) => ({ action: ID, day: `2026-12-${day}` })),
+      },
+      {
+        today: `2026-12-${today}`,
+        facts: new Map(),
+        resting: new Set(Arr.map(ill, (day) => `2026-12-${day}`)),
+      }
+    )
+    const input = dayInput({ clock: '12:00', goals: [goal] })
+    const { anytime } = dayViewOf({ ...input, at: at('12:00', `2026-12-${today}`) })
+    return Arr.flatMap(anytime, ({ kind, state }) => (kind === 'action' ? [state] : []))
+  }
+
+  // The week goes from Monday the 7th to Sunday the 13th
+  const CASES: ReadonlyArray<readonly [string, Asked, ReadonlyArray<string>]> = [
+    ['twice of three, by Friday', { ticks: ['07', '09'], today: '11' }, ['now']],
+    ['three of three, by Saturday', { ticks: ['07', '09', '11'], today: '12' }, []],
+    ['three at the end of last week', { ticks: ['04', '05', '06'], today: '09' }, ['now']],
+    [
+      'ill until Wednesday, twice since: all these four days asked',
+      { ticks: ['10', '11'], today: '12', ill: ['07', '08', '09'] },
+      [],
+    ],
+    [
+      'every day, begun yesterday: too soon to say its week is held',
+      { ticks: ['12'], today: '13', perWeek: 7, from: '2026-12-12' },
+      ['now'],
+    ],
+    ['kept today, the third', { ticks: ['07', '09', '11'], today: '11' }, ['done']],
+    ['kept today, past the three', { ticks: ['07', '08', '09', '11'], today: '11' }, ['done']],
+  ]
+  test.for(CASES)('%s', ([, given, expected]) => {
+    expect(asked(given)).toStrictEqual(expected)
+  })
+})
 
 describe('the evening’s last words', () => {
   test('say tomorrow’s session as the morning reads it, or its rest, and nothing when nobody plans', () => {

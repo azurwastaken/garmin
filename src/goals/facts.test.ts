@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest'
 import { testLayer } from '../../test/fixtures.ts'
 import { Database } from '../db.ts'
 import { FEATURES } from '../features.ts'
+import type { StatusPeriod } from '../morning/status.ts'
 
 import { factsBetween, factsOf, metricsOf, restingDays } from './facts.ts'
 import type { Facts, FactRows } from './facts.ts'
@@ -94,16 +95,16 @@ describe('factsOf', () => {
     ])
   })
 
-  test('rests on the days of an illness or an injury, not of a trip', () => {
-    const days = restingDays(
-      [
-        { from: '2026-11-28', to: '2026-12-01', kind: 'ill', note: 'rhume' },
-        { from: '2026-12-02', kind: 'travel', note: 'voyage' },
-        { from: '2026-12-03', kind: 'injured', note: 'cheville' },
-      ],
-      SPAN
-    )
-    expect(Arr.fromIterable(days)).toStrictEqual(['2026-12-01', '2026-12-03'])
+  test('rests every goal on a day ill, one that needs the body on a day injured, none on a trip', () => {
+    const cold = { from: '2026-11-28', to: '2026-12-01', kind: 'ill', note: 'rhume' } as const
+    const trip = { from: '2026-12-02', kind: 'travel', note: 'voyage' } as const
+    const ankle = { from: '2026-12-03', kind: 'injured', note: 'cheville' } as const
+    const days = (needsBody: boolean, statuses: ReadonlyArray<StatusPeriod>) =>
+      Arr.fromIterable(restingDays(statuses, SPAN, needsBody))
+    expect(days(true, [cold, trip, ankle])).toStrictEqual(['2026-12-01', '2026-12-03'])
+    expect(days(false, [cold, trip, ankle])).toStrictEqual(['2026-12-01'])
+    // Ill while injured: the illness rests them all
+    expect(days(false, [{ ...ankle, from: '2026-11-30' }, cold])).toStrictEqual(['2026-12-01'])
   })
 })
 

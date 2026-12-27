@@ -1,8 +1,9 @@
 import { Array as Arr, DateTime, Option, Order, String as Str, pipe } from 'effect'
 
 import type { CaffeineToday } from '../caffeine/kinetics.ts'
-import { addDays, daysBetween, minuteOf, parisInstant, parisWall } from '../days.ts'
+import { addDays, daysBetween, minuteOf, mondayOf, parisInstant, parisWall } from '../days.ts'
 import { clock, longDay, sessionName } from '../format.ts'
+import { tallyOf } from '../goals/adherence.ts'
 import type { GoalView } from '../goals/plans.ts'
 import type { Things } from '../memory/thing.ts'
 import { EASY_SWAP_MIN } from '../morning/decision.ts'
@@ -148,27 +149,31 @@ const sessionsOf = (morning: Morning, proposal: boolean): Array<SessionToDo> =>
     }
   )
 
+// Each action of the open goals kept today, or still asked by its week, the one /semaine counts
 const actionsOf = (open: ReadonlyArray<GoalView>, today: string): Array<ActionToday> =>
   Arr.flatMap(open, (goal) =>
-    Arr.flatMap(goal.followed?.adherence.actions ?? [], (row): Array<ActionToday> =>
-      pipe(
-        Arr.last(row.days),
-        Option.filter((day) => day.day === today && (day.state === 'kept' || day.state === 'open')),
+    Arr.flatMap(goal.followed?.adherence.actions ?? [], ({ action, days }): Array<ActionToday> => {
+      const { held } = tallyOf(action.per_week, mondayOf(today), days)
+      return pipe(
+        Arr.last(days),
+        Option.filter(
+          ({ day, state }) => day === today && (state === 'kept' || (state === 'open' && !held))
+        ),
         Option.match({
           onNone: () => [],
-          onSome: (day) => [
+          onSome: ({ state }) => [
             {
               goal: goal.id,
-              action: row.action.id,
-              text: row.action.text,
-              cue: row.action.cue,
-              kept: day.state === 'kept',
-              by_hand: row.action.check === null,
+              action: action.id,
+              text: action.text,
+              cue: action.cue,
+              kept: state === 'kept',
+              by_hand: action.check === null,
             },
           ],
         })
       )
-    )
+    })
   )
 
 const goalOf = (goal: GoalView): DayGoal => {

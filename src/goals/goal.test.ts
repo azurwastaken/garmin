@@ -8,6 +8,7 @@ import {
   createdGoal,
   editedGoal,
   goalTyped,
+  needsBody,
   openOf,
   planTyped,
   typedAction,
@@ -75,6 +76,35 @@ const plan: Plan = {
 const succeeded = <A>(result: Result.Result<A, string>): A => Result.getOrThrow(result)
 // A change's goal, still open: the next change takes it
 const opened = (result: Result.Result<Goal, string>) => succeeded(Result.flatMap(result, openOf))
+
+describe('a goal that needs the body', () => {
+  const by = (...actions: ReadonlyArray<Action>): Goal => ({
+    ...goal,
+    method: { ...METHOD, actions },
+  })
+  const NIGHT: Action = { ...WALKING, check: { metric: 'bedtime', before: '23:30' } }
+  const ACTIVE: Action = { ...WALKING, check: { metric: 'active_min', at_least: 20 } }
+  const TRIED: Goal['past'][number] = { ...METHOD, until: '2026-12-10', ended: 'replaced' }
+  const ADAPTED: Method = {
+    ...METHOD,
+    actions: [READING],
+    former: [{ ...WALKING, until: '2026-12-10' }],
+  }
+
+  test.for([
+    ['a walk read from the steps', by(READING, WALKING), true],
+    ['active minutes', by(ACTIVE), true],
+    ['an action ticked by hand', by(READING), false],
+    ['a night', by(NIGHT), false],
+    ['no method yet', { ...goal, method: null }, false],
+    ['a walk tried before', { ...by(READING), past: [TRIED] }, true],
+    ['a walk before it was adapted', { ...by(READING), method: ADAPTED }, true],
+    ['by hand, said to need it', { ...by(READING), needs_body: true }, true],
+    ['a walk, said not to', { ...by(WALKING), needs_body: false }, false],
+  ] as const)('%s', ([, given, expected]) => {
+    expect(needsBody(given)).toBe(expected)
+  })
+})
 
 describe('a goal’s state', () => {
   const reached: Goal = { ...goal, state: { kind: 'reached', on: '2026-12-24' } }

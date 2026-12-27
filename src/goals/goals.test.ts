@@ -94,6 +94,8 @@ layer(goalsOver(signedIn))('Goals', (test) => {
       yield* sql`INSERT INTO daily (day, steps) VALUES ('2026-12-25', 0), ('2026-12-27', 9000)`
       yield* service.note(goal.id, { day: '2026-12-27', value: 1 })
       const [view] = yield* service.views
+      // Its walk is read from the steps
+      expect(view?.needs_body).toBe(true)
       const states = Arr.map(view?.followed?.adherence.actions ?? [], (action) =>
         Arr.map(Arr.takeRight(action.days, 5), (day) => day.state)
       )
@@ -109,6 +111,34 @@ layer(goalsOver(signedIn))('Goals', (test) => {
         service.tick(goal.id, { action: walking ?? goal.id, day: '2026-12-27', done: true })
       )
       expect(Exit.isFailure(refused)).toBe(true)
+    })
+  )
+
+  test.effect('an injury excuses a goal once it needs the body', () =>
+    Effect.gen(function* () {
+      const service = yield* Goals
+      const goal = yield* newGoal
+      yield* service.start(goal.id, planNamed('Deux pages'))
+      yield* Statuses.use((statuses) =>
+        statuses.set({ from: '2026-12-27', to: '2026-12-27', kind: 'injured', note: 'cheville' })
+      )
+      yield* TestClock.setTime(Date.parse('2026-12-29T10:00:00.000Z'))
+      const days = Effect.map(service.views, (views) =>
+        Arr.flatMap(views, (view) =>
+          view.id === goal.id
+            ? [
+                view.needs_body,
+                ...Arr.map(
+                  Arr.takeRight(view.followed?.adherence.actions[0]?.days ?? [], 3),
+                  (day) => day.state
+                ),
+              ]
+            : []
+        )
+      )
+      expect(yield* days).toStrictEqual([false, 'missed', 'missed', 'open'])
+      yield* service.edit(goal.id, { needs_body: true })
+      expect(yield* days).toStrictEqual([true, 'unknown', 'missed', 'open'])
     })
   )
 

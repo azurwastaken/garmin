@@ -18,6 +18,7 @@ import {
   editedGoal,
   goalOf,
   GoalsJson,
+  needsBody,
   openOf,
   readable,
   withAction,
@@ -97,8 +98,10 @@ export class Goals extends Context.Service<
         const facts = yield* factsBetween(span, metrics).pipe(
           Effect.provideService(Database, database)
         )
-        const resting = restingDays(yield* statuses.list, span)
-        return { goals, metrics, known: { today, facts, resting } }
+        const periods = yield* statuses.list
+        const view = (goal: Goal) =>
+          goalView(goal, { today, facts, resting: restingDays(periods, span, needsBody(goal)) })
+        return { goals, metrics, view }
       })
 
       const findOpen = (goals: GoalList, id: Instant) =>
@@ -108,9 +111,7 @@ export class Goals extends Context.Service<
         )
 
       return {
-        views: Effect.map(known, ({ goals, known: asOf }) =>
-          Arr.map(goals, (goal) => goalView(goal, asOf))
-        ),
+        views: Effect.map(known, ({ goals, view }) => Arr.map(goals, view)),
         create: (input) =>
           Effect.flatMap(Clock.currentTimeMillis, (at) =>
             files.update(FILE, (current) => createdGoal(current, input, at))
@@ -151,9 +152,9 @@ export class Goals extends Context.Service<
           ),
         propose: (id) =>
           Effect.gen(function* () {
-            const { goals, metrics, known: asOf } = yield* known
+            const { goals, metrics, view } = yield* known
             const goal = yield* findOpen(goals, id)
-            const { id: _id, state: _state, ...asked } = goalView(goal, asOf)
+            const { id: _id, state: _state, ...asked } = view(goal)
             const answer = yield* askClaude(planQuestion(asked, metrics)).pipe(
               Effect.provideService(Assistant, assistant)
             )

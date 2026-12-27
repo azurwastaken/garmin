@@ -152,12 +152,16 @@ export const StateKindJson = Schema.Literals(['open', 'reached', 'dropped'])
 // What has stopped the person so far: the methods must get around it
 export const ObstacleJson = Schema.NullOr(Text(1000))
 
+// Said by the person: an injury excuses the goal's days, or not (see needsBody)
+const NeedsBodyJson = Schema.optionalKey(Schema.Boolean)
+
 const GoalJson = Schema.Struct({
   id: InstantSchema,
   title: Text(200),
   why: Schema.NullOr(Text(1000)),
   // Absent from the goals written before it was asked
   obstacle: Schema.optionalKey(ObstacleJson),
+  needs_body: NeedsBodyJson,
   by: Schema.NullOr(StatusDay),
   state: GoalStateJson,
   measure: Schema.NullOr(MeasureJson),
@@ -185,6 +189,7 @@ export const GoalInputJson = Schema.Struct({
   title: Text(200),
   why: Schema.NullOr(Text(1000)),
   obstacle: Schema.optionalKey(ObstacleJson),
+  needs_body: NeedsBodyJson,
   by: Schema.NullOr(StatusDay),
   measure: Schema.NullOr(MeasureInputJson),
 })
@@ -255,10 +260,25 @@ export const changedGoal = (
   )
 }
 
+// The method followed, then the ones tried
+export const methodsOf = (goal: Goal): ReadonlyArray<Method> => [
+  ...(goal.method === null ? [] : [goal.method]),
+  ...goal.past,
+]
+
 const actionIdsOf = (goal: Goal) =>
-  new Set(
-    Arr.flatMap([...(goal.method === null ? [] : [goal.method]), ...goal.past], (method) =>
-      Arr.map(method.actions, (action) => action.id)
+  new Set(Arr.flatMap(methodsOf(goal), (method) => Arr.map(method.actions, (action) => action.id)))
+
+const PHYSICAL: ReadonlySet<Metric> = new Set(['steps', 'active_min'])
+
+// Whether an injury excuses the goal's days: what the person said, else whether an action of its
+// methods was ever read from the steps or the active minutes
+export const needsBody = (goal: Goal): boolean =>
+  goal.needs_body ??
+  Arr.some(methodsOf(goal), (method) =>
+    Arr.some(
+      [...method.actions, ...method.former],
+      (action) => action.check !== null && PHYSICAL.has(action.check.metric)
     )
   )
 

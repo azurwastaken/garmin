@@ -1,4 +1,4 @@
-import { Clock, Effect, Option, Schema, Array as Arr, Number as Num } from 'effect'
+import { Clock, Effect, Option, Schema, Array as Arr, Number as Num, pipe } from 'effect'
 
 import { Anatomy, readableCatalog } from '../anatomy/anatomy.ts'
 import { Assistant } from '../assistant/assistant.ts'
@@ -18,8 +18,10 @@ import { longDay, shortDate, spanWords, withYear } from '../format.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
+import { sumOf, tallyOf } from '../goals/adherence.ts'
 import { metricsOf } from '../goals/facts.ts'
 import { Goals } from '../goals/goals.ts'
+import type { GoalView } from '../goals/plans.ts'
 import { bodyHistory } from '../journal/history.ts'
 import { Memory } from '../memory/memory.ts'
 import { PAIN_CAP } from '../morning/decision.ts'
@@ -530,23 +532,20 @@ export const memory = Effect.gen(function* () {
 })
 export type MemoryView = Effect.Success<typeof memory>
 
-// The goals' actions over the week's days: those kept, and those kept or missed (an open goal's)
-const goalsOver = (
-  goals: ReadonlyArray<Effect.Success<Goals['Service']['views']>[number]>,
+// The open goals' actions over a week, each against its times a week. A goal's days go back two
+// weeks: nothing is said of a week they do not hold from its Monday
+export const goalsOver = (
+  goals: ReadonlyArray<GoalView>,
   week: string
-): NonNullable<WeekInputs['goals']> => {
-  // A closed goal's method has no verdict
-  const open = Arr.filter(goals, (goal) => (goal.followed?.verdict ?? null) !== null)
-  const states = Arr.flatMap(open, (goal) =>
-    Arr.flatMap(goal.followed?.adherence.actions ?? [], (action) =>
-      Arr.filter(action.days, (one) => one.day >= week && one.day <= addDays(week, 6))
-    )
+): NonNullable<WeekInputs['goals']> =>
+  pipe(
+    goals,
+    Arr.filter((goal) => goal.state.kind === 'open'),
+    Arr.flatMap((goal) => goal.followed?.adherence.actions ?? []),
+    Arr.filter(({ days }) => Arr.some(days, (one) => one.day === week)),
+    Arr.map(({ action, days }) => tallyOf(action.per_week, week, days)),
+    sumOf
   )
-  return {
-    done: Arr.filter(states, (one) => one.state === 'kept').length,
-    due: Arr.filter(states, (one) => one.state === 'kept' || one.state === 'missed').length,
-  }
-}
 
 // The week's page (/semaine): the week of the Monday asked (this one by default) as the coach reads
 // it (coach/week.ts), each optional part read only while it is on. Today's decision is the

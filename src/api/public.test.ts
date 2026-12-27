@@ -784,13 +784,24 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         const created = yield* call('save_goal', {
           title: 'Dormir plus tôt',
           why: 'mieux récupérer',
+          needs_body: false,
           measure: { label: 'Énergie au réveil', unit: '/10', start: 4, target: 7 },
         })
         expect(created).toMatchObject({
           isError: false,
-          data: { why: 'mieux récupérer', by: null, state: { kind: 'open' }, method: null },
+          data: {
+            why: 'mieux récupérer',
+            needs_body: false,
+            by: null,
+            state: { kind: 'open' },
+            method: null,
+          },
         })
         const { id } = created.data as { id: string }
+        expect(yield* call('save_goal', { id, needs_body: true })).toMatchObject({
+          isError: false,
+          data: { title: 'Dormir plus tôt', needs_body: true },
+        })
         expect(yield* call('save_goal', { state: 'open', title: 'Autre' })).toMatchObject(refusal)
 
         const started = yield* call('start_method', {

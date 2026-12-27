@@ -12,6 +12,7 @@ import {
   statesOf,
   streakOf,
   sumOf,
+  tallyOf,
   verdictOf,
   weeksOf,
 } from './adherence.ts'
@@ -448,10 +449,39 @@ describe('the verdict', () => {
 })
 
 // cspell:disable -- the rows of states, a letter a day
+// k kept, m missed, u unknown, o open, b before
+const STATES = { k: 'kept', m: 'missed', u: 'unknown', o: 'open', b: 'before' } as const
+
+describe('a calendar week', () => {
+  // The week from Monday the 21st, its days so far a letter each; the ones to come are open
+  const CASES: ReadonlyArray<readonly [string, number, string, string]> = [
+    ['all that was asked', 3, 'kmkmkmm', '3/3 held'],
+    ['more than asked', 3, 'kkkkkmm', '3/3 held'],
+    ['short of it', 5, 'kmkmkmm', '3/5'],
+    ['two kept by Wednesday', 3, 'kmk', '2/3'],
+    ['nothing yet, on Monday', 3, 'o', '0/3'],
+    ['today still open', 7, 'kko', '2/7'],
+    ['begun on Thursday', 7, 'bbbokkm', '2/4'],
+    ['ill until Wednesday, kept twice since', 3, 'uuukko', '2/2 held'],
+    ['ill all week', 3, 'uuuuuuu', '0/0'],
+    ['ill until Thursday, kept on Friday', 3, 'uuuuk', '1/1 held'],
+    ['ill until Thursday, every day, kept on Friday alone', 7, 'uuuukmm', '1/3'],
+    ['begun on Friday, every day, kept that day alone', 7, 'bbbbkmm', '1/3'],
+    ['begun on Saturday, every day', 7, 'bbbbbko', '1/2'],
+    ['begun on Saturday, once a week', 1, 'bbbbbko', '1/1 held'],
+  ]
+  test.for(CASES)('%s', ([, perWeek, letters, expected]) => {
+    const days = Arr.map(Str.split(letters, ''), (letter, index) => ({
+      day: addDays('2026-12-21', index),
+      state: STATES[letter as keyof typeof STATES],
+    }))
+    const { done, due, held } = tallyOf(perWeek, '2026-12-21', days)
+    expect(`${done}/${due}${held ? ' held' : ''}`).toBe(expected)
+  })
+})
+
 describe('the days drawn', () => {
-  // Two rows of 7 from two strings of states, the 11th to the 24th: k kept, m missed, u unknown,
-  // o open, b before; drawn back, f is free
-  const STATES = { k: 'kept', m: 'missed', u: 'unknown', o: 'open', b: 'before' } as const
+  // Two rows of 7 from two strings of states, the 11th to the 24th; drawn back, f is free
   const LETTERS = { kept: 'k', missed: 'm', unknown: 'u', open: 'o', before: 'b', free: 'f' }
   const daysOf = (rows: ReadonlyArray<string>) =>
     Arr.map(Str.split(Arr.join(rows, ''), ''), (letter, index) => ({

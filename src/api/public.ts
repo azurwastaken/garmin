@@ -1181,7 +1181,7 @@ const goalsTool = tool(
     name: 'goals',
     title: 'Read the goals',
     description:
-      "The user's goals (data/goals.json), each as of today: title, why, by, state (open, or reached/dropped and its day), the measure (start, target, its values, progress), the method followed (its actions: text, cue, times a week, a check read from the app's data or null for a tick by hand; each action's last 14 days, its 7- and 28-day rates, its streak of days kept; the verdict: early, unknown, keep, adapt and its weak action, change) and the methods tried with their rate. metrics: the checks a method may use. How it is worked out: guide goals.",
+      "The user's goals (data/goals.json), each as of today: title, why, needs_body (an injury excuses its days), by, state (open, or reached/dropped and its day), the measure (start, target, its values, progress), the method followed (its actions: text, cue, times a week, a check read from the app's data or null for a tick by hand; each action's last 14 days, its 7- and 28-day rates, its streak of days kept; the verdict: early, unknown, keep, adapt and its weak action, change) and the methods tried with their rate. metrics: the checks a method may use. How it is worked out: guide goals.",
     method: 'GET',
     path: '/goals',
     tags: ['goals'],
@@ -1200,7 +1200,7 @@ const saveGoal = tool(
     name: 'save_goal',
     title: 'Create or change a goal',
     description:
-      'Without id: a new goal, from title, why, obstacle, by (its date, not past) and measure (label, unit, start, target), each but title optional. With id: the title, why, obstacle or by given (the others stay), or the state alone: reached or dropped closes the goal that day, open reopens it (a later day starts its method again, the first try kept). A closed goal changes only once reopened; a measure never changes. Write what the user asked for. Returns the goal.',
+      'Without id: a new goal, from title, why, obstacle, needs_body, by (its date, not past) and measure (label, unit, start, target), each but title optional. With id: the title, why, obstacle, needs_body or by given (the others stay), or the state alone: reached or dropped closes the goal that day, open reopens it (a later day starts its method again, the first try kept). A closed goal changes only once reopened; a measure never changes. Write what the user asked for. Returns the goal.',
     method: 'POST',
     path: '/goals',
     tags: ['goals'],
@@ -1216,6 +1216,12 @@ const saveGoal = tool(
       obstacle: opt(
         ObstacleJson.annotate({ description: 'What has stopped them so far, in their words' })
       ),
+      needs_body: opt(
+        Schema.Boolean.annotate({
+          description:
+            'Whether an injury excuses its days; not said: once an action ever read steps or active_min',
+        })
+      ),
       by: opt(GoalInputJson.fields.by.annotate({ description: 'The date it is for, or null' })),
       measure: opt(GoalInputJson.fields.measure),
       state: opt(StateKindJson),
@@ -1230,6 +1236,7 @@ const saveGoal = tool(
             })
           }
           return yield* goals.create({
+            ...fields,
             title: fields.title,
             why: fields.why ?? null,
             obstacle: fields.obstacle ?? null,
@@ -1243,7 +1250,7 @@ const saveGoal = tool(
           })
         }
         const unchanged = Arr.every(
-          [fields.title, fields.why, fields.obstacle, fields.by],
+          [fields.title, fields.why, fields.obstacle, fields.needs_body, fields.by],
           (field) => field === undefined
         )
         if (state !== undefined && unchanged) {
@@ -1251,7 +1258,8 @@ const saveGoal = tool(
         }
         if (state !== undefined || unchanged) {
           return yield* new BadRequest({
-            message: 'Give the state alone, or the title, why, obstacle or by to change.',
+            message:
+              'Give the state alone, or the title, why, obstacle, needs_body or by to change.',
           })
         }
         return yield* goals.edit(id, fields)

@@ -26,8 +26,8 @@ export const daysIn = (span: Span): ReadonlyArray<string> => {
 // first one, or its first one for a night, that night was over before the action existed
 export type DayState = 'kept' | 'missed' | 'unknown' | 'open' | 'before'
 
-// What the app knows as of `today` (a closed goal's: its last day); resting: the days of an
-// illness or an injury, when nobody judges a method
+// What the app knows as of `today` (a closed goal's: its last day); resting: the days nobody judges
+// this goal's method, ill, or injured when it needs the body
 export interface Known {
   readonly today: string
   readonly facts: Facts
@@ -165,6 +165,29 @@ export const weeksOf = (
     Arr.map((row) => weekOf(perWeek)(Arr.reverse(row))),
     Arr.reverse
   )
+
+// A calendar week of an action as a sentence counts it: the days kept, at most the times a week, each
+// of them due, over the days that can be known. held: it has all it asks
+export interface Tally extends Rate {
+  readonly held: boolean
+}
+
+// From its Monday, a day to come still open; `days`: every day of it already gone, and today
+export const tallyOf = (
+  perWeek: number,
+  monday: string,
+  days: ReadonlyArray<{ readonly day: string; readonly state: DayState }>
+): Tally => {
+  const states = new Map(Arr.map(days, ({ day, state }) => [day, state]))
+  const week = Arr.map(daysIn({ from: monday, to: addDays(monday, 6) }), (day) => ({
+    day,
+    state: states.get(day) ?? 'open',
+  }))
+  const { rate } = weekOf(perWeek)(Arr.filter(week, ({ state }) => isKnown(state)))
+  const done = Math.min(rate.done, perWeek)
+  const due = Math.max(rate.due, done)
+  return { done, due, held: due > 0 && done === due }
+}
 
 // The days in a row an action was kept, up to today or yesterday (today not kept yet does not break
 // it), the days it does not ask for (unknown: an illness, no data) skipped. A day missed, or before

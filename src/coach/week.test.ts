@@ -340,6 +340,16 @@ const CASES: ReadonlyArray<{
     ],
   },
   {
+    name: 'no action of the goals kept yet, the week going',
+    inputs: { ...ON_PLAN, goals: { done: 0, due: 10 } },
+    says: ['2 séances faites sur 3, 1 encore à venir.'],
+  },
+  {
+    name: 'no action of the goals kept, the week over',
+    inputs: { ...ON_PLAN, today: day(8), goals: { done: 0, due: 10 } },
+    says: ['1 séance manquée sur 3 prévues.', 'Tu as tenu 0 action de tes objectifs sur 10.'],
+  },
+  {
     name: 'a steady weight',
     inputs: { ...ON_PLAN, weight: { kg_per_week: 0.02 } },
     says: [

@@ -13,7 +13,7 @@ import {
   verdictOf,
 } from './adherence.ts'
 import type { Adherence, Known, Progress, Rate, Span, Verdict } from './adherence.ts'
-import { checkOf, planOf } from './goal.ts'
+import { checkOf, methodsOf, needsBody, planOf } from './goal.ts'
 import type { Action, Goal, GoalList, Measure, Method, Metric, Plan } from './goal.ts'
 
 // What a goal looks like as of a day (its adherence, its verdict, the methods tried), and the
@@ -60,6 +60,8 @@ export interface GoalView {
   readonly title: string
   readonly why: string | null
   readonly obstacle: string | null
+  // An injury excuses its days
+  readonly needs_body: boolean
   readonly by: string | null
   readonly state: Goal['state']
   readonly measure: (Measure & { readonly progress: Progress | null }) | null
@@ -131,6 +133,7 @@ export const goalView = (goal: Goal, known: Known): GoalView => {
     title: goal.title,
     why: goal.why,
     obstacle: goal.obstacle ?? null,
+    needs_body: needsBody(goal),
     by: goal.by,
     state,
     measure: goal.measure && { ...goal.measure, progress },
@@ -143,12 +146,7 @@ export const goalView = (goal: Goal, known: Known): GoalView => {
 export const factsSpan = (goals: GoalList, today: string): Span => ({
   from: Arr.min(
     Arr.append(
-      Arr.flatMap(goals, (goal) =>
-        Arr.map(
-          [...(goal.method === null ? [] : [goal.method]), ...goal.past],
-          (method) => method.from
-        )
-      ),
+      Arr.flatMap(goals, (goal) => Arr.map(methodsOf(goal), (method) => method.from)),
       today
     ),
     Order.String

@@ -95,7 +95,7 @@ export interface WeekInputs {
   readonly strength: { readonly target: number; readonly done: number } | null
   // The pains pinned over the week, by structure
   readonly pains: ReadonlyArray<{ readonly label: string; readonly worst: number }> | null
-  // The goals' actions over the week's days: kept, and kept or missed
+  // The goals' actions: the days kept, at most the times a week, and what the week asks
   readonly goals: { readonly done: number; readonly due: number } | null
   // The weight trend, when measured
   readonly weight: { readonly kg_per_week: number } | null
@@ -675,7 +675,8 @@ const painSays = (facts: Facts) => {
 
 const goalsSays = (facts: Facts) => {
   const goals = facts.inputs.goals
-  return goals === null || goals.due === 0
+  // Nothing kept yet, the week still going: no « 0 action »
+  return goals === null || goals.due === 0 || (goals.done === 0 && facts.when === 'current')
     ? null
     : `Tu as tenu ${plural(goals.done, 'action')} de tes objectifs sur ${goals.due}.`
 }

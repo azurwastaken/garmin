@@ -97,12 +97,18 @@ export const metricsOf = (features: ReadonlyArray<Feature>): ReadonlyArray<Metri
     ? METRICS
     : Arr.filter(METRICS, (metric) => !MEAL_METRICS.has(metric))
 
-// The days of an illness or an injury
+// The days of an illness, and those of an injury for a goal that needs the body
 export const restingDays = (
   statuses: ReadonlyArray<StatusPeriod>,
-  span: Span
+  span: Span,
+  needsBody: boolean
 ): ReadonlySet<string> =>
-  new Set(Arr.filter(daysIn(span), (day) => restingOn(statuses, day) !== null))
+  new Set(
+    Arr.filter(daysIn(span), (day) => {
+      const resting = restingOn(statuses, day)
+      return resting !== null && (needsBody || resting.kind === 'ill')
+    })
+  )
 
 export const factsBetween = Effect.fnUntraced(function* (
   span: Span,
