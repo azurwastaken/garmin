@@ -62,8 +62,11 @@ describe('StandOnKeyboard', () => {
       const focus = vi.spyOn(field, 'focus')
       field.focus()
       // Once on `focus`, once on `focusin`
-      const held = [{ preventScroll: true }]
-      assert.deepStrictEqual(focus.mock.calls, [[], held, held])
+      assert.deepStrictEqual(focus.mock.calls, [
+        [],
+        [{ preventScroll: true }],
+        [{ preventScroll: true }],
+      ])
     })
   )
 

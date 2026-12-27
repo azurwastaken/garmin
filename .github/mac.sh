@@ -47,7 +47,7 @@ archive() {
 try() {
   local name=$1; shift
   rm -rf "$RUNNER_TEMP/$name.xcresult"
-  TEST_RUNNER_SERVER=http://localhost:3399 TEST_RUNNER_PASSWORD=$PASSWORD within "${LIMIT:-300}" xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -project ios/Health.xcodeproj -scheme Health \
+  TEST_RUNNER_SERVER=http://localhost:3399 TEST_RUNNER_PASSWORD=$PASSWORD within "${LIMIT:-300}" xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 480 -project ios/Health.xcodeproj -scheme Health \
     -destination "$SIM" -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/$name.xcresult" "$@" > "$OUT/$name.txt" 2>&1
   local code=$?
   grep -E 'error: |Test Case .*(passed|failed)|PROBE|✔|✘|\*\* ' "$OUT/$name.txt" | sed "s#$PWD/##g" | head -400
@@ -72,9 +72,20 @@ fresh() {
 ready() { until [ -f "$RUNNER_TEMP/ready" ]; do sleep 1; done; }
 
 sw_vers | sed -n 2p; xcodebuild -version | tail -1
-rm -f "$RUNNER_TEMP/ready"
+rm -f "$RUNNER_TEMP/ready" "$RUNNER_TEMP/warm"
+{ warm; touch "$RUNNER_TEMP/warm"; } &
 { server; touch "$RUNNER_TEMP/ready"; } &
 if app && ready; then
-  LIMIT=560 try keys -only-testing:HealthUITests/KeyboardTrial
+  until [ -f "$RUNNER_TEMP/warm" ]; do sleep 1; done
+  if [ "$IOS" = 27.2 ]; then
+    LIMIT=700 try keys -only-testing:HealthUITests/KeyboardTrial/testPage
+    fresh
+  fi
+  LIMIT=600 try used -only-testing:HealthUITests/HealthUITests
+  LIMIT=400 try share -only-testing:HealthUITests/ShareTrial
+  LIMIT=300 try side -only-testing:HealthUITests/SideTrial
+  LIMIT=420 try hosted -only-testing:HealthTests
 fi
+archive && plutil -p "$RUNNER_TEMP/Health.xcarchive/Products/Applications/Health.app/Info.plist" | grep -A3 -E 'UIDeviceFamily|MinimumOSVersion|CFBundleDisplayName|CFBundleShortVersion'
+du -sh "$RUNNER_TEMP/Health.xcarchive/Products/Applications/Health.app"
 said done

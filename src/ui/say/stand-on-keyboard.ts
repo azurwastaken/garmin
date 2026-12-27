@@ -1,4 +1,4 @@
-import { Array as Arr, Effect, Stream } from 'effect'
+import { Effect, Stream } from 'effect'
 import { Mount } from 'effect/ui'
 import { VirtualKeyboard } from 'effect/ui/kit'
 
@@ -11,13 +11,13 @@ const holdPage = (node: HTMLElement) =>
   Effect.acquireRelease(
     Effect.sync(() => {
       const listening = new AbortController()
-      Arr.forEach(['focus', 'focusin'] as const, (event) =>
+      for (const event of ['focus', 'focusin'] as const) {
         node.addEventListener(
           event,
           ({ target }) => VirtualKeyboard.textFieldOf(target)?.focus({ preventScroll: true }),
           { capture: true, signal: listening.signal }
         )
-      )
+      }
       return listening
     }),
     (listening) => Effect.sync(() => listening.abort())
