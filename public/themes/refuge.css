@@ -114,6 +114,8 @@
      a phone */
   --dusk: #faedcf;
   --hill: #d9b47c;
+  /* Over the golden lake where a phone veils it */
+  --honey: #ffbe70;
   --horizon: linear-gradient(var(--dusk), var(--hill) 62%, var(--page));
   --lake-wide: url('/themes/refuge/dawn-wide.webp');
   --lake-square: url('/themes/refuge/dawn-square.webp');
@@ -292,6 +294,7 @@
     --hello-glow: #ffffff;
     --dusk: #ffffff;
     --hill: #ffffff;
+    --honey: #ffffff;
     --roof: #ffffff;
     --pool: #ffffff;
     --shine: #ffffff;
@@ -549,6 +552,7 @@
 :root .shell {
   --edge: 16px;
   --lake: var(--lake-square);
+  --lake-at: 50% 55%;
   /* How far down its picture the water starts, the picture as wide as the screen */
   --shore: 60.4vw;
   --sky-height: clamp(250px, 70vw, 322px);
@@ -736,6 +740,17 @@
     padding: 24px 24px 64px;
   }
 }
+/* Too narrow for the places in the middle, « Dis-moi » beside them */
+@media (min-width: 600px) and (max-width: 819px) {
+  :root .places {
+    grid-template-columns: auto 1fr auto;
+    column-gap: 12px;
+  }
+  :root .places > ul {
+    justify-self: start;
+    gap: 0;
+  }
+}
 @media (min-width: 600px) and (max-width: 759px) {
   :root .say-button {
     width: 44px;
@@ -772,10 +787,8 @@
     z-index: -1;
     height: 240px;
     background:
-      var(--honey, none),
-      var(--lake) 50% 55% / cover no-repeat,
+      var(--lake) var(--lake-at) / cover no-repeat,
       var(--horizon);
-    background-blend-mode: multiply, normal, normal;
     mask:
       linear-gradient(
         to right,
@@ -805,9 +818,14 @@
 }
 /* On a phone, a page without tabs has a clearer sky; the thread's ends where its cards start */
 @media screen and (max-width: 599px) {
-  /* The golden sun, pale, would turn grey under the page's green: the lake under a wash of honey */
-  :root[data-light='golden'] {
-    --honey: linear-gradient(#ffbe70, #ffbe70);
+  /* The golden sun, pale, would turn grey under the page's green: the lake under a wash of honey,
+     but where it is shown clear */
+  :root[data-light='golden'] .shell:not(:has(.home[data-home='board'], .player-running))::before {
+    background:
+      linear-gradient(var(--honey), var(--honey)),
+      var(--lake) var(--lake-at) / cover no-repeat,
+      var(--horizon);
+    background-blend-mode: multiply, normal, normal;
   }
   :root .shell:is([data-place='settings'], :has(.home))::before {
     mask:
@@ -830,19 +848,14 @@
     height: calc(100px + max(12px, env(safe-area-inset-top)));
   }
   /* The moon beside the week's title, not between its two arrows */
-  :root .shell:has(.week-nav)::before {
-    background-position:
-      0 0,
-      50% 30%,
-      0 0;
+  :root .shell:has(.week-nav) {
+    --lake-at: 50% 30%;
   }
 }
+/* On a tablet the sun stands at the far end, past the longest line and its veil */
 @media screen and (min-width: 600px) and (max-width: 1023px) {
-  :root .shell::before {
-    background-position:
-      0 0,
-      15% 55%,
-      0 0;
+  :root .shell {
+    --lake-at: min(0px, 100% + 188px) 55%;
   }
 }
 @media screen and (min-width: 600px) {
@@ -855,8 +868,8 @@
         to right,
         transparent,
         color-mix(in srgb, black 7%, transparent) 110px,
-        color-mix(in srgb, black 47%, transparent) 304px,
-        black 490px
+        color-mix(in srgb, black 47%, transparent) clamp(252px, 100% - 140px, 304px),
+        black clamp(332px, 100% - 60px, 490px)
       ),
       linear-gradient(to top, transparent, black 42%);
     mask-composite: intersect;

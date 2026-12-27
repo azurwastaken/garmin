@@ -40,6 +40,10 @@ final class WebController: UIViewController {
       guard !paths.isEmpty, let url = URL(string: paths.removeFirst(), relativeTo: URL(string: given["SERVER"]!)) else { return }
       web.load(URLRequest(url: url))
     }
+    // The web's own form, filled from here: the simulator does not always show a page's fields to the test
+    button("enter", y: 260) { [unowned self] in
+      web.evaluateJavaScript("{ const field = document.querySelector('input[type=password]'); field.value = 'made-up-only'; field.form.requestSubmit() }")
+    }
     button("later", y: 340) { [unowned self] in web.evaluateJavaScript("window.__shift += 3600000") }
     button("morning", y: 380) { [unowned self] in web.evaluateJavaScript("window.__shift += 16 * 3600000") }
     Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { _ in

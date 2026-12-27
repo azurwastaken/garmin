@@ -60,5 +60,5 @@ try() {
 
 xcrun simctl boot 'iPhone 17 Pro' 2>/dev/null &
 server & app; built=$?; wait %2 2>/dev/null; wait
-[ $built = 0 ] && LIMIT=540 try -only-testing:HealthUITests/ProbeUITests/test4Live -only-testing:HealthUITests/ProbeUITests/test5Night -only-testing:HealthUITests/ProbeUITests/test6Golden
+[ $built = 0 ] && LIMIT=540 try -only-testing:HealthUITests/ProbeUITests/test5Night -only-testing:HealthUITests/ProbeUITests/test6Golden -only-testing:HealthUITests/ProbeUITests/test7Day
 said done

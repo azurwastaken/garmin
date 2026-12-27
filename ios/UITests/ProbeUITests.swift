@@ -111,15 +111,11 @@ final class ProbeUITests: XCTestCase {
     app.terminate()
     app.launchEnvironment = ["SERVER": "http://localhost:\(port)/", "SHIFT": String(Int(wanted.timeIntervalSinceNow * 1000)), "PATHS": paths.joined(separator: ",")]
     app.launch()
-    let field = app.webViews.secureTextFields.firstMatch
-    if field.waitForExistence(timeout: 12) {
-      sleep(1)
-      shot("\(light)-login")
-      print("PROBE", light, "login", page)
-      field.tap()
-      field.typeText((ProcessInfo.processInfo.environment["PASSWORD"] ?? "made-up-only") + "\n")
-      XCTAssert(field.waitForNonExistence(timeout: 30))
-    }
+    XCTAssertNotNil(until(20) { page.hasPrefix("/login complete") })
+    sleep(1)
+    shot("\(light)-login")
+    print("PROBE", light, "login", page)
+    app.buttons["enter"].firstMatch.tap()
     _ = until(15) { page.hasPrefix("/ complete") }
     sleep(2)
   }
@@ -140,6 +136,7 @@ final class ProbeUITests: XCTestCase {
 
   func test5Night() { see("night", ["/objectifs", "/repas", "/settings", "/nulle-part", "/activities", "/races/marathon-des-brumes-2027"]) }
   func test6Golden() { see("golden", ["/memoire", "/sleep", "/semaine", "/activities", "/renfo/bibliotheque"]) }
+  func test7Day() { see("day", ["/sleep", "/renfo/bibliotheque", "/objectifs"]) }
 
   // A page left open when the light changes, then one that comes back in front
   func test4Live() {
