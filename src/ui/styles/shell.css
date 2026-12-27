@@ -417,6 +417,35 @@ html:has(.shell) {
   }
 }
 
+/* The iPhone app shows the page under the clock: what scrolls there is blurred. Where the scroll can
+   drive it (iOS 26 on, unless less motion is asked for), the page's colour comes down with it */
+.shell::after {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  height: env(safe-area-inset-top);
+  backdrop-filter: blur(10px);
+  mask-image: linear-gradient(black 72%, transparent);
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .shell::after {
+      background: var(--page);
+      translate: 0 -100%;
+      animation: under-the-clock linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 64px;
+    }
+  }
+}
+@keyframes under-the-clock {
+  to {
+    translate: 0 0;
+  }
+}
+
 /* The keyboard is up: the bar and the button out of its way at once. They come back a moment after
    the field is left: the tap that leaves it is for the button under the finger. A delay on
    visibility alone, nothing moves: it stands for whoever asked for less motion too. */

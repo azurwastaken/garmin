@@ -239,30 +239,38 @@ const Method = (h: H) =>
 // The model's sources, folded: ATTRIBUTION.md's required lines (CC BY-SA) kept word for word, each
 // source named by its link
 const Credits = (h: H) =>
-  h.details
-    .class('body-credits')
-    .children(
-      h.summary('Sources'),
-      h.p(
-        'Le corps en 3D vient de deux atlas d’anatomie libres. Il est modifié ici (sélection, tendons séparés, compression) et diffusé sous la même licence, CC BY-SA 4.0.'
+  h.details.class('body-credits').children(
+    h.summary('Sources'),
+    h.p(
+      'Le corps en 3D vient de deux atlas d’anatomie libres. Il est modifié ici (sélection, tendons séparés, compression) et diffusé sous la même licence, CC BY-SA 4.0.'
+    ),
+    h.ul.children(
+      h.li(
+        h.a
+          .attrs({ href: 'https://www.z-anatomy.com', target: '_blank', rel: 'noreferrer' })
+          .children('Z-Anatomy'),
+        ', l’atlas, et ',
+        h.a
+          .attrs({
+            href: 'https://github.com/Z-Anatomy/Models-of-human-anatomy',
+            target: '_blank',
+            rel: 'noreferrer',
+          })
+          .children('ses modèles'),
+        h.small('Z-Anatomy – The libre 3D atlas of anatomy – CC BY-SA 4.0')
       ),
-      h.ul.children(
-        h.li(
-          h.a.attr('href', 'https://www.z-anatomy.com').children('Z-Anatomy'),
-          ', l’atlas, et ',
-          h.a
-            .attr('href', 'https://github.com/Z-Anatomy/Models-of-human-anatomy')
-            .children('ses modèles'),
-          h.small('Z-Anatomy – The libre 3D atlas of anatomy – CC BY-SA 4.0')
-        ),
-        h.li(
-          h.a
-            .attr('href', 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html')
-            .children('BodyParts3D'),
-          h.small('BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP')
-        )
+      h.li(
+        h.a
+          .attrs({
+            href: 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html',
+            target: '_blank',
+            rel: 'noreferrer',
+          })
+          .children('BodyParts3D'),
+        h.small('BodyParts3D, © The Database Center for Life Science, CC BY-SA 2.1 JP')
       )
     )
+  )
 
 export const BodyPage = BodyPageDef.make({
   init: () => ({
