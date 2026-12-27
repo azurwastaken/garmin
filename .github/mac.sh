@@ -82,5 +82,6 @@ rm -f "$RUNNER_TEMP/ready"
 { server; touch "$RUNNER_TEMP/ready"; } &
 if app && ready; then
   LIMIT=400 try side -only-testing:HealthUITests/SideTrial
+  LIMIT=600 try keys -only-testing:HealthUITests/KeyboardTrial/testPage
 fi
 said done
