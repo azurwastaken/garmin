@@ -19,6 +19,7 @@ import {
   nowWords,
   otherWords,
   rateWords,
+  readWords,
   regularLine,
   regularWords,
   replacedWords,
@@ -255,6 +256,11 @@ describe('the goals’ words', () => {
     expect(goalsLead([viewOf(three), viewOf(READING)], TODAY)).toBe(
       'Apprendre le piano tient bien. Lire tous les soirs coince sur « Téléphone hors de la chambre ».'
     )
+  })
+
+  test('say where what a check reads comes from', () => {
+    expect(readWords('protein_g').said).toBe('Lu dans tes repas notés')
+    expect(readWords('steps').said).toBe('Lu sur ta montre')
   })
 
   test('say the weeks in a row, and how the last finished one stands in it', () => {

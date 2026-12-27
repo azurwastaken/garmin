@@ -742,6 +742,24 @@ describe('the method and what to do with it', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('leaves the focus in a form opened before the method is started', () => {
+    const { calls } = goalsTrackerOf([WALKING])
+    const { layer } = cardOf(WALKING, {
+      calls: { ...calls, StartMethod: (payload) => later(calls.StartMethod(payload)) },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(button('Proposer trois méthodes'))
+      yield* play.click(button('Commencer celle-ci : Le livre sur l’oreiller'))
+      yield* play.click(settings)
+      const title = heading('Modifier l’objectif', 3)
+      yield* play.expect(title).toBeFocused()
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(notice).toHaveText('Nouvelle méthode à partir d’aujourd’hui.')
+      yield* play.expect(title).toBeFocused()
+    }).pipe(over(layer))
+  })
+
   test.effect('says how to do without the sign-in', () => {
     const { layer } = cardOf(WALKING, { view: { assistant: false } })
     return Effect.gen(function* () {

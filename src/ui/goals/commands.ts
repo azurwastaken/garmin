@@ -1,8 +1,12 @@
+import { Effect } from 'effect'
 import { UiRpc } from 'effect/ui'
 
 import { WebRpcs } from '../../api/rpcs.ts'
 import { GoalsTag } from '../queries/tags.ts'
 import { Api } from '../rpc.ts'
+import { Device } from '../strength/device.ts'
+
+import { timerKey } from './timer.ts'
 
 // The goals' writes from the pages: each one has the goals read again. The plans asked of Claude
 // change nothing.
@@ -48,6 +52,27 @@ export class TickAction extends UiRpc.CommandService<TickAction>()('goals/TickAc
   tag: 'TickAction',
   invalidates: () => [GoalsTag],
 }) {}
+
+// What the timer measured: its start goes once the server has the minutes, the page left meanwhile or not
+export class NoteTimed extends UiRpc.CommandService<NoteTimed>()('goals/NoteTimed', {
+  group: WebRpcs,
+  client: Api,
+  tag: 'TickAction',
+  invalidates: () => [GoalsTag],
+}) {
+  static readonly layerForgetting = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api
+      const device = yield* Device
+      return (tick) =>
+        api.TickAction(tick).pipe(
+          UiRpc.wrap,
+          Effect.tap(() => device.write(timerKey(tick.action), null)),
+          Effect.uninterruptible
+        )
+    })
+  )
+}
 
 export class NoteValue extends UiRpc.CommandService<NoteValue>()('goals/NoteValue', {
   group: WebRpcs,

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Layer } from 'effect'
+import type { Duration } from 'effect'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -9,10 +10,12 @@ import { over } from '../../../test/over.ts'
 import type { DayView, DoseToday, Moment } from '../../day/day.ts'
 import { DAY, dayInput } from '../../day/testing.ts'
 import { dayViewOf } from '../../day/view.ts'
+import { addDays } from '../../days.ts'
 import { FEATURES } from '../../features.ts'
 import type { Home, Theme } from '../../features.ts'
 import { reachedBy } from '../../goals/adherence.ts'
 import { GOAL, PIANO, PLAY, READ, READING } from '../goals/testing.ts'
+import { timerKey } from '../goals/timer.ts'
 import { HomePage } from '../pages/home-page.ts'
 import { deviceOf } from '../strength/testing.ts'
 import { apiOf } from '../testing.ts'
@@ -35,6 +38,15 @@ const actionOf = (over: Pick<Moment, 'id' | 'title' | 'tick'>): Moment => ({
   href: '/objectifs',
   ...over,
 })
+
+// What the server is asked to write
+interface Ticked {
+  readonly id: string
+  readonly action: string
+  readonly day: string
+  readonly done: boolean
+  readonly amount?: number
+}
 
 // Until it is noted: still ahead, or what is now once nothing else of the day is left
 type Until = 'ahead' | 'now'
@@ -61,10 +73,19 @@ const viewOf = (dose: Pick<DoseToday, 'amount' | 'state'>, until: Until): DayVie
   anytime: [playing(dose, until), READING_TODAY],
 })
 
-const homeOf = (home: Home, theme: Theme, until: Until = 'ahead') => {
-  let view = viewOf({ amount: null, state: 'open' }, until)
-  const called: Array<unknown> = []
+const OPEN = { amount: null, state: 'open' } as const
+
+// The home over a day that may change between two reads
+const homeOf = (
+  home: Home,
+  theme: Theme,
+  until: Until = 'ahead',
+  store: Readonly<Record<string, string>> = {}
+) => {
+  const server = { view: viewOf(OPEN, until) }
+  const called: Array<Ticked> = []
   return {
+    server,
     called,
     layer: Layer.mergeAll(
       apiOf({
@@ -74,13 +95,13 @@ const homeOf = (home: Home, theme: Theme, until: Until = 'ahead') => {
             home,
             features: Arr.filter(FEATURES, (feature) => feature !== 'nutrition'),
           }),
-        Day: () => Effect.sync(() => view),
+        Day: () => Effect.sync(() => server.view),
         Dashboard: () => Effect.sync(dashboardOf),
         TickAction: (payload) =>
           Effect.sync(() => {
             called.push(payload)
             const amount = payload.done ? (payload.amount ?? ASKED.target) : null
-            view = viewOf(
+            server.view = viewOf(
               {
                 amount,
                 state: amount === null ? 'open' : (reachedBy(ASKED, amount) ?? 'open'),
@@ -90,10 +111,17 @@ const homeOf = (home: Home, theme: Theme, until: Until = 'ahead') => {
             return READING
           }).pipe(Effect.delay('1 second')),
       }).pipe(Layer.provideMerge(TestHost.layer())),
-      deviceOf().layer
+      deviceOf({ store }).layer
     ),
   }
 }
+
+// Put away, then looked at again once so long has gone by
+const putAway = (time: Duration.Input) =>
+  TestHost.setVisible(false).pipe(
+    Effect.andThen(TestClock.adjust(time)),
+    Effect.andThen(TestHost.setVisible(true))
+  )
 
 const button = (name: string) => HtmlLocator.role('button', { name })
 
@@ -140,6 +168,44 @@ describe('an action with a dose on the home', () => {
       }).pipe(over(layer))
     })
   }
+
+  for (const home of ['dial', 'thread', 'board'] as const) {
+    test.effect(`writes the day drawn after a night with « … » open: ${home}`, () => {
+      const { server, layer, called } = homeOf(home, 'classic')
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(HomePage, {})
+        yield* play.click(button('Autre durée ou minuteur'))
+        const next = addDays(DAY, 1)
+        server.view = { ...server.view, today: next }
+        yield* putAway('10 hours')
+        yield* play.click(button('Fait (45 min)'))
+        yield* TestClock.adjust('1 second')
+        assert.deepStrictEqual(
+          Arr.map(called, ({ day }) => day),
+          [next]
+        )
+      }).pipe(over(layer))
+    })
+  }
+
+  test.effect('starts over once it is counted in another unit, its timer gone', () => {
+    const { server, layer } = homeOf('thread', 'classic', 'ahead', { [timerKey(PLAY)]: '1' })
+    const asked = { unit: 'pages', target: 20, short: 5, step: 5 }
+    return Effect.gen(function* () {
+      yield* TestClock.adjust('12 minutes')
+      const play = yield* HtmlPlay.make(HomePage, {})
+      yield* play.expect(button('Terminer')).toExist()
+      const dose = { asked, ease: null, ...OPEN }
+      const tick = { of: 'action', goal: PIANO, action: PLAY, dose } as const
+      server.view = {
+        ...server.view,
+        anytime: [actionOf({ id: 'action play', title: 'Jouer', tick })],
+      }
+      yield* putAway('2 minutes')
+      yield* play.expect(button('Fait (20 pages)')).toExist()
+      yield* play.expect(button('Terminer')).toBeAbsent()
+    }).pipe(over(layer))
+  })
 
   test.effect('leads from the dial’s centre to its goal', () => {
     const { layer } = homeOf('dial', 'classic', 'now')

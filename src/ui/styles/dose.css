@@ -143,8 +143,10 @@ a.dose-name:hover {
   color: var(--ink-2);
   font: 440 14px/1.42 var(--sans);
 }
+/* On the right, beside « … » while a question is open */
 .dose-state > button.link {
   min-height: 44px;
+  margin-left: auto;
   padding: 0 4px;
 }
 

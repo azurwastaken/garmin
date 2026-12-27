@@ -1,4 +1,4 @@
-import { Clock, Effect, Result, Schema, Stream, String as Str } from 'effect'
+import { Clock, Effect, Layer, Result, Schema, Stream, String as Str } from 'effect'
 import { Command, Component, Subscription, UiSchema } from 'effect/ui'
 import { Html, HtmlCommand } from 'effect/ui/html'
 
@@ -14,7 +14,7 @@ import { Icon } from '../kit/icons.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 import { Device } from '../strength/device.ts'
 
-import { TickAction } from './commands.ts'
+import { NoteTimed, TickAction } from './commands.ts'
 import { DayDot } from './day-dot.ts'
 import { ErrorLine, held } from './parts.ts'
 import { startOf, stopped, timerKey } from './timer.ts'
@@ -30,8 +30,8 @@ const StageJson = UiSchema.TaggedEnum({
   More: {
     day: Schema.String,
     typed: Schema.String,
-    // Why the timer asks for it
-    why: Schema.NullOr(Schema.Literals(['short', 'forgotten'])),
+    // Why the timer asks for it (timed: it measured it, and its start is still kept); null by hand
+    why: Schema.NullOr(Schema.Literals(['timed', 'short', 'forgotten'])),
   },
   // The timer's start and the clock, epoch ms
   Running: { at: Schema.Finite, now: Schema.Finite },
@@ -51,6 +51,7 @@ const DoseEntryMessage = UiSchema.TaggedEnum({
   StoppedTimer: { now: Schema.Finite },
   SucceededWrite: {},
   FailedWrite: { reason: Schema.String },
+  MovedFocus: { away: Schema.Boolean },
 })
 type H = Html.H<typeof DoseEntryMessage.Type>
 
@@ -88,7 +89,7 @@ const StopTimer = Command.make(
   })
 )
 
-// Once what it measured is written, or asked for: until then a page left loses nothing
+// Once a duration is asked for, or what it measured is given up (NoteTimed, once it is written)
 const ForgetTimer = Command.make(
   'ForgetTimer',
   ofAction,
@@ -117,7 +118,14 @@ const focusStop = HtmlCommand.focus(Stop, silent, inPlace)
 // Brought into view: it may be under the edge of a phone
 const focusField = HtmlCommand.focus(Field, silent)
 
+// « … » opened by hand and still empty asks nothing: it goes with the day drawn
+type Asked = Extract<typeof StageJson.Type, { readonly _tag: 'More' }>
+const isEmpty = ({ why, typed }: Asked) => why === null && typed === ''
+const askedDay = (stage: typeof StageJson.Type, today: string) =>
+  stage._tag === 'More' && !isEmpty(stage) ? stage.day : today
+
 const WHY = {
+  timed: null,
   short: 'Moins d’une minute. Indique une durée en minutes.',
   forgotten: 'Plus de quatre heures. Indique une durée en minutes.',
 } as const
@@ -166,6 +174,8 @@ const Noted = (
     readonly amount: number
     readonly asked: Dose
     readonly pending: boolean
+    // A question is still open under it: « … » closes it
+    readonly asks: boolean
   }
 ) => {
   const { title, note } = notedWords(props.state, props.amount, props.asked)
@@ -181,9 +191,22 @@ const Noted = (
         .attrs({ type: 'button', 'aria-disabled': held(props.pending) })
         .class('link')
         .on('click', DoseEntryMessage.ClickedUndo())
-        .children('Annuler')
+        .children('Annuler'),
+      props.asks && Toggle(h, props.asked.unit, { open: true, pending: props.pending })
     )
 }
+
+const Toggle = (h: H, unit: string, model: { readonly open: boolean; readonly pending: boolean }) =>
+  h.button
+    .attrs({
+      type: 'button',
+      'aria-expanded': `${model.open}`,
+      'aria-disabled': held(model.pending),
+      'aria-label': unit === 'min' ? 'Autre durée ou minuteur' : otherWords(unit),
+    })
+    .class('icon-button')
+    .on('click', DoseEntryMessage.ToggledMore())
+    .children(Icon(h, 'ellipsis', 18))
 
 // The target first, or its short version on a hard day: the first of the two is the one to take
 const Buttons = (
@@ -206,30 +229,24 @@ const Buttons = (
         .ref(First)
         .class('primary'),
       button(ease === null ? short : whole).class('secondary'),
-      h.button
-        .attrs({
-          type: 'button',
-          'aria-expanded': `${model.open}`,
-          'aria-label': asked.unit === 'min' ? 'Autre durée ou minuteur' : otherWords(asked.unit),
-        })
-        .class('icon-button')
-        .on('click', DoseEntryMessage.ToggledMore())
-        .children(Icon(h, 'ellipsis', 18))
+      Toggle(h, asked.unit, model)
     )
 }
 
 const More = (
   h: H,
-  stage: Extract<typeof StageJson.Type, { readonly _tag: 'More' }>,
+  stage: Asked,
   options: { readonly unit: string; readonly today: string; readonly pending: boolean }
 ) => {
   const { unit, today, pending } = options
   const other = `${otherWords(unit)} (${unit})`
+  const day = askedDay(stage, today)
+  const why = stage.why === null ? null : WHY[stage.why]
   return h.div
     .key('more')
     .class('dose-commands')
     .children(
-      stage.why !== null && h.p.class('dose-hint').children(WHY[stage.why]),
+      why !== null && h.p.class('dose-hint').children(why),
       unit === 'min' &&
         h.button
           .attrs({ type: 'button', 'aria-disabled': held(pending) })
@@ -241,7 +258,7 @@ const More = (
         .on('submit', DoseEntryMessage.SubmittedTyped())
         .children(
           h.label.class('dose-field').children(
-            stage.day === today ? other : `${other}, ${longDay(stage.day)}`,
+            day === today ? other : `${other}, ${longDay(day)}`,
             h.input
               .ref(Field)
               .attrs({ type: 'text', inputmode: 'decimal', autocomplete: 'off' })
@@ -277,6 +294,8 @@ const DoseEntryNoDeps = Html.component({
     error: Schema.NullOr(Schema.String),
     // What was just done, for a screen reader; shown when it is about another day than the one drawn
     said: Schema.Struct({ words: Schema.String, shown: Schema.Boolean }),
+    // The focus went elsewhere in the page: a late answer leaves it there
+    away: Schema.Boolean,
   }),
   message: DoseEntryMessage,
   // Back starts it anew: a write is not under way any more, a timer is read again
@@ -288,6 +307,7 @@ const DoseEntryNoDeps = Html.component({
       pending: null,
       error: null,
       said: { words: '', shown: false },
+      away: false,
     }).run(
       ...($.props.dose.asked.unit === 'min' ? [RestoreTimer.make({ action: $.props.action })] : [])
     ),
@@ -296,54 +316,63 @@ const DoseEntryNoDeps = Html.component({
     const { stage, pending } = $.model
     const { unit } = dose.asked
     const silently = { words: '', shown: false }
+    const asked = askedDay(stage, today)
     // The day's amount, or null to take it back. The stage stays under it, for the case it is refused
-    const write = (over: typeof stage, day: string, amount: number | null) =>
-      $.evolve({ stage: over, pending: { day, amount }, error: null, said: silently }).run(
-        TickAction.make({
-          id: goal,
-          action,
-          day,
-          done: amount !== null,
-          ...(amount === null ? {} : { amount }),
-        }).pipe(
-          Command.match({
-            onSuccess: () => DoseEntryMessage.SucceededWrite(),
-            onFailure: (error) => DoseEntryMessage.FailedWrite({ reason: failureOf(error) }),
-          }),
-          Command.afterRefetch(REFETCH_BUDGET)
-        ),
-        amount === null ? focusFirst : focusUndo
+    const write = (over: typeof stage, day: string, amount: number | null) => {
+      const tick = {
+        id: goal,
+        action,
+        day,
+        done: amount !== null,
+        ...(amount === null ? {} : { amount }),
+      }
+      const settled = Command.match({
+        onSuccess: () => DoseEntryMessage.SucceededWrite(),
+        onFailure: (error: { readonly _tag: string; readonly message: string }) =>
+          DoseEntryMessage.FailedWrite({ reason: failureOf(error) }),
+      })
+      const timed = amount !== null && over._tag === 'More' && over.why === 'timed'
+      return $.evolve({ stage: over, pending: { day, amount }, error: null, said: silently }).run(
+        timed
+          ? NoteTimed.make(tick).pipe(settled, Command.afterRefetch(REFETCH_BUDGET))
+          : TickAction.make(tick).pipe(settled, Command.afterRefetch(REFETCH_BUDGET)),
+        // « Annuler » is there once today is noted, by this write or before
+        amount === null || (day !== today && dose.amount === null) ? focusFirst : focusUndo
       )
+    }
     return DoseEntryMessage.match(message, {
       RestoredTimer: ({ at, now }) =>
         at === null || stage._tag !== 'Idle'
           ? $.model
           : $.evolve({ stage: StageJson.Running({ at, now }) }),
       // One write at a time: a double tap never sends two
-      ClickedAmount: ({ amount }) =>
-        pending === null
-          ? write(stage, stage._tag === 'More' ? stage.day : today, amount)
-          : $.model,
+      ClickedAmount: ({ amount }) => (pending === null ? write(stage, asked, amount) : $.model),
       ClickedUndo: () => (pending === null ? write(stage, today, null) : $.model),
-      ToggledMore: () =>
-        stage._tag === 'More'
+      ToggledMore: () => {
+        if (pending !== null) {
+          return $.model
+        }
+        return stage._tag === 'More'
           ? $.evolve({ stage: StageJson.Idle(), error: null, said: silently }).run(
-              ForgetTimer.make({ action })
+              ...(stage.why === 'timed' ? [ForgetTimer.make({ action })] : []),
+              // Under « Fait », « … » goes with the question it closes
+              ...(dose.amount === null ? [] : [focusUndo])
             )
           : $.evolve({
               stage: StageJson.More({ day: today, typed: '', why: null }),
               error: null,
               said: silently,
-            }),
+            })
+      },
       UpdatedTyped: ({ typed }) =>
-        stage._tag === 'More' ? $.evolve({ stage: { ...stage, typed } }) : $.model,
+        stage._tag === 'More' ? $.evolve({ stage: { ...stage, day: asked, typed } }) : $.model,
       SubmittedTyped: () => {
         if (stage._tag !== 'More' || pending !== null) {
           return $.model
         }
         return Result.match(amountTyped(stage.typed, otherWords(unit)), {
           onFailure: (error) => $.evolve({ error }),
-          onSuccess: (amount) => write(stage, stage.day, amount),
+          onSuccess: (amount) => write(stage, asked, amount),
         })
       },
       ClickedStart: () => (pending === null ? $.run(StartTimer.make({ action })) : $.model),
@@ -363,7 +392,7 @@ const DoseEntryNoDeps = Html.component({
         const end = stopped(stage.at, now)
         return end.kind === 'timed'
           ? write(
-              StageJson.More({ day: end.day, typed: fieldNumber(end.minutes), why: null }),
+              StageJson.More({ day: end.day, typed: fieldNumber(end.minutes), why: 'timed' }),
               end.day,
               end.minutes
             )
@@ -391,21 +420,23 @@ const DoseEntryNoDeps = Html.component({
                     : notedSaid(reachedBy(dose.asked, amount) ?? 'open', amount, unit),
                 shown: false,
               }
-        // The question it answers goes; one about another day stays
-        const asking = stage._tag === 'More' && stage.day !== day
-        return $.evolve({ stage: asking ? stage : StageJson.Idle(), pending: null, said }).run(
-          ...(stage._tag === 'More' && !asking ? [ForgetTimer.make({ action })] : []),
-          ...(said.shown ? [dose.amount === null ? focusFirst : focusUndo] : [])
-        )
+        // The question it answers goes; one about another day stays, and any once today is taken back
+        const asking =
+          stage._tag === 'More' && !isEmpty(stage) && (stage.day !== day || amount === null)
+        return $.evolve({ stage: asking ? stage : StageJson.Idle(), pending: null, said })
       },
       // The way back to where it was asked from, what was measured or typed still there
       FailedWrite: ({ reason }) => {
         const refused = $.evolve({ pending: null, error: reason })
+        if ($.model.away) {
+          return refused
+        }
         if (pending?.amount === null) {
           return refused.run(focusUndo)
         }
         return refused.run(stage._tag === 'More' ? focusField : focusFirst)
       },
+      MovedFocus: ({ away }) => $.evolve({ away }),
     })
   },
   subscriptions: ({ model }) => [
@@ -421,10 +452,7 @@ const DoseEntryNoDeps = Html.component({
       writing === null || amount === null ? dose.state : (reachedBy(dose.asked, amount) ?? 'open')
     const words = actionWords(text, dose.asked)
     // Today noted meanwhile from its row of days: what the timer asks and what was typed stay
-    const asks =
-      stage._tag === 'More' &&
-      writing === null &&
-      (amount === null || stage.day !== today || stage.why !== null || stage.typed !== '')
+    const asks = stage._tag === 'More' && writing === null && (amount === null || !isEmpty(stage))
     const now = () => {
       if (stage._tag === 'Running') {
         return [Running(h, Math.max(0, stage.now - stage.at) / 1000)]
@@ -435,13 +463,15 @@ const DoseEntryNoDeps = Html.component({
               dose.ease !== null && h.p.key('ease').class('dose-hint').children(dose.ease),
               Buttons(h, dose, { open: stage._tag === 'More', pending }),
             ]
-          : [Noted(h, { state, amount, asked: dose.asked, pending })]),
+          : [Noted(h, { state, amount, asked: dose.asked, pending, asks })]),
         asks && More(h, stage, { unit: dose.asked.unit, today, pending }),
       ]
     }
     return h.div
       .class('dose-today')
       .attrs({ role: 'group', 'aria-label': words })
+      .on('focusin', () => DoseEntryMessage.MovedFocus({ away: false }))
+      .on('focusout', ({ within }) => DoseEntryMessage.MovedFocus({ away: !within }))
       .children(
         Name(h, { words, detail, href }),
         ...now(),
@@ -456,4 +486,6 @@ const DoseEntryNoDeps = Html.component({
   },
 })
 
-export const DoseEntry = DoseEntryNoDeps.pipe(Component.provide(TickAction.layer))
+export const DoseEntry = DoseEntryNoDeps.pipe(
+  Component.provide(Layer.mergeAll(TickAction.layer, NoteTimed.layerForgetting))
+)
