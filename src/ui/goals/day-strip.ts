@@ -121,9 +121,15 @@ const Cell = (
 const Entry = (
   h: H,
   { day, dose, amount, field }: Opened,
-  options: { readonly today: string; readonly pending: boolean; readonly error: string | null }
+  options: {
+    readonly today: string
+    // The day under write, one at a time
+    readonly writing: string | null
+    readonly error: string | null
+  }
 ) => {
-  const { today, pending, error } = options
+  const { today, writing, error } = options
+  const pending = writing !== null
   const { unit } = dose
   const button = (word: string, value: number) =>
     h.button
@@ -161,6 +167,7 @@ const Entry = (
             h.input
               .attrs({ type: 'text', inputmode: 'decimal', autocomplete: 'off' })
               .value(field)
+              .attr('readonly', writing === day ? '' : undefined)
               .on('input', ({ value }) => DayStripMessage.UpdatedTyped({ typed: value }))
           ),
           h.button
@@ -276,7 +283,7 @@ const DayStripNoDeps = Html.component({
   view: (h, model) => {
     const { days, today, since } = h.props
     const opened = openedOf(days, model.open)
-    const pending = model.pending !== null
+    const writing = model.pending?.day ?? null
     const { error } = model
     const inPanel = error !== null && error.day === opened?.day
     const edge = (day: Option.Option<ShownDay>) =>
@@ -295,11 +302,11 @@ const DayStripNoDeps = Html.component({
               today,
               noted: since !== null && day.day >= since,
               opened: day.day === opened?.day,
-              writing: model.pending?.day ?? null,
+              writing,
             })
           )
         ),
-      opened !== null && Entry(h, opened, { today, pending, error: inPanel ? error.words : null }),
+      opened !== null && Entry(h, opened, { today, writing, error: inPanel ? error.words : null }),
       ErrorLine(h, error === null || inPanel ? null : saidOf(error, today)),
       h.p.key('said').class('sr-only').attr('role', 'status').children(model.said)
     )

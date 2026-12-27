@@ -14,6 +14,7 @@ import { Refused } from '../../api/rpcs.ts'
 import { dayNoteOf, METRICS, openOf, withTick } from '../../goals/goal.ts'
 import type { Goal, Tick } from '../../goals/goal.ts'
 import { GetGoals } from '../queries/get-goals.ts'
+import { Device } from '../strength/device.ts'
 import { deviceOf } from '../strength/testing.ts'
 import { apiOf } from '../testing.ts'
 
@@ -225,11 +226,16 @@ describe('an entry left open', () => {
 describe('a timer', () => {
   const START = at(`${TODAY}T09:00`)
 
-  for (const { name, after } of [
-    { name: 'before it is answered', after: '100 millis' },
-    { name: 'before the goals are read again', after: '300 millis' },
+  for (const { name, after, away } of [
+    { name: 'its page left before it is answered', after: '100 millis', away: '10 minutes' },
+    {
+      name: 'its page left before the goals are read again',
+      after: '300 millis',
+      away: '10 minutes',
+    },
+    { name: 'the next page drawn before it is answered', after: '100 millis', away: '0 millis' },
   ] as const) {
-    test.effect(`stopped, never goes on, its page left ${name}`, () => {
+    test.effect(`stopped, never goes on, ${name}`, () => {
       const { called, server, device, layer } = serverOf({}, started(START))
       return Effect.gen(function* () {
         yield* TestClock.setTime(minutesAfter(START, 20))
@@ -239,7 +245,7 @@ describe('a timer', () => {
         yield* play.click(button('Terminer'))
         yield* TestClock.adjust(after)
         yield* play.click(turn)
-        yield* TestClock.adjust('10 minutes')
+        yield* TestClock.adjust(away)
         yield* play.click(turn)
         yield* TestClock.adjust('2 seconds')
         yield* play.expect(timer).toBeAbsent()
@@ -249,6 +255,52 @@ describe('a timer', () => {
       }).pipe(over(layer))
     })
   }
+
+  test.effect('goes on in a browser that keeps nothing, its minutes written the same', () => {
+    const { server, layer } = serverOf()
+    const forgetful = Layer.effect(
+      Device,
+      Effect.map(Device, (device) => ({ ...device, write: () => Effect.void }))
+    )
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(START)
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(more)
+      yield* play.click(button('Démarrer le minuteur'))
+      yield* TestClock.adjust('20 minutes')
+      yield* play.expect(timer).toHaveText('20:00')
+      yield* play.click(button('Terminer'))
+      assert.strictEqual(amountOn(server, TODAY), 20)
+    }).pipe(over(forgetful.pipe(Layer.provideMerge(layer))))
+  })
+
+  test.effect('stopped, says its minutes until the goals are read again', () => {
+    const { server, layer } = serverOf({}, started(START))
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(minutesAfter(START, 20))
+      const play = yield* HtmlPlay.make(Page, {})
+      server.reads = '2 seconds'
+      yield* play.click(button('Terminer'))
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(state).toHaveText('Sauvé · 20 minLa journée compte.')
+    }).pipe(over(layer))
+  })
+
+  test.effect('goes on in its tab when a duration is typed in another', () => {
+    const { device, server, layer } = serverOf()
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(START)
+      const second = yield* HtmlPlay.make(Page, {})
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(more)
+      yield* play.click(button('Démarrer le minuteur'))
+      yield* second.click(more)
+      yield* second.type(other, '30')
+      yield* second.click(button('Valider'))
+      assert.strictEqual(amountOn(server, TODAY), 30)
+      assert.isTrue(device.store.has(timerKey(PLAY)))
+    }).pipe(over(layer))
+  })
 
   test.effect('goes on in its tab when « … » is closed in another', () => {
     const { device, layer } = serverOf()
@@ -276,9 +328,13 @@ describe('a timer', () => {
       yield* TestClock.setTime(minutesAfter(start, 60))
       const play = yield* HtmlPlay.make(Page, {})
       yield* play.click(button('Terminer'))
+      // Held, its field with it: an answer never erases what was typed meanwhile
+      yield* play.expect(forEve).toHaveAttribute('readonly', '')
+      yield* play.expect(more).toHaveAttribute('aria-disabled', 'true')
       yield* play.click(more)
       yield* TestClock.adjust('1 second')
       yield* play.expect(forEve).toHaveValue('60')
+      yield* play.expect(forEve).toHaveAttribute('readonly', false)
       server.refuses = false
       yield* play.click(button('Valider'))
       yield* TestClock.adjust('1 second')
@@ -360,6 +416,7 @@ describe('a question under a day already noted', () => {
       server.writes = '1 second'
       yield* play.click(button('Valider'))
       yield* play.expect(button('Annuler')).toBeFocused()
+      yield* play.expect(more).toHaveAttribute('aria-disabled', 'true')
       yield* play.focus(elsewhere)
       yield* TestClock.adjust('1 second')
       yield* play.expect(forEve).toBeAbsent()

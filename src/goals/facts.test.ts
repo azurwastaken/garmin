@@ -112,6 +112,7 @@ describe('factsOf', () => {
       ['2026-12-03', 'travel'],
     ])
     const holiday = { ...cold, kind: 'holiday' } as const
+    expect(Arr.fromIterable(awayDays([holiday, trip], SPAN))).toHaveLength(3)
     expect(Arr.fromIterable(awayDays([holiday, ankle], SPAN))).toStrictEqual([
       ['2026-12-01', 'holiday'],
     ])

@@ -324,9 +324,12 @@ describe('the seven days of an action', () => {
       yield* play.click(button('Fait (45 min)'))
       yield* play.expect(button('Court (10 min)')).toHaveAttribute('aria-disabled', 'true')
       yield* play.click(button('Court (10 min)'))
+      // Its panel goes with the answer, and what would be typed in it meanwhile
+      yield* play.expect(other).toHaveAttribute('readonly', '')
       // Another day opened while the first is written
       yield* play.click(button('mardi 22 décembre, sauvé'))
       yield* play.expect(close).toBeFocused()
+      yield* play.expect(other).toHaveAttribute('readonly', false)
       yield* TestClock.adjust('1 second')
       yield* play.expect(missedDay('tenu')).toExist()
       yield* play.expect(said).toHaveText('23 décembre. Fait. 45 min')

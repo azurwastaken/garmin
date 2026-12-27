@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import type { Series, Verdict } from '../../goals/adherence.ts'
 import type { Goal } from '../../goals/goal.ts'
 
-import { PLAY, PLAYING, READING, TODAY, viewOf } from './testing.ts'
+import { PLAY, PLAYING, READ, READING, TODAY, viewOf } from './testing.ts'
 import {
   adviceWords,
   byWords,
@@ -237,6 +237,10 @@ describe('the goals’ words', () => {
       'Encore deux fois pour tenir ta semaine.'
     )
     expect(lead(asked(three, { per_week: 3, unit: 'pages' }))).toBe('Ta semaine est tenue.')
+    // Every day left is needed: today and the three after it
+    expect(lead(asked(three, { per_week: 7, from: '2026-12-21' }))).toBe(
+      'Encore quatre séances pour tenir ta semaine.'
+    )
     // Begun on Tuesday, nothing done: five times are asked of the four days left
     expect(lead({ ...asked(PLAYING, { per_week: 7, from: '2026-12-22' }), ticks: [] })).toBe(
       'Apprendre le piano vient de commencer.'
@@ -248,6 +252,16 @@ describe('the goals’ words', () => {
         ticks: [whole('2026-12-21'), whole('2026-12-22'), whole(TODAY)],
       })
     ).toBe('Apprendre le piano vient de commencer.')
+    // Two actions, both as well kept: the week of one would not be the goal's
+    const both: Goal = {
+      ...three,
+      method: three.method && {
+        ...three.method,
+        actions: Arr.flatMap(three.method.actions, (one) => [one, { ...one, id: READ }]),
+      },
+      ticks: Arr.flatMap(three.ticks, (tick) => [tick, { ...tick, action: READ }]),
+    }
+    expect(lead(both)).toBe('Apprendre le piano tient bien.')
     // A method that asks for a decision says so first, and two goals each say how they go
     expect(lead(PLAYING)).toBe('Apprendre le piano coince sur « Jouer ».')
     expect(goalsLead([viewOf(three), viewOf(READING)])).toBe(

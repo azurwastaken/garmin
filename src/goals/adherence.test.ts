@@ -881,6 +881,7 @@ describe('the weeks in a row', () => {
     ['as for one missed', `${four} 1/5`, '4 0 joker'],
     ['once: the one after ends the row', `${four} 1/5 1/5`, '0 0 lost'],
     ['the row goes on after it', `${four} 1/5 5/5`, '5 0 held'],
+    ['the next one takes four more', `${four} 5/5 5/5 5/5`, '7 1 held'],
     ['two at most', `${four} ${four} ${four}`, '12 2 held'],
     ['two weeks missed on two jokers', `${four} ${four} 1/5 1/5`, '8 0 joker'],
     ['earned by the very week it saves, at 80 %', '5/5 5/5 5/5 4/5', '3 0 joker'],

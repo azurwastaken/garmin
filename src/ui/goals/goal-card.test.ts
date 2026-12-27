@@ -600,6 +600,7 @@ describe('the measure', () => {
       // A cut network's own words are English: the page says it in its own
       yield* play.expect(folded('alert')).toHaveText('Le serveur ne répond pas.')
       yield* play.expect(books).toHaveValue('2')
+      yield* play.expect(books).toHaveAttribute('readonly', false)
     }).pipe(over(layer))
   })
 
@@ -993,6 +994,11 @@ describe('a form in place of the card', () => {
       yield* play.expect(radio('Demande le corps', 'Non')).toBeChecked()
       yield* play.expect(days).toHaveValue('28')
       yield* play.click(radio('Demande le corps', 'Oui'))
+      yield* play.click(radio('Demande le corps', 'Non'))
+      yield* play.expect(radio('Demande le corps', 'Non')).toBeChecked()
+      yield* play.click(radio('Demande le corps', 'Oui'))
+      yield* play.click(radio('Priorité', 'En avant'))
+      yield* play.expect(radio('Priorité', 'En avant')).toBeChecked()
       yield* play.click(radio('Priorité', 'En entretien'))
       yield* play.type(days, '400')
       yield* play.submit(days)

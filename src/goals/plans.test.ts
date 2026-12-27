@@ -315,6 +315,15 @@ describe('the last day of a method tried', () => {
     }
   })
 
+  test('adapted: the last day of the form before was a whole one, its miss counts', () => {
+    // Kept the 2nd to the 7th, missed the 8th, adapted the 9th
+    const followed = ticked(1, 2, 3, 4, 5, 6)
+    const action = followed.method?.actions[0]?.id ?? followed.id
+    const to = { ...READING, cue: 'au lit' }
+    const adapted = Result.getOrThrow(withAction(open(followed), action, to, at(8)))
+    expect(goalView(adapted, none(dayOf(8))).followed?.forms[0]?.share).toBe(6 / 7)
+  })
+
   test('replaced once its target was raised: its rate still the one on its card', () => {
     const dose = { unit: 'min', target: 45, short: 10, step: 5 }
     const studying = { ...READING, per_week: 5, dose }

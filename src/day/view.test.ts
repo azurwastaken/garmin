@@ -1010,6 +1010,11 @@ describe('a goal’s action today', () => {
       { ticks: ['12'], today: '13', perWeek: 7, from: '2026-12-12' },
       ['now'],
     ],
+    [
+      'begun today, a Sunday: its week asks nothing yet, nor is it held',
+      { ticks: [], today: '13', from: '2026-12-13' },
+      ['now'],
+    ],
     ['kept today, the third', { ticks: ['07', '09', '11'], today: '11' }, ['done']],
     ['kept today, past the three', { ticks: ['07', '08', '09', '11'], today: '11' }, ['done']],
   ]

@@ -319,6 +319,7 @@ describe('the entry of a dose', () => {
       // Closed by hand, it is given up
       yield* play.click(more)
       yield* play.expect(other).toBeAbsent()
+      yield* play.expect(alert).toBeAbsent()
       assert.isFalse(device.store.has(timerKey(PLAY)))
     }).pipe(over(layer))
   })

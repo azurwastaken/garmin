@@ -4,6 +4,7 @@ import { Html, HtmlCommand } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
+import type { Instant } from '../../caffeine/intake.ts'
 import type { DoseToday } from '../../day/day.ts'
 import { duration, longDay } from '../../format.ts'
 import { reachedBy } from '../../goals/adherence.ts'
@@ -49,6 +50,7 @@ const DoseEntryMessage = UiSchema.TaggedEnum({
   Ticked: { now: Schema.Finite },
   ClickedStop: {},
   StoppedTimer: { now: Schema.Finite },
+  LostStart: {},
   SucceededWrite: {},
   FailedWrite: { reason: Schema.String },
   MovedFocus: { away: Schema.Boolean },
@@ -104,6 +106,16 @@ const seconds = Stream.tick('1 second').pipe(
   Stream.mapEffect(() => Clock.currentTimeMillis),
   Stream.map((now) => DoseEntryMessage.Ticked({ now }))
 )
+
+// Says when the start this entry counts from is gone: the page left before had its minutes written,
+// and was answered once this one was drawn. A browser that keeps nothing never had one
+const lostStart = (action: Instant) =>
+  Stream.tick('1 second').pipe(
+    Stream.mapEffect(() => Effect.flatMap(Device, (device) => device.read(timerKey(action)))),
+    Stream.dropWhile((kept) => kept === null),
+    Stream.filter((kept) => kept === null),
+    Stream.map(() => DoseEntryMessage.LostStart())
+  )
 
 // The control a tap takes away leaves the focus to the one that comes in its place
 const First = Html.ref('First', 'button')
@@ -263,6 +275,7 @@ const More = (
               .ref(Field)
               .attrs({ type: 'text', inputmode: 'decimal', autocomplete: 'off' })
               .value(stage.typed)
+              .attr('readonly', pending ? '' : undefined)
               .on('input', ({ value }) => DoseEntryMessage.UpdatedTyped({ typed: value }))
           ),
           h.button
@@ -420,9 +433,8 @@ const DoseEntryNoDeps = Html.component({
                     : notedSaid(reachedBy(dose.asked, amount) ?? 'open', amount, unit),
                 shown: false,
               }
-        // The question it answers goes; one about another day stays, and any once today is taken back
-        const asking =
-          stage._tag === 'More' && !isEmpty(stage) && (stage.day !== day || amount === null)
+        // The question it answers goes; any stays once today is taken back
+        const asking = stage._tag === 'More' && !isEmpty(stage) && amount === null
         return $.evolve({ stage: asking ? stage : StageJson.Idle(), pending: null, said })
       },
       // The way back to where it was asked from, what was measured or typed still there
@@ -436,11 +448,13 @@ const DoseEntryNoDeps = Html.component({
         }
         return refused.run(stage._tag === 'More' ? focusField : focusFirst)
       },
+      LostStart: () => (stage._tag === 'Running' ? $.evolve({ stage: StageJson.Idle() }) : $.model),
       MovedFocus: ({ away }) => $.evolve({ away }),
     })
   },
-  subscriptions: ({ model }) => [
+  subscriptions: ({ model, props }) => [
     model.stage._tag === 'Running' && Subscription.make('seconds', seconds),
+    model.stage._tag === 'Running' && Subscription.make('start', props.action, lostStart),
   ],
   view: (h, model) => {
     const { dose, today, text, detail, href } = h.props
