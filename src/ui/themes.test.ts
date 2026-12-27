@@ -1298,8 +1298,9 @@ layer(Project.layer)((test) => {
           ...definedIn(css[theme]),
           ...definedIn(shared),
           ...Arr.flatMap(ui, (source) => setIn(source)),
-          // Written on the sheet by Effect UI's VirtualKeyboard, while a phone's keyboard is up
+          // Written on « Dis-moi » by StandOnKeyboard (ui/say)
           'keyboard-inset',
+          'keyboard-top',
         ])
         // By the pages, by the shared rules, by the theme's own
         const read = new Set([...properties, ...readIn(shared), ...readIn(css[theme])])
@@ -1471,12 +1472,33 @@ layer(Project.layer)((test) => {
           // The page's last line stays above the bar
           expect(at(undefined, '.view', 'padding')).toContain('var(--bar)')
           expect(at(undefined, '.view', 'padding')).toContain('env(safe-area-inset-bottom)')
-          // « Dis-moi » stands on the keyboard, its button in sight
-          for (const property of ['inset', 'max-height']) {
-            expect(at(undefined, '.say:popover-open', property), property).toContain(
-              'var(--keyboard-inset, 0px)'
-            )
+          // « Dis-moi » goes down behind the keyboard, what it holds stands on it, its top in sight
+          expect(at(undefined, '.say:popover-open', 'inset')).toContain('var(--keyboard-top, 0px)')
+          for (const covered of ['var(--keyboard-inset, 0px)', 'var(--keyboard-top, 0px)']) {
+            expect(at(undefined, '.say:popover-open', 'padding')).toContain(covered)
+            expect(at(undefined, '.say:popover-open', 'scroll-padding-bottom')).toContain(covered)
           }
+          // A phone on its side has it so too: the panel asks for a window both wide and high
+          const panel = Arr.filter(
+            rules,
+            (d) =>
+              d.within.at(-1) === '.say:popover-open' &&
+              Arr.some(d.within, Str.includes('min-width'))
+          )
+          expect(panel.length).toBeGreaterThan(0)
+          for (const d of panel) {
+            expect(Arr.join(d.within, ' '), d.property).toContain('(min-height: 500px)')
+          }
+          // Under that height a list that scrolls within would leave its field a slit
+          expect(at('@media (max-height: 499px)', '.say-body', 'overflow')).toBe('visible')
+          // A tablet's panel ends above its keyboard
+          expect(
+            at(
+              '@media (min-width: 600px) and (min-height: 500px)',
+              '.say:popover-open',
+              'max-height'
+            )
+          ).toContain('var(--keyboard-inset, 0px)')
           const corners = Arr.filter(rules, (d) =>
             Str.startsWith(d.within.at(-1) ?? '', '.maplibregl-pseudo-fullscreen')
           )

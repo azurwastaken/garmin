@@ -44,9 +44,15 @@ import XCTest
 
   /// Claude fails on it here, and the words are kept all the same
   private func saySomething() {
+    let behind = site.staticTexts["À retenir"], place = behind.frame
     site.buttons["Dis-moi"].tap()
     let field = there(site.textViews["Dis-moi"])
     field.tap()
+    there(app.keyboards.firstMatch)
+    // The sheet stands on the keyboard, its top in sight, and iOS has not pushed the page behind
+    XCTAssert(site.buttons["Fermer"].isHittable)
+    XCTAssertEqual(behind.frame, place)
+    picture("say-open")
     field.typeText("appeler le plombier")
     picture("say")
     site.buttons["Envoyer"].tap()

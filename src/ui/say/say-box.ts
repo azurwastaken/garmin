@@ -2,7 +2,6 @@ import { Array as Arr, Layer, Option, Result, Schema, String as Str, Struct } fr
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Mount } from 'effect/ui'
 import { Html, HtmlSubscription } from 'effect/ui/html'
-import { VirtualKeyboard } from 'effect/ui/kit'
 
 import { PhotoJson } from '../../assistant/attachment.ts'
 import { ClockSchema, DRINK_KINDS, DRINKS } from '../../caffeine/intake.ts'
@@ -42,6 +41,7 @@ import {
   UndoKept,
 } from './commands.ts'
 import type { Kept, Row, SayMessage } from './commands.ts'
+import { StandOnKeyboard } from './stand-on-keyboard.ts'
 
 // « Dis-moi », the one field for anything: a popover (id `say`) any `popovertarget="say"` opens, as
 // `/` or Ctrl+K do from anywhere. What is typed or photographed goes to Claude, and comes back as
@@ -1059,9 +1059,7 @@ const SayBoxNoDeps = Html.component({
         .attr('data-state', model.state._tag)
         .popover('auto', model.open)
         .on('toggle', ({ open }) => SayBoxMessage.ToggledBox({ open }))
-        // An iPhone's keyboard covers the bottom of the page, the sheet's button with it: the
-        // sheet stands on `--keyboard-inset` (say.css)
-        .onMount(VirtualKeyboard.TrackKeyboard().pipe(Mount.map(() => Component.noop)))
+        .onMount(StandOnKeyboard().pipe(Mount.map(() => Component.noop)))
         .children(
           h.div.class('say-head').children(
             h.h2.attr('id', 'say-title').children('Dis-moi'),

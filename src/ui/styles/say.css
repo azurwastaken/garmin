@@ -1,20 +1,24 @@
 /* « Dis-moi », the one field for everything (ui/say). A phone has it as a sheet that rises from the
-   bottom, the field last, at the thumb; from 600px it is a panel over the page, the field first. What
-   was said sits between the two: the examples, what Claude is reading, the drafts, the answer. */
+   bottom, the field last, at the thumb, held on its side too; from 600px it is a panel over the page,
+   the field first. What was said sits between the two: the examples, what Claude is reading, the
+   drafts, the answer. */
 
 .say:popover-open {
   position: fixed;
-  /* On the keyboard, where it covers the page rather than resize it (VirtualKeyboard, say-box.ts) */
-  inset: auto 0 var(--keyboard-inset, 0px);
+  /* Down to the screen's end, what it holds on the keyboard: one that covers the page lets the sheet
+     show through, wherever the page has gone under it (StandOnKeyboard, ui/say) */
+  inset: auto 0 calc(-1 * var(--keyboard-top, 0px));
   display: flex;
   flex-direction: column;
   width: 100%;
   max-width: none;
-  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - var(--keyboard-inset, 0px));
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top));
   margin: 0;
   padding: 8px max(16px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom) - var(--keyboard-inset, 0px))
+    max(env(safe-area-inset-bottom), 16px + var(--keyboard-inset, 0px) + var(--keyboard-top, 0px))
     max(16px, env(safe-area-inset-left));
+  /* Where it scrolls whole, a field is in sight above the keyboard alone */
+  scroll-padding-bottom: calc(16px + var(--keyboard-inset, 0px) + var(--keyboard-top, 0px));
   border: 0;
   border-radius: var(--round-4) var(--round-4) 0 0;
   background: var(--surface);
@@ -55,6 +59,8 @@
   padding: 8px 8px 16px 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* A field brought back in sight, its ring with it */
+  scroll-padding: 8px 0;
 }
 .say-body:empty {
   display: none;
@@ -406,14 +412,27 @@
   flex: 1 1 max-content;
 }
 
-@media (min-width: 600px) {
+/* A phone on its side has no height for a list that scrolls within: the sheet scrolls whole */
+@media (max-height: 499px) {
+  .say:popover-open {
+    overscroll-behavior: contain;
+  }
+  .say-body {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+@media (min-width: 600px) and (min-height: 500px) {
   .say:popover-open {
     inset: 0;
     width: min(640px, calc(100% - 48px));
     height: fit-content;
-    max-height: 76dvh;
+    /* It ends above a tablet's keyboard */
+    max-height: min(76dvh, 88dvh - 16px - var(--keyboard-inset, 0px));
     margin: 12dvh auto auto;
     padding: 8px 24px 24px;
+    scroll-padding-bottom: 24px;
     border-radius: var(--round-4);
   }
   .say-head {
@@ -452,7 +471,7 @@
     animation: waiting 1.2s ease-in-out infinite alternate;
   }
 }
-@media (prefers-reduced-motion: no-preference) and (min-width: 600px) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 600px) and (min-height: 500px) {
   @starting-style {
     .say:popover-open {
       translate: 0 -8px;

@@ -4,7 +4,6 @@ import { Array as Arr, Effect, Layer } from 'effect'
 import type { Duration } from 'effect'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay, TestMediaQueries } from 'effect/ui/html/testing'
-import { VirtualKeyboard } from 'effect/ui/kit'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
@@ -17,6 +16,7 @@ import type { Said } from '../../say/said.ts'
 import { apiOf } from '../testing.ts'
 
 import { leavesOf, restored, SayBox } from './say-box.ts'
+import { StandOnKeyboard } from './stand-on-keyboard.ts'
 
 // « Dis-moi » on a test host: opened by its key, what is said sorted by a made-up server, each state
 // as the owner sees it, and every write by its own call
@@ -135,7 +135,7 @@ describe('SayBox', () => {
       const play = yield* HtmlPlay.make(SayBox, {})
       yield* play.press('/')
       // It follows an iPhone's keyboard, which covers the page's bottom
-      yield* play.mounted(VirtualKeyboard.TrackKeyboard, {
+      yield* play.mounted(StandOnKeyboard, {
         top: 0,
         bottom: 508,
         inset: 336,
