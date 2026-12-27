@@ -58,9 +58,17 @@ try() {
   tail -n 30 "$RUNNER_TEMP"/server-*.log > "$OUT/server.txt"
 }
 
-# A fresh one: since the round whose test runner died, the simulator paints no web page at all
-xcrun simctl spawn booted log show --last 20m --predicate 'process CONTAINS "WebKit" AND (eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "GPU process" OR eventMessage CONTAINS[c] "terminated")' --style compact 2>/dev/null | tail -40 | cut -c1-260 > "$OUT/webkit.txt"
-xcrun simctl shutdown 'iPhone 17 Pro' 2>/dev/null; xcrun simctl boot 'iPhone 17 Pro' && xcrun simctl bootstatus 'iPhone 17 Pro' -b > /dev/null; said 'simulator started anew' $?
-server & app; built=$?; wait %2 2>/dev/null; wait
-[ $built = 0 ] && LIMIT=540 try -only-testing:HealthUITests/ProbeUITests/test5Night -only-testing:HealthUITests/ProbeUITests/test6Golden -only-testing:HealthUITests/ProbeUITests/test7Day
+# The Mac's own WebKit, at every width, a second witness beside the simulator's
+mac() {
+  swiftc .github/shots.swift -o "$RUNNER_TEMP/shots" 2>&1 | grep -E 'error' | head -20
+  mkdir -p "$OUT/mac"
+  echo "$HOURS" | while read -r light port clock; do
+    wanted=$(TZ=Europe/Paris date -j -f '%Y-%m-%d %H:%M' "2026-12-26 $clock" +%s)
+    within 150 "$RUNNER_TEMP/shots" "http://localhost:$port" $(((wanted - $(date +%s)) * 1000)) "$OUT/mac" "$light" 390,640,768,820,1023,1280 / /sleep /semaine /renfo/bibliotheque < /dev/null 2>&1 | grep -E 'PROBE|rror' | head -40
+  done
+  said 'the Mac drew' $?; ls "$OUT/mac" | wc -l
+}
+
+server
+mac
 said done
