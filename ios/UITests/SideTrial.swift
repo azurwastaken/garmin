@@ -24,15 +24,18 @@ import XCTest
     site.buttons["Dis-moi"].tap()
     sleep(3)
     shot("1-open")
+    told("open")
     site.textViews["Dis-moi"].typeText("appeler le plombier demain matin")
     sleep(1)
     shot("2-typed")
+    told("typed")
     let field = site.textViews["Dis-moi"], send = site.buttons["Envoyer"], board = app.keyboards.firstMatch
     print("PROBE side field \(field.frame) send \(send.frame) keys \(board.frame) bar \(app.toolbars.firstMatch.exists ? "\(app.toolbars.firstMatch.frame)" : "none") phone \(app.frame)")
     // More lines than fit, and sent from under them
     field.typeText(", puis passer au garage pour les freins, racheter du café et du pain, et noter un grand repas")
     sleep(1)
     shot("3-long")
+    told("long")
     print("PROBE side long field \(field.frame) send \(send.frame) keys \(board.frame)")
     send.tap()
     let change = site.buttons["Modifier"].firstMatch
@@ -47,6 +50,7 @@ import XCTest
         quantity.tap()
         sleep(3)
         shot("5-\(n)")
+        told(name)
         print("PROBE side \(name) \(quantity.frame) keys \(board.frame) bar \(app.toolbars.firstMatch.exists ? "\(app.toolbars.firstMatch.frame)" : "none")")
         quantity.typeText("5")
         sleep(1)
@@ -57,6 +61,16 @@ import XCTest
     sleep(2)
     shot("7-upright")
   }
+
+  /// What the page noted since the last time (App/WebController.swift, here alone)
+  private func told(_ step: String) {
+    let log = XCUIApplication().webViews.firstMatch.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'LOG'")).firstMatch
+    guard log.waitForExistence(timeout: 5) else { return print("PROBE side \(step): no log") }
+    let lines = log.label.components(separatedBy: " | ")
+    for line in lines.dropFirst(read) { print("PROBE side \(step) \(line)") }
+    read = lines.count
+  }
+  private var read = 0
 
   private func shot(_ name: String) {
     let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

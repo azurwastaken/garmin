@@ -1491,8 +1491,12 @@ layer(Project.layer)((test) => {
           for (const d of panel) {
             expect(Arr.join(d.within, ' '), d.property).toContain('(min-height: 500px)')
           }
-          // Under that height a list that scrolls within would leave its field a slit
+          // Under that height a list that scrolls within would leave its field a slit, and the button
+          // that sends would be under the keyboard: it is beside the field
           expect(at('@media (max-height: 499px)', '.say-body', 'overflow')).toBe('visible')
+          expect(at('@media (max-height: 499px)', '.say-compose', 'grid-template-columns')).toBe(
+            'minmax(0, 1fr) auto'
+          )
           // A tablet's panel ends above its keyboard
           expect(
             at(

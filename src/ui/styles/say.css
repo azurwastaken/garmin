@@ -412,12 +412,14 @@
   flex: 1 1 max-content;
 }
 
-/* A phone on its side has no height for a list that scrolls within: the sheet scrolls whole. The
-   field has its buttons beside it, not under the keyboard, and stands clear of the bar iOS lays over
-   the page there, which it leaves out of what it says is covered */
+/* A phone on its side has no height for a list that scrolls within: the sheet scrolls whole. What the
+   keyboard covers is its border there: as one types, iOS brings the caret to the middle of what
+   scrolls, and that must be in sight. The field has its buttons beside it, and shows two lines */
 @media (max-height: 499px) {
   .say:popover-open {
-    scroll-padding-bottom: calc(32px + var(--keyboard-inset, 0px) + var(--keyboard-top, 0px));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    border-bottom: calc(var(--keyboard-inset, 0px) + var(--keyboard-top, 0px)) solid transparent;
+    scroll-padding-bottom: 16px;
     overscroll-behavior: contain;
   }
   .say-body {
@@ -427,6 +429,9 @@
   .say-compose {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
+  }
+  .say-field {
+    max-height: 72px;
   }
 }
 
