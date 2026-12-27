@@ -19,6 +19,8 @@ export const Entry = Schema.Struct({
   kg: Schema.NullOr(Schema.Finite),
   seconds: Schema.NullOr(Schema.Finite),
   effort: Schema.NullOr(Schema.Literals(EFFORTS)),
+  // Typed and not done yet: no set of the logbook until « Série faite »
+  typed: Schema.optionalKey(Schema.Literal(true)),
 })
 export type Entry = typeof Entry.Type
 
@@ -159,7 +161,8 @@ export const finish = (session: SessionRun, run: Run, done: Entry, now: number):
     return run
   }
   const { step } = current
-  const entries = step.logged ? { ...run.entries, [step.key]: done } : run.entries
+  const { typed: _typed, ...set } = done
+  const entries = step.logged ? { ...run.entries, [step.key]: set } : run.entries
   const kg = movedKg(run, current, done)
   const next = run.index + 1
   if (next >= session.steps.length) {
@@ -198,10 +201,13 @@ export const edit = (session: SessionRun, run: Run, patch: Partial<Entry>): Run 
   if (current === undefined) {
     return run
   }
+  const { key, exercise } = current.step
+  // One done before stays so when it is put right
+  const typed = run.entries[key] === undefined ? { typed: true as const } : {}
   return {
     ...run,
-    entries: { ...run.entries, [current.step.key]: { ...current.entry, ...patch } },
-    ...(patch.kg === undefined ? {} : { kg: { ...run.kg, [current.step.exercise]: patch.kg } }),
+    entries: { ...run.entries, [key]: { ...current.entry, ...patch, ...typed } },
+    ...(patch.kg === undefined ? {} : { kg: { ...run.kg, [exercise]: patch.kg } }),
   }
 }
 
@@ -292,7 +298,7 @@ export const loggedSets = (session: SessionRun, entries: Run['entries']): Array<
   Arr.flatMap(session.steps, (step) => {
     const done = entries[step.key]
     const exercise = session.exercises[step.exercise]
-    if (!step.logged || done === undefined || exercise === undefined) {
+    if (!step.logged || done === undefined || done.typed === true || exercise === undefined) {
       return []
     }
     return [

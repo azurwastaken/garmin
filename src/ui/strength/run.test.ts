@@ -254,6 +254,7 @@ describe('the other moves', () => {
       kg: 10,
       seconds: null,
       effort: null,
+      typed: true,
     })
     assert.strictEqual(run.kg['squat'], 10)
   })
@@ -384,6 +385,27 @@ describe('the logbook’s sets', () => {
         equipment: 'dumbbell',
       },
     ])
+  })
+
+  // Typed then passed, a set was written as done, and could be the session's record
+  test('leave out a set only typed, and keep one done then put right', () => {
+    const typed = edit(SESSION, atSquats(), { kg: 16 })
+    assert.deepStrictEqual(loggedSets(SESSION, skip(SESSION, typed).entries), [])
+    assert.deepStrictEqual(loggedSets(SESSION, end(typed).entries), [])
+    const entry = currentOf(SESSION, typed)?.entry
+    assert.isDefined(entry)
+    const done = finish(SESSION, typed, entry, T0)
+    assert.deepStrictEqual(done.entries['squat-0-1'], {
+      reps: 10,
+      kg: 16,
+      seconds: null,
+      effort: null,
+    })
+    const right = edit(SESSION, { ...done, phase: 'work' }, { kg: 14 })
+    assert.deepStrictEqual(
+      Arr.map(loggedSets(SESSION, skip(SESSION, right).entries), (set) => set.weight_kg),
+      [14]
+    )
   })
 
   test('carry seconds for a hold, no load without one to read, a circuit’s round as the set', () => {

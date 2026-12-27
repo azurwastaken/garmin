@@ -325,7 +325,7 @@ describe('SessionPlayer', () => {
       yield* play.click(button('Répétitions faites : moins 1'))
       yield* play.expect(reps).toHaveValue('9')
       assert.deepInclude(yield* keptIn(device), {
-        entries: { 'squat-0-1': { reps: 9, kg: 12.5, seconds: null, effort: null } },
+        entries: { 'squat-0-1': { reps: 9, kg: 12.5, seconds: null, effort: null, typed: true } },
       })
     }).pipe(over(hostOf(apiOf({}), device)))
   })
