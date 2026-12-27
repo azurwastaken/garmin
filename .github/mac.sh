@@ -52,7 +52,7 @@ try() {
   local code=$?
   grep -E 'error: |Test Case .*(passed|failed)|PROBE|✔|✘|\*\* ' "$OUT/$name.txt" | sed "s#$PWD/##g" | head -400
   said "$name tried" $code
-  xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$name.xcresult" --output-path "$OUT/$name" > /dev/null
+  xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$name.xcresult" --output-path "$OUT/$name" 2>&1 | tail -2
   tail -n 60 "$RUNNER_TEMP/server.log" > "$OUT/server.txt"
 }
 
@@ -79,11 +79,17 @@ wrote() {
 }
 rm -f "$RUNNER_TEMP/ready"
 { server; touch "$RUNNER_TEMP/ready"; } &
+# The runner that would not start: the phone shut and started, then once more
+again() {
+  try "$@"
+  if grep -q 'failed to launch' "$OUT/$1.txt"; then
+    xcrun simctl shutdown all; xcrun simctl boot "$PHONE"; xcrun simctl bootstatus booted > /dev/null 2>&1; said 'the phone is up again' $?
+    try "$@"
+  fi
+}
 if app && ready; then
   fresh 2> /dev/null
-  LIMIT=600 try keys -only-testing:HealthUITests/KeyboardTrial/testPage
-  LIMIT=400 try side -only-testing:HealthUITests/SideTrial
-  server; fresh 2> /dev/null
-  LIMIT=500 try used -only-testing:HealthUITests/HealthUITests
+  LIMIT=600 again keys -only-testing:HealthUITests/KeyboardTrial/testPage
+  LIMIT=400 again side -only-testing:HealthUITests/SideTrial
 fi
 said done

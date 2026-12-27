@@ -1476,7 +1476,9 @@ layer(Project.layer)((test) => {
           expect(at(undefined, '.say:popover-open', 'inset')).toContain('var(--keyboard-top, 0px)')
           for (const covered of ['var(--keyboard-inset, 0px)', 'var(--keyboard-top, 0px)']) {
             expect(at(undefined, '.say:popover-open', 'padding')).toContain(covered)
-            expect(at(undefined, '.say:popover-open', 'scroll-padding-bottom')).toContain(covered)
+            for (const held of [undefined, '@media (max-height: 499px)']) {
+              expect(at(held, '.say:popover-open', 'scroll-padding-bottom')).toContain(covered)
+            }
           }
           // A phone on its side has it so too: the panel asks for a window both wide and high
           const panel = Arr.filter(
@@ -1489,8 +1491,12 @@ layer(Project.layer)((test) => {
           for (const d of panel) {
             expect(Arr.join(d.within, ' '), d.property).toContain('(min-height: 500px)')
           }
-          // Under that height a list that scrolls within would leave its field a slit
+          // Under that height a list that scrolls within would leave its field a slit, and the button
+          // that sends would be under the keyboard: it is beside the field
           expect(at('@media (max-height: 499px)', '.say-body', 'overflow')).toBe('visible')
+          expect(at('@media (max-height: 499px)', '.say-compose', 'grid-template-columns')).toBe(
+            'minmax(0, 1fr) auto'
+          )
           // A tablet's panel ends above its keyboard
           expect(
             at(
