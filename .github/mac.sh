@@ -4,7 +4,8 @@ OUT=$RUNNER_TEMP/out; rm -rf "$OUT"; mkdir -p "$OUT"
 exec > >(tee "$OUT/log.txt") 2>&1
 start=$SECONDS; said() { echo "### $1 at $((SECONDS - start))s, exit ${2:-0}"; }
 within() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-SIM='platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5'
+PHONE=${PHONE:-iPhone 17 Pro} IOS=${IOS:-26.5}; export PHONE IOS
+SIM="platform=iOS Simulator,name=$PHONE,OS=$IOS"
 PASSWORD=made-up-only
 
 # The server of this commit, on 3399, over fresh made-up data
@@ -49,7 +50,7 @@ try() {
   TEST_RUNNER_SERVER=http://localhost:3399 TEST_RUNNER_PASSWORD=$PASSWORD within "${LIMIT:-300}" xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -project ios/Health.xcodeproj -scheme Health \
     -destination "$SIM" -derivedDataPath "$RUNNER_TEMP/build" -resultBundlePath "$RUNNER_TEMP/$name.xcresult" "$@" > "$OUT/$name.txt" 2>&1
   local code=$?
-  grep -E 'error: |Test Case .*(passed|failed)|PROBE|✔|✘|\*\* ' "$OUT/$name.txt" | sed "s#$PWD/##g" | head -120
+  grep -E 'error: |Test Case .*(passed|failed)|PROBE|✔|✘|\*\* ' "$OUT/$name.txt" | sed "s#$PWD/##g" | head -400
   said "$name tried" $code
   xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$name.xcresult" --output-path "$OUT/$name" > /dev/null
   tail -n 60 "$RUNNER_TEMP/server.log" > "$OUT/server.txt"
@@ -57,7 +58,7 @@ try() {
 
 # The phone as new: erased, then started
 warm() {
-  local udid; udid=$(xcrun simctl list devices -j | python3 -c "import json,sys; print(next(d['udid'] for r, l in json.load(sys.stdin)['devices'].items() if r.endswith('iOS-26-5') for d in l if d['name'] == 'iPhone 17 Pro'))")
+  local udid; udid=$(xcrun simctl list devices -j | python3 -c "import json,os,sys; print(next(d['udid'] for r, l in json.load(sys.stdin)['devices'].items() if r.endswith('iOS-' + os.environ['IOS'].replace('.', '-')) for d in l if d['name'] == os.environ['PHONE']))")
   xcrun simctl shutdown "$udid" 2> /dev/null; xcrun simctl erase "$udid"; said 'the phone is erased' $?
   xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" > /dev/null 2>&1; said 'the phone is up' $?
 }
@@ -74,6 +75,6 @@ sw_vers | sed -n 2p; xcodebuild -version | tail -1
 rm -f "$RUNNER_TEMP/ready"
 { server; touch "$RUNNER_TEMP/ready"; } &
 if app && ready; then
-  LIMIT=420 try keys -only-testing:HealthUITests/KeyboardTrial
+  LIMIT=560 try keys -only-testing:HealthUITests/KeyboardTrial
 fi
 said done

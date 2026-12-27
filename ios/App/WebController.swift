@@ -69,35 +69,40 @@ final class WebController: UIViewController {
 
   private static let notes = """
     (() => {
-      const log = [], v = visualViewport
-      let t0 = 0, last = ''
+      const v = visualViewport, log = []
+      let page, t0 = 0, last = '', until = 0, timer = 0, running = false
+      const rect = (e) => { if (!e) return '-'; const b = e.getBoundingClientRect(); return Math.round(b.top - v.offsetTop) + '/' + Math.round(b.bottom - v.offsetTop) }
       const state = () => {
-        const s = document.querySelector('#say')
-        const r = (e) => { if (!e) return '-'; const b = e.getBoundingClientRect(); return Math.round(b.top - v.offsetTop) + '/' + Math.round(b.bottom - v.offsetTop) }
-        return `top${Math.round(v.offsetTop)} h${Math.round(v.height)} y${Math.round(scrollY)} inset${s?.style.getPropertyValue('--keyboard-inset')} kt${s?.style.getPropertyValue('--keyboard-top')} head${r(s?.querySelector('.say-head'))} field${r(s?.querySelector('.say-field'))}`
+        const s = document.querySelector('#say'), f = document.activeElement
+        const css = (n) => s?.style.getPropertyValue(n) || '-'
+        return `top${Math.round(v.offsetTop)} h${Math.round(v.height)} ih${innerHeight} y${Math.round(scrollY)} inset${css('--keyboard-inset')} kt${css('--keyboard-top')} sheet${rect(s)} at:${f?.getAttribute('aria-label') ?? f?.tagName}${rect(f)}`
+      }
+      const show = () => {
+        timer = 0
+        if (!page) {
+          page = document.createElement('p')
+          page.style.cssText = 'position:absolute;top:0;left:0;font-size:1px;white-space:nowrap;opacity:0.01'
+          document.body.append(page)
+        }
+        page.textContent = 'LOG ' + log.join(' | ')
       }
       const note = (what) => {
-        if (!t0) return
         const now = state()
         if (what === 'f' && now === last) return
         last = now
         log.push(`${Math.round(performance.now() - t0)}ms ${what} ${now}`)
+        timer ||= setTimeout(show, 400)
       }
       window.__note = note
-      const end = () => {
-        const p = document.createElement('p')
-        p.style.cssText = 'position:absolute;top:0;left:0;font-size:1px;white-space:nowrap'
-        p.textContent = 'LOG ' + log.join(' | ')
-        document.body.append(p)
-        t0 = 0
+      const frame = () => { note('f'); if (performance.now() < until) requestAnimationFrame(frame); else running = false }
+      const watch = (what) => {
+        t0 = performance.now(); until = t0 + 3000; note(what)
+        if (!running) { running = true; requestAnimationFrame(frame) }
       }
-      document.addEventListener('focusin', (e) => {
-        if (t0 || log.length || !e.target.closest?.('#say')) return
-        t0 = performance.now(); note('focus')
-        const frame = () => { note('f'); if (performance.now() - t0 < 3000) requestAnimationFrame(frame); else end() }
-        requestAnimationFrame(frame)
-      }, true)
-      v.addEventListener('resize', () => note('resize')); v.addEventListener('scroll', () => note('scroll'))
+      addEventListener('focusin', () => watch('FOCUS'), true)
+      addEventListener('touchstart', () => watch('TOUCH'), true)
+      v.addEventListener('resize', () => note('resize'))
+      v.addEventListener('scroll', () => note('scroll'))
     })()
     """
 

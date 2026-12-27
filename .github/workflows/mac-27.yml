@@ -1,0 +1,574 @@
+name: Mac 27
+
+# A throwaway branch's own: one Mac kept for a while, that builds each new commit in place. Only
+# made-up data. A change of .github/mac-start starts another.
+on:
+  push:
+    branches: [probe/ios]
+    paths: [.github/mac-start-27]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-27
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: xcode-27
+    timeout-minutes: 340
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      PHONE: iPhone 18 Pro
+      IOS: '27.2'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup mise
+        uses: $/.github/actions/setup-mise
+        with:
+          install_args: node pnpm xcodegen
+
+      - name: Round 1
+        run: bash .github/mac.sh 1
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-1
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 2
+        run: bash .github/mac.sh 2
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-2
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 3
+        run: bash .github/mac.sh 3
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-3
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 4
+        run: bash .github/mac.sh 4
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-4
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 5
+        run: bash .github/mac.sh 5
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-5
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 6
+        run: bash .github/mac.sh 6
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-6
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 7
+        run: bash .github/mac.sh 7
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-7
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 8
+        run: bash .github/mac.sh 8
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-8
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 9
+        run: bash .github/mac.sh 9
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-9
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 10
+        run: bash .github/mac.sh 10
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-10
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 11
+        run: bash .github/mac.sh 11
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-11
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 12
+        run: bash .github/mac.sh 12
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-12
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 13
+        run: bash .github/mac.sh 13
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-13
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 14
+        run: bash .github/mac.sh 14
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-14
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 15
+        run: bash .github/mac.sh 15
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-15
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 16
+        run: bash .github/mac.sh 16
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-16
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 17
+        run: bash .github/mac.sh 17
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-17
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 18
+        run: bash .github/mac.sh 18
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-18
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 19
+        run: bash .github/mac.sh 19
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-19
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 20
+        run: bash .github/mac.sh 20
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-20
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 21
+        run: bash .github/mac.sh 21
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-21
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 22
+        run: bash .github/mac.sh 22
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-22
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 23
+        run: bash .github/mac.sh 23
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-23
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 24
+        run: bash .github/mac.sh 24
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-24
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 25
+        run: bash .github/mac.sh 25
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-25
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 26
+        run: bash .github/mac.sh 26
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-26
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 27
+        run: bash .github/mac.sh 27
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-27
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 28
+        run: bash .github/mac.sh 28
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-28
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 29
+        run: bash .github/mac.sh 29
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-29
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 30
+        run: bash .github/mac.sh 30
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-30
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 31
+        run: bash .github/mac.sh 31
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-31
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 32
+        run: bash .github/mac.sh 32
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-32
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 33
+        run: bash .github/mac.sh 33
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-33
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 34
+        run: bash .github/mac.sh 34
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-34
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 35
+        run: bash .github/mac.sh 35
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-35
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 36
+        run: bash .github/mac.sh 36
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-36
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 37
+        run: bash .github/mac.sh 37
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-37
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 38
+        run: bash .github/mac.sh 38
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-38
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 39
+        run: bash .github/mac.sh 39
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-39
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 40
+        run: bash .github/mac.sh 40
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-40
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 41
+        run: bash .github/mac.sh 41
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-41
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 42
+        run: bash .github/mac.sh 42
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-42
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 43
+        run: bash .github/mac.sh 43
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-43
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 44
+        run: bash .github/mac.sh 44
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-44
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh
+
+      - name: Round 45
+        run: bash .github/mac.sh 45
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: round-45
+          path: ${{ runner.temp }}/out
+          retention-days: 1
+          compression-level: 1
+      - name: Wait for the next commit
+        run: bash .github/mac-wait.sh

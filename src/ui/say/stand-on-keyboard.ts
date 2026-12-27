@@ -1,27 +1,30 @@
-import { Effect, Stream } from 'effect'
+import { Array as Arr, Effect, Stream } from 'effect'
 import { Mount } from 'effect/ui'
 import { VirtualKeyboard } from 'effect/ui/kit'
 
 // A phone's keyboard, under « Dis-moi » (say.css)
 
-// iOS scrolls the whole page to bring a field above its keyboard. The focus asked for again within
-// the same tap, without that scroll, and the page stays where it is
+// iOS scrolls the whole page to bring a field above its keyboard, unless the focus was asked for
+// without. It is asked for again so, at once: on `focus` for iOS 26, which keeps the first demand it
+// is told of and hears this one before the field's own, on `focusin` for iOS 27, which keeps the last
 const holdPage = (node: HTMLElement) =>
   Effect.acquireRelease(
     Effect.sync(() => {
       const listening = new AbortController()
-      node.addEventListener(
-        'focusin',
-        ({ target }) => VirtualKeyboard.textFieldOf(target)?.focus({ preventScroll: true }),
-        { signal: listening.signal }
+      Arr.forEach(['focus', 'focusin'] as const, (event) =>
+        node.addEventListener(
+          event,
+          ({ target }) => VirtualKeyboard.textFieldOf(target)?.focus({ preventScroll: true }),
+          { capture: true, signal: listening.signal }
+        )
       )
       return listening
     }),
     (listening) => Effect.sync(() => listening.abort())
   )
 
-// The sheet stands on what the keyboard covers, and follows a page that iOS has pushed all the same,
-// from a field to the next. It is shorter then: its field is brought back in sight
+// The sheet stands on what the keyboard covers, and follows a page that has moved all the same, under
+// a thumb or an older iOS. It is shorter then: its field is brought back in sight
 const standOn = (node: HTMLElement, band: VirtualKeyboard.Band | null) =>
   Effect.sync(() => {
     node.style.setProperty('--keyboard-inset', `${band?.inset ?? 0}px`)
