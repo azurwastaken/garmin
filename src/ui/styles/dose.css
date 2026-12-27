@@ -181,7 +181,7 @@ a.dose-name:hover {
 .dose-dot:is([data-state='free'], [data-state='before']) {
   border-color: transparent;
 }
-.dose-dot[data-state='free']::before {
+.dose-dot:is([data-state='free'], [data-state='before'])::before {
   content: '';
   width: 5px;
   height: 5px;
@@ -200,6 +200,12 @@ a.dose-name:hover {
   max-width: 48em;
   color: var(--ink-2);
   font: 450 15px/1.5 var(--sans);
+}
+/* What the row of weeks waits for, before the first one */
+.dose-new-week {
+  margin-bottom: 16px;
+  color: var(--ink-2);
+  font: 440 14px/1.45 var(--sans);
 }
 .dose-fold {
   border-top: 1px solid var(--line);
@@ -685,7 +691,7 @@ li.dose-home {
   .dose-dot[data-state='kept'] {
     border-color: CanvasText;
   }
-  .dose-dot:is([data-state='saved'], [data-state='free'])::before {
+  .dose-dot:is([data-state='saved'], [data-state='free'], [data-state='before'])::before {
     background: CanvasText;
     forced-color-adjust: none;
   }

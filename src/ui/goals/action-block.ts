@@ -151,7 +151,7 @@ const Weeks = <M>(h: Html.H<M>, block: Block<M>, { unit }: Dose) => {
   const { last, weeks } = block.row.series
   if (last === null) {
     return h.p
-      .class('dose-text')
+      .class('dose-new-week')
       .children('Ta série commencera après une première semaine complète.')
   }
   return Fold(h, { icon: 'flag', words: seriesWords(weeks) }, [
