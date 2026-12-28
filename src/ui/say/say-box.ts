@@ -637,7 +637,7 @@ const Sorted = (
     h.div
       .class('say-body')
       .children(
-        Str.isNonEmpty(said) && h.p.class('say-told').children(`« ${said} »`),
+        Str.isNonEmpty(said) && h.p.class('say-told').children(`«\u00A0${said}\u00A0»`),
         state.answer !== null && h.p.class('answer').children(unbroken(state.answer)),
         Drafts(h, state, pending),
         Dropped(h, state.dropped)
@@ -701,7 +701,7 @@ const Examples = (h: Html.H<SayMessage>, box: Box) =>
           h.button
             .attrs({ type: 'button' })
             .on('click', SayBoxMessage.UpdatedText({ text: example }))
-            .children(`« ${example} »`)
+            .children(`«\u00A0${example}\u00A0»`)
         )
       )
     )
@@ -896,7 +896,8 @@ const Body = (h: Html.H<SayMessage>, model: Model, box: Box) => {
         h.div
           .class('say-body')
           .children(
-            Str.isNonEmpty(state.said) && h.p.class('say-asked').children(`« ${state.said} »`),
+            Str.isNonEmpty(state.said) &&
+              h.p.class('say-asked').children(`«\u00A0${state.said}\u00A0»`),
             h.p.class('answer').children(unbroken(state.answer)),
             Dropped(h, state.dropped)
           ),

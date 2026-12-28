@@ -158,7 +158,7 @@ describe('SayBox', () => {
       ])
       // Its words stay over what was made of them
       yield* play
-        .expect(Locator.text('« deux œufs, un café, rappeler le garage lundi matin »'))
+        .expect(Locator.text('«\u00A0deux œufs, un café, rappeler le garage lundi matin\u00A0»'))
         .toExist()
       yield* play.expect(Locator.text('3 brouillons à relire')).toExist()
       yield* play
@@ -301,7 +301,7 @@ describe('SayBox', () => {
       yield* play.click(button('Envoyer'))
       yield* play.expect(Locator.text('Oui, en facile.')).toExist()
       // Under the question it answers
-      yield* play.expect(Locator.text('« je peux courir ce soir ? »')).toExist()
+      yield* play.expect(Locator.text('«\u00A0je peux courir ce soir ?\u00A0»')).toExist()
       yield* play.expect(foot).toHaveText(AGAIN_LAST)
       yield* play.click(button('Dire autre chose'))
       yield* play.expect(field).toHaveValue('')
@@ -523,7 +523,7 @@ describe('SayBox', () => {
       yield* play.type(HtmlLocator.label('Depuis'), '2026-12-22')
       yield* play.click(row('Période', 'Retirer'))
       yield* play.expect(Locator.text('Brouillon retiré')).toExist()
-      yield* play.expect(Locator.text('« malade depuis lundi »')).toExist()
+      yield* play.expect(Locator.text('«\u00A0malade depuis lundi\u00A0»')).toExist()
       yield* play.expect(button('Rétablir le brouillon')).toBeFocused()
       yield* play.expect(button('Garder')).toBeAbsent()
       yield* play.expect(foot).toHaveText(/^Fermer\s*Dire autre chose$/u)

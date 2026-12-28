@@ -168,7 +168,7 @@ const Held = (h: H, goal: GoalView, followed: NonNullable<GoalView['followed']>,
         Ring(h, shareOf(month), percentWords(month)),
         h.div(
           h.p.class('label').children('Tenue sur 28 jours'),
-          h.p.class('dose-text').children(`« ${followed.name} », depuis le ${since}`)
+          h.p.class('dose-text').children(`«\u00A0${followed.name}\u00A0», depuis le ${since}`)
         )
       ),
     goal.obstacle !== null &&

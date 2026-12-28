@@ -174,13 +174,15 @@ const Choice = (
           .ref(Legend)
           .attr('tabindex', '-1')
           .children(
-            isAlone ? 'Trois variantes de Claude' : `Trois variantes de Claude, « ${now.text} »`
+            isAlone
+              ? 'Trois variantes de Claude'
+              : `Trois variantes de Claude, «\u00A0${now.text}\u00A0»`
           ),
         Arr.map(stage.variants, (variant, index) =>
           VariantChoice(h, variant, { name: `variant ${props.goal}`, index, now, stage })
         )
       ),
-      h.p.class('dose-text').children('Rien ne change avant « Appliquer ».'),
+      h.p.class('dose-text').children('Rien ne change avant «\u00A0Appliquer\u00A0».'),
       ErrorLine(h, props.error),
       h.div.class('coach-actions').children(
         h.button
@@ -206,7 +208,7 @@ const Applied = (h: H, text: string) =>
     .attrs({ role: 'group', tabindex: '-1', 'aria-label': 'Variante appliquée' })
     .children(
       h.p.class('kicker').children('Variante appliquée'),
-      h.p.class('dose-text').children(`Seule l’action « ${text} » a changé.`)
+      h.p.class('dose-text').children(`Seule l’action «\u00A0${text}\u00A0» a changé.`)
     )
 
 const VariantsNoDeps = Html.component({

@@ -258,7 +258,7 @@ const Removal = (h: H, text: string, { pending, error }: Writing) =>
     .attrs({ role: 'group', 'aria-label': REMOVED })
     .children(
       h.h4(REMOVED),
-      h.p.class('dose-text').children(`« ${text} » sera retiré de ton objectif.`),
+      h.p.class('dose-text').children(`«\u00A0${text}\u00A0» sera retiré de ton objectif.`),
       ErrorLine(h, error),
       h.div.class('coach-actions').children(
         h.button

@@ -35,7 +35,7 @@ describe('why an action slipped', () => {
   })
 
   test('is said back, and nothing is held against who let it go by', () => {
-    expect(answeredWords('no_time')).toBe('Tu as répondu « Pas le temps ».')
+    expect(answeredWords('no_time')).toBe('Tu as répondu «\u00A0Pas le temps\u00A0».')
     expect(answeredWords(null)).toBe('Tu peux reprendre dès la prochaine fois.')
   })
 })

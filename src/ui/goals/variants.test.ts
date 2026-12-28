@@ -131,7 +131,7 @@ describe('three variants of an action', () => {
         ['AdaptAction', { id: PIANO, action: PLAY, to: { ...VARIANTS[2]?.to, dose: null } }],
       ])
       yield* play.expect(heading('Faire ses gammes', 3)).toExist()
-      yield* play.expect(text('Seule l’action « Faire ses gammes » a changé.')).toExist()
+      yield* play.expect(text('Seule l’action «\u00A0Faire ses gammes\u00A0» a changé.')).toExist()
     }).pipe(over(layer))
   })
 

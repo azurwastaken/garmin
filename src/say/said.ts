@@ -303,7 +303,7 @@ const quoted = (text: string, context: SaidContext) =>
 const offIn = (feature: Feature, what: string, context: SaidContext): string | null =>
   Arr.contains(context.features, feature)
     ? null
-    : `La partie ${FEATURE_LABELS[feature].name} est éteinte, « ${what} » n’est pas gardé.`
+    : `La partie ${FEATURE_LABELS[feature].name} est éteinte, «\u00A0${what}\u00A0» n’est pas gardé.`
 
 const isFood = Schema.is(ReadFoodJson)
 const isHelping = Schema.is(HelpingJson)
@@ -417,7 +417,9 @@ const noteDraft = (note: SayAnswer['notes'][number], context: SaidContext, now: 
     (text === '' || text.length > 2000
       ? 'Une note vide ou trop longue n’est pas reprise.'
       : null) ??
-    (quoted(text, context) ? null : `« ${text} » ne reprend pas tes mots, rien n’est gardé.`)
+    (quoted(text, context)
+      ? null
+      : `«\u00A0${text}\u00A0» ne reprend pas tes mots, rien n’est gardé.`)
   if (refusal !== null) {
     return Result.fail(refusal)
   }
@@ -451,7 +453,9 @@ const statusDraft = (status: SayAnswer['statuses'][number], context: SaidContext
         note,
         replaces: sameKey(context.statuses, { from, kind: status.status }),
       })
-    : Result.fail(`« ${note} » : ses jours ne se suivent pas, ou la note est trop longue.`)
+    : Result.fail(
+        `«\u00A0${note}\u00A0» : ses jours ne se suivent pas, ou la note est trop longue.`
+      )
 }
 
 const goalOutcomes = (
@@ -472,7 +476,9 @@ const thingDraft = (said: string, context: SaidContext): Outcome => {
     (text === '' || text.length > MAX_TEXT
       ? 'Une chose vide ou trop longue n’est pas reprise.'
       : null) ??
-    (quoted(text, context) ? null : `« ${text} » ne reprend pas tes mots, rien n’est gardé.`)
+    (quoted(text, context)
+      ? null
+      : `«\u00A0${text}\u00A0» ne reprend pas tes mots, rien n’est gardé.`)
   return refusal === null ? Result.succeed({ kind: 'thing', text }) : Result.fail(refusal)
 }
 

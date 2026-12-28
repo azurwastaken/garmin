@@ -26,7 +26,7 @@ export const askWords = (action: Timed) =>
 export const answeredWords = (why: SkipReason | null) =>
   why === null
     ? 'Tu peux reprendre dès la prochaine fois.'
-    : `Tu as répondu « ${SKIP_WORDS[why]} ».`
+    : `Tu as répondu «\u00A0${SKIP_WORDS[why]}\u00A0».`
 
 const spanSaid = (from: string, to: string, today: string) =>
   Str.capitalize(spanWords(shortDate, from, to, today))

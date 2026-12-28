@@ -317,7 +317,7 @@ const ROWS: ReadonlyArray<Row> = [
     expected: {
       drafts: [],
       dropped: [
-        '« Le sommeil était bon et les jambes lourdes » ne reprend pas tes mots, rien n’est gardé.',
+        '«\u00A0Le sommeil était bon et les jambes lourdes\u00A0» ne reprend pas tes mots, rien n’est gardé.',
       ],
     },
   },
@@ -353,7 +353,9 @@ const ROWS: ReadonlyArray<Row> = [
       answer: { statuses: [{ status: 'travel', from, to, note: 'voyage' }] },
       expected: {
         drafts: [],
-        dropped: ['« voyage » : ses jours ne se suivent pas, ou la note est trop longue.'],
+        dropped: [
+          '«\u00A0voyage\u00A0» : ses jours ne se suivent pas, ou la note est trop longue.',
+        ],
       },
     })
   ),
@@ -367,7 +369,7 @@ const ROWS: ReadonlyArray<Row> = [
     answer: { things: ['Appeler le garagiste'] },
     expected: {
       drafts: [],
-      dropped: ['« Appeler le garagiste » ne reprend pas tes mots, rien n’est gardé.'],
+      dropped: ['«\u00A0Appeler le garagiste\u00A0» ne reprend pas tes mots, rien n’est gardé.'],
     },
   },
   {
@@ -383,7 +385,7 @@ const ROWS: ReadonlyArray<Row> = [
     off: ['memory'],
     expected: {
       drafts: [],
-      dropped: ['La partie Mémoire est éteinte, « acheter du pain » n’est pas gardé.'],
+      dropped: ['La partie Mémoire est éteinte, «\u00A0acheter du pain\u00A0» n’est pas gardé.'],
     },
   },
   {
@@ -392,7 +394,7 @@ const ROWS: ReadonlyArray<Row> = [
     off: ['nutrition'],
     expected: {
       drafts: [],
-      dropped: ['La partie Nutrition est éteinte, « Banane » n’est pas gardé.'],
+      dropped: ['La partie Nutrition est éteinte, «\u00A0Banane\u00A0» n’est pas gardé.'],
     },
   },
   {
@@ -401,7 +403,7 @@ const ROWS: ReadonlyArray<Row> = [
     off: ['caffeine'],
     expected: {
       drafts: [],
-      dropped: ['La partie Café est éteinte, « Espresso » n’est pas gardé.'],
+      dropped: ['La partie Café est éteinte, «\u00A0Espresso\u00A0» n’est pas gardé.'],
     },
   },
   {
@@ -419,7 +421,7 @@ const ROWS: ReadonlyArray<Row> = [
     off: ['journal'],
     expected: {
       drafts: [],
-      dropped: ['La partie Journal est éteinte, « mal au dos » n’est pas gardé.'],
+      dropped: ['La partie Journal est éteinte, «\u00A0mal au dos\u00A0» n’est pas gardé.'],
     },
   },
   {
@@ -428,7 +430,7 @@ const ROWS: ReadonlyArray<Row> = [
     off: ['today'],
     expected: {
       drafts: [],
-      dropped: ['La partie Aujourd’hui est éteinte, « je suis malade » n’est pas gardé.'],
+      dropped: ['La partie Aujourd’hui est éteinte, «\u00A0je suis malade\u00A0» n’est pas gardé.'],
     },
   },
   {
@@ -463,8 +465,8 @@ const ROWS: ReadonlyArray<Row> = [
     expected: {
       drafts: [],
       dropped: [
-        'La partie Objectifs est éteinte, « ton objectif » n’est pas gardé.',
-        'La partie Objectifs est éteinte, « ton objectif » n’est pas gardé.',
+        'La partie Objectifs est éteinte, «\u00A0ton objectif\u00A0» n’est pas gardé.',
+        'La partie Objectifs est éteinte, «\u00A0ton objectif\u00A0» n’est pas gardé.',
       ],
     },
   },
