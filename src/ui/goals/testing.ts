@@ -7,6 +7,7 @@ import type { Instant } from '../../caffeine/intake.ts'
 import { addDays } from '../../days.ts'
 import { daysIn } from '../../goals/adherence.ts'
 import type { Known } from '../../goals/adherence.ts'
+import { startedChallenge } from '../../goals/challenges.ts'
 import {
   changedGoal,
   createdGoal,
@@ -18,13 +19,14 @@ import {
   openOf,
   withAction,
   withMethod,
+  withMilestone,
   withState,
   withTick,
   withValue,
 } from '../../goals/goal.ts'
 import type { Goal, GoalList, OpenGoal, Plan } from '../../goals/goal.ts'
-import { goalViews } from '../../goals/plans.ts'
-import type { GoalView } from '../../goals/plans.ts'
+import { acceptedLever, goalViews } from '../../goals/plans.ts'
+import type { ActionVariant, GoalView } from '../../goals/plans.ts'
 import { goalView } from '../../goals/testing.ts'
 import type { apiOf } from '../testing.ts'
 
@@ -254,6 +256,34 @@ export const PLANS: ReadonlyArray<Plan> = [
   },
 ]
 
+// Three ways to play, as Claude proposes them: another moment, less at a time, another action
+export const VARIANTS: ReadonlyArray<ActionVariant> = [
+  {
+    to: {
+      text: 'Jouer',
+      cue: 'après le déjeuner',
+      per_week: 5,
+      check: null,
+      dose: { unit: 'min', target: 45, short: 10, step: 5 },
+    },
+    why: 'Laisse tes matinées libres.',
+  },
+  {
+    to: {
+      text: 'Jouer',
+      cue: 'après le café',
+      per_week: 5,
+      check: null,
+      dose: { unit: 'min', target: 35, short: 10, step: 5 },
+    },
+    why: 'Raccourcis chaque séance de dix minutes.',
+  },
+  {
+    to: { text: 'Faire ses gammes', cue: 'après le café', per_week: 4, check: null },
+    why: 'Commence par le plus simple.',
+  },
+]
+
 type Calls = NonNullable<Parameters<typeof apiOf>[0]>
 
 const refused = (message: string) => new Refused({ status: 400, message })
@@ -362,7 +392,28 @@ export const goalsTrackerOf = (initial: GoalList, over: Partial<GoalsView> = {})
           (open) => withValue(open, noted, AT)
         )
     ),
+    SetMilestone: record(
+      'SetMilestone',
+      ({ id, change: to }: Parameters<NonNullable<Calls['SetMilestone']>>[0]) =>
+        change(
+          id,
+          ofOpen((open) => withMilestone(open, to, AT))
+        )
+    ),
+    StartChallenge: record(
+      'StartChallenge',
+      ({ id, ...asked }: Parameters<NonNullable<Calls['StartChallenge']>>[0]) =>
+        Effect.suspend(() =>
+          answer(
+            Result.flatMap(
+              acceptedLever(goals, () => known, id, asked),
+              (lever) => startedChallenge(goals, id, lever, AT)
+            )
+          )
+        )
+    ),
     ProposePlans: record('ProposePlans', () => Effect.succeed(PLANS)),
+    ProposeVariants: record('ProposeVariants', () => Effect.succeed(VARIANTS)),
   } satisfies Calls
   return { called, calls }
 }

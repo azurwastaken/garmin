@@ -535,7 +535,7 @@ const COMPARED_DAYS = 56
 const GROUP_DAYS = 8
 const GROUP_GAP = 30
 
-const percentOf = (rate: Rate) => Math.round(100 * (shareOf(rate) ?? 0))
+export const percentOf = (rate: Rate) => Math.round(100 * (shareOf(rate) ?? 0))
 
 // Whether a hard day is held less: over the last 56 days that can tell, eight of each kind at least and
 // thirty points apart

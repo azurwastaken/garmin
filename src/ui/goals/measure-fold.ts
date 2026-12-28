@@ -11,7 +11,7 @@ import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { NoteValue } from './commands.ts'
 import { ErrorLine, Fold, held } from './parts.ts'
-import { measureFieldWords } from './words.ts'
+import { measureFieldWords, withUnit } from './words.ts'
 
 // How far a goal's measure is, one line of its card: open, the way done and today's value to note.
 
@@ -23,10 +23,6 @@ const MeasureFoldMessage = UiSchema.TaggedEnum({
   SucceededNoteValue: {},
   FailedNoteValue: { reason: Schema.String },
 })
-
-// 71,5 kg; 4
-const withUnit = (value: number, unit: string) =>
-  unit === '' ? fmt(value, 2) : `${fmt(value, 2)} ${unit}`
 
 const MeasureFoldNoDeps = Html.component({
   name: 'MeasureFold',

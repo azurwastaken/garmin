@@ -1,0 +1,372 @@
+// @vitest-environment happy-dom
+import { assert, describe, it as test } from '@effect/vitest'
+import { Array as Arr, Effect } from 'effect'
+import { TestClock } from 'effect/testing'
+import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
+import { Locator } from 'effect/ui/testing'
+
+import { over } from '../../../test/over.ts'
+import { instantOf } from '../../caffeine/intake.ts'
+import { addDays } from '../../days.ts'
+import type { Challenge, Goal, SkipReason } from '../../goals/goal.ts'
+
+import {
+  alert,
+  button,
+  cardOf,
+  CardPage,
+  fold,
+  folded,
+  heading,
+  later,
+  refused,
+  text,
+} from './testing-card.ts'
+import { goalsTrackerOf, PIANO, PLAY, PLAYING, TODAY } from './testing.ts'
+
+// What the card says to do next about an action, on Thursday 24 December 2026: why it was missed, what
+// to try, and how the seven days that try it go
+
+const MONDAY = '2026-12-21'
+const YESTERDAY = '2026-12-23'
+
+const played = (...days: ReadonlyArray<string>) =>
+  Arr.map(days, (day) => ({ action: PLAY, day, amount: 45 }))
+const weekday = (monday: string, days: ReadonlyArray<number>) =>
+  Arr.map(days, (n) => addDays(monday, n))
+
+// Nothing done this week, whose five times no longer fit in the four days left
+const LOST: Goal = { ...PLAYING, ticks: Arr.filter(PLAYING.ticks, ({ day }) => day < MONDAY) }
+
+// Two Fridays missed for want of time, then the same week
+const SLIPPING: Goal = {
+  ...PLAYING,
+  ticks: played(
+    ...weekday('2026-11-23', [0, 1, 2, 3, 4]),
+    ...weekday('2026-11-30', [0, 1, 2]),
+    ...weekday('2026-12-07', [0, 1]),
+    ...weekday('2026-12-14', [0, 1])
+  ),
+  skips: [
+    { action: PLAY, day: '2026-12-11', why: 'no_time' },
+    { action: PLAY, day: '2026-12-18', why: 'no_time' },
+  ],
+}
+
+const trying = (from: string, extra: Partial<Challenge> = {}): ReadonlyArray<Challenge> => [
+  {
+    id: instantOf(Date.parse(`${from}T07:00:00.000Z`)),
+    action: PLAY,
+    lever: 'move_slot',
+    idea: 'Essaie après le déjeuner.',
+    from,
+    ...extra,
+  },
+]
+
+const QUESTION = 'Pourquoi as-tu sauté une séance ?'
+const question = heading(QUESTION, 4)
+const answered = Locator.className('coach-answer')
+const said = Locator.inside(answered, Locator.attr('tabindex'))
+const trial = Locator.className('coach-trial')
+const PROPOSED = 'Essaie après le déjeuner'
+const start = folded('button', 'Lancer le défi 7 jours')
+
+const answer = (why: SkipReason | null, day = YESTERDAY): [string, unknown] => [
+  'TickAction',
+  { id: PIANO, action: PLAY, day, done: false, why },
+]
+
+describe('a week that can no longer be held', () => {
+  test.effect('asks why once, says what was answered and lets it be changed', () => {
+    const { layer, tracker } = cardOf(LOST)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.expect(question).toExist()
+      const asked = HtmlLocator.role('group', { name: QUESTION })
+      yield* play
+        .expect(Locator.inside(asked, Locator.className('coach-chips')))
+        .toHaveText('OubliéPas le tempsFatiguéTrop longFlou')
+      yield* play
+        .expect(Locator.inside(asked, text('maximum')))
+        .toHaveText('Une fois par semaine au maximum.')
+      yield* play.click(button('Fatigué'))
+      yield* play.expect(question).toBeAbsent()
+      yield* play.expect(said).toHaveText('Tu as répondu « Fatigué ».')
+      yield* play.expect(said).toBeFocused()
+      yield* play.click(button('Modifier la réponse'))
+      yield* play.expect(question).toBeFocused()
+      yield* play.expect(answered).toBeAbsent()
+      yield* play.click(button('Oublié'))
+      yield* play.expect(said).toHaveText('Tu as répondu « Oublié ».')
+      assert.deepStrictEqual(tracker.called, [answer('tired'), answer('forgot')])
+    }).pipe(over(layer))
+  })
+
+  test.effect('lets the question go by, and holds nothing against it', () => {
+    const { layer, tracker } = cardOf(LOST)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Passer'))
+      yield* play.expect(question).toBeAbsent()
+      yield* play.expect(said).toHaveText('Tu peux reprendre dès la prochaine fois.')
+      yield* play.expect(said).toBeFocused()
+      yield* play.expect(button('Modifier la réponse')).toBeAbsent()
+      assert.deepStrictEqual(tracker.called, [answer(null)])
+    }).pipe(over(layer))
+  })
+
+  test.effect('sends an answer once, and says there that it was refused', () => {
+    let sent = 0
+    const { layer } = cardOf(LOST, {
+      calls: {
+        TickAction: () => {
+          sent += 1
+          return later(refused('Ce jour ne se note plus.')())
+        },
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Flou'))
+      yield* play.expect(button('Oublié')).toHaveAttribute('aria-disabled', 'true')
+      yield* play.click(button('Oublié'))
+      yield* play.click(button('Passer'))
+      yield* TestClock.adjust('1 second')
+      assert.strictEqual(sent, 1)
+      yield* play
+        .expect(Locator.inside(Locator.className('coach-ask'), alert))
+        .toHaveText('Ce jour ne se note plus.')
+      yield* play.expect(button('Oublié')).toHaveAttribute('aria-disabled', false)
+    }).pipe(over(layer))
+  })
+
+  test.effect('drops the answer once its day is put right, so that nothing takes it away', () => {
+    const { layer, tracker } = cardOf(LOST)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Trop long'))
+      yield* play.click(button('mercredi 23 décembre, pas tenu'))
+      yield* play.click(
+        Locator.inside(
+          HtmlLocator.role('group', { name: 'Saisie du 23 décembre' }),
+          button('Court (10 min)')
+        )
+      )
+      yield* play.expect(answered).toBeAbsent()
+      yield* play.expect(question).toBeAbsent()
+      assert.lengthOf(tracker.called, 2)
+    }).pipe(over(layer))
+  })
+
+  test.effect('asks of an action without a dose what stopped it', () => {
+    const { layer, tracker } = cardOf({
+      ...LOST,
+      method: LOST.method && {
+        ...LOST.method,
+        actions: Arr.map(LOST.method.actions, ({ dose: _dose, ...action }) => action),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play
+        .expect(
+          Locator.inside(Locator.className('dose-other'), heading('Qu’est-ce qui a bloqué ?', 4))
+        )
+        .toExist()
+      yield* play.click(button('Pas le temps'))
+      assert.deepStrictEqual(tracker.called, [answer('no_time')])
+    }).pipe(over(layer))
+  })
+
+  test.effect('says nothing while the week can be held', () => {
+    const { layer } = cardOf(PLAYING)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.expect(heading('Jouer, 45 min', 3)).toExist()
+      yield* play.expect(Locator.className('coach-nudge')).toHaveText('')
+    }).pipe(over(layer))
+  })
+})
+
+describe('something to try', () => {
+  test.effect('waits on its own line, put away for later without a word to the server', () => {
+    const { layer, tracker } = cardOf(SLIPPING)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.expect(fold(PROPOSED)).toBeAbsent()
+      yield* play.click(button('Pas le temps'))
+      // The third time in four weeks: the answer stays over what it leads to
+      yield* play.expect(said).toHaveText('Tu as répondu « Pas le temps ».')
+      const proposal = fold(PROPOSED)
+      yield* play
+        .expect(Locator.inside(proposal, Locator.className('dose-text')))
+        .toHaveText(
+          'Trois fois en 28 jours, tu as manqué de temps. Garde 45 minutes, cinq fois cette semaine.'
+        )
+      yield* play.fire(proposal, 'toggle', { open: true })
+      yield* play.click(button('Plus tard'))
+      yield* play.expect(Locator.inside(proposal, Locator.tag('summary'))).toBeFocused()
+      yield* play.expect(button('Plus tard')).toBeAbsent()
+      assert.deepStrictEqual(tracker.called, [answer('no_time')])
+    }).pipe(over(layer))
+  })
+
+  test.effect('takes seven days to say, what changes with them written at once', () => {
+    const { layer, tracker } = cardOf(SLIPPING)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Pas le temps'))
+      yield* play.click(start)
+      assert.deepStrictEqual(tracker.called, [
+        answer('no_time'),
+        [
+          'StartChallenge',
+          { id: PIANO, action: PLAY, lever: 'move_slot', idea: 'Essaie après le déjeuner.' },
+        ],
+      ])
+      yield* play
+        .expect(text('5 fois par semaine'))
+        .toHaveText('5 fois par semaine · Après le déjeuner')
+      yield* play
+        .expect(trial)
+        .toHaveAccessibleName('Défi en cours, 0 sur 5 séances, encore 6 jours')
+      yield* play.expect(trial).toBeFocused()
+      yield* play
+        .expect(Locator.inside(trial, text('Essaie')))
+        .toHaveText('Essaie après le déjeuner.')
+      // One thing at a time
+      yield* play.expect(answered).toBeAbsent()
+      yield* play.expect(fold(PROPOSED)).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says under it that it is no longer the one proposed, and sends it once', () => {
+    let sent = 0
+    const tracker = goalsTrackerOf([SLIPPING])
+    const { layer } = cardOf(SLIPPING, {
+      calls: {
+        ...tracker.calls,
+        StartChallenge: () => {
+          sent += 1
+          return later(refused('Cette proposition a changé.')())
+        },
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Pas le temps'))
+      yield* play.click(start)
+      yield* play.expect(start).toHaveAttribute('aria-disabled', 'true')
+      yield* play.click(start)
+      yield* TestClock.adjust('1 second')
+      assert.strictEqual(sent, 1)
+      yield* play
+        .expect(Locator.inside(fold(PROPOSED), folded('alert')))
+        .toHaveText('Cette proposition a changé.')
+      yield* play.expect(trial).toBeAbsent()
+    }).pipe(over(layer))
+  })
+})
+
+describe('seven days of trying', () => {
+  // Three of the last four weeks held, so that the seven days before the challenge tell something
+  const tried = (from: string, ...days: ReadonlyArray<string>): Goal => ({
+    ...LOST,
+    ticks: [...Arr.filter(LOST.ticks, ({ day }) => day < from), ...played(...days)],
+    challenges: trying(from),
+  })
+
+  test.effect('say how many are done and what is left, the count going along', () => {
+    const { layer } = cardOf(tried(MONDAY, MONDAY, '2026-12-22'))
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play
+        .expect(trial)
+        .toHaveAccessibleName('Défi en cours, 2 sur 5 séances, encore 3 jours')
+      yield* play
+        .expect(Locator.inside(trial, Locator.className('coach-foot')))
+        .toHaveText('Du 21 au 27 décembre Encore 3 jours')
+      yield* play.expect(Locator.inside(trial, Locator.className('hit'))).toHaveCount(2)
+      yield* play.expect(button('Comparer les semaines')).toBeAbsent()
+      yield* play.click(button('Fait (45 min)'))
+      yield* play
+        .expect(trial)
+        .toHaveAccessibleName('Défi en cours, 3 sur 5 séances, encore 3 jours')
+      yield* play
+        .expect(Locator.inside(trial, text('pour tenir ton défi')))
+        .toHaveText('Essaie après le déjeuner. Encore deux séances pour tenir ton défi.')
+    }).pipe(over(layer))
+  })
+
+  test.effect('end on their count, opened on the week before when it tells something', () => {
+    const over5 = tried(
+      '2026-12-14',
+      '2026-12-14',
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      MONDAY,
+      '2026-12-22'
+    )
+    const { layer } = cardOf(over5)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play
+        .expect(trial)
+        .toHaveAccessibleName('Défi terminé, 4 sur 5 séances, il manquait 1 séance')
+      const compare = button('Comparer les semaines')
+      const weeks = Locator.className('coach-period')
+      yield* play.expect(compare).toHaveAttribute('aria-expanded', 'false')
+      yield* play.expect(weeks).toBeAbsent()
+      yield* play.click(compare)
+      yield* play.expect(compare).toHaveAttribute('aria-expanded', 'true')
+      yield* play.expect(weeks).toHaveCount(2)
+      yield* play
+        .expect(Locator.inside(trial, text('La semaine d’avant')))
+        .toHaveText('La semaine d’avant')
+      yield* play.click(compare)
+      yield* play.expect(weeks).toBeAbsent()
+    }).pipe(over(layer))
+  })
+})
+
+describe('what is said of an action', () => {
+  test.effect('stays under it when the method has others', () => {
+    const SING = instantOf(Date.parse('2026-11-16T07:00:00.002Z'))
+    const { layer } = cardOf({
+      ...LOST,
+      method: LOST.method && {
+        ...LOST.method,
+        actions: Arr.flatMap(LOST.method.actions, (action) => [
+          { ...action, id: SING, text: 'Chanter' },
+          action,
+        ]),
+      },
+      // The singing goes on, the piano does not
+      ticks: [
+        ...LOST.ticks,
+        ...Arr.map(PLAYING.ticks, (tick) => ({ ...tick, action: SING })),
+        { action: SING, day: YESTERDAY, amount: 45 },
+        { action: SING, day: TODAY, amount: 45 },
+      ],
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.expect(question).toHaveCount(1)
+      yield* play
+        .expect(
+          Locator.inside(
+            Locator.make('the piano’s block', (root) =>
+              Arr.filter(
+                Locator.all(root, Locator.className('dose-one')),
+                (node) => heading('Jouer, 45 min', 3).all(node).length > 0
+              )
+            ),
+            question
+          )
+        )
+        .toExist()
+    }).pipe(over(layer))
+  })
+})

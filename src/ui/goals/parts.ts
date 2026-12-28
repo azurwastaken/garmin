@@ -25,18 +25,32 @@ export const Words = <M>(h: Html.H<M>, words: string | Shortened) =>
         h.span.class('sr-only').children(words.said),
       ]
 
+interface Head {
+  readonly icon: IconName | null
+  readonly words: string | Shortened
+}
+
+const foldParts = <M, C extends View.Children<M>>(h: Html.H<M>, head: Head, inside: C) =>
+  [
+    h.summary(head.icon !== null && Icon(h, head.icon, 18), Words(h, head.words)),
+    h.div.class('dose-inside').children(inside),
+  ] as const
+
 // One line of the card, that opens on the rest
-export const Fold = <M, C extends View.Children<M>>(
+export const Fold = <M, C extends View.Children<M>>(h: Html.H<M>, head: Head, inside: C) =>
+  h.details.class('dose-fold').children(...foldParts(h, head, inside))
+
+// The same, its component knowing whether it is open
+export const KnownFold = <M, C extends View.Children<M>>(
   h: Html.H<M>,
-  head: { readonly icon: IconName | null; readonly words: string | Shortened },
+  head: Head & { readonly open: boolean; readonly toggled: (open: boolean) => M },
   inside: C
 ) =>
   h.details
     .class('dose-fold')
-    .children(
-      h.summary(head.icon !== null && Icon(h, head.icon, 18), Words(h, head.words)),
-      h.div.class('dose-inside').children(inside)
-    )
+    .open(head.open)
+    .on('toggle', ({ open }) => head.toggled(open))
+    .children(...foldParts(h, head, inside))
 
 // How a form opened from the card ends
 export const FormEvents = UiSchema.TaggedEnum({ Saved: {}, Closed: {} })

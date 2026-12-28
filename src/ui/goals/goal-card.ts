@@ -18,9 +18,13 @@ import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 import { ActionBlock } from './action-block.ts'
 import { ActionForm, HandPlan } from './action-form.ts'
 import { AdaptAction, ProposePlans, SetGoalState, StartMethod } from './commands.ts'
+import { FormsFold } from './compare.ts'
 import { GoalForm } from './goal-form.ts'
 import { MeasureFold } from './measure-fold.ts'
+import { FoundAgain } from './nudge.ts'
 import { ErrorLine, Fold } from './parts.ts'
+import { Path } from './path.ts'
+import { Variants } from './variants.ts'
 import {
   byWords,
   percentWords,
@@ -68,6 +72,7 @@ const GoalCardMessage = UiSchema.TaggedEnum({
   FailedProposePlans: { reason: Schema.String },
   ClickedTake: { index: Schema.Int },
   SucceededStartMethod: {},
+  AppliedVariant: {},
   ClickedEnd: { to: Schema.Literals(['reached', 'dropped']) },
   SucceededSetGoalState: {},
   FailedWrite: { at: PlaceJson, reason: Schema.String },
@@ -482,6 +487,8 @@ const GoalCardNoDeps = Html.component({
         $.evolve({ pending: false, plans: null, mode: null, report: null, notice: NEW_METHOD }).run(
           ...(form === null ? [focusNotice] : [])
         ),
+      // Said where it was chosen, in the method's fold: it stays open, whatever the verdict becomes
+      AppliedVariant: () => $.evolve({ report: true, mode: null, plans: null, notice: null }),
       ClickedEnd: ({ to }) =>
         busy
           ? $.model
@@ -578,6 +585,7 @@ const GoalCardNoDeps = Html.component({
               goal: goal.id,
               row,
               today,
+              nudge: followed?.nudge ?? null,
               step:
                 advice?.action === row.action.id
                   ? {
@@ -589,6 +597,8 @@ const GoalCardNoDeps = Html.component({
                   : null,
             })
           ),
+          followed?.nudge?.kind === 'comeback' &&
+            FoundAgain(h, followed.nudge.comeback, actions, today),
           followed === null && change,
           measure !== null && MeasureFold(h, { props: { goal: goal.id, measure, today } }),
           followed !== null &&
@@ -603,14 +613,20 @@ const GoalCardNoDeps = Html.component({
                   Icon(h, 'history', 18),
                   month === '–' ? 'Ma méthode' : `Ma méthode · ${month} % sur 28 jours`
                 ),
-                h.div
-                  .class('dose-inside')
-                  .children(
-                    Held(h, goal, followed, today),
-                    VerdictBlock(h, verdict, mode, actions),
-                    mode === 'change' && change
+                h.div.class('dose-inside').children(
+                  Held(h, goal, followed, today),
+                  VerdictBlock(h, verdict, mode, actions),
+                  mode === 'change' && change,
+                  h.div.class('coach-more').children(
+                    FormsFold(h, { forms: followed.forms, actions, today }),
+                    Variants(h, {
+                      props: { goal: goal.id, actions, assistant },
+                      onEmit: { Applied: () => GoalCardMessage.AppliedVariant() },
+                    })
                   )
+                )
               ),
+          Path(h, { props: { goal, today } }),
           Fold(h, { icon: 'pencil', words: 'Modifier l’objectif' }, [
             h.button
               .ref(Settings)

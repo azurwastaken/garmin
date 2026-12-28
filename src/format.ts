@@ -110,6 +110,9 @@ export const dayLetter = written({ weekday: 'narrow' })
 // 3 mai
 export const shortDate = written({ day: 'numeric', month: 'long' })
 
+// 15 févr.
+export const dayMonth = written({ day: 'numeric', month: 'short' })
+
 // mai
 export const monthName = written({ month: 'long' })
 

@@ -8,8 +8,8 @@ import { Device } from '../strength/device.ts'
 
 import { timerKey } from './timer.ts'
 
-// The goals' writes from the pages: each one has the goals read again. The plans asked of Claude
-// change nothing.
+// The goals' writes from the pages: each one has the goals read again. The plans and the variants asked
+// of Claude change nothing.
 
 export class CreateGoal extends UiRpc.CommandService<CreateGoal>()('goals/CreateGoal', {
   group: WebRpcs,
@@ -81,9 +81,33 @@ export class NoteValue extends UiRpc.CommandService<NoteValue>()('goals/NoteValu
   invalidates: () => [GoalsTag],
 }) {}
 
+export class SetMilestone extends UiRpc.CommandService<SetMilestone>()('goals/SetMilestone', {
+  group: WebRpcs,
+  client: Api,
+  tag: 'SetMilestone',
+  invalidates: () => [GoalsTag],
+}) {}
+
+export class StartChallenge extends UiRpc.CommandService<StartChallenge>()('goals/StartChallenge', {
+  group: WebRpcs,
+  client: Api,
+  tag: 'StartChallenge',
+  invalidates: () => [GoalsTag],
+}) {}
+
 export class ProposePlans extends UiRpc.CommandService<ProposePlans>()('goals/ProposePlans', {
   group: WebRpcs,
   client: Api,
   tag: 'ProposePlans',
   invalidates: () => [],
 }) {}
+
+export class ProposeVariants extends UiRpc.CommandService<ProposeVariants>()(
+  'goals/ProposeVariants',
+  {
+    group: WebRpcs,
+    client: Api,
+    tag: 'ProposeVariants',
+    invalidates: () => [],
+  }
+) {}

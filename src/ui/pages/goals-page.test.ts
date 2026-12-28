@@ -107,7 +107,7 @@ describe('GoalsPage', () => {
         )
       yield* play
         .expect(Locator.inside(list, button(/Lire tous les soirs/u)))
-        .toHaveText('Lire tous les soirsUne action coince')
+        .toHaveText('Lire tous les soirsÀ ajuster')
       yield* play
         .expect(Locator.inside(list, button(/Marcher/u)))
         .toHaveText('Marcher après le déjeunerSans méthode')

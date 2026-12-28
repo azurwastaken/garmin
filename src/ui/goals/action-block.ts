@@ -15,6 +15,7 @@ import type {
 } from '../../goals/adherence.ts'
 import { doseOf, meets } from '../../goals/goal.ts'
 import type { Dose } from '../../goals/goal.ts'
+import type { Nudge } from '../../goals/nudge.ts'
 import type { GoalView } from '../../goals/plans.ts'
 import { TickControl } from '../day/tick.ts'
 import { Icon } from '../kit/icons.ts'
@@ -22,6 +23,7 @@ import { Icon } from '../kit/icons.ts'
 import { DayDot } from './day-dot.ts'
 import { DayStrip } from './day-strip.ts'
 import { DoseEntry } from './dose-entry.ts'
+import { ActionNudge, nudgeAbout } from './nudge.ts'
 import { ErrorLine, Fold, held, Words } from './parts.ts'
 import {
   adviceWords,
@@ -37,12 +39,15 @@ import {
 } from './words.ts'
 
 // An action on its goal's card. With a dose: today's entry, the last seven days and their volume, the
-// step to propose, the finished weeks folded. Without one: its box or the watch, its days folded.
+// step to propose, the finished weeks folded. Without one: its box or the watch, its days folded. Both:
+// what the card says to do next about it.
 
 interface Block<M> {
   readonly goal: GoalView['id']
   readonly row: ActionAdherence
   readonly today: string
+  // What the card says to do next, about this action or another
+  readonly nudge: Nudge | null
   // The step of its dose to propose, taken with `message`
   readonly step: {
     readonly advice: DoseAdvice
@@ -113,6 +118,15 @@ const Step = <M>(h: Html.H<M>, step: NonNullable<Block<M>['step']>, dose: Dose) 
       .children(Icon(h, step.advice.way === 'up' ? 'arrow-up' : 'arrow-down', 18), act),
     ErrorLine(h, step.error)
   )
+}
+
+// Between its days and the weeks gone by
+const Next = <M>(h: Html.H<M>, { goal, row, today, nudge }: Block<M>) => {
+  const { action, days } = row
+  return ActionNudge(h, {
+    key: `nudge ${action.id}`,
+    props: { goal, row: { action, days }, nudge: nudgeAbout(nudge, action.id), today },
+  })
 }
 
 const LEGEND: ReadonlyArray<ShownState> = ['kept', 'saved', 'missed', 'free', 'unknown']
@@ -214,7 +228,8 @@ const Compact = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek) => {
               ? 'Touche un jour pour le cocher ou retirer la coche.'
               : readWords(check.metric).note
           ),
-      ])
+      ]),
+      Next(h, block)
     )
 }
 
@@ -242,6 +257,7 @@ const Dosed = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek, dose: Dose) =>
       Measures(h, block, week),
       // Once today is noted, the target it was noted against stays for the day
       step !== null && amount === null && Step(h, step, dose),
+      Next(h, block),
       Weeks(h, block, dose)
     )
 }

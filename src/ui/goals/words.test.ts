@@ -2,7 +2,9 @@ import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import type { Series, Verdict } from '../../goals/adherence.ts'
+import type { ChallengeSeen } from '../../goals/challenges.ts'
 import type { Goal } from '../../goals/goal.ts'
+import type { Nudge } from '../../goals/nudge.ts'
 
 import { PLAY, PLAYING, READ, READING, TODAY, viewOf } from './testing.ts'
 import {
@@ -37,6 +39,8 @@ import {
 // What /objectifs and the home page say, word for word: the sentence of each verdict
 
 const [phone] = READING.method?.actions.slice(1) ?? []
+
+const leadOf = (open: Parameters<typeof goalsLead>[0], today = TODAY) => goalsLead(open, today)
 
 describe('the goals’ words', () => {
   test('say each verdict in its own sentence, its title then what to do', () => {
@@ -171,20 +175,21 @@ describe('the goals’ words', () => {
               },
               verdict,
               nudge: null,
+              lever: null,
             },
     })
-    expect(goalsLead([])).toBeNull()
-    expect(goalsLead([view('Lire', { kind: 'keep' }), view('Cuisiner', null)])).toBe(
+    expect(leadOf([])).toBeNull()
+    expect(leadOf([view('Lire', { kind: 'keep' }), view('Cuisiner', null)])).toBe(
       'Lire tient bien. Cuisiner n’a pas encore commencé.'
     )
     expect(phone).toBeDefined()
     if (phone !== undefined) {
-      expect(goalsLead([view('Dormir', { kind: 'adapt', action: phone })])).toBe(
+      expect(leadOf([view('Dormir', { kind: 'adapt', action: phone })])).toBe(
         'Dormir coince sur « Téléphone hors de la chambre ».'
       )
     }
     expect(
-      goalsLead([
+      leadOf([
         view('Lire', { kind: 'early' }),
         view('Marcher', { kind: 'unknown' }),
         view('Courir', { kind: 'change', because: 'not-followed' }),
@@ -193,7 +198,7 @@ describe('the goals’ words', () => {
     ).toBe(
       'Lire vient de commencer. Marcher manque de jours connus pour juger. Courir ne prend pas. Et 1 de plus.'
     )
-    expect(goalsLead([view('Peser', { kind: 'change', because: 'no-result' })])).toBe(
+    expect(leadOf([view('Peser', { kind: 'change', because: 'no-result' })])).toBe(
       'Peser est suivi, sans résultat.'
     )
     expect(shortWords(view('Lire', { kind: 'keep' }))).toStrictEqual({
@@ -208,7 +213,7 @@ describe('the goals’ words', () => {
   })
 
   test('say what is left of the week of a goal alone with one action, while it can be held', () => {
-    const lead = (goal: Goal) => goalsLead([viewOf(goal)])
+    const lead = (goal: Goal) => leadOf([viewOf(goal)])
     const whole = (day: string) => ({ action: PLAY, day, amount: 45 })
     // Three of five on a Thursday, today and three days left
     const three: Goal = { ...PLAYING, ticks: [...PLAYING.ticks, whole('2026-12-23')] }
@@ -243,7 +248,7 @@ describe('the goals’ words', () => {
     )
     // Begun on Tuesday, nothing done: five times are asked of the four days left
     expect(lead({ ...asked(PLAYING, { per_week: 7, from: '2026-12-22' }), ticks: [] })).toBe(
-      'Apprendre le piano vient de commencer.'
+      'Il reste quatre jours. Tu ne peux plus atteindre cinq séances cette semaine.'
     )
     // Begun on Monday, one day missed and today done: four times are asked of the three days left
     expect(
@@ -251,7 +256,7 @@ describe('the goals’ words', () => {
         ...asked(PLAYING, { per_week: 7, from: '2026-12-21' }),
         ticks: [whole('2026-12-21'), whole('2026-12-22'), whole(TODAY)],
       })
-    ).toBe('Apprendre le piano vient de commencer.')
+    ).toBe('Il reste trois jours. Tu ne peux plus atteindre sept séances cette semaine.')
     // Two actions, both as well kept: the week of one would not be the goal's
     const both: Goal = {
       ...three,
@@ -264,9 +269,108 @@ describe('the goals’ words', () => {
     expect(lead(both)).toBe('Apprendre le piano tient bien.')
     // A method that asks for a decision says so first, and two goals each say how they go
     expect(lead(PLAYING)).toBe('Apprendre le piano coince sur « Jouer ».')
-    expect(goalsLead([viewOf(three), viewOf(READING)])).toBe(
+    expect(leadOf([viewOf(three), viewOf(READING)])).toBe(
       'Apprendre le piano tient bien. Lire tous les soirs coince sur « Téléphone hors de la chambre ».'
     )
+  })
+
+  describe('of what is tried on an action, or of why it slipped', () => {
+    const { followed, ...rest } = viewOf(PLAYING)
+    const withNudge = (nudge: Nudge) => ({
+      ...rest,
+      followed: followed && { ...followed, nudge },
+    })
+    const challenge = (extra: Partial<ChallengeSeen> = {}): Nudge => ({
+      kind: 'challenge',
+      challenge: {
+        id: PLAY,
+        action: PLAY,
+        lever: 'move_slot',
+        idea: 'Essaie après le déjeuner.',
+        from: '2026-12-21',
+        until: '2026-12-27',
+        rate: { done: 3, due: 5 },
+        whole: false,
+        open: 3,
+        before: null,
+        ...extra,
+        state: 'active',
+      },
+    })
+    const over = (state: 'expired' | 'won', done: number, on: string): Nudge => ({
+      kind: 'challenge',
+      challenge: {
+        id: PLAY,
+        action: PLAY,
+        lever: 'move_slot',
+        idea: 'Essaie après le déjeuner.',
+        from: '2026-12-14',
+        until: '2026-12-20',
+        rate: { done, due: 5 },
+        whole: false,
+        open: 0,
+        before: null,
+        state,
+        over: on,
+      },
+    })
+    const comeback: Nudge = {
+      kind: 'comeback',
+      comeback: {
+        since: '2026-12-10',
+        on: '2026-12-23',
+        before: { done: 9, due: 20 },
+        weeks: [
+          { done: 4, due: 5 },
+          { done: 5, due: 5 },
+        ],
+      },
+    }
+    const lead = (nudge: Nudge) => leadOf([withNudge(nudge)])
+
+    test('say how a challenge goes before what its method makes of it', () => {
+      expect(lead(challenge())).toBe('Tu as déjà tenu trois séances.')
+      expect(lead(challenge({ rate: { done: 0, due: 5 }, open: 5 }))).toBe(
+        'Ton défi se termine le 27 décembre.'
+      )
+      expect(
+        lead(challenge({ from: TODAY, until: '2026-12-30', rate: { done: 0, due: 5 }, open: 7 }))
+      ).toBe('Ton défi commence aujourd’hui.')
+      expect(lead(challenge({ rate: { done: 1, due: 5 } }))).toBe('Tu peux continuer à ton rythme.')
+      expect(lead(over('won', 5, '2026-12-19'))).toBe('Tu as tenu tes cinq séances en six jours.')
+      expect(lead(over('expired', 4, '2026-12-20'))).toBe('Quatre séances sur cinq en sept jours.')
+      expect(lead(over('expired', 0, '2026-12-20'))).toBe('Ton défi de sept jours est terminé.')
+      expect(lead(comeback)).toBe('Tes deux dernières semaines tiennent.')
+    })
+
+    test('say that a week can no longer be held while its question is asked', () => {
+      const lost: Goal = {
+        ...PLAYING,
+        ticks: Arr.filter(PLAYING.ticks, ({ day }) => day < '2026-12-21'),
+      }
+      expect(viewOf(lost).followed?.nudge?.kind).toBe('ask')
+      expect(leadOf([viewOf(lost)])).toBe(
+        'Il reste quatre jours. Tu ne peux plus atteindre cinq séances cette semaine.'
+      )
+      // On its last day, done or not
+      expect(leadOf([viewOf(lost, { today: '2026-12-27' })], '2026-12-27')).toBe(
+        'Il reste un jour. Tu ne peux plus atteindre cinq séances cette semaine.'
+      )
+    })
+
+    test('say it in the list in a word of its own', () => {
+      const short = (nudge: Nudge) => shortWords(withNudge(nudge))
+      const lost: Nudge = { kind: 'ask', action: PLAY, day: '2026-12-23' }
+      expect(short(challenge())).toStrictEqual({ tone: null, word: 'Défi en cours' })
+      expect(short(over('won', 5, '2026-12-19'))).toStrictEqual({ tone: 'good', word: 'Ça tient' })
+      expect(short(over('expired', 4, '2026-12-20'))).toStrictEqual({
+        tone: null,
+        word: 'Défi terminé',
+      })
+      expect(short(comeback)).toStrictEqual({ tone: 'good', word: 'Ça tient' })
+      expect(short(lost)).toStrictEqual({ tone: 'wait', word: 'À ajuster' })
+      expect(shortWords(viewOf(PLAYING))).toStrictEqual({ tone: 'wait', word: 'À ajuster' })
+    })
   })
 
   test('say where what a check reads comes from', () => {

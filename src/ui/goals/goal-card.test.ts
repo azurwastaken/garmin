@@ -1,24 +1,29 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer, Option, Schema, String as Str } from 'effect'
-import { AsyncResult } from 'effect/reactivity'
+import { Array as Arr, Effect, Option, String as Str } from 'effect'
 import { RpcClientError } from 'effect/rpc'
 import { TestClock } from 'effect/testing'
-import { Html } from 'effect/ui/html'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
-import { Locator, TestHost } from 'effect/ui/testing'
+import { Locator } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
-import { Refused } from '../../api/rpcs.ts'
-import type { GoalsView } from '../../api/views.ts'
 import { instantOf } from '../../caffeine/intake.ts'
 import { daysIn } from '../../goals/adherence.ts'
 import type { Goal } from '../../goals/goal.ts'
-import { GetGoals } from '../queries/get-goals.ts'
-import { deviceOf } from '../strength/testing.ts'
-import { apiOf } from '../testing.ts'
 
-import { GoalCard } from './goal-card.ts'
+import {
+  alert,
+  button,
+  cardOf,
+  CardPage as Page,
+  fold,
+  folded,
+  heading,
+  later,
+  NOON,
+  refused,
+  text,
+} from './testing-card.ts'
 import {
   GOAL,
   goalsTrackerOf,
@@ -36,46 +41,6 @@ import {
 } from './testing.ts'
 
 // An open goal's card, over a goal kept by the core's own functions, on Thursday 24 December 2026
-
-// A page of one card, its goal read again after each write
-const Page = Html.component({
-  name: 'CardPage',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-  queries: { goals: { query: GetGoals, args: () => ({}) } },
-}).make({
-  init: () => ({}),
-  update: ($) => $.model,
-  view: (h) => {
-    const view = Option.getOrUndefined(AsyncResult.value(h.queries.goals))
-    const goal = view?.goals[0]
-    return h.div.children(
-      view !== undefined &&
-        goal !== undefined &&
-        GoalCard(h, {
-          props: { goal, today: view.today, metrics: view.metrics, assistant: view.assistant },
-        })
-    )
-  },
-})
-
-type Calls = NonNullable<Parameters<typeof apiOf>[0]>
-
-const cardOf = (
-  goal: Goal,
-  options: { readonly view?: Partial<GoalsView>; readonly calls?: Calls } = {}
-) => {
-  const tracker = goalsTrackerOf([goal], options.view)
-  return {
-    tracker,
-    layer: Layer.mergeAll(
-      apiOf({ ...tracker.calls, ...options.calls }).pipe(Layer.provideMerge(TestHost.layer())),
-      deviceOf({ store: {} }).layer
-    ),
-  }
-}
-
-const NOON = Date.parse(`${TODAY}T11:00:00.000Z`)
 
 const whole = (day: string, amount = 45) => ({ action: PLAY, day, amount })
 
@@ -105,23 +70,9 @@ const always = (amount: number): Goal => ({
   ],
 })
 
-const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
-const heading = (name: string, level: number) => HtmlLocator.role('heading', { name, level })
-const text = (part: string) => Locator.text(part, { exact: false })
-const alert = HtmlLocator.role('alert')
 const notice = Locator.className('dose-hint')
 const advice = Locator.className('dose-suggestion')
 const report = Locator.className('dose-report')
-// One line of the card, by its words, and a control in it: the browser opens it, not the test host
-const fold = (summary: string) =>
-  Locator.make(`the fold « ${summary} »`, (root) =>
-    Arr.filter(
-      Locator.all(root, Locator.className('dose-fold')),
-      (node) => Locator.text(summary, { exact: true }).all(node).length > 0
-    )
-  )
-const folded = (role: 'alert' | 'button' | 'textbox', name?: string) =>
-  HtmlLocator.role(role, name === undefined ? { hidden: true } : { name, hidden: true })
 // A form in place of the card's parts, by its title, and one of its fields
 const form = Locator.and(Locator.className('dose-whole'), Locator.not(Locator.attr('hidden')))
 const field = (name: string) => Locator.inside(form, HtmlLocator.label(name))
@@ -143,9 +94,6 @@ const after = (before: Locator.Locator, locator: Locator.Locator) =>
     )
     return Arr.filter(locator.all(root), (node) => following.has(node))
   })
-// An answer the server holds back a second
-const later = <A, E>(answer: Effect.Effect<A, E>) => Effect.delay(answer, '1 second')
-const refused = (message: string) => () => Effect.fail(new Refused({ status: 400, message }))
 
 describe('the days of an action with a dose', () => {
   test.effect('says what holds and how much was done, today first', () => {

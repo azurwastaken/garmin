@@ -1,4 +1,4 @@
-import { Array as Arr, String as Str } from 'effect'
+import { Array as Arr, Option, String as Str } from 'effect'
 
 import { minutesSaid } from '../../day/words.ts'
 import { daysBetween } from '../../days.ts'
@@ -14,8 +14,12 @@ import type {
   Verdict,
   Volume,
 } from '../../goals/adherence.ts'
+import { isOutOfReach } from '../../goals/challenges.ts'
+import type { ChallengeSeen } from '../../goals/challenges.ts'
 import { amountWords, doseOf } from '../../goals/goal.ts'
-import type { ActionInput, Check, Dose, Goal, Metric } from '../../goals/goal.ts'
+import type { Action, ActionInput, Check, Dose, Goal, Metric } from '../../goals/goal.ts'
+import { isSession, timesWords } from '../../goals/levers.ts'
+import type { Nudge } from '../../goals/nudge.ts'
 import type { GoalView, Tried } from '../../goals/plans.ts'
 import { whenSaid } from '../map/race-words.ts'
 
@@ -62,6 +66,10 @@ export const measureFieldWords = (measure: { readonly label: string; readonly un
   measure.unit === '' || Str.includes(Str.toLowerCase(measure.unit))(Str.toLowerCase(measure.label))
     ? `${measure.label} à ce jour`
     : `${measure.label} à ce jour, en ${measure.unit}`
+
+// A measure's value: 71,5 kg; 4
+export const withUnit = (value: number, unit: string) =>
+  unit === '' ? fmt(value, 2) : amountWords(value, unit)
 
 // The days kept of the days due: 5 sur 7; null when nothing was due
 export const rateWords = (rate: Rate) => (rate.due === 0 ? null : `${rate.done} sur ${rate.due}`)
@@ -337,13 +345,50 @@ export const standingWords = (
   }
 }
 
+// tone null: neither held nor to change yet
+interface Short {
+  readonly tone: 'good' | 'wait' | 'bad' | null
+  readonly word: string
+}
+
+const HOLDS: Short = { tone: 'good', word: 'Ça tient' }
+const TO_ADJUST: Short = { tone: 'wait', word: 'À ajuster' }
+
+const CHALLENGE_SHORT: Readonly<Record<ChallengeSeen['state'], Short>> = {
+  active: { tone: null, word: 'Défi en cours' },
+  won: HOLDS,
+  expired: { tone: null, word: 'Défi terminé' },
+  passed: { tone: null, word: 'Défi terminé' },
+}
+
+// What is tried on it, or asked about it, before how its method goes
+const nudgeShort = (nudge: Nudge): Short | null => {
+  switch (nudge.kind) {
+    case 'challenge': {
+      return CHALLENGE_SHORT[nudge.challenge.state]
+    }
+    case 'comeback': {
+      return HOLDS
+    }
+    case 'ask': {
+      return TO_ADJUST
+    }
+    case 'lever':
+    case 'step': {
+      return null
+    }
+  }
+}
+
 // A goal's state in a few words, for the list beside the detail
-export const shortWords = (
-  goal: Pick<GoalView, 'followed'>
-): { readonly tone: 'good' | 'wait' | 'bad'; readonly word: string } => {
-  const verdict = goal.followed?.verdict ?? null
-  if (goal.followed === null || verdict === null) {
+export const shortWords = ({ followed }: Pick<GoalView, 'followed'>): Short => {
+  const verdict = followed?.verdict ?? null
+  if (followed === null || verdict === null) {
     return { tone: 'wait', word: 'Sans méthode' }
+  }
+  const short = followed.nudge && nudgeShort(followed.nudge)
+  if (short !== null) {
+    return short
   }
   switch (verdict.kind) {
     case 'early': {
@@ -353,10 +398,10 @@ export const shortWords = (
       return { tone: 'wait', word: 'Trop peu de données' }
     }
     case 'keep': {
-      return { tone: 'good', word: 'Ça tient' }
+      return HOLDS
     }
     case 'adapt': {
-      return { tone: 'wait', word: 'Une action coince' }
+      return TO_ADJUST
     }
     case 'change': {
       return { tone: 'bad', word: 'À changer' }
@@ -365,7 +410,7 @@ export const shortWords = (
 }
 
 // How an open goal goes, in one sentence: Lire tient bien.
-const stateSentence = (goal: Pick<GoalView, 'title' | 'followed'>) => {
+const stateSentence = (goal: Said) => {
   const verdict = goal.followed?.verdict ?? null
   if (goal.followed === null || verdict === null) {
     return `${goal.title} n’a pas encore commencé.`
@@ -394,44 +439,121 @@ const stateSentence = (goal: Pick<GoalView, 'title' | 'followed'>) => {
 // The calendar week of an action ticked by hand: held, or the times still to go; null once the days left
 // are too few for them
 const weekSentence = ({ action, this_week: week }: ActionAdherence) => {
-  const timed = doseOf(action)?.unit === 'min'
   const { done, due } = week.rate
   if (isHeld(week.rate)) {
-    const many = due > 1 ? `tes ${numberWord(due)} séances` : 'ta séance'
-    return timed ? `Tu as tenu ${many} cette semaine.` : 'Ta semaine est tenue.'
+    const many = due > 1 ? `tes ${timesWords(action, due)}` : 'ta séance'
+    return isSession(action) ? `Tu as tenu ${many} cette semaine.` : 'Ta semaine est tenue.'
   }
   const left = due - done
-  const times = timed ? `séance${left > 1 ? 's' : ''}` : 'fois'
   return left > 0 && shortOf(week) <= 0
-    ? `Encore ${numberWord(left)} ${times} pour tenir ta semaine.`
+    ? `Encore ${timesWords(action, left)} pour tenir ta semaine.`
     : null
 }
 
-// A goal alone, with one action: its week, unless its method asks for a decision
-const aloneSentence = (
-  open: ReadonlyArray<Pick<GoalView, 'title' | 'followed'>>
+// « atteindre cinq séances », « tenir trois fois »: what can no longer be
+export const reachWords = (action: Pick<Action, 'dose'>, count: number) =>
+  `${isSession(action) ? 'atteindre' : 'tenir'} ${timesWords(action, count)}`
+
+const daysWords = (count: number) => (count === 1 ? 'un jour' : `${numberWord(count)} jours`)
+
+// A week that can no longer be held, and what is left of it
+const lostSentence = ({ action, this_week: { days, rate } }: ActionAdherence) => {
+  const open = Arr.filter(days, ({ state }) => state === 'open').length
+  const lost = `Tu ne peux plus ${reachWords(action, rate.due)} cette semaine.`
+  return open === 0 ? lost : `Il reste ${daysWords(open)}. ${lost}`
+}
+
+const activeSentence = (challenge: ChallengeSeen, action: Action, today: string) => {
+  const { from, until, rate } = challenge
+  if (isOutOfReach(challenge)) {
+    return 'Tu peux continuer à ton rythme.'
+  }
+  if (rate.done > 0) {
+    return `Tu as déjà tenu ${timesWords(action, rate.done)}.`
+  }
+  return from === today
+    ? 'Ton défi commence aujourd’hui.'
+    : `Ton défi se termine le ${withYear(shortDate, until, today)}.`
+}
+
+// Seven days of trying, under way or as they ended
+const challengeSentence = (challenge: ChallengeSeen, action: Action, today: string) => {
+  const { from, rate } = challenge
+  if (challenge.state === 'won') {
+    const times =
+      isSession(action) && rate.due > 1 ? `tes ${timesWords(action, rate.due)}` : 'ton défi'
+    return `Tu as tenu ${times} en ${daysWords(daysBetween(from, challenge.over) + 1)}.`
+  }
+  if (challenge.state === 'active') {
+    return activeSentence(challenge, action, today)
+  }
+  return rate.done === 0
+    ? 'Ton défi de sept jours est terminé.'
+    : `${Str.capitalize(timesWords(action, rate.done))} sur ${numberWord(rate.due)} en sept jours.`
+}
+
+type Said = Pick<GoalView, 'title' | 'followed'>
+
+// What its card says to do next, when that is what matters of a goal; null: how it goes says more
+const nudgeSentence = (
+  nudge: Nudge,
+  actions: ReadonlyArray<ActionAdherence>,
+  today: string
 ): string | null => {
+  switch (nudge.kind) {
+    case 'challenge': {
+      const { challenge } = nudge
+      const row = Arr.findFirst(actions, ({ action }) => action.id === challenge.action)
+      return Option.match(row, {
+        onNone: () => null,
+        onSome: ({ action }) => challengeSentence(challenge, action, today),
+      })
+    }
+    case 'comeback': {
+      return 'Tes deux dernières semaines tiennent.'
+    }
+    case 'ask': {
+      const [row, ...more] = actions
+      return row === undefined || more.length > 0 ? null : lostSentence(row)
+    }
+    case 'lever':
+    case 'step': {
+      return null
+    }
+  }
+}
+
+// A goal alone: what is tried or asked, else the week of its one action, unless its method asks for a
+// decision
+const aloneSentence = (open: ReadonlyArray<Said>, today: string): string | null => {
   const [goal, ...others] = open
-  const [row, ...more] = goal?.followed?.adherence.actions ?? []
-  const decides = ['adapt', 'change'].includes(goal?.followed?.verdict?.kind ?? '')
-  return row === undefined ||
-    others.length > 0 ||
-    more.length > 0 ||
-    decides ||
-    row.action.check !== null
+  const followed = goal?.followed ?? null
+  if (followed === null || others.length > 0) {
+    return null
+  }
+  const {
+    nudge,
+    adherence: { actions },
+  } = followed
+  const nudged = nudge && nudgeSentence(nudge, actions, today)
+  if (nudged !== null) {
+    return nudged
+  }
+  const [row, ...more] = actions
+  const decides = ['adapt', 'change'].includes(followed.verdict?.kind ?? '')
+  return row === undefined || more.length > 0 || decides || row.action.check !== null
     ? null
     : weekSentence(row)
 }
 
 const SHOWN = 3
 
-// The page's sentence: the week of a goal alone, else how each open goal goes, three at most; null
-// without one
-export const goalsLead = (open: ReadonlyArray<Pick<GoalView, 'title' | 'followed'>>) => {
+// The page's sentence: a goal alone, else how each open goal goes, three at most; null without one
+export const goalsLead = (open: ReadonlyArray<Said>, today: string) => {
   if (open.length === 0) {
     return null
   }
-  const alone = aloneSentence(open)
+  const alone = aloneSentence(open, today)
   if (alone !== null) {
     return alone
   }
