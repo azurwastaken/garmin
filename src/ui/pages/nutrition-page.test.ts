@@ -42,8 +42,10 @@ const viewOf = (change: Partial<Parameters<typeof nutritionView>[0]> = {}): Nutr
     today: TODAY,
     span: 90,
     weighIns: WEIGH_INS,
+    over: false,
     done: [],
     planned: [],
+    burn: { before: [], resting: [] },
     z4FloorBpm: null,
     supplements: [],
     facts: {

@@ -255,6 +255,18 @@ describe('dayType', () => {
     })
   })
 
+  test('knows a run under any of Garmin’s names, and takes no motorbike for a ride', () => {
+    expect(dayType([done({ sport: 'ultra_run', minutes: 80 })], [], FLOOR).type).toBe('long')
+    // The hard ride planned is still to come
+    expect(
+      dayType(
+        [done({ sport: 'motorcycling_v2', km: 40 })],
+        [planned({ name: 'Fractionné', sport: 'cycling' })],
+        FLOOR
+      )
+    ).toMatchObject({ type: 'quality', from: 'planned' })
+  })
+
   test('judges a done day by its time in zones 4–5, any sport, and replaces the plan with it', () => {
     const cases: ReadonlyArray<readonly [DoneSession, string]> = [
       [done({ sport: 'treadmill_running', minutes: 35, km: 5.5, z45_minutes: 22 }), 'quality'],
@@ -294,6 +306,21 @@ describe('dayType', () => {
     expect(
       dayType([done({ sport: 'cycling', z45_minutes: 25 })], [planned({})], FLOOR)
     ).toMatchObject({ type: 'quality', from: 'done' })
+    // Garmin records a ride, or a swim, under another name than it plans it
+    expect(
+      dayType(
+        [done({ sport: 'road_biking' })],
+        [planned({ sport: 'cycling', name: 'Seuil' })],
+        FLOOR
+      )
+    ).toMatchObject({ type: 'easy', from: 'done' })
+    expect(
+      dayType(
+        [done({ sport: 'open_water_swimming' })],
+        [planned({ sport: 'swimming', name: 'Seuil' })],
+        FLOOR
+      )
+    ).toMatchObject({ type: 'easy', from: 'done' })
     // A tie goes to what was done; a planned session of unknown sport is replaced by any done one
     expect(dayType([done({ sport: 'walking' })], [planned({})], FLOOR)).toMatchObject({
       type: 'easy',

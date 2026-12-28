@@ -125,6 +125,7 @@ describe('factsOf', () => {
       minutes: 40,
       km: 7,
       z45_minutes: 0,
+      calories: null,
       ...extra,
     })
     const nights = new Map([

@@ -256,7 +256,7 @@ export const RECIPES: ReadonlyArray<Recipe> = [
 // A day is within this share of its kcal target
 export const KCAL_TOLERANCE = 0.05
 // How far a recipe's portions are scaled: beyond, it is another meal
-export const SCALE = { min: 0.75, max: 1.5 }
+export const SCALE = { min: 0.75, max: 1.65 }
 // Portions are rounded to it (g)
 export const STEP_G = 5
 

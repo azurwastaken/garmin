@@ -80,6 +80,7 @@ describe('the view', () => {
       minutes: 60,
       km: null,
       z45_minutes: 0,
+      calories: null,
     })
     const enduranceOf = (sports: ReadonlyArray<string>, sessions = sports) =>
       gameOf({ ...nothing, sports, sessions: Arr.map(sessions, lasting) }).pillars[0]

@@ -357,13 +357,15 @@ topics follow the parts that are on, like the tools.
 **Your nutrition** (the plan in `data/nutrition/plan.json`, the supplements in
 `data/nutrition/supplements.json`, read on each call)
 
-- `nutrition_plan`, `set_nutrition_plan`: the plan agreed with Claude: kcal per day type (rest,
-  easy, quality, long), carbs per hour during a long run, protein a day, the weekly loss aimed for
-  and when to call it stalled, the target weight, the phases (deficit, maintenance). Without the
-  file, the plan of 2026-11-16.
+- `nutrition_plan`, `set_nutrition_plan`: the plan agreed with Claude: the kcal of a day without a
+  session in a deficit and in maintenance, carbs per hour during a long run, protein a day, the
+  weekly loss aimed for and when to call it stalled, the target weight, the phases (deficit,
+  maintenance). Without the file, the plan of 2026-12-27.
 - `nutrition_today`: today's, or another day's (`day`: tomorrow's long run), type (from what was
-  done, else planned) and its target, the phase, and the weight trend: the slope of the 7-day mean
-  over the last 28 days of the phase, and on track, too fast, slow, stalled or not enough weigh-ins;
+  done, else planned) and its target: that base, plus what each session burns beyond rest, the
+  watch's figure once it is done, an estimate from your last ones of that sport before; the phase,
+  and the weight trend: the slope of the 7-day mean over the last 28 days of the phase, and on
+  track, too fast, slow, stalled or not enough weigh-ins;
   the status period that covers the day, if any. Then the day's supplements by moment and each nutrient's daily average against its EFSA upper
   limit; the peak weight (the last 14 days' lean mass at 10–13 % body fat, and the range under the
   scale's ±5 points of error) and the plan's target, each with its gap and dates at the plan's pace;
@@ -807,8 +809,8 @@ folded.
   added), its hours against the usual ones, and one change for the next week, moved on Garmin's
   calendar after a yes.
 - `/repas`: the food diary, a day at a time.
-  - What is left of the day's target (its type, rest, easy, quality or long, from the planned or
-    done session), the protein, the carbs and the fat, and the carbs per hour during a run.
+  - What is left of the day's target (the plan's base, plus what the sessions done or planned burn),
+    the protein, the carbs and the fat, and the carbs per hour during a run.
   - A photo, a sentence, a usual food or figures typed by hand: each food is shown with its grams and
     its values, corrected, then added to a meal. A weight guessed by eye says so.
   - The day by meal, the app's own foods deletable, and the last 7 days, a day not logged as a dash.

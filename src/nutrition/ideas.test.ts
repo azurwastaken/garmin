@@ -3,7 +3,6 @@ import { describe, expect, test } from 'vitest'
 
 import { dayIdeas, FOODS, KCAL_TOLERANCE, mealOf, RECIPES, SLOTS, STEP_G } from './ideas.ts'
 import type { Meal } from './ideas.ts'
-import { DAY_TYPES, DEFAULT_PLAN, targetFor } from './plan.ts'
 
 // The user's no, and salad greens (winter): never in a food's or a recipe's name
 const FORBIDDEN =
@@ -45,12 +44,13 @@ describe('the catalogue', () => {
 })
 
 describe('a day of ideas', () => {
-  test('fits every day type of the plan: its kcal within 5 %, at least its protein', () => {
-    for (const type of DAY_TYPES) {
-      const target = targetFor(DEFAULT_PLAN, type)
+  test('fits every target a day comes to: its kcal within 5 %, at least its protein', () => {
+    // Up to a long run of three hours; a marathon's own day is past the portions
+    for (const kcal of Arr.makeBy(30, (index) => 1500 + 100 * index)) {
+      const target = { kcal, protein_g: 130 }
       const day = dayIdeas(target)
       if (day.kind === 'none') {
-        return expect.fail(`no day for ${type}`)
+        return expect.fail(`no day for ${kcal} kcal`)
       }
       expect(Arr.map(day.meals, (meal) => meal.slot)).toStrictEqual(SLOTS)
       expect(Math.abs(day.kcal - target.kcal)).toBeLessThanOrEqual(KCAL_TOLERANCE * target.kcal)
@@ -69,8 +69,8 @@ describe('a day of ideas', () => {
   })
 
   test('picks the day closest to the recipes’ own portions', () => {
-    // The rest day's 1 900 kcal: a combination at its portions, never one scaled
-    expect(dayIdeas(targetFor(DEFAULT_PLAN, 'rest'))).toMatchObject({
+    // A combination at its portions, never one scaled
+    expect(dayIdeas({ kcal: 1900, protein_g: 130 })).toMatchObject({
       scale: 1,
       meals: [
         { name: 'Skyr, flocons d’avoine, banane et noix' },
@@ -83,7 +83,7 @@ describe('a day of ideas', () => {
 
   test('is none for a target nothing fits: its protein, or past the portions’ bounds', () => {
     expect(dayIdeas({ kcal: 1900, protein_g: 400 })).toStrictEqual({ kind: 'none' })
-    // The lightest day is 1 556 kcal: 1 000 is under its 0.75×, 6 000 over the heaviest's 1.5×
+    // The lightest day is 1 556 kcal: 1 000 is under its 0.75×, 6 000 over the heaviest's 1.65×
     expect(dayIdeas({ kcal: 1000, protein_g: 0 })).toStrictEqual({ kind: 'none' })
     expect(dayIdeas({ kcal: 6000, protein_g: 130 })).toStrictEqual({ kind: 'none' })
   })

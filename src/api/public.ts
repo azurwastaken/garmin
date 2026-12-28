@@ -1473,7 +1473,7 @@ const nutritionPlan = tool(
     name: 'nutrition_plan',
     title: 'Read the nutrition plan',
     description:
-      "The nutrition plan agreed with the user (data/nutrition/plan.json), and saved: false when it is the default (no file yet): kcal per day type (rest, easy, quality, long), run carbs per hour, protein a day, the loss aimed for and the stall threshold, the target weight, the phases. The fields and how a day's type is judged: guide nutrition.",
+      "The nutrition plan agreed with the user (data/nutrition/plan.json), and saved: false when it is the default (no file yet): kcal of a day without a session in a deficit and in maintenance (what the day's sessions burn is added), run carbs per hour, protein a day, the loss aimed for and the stall threshold, the target weight, the phases. The fields and how a day's target is counted: guide nutrition.",
     method: 'GET',
     path: '/nutrition/plan',
     tags: ['nutrition'],
@@ -1491,7 +1491,7 @@ const setNutritionPlan = tool(
     name: 'set_nutrition_plan',
     title: 'Write the nutrition plan',
     description:
-      "Replace the nutrition plan, sent whole (as nutrition_plan returns it). Write it only once agreed with the user. Returns the plan saved. The fields and how a day's type is judged: guide nutrition.",
+      "Replace the nutrition plan, sent whole (as nutrition_plan returns it). Write it only once agreed with the user. Returns the plan saved. The fields and how a day's target is counted: guide nutrition.",
     method: 'POST',
     path: '/nutrition/plan',
     tags: ['nutrition'],
@@ -1551,7 +1551,7 @@ const nutritionToday = tool(
     name: 'nutrition_today',
     title: "Today's nutrition target, weight trend, supplements and peak weight",
     description:
-      "What the nutrition plan says on a day (Paris; day, default today, e.g. tomorrow's long run): day (its type and why), target (kcal, protein, run carbs per hour), phase, trend (kg_per_week, its weigh-ins) and status (on-track, too-fast, slow, stalled, too-few, maintenance, no-phase), latest weigh-in; supplements (intakes, nutrients vs upper limits); peak (peak weight at 10-13 % fat, its dates); levers (ranked); ideas (a day of meals); eaten (its foods by meal with their ids, partial: totals at least) and eaten_days (the app's diary and Yazio's). guide nutrition.",
+      "What the nutrition plan says on a day (Paris; day, default today): day (its type and why), target (kcal: base_kcal and its sessions', measured or estimated; protein, run carbs per hour), phase, trend (kg_per_week, its weigh-ins) and status (on-track, too-fast, slow, stalled, too-few, maintenance, no-phase), latest weigh-in; supplements (intakes, nutrients vs upper limits); peak (weight at 10-13 % fat, its dates); levers (ranked); ideas (a day of meals); eaten (its foods by meal with their ids, partial: totals at least) and eaten_days (the app's diary and Yazio's). guide nutrition.",
     method: 'GET',
     path: '/nutrition/today',
     tags: ['nutrition'],

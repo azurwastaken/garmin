@@ -18,7 +18,7 @@ import { GetFoodDay } from '../queries/get-food-day.ts'
 import { AppRoute } from '../routes.ts'
 
 // The food diary of a day (?day=, today by default; a day to come shows today): what is left of its
-// target in one sentence and a ring, today's target from its type of day, the way to add (a
+// target in one sentence and a ring, today's target and where it comes from, the way to add (a
 // sentence, a photo, the foods eaten often, by hand), its four meals. Beside them, from 1024px,
 // today's supplements to tick, a day of meal ideas (open while nothing is noted), the week, and
 // folded the supplements' nutrients and how it counts. Another day is its diary and its week
@@ -58,7 +58,10 @@ const Method = <M>(h: Html.H<M>) =>
   h.details.children(
     h.summary('Comment c’est calculé'),
     h.p.children(
-      'La cible du jour vient de ton plan, selon ta séance, faite ou prévue. Un total « au moins » (≥) compte un aliment qui ne donne pas tout, ce qu’il reste est alors dit « environ ». Les barres des glucides et des lipides montrent leur part des kcal mangées, car le plan ne leur donne pas de cible.'
+      'La cible du jour est la base de ton plan, plus ce que brûlent tes séances. Une séance prévue est estimée d’après tes dernières du même sport. Une fois faite, c’est la mesure de ta montre qui compte, moins ce que ton corps aurait brûlé au repos pendant ce temps.'
+    ),
+    h.p.children(
+      'Un total « au moins » (≥) compte un aliment qui ne donne pas tout, ce qu’il reste est alors dit « environ ». Les barres des glucides et des lipides montrent leur part des kcal mangées, car le plan ne leur donne pas de cible.'
     ),
     h.p.children(
       'Les idées de repas partent de recettes dont les portions grandissent ou rapetissent pour tenir ta cible. Leurs kcal et leurs protéines viennent de la table CIQUAL de l’ANSES.'

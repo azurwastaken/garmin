@@ -1,8 +1,8 @@
-import { Schema, Array as Arr, Option } from 'effect'
+import { Schema, SchemaGetter, Array as Arr, Number as Num, Option, Struct } from 'effect'
 
 // The nutrition plan agreed with the coach, without I/O: data/nutrition/plan.json (the source of
 // truth, as every file of data/), read on each request and never copied into SQLite, as the races.
-// Without the file, the plan agreed on 2026-11-16.
+// Without the file, the plan agreed on 2026-12-27.
 
 // Its own helpers, as races/race.ts and journal/note.ts: this module must not load the API's
 // (supplements.ts shares them)
@@ -33,8 +33,9 @@ const PhaseJson = Schema.Struct({
 
 export const NutritionPlanJson = Schema.Struct({
   agreed: Day.annotate({ description: 'The day it was agreed, YYYY-MM-DD' }),
-  kcal: Schema.Struct({ rest: Kcal, easy: Kcal, quality: Kcal, long: Kcal }).annotate({
-    description: 'kcal to eat on a day of each type',
+  base_kcal: Schema.Struct({ deficit: Kcal, maintenance: Kcal }).annotate({
+    description:
+      'kcal to eat on a day without a session, in each kind of phase (maintenance outside every phase): what the day’s sessions burn beyond rest is added to it',
   }),
   long_run_carbs_g_per_h: Range(0, 150).annotate({
     description: 'Carbs per hour during the run, on a long day (g)',
@@ -62,8 +63,8 @@ export type NutritionPlan = typeof NutritionPlanJson.Type
 export type Phase = NutritionPlan['phases'][number]
 
 export const DEFAULT_PLAN: NutritionPlan = {
-  agreed: '2026-11-16',
-  kcal: { rest: 1900, easy: 2600, quality: 2850, long: 3400 },
+  agreed: '2026-12-27',
+  base_kcal: { deficit: 1900, maintenance: 2170 },
   long_run_carbs_g_per_h: { min: 40, max: 60 },
   protein_g: 130,
   loss_kg_per_week: { min: 0.3, max: 0.5 },
@@ -78,13 +79,50 @@ export const DEFAULT_PLAN: NutritionPlan = {
   ],
 }
 
+// A plan.json written with kcal by type of day, read as today's plan: its rest day is the deficit's
+// base. It told no other for maintenance: the default's, never under its own rest day
+export const FormerPlanJson = Schema.Struct({
+  ...Struct.omit(NutritionPlanJson.fields, ['base_kcal']),
+  kcal: Schema.Struct({ rest: Kcal }),
+}).pipe(
+  Schema.decodeTo(Schema.toType(NutritionPlanJson), {
+    decode: SchemaGetter.transform(({ kcal, ...plan }) => ({
+      ...plan,
+      base_kcal: {
+        deficit: kcal.rest,
+        maintenance: Math.max(kcal.rest, DEFAULT_PLAN.base_kcal.maintenance),
+      },
+    })),
+    encode: SchemaGetter.forbiddenEncoding,
+  })
+)
+
 // The phase `day` falls in, null outside every phase
 export const phaseOn = (phases: ReadonlyArray<Phase>, day: string): Phase | null =>
   Option.getOrUndefined(Arr.findFirst(phases, (phase) => phase.from <= day && day <= phase.to)) ??
   null
 
-export interface DayTarget {
+// kcal a day without a session asks in a phase: the maintenance's outside every phase, where no
+// deficit was agreed
+export const baseOn = (
+  plan: Pick<NutritionPlan, 'base_kcal'>,
+  phase: Pick<Phase, 'kind'> | null
+): number => plan.base_kcal[phase?.kind ?? 'maintenance']
+
+export interface SessionKcal {
+  // Null for a planned session that does not say
+  readonly sport: string | null
+  // What it burns beyond rest, to the ten
   readonly kcal: number
+  // Not the watch's figure: the session is still to do, or the watch gave none
+  readonly estimated: boolean
+}
+
+export interface DayTarget {
+  // base_kcal and the sessions'
+  readonly kcal: number
+  readonly base_kcal: number
+  readonly sessions: ReadonlyArray<SessionKcal>
   readonly protein_g: number
   // Only on a long day
   readonly run_carbs_g_per_h: { readonly min: number; readonly max: number } | null
@@ -97,12 +135,19 @@ export const proteinLags = (
   target: Pick<DayTarget, 'kcal' | 'protein_g'>
 ) => left.protein_g / target.protein_g > left.kcal / target.kcal
 
-// What the plan asks of a day of that type: its kcal, the protein, carbs during a long day's run
+// What the plan asks of a day: its base and what its sessions burn, the protein, carbs during a long
+// day's run
 export const targetFor = (
-  plan: Pick<NutritionPlan, 'kcal' | 'protein_g' | 'long_run_carbs_g_per_h'>,
-  type: DayType
+  plan: Pick<NutritionPlan, 'protein_g' | 'long_run_carbs_g_per_h'>,
+  day: {
+    readonly base_kcal: number
+    readonly type: DayType
+    readonly sessions: ReadonlyArray<SessionKcal>
+  }
 ): DayTarget => ({
-  kcal: plan.kcal[type],
+  kcal: day.base_kcal + Num.sumAll(Arr.map(day.sessions, (session) => session.kcal)),
+  base_kcal: day.base_kcal,
+  sessions: day.sessions,
   protein_g: plan.protein_g,
-  run_carbs_g_per_h: type === 'long' ? plan.long_run_carbs_g_per_h : null,
+  run_carbs_g_per_h: day.type === 'long' ? plan.long_run_carbs_g_per_h : null,
 })
