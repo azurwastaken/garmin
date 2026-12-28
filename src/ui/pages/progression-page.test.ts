@@ -14,6 +14,7 @@ import {
   FRESH,
   HEAVY,
   PIANO_RANK,
+  PIANO_RECORDS,
   READING_RECORDS,
   VIEW,
 } from '../game/testing.ts'
@@ -35,6 +36,9 @@ const aside = HtmlLocator.role('complementary')
 const domains = Locator.className('game-domain')
 const feats = Locator.className('game-feat')
 const text = (part: string) => Locator.text(part, { exact: false })
+// The piano's milestones on the goals' page, open
+const MILESTONES =
+  '/objectifs?milestones=2026-09-07T07%3A00%3A00.000Z#jalons-2026-09-07T07:00:00.000Z'
 
 // What a page holds, read whole
 interface Shown {
@@ -68,7 +72,10 @@ describe('ProgressionPage', () => {
   test.effect('gives each domain its own level, in its colour, and what the next one asks', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ProgressionPage, {})
-      yield* play.expect(lead).toHaveText('Tu as cumulé 32 h sur « Apprendre le piano ».')
+      // A figure and its word are never apart at the end of a line
+      assert.deepStrictEqual(textsOf(play, lead), [
+        'Tu as cumulé 32\u00A0h sur «\u00A0Apprendre le piano\u00A0».',
+      ])
       assert.deepStrictEqual(textsOf(play, Locator.className('game-label')), [
         'Apprendre le piano',
         'Lire vingt livres',
@@ -83,6 +90,9 @@ describe('ProgressionPage', () => {
         'Régulier',
         'Avancé',
       ])
+      yield* play
+        .expect(Locator.text('Encore 4\u00A0h d’endurance pour atteindre le niveau\u00A07.'))
+        .toExist()
       // Read out as one sentence after another, the figure of the ring left out
       const endurance = Locator.and(domains, Locator.attr('data-place', 'sport'))
       yield* play
@@ -145,7 +155,7 @@ describe('ProgressionPage', () => {
         assert.deepStrictEqual(
           Arr.map(play.root.all(links), ({ attrs }) => attrs?.['href']),
           [
-            '/objectifs?milestones=2026-09-07T07%3A00%3A00.000Z#jalons-2026-09-07T07:00:00.000Z',
+            MILESTONES,
             '/objectifs?milestones=2026-11-02T18%3A00%3A00.000Z#jalons-2026-11-02T18:00:00.000Z',
           ]
         )
@@ -155,6 +165,8 @@ describe('ProgressionPage', () => {
   test.effect('has three views, one shown at a time, the sentence with it', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ProgressionPage, {})
+      yield* play.expect(HtmlLocator.role('heading', { level: 1 })).toHaveCount(1)
+      yield* play.expect(HtmlLocator.role('group', { name: 'Progression' })).toExist()
       yield* play.expect(button('Domaines')).toHaveAttribute('aria-pressed', 'true')
       yield* play.expect(button('Records')).toHaveAttribute('aria-pressed', 'false')
       yield* play.click(button('Records'))
@@ -265,15 +277,49 @@ describe('ProgressionPage', () => {
       }).pipe(over(page()))
   )
 
-  test.effect('says how long the latest week was, with its sessions', () =>
+  test.effect.each([
+    { best_week: PIANO_RECORDS.best_week, day: '14 décembre', told: '4 h 10', its: ' · 5 séances' },
+    // Too short to be a session: no count of them
+    {
+      best_week: { week: '2026-12-21', times: 0, minutes: 5 },
+      day: '21 décembre',
+      told: '5 min',
+      its: '',
+    },
+    {
+      best_week: { week: '2025-12-15', times: 1, minutes: 60 },
+      day: '15 décembre 2025',
+      told: '1 h',
+      its: ' · 1 séance',
+    },
+  ])('says how long the latest week was, the $day', ({ best_week, day, told, its }) =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ProgressionPage, {})
       yield* play
         .expect(Locator.inside(aside, Locator.className('game-paper')))
         .toHaveText(
-          'Record personnel · 14 décembreTa plus longue semaine4 h 10Apprendre le piano · 5 séancesTous les records'
+          `Record personnel · ${day}Ta plus longue semaine${told}Apprendre le piano${its}Tous les records`
         )
-    }).pipe(over(page({ records: { ...VIEW.records, goals: Arr.take(VIEW.records.goals, 1) } })))
+    }).pipe(over(page({ records: { goals: [{ ...PIANO_RECORDS, best_week }], lifts: [] } })))
+  )
+
+  test.effect('gives the lifts, and a share of the weight to the hundredth, without a goal', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      yield* play.click(button('Records'))
+      yield* play.expect(h2).toHaveText('Renfo')
+      yield* play.expect(HtmlLocator.role('rowheader')).toHaveCount(2)
+      yield* play.click(button('Hauts faits'))
+      yield* play.expect(Locator.className('game-progress')).toHaveText('1,28 sur 1,5 × ton poids')
+    }).pipe(
+      over(
+        page({
+          pillars: Arr.drop(VIEW.pillars, 2),
+          records: { ...VIEW.records, goals: [] },
+          feats: [{ ...HEAVY, state: 'under_way', now: 1.28, target: 1.5, unit: '× ton poids' }],
+        })
+      )
+    )
   )
 
   test.effect('waits for a first day without a record nor a feat', () =>
@@ -296,11 +342,13 @@ describe('ProgressionPage', () => {
         )
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Voir les jalons' }))
-        .toHaveAttribute('href', '/objectifs')
+        .toHaveAttribute('href', MILESTONES)
       yield* play.click(button('Hauts faits'))
       yield* play.expect(h2).toHaveText('Ton premier haut fait')
       yield* play.expect(text('Commence par valider un jalon de ton objectif.')).toExist()
-      yield* play.expect(HtmlLocator.role('link', { name: 'Voir les jalons' })).toExist()
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Voir les jalons' }))
+        .toHaveAttribute('href', MILESTONES)
       yield* play.expect(feats).toBeAbsent()
     }).pipe(over(page(FRESH)))
   )
@@ -347,6 +395,9 @@ describe('ProgressionPage', () => {
       yield* play.click(button('Hauts faits'))
       yield* play.expect(h2).toHaveText('En cours')
       yield* play.expect(text('Valide un premier jalon dans un objectif.')).toExist()
+      // Nor a milestone to see
+      yield* play.click(button('Records'))
+      yield* play.expect(text('Voir les jalons')).toBeAbsent()
     }).pipe(over(page({ ...FRESH, pillars: Arr.drop(FRESH.pillars, 1) })))
   )
 
@@ -356,14 +407,6 @@ describe('ProgressionPage', () => {
       yield* play.click(button('Hauts faits'))
       yield* play.expect(h2).toHaveText('Hauts faits obtenus')
     }).pipe(over(page({ ...FRESH, feats: [FIRST_MILESTONE] })))
-  )
-
-  test.effect('leaves « En cours » out once they are all earned', () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
-      yield* play.click(button('Hauts faits'))
-      yield* play.expect(h2).toHaveText('Hauts faits obtenus')
-    }).pipe(over(page({ records: { goals: [], lifts: [] }, feats: [FIRST_MILESTONE] })))
   )
 
   test.effect('is the levels alone while neither the goals nor the strength are on', () =>

@@ -207,6 +207,8 @@ describe('the goals over a week', () => {
     const trying = piano({ priority: 'focus', challenges: [challenge] })
     expect(trying.followed?.nudge?.kind).toBe('challenge')
     expect(goalsOver([trying], WEEK, THURSDAY).lever).toBeNull()
+    // The next one's, and that goal to open
+    expect(goalsOver([trying, piano({ id: SING })], WEEK, THURSDAY).lever?.goal).toBe(SING)
   })
 
   test('give nothing more beside a rhythm found again', () => {

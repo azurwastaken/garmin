@@ -134,6 +134,8 @@ describe('GoalsPage', () => {
     return Effect.gen(function* () {
       const play = yield* pageOf({ goal: GOAL })
       yield* play.expect(slot('Lire tous les soirs')).toHaveAttribute('class', 'goal-slot on')
+      // Where the address scrolls to: a phone shows every goal, one under the other
+      yield* play.expect(slot('Lire tous les soirs')).toHaveAttribute('id', `objectif-${GOAL}`)
       yield* play.expect(slot('Marcher après le déjeuner')).toHaveAttribute('class', 'goal-slot')
       yield* play.expect(button('Ajouter mon premier jalon')).toBeAbsent()
       yield* play.expect(Locator.attr('autofocus')).toBeAbsent()

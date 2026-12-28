@@ -14,9 +14,11 @@ import { dayInput } from '../day/testing.ts'
 import { dayViewOf } from '../day/view.ts'
 import { parisInstant } from '../days.ts'
 import type { SettingsJson } from '../features.ts'
+import type { GameView } from '../game/game.ts'
 
 import { App } from './app.ts'
 import { dashboardOf, WEIGHT } from './day/testing.ts'
+import { ENDURANCE, VIEW } from './game/testing.ts'
 import { AT, THINGS } from './memory/testing.ts'
 import { AppRoute } from './routes.ts'
 import { apiOf } from './testing.ts'
@@ -558,6 +560,30 @@ describe('App', () => {
       assert.deepStrictEqual(lightOf(play.root.head()), ['night', '#091629'])
     }).pipe(over(appAt('/settings', REFUGE)))
   )
+
+  test.effect('comes back to the levels alone once the parts of the other views are off', () => {
+    let view: GameView = VIEW
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const router = yield* Router.Router
+      const records = HtmlLocator.role('button', { name: 'Records' })
+      yield* play.click(records)
+      yield* router.navigate('/settings')
+      view = { ...VIEW, pillars: [ENDURANCE], records: { goals: [], lifts: [] }, feats: [] }
+      yield* play.click(HtmlLocator.role('switch', { name: /^Objectifs/u }))
+      yield* router.back
+      yield* play.expect(Locator.className('game-domain')).toHaveCount(1)
+      yield* play.expect(records).toBeAbsent()
+    }).pipe(
+      over(
+        appAt(
+          '/progression',
+          { theme: 'classic', features: ['goals', 'game'] },
+          { Progression: () => Effect.sync(() => view) }
+        )
+      )
+    )
+  })
 
   test.effect('answers a page of a part that is off as not found', () =>
     Effect.gen(function* () {

@@ -21,7 +21,7 @@ import { FIGURES, dayParts, heroOf, sessionFigures, weekSpan } from '../coach/we
 import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetWeek } from '../queries/get-week.ts'
-import { AppRoute } from '../routes.ts'
+import { AppRoute, goalHref } from '../routes.ts'
 
 // « Semaine », the coach's page, what a coach shows an athlete on a Sunday evening: what the week
 // means (the coach's sentences) and its hours against the usual, then the drawing, its seven days
@@ -187,7 +187,7 @@ const changeLink = (link: NonNullable<Change['link']>, week: string) => {
       return { label: 'Voir tes repas', href: AppRoute.Food.href() }
     }
     default: {
-      return { label: 'Voir l’objectif', href: AppRoute.Goals.href({ search: link }) }
+      return { label: 'Voir l’objectif', href: goalHref(link.goal) }
     }
   }
 }

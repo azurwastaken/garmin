@@ -14,7 +14,7 @@ import { closedWords, goalsLead, monthWords, shortWords, triedWords } from '../g
 import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetGoals } from '../queries/get-goals.ts'
-import { AppRoute } from '../routes.ts'
+import { AppRoute, goalId } from '../routes.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 // The life goals, list and detail: from 1024px the open goals listed beside the one shown, on a
@@ -135,6 +135,7 @@ const Loaded = (
           Arr.map(open, (one) =>
             h.div
               .key(one.id)
+              .attr('id', goalId(one.id))
               .class('goal-slot', one.id === shown && 'on')
               .children(
                 GoalCard(h, {

@@ -9,7 +9,7 @@ import { MEAL_LABELS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
 import { boardOf } from '../memory/thing.ts'
 import type { Thing, Things } from '../memory/thing.ts'
-import { AppRoute } from '../ui/routes.ts'
+import { AppRoute, goalHref } from '../ui/routes.ts'
 
 import type { DoseToday, Moment, MomentKind, MomentPlace, MomentState } from './day.ts'
 import type { WeekActivity } from './week.ts'
@@ -345,7 +345,7 @@ const actionOf = (action: ActionToday): Draft =>
     state: action.done ? 'done' : 'ahead',
     title: action.text,
     detail: action.detail,
-    href: AppRoute.Goals.href({ search: { goal: action.goal } }),
+    href: goalHref(action.goal),
     tick: action.by_hand
       ? { of: 'action', goal: action.goal, action: action.action, dose: action.dose }
       : null,

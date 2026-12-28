@@ -234,7 +234,7 @@ describe('WeekPage', () => {
         )
       yield* play
         .expect(Locator.inside(change, HtmlLocator.role('link')))
-        .toHaveAttribute('href', AppRoute.Goals.href({ search: { goal: PIANO } }))
+        .toHaveAttribute('href', `/objectifs?goal=${encodeURIComponent(PIANO)}#objectif-${PIANO}`)
       // Held against no other week, unlike the four beside it
       yield* play
         .expect(HtmlLocator.role('heading', { name: 'Les chiffres de la semaine', level: 2 }))

@@ -3,6 +3,7 @@ import { AsyncResult } from 'effect/reactivity'
 import { Component, Head, UiSchema } from 'effect/ui'
 import { Html, HtmlCommand } from 'effect/ui/html'
 
+import { unbroken } from '../../format.ts'
 import type { GameView } from '../../game/game.ts'
 import { Domains } from '../game/domains.ts'
 import { Feats, LatestFeat } from '../game/feats.ts'
@@ -13,7 +14,7 @@ import type { Tab } from '../game/words.ts'
 import type { IconName } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetProgression } from '../queries/get-progression.ts'
-import { AppRoute } from '../routes.ts'
+import { milestonesHref } from '../routes.ts'
 
 // Where each domain stands, on a level of its own from one to ten, what the next one asks and the
 // measures behind it; the records; the rare feats. Three views under the page's sentence, the latest
@@ -48,14 +49,14 @@ const Tabs = (h: H, shown: Tab) =>
       )
     )
 
-// Before the first record, or on the first day of the feats. The way to the milestones while the goals are on
+// Before the first record, or on the first day of the feats. href: the way to a goal's milestones, open
 const Awaited = (
   h: H,
   props: {
     readonly icon: IconName
     readonly title: string
     readonly text: string
-    readonly hasGoals: boolean
+    readonly href: string | null
   }
 ) =>
   h.div
@@ -65,21 +66,20 @@ const Awaited = (
       Seal(h, props.icon, { size: 80, earned: false }),
       h.h2(props.title),
       h.p.class('dose-text').children(props.text),
-      props.hasGoals &&
-        h.a
-          .class('game-link')
-          .attr('href', AppRoute.Goals.href())
-          .children(further(h, 'Voir les jalons'))
+      props.href !== null &&
+        h.a.class('game-link').attr('href', props.href).children(further(h, 'Voir les jalons'))
     )
 
-const hasGoalRank = ({ pillars }: GameView) => Arr.some(pillars, ({ kind }) => kind === 'goal')
+// The first goal with a level, « ton objectif » of a first day
+const firstGoal = ({ pillars }: GameView) => Arr.head(Arr.flatMapNullishOr(pillars, ({ id }) => id))
 
 const Shown = (h: H, view: GameView, tab: Tab) => {
   const { pillars, records, feats } = view
   const hasGoals = Arr.some(feats, ({ id }) => id === 'first_boss')
+  const href = Option.getOrNull(Option.map(firstGoal(view), milestonesHref))
   // To who has a goal without a milestone yet, or the strength alone
   const isAwaited =
-    earnedOf(feats).length === 0 && isFirstDay(pillars) && (!hasGoals || hasGoalRank(view))
+    earnedOf(feats).length === 0 && isFirstDay(pillars) && (!hasGoals || href !== null)
   switch (tab) {
     case 'domains': {
       return Domains(h, pillars)
@@ -91,7 +91,7 @@ const Shown = (h: H, view: GameView, tab: Tab) => {
             icon: 'trophy',
             title: 'Tes records',
             text: recordsToCome(feats),
-            hasGoals,
+            href,
           })
     }
     case 'feats': {
@@ -102,7 +102,7 @@ const Shown = (h: H, view: GameView, tab: Tab) => {
             text: hasGoals
               ? 'Commence par valider un jalon de ton objectif. Tu verras ici la date à laquelle tu l’as atteint.'
               : 'Tu peux obtenir le haut fait «\u00A0Huit semaines de renfo\u00A0» en suivant le rythme de ton programme pendant huit semaines de suite.',
-            hasGoals,
+            href,
           })
         : Feats(h, view)
     }
@@ -120,7 +120,7 @@ const Help = (h: H, view: GameView) =>
           'Le nombre dans chaque anneau indique ton niveau sur dix. Le trait montre le chemin vers le suivant. Chaque domaine avance séparément.'
         ),
         h.p(
-          hasGoalRank(view) &&
+          Option.isSome(firstGoal(view)) &&
             'Pour un objectif, il faut à la fois assez de pratique et des jalons validés. ',
           'Les niveaux de sport et de récupération suivent les périodes indiquées.'
         )
@@ -135,7 +135,7 @@ const Loaded = (h: H, view: GameView, chosen: Tab) => {
     h.header
       .key('head')
       .class('page-head')
-      .children(h.div(h.h1(TITLE), h.p.class('lead').children(leadOf(view, tab)))),
+      .children(h.div(h.h1(TITLE), h.p.class('lead').children(unbroken(leadOf(view, tab))))),
     h.div
       .key('view')
       .class('game-grid')

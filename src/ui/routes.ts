@@ -102,7 +102,10 @@ export const AppRoute = Route.union({
 
 export type AppRoute = typeof AppRoute.Type
 
-// A goal's milestones: their place on its page, and the way there
+// A goal's card, then its milestones: their place on the goals' page, and the way there
+export const goalId = (goal: Instant) => `objectif-${goal}`
+export const goalHref = (goal: Instant) =>
+  `${AppRoute.Goals.href({ search: { goal } })}#${goalId(goal)}`
 export const milestonesId = (goal: Instant) => `jalons-${goal}`
 export const milestonesHref = (goal: Instant) =>
   `${AppRoute.Goals.href({ search: { milestones: goal } })}#${milestonesId(goal)}`

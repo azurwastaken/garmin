@@ -1,4 +1,4 @@
-import { Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import type { Feat } from '../../game/achievements.ts'
@@ -81,6 +81,13 @@ describe('the sentence of the records', () => {
     expect(said('records', FRESH)).toBe(FIRST_DAY)
   })
 
+  test('keeps the half kilo of a load', () => {
+    const lifts = Arr.map(VIEW.records.lifts, (lift) => ({ ...lift, top_kg: 82.5 }))
+    expect(said('records', { records: { goals: [], lifts } })).toBe(
+      'Ton record de charge sur «\u00A0Presse à cuisses\u00A0» est de 82,5 kg.'
+    )
+  })
+
   test('takes the first of two weeks alike', () => {
     const alike = {
       ...READING_RECORDS,
@@ -125,6 +132,10 @@ describe('the sentence of the feats', () => {
     {
       feats: [on('2026-12-23'), FIRST_MILESTONE],
       lead: 'Tu as obtenu deux hauts faits. Le dernier date d’hier.',
+    },
+    {
+      feats: [on('2025-05-01'), on('2025-04-01')],
+      lead: 'Tu as obtenu deux hauts faits. Le dernier date du 1er mai 2025.',
     },
     { feats: [HABIT, HOURS], lead: 'Tu as obtenu un haut fait le 20 décembre.' },
     { feats: [on('2025-05-01')], lead: 'Tu as obtenu un haut fait le 1er mai 2025.' },
