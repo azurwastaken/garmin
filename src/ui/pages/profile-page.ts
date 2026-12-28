@@ -13,6 +13,7 @@ import { DeleteFact, KeepFact, SaveFact } from '../memory/commands.ts'
 import {
   Add,
   Bin,
+  Categories,
   EraseFact,
   FactForm,
   Field,
@@ -24,17 +25,16 @@ import {
   RefusalLine,
   Sheet,
   Stay,
-  Categories,
   WriteJson,
 } from '../memory/profile-parts.ts'
 import type { Write } from '../memory/profile-parts.ts'
 import {
+  categoriesOf,
   erasedSaid,
   keptSaid,
   profileLead,
   savedSaid,
   screenOf,
-  categoriesOf,
   titleOf,
 } from '../memory/profile-words.ts'
 import type { Screen, Writing } from '../memory/profile-words.ts'

@@ -1,7 +1,7 @@
 import { Array as Arr, Option } from 'effect'
 
 import { dayMonth, numberWord, quoted, withYear } from '../../format.ts'
-import { FactCategoryJson, keptOf, CATEGORY_LABELS, waitingOf } from '../../profile/fact.ts'
+import { CATEGORY_LABELS, FactCategoryJson, keptOf, waitingOf } from '../../profile/fact.ts'
 import type { Fact, FactCategory, Facts, KeptFact } from '../../profile/fact.ts'
 import type { AppRoute } from '../routes.ts'
 

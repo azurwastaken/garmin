@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html'
 import type { Instant } from '../../caffeine/intake.ts'
 import type { Feature } from '../../features.ts'
 import { quoted } from '../../format.ts'
-import { FactCategoryJson, factText, MAX_FACT, CATEGORY_LABELS } from '../../profile/fact.ts'
+import { CATEGORY_LABELS, FactCategoryJson, factText, MAX_FACT } from '../../profile/fact.ts'
 import type { Fact, FactCategory, FactWords, KeptFact, Proposal } from '../../profile/fact.ts'
 import { ErrorLine, held, KnownFold } from '../goals/parts.ts'
 import { Icon } from '../kit/icons.ts'
@@ -13,7 +13,7 @@ import type { IconName } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
 import { addedOn, SOURCES, titleOf } from './profile-words.ts'
-import type { Screen, KeptCategory, Writing } from './profile-words.ts'
+import type { KeptCategory, Screen, Writing } from './profile-words.ts'
 
 // What the tab « À mon sujet » is made of (styles/profile.css). What opens a form is a link: the form has
 // its address, and the browser's Back closes it

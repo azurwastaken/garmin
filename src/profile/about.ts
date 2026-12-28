@@ -2,7 +2,7 @@ import { Array as Arr } from 'effect'
 
 import type { Question } from '../assistant/claude-code.ts'
 
-import { keptOf, CATEGORY_LABELS } from './fact.ts'
+import { CATEGORY_LABELS, keptOf } from './fact.ts'
 import type { Facts, KeptFact } from './fact.ts'
 
 // What a question to Claude carries of its owner, without I/O: what they keep in the app about themselves,
