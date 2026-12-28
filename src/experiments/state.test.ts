@@ -117,6 +117,8 @@ describe('what its days still have to give', () => {
     expect(missing('2026-11-17', trialOf(), lost)).toStrictEqual([null, null])
     const short = { daily: without(last.daily, '2026-11-07') }
     expect(missing('2026-11-16', trialOf(), short)).toStrictEqual([null, null])
+    // Nine nights cannot give ten, not even with the one before them (a file may hold such a trial)
+    expect(missing('2026-11-16', trialOf({ days: 9 }))).toStrictEqual([null, null])
   })
 
   test('is null once its goal is closed too soon, 0 to the end with its days given', () => {

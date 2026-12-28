@@ -4,7 +4,7 @@ import type { Read } from '../goals/adherence.ts'
 import { doseOf, inputOf } from '../goals/goal.ts'
 import type { Action, ActionInput } from '../goals/goal.ts'
 import { MOMENT_CUES, momentOf } from '../goals/levers.ts'
-import { fold } from '../words.ts'
+import { words } from '../words.ts'
 
 import type { Experiment, Measure } from './experiment.ts'
 
@@ -28,6 +28,9 @@ export interface Move {
 const only = <A>(all: ReadonlyArray<A>): Option.Option<A> =>
   all.length === 1 ? Arr.head(all) : Option.none()
 
+// A capital, an accent or a hyphen left out changes nothing
+const plain = (text: string) => Arr.join(words(text), ' ')
+
 // The one action of its goal, at the one moment the change names among the three the app offers; null: it
 // names none or several, the goal has several actions, or its action is there already, or at no moment
 export const moveOf = (
@@ -37,9 +40,9 @@ export const moveOf = (
   Option.getOrNull(
     Option.gen(function* () {
       const { goal } = yield* goalIn(offered, measure)
-      const said = fold(intervention)
+      const said = plain(intervention)
       const [moment, cue] = yield* only(
-        Arr.filter(MOMENT_CUES, ([, words]) => Str.includes(fold(words))(said))
+        Arr.filter(MOMENT_CUES, ([, offer]) => Str.includes(plain(offer))(said))
       )
       const action = yield* Option.filter(only(goal.method?.actions ?? []), (one) => {
         const now = momentOf(one.cue)

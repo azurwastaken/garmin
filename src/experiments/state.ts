@@ -63,8 +63,7 @@ const isAwaited = (one: Experiment, day: string, reads: Reads) => {
 const lastToCome = (one: Experiment, { goals }: Reads) =>
   Option.match(goalIn(goals, one.measure), {
     onNone: () => lastDayOf(one),
-    onSome: ({ goal: { state } }) =>
-      state.kind === 'open' ? lastDayOf(one) : earlierDay(lastDayOf(one), state.on),
+    onSome: ({ goal: { state } }) => (state.kind === 'open' ? lastDayOf(one) : state.on),
   })
 
 const missingOf = (one: Experiment, measured: Sides<number>, reads: Reads): number | null => {

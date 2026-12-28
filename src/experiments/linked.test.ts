@@ -33,9 +33,9 @@ describe('a change kept', () => {
     })
     expect(cueOf(NOON, playing({ dose: null }))).toBe('après le déjeuner')
     expect(cueOf('Je joue APRÈS LE DINER, au calme', playing())).toBe('après le dîner')
-    expect(cueOf('Après le petit-déjeuner, je joue', playing({ cue: 'à 20:00' }))).toBe(
-      'après le petit-déjeuner'
-    )
+    for (const said of ['Après le petit-déjeuner, je joue', 'Je joue après  le petit déjeuner.']) {
+      expect(cueOf(said, playing({ cue: 'à 20:00' }))).toBe('après le petit-déjeuner')
+    }
   })
 
   test('moves nothing when it names no moment, or two', () => {
