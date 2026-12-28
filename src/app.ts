@@ -83,11 +83,11 @@ export const Yazio = YazioSync.layer.pipe(
 // All the server runs: Garmin, Withings, Strava, Yazio, the MCP's and the web pages' queries, the
 // journal, the memory, the caffeine tracker, the meal log, the races (their files, the elevation tiles, and the
 // map areas downloaded from IGN), the life goals (their metrics follow the parts on, Claude
-// proposes their plans), the seasons over them, the nutrition plan and the weight trend, the strength programme,
-// its sessions and logbook, the status periods, the anatomy model of the body map, the password and the MCP's OAuth
-// server, and Claude, asked through Claude Code on the owner's subscription (off without its
-// token). A layer is built once however many parts use it: Storage is one SQLite connection, the
-// only writer.
+// proposes their plans), the seasons over them, the trials on oneself, the nutrition plan and the
+// weight trend, the strength programme, its sessions and logbook, the status periods, the anatomy
+// model of the body map, the password and the MCP's OAuth server, and Claude, asked through Claude
+// Code on the owner's subscription (off without its token). A layer is built once however many parts
+// use it: Storage is one SQLite connection, the only writer.
 export const Services = Seasons.layer.pipe(
   Layer.provideMerge(
     Layer.mergeAll(

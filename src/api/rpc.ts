@@ -6,6 +6,12 @@ import { askClaude } from '../assistant/assistant.ts'
 import { Blood } from '../blood/blood.ts'
 import { reportQuestion } from '../blood/reading.ts'
 import { Caffeine } from '../caffeine/caffeine.ts'
+import {
+  Experiments,
+  experimentsView,
+  proposeExperiments,
+  saveExperiment,
+} from '../experiments/experiments.ts'
 import { FEATURE_LABELS } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
@@ -63,6 +69,7 @@ const inPart =
     )
 const inNutrition = inPart('nutrition')
 const inBlood = inPart('blood')
+const inExperiments = inPart('experiments')
 const inGoals = inPart('goals')
 const inGame = inPart('game')
 const inMemory = inPart('memory')
@@ -167,6 +174,11 @@ export const Handlers = WebRpcs.toLayer({
     refusing(inGame(Seasons.use((seasons) => seasons.save(id, season)))),
   DeleteSeason: ({ id }) => refusing(inGame(Seasons.use((seasons) => seasons.remove(id)))),
   DraftSeasonReview: ({ id }) => refusing(inGame(Seasons.use((seasons) => seasons.draft(id)))),
+  Experiments: () => refusing(inExperiments(experimentsView)),
+  SaveExperiment: (input) => refusing(inExperiments(saveExperiment(input))),
+  DecideExperiment: ({ id, ...decision }) =>
+    refusing(inExperiments(Experiments.use((service) => service.decide(id, decision)))),
+  ProposeExperiments: () => refusing(inExperiments(proposeExperiments)),
   Projections: () => refusing(Views.projections),
   Analyses: ({ days }) => refusing(Views.analyses(days)),
 

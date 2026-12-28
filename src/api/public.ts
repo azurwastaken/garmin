@@ -7,6 +7,8 @@ import { ClockSchema, CaffeineIntakeJson, InstantSchema, Mg } from '../caffeine/
 import { DOSE_LIMIT_MG, HALF_LIFE_H, SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import { HIGH_MG, MIN_NIGHTS } from '../caffeine/sleep.ts'
 import { addDays, mondayOf, parisToday, parisWall } from '../days.ts'
+import { DecidedJson, ExperimentInputJson, NoteJson } from '../experiments/experiment.ts'
+import { Experiments, experimentsView, saveExperiment } from '../experiments/experiments.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
@@ -1517,6 +1519,73 @@ const saveSeason = tool(
   }
 )
 
+// --- One change tried on oneself, judged from the days
+
+const experimentsTool = tool(
+  {
+    name: 'experiments',
+    title: 'Read the experiments',
+    description:
+      "The user's experiments on themselves (data/experiments.json): one change tried over some days, judged by one measure against the days just before. Each: title, intervention, hypothesis, measure, from, to, days, baseline_days, and its state today: planned; running (day, measured, missing: what its days must still give, null when they no longer can); over, to be decided; decided (to, on, note). Over or decided, its result: too_few, or before, during, gap, unit and says. None before its last day is over: never work one out. next_day: the day after them all. Details: guide experiments.",
+    method: 'GET',
+    path: '/experiments',
+    tags: ['goals'],
+    readOnly: true,
+    openWorld: false,
+    feature: 'experiments',
+  },
+  {
+    handler: () =>
+      Effect.map(experimentsView, ({ today, next_day, experiments }) => ({
+        today,
+        next_day,
+        experiments,
+      })),
+  }
+)
+
+const saveExperimentTool = tool(
+  {
+    name: 'save_experiment',
+    title: 'Save an experiment',
+    description:
+      "Save one experiment once the user agreed to it: title, intervention (the one change), hypothesis (what it is to tell), measure (metric, and goal for goal_adherence and goal_volume), from, days (7 to 56; 10 at least for sleep_score, sleep_h, hrv and weight_slope), baseline_days (14 to 56, 28 as a rule). One at a time: its days never overlap another's, and its last one is not past. Nothing of it changes afterwards: one written wrong is dropped the day it is saved, or up to its first day, without a trace, and saved again. Returns it.",
+    method: 'POST',
+    path: '/experiments',
+    tags: ['goals'],
+    readOnly: false,
+    destructive: false,
+    openWorld: false,
+    feature: 'experiments',
+  },
+  { input: ExperimentInputJson, handler: (input) => saveExperiment(input) }
+)
+
+const decideExperiment = tool(
+  {
+    name: 'decide_experiment',
+    title: 'Decide of an experiment',
+    description:
+      'Write what the user decided of an experiment: kept, once its last day is over, or dropped, at any time (the day it was saved, or up to its first day, it leaves the file), with a note in their words. The decision is theirs, whatever says says; it is written once. One just kept may have a move (experiments): what adapt_action would change in its goal, once they agree. Returns it.',
+    method: 'POST',
+    path: '/experiments/{id}/decision',
+    tags: ['goals'],
+    readOnly: false,
+    destructive: true,
+    openWorld: false,
+    feature: 'experiments',
+  },
+  {
+    input: Schema.Struct({
+      id: InstantSchema.annotate({ description: 'The experiment (experiments)' }),
+      to: DecidedJson,
+      note: Schema.optionalKey(NoteJson),
+    }),
+    handler: ({ id, to, note = null }) =>
+      Experiments.use((service) => service.decide(id, { to, note })),
+  }
+)
+
 // --- The nutrition plan agreed with the user, the weight trend against it, the supplements and
 // the peak weight
 
@@ -2145,6 +2214,9 @@ const all = [
   progressionTool,
   seasonsTool,
   saveSeason,
+  experimentsTool,
+  saveExperimentTool,
+  decideExperiment,
   nutritionPlan,
   setNutritionPlan,
   nutritionToday,

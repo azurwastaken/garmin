@@ -8,6 +8,10 @@ import type { ReportAnswer } from '../blood/reading.ts'
 import { CaffeineIntakeJson, ClockSchema, InstantSchema, Mg } from '../caffeine/intake.ts'
 import type { CaffeineIntake } from '../caffeine/intake.ts'
 import type { DayView } from '../day/day.ts'
+import { DecidedJson, ExperimentInputJson, NoteJson } from '../experiments/experiment.ts'
+import type { Experiment } from '../experiments/experiment.ts'
+import type { ExperimentsView } from '../experiments/experiments.ts'
+import type { Idea } from '../experiments/ideas.ts'
 import { SettingsJson } from '../features.ts'
 import { HelpingJson, MAX_FOODS } from '../food/food.ts'
 import type { Helping } from '../food/food.ts'
@@ -424,6 +428,21 @@ export class WebRpcs extends RpcGroup.make(
     success: Schema.String,
     error: Refused,
   }),
+
+  // The /essais page: the trials, what their days say; one saved, decided, or three asked of Claude
+  Rpc.make('Experiments', { success: Json<ExperimentsView>(), error: Refused }),
+  Rpc.make('SaveExperiment', {
+    payload: ExperimentInputJson,
+    success: Json<Experiment>(),
+    error: Refused,
+  }),
+  Rpc.make('DecideExperiment', {
+    payload: { id: InstantSchema, to: DecidedJson, note: NoteJson },
+    success: Json<Experiment>(),
+    error: Refused,
+  }),
+  // Nothing saved
+  Rpc.make('ProposeExperiments', { success: Json<ReadonlyArray<Idea>>(), error: Refused }),
 
   // The /projections page: where the last weeks lead by the next race, and the load where the
   // planned sessions take it

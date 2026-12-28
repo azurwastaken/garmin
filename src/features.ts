@@ -66,6 +66,7 @@ export const FEATURES = [
   'races',
   'goals',
   'game',
+  'experiments',
   'nutrition',
   'strength',
 ] as const
@@ -108,6 +109,10 @@ export const FEATURE_LABELS: Record<Feature, { readonly name: string; readonly a
     name: 'Progression',
     about:
       'Rangs par domaine, records personnels et hauts faits, calculés depuis tes vraies données.',
+  },
+  experiments: {
+    name: 'Essais',
+    about: 'Un seul changement, sur 14 ou 28 jours, comparé aux semaines d’avant.',
   },
   nutrition: {
     name: 'Nutrition',
