@@ -1,28 +1,86 @@
-import { Array as Arr, Option, Schema } from 'effect'
+import { Array as Arr, Layer, Option, Result, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Head, Router, UiSchema } from 'effect/ui'
-import { Html } from 'effect/ui/html'
+import { Command, Component, Head, Router, UiSchema, UiStruct } from 'effect/ui'
+import { Html, HtmlCommand } from 'effect/ui/html'
 
 import type { ProfileView } from '../../api/views.ts'
-import { FactCategoryJson } from '../../profile/fact.ts'
-import type { FactCategory, Facts } from '../../profile/fact.ts'
+import { FactCategoryJson, factText } from '../../profile/fact.ts'
+import type { FactCategory, Facts, FactWords } from '../../profile/fact.ts'
+import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
-import { Categories, Help, Nothing, NothingKept } from '../memory/profile-parts.ts'
-import { categoriesOf, profileLead, screenOf, titleOf } from '../memory/profile-words.ts'
+import { DeleteFact, SaveFact } from '../memory/commands.ts'
+import {
+  Add,
+  Bin,
+  EraseFact,
+  FactForm,
+  Field,
+  Help,
+  isSending,
+  Nothing,
+  NothingKept,
+  Pencil,
+  RefusalLine,
+  Stay,
+  Categories,
+  WriteJson,
+} from '../memory/profile-parts.ts'
+import type { Write } from '../memory/profile-parts.ts'
+import {
+  erasedSaid,
+  profileLead,
+  savedSaid,
+  screenOf,
+  categoriesOf,
+  titleOf,
+} from '../memory/profile-words.ts'
+import type { Screen, Writing } from '../memory/profile-words.ts'
 import { MemoryTabs } from '../memory/tabs.ts'
 import { GetProfile } from '../queries/get-profile.ts'
 import { AppRoute } from '../routes.ts'
+import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
-// « À mon sujet », the second tab of « Mémoire »: what is kept of the owner, by category. The memory part's.
+// « À mon sujet », the second tab of « Mémoire »: what is kept of the owner, by category. A form, or the
+// question before a fact goes, takes its place and has its address: a link opens it, Back closes it. The
+// memory part's.
 
 const TITLE = 'Mémoire'
 const ProfileRoute = AppRoute.subset(['Profile'])
+type Asked = (typeof ProfileRoute.Type)['search']
+
+const WordsJson = Schema.Struct({ category: FactCategoryJson, text: Schema.String })
 
 const ProfileMessage = UiSchema.TaggedEnum({
   Moved: { route: ProfileRoute },
   Toggled: { category: FactCategoryJson, open: Schema.Boolean },
+  Typed: { words: WordsJson },
+  Submitted: {},
+  ClickedErase: {},
+  ClickedCancel: {},
+  // shown: the category it went to, then the only one open
+  Wrote: { said: Schema.String, shown: Schema.NullOr(FactCategoryJson) },
+  Failed: { reason: Schema.String },
 })
 type H = Html.H<typeof ProfileMessage.Type>
+
+const Said = Html.ref('Said', 'p')
+const silent = () => Component.noop
+// Into the form an address opens
+const enter = ({ form }: Asked) =>
+  form === 'erase' ? HtmlCommand.focus(Stay, silent) : HtmlCommand.focus(Field, silent)
+// Back to what opened it
+const back = ({ form, id }: Asked) => {
+  if (form === 'add' || id === undefined) {
+    return HtmlCommand.focus(Add, silent)
+  }
+  return HtmlCommand.focus((form === 'edit' ? Pencil : Bin).at(id), silent)
+}
+// The list in place of the form, in its history entry; nothing once another page was asked for
+const leave = (route: typeof ProfileRoute.Type) =>
+  Router.patchSearch(AppRoute, route, { form: undefined, id: undefined }).pipe(Command.asNoop)
+
+const wordsOf = (typed: FactWords | null, screen: Writing): FactWords =>
+  typed ?? (screen._tag === 'Edit' ? screen.fact : { category: 'schedule', text: '' })
 
 // The categories open: those the owner left so, at first the first one that holds something
 const openOf = (open: ReadonlyArray<FactCategory> | null, facts: Facts) =>
@@ -31,9 +89,21 @@ const openOf = (open: ReadonlyArray<FactCategory> | null, facts: Facts) =>
 const factsOf = (read: AsyncResult.AsyncResult<ProfileView, unknown>): Facts =>
   Option.match(AsyncResult.value(read), { onNone: () => [], onSome: ({ facts }) => facts })
 
+// What a move leaves of it: what is done stays said on the list
+const movedTo = (write: Write, { form }: Asked): Write => {
+  if (isSending(write)) {
+    return WriteJson.Left()
+  }
+  return write._tag === 'Done' && form === undefined ? write : WriteJson.None()
+}
+
 const ModelJson = Schema.Struct({
+  // Where one is, and so where one comes from when it changes
   route: ProfileRoute,
+  // The words of the form open; null: as they are kept
+  typed: Schema.NullOr(WordsJson),
   open: Schema.NullOr(Schema.Array(FactCategoryJson)),
+  write: WriteJson,
 })
 type Model = typeof ModelJson.Type
 
@@ -54,7 +124,42 @@ const Listed = (h: H, { facts, today }: ProfileView, { open }: Model) => {
   ]
 }
 
+// The list, or what takes its place
+const Shown = (h: H, screen: Screen, view: ProfileView, model: Model) => {
+  const { write, typed } = model
+  switch (screen._tag) {
+    case 'List': {
+      return Listed(h, view, model)
+    }
+    case 'Add':
+    case 'Edit': {
+      return [
+        FactForm(h, {
+          screen,
+          write,
+          words: wordsOf(typed, screen),
+          today: view.today,
+          typed: (words) => ProfileMessage.Typed({ words }),
+          submitted: ProfileMessage.Submitted(),
+          cancelled: ProfileMessage.ClickedCancel(),
+        }),
+      ]
+    }
+    case 'Erase': {
+      return [
+        EraseFact(h, {
+          screen,
+          write,
+          erased: ProfileMessage.ClickedErase(),
+          cancelled: ProfileMessage.ClickedCancel(),
+        }),
+      ]
+    }
+  }
+}
+
 const Loaded = (h: H, view: ProfileView, model: Model) => {
+  const { write } = model
   const screen = screenOf(model.route.search, view.facts)
   return [
     h.header
@@ -62,30 +167,62 @@ const Loaded = (h: H, view: ProfileView, model: Model) => {
       .class('page-head')
       .children(h.div(h.h1(TITLE), h.p.class('lead').children(profileLead(screen, view.facts)))),
     MemoryTabs(h, 'Profile'),
+    write._tag === 'Done' &&
+      h.p
+        .key('said')
+        .ref(Said)
+        .class('profile-said')
+        .attrs({ role: 'status', tabindex: '-1' })
+        .children(Icon(h, 'circle-check', 18), write.said),
+    screen._tag === 'List' && RefusalLine(h, write),
     h.div
       .key('board')
       .class('profile-board')
       .children(
-        h.div.class('profile-main').children(Listed(h, view, model)),
+        h.div.class('profile-main').children(Shown(h, screen, view, model)),
         Help(h, view.features)
       ),
   ]
 }
-
-export const ProfilePage = Html.component({
+const ProfilePageNoDeps = Html.component({
   name: 'ProfilePage',
   props: Schema.Struct({ route: ProfileRoute }),
   model: ModelJson,
   message: ProfileMessage,
   queries: { profile: { query: GetProfile, args: () => ({}) } },
+  restore: (model) => UiStruct.evolve(model, { write: WriteJson.None() }),
 }).make({
-  init: ($) => ({ route: $.props.route, open: null }),
+  init: ($) => ({ route: $.props.route, typed: null, open: null, write: WriteJson.None() }),
   update: ($, message) => {
-    const { open } = $.model
+    const { route, typed, open, write } = $.model
+    const facts = factsOf($.queries.profile)
+    const screen = screenOf(route.search, facts)
+    const isPending = isSending(write)
+    // The answer of a form left before it came, another one open: the list will say it
+    const isLate = write._tag === 'Left' && route.search.form !== undefined
+    const sending = $.evolve({ write: WriteJson.Pending() })
+    const answered = (said: string, shown: FactCategory | null) => ({
+      onSuccess: () => ProfileMessage.Wrote({ said, shown }),
+      onFailure: (error: { readonly _tag: string; readonly message: string }) =>
+        ProfileMessage.Failed({ reason: failureOf(error) }),
+    })
     return ProfileMessage.match(message, {
-      Moved: ({ route }) => $.evolve({ route }),
+      Moved: ({ route: to }) => {
+        // Back before the other page took this one's place: it goes on as it was
+        if (AppRoute.print(to) === AppRoute.print(route)) {
+          return $.model
+        }
+        const moved = $.evolve({ route: to, typed: null, write: movedTo(write, to.search) })
+        if (to.search.form !== undefined) {
+          return moved.run(enter(to.search))
+        }
+        // Once done, the focus is on what was
+        return write._tag === 'Done' || route.search.form === undefined
+          ? moved
+          : moved.run(back(route.search))
+      },
       Toggled: ({ category, open: isOpen }) => {
-        const now = openOf(open, factsOf($.queries.profile))
+        const now = openOf(open, facts)
         if (Arr.contains(now, category) === isOpen) {
           return $.model
         }
@@ -93,6 +230,44 @@ export const ProfilePage = Html.component({
           open: isOpen ? Arr.append(now, category) : Arr.filter(now, (one) => one !== category),
         })
       },
+      Typed: ({ words }) => $.evolve({ typed: words, write: isPending ? write : WriteJson.None() }),
+      Submitted: () => {
+        if (isPending || screen._tag === 'List' || screen._tag === 'Erase') {
+          return $.model
+        }
+        const { category, text } = wordsOf(typed, screen)
+        const id = screen._tag === 'Edit' ? screen.fact.id : null
+        return Result.match(factText(text), {
+          onFailure: (reason) =>
+            $.evolve({ write: WriteJson.Failed({ reason }) }).run(HtmlCommand.focus(Field, silent)),
+          onSuccess: (words) =>
+            sending.run(
+              SaveFact.make({ id, category, text: words }).pipe(
+                Command.match(answered(savedSaid(screen, category), category)),
+                Command.afterRefetch(REFETCH_BUDGET)
+              )
+            ),
+        })
+      },
+      ClickedErase: () =>
+        isPending || screen._tag !== 'Erase'
+          ? $.model
+          : sending.run(
+              DeleteFact.make({ id: screen.fact.id }).pipe(
+                Command.match(answered(erasedSaid(screen.fact), null)),
+                Command.afterRefetch(REFETCH_BUDGET)
+              )
+            ),
+      ClickedCancel: () => (isPending ? $.model : $.run(leave(route))),
+      Wrote: ({ said, shown }) =>
+        isLate
+          ? $.evolve({ write: WriteJson.None() })
+          : $.evolve({
+              write: WriteJson.Done({ said }),
+              open: shown === null ? open : [shown],
+            }).run(leave(route), HtmlCommand.focus(Said, silent)),
+      Failed: ({ reason }) =>
+        $.evolve({ write: isLate ? WriteJson.None() : WriteJson.Failed({ reason }) }),
     })
   },
   subscriptions: ({ model }) => [
@@ -112,3 +287,7 @@ export const ProfilePage = Html.component({
     )
   },
 })
+
+export const ProfilePage = ProfilePageNoDeps.pipe(
+  Component.provide(Layer.mergeAll(DeleteFact.layer, SaveFact.layer))
+)

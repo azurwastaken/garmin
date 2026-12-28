@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Layer, String as Str } from 'effect'
+import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -10,12 +11,13 @@ import { Refused } from '../../api/rpcs.ts'
 import type { Feature } from '../../features.ts'
 import type { Facts } from '../../profile/fact.ts'
 import { App } from '../app.ts'
-import { KEPT, MAT, OFFICE, profileTrackerOf } from '../memory/profile-testing.ts'
+import { BATCH, FRIDAY, KEPT, MAT, OFFICE, profileTrackerOf } from '../memory/profile-testing.ts'
 import { AT as MEMORY_AT } from '../memory/testing.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
-// « À mon sujet » in the app on a test host
+// « À mon sujet » in the app on a test host, its writes answered by the core's own functions, its history the
+// browser's
 
 const LIST = '/memoire/profil'
 
@@ -48,9 +50,15 @@ const main = Locator.tag('main')
 const lead = Locator.className('lead')
 const link = (name: string) => HtmlLocator.role('link', { name })
 const inMain = (locator: Locator.Locator) => Locator.inside(main, locator)
+const button = (name: string) => inMain(HtmlLocator.role('button', { name }))
 const heading = (name: string) => HtmlLocator.role('heading', { name })
+const field = HtmlLocator.label('Information')
+const theme = HtmlLocator.role('combobox', { name: /^Thème/u })
+const said = inMain(HtmlLocator.role('status'))
 const alert = HtmlLocator.role('alert')
 const sheet = Locator.className('profile-sheet')
+// The page of the first tab
+const reminders = Locator.className('memory-page')
 // By its title, how many it holds written after
 const fold = (title: string) =>
   Locator.make(`the fold « ${title} »`, (root) =>
@@ -58,6 +66,19 @@ const fold = (title: string) =>
       Str.startsWith(title)(Locator.textOf(node))
     )
   )
+// A link as the browser follows it: its address, a new entry of the history
+const follow = (
+  play: { readonly root: { readonly get: (locator: Locator.Locator) => TestHost.TestNode } },
+  locator: Locator.Locator
+) =>
+  Effect.suspend(() => {
+    const node = play.root.get(locator)
+    assert(node._tag === 'Element')
+    return goTo(String(node.attrs['href']))
+  })
+const goTo = (url: string) => Effect.flatMap(Router.Router, (router) => router.navigate(url))
+const back = Effect.flatMap(Router.Router, (router) => router.back)
+const urlNow = Effect.map(Router.Router, (router) => router.location().url)
 
 describe('À mon sujet', () => {
   test.effect('says what is kept by category, the first one open, the latest first', () =>
@@ -96,6 +117,147 @@ describe('À mon sujet', () => {
     }).pipe(over(appAt(LIST, KEPT).layer))
   )
 
+  test.effect('adds one, changes it, erases it', () =>
+    Effect.gen(function* () {
+      const play = yield* open
+      yield* follow(play, link('Ajouter'))
+      yield* play.expect(heading('Ajouter une information')).toExist()
+      yield* play.expect(field).toBeFocused()
+      yield* play.expect(theme).toHaveValue('schedule')
+      yield* play
+        .expect(main)
+        .toHaveText(
+          /À mon sujet.*0 \/ 300.*Le coach pourra en tenir compte dans ses réponses\..*Ajouter.*Annuler/su
+        )
+      yield* play.change(theme, 'training')
+      yield* play.type(field, '  Je cours le matin.\n')
+      yield* play.click(button('Ajouter'))
+      yield* play.expect(said).toHaveText('Information ajoutée dans Entraînement.')
+      yield* follow(play, link('Modifier «\u00A0Je cours le matin.\u00A0»'))
+      yield* play.expect(heading('Modifier l’information')).toExist()
+      yield* play.expect(main).toHaveText(/Ajout le 17 nov\. · Moi.*Enregistrer/su)
+      yield* play.expect(said).toBeAbsent()
+      yield* play.type(field, 'Je cours le soir.')
+      yield* play.click(button('Enregistrer'))
+      yield* play.expect(said).toHaveText('Information modifiée.')
+      yield* follow(play, link('Effacer «\u00A0Je cours le soir.\u00A0»'))
+      yield* play.expect(heading('Effacer cette information ?')).toExist()
+      yield* play
+        .expect(main)
+        .toHaveText(
+          /Le coach ne pourra plus utiliser cette information\. Tes rappels resteront en place\./su
+        )
+      yield* play.click(button('Effacer'))
+      yield* play.expect(said).toHaveText('Information effacée.')
+      yield* play.expect(link('Effacer «\u00A0Je cours le soir.\u00A0»')).toBeAbsent()
+    }).pipe(over(appAt(LIST, KEPT).layer))
+  )
+
+  test.effect(
+    'Back closes a form and gives the focus back; « Annuler » leaves no entry behind',
+    () =>
+      Effect.gen(function* () {
+        const play = yield* open
+        const router = yield* Router.Router
+        yield* goTo(LIST)
+        yield* play.expect(heading('Par thème')).toExist()
+        const pencil = link(`Modifier «\u00A0${FRIDAY.text}\u00A0»`)
+        yield* follow(play, pencil)
+        assert.strictEqual(yield* urlNow, `${LIST}?form=edit&id=${encodeURIComponent(FRIDAY.id)}`)
+        yield* play.expect(field).toBeFocused()
+        yield* play.type(field, 'autre')
+        yield* back
+        assert.strictEqual(yield* urlNow, LIST)
+        yield* play.expect(pencil).toBeFocused()
+        yield* router.forward
+        yield* play.expect(field).toHaveValue(FRIDAY.text)
+        yield* play.expect(field).toBeFocused()
+        const { index } = router.location()
+        yield* play.click(button('Annuler'))
+        assert.strictEqual(yield* urlNow, LIST)
+        assert.strictEqual(router.location().index, index)
+        yield* play.expect(pencil).toBeFocused()
+        yield* back
+        yield* back
+        assert.strictEqual(yield* urlNow, '/memoire')
+      }).pipe(over(appAt('/memoire', KEPT).layer))
+  )
+
+  test.effect('says what keeps it from being saved, and keeps what was typed', () => {
+    const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT)
+    return Effect.gen(function* () {
+      const play = yield* open
+      yield* play.type(field, '  ')
+      yield* play.click(button('Ajouter'))
+      yield* play.expect(alert).toHaveText('Écris une information avant de l’enregistrer.')
+      yield* play.expect(field).toHaveAttribute('aria-invalid', 'true')
+      yield* play.expect(field).toBeFocused()
+      assert.lengthOf(tracker.called, 0)
+      yield* play.type(field, Str.toUpperCase(MAT.text))
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.click(button('Ajouter'))
+      yield* play.expect(alert).toHaveText('Cette information est déjà dans ta mémoire.')
+      yield* play.expect(field).toHaveValue(Str.toUpperCase(MAT.text))
+    }).pipe(over(layer))
+  })
+
+  test.effect('comes back from another page with the words typed, and nothing under way', () => {
+    const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT)
+    return Effect.gen(function* () {
+      const play = yield* open
+      tracker.state.after = 1000
+      yield* play.type(field, 'Je cours le matin.')
+      yield* play.click(button('Ajouter'))
+      yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', 'true')
+      // The page goes before its answer, which nobody will hear
+      yield* goTo('/memoire')
+      yield* play.expect(reminders).toExist()
+      yield* back
+      yield* play.expect(field).toHaveValue('Je cours le matin.')
+      yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', false)
+      yield* play.click(button('Ajouter'))
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(said).toHaveText('Information ajoutée dans Emploi du temps.')
+      // Nor what was done a second time
+      yield* goTo('/memoire')
+      yield* play.expect(reminders).toExist()
+      yield* back
+      yield* play.expect(heading('Par thème')).toExist()
+      yield* play.expect(said).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('goes on as it was when Back comes before the other page shows', () => {
+    const Memory = () => Effect.delay(Effect.succeed({ at: MEMORY_AT, things: [] }), '1 second')
+    const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT, { calls: { Memory } })
+    return Effect.gen(function* () {
+      const play = yield* open
+      tracker.state.after = 1000
+      yield* play.type(field, 'Je cours le matin.')
+      yield* play.click(button('Ajouter'))
+      yield* goTo('/memoire')
+      yield* play.expect(reminders).toBeAbsent()
+      yield* back
+      yield* play.expect(field).toHaveValue('Je cours le matin.')
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(said).toHaveText('Information ajoutée dans Emploi du temps.')
+      assert.strictEqual(yield* urlNow, LIST)
+    }).pipe(over(layer))
+  })
+
+  test.effect('opens on a form by its own address, and on the list once its fact is gone', () =>
+    Effect.gen(function* () {
+      const play = yield* open
+      yield* play.expect(field).toHaveValue(BATCH.text)
+      yield* play.expect(main).toHaveText(/Ajout le 28 oct\. · Claude · confirmé/su)
+      yield* goTo(`${LIST}?form=erase&id=2020-01-01T00:00:00.000Z`)
+      yield* play.expect(heading('Par thème')).toExist()
+      yield* goTo(`${LIST}?form=edit`)
+      yield* play.expect(heading('Par thème')).toExist()
+      yield* play.expect(lead).toHaveText('Voici ce que le coach peut utiliser pour te répondre.')
+    }).pipe(over(appAt(`${LIST}?form=edit&id=${encodeURIComponent(BATCH.id)}`, KEPT).layer))
+  )
+
   test.effect('without anything', () =>
     Effect.gen(function* () {
       const play = yield* open.pipe(over(appAt(LIST, []).layer))
@@ -126,5 +288,36 @@ describe('À mon sujet', () => {
       yield* play.expect(inMain(link('Rappels'))).toHaveAttribute('href', '/memoire')
       yield* play.expect(inMain(link('À mon sujet'))).toHaveAttribute('aria-current', 'page')
     }).pipe(over(appAt(LIST, KEPT, { calls: { Profile } }).layer))
+  })
+
+  test.effect('one write at a time: an answer that comes late never closes another form', () => {
+    const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT)
+    return Effect.gen(function* () {
+      const play = yield* open
+      tracker.state.after = 1000
+      yield* play.type(field, 'Je cours le matin.')
+      yield* play.click(button('Ajouter'))
+      yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', 'true')
+      // What is typed meanwhile would go with the form
+      yield* play.expect(field).toHaveAttribute('readonly', '')
+      yield* goTo(`${LIST}?form=edit&id=${encodeURIComponent(MAT.id)}`)
+      yield* play.expect(field).toBeFocused()
+      yield* play.expect(field).toHaveAttribute('readonly', false)
+      yield* play.type(field, 'J’ai deux tapis.')
+      // Held until the first is answered
+      yield* play.click(button('Enregistrer'))
+      assert.lengthOf(tracker.called, 1)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(field).toHaveValue('J’ai deux tapis.')
+      yield* play.expect(said).toBeAbsent()
+      yield* play.click(button('Enregistrer'))
+      // Left by Back, its answer is said on the list
+      yield* goTo(LIST)
+      yield* play.expect(said).toBeAbsent()
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(said).toHaveText('Information modifiée.')
+      yield* play.expect(said).toBeFocused()
+      assert.lengthOf(tracker.called, 2)
+    }).pipe(over(layer))
   })
 })
