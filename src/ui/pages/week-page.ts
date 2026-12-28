@@ -5,7 +5,14 @@ import { Html } from 'effect/ui/html'
 
 import type { WeekView } from '../../api/views.ts'
 import { METHOD } from '../../coach/week.ts'
-import type { Change, Figure, SessionState, WeekDay, WeekSession } from '../../coach/week.ts'
+import type {
+  Change,
+  Figure,
+  GoalFigure,
+  SessionState,
+  WeekDay,
+  WeekSession,
+} from '../../coach/week.ts'
 import { addDays } from '../../days.ts'
 import { longDay, sessionName, shortDate, unbroken, withYear } from '../../format.ts'
 import { StackedColumns } from '../charts/stacked-columns.ts'
@@ -171,6 +178,7 @@ const CHANGE_LINK: Record<
 > = {
   next: { label: 'Voir la semaine prochaine', href: (week) => weekHref(addDays(week, 7)) },
   sleep: { label: 'Voir tes nuits', href: () => AppRoute.Sleep.href() },
+  goals: { label: 'Voir l’objectif', href: () => AppRoute.Goals.href() },
   strength: { label: 'Ouvrir le renfo', href: () => AppRoute.Strength.href() },
   food: { label: 'Voir tes repas', href: () => AppRoute.Food.href() },
 }
@@ -201,8 +209,19 @@ const FigureItem = <M>(h: Html.H<M>, figure: Figure) => {
     )
 }
 
-const figuresTitle = (weeks: number) => {
-  if (weeks === 0) {
+const GoalFigureItem = <M>(h: Html.H<M>, { name, value, word }: GoalFigure, index: number) =>
+  h.li
+    .key(`goal ${index}`)
+    .class('figure')
+    .children(
+      h.span.class('figure-name').children(name),
+      h.strong.class('figure-value').children(value),
+      h.span.class('figure-word').children(word)
+    )
+
+// A goal's figure is held against no other week
+const figuresTitle = ({ reference_weeks: weeks, goal_figures }: WeekView) => {
+  if (weeks === 0 || goal_figures.length > 0) {
     return 'Les chiffres de la semaine'
   }
   return weeks === 1 ? 'Face à la semaine d’avant' : `Face aux ${weeks} semaines d’avant`
@@ -212,14 +231,15 @@ const figuresTitle = (weeks: number) => {
 const Figures = <M>(h: Html.H<M>, view: WeekView) =>
   view.when !== 'future' &&
   h.section.class('week-figures').children(
-    h.h2(figuresTitle(view.reference_weeks)),
+    h.h2(figuresTitle(view)),
     view.when === 'current' &&
       h.p.class('sub').children('La semaine est en cours, ses chiffres montent jusqu’à dimanche.'),
     h.ul.children(
       Arr.map(
         Arr.filter(view.figures, (figure) => figure.key !== 'hours'),
         (figure) => FigureItem(h, figure)
-      )
+      ),
+      Arr.map(view.goal_figures, (figure, index) => GoalFigureItem(h, figure, index))
     )
   )
 

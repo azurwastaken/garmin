@@ -1,4 +1,4 @@
-import { Clock, Effect, Option, Schema, Array as Arr, Number as Num, pipe } from 'effect'
+import { Clock, Effect, Option, Order, Schema, Array as Arr, Number as Num, pipe } from 'effect'
 
 import { Anatomy, readableCatalog } from '../anatomy/anatomy.ts'
 import { Assistant } from '../assistant/assistant.ts'
@@ -19,7 +19,7 @@ import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
 import { sumOf } from '../goals/adherence.ts'
-import type { ActionAdherence, Rate } from '../goals/adherence.ts'
+import type { ActionAdherence, ShownWeek } from '../goals/adherence.ts'
 import { metricsOf } from '../goals/facts.ts'
 import { Goals } from '../goals/goals.ts'
 import type { GoalView } from '../goals/plans.ts'
@@ -533,27 +533,73 @@ export const memory = Effect.gen(function* () {
 })
 export type MemoryView = Effect.Success<typeof memory>
 
-// The open goals' actions over a week, each against its times a week. Of a week older than the last
-// one, or to come, nothing is said
+type WeekGoals = NonNullable<WeekInputs['goals']>
+
+// Those in front, then those nothing was said of
+const frontFirst = Order.mapInput(Order.Number, ({ priority }: GoalView) =>
+  ['focus', null, 'maintain'].indexOf(priority)
+)
+
+// What a goal needs now
+const leverShown = ({ followed }: GoalView) =>
+  followed?.nudge?.kind === 'lever' || followed?.nudge?.kind === 'ask' ? followed.lever : null
+
+// That of the first of these goals that has one, but those only kept going
+const leverIn = (goals: ReadonlyArray<GoalView>): WeekGoals['lever'] =>
+  pipe(
+    Arr.filter(goals, ({ priority }) => priority !== 'maintain'),
+    Arr.flatMap((goal) => {
+      const lever = leverShown(goal)
+      return lever === null ? [] : [{ title: goal.title, fact: lever.fact, idea: lever.idea }]
+    }),
+    Arr.head,
+    Option.getOrNull
+  )
+
+// How much of an action was done; nothing without a dose at the week's end, or when it was asked nothing
+const doneOver = (name: string, { days, rate }: ShownWeek): WeekGoals['figures'] => {
+  const dose = Option.getOrNull(Arr.last(days))?.dose ?? null
+  const amount = Num.sumAll(Arr.map(days, (day) => day.amount ?? 0))
+  return dose === null || rate.due === 0 ? [] : [{ name, amount, unit: dose.unit, rate }]
+}
+
+const GOAL_FIGURES = 2
+
+// The open goals over a week: their actions, each against its times a week, how much was done of two
+// with a dose, and what one of them needs this week. Of a week older than the last one, or to come,
+// nothing is said
 export const goalsOver = (
   goals: ReadonlyArray<GoalView>,
   week: string,
   today: string
-): NonNullable<WeekInputs['goals']> => {
+): WeekGoals => {
   const monday = mondayOf(today)
-  const askedOf = ({ this_week, series }: ActionAdherence): ReadonlyArray<Rate> => {
+  const weekOfAction = ({ this_week, series }: ActionAdherence): ShownWeek | null => {
     if (week === monday) {
-      return [this_week.rate]
+      return this_week
     }
-    return week === addDays(monday, -7) && series.last !== null ? [series.last.rate] : []
+    return week === addDays(monday, -7) ? series.last : null
   }
-  return pipe(
-    goals,
-    Arr.filter((goal) => goal.state.kind === 'open'),
-    Arr.flatMap((goal) => goal.followed?.adherence.actions ?? []),
-    Arr.flatMap(askedOf),
-    sumOf
+  const open = Arr.sort(
+    Arr.filter(goals, (goal) => goal.state.kind === 'open'),
+    frontFirst
   )
+  const over = pipe(
+    open,
+    Arr.flatMap((goal) => goal.followed?.adherence.actions ?? []),
+    Arr.flatMap((row) => {
+      const shown = weekOfAction(row)
+      return shown === null ? [] : [{ name: row.action.text, shown }]
+    })
+  )
+  return {
+    ...sumOf(Arr.map(over, ({ shown }) => shown.rate)),
+    lever: week === monday ? leverIn(open) : null,
+    figures: Arr.take(
+      Arr.flatMap(over, ({ name, shown }) => doneOver(name, shown)),
+      GOAL_FIGURES
+    ),
+  }
 }
 
 // The week's page (/semaine): the week of the Monday asked (this one by default) as the coach reads

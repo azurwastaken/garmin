@@ -209,6 +209,39 @@ describe('WeekPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('shows what a goal needs, and what the week did of its dose', () => {
+    const goals: WeekInputs['goals'] = {
+      done: 3,
+      due: 5,
+      lever: {
+        title: 'Apprendre le piano',
+        fact: 'Trois fois en 28 jours, tu as manqué de temps.',
+        idea: 'Essaie après le déjeuner.',
+      },
+      figures: [{ name: 'Jouer', amount: 100, unit: 'min', rate: { done: 3, due: 5 } }],
+    }
+    return Effect.gen(function* () {
+      const play = yield* page()
+      const change = Locator.className('change')
+      yield* play
+        .expect(change)
+        .toHaveText(
+          /^À changer la semaine prochainePour «\sApprendre le piano\s», essaie après le déjeuner\.Trois fois en 28 jours, tu as manqué de temps\.Voir l’objectif$/u
+        )
+      yield* play
+        .expect(Locator.inside(change, HtmlLocator.role('link')))
+        .toHaveAttribute('href', '/objectifs')
+      // Held against no other week, unlike the four beside it
+      yield* play
+        .expect(HtmlLocator.role('heading', { name: 'Les chiffres de la semaine', level: 2 }))
+        .toExist()
+      yield* play.expect(figures).toHaveCount(5)
+      yield* play
+        .expect(holding(figures, Locator.text('Jouer')))
+        .toHaveText(/^Jouer1\sh\s403\sséances sur 5$/u)
+    }).pipe(over(hostOf(apiOf({ Week: () => Effect.succeed(weekOf({ ...INPUTS, goals })) }))))
+  })
+
   test.effect('moves a session to come once confirmed, then reads the week again', () => {
     const { layer, weeks, moves } = tracked()
     return Effect.gen(function* () {

@@ -3,8 +3,17 @@ import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
+import type { Goal } from '../goals/goal.ts'
 import type { GoalView } from '../goals/plans.ts'
-import { goalView } from '../goals/testing.ts'
+import {
+  goalView,
+  knownOn,
+  methodOf,
+  pianoGoal,
+  PLAY,
+  playing,
+  ticksFrom,
+} from '../goals/testing.ts'
 
 import { dayGarminOf, goalsOver } from './views.ts'
 import type { SyncRunView } from './views.ts'
@@ -92,38 +101,129 @@ describe('the goals over a week', () => {
   test('count what each action asks a week, not every day it was left', () => {
     // Three a week, kept three: the four other days were never asked
     const thrice = ticked(3, SUNDAY, ['21', '23', '25'])
-    expect(goalsOver([thrice], WEEK, SUNDAY)).toStrictEqual({ done: 3, due: 3 })
+    expect(goalsOver([thrice], WEEK, SUNDAY)).toMatchObject({ done: 3, due: 3 })
     // Every day asked, kept twice, this Sunday still open
     const daily = ticked(7, SUNDAY, ['22', '24'])
-    expect(goalsOver([thrice, daily], WEEK, SUNDAY)).toStrictEqual({ done: 5, due: 10 })
+    expect(goalsOver([thrice, daily], WEEK, SUNDAY)).toMatchObject({ done: 5, due: 10 })
     // A goal closed asks nothing more
     const closed: GoalView = { ...daily, state: { kind: 'dropped', on: SUNDAY } }
-    expect(goalsOver([thrice, closed], WEEK, SUNDAY)).toStrictEqual({ done: 3, due: 3 })
+    expect(goalsOver([thrice, closed], WEEK, SUNDAY)).toMatchObject({ done: 3, due: 3 })
   })
 
   test('ask the whole week from its Monday, the days to come still open', () => {
     // Three kept the week before are not this one's
     const thrice = ticked(3, '2026-12-23', ['18', '19', '20', '21'])
-    expect(goalsOver([thrice], WEEK, '2026-12-23')).toStrictEqual({ done: 1, due: 3 })
+    expect(goalsOver([thrice], WEEK, '2026-12-23')).toMatchObject({ done: 1, due: 3 })
   })
 
   test('say the week before, and nothing of one older nor to come', () => {
     const today = '2026-12-23'
     const thrice = ticked(3, today, ['07', '09', '11', '14', '16', '20', '21'])
-    expect(goalsOver([thrice], '2026-12-14', today)).toStrictEqual({ done: 3, due: 3 })
-    expect(goalsOver([thrice], '2026-12-07', today)).toStrictEqual({ done: 0, due: 0 })
-    expect(goalsOver([thrice], '2026-12-28', today)).toStrictEqual({ done: 0, due: 0 })
+    expect(goalsOver([thrice], '2026-12-14', today)).toMatchObject({ done: 3, due: 3 })
+    expect(goalsOver([thrice], '2026-12-07', today)).toMatchObject({ done: 0, due: 0 })
+    expect(goalsOver([thrice], '2026-12-28', today)).toMatchObject({ done: 0, due: 0 })
   })
 
   test('go on over an action adapted in the middle of a week', () => {
     // Monday and Tuesday kept, moved to the evening on Wednesday, kept on Friday
     const moved = ticked(3, SUNDAY, ['21', '22', '25'], { moved: '2026-12-23' })
-    expect(goalsOver([moved], WEEK, SUNDAY)).toStrictEqual({ done: 3, due: 3 })
+    expect(goalsOver([moved], WEEK, SUNDAY)).toMatchObject({ done: 3, due: 3 })
   })
 
   test('never ask less than was done', () => {
     // Begun on Saturday, three a week: two days ask for one time, both kept are due
     const begun = ticked(3, SUNDAY, ['26', '27'], { from: '2026-12-26' })
-    expect(goalsOver([begun], WEEK, SUNDAY)).toStrictEqual({ done: 2, due: 2 })
+    expect(goalsOver([begun], WEEK, SUNDAY)).toMatchObject({ done: 2, due: 2 })
+  })
+
+  // The piano as of Thursday 24 December, whose time lacked on three days it was not played
+  const THURSDAY = '2026-12-24'
+  const LAST = '2026-12-14'
+  const piano = (extra: Partial<Goal> = {}) =>
+    goalView(
+      pianoGoal({
+        ticks: ticksFrom('2026-11-23', 'k.k.k.. k.k.k.. k.k.k.. k.k.s.. k.s'),
+        skips: Arr.map(['2026-12-01', '2026-12-12', '2026-12-19'], (day) => ({
+          action: PLAY,
+          day,
+          why: 'no_time' as const,
+        })),
+        ...extra,
+      }),
+      knownOn(THURSDAY)
+    )
+
+  test('give this week what a goal needs, one in front first, never one only kept going', () => {
+    expect(goalsOver([piano()], WEEK, THURSDAY).lever).toStrictEqual({
+      title: 'Apprendre le piano',
+      fact: 'Trois fois en 28 jours, tu as manqué de temps.',
+      idea: 'Essaie après le déjeuner.',
+    })
+    const front = piano({ title: 'Jouer une valse', priority: 'focus' })
+    expect(goalsOver([piano(), front], WEEK, THURSDAY).lever?.title).toBe('Jouer une valse')
+    const kept = piano({ priority: 'maintain' })
+    expect(goalsOver([kept], WEEK, THURSDAY).lever).toBeNull()
+    expect(goalsOver([kept, piano()], WEEK, THURSDAY).lever?.title).toBe('Apprendre le piano')
+    // What is worth trying today says nothing of another week
+    expect(goalsOver([piano()], LAST, THURSDAY).lever).toBeNull()
+  })
+
+  test('give what to try on the Sunday of a lost week, though its card asks why first', () => {
+    const lost = goalView(
+      pianoGoal({
+        ticks: ticksFrom('2026-11-23', 'k.k.k.. k.k.k.. k.k.k.. k.k.s.. k.s....'),
+        skips: Arr.map(['2026-12-01', '2026-12-12', '2026-12-19'], (day) => ({
+          action: PLAY,
+          day,
+          why: 'no_time' as const,
+        })),
+      }),
+      knownOn('2026-12-27')
+    )
+    expect(lost.followed?.nudge?.kind).toBe('ask')
+    expect(goalsOver([lost], WEEK, '2026-12-27').lever?.idea).toBe('Essaie après le déjeuner.')
+  })
+
+  test('give nothing more to a goal already trying something', () => {
+    // Not what the time it lacked would have it try, which still holds
+    const challenge = {
+      id: instantOf(Date.parse('2026-12-22T19:00:00.000Z')),
+      action: PLAY,
+      lever: 'define_next_step',
+      idea: 'Écris ta prochaine étape.',
+      from: '2026-12-22',
+    }
+    const trying = piano({ priority: 'focus', challenges: [challenge] })
+    expect(trying.followed?.nudge?.kind).toBe('challenge')
+    expect(goalsOver([trying], WEEK, THURSDAY).lever).toBeNull()
+  })
+
+  test('count what was done of a dose, this week and the last', () => {
+    const jouer = (amount: number, done: number) => [
+      { name: 'Jouer', amount, unit: 'min', rate: { done, due: 5 } },
+    ]
+    expect(goalsOver([piano()], WEEK, THURSDAY).figures).toStrictEqual(jouer(55, 2))
+    expect(goalsOver([piano()], LAST, THURSDAY).figures).toStrictEqual(jouer(100, 3))
+    expect(goalsOver([piano()], '2026-12-07', THURSDAY).figures).toStrictEqual([])
+  })
+
+  test('count two doses at most, of the goals in front first', () => {
+    const doing = (text: string, extra: Partial<Goal> = {}) =>
+      piano({ method: methodOf([playing({ text })]), ...extra })
+    const plain = piano({ method: methodOf([playing({ text: 'Écouter', dose: null })]) })
+    const all = [
+      doing('Chanter', { priority: 'maintain' }),
+      plain,
+      doing('Lire'),
+      doing('Jouer', { priority: 'focus' }),
+    ]
+    const { figures } = goalsOver(all, WEEK, THURSDAY)
+    expect(Arr.map(figures, ({ name }) => name)).toStrictEqual(['Jouer', 'Lire'])
+  })
+
+  test('count nothing of a dose a whole week in bed asked nothing of', () => {
+    const inBed = new Set(Arr.makeBy(7, (n) => addDays(LAST, n)))
+    const still = goalView(pianoGoal(), knownOn(THURSDAY, { resting: inBed }))
+    expect(goalsOver([still], LAST, THURSDAY)).toMatchObject({ done: 0, due: 0, figures: [] })
   })
 })

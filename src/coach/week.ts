@@ -1,6 +1,7 @@
 import { Array as Arr, Number as Num, Option, Order, String as Str, pipe } from 'effect'
 
 import { painSubject } from '../day/brief.ts'
+import { minutesSaid } from '../day/words.ts'
 import { addDays, daysBetween, mondayOf } from '../days.ts'
 import {
   fmt,
@@ -11,6 +12,8 @@ import {
   shortDate,
   sport as sportName,
 } from '../format.ts'
+import type { Rate } from '../goals/adherence.ts'
+import { amountWords } from '../goals/goal.ts'
 import { PAIN_CAP } from '../morning/decision.ts'
 import { restingOn } from '../morning/status.ts'
 import type { Resting, StatusPeriod } from '../morning/status.ts'
@@ -50,7 +53,7 @@ const PROTEIN_SHORT = 0.1
 // How the page reads the week, said from the thresholds themselves
 export const METHOD: ReadonlyArray<string> = [
   'Une séance prévue compte comme faite quand une activité du même sport est enregistrée le même jour.',
-  `Chaque chiffre est comparé à sa moyenne des ${REFERENCE_WEEKS} semaines d’avant. À ${fmt(USUAL_SHARE * 100)} % près, il est comme d’habitude, et les nuits à ${fmt(USUAL_SLEEP_H * 60)} minutes près.`,
+  `Chaque chiffre du sport et des nuits est comparé à sa moyenne des ${REFERENCE_WEEKS} semaines d’avant. À ${fmt(USUAL_SHARE * 100)} % près, il est comme d’habitude, et les nuits à ${fmt(USUAL_SLEEP_H * 60)} minutes près.`,
   `Une charge au-delà de ${fmt(LOAD_RATIO, 1)} fois sa moyenne monte trop vite, sous ${fmt(LOAD_LOW, 1)} fois elle baisse (Gabbett, 2016).`,
   `Une nuit est courte sous ${SLEEP_MIN_H} h, le minimum conseillé aux adultes (AASM et SRS, 2015).`,
 ]
@@ -70,6 +73,14 @@ export interface WeekActivity extends DoneSession {
 export interface WeekPlanned extends PlannedSession {
   readonly id: number
   readonly day: string
+}
+
+// How much the week did of an action with a dose, and of its times
+interface DoseDone {
+  readonly name: string
+  readonly amount: number
+  readonly unit: string
+  readonly rate: Rate
 }
 
 export interface WeekInputs {
@@ -95,8 +106,18 @@ export interface WeekInputs {
   readonly strength: { readonly target: number; readonly done: number } | null
   // The pains pinned over the week, by structure
   readonly pains: ReadonlyArray<{ readonly label: string; readonly worst: number }> | null
-  // The goals' actions: the days kept, at most the times a week, and what the week asks
-  readonly goals: { readonly done: number; readonly due: number } | null
+  // The goals' actions: the days kept, at most the times a week, and what the week asks; what one of
+  // them needs now (null: nothing, or it is another week); those with a dose
+  readonly goals:
+    | (Rate & {
+        readonly lever: {
+          readonly title: string
+          readonly fact: string
+          readonly idea: string
+        } | null
+        readonly figures: ReadonlyArray<DoseDone>
+      })
+    | null
   // The weight trend, when measured
   readonly weight: { readonly kg_per_week: number } | null
   // The plan's protein a day, and the protein of each day of the week the diary holds
@@ -150,14 +171,21 @@ export interface Figure {
   readonly share: number | null
 }
 
-type ChangeKind = 'load' | 'missed' | 'sleep' | 'strength' | 'protein' | 'go_on'
+// What a goal's action with a dose did of the week, in words
+export interface GoalFigure {
+  readonly name: string
+  readonly value: string
+  readonly word: string
+}
+
+type ChangeKind = 'load' | 'missed' | 'sleep' | 'goal' | 'strength' | 'protein' | 'go_on'
 
 export interface Change {
   readonly kind: ChangeKind
   readonly text: string
   readonly why: string
-  // Where to act: the next week, the nights, the strength programme, the food diary
-  readonly link: 'next' | 'sleep' | 'strength' | 'food' | null
+  // Where to act: the next week, the nights, the goals, the strength programme, the food diary
+  readonly link: 'next' | 'sleep' | 'goals' | 'strength' | 'food' | null
 }
 
 interface VolumeWeek {
@@ -181,6 +209,7 @@ export interface Week {
   // The weeks the figures are compared to (0 to REFERENCE_WEEKS)
   readonly reference_weeks: number
   readonly figures: ReadonlyArray<Figure>
+  readonly goal_figures: ReadonlyArray<GoalFigure>
   // None for a week to come
   readonly change: Change | null
   // The days a session still to come can move to: today on, this week and the next
@@ -438,6 +467,16 @@ const figuresOf = (measured: Measured, when: Week['when']): Array<Figure> => {
     const usual = round(reference, digits[key])
     return { key, value: shown, reference: usual, ...standingOf(key, shown, usual, when) }
   })
+}
+
+// Jouer, 1 h 40, 3 séances sur 5: only what is counted in minutes is a session
+const goalFigure = ({ name, amount, unit, rate: { done, due } }: DoseDone): GoalFigure => {
+  const timed = unit === 'min'
+  return {
+    name,
+    value: timed ? minutesSaid(amount) : amountWords(amount, unit),
+    word: `${timed ? plural(done, 'séance') : `${fmt(done)} fois`} sur ${fmt(due)}`,
+  }
 }
 
 // --- What the week says
@@ -716,6 +755,18 @@ const saysOf = (facts: Facts): Array<string> =>
 const stillHolds = (facts: Facts) =>
   facts.when === 'current' ? Math.ceil((daysBetween(facts.inputs.today, facts.sunday) + 1) / 2) : 0
 
+const goalChange = (facts: Facts): Change | null => {
+  const lever = facts.inputs.goals?.lever ?? null
+  return (
+    lever && {
+      kind: 'goal',
+      text: `Pour «\u00A0${lever.title}\u00A0», ${Str.uncapitalize(lever.idea)}`,
+      why: lever.fact,
+      link: 'goals',
+    }
+  )
+}
+
 const strengthChange = (facts: Facts): Change | null => {
   const { strength } = facts.inputs
   if (strength === null) {
@@ -797,6 +848,7 @@ const changeOf = (facts: Facts): Change | null => {
     }
   }
   return (
+    goalChange(facts) ??
     strengthChange(facts) ??
     proteinChange(facts) ?? {
       kind: 'go_on',
@@ -890,6 +942,7 @@ export const weekOf = (inputs: WeekInputs): Week => {
     days,
     reference_weeks: earlier.length,
     figures: figuresOf(measured, when),
+    goal_figures: Arr.map(inputs.goals?.figures ?? [], goalFigure),
     change: changeOf(facts),
     move_days: moveDaysOf(week, today),
     volume: volumeOf(inputs.activities, week),

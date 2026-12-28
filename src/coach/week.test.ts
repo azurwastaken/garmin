@@ -79,6 +79,14 @@ const ill = (from: string, kind: StatusPeriod['kind'] = 'ill'): StatusPeriod => 
   note: 'grippe',
 })
 
+// What the goals' actions did of the week, without a thing to try nor a dose
+const goals = (done: number, due: number): NonNullable<WeekInputs['goals']> => ({
+  done,
+  due,
+  lever: null,
+  figures: [],
+})
+
 const nights = (hours: number, count: number) =>
   Arr.map(Arr.range(0, count - 1), (offset) => ({ day: day(offset), sleep_s: hours * 3600 }))
 
@@ -330,7 +338,7 @@ const CASES: ReadonlyArray<{
     name: 'three sentences at most: goals and weight after the rest',
     inputs: {
       ...ON_PLAN,
-      goals: { done: 5, due: 7 },
+      goals: goals(5, 7),
       weight: { kg_per_week: -0.34 },
     },
     says: [
@@ -341,12 +349,12 @@ const CASES: ReadonlyArray<{
   },
   {
     name: 'no action of the goals kept yet, the week going',
-    inputs: { ...ON_PLAN, goals: { done: 0, due: 10 } },
+    inputs: { ...ON_PLAN, goals: goals(0, 10) },
     says: ['2 séances faites sur 3, 1 encore à venir.'],
   },
   {
     name: 'no action of the goals kept, the week over',
-    inputs: { ...ON_PLAN, today: day(8), goals: { done: 0, due: 10 } },
+    inputs: { ...ON_PLAN, today: day(8), goals: goals(0, 10) },
     says: ['1 séance manquée sur 3 prévues.', 'Tu as tenu 0 action de tes objectifs sur 10.'],
   },
   {
@@ -367,7 +375,7 @@ describe('weekOf', () => {
 
     test('never says more than three sentences, with no long dash nor a colon', () => {
       Arr.map(CASES, ({ inputs }) => {
-        const { says } = weekOf(inputsOf({ ...inputs, goals: { done: 1, due: 2 } }))
+        const { says } = weekOf(inputsOf({ ...inputs, goals: goals(1, 2) }))
         expect(says.length).toBeGreaterThan(0)
         expect(says.length).toBeLessThanOrEqual(3)
         Arr.map(says, (sentence) => expect(sentence).not.toMatch(/—|:/u))
@@ -609,6 +617,32 @@ describe('weekOf', () => {
       })
     })
 
+    test('tries what a goal needs once the body asks for nothing, before the strength and the meals', () => {
+      const lever = {
+        title: 'Apprendre le piano',
+        fact: 'Trois fois en 28 jours, tu as manqué de temps.',
+        idea: 'Essaie après le déjeuner.',
+      }
+      const week = {
+        ...ON_PLAN,
+        today: day(5),
+        goals: { ...goals(3, 5), lever },
+        strength: { target: 2, done: 0 },
+        protein: {
+          target_g: 140,
+          days: Arr.map([0, 1, 2], (offset) => ({ day: day(offset), protein_g: 90 })),
+        },
+      }
+      expect(weekOf(inputsOf(week)).change).toStrictEqual({
+        kind: 'goal',
+        text: 'Pour «\u00A0Apprendre le piano\u00A0», essaie après le déjeuner.',
+        why: 'Trois fois en 28 jours, tu as manqué de temps.',
+        link: 'goals',
+      })
+      expect(weekOf(inputsOf({ ...week, nights: nights(6.5, 4) })).change?.kind).toBe('sleep')
+      expect(weekOf(inputsOf({ ...week, goals: goals(3, 5) })).change?.kind).toBe('strength')
+    })
+
     test('asks for the strength sessions the days left no longer hold', () => {
       const none = { ...ON_PLAN, strength: { target: 2, done: 0 } }
       // Two of them still fit from a Thursday on, a day apart: nothing to change yet
@@ -674,6 +708,20 @@ describe('weekOf', () => {
         'Aucune séance manquée.'
       )
     })
+  })
+
+  test('writes how much the week did of each action with a dose, and of its times', () => {
+    const figures = [
+      { name: 'Jouer', amount: 100, unit: 'min', rate: { done: 3, due: 5 } },
+      { name: 'Chanter', amount: 20, unit: 'min', rate: { done: 1, due: 2 } },
+      { name: 'Lire', amount: 35, unit: 'pages', rate: { done: 1, due: 4 } },
+    ]
+    expect(weekOf(inputsOf({ goals: { ...goals(5, 11), figures } })).goal_figures).toStrictEqual([
+      { name: 'Jouer', value: '1 h 40', word: '3 séances sur 5' },
+      { name: 'Chanter', value: '20 min', word: '1 séance sur 2' },
+      { name: 'Lire', value: '35 pages', word: '1 fois sur 4' },
+    ])
+    expect(weekOf(inputsOf()).goal_figures).toStrictEqual([])
   })
 
   test('goes back to the first data and on to the last planned week', () => {
