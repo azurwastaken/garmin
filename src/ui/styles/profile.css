@@ -51,12 +51,8 @@
 .profile-sheet > .coach-actions {
   column-gap: 20px;
 }
-/* A link that looks like a button, the size of the forms' */
 .profile-card > .cta {
   justify-self: start;
-  min-height: 44px;
-  padding: 0 16px;
-  font-size: 15px;
 }
 /* The themes: how many things beside the chevron, and each thing close to its own line */
 .profile-topics > .profile-row {

@@ -166,7 +166,7 @@ export const Categories = <M>(
       )
     )
 
-const AddFirst = <M>(h: Html.H<M>, look: 'cta' | 'cta quiet') =>
+const AddFirst = <M>(h: Html.H<M>, look: 'cta small' | 'cta quiet small') =>
   h.a
     .ref(Add)
     .class(look)
@@ -178,7 +178,7 @@ export const NothingKept = <M>(h: Html.H<M>) =>
   h.section
     .key('categories')
     .class('card profile-card')
-    .children(h.h2('Rien en mémoire'), AddFirst(h, 'cta quiet'))
+    .children(h.h2('Rien en mémoire'), AddFirst(h, 'cta quiet small'))
 export const Nothing = <M>(h: Html.H<M>) =>
   h.section
     .key('nothing')
@@ -191,7 +191,7 @@ export const Nothing = <M>(h: Html.H<M>) =>
         .children(
           'Tu peux préciser tes horaires, le matériel que tu as chez toi ou ce qui t’aide à tenir une habitude.'
         ),
-      AddFirst(h, 'cta')
+      AddFirst(h, 'cta small')
     )
 
 // Whose words a form holds, and what saving them allows
