@@ -1,7 +1,6 @@
 import { Array as Arr, Option, Schema } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { readOf } from '../goals/adherence.ts'
 import type { Read } from '../goals/adherence.ts'
 import type { Goal } from '../goals/goal.ts'
 import { knownOn, PIANO, pianoGoal, PLAY, SING, ticksFrom } from '../goals/testing.ts'
@@ -16,7 +15,10 @@ import { readsOn, rowsOf, trialOf } from './testing.ts'
 // What Claude is asked, on Sunday the 22nd of November 2026, and what is made of its answer
 
 const TODAY = '2026-11-22'
-const reads = (extra: Partial<Goal> = {}): Read => readOf(pianoGoal(extra), knownOn(TODAY))
+const reads = (extra: Partial<Goal> = {}): Read => ({
+  goal: pianoGoal(extra),
+  known: knownOn(TODAY),
+})
 
 describe('the measures it may choose', () => {
   const names = (choices: ReadonlyArray<Choice>) =>

@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest'
 
-import { readOf } from '../goals/adherence.ts'
 import type { Action, Goal } from '../goals/goal.ts'
 import { DOSE, knownOn, methodOf, PIANO, pianoGoal, playing, SING } from '../goals/testing.ts'
 
@@ -8,7 +7,9 @@ import { moveOf, offeredIn } from './linked.ts'
 
 // What a change kept would put in its goal, the piano played after the coffee
 
-const reads = (extra: Partial<Goal> = {}) => [readOf(pianoGoal(extra), knownOn('2026-11-30'))]
+const reads = (extra: Partial<Goal> = {}) => [
+  { goal: pianoGoal(extra), known: knownOn('2026-11-30') },
+]
 const JUDGED = { metric: 'goal_adherence', goal: PIANO } as const
 const cueOf = (intervention: string, ...actions: ReadonlyArray<Action>) =>
   moveOf({ intervention, measure: JUDGED }, reads({ method: methodOf(actions) }))?.to.cue ?? null

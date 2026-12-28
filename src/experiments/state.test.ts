@@ -2,7 +2,7 @@ import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { addDays } from '../days.ts'
-import { daysIn, readOf } from '../goals/adherence.ts'
+import { daysIn } from '../goals/adherence.ts'
 import type { Goal } from '../goals/goal.ts'
 import { knownOn, PIANO, pianoGoal, PLAY } from '../goals/testing.ts'
 import { dailyWeighIns } from '../nutrition/trend.ts'
@@ -129,7 +129,7 @@ describe('what its days still have to give', () => {
     const missing = (today: string, state: Goal['state']) => {
       const goal = pianoGoal({ ticks: Arr.filter(played, ({ day }) => day <= today), state })
       const one = trialOf({ measure: { metric: 'goal_adherence', goal: PIANO } })
-      const said = stateOf(one, readsOn(today, { goals: [readOf(goal, knownOn(today))] }))
+      const said = stateOf(one, readsOn(today, { goals: [{ goal, known: knownOn(today) }] }))
       return said.kind === 'running' ? said.missing : said.kind
     }
     const closed = (on: string) => ({ kind: 'dropped' as const, on })

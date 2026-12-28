@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
-import { daysIn, readOf } from '../goals/adherence.ts'
+import { daysIn } from '../goals/adherence.ts'
 import type { Known } from '../goals/adherence.ts'
 import type { Facts } from '../goals/facts.ts'
 import type { Goal } from '../goals/goal.ts'
@@ -178,7 +178,7 @@ describe('a day', () => {
 // Regularity in percent, then the volume a week, over the same days
 const goalSays = (goal: Partial<Goal>, extra: Partial<Known> = {}, periods = PERIODS) => {
   const known = knownOn(TODAY, extra)
-  const reads = readsOn(TODAY, { goals: [readOf(pianoGoal(goal), known)] })
+  const reads = readsOn(TODAY, { goals: [{ goal: pianoGoal(goal), known }] })
   const kept = shown(readingOf({ metric: 'goal_adherence', goal: PIANO }, periods, reads))
   const given = shown(readingOf({ metric: 'goal_volume', goal: PIANO }, periods, reads))
   expect(given.days).toStrictEqual(kept.days)

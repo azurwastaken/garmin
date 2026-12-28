@@ -13,7 +13,6 @@ import type { Idea } from '../../experiments/ideas.ts'
 import { offeredIn } from '../../experiments/linked.ts'
 import type { Outcome, State } from '../../experiments/state.ts'
 import { readsOn, rowsOf, trialOf } from '../../experiments/testing.ts'
-import { readOf } from '../../goals/adherence.ts'
 import { changedGoal, openOf, withAction } from '../../goals/goal.ts'
 import type { GoalList } from '../../goals/goal.ts'
 import { knownOn, PIANO, pianoGoal, ticksFrom } from '../../goals/testing.ts'
@@ -136,7 +135,7 @@ export const trialsAppOf = (given: {
       Effect.sync(() => {
         const reads = readsOn(today, {
           daily,
-          goals: Arr.map(goals, (goal) => readOf(goal, knownOn(today))),
+          goals: Arr.map(goals, (goal) => ({ goal, known: knownOn(today) })),
           ill: new Set(given.ill),
         })
         return {
