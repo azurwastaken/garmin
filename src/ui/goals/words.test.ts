@@ -5,6 +5,7 @@ import type { Series, Verdict } from '../../goals/adherence.ts'
 import type { ChallengeSeen } from '../../goals/challenges.ts'
 import type { Goal } from '../../goals/goal.ts'
 import type { Nudge } from '../../goals/nudge.ts'
+import { methodOf, pianoGoal, playing, SING, ticksFrom } from '../../goals/testing.ts'
 
 import { PLAY, PLAYING, READ, READING, TODAY, viewOf } from './testing.ts'
 import {
@@ -319,18 +320,6 @@ describe('the goals’ words', () => {
         over: on,
       },
     })
-    const comeback: Nudge = {
-      kind: 'comeback',
-      comeback: {
-        since: '2026-12-10',
-        on: '2026-12-23',
-        before: { done: 9, due: 20 },
-        weeks: [
-          { done: 4, due: 5 },
-          { done: 5, due: 5 },
-        ],
-      },
-    }
     const lead = (nudge: Nudge) => leadOf([withNudge(nudge)])
 
     test('say how a challenge goes before what its method makes of it', () => {
@@ -350,10 +339,65 @@ describe('the goals’ words', () => {
       expect(lead(over('expired', 0, '2026-12-20'))).toBe('Ton défi de sept jours est terminé.')
       // Short ones do not count once the target was brought down
       expect(lead(challenge({ whole: true }))).toBe('Tu as déjà tenu trois séances entières.')
+      expect(lead(over('won', 5, '2026-12-19', { whole: true }))).toBe(
+        'Tu as tenu tes cinq séances entières en six jours.'
+      )
       expect(lead(over('expired', 1, '2026-12-20', { whole: true }))).toBe(
         'Une séance entière sur cinq en sept jours.'
       )
-      expect(lead(comeback)).toBe('Tes deux dernières semaines tiennent.')
+    })
+
+    test('say that it holds, found again or won, only while the last seven days do', () => {
+      const said = (goal: Goal, today = TODAY) => {
+        const view = viewOf(goal, { today })
+        return [leadOf([view], today), shortWords(view).word]
+      }
+      // 9 of 20, another moment on the 10th, then 4 of 5 twice, and nothing since the 23rd
+      const evening = playing({ from: '2026-12-10', cue: 'le soir' })
+      const morning = { ...playing(), until: '2026-12-09' }
+      const method = methodOf([evening], { former: [morning] })
+      const found = pianoGoal({
+        method,
+        ticks: ticksFrom('2026-11-12', 'kk..... kk.k... kk..... kk..... kkkk... .kk.kk.'),
+      })
+      const holds = ['Tes deux dernières semaines tiennent.', 'Ça tient']
+      expect(said(found)).toStrictEqual(holds)
+      expect(said(found, '2026-12-29')).toStrictEqual([
+        'Apprendre le piano coince sur «\u00A0Jouer\u00A0».',
+        'À ajuster',
+      ])
+      // Moved again on the 24th: nothing was due of it by the 25th, two times by the 28th
+      const moved = pianoGoal({
+        ...found,
+        method: methodOf([playing({ from: TODAY, cue: 'le matin' })], {
+          former: [morning, { ...evening, until: '2026-12-23' }],
+        }),
+      })
+      expect(said(moved, '2026-12-25')).toStrictEqual(holds)
+      expect(said(moved, '2026-12-28')).toStrictEqual([
+        'Encore cinq séances pour tenir ta semaine.',
+        'Vient de commencer',
+      ])
+      // Another method that day: the rhythm was the one before's
+      const other = pianoGoal({
+        ...found,
+        method: methodOf([playing({ id: SING, from: TODAY })], { from: TODAY }),
+        past: [{ ...method, until: '2026-12-23', ended: 'replaced' }],
+      })
+      expect(said(other)).toStrictEqual([
+        'Encore trois séances pour tenir ta semaine.',
+        'Vient de commencer',
+      ])
+      // A challenge won on the 23rd, and nothing since
+      const won = pianoGoal({
+        ticks: ticksFrom('2026-11-12', 'kk..... kk.k... kk..... kk..... kk..... .kkk.kk'),
+        challenges: [
+          { id: SING, action: playing().id, lever: 'anchor_cue', idea: '', from: '2026-12-18' },
+        ],
+      })
+      const kept = 'Tu as tenu tes cinq séances en six jours.'
+      expect(said(won)).toStrictEqual([kept, 'Ça tient'])
+      expect(said(won, '2026-12-29')).toStrictEqual([kept, 'À changer'])
     })
 
     test('say that a week can no longer be held while its question is asked', () => {
@@ -390,12 +434,10 @@ describe('the goals’ words', () => {
       const short = (nudge: Nudge) => shortWords(withNudge(nudge))
       const lost: Nudge = { kind: 'ask', action: PLAY, day: '2026-12-23' }
       expect(short(challenge())).toStrictEqual({ tone: null, word: 'Défi en cours' })
-      expect(short(over('won', 5, '2026-12-19'))).toStrictEqual({ tone: 'good', word: 'Ça tient' })
       expect(short(over('expired', 4, '2026-12-20'))).toStrictEqual({
         tone: null,
         word: 'Défi terminé',
       })
-      expect(short(comeback)).toStrictEqual({ tone: 'good', word: 'Ça tient' })
       // Not of an action that left since: its card says nothing of it either, nor does the page
       const left = challenge({ action: READ })
       expect(short(left)).toStrictEqual({ tone: 'wait', word: 'À ajuster' })

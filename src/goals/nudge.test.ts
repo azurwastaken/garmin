@@ -84,7 +84,7 @@ describe('the one thing to do next', () => {
     })
   })
 
-  test('else the rhythm found again, for a week too', () => {
+  test('else the rhythm found again, for a week too, as long as it holds', () => {
     // Nine of twenty, then four of five twice since another moment on the 10th of December
     const found = {
       method: methodOf([playing({ from: '2026-12-10', cue: 'le soir' })], {
@@ -94,16 +94,26 @@ describe('the one thing to do next', () => {
       // No cause asked for of the week after either
       skips: [{ action: PLAY, day: '2026-12-29', why: null }],
     }
-    const as = (today: string) => {
-      const judged = judgedOf(pianoGoal(found), knownOn(today))
+    const as = (today: string, extra: Partial<Goal> = {}) => {
+      const judged = judgedOf(pianoGoal({ ...found, ...extra }), knownOn(today))
       return judged && nudgeOf(judged, null)
     }
     expect(as(TODAY)).toMatchObject({
       kind: 'comeback',
       comeback: { since: '2026-12-10', on: '2026-12-23' },
     })
-    expect(as('2026-12-30')?.kind).toBe('comeback')
-    expect(as('2026-12-31')?.kind).not.toBe('comeback')
+    // Four of five again in the week after
+    const going = { ticks: [...found.ticks, ...ticksFrom(TODAY, 'kkkk...')] }
+    expect(as('2026-12-30', going)?.kind).toBe('comeback')
+    expect(as('2026-12-31', going)?.kind).not.toBe('comeback')
+    // Nothing since: one of five in the last seven days
+    expect(as('2026-12-29')?.kind).not.toBe('comeback')
+    // Another method that day: the rhythm was the one before's
+    const other = {
+      method: methodOf([playing({ id: SING, from: TODAY })], { from: TODAY }),
+      past: [{ ...found.method, until: '2026-12-23', ended: 'replaced' as const }],
+    }
+    expect(as(TODAY, other)?.kind).not.toBe('comeback')
   })
 
   // cspell:disable

@@ -361,8 +361,8 @@ const ActionNudgeNoDeps = Html.component({
     const pending = model.pending !== null
     const errorAt = (at: 'Answer' | 'Start') => (error?.at === at ? error.message : null)
     // Refused because its question or its proposal went meanwhile: said in their place
-    const refusal =
-      !isAsked && nudge?.kind !== 'lever' && error?.refused === true ? error.message : null
+    const isGone = isAsked ? error?.at === 'Start' : nudge?.kind !== 'lever'
+    const refusal = isGone && error?.refused === true ? error.message : null
     return h.div
       .class('coach-nudge')
       .children(

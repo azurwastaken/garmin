@@ -591,6 +591,9 @@ export const weakestFirst = (
     byWeek
   )
 
+// The last seven days are kept, all actions together, or nothing was due of them yet
+export const isHolding = ({ week }: Pick<Adherence, 'week'>) => (shareOf(week) ?? 1) >= 0.8
+
 // The first that holds, in this order: too early, too little data, not followed, followed without
 // result as long as one is waited for (resultAfter, in days), it holds, else its weakest action
 export const verdictOf = (
@@ -612,7 +615,7 @@ export const verdictOf = (
   if (adherence.age >= resultAfter && month >= 0.8 && moved === false) {
     return { kind: 'change', because: 'no-result' }
   }
-  if (week >= 0.8) {
+  if (isHolding(adherence)) {
     return { kind: 'keep' }
   }
   // None was due: nothing to judge

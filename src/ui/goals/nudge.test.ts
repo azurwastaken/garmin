@@ -427,6 +427,31 @@ describe('something to try', () => {
         .toHaveText('Cette proposition a changé. Relis-la avant de lancer le défi.')
     }).pipe(over(layer))
   })
+
+  test.effect('says so under the question that took its place', () => {
+    const third = { action: PLAY, day: YESTERDAY, why: 'no_time' as const }
+    const goal: Goal = { ...SLIPPING, skips: [...(SLIPPING.skips ?? []), third] }
+    const { calls } = goalsTrackerOf([goal])
+    const { layer } = cardOf(goal, {
+      calls: {
+        ...calls,
+        // That cause was taken back from another device meanwhile
+        StartChallenge: (asked) =>
+          Effect.andThen(
+            calls.TickAction({ id: PIANO, action: PLAY, day: YESTERDAY, done: false }),
+            calls.StartChallenge(asked)
+          ),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(start)
+      yield* play.expect(question).toExist()
+      yield* play
+        .expect(alert)
+        .toHaveText('Cette proposition a changé. Relis-la avant de lancer le défi.')
+    }).pipe(over(layer))
+  })
 })
 
 describe('an answer refused though it was saved', () => {

@@ -619,7 +619,7 @@ describe('a holiday between two steady rhythms', () => {
   })
 
   test('no rhythm found again two weeks later: it was never lost', () => {
-    const ticks = [...before, ...ticksFrom(HOME, 'kkkk... kkkk...')]
+    const ticks = [...before, ...ticksFrom(HOME, 'kkkk... kkkk... k')]
     const challenges = [
       { id: SING, action: PLAY, lever: 'anchor_cue', idea: 'Prépare tout la veille.', from: HOME },
     ]

@@ -3,9 +3,10 @@ import { Array as Arr, Option, String as Str } from 'effect'
 import { minutesSaid } from '../../day/words.ts'
 import { daysBetween } from '../../days.ts'
 import { clock, fmt, hours, numberWord, shortDate, spanWords, withYear } from '../../format.ts'
-import { isHeld, shareOf, shortOf } from '../../goals/adherence.ts'
+import { isHeld, isHolding, shareOf, shortOf } from '../../goals/adherence.ts'
 import type {
   ActionAdherence,
+  Adherence,
   DayState,
   DoseAdvice,
   Rate,
@@ -362,12 +363,13 @@ const CHALLENGE_SHORT: Readonly<Record<ChallengeSeen['state'], Short>> = {
 }
 
 // What is tried on it, or asked about it, before how its method goes; not on an action that left it, of
-// which its card says nothing either
-const nudgeShort = (nudge: Nudge, actions: ReadonlyArray<ActionAdherence>): Short | null => {
+// which its card says nothing either, nor of a challenge won once the rhythm is lost again
+const nudgeShort = (nudge: Nudge, adherence: Adherence): Short | null => {
   switch (nudge.kind) {
     case 'challenge': {
       const { action: tried, state } = nudge.challenge
-      return Arr.some(actions, ({ action }) => action.id === tried) ? CHALLENGE_SHORT[state] : null
+      const isThere = Arr.some(adherence.actions, ({ action }) => action.id === tried)
+      return isThere && (state !== 'won' || isHolding(adherence)) ? CHALLENGE_SHORT[state] : null
     }
     case 'comeback': {
       return HOLDS
@@ -388,7 +390,7 @@ export const shortWords = ({ followed }: Pick<GoalView, 'followed'>): Short => {
   if (followed === null || verdict === null) {
     return { tone: 'wait', word: 'Sans méthode' }
   }
-  const short = followed.nudge && nudgeShort(followed.nudge, followed.adherence.actions)
+  const short = followed.nudge && nudgeShort(followed.nudge, followed.adherence)
   if (short !== null) {
     return short
   }
@@ -499,7 +501,9 @@ const challengeSentence = (challenge: ChallengeSeen, action: Action, today: stri
   const { from, rate } = challenge
   if (challenge.state === 'won') {
     const times =
-      isSession(action) && rate.due > 1 ? `tes ${timesWords(action, rate.due)}` : 'ton défi'
+      isSession(action) && rate.due > 1
+        ? `tes ${timesWords(action, rate.due)}${wholeWords(challenge, action, rate.due)}`
+        : 'ton défi'
     return `Tu as tenu ${times} en ${daysWords(daysBetween(from, challenge.over) + 1)}.`
   }
   if (challenge.state === 'active') {

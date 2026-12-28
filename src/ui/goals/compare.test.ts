@@ -9,6 +9,7 @@ import type { Goal } from '../../goals/goal.ts'
 import { methodOf, pianoGoal, playing, SING, ticksFrom } from '../../goals/testing.ts'
 
 import { cardOf, CardPage, fold, text } from './testing-card.ts'
+import { viewOf } from './testing.ts'
 
 // What a goal's card says of a change, on Thursday 24 December 2026: another moment since the 10th, two
 // weeks ago, after four weeks from the 12th of November
@@ -100,6 +101,17 @@ describe('a rhythm found again', () => {
         .toHaveText(
           'Depuis le 10 décembreTu as retrouvé ton rythme.Deux semaines de suite à 4 séances sur 5. Avant le changement, c’était 9 sur 20.'
         )
+    }).pipe(over(layer))
+  })
+
+  test.effect('is not said any more once it is lost again', () => {
+    // Nothing since the 23rd: one of five in the last seven days
+    const today = '2026-12-29'
+    const { layer } = cardOf(FOUND, { view: { today, goals: [viewOf(FOUND, { today })] } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.expect(text('C’est «\u00A0Jouer\u00A0» qui coince.')).toExist()
+      yield* play.expect(Locator.className('coach-trial')).toBeAbsent()
     }).pipe(over(layer))
   })
 })

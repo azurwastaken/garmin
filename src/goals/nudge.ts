@@ -2,7 +2,7 @@ import { Array as Arr, Option, pipe } from 'effect'
 
 import { daysBetween } from '../days.ts'
 
-import { adviceOf } from './adherence.ts'
+import { adviceOf, isHolding } from './adherence.ts'
 import type { DoseAdvice, Judged } from './adherence.ts'
 import { challengesOf, comebackOf, triedLately } from './challenges.ts'
 import type { ChallengeSeen, Comeback } from './challenges.ts'
@@ -10,7 +10,8 @@ import { leverOf, skipAskOf } from './levers.ts'
 import type { Front, Lever, SkipAsk } from './levers.ts'
 
 // The one thing a goal's card says to do next, without I/O: a challenge under way, else why the week was
-// lost, else how the last challenge ended, a rhythm found again, what to try, and the step of a dose.
+// lost, else how the last challenge ended, a rhythm found again that still holds, what to try, and the
+// step of a dose.
 
 export type Nudge =
   | { readonly kind: 'challenge'; readonly challenge: ChallengeSeen }
@@ -49,7 +50,7 @@ export const leverNow = (judged: Judged, front: Front | null): Lever | null => {
 // Nothing but a challenge under way on a day the method is not judged. A challenge passed over is never
 // said
 export const nudgeOf = (judged: Judged, lever: Lever | null): Nudge | null => {
-  const { known, verdict } = judged
+  const { known, method, adherence, verdict } = judged
   if (verdict === null) {
     return null
   }
@@ -81,8 +82,9 @@ export const nudgeOf = (judged: Judged, lever: Lever | null): Nudge | null => {
     ),
     Option.orElse(() =>
       pipe(
-        Option.fromNullOr(comebackOf(judged)),
-        Option.filter(({ on }) => isLate(on)),
+        Option.fromNullOr(isHolding(adherence) ? comebackOf(judged) : null),
+        // Not the rhythm of a method before this one
+        Option.filter(({ on }) => isLate(on) && on >= method.from),
         Option.map((comeback): Nudge => ({ kind: 'comeback', comeback }))
       )
     ),
