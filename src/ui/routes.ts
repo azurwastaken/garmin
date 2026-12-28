@@ -14,6 +14,10 @@ import type { Feature } from '../features.ts'
 import { Monday, StatusDay } from '../morning/status.ts'
 import { EXERCISE_IDS } from '../strength/lighter.ts'
 
+// What was just done of a season, for the page one is sent to
+export const SaidJson = Schema.Literals(['created', 'changed', 'deleted'])
+export type Said = typeof SaidJson.Type
+
 // The app's pages: one route a page, its params and search decoded here. A search value that
 // does not decode is dropped from the URL; a default is never printed.
 

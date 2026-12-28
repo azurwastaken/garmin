@@ -111,6 +111,15 @@ const featsLead = ({ pillars, feats, today }: GameView) =>
     },
   })
 
+// « 4 h 10 », else « 5 fois »
+export const weekFigure = ({
+  times,
+  minutes,
+}: Pick<GoalRecords['best_week'], 'minutes' | 'times'>) =>
+  minutes === null
+    ? { value: fmt(times), unit: 'fois' }
+    : { value: lengthWords(minutes), unit: null }
+
 export const leadOf = (view: GameView, tab: Tab): string => {
   switch (tab) {
     case 'domains': {

@@ -8,16 +8,10 @@ import type { GoalRecords, LiftRecord } from '../../game/records.ts'
 import { Fold } from '../goals/parts.ts'
 
 import { further, Stat } from './parts.ts'
-import { latestWeek } from './words.ts'
+import { latestWeek, weekFigure } from './words.ts'
 
 // The best of each goal and of each lift, and the latest best week beside the other views
 // (styles/game.css)
-
-// « 4 h 10 », else « 5 fois »
-const weekFigure = ({ times, minutes }: GoalRecords['best_week']) =>
-  minutes === null
-    ? { value: fmt(times), unit: 'fois' }
-    : { value: lengthWords(minutes), unit: null }
 
 // The first goal's on paper; the next ones under their own name
 const GoalCard = <M>(h: Html.H<M>, record: GoalRecords, isFirst: boolean) => {

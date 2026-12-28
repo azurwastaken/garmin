@@ -226,7 +226,7 @@ export const variantWords = (to: ActionInput, now: ActionInput) => {
 // Milestones
 
 // From a year away with its year, since the day alone would say the nearest one
-const dated = (write: (day: string) => string, day: string, today: string) =>
+export const dated = (write: (day: string) => string, day: string, today: string) =>
   Math.abs(daysBetween(today, day)) < 365 ? write(day) : `${write(day)} ${Str.slice(day, 0, 4)}`
 
 // 15 févr.

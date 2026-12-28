@@ -457,7 +457,9 @@ const weekSentence = ({ action, this_week: week }: ActionAdherence) => {
 export const reachWords = (action: Pick<Action, 'dose'>, count: number) =>
   `${isSession(action) ? 'atteindre' : 'tenir'} ${timesWords(action, count)}`
 
-const daysWords = (count: number) => (count === 1 ? 'un jour' : `${numberWord(count)} jours`)
+// « un jour », « quatre jours », « 26 jours »
+export const daysWords = (count: number) =>
+  count === 1 ? 'un jour' : `${numberWord(count) ?? fmt(count)} jours`
 
 // A week that can no longer be held, and what is left of it
 const lostSentence = ({ action, this_week: { days, rate } }: ActionAdherence) => {
