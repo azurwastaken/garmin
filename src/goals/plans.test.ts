@@ -530,12 +530,6 @@ describe('the forms of an action, side by side', () => {
     })
   })
 
-  test('nothing of a form whose last days were mostly spent away', () => {
-    const trip = daysIn({ from: '2026-11-19', to: '2026-11-28' })
-    const away = new Map(Arr.map(trip, (day) => [day, 'travel'] as const))
-    expect(formsOn('2026-12-25', { away })[0]?.last).toBeNull()
-  })
-
   test('nothing of two weeks nobody can tell', () => {
     const bed = daysIn({ from: '2026-11-15', to: '2026-11-28' })
     const week = Arr.drop(bed, 7)

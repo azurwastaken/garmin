@@ -5,7 +5,7 @@ import { project } from '../vision/trend.ts'
 
 import { daysIn, givenOver, isAtHome } from './adherence.ts'
 import type { Judged } from './adherence.ts'
-import { doseOf, formOn, formsOf } from './goal.ts'
+import { doseOf, formsOf } from './goal.ts'
 import type { Action } from './goal.ts'
 
 // Where the present pace leads by a goal's date, without I/O: its measure's own trend when there is
@@ -29,14 +29,14 @@ const ofMeasure = ({ goal: { measure }, known }: Judged, by: string): Option.Opt
     return { kind: 'measure', amount: Num.round(value, 2), unit }
   })
 
-// Every action is counted in this unit now as it was on that day: one that took it up or gave it up
-// since would count for a part of the days alone
+// Every form an action had since that day is counted in this unit when it is now, and only then: one
+// that took it up or gave it up, even for a while, would count for a part of the days alone
 const isSameSince = ({ method }: Judged, unit: string, day: string) =>
   Arr.every(method.actions, (now) => {
     const isIn = (action: Action) => doseOf(action)?.unit === unit
-    return Option.exists(
-      formOn(formsOf(method, now), day),
-      ({ action }) => isIn(action) === isIn(now)
+    return Arr.every(
+      formsOf(method, now),
+      ({ action, until }) => (until !== null && until < day) || isIn(action) === isIn(now)
     )
   })
 

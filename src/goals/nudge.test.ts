@@ -76,6 +76,12 @@ describe('the one thing to do next', () => {
       challenge: { over: '2026-12-17' },
     })
     expect(over('2026-12-10')?.kind).not.toBe('challenge')
+    // Won on its fifth day, the 17th too
+    const ticks = ticksFrom('2026-12-13', 'kkkkk')
+    expect(nudge({ ticks, ...letGo, challenges: [challenge('2026-12-13')] })).toMatchObject({
+      kind: 'challenge',
+      challenge: { state: 'won', over: '2026-12-17' },
+    })
   })
 
   test('else the rhythm found again, for a week too', () => {

@@ -69,6 +69,17 @@ describe('where the present pace leads', () => {
       expect(paceWith({ ticks, method: changed(FIRST, then) })).toMatchObject({ amount: 2685.71 })
       expect(paceWith({ ticks, method: changed(SECOND, then) })).toBeNull()
     }
+    // Nor once one was counted otherwise for a week of them, and as before since
+    const back = (then: Partial<Action>) =>
+      methodOf([playing({ from: '2026-12-10' })], {
+        former: [
+          { ...playing(), until: '2026-12-02' },
+          { ...playing({ from: '2026-12-03', ...then }), until: '2026-12-09' },
+        ],
+      })
+    for (const then of [{ dose: null }, { dose: pages }]) {
+      expect(paceWith({ ticks, method: back(then) })).toBeNull()
+    }
     // Nor once one of them gave its dose up: the other goes on alone
     expect(paceWith({ ticks, method: changed(SECOND, {}, { dose: null }) })).toBeNull()
     // Its target alone moved: the same minutes
@@ -121,6 +132,9 @@ describe('where the present pace leads', () => {
       unit: 'livres',
     })
     expect(paceWith({ ticks, by, measure: reading(5) })).toMatchObject({ kind: 'volume' })
+    // Nor of a method 27 days old
+    const method = methodOf([playing({ from: '2026-11-27' })], { from: '2026-11-27' })
+    expect(paceWith({ by, measure: reading(8), method })).toBeNull()
     // Nothing done says nothing of a measure that moves
     expect(paceWith({ by, measure: reading(6) })).toMatchObject({ kind: 'measure' })
   })

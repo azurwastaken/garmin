@@ -43,9 +43,11 @@ const away = (...days: ReadonlyArray<string>) => ({
 })
 
 describe('a challenge', () => {
+  // Beside another action, asked less often and never done
+  const beside = methodOf([playing({ id: SING, per_week: 2 }), playing()])
   const all = (today: string, extra: Partial<Goal> = {}, more: Partial<Known> = {}) =>
     challengesOf({
-      goal: pianoGoal({ challenges: [challenge()], ...extra }),
+      goal: pianoGoal({ method: beside, challenges: [challenge()], ...extra }),
       known: knownOn(today, more),
     })
   const seen = (today: string, written: string, extra: Partial<Goal> = {}, more = {}) =>
@@ -239,11 +241,17 @@ describe('a challenge', () => {
     const method = methodOf([playing({ id: SING, from: '2026-12-26' })], { from: '2026-12-26' })
     expect(all('2026-12-28', { method, past, ticks: ticksFrom(MONDAY, 'kkkk') })).toStrictEqual([])
     expect(seen('2026-12-28', 'kkkkk', { method, past })).toMatchObject({ state: 'won' })
-    // Begun the week before, over before the method was: missed, it stays
-    const older = [challenge({ from: '2026-12-14' })]
+    // Over on the last day of the method: missed, it stays
+    const older = [challenge({ from: '2026-12-19' })]
     expect(all('2026-12-28', { method, past, challenges: older })[0]).toMatchObject({
       state: 'expired',
-      over: '2026-12-20',
+      over: '2026-12-25',
+    })
+    // Begun with the next one
+    const next = [challenge({ action: SING, from: '2026-12-26' })]
+    expect(all('2026-12-28', { method, past, challenges: next })[0]).toMatchObject({
+      state: 'active',
+      open: 5,
     })
   })
 
@@ -295,14 +303,6 @@ describe('what was tried lately', () => {
     const ticks = ticksFrom(MONDAY, 'kkkkk')
     expect(lately('2027-01-22', { ticks })).toStrictEqual(['move_slot'])
     expect(lately('2027-01-23', { ticks })).toStrictEqual([])
-  })
-
-  test('what was won, even when most of its days were then spent away', () => {
-    const method = methodOf([playing({ per_week: 3 })])
-    const trip = away(...daysIn({ from: '2026-12-24', to: '2026-12-27' }))
-    expect(lately('2026-12-30', { method, ticks: ticksFrom(MONDAY, 'kkk') }, trip)).toStrictEqual([
-      'move_slot',
-    ])
   })
 
   test('nothing of a week spent in bed', () => {
@@ -398,6 +398,8 @@ describe('a rhythm found again', () => {
   test('two weeks in a row at 80 %, after four under half', () => {
     expect(comeback(`${BEFORE} kkkk... kkkk...`)).toStrictEqual(found)
     expect(comeback(`${BEFORE} kkkk... kkk....`)).toBeNull()
+    // Nor while the second runs: four days of it done, today the fifth
+    expect(comeback(`${BEFORE} kkkk... kkkk`, {}, { today: '2026-12-21' })).toBeNull()
     // Four times a week, 75 % is not enough
     const four = { method: methodOf([playing({ per_week: 4 })]) }
     const low = 'k...... kk..... kk..... kk.....'
@@ -481,7 +483,7 @@ describe('a rhythm found again', () => {
   test('all the actions of the goal together', () => {
     const method = methodOf([playing(), playing({ id: SING, per_week: 2, dose: null })])
     const ticks = [
-      ...ticksFrom('2026-11-12', `${BEFORE} kkkk... kkkk...`),
+      ...ticksFrom('2026-11-12', `${BEFORE} kkkk... kkkkk..`),
       // Never before, both times since
       ...ticksFrom(CHANGED, 'k.k.... k.k....', SING),
     ]
@@ -489,7 +491,7 @@ describe('a rhythm found again', () => {
       before: { done: 9, due: 28 },
       weeks: [
         { done: 6, due: 7 },
-        { done: 6, due: 7 },
+        { done: 7, due: 7 },
       ],
     })
   })

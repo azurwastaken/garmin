@@ -1040,6 +1040,11 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(yield* call('save_milestone', { id, to: { text: page.text } })).toMatchObject({
           data: { milestones: [page] },
         })
+        // Its date and the day it was reached go with it when they are given
+        const reached = { ...page, by: today, done: today }
+        expect(yield* call('save_milestone', { id, to: reached })).toMatchObject({
+          data: { milestones: [reached, page] },
+        })
       })
     )
 
