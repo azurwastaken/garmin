@@ -20,7 +20,7 @@ import { checkWords, percentWords, reachWords, wholeWords, withUnit } from './wo
 type Timed = Pick<Action, 'dose'>
 
 export const askWords = (action: Timed) =>
-  isSession(action) ? 'Pourquoi as-tu sauté une séance ?' : 'Qu’est-ce qui a bloqué ?'
+  isSession(action) ? 'Pourquoi as-tu sauté une séance\u00A0?' : 'Qu’est-ce qui a bloqué ?'
 
 // Once it is answered, or let go by
 export const answeredWords = (why: SkipReason | null) =>

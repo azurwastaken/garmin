@@ -30,7 +30,7 @@ const PLAIN = {}
 
 describe('why an action slipped', () => {
   test('is asked of a séance, or of whatever else the action is', () => {
-    expect(askWords(TIMED)).toBe('Pourquoi as-tu sauté une séance ?')
+    expect(askWords(TIMED)).toBe('Pourquoi as-tu sauté une séance\u00A0?')
     expect(askWords(PLAIN)).toBe('Qu’est-ce qui a bloqué ?')
   })
 

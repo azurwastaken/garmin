@@ -234,7 +234,10 @@ export const HomeThread = <M>(h: Html.H<M>, page: Arranged) => {
           .class('pane thread-pane')
           .attr('aria-label', 'Où tu en es')
           .children(
-            times !== false && h.section.class('check-in-aside').children(h.h2('À venir'), times),
+            times !== false &&
+              h.section
+                .class('check-in-aside')
+                .children(h.h2(view.check_in.day === view.today ? 'À venir' : 'Cette nuit'), times),
             figures.length > 0 &&
               h.ul
                 .class('thread-figures')

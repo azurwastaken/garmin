@@ -30,10 +30,7 @@ export const WeekQuestion = Html.component({
     const { ask } = h.props
     const weekday = weekdayName(day)
     return h.div.class('card check-in-ask').children(
-      h.p.class('kicker').children(Icon(h, 'history', 18), `Cette semaine · ${row.action.text}`),
-      h.p
-        .class('sub')
-        .children(isSession(row.action) ? `Pour la séance de ${weekday}.` : `Pour ${weekday}.`),
+      h.p.class('kicker').children(Icon(h, 'history', 16), `Cette semaine · ${row.action.text}`),
       ActionNudge(h, {
         key: 'nudge',
         props: {
@@ -45,6 +42,7 @@ export const WeekQuestion = Html.component({
               ? { kind: 'ask', action: row.action.id, day }
               : null,
           today: h.props.day,
+          about: isSession(row.action) ? `Pour la séance de ${weekday}.` : `Pour ${weekday}.`,
         },
       })
     )

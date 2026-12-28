@@ -156,15 +156,23 @@ describe('where it stands', () => {
     }).pipe(over(pageOf(view, { home: 'dial' }).layer))
   })
 
-  test.effect('has its times beside the letter, with nothing else to say there', () => {
-    const view = viewAt('20:40', DAY, [], { readings: readings(null), night: null })
-    const aside = HtmlLocator.role('complementary', { name: 'Où tu en es' })
-    return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play.expect(Locator.inside(aside, time)).toHaveCount(1)
-      yield* play.expect(time).toHaveCount(1)
-    }).pipe(over(pageOf(view, { home: 'thread', features: ['today'] }).layer))
-  })
+  // Past midnight the bed planned is the night's under way, maybe behind: nothing to come
+  test.effect.each([
+    { clock: '20:40', day: DAY, title: 'À venir' },
+    { clock: '00:10', day: TUESDAY, title: 'Cette nuit' },
+  ])(
+    'has its times beside the letter, with nothing else to say there: $title',
+    ({ clock, day, title }) => {
+      const view = viewAt(clock, day, [], { readings: readings(null), night: null })
+      const aside = HtmlLocator.role('complementary', { name: 'Où tu en es' })
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(HomePage, {})
+        yield* play.expect(Locator.inside(aside, heading(title))).toExist()
+        yield* play.expect(Locator.inside(aside, time)).toHaveCount(1)
+        yield* play.expect(time).toHaveCount(1)
+      }).pipe(over(pageOf(view, { home: 'thread', features: ['today'] }).layer))
+    }
+  )
 
   test.effect('comes by itself in the evening, on a page left open', () => {
     const view = viewAt('17:58', DAY, [piano()])
@@ -398,6 +406,9 @@ describe('what it writes', () => {
         yield* play
           .expect(Locator.inside(card, Locator.className('kicker')))
           .toHaveText('Cette semaine · Jouer')
+        // A title of the page, as its own beside it
+        const name = 'Pourquoi as-tu sauté une séance\u00A0?'
+        yield* play.expect(HtmlLocator.role('heading', { name, level: 2 })).toExist()
         yield* play.expect(text('Pour la séance de samedi.')).toExist()
         yield* play.click(button('Pas le temps'))
         yield* TestClock.adjust('1 second')

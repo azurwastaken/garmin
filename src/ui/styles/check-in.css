@@ -1,15 +1,16 @@
 /* --- The evening's check-in (ui/day/check-in.ts): what is left on paper, then the week's question;
    the night and the session to come, then a sentence for the journal. Two columns on the board, one
    beside the dial and in the letter --- */
+:is(.check-in, .check-in-aside) {
+  --beat: 12px;
+  margin: 0;
+}
 .check-in {
   scroll-margin-block: 96px;
-  display: grid;
-  gap: 16px;
-  min-width: 0;
 }
-:is(.check-in-todo, .check-in-coming) {
+:is(.check-in, .check-in-todo, .check-in-coming) {
   display: grid;
-  gap: 16px;
+  gap: var(--beat);
   align-content: start;
   min-width: 0;
 }
@@ -28,13 +29,39 @@
   gap: 8px;
 }
 .check-in .kicker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  min-height: 0;
+  margin: 0;
+}
+.check-in-head > .sub {
+  font-size: 14px;
 }
 .check-in-sheet > h2 {
-  margin: 8px 0;
+  margin: 16px 0;
   scroll-margin-block: 96px;
+}
+.check-in-sheet > .day-moments {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.check-in-sheet > .day-moments > li:last-child {
+  padding-bottom: 0;
+}
+/* Its buttons under what is asked, at every width */
+.check-in-sheet .dose-today > .dose-controls {
+  grid-area: 2 / 1 / auto / -1;
+  margin-top: 12px;
+}
+/* The question on a card of its own */
+.check-in-ask > .coach-nudge {
+  margin-top: var(--beat);
+}
+.check-in-ask :is(.coach-ask, .coach-answer) {
+  padding: 0;
+  border-top: 0;
+}
+.check-in-ask .sub {
+  margin: 0;
+  font-size: 14px;
 }
 .check-in-time {
   display: flex;
@@ -42,8 +69,8 @@
   gap: 12px;
 }
 .check-in-time + .check-in-time {
-  margin-top: 16px;
-  padding-top: 16px;
+  margin-top: var(--beat);
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
 .check-in-time > div {
@@ -56,6 +83,7 @@
   font: 600 17px/1.35 var(--sans);
 }
 .check-in-time small {
+  display: block;
   color: var(--ink-2);
   font: 440 14px/1.42 var(--sans);
 }
@@ -65,6 +93,10 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* Folded, a row's height */
+.check-in .check-in-coming > .check-in-note:has(> .dose-fold) {
+  padding-block: 8px;
+}
 .check-in-note > .dose-fold {
   border-top: 0;
 }
@@ -72,12 +104,20 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-bottom: 12px;
   color: var(--ink);
+  font: 530 15px/1.45 var(--sans);
+}
+.check-in-saved > .icon {
+  color: var(--good);
 }
 .check-in-aside > h2 {
   margin: 0 0 12px;
 }
 @media (min-width: 760px) {
+  :is(.check-in, .check-in-aside) {
+    --beat: 16px;
+  }
   .home[data-home='board'] .check-in:has(> .check-in-todo > .card) {
     grid-template-columns: minmax(0, 1.35fr) minmax(288px, 1fr);
   }

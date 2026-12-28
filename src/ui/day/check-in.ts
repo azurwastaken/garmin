@@ -104,7 +104,7 @@ const Sheet = <M>(h: Html.H<M>, { view, stage }: Pick<Arranged, 'stage' | 'view'
         .children(
           h.p
             .class('kicker')
-            .children(Icon(h, 'moon-star', 18), part === 'night' ? 'Cette nuit' : 'Ce soir'),
+            .children(Icon(h, 'moon-star', 16), part === 'night' ? 'Cette nuit' : 'Ce soir'),
           h.p.class('sub').children(leftSaid(actions))
         ),
       h.h2.attrs(landing(stage)).children('Bilan du soir'),

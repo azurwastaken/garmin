@@ -584,14 +584,6 @@
   :root .strip a {
     padding: 0 10px;
   }
-  /* The board's stand on the picture, as its title does */
-  :root .view:has(.board-hello) .strip a {
-    color: var(--hello);
-    text-shadow: 0 1px 5px var(--hello-glow);
-  }
-  :root .view:has(.board-hello) .strip a[aria-current] {
-    box-shadow: inset 0 -2px var(--hello);
-  }
   /* Over the sky, on its own dark ground */
   :root .topbar:not(:has(.strip)) {
     top: calc(12px + env(safe-area-inset-top));
@@ -1140,6 +1132,10 @@
 :root :is(.thread-goals, .thread-pane > .journal.journal) {
   padding-block: 0;
 }
+/* Its title nearer its own card than the one above */
+:root .check-in-aside {
+  margin-top: 12px;
+}
 :root .thread-column > .thread {
   padding-block: 4px;
 }
@@ -1229,9 +1225,13 @@
     grid-template-columns: minmax(0, 372px) minmax(0, 1fr);
     align-items: stretch;
   }
+  /* The evening's check-in beside the dial's card, the paper under both */
   :root .day-board:has(> .check-in)::before,
   :root .day-board > .check-in ~ .dial {
-    grid-area: 1 / 1 / span 2;
+    grid-area: 1 / 1;
+  }
+  :root .day-board > .check-in ~ .thread {
+    grid-area: 2 / 1 / auto / -1;
   }
   :root .day-board > .thread:has(> .day-timed) {
     display: grid;

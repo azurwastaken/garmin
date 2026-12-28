@@ -99,7 +99,7 @@ const EveningNoteNoDeps = Html.component({
           .attrs({ role: 'status', tabindex: '-1' })
           .children(
             h.p.class('check-in-saved').children(Icon(h, 'check', 18), 'Note ajoutée au journal'),
-            h.p.class('sub').children(stage.text)
+            h.p.class('dose-text').children(stage.text)
           )
       )
     }
@@ -131,7 +131,7 @@ const EveningNoteNoDeps = Html.component({
                   .on('input', ({ value }) => NoteMessage.Typed({ text: value }))
               ),
               ErrorLine(h, error),
-              h.div.class('dose-controls').children(
+              h.div.class('coach-actions').children(
                 h.button
                   .attrs({ type: 'submit', 'aria-disabled': held(pending) })
                   .class('primary')
