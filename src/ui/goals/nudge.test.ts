@@ -10,6 +10,7 @@ import { instantOf } from '../../caffeine/intake.ts'
 import { addDays } from '../../days.ts'
 import type { Challenge, Goal, SkipReason } from '../../goals/goal.ts'
 
+import { ActionNudge } from './nudge.ts'
 import {
   alert,
   button,
@@ -22,7 +23,7 @@ import {
   refused,
   text,
 } from './testing-card.ts'
-import { goalsTrackerOf, PIANO, PLAY, PLAYING, TODAY } from './testing.ts'
+import { goalsTrackerOf, PIANO, PLAY, PLAYING, readOnce, TODAY } from './testing.ts'
 
 // What the card says to do next about an action, on Thursday 24 December 2026: why it was missed, what
 // to try, and how the seven days that try it go
@@ -72,6 +73,10 @@ const trial = Locator.className('coach-trial')
 const PROPOSED = 'Essaie après le déjeuner'
 const start = folded('button', 'Lancer le défi 7 jours')
 
+// The day it was asked about, to put right
+const yesterday = button('mercredi 23 décembre, pas tenu')
+const entry = HtmlLocator.role('group', { name: 'Saisie du 23 décembre' })
+
 const answer = (why: SkipReason | null, day = YESTERDAY): [string, unknown] => [
   'TickAction',
   { id: PIANO, action: PLAY, day, done: false, why },
@@ -102,6 +107,23 @@ describe('a week that can no longer be held', () => {
       assert.deepStrictEqual(tracker.called, [answer('tired'), answer('forgot')])
     }).pipe(over(layer))
   })
+
+  test.effect('says what was answered though the goals cannot be read again', () => {
+    const { calls } = goalsTrackerOf([LOST])
+    const { layer } = cardOf(LOST, { calls: { ...calls, Goals: readOnce(calls.Goals) } })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Fatigué'))
+      yield* play.expect(said).toHaveText('Tu as répondu « Fatigué ».')
+      yield* play.expect(question).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('starts over with « Back »', () =>
+    Effect.sync(() => {
+      assert.isFalse(ActionNudge.definition.restore)
+    })
+  )
 
   test.effect('lets the question go by, and holds nothing against it', () => {
     const { layer, tracker } = cardOf(LOST)
@@ -146,16 +168,38 @@ describe('a week that can no longer be held', () => {
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(CardPage, {})
       yield* play.click(button('Trop long'))
-      yield* play.click(button('mercredi 23 décembre, pas tenu'))
-      yield* play.click(
-        Locator.inside(
-          HtmlLocator.role('group', { name: 'Saisie du 23 décembre' }),
-          button('Court (10 min)')
-        )
-      )
+      yield* play.click(yesterday)
+      yield* play.click(Locator.inside(entry, button('Court (10 min)')))
       yield* play.expect(answered).toBeAbsent()
       yield* play.expect(question).toBeAbsent()
       assert.lengthOf(tracker.called, 2)
+    }).pipe(over(layer))
+  })
+
+  test.effect('drops it for a few minutes that save nothing too', () => {
+    const { layer } = cardOf(LOST)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Trop long'))
+      yield* play.click(yesterday)
+      yield* play.type(Locator.inside(entry, HtmlLocator.role('textbox')), '5')
+      yield* play.click(Locator.inside(entry, button('Noter')))
+      yield* play.expect(answered).toBeAbsent()
+      yield* play.expect(question).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('asks again once that day is taken back', () => {
+    const { layer } = cardOf(LOST)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Fatigué'))
+      yield* play.click(yesterday)
+      yield* play.click(Locator.inside(entry, button('Fait (45 min)')))
+      yield* play.click(button('mercredi 23 décembre, tenu'))
+      yield* play.click(button('Retirer cette saisie'))
+      yield* play.expect(question).toExist()
+      yield* play.expect(answered).toBeAbsent()
     }).pipe(over(layer))
   })
 
@@ -241,6 +285,31 @@ describe('something to try', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('holds the ways out of it while it is taken', () => {
+    const tracker = goalsTrackerOf([SLIPPING])
+    const { layer } = cardOf(SLIPPING, {
+      calls: {
+        ...tracker.calls,
+        StartChallenge: (asked) => later(tracker.calls.StartChallenge(asked)),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Pas le temps'))
+      yield* play.fire(fold(PROPOSED), 'toggle', { open: true })
+      yield* play.click(start)
+      const [put, change] = [button('Plus tard'), button('Modifier la réponse')]
+      yield* play.expect(put).toHaveAttribute('aria-disabled', 'true')
+      yield* play.expect(change).toHaveAttribute('aria-disabled', 'true')
+      yield* play.click(put)
+      yield* play.click(change)
+      yield* play.expect(put).toExist()
+      yield* play.expect(question).toBeAbsent()
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(trial).toBeFocused()
+    }).pipe(over(layer))
+  })
+
   test.effect('says under it that it is no longer the one proposed, and sends it once', () => {
     let sent = 0
     const tracker = goalsTrackerOf([SLIPPING])
@@ -265,6 +334,32 @@ describe('something to try', () => {
         .expect(Locator.inside(fold(PROPOSED), folded('alert')))
         .toHaveText('Cette proposition a changé.')
       yield* play.expect(trial).toBeAbsent()
+    }).pipe(over(layer))
+  })
+})
+
+describe('an answer refused though it was saved', () => {
+  test.effect('says nothing under what is proposed next', () => {
+    let isSaved = false
+    const skips = [
+      ...(SLIPPING.skips ?? []),
+      { action: PLAY, day: YESTERDAY, why: 'no_time' as const },
+    ]
+    const [before, after] = [goalsTrackerOf([SLIPPING]), goalsTrackerOf([{ ...SLIPPING, skips }])]
+    const { layer } = cardOf(SLIPPING, {
+      calls: {
+        Goals: () => Effect.suspend(() => (isSaved ? after : before).calls.Goals()),
+        TickAction: () => {
+          isSaved = true
+          return refused('Le serveur ne répond pas.')()
+        },
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Pas le temps'))
+      yield* play.expect(question).toBeAbsent()
+      yield* play.expect(Locator.inside(fold(PROPOSED), folded('alert'))).toBeAbsent()
     }).pipe(over(layer))
   })
 })

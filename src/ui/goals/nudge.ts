@@ -73,7 +73,10 @@ const ModelJson = Schema.Struct({
   compared: Schema.Boolean,
   // The write under way, one at a time
   pending: Schema.NullOr(WriteJson),
-  error: Schema.NullOr(Schema.String),
+  // Said where it was pressed
+  error: Schema.NullOr(
+    Schema.Struct({ at: Schema.Literals(['Answer', 'Start']), message: Schema.String })
+  ),
 })
 type Model = typeof ModelJson.Type
 
@@ -87,6 +90,8 @@ const ActionNudgeMessage = UiSchema.TaggedEnum({
   SucceededStart: {},
   ToggledWeeks: {},
   FailedWrite: { reason: Schema.String },
+  // Its days read again
+  SawDays: {},
 })
 type H = Html.H<typeof ActionNudgeMessage.Type>
 
@@ -101,9 +106,14 @@ const focusAnswered = HtmlCommand.focus(Answered, silent)
 const focusTrial = HtmlCommand.focus(Trial, silent)
 const focusIdea = HtmlCommand.focus(Idea, silent)
 
-// What was answered, until its day is done: another cause would take that away
+// What was answered, until something is noted of its day: another cause would take that away
 const standing = (answered: Said | null, days: ActionAdherence['days']): Said | null =>
-  Arr.some(days, ({ day, state }) => day === answered?.day && isDone(state)) ? null : answered
+  Arr.some(
+    days,
+    ({ day, state, amount }) => day === answered?.day && (isDone(state) || amount !== null)
+  )
+    ? null
+    : answered
 
 // The day the question is about; null: it is not asked
 const askedDay = (
@@ -149,7 +159,7 @@ const Ask = (h: H, action: Action, pending: boolean, error: string | null) => {
     )
 }
 
-const AnswerLine = (h: H, { why }: Answer) =>
+const AnswerLine = (h: H, { why }: Answer, pending: boolean) =>
   h.div
     .key('answer')
     .class('coach-answer')
@@ -158,7 +168,11 @@ const AnswerLine = (h: H, { why }: Answer) =>
       h.p.ref(Answered).attr('tabindex', '-1').children(answeredWords(why)),
       why !== null &&
         h.button
-          .attrs({ type: 'button', 'aria-label': 'Modifier la réponse' })
+          .attrs({
+            type: 'button',
+            'aria-label': 'Modifier la réponse',
+            'aria-disabled': held(pending),
+          })
           .class('link')
           .on('click', ActionNudgeMessage.ClickedRevise())
           .children('Modifier')
@@ -185,7 +199,7 @@ const Proposal = (
             .on('click', ActionNudgeMessage.ClickedStart())
             .children(Icon(h, 'flag', 18), 'Lancer le défi 7 jours'),
           h.button
-            .attr('type', 'button')
+            .attrs({ type: 'button', 'aria-disabled': held(props.pending) })
             .class('link')
             .on('click', ActionNudgeMessage.ClickedLater())
             .children('Plus tard')
@@ -272,8 +286,7 @@ const ActionNudgeNoDeps = Html.component({
   }),
   update: ($, message) => {
     const { goal, row, nudge } = $.props
-    const { compared, pending } = $.model
-    const answered = standing($.model.answered, row.days)
+    const { answered, compared, pending } = $.model
     const failed = (error: { readonly _tag: string; readonly message: string }) =>
       ActionNudgeMessage.FailedWrite({ reason: failureOf(error) })
     return ActionNudgeMessage.match(message, {
@@ -296,11 +309,12 @@ const ActionNudgeNoDeps = Html.component({
       SucceededAnswer: ({ answer }) =>
         $.evolve({ answered: { ...answer, revising: false }, pending: null }).run(focusAnswered),
       ClickedRevise: () =>
-        answered === null
+        answered === null || pending !== null
           ? $.model
           : $.evolve({ answered: { ...answered, revising: true }, error: null }).run(focusQuestion),
       ToggledLever: ({ open }) => $.evolve({ open }),
-      ClickedLater: () => $.evolve({ open: false, error: null }).run(focusIdea),
+      ClickedLater: () =>
+        pending === null ? $.evolve({ open: false, error: null }).run(focusIdea) : $.model,
       ClickedStart: () => {
         if (pending !== null || nudge?.kind !== 'lever') {
           return $.model
@@ -320,22 +334,27 @@ const ActionNudgeNoDeps = Html.component({
       SucceededStart: () =>
         $.evolve({ answered: null, open: false, pending: null }).run(focusTrial),
       ToggledWeeks: () => $.evolve({ compared: !compared }),
-      FailedWrite: ({ reason }) => $.evolve({ pending: null, error: reason }),
+      SawDays: () => $.evolve({ answered: standing(answered, row.days) }),
+      FailedWrite: ({ reason }) =>
+        $.evolve({ pending: null, error: pending && { at: pending._tag, message: reason } }),
     })
   },
+  onPropsChange: () => ActionNudgeMessage.SawDays(),
   view: (h, model) => {
     const { row, nudge, today } = h.props
-    const { action, days } = row
-    const { open, compared, error } = model
-    const answered = standing(model.answered, days)
+    const { action } = row
+    const { answered, open, compared, error } = model
     const isAsked = askedDay(nudge, answered, model.pending) !== null
     const pending = model.pending !== null
+    const errorAt = (at: 'Answer' | 'Start') => (error?.at === at ? error.message : null)
     return h.div
       .class('coach-nudge')
       .children(
-        isAsked && Ask(h, action, pending, error),
-        !isAsked && answered !== null && AnswerLine(h, answered),
-        !isAsked && nudge?.kind === 'lever' && Proposal(h, nudge.lever, { open, pending, error }),
+        isAsked && Ask(h, action, pending, errorAt('Answer')),
+        !isAsked && answered !== null && AnswerLine(h, answered, pending),
+        !isAsked &&
+          nudge?.kind === 'lever' &&
+          Proposal(h, nudge.lever, { open, pending, error: errorAt('Start') }),
         !isAsked &&
           nudge?.kind === 'challenge' &&
           Challenge(h, nudge.challenge, { action, today, compared })

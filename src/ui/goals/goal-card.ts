@@ -617,13 +617,17 @@ const GoalCardNoDeps = Html.component({
                   Held(h, goal, followed, today),
                   VerdictBlock(h, verdict, mode, actions),
                   mode === 'change' && change,
-                  h.div.class('coach-more').children(
-                    FormsFold(h, { forms: followed.forms, actions, today }),
-                    Variants(h, {
-                      props: { goal: goal.id, actions, assistant },
-                      onEmit: { Applied: () => GoalCardMessage.AppliedVariant() },
-                    })
-                  )
+                  // Its key: « Changer »’s block comes and goes just before it
+                  h.div
+                    .key('more')
+                    .class('coach-more')
+                    .children(
+                      FormsFold(h, { forms: followed.forms, actions, today }),
+                      Variants(h, {
+                        props: { goal: goal.id, actions, assistant },
+                        onEmit: { Applied: () => GoalCardMessage.AppliedVariant() },
+                      })
+                    )
                 )
               ),
           Path(h, { props: { goal, today } }),

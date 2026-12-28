@@ -109,5 +109,7 @@ export class ProposeVariants extends UiRpc.CommandService<ProposeVariants>()(
     client: Api,
     tag: 'ProposeVariants',
     invalidates: () => [],
+    // Asked again, the answer before is no longer waited for: it may be of an action that left
+    mode: 'switch',
   }
 ) {}

@@ -23,7 +23,8 @@ type Aimed = Pick<GoalView, 'by' | 'id' | 'measure' | 'milestones' | 'next_step'
 
 // A milestone as typed; by '': without a date
 const typedFields = { text: Schema.String, by: Schema.String }
-const heldFields = { milestone: InstantSchema, ...typedFields }
+// was: as its form opened, so that a field left alone is not sent
+const heldFields = { milestone: InstantSchema, was: Schema.Struct(typedFields), ...typedFields }
 
 // What is being written; a milestone about to go keeps what was typed of it, for « Annuler »
 const EditJson = UiSchema.TaggedEnum({
@@ -37,8 +38,10 @@ type MarkEdit = Extract<Edit, { readonly _tag: 'Addition' | 'Change' }>
 type HeldEdit = Extract<Edit, { readonly _tag: 'Change' | 'Removal' }>
 
 // From its form to the question of taking it away, and back
-const removalOf = ({ milestone, text, by }: HeldEdit) => EditJson.Removal({ milestone, text, by })
-const changeOf = ({ milestone, text, by }: HeldEdit) => EditJson.Change({ milestone, text, by })
+const removalOf = ({ milestone, was, text, by }: HeldEdit) =>
+  EditJson.Removal({ milestone, was, text, by })
+const changeOf = ({ milestone, was, text, by }: HeldEdit) =>
+  EditJson.Change({ milestone, was, text, by })
 
 // Under way: what is being written, or a milestone ticked, shown so at once
 const WriteJson = UiSchema.TaggedEnum({
@@ -306,7 +309,12 @@ const MilestoneLine = (
         PencilButton(h, {
           ref: Pencil.at(id),
           label: `Modifier le jalon « ${text} »`,
-          edit: EditJson.Change({ milestone: id, text, by: by ?? '' }),
+          edit: EditJson.Change({
+            milestone: id,
+            was: { text, by: by ?? '' },
+            text,
+            by: by ?? '',
+          }),
         })
     )
 
@@ -356,9 +364,11 @@ const PathNoDeps = Html.component({
     return PathMessage.match(message, {
       Toggled: ({ open }) => $.evolve({ open }),
       Opened: (opened) =>
-        $.evolve({ edit: opened.edit, error: null, said: '' }).run(
-          opened.edit._tag === 'Removal' ? focusKeep : focusField
-        ),
+        pending?._tag === 'Edit'
+          ? $.model
+          : $.evolve({ edit: opened.edit, error: null, said: '' }).run(
+              opened.edit._tag === 'Removal' ? focusKeep : focusField
+            ),
       Typed: (changed) => $.evolve({ edit: changed.edit }),
       Closed: () => {
         if (pending !== null || edit === null) {
@@ -401,9 +411,15 @@ const PathNoDeps = Html.component({
           Change: (changed) =>
             Result.match(milestoneTyped(changed), {
               onFailure: lacking,
-              onSuccess: (to) =>
+              onSuccess: ({ text, by }) =>
                 writeMilestone(
-                  { milestone: changed.milestone, to },
+                  {
+                    milestone: changed.milestone,
+                    to: {
+                      ...(changed.text === changed.was.text ? {} : { text }),
+                      ...(changed.by === changed.was.by ? {} : { by }),
+                    },
+                  },
                   'Jalon modifié.',
                   () => changed.milestone
                 ),
@@ -505,7 +521,8 @@ const PathNoDeps = Html.component({
             .key('none')
             .class('dose-text')
             .children('Tu n’as pas encore de jalon. Quel premier résultat aimerais-tu atteindre ?'),
-        ErrorLine(h, errorAt('list')),
+        // A change refused because its milestone is gone has no form left to say it in
+        ErrorLine(h, errorAt('list') ?? (isFree ? errorAt('edit') : null)),
         edit?._tag === 'Addition' && MilestoneForm(h, edit, writing),
         isFree &&
           h.div

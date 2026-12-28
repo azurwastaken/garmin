@@ -72,7 +72,7 @@ export const fold = (words: string) =>
       )
     )
   )
-export const folded = (role: 'alert' | 'button' | 'radio' | 'textbox', name?: string) =>
+export const folded = (role: 'alert' | 'button' | 'textbox', name?: string) =>
   HtmlLocator.role(role, name === undefined ? { hidden: true } : { name, hidden: true })
 
 // An answer the server holds back a second, and one it refuses

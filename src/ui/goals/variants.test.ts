@@ -21,6 +21,7 @@ import {
   text,
 } from './testing-card.ts'
 import { GOAL, goalsTrackerOf, PHONE, PIANO, PLAY, PLAYING, READING, VARIANTS } from './testing.ts'
+import { Variants } from './variants.ts'
 
 // Three other forms of an action, asked of Claude from the method's fold, on Thursday 24 December 2026.
 // PLAYING slips: its fold is open for that alone
@@ -34,6 +35,7 @@ const SCALES =
   'Faire ses gammes après le café · sans durée · 4 fois par semaine Commence par le plus simple.'
 const lunch = radio(LUNCH)
 const apply = button('Appliquer')
+const applied = HtmlLocator.role('group', { name: 'Variante appliquée' })
 const status = Locator.inside(claude, HtmlLocator.role('status'))
 
 const opened = Effect.gen(function* () {
@@ -44,21 +46,67 @@ const opened = Effect.gen(function* () {
 })
 
 const asked: [string, unknown] = ['ProposeVariants', { id: PIANO, action: PLAY }]
+const phone = button('Demander trois variantes : Téléphone hors de la chambre')
+
+// READING, whose phone action `leaves` from elsewhere, seen five minutes later
+const leaving = (calls: Partial<ReturnType<typeof goalsTrackerOf>['calls']> = {}) => {
+  let isGone = false
+  const tracker = goalsTrackerOf([READING])
+  const without = goalsTrackerOf([
+    {
+      ...READING,
+      method: READING.method && {
+        ...READING.method,
+        actions: Arr.filter(READING.method.actions, ({ id }) => id !== PHONE),
+      },
+    },
+  ])
+  const { layer } = cardOf(READING, {
+    calls: {
+      ...calls,
+      Goals: () => Effect.suspend(() => (isGone ? without : tracker).calls.Goals()),
+    },
+  })
+  const leaves = Effect.gen(function* () {
+    isGone = true
+    yield* TestHost.setVisible(false)
+    yield* TestClock.adjust('5 minutes')
+    yield* TestHost.setVisible(true)
+  })
+  return { layer, leaves }
+}
 
 // Claude takes a second to answer
 const slowly = (goal: Goal) => {
   const tracker = goalsTrackerOf([goal])
-  return cardOf(goal, {
+  const { layer } = cardOf(goal, {
     calls: {
       ...tracker.calls,
       ProposeVariants: (payload) => later(tracker.calls.ProposeVariants(payload)),
     },
   })
+  return { layer, tracker }
 }
 
 describe('three variants of an action', () => {
+  test.effect('come back with « Back », a call in flight never', () =>
+    Effect.sync(() => {
+      const { restore } = Variants.definition
+      const back = (stage: unknown) =>
+        restore ? restore({ open: true, stage, error: null }, {}) : restore
+      const three = { _tag: 'Choosing', action: PLAY, variants: VARIANTS, chosen: 0 }
+      assert.deepStrictEqual(
+        [back({ _tag: 'Asking', action: PLAY, left: false }), back({ ...three, applying: true })],
+        [
+          { open: true, stage: { _tag: 'Idle' }, error: null },
+          { open: true, stage: { ...three, applying: false }, error: null },
+        ]
+      )
+    })
+  )
+
   test.effect('are asked for once it is said what leaves, then wait to be chosen', () => {
-    const { layer } = slowly(PLAYING)
+    const { layer, tracker } = slowly(PLAYING)
     return Effect.gen(function* () {
       const play = yield* opened
       yield* play
@@ -75,7 +123,9 @@ describe('three variants of an action', () => {
       const held = button('Claude cherche…')
       yield* play.expect(held).toHaveAttribute('aria-disabled', 'true')
       yield* play.expect(held).toBeFocused()
+      yield* play.click(held)
       yield* TestClock.adjust('1 second')
+      assert.deepStrictEqual(tracker.called, [asked])
       yield* play.expect(legend).toHaveText('Trois variantes de Claude')
       yield* play.expect(legend).toBeFocused()
       yield* play.expect(status).toHaveText('Claude propose trois variantes.')
@@ -110,12 +160,54 @@ describe('three variants of an action', () => {
         .expect(text('5 fois par semaine'))
         .toHaveText('5 fois par semaine · Après le déjeuner')
       // Its fold stays open, now that the verdict has nothing more to decide
-      const applied = HtmlLocator.role('group', { name: 'Variante appliquée' })
       yield* play
         .expect(Locator.inside(applied, text('Seule')))
         .toHaveText('Seule l’action « Jouer » a changé.')
       yield* play.expect(applied).toBeFocused()
       yield* play.expect(ask).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('are applied to a method that does not hold too, its fold still open', () => {
+    const { layer } = cardOf({ ...PLAYING, ticks: [] })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.expect(button('Changer')).toHaveAttribute('aria-pressed', 'true')
+      yield* play.click(ask)
+      yield* play.click(lunch)
+      yield* play.click(apply)
+      yield* play.expect(applied).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('come and stay while another method is looked at', () => {
+    const { layer } = slowly(PLAYING)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(ask)
+      yield* play.click(button('Changer'))
+      yield* TestClock.adjust('1 second')
+      yield* play.click(lunch)
+      yield* play.click(button('Garder'))
+      yield* play.expect(lunch).toBeChecked()
+    }).pipe(over(layer))
+  })
+
+  test.effect('close what was looked at instead once one is applied', () => {
+    const { layer } = cardOf(PLAYING)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const plans = button(/^Commencer celle-ci/u)
+      yield* play.click(ask)
+      yield* play.click(lunch)
+      yield* play.click(button('Changer'))
+      yield* play.click(button('Proposer trois méthodes'))
+      yield* play.expect(plans).toHaveCount(3)
+      yield* play.click(apply)
+      yield* play.expect(applied).toBeFocused()
+      yield* play.expect(button('Changer')).toHaveAttribute('aria-pressed', 'false')
+      yield* play.click(button('Changer'))
+      yield* play.expect(plans).toBeAbsent()
     }).pipe(over(layer))
   })
 
@@ -161,16 +253,34 @@ describe('three variants of an action', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('take the focus once it is back on the button', () => {
+    const { layer } = slowly(PLAYING)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const held = button('Claude cherche…')
+      yield* play.click(ask)
+      // To another window, then back
+      yield* play.blur(held)
+      yield* play.focus(held)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(legend).toBeFocused()
+    }).pipe(over(layer))
+  })
+
   test.effect('say why Claude did not answer, and can be asked for again', () => {
     const { layer } = cardOf(PLAYING, {
-      calls: { ProposeVariants: refused('Claude n’a pas répondu.') },
+      calls: { ProposeVariants: () => later(refused('Claude n’a pas répondu.')()) },
     })
     return Effect.gen(function* () {
       const play = yield* opened
       yield* play.click(ask)
+      yield* TestClock.adjust('1 second')
       yield* play.expect(Locator.inside(claude, alert)).toHaveText('Claude n’a pas répondu.')
       yield* play.expect(ask).toHaveAttribute('aria-disabled', false)
       yield* play.expect(ask).toBeFocused()
+      yield* play.click(ask)
+      yield* play.expect(Locator.inside(claude, alert)).toBeAbsent()
+      yield* TestClock.adjust('1 second')
     }).pipe(over(layer))
   })
 
@@ -206,7 +316,6 @@ describe('three variants of an action', () => {
       const play = yield* opened
       yield* play.expect(text('trois variantes d’une action')).toExist()
       yield* play.expect(button(/^Demander trois variantes : /u)).toHaveCount(3)
-      const phone = button('Demander trois variantes : Téléphone hors de la chambre')
       yield* play.click(phone)
       yield* play
         .expect(legend)
@@ -229,30 +338,31 @@ describe('three variants of an action', () => {
   })
 
   test.effect('go with an action that left the method from elsewhere', () => {
-    let isGone = false
-    const tracker = goalsTrackerOf([READING])
-    const without = goalsTrackerOf([
-      {
-        ...READING,
-        method: READING.method && {
-          ...READING.method,
-          actions: Arr.filter(READING.method.actions, ({ id }) => id !== PHONE),
-        },
-      },
-    ])
-    const { layer } = cardOf(READING, {
-      calls: { Goals: () => Effect.suspend(() => (isGone ? without : tracker).calls.Goals()) },
+    const { layer, leaves } = leaving()
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(phone)
+      yield* play.expect(legend).toExist()
+      yield* leaves
+      yield* play.expect(legend).toBeAbsent()
+      yield* play.expect(button(/^Demander trois variantes : /u)).toHaveCount(2)
+    }).pipe(over(layer))
+  })
+
+  test.effect('are never those of an action that left, asked for before', () => {
+    const { layer, leaves } = leaving({
+      ProposeVariants: () => Effect.delay(Effect.succeed(VARIANTS), '6 minutes'),
     })
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.click(button('Demander trois variantes : Téléphone hors de la chambre'))
-      yield* play.expect(legend).toExist()
-      isGone = true
-      yield* TestHost.setVisible(false)
-      yield* TestClock.adjust('5 minutes')
-      yield* TestHost.setVisible(true)
+      yield* play.click(phone)
+      yield* leaves
+      yield* play.click(button('Demander trois variantes : Lire dix pages'))
+      yield* play.expect(button('Claude cherche…')).toBeFocused()
+      yield* TestClock.adjust('1 minute')
       yield* play.expect(legend).toBeAbsent()
-      yield* play.expect(button(/^Demander trois variantes : /u)).toHaveCount(2)
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(legend).toExist()
     }).pipe(over(layer))
   })
 })

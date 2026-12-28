@@ -115,6 +115,8 @@ describe('seven days of trying', () => {
   test('say that only the whole of it counts, when a target was brought down', () => {
     expect(challengeWords(active({ whole: true }), TIMED, TODAY).of).toBe('sur 5 séances entières')
     expect(challengeWords(active({ whole: true }), PLAIN, TODAY).of).toBe('sur 5 jours à la cible')
+    const once = active({ whole: true, rate: { done: 0, due: 1 } })
+    expect(challengeWords(once, TIMED, TODAY).of).toBe('sur 1 séance entière')
   })
 
   test('end on their count, beside the week before when it asked as much', () => {
@@ -197,6 +199,10 @@ describe('a rhythm found again', () => {
     expect(comebackWords(apart, [TIMED, PLAIN], TODAY).line).toBe(
       'Deux semaines de suite, à 4 fois sur 5 puis 3 sur 3. Avant le changement, c’était 9 sur 20.'
     )
+    const once = { done: 1, due: 1 }
+    expect(comebackWords({ ...found, weeks: [once, once] }, [TIMED], TODAY).line).toContain(
+      'à 1 séance sur 1.'
+    )
   })
 })
 
@@ -260,10 +266,18 @@ describe('the forms of an action', () => {
     expect(last?.title).toBe('Jouer')
   })
 
+  test('say their times a week too once these changed', () => {
+    const both = [form({ until: '2026-11-25' }), form({ per_week: 4 })]
+    expect(Arr.map(formsCompared(both, TODAY), ({ note }) => note)).toStrictEqual([
+      'Du 10 au 23 décembre · 45 min · 5 fois par semaine',
+      'Du 10 au 23 décembre · 45 min · 4 fois par semaine',
+    ])
+  })
+
   test('are three at most, the latest, and none while one of the two cannot be told', () => {
     const three = formsCompared([evening, evening, evening, form({})], TODAY)
     expect(three).toHaveLength(3)
-    expect(formsCompared([evening, form({ last: null })], TODAY)).toStrictEqual([])
+    expect(formsCompared([evening, evening, form({ last: null })], TODAY)).toStrictEqual([])
     expect(formsCompared([{ ...evening, last: null }, form({})], TODAY)).toStrictEqual([])
     expect(formsCompared([], TODAY)).toStrictEqual([])
   })
@@ -303,6 +317,8 @@ describe('a variant of an action', () => {
   test('says whatever else changes with it', () => {
     const [, longer] = words({ dose: { ...TIMED.dose, short: 15, step: 10 } })
     expect(longer).toBe('45 min · 5 fois par semaine · version courte 15 min · pas de 10 min')
+    const [, pages] = words({ dose: { ...TIMED.dose, unit: 'pages' } })
+    expect(pages).toBe('45 pages · 5 fois par semaine · version courte 10 pages · pas de 5 pages')
     expect(words({ dose: null })[1]).toBe('sans durée · 5 fois par semaine')
     // Nothing of what it never had
     expect(words({ dose: null }, { dose: null })[1]).toBe('5 fois par semaine')
@@ -373,6 +389,11 @@ describe('where the pace leads', () => {
       figure: '20',
       rest: 'livres finis avant le 30 juin.',
     })
+    // An acronym keeps its capitals
+    const vo2 = { ...books, label: 'VO2 max', start: 48, target: 54 }
+    expect(paced({ kind: 'measure', amount: 52.4, unit: '' }, vo2)?.rest).toBe(
+      'VO2 max le 30 juin.'
+    )
     // Going down
     const weight = { ...books, label: 'Poids', unit: 'kg', start: 78, target: 74 }
     expect(paced({ kind: 'measure', amount: 75.5, unit: 'kg' }, weight)).toMatchObject({

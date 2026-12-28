@@ -44,7 +44,8 @@ type Choosing = Extract<Stage, { readonly _tag: 'Choosing' }>
 const VariantsMessage = UiSchema.TaggedEnum({
   Toggled: { open: Schema.Boolean },
   ClickedAsk: { action: InstantSchema },
-  LeftAsk: {},
+  // left: gone from the button; back on it, not any more
+  MovedAsk: { left: Schema.Boolean },
   SucceededAsk: { variants: Schema.Array(VariantJson) },
   Chose: { index: Schema.Int },
   Submitted: {},
@@ -89,7 +90,8 @@ const Request = (
       .attrs({ type: 'button', 'aria-disabled': held(asked !== null) })
       .disabled(!assistant)
       .on('click', VariantsMessage.ClickedAsk({ action: id }))
-      .on('focusout', VariantsMessage.LeftAsk())
+      .on('focusin', VariantsMessage.MovedAsk({ left: false }))
+      .on('focusout', VariantsMessage.MovedAsk({ left: true }))
   const words = (action: Action, idle: string) => (asked === action.id ? 'Claude cherche…' : idle)
   return h.div
     .key('request')
@@ -110,21 +112,17 @@ const Request = (
                 .children(Icon(h, 'sparkles', 18), words(action, 'Demander trois variantes'))
             )
           )
-        : h.ul
-            .class('lines')
-            .children(
-              Arr.map(actions, (action) =>
-                h.li
-                  .key(action.id)
-                  .children(
-                    h.div.class('line-main').children(action.text),
-                    ask(action)
-                      .class('secondary')
-                      .attr('aria-label', `Demander trois variantes : ${action.text}`)
-                      .children(words(action, 'Demander'))
-                  )
+        : h.ul.class('lines').children(
+            Arr.map(actions, (action) =>
+              h.li.key(action.id).children(
+                h.div.class('line-main').children(action.text),
+                ask(action)
+                  .class('secondary')
+                  .attr('aria-label', words(action, `Demander trois variantes : ${action.text}`))
+                  .children(words(action, 'Demander'))
               )
-            ),
+            )
+          ),
       ErrorLine(h, props.error)
     )
 }
@@ -238,14 +236,14 @@ const VariantsNoDeps = Html.component({
 }).make({
   init: () => ({ open: false, stage: StageJson.Idle(), error: null }),
   update: ($, message) => {
-    const { goal, actions, assistant } = $.props
+    const { goal, actions } = $.props
     const stage = standing($.model.stage, actions)
     const failed = (error: { readonly _tag: string; readonly message: string }) =>
       VariantsMessage.Failed({ reason: failureOf(error) })
     return VariantsMessage.match(message, {
       Toggled: ({ open }) => $.evolve({ open }),
       ClickedAsk: ({ action }) =>
-        stage._tag === 'Asking' || !assistant
+        stage._tag === 'Asking'
           ? $.model
           : $.evolve({ stage: StageJson.Asking({ action, left: false }), error: null }).run(
               // A tap gives a button no focus on every device, and only a focus can leave
@@ -257,8 +255,8 @@ const VariantsNoDeps = Html.component({
                 })
               )
             ),
-      LeftAsk: () =>
-        stage._tag === 'Asking' ? $.evolve({ stage: { ...stage, left: true } }) : $.model,
+      MovedAsk: ({ left }) =>
+        stage._tag === 'Asking' ? $.evolve({ stage: { ...stage, left } }) : $.model,
       SucceededAsk: ({ variants }) =>
         stage._tag === 'Asking'
           ? $.evolve({

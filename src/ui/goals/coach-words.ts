@@ -10,7 +10,7 @@ import type { Action, ActionInput, Milestone, SkipReason } from '../../goals/goa
 import { isSession, percentOf, timesWords } from '../../goals/levers.ts'
 import type { FormSeen, GoalView } from '../../goals/plans.ts'
 
-import { checkWords, percentWords, reachWords, withUnit } from './words.ts'
+import { checkWords, percentWords, reachWords, wholeWords, withUnit } from './words.ts'
 
 // What a goal's card says when an action slips, in French: why, asked once a week; seven days of trying
 // something else; a rhythm found again; two forms of an action side by side; and where the pace leads.
@@ -44,14 +44,8 @@ const TITLES: Readonly<Record<ChallengeSeen['state'], string>> = {
 const countWords = (action: Timed, count: number) =>
   plural(count, isSession(action) ? 'séance' : 'jour')
 
-// Only their whole length counts when a target was brought down
-const outOf = ({ rate: { due }, whole }: ChallengeSeen, action: Timed) => {
-  const times = `sur ${countWords(action, due)}`
-  if (!whole) {
-    return times
-  }
-  return `${times} ${isSession(action) ? 'entières' : 'à la cible'}`
-}
+const outOf = ({ rate: { due }, whole }: ChallengeSeen, action: Timed) =>
+  `sur ${countWords(action, due)}${whole ? ` ${wholeWords(action, due)}` : ''}`
 
 const leftWords = ({ state, until, rate }: ChallengeSeen, action: Timed, today: string) => {
   if (state === 'active') {
@@ -102,8 +96,8 @@ export const comebackWords = (
   actions: ReadonlyArray<Timed>,
   today: string
 ) => {
-  const times = Arr.every(actions, isSession) ? 'séances' : 'fois'
-  const one = `${first.done} ${times} sur ${first.due}`
+  const times = Arr.every(actions, isSession) ? plural(first.done, 'séance') : `${first.done} fois`
+  const one = `${times} sur ${first.due}`
   const isSame = first.done === second.done && first.due === second.due
   return {
     title: `Depuis le ${withYear(shortDate, since, today)}`,
@@ -169,9 +163,15 @@ export const formsCompared = (
       onNone: () => [],
       onSome: (now) => {
         const isRenamed = Arr.some(told, ({ text }) => text !== now.text)
+        const isPaced = Arr.some(told, (form) => form.per_week !== now.per_week)
         return Arr.map(told, ({ text, cue, dose, per_week, until, last }) => {
-          const asked =
-            dose === null ? `${per_week} fois par semaine` : amountWords(dose.target, dose.unit)
+          const asked = Arr.join(
+            [
+              ...(dose === null ? [] : [amountWords(dose.target, dose.unit)]),
+              ...(dose === null || isPaced ? [`${per_week} fois par semaine`] : []),
+            ],
+            ' · '
+          )
           const percent = `${percentWords(last.rate)} %`
           return {
             title: Str.capitalize(isRenamed ? text : cue),
@@ -191,7 +191,9 @@ export const formsCompared = (
 // Another form of an action, as it is chosen: by its moment, or by what it asks when that changes, then
 // all it asks, so that nothing else of it changes unsaid
 export const variantWords = (to: ActionInput, now: ActionInput) => {
-  const [dose, before] = [doseOf(to), doseOf(now)]
+  const [dose, was] = [doseOf(to), doseOf(now)]
+  // In another unit nothing is the same
+  const before = dose === null || was?.unit === dose.unit ? was : null
   const isRenamed = to.text !== now.text
   return {
     title: Str.capitalize(isRenamed ? to.text : to.cue),
@@ -245,6 +247,10 @@ const estimateWords = (amount: number, unit: string) =>
 
 type Aimed = Pick<GoalView, 'pace' | 'by' | 'measure'>
 
+// « livres finis », and « VO2 max » as it is
+const insideWords = (label: string) =>
+  /^\p{Lu}[\p{Lu}\d]/u.test(label) ? label : Str.uncapitalize(label)
+
 // The measure on that day, or its target once the trend goes past it
 const measureWords = (
   { amount, unit }: { readonly amount: number; readonly unit: string },
@@ -256,7 +262,7 @@ const measureWords = (
   const when = `${isPast ? 'avant le' : 'le'} ${day}.`
   return {
     figure: withUnit(isPast ? target : amount, unit),
-    rest: unit === '' ? `${Str.uncapitalize(label)} ${when}` : when,
+    rest: unit === '' ? `${insideWords(label)} ${when}` : when,
     source: `La tendance de tes mesures est prolongée jusqu’au ${day}.`,
   }
 }

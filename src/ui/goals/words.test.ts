@@ -276,9 +276,9 @@ describe('the goals’ words', () => {
 
   describe('of what is tried on an action, or of why it slipped', () => {
     const { followed, ...rest } = viewOf(PLAYING)
-    const withNudge = (nudge: Nudge) => ({
+    const withNudge = (nudge: Nudge, verdict = followed?.verdict ?? null) => ({
       ...rest,
-      followed: followed && { ...followed, nudge },
+      followed: followed && { ...followed, nudge, verdict },
     })
     const challenge = (extra: Partial<ChallengeSeen> = {}): Nudge => ({
       kind: 'challenge',
@@ -297,7 +297,12 @@ describe('the goals’ words', () => {
         state: 'active',
       },
     })
-    const over = (state: 'expired' | 'won', done: number, on: string): Nudge => ({
+    const over = (
+      state: 'expired' | 'won',
+      done: number,
+      on: string,
+      { due = 5, whole = false } = {}
+    ): Nudge => ({
       kind: 'challenge',
       challenge: {
         id: PLAY,
@@ -306,8 +311,8 @@ describe('the goals’ words', () => {
         idea: 'Essaie après le déjeuner.',
         from: '2026-12-14',
         until: '2026-12-20',
-        rate: { done, due: 5 },
-        whole: false,
+        rate: { done, due },
+        whole,
         open: 0,
         before: null,
         state,
@@ -338,8 +343,16 @@ describe('the goals’ words', () => {
       ).toBe('Ton défi commence aujourd’hui.')
       expect(lead(challenge({ rate: { done: 1, due: 5 } }))).toBe('Tu peux continuer à ton rythme.')
       expect(lead(over('won', 5, '2026-12-19'))).toBe('Tu as tenu tes cinq séances en six jours.')
+      expect(lead(over('won', 1, '2026-12-16', { due: 1 }))).toBe(
+        'Tu as tenu ton défi en trois jours.'
+      )
       expect(lead(over('expired', 4, '2026-12-20'))).toBe('Quatre séances sur cinq en sept jours.')
       expect(lead(over('expired', 0, '2026-12-20'))).toBe('Ton défi de sept jours est terminé.')
+      // Short ones do not count once the target was brought down
+      expect(lead(challenge({ whole: true }))).toBe('Tu as déjà tenu trois séances entières.')
+      expect(lead(over('expired', 1, '2026-12-20', { whole: true }))).toBe(
+        'Une séance entière sur cinq en sept jours.'
+      )
       expect(lead(comeback)).toBe('Tes deux dernières semaines tiennent.')
     })
 
@@ -353,9 +366,24 @@ describe('the goals’ words', () => {
         'Il reste quatre jours. Tu ne peux plus atteindre cinq séances cette semaine.'
       )
       // On its last day, done or not
-      expect(leadOf([viewOf(lost, { today: '2026-12-27' })], '2026-12-27')).toBe(
+      const last = (ticks: Goal['ticks']) =>
+        leadOf([viewOf({ ...lost, ticks }, { today: '2026-12-27' })], '2026-12-27')
+      expect(last(lost.ticks)).toBe(
         'Il reste un jour. Tu ne peux plus atteindre cinq séances cette semaine.'
       )
+      expect(last([...lost.ticks, { action: PLAY, day: '2026-12-27', amount: 45 }])).toBe(
+        'Tu ne peux plus atteindre cinq séances cette semaine.'
+      )
+      // Of two actions, the week of one is not the goal's
+      const both: Goal = {
+        ...lost,
+        method: lost.method && {
+          ...lost.method,
+          actions: Arr.flatMap(lost.method.actions, (one) => [one, { ...one, id: READ }]),
+        },
+        ticks: Arr.flatMap(lost.ticks, (tick) => [tick, { ...tick, action: READ }]),
+      }
+      expect(leadOf([viewOf(both)])).toBe('Apprendre le piano coince sur «\u00A0Jouer\u00A0».')
     })
 
     test('say it in the list in a word of its own', () => {
@@ -368,7 +396,11 @@ describe('the goals’ words', () => {
         word: 'Défi terminé',
       })
       expect(short(comeback)).toStrictEqual({ tone: 'good', word: 'Ça tient' })
-      expect(short(lost)).toStrictEqual({ tone: 'wait', word: 'À ajuster' })
+      // Whatever its method's own verdict
+      expect(shortWords(withNudge(lost, { kind: 'keep' }))).toStrictEqual({
+        tone: 'wait',
+        word: 'À ajuster',
+      })
       expect(shortWords(viewOf(PLAYING))).toStrictEqual({ tone: 'wait', word: 'À ajuster' })
     })
   })

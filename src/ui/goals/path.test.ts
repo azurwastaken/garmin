@@ -9,6 +9,7 @@ import { over } from '../../../test/over.ts'
 import { instantOf } from '../../caffeine/intake.ts'
 import type { Goal, Milestone } from '../../goals/goal.ts'
 
+import { Path } from './path.ts'
 import {
   alert,
   button,
@@ -117,6 +118,7 @@ describe('the milestones of a goal', () => {
       yield* play.click(piece)
       yield* play.expect(piece).toHaveAttribute('aria-pressed', 'true')
       // One write at a time
+      yield* play.expect(button('Jouer devant des amis')).toHaveAttribute('aria-disabled', 'true')
       yield* play.click(button('Jouer devant des amis'))
       yield* play.expect(button('Jouer devant des amis')).toHaveAttribute('aria-pressed', 'false')
       yield* TestClock.adjust('1 second')
@@ -183,6 +185,27 @@ describe('the milestones of a goal', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('are changed in what was typed alone, so that nothing old is put back', () => {
+    const { layer, tracker } = cardOf(AIMING)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(pencil('Finir un morceau'))
+      yield* play.type(field, 'Finir deux morceaux')
+      yield* play.click(button('Enregistrer'))
+      yield* play.click(pencil('Finir deux morceaux'))
+      yield* play.type(date, '2027-03-20')
+      yield* play.click(button('Enregistrer'))
+      yield* play.expect(button('Finir deux morceaux 20 mars')).toExist()
+      assert.deepStrictEqual(
+        tracker.called,
+        Arr.map([{ text: 'Finir deux morceaux' }, { by: '2027-03-20' }], (to) => [
+          'SetMilestone',
+          { id: PIANO, change: { milestone: PIECE, to } },
+        ])
+      )
+    }).pipe(over(layer))
+  })
+
   test.effect('go once it is said twice, the focus on the one that comes next', () => {
     const { layer, tracker } = cardOf(AIMING)
     return Effect.gen(function* () {
@@ -223,6 +246,26 @@ describe('the milestones of a goal', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('are not taken away while a change of them is sent', () => {
+    const tracker = goalsTrackerOf([AIMING])
+    const { layer } = cardOf(AIMING, {
+      calls: {
+        ...tracker.calls,
+        SetMilestone: (asked) => later(tracker.calls.SetMilestone(asked)),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(pencil('Finir un morceau'))
+      yield* play.type(field, 'Finir deux morceaux')
+      yield* play.click(button('Enregistrer'))
+      yield* play.click(button('Supprimer ce jalon'))
+      yield* play.expect(field).toHaveValue('Finir deux morceaux')
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(pencil('Finir deux morceaux')).toBeFocused()
+    }).pipe(over(layer))
+  })
+
   test.effect('keep what was typed when the server refuses it, sent once', () => {
     let sent = 0
     const { layer } = cardOf(AIMING, {
@@ -253,6 +296,31 @@ describe('the milestones of a goal', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('say why one could not go in the question itself', () => {
+    const { layer } = cardOf(AIMING, {
+      calls: { SetMilestone: refused('Cet objectif est fermé.') },
+    })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(pencil('Finir un morceau'))
+      yield* play.click(button('Supprimer ce jalon'))
+      yield* play.click(button('Supprimer'))
+      const asked = HtmlLocator.role('group', { name: 'Supprimer ce jalon ?' })
+      yield* play.expect(Locator.inside(asked, alert)).toHaveText('Cet objectif est fermé.')
+      yield* play.click(button('Annuler'))
+      yield* play.expect(alert).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('come back with « Back » as they were typed, a write under way never', () =>
+    Effect.sync(() => {
+      const { restore } = Path.definition
+      const edit = { _tag: 'Addition', text: 'Jouer un concert', by: '' }
+      const back = restore ? restore({ edit, pending: { _tag: 'Edit' } }, {}) : restore
+      assert.deepStrictEqual(back, { edit, pending: null, said: '' })
+    })
+  )
+
   test.effect('leave their form when another device takes the one it is about', () => {
     let isGone = false
     const tracker = goalsTrackerOf([AIMING])
@@ -272,6 +340,31 @@ describe('the milestones of a goal', () => {
       yield* play.expect(field).toBeAbsent()
       yield* play.expect(lines).toHaveCount(2)
       yield* play.expect(adding).toExist()
+    }).pipe(over(layer))
+  })
+})
+
+describe('a milestone that went from elsewhere', () => {
+  test.effect('says so under the others once a change of it is refused', () => {
+    let isGone = false
+    const tracker = goalsTrackerOf([AIMING])
+    const without = goalsTrackerOf([{ ...AIMING, milestones: Arr.take(milestones, 1) }])
+    const { layer } = cardOf(AIMING, {
+      calls: {
+        Goals: () => Effect.suspend(() => (isGone ? without : tracker).calls.Goals()),
+        SetMilestone: () => {
+          isGone = true
+          return refused('Ce jalon n’existe plus.')()
+        },
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(pencil('Finir un morceau'))
+      yield* play.type(field, 'Finir deux morceaux')
+      yield* play.click(button('Enregistrer'))
+      yield* play.expect(field).toBeAbsent()
+      yield* play.expect(Locator.inside(path, alert)).toHaveText('Ce jalon n’existe plus.')
     }).pipe(over(layer))
   })
 })
@@ -307,6 +400,20 @@ describe('the next step of a goal', () => {
         ['EditGoal', { id: PIANO, next_step: 'Accorder le piano' }],
         ['EditGoal', { id: PIANO, next_step: null }],
       ])
+    }).pipe(over(layer))
+  })
+})
+
+describe('a next step refused', () => {
+  test.effect('says why in its form, what was typed kept', () => {
+    const { layer } = cardOf(AIMING, { calls: { EditGoal: refused('Cet objectif est fermé.') } })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(button('Modifier la prochaine étape'))
+      yield* play.type(step, 'Accorder le piano')
+      yield* play.click(button('Enregistrer'))
+      yield* play.expect(Locator.inside(path, alert)).toHaveText('Cet objectif est fermé.')
+      yield* play.expect(step).toHaveValue('Accorder le piano')
     }).pipe(over(layer))
   })
 })

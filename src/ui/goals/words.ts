@@ -463,13 +463,20 @@ const lostSentence = ({ action, this_week: { days, rate } }: ActionAdherence) =>
   return open === 0 ? lost : `Il reste ${daysWords(open)}. ${lost}`
 }
 
+// Only their whole length counts when a target was brought down: une séance entière, deux fois à la cible
+export const wholeWords = (action: Pick<Action, 'dose'>, count: number) =>
+  isSession(action) ? `entière${count > 1 ? 's' : ''}` : 'à la cible'
+
+const doneWords = ({ rate: { done }, whole }: ChallengeSeen, action: Action) =>
+  `${timesWords(action, done)}${whole ? ` ${wholeWords(action, done)}` : ''}`
+
 const activeSentence = (challenge: ChallengeSeen, action: Action, today: string) => {
   const { from, until, rate } = challenge
   if (isOutOfReach(challenge)) {
     return 'Tu peux continuer à ton rythme.'
   }
   if (rate.done > 0) {
-    return `Tu as déjà tenu ${timesWords(action, rate.done)}.`
+    return `Tu as déjà tenu ${doneWords(challenge, action)}.`
   }
   return from === today
     ? 'Ton défi commence aujourd’hui.'
@@ -489,7 +496,7 @@ const challengeSentence = (challenge: ChallengeSeen, action: Action, today: stri
   }
   return rate.done === 0
     ? 'Ton défi de sept jours est terminé.'
-    : `${Str.capitalize(timesWords(action, rate.done))} sur ${numberWord(rate.due)} en sept jours.`
+    : `${Str.capitalize(doneWords(challenge, action))} sur ${numberWord(rate.due)} en sept jours.`
 }
 
 type Said = Pick<GoalView, 'title' | 'followed'>
