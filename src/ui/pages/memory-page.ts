@@ -10,6 +10,7 @@ import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { MemoryBox } from '../memory/memory-box.ts'
 import { shelvesOf } from '../memory/shelves.ts'
+import { MemoryTabs } from '../memory/tabs.ts'
 import { thingLines } from '../memory/thing-line.ts'
 import { memoryLead } from '../memory/words.ts'
 import { GetMemory } from '../queries/get-memory.ts'
@@ -77,8 +78,10 @@ export const MemoryPage = Html.component({
   view: (h, model) => {
     const rows = (things: Things) =>
       h.ul.class('lines things').children(Arr.map(things, (thing) => h.children.lines(thing.id)))
+    const isFirst = Option.isNone(AsyncResult.value(h.queries.memory))
     return h.main.class('memory-page').children(
-      Option.isNone(AsyncResult.value(h.queries.memory)) && TitleAlone(h, TITLE),
+      isFirst && TitleAlone(h, TITLE),
+      isFirst && MemoryTabs(h, 'Memory'),
       lastRead(h, h.queries.memory, 'Ta mémoire ne se charge pas.', (value) => {
         const today = parisWall(value.at).day
         // The sentence says what waits, whatever is searched
@@ -89,6 +92,7 @@ export const MemoryPage = Html.component({
           h.header
             .class('page-head')
             .children(h.div(h.h1(TITLE), h.p.class('lead').children(lead))),
+          MemoryTabs(h, 'Memory'),
           h.div.class('with-pane memory-board').children(
             h.div
               .class('shelves')

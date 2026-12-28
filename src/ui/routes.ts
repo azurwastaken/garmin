@@ -30,6 +30,13 @@ const LibraryChoice = Schema.String.check(Schema.isPattern(/^[a-z-]{1,40}$/u))
 export const AppRoute = Route.union({
   Home: Route.make('/'),
   Memory: Route.make('/memoire'),
+  // Its second tab, what is known of its owner: a form, or the question before a fact goes, by the address
+  Profile: Route.make('/memoire/profil', {
+    search: {
+      form: Schema.optional(Schema.Literals(['add', 'edit', 'erase'])),
+      id: Schema.optional(InstantSchema),
+    },
+  }),
   // The coach's week, of a Monday (this one when left out)
   Week: Route.make('/semaine', { search: { week: Schema.optional(Monday) } }),
   Activities: Route.make('/activities', {
@@ -141,6 +148,7 @@ export const bossesHref = (season: Instant) =>
 
 // The page that stands for one under it, in its place's list
 export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
+  Profile: 'Memory',
   Season: 'Progression',
   SeasonReview: 'Progression',
 }
@@ -154,6 +162,7 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   Season: 'game',
   SeasonReview: 'game',
   Memory: 'memory',
+  Profile: 'memory',
   // The nights' analysis, the sleep part's; its café section with the caffeine part too
   Analyses: 'sleep',
   Body: 'body',

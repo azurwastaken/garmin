@@ -27,8 +27,10 @@
   background: var(--surface);
 }
 /* Chosen from under the view, it comes in sight clear of the phone's bars */
-.game-tabs button {
+.game-tabs > :is(button, a) {
+  display: grid;
   flex: 1;
+  place-items: center;
   min-height: 44px;
   padding: 0 12px;
   border: 0;
@@ -36,11 +38,12 @@
   background: none;
   color: var(--ink-2);
   font: 550 15px/1.35 var(--sans);
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
   scroll-margin-block: 100px;
 }
-.game-tabs button[aria-pressed='true'] {
+.game-tabs > :is([aria-pressed='true'], [aria-current='page']) {
   background: var(--accent);
   color: var(--accent-ink);
 }
@@ -314,7 +317,7 @@
 }
 
 @media (max-width: 420px) {
-  .game-tabs button {
+  .game-tabs > :is(button, a) {
     padding: 0 6px;
     font-size: 14px;
   }
@@ -323,7 +326,7 @@
   }
 }
 @media (max-width: 355px) {
-  .game-tabs button {
+  .game-tabs > :is(button, a) {
     padding: 0 4px;
     font-size: 13px;
   }

@@ -1,0 +1,82 @@
+/* --- /memoire/profil: what the coach may count on. A proposal on its sheet of paper, then what is
+   kept, a fold a theme, what the coach does with it all beside --- */
+.profile-board,
+.profile-main,
+.profile-sheet,
+.profile-help {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+}
+.profile-board {
+  gap: 16px;
+  margin-top: 24px;
+}
+.profile-page .card {
+  margin: 0;
+}
+:is(.profile-sheet, .profile-help) :is(h2, h3, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* What it is on the left, its number or what to do on the right */
+.profile-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.profile-line > span {
+  display: flex;
+}
+.profile-page small {
+  color: var(--ink-2);
+  font: 440 14px/1.43 var(--sans);
+}
+.profile-sheet h2 {
+  max-width: 37ch;
+  font: var(--voice-weight) clamp(23px, 2.1vw, 30px) / 1.16 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  text-wrap: pretty;
+}
+.profile-facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-facts > li + li {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.profile-facts p {
+  margin: 0;
+  color: var(--ink);
+  font: 490 16px/1.45 var(--sans);
+  overflow-wrap: anywhere;
+}
+.profile-help {
+  max-width: 38em;
+  padding: 12px 4px;
+}
+.profile-help > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+@media (min-width: 740px) {
+  .profile-board {
+    grid-template-columns: minmax(0, 1.35fr) minmax(288px, 1fr);
+    align-items: start;
+  }
+  .profile-help {
+    padding: 20px 8px;
+  }
+}
+@media (min-width: 1100px) {
+  .profile-board {
+    gap: 24px;
+  }
+}
+/* --- end /memoire/profil --- */

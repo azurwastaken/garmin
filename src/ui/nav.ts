@@ -20,6 +20,7 @@ export type PlaceKey = 'day' | 'sport' | 'meals' | 'health' | 'ahead'
 const PLACE: Record<AppRoute['_tag'], PlaceKey | 'settings' | null> = {
   Home: 'day',
   Memory: 'day',
+  Profile: 'day',
   Week: 'sport',
   Activities: 'sport',
   Activity: 'sport',

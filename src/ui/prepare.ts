@@ -23,6 +23,7 @@ import { GoalsPage } from './pages/goals-page.ts'
 import { HomePage } from './pages/home-page.ts'
 import { MemoryPage } from './pages/memory-page.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
+import { ProfilePage } from './pages/profile-page.ts'
 import { ProgressionPage } from './pages/progression-page.ts'
 import { ProjectionsPage } from './pages/projections-page.ts'
 import { RacePage } from './pages/race-page.ts'
@@ -49,6 +50,7 @@ import { GetFoodDay } from './queries/get-food-day.ts'
 import { GetGoals } from './queries/get-goals.ts'
 import { GetMemory } from './queries/get-memory.ts'
 import { GetNutrition } from './queries/get-nutrition.ts'
+import { GetProfile } from './queries/get-profile.ts'
 import { GetProgression } from './queries/get-progression.ts'
 import { GetProjections } from './queries/get-projections.ts'
 import { GetRace } from './queries/get-race.ts'
@@ -83,6 +85,7 @@ export const prepare = (settings: SettingsJson) =>
         : []),
     ],
     Memory: () => [Router.page(MemoryPage)],
+    Profile: (route) => [Router.page(ProfilePage, { route })],
     Week: (route) => [Router.page(WeekPage, { route })],
     Activities: (route) => [Router.page(ActivitiesPage, { route })],
     Activity: () => [],
@@ -132,6 +135,7 @@ export const PagesLayer = Layer.mergeAll(
   GetGoals.layer,
   GetMemory.layer,
   GetNutrition.layer,
+  GetProfile.layer,
   GetProgression.layer,
   GetProjections.layer,
   GetRace.layer,

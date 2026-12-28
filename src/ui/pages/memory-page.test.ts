@@ -380,6 +380,23 @@ describe('MemoryPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('is the first of two tabs, each with its address, though it does not load', () => {
+    const { layer } = page(THINGS, {
+      Memory: () => Effect.fail(new Refused({ status: 500, message: 'Indisponible.' })),
+    })
+    const reminders = HtmlLocator.role('link', { name: 'Rappels' })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MemoryPage, {}).pipe(over(page().layer))
+      yield* play.expect(reminders).toHaveAttribute('aria-current', 'page')
+      const failed = yield* HtmlPlay.make(MemoryPage, {}).pipe(over(layer))
+      yield* failed.expect(alert).toExist()
+      yield* failed.expect(reminders).toHaveAttribute('href', '/memoire')
+      yield* failed
+        .expect(HtmlLocator.role('link', { name: 'À mon sujet' }))
+        .toHaveAttribute('href', '/memoire/profil')
+    }).pipe(Effect.scoped)
+  })
+
   test.effect('keeps what is typed, and the rows, when a read again fails', () => {
     const tracker = memoryTrackerOf(THINGS)
     let reads = 0

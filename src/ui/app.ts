@@ -26,6 +26,7 @@ import { MemoryPage } from './pages/memory-page.ts'
 import { NotFound } from './pages/not-found.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
 import { PasswordPage } from './pages/password-page.ts'
+import { ProfilePage } from './pages/profile-page.ts'
 import { ProgressionPage } from './pages/progression-page.ts'
 import { ProjectionsPage } from './pages/projections-page.ts'
 import { RacePage } from './pages/race-page.ts'
@@ -246,6 +247,7 @@ const AppNoDeps = Html.component({
         : AppRoute.match(route, {
             Home: () => HomePage(h, { key }),
             Memory: () => MemoryPage(h, { key }),
+            Profile: (route) => ProfilePage(h, { key, props: { route } }),
             Week: (route) => WeekPage(h, { key, props: { route } }),
             Activities: (route) => ActivitiesPage(h, { key, props: { route } }),
             Activity: (route) => ActivityPage(h, { key, props: { route } }),
