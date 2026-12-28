@@ -1188,7 +1188,7 @@ const goalsTool = tool(
     name: 'goals',
     title: 'Read the goals',
     description:
-      "The user's goals (data/goals.json), each as of today: title, why, needs_body, priority, result_after_days, by, state, the measure (values, progress), milestones, next_step, pace, the method followed (per action: its check, null for a tick by hand, its dose, last 14 days, 7- and 28-day rates, streak, week_volume, this_week, series; forms, each form an action had; the verdict: early, unknown, keep, adapt and its weak action, change; nudge: the one thing to do next) and the methods tried with their rate. metrics: the checks a method may use. How it is worked out: guide goals.",
+      "The user's goals (data/goals.json), each as of today: title, why, needs_body, priority, result_after_days, by, state, the measure (values, progress), milestones, next_step, pace, the method followed (per action: its check, null for a tick by hand, its dose, last 14 days, 7- and 28-day rates, streak, week_volume, this_week, series; forms, each form an action had; the verdict: early, unknown, keep, adapt and its weak action, change; nudge: the one thing to do next; lever: what to try) and the methods tried with their rate. metrics: the checks a method may use. How it is worked out: guide goals.",
     method: 'GET',
     path: '/goals',
     tags: ['goals'],

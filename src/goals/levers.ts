@@ -45,12 +45,7 @@ export interface SkipAsk {
 // let go by, or a trip
 export const skipAskOf = ({ goal, adherence, known }: Judged): SkipAsk | null => {
   const monday = mondayOf(known.today)
-  const isSaid = Arr.some(
-    goal.skips ?? [],
-    ({ action, day }) =>
-      day >= monday && Arr.some(adherence.actions, (row) => row.action.id === action)
-  )
-  if (isSaid) {
+  if (Arr.some(goal.skips ?? [], ({ day }) => day >= monday)) {
     return null
   }
   const lost = Arr.flatMap(adherence.actions, ({ action, since, this_week }) => {
@@ -58,17 +53,14 @@ export const skipAskOf = ({ goal, adherence, known }: Judged): SkipAsk | null =>
     if (action.check !== null || !this_week.judged || short <= 0) {
       return []
     }
-    // What is said of a day before the present run is refused
-    const undone = Arr.filter(
-      this_week.days,
-      ({ day, state }) => day >= since && (state === 'missed' || state === 'free')
-    )
+    const undone = Arr.filter(this_week.days, ({ state }) => state === 'missed' || state === 'free')
     if (Arr.some(undone, ({ day }) => known.away.has(day))) {
       return []
     }
     return Arr.map(
-      // An answer takes away what is noted of its day, even the few minutes that saved nothing
-      Option.toArray(Arr.findLast(undone, ({ amount }) => amount === null)),
+      // An answer is refused of a day before the present run, and takes away what is noted of its day,
+      // even the few minutes that saved nothing
+      Option.toArray(Arr.findLast(undone, ({ day, amount }) => day >= since && amount === null)),
       ({ day }) => ({ action: action.id, day, short })
     )
   })

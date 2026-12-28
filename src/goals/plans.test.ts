@@ -513,6 +513,23 @@ describe('the forms of an action, side by side', () => {
     expect(formsOn('2026-12-24')[2]?.last).toBeNull()
   })
 
+  test('nothing of the night before a form was chosen', () => {
+    // In bed by eleven every night, asked from the 7th of December, a fortnight and no more
+    const night = (from: string, before: string) =>
+      playing({ from, per_week: 7, dose: null, check: { metric: 'bedtime', before } })
+    const nights = daysIn({ from: '2026-11-23', to: '2026-12-21' })
+    const facts = new Map([
+      ['bedtime', new Map(Arr.map(nights, (day) => [day, 600] as const))],
+    ] as const)
+    const former = [{ ...night('2026-11-23', '22:45'), until: '2026-12-06' }]
+    const bed = methodOf([night('2026-12-07', '23:00')], { from: '2026-11-23', former })
+    const seen = goalView(pianoGoal({ method: bed }), knownOn('2026-12-21', { facts }))
+    expect(seen.followed?.forms[1]).toMatchObject({
+      share: 1,
+      last: { rate: { done: 13, due: 13 } },
+    })
+  })
+
   test('nothing of a form whose last days were mostly spent away', () => {
     const trip = daysIn({ from: '2026-11-19', to: '2026-11-28' })
     const away = new Map(Arr.map(trip, (day) => [day, 'travel'] as const))
@@ -754,6 +771,16 @@ describe('a proposal', () => {
       for (const kept of ['2026-12-16', '2026-12-14', '"id"', PLAY]) {
         expect(text).not.toContain(kept)
       }
+    })
+
+    test('never with the title of another goal, though it is what to try', () => {
+      const asked = Result.getOrThrow(asking([piano(), reading]))
+      expect(adaptQuestion(asked, METRICS).text).not.toContain(reading.title)
+    })
+
+    test('not of a goal closed', () => {
+      const state = { kind: 'dropped', on: TODAY } as const
+      expect(Result.isFailure(asking([piano({ state })]))).toBe(true)
     })
 
     test('without the lever of another action, nor of one that is gone', () => {

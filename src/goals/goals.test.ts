@@ -8,6 +8,7 @@ import {
   Layer,
   Option,
   Path,
+  Schema,
   String as Str,
 } from 'effect'
 import { TestClock } from 'effect/testing'
@@ -16,12 +17,15 @@ import { answered, fakeClaude } from '../../test/claude.ts'
 import { dataDir, put, testLayer } from '../../test/fixtures.ts'
 import { Assistant } from '../assistant/assistant.ts'
 import { instantOf } from '../caffeine/intake.ts'
+import { addDays } from '../days.ts'
 import { Database } from '../db.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { Settings } from '../settings.ts'
 
+import { GoalsJson } from './goal.ts'
 import type { Plan } from './goal.ts'
 import { Goals } from './goals.ts'
+import { pianoGoal, PLAY } from './testing.ts'
 
 // The goals' store over a temporary data/, SQLite, the status periods and a fake `claude`
 
@@ -76,6 +80,8 @@ const signedIn = Assistant.layer.pipe(
     )
   )
 )
+
+const encodeGoals = Schema.encodeEffect(Schema.fromJsonString(GoalsJson))
 
 const newGoal = Effect.gen(function* () {
   yield* TestClock.setTime(AT)
@@ -396,6 +402,33 @@ layer(goalsOver(signedIn))('Goals', (test) => {
       const schema = run._tag === 'Some' ? Arr.join(run.value.args, ' ') : ''
       expect(schema).toContain('bedtime')
       expect(schema).not.toContain('protein_g')
+    })
+  )
+})
+
+layer(goalsOver(signedIn))('the hard days', (test) => {
+  test.effect('are those after a short night, and those of a long session', () =>
+    Effect.gen(function* () {
+      // Of the 56 days to the 23rd of December, none of the first eight held: four after a night of six
+      // hours, four with a run of eighty minutes. Then 28 of the 48 others
+      const days = Arr.makeBy(56, (n) => addDays('2026-10-29', n))
+      const held = [...Arr.take(Arr.drop(days, 8), 25), '2026-12-17', '2026-12-19', '2026-12-21']
+      const goal = pianoGoal({ ticks: Arr.map(held, (day) => ({ action: PLAY, day })) })
+      yield* put('goals.json', yield* encodeGoals([goal]))
+      const { sql } = yield* Database
+      yield* Effect.forEach(
+        days,
+        (day, n) => sql`INSERT INTO daily (day, sleep_s) VALUES (${day}, ${n < 4 ? 21600 : 28800})`
+      )
+      yield* Effect.forEach(
+        Arr.take(Arr.drop(days, 4), 4),
+        (day, n) => sql`INSERT INTO activities
+          (id, sport, start_time, start_local, day, moving_s, elapsed_s)
+          VALUES (${n + 1}, 'running', ${`${day}T07:00:00Z`}, ${`${day}T08:00:00`}, ${day}, 4800, 4800)`
+      )
+      yield* TestClock.setTime(AT)
+      const [view] = yield* (yield* Goals).views
+      expect(view?.followed?.nudge).toMatchObject({ lever: { kind: 'auto_short' } })
     })
   )
 })

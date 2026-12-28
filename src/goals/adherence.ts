@@ -49,7 +49,7 @@ export interface Known {
 export const DAYS_AHEAD = 6
 
 // A night counts on the day it ends
-const isNight = (action: Action) =>
+export const isNight = (action: Action) =>
   action.check?.metric === 'sleep_h' || action.check?.metric === 'bedtime'
 
 // What the data say of an action read from them on a day: none when they say nothing

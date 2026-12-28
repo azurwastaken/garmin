@@ -658,7 +658,8 @@ describe('a goal judged', () => {
   })
 
   test('a milestone reached since the method began is a result', () => {
-    expect(verdict({ ...stuck, milestones: milestone('2026-12-01') })).toStrictEqual({
+    // On its first day at the earliest
+    expect(verdict({ ...stuck, milestones: milestone('2026-11-01') })).toStrictEqual({
       kind: 'keep',
     })
     // Reached before it, or not yet, it says nothing: the measure does
@@ -681,7 +682,6 @@ describe('a goal judged', () => {
 })
 
 // cspell:disable -- the rows of states, a letter a day
-// k kept, s saved, m missed, u unknown, o open, b before
 // A week drawn back, a letter a day
 const LETTERS = {
   kept: 'k',

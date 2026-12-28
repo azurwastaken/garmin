@@ -9,6 +9,7 @@ import {
   atHome,
   daysOf,
   goalProgress,
+  isNight,
   judgedOf,
   rateOver,
   ratesOf,
@@ -143,9 +144,11 @@ const lastDaysOf = (form: Form, ticks: Goal['ticks'], known: Known): FormSeen['l
     return null
   }
   const days = Arr.map(daysOf([form], ticks, known, { from, to }), atHome(known))
+  // A night's was over before the form was chosen
+  const first = isNight(form.action) ? 'unknown' : 'missed'
   const rate = rateOver(
     form.action.per_week,
-    Arr.map(days, ({ state }) => (state === 'before' ? 'missed' : state))
+    Arr.map(days, ({ state }) => (state === 'before' ? first : state))
   )
   return rate.due === 0 ? null : { from, to, rate }
 }
@@ -327,7 +330,8 @@ export const variantAsked = (
         asked: askedView(goal, knownOf, all),
         action: varied,
         causes: judged === null ? [] : causesOf(judged, varied),
-        lever: lever?.action === action ? lever : null,
+        // One that puts another goal aside is no variant of this action, and names that goal
+        lever: lever?.action === action && lever.change?.of !== 'goal' ? lever : null,
       }
     })
   )

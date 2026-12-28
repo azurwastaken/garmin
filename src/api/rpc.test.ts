@@ -468,6 +468,28 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
       }).pipe(Effect.ensuring(Effect.orDie(rows(sql`DELETE FROM sync_runs`))))
     )
 
+    test.effect('passes over a day of a goal with its cause, and says what it held', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['goals'])
+        const held = yield* run(client, (api) =>
+          Effect.gen(function* () {
+            const none = { why: null, by: null, measure: null }
+            const { id } = yield* api.CreateGoal({ title: 'Lire', ...none })
+            const lire = { text: 'Lire', cue: 'au lit', per_week: 5, check: null }
+            const plan = { name: 'Le soir', why: null, actions: [lire] }
+            const { method } = yield* api.StartMethod({ id, plan })
+            const { from: day, actions } = yield* Effect.fromNullishOr(method)
+            const { id: action } = yield* Effect.fromOption(Arr.head(actions))
+            const skip = { id, action, day, done: false }
+            const first = yield* api.TickAction({ ...skip, why: 'tired' })
+            const second = yield* api.TickAction(skip)
+            return [first.replaced, second.replaced]
+          })
+        )
+        expect(held).toStrictEqual([null, { done: false, why: 'tired' }])
+      })
+    )
+
     test.effect('logs a coffee, shows it today, then deletes it', () =>
       Effect.gen(function* () {
         const intake = yield* run(client, (api) => api.LogCaffeine({ kind: 'espresso' }))

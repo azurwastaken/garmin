@@ -8,7 +8,17 @@ import type { Known } from './adherence.ts'
 import type { Challenge, Goal } from './goal.ts'
 import type { Front } from './levers.ts'
 import { leverNow, nudgeOf } from './nudge.ts'
-import { knownOn, methodOf, PIANO, pianoGoal, PLAY, playing, SING, ticksFrom } from './testing.ts'
+import {
+  goalView,
+  knownOn,
+  methodOf,
+  PIANO,
+  pianoGoal,
+  PLAY,
+  playing,
+  SING,
+  ticksFrom,
+} from './testing.ts'
 
 // The one thing a goal's card says to do next, worked out by hand as of Thursday the 24th of December
 // 2026, five times a week
@@ -59,12 +69,13 @@ describe('the one thing to do next', () => {
   })
 
   test('a challenge over is said for a week', () => {
-    // Five days a week held since, by their short version, which asks nothing more
-    const kept = { ticks: ticksFrom('2026-11-26', 'kkkkk.. kkkkk.. kkkkk.. kkkkk..') }
-    const over = (from: string) => nudge({ ...kept, challenges: [challenge(from)] })?.kind
-    // Won on its fifth day done, or over on its last one: seven days before, then eight
-    expect(over('2026-12-13')).toBe('challenge')
-    expect(over('2026-12-10')).not.toBe('challenge')
+    const over = (from: string) => nudge({ ticks: LOST, ...letGo, challenges: [challenge(from)] })
+    // Its last day seven days before, then eight
+    expect(over('2026-12-11')).toMatchObject({
+      kind: 'challenge',
+      challenge: { over: '2026-12-17' },
+    })
+    expect(over('2026-12-10')?.kind).not.toBe('challenge')
   })
 
   test('else the rhythm found again, for a week too', () => {
@@ -74,6 +85,8 @@ describe('the one thing to do next', () => {
         former: [{ ...playing(), until: '2026-12-09' }],
       }),
       ticks: ticksFrom('2026-11-12', 'kk..... kk.k... kk..... kk..... kkkk... .kk.kk.'),
+      // No cause asked for of the week after either
+      skips: [{ action: PLAY, day: '2026-12-29', why: null }],
     }
     const as = (today: string) => {
       const judged = judgedOf(pianoGoal(found), knownOn(today))
@@ -88,6 +101,19 @@ describe('the one thing to do next', () => {
   })
 
   // cspell:disable
+  test('the rhythm found again before what to try', () => {
+    // Four of five twice since, at twenty minutes a time
+    const written = 'kk..... kk.k... kk..... kk..... tttt... .tt.tt.'
+    const method = methodOf([playing({ from: '2026-12-10', cue: 'le soir' })], {
+      former: [{ ...playing(), until: '2026-12-09' }],
+    })
+    const { followed } = goalView(
+      pianoGoal({ method, ticks: ticksFrom('2026-11-12', written) }),
+      knownOn(TODAY)
+    )
+    expect(followed).toMatchObject({ nudge: { kind: 'comeback' }, lever: { kind: 'lower_target' } })
+  })
+
   // Twenty minutes a time, eight times of ten: the times are held, not the minutes
   const SHORTENED = { ticks: ticksFrom('2026-12-10', 'tttt... .tt.tt.') }
   // cspell:enable
@@ -101,6 +127,9 @@ describe('the one thing to do next', () => {
       kind: 'step',
       step: { action: PLAY, way: 'down', to: 40, whole: { done: 0, due: 10 } },
     })
+    // Tried three weeks ago already
+    const tried = [{ ...challenge('2026-12-01'), lever: 'lower_target' }]
+    expect(nudge({ ...SHORTENED, challenges: tried })?.kind).toBe('step')
   })
 
   test('else a step up while the method holds, never of a goal only kept going', () => {

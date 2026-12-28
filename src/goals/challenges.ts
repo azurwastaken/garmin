@@ -5,7 +5,7 @@ import { addDays, daysBetween } from '../days.ts'
 import type { Changed } from '../json-files.ts'
 
 import { atHome, daysIn, daysOf, dueOf, isDone, shareOf, sumOf, weekOver } from './adherence.ts'
-import type { ActionDay, Judged, Known, Rate } from './adherence.ts'
+import type { ActionDay, DayState, Judged, Known, Rate } from './adherence.ts'
 import {
   changedGoal,
   editedGoal,
@@ -60,22 +60,24 @@ const spansOf = ({
   ...(method === null ? [] : [{ method, until: null }]),
 ]
 
-// Its days, read for what is tried. A day away gone by undone is excused as one in bed is, unless the
-// trip is what it is about. A target brought down is tried to its whole length: a short version is a
-// miss, or today, still to be finished
+// Its days, read for what is tried. One not done, or not to its whole length when a target was brought
+// down, is still open today, excused in bed, or away unless the trip is what it is about, else a miss
 const daysTried = (
   { lever }: Challenge,
   whole: boolean,
-  known: Known,
-  daysWith: (known: Known) => ReadonlyArray<ActionDay>
+  { today, resting, away }: Known,
+  days: ReadonlyArray<ActionDay>
 ): ReadonlyArray<ActionDay> => {
-  const resting = new Set([...known.resting, ...known.away.keys()])
-  const days = daysWith(lever === 'use_short' ? known : { ...known, resting })
-  const cutShort = (day: ActionDay): ActionDay => ({
-    ...day,
-    state: day.day < known.today ? 'missed' : 'open',
-  })
-  return whole ? Arr.map(days, (day) => (day.state === 'saved' ? cutShort(day) : day)) : days
+  const undone = ({ day, state }: ActionDay): DayState => {
+    // A night's was over before its form was chosen
+    if (day >= today && state !== 'before') {
+      return 'open'
+    }
+    const isExcused = resting.has(day) || (away.has(day) && lever !== 'use_short')
+    return state === 'unknown' || isExcused ? 'unknown' : 'missed'
+  }
+  const isHeld = ({ state }: ActionDay) => (whole ? state === 'kept' : isDone(state))
+  return Arr.map(days, (day) => (isHeld(day) ? day : { ...day, state: undone(day) }))
 }
 
 // How its days stand: due is over those that can be known, all those to come among them. Its first day
@@ -86,10 +88,7 @@ const standingOf = (
   until: string,
   today: string
 ): Standing & { readonly rate: Rate } => {
-  const isLate = Option.exists(
-    Arr.head(days),
-    ({ state }) => state === 'before' || state === 'missed'
-  )
+  const isLate = Option.exists(Arr.head(days), ({ state }) => state === 'missed')
   const askedBy = (gone: ReadonlyArray<ActionDay>) => {
     const known = CHALLENGE_DAYS - Arr.filter(gone, ({ state }) => state === 'unknown').length
     return Math.min(dueOf(perWeek, known, CHALLENGE_DAYS), known - (isLate ? 1 : 0))
@@ -132,9 +131,8 @@ const seenIn =
       const last = form.until ?? span.until
       const isCut = last !== null && last < until
       const whole = lever === 'lower_target'
-      const days = daysTried(challenge, whole, known, (as) =>
-        daysOf(forms, goal.ticks, as, { from, to: isCut ? last : until })
-      )
+      const within = { from, to: isCut ? last : until }
+      const days = daysTried(challenge, whole, known, daysOf(forms, goal.ticks, known, within))
       const standing = standingOf({ days, perWeek: form.action.per_week }, until, known.today)
       if (isCut && standing.state !== 'won') {
         return yield* Option.none()

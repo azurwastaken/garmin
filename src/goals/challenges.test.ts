@@ -79,6 +79,8 @@ describe('a challenge', () => {
       rate: { done: 1, due: 5 },
       open: 2,
     })
+    // Its last day is not over
+    expect(seen('2026-12-27', 'kkkk')).toMatchObject({ state: 'active', open: 1 })
   })
 
   test('its first day counts, even one chosen too late in the evening', () => {
@@ -88,6 +90,25 @@ describe('a challenge', () => {
       rate: { done: 4, due: 5 },
       open: 0,
     })
+    // Spent in bed or away, it is taken off as any other
+    for (const more of [resting(MONDAY), away(MONDAY)]) {
+      expect(seen('2026-12-28', '.kkkk', { method: moved }, more)).toMatchObject({
+        state: 'won',
+        rate: { done: 4, due: 4 },
+      })
+    }
+  })
+
+  test('a night was over before its form was chosen, and one nobody measured is not asked for', () => {
+    const night = (before: string) =>
+      playing({ per_week: 7, dose: null, check: { metric: 'bedtime', before } })
+    const bed = methodOf([{ ...night('23:00'), from: MONDAY }], {
+      former: [{ ...night('22:30'), until: '2026-12-20' }],
+    })
+    expect(seen(MONDAY, '', { method: bed })).toMatchObject({ rate: { done: 0, due: 6 }, open: 6 })
+    // Three days later, nothing known of the two nights since
+    const later = seen('2026-12-24', '', { method: bed })
+    expect(later).toMatchObject({ rate: { done: 0, due: 4 }, open: 4 })
   })
 
   test('is won the day it has all it asked, and one more changes nothing', () => {
@@ -174,6 +195,14 @@ describe('a challenge', () => {
       state: 'won',
       over: '2026-12-26',
     })
+    // Ten minutes in bed or away cost no more than none
+    const three = ['2026-12-23', '2026-12-24', '2026-12-25']
+    for (const more of [resting(...three), away(...three)]) {
+      for (const written of ['kk...k', 'kksssk']) {
+        const ill = all('2026-12-28', { ...lower, ticks: ticksFrom(MONDAY, written) }, more)
+        expect(ill[0]).toMatchObject({ state: 'won', rate: { done: 3, due: 3 } })
+      }
+    }
   })
   // cspell:enable
 
@@ -369,6 +398,11 @@ describe('a rhythm found again', () => {
   test('two weeks in a row at 80 %, after four under half', () => {
     expect(comeback(`${BEFORE} kkkk... kkkk...`)).toStrictEqual(found)
     expect(comeback(`${BEFORE} kkkk... kkk....`)).toBeNull()
+    // Four times a week, 75 % is not enough
+    const four = { method: methodOf([playing({ per_week: 4 })]) }
+    const low = 'k...... kk..... kk..... kk.....'
+    expect(comeback(`${low} kkkk... kkkk...`, four)).toMatchObject({ since: CHANGED })
+    expect(comeback(`${low} kkk.... kkk....`, four)).toBeNull()
     // Ten of twenty is half
     expect(comeback('kk..... kk.k... kk.k... kk..... kkkk... kkkk...')).toBeNull()
   })
@@ -415,12 +449,17 @@ describe('a rhythm found again', () => {
     ).toBeNull()
   })
 
-  test('nothing after a holiday alone: the rhythm was never lost', () => {
-    // Four of five every week, two of them away with nothing done, then home on the 10th
-    const holiday = away(...daysIn({ from: '2026-11-26', to: '2026-12-09' }))
-    const written = 'kkkk... kkkk... ....... ....... kkkk... kkkk...'
-    expect(comeback(written)).toMatchObject({ before: { done: 8, due: 20 } })
-    expect(comeback(written, {}, holiday)).toBeNull()
+  test('a week cut by another method, read under the one of its last day', () => {
+    // Replaced on Monday the 7th: of the week to the 9th, its three days alone
+    const from = '2026-12-07'
+    const until = '2026-12-06'
+    const past = [{ ...methodOf([playing({ id: SING })]), until, ended: 'replaced' as const }]
+    const ticks = [
+      ...ticksFrom('2026-11-12', 'kk..... kk..... kk..... kkkk...', SING),
+      ...ticksFrom(CHANGED, 'kkkk... kkkk...'),
+    ]
+    const method = methodOf([playing({ from })], { from })
+    expect(comeback('', { past, method, ticks })?.before).toStrictEqual({ done: 6, due: 15 })
   })
 
   test('the first two in a row that hold, of the latest change that tells', () => {
