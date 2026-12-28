@@ -6,7 +6,7 @@ import { followedIn } from '../goals/adherence.ts'
 import type { Rate, Read, Span } from '../goals/adherence.ts'
 import { rateWithin } from '../goals/challenges.ts'
 import { doseOf, formsOf } from '../goals/goal.ts'
-import type { Dose, Form, Goal } from '../goals/goal.ts'
+import type { Check, Dose, Form, Goal } from '../goals/goal.ts'
 import { isSession } from '../goals/levers.ts'
 import { lastDaysOf } from '../goals/plans.ts'
 import { timesOf } from '../goals/practice.ts'
@@ -27,6 +27,7 @@ interface FormHeld {
   readonly cue: string
   readonly per_week: number
   readonly dose: Dose | null
+  readonly check: Check | null
   readonly rate: Rate
 }
 
@@ -76,49 +77,59 @@ const unitOf = (goal: Goal, season: Span): GoalHeld['unit'] => {
   return Arr.every(followed, ({ method }) => method.actions.length === 1) ? 'days' : 'times'
 }
 
-const formHeld = ({ action }: Form, rate: Rate): FormHeld => ({
+const formHeld = ({ form: { action }, rate }: { readonly form: Form; readonly rate: Rate }) => ({
   text: action.text,
   cue: action.cue,
   per_week: action.per_week,
   dose: doseOf(action),
+  check: action.check,
   rate,
 })
 
-// The forms an action had by a day, the one it had then going on
-const formsBy = (forms: ReadonlyArray<Form>, last: string): ReadonlyArray<Form> =>
-  Arr.map(
-    Arr.takeWhile(forms, ({ action }) => action.from <= last),
-    (form) => (form.until !== null && form.until >= last ? { ...form, until: null } : form)
+// What makes another form of an action to tell: neither a short version, nor a step, nor a check alone
+const toldOf = ({ action }: Form) => {
+  const dose = doseOf(action)
+  return {
+    text: action.text,
+    cue: action.cue,
+    per_week: action.per_week,
+    target: dose?.target ?? null,
+    unit: dose?.unit ?? null,
+  }
+}
+const isToldAs = (one: Form, other: Form) => Equal.equals(toldOf(one), toldOf(other))
+
+// The forms an action had by a day, the one it had then going on; those told the same way in a row as one
+const runsBy = (
+  forms: ReadonlyArray<Form>,
+  last: string
+): ReadonlyArray<Arr.NonEmptyReadonlyArray<Form>> =>
+  Arr.match(
+    Arr.map(
+      Arr.takeWhile(forms, ({ action }) => action.from <= last),
+      (form) => (form.until !== null && form.until >= last ? { ...form, until: null } : form)
+    ),
+    { onEmpty: () => [], onNonEmpty: Arr.groupWith(isToldAs) }
   )
 
-// What the words of a change can tell: neither the short version nor the step of a length
-const toldOf = ({ text, cue, per_week, dose }: FormHeld) => ({
-  text,
-  cue,
-  per_week,
-  target: dose?.target ?? null,
-  unit: dose?.unit ?? null,
-})
-
 // The last change of each action of the last method followed, made after the season's first day: the form
-// of that method's last day beside the last one that asked something else, both told over their last
-// fourteen days
+// of that method's last day beside the last one told another way, both over their last fourteen days
 const changesIn = ({ goal, known }: Read, season: Span): GoalHeld['changes'] =>
   Arr.flatMap(Option.toArray(Arr.last(followedIn(goal, season))), ({ method, span: { to } }) => {
     const asOf = { ...known, today: addDays(to, 1) }
     const changeOf = (forms: ReadonlyArray<Form>) => {
-      const told = Arr.flatMap(formsBy(forms, to), (form) => {
-        const last = lastDaysOf(form, goal.ticks, asOf)
-        return last === null ? [] : [{ until: form.until, held: formHeld(form, last.rate) }]
+      const told = Arr.flatMap(runsBy(forms, to), (run) => {
+        const last = lastDaysOf(run, goal.ticks, asOf)
+        return last === null ? [] : [{ form: Arr.lastNonEmpty(run), rate: last.rate }]
       })
       return pipe(
         Arr.last(told),
-        Option.filter(({ until }) => until === null),
-        Option.flatMap(({ held: after }) =>
+        Option.filter(({ form }) => form.until === null),
+        Option.flatMap((after) =>
           pipe(
-            Arr.findLast(told, ({ held }) => !Equal.equals(toldOf(held), toldOf(after))),
-            Option.filter(({ until }) => until !== null && until >= season.from),
-            Option.map(({ held: before }) => ({ before, after }))
+            Arr.findLast(told, ({ form }) => !isToldAs(form, after.form)),
+            Option.filter(({ form: { until } }) => until !== null && until >= season.from),
+            Option.map((before) => ({ before: formHeld(before), after: formHeld(after) }))
           )
         ),
         Option.toArray
@@ -201,7 +212,7 @@ const INSTRUCTIONS = Arr.join(
   [
     'You help one person close a season of theirs: a block of weeks they had planned in their own app, with goals in front and a few dated tests (`tests`: races and milestones, defeated or missed). Write the draft of what they keep of it. They will read it, change it and save it themselves.',
     'Write as they would, in French, with « je », in three to six plain sentences, 900 characters at most, no title, no list. Say first what they did, from the figures given alone; then what changed on the way, when `changes` has something; then one thing worth keeping for the next season.',
-    'In `held`, done is out of due: the times held out of the times asked over the season. In `changes`, before and after are two forms of the same action, each over its last fourteen days. What came after a change was not caused by it: never say so. Say nothing the figures do not hold: no feeling, no reason, no score, no medical advice.',
+    'In `held`, done is out of due: the times held out of the times asked over the season. In `changes`, before and after are two forms of the same action, each over its last fourteen days: what it asked, its `short` version, which saves a day, and its `check` too. More held of less asked is no progress. What came after a change was not caused by it: never say so. Say nothing the figures do not hold: no feeling, no reason, no score, no medical advice.',
   ],
   '\n\n'
 )

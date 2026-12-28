@@ -22,7 +22,7 @@ import type { Span } from '../../goals/adherence.ts'
 import { amountWords } from '../../goals/goal.ts'
 import { isSession, outOf, percentOf } from '../../goals/levers.ts'
 import { dated } from '../goals/coach-words.ts'
-import { daysWords } from '../goals/words.ts'
+import { checkWords, daysWords } from '../goals/words.ts'
 import type { Shortened } from '../goals/words.ts'
 import type { IconName } from '../kit/icons.ts'
 import type { Said } from '../routes.ts'
@@ -336,22 +336,30 @@ export const prepWords = ({ unit, done, asked }: Counted) => {
   }
 }
 
-export const howWords = (prep: Prep) => {
+// How it is counted: up to the season's last day (to) for a test past it, or without a day
+export const howWords = (
+  prep: Prep,
+  { day, to }: { readonly day: string | null; readonly to: string }
+) => {
   if (prep.state === 'later') {
     return 'Le décompte commencera au début de la saison.'
   }
   const { unit, asked } = prep
+  const isWithin = day !== null && day <= to
+  const byTheEnd = 'd’ici la fin de la saison'
   if (unit === 'runs') {
+    const left = isWithin ? 'au calendrier' : `au calendrier ${byTheEnd}`
     return asked === null
-      ? 'Il ne reste aucune sortie au calendrier. Voici le nombre de sorties déjà faites.'
-      : 'Le total réunit les sorties déjà faites depuis le début de la saison et celles qui restent au calendrier.'
+      ? `Il ne reste aucune sortie ${left}. Voici le nombre de sorties déjà faites.`
+      : `Le total réunit les sorties déjà faites depuis le début de la saison et celles qui restent ${left}.`
   }
   if (asked === null) {
     return 'Voici ce que tu as noté depuis le début de la saison.'
   }
+  const what = isWithin ? 'pour ce jalon' : byTheEnd
   return unit === 'minutes'
-    ? 'Les heures notées depuis le début de la saison sont comparées à la durée prévue pour ce jalon.'
-    : 'Les fois notées depuis le début de la saison sont comparées au nombre prévu pour ce jalon.'
+    ? `Les heures notées depuis le début de la saison sont comparées à la durée prévue ${what}.`
+    : `Les fois notées depuis le début de la saison sont comparées au nombre prévu ${what}.`
 }
 
 // The review's figures
@@ -374,31 +382,44 @@ const doseSaid = (one: Held, other: Held) => {
 }
 const amountOf = ({ dose }: Held) => dose && { unit: dose.unit, target: dose.target }
 
-// All that differs from the other side, in one order: the action, its moment, its length, its times
+// The short version when it is another, once both sides have one
+const shortSaid = ({ dose }: Held, other: Held) =>
+  dose === null || other.dose === null || dose.short === other.dose.short
+    ? null
+    : `version courte ${amountWords(dose.short, dose.unit)}`
+
+const checkSaid = ({ check }: Held) => (check === null ? 'à cocher' : checkWords(check))
+
+// All that differs from the other side, in one order, so that asking for less is not read as doing better:
+// the action, its moment, its length, its short version, its times, how it is checked
 const sideWords = (one: Held, other: Held) =>
   pipe(
     [
       one.text === other.text ? null : `avec ${quoted(one.text)}`,
       one.cue === other.cue ? null : Str.uncapitalize(one.cue),
       Equal.equals(amountOf(one), amountOf(other)) ? null : doseSaid(one, other),
+      shortSaid(one, other),
       one.per_week === other.per_week
         ? null
         : `à raison ${ofWords(one.per_week === 1 ? 'une fois' : `${one.per_week} fois`)} par semaine`,
+      Equal.equals(one.check, other.check) ? null : checkSaid(one),
     ],
     Arr.filter((words) => words !== null),
     Arr.join(', ')
   )
 
-// An action before and after it was changed, and the points between the two
+// An action before and after it was changed, and the points between the two; the goal names it when its
+// own words are what changed
 export const changesWords = ({ title, changes }: GoalHeld) =>
   Arr.map(changes, ({ before, after }) => {
     const { done, due } = after.rate
+    const name = before.text === after.text ? after.text : title
     const then =
       isSession(before) === isSession(after)
         ? `${fmt(done)} sur ${fmt(due)}`
         : outOf(after, after.rate)
     return {
-      line: `Pour ${quoted(title)}, tu as tenu ${outOf(before, before.rate)} ${sideWords(before, after)}, puis ${then} ${sideWords(after, before)}.`,
+      line: `Pour ${quoted(name)}, tu as tenu ${outOf(before, before.rate)} ${sideWords(before, after)}, puis ${then} ${sideWords(after, before)}.`,
       points: percentOf(after.rate) - percentOf(before.rate),
     }
   })

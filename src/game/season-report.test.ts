@@ -171,6 +171,58 @@ describe('the change of an action', () => {
     expect(changes(again('2027-02-01'), A_YEAR_AFTER)).toStrictEqual(MOVED)
   })
 
+  test('stays, whatever day no word can tell of came after it', () => {
+    const days = ['2026-12-10', '2027-01-12', '2027-01-15', '2027-01-22', '2027-01-25']
+    const since = (extra: Partial<Action>) =>
+      Arr.map(days, (from) => {
+        const now = playing({ from, cue: LUNCH.cue, ...extra })
+        const moved = { ...LUNCH, until: addDays(from, -1) }
+        return changes({ method: methodOf([now], { former: [COFFEE, moved] }) })
+      })
+    const said = Arr.map(days, () => MOVED)
+    expect(since({ dose: { ...DOSE, short: 5 } })).toStrictEqual(said)
+    expect(since({ dose: { ...DOSE, step: 10 } })).toStrictEqual(said)
+  })
+
+  test('has on each side all that it asked, each day judged by its own', () => {
+    const sides = (goal: Partial<Goal>, known: Partial<Known> = {}) =>
+      Arr.flatMap(reported(goal, NEXT_DAY, { known }).held, ({ changes: some }) => some)
+    // Seven minutes a time, under a short version of ten then of five
+    const minutes = Arr.map(heldWeeks(FIVES), (tick) => ({ ...tick, amount: 7 }))
+    const lower = { ...LUNCH, dose: { ...DOSE, short: 5 } }
+    expect(
+      sides({ ticks: minutes, method: methodOf([lower], { former: [COFFEE] }) })
+    ).toMatchObject([
+      {
+        before: { dose: { short: 10 }, check: null, rate: { done: 0, due: 10 } },
+        after: { dose: { short: 5 }, check: null, rate: { done: 10, due: 10 } },
+      },
+    ])
+    // Six thousand steps a day, eight thousand asked then five
+    const [asked, since] = [
+      { metric: 'steps' as const, at_least: 8000 },
+      { metric: 'steps' as const, at_least: 5000 },
+    ]
+    const walk = { dose: null, per_week: 7 }
+    const steps = Arr.map(daysIn(WINTER), (day) => [day, 6000] as const)
+    expect(
+      sides(
+        {
+          ticks: [],
+          method: methodOf([{ ...LUNCH, ...walk, check: since }], {
+            former: [{ ...COFFEE, ...walk, check: asked }],
+          }),
+        },
+        { facts: new Map([['steps', new Map(steps)]]) }
+      )
+    ).toMatchObject([
+      {
+        before: { check: asked, rate: { done: 0, due: 14 } },
+        after: { check: since, rate: { done: 14, due: 14 } },
+      },
+    ])
+  })
+
   test('is not said when the last form is too young, or was there before', () => {
     const late = playing({ from: '2027-01-15', cue: 'le soir' })
     const former = [COFFEE, { ...LUNCH, until: '2027-01-14' }]

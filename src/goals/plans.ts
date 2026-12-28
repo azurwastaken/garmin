@@ -136,18 +136,24 @@ const ratesUntil = (
 
 const COMPARED_DAYS = 14
 
-// The first day of a form counts here even gone by undone: every form is asked for the same days
-export const lastDaysOf = (form: Form, ticks: Goal['ticks'], known: Known): FormSeen['last'] => {
-  const to = form.until ?? addDays(known.today, -1)
+// The first day of a form counts here even gone by undone: every form is asked for the same days. Forms
+// that go on with one another are read as one, each day by its own
+export const lastDaysOf = (
+  forms: Arr.NonEmptyReadonlyArray<Form>,
+  ticks: Goal['ticks'],
+  known: Known
+): FormSeen['last'] => {
+  const { action, until } = Arr.lastNonEmpty(forms)
+  const to = until ?? addDays(known.today, -1)
   const from = addDays(to, 1 - COMPARED_DAYS)
-  if (form.action.from > from) {
+  if (Arr.headNonEmpty(forms).action.from > from) {
     return null
   }
-  const days = Arr.map(daysOf([form], ticks, known, { from, to }), atHome(known))
+  const days = Arr.map(daysOf(forms, ticks, known, { from, to }), atHome(known))
   // A night's was over before the form was chosen
-  const first = isNight(form.action) ? 'unknown' : 'missed'
+  const first = isNight(action) ? 'unknown' : 'missed'
   const rate = rateOver(
-    form.action.per_week,
+    action.per_week,
     Arr.map(days, ({ state }) => (state === 'before' ? first : state))
   )
   return rate.due === 0 ? null : { from, to, rate }
@@ -169,7 +175,7 @@ const formsSeen = (method: Method, ticks: Goal['ticks'], known: Known): Readonly
         from: action.from,
         until,
         share: shareOf(sumOf(rates)),
-        last: lastDaysOf(form, ticks, known),
+        last: lastDaysOf([form], ticks, known),
       }
     })
   )

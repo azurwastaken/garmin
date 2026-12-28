@@ -146,6 +146,7 @@ const formOf = (cue: string, done: number) => ({
   cue,
   per_week: 5,
   dose: { unit: 'min', target: 20, short: 10, step: 5 },
+  check: null,
   rate: { done, due: 10 },
 })
 export const HELD: GoalHeld = {

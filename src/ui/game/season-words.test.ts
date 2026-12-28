@@ -341,7 +341,7 @@ describe('a preparation', () => {
 
   test('says how it is counted', () => {
     const how = (unit: 'minutes' | 'runs' | 'times', asked: number | null) =>
-      howWords({ state: 'counted', unit, done: 9, asked })
+      howWords({ state: 'counted', unit, done: 9, asked }, { day: '2027-01-10', to: WINTER.to })
     expect(how('runs', 21)).toBe(
       'Le total réunit les sorties déjà faites depuis le début de la saison et celles qui restent au calendrier.'
     )
@@ -357,7 +357,31 @@ describe('a preparation', () => {
     const noted = 'Voici ce que tu as noté depuis le début de la saison.'
     expect(how('minutes', null)).toBe(noted)
     expect(how('times', null)).toBe(noted)
-    expect(howWords({ state: 'later' })).toBe('Le décompte commencera au début de la saison.')
+    expect(howWords({ state: 'later' }, { day: '2027-01-10', to: WINTER.to })).toBe(
+      'Le décompte commencera au début de la saison.'
+    )
+  })
+
+  test('is counted up to the season’s end for a test without a day in it', () => {
+    const how = (unit: 'minutes' | 'runs' | 'times', asked: number | null, day: string | null) =>
+      howWords({ state: 'counted', unit, done: 9, asked }, { day, to: WINTER.to })
+    const after = '2027-02-14'
+    expect(how('runs', 20, after)).toBe(
+      'Le total réunit les sorties déjà faites depuis le début de la saison et celles qui restent au calendrier d’ici la fin de la saison.'
+    )
+    expect(how('runs', null, after)).toBe(
+      'Il ne reste aucune sortie au calendrier d’ici la fin de la saison. Voici le nombre de sorties déjà faites.'
+    )
+    expect(how('minutes', 1200, after)).toBe(
+      'Les heures notées depuis le début de la saison sont comparées à la durée prévue d’ici la fin de la saison.'
+    )
+    expect(how('times', 60, null)).toBe(
+      'Les fois notées depuis le début de la saison sont comparées au nombre prévu d’ici la fin de la saison.'
+    )
+    // Its last day is in it
+    expect(how('times', 60, WINTER.to)).toBe(
+      'Les fois notées depuis le début de la saison sont comparées au nombre prévu pour ce jalon.'
+    )
   })
 })
 
@@ -376,7 +400,7 @@ describe('the review’s figures', () => {
   test('put a change of moment beside what it was', () => {
     expect(changesWords(HELD)).toStrictEqual([
       {
-        line: 'Pour «\u00A0Lire vingt livres\u00A0», tu as tenu 6 séances sur 10 après le café, puis 8 sur 10 après le déjeuner.',
+        line: 'Pour «\u00A0Lire\u00A0», tu as tenu 6 séances sur 10 après le café, puis 8 sur 10 après le déjeuner.',
         points: 20,
       },
     ])
@@ -392,7 +416,7 @@ describe('the review’s figures', () => {
           after: { ...change.after, cue: 'Le soir', ...after },
         })),
       })[0]?.line
-    const start = 'Pour «\u00A0Lire vingt livres\u00A0», tu as tenu'
+    const start = 'Pour «\u00A0Lire\u00A0», tu as tenu'
     const dose = { unit: 'min', target: 45, short: 10, step: 5 }
     expect(told({ dose }, {})).toBe(
       `${start} 6 séances sur 10 avec 45 min, puis 8 sur 10 avec 20 min.`
@@ -407,10 +431,38 @@ describe('the review’s figures', () => {
     expect(told({ dose: { ...dose, unit: 'pages' } }, { dose: null })).toBe(
       `${start} 6 fois sur 10 avec 45 pages, puis 8 sur 10 sans quantité.`
     )
+    // Its own words changed: the goal names it
     expect(
       told({ text: 'Lire au lit', cue: 'Au lit', dose, per_week: 7 }, { cue: 'Après le café' })
     ).toBe(
-      `${start} 6 séances sur 10 avec «\u00A0Lire au lit\u00A0», au lit, avec 45 min, à raison de 7 fois par semaine, puis 8 sur 10 avec «\u00A0Lire\u00A0», après le café, avec 20 min, à raison de 5 fois par semaine.`
+      'Pour «\u00A0Lire vingt livres\u00A0», tu as tenu 6 séances sur 10 avec «\u00A0Lire au lit\u00A0», au lit, avec 45 min, à raison de 7 fois par semaine, puis 8 sur 10 avec «\u00A0Lire\u00A0», après le café, avec 20 min, à raison de 5 fois par semaine.'
+    )
+  })
+
+  test('say that less was asked, once there is a change to tell', () => {
+    const [change] = HELD.changes
+    const told = (before: object, after: object) =>
+      changesWords({
+        ...HELD,
+        changes: Arr.map(Arr.fromNullishOr(change), (one) => ({
+          before: { ...one.before, ...before },
+          after: { ...one.after, ...after },
+        })),
+      })[0]?.line
+    const start = 'Pour «\u00A0Lire\u00A0», tu as tenu'
+    const dose = { unit: 'min', target: 20, short: 5, step: 5 }
+    expect(told({}, { dose })).toBe(
+      `${start} 6 séances sur 10 après le café, version courte 10 min, puis 8 sur 10 après le déjeuner, version courte 5 min.`
+    )
+    expect(told({ dose: null }, { dose })).toBe(
+      `${start} 6 fois sur 10 après le café, sans durée, puis 8 séances sur 10 après le déjeuner, avec 20 min.`
+    )
+    const steps = (at_least: number) => ({ dose: null, check: { metric: 'steps', at_least } })
+    expect(told(steps(8000), steps(5000))).toBe(
+      `${start} 6 fois sur 10 après le café, au moins 8\u202F000 pas, puis 8 sur 10 après le déjeuner, au moins 5\u202F000 pas.`
+    )
+    expect(told({ dose: null }, steps(5000))).toBe(
+      `${start} 6 fois sur 10 après le café, à cocher, puis 8 sur 10 après le déjeuner, au moins 5\u202F000 pas.`
     )
   })
 
