@@ -208,6 +208,16 @@ export const Handlers = WebRpcs.toLayer({
     refusing(inMemory(Memory.use((memory) => memory.change(id, edit)))),
   ForgetThings: ({ ids }) => refusing(inMemory(Memory.use((memory) => memory.forget(ids)))),
 
+  Profile: () => refusing(inMemory(Views.profile)),
+  KeepFact: ({ id }) => refusing(inMemory(Profile.use((profile) => profile.accept(id)))),
+  SaveFact: ({ id, ...words }) =>
+    refusing(
+      inMemory(
+        Profile.use((profile) => (id === null ? profile.add(words) : profile.save(id, words)))
+      )
+    ),
+  DeleteFact: ({ id }) => refusing(inMemory(Profile.use((profile) => profile.erase(id)))),
+
   SayBox: () => refusing(Views.sayBox),
   Say: ({ about, ...asked }) =>
     refusing(Effect.flatMap(toldOf('answers', about), (told) => say({ ...asked, told }))),

@@ -36,6 +36,8 @@ import { BOX_LENGTH, MAX_TEXT } from '../memory/thing.ts'
 import type { Thing } from '../memory/thing.ts'
 import { Monday, StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
 import type { Rewritten, StatusPeriod } from '../morning/status.ts'
+import { FactCategoryJson, MAX_FACT } from '../profile/fact.ts'
+import type { Fact } from '../profile/fact.ts'
 import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
 import type { Said } from '../say/said.ts'
@@ -60,6 +62,7 @@ import type {
   LoginAnswer,
   MemoryView,
   NutritionView,
+  ProfileView,
   ProjectionsView,
   RacesView,
   RaceView,
@@ -527,6 +530,26 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('ForgetThings', {
     payload: { ids: Schema.NonEmptyArray(InstantSchema) },
     success: Json<ReadonlyArray<Thing>>(),
+    error: Refused,
+  }),
+
+  // The /memoire/profil page: what the coach may use of its owner, and what Claude proposes, kept as it was
+  // read, written (a new one without an id) or erased
+  Rpc.make('Profile', { success: Json<ProfileView>(), error: Refused }),
+  Rpc.make('KeepFact', {
+    payload: { id: InstantSchema },
+    success: Json<Fact>(),
+    error: Refused,
+  }),
+  Rpc.make('SaveFact', {
+    // A maximum only: emptied, the core says why
+    payload: { id: Schema.NullOr(InstantSchema), category: FactCategoryJson, text: Text(MAX_FACT) },
+    success: Json<Fact>(),
+    error: Refused,
+  }),
+  Rpc.make('DeleteFact', {
+    payload: { id: InstantSchema },
+    success: Json<Fact>(),
     error: Refused,
   }),
 

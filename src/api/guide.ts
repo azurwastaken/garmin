@@ -78,7 +78,7 @@ const WRITES: ReadonlyArray<Piece> = [
   ),
   within(
     ['memory'],
-    'remember keeps what the user must not forget, change_memory changes a thing (its words, its date, done) and delete_memory forgets one'
+    'remember keeps what the user must not forget, change_memory changes a thing (its words, its date, done) and delete_memory forgets one; save_profile_fact proposes a lasting fact about the user, that waits until they keep it, and delete_profile_fact erases one'
   ),
   within(
     ['today'],
@@ -147,7 +147,10 @@ Tables and views:
   ),
   within(['body'], ', body_history names the structures'),
   within(['journal', 'body'], '); one file each in data/journal/.'),
-  within(['memory'], '\n- the memory is not in SQL: memories (file data/memory.json).'),
+  within(
+    ['memory'],
+    '\n- the memory is not in SQL: memories (file data/memory.json), and profile, what the user keeps about themselves (file data/profile.json).'
+  ),
   within(
     ['blood'],
     '\n- the blood tests are not in SQL: blood_tests (file data/blood.json; guide blood).'

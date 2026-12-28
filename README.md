@@ -26,7 +26,7 @@ it and write workouts to your watch.
 | 📅  | **The week as a coach reads it.** The seven days as blocks: done, planned, missed, added. The hours against your usual ones, and one change for next week, moved on the watch's calendar once you say yes.                                                                                                                                                                                                                                                                                                                                                                                         |
 | ⚖️  | **Withings weigh-ins too.** Connect a Withings scale once (OAuth): its weight, fat, muscle, water, bone mass and visceral fat land in the same `body` table every hour, on a loop of their own.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 🚴  | **Activities sent to Strava.** Connect Strava once (OAuth, the upload right only): each activity's own FIT file goes there minutes after the watch synced, the breathing and meditation sessions kept off, which Garmin Connect's own link can't do.                                                                                                                                                                                                                                                                                                                                               |
-| 🤖  | **An MCP for Claude.** 67 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, your food diary, your blood tests, what you must remember, your goals, how far you have come, your seasons, and read-only SQL on everything.                               |
+| 🤖  | **An MCP for Claude.** 70 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, your food diary, your blood tests, what you must remember, your goals, how far you have come, your seasons, and read-only SQL on everything.                               |
 | 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                                                                                                                                                                                                                                 |
 | 🍽️  | **A food diary in ten seconds.** A photo of the plate or of the label, or a sentence: Claude names each food, its weight and its values per 100 g, the app does the arithmetic, you correct and add. What is left of the day's target, and the usual foods in one tap.                                                                                                                                                                                                                                                                                                                             |
 | 🩸  | **Blood tests, read with you.** The lab's PDF or its photos, copied line by line and checked by you before anything is kept: what is out of the lab's range, what really changed since the last test (past the marker's normal variation), what can distort it (a hard session, an illness, biotin) and what to ask the doctor. Never a diagnosis.                                                                                                                                                                                                                                                 |
@@ -176,10 +176,11 @@ your server fetches it.
 
 Nothing leaves before you press a button, and the sentence beside it says what does: what you wrote,
 the photo, your goals and, for a question, how they go, your nights, sessions, meals, weight, pains,
-an illness or an injury noted, and notes (« Dis-moi »), a photo or what you wrote (the diary), the
-report (a blood test, with your name if it is on it), a test's values and what can distort them (its
-reading), a goal, its figures and its methods (the plans). Claude only proposes: what it read is
-shown, corrected and saved by you. The app keeps neither the photo nor the PDF. Anthropic keeps an
+an illness or an injury noted, notes and all you keep about yourself (« Dis-moi »), a photo or what
+you wrote (the diary), the report (a blood test, with your name if it is on it), a test's values and
+what can distort them (its reading), a goal, its figures, its methods and what you keep about
+yourself but your health (the plans). Claude only proposes: what it read is shown, corrected and
+saved by you. The app keeps neither the photo nor the PDF. Anthropic keeps an
 exchange 30 days, or 5 years when your account allows training
 ([its page](https://code.claude.com/docs/en/data-usage),
 [the setting](https://claude.ai/settings/data-privacy-controls)). Each question is a program of its
@@ -197,7 +198,7 @@ apps you allowed and revokes any of them. You can also pass the app's password a
 token: `--header "Authorization: Bearer <password>"`.
 
 A tool of an optional part is listed only while that part is on (see below): 18 tools on a fresh
-install, 67 tools with everything on.
+install, 70 tools with everything on.
 
 The server tells every client who it serves (a staff for one endurance athlete), to reply in
 French on Paris time, to read before it writes and to agree with you before any write to Garmin
@@ -206,7 +207,7 @@ or a plan, and where a morning or a weekly review starts. Each tool's descriptio
 topics follow the parts that are on, like the tools.
 
 <details>
-<summary><b>The 67 tools</b></summary>
+<summary><b>The 70 tools</b></summary>
 
 **Your data (read-only)**
 
@@ -317,6 +318,11 @@ topics follow the parts that are on, like the tools.
   semaines ») is read by itself.
 - `memories`: what is late, due today, to come, undated or done, or what a search finds.
 - `change_memory`, `delete_memory`: its words, its date, done or not; forgotten for good.
+- `profile`: what the app keeps about you for good (`data/profile.json`): your week, your equipment, how
+  you eat and train, what you aim for, your health, what worked for you.
+- `save_profile_fact`: one more, proposed: it waits in the app until you keep it, and nothing reads it
+  before.
+- `delete_profile_fact`: one fact, erased.
 
 **Your goals** (`data/goals.json`, read on each call)
 
@@ -445,7 +451,7 @@ one. A part that is off has no page, no link, no MCP tool, no REST route and no 
 | `nutrition` | `/repas`, the food diary (a photo, a sentence, Yazio), `/nutrition`, the food, nutrition and supplement tools, the weight on `/projections` |
 | `strength`  | `/renfo`, the session player, the strength tools                                                                                            |
 | `blood`     | `/bilans`, the blood tests and their tools                                                                                                  |
-| `memory`    | `/memoire`, its box and what is due on the home page, the memory tools                                                                      |
+| `memory`    | `/memoire`, its box and what is due on the home page, what the coach may keep about you, the memory tools                                   |
 | `goals`     | `/objectifs`, the day's actions on the home page, the goal tools                                                                            |
 | `game`      | `/progression`: the levels, the records, the feats and the seasons, `progression`, `seasons`, `save_season`                                 |
 
@@ -598,6 +604,7 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `food/YYYY/<date>.json`                    | a day of the app's own food diary: each food, its meal and what the helping holds       | `/repas`, the MCP       |
 | `blood.json`                               | the blood tests, each with Claude's reading if asked (read on each request, not in SQL) | `/bilans`, the MCP      |
 | `memory.json`                              | the things to remember, their dates, done or not (read on each request, not in SQL)     | `/memoire`, the MCP     |
+| `profile.json`                             | what you keep about yourself, by theme, and what Claude proposes (read on each request) | `/memoire`, the MCP     |
 | `goals.json`                               | the goals, their methods, ticks and values (read on each request, not in SQL)           | `/objectifs`, the MCP   |
 | `seasons.json`                             | the seasons, and what was kept of each (read on each request, not in SQL)               | `/progression`, the MCP |
 | `connect/calendar/YYYY-MM.json`            | a month of the Garmin calendar (scheduled workouts)                                     | sync                    |
@@ -751,6 +758,8 @@ src/
                         all without I/O; blood.ts (the file, the context from the app's data)
   memory/               a French date in a sentence (due.ts), a thing and its lists (thing.ts), both
                         without I/O; memory.ts (the file)
+  profile/              what the owner keeps about themselves (fact.ts), how a question to Claude
+                        carries it (about.ts), both without I/O; profile.ts (the file)
   goals/                a goal and its methods (goal.ts), the adherence and the verdict
                         (adherence.ts), what to try when an action slips (levers.ts), its seven
                         days (challenges.ts), where the pace leads (pace.ts), the one thing to say

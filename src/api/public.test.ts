@@ -27,6 +27,7 @@ import { Ingest } from '../ingest.ts'
 import { DONE_SHOWN } from '../memory/thing.ts'
 import { baseOn, DEFAULT_PLAN, PLAN_PATH } from '../nutrition/plan.ts'
 import type { Phase } from '../nutrition/plan.ts'
+import { Profile } from '../profile/profile.ts'
 import { Settings } from '../settings.ts'
 import { DEFAULT_PROGRAM, phaseOn, PROGRAM_PATH } from '../strength/program.ts'
 import { foodPath } from '../yazio/diary.ts'
@@ -226,6 +227,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'delete_meal',
           'delete_memory',
           'delete_note',
+          'delete_profile_fact',
           'delete_status',
           'delete_workout',
           'find_exercises',
@@ -251,10 +253,12 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'nutrition_today',
           'plan_race',
           'planned_workouts',
+          'profile',
           'progression',
           'remember',
           'save_goal',
           'save_milestone',
+          'save_profile_fact',
           'save_season',
           'schedule_strength',
           'schedule_workout',
@@ -1303,6 +1307,45 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
         expect(yield* call('delete_note', { time: '../races' })).toMatchObject(refusal)
         expect(yield* call('journal', { days: 0 })).toMatchObject(refusal)
+      })
+    )
+  })
+
+  describe('the profile tools', () => {
+    test.effect('propose a fact, read it once it is kept, and erase it over REST', () =>
+      Effect.gen(function* () {
+        const mat = { category: 'equipment', text: 'J’ai un tapis chez moi.' }
+        const said = yield* call('save_profile_fact', mat)
+        expect(said).toMatchObject({
+          isError: false,
+          data: { proposal: { ...mat, source: 'claude', confirmed: false } },
+        })
+        expect(yield* call('profile', {})).toMatchObject({ data: { facts: [] } })
+        expect(yield* call('save_profile_fact', mat)).toMatchObject({
+          isError: true,
+          message: 'Cette information attend déjà d’être relue.',
+        })
+        // Its length is the core's to say, once trimmed
+        const long = (length: number) => ({ ...mat, text: ` ${Str.repeat('a', length)} ` })
+        expect(yield* call('save_profile_fact', long(301))).toMatchObject({
+          isError: true,
+          message: '300 caractères au plus.',
+        })
+        expect(yield* call('save_profile_fact', long(300))).toMatchObject({ isError: false })
+        const [proposal] = yield* Profile.use((profile) => profile.all)
+        if (proposal === undefined) {
+          return expect.fail('nothing waits')
+        }
+        yield* Profile.use((profile) => profile.accept(proposal.id))
+        expect(yield* call('profile', {})).toMatchObject({
+          data: { facts: [{ id: proposal.id, ...mat, source: 'claude', confirmed: true }] },
+        })
+        const erase = request(`/api/profile/${encodeURIComponent(proposal.id)}`, {
+          method: 'DELETE',
+        })
+        expect((yield* erase).status).toBe(200)
+        expect((yield* erase).status).toBe(400)
+        expect(yield* call('profile', {})).toMatchObject({ data: { facts: [] } })
       })
     )
   })

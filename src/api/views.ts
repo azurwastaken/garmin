@@ -554,6 +554,17 @@ export const memory = Effect.gen(function* () {
 })
 export type MemoryView = Effect.Success<typeof memory>
 
+// The /memoire/profil page: what is kept of the owner and what Claude proposes, today, by which a date of
+// another year says it, and the parts on, which say what the coach uses it for
+export const profile = Effect.gen(function* () {
+  return {
+    today: yield* parisToday,
+    facts: yield* Profile.use((service) => service.all),
+    features: (yield* Settings.use((settings) => settings.get)).features,
+  }
+})
+export type ProfileView = Effect.Success<typeof profile>
+
 type WeekGoals = NonNullable<WeekInputs['goals']>
 
 // Those in front, then those nothing was said of
