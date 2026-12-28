@@ -68,7 +68,7 @@ export const Sheet = <M>(
   const count = props.waiting.length
   return h.section
     .key('sheet')
-    .class('card game-paper profile-sheet')
+    .class('card game-paper profile-card profile-sheet')
     .children(
       h.div
         .class('profile-row')
@@ -76,8 +76,12 @@ export const Sheet = <M>(
           h.p.class('kicker').children(Icon(h, 'sparkles', 16), 'Proposition de Claude'),
           h.small(count === 1 ? 'Dernière' : `${count} à lire`)
         ),
-      h.small(`${CATEGORY_LABELS[fact.category]} · ${addedOn(fact, props.today)}`),
-      h.h2(fact.text),
+      h.div
+        .class('profile-told')
+        .children(
+          h.small(`${CATEGORY_LABELS[fact.category]} · ${addedOn(fact, props.today)}`),
+          h.h2(fact.text)
+        ),
       h.small('Le coach pourra s’en servir seulement si tu la gardes.'),
       h.div.class('coach-actions').children(
         h.button
@@ -131,7 +135,7 @@ export const Categories = <M>(
 ) =>
   h.section
     .key('categories')
-    .class('card')
+    .class('card profile-topics')
     .children(
       h.div.class('profile-row').children(
         h.h2('Par thème'),
@@ -173,27 +177,29 @@ const AddFirst = <M>(h: Html.H<M>, look: 'cta' | 'cta quiet') =>
 export const NothingKept = <M>(h: Html.H<M>) =>
   h.section
     .key('categories')
-    .class('card')
+    .class('card profile-card')
     .children(h.h2('Rien en mémoire'), AddFirst(h, 'cta quiet'))
 export const Nothing = <M>(h: Html.H<M>) =>
   h.section
     .key('nothing')
-    .class('card game-paper profile-sheet')
+    .class('card game-paper profile-card profile-sheet')
     .children(
       h.p.class('kicker').children(Icon(h, 'notebook-tabs', 16), 'À mon sujet'),
       h.h2('Rien en mémoire pour l’instant'),
-      h.p(
-        'Tu peux préciser tes horaires, le matériel que tu as chez toi ou ce qui t’aide à tenir une habitude.'
-      ),
+      h.p
+        .class('dose-text')
+        .children(
+          'Tu peux préciser tes horaires, le matériel que tu as chez toi ou ce qui t’aide à tenir une habitude.'
+        ),
       AddFirst(h, 'cta')
     )
 
 // Whose words a form holds, and what saving them allows
-const formSaid = (screen: Writing, today: string) => {
+const formSaid = <M>(h: Html.H<M>, screen: Writing, today: string) => {
   if (screen._tag === 'Add') {
     return {
       whose: 'À mon sujet',
-      note: 'Le coach pourra en tenir compte dans ses réponses.',
+      note: h.small('Le coach pourra en tenir compte dans ses réponses.'),
       submit: 'Ajouter',
     }
   }
@@ -201,12 +207,14 @@ const formSaid = (screen: Writing, today: string) => {
   return fact.confirmed
     ? {
         whose: 'À mon sujet',
-        note: `Ajout le ${addedOn(fact, today)} · ${SOURCES[fact.source]}`,
+        note: h.small(`Ajout le ${addedOn(fact, today)} · ${SOURCES[fact.source]}`),
         submit: 'Enregistrer',
       }
     : {
         whose: 'Proposée par Claude',
-        note: 'En la gardant, tu autorises le coach à utiliser cette version.',
+        note: h.p
+          .class('dose-text')
+          .children('En la gardant, tu autorises le coach à utiliser cette version.'),
         submit: 'Modifier et garder',
       }
 }
@@ -224,14 +232,14 @@ export const FactForm = <M>(
   }
 ) => {
   const { words, write } = props
-  const { whose, note, submit } = formSaid(props.screen, props.today)
+  const { whose, note, submit } = formSaid(h, props.screen, props.today)
   // Refused for its words, rather than by the server
   const wrong = write._tag === 'Failed' && Result.isFailure(factText(words.text))
   // Its own fields are held while it is sent, so that the answer never takes what was typed meanwhile
   const sent = write._tag === 'Pending'
   return h.form
     .key('form')
-    .class('card profile-form')
+    .class('card profile-card')
     .on('submit', () => props.submitted)
     .children(
       h.h2(titleOf(props.screen)),
@@ -270,7 +278,7 @@ export const FactForm = <M>(
       h.div
         .class('profile-row')
         .children(h.small(whose), h.small(`${words.text.length} / ${MAX_FACT}`)),
-      h.p.class('dose-text').children(note),
+      note,
       RefusalLine(h, write),
       h.div.class('coach-actions').children(
         h.button
@@ -279,7 +287,7 @@ export const FactForm = <M>(
           .children(Icon(h, 'check', 18), submit),
         h.button
           .attrs({ type: 'button', 'aria-disabled': held(isSending(write)) })
-          .class('link')
+          .class('game-link')
           .on('click', props.cancelled)
           .children('Annuler')
       )
@@ -300,20 +308,18 @@ export const EraseFact = <M>(
   const holding = held(isSending(props.write))
   return h.section
     .key('erase')
-    .class('card profile-form')
+    .class('card profile-card')
     .children(
       h.p
         .class('kicker')
         .children(Icon(h, ICONS[fact.category], 16), CATEGORY_LABELS[fact.category]),
       h.h2(titleOf(props.screen)),
       h.blockquote(quoted(fact.text)),
-      h.p
-        .class('dose-text')
-        .children(
-          fact.confirmed
-            ? 'Le coach ne pourra plus utiliser cette information. Tes rappels resteront en place.'
-            : 'La proposition disparaîtra sans être ajoutée à ta mémoire.'
-        ),
+      h.small(
+        fact.confirmed
+          ? 'Le coach ne pourra plus utiliser cette information. Tes rappels resteront en place.'
+          : 'La proposition disparaîtra sans être ajoutée à ta mémoire.'
+      ),
       RefusalLine(h, props.write),
       h.div.class('coach-actions').children(
         h.button
@@ -324,7 +330,7 @@ export const EraseFact = <M>(
           .children('Annuler'),
         h.button
           .attrs({ type: 'button', 'aria-disabled': holding })
-          .class('link profile-danger')
+          .class('game-link coach-remove')
           .on('click', props.erased)
           .children(Icon(h, 'trash-2', 18), 'Effacer')
       )
@@ -340,11 +346,13 @@ export const Help = <M>(h: Html.H<M>, features: ReadonlyArray<Feature>) =>
         h.span.class('dose-emblem').children(Icon(h, 'shield-check', 20)),
         h.h3('Ce que le coach utilise')
       ),
-      h.p(
-        `Tes informations enregistrées peuvent servir à adapter les réponses${
-          Arr.contains(features, 'goals') ? ' et les objectifs' : ''
-        }. Tu peux les modifier ou les effacer à tout moment.`
-      ),
+      h.p
+        .class('dose-text')
+        .children(
+          `Tes informations enregistrées peuvent servir à adapter les réponses${
+            Arr.contains(features, 'goals') ? ' et les objectifs' : ''
+          }. Tu peux les modifier ou les effacer à tout moment.`
+        ),
       h.small(
         'Les propositions en attente restent à part. Les rappels datés ont leur propre onglet.'
       )
