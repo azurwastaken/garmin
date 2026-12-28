@@ -2,10 +2,11 @@ import { Array as Arr, Option, Result, Schema } from 'effect'
 import { UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
+import type { Instant } from '../../caffeine/intake.ts'
 import type { Feature } from '../../features.ts'
 import { quoted } from '../../format.ts'
 import { FactCategoryJson, factText, MAX_FACT, CATEGORY_LABELS } from '../../profile/fact.ts'
-import type { Fact, FactCategory, FactWords, KeptFact } from '../../profile/fact.ts'
+import type { Fact, FactCategory, FactWords, KeptFact, Proposal } from '../../profile/fact.ts'
 import { ErrorLine, held, KnownFold } from '../goals/parts.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
@@ -51,6 +52,51 @@ const ICONS: Record<FactCategory, IconName> = {
   goals: 'flag',
   health: 'heart-pulse',
   learned: 'sprout',
+}
+
+// The oldest of Claude's proposals on paper, how many wait beside it
+export const Sheet = <M>(
+  h: Html.H<M>,
+  props: {
+    readonly waiting: Arr.NonEmptyReadonlyArray<Proposal>
+    readonly today: string
+    readonly write: Write
+    readonly kept: (id: Instant) => M
+  }
+) => {
+  const fact = Arr.headNonEmpty(props.waiting)
+  const count = props.waiting.length
+  return h.section
+    .key('sheet')
+    .class('card game-paper profile-sheet')
+    .children(
+      h.div
+        .class('profile-line')
+        .children(
+          h.p.class('kicker').children(Icon(h, 'sparkles', 16), 'Proposition de Claude'),
+          h.small(count === 1 ? 'Dernière' : `${count} à lire`)
+        ),
+      h.small(`${CATEGORY_LABELS[fact.category]} · ${addedOn(fact, props.today)}`),
+      h.h2(fact.text),
+      h.small('Le coach pourra s’en servir seulement si tu la gardes.'),
+      h.div.class('coach-actions').children(
+        h.button
+          .attrs({ type: 'button', 'aria-disabled': held(isSending(props.write)) })
+          .class('primary')
+          .on('click', props.kept(fact.id))
+          .children(Icon(h, 'check', 18), 'Garder'),
+        h.a
+          .ref(Pencil.at(fact.id))
+          .class('game-link')
+          .attr('href', formHref('edit', fact))
+          .children('Modifier'),
+        h.a
+          .ref(Bin.at(fact.id))
+          .class('game-link')
+          .attr('href', formHref('erase', fact))
+          .children('Effacer')
+      )
+    )
 }
 
 const FactLine = <M>(h: Html.H<M>, fact: KeptFact, today: string) =>

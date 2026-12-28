@@ -29,6 +29,13 @@ export class ForgetThings extends UiRpc.CommandService<ForgetThings>()('memory/F
 
 // What is known of the owner, on the tab beside: also what a question says it carries
 
+export class KeepFact extends UiRpc.CommandService<KeepFact>()('memory/KeepFact', {
+  group: WebRpcs,
+  client: Api,
+  tag: 'KeepFact',
+  invalidates: () => [ProfileTag],
+}) {}
+
 export class SaveFact extends UiRpc.CommandService<SaveFact>()('memory/SaveFact', {
   group: WebRpcs,
   client: Api,

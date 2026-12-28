@@ -840,6 +840,8 @@ folded.
   more than the marker's normal variation, what can distort it with its source; Claude's reading when
   asked; a report to import, checked line by line before it is saved.
 - `/memoire`: the box, a search, then what is late, due today, to come, undated and done.
+- `/memoire/profil`: what the coach may count on about you, by theme, added, changed or erased by hand;
+  what Claude proposes waits there, one at a time, until you keep it.
 - `/objectifs`: each goal with its method.
   - An action's dose of the day, noted whole, short, by its amount or with a timer; else its box, or
     what the watch read.

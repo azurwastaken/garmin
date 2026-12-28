@@ -11,7 +11,16 @@ import { Refused } from '../../api/rpcs.ts'
 import type { Feature } from '../../features.ts'
 import type { Facts } from '../../profile/fact.ts'
 import { App } from '../app.ts'
-import { BATCH, FRIDAY, KEPT, MAT, OFFICE, profileTrackerOf } from '../memory/profile-testing.ts'
+import {
+  BATCH,
+  BREAK,
+  FRIDAY,
+  HOB,
+  KEPT,
+  MAT,
+  OFFICE,
+  profileTrackerOf,
+} from '../memory/profile-testing.ts'
 import { AT as MEMORY_AT } from '../memory/testing.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
@@ -116,6 +125,91 @@ describe('À mon sujet', () => {
       yield* play.expect(mat).toExist()
     }).pipe(over(appAt(LIST, KEPT).layer))
   )
+
+  test.effect('one proposal at a time, the oldest first, kept as it is', () => {
+    const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
+    return Effect.gen(function* () {
+      const play = yield* open
+      yield* play.expect(lead).toHaveText('Tu as deux propositions de Claude à relire.')
+      yield* play
+        .expect(sheet)
+        .toHaveText(
+          /Proposition de Claude.*2 à lire.*Matériel · 15 nov\..*J’ai une plaque de cuisson\..*Le coach pourra s’en servir seulement si tu la gardes\..*Garder.*Modifier.*Effacer/su
+        )
+      yield* play.click(button('Garder'))
+      yield* play.expect(said).toHaveText('Information gardée dans Matériel.')
+      yield* play.expect(said).toBeFocused()
+      // The category it went to, alone open; the day it was kept
+      yield* play.expect(link(`Modifier «\u00A0${HOB.text}\u00A0»`)).toExist()
+      yield* play.expect(link(`Modifier «\u00A0${OFFICE.text}\u00A0»`)).toBeAbsent()
+      yield* play
+        .expect(main)
+        .toHaveText(/J’ai une plaque de cuisson\..*Claude · confirmé · 17 nov\./su)
+      yield* play.expect(lead).toHaveText('Il te reste une proposition de Claude à relire.')
+      yield* play.expect(sheet).toHaveText(/Dernière.*Emploi du temps · 16 nov\..*Le mercredi/su)
+      yield* play.click(button('Garder'))
+      yield* play.expect(said).toHaveText('Information gardée dans Emploi du temps.')
+      yield* play.expect(sheet).toBeAbsent()
+      assert.deepStrictEqual(tracker.called, [
+        ['KeepFact', { id: HOB.id }],
+        ['KeepFact', { id: BREAK.id }],
+      ])
+    }).pipe(over(layer))
+  })
+
+  test.effect('sends « Garder » once, and says why a proposal gone meanwhile was not kept', () => {
+    const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+    return Effect.gen(function* () {
+      const play = yield* open
+      tracker.state.after = 1000
+      yield* play.click(button('Garder'))
+      yield* play.expect(button('Garder')).toHaveAttribute('aria-disabled', 'true')
+      yield* play.click(button('Garder'))
+      assert.lengthOf(tracker.called, 1)
+      // Erased from another device
+      tracker.state.facts = KEPT
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(alert).toHaveText('Cette information n’est plus dans ta mémoire.')
+      yield* play.expect(sheet).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('changes a proposal as it is kept, or erases it once asked', () => {
+    const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
+    return Effect.gen(function* () {
+      const play = yield* open
+      yield* follow(play, Locator.inside(sheet, link('Modifier')))
+      yield* play.expect(heading('Modifier la proposition')).toExist()
+      yield* play.expect(lead).toHaveText('Tu choisis ce que le coach peut retenir.')
+      yield* play.expect(field).toHaveValue(HOB.text)
+      yield* play
+        .expect(main)
+        .toHaveText(
+          /Proposée par Claude.*27 \/ 300.*En la gardant, tu autorises le coach à utiliser cette version\..*Modifier et garder.*Annuler/su
+        )
+      yield* play.type(field, 'Je cuisine au gaz.')
+      yield* play.change(theme, 'nutrition')
+      yield* play.click(button('Modifier et garder'))
+      yield* play.expect(said).toHaveText('Information gardée dans Alimentation.')
+      assert.strictEqual(yield* urlNow, LIST)
+      yield* follow(play, Locator.inside(sheet, link('Effacer')))
+      yield* play.expect(heading('Effacer cette proposition ?')).toExist()
+      yield* play
+        .expect(main)
+        .toHaveText(
+          /Emploi du temps.*«\s?Le mercredi, ma pause est plus longue à midi\.\s?».*La proposition disparaîtra sans être ajoutée à ta mémoire\./su
+        )
+      yield* play.expect(button('Annuler')).toBeFocused()
+      yield* play.click(button('Effacer'))
+      yield* play.expect(said).toHaveText('Proposition effacée.')
+      yield* play.expect(said).toBeFocused()
+      yield* play.expect(sheet).toBeAbsent()
+      assert.deepStrictEqual(tracker.called, [
+        ['SaveFact', { id: HOB.id, category: 'nutrition', text: 'Je cuisine au gaz.' }],
+        ['DeleteFact', { id: BREAK.id }],
+      ])
+    }).pipe(over(layer))
+  })
 
   test.effect('adds one, changes it, erases it', () =>
     Effect.gen(function* () {
@@ -258,7 +352,7 @@ describe('À mon sujet', () => {
     }).pipe(over(appAt(`${LIST}?form=edit&id=${encodeURIComponent(BATCH.id)}`, KEPT).layer))
   )
 
-  test.effect('without anything', () =>
+  test.effect('without anything, or with a proposal alone', () =>
     Effect.gen(function* () {
       const play = yield* open.pipe(over(appAt(LIST, []).layer))
       yield* play.expect(lead).toHaveText('Que veux-tu que le coach garde en tête ?')
@@ -267,6 +361,9 @@ describe('À mon sujet', () => {
         .toHaveText(
           /À mon sujet.*Rien en mémoire pour l’instant.*Tu peux préciser tes horaires, le matériel que tu as chez toi ou ce qui t’aide à tenir une habitude\..*Ajouter une information/su
         )
+      const alone = yield* open.pipe(over(appAt(LIST, [HOB]).layer))
+      yield* alone.expect(lead).toHaveText('Il te reste une proposition de Claude à relire.')
+      yield* alone.expect(main).toHaveText(/Garder.*Rien en mémoire.*Ajouter une information/su)
     }).pipe(Effect.scoped)
   )
 

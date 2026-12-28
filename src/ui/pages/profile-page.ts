@@ -4,11 +4,12 @@ import { Command, Component, Head, Router, UiSchema, UiStruct } from 'effect/ui'
 import { Html, HtmlCommand } from 'effect/ui/html'
 
 import type { ProfileView } from '../../api/views.ts'
-import { FactCategoryJson, factText } from '../../profile/fact.ts'
+import { InstantSchema } from '../../caffeine/intake.ts'
+import { FactCategoryJson, factText, waitingOf } from '../../profile/fact.ts'
 import type { FactCategory, Facts, FactWords } from '../../profile/fact.ts'
 import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
-import { DeleteFact, SaveFact } from '../memory/commands.ts'
+import { DeleteFact, KeepFact, SaveFact } from '../memory/commands.ts'
 import {
   Add,
   Bin,
@@ -21,6 +22,7 @@ import {
   NothingKept,
   Pencil,
   RefusalLine,
+  Sheet,
   Stay,
   Categories,
   WriteJson,
@@ -28,6 +30,7 @@ import {
 import type { Write } from '../memory/profile-parts.ts'
 import {
   erasedSaid,
+  keptSaid,
   profileLead,
   savedSaid,
   screenOf,
@@ -40,9 +43,9 @@ import { GetProfile } from '../queries/get-profile.ts'
 import { AppRoute } from '../routes.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
-// « À mon sujet », the second tab of « Mémoire »: what is kept of the owner, by category. A form, or the
-// question before a fact goes, takes its place and has its address: a link opens it, Back closes it. The
-// memory part's.
+// « À mon sujet », the second tab of « Mémoire »: what Claude proposes to keep of the owner, one sheet at a
+// time, then what is kept, by category. A form, or the question before a fact goes, takes their place and has
+// its address: a link opens it, Back closes it. The memory part's.
 
 const TITLE = 'Mémoire'
 const ProfileRoute = AppRoute.subset(['Profile'])
@@ -55,6 +58,7 @@ const ProfileMessage = UiSchema.TaggedEnum({
   Toggled: { category: FactCategoryJson, open: Schema.Boolean },
   Typed: { words: WordsJson },
   Submitted: {},
+  ClickedKeep: { id: InstantSchema },
   ClickedErase: {},
   ClickedCancel: {},
   // shown: the category it went to, then the only one open
@@ -107,12 +111,20 @@ const ModelJson = Schema.Struct({
 })
 type Model = typeof ModelJson.Type
 
-const Listed = (h: H, { facts, today }: ProfileView, { open }: Model) => {
+const Listed = (h: H, { facts, today }: ProfileView, { open, write }: Model) => {
+  const waiting = waitingOf(facts)
   const categories = categoriesOf(facts)
-  if (facts.length === 0) {
+  if (categories.length === 0 && waiting.length === 0) {
     return [Nothing(h)]
   }
   return [
+    Arr.isReadonlyArrayNonEmpty(waiting) &&
+      Sheet(h, {
+        waiting,
+        today,
+        write,
+        kept: (id) => ProfileMessage.ClickedKeep({ id }),
+      }),
     categories.length === 0
       ? NothingKept(h)
       : Categories(h, {
@@ -174,6 +186,7 @@ const Loaded = (h: H, view: ProfileView, model: Model) => {
         .class('profile-said')
         .attrs({ role: 'status', tabindex: '-1' })
         .children(Icon(h, 'circle-check', 18), write.said),
+    // « Garder » refused: its sheet may be gone
     screen._tag === 'List' && RefusalLine(h, write),
     h.div
       .key('board')
@@ -249,6 +262,17 @@ const ProfilePageNoDeps = Html.component({
             ),
         })
       },
+      ClickedKeep: ({ id }) => {
+        const proposal = Arr.findFirst(waitingOf(facts), (fact) => fact.id === id)
+        return isPending || Option.isNone(proposal)
+          ? $.model
+          : sending.run(
+              KeepFact.make({ id }).pipe(
+                Command.match(answered(keptSaid(proposal.value.category), proposal.value.category)),
+                Command.afterRefetch(REFETCH_BUDGET)
+              )
+            )
+      },
       ClickedErase: () =>
         isPending || screen._tag !== 'Erase'
           ? $.model
@@ -289,5 +313,5 @@ const ProfilePageNoDeps = Html.component({
 })
 
 export const ProfilePage = ProfilePageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(DeleteFact.layer, SaveFact.layer))
+  Component.provide(Layer.mergeAll(DeleteFact.layer, KeepFact.layer, SaveFact.layer))
 )
