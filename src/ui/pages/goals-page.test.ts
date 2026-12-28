@@ -129,6 +129,21 @@ describe('GoalsPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('says the season under way on the card of a goal it puts in front, alone', () => {
+    const { layer } = page([WALKING, READING], {
+      season: { name: 'Cap sur l’hiver', week: 8, weeks: 12, goals: [GOAL] },
+    })
+    const link = HtmlLocator.role('link', { name: 'Cap sur l’hiver, semaine 8 sur 12' })
+    return Effect.gen(function* () {
+      const play = yield* pageOf()
+      yield* play.expect(link).toHaveCount(1)
+      yield* play
+        .expect(Locator.inside(slot('Lire tous les soirs'), link))
+        .toHaveAttribute('href', '/progression')
+      yield* play.expect(text('Cap sur l’hiver · Sem. 8 sur 12')).toExist()
+    }).pipe(over(layer))
+  })
+
   test.effect('shows the goal its address names', () => {
     const { layer } = page([WALKING, READING])
     return Effect.gen(function* () {

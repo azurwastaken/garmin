@@ -56,7 +56,7 @@ const FIELDS = {
   note: Schema.NullOr(Text(500)),
 }
 
-export const SeasonJson = Schema.Struct({
+const SeasonJson = Schema.Struct({
   id: InstantSchema,
   ...FIELDS,
   review: Schema.NullOr(Schema.Struct({ written_on: StatusDay, summary: SummaryJson })),
@@ -179,7 +179,7 @@ const seasonOf = (seasons: SeasonList, id: Instant): Result.Result<Season, strin
     () => GONE
   )
 
-const byDates = Order.mapInput(Order.String, ({ from }: Season) => from)
+export const byDates = Order.mapInput(Order.String, ({ from }: Season) => from)
 
 // A season put on file, a new one for no id: what is not said stays
 export const savedSeason = (

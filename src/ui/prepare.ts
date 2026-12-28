@@ -28,6 +28,8 @@ import { ProjectionsPage } from './pages/projections-page.ts'
 import { RacePage } from './pages/race-page.ts'
 import { RacesPage } from './pages/races-page.ts'
 import { RunsPage } from './pages/runs-page.ts'
+import { SeasonPage } from './pages/season-page.ts'
+import { SeasonReviewPage } from './pages/season-review-page.ts'
 import { SaveSettings, SettingsPage } from './pages/settings-page.ts'
 import { SleepPage } from './pages/sleep-page.ts'
 import { StrengthExercisesPage } from './pages/strength-exercises-page.ts'
@@ -52,6 +54,8 @@ import { GetProjections } from './queries/get-projections.ts'
 import { GetRace } from './queries/get-race.ts'
 import { GetRaces } from './queries/get-races.ts'
 import { GetRuns } from './queries/get-runs.ts'
+import { GetSeasonReview } from './queries/get-season-review.ts'
+import { GetSeasons } from './queries/get-seasons.ts'
 import { GetSettings } from './queries/get-settings.ts'
 import { GetSleep } from './queries/get-sleep.ts'
 import { GetStrengthLibrary } from './queries/get-strength-library.ts'
@@ -87,7 +91,9 @@ export const prepare = (settings: SettingsJson) =>
     Races: (route) => [Router.page(RacesPage, { route })],
     Race: (route) => [Router.page(RacePage, { route })],
     Goals: (route) => [Router.page(GoalsPage, { route })],
-    Progression: () => [Router.page(ProgressionPage)],
+    Progression: (route) => [Router.page(ProgressionPage, { route })],
+    Season: (route) => [Router.page(SeasonPage, { route })],
+    SeasonReview: (route) => [Router.page(SeasonReviewPage, { route })],
     Projections: () => [Router.page(ProjectionsPage)],
     Analyses: (route) => [Router.page(AnalysesPage, { route })],
     Body: (route) => [Router.page(BodyPage, { route })],
@@ -131,6 +137,8 @@ export const PagesLayer = Layer.mergeAll(
   GetRace.layer,
   GetRaces.layer,
   GetRuns.layer,
+  GetSeasonReview.layer,
+  GetSeasons.layer,
   GetSettings.layer,
   GetSleep.layer,
   GetStrength.layer,

@@ -37,6 +37,8 @@ const appAt = (url: string, initial: SettingsJson, calls: Parameters<typeof apiO
       SaveSettings: (next) => Effect.sync(() => (settings = next)),
       Runs: refused,
       Progression: refused,
+      Seasons: refused,
+      SeasonReview: refused,
       Projections: refused,
       Sleep: refused,
       FoodDay: refused,
@@ -407,6 +409,38 @@ describe('App', () => {
       yield* play.expect(HtmlLocator.role('navigation', { name: 'Santé' })).toBeAbsent()
       yield* play.expect(placeIn('health')).toHaveAttribute('aria-current', 'page')
     }).pipe(over(appAt('/sleep', { theme: 'classic', features: [] })))
+  )
+
+  // A page of the place stands for them, which their own address would not tell
+  test.effect.each([
+    { url: '/progression/saison', shows: 'Créer une saison' },
+    { url: '/progression/bilan', shows: 'Bilan introuvable' },
+  ])('lights « Progression » over the pages under it: $url', ({ url, shows }) =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.expect(title(shows)).toExist()
+      const lit = Locator.and(
+        HtmlLocator.role('link', { name: 'Progression' }),
+        Locator.attr('aria-current', 'true')
+      )
+      yield* play
+        .expect(Locator.inside(HtmlLocator.role('navigation', { name: 'Cap' }), lit))
+        .toHaveAttribute('href', '/progression')
+      yield* play
+        .expect(Locator.inside(Locator.className('place-pages'), lit))
+        .toHaveAttribute('href', '/progression')
+      yield* play.expect(placeIn('ahead')).toHaveAttribute('aria-current', 'true')
+      yield* play.expect(Locator.attr('aria-current', 'page')).toBeAbsent()
+    }).pipe(over(appAt(url, { theme: 'refuge', features: ['goals', 'game'] })))
+  )
+
+  test.effect.each(['/progression/saison', '/progression/bilan'])(
+    'does not know %s while their part is off',
+    (url) =>
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+        yield* play.expect(title('Page introuvable')).toExist()
+      }).pipe(over(appAt(url, { theme: 'refuge', features: ['goals'] })))
   )
 
   test.effect('lights the place of a page under its pages, with no switch over it', () =>

@@ -51,7 +51,24 @@ export const AppRoute = Route.union({
   Goals: Route.make('/objectifs', {
     search: { goal: Schema.optional(InstantSchema), milestones: Schema.optional(InstantSchema) },
   }),
-  Progression: Route.make('/progression'),
+  // The season a list opens on, and what was just done of one
+  Progression: Route.make('/progression', {
+    search: { season: Schema.optional(InstantSchema), said: Schema.optional(SaidJson) },
+  }),
+  // One season's form, a new one's without an id. boss: its tests' list open; from: where it goes back to
+  Season: Route.make('/progression/saison', {
+    search: {
+      id: Schema.optional(InstantSchema),
+      boss: Schema.optional(Schema.Boolean),
+      from: Schema.optional(Schema.Literal('review')),
+    },
+  }),
+  SeasonReview: Route.make('/progression/bilan', {
+    search: {
+      id: Schema.optional(InstantSchema),
+      said: Schema.optional(Schema.Literal('changed')),
+    },
+  }),
   Projections: Route.make('/projections'),
   Analyses: Route.make('/analyses', {
     search: { days: withDefault(Schema.Literals(ANALYSIS_PERIODS), 90) },
@@ -113,6 +130,20 @@ export const goalHref = (goal: Instant) =>
 export const milestonesId = (goal: Instant) => `jalons-${goal}`
 export const milestonesHref = (goal: Instant) =>
   `${AppRoute.Goals.href({ search: { milestones: goal } })}#${milestonesId(goal)}`
+// A season's line in the lists of its page
+export const seasonId = (season: Instant) => `saison-${season}`
+export const seasonHref = (season: Instant, said?: Said) =>
+  `${AppRoute.Progression.href({ search: { season, said } })}#${seasonId(season)}`
+// The tests a season's form offers, their list open
+export const BOSSES_ID = 'boss'
+export const bossesHref = (season: Instant) =>
+  `${AppRoute.Season.href({ search: { id: season, boss: true } })}#${BOSSES_ID}`
+
+// The page that stands for one under it, in its place's list
+export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
+  Season: 'Progression',
+  SeasonReview: 'Progression',
+}
 
 // The optional part of the app a page belongs to (see features.ts): not found while it is off
 export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
@@ -120,6 +151,8 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   Race: 'races',
   Goals: 'goals',
   Progression: 'game',
+  Season: 'game',
+  SeasonReview: 'game',
   Memory: 'memory',
   // The nights' analysis, the sleep part's; its café section with the caffeine part too
   Analyses: 'sleep',

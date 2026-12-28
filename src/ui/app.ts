@@ -31,6 +31,8 @@ import { ProjectionsPage } from './pages/projections-page.ts'
 import { RacePage } from './pages/race-page.ts'
 import { RacesPage } from './pages/races-page.ts'
 import { RunsPage } from './pages/runs-page.ts'
+import { SeasonPage } from './pages/season-page.ts'
+import { SeasonReviewPage } from './pages/season-review-page.ts'
 import { SettingsPage } from './pages/settings-page.ts'
 import { SetupPage } from './pages/setup-page.ts'
 import { SleepPage } from './pages/sleep-page.ts'
@@ -41,7 +43,7 @@ import { StrengthSessionPage } from './pages/strength-session-page.ts'
 import { WeekPage } from './pages/week-page.ts'
 import { PagesLayer, prepare } from './prepare.ts'
 import { GetSettings } from './queries/get-settings.ts'
-import { AppRoute, BARE, FEATURE_OF } from './routes.ts'
+import { AppRoute, BARE, FEATURE_OF, UNDER } from './routes.ts'
 import { SayBox } from './say/say-box.ts'
 
 // The app's root: the route, the chrome around the page and the page itself. One navigation, the
@@ -64,11 +66,19 @@ const PATIENCE = '1 second'
 const settingsOf = (read: AsyncResult.AsyncResult<SettingsJson, unknown>): SettingsJson =>
   AsyncResult.getOrElse(read, () => ({ theme: DEFAULT_THEME, features: [] }))
 
+// Its own page, or one under it, which its address alone would not tell
+const currentOf = ({ route }: Page, current: AppRoute['_tag']) => {
+  if (route === current) {
+    return 'page'
+  }
+  return route === UNDER[current] ? 'true' : undefined
+}
+
 const PageLink = <M>(h: Html.H<M>, page: Page, current: AppRoute['_tag']) =>
   h.a
     .key(page.href)
     .attr('href', page.href)
-    .attr('aria-current', page.route === current ? 'page' : undefined)
+    .attr('aria-current', currentOf(page, current))
     .children(page.label)
 
 // The pages of where one is, in the sidebar or, in Refuge, on the bar's second line
@@ -111,7 +121,7 @@ const PagesStrip = <M>(
 ) =>
   shown !== 'Home' &&
   place.pages.length > 1 &&
-  Arr.some(place.pages, (page) => page.route === shown) &&
+  Arr.some(place.pages, (page) => page.route === (UNDER[shown] ?? shown)) &&
   h.nav
     .class('strip')
     .attr('aria-label', place.label)
@@ -244,7 +254,11 @@ const AppNoDeps = Html.component({
             Races: (route) => RacesPage(h, { key, props: { route } }),
             Race: (route) => RacePage(h, { key, props: { route } }),
             Goals: (route) => GoalsPage(h, { key, props: { route } }),
-            Progression: () => ProgressionPage(h, { key }),
+            Progression: (route) => ProgressionPage(h, { key, props: { route } }),
+            Season: (route) => SeasonPage(h, { key, props: { route } }),
+            // By its season too: what is said or written of one is never another's
+            SeasonReview: (route) =>
+              SeasonReviewPage(h, { key: `${key} ${route.search.id ?? ''}`, props: { route } }),
             Projections: () => ProjectionsPage(h, { key }),
             Analyses: (route) => AnalysesPage(h, { key, props: { route } }),
             Body: (route) => BodyPage(h, { key, props: { route } }),

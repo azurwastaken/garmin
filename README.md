@@ -860,9 +860,16 @@ folded.
     « J'ai dîné » and a meal at another time, today's meals (each deletable).
   - The stages and the schedule night by night.
   - HRV against its baseline, and body battery.
-- `/progression`: how far each domain has come, in three views: a ring and a level a domain, opened
-  on what the next one asks and on its measures; the records of the goals and of the lifts; the
-  feats earned, and those on their way.
+- `/progression`: the season under way, a point a week along its trail, beside its next race or
+  milestone and how much of what prepares it is done; the seasons to come and those that are over.
+  Then how far each domain has come, in three views: a ring and a level a domain, opened on what
+  the next one asks and on its measures; the records of the goals and of the lifts; the feats
+  earned, and those on their way.
+- `/progression/saison`: a season's name, its dates, the goals it puts in front, its races and
+  milestones, and the way to delete it.
+- `/progression/bilan`: a season that is over: what was held of each goal in front, before and after
+  a change of method, what came of its races and milestones, its records, and what you keep of it in
+  your own words. Claude drafts them on a button that says what leaves, and nothing is kept unread.
 - `/races`, `/races/$slug`: the races you prepare, a GPX upload, then one race:
   - Its course in 3D on its relief (MapLibre, no basemap vendor), colored by grade, with a flight
     along it; on IGN's aerial photos (Satellite, the default) or the relief tinted by altitude.

@@ -5,6 +5,7 @@ import { Html, HtmlCommand } from 'effect/ui/html'
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import { shortDate, unbroken, withYear } from '../../format.ts'
+import type { SeasonTag } from '../../game/seasons.ts'
 import { shareOf } from '../../goals/adherence.ts'
 import type { Verdict } from '../../goals/adherence.ts'
 import { actionWords, amountWords, doseOf, PlanJson } from '../../goals/goal.ts'
@@ -12,7 +13,9 @@ import type { Action, Metric, Plan } from '../../goals/goal.ts'
 import type { GoalView, Tried } from '../../goals/plans.ts'
 import { AskNote } from '../assistant/ask-note.ts'
 import { RevealPanel } from '../body/reveal-panel.ts'
+import { tagWords } from '../game/season-words.ts'
 import { Icon } from '../kit/icons.ts'
+import { AppRoute } from '../routes.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { ActionBlock } from './action-block.ts'
@@ -22,7 +25,7 @@ import { FormsFold } from './compare.ts'
 import { GoalForm } from './goal-form.ts'
 import { MeasureFold } from './measure-fold.ts'
 import { FoundAgain } from './nudge.ts'
-import { ErrorLine, Fold } from './parts.ts'
+import { ErrorLine, Fold, Words } from './parts.ts'
 import { Path } from './path.ts'
 import { Variants } from './variants.ts'
 import {
@@ -132,6 +135,17 @@ const steppedOf = (goal: GoalView) => {
         to: { ...rest, dose: { ...dose, target: advice.to } },
       }
 }
+
+// The season under way, which puts it in front
+const InSeason = (h: H, season: SeasonTag) =>
+  h.a
+    .class('season-tag')
+    .attr('href', AppRoute.Progression.href())
+    .children(
+      Icon(h, 'flag', 17),
+      h.span.children(Words(h, tagWords(season))),
+      Icon(h, 'chevron-right', 17)
+    )
 
 const RADIUS = 42
 
@@ -377,6 +391,8 @@ const GoalCardNoDeps = Html.component({
     today: Schema.String,
     metrics: Json<ReadonlyArray<Metric>>(),
     assistant: Schema.Boolean,
+    // The one under way, when it puts this goal in front
+    season: Json<SeasonTag | null>(),
     // For its milestones (path.ts)
     asked: Schema.Boolean,
     progression: Schema.Boolean,
@@ -509,7 +525,7 @@ const GoalCardNoDeps = Html.component({
     })
   },
   view: (h, model) => {
-    const { goal, today, metrics, assistant, asked, progression } = h.props
+    const { goal, today, metrics, assistant, season, asked, progression } = h.props
     const { pending, error, notice } = model
     const { followed, measure } = goal
     const verdict = followed?.verdict ?? null
@@ -570,6 +586,7 @@ const GoalCardNoDeps = Html.component({
       goal.by !== null && h.p.class('kicker').children(byWords(goal.by, today)),
       h.h2(goal.title),
       goal.why !== null && h.p.class('sub').children(whyWords(goal.why)),
+      season !== null && InSeason(h, season),
       notice !== null &&
         h.p.ref(Notice).key('notice').class('dose-hint').attr('tabindex', '-1').children(notice),
       form !== null &&

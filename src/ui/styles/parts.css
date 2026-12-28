@@ -318,7 +318,8 @@ a.cta.quiet {
 :is(button.secondary, a.cta.quiet):hover:not(:disabled, [aria-disabled='true']) {
   background: color-mix(in srgb, var(--wash) 90%, var(--ink));
 }
-button.small {
+button.small,
+a.cta.small {
   min-height: 44px;
   padding: 0 16px;
   font-size: 14px;

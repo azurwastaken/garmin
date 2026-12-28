@@ -7,6 +7,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import type { GameView } from '../../game/game.ts'
+import { NO_SEASON } from '../game/testing-seasons.ts'
 import {
   COMEBACK,
   ENDURANCE,
@@ -18,20 +19,24 @@ import {
   READING_RECORDS,
   VIEW,
 } from '../game/testing.ts'
+import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
 import { ProgressionPage } from './progression-page.ts'
 
 // The /progression page on a test host, over a made-up view of Thursday 24 December 2026
 
+// (its seasons: progression-seasons.test.ts)
 const page = (over: Partial<GameView> = {}, calls: Parameters<typeof apiOf>[0] = {}) =>
-  apiOf({ Progression: () => Effect.succeed({ ...VIEW, ...over }), ...calls }).pipe(
-    Layer.provideMerge(TestHost.layer())
-  )
+  apiOf({
+    Progression: () => Effect.succeed({ ...VIEW, ...over }),
+    Seasons: () => Effect.succeed(NO_SEASON),
+    ...calls,
+  }).pipe(Layer.provideMerge(TestHost.layer()))
 
 const lead = Locator.className('lead')
 const button = (name: string) => HtmlLocator.role('button', { name })
-const h2 = HtmlLocator.role('heading', { level: 2 })
+const h2 = Locator.inside(Locator.className('game-grid'), HtmlLocator.role('heading', { level: 2 }))
 const aside = HtmlLocator.role('complementary')
 const domains = Locator.className('game-domain')
 const feats = Locator.className('game-feat')
@@ -50,7 +55,7 @@ const textsOf = ({ root }: Shown, locator: Locator.Locator) =>
 describe('ProgressionPage', () => {
   test.effect('shows its title until the levels arrive', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       assert.strictEqual(play.root.head().title, 'Progression')
       yield* play.expect(HtmlLocator.role('heading', { name: 'Progression', level: 1 })).toExist()
       yield* play.expect(text('Chargement…')).toExist()
@@ -60,7 +65,7 @@ describe('ProgressionPage', () => {
 
   test.effect('says so when they do not load', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       yield* play.expect(HtmlLocator.role('alert')).toHaveText('La progression ne se charge pas.')
     }).pipe(
       over(
@@ -71,7 +76,7 @@ describe('ProgressionPage', () => {
 
   test.effect('gives each domain its own level, in its colour, and what the next one asks', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       // A figure and its word are never apart at the end of a line
       assert.deepStrictEqual(textsOf(play, lead), [
         'Tu as cumulé 32\u00A0h sur «\u00A0Apprendre le piano\u00A0».',
@@ -112,7 +117,7 @@ describe('ProgressionPage', () => {
 
   test.effect('draws the way to the next level, its ends round while they are apart', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       const arcs = Locator.className('arc')
       const drawn = (percent: number) =>
         Locator.and(arcs, Locator.attr('stroke-dasharray', `${percent} 100`))
@@ -142,7 +147,7 @@ describe('ProgressionPage', () => {
     'opens a domain on the days it reads and its measures, a goal’s on its milestones',
     () =>
       Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(ProgressionPage, {})
+        const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
         const measures = Locator.className('game-measures')
         assert.deepStrictEqual(textsOf(play, measures), [
           'Depuis le début de l’objectifDurée cumulée 32 h sur 30 hJalons validés 2 sur 3Voir les jalons',
@@ -164,7 +169,7 @@ describe('ProgressionPage', () => {
 
   test.effect('has three views, one shown at a time, the sentence with it', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       yield* play.expect(HtmlLocator.role('heading', { level: 1 })).toHaveCount(1)
       yield* play.expect(HtmlLocator.role('group', { name: 'Progression' })).toExist()
       yield* play.expect(button('Domaines')).toHaveAttribute('aria-pressed', 'true')
@@ -191,7 +196,7 @@ describe('ProgressionPage', () => {
     'gives the records of each goal, then of the lifts, and nothing it does not have',
     () =>
       Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(ProgressionPage, {})
+        const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
         yield* play.click(button('Records'))
         const cards = Locator.className('game-records')
         assert.deepStrictEqual(textsOf(play, cards), [
@@ -203,13 +208,16 @@ describe('ProgressionPage', () => {
         yield* play.expect(Locator.and(cards, Locator.className('game-paper'))).toHaveCount(1)
         yield* play.expect(HtmlLocator.role('rowheader', { name: 'Presse à cuisses' })).toExist()
         // Beside, the latest feat and how to read a level
-        assert.deepStrictEqual(textsOf(play, Locator.inside(aside, h2)), ['Dernier haut fait'])
+        assert.deepStrictEqual(
+          textsOf(play, Locator.inside(aside, HtmlLocator.role('heading', { level: 2 }))),
+          ['Dernier haut fait']
+        )
       }).pipe(over(page()))
   )
 
   test.effect('counts one week in a row as one', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       yield* play.click(button('Records'))
       yield* play
         .expect(Locator.className('game-records'))
@@ -221,7 +229,7 @@ describe('ProgressionPage', () => {
 
   test.effect('puts the feats earned first, the latest on top, then how far the others are', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       yield* play.click(button('Hauts faits'))
       assert.deepStrictEqual(textsOf(play, h2), [
         'Hauts faits obtenus',
@@ -259,7 +267,7 @@ describe('ProgressionPage', () => {
     'shows the latest of the two other views beside, and leads there with the focus',
     () =>
       Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(ProgressionPage, {})
+        const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
         const cards = Locator.inside(aside, Locator.className('card'))
         // Its week began last
         assert.deepStrictEqual(textsOf(play, cards), [
@@ -294,7 +302,7 @@ describe('ProgressionPage', () => {
     },
   ])('says how long the latest week was, the $day', ({ best_week, day, told, its }) =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       yield* play
         .expect(Locator.inside(aside, Locator.className('game-paper')))
         .toHaveText(
@@ -305,7 +313,7 @@ describe('ProgressionPage', () => {
 
   test.effect('gives the lifts, and a share of the weight to the hundredth, without a goal', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       yield* play.click(button('Records'))
       yield* play.expect(h2).toHaveText('Renfo')
       yield* play.expect(HtmlLocator.role('rowheader')).toHaveCount(2)
@@ -324,7 +332,7 @@ describe('ProgressionPage', () => {
 
   test.effect('waits for a first day without a record nor a feat', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       yield* play.expect(lead).toHaveText('Tes domaines prendront forme au fil des jours.')
       assert.deepStrictEqual(textsOf(play, Locator.className('game-measures')), [
         'En attente des premières données.Voir les jalons',
@@ -355,7 +363,7 @@ describe('ProgressionPage', () => {
 
   test.effect('says nothing of the goals to who has the strength alone', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       yield* play.expect(text('Pour un objectif')).toBeAbsent()
       yield* play.click(button('Records'))
       yield* play
@@ -381,7 +389,7 @@ describe('ProgressionPage', () => {
 
   test.effect('lists the feats once a domain has its measure, all of them to do', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       yield* play.click(button('Hauts faits'))
       yield* play.expect(lead).toHaveText('Voici comment obtenir ton premier haut fait.')
       yield* play.expect(h2).toHaveText('En cours')
@@ -391,7 +399,7 @@ describe('ProgressionPage', () => {
 
   test.effect('lists them from the first day to who has no goal yet', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       yield* play.click(button('Hauts faits'))
       yield* play.expect(h2).toHaveText('En cours')
       yield* play.expect(text('Valide un premier jalon dans un objectif.')).toExist()
@@ -403,7 +411,7 @@ describe('ProgressionPage', () => {
 
   test.effect('keeps a feat earned on a page without a measure', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       yield* play.click(button('Hauts faits'))
       yield* play.expect(h2).toHaveText('Hauts faits obtenus')
     }).pipe(over(page({ ...FRESH, feats: [FIRST_MILESTONE] })))
@@ -411,7 +419,7 @@ describe('ProgressionPage', () => {
 
   test.effect('is the levels alone while neither the goals nor the strength are on', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ProgressionPage, {})
+      const play = yield* HtmlPlay.make(ProgressionPage, { route: AppRoute.Progression() })
       yield* play
         .expect(lead)
         .toHaveText('Retrouve les chiffres qui déterminent ton niveau dans chaque domaine.')

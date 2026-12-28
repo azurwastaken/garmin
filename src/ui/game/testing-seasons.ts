@@ -140,6 +140,8 @@ export const SEASONS: SeasonsView = {
   choices: CHOICES,
 }
 
+export const NO_SEASON: SeasonsView = { ...SEASONS, head: null, ahead: [], past: [] }
+
 // The same season read on the day after its end: three tests won, one goal held, three records
 const formOf = (cue: string, done: number) => ({
   text: 'Lire',

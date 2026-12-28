@@ -1434,6 +1434,15 @@
     --sheet: 16px 20px;
   }
 }
+/* A season's sheets stand in two even columns, each with more room; the next one keeps to its line */
+@media (min-width: 1024px) {
+  :root :is(.season-pair, .season-form, .season-summary) {
+    --sheet: 24px;
+  }
+  :root .season-queue {
+    --sheet: 12px 24px 16px;
+  }
+}
 :root
   :is(
     /* the day */
