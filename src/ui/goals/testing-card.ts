@@ -40,6 +40,7 @@ export const CardPage = Html.component({
             today: view.today,
             metrics: view.metrics,
             assistant: view.assistant,
+            about: view.about,
             season: view.season,
             asked: false,
             progression: view.progression,

@@ -342,6 +342,7 @@ export const goalsTrackerOf = (initial: GoalList, over: Partial<GoalsView> = {})
     progression: false,
     season: null,
     assistant: true,
+    about: false,
     ...over,
   })
   const calls = {

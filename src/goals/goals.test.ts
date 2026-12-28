@@ -397,7 +397,7 @@ layer(goalsOver(signedIn))('Goals', (test) => {
       yield* TestClock.setTime(Date.parse('2027-01-10T10:00:00.000Z'))
       yield* service.start(goal.id, planNamed('Dix pages'))
       const before = yield* service.views
-      const plans = yield* service.propose(goal.id)
+      const plans = yield* service.propose(goal.id, [])
       expect(plans).toStrictEqual(PLANS)
       expect(yield* service.views).toStrictEqual(before)
       const run = Arr.last(claude.runs)
@@ -451,7 +451,7 @@ layer(goalsOver(signedIn))('the variants of an action', (test) => {
       })
       const [action = goal.id] = Arr.map(started.method?.actions ?? [], (one) => one.id)
       const before = yield* service.views
-      expect(yield* service.vary(goal.id, action)).toStrictEqual(VARIANTS)
+      expect(yield* service.vary(goal.id, action, [])).toStrictEqual(VARIANTS)
       expect(yield* service.views).toStrictEqual(before)
       const run = Arr.last(claude.runs)
       expect(run._tag === 'Some' && Str.includes(run.value.input, 'après le café')).toBe(true)
@@ -459,7 +459,7 @@ layer(goalsOver(signedIn))('the variants of an action', (test) => {
       const schema = run._tag === 'Some' ? Arr.join(run.value.args, ' ') : ''
       expect(schema).toContain('bedtime')
       expect(schema).not.toContain('protein_g')
-      expect(yield* Effect.exit(service.vary(goal.id, instantOf(0)))).toStrictEqual(
+      expect(yield* Effect.exit(service.vary(goal.id, instantOf(0), []))).toStrictEqual(
         Exit.fail(
           expect.objectContaining({ message: 'Cette action n’est plus dans la méthode suivie.' })
         )
@@ -474,7 +474,7 @@ layer(goalsOver(Assistant.layer.pipe(Layer.provide(claude.layer))))(
     test.effect('says how to do without the subscription', () =>
       Effect.gen(function* () {
         const goal = yield* newGoal
-        const exit = yield* Effect.exit((yield* Goals).propose(goal.id))
+        const exit = yield* Effect.exit((yield* Goals).propose(goal.id, []))
         expect(exit).toStrictEqual(
           Exit.fail(expect.objectContaining({ _tag: 'AssistantError', code: 'off' }))
         )

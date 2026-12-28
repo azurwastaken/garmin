@@ -145,6 +145,7 @@ const Loaded = (
                     today: view.today,
                     metrics: view.metrics,
                     assistant: view.assistant,
+                    about: view.about,
                     season: view.season?.goals.includes(one.id) === true ? view.season : null,
                     asked: one.id === milestones,
                     progression: view.progression,

@@ -22,6 +22,7 @@ import { Memory } from './memory/memory.ts'
 import { Statuses } from './morning/statuses.ts'
 import { Nutrition } from './nutrition/nutrition.ts'
 import { OAuth } from './oauth/oauth.ts'
+import { Profile } from './profile/profile.ts'
 import { Areas } from './races/areas.ts'
 import { Races } from './races/races.ts'
 import { Terrain } from './races/terrain.ts'
@@ -96,6 +97,8 @@ export const Services = Seasons.layer.pipe(
       // The blood tests, which Claude explains when asked: its layer is built once, the one below
       Blood.layer.pipe(Layer.provide(Assistant.layer)),
       Memory.layer,
+      // What the app knows of its owner, told while the memory part is on
+      Profile.layer.pipe(Layer.provide(Settings.layer)),
       Caffeine.layer,
       Meals.layer,
       Races.layer.pipe(Layer.provideMerge(Areas.layer), Layer.provideMerge(Terrain.layer)),

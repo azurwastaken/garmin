@@ -64,6 +64,7 @@ const T2 = instantOf(AT + 1)
 const serverOf = (options: {
   readonly assistant?: boolean
   readonly features?: ReadonlyArray<Feature>
+  readonly about?: boolean
   readonly say?: () => Effect.Effect<Said, Refused>
   // The period of its key a status kept rewrites
   readonly replaced?: StatusPeriod
@@ -80,7 +81,11 @@ const serverOf = (options: {
     })
   const layer = apiOf({
     SayBox: () =>
-      Effect.succeed({ assistant: options.assistant ?? true, features: options.features ?? ALL }),
+      Effect.succeed({
+        assistant: options.assistant ?? true,
+        features: options.features ?? ALL,
+        about: options.about ?? false,
+      }),
     Say: (payload) =>
       Effect.flatMap(log('Say', payload, null), () =>
         (options.say ?? (() => Effect.succeed(said)))()
@@ -154,7 +159,7 @@ describe('SayBox', () => {
       yield* play.click(button('Envoyer'))
       expect(server.calls[0]).toStrictEqual([
         'Say',
-        { text: 'deux œufs, un café, rappeler le garage lundi matin', photo: null },
+        { text: 'deux œufs, un café, rappeler le garage lundi matin', photo: null, about: false },
       ])
       // Its words stay over what was made of them
       yield* play
@@ -693,15 +698,46 @@ describe('SayBox', () => {
     }).pipe(over(server.layer))
   })
 
+  test.effect('sends with a question what its sentence said of the reader', () => {
+    const server = serverOf({ about: true })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'je peux courir ?')
+      yield* play
+        .expect(Locator.className('ask-sent'))
+        .toHaveText(/ce que tu gardes à ton sujet \(santé comprise\)/u)
+      yield* play.click(button('Envoyer'))
+      expect(server.calls[0]).toStrictEqual([
+        'Say',
+        { text: 'je peux courir ?', photo: null, about: true },
+      ])
+    }).pipe(over(server.layer))
+  })
+
   test.effect('names what a question sends, of the parts on, its photo too', () =>
     Effect.sync(() => {
-      expect(leavesOf('je peux courir ?', true, ['today', 'body', 'nutrition', 'memory'])).toBe(
+      expect(
+        leavesOf('je peux courir ?', true, {
+          about: false,
+          features: ['today', 'body', 'nutrition', 'memory'],
+        })
+      ).toBe(
         'Ta question, ta photo, tes nuits, tes séances, tes repas, ton poids, une maladie ou une blessure notée, tes douleurs et ce que tu as noté partent chez Claude.'
       )
-      expect(leavesOf('je peux courir ?', false, [])).toBe(
+      expect(leavesOf('je peux courir ?', false, { about: false, features: [] })).toBe(
         'Ta question et tes séances partent chez Claude.'
       )
-      expect(leavesOf('deux œufs', true, ['today'])).toBe(
+      expect(
+        leavesOf('je peux courir ?', false, { about: true, features: ['memory', 'goals'] })
+      ).toBe(
+        'Ta question, tes séances, ce que tu as noté, ce que tu gardes à ton sujet (santé comprise) et tes objectifs partent chez Claude.'
+      )
+      // Never with what is only sorted
+      expect(leavesOf('deux œufs', false, { about: true, features: ['memory'] })).toBe(
+        'Ce que tu écris part chez Claude.'
+      )
+      expect(leavesOf('deux œufs', true, { about: false, features: ['today'] })).toBe(
         'Ce que tu écris et ta photo partent chez Claude.'
       )
     })
@@ -709,18 +745,18 @@ describe('SayBox', () => {
 
   test.effect('says that the goals leave too, with any sentence, while they are on', () =>
     Effect.sync(() => {
-      expect(leavesOf('', false, ['goals'])).toBe(
+      expect(leavesOf('', false, { about: false, features: ['goals'] })).toBe(
         'Ce que tu écris et la liste de tes objectifs partent chez Claude.'
       )
-      expect(leavesOf('40 min de piano', true, ['goals'])).toBe(
+      expect(leavesOf('40 min de piano', true, { about: false, features: ['goals'] })).toBe(
         'Ce que tu écris, ta photo et la liste de tes objectifs partent chez Claude.'
       )
-      expect(leavesOf(' ', true, ['goals'])).toBe(
+      expect(leavesOf(' ', true, { about: false, features: ['goals'] })).toBe(
         'Ta photo et la liste de tes objectifs partent chez Claude.'
       )
-      expect(leavesOf('où en est le piano ?', false, ['memory', 'goals'])).toBe(
-        'Ta question, tes séances, ce que tu as noté et tes objectifs partent chez Claude.'
-      )
+      expect(
+        leavesOf('où en est le piano ?', false, { about: false, features: ['memory', 'goals'] })
+      ).toBe('Ta question, tes séances, ce que tu as noté et tes objectifs partent chez Claude.')
     })
   )
 

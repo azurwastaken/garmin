@@ -10,6 +10,8 @@ import { ChangeRefused, jsonFiles } from '../json-files.ts'
 import type { Unreadable } from '../json-files.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { sessionsBetween } from '../nutrition/nutrition.ts'
+import { withAbout } from '../profile/about.ts'
+import type { KeptFact } from '../profile/fact.ts'
 import { Settings } from '../settings.ts'
 
 import { DAYS_AHEAD } from './adherence.ts'
@@ -96,14 +98,16 @@ export class Goals extends Context.Service<
       id: Instant,
       asked: LeverAsked
     ) => Effect.Effect<Goal, Refusal | SqlError.SqlError>
-    // Three plans for an open goal, nothing saved
+    // Three plans for an open goal, nothing saved; told: what goes of its owner with the question
     readonly propose: (
-      id: Instant
+      id: Instant,
+      told: ReadonlyArray<KeptFact>
     ) => Effect.Effect<ReadonlyArray<Plan>, AssistantError | Refusal | SqlError.SqlError>
     // Three variants of one of its actions, nothing saved
     readonly vary: (
       id: Instant,
-      action: Instant
+      action: Instant,
+      told: ReadonlyArray<KeptFact>
     ) => Effect.Effect<ReadonlyArray<ActionVariant>, AssistantError | Refusal | SqlError.SqlError>
   }
 >()('health/Goals') {
@@ -237,20 +241,20 @@ export class Goals extends Context.Service<
               )
             })
           }),
-        propose: (id) =>
+        propose: (id, told) =>
           Effect.gen(function* () {
             const { goals, metrics, knownOf } = yield* seen
             const asked = yield* orRefused(plansAsked(goals, knownOf, id))
-            const answer = yield* askClaude(planQuestion(asked, metrics)).pipe(
+            const answer = yield* askClaude(withAbout(planQuestion(asked, metrics), told)).pipe(
               Effect.provideService(Assistant, assistant)
             )
             return answer.plans
           }),
-        vary: (id, action) =>
+        vary: (id, action, told) =>
           Effect.gen(function* () {
             const { goals, metrics, knownOf } = yield* seen
             const asked = yield* orRefused(variantAsked(goals, knownOf, id, action))
-            const answer = yield* askClaude(adaptQuestion(asked, metrics)).pipe(
+            const answer = yield* askClaude(withAbout(adaptQuestion(asked, metrics), told)).pipe(
               Effect.provideService(Assistant, assistant)
             )
             return answer.variants

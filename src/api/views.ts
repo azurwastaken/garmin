@@ -34,6 +34,7 @@ import { Statuses } from '../morning/statuses.ts'
 import { Nutrition } from '../nutrition/nutrition.ts'
 import { OAuth } from '../oauth/oauth.ts'
 import type { GrantView } from '../oauth/oauth.ts'
+import { Profile } from '../profile/profile.ts'
 import { runArea } from '../races/area.ts'
 import { Areas } from '../races/areas.ts'
 import { totals } from '../races/course.ts'
@@ -430,6 +431,8 @@ export const goals = Effect.gen(function* () {
     progression: features.includes('game'),
     season: yield* Seasons.use((service) => service.tag),
     assistant: Option.isSome(yield* Assistant),
+    // Whether these questions carry what the owner keeps about themselves
+    about: Arr.isReadonlyArrayNonEmpty(yield* Profile.use((profile) => profile.told('plans'))),
   }
 })
 export type GoalsView = Effect.Success<typeof goals>
@@ -741,6 +744,8 @@ export const sayBox = Effect.gen(function* () {
   return {
     assistant: Option.isSome(yield* Assistant),
     features: (yield* Settings.use((settings) => settings.get)).features,
+    // Whether a question carries what the owner keeps about themselves
+    about: Arr.isReadonlyArrayNonEmpty(yield* Profile.use((service) => service.told('answers'))),
   }
 })
 export type SayBoxView = Effect.Success<typeof sayBox>

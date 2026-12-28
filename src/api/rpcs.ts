@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Schema, Tuple } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
 import { FilesJson, PhotoJson } from '../assistant/attachment.ts'
@@ -100,6 +100,10 @@ const FoodAsked = Schema.Union([
   Schema.Struct({ text: FoodSaid, photo: Schema.NullOr(PhotoJson) }),
   Schema.Struct({ text: Schema.Null, photo: PhotoJson }),
 ])
+
+// What the sentence beside a button said of what the owner keeps about themselves: true, it goes with the
+// question; left out, as by a page opened before it could be said, none of it does
+const About = { about: opt(Schema.Boolean) }
 
 // A race's course or a past run's track, whose map area is downloaded
 const AreaTarget = Schema.Union([
@@ -386,13 +390,13 @@ export class WebRpcs extends RpcGroup.make(
   }),
   // Three plans asked of Claude, nothing saved
   Rpc.make('ProposePlans', {
-    payload: { id: InstantSchema },
+    payload: { id: InstantSchema, ...About },
     success: Json<ReadonlyArray<Plan>>(),
     error: Refused,
   }),
   // Three variants of one action asked of Claude, nothing saved
   Rpc.make('ProposeVariants', {
-    payload: { id: InstantSchema, action: InstantSchema },
+    payload: { id: InstantSchema, action: InstantSchema, ...About },
     success: Json<ReadonlyArray<ActionVariant>>(),
     error: Refused,
   }),
@@ -530,7 +534,11 @@ export class WebRpcs extends RpcGroup.make(
   // said or photographed sorted in drafts (nothing saved), and the undo its drafts need beside the
   // others': a note's and a status period's (SetStatus writes the period)
   Rpc.make('SayBox', { success: Json<SayBoxView>(), error: Refused }),
-  Rpc.make('Say', { payload: FoodAsked, success: Json<Said>(), error: Refused }),
+  Rpc.make('Say', {
+    payload: FoodAsked.mapMembers(Tuple.map(Schema.fieldsAssign(About))),
+    success: Json<Said>(),
+    error: Refused,
+  }),
   Rpc.make('DeleteStatus', {
     payload: { from: StatusDay, kind: StatusKindSchema },
     success: Json<StatusPeriod>(),

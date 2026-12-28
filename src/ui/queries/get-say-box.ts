@@ -4,6 +4,7 @@ import { WebRpcs } from '../../api/rpcs.ts'
 import { Api } from '../rpc.ts'
 
 import { SettingsTag } from './get-settings.ts'
+import { ProfileTag } from './tags.ts'
 
 // « Dis-moi »: whether Claude reads here and the parts on, read again when the settings change
 export class GetSayBox extends UiRpc.QueryService<GetSayBox>()('say/GetSayBox', {
@@ -11,5 +12,5 @@ export class GetSayBox extends UiRpc.QueryService<GetSayBox>()('say/GetSayBox', 
   client: Api,
   tag: 'SayBox',
   staleTime: '5 minutes',
-  tags: [SettingsTag],
+  tags: [SettingsTag, ProfileTag],
 }) {}

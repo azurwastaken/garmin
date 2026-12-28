@@ -18,8 +18,9 @@ import { ErrorLine, held, KnownFold } from './parts.ts'
 // Three other forms of one action, asked of Claude from the method's fold (styles/coach.css). One of
 // them is chosen, then applied as an action adapted by hand is: nothing changes before that.
 
-const LEAVES =
-  'Ton objectif, ses chiffres, ta méthode et celles déjà essayées, ton suivi, tes raisons notées, ta prochaine étape et ce que Health te propose d’essayer partent chez Anthropic.'
+// about: something of « À mon sujet » goes with them (Profile.told('plans'))
+const leavesOf = (about: boolean) =>
+  `Ton objectif, ses chiffres, ta méthode et celles déjà essayées, ton suivi, tes raisons notées, ta prochaine étape${about ? ', ce que Health te propose d’essayer et ce que tu gardes à ton sujet (sauf la santé)' : ' et ce que Health te propose d’essayer'} partent chez Anthropic.`
 const WITHOUT =
   'Pour proposer ici, Health a besoin de ton abonnement Claude. En attendant, demande des variantes à Claude dans son app, il les applique ici une fois que tu es d’accord.'
 
@@ -77,12 +78,13 @@ const Request = (
   props: {
     readonly actions: ReadonlyArray<Action>
     readonly assistant: boolean
+    readonly about: boolean
     // The one Claude is asked about
     readonly asked: Instant | null
     readonly error: string | null
   }
 ) => {
-  const { actions, assistant, asked } = props
+  const { actions, assistant, about, asked } = props
   const isAlone = actions.length === 1
   const ask = ({ id }: Action) =>
     h.button
@@ -102,7 +104,7 @@ const Request = (
         .children(
           `Claude peut proposer trois variantes ${isAlone ? 'de cette action' : 'd’une action'}. Tu choisis celle à appliquer.`
         ),
-      AskNote(h, { assistant, leaves: LEAVES, without: WITHOUT }),
+      AskNote(h, { assistant, leaves: leavesOf(about), without: WITHOUT }),
       isAlone
         ? h.div.class('coach-actions').children(
             Arr.map(actions, (action) =>
@@ -156,6 +158,7 @@ const Choice = (
   stage: Choosing,
   props: {
     readonly goal: Instant
+    readonly about: boolean
     readonly now: Action
     readonly isAlone: boolean
     readonly error: string | null
@@ -194,7 +197,7 @@ const Choice = (
           .on('click', VariantsMessage.ClickedCancel())
           .children('Annuler')
       ),
-      AskNote(h, { assistant: true, leaves: LEAVES, without: WITHOUT })
+      AskNote(h, { assistant: true, leaves: leavesOf(props.about), without: WITHOUT })
     )
 }
 
@@ -215,6 +218,7 @@ const VariantsNoDeps = Html.component({
     goal: InstantSchema,
     actions: Json<ReadonlyArray<Action>>(),
     assistant: Schema.Boolean,
+    about: Schema.Boolean,
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
@@ -236,7 +240,7 @@ const VariantsNoDeps = Html.component({
 }).make({
   init: () => ({ open: false, stage: StageJson.Idle(), error: null }),
   update: ($, message) => {
-    const { goal, actions } = $.props
+    const { goal, actions, about } = $.props
     const stage = standing($.model.stage, actions)
     const failed = (error: { readonly _tag: string; readonly message: string }) =>
       VariantsMessage.Failed({ reason: failureOf(error) })
@@ -248,7 +252,7 @@ const VariantsNoDeps = Html.component({
           : $.evolve({ stage: StageJson.Asking({ action, left: false }), error: null }).run(
               // A tap gives a button no focus on every device, and only a focus can leave
               focusAsk(action),
-              ProposeVariants.make({ id: goal, action }).pipe(
+              ProposeVariants.make({ id: goal, action, about }).pipe(
                 Command.match({
                   onSuccess: (variants) => VariantsMessage.SucceededAsk({ variants }),
                   onFailure: failed,
@@ -310,7 +314,7 @@ const VariantsNoDeps = Html.component({
     })
   },
   view: (h, model) => {
-    const { goal, actions, assistant } = h.props
+    const { goal, actions, assistant, about } = h.props
     const { open, error } = model
     const stage = standing(model.stage, actions)
     const now = Arr.findFirst(actions, ({ id }) => 'action' in stage && id === stage.action)
@@ -330,10 +334,11 @@ const VariantsNoDeps = Html.component({
           .children(stage._tag === 'Choosing' ? 'Claude propose trois variantes.' : ''),
         stage._tag === 'Applied' && Applied(h, stage.text),
         stage._tag === 'Choosing' && Option.isSome(now)
-          ? Choice(h, stage, { goal, now: now.value, isAlone: actions.length === 1, error })
+          ? Choice(h, stage, { goal, about, now: now.value, isAlone: actions.length === 1, error })
           : Request(h, {
               actions,
               assistant,
+              about,
               asked: stage._tag === 'Asking' ? stage.action : null,
               error,
             }),

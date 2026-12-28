@@ -652,8 +652,8 @@ describe('the method and what to do with it', () => {
       yield* TestClock.adjust('1 second')
       yield* play.click(take)
       assert.deepStrictEqual(tracker.called, [
-        ['ProposePlans', { id: GOAL }],
-        ['ProposePlans', { id: GOAL }],
+        ['ProposePlans', { id: GOAL, about: false }],
+        ['ProposePlans', { id: GOAL, about: false }],
         ['StartMethod', { id: GOAL, plan: PLANS[0] }],
       ])
       yield* play.expect(notice).toHaveText('Nouvelle méthode à partir d’aujourd’hui.')
@@ -709,6 +709,28 @@ describe('the method and what to do with it', () => {
       yield* play.expect(notice).toHaveText('Nouvelle méthode à partir d’aujourd’hui.')
       yield* play.expect(title).toBeFocused()
     }).pipe(over(layer))
+  })
+
+  test.effect('says what leaves, what is kept of the reader with it once something is', () => {
+    const { layer, tracker } = cardOf(WALKING, { view: { about: true } })
+    const sent = Locator.className('ask-sent')
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {}).pipe(over(cardOf(WALKING).layer))
+      yield* play
+        .expect(sent)
+        .toHaveText(
+          /^Ton objectif, ses chiffres, ta méthode et celles déjà essayées, avec ton suivi, partent chez Anthropic\./u
+        )
+      const known = yield* HtmlPlay.make(Page, {}).pipe(over(layer))
+      yield* known
+        .expect(sent)
+        .toHaveText(
+          /^Ton objectif, ses chiffres, ta méthode et celles déjà essayées, avec ton suivi et ce que tu gardes à ton sujet \(sauf la santé\), partent chez Anthropic\./u
+        )
+      // What it said goes with the question
+      yield* known.click(button('Proposer trois méthodes'))
+      assert.deepStrictEqual(tracker.called, [['ProposePlans', { id: WALKING.id, about: true }]])
+    }).pipe(Effect.scoped)
   })
 
   test.effect('says how to do without the sign-in', () => {
