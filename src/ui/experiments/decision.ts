@@ -9,7 +9,7 @@ import type { Outcome } from '../../experiments/state.ts'
 import { quoted } from '../../format.ts'
 import { ErrorLine, Fold, held } from '../goals/parts.ts'
 import { Icon } from '../kit/icons.ts'
-import { AppRoute } from '../routes.ts'
+import { goalHref } from '../routes.ts'
 
 import { Status, Sub, Text, ViewLink } from './trial.ts'
 import { adviceOf } from './words.ts'
@@ -168,7 +168,7 @@ const FollowUp = <M>(h: Html.H<M>, { move }: ExperimentView, props: Follow<M>) =
         move === null
           ? h.a
               .class('cta')
-              .attr('href', AppRoute.Goals.href({ search: { goal } }))
+              .attr('href', goalHref(goal))
               .children(Icon(h, 'arrow-right', 18), 'Modifier l’objectif')
           : h.button
               .attrs({ type: 'button', 'aria-disabled': held(pending) })

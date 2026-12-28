@@ -2,6 +2,7 @@
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Latch, Layer, String as Str } from 'effect'
 import { RpcClientError } from 'effect/rpc'
+import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -78,6 +79,9 @@ const PLAYED = trialOf({
   measure: { metric: 'goal_adherence', goal: PIANO },
 })
 const PIANO_KEPT = { today: '2026-11-30', trials: [PLAYED], goals: [pianoOn('2026-11-30')] }
+
+// Once a press can no longer be the second of a double one
+const aMoment = TestClock.adjust('500 millis')
 
 const written = Effect.fnUntraced(function* (play: Effect.Success<typeof opened>['play']) {
   yield* play.type(field('Nom de l’essai'), 'Lire le soir')
@@ -576,6 +580,7 @@ describe('ExperimentsPage', () => {
       yield* play
         .expect(text('Remplacer'))
         .toHaveText('Remplacer « après le café » par « après le déjeuner » pour « Jouer » ?')
+      yield* aMoment
       yield* play.click(button('Modifier l’objectif'))
       yield* play.expect(said).toHaveText('')
       yield* play.expect(button('Plus tard')).toHaveAttribute('aria-disabled', 'true')
@@ -605,11 +610,34 @@ describe('ExperimentsPage', () => {
     }).pipe(over(layer('/essais')))
   })
 
+  test.effect('takes the second of a double press for nothing of what came in its place', () => {
+    const soon = later('2026-12-01', 'Lire le soir', '2026-11-30')
+    const { called, layer } = trialsAppOf({ ...PIANO_KEPT, trials: [PLAYED, soon] })
+    return Effect.gen(function* () {
+      const { play } = yield* opened
+      yield* play.click(button('Supprimer « Lire le soir »'))
+      yield* play.click(button('Supprimer'))
+      // The next trial, then its goal: each with its own yes
+      yield* play.click(button('Garder'))
+      assert.strictEqual(called.length, 1)
+      yield* aMoment
+      yield* play.click(button('Garder'))
+      yield* play.click(button('Plus tard'))
+      yield* play.expectIgnored()
+      yield* play.click(button('Modifier l’objectif'))
+      assert.strictEqual(called.length, 2)
+      yield* aMoment
+      yield* play.click(button('Modifier l’objectif'))
+      yield* play.expect(said).toHaveText('Ton objectif a été mis à jour.')
+    }).pipe(over(layer(hrefOf(soon.id))))
+  })
+
   test.effect('leaves the goal as it is', () => {
     const { called, layer } = trialsAppOf(PIANO_KEPT)
     return Effect.gen(function* () {
       const { play } = yield* opened
       yield* play.click(button('Garder'))
+      yield* aMoment
       yield* play.click(button('Plus tard'))
       yield* play.expect(said).toHaveText('Ton objectif reste inchangé.')
       yield* play.expect(title('Essais')).toBeFocused()
@@ -632,7 +660,7 @@ describe('ExperimentsPage', () => {
         yield* play.click(button('Garder'))
         yield* play
           .expect(link('Modifier l’objectif'))
-          .toHaveAttribute('href', AppRoute.Goals.href({ search: { goal: PIANO } }))
+          .toHaveAttribute('href', `/objectifs?goal=${encodeURIComponent(PIANO)}#objectif-${PIANO}`)
         yield* play.expect(button('Modifier l’objectif')).toBeAbsent()
         yield* play.expect(button('Plus tard')).toExist()
       })
@@ -784,6 +812,7 @@ describe('ExperimentsPage', () => {
       yield* play.click(button('Abandonner'))
       yield* play.expect(said).toHaveText('Décision enregistrée.')
       yield* follow(link('Retour aux essais'), '/essais')
+      yield* aMoment
       yield* play.click(button('Garder'))
       yield* play.expect(said).toHaveText('')
       yield* play.click(button('Abandonner'))

@@ -1,4 +1,4 @@
-import { Array as Arr, Layer, Option, Schema, String as Str } from 'effect'
+import { Array as Arr, Effect, Layer, Option, Schema, String as Str } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Head, Router, UiSchema, UiStruct } from 'effect/ui'
 import { Html, HtmlCommand } from 'effect/ui/html'
@@ -56,6 +56,7 @@ const ExperimentsMessage = UiSchema.TaggedEnum({
   KeptOn: {},
   ClickedDecision: { id: InstantSchema, to: DecidedJson },
   Recorded: { id: InstantSchema, isErased: Schema.Boolean },
+  Settled: {},
   ClickedChange: { id: InstantSchema, move: Json<Move>() },
   Followed: { said: Schema.String },
   Failed: { of: Schema.String, reason: Schema.String, isRefused: Schema.Boolean },
@@ -91,6 +92,12 @@ const ModelJson = Schema.Struct({
   write: CallJson,
 })
 type Model = typeof ModelJson.Type
+
+// Once decided, the goal's change or the next trial's « Garder » may come in the place of the button: held
+// until a press there can no longer be the second of a double one
+const Settle = Command.make('Settle', {}, () =>
+  Effect.as(Effect.sleep('500 millis'), ExperimentsMessage.Settled())
+)
 
 const writingOf = (call: Model['write'], of: string): Writing => ({
   pending: call._tag === 'Sent',
@@ -449,10 +456,13 @@ const ExperimentsPageNoDeps = Html.component({
       },
       Recorded: ({ id, isErased }) =>
         $.evolve({
-          write: CallJson.Idle(),
           fresh: isErased ? null : { id, followed: null },
           said: isErased ? 'Essai supprimé.' : 'Décision enregistrée.',
-        }).run(...(isStill(id) ? [at({ trial: isErased ? undefined : id }), focusTitle] : [])),
+        }).run(
+          Settle.make(),
+          ...(isStill(id) ? [at({ trial: isErased ? undefined : id }), focusTitle] : [])
+        ),
+      Settled: () => $.evolve({ write: CallJson.Idle() }),
       ClickedChange: ({ id, move: { goal, action, to } }) =>
         isSent
           ? model
