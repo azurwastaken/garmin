@@ -71,6 +71,7 @@ export interface BriefInput {
 
 export interface Tomorrow {
   readonly session: {
+    readonly name: string
     readonly kind: SessionKind
     readonly sport: string | null
     readonly minutes: number | null

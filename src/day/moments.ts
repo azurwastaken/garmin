@@ -395,6 +395,9 @@ const settled = (moment: Draft, now: string | null, missed: boolean): Moment => 
   return moment.kind === 'session' && open && missed ? { ...shown, state: 'missed' } : shown
 }
 
+// An action alone, never the one that is now: the evening's check-in lists it
+export const actionMoment = (action: ActionToday): Moment => settled(actionOf(action), null, false)
+
 export const momentsOf = (
   input: MomentsInput
 ): { readonly moments: ReadonlyArray<Moment>; readonly anytime: ReadonlyArray<Moment> } => {

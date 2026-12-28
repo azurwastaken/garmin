@@ -9,7 +9,7 @@ import { plannedOn, readWeek } from '../coach/read.ts'
 import { moveRefusal, weekOf } from '../coach/week.ts'
 import type { WeekInputs } from '../coach/week.ts'
 import type { DayGarmin } from '../day/day.ts'
-import { dayViewOf, strengthToday } from '../day/view.ts'
+import { dayViewOf, eveningOf, strengthToday } from '../day/view.ts'
 import { addDays, daysBetween, mondayOf, parisToday, parisWall } from '../days.ts'
 import { Database } from '../db.ts'
 import type { Feature } from '../features.ts'
@@ -165,6 +165,13 @@ export const day = Effect.gen(function* () {
   const { plan } = sleep.insights
   const board = yield* stats.dashboard({ sleepPlan: plan, strength: on('strength') })
   const withings = yield* withingsStatus
+  const goalsOn = (one: string) =>
+    when(
+      'goals',
+      Goals.use((goals) => goals.viewsOn(one))
+    )
+  const goals = yield* goalsOn(today)
+  const evening = eveningOf(at, on('today') ? plan : null)
   return dayViewOf({
     at,
     today_on: on('today'),
@@ -197,10 +204,8 @@ export const day = Effect.gen(function* () {
       'memory',
       Memory.use((memory) => memory.list)
     ),
-    goals: yield* when(
-      'goals',
-      Goals.use((goals) => goals.views)
-    ),
+    goals,
+    evening: { day: evening, goals: evening === today ? goals : yield* goalsOn(evening) },
     races: yield* when(
       'races',
       Races.use((races) => races.list)

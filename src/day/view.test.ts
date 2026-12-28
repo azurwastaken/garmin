@@ -7,8 +7,6 @@ import { addDays } from '../days.ts'
 import { goalView } from '../goals/testing.ts'
 import { bodyHistory } from '../journal/history.ts'
 import type { Thing } from '../memory/thing.ts'
-import type { ListedRace } from '../races/races.ts'
-import { SlugSchema } from '../races/slug.ts'
 import { bodyLead } from '../ui/body/words.ts'
 
 import { painSubject } from './brief.ts'
@@ -23,6 +21,7 @@ import {
   night,
   pain,
   planned,
+  raceOn,
   readings,
   session,
   tooFew,
@@ -31,19 +30,6 @@ import type { Situation } from './testing.ts'
 import { dayViewOf } from './view.ts'
 
 const OFF = { connected: false, trouble: 'Garmin non connecté', syncing: false, last_ok: null }
-
-const raceOn = (date: string): ListedRace => ({
-  _tag: 'Race',
-  slug: SlugSchema.make('ronde'),
-  name: 'Ronde des Cratères',
-  date,
-  km: 26.3,
-  d_plus: 1100,
-  d_minus: 1100,
-  km_effort: 37,
-  planned: true,
-  predicted_s: 10_560,
-})
 
 const CHICKEN: Thing = {
   id: instantOf(at('06:00', '2026-12-01')),

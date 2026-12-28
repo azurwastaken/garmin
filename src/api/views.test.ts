@@ -1,9 +1,15 @@
-import { Array as Arr } from 'effect'
+import { layer } from '@effect/vitest'
+import { Array as Arr, Effect } from 'effect'
+import { TestClock } from 'effect/testing'
 import { describe, expect, test } from 'vitest'
 
+import { nights, testLayer } from '../../test/fixtures.ts'
+import { Services } from '../app.ts'
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
+import type { Feature } from '../features.ts'
 import type { Goal } from '../goals/goal.ts'
+import { Goals } from '../goals/goals.ts'
 import type { GoalView } from '../goals/plans.ts'
 import {
   DOSE,
@@ -17,8 +23,10 @@ import {
   SING,
   ticksFrom,
 } from '../goals/testing.ts'
+import { Ingest } from '../ingest.ts'
+import { Settings } from '../settings.ts'
 
-import { dayGarminOf, goalsOver } from './views.ts'
+import { day, dayGarminOf, goalsOver } from './views.ts'
 import type { SyncRunView } from './views.ts'
 
 // The connection as the home's day says it, from the Garmin page's own view, and what the week's
@@ -58,6 +66,42 @@ describe('the day’s Garmin', () => {
     expect(troubleOf(true, [run({ ok: false, error: 'délai dépassé' }), run({})])).toBeNull()
     expect(troubleOf(true, [run({})])).toBeNull()
   })
+})
+
+layer(testLayer(Services))('the evening’s check-in', (it) => {
+  const at = (instant: string) => TestClock.setTime(Date.parse(instant))
+  const withParts = (...features: ReadonlyArray<Feature>) =>
+    Settings.use((settings) => settings.set({ theme: 'refuge', features }))
+
+  it.effect('has the goals of the day before past midnight, until up for good', () =>
+    Effect.gen(function* () {
+      const goals = yield* Goals
+      // Monday the 7th at 10:00, in Paris
+      yield* at('2026-12-07T09:00:00Z')
+      yield* withParts('goals')
+      const { id } = yield* goals.create({ title: 'Lire plus', why: null, by: null, measure: null })
+      const { method } = yield* goals.start(id, {
+        name: 'Dix pages',
+        why: null,
+        actions: [{ text: 'Lire', cue: 'au lit', per_week: 7, check: null }],
+      })
+      yield* at('2026-12-07T23:30:00Z')
+      yield* goals.tick(id, { action: method?.actions[0]?.id ?? id, day: '2026-12-07', done: true })
+      const night = yield* day
+      expect(night).toMatchObject({ today: '2026-12-08', anytime: [{ state: 'now' }] })
+      expect(night.check_in).toMatchObject({ day: '2026-12-07', actions: [{ state: 'done' }] })
+      // Awake at 06:20 each day: at 04:30 the night is over, once a plan is followed
+      yield* nights('2026-12-08')
+      yield* Ingest.use((ingest) => ingest.run())
+      yield* at('2026-12-08T03:30:00Z')
+      expect((yield* day).check_in.day).toBe('2026-12-07')
+      yield* withParts('goals', 'today')
+      expect((yield* day).check_in).toMatchObject({
+        day: '2026-12-08',
+        actions: [{ state: 'ahead' }],
+      })
+    })
+  )
 })
 
 describe('the goals over a week', () => {

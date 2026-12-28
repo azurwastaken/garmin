@@ -23,8 +23,8 @@ import { AppRoute } from '../ui/routes.ts'
 import { briefOf, nothingFromTheWatch } from './brief.ts'
 import type { Tomorrow } from './brief.ts'
 import { partOf } from './day.ts'
-import type { DayGarmin, DayGoal, DayNight, DayRace, DayView, Energy } from './day.ts'
-import { momentsOf } from './moments.ts'
+import type { CheckIn, DayGarmin, DayGoal, DayNight, DayRace, DayView, Energy } from './day.ts'
+import { actionMoment, momentsOf } from './moments.ts'
 import type { ActionToday, SessionToDo } from './moments.ts'
 import { painAskOf } from './pain-ask.ts'
 import { weekOf } from './week.ts'
@@ -57,6 +57,8 @@ export interface DayInput {
   readonly caffeine: CaffeineToday | null
   readonly things: Things | null
   readonly goals: ReadonlyArray<GoalView> | null
+  // The day whose evening it is (eveningOf), and the goals as of it
+  readonly evening: { readonly day: string; readonly goals: ReadonlyArray<GoalView> | null }
   readonly races: ReadonlyArray<ListedRace> | null
 }
 
@@ -307,11 +309,14 @@ const wallClock = (iso: string | null) =>
     Option.getOrNull
   )
 
-// The night's bed and wake as instants (the plan counts from noon): the night of the evening before
-// until 05:00, so that a night the clocks change is as long as it is
+// Until 05:00 the night is still the evening before's
+const nightBefore = ({ day, clock }: { readonly day: string; readonly clock: string }) =>
+  clock < '05:00' ? addDays(day, -1) : day
+
+// The night's bed and wake as instants (the plan counts from noon), so that a night the clocks
+// change is as long as it is
 const nightInstants = (plan: Extract<Plan, { kind: 'plan' }>, at: number) => {
-  const wall = parisWall(at)
-  const evening = wall.clock < '05:00' ? addDays(wall.day, -1) : wall.day
+  const evening = nightBefore(parisWall(at))
   const instant = (minutes: number) =>
     parisInstant(minutes >= 720 ? addDays(evening, 1) : evening, clock(minutes))
   return Option.all([instant(plan.tonight.bed_min), instant(plan.tonight.wake_min)])
@@ -323,6 +328,13 @@ const upEarly = (plan: Plan, now: string) =>
   plan.kind === 'plan' &&
   now < '05:00' &&
   minuteOf(now) >= minuteOf(clock(plan.tonight.wake_min)) - 120
+
+// The day the check-in speaks of, until 05:00 the one before; up for good, it is the new one's.
+// Null: no plan is followed (the part `today` is off)
+export const eveningOf = (at: number, plan: Plan | null): string => {
+  const wall = parisWall(at)
+  return plan !== null && upEarly(plan, wall.clock) ? wall.day : nightBefore(wall)
+}
 
 // Tonight's bed, the wake it leads to and the sleep it gives; once its hour is past, the sleep still
 // left before the wake
@@ -402,7 +414,9 @@ const tomorrowOf = (morning: Morning, planned: DayFacts['planned']): Tomorrow | 
     Arr.head(sessions),
     Option.match({
       onNone: () => (Arr.isReadonlyArrayEmpty(planned) ? null : { session: null }),
-      onSome: ({ kind, sport, minutes }) => ({ session: { kind, sport, minutes } }),
+      onSome: ({ name, kind, sport, minutes }) => ({
+        session: { name: sessionName(name), kind, sport, minutes },
+      }),
     })
   )
 }
@@ -442,6 +456,48 @@ const painAsked = (input: DayInput, activities: DayFacts['activities']) =>
     notes: input.pain_notes ?? [],
   })
 
+// Why a week is lost, asked once a week: the first goal, as created, whose card asks it
+const weekAskOf = (open: ReadonlyArray<GoalView>): CheckIn['ask'] =>
+  pipe(
+    open,
+    Arr.findFirst(({ id, followed }) => {
+      const nudge = followed?.nudge
+      return followed !== null && nudge?.kind === 'ask'
+        ? Option.map(
+            Arr.findFirst(followed.adherence.actions, ({ action }) => action.id === nudge.action),
+            ({ action, days }) => ({ goal: id, row: { action, days }, day: nudge.day })
+          )
+        : Option.none()
+    }),
+    Option.getOrNull
+  )
+
+// What is left of the evening's day, and what comes after it. Past midnight the new day has its own
+// session and its own light: they are not this one's
+const checkInOf = (
+  { day, goals }: DayInput['evening'],
+  now: {
+    readonly today: string
+    readonly hard: HardDay | null
+    readonly race: DayRace | null
+    readonly tomorrow: Tomorrow | null
+  }
+): CheckIn => {
+  const open = openGoals(goals)
+  const isToday = day === now.today
+  return {
+    day,
+    actions: pipe(
+      actionsOf(open, day, isToday ? now.hard : null),
+      Arr.filter((action) => action.by_hand),
+      Arr.map(actionMoment)
+    ),
+    ask: weekAskOf(open),
+    // The eve of a race, which the coach's words say: its warm-up is not what comes next
+    next: isToday && now.race?.days !== 1 ? (now.tomorrow?.session ?? null) : null,
+  }
+}
+
 export const dayViewOf = (input: DayInput): DayView => {
   const { at, morning, today_on: todayOn } = input
   const wall = parisWall(at)
@@ -454,6 +510,8 @@ export const dayViewOf = (input: DayInput): DayView => {
   const bed = todayOn && !early ? bedOf(input.sleep_plan, at) : null
   const wake = sleep?.day === today ? wallClock(sleep.end) : null
   const open = openGoals(input.goals)
+  const hard = hardDayOf(input, sleep_s)
+  const tomorrow = todayOn ? tomorrowOf(morning, input.facts.planned) : null
   const verdict = todayOn ? morning.verdict : null
   // Nothing from the watch yet: the programme's proposal, which nobody chose, is no session of the day
   const noWatch = nothingFromTheWatch({ garmin: input.garmin, verdict, sleep_s })
@@ -465,7 +523,7 @@ export const dayViewOf = (input: DayInput): DayView => {
     meals: input.food === null ? null : mealsOf(input.food.eaten),
     ...caffeineOf(input.caffeine),
     things: input.things ?? [],
-    actions: actionsOf(open, today, hardDayOf(input, sleep_s)),
+    actions: actionsOf(open, today, hard),
     weigh: input.scale && !input.weighed,
     bed,
     dinner_by: todayOn ? dinnerBy(input.sleep_plan) : null,
@@ -491,7 +549,7 @@ export const dayViewOf = (input: DayInput): DayView => {
       moments: [...moments, ...anytime],
       race,
       garmin: input.garmin,
-      tomorrow: todayOn ? tomorrowOf(morning, input.facts.planned) : null,
+      tomorrow,
       streak: streakOfGoals(open),
     }),
     moments,
@@ -511,5 +569,6 @@ export const dayViewOf = (input: DayInput): DayView => {
     garmin: input.garmin,
     notes: input.notes,
     ask_pain: todayOn ? painAsked(input, activities) : null,
+    check_in: checkInOf(input.evening, { today, hard, race, tomorrow }),
   }
 }
