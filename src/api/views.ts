@@ -555,7 +555,9 @@ const leverIn = (goals: ReadonlyArray<GoalView>): WeekGoals['lever'] =>
   pipe(
     Arr.flatMap(goals, (goal) => {
       const lever = leverShown(goal)
-      return lever === null ? [] : [{ title: goal.title, fact: lever.fact, idea: lever.idea }]
+      return lever === null
+        ? []
+        : [{ goal: goal.id, title: goal.title, fact: lever.fact, idea: lever.idea }]
     }),
     Arr.head,
     Option.getOrNull

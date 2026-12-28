@@ -10,6 +10,7 @@ import {
   goalView,
   knownOn,
   methodOf,
+  PIANO,
   pianoGoal,
   PLAY,
   playing,
@@ -157,6 +158,7 @@ describe('the goals over a week', () => {
 
   test('give this week what a goal needs, one in front first, never one only kept going', () => {
     expect(goalsOver([piano()], WEEK, THURSDAY).lever).toStrictEqual({
+      goal: PIANO,
       title: 'Apprendre le piano',
       fact: 'Trois fois en 28 jours, tu as manqué de temps.',
       idea: 'Essaie après le déjeuner.',

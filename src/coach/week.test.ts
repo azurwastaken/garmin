@@ -2,7 +2,7 @@ import { Array as Arr, Schema } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { addDays } from '../days.ts'
-import { DOSE } from '../goals/testing.ts'
+import { DOSE, PIANO } from '../goals/testing.ts'
 import { Monday } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 
@@ -620,6 +620,7 @@ describe('weekOf', () => {
 
     test('tries what a goal needs once the body asks for nothing, before the strength and the meals', () => {
       const lever = {
+        goal: PIANO,
         title: 'Apprendre le piano',
         fact: 'Trois fois en 28 jours, tu as manqué de temps.',
         idea: 'Essaie après le déjeuner.',
@@ -638,7 +639,7 @@ describe('weekOf', () => {
         kind: 'goal',
         text: 'Pour «\u00A0Apprendre le piano\u00A0», essaie après le déjeuner.',
         why: 'Trois fois en 28 jours, tu as manqué de temps.',
-        link: 'goals',
+        link: { goal: PIANO },
       })
       expect(weekOf(inputsOf({ ...week, nights: nights(6.5, 4) })).change?.kind).toBe('sleep')
       expect(weekOf(inputsOf({ ...week, goals: goals(3, 5) })).change?.kind).toBe('strength')

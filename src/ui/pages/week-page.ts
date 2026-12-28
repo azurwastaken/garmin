@@ -172,28 +172,43 @@ const Day = <M>(h: Html.H<M>, day: WeekDay, view: WeekView) => {
     )
 }
 
-const CHANGE_LINK: Record<
-  NonNullable<Change['link']>,
-  { readonly label: string; readonly href: (week: string) => string }
-> = {
-  next: { label: 'Voir la semaine prochaine', href: (week) => weekHref(addDays(week, 7)) },
-  sleep: { label: 'Voir tes nuits', href: () => AppRoute.Sleep.href() },
-  goals: { label: 'Voir l’objectif', href: () => AppRoute.Goals.href() },
-  strength: { label: 'Ouvrir le renfo', href: () => AppRoute.Strength.href() },
-  food: { label: 'Voir tes repas', href: () => AppRoute.Food.href() },
+const changeLink = (link: NonNullable<Change['link']>, week: string) => {
+  switch (link) {
+    case 'next': {
+      return { label: 'Voir la semaine prochaine', href: weekHref(addDays(week, 7)) }
+    }
+    case 'sleep': {
+      return { label: 'Voir tes nuits', href: AppRoute.Sleep.href() }
+    }
+    case 'strength': {
+      return { label: 'Ouvrir le renfo', href: AppRoute.Strength.href() }
+    }
+    case 'food': {
+      return { label: 'Voir tes repas', href: AppRoute.Food.href() }
+    }
+    default: {
+      return { label: 'Voir l’objectif', href: AppRoute.Goals.href({ search: link }) }
+    }
+  }
+}
+
+const ChangeLink = <M>(h: Html.H<M>, link: NonNullable<Change['link']>, week: string) => {
+  const { label, href } = changeLink(link, week)
+  return h.a
+    .class('cta')
+    .attr('href', href)
+    .children(label, Icon(h, 'arrow-right', 18))
 }
 
 const ChangeCard = <M>(h: Html.H<M>, change: Change, week: string) =>
-  h.section.class('change', 'card', 'tinted').children(
-    h.h2(change.kind === 'go_on' ? 'La semaine prochaine' : 'À changer la semaine prochaine'),
-    h.p.class('change-text').children(unbroken(change.text)),
-    h.p.class('note').children(unbroken(change.why)),
-    change.link !== null &&
-      h.a
-        .class('cta')
-        .attr('href', CHANGE_LINK[change.link].href(week))
-        .children(CHANGE_LINK[change.link].label, Icon(h, 'arrow-right', 18))
-  )
+  h.section
+    .class('change', 'card', 'tinted')
+    .children(
+      h.h2(change.kind === 'go_on' ? 'La semaine prochaine' : 'À changer la semaine prochaine'),
+      h.p.class('change-text').children(unbroken(change.text)),
+      h.p.class('note').children(unbroken(change.why)),
+      change.link !== null && ChangeLink(h, change.link, week)
+    )
 
 const FigureItem = <M>(h: Html.H<M>, figure: Figure) => {
   const { name, write } = FIGURES[figure.key]

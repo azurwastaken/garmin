@@ -345,7 +345,7 @@ const actionOf = (action: ActionToday): Draft =>
     state: action.done ? 'done' : 'ahead',
     title: action.text,
     detail: action.detail,
-    href: AppRoute.Goals.href(),
+    href: AppRoute.Goals.href({ search: { goal: action.goal } }),
     tick: action.by_hand
       ? { of: 'action', goal: action.goal, action: action.action, dose: action.dose }
       : null,

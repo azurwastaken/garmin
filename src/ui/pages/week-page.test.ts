@@ -9,7 +9,7 @@ import { Refused } from '../../api/rpcs.ts'
 import { weekOf } from '../../coach/week.ts'
 import type { WeekActivity, WeekInputs, WeekPlanned } from '../../coach/week.ts'
 import { addDays } from '../../days.ts'
-import { DOSE } from '../../goals/testing.ts'
+import { DOSE, PIANO } from '../../goals/testing.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
@@ -215,6 +215,7 @@ describe('WeekPage', () => {
       done: 3,
       due: 5,
       lever: {
+        goal: PIANO,
         title: 'Apprendre le piano',
         fact: 'Trois fois en 28 jours, tu as manqué de temps.',
         idea: 'Essaie après le déjeuner.',
@@ -231,7 +232,7 @@ describe('WeekPage', () => {
         )
       yield* play
         .expect(Locator.inside(change, HtmlLocator.role('link')))
-        .toHaveAttribute('href', '/objectifs')
+        .toHaveAttribute('href', AppRoute.Goals.href({ search: { goal: PIANO } }))
       // Held against no other week, unlike the four beside it
       yield* play
         .expect(HtmlLocator.role('heading', { name: 'Les chiffres de la semaine', level: 2 }))

@@ -1,5 +1,6 @@
 import { Array as Arr, Number as Num, Option, Order, String as Str, pipe } from 'effect'
 
+import type { Instant } from '../caffeine/intake.ts'
 import { painSubject } from '../day/brief.ts'
 import { minutesSaid } from '../day/words.ts'
 import { addDays, daysBetween, mondayOf } from '../days.ts'
@@ -113,6 +114,7 @@ export interface WeekInputs {
   readonly goals:
     | (Rate & {
         readonly lever: {
+          readonly goal: Instant
           readonly title: string
           readonly fact: string
           readonly idea: string
@@ -186,8 +188,8 @@ export interface Change {
   readonly kind: ChangeKind
   readonly text: string
   readonly why: string
-  // Where to act: the next week, the nights, the goals, the strength programme, the food diary
-  readonly link: 'next' | 'sleep' | 'goals' | 'strength' | 'food' | null
+  // Where to act: the next week, the nights, the strength programme, the food diary, or one goal
+  readonly link: 'next' | 'sleep' | 'strength' | 'food' | { readonly goal: Instant } | null
 }
 
 interface VolumeWeek {
@@ -761,7 +763,7 @@ const goalChange = (facts: Facts): Change | null => {
       kind: 'goal',
       text: `Pour «\u00A0${lever.title}\u00A0», ${Str.uncapitalize(lever.idea)}`,
       why: lever.fact,
-      link: 'goals',
+      link: { goal: lever.goal },
     }
   )
 }

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 
 import { InstantSchema, instantOf } from '../caffeine/intake.ts'
 import type { Thing } from '../memory/thing.ts'
+import { AppRoute } from '../ui/routes.ts'
 
 import { momentsOf, nowOf } from './moments.ts'
 import type { Candidate, MomentsInput } from './moments.ts'
@@ -237,6 +238,7 @@ describe('the moments', () => {
       id: `action:${GOAL}:${WALK}`,
       detail: 'après le déjeuner',
       place: 'ahead',
+      href: AppRoute.Goals.href({ search: { goal: GOAL } }),
       tick: { of: 'action', goal: GOAL, action: WALK, dose: null },
     })
     expect(anytime[4]?.tick).toBeNull()
