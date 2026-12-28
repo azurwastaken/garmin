@@ -186,6 +186,13 @@ describe('the goals over a week', () => {
     expect(goalsOver([lost], WEEK, '2026-12-27').lever?.idea).toBe('Essaie après le déjeuner.')
   })
 
+  test('give nothing that holds for the days of a trip alone: the change is for next week', () => {
+    const away = new Map(Arr.makeBy(7, (n) => [addDays(WEEK, n), 'holiday'] as const))
+    const gone = goalView(pianoGoal(), knownOn(THURSDAY, { away }))
+    expect(gone.followed?.nudge).toMatchObject({ kind: 'lever', lever: { kind: 'use_short' } })
+    expect(goalsOver([gone], WEEK, THURSDAY).lever).toBeNull()
+  })
+
   test('give nothing more to a goal already trying something', () => {
     // Not what the time it lacked would have it try, which still holds
     const challenge = {

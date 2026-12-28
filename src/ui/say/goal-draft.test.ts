@@ -19,6 +19,8 @@ import {
   READING,
   TODAY,
   viewOf,
+  WALK,
+  WALKING,
 } from '../goals/testing.ts'
 import { apiOf } from '../testing.ts'
 
@@ -30,7 +32,7 @@ import { SayBox } from './say-box.ts'
 const NOON = Date.parse(`${TODAY}T11:00:00.000Z`)
 
 // « Jouer », 45 minutes and 10 at least, 45 noted on Monday and 10 on Tuesday; then reading: two actions
-// without a dose, and its books, 5 on the 20th
+// without a dose, and its books, 2 on the 10th and 5 on the 20th
 const BOOKS: Goal = {
   ...READING,
   title: 'Lire vingt livres',
@@ -39,7 +41,10 @@ const BOOKS: Goal = {
     unit: 'livres',
     start: 0,
     target: 20,
-    values: [{ day: '2026-12-20', value: 5 }],
+    values: [
+      { day: '2026-12-10', value: 2 },
+      { day: '2026-12-20', value: 5 },
+    ],
   },
 }
 const GOALS = [PLAYING, BOOKS]
@@ -158,7 +163,9 @@ describe('a goal in « Dis-moi »', () => {
       yield* play.expect(draft(ACTION)).toHaveText(/Fait\s*Déjà noté ce jour-là\./u)
       yield* play
         .expect(draft(ABSENCE))
-        .toHaveText(/Tu as noté 45 min ce jour-là\. Cette absence remplace cette saisie\./u)
+        .toHaveText(
+          /Séance sautée · Fatigué\s*Tu as noté 45 min ce jour-là\. Cette absence remplace cette saisie\./u
+        )
       yield* play
         .expect(draft(RESULT))
         .toHaveText(/Tu as noté 5 livres ce jour-là\. Ce nombre remplace le précédent\./u)
@@ -399,6 +406,34 @@ describe('a goal in « Dis-moi »', () => {
       yield* play.click(button('Garder'))
       expect(box.tracker.called).toStrictEqual([
         ['TickAction', { id: PIANO, action: PLAY, day: '2026-12-23', done: true, amount: 40 }],
+      ])
+    }).pipe(over(box.layer))
+  })
+
+  test.effect('keeps one number a day of a measure, and all else said of that day', () => {
+    const box = boxOf(
+      {
+        goals: [done(2, null), skipped(3, TODAY)],
+        values: [books(6, '2026-12-23'), books(7), { n: 5, day: TODAY, value: 3 }],
+      },
+      [...GOALS, { ...WALKING, measure: BOOKS.measure }]
+    )
+    const first = Locator.make('the first number', (root) =>
+      Arr.take(Locator.all(root, draft(RESULT)), 1)
+    )
+    return Effect.gen(function* () {
+      const play = yield* box.sorted
+      yield* play.click(Locator.inside(first, button('Modifier')))
+      yield* play.type(day, TODAY)
+      yield* play.click(button('Valider la correction'))
+      yield* play.click(button('Tout garder'))
+      yield* play.expect(draft(RESULT)).toHaveText(/Un jour n’a qu’une saisie\./u)
+      yield* play.click(button('Garder'))
+      expect(box.tracker.called).toMatchObject([
+        ['TickAction', { action: READ }],
+        ['TickAction', { action: PHONE }],
+        ['NoteValue', { id: GOAL, value: 6 }],
+        ['NoteValue', { id: WALK, value: 3 }],
       ])
     }).pipe(over(box.layer))
   })

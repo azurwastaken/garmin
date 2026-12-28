@@ -540,9 +540,12 @@ const frontFirst = Order.mapInput(Order.Number, ({ priority }: GoalView) =>
   ['focus', null, 'maintain'].indexOf(priority)
 )
 
-// What a goal needs now
+// What a goal needs now, to change next week: the short version is for the days of a trip
 const leverShown = ({ followed }: GoalView) =>
-  followed?.nudge?.kind === 'lever' || followed?.nudge?.kind === 'ask' ? followed.lever : null
+  (followed?.nudge?.kind === 'lever' || followed?.nudge?.kind === 'ask') &&
+  followed.lever?.kind !== 'use_short'
+    ? followed.lever
+    : null
 
 // That of the first of these goals that has one: one only kept going never has (goals/nudge.ts)
 const leverIn = (goals: ReadonlyArray<GoalView>): WeekGoals['lever'] =>

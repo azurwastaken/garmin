@@ -174,7 +174,7 @@ your server fetches it.
    ```
 
 Nothing leaves before you press a button, and the sentence beside it says what does: what you wrote,
-the photo, the list of your goals and, for a question, your nights, sessions, meals, weight, pains,
+the photo, your goals and, for a question, how they go, your nights, sessions, meals, weight, pains,
 an illness or an injury noted, and notes (« Dis-moi »), a photo or what you wrote (the diary), the
 report (a blood test, with your name if it is on it), a test's values and what can distort them (its
 reading), a goal, its figures and its methods (the plans). Claude only proposes: what it read is

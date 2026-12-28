@@ -517,7 +517,7 @@ describe('SayBox', () => {
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(SayBox, {})
       yield* play.press('/')
-      yield* play.type(field, 'malade depuis lundi')
+      yield* play.type(field, 'malade depuis lundi\n')
       yield* play.click(button('Envoyer'))
       yield* play.click(row('Période', 'Modifier'))
       yield* play.type(HtmlLocator.label('Depuis'), '2026-12-22')
