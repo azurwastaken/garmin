@@ -3,7 +3,6 @@ import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
-import { readOf } from '../goals/adherence.ts'
 import type { Read } from '../goals/adherence.ts'
 import type { Goal } from '../goals/goal.ts'
 import { DOSE, knownOn, methodOf, PIANO, pianoGoal, PLAY, playing } from '../goals/testing.ts'
@@ -210,7 +209,7 @@ describe('a milestone', () => {
       milestones: [{ id: STUDY, text: 'Une étude', by: '2027-01-10', done: null, ...milestone }],
       ...goal,
     })
-  const readOn = (goal: Goal, today: string): Read => readOf(goal, knownOn(today))
+  const readOn = (goal: Goal, today: string): Read => ({ goal, known: knownOn(today) })
   const at = (goal: Goal, today = TODAY, season: Partial<Season> = {}) =>
     seen({ today, goals: [readOn(goal, today)] }, { bosses: [YIELD], ...season })
 
@@ -320,7 +319,7 @@ describe('the tests of a season', () => {
   ]
   const all = {
     races: [race(), race('2027-01-17', { slug: lake })],
-    goals: [readOf(goal, knownOn(TODAY))],
+    goals: [{ goal, known: knownOn(TODAY) }],
   }
   const listed = (extra: Partial<BossReads> = {}) =>
     bossesOf(winter({ bosses }), reads({ ...all, ...extra }))
@@ -360,7 +359,7 @@ describe('the tests of a season', () => {
       milestones: goal.milestones ?? [],
     })
     expect(
-      choicesOf({ races: [race(), broken], goals: [readOf(closed, knownOn(TODAY))] })
+      choicesOf({ races: [race(), broken], goals: [{ goal: closed, known: knownOn(TODAY) }] })
     ).toStrictEqual({
       goals: [{ ref: PIANO, name: 'Apprendre le piano', until: '2026-08-10' }],
       // A race is over once its day is

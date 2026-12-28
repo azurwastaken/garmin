@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
 
-import { daysIn, readOf } from './adherence.ts'
+import { daysIn } from './adherence.ts'
 import type { Known } from './adherence.ts'
 import {
   challengesOf,
@@ -403,7 +403,7 @@ describe('a goal over some days', () => {
     )
   const fives = Arr.replicate(5, 12)
   const over = (goal: Partial<Goal>, more: Partial<Known> = {}, days = span) =>
-    rateWithin(readOf(pianoGoal(goal), knownOn(OVER, more)), days)
+    rateWithin({ goal: pianoGoal(goal), known: knownOn(OVER, more) }, days)
 
   test('is seven days after seven, no week making up for another, whenever it is read', () => {
     const ticks = held([5, 4, 4, 5, 3, 4, 5, 4, 3, 4, 4, 3])

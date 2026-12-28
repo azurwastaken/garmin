@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
-import { daysIn, readOf } from '../goals/adherence.ts'
+import { daysIn } from '../goals/adherence.ts'
 import type { Known, Read } from '../goals/adherence.ts'
 import type { Action, Goal } from '../goals/goal.ts'
 import {
@@ -63,7 +63,7 @@ const reported = (
     readonly known?: Partial<Known>
   } = {}
 ): SeasonReport => {
-  const one: Read = readOf(pianoGoal(goal), knownOn(today, known))
+  const one: Read = { goal: pianoGoal(goal), known: knownOn(today, known) }
   return reportOf({ ...WINTER, ...season }, { ...NOTHING, today, goals: [one] })
 }
 
@@ -407,7 +407,7 @@ describe('the records of a season', () => {
 describe('the draft asked of Claude', () => {
   const slug = SlugSchema.make('quais-2027')
   const season: Season = { ...WINTER, bosses: [{ kind: 'race', slug }] }
-  const one = readOf(pianoGoal({ ticks: heldWeeks(FIVES) }), knownOn(NEXT_DAY))
+  const one = { goal: pianoGoal({ ticks: heldWeeks(FIVES) }), known: knownOn(NEXT_DAY) }
   const { text } = draftQuestion(
     reportOf(season, {
       ...NOTHING,
