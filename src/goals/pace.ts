@@ -5,7 +5,8 @@ import { project } from '../vision/trend.ts'
 
 import { daysIn, givenOver, isAtHome } from './adherence.ts'
 import type { Judged } from './adherence.ts'
-import { doseOf } from './goal.ts'
+import { doseOf, formOn, formsOf } from './goal.ts'
+import type { Action } from './goal.ts'
 
 // Where the present pace leads by a goal's date, without I/O: its measure's own trend when there is
 // one, else what the last 28 whole days gave, those at home and well, carried on. An estimate, never a
@@ -28,14 +29,27 @@ const ofMeasure = ({ goal: { measure }, known }: Judged, by: string): Option.Opt
     return { kind: 'measure', amount: Num.round(value, 2), unit }
   })
 
+// Every action is counted in this unit now as it was on that day: one that took it up or gave it up
+// since would count for a part of the days alone
+const isSameSince = ({ method }: Judged, unit: string, day: string) =>
+  Arr.every(method.actions, (now) => {
+    const isIn = (action: Action) => doseOf(action)?.unit === unit
+    return Option.exists(
+      formOn(formsOf(method, now), day),
+      ({ action }) => isIn(action) === isIn(now)
+    )
+  })
+
 // In the unit of the first action that has a dose: minutes and pages do not add up. None: nothing was
-// given, or more than half of these days were spent in bed or away
+// given, its actions were not all counted so from the first of these days, or more than half of them
+// were spent in bed or away
 const ofVolume = (judged: Judged, by: string): Option.Option<Pace> => {
   const { today } = judged.known
   const span = { from: addDays(today, -PACE_DAYS), to: addDays(today, -1) }
   const days = Arr.filter(daysIn(span), isAtHome(judged.known))
   return pipe(
     Arr.findFirst(judged.method.actions, (action) => Option.fromNullOr(doseOf(action))),
+    Option.filter(({ unit }) => isSameSince(judged, unit, span.from)),
     Option.map(({ unit }) => ({ unit, given: givenOver(judged, days, unit) })),
     Option.filter(({ given }) => given > 0 && 2 * days.length >= PACE_DAYS),
     Option.map(({ unit, given }) => ({

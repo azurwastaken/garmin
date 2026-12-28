@@ -5,7 +5,7 @@ import { addDays } from '../days.ts'
 
 import { daysIn, judgedOf } from './adherence.ts'
 import type { Known } from './adherence.ts'
-import type { Goal } from './goal.ts'
+import type { Action, Goal } from './goal.ts'
 import { paceOf } from './pace.ts'
 import { DOSE, knownOn, methodOf, pianoGoal, playing, SING, ticksFrom } from './testing.ts'
 
@@ -55,6 +55,25 @@ describe('where the present pace leads', () => {
     const both = [...ticks, ...ticksFrom(FIRST, 's', SING)]
     // Twice 70, twice 100 and ten: 350
     expect(paceWith({ method, ticks: both })).toMatchObject({ amount: 2350 })
+  })
+
+  test('nothing until its actions have been counted for all of these days', () => {
+    // As it is from a day on, and as it was until the eve
+    const changed = (from: string, then: Partial<Action>, now: Partial<Action> = {}) =>
+      methodOf([playing({ from, ...now }), playing({ id: SING })], {
+        former: [{ ...playing(then), until: addDays(from, -1) }],
+      })
+    const pages = { unit: 'pages', target: 14, short: 2, step: 1 }
+    const SECOND = '2026-11-27'
+    for (const then of [{ dose: null }, { dose: pages }]) {
+      expect(paceWith({ ticks, method: changed(FIRST, then) })).toMatchObject({ amount: 2685.71 })
+      expect(paceWith({ ticks, method: changed(SECOND, then) })).toBeNull()
+    }
+    // Nor once one of them gave its dose up: the other goes on alone
+    expect(paceWith({ ticks, method: changed(SECOND, {}, { dose: null }) })).toBeNull()
+    // Its target alone moved: the same minutes
+    const less = { dose: { ...DOSE, target: 30 } }
+    expect(paceWith({ ticks, method: changed(SECOND, less) })).not.toBeNull()
   })
 
   test('in the unit of its first action that has one', () => {

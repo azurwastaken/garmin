@@ -7,7 +7,7 @@ import { judgedOf } from './adherence.ts'
 import type { Known } from './adherence.ts'
 import type { Challenge, Goal } from './goal.ts'
 import type { Front } from './levers.ts'
-import { nudgeOf } from './nudge.ts'
+import { leverNow, nudgeOf } from './nudge.ts'
 import { knownOn, methodOf, PIANO, pianoGoal, PLAY, playing, SING, ticksFrom } from './testing.ts'
 
 // The one thing a goal's card says to do next, worked out by hand as of Thursday the 24th of December
@@ -25,7 +25,7 @@ const challenge = (from: string): Challenge => ({
 
 const nudge = (extra: Partial<Goal>, known: Partial<Known> = {}, front: Front | null = null) => {
   const judged = judgedOf(pianoGoal(extra), knownOn(TODAY, known))
-  return judged && nudgeOf(judged, front)
+  return judged && nudgeOf(judged, leverNow(judged, front))
 }
 
 describe('the one thing to do next', () => {

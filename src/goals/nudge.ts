@@ -22,22 +22,34 @@ export type Nudge =
 // What is over is said for so many days after it
 const SAID_FOR = 7
 
+// A goal only kept going: less is asked of it, and nothing new is tried
+const isPushed = ({ goal }: Judged) => goal.priority !== 'maintain'
+
 // One step at a time: down first; up only while the method holds, and never for a goal only kept going
-const stepOf = ({ goal, method, known, verdict }: Judged): Option.Option<DoseAdvice> => {
+const stepOf = (judged: Judged): Option.Option<DoseAdvice> => {
+  const { goal, method, known, verdict } = judged
   const steps = adviceOf(method, goal.ticks, known)
   return pipe(
     Arr.findFirst(steps, ({ way }) => way === 'down'),
     Option.orElse(() =>
-      verdict?.kind === 'keep' && goal.priority !== 'maintain' ? Arr.head(steps) : Option.none()
+      verdict?.kind === 'keep' && isPushed(judged) ? Arr.head(steps) : Option.none()
     )
   )
 }
 
-// Null: the goal is closed, or there is nothing to say. Nothing but a challenge under way on a day the
-// method is not judged; a goal only kept going is asked nothing, and nothing new is tried on it. A
-// challenge passed over is never said
-export const nudgeOf = (judged: Judged, front: Front | null): Nudge | null => {
-  const { goal, known, verdict } = judged
+// What to try today, whatever else there is to say first; null too on a day the method is not judged
+export const leverNow = (judged: Judged, front: Front | null): Lever | null => {
+  const { today, resting } = judged.known
+  return isPushed(judged) && !resting.has(today)
+    ? leverOf(judged, front, triedLately(challengesOf(judged), today))
+    : null
+}
+
+// The lever: the one to try now (see leverNow). Null: the goal is closed, or there is nothing to say.
+// Nothing but a challenge under way on a day the method is not judged. A challenge passed over is never
+// said
+export const nudgeOf = (judged: Judged, lever: Lever | null): Nudge | null => {
+  const { known, verdict } = judged
   if (verdict === null) {
     return null
   }
@@ -51,11 +63,10 @@ export const nudgeOf = (judged: Judged, front: Front | null): Nudge | null => {
   if (known.resting.has(known.today)) {
     return Option.getOrNull(active)
   }
-  const isPushed = goal.priority !== 'maintain'
   return pipe(
     active,
     Option.orElse(() =>
-      Option.map(Option.fromNullOr(isPushed ? skipAskOf(judged) : null), (ask): Nudge => ({
+      Option.map(Option.fromNullOr(isPushed(judged) ? skipAskOf(judged) : null), (ask): Nudge => ({
         kind: 'ask',
         ...ask,
       }))
@@ -76,12 +87,7 @@ export const nudgeOf = (judged: Judged, front: Front | null): Nudge | null => {
       )
     ),
     Option.orElse(() =>
-      Option.map(
-        Option.fromNullOr(
-          isPushed ? leverOf(judged, front, triedLately(challenges, known.today)) : null
-        ),
-        (lever): Nudge => ({ kind: 'lever', lever })
-      )
+      Option.map(Option.fromNullOr(lever), (one): Nudge => ({ kind: 'lever', lever: one }))
     ),
     Option.orElse(() => Option.map(stepOf(judged), (step): Nudge => ({ kind: 'step', step }))),
     Option.getOrNull

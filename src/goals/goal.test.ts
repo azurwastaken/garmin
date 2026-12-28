@@ -707,6 +707,17 @@ describe('the milestones', () => {
     expect(texts(undated)).toStrictEqual(['Premier chapitre', 'En parler à un ami', 'Cinq livres'])
   })
 
+  test('stay in their place once reached or reworded: no row moves under the finger', () => {
+    const club = { ...someday, text: 'Rejoindre un club' }
+    const four = added(three, club)
+    const ids = (one: Goal) => Arr.map(one.milestones ?? [], ({ id }) => id)
+    const changed = (to: Partial<Said>) =>
+      opened(withMilestone(four, { milestone: idOf(2), to }, AT))
+    expect(texts(four)).toStrictEqual([...texts(three), club.text])
+    expect(ids(changed({ done: '2026-12-24' }))).toStrictEqual(ids(four))
+    expect(ids(changed({ text: 'En parler à deux amis' }))).toStrictEqual(ids(four))
+  })
+
   test('change one at a time: the others stay, those another device added too', () => {
     const reached = { ...five, done: '2026-12-24' }
     const ticked = opened(withMilestone(three, { milestone: idOf(1), to: reached }, AT))

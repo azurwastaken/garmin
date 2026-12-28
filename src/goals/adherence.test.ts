@@ -989,6 +989,11 @@ describe('a dose’s next step', () => {
       null,
     ],
     [
+      'a week in bed in the middle: the days around it read together',
+      { days: 'k..........kkk', ill: Arr.makeBy(7, (index) => addDays('2026-12-14', index)) },
+      'up 50, 4/5',
+    ],
+    [
       'two days back from a trip are too few',
       { days: '............kk', away: Arr.makeBy(12, (index) => addDays('2026-12-10', index)) },
       null,

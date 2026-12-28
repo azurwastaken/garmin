@@ -97,6 +97,19 @@ describe('a challenge', () => {
     expect(seen('2027-02-01', 'kkk.kk')).toMatchObject(won)
   })
 
+  test('once won, stays won whatever its last days were', () => {
+    // Three times a week, done on the first three days, then four days away
+    const method = methodOf([playing({ per_week: 3 })])
+    const trip = away('2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27')
+    for (const today of ['2026-12-23', '2026-12-26', '2026-12-28', '2026-12-30']) {
+      expect(seen(today, 'kkk', { method }, trip)).toMatchObject({
+        state: 'won',
+        over: '2026-12-23',
+        rate: { done: 3, due: 3 },
+      })
+    }
+  })
+
   test('asks less of a week with days in bed, and nothing of half a week of them', () => {
     const [fourth, fifth, sixth] = ['2026-12-24', '2026-12-25', '2026-12-26'] as const
     const ill = resting(fourth, fifth, sixth)
@@ -253,6 +266,14 @@ describe('what was tried lately', () => {
     const ticks = ticksFrom(MONDAY, 'kkkkk')
     expect(lately('2027-01-22', { ticks })).toStrictEqual(['move_slot'])
     expect(lately('2027-01-23', { ticks })).toStrictEqual([])
+  })
+
+  test('what was won, even when most of its days were then spent away', () => {
+    const method = methodOf([playing({ per_week: 3 })])
+    const trip = away(...daysIn({ from: '2026-12-24', to: '2026-12-27' }))
+    expect(lately('2026-12-30', { method, ticks: ticksFrom(MONDAY, 'kkk') }, trip)).toStrictEqual([
+      'move_slot',
+    ])
   })
 
   test('nothing of a week spent in bed', () => {

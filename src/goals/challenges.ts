@@ -47,6 +47,10 @@ export type ChallengeSeen = Challenge &
     readonly before: Rate | null
   }
 
+// The days left can no longer hold what it still asks
+export const isOutOfReach = ({ rate, open }: Pick<ChallengeSeen, 'open' | 'rate'>) =>
+  rate.done + open < rate.due
+
 // The methods a goal had, each with its last day, null for the one followed
 const spansOf = ({
   method,
@@ -74,30 +78,39 @@ const daysTried = (
   return whole ? Arr.map(days, (day) => (day.state === 'saved' ? cutShort(day) : day)) : days
 }
 
-// How its days stand: due is over those that can be known. Its first day counts among them, though it
-// may have been over when it was chosen: gone by undone, no more is asked than the days after it
+// How its days stand: due is over those that can be known, all those to come among them. Its first day
+// counts too, though it may have been over when it was chosen: gone by undone, no more is asked than the
+// days after it. Read day after day, so that once won, no day after takes it back
 const standingOf = (
   { days, perWeek }: { readonly days: ReadonlyArray<ActionDay>; readonly perWeek: number },
   until: string,
   today: string
 ): Standing & { readonly rate: Rate } => {
-  const unknown = Arr.filter(days, ({ state }) => state === 'unknown').length
-  const held = Arr.filter(days, ({ state }) => isDone(state))
   const isLate = Option.exists(
     Arr.head(days),
     ({ state }) => state === 'before' || state === 'missed'
   )
-  const due = Math.min(
-    dueOf(perWeek, CHALLENGE_DAYS - unknown, CHALLENGE_DAYS),
-    CHALLENGE_DAYS - unknown - (isLate ? 1 : 0)
-  )
-  const rate = { done: Math.min(held.length, due), due }
-  if (due === 0) {
-    return { state: 'passed', rate }
+  const askedBy = (gone: ReadonlyArray<ActionDay>) => {
+    const known = CHALLENGE_DAYS - Arr.filter(gone, ({ state }) => state === 'unknown').length
+    return Math.min(dueOf(perWeek, known, CHALLENGE_DAYS), known - (isLate ? 1 : 0))
   }
-  const wonOn = Arr.get(held, due - 1)
-  if (Option.isSome(wonOn)) {
-    return { state: 'won', over: wonOn.value.day, rate }
+  const heldIn = (gone: ReadonlyArray<ActionDay>) => Arr.filter(gone, ({ state }) => isDone(state))
+  const won = Arr.findFirst(days, (_, index) => {
+    const gone = Arr.take(days, index + 1)
+    const due = askedBy(gone)
+    return Option.map(Arr.get(heldIn(gone), due - 1), ({ day }) => ({
+      state: 'won' as const,
+      over: day,
+      rate: { done: due, due },
+    }))
+  })
+  if (Option.isSome(won)) {
+    return won.value
+  }
+  const due = askedBy(days)
+  const rate = { done: heldIn(days).length, due }
+  if (due === 0) {
+    return { state: 'passed', rate: { done: 0, due } }
   }
   return today > until ? { state: 'expired', over: until, rate } : { state: 'active', rate }
 }

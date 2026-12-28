@@ -513,10 +513,10 @@ export const editedGoal = (
 
 const MAX_MILESTONES = 20
 
-const byDate = Order.mapInput(
-  Order.String,
-  // One without a date comes after every other
-  ({ by, done }: Milestone) => by ?? done ?? '9999-12-31'
+// Those without a date after every other, then as they were added
+const byDate = Order.combine(
+  Order.mapInput(Order.String, ({ by }: Milestone) => by ?? '9999-12-31'),
+  Order.mapInput(Order.String, ({ id }: Milestone) => id)
 )
 
 // A goal's milestones by their date, one of them added, changed or taken away

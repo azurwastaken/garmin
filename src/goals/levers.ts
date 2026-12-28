@@ -14,7 +14,7 @@ import {
   daysOf,
   givenOver,
   isAtHome,
-  rateOf,
+  rateOver,
   ratesOf,
   shareOf,
   shortOf,
@@ -23,7 +23,7 @@ import {
   volumeOf,
   weakestFirst,
 } from './adherence.ts'
-import type { ActionAdherence, ActionDay, Judged, Rate, Verdict } from './adherence.ts'
+import type { ActionAdherence, ActionDay, Judged, Known, Rate, Verdict } from './adherence.ts'
 import { amountWords, doseOf, formsOf, inputOf, runOf, SkipReasonJson } from './goal.ts'
 import type { Action, ActionInput, Challenge, Dose, Goal, SkipReason } from './goal.ts'
 
@@ -40,7 +40,7 @@ export interface SkipAsk {
   readonly day: string
 }
 
-// The question of the week, for the action furthest from what its week asks, of its last day missed;
+// The question of the week, for the action furthest from what its week asks, of its last day undone;
 // null: every week can still be held, too few of its days are known to judge it, or why is known: said,
 // let go by, or a trip
 export const skipAskOf = ({ goal, adherence, known }: Judged): SkipAsk | null => {
@@ -67,7 +67,8 @@ export const skipAskOf = ({ goal, adherence, known }: Judged): SkipAsk | null =>
       return []
     }
     return Arr.map(
-      Option.toArray(Arr.findLast(undone, ({ state }) => state === 'missed')),
+      // An answer takes away what is noted of its day, even the few minutes that saved nothing
+      Option.toArray(Arr.findLast(undone, ({ amount }) => amount === null)),
       ({ day }) => ({ action: action.id, day, short })
     )
   })
@@ -169,7 +170,7 @@ export interface Front {
   readonly best: number
 }
 
-const minutesDoseOf = (action: Action): Dose | null => {
+const minutesDoseOf = (action: Pick<Action, 'dose'>): Dose | null => {
   const dose = doseOf(action)
   return dose?.unit === 'min' ? dose : null
 }
@@ -191,6 +192,22 @@ const couldHold = ({ method, known }: Judged, week: Arr.NonEmptyReadonlyArray<st
 const isSlipping = (verdict: Verdict | null) =>
   verdict?.kind === 'adapt' || (verdict?.kind === 'change' && verdict.because === 'not-followed')
 
+const isUnder = (rate: Rate, share: number) => (shareOf(rate) ?? 1) < share
+
+// The actions under 80 % of a method that does not hold, the weakest first; none of one that does
+const slippingOf = ({ verdict, adherence }: Judged): ReadonlyArray<ActionAdherence> =>
+  isSlipping(verdict)
+    ? Arr.filter(weakestFirst(adherence.actions), ({ week }) => isUnder(week, 0.8))
+    : []
+
+// An action's last seven counted days, read at home and well: the verdict counts a trip as missed
+const weekAtHome = ({ action, days }: ActionAdherence, known: Known): Rate => {
+  const states = Arr.map(Arr.map(days, atHome(known)), ({ state }) => state)
+  return sumOf(Arr.take(ratesOf(action.per_week, states), 1))
+}
+
+const slipsAtHome = (known: Known) => (row: ActionAdherence) => isUnder(weekAtHome(row, known), 0.8)
+
 export const frontOf = (goals: ReadonlyArray<Judged>): Front | null => {
   const asking = Arr.filter(
     goals,
@@ -210,7 +227,7 @@ export const frontOf = (goals: ReadonlyArray<Judged>): Front | null => {
     Order.Number
   )
   const isFair = Arr.some(weeks, (week) => Arr.every(asking, (one) => couldHold(one, week)))
-  const on = Arr.findFirst(asking, ({ verdict }) => isSlipping(verdict))
+  const on = Arr.findFirst(asking, (one) => Arr.some(slippingOf(one), slipsAtHome(one.known)))
   if (!isFair || planned <= best || Option.isNone(on)) {
     return null
   }
@@ -256,9 +273,9 @@ export interface Lever {
 }
 
 const inWords = (count: number) => numberWord(count) ?? fmt(count)
-const isSession = (action: Action) => minutesDoseOf(action) !== null
+export const isSession = (action: Pick<Action, 'dose'>) => minutesDoseOf(action) !== null
 // « trois séances », or « trois fois » of what is no session
-const timesWords = (action: Action, count: number) => {
+export const timesWords = (action: Pick<Action, 'dose'>, count: number) => {
   const word = count > 1 ? 'séances' : 'séance'
   return `${inWords(count)} ${isSession(action) ? word : 'fois'}`
 }
@@ -456,11 +473,9 @@ const heldShort: Rule = ({ action }, { goal, method, known }) => {
     daysOf(formsOf(method, action), goal.ticks, known, { from, to: addDays(known.today, -1) }),
     atHome(known)
   )
-  const held = sumOf(
-    ratesOf(
-      action.per_week,
-      Arr.map(days, (day) => day.state)
-    )
+  const held = rateOver(
+    action.per_week,
+    Arr.map(days, (day) => day.state)
   )
   const volume = volumeOf(action.per_week, days)
   if ((shareOf(held) ?? 0) < 0.7 || volume === null || (shareOf(volume) ?? 1) >= 0.55) {
@@ -480,13 +495,13 @@ const heldShort: Rule = ({ action }, { goal, method, known }) => {
   ]
 }
 
-const tooMuchAsked: Rule = ({ action }, { goal }, front) =>
-  front === null || front.on !== goal.id
+const tooMuchAsked: Rule = (row, { goal, known }, front) =>
+  front === null || front.on !== goal.id || !slipsAtHome(known)(row)
     ? []
     : [
         {
           kind: 'narrow_focus',
-          action: action.id,
+          action: row.action.id,
           fact: `Tu prévois ${lengthWords(front.planned)} par semaine. Ton maximum sur les quatre dernières est de ${lengthWords(front.best)}.`,
           idea: `Passe «\u00A0${front.other.title}\u00A0» en entretien.`,
           line: 'Garde juste le minimum pour laisser du temps à celui-ci.',
@@ -494,14 +509,13 @@ const tooMuchAsked: Rule = ({ action }, { goal }, front) =>
         },
       ]
 
-const noNextStep: Rule = ({ action, days }, { goal, known }) => {
-  const states = Arr.map(Arr.map(days, atHome(known)), ({ state }) => state)
-  const [week] = ratesOf(action.per_week, states)
+const noNextStep: Rule = (row, { goal, known }) => {
+  const { action } = row
+  const week = weekAtHome(row, known)
   if (
     (goal.milestones ?? []).length === 0 ||
     (goal.next_step ?? null) !== null ||
-    week === undefined ||
-    (shareOf(week) ?? 1) >= 0.6
+    !isUnder(week, 0.6)
   ) {
     return []
   }
@@ -546,7 +560,10 @@ const hardDays: Rule = ({ action, since }, { goal, method, known }) => {
     return []
   }
   const heldOn = (group: ReadonlyArray<ActionDay>) =>
-    rateOf(action.per_week)(Arr.map(group, (day) => day.state))
+    rateOver(
+      action.per_week,
+      Arr.map(group, (day) => day.state)
+    )
   const [onHard, onOthers] = [heldOn(hard), heldOn(others)]
   if (percentOf(onOthers) - percentOf(onHard) < GROUP_GAP) {
     return []
@@ -582,12 +599,11 @@ export const leverOf = (
   tried: ReadonlyArray<Pick<Challenge, 'action' | 'lever'>>
 ): Lever | null => {
   const { verdict, adherence } = judged
-  const slips = isSlipping(verdict)
-  if (!slips && verdict?.kind !== 'keep') {
+  if (!isSlipping(verdict) && verdict?.kind !== 'keep') {
     return null
   }
   const every = weakestFirst(adherence.actions)
-  const slipping = slips ? Arr.filter(every, ({ week }) => (shareOf(week) ?? 1) < 0.8) : []
+  const slipping = slippingOf(judged)
   return pipe(
     RULES,
     Arr.flatMap(({ rule, always }) =>

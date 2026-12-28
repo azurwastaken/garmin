@@ -44,6 +44,10 @@ import {
 const READ = instantOf(Date.parse('2026-11-01T08:00:00.000Z'))
 const NIGHT = instantOf(Date.parse('2026-12-01T08:00:00.000Z'))
 
+// A second goal beside the piano, and its action
+const LIST = instantOf(Date.parse('2026-10-06T08:00:00.000Z'))
+const READING = instantOf(Date.parse('2026-10-06T08:00:00.001Z'))
+
 const goal: Goal = {
   id: instantOf(Date.parse('2026-10-01T08:00:00.000Z')),
   title: 'Lire vingt livres',
@@ -509,6 +513,12 @@ describe('the forms of an action, side by side', () => {
     expect(formsOn('2026-12-24')[2]?.last).toBeNull()
   })
 
+  test('nothing of a form whose last days were mostly spent away', () => {
+    const trip = daysIn({ from: '2026-11-19', to: '2026-11-28' })
+    const away = new Map(Arr.map(trip, (day) => [day, 'travel'] as const))
+    expect(formsOn('2026-12-25', { away })[0]?.last).toBeNull()
+  })
+
   test('nothing of two weeks nobody can tell', () => {
     const bed = daysIn({ from: '2026-11-15', to: '2026-11-28' })
     const week = Arr.drop(bed, 7)
@@ -564,6 +574,39 @@ describe('a holiday between two steady rhythms', () => {
     })
   })
 
+  test('no other goal to put aside: nothing was missed at home', () => {
+    const rows = [
+      [PIANO, PLAY, 5, 'kkkk...'],
+      [LIST, READING, 2, 'kk.....'],
+    ] as const
+    const kindsOn = (today: string, more: Partial<Known>) => {
+      const goals = Arr.map(rows, ([id, action, per_week, week]) =>
+        pianoGoal({
+          id,
+          priority: 'focus',
+          method: methodOf([playing({ id: action, per_week })]),
+          ticks: Arr.filter(
+            [
+              ...ticksFrom('2026-10-05', Str.repeat(6)(week), action),
+              ...ticksFrom(HOME, Str.repeat(2)(week), action),
+            ],
+            ({ day }) => day <= today
+          ),
+        })
+      )
+      return Arr.map(
+        goalViews(goals, () => knownOn(today, more)),
+        ({ followed }) => (followed?.nudge?.kind === 'lever' ? followed.nudge.lever.kind : null)
+      )
+    }
+    const back = daysIn({ from: HOME, to: addDays(HOME, 13) })
+    const said = (more: Partial<Known>) =>
+      Arr.filter(back, (today) => Arr.contains(kindsOn(today, more), 'narrow_focus'))
+    expect(said({ away })).toStrictEqual([])
+    // Two weeks at home with nothing done, and it is said, until the week holds again
+    expect(said({})).toStrictEqual(['2026-11-30', '2026-12-01', '2026-12-02'])
+  })
+
   test('no rhythm found again two weeks later: it was never lost', () => {
     const ticks = [...before, ...ticksFrom(HOME, 'kkkk... kkkk...')]
     const challenges = [
@@ -578,8 +621,6 @@ describe('a holiday between two steady rhythms', () => {
 describe('a proposal', () => {
   // As of Thursday the 24th of December: twice a week at the piano of the five asked for, 45 minutes a
   // time, and three hours of reading asked beside it, all held
-  const LIST = instantOf(Date.parse('2026-10-06T08:00:00.000Z'))
-  const READING = instantOf(Date.parse('2026-10-06T08:00:00.001Z'))
   const TODAY = '2026-12-24'
   const piano = (extra: Partial<Goal> = {}) =>
     pianoGoal({
@@ -622,6 +663,20 @@ describe('a proposal', () => {
     id = PIANO
   ) => acceptedLever(goals, knownOf, id, { ...READ_THEN, ...asked })
   const CHANGED = Result.fail('Cette proposition a changé. Relis-la avant de lancer le défi.')
+
+  test('waits behind the question of a lost week, there for /semaine', () => {
+    const lost = piano({
+      skips: said,
+      ticks: ticksFrom('2026-11-23', 'kk..... kk..... kk..... kk.....'),
+    })
+    const [view] = goalViews([lost], knownOf)
+    expect(view?.followed).toMatchObject({ nudge: { kind: 'ask' }, lever: { kind: 'move_slot' } })
+    // Nothing to try on a day in bed, nor of a goal only kept going
+    const leverWith = (extra: Partial<Goal>, known: Partial<Known> = {}) =>
+      goalView({ ...lost, ...extra }, knownOn(TODAY, known)).followed?.lever
+    expect(leverWith({ priority: 'maintain' })).toBeNull()
+    expect(leverWith({}, { resting: new Set([TODAY]) })).toBeNull()
+  })
 
   test('is accepted as it was read, worked out again', () => {
     expect(Result.getOrThrow(accepted([busy, reading]))).toMatchObject({

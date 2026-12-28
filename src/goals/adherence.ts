@@ -166,7 +166,7 @@ export const dueOf = (perWeek: number, known: number, days: number) =>
   2 * known < days ? 0 : Math.round((perWeek * known) / 7)
 
 // A block of counted days; done is never over the due
-export const rateOf =
+const rateOf =
   (perWeek: number) =>
   (block: ReadonlyArray<DayState>): Rate => {
     const known = Arr.filter(block, (state) => state !== 'unknown').length
@@ -179,6 +179,11 @@ const isCounted = (state: DayState) => state !== 'open' && state !== 'before'
 // One a block of 7 counted days (done, missed, unknown), going back from the last one: the latest first
 export const ratesOf = (perWeek: number, states: ReadonlyArray<DayState>): ReadonlyArray<Rate> =>
   pipe(states, Arr.filter(isCounted), Arr.reverse, Arr.chunksOf(7), Arr.map(rateOf(perWeek)))
+
+// A row of days as one block, whatever its length: cut by sevens, the few days left of a week half lost
+// would speak for all of it
+export const rateOver = (perWeek: number, states: ReadonlyArray<DayState>): Rate =>
+  rateOf(perWeek)(Arr.filter(states, isCounted))
 
 export const sumOf = (rates: ReadonlyArray<Rate>): Rate => ({
   done: Num.sumAll(Arr.map(rates, (rate) => rate.done)),
@@ -518,7 +523,7 @@ export const adviceOf = (
     }
     const forms = formsOf(method, action)
     const days = Arr.map(daysOf(forms, ticks, known, span), atHome(known))
-    const whole = sumOf(ratesOf(action.per_week, Arr.map(days, wholeOn)))
+    const whole = rateOver(action.per_week, Arr.map(days, wholeOn))
     const step = stepOf(forms, dose, whole, known.today)
     return step === null ? [] : [{ action: action.id, ...step, whole }]
   })

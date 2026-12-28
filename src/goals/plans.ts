@@ -10,6 +10,7 @@ import {
   daysOf,
   goalProgress,
   judgedOf,
+  rateOver,
   ratesOf,
   RESULT_AFTER,
   shareOf,
@@ -17,7 +18,6 @@ import {
   sumOf,
 } from './adherence.ts'
 import type { Adherence, Judged, Known, Progress, Rate, Span, Verdict } from './adherence.ts'
-import { challengesOf, triedLately } from './challenges.ts'
 import {
   actionWords,
   doseOf,
@@ -44,9 +44,9 @@ import type {
   OpenGoal,
   Plan,
 } from './goal.ts'
-import { causesOf, frontOf, leverOf } from './levers.ts'
+import { causesOf, frontOf } from './levers.ts'
 import type { Cause, Front, Lever } from './levers.ts'
-import { nudgeOf } from './nudge.ts'
+import { leverNow, nudgeOf } from './nudge.ts'
 import type { Nudge } from './nudge.ts'
 import { paceOf } from './pace.ts'
 import type { Pace } from './pace.ts'
@@ -84,7 +84,8 @@ export interface Tried {
   readonly share: number | null
 }
 
-// The method followed; verdict null: the goal is closed; forms: those of each action, the oldest first
+// The method followed; verdict null: the goal is closed; forms: those of each action, the oldest first;
+// lever: what to try, though the nudge may have something else to say first
 interface Followed {
   readonly name: string
   readonly why: string | null
@@ -93,6 +94,7 @@ interface Followed {
   readonly adherence: Adherence
   readonly verdict: Verdict | null
   readonly nudge: Nudge | null
+  readonly lever: Lever | null
 }
 
 export interface GoalView {
@@ -141,11 +143,9 @@ const lastDaysOf = (form: Form, ticks: Goal['ticks'], known: Known): FormSeen['l
     return null
   }
   const days = Arr.map(daysOf([form], ticks, known, { from, to }), atHome(known))
-  const rate = sumOf(
-    ratesOf(
-      form.action.per_week,
-      Arr.map(days, ({ state }) => (state === 'before' ? 'missed' : state))
-    )
+  const rate = rateOver(
+    form.action.per_week,
+    Arr.map(days, ({ state }) => (state === 'before' ? 'missed' : state))
   )
   return rate.due === 0 ? null : { from, to, rate }
 }
@@ -200,6 +200,7 @@ const triedOf = (method: Goal['past'][number], ticks: Goal['ticks'], known: Know
 
 const followedOf = (judged: Judged, front: Front | null): Followed => {
   const { goal, method, known, adherence, verdict } = judged
+  const lever = leverNow(judged, front)
   return {
     name: method.name,
     why: method.why,
@@ -207,7 +208,8 @@ const followedOf = (judged: Judged, front: Front | null): Followed => {
     forms: formsSeen(method, goal.ticks, known),
     adherence,
     verdict,
-    nudge: nudgeOf(judged, front),
+    nudge: nudgeOf(judged, lever),
+    lever,
   }
 }
 
@@ -284,7 +286,7 @@ export const acceptedLever = (
   Result.flatMap(openGoal(goals, id), (goal) => {
     const all = judgedAll(goals, knownOf)
     const judged = all.of(goal)
-    const nudge = judged && nudgeOf(judged, all.front)
+    const nudge = judged && nudgeOf(judged, leverNow(judged, all.front))
     return nudge?.kind === 'lever' &&
       nudge.lever.kind === asked.lever &&
       nudge.lever.action === asked.action &&
@@ -320,8 +322,7 @@ export const variantAsked = (
     Result.map(followedAction(goal, action), ({ action: varied }) => {
       const all = judgedAll(goals, knownOf)
       const judged = all.of(goal)
-      const tried = judged === null ? [] : triedLately(challengesOf(judged), judged.known.today)
-      const lever = judged && leverOf(judged, all.front, tried)
+      const lever = judged && leverNow(judged, all.front)
       return {
         asked: askedView(goal, knownOf, all),
         action: varied,

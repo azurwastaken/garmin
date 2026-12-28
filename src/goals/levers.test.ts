@@ -104,6 +104,16 @@ describe('why it slipped', () => {
     expect(asked({ ticks: three }, away('2026-12-23'))).not.toBeNull()
   })
 
+  test('of a day with nothing noted: an answer would erase what is', () => {
+    // Three whole times, then five minutes on the Saturday, which save nothing
+    const noted = (...days: ReadonlyArray<string>) => [
+      ...ticksFrom('2026-12-21', 'k.kk'),
+      ...Arr.map(days, (day) => ({ action: PLAY, day, amount: 5 })),
+    ]
+    expect(asked({ ticks: noted('2026-12-26') })).toStrictEqual({ action: PLAY, day: '2026-12-25' })
+    expect(asked({ ticks: noted('2026-12-22', '2026-12-25', '2026-12-26') })).toBeNull()
+  })
+
   test('nothing of an action the data read, nor of one asked once a week', () => {
     const steps = playing({ check: { metric: 'steps', at_least: 8000 }, dose: null })
     const facts = new Map([
@@ -424,6 +434,10 @@ describe('what to try', () => {
       // Short all the same while in bed, then three whole ones: 3 of 5, and 60 % of the minutes
       const ill = knownOn(THURSDAY, { resting: new Set(week) })
       expect(lever({ ticks: since('sssss.. kkk....') }, ill)).toBeNull()
+      // Four times a week, ill from the 13th to the 19th: two times of four, not two of two
+      const four = { method: methodOf([playing({ per_week: 4 })]), ticks: since('............kk') }
+      const between = daysIn({ from: '2026-12-13', to: '2026-12-19' })
+      expect(lever(four, knownOn(THURSDAY, { resting: new Set(between) }))).toBeNull()
       const young = methodOf([playing({ from: '2026-12-11' })], {
         former: [{ ...playing({ cue: 'le soir' }), until: '2026-12-10' }],
       })
