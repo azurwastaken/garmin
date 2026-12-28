@@ -43,7 +43,6 @@ const BOOKS: Goal = {
   },
 }
 const GOALS = [PLAYING, BOOKS]
-const TRACKED = trackedOf(Arr.map(GOALS, (goal) => viewOf(goal)))
 
 // Claude's entries, by their number in the list
 const done = (n: 1 | 2, amount: number | null, day = TODAY) => ({
@@ -79,9 +78,10 @@ const ABSENCE = 'Objectif · Absence'
 const RESULT = 'Objectif · Résultat'
 
 // The box over the goals, and one whose sentence was sorted in these entries
-const boxOf = (said: Partial<SaidGoals>) => {
-  const tracker = goalsTrackerOf(GOALS)
-  const drafts = Arr.getSuccesses(goalDrafts({ goals: [], values: [], ...said }, TRACKED, TODAY))
+const boxOf = (said: Partial<SaidGoals>, goals: ReadonlyArray<Goal> = GOALS) => {
+  const tracker = goalsTrackerOf(goals)
+  const tracked = trackedOf(Arr.map(goals, (goal) => viewOf(goal)))
+  const drafts = Arr.getSuccesses(goalDrafts({ goals: [], values: [], ...said }, tracked, TODAY))
   const layer = apiOf({
     SayBox: () => Effect.succeed({ assistant: true, features: ['goals'] }),
     Say: () => Effect.succeed({ drafts, answer: null, dropped: [], at: NOON }),
@@ -117,7 +117,7 @@ describe('a goal in « Dis-moi »', () => {
       yield* play
         .expect(draft(ABSENCE))
         .toHaveText(
-          /Lire vingt livres\s*Hier · 23 décembre\s*Téléphone hors de la chambre\s*Séance sautée · Fatigué/u
+          /Lire vingt livres\s*Hier · 23 décembre\s*Téléphone hors de la chambre\s*Action sautée · Fatigué/u
         )
       yield* play
         .expect(draft(RESULT))
@@ -163,6 +163,20 @@ describe('a goal in « Dis-moi »', () => {
         .expect(draft(RESULT))
         .toHaveText(/Tu as noté 5 livres ce jour-là\. Ce nombre remplace le précédent\./u)
     }).pipe(over(box.layer))
+  })
+
+  test.effect('says that a number replaces another only when it does', () => {
+    const fresh = { ...BOOKS, measure: BOOKS.measure && { ...BOOKS.measure, values: [] } }
+    const replacesNone = (box: ReturnType<typeof boxOf>) =>
+      Effect.gen(function* () {
+        const play = yield* box.sorted
+        yield* play.expect(draft(RESULT)).toHaveText(/livres sur 20\s*Livres finis à ce jour\.$/u)
+      }).pipe(over(box.layer))
+    return Effect.all([
+      replacesNone(boxOf({ values: [books(7)] }, [PLAYING, fresh])),
+      // 5 stands on the 20th, and stays what the goal shows
+      replacesNone(boxOf({ values: [books(4, '2026-12-15')] })),
+    ])
   })
 
   test.effect('warns of what its corrected day holds, and no more of the day it left', () => {
@@ -250,6 +264,35 @@ describe('a goal in « Dis-moi »', () => {
     }).pipe(over(box.layer))
   })
 
+  test.effect('asks of a day what the action asked then', () => {
+    // 45 minutes since the 21st, nothing to count before: the same action all along
+    const given = {
+      ...PLAYING,
+      method: PLAYING.method && {
+        ...PLAYING.method,
+        former: Arr.map(PLAYING.method.actions, (action) => ({
+          ...action,
+          dose: null,
+          until: '2026-12-20',
+        })),
+        actions: Arr.map(PLAYING.method.actions, (action) => ({ ...action, from: '2026-12-21' })),
+      },
+    }
+    const box = boxOf({ goals: [done(1, 40)] }, [given, BOOKS])
+    return Effect.gen(function* () {
+      const play = yield* box.sorted
+      yield* play.click(button('Modifier'))
+      yield* play.type(day, '2026-12-19')
+      yield* play.expect(amount).toBeAbsent()
+      yield* play.click(button('Valider la correction'))
+      yield* play.expect(draft(ACTION)).toHaveText(/Samedi 19 décembre\s*Jouer\s*Fait/u)
+      yield* play.click(button('Garder'))
+      expect(box.tracker.called).toStrictEqual([
+        ['TickAction', { id: PIANO, action: PLAY, day: '2026-12-19', done: true }],
+      ])
+    }).pipe(over(box.layer))
+  })
+
   test.effect('says why a correction cannot be, and stays open', () => {
     const box = boxOf({ goals: [done(1, 40)] })
     return Effect.gen(function* () {
@@ -280,7 +323,7 @@ describe('a goal in « Dis-moi »', () => {
     return Effect.gen(function* () {
       const play = yield* box.sorted
       yield* play.click(inside(ABSENCE, 'Modifier'))
-      yield* play.expect(draft(ABSENCE)).toHaveText(/Téléphone hors de la chambre · Séance sautée/u)
+      yield* play.expect(draft(ABSENCE)).toHaveText(/Téléphone hors de la chambre · Action sautée/u)
       yield* play.expect(day).toBeFocused()
       yield* play.type(day, '2026-12-21')
       yield* play.expect(reason).toHaveValue('tired')
@@ -288,7 +331,7 @@ describe('a goal in « Dis-moi »', () => {
       yield* play.click(button('Valider la correction'))
       yield* play
         .expect(draft(ABSENCE))
-        .toHaveText(/Lundi 21 décembre\s*Téléphone hors de la chambre\s*Séance sautée · Trop long/u)
+        .toHaveText(/Lundi 21 décembre\s*Téléphone hors de la chambre\s*Action sautée · Trop long/u)
       yield* play.click(inside(ABSENCE, 'Garder'))
 
       yield* play.click(inside(ACTION, 'Modifier'))
@@ -340,6 +383,23 @@ describe('a goal in « Dis-moi »', () => {
       yield* play.click(button('Annuler'))
       yield* play.expect(inside(SESSION, 'Garder')).toExist()
       yield* play.expect(button('Tout garder')).toExist()
+    }).pipe(over(box.layer))
+  })
+
+  test.effect('keeps one entry a day of an action, though a correction makes two', () => {
+    const box = boxOf({ goals: [done(1, 40, '2026-12-23'), skipped(1, TODAY)] })
+    return Effect.gen(function* () {
+      const play = yield* box.sorted
+      yield* play.click(inside(ABSENCE, 'Modifier'))
+      yield* play.type(day, '2026-12-23')
+      yield* play.click(button('Valider la correction'))
+      yield* play.click(button('Tout garder'))
+      yield* play.expect(draft(ABSENCE)).toHaveText(/Un jour n’a qu’une saisie\./u)
+      // Nor alone, once the other is kept
+      yield* play.click(button('Garder'))
+      expect(box.tracker.called).toStrictEqual([
+        ['TickAction', { id: PIANO, action: PLAY, day: '2026-12-23', done: true, amount: 40 }],
+      ])
     }).pipe(over(box.layer))
   })
 

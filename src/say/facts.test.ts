@@ -2,6 +2,7 @@ import { Array as Arr, String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
+import { dayInput } from '../day/testing.ts'
 import { goalView, knownOn, methodOf, pianoGoal, playing, ticksFrom } from '../goals/testing.ts'
 import type { Thing } from '../memory/thing.ts'
 
@@ -75,6 +76,10 @@ describe('the facts of the day', () => {
   test('says how the open goals go and what comes next, those over left out', () => {
     const over = goalView(pianoGoal({ state: { kind: 'reached', on: '2026-12-20' } }), known)
     const bare = goalView(pianoGoal({ title: 'Lire', method: null }), known)
+    const five = Arr.map(['un', 'deux', 'trois', 'quatre', 'cinq'], (title) => ({ ...bare, title }))
+    const said = factsOf({ ...nothing, goals: five })
+    expect(said).toContain('"title":"quatre"')
+    expect(said).not.toContain('cinq')
     expect(factsOf({ ...nothing, goals: [over, piano, bare] })).toContain(
       '"goals":[{"title":"Apprendre le piano","actions":[{"action":"Jouer, 45 min","last_7_days":{"done":4,"due":5}}],"next_step":"Apprendre la main gauche"},{"title":"Lire","actions":[],"next_step":null}]'
     )
@@ -90,8 +95,10 @@ describe('the facts of the day', () => {
       }),
       known
     )
-    const facts = factsOf({ ...nothing, load, goals: Arr.replicate(wordy, 20) })
+    const { morning } = dayInput({ clock: '10:00' })
+    const facts = factsOf({ ...nothing, morning, load, goals: Arr.replicate(wordy, 20) })
     expect(new TextEncoder().encode(facts).length).toBeLessThanOrEqual(MAX_BYTES)
+    expect(facts).toContain(`"decision":"${morning.decision.text}"`)
     expect(facts).toContain('"acwr":1.11')
     expect(facts).toContain('"goals":null')
     // One alone is cut and stays

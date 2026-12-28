@@ -6,12 +6,14 @@ import { addDays } from '../days.ts'
 import type { Goal } from '../goals/goal.ts'
 import type { GoalView } from '../goals/plans.ts'
 import {
+  DOSE,
   goalView,
   knownOn,
   methodOf,
   pianoGoal,
   PLAY,
   playing,
+  SING,
   ticksFrom,
 } from '../goals/testing.ts'
 
@@ -198,13 +200,42 @@ describe('the goals over a week', () => {
     expect(goalsOver([trying], WEEK, THURSDAY).lever).toBeNull()
   })
 
+  test('give nothing more beside a rhythm found again', () => {
+    // Four weeks at two of five, then two of five short ones since its moment changed
+    const found = piano({
+      method: methodOf([playing({ from: '2026-12-07', cue: 'après le déjeuner' })], {
+        former: [{ ...playing(), until: '2026-12-06' }],
+      }),
+      ticks: [
+        ...ticksFrom('2026-11-09', 'k.k.... k.k.... k.k.... k.k....'),
+        ...ticksFrom('2026-12-07', 'sssss.. sssss.. sss'),
+      ],
+      skips: [],
+    })
+    expect(found.followed?.nudge?.kind).toBe('comeback')
+    expect(found.followed?.lever?.kind).toBe('lower_target')
+    expect(goalsOver([found], WEEK, THURSDAY).lever).toBeNull()
+  })
+
   test('count what was done of a dose, this week and the last', () => {
     const jouer = (amount: number, done: number) => [
-      { name: 'Jouer', amount, unit: 'min', rate: { done, due: 5 } },
+      { name: 'Jouer', amount, dose: DOSE, rate: { done, due: 5 } },
     ]
     expect(goalsOver([piano()], WEEK, THURSDAY).figures).toStrictEqual(jouer(55, 2))
     expect(goalsOver([piano()], LAST, THURSDAY).figures).toStrictEqual(jouer(100, 3))
     expect(goalsOver([piano()], '2026-12-07', THURSDAY).figures).toStrictEqual([])
+  })
+
+  test('never add up minutes and pages', () => {
+    // 45 minutes on Monday and on Tuesday, ten pages since Wednesday
+    const pages = { unit: 'pages', target: 10, short: 2, step: 1 }
+    const turned = piano({
+      method: methodOf([playing({ from: '2026-12-23', dose: pages })], {
+        former: [{ ...playing(), until: '2026-12-22' }],
+      }),
+      ticks: ticksFrom(WEEK, 'kkk'),
+    })
+    expect(goalsOver([turned], WEEK, THURSDAY).figures).toMatchObject([{ amount: 10 }])
   })
 
   test('count two doses at most, of the goals in front first', () => {
@@ -219,6 +250,12 @@ describe('the goals over a week', () => {
     ]
     const { figures } = goalsOver(all, WEEK, THURSDAY)
     expect(Arr.map(figures, ({ name }) => name)).toStrictEqual(['Jouer', 'Lire'])
+    // Each action of a goal has its own
+    const two = piano({ method: methodOf([playing(), playing({ id: SING, text: 'Chanter' })]) })
+    expect(goalsOver([two], WEEK, THURSDAY).figures).toMatchObject([
+      { name: 'Jouer' },
+      { name: 'Chanter' },
+    ])
   })
 
   test('count nothing of a dose a whole week in bed asked nothing of', () => {

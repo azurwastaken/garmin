@@ -2,6 +2,7 @@ import { Array as Arr, Schema } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { addDays } from '../days.ts'
+import { DOSE } from '../goals/testing.ts'
 import { Monday } from '../morning/status.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 
@@ -712,9 +713,9 @@ describe('weekOf', () => {
 
   test('writes how much the week did of each action with a dose, and of its times', () => {
     const figures = [
-      { name: 'Jouer', amount: 100, unit: 'min', rate: { done: 3, due: 5 } },
-      { name: 'Chanter', amount: 20, unit: 'min', rate: { done: 1, due: 2 } },
-      { name: 'Lire', amount: 35, unit: 'pages', rate: { done: 1, due: 4 } },
+      { name: 'Jouer', amount: 100, dose: DOSE, rate: { done: 3, due: 5 } },
+      { name: 'Chanter', amount: 20, dose: DOSE, rate: { done: 1, due: 2 } },
+      { name: 'Lire', amount: 35, dose: { ...DOSE, unit: 'pages' }, rate: { done: 1, due: 4 } },
     ]
     expect(weekOf(inputsOf({ goals: { ...goals(5, 11), figures } })).goal_figures).toStrictEqual([
       { name: 'Jouer', value: '1 h 40', word: '3 séances sur 5' },

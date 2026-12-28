@@ -568,6 +568,7 @@ describe('SayBox', () => {
       yield* play.click(row('À retenir', 'Garder'))
       yield* play.expect(button('Dire autre chose')).toBeDisabled()
       yield* play.expect(row('Café', 'Retirer')).toBeDisabled()
+      yield* play.expect(row('À retenir', 'Modifier')).toBeDisabled()
       yield* TestClock.adjust('1 second')
       yield* play.click(button('Dire autre chose'))
       yield* play.expect(toast).toHaveText('C’est noté.Annuler')

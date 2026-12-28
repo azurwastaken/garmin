@@ -13,9 +13,11 @@ import type { GoalLogDraft, GoalValueDraft } from '../../say/goals.ts'
 import type { Draft } from '../../say/said.ts'
 import { DayDot } from '../goals/day-dot.ts'
 import { ErrorLine } from '../goals/parts.ts'
-import { measureFieldWords, replacedWords } from '../goals/words.ts'
+import { measureFieldWords, replacedWords, withUnit } from '../goals/words.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
+
+import type { Kept } from './commands.ts'
 
 // A goal's draft in « Dis-moi »: its words, and the correction that takes their place until it is
 // validated or given up. What cannot be is refused there by the rules that made the draft.
@@ -25,6 +27,19 @@ type GoalDraft = GoalLogDraft | GoalValueDraft
 
 export const isGoal = (draft: Draft): draft is GoalDraft =>
   draft.kind === 'goal_log' || draft.kind === 'goal_value'
+
+const entryOf = ({ goal, action = '' }: { readonly goal: string; readonly action?: string }) =>
+  `${goal} ${action}`
+
+// Why a draft cannot be kept after these: a second entry of its day would write over the first
+export const secondOf = (draft: Draft, first: ReadonlyArray<Draft | Kept>) =>
+  isGoal(draft) &&
+  Arr.some(
+    first,
+    (one) => 'goal' in one && one.day === draft.day && entryOf(one) === entryOf(draft)
+  )
+    ? 'Un jour n’a qu’une saisie.'
+    : null
 
 export const goalKind = (draft: GoalDraft) => {
   if (draft.kind === 'goal_value') {
@@ -80,6 +95,9 @@ const REACHED = {
   open: ({ short, unit }: Dose) => `Sous le minimum de ${amountWords(short, unit)}.`,
 }
 
+// A session when it has a dose, as goalKind says it
+const skippedWords = ({ dose }: GoalLogDraft) => (dose === null ? 'Action sautée' : 'Séance sautée')
+
 const logWords = (draft: GoalLogDraft, today: string): GoalWords => {
   const { text, cue, day, dose, said } = draft
   const warning = warningWords(draft)
@@ -90,7 +108,10 @@ const logWords = (draft: GoalLogDraft, today: string): GoalWords => {
       warning,
       ...(said.done
         ? { mark: { dot: 'kept' }, line: 'Fait' }
-        : { mark: { icon: 'skip-forward' }, line: `Séance sautée · ${SKIP_WORDS[said.why]}` }),
+        : {
+            mark: { icon: 'skip-forward' },
+            line: `${skippedWords(draft)} · ${SKIP_WORDS[said.why]}`,
+          }),
     }
   }
   const amount = said.amount ?? dose.target
@@ -106,14 +127,19 @@ const logWords = (draft: GoalLogDraft, today: string): GoalWords => {
 
 const valueWords = (draft: GoalValueDraft, today: string): GoalWords => {
   const { label, unit, target, day, value } = draft
-  const so = (amount: number) => (unit === '' ? fmt(amount, 2) : amountWords(amount, unit))
   const noted = notedOn(draft)
-  const before = noted === null ? '' : `Tu as noté ${so(noted.value)} ce jour-là. `
+  // One a day, the oldest first
+  const last = Option.getOrNull(Arr.last(draft.noted))
+  const before = noted === null ? '' : `Tu as noté ${withUnit(noted.value, unit)} ce jour-là. `
   return {
     when: Str.capitalize(dayWords(day, today)),
-    what: `${label} · ${so(value)} sur ${fmt(target, 2)}`,
+    what: `${label} · ${withUnit(value, unit)} sur ${fmt(target, 2)}`,
     mark: { icon: 'gauge' },
-    line: `${before}Ce nombre remplace le précédent.`,
+    // A first number, or one of a day before the last, takes the place of none
+    line:
+      noted !== null || (last !== null && last.day < day)
+        ? `${before}Ce nombre remplace le précédent.`
+        : `${measureFieldWords(draft)}.`,
     warning: null,
   }
 }
@@ -171,7 +197,7 @@ const askedOf = (
     return { number: measureFieldWords(draft) }
   }
   if (!draft.said.done) {
-    return { name: `${draft.text} · Séance sautée` }
+    return { name: `${draft.text} · ${skippedWords(draft)}` }
   }
   const dose = doseOn(draft, day)
   return dose === null

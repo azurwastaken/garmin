@@ -9,6 +9,7 @@ import { Refused } from '../../api/rpcs.ts'
 import { weekOf } from '../../coach/week.ts'
 import type { WeekActivity, WeekInputs, WeekPlanned } from '../../coach/week.ts'
 import { addDays } from '../../days.ts'
+import { DOSE } from '../../goals/testing.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
@@ -218,7 +219,7 @@ describe('WeekPage', () => {
         fact: 'Trois fois en 28 jours, tu as manqué de temps.',
         idea: 'Essaie après le déjeuner.',
       },
-      figures: [{ name: 'Jouer', amount: 100, unit: 'min', rate: { done: 3, due: 5 } }],
+      figures: [{ name: 'Jouer', amount: 100, dose: DOSE, rate: { done: 3, due: 5 } }],
     }
     return Effect.gen(function* () {
       const play = yield* page()

@@ -41,7 +41,7 @@ import {
   UndoKept,
 } from './commands.ts'
 import type { Kept, Row, SayMessage } from './commands.ts'
-import { Correction, goalKind, GoalMain, isGoal } from './goal-draft.ts'
+import { Correction, goalKind, GoalMain, isGoal, secondOf } from './goal-draft.ts'
 import { StandOnKeyboard } from './stand-on-keyboard.ts'
 
 // « Dis-moi », the one field for anything: a popover (id `say`) any `popovertarget="say"` opens, as
@@ -553,6 +553,7 @@ const DraftItem = (
           .ref(Edit.at(String(key)))
           .attrs({ type: 'button', 'aria-label': 'Modifier', 'aria-expanded': `${editing}` })
           .class('icon-button')
+          .disabled(options.pending && !editing)
           .on('click', SayBoxMessage.ClickedEdit({ key }))
           .children(Icon(h, 'pencil', 18)),
         h.button
@@ -963,7 +964,7 @@ const SayBoxNoDeps = Html.component({
         : $.evolve({
             state: {
               _tag: 'Reading',
-              said: model.text,
+              said: Str.trim(model.text),
               thumbnail: model.photo?.thumbnail ?? null,
             },
             asked: model.asked + 1,
@@ -979,11 +980,16 @@ const SayBoxNoDeps = Html.component({
     const withRow = (key: number, change: (row: Row) => Row) =>
       withRows(model.state, (rows) => Arr.map(rows, (row) => (row.key === key ? change(row) : row)))
     const keepRows = (rows: ReadonlyArray<Row>) => {
-      const ready = Arr.filter(rows, (row) => unready(row.draft) === null)
+      const kept = model.state._tag === 'Sorted' ? model.state.kept : []
+      const refused = ({ key, draft }: Row) => {
+        const before = Arr.takeWhile(rows, (row) => row.key !== key)
+        return unready(draft) ?? secondOf(draft, [...kept, ...Arr.map(before, (row) => row.draft)])
+      }
+      const ready = Arr.filter(rows, (row) => refused(row) === null)
       const asked = new Set(Arr.map(rows, (row) => row.key))
       const marked = withRows(model.state, (all) =>
         Arr.map(all, (row) =>
-          asked.has(row.key) ? { ...row, error: unready(row.draft) ?? row.error } : row
+          asked.has(row.key) ? { ...row, error: refused(row) ?? row.error } : row
         )
       )
       return model.pending || !Arr.isReadonlyArrayNonEmpty(ready)

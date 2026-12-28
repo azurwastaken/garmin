@@ -544,11 +544,10 @@ const frontFirst = Order.mapInput(Order.Number, ({ priority }: GoalView) =>
 const leverShown = ({ followed }: GoalView) =>
   followed?.nudge?.kind === 'lever' || followed?.nudge?.kind === 'ask' ? followed.lever : null
 
-// That of the first of these goals that has one, but those only kept going
+// That of the first of these goals that has one: one only kept going never has (goals/nudge.ts)
 const leverIn = (goals: ReadonlyArray<GoalView>): WeekGoals['lever'] =>
   pipe(
-    Arr.filter(goals, ({ priority }) => priority !== 'maintain'),
-    Arr.flatMap((goal) => {
+    Arr.flatMap(goals, (goal) => {
       const lever = leverShown(goal)
       return lever === null ? [] : [{ title: goal.title, fact: lever.fact, idea: lever.idea }]
     }),
@@ -559,8 +558,10 @@ const leverIn = (goals: ReadonlyArray<GoalView>): WeekGoals['lever'] =>
 // How much of an action was done; nothing without a dose at the week's end, or when it was asked nothing
 const doneOver = (name: string, { days, rate }: ShownWeek): WeekGoals['figures'] => {
   const dose = Option.getOrNull(Arr.last(days))?.dose ?? null
-  const amount = Num.sumAll(Arr.map(days, (day) => day.amount ?? 0))
-  return dose === null || rate.due === 0 ? [] : [{ name, amount, unit: dose.unit, rate }]
+  const amount = Num.sumAll(
+    Arr.map(days, (day) => (day.dose?.unit === dose?.unit ? (day.amount ?? 0) : 0))
+  )
+  return dose === null || rate.due === 0 ? [] : [{ name, amount, dose, rate }]
 }
 
 const GOAL_FIGURES = 2

@@ -14,6 +14,8 @@ import {
 } from '../format.ts'
 import type { Rate } from '../goals/adherence.ts'
 import { amountWords } from '../goals/goal.ts'
+import type { Dose } from '../goals/goal.ts'
+import { isSession, outOf } from '../goals/levers.ts'
 import { PAIN_CAP } from '../morning/decision.ts'
 import { restingOn } from '../morning/status.ts'
 import type { Resting, StatusPeriod } from '../morning/status.ts'
@@ -79,7 +81,7 @@ export interface WeekPlanned extends PlannedSession {
 interface DoseDone {
   readonly name: string
   readonly amount: number
-  readonly unit: string
+  readonly dose: Dose
   readonly rate: Rate
 }
 
@@ -469,15 +471,12 @@ const figuresOf = (measured: Measured, when: Week['when']): Array<Figure> => {
   })
 }
 
-// Jouer, 1 h 40, 3 séances sur 5: only what is counted in minutes is a session
-const goalFigure = ({ name, amount, unit, rate: { done, due } }: DoseDone): GoalFigure => {
-  const timed = unit === 'min'
-  return {
-    name,
-    value: timed ? minutesSaid(amount) : amountWords(amount, unit),
-    word: `${timed ? plural(done, 'séance') : `${fmt(done)} fois`} sur ${fmt(due)}`,
-  }
-}
+// Jouer, 1 h 40, 3 séances sur 5
+const goalFigure = ({ name, amount, dose, rate }: DoseDone): GoalFigure => ({
+  name,
+  value: isSession({ dose }) ? minutesSaid(amount) : amountWords(amount, dose.unit),
+  word: outOf({ dose }, rate),
+})
 
 // --- What the week says
 

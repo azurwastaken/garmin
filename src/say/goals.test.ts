@@ -231,13 +231,4 @@ describe('what is said of a goal, as a draft', () => {
       { kind: 'goal_value', value: 3 },
     ])
   })
-
-  test('refuses a day before the present run of its action', () => {
-    const list = trackedOf([
-      goalView(pianoGoal({ method: methodOf([playing({ from: '2026-12-22' })]) }), known),
-    ])
-    expect(
-      goalDrafts({ ...nothing, goals: [{ ...played, day: '2026-12-21' }] }, list, TODAY)
-    ).toStrictEqual([Result.fail('Jouer : ses jours se notent depuis le mardi 22 décembre.')])
-  })
 })

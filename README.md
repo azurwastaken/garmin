@@ -174,12 +174,12 @@ your server fetches it.
    ```
 
 Nothing leaves before you press a button, and the sentence beside it says what does: what you wrote,
-the photo, the list of your goals and, for a question, your nights, sessions, meals, weight, pains
-and notes (« Dis-moi »), a photo or what you wrote (the diary), the report (a blood test, with your
-name if it is on it), a test's values and what can distort them (its reading), a goal, its figures
-and its methods (the plans). Claude only proposes: what it read is shown, corrected and saved by
-you. The app keeps neither the photo nor the PDF. Anthropic keeps an exchange 30 days, or 5 years
-when your account allows training
+the photo, the list of your goals and, for a question, your nights, sessions, meals, weight, pains,
+an illness or an injury noted, and notes (« Dis-moi »), a photo or what you wrote (the diary), the
+report (a blood test, with your name if it is on it), a test's values and what can distort them (its
+reading), a goal, its figures and its methods (the plans). Claude only proposes: what it read is
+shown, corrected and saved by you. The app keeps neither the photo nor the PDF. Anthropic keeps an
+exchange 30 days, or 5 years when your account allows training
 ([its page](https://code.claude.com/docs/en/data-usage),
 [the setting](https://claude.ai/settings/data-privacy-controls)). Each question is a program of its
 own, without a tool nor the app's files, stopped after 2 minutes.

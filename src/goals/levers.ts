@@ -272,7 +272,7 @@ export const timesWords = (action: Pick<Action, 'dose'>, count: number) => {
   return `${inWords(count)} ${isSession(action) ? word : 'fois'}`
 }
 // « 4 séances sur 5 »
-const outOf = (action: Action, { done, due }: Rate) =>
+export const outOf = (action: Pick<Action, 'dose'>, { done, due }: Rate) =>
   `${isSession(action) ? plural(done, 'séance') : `${fmt(done)} fois`} sur ${fmt(due)}`
 
 // « 2 h 40 », « 7 h »
