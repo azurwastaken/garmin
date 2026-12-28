@@ -70,10 +70,10 @@ describe('a fact', () => {
     expect(factText('Un\u2028deux')).toStrictEqual(Result.succeed('Un deux'))
   })
 
-  test('is kept once, accents, case, apostrophes and category aside', () => {
+  test('is kept once, accents, case, punctuation and category aside', () => {
     const facts = mine([], 'Je vais au marché le samedi.')
     expect(
-      whyOf(added(facts, { category: 'training', text: 'je vais au marche LE SAMEDI.' }, AT))
+      whyOf(added(facts, { category: 'training', text: 'je vais au marche LE SAMEDI' }, AT))
     ).toBe('Cette information est déjà dans ta mémoire.')
     expect(
       whyOf(proposed(facts, { category: 'training', text: 'Je vais au marché le samedi.' }, AT))

@@ -5,9 +5,9 @@ import type { Instant } from '../caffeine/intake.ts'
 import { parisWall } from '../days.ts'
 import { freeInstant } from '../goals/goal.ts'
 import type { Changed } from '../json-files.ts'
-import { foldedOf, writtenOf } from '../memory/done.ts'
 import { StatusDay } from '../morning/status.ts'
 import { Text } from '../nutrition/plan.ts'
+import { isSameText } from '../words.ts'
 
 // What the app knows of its owner for good, without I/O: a sentence under a category, theirs, Claude's or a
 // trial's, kept since a day. What Claude proposes waits until the owner keeps it: `keptOf` alone says what is
@@ -91,9 +91,9 @@ export const GONE = 'Cette information n’est plus disponible.'
 const KNOWN = 'Cette information est déjà dans ta mémoire.'
 const FULL = `Tu gardes déjà ${MAX_KEPT} informations, c’est le plus possible. Effaces-en une d’abord.`
 
-// The same words, accents, case and « ’ » aside, whatever their category
+// The same words, accents, case and punctuation aside, whatever their category
 const holds = (facts: Facts, text: string) =>
-  Arr.some(facts, (fact) => foldedOf(writtenOf(fact.text)) === foldedOf(writtenOf(text)))
+  Arr.some(facts, (fact) => isSameText(fact.text, text))
 
 const found = (facts: Facts, id: Instant): Result.Result<Fact, string> =>
   Result.fromOption(
