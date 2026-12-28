@@ -19,6 +19,10 @@ export const fold = (text: string) =>
 export const words = (text: string) =>
   pipe(fold(text), Str.split(/[^a-z0-9]+/u), Arr.filter(Boolean))
 
+// Whether two texts read the same, typed again with a capital or a straight apostrophe
+export const isSameText = (one: string, other: string) =>
+  Arr.join(words(one), ' ') === Arr.join(words(other), ' ')
+
 // One collator for all: a localeCompare that names its locale makes its own each time, which
 // sorts some hundred names 25 times slower
 const french = new Intl.Collator('fr')

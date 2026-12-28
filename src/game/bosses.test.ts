@@ -118,6 +118,9 @@ describe('a race', () => {
     expect(seen({ races, today: '2027-01-25' }).state).toBe('missed')
     const runs = [run('2027-02-14', 10)]
     expect(seen({ races, runs, today: '2027-02-15' }).state).toBe('missed')
+    // On the season's last day, it still is one
+    const last = { races: [race('2027-01-24')], runs: [run('2027-01-24', 10)] }
+    expect(seen({ ...last, today: '2027-01-25' }).state).toBe('defeated')
     // Won before the season's first day, put later since
     const early = { races: [race('2026-11-08')], runs: [run('2026-11-08', 10)] }
     expect(seen(early, { from: '2026-11-09' })).toMatchObject({
@@ -186,6 +189,11 @@ describe('the preparation of a race', () => {
       done: 19,
       asked: null,
     })
+  })
+
+  test('is of one day at least: none for a race on the season’s first', () => {
+    expect(prep({ races: [race('2026-11-03')] })).toMatchObject({ state: 'counted', done: 1 })
+    expect(prep({ races: [race('2026-11-02')] })).toBeNull()
   })
 
   test('is still to come before the season', () => {

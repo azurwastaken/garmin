@@ -18,6 +18,8 @@ import type { Challenge, Goal } from './goal.ts'
 import type { Lever } from './levers.ts'
 import {
   DOSE,
+  FIVES as fives,
+  heldWeeks as held,
   knownOn,
   methodOf,
   PIANO,
@@ -394,14 +396,6 @@ describe('a goal over some days', () => {
   // Twelve weeks, from Monday the 2nd of November to Sunday the 24th of January, read the day after
   const span = { from: '2026-11-02', to: '2027-01-24' }
   const OVER = '2027-01-25'
-  // The times held in each week, from its Monday on
-  const held = (counts: ReadonlyArray<number>, first = span.from, action = PLAY): Goal['ticks'] =>
-    Arr.flatMap(counts, (count, week) =>
-      Arr.flatMap(daysIn({ from: first, to: addDays(first, 6) }), (day, index) =>
-        index < count ? [{ action, day: addDays(day, 7 * week) }] : []
-      )
-    )
-  const fives = Arr.replicate(5, 12)
   const over = (goal: Partial<Goal>, more: Partial<Known> = {}, days = span) =>
     rateWithin({ goal: pianoGoal(goal), known: knownOn(OVER, more) }, days)
 

@@ -12,10 +12,8 @@ import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { helpingOf, ReadFoodJson } from '../food/food.ts'
 import { game } from '../game/game.ts'
-import type { SeasonReport } from '../game/season-report.ts'
 import { SeasonEditJson } from '../game/season.ts'
 import { Seasons } from '../game/seasons.ts'
-import type { SeasonsView } from '../game/seasons.ts'
 import { COURSE_ACTIVITIES } from '../garmin/course-builder.ts'
 import { GarminCourses } from '../garmin/courses.ts'
 import { GarminLogin } from '../garmin/login.ts'
@@ -1469,8 +1467,6 @@ const progressionTool = tool(
   { handler: () => game }
 )
 
-const SeasonId = InstantSchema.annotate({ description: 'The season (seasons)' })
-
 const seasonsTool = tool(
   {
     name: 'seasons',
@@ -1486,14 +1482,13 @@ const seasonsTool = tool(
   },
   {
     input: Schema.Struct({
-      id: opt(SeasonId.annotate({ description: 'One that is over, for its review' })),
+      id: opt(InstantSchema.annotate({ description: 'One that is over, for its review' })),
     }),
     handler: ({ id }) =>
-      Effect.flatMap(Seasons, (seasons) =>
-        id === undefined
-          ? Effect.map(seasons.view, (view): SeasonsView | SeasonReport | null => view)
-          : seasons.report(id)
-      ),
+      Effect.gen(function* () {
+        const seasons = yield* Seasons
+        return id === undefined ? yield* seasons.view : yield* seasons.report(id)
+      }),
   }
 )
 
@@ -1514,7 +1509,7 @@ const saveSeason = tool(
   {
     input: Schema.Struct({
       id: opt(
-        SeasonId.annotate({ description: 'A season to change (seasons); none for a new one' })
+        InstantSchema.annotate({ description: 'A season to change (seasons); none for a new one' })
       ),
       ...SeasonEditJson.fields,
     }),

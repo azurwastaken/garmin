@@ -5,12 +5,13 @@ import { addDays } from '../days.ts'
 import { followedIn } from '../goals/adherence.ts'
 import type { Rate, Read, Span } from '../goals/adherence.ts'
 import { rateWithin } from '../goals/challenges.ts'
-import { doseOf, formsOf } from '../goals/goal.ts'
-import type { Check, Dose, Form, Goal } from '../goals/goal.ts'
+import { doseOf, formOn, formsOf } from '../goals/goal.ts'
+import type { Action, Check, Dose, Form, Goal } from '../goals/goal.ts'
 import { isSession } from '../goals/levers.ts'
 import { lastDaysOf } from '../goals/plans.ts'
 import { timesOf } from '../goals/practice.ts'
 import type { Progression } from '../strength/history.ts'
+import { words } from '../words.ts'
 
 import { bossesOf } from './bosses.ts'
 import type { BossReads, BossSeen } from './bosses.ts'
@@ -77,7 +78,7 @@ const unitOf = (goal: Goal, season: Span): GoalHeld['unit'] => {
   return Arr.every(followed, ({ method }) => method.actions.length === 1) ? 'days' : 'times'
 }
 
-const formHeld = ({ form: { action }, rate }: { readonly form: Form; readonly rate: Rate }) => ({
+const formHeld = (action: Action, rate: Rate): FormHeld => ({
   text: action.text,
   cue: action.cue,
   per_week: action.per_week,
@@ -86,12 +87,13 @@ const formHeld = ({ form: { action }, rate }: { readonly form: Form; readonly ra
   rate,
 })
 
-// What makes another form of an action to tell: neither a short version, nor a step, nor a check alone
+// What makes another form of an action to tell: neither a short version, nor a step, nor a check alone,
+// nor its words typed again
 const toldOf = ({ action }: Form) => {
   const dose = doseOf(action)
   return {
-    text: action.text,
-    cue: action.cue,
+    text: words(action.text),
+    cue: words(action.cue),
     per_week: action.per_week,
     target: dose?.target ?? null,
     unit: dose?.unit ?? null,
@@ -113,23 +115,33 @@ const runsBy = (
   )
 
 // The last change of each action of the last method followed, made after the season's first day: the form
-// of that method's last day beside the last one told another way, both over their last fourteen days
+// of that method's last day beside the last one told another way, both over their last fourteen days.
+// Before the change, what was asked on the first of those days: a short version or a check lowered on the
+// way is said, not read as a gain
 const changesIn = ({ goal, known }: Read, season: Span): GoalHeld['changes'] =>
   Arr.flatMap(Option.toArray(Arr.last(followedIn(goal, season))), ({ method, span: { to } }) => {
     const asOf = { ...known, today: addDays(to, 1) }
-    const changeOf = (forms: ReadonlyArray<Form>) => {
-      const told = Arr.flatMap(runsBy(forms, to), (run) => {
-        const last = lastDaysOf(run, goal.ticks, asOf)
-        return last === null ? [] : [{ form: Arr.lastNonEmpty(run), rate: last.rate }]
+    const sidesOf = (run: Arr.NonEmptyReadonlyArray<Form>) =>
+      Option.gen(function* () {
+        const last = yield* Option.fromNullishOr(lastDaysOf(run, goal.ticks, asOf))
+        const first = yield* formOn(run, last.from)
+        const form = Arr.lastNonEmpty(run)
+        return {
+          form,
+          before: formHeld(first.action, last.rate),
+          after: formHeld(form.action, last.rate),
+        }
       })
+    const changeOf = (forms: ReadonlyArray<Form>) => {
+      const told = Arr.getSomes(Arr.map(runsBy(forms, to), sidesOf))
       return pipe(
         Arr.last(told),
         Option.filter(({ form }) => form.until === null),
-        Option.flatMap((after) =>
+        Option.flatMap(({ form: now, after }) =>
           pipe(
-            Arr.findLast(told, ({ form }) => !isToldAs(form, after.form)),
+            Arr.findLast(told, ({ form }) => !isToldAs(form, now)),
             Option.filter(({ form: { until } }) => until !== null && until >= season.from),
-            Option.map((before) => ({ before: formHeld(before), after: formHeld(after) }))
+            Option.map(({ before }) => ({ before, after }))
           )
         ),
         Option.toArray

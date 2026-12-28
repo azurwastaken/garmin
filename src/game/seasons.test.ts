@@ -164,6 +164,9 @@ layer(seasonsOver)('Seasons', (test) => {
         weeks: 12,
         goals: [PIANO],
       })
+      // A goal it no longer has in front is named no more
+      yield* seasons.save(saved.id, { focus_goals: [] })
+      expect((yield* seasons.view).head?.focus).toStrictEqual([])
     })
   )
 
@@ -320,7 +323,7 @@ layer(seasonsOver)('Seasons', (test) => {
       const seasons = yield* Seasons
       const { id } = yield* seasons.save(null, WINTER)
       const early = yield* Effect.flip(seasons.draft(id))
-      expect(early.message).toBe('Cette saison n’est pas terminée.')
+      expect(early.message).toBe('Pas de saison terminée à cette adresse.')
       expect(claude.runs).toHaveLength(0)
       yield* on('2027-01-25')
       const before = yield* fileText

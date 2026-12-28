@@ -3,6 +3,7 @@ import { Array as Arr, Option, String as Str } from 'effect'
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
 
+import { daysIn } from './adherence.ts'
 import type { Known } from './adherence.ts'
 import type { Action, Dose, Goal, Method } from './goal.ts'
 import { goalViews } from './plans.ts'
@@ -61,6 +62,19 @@ export const knownOn = (today: string, extra: Partial<Known> = {}): Known => ({
 // A goal alone, as the page and Claude see it
 export const goalView = (goal: Goal, known: Known): GoalView =>
   Option.getOrThrow(Arr.head(goalViews([goal], () => known)))
+
+// The times held in each week, from its Monday on, the first the 2nd of November 2026
+export const heldWeeks = (
+  counts: ReadonlyArray<number>,
+  first = '2026-11-02',
+  action: Action['id'] = PLAY
+): Goal['ticks'] =>
+  Arr.flatMap(counts, (count, week) =>
+    Arr.flatMap(daysIn({ from: first, to: addDays(first, 6) }), (day, index) =>
+      index < count ? [{ action, day: addDays(day, 7 * week) }] : []
+    )
+  )
+export const FIVES = Arr.replicate(5, 12)
 
 const AMOUNTS: Readonly<Record<string, number>> = { s: 10, t: 20 }
 

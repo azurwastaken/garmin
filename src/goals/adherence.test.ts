@@ -729,8 +729,8 @@ describe('the methods followed among some days', () => {
 
   test('each with its own of them, the present one to the last', () => {
     expect(followed({})).toStrictEqual(['Lire 2026-12-07 2026-12-20'])
-    expect(followed({}, { from: '2026-11-01', to: '2026-12-02' })).toStrictEqual([
-      'Lire 2026-12-01 2026-12-02',
+    expect(followed({}, { from: '2026-11-01', to: '2026-12-01' })).toStrictEqual([
+      'Lire 2026-12-01 2026-12-01',
     ])
     expect(followed({}, { from: '2026-11-01', to: '2026-11-30' })).toStrictEqual([])
     expect(followed({ method: null })).toStrictEqual([])
@@ -739,6 +739,11 @@ describe('the methods followed among some days', () => {
     expect(followed({ past, method: now })).toStrictEqual([
       'Avant 2026-12-07 2026-12-13',
       'Lire 2026-12-14 2026-12-20',
+    ])
+    // Replaced once these days are over
+    const later = [{ ...reading, until: '2027-01-31', ended: 'replaced' as const }]
+    expect(followed({ past: later, method: { ...reading, from: '2027-02-01' } })).toStrictEqual([
+      'Lire 2026-12-07 2026-12-20',
     ])
   })
 

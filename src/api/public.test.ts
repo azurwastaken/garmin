@@ -2123,6 +2123,17 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         // The parts of a season are counted, and each list is sent whole
         const goals = Arr.map([1, 2, 3], (day) => `2026-10-0${day}T08:00:00.000Z`)
         expect(yield* call('save_season', { id, focus_goals: goals })).toMatchObject(refusal)
+        // « Progression » off, whatever else is on: no tool of it, no word of the guide
+        yield* withFeatures(
+          Arr.filter(FEATURES, (feature) => feature !== 'game'),
+          Effect.gen(function* () {
+            const ofSeasons = Arr.filter(yield* names, (name) => Str.includes(name, 'season'))
+            expect(ofSeasons).toStrictEqual([])
+            const model = (yield* call('guide', { topic: 'data_model' })).data as { text: string }
+            expect(model.text).not.toContain('season')
+            expect(yield* call('guide', { topic: 'progression' })).toMatchObject(refusal)
+          })
+        )
       })
     )
 

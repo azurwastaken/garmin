@@ -23,6 +23,7 @@ import {
   actionWords,
   doseOf,
   followedAction,
+  formOn,
   formsOf,
   goalOf,
   methodsOf,
@@ -150,11 +151,12 @@ export const lastDaysOf = (
     return null
   }
   const days = Arr.map(daysOf(forms, ticks, known, { from, to }), atHome(known))
-  // A night's was over before the form was chosen
-  const first = isNight(action) ? 'unknown' : 'missed'
+  // A night's was over before its form was chosen
+  const firstOn = (day: string) =>
+    Option.exists(formOn(forms, day), (form) => isNight(form.action)) ? 'unknown' : 'missed'
   const rate = rateOver(
     action.per_week,
-    Arr.map(days, ({ state }) => (state === 'before' ? first : state))
+    Arr.map(days, ({ day, state }) => (state === 'before' ? firstOn(day) : state))
   )
   return rate.due === 0 ? null : { from, to, rate }
 }

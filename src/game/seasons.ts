@@ -191,7 +191,9 @@ export class Seasons extends Context.Service<
           Effect.gen(function* () {
             const told = yield* report(id)
             if (told === null) {
-              return yield* new ChangeRefused({ message: 'Cette saison n’est pas terminée.' })
+              return yield* new ChangeRefused({
+                message: 'Pas de saison terminée à cette adresse.',
+              })
             }
             const { summary } = yield* askClaude(draftQuestion(told)).pipe(
               Effect.provideService(Assistant, assistant)

@@ -16,12 +16,13 @@ import {
   withState,
   withTick,
 } from './goal.ts'
-import type { ActionInput, Goal } from './goal.ts'
+import type { ActionInput, Form, Goal } from './goal.ts'
 import {
   acceptedLever,
   adaptQuestion,
   factsSpan,
   goalViews,
+  lastDaysOf,
   planQuestion,
   variantAsked,
 } from './plans.ts'
@@ -537,6 +538,39 @@ describe('the forms of an action, side by side', () => {
       share: 1,
       last: { rate: { done: 13, due: 13 } },
     })
+  })
+
+  test('its first day read by the form of that day, forms read as one or not', () => {
+    const nights = daysIn({ from: '2026-12-07', to: '2026-12-21' })
+    const known = knownOn('2026-12-21', {
+      facts: new Map([['bedtime', new Map(Arr.map(nights, (day) => [day, 600] as const))]]),
+    })
+    const read = playing({
+      from: '2026-12-07',
+      per_week: 7,
+      dose: null,
+      check: { metric: 'bedtime', before: '23:00' },
+    })
+    const ticked = playing({ from: '2026-12-14', per_week: 7, dose: null })
+    const last = (forms: Arr.NonEmptyReadonlyArray<Form>, ticks: Goal['ticks'] = []) =>
+      lastDaysOf(forms, ticks, known)?.rate
+    // Read from the nights, then ticked: the night to the first day was over before it was chosen
+    expect(
+      last(
+        [
+          { action: read, since: '2026-12-07', until: '2026-12-13' },
+          { action: ticked, since: '2026-12-14', until: null },
+        ],
+        ticksFrom('2026-12-14', 'kkkkkkk')
+      )
+    ).toStrictEqual({ done: 13, due: 13 })
+    // Ticked, then read: the first day gone by undone was asked for
+    expect(
+      last([
+        { action: { ...ticked, from: '2026-12-07' }, since: '2026-12-07', until: '2026-12-07' },
+        { action: { ...read, from: '2026-12-08' }, since: '2026-12-08', until: null },
+      ])
+    ).toStrictEqual({ done: 12, due: 13 })
   })
 
   test('nothing of two weeks nobody can tell', () => {

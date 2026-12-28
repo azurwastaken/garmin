@@ -56,7 +56,7 @@ const longestRow = ({ goal, known }: Read): number | null => {
   return maxOrNull(Arr.filter(rows, (weeks) => weeks > 0))
 }
 
-// Of an open goal; none before its first day
+// None before its first day
 export const goalRecords = (one: Read, times: ReadonlyArray<Time>): Option.Option<GoalRecords> => {
   const isTimed = minutesOf(times) !== null
   const weeks = Arr.map([...Map.groupBy(times, ({ day }) => mondayOf(day))], ([week, its]) => ({

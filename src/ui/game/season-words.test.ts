@@ -320,6 +320,8 @@ describe('a test', () => {
     expect(resultLine(won, LATER)).toBe('3 janvier · 49 min 38')
     expect(resultLine({ ...won, time_s: 6730 }, LATER)).toBe('3 janvier · 1 h 52 min 10')
     expect(resultLine({ ...won, time_s: 3605 }, LATER)).toBe('3 janvier · 1 h 00 min 05')
+    expect(resultLine({ ...won, time_s: 2999.5 }, LATER)).toBe('3 janvier · 50 min 00')
+    expect(resultLine({ ...won, time_s: 3599.6 }, LATER)).toBe('3 janvier · 1 h 00 min 00')
     expect(resultLine({ ...won, time_s: null }, LATER)).toBe('3 janvier')
     expect(resultLine(CHAPTER, LATER)).toBe('20 novembre')
     expect(resultLine(WOODS, LATER)).toBe('6 décembre')
@@ -343,10 +345,10 @@ describe('a preparation', () => {
     const how = (unit: 'minutes' | 'runs' | 'times', asked: number | null) =>
       howWords({ state: 'counted', unit, done: 9, asked }, { day: '2027-01-10', to: WINTER.to })
     expect(how('runs', 21)).toBe(
-      'Le total réunit les sorties déjà faites depuis le début de la saison et celles qui restent au calendrier.'
+      'Le total réunit les sorties déjà faites depuis le début de la saison et celles qui restent au calendrier avant la course.'
     )
     expect(how('runs', null)).toBe(
-      'Il ne reste aucune sortie au calendrier. Voici le nombre de sorties déjà faites.'
+      'Il ne reste aucune sortie au calendrier avant la course. Voici le nombre de sorties déjà faites.'
     )
     expect(how('minutes', 1000)).toBe(
       'Les heures notées depuis le début de la saison sont comparées à la durée prévue pour ce jalon.'
@@ -439,6 +441,16 @@ describe('the review’s figures', () => {
     )
   })
 
+  test('say nothing of words typed again', () => {
+    const again = Arr.map(HELD.changes, ({ before, after }) => ({
+      before: { ...before, text: 'lire', cue: 'Avant d’aller au lit', per_week: 6 },
+      after: { ...after, cue: "avant d'aller au lit" },
+    }))
+    expect(changesWords({ ...HELD, changes: again })[0]?.line).toBe(
+      'Pour «\u00A0Lire\u00A0», tu as tenu 6 séances sur 10 à raison de 6 fois par semaine, puis 8 sur 10 à raison de 5 fois par semaine.'
+    )
+  })
+
   test('say that less was asked, once there is a change to tell', () => {
     const [change] = HELD.changes
     const told = (before: object, after: object) =>
@@ -456,6 +468,10 @@ describe('the review’s figures', () => {
     )
     expect(told({ dose: null }, { dose })).toBe(
       `${start} 6 fois sur 10 après le café, sans durée, puis 8 séances sur 10 après le déjeuner, avec 20 min.`
+    )
+    // Ten minutes, then ten pages
+    expect(told({}, { dose: { ...dose, unit: 'pages', short: 10 } })).toBe(
+      `${start} 6 séances sur 10 après le café, avec 20 min, version courte 10 min, puis 8 fois sur 10 après le déjeuner, avec 20 pages, version courte 10 pages.`
     )
     const steps = (at_least: number) => ({ dose: null, check: { metric: 'steps', at_least } })
     expect(told(steps(8000), steps(5000))).toBe(

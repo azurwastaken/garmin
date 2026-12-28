@@ -21,6 +21,7 @@ import type { SeasonsView, SeasonTag } from '../../game/seasons.ts'
 import type { Span } from '../../goals/adherence.ts'
 import { amountWords } from '../../goals/goal.ts'
 import { isSession, outOf, percentOf } from '../../goals/levers.ts'
+import { isSameText } from '../../words.ts'
 import { dated } from '../goals/coach-words.ts'
 import { checkWords, daysWords } from '../goals/words.ts'
 import type { Shortened } from '../goals/words.ts'
@@ -302,8 +303,9 @@ export const outcomeWords = (boss: BossSeen, today: string) => {
 // « 49 min 38 », « 1 h 52 min 10 »
 const raceTime = (seconds: number) => {
   const two = (value: number) => Str.padStart(String(value), 2, '0')
-  const minutes = Math.floor(seconds / 60)
-  const rest = two(Math.round(seconds % 60))
+  const whole = Math.round(seconds)
+  const minutes = Math.floor(whole / 60)
+  const rest = two(whole % 60)
   return minutes < 60
     ? `${minutes} min ${rest}`
     : `${Math.floor(minutes / 60)} h ${two(minutes % 60)} min ${rest}`
@@ -336,7 +338,7 @@ export const prepWords = ({ unit, done, asked }: Counted) => {
   }
 }
 
-// How it is counted: up to the season's last day (to) for a test past it, or without a day
+// How it is counted: up to the race, or to the season's last day (to) for a test past it or without a day
 export const howWords = (
   prep: Prep,
   { day, to }: { readonly day: string | null; readonly to: string }
@@ -348,7 +350,7 @@ export const howWords = (
   const isWithin = day !== null && day <= to
   const byTheEnd = 'd’ici la fin de la saison'
   if (unit === 'runs') {
-    const left = isWithin ? 'au calendrier' : `au calendrier ${byTheEnd}`
+    const left = `au calendrier ${isWithin ? 'avant la course' : byTheEnd}`
     return asked === null
       ? `Il ne reste aucune sortie ${left}. Voici le nombre de sorties déjà faites.`
       : `Le total réunit les sorties déjà faites depuis le début de la saison et celles qui restent ${left}.`
@@ -382,9 +384,9 @@ const doseSaid = (one: Held, other: Held) => {
 }
 const amountOf = ({ dose }: Held) => dose && { unit: dose.unit, target: dose.target }
 
-// The short version when it is another, once both sides have one
-const shortSaid = ({ dose }: Held, other: Held) =>
-  dose === null || other.dose === null || dose.short === other.dose.short
+// The short version when it is another, once both sides have one: ten minutes are not ten pages
+const shortSaid = ({ dose }: Held, { dose: other }: Held) =>
+  dose === null || other === null || (dose.short === other.short && dose.unit === other.unit)
     ? null
     : `version courte ${amountWords(dose.short, dose.unit)}`
 
@@ -395,8 +397,8 @@ const checkSaid = ({ check }: Held) => (check === null ? 'à cocher' : checkWord
 const sideWords = (one: Held, other: Held) =>
   pipe(
     [
-      one.text === other.text ? null : `avec ${quoted(one.text)}`,
-      one.cue === other.cue ? null : Str.uncapitalize(one.cue),
+      isSameText(one.text, other.text) ? null : `avec ${quoted(one.text)}`,
+      isSameText(one.cue, other.cue) ? null : Str.uncapitalize(one.cue),
       Equal.equals(amountOf(one), amountOf(other)) ? null : doseSaid(one, other),
       shortSaid(one, other),
       one.per_week === other.per_week
@@ -413,7 +415,7 @@ const sideWords = (one: Held, other: Held) =>
 export const changesWords = ({ title, changes }: GoalHeld) =>
   Arr.map(changes, ({ before, after }) => {
     const { done, due } = after.rate
-    const name = before.text === after.text ? after.text : title
+    const name = isSameText(before.text, after.text) ? after.text : title
     const then =
       isSession(before) === isSession(after)
         ? `${fmt(done)} sur ${fmt(due)}`

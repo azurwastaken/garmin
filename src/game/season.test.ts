@@ -231,6 +231,10 @@ describe('what a season may take', () => {
     expect(taking({ focus_goals: [PIANO] }, closed)).toContain(
       `${quoted('Le piano')} était terminé`
     )
+    // By the first day it is given, not the one on file
+    const october = { ...milestone('2026-10-15'), ...closed }
+    const both = { focus_goals: [PIANO], bosses: [YIELD] }
+    expect(taking({ ...both, from: '2026-08-10', to: '2026-10-31' }, october)).toMatchObject(both)
     expect(taking({ bosses: [YIELD] }, milestone(null, null))).toBe(BOSS_GONE)
     expect(taking({ focus_goals: [idOf('2026-01-01T00:00:00Z')] })).toBe(GOAL_GONE)
     expect(taking({ bosses: [{ ...QUAYS, slug: SlugSchema.make('ailleurs-2027') }] })).toBe(
