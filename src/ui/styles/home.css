@@ -37,6 +37,11 @@
 .home > section {
   margin-top: 0;
 }
+/* Where the focus lands on a title, it shows under the keys */
+.home h2[tabindex='-1']:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
 .hello .kicker {
   min-height: 44px;
   margin: 0;

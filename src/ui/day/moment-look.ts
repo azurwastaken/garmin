@@ -32,7 +32,7 @@ const SPORTS: ReadonlyArray<readonly [string, IconName]> = [
   ['yoga', 'person-standing'],
 ]
 
-const sportIcon = (sport: string): IconName =>
+export const sportIcon = (sport: string): IconName =>
   Option.match(
     Arr.findFirst(SPORTS, ([part]) => Str.includes(sport, part)),
     { onNone: () => 'activity', onSome: ([, icon]) => icon }

@@ -17,6 +17,7 @@ import { AppRoute } from '../routes.ts'
 import { Spark } from './board-marks.ts'
 import { LoadTile, Waiting, WeightTile } from './board-tiles.ts'
 import { debtSaid, toTick } from './board-words.ts'
+import { besideCheckIn } from './check-in.ts'
 import { AheadCard, EnergyCard, WeekCard } from './day-cards.ts'
 import { DoseRow } from './dose-row.ts'
 import { Bar, share } from './figures.ts'
@@ -327,7 +328,11 @@ const Notes = <M>(h: Html.H<M>, notes: DayView['notes'], body: boolean) =>
 
 export const LakeCards = Html.component({
   name: 'LakeCards',
-  props: Schema.Struct({ features: Schema.Array(Schema.Literals(FEATURES)) }),
+  // checking: the evening's check-in is open and has the goals' actions (check-in.ts)
+  props: Schema.Struct({
+    features: Schema.Array(Schema.Literals(FEATURES)),
+    checking: Schema.Boolean,
+  }),
   model: Schema.Struct({}),
   message: Schema.Never,
   queries: {
@@ -344,10 +349,11 @@ export const LakeCards = Html.component({
   update: ($) => $.model,
   view: (h) => {
     const { features } = h.props
-    const view = Option.getOrUndefined(AsyncResult.value(h.queries.day))
-    if (view === undefined) {
+    const day = Option.getOrUndefined(AsyncResult.value(h.queries.day))
+    if (day === undefined) {
       return h.div.class('lake')
     }
+    const { view } = besideCheckIn(day, h.props.checking)
     const read = Option.getOrUndefined(AsyncResult.value(h.queries.dashboard))
     const nutrition = Option.getOrUndefined(AsyncResult.value(h.queries.nutrition))
     const nights = read?.dashboard.nights ?? []

@@ -107,6 +107,7 @@ export const DayBand = Html.component({
     view: Json<
       Pick<DayView, 'clock' | 'today' | 'part' | 'night' | 'tonight' | 'moments' | 'anytime'>
     >(),
+    asking: Schema.Boolean,
   }),
   model: Schema.Struct({ width: Schema.Finite }),
   message: BandMessage,
@@ -131,6 +132,7 @@ export const DayBand = Html.component({
             'aria-label': daySaid({
               night: view.night,
               moments: Arr.map(stops, ({ moment }) => moment),
+              asking: h.props.asking,
             }),
           })
           .children(

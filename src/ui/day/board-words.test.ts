@@ -118,12 +118,15 @@ describe('the tiles’ words', () => {
       moment({ id: 'Footing', state: 'now' }),
       moment({ id: 'Dîner', clock: '20:00' }),
     ]
-    expect(daySaid({ night: { from: '23:10', to: '07:02' }, moments })).toBe(
+    expect(daySaid({ night: { from: '23:10', to: '07:02' }, moments, asking: false })).toBe(
       'Ta journée en 24 heures. Nuit de 23:10 à 07:02. 2 moments faits. Maintenant, Footing. Ensuite, Dîner à 20:00.'
     )
-    expect(daySaid({ night: { from: null, to: '07:02' }, moments: moments.slice(0, 1) })).toBe(
-      'Ta journée en 24 heures. 1 moment fait.'
-    )
-    expect(daySaid({ night: null, moments: [] })).toBe('Ta journée en 24 heures. Rien de prévu.')
+    expect(
+      daySaid({ night: { from: null, to: '07:02' }, moments: moments.slice(0, 1), asking: false })
+    ).toBe('Ta journée en 24 heures. 1 moment fait.')
+    const empty = { night: null, moments: [] }
+    expect(daySaid({ ...empty, asking: false })).toBe('Ta journée en 24 heures. Rien de prévu.')
+    // What is left to tick is in the evening's check-in
+    expect(daySaid({ ...empty, asking: true })).toBe('Ta journée en 24 heures.')
   })
 })

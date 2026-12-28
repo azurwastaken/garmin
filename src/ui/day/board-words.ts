@@ -108,8 +108,10 @@ export const toTick = (moments: ReadonlyArray<Moment>) =>
 export const daySaid = (options: {
   readonly night: { readonly from: string | null; readonly to: string | null } | null
   readonly moments: ReadonlyArray<Moment>
+  // Something is left that is not among them (check-in.ts)
+  readonly asking: boolean
 }) => {
-  const { night, moments } = options
+  const { night, moments, asking } = options
   const done = Arr.filter(moments, (moment) => moment.state === 'done').length
   const now = Option.getOrUndefined(Arr.findFirst(moments, (moment) => moment.state === 'now'))
   const next = Option.getOrUndefined(
@@ -123,7 +125,7 @@ export const daySaid = (options: {
       ...(done > 0 ? [`${plural(done, 'moment')} ${done > 1 ? 'faits' : 'fait'}.`] : []),
       ...(now === undefined ? [] : [`Maintenant, ${now.title}.`]),
       ...(next === undefined ? [] : [`Ensuite, ${next.title} à ${momentWhen(next)}.`]),
-      ...(moments.length === 0 ? ['Rien de prévu.'] : []),
+      ...(moments.length === 0 && !asking ? ['Rien de prévu.'] : []),
     ],
     ' '
   )

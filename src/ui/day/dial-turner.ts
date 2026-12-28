@@ -9,6 +9,7 @@ import { arrowKey } from '../charts/shared.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
+import type { Arranged } from './check-in.ts'
 import { DialFace, saidOf, TurnDial } from './day-dial.ts'
 import { arcsOf, pinsOf, shownOf, stopsOf, underFinger } from './dial.ts'
 import type { Stop } from './dial.ts'
@@ -24,6 +25,7 @@ const DialMessage = UiSchema.TaggedEnum({
   ClickedNow: {},
 })
 type H = Html.H<typeof DialMessage.Type>
+type Shown = Pick<Arranged, 'asking' | 'view'>
 
 const stopsOfView = (view: DayView) => stopsOf(view.moments, view.anytime, minuteOf(view.clock))
 
@@ -57,7 +59,7 @@ const WatchCentre = (h: H, action: NonNullable<DayView['brief']['action']>) =>
       h.a.class('cta').attr('href', action.href).children(action.label)
     )
 
-const Centre = (h: H, view: DayView, stop: Stop | null) => {
+const Centre = (h: H, { view, asking }: Shown, stop: Stop | null) => {
   // No moment at all: the day's own action
   if (stop === null) {
     const { action } = view.brief
@@ -65,7 +67,7 @@ const Centre = (h: H, view: DayView, stop: Stop | null) => {
       .class('dial-centre')
       .children(
         h.p.class('dial-when').children(view.clock),
-        h.h2('Rien de prévu'),
+        !asking && h.h2('Rien de prévu'),
         action !== null && h.a.class('cta').attr('href', action.href).children(action.label)
       )
   }
@@ -86,16 +88,23 @@ const Centre = (h: H, view: DayView, stop: Stop | null) => {
     )
 }
 
-const valueText = (watch: DayView['brief']['action'], stop: Stop | null) => {
+const valueText = (
+  { view, asking }: Shown,
+  watch: DayView['brief']['action'],
+  stop: Stop | null
+) => {
   if (watch !== null) {
     return 'Ta montre d’abord'
   }
-  return stop === null ? 'Rien de prévu' : saidOf(stop.moment)
+  if (stop !== null) {
+    return saidOf(stop.moment)
+  }
+  return asking ? view.clock : 'Rien de prévu'
 }
 
 export const DayDial = Html.component({
   name: 'DayDial',
-  props: Schema.Struct({ view: Json<DayView>() }),
+  props: Schema.Struct({ view: Json<DayView>(), asking: Schema.Boolean }),
   // The moment the dial was turned to; null: what is now
   model: Schema.Struct({ chosen: Schema.NullOr(Schema.String) }),
   message: DialMessage,
@@ -138,7 +147,7 @@ export const DayDial = Html.component({
             'aria-valuemin': '0',
             'aria-valuemax': String(Math.max(0, stops.length - 1)),
             'aria-valuenow': String(index),
-            'aria-valuetext': valueText(watch, stop),
+            'aria-valuetext': valueText(h.props, watch, stop),
           })
           .on(
             'keydown',
@@ -150,7 +159,7 @@ export const DayDial = Html.component({
           )
           .onMount(TurnDial().pipe(Mount.map((minutes) => DialMessage.TurnedDial({ minutes }))))
           .children(DialFace(h, view, stops, stop?.moment.id ?? null)),
-        watch === null ? Centre(h, view, stop) : WatchCentre(h, watch),
+        watch === null ? Centre(h, h.props, stop) : WatchCentre(h, watch),
         // Back to what matters, once turned away from it
         watch === null &&
           (watchFirst(view) || (now && stop?.moment.state !== 'now')) &&

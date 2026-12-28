@@ -28,7 +28,8 @@ const LibraryChoice = Schema.String.check(Schema.isPattern(/^[a-z-]{1,40}$/u))
 
 // oxlint-disable-next-line eslint/no-redeclare -- one name for the schema and its type
 export const AppRoute = Route.union({
-  Home: Route.make('/'),
+  // The evening's check-in of a day, opened by hand
+  Home: Route.make('/', { search: { bilan: Schema.optional(StatusDay) } }),
   Memory: Route.make('/memoire'),
   // The coach's week, of a Monday (this one when left out)
   Week: Route.make('/semaine', { search: { week: Schema.optional(Monday) } }),
@@ -144,6 +145,10 @@ export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
   Season: 'Progression',
   SeasonReview: 'Progression',
 }
+
+// The home on a day's check-in: the link goes to its title and gives it the focus
+export const checkInHref = (day: string) =>
+  `${AppRoute.Home.href({ search: { bilan: day } })}#bilan`
 
 // The optional part of the app a page belongs to (see features.ts): not found while it is off
 export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {

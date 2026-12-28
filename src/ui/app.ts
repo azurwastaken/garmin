@@ -244,7 +244,7 @@ const AppNoDeps = Html.component({
       feature !== undefined && !features.includes(feature)
         ? NotFound(h)
         : AppRoute.match(route, {
-            Home: () => HomePage(h, { key }),
+            Home: ({ search }) => HomePage(h, { key, props: { bilan: search.bilan } }),
             Memory: () => MemoryPage(h, { key }),
             Week: (route) => WeekPage(h, { key, props: { route } }),
             Activities: (route) => ActivitiesPage(h, { key, props: { route } }),

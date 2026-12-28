@@ -2,10 +2,11 @@ import { Array as Arr } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import type { DayView, Moment } from '../../day/day.ts'
-import type { Feature } from '../../features.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
+import { CheckInLink, CheckInSection, ComingTimes, isShown } from './check-in.ts'
+import type { Arranged } from './check-in.ts'
 import { DoseRow } from './dose-row.ts'
 import {
   CoachWords,
@@ -129,7 +130,8 @@ const NowCard = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => 
 
 // Now: the hour, the coach's letter, « Dis-moi », what to do. The connection, while nothing came
 // from the watch, is its own button first: what is now keeps its own
-const Now = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {
+const Now = <M>(h: Html.H<M>, page: Arranged, now: ReadonlyArray<Moment>) => {
+  const { view } = page
   const { action } = view.brief
   const watch = action !== null && action.href === AppRoute.Garmin.href()
   return h.li
@@ -143,6 +145,7 @@ const Now = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {
       view.brief.lines.length > 0 && CoachWords(h, view),
       PainQuestion(h, view),
       SayField(h, view),
+      CheckInSection(h, page, { times: false }),
       watch && h.div.class('thread-act loose').children(Act(h, view, [])),
       NowCard(h, watch ? { ...view, brief: { ...view.brief, action: null } } : view, now)
     )
@@ -184,7 +187,9 @@ const FigureLink = <M>(h: Html.H<M>, figure: Figure) =>
         )
     )
 
-export const HomeThread = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Feature>) => {
+export const HomeThread = <M>(h: Html.H<M>, page: Arranged) => {
+  const { view, features, stage, asking } = page
+  const times = isShown(stage) && ComingTimes(h, view)
   const { timed, free: all } = dayOf(view)
   const behind = (moment: Moment) => moment.state === 'done' || moment.state === 'missed'
   // A session missed is behind, with or without its hour
@@ -200,14 +205,14 @@ export const HomeThread = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArr
   return [
     h.div.class('thread-page').children(
       h.div.class('thread-column').children(
-        h.header.class('hello').children(Greeting(h, view)),
+        h.header.class('hello').children(...Greeting(h, view), CheckInLink(h, page)),
         Status(h, view),
         h.ol
           .class('thread')
           .attr('aria-label', 'Le fil du jour')
           .children(
             past.length > 0 && Past(h, view, past),
-            Now(h, view, now),
+            Now(h, page, now),
             Arr.map(coming, (moment) => Row(h, moment, view.today))
           ),
         free.length > 0 &&
@@ -218,16 +223,18 @@ export const HomeThread = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArr
               h.ol.class('thread').children(Arr.map(free, (moment) => Row(h, moment, view.today)))
             ),
         timed.length + free.length === 0 &&
+          !asking &&
           h.p
             .class('note thread-nothing')
             .children('Rien pour l’instant. Dis-moi ce que tu manges, bois ou dois retenir.'),
         UnwellButton(h, view)
       ),
-      (figures.length > 0 || goals !== null || view.notes.length > 0) &&
+      (times !== false || figures.length > 0 || goals !== null || view.notes.length > 0) &&
         h.aside
           .class('pane thread-pane')
           .attr('aria-label', 'Où tu en es')
           .children(
+            times !== false && h.section.class('check-in-aside').children(h.h2('À venir'), times),
             figures.length > 0 &&
               h.ul
                 .class('thread-figures')

@@ -584,6 +584,14 @@
   :root .strip a {
     padding: 0 10px;
   }
+  /* The board's stand on the picture, as its title does */
+  :root .view:has(.board-hello) .strip a {
+    color: var(--hello);
+    text-shadow: 0 1px 5px var(--hello-glow);
+  }
+  :root .view:has(.board-hello) .strip a[aria-current] {
+    box-shadow: inset 0 -2px var(--hello);
+  }
   /* Over the sky, on its own dark ground */
   :root .topbar:not(:has(.strip)) {
     top: calc(12px + env(safe-area-inset-top));
@@ -1034,6 +1042,15 @@
     display: none;
   }
 }
+/* On the page's own ground, over the picture */
+@media (min-width: 760px) {
+  :root .board-coach {
+    width: fit-content;
+    padding: 8px 16px;
+    border-radius: var(--round-3);
+    background: var(--page);
+  }
+}
 /* The coach's mark before its words */
 @media (min-width: 1024px) {
   :root .board-coach > .coach-words {
@@ -1089,6 +1106,11 @@
 }
 :root .day-board > .thread {
   padding: var(--sheet);
+}
+/* The evening's check-in first on a phone, then the dial on its card */
+:root .day-board:has(> .check-in)::before,
+:root .day-board > .check-in ~ .dial {
+  grid-area: 2 / 1;
 }
 :root .home > .journal {
   margin: 0;
@@ -1160,6 +1182,16 @@
   :root .day-board > .thread {
     grid-area: 3 / 2 / span 3;
   }
+  :root .day-board:has(> .check-in)::before,
+  :root .day-board > .check-in ~ .dial {
+    grid-area: 3 / 1;
+  }
+  :root .day-board > .check-in {
+    grid-area: 3 / 2;
+  }
+  :root .day-board > .check-in ~ .thread {
+    grid-area: 4 / 2 / span 3;
+  }
 }
 @media (min-width: 1024px) {
   /* The day at one side; at the other what has no hour, the figures, the goals and the journal */
@@ -1196,6 +1228,10 @@
   :root .day-board {
     grid-template-columns: minmax(0, 372px) minmax(0, 1fr);
     align-items: stretch;
+  }
+  :root .day-board:has(> .check-in)::before,
+  :root .day-board > .check-in ~ .dial {
+    grid-area: 1 / 1 / span 2;
   }
   :root .day-board > .thread:has(> .day-timed) {
     display: grid;
@@ -2419,6 +2455,7 @@
     :is(
       .lake-programme,
       .lake-reminders,
+      .check-in-sheet,
       .day-board > .thread,
       .card.thread-act,
       .tip,

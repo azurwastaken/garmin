@@ -1,10 +1,9 @@
 import type { Html } from 'effect/ui/html'
 
-import type { DayView } from '../../day/day.ts'
-import type { Feature, Theme } from '../../features.ts'
-
 import { DayBand } from './board-day.ts'
 import { BoardTiles } from './board-tiles.ts'
+import { CheckInLink, CheckInSection, isShown } from './check-in.ts'
+import type { Arranged } from './check-in.ts'
 import {
   CoachWords,
   Greeting,
@@ -20,7 +19,7 @@ import { LakeCards } from './home-lake.ts'
 // (the hello, the coach's words with the one thing to do beside them), the day as a band of 24
 // hours, then the tiles, their size their weight; « Je ne me sens pas bien » after them.
 
-const Head = <M>(h: Html.H<M>, view: DayView) => {
+const Head = <M>(h: Html.H<M>, { view, stage }: Arranged) => {
   const { action } = view.brief
   return h.header
     .class('board-head')
@@ -33,25 +32,26 @@ const Head = <M>(h: Html.H<M>, view: DayView) => {
           action !== null && h.a.class('cta').attr('href', action.href).children(action.label),
           PainQuestion(h, view),
           SayField(h, view),
+          CheckInLink(h, { view, stage }),
           Status(h, view)
         )
     )
 }
 
-export const HomeBoard = <M>(
-  h: Html.H<M>,
-  view: DayView,
-  features: ReadonlyArray<Feature>,
-  theme: Theme
-) => [
-  Head(h, view),
-  // Refuge composes its own under the lake: the programme and the reminders on paper
-  ...(theme === 'refuge'
-    ? [LakeCards(h, { key: 'lake', props: { features } })]
-    : [
-        DayBand(h, { key: 'band', props: { view } }),
-        BoardTiles(h, { key: 'tiles', props: { features } }),
-        UnwellButton(h, view),
-        Journal(h, view.notes, features.includes('body')),
-      ]),
-]
+export const HomeBoard = <M>(h: Html.H<M>, page: Arranged) => {
+  const { view, features, theme, stage, asking } = page
+  const checking = isShown(stage)
+  return [
+    Head(h, page),
+    CheckInSection(h, page, { times: true }),
+    // Refuge composes its own under the lake: the programme and the reminders on paper
+    ...(theme === 'refuge'
+      ? [LakeCards(h, { key: 'lake', props: { features, checking } })]
+      : [
+          DayBand(h, { key: 'band', props: { view, asking } }),
+          BoardTiles(h, { key: 'tiles', props: { features, checking } }),
+          UnwellButton(h, view),
+          Journal(h, view.notes, features.includes('body')),
+        ]),
+  ]
+}

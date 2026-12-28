@@ -73,11 +73,12 @@ import { AppRoute } from './routes.ts'
 export const prepare = (settings: SettingsJson) =>
   Router.prefetch(AppRoute, {
     Home: () => [
-      Router.page(HomePage),
+      Router.page(HomePage, {}),
       ...(homeOf(settings) === 'board'
         ? [
             Router.page(settings.theme === 'refuge' ? LakeCards : BoardTiles, {
               features: settings.features,
+              checking: false,
             }),
           ]
         : []),
