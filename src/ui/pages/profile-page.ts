@@ -5,6 +5,7 @@ import { Html, HtmlCommand } from 'effect/ui/html'
 
 import type { ProfileView } from '../../api/views.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
+import type { Instant } from '../../caffeine/intake.ts'
 import { FactCategoryJson, factText, waitingOf } from '../../profile/fact.ts'
 import type { Fact, FactCategory, Facts, FactWords } from '../../profile/fact.ts'
 import { Icon } from '../kit/icons.ts'
@@ -38,7 +39,7 @@ import {
   titleOf,
 } from '../memory/profile-words.ts'
 import type { Screen, Writing } from '../memory/profile-words.ts'
-import { MemoryTabs } from '../memory/tabs.ts'
+import { MemoryTabs, Tab } from '../memory/tabs.ts'
 import { GetProfile } from '../queries/get-profile.ts'
 import { AppRoute } from '../routes.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
@@ -63,7 +64,9 @@ const ProfileMessage = UiSchema.TaggedEnum({
   ClickedCancel: {},
   // shown: the category it went to, then the only one open
   Wrote: { said: Schema.String, shown: Schema.NullOr(FactCategoryJson) },
-  Failed: { reason: Schema.String },
+  Failed: { reason: Schema.String, about: Schema.NullOr(InstantSchema) },
+  // The facts were read again
+  Read: {},
 })
 type H = Html.H<typeof ProfileMessage.Type>
 
@@ -202,7 +205,9 @@ const ProfilePageNoDeps = Html.component({
   props: Schema.Struct({ route: ProfileRoute }),
   model: ModelJson,
   message: ProfileMessage,
-  queries: { profile: { query: GetProfile, args: () => ({}) } },
+  queries: {
+    profile: { query: GetProfile, args: () => ({}), onChange: () => ProfileMessage.Read() },
+  },
   restore: (model) => UiStruct.evolve(model, { write: WriteJson.None() }),
 }).make({
   init: ($) => ({ route: $.props.route, typed: null, open: null, write: WriteJson.None() }),
@@ -216,12 +221,22 @@ const ProfilePageNoDeps = Html.component({
     const sending = $.evolve({ write: WriteJson.Pending() })
     // Said of the fact as the server has it: the page's copy may be older
     const answered = (
+      about: Instant | null,
       wrote: (fact: Fact) => { readonly said: string; readonly shown: FactCategory | null }
     ) => ({
       onSuccess: (fact: Fact) => ProfileMessage.Wrote(wrote(fact)),
       onFailure: (error: { readonly _tag: string; readonly message: string }) =>
-        ProfileMessage.Failed({ reason: failureOf(error) }),
+        ProfileMessage.Failed({ reason: failureOf(error), about }),
     })
+    // The button pressed goes with its fact: the focus it had goes to the tab shown, once
+    const refused = (reason: string, about: Instant | null) => {
+      const isGone =
+        about !== null &&
+        screen._tag === 'List' &&
+        !Arr.some(waitingOf(facts), ({ id }) => id === about)
+      const failed = $.evolve({ write: WriteJson.Failed({ reason, about: isGone ? null : about }) })
+      return isGone ? failed.run(HtmlCommand.focus(Tab.at('Profile'), silent)) : failed
+    }
     return ProfileMessage.match(message, {
       Moved: ({ route: to }) => {
         // Back before the other page took this one's place: it goes on as it was
@@ -255,12 +270,14 @@ const ProfilePageNoDeps = Html.component({
         const id = screen._tag === 'Edit' ? screen.fact.id : null
         return Result.match(factText(text), {
           onFailure: (reason) =>
-            $.evolve({ write: WriteJson.Failed({ reason }) }).run(HtmlCommand.focus(Field, silent)),
+            $.evolve({ write: WriteJson.Failed({ reason, about: null }) }).run(
+              HtmlCommand.focus(Field, silent)
+            ),
           onSuccess: (words) =>
             sending.run(
               SaveFact.make({ id, category, text: words }).pipe(
                 Command.match(
-                  answered((fact) => ({
+                  answered(id, (fact) => ({
                     said: savedSaid(screen, fact.category),
                     shown: fact.category,
                   }))
@@ -276,7 +293,7 @@ const ProfilePageNoDeps = Html.component({
           : sending.run(
               KeepFact.make({ id }).pipe(
                 Command.match(
-                  answered(({ category }) => ({ said: keptSaid(category), shown: category }))
+                  answered(id, ({ category }) => ({ said: keptSaid(category), shown: category }))
                 ),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
@@ -286,7 +303,9 @@ const ProfilePageNoDeps = Html.component({
           ? $.model
           : sending.run(
               DeleteFact.make({ id: screen.fact.id }).pipe(
-                Command.match(answered((fact) => ({ said: erasedSaid(fact), shown: null }))),
+                Command.match(
+                  answered(screen.fact.id, (fact) => ({ said: erasedSaid(fact), shown: null }))
+                ),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
             ),
@@ -298,8 +317,9 @@ const ProfilePageNoDeps = Html.component({
               write: WriteJson.Done({ said }),
               open: shown === null ? open : [shown],
             }).run(leave(route), HtmlCommand.focus(Said, silent)),
-      Failed: ({ reason }) =>
-        $.evolve({ write: isLate ? WriteJson.None() : WriteJson.Failed({ reason }) }),
+      Failed: ({ reason, about }) =>
+        isLate ? $.evolve({ write: WriteJson.None() }) : refused(reason, about),
+      Read: () => (write._tag === 'Failed' ? refused(write.reason, write.about) : $.model),
     })
   },
   subscriptions: ({ model }) => [

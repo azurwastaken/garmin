@@ -212,7 +212,11 @@ export const saved = (
 
 // A proposal kept as it was read; one kept since stays as it is
 export const accepted = (current: Facts | null, id: Instant, at: number): FactChange<KeptFact> =>
-  Result.flatMap(found(current ?? [], id), (fact) => saved(current, id, fact, at))
+  pipe(
+    found(current ?? [], id),
+    Result.mapError(() => 'Cette proposition n’est plus disponible.'),
+    Result.flatMap((fact) => saved(current, id, fact, at))
+  )
 
 // One erased for good, kept or waiting
 export const erased = (current: Facts | null, id: Instant): FactChange<Fact> =>

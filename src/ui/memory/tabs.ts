@@ -1,5 +1,5 @@
 import { Array as Arr } from 'effect'
-import type { Html } from 'effect/ui/html'
+import { Html } from 'effect/ui/html'
 
 import { AppRoute } from '../routes.ts'
 
@@ -11,6 +11,8 @@ const TABS = [
   { route: 'Profile', href: AppRoute.Profile.href(), label: 'À mon sujet' },
 ] as const
 
+export const Tab = Html.ref('Tab', 'a')
+
 export const MemoryTabs = <M>(h: Html.H<M>, shown: (typeof TABS)[number]['route']) =>
   h.nav
     .key('tabs')
@@ -20,6 +22,7 @@ export const MemoryTabs = <M>(h: Html.H<M>, shown: (typeof TABS)[number]['route'
       Arr.map(TABS, ({ route, href, label }) =>
         h.a
           .key(route)
+          .ref(Tab.at(route))
           .attrs({ href, 'aria-current': route === shown ? 'page' : undefined })
           .children(label)
       )

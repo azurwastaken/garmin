@@ -8,6 +8,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
+import { instantOf } from '../../caffeine/intake.ts'
 import type { Feature } from '../../features.ts'
 import type { Facts } from '../../profile/fact.ts'
 import { App } from '../app.ts'
@@ -66,6 +67,7 @@ const theme = HtmlLocator.role('combobox', { name: /^Thème/u })
 const said = inMain(HtmlLocator.role('status'))
 const alert = HtmlLocator.role('alert')
 const sheet = Locator.className('profile-sheet')
+const tab = inMain(link('À mon sujet'))
 // The page of the first tab
 const reminders = Locator.className('memory-page')
 // By its title, how many it holds written after
@@ -137,7 +139,7 @@ describe('À mon sujet', () => {
           /Proposition de Claude.*2 à lire.*Matériel · 15 nov\..*J’ai une plaque de cuisson\..*Le coach pourra s’en servir seulement si tu la gardes\..*Garder.*Modifier.*Effacer/su
         )
       yield* play.click(button('Garder'))
-      yield* play.expect(said).toHaveText('Information gardée dans Matériel.')
+      yield* play.expect(said).toHaveText('Information gardée dans « Matériel ».')
       yield* play.expect(said).toBeFocused()
       // The category it went to, alone open; the day it was kept
       yield* play.expect(link(`Modifier «\u00A0${HOB.text}\u00A0»`)).toExist()
@@ -148,7 +150,7 @@ describe('À mon sujet', () => {
       yield* play.expect(lead).toHaveText('Il te reste une proposition de Claude à relire.')
       yield* play.expect(sheet).toHaveText(/Dernière.*Emploi du temps · 16 nov\..*Le mercredi/su)
       yield* play.click(button('Garder'))
-      yield* play.expect(said).toHaveText('Information gardée dans Emploi du temps.')
+      yield* play.expect(said).toHaveText('Information gardée dans « Emploi du temps ».')
       yield* play.expect(sheet).toBeAbsent()
       assert.deepStrictEqual(tracker.called, [
         ['KeepFact', { id: HOB.id }],
@@ -169,8 +171,66 @@ describe('À mon sujet', () => {
       // Erased from another device
       tracker.state.facts = KEPT
       yield* TestClock.adjust('1 second')
-      yield* play.expect(alert).toHaveText('Cette information n’est plus dans ta mémoire.')
+      yield* play.expect(alert).toHaveText('Cette proposition n’est plus disponible.')
       yield* play.expect(sheet).toBeAbsent()
+      yield* play.expect(said).toBeAbsent()
+      yield* play.expect(tab).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('a refusal takes the focus to the tab only when what was pressed is gone', () => {
+    const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
+    return Effect.gen(function* () {
+      const play = yield* open
+      // As many as can be kept: the proposal stays, and may be kept once one is erased
+      const full = Arr.makeBy(40, (at) => ({
+        ...OFFICE,
+        id: instantOf(100 + at),
+        text: `Une information, la ${at}e.`,
+      }))
+      tracker.state.facts = [...full, HOB, BREAK]
+      yield* play.click(button('Garder'))
+      yield* play.expect(alert).toHaveText(/^Tu gardes déjà 40 informations/u)
+      yield* play.expect(sheet).toHaveText(/Matériel · 15 nov\./u)
+      yield* play.expect(button('Garder')).toBeFocused()
+      // Gone, and the next one in its place: pressed again, « Garder » would keep one nobody read
+      tracker.state.facts = [...KEPT, BREAK]
+      yield* play.click(button('Garder'))
+      yield* play.expect(alert).toHaveText('Cette proposition n’est plus disponible.')
+      yield* play.expect(sheet).toHaveText(/Emploi du temps · 16 nov\./u)
+      yield* play.expect(tab).toBeFocused()
+      // Once: read again as the window comes back in front, it leaves the focus where it was put
+      yield* play.focus(button('Garder'))
+      yield* TestClock.adjust('2 minutes')
+      tracker.state.facts = [...KEPT, BREAK, HOB]
+      yield* TestHost.setVisible(false)
+      yield* TestHost.setVisible(true)
+      yield* play.expect(sheet).toHaveText(/2 à lire/u)
+      yield* play.expect(button('Garder')).toBeFocused()
+      // A form whose fact is gone closes: its refusal is said on the list
+      yield* follow(play, Locator.inside(sheet, link('Modifier')))
+      tracker.state.facts = KEPT
+      yield* play.click(button('Modifier et garder'))
+      yield* play.expect(heading('Par thème')).toExist()
+      yield* play.expect(alert).toHaveText('Cette information n’est plus dans ta mémoire.')
+      yield* play.expect(tab).toBeFocused()
+      // Refused for its words, its fact still there: the form stays, the focus on its button
+      yield* follow(play, link(`Modifier «\u00A0${OFFICE.text}\u00A0»`))
+      yield* play.type(field, MAT.text)
+      yield* play.click(button('Enregistrer'))
+      yield* play.expect(alert).toHaveText('Cette information est déjà dans ta mémoire.')
+      yield* play.expect(field).toHaveValue(MAT.text)
+      yield* play.expect(button('Enregistrer')).toBeFocused()
+      // Erased from elsewhere under the question that was to erase it
+      const bin = link(`Effacer «\u00A0${OFFICE.text}\u00A0»`)
+      yield* goTo(LIST)
+      yield* play.expect(bin).toExist()
+      yield* follow(play, bin)
+      tracker.state.facts = Arr.filter(KEPT, (fact) => fact !== OFFICE)
+      yield* play.click(button('Effacer'))
+      yield* play.expect(heading('Par thème')).toExist()
+      yield* play.expect(alert).toHaveText('Cette information n’est plus dans ta mémoire.')
+      yield* play.expect(tab).toBeFocused()
     }).pipe(over(layer))
   })
 
@@ -188,7 +248,7 @@ describe('À mon sujet', () => {
       } as const
       tracker.state.facts = [...KEPT, BREAK, moved]
       yield* play.click(button('Garder'))
-      yield* play.expect(said).toHaveText('Information gardée dans Alimentation.')
+      yield* play.expect(said).toHaveText('Information gardée dans « Alimentation ».')
       yield* play.expect(link(`Modifier «\u00A0${HOB.text}\u00A0»`)).toExist()
       yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toBeAbsent()
       yield* follow(play, Locator.inside(sheet, link('Effacer')))
@@ -214,7 +274,7 @@ describe('À mon sujet', () => {
       yield* play.type(field, 'Je cuisine au gaz.')
       yield* play.change(theme, 'nutrition')
       yield* play.click(button('Modifier et garder'))
-      yield* play.expect(said).toHaveText('Information gardée dans Alimentation.')
+      yield* play.expect(said).toHaveText('Information gardée dans « Alimentation ».')
       assert.strictEqual(yield* urlNow, LIST)
       yield* follow(play, Locator.inside(sheet, link('Effacer')))
       yield* play.expect(heading('Effacer cette proposition ?')).toExist()
@@ -250,7 +310,7 @@ describe('À mon sujet', () => {
       yield* play.change(theme, 'training')
       yield* play.type(field, '  Je cours le matin.\n')
       yield* play.click(button('Ajouter'))
-      yield* play.expect(said).toHaveText('Information ajoutée dans Entraînement.')
+      yield* play.expect(said).toHaveText('Information ajoutée dans « Entraînement ».')
       yield* follow(play, link('Modifier «\u00A0Je cours le matin.\u00A0»'))
       yield* play.expect(heading('Modifier l’information')).toExist()
       yield* play.expect(main).toHaveText(/Ajout le 17 nov\. · Moi.*Enregistrer/su)
@@ -335,7 +395,7 @@ describe('À mon sujet', () => {
       yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', false)
       yield* play.click(button('Ajouter'))
       yield* TestClock.adjust('1 second')
-      yield* play.expect(said).toHaveText('Information ajoutée dans Emploi du temps.')
+      yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
       // Nor what was done a second time
       yield* goTo('/memoire')
       yield* play.expect(reminders).toExist()
@@ -358,7 +418,7 @@ describe('À mon sujet', () => {
       yield* back
       yield* play.expect(field).toHaveValue('Je cours le matin.')
       yield* TestClock.adjust('1 second')
-      yield* play.expect(said).toHaveText('Information ajoutée dans Emploi du temps.')
+      yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
       assert.strictEqual(yield* urlNow, LIST)
     }).pipe(over(layer))
   })

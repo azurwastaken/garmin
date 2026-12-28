@@ -1,6 +1,6 @@
 import { Array as Arr, Option } from 'effect'
 
-import { dayMonth, numberWord, withYear } from '../../format.ts'
+import { dayMonth, numberWord, quoted, withYear } from '../../format.ts'
 import { FactCategoryJson, keptOf, CATEGORY_LABELS, waitingOf } from '../../profile/fact.ts'
 import type { Fact, FactCategory, Facts, KeptFact } from '../../profile/fact.ts'
 import type { AppRoute } from '../routes.ts'
@@ -96,12 +96,12 @@ export const SOURCES: Record<KeptFact['source'], string> = {
 
 // What a write says once it is done
 export const keptSaid = (category: FactCategory) =>
-  `Information gardée dans ${CATEGORY_LABELS[category]}.`
+  `Information gardée dans ${quoted(CATEGORY_LABELS[category])}.`
 export const savedSaid = (screen: Writing, category: FactCategory) => {
   if (screen._tag === 'Edit') {
     return screen.fact.confirmed ? 'Information modifiée.' : keptSaid(category)
   }
-  return `Information ajoutée dans ${CATEGORY_LABELS[category]}.`
+  return `Information ajoutée dans ${quoted(CATEGORY_LABELS[category])}.`
 }
 export const erasedSaid = ({ confirmed }: Fact) =>
   confirmed ? 'Information effacée.' : 'Proposition effacée.'

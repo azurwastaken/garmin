@@ -9,9 +9,10 @@
   align-content: start;
   gap: 12px;
 }
-/* Under the tabs: what was just done, then the list or a form */
-.profile-page > .game-tabs ~ * {
-  margin-top: 16px;
+/* The tabs of « Mémoire », then what was just done or refused, away from what follows */
+:is(.memory-page, .profile-page) > .game-tabs,
+.game-tabs ~ :is(.profile-said, .error) {
+  margin-bottom: 16px;
 }
 /* The gaps alone part a card's lines, whatever a card gives what follows its title */
 .profile-page .card,
@@ -104,6 +105,10 @@
   margin-top: 2px;
   color: var(--place-ink);
 }
+.game-tabs ~ .error,
+.profile-card > .error {
+  font: 540 15px/1.45 var(--sans);
+}
 .profile-help {
   max-width: 38em;
   padding: 12px 4px;
@@ -141,8 +146,9 @@
   .profile-board {
     gap: 24px;
   }
-  .profile-page > .game-tabs ~ * {
-    margin-top: 24px;
+  :is(.memory-page, .profile-page) > .game-tabs,
+  .game-tabs ~ :is(.profile-said, .error) {
+    margin-bottom: 24px;
   }
 }
 /* --- end /memoire/profil --- */
