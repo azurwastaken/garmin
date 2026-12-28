@@ -257,7 +257,11 @@ describe('a challenge', () => {
 
   test('says what the seven days before it were, when enough of them are known', () => {
     const ticks = ticksFrom('2026-12-14', 'k.k....')
-    expect(all(MONDAY, { ticks })[0]?.before).toStrictEqual({ done: 2, due: 5 })
+    // Under way for three days, its action moved with it: as it was asked then
+    expect(all('2026-12-24', { method: moved, ticks })[0]?.before).toStrictEqual({
+      done: 2,
+      due: 5,
+    })
     // Four days in bed or away: too few of the seven are known, the two done among them
     const four = daysIn({ from: '2026-12-17', to: '2026-12-20' })
     expect(all(MONDAY, { ticks }, resting(...four))[0]?.before).toBeNull()
@@ -397,7 +401,8 @@ describe('a rhythm found again', () => {
 
   test('two weeks in a row at 80 %, after four under half', () => {
     expect(comeback(`${BEFORE} kkkk... kkkk...`)).toStrictEqual(found)
-    expect(comeback(`${BEFORE} kkkk... kkk....`)).toBeNull()
+    // Eight of ten over the two, but three of five in the second
+    expect(comeback(`${BEFORE} kkkkk.. kkk....`)).toBeNull()
     // Nor while the second runs: four days of it done, today the fifth
     expect(comeback(`${BEFORE} kkkk... kkkk`, {}, { today: '2026-12-21' })).toBeNull()
     // Four times a week, 75 % is not enough

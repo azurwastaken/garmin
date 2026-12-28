@@ -1,4 +1,4 @@
-import { Array as Arr, Option, Result, Schema, String as Str } from 'effect'
+import { Array as Arr, Option, Record as Rec, Result, Schema, String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
@@ -121,6 +121,14 @@ const known: Known = {
   away: new Map(),
   hard: new Map(),
 }
+
+// What leaves for Claude, read back from its question
+const sentIn = (text: string) =>
+  Result.getOrThrow(
+    Schema.decodeResult(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))(
+      Str.slice(Option.getOrElse(Str.indexOf('{')(text), () => 0))(text)
+    )
+  )
 
 describe('goalView', () => {
   test('an open goal: its measure, its method followed with a verdict, the ones tried', () => {
@@ -453,10 +461,7 @@ describe('a goal with a dose', () => {
   test('tells Claude the dose and its amounts, now and before, never a day’s', () => {
     const { id: _id, state: _state, ...said } = goalView(studied, known)
     const { text, instructions } = planQuestion(said, METRICS)
-    const asked = Schema.decodeResult(Schema.fromJsonString(Schema.Unknown))(
-      Str.slice(Option.getOrElse(Str.indexOf('{')(text), () => 0))(text)
-    )
-    expect(Result.getOrThrow(asked)).toMatchObject({
+    expect(sentIn(text)).toMatchObject({
       followed: {
         actions: [
           {
@@ -475,17 +480,20 @@ describe('a goal with a dose', () => {
 })
 
 describe('the forms of an action, side by side', () => {
-  // After the coffee for 27 days, after lunch for twelve, then in the evening since the 11th
+  // After the coffee for 27 days, then at forty minutes for twelve, in the evening since the 11th
   const evening = playing({ from: '2026-12-11', cue: 'le soir' })
   const method = methodOf([evening], {
     from: '2026-11-02',
     former: [
       { ...playing({ from: '2026-11-02' }), until: '2026-11-28' },
-      { ...playing({ from: '2026-11-29', cue: 'après le déjeuner' }), until: '2026-12-10' },
+      {
+        ...playing({ from: '2026-11-29', dose: { ...DOSE, target: 40 } }),
+        until: '2026-12-10',
+      },
     ],
   })
   const ticks = [
-    ...ticksFrom('2026-11-15', 'kk..... kk.....'),
+    ...ticksFrom('2026-11-15', 'kk..... kkkkkk.'),
     // Chosen on the evening of the 11th: nothing that day
     ...ticksFrom('2026-12-11', '.kkkk.. kkkk...'),
   ]
@@ -499,10 +507,11 @@ describe('the forms of an action, side by side', () => {
       {
         cue: 'après le café',
         until: '2026-11-28',
-        last: { from: '2026-11-15', to: '2026-11-28', rate: { done: 4, due: 10 } },
+        // Two then six: eight of ten, not two of five and five of five
+        last: { from: '2026-11-15', to: '2026-11-28', rate: { done: 8, due: 10 } },
       },
-      // Twelve days say less than fourteen
-      { cue: 'après le déjeuner', until: '2026-12-10', last: null },
+      // Twelve days say less than fourteen, though the run is older
+      { cue: 'après le café', until: '2026-12-10', last: null },
       {
         cue: 'le soir',
         until: null,
@@ -695,6 +704,10 @@ describe('a proposal', () => {
       action: PLAY,
       change: { of: 'action', to: { cue: 'après le déjeuner', per_week: 5, dose: DOSE } },
     })
+    // One that is read of the two goals together
+    const idea = 'Passe «\u00A0Lire vingt livres\u00A0» en entretien.'
+    const aside = accepted([piano(), reading], { lever: 'narrow_focus', idea })
+    expect(Result.getOrThrow(aside)).toMatchObject({ change: { of: 'goal', id: LIST } })
   })
 
   test('comes back when most of its seven days were spent in bed', () => {
@@ -761,6 +774,10 @@ describe('a proposal', () => {
       ]) {
         expect(text).toContain(sent)
       }
+      // What is sent for three plans, then what the note beside the button names, and no more
+      expect(Arr.join(Rec.keys(sentIn(text)), ' ')).toBe(
+        'goal measure followed tried next_step action causes lever'
+      )
       // Never the day of a session or of a skip, nor an id
       for (const kept of ['2026-12-16', '2026-12-14', '"id"', PLAY]) {
         expect(text).not.toContain(kept)
@@ -827,6 +844,10 @@ describe('planQuestion', () => {
     ]) {
       expect(question.text).toContain(said)
     }
+    // Nothing else the person wrote: neither its milestones nor its next step
+    const { goal: first, ...rest } = sentIn(question.text)
+    expect(first).toStrictEqual({ title: goal.title, why: goal.why, obstacle: null, by: null })
+    expect(Rec.keys(rest)).toStrictEqual(['measure', 'followed', 'tried'])
     // A tick's day, a day's state, a value of one day
     for (const unsaid of ['2026-11-13', '"state"', '"kept"', '"now"']) {
       expect(question.text).not.toContain(unsaid)

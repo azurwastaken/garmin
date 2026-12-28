@@ -76,9 +76,11 @@ describe('the one thing to do next', () => {
       challenge: { over: '2026-12-17' },
     })
     expect(over('2026-12-10')?.kind).not.toBe('challenge')
-    // Won on its fifth day, the 17th too
-    const ticks = ticksFrom('2026-12-13', 'kkkkk')
-    expect(nudge({ ticks, ...letGo, challenges: [challenge('2026-12-13')] })).toMatchObject({
+    // Won on its fifth day: the 16th, two days before its last, then the 17th
+    const won = (from: string) =>
+      nudge({ ticks: ticksFrom(from, 'kkkkk'), ...letGo, challenges: [challenge(from)] })
+    expect(won('2026-12-12')?.kind).not.toBe('challenge')
+    expect(won('2026-12-13')).toMatchObject({
       kind: 'challenge',
       challenge: { state: 'won', over: '2026-12-17' },
     })
@@ -123,11 +125,17 @@ describe('the one thing to do next', () => {
     const method = methodOf([playing({ from: '2026-12-10', cue: 'le soir' })], {
       former: [{ ...playing(), until: '2026-12-09' }],
     })
-    const { followed } = goalView(
-      pianoGoal({ method, ticks: ticksFrom('2026-11-12', written) }),
-      knownOn(TODAY)
-    )
+    const found = { method, ticks: ticksFrom('2026-11-12', written) }
+    const { followed } = goalView(pianoGoal(found), knownOn(TODAY))
     expect(followed).toMatchObject({ nudge: { kind: 'comeback' }, lever: { kind: 'lower_target' } })
+    // Of a goal only kept going too
+    expect(nudge({ ...found, priority: 'maintain' })?.kind).toBe('comeback')
+    // But after the challenge begun with that moment, over a week before
+    const challenges = [challenge('2026-12-10')]
+    expect(nudge({ ...found, challenges }, { today: '2026-12-23' })).toMatchObject({
+      kind: 'challenge',
+      challenge: { over: '2026-12-16' },
+    })
   })
 
   // Twenty minutes a time, eight times of ten: the times are held, not the minutes
@@ -168,6 +176,17 @@ describe('the one thing to do next', () => {
       lever: { kind: 'narrow_focus' },
     })
     expect(nudge({ ...kept, ...letGo }, {}, front)).toBeNull()
+    // What was begun before is said to its end
+    for (const [from, state] of [
+      [TODAY, 'active'],
+      ['2026-12-14', 'expired'],
+    ] as const) {
+      const challenges = [challenge(from)]
+      expect(nudge({ ...kept, challenges })).toMatchObject({
+        kind: 'challenge',
+        challenge: { state },
+      })
+    }
   })
 
   test('nothing on a day in bed, but the challenge under way', () => {

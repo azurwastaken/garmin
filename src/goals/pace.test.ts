@@ -82,9 +82,10 @@ describe('where the present pace leads', () => {
     }
     // Nor once one of them gave its dose up: the other goes on alone
     expect(paceWith({ ticks, method: changed(SECOND, {}, { dose: null }) })).toBeNull()
-    // Its target alone moved: the same minutes
-    const less = { dose: { ...DOSE, target: 30 } }
-    expect(paceWith({ ticks, method: changed(SECOND, less) })).not.toBeNull()
+    // Its target or its moment alone moved: the same minutes
+    for (const then of [{ dose: { ...DOSE, target: 30 } }, { cue: 'le soir' }]) {
+      expect(paceWith({ ticks, method: changed(SECOND, then) })).not.toBeNull()
+    }
   })
 
   test('in the unit of its first action that has one', () => {

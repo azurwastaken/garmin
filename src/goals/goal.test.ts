@@ -767,7 +767,9 @@ describe('what a change of the action takes with it', () => {
   })
 
   test('a method begun and replaced the same day leaves nothing of its actions', () => {
-    const first = opened(Result.succeed(withMethod(goal, plan, AT)))
+    // Said that morning, of the method before
+    const before = { action: READ, day: TODAY, why: 'forgot' as const }
+    const first = opened(Result.succeed(withMethod({ ...goal, skips: [before] }, plan, AT)))
     const [begun] = first.method?.actions ?? []
     const mine = { action: begun?.id ?? READ, day: TODAY }
     const noted = opened(withTick(first, { ...mine, done: false, why: 'tired' }, AT))
@@ -776,7 +778,7 @@ describe('what a change of the action takes with it', () => {
       { ...plan, name: 'Encore une autre' },
       AT
     )
-    expect(left.skips).toStrictEqual([])
+    expect(left.skips).toStrictEqual([before])
     expect(left.challenges).toStrictEqual([older])
   })
 })
