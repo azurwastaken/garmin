@@ -201,22 +201,14 @@ export interface Comeback {
   readonly weeks: readonly [Rate, Rate]
 }
 
-// An action's forms, what changes after a day counted from the next one: the day of the change is a day as
-// the others, under what was asked that morning
-const fromNextDay =
-  (first: string) =>
-  (form: Form): Form =>
-    form.action.from <= first
-      ? form
-      : {
-          ...form,
-          since: first,
-          action: { ...form.action, from: addDays(form.action.from, 1) },
-        }
+// An action's forms, each after the first counted from its next day: the day of a change is a day as the
+// others, under what was asked that morning
+const fromNextDay = (form: Form, index: number): Form =>
+  index === 0 ? form : { ...form, action: { ...form.action, from: addDays(form.action.from, 1) } }
 
 // A goal's days, its actions together, read under what was followed on the first of them, its method and
-// the times a week of each action: so no change makes them held. Nothing due: too few of these days, at
-// home and well, are known
+// the times a week of each action: a change taken later counts by the days after it alone. Nothing due:
+// too few of these days, at home and well, are known
 const rateIn =
   ({ goal, known }: Read) =>
   (span: Span): Rate =>
@@ -228,7 +220,7 @@ const rateIn =
       Arr.flatMap(({ day, method }) =>
         Arr.flatMap(method.actions, (action) => {
           const forms = formsOf(method, action)
-          const days = daysOf(Arr.map(forms, fromNextDay(day)), goal.ticks, known, span)
+          const days = daysOf(Arr.map(forms, fromNextDay), goal.ticks, known, span)
           return Arr.map(Option.toArray(formOn(forms, day)), (form) =>
             weekOver([form])(Arr.map(days, atHome(known)))
           )
@@ -303,14 +295,15 @@ const changesOf = (goal: Goal): ReadonlyArray<string> => {
 
 const WEEKS_BEFORE = 4
 
-// The weeks before a change, when a rhythm was lost over them: under half, over two at least of the four
+// The weeks before a change, when a rhythm was lost over them: under half, over two at least of the four,
+// those passed over left out
 const lostBefore =
   (one: Read) =>
   (since: string): Option.Option<Rate> => {
     const span = { from: addDays(since, -7 * WEEKS_BEFORE), to: addDays(since, -1) }
-    const told = Arr.filter(
-      Arr.map(weeksIn(one, span), ({ rate }) => rate),
-      ({ due }) => due > 0
+    const told = Arr.map(
+      Arr.filter(weeksIn(one, span), ({ held, rate }) => held !== null && rate.due > 0),
+      ({ rate }) => rate
     )
     const before = sumOf(told)
     return told.length >= 2 && (shareOf(before) ?? 1) < 0.5 ? Option.some(before) : Option.none()

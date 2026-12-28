@@ -204,6 +204,9 @@ describe('the feats of the goals', () => {
       expect(habit(ticks, {}, changed(sunday, { cue: 'après le déjeuner' }))).toBe(0)
       expect(habit(ticks, {}, changed(sunday, { per_week: 3 }, { per_week: 5 }))).toBe(0)
       expect(habit(ticks, {}, changed('2026-12-15', { per_week: 3 }, { per_week: 5 }))).toBe(0)
+      // Nothing on the Monday, another cue that evening, then three times of four
+      const late = ticksFrom('2026-11-23', 'kkkkk.. kkkkk.. kkkkk.. .kkk...')
+      expect(habit(late, {}, changed('2026-12-14', { cue: 'après le déjeuner' }))).toBe(0)
       // From the Monday it asks three
       expect(habit(ticks, {}, changed('2026-12-14', { per_week: 3 }, { per_week: 5 }))).toBe(sunday)
       // Twenty minutes on the Sunday are not the half hour asked that morning, whatever is asked at night
@@ -218,13 +221,19 @@ describe('the feats of the goals', () => {
       const by = (before: string) => ({ check: { metric: 'bedtime' as const, before } })
       const nights = (...late: ReadonlyArray<string>) =>
         new Map(Arr.map(daysFrom('2026-11-23', 28), (day) => [day, late.includes(day) ? 675 : 650]))
-      const goal = changed('2026-12-16', by('23:30'), { ...by('23:00'), per_week: 7, dose: null })
-      const slept = (...late: ReadonlyArray<string>) =>
-        habit([], { facts: new Map([['bedtime', nights(...late)]]) }, goal)
+      const slept =
+        (goal: Partial<Goal>) =>
+        (...late: ReadonlyArray<string>) =>
+          habit([], { facts: new Map([['bedtime', nights(...late)]]) }, goal)
+      const asked = { ...by('23:00'), dose: null }
+      const midweek = slept(changed('2026-12-16', by('23:30'), { ...asked, per_week: 7 }))
       // On time under both from the day after; on the 16th, a quarter past eleven was late
-      expect(slept('2026-12-14', '2026-12-16')).toBe(0)
-      expect(slept('2026-12-16')).toBe('2026-12-20')
-      expect(slept('2026-12-14', '2026-12-18')).toBe('2026-12-20')
+      expect(midweek('2026-12-14', '2026-12-16')).toBe(0)
+      expect(midweek('2026-12-16')).toBe('2026-12-20')
+      expect(midweek('2026-12-14', '2026-12-18')).toBe('2026-12-20')
+      // On the first day of a week too: with the Monday's, four of the five asked
+      const monday = slept(changed('2026-12-14', { cue: 'sans écran' }, { ...asked, per_week: 5 }))
+      expect(monday('2026-12-18', '2026-12-19', '2026-12-20')).toBe('2026-12-20')
     })
 
     test('and one held stays held', () => {

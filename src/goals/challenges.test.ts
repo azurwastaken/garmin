@@ -466,7 +466,20 @@ describe('a rhythm found again', () => {
     ).toBeNull()
   })
 
-  test('a week cut by another method, read under the one of its first day', () => {
+  test('the day of the change is one of its first week, under what was asked that morning', () => {
+    // Four times a week, nothing on the day another cue was chosen
+    const method = methodOf([playing({ per_week: 4, from: CHANGED, cue: 'le soir' })], {
+      former: [{ ...playing({ per_week: 4 }), until: '2026-12-09' }],
+    })
+    const low = 'k...... k...... k...... k......'
+    const four = { done: 4, due: 4 }
+    expect(comeback(`${low} .kkk... kkkk...`, { challenges: [], method })).toBeNull()
+    expect(comeback(`${low} .kkkk.. kkkk...`, { challenges: [], method })).toMatchObject({
+      weeks: [four, four],
+    })
+  })
+
+  test('a week cut by another method and short of it tells nothing, before a change either', () => {
     // Replaced on Monday the 7th, in the week to the 9th
     const from = '2026-12-07'
     const until = '2026-12-06'
@@ -476,10 +489,21 @@ describe('a rhythm found again', () => {
       ...ticksFrom('2026-12-08', 'kk kkkk... kkkk...'),
     ]
     const method = methodOf([playing({ from })], { from })
-    expect(comeback('', { past, method, ticks })?.before).toStrictEqual({ done: 9, due: 20 })
+    expect(comeback('', { past, method, ticks })?.before).toStrictEqual({ done: 6, due: 15 })
+    // Three times of five every week, those of the week it was replaced on a Tuesday too: never lost
+    const steady = {
+      challenges: [challenge({ from: '2026-12-07' })],
+      past: [{ ...methodOf([playing({ id: SING })]), until: '2026-11-16', ended: 'replaced' }],
+      method: methodOf([playing({ from: '2026-11-17' })], { from: '2026-11-17' }),
+      ticks: [
+        ...ticksFrom('2026-10-05', 'kkk.... kkk.... kkk.... kkk.... kkk.... kkk....', SING),
+        ...ticksFrom('2026-11-17', 'kkk... kkk.... kkk.... kkkk... kkkk...'),
+      ],
+    } as const
+    expect(comeback('', steady)).toBeNull()
   })
 
-  test('the weeks before are read as those after, one the goal was closed in too', () => {
+  test('the weeks before are read as those after, one the goal was closed in from four days on', () => {
     // Begun on Monday the 2nd of November, once a week; opened again on the 16th, with a challenge
     const [began, from] = ['2026-11-02', '2026-11-16']
     const opened = (until: string) =>
@@ -496,9 +520,9 @@ describe('a rhythm found again', () => {
       })
     const found = { since: from, on: '2026-11-29' }
     expect(opened('2026-11-15')).toMatchObject({ ...found, before: { done: 2, due: 10 } })
-    // Four days of the second, three times due
+    // Four days of the second, three times due; three say too little, and one week alone tells nothing
     expect(opened('2026-11-12')).toMatchObject({ ...found, before: { done: 2, due: 8 } })
-    expect(opened('2026-11-09')).toMatchObject(found)
+    expect(opened('2026-11-11')).toBeNull()
   })
 
   test('the first two in a row that hold, of the latest change that tells', () => {
