@@ -53,7 +53,7 @@ export const isNight = (action: Action) =>
   action.check?.metric === 'sleep_h' || action.check?.metric === 'bedtime'
 
 // What the data say of an action read from them on a day: none when they say nothing
-const valueOn = (action: Action, known: Known, day: string): number | null =>
+export const valueOn = (action: Action, known: Known, day: string): number | null =>
   action.check === null ? null : (known.facts.get(action.check.metric)?.get(day) ?? null)
 
 // The days an action was ticked, each with its amount when one was said

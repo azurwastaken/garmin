@@ -101,16 +101,20 @@ describe('a challenge', () => {
     }
   })
 
-  test('a night was over before its form was chosen, and one nobody measured is not asked for', () => {
-    const night = (before: string) =>
-      playing({ per_week: 7, dose: null, check: { metric: 'bedtime', before } })
-    const bed = methodOf([{ ...night('23:00'), from: MONDAY }], {
-      former: [{ ...night('22:30'), until: '2026-12-20' }],
-    })
-    expect(seen(MONDAY, '', { method: bed })).toMatchObject({ rate: { done: 0, due: 6 }, open: 6 })
-    // Three days later, nothing known of the two nights since
-    const later = seen('2026-12-24', '', { method: bed })
-    expect(later).toMatchObject({ rate: { done: 0, due: 4 }, open: 4 })
+  test('a night read is over, and one nobody measured is not asked for', () => {
+    const check = { metric: 'bedtime', before: '23:00' } as const
+    const bed = methodOf([playing({ per_week: 7, dose: null, check })])
+    // Asleep at 23:30, thirty minutes too late
+    const late = (day: string) => ({ facts: new Map([['bedtime', new Map([[day, 690]])]]) })
+    const nights = (today: string, more = {}) => seen(today, '', { method: bed }, more)
+    expect(nights(MONDAY, late(MONDAY))).toMatchObject({ rate: { done: 0, due: 6 }, open: 6 })
+    // Nothing known of the three nights since, nor yet of the last one
+    expect(nights('2026-12-24')).toMatchObject({ rate: { done: 0, due: 4 }, open: 4 })
+    expect(nights('2026-12-24', late('2026-12-24'))).toMatchObject({ open: 3 })
+    // Steps can still be walked today
+    const walk = methodOf([playing({ dose: null, check: { metric: 'steps', at_least: 8000 } })])
+    const few = { facts: new Map([['steps', new Map([[MONDAY, 3000]])]]) }
+    expect(seen(MONDAY, '', { method: walk }, few)).toMatchObject({ open: 7 })
   })
 
   test('is won the day it has all it asked, and one more changes nothing', () => {
@@ -145,18 +149,16 @@ describe('a challenge', () => {
       rate: { done: 2, due: 3 },
     })
     expect(seen('2026-12-27', 'kkk', {}, ill)).toMatchObject({ state: 'won', over: '2026-12-23' })
-    // Four days in bed: nobody can say, and it has no last day
+    // Four days in bed: nobody can say
     const inBed = resting('2026-12-22', '2026-12-23', fourth, fifth)
     expect(seen(fifth, 'k', {}, inBed)).toMatchObject({ state: 'active' })
-    const passed = seen('2026-12-27', 'k', {}, inBed)
-    expect(passed).toMatchObject({ state: 'passed', rate: { done: 0, due: 0 } })
-    expect(passed).not.toHaveProperty('over')
+    expect(seen('2026-12-27', 'k', {}, inBed)).toBeUndefined()
   })
 
   test('asks nothing of a day away gone by undone, unless it is about the trip', () => {
     const trip = daysIn({ from: '2026-12-23', to: '2026-12-27' })
     const [third, fourth, fifth] = trip
-    expect(seen('2026-12-28', 'kk', {}, away(...trip))).toMatchObject({ state: 'passed' })
+    expect(seen('2026-12-28', 'kk', {}, away(...trip))).toBeUndefined()
     const short = { challenges: [challenge({ lever: 'use_short' })] }
     expect(seen('2026-12-28', 'kk', short, away(...trip))).toMatchObject({
       state: 'expired',

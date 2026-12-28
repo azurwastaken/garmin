@@ -4,7 +4,18 @@ import type { Instant } from '../caffeine/intake.ts'
 import { addDays, daysBetween } from '../days.ts'
 import type { Changed } from '../json-files.ts'
 
-import { atHome, daysIn, daysOf, dueOf, isDone, shareOf, sumOf, weekOver } from './adherence.ts'
+import {
+  atHome,
+  daysIn,
+  daysOf,
+  dueOf,
+  isDone,
+  isNight,
+  shareOf,
+  sumOf,
+  valueOn,
+  weekOver,
+} from './adherence.ts'
 import type { ActionDay, DayState, Known, Rate, Read, Span } from './adherence.ts'
 import {
   changedGoal,
@@ -27,11 +38,10 @@ import type { Lever } from './levers.ts'
 
 const CHALLENGE_DAYS = 7
 
-// Under way; over, on the day it was decided: won as soon as it has all it asked, else expired after its
-// last day; or passed: too few of its days can be known to say, and it tried nothing
+// Under way; or over, on the day it was decided: won as soon as it has all it asked, else expired after
+// its last day
 type Standing =
   | { readonly state: 'active' }
-  | { readonly state: 'passed' }
   | { readonly state: 'expired' | 'won'; readonly over: string }
 
 // whole: only the times done to their whole length count; open: its days that can still be done, today
@@ -59,8 +69,7 @@ const daysTried = (
   days: ReadonlyArray<ActionDay>
 ): ReadonlyArray<ActionDay> => {
   const undone = ({ day, state }: ActionDay): DayState => {
-    // A night's was over before its form was chosen
-    if (day >= today && state !== 'before') {
+    if (day >= today) {
       return 'open'
     }
     const isExcused = resting.has(day) || (away.has(day) && lever !== 'use_short')
@@ -98,14 +107,11 @@ const standingOf = (
   }
   const due = askedBy(days)
   const rate = { done: heldIn(days).length, due }
-  if (due === 0) {
-    return { state: 'passed', rate: { done: 0, due } }
-  }
   return today > until ? { state: 'expired', over: until, rate } : { state: 'active', rate }
 }
 
-// A challenge as its days say it goes, read under the form it was begun with; none: that form, or its
-// method, gave way to another before it was decided
+// A challenge as its days say it goes, read under the form it was begun with; none: too few of its days
+// can be known, or that form, or its method, gave way to another before it was decided
 const seenIn =
   ({ goal, known }: Read) =>
   (challenge: Challenge): Option.Option<ChallengeSeen> =>
@@ -122,9 +128,12 @@ const seenIn =
       const isCut = last !== null && last < until
       const whole = lever === 'lower_target'
       const within = { from, to: isCut ? last : until }
-      const days = daysTried(challenge, whole, known, daysOf(forms, goal.ticks, known, within))
+      // A night is over on the day it ends, once it is read
+      const isOver = isNight(form.action) && valueOn(form.action, known, known.today) !== null
+      const asOf = isOver ? { ...known, today: addDays(known.today, 1) } : known
+      const days = daysTried(challenge, whole, asOf, daysOf(forms, goal.ticks, asOf, within))
       const standing = standingOf({ days, perWeek: form.action.per_week }, until, known.today)
-      if (isCut && standing.state !== 'won') {
+      if (standing.rate.due === 0 || (isCut && standing.state !== 'won')) {
         return yield* Option.none()
       }
       const eve = daysOf(forms, goal.ticks, known, {
@@ -155,9 +164,7 @@ export const triedLately = (
 ): ReadonlyArray<ChallengeSeen> =>
   Arr.filter(
     challenges,
-    (one) =>
-      one.state === 'active' ||
-      (one.state !== 'passed' && daysBetween(one.over, today) <= LEFT_ALONE_DAYS)
+    (one) => one.state === 'active' || daysBetween(one.over, today) <= LEFT_ALONE_DAYS
   )
 
 // What a proposal changes, then its seven days on the action it is about, from today

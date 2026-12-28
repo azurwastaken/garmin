@@ -287,9 +287,7 @@ export const acceptedLever = (
   asked: LeverAsked
 ): Result.Result<Lever, string> =>
   Result.flatMap(openGoal(goals, id), (goal) => {
-    const all = judgedAll(goals, knownOf)
-    const judged = all.of(goal)
-    const nudge = judged && nudgeOf(judged, leverNow(judged, all.front))
+    const nudge = viewOf(goal, knownOf, judgedAll(goals, knownOf)).followed?.nudge
     return nudge?.kind === 'lever' &&
       nudge.lever.kind === asked.lever &&
       nudge.lever.action === asked.action &&
@@ -325,9 +323,10 @@ export const variantAsked = (
     Result.map(followedAction(goal, action), ({ action: varied }) => {
       const all = judgedAll(goals, knownOf)
       const judged = all.of(goal)
-      const lever = judged && leverNow(judged, all.front)
+      const asked = askedView(goal, knownOf, all)
+      const lever = asked.followed?.lever ?? null
       return {
-        asked: askedView(goal, knownOf, all),
+        asked,
         action: varied,
         causes: judged === null ? [] : causesOf(judged, varied),
         // One that puts another goal aside is no variant of this action, and names that goal

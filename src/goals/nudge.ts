@@ -47,8 +47,7 @@ export const leverNow = (judged: Judged, front: Front | null): Lever | null => {
 }
 
 // The lever: the one to try now (see leverNow). Null: the goal is closed, or there is nothing to say.
-// Nothing but a challenge under way on a day the method is not judged. A challenge passed over is never
-// said
+// Nothing but a challenge under way on a day the method is not judged
 export const nudgeOf = (judged: Judged, lever: Lever | null): Nudge | null => {
   const { known, method, adherence, verdict } = judged
   if (verdict === null) {
@@ -73,12 +72,7 @@ export const nudgeOf = (judged: Judged, lever: Lever | null): Nudge | null => {
       }))
     ),
     Option.orElse(() =>
-      challenge(
-        Arr.findFirst(
-          challenges,
-          (one) => (one.state === 'won' || one.state === 'expired') && isLate(one.over)
-        )
-      )
+      challenge(Arr.findFirst(challenges, (one) => one.state !== 'active' && isLate(one.over)))
     ),
     Option.orElse(() =>
       pipe(

@@ -37,7 +37,6 @@ const TITLES: Readonly<Record<ChallengeSeen['state'], string>> = {
   active: 'Défi en cours',
   won: 'Défi réussi',
   expired: 'Défi terminé',
-  passed: 'Défi terminé',
 }
 
 // Beside a figure: 5 séances, 3 jours

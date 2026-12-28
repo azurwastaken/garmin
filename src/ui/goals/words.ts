@@ -359,7 +359,6 @@ const CHALLENGE_SHORT: Readonly<Record<ChallengeSeen['state'], Short>> = {
   active: { tone: null, word: 'Défi en cours' },
   won: HOLDS,
   expired: { tone: null, word: 'Défi terminé' },
-  passed: { tone: null, word: 'Défi terminé' },
 }
 
 // What is tried on it, or asked about it, before how its method goes; not on an action that left it, of
