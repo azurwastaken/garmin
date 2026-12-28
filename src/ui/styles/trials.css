@@ -34,7 +34,8 @@ main .trial-body :is(.cta, .primary, .secondary) {
 .trial-part > .dose-fold > .dose-inside {
   padding-bottom: 4px;
 }
-.trial-name {
+/* In the voice in every theme, whatever weight it gives its titles */
+.trial-part > h2.trial-name {
   font: var(--voice-weight) clamp(28px, 3vw, 36px) / 1.08 var(--voice);
   letter-spacing: var(--voice-spacing);
   text-wrap: balance;
