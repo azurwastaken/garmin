@@ -60,12 +60,20 @@ interface Opened {
   readonly field: string
 }
 
+// The days that can be noted by hand: from a first one on, none when they are read from the data
+interface Noted {
+  readonly days: ReadonlyArray<ShownDay>
+  readonly since: string | null
+}
+const isNoted = (since: string | null, day: string) => since !== null && day >= since
+
+// None once its action has begun again after it
 const openedOf = (
-  days: ReadonlyArray<ShownDay>,
+  { days, since }: Noted,
   open: { readonly day: string; readonly typed: string | null } | null
 ): Opened | null =>
   pipe(
-    Arr.findFirst(days, ({ day }) => day === open?.day),
+    Arr.findFirst(days, ({ day }) => day === open?.day && isNoted(since, day)),
     Option.flatMap(({ day, dose, amount }) =>
       Option.map(Option.fromNullOr(dose), (asked) => ({
         day,
@@ -212,7 +220,7 @@ const DayStripNoDeps = Html.component({
   update: ($, message) => {
     const { goal, action, days, today } = $.props
     const { open, pending } = $.model
-    const opened = openedOf(days, open)
+    const opened = openedOf($.props, open)
     // One write at a time; amount null: ticked whole, or not done
     const write = (day: string, done: boolean, amount: number | null, words: string) =>
       pending === null
@@ -282,7 +290,7 @@ const DayStripNoDeps = Html.component({
   },
   view: (h, model) => {
     const { days, today, since } = h.props
-    const opened = openedOf(days, model.open)
+    const opened = openedOf(h.props, model.open)
     const writing = model.pending?.day ?? null
     const { error } = model
     const inPanel = error !== null && error.day === opened?.day
@@ -300,7 +308,7 @@ const DayStripNoDeps = Html.component({
           Arr.map(days, (day) =>
             Cell(h, day, {
               today,
-              noted: since !== null && day.day >= since,
+              noted: isNoted(since, day.day),
               opened: day.day === opened?.day,
               writing,
             })

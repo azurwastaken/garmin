@@ -246,6 +246,18 @@ describe('the seven days of an action', () => {
     })
   })
 
+  test.effect('closes a day its action can no longer note, begun again since', () => {
+    const { layer } = stripOf(PLAYING)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      yield* play.click(missedDay('pas tenu'))
+      yield* play.expect(panel('23 décembre')).toExist()
+      play.root.setProps({ ...PROPS, since: '2026-12-24' })
+      yield* play.expect(HtmlLocator.role('button')).toHaveCount(1)
+      yield* play.expect(panel('23 décembre')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
   test.effect('says a refusal in the panel, or under the row with its day', () => {
     const refuse = {
       TickAction: () => Effect.fail(new Refused({ status: 400, message: 'Pas ce jour-là.' })),

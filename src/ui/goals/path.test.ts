@@ -53,6 +53,7 @@ const AIMING: Goal = { ...PLAYING, milestones, next_step: 'Choisir un morceau co
 const opened = Effect.gen(function* () {
   yield* TestClock.setTime(NOON)
   const play = yield* HtmlPlay.make(CardPage, {})
+  yield* play.expect(heading('Jalons', 3)).toBeAbsent()
   yield* play.fire(path, 'toggle', { open: true })
   return play
 })
@@ -94,7 +95,12 @@ describe('the milestones of a goal', () => {
       yield* play.expect(count).toHaveText('Jalons 0 sur 1')
       yield* play.expect(lines).toHaveText('Marcher une heure 31 janv.')
       yield* play.expect(pencil('Marcher une heure')).toBeFocused()
-      yield* play.expect(adding).toExist()
+      yield* play.expect(text('Tu n’as pas encore de jalon.')).toBeAbsent()
+      // The one just added, among others too
+      yield* play.click(adding)
+      yield* play.type(field, 'Marcher deux heures')
+      yield* play.click(button('Ajouter'))
+      yield* play.expect(pencil('Marcher deux heures')).toBeFocused()
     }).pipe(over(layer))
   })
 
@@ -117,6 +123,7 @@ describe('the milestones of a goal', () => {
       yield* play.expect(piece).toHaveAttribute('aria-pressed', 'false')
       yield* play.click(piece)
       yield* play.expect(piece).toHaveAttribute('aria-pressed', 'true')
+      yield* play.expect(Locator.inside(lines, Locator.attr('data-state', 'kept'))).toHaveCount(2)
       // One write at a time
       yield* play.expect(button('Jouer devant des amis')).toHaveAttribute('aria-disabled', 'true')
       yield* play.click(button('Jouer devant des amis'))
@@ -213,35 +220,35 @@ describe('the milestones of a goal', () => {
     const { layer, tracker } = cardOf(AIMING)
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.click(pencil('Finir un morceau'))
-      yield* play.type(field, 'Finir deux morceaux')
+      yield* play.click(pencil('Jouer devant des amis'))
+      yield* play.type(field, 'Jouer devant tout le monde')
       yield* play.click(button('Supprimer ce jalon'))
       const asked = HtmlLocator.role('group', { name: 'Supprimer ce jalon ?' })
       yield* play
         .expect(Locator.inside(asked, text('sera retiré')))
-        .toHaveText('« Finir un morceau » sera retiré de ton objectif.')
+        .toHaveText('« Jouer devant des amis » sera retiré de ton objectif.')
       yield* play.expect(button('Annuler')).toBeFocused()
       // Back to what was typed of it
       yield* play.click(button('Annuler'))
-      yield* play.expect(field).toHaveValue('Finir deux morceaux')
+      yield* play.expect(field).toHaveValue('Jouer devant tout le monde')
       yield* play.expect(field).toBeFocused()
       yield* play.click(button('Supprimer ce jalon'))
       yield* play.click(button('Supprimer'))
       yield* play.expect(status).toHaveText('Jalon supprimé. 1 jalon sur 2.')
-      yield* play.expect(pencil('Jouer devant des amis')).toBeFocused()
-      // The last of the list, then the last one of all
-      yield* play.click(pencil('Jouer devant des amis'))
+      // The last of the list: the last one left
+      yield* play.expect(pencil('Finir un morceau')).toBeFocused()
+      yield* play.click(pencil('Jouer deux gammes'))
       yield* play.click(button('Supprimer ce jalon'))
       yield* play.click(button('Supprimer'))
-      yield* play.expect(pencil('Jouer deux gammes')).toBeFocused()
-      yield* play.click(pencil('Jouer deux gammes'))
+      yield* play.expect(pencil('Finir un morceau')).toBeFocused()
+      yield* play.click(pencil('Finir un morceau'))
       yield* play.click(button('Supprimer ce jalon'))
       yield* play.click(button('Supprimer'))
       yield* play.expect(status).toHaveText('Jalon supprimé. Aucun jalon.')
       yield* play.expect(button('Ajouter mon premier jalon')).toBeFocused()
       assert.deepStrictEqual(
         tracker.called,
-        Arr.map([PIECE, FRIENDS, SCALES], (milestone) => [
+        Arr.map([FRIENDS, SCALES, PIECE], (milestone) => [
           'SetMilestone',
           { id: PIANO, change: { milestone, to: null } },
         ])
@@ -262,6 +269,7 @@ describe('the milestones of a goal', () => {
       yield* play.click(pencil('Finir un morceau'))
       yield* play.type(field, 'Finir deux morceaux')
       yield* play.click(button('Enregistrer'))
+      yield* play.expect(button('Supprimer ce jalon')).toHaveAttribute('aria-disabled', 'true')
       yield* play.click(button('Supprimer ce jalon'))
       yield* play.expect(field).toHaveValue('Finir deux morceaux')
       yield* TestClock.adjust('1 second')
@@ -286,6 +294,8 @@ describe('the milestones of a goal', () => {
       yield* play.click(button('Ajouter'))
       yield* play.expect(field).toHaveAttribute('readonly', '')
       yield* play.expect(date).toHaveAttribute('readonly', '')
+      yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', 'true')
+      yield* play.expect(button('Annuler')).toHaveAttribute('aria-disabled', 'true')
       yield* play.click(button('Ajouter'))
       yield* play.click(button('Annuler'))
       yield* TestClock.adjust('1 second')
@@ -301,13 +311,16 @@ describe('the milestones of a goal', () => {
 
   test.effect('say why one could not go in the question itself', () => {
     const { layer } = cardOf(AIMING, {
-      calls: { SetMilestone: refused('Cet objectif est fermé.') },
+      calls: { SetMilestone: () => later(refused('Cet objectif est fermé.')()) },
     })
     return Effect.gen(function* () {
       const play = yield* opened
       yield* play.click(pencil('Finir un morceau'))
       yield* play.click(button('Supprimer ce jalon'))
       yield* play.click(button('Supprimer'))
+      yield* play.expect(button('Supprimer')).toHaveAttribute('aria-disabled', 'true')
+      yield* play.expect(button('Annuler')).toHaveAttribute('aria-disabled', 'true')
+      yield* TestClock.adjust('1 second')
       const asked = HtmlLocator.role('group', { name: 'Supprimer ce jalon ?' })
       yield* play.expect(Locator.inside(asked, alert)).toHaveText('Cet objectif est fermé.')
       yield* play.click(button('Annuler'))
@@ -415,7 +428,8 @@ describe('a next step refused', () => {
       yield* play.click(button('Modifier la prochaine étape'))
       yield* play.type(step, 'Accorder le piano')
       yield* play.click(button('Enregistrer'))
-      yield* play.expect(Locator.inside(path, alert)).toHaveText('Cet objectif est fermé.')
+      const form = Locator.className('coach-next')
+      yield* play.expect(Locator.inside(form, alert)).toHaveText('Cet objectif est fermé.')
       yield* play.expect(step).toHaveValue('Accorder le piano')
     }).pipe(over(layer))
   })
@@ -428,7 +442,9 @@ describe('where the pace leads', () => {
       const play = yield* opened
       const pace = Locator.inside(path, Locator.className('coach-pace'))
       yield* play.expect(pace).toHaveText(/^À ce rythme, \d+ h d’ici le 30 juin\.$/u)
-      yield* play.expect(fold('D’où vient l’estimation ?')).toExist()
+      yield* play
+        .expect(Locator.inside(fold('D’où vient l’estimation ?'), Locator.className('dose-text')))
+        .toHaveText(/^Le rythme des 28 derniers jours est prolongé jusqu’au 30 juin\./u)
     }).pipe(over(layer))
   })
 

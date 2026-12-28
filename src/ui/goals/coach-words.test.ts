@@ -101,6 +101,10 @@ describe('seven days of trying', () => {
     expect(
       challengeWords(active({ ...first, rate: { done: 1, due: 5 }, open: 6 }), TIMED, TODAY).line
     ).toBe('Essaie après le déjeuner. Encore quatre séances pour tenir ton défi.')
+    // From the second day on, done or not
+    expect(challengeWords(active({ rate: { done: 0, due: 3 } }), TIMED, TODAY).line).toBe(
+      'Essaie après le déjeuner. Encore trois séances pour tenir ton défi.'
+    )
   })
 
   test('say when they can no longer be held, and that the days still count', () => {
@@ -205,11 +209,16 @@ describe('a rhythm found again', () => {
       ...found,
       weeks: [
         { done: 4, due: 5 },
-        { done: 3, due: 3 },
+        { done: 5, due: 5 },
       ] as const,
     }
     expect(comebackWords(apart, [TIMED, PLAIN], TODAY).line).toBe(
-      'Deux semaines de suite, à 4 fois sur 5 puis 3 sur 3. Avant le changement, c’était 9 sur 20.'
+      'Deux semaines de suite, à 4 fois sur 5 puis 5 sur 5. Avant le changement, c’était 9 sur 20.'
+    )
+    // As many, of fewer days: one of them ill
+    const fewer = [apart.weeks[0], { done: 4, due: 4 }] as const
+    expect(comebackWords({ ...found, weeks: fewer }, [TIMED], TODAY).line).toContain(
+      'à 4 séances sur 5 puis 4 sur 4.'
     )
     const once = { done: 1, due: 1 }
     expect(comebackWords({ ...found, weeks: [once, once] }, [TIMED], TODAY).line).toContain(
@@ -354,6 +363,10 @@ describe('a variant of an action', () => {
     const check = { metric: 'steps', at_least: 8000 } as const
     expect(words({ dose: null, check }, { dose: null })[1]).toContain(' pas')
     expect(words({ dose: null }, { dose: null, check })[1]).toBe('5 fois par semaine · à cocher')
+    const less = { ...check, at_least: 6000 }
+    expect(words({ dose: null, check: less }, { dose: null, check })[1]).toBe(
+      '5 fois par semaine · au moins 6\u202F000 pas'
+    )
   })
 })
 
@@ -400,6 +413,11 @@ describe('where the pace leads', () => {
     // An estimate is never said to the minute from an hour up
     expect(paced({ kind: 'volume', amount: 520, unit: 'min' })?.figure).toBe('9 h')
     expect(paced({ kind: 'volume', amount: 42.4, unit: 'min' })?.figure).toBe('42 min')
+    // For a goal with a measure too, while that one leads nowhere yet
+    expect(paced({ kind: 'volume', amount: 3720, unit: 'min' }, books)).toMatchObject({
+      figure: '62 h',
+      rest: 'd’ici le 30 juin.',
+    })
     const pages = paced({ kind: 'volume', amount: 1240.6, unit: 'pages' })
     expect(pages?.figure).toBe('1\u202F241 pages')
     expect(pages?.source).toContain('La quantité réelle de chaque jour compte')

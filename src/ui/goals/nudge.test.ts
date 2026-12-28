@@ -70,7 +70,7 @@ const QUESTION = 'Pourquoi as-tu sauté une séance ?'
 const question = heading(QUESTION, 4)
 const answered = Locator.className('coach-answer')
 const said = Locator.inside(answered, Locator.attr('tabindex'))
-const trial = Locator.className('coach-trial')
+const trial = HtmlLocator.role('group', { name: /^Défi /u })
 const PROPOSED = 'Essaie après le déjeuner'
 const start = folded('button', 'Lancer le défi 7 jours')
 
@@ -311,6 +311,7 @@ describe('something to try', () => {
         .toHaveText(
           'Trois fois en 28 jours, tu as manqué de temps. Garde 45 minutes, cinq fois cette semaine.'
         )
+      yield* play.expect(button('Plus tard')).toBeAbsent()
       yield* play.fire(proposal, 'toggle', { open: true })
       yield* play.click(button('Plus tard'))
       yield* play.expect(Locator.inside(proposal, Locator.tag('summary'))).toBeFocused()
@@ -346,14 +347,18 @@ describe('something to try', () => {
         .expect(Locator.inside(trial, text('Essaie')))
         .toHaveText('Essaie après le déjeuner.')
       // One thing at a time
-      yield* play.expect(answered).toBeAbsent()
       yield* play.expect(fold(PROPOSED)).toBeAbsent()
     }).pipe(over(layer))
   })
 
-  test.effect('holds the ways out of it while it is taken', () => {
-    const tracker = goalsTrackerOf([SLIPPING])
-    const { layer } = cardOf(SLIPPING, {
+  test.effect('holds the ways out of it while it is taken, then stands alone', () => {
+    // It changes nothing of the action: its answer could still be changed
+    const goal: Goal = {
+      ...SLIPPING,
+      skips: Arr.map(SLIPPING.skips ?? [], (skip) => ({ ...skip, why: 'forgot' })),
+    }
+    const tracker = goalsTrackerOf([goal])
+    const { layer } = cardOf(goal, {
       calls: {
         ...tracker.calls,
         StartChallenge: (asked) => later(tracker.calls.StartChallenge(asked)),
@@ -361,8 +366,8 @@ describe('something to try', () => {
     })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(CardPage, {})
-      yield* play.click(button('Pas le temps'))
-      yield* play.fire(fold(PROPOSED), 'toggle', { open: true })
+      yield* play.click(button('Oublié'))
+      yield* play.fire(fold('Prépare tout la veille, bien en vue'), 'toggle', { open: true })
       yield* play.click(start)
       const [put, change] = [button('Plus tard'), button('Modifier la réponse')]
       yield* play.expect(put).toHaveAttribute('aria-disabled', 'true')
@@ -373,6 +378,7 @@ describe('something to try', () => {
       yield* play.expect(question).toBeAbsent()
       yield* TestClock.adjust('1 second')
       yield* play.expect(trial).toBeFocused()
+      yield* play.expect(answered).toBeAbsent()
     }).pipe(over(layer))
   })
 
@@ -526,6 +532,12 @@ describe('seven days of trying', () => {
       yield* play
         .expect(trial)
         .toHaveAccessibleName('Défi en cours, 2 sur 5 séances, encore 3 jours')
+      yield* play
+        .expect(Locator.inside(trial, Locator.className('kicker')))
+        .toHaveText('Défi en cours')
+      yield* play
+        .expect(Locator.inside(trial, Locator.className('coach-score')))
+        .toHaveText('2 sur 5 séances')
       yield* play
         .expect(Locator.inside(trial, Locator.className('coach-foot')))
         .toHaveText('Du 21 au 27 décembre Encore 3 jours')

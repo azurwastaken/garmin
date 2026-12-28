@@ -41,6 +41,7 @@ const status = Locator.inside(claude, HtmlLocator.role('status'))
 const opened = Effect.gen(function* () {
   yield* TestClock.setTime(NOON)
   const play = yield* HtmlPlay.make(CardPage, {})
+  yield* play.expect(Locator.inside(claude, HtmlLocator.role('button'))).toBeAbsent()
   yield* play.fire(claude, 'toggle', { open: true })
   return play
 })
@@ -140,6 +141,7 @@ describe('three variants of an action', () => {
         .toExist()
       yield* play.expect(radio(SCALES)).toExist()
       yield* play.expect(text('Rien ne change avant')).toExist()
+      yield* play.expect(Locator.inside(claude, text('partent chez Anthropic'))).toExist()
       yield* play.expect(apply).toBeDisabled()
     }).pipe(over(layer))
   })
@@ -301,6 +303,7 @@ describe('three variants of an action', () => {
       yield* play.click(lunch)
       yield* play.click(apply)
       yield* play.expect(apply).toHaveAttribute('aria-disabled', 'true')
+      yield* play.expect(button('Annuler')).toHaveAttribute('aria-disabled', 'true')
       yield* play.click(apply)
       yield* play.click(button('Annuler'))
       yield* TestClock.adjust('1 second')

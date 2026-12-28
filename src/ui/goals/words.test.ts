@@ -398,6 +398,10 @@ describe('the goals’ words', () => {
       const kept = 'Tu as tenu tes cinq séances en six jours.'
       expect(said(won)).toStrictEqual([kept, 'Ça tient'])
       expect(said(won, '2026-12-29')).toStrictEqual([kept, 'À changer'])
+      // Whatever its method's own verdict
+      const { followed: held } = viewOf(won)
+      const still = { kind: 'change', because: 'no-result' } as const
+      expect(shortWords({ followed: held && { ...held, verdict: still } }).word).toBe('Ça tient')
     })
 
     test('say that a week can no longer be held while its question is asked', () => {
@@ -442,6 +446,11 @@ describe('the goals’ words', () => {
       const left = challenge({ action: READ })
       expect(short(left)).toStrictEqual({ tone: 'wait', word: 'À ajuster' })
       expect(lead(left)).toBe(leadOf([viewOf(PLAYING)]))
+      // One action of several is enough
+      const reading = viewOf(READING).followed
+      expect(shortWords({ followed: reading && { ...reading, nudge: left } }).word).toBe(
+        'Défi en cours'
+      )
       // Whatever its method's own verdict
       expect(shortWords(withNudge(lost, { kind: 'keep' }))).toStrictEqual({
         tone: 'wait',
