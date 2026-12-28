@@ -17,6 +17,7 @@ import { AnalysesPage } from './pages/analyses-page.ts'
 import { BloodPage } from './pages/blood-page.ts'
 import { BodyPage } from './pages/body-page.ts'
 import { CaffeinePage } from './pages/caffeine-page.ts'
+import { ExperimentsPage } from './pages/experiments-page.ts'
 import { FoodPage } from './pages/food-page.ts'
 import { GarminPage } from './pages/garmin-page.ts'
 import { GoalsPage } from './pages/goals-page.ts'
@@ -259,6 +260,7 @@ const AppNoDeps = Html.component({
             // By its season too: what is said or written of one is never another's
             SeasonReview: (route) =>
               SeasonReviewPage(h, { key: `${key} ${route.search.id ?? ''}`, props: { route } }),
+            Experiments: (route) => ExperimentsPage(h, { key, props: { route } }),
             Projections: () => ProjectionsPage(h, { key }),
             Analyses: (route) => AnalysesPage(h, { key, props: { route } }),
             Body: (route) => BodyPage(h, { key, props: { route } }),

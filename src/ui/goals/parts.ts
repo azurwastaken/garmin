@@ -32,6 +32,8 @@ interface Head {
   readonly id?: string
   // Whether it did: its line takes the focus
   readonly asked?: boolean
+  // Its first state
+  readonly open?: boolean
 }
 
 const foldParts = <M, C extends View.Children<M>>(h: Html.H<M>, head: Head, inside: C) =>
@@ -44,7 +46,10 @@ const foldParts = <M, C extends View.Children<M>>(h: Html.H<M>, head: Head, insi
 
 // One line of the card, that opens on the rest
 export const Fold = <M, C extends View.Children<M>>(h: Html.H<M>, head: Head, inside: C) =>
-  h.details.class('dose-fold').children(...foldParts(h, head, inside))
+  h.details
+    .class('dose-fold')
+    .attr('open', head.open === true ? '' : undefined)
+    .children(...foldParts(h, head, inside))
 
 // The same, its component knowing whether it is open
 export const KnownFold = <M, C extends View.Children<M>>(

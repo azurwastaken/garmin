@@ -1,0 +1,214 @@
+/* --- /essais: one change tried on oneself, its days, then what they say and what is decided of it --- */
+:is(.trial-body, .trial-grid, .trial-part, .trial-ideas, .trial-side) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.trial-body {
+  gap: 16px;
+  margin-top: 24px;
+}
+.trial-part > :is(h2, p),
+.trial-period :is(h3, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.trial-part > .kicker {
+  margin-bottom: 0;
+}
+.trial-part > .cta {
+  justify-self: start;
+}
+.trial-name {
+  font: var(--voice-weight) clamp(28px, 3vw, 36px) / 1.08 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  text-wrap: balance;
+}
+.trial-first {
+  padding-block: 24px;
+}
+:is(.trial-sub, .trial-rows small) {
+  color: var(--ink-2);
+  font: 440 14px/1.43 var(--sans);
+}
+.trial-status {
+  display: flex;
+  gap: 8px;
+  color: var(--ink);
+  font: 530 15px/1.45 var(--sans);
+}
+.trial-status > .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--place-ink);
+}
+
+/* A day a cell: over, today's, to come */
+.trial-cells {
+  display: grid;
+  grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
+  gap: 4px;
+  padding-block: 4px;
+  margin-top: 8px;
+}
+.trial-cells > i {
+  height: 12px;
+  border: 1px solid var(--line);
+  border-radius: min(4px, var(--round-1));
+  background: var(--wash);
+}
+.trial-cells > .passed {
+  background: var(--accent);
+}
+.trial-cells > .current {
+  border: 2px solid var(--accent);
+}
+
+/* The two periods */
+.trial-period {
+  display: grid;
+  gap: 8px;
+}
+.trial-period:not(:has(.bar)) + .trial-period {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.trial-period h3 {
+  font: 590 17px/1.35 var(--sans);
+}
+.trial-period .bar {
+  height: 10px;
+}
+.trial-prior > i {
+  background: var(--muted);
+}
+.trial-figure {
+  text-align: right;
+}
+.trial-figure > b {
+  font: var(--figure-weight) 36px/1.1 var(--figure);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--voice-spacing);
+  white-space: nowrap;
+}
+.trial-figure small {
+  color: var(--ink-2);
+  font: 500 14px/1.25 var(--sans);
+  letter-spacing: normal;
+}
+.trial-gap {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.trial-gap > b {
+  margin-left: auto;
+  color: var(--place-ink);
+  text-align: right;
+}
+
+/* A trial a line, the whole of it its link */
+.trial-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.trial-rows > li + li {
+  border-top: 1px solid var(--line);
+}
+.trial-rows a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 64px;
+  padding-block: 12px;
+  color: var(--ink);
+  font: 560 15px/1.4 var(--sans);
+  text-decoration: none;
+}
+.trial-rows a:hover > span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.trial-rows a > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trial-rows small {
+  display: block;
+  margin-top: 4px;
+}
+.trial-rows .icon {
+  flex: none;
+}
+
+/* Ended before its last day: a quiet line, then the question in its place */
+.trial-end {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.trial-end > .game-link {
+  color: var(--ink-2);
+  font-weight: 490;
+  overflow-wrap: anywhere;
+}
+.trial-confirm {
+  max-width: 720px;
+}
+@media (max-width: 359px) {
+  .trial-figure > b {
+    font-size: 28px;
+  }
+}
+/* The others after the figures on a phone, beside them where there is room */
+@media (max-width: 739px) {
+  .trial-results > .trial-side {
+    display: contents;
+  }
+  .trial-side > .trial-others {
+    order: 3;
+  }
+}
+@media (min-width: 740px) {
+  .trial-grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(288px, 1fr);
+    gap: 16px;
+  }
+  .trial-results {
+    grid-template-rows: auto 1fr;
+  }
+  .trial-results > .trial-side {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+}
+@media (min-width: 940px) {
+  .trial-ideas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .trial-body,
+  .trial-grid {
+    gap: 24px;
+  }
+}
+@media (min-width: 1260px) {
+  .trial-others a {
+    min-height: 56px;
+  }
+  .trial-others a > span {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 20px;
+  }
+  .trial-others small {
+    flex: none;
+    margin: 0;
+    color: var(--place-ink);
+  }
+}

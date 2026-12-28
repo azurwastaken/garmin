@@ -69,6 +69,14 @@ export const AppRoute = Route.union({
       said: Schema.optional(Schema.Literal('changed')),
     },
   }),
+  // A trial of its own, or another of the page's views
+  Experiments: Route.make('/essais', {
+    search: {
+      view: Schema.optional(Schema.Literals(['new', 'ideas', 'decided'])),
+      idea: Schema.optional(Schema.Int),
+      trial: Schema.optional(InstantSchema),
+    },
+  }),
   Projections: Route.make('/projections'),
   Analyses: Route.make('/analyses', {
     search: { days: withDefault(Schema.Literals(ANALYSIS_PERIODS), 90) },
@@ -153,6 +161,7 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   Progression: 'game',
   Season: 'game',
   SeasonReview: 'game',
+  Experiments: 'experiments',
   Memory: 'memory',
   // The nights' analysis, the sleep part's; its café section with the caffeine part too
   Analyses: 'sleep',
