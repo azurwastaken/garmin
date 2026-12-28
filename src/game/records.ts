@@ -1,7 +1,7 @@
 import { Array as Arr, Option, Order, pipe } from 'effect'
 
-import { mondayOf } from '../days.ts'
-import { finishedWeeks, lastDayOf, longestRowOf } from '../goals/adherence.ts'
+import { addDays, mondayOf } from '../days.ts'
+import { finishedWeeks, longestRowOf } from '../goals/adherence.ts'
 import type { Read } from '../goals/adherence.ts'
 import { formsOf, spansOf } from '../goals/goal.ts'
 import type { Goal } from '../goals/goal.ts'
@@ -46,18 +46,17 @@ const bestOf = <A>(
   return Arr.isArrayNonEmpty(valued) ? Option.some(Arr.max(valued, byValue)) : Option.none()
 }
 
-const longestRow = (one: Read): number | null => {
-  const { goal, known } = one
+const longestRow = ({ goal, known }: Read): number | null => {
   const rows = Arr.flatMap(spansOf(goal), ({ method, until }) =>
     Arr.map(method.actions, (action) => {
-      const last = until ?? lastDayOf(one)
+      const last = until ?? addDays(known.today, -1)
       return longestRowOf(finishedWeeks(formsOf(method, action), goal.ticks, known, last))
     })
   )
   return maxOrNull(Arr.filter(rows, (weeks) => weeks > 0))
 }
 
-// None before its first day
+// Of an open goal; none before its first day
 export const goalRecords = (one: Read, times: ReadonlyArray<Time>): Option.Option<GoalRecords> => {
   const isTimed = minutesOf(times) !== null
   const weeks = Arr.map([...Map.groupBy(times, ({ day }) => mondayOf(day))], ([week, its]) => ({

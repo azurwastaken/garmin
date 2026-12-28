@@ -8,7 +8,7 @@ import { Domains } from '../game/domains.ts'
 import { Feats, LatestFeat } from '../game/feats.ts'
 import { Seal, further } from '../game/parts.ts'
 import { LatestRecord, Records } from '../game/records.ts'
-import { earnedOf, isFirstDay, leadOf, TAB_WORDS, TabJson } from '../game/words.ts'
+import { earnedOf, isFirstDay, leadOf, recordsToCome, TAB_WORDS, TabJson } from '../game/words.ts'
 import type { Tab } from '../game/words.ts'
 import type { IconName } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
@@ -89,8 +89,8 @@ const Shown = (h: H, view: GameView, tab: Tab) => {
         ? Records(h, records)
         : Awaited(h, {
             icon: 'trophy',
-            title: 'Ton premier record',
-            text: 'Quand tu auras noté tes premières séances, tu retrouveras tes meilleures performances ici.',
+            title: 'Tes records',
+            text: recordsToCome(feats),
             hasGoals,
           })
     }

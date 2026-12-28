@@ -447,14 +447,18 @@ export const spansOf = ({
 ]
 
 // The one it followed on a day; none: it had none then, or was closed
-export const methodOn = (goal: Goal, day: string): Option.Option<Method> =>
-  Option.map(
-    Arr.findFirst(
-      spansOf(goal),
-      ({ method, until }) => method.from <= day && (until === null || day <= until)
-    ),
-    ({ method }) => method
-  )
+export const methodOn = (goal: Goal, day: string): Option.Option<Method> => {
+  const { state } = goal
+  return state.kind !== 'open' && state.on < day
+    ? Option.none()
+    : Option.map(
+        Arr.findFirst(
+          spansOf(goal),
+          ({ method, until }) => method.from <= day && (until === null || day <= until)
+        ),
+        ({ method }) => method
+      )
+}
 
 const actionIdsOf = (goal: Goal) =>
   new Set(Arr.flatMap(methodsOf(goal), (method) => Arr.map(method.actions, (action) => action.id)))

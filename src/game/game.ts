@@ -98,7 +98,7 @@ export const gameOf = ({
       lifts: liftRecords(lifts),
     },
     feats: [
-      ...(goals === null ? [] : goalFeats(practised)),
+      ...(goals === null ? [] : goalFeats(practised, today)),
       ...(strength === null ? [] : strengthFeats({ ...strength, today, ratios })),
     ],
   }

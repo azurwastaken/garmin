@@ -18,7 +18,7 @@ import {
   withAction,
   withChallenge,
 } from './goal.ts'
-import type { Challenge, Goal, GoalList } from './goal.ts'
+import type { Challenge, Form, Goal, GoalList } from './goal.ts'
 import type { Lever } from './levers.ts'
 
 // Seven days of trying something on an action, and what a change brought back, without I/O. A challenge
@@ -201,25 +201,43 @@ export interface Comeback {
   readonly weeks: readonly [Rate, Rate]
 }
 
-// A goal's days, its actions together, under the method followed on the last of them; nothing due: too few
-// of these days, at home and well, are known
+// An action's forms, what changes after a day counted from the next one: the day of the change is a day as
+// the others, under what was asked that morning
+const fromNextDay =
+  (first: string) =>
+  (form: Form): Form =>
+    form.action.from <= first
+      ? form
+      : {
+          ...form,
+          since: first,
+          action: { ...form.action, from: addDays(form.action.from, 1) },
+        }
+
+// A goal's days, its actions together, read under what was followed on the first of them, its method and
+// the times a week of each action: so no change makes them held. Nothing due: too few of these days, at
+// home and well, are known
 const rateIn =
   ({ goal, known }: Read) =>
-  (span: Span): Rate => {
-    const actions = Option.match(methodOn(goal, span.to), {
-      onNone: () => [],
-      onSome: (method) => Arr.map(method.actions, (action) => formsOf(method, action)),
-    })
-    return pipe(
-      actions,
-      Arr.map((forms) =>
-        weekOver(forms)(Arr.map(daysOf(forms, goal.ticks, known, span), atHome(known)))
+  (span: Span): Rate =>
+    pipe(
+      Arr.findFirst(daysIn(span), (day) =>
+        Option.map(methodOn(goal, day), (method) => ({ day, method }))
+      ),
+      Option.toArray,
+      Arr.flatMap(({ day, method }) =>
+        Arr.flatMap(method.actions, (action) => {
+          const forms = formsOf(method, action)
+          const days = daysOf(Arr.map(forms, fromNextDay(day)), goal.ticks, known, span)
+          return Arr.map(Option.toArray(formOn(forms, day)), (form) =>
+            weekOver([form])(Arr.map(days, atHome(known)))
+          )
+        })
       ),
       Arr.filter(({ judged }) => judged),
       Arr.map(({ rate }) => rate),
       sumOf
     )
-  }
 
 // Its rows of seven days, the last one whole
 const rowsIn = (span: Span): ReadonlyArray<Span> =>
@@ -290,7 +308,10 @@ const lostBefore =
   (one: Read) =>
   (since: string): Option.Option<Rate> => {
     const span = { from: addDays(since, -7 * WEEKS_BEFORE), to: addDays(since, -1) }
-    const told = Arr.filter(Arr.map(rowsIn(span), rateIn(one)), ({ due }) => due > 0)
+    const told = Arr.filter(
+      Arr.map(weeksIn(one, span), ({ rate }) => rate),
+      ({ due }) => due > 0
+    )
     const before = sumOf(told)
     return told.length >= 2 && (shareOf(before) ?? 1) < 0.5 ? Option.some(before) : Option.none()
   }

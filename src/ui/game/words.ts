@@ -69,8 +69,22 @@ const recordsLead = ({ pillars, records: { goals, lifts } }: GameView) =>
           `Ton record de charge sur ${quoted(name)} est de ${fmt(top_kg, 1)} kg.`
       )
     ),
-    Option.getOrElse(() => (isFirstDay(pillars) ? FIRST_DAY : 'Ton premier record apparaîtra ici.'))
+    Option.getOrElse(() => (isFirstDay(pillars) ? FIRST_DAY : 'Tes records s’afficheront ici.'))
   )
+
+const TO_COME = [
+  { feat: 'first_boss', shown: 'la meilleure semaine de chaque objectif en cours' },
+  { feat: 'strength_15bw', shown: 'la charge la plus lourde de chaque exercice' },
+] as const
+
+// What they will be, by the parts that are on: true before the first one as once the only goal is reached
+export const recordsToCome = (feats: ReadonlyArray<Feat>): string => {
+  const parts = Arr.filter(TO_COME, ({ feat }) => Arr.some(feats, ({ id }) => id === feat))
+  return `Tu verras ici ${Arr.join(
+    Arr.map(parts, ({ shown }) => shown),
+    ' et '
+  )}.`
+}
 
 export type Earned = Extract<Feat, { readonly state: 'earned' }>
 

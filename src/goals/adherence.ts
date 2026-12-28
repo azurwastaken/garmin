@@ -673,10 +673,6 @@ export const readOf = (goal: Goal, known: Known): Read => ({
   known: goal.state.kind === 'open' ? known : { ...known, today: goal.state.on },
 })
 
-// The last of its days that is over: yesterday, or the one it was closed on
-export const lastDayOf = ({ goal, known }: Read): string =>
-  goal.state.kind === 'open' ? addDays(known.today, -1) : known.today
-
 export const judgedOf = (goal: Goal, known: Known): Judged | null => {
   const { method, state } = goal
   if (method === null) {

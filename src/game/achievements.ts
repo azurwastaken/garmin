@@ -2,7 +2,7 @@ import { Array as Arr, Number as Num, Option, Order, pipe, String as Str } from 
 
 import { addDays, daysBetween, mondayOf } from '../days.ts'
 import { quoted } from '../format.ts'
-import { daysIn, dueOf, lastDayOf } from '../goals/adherence.ts'
+import { daysIn, dueOf } from '../goals/adherence.ts'
 import type { Read } from '../goals/adherence.ts'
 import { lostRhythms, weeksIn } from '../goals/challenges.ts'
 import { spansOf } from '../goals/goal.ts'
@@ -113,49 +113,55 @@ const milestoneReached = ({ one: { goal } }: Practised): Reached => ({
 const HABIT_WEEKS = 4
 
 // Over the calendar weeks, from its first method's
-const habitAnchored = ({ one }: Practised): Reached => {
-  const [first] = spansOf(one.goal)
-  const weeks =
-    first === undefined
-      ? []
-      : weeksIn(one, { from: mondayOf(first.method.from), to: lastDayOf(one) })
-  return {
-    ...rowOf(weeks, HABIT_WEEKS),
-    did: 'Tu as tenu au moins 80 % de ton programme pendant quatre semaines de suite.',
+const habitAnchored =
+  (last: string) =>
+  ({ one }: Practised): Reached => {
+    const [first] = spansOf(one.goal)
+    const weeks =
+      first === undefined ? [] : weeksIn(one, { from: mondayOf(first.method.from), to: last })
+    return {
+      ...rowOf(weeks, HABIT_WEEKS),
+      did: 'Tu as tenu au moins 80 % de ton programme pendant quatre semaines de suite.',
+    }
   }
-}
 
 const RHYTHM_WEEKS = 2
 
 // Over the weeks since each change, from its day
-const rhythmFound = ({ one }: Practised): Reached => {
-  const rows = Arr.map(lostRhythms(one), (from) =>
-    rowOf(weeksIn(one, { from, to: lastDayOf(one) }), RHYTHM_WEEKS)
-  )
-  return {
-    on: firstOf(Arr.flatMap(rows, ({ on }) => (on === null ? [] : [on]))),
-    did: 'Après un changement, tu as retrouvé ton rythme pendant deux semaines de suite.',
-    now: maxOrNull(Arr.map(rows, ({ now }) => now)),
+const rhythmFound =
+  (last: string) =>
+  ({ one }: Practised): Reached => {
+    const rows = Arr.map(lostRhythms(one), (from) =>
+      rowOf(weeksIn(one, { from, to: last }), RHYTHM_WEEKS)
+    )
+    return {
+      on: firstOf(Arr.flatMap(rows, ({ on }) => (on === null ? [] : [on]))),
+      did: 'Après un changement, tu as retrouvé ton rythme pendant deux semaines de suite.',
+      now: maxOrNull(Arr.map(rows, ({ now }) => now)),
+    }
   }
-}
 
 const MANY_HOURS = 100
 
-const hoursAdded = ({ one, times }: Practised): Reached => {
-  const [minutes, sums] = Arr.mapAccum(times, 0, (before, { day, minutes: more }) => {
-    const sum = before + (more ?? 0)
-    return [sum, { day, hours: Math.round(sum) / 60 }] as const
-  })
-  return {
-    on: firstOf(Arr.flatMap(sums, ({ day, hours }) => (hours >= MANY_HOURS ? [day] : []))),
-    did: `Tu as cumulé 100 h sur ${quoted(one.goal.title)}.`,
-    // Whole hours: never a hundred before they are
-    now: Math.floor(Math.round(minutes) / 60),
+const hoursAdded =
+  (last: string) =>
+  ({ one, times }: Practised): Reached => {
+    const over = Arr.filter(times, ({ day }) => day <= last)
+    const [minutes, sums] = Arr.mapAccum(over, 0, (before, { day, minutes: more }) => {
+      const sum = before + (more ?? 0)
+      return [sum, { day, hours: Math.round(sum) / 60 }] as const
+    })
+    return {
+      on: firstOf(Arr.flatMap(sums, ({ day, hours }) => (hours >= MANY_HOURS ? [day] : []))),
+      did: `Tu as cumulé 100 h sur ${quoted(one.goal.title)}.`,
+      // Whole hours: never a hundred before they are
+      now: Math.floor(Math.round(minutes) / 60),
+    }
   }
-}
 
-// Earned by any goal; on its way with an open one, or all to do before there is a goal
-export const goalFeats = (goals: ReadonlyArray<Practised>): ReadonlyArray<Feat> => {
+// Earned by any goal, on days that are over; on its way with an open one, or all to do before there is a goal
+export const goalFeats = (goals: ReadonlyArray<Practised>, today: string): ReadonlyArray<Feat> => {
+  const last = addDays(today, -1)
   const each = (reachedBy: (practised: Practised) => Reached) => [
     { on: null, did: '', now: 0 },
     ...Arr.map(goals, (practised) =>
@@ -183,7 +189,7 @@ export const goalFeats = (goals: ReadonlyArray<Practised>): ReadonlyArray<Feat> 
         target: HABIT_WEEKS,
         unit: 'semaines',
       },
-      each(habitAnchored)
+      each(habitAnchored(last))
     ),
     featOf(
       {
@@ -193,7 +199,7 @@ export const goalFeats = (goals: ReadonlyArray<Practised>): ReadonlyArray<Feat> 
         target: RHYTHM_WEEKS,
         unit: 'semaines',
       },
-      each(rhythmFound)
+      each(rhythmFound(last))
     ),
     featOf(
       {
@@ -203,7 +209,7 @@ export const goalFeats = (goals: ReadonlyArray<Practised>): ReadonlyArray<Feat> 
         target: MANY_HOURS,
         unit: 'h',
       },
-      each(hoursAdded)
+      each(hoursAdded(last))
     ),
   ]
 }

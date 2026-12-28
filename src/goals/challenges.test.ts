@@ -466,17 +466,39 @@ describe('a rhythm found again', () => {
     ).toBeNull()
   })
 
-  test('a week cut by another method, read under the one of its last day', () => {
-    // Replaced on Monday the 7th: of the week to the 9th, its three days alone
+  test('a week cut by another method, read under the one of its first day', () => {
+    // Replaced on Monday the 7th, in the week to the 9th
     const from = '2026-12-07'
     const until = '2026-12-06'
     const past = [{ ...methodOf([playing({ id: SING })]), until, ended: 'replaced' as const }]
     const ticks = [
-      ...ticksFrom('2026-11-12', 'kk..... kk..... kk..... kkkk...', SING),
-      ...ticksFrom(CHANGED, 'kkkk... kkkk...'),
+      ...ticksFrom('2026-11-12', 'kk..... kk..... kk..... kkk....', SING),
+      ...ticksFrom('2026-12-08', 'kk kkkk... kkkk...'),
     ]
     const method = methodOf([playing({ from })], { from })
-    expect(comeback('', { past, method, ticks })?.before).toStrictEqual({ done: 6, due: 15 })
+    expect(comeback('', { past, method, ticks })?.before).toStrictEqual({ done: 9, due: 20 })
+  })
+
+  test('the weeks before are read as those after, one the goal was closed in too', () => {
+    // Begun on Monday the 2nd of November, once a week; opened again on the 16th, with a challenge
+    const [began, from] = ['2026-11-02', '2026-11-16']
+    const opened = (until: string) =>
+      comeback('', {
+        challenges: [challenge({ from })],
+        past: [
+          { ...methodOf([playing({ from: began })], { from: began }), until, ended: 'closed' },
+        ],
+        method: methodOf([playing({ id: SING, from })], { from }),
+        ticks: [
+          ...ticksFrom(began, 'k...... k......'),
+          ...ticksFrom(from, 'kkkk... kkkk...', SING),
+        ],
+      })
+    const found = { since: from, on: '2026-11-29' }
+    expect(opened('2026-11-15')).toMatchObject({ ...found, before: { done: 2, due: 10 } })
+    // Four days of the second, three times due
+    expect(opened('2026-11-12')).toMatchObject({ ...found, before: { done: 2, due: 8 } })
+    expect(opened('2026-11-09')).toMatchObject(found)
   })
 
   test('the first two in a row that hold, of the latest change that tells', () => {

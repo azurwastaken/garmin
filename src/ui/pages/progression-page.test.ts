@@ -289,7 +289,11 @@ describe('ProgressionPage', () => {
       // How to read a level alone beside
       yield* play.expect(Locator.inside(aside, Locator.className('card'))).toHaveCount(1)
       yield* play.click(button('Records'))
-      yield* play.expect(h2).toHaveText('Ton premier record')
+      yield* play
+        .expect(Locator.className('game-awaited'))
+        .toHaveText(
+          'Tes recordsTu verras ici la meilleure semaine de chaque objectif en cours et la charge la plus lourde de chaque exercice.Voir les jalons'
+        )
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Voir les jalons' }))
         .toHaveAttribute('href', '/objectifs')
@@ -306,8 +310,9 @@ describe('ProgressionPage', () => {
       const play = yield* HtmlPlay.make(ProgressionPage, {})
       yield* play.expect(text('Pour un objectif')).toBeAbsent()
       yield* play.click(button('Records'))
-      yield* play.expect(h2).toHaveText('Ton premier record')
-      yield* play.expect(text('Voir les jalons')).toBeAbsent()
+      yield* play
+        .expect(Locator.className('game-awaited'))
+        .toHaveText('Tes recordsTu verras ici la charge la plus lourde de chaque exercice.')
       yield* play.click(button('Hauts faits'))
       yield* play
         .expect(Locator.className('game-awaited'))

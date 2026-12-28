@@ -19,7 +19,7 @@ import {
   TODAY,
   VIEW,
 } from './testing.ts'
-import { earnedOf, latestWeek, leadOf } from './words.ts'
+import { earnedOf, latestWeek, leadOf, recordsToCome } from './words.ts'
 
 const FIRST_DAY = 'Tes domaines prendront forme au fil des jours.'
 
@@ -73,11 +73,11 @@ describe('the sentence of the records', () => {
     )
   })
 
-  test('is the heaviest lift without a goal, and waits for a first record', () => {
+  test('is the heaviest lift without a goal, and says where they will be without any', () => {
     expect(said('records', { records: { goals: [], lifts: VIEW.records.lifts } })).toBe(
       'Ton record de charge sur «\u00A0Presse à cuisses\u00A0» est de 80 kg.'
     )
-    expect(said('records', { records: FRESH.records })).toBe('Ton premier record apparaîtra ici.')
+    expect(said('records', { records: FRESH.records })).toBe('Tes records s’afficheront ici.')
     expect(said('records', FRESH)).toBe(FIRST_DAY)
   })
 
@@ -90,6 +90,24 @@ describe('the sentence of the records', () => {
       Option.some('Apprendre le piano')
     )
     expect(Option.isNone(latestWeek([]))).toBe(true)
+  })
+})
+
+describe('the records to come', () => {
+  // True before the first one, once the only goal is reached, and of sessions without a load
+  test.for([
+    {
+      feats: [FIRST_MILESTONE, HEAVY],
+      shown:
+        'Tu verras ici la meilleure semaine de chaque objectif en cours et la charge la plus lourde de chaque exercice.',
+    },
+    {
+      feats: [FIRST_MILESTONE],
+      shown: 'Tu verras ici la meilleure semaine de chaque objectif en cours.',
+    },
+    { feats: [HEAVY], shown: 'Tu verras ici la charge la plus lourde de chaque exercice.' },
+  ])('$shown', ({ feats, shown }) => {
+    expect(recordsToCome(feats)).toBe(shown)
   })
 })
 

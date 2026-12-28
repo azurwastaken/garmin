@@ -3,8 +3,9 @@ import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
+import { readOf } from '../goals/adherence.ts'
 import type { Known } from '../goals/adherence.ts'
-import type { Challenge, Goal, Milestone } from '../goals/goal.ts'
+import type { Action, Challenge, Goal, Milestone } from '../goals/goal.ts'
 import { timesOf } from '../goals/practice.ts'
 import { knownOn, methodOf, pianoGoal, PLAY, playing, SING, ticksFrom } from '../goals/testing.ts'
 import { dailyWeighIns } from '../nutrition/trend.ts'
@@ -18,7 +19,7 @@ import type { Feat } from './achievements.ts'
 const TODAY = '2026-12-24'
 
 const read = (goal: Partial<Goal> = {}, known: Partial<Known> = {}) => {
-  const one = { goal: pianoGoal(goal), known: knownOn(TODAY, known) }
+  const one = readOf(pianoGoal(goal), knownOn(TODAY, known))
   return { one, times: timesOf(one) }
 }
 const featOf = (feats: ReadonlyArray<Feat>, id: Feat['id']) => {
@@ -47,7 +48,7 @@ const reached = { state: { kind: 'reached' as const, on: TODAY } }
 
 describe('the feats of the goals', () => {
   test('are four, all to do before there is a goal', () => {
-    expect(goalFeats([])).toStrictEqual([
+    expect(goalFeats([], TODAY)).toStrictEqual([
       {
         id: 'first_boss',
         title: 'Premier jalon',
@@ -95,7 +96,13 @@ describe('the feats of the goals', () => {
       done,
     })
     const feat = (...goals: ReadonlyArray<Partial<Goal>>) =>
-      featOf(goalFeats(Arr.map(goals, (goal) => read(goal))), 'first_boss')
+      featOf(
+        goalFeats(
+          Arr.map(goals, (goal) => read(goal)),
+          TODAY
+        ),
+        'first_boss'
+      )
     expect(stands(feat({ milestones: [milestone(1, null)] }))).toBe(0)
     const songs = { title: 'Chanter', milestones: [milestone(1, '2026-11-20')] }
     const piano = { milestones: [milestone(1, '2026-12-01'), milestone(2, '2026-11-25')] }
@@ -110,7 +117,9 @@ describe('the feats of the goals', () => {
 
   describe('four weeks at 80 % one after the other', () => {
     const habit = (ticks: Goal['ticks'], known: Partial<Known> = {}, goal: Partial<Goal> = {}) =>
-      stands(featOf(goalFeats([read({ ticks, ...goal }, known)]), 'habit_anchored'))
+      stands(
+        featOf(goalFeats([read({ ticks, ...goal }, known)], known.today ?? TODAY), 'habit_anchored')
+      )
     const away = (from: string, days: number): Partial<Known> => ({
       away: new Map(Arr.map(daysFrom(from, days), (day) => [day, 'holiday' as const])),
     })
@@ -163,25 +172,84 @@ describe('the feats of the goals', () => {
     })
 
     test('the week a method is replaced in counts once it is held, else is passed over', () => {
-      const goal = again('2026-12-08', '2026-12-09', 'replaced')
-      const before = ticksFrom('2026-11-23', 'kkkk... kkkk... k......')
-      const held = ticksFrom('2026-12-09', 'kkkk. kkkk...', SING)
-      expect(habit([...before, ...held], {}, goal)).toBe('2026-12-20')
-      // Two of the four asked from Wednesday on
-      const short = ticksFrom('2026-12-09', 'kk... kkkk...', SING)
-      expect(habit([...before, ...short], {}, goal)).toBe(3)
+      const three = ticksFrom('2026-11-23', 'kkkk... kkkk... kkkk...')
+      const four = ticksFrom('2026-12-14', 'kkkk')
+      // Held by the Thursday, whatever is taken up on the Friday or on the Sunday, and as soon as it is over
+      for (const [until, from] of [
+        ['2026-12-17', '2026-12-18'],
+        ['2026-12-19', '2026-12-20'],
+      ] as const) {
+        expect(habit([...three, ...four], {}, again(until, from, 'replaced'))).toBe('2026-12-20')
+        expect(habit([...three, ...four], {}, again(until, from, 'closed'))).toBe('2026-12-20')
+      }
+      // Nothing until the Wednesday, then all another one asks of the four days left: not held by it
+      const late = [...three, ...ticksFrom('2026-12-17', 'kkkk', SING)]
+      expect(habit(late, {}, again('2026-12-16', '2026-12-17', 'replaced'))).toBe(3)
+      expect(habit(late, {}, again('2026-12-16', '2026-12-17', 'closed'))).toBe(3)
       // The same days under one method are a week lost
-      const one = ticksFrom('2026-11-23', 'kkkk... kkkk... k.kk... kkkk...')
-      expect(habit(one)).toBe(1)
+      expect(habit([...three, ...ticksFrom('2026-12-17', 'kkk.')])).toBe(0)
     })
 
-    test('the week that ends the day a goal is closed counts', () => {
+    // An action given another form on a day: four times a week before it
+    const changed = (from: string, to: Partial<Action>, was: Partial<Action> = {}) => ({
+      method: methodOf([playing({ per_week: 4, ...was, ...to, from })], {
+        former: [{ ...playing({ per_week: 4, ...was }), until: addDays(from, -1) }],
+      }),
+    })
+
+    test('a week lost stays so whatever its action asks from then on', () => {
+      // Three times of four, or of five, on the Sunday evening
+      const ticks = ticksFrom('2026-11-23', 'kkkkk.. kkkkk.. kkkkk.. kkk....')
+      const sunday = '2026-12-20'
+      expect(habit(ticks, {}, changed(sunday, { cue: 'après le déjeuner' }))).toBe(0)
+      expect(habit(ticks, {}, changed(sunday, { per_week: 3 }, { per_week: 5 }))).toBe(0)
+      expect(habit(ticks, {}, changed('2026-12-15', { per_week: 3 }, { per_week: 5 }))).toBe(0)
+      // From the Monday it asks three
+      expect(habit(ticks, {}, changed('2026-12-14', { per_week: 3 }, { per_week: 5 }))).toBe(sunday)
+      // Twenty minutes on the Sunday are not the half hour asked that morning, whatever is asked at night
+      const long = { unit: 'min', target: 45, short: 30, step: 5 }
+      const twenty = [...ticks, ...ticksFrom(sunday, 't')]
+      const less = changed(sunday, { dose: { ...long, short: 10 } }, { dose: long })
+      expect(habit(twenty, {}, less)).toBe(0)
+    })
+
+    test('the night that ends the day of a change is the one of the form before', () => {
+      // In bed by 23:00, 660 minutes from noon to noon, every night of three weeks, then five of the fourth
+      const by = (before: string) => ({ check: { metric: 'bedtime' as const, before } })
+      const nights = (...late: ReadonlyArray<string>) =>
+        new Map(Arr.map(daysFrom('2026-11-23', 28), (day) => [day, late.includes(day) ? 675 : 650]))
+      const goal = changed('2026-12-16', by('23:30'), { ...by('23:00'), per_week: 7, dose: null })
+      const slept = (...late: ReadonlyArray<string>) =>
+        habit([], { facts: new Map([['bedtime', nights(...late)]]) }, goal)
+      // On time under both from the day after; on the 16th, a quarter past eleven was late
+      expect(slept('2026-12-14', '2026-12-16')).toBe(0)
+      expect(slept('2026-12-16')).toBe('2026-12-20')
+      expect(slept('2026-12-14', '2026-12-18')).toBe('2026-12-20')
+    })
+
+    test('and one held stays held', () => {
       const ticks = ticksFrom('2026-11-23', 'kkkk... kkkk... kkkk... kkkk...')
-      const closed = (on: string) =>
-        habit(ticks, { today: on }, { state: { kind: 'reached' as const, on } })
-      expect(closed('2026-12-20')).toBe('2026-12-20')
-      // Nothing on its way with a closed goal
-      expect(closed('2026-12-19')).toBe(0)
+      const more = (from: string) => changed(from, { per_week: 7 }, { per_week: 5 })
+      expect(habit(ticks, {}, more('2026-12-15'))).toBe('2026-12-20')
+      expect(habit(ticks, {}, more('2026-12-20'))).toBe('2026-12-20')
+    })
+
+    test('a goal closed has it the day after its week is over, as an open one does', () => {
+      const ticks = ticksFrom('2026-11-23', 'kkkk... kkkk... kkkk... kkkk')
+      const closed = (on: string, today: string) =>
+        habit(ticks, { today }, { state: { kind: 'reached' as const, on } })
+      expect(closed('2026-12-20', '2026-12-21')).toBe('2026-12-20')
+      // Held by its Thursday, reached on the Friday, seen for good
+      expect(closed('2026-12-18', '2026-12-21')).toBe('2026-12-20')
+      expect(closed('2026-12-18', '2027-03-01')).toBe('2026-12-20')
+      // Not before the week is over, and nothing on its way with a closed goal
+      expect(closed('2026-12-20', '2026-12-20')).toBe(0)
+      // Three days say too little of the last one
+      expect(closed('2026-12-16', '2026-12-21')).toBe(0)
+      // Opened again later, the same day
+      expect(
+        habit(ticks, { today: '2027-03-02' }, again('2026-12-18', '2027-03-01', 'closed'))
+      ).toBe('2026-12-20')
     })
 
     test('stays the first ones, once a later week is lost', () => {
@@ -193,7 +261,15 @@ describe('the feats of the goals', () => {
       const three = { ticks: ticksFrom('2026-11-30', 'kkkk... kkkk... kkkk...') }
       const one = { ticks: ticksFrom('2026-12-14', 'kkkk...') }
       const now = (...goals: ReadonlyArray<Partial<Goal>>) =>
-        stands(featOf(goalFeats(Arr.map(goals, (goal) => read(goal))), 'habit_anchored'))
+        stands(
+          featOf(
+            goalFeats(
+              Arr.map(goals, (goal) => read(goal)),
+              TODAY
+            ),
+            'habit_anchored'
+          )
+        )
       expect(now(one, three)).toBe(3)
       expect(now(one, { ...three, ...reached })).toBe(1)
     })
@@ -209,7 +285,7 @@ describe('the feats of the goals', () => {
       idea: 'Au réveil',
     })
     const comeback = (goal: Partial<Goal>, known: Partial<Known> = {}) =>
-      featOf(goalFeats([read(goal, known)]), 'comeback')
+      featOf(goalFeats([read(goal, known)], known.today ?? TODAY), 'comeback')
     // The four weeks up to Wednesday the 9th of December, then those since the change of the 10th
     const since = (written: string, today: string, goal: Partial<Goal> = {}) =>
       stands(
@@ -244,11 +320,14 @@ describe('the feats of the goals', () => {
       expect(stands(comeback(steady))).toBe(0)
     })
 
-    test('not before its second week is over, unless the goal was closed on its last day', () => {
-      const [two, sunday] = ['kkkk... kkkk...', '2026-12-23']
-      expect(since(two, '2026-12-24')).toBe(sunday)
-      expect(since(two, sunday)).toBe(1)
-      expect(since(two, sunday, { state: { kind: 'reached', on: sunday } })).toBe(sunday)
+    test('not before its second week is over, the goal open or closed in it', () => {
+      const [two, last] = ['kkkk... kkkk...', '2026-12-23']
+      expect(since(two, '2026-12-24')).toBe(last)
+      expect(since(two, last)).toBe(1)
+      // Held by its fourth day, the 20th, and reached on the next one
+      const closed = { state: { kind: 'reached' as const, on: '2026-12-21' } }
+      expect(since(two, '2026-12-24', closed)).toBe(last)
+      expect(since(two, last, closed)).toBe(0)
     })
 
     test('is on its way once the last whole week holds', () => {
@@ -287,15 +366,18 @@ describe('the feats of the goals', () => {
     })
   })
 
-  test('a hundred hours of one goal, the day they were', () => {
+  test('a hundred hours of one goal, the day they were, once it is over', () => {
     const long = { unit: 'min', target: 300, short: 60, step: 60 }
     const method = methodOf([playing({ dose: long })])
-    const hours = (days: number, goal: Partial<Goal> = {}) =>
+    const hours = (days: number, goal: Partial<Goal> = {}, today = TODAY) =>
       featOf(
-        goalFeats([
-          read({ method, ticks: ticksFrom('2026-10-05', Str.repeat(days)('k')), ...goal }),
-          read({ ticks: ticksFrom('2026-10-05', 'kkkkk') }),
-        ]),
+        goalFeats(
+          [
+            read({ method, ticks: ticksFrom('2026-10-05', Str.repeat(days)('k')), ...goal }),
+            read({ ticks: ticksFrom('2026-10-05', 'kkkkk') }),
+          ],
+          today
+        ),
         'hours_100'
       )
     expect(hours(20)).toStrictEqual({
@@ -309,6 +391,9 @@ describe('the feats of the goals', () => {
     // Ninety-five, never the hours of two goals together
     expect(stands(hours(19))).toBe(95)
     expect(stands(hours(19, reached))).toBe(3)
+    // The day the hundredth is noted, what is asked can still change
+    expect(stands(hours(20, {}, '2026-10-24'))).toBe(95)
+    expect(stands(hours(20, {}, '2026-10-25'))).toBe('2026-10-24')
   })
 })
 
