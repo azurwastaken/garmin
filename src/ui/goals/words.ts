@@ -361,11 +361,13 @@ const CHALLENGE_SHORT: Readonly<Record<ChallengeSeen['state'], Short>> = {
   passed: { tone: null, word: 'Défi terminé' },
 }
 
-// What is tried on it, or asked about it, before how its method goes
-const nudgeShort = (nudge: Nudge): Short | null => {
+// What is tried on it, or asked about it, before how its method goes; not on an action that left it, of
+// which its card says nothing either
+const nudgeShort = (nudge: Nudge, actions: ReadonlyArray<ActionAdherence>): Short | null => {
   switch (nudge.kind) {
     case 'challenge': {
-      return CHALLENGE_SHORT[nudge.challenge.state]
+      const { action: tried, state } = nudge.challenge
+      return Arr.some(actions, ({ action }) => action.id === tried) ? CHALLENGE_SHORT[state] : null
     }
     case 'comeback': {
       return HOLDS
@@ -386,7 +388,7 @@ export const shortWords = ({ followed }: Pick<GoalView, 'followed'>): Short => {
   if (followed === null || verdict === null) {
     return { tone: 'wait', word: 'Sans méthode' }
   }
-  const short = followed.nudge && nudgeShort(followed.nudge)
+  const short = followed.nudge && nudgeShort(followed.nudge, followed.adherence.actions)
   if (short !== null) {
     return short
   }
@@ -463,12 +465,21 @@ const lostSentence = ({ action, this_week: { days, rate } }: ActionAdherence) =>
   return open === 0 ? lost : `Il reste ${daysWords(open)}. ${lost}`
 }
 
-// Only their whole length counts when a target was brought down: une séance entière, deux fois à la cible
-export const wholeWords = (action: Pick<Action, 'dose'>, count: number) =>
-  isSession(action) ? `entière${count > 1 ? 's' : ''}` : 'à la cible'
+// After the times of a challenge, when only their whole length counts: une séance entière, deux fois à la
+// cible
+export const wholeWords = (
+  { whole }: ChallengeSeen,
+  action: Pick<Action, 'dose'>,
+  count: number
+) => {
+  if (!whole) {
+    return ''
+  }
+  return isSession(action) ? ` entière${count > 1 ? 's' : ''}` : ' à la cible'
+}
 
-const doneWords = ({ rate: { done }, whole }: ChallengeSeen, action: Action) =>
-  `${timesWords(action, done)}${whole ? ` ${wholeWords(action, done)}` : ''}`
+const doneWords = (challenge: ChallengeSeen, action: Action) =>
+  `${timesWords(action, challenge.rate.done)}${wholeWords(challenge, action, challenge.rate.done)}`
 
 const activeSentence = (challenge: ChallengeSeen, action: Action, today: string) => {
   const { from, until, rate } = challenge

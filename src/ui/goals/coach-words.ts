@@ -40,32 +40,31 @@ const TITLES: Readonly<Record<ChallengeSeen['state'], string>> = {
   passed: 'Défi terminé',
 }
 
-// What was kept, beside its figure: 5 séances, 3 jours
-const countWords = (action: Timed, count: number) =>
-  plural(count, isSession(action) ? 'séance' : 'jour')
+// Beside a figure: 5 séances, 3 jours
+const countWords = (challenge: ChallengeSeen, action: Timed, count: number) =>
+  `${plural(count, isSession(action) ? 'séance' : 'jour')}${wholeWords(challenge, action, count)}`
 
-const outOf = ({ rate: { due }, whole }: ChallengeSeen, action: Timed) =>
-  `sur ${countWords(action, due)}${whole ? ` ${wholeWords(action, due)}` : ''}`
-
-const leftWords = ({ state, until, rate }: ChallengeSeen, action: Timed, today: string) => {
+const leftWords = (challenge: ChallengeSeen, action: Timed, today: string) => {
+  const { state, until, rate } = challenge
   if (state === 'active') {
     const days = daysBetween(today, until)
     return days === 0 ? 'Dernier jour' : `Encore ${plural(days, 'jour')}`
   }
   const lacking = rate.due - rate.done
-  return lacking > 0 ? `Il manquait ${countWords(action, lacking)}` : 'Objectif atteint'
+  return lacking > 0 ? `Il manquait ${countWords(challenge, action, lacking)}` : 'Objectif atteint'
 }
 
 // What is tried, and once the first day is on its way, how many times are left; once they no longer fit
 // in the days left, that each still counts
 const activeWords = (challenge: ChallengeSeen, action: Timed, today: string) => {
   const { idea, from, rate } = challenge
+  const left = rate.due - rate.done
   if (isOutOfReach(challenge)) {
-    return `Tu ne peux plus ${reachWords(action, rate.due)} dans ce défi. Chaque ${isSession(action) ? 'séance' : 'fois'} compte encore dans ton suivi.`
+    return `Tu ne peux plus ${reachWords(action, rate.due)}${wholeWords(challenge, action, rate.due)} dans ce défi. Chaque ${isSession(action) ? 'séance' : 'fois'} compte encore dans ton suivi.`
   }
   return rate.done === 0 && from === today
     ? idea
-    : `${idea} Encore ${timesWords(action, rate.due - rate.done)} pour tenir ton défi.`
+    : `${idea} Encore ${timesWords(action, left)}${wholeWords(challenge, action, left)} pour tenir ton défi.`
 }
 
 // Against the seven days before, when they asked as much
@@ -81,7 +80,7 @@ const overWords = ({ before, rate }: ChallengeSeen, action: Timed) => {
 
 export const challengeWords = (challenge: ChallengeSeen, action: Timed, today: string) => ({
   title: TITLES[challenge.state],
-  of: outOf(challenge, action),
+  of: `sur ${countWords(challenge, action, challenge.rate.due)}`,
   dates: spanSaid(challenge.from, challenge.until, today),
   left: leftWords(challenge, action, today),
   line:
@@ -150,7 +149,8 @@ const pointsWords = (then: Rate, now: Rate) => {
 }
 
 // The forms one action had, over their last fourteen days, three at most, the present one last; none
-// unless it and another can be told. Named by what they ask when it changed, else by their moment
+// unless it and another can be told. Named by what they ask when it changed, else by their moment; what
+// else changed is said beside, so that asking for less is not read as doing better
 export const formsCompared = (
   forms: ReadonlyArray<FormSeen>,
   today: string
@@ -163,12 +163,18 @@ export const formsCompared = (
       onNone: () => [],
       onSome: (now) => {
         const isRenamed = Arr.some(told, ({ text }) => text !== now.text)
+        const isMoved = isRenamed && Arr.some(told, ({ cue }) => cue !== now.cue)
         const isPaced = Arr.some(told, (form) => form.per_week !== now.per_week)
+        const isShortened = Arr.some(told, ({ dose }) => dose?.short !== now.dose?.short)
         return Arr.map(told, ({ text, cue, dose, per_week, until, last }) => {
           const asked = Arr.join(
             [
+              ...(isMoved ? [cue] : []),
               ...(dose === null ? [] : [amountWords(dose.target, dose.unit)]),
               ...(dose === null || isPaced ? [`${per_week} fois par semaine`] : []),
+              ...(dose !== null && isShortened
+                ? [`version courte ${amountWords(dose.short, dose.unit)}`]
+                : []),
             ],
             ' · '
           )

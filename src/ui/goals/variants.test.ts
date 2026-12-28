@@ -245,7 +245,8 @@ describe('three variants of an action', () => {
     return Effect.gen(function* () {
       const play = yield* opened
       const done = button('Fait (45 min)')
-      yield* play.click(ask)
+      // As on a phone, where a tap gives a button no focus
+      yield* play.fire(ask, 'click')
       yield* play.focus(done)
       yield* TestClock.adjust('1 second')
       yield* play.expect(legend).toExist()

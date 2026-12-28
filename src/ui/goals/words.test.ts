@@ -396,6 +396,10 @@ describe('the goals’ words', () => {
         word: 'Défi terminé',
       })
       expect(short(comeback)).toStrictEqual({ tone: 'good', word: 'Ça tient' })
+      // Not of an action that left since: its card says nothing of it either, nor does the page
+      const left = challenge({ action: READ })
+      expect(short(left)).toStrictEqual({ tone: 'wait', word: 'À ajuster' })
+      expect(lead(left)).toBe(leadOf([viewOf(PLAYING)]))
       // Whatever its method's own verdict
       expect(shortWords(withNudge(lost, { kind: 'keep' }))).toStrictEqual({
         tone: 'wait',

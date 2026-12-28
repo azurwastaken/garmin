@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect } from 'effect'
+import { RpcClientError } from 'effect/rpc'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator } from 'effect/ui/testing'
@@ -10,7 +11,7 @@ import { instantOf } from '../../caffeine/intake.ts'
 import { addDays } from '../../days.ts'
 import type { Challenge, Goal, SkipReason } from '../../goals/goal.ts'
 
-import { ActionNudge } from './nudge.ts'
+import { ActionNudge, nudgeAbout } from './nudge.ts'
 import {
   alert,
   button,
@@ -23,7 +24,7 @@ import {
   refused,
   text,
 } from './testing-card.ts'
-import { goalsTrackerOf, PIANO, PLAY, PLAYING, readOnce, TODAY } from './testing.ts'
+import { goalsTrackerOf, PIANO, PLAY, PLAYING, READ, readOnce, TODAY, viewOf } from './testing.ts'
 
 // What the card says to do next about an action, on Thursday 24 December 2026: why it was missed, what
 // to try, and how the seven days that try it go
@@ -159,17 +160,65 @@ describe('a week that can no longer be held', () => {
       yield* play
         .expect(Locator.inside(Locator.className('coach-ask'), alert))
         .toHaveText('Ce jour ne se note plus.')
+      yield* play.expect(alert).toHaveCount(1)
       yield* play.expect(button('Oublié')).toHaveAttribute('aria-disabled', false)
     }).pipe(over(layer))
   })
 
+  test.effect('says that it was refused though its question went meanwhile', () => {
+    // A challenge that ended on Tuesday, said once nothing is asked
+    const tried: Goal = { ...LOST, challenges: trying('2026-12-16') }
+    const { calls } = goalsTrackerOf([tried])
+    const { layer } = cardOf(tried, {
+      calls: {
+        ...calls,
+        // The action was moved from another device meanwhile
+        TickAction: (asked) =>
+          Effect.andThen(
+            calls.AdaptAction({
+              id: PIANO,
+              action: PLAY,
+              to: {
+                text: 'Jouer',
+                cue: 'après le déjeuner',
+                per_week: 5,
+                check: null,
+                dose: null,
+              },
+            }),
+            calls.TickAction(asked)
+          ),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Fatigué'))
+      yield* play.expect(question).toBeAbsent()
+      yield* play.expect(trial).toExist()
+      yield* play.expect(alert).toHaveText('Ce jour est avant le début de cette action.')
+    }).pipe(over(layer))
+  })
+
   test.effect('drops the answer once its day is put right, so that nothing takes it away', () => {
-    const { layer, tracker } = cardOf(LOST)
+    let reads = 0
+    const tracker = goalsTrackerOf([LOST])
+    const { layer } = cardOf(LOST, {
+      calls: {
+        ...tracker.calls,
+        // It is put right while the goals are still read again after the answer
+        Goals: () => {
+          reads += 1
+          return reads === 2 ? later(tracker.calls.Goals()) : tracker.calls.Goals()
+        },
+      },
+    })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(CardPage, {})
       yield* play.click(button('Trop long'))
       yield* play.click(yesterday)
       yield* play.click(Locator.inside(entry, button('Court (10 min)')))
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(button('mercredi 23 décembre, sauvé')).toExist()
       yield* play.expect(answered).toBeAbsent()
       yield* play.expect(question).toBeAbsent()
       assert.lengthOf(tracker.called, 2)
@@ -184,6 +233,20 @@ describe('a week that can no longer be held', () => {
       yield* play.click(yesterday)
       yield* play.type(Locator.inside(entry, HtmlLocator.role('textbox')), '5')
       yield* play.click(Locator.inside(entry, button('Noter')))
+      yield* play.expect(answered).toBeAbsent()
+      yield* play.expect(question).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('drops it once the action has another form, that day one of before', () => {
+    const { layer } = cardOf(LOST)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Fatigué'))
+      yield* play.click(folded('button', 'Demander trois variantes'))
+      yield* play.click(Locator.attr('value', '0'))
+      yield* play.click(folded('button', 'Appliquer'))
+      yield* play.expect(text('5 fois par semaine · Après le déjeuner')).toExist()
       yield* play.expect(answered).toBeAbsent()
       yield* play.expect(question).toBeAbsent()
     }).pipe(over(layer))
@@ -253,6 +316,9 @@ describe('something to try', () => {
       yield* play.expect(Locator.inside(proposal, Locator.tag('summary'))).toBeFocused()
       yield* play.expect(button('Plus tard')).toBeAbsent()
       assert.deepStrictEqual(tracker.called, [answer('no_time')])
+      // One thing at a time: it waits while the question is open again
+      yield* play.click(button('Modifier la réponse'))
+      yield* play.expect(proposal).toBeAbsent()
     }).pipe(over(layer))
   })
 
@@ -333,7 +399,32 @@ describe('something to try', () => {
       yield* play
         .expect(Locator.inside(fold(PROPOSED), folded('alert')))
         .toHaveText('Cette proposition a changé.')
+      yield* play.expect(folded('alert')).toHaveCount(1)
       yield* play.expect(trial).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says so in its place when nothing is proposed any more', () => {
+    const { calls } = goalsTrackerOf([SLIPPING])
+    const { layer } = cardOf(SLIPPING, {
+      calls: {
+        ...calls,
+        // Yesterday was noted from another device meanwhile
+        StartChallenge: (asked) =>
+          Effect.andThen(
+            calls.TickAction({ id: PIANO, action: PLAY, day: YESTERDAY, done: true, amount: 45 }),
+            calls.StartChallenge(asked)
+          ),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Pas le temps'))
+      yield* play.click(start)
+      yield* play.expect(fold(PROPOSED)).toBeAbsent()
+      yield* play
+        .expect(Locator.inside(Locator.className('coach-nudge'), alert))
+        .toHaveText('Cette proposition a changé. Relis-la avant de lancer le défi.')
     }).pipe(over(layer))
   })
 })
@@ -362,6 +453,25 @@ describe('an answer refused though it was saved', () => {
       yield* play.expect(Locator.inside(fold(PROPOSED), folded('alert'))).toBeAbsent()
     }).pipe(over(layer))
   })
+
+  test.effect('says nothing once on file, when only the server’s word was lost', () => {
+    const cut = new RpcClientError.RpcClientError({
+      reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
+    })
+    const { calls } = goalsTrackerOf([LOST])
+    const { layer } = cardOf(LOST, {
+      calls: {
+        ...calls,
+        TickAction: (asked) => Effect.andThen(calls.TickAction(asked), Effect.fail(cut)),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Fatigué'))
+      yield* play.expect(question).toBeAbsent()
+      yield* play.expect(alert).toBeAbsent()
+    }).pipe(over(layer))
+  })
 })
 
 describe('seven days of trying', () => {
@@ -370,6 +480,18 @@ describe('seven days of trying', () => {
     ...LOST,
     ticks: [...Arr.filter(LOST.ticks, ({ day }) => day < from), ...played(...days)],
     challenges: trying(from),
+  })
+
+  test.effect('wait, once over, while the question that comes first is open again', () => {
+    const { layer } = cardOf({ ...LOST, challenges: trying('2026-12-16') })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CardPage, {})
+      yield* play.click(button('Fatigué'))
+      yield* play.expect(trial).toExist()
+      yield* play.click(button('Modifier la réponse'))
+      yield* play.expect(question).toExist()
+      yield* play.expect(trial).toBeAbsent()
+    }).pipe(over(layer))
   })
 
   test.effect('say how many are done and what is left, the count going along', () => {
@@ -427,6 +549,30 @@ describe('seven days of trying', () => {
 })
 
 describe('what is said of an action', () => {
+  test.effect('is about it alone: a question, seven days of trying or something to try', () =>
+    Effect.sync(() => {
+      const third = { action: PLAY, day: YESTERDAY, why: 'no_time' as const }
+      const goals: ReadonlyArray<Goal> = [
+        LOST,
+        { ...LOST, challenges: trying(MONDAY) },
+        { ...SLIPPING, skips: [...(SLIPPING.skips ?? []), third] },
+      ]
+      const nudges = Arr.map(goals, (goal) => viewOf(goal).followed?.nudge ?? null)
+      assert.deepStrictEqual(
+        Arr.map(nudges, (nudge) => nudge?.kind),
+        ['ask', 'challenge', 'lever']
+      )
+      assert.deepStrictEqual(
+        Arr.map(nudges, (nudge) => nudgeAbout(nudge, PLAY)),
+        nudges
+      )
+      assert.deepStrictEqual(
+        Arr.map(nudges, (nudge) => nudgeAbout(nudge, READ)),
+        [null, null, null]
+      )
+    })
+  )
+
   test.effect('stays under it when the method has others', () => {
     const SING = instantOf(Date.parse('2026-11-16T07:00:00.002Z'))
     const { layer } = cardOf({

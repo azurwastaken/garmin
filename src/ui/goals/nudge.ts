@@ -5,7 +5,6 @@ import { Html, HtmlCommand } from 'effect/ui/html'
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import type { Instant } from '../../caffeine/intake.ts'
-import { isDone } from '../../goals/adherence.ts'
 import type { ActionAdherence } from '../../goals/adherence.ts'
 import type { ChallengeSeen, Comeback } from '../../goals/challenges.ts'
 import { SKIP_WORDS, SkipReasonJson } from '../../goals/goal.ts'
@@ -73,9 +72,13 @@ const ModelJson = Schema.Struct({
   compared: Schema.Boolean,
   // The write under way, one at a time
   pending: Schema.NullOr(WriteJson),
-  // Said where it was pressed
+  // Said where it was pressed; refused by the server, still said once that is gone
   error: Schema.NullOr(
-    Schema.Struct({ at: Schema.Literals(['Answer', 'Start']), message: Schema.String })
+    Schema.Struct({
+      at: Schema.Literals(['Answer', 'Start']),
+      message: Schema.String,
+      refused: Schema.Boolean,
+    })
   ),
 })
 type Model = typeof ModelJson.Type
@@ -89,7 +92,7 @@ const ActionNudgeMessage = UiSchema.TaggedEnum({
   ClickedStart: {},
   SucceededStart: {},
   ToggledWeeks: {},
-  FailedWrite: { reason: Schema.String },
+  FailedWrite: { reason: Schema.String, refused: Schema.Boolean },
   // Its days read again
   SawDays: {},
 })
@@ -106,14 +109,15 @@ const focusAnswered = HtmlCommand.focus(Answered, silent)
 const focusTrial = HtmlCommand.focus(Trial, silent)
 const focusIdea = HtmlCommand.focus(Idea, silent)
 
-// What was answered, until something is noted of its day: another cause would take that away
+// What was answered, while another cause can be said of its day: once something is noted of it, that
+// would take it away; once the action has another form, the day is one of before
 const standing = (answered: Said | null, days: ActionAdherence['days']): Said | null =>
   Arr.some(
     days,
-    ({ day, state, amount }) => day === answered?.day && (isDone(state) || amount !== null)
+    ({ day, state, amount }) => day === answered?.day && state === 'missed' && amount === null
   )
-    ? null
-    : answered
+    ? answered
+    : null
 
 // The day the question is about; null: it is not asked
 const askedDay = (
@@ -288,7 +292,10 @@ const ActionNudgeNoDeps = Html.component({
     const { goal, row, nudge } = $.props
     const { answered, compared, pending } = $.model
     const failed = (error: { readonly _tag: string; readonly message: string }) =>
-      ActionNudgeMessage.FailedWrite({ reason: failureOf(error) })
+      ActionNudgeMessage.FailedWrite({
+        reason: failureOf(error),
+        refused: error._tag === 'Refused',
+      })
     return ActionNudgeMessage.match(message, {
       ClickedAnswer: ({ why }) => {
         const day = askedDay(nudge, answered, pending)
@@ -307,7 +314,10 @@ const ActionNudgeNoDeps = Html.component({
         )
       },
       SucceededAnswer: ({ answer }) =>
-        $.evolve({ answered: { ...answer, revising: false }, pending: null }).run(focusAnswered),
+        $.evolve({
+          answered: standing({ ...answer, revising: false }, row.days),
+          pending: null,
+        }).run(focusAnswered),
       ClickedRevise: () =>
         answered === null || pending !== null
           ? $.model
@@ -335,8 +345,11 @@ const ActionNudgeNoDeps = Html.component({
         $.evolve({ answered: null, open: false, pending: null }).run(focusTrial),
       ToggledWeeks: () => $.evolve({ compared: !compared }),
       SawDays: () => $.evolve({ answered: standing(answered, row.days) }),
-      FailedWrite: ({ reason }) =>
-        $.evolve({ pending: null, error: pending && { at: pending._tag, message: reason } }),
+      FailedWrite: ({ reason, refused }) =>
+        $.evolve({
+          pending: null,
+          error: pending && { at: pending._tag, message: reason, refused },
+        }),
     })
   },
   onPropsChange: () => ActionNudgeMessage.SawDays(),
@@ -347,6 +360,9 @@ const ActionNudgeNoDeps = Html.component({
     const isAsked = askedDay(nudge, answered, model.pending) !== null
     const pending = model.pending !== null
     const errorAt = (at: 'Answer' | 'Start') => (error?.at === at ? error.message : null)
+    // Refused because its question or its proposal went meanwhile: said in their place
+    const refusal =
+      !isAsked && nudge?.kind !== 'lever' && error?.refused === true ? error.message : null
     return h.div
       .class('coach-nudge')
       .children(
@@ -357,7 +373,8 @@ const ActionNudgeNoDeps = Html.component({
           Proposal(h, nudge.lever, { open, pending, error: errorAt('Start') }),
         !isAsked &&
           nudge?.kind === 'challenge' &&
-          Challenge(h, nudge.challenge, { action, today, compared })
+          Challenge(h, nudge.challenge, { action, today, compared }),
+        ErrorLine(h, refusal)
       )
   },
 })

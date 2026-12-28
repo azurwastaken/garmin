@@ -191,6 +191,9 @@ describe('the milestones of a goal', () => {
       const play = yield* opened
       yield* play.click(pencil('Finir un morceau'))
       yield* play.type(field, 'Finir deux morceaux')
+      // To the bin and back, still known as what it was
+      yield* play.click(button('Supprimer ce jalon'))
+      yield* play.click(button('Annuler'))
       yield* play.click(button('Enregistrer'))
       yield* play.click(pencil('Finir deux morceaux'))
       yield* play.type(date, '2027-03-20')

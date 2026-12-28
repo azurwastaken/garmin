@@ -117,6 +117,18 @@ describe('seven days of trying', () => {
     expect(challengeWords(active({ whole: true }), PLAIN, TODAY).of).toBe('sur 5 jours à la cible')
     const once = active({ whole: true, rate: { done: 0, due: 1 } })
     expect(challengeWords(once, TIMED, TODAY).of).toBe('sur 1 séance entière')
+    // What is left and what lacked too: the short ones were held
+    const lineOf = (extra: Partial<ChallengeSeen>) =>
+      challengeWords(active({ whole: true, ...extra }), TIMED, TODAY).line
+    expect(lineOf({})).toBe(
+      'Essaie après le déjeuner. Encore deux séances entières pour tenir ton défi.'
+    )
+    expect(lineOf({ open: 1 })).toBe(
+      'Tu ne peux plus atteindre cinq séances entières dans ce défi. Chaque séance compte encore dans ton suivi.'
+    )
+    const ended = over('expired', 4, { whole: true })
+    expect(challengeWords(ended, TIMED, TODAY).left).toBe('Il manquait 1 séance entière')
+    expect(challengeWords(ended, PLAIN, TODAY).left).toBe('Il manquait 1 jour à la cible')
   })
 
   test('end on their count, beside the week before when it asked as much', () => {
@@ -271,6 +283,23 @@ describe('the forms of an action', () => {
     expect(Arr.map(formsCompared(both, TODAY), ({ note }) => note)).toStrictEqual([
       'Du 10 au 23 décembre · 45 min · 5 fois par semaine',
       'Du 10 au 23 décembre · 45 min · 4 fois par semaine',
+    ])
+  })
+
+  test('say their short version once it changed, and their moment under other words', () => {
+    const notesOf = (...forms: ReadonlyArray<FormSeen>) =>
+      Arr.map(formsCompared(forms, TODAY), ({ note }) => note)
+    const longer = form({ dose: { ...TIMED.dose, short: 20 }, until: '2026-11-25' })
+    expect(notesOf(longer, form({}))).toStrictEqual([
+      'Du 10 au 23 décembre · 45 min · version courte 20 min',
+      'Du 10 au 23 décembre · 45 min · version courte 10 min',
+    ])
+    const noon = form({ cue: 'après le déjeuner', until: '2026-11-25' })
+    const scales = { ...noon, text: 'Faire ses gammes', until: null }
+    expect(notesOf(form({ until: '2026-11-11' }), noon, scales)).toStrictEqual([
+      'Du 10 au 23 décembre · après le café · 45 min',
+      'Du 10 au 23 décembre · après le déjeuner · 45 min',
+      'Du 10 au 23 décembre · après le déjeuner · 45 min',
     ])
   })
 
