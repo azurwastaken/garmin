@@ -250,6 +250,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'nutrition_today',
           'plan_race',
           'planned_workouts',
+          'progression',
           'remember',
           'save_goal',
           'save_milestone',
@@ -464,6 +465,8 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(texts['supplements']).toContain('checked against their adult upper limit (EFSA)')
         expect(texts['pains']).toContain('vive = sharp')
         expect(texts['sync']).toContain('the next hourly run')
+        // The thresholds of the code itself
+        expect(texts['progression']).toContain('5, 10, 18, 26, 36, 50, 66, 84, 100')
         expect(yield* call('guide', { topic: 'everything' })).toMatchObject(refusal)
         // The models ship once, in guide, never in a description
         const shipped = Arr.join(
@@ -2035,6 +2038,30 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         // Back on: listed and called again
         expect(yield* names).toHaveLength(tools.length)
         expect((yield* call('caffeine_today', {})).isError).toBe(false)
+      })
+    )
+
+    test.effect('gives the progression what is on alone', () =>
+      Effect.gen(function* () {
+        const read = Effect.map(
+          call('progression', {}),
+          ({ data }) => data as { pillars: Array<{ kind: string }>; feats: Array<{ id: string }> }
+        )
+        const kinds = Effect.map(read, ({ pillars }) =>
+          Arr.filter(
+            Arr.map(pillars, ({ kind }) => kind),
+            (kind) => kind !== 'goal'
+          )
+        )
+        expect(yield* kinds).toStrictEqual(['endurance', 'strength', 'recovery'])
+        expect((yield* read).feats).toHaveLength(6)
+        yield* withFeatures(
+          ['game'],
+          Effect.gen(function* () {
+            expect(yield* kinds).toStrictEqual(['endurance', 'recovery'])
+            expect((yield* read).feats).toStrictEqual([])
+          })
+        )
       })
     )
 

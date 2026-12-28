@@ -36,7 +36,7 @@ interface ProgressPoint {
   readonly activity_id: number
   readonly sets: number
   readonly reps: number
-  // The heaviest set's load, and the best estimated one-repetition maximum (Epley), with a load
+  // The heaviest load lifted, and the best estimated one-repetition maximum (Epley), with a load
   readonly top_kg: number | null
   readonly e1rm_kg: number | null
   // Σ load × reps
@@ -95,12 +95,15 @@ export const maxOrNull = (values: ReadonlyArray<number | null>) =>
     Arr.match({ onEmpty: () => null, onNonEmpty: Arr.max(Order.Number) })
   )
 
+// The load a set lifted; null: none, or it was missed
+const liftedKg = ({ reps, weight_kg }: SetRow) => (weight_kg === 0 || reps === 0 ? null : weight_kg)
+
 const pointOf = (activity: StrengthActivity, sets: ReadonlyArray<SetRow>): ProgressPoint => ({
   day: activity.day,
   activity_id: activity.id,
   sets: sets.length,
   reps: Arr.reduce(sets, 0, (sum, set) => sum + (set.reps ?? 0)),
-  top_kg: maxOrNull(Arr.map(sets, (set) => set.weight_kg)),
+  top_kg: maxOrNull(Arr.map(sets, liftedKg)),
   e1rm_kg: maxOrNull(Arr.map(sets, (set) => epley(set.weight_kg, set.reps))),
   volume_kg: Math.round(
     Arr.reduce(sets, 0, (sum, set) => sum + (set.weight_kg ?? 0) * (set.reps ?? 0))

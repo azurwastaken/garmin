@@ -19,6 +19,18 @@ import { HIGH_MG, MIN_NIGHTS } from '../caffeine/sleep.ts'
 import type { Feature } from '../features.ts'
 import { clock } from '../format.ts'
 import {
+  ENDURANCE_STEPS,
+  MILESTONE_STEPS,
+  NIGHT_DAYS,
+  NIGHT_STEPS,
+  PRACTICE_STEPS,
+  RANK_DAYS,
+  RANK_WEEKS,
+  STRENGTH_STEPS,
+  TIMES_STEPS,
+} from '../game/ranks.ts'
+import type { Steps } from '../game/ranks.ts'
+import {
   EASY_SWAP_MIN,
   MOVE_WITHIN_DAYS,
   PAIN_CAP,
@@ -243,6 +255,22 @@ nudge: the one thing to say next, the first of these that holds, null when none 
 pace: where the present pace leads at the goal's date, an estimate: kind measure, the measure's own trend; else kind volume, what the last 28 whole days gave, a day at home and well on average, carried on until then. Null before 28 days of the method, without a date to come, for a closed goal, when nothing was done, when an action took up or gave up that unit since the first of these days, or when more than half of them were away or ill.
 Adapting an action changes it in place (same id, same history), counted from that day. When its dose alone changed (another target, a dose added or taken away, the same unit), it goes on instead: its rates, its streak and the days to tick are those of before, each day judged by the dose it had. Another unit starts it again, and drops today's tick with its amount; a dose taken away leaves today ticked when what was noted had saved it. The form it had stays with its last day, the day before (a form begun that same day leaves no trace, nor does the challenge begun with it): forms (former, for a method tried) gives each one, the present last (until: null), its share over its own days, and last, its last 14 whole days, those away or ill left out, null when it had fewer: compare two forms by last only, over equal lengths. A new method sends the one followed to the tried, until the day before; one begun that same day is replaced without a trace, its ticks with it. A tick: today or the 28 days before, never before the day the action is counted from (since), never on an action with a check, and never an amount on a day it had no dose. Closing: reached or dropped, with its day: its adherence stays as of that day, without a verdict, and nothing else changes until it is reopened; reopened on a later day, its method goes to the tried, until the day it closed, and starts again that day.`
 
+const inTurn = (steps: Steps, per = 1) =>
+  Arr.join(
+    Arr.map(steps, (step) => `${step / per}`),
+    ', '
+  )
+
+const PROGRESSION = `How far each domain has come (the web app's /progression page), worked out again from the recorded days at each read: nothing is stored, so putting a day right puts it right. Each domain stands on its own: never add them up, average them or compare the user with anyone.
+pillars: a level from 1 to 10 a domain, two a tier (Débutant, Régulier, Solide, Avancé, Maître), by the one measure that leads it. What levels 2 to 10 ask of it:
+- goal (each open goal that is not of the body): its hours since it began, under every method it had, the minutes too few to save a day included: ${inTurn(PRACTICE_STEPS, 60)}; its times when no action of it was ever counted in minutes: ${inTurn(TIMES_STEPS)}. And that many milestones reached: ${inTurn(MILESTONE_STEPS)}.
+- endurance: the hours of the last ${RANK_DAYS} days on foot, on a bike, in the water, rowing, on the elliptical, at cardio, on stairs, snowshoes or cross-country skis (not strength, HIIT, climbing nor yoga): ${inTurn(ENDURANCE_STEPS, 60)}.
+- strength: the sessions of the last ${RANK_DAYS} days, the logbook's, and the watch's on the days without one: ${inTurn(STRENGTH_STEPS)}.
+- recovery: the nights of 7 h or more of the last ${NIGHT_DAYS} days: ${inTurn(NIGHT_STEPS)}.
+A level of the body falls after a quiet month or an illness: it says what the last days hold, no more. progress: how far on the way to the next level, under 1 until it is reached; gate: what that level asks, in one sentence; done: what was done, in one sentence, null while nothing stands out; window: the days read; metrics: the measure that leads, then those that move nothing (weeks with a session of endurance out of ${RANK_WEEKS}, VO2 max, estimated strength over the body's weight, days of 8,000 steps, days with a meal logged, milestones), each once it has data.
+records: goals, for each open goal practised: best_week, from its Monday (minutes and the times that gave them, or times alone when nothing is counted in minutes), the first when equal; longest_row, the most calendar weeks held in a row (a joker's week adds none), null before the first; longest, its longest session. lifts, for each exercise: the heaviest load lifted (a set missed is none) and the best estimated maximum, null when it is under that load.
+feats: six rare ones, those of a goal while goals is on, those of strength while it is. state: earned (on: the first day the data earned it), under_way (now of target, the closest to it) or unmeasured (nothing measures it yet); detail: what it asks, or what was done. first_boss: a milestone reached. habit_anchored: four finished weeks in a row at 80 % of what a goal asks; passed over: a week mostly away or in bed, or short of it with a method begun in it; a week the goal was closed for is lost, one it was closed in is read up to that day, from four days on. comeback: a lost rhythm found again after a change (guide goals, nudge), its weeks read the same way, once the second is over. hours_100: 100 h on one goal. strength_15bw: an estimated maximum of 1.5 times the body's weight (the last weigh-in up to that day, within 30 days) on a lift of several joints, once that day is over. strength_block_8w: the sessions a week the programme asks, eight finished weeks in a row, a week partly in bed or away asked its share, one mostly so passed over.`
+
 const CAFFEINE = `Estimates, not measurements: caffeine left = Σ mg · 0.5^(hours since / ${HALF_LIFE_H}), with EFSA 2015's mean adult half-life of ${HALF_LIFE_H} h (anyone's own lies between ~2 and ~10 h). EFSA 2015's limits for a healthy adult: ${DAY_LIMIT_MG} mg a day, ${DOSE_LIMIT_MG} mg at once. Bedtime is tonight's from sleep_insights (its plan's tonight; bedtime_source kind 'tonight'), else ${clock(DEFAULT_BEDTIME_MIN)} in Paris while the nights are too few (kind 'default', with sleep_insights' reason). cutoff: the latest a standard ${STANDARD_COFFEE_MG} mg coffee is down to ${BEDTIME_LEFT_MG} mg at bedtime (bedtime − ${HALF_LIFE_H} h·log2(${STANDARD_COFFEE_MG}/${BEDTIME_LEFT_MG})), for a coffee alone; one_more: the same with what the body already holds counted, what the web app shows as "dernier café", null once it is behind now or when what is drunk already leaves more than ${BEDTIME_LEFT_MG} mg; rule_cutoff: Gardiner et al. 2023's meta-analysis, coffee at least ${RULE_HOURS} h before bed. Instants are UTC (at, time), each with its Paris clock (clock).
 log_caffeine: a drink with caffeine the user had ("un double expresso à 15h"): its kind, and its time when it was not just now. It is written to its own file in data/caffeine/ and shows on the web app's Café card and /cafe page. mg defaults to the kind's: ${Arr.join(
   Arr.map(DRINK_KINDS, (kind) => `${kind} ${DRINKS[kind].mg ?? '(give mg)'}`),
@@ -343,6 +371,7 @@ export const GUIDE_TOPICS = [
   'strength',
   'races',
   'goals',
+  'progression',
   'caffeine',
   'pains',
   'blood',
@@ -381,6 +410,9 @@ const piecesOf = (topic: GuideTopic, on: ReadonlyArray<Feature>): ReadonlyArray<
     }
     case 'goals': {
       return [within(['goals'], GOALS)]
+    }
+    case 'progression': {
+      return [within(['game'], PROGRESSION)]
     }
     case 'caffeine': {
       return [within(['caffeine'], CAFFEINE)]

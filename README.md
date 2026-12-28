@@ -26,12 +26,13 @@ it and write workouts to your watch.
 | 📅  | **The week as a coach reads it.** The seven days as blocks: done, planned, missed, added. The hours against your usual ones, and one change for next week, moved on the watch's calendar once you say yes.                                                                                                                                                                                                                                                                                                                                                                                         |
 | ⚖️  | **Withings weigh-ins too.** Connect a Withings scale once (OAuth): its weight, fat, muscle, water, bone mass and visceral fat land in the same `body` table every hour, on a loop of their own.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 🚴  | **Activities sent to Strava.** Connect Strava once (OAuth, the upload right only): each activity's own FIT file goes there minutes after the watch synced, the breathing and meditation sessions kept off, which Garmin Connect's own link can't do.                                                                                                                                                                                                                                                                                                                                               |
-| 🤖  | **An MCP for Claude.** 64 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, your food diary, your blood tests, what you must remember, your goals, and read-only SQL on everything.                                                                    |
+| 🤖  | **An MCP for Claude.** 65 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, your food diary, your blood tests, what you must remember, your goals, how far you have come, and read-only SQL on everything.                                             |
 | 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                                                                                                                                                                                                                                 |
 | 🍽️  | **A food diary in ten seconds.** A photo of the plate or of the label, or a sentence: Claude names each food, its weight and its values per 100 g, the app does the arithmetic, you correct and add. What is left of the day's target, and the usual foods in one tap.                                                                                                                                                                                                                                                                                                                             |
 | 🩸  | **Blood tests, read with you.** The lab's PDF or its photos, copied line by line and checked by you before anything is kept: what is out of the lab's range, what really changed since the last test (past the marker's normal variation), what can distort it (a hard session, an illness, biotin) and what to ask the doctor. Never a diagnosis.                                                                                                                                                                                                                                                 |
 | 🧠  | **A box for what must not be forgotten.** A line, a thing: « dentiste mardi 14h » gets its date by itself, what is due today or late comes up on the home page, the rest is found by a search.                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 🎯  | **Goals, and whether they hold.** Write what you want to change: Claude proposes three methods, you take one. An action can have a dose, and a short version for the bad days (45 minutes, 10 at least). The app measures it day by day, from your own data when it can (steps, bedtime, meals logged), else from what you tick, note or time, counts the weeks held in a row, and says to keep going, to ask a little more or less, to adapt the weakest action or to try another method.                                                                                                         |
+| 🏔️  | **How far you have come, domain by domain.** A level from 1 to 10 for each goal, for your endurance, your strength and your recovery, each on its own, worked out from the days recorded, with what the next one asks in a sentence. Your records, and six rare feats that no click earns.                                                                                                                                                                                                                                                                                                         |
 | 🧩  | **One API, two faces.** One list of tools serves the MCP (`/mcp`) and REST with its OpenAPI document (`/api`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 🫀  | **A 3D body map.** Click a 3D anatomical model (the whole body, head to toes) exactly where it hurts: the pain goes to your journal with its structure, and Claude reads it back (`body_history`) to triage it.                                                                                                                                                                                                                                                                                                                                                                                    |
 | 🎛️  | **Only what you use.** The core is the dashboard, the runs, the activities, sleep and the watch. Everything else (the morning verdict, the journal, the body map, the sleep analysis, caffeine, races, nutrition, strength, blood tests, the memory, the goals) is an optional part, off until you turn it on in `/settings`: its pages, its links and its MCP tools come and go with it.                                                                                                                                                                                                          |
@@ -196,7 +197,7 @@ apps you allowed and revokes any of them. You can also pass the app's password a
 token: `--header "Authorization: Bearer <password>"`.
 
 A tool of an optional part is listed only while that part is on (see below): 18 tools on a fresh
-install, 64 tools with everything on.
+install, 65 tools with everything on.
 
 The server tells every client who it serves (a staff for one endurance athlete), to reply in
 French on Paris time, to read before it writes and to agree with you before any write to Garmin
@@ -205,13 +206,13 @@ or a plan, and where a morning or a weekly review starts. Each tool's descriptio
 topics follow the parts that are on, like the tools.
 
 <details>
-<summary><b>The 64 tools</b></summary>
+<summary><b>The 65 tools</b></summary>
 
 **Your data (read-only)**
 
 - `guide`: the long reference texts, one topic per call: the data model and SQL tips, the
   workouts, the sync, and the topics of the parts that are on (the morning, sleep, nutrition,
-  supplements, strength, races, caffeine, pains).
+  supplements, strength, races, goals, the progression, caffeine, pains).
 - `list_activities` (a page at a time: `limit` and `offset`), `get_activity` (laps, zones, km
   splits; the route's polyline if asked), `compare_runs`.
 - `morning_check`: the home page's morning, the same answer: the night's verdict (green,
@@ -334,6 +335,13 @@ topics follow the parts that are on, like the tools.
   days go on.
 - `log_goal`: an action done on a day, with its amount, or not, and why, or the measure's value.
 
+**How far you have come** (worked out from the days at each read, nothing stored)
+
+- `progression`: a level from 1 to 10 for each open goal, endurance, strength and recovery, each on
+  its own, with what the next one asks; the best week, the longest row of weeks and the longest
+  session of each goal, the heaviest load of each lift; six feats, the day each was earned or how
+  far it is.
+
 **Your races** (files in `data/races/`, read on each call)
 
 - `add_race`: a target race from its GPX (a track or a route; without altitudes, they are read
@@ -432,6 +440,7 @@ one. A part that is off has no page, no link, no MCP tool, no REST route and no 
 | `blood`     | `/bilans`, the blood tests and their tools                                                                                                  |
 | `memory`    | `/memoire`, its box and what is due on the home page, the memory tools                                                                      |
 | `goals`     | `/objectifs`, the day's actions on the home page, the goal tools                                                                            |
+| `game`      | `/progression`: the levels, the records and the feats, `progression`                                                                        |
 
 The home page comes in three arrangements, over the same day: a **board** (every figure at a glance),
 a **dial** (24 hours as a clock, the thing to do now at its centre) and a **thread** (the coach's words,
@@ -737,8 +746,11 @@ src/
   goals/                a goal and its methods (goal.ts), the adherence and the verdict
                         (adherence.ts), what to try when an action slips (levers.ts), its seven
                         days (challenges.ts), where the pace leads (pace.ts), the one thing to say
-                        (nudge.ts), the views and the questions to Claude (plans.ts), all without
-                        I/O; what the data say of a day (facts.ts), goals.ts (the file)
+                        (nudge.ts), the views and the questions to Claude (plans.ts), the times it
+                        was practised (practice.ts), all without I/O; what the data say of a day
+                        (facts.ts), goals.ts (the file)
+  game/                 a level a domain (ranks.ts), the records (records.ts), the feats
+                        (achievements.ts), all without I/O; the /progression page's view (game.ts)
   yazio/                Yazio's food diary: Yazio's answers and the day files (diary.ts, without I/O),
                         its API (client.ts), the session's tokens (session.ts), the loop (sync.ts)
   nutrition/            the nutrition plan (plan.ts), the day's type (day-type.ts), the weight
@@ -766,9 +778,10 @@ src/
 
 Five places, each with its pages: the day (`/`, `/memoire`), the sport (`/semaine`, `/activities`,
 `/runs`, `/renfo`), the meals (`/repas`, `/nutrition`, `/cafe`), the health (`/sleep`, `/body`,
-`/bilans`, `/analyses`) and what is ahead (`/objectifs`, `/races`, `/projections`). A bar at the
-bottom of a phone, a rail on a tablet, a sidebar on a desk. A page opens on one sentence and the
-figure that matters; what explains it is drawn below, the rest folded.
+`/bilans`, `/analyses`) and what is ahead (`/objectifs`, `/progression`, `/races`,
+`/projections`). A bar at the bottom of a phone, a rail on a tablet, a sidebar on a desk. A page
+opens on one sentence and the figure that matters; what explains it is drawn below, the rest
+folded.
 
 - `/`: the day, arranged as the settings say: on a 24-hour dial, as a thread of moments or as a
   board.
@@ -837,6 +850,9 @@ figure that matters; what explains it is drawn below, the rest folded.
     « J'ai dîné » and a meal at another time, today's meals (each deletable).
   - The stages and the schedule night by night.
   - HRV against its baseline, and body battery.
+- `/progression`: how far each domain has come, in three views: a ring and a level a domain, opened
+  on what the next one asks and on its measures; the records of the goals and of the lifts; the
+  feats earned, and those on their way.
 - `/races`, `/races/$slug`: the races you prepare, a GPX upload, then one race:
   - Its course in 3D on its relief (MapLibre, no basemap vendor), colored by grade, with a flight
     along it; on IGN's aerial photos (Satellite, the default) or the relief tinted by altitude.

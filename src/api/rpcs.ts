@@ -11,6 +11,7 @@ import type { DayView } from '../day/day.ts'
 import { SettingsJson } from '../features.ts'
 import { HelpingJson, MAX_FOODS } from '../food/food.ts'
 import type { Helping } from '../food/food.ts'
+import type { GameView } from '../game/game.ts'
 import {
   AdaptedActionJson,
   AmountJson,
@@ -391,6 +392,9 @@ export class WebRpcs extends RpcGroup.make(
     success: Json<ReadonlyArray<ActionVariant>>(),
     error: Refused,
   }),
+
+  // The /progression page: the levels, the records and the feats, worked out from the days
+  Rpc.make('Progression', { success: Json<GameView>(), error: Refused }),
 
   // The /projections page: where the last weeks lead by the next race, and the load where the
   // planned sessions take it

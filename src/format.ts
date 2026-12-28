@@ -136,6 +136,10 @@ export const nearDay = (day: string, today: string) => {
   return day === addDays(today, -1) ? 'hier' : null
 }
 
+// « hier », « demain », else « le 3 mai », « le 3 mai 2025 »
+export const onDay = (day: string, today: string) =>
+  nearDay(day, today) ?? `le ${withYear(shortDate, day, today)}`
+
 // A day as said: « hier », « avant-hier », else « jeudi 24 décembre » (its year when not this one)
 export const dayWords = (day: string, today: string) =>
   nearDay(day, today) ?? (day === addDays(today, -2) ? 'avant-hier' : withYear(longDay, day, today))
@@ -171,6 +175,9 @@ const NUMBERS = [
 
 // « une », « trois »: a count of feminine things in words, up to ten
 export const numberWord = (count: number): string | undefined => NUMBERS[count]
+
+// A name or a title inside a sentence, its marks kept to it
+export const quoted = (name: string) => `«\u00A0${name}\u00A0»`
 
 // Whether a phrase starts with a vowel, accented or not: « que », « de » and « ta » elide before it
 export const vowelFirst = (phrase: string) => /^[aeiouy]/iu.test(Str.normalize('NFD')(phrase))

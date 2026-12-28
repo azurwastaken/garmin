@@ -103,6 +103,15 @@ export interface WeekProposal {
   readonly sessions: ReadonlyArray<ProposedSession>
 }
 
+// Every session done, the watch's and the logbook's: one both have counts once
+export interface StrengthDone {
+  // The programme's sessions a week
+  readonly target: number
+  // The day of each session
+  readonly days: ReadonlyArray<string>
+  readonly progressions: ReadonlyArray<Progression>
+}
+
 export interface StrengthHistory {
   readonly target: number
   readonly weeks: ReadonlyArray<WeekCount>
@@ -710,6 +719,7 @@ export class Strength extends Context.Service<
     readonly history: (
       weeks: number
     ) => Effect.Effect<StrengthHistory, StrengthError | SqlError.SqlError>
+    readonly done: Effect.Effect<StrengthDone, StrengthError | SqlError.SqlError>
     readonly view: (
       variant: Variant
     ) => Effect.Effect<StrengthView, StrengthError | SqlError.SqlError>
@@ -942,11 +952,7 @@ export class Strength extends Context.Service<
         return (key: string) => names.get(key) ?? key
       }
 
-      const historyOf = Effect.fnUntraced(function* (
-        current: StrengthProgram,
-        today: string,
-        weeks: number
-      ) {
+      const allDone = Effect.fnUntraced(function* (current: StrengthProgram) {
         const activities = yield* sql<StrengthActivity>`
           SELECT id, day, name, workout_name,
             coalesce(CASE WHEN moving_s > 0 THEN moving_s END, elapsed_s) / 60.0 AS minutes
@@ -959,6 +965,7 @@ export class Strength extends Context.Service<
         const logged = yield* loggedSessions
         const exact = exactKeysOf(current)
         const merged = mergeLogged({ activities, sets }, logged, exact)
+        const { activities: sessions } = merged
         const allSets = [...merged.watchSets, ...merged.loggedSets]
         const nameOf = namer(current, logged)
         const keys = [
@@ -970,17 +977,35 @@ export class Strength extends Context.Service<
           ),
         ]
         return {
-          target: current.sessions_per_week,
-          weeks: weeklyCounts(
-            Arr.map(merged.activities, (activity) => activity.day),
-            today,
-            weeks
-          ),
-          total: merged.activities.length,
-          progressions: progressions(allSets, merged.activities, keys, nameOf),
-          last: lastSession(allSets, merged.activities, nameOf),
+          done: {
+            target: current.sessions_per_week,
+            days: Arr.map(sessions, (activity) => activity.day),
+            progressions: progressions(allSets, sessions, keys, nameOf),
+          } satisfies StrengthDone,
+          last: lastSession(allSets, sessions, nameOf),
           logged: Arr.map(logged.slice(0, 10), (session) => loggedView(session)),
+        }
+      })
+
+      const historyOf = Effect.fnUntraced(function* (
+        current: StrengthProgram,
+        today: string,
+        weeks: number
+      ) {
+        const { done, last, logged } = yield* allDone(current)
+        return {
+          target: done.target,
+          weeks: weeklyCounts(done.days, today, weeks),
+          total: done.days.length,
+          progressions: done.progressions,
+          last,
+          logged,
         } satisfies StrengthHistory
+      })
+
+      const done = Effect.gen(function* () {
+        const { program: current } = yield* program
+        return (yield* allDone(current)).done
       })
 
       const history = Effect.fn('Strength.history')(function* (weeks: number) {
@@ -1307,7 +1332,7 @@ export class Strength extends Context.Service<
         return libraryOf(current, shownDayOf(current, today))
       })
 
-      return Strength.of({ program, setProgram, week, history, view, today, run, library })
+      return Strength.of({ program, setProgram, week, history, done, view, today, run, library })
     })
   )
 }

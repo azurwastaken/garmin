@@ -11,6 +11,7 @@ import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { helpingOf, ReadFoodJson } from '../food/food.ts'
+import { game } from '../game/game.ts'
 import { COURSE_ACTIVITIES } from '../garmin/course-builder.ts'
 import { GarminCourses } from '../garmin/courses.ts'
 import { GarminLogin } from '../garmin/login.ts'
@@ -1446,6 +1447,24 @@ const saveMilestone = tool(
   }
 )
 
+// --- How far each domain has come: levels, records and feats, read from the days
+
+const progressionTool = tool(
+  {
+    name: 'progression',
+    title: 'Read the progression',
+    description:
+      "How far each domain has come, worked out from the recorded days as of today. pillars: a level from 1 to 10 for each open goal that is not of the body, for endurance, strength and recovery, each on its own, with what the next level asks (gate), the days read (window) and its measures. records: each open goal's best week, longest row of weeks and longest session, each lift's heaviest load and best estimated maximum. feats: six rare ones, the day each was earned, or how far it is. Never a score of everything. The thresholds and the days each reads: guide progression.",
+    method: 'GET',
+    path: '/progression',
+    tags: ['goals'],
+    readOnly: true,
+    openWorld: false,
+    feature: 'game',
+  },
+  { handler: () => game }
+)
+
 // --- The nutrition plan agreed with the user, the weight trend against it, the supplements and
 // the peak weight
 
@@ -2071,6 +2090,7 @@ const all = [
   adaptAction,
   logGoal,
   saveMilestone,
+  progressionTool,
   nutritionPlan,
   setNutritionPlan,
   nutritionToday,

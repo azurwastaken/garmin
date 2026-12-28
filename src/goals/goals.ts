@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, Layer, Result } from 'effect'
+import { Array as Arr, Clock, Context, Effect, Layer, Result } from 'effect'
 import type { SqlError } from 'effect/sql'
 
 import { askClaude, Assistant } from '../assistant/assistant.ts'
@@ -12,8 +12,8 @@ import { Statuses } from '../morning/statuses.ts'
 import { sessionsBetween } from '../nutrition/nutrition.ts'
 import { Settings } from '../settings.ts'
 
-import { DAYS_AHEAD } from './adherence.ts'
-import type { Known } from './adherence.ts'
+import { DAYS_AHEAD, readOf } from './adherence.ts'
+import type { Known, Read } from './adherence.ts'
 import { startedChallenge } from './challenges.ts'
 import { awayDays, factsBetween, hardDays, metricsOf, restingDays } from './facts.ts'
 import {
@@ -23,6 +23,7 @@ import {
   editedGoal,
   followable,
   goalOf,
+  METRICS,
   GoalsJson,
   needsBody,
   notedOn,
@@ -40,6 +41,7 @@ import type {
   Goal,
   GoalEdit,
   GoalInput,
+  Metric,
   MilestoneChange,
   OpenGoal,
   Plan,
@@ -75,6 +77,8 @@ export class Goals extends Context.Service<
   {
     // Every goal as of today, as created
     readonly views: Effect.Effect<ReadonlyArray<GoalView>, Unreadable | SqlError.SqlError>
+    // The same, with what the app knows of their days alone, whatever parts are on
+    readonly reads: Effect.Effect<ReadonlyArray<Read>, Unreadable | SqlError.SqlError>
     readonly create: (input: GoalInput) => Effect.Effect<Goal, Refusal>
     readonly edit: (id: Instant, edit: GoalEdit) => Effect.Effect<Goal, Refusal>
     readonly setState: (id: Instant, to: Goal['state']['kind']) => Effect.Effect<Goal, Refusal>
@@ -147,12 +151,11 @@ export class Goals extends Context.Service<
       const metricsOn = Effect.map(settings.get, (now) => metricsOf(now.features))
 
       // The goals and what the app knows of the days of each, from the oldest method's first one
-      const seen = Effect.gen(function* () {
+      const seenWith = Effect.fnUntraced(function* (metrics: ReadonlyArray<Metric>) {
         const goals = (yield* files.read(FILE)) ?? []
         const at = yield* Clock.currentTimeMillis
         const today = parisWall(at).day
         const span = factsSpan(goals, today)
-        const metrics = yield* metricsOn
         const [facts, sessions] = yield* Effect.all([
           factsBetween(span, metrics),
           sessionsBetween(span.from, span.to),
@@ -169,12 +172,16 @@ export class Goals extends Context.Service<
         })
         return { at, goals, metrics, knownOf }
       })
+      const seen = Effect.flatMap(metricsOn, seenWith)
 
       const orRefused = <A>(result: Result.Result<A, string>) =>
         Effect.mapError(Effect.fromResult(result), (message) => new ChangeRefused({ message }))
 
       return {
         views: Effect.map(seen, ({ goals, knownOf }) => goalViews(goals, knownOf)),
+        reads: Effect.map(seenWith(METRICS), ({ goals, knownOf }) =>
+          Arr.map(goals, (goal) => readOf(goal, knownOf(goal)))
+        ),
         create: (input) =>
           Effect.flatMap(Clock.currentTimeMillis, (at) =>
             files.update(FILE, (current) => createdGoal(current, input, at))

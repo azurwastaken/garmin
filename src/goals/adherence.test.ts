@@ -7,7 +7,9 @@ import { addDays } from '../days.ts'
 import {
   adherenceOf,
   adviceOf,
+  finishedWeeks,
   judgedOf,
+  longestRowOf,
   progressOf,
   ratesOf,
   seriesOf,
@@ -22,6 +24,7 @@ import {
   weeksOf,
 } from './adherence.ts'
 import type { ActionAdherence, Adherence, DayState, Known, Span, Verdict } from './adherence.ts'
+import { formsOf } from './goal.ts'
 import type { Action, Check, Dose, Goal, Measure, Method } from './goal.ts'
 
 // The adherence worked out by hand: a day's state at its edges, the rates by blocks of seven
@@ -868,6 +871,29 @@ describe('the calendar weeks', () => {
   })
 })
 
+describe('the weeks of an action over by a day', () => {
+  test('are whole, from the Monday of its first form to the last Sunday, that day included', () => {
+    const daily = actionOf(null, { from: '2026-12-09', per_week: 3 })
+    const weeks = (last: string) =>
+      Arr.map(
+        finishedWeeks(
+          formsOf(methodOf(daily), daily),
+          ticked('2026-12-09', '2026-12-10', '2026-12-15'),
+          knownOf(),
+          last
+        ),
+        ({ days, rate }) => [days[0]?.day, days.length, rate.done]
+      )
+    expect(weeks('2026-12-23')).toStrictEqual([
+      ['2026-12-07', 7, 2],
+      ['2026-12-14', 7, 1],
+    ])
+    expect(weeks('2026-12-20')).toHaveLength(2)
+    expect(weeks('2026-12-19')).toHaveLength(1)
+    expect(weeks('2026-12-09')).toStrictEqual([])
+  })
+})
+
 describe('the weeks in a row', () => {
   // Each finished week as « done/due », the oldest first; then the row, the jokers left, and how the
   // last week stands
@@ -895,15 +921,25 @@ describe('the weeks in a row', () => {
     ['a week nobody judged is passed over', '5/5 5/5 0/0 5/5 5/5', '4 1 held'],
     ['after a joker, it stands by none', `${four} 1/5 0/0`, '4 0 passed'],
   ]
-  test.for(CASES)('%s', ([, written, expected]) => {
-    const over = Arr.map(Arr.filter(Str.split(written, ' '), Str.isNonEmpty), (week) => {
+  const weeksOver = (written: string) =>
+    Arr.map(Arr.filter(Str.split(written, ' '), Str.isNonEmpty), (week) => {
       const [done, due = ''] = Str.split(week, '/')
       const rate = { done: Number(done), due: Number(due) }
       return { days: [], rate, judged: rate.due > 0 }
     })
+  test.for(CASES)('%s', ([, written, expected]) => {
+    const over = weeksOver(written)
     const { weeks, jokers, last } = seriesOf(over)
     expect(`${weeks} ${jokers} ${last?.stands ?? '-'}`).toBe(expected)
     expect(last?.rate).toStrictEqual(Arr.last(over).pipe(Option.getOrUndefined)?.rate)
+  })
+
+  test('the most there ever were, not those of the row that runs', () => {
+    expect(longestRowOf(weeksOver('5/5 5/5 5/5 1/5 5/5'))).toBe(3)
+    // Saved by its joker, the week missed adds nothing
+    expect(longestRowOf(weeksOver(`${four} 1/5 5/5 1/5`))).toBe(5)
+    expect(longestRowOf(weeksOver('1/5 0/0'))).toBe(0)
+    expect(longestRowOf([])).toBe(0)
   })
 })
 

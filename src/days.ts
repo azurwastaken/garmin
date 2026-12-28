@@ -88,6 +88,9 @@ export const months = (from: string, to: string) => {
 export const mondayOf = (day: string) =>
   addDays(day, -((DateTime.getPartUtc(midnight(day), 'weekDay') + 6) % 7))
 
+// The last Sunday up to a day, itself included: the weeks over by then end there
+export const sundayBy = (day: string) => addDays(mondayOf(addDays(day, 1)), -1)
+
 // Minutes from noon in Paris time, so that a bedtime before and after midnight sorts on one axis
 // (00:30 is 750); null for no instant or an unreadable one
 export const parisMinutesFromNoon = (iso: string | null): number | null => {

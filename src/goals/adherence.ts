@@ -1,6 +1,6 @@
 import { Array as Arr, Number as Num, Option, Order, pipe } from 'effect'
 
-import { addDays, daysBetween, earlierDay, mondayOf } from '../days.ts'
+import { addDays, daysBetween, earlierDay, mondayOf, sundayBy } from '../days.ts'
 
 import type { Facts } from './facts.ts'
 import { byDay, doseOf, formOn, formsOf, meets, methodsOf, runOf } from './goal.ts'
@@ -324,12 +324,20 @@ const afterWeek = (row: Row, { days, rate, judged }: CalendarWeek): Row => {
     : { weeks: 0, jokers, steady, last: last('lost') }
 }
 
+const NO_WEEK: Row = { weeks: 0, jokers: 0, last: null, steady: 0 }
+
 // Over the finished weeks, the oldest first
 export const seriesOf = (over: ReadonlyArray<CalendarWeek>): Series => {
-  const start: Row = { weeks: 0, jokers: 0, last: null, steady: 0 }
-  const { steady: _steady, ...series } = Arr.reduce(over, start, afterWeek)
+  const { steady: _steady, ...series } = Arr.reduce(over, NO_WEEK, afterWeek)
   return series
 }
+
+// The most weeks they ever were in a row
+export const longestRowOf = (over: ReadonlyArray<CalendarWeek>): number =>
+  Arr.max(
+    Arr.map(Arr.scan(over, NO_WEEK, afterWeek), ({ weeks }) => weeks),
+    Order.Number
+  )
 
 // The days in a row an action was kept, up to today or yesterday (today not kept yet does not break
 // it), the days it does not ask for (unknown: an illness, no data) skipped. A day missed, or before
@@ -395,6 +403,18 @@ export const weekOver =
     }
   }
 
+// The calendar weeks of an action over every form it had, whole, those over by a day
+export const finishedWeeks = (
+  forms: Arr.NonEmptyReadonlyArray<Form>,
+  ticks: Goal['ticks'],
+  known: Known,
+  last: string
+): ReadonlyArray<CalendarWeek> => {
+  const from = mondayOf(Arr.headNonEmpty(forms).action.from)
+  const days = daysOf(forms, ticks, known, { from, to: sundayBy(last) })
+  return Arr.map(Arr.chunksOf(days, 7), weekOver(forms))
+}
+
 const actionAdherence =
   (method: Method, ticks: Goal['ticks'], known: Known) =>
   (action: Action): ActionAdherence => {
@@ -407,13 +427,8 @@ const actionAdherence =
     })
     const states = Arr.map(days, (day) => day.state)
     const rates = ratesOf(action.per_week, states)
-    const over = weekOver(forms)
     const monday = mondayOf(known.today)
     const running = daysOf(forms, ticks, known, { from: monday, to: addDays(monday, 6) })
-    const finished = daysOf(forms, ticks, known, {
-      from: mondayOf(Arr.headNonEmpty(forms).action.from),
-      to: addDays(monday, -1),
-    })
     return {
       action,
       since,
@@ -423,8 +438,8 @@ const actionAdherence =
       days: Arr.takeRight(days, SHOWN_DAYS),
       now: valueOn(action, known, known.today),
       week_volume: volumeOf(action.per_week, Arr.takeRight(days, 7)),
-      this_week: over(running),
-      series: seriesOf(Arr.map(Arr.chunksOf(finished, 7), over)),
+      this_week: weekOver(forms)(running),
+      series: seriesOf(finishedWeeks(forms, ticks, known, addDays(known.today, -1))),
     }
   }
 
@@ -649,12 +664,25 @@ export interface Judged {
   readonly verdict: Verdict | null
 }
 
+// What is read of a goal's days alone
+export type Read = Pick<Judged, 'goal' | 'known'>
+
+// As of today, or of its last day once it is closed
+export const readOf = (goal: Goal, known: Known): Read => ({
+  goal,
+  known: goal.state.kind === 'open' ? known : { ...known, today: goal.state.on },
+})
+
+// The last of its days that is over: yesterday, or the one it was closed on
+export const lastDayOf = ({ goal, known }: Read): string =>
+  goal.state.kind === 'open' ? addDays(known.today, -1) : known.today
+
 export const judgedOf = (goal: Goal, known: Known): Judged | null => {
   const { method, state } = goal
   if (method === null) {
     return null
   }
-  const asOf = state.kind === 'open' ? known : { ...known, today: state.on }
+  const { known: asOf } = readOf(goal, known)
   const adherence = adherenceOf(method, goal.ticks, asOf)
   const resultAfter = goal.result_after_days ?? RESULT_AFTER
   return {

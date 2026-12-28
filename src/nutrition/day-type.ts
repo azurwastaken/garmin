@@ -134,6 +134,11 @@ const QUALITY_WORDS = /tempo|seuil|threshold|fractionn|vma|intervalles|fartlek|c
 const isRun = (sport: string | null) => sport !== null && /running/u.test(sport)
 export const isStrength = (sport: string | null) => sport === 'strength_training'
 
+// Garmin's aerobic sports; never motorcycling
+const ENDURANCE =
+  /running|_run$|walk|hiking|rucking|snow_shoe|(?:^|_)cycling|cyclocross|biking|_bike|_ride$|swimming|rowing|elliptical|cardio|stair|floor_climbing|cross_country|skate_skiing|multi_sport/u
+export const isEndurance = (sport: string) => ENDURANCE.test(sport)
+
 // The day's runs together, when they make a long day: why (an unknown duration or distance counts
 // as none, and is not named), else null
 const longRuns = (

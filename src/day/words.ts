@@ -1,3 +1,5 @@
+import { String as Str } from 'effect'
+
 import { minuteOf } from '../days.ts'
 import { hours } from '../format.ts'
 
@@ -10,6 +12,9 @@ export const minutesSaid = (minutes: number) => {
   const whole = Math.round(minutes)
   return whole < 60 ? `${whole} min` : hours(whole * 60)
 }
+
+// The same in a sentence, a whole hour without its minutes: « 2 h 40 », « 7 h »
+export const lengthWords = (minutes: number) => Str.replace(/ 00$/u, '')(minutesSaid(minutes))
 
 // Minutes in a day
 export const DAY = 24 * 60

@@ -91,6 +91,19 @@ describe('the history', () => {
     expect(Arr.map(found[1]?.points ?? [], (p) => p.seconds)).toStrictEqual([20, 25])
   })
 
+  test('takes a lift missed, or without a load, for no load at all', () => {
+    const sets = [
+      set(1, 0, SPLIT, 5, 100),
+      set(1, 1, SPLIT, 0, 140),
+      set(1, 2, PLANK, null, 0, 30),
+      // The watch counted no repetition: the load was lifted all the same
+      set(1, 3, 'SQUAT/GOBLET_SQUAT', null, 16),
+    ]
+    const keys = [SPLIT, PLANK, 'SQUAT/GOBLET_SQUAT']
+    const found = progressions(sets, [activity(1, '2026-11-30')], keys, names)
+    expect(Arr.map(found, ({ points }) => points[0]?.top_kg)).toStrictEqual([100, null, 16])
+  })
+
   test('shows the last session by exercise, in the order done', () => {
     const sets = [
       set(2, 0, SPLIT, 8, 14),

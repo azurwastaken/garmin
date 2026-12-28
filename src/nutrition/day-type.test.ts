@@ -1,10 +1,10 @@
-import { Array as Arr } from 'effect'
+import { Array as Arr, String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { buildWorkout } from '../garmin/workout-builder.ts'
 import type { WorkoutInput } from '../garmin/workout-builder.ts'
 
-import { dayType, readSteps } from './day-type.ts'
+import { dayType, isEndurance, readSteps } from './day-type.ts'
 import type { DoneSession, PlannedSession } from './day-type.ts'
 
 // describeStep's lines as the builder writes them: the reader must give each step back
@@ -32,6 +32,34 @@ const done = (session: Partial<DoneSession>): DoneSession => ({
   km: 7,
   z45_minutes: 0,
   ...session,
+})
+
+describe('isEndurance', () => {
+  test('is on foot, on a bike, in the water, on the machines that make one breathe', () => {
+    const sports = Arr.flatMap(
+      [
+        'running trail_running treadmill_running virtual_run ultra_run',
+        'walking casual_walking indoor_walk hiking rucking snow_shoe_ws',
+        'cycling road_biking gravel_cycling indoor_cycling virtual_ride e_bike_fitness cyclocross',
+        'lap_swimming open_water_swimming rowing_v2 indoor_rowing',
+        'elliptical indoor_cardio stair_climbing floor_climbing multi_sport',
+        'cross_country_skiing_ws skate_skiing_ws',
+      ],
+      Str.split(' ')
+    )
+    expect(Arr.filter(sports, (sport) => !isEndurance(sport))).toStrictEqual([])
+  })
+
+  test('is not strength, a climb, a breath, nor an engine', () => {
+    const others = Arr.flatMap(
+      [
+        'strength_training hiit indoor_climbing bouldering yoga pilates',
+        'breathwork meditation motorcycling golf resort_skiing skating_ws horseback_riding',
+      ],
+      Str.split(' ')
+    )
+    expect(Arr.filter(others, isEndurance)).toStrictEqual([])
+  })
 })
 
 describe('readSteps', () => {

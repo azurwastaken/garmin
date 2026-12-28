@@ -51,6 +51,7 @@ export const homeOf = (settings: { readonly theme: Theme; readonly home?: Home }
 // - caffeine: the caffeine tracker (/cafe)
 // - races: the target races, their courses in 3D and their pacing (/races), courses on the watch
 // - goals: life goals, the methods proposed for them and the adherence measured (/objectifs)
+// - game: a level a domain, the records and the rare feats, worked out from the days (/progression)
 // - nutrition: the food diary (/repas), the nutrition plan, the weight trend and the supplements
 //   (/nutrition)
 // - strength: the strength programme, its session player and logbook (/renfo)
@@ -64,6 +65,7 @@ export const FEATURES = [
   'caffeine',
   'races',
   'goals',
+  'game',
   'nutrition',
   'strength',
 ] as const
@@ -101,6 +103,11 @@ export const FEATURE_LABELS: Record<Feature, { readonly name: string; readonly a
   goals: {
     name: 'Objectifs',
     about: 'Un but, une méthode proposée par Claude, et ton suivi mesuré jour après jour.',
+  },
+  game: {
+    name: 'Progression',
+    about:
+      'Rangs par domaine, records personnels et hauts faits, calculés depuis tes vraies données.',
   },
   nutrition: {
     name: 'Nutrition',

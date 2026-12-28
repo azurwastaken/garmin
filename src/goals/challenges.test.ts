@@ -495,6 +495,21 @@ describe('a rhythm found again', () => {
     })
   })
 
+  test('not over weeks the goal was closed for', () => {
+    // A week held, closed on its last day; two weeks later, one held again
+    const [until, from] = ['2026-11-25', '2026-12-10']
+    const goal = {
+      challenges: [challenge({ from: '2026-11-19' })],
+      past: [{ ...methodOf([playing({ from: '2026-10-05' })]), until, ended: 'closed' as const }],
+      method: methodOf([playing({ id: SING, from })], { from }),
+      ticks: [...ticksFrom('2026-10-22', `${BEFORE} kkkk...`), ...ticksFrom(from, 'kkkk...', SING)],
+    }
+    expect(comeback('', goal)).toBeNull()
+    // Held once more, those are two
+    const twice = [...goal.ticks, ...ticksFrom('2026-12-17', 'kkkk...', SING)]
+    expect(comeback('', { ...goal, ticks: twice })).toMatchObject({ on: TODAY })
+  })
+
   test('all the actions of the goal together', () => {
     const method = methodOf([playing(), playing({ id: SING, per_week: 2, dose: null })])
     const ticks = [

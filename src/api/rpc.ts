@@ -10,6 +10,7 @@ import { FEATURE_LABELS } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { foodQuestion, readHelpings } from '../food/reading.ts'
+import { game } from '../game/game.ts'
 import { GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { Goals } from '../goals/goals.ts'
@@ -157,6 +158,7 @@ export const Handlers = WebRpcs.toLayer({
   ProposeVariants: ({ id, action }) =>
     refusing(inGoals(Goals.use((goals) => goals.vary(id, action)))),
 
+  Progression: () => refusing(inPart('game')(game)),
   Projections: () => refusing(Views.projections),
   Analyses: ({ days }) => refusing(Views.analyses(days)),
 

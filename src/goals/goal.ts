@@ -437,6 +437,25 @@ export const methodsOf = (goal: Goal): ReadonlyArray<Method> => [
   ...goal.past,
 ]
 
+// The methods a goal had, the oldest first, each with its last day, null for the one followed
+export const spansOf = ({
+  method,
+  past,
+}: Goal): ReadonlyArray<{ readonly method: Method; readonly until: string | null }> => [
+  ...Arr.map(past, (one) => ({ method: one, until: one.until })),
+  ...(method === null ? [] : [{ method, until: null }]),
+]
+
+// The one it followed on a day; none: it had none then, or was closed
+export const methodOn = (goal: Goal, day: string): Option.Option<Method> =>
+  Option.map(
+    Arr.findFirst(
+      spansOf(goal),
+      ({ method, until }) => method.from <= day && (until === null || day <= until)
+    ),
+    ({ method }) => method
+  )
+
 const actionIdsOf = (goal: Goal) =>
   new Set(Arr.flatMap(methodsOf(goal), (method) => Arr.map(method.actions, (action) => action.id)))
 

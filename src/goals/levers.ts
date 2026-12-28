@@ -1,7 +1,7 @@
 import { Array as Arr, Number as Num, Option, Order, Result, String as Str, pipe } from 'effect'
 
 import type { Instant } from '../caffeine/intake.ts'
-import { minutesSaid } from '../day/words.ts'
+import { lengthWords } from '../day/words.ts'
 import { addDays, minuteOf, mondayOf } from '../days.ts'
 import { fmt, numberWord, plural } from '../format.ts'
 import { clocksIn } from '../memory/clocks.ts'
@@ -274,9 +274,6 @@ export const timesWords = (action: Pick<Action, 'dose'>, count: number) => {
 // « 4 séances sur 5 »
 export const outOf = (action: Pick<Action, 'dose'>, { done, due }: Rate) =>
   `${isSession(action) ? plural(done, 'séance') : `${fmt(done)} fois`} sur ${fmt(due)}`
-
-// « 2 h 40 », « 7 h »
-const lengthWords = (minutes: number) => Str.replace(/ 00$/u, '')(minutesSaid(minutes))
 
 // « 45 minutes », « 1 h 30 », « 10 pages »
 const amountSaid = (amount: number, unit: string) => {

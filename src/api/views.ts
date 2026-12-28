@@ -417,12 +417,15 @@ export const races = Effect.gen(function* () {
 export type RacesView = Effect.Success<typeof races>
 
 // The /objectifs page and the home page's actions: each goal as of today, today, the metrics a plan
-// may use (those of the parts on), and whether Claude can propose plans (the server's sign-in)
+// may use (those of the parts on), whether the levels are on, and whether Claude can propose plans
+// (the server's sign-in)
 export const goals = Effect.gen(function* () {
+  const { features } = yield* Settings.use((settings) => settings.get)
   return {
     today: yield* parisToday,
     goals: yield* Goals.use((service) => service.views),
-    metrics: metricsOf((yield* Settings.use((settings) => settings.get)).features),
+    metrics: metricsOf(features),
+    progression: features.includes('game'),
     assistant: Option.isSome(yield* Assistant),
   }
 })

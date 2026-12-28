@@ -5,26 +5,25 @@ import { addDays, daysBetween } from '../days.ts'
 import type { Changed } from '../json-files.ts'
 
 import { atHome, daysIn, daysOf, dueOf, isDone, shareOf, sumOf, weekOver } from './adherence.ts'
-import type { ActionDay, DayState, Judged, Known, Rate } from './adherence.ts'
+import type { ActionDay, DayState, Known, Rate, Read, Span } from './adherence.ts'
 import {
   changedGoal,
   editedGoal,
   formOn,
   formsOf,
+  methodOn,
   methodsOf,
   openOf,
+  spansOf,
   withAction,
   withChallenge,
 } from './goal.ts'
-import type { Challenge, Goal, GoalList, Method } from './goal.ts'
+import type { Challenge, Goal, GoalList } from './goal.ts'
 import type { Lever } from './levers.ts'
 
 // Seven days of trying something on an action, and what a change brought back, without I/O. A challenge
 // is on file as it was accepted: what is tried, and from when. How it goes is worked out from the days
 // at each read, so that a day put right later counts.
-
-// A goal, and what the app knows of its days, as of its last one once it is closed
-type Read = Pick<Judged, 'goal' | 'known'>
 
 const CHALLENGE_DAYS = 7
 
@@ -50,15 +49,6 @@ export type ChallengeSeen = Challenge &
 // The days left can no longer hold what it still asks
 export const isOutOfReach = ({ rate, open }: Pick<ChallengeSeen, 'open' | 'rate'>) =>
   rate.done + open < rate.due
-
-// The methods a goal had, each with its last day, null for the one followed
-const spansOf = ({
-  method,
-  past,
-}: Goal): ReadonlyArray<{ readonly method: Method; readonly until: string | null }> => [
-  ...Arr.map(past, (one) => ({ method: one, until: one.until })),
-  ...(method === null ? [] : [{ method, until: null }]),
-]
 
 // Its days, read for what is tried. One not done, or not to its whole length when a target was brought
 // down, is still open today, excused in bed, or away unless the trip is what it is about, else a miss
@@ -211,39 +201,72 @@ export interface Comeback {
   readonly weeks: readonly [Rate, Rate]
 }
 
-interface Block {
-  readonly to: string
-  readonly rate: Rate
-}
-
-// Seven days of a goal, its actions together, under the method followed on the last of them; none: too
-// few of these days, at home and well, are known
-const blockIn =
+// A goal's days, its actions together, under the method followed on the last of them; nothing due: too few
+// of these days, at home and well, are known
+const rateIn =
   ({ goal, known }: Read) =>
-  (days: Arr.NonEmptyReadonlyArray<string>): Option.Option<Block> => {
-    const to = Arr.lastNonEmpty(days)
-    const actions = pipe(
-      Arr.findFirst(
-        spansOf(goal),
-        ({ method, until }) => method.from <= to && (until === null || to <= until)
-      ),
-      Option.match({
-        onNone: () => [],
-        onSome: ({ method }) => Arr.map(method.actions, (action) => formsOf(method, action)),
-      })
-    )
-    const span = { from: Arr.headNonEmpty(days), to }
-    const weeks = pipe(
+  (span: Span): Rate => {
+    const actions = Option.match(methodOn(goal, span.to), {
+      onNone: () => [],
+      onSome: (method) => Arr.map(method.actions, (action) => formsOf(method, action)),
+    })
+    return pipe(
       actions,
       Arr.map((forms) =>
         weekOver(forms)(Arr.map(daysOf(forms, goal.ticks, known, span), atHome(known)))
       ),
-      Arr.filter(({ judged }) => judged)
+      Arr.filter(({ judged }) => judged),
+      Arr.map(({ rate }) => rate),
+      sumOf
     )
-    return weeks.length === 0
-      ? Option.none()
-      : Option.some({ to, rate: sumOf(Arr.map(weeks, ({ rate }) => rate)) })
   }
+
+// Its rows of seven days, the last one whole
+const rowsIn = (span: Span): ReadonlyArray<Span> =>
+  pipe(
+    Arr.chunksOf(daysIn(span), 7),
+    Arr.filter((days) => days.length === 7),
+    Arr.map((days) => ({ from: Arr.headNonEmpty(days), to: Arr.lastNonEmpty(days) }))
+  )
+
+const HELD = 0.8
+const FEWEST_DAYS = 4
+
+// Seven days of a goal. held: at 80 % of what they asked; null, passed over: they say too little, or are
+// short of it with a method begun in them
+export interface GoalWeek {
+  readonly to: string
+  readonly rate: Rate
+  readonly held: boolean | null
+}
+
+// Read up to the last day a method was followed in it, the goal closed after that; closed all along, it
+// is lost
+const weekIn =
+  (one: Read) =>
+  ({ from, to }: Span): GoalWeek =>
+    Option.match(
+      Arr.findLast(daysIn({ from, to }), (day) => Option.isSome(methodOn(one.goal, day))),
+      {
+        onNone: () => ({ to, rate: sumOf([]), held: false }),
+        onSome: (last) => {
+          const rate = rateIn(one)({ from, to: last })
+          const share = daysBetween(from, last) + 1 < FEWEST_DAYS ? null : shareOf(rate)
+          const isCut = Arr.some(
+            methodsOf(one.goal),
+            (method) => from < method.from && method.from <= last
+          )
+          return {
+            to,
+            rate,
+            held: share === null || (isCut && share < HELD) ? null : share >= HELD,
+          }
+        },
+      }
+    )
+
+export const weeksIn = (one: Read, span: Span): ReadonlyArray<GoalWeek> =>
+  Arr.map(rowsIn(span), weekIn(one))
 
 // The days something was changed, the latest first: an action given another form, a challenge begun, a
 // method in place of another
@@ -262,35 +285,38 @@ const changesOf = (goal: Goal): ReadonlyArray<string> => {
 
 const WEEKS_BEFORE = 4
 
-// Under half before the change, over two weeks at least of the four, then two weeks in a row at 80 %
+// The weeks before a change, when a rhythm was lost over them: under half, over two at least of the four
+const lostBefore =
+  (one: Read) =>
+  (since: string): Option.Option<Rate> => {
+    const span = { from: addDays(since, -7 * WEEKS_BEFORE), to: addDays(since, -1) }
+    const told = Arr.filter(Arr.map(rowsIn(span), rateIn(one)), ({ due }) => due > 0)
+    const before = sumOf(told)
+    return told.length >= 2 && (shareOf(before) ?? 1) < 0.5 ? Option.some(before) : Option.none()
+  }
+
+// The days of the changes that came after a rhythm was lost, the latest first
+export const lostRhythms = (one: Read): ReadonlyArray<string> =>
+  Arr.filter(changesOf(one.goal), (since) => Option.isSome(lostBefore(one)(since)))
+
+// Then two weeks in a row at 80 %
 const comebackSince =
   (one: Read) =>
-  (since: string): Option.Option<Comeback> => {
-    const blocksIn = (from: string, to: string) =>
-      pipe(
-        Arr.chunksOf(daysIn({ from, to }), 7),
-        Arr.filter((days) => days.length === 7),
-        Arr.map(blockIn(one)),
-        Arr.getSomes
+  (since: string): Option.Option<Comeback> =>
+    Option.flatMap(lostBefore(one)(since), (before) => {
+      const weeks = weeksIn(one, { from: since, to: one.known.today })
+      const told = Arr.filter(weeks, ({ held }) => held !== null)
+      return pipe(
+        Arr.zip(told, Arr.drop(told, 1)),
+        Arr.findFirst(([first, second]) => first.held === true && second.held === true),
+        Option.map(([first, second]) => ({
+          since,
+          on: second.to,
+          before,
+          weeks: [first.rate, second.rate],
+        }))
       )
-    const earlier = blocksIn(addDays(since, -7 * WEEKS_BEFORE), addDays(since, -1))
-    const before = sumOf(Arr.map(earlier, ({ rate }) => rate))
-    if (earlier.length < 2 || (shareOf(before) ?? 1) >= 0.5) {
-      return Option.none()
-    }
-    const holds = ({ rate }: Block) => (shareOf(rate) ?? 0) >= 0.8
-    const later = blocksIn(since, one.known.today)
-    return pipe(
-      Arr.zip(later, Arr.drop(later, 1)),
-      Arr.findFirst(([first, second]) => holds(first) && holds(second)),
-      Option.map(([first, second]) => ({
-        since,
-        on: second.to,
-        before,
-        weeks: [first.rate, second.rate],
-      }))
-    )
-  }
+    })
 
 // The rhythm a goal found again, after the latest of its changes that tells; null: none
 export const comebackOf = (one: Read): Comeback | null =>

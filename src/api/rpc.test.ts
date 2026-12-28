@@ -392,6 +392,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
                 api.StartChallenge({ id, action: id, lever: 'move_slot', idea: 'Le matin.' })
               ),
               Effect.flip(api.Remember({ text: 'appeler le kiné demain' })),
+              Effect.flip(api.Progression()),
             ])
           )
           expect(Arr.map(refused, (refusal) => refusal.message)).toStrictEqual([
@@ -402,8 +403,23 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             ...Arr.replicate('La partie Objectifs est éteinte. Rallume-la dans les Réglages.', 5),
             'La partie Mémoire est éteinte. Rallume-la dans les Réglages.',
+            'La partie Progression est éteinte. Rallume-la dans les Réglages.',
           ])
         })
+    )
+
+    test.effect('leads from the goals to the levels while they are on', () =>
+      Effect.gen(function* () {
+        const leads = Effect.map(
+          run(client, (api) => api.Goals()),
+          ({ progression }) => progression
+        )
+        yield* parts(client, ['goals'])
+        expect(yield* leads).toBe(false)
+        yield* parts(client, ['goals', 'game'])
+        expect(yield* leads).toBe(true)
+        yield* parts(client, [])
+      })
     )
 
     test.effect(
