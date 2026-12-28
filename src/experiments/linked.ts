@@ -1,0 +1,49 @@
+import { Array as Arr, Option, String as Str } from 'effect'
+
+import type { Read } from '../goals/adherence.ts'
+import { doseOf, inputOf } from '../goals/goal.ts'
+import type { Action, ActionInput } from '../goals/goal.ts'
+import { MOMENT_CUES, momentOf } from '../goals/levers.ts'
+import { fold } from '../words.ts'
+
+import type { Experiment } from './experiment.ts'
+
+// The goal a trial is judged by, without I/O: which it can be, and what a change kept would put in it
+
+// Those it can be: open, with a method
+export const offeredIn = (goals: ReadonlyArray<Read>) =>
+  Arr.filter(goals, ({ goal }) => goal.state.kind === 'open' && goal.method !== null)
+
+// An action at another moment, as the goals' own form of it
+export interface Move {
+  readonly goal: Experiment['id']
+  readonly action: Action
+  readonly to: ActionInput & { readonly dose: ReturnType<typeof doseOf> }
+}
+
+const only = <A>(all: ReadonlyArray<A>): Option.Option<A> =>
+  all.length === 1 ? Arr.head(all) : Option.none()
+
+// The one action of its goal, at the one moment the change names among the three the app offers; null: it
+// names none or several, the goal has several actions, or its action is there already, or at no moment
+export const moveOf = (
+  { measure, intervention }: Pick<Experiment, 'intervention' | 'measure'>,
+  offered: ReadonlyArray<Read>
+): Move | null =>
+  Option.getOrNull(
+    Option.gen(function* () {
+      const { goal } = yield* Arr.findFirst(
+        offered,
+        (one) => 'goal' in measure && one.goal.id === measure.goal
+      )
+      const said = fold(intervention)
+      const [moment, cue] = yield* only(
+        Arr.filter(MOMENT_CUES, ([, words]) => Str.includes(fold(words))(said))
+      )
+      const action = yield* Option.filter(only(goal.method?.actions ?? []), (one) => {
+        const now = momentOf(one.cue)
+        return now !== null && now !== moment
+      })
+      return { goal: goal.id, action, to: { ...inputOf(action), dose: doseOf(action), cue } }
+    })
+  )
