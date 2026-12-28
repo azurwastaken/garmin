@@ -661,6 +661,11 @@ describe('a goal judged', () => {
     // On its first day at the earliest, the next one still to reach
     const one = [...milestone('2026-11-01'), ...milestone(null)]
     expect(verdict({ ...stuck, milestones: one })).toStrictEqual({ kind: 'keep' })
+    // Whatever moment its action was given since
+    const action = actionOf(null, { from: '2026-11-10', cue: 'le soir' })
+    const former = [{ ...actionOf(null, { from: '2026-11-01' }), until: '2026-11-09' }]
+    const method = { ...methodOf(action, former), from: '2026-11-01' }
+    expect(verdict({ ...stuck, method, milestones: one })).toStrictEqual({ kind: 'keep' })
     // Reached before it, or not yet, it says nothing: the measure does
     expect(verdict({ ...stuck, milestones: milestone('2026-10-31') })).toMatchObject({
       because: 'no-result',

@@ -103,6 +103,9 @@ describe('why it slipped', () => {
       action: PLAY,
       day: '2026-12-26',
     })
+    // In bed on the last two days: of the one before them
+    const late = new Set(['2026-12-25', '2026-12-26'])
+    expect(asked({}, knownOn(SUNDAY, { resting: late }))?.day).toBe(THURSDAY)
     // Begun on the Thursday evening
     const young = methodOf([playing({ from: THURSDAY })], { from: THURSDAY })
     expect(asked({ method: young })).toBeNull()
@@ -253,13 +256,16 @@ describe('what the goals in front ask', () => {
     expect(front(all)).toBeNull()
     // A whole week on it, and it can be said
     expect(front(all, knownOn('2026-12-28'))).toMatchObject({ planned: 340 })
-    // Four weeks each with a day ill, then three of the four
-    const ill = (...days: ReadonlyArray<string>) =>
-      knownOn('2026-12-21', { resting: new Set(days) })
+    // A day ill in each of three weeks and a day away in the last, then the first of them whole: the
+    // piano, held three times of four at home, says it
+    const lost = (...ill: ReadonlyArray<string>) =>
+      knownOn('2026-12-21', {
+        resting: new Set(ill),
+        away: new Map([['2026-12-15', 'travel']]),
+      })
     const both = [piano({ ticks: played }), reading({ ticks: read })]
-    const each = ['2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15']
-    expect(front(both, ill(...each))).toBeNull()
-    expect(front(both, ill(...Arr.drop(each, 1)))).not.toBeNull()
+    expect(front(both, lost('2026-11-24', '2026-12-01', '2026-12-08'))).toBeNull()
+    expect(front(both, lost('2026-12-01', '2026-12-08'))).toMatchObject({ on: PIANO })
   })
 
   test('of every action that asks minutes, and of no other', () => {
@@ -354,13 +360,20 @@ describe('what to try', () => {
     })
 
     test('said of an older form, it says nothing of this one', () => {
-      const now = playing({ from: '2026-12-13', cue: 'après le dîner' })
-      const method = methodOf([now], { former: [{ ...playing(), until: '2026-12-12' }] })
       const skips = said('no_time', ...MISSED)
-      expect(lever({ method, ticks: THREE, skips })).toBeNull()
-      expect(causesOf(judged(pianoGoal({ method, skips }), knownOn(THURSDAY)), now)).toStrictEqual([
-        { why: 'no_time', times: 1 },
-      ])
+      // Another dose goes on with the one before; another moment begins again, its first day undone
+      const forms = [
+        playing({ from: '2026-12-13', dose: { ...DOSE, target: 40 } }),
+        playing({ from: MISSED[1], cue: 'après le dîner' }),
+      ]
+      for (const now of forms) {
+        const former = [{ ...playing(), until: addDays(now.from, -1) }]
+        const goal = { method: methodOf([now], { former }), ticks: THREE, skips }
+        expect(lever(goal)).toBeNull()
+        expect(causesOf(judged(pianoGoal(goal), knownOn(THURSDAY)), now)).toStrictEqual([
+          { why: 'no_time', times: 1 },
+        ])
+      }
     })
 
     test('no time again: the next moment, then a time less a week', () => {
@@ -515,6 +528,9 @@ describe('what to try', () => {
       expect(lever({ ticks: since('kkks... kks....') })?.kind).toBe('lower_target')
       expect(lever({ ticks: since('kkks... kkss...') })).toBeNull()
       expect(lever({ ticks: since('sss.... sss....') })).toBeNull()
+      // Four of six, 67 %
+      const method = methodOf([playing({ per_week: 3 })])
+      expect(lever({ method, ticks: since('ss..... ss.....') })).toBeNull()
     })
 
     test('nothing of a week away or in bed, nor of a form under two weeks old, nor at its floor', () => {
@@ -534,7 +550,7 @@ describe('what to try', () => {
       const back = lever({ ticks: since('kkktt.. tttt...') }, knownOn(THURSDAY, { away: three }))
       expect(back?.fact).toBe('Tu as tenu 6 séances sur 8 et fait 2 h sur 6 h.')
       const young = methodOf([playing({ from: '2026-12-11' })], {
-        former: [{ ...playing({ cue: 'le soir' }), until: '2026-12-10' }],
+        former: [{ ...playing({ dose: { ...DOSE, target: 50 } }), until: '2026-12-10' }],
       })
       expect(lever({ method: young, ticks: since('tttt... tttt...') })).toBeNull()
       const low = methodOf([playing({ dose: { unit: 'min', target: 45, short: 10, step: 40 } })])
@@ -621,6 +637,9 @@ describe('what to try', () => {
     expect(lever({ ticks, milestones, next_step: 'Les huit premières mesures' })).toBeNull()
     expect(lever({ ticks })).toBeNull()
     expect(lever({ ticks: THREE, milestones })).toBeNull()
+    // One of these three in bed: two of four at home
+    const ill = knownOn(THURSDAY, { resting: new Set(['2026-12-21']) })
+    expect(lever({ ticks: THREE, milestones }, ill)?.kind).toBe('define_next_step')
     // Four of seven, 57 %
     const method = methodOf([playing({ per_week: 7 })])
     const four = ticksFrom('2026-11-26', 'kkkk... kkkk... kkkk... kkkk...')
@@ -649,7 +668,9 @@ describe('what to try', () => {
     const hard = hardUntil(HARD)
 
     test('the short version comes first on them', () => {
-      const found = lever({ ticks }, knownOn(THURSDAY, { hard }))
+      // Today, after a short night, is none of them
+      const known = knownOn(THURSDAY, { hard: new Map([...hard, [THURSDAY, true]]) })
+      const found = lever({ ticks }, known)
       expect(words(found)).toStrictEqual([
         'auto_short',
         'Sur 56 jours, tu as tenu 4 séances sur 12 les jours de nuit courte ou de grosse séance de sport, et 23 sur 28 les autres jours.',
@@ -713,6 +734,12 @@ describe('what to try', () => {
         expect(under(knownOn(THURSDAY, { hard, resting: new Set([day]) }))).toBeNull()
         expect(under(knownOn(THURSDAY, { hard, away: new Map([[day, 'travel']]) }))).toBeNull()
       }
+      // Begun on the first of them: gone by undone, that day is not one
+      const method = methodOf([playing({ from: FIRST })], { from: FIRST })
+      const begun = (noted: Goal['ticks']) =>
+        lever({ method, ticks: noted }, knownOn(THURSDAY, { hard }))
+      expect(begun(ticks)?.kind).toBe('auto_short')
+      expect(begun(Arr.drop(ticks, 1))).toBeNull()
       const plain = methodOf([playing({ dose: null })])
       expect(lever({ method: plain, ticks }, knownOn(THURSDAY, { hard }))).toBeNull()
     })
@@ -785,6 +812,10 @@ describe('what to try', () => {
       const skips = said('no_time', '2026-12-19', '2026-12-20', '2026-12-22')
       const young = methodOf([playing({ from: '2026-12-18' })], { from: '2026-12-18' })
       expect(lever({ method: young, skips })).toBeNull()
+      // Held but short, beside an action begun on the Monday
+      const beside = methodOf([playing(), playing({ id: SING, from: '2026-12-21' })])
+      const short = ticksFrom('2026-12-10', 'tttt... tttt...')
+      expect(lever({ method: beside, ticks: short })).toBeNull()
       const measure = { label: 'Morceaux', unit: '', start: 0, target: 5 }
       const stuck = { measure: { ...measure, values: [{ day: '2026-12-20', value: 0 }] } }
       const ticks = ticksFrom('2026-11-23', 'tttt... tttt... tttt... tttt... ttt')

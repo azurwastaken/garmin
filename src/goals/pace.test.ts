@@ -38,10 +38,11 @@ describe('where the present pace leads', () => {
   test('over the days at home and well, half of them at least', () => {
     const weeks = (count: number) => daysIn({ from: FIRST, to: addDays(FIRST, 7 * count - 1) })
     const pace = { kind: 'volume', amount: 2685.71, unit: 'min' }
-    // The first week or two in bed or away: the others were as good
+    // The first week in bed, or two away and busier: the others alone tell it
     expect(paceWith({ ticks }, { resting: new Set(weeks(1)) })).toStrictEqual(pace)
     const away = new Map(Arr.map(weeks(2), (day) => [day, 'holiday'] as const))
-    expect(paceWith({ ticks }, { away })).toStrictEqual(pace)
+    const busy = [...ticksFrom(FIRST, 'kkkkkkk kkkkkkk'), ...Arr.drop(ticks, 6)]
+    expect(paceWith({ ticks: busy }, { away })).toStrictEqual(pace)
     // Fifteen days of the 28 say too little of the others
     const resting = new Set([...weeks(2), '2026-12-10'])
     expect(paceWith({ ticks }, { resting })).toBeNull()

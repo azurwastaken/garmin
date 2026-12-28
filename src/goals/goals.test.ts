@@ -307,7 +307,13 @@ layer(goalsOver(signedIn))('Goals', (test) => {
       )
       expect(yield* service.views).toStrictEqual(before)
 
-      const saved = yield* service.challenge(goal.id, read)
+      // Taken up on two devices at once, it begins once
+      const [[saved], refused] = yield* Effect.partition(
+        Arr.replicate(read, 2),
+        (asked) => service.challenge(goal.id, asked),
+        { concurrency: 2 }
+      )
+      expect(refused).toMatchObject([{ _tag: 'ChangeRefused' }])
       expect(saved).toMatchObject({
         method: {
           actions: [{ id: action, from: '2027-02-22', cue: 'après le déjeuner', per_week: 5 }],
@@ -449,6 +455,10 @@ layer(goalsOver(signedIn))('the variants of an action', (test) => {
       expect(yield* service.views).toStrictEqual(before)
       const run = Arr.last(claude.runs)
       expect(run._tag === 'Some' && Str.includes(run.value.input, 'après le café')).toBe(true)
+      // None of the meals' metrics while nutrition is off
+      const schema = run._tag === 'Some' ? Arr.join(run.value.args, ' ') : ''
+      expect(schema).toContain('bedtime')
+      expect(schema).not.toContain('protein_g')
       expect(yield* Effect.exit(service.vary(goal.id, instantOf(0)))).toStrictEqual(
         Exit.fail(
           expect.objectContaining({ message: 'Cette action n’est plus dans la méthode suivie.' })

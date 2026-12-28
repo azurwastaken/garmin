@@ -220,6 +220,10 @@ describe('a challenge', () => {
     expect(daily('.kkkkk', '2026-12-28')).toMatchObject({ rate: { done: 5, due: 6 } })
     // Ill on the Tuesday besides
     expect(daily('..kkkkk', '2026-12-27', resting('2026-12-22'))).toMatchObject({ state: 'won' })
+    // In bed on its first day, it asks the six after it
+    expect(daily('.kkkkk', '2026-12-28', resting(MONDAY))).toMatchObject({
+      rate: { done: 5, due: 6 },
+    })
     // Done on its first day, it asks the seven
     expect(daily('kkkkkk', '2026-12-28')).toMatchObject({ rate: { done: 6, due: 7 } })
   })
@@ -261,6 +265,11 @@ describe('a challenge', () => {
     expect(all('2026-12-24', { method: moved, ticks })[0]?.before).toStrictEqual({
       done: 2,
       due: 5,
+    })
+    // In bed on one of the two, which counts no more: one of the six others
+    expect(all(MONDAY, { ticks }, resting('2026-12-16'))[0]?.before).toStrictEqual({
+      done: 1,
+      due: 4,
     })
     // Four days in bed or away: too few of the seven are known, the two done among them
     const four = daysIn({ from: '2026-12-17', to: '2026-12-20' })
@@ -437,8 +446,9 @@ describe('a rhythm found again', () => {
   test('weeks nobody can tell are passed over, before and since', () => {
     const inBed = (from: string, days: number) =>
       resting(...Arr.makeBy(days, (n) => addDays(from, n)))
-    // One in bed then a good one are not two in a row; one between two good ones breaks nothing
-    expect(comeback(`${BEFORE} ....... kkkk...`, {}, inBed(CHANGED, 7))).toBeNull()
+    // One in bed then a good one are not two in a row, whatever was done in bed; one between two good
+    // ones breaks nothing
+    expect(comeback(`${BEFORE} kkkk... kkkk...`, {}, inBed(CHANGED, 7))).toBeNull()
     const earlier = '2026-12-03'
     const three = {
       challenges: [challenge({ from: earlier })],
