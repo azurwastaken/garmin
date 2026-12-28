@@ -151,7 +151,7 @@ describe('TrialForm', () => {
     }).pipe(over(layer('/essais')))
   })
 
-  test.effect('saves once however often it is tapped, its fields held meanwhile', () => {
+  test.effect('saves once however often it is tapped, the field in use left its focus', () => {
     const answered = Latch.makeUnsafe()
     const { called, layer } = trialsAppOf({
       today: TODAY,
@@ -163,7 +163,7 @@ describe('TrialForm', () => {
       yield* play.click(save)
       yield* play.expect(save).toHaveAttribute('aria-disabled', 'true')
       yield* play.expect(save).toBeFocused()
-      yield* play.expect(field('Nom de l’essai')).toHaveAttribute('disabled', '')
+      yield* play.expect(Locator.attr('disabled', '')).toBeAbsent()
       yield* play.click(save)
       assert.deepStrictEqual(play.root.emitted, [{ _tag: 'Sent' }])
       yield* answered.open

@@ -59,6 +59,10 @@ main .trial-body :is(.cta, .primary, .secondary) {
 .trial-days {
   padding-block: 8px;
 }
+.trial-days > .coach-foot > h3 {
+  font: 700 16px/1.45 var(--sans);
+  letter-spacing: normal;
+}
 .trial-cells {
   display: grid;
   grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
@@ -133,7 +137,7 @@ main .trial-body :is(.cta, .primary, .secondary) {
 .trial-gap > b {
   margin-left: auto;
   color: var(--place-ink);
-  font: 700 16px/1.42 var(--sans);
+  font: 700 16px/1.45 var(--sans);
   text-align: right;
 }
 
@@ -172,12 +176,12 @@ main .trial-body :is(.cta, .primary, .secondary) {
 .trial-rows .icon {
   flex: none;
 }
-.trial-body .card.trial-others {
+main .trial-body .card.trial-others {
   gap: 4px;
   padding-block: 20px 4px;
 }
 .trial-others a {
-  min-height: 74px;
+  min-height: 72px;
   font-size: 15px;
 }
 
@@ -200,9 +204,23 @@ main .trial-body :is(.cta, .primary, .secondary) {
 .trial-confirm > .coach-actions {
   column-gap: 20px;
 }
+@media (max-width: 365px) {
+  .trial-confirm > .coach-actions {
+    column-gap: 8px;
+  }
+  .trial-confirm > .coach-actions > .game-link {
+    font-size: 14px;
+  }
+}
 @media (max-width: 359px) {
   .trial-figure > b {
     font-size: 28px;
+  }
+  .trial-body .coach-actions {
+    column-gap: 8px;
+  }
+  main .trial-body .coach-actions > :is(.cta, .primary, .secondary) {
+    padding-inline: 12px;
   }
 }
 /* The others after the figures on a phone, beside them where there is room */
@@ -240,10 +258,13 @@ main .trial-body :is(.cta, .primary, .secondary) {
   .trial-grid {
     gap: 24px;
   }
+  .trial-status + .trial-body {
+    margin-top: 24px;
+  }
 }
 @media (min-width: 1260px) {
   .trial-others a {
-    min-height: 56px;
+    min-height: 48px;
   }
   .trial-others a > span {
     display: flex;

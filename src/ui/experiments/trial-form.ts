@@ -148,7 +148,6 @@ const TrialFormNoDeps = Html.component({
           .ref(Input.at(field))
           .attrs({ type: 'text', ...attrs, 'aria-invalid': invalid(field) })
           .value(typed[field])
-          .disabled(pending)
           .on('input', ({ value }) => changed(field)(value))
       )
     const area = (field: Field, label: string, attrs: Readonly<Record<string, string>>) =>
@@ -158,7 +157,6 @@ const TrialFormNoDeps = Html.component({
           .ref(Area.at(field))
           .attrs({ rows: '2', ...attrs, 'aria-invalid': invalid(field) })
           .value(typed[field])
-          .disabled(pending)
           .on('input', ({ value }) => changed(field)(value))
       )
     const choice = (
@@ -174,7 +172,6 @@ const TrialFormNoDeps = Html.component({
           .ref(Choice.at(field))
           .attr('aria-invalid', invalid(field))
           .value(value)
-          .disabled(pending)
           .on('change', (event) => chosen(event.value))
           .children(
             Arr.map(options, ([key, words]) => h.option.key(key).attr('value', key).children(words))
