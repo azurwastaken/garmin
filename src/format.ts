@@ -42,13 +42,14 @@ export const hours = (seconds: number | null | undefined) => {
   return `${Math.floor(minutes / 60)} h ${Str.padStart(String(minutes % 60), 2, '0')}`
 }
 
-// « 9 h 05 », « 45 g », « 3 sur 10 », « 58 à 70 », « 9 × 4 min », « 11 avril », « d’habitude 64 »: a
-// figure kept on one line in a sentence, with its unit, its month or what it is held against
+// « 9 h 05 », « 45 g », « 3 sur 10 », « 58 à 70 », « 9 × 4 min », « 11 avril », « d’habitude 64 »,
+// « niveau 3 »: a figure kept on one line in a sentence, with its unit, its month or what it is held
+// against
 export const unbroken = (text: string) =>
   pipe(
     text,
     Str.replaceAll(
-      /(\d) (h|kcal|kg|mg|g|min|km|ms|m|bpm|%|jours?|nuits?|semaines?|mois|ans?)(?!\p{L})/gu,
+      /(\d) (h|kcal|kg|mg|g|min|km|ms|m|bpm|%|fois|jours?|nuits?|semaines?|mois|ans?)(?!\p{L})/gu,
       '$1\u00A0$2'
     ),
     Str.replaceAll(
@@ -57,7 +58,7 @@ export const unbroken = (text: string) =>
     ),
     Str.replaceAll(/(\d\u00A0h) (\d\d)(?!\d)/gu, '$1\u00A0$2'),
     Str.replaceAll(/(\d) (à|sur|×) (?=\d)/gu, '$1\u00A0$2\u00A0'),
-    Str.replaceAll(/(d’habitude) (?=\d)/gu, '$1\u00A0')
+    Str.replaceAll(/(d’habitude|niveau|fois sur) (?=\d)/gu, '$1\u00A0')
   )
 
 // 1:02:05 or 42:05, from seconds

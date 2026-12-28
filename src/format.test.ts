@@ -140,6 +140,8 @@ describe('a figure and its unit', () => {
     ['encore 64 jours, le 1er mai', 'encore 64\u00A0jours, le 1er\u00A0mai'],
     ['11 avr. ou 26 décembre 2026', '11\u00A0avr. ou 26\u00A0décembre 2026'],
     ['62 ms, d’habitude 64', '62\u00A0ms, d’habitude\u00A064'],
+    ['Encore 4 h 25 pour le niveau 3.', 'Encore 4\u00A0h\u00A025 pour le niveau\u00A03.'],
+    ['Tu as atteint 45 min 8 fois sur 10.', 'Tu as atteint 45\u00A0min 8\u00A0fois sur\u00A010.'],
   ] as const)('keeps « %s » together', ([text, kept]) => {
     expect(unbroken(text)).toBe(kept)
   })

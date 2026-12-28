@@ -2,7 +2,7 @@ import { Array as Arr, Option, String as Str } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { addDays, mondayOf } from '../../days.ts'
-import { dayLabel, spanWords } from '../../format.ts'
+import { dayLabel, spanWords, unbroken } from '../../format.ts'
 import { isDone, weeksOf } from '../../goals/adherence.ts'
 import type {
   ActionAdherence,
@@ -110,7 +110,7 @@ const Measures = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek) => {
 const Step = <M>(h: Html.H<M>, step: NonNullable<Block<M>['step']>, dose: Dose) => {
   const { why, act } = adviceWords(step.advice, dose)
   return h.div.class('dose-suggestion').children(
-    h.p.class('dose-text').children(why),
+    h.p.class('dose-text').children(unbroken(why)),
     h.button
       .attrs({ type: 'button', 'aria-disabled': held(step.pending) })
       .class('secondary')

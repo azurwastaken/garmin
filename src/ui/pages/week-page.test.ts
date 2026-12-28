@@ -195,7 +195,9 @@ describe('WeekPage', () => {
         .expect(HtmlLocator.role('heading', { name: 'La semaine prochaine', level: 2 }))
         .toExist()
       yield* play.expect(Locator.text('Rien à changer, continue sur ce rythme.')).toExist()
-      yield* play.expect(Locator.text('1 séance manquée, charge à 0,4 fois ta moyenne.')).toExist()
+      yield* play
+        .expect(Locator.text('1 séance manquée, charge à 0,4\u00A0fois ta moyenne.'))
+        .toExist()
 
       yield* play
         .expect(HtmlLocator.role('img', { name: /^Heures en mouvement par semaine/u }))

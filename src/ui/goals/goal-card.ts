@@ -4,7 +4,7 @@ import { Html, HtmlCommand } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
-import { shortDate, withYear } from '../../format.ts'
+import { shortDate, unbroken, withYear } from '../../format.ts'
 import { shareOf } from '../../goals/adherence.ts'
 import type { Verdict } from '../../goals/adherence.ts'
 import { actionWords, amountWords, doseOf, PlanJson } from '../../goals/goal.ts'
@@ -160,7 +160,7 @@ const Ring = (h: H, share: number | null, percent: string) =>
 
 const Held = (h: H, goal: GoalView, followed: NonNullable<GoalView['followed']>, today: string) => {
   const { month } = followed.adherence
-  const since = withYear(shortDate, followed.from, today)
+  const since = unbroken(withYear(shortDate, followed.from, today))
   return h.div.children(
     h.div
       .class('goal-held')

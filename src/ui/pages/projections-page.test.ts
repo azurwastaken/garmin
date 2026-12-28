@@ -221,7 +221,7 @@ describe('ProjectionsPage', () => {
             (node) => Locator.textOf(node)
           ),
           [
-            'Ta charge est à 1,05 fois ton habitude, là où la forme se construit.',
+            unbroken('Ta charge est à 1,05 fois ton habitude, là où la forme se construit.'),
             unbroken(
               'Avec les séances prévues, elle sera à 1,6 fois ton habitude le dimanche 6 décembre, en plein pic. Allège une séance.'
             ),
