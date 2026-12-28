@@ -368,7 +368,7 @@ export const openOf = (goal: Goal): Result.Result<OpenGoal, string> =>
   isOpen(goal) ? Result.succeed(goal) : Result.fail(CLOSED)
 
 // One id no other in `taken` holds
-const freeInstant = (taken: ReadonlySet<string>, at: number): Instant =>
+export const freeInstant = (taken: ReadonlySet<string>, at: number): Instant =>
   pipe(
     freeInstants(taken, at, 1),
     Arr.head,

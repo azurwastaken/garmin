@@ -12,6 +12,10 @@ import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { helpingOf, ReadFoodJson } from '../food/food.ts'
 import { game } from '../game/game.ts'
+import type { SeasonReport } from '../game/season-report.ts'
+import { SeasonEditJson } from '../game/season.ts'
+import { Seasons } from '../game/seasons.ts'
+import type { SeasonsView } from '../game/seasons.ts'
 import { COURSE_ACTIVITIES } from '../garmin/course-builder.ts'
 import { GarminCourses } from '../garmin/courses.ts'
 import { GarminLogin } from '../garmin/login.ts'
@@ -1465,6 +1469,59 @@ const progressionTool = tool(
   { handler: () => game }
 )
 
+const SeasonId = InstantSchema.annotate({ description: 'The season (seasons)' })
+
+const seasonsTool = tool(
+  {
+    name: 'seasons',
+    title: 'Read the seasons',
+    description:
+      "The user's seasons (data/seasons.json), blocks of 4 to 16 weeks. Without id, as of today: head (the one under way, else the next, else the last over) with where it stands (time), the titles of its goals in front (focus) and its tests (bosses: ahead, defeated, missed or missing, with what was done of what is asked before each, prep); ahead and past, the others; choices, the goals, races and milestones a season may take, by ref. With the id of one that is over, its review: times held, changes, tests, records; null before its end. How each is read: guide progression.",
+    method: 'GET',
+    path: '/seasons',
+    tags: ['goals'],
+    readOnly: true,
+    openWorld: false,
+    feature: 'game',
+  },
+  {
+    input: Schema.Struct({
+      id: opt(SeasonId.annotate({ description: 'One that is over, for its review' })),
+    }),
+    handler: ({ id }) =>
+      Effect.flatMap(Seasons, (seasons) =>
+        id === undefined
+          ? Effect.map(seasons.view, (view): SeasonsView | SeasonReport | null => view)
+          : seasons.report(id)
+      ),
+  }
+)
+
+const saveSeason = tool(
+  {
+    name: 'save_season',
+    title: 'Create or change a season',
+    description:
+      'Without id: a new season, from its name, from and to (28 to 112 days, none of them in another season) and, when there are some, the goals in front, its tests and a note. With the id seasons gives it: what is given replaces what was there, each list whole, and the rest stays; review, what the user keeps of it, once its last day is over. What is added is a ref of the choices seasons gives, still open on the first day. Write it once agreed with the user. Returns the season.',
+    method: 'POST',
+    path: '/seasons',
+    tags: ['goals'],
+    readOnly: false,
+    destructive: true,
+    openWorld: false,
+    feature: 'game',
+  },
+  {
+    input: Schema.Struct({
+      id: opt(
+        SeasonId.annotate({ description: 'A season to change (seasons); none for a new one' })
+      ),
+      ...SeasonEditJson.fields,
+    }),
+    handler: ({ id = null, ...edit }) => Seasons.use((seasons) => seasons.save(id, edit)),
+  }
+)
+
 // --- The nutrition plan agreed with the user, the weight trend against it, the supplements and
 // the peak weight
 
@@ -2091,6 +2148,8 @@ const all = [
   logGoal,
   saveMilestone,
   progressionTool,
+  seasonsTool,
+  saveSeason,
   nutritionPlan,
   setNutritionPlan,
   nutritionToday,
@@ -2121,7 +2180,7 @@ export const INSTRUCTIONS = `You are the staff of one endurance athlete (coach, 
 - Reply in French. Days and clocks are Europe/Paris.
 - Only the tools listed exist: a part of the app that is off has none, nor a guide topic. Never suggest a tool that is not listed.
 - Read before you write: check the data (and sync_status when it looks stale) before advising.
-- Agree with the athlete before any write to Garmin (workouts, courses: use dry_run to show what would change) or to a plan (nutrition, supplements, strength, races, a goal's method): show it, and write it once they say yes. Writes to the journal, the memory, caffeine, meals, foods and a goal's days log what the athlete just told you.
+- Agree with the athlete before any write to Garmin (workouts, courses: use dry_run to show what would change) or to a plan (nutrition, supplements, strength, races, a goal's method, a season): show it, and write it once they say yes. Writes to the journal, the memory, caffeine, meals, foods and a goal's days log what the athlete just told you.
 - When they say something to remember and remember is listed, keep it in their words, and say back the date it was given, or that it has none.
 - A blood test, when log_blood_test is listed: show the athlete the lines you read from the lab's report, and save them only once they have checked them; then read blood_tests and give its levels, changes and notes as they are, and what to ask the doctor. Never a diagnosis.
 - A morning starts with morning_check when it is listed, the home page's own verdict and decision: give its decision.text as it is, then its why; go deeper (those listed of sleep_insights, body_history and caffeine_today) only when asked. When the athlete says they are ill, injured or away, set_status when it is listed. Without morning_check, a morning starts with daily_readiness and planned_workouts, then those listed of sleep_insights, journal (or body_history) and caffeine_today.

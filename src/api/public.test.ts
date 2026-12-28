@@ -255,9 +255,11 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'remember',
           'save_goal',
           'save_milestone',
+          'save_season',
           'schedule_strength',
           'schedule_workout',
           'schema',
+          'seasons',
           'set_nutrition_plan',
           'set_status',
           'set_strength_program',
@@ -477,6 +479,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         ]) {
           expect(texts['progression']).toContain(steps)
         }
+        expect(texts['progression']).toContain('(28 to 112 days, both included, none of another')
         expect(yield* call('guide', { topic: 'everything' })).toMatchObject(refusal)
         // The models ship once, in guide, never in a description
         const shipped = Arr.join(
@@ -2080,6 +2083,46 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             expect((yield* read).feats).toStrictEqual([])
           })
         )
+      })
+    )
+
+    test.effect('writes a season, changes what is given of it, and tells it once it is over', () =>
+      Effect.gen(function* () {
+        const today = yield* parisToday
+        const dates = { from: addDays(today, -13), to: addDays(today, 70) }
+        expect(yield* call('save_season', dates)).toMatchObject({
+          isError: true,
+          message: 'Donne un nom à ta saison.',
+        })
+        const created = yield* call('save_season', { name: 'Hiver', ...dates })
+        const blank = { focus_goals: [], bosses: [], note: null, review: null }
+        expect(created).toMatchObject({ data: { name: 'Hiver', ...dates, ...blank } })
+        const { id } = created.data as { id: string }
+        const noted = yield* call('save_season', { id, note: 'Courir léger' })
+        const season = { name: 'Hiver', ...dates, ...blank, note: 'Courir léger', id }
+        expect(noted.data).toStrictEqual(season)
+        expect(yield* call('seasons', {})).toMatchObject({
+          data: {
+            today,
+            head: { season, time: { state: 'active', week: 2 } },
+            ahead: [],
+            past: [],
+          },
+        })
+        const kept = { id, review: 'Une bonne saison.' }
+        expect(yield* call('save_season', kept)).toMatchObject({
+          isError: true,
+          message: 'Le bilan s’écrit une fois la saison terminée.',
+        })
+        expect((yield* call('seasons', { id })).data).toBeNull()
+        const over = { from: addDays(today, -84), to: addDays(today, -1) }
+        yield* call('save_season', { ...kept, ...over })
+        expect(yield* call('seasons', { id })).toMatchObject({
+          data: { season: { ...over, review: { written_on: today, summary: kept.review } } },
+        })
+        // The parts of a season are counted, and each list is sent whole
+        const goals = Arr.map([1, 2, 3], (day) => `2026-10-0${day}T08:00:00.000Z`)
+        expect(yield* call('save_season', { id, focus_goals: goals })).toMatchObject(refusal)
       })
     )
 

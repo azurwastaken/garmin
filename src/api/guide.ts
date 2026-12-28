@@ -102,6 +102,7 @@ const WRITES: ReadonlyArray<Piece> = [
     ['goals'],
     "save_goal, save_milestone, start_method, adapt_action and log_goal write the user's goals, their milestones, methods, ticks and values"
   ),
+  within(['game'], "save_season writes the user's seasons, what is kept of each included"),
   within(['nutrition'], 'set_nutrition_plan writes the nutrition plan agreed with the user'),
   within(['nutrition'], 'set_supplements writes the supplements the user takes'),
   within(
@@ -172,6 +173,7 @@ Tables and views:
     '\n- races are not in SQL: list_races, get_race (files in data/races/: <slug>.gpx, <slug>.json, <slug>.plan.json).'
   ),
   within(['goals'], '\n- the goals are not in SQL: goals (file data/goals.json).'),
+  within(['game'], '\n- the seasons are not in SQL: seasons (file data/seasons.json).'),
   within(
     ['nutrition'],
     "\n- the nutrition plan is not in SQL: nutrition_plan, and nutrition_today for a day's target and the weight trend against it (file data/nutrition/plan.json)."
@@ -270,6 +272,14 @@ pillars: a level from 1 to 10 a domain, two a tier (Débutant, Régulier, Solide
 A level of the body falls after a quiet month or an illness: it says what the last days hold, no more. progress: how far on the way to the next level, under 1 until it is reached; gate: what that level asks, in one sentence; done: what was done, in one sentence, null while nothing stands out; window: the days read; metrics: the measure that leads, a goal's milestones, then those that move nothing (weeks with a session of endurance out of ${RANK_WEEKS}, VO2 max, estimated strength over the body's weight, days of 8,000 steps, days with a meal logged), each once it has data.
 records: goals, for each open goal practised: best_week, from its Monday (minutes and the times that gave them, or times alone when nothing is counted in minutes), the first when equal; longest_row, the most calendar weeks held in a row (a joker's week adds none), null before the first; longest, its longest session. lifts, for each exercise: the heaviest load lifted (a set missed is none) and the best estimated maximum, null when it is under that load.
 feats: six rare ones, those of a goal while goals is on, those of strength while it is. state: earned (on: the first day the data earned it), under_way (now of target, the closest to it) or unmeasured (nothing measures it yet); detail: what it asks, or what was done. first_boss: a milestone reached. habit_anchored: four finished weeks in a row at 80 % of what a goal asks, each read under the method and the times a week it began with, each of its days by what was asked that morning (a change counts by the days after it alone); passed over: a week mostly away or in bed, or short of it with a method begun in it; a week the goal was closed for is lost, one it was closed in is read up to that day, from four days on. comeback: a lost rhythm found again after a change (guide goals, nudge), its weeks and the four before it read the same way, once the second is over. hours_100: 100 h on one goal, once that day is over. strength_15bw: an estimated maximum of 1.5 times the body's weight (the last weigh-in up to that day, within 30 days) on a lift of several joints, once that day is over. strength_block_8w: the sessions a week the programme asks, eight finished weeks in a row, a week partly in bed, hurt or away asked its share, one mostly so passed over.`
+
+const SEASONS = `
+Seasons (data/seasons.json): a season is a name, from and to (28 to 112 days, both included, none of another's), the goals in front (focus_goals, two at most: a list of its own, that changes nothing in the goals), its tests (bosses, six at most: races, and milestones of a goal), a note and, once it is over, a review (summary). Nothing else of it is stored: what follows is worked out at each read, up to its last day and no further, so that it says the same a year after. A part of the app that is off hides what a season has of it, and takes nothing away.
+seasons without id: head: the season under way, else the next one, else the last one over; ahead: the others to come, the nearest first; past: the others over, the latest first.
+- time: state (ahead: in_days; active: week, the one under way, and left, the days after today; over) and weeks, counted from its first day, the last one what is left.
+- bosses, by day. defeated (on, time_s): a race by a run on its day over 90 % of its distance or more, the closest to it, its elapsed time the race's; a milestone by the day it was reached; as soon as it is known, up to the season's last day. Else ahead (in_days) until its day is over, then missed. missing: that race or milestone is no longer there. day: the race's or the milestone's own as it is now, null for a milestone without one, which may be won up to the season's last day. prep: what was done since the season's first day, up to a race's eve or a milestone's day, out of what is asked (asked: null once no more is asked than done): the days with a run, done or planned (runs), or the minutes or the times of the milestone's goal out of what its methods ask over these days, no illness nor trip taken off. later: the season has not started.
+- choices: what a season may take, by ref: the goals, the races, the milestones; until: the day it was reached or its goal closed, null while open. What is added must be open on the season's first day, and a milestone have a date (day); what a season already had stays, whatever became of it.
+seasons with an id, once it is over: focus; held, for each goal in front: rate, the times held (done) out of those asked (due) over the season, each week read as for habit_anchored, no week making up for another, the days left at the end asked their share; unit: sessions when every action had a length in minutes, days when there was one action at a time, else times; changes: for each action of the method followed on the last day, its last change made after the first day, the two forms each over its last 14 days, when both can be told (what came after a change was not caused by it). bosses. records: a goal's best week or longest session, a lift's heaviest load, reached in the season over an earlier, lesser one; a week counts by its Monday.`
 
 const CAFFEINE = `Estimates, not measurements: caffeine left = Σ mg · 0.5^(hours since / ${HALF_LIFE_H}), with EFSA 2015's mean adult half-life of ${HALF_LIFE_H} h (anyone's own lies between ~2 and ~10 h). EFSA 2015's limits for a healthy adult: ${DAY_LIMIT_MG} mg a day, ${DOSE_LIMIT_MG} mg at once. Bedtime is tonight's from sleep_insights (its plan's tonight; bedtime_source kind 'tonight'), else ${clock(DEFAULT_BEDTIME_MIN)} in Paris while the nights are too few (kind 'default', with sleep_insights' reason). cutoff: the latest a standard ${STANDARD_COFFEE_MG} mg coffee is down to ${BEDTIME_LEFT_MG} mg at bedtime (bedtime − ${HALF_LIFE_H} h·log2(${STANDARD_COFFEE_MG}/${BEDTIME_LEFT_MG})), for a coffee alone; one_more: the same with what the body already holds counted, what the web app shows as "dernier café", null once it is behind now or when what is drunk already leaves more than ${BEDTIME_LEFT_MG} mg; rule_cutoff: Gardiner et al. 2023's meta-analysis, coffee at least ${RULE_HOURS} h before bed. Instants are UTC (at, time), each with its Paris clock (clock).
 log_caffeine: a drink with caffeine the user had ("un double expresso à 15h"): its kind, and its time when it was not just now. It is written to its own file in data/caffeine/ and shows on the web app's Café card and /cafe page. mg defaults to the kind's: ${Arr.join(
@@ -412,7 +422,7 @@ const piecesOf = (topic: GuideTopic, on: ReadonlyArray<Feature>): ReadonlyArray<
       return [within(['goals'], GOALS)]
     }
     case 'progression': {
-      return [within(['game'], PROGRESSION)]
+      return [within(['game'], PROGRESSION), within(['game'], SEASONS)]
     }
     case 'caffeine': {
       return [within(['caffeine'], CAFFEINE)]

@@ -4,6 +4,7 @@ import { Anatomy, readableCatalog } from '../anatomy/anatomy.ts'
 import { Assistant } from '../assistant/assistant.ts'
 import { Blood } from '../blood/blood.ts'
 import { Caffeine } from '../caffeine/caffeine.ts'
+import type { Instant } from '../caffeine/intake.ts'
 import { plannedOn, readWeek } from '../coach/read.ts'
 import { moveRefusal, weekOf } from '../coach/week.ts'
 import type { WeekInputs } from '../coach/week.ts'
@@ -15,6 +16,7 @@ import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { mealAt } from '../food/food.ts'
 import { longDay, shortDate, spanWords, withYear } from '../format.ts'
+import { Seasons } from '../game/seasons.ts'
 import { explain, GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
@@ -417,8 +419,8 @@ export const races = Effect.gen(function* () {
 export type RacesView = Effect.Success<typeof races>
 
 // The /objectifs page and the home page's actions: each goal as of today, today, the metrics a plan
-// may use (those of the parts on), whether the levels are on, and whether Claude can propose plans
-// (the server's sign-in)
+// may use (those of the parts on), whether the levels are on, the season under way, and whether Claude
+// can propose plans (the server's sign-in)
 export const goals = Effect.gen(function* () {
   const { features } = yield* Settings.use((settings) => settings.get)
   return {
@@ -426,10 +428,23 @@ export const goals = Effect.gen(function* () {
     goals: yield* Goals.use((service) => service.views),
     metrics: metricsOf(features),
     progression: features.includes('game'),
+    season: yield* Seasons.use((service) => service.tag),
     assistant: Option.isSome(yield* Assistant),
   }
 })
 export type GoalsView = Effect.Success<typeof goals>
+
+// The /progression/bilan page: a season that is over, null before its end or for none of that id, and
+// whether Claude can draft what one keeps of it (the server's sign-in)
+export const seasonReview = (id: Instant) =>
+  Effect.gen(function* () {
+    return {
+      today: yield* parisToday,
+      report: yield* Seasons.use((service) => service.report(id)),
+      assistant: Option.isSome(yield* Assistant),
+    }
+  })
+export type SeasonReviewView = Effect.Success<ReturnType<typeof seasonReview>>
 
 // The /cafe page: 30 days of caffeine, today's curve, the nights compared
 export const caffeine = Caffeine.use((service) => service.page)

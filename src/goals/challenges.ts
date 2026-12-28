@@ -9,6 +9,7 @@ import {
   daysIn,
   daysOf,
   dueOf,
+  followedIn,
   isDone,
   isNight,
   shareOf,
@@ -238,12 +239,20 @@ const rateIn =
       sumOf
     )
 
-// Its rows of seven days, the last one whole
+// Its rows of seven days, the last one the days left
 const rowsIn = (span: Span): ReadonlyArray<Span> =>
-  pipe(
-    Arr.chunksOf(daysIn(span), 7),
-    Arr.filter((days) => days.length === 7),
-    Arr.map((days) => ({ from: Arr.headNonEmpty(days), to: Arr.lastNonEmpty(days) }))
+  Arr.map(Arr.chunksOf(daysIn(span), 7), (days) => ({
+    from: Arr.headNonEmpty(days),
+    to: Arr.lastNonEmpty(days),
+  }))
+
+// A goal over some days, method after method, seven days after seven from the first of each: no week
+// makes up for another
+export const rateWithin = (one: Read, span: Span): Rate =>
+  sumOf(
+    Arr.flatMap(followedIn(one.goal, span), (followed) =>
+      Arr.map(rowsIn(followed.span), rateIn(one))
+    )
   )
 
 const HELD = 0.8
@@ -282,8 +291,13 @@ const weekIn =
       }
     )
 
+// Its whole weeks among some days, from the first of them
 export const weeksIn = (one: Read, span: Span): ReadonlyArray<GoalWeek> =>
-  Arr.map(rowsIn(span), weekIn(one))
+  pipe(
+    rowsIn(span),
+    Arr.filter(({ from, to }) => daysBetween(from, to) === 6),
+    Arr.map(weekIn(one))
+  )
 
 // The days something was changed, the latest first: an action given another form, a challenge begun, a
 // method in place of another

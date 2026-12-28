@@ -2,8 +2,8 @@ import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import type { Known } from './adherence.ts'
-import type { Goal } from './goal.ts'
-import { minutesOf, timesOf } from './practice.ts'
+import type { Dose, Goal } from './goal.ts'
+import { askedOver, minutesOf, timesOf } from './practice.ts'
 import { DOSE, knownOn, methodOf, pianoGoal, PLAY, playing, SING, ticksFrom } from './testing.ts'
 
 // The times a goal was practised, on made-up days up to Thursday the 24th of December 2026
@@ -99,6 +99,51 @@ describe('the times of a goal', () => {
     expect(times(goal, { facts })).toStrictEqual([night('2026-12-21'), night('2026-12-23')])
     const state = { kind: 'reached' as const, on: '2026-12-22' }
     expect(times({ ...goal, state }, { facts })).toStrictEqual([night('2026-12-21')])
+  })
+})
+
+describe('what the methods of a goal ask over some days', () => {
+  // From Monday the 2nd of November to Sunday the 10th of January: ten weeks
+  const span = { from: '2026-11-02', to: '2027-01-10' }
+  const asked = (goal: Partial<Goal>) => askedOver(pianoGoal(goal), span)
+  const dosed = (target: number, extra: Partial<Goal> = {}): Partial<Goal> => ({
+    method: methodOf([playing({ dose: { ...DOSE, target } })]),
+    ...extra,
+  })
+
+  test('is their times a week, each to its whole length, its first day to its last', () => {
+    expect(asked(dosed(20))).toStrictEqual({ times: 50, minutes: 1000 })
+    const from = '2026-12-07'
+    const late = methodOf([playing({ from })], { from })
+    expect(asked({ method: late })).toStrictEqual({ times: 25, minutes: 1125 })
+    expect(asked({ method: null })).toStrictEqual({ times: 0, minutes: null })
+  })
+
+  test('goes through every form and every method', () => {
+    const forms = methodOf(
+      [playing({ from: '2026-11-23', per_week: 4, dose: { ...DOSE, target: 25 } })],
+      { former: [{ ...playing(), until: '2026-11-22' }] }
+    )
+    // 15 times of 45 minutes, then 28 of 25
+    expect(asked({ method: forms })).toStrictEqual({ times: 43, minutes: 1375 })
+    const past = [{ ...forms, until: '2026-12-20', ended: 'replaced' as const }]
+    const from = '2026-12-21'
+    const method = methodOf([playing({ id: SING, from, dose: null })], { from })
+    // 15 of 45 minutes, 16 of 25, then 15 without a length
+    expect(asked({ past, method })).toStrictEqual({ times: 46, minutes: 1075 })
+  })
+
+  test('is no length for pages, hours to the minute, nothing more once the goal is closed', () => {
+    const unit = (dose: Dose) => ({ method: methodOf([playing({ dose })]) })
+    expect(asked(unit({ unit: 'pages', target: 20, short: 5, step: 5 }))).toStrictEqual({
+      times: 50,
+      minutes: null,
+    })
+    expect(asked(unit({ unit: 'h', target: 1.5, short: 0.5, step: 0.5 }))).toMatchObject({
+      minutes: 4500,
+    })
+    const closed = { state: { kind: 'reached' as const, on: '2026-12-26' } }
+    expect(asked(dosed(20, closed))).toStrictEqual({ times: 39, minutes: 786 })
   })
 })
 

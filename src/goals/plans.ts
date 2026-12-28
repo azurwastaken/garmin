@@ -137,7 +137,7 @@ const ratesUntil = (
 const COMPARED_DAYS = 14
 
 // The first day of a form counts here even gone by undone: every form is asked for the same days
-const lastDaysOf = (form: Form, ticks: Goal['ticks'], known: Known): FormSeen['last'] => {
+export const lastDaysOf = (form: Form, ticks: Goal['ticks'], known: Known): FormSeen['last'] => {
   const to = form.until ?? addDays(known.today, -1)
   const from = addDays(to, 1 - COMPARED_DAYS)
   if (form.action.from > from) {

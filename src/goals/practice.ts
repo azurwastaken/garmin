@@ -2,10 +2,10 @@ import { Array as Arr, Number as Num, Order, pipe } from 'effect'
 
 import { addDays } from '../days.ts'
 
-import { daysOf, isDone } from './adherence.ts'
-import type { ActionDay, Read } from './adherence.ts'
-import { formsOf, spansOf } from './goal.ts'
-import type { Action } from './goal.ts'
+import { daysIn, daysOf, followedIn, isDone } from './adherence.ts'
+import type { Read, Span } from './adherence.ts'
+import { doseOf, formOn, formsOf, spansOf } from './goal.ts'
+import type { Action, Dose, Goal } from './goal.ts'
 
 // How much a goal was practised, without I/O: over all its days, whatever its method was then
 
@@ -19,7 +19,7 @@ export interface Time {
 
 const HOURS = /^(?:h|heures?)$/iu
 
-const minutesIn = ({ dose, amount }: ActionDay): number | null => {
+const minutesIn = (dose: Pick<Dose, 'unit'> | null, amount: number | null): number | null => {
   if (dose === null || amount === null) {
     return null
   }
@@ -47,7 +47,7 @@ export const timesOf = ({ goal, known }: Read): ReadonlyArray<Time> =>
       })
     ),
     Arr.flatMap((day) => {
-      const minutes = minutesIn(day)
+      const minutes = minutesIn(day.dose, day.amount)
       const done = isDone(day.state)
       return done || minutes !== null ? [{ day: day.day, done, minutes }] : []
     }),
@@ -55,7 +55,38 @@ export const timesOf = ({ goal, known }: Read): ReadonlyArray<Time> =>
   )
 
 // To the minute; null: nothing of it was ever counted in minutes
-export const minutesOf = (times: ReadonlyArray<Time>): number | null => {
+export const minutesOf = (times: ReadonlyArray<Pick<Time, 'minutes'>>): number | null => {
   const counted = Arr.flatMap(times, ({ minutes }) => (minutes === null ? [] : [minutes]))
   return counted.length === 0 ? null : Math.round(Num.sumAll(counted))
+}
+
+// A day's share of what a form of an action asks
+const askedADay = (form: Action): Pick<Time, 'minutes'> & { readonly times: number } => {
+  const dose = doseOf(form)
+  const minutes = minutesIn(dose, dose === null ? null : dose.target)
+  return {
+    times: form.per_week / 7,
+    minutes: minutes === null ? null : (minutes * form.per_week) / 7,
+  }
+}
+
+// What the methods of a goal ask over some days, each form of their actions over its own, an illness or a
+// trip not taken off: a length foreseen, no judgment. minutes: null when no form has a length
+export const askedOver = (
+  goal: Goal,
+  over: Span
+): { readonly times: number; readonly minutes: number | null } => {
+  const asked = Arr.flatMap(followedIn(goal, over), ({ method, span }) =>
+    Arr.flatMap(method.actions, (action) => {
+      const forms = formsOf(method, action)
+      return Arr.map(
+        Arr.getSomes(Arr.map(daysIn(span), (day) => formOn(forms, day))),
+        ({ action: form }) => askedADay(form)
+      )
+    })
+  )
+  return {
+    times: Math.round(Num.sumAll(Arr.map(asked, ({ times }) => times))),
+    minutes: minutesOf(asked),
+  }
 }

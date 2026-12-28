@@ -35,7 +35,7 @@ interface Valued<A> {
 const byValue = Order.mapInput(Order.Number, ({ value }: Valued<unknown>) => value)
 
 // The first of the greatest; none: none of them has a value
-const bestOf = <A>(
+export const bestOf = <A>(
   all: ReadonlyArray<A>,
   valueOf: (one: A) => number | null
 ): Option.Option<Valued<A>> => {

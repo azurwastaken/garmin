@@ -1,0 +1,335 @@
+import { Array as Arr, Record as Rec } from 'effect'
+import { describe, expect, test } from 'vitest'
+
+import { instantOf } from '../caffeine/intake.ts'
+import { addDays } from '../days.ts'
+import { daysIn, readOf } from '../goals/adherence.ts'
+import type { Known, Read } from '../goals/adherence.ts'
+import type { Action, Goal } from '../goals/goal.ts'
+import {
+  knownOn,
+  methodOf,
+  PIANO,
+  pianoGoal,
+  PLAY,
+  playing,
+  SING,
+  ticksFrom,
+} from '../goals/testing.ts'
+import { SlugSchema } from '../races/slug.ts'
+import type { Progression } from '../strength/history.ts'
+
+import type { BossReads } from './bosses.ts'
+import { draftQuestion, reportOf } from './season-report.ts'
+import type { SeasonReport } from './season-report.ts'
+import type { Season } from './season.ts'
+
+// The review of « Cap sur l’hiver », from Monday the 2nd of November 2026 to Sunday the 24th of January
+// 2027: read the next day, a year after, or once more has happened, it says the same
+
+const NEXT_DAY = '2027-01-25'
+const A_YEAR_AFTER = '2028-01-25'
+const idOf = (at: string) => instantOf(Date.parse(at))
+
+const WINTER: Season = {
+  id: idOf('2026-10-30T18:00:00Z'),
+  name: 'Cap sur l’hiver',
+  from: '2026-11-02',
+  to: '2027-01-24',
+  focus_goals: [PIANO],
+  bosses: [],
+  note: 'Courir léger, dormir',
+  review: { written_on: NEXT_DAY, summary: 'Une bonne saison.' },
+}
+
+const NOTHING: BossReads & { readonly lifts: ReadonlyArray<Progression> } = {
+  today: NEXT_DAY,
+  races: [],
+  goals: [],
+  runs: [],
+  planned: [],
+  lifts: [],
+}
+
+const reported = (
+  goal: Partial<Goal>,
+  today = NEXT_DAY,
+  {
+    season = {},
+    known = {},
+  }: {
+    readonly season?: Partial<Season>
+    readonly known?: Partial<Known>
+  } = {}
+): SeasonReport => {
+  const one: Read = readOf(pianoGoal(goal), knownOn(today, known))
+  return reportOf({ ...WINTER, ...season }, { ...NOTHING, today, goals: [one] })
+}
+
+// The times held in each week, from its Monday on
+const heldWeeks = (
+  counts: ReadonlyArray<number>,
+  first = WINTER.from,
+  action = PLAY
+): Goal['ticks'] =>
+  Arr.flatMap(counts, (count, week) =>
+    Arr.flatMap(daysIn({ from: first, to: addDays(first, 6) }), (day, index) =>
+      index < count ? [{ action, day: addDays(day, 7 * week) }] : []
+    )
+  )
+const FIVES = Arr.replicate(5, 12)
+
+describe('the review of a season', () => {
+  test('is its weeks, and nothing else of a season without goals, tests nor records', () => {
+    expect(reportOf(WINTER, NOTHING)).toStrictEqual({
+      season: WINTER,
+      weeks: 12,
+      focus: [],
+      held: [],
+      bosses: [],
+      records: [],
+    })
+    expect(reportOf(WINTER, { ...NOTHING, goals: null, races: null })).toMatchObject({ held: [] })
+  })
+
+  test('has how its goals in front were held, whenever it is read', () => {
+    const ticks = heldWeeks([5, 4, 4, 5, 3, 4, 5, 4, 3, 4, 4, 3])
+    const { focus, held } = reported({ ticks })
+    expect(focus).toStrictEqual(['Apprendre le piano'])
+    expect(held).toStrictEqual([
+      { title: 'Apprendre le piano', unit: 'sessions', rate: { done: 48, due: 60 }, changes: [] },
+    ])
+    const more = { ticks: [...ticks, ...heldWeeks([7, 7], NEXT_DAY)] }
+    expect(reported(more, A_YEAR_AFTER).held).toStrictEqual(held)
+    // Not one of those in front
+    expect(reported({ ticks }, NEXT_DAY, { season: { focus_goals: [] } })).toMatchObject({
+      focus: [],
+      held: [],
+    })
+  })
+
+  test('names a goal of which nothing was asked, without a figure', () => {
+    expect(reported({ method: null })).toMatchObject({ focus: ['Apprendre le piano'], held: [] })
+  })
+
+  test('counts sessions, days or times, by what was followed then', () => {
+    const unitOf = (goal: Partial<Goal>) => Arr.map(reported(goal).held, ({ unit }) => unit)
+    const pages = playing({ dose: null })
+    expect(unitOf({ method: methodOf([pages]) })).toStrictEqual(['days'])
+    expect(unitOf({ method: methodOf([playing(), playing({ id: SING })]) })).toStrictEqual([
+      'sessions',
+    ])
+    expect(unitOf({ method: methodOf([playing(), { ...pages, id: SING }]) })).toStrictEqual([
+      'times',
+    ])
+    // Without its length for a while
+    const from = '2026-12-07'
+    const former = [{ ...pages, until: '2026-12-06' }]
+    expect(unitOf({ method: methodOf([playing({ from })], { former }) })).toStrictEqual(['days'])
+    // It had none before the season, it has none since
+    const past = [{ ...pages, until: '2026-10-31' }]
+    const session = methodOf([playing({ from: '2026-11-01' })], { former: past })
+    expect(unitOf({ method: session })).toStrictEqual(['sessions'])
+  })
+})
+
+describe('the change of an action', () => {
+  const LUNCH = playing({ from: '2026-12-07', cue: 'après le déjeuner' })
+  const COFFEE = { ...playing(), until: '2026-12-06' }
+  // Six of ten on the fourteen days before the 7th of December, eight of ten on the last fourteen
+  const ticks = [
+    ...ticksFrom('2026-11-02', 'kkkkk.. kkkkk.. kkkkk.. kkk.... kkk....'),
+    ...ticksFrom('2026-12-07', 'kkkkk.. kkkkk.. kkkkk.. kkkkk.. kkkkk.. kkkk... kkkk...'),
+  ]
+  const changes = (goal: Partial<Goal>, today = NEXT_DAY) =>
+    Arr.flatMap(reported({ ticks, ...goal }, today).held, (held) =>
+      Arr.map(held.changes, ({ before, after }) => [
+        [before.cue, before.rate.done, before.rate.due],
+        [after.cue, after.rate.done, after.rate.due],
+      ])
+    )
+  const MOVED = [
+    [
+      ['après le café', 6, 10],
+      ['après le déjeuner', 8, 10],
+    ],
+  ]
+
+  test('is said over the last fourteen days of each form', () => {
+    expect(changes({ method: methodOf([LUNCH], { former: [COFFEE] }) })).toStrictEqual(MOVED)
+  })
+
+  test('does not move with what comes after the season', () => {
+    const again = (from: string): Partial<Goal> => ({
+      method: methodOf([playing({ from, cue: 'le soir' })], {
+        former: [COFFEE, { ...LUNCH, until: addDays(from, -1) }],
+      }),
+    })
+    expect(changes(again('2027-01-25'), '2027-03-25')).toStrictEqual(MOVED)
+    expect(changes(again('2027-02-01'), '2027-03-25')).toStrictEqual(MOVED)
+    expect(changes(again('2027-02-01'), A_YEAR_AFTER)).toStrictEqual(MOVED)
+  })
+
+  test('is not said when the last form is too young, or was there before', () => {
+    const late = playing({ from: '2027-01-15', cue: 'le soir' })
+    const former = [COFFEE, { ...LUNCH, until: '2027-01-14' }]
+    expect(changes({ method: methodOf([late], { former }) })).toStrictEqual([])
+    const october = playing({ from: '2026-10-26', cue: 'le soir' })
+    const coffee = { ...playing(), until: '2026-10-25' }
+    const held = [...heldWeeks([5, 5, 5], '2026-10-05'), ...heldWeeks(FIVES)]
+    expect(
+      changes({ method: methodOf([october], { former: [coffee] }), ticks: held })
+    ).toStrictEqual([])
+  })
+
+  test('of a method that was replaced goes with it', () => {
+    const past = [
+      {
+        ...methodOf([LUNCH], { former: [COFFEE] }),
+        until: '2027-01-03',
+        ended: 'replaced' as const,
+      },
+    ]
+    const from = '2027-01-04'
+    const method = methodOf([playing({ id: SING, from })], { from })
+    expect(changes({ past, method })).toStrictEqual([])
+  })
+})
+
+describe('the records of a season', () => {
+  const noted = (
+    days: Readonly<Record<string, number>>,
+    action: Action['id'] = PLAY
+  ): Goal['ticks'] => Arr.map(Rec.toEntries(days), ([day, amount]) => ({ action, day, amount }))
+  const records = (goal: Partial<Goal>, today = NEXT_DAY, season: Partial<Season> = {}) =>
+    reported(goal, today, { season }).records
+  const title = 'Apprendre le piano'
+
+  test('are its longest session and its best week, over an earlier one', () => {
+    const days = { '2026-10-05': 60, '2027-01-12': 80, '2027-01-25': 90 }
+    const best = [
+      { kind: 'week', title, times: 1, minutes: 80 },
+      { kind: 'longest', title, minutes: 80 },
+    ]
+    expect(records({ ticks: noted(days) })).toStrictEqual(best)
+    expect(records({ ticks: noted(days) }, A_YEAR_AFTER)).toStrictEqual(best)
+    // Its best was before the season
+    expect(records({ ticks: noted({ '2026-10-05': 60, '2026-12-01': 50 }) })).toStrictEqual([])
+    // Equalled, not beaten
+    expect(records({ ticks: noted({ '2026-10-05': 60, '2026-12-01': 60 }) })).toStrictEqual([])
+  })
+
+  test('count a week by its Monday, and its days up to the last of the season', () => {
+    const season = { from: '2026-11-05', to: '2027-01-27' }
+    const four = Rec.fromEntries(
+      Arr.map(daysIn({ from: '2026-12-07', to: '2026-12-10' }), (day) => [day, 50] as const)
+    )
+    const three = { '2027-01-25': 60, '2027-01-26': 60, '2027-01-27': 60, '2027-01-28': 45 }
+    const ticks = noted({ '2026-10-05': 30, ...four, ...three })
+    expect(records({ ticks }, '2027-01-29', season)).toStrictEqual([
+      { kind: 'week', title, times: 4, minutes: 200 },
+      { kind: 'longest', title, minutes: 60 },
+    ])
+    // The season's first days are in a week begun before it
+    const early = noted({ '2026-10-05': 30, '2026-11-06': 90 })
+    expect(records({ ticks: early }, '2027-01-29', season)).toStrictEqual([
+      { kind: 'longest', title, minutes: 90 },
+    ])
+  })
+
+  test('are none of a first week nor of a first session, whatever they were', () => {
+    expect(records({ ticks: noted({ '2026-11-10': 60 }) })).toStrictEqual([])
+    expect(records({ ticks: noted({ '2026-11-10': 60, '2026-11-18': 70 }) })).toStrictEqual([
+      { kind: 'week', title, times: 1, minutes: 70 },
+      { kind: 'longest', title, minutes: 70 },
+    ])
+    // Counted in minutes for the first time
+    const from = '2026-11-09'
+    const former = [{ ...playing({ dose: null }), until: '2026-11-08' }]
+    const method = methodOf([playing({ from })], { former })
+    const ticks = [{ action: PLAY, day: '2026-11-03' }, ...noted({ '2026-11-10': 60 })]
+    expect(records({ method, ticks })).toStrictEqual([])
+  })
+
+  test('are those of every goal, in times too, a closed one’s as well', () => {
+    const method = methodOf([playing({ dose: null })])
+    const ticks = heldWeeks([2, 3], '2026-11-02')
+    const state = { kind: 'reached' as const, on: '2026-12-01' }
+    expect(
+      reported({ method, ticks, state }, NEXT_DAY, { season: { focus_goals: [] } }).records
+    ).toStrictEqual([{ kind: 'week', title, times: 3, minutes: null }])
+  })
+
+  test('are the heaviest loads, the heaviest first, up to the last day', () => {
+    const lift = (name: string, loads: Readonly<Record<string, number | null>>): Progression => ({
+      key: name,
+      name,
+      points: Arr.map(Rec.toEntries(loads), ([day, top_kg]) => ({
+        day,
+        activity_id: 1,
+        top_kg,
+        e1rm_kg: null,
+        reps: 5,
+        seconds: 0,
+        volume_kg: 0,
+        sets: 3,
+      })),
+    })
+    const lifts = [
+      lift('Tractions', { '2026-10-01': 10, '2026-12-01': 15 }),
+      lift('Squat', { '2026-10-01': 80, '2027-01-15': 82.5, '2027-01-26': 85 }),
+      lift('Développé', { '2026-10-01': 60, '2026-12-01': 60 }),
+      lift('Gainage', { '2026-10-01': null, '2026-12-01': 5 }),
+    ]
+    const on = (today: string) => reportOf(WINTER, { ...NOTHING, today, lifts }).records
+    const best = [
+      { kind: 'lift', title: 'Squat', kg: 82.5 },
+      { kind: 'lift', title: 'Tractions', kg: 15 },
+    ]
+    expect(on(NEXT_DAY)).toStrictEqual(best)
+    expect(on(A_YEAR_AFTER)).toStrictEqual(best)
+  })
+})
+
+describe('the draft asked of Claude', () => {
+  const slug = SlugSchema.make('quais-2027')
+  const season: Season = { ...WINTER, bosses: [{ kind: 'race', slug }] }
+  const one = readOf(pianoGoal({ ticks: heldWeeks(FIVES) }), knownOn(NEXT_DAY))
+  const { text } = draftQuestion(
+    reportOf(season, {
+      ...NOTHING,
+      goals: [one],
+      races: [
+        {
+          _tag: 'Race',
+          slug,
+          name: '10 km des quais',
+          date: '2027-01-03',
+          km: 10,
+          d_plus: 20,
+          d_minus: 20,
+          km_effort: 10,
+          planned: false,
+          predicted_s: null,
+        },
+      ],
+      runs: [{ day: '2027-01-03', km: 10, elapsed_s: 2978 }],
+    })
+  )
+
+  test('has the figures of the season', () => {
+    expect(text).toContain('"name":"Cap sur l’hiver"')
+    expect(text).toContain('"weeks":12')
+    expect(text).toContain('"done":60')
+    expect(text).toContain('"name":"10 km des quais"')
+    expect(text).toContain('"state":"defeated"')
+  })
+
+  test('has neither an id, nor the note, nor the review already written', () => {
+    expect(text).not.toContain(WINTER.id)
+    expect(text).not.toContain(PIANO)
+    expect(text).not.toContain('quais-2027')
+    expect(text).not.toContain('Courir léger')
+    expect(text).not.toContain('Une bonne saison')
+  })
+})

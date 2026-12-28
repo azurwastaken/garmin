@@ -114,6 +114,9 @@ export const shortDate = written({ day: 'numeric', month: 'long' })
 // 15 févr.
 export const dayMonth = written({ day: 'numeric', month: 'short' })
 
+// 3 janv. 2027
+export const dayMonthYear = written({ day: 'numeric', month: 'short', year: 'numeric' })
+
 // mai
 export const monthName = written({ month: 'long' })
 

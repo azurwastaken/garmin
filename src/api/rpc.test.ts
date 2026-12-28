@@ -18,6 +18,7 @@ import { fakeGarmin, json } from '../../test/garmin.ts'
 import { over } from '../../test/over.ts'
 import { Services } from '../app.ts'
 import { InstantSchema } from '../caffeine/intake.ts'
+import { addDays } from '../days.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { PLAN_PATH } from '../nutrition/plan.ts'
@@ -393,6 +394,11 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
               ),
               Effect.flip(api.Remember({ text: 'appeler le kiné demain' })),
               Effect.flip(api.Progression()),
+              Effect.flip(api.Seasons()),
+              Effect.flip(api.SeasonReview({ id })),
+              Effect.flip(api.SaveSeason({ id: null, season: { name: 'Hiver' } })),
+              Effect.flip(api.DeleteSeason({ id })),
+              Effect.flip(api.DraftSeasonReview({ id })),
             ])
           )
           expect(Arr.map(refused, (refusal) => refusal.message)).toStrictEqual([
@@ -403,7 +409,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             ...Arr.replicate('La partie Objectifs est éteinte. Rallume-la dans les Réglages.', 5),
             'La partie Mémoire est éteinte. Rallume-la dans les Réglages.',
-            'La partie Progression est éteinte. Rallume-la dans les Réglages.',
+            ...Arr.replicate('La partie Progression est éteinte. Rallume-la dans les Réglages.', 6),
           ])
         })
     )
@@ -418,6 +424,50 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(yield* leads).toBe(false)
         yield* parts(client, ['goals', 'game'])
         expect(yield* leads).toBe(true)
+        yield* parts(client, [])
+      })
+    )
+
+    test.effect('names a season on the goals’ page while it runs, and tells it once over', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['goals', 'game'])
+        const { today } = yield* run(client, (api) => api.Seasons())
+        const season = {
+          name: 'Cap sur l’hiver',
+          from: addDays(today, -7),
+          to: addDays(today, 76),
+          focus_goals: [],
+          bosses: [],
+          note: null,
+        }
+        const saved = yield* run(client, (api) => api.SaveSeason({ id: null, season }))
+        expect(saved).toStrictEqual({ ...season, id: saved.id, review: null })
+        const { id } = saved
+        expect((yield* run(client, (api) => api.Seasons())).head).toStrictEqual({
+          season: saved,
+          time: { state: 'active', weeks: 12, week: 2, left: 76 },
+          focus: [],
+          bosses: [],
+        })
+        const tag = Effect.map(
+          run(client, (api) => api.Goals()),
+          (goals) => goals.season
+        )
+        expect(yield* tag).toStrictEqual({ name: season.name, week: 2, weeks: 12, goals: [] })
+        yield* parts(client, ['goals'])
+        expect(yield* tag).toBeNull()
+        yield* parts(client, ['game'])
+        const review = run(client, (api) => api.SeasonReview({ id }))
+        expect(yield* review).toStrictEqual({ today, report: null, assistant: false })
+
+        const over = { from: addDays(today, -84), to: addDays(today, -1) }
+        yield* run(client, (api) => api.SaveSeason({ id, season: over }))
+        expect((yield* review).report).toMatchObject({ season: { id, ...over }, weeks: 12 })
+        const asked = yield* run(client, (api) => Effect.flip(api.DraftSeasonReview({ id })))
+        expect(asked.message).toMatch(/^Pour lire ici, Health a besoin de ton abonnement Claude/u)
+        yield* run(client, (api) => api.DeleteSeason({ id }))
+        const gone = yield* run(client, (api) => Effect.flip(api.DeleteSeason({ id })))
+        expect(gone).toMatchObject({ status: 400, message: 'Cette saison n’existe plus.' })
         yield* parts(client, [])
       })
     )

@@ -12,6 +12,9 @@ import { SettingsJson } from '../features.ts'
 import { HelpingJson, MAX_FOODS } from '../food/food.ts'
 import type { Helping } from '../food/food.ts'
 import type { GameView } from '../game/game.ts'
+import { SeasonEditJson } from '../game/season.ts'
+import type { Season } from '../game/season.ts'
+import type { SeasonsView } from '../game/seasons.ts'
 import {
   AdaptedActionJson,
   AmountJson,
@@ -62,6 +65,7 @@ import type {
   RaceView,
   RunsView,
   SayBoxView,
+  SeasonReviewView,
   SleepView,
   StrengthLibraryView,
   StrengthMovesView,
@@ -395,6 +399,31 @@ export class WebRpcs extends RpcGroup.make(
 
   // The /progression page: the levels, the records and the feats, worked out from the days
   Rpc.make('Progression', { success: Json<GameView>(), error: Refused }),
+  // Its seasons: the one at the head as it stands, the others, what a season may take
+  Rpc.make('Seasons', { success: Json<SeasonsView>(), error: Refused }),
+  // The /progression/bilan page: a season that is over
+  Rpc.make('SeasonReview', {
+    payload: { id: InstantSchema },
+    success: Json<SeasonReviewView>(),
+    error: Refused,
+  }),
+  // A new season for no id, else what is given of that one: the form's fields, or its review alone
+  Rpc.make('SaveSeason', {
+    payload: { id: Schema.NullOr(InstantSchema), season: SeasonEditJson },
+    success: Json<Season>(),
+    error: Refused,
+  }),
+  Rpc.make('DeleteSeason', {
+    payload: { id: InstantSchema },
+    success: Json<Season>(),
+    error: Refused,
+  }),
+  // The text of a review asked of Claude, nothing saved
+  Rpc.make('DraftSeasonReview', {
+    payload: { id: InstantSchema },
+    success: Schema.String,
+    error: Refused,
+  }),
 
   // The /projections page: where the last weeks lead by the next race, and the load where the
   // planned sessions take it

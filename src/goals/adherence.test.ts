@@ -8,6 +8,7 @@ import {
   adherenceOf,
   adviceOf,
   finishedWeeks,
+  followedIn,
   judgedOf,
   longestRowOf,
   progressOf,
@@ -26,6 +27,7 @@ import {
 import type { ActionAdherence, Adherence, DayState, Known, Span, Verdict } from './adherence.ts'
 import { formsOf } from './goal.ts'
 import type { Action, Check, Dose, Goal, Measure, Method } from './goal.ts'
+import { pianoGoal } from './testing.ts'
 
 // The adherence worked out by hand: a day's state at its edges, the rates by blocks of seven
 // counted days, the measure's progress and the verdicts in their order
@@ -715,6 +717,38 @@ const daysOf = (rows: ReadonlyArray<string>, first: string) =>
     dose: null,
     amount: null,
   }))
+
+describe('the methods followed among some days', () => {
+  const span = { from: '2026-12-07', to: '2026-12-20' }
+  const reading = methodOf(actionOf(null))
+  const followed = (goal: Partial<Goal>, over: Span = span) =>
+    Arr.map(
+      followedIn(pianoGoal({ method: reading, ...goal }), over),
+      (one) => `${one.method.name} ${one.span.from} ${one.span.to}`
+    )
+
+  test('each with its own of them, the present one to the last', () => {
+    expect(followed({})).toStrictEqual(['Lire 2026-12-07 2026-12-20'])
+    expect(followed({}, { from: '2026-11-01', to: '2026-12-02' })).toStrictEqual([
+      'Lire 2026-12-01 2026-12-02',
+    ])
+    expect(followed({}, { from: '2026-11-01', to: '2026-11-30' })).toStrictEqual([])
+    expect(followed({ method: null })).toStrictEqual([])
+    const past = [{ ...reading, name: 'Avant', until: '2026-12-13', ended: 'replaced' as const }]
+    const now = { ...reading, from: '2026-12-14' }
+    expect(followed({ past, method: now })).toStrictEqual([
+      'Avant 2026-12-07 2026-12-13',
+      'Lire 2026-12-14 2026-12-20',
+    ])
+  })
+
+  test('up to the goal’s own last day once it is closed', () => {
+    const reached = (on: string) => ({ state: { kind: 'reached' as const, on } })
+    expect(followed(reached('2026-12-10'))).toStrictEqual(['Lire 2026-12-07 2026-12-10'])
+    expect(followed(reached('2026-12-06'))).toStrictEqual([])
+    expect(followed(reached('2026-12-24'))).toStrictEqual(['Lire 2026-12-07 2026-12-20'])
+  })
+})
 
 test('a dose goes down a step at a time, never under its short version and a step', () => {
   const under = (target: number, short: number, step: number) =>

@@ -1,9 +1,9 @@
 import { Array as Arr, Number as Num, Option, Order, pipe } from 'effect'
 
-import { addDays, daysBetween, earlierDay, mondayOf, sundayBy } from '../days.ts'
+import { addDays, daysBetween, earlierDay, laterDay, mondayOf, sundayBy } from '../days.ts'
 
 import type { Facts } from './facts.ts'
-import { byDay, doseOf, formOn, formsOf, meets, methodsOf, runOf } from './goal.ts'
+import { byDay, doseOf, formOn, formsOf, meets, methodsOf, runOf, spansOf } from './goal.ts'
 import type { Action, Dose, Form, Goal, Measure, Method } from './goal.ts'
 
 // How well a method is followed, without I/O: the state of each day for each action (from the
@@ -20,6 +20,19 @@ export interface Span {
 export const daysIn = (span: Span): ReadonlyArray<string> => {
   const count = daysBetween(span.from, span.to) + 1
   return count < 1 ? [] : Arr.makeBy(count, (offset) => addDays(span.from, offset))
+}
+
+// The methods a goal followed among some days, the oldest first, each with its own of them: the present
+// one goes on to the last, or to the goal's own last day once it is closed
+export const followedIn = (
+  goal: Goal,
+  { from, to }: Span
+): ReadonlyArray<{ readonly method: Method; readonly span: Span }> => {
+  const last = goal.state.kind === 'open' ? to : earlierDay(to, goal.state.on)
+  return Arr.flatMap(spansOf(goal), ({ method, until }) => {
+    const span = { from: laterDay(from, method.from), to: earlierDay(last, until ?? last) }
+    return span.from > span.to ? [] : [{ method, span }]
+  })
 }
 
 // kept: ticked whole, or its data meet the check; saved: ticked under the target of its dose, but no

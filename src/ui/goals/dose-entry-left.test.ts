@@ -108,6 +108,7 @@ const serverOf = (start: Partial<Server> = {}, store: Readonly<Record<string, st
             metrics: METRICS,
             assistant: true,
             progression: false,
+            season: null,
           })),
           server.reads
         )

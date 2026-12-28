@@ -4,9 +4,15 @@ import { describe, expect, test } from 'vitest'
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
 
-import { daysIn } from './adherence.ts'
+import { daysIn, readOf } from './adherence.ts'
 import type { Known } from './adherence.ts'
-import { challengesOf, comebackOf, startedChallenge, triedLately } from './challenges.ts'
+import {
+  challengesOf,
+  comebackOf,
+  rateWithin,
+  startedChallenge,
+  triedLately,
+} from './challenges.ts'
 import { inputOf } from './goal.ts'
 import type { Challenge, Goal } from './goal.ts'
 import type { Lever } from './levers.ts'
@@ -381,6 +387,70 @@ describe('a proposal accepted', () => {
       instantOf(AT),
       instantOf(AT + 1),
     ])
+  })
+})
+
+describe('a goal over some days', () => {
+  // Twelve weeks, from Monday the 2nd of November to Sunday the 24th of January, read the day after
+  const span = { from: '2026-11-02', to: '2027-01-24' }
+  const OVER = '2027-01-25'
+  // The times held in each week, from its Monday on
+  const held = (counts: ReadonlyArray<number>, first = span.from, action = PLAY): Goal['ticks'] =>
+    Arr.flatMap(counts, (count, week) =>
+      Arr.flatMap(daysIn({ from: first, to: addDays(first, 6) }), (day, index) =>
+        index < count ? [{ action, day: addDays(day, 7 * week) }] : []
+      )
+    )
+  const fives = Arr.replicate(5, 12)
+  const over = (goal: Partial<Goal>, more: Partial<Known> = {}, days = span) =>
+    rateWithin(readOf(pianoGoal(goal), knownOn(OVER, more)), days)
+
+  test('is seven days after seven, no week making up for another, whenever it is read', () => {
+    const ticks = held([5, 4, 4, 5, 3, 4, 5, 4, 3, 4, 4, 3])
+    expect(over({ ticks })).toStrictEqual({ done: 48, due: 60 })
+    expect(over({ ticks }, { today: '2028-01-25' })).toStrictEqual({ done: 48, due: 60 })
+    expect(over({ ticks: held([7, 3]) })).toStrictEqual({ done: 8, due: 60 })
+    expect(over({ method: null })).toStrictEqual({ done: 0, due: 0 })
+  })
+
+  test('asks nothing of a week away', () => {
+    const week = daysIn({ from: '2026-12-21', to: '2026-12-27' })
+    const ticks = held([5, 5, 5, 5, 5, 5, 5, 0, 5, 5, 5, 5])
+    expect(over({ ticks }, away(...week))).toStrictEqual({ done: 55, due: 55 })
+  })
+
+  test('begins with the goal, and ends with it', () => {
+    const from = '2026-11-16'
+    const begun = { method: methodOf([playing({ from })], { from }), ticks: held(fives, from) }
+    expect(over(begun)).toStrictEqual({ done: 50, due: 50 })
+    const state = { kind: 'reached' as const, on: '2027-01-10' }
+    expect(over({ ticks: held(Arr.take(fives, 10)), state })).toStrictEqual({ done: 50, due: 50 })
+    // Closed since, it was open then
+    const later = { kind: 'dropped' as const, on: '2027-02-01' }
+    expect(over({ ticks: held(fives), state: later })).toStrictEqual({ done: 60, due: 60 })
+  })
+
+  test('the days left are a row of their own', () => {
+    const thirty = { from: span.from, to: '2026-12-01' }
+    expect(over({ ticks: held([5, 5, 5, 5, 2]) }, {}, thirty)).toStrictEqual({ done: 22, due: 22 })
+    expect(over({ ticks: held([5, 5, 5, 5]) }, {}, thirty)).toStrictEqual({ done: 20, due: 21 })
+  })
+
+  test('method after method, each from its first day to its last', () => {
+    // Replaced on Thursday the 17th of December: six weeks and three days, five weeks and four days
+    const [until, from] = ['2026-12-16', '2026-12-17']
+    const past = [{ ...methodOf(), until, ended: 'replaced' as const }]
+    const method = methodOf([playing({ id: SING, from })], { from })
+    const ticks = Arr.map(held(fives), (tick) =>
+      tick.day < from ? tick : { ...tick, action: SING }
+    )
+    expect(over({ past, method, ticks })).toStrictEqual({ done: 60, due: 61 })
+  })
+
+  test('all the actions of a method together', () => {
+    const method = methodOf([playing({ per_week: 7 }), playing({ id: SING })])
+    const ticks = [...held(Arr.replicate(7, 12)), ...held(fives, span.from, SING)]
+    expect(over({ method, ticks })).toStrictEqual({ done: 144, due: 144 })
   })
 })
 

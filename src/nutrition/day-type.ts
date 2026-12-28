@@ -150,7 +150,7 @@ export const sportFamily = (sport: string): string =>
     Option.match({ onNone: () => sport, onSome: ([family]) => family })
   )
 
-const isRun = (sport: string | null) => sport !== null && sportFamily(sport) === 'running'
+export const isRun = (sport: string | null) => sport !== null && sportFamily(sport) === 'running'
 export const isStrength = (sport: string | null) => sport === 'strength_training'
 
 // Garmin's aerobic sports; never motorcycling

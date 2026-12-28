@@ -11,6 +11,7 @@ import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
 import { foodQuestion, readHelpings } from '../food/reading.ts'
 import { game } from '../game/game.ts'
+import { Seasons } from '../game/seasons.ts'
 import { GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { Goals } from '../goals/goals.ts'
@@ -63,6 +64,7 @@ const inPart =
 const inNutrition = inPart('nutrition')
 const inBlood = inPart('blood')
 const inGoals = inPart('goals')
+const inGame = inPart('game')
 const inMemory = inPart('memory')
 const inToday = inPart('today')
 
@@ -158,7 +160,13 @@ export const Handlers = WebRpcs.toLayer({
   ProposeVariants: ({ id, action }) =>
     refusing(inGoals(Goals.use((goals) => goals.vary(id, action)))),
 
-  Progression: () => refusing(inPart('game')(game)),
+  Progression: () => refusing(inGame(game)),
+  Seasons: () => refusing(inGame(Seasons.use((seasons) => seasons.view))),
+  SeasonReview: ({ id }) => refusing(inGame(Views.seasonReview(id))),
+  SaveSeason: ({ id, season }) =>
+    refusing(inGame(Seasons.use((seasons) => seasons.save(id, season)))),
+  DeleteSeason: ({ id }) => refusing(inGame(Seasons.use((seasons) => seasons.remove(id)))),
+  DraftSeasonReview: ({ id }) => refusing(inGame(Seasons.use((seasons) => seasons.draft(id)))),
   Projections: () => refusing(Views.projections),
   Analyses: ({ days }) => refusing(Views.analyses(days)),
 
