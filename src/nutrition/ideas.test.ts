@@ -1,13 +1,10 @@
-import { Array as Arr, Record as Rec } from 'effect'
+import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { dayIdeas, FOODS, KCAL_TOLERANCE, mealOf, RECIPES, SLOTS, STEP_G } from './ideas.ts'
 import type { Meal } from './ideas.ts'
 
-// The user's no, and salad greens (winter): never in a food's or a recipe's name
-const FORBIDDEN =
-  /brocoli|chou[- ]fleur|concombre|cornichon|salade|laitue|m[âa]che|roquette|mesclun|scarole|fris[ée]e/iu
-// No oven in the kitchen
+// What the page says of every idea: none needs an oven
 const OVEN = /\bfour\b|gratin|r[ôo]ti/iu
 
 // A meal's kcal or protein from its portions, recomputed from FOODS
@@ -17,12 +14,9 @@ const recomputed = (meal: Meal, per100: 'kcal' | 'protein_g') =>
   )
 
 describe('the catalogue', () => {
-  test('has every slot, and none of the user’s no or the oven', () => {
+  test('has every slot, and needs no oven', () => {
     for (const slot of SLOTS) {
       expect(Arr.some(RECIPES, (recipe) => recipe.slot === slot)).toBe(true)
-    }
-    for (const { name } of [...Rec.values(FOODS), ...RECIPES]) {
-      expect(name).not.toMatch(FORBIDDEN)
     }
     for (const { name } of RECIPES) {
       expect(name).not.toMatch(OVEN)

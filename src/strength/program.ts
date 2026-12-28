@@ -17,10 +17,10 @@ import { MODEL_MUSCLES_AND_TENDONS } from './structures.ts'
 // - Heavy slow resistance (3 s down, 3 s up, 15RM towards 6RM, 3 times a week in the trial) heals
 //   patellar tendinopathy as well as eccentric decline squats, with better satisfaction and lasting
 //   results (Kongsgaard et al. 2009, Scand J Med Sci Sports 19(6):790-802): the 3-0-3 tempo of
-//   session A, for the right knee's tendinitis of autumn 2026.
+//   session A.
 // - The pain rule: a structure loaded with a pain of 3/10 or more in the last 14 days takes the
 //   exercise's regression. Stricter than the pain-monitoring model's 5/10 (Silbernagel et al.
-//   2007, Am J Sports Med 35(6):897-906), as agreed for a knee that is still talking.
+//   2007, Am J Sports Med 35(6):897-906).
 
 // Its own helpers, as nutrition/plan.ts: this module must not load the API's
 const Day = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u))
@@ -109,11 +109,10 @@ const ExerciseJson = Schema.Struct({
   ),
   primary: Schema.Array(StructureIdJson).check(Schema.isMinLength(1)),
   secondary: Schema.Array(StructureIdJson),
-  // Only in these phases (pogo hops once the knee is quiet); every phase without it
+  // Only in these phases (pogo hops once nothing hurts); every phase without it
   phases: Schema.optionalKey(Schema.Array(Schema.Literals(PHASE_KINDS))),
   cue: Text(300).annotate({ description: 'How to do it, in French' }),
   regression: Text(300).annotate({ description: 'What to do instead under the pain rule' }),
-  // At the parents' (no gym): the same muscles with a bodyweight, a band or a backpack
   // At home, with a chair and nothing else: the same muscles with the body weight
   maison: Schema.NullOr(
     Schema.Struct({

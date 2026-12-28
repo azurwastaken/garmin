@@ -7,10 +7,10 @@ import type { StructureId } from './program.ts'
 // cool-down, for a runner (legs, hips and trunk first; a little upper body), in the same terms as
 // the programme's exercises so the pain rule, the body map and the logbook read them alike. Fixed
 // here rather than in data/: they are the app's, not the coach's (the programme's home variants
-// are, for the parents' house with a backpack).
+// are, for a week without a gym).
 //
-// Chosen for the knee of autumn 2026 too: slow eccentric step-downs and split squats, and a wall
-// sit, an isometric hold that eases patellar tendon pain at once (Rio et al. 2015, Br J Sports Med
+// Kind to a knee: slow eccentric step-downs and split squats, and a wall sit, an isometric hold
+// that eases patellar tendon pain at once (Rio et al. 2015, Br J Sports Med
 // 49(19):1277-1283: 5 × 45 s); the pain rule regresses them like the programme's.
 
 // A timed drill of the warm-up or the cool-down: done, not logged

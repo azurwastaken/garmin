@@ -1854,7 +1854,7 @@ const scheduleStrength = tool(
       ),
       variant: opt(
         Schema.Literals(['gym', 'maison']).annotate({
-          description: 'maison: the home variants (a weekend at the parents’); default gym',
+          description: 'maison: the home variants (a week without a gym); default gym',
         })
       ),
       dry_run: opt(
@@ -2125,8 +2125,7 @@ const createCourse = tool(
         description: "A race's slug, or a .gpx file of data/ (data/gpx/…, data/races/…)",
       }),
       name: Schema.String.check(Schema.isPattern(/\S/u)).annotate({
-        description:
-          'The course\'s name on Connect and the watch, e.g. "Boucle des parents 4,6 km"',
+        description: 'The course\'s name on Connect and the watch, e.g. "Boucle du parc 4,6 km"',
       }),
       activity: Schema.Literals(COURSE_ACTIVITIES),
       dry_run: opt(

@@ -833,7 +833,7 @@ folded.
   - The day by meal, the app's own foods deletable, and the last 7 days, a day not logged as a dash.
   - Today's supplements by moment, the every-N-days ones with their next dose, and each
     nutrient's daily average against its upper limit (over it said in words).
-  - Ideas for today: a breakfast, a lunch for the office microwave, a snack and a dinner (no oven),
+  - Ideas for today: a breakfast, a lunch in a box, a snack and a dinner (no oven),
     each meal's kcal and protein, the day's total against the target.
 - `/bilans`: the blood tests, one day at a time: what to look at first, then what is within the lab's
   range and what has none; each value on its range, its change since the last test and whether it is
