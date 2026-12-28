@@ -71,7 +71,7 @@ export const Sheet = <M>(
     .class('card game-paper profile-sheet')
     .children(
       h.div
-        .class('profile-line')
+        .class('profile-row')
         .children(
           h.p.class('kicker').children(Icon(h, 'sparkles', 16), 'Proposition de Claude'),
           h.small(count === 1 ? 'Dernière' : `${count} à lire`)
@@ -102,7 +102,7 @@ export const Sheet = <M>(
 const FactLine = <M>(h: Html.H<M>, fact: KeptFact, today: string) =>
   h.li.key(fact.id).children(
     h.p(fact.text),
-    h.div.class('profile-line').children(
+    h.div.class('profile-row').children(
       h.small(`${SOURCES[fact.source]} · ${addedOn(fact, today)}`),
       h.span(
         h.a
@@ -133,7 +133,7 @@ export const Categories = <M>(
     .key('categories')
     .class('card')
     .children(
-      h.div.class('profile-line').children(
+      h.div.class('profile-row').children(
         h.h2('Par thème'),
         h.a
           .ref(Add)
@@ -268,7 +268,7 @@ export const FactForm = <M>(
           .on('input', ({ value }) => props.typed({ ...words, text: value }))
       ),
       h.div
-        .class('profile-line')
+        .class('profile-row')
         .children(h.small(whose), h.small(`${words.text.length} / ${MAX_FACT}`)),
       h.p.class('dose-text').children(note),
       RefusalLine(h, write),

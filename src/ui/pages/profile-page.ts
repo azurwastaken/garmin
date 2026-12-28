@@ -6,7 +6,7 @@ import { Html, HtmlCommand } from 'effect/ui/html'
 import type { ProfileView } from '../../api/views.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import { FactCategoryJson, factText, waitingOf } from '../../profile/fact.ts'
-import type { FactCategory, Facts, FactWords } from '../../profile/fact.ts'
+import type { Fact, FactCategory, Facts, FactWords } from '../../profile/fact.ts'
 import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { DeleteFact, KeepFact, SaveFact } from '../memory/commands.ts'
@@ -214,8 +214,11 @@ const ProfilePageNoDeps = Html.component({
     // The answer of a form left before it came, another one open: the list will say it
     const isLate = write._tag === 'Left' && route.search.form !== undefined
     const sending = $.evolve({ write: WriteJson.Pending() })
-    const answered = (said: string, shown: FactCategory | null) => ({
-      onSuccess: () => ProfileMessage.Wrote({ said, shown }),
+    // Said of the fact as the server has it: the page's copy may be older
+    const answered = (
+      wrote: (fact: Fact) => { readonly said: string; readonly shown: FactCategory | null }
+    ) => ({
+      onSuccess: (fact: Fact) => ProfileMessage.Wrote(wrote(fact)),
       onFailure: (error: { readonly _tag: string; readonly message: string }) =>
         ProfileMessage.Failed({ reason: failureOf(error) }),
     })
@@ -256,29 +259,34 @@ const ProfilePageNoDeps = Html.component({
           onSuccess: (words) =>
             sending.run(
               SaveFact.make({ id, category, text: words }).pipe(
-                Command.match(answered(savedSaid(screen, category), category)),
+                Command.match(
+                  answered((fact) => ({
+                    said: savedSaid(screen, fact.category),
+                    shown: fact.category,
+                  }))
+                ),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
             ),
         })
       },
-      ClickedKeep: ({ id }) => {
-        const proposal = Arr.findFirst(waitingOf(facts), (fact) => fact.id === id)
-        return isPending || Option.isNone(proposal)
+      ClickedKeep: ({ id }) =>
+        isPending
           ? $.model
           : sending.run(
               KeepFact.make({ id }).pipe(
-                Command.match(answered(keptSaid(proposal.value.category), proposal.value.category)),
+                Command.match(
+                  answered(({ category }) => ({ said: keptSaid(category), shown: category }))
+                ),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
-            )
-      },
+            ),
       ClickedErase: () =>
         isPending || screen._tag !== 'Erase'
           ? $.model
           : sending.run(
               DeleteFact.make({ id: screen.fact.id }).pipe(
-                Command.match(answered(erasedSaid(screen.fact), null)),
+                Command.match(answered((fact) => ({ said: erasedSaid(fact), shown: null }))),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
             ),

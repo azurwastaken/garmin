@@ -174,6 +174,30 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('names the theme a proposal was given elsewhere, and opens it', () => {
+    const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
+    return Effect.gen(function* () {
+      const play = yield* open
+      yield* play.expect(sheet).toHaveText(/Matériel · 15 nov\./u)
+      // Kept from another device meanwhile, under another theme: the page's copy is older
+      const moved = {
+        ...HOB,
+        category: 'nutrition',
+        added_on: '2026-11-17',
+        confirmed: true,
+      } as const
+      tracker.state.facts = [...KEPT, BREAK, moved]
+      yield* play.click(button('Garder'))
+      yield* play.expect(said).toHaveText('Information gardée dans Alimentation.')
+      yield* play.expect(link(`Modifier «\u00A0${HOB.text}\u00A0»`)).toExist()
+      yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toBeAbsent()
+      yield* follow(play, Locator.inside(sheet, link('Effacer')))
+      tracker.state.facts = [...KEPT, { ...BREAK, added_on: '2026-11-17', confirmed: true }]
+      yield* play.click(button('Effacer'))
+      yield* play.expect(said).toHaveText('Information effacée.')
+    }).pipe(over(layer))
+  })
+
   test.effect('changes a proposal as it is kept, or erases it once asked', () => {
     const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
     return Effect.gen(function* () {

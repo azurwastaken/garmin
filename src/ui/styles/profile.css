@@ -22,14 +22,14 @@
   overflow-wrap: anywhere;
 }
 /* What it is on the left, its number or what to do on the right */
-.profile-line {
+.profile-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px 12px;
 }
-.profile-line > span {
+.profile-row > span {
   display: flex;
 }
 .profile-page small {
