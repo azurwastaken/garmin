@@ -1,9 +1,8 @@
 import { Array as Arr, Result, Schema, Struct } from 'effect'
-import { Command, Component, UiSchema, UiStruct } from 'effect/ui'
+import { Component, UiSchema } from 'effect/ui'
 import { Html, HtmlCommand } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
-import { InstantSchema } from '../../caffeine/intake.ts'
 import {
   BODY_METRICS,
   daysOfTyped,
@@ -11,19 +10,18 @@ import {
   GOAL_METRICS,
   TypedExperimentJson,
 } from '../../experiments/experiment.ts'
-import type { TypedExperiment } from '../../experiments/experiment.ts'
+import type { ExperimentInput, TypedExperiment } from '../../experiments/experiment.ts'
 import type { ExperimentsView } from '../../experiments/experiments.ts'
 import type { Idea } from '../../experiments/ideas.ts'
 import { ErrorLine, held, KnownFold } from '../goals/parts.ts'
 import { AppRoute } from '../routes.ts'
-import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
-import { SaveExperiment } from './commands.ts'
 import { Sub } from './trial.ts'
 import { foreseenWords, METRICS } from './words.ts'
 
 // A trial written, empty or from one of Claude's ideas: what changes, the measure, the days. Nothing of it
-// changes once saved (see experiments/experiment.ts).
+// changes once saved (see experiments/experiment.ts). The page sends it: a call ends with what sent it, and
+// one can leave the form before the answer.
 
 const FieldJson = Schema.Literals(Struct.keys(TypedExperimentJson.fields))
 type Field = typeof FieldJson.Type
@@ -34,12 +32,12 @@ const TrialFormMessage = UiSchema.TaggedEnum({
   ChoseLength: { length: Schema.String },
   ToggledReference: { open: Schema.Boolean },
   Submitted: {},
-  Succeeded: { id: InstantSchema },
-  // field: null for a call that did not go through
-  Failed: { field: Schema.NullOr(FieldJson), message: Schema.String },
+  Refused: {},
 })
-const TrialFormEvents = UiSchema.TaggedEnum({ Sent: {}, Saved: { id: InstantSchema } })
+const TrialFormEvents = UiSchema.TaggedEnum({ Submitted: { input: Json<ExperimentInput>() } })
 
+// What the server refuses is about its days
+const REFUSED: Field = 'from'
 const LENGTHS = ['14', '28']
 const OTHER = 'other'
 
@@ -65,82 +63,74 @@ const typedOf = (idea: Idea | null, from: string): TypedExperiment => ({
   baseline_days: '28',
 })
 
-const TrialFormNoDeps = Html.component({
+export const TrialForm = Html.component({
   name: 'TrialForm',
   props: Schema.Struct({
     idea: Schema.NullOr(Json<Idea>()),
     view: Json<Pick<ExperimentsView, 'goals' | 'next_day' | 'today'>>(),
+    // Its save, on its way, or why it failed. isRefused: by the server, else the call did not go through
+    pending: Schema.Boolean,
+    failure: Schema.NullOr(Schema.Struct({ reason: Schema.String, isRefused: Schema.Boolean })),
   }),
   model: Schema.Struct({
     typed: TypedExperimentJson,
     // A length of its own to type
     isOther: Schema.Boolean,
     reference: Schema.Boolean,
-    pending: Schema.Boolean,
-    error: Schema.NullOr(
-      Schema.Struct({ field: Schema.NullOr(FieldJson), message: Schema.String })
-    ),
+    lacking: Schema.NullOr(Schema.Struct({ field: FieldJson, message: Schema.String })),
+    // Sent, and nothing typed since its answer: what the page says of it holds
+    isSent: Schema.Boolean,
   }),
   message: TrialFormMessage,
   events: TrialFormEvents,
-  restore: (model) => UiStruct.evolve(model, { pending: false }),
 }).make({
   init: ({ props: { idea, view } }) => ({
     typed: typedOf(idea, view.next_day),
     isOther: false,
     reference: false,
-    pending: false,
-    error: null,
+    lacking: null,
+    isSent: false,
   }),
+  onPropsChange: ({ failure }, previous) =>
+    failure?.isRefused === true && failure !== previous.failure
+      ? TrialFormMessage.Refused()
+      : undefined,
   update: ($, message) => {
-    const { typed, pending } = $.model
-    const failed = (field: Field | null, words: string) =>
-      $.evolve({
-        pending: false,
-        error: { field, message: words },
-        reference: $.model.reference || field === 'baseline_days',
-      }).run(...(field === null ? [] : focusOn(field)))
+    const { typed, reference, isSent } = $.model
+    const { pending } = $.props
+    // What comes of a save on its way is said, whatever is typed meanwhile
+    const typedOn = { lacking: null, isSent: isSent && pending }
     return TrialFormMessage.match(message, {
-      Typed: ({ field, value }) => $.evolve({ typed: { ...typed, [field]: value }, error: null }),
+      Typed: ({ field, value }) => $.evolve({ ...typedOn, typed: { ...typed, [field]: value } }),
       ChoseLength: ({ length }) =>
         $.evolve({
+          ...typedOn,
           isOther: length === OTHER,
           typed: { ...typed, days: length === OTHER ? '21' : length },
-          error: null,
         }),
       ToggledReference: ({ open }) => $.evolve({ reference: open }),
       Submitted: () =>
         pending
           ? $.model
           : Result.match(experimentTyped(typed), {
-              onFailure: ({ field, message: words }) => failed(field, words),
+              onFailure: (lacking) =>
+                $.evolve({
+                  lacking,
+                  reference: reference || lacking.field === 'baseline_days',
+                }).run(...focusOn(lacking.field)),
               onSuccess: (input) =>
-                $.evolve({ pending: true, error: null })
-                  .emit(TrialFormEvents.Sent())
-                  .run(
-                    SaveExperiment.make(input).pipe(
-                      Command.match({
-                        onSuccess: ({ id }) => TrialFormMessage.Succeeded({ id }),
-                        // What the server refuses is about its days
-                        onFailure: (error) =>
-                          TrialFormMessage.Failed({
-                            field: error._tag === 'Refused' ? 'from' : null,
-                            message: failureOf(error),
-                          }),
-                      }),
-                      Command.afterRefetch(REFETCH_BUDGET)
-                    )
-                  ),
+                $.evolve({ isSent: true }).emit(TrialFormEvents.Submitted({ input })),
             }),
-      Succeeded: ({ id }) => $.emit(TrialFormEvents.Saved({ id })),
-      Failed: ({ field, message: words }) => failed(field, words),
+      Refused: () => $.run(...focusOn(REFUSED)),
     })
   },
   view: (h, model) => {
-    const { idea, view } = h.props
-    const { typed, isOther, reference, pending, error } = model
+    const { idea, view, pending, failure } = h.props
+    const { typed, isOther, reference, lacking, isSent } = model
+    const failed = isSent ? failure : null
+    const wrong = lacking?.field ?? (failed?.isRefused === true ? REFUSED : undefined)
     const changed = (field: Field) => (value: string) => TrialFormMessage.Typed({ field, value })
-    const invalid = (field: Field | 'length') => (error?.field === field ? 'true' : undefined)
+    const invalid = (field: Field | 'length') => (wrong === field ? 'true' : undefined)
     const input = (field: Field, label: string, attrs: Readonly<Record<string, string>>) =>
       h.label.class('dose-field').children(
         label,
@@ -247,7 +237,7 @@ const TrialFormNoDeps = Html.component({
             ),
             Result.isSuccess(days) && Sub(h, foreseenWords(days.success, view.today))
           ),
-          ErrorLine(h, error?.message ?? null),
+          ErrorLine(h, lacking?.message ?? failed?.reason ?? null),
           h.div.class('coach-actions').children(
             h.button
               .attrs({ type: 'submit', 'aria-disabled': held(pending) })
@@ -265,5 +255,3 @@ const TrialFormNoDeps = Html.component({
       )
   },
 })
-
-export const TrialForm = TrialFormNoDeps.pipe(Component.provide(SaveExperiment.layer))

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Latch, Layer, String as Str } from 'effect'
+import { RpcClientError } from 'effect/rpc'
 import { Router } from 'effect/ui'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -65,6 +66,9 @@ const foldOf = (words: string) =>
     )
   )
 const noteFold = foldOf('Note (facultative)')
+
+const OVERLAP =
+  'Essaie un seul changement à la fois. « Le dernier café avant 14 h » dure jusqu’au 29 novembre.'
 
 // An older one, still to decide too
 const WALKED = trialOf({ id: PLAY, from: '2026-10-05', title: 'Marcher' })
@@ -181,6 +185,143 @@ describe('ExperimentsPage', () => {
       yield* play.expect(lead).toHaveText('Ton essai est enregistré.')
       yield* play.expect(link('Préparer cet essai')).toBeAbsent()
     }).pipe(over(layer('/essais')))
+  })
+
+  test.effect('says a trial saved wherever one went while it was', () => {
+    const answered = Latch.makeUnsafe()
+    const { called, layer } = trialsAppOf({
+      today: '2026-11-15',
+      waits: { SaveExperiment: [answered.await] },
+    })
+    return Effect.gen(function* () {
+      const { play, router, address, follow } = yield* opened
+      yield* play.click(ask)
+      yield* play.expect(title('Les idées de Claude')).toExist()
+      yield* router.navigate('/essais?view=new&idea=1')
+      yield* play.click(button('Enregistrer l’essai'))
+      yield* follow(link('Annuler'), '/essais?view=ideas')
+      yield* play.expect(text('Rien n’est encore enregistré.')).toExist()
+      yield* answered.open
+      yield* play.expect(said).toHaveText('Ton essai est enregistré.')
+      yield* play.expect(lead).toHaveText('Ton essai est enregistré.')
+      yield* play.expect(link('Préparer cet essai')).toBeAbsent()
+      assert.strictEqual(address(), '/essais?view=ideas')
+      assert.deepStrictEqual(
+        Arr.map(called, ([call]) => call),
+        ['ProposeExperiments', 'SaveExperiment']
+      )
+    }).pipe(over(layer('/essais')))
+  })
+
+  test.effect('leaves another form alone while the first one is saved, or refused', () =>
+    Effect.forEach([[], [trialOf()]], (trials) => {
+      const answered = Latch.makeUnsafe()
+      const { layer } = trialsAppOf({
+        today: '2026-11-15',
+        trials,
+        waits: { SaveExperiment: [answered.await] },
+      })
+      return Effect.gen(function* () {
+        const { play, router, address } = yield* opened
+        yield* play.type(field('Premier jour'), '2026-11-20')
+        yield* written(play)
+        yield* router.navigate('/essais?view=new&idea=2')
+        yield* play.type(field('Nom de l’essai'), 'Cuisiner à 18 h')
+        yield* play.focus(field('Ce que je vais changer'))
+        yield* answered.open
+        yield* play.expect(said).toHaveText(trials.length === 0 ? 'Ton essai est enregistré.' : '')
+        yield* play.expect(alert).toBeAbsent()
+        yield* play.expect(button('Enregistrer l’essai')).toHaveAttribute('aria-disabled', false)
+        yield* play.expect(field('Nom de l’essai')).toHaveValue('Cuisiner à 18 h')
+        yield* play.expect(field('Ce que je vais changer')).toBeFocused()
+        assert.strictEqual(address(), '/essais?view=new&idea=2')
+      }).pipe(over(layer('/essais?view=new')))
+    })
+  )
+
+  test.effect('saves once however often it is tapped, the field in use left its focus', () => {
+    const answered = Latch.makeUnsafe()
+    const { called, layer } = trialsAppOf({
+      today: '2026-11-15',
+      waits: { SaveExperiment: [answered.await] },
+    })
+    return Effect.gen(function* () {
+      const { play } = yield* opened
+      const save = button('Enregistrer l’essai')
+      yield* written(play)
+      yield* play.expect(save).toHaveAttribute('aria-disabled', 'true')
+      yield* play.expect(save).toBeFocused()
+      yield* play.expect(Locator.inside(main, Locator.attr('disabled', ''))).toBeAbsent()
+      yield* play.click(save)
+      yield* answered.open
+      yield* play.expect(said).toHaveText('Ton essai est enregistré.')
+      assert.strictEqual(called.length, 1)
+    }).pipe(over(layer('/essais?view=new')))
+  })
+
+  test.effect('puts what the server refuses on the first day, a cut call on no field', () => {
+    const cut = new RpcClientError.RpcClientError({
+      reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
+    })
+    const { called, layer } = trialsAppOf({
+      today: '2026-11-15',
+      trials: [trialOf()],
+      waits: { SaveExperiment: [Effect.void, Effect.fail(cut), Effect.void] },
+    })
+    return Effect.gen(function* () {
+      const { play } = yield* opened
+      const save = button('Enregistrer l’essai')
+      const first = field('Premier jour')
+      yield* play.type(first, '2026-11-20')
+      const refused = Effect.gen(function* () {
+        yield* play.expect(alert).toHaveText(OVERLAP)
+        yield* play.expect(first).toBeFocused()
+        yield* play.expect(first).toHaveAttribute('aria-invalid', 'true')
+        yield* play.expect(save).toHaveAttribute('aria-disabled', false)
+      })
+      yield* written(play)
+      yield* refused
+      yield* play.focus(save)
+      yield* play.click(save)
+      yield* play.expect(alert).toHaveText('Le serveur ne répond pas.')
+      yield* play.expect(Locator.attr('aria-invalid', 'true')).toBeAbsent()
+      yield* play.expect(save).toBeFocused()
+      yield* play.expect(field('Nom de l’essai')).toHaveValue('Lire le soir')
+      // The same words again are said again
+      yield* play.click(save)
+      yield* refused
+      yield* play.type(first, '2026-11-30')
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.click(save)
+      yield* play.expect(said).toHaveText('Ton essai est enregistré.')
+      assert.strictEqual(called.length, 4)
+    }).pipe(over(layer('/essais?view=new')))
+  })
+
+  test.effect('says what the server refuses, whatever is typed meanwhile', () => {
+    const answered = Latch.makeUnsafe()
+    const { layer } = trialsAppOf({
+      today: '2026-11-15',
+      trials: [trialOf()],
+      waits: { SaveExperiment: [answered.await] },
+    })
+    return Effect.gen(function* () {
+      const { play } = yield* opened
+      const save = button('Enregistrer l’essai')
+      yield* play.type(field('Premier jour'), '2026-11-20')
+      yield* written(play)
+      yield* play.type(field('Nom de l’essai'), '')
+      yield* play.change(HtmlLocator.role('combobox', { name: 'Durée de l’essai' }), '28')
+      yield* play.click(save)
+      yield* play.expect(alert).toBeAbsent()
+      yield* answered.open
+      yield* play.expect(alert).toHaveText(OVERLAP)
+      yield* play.click(save)
+      yield* play.expect(alert).toHaveText('Nomme ton essai.')
+      yield* play.expect(field('Nom de l’essai')).toHaveAttribute('aria-invalid', 'true')
+      yield* play.type(field('Nom de l’essai'), 'Lire tôt')
+      yield* play.expect(alert).toBeAbsent()
+    }).pipe(over(layer('/essais?view=new')))
   })
 
   test.effect('drops the ideas that come once one is elsewhere, to be asked again', () => {

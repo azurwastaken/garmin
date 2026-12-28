@@ -1,27 +1,32 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Latch } from 'effect'
-import { RpcClientError } from 'effect/rpc'
+import { Effect } from 'effect'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import type { Idea } from '../../experiments/ideas.ts'
-import { trialOf } from '../../experiments/testing.ts'
 import { PIANO } from '../../goals/testing.ts'
 
 import { IDEAS, trialsAppOf } from './testing.ts'
 import { TrialForm } from './trial-form.ts'
 
-// The form of a trial alone, on Sunday the 15th of November 2026: what it refuses, what it sends
+// The form of a trial alone, on Sunday the 15th of November 2026: what it refuses, what it hands the page
+// to save (experiments-page.test.ts tells what comes of it)
 
 const TODAY = '2026-11-15'
-const [READ, COOK, PLAY] = IDEAS
+const [, COOK, PLAY] = IDEAS
 
 const formOf = (
   idea: Idea | null = null,
   goals: ReadonlyArray<{ id: typeof PIANO; title: string }> = []
-) => HtmlPlay.make(TrialForm, { idea, view: { today: TODAY, next_day: '2026-11-16', goals } })
+) =>
+  HtmlPlay.make(TrialForm, {
+    idea,
+    view: { today: TODAY, next_day: '2026-11-16', goals },
+    pending: false,
+    failure: null,
+  })
 const GOALS = [{ id: PIANO, title: 'Apprendre le piano' }]
 
 const alert = HtmlLocator.role('alert')
@@ -36,7 +41,7 @@ const invalid = Locator.attr('aria-invalid', 'true')
 
 describe('TrialForm', () => {
   test.effect('refuses one thing at a time, in the order of its fields, and leads to it', () => {
-    const { called, layer } = trialsAppOf({ today: TODAY })
+    const { layer } = trialsAppOf({ today: TODAY })
     return Effect.gen(function* () {
       const play = yield* formOf(null, GOALS)
       const refuses = (words: string, at: Locator.Locator) =>
@@ -72,12 +77,12 @@ describe('TrialForm', () => {
       yield* play.expect(reference).toBeAbsent()
       yield* refuses('Choisis entre 14 et 56 jours.', reference)
       yield* play.type(reference, '14')
-      assert.deepStrictEqual(called, [])
+      assert.deepStrictEqual(play.root.emitted, [])
       yield* play.click(save)
-      assert.deepStrictEqual(called, [
-        [
-          'SaveExperiment',
-          {
+      assert.deepStrictEqual(play.root.emitted, [
+        {
+          _tag: 'Submitted',
+          input: {
             title: 'Le piano plus tôt',
             intervention: 'Je joue après le déjeuner.',
             hypothesis: 'Est-ce que je jouerai plus ?',
@@ -86,7 +91,7 @@ describe('TrialForm', () => {
             days: 7,
             baseline_days: 14,
           },
-        ],
+        },
       ])
     }).pipe(over(layer('/essais')))
   })
@@ -128,7 +133,7 @@ describe('TrialForm', () => {
   })
 
   test.effect('holds an idea of Claude, to read again and change', () => {
-    const { called, layer } = trialsAppOf({ today: TODAY })
+    const { layer } = trialsAppOf({ today: TODAY })
     return Effect.gen(function* () {
       assert.ok(COOK !== undefined && PLAY !== undefined)
       const goal = yield* formOf(PLAY, GOALS)
@@ -142,75 +147,12 @@ describe('TrialForm', () => {
       yield* play.expect(back).toHaveAttribute('href', '/essais?view=ideas')
       yield* play.type(field('Nom de l’essai'), 'Cuisiner tôt')
       yield* play.click(save)
-      assert.deepStrictEqual(called, [
-        [
-          'SaveExperiment',
-          { ...COOK, title: 'Cuisiner tôt', from: '2026-11-16', baseline_days: 28 },
-        ],
+      assert.deepStrictEqual(play.root.emitted, [
+        {
+          _tag: 'Submitted',
+          input: { ...COOK, title: 'Cuisiner tôt', from: '2026-11-16', baseline_days: 28 },
+        },
       ])
-    }).pipe(over(layer('/essais')))
-  })
-
-  test.effect('saves once however often it is tapped, the field in use left its focus', () => {
-    const answered = Latch.makeUnsafe()
-    const { called, layer } = trialsAppOf({
-      today: TODAY,
-      waits: { SaveExperiment: [answered.await] },
-    })
-    return Effect.gen(function* () {
-      assert.ok(READ !== undefined)
-      const play = yield* formOf(READ)
-      yield* play.click(save)
-      yield* play.expect(save).toHaveAttribute('aria-disabled', 'true')
-      yield* play.expect(save).toBeFocused()
-      yield* play.expect(Locator.attr('disabled', '')).toBeAbsent()
-      yield* play.click(save)
-      assert.deepStrictEqual(play.root.emitted, [{ _tag: 'Sent' }])
-      yield* answered.open
-      yield* play.expect(alert).toBeAbsent()
-      assert.strictEqual(called.length, 1)
-      assert.deepStrictEqual(
-        Arr.map(play.root.emitted, ({ _tag }) => _tag),
-        ['Sent', 'Saved']
-      )
-    }).pipe(over(layer('/essais')))
-  })
-
-  test.effect('puts what the server refuses on the first day, a cut call on no field', () => {
-    const cut = new RpcClientError.RpcClientError({
-      reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
-    })
-    const { called, layer } = trialsAppOf({
-      today: TODAY,
-      trials: [trialOf()],
-      waits: { SaveExperiment: [Effect.void, Effect.fail(cut)] },
-    })
-    return Effect.gen(function* () {
-      assert.ok(READ !== undefined)
-      const play = yield* formOf(READ)
-      yield* play.click(save)
-      yield* play
-        .expect(alert)
-        .toHaveText(
-          'Essaie un seul changement à la fois. « Le dernier café avant 14 h » dure jusqu’au 29 novembre.'
-        )
-      yield* play.expect(field('Premier jour')).toBeFocused()
-      yield* play.expect(field('Premier jour')).toHaveAttribute('aria-invalid', 'true')
-      yield* play.expect(save).toHaveAttribute('aria-disabled', false)
-      yield* play.focus(save)
-      yield* play.click(save)
-      yield* play.expect(alert).toHaveText('Le serveur ne répond pas.')
-      yield* play.expect(invalid).toBeAbsent()
-      yield* play.expect(save).toBeFocused()
-      yield* play.expect(field('Nom de l’essai')).toHaveValue(READ.title)
-      yield* play.type(field('Premier jour'), '2026-11-30')
-      yield* play.click(save)
-      yield* play.expect(alert).toBeAbsent()
-      assert.strictEqual(called.length, 3)
-      assert.deepStrictEqual(
-        Arr.map(play.root.emitted, ({ _tag }) => _tag),
-        ['Sent', 'Sent', 'Sent', 'Saved']
-      )
     }).pipe(over(layer('/essais')))
   })
 })

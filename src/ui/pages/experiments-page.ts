@@ -7,13 +7,14 @@ import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
 import type { Instant } from '../../caffeine/intake.ts'
 import { DecidedJson, leavesNoTrace } from '../../experiments/experiment.ts'
+import type { ExperimentInput } from '../../experiments/experiment.ts'
 import type { ExperimentsView } from '../../experiments/experiments.ts'
 import type { Idea } from '../../experiments/ideas.ts'
 import type { Move } from '../../experiments/linked.ts'
 import type { State } from '../../experiments/state.ts'
 import { unbroken } from '../../format.ts'
 import { AskNote } from '../assistant/ask-note.ts'
-import { DecideExperiment, ProposeExperiments } from '../experiments/commands.ts'
+import { DecideExperiment, ProposeExperiments, SaveExperiment } from '../experiments/commands.ts'
 import { Decided, Ending, EndLine, KeepOn, ToDecide } from '../experiments/decision.ts'
 import type { Writing } from '../experiments/decision.ts'
 import { screenOf, titleOf } from '../experiments/screens.ts'
@@ -48,8 +49,8 @@ const WITHOUT =
 const ExperimentsMessage = UiSchema.TaggedEnum({
   ClickedAsk: {},
   Proposed: { ideas: Json<ReadonlyArray<Idea>>() },
-  Sent: {},
-  Saved: { id: InstantSchema },
+  Submitted: { input: Json<ExperimentInput>() },
+  Saved: { id: InstantSchema, form: Schema.String },
   TypedNote: { id: InstantSchema, note: Schema.String },
   AskedEnd: { id: InstantSchema },
   KeptOn: {},
@@ -57,19 +58,21 @@ const ExperimentsMessage = UiSchema.TaggedEnum({
   Recorded: { id: InstantSchema, isErased: Schema.Boolean },
   ClickedChange: { id: InstantSchema, move: Json<Move>() },
   Followed: { said: Schema.String },
-  Failed: { of: Schema.String, reason: Schema.String },
+  Failed: { of: Schema.String, reason: Schema.String, isRefused: Schema.Boolean },
 })
 type Message = typeof ExperimentsMessage.Type
 type H = Html.H<Message>
 
 // Claude's answer takes minutes, a write does not wait for it: one of each at a time. A failure stays
-// beside what it was of: a trial, or the ideas
+// beside what it was of: a trial, a form, or the ideas. isRefused: by the server
 const CallJson = UiSchema.TaggedEnum({
   Idle: {},
   Sent: {},
-  Failed: { of: Schema.String, reason: Schema.String },
+  Failed: { of: Schema.String, reason: Schema.String, isRefused: Schema.Boolean },
 })
 const IDEAS = 'ideas'
+// Each idea has a form of its own
+const formOf = ({ view, idea }: Search) => `${view ?? ''} ${idea ?? 0}`
 
 const ModelJson = Schema.Struct({
   // Until one is saved
@@ -248,7 +251,7 @@ const Over = (
 }
 
 // What an address shows: its first sentence, then the rest
-const drawn = (h: H, view: ExperimentsView, model: Model, screen: Screen) => {
+const drawn = (h: H, view: ExperimentsView, model: Model, screen: Screen, form: string) => {
   switch (screen.kind) {
     case 'start': {
       return {
@@ -267,6 +270,7 @@ const drawn = (h: H, view: ExperimentsView, model: Model, screen: Screen) => {
       }
     }
     case 'new': {
+      const { write } = model
       return {
         lead:
           screen.idea === null
@@ -274,11 +278,13 @@ const drawn = (h: H, view: ExperimentsView, model: Model, screen: Screen) => {
             : 'Vérifie la proposition de Claude avant de l’enregistrer.',
         body: [
           TrialForm(h, {
-            props: { idea: screen.idea, view },
-            onEmit: {
-              Sent: () => ExperimentsMessage.Sent(),
-              Saved: ({ id }) => ExperimentsMessage.Saved({ id }),
+            props: {
+              idea: screen.idea,
+              view,
+              pending: write._tag === 'Sent',
+              failure: write._tag === 'Failed' && write.of === form ? write : null,
             },
+            onEmit: { Submitted: ({ input }) => ExperimentsMessage.Submitted({ input }) },
           }),
         ],
       }
@@ -310,7 +316,7 @@ const silent = () => Component.noop
 
 const Loaded = (h: H, view: ExperimentsView, model: Model, search: Search) => {
   const screen = screenOf(search, view.experiments, model.ideas)
-  const { lead, body } = drawn(h, view, model, screen)
+  const { lead, body } = drawn(h, view, model, screen, formOf(search))
   // Said to a screen reader anywhere; a trial erased, shown on the start too: nothing else tells it
   const isShown = screen.kind === 'start' && model.fresh === null && model.said !== ''
   return [
@@ -330,7 +336,6 @@ const Loaded = (h: H, view: ExperimentsView, model: Model, search: Search) => {
       .attr('role', 'status')
       .children(isShown && Icon(h, 'circle-check', 17), model.said),
     h.div
-      // Each idea has a form of its own
       .key(`${screen.kind} ${search.idea ?? 0}`)
       .class('trial-body')
       .children(...body),
@@ -359,6 +364,7 @@ const ExperimentsPageNoDeps = Html.component({
   update: ($, message) => {
     const { model, props } = $
     const { search } = props.route
+    const form = formOf(search)
     const isSent = model.write._tag === 'Sent'
     const at = (patch: Router.SearchPatch<typeof props.route>) =>
       Router.patchSearch(AppRoute, props.route, patch).pipe(Command.asNoop)
@@ -366,7 +372,11 @@ const ExperimentsPageNoDeps = Html.component({
     // A write over: the title takes the focus, unless one went to another view meanwhile
     const isStill = (id: Instant | undefined) => search.trial === id
     const failed = (of: string) => (error: { readonly _tag: string; readonly message: string }) =>
-      ExperimentsMessage.Failed({ of, reason: failureOf(error) })
+      ExperimentsMessage.Failed({
+        of,
+        reason: failureOf(error),
+        isRefused: error._tag === 'Refused',
+      })
     return ExperimentsMessage.match(message, {
       ClickedAsk: () =>
         model.asked._tag === 'Sent'
@@ -395,12 +405,20 @@ const ExperimentsPageNoDeps = Html.component({
               focusTitle
             )
           : $.evolve({ asked: CallJson.Idle() }),
-      Sent: () => $.evolve({ said: '' }),
-      // In place of the form: Back does not open it again
-      Saved: ({ id }) =>
-        $.evolve({ ideas: [], said: 'Ton essai est enregistré.', fresh: null }).run(
-          at({ view: undefined, idea: undefined, trial: id }),
-          focusTitle
+      Submitted: ({ input }) =>
+        $.evolve({ said: '', write: CallJson.Sent() }).run(
+          SaveExperiment.make(input).pipe(
+            Command.match({
+              onSuccess: ({ id }) => ExperimentsMessage.Saved({ id, form }),
+              onFailure: failed(form),
+            }),
+            Command.afterRefetch(REFETCH_BUDGET)
+          )
+        ),
+      // In place of its form, for Back not to open it again, unless one left it meanwhile
+      Saved: ({ id, form: its }) =>
+        $.evolve({ ideas: [], said: 'Ton essai est enregistré.', write: CallJson.Idle() }).run(
+          ...(form === its ? [at({ view: undefined, idea: undefined, trial: id }), focusTitle] : [])
         ),
       TypedNote: ({ id, note }) => $.evolve({ notes: { ...model.notes, [id]: note } }),
       AskedEnd: ({ id }) =>
@@ -477,6 +495,11 @@ const ExperimentsPageNoDeps = Html.component({
 
 export const ExperimentsPage = ExperimentsPageNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(AdaptAction.layer, DecideExperiment.layer, ProposeExperiments.layer)
+    Layer.mergeAll(
+      AdaptAction.layer,
+      DecideExperiment.layer,
+      ProposeExperiments.layer,
+      SaveExperiment.layer
+    )
   )
 )
