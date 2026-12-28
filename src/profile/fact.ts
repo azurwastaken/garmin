@@ -86,7 +86,8 @@ export const factText = (typed: string): Result.Result<string, string> => {
     : Result.succeed(text)
 }
 
-const GONE = 'Cette information n’est plus dans ta mémoire.'
+// By its id alone, one cannot tell a fact kept from a proposal
+export const GONE = 'Cette information n’est plus disponible.'
 const KNOWN = 'Cette information est déjà dans ta mémoire.'
 const FULL = `Tu gardes déjà ${MAX_KEPT} informations, c’est le plus possible. Effaces-en une d’abord.`
 
@@ -212,11 +213,7 @@ export const saved = (
 
 // A proposal kept as it was read; one kept since stays as it is
 export const accepted = (current: Facts | null, id: Instant, at: number): FactChange<KeptFact> =>
-  pipe(
-    found(current ?? [], id),
-    Result.mapError(() => 'Cette proposition n’est plus disponible.'),
-    Result.flatMap((fact) => saved(current, id, fact, at))
-  )
+  Result.flatMap(found(current ?? [], id), (fact) => saved(current, id, fact, at))
 
 // One erased for good, kept or waiting
 export const erased = (current: Facts | null, id: Instant): FactChange<Fact> =>

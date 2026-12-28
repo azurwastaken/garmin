@@ -5,8 +5,7 @@ import { Html, HtmlCommand } from 'effect/ui/html'
 
 import type { ProfileView } from '../../api/views.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
-import type { Instant } from '../../caffeine/intake.ts'
-import { FactCategoryJson, factText, waitingOf } from '../../profile/fact.ts'
+import { FactCategoryJson, factText, GONE, waitingOf } from '../../profile/fact.ts'
 import type { Fact, FactCategory, Facts, FactWords } from '../../profile/fact.ts'
 import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
@@ -64,9 +63,7 @@ const ProfileMessage = UiSchema.TaggedEnum({
   ClickedCancel: {},
   // shown: the category it went to, then the only one open
   Wrote: { said: Schema.String, shown: Schema.NullOr(FactCategoryJson) },
-  Failed: { reason: Schema.String, about: Schema.NullOr(InstantSchema) },
-  // The facts were read again
-  Read: {},
+  Failed: { reason: Schema.String },
 })
 type H = Html.H<typeof ProfileMessage.Type>
 
@@ -205,9 +202,7 @@ const ProfilePageNoDeps = Html.component({
   props: Schema.Struct({ route: ProfileRoute }),
   model: ModelJson,
   message: ProfileMessage,
-  queries: {
-    profile: { query: GetProfile, args: () => ({}), onChange: () => ProfileMessage.Read() },
-  },
+  queries: { profile: { query: GetProfile, args: () => ({}) } },
   restore: (model) => UiStruct.evolve(model, { write: WriteJson.None() }),
 }).make({
   init: ($) => ({ route: $.props.route, typed: null, open: null, write: WriteJson.None() }),
@@ -216,32 +211,23 @@ const ProfilePageNoDeps = Html.component({
     const facts = factsOf($.queries.profile)
     const screen = screenOf(route.search, facts)
     const isPending = isSending(write)
-    // The answer of a form left before it came, another one open: the list will say it
-    const isLate = write._tag === 'Left' && route.search.form !== undefined
+    // The answer of a form left before it came, another one shown: its words are not touched
+    const isLate = write._tag === 'Left' && screen._tag !== 'List'
     const sending = $.evolve({ write: WriteJson.Pending() })
     // Said of the fact as the server has it: the page's copy may be older
     const answered = (
-      about: Instant | null,
       wrote: (fact: Fact) => { readonly said: string; readonly shown: FactCategory | null }
     ) => ({
       onSuccess: (fact: Fact) => ProfileMessage.Wrote(wrote(fact)),
       onFailure: (error: { readonly _tag: string; readonly message: string }) =>
-        ProfileMessage.Failed({ reason: failureOf(error), about }),
+        ProfileMessage.Failed({ reason: failureOf(error) }),
     })
-    // The button pressed goes with its fact: the focus it had goes to the tab shown, once
-    const refused = (reason: string, about: Instant | null) => {
-      const isGone =
-        about !== null &&
-        screen._tag === 'List' &&
-        !Arr.some(waitingOf(facts), ({ id }) => id === about)
-      const failed = $.evolve({ write: WriteJson.Failed({ reason, about: isGone ? null : about }) })
-      return isGone ? failed.run(HtmlCommand.focus(Tab.at('Profile'), silent)) : failed
-    }
     return ProfileMessage.match(message, {
       Moved: ({ route: to }) => {
-        // Back before the other page took this one's place: it goes on as it was
+        // Back before the other page took this one's place: it goes on as it was, but for a form done
+        // meanwhile, whose address was no longer there to change
         if (AppRoute.print(to) === AppRoute.print(route)) {
-          return $.model
+          return write._tag === 'Done' ? $.run(leave(route)) : $.model
         }
         const moved = $.evolve({ route: to, typed: null, write: movedTo(write, to.search) })
         if (to.search.form !== undefined) {
@@ -270,14 +256,12 @@ const ProfilePageNoDeps = Html.component({
         const id = screen._tag === 'Edit' ? screen.fact.id : null
         return Result.match(factText(text), {
           onFailure: (reason) =>
-            $.evolve({ write: WriteJson.Failed({ reason, about: null }) }).run(
-              HtmlCommand.focus(Field, silent)
-            ),
+            $.evolve({ write: WriteJson.Failed({ reason }) }).run(HtmlCommand.focus(Field, silent)),
           onSuccess: (words) =>
             sending.run(
               SaveFact.make({ id, category, text: words }).pipe(
                 Command.match(
-                  answered(id, (fact) => ({
+                  answered((fact) => ({
                     said: savedSaid(screen, fact.category),
                     shown: fact.category,
                   }))
@@ -293,7 +277,7 @@ const ProfilePageNoDeps = Html.component({
           : sending.run(
               KeepFact.make({ id }).pipe(
                 Command.match(
-                  answered(id, ({ category }) => ({ said: keptSaid(category), shown: category }))
+                  answered(({ category }) => ({ said: keptSaid(category), shown: category }))
                 ),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
@@ -303,9 +287,7 @@ const ProfilePageNoDeps = Html.component({
           ? $.model
           : sending.run(
               DeleteFact.make({ id: screen.fact.id }).pipe(
-                Command.match(
-                  answered(screen.fact.id, (fact) => ({ said: erasedSaid(fact), shown: null }))
-                ),
+                Command.match(answered((fact) => ({ said: erasedSaid(fact), shown: null }))),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
             ),
@@ -317,9 +299,13 @@ const ProfilePageNoDeps = Html.component({
               write: WriteJson.Done({ said }),
               open: shown === null ? open : [shown],
             }).run(leave(route), HtmlCommand.focus(Said, silent)),
-      Failed: ({ reason, about }) =>
-        isLate ? $.evolve({ write: WriteJson.None() }) : refused(reason, about),
-      Read: () => (write._tag === 'Failed' ? refused(write.reason, write.about) : $.model),
+      Failed: ({ reason }) => {
+        const failed = $.evolve({ write: isLate ? WriteJson.None() : WriteJson.Failed({ reason }) })
+        // The button pressed goes with its fact once the page reads again: the focus goes to the tab
+        return reason === GONE && !isLate
+          ? failed.run(HtmlCommand.focus(Tab.at('Profile'), silent))
+          : failed
+      },
     })
   },
   subscriptions: ({ model }) => [

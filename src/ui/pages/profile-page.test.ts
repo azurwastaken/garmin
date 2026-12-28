@@ -68,6 +68,7 @@ const said = inMain(HtmlLocator.role('status'))
 const alert = HtmlLocator.role('alert')
 const sheet = Locator.className('profile-sheet')
 const tab = inMain(link('À mon sujet'))
+const GONE = 'Cette information n’est plus disponible.'
 // The page of the first tab
 const reminders = Locator.className('memory-page')
 // By its title, how many it holds written after
@@ -171,7 +172,7 @@ describe('À mon sujet', () => {
       // Erased from another device
       tracker.state.facts = KEPT
       yield* TestClock.adjust('1 second')
-      yield* play.expect(alert).toHaveText('Cette proposition n’est plus disponible.')
+      yield* play.expect(alert).toHaveText(GONE)
       yield* play.expect(sheet).toBeAbsent()
       yield* play.expect(said).toBeAbsent()
       yield* play.expect(tab).toBeFocused()
@@ -196,40 +197,22 @@ describe('À mon sujet', () => {
       // Gone, and the next one in its place: pressed again, « Garder » would keep one nobody read
       tracker.state.facts = [...KEPT, BREAK]
       yield* play.click(button('Garder'))
-      yield* play.expect(alert).toHaveText('Cette proposition n’est plus disponible.')
+      yield* play.expect(alert).toHaveText(GONE)
       yield* play.expect(sheet).toHaveText(/Emploi du temps · 16 nov\./u)
       yield* play.expect(tab).toBeFocused()
-      // Once: read again as the window comes back in front, it leaves the focus where it was put
-      yield* play.focus(button('Garder'))
-      yield* TestClock.adjust('2 minutes')
-      tracker.state.facts = [...KEPT, BREAK, HOB]
-      yield* TestHost.setVisible(false)
-      yield* TestHost.setVisible(true)
-      yield* play.expect(sheet).toHaveText(/2 à lire/u)
-      yield* play.expect(button('Garder')).toBeFocused()
       // A form whose fact is gone closes: its refusal is said on the list
       yield* follow(play, Locator.inside(sheet, link('Modifier')))
       tracker.state.facts = KEPT
       yield* play.click(button('Modifier et garder'))
       yield* play.expect(heading('Par thème')).toExist()
-      yield* play.expect(alert).toHaveText('Cette information n’est plus dans ta mémoire.')
+      yield* play.expect(alert).toHaveText(GONE)
       yield* play.expect(tab).toBeFocused()
-      // Refused for its words, its fact still there: the form stays, the focus on its button
-      yield* follow(play, link(`Modifier «\u00A0${OFFICE.text}\u00A0»`))
-      yield* play.type(field, MAT.text)
-      yield* play.click(button('Enregistrer'))
-      yield* play.expect(alert).toHaveText('Cette information est déjà dans ta mémoire.')
-      yield* play.expect(field).toHaveValue(MAT.text)
-      yield* play.expect(button('Enregistrer')).toBeFocused()
-      // Erased from elsewhere under the question that was to erase it
-      const bin = link(`Effacer «\u00A0${OFFICE.text}\u00A0»`)
-      yield* goTo(LIST)
-      yield* play.expect(bin).toExist()
-      yield* follow(play, bin)
+      // So does the question that was to erase it
+      yield* follow(play, link(`Effacer «\u00A0${OFFICE.text}\u00A0»`))
       tracker.state.facts = Arr.filter(KEPT, (fact) => fact !== OFFICE)
       yield* play.click(button('Effacer'))
       yield* play.expect(heading('Par thème')).toExist()
-      yield* play.expect(alert).toHaveText('Cette information n’est plus dans ta mémoire.')
+      yield* play.expect(alert).toHaveText(GONE)
       yield* play.expect(tab).toBeFocused()
     }).pipe(over(layer))
   })
@@ -405,8 +388,10 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
+  // « Rappels », a second to load
+  const Memory = () => Effect.delay(Effect.succeed({ at: MEMORY_AT, things: [] }), '1 second')
+
   test.effect('goes on as it was when Back comes before the other page shows', () => {
-    const Memory = () => Effect.delay(Effect.succeed({ at: MEMORY_AT, things: [] }), '1 second')
     const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT, { calls: { Memory } })
     return Effect.gen(function* () {
       const play = yield* open
@@ -419,6 +404,25 @@ describe('À mon sujet', () => {
       yield* play.expect(field).toHaveValue('Je cours le matin.')
       yield* TestClock.adjust('1 second')
       yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
+      assert.strictEqual(yield* urlNow, LIST)
+    }).pipe(over(layer))
+  })
+
+  test.effect('puts the list in place of a form already done when that Back comes', () => {
+    const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT, { calls: { Memory } })
+    return Effect.gen(function* () {
+      const play = yield* open
+      tracker.state.after = 300
+      yield* play.type(field, 'Je cours le matin.')
+      yield* play.click(button('Ajouter'))
+      yield* goTo('/memoire')
+      yield* TestClock.adjust('300 millis')
+      yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
+      yield* play.expect(reminders).toBeAbsent()
+      yield* back
+      yield* play.expect(heading('Par thème')).toExist()
+      yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
+      yield* play.expect(said).toBeFocused()
       assert.strictEqual(yield* urlNow, LIST)
     }).pipe(over(layer))
   })
@@ -499,6 +503,42 @@ describe('À mon sujet', () => {
       yield* play.expect(said).toHaveText('Information modifiée.')
       yield* play.expect(said).toBeFocused()
       assert.lengthOf(tracker.called, 2)
+    }).pipe(over(layer))
+  })
+
+  test.effect('a refusal that comes late leaves the next form its focus', () => {
+    const { tracker, layer } = appAt(LIST, KEPT)
+    return Effect.gen(function* () {
+      const play = yield* open
+      tracker.state.after = 1000
+      yield* follow(play, link(`Effacer «\u00A0${OFFICE.text}\u00A0»`))
+      yield* play.click(button('Effacer'))
+      yield* goTo(`${LIST}?form=add`)
+      yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', 'true')
+      tracker.state.facts = Arr.filter(KEPT, (fact) => fact !== OFFICE)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', false)
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.expect(field).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says what was erased though Back, then Forward, came before the answer', () => {
+    const { tracker, layer } = appAt(LIST, KEPT)
+    return Effect.gen(function* () {
+      const play = yield* open
+      const router = yield* Router.Router
+      tracker.state.after = 1000
+      yield* follow(play, link(`Effacer «\u00A0${OFFICE.text}\u00A0»`))
+      yield* play.click(button('Effacer'))
+      yield* back
+      yield* play.expect(heading('Par thème')).toExist()
+      yield* router.forward
+      yield* play.expect(heading('Effacer cette information ?')).toExist()
+      // Its fact is gone, so the list is what is shown, at the question's address
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(said).toHaveText('Information effacée.')
+      assert.strictEqual(yield* urlNow, LIST)
     }).pipe(over(layer))
   })
 })

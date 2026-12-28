@@ -2,7 +2,6 @@ import { Array as Arr, Option, Result, Schema } from 'effect'
 import { UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
-import { InstantSchema } from '../../caffeine/intake.ts'
 import type { Instant } from '../../caffeine/intake.ts'
 import type { Feature } from '../../features.ts'
 import { quoted } from '../../format.ts'
@@ -27,13 +26,12 @@ export const Add = Html.ref('Add', 'a')
 export const Pencil = Html.ref('Pencil', 'a')
 export const Bin = Html.ref('Bin', 'a')
 
-// One write at a time, its answer its own. Left: the form it came from was left before the answer. Failed:
-// `about`, the fact whose button was pressed, as long as that button may go with it
+// One write at a time, its answer its own. Left: the form it came from was left before the answer
 export const WriteJson = UiSchema.TaggedEnum({
   None: {},
   Pending: {},
   Left: {},
-  Failed: { reason: Schema.String, about: Schema.NullOr(InstantSchema) },
+  Failed: { reason: Schema.String },
   Done: { said: Schema.String },
 })
 export type Write = typeof WriteJson.Type

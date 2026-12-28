@@ -183,9 +183,9 @@ describe('a kept fact', () => {
     for (const change of [
       erased(next, answer.id),
       saved(next, answer.id, { category: 'goals', text: 'x' }, AT),
+      accepted(next, answer.id, AT),
     ]) {
-      expect(whyOf<unknown>(change)).toBe('Cette information n’est plus dans ta mémoire.')
+      expect(whyOf<unknown>(change)).toBe('Cette information n’est plus disponible.')
     }
-    expect(whyOf(accepted(next, answer.id, AT))).toBe('Cette proposition n’est plus disponible.')
   })
 })
