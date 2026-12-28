@@ -166,6 +166,23 @@ describe('ExperimentsPage', () => {
     }).pipe(over(layer('/essais')))
   })
 
+  test.effect('lets the ideas go once one is saved: Back shows the trial', () => {
+    const { layer } = trialsAppOf({ today: '2026-11-15' })
+    return Effect.gen(function* () {
+      const { play, router, address } = yield* opened
+      yield* play.click(ask)
+      yield* play.expect(title('Les idées de Claude')).toExist()
+      yield* router.navigate('/essais?view=new&idea=1')
+      yield* play.click(button('Enregistrer l’essai'))
+      yield* play.expect(title('Essais')).toBeFocused()
+      yield* router.back
+      assert.strictEqual(address(), '/essais?view=ideas')
+      yield* play.expect(title('Essais')).toExist()
+      yield* play.expect(lead).toHaveText('Ton essai est enregistré.')
+      yield* play.expect(link('Préparer cet essai')).toBeAbsent()
+    }).pipe(over(layer('/essais')))
+  })
+
   test.effect('drops the ideas that come once one is elsewhere, to be asked again', () => {
     const answered = Latch.makeUnsafe()
     const { layer } = trialsAppOf({
@@ -593,6 +610,25 @@ describe('ExperimentsPage', () => {
       yield* play.expect(lead).toHaveText('Tu as choisi de garder ce changement.')
       assert.strictEqual(called.length, 2)
     }).pipe(over(layer('/essais')))
+  })
+
+  test.effect('says each of two trials saved in a row', () => {
+    const second = Latch.makeUnsafe()
+    const { layer } = trialsAppOf({
+      today: '2026-11-15',
+      waits: { SaveExperiment: [Effect.void, second.await] },
+    })
+    return Effect.gen(function* () {
+      const { play, follow } = yield* opened
+      yield* written(play)
+      yield* play.expect(said).toHaveText('Ton essai est enregistré.')
+      yield* follow(link('Créer un essai'), '/essais?view=new')
+      yield* written(play)
+      yield* play.expect(said).toHaveText('')
+      yield* second.open
+      yield* play.expect(said).toHaveText('Ton essai est enregistré.')
+      yield* play.expect(title('Essais')).toBeFocused()
+    }).pipe(over(layer('/essais?view=new')))
   })
 
   test.effect('says each of two decisions in a row', () => {

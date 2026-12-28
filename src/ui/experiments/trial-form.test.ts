@@ -165,13 +165,13 @@ describe('TrialForm', () => {
       yield* play.expect(save).toBeFocused()
       yield* play.expect(field('Nom de l’essai')).toHaveAttribute('disabled', '')
       yield* play.click(save)
-      assert.deepStrictEqual(play.root.emitted, [])
+      assert.deepStrictEqual(play.root.emitted, [{ _tag: 'Sent' }])
       yield* answered.open
       yield* play.expect(alert).toBeAbsent()
       assert.strictEqual(called.length, 1)
       assert.deepStrictEqual(
         Arr.map(play.root.emitted, ({ _tag }) => _tag),
-        ['Saved']
+        ['Sent', 'Saved']
       )
     }).pipe(over(layer('/essais')))
   })
@@ -209,7 +209,7 @@ describe('TrialForm', () => {
       assert.strictEqual(called.length, 3)
       assert.deepStrictEqual(
         Arr.map(play.root.emitted, ({ _tag }) => _tag),
-        ['Saved']
+        ['Sent', 'Sent', 'Sent', 'Saved']
       )
     }).pipe(over(layer('/essais')))
   })

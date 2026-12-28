@@ -5,6 +5,7 @@ import { addDays } from '../../days.ts'
 import type { ExperimentView } from '../../experiments/experiments.ts'
 import type { Idea } from '../../experiments/ideas.ts'
 import type { Outcome } from '../../experiments/state.ts'
+import { unbroken } from '../../format.ts'
 import { Fold } from '../goals/parts.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
@@ -44,8 +45,10 @@ export const ViewLink = <M>(
     .attr('href', AppRoute.Experiments.href({ search }))
     .children(Icon(h, icon, 17), words)
 
-export const Sub = <M>(h: Html.H<M>, words: string) => h.p.class('trial-sub').children(words)
-export const Text = <M>(h: Html.H<M>, words: string) => h.p.class('dose-text').children(words)
+export const Sub = <M>(h: Html.H<M>, words: string) =>
+  h.p.class('trial-sub').children(unbroken(words))
+export const Text = <M>(h: Html.H<M>, words: string) =>
+  h.p.class('dose-text').children(unbroken(words))
 
 export const Status = <M>(h: Html.H<M>, icon: IconName, words: string) =>
   h.p.class('trial-status').children(Icon(h, icon, 17), words)
@@ -53,11 +56,11 @@ export const Status = <M>(h: Html.H<M>, icon: IconName, words: string) =>
 // Its days: those over, today's, those to come
 const Days = <M>(h: Html.H<M>, { state, days, from }: ExperimentView, today: string) => {
   const day = state.kind === 'running' ? state.day : 0
-  return h.div.children(
+  return h.div.class('trial-days').children(
     h.div
       .class('coach-foot')
       .children(
-        h.strong(day === 0 ? startWords(from, today) : `Jour ${day} sur ${days}`),
+        h.h3(day === 0 ? startWords(from, today) : `Jour ${day} sur ${days}`),
         day > 0 && h.span.class('trial-sub').children('En cours')
       ),
     h.div
@@ -130,9 +133,12 @@ const Period = <M>(
       .class('coach-foot')
       .children(
         h.div(h.h3(name), Sub(h, when)),
-        h.p
+        h.div
           .class('trial-figure')
-          .children(h.b(figure.value, ' ', h.small(figure.small)), Sub(h, figure.per))
+          .children(
+            h.b(figure.value, figure.small !== '' && h.small(` ${figure.small}`)),
+            figure.per !== '' && Sub(h, figure.per)
+          )
       ),
     (unit === 'points' || unit === 'percent') &&
       h.div

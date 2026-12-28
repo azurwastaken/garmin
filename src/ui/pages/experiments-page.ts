@@ -11,6 +11,7 @@ import type { ExperimentsView } from '../../experiments/experiments.ts'
 import type { Idea } from '../../experiments/ideas.ts'
 import type { Move } from '../../experiments/linked.ts'
 import type { State } from '../../experiments/state.ts'
+import { unbroken } from '../../format.ts'
 import { AskNote } from '../assistant/ask-note.ts'
 import { DecideExperiment, ProposeExperiments } from '../experiments/commands.ts'
 import { Decided, Ending, EndLine, KeepOn, ToDecide } from '../experiments/decision.ts'
@@ -47,6 +48,7 @@ const WITHOUT =
 const ExperimentsMessage = UiSchema.TaggedEnum({
   ClickedAsk: {},
   Proposed: { ideas: Json<ReadonlyArray<Idea>>() },
+  Sent: {},
   Saved: { id: InstantSchema },
   TypedNote: { id: InstantSchema, note: Schema.String },
   AskedEnd: { id: InstantSchema },
@@ -70,6 +72,7 @@ const CallJson = UiSchema.TaggedEnum({
 const IDEAS = 'ideas'
 
 const ModelJson = Schema.Struct({
+  // Until one is saved
   ideas: Json<ReadonlyArray<Idea>>(),
   // As typed, by trial: one left for another keeps its own
   notes: Schema.Record(Schema.String, Schema.String),
@@ -106,7 +109,7 @@ const ToDecided = (h: H) =>
 const Start = (h: H, view: ExperimentsView, { pending, error }: Writing, hasDecided: boolean) => [
   h.div.class('trial-grid').children(
     h.section
-      .class('card game-paper trial-part trial-first')
+      .class('card game-paper trial-part')
       .children(
         h.p
           .class('kicker')
@@ -125,21 +128,23 @@ const Start = (h: H, view: ExperimentsView, { pending, error }: Writing, hasDeci
       h.h2('Besoin d’une idée\u00A0?'),
       Text(h, 'Claude peut te proposer trois essais à partir de tes habitudes.'),
       Fold(h, { icon: 'sparkles', words: 'Avec Claude' }, [
-        AskNote(h, {
-          assistant: view.assistant,
-          leaves: leavesWords(view.leaves),
-          without: WITHOUT,
-        }),
-        view.assistant &&
-          h.button
-            .attrs({ type: 'button', 'aria-disabled': held(pending) })
-            .class('secondary')
-            .on('click', ExperimentsMessage.ClickedAsk())
-            .children(
-              Icon(h, 'sparkles', 18),
-              pending ? 'Claude cherche…' : 'Demander trois idées'
-            ),
-        ErrorLine(h, error),
+        h.div.class('coach-claude').children(
+          AskNote(h, {
+            assistant: view.assistant,
+            leaves: leavesWords(view.leaves),
+            without: WITHOUT,
+          }),
+          view.assistant &&
+            h.button
+              .attrs({ type: 'button', 'aria-disabled': held(pending) })
+              .class('secondary')
+              .on('click', ExperimentsMessage.ClickedAsk())
+              .children(
+                Icon(h, 'sparkles', 18),
+                pending ? 'Claude cherche…' : 'Demander trois idées'
+              ),
+          ErrorLine(h, error)
+        ),
       ])
     )
   ),
@@ -270,7 +275,10 @@ const drawn = (h: H, view: ExperimentsView, model: Model, screen: Screen) => {
         body: [
           TrialForm(h, {
             props: { idea: screen.idea, view },
-            onEmit: { Saved: ({ id }) => ExperimentsMessage.Saved({ id }) },
+            onEmit: {
+              Sent: () => ExperimentsMessage.Sent(),
+              Saved: ({ id }) => ExperimentsMessage.Saved({ id }),
+            },
           }),
         ],
       }
@@ -313,7 +321,7 @@ const Loaded = (h: H, view: ExperimentsView, model: Model, search: Search) => {
         h.div(
           // Where a link from one view to another leads: a hidden field of « Dis-moi » would take it
           h.h1.ref(Title).attrs({ tabindex: '-1', autofocus: '' }).children(titleOf(screen)),
-          h.p.class('lead').children(lead)
+          h.p.class('lead').children(unbroken(lead))
         )
       ),
     h.p
@@ -387,9 +395,10 @@ const ExperimentsPageNoDeps = Html.component({
               focusTitle
             )
           : $.evolve({ asked: CallJson.Idle() }),
+      Sent: () => $.evolve({ said: '' }),
       // In place of the form: Back does not open it again
       Saved: ({ id }) =>
-        $.evolve({ said: 'Ton essai est enregistré.', fresh: null }).run(
+        $.evolve({ ideas: [], said: 'Ton essai est enregistré.', fresh: null }).run(
           at({ view: undefined, idea: undefined, trial: id }),
           focusTitle
         ),

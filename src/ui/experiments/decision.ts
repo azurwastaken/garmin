@@ -7,7 +7,6 @@ import type { ExperimentView } from '../../experiments/experiments.ts'
 import type { Move } from '../../experiments/linked.ts'
 import type { Outcome } from '../../experiments/state.ts'
 import { quoted } from '../../format.ts'
-import { further } from '../game/parts.ts'
 import { ErrorLine, Fold, held } from '../goals/parts.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
@@ -87,7 +86,7 @@ export const Ending = <M>(
           .children(erases ? 'Annuler' : 'Continuer l’essai'),
         h.button
           .attrs({ type: 'button', 'aria-disabled': held(pending) })
-          .class('link coach-remove')
+          .class('game-link coach-remove')
           .on('click', props.ended)
           .children(verb)
       )
@@ -170,7 +169,7 @@ const FollowUp = <M>(h: Html.H<M>, { move }: ExperimentView, props: Follow<M>) =
           ? h.a
               .class('cta')
               .attr('href', AppRoute.Goals.href({ search: { goal } }))
-              .children(further(h, 'Modifier l’objectif'))
+              .children(Icon(h, 'arrow-right', 18), 'Modifier l’objectif')
           : h.button
               .attrs({ type: 'button', 'aria-disabled': held(pending) })
               .class('primary')
@@ -178,7 +177,7 @@ const FollowUp = <M>(h: Html.H<M>, { move }: ExperimentView, props: Follow<M>) =
               .children('Modifier l’objectif'),
         h.button
           .attrs({ type: 'button', 'aria-disabled': held(pending) })
-          .class('link')
+          .class('game-link')
           .on('click', () => (pending ? undefined : props.later))
           .children('Plus tard')
       )

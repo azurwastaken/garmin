@@ -3,6 +3,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
+  align-items: start;
   gap: 12px;
   min-width: 0;
 }
@@ -10,24 +11,33 @@
   gap: 16px;
   margin-top: 24px;
 }
+.trial-status + .trial-body {
+  margin-top: 16px;
+}
+/* Their gaps alone part what they hold: only a block right under a title keeps the card's 12px */
+main .trial-body :is(section, h2, h3, p, details, .dose-field) {
+  margin: 0;
+}
+main .trial-body :is(.cta, .primary, .secondary) {
+  justify-self: start;
+  min-height: 44px;
+  padding: 8px 16px;
+  font: 580 14px/1.3 var(--sans);
+}
+.trial-body textarea {
+  min-height: 88px;
+}
 .trial-part > :is(h2, p),
 .trial-period :is(h3, p) {
-  margin: 0;
   overflow-wrap: anywhere;
 }
-.trial-part > .kicker {
-  margin-bottom: 0;
-}
-.trial-part > .cta {
-  justify-self: start;
+.trial-part > .dose-fold > .dose-inside {
+  padding-bottom: 4px;
 }
 .trial-name {
   font: var(--voice-weight) clamp(28px, 3vw, 36px) / 1.08 var(--voice);
   letter-spacing: var(--voice-spacing);
   text-wrap: balance;
-}
-.trial-first {
-  padding-block: 24px;
 }
 :is(.trial-sub, .trial-rows small) {
   color: var(--ink-2);
@@ -46,6 +56,9 @@
 }
 
 /* A day a cell: over, today's, to come */
+.trial-days {
+  padding-block: 8px;
+}
 .trial-cells {
   display: grid;
   grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
@@ -71,23 +84,38 @@
   display: grid;
   gap: 8px;
 }
+.trial-period > .coach-foot {
+  flex-wrap: nowrap;
+}
+.trial-period > .coach-foot > :first-child {
+  display: grid;
+  gap: 4px;
+}
 .trial-period:not(:has(.bar)) + .trial-period {
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
-.trial-period h3 {
+.trial-period > .coach-foot h3 {
+  color: var(--ink);
   font: 590 17px/1.35 var(--sans);
 }
-.trial-period .bar {
+/* In the place's ink, the time before in a quieter one; as thick in every theme */
+.trial-period > .bar.bar {
   height: 10px;
+  background: var(--wash);
 }
-.trial-prior > i {
+.trial-period > .bar > i {
+  background: var(--place-ink);
+}
+.trial-period > .trial-prior > i {
   background: var(--muted);
 }
 .trial-figure {
+  flex: none;
   text-align: right;
 }
 .trial-figure > b {
+  display: block;
   font: var(--figure-weight) 36px/1.1 var(--figure);
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--voice-spacing);
@@ -105,6 +133,7 @@
 .trial-gap > b {
   margin-left: auto;
   color: var(--place-ink);
+  font: 700 16px/1.42 var(--sans);
   text-align: right;
 }
 
@@ -122,10 +151,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 64px;
+  min-height: 56px;
   padding-block: 12px;
   color: var(--ink);
-  font: 560 15px/1.4 var(--sans);
+  font: 560 16px/1.4 var(--sans);
   text-decoration: none;
 }
 .trial-rows a:hover > span {
@@ -143,19 +172,33 @@
 .trial-rows .icon {
   flex: none;
 }
+.trial-body .card.trial-others {
+  gap: 4px;
+  padding-block: 20px 4px;
+}
+.trial-others a {
+  min-height: 74px;
+  font-size: 15px;
+}
 
 /* Ended before its last day: a quiet line, then the question in its place */
 .trial-end {
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
-.trial-end > .game-link {
+.trial-body > .trial-end > .game-link {
   color: var(--ink-2);
   font-weight: 490;
   overflow-wrap: anywhere;
 }
+.trial-body > .trial-end > .game-link:hover {
+  color: var(--ink);
+}
 .trial-confirm {
   max-width: 720px;
+}
+.trial-confirm > .coach-actions {
+  column-gap: 20px;
 }
 @media (max-width: 359px) {
   .trial-figure > b {
@@ -172,6 +215,9 @@
   }
 }
 @media (min-width: 740px) {
+  :is(.trial-part, .trial-ideas) {
+    gap: 16px;
+  }
   .trial-grid {
     grid-template-columns: minmax(0, 1.35fr) minmax(288px, 1fr);
     gap: 16px;

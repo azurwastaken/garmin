@@ -38,7 +38,7 @@ const TrialFormMessage = UiSchema.TaggedEnum({
   // field: null for a call that did not go through
   Failed: { field: Schema.NullOr(FieldJson), message: Schema.String },
 })
-const TrialFormEvents = UiSchema.TaggedEnum({ Saved: { id: InstantSchema } })
+const TrialFormEvents = UiSchema.TaggedEnum({ Sent: {}, Saved: { id: InstantSchema } })
 
 const LENGTHS = ['14', '28']
 const OTHER = 'other'
@@ -115,20 +115,22 @@ const TrialFormNoDeps = Html.component({
           : Result.match(experimentTyped(typed), {
               onFailure: ({ field, message: words }) => failed(field, words),
               onSuccess: (input) =>
-                $.evolve({ pending: true, error: null }).run(
-                  SaveExperiment.make(input).pipe(
-                    Command.match({
-                      onSuccess: ({ id }) => TrialFormMessage.Succeeded({ id }),
-                      // What the server refuses is about its days
-                      onFailure: (error) =>
-                        TrialFormMessage.Failed({
-                          field: error._tag === 'Refused' ? 'from' : null,
-                          message: failureOf(error),
-                        }),
-                    }),
-                    Command.afterRefetch(REFETCH_BUDGET)
-                  )
-                ),
+                $.evolve({ pending: true, error: null })
+                  .emit(TrialFormEvents.Sent())
+                  .run(
+                    SaveExperiment.make(input).pipe(
+                      Command.match({
+                        onSuccess: ({ id }) => TrialFormMessage.Succeeded({ id }),
+                        // What the server refuses is about its days
+                        onFailure: (error) =>
+                          TrialFormMessage.Failed({
+                            field: error._tag === 'Refused' ? 'from' : null,
+                            message: failureOf(error),
+                          }),
+                      }),
+                      Command.afterRefetch(REFETCH_BUDGET)
+                    )
+                  ),
             }),
       Succeeded: ({ id }) => $.emit(TrialFormEvents.Saved({ id })),
       Failed: ({ field, message: words }) => failed(field, words),
