@@ -61,7 +61,7 @@ const NAMED = { name: 'Une étude', day: '2027-01-10', until: null }
 
 const CHOICES: Choices = {
   goals: [{ ref: PIANO, name: 'Apprendre le piano', until: null }],
-  races: [{ ref: QUAYS, name: '10 km des quais', day: '2027-01-03', until: null }],
+  races: [{ ref: QUAYS, name: '10 km des quais', day: '2027-01-03', until: '2027-01-03' }],
   milestones: [{ ref: YIELD, ...NAMED }],
 }
 const AT = Date.parse('2026-12-26T11:00:00Z')

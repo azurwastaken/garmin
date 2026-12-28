@@ -7,6 +7,7 @@ import { daysIn, readOf } from '../goals/adherence.ts'
 import type { Known, Read } from '../goals/adherence.ts'
 import type { Action, Goal } from '../goals/goal.ts'
 import {
+  DOSE,
   knownOn,
   methodOf,
   PIANO,
@@ -180,6 +181,66 @@ describe('the change of an action', () => {
     expect(
       changes({ method: methodOf([october], { former: [coffee] }), ticks: held })
     ).toStrictEqual([])
+  })
+
+  test('of a goal closed before the last day is read on its own last one', () => {
+    const method = methodOf([LUNCH], { former: [COFFEE] })
+    const until = (on: string) => ({
+      ticks: Arr.filter(ticks, ({ day }) => day <= on),
+      state: { kind: 'reached' as const, on },
+    })
+    const reached = [
+      [
+        ['après le café', 6, 10],
+        ['après le déjeuner', 10, 10],
+      ],
+    ]
+    expect(changes({ method, ...until('2027-01-08') })).toStrictEqual(reached)
+    expect(changes({ method, ...until('2027-01-08') }, A_YEAR_AFTER)).toStrictEqual(reached)
+    // Opened again since, with the same plan
+    const from = '2027-02-03'
+    const { ticks: held } = until('2027-01-08')
+    const past = [{ ...method, until: '2027-01-08', ended: 'closed' as const }]
+    const again = methodOf([playing({ id: SING, from })], { from })
+    expect(changes({ past, method: again, ticks: held }, '2027-03-25')).toStrictEqual(reached)
+  })
+
+  test('is said of what is asked, and passes over what no words can tell apart', () => {
+    const { short } = DOSE
+    const lower = playing({
+      from: '2027-01-08',
+      cue: 'après le déjeuner',
+      dose: { ...DOSE, short: short - 5 },
+    })
+    const moved = { ...LUNCH, until: '2027-01-07' }
+    // The short version alone: the change before it is the last one told
+    expect(changes({ method: methodOf([lower], { former: [COFFEE, moved] }) })).toStrictEqual(MOVED)
+    expect(
+      changes({ method: methodOf([lower], { former: [{ ...moved, from: '2026-10-05' }] }) })
+    ).toStrictEqual([])
+    // Moved before the season: the short version since is no change to tell
+    const october = { ...LUNCH, from: '2026-10-26', until: '2027-01-07' }
+    const coffee = { ...playing(), until: '2026-10-25' }
+    const held = [...heldWeeks([5, 5, 5], '2026-10-05'), ...heldWeeks(FIVES)]
+    expect(
+      changes({ method: methodOf([lower], { former: [coffee, october] }), ticks: held })
+    ).toStrictEqual([])
+    // Tried a few days, then back to the same
+    const tried = { ...LUNCH, until: '2026-12-10' }
+    const back = playing({ from: '2026-12-11' })
+    expect(changes({ method: methodOf([back], { former: [COFFEE, tried] }) })).toStrictEqual([])
+  })
+
+  test('is said of a length, of the times a week or of the words alone', () => {
+    const only = (extra: Partial<Action>) =>
+      changes({
+        method: methodOf([playing({ from: '2026-12-07', ...extra })], { former: [COFFEE] }),
+      }).length
+    expect(only({ dose: { ...DOSE, target: 30 } })).toBe(1)
+    expect(only({ dose: null })).toBe(1)
+    expect(only({ per_week: 4 })).toBe(1)
+    expect(only({ text: 'Jouer une étude' })).toBe(1)
+    expect(only({ dose: { ...DOSE, step: 10 } })).toBe(0)
   })
 
   test('of a method that was replaced goes with it', () => {

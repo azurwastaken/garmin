@@ -1,12 +1,12 @@
-import { Array as Arr, Option, Order, Schema, String as Str, pipe } from 'effect'
+import { Array as Arr, Equal, Option, Order, Schema, String as Str, pipe } from 'effect'
 
 import type { Question } from '../assistant/claude-code.ts'
 import { addDays } from '../days.ts'
 import { followedIn } from '../goals/adherence.ts'
 import type { Rate, Read, Span } from '../goals/adherence.ts'
 import { rateWithin } from '../goals/challenges.ts'
-import { doseOf, formsOf, methodOn } from '../goals/goal.ts'
-import type { Action, Dose, Form, Goal } from '../goals/goal.ts'
+import { doseOf, formsOf } from '../goals/goal.ts'
+import type { Dose, Form, Goal } from '../goals/goal.ts'
 import { isSession } from '../goals/levers.ts'
 import { lastDaysOf } from '../goals/plans.ts'
 import { timesOf } from '../goals/practice.ts'
@@ -91,24 +91,41 @@ const formsBy = (forms: ReadonlyArray<Form>, last: string): ReadonlyArray<Form> 
     (form) => (form.until !== null && form.until >= last ? { ...form, until: null } : form)
   )
 
-// The last change of each action of the method followed on the last day, made after the first: the form of
-// that last day beside the one before it, both told over their last fourteen days
-const changesIn = ({ goal, known }: Read, { from, to }: Span): GoalHeld['changes'] => {
-  const asOf = { ...known, today: addDays(to, 1) }
-  const changeOf = (forms: ReadonlyArray<Form>) => {
-    const told = Arr.flatMap(formsBy(forms, to), (form) => {
-      const last = lastDaysOf(form, goal.ticks, asOf)
-      return last === null ? [] : [{ form, held: formHeld(form, last.rate) }]
-    })
-    const [before, after] = Arr.takeRight(told, 2)
-    return after?.form.until === null && after.form.action.from > from
-      ? Arr.map(Arr.fromNullishOr(before), ({ held }) => ({ before: held, after: after.held }))
-      : []
-  }
-  return Arr.flatMap(Option.toArray(methodOn(goal, to)), (method) =>
-    Arr.flatMap(method.actions, (action: Action) => changeOf(formsOf(method, action)))
-  )
-}
+// What the words of a change can tell: neither the short version nor the step of a length
+const toldOf = ({ text, cue, per_week, dose }: FormHeld) => ({
+  text,
+  cue,
+  per_week,
+  target: dose?.target ?? null,
+  unit: dose?.unit ?? null,
+})
+
+// The last change of each action of the last method followed, made after the season's first day: the form
+// of that method's last day beside the last one that asked something else, both told over their last
+// fourteen days
+const changesIn = ({ goal, known }: Read, season: Span): GoalHeld['changes'] =>
+  Arr.flatMap(Option.toArray(Arr.last(followedIn(goal, season))), ({ method, span: { to } }) => {
+    const asOf = { ...known, today: addDays(to, 1) }
+    const changeOf = (forms: ReadonlyArray<Form>) => {
+      const told = Arr.flatMap(formsBy(forms, to), (form) => {
+        const last = lastDaysOf(form, goal.ticks, asOf)
+        return last === null ? [] : [{ until: form.until, held: formHeld(form, last.rate) }]
+      })
+      return pipe(
+        Arr.last(told),
+        Option.filter(({ until }) => until === null),
+        Option.flatMap(({ held: after }) =>
+          pipe(
+            Arr.findLast(told, ({ held }) => !Equal.equals(toldOf(held), toldOf(after))),
+            Option.filter(({ until }) => until !== null && until >= season.from),
+            Option.map(({ held: before }) => ({ before, after }))
+          )
+        ),
+        Option.toArray
+      )
+    }
+    return Arr.flatMap(method.actions, (action) => changeOf(formsOf(method, action)))
+  })
 
 const heldIn =
   (season: Season) =>

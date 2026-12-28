@@ -54,8 +54,9 @@ interface Won {
   // The race's, null for a milestone and for a run the watch gave none
   readonly time_s: number | null
 }
+// in_days: null without a day to count to
 type Outcome =
-  | { readonly state: 'ahead'; readonly in_days: number }
+  | { readonly state: 'ahead'; readonly in_days: number | null }
   | ({ readonly state: 'defeated' } & Won)
   | { readonly state: 'missed' }
 
@@ -72,7 +73,7 @@ const outcomeOf = (won: Won | null, day: string | null, { to }: Season, today: s
     return { state: 'defeated', ...won }
   }
   return today <= earlierDay(day ?? to, to)
-    ? { state: 'ahead', in_days: daysBetween(today, day ?? to) }
+    ? { state: 'ahead', in_days: day === null ? null : daysBetween(today, day) }
     : { state: 'missed' }
 }
 
@@ -87,7 +88,8 @@ const counted = (unit: Counted['unit'], done: number, asked: number): Counted =>
   asked: asked > done ? asked : null,
 })
 
-// Counted from the season's first day to a test's last one, or to the season's own
+// Counted from the season's first day to a test's last one, and no further than the season's own: put off
+// past it, a test is prepared in the season as far as the season goes
 const prepOf = (
   countIn: (span: Span) => Counted | null,
   last: string,
@@ -223,7 +225,7 @@ export const choicesOf = ({ races, goals }: Pick<BossReads, 'goals' | 'races'>):
                 ref: { kind: 'race' as const, slug: race.slug },
                 name: race.name,
                 day: race.date,
-                until: null,
+                until: race.date,
               },
             ]
           : []

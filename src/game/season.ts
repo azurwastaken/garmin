@@ -127,8 +127,8 @@ export const seasonProblem = (
   )
 }
 
-// What a season may take, of the parts that are on, null for one that is off. until: the day a milestone
-// was reached or its goal closed, null while it is open
+// What a season may take, of the parts that are on, null for one that is off. until: a race's own day, the
+// day a milestone was reached or its goal closed, null while it is open
 interface Choice<Ref> {
   readonly ref: Ref
   readonly name: string

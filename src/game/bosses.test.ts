@@ -169,6 +169,16 @@ describe('the preparation of a race', () => {
     expect(prep({ planned: ['2027-01-03', '2027-01-05'] })).toMatchObject({ asked: null })
   })
 
+  test('stops with the season, whatever is run or planned for a race put off past its end', () => {
+    const races = [race('2027-02-14')]
+    const after = [...runs, run('2027-01-24'), run('2027-01-28'), run('2027-02-08')]
+    const later = ['2027-01-29', '2027-02-05', '2027-02-12']
+    const over = { state: 'counted', unit: 'runs', done: 19, asked: null }
+    expect(prep({ races, runs: after, planned: later, today: '2027-01-24' })).toStrictEqual(over)
+    expect(prep({ races, runs: after, planned: later, today: '2027-01-25' })).toStrictEqual(over)
+    expect(prep({ races, runs: after, planned: [], today: '2027-02-20' })).toStrictEqual(over)
+  })
+
   test('stops on the eve, once the race is run', () => {
     const after = [...runs, run('2027-01-02'), run('2027-01-03', 10), run('2027-01-06')]
     expect(prep({ today: '2027-01-08', runs: after, planned: ['2027-01-10'] })).toStrictEqual({
@@ -240,8 +250,9 @@ describe('a milestone', () => {
 
   test('without a date, is to win until the last day of the season', () => {
     const undated = goalWith({ by: null })
-    expect(at(undated)).toMatchObject({ state: 'ahead', in_days: 29, day: null })
-    expect(at(undated, '2027-01-24')).toMatchObject({ state: 'ahead', in_days: 0 })
+    // It has no day to count to
+    expect(at(undated)).toMatchObject({ state: 'ahead', in_days: null, day: null })
+    expect(at(undated, '2027-01-24')).toMatchObject({ state: 'ahead', in_days: null })
     expect(at(undated, '2027-01-25')).toMatchObject({ state: 'missed', day: null })
     expect(at(goalWith({ by: null, done: TODAY }))).toMatchObject({
       state: 'defeated',
@@ -260,6 +271,17 @@ describe('a milestone', () => {
     const goal = goalWith({}, { method: methodOf([playing({ dose: null })]) })
     expect(at(goal)).toMatchObject({
       prep: { state: 'counted', unit: 'times', done: 42, asked: 50 },
+    })
+  })
+
+  test('is prepared up to the end of the season, put off past it', () => {
+    const later = goalWith({ by: '2027-02-15' }, { ticks: noted(120) })
+    // 84 days, 60 times twenty minutes; 84 noted
+    const prep = { state: 'counted', unit: 'minutes', done: 1680, asked: null }
+    expect(at(later, '2027-01-25')).toMatchObject({ state: 'missed', prep })
+    expect(at(later, '2027-02-15')).toMatchObject({ state: 'missed', prep })
+    expect(at(goalWith({ by: '2027-02-15' }), '2027-02-15')).toMatchObject({
+      prep: { done: 840, asked: 1200 },
     })
   })
 
@@ -341,7 +363,8 @@ describe('the tests of a season', () => {
       choicesOf({ races: [race(), broken], goals: [readOf(closed, knownOn(TODAY))] })
     ).toStrictEqual({
       goals: [{ ref: PIANO, name: 'Apprendre le piano', until: '2026-08-10' }],
-      races: [{ ref: QUAYS, name: '10 km des quais', day: '2027-01-03', until: null }],
+      // A race is over once its day is
+      races: [{ ref: QUAYS, name: '10 km des quais', day: '2027-01-03', until: '2027-01-03' }],
       milestones: [
         { ref: YIELD, name: 'Une étude', day: null, until: '2026-08-10' },
         {
