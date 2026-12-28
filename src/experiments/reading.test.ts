@@ -360,6 +360,33 @@ describe('a goal read from the night', () => {
     expect(goalSays({ method: changed }, { facts: nights(held) })).toStrictEqual(says)
   })
 
+  test('has the first evening of the goal as a day one ticks: held it counts, else it asks nothing', () => {
+    const daily = { dose: null, per_week: 7 } as const
+    // Begun on a day, and each evening of these held; read from the night, then ticked
+    const says = (from: string, evenings: ReadonlyArray<string>, extra: Partial<Goal> = {}) => [
+      goalSays(
+        { ...extra, method: methodOf([playing({ ...early, ...daily, from })], { from }) },
+        { facts: nights(new Set(evenings)) }
+      ),
+      goalSays({
+        ...extra,
+        method: methodOf([playing({ ...daily, from })], { from }),
+        ticks: Arr.map(evenings, (day) => ({ action: PLAY, day })),
+      }),
+    ]
+    const twice = (one: ReturnType<typeof times>) => [one, one]
+    const every = daysIn({ from: '2026-11-06', to: '2026-11-29' })
+    expect(says('2026-11-06', every)).toStrictEqual(twice(times([10, 14], [100, 100], [7, 7])))
+    expect(says('2026-11-06', Arr.drop(every, 1))).toStrictEqual(
+      twice(times([9, 14], [100, 100], [7, 7]))
+    )
+    // Opened again on the first day of the trial
+    const closed = methodOf([playing({ ...early, ...daily })])
+    const past = [{ ...closed, until: '2026-11-08', ended: 'closed' as const }]
+    const [read] = says('2026-11-16', daysIn(PERIODS.during), { past })
+    expect(read?.days).toStrictEqual([21, 14])
+  })
+
   test('is held whole when each evening of the trial was, and none before', () => {
     const facts = nights(new Set(daysIn(PERIODS.during)))
     const daily = playing({ ...early, per_week: 7 })

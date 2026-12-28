@@ -2,7 +2,9 @@ import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { addDays } from '../days.ts'
-import { daysIn } from '../goals/adherence.ts'
+import { daysIn, readOf } from '../goals/adherence.ts'
+import type { Goal } from '../goals/goal.ts'
+import { knownOn, PIANO, pianoGoal, PLAY } from '../goals/testing.ts'
 import { dailyWeighIns } from '../nutrition/trend.ts'
 
 import type { Experiment } from './experiment.ts'
@@ -107,6 +109,40 @@ describe('what its days still have to give', () => {
     // The night after an ill day is not awaited
     const ill = new Set(['2026-11-16'])
     expect(missing('2026-11-17', ten, { ill })).toStrictEqual([null, null])
+    // Ten nights before it, the last of them ended on its first morning
+    const last = { daily: Arr.filter(NIGHTS, ({ day }) => day > '2026-11-06') }
+    expect(missing('2026-11-16', trialOf(), last)).toStrictEqual([10, 10])
+    const lost = { daily: without(last.daily, '2026-11-16') }
+    expect(missing('2026-11-16', trialOf(), lost)).toStrictEqual([10, 10])
+    expect(missing('2026-11-17', trialOf(), lost)).toStrictEqual([null, null])
+    const short = { daily: without(last.daily, '2026-11-07') }
+    expect(missing('2026-11-16', trialOf(), short)).toStrictEqual([null, null])
+  })
+
+  test('is null once its goal is closed too soon, 0 to the end with its days given', () => {
+    const played = Arr.map(daysIn({ from: '2026-10-19', to: '2026-11-29' }), (day) => ({
+      action: PLAY,
+      day,
+    }))
+    const missing = (today: string, state: Goal['state']) => {
+      const goal = pianoGoal({ ticks: Arr.filter(played, ({ day }) => day <= today), state })
+      const one = trialOf({ measure: { metric: 'goal_adherence', goal: PIANO } })
+      const said = stateOf(one, readsOn(today, { goals: [readOf(goal, knownOn(today))] }))
+      return said.kind === 'running' ? said.missing : said.kind
+    }
+    const closed = (on: string) => ({ kind: 'dropped' as const, on })
+    const on = (days: ReadonlyArray<string>, state: Goal['state']) =>
+      Arr.map(days, (day) => missing(`2026-11-${day}`, state))
+    expect(on(['16', '20', '21', '23', '29'], { kind: 'open' })).toStrictEqual([7, 3, 2, 0, 0])
+    expect(on(['20', '21', '25', '29'], closed('2026-11-20'))).toStrictEqual([
+      null,
+      null,
+      null,
+      null,
+    ])
+    expect(on(['22', '23', '25', '29'], closed('2026-11-22'))).toStrictEqual([1, 0, 0, 0])
+    // Before its first day
+    expect(on(['16', '29'], closed('2026-11-13'))).toStrictEqual([null, null])
   })
 })
 

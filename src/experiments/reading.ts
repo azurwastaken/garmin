@@ -2,9 +2,8 @@ import { Array as Arr, Number as Num, Option } from 'effect'
 
 import { addDays, daysBetween } from '../days.ts'
 import { atHome, daysIn, daysOf, followedIn, isKnown, sumOf, weekOver } from '../goals/adherence.ts'
-import type { Read, Span } from '../goals/adherence.ts'
+import type { ActionDay, Read, Span } from '../goals/adherence.ts'
 import { formsOf, methodOn } from '../goals/goal.ts'
-import type { Action, Goal, Method } from '../goals/goal.ts'
 import { minutesOf, timesOf } from '../goals/practice.ts'
 import { mean } from '../numbers.ts'
 import type { DailyWeighIns } from '../nutrition/trend.ts'
@@ -12,6 +11,7 @@ import type { DailyRow } from '../tables.ts'
 import { theilSen } from '../vision/trend.ts'
 
 import type { Measure, Metric, Sides } from './experiment.ts'
+import { goalIn } from './linked.ts'
 
 // What each of the eight measures says of some days, without I/O: how many of them were measured, and
 // what they come to. A day of a trial is judged by the night after it, which what changed that day can
@@ -117,13 +117,9 @@ const byEve = ({ goal, known }: Read): Read => {
   return { goal, known: { ...known, facts } }
 }
 
-// The forms of an action, the day it or its method was changed a day as the others: only the first one of
-// a goal, begun or opened again, asks nothing when it goes by undone
-const formsIn = (goal: Goal) => (method: Method, action: Action) => {
-  const eve = addDays(method.from, -1)
-  const since = Option.isSome(methodOn(goal, eve)) ? eve : method.from
-  return Arr.map(formsOf(method, action), (form) => ({ ...form, since }))
-}
+// The forms of an action, the day it or its method was changed a day as the others
+const formsIn: typeof formsOf = (method, action) =>
+  Arr.map(formsOf(method, action), (form) => ({ ...form, since: addDays(method.from, -1) }))
 
 const NOWHERE = new Map<string, never>()
 
@@ -131,10 +127,15 @@ const NOWHERE = new Map<string, never>()
 // seven, and the days that count. One spent ill, or that an action says nothing of, does not
 const practised = ({ goal, known }: Read, span: Span) => {
   const well = atHome({ ...known, away: NOWHERE })
+  // The first day of a goal, begun or opened again, asks nothing when it goes by undone
+  const asked = (one: ActionDay): ActionDay =>
+    one.state === 'missed' && Option.isNone(methodOn(goal, addDays(one.day, -1)))
+      ? { ...one, state: 'before' }
+      : one
   const rows = Arr.flatMap(followedIn(goal, span), ({ method, span: own }) =>
     Arr.flatMap(method.actions, (action) => {
-      const forms = formsIn(goal)(method, action)
-      const days = Arr.map(daysOf(forms, goal.ticks, known, own), well)
+      const forms = formsIn(method, action)
+      const days = Arr.map(daysOf(forms, goal.ticks, known, own), (day) => asked(well(day)))
       return Arr.map(Arr.chunksOf(days, 7), (row) => ({ row, rate: weekOver(forms)(row).rate }))
     })
   )
@@ -161,7 +162,7 @@ const kept =
 
 // What was given a week: minutes, or times once one of either period had none
 const given = (one: Read, periods: Sides<Span>): Pick<Reading, 'sides' | 'unit'> => {
-  const all = timesOf(one, formsIn(one.goal))
+  const all = timesOf(one, formsIn)
   const sides = both(periods, (span) => {
     const { days } = practised(one, span)
     return { measured: days.size, times: Arr.filter(all, ({ day }) => days.has(day)) }
@@ -192,10 +193,7 @@ export const readingOf = (measure: Measure, periods: Sides<Span>, reads: Reads):
     const { unit, better } = how
     return { unit, better, sides: both(periods, averaged(reads, how)) }
   }
-  const one = Option.map(
-    Arr.findFirst(reads.goals, ({ goal }) => goal.id === measure.goal),
-    byEve
-  )
+  const one = Option.map(goalIn(reads.goals, measure), byEve)
   if (Option.isNone(one)) {
     // Taken out of its file by hand
     return { unit: 'percent', better: 1, sides: both(periods, () => NOTHING) }

@@ -23,15 +23,9 @@ import {
   ExperimentsJson,
   lastDayOf,
 } from './experiment.ts'
-import type {
-  Decision,
-  Experiment,
-  ExperimentInput,
-  ExperimentList,
-  Measure,
-} from './experiment.ts'
+import type { Decision, Experiment, ExperimentInput, ExperimentList } from './experiment.ts'
 import { choicesOf, ideasIn, ideasQuestion, leavingOf, REFERENCE } from './ideas.ts'
-import { moveOf, offeredIn } from './linked.ts'
+import { goalIn, moveOf, offeredIn } from './linked.ts'
 import type { Move } from './linked.ts'
 import type { NightRow, Reads } from './reading.ts'
 import { stateOf } from './state.ts'
@@ -121,14 +115,6 @@ export interface ExperimentsView {
   readonly assistant: boolean
 }
 
-const titleIn = (goals: Reads['goals'], measure: Measure) =>
-  Option.getOrNull(
-    Option.map(
-      Arr.findFirst(goals, ({ goal }) => 'goal' in measure && goal.id === measure.goal),
-      ({ goal }) => goal.title
-    )
-  )
-
 // What the page and the MCP say of the trials, from what was read
 export const viewOf = (
   list: ExperimentList,
@@ -143,7 +129,9 @@ export const viewOf = (
       ...one,
       to: lastDayOf(one),
       state: stateOf({ ...one, decision }, reads),
-      goal_title: titleIn(reads.goals, one.measure),
+      goal_title: Option.getOrNull(
+        Option.map(goalIn(reads.goals, one.measure), ({ goal }) => goal.title)
+      ),
       move: decision?.to === 'kept' && decision.on === today ? moveOf(one, offered) : null,
     })),
     goals: Arr.map(offered, ({ goal: { id, title } }) => ({ id, title })),
@@ -163,7 +151,7 @@ const refused = (message: string) => new ChangeRefused({ message })
 export const saveExperiment = Effect.fnUntraced(function* (input: ExperimentInput) {
   const { measure } = input
   const { offered } = yield* readsFor([])
-  if ('goal' in measure && !Arr.some(offered, ({ goal }) => goal.id === measure.goal)) {
+  if ('goal' in measure && Option.isNone(goalIn(offered, measure))) {
     return yield* refused('Choisis un objectif ouvert, avec une méthode en cours.')
   }
   return yield* Experiments.use((service) => service.create(input))

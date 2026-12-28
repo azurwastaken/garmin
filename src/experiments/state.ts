@@ -1,11 +1,12 @@
-import { Array as Arr, Number as Num } from 'effect'
+import { Array as Arr, Number as Num, Option } from 'effect'
 
-import { addDays, daysBetween, earlierDay } from '../days.ts'
+import { addDays, daysBetween, earlierDay, laterDay } from '../days.ts'
 import { daysIn } from '../goals/adherence.ts'
 import type { Span } from '../goals/adherence.ts'
 
 import { endOf, lastDayOf, LEAST } from './experiment.ts'
 import type { Decision, Experiment, Metric, Sides } from './experiment.ts'
+import { goalIn } from './linked.ts'
 import { both, GAUGES, readingOf } from './reading.ts'
 import type { Reading, Reads, Unit } from './reading.ts'
 
@@ -55,16 +56,26 @@ const periodsOf = (
 const isAwaited = (one: Experiment, day: string, reads: Reads) => {
   const span = { from: day, to: day }
   const { during } = readingOf(one.measure, { before: span, during: span }, reads).sides
-  return one.from <= day && !reads.ill.has(day) && during.measured === 0
+  return !reads.ill.has(day) && during.measured === 0
 }
+
+// The last day it can be measured: a goal closed on the way has none after its closing
+const lastToCome = (one: Experiment, { goals }: Reads) =>
+  Option.match(goalIn(goals, one.measure), {
+    onNone: () => lastDayOf(one),
+    onSome: ({ goal: { state } }) =>
+      state.kind === 'open' ? lastDayOf(one) : earlierDay(lastDayOf(one), state.on),
+  })
 
 const missingOf = (one: Experiment, measured: Sides<number>, reads: Reads): number | null => {
   const least = LEAST[one.measure.metric]
   const missing = Math.max(0, least.during - measured.during)
   const eve = addDays(reads.today, -1)
   const next = isAwaited(one, eve, reads) ? eve : reads.today
-  const left = daysBetween(next, lastDayOf(one)) + 1
-  return measured.before < least.before || missing > left ? null : missing
+  // On its first day, the one awaited is the last of those before it
+  const before = measured.before + (next < one.from ? 1 : 0)
+  const left = Math.max(0, daysBetween(laterDay(next, one.from), lastToCome(one, reads)) + 1)
+  return before < least.before || missing > left ? null : missing
 }
 
 // gain: the gap, counted up when it goes the better way; none when neither is

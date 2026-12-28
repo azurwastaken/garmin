@@ -6,13 +6,17 @@ import type { Action, ActionInput } from '../goals/goal.ts'
 import { MOMENT_CUES, momentOf } from '../goals/levers.ts'
 import { fold } from '../words.ts'
 
-import type { Experiment } from './experiment.ts'
+import type { Experiment, Measure } from './experiment.ts'
 
 // The goal a trial is judged by, without I/O: which it can be, and what a change kept would put in it
 
 // Those it can be: open, with a method
 export const offeredIn = (goals: ReadonlyArray<Read>) =>
   Arr.filter(goals, ({ goal }) => goal.state.kind === 'open' && goal.method !== null)
+
+// The one of a measure among them; none: the measure is the body's, or its goal is not one of them
+export const goalIn = (goals: ReadonlyArray<Read>, measure: Measure): Option.Option<Read> =>
+  Arr.findFirst(goals, ({ goal }) => 'goal' in measure && goal.id === measure.goal)
 
 // An action at another moment, as the goals' own form of it
 export interface Move {
@@ -32,10 +36,7 @@ export const moveOf = (
 ): Move | null =>
   Option.getOrNull(
     Option.gen(function* () {
-      const { goal } = yield* Arr.findFirst(
-        offered,
-        (one) => 'goal' in measure && one.goal.id === measure.goal
-      )
+      const { goal } = yield* goalIn(offered, measure)
       const said = fold(intervention)
       const [moment, cue] = yield* only(
         Arr.filter(MOMENT_CUES, ([, words]) => Str.includes(fold(words))(said))
