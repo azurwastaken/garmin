@@ -33,10 +33,10 @@ export const isDone = (state: ShownState): boolean => state === 'kept' || state 
 
 export type Away = 'holiday' | 'travel'
 
-// What the app knows as of `today` (a closed goal's: its last day); resting: the days nobody judges
-// this goal's method, ill, or injured when it needs the body; away: a trip or a holiday, the week ahead
-// included, which excuses nothing and says nothing of a dose; hard: whether a day followed a short night
-// or had a hard or a long session, absent when nobody can tell
+// What the app knows as of `today` (a closed goal once judged: its last day); resting: the days nobody
+// judges this goal's method, ill, or injured when it needs the body; away: a trip or a holiday, the week
+// ahead included, which excuses nothing and says nothing of a dose; hard: whether a day followed a short
+// night or had a hard or a long session, absent when nobody can tell
 export interface Known {
   readonly today: string
   readonly facts: Facts

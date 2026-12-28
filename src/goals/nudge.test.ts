@@ -97,8 +97,8 @@ describe('the one thing to do next', () => {
       // No cause asked for of the week after either
       skips: [{ action: PLAY, day: '2026-12-29', why: null }],
     }
-    const as = (today: string, extra: Partial<Goal> = {}) => {
-      const judged = judgedOf(pianoGoal({ ...found, ...extra }), knownOn(today))
+    const as = (today: string, extra: Partial<Goal> = {}, known: Partial<Known> = {}) => {
+      const judged = judgedOf(pianoGoal({ ...found, ...extra }), knownOn(today, known))
       return judged && nudgeOf(judged, null)
     }
     expect(as(TODAY)).toMatchObject({
@@ -111,13 +111,25 @@ describe('the one thing to do next', () => {
     expect(as('2026-12-31', going)?.kind).not.toBe('comeback')
     // Nothing since: one of five in the last seven days
     expect(as('2026-12-29')?.kind).not.toBe('comeback')
-    // Another method that day, or on the last day of the second week: the rhythm was the one before's
-    const other = (from: string) => ({
-      method: methodOf([playing({ id: SING, from })], { from }),
-      past: [{ ...found.method, until: addDays(from, -1), ended: 'replaced' as const }],
-    })
-    expect(as(TODAY, other(TODAY))?.kind).not.toBe('comeback')
-    expect(as(TODAY, other('2026-12-23'))?.kind).not.toBe('comeback')
+    // Another method since, that counts the same nights: it takes over the rhythm from the second week's
+    // first day, the 17th, not from the day after
+    const night = { dose: null, check: { metric: 'sleep_h' as const, at_least: 7 } }
+    const nights = Arr.makeBy(
+      43,
+      (index) => [addDays('2026-11-12', index), index < 28 ? 6 : 8] as const
+    )
+    const asleep = (from: string) =>
+      as(
+        TODAY,
+        {
+          challenges: [challenge('2026-12-10')],
+          method: methodOf([playing({ ...night, id: SING, from })], { from }),
+          past: [{ ...methodOf([playing(night)]), until: addDays(from, -1), ended: 'replaced' }],
+        },
+        { facts: new Map([['sleep_h' as const, new Map(nights)]]) }
+      )?.kind
+    expect(asleep('2026-12-17')).toBe('comeback')
+    expect(asleep('2026-12-18')).not.toBe('comeback')
   })
 
   // cspell:disable

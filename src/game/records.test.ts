@@ -56,10 +56,10 @@ describe('the records of a goal', () => {
       ...ticksFrom('2026-12-21', 'kkk'),
       ...ticksFrom('2026-12-21', 'kk', SING),
     ]
-    expect(records({ method, ticks })?.best_week).toStrictEqual({
-      week: '2026-12-21',
-      times: 5,
-      minutes: 225,
+    // The two of a day are two sessions of 45 minutes, not one of 90
+    expect(records({ method, ticks })).toMatchObject({
+      best_week: { week: '2026-12-21', times: 5, minutes: 225 },
+      longest: { day: '2026-12-07', minutes: 45 },
     })
   })
 
@@ -100,7 +100,11 @@ describe('the records of a goal', () => {
   })
 
   test('count times when nothing of it was counted in minutes', () => {
-    const method = methodOf([playing({ dose: null, per_week: 2 })])
+    // Its row is the longest of its actions, the first of them never done
+    const method = methodOf([
+      playing({ id: SING, dose: null }),
+      playing({ dose: null, per_week: 2 }),
+    ])
     const ticks = ticksFrom('2026-12-07', 'kk..... kkk....')
     expect(records({ method, ticks })).toMatchObject({
       best_week: { week: '2026-12-14', times: 3, minutes: null },

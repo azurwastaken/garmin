@@ -143,6 +143,9 @@ describe('the feats of the goals', () => {
       // Two days at home of the seven say too little
       expect(habit(ticks, away('2026-12-02', 5))).toBe('2026-12-20')
       expect(habit(ticks)).toBe(2)
+      // Nor one in bed, though it was all done
+      const four = ticksFrom('2026-11-23', 'kkkk... kkkk... kkkk... kkkk...')
+      expect(habit(four, { resting: new Set(daysFrom('2026-11-30', 7)) })).toBe(3)
     })
 
     // The method to a day, then the same one again from another
@@ -240,7 +243,7 @@ describe('the feats of the goals', () => {
       // On time under both from the day after; on the 16th, a quarter past eleven was late
       expect(midweek('2026-12-14', '2026-12-16')).toBe(0)
       expect(midweek('2026-12-16')).toBe('2026-12-20')
-      expect(midweek('2026-12-14', '2026-12-18')).toBe('2026-12-20')
+      expect(midweek('2026-12-14', '2026-12-17')).toBe('2026-12-20')
       // On the first day of a week too: with the Monday's, four of the five asked
       const monday = slept(changed('2026-12-14', { cue: 'sans écran' }, { ...asked, per_week: 5 }))
       expect(monday('2026-12-18', '2026-12-19', '2026-12-20')).toBe('2026-12-20')
@@ -411,6 +414,14 @@ describe('the feats of the goals', () => {
     // Ninety-five, never the hours of two goals together
     expect(stands(hours(19))).toBe(95)
     expect(stands(hours(19, reached))).toBe(3)
+    // Nor a minute short of it, with an action beside it that has no length
+    const beside = methodOf([playing({ dose: long }), playing({ id: SING, dose: null })])
+    const nearly = [
+      ...ticksFrom('2026-10-05', Str.repeat(19)('k')),
+      { action: PLAY, day: '2026-10-24', amount: 299 },
+      { action: SING, day: '2026-10-24' },
+    ]
+    expect(stands(hours(0, { method: beside, ticks: nearly }))).toBe(99)
     // The day the hundredth is noted, what is asked can still change
     expect(stands(hours(20, {}, '2026-10-24'))).toBe(95)
     expect(stands(hours(20, {}, '2026-10-25'))).toBe('2026-10-24')

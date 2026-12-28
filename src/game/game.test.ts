@@ -169,6 +169,12 @@ layer(testLayer(Services))('the page’s read', (test) => {
           (activity_id, idx, category, exercise_name, reps, weight_kg, source)
           VALUES (200, ${idx}, 'DEADLIFT', 'ROMANIAN_DEADLIFT', ${reps}, ${kg}, 'fit')`)
       )
+      // A heavier one noted in the logbook, its day on the watch too: one session
+      yield* session(201, 'strength_training', '2026-12-08', 50)
+      yield* rows(sql`INSERT INTO strength_log (session_time, idx, day, finished, source, session,
+          title, exercise, name, set_no, reps, weight_kg, equipment)
+        VALUES ('2026-12-08T07:00:00.000Z', 0, '2026-12-08', '2026-12-08T07:50:00.000Z', 'program',
+          'A', 'Séance A', 'romanian_deadlift', 'Soulevé de terre roumain', 1, 1, 110, 'barbell')`)
       yield* rows(sql`INSERT INTO body (time, day, weight_kg)
         VALUES ('2026-11-30T06:00:00Z', '2026-11-30', 80), ('2026-12-23T06:00:00Z', '2026-12-23', 90),
           ('2026-11-10T06:00:00Z', '2026-11-10', 90)`)
@@ -193,14 +199,14 @@ layer(testLayer(Services))('the page’s read', (test) => {
       ).toStrictEqual([
         ['Apprendre le piano', 1, '1 h 30'],
         ['Endurance', 6, '46 h', '7', '47'],
-        ['Renfo', 1, '1', '1,5'],
+        ['Renfo', 1, '2', '1,5'],
         ['Récupération', 1, '1', '1'],
       ])
       expect(view.records.lifts).toStrictEqual([
         {
           key: 'DEADLIFT/ROMANIAN_DEADLIFT',
           name: 'Soulevé de terre roumain',
-          top_kg: 100,
+          top_kg: 110,
           e1rm_kg: 120,
         },
       ])
@@ -277,10 +283,13 @@ layer(testLayer(Services))('the page’s read', (test) => {
       yield* session(400, 'running', '2026-09-28', 60)
       yield* rows(sql`DELETE FROM daily`)
       yield* rows(sql`INSERT INTO daily (day, vo2max) VALUES ('2026-09-28', 60)`)
-      expect(Arr.map((yield* game).pillars[0]?.metrics ?? [], ({ value }) => value)).toStrictEqual([
+      const sunday = yield* game
+      expect(Arr.map(sunday.pillars[0]?.metrics ?? [], ({ value }) => value)).toStrictEqual([
         '0 min',
         '1',
       ])
+      // Its days are known, and none of its nights ever was
+      expect(sunday.pillars[2]?.gate).toBe('Tes premières nuits apparaîtront ici.')
     })
   )
 })

@@ -105,7 +105,7 @@ describe('the times of a goal', () => {
 describe('the minutes of a goal', () => {
   test('are added up, and none when nothing of it is counted in minutes', () => {
     const time = (minutes: number | null) => ({ day: TODAY, done: true, minutes })
-    expect(minutesOf([time(45), time(null), time(20.4), time(9.8)])).toBe(75)
+    expect(minutesOf([time(45), time(null), time(20.9), time(9.8)])).toBe(76)
     expect(minutesOf([time(null)])).toBeNull()
     expect(minutesOf([])).toBeNull()
   })
