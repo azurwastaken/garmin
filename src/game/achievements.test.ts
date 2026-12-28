@@ -3,7 +3,6 @@ import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
-import { readOf } from '../goals/adherence.ts'
 import type { Known } from '../goals/adherence.ts'
 import type { Action, Challenge, Goal, Milestone } from '../goals/goal.ts'
 import { timesOf } from '../goals/practice.ts'
@@ -19,7 +18,7 @@ import type { Feat } from './achievements.ts'
 const TODAY = '2026-12-24'
 
 const read = (goal: Partial<Goal> = {}, known: Partial<Known> = {}) => {
-  const one = readOf(pianoGoal(goal), knownOn(TODAY, known))
+  const one = { goal: pianoGoal(goal), known: knownOn(TODAY, known) }
   return { one, times: timesOf(one) }
 }
 const featOf = (feats: ReadonlyArray<Feat>, id: Feat['id']) => {
@@ -130,11 +129,19 @@ describe('the feats of the goals', () => {
       // Three of five break the row; the week under way does not count, whatever is done of it
       expect(habit(ticksFrom('2026-11-23', 'kkkk... kkk.... kkkk... kkkk... kkkk'))).toBe(2)
       expect(habit(ticksFrom('2026-11-30', 'kkkk... kkkk... kkkk... kkkk'))).toBe(3)
+      // From Monday to Sunday, its method begun on a Wednesday
+      const from = '2026-11-25'
+      const method = methodOf([playing({ from })], { from })
+      expect(habit(ticksFrom(from, 'kkkk. kkkk... kkkk... kkkk...'), {}, { method })).toBe(
+        '2026-12-20'
+      )
     })
 
     test('a week away neither counts nor breaks it', () => {
       const ticks = ticksFrom('2026-11-16', 'kkkk... kkkk... ....... kkkk... kkkk...')
       expect(habit(ticks, away('2026-11-30', 7))).toBe('2026-12-20')
+      // Two days at home of the seven say too little
+      expect(habit(ticks, away('2026-12-02', 5))).toBe('2026-12-20')
       expect(habit(ticks)).toBe(2)
     })
 
@@ -188,6 +195,9 @@ describe('the feats of the goals', () => {
       expect(habit(late, {}, again('2026-12-16', '2026-12-17', 'closed'))).toBe(3)
       // The same days under one method are a week lost
       expect(habit([...three, ...ticksFrom('2026-12-17', 'kkk.')])).toBe(0)
+      // Another one begun on the Sunday itself cuts it too
+      const cut = [...three, ...ticksFrom('2026-12-14', 'kkk')]
+      expect(habit(cut, {}, again('2026-12-19', '2026-12-20', 'replaced'))).toBe(3)
     })
 
     // An action given another form on a day: four times a week before it
@@ -248,7 +258,8 @@ describe('the feats of the goals', () => {
       const closed = (on: string, today: string) =>
         habit(ticks, { today }, { state: { kind: 'reached' as const, on } })
       expect(closed('2026-12-20', '2026-12-21')).toBe('2026-12-20')
-      // Held by its Thursday, reached on the Friday, seen for good
+      // Held by its Thursday, reached on it or on the Friday, seen for good
+      expect(closed('2026-12-17', '2026-12-21')).toBe('2026-12-20')
       expect(closed('2026-12-18', '2026-12-21')).toBe('2026-12-20')
       expect(closed('2026-12-18', '2027-03-01')).toBe('2026-12-20')
       // Not before the week is over, and nothing on its way with a closed goal
@@ -403,6 +414,11 @@ describe('the feats of the goals', () => {
     // The day the hundredth is noted, what is asked can still change
     expect(stands(hours(20, {}, '2026-10-24'))).toBe(95)
     expect(stands(hours(20, {}, '2026-10-25'))).toBe('2026-10-24')
+    // Two actions of five hours a day, added up day by day
+    const two = methodOf([playing({ dose: long }), playing({ id: SING, dose: long })])
+    const twelve = Str.repeat(12)('k')
+    const ticks = [...ticksFrom('2026-10-05', twelve), ...ticksFrom('2026-10-05', twelve, SING)]
+    expect(stands(hours(0, { method: two, ticks }))).toBe('2026-10-14')
   })
 })
 

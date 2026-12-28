@@ -12,7 +12,7 @@ import { Statuses } from '../morning/statuses.ts'
 import { sessionsBetween } from '../nutrition/nutrition.ts'
 import { Settings } from '../settings.ts'
 
-import { DAYS_AHEAD, readOf } from './adherence.ts'
+import { DAYS_AHEAD } from './adherence.ts'
 import type { Known, Read } from './adherence.ts'
 import { startedChallenge } from './challenges.ts'
 import { awayDays, factsBetween, hardDays, metricsOf, restingDays } from './facts.ts'
@@ -180,7 +180,7 @@ export class Goals extends Context.Service<
       return {
         views: Effect.map(seen, ({ goals, knownOf }) => goalViews(goals, knownOf)),
         reads: Effect.map(seenWith(METRICS), ({ goals, knownOf }) =>
-          Arr.map(goals, (goal) => readOf(goal, knownOf(goal)))
+          Arr.map(goals, (goal) => ({ goal, known: knownOf(goal) }))
         ),
         create: (input) =>
           Effect.flatMap(Clock.currentTimeMillis, (at) =>

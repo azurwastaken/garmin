@@ -667,18 +667,12 @@ export interface Judged {
 // What is read of a goal's days alone
 export type Read = Pick<Judged, 'goal' | 'known'>
 
-// As of today, or of its last day once it is closed
-export const readOf = (goal: Goal, known: Known): Read => ({
-  goal,
-  known: goal.state.kind === 'open' ? known : { ...known, today: goal.state.on },
-})
-
 export const judgedOf = (goal: Goal, known: Known): Judged | null => {
   const { method, state } = goal
   if (method === null) {
     return null
   }
-  const { known: asOf } = readOf(goal, known)
+  const asOf = state.kind === 'open' ? known : { ...known, today: state.on }
   const adherence = adherenceOf(method, goal.ticks, asOf)
   const resultAfter = goal.result_after_days ?? RESULT_AFTER
   return {

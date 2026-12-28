@@ -1,6 +1,6 @@
 import { Array as Arr, Option, pipe } from 'effect'
 
-import { daysBetween } from '../days.ts'
+import { addDays, daysBetween } from '../days.ts'
 
 import { adviceOf, isHolding } from './adherence.ts'
 import type { DoseAdvice, Judged } from './adherence.ts'
@@ -83,8 +83,8 @@ export const nudgeOf = (judged: Judged, lever: Lever | null): Nudge | null => {
     Option.orElse(() =>
       pipe(
         Option.fromNullOr(isHolding(adherence) ? comebackOf(judged) : null),
-        // Not the rhythm of a method before this one
-        Option.filter(({ on }) => isLate(on) && on >= method.from),
+        // Not the rhythm of a method before this one: a week is read under the one it began with
+        Option.filter(({ on }) => isLate(on) && addDays(on, -6) >= method.from),
         Option.map((comeback): Nudge => ({ kind: 'comeback', comeback }))
       )
     ),

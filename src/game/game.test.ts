@@ -156,7 +156,7 @@ layer(testLayer(Services))('the page’s read', (test) => {
         session(index + 1, 'running', day, 60)
       )
       yield* session(100, 'yoga', '2026-12-20', 60)
-      // Two lifts on the watch at 80 kg, one of them missed, and the weigh-in of that week
+      // Two lifts on the watch at 80 kg, one of them missed, and the last weigh-in before them
       yield* session(200, 'strength_training', '2026-12-01', 50)
       yield* Effect.forEach(
         [
@@ -169,9 +169,10 @@ layer(testLayer(Services))('the page’s read', (test) => {
           VALUES (200, ${idx}, 'DEADLIFT', 'ROMANIAN_DEADLIFT', ${reps}, ${kg}, 'fit')`)
       )
       yield* rows(sql`INSERT INTO body (time, day, weight_kg)
-        VALUES ('2026-11-30T06:00:00Z', '2026-11-30', 80), ('2026-12-23T06:00:00Z', '2026-12-23', 90)`)
+        VALUES ('2026-11-30T06:00:00Z', '2026-11-30', 80), ('2026-12-23T06:00:00Z', '2026-12-23', 90),
+          ('2026-11-10T06:00:00Z', '2026-11-10', 90)`)
       yield* rows(sql`INSERT INTO daily (day, vo2max, sleep_s, steps)
-        VALUES ('2026-09-25', 60, NULL, NULL), ('2026-11-26', NULL, 28800, 9000),
+        VALUES ('2026-09-25', 60, NULL, NULL), ('2026-11-26', 52, 28800, 9000),
           ('2026-11-27', 47, 25200, 9000), ('2026-12-24', NULL, 25199, 100)`)
       yield* put('goals.json', [
         pianoGoal({ ticks: ticksFrom('2026-12-21', 'kk', PLAY), milestones: [] }),
@@ -224,6 +225,17 @@ layer(testLayer(Services))('the page’s read', (test) => {
         Arr.flatMap(fed.pillars, ({ metrics }) => Arr.map(metrics, ({ label }) => label))
       ).not.toContain('Repas notés')
 
+      // Six nights a week, four on time of the six measured in the last one: closed on the Sunday nobody
+      // measured, it has what it would have open
+      yield* Effect.forEach(daysFrom('2026-11-23', 27), (day) =>
+        rows(sql`INSERT OR REPLACE INTO daily (day, sleep_s)
+          VALUES (${day}, ${day < '2026-12-18' ? 28800 : 21600})`)
+      )
+      const slept = playing({ dose: null, per_week: 6, check: { metric: 'sleep_h', at_least: 7 } })
+      const state = { kind: 'reached' as const, on: '2026-12-20' }
+      yield* put('goals.json', [pianoGoal({ method: methodOf([slept]), state })])
+      expect(earnedIn(yield* game)).toContainEqual(['habit_anchored', '2026-12-20'])
+
       // The parts off are not read: a goals' file nobody can read stops nothing
       yield* put('goals.json', '{')
       const refused = yield* Effect.flip(game)
@@ -236,23 +248,38 @@ layer(testLayer(Services))('the page’s read', (test) => {
       ])
       expect(alone.feats).toStrictEqual([])
 
-      // In bed until Wednesday the 28th of October, a first session on the Thursday, then two a week:
-      // eight weeks, the first asked its share of the days that came before the session too
+      // In bed until Wednesday the 28th of October, a first session on the Thursday, hurt then away for
+      // three days of the next two weeks, one session each, then two a week: eight weeks, the first asked
+      // its share of the days that came before the session too
       yield* rows(sql`DELETE FROM activities`)
-      yield* Statuses.use((statuses) =>
-        statuses.set({ kind: 'ill', from: '2026-10-26', to: '2026-10-28', note: 'Rhume' })
+      const weeks = Arr.makeBy(8, (week) => addDays('2026-10-26', 7 * week))
+      yield* Effect.forEach(
+        Arr.zip(['ill', 'injured', 'holiday'] as const, weeks),
+        ([kind, from]) =>
+          Statuses.use((statuses) =>
+            statuses.set({ kind, from, to: addDays(from, 2), note: 'Au repos' })
+          )
       )
       const trained = [
-        '2026-10-29',
-        ...Arr.flatMap(Arr.range(1, 7), (week) =>
-          Arr.map([0, 2], (day) => addDays('2026-10-26', 7 * week + day))
-        ),
+        ...Arr.map(Arr.take(weeks, 3), (monday) => addDays(monday, 3)),
+        ...Arr.flatMap(Arr.drop(weeks, 3), (monday) => [monday, addDays(monday, 2)]),
       ]
       yield* Effect.forEach(trained, (day, index) =>
         session(300 + index, 'strength_training', day, 50)
       )
       yield* features('game', 'strength')
       expect(earnedIn(yield* game)).toContainEqual(['strength_block_8w', '2026-12-20'])
+
+      // On a Sunday, the first of the 13 weeks begins on the day before the 90 days: its run counts for
+      // that week alone, its VO₂ max for nothing
+      yield* TestClock.setTime(Date.parse('2026-12-27T10:00:00.000Z'))
+      yield* session(400, 'running', '2026-09-28', 60)
+      yield* rows(sql`DELETE FROM daily`)
+      yield* rows(sql`INSERT INTO daily (day, vo2max) VALUES ('2026-09-28', 60)`)
+      expect(Arr.map((yield* game).pillars[0]?.metrics ?? [], ({ value }) => value)).toStrictEqual([
+        '0 min',
+        '1',
+      ])
     })
   )
 })

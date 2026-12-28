@@ -345,8 +345,7 @@ export const goalRank = (
   const milestones = goal.milestones ?? []
   const reached = Arr.countBy(milestones, ({ done }) => done !== null)
   const { lead, done } = practiceOf(goal, times)
-  const practised = levelOf(lead.value ?? 0, lead.steps)
-  const level = Math.min(practised, levelOf(reached, MILESTONE_STEPS))
+  const level = Math.min(levelOf(lead.value ?? 0, lead.steps), levelOf(reached, MILESTONE_STEPS))
   // The first level asks for none, the last for no more
   const asked = nextOf(level, MILESTONE_STEPS) ?? 0
   const missing = reached < milestones.length ? 'Valide un jalon' : 'Ajoute un jalon à cet objectif'
@@ -355,7 +354,7 @@ export const goalRank = (
       return `Tu as atteint le niveau ${TOP} sur ${quoted(goal.title)}.`
     }
     // Its milestones are ahead of its practice
-    return reached > 0 && reached >= asked && practised === level
+    return reached > 0 && reached >= asked
       ? `Tu as validé ${milestonesWords(reached, milestones.length)} pour ${quoted(goal.title)}.`
       : done
   }

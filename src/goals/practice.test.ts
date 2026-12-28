@@ -70,14 +70,14 @@ describe('the times of a goal', () => {
     expect(Arr.map(times({ past, method }, { facts }), ({ day }) => day)).toStrictEqual(days)
   })
 
-  test('count an hour as sixty minutes, and pages as no length', () => {
+  test('count an hour as sixty minutes, and chapters as no length', () => {
     const dosed = (unit: string, target: number) => ({
       method: methodOf([playing({ dose: { unit, target, short: 1, step: 1 } })]),
       ticks: ticksFrom('2026-12-21', 'k'),
     })
     expect(times(dosed('h', 1.5))).toMatchObject([{ minutes: 90 }])
     expect(times(dosed('heures', 2))).toMatchObject([{ minutes: 120 }])
-    expect(times(dosed('pages', 20))).toStrictEqual([
+    expect(times(dosed('chapitres', 2))).toStrictEqual([
       { day: '2026-12-21', done: true, minutes: null },
     ])
   })
@@ -97,7 +97,8 @@ describe('the times of a goal', () => {
     const night = (day: string) => ({ day, done: true, minutes: null })
     const goal = { method: methodOf([slept]) }
     expect(times(goal, { facts })).toStrictEqual([night('2026-12-21'), night('2026-12-23')])
-    expect(times(goal, { facts, today: '2026-12-22' })).toStrictEqual([night('2026-12-21')])
+    const state = { kind: 'reached' as const, on: '2026-12-22' }
+    expect(times({ ...goal, state }, { facts })).toStrictEqual([night('2026-12-21')])
   })
 })
 

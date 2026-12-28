@@ -77,12 +77,26 @@ describe('the records of a goal', () => {
     })
   })
 
+  test('are by the minutes, not by the times, when it is counted in minutes', () => {
+    // Five short days, then two whole ones
+    const ticks = [...ticksFrom('2026-12-07', 'sssss'), ...ticksFrom('2026-12-14', 'kk')]
+    expect(records({ ticks })?.best_week).toStrictEqual({
+      week: '2026-12-14',
+      times: 2,
+      minutes: 90,
+    })
+  })
+
   test('have no row before a first week held, and a day too short is no time', () => {
     const ticks = [...ticksFrom('2026-12-14', 'k'), { action: PLAY, day: '2026-12-15', amount: 5 }]
     expect(records({ ticks })).toMatchObject({
       best_week: { week: '2026-12-14', times: 1, minutes: 50 },
       longest_row: null,
     })
+    // Nor on the Sunday of that week, which is not over
+    const held = { ticks: ticksFrom('2026-12-14', 'kkkkk..') }
+    expect(records(held, '2026-12-20')?.longest_row).toBeNull()
+    expect(records(held, '2026-12-21')?.longest_row).toBe(1)
   })
 
   test('count times when nothing of it was counted in minutes', () => {

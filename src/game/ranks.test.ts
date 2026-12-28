@@ -308,6 +308,8 @@ describe('a goal', () => {
       progress: 0.8,
       gate: 'Encore 6 h de pratique pour atteindre le niveau 5.',
     })
+    // Just the thirty hours: the milestone alone is missing
+    expect(rank(hours(30), steps(2, 1)).gate).toBe('Valide un jalon pour passer au niveau suivant.')
     expect(rank(hours(24), steps(2, 1)).gate).toBe(
       'Encore 6 h de pratique et un jalon pour atteindre le niveau 5.'
     )
@@ -320,6 +322,8 @@ describe('a goal', () => {
       gate: 'Ajoute un jalon à cet objectif pour passer au niveau suivant.',
     })
     expect(metrics[1]).toStrictEqual({ label: 'Jalons validés', value: '0', unit: 'sur 1' })
+    // All of them reached, there is none to reach either
+    expect(rank(hours(60), steps(1, 0)).gate).toBe(gate)
     // One added is one to reach: the level is the same
     expect(rank(hours(60), steps(0, 1))).toMatchObject({
       level: 2,

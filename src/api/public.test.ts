@@ -466,7 +466,16 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(texts['pains']).toContain('vive = sharp')
         expect(texts['sync']).toContain('the next hourly run')
         // The thresholds of the code itself
-        expect(texts['progression']).toContain('5, 10, 18, 26, 36, 50, 66, 84, 100')
+        for (const steps of [
+          '5, 10, 18, 26, 36, 50, 66, 84, 100',
+          '4, 8, 13, 19, 26, 31, 36, 40, 45',
+          '4, 8, 12, 15, 18, 20, 22, 24, 26',
+          '5, 15, 22, 30, 45, 70, 100, 150, 200',
+          '5, 15, 30, 45, 70, 100, 140, 190, 250',
+          '0, 1, 2, 3, 3, 4, 4, 5, 5',
+        ]) {
+          expect(texts['progression']).toContain(steps)
+        }
         expect(yield* call('guide', { topic: 'everything' })).toMatchObject(refusal)
         // The models ship once, in guide, never in a description
         const shipped = Arr.join(

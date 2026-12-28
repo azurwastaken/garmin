@@ -40,7 +40,8 @@ export const timesOf = ({ goal, known }: Read): ReadonlyArray<Time> =>
     Arr.flatMap(({ method, until }) =>
       Arr.flatMap(method.actions, (action) => {
         const forms = formsOf(method, action)
-        const to = until === null ? known.today : lastOf(until, action)
+        const last = goal.state.kind === 'open' ? known.today : goal.state.on
+        const to = until === null ? last : lastOf(until, action)
         const span = { from: Arr.headNonEmpty(forms).action.from, to }
         return daysOf(forms, goal.ticks, known, span)
       })

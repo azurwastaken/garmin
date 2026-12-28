@@ -2,6 +2,7 @@ import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
+import { addDays } from '../days.ts'
 
 import { judgedOf } from './adherence.ts'
 import type { Known } from './adherence.ts'
@@ -110,12 +111,13 @@ describe('the one thing to do next', () => {
     expect(as('2026-12-31', going)?.kind).not.toBe('comeback')
     // Nothing since: one of five in the last seven days
     expect(as('2026-12-29')?.kind).not.toBe('comeback')
-    // Another method that day: the rhythm was the one before's
-    const other = {
-      method: methodOf([playing({ id: SING, from: TODAY })], { from: TODAY }),
-      past: [{ ...found.method, until: '2026-12-23', ended: 'replaced' as const }],
-    }
-    expect(as(TODAY, other)?.kind).not.toBe('comeback')
+    // Another method that day, or on the last day of the second week: the rhythm was the one before's
+    const other = (from: string) => ({
+      method: methodOf([playing({ id: SING, from })], { from }),
+      past: [{ ...found.method, until: addDays(from, -1), ended: 'replaced' as const }],
+    })
+    expect(as(TODAY, other(TODAY))?.kind).not.toBe('comeback')
+    expect(as(TODAY, other('2026-12-23'))?.kind).not.toBe('comeback')
   })
 
   // cspell:disable

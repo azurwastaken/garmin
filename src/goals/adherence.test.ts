@@ -782,6 +782,14 @@ describe('the calendar weeks', () => {
     expect(weekly(3, ['21', '22', '23']).this_week).toStrictEqual({ done: 3, due: 3 })
   })
 
+  test('are over from the Monday after, not from their Sunday', () => {
+    const held = ticked('2026-12-14', '2026-12-16', '2026-12-18')
+    const rowOn = (today: string) =>
+      adherenceOf(methodOf(actionOf(null)), held, { ...knownOf(), today }).actions[0]?.series.weeks
+    expect(rowOn('2026-12-20')).toBe(0)
+    expect(rowOn('2026-12-21')).toBe(1)
+  })
+
   test('draw the running one, a day missed only once it is out of reach', () => {
     // From Monday to Wednesday, then four days to come: « kffoooo » is a day kept and two let go
     const running = (perWeek: number, days: ReadonlyArray<string>) => {
