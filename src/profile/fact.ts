@@ -92,8 +92,7 @@ const KNOWN = 'Cette information est déjà dans ta mémoire.'
 const FULL = `Tu gardes déjà ${MAX_KEPT} informations, c’est le plus possible. Effaces-en une d’abord.`
 
 // The same words, accents, case and punctuation aside, whatever their category
-const holds = (facts: Facts, text: string) =>
-  Arr.some(facts, (fact) => isSameText(fact.text, text))
+const holds = (facts: Facts, text: string) => Arr.some(facts, (fact) => isSameText(fact.text, text))
 
 const found = (facts: Facts, id: Instant): Result.Result<Fact, string> =>
   Result.fromOption(
