@@ -265,7 +265,13 @@
   width: 48%;
 }
 
-/* What came back: the answer in the coach's voice, the drafts on hairlines */
+/* What came back: what was said, the answer in the coach's voice, the drafts on hairlines */
+.say-told {
+  max-width: 36ch;
+  color: var(--ink);
+  font: var(--voice-weight) 24px/1.25 var(--voice);
+  letter-spacing: var(--voice-spacing);
+}
 .answer {
   max-width: 32em;
   color: var(--ink);
@@ -321,6 +327,22 @@
   color: var(--ink-2);
   font-size: 14px;
 }
+/* A goal's: what was done in the voice's font, then the mark and the words of what it makes */
+.draft-main > .draft-amount {
+  margin: 12px 0 4px;
+  color: var(--ink);
+  font: var(--voice-weight) 25px/1.2 var(--voice);
+}
+.draft-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font: 460 14px/1.42 var(--sans);
+}
+.draft-hint > .icon {
+  flex: none;
+}
 .draft-foods {
   display: grid;
   gap: 4px;
@@ -370,6 +392,26 @@
   border-radius: var(--round-2);
   background: var(--wash);
 }
+/* A goal's correction, in the place of its words */
+form.draft-edit {
+  margin-top: 0;
+}
+.draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.draft-actions > button {
+  min-height: 44px;
+  font: 550 15px/1.35 var(--sans);
+}
+.draft-actions > .primary {
+  padding-inline: 16px;
+}
+.draft-actions > .link {
+  padding-inline: 6px;
+}
 .draft-edit .draft-foods .icon-button {
   margin-right: -12px;
 }
@@ -386,7 +428,7 @@
   padding-inline: 12px;
   text-align: right;
 }
-.draft .error {
+.draft > .error {
   grid-area: error;
 }
 .say-dropped {

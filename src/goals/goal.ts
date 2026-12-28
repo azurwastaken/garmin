@@ -273,6 +273,13 @@ export type MilestoneChange = typeof MilestoneChangeJson.Type
 // Why an action was skipped, one of five
 export const SkipReasonJson = Schema.Literals(['forgot', 'no_time', 'tired', 'too_long', 'unclear'])
 export type SkipReason = typeof SkipReasonJson.Type
+export const SKIP_WORDS: Readonly<Record<SkipReason, string>> = {
+  forgot: 'Oublié',
+  no_time: 'Pas le temps',
+  tired: 'Fatigué',
+  too_long: 'Trop long',
+  unclear: 'Flou',
+}
 
 // A day an action went by undone; why null: the question was let go by, and is not asked again
 const SkipJson = Schema.Struct({

@@ -1,13 +1,15 @@
 import { Array as Arr, Number as Num, Option, Schema, String as Str, pipe } from 'effect'
 
+import { actionWords, doseOf } from '../goals/goal.ts'
+import type { GoalView } from '../goals/plans.ts'
 import type { Board } from '../memory/thing.ts'
 import type { Morning, MorningSession } from '../morning/morning.ts'
 import type { NutritionToday } from '../nutrition/nutrition.ts'
 
 // The facts of the day a question to Claude carries, without I/O: what the morning check, the
-// nutrition of the day, the sessions planned for the week, the weekly load and the memory already
-// say, cut to the figures a short answer rests on, as compact JSON under MAX_BYTES. Only a question
-// sends them.
+// nutrition of the day, the sessions planned for the week, the weekly load, the goals and the memory
+// already say, cut to the figures a short answer rests on, as compact JSON under MAX_BYTES. Only a
+// question sends them.
 
 export const MAX_BYTES = 3000
 
@@ -18,6 +20,7 @@ export interface FactParts {
   // planned_workouts' and weekly_load's rows, as the tools give them
   readonly planned: ReadonlyArray<unknown> | null
   readonly load: unknown
+  readonly goals: ReadonlyArray<GoalView> | null
   readonly board: Board | null
 }
 
@@ -115,6 +118,18 @@ const loadOf = (load: unknown) =>
     }))
   )
 
+const goalsOf = (goals: ReadonlyArray<GoalView>) => {
+  const open = Arr.filter(goals, ({ state }) => state.kind === 'open')
+  return Arr.map(Arr.take(open, 4), ({ title, followed, next_step }) => ({
+    title: cut(title, 60),
+    actions: Arr.map(followed?.adherence.actions ?? [], ({ action, week }) => ({
+      action: cut(actionWords(action.text, doseOf(action)), 60),
+      last_7_days: week,
+    })),
+    next_step: next_step === null ? null : cut(next_step, 100),
+  }))
+}
+
 const thingsOf = (board: Board) => {
   const line = (thing: Board['today'][number]) =>
     `${thing.due === null ? '' : `${thing.due.day}${thing.due.clock === null ? '' : ` ${thing.due.clock}`} `}${cut(thing.text, 100)}`
@@ -128,7 +143,8 @@ const thingsOf = (board: Board) => {
 const encode = Schema.encodeOption(Schema.fromJsonString(Schema.Unknown))
 const bytes = new TextEncoder()
 
-// The facts, the less telling dropped first until they fit: the memory, then the week planned
+// The facts, the less telling dropped first until they fit: the memory, the week planned, then the
+// goals
 export const factsOf = (parts: FactParts): string => {
   const full = {
     now: parts.now,
@@ -136,9 +152,15 @@ export const factsOf = (parts: FactParts): string => {
     nutrition: parts.nutrition && nutritionOf(parts.nutrition),
     planned_7_days: parts.planned && plannedOf(parts.planned),
     load: loadOf(parts.load),
+    goals: parts.goals && goalsOf(parts.goals),
     memory: parts.board && thingsOf(parts.board),
   }
-  const tries = [full, { ...full, memory: null }, { ...full, memory: null, planned_7_days: null }]
+  const tries = [
+    full,
+    { ...full, memory: null },
+    { ...full, memory: null, planned_7_days: null },
+    { ...full, memory: null, planned_7_days: null, goals: null },
+  ]
   return pipe(
     Arr.map(tries, (facts) => Option.getOrElse(encode(facts), () => '{}')),
     Arr.findFirst((json) => bytes.encode(json).length <= MAX_BYTES),

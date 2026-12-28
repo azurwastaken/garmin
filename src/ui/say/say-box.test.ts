@@ -156,6 +156,11 @@ describe('SayBox', () => {
         'Say',
         { text: 'deux œufs, un café, rappeler le garage lundi matin', photo: null },
       ])
+      // Its words stay over what was made of them
+      yield* play
+        .expect(Locator.text('« deux œufs, un café, rappeler le garage lundi matin »'))
+        .toExist()
+      yield* play.expect(Locator.text('3 brouillons à relire')).toExist()
       yield* play
         .expect(drafts)
         .toHaveText(
@@ -203,6 +208,7 @@ describe('SayBox', () => {
       yield* play.expect(HtmlLocator.role('listitem', { name: 'Café' })).toBeAbsent()
       yield* play.expect(drafts).toHaveText(/^Repas\s*Petit-déjeuner/u)
       // The last one is kept from the foot
+      yield* play.expect(Locator.text('1 brouillon à relire')).toExist()
       yield* play.expect(row('Repas', 'Garder')).toBeAbsent()
       yield* play.click(button('Garder'))
       expect(server.calls.at(-1)?.[0]).toBe('LogFood')
@@ -505,6 +511,53 @@ describe('SayBox', () => {
     }).pipe(over(server.layer))
   })
 
+  test.effect('takes the last draft away, and gives it back', () => {
+    const server = serverOf({ say: () => Effect.succeed(stillIll(null)) })
+    const box = HtmlLocator.role('dialog', { name: 'Dis-moi' })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'malade depuis lundi')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(row('Période', 'Modifier'))
+      yield* play.type(HtmlLocator.label('Depuis'), '2026-12-22')
+      yield* play.click(row('Période', 'Retirer'))
+      yield* play.expect(Locator.text('Brouillon retiré')).toExist()
+      yield* play.expect(Locator.text('« malade depuis lundi »')).toExist()
+      yield* play.expect(button('Rétablir le brouillon')).toBeFocused()
+      yield* play.expect(button('Garder')).toBeAbsent()
+      yield* play.expect(foot).toHaveText(/^Fermer\s*Dire autre chose$/u)
+
+      yield* play.click(button('Rétablir le brouillon'))
+      yield* play.expect(Locator.text('1 brouillon à relire')).toExist()
+      // As it was changed
+      yield* play.expect(drafts).toHaveText(/Malade depuis hier/u)
+      yield* play.expect(row('Période', 'Modifier')).toBeFocused()
+
+      yield* play.click(row('Période', 'Retirer'))
+      yield* play.click(Locator.inside(foot, button('Fermer')))
+      yield* play.expect(box).toBeAbsent()
+      yield* play.press('/')
+      yield* play.expect(field).toHaveValue('')
+      expect(names(server.calls)).toStrictEqual(['Say'])
+    }).pipe(over(server.layer))
+  })
+
+  test.effect('closes on what was kept when the last draft is taken away', () => {
+    const server = serverOf({})
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(SayBox, {})
+      yield* play.press('/')
+      yield* play.type(field, 'deux œufs, un café, rappeler le garage lundi matin')
+      yield* play.click(button('Envoyer'))
+      yield* play.click(row('Repas', 'Garder'))
+      yield* play.click(row('Café', 'Retirer'))
+      yield* play.click(row('À retenir', 'Retirer'))
+      yield* play.expect(button('Rétablir le brouillon')).toBeAbsent()
+      yield* play.expect(toast).toHaveText('C’est noté.Annuler')
+    }).pipe(over(server.layer))
+  })
+
   test.effect('leaves and drops no draft while one is being kept', () => {
     const server = serverOf({ remembering: '1 second' })
     return Effect.gen(function* () {
@@ -649,6 +702,23 @@ describe('SayBox', () => {
       )
       expect(leavesOf('deux œufs', true, ['today'])).toBe(
         'Ce que tu écris et ta photo partent chez Claude.'
+      )
+    })
+  )
+
+  test.effect('says that the goals leave too, with any sentence, while they are on', () =>
+    Effect.sync(() => {
+      expect(leavesOf('', false, ['goals'])).toBe(
+        'Ce que tu écris et la liste de tes objectifs partent chez Claude.'
+      )
+      expect(leavesOf('40 min de piano', true, ['goals'])).toBe(
+        'Ce que tu écris, ta photo et la liste de tes objectifs partent chez Claude.'
+      )
+      expect(leavesOf(' ', true, ['goals'])).toBe(
+        'Ta photo et la liste de tes objectifs partent chez Claude.'
+      )
+      expect(leavesOf('où en est le piano ?', false, ['memory', 'goals'])).toBe(
+        'Ta question, tes séances, ce que tu as noté et tes objectifs partent chez Claude.'
       )
     })
   )

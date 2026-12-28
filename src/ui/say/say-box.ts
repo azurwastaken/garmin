@@ -1,7 +1,7 @@
 import { Array as Arr, Layer, Option, Result, Schema, String as Str, Struct } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Mount } from 'effect/ui'
-import { Html, HtmlSubscription } from 'effect/ui/html'
+import { Html, HtmlCommand, HtmlSubscription } from 'effect/ui/html'
 
 import { PhotoJson } from '../../assistant/attachment.ts'
 import { ClockSchema, DRINK_KINDS, DRINKS } from '../../caffeine/intake.ts'
@@ -10,7 +10,7 @@ import { isDay, parisWall } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import { eaten, helpingTyped, typedOf } from '../../food/food.ts'
 import type { Helping } from '../../food/food.ts'
-import { dayWords, fmt, longDay, spanWords, unbroken, withYear } from '../../format.ts'
+import { dayWords, fmt, longDay, plural, spanWords, unbroken, withYear } from '../../format.ts'
 import { PAIN_KIND_LABEL, PAIN_KINDS } from '../../journal/body-terms.ts'
 import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import { dueIn } from '../../memory/due.ts'
@@ -41,6 +41,7 @@ import {
   UndoKept,
 } from './commands.ts'
 import type { Kept, Row, SayMessage } from './commands.ts'
+import { Correction, goalKind, GoalMain, isGoal } from './goal-draft.ts'
 import { StandOnKeyboard } from './stand-on-keyboard.ts'
 
 // « Dis-moi », the one field for anything: a popover (id `say`) any `popovertarget="say"` opens, as
@@ -52,7 +53,11 @@ const StateJson = Schema.Union([
   Schema.TaggedStruct('Writing', {}),
   Schema.TaggedStruct('Reading', { said: Schema.String, thumbnail: Schema.NullOr(Schema.String) }),
   Schema.TaggedStruct('Sorted', {
+    // Over the drafts; empty when nothing came of it, or for a photo alone
+    said: Schema.String,
     rows: Schema.Array(RowJson),
+    // The last draft, taken away with none kept: it can be given back
+    taken: Schema.NullOr(RowJson),
     answer: Schema.NullOr(Schema.String),
     dropped: Schema.Array(Schema.String),
     // When it was said: a thing's words changed here are dated as of it
@@ -100,6 +105,8 @@ const WRITING: State = { _tag: 'Writing' }
 const isDraft = Schema.is(DraftJson)
 
 type MealDraft = Extract<Draft, { kind: 'food' }>
+// The drafts changed in place, under their words; a goal's has its own way (goal-draft.ts)
+type PlainDraft = Exclude<Draft, { kind: 'goal_log' | 'goal_value' }>
 
 // The first food whose figures cannot be, as the food page says it (« Riz : la quantité va de… »)
 const refusedFood = ({ foods }: MealDraft) =>
@@ -122,7 +129,7 @@ const unready = (draft: Draft): string | null => {
   return isDraft(draft) ? null : 'Ce brouillon est incomplet, complète-le.'
 }
 
-const KIND_LABEL: Record<Draft['kind'], string> = {
+const KIND_LABEL: Record<PlainDraft['kind'], string> = {
   food: 'Repas',
   coffee: 'Café',
   thing: 'À retenir',
@@ -136,7 +143,16 @@ const KIND_LOOK: Record<Draft['kind'], { readonly place: string; readonly icon: 
   thing: { place: 'day', icon: 'notebook-pen' },
   note: { place: 'health', icon: 'heart-pulse' },
   status: { place: 'day', icon: 'calendar' },
+  goal_log: { place: 'ahead', icon: 'compass' },
+  goal_value: { place: 'ahead', icon: 'compass' },
 }
+
+// The control a tap takes away leaves the focus to the one that comes in its place
+const Edit = Html.ref('Edit', 'button')
+const Restore = Html.ref('Restore', 'button')
+const silent = () => Component.noop
+const focusEdit = (key: number) => HtmlCommand.focus(Edit.at(String(key)), silent)
+const focusRestore = HtmlCommand.focus(Restore, silent)
 
 const AND = new Intl.ListFormat('fr', { type: 'conjunction' })
 
@@ -156,6 +172,7 @@ const askedOf = (photo: boolean, features: ReadonlyArray<Feature>) => {
     ...(on('today') ? ['une maladie ou une blessure notée'] : []),
     ...(on('today') && on('body') ? ['tes douleurs'] : []),
     ...(on('memory') ? ['ce que tu as noté'] : []),
+    ...(on('goals') ? ['tes objectifs'] : []),
   ])
 }
 
@@ -164,12 +181,12 @@ export const leavesOf = (text: string, photo: boolean, features: ReadonlyArray<F
   if (isQuestion(text)) {
     return `${askedOf(photo, features)} partent chez Claude.`
   }
-  if (!photo) {
-    return 'Ce que tu écris part chez Claude.'
-  }
-  return Str.isNonEmpty(Str.trim(text))
-    ? 'Ce que tu écris et ta photo partent chez Claude.'
-    : 'Ta photo part chez Claude.'
+  const sent = [
+    ...(photo && Str.trim(text) === '' ? [] : ['ce que tu écris']),
+    ...(photo ? ['ta photo'] : []),
+    ...(partsOn(features)('goals') ? ['la liste de tes objectifs'] : []),
+  ]
+  return `${Str.capitalize(AND.format(sent))} ${sent.length > 1 ? 'partent' : 'part'} chez Claude.`
 }
 
 const rowsOf = (drafts: ReadonlyArray<Draft>, next: number): ReadonlyArray<Row> =>
@@ -212,7 +229,7 @@ const FoodMain = (h: Html.H<SayMessage>, draft: MealDraft) => [
     h.small(draft.foods.length === 1 ? 'Quantité estimée à l’œil' : 'Quantités estimées à l’œil'),
 ]
 
-const DraftMain = (h: Html.H<SayMessage>, draft: Draft, at: number) => {
+const DraftMain = (h: Html.H<SayMessage>, draft: PlainDraft, at: number) => {
   switch (draft.kind) {
     case 'food': {
       return [
@@ -391,8 +408,7 @@ const FoodsEdit = (h: Html.H<SayMessage>, key: number, draft: MealDraft) =>
 
 // A draft changed in place: the meal, its day and its foods, the drink and its hour, the words, the
 // period
-const DraftEdit = (h: Html.H<SayMessage>, row: Row, at: number) => {
-  const { key, draft } = row
+const DraftEdit = (h: Html.H<SayMessage>, key: number, draft: PlainDraft, at: number) => {
   switch (draft.kind) {
     case 'food': {
       return [
@@ -476,6 +492,28 @@ const DraftEdit = (h: Html.H<SayMessage>, row: Row, at: number) => {
   }
 }
 
+// A goal's words, or the correction in their place
+const GoalBody = (
+  h: Html.H<SayMessage>,
+  row: Pick<Row, 'editing' | 'key'> & { readonly draft: Exclude<Draft, PlainDraft> },
+  day: string
+) => {
+  const { key, draft, editing } = row
+  return editing
+    ? Correction(h, {
+        key: `correction ${key}`,
+        props: { draft, today: day },
+        onEmit: {
+          Corrected: (event) => SayBoxMessage.CorrectedDraft({ key, draft: event.draft }),
+          Closed: () => SayBoxMessage.ClickedEdit({ key }),
+        },
+      })
+    : GoalMain(h, draft, day)
+}
+
+// Not kept half corrected
+const isCorrecting = ({ draft, editing }: Row) => editing && isGoal(draft)
+
 // A draft on its line: what it is, what it says, and its three actions (« Garder » alone when it
 // is the only one: the foot's button keeps it)
 const DraftItem = (
@@ -483,41 +521,50 @@ const DraftItem = (
   row: Row,
   options: { readonly at: number; readonly pending: boolean; readonly alone: boolean }
 ) => {
-  const look = KIND_LOOK[row.draft.kind]
+  const { key, draft, editing } = row
+  const look = KIND_LOOK[draft.kind]
   return h.li
-    .key(String(row.key))
+    .key(String(key))
     .class('draft')
     .attr('data-place', look.place)
-    .attr('aria-labelledby', `say-draft-${row.key}`)
+    .attr('aria-labelledby', `say-draft-${key}`)
     .children(
       h.span
         .class('draft-kind')
         .children(
           Icon(h, look.icon, 16),
-          h.span.attr('id', `say-draft-${row.key}`).children(KIND_LABEL[row.draft.kind])
+          h.span
+            .attr('id', `say-draft-${key}`)
+            .children(isGoal(draft) ? goalKind(draft) : KIND_LABEL[draft.kind])
         ),
-      h.div.class('draft-main').children(DraftMain(h, row.draft, options.at)),
+      isGoal(draft)
+        ? GoalBody(h, { key, draft, editing }, today(options.at))
+        : h.div.class('draft-main').children(DraftMain(h, draft, options.at)),
       h.div.class('draft-side').children(
         !options.alone &&
+          !isCorrecting(row) &&
           h.button
             .attrs({ type: 'button' })
             .class('draft-keep')
             .disabled(options.pending)
-            .on('click', SayBoxMessage.ClickedKeep({ key: row.key }))
+            .on('click', SayBoxMessage.ClickedKeep({ key }))
             .children('Garder'),
         h.button
-          .attrs({ type: 'button', 'aria-label': 'Modifier', 'aria-expanded': `${row.editing}` })
+          .ref(Edit.at(String(key)))
+          .attrs({ type: 'button', 'aria-label': 'Modifier', 'aria-expanded': `${editing}` })
           .class('icon-button')
-          .on('click', SayBoxMessage.ClickedEdit({ key: row.key }))
+          .on('click', SayBoxMessage.ClickedEdit({ key }))
           .children(Icon(h, 'pencil', 18)),
         h.button
           .attrs({ type: 'button', 'aria-label': 'Retirer' })
           .class('icon-button')
           .disabled(options.pending)
-          .on('click', SayBoxMessage.ClickedDrop({ key: row.key }))
+          .on('click', SayBoxMessage.ClickedDrop({ key }))
           .children(Icon(h, 'x', 18))
       ),
-      row.editing && h.div.class('draft-edit').children(DraftEdit(h, row, options.at)),
+      editing &&
+        !isGoal(draft) &&
+        h.div.class('draft-edit').children(DraftEdit(h, key, draft, options.at)),
       row.error !== null && h.p.class('error').attr('role', 'alert').children(row.error)
     )
 }
@@ -540,9 +587,6 @@ const Again = (h: Html.H<SayMessage>, pending: boolean) =>
     .on('click', SayBoxMessage.ClickedNewSay())
     .children('Dire autre chose')
 
-const countWords = (count: number) =>
-  count === 1 ? 'Une chose à garder' : `${count} choses à garder`
-
 const AsIsButton = (h: Html.H<SayMessage>, disabled: boolean) =>
   h.button
     .attrs({ type: 'button' })
@@ -551,6 +595,35 @@ const AsIsButton = (h: Html.H<SayMessage>, disabled: boolean) =>
     .on('click', SayBoxMessage.ClickedKeepAsIs())
     .children('Garder tel quel dans la mémoire')
 
+// What came of what was said: its drafts, the way back to the last one taken away, or nothing
+const Drafts = (
+  h: Html.H<SayMessage>,
+  { rows, taken, at }: Extract<State, { _tag: 'Sorted' }>,
+  pending: boolean
+) => {
+  if (Arr.isReadonlyArrayNonEmpty(rows)) {
+    const alone = rows.length === 1
+    return [
+      h.p.class('say-count').children(`${plural(rows.length, 'brouillon')} à relire`),
+      h.ul
+        .class('drafts')
+        .attr('aria-label', 'À garder')
+        .children(Arr.map(rows, (row) => DraftItem(h, row, { at, pending, alone }))),
+    ]
+  }
+  return taken === null
+    ? h.p.class('say-lead').children('Rien à garder là-dedans.')
+    : [
+        h.p.class('say-count').children('Brouillon retiré'),
+        h.button
+          .ref(Restore)
+          .attr('type', 'button')
+          .class('secondary')
+          .on('click', SayBoxMessage.ClickedRestore())
+          .children(Icon(h, 'rotate-ccw', 18), 'Rétablir le brouillon'),
+      ]
+}
+
 // `asIs`: the words that came to nothing can go to the memory as they are
 const Sorted = (
   h: Html.H<SayMessage>,
@@ -558,32 +631,33 @@ const Sorted = (
   options: { readonly pending: boolean; readonly asIs: boolean }
 ) => {
   const { pending } = options
-  const alone = state.rows.length === 1
+  const { said, rows, taken } = state
+  const alone = rows.length === 1
   return [
-    h.div.class('say-body').children(
-      state.answer !== null && h.p.class('answer').children(unbroken(state.answer)),
-      Arr.isReadonlyArrayNonEmpty(state.rows)
-        ? [
-            h.p.class('say-count').children(countWords(state.rows.length)),
-            h.ul
-              .class('drafts')
-              .attr('aria-label', 'À garder')
-              .children(
-                Arr.map(state.rows, (row) => DraftItem(h, row, { at: state.at, pending, alone }))
-              ),
-          ]
-        : h.p.class('say-lead').children('Rien à garder là-dedans.'),
-      Dropped(h, state.dropped)
-    ),
+    h.div
+      .class('say-body')
+      .children(
+        Str.isNonEmpty(said) && h.p.class('say-told').children(`« ${said} »`),
+        state.answer !== null && h.p.class('answer').children(unbroken(state.answer)),
+        Drafts(h, state, pending),
+        Dropped(h, state.dropped)
+      ),
     h.div.class('say-foot').children(
-      Arr.isReadonlyArrayNonEmpty(state.rows) &&
+      Arr.isReadonlyArrayNonEmpty(rows) &&
+        !Arr.some(rows, isCorrecting) &&
         h.button
           .attrs({ type: 'button' })
           .class('primary')
           .disabled(pending)
           .on('click', SayBoxMessage.ClickedKeepAll())
           .children(alone ? 'Garder' : 'Tout garder'),
-      options.asIs && !Arr.isReadonlyArrayNonEmpty(state.rows) && AsIsButton(h, pending),
+      taken !== null &&
+        h.button
+          .attrs({ type: 'button' })
+          .class('primary')
+          .on('click', SayBoxMessage.ClickedClose())
+          .children('Fermer'),
+      options.asIs && !Arr.isReadonlyArrayNonEmpty(rows) && AsIsButton(h, pending),
       Again(h, pending)
     ),
   ]
@@ -901,6 +975,8 @@ const SayBoxNoDeps = Html.component({
             })
           )
     }
+    const withRow = (key: number, change: (row: Row) => Row) =>
+      withRows(model.state, (rows) => Arr.map(rows, (row) => (row.key === key ? change(row) : row)))
     const keepRows = (rows: ReadonlyArray<Row>) => {
       const ready = Arr.filter(rows, (row) => unready(row.draft) === null)
       const asked = new Set(Arr.map(rows, (row) => row.key))
@@ -934,17 +1010,22 @@ const SayBoxNoDeps = Html.component({
         if (asked !== model.asked) {
           return model
         }
-        const state: State =
-          answer !== null && !Arr.isReadonlyArrayNonEmpty(drafts)
-            ? {
-                _tag: 'Answered',
-                said: model.state._tag === 'Reading' ? model.state.said : '',
-                answer,
-                dropped,
-              }
-            : { _tag: 'Sorted', rows: rowsOf(drafts, model.next), answer, dropped, at, kept: [] }
         // Nothing came of it: the words stay, to keep as they are or to say again
         const empty = answer === null && !Arr.isReadonlyArrayNonEmpty(drafts)
+        const said = model.state._tag === 'Reading' && !empty ? model.state.said : ''
+        const state: State =
+          answer !== null && !Arr.isReadonlyArrayNonEmpty(drafts)
+            ? { _tag: 'Answered', said, answer, dropped }
+            : {
+                _tag: 'Sorted',
+                said,
+                rows: rowsOf(drafts, model.next),
+                taken: null,
+                answer,
+                dropped,
+                at,
+                kept: [],
+              }
         return $.evolve({
           state,
           ...(empty ? {} : { text: '', photo: null }),
@@ -973,31 +1054,42 @@ const SayBoxNoDeps = Html.component({
       ClickedKeep: ({ key }) => keepRows(Arr.filter(rowsIn(model.state), (row) => row.key === key)),
       ClickedKeepAll: () => keepRows(rowsIn(model.state)),
       ClickedDrop: ({ key }) => {
-        if (model.pending) {
+        const { state } = model
+        if (model.pending || state._tag !== 'Sorted') {
           return model
         }
-        const state = withRows(model.state, (rows) => Arr.filter(rows, (row) => row.key !== key))
-        if (
-          state._tag === 'Sorted' &&
-          !Arr.isReadonlyArrayNonEmpty(state.rows) &&
-          Arr.isReadonlyArrayNonEmpty(state.kept)
-        ) {
-          return finish(state.kept)
+        const rows = Arr.filter(state.rows, (row) => row.key !== key)
+        const taken = Arr.findFirst(state.rows, (row) => row.key === key)
+        if (Option.isNone(taken) || Arr.isReadonlyArrayNonEmpty(rows)) {
+          return $.evolve({ state: { ...state, rows } })
         }
-        return $.evolve({ state })
+        return Arr.isReadonlyArrayNonEmpty(state.kept)
+          ? finish(state.kept)
+          : $.evolve({
+              state: { ...state, rows, taken: { ...taken.value, editing: false } },
+            }).run(focusRestore)
       },
-      ClickedEdit: ({ key }) =>
-        $.evolve({
-          state: withRows(model.state, (rows) =>
-            Arr.map(rows, (row) => (row.key === key ? { ...row, editing: !row.editing } : row))
-          ),
-        }),
+      ClickedRestore: () => {
+        const { state } = model
+        return state._tag === 'Sorted' && state.taken !== null
+          ? $.evolve({ state: { ...state, rows: [state.taken], taken: null } }).run(
+              focusEdit(state.taken.key)
+            )
+          : model
+      },
+      ClickedClose: () => $.evolve({ open: false, state: WRITING, error: null }),
+      ClickedEdit: ({ key }) => {
+        const closes = Arr.some(rowsIn(model.state), (row) => row.key === key && row.editing)
+        return $.evolve({
+          state: withRow(key, (row) => ({ ...row, editing: !row.editing })),
+        }).run(...(closes ? [focusEdit(key)] : []))
+      },
       EditedDraft: ({ key, draft }) =>
+        $.evolve({ state: withRow(key, (row) => ({ ...row, draft, error: null })) }),
+      CorrectedDraft: ({ key, draft }) =>
         $.evolve({
-          state: withRows(model.state, (rows) =>
-            Arr.map(rows, (row) => (row.key === key ? { ...row, draft, error: null } : row))
-          ),
-        }),
+          state: withRow(key, (row) => ({ ...row, draft, editing: false, error: null })),
+        }).run(focusEdit(key)),
       KeptDrafts: ({ kept, failed }) => {
         // The drafts are never left while one is being kept
         if (model.state._tag !== 'Sorted') {

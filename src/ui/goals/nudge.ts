@@ -8,7 +8,7 @@ import type { Instant } from '../../caffeine/intake.ts'
 import { isDone } from '../../goals/adherence.ts'
 import type { ActionAdherence } from '../../goals/adherence.ts'
 import type { ChallengeSeen, Comeback } from '../../goals/challenges.ts'
-import { SkipReasonJson } from '../../goals/goal.ts'
+import { SKIP_WORDS, SkipReasonJson } from '../../goals/goal.ts'
 import type { Action } from '../../goals/goal.ts'
 import type { Lever } from '../../goals/levers.ts'
 import type { Nudge } from '../../goals/nudge.ts'
@@ -20,7 +20,6 @@ import {
   askWords,
   challengeWords,
   comebackWords,
-  SKIP_WORDS,
   weeksCompared,
 } from './coach-words.ts'
 import { StartChallenge, TickAction } from './commands.ts'

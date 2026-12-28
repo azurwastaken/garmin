@@ -5,7 +5,7 @@ import { dayMonth, fmt, plural, shortDate, spanWords, withYear } from '../../for
 import type { Rate } from '../../goals/adherence.ts'
 import { isOutOfReach } from '../../goals/challenges.ts'
 import type { ChallengeSeen, Comeback } from '../../goals/challenges.ts'
-import { amountWords, doseOf } from '../../goals/goal.ts'
+import { amountWords, doseOf, SKIP_WORDS } from '../../goals/goal.ts'
 import type { Action, ActionInput, Milestone, SkipReason } from '../../goals/goal.ts'
 import { isSession, percentOf, timesWords } from '../../goals/levers.ts'
 import type { FormSeen, GoalView } from '../../goals/plans.ts'
@@ -18,14 +18,6 @@ import { checkWords, percentWords, reachWords, withUnit } from './words.ts'
 
 // An action, for how its times are called: a séance when it has a duration
 type Timed = Pick<Action, 'dose'>
-
-export const SKIP_WORDS: Readonly<Record<SkipReason, string>> = {
-  forgot: 'Oublié',
-  no_time: 'Pas le temps',
-  tired: 'Fatigué',
-  too_long: 'Trop long',
-  unclear: 'Flou',
-}
 
 export const askWords = (action: Timed) =>
   isSession(action) ? 'Pourquoi as-tu sauté une séance ?' : 'Qu’est-ce qui a bloqué ?'

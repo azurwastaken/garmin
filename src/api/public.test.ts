@@ -415,9 +415,10 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         const counts = Array.from(Str.matchAll(readme, /(\d+) tools/gu), (match) =>
           Number(match[1])
         )
-        // Its summary, a fresh install's (no optional part on) and its list's title
+        // Its summary, a fresh install's (no optional part on), with every part on, its list's title
         const core = Arr.filter(tools, (tool) => tool.spec.feature === undefined).length
-        expect(counts).toStrictEqual([listedTools.length, core, listedTools.length])
+        const all = listedTools.length
+        expect(counts).toStrictEqual([all, core, all, all])
         expect(
           Arr.filter(listedTools, (tool) => !Str.includes(readme, `\`${tool.name}\``))
         ).toStrictEqual([])

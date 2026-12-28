@@ -11,6 +11,7 @@ import { Services } from '../app.ts'
 import { Assistant } from '../assistant/assistant.ts'
 import { InstantSchema } from '../caffeine/intake.ts'
 import { FEATURES } from '../features.ts'
+import { DOSE } from '../goals/testing.ts'
 import { Settings } from '../settings.ts'
 
 import { MAX_BYTES } from './facts.ts'
@@ -40,23 +41,37 @@ const sorted = {
   coffees: [{ drink: 'filter', mg: null, day: '2026-12-23', clock: null }],
   notes: [{ text: 'mal au dos', day: '2026-12-22', pain: null }],
   statuses: [{ status: 'ill', from: '2026-12-23', to: null, note: 'enrhumé' }],
+  goals: [],
+  values: [],
   things: ['rappeler le garage lundi'],
   answer: null,
 }
-const replied = {
+const nothing = {
   meals: [],
   coffees: [],
   notes: [],
   statuses: [],
+  goals: [],
+  values: [],
   things: [],
-  answer: 'Oui, en facile.',
+  answer: null,
+}
+const replied = { ...nothing, answer: 'Oui, en facile.' }
+const played = {
+  ...nothing,
+  goals: [{ n: 1, day: '2026-12-23', done: true, amount: 40, why: null }],
+  values: [{ n: 2, day: '2026-12-23', value: 3 }],
 }
 
-const claude = fakeClaude((run) =>
-  Str.includes('signed-out')(run.input)
-    ? { stdout: signedOut }
-    : { stdout: answered(Str.includes('courir')(run.input) ? replied : sorted) }
-)
+const claude = fakeClaude((run) => {
+  if (Str.includes('signed-out')(run.input)) {
+    return { stdout: signedOut }
+  }
+  if (Str.includes('courir')(run.input)) {
+    return { stdout: answered(replied) }
+  }
+  return { stdout: answered(Str.includes('40 min')(run.input) ? played : sorted) }
+})
 const withClaude = Assistant.layer.pipe(
   Layer.provide(claude.layer),
   Layer.provide(
@@ -170,6 +185,55 @@ layer(
           const facts = factsIn(claude.runs.at(-1)?.input ?? '')
           expect(facts).toContain('2026-12-23')
           expect(new TextEncoder().encode(facts ?? '').length).toBeLessThanOrEqual(MAX_BYTES)
+        })
+      )
+    )
+
+    test.effect('send the goals with a number each while they are on, and find them by it', () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(AT)
+          const api = yield* client
+          yield* api.SaveSettings({ theme: 'classic', features: FEATURES })
+          const { id } = yield* api.CreateGoal({
+            title: 'Apprendre le piano',
+            why: null,
+            by: null,
+            measure: { label: 'Morceaux sus', unit: 'morceaux', start: 0, target: 6 },
+          })
+          yield* api.StartMethod({
+            id,
+            plan: {
+              name: 'Un peu chaque jour',
+              why: null,
+              actions: [
+                { text: 'Jouer', cue: 'après le café', per_week: 5, check: null, dose: DOSE },
+              ],
+            },
+          })
+          const said = yield* api.Say({
+            text: '40 min de piano, je connais 3 morceaux',
+            photo: null,
+          })
+          expect(claude.runs.at(-1)?.input).toContain(
+            '1. « Apprendre le piano », action « Jouer », après le café, 45 min'
+          )
+          expect(said.dropped).toStrictEqual([])
+          expect(said.drafts).toMatchObject([
+            { kind: 'goal_log', goal: id, day: '2026-12-23', said: { done: true, amount: 40 } },
+            { kind: 'goal_value', goal: id, day: '2026-12-23', value: 3 },
+          ])
+
+          // A question's facts say how they go
+          yield* api.Say({ text: 'je peux courir ce soir ?', photo: null })
+          expect(factsIn(claude.runs.at(-1)?.input ?? '')).toContain('Apprendre le piano')
+
+          // Off, nothing of them leaves
+          yield* api.SaveSettings({ theme: 'classic', features: ['memory'] })
+          const off = yield* api.Say({ text: '40 min de piano ?', photo: null })
+          expect(claude.runs.at(-1)?.input).not.toContain('Apprendre le piano')
+          expect(off.drafts).toStrictEqual([])
+          expect(off.dropped).toHaveLength(2)
         })
       )
     )

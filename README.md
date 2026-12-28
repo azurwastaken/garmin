@@ -22,7 +22,7 @@ it and write workouts to your watch.
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🔄  | **Syncs Garmin Connect by itself.** Logs in like the mobile app (SSO + MFA), keeps only its tokens, and pulls activities, sleep, HRV, readiness, weigh-ins and the calendar every hour, or at once when Claude asks. The whole history on demand.                                                                                                                                                                                                                                                                                                                                                  |
 | 🧭  | **The day at a glance.** The home page opens on a lake in the light of the hour: a coach's sentence, the one thing to do now, the night in four figures, what is planned, what to remember, the week. The same day also comes as a 24-hour dial or as a thread of moments, as you choose. Behind it five places (the day, the sport, the meals, the health, what is ahead), each page opening on one sentence and the figure that matters. Seven themes: refuge (a lake among the firs, the default), aurora and hologram, always dark, and classic, paper, pastel and track, each light and dark. |
-| 💬  | **One field to tell it anything.** « Dis-moi », on every page: a sentence, a photo or a question. Claude sorts it into a meal, a coffee, a pain, a thing to remember, a day ill or away, a note, or answers from your own data. You see what it understood before anything is kept, and take it back in one tap.                                                                                                                                                                                                                                                                                   |
+| 💬  | **One field to tell it anything.** « Dis-moi », on every page: a sentence, a photo or a question. Claude sorts it into a meal, a coffee, a pain, a thing to remember, a day ill or away, a goal's day or its result, a note, or answers from your own data. You see what it understood before anything is kept, and take it back in one tap.                                                                                                                                                                                                                                                       |
 | 📅  | **The week as a coach reads it.** The seven days as blocks: done, planned, missed, added. The hours against your usual ones, and one change for next week, moved on the watch's calendar once you say yes.                                                                                                                                                                                                                                                                                                                                                                                         |
 | ⚖️  | **Withings weigh-ins too.** Connect a Withings scale once (OAuth): its weight, fat, muscle, water, bone mass and visceral fat land in the same `body` table every hour, on a loop of their own.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 🚴  | **Activities sent to Strava.** Connect Strava once (OAuth, the upload right only): each activity's own FIT file goes there minutes after the watch synced, the breathing and meditation sessions kept off, which Garmin Connect's own link can't do.                                                                                                                                                                                                                                                                                                                                               |
@@ -154,9 +154,10 @@ what you ate against the day's target; `nutrition_today` gives it to Claude. Onl
 
 ## 📸 Let Claude read a photo or a lab report (optional)
 
-The food diary, the blood tests and the goals can ask Claude. The app runs Claude Code, Anthropic's
-own program, signed in with your own Claude subscription: no API key, no price per photo, the limits
-of your plan. Anthropic keeps every right on it, so the image does not carry it: your server fetches it.
+« Dis-moi », the food diary, the blood tests and the goals can ask Claude. The app runs Claude Code,
+Anthropic's own program, signed in with your own Claude subscription: no API key, no price per
+photo, the limits of your plan. Anthropic keeps every right on it, so the image does not carry it:
+your server fetches it.
 
 1. **Make a token** on your computer, with a Pro or a Max plan: `claude setup-token`. It lasts a
    year.
@@ -172,11 +173,13 @@ of your plan. Anthropic keeps every right on it, so the image does not carry it:
    # and in the compose file, under volumes: - ./health/claude:/opt/claude:ro
    ```
 
-Nothing leaves before you press a button, and the sentence beside it says what does: a photo or what
-you wrote (the diary), the report (a blood test, with your name if it is on it), a test's values and
-what can distort them (its reading), a goal, its figures and its methods (the plans). Claude only
-proposes: what it read is shown, corrected and saved by you. The app keeps neither the photo nor the
-PDF. Anthropic keeps an exchange 30 days, or 5 years when your account allows training
+Nothing leaves before you press a button, and the sentence beside it says what does: what you wrote,
+the photo, the list of your goals and, for a question, your nights, sessions, meals, weight, pains
+and notes (« Dis-moi »), a photo or what you wrote (the diary), the report (a blood test, with your
+name if it is on it), a test's values and what can distort them (its reading), a goal, its figures
+and its methods (the plans). Claude only proposes: what it read is shown, corrected and saved by
+you. The app keeps neither the photo nor the PDF. Anthropic keeps an exchange 30 days, or 5 years
+when your account allows training
 ([its page](https://code.claude.com/docs/en/data-usage),
 [the setting](https://claude.ai/settings/data-privacy-controls)). Each question is a program of its
 own, without a tool nor the app's files, stopped after 2 minutes.
@@ -193,7 +196,7 @@ apps you allowed and revokes any of them. You can also pass the app's password a
 token: `--header "Authorization: Bearer <password>"`.
 
 A tool of an optional part is listed only while that part is on (see below): 18 tools on a fresh
-install, 63 with everything on.
+install, 64 tools with everything on.
 
 The server tells every client who it serves (a staff for one endurance athlete), to reply in
 French on Paris time, to read before it writes and to agree with you before any write to Garmin
@@ -714,7 +717,7 @@ src/
                         without I/O
   coach/                the week as a coach reads it (week.ts, without I/O), its queries and its move
   say/                  « Dis-moi »: what Claude is told and may answer, what it understood turned
-                        into cards, then into the journal, the meals, the memory
+                        into cards, then into the journal, the meals, the memory, the goals
   caffeine/             an intake and the drink catalog (intake.ts), the decay, cut-off and views
                         (kinetics.ts), caffeine against the nights (sleep.ts), all without I/O;
                         caffeine.ts (the writer, the views)
@@ -783,10 +786,10 @@ figure that matters; what explains it is drawn below, the rest folded.
   - The status period, ended by « C'est fini »; the journal when it has notes; when the watch was
     last read, and the tap that reads it again.
 - « Dis-moi », on every page (the `/` key opens it): a sentence, a photo or a question. Claude sorts
-  it (a meal, a coffee, a pain, a thing to remember, a day ill or away, a note) or answers from your
-  data; what it understood is shown as cards to correct, nothing is kept before « Garder », and one
-  tap takes it back. Without Claude, the same words go to the journal, the memory or a coffee by
-  hand.
+  it (a meal, a coffee, a pain, a thing to remember, a day ill or away, a goal's day or its result, a
+  note) or answers from your data; what it understood is shown as cards to correct, nothing is kept
+  before « Garder », and one tap takes it back. Without Claude, the same words go to the journal, the
+  memory or a coffee by hand.
 - `/semaine`: a week as a coach reads it: one sentence, its seven days (done, planned, missed,
   added), its hours against the usual ones, and one change for the next week, moved on Garmin's
   calendar after a yes.

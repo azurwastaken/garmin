@@ -4,7 +4,9 @@ import { describe, expect, test } from 'vitest'
 import { anatomyCatalog } from '../../test/fixtures.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
+import { goalView, knownOn, PIANO, pianoGoal, PLAY } from '../goals/testing.ts'
 
+import { trackedOf } from './goals.ts'
 import { isQuestion, MAX_DRAFTS, NOT_IN_DATA, saidOf, sayQuestion } from './said.ts'
 import type { SayAnswer } from './said.ts'
 
@@ -18,6 +20,8 @@ const nothing: SayAnswer = {
   coffees: [],
   notes: [],
   statuses: [],
+  goals: [],
+  values: [],
   things: [],
   answer: null,
 }
@@ -48,6 +52,9 @@ const helping = (name: string, grams: number) => ({
 })
 
 const TODAY = '2026-12-23'
+const measure = { label: 'Morceaux sus', unit: 'morceaux', start: 0, target: 6, values: [] }
+// « Jouer », 45 min, then the pieces known
+const tracked = trackedOf([goalView(pianoGoal({ measure }), knownOn(TODAY))])
 const knee = {
   structure: 'patellar_ligament_r',
   side: 'right',
@@ -425,6 +432,43 @@ const ROWS: ReadonlyArray<Row> = [
     },
   },
   {
+    said: '40 min de piano ce matin, je connais 3 morceaux, et acheter des cahiers',
+    answer: {
+      things: ['acheter des cahiers'],
+      goals: [
+        { n: 1, day: TODAY, done: true, amount: 40, why: null },
+        { n: 1, day: '2026-12-22', done: false, amount: null, why: null },
+      ],
+      values: [{ n: 2, day: TODAY, value: 3 }],
+    },
+    // What is left to remember comes last, as it does for the other kinds
+    expected: {
+      drafts: [
+        { kind: 'goal_log', goal: PIANO, action: PLAY, said: { done: true, amount: 40 } },
+        { kind: 'goal_value', goal: PIANO, label: 'Morceaux sus', value: 3 },
+        { kind: 'thing', text: 'acheter des cahiers' },
+      ],
+      dropped: [
+        'Jouer : dis aussi pourquoi tu l’as sautée (oublié, pas le temps, fatigué, trop long, flou).',
+      ],
+    },
+  },
+  {
+    said: '40 min de piano ce matin, je connais 3 morceaux',
+    answer: {
+      goals: [{ n: 1, day: TODAY, done: true, amount: 40, why: null }],
+      values: [{ n: 2, day: TODAY, value: 3 }],
+    },
+    off: ['goals'],
+    expected: {
+      drafts: [],
+      dropped: [
+        'La partie Objectifs est éteinte, « ton objectif » n’est pas gardé.',
+        'La partie Objectifs est éteinte, « ton objectif » n’est pas gardé.',
+      ],
+    },
+  },
+  {
     said: 'je peux courir ce soir ?',
     answer: { answer: 'Oui, en facile. Ta VFC est dans sa normale à 62.' },
     expected: { drafts: [], answer: 'Oui, en facile. Ta VFC est dans sa normale à 62.' },
@@ -467,6 +511,7 @@ describe('what is said, sorted in drafts', () => {
         catalog: (row.off ?? []).includes('body') ? null : anatomyCatalog,
         asking: isQuestion(row.said),
         statuses: [],
+        tracked,
       }
     )
     expect(said).toMatchObject(row.expected)
@@ -491,6 +536,7 @@ describe('what is said, sorted in drafts', () => {
         catalog: anatomyCatalog,
         asking: false,
         statuses: [],
+        tracked,
       }
     )
     expect(
@@ -516,6 +562,7 @@ describe('what is said, sorted in drafts', () => {
         catalog: anatomyCatalog,
         asking: false,
         statuses: [],
+        tracked,
       }
     )
     // It never begins after the day it was felt
@@ -546,6 +593,7 @@ describe('what is said, sorted in drafts', () => {
         catalog: null,
         asking: false,
         statuses: [travel, ill],
+        tracked,
       }
     )
     expect(
@@ -564,6 +612,7 @@ describe('what is said, sorted in drafts', () => {
         catalog: null,
         asking: false,
         statuses: [],
+        tracked,
       }
     )
     expect(said.drafts).toHaveLength(MAX_DRAFTS)
@@ -582,7 +631,13 @@ describe('what is said, sorted in drafts', () => {
   })
 
   test('opens with now and a calendar of the weeks around, Monday first', () => {
-    const { text } = sayQuestion({ text: 'malade depuis lundi', photo: null, facts: null, at: AT })
+    const { text } = sayQuestion({
+      text: 'malade depuis lundi',
+      photo: null,
+      tracked: [],
+      facts: null,
+      at: AT,
+    })
     const lines = Str.split('\n')(text)
     expect(lines[0]).toBe('Maintenant : mercredi 2026-12-23, 10:00.')
     expect(lines[1]).toMatch(/^lundi 2026-12-07, .*, dimanche 2026-12-13$/u)
@@ -593,15 +648,42 @@ describe('what is said, sorted in drafts', () => {
     expect(Arr.drop(lines, 7)).toStrictEqual(['', 'Ce que je dis :', 'malade depuis lundi'])
   })
 
+  test('gives the goals a number after the calendar, whatever is said', () => {
+    const { text, instructions } = sayQuestion({
+      text: '40 min de piano',
+      photo: null,
+      tracked,
+      facts: null,
+      at: AT,
+    })
+    expect(Arr.drop(Str.split('\n')(text), 7)).toStrictEqual([
+      '',
+      'Mes objectifs, un numéro par ligne :',
+      '1. « Apprendre le piano », action « Jouer », après le café, 45 min',
+      '2. « Apprendre le piano », mesure « Morceaux sus », en morceaux',
+      '',
+      'Ce que je dis :',
+      '40 min de piano',
+    ])
+    // The five causes, as the app keeps them
+    expect(instructions).toContain('forgot, no_time, tired, too_long')
+  })
+
   test('sends the facts after the words only with a question, the photo as a file', () => {
     const photo = { media_type: 'image/jpeg' as const, bytes: new Uint8Array([1, 2]) }
-    const asked = sayQuestion({ text: 'je peux courir ?', photo: null, facts: '{"now":1}', at: AT })
+    const asked = sayQuestion({
+      text: 'je peux courir ?',
+      photo: null,
+      tracked: [],
+      facts: '{"now":1}',
+      at: AT,
+    })
     expect(asked.text).toMatch(
       /Ce que je dis :\nje peux courir \?\n\nLes faits de l’app, pour répondre \(JSON\) :\n\{"now":1\}$/u
     )
     expect(asked.instructions).toContain('copied exactly from their message, never reworded')
     expect(asked.instructions).toContain("A label's values are copied as printed.")
-    const shown = sayQuestion({ text: '', photo, facts: null, at: AT })
+    const shown = sayQuestion({ text: '', photo, tracked: [], facts: null, at: AT })
     expect(shown.text).toMatch(/Ce que je dis :\nLa photo de ce que je veux noter\.$/u)
     expect(shown.files).toStrictEqual([photo])
   })

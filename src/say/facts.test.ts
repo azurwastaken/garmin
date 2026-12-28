@@ -2,6 +2,7 @@ import { Array as Arr, String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
+import { goalView, knownOn, methodOf, pianoGoal, playing, ticksFrom } from '../goals/testing.ts'
 import type { Thing } from '../memory/thing.ts'
 
 import { factsOf, MAX_BYTES } from './facts.ts'
@@ -16,6 +17,31 @@ const thing = (n: number, day: string): Thing => ({
   due: { day, clock: '09:00' },
   done: null,
 })
+// Four of the five times of the last seven days
+const known = knownOn('2026-12-23')
+const PLAYED = { next_step: 'Apprendre la main gauche', ticks: ticksFrom('2026-12-16', 'kk.k..s') }
+const piano = goalView(pianoGoal(PLAYED), known)
+
+const nothing = {
+  now,
+  morning: null,
+  nutrition: null,
+  planned: [],
+  load: null,
+  goals: null,
+  board: null,
+}
+const load = {
+  today: '2026-12-23',
+  acute_7d: 420,
+  chronic_weekly_28d: 380,
+  acwr: 1.11,
+  weeks: [
+    { week: '2026-12-21', activities: 3, distance_km: 31.2, moving_h: 3.1 },
+    { week: '2026-12-14', activities: 5, distance_km: 48, moving_h: 4.9 },
+    { week: '2026-12-07', activities: 4, distance_km: 40, moving_h: 4 },
+  ],
+}
 
 describe('the facts of the day', () => {
   test('keeps the figures, and the less telling out when they would pass the bound', () => {
@@ -33,28 +59,44 @@ describe('the facts of the day', () => {
       estimated_duration_s: 3600,
       steps: long(n),
     }))
-    const load = {
-      today: '2026-12-23',
-      acute_7d: 420,
-      chronic_weekly_28d: 380,
-      acwr: 1.11,
-      weeks: [
-        { week: '2026-12-21', activities: 3, distance_km: 31.2, moving_h: 3.1 },
-        { week: '2026-12-14', activities: 5, distance_km: 48, moving_h: 4.9 },
-        { week: '2026-12-07', activities: 4, distance_km: 40, moving_h: 4 },
-      ],
-    }
-    const facts = factsOf({ now, morning: null, nutrition: null, planned, load, board })
+    const facts = factsOf({ ...nothing, planned, load, goals: [piano], board })
     expect(new TextEncoder().encode(facts).length).toBeLessThanOrEqual(MAX_BYTES)
     expect(facts).toContain('"acwr":1.11')
     expect(facts).toContain('"minutes":60')
+    expect(facts).toContain('"title":"Apprendre le piano"')
     expect(facts).not.toContain('2026-12-07')
 
     // Little to say: all of it
-    expect(
-      factsOf({ now, morning: null, nutrition: null, planned: [], load: null, board: null })
-    ).toBe(
-      '{"now":{"day":"2026-12-23","clock":"10:00"},"morning":null,"nutrition":null,"planned_7_days":[],"load":null,"memory":null}'
+    expect(factsOf(nothing)).toBe(
+      '{"now":{"day":"2026-12-23","clock":"10:00"},"morning":null,"nutrition":null,"planned_7_days":[],"load":null,"goals":null,"memory":null}'
+    )
+  })
+
+  test('says how the open goals go and what comes next, those over left out', () => {
+    const over = goalView(pianoGoal({ state: { kind: 'reached', on: '2026-12-20' } }), known)
+    const bare = goalView(pianoGoal({ title: 'Lire', method: null }), known)
+    expect(factsOf({ ...nothing, goals: [over, piano, bare] })).toContain(
+      '"goals":[{"title":"Apprendre le piano","actions":[{"action":"Jouer, 45 min","last_7_days":{"done":4,"due":5}}],"next_step":"Apprendre la main gauche"},{"title":"Lire","actions":[],"next_step":null}]'
+    )
+  })
+
+  test('leaves the goals out before the morning and the load, never past the bound', () => {
+    const words = Str.repeat(200)('é')
+    const wordy = goalView(
+      pianoGoal({
+        title: words,
+        next_step: words,
+        method: methodOf(Arr.makeBy(3, () => playing({ text: words }))),
+      }),
+      known
+    )
+    const facts = factsOf({ ...nothing, load, goals: Arr.replicate(wordy, 20) })
+    expect(new TextEncoder().encode(facts).length).toBeLessThanOrEqual(MAX_BYTES)
+    expect(facts).toContain('"acwr":1.11')
+    expect(facts).toContain('"goals":null')
+    // One alone is cut and stays
+    expect(factsOf({ ...nothing, load, goals: [wordy] })).toContain(
+      `"title":"${Str.repeat(59)('é')}…"`
     )
   })
 })

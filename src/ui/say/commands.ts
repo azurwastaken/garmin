@@ -5,15 +5,31 @@ import { Command, UiSchema } from 'effect/ui'
 import { Refused } from '../../api/rpcs.ts'
 import { PhotoJson } from '../../assistant/attachment.ts'
 import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
+import { SkipReasonJson } from '../../goals/goal.ts'
+import type { DayNote } from '../../goals/goal.ts'
 import { StatusDay, StatusJson, StatusKindSchema } from '../../morning/status.ts'
+import { DoneJson } from '../../say/goals.ts'
 import { DraftJson } from '../../say/said.ts'
 import type { Draft } from '../../say/said.ts'
 import { shrunk } from '../assistant/photo.ts'
-import { CaffeineTag, FoodTag, JournalTag, MemoryTag, StatusTag } from '../queries/tags.ts'
+import {
+  CaffeineTag,
+  FoodTag,
+  GoalsTag,
+  JournalTag,
+  MemoryTag,
+  StatusTag,
+} from '../queries/tags.ts'
 import { Api, failureOf } from '../rpc.ts'
 
 // What « Dis-moi » says to itself and asks of the server: Claude's sorting, each draft kept by the
 // call that keeps its kind, and what was kept undone (« Annuler »).
+
+// What a day of an action held, said by hand (goals/goal.ts)
+const DayNoteJson: Schema.Codec<DayNote> = Schema.Union([
+  DoneJson,
+  Schema.Struct({ done: Schema.Literal(false), why: Schema.NullOr(SkipReasonJson) }),
+])
 
 // What was kept, so that « Annuler » takes it back
 export const KeptJson = Schema.Union([
@@ -27,6 +43,20 @@ export const KeptJson = Schema.Union([
     status: StatusKindSchema,
     // The period of its key it rewrote, put back by « Annuler »; none: it is deleted
     replaced: Schema.NullOr(StatusJson),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('goal_log'),
+    goal: InstantSchema,
+    action: InstantSchema,
+    day: StatusDay,
+    // What its day held, put back by « Annuler »; none: nothing is said of it any more
+    replaced: Schema.NullOr(DayNoteJson),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('goal_value'),
+    goal: InstantSchema,
+    day: StatusDay,
+    replaced: Schema.NullOr(Schema.Finite),
   }),
 ])
 export type Kept = typeof KeptJson.Type
@@ -66,6 +96,9 @@ export const SayBoxMessage = UiSchema.TaggedEnum({
   ClickedDrop: { key: Schema.Finite },
   ClickedEdit: { key: Schema.Finite },
   EditedDraft: { key: Schema.Finite, draft: DraftJson },
+  CorrectedDraft: { key: Schema.Finite, draft: DraftJson },
+  ClickedRestore: {},
+  ClickedClose: {},
   KeptDrafts: {
     kept: Schema.Array(Schema.Struct({ key: Schema.Finite, receipt: KeptJson })),
     failed: Schema.Array(Schema.Struct({ key: Schema.Finite, reason: Schema.String })),
@@ -195,11 +228,27 @@ const keep = (api: Calls, draft: Draft) => {
         })
       )
     }
+    case 'goal_log': {
+      const { goal, action, day, said } = draft
+      return Effect.map(
+        api.TickAction({ id: goal, action, day, ...said }),
+        ({ replaced }): Kept => ({ kind: 'goal_log', goal, action, day, replaced })
+      )
+    }
+    case 'goal_value': {
+      const { goal, day, value } = draft
+      return Effect.map(api.NoteValue({ id: goal, day, value }), ({ replaced }): Kept => ({
+        kind: 'goal_value',
+        goal,
+        day,
+        replaced,
+      }))
+    }
   }
 }
 
 // What a draft's write touches, read again once it is done
-const TOUCHED = () => [FoodTag, CaffeineTag, MemoryTag, JournalTag, StatusTag]
+const TOUCHED = () => [FoodTag, CaffeineTag, MemoryTag, JournalTag, StatusTag, GoalsTag]
 
 // The drafts kept one after the other: each kept or refused on its own
 export class KeepDrafts extends Command.Service<KeepDrafts>()('say/KeepDrafts', {
@@ -279,6 +328,13 @@ const undo = (api: Calls, kept: Kept) => {
       return kept.replaced === null
         ? deleted(api.DeleteStatus({ from: kept.from, kind: kept.status }))
         : Effect.asVoid(api.SetStatus(kept.replaced))
+    }
+    case 'goal_log': {
+      const { goal, action, day, replaced } = kept
+      return deleted(api.TickAction({ id: goal, action, day, ...(replaced ?? { done: false }) }))
+    }
+    case 'goal_value': {
+      return deleted(api.NoteValue({ id: kept.goal, day: kept.day, value: kept.replaced }))
     }
   }
 }

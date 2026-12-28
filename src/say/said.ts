@@ -12,6 +12,7 @@ import type { Feature } from '../features.ts'
 import { helpingOf, HelpingJson, mealAt, Per100gJson, ReadFoodJson } from '../food/food.ts'
 import { FOOD_RULES } from '../food/reading.ts'
 import { weekdayName } from '../format.ts'
+import { SkipReasonJson } from '../goals/goal.ts'
 import { PAIN_KINDS, PAIN_WHEN, SIDES } from '../journal/body-terms.ts'
 import { NoteBodyJson } from '../journal/note.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
@@ -27,12 +28,15 @@ import {
 import type { StatusPeriod } from '../morning/status.ts'
 import { words } from '../words.ts'
 
+import { goalDrafts, GoalLogJson, GoalValueJson, numberedLines } from './goals.ts'
+import type { Tracked } from './goals.ts'
+
 // « Dis-moi »: one field for anything, without I/O. What the owner wrote or photographed goes to
 // Claude with fixed instructions; its answer comes back sorted in drafts, each a thing the app
-// already keeps (a meal's foods, a coffee, a thing to remember, a note, a status period), checked
-// here by the app's own schemas. Nothing is saved: the page keeps a draft at the owner's tap. Claude
-// reads the days on a calendar sent with the words; here each is held to be a real one, and behind
-// when it has to be. A thing to remember is dated by the memory itself.
+// already keeps (a meal's foods, a coffee, a thing to remember, a note, a status period, a day or a
+// value of a goal), checked here by the app's own schemas. Nothing is saved: the page keeps a draft
+// at the owner's tap. Claude reads the days on a calendar sent with the words; here each is held to
+// be a real one, and behind when it has to be. A thing to remember is dated by the memory itself.
 
 // --- What Claude answers
 
@@ -87,6 +91,19 @@ const SayAnswerJson = Schema.Struct({
       note: Schema.String,
     })
   ).check(Schema.isMaxLength(10)),
+  // n: a number of the list sent with the words
+  goals: Schema.Array(
+    Schema.Struct({
+      n: Schema.Int,
+      day: SaidDay,
+      done: Schema.Boolean,
+      amount: Schema.NullOr(Schema.Finite),
+      why: Schema.NullOr(SkipReasonJson),
+    })
+  ).check(Schema.isMaxLength(20)),
+  values: Schema.Array(Schema.Struct({ n: Schema.Int, day: SaidDay, value: Schema.Finite })).check(
+    Schema.isMaxLength(10)
+  ),
   things: Schema.Array(Schema.String).check(Schema.isMaxLength(100)),
   answer: Schema.NullOr(Schema.String.check(Schema.isMaxLength(1000))),
 })
@@ -140,12 +157,15 @@ ${FOOD_RULES}
 - coffees: each drink with caffeine (coffee, tea, cola, energy drink), one entry a drink and never in meals: « deux cafés » are two entries. drink: the nearest kind of this list: ${DRINK_LIST}; mg: only when they say it or a label prints it, else null (custom needs it); day: as for a meal; clock: HH:MM, the hour they say, « il y a 2 h » counted back from now; a word of the day alone gives its usual hour (matin 09:00, midi 12:30, après-midi 15:00, soir 20:00), but null when that hour is still ahead of now; null when nothing says the hour.
 - notes: how their body feels: a pain, a symptom, how a session or a night felt. One entry a sentence about it, never split (« mal dormi, jambes lourdes » is one note); only a pain to pin on the body gets its own. text: their words, copied exactly. day: the day they felt it, as for a meal (« hier soir mal au genou » is yesterday); today for what still lasts (« depuis hier »). pain: for a pain only, else null, with structure (the anatomy model's id: the anatomical name in snake_case, with _l or _r for a side, none on the midline; a place named without more is ${PLACES}), side (left, right or midline; pain is null when they name no side of a place that has two), level (0 to 10 when they give it, else null), kind (${Arr.join(PAIN_KINDS, ', ')}, when they say it, else null), when (the moments it hurts, among ${Arr.join(PAIN_WHEN, ', ')}), since (the day it started, null when their words name none: « depuis longtemps »).
 - statuses: a period they are ill, injured, travelling or on holiday. status: ill, injured (an operation is one, from its day on), travel or holiday. from: its first day. to: its last day, included, or null when they say no end. An illness or an injury began on the last day they name (« depuis lundi », « malade lundi »), unless they say it is to come (« à partir de lundi », « lundi prochain », a date ahead). A trip or a holiday starts on the next one (« de mardi à lundi »), unless they say it began (« depuis »), or the dates they give run already (« du 28 au 3 » said on the 30th) or have just ended (« du 18 au 21 décembre » said on the 23rd). « Depuis 3 jours » began 3 days before today; « pendant 3 jours » counts its first day (from Monday, it ends on Wednesday). « La semaine dernière » runs from its Monday to its Sunday; what is told as over in one day ends on it (« j'étais malade hier »); « retour lundi » ends on Monday, « reprise lundi » on the day before. A last day comes after its first: « du 28 au 3 » ends the month after. note: their words. Its words are not also a note.
+- goals: what they did or skipped of an action of their goals, listed after the calendar with a number each (« Mes objectifs »); without that list, none. One entry an action and a day; its words are not also a note or a thing. n: the action's number. day: the day it was done or skipped, as for a meal. done: true, or false when they say they did not do it. amount: all they did of it that day, in the unit the list gives (« 1 h » is 60 min, two times the same day are added); null when they say none, when the list says « sans quantité », and when it was skipped. why: why it was skipped, only when they say it: forgot, no_time, tired, too_long (one time of it was too long) or unclear (they did not know where to start); else null.
+- values: where a measure of that list stands, one entry a measure and a day. n: the measure's number. day: the day it stood there, as for a meal. value: what it is at in all (« j'en suis à 7 livres » is 7), never what was added to it: « un livre de plus » alone is no entry.
 - things: everything else they want to keep or not forget (a task, an appointment, an idea, something to buy), one entry a thing, copied exactly from their message, never reworded, its words of day and hour kept in it (« rappeler le garage lundi matin »).
 - answer: null, unless they ask a question. Then the app's facts of their day follow the message: answer from them only, in French, with « tu », in three short sentences at most: what to do first, then the figure it rests on. Never a diagnosis. When the facts do not hold the answer, say « Je ne le vois pas dans tes données. ».
 A question is answered, never kept as an entry. A blood test report, a prescription or another medical document: no entry at all, the app reads those on its own page. Nothing of a kind: an empty list.`
 
 const PHOTO_ONLY = 'La photo de ce que je veux noter.'
 const FACTS = 'Les faits de l’app, pour répondre (JSON) :'
+const GOALS = 'Mes objectifs, un numéro par ligne :'
 
 const foldedWords = (text: string) => foldedOf(writtenOf(text))
 
@@ -168,21 +188,24 @@ const calendarOf = (today: string) =>
     )
   )
 
-// The question: when it is said, what was said, and the facts of the day after it when it asks
-// something
+// The question: when it is said, the goals it may be about, what was said, and the facts of the day
+// after it when it asks something
 export const sayQuestion = (input: {
   readonly text: string
   readonly photo: Photo | null
+  readonly tracked: ReadonlyArray<Tracked>
   readonly facts: string | null
   readonly at: number
 }): Question<SayAnswer> => {
   const { day, clock } = parisWall(input.at)
   const said = Str.isNonEmpty(Str.trim(input.text)) ? input.text : PHOTO_ONLY
+  const goals = numberedLines(input.tracked)
   return {
     instructions: INSTRUCTIONS,
     text: Arr.join(
       [
         Arr.join([`Maintenant : ${weekdayName(day)} ${day}, ${clock}.`, ...calendarOf(day)], '\n'),
+        ...(goals.length === 0 ? [] : [Arr.join([GOALS, ...goals], '\n')]),
         `Ce que je dis :\n${said}`,
         ...(input.facts === null ? [] : [`${FACTS}\n${input.facts}`]),
       ],
@@ -234,6 +257,8 @@ export const DraftJson = Schema.Union([
     // The period on file it would rewrite (its first day and its kind), as it was sorted
     replaces: Schema.NullOr(StatusJson),
   }),
+  GoalLogJson,
+  GoalValueJson,
 ])
 export type Draft = typeof DraftJson.Type
 
@@ -262,6 +287,8 @@ export interface SaidContext {
   readonly asking: boolean
   // The status periods on file, while the day is on: a period kept rewrites the one of its key
   readonly statuses: ReadonlyArray<StatusPeriod>
+  // The goals as they were listed to Claude, none while they are off
+  readonly tracked: ReadonlyArray<Tracked>
 }
 
 type Outcome = Result.Result<Draft, string>
@@ -427,6 +454,17 @@ const statusDraft = (status: SayAnswer['statuses'][number], context: SaidContext
     : Result.fail(`« ${note} » : ses jours ne se suivent pas, ou la note est trop longue.`)
 }
 
+const goalOutcomes = (
+  answer: SayAnswer,
+  context: SaidContext,
+  now: Now
+): ReadonlyArray<Outcome> => {
+  const off = offIn('goals', 'ton objectif', context)
+  return off === null
+    ? goalDrafts(answer, context.tracked, now.day)
+    : Arr.map([...answer.goals, ...answer.values], () => Result.fail(off))
+}
+
 const thingDraft = (said: string, context: SaidContext): Outcome => {
   const text = Str.trim(said)
   const refusal =
@@ -456,6 +494,7 @@ export const saidOf = (answer: SayAnswer, context: SaidContext): Said => {
     ...Arr.map(answer.coffees, (coffee) => coffeeDraft(coffee, context, now)),
     ...Arr.map(answer.notes, (note) => noteDraft(note, context, now)),
     ...Arr.map(answer.statuses, (status) => statusDraft(status, context)),
+    ...goalOutcomes(answer, context, now),
     ...Arr.map(answer.things, (thing) => thingDraft(thing, context)),
   ]
   const drafts = Arr.getSuccesses(outcomes)
