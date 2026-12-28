@@ -186,7 +186,7 @@ const Noted = (
     readonly amount: number
     readonly asked: Dose
     readonly pending: boolean
-    // A question is still open under it: « … » closes it
+    // A question is still open under it: its cross closes it
     readonly asks: boolean
   }
 ) => {
@@ -204,7 +204,16 @@ const Noted = (
         .class('link')
         .on('click', DoseEntryMessage.ClickedUndo())
         .children('Annuler'),
-      props.asks && Toggle(h, props.asked.unit, { open: true, pending: props.pending })
+      props.asks &&
+        h.button
+          .attrs({
+            type: 'button',
+            'aria-disabled': held(props.pending),
+            'aria-label': 'Fermer la saisie',
+          })
+          .class('icon-button')
+          .on('click', DoseEntryMessage.ToggledMore())
+          .children(Icon(h, 'x', 18))
     )
 }
 
@@ -368,7 +377,7 @@ const DoseEntryNoDeps = Html.component({
         return stage._tag === 'More'
           ? $.evolve({ stage: StageJson.Idle(), error: null, said: silently }).run(
               ...(stage.why === 'timed' ? [ForgetTimer.make({ action })] : []),
-              // Under « Fait », « … » goes with the question it closes
+              // Under « Fait », the cross goes with the question it closes
               ...(dose.amount === null ? [] : [focusUndo])
             )
           : $.evolve({

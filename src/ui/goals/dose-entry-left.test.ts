@@ -158,6 +158,7 @@ const started = (start: number) => ({ [timerKey(PLAY)]: String(start) })
 
 const button = (name: string) => HtmlLocator.role('button', { name })
 const more = button('Autre durée ou minuteur')
+const close = button('Fermer la saisie')
 const turn = button('Tourner la page')
 const field = (name: string) => HtmlLocator.role('textbox', { name })
 const other = field('Autre durée (min)')
@@ -388,18 +389,18 @@ describe('a question under a day already noted', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('is closed by « … », what is noted staying', () => {
+  test.effect('is closed by its cross, what is noted staying', () => {
     const { called, layer } = serverOf({ goal: noted(TODAY, 45) }, forgotten)
     return Effect.gen(function* () {
       yield* TestClock.setTime(NOON)
       const play = yield* HtmlPlay.make(Page, {})
-      yield* play.expect(more).toBeAbsent()
+      yield* play.expect(close).toBeAbsent()
       yield* play.click(button('Terminer'))
       yield* play.expect(forEve).toExist()
-      yield* play.expect(more).toHaveAttribute('aria-expanded', 'true')
-      yield* play.click(more)
-      yield* play.expect(forEve).toBeAbsent()
       yield* play.expect(more).toBeAbsent()
+      yield* play.click(close)
+      yield* play.expect(forEve).toBeAbsent()
+      yield* play.expect(close).toBeAbsent()
       yield* play.expect(button('Annuler')).toBeFocused()
       yield* play.expect(state).toHaveText('Fait · 45 minCible atteinte')
       assert.lengthOf(called, 0)
@@ -416,7 +417,7 @@ describe('a question under a day already noted', () => {
       server.writes = '1 second'
       yield* play.click(button('Valider'))
       yield* play.expect(button('Annuler')).toBeFocused()
-      yield* play.expect(more).toHaveAttribute('aria-disabled', 'true')
+      yield* play.expect(close).toHaveAttribute('aria-disabled', 'true')
       yield* play.focus(elsewhere)
       yield* TestClock.adjust('1 second')
       yield* play.expect(forEve).toBeAbsent()

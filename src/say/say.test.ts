@@ -227,6 +227,7 @@ layer(
           // A question's facts say how they go
           yield* api.Say({ text: 'je peux courir ce soir ?', photo: null })
           expect(factsIn(claude.runs.at(-1)?.input ?? '')).toContain('Apprendre le piano')
+          expect(claude.runs.at(-1)?.input).toContain('1. « Apprendre le piano »')
 
           // Off, nothing of them leaves
           yield* api.SaveSettings({ theme: 'classic', features: ['memory'] })
