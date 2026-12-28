@@ -34,6 +34,7 @@ const appAt = (url: string, initial: SettingsJson, calls: Parameters<typeof apiO
       Settings: () => Effect.sync(() => settings),
       SaveSettings: (next) => Effect.sync(() => (settings = next)),
       Runs: refused,
+      Progression: refused,
       Projections: refused,
       Sleep: refused,
       FoodDay: refused,
@@ -116,7 +117,7 @@ describe('App', () => {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       assert.strictEqual(play.root.head().title, 'Réglages · Health')
       yield* play.expect(Locator.className('place-link')).toHaveCount(4)
-      yield* play.expect(HtmlLocator.role('switch')).toHaveCount(11)
+      yield* play.expect(HtmlLocator.role('switch')).toHaveCount(12)
       yield* play.expect(placeIn('day')).toHaveAttribute('href', '/')
       yield* play.expect(placeIn('meals')).toBeAbsent()
       // What lies ahead keeps the core's projections; the races open it on theirs
@@ -437,6 +438,13 @@ describe('App', () => {
       place: 'Cap',
       pages: 'ObjectifsProjections',
     },
+    {
+      url: '/progression',
+      on: 'game',
+      title: 'Progression',
+      place: 'Cap',
+      pages: 'ProgressionProjections',
+    },
   ] as const)('shows $url in its place while its part is on', ({ url, on, title, place, pages }) =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
@@ -446,7 +454,7 @@ describe('App', () => {
     }).pipe(over(appAt(url, { theme: 'classic', features: [on] })))
   )
 
-  test.effect.each(['/repas', '/bilans', '/memoire', '/objectifs'])(
+  test.effect.each(['/repas', '/bilans', '/memoire', '/objectifs', '/progression'])(
     'answers %s as not found while its part is off',
     (url) =>
       Effect.gen(function* () {

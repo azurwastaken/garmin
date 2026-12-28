@@ -8,6 +8,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import type { GoalsView } from '../../api/views.ts'
+import type { Instant } from '../../caffeine/intake.ts'
 import type { Goal } from '../../goals/goal.ts'
 import {
   GOAL,
@@ -22,6 +23,7 @@ import {
   WALK,
   WALKING,
 } from '../goals/testing.ts'
+import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
 import { GoalsPage } from './goals-page.ts'
@@ -41,6 +43,9 @@ const page = (
   }
 }
 
+const pageOf = (search: { readonly goal?: Instant; readonly milestones?: Instant } = {}) =>
+  HtmlPlay.make(GoalsPage, { route: AppRoute.Goals({ search }) })
+
 const card = (title: string) => HtmlLocator.role('heading', { name: title, level: 2 })
 const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
 const text = (part: string) => Locator.text(part, { exact: false })
@@ -52,12 +57,21 @@ const box = (action: string) =>
   HtmlLocator.role('checkbox', { name: `Fait aujourd’hui : ${action}` })
 // A button folded in a <details> the browser opens by itself (the test host does not)
 const folded = (name: string) => HtmlLocator.role('button', { name, hidden: true })
+const list = HtmlLocator.role('navigation', { name: 'Tes objectifs' })
+// Where a goal's card stands: lit while it is the one beside the list
+const slot = (title: string) =>
+  Locator.make(`the slot of ${title}`, (root) =>
+    Arr.filter(
+      Locator.all(root, Locator.className('goal-slot')),
+      (node) => card(title).all(node).length > 0
+    )
+  )
 
 describe('GoalsPage', () => {
   test.effect('tells how the open goals go, then each of them, and the closed ones folded', () => {
     const { layer } = page([READING, WALKING, SUGAR_FREE])
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const play = yield* pageOf()
       assert.strictEqual(play.root.head().title, 'Objectifs')
       yield* play
         .expect(lead)
@@ -86,7 +100,7 @@ describe('GoalsPage', () => {
       { ...PLAYING, ticks: [...PLAYING.ticks, { action: PLAY, day: '2026-12-23', amount: 45 }] },
     ])
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const play = yield* pageOf()
       yield* play.expect(lead).toHaveText('Encore deux séances pour tenir ta semaine.')
       yield* play.click(button('Fait (45 min)'))
       yield* play.expect(lead).toHaveText('Encore une séance pour tenir ta semaine.')
@@ -96,15 +110,7 @@ describe('GoalsPage', () => {
   test.effect('lists the open goals beside the one shown, and a new one', () => {
     const { layer } = page([READING, WALKING])
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(GoalsPage, {})
-      const list = HtmlLocator.role('navigation', { name: 'Tes objectifs' })
-      const slot = (title: string) =>
-        Locator.make(`the slot of ${title}`, (root) =>
-          Arr.filter(
-            Locator.all(root, Locator.className('goal-slot')),
-            (node) => card(title).all(node).length > 0
-          )
-        )
+      const play = yield* pageOf()
       yield* play
         .expect(Locator.inside(list, button(/Lire tous les soirs/u)))
         .toHaveText('Lire tous les soirsÀ ajuster')
@@ -123,6 +129,59 @@ describe('GoalsPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('shows the goal its address names', () => {
+    const { layer } = page([WALKING, READING])
+    return Effect.gen(function* () {
+      const play = yield* pageOf({ goal: GOAL })
+      yield* play.expect(slot('Lire tous les soirs')).toHaveAttribute('class', 'goal-slot on')
+      yield* play.expect(slot('Marcher après le déjeuner')).toHaveAttribute('class', 'goal-slot')
+      yield* play.expect(button('Ajouter mon premier jalon')).toBeAbsent()
+      yield* play.expect(Locator.attr('autofocus')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('shows the goal whose milestones its address names, open', () => {
+    const { layer } = page([WALKING, READING], { progression: true })
+    return Effect.gen(function* () {
+      const play = yield* pageOf({ milestones: GOAL })
+      yield* play.expect(slot('Lire tous les soirs')).toHaveAttribute('class', 'goal-slot on')
+      yield* play.expect(slot('Marcher après le déjeuner')).toHaveAttribute('class', 'goal-slot')
+      // Its line takes the focus as the address leads there, and the other goal's stays closed
+      const line = Locator.and(Locator.tag('summary'), Locator.attr('id', `jalons-${GOAL}`))
+      yield* play.expect(line).toHaveText('Jalons et prochaine étape')
+      yield* play.expect(line).toHaveAttribute('autofocus', '')
+      yield* play.expect(Locator.attr('autofocus')).toHaveCount(1)
+      yield* play.expect(folded('Ajouter mon premier jalon')).toHaveCount(2)
+      yield* play
+        .expect(Locator.inside(slot('Lire tous les soirs'), button('Ajouter mon premier jalon')))
+        .toExist()
+      yield* play.expect(button('Ajouter mon premier jalon')).toHaveCount(1)
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Voir ma progression' }))
+        .toHaveAttribute('href', '/progression')
+      // What is chosen in the list comes before the address
+      yield* play.click(Locator.inside(list, button(/Marcher/u)))
+      yield* play.expect(slot('Marcher après le déjeuner')).toHaveAttribute('class', 'goal-slot on')
+    }).pipe(over(layer))
+  })
+
+  test.effect.each([
+    { search: { goal: SUGAR_FREE.id }, what: 'closed' },
+    { search: { milestones: SUGAR_FREE.id }, what: 'closed' },
+    { search: { milestones: '2026-01-01T08:00:00.000Z' as Instant }, what: 'gone' },
+  ])('shows the first goal for an address whose goal is $what', ({ search }) => {
+    const { layer } = page([WALKING, READING, SUGAR_FREE])
+    return Effect.gen(function* () {
+      const play = yield* pageOf(search)
+      yield* play.expect(slot('Marcher après le déjeuner')).toHaveAttribute('class', 'goal-slot on')
+      yield* play.expect(button('Ajouter mon premier jalon')).toBeAbsent()
+      // The levels are off: nothing leads there
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Voir ma progression', hidden: true }))
+        .toBeAbsent()
+    }).pipe(over(layer))
+  })
+
   test.effect('reads the goals again every five minutes while the page is shown', () => {
     let reads = 0
     const tracker = goalsTrackerOf([READING])
@@ -137,7 +196,7 @@ describe('GoalsPage', () => {
       }
     )
     return Effect.gen(function* () {
-      yield* HtmlPlay.make(GoalsPage, {})
+      yield* pageOf()
       yield* TestClock.adjust('4 minutes')
       assert.strictEqual(reads, 1)
       yield* TestClock.adjust('1 minute')
@@ -148,7 +207,7 @@ describe('GoalsPage', () => {
   test.effect('creates a goal in a conversation, refusing one without its words', () => {
     const { layer, tracker } = page([])
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const play = yield* pageOf()
       yield* play.expect(text('Aucun objectif en cours.')).toExist()
       yield* play.expect(text('étape 1 sur 5')).toExist()
       const wanted = HtmlLocator.label('Je veux…')
@@ -201,7 +260,7 @@ describe('GoalsPage', () => {
   test.effect('never locks the steps before a measure half typed, checked at the create', () => {
     const { layer, tracker } = page([])
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const play = yield* pageOf()
       yield* play.type(HtmlLocator.label('Je veux…'), 'Perdre trois kilos')
       yield* play.submit(HtmlLocator.label('Je veux…'))
       yield* play.click(button('Passer'))
@@ -223,7 +282,7 @@ describe('GoalsPage', () => {
   test.effect('creates a goal without a date nor a measure', () => {
     const { layer, tracker } = page([WALKING])
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const play = yield* pageOf()
       yield* play.click(Locator.inside(newGoal, button('Un nouvel objectif')))
       yield* play.type(Locator.inside(newGoal, HtmlLocator.label('Je veux…')), 'Cuisiner')
       yield* play.submit(Locator.inside(newGoal, HtmlLocator.label('Je veux…')))
@@ -247,7 +306,7 @@ describe('GoalsPage', () => {
   test.effect('closes a goal, then opens it again', () => {
     const { layer, tracker } = page([WALKING])
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const play = yield* pageOf()
       yield* play.click(folded('Abandonner'))
       yield* play.expect(card('Marcher après le déjeuner')).toBeAbsent()
       yield* play.expect(text('Abandonné le 24 décembre')).toExist()
@@ -268,7 +327,7 @@ describe('GoalsPage', () => {
       { Goals: readOnce(goalsTrackerOf([READING]).calls.Goals) }
     )
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const play = yield* pageOf()
       yield* play.click(Locator.inside(newGoal, button('Un nouvel objectif')))
       const wanted = Locator.inside(newGoal, HtmlLocator.label('Je veux…'))
       yield* play.type(wanted, 'Marcher chaque midi')
@@ -284,7 +343,7 @@ describe('GoalsPage', () => {
 
   test.effect('says so when the goals cannot be read', () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(GoalsPage, {})
+      const play = yield* pageOf()
       yield* play.expect(alert).toHaveText('Les objectifs ne se chargent pas.')
     }).pipe(
       over(
@@ -299,7 +358,7 @@ describe('GoalsPage', () => {
   test.effect('hydrates what the server rendered', () => {
     const { layer } = page([READING, SUGAR_FREE])
     return Effect.gen(function* () {
-      const result = yield* ssr(GoalsPage, {})
+      const result = yield* ssr(GoalsPage, { route: AppRoute.Goals({ search: {} }) })
       assert.include(result.html, 'Lire tous les soirs')
       assert.include(result.html, 'Atteint le 30 novembre')
       assert.include(result.adopted, `/GoalsPage/GoalCard[${GOAL}]`)

@@ -23,6 +23,7 @@ import { GoalsPage } from './pages/goals-page.ts'
 import { HomePage } from './pages/home-page.ts'
 import { MemoryPage } from './pages/memory-page.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
+import { ProgressionPage } from './pages/progression-page.ts'
 import { ProjectionsPage } from './pages/projections-page.ts'
 import { RacePage } from './pages/race-page.ts'
 import { RacesPage } from './pages/races-page.ts'
@@ -46,6 +47,7 @@ import { GetFoodDay } from './queries/get-food-day.ts'
 import { GetGoals } from './queries/get-goals.ts'
 import { GetMemory } from './queries/get-memory.ts'
 import { GetNutrition } from './queries/get-nutrition.ts'
+import { GetProgression } from './queries/get-progression.ts'
 import { GetProjections } from './queries/get-projections.ts'
 import { GetRace } from './queries/get-race.ts'
 import { GetRaces } from './queries/get-races.ts'
@@ -84,7 +86,8 @@ export const prepare = (settings: SettingsJson) =>
     Sleep: (route) => [Router.page(SleepPage, { route })],
     Races: (route) => [Router.page(RacesPage, { route })],
     Race: (route) => [Router.page(RacePage, { route })],
-    Goals: () => [Router.page(GoalsPage)],
+    Goals: (route) => [Router.page(GoalsPage, { route })],
+    Progression: () => [Router.page(ProgressionPage)],
     Projections: () => [Router.page(ProjectionsPage)],
     Analyses: (route) => [Router.page(AnalysesPage, { route })],
     Body: (route) => [Router.page(BodyPage, { route })],
@@ -123,6 +126,7 @@ export const PagesLayer = Layer.mergeAll(
   GetGoals.layer,
   GetMemory.layer,
   GetNutrition.layer,
+  GetProgression.layer,
   GetProjections.layer,
   GetRace.layer,
   GetRaces.layer,

@@ -23,7 +23,7 @@ describe('the navigation', () => {
       ['Sport', ['Semaine', 'Séances', 'Tendances', 'Renfo']],
       ['Repas', ['Repas', 'Poids', 'Café']],
       ['Santé', ['Sommeil', 'Corps', 'Bilans', 'Analyses']],
-      ['Cap', ['Objectifs', 'Courses', 'Projections']],
+      ['Cap', ['Objectifs', 'Progression', 'Courses', 'Projections']],
     ])
     expect(Arr.map(SETTINGS, (page) => page.href)).toStrictEqual([
       '/settings',
@@ -47,6 +47,7 @@ describe('the navigation', () => {
     { features: ['memory'], place: ['Jour', ['Aujourd’hui', 'Mémoire']], href: '/' },
     { features: ['blood'], place: ['Santé', ['Sommeil', 'Bilans']], href: '/sleep' },
     { features: ['goals'], place: ['Cap', ['Objectifs', 'Projections']], href: '/objectifs' },
+    { features: ['game'], place: ['Cap', ['Progression', 'Projections']], href: '/progression' },
     { features: ['races'], place: ['Cap', ['Courses', 'Projections']], href: '/races' },
     { features: ['nutrition'], place: ['Repas', ['Repas', 'Poids']], href: '/repas' },
     { features: ['caffeine'], place: ['Repas', ['Café']], href: '/cafe' },

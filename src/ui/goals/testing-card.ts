@@ -35,7 +35,14 @@ export const CardPage = Html.component({
       view !== undefined &&
         goal !== undefined &&
         GoalCard(h, {
-          props: { goal, today: view.today, metrics: view.metrics, assistant: view.assistant },
+          props: {
+            goal,
+            today: view.today,
+            metrics: view.metrics,
+            assistant: view.assistant,
+            asked: false,
+            progression: view.progression,
+          },
         })
     )
   },

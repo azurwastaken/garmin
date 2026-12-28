@@ -332,12 +332,30 @@
   letter-spacing: 0;
 }
 :root
-  :is(.hero, .value, .board-figure, .thread-figure, .lake-figure, .tonight-figure, .blood-value) {
+  :is(
+    .hero,
+    .value,
+    .board-figure,
+    .thread-figure,
+    .lake-figure,
+    .tonight-figure,
+    .blood-value,
+    .game-big
+  ) {
   color: var(--title);
   letter-spacing: -0.04em;
 }
 :root
-  :is(.hero, .value, .board-figure, .thread-figure, .lake-figure, .tonight-figure, .blood-value)
+  :is(
+    .hero,
+    .value,
+    .board-figure,
+    .thread-figure,
+    .lake-figure,
+    .tonight-figure,
+    .blood-value,
+    .game-big
+  )
   small {
   letter-spacing: 0;
 }
@@ -359,7 +377,7 @@
 :root :where(a:not([class])) {
   color: var(--link);
 }
-:root :is(.lake-more, .session-weekly, .renfo-map, .player-switch) {
+:root :is(.lake-more, .session-weekly, .renfo-map, .player-switch, .game-link) {
   color: var(--link);
 }
 /* The coach's figures in its own voice, underlined in gold: each opens its page */
@@ -2100,6 +2118,10 @@
 :root .goal-choice {
   box-shadow: inset 0 0 0 1px var(--line);
 }
+/* The progression: a domain's name is a title */
+:root .game-label {
+  color: var(--title);
+}
 /* A race: the map framed inside its sheet, the passings on paper with their margin */
 :root .race-stage > .race-map {
   margin: 16px 16px 0;
@@ -2406,7 +2428,8 @@
       .weight-plan,
       .race-passings,
       .proj-planned,
-      .blood-reading
+      .blood-reading,
+      .game-paper
     ) {
     color-scheme: light;
     --page: #f0dfc0;

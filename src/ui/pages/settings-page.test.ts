@@ -57,11 +57,11 @@ describe('leadOf', () => {
     Effect.sync(() => {
       assert.strictEqual(
         leadOf({ theme: 'classic', features: ['races', 'goals'] }),
-        'Ta journée s’ouvre en cadran, dans le thème Health. Health suit 2 parties sur 11 pour toi.'
+        'Ta journée s’ouvre en cadran, dans le thème Health. Health suit 2 parties sur 12 pour toi.'
       )
       assert.strictEqual(
         leadOf({ theme: 'hologram', home: 'board', features: ['sleep'] }),
-        'Ta journée s’ouvre en tableau, dans le thème Hologramme. Health suit une partie sur 11 pour toi.'
+        'Ta journée s’ouvre en tableau, dans le thème Hologramme. Health suit une partie sur 12 pour toi.'
       )
     })
   )
@@ -95,11 +95,11 @@ describe('SettingsPage', () => {
       yield* play
         .expect(Locator.className('lead'))
         .toHaveText(
-          'Ta journée s’ouvre en cadran, dans le thème Health. Health suit une partie sur 11 pour toi.'
+          'Ta journée s’ouvre en cadran, dans le thème Health. Health suit une partie sur 12 pour toi.'
         )
       yield* play.expect(HtmlLocator.role('radio', { name: /^Cadran/u })).toBeChecked()
       yield* play.expect(HtmlLocator.role('radio', { name: /^Health/u })).toBeChecked()
-      yield* play.expect(HtmlLocator.role('switch')).toHaveCount(11)
+      yield* play.expect(HtmlLocator.role('switch')).toHaveCount(12)
       yield* play.expect(HtmlLocator.role('switch', { name: /^Courses/u })).toBeChecked()
       yield* play.expect(HtmlLocator.role('switch', { name: /^Café/u })).toBeChecked(false)
       yield* play
@@ -117,7 +117,7 @@ describe('SettingsPage', () => {
       yield* play
         .expect(Locator.className('lead'))
         .toHaveText(
-          'Ta journée s’ouvre en cadran, dans le thème Health. Health suit 2 parties sur 11 pour toi.'
+          'Ta journée s’ouvre en cadran, dans le thème Health. Health suit 2 parties sur 12 pour toi.'
         )
       yield* TestClock.adjust('3 seconds')
       yield* play.expect(status).toHaveText('')

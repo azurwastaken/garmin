@@ -8,6 +8,8 @@ import {
   RUNS_SPANS,
   SLEEP_PERIODS,
 } from '../api/periods.ts'
+import { InstantSchema } from '../caffeine/intake.ts'
+import type { Instant } from '../caffeine/intake.ts'
 import type { Feature } from '../features.ts'
 import { Monday, StatusDay } from '../morning/status.ts'
 import { EXERCISE_IDS } from '../strength/lighter.ts'
@@ -41,7 +43,11 @@ export const AppRoute = Route.union({
     search: { error: Schema.optional(Schema.String), detail: Schema.optional(Schema.String) },
   }),
   Race: Route.make('/races/:slug', { params: { slug: Schema.String } }),
-  Goals: Route.make('/objectifs'),
+  // The goal shown beside the list, by its own name or by its milestones', then open
+  Goals: Route.make('/objectifs', {
+    search: { goal: Schema.optional(InstantSchema), milestones: Schema.optional(InstantSchema) },
+  }),
+  Progression: Route.make('/progression'),
   Projections: Route.make('/projections'),
   Analyses: Route.make('/analyses', {
     search: { days: withDefault(Schema.Literals(ANALYSIS_PERIODS), 90) },
@@ -96,11 +102,17 @@ export const AppRoute = Route.union({
 
 export type AppRoute = typeof AppRoute.Type
 
+// A goal's milestones: their place on its page, and the way there
+export const milestonesId = (goal: Instant) => `jalons-${goal}`
+export const milestonesHref = (goal: Instant) =>
+  `${AppRoute.Goals.href({ search: { milestones: goal } })}#${milestonesId(goal)}`
+
 // The optional part of the app a page belongs to (see features.ts): not found while it is off
 export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   Races: 'races',
   Race: 'races',
   Goals: 'goals',
+  Progression: 'game',
   Memory: 'memory',
   // The nights' analysis, the sleep part's; its café section with the caffeine part too
   Analyses: 'sleep',

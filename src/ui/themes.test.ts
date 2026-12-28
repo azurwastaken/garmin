@@ -346,6 +346,8 @@ const HOOKS = new Set([
   'column-link',
   'supp-none',
   'supp-nutrients',
+  // Paper in Refuge (public/themes/refuge.css), a card like the others elsewhere
+  'game-paper',
   // Drawn by their attributes: a GPS track, a 3D move's stage before it loads
   'route',
   'studio-wait',
@@ -364,6 +366,8 @@ const LINED_UP = new Set([
   '.thing-more { padding: 4px 0 16px 44px }',
   '.account-body { padding-left: 56px }',
   '.dose-other > .dose-fold > summary { padding-left: 52px }',
+  // Under a domain's words, past its ring, 72px wide, and the gap after it
+  '.game-domain > .game-measures { padding-left: 92px }',
   // The room of a row's button, 44px wide and 8px past the row's end
   '.things > li.thing { padding: 4px 36px 4px 0 }',
   '.thing-more { margin-right: -36px }',

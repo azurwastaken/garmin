@@ -14,6 +14,7 @@ import { closedWords, goalsLead, monthWords, shortWords, triedWords } from '../g
 import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetGoals } from '../queries/get-goals.ts'
+import { AppRoute } from '../routes.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 // The life goals, list and detail: from 1024px the open goals listed beside the one shown, on a
@@ -33,7 +34,14 @@ const GoalsPageMessage = UiSchema.TaggedEnum({
 
 type H = Html.H<typeof GoalsPageMessage.Type>
 
-// The goal shown beside the list: the one chosen while it is open, else the first, else a new one
+// The goal the address names, by itself or by its milestones, then open
+interface Asked {
+  readonly goal?: string | undefined
+  readonly milestones?: string | undefined
+}
+
+// The goal shown beside the list: the one chosen, or asked by the address, while it is open, else the
+// first, else a new one
 const shownOf = (open: ReadonlyArray<GoalView>, selected: string | null) =>
   selected === NEW || Arr.some(open, (goal) => goal.id === selected)
     ? (selected ?? NEW)
@@ -95,11 +103,12 @@ const Loaded = (
     readonly pending: boolean
     readonly error: string | null
     readonly selected: string | null
-  }
+  },
+  { goal, milestones }: Asked
 ) => {
   const open = Arr.filter(view.goals, (goal) => goal.state.kind === 'open')
   const closed = Arr.filter(view.goals, (goal) => goal.state.kind !== 'open')
-  const shown = shownOf(open, model.selected)
+  const shown = shownOf(open, model.selected ?? milestones ?? goal ?? null)
   return [
     h.header
       .key('head')
@@ -123,18 +132,20 @@ const Loaded = (
       .children(
         open.length > 0 && List(h, open, shown),
         h.div.class('goal-detail').children(
-          Arr.map(open, (goal) =>
+          Arr.map(open, (one) =>
             h.div
-              .key(goal.id)
-              .class('goal-slot', goal.id === shown && 'on')
+              .key(one.id)
+              .class('goal-slot', one.id === shown && 'on')
               .children(
                 GoalCard(h, {
-                  key: goal.id,
+                  key: one.id,
                   props: {
-                    goal,
+                    goal: one,
                     today: view.today,
                     metrics: view.metrics,
                     assistant: view.assistant,
+                    asked: one.id === milestones,
+                    progression: view.progression,
                   },
                 })
               )
@@ -166,6 +177,7 @@ const Loaded = (
 
 export const GoalsPage = Html.component({
   name: 'GoalsPage',
+  props: Schema.Struct({ route: AppRoute.subset(['Goals']) }),
   model: Schema.Struct({
     pending: Schema.Boolean,
     error: Schema.NullOr(Schema.String),
@@ -202,7 +214,7 @@ export const GoalsPage = Html.component({
     h.main.children(
       Option.isNone(AsyncResult.value(h.queries.goals)) && TitleAlone(h, TITLE),
       lastRead(h, h.queries.goals, 'Les objectifs ne se chargent pas.', (value) =>
-        Loaded(h, value, model)
+        Loaded(h, value, model, h.props.route.search)
       )
     ),
 })

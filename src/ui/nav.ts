@@ -36,6 +36,7 @@ const PLACE: Record<AppRoute['_tag'], PlaceKey | 'settings' | null> = {
   Blood: 'health',
   Analyses: 'health',
   Goals: 'ahead',
+  Progression: 'ahead',
   Races: 'ahead',
   Race: 'ahead',
   Projections: 'ahead',
@@ -113,6 +114,7 @@ const PLACES: ReadonlyArray<Omit<Place, 'href'>> = [
     icon: 'compass',
     pages: [
       { route: 'Goals', href: AppRoute.Goals.href(), label: 'Objectifs' },
+      { route: 'Progression', href: AppRoute.Progression.href(), label: 'Progression' },
       { route: 'Races', href: AppRoute.Races.href(), label: 'Courses' },
       { route: 'Projections', href: AppRoute.Projections.href(), label: 'Projections' },
     ],

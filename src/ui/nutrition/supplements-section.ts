@@ -3,7 +3,7 @@ import { Command, Component, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
-import { fmt, nearDay, plural, shortDate, unbroken, withYear } from '../../format.ts'
+import { fmt, onDay, plural, shortDate, unbroken, withYear } from '../../format.ts'
 import type { Moment, NutrientTotal, SupplementDay } from '../../nutrition/supplements.ts'
 import { Device } from '../strength/device.ts'
 
@@ -40,13 +40,11 @@ const nutrientName = (slug: string) => NUTRIENT_LABEL[slug] ?? Str.replaceAll(sl
 const rhythmLine = (item: SupplementDay['items'][number], today: string): string | null => {
   const { schedule, every_days: every } = item
   const each = every > 1 ? `tous les ${every} jours` : 'tous les jours'
-  // « demain », « le 2 janvier 2027 »
-  const said = (day: string) => nearDay(day, today) ?? `le ${withYear(shortDate, day, today)}`
   const next = (day: string | null) =>
-    day === null ? 'plus de prise avant l’arrêt' : `prochaine ${said(day)}`
+    day === null ? 'plus de prise avant l’arrêt' : `prochaine ${onDay(day, today)}`
   switch (schedule.kind) {
     case 'upcoming': {
-      return `commence ${said(schedule.next)}, puis ${each}`
+      return `commence ${onDay(schedule.next, today)}, puis ${each}`
     }
     case 'off': {
       return `pas aujourd’hui, ${each}, ${next(schedule.next)}`

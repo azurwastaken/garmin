@@ -1,0 +1,408 @@
+/* --- /progression: where each domain stands, the records, the rare feats --- */
+
+/* The view chosen, the latest of the others under it, beside it from 1024px */
+.game-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  margin-top: 24px;
+}
+.game-main,
+.game-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.game-side > .folds {
+  margin-top: 0;
+}
+.game-tabs {
+  display: flex;
+  gap: 4px;
+  max-width: 440px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  background: var(--surface);
+}
+/* Chosen from under the view, it comes in sight clear of the phone's bars */
+.game-tabs button {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--pill);
+  background: none;
+  color: var(--ink-2);
+  font: 550 15px/1.35 var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-margin-block: 100px;
+}
+.game-tabs button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+/* What leads further: a link, or the button of another view */
+.game-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--place-ink);
+  font: 570 15px/1.35 var(--sans);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.game-link > .icon {
+  flex: none;
+}
+
+/* --- The domains: a line each, its level in its ring, what the next one asks --- */
+:is(.game-domain + .game-domain, .game-stat + .game-stat, .game-feat + .game-feat) {
+  border-top: 1px solid var(--line);
+}
+.game-domain > summary {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) 20px;
+  gap: 12px;
+  min-height: 64px;
+  padding: 20px 0;
+}
+.game-domain:first-child > summary {
+  padding-top: 4px;
+}
+.game-domain:last-child > summary {
+  padding-bottom: 4px;
+}
+/* Its chevron is an icon, in the last column */
+.game-domain > summary::after {
+  content: none;
+}
+.game-domain > summary > .icon {
+  color: var(--muted);
+}
+.game-domain[open] > summary > .icon {
+  rotate: 180deg;
+}
+.game-ring {
+  position: relative;
+  display: block;
+}
+.game-ring svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.game-ring circle {
+  stroke-width: 3.4;
+}
+.game-ring-open .arc {
+  stroke-linecap: round;
+}
+.game-ring > b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-top: 4px;
+  color: var(--ink);
+  font: var(--figure-weight) 30px/1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.game-domain-text {
+  display: grid;
+  gap: 4px;
+}
+.game-label {
+  color: var(--ink);
+  font: var(--voice-weight) 22px/1.1 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  overflow-wrap: anywhere;
+}
+.game-tier {
+  color: var(--place-ink);
+  font: 600 14px/1.3 var(--sans);
+}
+.game-gate {
+  color: var(--ink-2);
+  font: 440 14px/1.42 var(--sans);
+}
+.game-measures {
+  padding-bottom: 16px;
+}
+.game-domain:last-child > .game-measures {
+  padding: 16px 0 0;
+}
+.game-window {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font: 440 14px/1.45 var(--sans);
+}
+/* A measure: its name, its figure */
+.game-stat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 12px 0;
+}
+.game-stat > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font: 500 15px/1.4 var(--sans);
+}
+.game-stat .icon {
+  flex: none;
+}
+.game-stat > b {
+  color: var(--ink);
+  font: var(--figure-weight) 25px/1.1 var(--figure);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.game-stat small {
+  color: var(--ink-2);
+  font: 480 14px/1.4 var(--sans);
+}
+
+/* --- The latest record, the latest feat --- */
+.game-aside {
+  display: grid;
+  gap: 8px;
+}
+.game-aside > :is(h2, p) {
+  margin: 0;
+}
+.game-aside > .game-big {
+  color: var(--ink);
+  font: var(--figure-weight) 52px/1 var(--figure);
+  letter-spacing: var(--voice-spacing);
+}
+.game-big small {
+  color: var(--ink-2);
+  font: 480 17px/1.4 var(--sans);
+  letter-spacing: 0;
+}
+.game-note {
+  max-width: 46ch;
+  color: var(--ink-2);
+  font: 440 15px/1.45 var(--sans);
+}
+
+/* --- The records: a goal's, then the lifts' --- */
+.game-records > .kicker {
+  margin-bottom: 0;
+}
+.game-records > .kicker + h2 {
+  margin: 8px 0;
+}
+.game-records > h2 + .game-stat {
+  margin-top: 8px;
+}
+.game-records table {
+  margin: 16px 0;
+}
+.game-records tr {
+  border-bottom: 1px solid var(--line);
+}
+.game-records :is(th, td) {
+  padding: 12px 0 12px 12px;
+  text-align: right;
+}
+.game-records th {
+  color: var(--ink);
+  font: 510 14px/1.35 var(--sans);
+}
+.game-records thead th {
+  color: var(--ink-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.game-records th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.game-records td {
+  font: var(--figure-weight) 22px/1.1 var(--figure);
+  white-space: nowrap;
+}
+.game-records > .dose-fold {
+  border-top: 0;
+}
+
+/* --- The feats: a seal, whole once earned --- */
+.game-seal {
+  flex: none;
+  max-width: 100%;
+  color: var(--place-ink);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.game-seal .glyph {
+  stroke-width: 1.5;
+}
+.game-aside .game-seal {
+  color: var(--accent);
+}
+.game-feat {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 0;
+}
+.game-feat:last-child {
+  padding-bottom: 4px;
+}
+.game-aside > .game-feat {
+  padding: 8px 0 0;
+}
+.game-feat > div {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.game-feat > div > h3 {
+  font: 580 17px/1.3 var(--sans);
+}
+.game-feat:not(.game-earned) h3 {
+  color: var(--ink);
+}
+.game-feat.game-earned h3 {
+  font: var(--voice-weight) 24px/1.1 var(--voice);
+  letter-spacing: var(--voice-spacing);
+}
+.game-feat .kicker {
+  margin: 0;
+}
+.game-feat .game-note {
+  font-size: 14px;
+}
+.game-progress {
+  display: grid;
+  gap: 8px;
+  max-width: 46ch;
+  margin-top: 4px;
+  font: 560 14px/1.4 var(--sans);
+}
+/* Before the first record, or the first feat */
+.game-awaited {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 32px 16px;
+  text-align: center;
+}
+.game-awaited > :is(h2, p) {
+  margin: 0;
+}
+.game-awaited > .game-seal {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 420px) {
+  .game-tabs button {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+  .game-feat {
+    gap: 12px;
+  }
+}
+@media (max-width: 355px) {
+  .game-tabs button {
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  .game-domain > summary {
+    grid-template-columns: 48px minmax(0, 1fr) 16px;
+    gap: 8px;
+  }
+  .game-label {
+    font-size: 20px;
+  }
+  .game-feat > .game-seal {
+    width: 40px;
+    height: 40px;
+  }
+  .game-records thead th {
+    white-space: normal;
+  }
+  .game-records td {
+    padding-left: 6px;
+    font-size: 18px;
+  }
+}
+@media (min-width: 660px) {
+  .game-main,
+  .game-side {
+    gap: 16px;
+  }
+  .game-domain > summary {
+    grid-template-columns: 72px minmax(0, 1fr) 24px;
+    gap: 20px;
+  }
+  .game-ring > b {
+    font-size: 36px;
+  }
+  .game-label {
+    font-size: 26px;
+  }
+  /* What the next level asks, on a line of its own */
+  .game-domain-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+  }
+  .game-gate {
+    flex-basis: 100%;
+    font-size: 15px;
+  }
+  /* Under the domain's words, past its ring and the gap after it */
+  .game-domain > .game-measures {
+    padding-left: 92px;
+  }
+  .game-feat.game-earned h3,
+  .game-records td {
+    font-size: 26px;
+  }
+  .game-records :is(th, thead th) {
+    font-size: 15px;
+  }
+}
+@media (min-width: 1024px) {
+  .game-grid {
+    grid-template-columns: minmax(0, 1fr) max(338px, 35%);
+    gap: 24px;
+    margin-top: 32px;
+  }
+  .game-domain > summary {
+    padding-block: 24px;
+  }
+}
+@media (min-width: 1200px) {
+  .game-grid {
+    grid-template-columns: minmax(0, 1fr) max(364px, 35%);
+    gap: 32px;
+  }
+  .game-domain > summary {
+    padding-inline: 4px;
+  }
+  .game-domain > .game-measures {
+    padding-left: 96px;
+  }
+}

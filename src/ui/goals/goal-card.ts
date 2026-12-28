@@ -377,6 +377,9 @@ const GoalCardNoDeps = Html.component({
     today: Schema.String,
     metrics: Json<ReadonlyArray<Metric>>(),
     assistant: Schema.Boolean,
+    // For its milestones (path.ts)
+    asked: Schema.Boolean,
+    progression: Schema.Boolean,
   }),
   model: Schema.Struct({
     // The way on chosen, null until then: the verdict's own
@@ -506,7 +509,7 @@ const GoalCardNoDeps = Html.component({
     })
   },
   view: (h, model) => {
-    const { goal, today, metrics, assistant } = h.props
+    const { goal, today, metrics, assistant, asked, progression } = h.props
     const { pending, error, notice } = model
     const { followed, measure } = goal
     const verdict = followed?.verdict ?? null
@@ -630,7 +633,7 @@ const GoalCardNoDeps = Html.component({
                     )
                 )
               ),
-          Path(h, { props: { goal, today } }),
+          Path(h, { props: { goal, today, asked, progression } }),
           Fold(h, { icon: 'pencil', words: 'Modifier l’objectif' }, [
             h.button
               .ref(Settings)

@@ -7,7 +7,9 @@ import { InstantSchema } from '../../caffeine/intake.ts'
 import type { Instant } from '../../caffeine/intake.ts'
 import type { Goal, Milestone, MilestoneChange } from '../../goals/goal.ts'
 import type { GoalView } from '../../goals/plans.ts'
+import { further } from '../game/parts.ts'
 import { Icon } from '../kit/icons.ts'
+import { AppRoute, milestonesId } from '../routes.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { markDate, marksSaid, marksWords, paceWords } from './coach-words.ts'
@@ -320,7 +322,14 @@ const MilestoneLine = (
 
 const PathNoDeps = Html.component({
   name: 'Path',
-  props: Schema.Struct({ goal: Json<Aimed>(), today: Schema.String }),
+  props: Schema.Struct({
+    goal: Json<Aimed>(),
+    today: Schema.String,
+    // Whether the address asked for its milestones: open at first
+    asked: Schema.Boolean,
+    // Whether the levels are on, to lead to them
+    progression: Schema.Boolean,
+  }),
   model: Schema.Struct({
     open: Schema.Boolean,
     edit: Schema.NullOr(EditJson),
@@ -331,7 +340,7 @@ const PathNoDeps = Html.component({
   message: PathMessage,
   restore: (model) => UiStruct.evolve(model, { pending: null, said: '' }),
 }).make({
-  init: () => ({ open: false, edit: null, pending: null, error: null, said: '' }),
+  init: ($) => ({ open: $.props.asked, edit: null, pending: null, error: null, said: '' }),
   update: ($, message) => {
     const { today } = $.props
     const { id, milestones } = $.props.goal
@@ -461,7 +470,7 @@ const PathNoDeps = Html.component({
     })
   },
   view: (h, model) => {
-    const { goal, today } = h.props
+    const { goal, today, progression } = h.props
     const { milestones } = goal
     const { pending, error } = model
     const edit = standing(model.edit, milestones)
@@ -490,6 +499,8 @@ const PathNoDeps = Html.component({
       {
         icon: 'flag',
         words: 'Jalons et prochaine étape',
+        id: milestonesId(goal.id),
+        asked: h.props.asked,
         open: model.open,
         toggled: (open) => PathMessage.Toggled({ open }),
       },
@@ -539,6 +550,13 @@ const PathNoDeps = Html.component({
                   milestones.length === 0 ? 'Ajouter mon premier jalon' : 'Ajouter un jalon'
                 )
             ),
+        progression &&
+          isFree &&
+          h.a
+            .key('levels')
+            .class('game-link')
+            .attr('href', AppRoute.Progression.href())
+            .children(further(h, 'Voir ma progression')),
         h.p.key('said').class('sr-only').attr('role', 'status').children(model.said),
         pace !== null &&
           Fold(h, { icon: null, words: 'D’où vient l’estimation ?' }, [

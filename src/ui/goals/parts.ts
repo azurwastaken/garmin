@@ -28,11 +28,17 @@ export const Words = <M>(h: Html.H<M>, words: string | Shortened) =>
 interface Head {
   readonly icon: IconName | null
   readonly words: string | Shortened
+  // Where an address may lead
+  readonly id?: string
+  // Whether it did: its line takes the focus
+  readonly asked?: boolean
 }
 
 const foldParts = <M, C extends View.Children<M>>(h: Html.H<M>, head: Head, inside: C) =>
   [
-    h.summary(head.icon !== null && Icon(h, head.icon, 18), Words(h, head.words)),
+    h.summary
+      .attrs({ id: head.id, autofocus: head.asked === true ? '' : undefined })
+      .children(head.icon !== null && Icon(h, head.icon, 18), Words(h, head.words)),
     h.div.class('dose-inside').children(inside),
   ] as const
 

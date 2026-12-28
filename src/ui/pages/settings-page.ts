@@ -55,6 +55,7 @@ const WANT: Record<Feature, string> = {
   body: 'Une douleur posée sur un corps en 3D, suivie jour après jour.',
   blood: 'Tes prises de sang lues pour toi, et ce qui a vraiment changé.',
   goals: 'Un but, une méthode proposée par Claude, tes jours tenus.',
+  game: 'Un niveau par domaine, tes records et tes hauts faits, calculés sur ce que tu fais.',
   races: 'Tes courses en 3D, l’allure à tenir, le parcours sur ta montre.',
 }
 
@@ -71,7 +72,7 @@ export const GROUPS: ReadonlyArray<Group> = [
   { place: 'sport', label: 'Sport', icon: 'activity', features: ['strength'] },
   { place: 'meals', label: 'Repas', icon: 'utensils', features: ['nutrition', 'caffeine'] },
   { place: 'health', label: 'Santé', icon: 'heart-pulse', features: ['sleep', 'body', 'blood'] },
-  { place: 'ahead', label: 'Cap', icon: 'compass', features: ['goals', 'races'] },
+  { place: 'ahead', label: 'Cap', icon: 'compass', features: ['goals', 'game', 'races'] },
 ]
 
 const HOME_WORDS: Record<Home, string> = {

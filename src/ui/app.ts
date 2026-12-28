@@ -26,6 +26,7 @@ import { MemoryPage } from './pages/memory-page.ts'
 import { NotFound } from './pages/not-found.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
 import { PasswordPage } from './pages/password-page.ts'
+import { ProgressionPage } from './pages/progression-page.ts'
 import { ProjectionsPage } from './pages/projections-page.ts'
 import { RacePage } from './pages/race-page.ts'
 import { RacesPage } from './pages/races-page.ts'
@@ -242,7 +243,8 @@ const AppNoDeps = Html.component({
             Sleep: (route) => SleepPage(h, { key, props: { route } }),
             Races: (route) => RacesPage(h, { key, props: { route } }),
             Race: (route) => RacePage(h, { key, props: { route } }),
-            Goals: () => GoalsPage(h, { key }),
+            Goals: (route) => GoalsPage(h, { key, props: { route } }),
+            Progression: () => ProgressionPage(h, { key }),
             Projections: () => ProjectionsPage(h, { key }),
             Analyses: (route) => AnalysesPage(h, { key, props: { route } }),
             Body: (route) => BodyPage(h, { key, props: { route } }),
