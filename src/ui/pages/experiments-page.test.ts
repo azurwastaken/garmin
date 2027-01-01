@@ -13,7 +13,7 @@ import { instantOf } from '../../caffeine/intake.ts'
 import type { Instant } from '../../caffeine/intake.ts'
 import type { Experiment } from '../../experiments/experiment.ts'
 import { COFFEE, trialOf } from '../../experiments/testing.ts'
-import { DOSE, PIANO, PLAY } from '../../goals/testing.ts'
+import { DOSE, methodOf, PIANO, PLAY, playing } from '../../goals/testing.ts'
 import { App } from '../app.ts'
 import { pianoOn, trialsAppOf } from '../experiments/testing.ts'
 import { AppRoute } from '../routes.ts'
@@ -465,6 +465,23 @@ describe('ExperimentsPage', () => {
         )
     )
   )
+
+  test.effect('says under the figures the days ill, then what the goal asked', () => {
+    // Four times a week since the trial's first day, five before it
+    const method = methodOf([playing({ from: '2026-11-16', per_week: 4 })], {
+      former: [{ ...playing(), until: '2026-11-15' }],
+    })
+    const goals = [{ ...pianoOn('2026-11-30'), method }]
+    const { layer } = trialsAppOf({ ...PIANO_KEPT, goals, ill: ['2026-11-20'] })
+    return Effect.gen(function* () {
+      const { play } = yield* opened
+      yield* play
+        .expect(main)
+        .toHaveText(
+          /points1 jour de maladie écarté pendant l’essai\.Ton objectif demandait moins pendant l’essai qu’avant\.Comment lire/u
+        )
+    }).pipe(over(layer('/essais')))
+  })
 
   test.effect('draws a bar for what is out of 100 alone', () => {
     const { layer } = trialsAppOf({

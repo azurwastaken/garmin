@@ -93,10 +93,11 @@ const ModelJson = Schema.Struct({
 })
 type Model = typeof ModelJson.Type
 
-// Once decided, the goal's change or the next trial's « Garder » may come in the place of the button: held
-// until a press there can no longer be the second of a double one
+// Once decided, the goal's change or the next trial's « Garder » may come in the place of the button: the
+// page writes nothing more until a press there can no longer be the second of a double one
+const SETTLES_IN = '500 millis'
 const Settle = Command.make('Settle', {}, () =>
-  Effect.as(Effect.sleep('500 millis'), ExperimentsMessage.Settled())
+  Effect.as(Effect.sleep(SETTLES_IN), ExperimentsMessage.Settled())
 )
 
 const writingOf = (call: Model['write'], of: string): Writing => ({

@@ -289,6 +289,10 @@ export const illWords = ({ before, during }: Sides<number>) => {
   return `${left} ${before > 0 ? 'avant' : 'pendant'} l’essai.`
 }
 
+// Beside a regularity: less of it to do is no doing better
+export const askedWords = (asked: NonNullable<Compared['asked']>) =>
+  `Ton objectif demandait ${asked === 'less' ? 'moins' : 'plus'} pendant l’essai qu’avant.`
+
 const WEEKS: Readonly<Record<number, string>> = { 14: 'deux semaines', 28: 'quatre semaines' }
 
 // How the two figures are read, then what they do not say

@@ -6,8 +6,9 @@ import { addDays } from '../days.ts'
 import { daysIn } from '../goals/adherence.ts'
 import type { Known } from '../goals/adherence.ts'
 import type { Facts } from '../goals/facts.ts'
-import type { Goal } from '../goals/goal.ts'
+import type { Action, Goal } from '../goals/goal.ts'
 import {
+  DOSE,
   knownOn,
   methodOf,
   PIANO,
@@ -20,7 +21,7 @@ import {
 import { dailyWeighIns } from '../nutrition/trend.ts'
 
 import type { Metric } from './experiment.ts'
-import { GAUGES, readingOf } from './reading.ts'
+import { askedOf, GAUGES, readingOf } from './reading.ts'
 import type { NightRow, Reading, Reads } from './reading.ts'
 import { readsOn, rowsOf } from './testing.ts'
 
@@ -329,6 +330,72 @@ describe('the day something of a goal is changed', () => {
   })
 })
 
+// Whether it asked less in the trial than before it, or more
+const asked = (goal: Partial<Goal>, extra: Partial<Known> = {}, periods = PERIODS) => {
+  const known = knownOn(TODAY, extra)
+  const reads = readsOn(TODAY, { goals: [{ goal: pianoGoal(goal), known }] })
+  return askedOf({ metric: 'goal_adherence', goal: PIANO }, periods, reads)
+}
+
+describe('what a goal asked in the trial, beside before it', () => {
+  // Another form of the action from a day on
+  const since = (from: string, to: Partial<Action>) =>
+    methodOf([playing({ from, ...to })], { former: [{ ...playing(), until: addDays(from, -1) }] })
+
+  test.for<[string, Partial<Action>, 'less' | 'more' | null]>([
+    ['fewer times a week', { per_week: 4 }, 'less'],
+    ['more times', { per_week: 6 }, 'more'],
+    ['a shorter length', { dose: { ...DOSE, target: 30 } }, 'less'],
+    ['a longer one', { dose: { ...DOSE, target: 60 } }, 'more'],
+    ['no length any more', { dose: null }, 'less'],
+    ['the same, at another moment', { cue: 'après le déjeuner' }, null],
+    ['longer, less often, for less in all', { per_week: 3, dose: { ...DOSE, target: 60 } }, 'less'],
+    // Neither less nor more in one word: said to nobody, the volume tells
+    ['longer, less often', { per_week: 3, dose: { ...DOSE, target: 90 } }, null],
+    ['pages for minutes', { dose: { ...DOSE, unit: 'pages', target: 10 } }, null],
+  ])('%s', ([, to, says]) => {
+    expect(asked({ method: since('2026-11-16', to) })).toBe(says)
+  })
+
+  test('is an average day of each side, whatever day it changed', () => {
+    const four = (from: string) => asked({ method: since(from, { per_week: 4 }) })
+    expect(four('2026-11-02')).toBe('less')
+    expect(four('2026-11-23')).toBe('less')
+    expect(four('2026-10-19')).toBeNull()
+    expect(four('2026-11-30')).toBeNull()
+  })
+
+  test('counts the days its regularity does', () => {
+    // Four times a week since the 26th of October, after a week in bed; then a trial of ten days
+    const method = since('2026-10-26', { per_week: 4 })
+    const resting = new Set(daysIn({ from: '2026-10-19', to: '2026-10-25' }))
+    expect(asked({ method })).toBe('less')
+    expect(asked({ method }, { resting })).toBeNull()
+    const ten = { ...PERIODS, during: { from: '2026-11-16', to: '2026-11-25' } }
+    expect(asked({}, {}, ten)).toBeNull()
+  })
+
+  test('adds its actions up, a method given up with one of them', () => {
+    const sung = playing({ id: SING, text: 'Chanter', per_week: 2, dose: null })
+    const past = [
+      { ...methodOf([playing(), sung]), until: '2026-11-15', ended: 'replaced' as const },
+    ]
+    const alone = {
+      past,
+      method: methodOf([playing({ from: '2026-11-16' })], { from: '2026-11-16' }),
+    }
+    expect(asked(alone)).toBe('less')
+  })
+
+  test('is said of the regularity alone', () => {
+    const goal = pianoGoal({ method: since('2026-11-16', { per_week: 4 }) })
+    const reads = readsOn(TODAY, { goals: [{ goal, known: knownOn(TODAY) }] })
+    expect(askedOf({ metric: 'goal_volume', goal: PIANO }, PERIODS, reads)).toBeNull()
+    expect(askedOf({ metric: 'sleep_score' }, PERIODS, reads)).toBeNull()
+    expect(askedOf({ metric: 'goal_adherence', goal: PLAY }, PERIODS, reads)).toBeNull()
+  })
+})
+
 const factsOf = (
   metric: 'bedtime' | 'sleep_h' | 'steps',
   days: ReadonlyArray<string>,
@@ -385,6 +452,15 @@ describe('a goal read from the night', () => {
     const past = [{ ...closed, until: '2026-11-08', ended: 'closed' as const }]
     const [read] = says('2026-11-16', daysIn(PERIODS.during), { past })
     expect(read?.days).toStrictEqual([21, 14])
+  })
+
+  test('asks on the evenings that count', () => {
+    // Four a week since the 10th of November, the watch worn since the night before
+    const method = methodOf([{ ...early, from: '2026-11-10', per_week: 4 }], {
+      former: [{ ...early, until: '2026-11-09' }],
+    })
+    const facts = factsOf('bedtime', daysIn({ from: '2026-11-10', to: '2026-12-01' }), () => 645)
+    expect(asked({ method }, { facts })).toBe('less')
   })
 
   test('is held whole when each evening of the trial was, and none before', () => {

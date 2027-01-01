@@ -7,7 +7,7 @@ import type { Span } from '../goals/adherence.ts'
 import { endOf, lastDayOf, LEAST } from './experiment.ts'
 import type { Decision, Experiment, Metric, Sides } from './experiment.ts'
 import { goalIn } from './linked.ts'
-import { both, GAUGES, readingOf } from './reading.ts'
+import { askedOf, both, GAUGES, readingOf } from './reading.ts'
 import type { Reading, Reads, Unit } from './reading.ts'
 
 // Where a trial is and what its days say, without I/O. Nothing is compared before its last day is over,
@@ -27,6 +27,8 @@ export type Outcome = {
       readonly gap: number
       // inconclusive: a gap too small, or one no way is better of
       readonly says: 'drop' | 'inconclusive' | 'keep'
+      // What its goal asked in the trial beside before it, for a regularity; null: the same, or no such measure
+      readonly asked: 'less' | 'more' | null
     }
 )
 
@@ -88,7 +90,7 @@ const saysOf = (gain: number, least: number) => {
 const outcomeOf = (
   metric: Metric,
   { unit, better, sides }: Reading,
-  ill: Sides<number>
+  { ill, asked }: Pick<Extract<Outcome, { readonly kind: 'compared' }>, 'asked' | 'ill'>
 ): Outcome => {
   const least = LEAST[metric]
   const { before, during } = both(sides, ({ value }) => value)
@@ -106,7 +108,7 @@ const outcomeOf = (
   const [was, is] = [Num.round(before, gauge.digits), Num.round(during, gauge.digits)]
   const gap = Num.round(is - was, gauge.digits)
   const says = saysOf(gap * better, gauge.least)
-  return { kind: 'compared', measured, ill, unit, before: was, during: is, gap, says }
+  return { kind: 'compared', measured, ill, unit, before: was, during: is, gap, says, asked }
 }
 
 export const stateOf = (one: Experiment, reads: Reads): State => {
@@ -123,6 +125,7 @@ export const stateOf = (one: Experiment, reads: Reads): State => {
     return { kind: 'running', day, measured, missing: missingOf(one, measured, reads) }
   }
   const ill = both(periods, (span) => Arr.filter(daysIn(span), (day) => reads.ill.has(day)).length)
-  const result = outcomeOf(one.measure.metric, reading, ill)
+  const asked = askedOf(one.measure, periods, reads)
+  const result = outcomeOf(one.measure.metric, reading, { ill, asked })
   return decision === null ? { kind: 'over', result } : { kind: 'decided', ...decision, result }
 }

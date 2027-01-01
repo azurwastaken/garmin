@@ -1,9 +1,9 @@
-import { Array as Arr, Number as Num, Option } from 'effect'
+import { Array as Arr, Number as Num, Option, pipe, Record as Rec } from 'effect'
 
 import { addDays, daysBetween } from '../days.ts'
 import { atHome, daysIn, daysOf, followedIn, isKnown, sumOf, weekOver } from '../goals/adherence.ts'
 import type { ActionDay, Read, Span } from '../goals/adherence.ts'
-import { formsOf, methodOn } from '../goals/goal.ts'
+import { doseOf, formOn, formsOf, methodOn } from '../goals/goal.ts'
 import { minutesOf, timesOf } from '../goals/practice.ts'
 import { mean } from '../numbers.ts'
 import type { DailyWeighIns } from '../nutrition/trend.ts'
@@ -124,7 +124,8 @@ const formsIn: typeof formsOf = (method, action) =>
 const NOWHERE = new Map<string, never>()
 
 // What a goal's days say: the rates of its actions, each by the method and the form it had, in rows of
-// seven, and the days that count. One spent ill, or that an action says nothing of, does not
+// seven, and the days that count with the forms they had. One spent ill, or that an action says nothing
+// of, does not
 const practised = ({ goal, known }: Read, span: Span) => {
   const well = atHome({ ...known, away: NOWHERE })
   // The first day of a goal, begun or opened again, asks nothing when it goes by undone
@@ -135,7 +136,10 @@ const practised = ({ goal, known }: Read, span: Span) => {
   const rows = Arr.flatMap(followedIn(goal, span), ({ method, span: own }) =>
     Arr.flatMap(method.actions, (action) => {
       const forms = formsIn(method, action)
-      const days = Arr.map(daysOf(forms, goal.ticks, known, own), (day) => asked(well(day)))
+      const days = Arr.map(daysOf(forms, goal.ticks, known, own), (one) => ({
+        ...asked(well(one)),
+        form: formOn(forms, one.day),
+      }))
       return Arr.map(Arr.chunksOf(days, 7), (row) => ({ row, rate: weekOver(forms)(row).rate }))
     })
   )
@@ -146,6 +150,7 @@ const practised = ({ goal, known }: Read, span: Span) => {
   return {
     rates: Arr.map(rows, ({ rate }) => rate),
     days: new Set(Arr.map(told, ({ day }) => day)),
+    forms: Arr.getSomes(Arr.map(told, ({ form }) => form)),
   }
 }
 
@@ -159,6 +164,42 @@ const kept =
     const { done, due } = sumOf(rates)
     return { measured: days.size, value: perHundred(done, due) }
   }
+
+// What the days that count ask a week, on average: the times, then how much of each unit
+const asksOf = ({ days, forms }: ReturnType<typeof practised>) =>
+  Arr.flatMap(forms, ({ action }) => {
+    const times = action.per_week / days.size
+    const dose = doseOf(action)
+    return [
+      { unit: '', much: times },
+      ...(dose === null ? [] : [{ unit: dose.unit, much: times * dose.target }]),
+    ]
+  })
+
+// Whether a goal asked less in the trial than before it, or more, for its regularity: held better, it may
+// only have been easier. Null: the same, or more of one thing and less of another
+export const askedOf = (
+  measure: Measure,
+  periods: Sides<Span>,
+  { goals }: Reads
+): 'less' | 'more' | null => {
+  const one = measure.metric === 'goal_adherence' ? goalIn(goals, measure) : Option.none()
+  if (Option.isNone(one)) {
+    return null
+  }
+  const { before, during } = both(periods, (span) => asksOf(practised(byEve(one.value), span)))
+  const moved = pipe(
+    [...Arr.map(before, ({ unit, much }) => ({ unit, much: -much })), ...during],
+    Arr.groupBy(({ unit }) => unit),
+    Rec.values,
+    Arr.map((all) => Num.round(Num.sumAll(Arr.map(all, ({ much }) => much)), 2))
+  )
+  const isMore = Arr.some(moved, (much) => much > 0)
+  if (isMore === Arr.some(moved, (much) => much < 0)) {
+    return null
+  }
+  return isMore ? 'more' : 'less'
+}
 
 // What was given a week: minutes, or times once one of either period had none
 const given = (one: Read, periods: Sides<Span>): Pick<Reading, 'sides' | 'unit'> => {

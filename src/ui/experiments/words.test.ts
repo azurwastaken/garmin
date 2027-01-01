@@ -9,6 +9,7 @@ import { PIANO } from '../../goals/testing.ts'
 import { decidedOn, TOO_FEW, trialView, underWay } from './testing.ts'
 import {
   adviceOf,
+  askedWords,
   figureOf,
   foreseenWords,
   gapWords,
@@ -98,6 +99,7 @@ const compared = (
   during,
   gap: Num.round(during - before, GAUGES[unit].digits),
   says,
+  asked: null,
 })
 
 // The page's first sentence, what the decision says, and the gap
@@ -265,6 +267,11 @@ describe('the figures', () => {
     )
     expect(illWords({ before: 2, during: 0 })).toBe('2 jours de maladie écartés avant l’essai.')
     expect(illWords({ before: 0, during: 1 })).toBe('1 jour de maladie écarté pendant l’essai.')
+  })
+
+  test('say what the goal asked, when it was less or more', () => {
+    expect(askedWords('less')).toBe('Ton objectif demandait moins pendant l’essai qu’avant.')
+    expect(askedWords('more')).toBe('Ton objectif demandait plus pendant l’essai qu’avant.')
   })
 })
 

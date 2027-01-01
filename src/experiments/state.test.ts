@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { addDays } from '../days.ts'
 import { daysIn } from '../goals/adherence.ts'
 import type { Goal } from '../goals/goal.ts'
-import { knownOn, PIANO, pianoGoal, PLAY } from '../goals/testing.ts'
+import { knownOn, methodOf, PIANO, pianoGoal, PLAY, playing } from '../goals/testing.ts'
 import { dailyWeighIns } from '../nutrition/trend.ts'
 
 import type { Experiment } from './experiment.ts'
@@ -46,6 +46,7 @@ const BETTER = {
   during: 78,
   gap: 6,
   says: 'keep',
+  asked: null,
 }
 
 describe('a trial', () => {
@@ -200,6 +201,15 @@ describe('what its days come to', () => {
     const slopes = { unit: 'kg_a_week', before: -0.14, during: -0.42, gap: -0.28 }
     expect(outcome(weight, weighed(0.02, 0.06))).toMatchObject({ ...slopes, says: 'inconclusive' })
     expect(outcome(weight, weighed(0.06, 0.02))).toMatchObject({ gap: 0.28, says: 'inconclusive' })
+  })
+
+  test('says what its goal asked, beside before it', () => {
+    const method = methodOf([playing({ from: '2026-11-16', per_week: 4 })], {
+      former: [{ ...playing(), until: '2026-11-15' }],
+    })
+    const goals = [{ goal: pianoGoal({ method }), known: knownOn('2026-11-30') }]
+    const measure = { metric: 'goal_adherence', goal: PIANO } as const
+    expect(outcome({ measure }, { goals })).toMatchObject({ kind: 'compared', asked: 'less' })
   })
 
   test('is nothing under the least measures of either side', () => {
