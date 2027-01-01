@@ -52,6 +52,15 @@ const BREATHING: Session = {
   about: 'Séance libre',
 }
 
+const Gone = <M>(h: Html.H<M>) =>
+  h.div
+    .class('empty guided-gone')
+    .children(
+      h.h1('Séance introuvable'),
+      h.p.class('dose-text').children('Cette action n’est plus disponible pour une séance guidée.'),
+      h.a.class('cta small').attr('href', AppRoute.Goals.href()).children('Retour aux objectifs')
+    )
+
 export const GuidedPage = Html.component({
   name: 'GuidedPage',
   props: Schema.Struct({ route: AppRoute.subset(['Guided']) }),
@@ -68,46 +77,42 @@ export const GuidedPage = Html.component({
   view: (h) => {
     const { goal, action } = h.props.route.search
     const settings = Option.getOrUndefined(AsyncResult.value(h.queries.settings))
-    return h.main.children(
-      Option.isNone(AsyncResult.value(h.queries.goals)) && TitleAlone(h, TITLE),
-      lastRead(h, h.queries.goals, 'La séance ne se charge pas.', (view) =>
-        pipe(
+    // Only an up to date reading says that its action is gone: while the next one is on its way, or once it
+    // failed, the last one may be older than the action
+    const read = pipe(
+      h.queries.goals,
+      AsyncResult.flatMap((view, { waiting }) =>
+        Option.match(
           goal === undefined && action === undefined
             ? Option.some(BREATHING)
             : sessionOf(view, goal ?? '', action ?? ''),
-          Option.match({
-            onNone: () => [
-              h.div
-                .class('empty')
-                .children(
-                  h.h1('Séance introuvable'),
-                  h.p(
-                    'Cette action n’est plus dans la méthode suivie, ou ne se compte pas en minutes.'
-                  ),
-                  h.a
-                    .class('cta')
-                    .attr('href', AppRoute.Goals.href())
-                    .children('Retour aux objectifs')
-                ),
-            ],
-            onSome: ({ exercise, about }) => [
-              h.header
-                .key('head')
-                .class('page-head')
-                .children(h.div(h.h1(exercise.name), h.p.class('lead').children(about))),
-              GuidedPlayer(h, {
-                // Another action is another session
-                key: exercise.kind === 'breathing' ? 'free' : exercise.action,
-                props: {
-                  exercise,
-                  today: view.today,
-                  journal: settings?.features.includes('journal') ?? false,
-                },
-              }),
-            ],
-          })
+          {
+            onNone: () => (waiting ? AsyncResult.initial(true) : AsyncResult.fail('gone' as const)),
+            onSome: (session) => AsyncResult.success({ ...session, today: view.today }),
+          }
         )
       )
+    )
+    if (Option.contains(AsyncResult.error(read), 'gone')) {
+      return h.main.children(Gone(h))
+    }
+    return h.main.children(
+      Option.isNone(AsyncResult.value(read)) && TitleAlone(h, TITLE),
+      lastRead(h, read, 'La séance ne se charge pas.', ({ exercise, about, today }) => [
+        h.header
+          .key('head')
+          .class('page-head')
+          .children(h.div(h.h1(exercise.name), h.p.class('lead').children(about))),
+        GuidedPlayer(h, {
+          // Another action is another session
+          key: exercise.kind === 'breathing' ? 'free' : exercise.action,
+          props: {
+            exercise,
+            today,
+            journal: settings?.features.includes('journal') ?? false,
+          },
+        }),
+      ])
     )
   },
 })

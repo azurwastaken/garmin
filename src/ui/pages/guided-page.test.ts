@@ -518,10 +518,11 @@ describe('a guided session', () => {
     })
   })
 
+  const gone = Locator.className('empty')
   const GONE =
-    'Séance introuvableCette action n’est plus dans la méthode suivie, ou ne se compte pas en minutes.Retour aux objectifs'
+    'Séance introuvableCette action n’est plus disponible pour une séance guidée.Retour aux objectifs'
 
-  test.effect('says so when the action is no longer there, its session still kept', () => {
+  test.effect('says so once its goal is closed, its session still kept', () => {
     const { layer, tracker, device } = hostOf()
     return Effect.gen(function* () {
       yield* TestClock.setTime(NOON)
@@ -530,13 +531,70 @@ describe('a guided session', () => {
       // Its goal closed meanwhile, until the goals are read again
       yield* tracker.calls.SetGoalState({ id: PIANO, to: 'reached' })
       yield* TestClock.adjust('5 minutes')
-      yield* play.expect(Locator.className('empty')).toHaveText(GONE)
+      yield* play.expect(gone).toHaveText(GONE)
       yield* play.expect(link('Retour aux objectifs')).toHaveAttribute('href', '/objectifs')
       assert.isTrue(device.store.has(KEY))
     }).pipe(over(layer))
   })
 
+  test.effect('takes no cut reading for an action gone, whatever was read before it', () => {
+    let cut = false
+    const { layer, tracker } = hostOf(PLAYING, {
+      calls: ({ Goals }) => ({ Goals: () => (cut ? Effect.fail(CUT) : Goals()) }),
+    })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOON)
+      const play = yield* HtmlPlay.make(GuidedPage, { route })
+      // There when the goals were last read
+      cut = true
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(alert).toHaveText('Pas à jour, la dernière lecture a échoué.')
+      yield* play.expect(button('Commencer')).toExist()
+      cut = false
+      yield* tracker.calls.SetGoalState({ id: PIANO, to: 'reached' })
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(gone).toHaveText(GONE)
+      // Its goal opened again from elsewhere, which this page cannot read
+      cut = true
+      yield* tracker.calls.SetGoalState({ id: PIANO, to: 'open' })
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(gone).toBeAbsent()
+      yield* play.expect(heading('Séance guidée')).toExist()
+      yield* play.expect(alert).toHaveText('La séance ne se charge pas.')
+      cut = false
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(button('Commencer')).toExist()
+      yield* play.expect(alert).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('waits for a reading on its way before it calls an action gone', () => {
+    let late = false
+    const { layer, tracker } = hostOf(PLAYING, {
+      calls: ({ Goals }) => ({
+        Goals: () => (late ? Effect.delay(Goals(), '3 seconds') : Goals()),
+      }),
+    })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOON)
+      yield* tracker.calls.SetGoalState({ id: PIANO, to: 'reached' })
+      const play = yield* HtmlPlay.make(Tab, { at: 'goals' })
+      yield* play.expect(heading('Objectifs')).toExist()
+      // Opened again from elsewhere since this page read the goals, on a slow network
+      late = true
+      yield* tracker.calls.SetGoalState({ id: PIANO, to: 'open' })
+      yield* TestClock.adjust('2 minutes')
+      play.root.setProps({ at: 'session' })
+      yield* play.expect(heading('Séance guidée')).toExist()
+      yield* play.expect(Locator.text('Chargement…')).toExist()
+      yield* play.expect(gone).toBeAbsent()
+      yield* TestClock.adjust('3 seconds')
+      yield* play.expect(button('Commencer')).toExist()
+    }).pipe(over(layer))
+  })
+
   test.effect.each([
+    { of: 'an action gone', goal: PLAYING, search: { goal: PIANO, action: PIANO } },
     { of: 'an action counted in pages', goal: playingWith({ dose: { ...DOSE, unit: 'pages' } }) },
     { of: 'an action without a length', goal: playingWith({ dose: null }) },
     { of: 'a goal alone', goal: PLAYING, search: { goal: PIANO } },
@@ -544,7 +602,7 @@ describe('a guided session', () => {
   ])('is not there for $of', ({ goal, search = { goal: PIANO, action: PLAY } }) =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GuidedPage, { route: AppRoute.Guided({ search }) })
-      yield* play.expect(Locator.className('empty')).toHaveText(GONE)
+      yield* play.expect(gone).toHaveText(GONE)
     }).pipe(over(hostOf(goal).layer))
   )
 })

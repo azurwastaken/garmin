@@ -35,6 +35,11 @@
 .guided-end {
   max-width: 760px;
 }
+/* No session to guide: its words, not a band across the page */
+.guided-gone {
+  max-width: 640px;
+  overflow-wrap: anywhere;
+}
 /* Spaced by the gap. What is no paragraph keeps the space every title has under it */
 :is(.guided-clock, .guided-side, .guided-end) > :is(h2, p, ul) {
   margin: 0;
