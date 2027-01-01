@@ -522,6 +522,7 @@ describe('the product', () => {
       yield* play.submit(AMOUNT)
       yield* play.click(meal('Dîner'))
       yield* play.expect(ADD).toHaveAttribute('aria-disabled', 'true')
+      yield* play.expect(meal('Dîner')).toHaveAttribute('aria-disabled', 'true')
       yield* play.expect(meal('Déjeuner')).toBeChecked()
       yield* play.submit(AMOUNT)
       yield* TestClock.adjust('2 seconds')

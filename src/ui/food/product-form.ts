@@ -98,7 +98,14 @@ const ProductFormNoDeps = Html.component({
         given === null &&
         h.section
           .class('card plate-slim')
-          .children(MealChoice(h, meal, (chosen) => ProductMessage.SelectedMeal({ meal: chosen }))),
+          .children(
+            MealChoice(
+              h,
+              meal,
+              (chosen) => ProductMessage.SelectedMeal({ meal: chosen }),
+              sent._tag === 'Sending'
+            )
+          ),
       PortionForm(h, {
         props: {
           name: product.name,
