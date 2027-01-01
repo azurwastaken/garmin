@@ -107,9 +107,9 @@ const FoodAgainPageNoDeps = Html.component({
       Option.isNone(AsyncResult.value(h.queries.food)) && TitleAlone(h, title),
       lastRead(h, h.queries.food, 'Le journal des repas ne se charge pas.', (view) => {
         const { today, eaten } = view
-        // Today's own is no past meal, and a day to come is answered with today's foods
+        // Today's own is no past meal, and a day to come has none
         const foods =
-          view.day === day && day < today
+          day < today
             ? Arr.filter(
                 Arr.flatMap(eaten.meals, ({ entries }) => entries),
                 (entry) => entry.meal === meal

@@ -13,12 +13,11 @@ export class LogFood extends UiRpc.CommandService<LogFood>()('food/LogFood', {
   invalidates: () => [FoodTag],
 }) {}
 
-// A bar code's product, from Open Food Facts: the last one asked for
+// A bar code's product, from Open Food Facts
 export class FindProduct extends UiRpc.CommandService<FindProduct>()('food/FindProduct', {
   group: WebRpcs,
   client: Api,
   tag: 'FindProduct',
-  mode: 'switch',
 }) {}
 
 export class EditFood extends UiRpc.CommandService<EditFood>()('food/EditFood', {

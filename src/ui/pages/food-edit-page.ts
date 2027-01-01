@@ -51,12 +51,9 @@ const Correction = Html.component({
   update: ($, message) => {
     const { route, today } = $.props
     const { day, id } = route.params
-    const { was, lost, sent } = $.model
-    // While it is on its way, only what it answers changes anything
-    if (sent._tag === 'Sending' && !Arr.contains(['Answered', 'Failed'], message._tag)) {
-      return $.model
-    }
+    const { was, lost } = $.model
     const leave = Leave.make({ from: route, to: foodHref(day, today) }).pipe(Command.asNoop)
+    // While a save is on its way, the form says nothing: only what it answers changes anything
     return CorrectionMessage.match(message, {
       Portioned: ({ portion, typed }) =>
         // Left as it was: nothing to write
