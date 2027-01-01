@@ -832,8 +832,8 @@ folded.
   asked; a report to import, checked line by line before it is saved.
 - `/memoire`: the box, a search, then what is late, due today, to come, undated and done.
 - `/objectifs`: each goal with its method.
-  - An action's dose of the day, noted whole, short, by its amount or with a timer; else its box, or
-    what the watch read.
+  - An action's dose of the day, noted whole, short, by its amount or by a guided session (its clock,
+    its pause, its minutes noted once); else its box, or what the watch read.
   - Its last seven days and its last finished week, each day to put right, how much was done of what
     was asked, the weeks held in a row, a step up or down when its days allow it.
   - The measure, how the method held over 28 days and what to do about it: keep it, adapt one

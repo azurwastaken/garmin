@@ -100,6 +100,26 @@ describe('GoalsPage', () => {
     }).pipe(over(layer))
   })
 
+  for (const { name, goals } of [
+    { name: 'its goals', goals: [WALKING] },
+    { name: 'no goal', goals: [] },
+  ]) {
+    test.effect(`opens the breathing from its head, with ${name}`, () => {
+      const { layer } = page(goals)
+      return Effect.gen(function* () {
+        const play = yield* pageOf()
+        yield* play
+          .expect(
+            Locator.inside(
+              Locator.className('page-head'),
+              HtmlLocator.role('link', { name: 'Respirer' })
+            )
+          )
+          .toHaveAttribute('href', '/objectifs/seance')
+      }).pipe(over(layer))
+    })
+  }
+
   test.effect('says the session left in this browser until its action begins again', () => {
     const { layer, tracker } = page([PLAYING])
     const kept = deviceOf({ store: { [sessionKey(PLAY)]: overOn('2026-12-23') } }).layer

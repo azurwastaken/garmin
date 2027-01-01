@@ -112,7 +112,7 @@ const Loaded = (
   return [
     h.header
       .key('head')
-      .class('page-head')
+      .class('page-head goals-head')
       .children(
         h.div(
           h.h1(TITLE),
@@ -124,7 +124,11 @@ const Loaded = (
                   'Aucun objectif en cours. Dis ce que tu veux changer, Claude te propose trois méthodes et tu en prends une.'
               )
             )
-        )
+        ),
+        h.a
+          .class('game-link')
+          .attr('href', AppRoute.Guided.href())
+          .children(Icon(h, 'wind', 18), 'Respirer')
       ),
     h.div
       .key('goals')
