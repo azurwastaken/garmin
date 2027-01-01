@@ -19,8 +19,8 @@ const PATIENCE = '1 second'
 export class Visits extends Context.Service<
   Visits,
   {
-    // Where one is. Come back to, it is what was opened there while that is still on screen, or done; else it is
-    // opened again, and what was sent from it before says nothing of it now
+    // The number of where one is. An entry come back to keeps its own while its page is still on screen, or once it
+    // is done; else its page is opened again, under a new one, of which an answer to the first says nothing
     readonly here: Effect.Effect<number>
     // What is on screen, whatever was asked for since
     readonly shown: Ref.Ref<number>
