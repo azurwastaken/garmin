@@ -738,29 +738,48 @@ describe('ExperimentsPage', () => {
     }).pipe(over(layer('/essais')))
   })
 
-  test.effect('stays where one went before its answer came', () => {
-    const answered = Latch.makeUnsafe()
-    const { layer } = trialsAppOf({
-      today: '2026-11-30',
-      trials: [trialOf(), later('2026-11-30', 'Lire le soir', '2026-11-30')],
-      waits: { DecideExperiment: [answered.await] },
-    })
-    return Effect.gen(function* () {
-      const { play, router, address, follow } = yield* opened
-      yield* play.click(button('Garder'))
-      yield* follow(link(/^Lire le soir/u), hrefOf(instant('2026-11-30T07:00:00.000Z')))
-      // Of the page's writes, one at a time
-      const line = button('Supprimer « Lire le soir »')
-      yield* play.expect(line).toHaveAttribute('aria-disabled', 'true')
-      yield* play.click(line)
-      yield* play.expect(line).toBeFocused()
-      yield* answered.open
-      yield* play.expect(said).toHaveText('Décision enregistrée.')
-      yield* play.expect(button('Supprimer cet essai')).toBeFocused()
-      assert.strictEqual(address(), hrefOf(instant('2026-11-30T07:00:00.000Z')))
-      yield* router.back
-      yield* play.expect(lead).toHaveText('Tu as choisi de garder ce changement.')
-    }).pipe(over(layer('/essais')))
+  test.effect('stays where one went before its answer came, taken or refused', () => {
+    const soon = later('2026-11-30', 'Lire le soir', '2026-11-30')
+    return Effect.forEach(
+      [
+        {
+          there: trialOf(),
+          status: 'Décision enregistrée.',
+          says: 'Tu as choisi de garder ce changement.',
+        },
+        // Dropped on the phone before it
+        {
+          there: trialOf({ decision: { to: 'dropped', on: '2026-11-30', note: null } }),
+          status: '',
+          says: 'Tu as abandonné ce changement aujourd’hui.',
+        },
+      ],
+      ({ there, status, says }) => {
+        const answered = Latch.makeUnsafe()
+        const { phone, layer } = trialsAppOf({
+          today: '2026-11-30',
+          trials: [trialOf(), soon],
+          waits: { DecideExperiment: [answered.await] },
+        })
+        return Effect.gen(function* () {
+          const { play, router, address, follow } = yield* opened
+          yield* play.click(button('Garder'))
+          yield* follow(link(/^Lire le soir/u), hrefOf(soon.id))
+          // Of the page's writes, one at a time
+          const line = button('Supprimer « Lire le soir »')
+          yield* play.expect(line).toHaveAttribute('aria-disabled', 'true')
+          yield* play.click(line)
+          yield* play.expect(line).toBeFocused()
+          phone([there, soon])
+          yield* answered.open
+          yield* play.expect(said).toHaveText(status)
+          yield* play.expect(button('Supprimer cet essai')).toBeFocused()
+          assert.strictEqual(address(), hrefOf(soon.id))
+          yield* router.back
+          yield* play.expect(lead).toHaveText(says)
+        }).pipe(over(layer('/essais')))
+      }
+    )
   })
 
   test.effect('comes back from another page with its ideas, no call held', () => {
@@ -1242,10 +1261,26 @@ describe('ExperimentsPage', () => {
           yield* play.expect(lead).toHaveText(says)
           yield* why === null ? play.expect(alert).toBeAbsent() : play.expect(alert).toHaveText(why)
           yield* play.expect(said).toHaveText('')
+          // What was pressed is gone: the title takes the focus
+          yield* play.expect(title('Essais')).toBeFocused()
         }).pipe(over(layer('/essais')))
       }
     )
   )
+
+  test.effect('says why a goal was not changed, once it is deleted on another device', () => {
+    const { phoneGoals, layer } = trialsAppOf(PIANO_KEPT)
+    return Effect.gen(function* () {
+      const { play } = yield* opened
+      yield* play.click(button('Garder'))
+      yield* aMoment
+      phoneGoals([])
+      yield* play.click(button('Modifier l’objectif'))
+      yield* play.expect(text('Pour la suite')).toBeAbsent()
+      yield* play.expect(alert).toHaveText('Cet objectif n’existe plus.')
+      yield* play.expect(title('Essais')).toBeFocused()
+    }).pipe(over(layer('/essais')))
+  })
 
   test.effect('says each of two trials saved in a row', () => {
     const second = Latch.makeUnsafe()

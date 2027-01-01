@@ -4,7 +4,7 @@ import { Command, Component, Head, Router, UiSchema } from 'effect/ui'
 import { Html, HtmlCommand } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
-import { InstantSchema } from '../../caffeine/intake.ts'
+import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
 import type { Instant } from '../../caffeine/intake.ts'
 import { DecidedJson, leavesNoTrace } from '../../experiments/experiment.ts'
 import type { ExperimentInput } from '../../experiments/experiment.ts'
@@ -14,7 +14,12 @@ import type { Move } from '../../experiments/linked.ts'
 import type { State } from '../../experiments/state.ts'
 import { unbroken } from '../../format.ts'
 import { AskNote } from '../assistant/ask-note.ts'
-import { DecideExperiment, ProposeExperiments, SaveExperiment } from '../experiments/commands.ts'
+import {
+  DecideExperiment,
+  ProposeExperiments,
+  ReadExperiments,
+  SaveExperiment,
+} from '../experiments/commands.ts'
 import { Decided, Ending, EndLine, KeepOn, ToDecide } from '../experiments/decision.ts'
 import type { Writing } from '../experiments/decision.ts'
 import { screenOf, titleOf } from '../experiments/screens.ts'
@@ -60,6 +65,7 @@ const ExperimentsMessage = UiSchema.TaggedEnum({
   ClickedChange: { id: InstantSchema, move: Json<Move>() },
   Followed: { said: Schema.String },
   Failed: { of: Schema.String, reason: Schema.String, isRefused: Schema.Boolean },
+  Reread: { id: InstantSchema, experiments: Json<ExperimentsView['experiments']>() },
   Moved: {},
 })
 type Message = typeof ExperimentsMessage.Type
@@ -343,6 +349,16 @@ const drawn = (h: H, view: ExperimentsView, model: Model, screen: Screen, form: 
 const Title = Html.ref('Title', 'h1')
 const silent = () => Component.noop
 
+// After a write of a trial that failed: the trials as it left them, once the page shows them
+const reread = (id: Instant) =>
+  ReadExperiments.make().pipe(
+    Command.match({
+      onSuccess: ({ experiments }) => ExperimentsMessage.Reread({ id, experiments }),
+      onFailure: silent,
+    }),
+    Command.afterRefetch(REFETCH_BUDGET)
+  )
+
 const Loaded = (h: H, view: ExperimentsView, model: Model, search: Search) => {
   const screen = screenOf(search, view.experiments, model.proposal)
   const { lead, body } = drawn(h, view, model, screen, formOf(search, model.visit))
@@ -512,7 +528,21 @@ const ExperimentsPageNoDeps = Html.component({
           fresh: model.fresh === null ? null : { ...model.fresh, followed: said },
           said,
         }).run(...(isStill(model.fresh?.id) ? [focusTitle] : [])),
-      Failed: (failure) => $.evolve(failure.of === IDEAS ? { asked: failure } : { write: failure }),
+      Failed: (failure) => {
+        const { of } = failure
+        return of === IDEAS
+          ? $.evolve({ asked: failure })
+          : $.evolve({ write: failure }).run(...(isInstant(of) ? [reread(of)] : []))
+      },
+      // What was pressed may be gone: another device came first, or the write was done all the same
+      Reread: ({ id, experiments }) => {
+        const isFresh = model.fresh?.id === id
+        const isOffered = Arr.some(
+          experiments,
+          (one) => one.id === id && (isFresh ? one.move !== null : one.state.kind !== 'decided')
+        )
+        return isOffered || !isStill(id) ? model : $.run(focusTitle)
+      },
       Moved: () => $.evolve({ visit: model.visit + 1 }),
     })
   },
@@ -540,6 +570,7 @@ export const ExperimentsPage = ExperimentsPageNoDeps.pipe(
       AdaptAction.layer,
       DecideExperiment.layer,
       ProposeExperiments.layer,
+      ReadExperiments.layer,
       SaveExperiment.layer
     )
   )

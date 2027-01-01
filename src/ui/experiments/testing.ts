@@ -128,6 +128,9 @@ export const trialsAppOf = (given: {
   const keepTrials = (next: ExperimentList) => {
     trials = next
   }
+  const keepGoals = (next: GoalList) => {
+    goals = next
+  }
   const calls: Parameters<typeof apiOf>[0] = {
     Settings: () =>
       Effect.succeed({ theme: 'classic', features: ['experiments', 'goals', 'sleep'] }),
@@ -169,9 +172,7 @@ export const trialsAppOf = (given: {
           changedGoal(goals, id, (goal) =>
             Result.flatMap(openOf(goal), (open) => withAction(open, action, to, at))
           ),
-          (next) => {
-            goals = next
-          }
+          keepGoals
         )
       ),
   }
@@ -179,6 +180,7 @@ export const trialsAppOf = (given: {
     called,
     // What another device writes, seen here at the next reading
     phone: keepTrials,
+    phoneGoals: keepGoals,
     // The same history given twice: the tab reloaded on another page (on this one, the server draws it)
     layer: (url: string, history = Router.memoryHistory(url)) =>
       Layer.mergeAll(Router.memory({ routes: AppRoute, history }), apiOf(calls)).pipe(
