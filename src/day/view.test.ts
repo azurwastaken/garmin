@@ -1266,6 +1266,9 @@ describe('a rest in the home’s words, and a session kept against it', () => {
   // Two hard ones, never on two days that follow; the first with the day Garmin's plan put in its name
   const THRESHOLD = { ...session('Seuil 3×10 - lun 07/12', { minutes: 50 }), id: 14 }
   const HILLS = { ...session('Côtes courtes', { minutes: 40 }), id: 15 }
+  // Two of one name as their rows say it
+  const FIRST = { ...session('Fractionné - lun 07/12', { minutes: 50 }), id: 16 }
+  const SECOND = { ...session('Fractionné', { minutes: 40 }), id: 17 }
   const TOMORROW = addDays(DAY, 1)
   // A run on every day of the week to come but these, in days from now
   const busyBut = (...free: ReadonlyArray<number>) =>
@@ -1452,6 +1455,48 @@ describe('a rest in the home’s words, and a session kept against it', () => {
       'Repos conseillé. Tu peux sauter «\u00A0Sortie longue\u00A0», «\u00A0Footing\u00A0» et «\u00A0Renfo B\u00A0». Aucun autre créneau ne convient cette semaine pour la sortie longue ni pour le renfo.',
       ['Sortie longue · Repos conseillé', 'Footing · Repos conseillé', 'Renfo B · Repos conseillé'],
     ],
+    // Their lengths tell two of one name apart, when they can
+    [
+      'none, two of one name',
+      inCalendar(FIRST, SECOND),
+      null,
+      'Repos conseillé. Tu peux reporter «\u00A0Fractionné\u00A0» (50 min) à demain et «\u00A0Fractionné\u00A0» (40 min) au jeudi 10 décembre.',
+      [
+        'Fractionné · Report conseillé · demain',
+        'Fractionné · Report conseillé · jeudi 10 décembre',
+      ],
+    ],
+    [
+      'the first of two of one name',
+      inCalendar(FIRST, SECOND),
+      16,
+      'La séance «\u00A0Fractionné\u00A0» (50 min) est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux reporter «\u00A0Fractionné\u00A0» (40 min) au jeudi 10 décembre.',
+      ['Fractionné · 50 min', 'Fractionné · Report conseillé · jeudi 10 décembre'],
+    ],
+    [
+      'the second of two of one name',
+      inCalendar(FIRST, SECOND),
+      17,
+      'La séance «\u00A0Fractionné\u00A0» (40 min) est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux reporter «\u00A0Fractionné\u00A0» (50 min) à demain.',
+      ['Fractionné · Report conseillé · demain', 'Fractionné · 40 min'],
+    ],
+    [
+      'the second of two alike',
+      inCalendar(FIRST, { ...SECOND, minutes: 50 }),
+      17,
+      'La séance «\u00A0Fractionné\u00A0» est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux reporter «\u00A0Fractionné\u00A0» à demain.',
+      ['Fractionné · Report conseillé · demain', 'Fractionné · 50 min'],
+    ],
+    [
+      'none, two of one name, the length of one unknown',
+      inCalendar(FIRST, { ...SECOND, minutes: null }),
+      null,
+      'Repos conseillé. Tu peux reporter «\u00A0Fractionné\u00A0» à demain et «\u00A0Fractionné\u00A0» au jeudi 10 décembre.',
+      [
+        'Fractionné · Report conseillé · demain',
+        'Fractionné · Report conseillé · jeudi 10 décembre',
+      ],
+    ],
     // Another entry of the calendar once moved
     [
       'moved since from another window',
@@ -1459,6 +1504,13 @@ describe('a rest in the home’s words, and a session kept against it', () => {
       11,
       'Repos conseillé. Tu peux reporter «\u00A0Renfo B\u00A0» au mercredi 9 décembre.',
       ['Renfo B · Report conseillé · mercredi 9 décembre'],
+    ],
+    [
+      'moved since, beside one of its name',
+      inCalendar(SECOND, { ...FIRST, id: 33, day: TOMORROW }),
+      16,
+      'Repos conseillé. Tu peux reporter «\u00A0Fractionné\u00A0» au jeudi 10 décembre.',
+      ['Fractionné · Report conseillé · jeudi 10 décembre'],
     ],
     [
       'the only one, moved since',

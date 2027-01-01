@@ -175,9 +175,9 @@ const sessionsOf = ({ kept, morning }: DayInput, proposal: boolean): Array<Sessi
 // session's, in the home's words, anything else in its own
 const decisionOf = ({ kept, morning }: DayInput) => {
   const rested = Arr.flatMap(leftOf(morning), (left): ReadonlyArray<Rested> => {
-    const { decided } = left
+    const { decided, session } = left
     return decided?.rule === 'red' || decided?.rule === 'ill'
-      ? [{ ...decided, kept: isKept(left, kept) }]
+      ? [{ ...decided, minutes: session.minutes, kept: isKept(left, kept) }]
       : []
   })
   return Arr.isReadonlyArrayEmpty(rested)

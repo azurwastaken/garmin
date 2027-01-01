@@ -319,8 +319,53 @@ layer(testLayer(Services))('the answer to the morning’s draft', (it) => {
     })
   )
 
-  // The only session of the day
+  // Two sessions of one name, or the only one of the day: what is said of one is never the other's
+  const FIRST = { ...RUN, name: 'Fractionné', minutes: 50 }
+  const SECOND = { ...FIRST, id: 12, minutes: 40 }
+  const SECOND_LEFT = {
+    decision: 'Repos conseillé. Tu peux reporter «\u00A0Fractionné\u00A0» au jeudi 10 décembre.',
+    lines: ['Fractionné · Report conseillé · jeudi 10 décembre'],
+    coach: NONE,
+  }
+  const MOVE_FIRST = inCalendar(SECOND, { ...FIRST, id: 33, day: TUESDAY })
   it.effect.each([
+    {
+      name: 'none yet, two of one name',
+      today: [FIRST, SECOND],
+      play: Effect.void,
+      expected: {
+        decision:
+          'Repos conseillé. Tu peux reporter «\u00A0Fractionné\u00A0» (50 min) à demain et «\u00A0Fractionné\u00A0» (40 min) au jeudi 10 décembre.',
+        lines: [
+          'Fractionné · Report conseillé · demain',
+          'Fractionné · Report conseillé · jeudi 10 décembre',
+        ],
+        coach: ['Brouillon du coach'],
+      },
+    },
+    {
+      name: 'kept beside one of its name, the calendar’s order changed',
+      today: [FIRST, SECOND],
+      play: Effect.andThen(KEEP, inCalendar({ ...SECOND, id: 5 }, FIRST)),
+      expected: {
+        decision:
+          'La séance «\u00A0Fractionné\u00A0» (50 min) est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux reporter «\u00A0Fractionné\u00A0» (40 min) à demain.',
+        lines: ['Fractionné · Report conseillé · demain', 'Fractionné · 50 min'],
+        coach: NONE,
+      },
+    },
+    {
+      name: 'moved beside one of its name',
+      today: [FIRST, SECOND],
+      play: Effect.andThen(MOVE_FIRST, CLOSE),
+      expected: SECOND_LEFT,
+    },
+    {
+      name: 'moved beside one of its name, then kept in another window',
+      today: [FIRST, SECOND],
+      play: Effect.andThen(MOVE_FIRST, KEEP),
+      expected: SECOND_LEFT,
+    },
     {
       name: 'moved, the only one of the day',
       today: [RUN],

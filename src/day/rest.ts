@@ -6,12 +6,15 @@ import { KIND_LABEL, sessionSaid } from '../morning/decision.ts'
 import type { SessionDecision } from '../morning/decision.ts'
 import type { Morning } from '../morning/morning.ts'
 
+import { lengthWords } from './words.ts'
+
 // What the home says of a day the morning rests whole (a red light, an illness), without I/O: its
 // sentences are all here, put together by what each session left can do. The morning's own (decision.ts)
 // is left to those who say it as it is.
 
 // One of today's sessions left; kept: its owner keeps it today against the advice
 export interface Rested extends Pick<SessionDecision, 'kind' | 'move_to' | 'name'> {
+  readonly minutes: number | null
   readonly kept: boolean
 }
 type Sessions = ReadonlyArray<Rested>
@@ -20,13 +23,23 @@ type Today = Pick<Morning, 'day' | 'status'>
 // Before what can be done; an illness said above it says the rest already (brief.ts)
 export const REST_ADVISED = 'Repos conseillé. '
 
-// As its row names it
-const nameOf = ({ name }: Rested) => quoted(sessionName(name))
+const lengthOf = ({ minutes }: Rested) => (minutes === null ? '' : ` (${lengthWords(minutes)})`)
+
+// As its row names it, and by its length too when that tells it from another of its name
+const namedIn = (left: Sessions) => (session: Rested) => {
+  const name = sessionName(session.name)
+  const lengths = Arr.map(
+    Arr.filter(left, (other) => sessionName(other.name) === name),
+    lengthOf
+  )
+  const differ = Arr.dedupe(lengths).length > 1 && !Arr.contains(lengths, '')
+  return `${quoted(name)}${differ ? lengthOf(session) : ''}`
+}
 
 // A session kept: by its kind beside another, by its name when they are of the same kind
-const stillPlanned = (kept: Rested, others: Sessions) => {
+const stillPlanned = (kept: Rested, others: Sessions, name: string) => {
   const mine = Arr.some(others, ({ kind }) => kind === kept.kind)
-    ? `La séance ${nameOf(kept)}`
+    ? `La séance ${name}`
     : `Ta ${Arr.isReadonlyArrayEmpty(others) ? 'séance' : sessionSaid(kept.kind)}`
   return `${mine} est toujours prévue aujourd’hui. Le repos reste conseillé.`
 }
@@ -53,6 +66,7 @@ const whose = (full: Sessions, left: Sessions) => {
 
 // « Tu peux reporter « Sortie longue » à demain et sauter « Footing ». »
 const canDo = (others: Sessions, left: Sessions, today: Today) => {
+  const nameOf = namedIn(left)
   const [putOff, skipped] = Arr.partition(others, (session) => {
     const when = whenOf(session, today)
     return when === null ? Result.fail(session) : Result.succeed({ name: nameOf(session), when })
@@ -84,6 +98,6 @@ export const restSaid = (left: Sessions, today: Today): ReadonlyArray<string> =>
   if (kept === undefined) {
     return [REST_ADVISED, canDo(others, left, today)]
   }
-  const still = stillPlanned(kept, others)
+  const still = stillPlanned(kept, others, namedIn(left)(kept))
   return [Arr.isReadonlyArrayEmpty(others) ? still : `${still} ${canDo(others, left, today)}`]
 }
