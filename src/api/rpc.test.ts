@@ -1,4 +1,4 @@
-import { describe, expect, layer } from '@effect/vitest'
+import { describe, expect, layer, test } from '@effect/vitest'
 import {
   Context,
   Effect,
@@ -124,6 +124,38 @@ const run = <A, E, R>(client: EitherClient, use: (client: Client) => Effect.Effe
 // Only these optional parts on
 const parts = (client: EitherClient, features: ReadonlyArray<Feature>) =>
   run(client, (api) => api.SaveSettings({ theme: 'classic', features }))
+
+// Read by its call's own schema before anything is done: what cannot be reaches no file
+describe('what the calls of the meals and of the body take', () => {
+  const day = '2026-05-03'
+  const portion = {
+    nutrients: { kcal: 380, carb_g: 65, protein_g: 12, fat_g: 8 },
+    quantity: { amount: 50, per: 100, unit: 'g' },
+  }
+  const edit = {
+    day,
+    id: `${day}T08:00:00.000Z`,
+    was: { amount: 50, unit: 'g', nutrients: null },
+    portion,
+  }
+  test.for<[string, object, object]>([
+    // The id of a food of Yazio's, which is in no file of the diary
+    ['EditFood', { id: 'a-food-of-yazio' }, edit],
+    [
+      'EditFood',
+      { portion: { ...portion, quantity: { ...portion.quantity, amount: 5001 } } },
+      edit,
+    ],
+    ['RepeatMeal', { meal: 'brunch' }, { day, meal: 'lunch' }],
+    ['FindProduct', { code: '2012345678904' }, { code: '2012345678903' }],
+    ['SetGain', { gain: { min: 0.25, max: 0.15 } }, { gain: { min: 0.15, max: 0.25 } }],
+    ['SaveMeasurements', { change: { waist: 770 } }, { day, change: { waist: 77 } }],
+    ['EraseMeasurements', { was: { day } }, { was: { day, waist: 77 } }],
+  ])('%s refuses %o', ([call, wrong, payload]) => {
+    const takes = Schema.is(WebRpcs.requests.get(call)?.payloadSchema ?? Schema.Never)
+    expect([takes(payload), takes({ ...payload, ...wrong })]).toStrictEqual([true, false])
+  })
+})
 
 // The real clock: what is logged is logged now, and shown today
 layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })((test) => {

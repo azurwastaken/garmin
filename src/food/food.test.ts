@@ -442,15 +442,17 @@ describe('a meal copied', () => {
     expect(copied(next, [{ ...banana, name: 'BANANE ' }, yoghurt])).toStrictEqual(ALREADY)
   })
 
-  test('with one of its foods there, or another amount of one, the whole meal is copied', () => {
+  test('with one of its foods there, or another amount or unit of one, the whole meal is copied', () => {
     const { next } = Result.getOrThrow(copied(null, [yoghurt]))
     expect(names(Result.getOrThrow(copied(next, [yoghurt, banana])).next)).toStrictEqual([
       'Yaourt nature',
       'Yaourt nature',
       'Banane',
     ])
-    const pot = { ...yoghurt, amount: 250 }
-    expect(names(Result.getOrThrow(copied(next, [pot])).next)).toHaveLength(2)
+    for (const other of [{ amount: 250 }, { unit: 'ml' }]) {
+      const pot = { ...yoghurt, ...other }
+      expect(names(Result.getOrThrow(copied(next, [pot])).next)).toHaveLength(2)
+    }
   })
 
   test('two of the same are two: with one there, both are copied', () => {

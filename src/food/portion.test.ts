@@ -138,9 +138,9 @@ describe('an entry for 100 g, and back', () => {
       },
     ],
     [
-      'two portions, its unknown fat still unknown',
+      'two portions, its unknown fat still unknown, a space typed there',
       SOUP,
-      { amount: '2' },
+      { amount: '2', fat: ' ' },
       {
         amount: 2,
         unit: 'portion',
@@ -202,6 +202,7 @@ describe('what is wrong, by its field', () => {
     [{ amount: '0' }, { field: 'amount', words: AMOUNT }],
     [{ amount: '-20' }, { field: 'amount', words: AMOUNT }],
     [{ amount: 'un bol' }, { field: 'amount', words: AMOUNT }],
+    [{ amount: '0,05' }, { field: 'amount', words: 'La quantité va de 0,1 à 5 000.' }],
     [{ amount: '6000' }, { field: 'amount', words: 'La quantité va de 0,1 à 5 000.' }],
     [{ kcal: '' }, { field: 'kcal', words: LABEL }],
     [{ kcal: '-1' }, { field: 'kcal', words: LABEL }],
@@ -230,7 +231,7 @@ describe('what is wrong, by its field', () => {
 
   test.for<[Partial<TypedPortion>, Wrong['field']]>([
     [{ kcal: '20000' }, 'kcal'],
-    [{ protein: '2000' }, 'protein'],
+    [{ protein: '2000', carb: '2000' }, 'protein'],
     [{ carb: '2000', fat: '2000' }, 'carb'],
   ])('a whole dish with %o: past what a food can hold', ([changes, field]) => {
     expect(typed(knownOf(DISH), changes)).toStrictEqual(
