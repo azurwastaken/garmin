@@ -848,6 +848,7 @@ describe('À mon sujet', () => {
       yield* play.type(field, 'Je cours le matin.')
       yield* play.click(button('Ajouter'))
       yield* turned
+      yield* play.expect(button('Ajouter')).toBeFocused()
       yield* play.expect(field).toHaveValue('Je cours le matin.')
       yield* play.expect(held).toHaveCount(4)
       // And on the list, its form left
