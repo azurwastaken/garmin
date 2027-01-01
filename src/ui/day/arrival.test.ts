@@ -187,12 +187,17 @@ describe('a message of the coach', () => {
     })
   )
 
-  test.live('leads to the check-in’s title, on its own address too', () =>
+  test.live.each([
+    { from: 'the home', address: '/', given: false },
+    // Which gives it the focus once already, on arrival
+    { from: 'its own address', address: `/?bilan=${DAY}#bilan`, given: true },
+  ])('leads to the check-in’s title, from $from', ({ address, given }) =>
     Effect.gen(function* () {
       const link = `.coach-message ${LINK}`
-      const app = { home: 'dial', clock: '14:00', coach: [evening], shown: link } as const
-      const container = yield* arrive(`/?bilan=${DAY}#bilan`, app)
-      yield* until(() => document.activeElement === title())
+      const app = { home: 'dial', clock: '20:40', coach: [evening], shown: link } as const
+      const container = yield* arrive(address, app)
+      yield* until(() => (document.activeElement === title()) === given)
+      assert.strictEqual(document.activeElement === title(), given)
       follow(container, link)
       yield* until(() => container.querySelector(link) === null)
       yield* until(() => document.activeElement === title())
