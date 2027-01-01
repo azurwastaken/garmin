@@ -163,7 +163,7 @@ describe('where it stands', () => {
     { clock: '20:40', day: DAY, title: 'À venir', goals: [piano()], features: ['today', 'goals'] },
     { clock: '00:10', day: TUESDAY, title: 'Cette nuit', goals: [], features: ['journal'] },
   ] as const)(
-    'has its times beside the letter: $title',
+    'has its times beside the letter: $title, $features',
     ({ clock, day, title, goals, features }) => {
       const view = viewAt(clock, day, goals, { readings: readings(null), night: null })
       return Effect.gen(function* () {
