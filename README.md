@@ -374,7 +374,7 @@ topics follow the parts that are on, like the tools.
   track, too fast, slow, stalled or not enough weigh-ins;
   the status period that covers the day, if any. Then the day's supplements by moment and each nutrient's daily average against its EFSA upper
   limit; the peak weight (the last 14 days' lean mass at 10–13 % body fat, and the range under the
-  scale's ±5 points of error) and the day's target, each with its gap and dates at the plan's pace;
+  scale's ±5 points of error) and the day's target, each with its gap and dates at the pace under way;
   the levers, ranked, each with its number and window from your data; what you ate that day, by meal,
   and over the week, from the app's own diary and Yazio's, and the mean of the protein eaten over the
   28 days before, once 7 of them are noted whole enough; and a day of meal ideas for the target (CIQUAL's kcal and
@@ -983,7 +983,8 @@ folded.
   - The last weigh-in; the protein eaten a day over 28 days; the body's measurements, a sheet a day,
     each part against the last time it was taken.
   - The peak weight: a range from the lean mass, with the scale's error, the gap and the dates at
-    the plan's pace, the plan's target as the near step, the 10 % floor; and the ranked levers.
+    the pace under way, the day's target as the near step (a gain's own until a deficit begins), the
+    10 % floor; and the ranked levers.
   - Fat and muscle mass.
 - `/cafe`: caffeine: today's card and its curve to bedtime, 30 days of mg and of last coffees
   against the cut-off; the nights compared once there are 10 a side are on `/analyses` (here while
