@@ -499,6 +499,30 @@ describe('the product', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('is added once when a meal is tapped while it is sent', () => {
+    const { diary } = shopOf()
+    const { layer, server, logged } = appOver(`${ADDRESS}?day=${YESTERDAY}`, diary)
+    server.write = '2 seconds'
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* search(play, YOGHURT)
+      const meal = (name: string) => HtmlLocator.role('radio', { name })
+      yield* play.click(meal('Déjeuner'))
+      yield* play.type(AMOUNT, '125')
+      yield* play.submit(AMOUNT)
+      yield* play.click(meal('Dîner'))
+      yield* play.expect(ADD).toHaveAttribute('aria-disabled', 'true')
+      yield* play.expect(meal('Déjeuner')).toBeChecked()
+      yield* play.submit(AMOUNT)
+      yield* TestClock.adjust('2 seconds')
+      yield* play.expect(title('Repas')).toExist()
+      assert.deepStrictEqual(
+        Arr.map(logged, ({ meal: into }) => into),
+        ['lunch']
+      )
+    }).pipe(over(layer))
+  })
+
   test.effect('refused, it says why until something is typed again, and keeps what was', () => {
     const { diary } = shopOf(undefined, {
       LogFood: () => Effect.fail(new Refused({ status: 400, message: 'Ce jour est à venir.' })),

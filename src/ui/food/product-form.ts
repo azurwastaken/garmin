@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Array as Arr, Schema } from 'effect'
 import { Command, Component, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -62,7 +62,11 @@ const ProductFormNoDeps = Html.component({
   init: ($) => ({ meal: $.props.meal, sent: SentJson.Typing() }),
   update: ($, message) => {
     const { product, day } = $.props
-    const { meal } = $.model
+    const { meal, sent } = $.model
+    // While it is on its way, only what it answers changes anything
+    if (sent._tag === 'Sending' && !Arr.contains(['Logged', 'Failed'], message._tag)) {
+      return $.model
+    }
     return ProductMessage.match(message, {
       Portioned: ({ portion }) =>
         day !== null && meal === null
