@@ -27,6 +27,7 @@ import { Weather } from './weather.ts'
 const READ_AT = Date.parse('2027-01-01T02:13:24Z')
 const BERLIN = roundedPlace({ latitude: 52.52, longitude: 13.41 })
 const WHOLE = ['3 prochaines heures', '5 °C', 'Pluie 5 %', 'Vent 17 km/h', 'Air bon']
+const LAST = ['3 prochaines heures', '4 °C', 'Pluie 3 %', 'Vent 16 km/h', 'Air moyen']
 
 interface Answer {
   readonly status: number
@@ -130,7 +131,8 @@ describe('the weather asked of Open-Meteo', () => {
         assert.deepStrictEqual(yield* Effect.all([read, read], { concurrency: 2 }), [WHOLE, WHOLE])
         assert.strictEqual(asked.length, 4)
         yield* TestClock.adjust('179 minutes')
-        yield* read
+        // The same answer, over the three hours that follow now
+        assert.deepStrictEqual(yield* read, LAST)
         assert.strictEqual(asked.length, 4)
         yield* TestClock.adjust('2 minutes')
         yield* read
@@ -206,7 +208,9 @@ describe('the place on the server', () => {
         yield* set(BERLIN)
         assert.deepStrictEqual(yield* read, WHOLE)
         assert.strictEqual(asked.length, 4)
-        yield* set(null)
+        // Read while it is forgotten, the place is not kept by that reader either
+        yield* Effect.all([set(null), read], { concurrency: 2 })
+        assert.isNull(yield* read)
       }).pipe(over(started))
       assert.strictEqual(yield* fs.readFileString(file), 'null\n')
       assert.isNull(yield* place.pipe(over(started)))
@@ -233,8 +237,10 @@ describe('the place on the server', () => {
       const { file, fs, started } = yield* world
       yield* Effect.gen(function* () {
         yield* set(BERLIN)
+        assert.deepStrictEqual(yield* read, WHOLE)
         const leaving = yield* Effect.forkChild(set(null), { startImmediately: true })
         yield* Fiber.interrupt(leaving)
+        assert.isNull(yield* read)
         assert.isNull(yield* Weather.use((weather) => weather.place))
         assert.strictEqual(yield* fs.readFileString(file), 'null\n')
       }).pipe(over(started))

@@ -111,7 +111,9 @@ describe('the weather of the outings in the settings', () => {
       yield* s.expect(toggle).toBeChecked(false)
       yield* s
         .expect(Locator.className('weather-card'))
-        .toHaveText(/à Open-Meteo une position arrondie à 0,05° près.*toutes les trois heures/u)
+        .toHaveText(
+          /à Open-Meteo une position arrondie à 0,05° près.*exacte reste sur cet appareil.*toutes les trois heures/u
+        )
       yield* s.expect(Locator.text('La localisation sera demandée à l’activation.')).toExist()
       assert.strictEqual(asked.length, 0)
       yield* s.click(toggle)
@@ -134,11 +136,13 @@ describe('the weather of the outings in the settings', () => {
       return Effect.gen(function* () {
         const s = yield* HtmlPlay.make(WeatherCard, {})
         yield* s.expect(status).toHaveText('')
+        yield* s.focus(toggle)
         yield* s.click(toggle)
         asked[0]?.refused({ code: 1 })
         yield* s.expect(status).toHaveText(REFUSED)
         yield* s.expect(icon).toExist()
         yield* s.expect(toggle).toBeChecked(false)
+        yield* s.expect(toggle).toBeFocused()
         assert.deepStrictEqual(server.sent, [])
         assert.strictEqual(asked.length, 1)
         yield* s.click(toggle)
@@ -220,7 +224,7 @@ describe('the weather of the outings in the settings', () => {
   })
 
   test.effect('asked again, waits for its new answer, whatever becomes of the first', () => {
-    const { server, asked, layer } = worldOf()
+    const { server, asked, layer } = worldOf({ way: '1 second' })
     return Effect.gen(function* () {
       const s = yield* HtmlPlay.make(WeatherCard, {})
       yield* s.click(toggle)
@@ -229,8 +233,11 @@ describe('the weather of the outings in the settings', () => {
       // The first one's ten seconds are over
       asked[0]?.refused({ code: 3 })
       yield* s.expect(status).toHaveText('')
+      // Nor does the « off » between the two, once it went
+      yield* TestClock.adjust('2 seconds')
       asked[1]?.found({ coords: EXACT })
       yield* s.expect(zone).toExist()
+      yield* TestClock.adjust('2 seconds')
       assert.deepStrictEqual(server.sent, [null, PARIS])
     }).pipe(over(layer))
   })
