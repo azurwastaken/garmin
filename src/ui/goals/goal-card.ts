@@ -388,6 +388,8 @@ const GoalCardNoDeps = Html.component({
   name: 'GoalCard',
   props: Schema.Struct({
     goal: Json<GoalView>(),
+    // When it was read, epoch ms
+    at: Schema.Finite,
     today: Schema.String,
     metrics: Json<ReadonlyArray<Metric>>(),
     assistant: Schema.Boolean,
@@ -525,7 +527,7 @@ const GoalCardNoDeps = Html.component({
     })
   },
   view: (h, model) => {
-    const { goal, today, metrics, assistant, season, asked, progression } = h.props
+    const { goal, at, today, metrics, assistant, season, asked, progression } = h.props
     const { pending, error, notice } = model
     const { followed, measure } = goal
     const verdict = followed?.verdict ?? null
@@ -604,6 +606,7 @@ const GoalCardNoDeps = Html.component({
             ActionBlock(h, {
               goal: goal.id,
               row,
+              at,
               today,
               nudge: followed?.nudge ?? null,
               step:

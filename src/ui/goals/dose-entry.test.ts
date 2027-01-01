@@ -58,6 +58,7 @@ const Page = Html.component({
               state: day.state,
               since: row.since,
               ease: h.props.ease,
+              at: 0,
             },
           },
         })

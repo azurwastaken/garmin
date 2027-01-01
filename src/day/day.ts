@@ -53,11 +53,12 @@ export type MomentPlace = 'day' | 'sport' | 'meals' | 'health' | 'ahead'
 
 // The dose of a goal's action today: what a time of it asks, how much of it is noted and what that
 // makes of the day; since: the first day it can be noted for; ease: on a hard day, why its short
-// version is enough
+// version is enough; at: when it was read, epoch ms, which a reading that changes nothing else changes
 export interface DoseToday extends Pick<ActionDay, 'amount' | 'state'> {
   readonly asked: Dose
   readonly since: string
   readonly ease: string | null
+  readonly at: number
 }
 
 // What a tap on a moment's box writes: ChangeThing (done), or TickAction (today); dose: null for an

@@ -1082,7 +1082,13 @@ describe('a goal’s action with a dose, today', () => {
           of: 'action',
           goal: ID,
           action: ID,
-          dose: { asked: DOSE, since: '2026-11-02', ease: null, ...dose },
+          dose: {
+            asked: DOSE,
+            since: '2026-11-02',
+            ease: null,
+            at: dayInput({ clock: '12:00' }).at,
+            ...dose,
+          },
         },
       },
     })

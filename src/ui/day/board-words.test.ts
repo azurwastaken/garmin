@@ -102,6 +102,7 @@ describe('the tiles’ words', () => {
           state: 'kept',
           since: '2026-11-16',
           ease: null,
+          at: 0,
         },
       },
     })

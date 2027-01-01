@@ -149,6 +149,32 @@ describe('GoalsPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('takes back what was noted here once it is read so, not read before', () => {
+    let isCut = false
+    const { calls } = goalsTrackerOf([PLAYING])
+    const { layer } = page(
+      [],
+      {},
+      {
+        ...calls,
+        Goals: () =>
+          isCut ? Effect.fail(new Refused({ status: 500, message: 'Coupé.' })) : calls.Goals(),
+      }
+    )
+    return Effect.gen(function* () {
+      const play = yield* pageOf()
+      isCut = true
+      yield* play.click(button('Fait (45 min)'))
+      yield* play.expect(button('Annuler')).toExist()
+      // Taken back from elsewhere: the next reading is the same as the last one
+      yield* calls.TickAction({ id: PIANO, action: PLAY, day: TODAY, done: false })
+      isCut = false
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(button('Fait (45 min)')).toExist()
+      yield* play.expect(button('Annuler')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
   test.effect('lists the open goals beside the one shown, and a new one', () => {
     const { layer } = page([READING, WALKING])
     return Effect.gen(function* () {

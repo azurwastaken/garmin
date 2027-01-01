@@ -1,4 +1,4 @@
-import { Array as Arr, Effect, Result } from 'effect'
+import { Array as Arr, Clock, Effect, Result } from 'effect'
 
 import { Refused } from '../../api/rpcs.ts'
 import type { GoalsView } from '../../api/views.ts'
@@ -362,7 +362,8 @@ export const goalsTrackerOf = (initial: GoalList, over: Partial<GoalsView> = {})
       called.push([tag, payload])
       return handle(payload)
     }
-  const view = (): GoalsView => ({
+  const view = (at: number): GoalsView => ({
+    at,
     today: TODAY,
     goals: goalViews(goals, () => ({ ...known, today: over.today ?? TODAY })),
     metrics: METRICS,
@@ -372,7 +373,7 @@ export const goalsTrackerOf = (initial: GoalList, over: Partial<GoalsView> = {})
     ...over,
   })
   const calls = {
-    Goals: () => Effect.sync(view),
+    Goals: () => Effect.map(Clock.currentTimeMillis, view),
     CreateGoal: record('CreateGoal', (input: Parameters<NonNullable<Calls['CreateGoal']>>[0]) =>
       Effect.suspend(() => answer(createdGoal(goals, input, AT)))
     ),

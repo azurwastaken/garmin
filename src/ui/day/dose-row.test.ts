@@ -61,7 +61,7 @@ const playing = (dose: Pick<DoseToday, 'amount' | 'state'>, until: Until): Momen
       of: 'action',
       goal: PIANO,
       action: PLAY,
-      dose: { asked: ASKED, since: '2026-11-16', ease: null, ...dose },
+      dose: { asked: ASKED, since: '2026-11-16', ease: null, at: 0, ...dose },
     },
   }),
   state: dose.state === 'open' ? until : 'done',
@@ -227,7 +227,7 @@ describe('an action with a dose on the home', () => {
       yield* play
         .expect(left)
         .toHaveAttribute('href', AppRoute.Guided.href({ search: { goal: PIANO, action: PLAY } }))
-      const dose = { asked, since: '2026-11-16', ease: null, ...OPEN }
+      const dose = { asked, since: '2026-11-16', ease: null, at: 0, ...OPEN }
       const tick = { of: 'action', goal: PIANO, action: PLAY, dose } as const
       server.view = {
         ...server.view,

@@ -45,6 +45,8 @@ import {
 interface Block<M> {
   readonly goal: GoalView['id']
   readonly row: ActionAdherence
+  // When it was read, epoch ms
+  readonly at: number
   readonly today: string
   // What the card says to do next, about this action or another
   readonly nudge: Nudge | null
@@ -234,7 +236,7 @@ const Compact = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek) => {
 }
 
 const Dosed = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek, dose: Dose) => {
-  const { goal, row, today, step } = block
+  const { goal, row, at, today, step } = block
   const { action } = row
   const now = Arr.last(row.days)
   const { amount, state } = Option.getOrElse(now, () => ({ amount: null, state: 'open' as const }))
@@ -251,7 +253,7 @@ const Dosed = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek, dose: Dose) =>
           detail: `${action.per_week} fois par semaine · ${Str.capitalize(action.cue)}`,
           href: null,
           today,
-          dose: { asked: dose, since: row.since, amount, state, ease: null },
+          dose: { asked: dose, since: row.since, amount, state, ease: null, at },
         },
       }),
       Measures(h, block, week),

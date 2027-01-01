@@ -208,7 +208,7 @@ const easeWords = (hard: HardDay, { short, unit }: Dose): string => {
 // Each action of the open goals done today, or still asked by its week, the one /semaine counts
 const actionsOf = (
   open: ReadonlyArray<GoalView>,
-  today: string,
+  { today, at }: Pick<DayView, 'today' | 'at'>,
   hard: HardDay | null
 ): Array<ActionToday> =>
   Arr.flatMap(open, (goal) =>
@@ -237,6 +237,7 @@ const actionsOf = (
                   amount,
                   state,
                   ease: hard && easeWords(hard, dose),
+                  at,
                 },
               },
             ],
@@ -471,7 +472,7 @@ export const dayViewOf = (input: DayInput): DayView => {
     meals: input.food === null ? null : mealsOf(input.food.eaten),
     ...caffeineOf(input.caffeine),
     things: input.things ?? [],
-    actions: actionsOf(open, today, hardDayOf(input, sleep_s)),
+    actions: actionsOf(open, { today, at: input.at }, hardDayOf(input, sleep_s)),
     weigh: input.scale && !input.weighed,
     bed,
     dinner_by: todayOn ? dinnerBy(input.sleep_plan) : null,

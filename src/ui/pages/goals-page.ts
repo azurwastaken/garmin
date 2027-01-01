@@ -146,6 +146,7 @@ const Loaded = (
                   key: one.id,
                   props: {
                     goal: one,
+                    at: view.at,
                     today: view.today,
                     metrics: view.metrics,
                     assistant: view.assistant,

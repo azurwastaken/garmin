@@ -58,6 +58,7 @@ const Page = Html.component({
               state: day.state,
               since: row.since,
               ease: null,
+              at: 0,
             },
           },
         })
@@ -98,6 +99,7 @@ const serverOf = (start: Partial<Server> = {}) => {
         server.cut
           ? refused('Coupé.')
           : Effect.succeed({
+              at: 0,
               today: server.today,
               goals: [viewOf(server.goal, { today: server.today })],
               metrics: METRICS,
