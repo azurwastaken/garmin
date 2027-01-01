@@ -7,6 +7,7 @@ import { HtmlLocator } from 'effect/ui/html/testing'
 import { Locator } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
+import { Refused } from '../../api/rpcs.ts'
 import {
   appOver,
   BANANA,
@@ -175,6 +176,37 @@ describe('leaving', () => {
       yield* isHeld
       yield* TestClock.adjust('10 seconds')
       yield* play.expect(notice).toHaveText('Petit-déjeuner recopié pour aujourd’hui.')
+    }).pipe(over(layer))
+  })
+
+  test.effect('left while it is sent, it is ready to be sent again by the way forward', () => {
+    let calls = 0
+    const cut = diaryOf(
+      [YOGHURT],
+      {},
+      {
+        RepeatMeal: () =>
+          Effect.suspend(() => {
+            calls += 1
+            return calls === 1
+              ? Effect.never
+              : Effect.fail(new Refused({ status: 500, message: 'boom' }))
+          }),
+      }
+    )
+    const { layer, history } = appOver('/repas', cut)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* router.navigate(ADDRESS)
+      yield* play.submit(AGAIN)
+      yield* play.expect(AGAIN).toHaveAttribute('aria-disabled', 'true')
+      yield* router.back
+      yield* play.expect(title('Repas')).toExist()
+      history.go(1)
+      yield* play.expect(AGAIN).toHaveAttribute('aria-disabled', false)
+      yield* play.submit(AGAIN)
+      yield* play.expect(alert).toHaveText('boom')
     }).pipe(over(layer))
   })
 

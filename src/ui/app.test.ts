@@ -490,13 +490,25 @@ describe('App', () => {
     }).pipe(over(appAt(url, { theme: 'classic', features: [on] })))
   )
 
-  test.effect.each(['/repas', '/bilans', '/memoire', '/objectifs', '/progression'])(
-    'answers %s as not found while its part is off',
-    (url) =>
-      Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-        yield* play.expect(HtmlLocator.role('heading', { name: 'Page introuvable' })).toExist()
-      }).pipe(over(appAt(url, { theme: 'classic', features: [] })))
+  test.effect.each([
+    '/repas',
+    '/repas/2026-12-20/aliment/2026-12-20T07%3A10%3A00.000Z',
+    '/repas/2026-12-20/refaire/lunch',
+    '/repas/code',
+    '/nutrition/phase',
+    '/nutrition/proteines',
+    '/nutrition/mensurations',
+    '/nutrition/mensurations/noter',
+    '/nutrition/mensurations/waist',
+    '/bilans',
+    '/memoire',
+    '/objectifs',
+    '/progression',
+  ])('answers %s as not found while its part is off', (url) =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Page introuvable' })).toExist()
+    }).pipe(over(appAt(url, { theme: 'classic', features: [] })))
   )
 
   test.effect.each([

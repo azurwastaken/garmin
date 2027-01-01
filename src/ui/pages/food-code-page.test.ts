@@ -157,6 +157,16 @@ describe('the camera', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('names each step by its title, described by its lead', () => {
+    const { diary } = shopOf()
+    const { layer } = appOver(ADDRESS, diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.expect(TYPING).toHaveAttribute('aria-describedby', 'code-lead')
+      yield* play.expect(Locator.attr('id', 'code-lead')).toHaveText('Code-barres')
+    }).pipe(over(layer))
+  })
+
   test.effect('without it, the code is typed, and why is said', () => {
     const { diary } = shopOf()
     const { layer } = appOver('/repas', diary)
