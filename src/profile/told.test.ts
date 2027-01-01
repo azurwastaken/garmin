@@ -70,6 +70,8 @@ const asked = Effect.fnUntraced(function* (
   // What the sentence beside the button said of them
   said: { readonly about?: boolean }
 ) {
+  yield* TestClock.setTime(AT)
+  yield* put('profile.json', yield* encodeFacts(marks))
   const api = yield* client
   yield* api.SaveSettings({ theme: 'classic', features: FEATURES })
   const goal = yield* api.CreateGoal({
@@ -142,8 +144,6 @@ layer(
   describe('what leaves for Claude of the owner', () => {
     test.effect('is what each question says it is, and never what waits', () =>
       Effect.gen(function* () {
-        yield* TestClock.setTime(AT)
-        yield* put('profile.json', yield* encodeFacts(marks))
         const runs = yield* asked(FEATURES, { about: true })
         expect({
           answers: toldIn(runs.answers),
