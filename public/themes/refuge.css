@@ -1164,6 +1164,11 @@
   :root .day-board > .thread {
     grid-area: 3 / 2 / span 3;
   }
+  /* A row lower, under the lantern */
+  :root .home:has(> .lantern) .day-board::before,
+  :root .home:has(> .lantern) :is(.dial, .day-board > .thread) {
+    grid-row-start: 4;
+  }
 }
 @media (min-width: 1024px) {
   /* The day at one side; at the other what has no hour, the figures, the goals and the journal */
