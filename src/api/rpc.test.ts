@@ -336,6 +336,47 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
       }).pipe(Effect.scoped)
     )
 
+    test.effect('feeds the lantern with a food, a day spent ill and a goal’s action', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['today', 'game', 'goals', 'nutrition'])
+        const shown = run(client, (api) => api.Day())
+        const { today } = yield* shown
+        const [before, yesterday] = [addDays(today, -2), addDays(today, -1)]
+        const banana = {
+          name: 'Banane',
+          nutrients: { kcal: 89, carb_g: 23, protein_g: 1, fat_g: 0 },
+          quantity: { amount: 120, per: 100, unit: 'g' as const },
+        }
+        const [food, goal, tick] = yield* run(client, (api) =>
+          Effect.gen(function* () {
+            const logged = yield* api.LogFood({ day: before, meal: 'lunch', foods: [banana] })
+            yield* api.SetStatus({ from: yesterday, to: yesterday, kind: 'ill', note: 'un rhume' })
+            const none = { why: null, by: null, measure: null }
+            const { id } = yield* api.CreateGoal({ title: 'Cuisiner', ...none })
+            const soup = { text: 'Une soupe', cue: 'le soir', per_week: 7, check: null }
+            const plan = { name: 'Le soir', why: null, actions: [soup] }
+            const { method } = yield* api.StartMethod({ id, plan })
+            const action = yield* Effect.fromNullishOr(method?.actions[0]?.id)
+            const done = { id, action, day: today }
+            yield* api.TickAction({ ...done, done: true })
+            return [logged.foods[0]?.id, id, done] as const
+          })
+        )
+        const { goals, lantern } = yield* shown
+        expect(Arr.map(goals, ({ id }) => id)).toContain(goal)
+        expect(lantern).toMatchObject({ days: 2, stage: 1 })
+        const id = yield* decodeInstant(food)
+        yield* run(client, (api) =>
+          Effect.all([
+            api.DeleteFood({ day: before, id }),
+            api.DeleteStatus({ from: yesterday, kind: 'ill' }),
+            api.TickAction({ ...tick, done: false }),
+          ])
+        )
+        yield* parts(client, [])
+      })
+    )
+
     test.effect(
       'saves a blood test, shows it with its levels, deletes it; reads nothing without Claude',
       () =>

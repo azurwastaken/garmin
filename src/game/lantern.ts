@@ -124,8 +124,7 @@ export const litDays = (reads: LanternReads): ReadonlyArray<DayState> => {
   const evening = nightBefore(wall)
   const held = new Set([...meals, ...Arr.flatMap(goals, heldDays)])
   const asked = Map.groupBy(Arr.flatMap(goals, daysOfGoal(evening)), ({ day }) => day)
-  const known = Arr.filter([...asked.keys(), ...held], (day) => day <= today)
-  const span = { from: Arr.reduce(known, today, earlierDay), to: today }
+  const span = { from: Arr.reduce([...asked.keys(), ...held], today, earlierDay), to: today }
   const off = new Set([...restingDays(statuses, span, false), ...awayDays(statuses, span).keys()])
   const stateOn = (day: string): DayState => {
     if (held.has(day)) {

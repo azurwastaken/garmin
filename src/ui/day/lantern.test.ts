@@ -51,21 +51,44 @@ describe('the lantern on the home', () => {
           html,
           new RegExp(`class="${before}[^"]*".*class="lantern".*class="${after}[^"]*"`, 'su')
         )
+        // Its sentence says all of it: a screen reader has nothing of its lamp
+        assert.match(html, /<svg[^>]* class="lantern-lamp"[^>]* aria-hidden="true"/u)
         assert.include(html, '<figcaption>Deux jours tenus de suite.</figcaption>')
         assert.notInclude(yield* pageOf(home, theme, null), 'class="lantern"')
       })
     )
   }
 
-  test.effect('keeps its halo inside its drawing, the beacon’s too', () =>
+  // What is drawn of a stage: its halo, the size of its flame, its rays
+  const lampOf = (stage: 0 | 1 | 2 | 3 | 4) =>
+    Effect.map(pageOf('dial', 'classic', { ...LIT, stage }), (html) => {
+      const lamp = /<svg[^>]* class="lantern-lamp".*?<\/svg>/su.exec(html)?.[0] ?? ''
+      const figure = (pattern: RegExp) => Number(pattern.exec(lamp)?.[1])
+      const [x, y, r] = [
+        figure(/ cx="([\d.]+)"/u),
+        figure(/ cy="([\d.]+)"/u),
+        figure(/ r="([\d.]+)"/u),
+      ]
+      return {
+        halo: r,
+        margin: Math.min(x - r, y - r, 160 - x - r, 148 - y - r),
+        flame: figure(/ scale\(([\d.]+)\)/u),
+        rays: Arr.fromIterable(Str.matchAll(/<path[^>]* class="ray"/gu)(lamp)).length,
+      }
+    })
+
+  test.effect('grows at each stage, its halo inside its drawing to the last', () =>
     Effect.gen(function* () {
-      const html = yield* pageOf('dial', 'classic', { ...LIT, stage: 4 })
-      const circle = /class="lantern-lamp".*?<circle ([^>]*)>/su.exec(html)?.[1] ?? ''
-      const at = (name: string) =>
-        Number(new RegExp(`\\b${name}="([\\d.]+)"`, 'u').exec(circle)?.[1])
-      const [x, y, r] = [at('cx'), at('cy'), at('r')]
-      assert.strictEqual(r, 62)
-      assert.isTrue(Math.min(x - r, y - r, 160 - x - r, 148 - y - r) >= 0)
+      const lamps = yield* Effect.forEach([0, 1, 2, 3, 4] as const, lampOf)
+      const grows = (sizes: ReadonlyArray<number>) =>
+        assert.isTrue(Arr.every(Arr.zip(sizes, Arr.drop(sizes, 1)), ([one, next]) => one < next))
+      grows(Arr.map(lamps, ({ halo }) => halo))
+      grows(Arr.map(lamps, ({ flame }) => flame))
+      assert.deepStrictEqual(
+        Arr.map(lamps, ({ rays }) => rays),
+        [1, 1, 1, 2, 3]
+      )
+      assert.deepInclude(lamps[4], { halo: 62, margin: 3 })
     })
   )
 })
