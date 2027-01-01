@@ -754,6 +754,8 @@ describe('À mon sujet', () => {
         const play = yield* open
         yield* play.fire(fold('Matériel'), 'toggle', { open: true })
         yield* follow(play, opener)
+        // Empty or blank, nothing is wrong before it is sent
+        yield* play.expect(wrong).toBeAbsent()
         yield* play.change(theme, 'training')
         yield* play.type(field, '  ')
         yield* play.expect(wrong).toBeAbsent()
@@ -766,10 +768,11 @@ describe('À mon sujet', () => {
         const again = Str.toUpperCase(OFFICE.text)
         yield* play.type(field, again)
         yield* play.expect(alert).toBeAbsent()
+        yield* play.change(theme, 'goals')
         yield* play.click(button(sends))
         yield* play.expect(alert).toHaveText('Cette information est déjà dans ta mémoire.')
         yield* play.expect(main).toHaveText(/32 \/ 300/u)
-        assert.deepStrictEqual(typedIn(play), ['training', again])
+        assert.deepStrictEqual(typedIn(play), ['goals', again])
         yield* play.type(field, 'Je cours le matin.')
         yield* play.expect(alert).toBeAbsent()
         // The themes behind it too
