@@ -114,17 +114,16 @@ const daysOfGoal = (evening: string) => (read: Read) => {
   })
 }
 
-// The days from the first of which something was asked or noted. One held counts, whatever else was
-// missed; one ill or away, one of which nobody can tell, one a method leaves free is passed over, and
-// yesterday until its night ends; one missed ends the row, and so does one of which nothing was asked
-// and nothing noted
+// The days from the first one held. One held counts, whatever else was missed; one ill or away, one of
+// which nobody can tell, one a method leaves free is passed over, and yesterday until its night ends; one
+// missed ends the row, and so does one of which nothing was asked and nothing noted
 export const litDays = (reads: LanternReads): ReadonlyArray<DayState> => {
   const { wall, goals, meals, statuses } = reads
   const today = wall.day
   const evening = nightBefore(wall)
   const held = new Set([...meals, ...Arr.flatMap(goals, heldDays)])
   const asked = Map.groupBy(Arr.flatMap(goals, daysOfGoal(evening)), ({ day }) => day)
-  const span = { from: Arr.reduce([...asked.keys(), ...held], today, earlierDay), to: today }
+  const span = { from: Arr.reduce([...held], today, earlierDay), to: today }
   const off = new Set([...restingDays(statuses, span, false), ...awayDays(statuses, span).keys()])
   const stateOn = (day: string): DayState => {
     if (held.has(day)) {
