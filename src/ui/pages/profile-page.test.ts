@@ -620,22 +620,44 @@ describe('À mon sujet', () => {
       yield* play.expect(alert).toHaveText(GONE)
       yield* play.expect(sheet).toHaveText(/Emploi du temps · 16 nov\./u)
       yield* play.expect(tab).toBeFocused()
-      // A form whose fact is gone closes: its refusal is said on the list
-      yield* follow(play, Locator.inside(sheet, link('Modifier')))
-      tracker.state.facts = KEPT
-      yield* play.click(button('Modifier et garder'))
-      yield* play.expect(heading('Par thème')).toExist()
-      yield* play.expect(alert).toHaveText(GONE)
-      yield* play.expect(tab).toBeFocused()
-      // So does the question that was to erase it
-      yield* follow(play, link(`Effacer «\u00A0${OFFICE.text}\u00A0»`))
-      tracker.state.facts = Arr.filter(KEPT, (fact) => fact !== OFFICE)
-      yield* play.click(button('Effacer'))
-      yield* play.expect(heading('Par thème')).toExist()
+      // A form left while it is sent
+      const pencil = link(`Modifier «\u00A0${OFFICE.text}\u00A0»`)
+      tracker.state.after = 1000
+      yield* follow(play, pencil)
+      yield* play.click(button('Enregistrer'))
+      yield* back
+      yield* play.expect(pencil).toBeFocused()
+      tracker.state.facts = [FRIDAY]
+      yield* TestClock.adjust('1 second')
       yield* play.expect(alert).toHaveText(GONE)
       yield* play.expect(tab).toBeFocused()
     }).pipe(over(layer))
   })
+
+  // All but a new one
+  test.effect.each(Arr.drop(FORMS, 1))(
+    '« $title » closes once its fact is gone: why is said on the list, the focus on the tab',
+    ({ opener, sends, fill }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+      return Effect.gen(function* () {
+        const play = yield* open
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+        yield* follow(play, opener)
+        yield* fill(play)
+        const typed = typedIn(play)
+        // Erased from another device, and the page a second to read it
+        tracker.state.facts = [OFFICE]
+        tracker.state.reading = 1000
+        yield* play.click(button(sends))
+        yield* play.expect(alert).toHaveText(GONE)
+        assert.deepStrictEqual(typedIn(play), typed)
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(heading('Par thème')).toExist()
+        yield* play.expect(alert).toHaveText(GONE)
+        yield* play.expect(tab).toBeFocused()
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect('says what was done to a fact, and opens its theme, as the server has them', () => {
     const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
@@ -1283,36 +1305,33 @@ describe('À mon sujet', () => {
     }
   )
 
-  test.effect(
-    'left while it is sent, a form gives the focus back, has its end said and its theme open',
-    () => {
+  test.effect.each(FORMS)(
+    '« $title » left while it is sent gives the focus back, and has its end said on the list',
+    ({ opener, sends, fill, did, line }) => {
       const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
       return Effect.gen(function* () {
         const play = yield* open
-        const pencil = link(`Modifier «\u00A0${OFFICE.text}\u00A0»`)
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
         tracker.state.after = 1000
-        yield* follow(play, pencil)
-        yield* play.change(theme, 'training')
-        yield* play.click(button('Enregistrer'))
-        yield* back
-        yield* play.expect(pencil).toBeFocused()
-        yield* play.click(button('Garder'))
-        yield* play.expect(said).toBeAbsent()
-        yield* TestClock.adjust('1 second')
-        yield* play.expect(said).toHaveText('Information modifiée.')
+        const left = Effect.gen(function* () {
+          yield* follow(play, opener)
+          yield* fill(play)
+          yield* play.click(button(sends))
+          yield* back
+          yield* play.expect(opener).toBeFocused()
+          // Nothing else is sent meanwhile
+          yield* play.click(button('Garder'))
+          yield* TestClock.adjust('1 second')
+        })
+        tracker.state.cut = true
+        yield* left
+        yield* play.expect(refused).toHaveCount(1)
+        tracker.state.cut = false
+        yield* left
+        yield* play.expect(said).toHaveText(did)
         yield* play.expect(said).toBeFocused()
-        assert.lengthOf(tracker.called, 1)
-        // Its theme alone open
-        yield* play.expect(pencil).toExist()
-        yield* play.expect(link(`Modifier «\u00A0${FRIDAY.text}\u00A0»`)).toBeAbsent()
-        yield* follow(play, pencil)
-        yield* play.click(button('Enregistrer'))
-        yield* back
-        // Erased from another device
-        tracker.state.facts = Arr.filter(KEPT, (fact) => fact !== OFFICE)
-        yield* TestClock.adjust('1 second')
-        yield* play.expect(alert).toHaveText(GONE)
-        yield* play.expect(tab).toBeFocused()
+        yield* play.expect(line).toExist()
+        assert.lengthOf(tracker.called, 2)
       }).pipe(over(layer))
     }
   )
