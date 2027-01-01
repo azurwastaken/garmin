@@ -7,6 +7,7 @@ import { DEFAULT_THEME } from '../features.ts'
 import type { SettingsJson, Theme } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
+import { Arrive } from './leave.ts'
 import { GetLight } from './light.ts'
 import { iconOf, pageColorOf, placeOf, placesOf, SETTINGS } from './nav.ts'
 import type { Page, Place, PlaceKey } from './nav.ts'
@@ -64,10 +65,6 @@ const AppMessage = UiSchema.TaggedEnum({
   // What the page reads is there (prepare.ts), or was waited for long enough
   PreparedPage: { route: AppRoute },
 })
-
-// How long the page before stays, the next one's tab lit, while its data come: past it the next one
-// shows, its waiting state in it
-const PATIENCE = '1 second'
 
 // The settings as last read: a read that fails (the server restarting) leaves the look and the
 // places as they are
@@ -206,14 +203,12 @@ const AppNoDeps = Html.component({
     // A search change (a period, a filter) redraws its page in place. Another page shows in one go,
     // once it has its data: its tab is lit at the click, nothing moves, and no click is lost, as
     // each would be under the pictures of a view transition
-    ChangedRoute: ($, { route, pressed }) =>
-      AppRoute.printPath($.model.route) === AppRoute.printPath(route)
-        ? { route, next: null, pressed }
-        : $.evolve({ next: route, pressed }).run(
-            Router.awaitPrefetch(AppRoute, route, { timeout: PATIENCE }).pipe(
-              Command.map(() => AppMessage.PreparedPage({ route }))
-            )
-          ),
+    ChangedRoute: ($, { route, pressed }) => {
+      const isShown = AppRoute.printPath($.model.route) === AppRoute.printPath(route)
+      return $.evolve(isShown ? { route, next: null, pressed } : { next: route, pressed }).run(
+        Arrive.make({ isShown }).pipe(Command.map(() => AppMessage.PreparedPage({ route })))
+      )
+    },
     // Unless another was asked for since
     PreparedPage: ($, { route }) =>
       $.model.next !== null && AppRoute.print($.model.next) === AppRoute.print(route)
@@ -372,4 +367,6 @@ const AppNoDeps = Html.component({
   },
 })
 
-export const App = AppNoDeps.pipe(Component.provide(Layer.mergeAll(GetLight.layer, PagesLayer)))
+export const App = AppNoDeps.pipe(
+  Component.provide(Layer.mergeAll(GetLight.layer, PagesLayer, Arrive.layer))
+)

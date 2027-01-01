@@ -31,8 +31,7 @@ const everyOf = ({ head, ahead, past }: SeasonsView) => [
   ...past,
 ]
 
-const goTo = (from: AppRoute, to: string) =>
-  GoTo.make({ from, to, replace: true }).pipe(Command.asNoop)
+const goTo = (to: string) => GoTo.make({ to }).pipe(Command.asNoop)
 
 const SeasonPageNoDeps = Html.component({
   name: 'SeasonPage',
@@ -45,10 +44,10 @@ const SeasonPageNoDeps = Html.component({
 }).make({
   init: () => ({ isDeleted: false }),
   update: {
-    Saved: ($, { href }) => $.run(goTo($.props.route, href)),
+    Saved: ($, { href }) => $.run(goTo(href)),
     Deleted: ($) =>
       $.evolve({ isDeleted: true }).run(
-        goTo($.props.route, AppRoute.Progression.href({ search: { said: 'deleted' } }))
+        goTo(AppRoute.Progression.href({ search: { said: 'deleted' } }))
       ),
     Left: ($) =>
       $.run(

@@ -247,11 +247,9 @@ const FoodCodePageNoDeps = Html.component({
         ),
       Added: () =>
         $.run(
-          GoTo.make({
-            from: route,
-            to: AppRoute.Food.href({ search: { day, said: 'added' } }),
-            replace: true,
-          }).pipe(Command.asNoop)
+          GoTo.make({ to: AppRoute.Food.href({ search: { day, said: 'added' } }) }).pipe(
+            Command.asNoop
+          )
         ),
     })
   },

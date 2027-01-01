@@ -7,7 +7,7 @@ import { GainJson } from '../../nutrition/plan.ts'
 import type { Gain } from '../../nutrition/plan.ts'
 import { GoTo, Leave } from '../leave.ts'
 import { AppRoute } from '../routes.ts'
-import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
+import { failureOf } from '../rpc.ts'
 import { FormEnd, FormField } from '../sub-page.ts'
 
 import { SetGain } from './commands.ts'
@@ -92,13 +92,12 @@ export const PhaseForm = Html.component({
                     Command.match({
                       onSuccess: () => PhaseMessage.Saved(),
                       onFailure: (error) => PhaseMessage.Failed({ reason: failureOf(error) }),
-                    }),
-                    Command.afterRefetch(REFETCH_BUDGET)
+                    })
                   )
                 ),
         }),
       PressedCancel: () => $.run(leave),
-      Saved: () => $.run(GoTo.make({ from: route, to, replace: true }).pipe(Command.asNoop)),
+      Saved: () => $.run(GoTo.make({ to }).pipe(Command.asNoop)),
       Failed: ({ reason }) => $.evolve({ stage: StageJson.Refused({ words: reason }) }),
     })
   },

@@ -74,7 +74,7 @@ import { GetWeek } from './queries/get-week.ts'
 import { AppRoute } from './routes.ts'
 
 // What a page reads, asked for as soon as the pointer is on its tab: the app waits for it a moment
-// (PATIENCE of app.ts), so that it shows whole rather than empty then full. The framework finds it
+// (PATIENCE of leave.ts), so that it shows whole rather than empty then full. The framework finds it
 // in the page's first view, before any data: a part that shows once they are there and reads more
 // is named beside its page, as the board's figures are. Nothing is asked for a page opened from a
 // long list (a session, a muscle's moves): the pointer going down it would ask for each.

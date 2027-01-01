@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Result } from 'effect'
+import { Array as Arr, Effect, Result, String as Str } from 'effect'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlLocator } from 'effect/ui/html/testing'
@@ -30,6 +30,7 @@ const AMOUNT = field('Quantité mangée (g)')
 const DIGITS = field('Chiffres sous les barres')
 const SAVE = button('Enregistrer')
 const CANCEL = button('Annuler')
+const TYPE = button('Saisir le code')
 const page = Locator.tag('main')
 
 const CODE = Result.getOrThrow(codeTyped('2012345678903'))
@@ -63,7 +64,8 @@ const filled =
     return { ...given, fill: (play: Play) => fill(play, given) }
   }
 
-// Each form: how it is filled, then sent, how many figures it asks for, and where it goes once answered
+// Each form: how it is filled, then sent, how many figures it asks for, what its page alone says, and where it
+// goes once answered
 const FORMS = [
   {
     of: 'a food put right',
@@ -71,6 +73,7 @@ const FORMS = [
     server: filled(diary, (play) => play.type(AMOUNT, '60')),
     send: SAVE,
     figures: 5,
+    says: 'Corriger un aliment',
     to: '/repas?said=edited',
   },
   {
@@ -86,6 +89,7 @@ const FORMS = [
     ),
     send: SAVE,
     figures: 5,
+    says: 'Corriger un aliment',
     to: '/repas?said=edited',
   },
   {
@@ -94,6 +98,7 @@ const FORMS = [
     server: filled(diary, () => Effect.void),
     send: button('Refaire ce repas'),
     figures: 0,
+    says: 'Copier les mêmes quantités',
     to: '/repas?said=repeated&meal=breakfast',
   },
   {
@@ -102,6 +107,10 @@ const FORMS = [
     url: `${SCAN}?day=${YESTERDAY}`,
     server: filled(diary, (play) =>
       Effect.gen(function* () {
+        // Filmed first, by a press that led there
+        if (Arr.isReadonlyArrayNonEmpty(play.root.all(TYPE))) {
+          yield* play.click(TYPE)
+        }
         yield* play.type(DIGITS, CODE)
         yield* play.submit(DIGITS)
         yield* play.click(HtmlLocator.role('radio', { name: 'Déjeuner' }))
@@ -110,6 +119,7 @@ const FORMS = [
     ),
     send: button('Ajouter au repas'),
     figures: 5,
+    says: 'Open Food Facts',
     to: `/repas?day=${YESTERDAY}&said=added`,
   },
   {
@@ -123,6 +133,7 @@ const FORMS = [
     ),
     send: SAVE,
     figures: 2,
+    says: 'Variation prévue en kg par semaine',
     to: '/nutrition',
   },
   {
@@ -136,6 +147,7 @@ const FORMS = [
     ),
     send: SAVE,
     figures: 8,
+    says: 'Une seule fiche par jour',
     to: `${LIST}?said=saved`,
   },
 ] as const
@@ -147,6 +159,7 @@ const QUESTIONS = [
     url: SHEET,
     server: filled(weight, (play) => play.click(button('Effacer les mesures du 28 décembre'))),
     send: button('Effacer les 8 mesures'),
+    says: 'Une seule fiche par jour',
     to: `${LIST}?day=${LATEST.day}&said=erased`,
   },
   {
@@ -160,6 +173,7 @@ const QUESTIONS = [
       })
     ),
     send: button('Effacer les 2 mesures'),
+    says: 'Une seule fiche par jour',
     to: `${LIST}?day=${LATEST.day}&said=erased`,
   },
 ] as const
@@ -172,6 +186,7 @@ const SEASONS = [
     url: AppRoute.Season.href(),
     server: filled(seasonsOf, (play) => play.type(field('Nom'), 'Un bel automne')),
     send: button('Créer la saison'),
+    says: 'De 4 à 16 semaines',
     to: seasonHref(instantOf(Date.parse(`${SEASONS_TODAY}T09:00:00.000Z`)), 'created'),
   },
   {
@@ -179,6 +194,7 @@ const SEASONS = [
     url: AppRoute.Season.href({ search: { id: WINTER.id } }),
     server: filled(seasonsOf, (play) => play.type(field('Nom'), 'Grand hiver')),
     send: SAVE,
+    says: 'De 4 à 16 semaines',
     to: '/progression?said=changed',
   },
   {
@@ -186,12 +202,13 @@ const SEASONS = [
     url: AppRoute.Season.href({ search: { id: LAKE.id } }),
     server: filled(seasonsOf, (play) => play.click(button('Supprimer la saison'))),
     send: Locator.inside(Locator.className('season-kill'), button('Supprimer la saison')),
+    says: 'De 4 à 16 semaines',
     to: '/progression?said=deleted',
   },
 ] as const
 const DONE = [...SENT, ...SEASONS]
 
-// Another page, whose data never come: the form stays on screen a second (PATIENCE of app.ts)
+// Another page, whose data never come: the form stays on screen a second (PATIENCE of leave.ts)
 const ELSEWHERE = '/activities'
 const slow: Calls = { Activities: () => Effect.never }
 
@@ -299,6 +316,157 @@ describe('a form', () => {
       }).pipe(over(layer))
     }
   )
+
+  test.effect.each(
+    Arr.flatMap(
+      [
+        { when: 'nothing else asked for', isTurned: false },
+        { when: 'come back to before another page shows', isTurned: true },
+      ] as const,
+      (way) => Arr.map(DONE, (form) => ({ ...way, ...form }))
+    )
+  )(
+    'answered, goes on once the next page has its data, and not before, $when: $of',
+    ({ isTurned, url, server: of, send, to }) => {
+      const { layer, history, server, fill } = appOver(url, of(slow))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        const router = yield* Router.Router
+        const at = () => history.entries()[history.index()]
+        yield* fill(play)
+        server.read = '3 seconds'
+        yield* play.click(send)
+        if (isTurned) {
+          yield* router.navigate(ELSEWHERE)
+          yield* router.back
+        }
+        yield* TestClock.adjust('2900 millis')
+        assert.strictEqual(at(), url)
+        const before = play.root.frames().length
+        yield* TestClock.adjust('100 millis')
+        yield* play.expect(page).toExist()
+        assert.strictEqual(at(), to)
+        assert.isFalse(Arr.some(Arr.drop(play.root.frames(), before), Str.includes('Chargement')))
+      }).pipe(over(layer))
+    }
+  )
+
+  // Each way a form that is done may be left before it has gone on, and how its entry is come back to
+  const WAY = { from: null, read: 0, by: -1 } as const
+  const WAYS = [
+    {
+      ...WAY,
+      when: 'answered while another page loads',
+      steps: ['send', 'leave', 'answer', 'show'],
+    },
+    {
+      ...WAY,
+      when: 'what it changed not read again yet',
+      steps: ['send', 'leave', 'answer', 'show'],
+      read: '3 seconds',
+    },
+    {
+      ...WAY,
+      when: 'sent once another page is asked for',
+      steps: ['leave', 'send', 'answer', 'show'],
+    },
+    {
+      ...WAY,
+      when: 'come back to while it was sent, then left again',
+      steps: ['send', 'leave', 'back', 'leave', 'answer', 'show'],
+    },
+    {
+      ...WAY,
+      when: 'two pages behind',
+      steps: ['send', 'leave', 'answer', 'show', 'further'],
+      by: -2,
+    },
+    {
+      ...WAY,
+      when: 'left by Back',
+      from: ELSEWHERE,
+      steps: ['send', 'back', 'answer', 'show'],
+      by: 1,
+    },
+  ] as const
+
+  test.effect.each(Arr.flatMap(WAYS, (way) => Arr.map(DONE, (form) => ({ ...way, ...form }))))(
+    'done, is never opened again: its entry shows what came of it, $when: $of',
+    ({ from, steps, read, by, url, server: of, send, says, to }) => {
+      const { layer, history, server, fill } = appOver(from ?? url, of(slow))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        const router = yield* Router.Router
+        yield* router.navigate(url)
+        yield* play.expect(page).toHaveText(new RegExp(says, 'u'))
+        yield* fill(play)
+        const index = history.index()
+        const { writes } = server
+        server.write = '200 millis'
+        server.read = read
+        const does = {
+          send: play.click(send),
+          leave: router.navigate(ELSEWHERE),
+          back: router.back,
+          answer: TestClock.adjust('400 millis'),
+          show: Effect.andThen(TestClock.adjust('1 second'), play.expect(send).toBeAbsent()),
+          further: router.navigate('/nulle-part'),
+        }
+        yield* Effect.forEach(steps, (step) => does[step], { discard: true })
+        const before = play.root.frames().length
+        history.go(by)
+        yield* play.expect(page).toExist()
+        yield* TestClock.adjust('5 seconds')
+        yield* play.expect(page).toExist()
+        // Nor for a moment
+        assert.isFalse(Arr.some(Arr.drop(play.root.frames(), before), Str.includes(says)))
+        assert.strictEqual(history.index(), index)
+        assert.strictEqual(history.entries()[index], to)
+        assert.strictEqual(server.writes, writes + 1)
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect.each(DONE)(
+    'done and left, is another one once a press opens it again in the same place: $of',
+    ({ url, server: of, send, says }) => {
+      const { layer, history, server, fill } = appOver(ELSEWHERE, of(slow))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        const router = yield* Router.Router
+        yield* router.navigate(url)
+        yield* play.expect(page).toHaveText(new RegExp(says, 'u'))
+        yield* fill(play)
+        server.write = '200 millis'
+        yield* play.click(send)
+        yield* router.navigate(ELSEWHERE)
+        yield* TestClock.adjust('2 seconds')
+        history.go(-2)
+        yield* router.navigate(url)
+        yield* TestClock.adjust('5 seconds')
+        yield* play.expect(page).toExist()
+        assert.deepStrictEqual(history.entries(), [ELSEWHERE, url])
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect('over another of the same page, goes on as itself', () => {
+    const urlOf = ({ id }: typeof LAKE) => AppRoute.Season.href({ search: { id } })
+    const { layer, history, server } = appOver(urlOf(WINTER), seasonsOf())
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      // What it reads is read again once it shows
+      yield* TestClock.adjust('10 minutes')
+      server.read = '3 seconds'
+      yield* router.navigate(urlOf(LAKE))
+      yield* play.type(field('Nom'), 'Grand lac')
+      yield* play.click(SAVE)
+      yield* TestClock.adjust('3 seconds')
+      yield* play.expect(SAVE).toBeAbsent()
+      assert.deepStrictEqual(history.entries(), [urlOf(WINTER), seasonHref(LAKE.id, 'changed')])
+    }).pipe(over(layer))
+  })
 
   test.effect.each(SENT)(
     'refused, it says why, the rest as it was, and is sent again by the next press: $of',

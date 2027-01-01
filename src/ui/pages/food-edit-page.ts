@@ -16,7 +16,7 @@ import { lastRead, TitleAlone } from '../last-read.ts'
 import { GoTo, Leave } from '../leave.ts'
 import { GetFoodDay } from '../queries/get-food-day.ts'
 import { AppRoute, foodHref } from '../routes.ts'
-import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
+import { failureOf } from '../rpc.ts'
 import { Nowhere, PageHead, SentJson } from '../sub-page.ts'
 
 // A food of the diary put right: its amount, and its figures as a label gives them. Changed in another
@@ -64,8 +64,7 @@ const Correction = Html.component({
                 Command.match({
                   onSuccess: (answer) => CorrectionMessage.Answered({ answer, typed }),
                   onFailure: (error) => CorrectionMessage.Failed({ reason: failureOf(error) }),
-                }),
-                Command.afterRefetch(REFETCH_BUDGET)
+                })
               )
             ),
       Touched: () => $.evolve({ sent: SentJson.Typing() }),
@@ -73,13 +72,7 @@ const Correction = Html.component({
       // Written, it is held until its day shows
       Answered: ({ answer, typed }) =>
         answer.kind === 'corrected'
-          ? $.run(
-              GoTo.make({
-                from: route,
-                to: foodHref(day, today, 'edited'),
-                replace: true,
-              }).pipe(Command.asNoop)
-            )
+          ? $.run(GoTo.make({ to: foodHref(day, today, 'edited') }).pipe(Command.asNoop))
           : $.evolve({
               was: heldOf(answer.food),
               lost: [...lost, typed],

@@ -84,11 +84,9 @@ const FoodAgainPageNoDeps = Html.component({
       // It is held until today's page shows
       Copied: () =>
         $.run(
-          GoTo.make({
-            from: route,
-            to: AppRoute.Food.href({ search: { said: 'repeated', meal } }),
-            replace: true,
-          }).pipe(Command.asNoop)
+          GoTo.make({ to: AppRoute.Food.href({ search: { said: 'repeated', meal } }) }).pipe(
+            Command.asNoop
+          )
         ),
       Failed: ({ reason }) => $.evolve({ sent: SentJson.Refused({ words: reason }) }),
       PressedCancel: () =>

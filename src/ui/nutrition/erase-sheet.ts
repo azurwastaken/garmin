@@ -11,7 +11,7 @@ import { ErrorLine, Fold, held } from '../goals/parts.ts'
 import { Icon } from '../kit/icons.ts'
 import { GoTo } from '../leave.ts'
 import { AppRoute } from '../routes.ts'
-import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
+import { failureOf } from '../rpc.ts'
 import { SentJson } from '../sub-page.ts'
 
 import { EraseMeasurements } from './commands.ts'
@@ -43,11 +43,7 @@ const Values = <M>(h: Html.H<M>, sheet: Entry) =>
 
 export const EraseSheet = Html.component({
   name: 'EraseSheet',
-  props: Schema.Struct({
-    route: AppRoute.subset(['MeasureForm']),
-    was: Json<Entry>(),
-    today: Schema.String,
-  }),
+  props: Schema.Struct({ was: Json<Entry>(), today: Schema.String }),
   // was: the sheet as it was last shown
   model: Schema.Struct({ was: Json<Entry>(), isChanged: Schema.Boolean, sent: SentJson }),
   message: EraseMessage,
@@ -69,22 +65,19 @@ export const EraseSheet = Html.component({
             Command.match({
               onSuccess: (answer) => EraseMessage.Answered({ answer }),
               onFailure: (error) => EraseMessage.Failed({ reason: failureOf(error) }),
-            }),
-            Command.afterRefetch(REFETCH_BUDGET)
+            })
           )
         ),
       Answered: ({ answer }) =>
         answer.kind === 'erased'
           ? $.run(
               GoTo.make({
-                from: $.props.route,
                 to: AppRoute.Measurements.href({
                   search: {
                     day: was.day,
                     said: valuesOf(was).length === 1 ? 'erased-one' : 'erased',
                   },
                 }),
-                replace: true,
               }).pipe(Command.asNoop)
             )
           : $.set({ was: answer.entry, isChanged: true, sent: SentJson.Typing() }).run(focusKeep),

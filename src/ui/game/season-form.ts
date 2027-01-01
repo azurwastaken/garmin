@@ -21,7 +21,7 @@ import { ErrorLine, held, KnownFold } from '../goals/parts.ts'
 import { orNull } from '../goals/path.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute, BOSSES_ID, seasonHref } from '../routes.ts'
-import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
+import { failureOf } from '../rpc.ts'
 import { FormField } from '../sub-page.ts'
 
 import { bossKey } from './bosses.ts'
@@ -483,8 +483,7 @@ const SeasonFormNoDeps = Html.component({
                 Command.match({
                   onSuccess: (saved) => FormMessage.Saved({ season: saved }),
                   onFailure: failed,
-                }),
-                Command.afterRefetch(REFETCH_BUDGET)
+                })
               )
             )
           : wrong(problem.field, problem.words)
@@ -502,7 +501,6 @@ const SeasonFormNoDeps = Html.component({
         season === null
           ? $.model
           : $.evolve({ stage: 'deleting', error: null }).run(
-              // Not after the read again: the page leaves at once
               DeleteSeason.make({ id: season.id }).pipe(
                 Command.match({ onSuccess: () => FormMessage.Deleted(), onFailure: failed })
               )

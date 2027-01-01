@@ -22,7 +22,7 @@ import { held } from '../goals/parts.ts'
 import { Icon } from '../kit/icons.ts'
 import { GoTo, Leave } from '../leave.ts'
 import { AppRoute } from '../routes.ts'
-import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
+import { failureOf } from '../rpc.ts'
 import { FormEnd, FormField, PageHead } from '../sub-page.ts'
 
 import { SaveMeasurements } from './commands.ts'
@@ -195,19 +195,16 @@ export const MeasureForm = Html.component({
                     Command.match({
                       onSuccess: () => MeasureMessage.Saved(),
                       onFailure: (error) => MeasureMessage.Failed({ reason: failureOf(error) }),
-                    }),
-                    Command.afterRefetch(REFETCH_BUDGET)
+                    })
                   )
                 ),
         }),
       PressedCancel: () => at(StageJson.Left()).run(leave),
       Saved: () =>
         $.run(
-          GoTo.make({
-            from: route,
-            to: AppRoute.Measurements.href({ search: { said: 'saved' } }),
-            replace: true,
-          }).pipe(Command.asNoop)
+          GoTo.make({ to: AppRoute.Measurements.href({ search: { said: 'saved' } }) }).pipe(
+            Command.asNoop
+          )
         ),
       Failed: ({ reason }) => at(StageJson.Refused({ words: reason })),
       PressedErase: () => (sheet === null ? $.model : at(StageJson.Erasing({ was: sheet }))),
@@ -216,8 +213,7 @@ export const MeasureForm = Html.component({
   },
   head: ({ model }) => [Head.title(titleOf(model.stage))],
   view: (h, model) => {
-    const { route, view } = h.props
-    const { today } = view
+    const { today } = h.props.view
     const { form, sheet, typed } = formNow(model, h.props)
     const { date, day, stage } = form
     const head = PageHead(h, titleOf(stage), 'Une seule fiche par jour')
@@ -226,7 +222,7 @@ export const MeasureForm = Html.component({
         head,
         EraseSheet(h, {
           key: 'erase',
-          props: { route, was: stage.was, today },
+          props: { was: stage.was, today },
           onEmit: { Left: () => MeasureMessage.KeptSheet() },
         })
       )

@@ -437,13 +437,10 @@ describe('saving', () => {
       })
       yield* play.submit(AMOUNT)
       yield* isHeld
-      // Written, its day read again
-      yield* TestClock.adjust('4 seconds')
+      // Written, what its day’s page shows is read
+      yield* TestClock.adjust('7 seconds')
       yield* isHeld
-      // On its way to its day, whose page waits for its own data
-      yield* TestClock.adjust('4500 millis')
-      yield* isHeld
-      yield* TestClock.adjust('10 seconds')
+      yield* TestClock.adjust('1 second')
       yield* play.expect(notice).toHaveText('Aliment corrigé.')
       assert.strictEqual(edited.length, 1)
     }).pipe(over(layer))
