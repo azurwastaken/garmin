@@ -109,7 +109,10 @@ describe('À mon sujet', () => {
       yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toBeAbsent()
       yield* play.expect(sheet).toBeAbsent()
       // Lit in the menus as « Mémoire », and in the tabs
-      yield* play.expect(inMain(link('À mon sujet'))).toHaveAttribute('aria-current', 'page')
+      const tabs = HtmlLocator.role('navigation', { name: 'Mémoire' })
+      yield* play
+        .expect(Locator.inside(tabs, link('À mon sujet')))
+        .toHaveAttribute('aria-current', 'page')
       yield* play
         .expect(Locator.inside(Locator.className('strip'), link('Mémoire')))
         .toHaveAttribute('aria-current', 'true')
@@ -203,6 +206,8 @@ describe('À mon sujet', () => {
       yield* play.expect(tab).toBeFocused()
       // A form whose fact is gone closes: its refusal is said on the list
       yield* follow(play, Locator.inside(sheet, link('Modifier')))
+      // Not the refusal said before it opened
+      yield* play.expect(alert).toBeAbsent()
       tracker.state.facts = KEPT
       yield* play.click(button('Modifier et garder'))
       yield* play.expect(heading('Par thème')).toExist()
