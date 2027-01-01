@@ -12,6 +12,7 @@ import { codeTyped } from '../food/code.ts'
 
 import { appOver, diaryOf, OATS, opened, TODAY, YESTERDAY, YOGHURT } from './food/testing.ts'
 import { LATEST, weightOf } from './nutrition/testing.ts'
+import { drawn } from './testing.ts'
 
 // What holds of every page opened from another, over each of them: one title, and a form that waits for
 // its answer, then goes on (leave.ts) or says why it is refused
@@ -34,7 +35,12 @@ const PRODUCT = {
 }
 const EDIT = `/repas/${TODAY}/aliment/${encodeURIComponent(OATS.id)}`
 const AGAIN = `/repas/${YESTERDAY}/refaire/breakfast`
-const SHEET = '/nutrition/mensurations/noter'
+const SCAN = '/repas/code'
+const PHASE = '/nutrition/phase'
+const PROTEINS = '/nutrition/proteines'
+const LIST = '/nutrition/mensurations'
+const SHEET = `${LIST}/noter`
+const PART = `${LIST}/waist`
 
 const diary = (calls: Calls) =>
   diaryOf([OATS, YOGHURT], {}, { FindProduct: () => Effect.succeed(PRODUCT), ...calls })
@@ -65,7 +71,7 @@ const FORMS = [
   },
   {
     of: 'a product added',
-    url: '/repas/code',
+    url: SCAN,
     server: diary,
     fill: (play: Play) =>
       Effect.gen(function* () {
@@ -80,7 +86,7 @@ const FORMS = [
   },
   {
     of: 'the bounds of a gain',
-    url: '/nutrition/phase',
+    url: PHASE,
     server: weight,
     fill: (play: Play) => play.type(field('Maximum'), '0,3'),
     send: button('Enregistrer'),
@@ -96,7 +102,7 @@ const FORMS = [
     send: button('Enregistrer'),
     call: 'SaveMeasurements',
     figures: 8,
-    to: '/nutrition/mensurations?said=saved',
+    to: `${LIST}?said=saved`,
   },
   {
     of: 'a sheet erased',
@@ -106,7 +112,7 @@ const FORMS = [
     send: button('Effacer les 8 mesures'),
     call: 'EraseMeasurements',
     figures: 0,
-    to: `/nutrition/mensurations?day=${LATEST.day}&said=erased`,
+    to: `${LIST}?day=${LATEST.day}&said=erased`,
   },
 ] as const
 
@@ -157,6 +163,7 @@ describe('a form', () => {
       return Effect.gen(function* () {
         const play = yield* opened
         yield* fill(play)
+        yield* play.expect(alert).toBeAbsent()
         yield* play.click(send)
         yield* play.expect(alert).toHaveText('boom')
         yield* play.expect(send).toBeFocused()
@@ -190,6 +197,29 @@ describe('a form', () => {
   )
 })
 
+test.effect.each(FORMS)(
+  '« Annuler » of a form sends nothing: $of',
+  ({ url, server, fill, call }) => {
+    let calls = 0
+    const { layer } = appOver(
+      url,
+      server({
+        [call]: () =>
+          Effect.suspend(() => {
+            calls += 1
+            return Effect.never
+          }),
+      })
+    )
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* fill(play)
+      yield* play.click(button('Annuler'))
+      assert.strictEqual(calls, 0)
+    }).pipe(over(layer))
+  }
+)
+
 describe('a form of figures', () => {
   const form = Locator.inside(Locator.tag('main'), Locator.tag('form'))
   // All but a date's
@@ -214,28 +244,71 @@ describe('a form of figures', () => {
 })
 
 describe('a page', () => {
+  const page = Locator.tag('main')
   const title = Locator.tag('h1')
 
   test.effect.each([
-    { url: EDIT, server: diary, name: 'Corriger un aliment' },
-    { url: AGAIN, server: diary, name: 'Petit-déjeuner' },
-    { url: '/nutrition/phase', server: weight, name: 'Phase de poids' },
-    { url: '/nutrition/proteines', server: weight, name: 'Protéines' },
-    { url: '/nutrition/mensurations', server: weight, name: 'Mensurations' },
-    { url: SHEET, server: weight, name: 'Noter les mesures' },
-    { url: '/nutrition/mensurations/waist', server: weight, name: 'Taille' },
-  ])('has one title, its data read or not: $url', ({ url, server, name }) => {
-    const given = server({})
-    given.server.read = '5 seconds'
-    const { layer } = appOver(url, given)
+    { url: EDIT, server: diary, under: 'Repas' },
+    { url: AGAIN, server: diary, under: 'Repas' },
+    { url: SCAN, server: diary, under: 'Repas' },
+    { url: PHASE, server: weight, under: 'Poids' },
+    { url: PROTEINS, server: weight, under: 'Poids' },
+    { url: LIST, server: weight, under: 'Poids' },
+    { url: SHEET, server: weight, under: 'Poids' },
+    { url: PART, server: weight, under: 'Poids' },
+  ])('lights the one it is under among its place’s: $url', ({ url, server, under }) => {
+    const { layer } = appOver(url, server({}))
+    const lit = Locator.inside(Locator.className('strip'), Locator.attr('aria-current', 'true'))
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.expect(Locator.text('Chargement…')).toExist()
-      yield* play.expect(title).toHaveText(name)
-      yield* TestClock.adjust('5 seconds')
-      yield* play.expect(Locator.text('Chargement…')).toBeAbsent()
-      yield* play.expect(title).toHaveCount(1)
-      yield* play.expect(title).toHaveText(name)
+      assert.deepStrictEqual(drawn(play, lit), [under])
     }).pipe(over(layer))
   })
+
+  const DIARY = { server: diary, failed: 'Le journal des repas ne se charge pas.' }
+  const MEASURES = { server: weight, failed: 'Les mensurations ne se chargent pas.' }
+  const PAGES = [
+    { url: EDIT, name: 'Corriger un aliment', ...DIARY },
+    { url: AGAIN, name: 'Petit-déjeuner', ...DIARY },
+    { url: PHASE, name: 'Phase de poids', server: weight, failed: 'Le poids ne se charge pas.' },
+    {
+      url: PROTEINS,
+      name: 'Protéines',
+      server: weight,
+      failed: 'Les protéines ne se chargent pas.',
+    },
+    { url: LIST, name: 'Mensurations', ...MEASURES },
+    { url: SHEET, name: 'Noter les mesures', ...MEASURES },
+    { url: PART, name: 'Taille', ...MEASURES },
+  ]
+
+  test.effect.each(PAGES)(
+    'has one title, over what says it waits for its data, then over them: $url',
+    ({ url, name, server }) => {
+      const given = server({})
+      given.server.read = '5 seconds'
+      const { layer } = appOver(url, given)
+      return Effect.gen(function* () {
+        const play = yield* opened
+        assert.deepStrictEqual(drawn(play, page), [name, 'Chargement…'])
+        yield* TestClock.adjust('5 seconds')
+        yield* play.expect(Locator.text('Chargement…')).toBeAbsent()
+        assert.deepStrictEqual(drawn(play, title), [name])
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect.each(PAGES)(
+    'says under its title that its data do not load: $url',
+    ({ url, name, server, failed }) => {
+      const given = server({})
+      given.server.down = true
+      const { layer } = appOver(url, given)
+      return Effect.gen(function* () {
+        const play = yield* opened
+        assert.deepStrictEqual(drawn(play, page), [name, failed])
+        yield* play.expect(alert).toHaveText(failed)
+      }).pipe(over(layer))
+    }
+  )
 })

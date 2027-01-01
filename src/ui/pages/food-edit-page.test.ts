@@ -69,12 +69,13 @@ describe('the form', () => {
         'Corriger un aliment',
         'Petit-déjeuner · Aujourd’hui',
         'Flocons d’avoine',
-        'Quantité mangée (g)',
+        'Quantité mangée (g) ‹50›',
+        // From what 50 g hold
         'Pour 100 g',
-        'Énergie (kcal)',
-        'Protéines (g)',
-        'Glucides (g)',
-        'Lipides (g)',
+        'Énergie (kcal) ‹380›',
+        'Protéines (g) ‹12›',
+        'Glucides (g) ‹65›',
+        'Lipides (g) ‹8›',
         '‹check› Enregistrer',
         '‹arrow-left› Annuler',
         'Pour ta portion',
@@ -84,12 +85,6 @@ describe('the form', () => {
         'Lipides 4 g',
         'Les valeurs suivent la quantité mangée.',
       ])
-      yield* play.expect(AMOUNT).toHaveValue('50')
-      // For 100 g, from what 50 g hold
-      yield* play.expect(KCAL).toHaveValue('380')
-      yield* play.expect(PROTEIN).toHaveValue('12')
-      yield* play.expect(CARB).toHaveValue('65')
-      yield* play.expect(FAT).toHaveValue('8')
       // The portion's follow the amount, to the tenth
       yield* play.type(AMOUNT, '58')
       assert.deepStrictEqual(linesOf(play, PORTION), [
@@ -247,9 +242,6 @@ describe('a food changed in another window', () => {
       yield* play.submit(AMOUNT)
       yield* play.expect(alert).toHaveText(CHANGED)
       yield* play.expect(alert).toBeFocused()
-      yield* play.expect(AMOUNT).toHaveValue('80')
-      yield* play.expect(KCAL).toHaveValue('380')
-      yield* play.expect(FAT).toHaveValue('')
       yield* play
         .expect(Locator.inside(LOST, Locator.tag('details')))
         .toHaveAttribute('open', false)
@@ -267,12 +259,12 @@ describe('a food changed in another window', () => {
         'Protéines 12 g',
         'Glucides 65 g',
         'Lipides 7 g',
-        'Quantité mangée (g)',
+        'Quantité mangée (g) ‹80›',
         'Pour 100 g',
-        'Énergie (kcal)',
-        'Protéines (g)',
-        'Glucides (g)',
-        'Lipides (g)',
+        'Énergie (kcal) ‹380›',
+        'Protéines (g) ‹12›',
+        'Glucides (g) ‹65›',
+        'Lipides (g) ‹›',
         '‹check› Enregistrer',
         '‹arrow-left› Annuler',
         'Pour ta portion',
@@ -312,6 +304,31 @@ describe('a food changed in another window', () => {
       assert.strictEqual(linesOf(play, LOST)[0], 'Quantité mangée 70 g')
     }).pipe(over(layer))
   })
+
+  test.effect(
+    'is told too once the form is come back to: it still goes over what it began with',
+    () => {
+      const { layer, server, history } = appOver('/repas', diaryOf([OATS]))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        const router = yield* Router.Router
+        yield* router.navigate(EDIT)
+        yield* play.type(AMOUNT, '60')
+        yield* router.back
+        yield* play.expect(title('Repas')).toExist()
+        server.rows = [ELSEWHERE]
+        // Its day is read again on the way
+        yield* TestClock.adjust('2 minutes')
+        history.go(1)
+        yield* play.expect(AMOUNT).toHaveValue('60')
+        yield* play.submit(AMOUNT)
+        yield* play.expect(alert).toHaveText(CHANGED)
+        yield* play.expect(AMOUNT).toHaveValue('80')
+        assert.strictEqual(linesOf(play, LOST)[0], 'Quantité mangée 60 g')
+        assert.deepStrictEqual(server.rows, [ELSEWHERE])
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect.each([
     { of: 'portions', unit: 'portion', amount: 1, typed: ['Quantité mangée 2 portions'] },
@@ -354,6 +371,20 @@ describe('a food changed in another window', () => {
       assert.deepStrictEqual(server.rows, [])
     }).pipe(over(layer))
   })
+})
+
+test.effect('each food has its own form, what was typed of another kept for it', () => {
+  const rice = entry({ name: 'Riz', id: `${TODAY}T07:20:00.000Z`, amount: 120 })
+  const { layer } = appOver(EDIT, diaryOf([OATS, rice]))
+  return Effect.gen(function* () {
+    const play = yield* opened
+    const router = yield* Router.Router
+    yield* play.type(AMOUNT, '60')
+    yield* router.navigate(addressOf(rice.id))
+    yield* play.expect(AMOUNT).toHaveValue('120')
+    yield* router.back
+    yield* play.expect(AMOUNT).toHaveValue('60')
+  }).pipe(over(layer))
 })
 
 describe('saving', () => {
@@ -564,14 +595,14 @@ describe('an address that leads to no food', () => {
     const { layer } = appOver(url, diaryOf([OATS]))
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.expect(title('Aliment introuvable')).toExist()
-      yield* play
-        .expect(Locator.className('lead'))
-        .toHaveText('Pas d’aliment à cette adresse. Il a peut-être été supprimé.')
+      assert.deepStrictEqual(drawn(play, PAGE), [
+        '‹chevron-left› Repas',
+        'Aliment introuvable',
+        'Pas d’aliment à cette adresse. Il a peut-être été supprimé.',
+      ])
       yield* play
         .expect(Locator.and(Locator.className('back'), link('Repas')))
         .toHaveAttribute('href', '/repas')
-      yield* play.expect(AMOUNT).toBeAbsent()
     }).pipe(over(layer))
   })
 
@@ -583,16 +614,6 @@ describe('an address that leads to no food', () => {
     return Effect.gen(function* () {
       const play = yield* opened
       yield* play.expect(title('Page introuvable')).toExist()
-    }).pipe(over(layer))
-  })
-
-  test.effect('has its title over a day that does not load', () => {
-    const { layer, server } = appOver(EDIT, diaryOf([OATS]))
-    server.down = true
-    return Effect.gen(function* () {
-      const play = yield* opened
-      yield* play.expect(TITLE).toExist()
-      yield* play.expect(alert).toHaveText('Le journal des repas ne se charge pas.')
     }).pipe(over(layer))
   })
 })

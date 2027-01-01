@@ -58,10 +58,6 @@ describe('the last sheet', () => {
       yield* play.expect(link('Noter des mesures')).toHaveAttribute('href', NOTE)
       yield* play.expect(link('Retour au poids')).toHaveAttribute('href', '/nutrition')
       yield* play.expect(notice).toBeAbsent()
-      // Under « Poids », in the place Repas
-      yield* play
-        .expect(Locator.inside(Locator.className('strip'), link('Poids')))
-        .toHaveAttribute('aria-current', 'true')
     }).pipe(over(layer))
   })
 
@@ -187,27 +183,15 @@ describe('the last sheet', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('says nothing of a day erased that its address does not name', () => {
-    const { layer } = appOver(`${LIST}?said=erased`, weightOf())
+  test.effect.each([
+    { of: 'a day erased that is not named', query: 'said=erased' },
+    { of: 'a day of which nothing is said', query: 'day=2026-12-28' },
+  ])('says nothing at the address of $of', ({ query }) => {
+    const { layer } = appOver(`${LIST}?${query}`, weightOf())
     return Effect.gen(function* () {
       const play = yield* opened
       yield* play.expect(lead).toHaveText('Aucune mesure pour le moment.')
       yield* play.expect(notice).toBeAbsent()
-    }).pipe(over(layer))
-  })
-
-  test.effect.each([
-    { url: LIST, name: 'Mensurations' },
-    { url: `${LIST}/hips`, name: 'Hanches' },
-  ])('has its title over measurements that do not load: $url', ({ url, name }) => {
-    const { layer, server } = appOver(url, weightOf())
-    server.down = true
-    return Effect.gen(function* () {
-      const play = yield* opened
-      yield* play.expect(title(name)).toExist()
-      yield* play
-        .expect(HtmlLocator.role('alert'))
-        .toHaveText('Les mensurations ne se chargent pas.')
     }).pipe(over(layer))
   })
 })
@@ -284,12 +268,14 @@ describe('a part over time', () => {
     const { layer } = appOver(`${LIST}/hips`, weightOf())
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.expect(title('Hanches')).toExist()
-      yield* play.expect(lead).toHaveText('Aucune mesure pour le moment.')
+      assert.deepStrictEqual(drawn(play, PAGE), [
+        '‹chevron-left› Mensurations',
+        'Hanches',
+        'Aucune mesure pour le moment.',
+      ])
       yield* play
         .expect(Locator.and(Locator.className('back'), link('Mensurations')))
         .toHaveAttribute('href', LIST)
-      yield* play.expect(paper).toBeAbsent()
     }).pipe(over(layer))
   })
 

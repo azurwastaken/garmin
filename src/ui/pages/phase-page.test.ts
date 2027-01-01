@@ -39,14 +39,12 @@ describe('the form', () => {
         'Modifier la phase du plan',
         'Prise de poids',
         'Variation prévue en kg par semaine',
-        'Minimum',
-        'Maximum',
+        'Minimum ‹0,15›',
+        'Maximum ‹0,25›',
         'La tendance sera comparée à cet intervalle.',
         '‹check› Enregistrer',
         '‹arrow-left› Annuler',
       ])
-      yield* play.expect(MIN).toHaveValue('0,15')
-      yield* play.expect(MAX).toHaveValue('0,25')
       yield* play.type(MAX, '0,3')
       yield* play.submit(MAX)
       yield* play.expect(title('Poids')).toExist()
@@ -177,24 +175,14 @@ describe('the form', () => {
     const { layer } = appOver(PHASE, weightOf({ plan: DEFAULT_PLAN }))
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.expect(TITLE).toExist()
-      yield* play
-        .expect(Locator.className('lead'))
-        .toHaveText('Aucune prise de poids n’est en cours. Elle se convient avec le coach.')
+      assert.deepStrictEqual(drawn(play, Locator.tag('main')), [
+        '‹chevron-left› Poids',
+        'Phase de poids',
+        'Aucune prise de poids n’est en cours. Elle se convient avec le coach.',
+      ])
       yield* play
         .expect(Locator.and(Locator.className('back'), HtmlLocator.role('link', { name: 'Poids' })))
         .toHaveAttribute('href', '/nutrition')
-      yield* play.expect(MIN).toBeAbsent()
-    }).pipe(over(layer))
-  })
-
-  test.effect('has its title over a weight that does not load', () => {
-    const { layer, server } = appOver(PHASE, weightOf())
-    server.down = true
-    return Effect.gen(function* () {
-      const play = yield* opened
-      yield* play.expect(TITLE).toExist()
-      yield* play.expect(alert).toHaveText('Le poids ne se charge pas.')
     }).pipe(over(layer))
   })
 })

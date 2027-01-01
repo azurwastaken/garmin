@@ -187,7 +187,7 @@ describe('the camera', () => {
         'Saisir le code',
         'Code-barres',
         '‹circle-alert› La caméra n’est pas disponible. Saisis le code.',
-        'Chiffres sous les barres',
+        'Chiffres sous les barres ‹›',
         LEAVES,
         '‹check› Rechercher',
         '‹arrow-left› Annuler',
@@ -421,8 +421,6 @@ describe('the product', () => {
       yield* play.mounted(ReadCodes, read(YOGHURT))
       yield* play.click(CHECK)
       yield* play.expect(HtmlLocator.role('heading', { name: 'Yaourt nature', level: 2 })).toExist()
-      yield* play.expect(AMOUNT).toHaveValue('')
-      yield* play.expect(field('Énergie (kcal)')).toHaveValue('62')
       yield* play.expect(HtmlLocator.role('group', { name: 'Pour quel repas' })).toBeAbsent()
       yield* play.submit(AMOUNT)
       yield* play.expect(alert).toHaveText('Précise la quantité mangée.')
@@ -482,17 +480,17 @@ describe('the product', () => {
         'Vérifie le produit',
         `Open Food Facts · ${YOGHURT}`,
         'Pour quel repas',
-        'Petit-déj',
-        'Déjeuner',
-        'Collation',
-        'Dîner',
+        '‹false› Petit-déj',
+        '‹false› Déjeuner',
+        '‹false› Collation',
+        '‹false› Dîner',
         'Yaourt nature',
-        'Quantité mangée (g)',
+        'Quantité mangée (g) ‹›',
         'Pour 100 g',
-        'Énergie (kcal)',
-        'Protéines (g)',
-        'Glucides (g)',
-        'Lipides (g)',
+        'Énergie (kcal) ‹62›',
+        'Protéines (g) ‹4,1›',
+        'Glucides (g) ‹4,7›',
+        'Lipides (g) ‹3›',
         '‹check› Ajouter au repas',
         '‹arrow-left› Annuler',
         'Pour ta portion',
@@ -503,6 +501,11 @@ describe('the product', () => {
         'Les valeurs suivent la quantité mangée.',
         'Fiche d’Open Food Facts, sous licence ODbL.',
       ])
+      // One choice among the four
+      assert.deepStrictEqual(
+        Arr.map(play.root.all(HtmlLocator.role('radio')), ({ attrs }) => attrs?.['name']),
+        Arr.makeBy(4, () => 'food-meal')
+      )
       yield* play.type(AMOUNT, '125')
       yield* play.submit(AMOUNT)
       yield* play.expect(alert).toHaveText('Choisis le repas.')

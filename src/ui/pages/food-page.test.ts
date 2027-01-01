@@ -139,6 +139,49 @@ describe('FoodPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect(
+    'lists each food as it is counted: to the gram, to a tenth of a portion, whole',
+    () => {
+      const foods = [
+        { name: 'Yaourt', unit: 'g', amount: 124.6 },
+        { name: 'Soupe', unit: 'ml', amount: 250 },
+        { name: 'Pain', unit: 'portion', amount: 1.25 },
+        { name: 'Pomme', unit: 'portion', amount: 2 },
+        { name: 'Café', unit: null, amount: null },
+        // One of Yazio's without a unit
+        { name: 'Tisane', unit: null, amount: 2 },
+      ]
+      const { layer } = diaryOf(
+        Arr.map(foods, (food, index) => entry({ ...food, id: `${TODAY}T07:1${index}:00.000Z` }))
+      )
+      return Effect.gen(function* () {
+        const play = yield* page()
+        assert.deepStrictEqual(
+          drawn(play, Locator.inside(list('Petit-déjeuner'), Locator.className('line-main'))),
+          ['Yaourt125 g', 'Soupe250 ml', 'Pain1,3 portion', 'Pomme2 portions', 'Café', 'Tisane2']
+        )
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect('deletes one food at a time: each bin waits until it is gone', () => {
+    const milk = entry({ name: 'Lait', id: `${TODAY}T07:20:00.000Z` })
+    const { layer, deleted, server } = diaryOf([OATS, milk])
+    server.write = '3 seconds'
+    const bins = [button('Supprimer : Flocons d’avoine'), button('Supprimer : Lait')]
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.click(button('Supprimer : Lait'))
+      for (const bin of bins) {
+        yield* play.expect(bin).toBeDisabled()
+      }
+      yield* TestClock.adjust('3 seconds')
+      assert.deepStrictEqual(deleted, [milk.id])
+      yield* play.expect(list('Petit-déjeuner')).toHaveText(/^Flocons d’avoine50\s?g190\s?kcal$/u)
+      yield* play.expect(button('Supprimer : Flocons d’avoine')).toBeDisabled(false)
+    }).pipe(over(layer))
+  })
+
   test.effect('adds a recent at its tap on today’s page, then undoes it', () => {
     const { layer, logged, deleted } = diaryOf([])
     return Effect.gen(function* () {
@@ -282,7 +325,9 @@ describe('FoodPage', () => {
       yield* play.click(button(/^Skyr/u))
       yield* play.click(button('Ajouter'))
       yield* play.expect(HtmlLocator.role('alert')).toHaveText('Choisis le repas.')
-      yield* play.click(HtmlLocator.role('radio', { name: 'Dîner' }))
+      const dinner = HtmlLocator.role('radio', { name: 'Dîner' })
+      yield* play.expect(dinner).toHaveAttribute('aria-disabled', false)
+      yield* play.click(dinner)
       yield* play.click(button('Ajouter au dîner'))
       assert.deepStrictEqual(logged, [{ day: '2026-12-08', meal: 'dinner', foods: [SKYR] }])
       yield* play.expect(Locator.className('food-ring')).toHaveText(/^95kcal sur 1\s?900$/u)
@@ -751,6 +796,11 @@ describe('what leads to a page of its own', () => {
       yield* past
         .expect(link('Refaire ce repas : Petit-déjeuner'))
         .toHaveAttribute('href', `/repas/${YESTERDAY}/refaire/breakfast`)
+      // It would lose the list being made
+      yield* byHand(past, 'Pomme', '78')
+      yield* past.expect(again).toBeAbsent()
+      yield* past.click(button('Retirer : Pomme'))
+      yield* past.expect(again).toHaveCount(1)
       // Into today’s only, from its own page, whatever the meal chosen
       yield* past.click(button('Ajouter un aliment au petit-déjeuner'))
       yield* past.expect(ways).toExist()
@@ -781,8 +831,11 @@ describe('what was just done', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('is nothing when the copy names no meal', () => {
-    const { layer } = appOver('/repas?said=repeated', diaryOf([]))
+  test.effect.each([
+    { of: 'a copy that names no meal', url: '/repas?said=repeated' },
+    { of: 'a meal of which nothing is said', url: '/repas?meal=breakfast' },
+  ])('is nothing at the address of $of', ({ url }) => {
+    const { layer } = appOver(url, diaryOf([]))
     return Effect.gen(function* () {
       const play = yield* opened
       yield* play.expect(HtmlLocator.role('heading', { name: 'Repas', level: 1 })).toExist()

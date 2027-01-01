@@ -94,9 +94,9 @@ describe('a past meal', () => {
   test.effect('gives the names in one sentence, each food its line and its own amount', () => {
     const meal = [
       YOGHURT,
-      entry({ day: YESTERDAY, name: 'Pain complet', unit: 'portion', amount: 1.5 }),
+      entry({ day: YESTERDAY, name: 'Pain complet', unit: 'portion', amount: 1.25 }),
       entry({ day: YESTERDAY, name: 'BN chocolat', unit: 'portion', amount: 2 }),
-      entry({ day: YESTERDAY, name: 'Café', unit: null, amount: null }),
+      entry({ day: YESTERDAY, name: 'Café', unit: 'ml', amount: null }),
     ]
     const { layer } = appOver(ADDRESS, diaryOf(meal))
     return Effect.gen(function* () {
@@ -108,7 +108,7 @@ describe('a past meal', () => {
         Arr.map(play.root.all(Locator.inside(PAPER, Locator.className('game-stat'))), (line) =>
           Locator.textOf(line)
         ),
-        ['Yaourt nature 125 g', 'Pain complet 1,5 portion', 'BN chocolat 2 portions', 'Café –']
+        ['Yaourt nature 125 g', 'Pain complet 1,3 portion', 'BN chocolat 2 portions', 'Café –']
       )
     }).pipe(over(layer))
   })
@@ -130,6 +130,26 @@ describe('a copy refused', () => {
       yield* play.expect(AGAIN).toHaveAttribute('aria-disabled', false)
       assert.strictEqual(repeated.length, 2)
       assert.strictEqual(Arr.filter(server.rows, (row) => row.day === TODAY).length, 2)
+    }).pipe(over(layer))
+  })
+
+  test.effect('is said of its own meal alone', () => {
+    const rice = entry({ day: YESTERDAY, meal: 'dinner', name: 'Riz' })
+    const { layer } = appOver(
+      ADDRESS,
+      diaryOf(
+        [YOGHURT, rice],
+        {},
+        { RepeatMeal: () => Effect.fail(new Refused({ status: 500, message: 'boom' })) }
+      )
+    )
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.submit(AGAIN)
+      yield* play.expect(alert).toHaveText('boom')
+      yield* (yield* Router.Router).navigate(`/repas/${YESTERDAY}/refaire/dinner`)
+      yield* play.expect(title('Dîner')).toExist()
+      yield* play.expect(alert).toBeAbsent()
     }).pipe(over(layer))
   })
 
@@ -237,14 +257,14 @@ describe('an address that leads to no meal', () => {
     const { layer } = appOver(url, diaryOf([YOGHURT, OATS]))
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.expect(title('Repas introuvable')).toExist()
-      yield* play
-        .expect(Locator.className('lead'))
-        .toHaveText('Ce repas n’a plus d’aliment à copier.')
+      assert.deepStrictEqual(drawn(play, Locator.tag('main')), [
+        '‹chevron-left› Repas',
+        'Repas introuvable',
+        'Ce repas n’a plus d’aliment à copier.',
+      ])
       yield* play
         .expect(Locator.and(Locator.className('back'), link('Repas')))
         .toHaveAttribute('href', '/repas')
-      yield* play.expect(AGAIN).toBeAbsent()
     }).pipe(over(layer))
   })
 

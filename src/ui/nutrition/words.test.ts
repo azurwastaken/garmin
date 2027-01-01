@@ -104,39 +104,66 @@ describe('statusText', () => {
     'no-phase',
   ]
 
-  // A weight that rises is slow too: the advice says the fact, never « ça avance »
-  test('says a slow trend as it is, under the plan’s target', () => {
-    expect(said(statusText('slow', DEFAULT_PLAN, DEFICIT).advice)).toBe(
-      'Moins de 0,3 kg perdus par semaine, sous la cible du plan.'
-    )
-  })
+  // The coach may agree a pace to the gram: it is said to the hundredth
+  const PLAN = { ...DEFAULT_PLAN, loss_kg_per_week: { min: 0.304, max: 0.496 } }
+  const CLIMB = { ...GAIN, gain_kg_per_week: { min: 0.154, max: 0.246 } }
+  const FEW =
+    'Il faut au moins 4 pesées et 14 jours de moyennes sur 7 jours dans la phase pour une tendance fiable. Pèse-toi le matin, plusieurs fois par semaine.'
 
-  // Nothing of a loss, and too fast is no danger: never `bad`
-  test('speaks of a gain in its own words, by its own bounds', () => {
-    const inGain = (status: Status) => {
-      const { label, tone, advice } = statusText(status, DEFAULT_PLAN, GAIN)
-      return [label, tone, said(advice)]
-    }
-    expect(inGain('on-track')).toStrictEqual([
+  test.for<[Status, typeof DEFICIT | typeof CLIMB, string, string, string]>([
+    [
+      'on-track',
+      DEFICIT,
+      'Dans la cible',
+      'good',
+      'Entre 0,3 et 0,5 kg perdus par semaine, continue ainsi.',
+    ],
+    [
+      'too-fast',
+      DEFICIT,
+      'Perte trop rapide',
+      'bad',
+      'Plus de 0,5 kg par semaine, tu risques de perdre du muscle et de te blesser. Mange un peu plus les jours faciles.',
+    ],
+    // A weight that rises is slow too: the advice says the fact, never « ça avance »
+    [
+      'slow',
+      DEFICIT,
+      'Plus lent que la cible',
+      'wait',
+      'Moins de 0,3 kg perdus par semaine, sous la cible du plan.',
+    ],
+    ['too-few', DEFICIT, 'Pas assez de pesées', 'wait', FEW],
+    // Nothing of a loss, and too fast is no danger: never `bad`
+    [
+      'on-track',
+      CLIMB,
       'Dans le rythme',
       'good',
       'Entre 0,15 et 0,25 kg pris par semaine, continue ainsi.',
-    ])
-    expect(inGain('too-fast')).toStrictEqual([
+    ],
+    [
+      'too-fast',
+      CLIMB,
       'Trop vite',
       'wait',
       'Plus de 0,25 kg par semaine, le surplus part surtout en graisse. Mange un peu moins les jours faciles.',
-    ])
-    expect(inGain('slow')).toStrictEqual([
+    ],
+    [
+      'slow',
+      CLIMB,
       'Trop lent',
       'wait',
       'Moins de 0,15 kg pris par semaine, sous la cible du plan.',
-    ])
-    expect(statusText('too-few', DEFAULT_PLAN, GAIN)).toStrictEqual({
-      ...statusText('too-few', DEFAULT_PLAN, DEFICIT),
-      label: 'Tendance à venir',
-    })
-  })
+    ],
+    ['too-few', CLIMB, 'Tendance à venir', 'wait', FEW],
+  ])(
+    'speaks of a loss and of a gain, each in its words and by its bounds: %s, %o',
+    ([status, phase, label, tone, advice]) => {
+      const text = statusText(status, PLAN, phase)
+      expect({ ...text, advice: said(text.advice) }).toStrictEqual({ label, tone, advice })
+    }
+  )
 
   test.for(statuses)('joins no two clauses with a colon, %s', (status) => {
     for (const phase of [DEFICIT, GAIN]) {
@@ -145,6 +172,6 @@ describe('statusText', () => {
   })
 })
 
-test('a gain is said by its two bounds, each with its sign', () => {
-  expect(said(gainWords(GAIN.gain_kg_per_week))).toBe('+0,15 à +0,25 kg par semaine')
+test('a gain is said by its two bounds to the hundredth, each with its sign', () => {
+  expect(said(gainWords({ min: 0.154, max: 0.246 }))).toBe('+0,15 à +0,25 kg par semaine')
 })

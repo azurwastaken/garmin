@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Layer } from 'effect'
+import { Array as Arr, Effect, Layer, String as Str } from 'effect'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
@@ -22,6 +22,7 @@ import { NutritionPage } from './nutrition-page.ts'
 // The nutrition page on a test host, over made-up weigh-ins and sessions
 
 const TODAY = '2026-12-10'
+const PEAK = Locator.className('weight-peak-levers')
 
 const viewOf = (change: Partial<Parameters<typeof nutritionView>[0]> = {}) => viewOn(TODAY, change)
 
@@ -127,12 +128,26 @@ describe('NutritionPage', () => {
     'writes the target to its tenth and the pace to its hundredth, the same everywhere',
     () =>
       Effect.gen(function* () {
-        const plan = { ...DEFAULT_PLAN, target_kg: 68.5, loss_kg_per_week: { min: 0.25, max: 0.5 } }
+        const plan = {
+          ...DEFAULT_PLAN,
+          target_kg: 68.46,
+          loss_kg_per_week: { min: 0.254, max: 0.496 },
+        }
         const play = yield* pageOf(Effect.succeed(viewOf({ plan }))).play
         yield* play.expect(Locator.className('weight-figure-words')).toHaveText(/jusqu’à 68,5 kg$/u)
         yield* play
           .expect(Locator.inside(Locator.className('weight-plan'), Locator.className('note')))
           .toHaveText(/^Vers 68,5\skg, à 0,25 à 0,5\skg de moins par semaine/u)
+        // The last fortnight weighs 70.74 kg: 4.06 to 6.29 kg over the peak's range, 2.28 over the target
+        assert.deepStrictEqual(Arr.filter(drawn(play, PEAK), Str.includes('Encore ')), [
+          'Encore 4,1 à 6,3 kg : 8,2 à 24,8 semaines à 0,25–0,5 kg par semaine, entre le 6 février 2027 et le 2 juin 2027. Au-delà du déficit en cours (jusqu’au 31 janvier 2027) : plutôt après Marathon de Paris.',
+          'Cible proche du plan : 68,5 kg (moyenne actuelle 70,7 kg). Encore 2,3 kg : 4,6 à 9 semaines à 0,25–0,5 kg par semaine, entre le 12 janvier 2027 et le 11 février 2027. Au mieux dans le déficit en cours (jusqu’au 31 janvier 2027), au rythme le plus rapide ; sinon plutôt après Marathon de Paris.',
+        ])
+        yield* play
+          .expect(Locator.className('folds'))
+          .toHaveText(
+            /En déficit, la bande part de ta moyenne au début de la phase et descend de 0,25 à 0,5 kg par semaine, le rythme convenu\.Entre 0,25 et 0,5 kg perdus par semaine, continue ainsi\./u
+          )
       })
   )
 
@@ -204,10 +219,10 @@ describe('NutritionPage', () => {
       const view = viewIn('2027-01-24', weighed('2027-01-24', 69.4, 0.2))
       const play = yield* pageOf(Effect.succeed(view)).play
       yield* play
-        .expect(Locator.className('weight-peak-levers'))
+        .expect(PEAK)
         .toHaveText(/Encore [0-9,]+ à [0-9,]+ kg ; le plan ne prévoit pas de perte\./u)
       yield* play
-        .expect(Locator.className('weight-peak-levers'))
+        .expect(PEAK)
         .toHaveText(
           /Cible proche du plan : 70 kg \(moyenne actuelle 69,2 kg\)\. Encore 0,8 kg : 3,1 à 5,1 semaines à 0,15–0,25 kg par semaine, entre le 15 février 2027 et le 1er mars 2027\./u
         )
@@ -239,6 +254,7 @@ describe('NutritionPage', () => {
       const cases = [
         ['2027-01-24', 70.4, 0.2, 'moyenne sur 7 jours, 0,3 kg au-dessus de ta cible de 70 kg'],
         ['2026-10-20', 67.7, -0.4, 'moyenne sur 7 jours, 0,1 kg sous ta cible de 68 kg'],
+        ['2027-05-20', 69.96, 0, 'moyenne sur 7 jours, pile sur ta cible de 70 kg'],
       ] as const
       for (const [day, kg, perWeek, words] of cases) {
         const view = viewIn(day, weighed(day, kg, perWeek))
@@ -262,7 +278,7 @@ describe('NutritionPage', () => {
         .expect(Locator.className('weight-figure-words'))
         .toHaveText('moyenne sur 7 jours, encore 0,5 kg jusqu’à 70 kg')
       yield* after
-        .expect(Locator.className('weight-peak-levers'))
+        .expect(PEAK)
         .toHaveText(
           /70 kg \(moyenne actuelle 69,5 kg\)\. Encore 0,5 kg ; le plan ne prévoit pas de prise\./u
         )
@@ -296,7 +312,7 @@ describe('NutritionPage', () => {
     Effect.gen(function* () {
       const play = yield* pageOf(Effect.succeed(viewOf())).play
       yield* play
-        .expect(Locator.className('weight-peak-levers'))
+        .expect(PEAK)
         .toHaveText(/^Poids de forme · long terme.*Cible proche du plan : 68 kg/u)
       const levers = Locator.inside(Locator.className('levers'), Locator.tag('li'))
       yield* play.expect(levers).toHaveCount(10)
@@ -372,8 +388,8 @@ describe('NutritionPage', () => {
 
 describe('the last weigh-in', () => {
   const card = Locator.className('weight-last')
-  const WEIGHED = { time: '2026-12-09T06:00:00.000Z', day: '2026-12-09', weight_kg: 68.2 }
-  const scaled = { ...WEIGHED, body_fat_pct: 18.5, muscle_mass_kg: 55, source: 'WITHINGS' }
+  const WEIGHED = { time: '2026-12-09T06:00:00.000Z', day: '2026-12-09', weight_kg: 68.24 }
+  const scaled = { ...WEIGHED, body_fat_pct: 18.46, muscle_mass_kg: 55, source: 'WITHINGS' }
 
   test.effect('gives its own day and its source, then leads to what goes with it', () =>
     Effect.gen(function* () {
@@ -402,6 +418,11 @@ describe('the last weigh-in', () => {
         .toHaveAttribute('href', '/nutrition/proteines')
       // Nothing of the gain's form out of one
       yield* play.expect(Locator.text('Modifier la phase')).toBeAbsent()
+      // Under the plan
+      assert.deepStrictEqual(
+        drawn(play, Locator.inside(Locator.className('weight-pane'), Locator.tag('h2'))),
+        ['Le plan', 'Dernière pesée']
+      )
     })
   )
 

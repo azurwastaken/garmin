@@ -65,14 +65,4 @@ describe('the proteins', () => {
       yield* play.expect(paper).toHaveText(`Les 28 derniers jours${says}${COUNTS}`)
     }).pipe(over(layer))
   })
-
-  test.effect('have their title over a weight that does not load', () => {
-    const { layer, server } = appOver(PROTEINS, weightOf())
-    server.down = true
-    return Effect.gen(function* () {
-      const play = yield* opened
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Protéines', level: 1 })).toExist()
-      yield* play.expect(HtmlLocator.role('alert')).toHaveText('Les protéines ne se chargent pas.')
-    }).pipe(over(layer))
-  })
 })

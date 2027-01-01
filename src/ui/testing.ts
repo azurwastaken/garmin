@@ -58,9 +58,15 @@ export const apiOf = (calls: {
 // What stays on the line it is in, as a link does in a sentence
 const INLINE = ['b', 'i', 'small', 'span', 'strong', 'svg']
 
-const read = ({ tag, text = '', attrs, children = [] }: Locator.Node, within = ''): string => {
+const read = (
+  { tag, text = '', attrs, props, children = [] }: Locator.Node,
+  within = ''
+): string => {
   if (tag === undefined) {
     return text
+  }
+  if (tag === 'input') {
+    return ` ‹${String(props?.['checked'] ?? props?.['value'])}› `
   }
   if (tag === 'path') {
     const icon = Arr.findFirst(Rec.toEntries(PATHS), ([, d]) => d === attrs?.['d'])
@@ -76,7 +82,7 @@ const read = ({ tag, text = '', attrs, children = [] }: Locator.Node, within = '
 }
 
 // What a part of a page shows, as its drawing says it: a line for each thing it holds, in the order they are
-// read, an icon by its name, every space a plain one
+// read, an icon by its name, a field by what is in it, every space a plain one
 export const drawn = (
   play: {
     readonly root: { readonly all: (at: Locator.Locator) => ReadonlyArray<Locator.Node> }

@@ -52,16 +52,10 @@ const NAMES = [
   'Hanches',
 ]
 const FIELDS = Locator.inside(Locator.className('dose-fields'), Locator.tag('label'))
+const filled = (values: ReadonlyArray<string>) =>
+  Arr.zipWith(NAMES, values, (name, value) => `${name} ‹${value}›`)
 const shows = (play: Play, values: ReadonlyArray<string>) =>
-  Effect.gen(function* () {
-    assert.deepStrictEqual(
-      Arr.map(play.root.all(FIELDS), (field) => Locator.textOf(field)),
-      NAMES
-    )
-    for (const [name, value] of Arr.zip(NAMES, values)) {
-      yield* play.expect(HtmlLocator.label(name)).toHaveValue(value)
-    }
-  })
+  assert.deepStrictEqual(drawn(play, FIELDS), filled(values))
 const NONE = Arr.makeBy(8, () => '')
 
 const refused = () => Effect.fail(new Refused({ status: 500, message: 'boom' }))
@@ -78,16 +72,14 @@ describe('the form', () => {
       assert.deepStrictEqual(pageOf(play), [
         'Noter les mesures',
         'Une seule fiche par jour',
-        'Jour',
+        `Jour ‹${TODAY}›`,
         'En centimètres',
         'Renseigne seulement les mesures que tu as prises.',
-        ...NAMES,
+        ...filled(NONE),
         '‹check› Enregistrer',
         '‹arrow-left› Annuler',
       ])
-      yield* play.expect(DAY).toHaveValue(TODAY)
       yield* play.expect(DAY).toHaveAttributes({ type: 'date', max: TODAY })
-      yield* shows(play, NONE)
       yield* play.expect(ERASE).toBeAbsent()
       yield* play.type(WAIST, '77')
       yield* play.type(HIPS, '94,5')
@@ -108,7 +100,7 @@ describe('the form', () => {
     const { layer, saved, server } = appOver(NOTE, weightOf({ sheets: [LATEST, BEFORE] }))
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* shows(play, ['77', '93', '111', '30,5', '31', '53,5', '54,5', '94'])
+      shows(play, ['77', '93', '111', '30,5', '31', '53,5', '54,5', '94'])
       assert.deepStrictEqual(Arr.takeRight(pageOf(play), 2), [
         '‹arrow-left› Annuler',
         '‹trash-2› Effacer les mesures du 28 décembre',
@@ -139,10 +131,10 @@ describe('the form', () => {
       yield* play.type(WAIST, '76')
       // On the way to the date, one that has its own
       yield* play.type(DAY, BEFORE.day)
-      yield* shows(play, ['78', '92', '111', '30', '31', '53', '54', '94'])
+      shows(play, ['78', '92', '111', '30', '31', '53', '54', '94'])
       yield* play.expect(button('Effacer les mesures du 14 décembre')).toExist()
       yield* play.type(DAY, FREE)
-      yield* shows(play, ['76', ...Arr.drop(NONE, 1)])
+      shows(play, ['76', ...Arr.drop(NONE, 1)])
       yield* play.expect(Locator.text('Effacer les mesures')).toBeAbsent()
       yield* play.submit(WAIST)
       yield* play.expect(notice).toExist()
@@ -219,16 +211,6 @@ describe('the form', () => {
       yield* play.expect(alert).toBeAbsent()
       yield* play.expect(Locator.attr('aria-invalid')).toBeAbsent()
       yield* play.expect(WAIST).toHaveValue('77')
-    }).pipe(over(layer))
-  })
-
-  test.effect('has its title over measurements that do not load', () => {
-    const { layer, server } = appOver(NOTE, weightOf())
-    server.down = true
-    return Effect.gen(function* () {
-      const play = yield* opened
-      yield* play.expect(TITLE).toExist()
-      yield* play.expect(alert).toHaveText('Les mensurations ne se chargent pas.')
     }).pipe(over(layer))
   })
 })
@@ -333,6 +315,24 @@ describe('saving', () => {
 describe('erasing a day', () => {
   const ALONE =
     'Seules les mensurations de ce jour seront effacées. Tes pesées et les autres dates resteront intactes.'
+  // The values on file
+  const QUESTION = [
+    'Mensurations',
+    'Une seule fiche par jour',
+    '‹calendar-days› 28 décembre 2026',
+    'Effacer les 8 mesures du 28 décembre ?',
+    ALONE,
+    'Mesures concernées',
+    'Taille 77 cm',
+    'Poitrine 93 cm',
+    'Épaules 111 cm',
+    'Bras gauche 30,5 cm',
+    'Bras droit 31 cm',
+    'Cuisse gauche 53,5 cm',
+    'Cuisse droite 54,5 cm',
+    'Hanches 94 cm',
+  ]
+  const ANSWERS = ['Annuler', '‹trash-2› Effacer les 8 mesures']
 
   test.effect('asks in the form’s place, then gives it back as it was typed', () => {
     const { layer, erased } = appOver(NOTE, weightOf({ sheets: [LATEST] }))
@@ -342,25 +342,7 @@ describe('erasing a day', () => {
       yield* play.click(ERASE)
       yield* play.expect(title('Mensurations')).toExist()
       assert.strictEqual(play.root.head().title, 'Mensurations · Health')
-      // The values on file, not those typed
-      assert.deepStrictEqual(pageOf(play), [
-        'Mensurations',
-        'Une seule fiche par jour',
-        '‹calendar-days› 28 décembre 2026',
-        'Effacer les 8 mesures du 28 décembre ?',
-        ALONE,
-        'Mesures concernées',
-        'Taille 77 cm',
-        'Poitrine 93 cm',
-        'Épaules 111 cm',
-        'Bras gauche 30,5 cm',
-        'Bras droit 31 cm',
-        'Cuisse gauche 53,5 cm',
-        'Cuisse droite 54,5 cm',
-        'Hanches 94 cm',
-        'Annuler',
-        '‹trash-2› Effacer les 8 mesures',
-      ])
+      assert.deepStrictEqual(pageOf(play), [...QUESTION, ...ANSWERS])
       yield* play
         .expect(HtmlLocator.role('group', { name: 'Effacer les 8 mesures du 28 décembre ?' }))
         .toExist()
@@ -447,7 +429,8 @@ describe('erasing a day', () => {
       server.write = '3 seconds'
       server.read = '5 seconds'
       yield* play.click(ERASE_ALL)
-      for (const passed of ['1 second', '3 seconds'] as const) {
+      // Erased after three seconds, its list read again five later
+      for (const passed of ['1 second', '4 seconds', '10 seconds'] as const) {
         yield* play.expect(KEEP).toHaveAttribute('aria-disabled', 'true')
         yield* play.expect(ERASE_ALL).toHaveAttribute('aria-disabled', 'true')
         yield* play.click(ERASE_ALL)
@@ -455,7 +438,6 @@ describe('erasing a day', () => {
         yield* play.expect(question).toExist()
         yield* TestClock.adjust(passed)
       }
-      yield* TestClock.adjust('10 seconds')
       yield* play.expect(notice).toHaveText('Mesures du 28 décembre effacées.')
       assert.strictEqual(erased.length, 1)
     }).pipe(over(layer))
@@ -480,7 +462,7 @@ describe('erasing a day', () => {
       yield* play.click(ERASE)
       yield* play.click(ERASE_ALL)
       yield* play.expect(Locator.inside(question, alert)).toHaveText('boom')
-      yield* play.expect(Locator.tag('details')).toExist()
+      assert.deepStrictEqual(pageOf(play), [...QUESTION, 'boom', ...ANSWERS])
       isDown = false
       yield* play.click(ERASE_ALL)
       yield* play.expect(notice).toHaveText('Mesures du 28 décembre effacées.')
