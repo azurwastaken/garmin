@@ -593,6 +593,34 @@ describe('a guided session', () => {
     }).pipe(over(layer))
   })
 
+  test.effect(
+    'is there at once from the last reading, though the next one is late, then cut',
+    () => {
+      let network: 'good' | 'slow' | 'cut' = 'good'
+      const { layer } = hostOf(PLAYING, {
+        calls: ({ Goals }) => ({
+          Goals: () =>
+            network === 'cut'
+              ? Effect.fail(CUT)
+              : Effect.delay(Goals(), network === 'slow' ? '3 seconds' : 0),
+        }),
+      })
+      return Effect.gen(function* () {
+        yield* TestClock.setTime(NOON)
+        const play = yield* HtmlPlay.make(Tab, { at: 'goals' })
+        yield* play.expect(heading('Objectifs')).toExist()
+        for (const way of ['slow', 'cut'] as const) {
+          network = way
+          // Read more than a minute before the page comes
+          yield* TestClock.adjust('2 minutes')
+          play.root.setProps({ at: 'session' })
+          yield* play.expect(button('Commencer')).toExist()
+          play.root.setProps({ at: 'goals' })
+        }
+      }).pipe(over(layer))
+    }
+  )
+
   test.effect('keeps its card, and the focus on its link, while the goals are read again', () => {
     const { layer, tracker } = hostOf(PLAYING, {
       calls: ({ Goals }) => ({ Goals: () => Effect.delay(Goals(), '1 second') }),
