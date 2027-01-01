@@ -389,6 +389,29 @@ describe('what was written of a day not read again', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('stays taken back, though the reading before it comes while it is written', () => {
+    const { calls } = networkOf()
+    const { layer } = entryOf(PLAYING, {
+      calls: {
+        Goals: () => Effect.delay(calls.Goals(), '15 seconds'),
+        TickAction: (tick) => Effect.delay(calls.TickAction(tick), '5 seconds'),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      yield* TestClock.adjust('15 seconds')
+      yield* play.click(whole)
+      // Noted after 5 seconds, read after 20: « Annuler » is pressed at 17, and written at 22
+      yield* TestClock.adjust('17 seconds')
+      yield* play.click(undo)
+      yield* TestClock.adjust('5 seconds')
+      yield* TestClock.adjust(REFETCH_BUDGET)
+      yield* play.expect(said).toHaveText('Saisie annulée.')
+      yield* play.expect(state).toBeAbsent()
+      yield* play.expect(whole).toBeFocused()
+    }).pipe(over(layer))
+  })
+
   test.effect('stays when taking it back is refused', () => {
     const { network, layer } = networkOf()
     return Effect.gen(function* () {

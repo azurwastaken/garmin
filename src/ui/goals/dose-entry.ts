@@ -12,7 +12,7 @@ import { actionWords, amountTyped, amountWords } from '../../goals/goal.ts'
 import type { Dose } from '../../goals/goal.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
-import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
+import { failureOf } from '../rpc.ts'
 import { Device } from '../strength/device.ts'
 
 import { TickAction } from './commands.ts'
@@ -242,15 +242,11 @@ const DoseEntryNoDeps = Html.component({
   }),
   model: Schema.Struct({
     stage: StageJson,
-    // The write under way, shown at once; null for its amount: taken back. read: today's, as it was read then
+    // The write under way, shown at once; null for its amount: taken back
     pending: Schema.NullOr(
-      Schema.Struct({
-        day: Schema.String,
-        amount: Schema.NullOr(Schema.Finite),
-        read: Schema.NullOr(Schema.Finite),
-      })
+      Schema.Struct({ day: Schema.String, amount: Schema.NullOr(Schema.Finite) })
     ),
-    // Today's amount as it was written here, while the reading after it is late or cut
+    // Today's amount as it was written here, until the day is read again
     written: Schema.NullOr(Schema.Struct({ amount: Schema.NullOr(Schema.Finite) })),
     error: Schema.NullOr(Schema.String),
     // What was just done, for a screen reader; shown when it is about another day than the one drawn
@@ -289,14 +285,12 @@ const DoseEntryNoDeps = Html.component({
         done: amount !== null,
         ...(amount === null ? {} : { amount }),
       }
-      const sent = { day, amount, read: dose.amount }
-      return $.evolve({ stage: over, pending: sent, error: null, said: silently }).run(
+      return $.evolve({ stage: over, pending: { day, amount }, error: null, said: silently }).run(
         TickAction.make(tick).pipe(
           Command.match({
             onSuccess: () => DoseEntryMessage.SucceededWrite(),
             onFailure: (error) => DoseEntryMessage.FailedWrite({ reason: failureOf(error) }),
-          }),
-          Command.afterRefetch(REFETCH_BUDGET)
+          })
         ),
         // « Annuler » is there once today is noted, by this write or before
         amount === null || (day !== today && !isNoted) ? focusFirst : focusUndo
@@ -336,7 +330,7 @@ const DoseEntryNoDeps = Html.component({
         if (pending === null) {
           return $.model
         }
-        const { day, amount, read } = pending
+        const { day, amount } = pending
         // Another day is judged by its own dose, not by today's
         const said =
           amount !== null && day !== today
@@ -356,7 +350,7 @@ const DoseEntryNoDeps = Html.component({
         return $.evolve({
           stage: asking ? stage : StageJson.Idle(),
           pending: null,
-          written: day === today && dose.amount === read ? { amount } : written,
+          written: day === today ? { amount } : written,
           said,
         })
       },
