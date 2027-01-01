@@ -16,7 +16,7 @@ import { lastRead, TitleAlone } from '../last-read.ts'
 import { GoTo, Leave } from '../leave.ts'
 import { GetFoodDay } from '../queries/get-food-day.ts'
 import { AppRoute, foodHref } from '../routes.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, kept } from '../rpc.ts'
 import { Nowhere, PageHead, SentJson } from '../sub-page.ts'
 
 // A food of the diary put right: its amount, and its figures as a label gives them. Changed in another
@@ -149,5 +149,5 @@ const FoodEditPageNoDeps = Html.component({
 })
 
 export const FoodEditPage = FoodEditPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(Leave.layer, GoTo.layer, EditFood.layer))
+  Component.provide(Layer.mergeAll(Leave.layer, GoTo.layer, kept(EditFood)))
 )

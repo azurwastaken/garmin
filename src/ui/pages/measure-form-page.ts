@@ -10,6 +10,7 @@ import { MeasureForm } from '../nutrition/measure-form.ts'
 import { NOT_LOADED } from '../nutrition/measure-words.ts'
 import { GetMeasurements } from '../queries/get-measurements.ts'
 import { AppRoute } from '../routes.ts'
+import { kept } from '../rpc.ts'
 
 // A day's sheet of measurements, noted, put right or erased (nutrition/measure-form.ts). Done, it gives its
 // place in the history to the last sheet's page, which says so. The nutrition part's (see features.ts).
@@ -37,6 +38,6 @@ const MeasureFormPageNoDeps = Html.component({
 
 export const MeasureFormPage = MeasureFormPageNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(Leave.layer, GoTo.layer, SaveMeasurements.layer, EraseMeasurements.layer)
+    Layer.mergeAll(Leave.layer, GoTo.layer, kept(SaveMeasurements), kept(EraseMeasurements))
   )
 )

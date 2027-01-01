@@ -14,7 +14,7 @@ import { lastRead, TitleAlone } from '../last-read.ts'
 import { GoTo, Leave } from '../leave.ts'
 import { GetFoodDay } from '../queries/get-food-day.ts'
 import { AppRoute } from '../routes.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, kept } from '../rpc.ts'
 import { FormEnd, Nowhere, PageHead, SentJson } from '../sub-page.ts'
 
 // A meal of a past day, to copy into today's: its foods and their amounts. Done, it gives its place in the
@@ -144,5 +144,5 @@ const FoodAgainPageNoDeps = Html.component({
 })
 
 export const FoodAgainPage = FoodAgainPageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(Leave.layer, GoTo.layer, RepeatMeal.layer))
+  Component.provide(Layer.mergeAll(Leave.layer, GoTo.layer, kept(RepeatMeal)))
 )

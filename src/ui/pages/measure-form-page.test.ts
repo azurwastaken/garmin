@@ -521,15 +521,13 @@ describe('saving', () => {
   })
 
   test.effect('keeps what was typed for the way forward, ready to be sent', () => {
-    const { layer, history } = appOver(
-      LIST,
-      weightOf({ sheets: [LATEST] }, { SaveMeasurements: () => Effect.never })
-    )
+    const { layer, history, server } = appOver(LIST, weightOf({ sheets: [LATEST] }))
     return Effect.gen(function* () {
       const play = yield* opened
       const router = yield* Router.Router
       yield* router.navigate(NOTE)
       yield* play.type(WAIST, '76')
+      server.write = '1 minute'
       for (const leaves of [play.submit(WAIST), play.click(ERASE)]) {
         yield* leaves
         yield* router.back

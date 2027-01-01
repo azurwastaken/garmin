@@ -8,7 +8,7 @@ import { PortionJson } from '../../food/food.ts'
 import { knownOfProduct } from '../../food/product.ts'
 import type { Product } from '../../food/product.ts'
 import { MEAL_KINDS } from '../../meals/meal.ts'
-import { failureOf } from '../rpc.ts'
+import { failureOf, kept } from '../rpc.ts'
 import { SentJson } from '../sub-page.ts'
 
 import { focusMeals, MealChoice } from './meal-choice.ts'
@@ -155,4 +155,4 @@ const ProductFormNoDeps = Html.component({
   },
 })
 
-export const ProductForm = ProductFormNoDeps.pipe(Component.provide(LogFood.layer))
+export const ProductForm = ProductFormNoDeps.pipe(Component.provide(kept(LogFood)))

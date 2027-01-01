@@ -1,6 +1,7 @@
 import { Array as Arr, Effect, Layer, Order, Result } from 'effect'
 import type { Duration } from 'effect'
 import { RpcClientError } from 'effect/rpc'
+import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlPlay } from 'effect/ui/html/testing'
 import { TestHost } from 'effect/ui/testing'
@@ -295,7 +296,11 @@ export const appOver = <Server extends Pick<ReturnType<typeof diaryOf>, 'layer'>
   history,
   layer: Layer.merge(server.layer, Router.memory({ routes: AppRoute, history })),
 })
-export const opened = HtmlPlay.make(App, Router.props(AppRoute))
+// It waits for the writes on their way before it closes (kept of rpc.ts): a test ends by the minute the longest one
+// may take
+export const opened = Effect.tap(HtmlPlay.make(App, Router.props(AppRoute)), () =>
+  Effect.addFinalizer(() => TestClock.adjust('1 minute'))
+)
 
 // A link pressed: where it leads, as the browser would
 export const follow = (

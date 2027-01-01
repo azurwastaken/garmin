@@ -10,6 +10,7 @@ import { SetGain } from '../nutrition/commands.ts'
 import { PhaseForm } from '../nutrition/phase-form.ts'
 import { GetNutrition } from '../queries/get-nutrition.ts'
 import { AppRoute } from '../routes.ts'
+import { kept } from '../rpc.ts'
 import { Nowhere, PageHead } from '../sub-page.ts'
 
 // The gain of the plan under way, its two bounds put right. The nutrition part's (see features.ts).
@@ -46,5 +47,5 @@ const PhasePageNoDeps = Html.component({
 })
 
 export const PhasePage = PhasePageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(Leave.layer, GoTo.layer, SetGain.layer))
+  Component.provide(Layer.mergeAll(Leave.layer, GoTo.layer, kept(SetGain)))
 )

@@ -677,7 +677,7 @@ describe('a product its form sends again', () => {
   // Pressed, and on file before its answer comes
   const unanswered = (play: Play, { server }: Diary) =>
     Effect.suspend(() => {
-      server.answer = '1 hour'
+      server.answer = '1 minute'
       return play.submit(AMOUNT)
     })
   const lost = (play: Play, { server }: Diary) =>

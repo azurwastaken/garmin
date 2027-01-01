@@ -248,7 +248,7 @@ describe('a form', () => {
         yield* fill(play)
         const was = drawn(play, page)
         const { writes } = server
-        server.write = '1 hour'
+        server.write = '1 minute'
         yield* play.click(send)
         assert.deepStrictEqual(drawn(play, page), was)
         const buttons = eachOf(play, Locator.inside(page, Locator.tag('button')))
@@ -481,7 +481,7 @@ describe('a form', () => {
         yield* play.expect(wrong).toHaveText('boom')
         yield* play.expect(send).toBeFocused()
         assert.deepStrictEqual(shown(play), was)
-        server.write = '1 hour'
+        server.write = '1 minute'
         yield* play.click(send)
         yield* play.expect(send).toHaveAttribute('aria-disabled', 'true')
         yield* play.expect(send).toBeFocused()
@@ -516,7 +516,7 @@ describe('a form', () => {
   test.effect.each(
     Arr.flatMap(
       [
-        { when: 'not answered', write: '1 hour', refusal: null },
+        { when: 'not answered', write: '1 minute', refusal: null },
         { when: 'refused', write: '200 millis', refusal: 'boom' },
       ] as const,
       (way) => Arr.map([...FORMS, ...SEASONS, DELETED], (form) => ({ ...way, ...form }))
@@ -546,6 +546,44 @@ describe('a form', () => {
         yield* play.expect(send).toBeAbsent()
         assert.strictEqual(server.writes, writes + 2)
         assert.strictEqual(history.entries()[history.index()], to)
+      }).pipe(over(layer))
+    }
+  )
+
+  // Cut with its page, it would be on file and shown nowhere, or never written
+  test.effect.each(SENT)(
+    'left before its answer, is written all the same, and shown by the page one went to once it is: $of',
+    ({ url, server: of, send, says, to }) => {
+      const there = Str.replace(/[?&]said=.*$/u, '')(to)
+      const { layer, history, server, fill } = appOver(there, of(slow))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        const router = yield* Router.Router
+        yield* router.navigate(url)
+        yield* play.expect(page).toHaveText(new RegExp(says, 'u'))
+        yield* fill(play)
+        const { writes } = server
+        server.write = '1 second'
+        yield* play.click(send)
+        yield* TestClock.adjust('300 millis')
+        yield* router.navigate(there)
+        yield* play.expect(send).toBeAbsent()
+        const before = drawn(play, page)
+        yield* TestClock.adjust('699 millis')
+        yield* play.expect(page).toExist()
+        assert.deepStrictEqual(drawn(play, page), before)
+        yield* TestClock.adjust('1 millis')
+        yield* play.expect(page).toExist()
+        const after = drawn(play, page)
+        assert.notDeepEqual(after, before)
+        // As it is on file, and nobody is moved
+        yield* router.navigate(ELSEWHERE)
+        yield* TestClock.adjust('10 minutes')
+        yield* router.back
+        yield* play.expect(page).toExist()
+        assert.deepStrictEqual(drawn(play, page), after)
+        assert.deepStrictEqual(history.entries(), [there, url, there, ELSEWHERE])
+        assert.strictEqual(server.writes, writes + 1)
       }).pipe(over(layer))
     }
   )
