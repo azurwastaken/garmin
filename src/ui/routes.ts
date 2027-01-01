@@ -69,6 +69,10 @@ export const AppRoute = Route.union({
       said: Schema.optional(Schema.Literal('changed')),
     },
   }),
+  // A guided session of an action, or a breathing when it names none
+  Guided: Route.make('/objectifs/seance', {
+    search: { goal: Schema.optional(InstantSchema), action: Schema.optional(InstantSchema) },
+  }),
   Projections: Route.make('/projections'),
   Analyses: Route.make('/analyses', {
     search: { days: withDefault(Schema.Literals(ANALYSIS_PERIODS), 90) },
@@ -143,6 +147,7 @@ export const bossesHref = (season: Instant) =>
 export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
   Season: 'Progression',
   SeasonReview: 'Progression',
+  Guided: 'Goals',
 }
 
 // The optional part of the app a page belongs to (see features.ts): not found while it is off
@@ -150,6 +155,7 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   Races: 'races',
   Race: 'races',
   Goals: 'goals',
+  Guided: 'goals',
   Progression: 'game',
   Season: 'game',
   SeasonReview: 'game',

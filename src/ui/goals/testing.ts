@@ -30,6 +30,9 @@ import type { ActionVariant, GoalView } from '../../goals/plans.ts'
 import { goalView } from '../../goals/testing.ts'
 import type { apiOf } from '../testing.ts'
 
+import { keptOf, MINUTE, StageJson } from './guided.ts'
+import type { Stage } from './guided.ts'
+
 // Made-up goals for the pages' tests, and a tracker answering their writes with the core's own
 // functions, as the server does: on Thursday 24 December 2026, at noon in Paris.
 
@@ -196,6 +199,30 @@ export const PLAYING: Goal = {
   ],
 }
 
+// As the browser keeps a session, its sound on
+const keptAs = (stage: Stage): string =>
+  keptOf({ work: 45 * MINUTE, rest: 0, cycle: null, chime: true, moves: null, stage }) ?? ''
+
+// Twenty minutes of that day's evening, over and not noted
+export const overOn = (day: string): string =>
+  keptAs(
+    StageJson.Ended({
+      started: Date.parse(`${day}T19:00:00.000Z`),
+      done: 20 * MINUTE,
+      sent: null,
+    })
+  )
+
+// Begun at ten to midnight that day, held eight minutes later
+export const heldOn = (day: string): string =>
+  keptAs(
+    StageJson.Paused({
+      started: Date.parse(`${day}T22:50:00.000Z`),
+      part: 'work',
+      done: 8 * MINUTE,
+    })
+  )
+
 // What the watch says: the bedtimes in minutes from noon (690 is 23:30), none on the 21st
 const known: Known = {
   today: TODAY,
@@ -337,7 +364,7 @@ export const goalsTrackerOf = (initial: GoalList, over: Partial<GoalsView> = {})
     }
   const view = (): GoalsView => ({
     today: TODAY,
-    goals: goalViews(goals, () => known),
+    goals: goalViews(goals, () => ({ ...known, today: over.today ?? TODAY })),
     metrics: METRICS,
     progression: false,
     season: null,

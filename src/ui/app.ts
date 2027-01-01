@@ -20,6 +20,7 @@ import { CaffeinePage } from './pages/caffeine-page.ts'
 import { FoodPage } from './pages/food-page.ts'
 import { GarminPage } from './pages/garmin-page.ts'
 import { GoalsPage } from './pages/goals-page.ts'
+import { GuidedPage } from './pages/guided-page.ts'
 import { HomePage } from './pages/home-page.ts'
 import { LoginPage } from './pages/login-page.ts'
 import { MemoryPage } from './pages/memory-page.ts'
@@ -262,6 +263,7 @@ const AppNoDeps = Html.component({
               SeasonPage(h, { key: `${key} ${route.search.id ?? ''}`, props: { route } }),
             SeasonReview: (route) =>
               SeasonReviewPage(h, { key: `${key} ${route.search.id ?? ''}`, props: { route } }),
+            Guided: (route) => GuidedPage(h, { key, props: { route } }),
             Projections: () => ProjectionsPage(h, { key }),
             Analyses: (route) => AnalysesPage(h, { key, props: { route } }),
             Body: (route) => BodyPage(h, { key, props: { route } }),

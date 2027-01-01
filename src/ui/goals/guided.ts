@@ -1,6 +1,7 @@
 import { Number as Num, Option, Schema } from 'effect'
 import { UiSchema } from 'effect/ui'
 
+import type { Instant } from '../../caffeine/intake.ts'
 import { daysBetween, nightBefore, parisWall } from '../../days.ts'
 import { SHOWN_DAYS } from '../../goals/adherence.ts'
 
@@ -8,7 +9,7 @@ import { SHOWN_DAYS } from '../../goals/adherence.ts'
 // hand, and where it stands is worked out from there, so that a phone locked, a tab asleep or a page
 // loaded again find what a count of every second would have.
 
-const MINUTE = 60_000
+export const MINUTE = 60_000
 export const REST = 5 * MINUTE
 
 const PartJson = Schema.Literals(['work', 'rest'])
@@ -28,15 +29,15 @@ export const StageJson = UiSchema.TaggedEnum({
   Ended: { started: Schema.Finite, done: Schema.Finite, sent: Schema.NullOr(Schema.Finite) },
 })
 export type Stage = typeof StageJson.Type
-type Ended = Extract<Stage, { readonly _tag: 'Ended' }>
+export type Ended = Extract<Stage, { readonly _tag: 'Ended' }>
 type Running = Extract<Stage, { readonly _tag: 'Running' }>
 type UnderWay = Extract<Stage, { readonly _tag: 'Asked' | 'Paused' | 'Running' }>
 
 // A breath's phases, each of so many seconds
 const CycleJson = Schema.Literals([4, 5])
-type Cycle = typeof CycleJson.Type
+export type Cycle = typeof CycleJson.Type
 
-const SettingsJson = Schema.Struct({
+export const SettingsJson = Schema.Struct({
   // The work, and the pause half way through it (0: none), in ms
   work: Schema.Finite,
   rest: Schema.Finite,
@@ -46,7 +47,7 @@ const SettingsJson = Schema.Struct({
   // Whether the circle moves; null: as the device asks
   moves: Schema.NullOr(Schema.Boolean),
 })
-const SessionJson = Schema.Struct({ ...SettingsJson.fields, stage: StageJson })
+export const SessionJson = Schema.Struct({ ...SettingsJson.fields, stage: StageJson })
 export type Session = typeof SessionJson.Type
 type Length = Pick<Session, 'rest' | 'work'>
 
@@ -58,7 +59,7 @@ const endOf = ({ work, rest }: Length, { part, done }: UnderWay) => {
   return done < work / 2 ? work / 2 : work
 }
 
-const isUnderWay = (stage: Stage): stage is UnderWay =>
+export const isUnderWay = (stage: Stage): stage is UnderWay =>
   stage._tag !== 'Ready' && stage._tag !== 'Ended'
 
 const doneAt = (stage: UnderWay, now: number) =>
@@ -104,7 +105,7 @@ const reached = (length: Length, stage: Stage, now: number): Stage => {
 }
 
 // look: the clock alone; ask: « Arrêter », which holds it; end: « Arrêter ici »; leave: its minutes not noted
-const MoveJson = Schema.Literals([
+export const MoveJson = Schema.Literals([
   'look',
   'start',
   'pause',
@@ -157,7 +158,7 @@ export const moved = (length: Length, stage: Stage, move: Move, now: number): St
 
 // What a page shows of a session, in whole seconds: the part it is in, how long that is and what is
 // left of it, and the work done
-interface Reading {
+export interface Reading {
   readonly part: typeof PartJson.Type
   readonly total: number
   readonly left: number
@@ -186,12 +187,15 @@ export const minutesOf = ({ work }: Length, done: number, noted: number): number
 
 // --- What the browser keeps
 
+// One an action; one for the sessions of none
+export const sessionKey = (action: Instant | null) => `garmin.goals.session.${action ?? 'free'}`
+
 const KeptJson = Schema.fromJsonString(SessionJson)
 const readKept = Schema.decodeUnknownOption(KeptJson)
 const writeKept = Schema.encodeOption(KeptJson)
 
 // What is kept, as the time of day has it now; null too when it does not read
-const sessionIn = (kept: string | null, now: number): Session | null =>
+export const sessionIn = (kept: string | null, now: number): Session | null =>
   Option.match(readKept(kept), {
     onNone: () => null,
     onSome: (session) => ({ ...session, stage: moved(session, session.stage, 'look', now) }),
@@ -258,7 +262,7 @@ export const breathOf = (cycle: Cycle, worked: number): Breath => {
 
 // --- A look
 
-const PassedJson = Schema.Literals(['part', 'phase', 'end'])
+export const PassedJson = Schema.Literals(['part', 'phase', 'end'])
 type Passed = typeof PassedJson.Type
 
 // The session as the clock alone leads it, and what it came to since `was`: another part, another phase

@@ -20,6 +20,7 @@ import { CaffeinePage } from './pages/caffeine-page.ts'
 import { FoodPage } from './pages/food-page.ts'
 import { Backfill, GarminLogout, GarminPage, WithingsLogout } from './pages/garmin-page.ts'
 import { GoalsPage } from './pages/goals-page.ts'
+import { GuidedPage } from './pages/guided-page.ts'
 import { HomePage } from './pages/home-page.ts'
 import { MemoryPage } from './pages/memory-page.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
@@ -94,6 +95,7 @@ export const prepare = (settings: SettingsJson) =>
     Progression: (route) => [Router.page(ProgressionPage, { route })],
     Season: (route) => [Router.page(SeasonPage, { route })],
     SeasonReview: (route) => [Router.page(SeasonReviewPage, { route })],
+    Guided: (route) => [Router.page(GuidedPage, { route })],
     Projections: () => [Router.page(ProjectionsPage)],
     Analyses: (route) => [Router.page(AnalysesPage, { route })],
     Body: (route) => [Router.page(BodyPage, { route })],

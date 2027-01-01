@@ -1,0 +1,113 @@
+import { Array as Arr, Option, Schema, pipe } from 'effect'
+import { AsyncResult } from 'effect/reactivity'
+import { Head } from 'effect/ui'
+import { Html } from 'effect/ui/html'
+
+import type { GoalsView } from '../../api/views.ts'
+import { doseOf } from '../../goals/goal.ts'
+import { GuidedPlayer } from '../goals/guided-player.ts'
+import type { Exercise } from '../goals/guided-player.ts'
+import { lastRead, TitleAlone } from '../last-read.ts'
+import { GetGoals } from '../queries/get-goals.ts'
+import { GetSettings } from '../queries/get-settings.ts'
+import { AppRoute } from '../routes.ts'
+
+// A session of an action that is not sport, guided to its minutes; without an action, a breathing one.
+// The goals part's.
+
+const TITLE = 'Séance guidée'
+
+interface Session {
+  readonly exercise: Exercise
+  // Its goal's title
+  readonly about: string
+}
+
+// The action the address names, when its goal is open and it is ticked by hand and counted in minutes
+const sessionOf = (view: GoalsView, goalId: string, actionId: string): Option.Option<Session> =>
+  Option.gen(function* () {
+    const goal = yield* Arr.findFirst(view.goals, ({ id }) => id === goalId)
+    const rows = goal.state.kind === 'open' ? (goal.followed?.adherence.actions ?? []) : []
+    const { action, since, days } = yield* Arr.findFirst(rows, (row) => row.action.id === actionId)
+    const dose = doseOf(action)
+    return dose?.unit === 'min'
+      ? {
+          exercise: {
+            kind: 'focus' as const,
+            name: action.text,
+            goal: goal.id,
+            action: action.id,
+            what: goal.next_step ?? null,
+            dose,
+            since,
+            days,
+          },
+          about: goal.title,
+        }
+      : yield* Option.none()
+  })
+
+const BREATHING: Session = {
+  exercise: { kind: 'breathing', name: 'Respirer' },
+  about: 'Séance libre',
+}
+
+export const GuidedPage = Html.component({
+  name: 'GuidedPage',
+  props: Schema.Struct({ route: AppRoute.subset(['Guided']) }),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+  queries: {
+    goals: { query: GetGoals, args: () => ({}) },
+    settings: { query: GetSettings, args: () => ({}) },
+  },
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  head: () => [Head.title(TITLE)],
+  view: (h) => {
+    const { goal, action } = h.props.route.search
+    const settings = Option.getOrUndefined(AsyncResult.value(h.queries.settings))
+    return h.main.class('seance-page').children(
+      Option.isNone(AsyncResult.value(h.queries.goals)) && TitleAlone(h, TITLE),
+      lastRead(h, h.queries.goals, 'La séance ne se charge pas.', (view) =>
+        pipe(
+          goal === undefined && action === undefined
+            ? Option.some(BREATHING)
+            : sessionOf(view, goal ?? '', action ?? ''),
+          Option.match({
+            onNone: () => [
+              h.div
+                .class('empty')
+                .children(
+                  h.h1('Séance introuvable'),
+                  h.p(
+                    'Cette action n’est plus dans la méthode suivie, ou ne se compte pas en minutes.'
+                  ),
+                  h.a
+                    .class('cta')
+                    .attr('href', AppRoute.Goals.href())
+                    .children('Retour aux objectifs')
+                ),
+            ],
+            onSome: ({ exercise, about }) => [
+              h.header
+                .key('head')
+                .class('page-head')
+                .children(h.div(h.h1(exercise.name), h.p.class('lead').children(about))),
+              GuidedPlayer(h, {
+                // Another action is another session
+                key: exercise.kind === 'breathing' ? 'free' : exercise.action,
+                props: {
+                  exercise,
+                  today: view.today,
+                  journal: settings?.features.includes('journal') ?? false,
+                },
+              }),
+            ],
+          })
+        )
+      )
+    )
+  },
+})

@@ -1,11 +1,13 @@
-import { Effect } from 'effect'
-import { UiRpc } from 'effect/ui'
+import { Array as Arr, Effect, Schema } from 'effect'
+import { Command, UiRpc } from 'effect/ui'
 
 import { WebRpcs } from '../../api/rpcs.ts'
-import { GoalsTag } from '../queries/tags.ts'
+import { InstantSchema } from '../../caffeine/intake.ts'
+import { GoalsTag, JournalTag } from '../queries/tags.ts'
 import { Api } from '../rpc.ts'
 import { Device } from '../strength/device.ts'
 
+import { sessionKey } from './guided.ts'
 import { timerKey } from './timer.ts'
 
 // The goals' writes from the pages: each one has the goals read again. The plans and the variants asked
@@ -113,3 +115,45 @@ export class ProposeVariants extends UiRpc.CommandService<ProposeVariants>()(
     mode: 'switch',
   }
 ) {}
+
+// A guided session's minutes, then its sentence, in the journal. The browser keeps the total before it is
+// sent, and nothing once both are written, the page left meanwhile or not
+export class NoteSession extends Command.Service<NoteSession>()('goals/NoteSession', {
+  args: {
+    goal: InstantSchema,
+    action: InstantSchema,
+    day: Schema.String,
+    amount: Schema.Finite,
+    sentence: Schema.NullOr(Schema.String),
+    // What the browser may keep of it, as far as its page knows, then with the total sent
+    kept: Schema.Array(Schema.NullOr(Schema.String)),
+    sent: Schema.NullOr(Schema.String),
+  },
+  // elsewhere: noted, left or begun over in another window since, nothing is sent
+  success: Schema.Literals(['noted', 'elsewhere']),
+  error: UiRpc.schemas({ group: WebRpcs, tag: 'TickAction' }).error,
+  invalidates: () => [GoalsTag, JournalTag],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* Api
+      const device = yield* Device
+      return ({ goal, action, day, amount, sentence, kept, sent }) =>
+        Effect.gen(function* () {
+          const key = sessionKey(action)
+          if (!Arr.contains(kept, yield* device.read(key))) {
+            return 'elsewhere' as const
+          }
+          yield* device.write(key, sent)
+          yield* api.TickAction({ id: goal, action, day, done: true, amount })
+          if (sentence !== null) {
+            yield* api.LogNote({ day, text: sentence })
+          }
+          // Another one may have begun meanwhile
+          const left = yield* device.read(key)
+          yield* device.write(key, left === sent ? null : left)
+          return 'noted' as const
+        }).pipe(UiRpc.wrap, Effect.uninterruptible)
+    })
+  )
+}
