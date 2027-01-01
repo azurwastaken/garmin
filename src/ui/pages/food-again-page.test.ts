@@ -91,16 +91,20 @@ describe('a past meal', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('gives the names in one sentence, each food its line and its own amount', () => {
+  test.effect('gives its first hour, its names in one sentence, each food its own amount', () => {
+    const later = { day: YESTERDAY, time: `${YESTERDAY} 08:45:00` }
     const meal = [
       YOGHURT,
-      entry({ day: YESTERDAY, name: 'Pain complet', unit: 'portion', amount: 1.25 }),
-      entry({ day: YESTERDAY, name: 'BN chocolat', unit: 'portion', amount: 2 }),
-      entry({ day: YESTERDAY, name: 'Café', unit: 'ml', amount: null }),
+      entry({ ...later, name: 'Pain complet', unit: 'portion', amount: 1.25 }),
+      entry({ ...later, name: 'BN chocolat', unit: 'portion', amount: 2 }),
+      entry({ ...later, name: 'Café', unit: 'ml', amount: null }),
     ]
     const { layer } = appOver(ADDRESS, diaryOf(meal))
     return Effect.gen(function* () {
       const play = yield* opened
+      yield* play
+        .expect(Locator.inside(PAPER, Locator.className('kicker')))
+        .toHaveText('Hier · 8 h 30')
       yield* play
         .expect(Locator.inside(PAPER, Locator.tag('h2')))
         .toHaveText('Yaourt nature, pain complet, BN chocolat et café')

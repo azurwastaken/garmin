@@ -596,18 +596,22 @@ describe('the product', () => {
 
   const ADD = button('Ajouter au repas')
 
-  test.effect('is added once however often it is pressed', () => {
+  test.effect('is added once however often it is pressed, until the next page shows', () => {
     const { diary } = shopOf()
     const { layer, server, logged } = appOver(ADDRESS, diary)
     server.write = '2 seconds'
+    server.read = '5 seconds'
     return Effect.gen(function* () {
       const play = yield* opened
       yield* search(play, YOGHURT)
       yield* play.type(AMOUNT, '125')
       yield* play.submit(AMOUNT)
-      yield* play.submit(AMOUNT)
-      yield* play.expect(ADD).toHaveAttribute('aria-disabled', 'true')
-      yield* TestClock.adjust('2 seconds')
+      // On its way, then added and its day not there yet
+      for (const passed of ['2500 millis', '5 seconds'] as const) {
+        yield* play.submit(AMOUNT)
+        yield* play.expect(ADD).toHaveAttribute('aria-disabled', 'true')
+        yield* TestClock.adjust(passed)
+      }
       yield* play.expect(title('Repas')).toExist()
       assert.strictEqual(logged.length, 1)
     }).pipe(over(layer))

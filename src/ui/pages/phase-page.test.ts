@@ -58,9 +58,10 @@ describe('the form', () => {
   })
 
   test.effect.each([
-    { of: 'no least', field: MIN, typed: '', right: '0,1' },
-    { of: 'under the least', field: MAX, typed: '0,1', right: '0,2' },
-  ])('says which bound to look at, and gives it the focus: $of', ({ field, typed, right }) => {
+    { of: 'no least', field: MIN, typed: '', right: '0,1', kept: ['', '0,25'] },
+    { of: 'under the least', field: MAX, typed: '0,1', right: '0,2', kept: ['0,15', '0,1'] },
+  ])('says which bound to look at, and gives it the focus: $of', (wrong) => {
+    const { field, typed, right, kept } = wrong
     const { layer, gains } = appOver(PHASE, weightOf())
     return Effect.gen(function* () {
       const play = yield* opened
@@ -70,6 +71,10 @@ describe('the form', () => {
       yield* play.expect(field).toBeFocused()
       yield* play.expect(field).toHaveAttribute('aria-invalid', 'true')
       yield* play.expect(Locator.attr('aria-invalid')).toHaveCount(1)
+      assert.deepStrictEqual(drawn(play, Locator.tag('label')), [
+        `Minimum ‹${kept[0]}›`,
+        `Maximum ‹${kept[1]}›`,
+      ])
       assert.deepStrictEqual(gains, [])
       yield* play.type(field, right)
       yield* play.expect(alert).toBeAbsent()

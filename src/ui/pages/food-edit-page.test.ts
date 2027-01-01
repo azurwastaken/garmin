@@ -492,6 +492,20 @@ describe('leaving', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('asks the browser once, « Annuler » pressed twice before it goes back', () => {
+    const asked: Array<number> = []
+    // It goes back in its own time
+    const slow = { ...Router.memoryHistory('/repas'), go: (by: number) => void asked.push(by) }
+    const { layer } = appOver('/repas', diaryOf([OATS]), slow)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* (yield* Router.Router).navigate(EDIT)
+      yield* play.click(CANCEL)
+      yield* play.click(CANCEL)
+      assert.deepStrictEqual(asked, [-1])
+    }).pipe(over(layer))
+  })
+
   test.effect('goes to its day from a form opened by its own address', () => {
     const { layer, history } = appOver(addressOf(YOGHURT.id, YESTERDAY), diaryOf([YOGHURT]))
     return Effect.gen(function* () {
