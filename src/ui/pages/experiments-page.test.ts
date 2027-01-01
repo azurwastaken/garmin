@@ -1282,6 +1282,23 @@ describe('ExperimentsPage', () => {
     }).pipe(over(layer('/essais')))
   })
 
+  test.effect('says a goal change refused beside its buttons, which keep the focus', () => {
+    const { layer } = trialsAppOf({
+      ...PIANO_KEPT,
+      waits: {
+        AdaptAction: [Effect.fail(new Refused({ status: 500, message: 'Le disque est plein.' }))],
+      },
+    })
+    return Effect.gen(function* () {
+      const { play } = yield* opened
+      yield* play.click(button('Garder'))
+      yield* aMoment
+      yield* play.click(button('Modifier l’objectif'))
+      yield* play.expect(alert).toHaveText('Le disque est plein.')
+      yield* play.expect(button('Modifier l’objectif')).toBeFocused()
+    }).pipe(over(layer('/essais')))
+  })
+
   test.effect('says each of two trials saved in a row', () => {
     const second = Latch.makeUnsafe()
     const { layer } = trialsAppOf({
