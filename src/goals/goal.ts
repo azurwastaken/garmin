@@ -69,7 +69,7 @@ export const METRICS: ReadonlyArray<Metric> = Arr.map(
 )
 
 // A clock on the noon axis, as a bedtime is counted: 00:30 is after 23:00
-const fromNoon = (clock: string) => (minuteOf(clock) + 720) % 1440
+export const fromNoon = (clock: string) => (minuteOf(clock) + 720) % 1440
 
 const PART_OFF = `Cette action se lit dans tes repas, et la partie ${FEATURE_LABELS.nutrition.name} est éteinte.`
 const DOSE_READ = 'La mesure valide cette action : elle n’a pas de durée à noter.'

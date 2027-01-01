@@ -27,7 +27,8 @@ export type Outcome = {
       readonly gap: number
       // inconclusive: a gap too small, or one no way is better of
       readonly says: 'drop' | 'inconclusive' | 'keep'
-      // What its goal asked in the trial beside before it, for a regularity; null: the same, or no such measure
+      // What its goal asked in the trial beside before it, for a regularity; null: the same, more of one and
+      // less of another, or no such measure
       readonly asked: 'less' | 'more' | null
     }
 )

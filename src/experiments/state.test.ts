@@ -171,6 +171,8 @@ describe('what its days come to', () => {
     expect(says(72, 74.9)).toStrictEqual([2.9, 'inconclusive'])
     expect(says(72.4, 74.5)).toStrictEqual([2.1, 'inconclusive'])
     expect(says(72.04, 75.01)).toStrictEqual([3, 'keep'])
+    // Shown 72,1 and 75, 2,9 apart, whatever the 2,98 between the averages
+    expect(says(72.06, 75.04)).toStrictEqual([2.9, 'inconclusive'])
     expect(says(72, 72)).toStrictEqual([0, 'inconclusive'])
     expect(says(72, 69)).toStrictEqual([-3, 'drop'])
   })

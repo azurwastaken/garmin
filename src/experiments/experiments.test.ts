@@ -79,6 +79,10 @@ layer(testLayer(Services))('the figures of a trial', (test) => {
       yield* Statuses.use((statuses) =>
         statuses.set({ kind: 'ill', from: '2026-11-02', to: '2026-11-03', note: 'grippe' })
       )
+      // An injury leaves none of its days out
+      yield* Statuses.use((statuses) =>
+        statuses.set({ kind: 'injured', from: '2026-11-20', to: '2026-11-21', note: 'cheville' })
+      )
       // The last night is on this morning's row
       yield* noon('2026-11-30')
       const metrics = ['sleep_score', 'sleep_h', 'hrv', 'resting_hr', 'steps'] as const
@@ -169,6 +173,10 @@ layer(testLayer(Services))('the trials', (test) => {
       expect((yield* experimentsView).next_day).toBe('2027-01-18')
       yield* noon('2027-02-01')
       expect((yield* experimentsView).next_day).toBe('2027-02-01')
+      // One dropped on the 20th leaves it the 20th
+      yield* noon('2026-11-20')
+      yield* trials(trialOf({ decision: { to: 'dropped', on: '2026-11-20', note: null } }))
+      expect((yield* experimentsView).next_day).toBe('2026-11-20')
     })
   )
 

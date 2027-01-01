@@ -1526,7 +1526,7 @@ const experimentsTool = tool(
     name: 'experiments',
     title: 'Read the experiments',
     description:
-      "The user's experiments on themselves (data/experiments.json): one change tried over some days, judged by one measure against the days just before. Each: title, intervention, hypothesis, measure, from, to, days, baseline_days, and its state today: planned; running (day, measured, missing: what its days must still give, null when they no longer can); over, to be decided; decided (to, on, note). Over or decided, its result: too_few, or before, during, gap, unit and says. None before its last day is over: never work one out. next_day: the day after them all. Details: guide experiments.",
+      "The user's experiments on themselves (data/experiments.json): one change tried over some days, judged by one measure against the days just before. Each: title, intervention, hypothesis, measure, from, to, days, baseline_days, and its state today: planned; running (day, measured, missing: what its days must still give, null when they no longer can); over, to be decided; decided (to, on, note). Over or decided, its result: too_few, or before, during, gap, unit, says and asked. None before its last day is over: never work one out. next_day: the day after them all. Details: guide experiments.",
     method: 'GET',
     path: '/experiments',
     tags: ['goals'],

@@ -348,6 +348,9 @@ describe('what a goal asked in the trial, beside before it', () => {
     ['a shorter length', { dose: { ...DOSE, target: 30 } }, 'less'],
     ['a longer one', { dose: { ...DOSE, target: 60 } }, 'more'],
     ['no length any more', { dose: null }, 'less'],
+    ['a shorter short version', { dose: { ...DOSE, short: 5 } }, 'less'],
+    ['a longer one of it', { dose: { ...DOSE, short: 20 } }, 'more'],
+    ['longer, saved by less', { dose: { target: 60, short: 5, unit: 'min', step: 5 } }, null],
     ['the same, at another moment', { cue: 'après le déjeuner' }, null],
     ['longer, less often, for less in all', { per_week: 3, dose: { ...DOSE, target: 60 } }, 'less'],
     // Neither less nor more in one word: said to nobody, the volume tells
@@ -385,6 +388,22 @@ describe('what a goal asked in the trial, beside before it', () => {
       method: methodOf([playing({ from: '2026-11-16' })], { from: '2026-11-16' }),
     }
     expect(asked(alone)).toBe('less')
+  })
+
+  test('is the same when one of two actions alone is done on the first day of the goal', () => {
+    const began = (from: string, extra: Partial<Goal>) => {
+      const sung = playing({ id: SING, from, text: 'Chanter', per_week: 2, dose: null })
+      return asked({
+        ...extra,
+        method: methodOf([playing({ from }), sung], { from }),
+        ticks: [{ action: SING, day: from }],
+      })
+    }
+    expect(began('2026-11-04', {})).toBeNull()
+    // Closed on the 18th, opened again two days later
+    const sung = playing({ id: SING, text: 'Chanter', per_week: 2, dose: null })
+    const past = [{ ...methodOf([playing(), sung]), until: '2026-11-18', ended: 'closed' as const }]
+    expect(began('2026-11-20', { past })).toBeNull()
   })
 
   test('is said of the regularity alone', () => {
@@ -463,6 +482,24 @@ describe('a goal read from the night', () => {
     expect(asked({ method }, { facts })).toBe('less')
   })
 
+  test('asks less of a later evening, or once it is ticked by hand', () => {
+    const before = (clock: string) =>
+      playing({ dose: null, check: { metric: 'bedtime', before: clock } })
+    const since = (was: Action, now: Action) =>
+      asked(
+        {
+          method: methodOf([{ ...now, from: '2026-11-16' }], { former: [{ ...was, until: EVE }] }),
+        },
+        { facts: nights(held) }
+      )
+    expect(since(before('23:00'), before('23:30'))).toBe('less')
+    expect(since(before('23:30'), before('00:30'))).toBe('less')
+    expect(since(before('23:00'), before('22:30'))).toBe('more')
+    const ticked = playing({ dose: null })
+    expect(since(before('23:00'), ticked)).toBe('less')
+    expect(since(ticked, before('23:00'))).toBe('more')
+  })
+
   test('is held whole when each evening of the trial was, and none before', () => {
     const facts = nights(new Set(daysIn(PERIODS.during)))
     const daily = playing({ ...early, per_week: 7 })
@@ -514,10 +551,28 @@ describe('a goal read from the watch', () => {
     return goalSays({ method: both, ticks: played }, { facts })
   }
 
+  test('asks less of fewer steps', () => {
+    const fewer = { metric: 'steps', at_least: 6000 } as const
+    const method = methodOf([{ ...walk, from: '2026-11-16', check: fewer }], {
+      former: [{ ...walk, until: '2026-11-15' }],
+    })
+    expect(asked({ method }, { facts: factsOf('steps', worn, () => 7000) })).toBe('less')
+  })
+
   test('beside one ticked by hand, says nothing of that day for either', () => {
     expect(off('2027-01-01', '2027-01-01')).toStrictEqual(times([28, 14], [100, 100], [9, 9]))
     expect(off('2026-11-16', '2026-11-18')).toStrictEqual(times([28, 11], [100, 100], [9, 8.3]))
     expect(off('2026-10-19', '2026-10-25')).toStrictEqual(times([21, 14], [100, 100], [9, 9]))
     expect(off('2026-11-20', '2026-11-29').days).toStrictEqual([28, 4])
+  })
+
+  test('counts in times the times done, never one too short', () => {
+    const method = methodOf([playing({ per_week: 3 }), { ...walk, id: SING, per_week: 6 }])
+    const facts = factsOf('steps', worn, () => 9000)
+    const says = (ticks: Goal['ticks']) => goalSays({ method, ticks }, { facts })
+    // Five minutes of it on a Tuesday, under its short version
+    const tried = { action: PLAY, day: '2026-11-17', amount: 5 }
+    expect(says(played)).toStrictEqual(times([28, 14], [100, 100], [10, 10]))
+    expect(says([...played, tried])).toStrictEqual(says(played))
   })
 })

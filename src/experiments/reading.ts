@@ -3,7 +3,8 @@ import { Array as Arr, Number as Num, Option, pipe, Record as Rec } from 'effect
 import { addDays, daysBetween } from '../days.ts'
 import { atHome, daysIn, daysOf, followedIn, isKnown, sumOf, weekOver } from '../goals/adherence.ts'
 import type { ActionDay, Read, Span } from '../goals/adherence.ts'
-import { doseOf, formOn, formsOf, methodOn } from '../goals/goal.ts'
+import { doseOf, formOn, formsOf, fromNoon, methodOn } from '../goals/goal.ts'
+import type { Check } from '../goals/goal.ts'
 import { minutesOf, timesOf } from '../goals/practice.ts'
 import { mean } from '../numbers.ts'
 import type { DailyWeighIns } from '../nutrition/trend.ts'
@@ -124,8 +125,8 @@ const formsIn: typeof formsOf = (method, action) =>
 const NOWHERE = new Map<string, never>()
 
 // What a goal's days say: the rates of its actions, each by the method and the form it had, in rows of
-// seven, and the days that count with the forms they had. One spent ill, or that an action says nothing
-// of, does not
+// seven; the days that count, not one spent ill, nor one an action says nothing of; and the form each
+// action had on them, its first day's too, done or not
 const practised = ({ goal, known }: Read, span: Span) => {
   const well = atHome({ ...known, away: NOWHERE })
   // The first day of a goal, begun or opened again, asks nothing when it goes by undone
@@ -147,10 +148,11 @@ const practised = ({ goal, known }: Read, span: Span) => {
   const unknown = Arr.filter(days, ({ state }) => state === 'unknown')
   const untold = new Set(Arr.map(unknown, ({ day }) => day))
   const told = Arr.filter(days, (one) => isKnown(one) && !untold.has(one.day))
+  const counted = new Set(Arr.map(told, ({ day }) => day))
   return {
     rates: Arr.map(rows, ({ rate }) => rate),
-    days: new Set(Arr.map(told, ({ day }) => day)),
-    forms: Arr.getSomes(Arr.map(told, ({ form }) => form)),
+    days: counted,
+    forms: Arr.flatMap(days, ({ day, form }) => (counted.has(day) ? Option.toArray(form) : [])),
   }
 }
 
@@ -165,19 +167,38 @@ const kept =
     return { measured: days.size, value: perHundred(done, due) }
   }
 
-// What the days that count ask a week, on average: the times, then how much of each unit
-const asksOf = ({ days, forms }: ReturnType<typeof practised>) =>
-  Arr.flatMap(forms, ({ action }) => {
-    const times = action.per_week / days.size
-    const dose = doseOf(action)
-    return [
-      { unit: '', much: times },
-      ...(dose === null ? [] : [{ unit: dose.unit, much: times * dose.target }]),
-    ]
-  })
+// How high a check sets its bar: so much at least; a bedtime, the minutes it leaves before noon
+const barOf = (check: Check) =>
+  check.metric === 'bedtime' ? 1440 - fromNoon(check.before) : check.at_least
+
+// What the days that count ask a week, on average, all actions together: the times, how much of each unit
+// and how little of it saves the day, the bar of each check
+const asksOf = ({
+  days,
+  forms,
+}: ReturnType<typeof practised>): Rec.ReadonlyRecord<string, number> =>
+  pipe(
+    Arr.flatMap(forms, ({ action }) => {
+      const { per_week, check } = action
+      const dose = doseOf(action)
+      return [
+        { what: 'times', much: per_week },
+        ...(dose === null
+          ? []
+          : [
+              { what: `target ${dose.unit}`, much: per_week * dose.target },
+              { what: `short ${dose.unit}`, much: per_week * dose.short },
+            ]),
+        ...(check === null ? [] : [{ what: `check ${check.metric}`, much: barOf(check) }]),
+      ]
+    }),
+    Arr.groupBy(({ what }) => what),
+    Rec.map((all) => Num.sumAll(Arr.map(all, ({ much }) => much)) / days.size)
+  )
 
 // Whether a goal asked less in the trial than before it, or more, for its regularity: held better, it may
-// only have been easier. Null: the same, or more of one thing and less of another
+// only have been easier. Less or more, when all that moved of what it asks went the same way; null: nothing
+// did, or some of it each way
 export const askedOf = (
   measure: Measure,
   periods: Sides<Span>,
@@ -188,11 +209,8 @@ export const askedOf = (
     return null
   }
   const { before, during } = both(periods, (span) => asksOf(practised(byEve(one.value), span)))
-  const moved = pipe(
-    [...Arr.map(before, ({ unit, much }) => ({ unit, much: -much })), ...during],
-    Arr.groupBy(({ unit }) => unit),
-    Rec.values,
-    Arr.map((all) => Num.round(Num.sumAll(Arr.map(all, ({ much }) => much)), 2))
+  const moved = Arr.map(Rec.keys({ ...before, ...during }), (what) =>
+    Num.round((during[what] ?? 0) - (before[what] ?? 0), 2)
   )
   const isMore = Arr.some(moved, (much) => much > 0)
   if (isMore === Arr.some(moved, (much) => much < 0)) {
