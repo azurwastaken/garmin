@@ -761,6 +761,67 @@ describe('ExperimentsPage', () => {
     })
   })
 
+  test.effect('reloaded over the ideas, gives the start once their trial is erased', () => {
+    const { layer } = trialsAppOf({ today: '2026-11-15' })
+    const tab = Router.memoryHistory('/essais')
+    return Effect.gen(function* () {
+      yield* Effect.gen(function* () {
+        const { play, router } = yield* opened
+        yield* play.click(ask)
+        yield* play.expect(title('Les idées de Claude')).toExist()
+        yield* router.navigate('/essais?view=new&idea=1')
+        yield* play.click(button('Enregistrer l’essai'))
+        yield* play.expect(title('Essais')).toBeFocused()
+        yield* router.back
+      }).pipe(over(layer('/essais', tab)))
+      // The tab reloaded: the ideas back, hidden behind the trial saved from them, then erased
+      yield* Effect.gen(function* () {
+        const { play, address } = yield* opened
+        yield* play.click(button('Supprimer cet essai'))
+        yield* play.click(button('Supprimer'))
+        yield* play.expect(title('Essais')).toBeFocused()
+        yield* play.expect(Locator.className('trial-status')).toHaveText('Essai supprimé.')
+        yield* play.expect(link('Préparer cet essai')).toBeAbsent()
+        assert.strictEqual(address(), '/essais')
+      }).pipe(over(layer('/essais', tab)))
+    })
+  })
+
+  test.effect('reloaded over the ideas, gives a trial decided its own page', () =>
+    Effect.forEach(
+      [
+        { today: '2026-11-30', taps: ['Garder'], says: 'Tu as choisi de garder ce changement.' },
+        {
+          today: '2026-11-21',
+          taps: ['Abandonner cet essai', 'Abandonner'],
+          says: 'Tu as choisi d’abandonner ce changement.',
+        },
+      ],
+      ({ today, taps, says }) => {
+        const tab = Router.memoryHistory('/essais')
+        return Effect.gen(function* () {
+          yield* Effect.gen(function* () {
+            const { play, router } = yield* opened
+            yield* play.click(ask)
+            yield* play.expect(title('Les idées de Claude')).toExist()
+            yield* router.navigate('/essais?view=new')
+            yield* router.back
+          }).pipe(over(trialsAppOf({ today: '2026-11-15' }).layer('/essais', tab)))
+          // A trial saved on the phone since, shown in their place
+          yield* Effect.gen(function* () {
+            const { play, address } = yield* opened
+            assert.strictEqual(address(), '/essais?view=ideas')
+            yield* Effect.forEach(taps, (name) => play.click(button(name)))
+            yield* play.expect(title('Essais')).toBeFocused()
+            yield* play.expect(said).toHaveText('Décision enregistrée.')
+            yield* play.expect(lead).toHaveText(says)
+            assert.strictEqual(address(), hrefOf(COFFEE))
+          }).pipe(over(trialsAppOf({ today, trials: [trialOf()] }).layer('/essais', tab)))
+        })
+      }
+    )
+  )
+
   test.effect('reloaded, asks no more of a goal than of a trial kept before', () => {
     const { layer } = trialsAppOf(PIANO_KEPT)
     const tab = Router.memoryHistory('/essais')

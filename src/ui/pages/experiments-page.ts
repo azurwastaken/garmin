@@ -452,8 +452,8 @@ const ExperimentsPageNoDeps = Html.component({
         return isSent
           ? model
           : $.evolve({ said: '', write: CallJson.Sent() }).run(
-              // Its own address first: decided, it is no longer the one `/essais` shows
-              at({ trial: id }),
+              // Its own address alone, first: once decided, no other shows it
+              at({ view: undefined, trial: id }),
               DecideExperiment.make({ id, to, note: note === '' ? null : note }).pipe(
                 Command.match({
                   onSuccess: ({ decision, ...one }) =>
