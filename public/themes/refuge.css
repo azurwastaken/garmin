@@ -1540,7 +1540,7 @@
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
 }
-:root :is(.card, .hud-panel:not(.hud-map)) {
+:root :is(.card, .hud-panel:not(.hud-map), .coach-notice) {
   padding: var(--sheet);
 }
 /* Folds alone on their card: a row's height when they are closed */
