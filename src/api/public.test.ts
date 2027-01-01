@@ -243,7 +243,9 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'log_food',
           'log_goal',
           'log_meal',
+          'log_measurement',
           'log_note',
+          'measurements',
           'memories',
           'morning_check',
           'move_workout',
@@ -462,6 +464,8 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(texts['data_model']).toMatch(/^Data: the user's Garmin history/u)
         expect(texts['data_model']).toContain('SQLite tips:')
         expect(texts['nutrition']).toContain('The nutrition plan (data/nutrition/plan.json')
+        expect(texts['nutrition']).toContain('the middle of gain_kg_per_week × 7700 / 7')
+        expect(texts['nutrition']).toContain('7 such days')
         expect(texts['strength']).toContain('The strength programme (data/strength/program.json')
         expect(texts['races']).toContain("Strava's 2017 GAP curve")
         expect(texts['caffeine']).toContain("EFSA 2015's mean adult half-life")
@@ -1574,6 +1578,45 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           peak: { kind: 'no-weigh-in' },
           supplements: { moments: [], items: [], totals: { nutrients: [] } },
         })
+      })
+    )
+  })
+
+  describe('the measurements', () => {
+    test.effect('are noted by day, each part told against its own last time', () =>
+      Effect.gen(function* () {
+        const today = yield* parisToday
+        const before = addDays(today, -14)
+        yield* call('log_measurement', { day: before, waist: 78.44, hips: 95 })
+        expect(yield* call('log_measurement', { waist: 77, hips: null })).toMatchObject({
+          isError: false,
+          data: { day: today, waist: 77 },
+        })
+        const read = yield* call('measurements', {})
+        expect(read.data).toStrictEqual({
+          today,
+          days: [
+            { day: today, waist: 77 },
+            { day: before, waist: 78.4, hips: 95 },
+          ],
+          parts: [
+            {
+              part: 'waist',
+              latest: { day: today, cm: 77 },
+              before: { day: before, cm: 78.4, change_cm: -1.4 },
+            },
+            { part: 'hips', latest: { day: before, cm: 95 }, before: null },
+          ],
+        })
+        expect(yield* json(yield* request('/api/measurements'))).toStrictEqual(read.data)
+
+        expect(yield* call('log_measurement', { waist: 775 })).toMatchObject(refusal)
+        expect(yield* call('log_measurement', { day: addDays(today, 1), waist: 77 })).toMatchObject(
+          { isError: true, message: 'Un jour à venir ne se note pas encore.' }
+        )
+        // A day left with none goes
+        expect((yield* call('log_measurement', { waist: null })).data).toBeNull()
+        expect((yield* call('measurements', {})).data).toMatchObject({ days: [{ day: before }] })
       })
     )
   })

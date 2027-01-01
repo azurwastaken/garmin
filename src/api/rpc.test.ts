@@ -19,11 +19,13 @@ import { fakeGarmin, json } from '../../test/garmin.ts'
 import { over } from '../../test/over.ts'
 import { Services } from '../app.ts'
 import { InstantSchema } from '../caffeine/intake.ts'
-import { addDays } from '../days.ts'
+import { addDays, parisToday } from '../days.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { codeTyped } from '../food/code.ts'
-import { PLAN_PATH } from '../nutrition/plan.ts'
+import type { Change, Entry } from '../nutrition/measure.ts'
+import { DEFAULT_PLAN, PLAN_PATH } from '../nutrition/plan.ts'
+import { GAIN } from '../nutrition/testing.ts'
 import { SlugSchema } from '../races/slug.ts'
 import { Settings } from '../settings.ts'
 
@@ -47,6 +49,16 @@ const App = testLayer(
       : json({ error: 'invalid_grant' }, { status: 400 })
   }).layer
 )
+
+// The plan's file, for the time of a test
+const planned = (content: unknown) =>
+  Effect.acquireRelease(put(PLAN_PATH, content), () =>
+    Effect.andThen(dataDir, (dir) =>
+      Effect.flatMap(Effect.all([FileSystem.FileSystem, Path.Path]), ([fs, path]) =>
+        Effect.orDie(fs.remove(path.join(dir, PLAN_PATH)))
+      )
+    )
+  )
 
 // /rpc as the server answers it, over the app's services
 class Server extends Context.Service<Server, (request: Request) => Promise<Response>>()(
@@ -378,6 +390,45 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
     )
 
+    test.effect('changes the bounds of the gain under way, and nothing without one', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['nutrition'])
+        const gain = { min: 0.1, max: 0.2 }
+        expect(yield* run(client, (api) => Effect.flip(api.SetGain({ gain })))).toMatchObject({
+          _tag: 'Refused',
+          status: 400,
+          message: 'Aucune prise de poids n’est en cours. Elle se convient avec le coach.',
+        })
+        const today = yield* parisToday
+        const under = { ...GAIN, from: today, to: addDays(today, 30) }
+        yield* planned({ ...DEFAULT_PLAN, phases: [under] })
+        expect(yield* run(client, (api) => api.SetGain({ gain }))).toStrictEqual({
+          ...DEFAULT_PLAN,
+          phases: [{ ...under, gain_kg_per_week: gain }],
+        })
+        yield* parts(client, [])
+      }).pipe(Effect.scoped)
+    )
+
+    test.effect('lays a change over a day of measurements, and erases the sheet shown alone', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['nutrition'])
+        const day = '2026-05-03'
+        const save = (change: Change) => run(client, (api) => api.SaveMeasurements({ day, change }))
+        const erase = (was: Entry) => run(client, (api) => api.EraseMeasurements({ was }))
+        const first = { day, waist: 78 }
+        expect(yield* save({ waist: 78 })).toStrictEqual(first)
+        const entry = { ...first, hips: 95 }
+        expect(yield* save({ hips: 95 })).toStrictEqual(entry)
+        expect((yield* run(client, (api) => api.Measurements())).days).toStrictEqual([entry])
+        expect(yield* erase(first)).toStrictEqual({ kind: 'changed', entry })
+        expect(yield* erase(entry)).toStrictEqual({ kind: 'erased' })
+        expect((yield* run(client, (api) => api.Measurements())).days).toStrictEqual([])
+        expect(yield* save({ waist: null })).toBeNull()
+        yield* parts(client, [])
+      })
+    )
+
     test.effect('finds the product of a code, or none', () =>
       Effect.gen(function* () {
         yield* parts(client, ['nutrition'])
@@ -475,6 +526,10 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
               ),
               Effect.flip(api.RepeatMeal({ day, meal: 'lunch' })),
               Effect.flip(api.FindProduct({ code: YOGHURT })),
+              Effect.flip(api.SetGain({ gain: { min: 0.1, max: 0.2 } })),
+              Effect.flip(api.Measurements()),
+              Effect.flip(api.SaveMeasurements({ day, change: { waist: 77 } })),
+              Effect.flip(api.EraseMeasurements({ was: { day, waist: 77 } })),
               Effect.flip(
                 api.ReadBlood({
                   files: [{ media_type: 'application/pdf', bytes: new Uint8Array([37, 80]) }],
@@ -499,7 +554,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             ])
           )
           expect(Arr.map(refused, (refusal) => refusal.message)).toStrictEqual([
-            ...Arr.replicate('La partie Nutrition est éteinte. Rallume-la dans les Réglages.', 5),
+            ...Arr.replicate('La partie Nutrition est éteinte. Rallume-la dans les Réglages.', 9),
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
@@ -601,13 +656,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
     test.effect('leaves a part whose file is broken out of the day, the rest kept', () =>
       Effect.gen(function* () {
         yield* parts(client, ['today', 'nutrition'])
-        yield* Effect.acquireRelease(put(PLAN_PATH, '{ not json'), () =>
-          Effect.andThen(dataDir, (dir) =>
-            Effect.flatMap(Effect.all([FileSystem.FileSystem, Path.Path]), ([fs, path]) =>
-              Effect.orDie(fs.remove(path.join(dir, PLAN_PATH)))
-            )
-          )
-        )
+        yield* planned('{ not json')
         const day = yield* run(client, (api) => api.Day())
         expect(day.energy).toBeNull()
         expect(day.garmin.connected).toBe(false)

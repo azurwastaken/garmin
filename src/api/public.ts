@@ -46,6 +46,8 @@ import { boardOf, DONE_SHOWN, doneShown, matching, ThingJson } from '../memory/t
 import { PAIN_CAP, PAIN_DAYS } from '../morning/decision.ts'
 import { activeOn, isActiveOn, StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
 import { Statuses } from '../morning/statuses.ts'
+import { ChangeJson, CM } from '../nutrition/measure.ts'
+import { Measurements } from '../nutrition/measurements.ts'
 import { Nutrition, todayOf } from '../nutrition/nutrition.ts'
 import { NutritionPlanJson } from '../nutrition/plan.ts'
 import { SupplementsJson } from '../nutrition/supplements.ts'
@@ -1525,7 +1527,7 @@ const nutritionPlan = tool(
     name: 'nutrition_plan',
     title: 'Read the nutrition plan',
     description:
-      "The nutrition plan agreed with the user (data/nutrition/plan.json), and saved: false when it is the default (no file yet): kcal of a day without a session in a deficit and in maintenance (what the day's sessions burn is added), run carbs per hour, protein a day, the loss aimed for and the stall threshold, the target weight, the phases. The fields and how a day's target is counted: guide nutrition.",
+      "The nutrition plan agreed with the user (data/nutrition/plan.json), and saved: false when it is the default (no file yet): kcal of a day without a session in a deficit and in maintenance (what the day's sessions burn is added), run carbs per hour, protein a day, the loss aimed for and the stall threshold, the deficits' target weight, the phases (deficit, maintenance, or surplus: a gain, with its own base_kcal, gain_kg_per_week and target_kg). The fields and how a day's target is counted: guide nutrition.",
     method: 'GET',
     path: '/nutrition/plan',
     tags: ['nutrition'],
@@ -1543,7 +1545,7 @@ const setNutritionPlan = tool(
     name: 'set_nutrition_plan',
     title: 'Write the nutrition plan',
     description:
-      "Replace the nutrition plan, sent whole (as nutrition_plan returns it). Write it only once agreed with the user. Returns the plan saved. The fields and how a day's target is counted: guide nutrition.",
+      "Replace the nutrition plan, sent whole (as nutrition_plan returns it). A surplus phase (a gain) carries its own base_kcal, gain_kg_per_week and target_kg: guide nutrition says where to start from. Write it only once agreed with the user. Returns the plan saved. The fields and how a day's target is counted: guide nutrition.",
     method: 'POST',
     path: '/nutrition/plan',
     tags: ['nutrition'],
@@ -1603,7 +1605,7 @@ const nutritionToday = tool(
     name: 'nutrition_today',
     title: "Today's nutrition target, weight trend, supplements and peak weight",
     description:
-      "What the nutrition plan says on a day (Paris; day, default today): day (its type and why), target (kcal: base_kcal and its sessions', measured or estimated; protein, run carbs per hour), phase, trend (kg_per_week, its weigh-ins) and status (on-track, too-fast, slow, stalled, too-few, maintenance, no-phase), latest weigh-in; supplements (intakes, nutrients vs upper limits); peak (weight at 10-13 % fat, its dates); levers (ranked); ideas (a day of meals); eaten (its foods by meal with their ids, partial: totals at least) and eaten_days (the app's diary and Yazio's). guide nutrition.",
+      "What the nutrition plan says on a day (Paris; day, default today): day (its type and why), target (kcal: base_kcal and its sessions', measured or estimated; protein, run carbs per hour), phase, trend (kg_per_week) and status against the plan's loss or gain (on-track, too-fast, slow, stalled, too-few, maintenance, no-phase), latest weigh-in; supplements (intakes, nutrients vs upper limits); peak (weight at 10-13 % fat, its dates); levers; ideas; eaten (foods by meal with their ids, partial: totals at least), eaten_days (the app's and Yazio's) and protein (the 28 days before). guide nutrition.",
     method: 'GET',
     path: '/nutrition/today',
     tags: ['nutrition'],
@@ -1623,6 +1625,49 @@ const nutritionToday = tool(
         const statuses = yield* Statuses.use((store) => store.list)
         return { ...view, period: activeOn(statuses, view.today) }
       }),
+  }
+)
+
+// --- The body's measurements (/nutrition/mensurations), noted by hand
+
+const measurementsTool = tool(
+  {
+    name: 'measurements',
+    title: 'The body measurements',
+    description:
+      "The body's measurements in cm (waist, chest, shoulders, each arm and thigh, hips), noted by hand, at most one entry a day: days (the latest first), and for each part ever taken its latest value, and the one before with its own day and the change since. A change is not judged good or bad.",
+    method: 'GET',
+    path: '/measurements',
+    tags: ['nutrition'],
+    readOnly: true,
+    openWorld: false,
+    feature: 'nutrition',
+  },
+  {
+    handler: () => Measurements.use((service) => service.view),
+  }
+)
+
+const logMeasurement = tool(
+  {
+    name: 'log_measurement',
+    title: 'Note body measurements',
+    description: `Note body measurements in cm on a day (YYYY-MM-DD in Paris, today by default): only the parts given change, null takes one away, a day left with none goes. Each from ${CM.min} to ${CM.max}. Returns the day's entry, or null. Write what the user measured, never an estimate.`,
+    method: 'POST',
+    path: '/measurements',
+    tags: ['nutrition'],
+    readOnly: false,
+    destructive: true,
+    idempotent: true,
+    openWorld: false,
+    feature: 'nutrition',
+  },
+  {
+    input: Schema.Struct({
+      day: opt(StatusDay.annotate({ description: 'YYYY-MM-DD in Paris, default today' })),
+      ...ChangeJson.fields,
+    }),
+    handler: ({ day, ...change }) => Measurements.use((service) => service.log({ day, change })),
   }
 )
 
@@ -2148,6 +2193,8 @@ const all = [
   nutritionPlan,
   setNutritionPlan,
   nutritionToday,
+  measurementsTool,
+  logMeasurement,
   logFood,
   deleteFood,
   supplementsTool,
@@ -2175,7 +2222,7 @@ export const INSTRUCTIONS = `You are the staff of one endurance athlete (coach, 
 - Reply in French. Days and clocks are Europe/Paris.
 - Only the tools listed exist: a part of the app that is off has none, nor a guide topic. Never suggest a tool that is not listed.
 - Read before you write: check the data (and sync_status when it looks stale) before advising.
-- Agree with the athlete before any write to Garmin (workouts, courses: use dry_run to show what would change) or to a plan (nutrition, supplements, strength, races, a goal's method, a season): show it, and write it once they say yes. Writes to the journal, the memory, caffeine, meals, foods and a goal's days log what the athlete just told you.
+- Agree with the athlete before any write to Garmin (workouts, courses: use dry_run to show what would change) or to a plan (nutrition, supplements, strength, races, a goal's method, a season): show it, and write it once they say yes. Writes to the journal, the memory, caffeine, meals, foods, measurements and a goal's days log what the athlete just told you.
 - When they say something to remember and remember is listed, keep it in their words, and say back the date it was given, or that it has none.
 - A blood test, when log_blood_test is listed: show the athlete the lines you read from the lab's report, and save them only once they have checked them; then read blood_tests and give its levels, changes and notes as they are, and what to ask the doctor. Never a diagnosis.
 - A morning starts with morning_check when it is listed, the home page's own verdict and decision: give its decision.text as it is, then its why; go deeper (those listed of sleep_insights, body_history and caffeine_today) only when asked. When the athlete says they are ill, injured or away, set_status when it is listed. Without morning_check, a morning starts with daily_readiness and planned_workouts, then those listed of sleep_insights, journal (or body_history) and caffeine_today.

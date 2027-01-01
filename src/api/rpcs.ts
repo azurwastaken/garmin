@@ -38,6 +38,10 @@ import { BOX_LENGTH, MAX_TEXT } from '../memory/thing.ts'
 import type { Thing } from '../memory/thing.ts'
 import { Monday, StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
 import type { Rewritten, StatusPeriod } from '../morning/status.ts'
+import { ChangeJson, EntryJson } from '../nutrition/measure.ts'
+import type { Entry, Erased, MeasurementsView } from '../nutrition/measure.ts'
+import { GainJson } from '../nutrition/plan.ts'
+import type { NutritionPlan } from '../nutrition/plan.ts'
 import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
 import type { Said } from '../say/said.ts'
@@ -223,6 +227,27 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('Nutrition', {
     payload: { span: Schema.Literals(NUTRITION_SPANS) },
     success: Json<NutritionView>(),
+    error: Refused,
+  }),
+  // The two bounds of the gain under way, in kg a week: the plan as it is then
+  Rpc.make('SetGain', {
+    payload: { gain: GainJson },
+    success: Json<NutritionPlan>(),
+    error: Refused,
+  }),
+  // The body's measurements: the days noted, and each part against the last time it was taken
+  Rpc.make('Measurements', { success: Json<MeasurementsView>(), error: Refused }),
+  // What changes of a day's sheet, the rest as it was: the sheet as written; null: nothing is left of it
+  Rpc.make('SaveMeasurements', {
+    payload: { day: StatusDay, change: ChangeJson },
+    success: Json<Entry | null>(),
+    error: Refused,
+  }),
+  // The sheet that was shown, erased. Changed elsewhere since, it is given back as it is now, and
+  // nothing is erased
+  Rpc.make('EraseMeasurements', {
+    payload: { was: EntryJson },
+    success: Json<Erased>(),
     error: Refused,
   }),
   // The /repas page: a day's foods (today by default, and for a day to come), the week, the recents

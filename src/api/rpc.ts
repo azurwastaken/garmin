@@ -20,6 +20,8 @@ import { Journal } from '../journal/log.ts'
 import { Meals } from '../meals/meals.ts'
 import { Memory } from '../memory/memory.ts'
 import { Statuses } from '../morning/statuses.ts'
+import { Measurements } from '../nutrition/measurements.ts'
+import { Nutrition } from '../nutrition/nutrition.ts'
 import { OAuth } from '../oauth/oauth.ts'
 import { say } from '../say/say.ts'
 import { originOf } from '../server/request.ts'
@@ -113,6 +115,13 @@ export const Handlers = WebRpcs.toLayer({
   DeleteMeal: ({ time }) => refusing(Meals.use((meals) => meals.remove(time))),
 
   Nutrition: ({ span }) => refusing(Views.nutrition(span)),
+  SetGain: ({ gain }) =>
+    refusing(inNutrition(Nutrition.use((nutrition) => nutrition.setGain(gain)))),
+  Measurements: () => refusing(inNutrition(Measurements.use((service) => service.view))),
+  SaveMeasurements: (sheet) =>
+    refusing(inNutrition(Measurements.use((service) => service.log(sheet)))),
+  EraseMeasurements: ({ was }) =>
+    refusing(inNutrition(Measurements.use((service) => service.erase(was)))),
   FoodDay: ({ day }) => refusing(Views.foodDay(day)),
   ReadFood: (asked) =>
     refusing(inNutrition(Effect.map(askClaude(foodQuestion(asked)), readHelpings))),

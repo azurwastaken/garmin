@@ -21,6 +21,7 @@ import { Platform } from './main.ts'
 import { Meals } from './meals/meals.ts'
 import { Memory } from './memory/memory.ts'
 import { Statuses } from './morning/statuses.ts'
+import { Measurements } from './nutrition/measurements.ts'
 import { Nutrition } from './nutrition/nutrition.ts'
 import { OAuth } from './oauth/oauth.ts'
 import { Areas } from './races/areas.ts'
@@ -109,7 +110,9 @@ export const Services = Seasons.layer.pipe(
       // The exercises' animations, fetched from Garmin's catalog once and kept in data/demos
       DemoMedia.layer,
       // The products of the bar codes, asked of Open Food Facts
-      Products.layer
+      Products.layer,
+      // The body's measurements, noted by hand
+      Measurements.layer
     )
   ),
   Layer.provideMerge(Garmin),
