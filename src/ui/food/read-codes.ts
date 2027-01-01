@@ -35,7 +35,8 @@ const pictureOf = (video: HTMLVideoElement, pen: CanvasRenderingContext2D): Pict
   const height = Math.round(
     Math.min(video.videoHeight, (width * clientHeight) / Math.max(clientWidth, 1))
   )
-  if (width === 0 || height === 0) {
+  // The film not begun, or its frame not drawn
+  if (height === 0) {
     return null
   }
   const { canvas } = pen
