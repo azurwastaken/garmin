@@ -1,7 +1,7 @@
 import { Schema } from 'effect'
 import { UiSchema } from 'effect/ui'
 import type { Renderer } from 'effect/ui'
-import type { Html } from 'effect/ui/html'
+import { Html } from 'effect/ui/html'
 
 import { ErrorLine, held } from './goals/parts.ts'
 import { Icon } from './kit/icons.ts'
@@ -94,6 +94,9 @@ export const FormField = <M>(
       .on('input', ({ value }) => field.typed(value))
   )
 
+// The button a form is sent by
+export const FormSend = Html.ref('FormSend', 'button')
+
 // How a form ends: what is wrong, its button, the way back
 export const FormEnd = <M>(
   h: Html.H<M>,
@@ -111,6 +114,7 @@ export const FormEnd = <M>(
     .class('plate-actions')
     .children(
       h.button
+        .ref(FormSend)
         .attrs({ type: 'submit', 'aria-disabled': held(end.isHeld) })
         .class('primary small')
         .children(Icon(h, end.icon, 18), end.words),

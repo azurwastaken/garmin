@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect } from 'effect'
+import { Array as Arr, Effect, Layer } from 'effect'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
-import { HtmlLocator } from 'effect/ui/html/testing'
-import { Locator } from 'effect/ui/testing'
+import { HtmlLocator, TestHtmlHost } from 'effect/ui/html/testing'
+import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
@@ -555,6 +555,165 @@ describe('saving', () => {
       history.go(1)
       yield* play.expect(DAY).toHaveValue(TODAY)
       yield* play.expect(WAIST).toHaveValue('77')
+    }).pipe(over(layer))
+  })
+})
+
+describe('a sheet left as it was, while what was typed waits for a day without one', () => {
+  const FIRST: Entry = { day: '2026-12-01', waist: 78.5, hips: 94.5 }
+  const said = Locator.inside(Locator.tag('form'), HtmlLocator.role('status'))
+  const WORDS = [
+    '‹info›',
+    'Fiche du 1er décembre inchangée.',
+    'Ta saisie n’est pas enregistrée. Choisis un jour sans fiche pour la retrouver.',
+  ]
+  // Typed for a day without a sheet, then the date taken to one that has its own
+  const left = (play: Play) =>
+    Effect.gen(function* () {
+      yield* play.type(DAY, FREE)
+      yield* play.type(WAIST, '76')
+      yield* play.type(DAY, FIRST.day)
+    })
+
+  test.effect('stays on screen, sends nothing, and says where it is', () => {
+    const { layer, history, saved } = appOver(LIST, weightOf({ sheets: [FIRST] }))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* follow(play, link('Noter ou corriger des mesures'))
+      // There from the start, and empty: a screen reader says what comes into it
+      yield* play.expect(said).toHaveText('')
+      const [region] = play.root.all(said)
+      yield* left(play)
+      const was = pageOf(play)
+      // Pressed twice, it says the same
+      for (const press of Arr.makeBy(2, () => play.click(SAVE))) {
+        yield* press
+        // Under the buttons, before what erases the sheet
+        assert.deepStrictEqual(pageOf(play), [
+          ...Arr.dropRight(was, 1),
+          ...WORDS,
+          '‹trash-2› Effacer les mesures du 1er décembre',
+        ])
+      }
+      assert.strictEqual(play.root.all(said)[0], region)
+      yield* play.expect(SAVE).toBeFocused()
+      yield* play.expect(alert).toBeAbsent()
+      assert.deepStrictEqual(saved, [])
+      assert.deepStrictEqual(history.entries(), [LIST, NOTE])
+      yield* play.type(DAY, FREE)
+      yield* play.expect(said).toHaveText('')
+      shows(play, ['76', ...Arr.drop(NONE, 1)])
+      yield* play.click(SAVE)
+      yield* play.expect(notice).toHaveText('Mesures enregistrées.')
+      assert.deepStrictEqual(saved, [{ day: FREE, change: { waist: 76 } }])
+    }).pipe(over(layer))
+  })
+
+  test.effect.each([
+    { of: 'another day', field: DAY, typed: TODAY },
+    { of: 'no day', field: DAY, typed: '' },
+    { of: 'a measure', field: HIPS, typed: '95' },
+    { of: 'a measure emptied', field: HIPS, typed: '' },
+  ])('says so until the date or a measure changes: $of', ({ field, typed }) => {
+    const { layer } = appOver(NOTE, weightOf({ sheets: [LATEST, FIRST] }))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* left(play)
+      yield* play.click(SAVE)
+      assert.deepStrictEqual(drawn(play, said), WORDS)
+      yield* play.type(field, typed)
+      assert.deepStrictEqual(drawn(play, said), [])
+    }).pipe(over(layer))
+  })
+
+  test.effect(
+    'sent from a field, gives the button the focus and brings what it says in sight',
+    () => {
+      const { layer } = appOver(NOTE, weightOf({ sheets: [FIRST] }))
+      const shown: Array<unknown> = []
+      const host = TestHtmlHost.layer({
+        scrollIntoView: (element, options) => {
+          shown.push(element, options)
+        },
+      })
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* left(play)
+        yield* play.focus(WAIST)
+        yield* play.submit(WAIST)
+        yield* play.expect(SAVE).toBeFocused()
+        assert.strictEqual(shown[0], play.root.all(said)[0])
+        assert.deepStrictEqual(Arr.drop(shown, 1), [{ block: 'nearest' }])
+      }).pipe(over(Layer.merge(layer, host)))
+    }
+  )
+
+  test.effect.each([
+    { of: 'typed, then taken away', day: FREE, typed: ['76', ' '] },
+    { of: 'a value taken away from another sheet', day: TODAY, typed: [''] },
+  ])('goes back as ever when a day without one would show nothing: $of', ({ day, typed }) => {
+    const { layer, history, saved } = appOver(LIST, weightOf({ sheets: [LATEST, FIRST] }))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* follow(play, link('Noter ou corriger des mesures'))
+      yield* play.type(DAY, day)
+      for (const value of typed) {
+        yield* play.type(WAIST, value)
+      }
+      yield* play.type(DAY, FIRST.day)
+      yield* play.click(SAVE)
+      yield* play.expect(title('Mensurations')).toExist()
+      yield* play.expect(notice).toBeAbsent()
+      assert.deepStrictEqual(saved, [])
+      assert.strictEqual(history.index(), 0)
+    }).pipe(over(layer))
+  })
+
+  test.effect('says nothing any more once its erasing is given up, or come back to', () => {
+    const { layer, history } = appOver(LIST, weightOf({ sheets: [FIRST] }))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* router.navigate(NOTE)
+      yield* left(play)
+      const asked = Effect.gen(function* () {
+        yield* play.click(button('Effacer les mesures du 1er décembre'))
+        yield* play.click(KEEP)
+      })
+      const away = Effect.gen(function* () {
+        yield* router.back
+        yield* play.expect(title('Mensurations')).toExist()
+        history.go(1)
+      })
+      for (const elsewhere of [asked, away]) {
+        yield* play.click(SAVE)
+        assert.deepStrictEqual(drawn(play, said), WORDS)
+        yield* elsewhere
+        yield* play.expect(TITLE).toExist()
+        assert.deepStrictEqual(drawn(play, said), [])
+      }
+      yield* play.type(DAY, FREE)
+      yield* play.expect(WAIST).toHaveValue('76')
+    }).pipe(over(layer))
+  })
+
+  test.effect('gives back what was typed, and says no more, once that sheet is gone', () => {
+    const { layer, saved, server } = appOver(NOTE, weightOf({ sheets: [FIRST] }))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* left(play)
+      yield* play.click(SAVE)
+      assert.deepStrictEqual(drawn(play, said), WORDS)
+      // Erased in another window, this one looked at again
+      yield* TestHost.setVisible(false)
+      server.sheets = []
+      yield* TestClock.adjust('2 minutes')
+      yield* TestHost.setVisible(true)
+      yield* play.expect(WAIST).toHaveValue('76')
+      assert.deepStrictEqual(drawn(play, said), [])
+      yield* play.click(SAVE)
+      yield* play.expect(notice).toExist()
+      assert.deepStrictEqual(saved, [{ day: FIRST.day, change: { waist: 76 } }])
     }).pipe(over(layer))
   })
 })

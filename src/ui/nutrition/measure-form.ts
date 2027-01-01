@@ -23,11 +23,12 @@ import { Icon } from '../kit/icons.ts'
 import { GoTo, Leave } from '../leave.ts'
 import { AppRoute } from '../routes.ts'
 import { failureOf } from '../rpc.ts'
-import { FormEnd, FormField, PageHead } from '../sub-page.ts'
+import { FormEnd, FormField, FormSend, PageHead } from '../sub-page.ts'
 
 import { SaveMeasurements } from './commands.ts'
 import { EraseSheet } from './erase-sheet.ts'
 import { eraseWords, PART_NAMES } from './measure-words.ts'
+import { dateSaid } from './words.ts'
 
 // A day's sheet (styles/plate.css): its date, then the eight parts, with that day's own values once it has
 // some. What was touched alone is sent, laid over the sheet as it is then. Under it, the way to erase the
@@ -83,6 +84,8 @@ export const sheetTyped = (
 const StageJson = UiSchema.TaggedEnum({
   Typing: {},
   Wrong: { field: FieldJson, words: Schema.String },
+  // Sent with nothing changed of its day's sheet, while the draft is aside
+  Unchanged: {},
   // On its way, until the next page shows
   Sending: {},
   Refused: { words: Schema.String },
@@ -125,15 +128,17 @@ const formNow = (model: Model, { route, view: { days, today } }: typeof MeasureF
   const day = hasCome(date, today) ? date : model.day
   const sheet = entryOn(days, day)
   const isDraftHere = sheet === null || (model.isDraftHere && day === model.day)
+  const isBlank = (part: Part) => Str.trim(model.draft[part] ?? '') === ''
   // Left empty where the sheet has nothing, a field is as it was
-  const isUntouched = (part: Part) =>
-    sheet?.[part] === undefined && Str.trim(model.draft[part] ?? '') === ''
+  const isUntouched = (part: Part) => sheet?.[part] === undefined && isBlank(part)
   const draft: TypedSheet = Struct.omit(model.draft, Arr.filter(PARTS, isUntouched))
   return {
     form: { ...model, date, day, draft, isDraftHere },
     sheet,
     // A day that has its own sheet shows its own values
     typed: isDraftHere ? draft : {},
+    // Waiting for a day without a sheet, where blanks alone would show nothing
+    isDraftAside: !isDraftHere && !Arr.every(PARTS, isBlank),
   }
 }
 
@@ -151,9 +156,37 @@ const MeasureMessage = UiSchema.TaggedEnum({
 const DayField = Html.ref('DayField', 'input')
 const PartField = Html.ref('PartField', 'input')
 const Erase = Html.ref('Erase', 'button')
+const Waiting = Html.ref('Waiting', 'div')
 const silent = () => Component.noop
 const focusField = (field: Field) =>
   HtmlCommand.focus(field === 'day' ? DayField : PartField.at(field), silent)
+
+// What is said under the buttons, where a phone's edge may hide it
+const showWaiting = [
+  HtmlCommand.focus(FormSend, silent, { preventScroll: true }),
+  HtmlCommand.scrollIntoView(Waiting, silent, { block: 'nearest' }),
+]
+// That the sheet of a day is as it was, and the draft not saved. There from the start: a screen reader says
+// what comes into it, not what it is mounted with
+const DraftWaiting = (h: Html.H<typeof MeasureMessage.Type>, unchanged: string | null) =>
+  h.div
+    .key('waiting')
+    .ref(Waiting)
+    .class(unchanged === null ? 'sr-only' : 'plate-wait')
+    .attr('role', 'status')
+    .children(
+      unchanged !== null && [
+        Icon(h, 'info', 18),
+        h.div.children(
+          h.strong.children(`Fiche du ${unchanged} inchangée.`),
+          h.p
+            .class('note')
+            .children(
+              'Ta saisie n’est pas enregistrée. Choisis un jour sans fiche pour la retrouver.'
+            )
+        ),
+      ]
+    )
 
 const titleOf = (stage: Stage) => (stage._tag === 'Erasing' ? 'Mensurations' : 'Noter les mesures')
 
@@ -169,7 +202,7 @@ export const MeasureForm = Html.component({
   init: () => OPENED,
   update: ($, message) => {
     const { route, view } = $.props
-    const { form, sheet, typed } = formNow($.model, $.props)
+    const { form, sheet, typed, isDraftAside } = formNow($.model, $.props)
     // While it is on its way, only what it answers changes anything
     if (form.stage._tag === 'Sending' && !Arr.contains(['Saved', 'Failed'], message._tag)) {
       return $.model
@@ -186,18 +219,20 @@ export const MeasureForm = Html.component({
         Result.match(sheetTyped({ day: form.date, typed }, view), {
           onFailure: ({ field, words }) =>
             at(StageJson.Wrong({ field, words })).run(focusField(field)),
-          onSuccess: (change) =>
+          onSuccess: (change) => {
+            if (!Equal.equals(change, {})) {
+              return at(StageJson.Sending()).run(
+                SaveMeasurements.make({ day: form.date, change }).pipe(
+                  Command.match({
+                    onSuccess: () => MeasureMessage.Saved(),
+                    onFailure: (error) => MeasureMessage.Failed({ reason: failureOf(error) }),
+                  })
+                )
+              )
+            }
             // Left as it was: nothing to write
-            Equal.equals(change, {})
-              ? $.run(leave)
-              : at(StageJson.Sending()).run(
-                  SaveMeasurements.make({ day: form.date, change }).pipe(
-                    Command.match({
-                      onSuccess: () => MeasureMessage.Saved(),
-                      onFailure: (error) => MeasureMessage.Failed({ reason: failureOf(error) }),
-                    })
-                  )
-                ),
+            return isDraftAside ? at(StageJson.Unchanged()).run(...showWaiting) : $.run(leave)
+          },
         }),
       PressedCancel: () => at(StageJson.Left()).run(leave),
       Saved: () =>
@@ -214,7 +249,7 @@ export const MeasureForm = Html.component({
   head: ({ model }) => [Head.title(titleOf(model.stage))],
   view: (h, model) => {
     const { today } = h.props.view
-    const { form, sheet, typed } = formNow(model, h.props)
+    const { form, sheet, typed, isDraftAside } = formNow(model, h.props)
     const { date, day, stage } = form
     const head = PageHead(h, titleOf(stage), 'Une seule fiche par jour')
     if (stage._tag === 'Erasing') {
@@ -268,6 +303,7 @@ export const MeasureForm = Html.component({
             error: stage._tag === 'Wrong' || stage._tag === 'Refused' ? stage.words : null,
             left: MeasureMessage.PressedCancel(),
           }),
+          DraftWaiting(h, stage._tag === 'Unchanged' && isDraftAside ? dateSaid(day, today) : null),
           sheet !== null &&
             h.div
               .key('erase')
