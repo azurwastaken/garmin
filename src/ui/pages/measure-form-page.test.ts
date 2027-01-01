@@ -275,6 +275,31 @@ describe('the form', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('takes nothing away from a date noted meanwhile by a field left empty', () => {
+    const { layer, saved, server } = appOver(NOTE, weightOf({ sheets: [LATEST] }))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      // On the sheet it comes from, then where there was none
+      yield* play.type(HIPS, '')
+      yield* play.type(DAY, FREE)
+      yield* play.type(LEFT_ARM, '30')
+      yield* play.type(LEFT_ARM, '')
+      yield* play.type(WAIST, '76')
+      // Noted in another window
+      server.sheets = [LATEST, { day: FREE, left_arm: 31, hips: 95 }]
+      server.refusal = 'boom'
+      yield* play.click(SAVE)
+      shows(play, ['76', '', '', '31', '', '', '', '95'])
+      server.refusal = null
+      yield* play.click(SAVE)
+      yield* play.expect(notice).toExist()
+      assert.deepStrictEqual(
+        saved,
+        Arr.makeBy(2, () => ({ day: FREE, change: { waist: 76 } }))
+      )
+    }).pipe(over(layer))
+  })
+
   test.effect('is of today, whatever today becomes, until something is typed', () => {
     const { layer, history, server } = appOver(LIST, weightOf({ sheets: [LATEST] }))
     return Effect.gen(function* () {

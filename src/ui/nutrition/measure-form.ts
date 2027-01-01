@@ -8,6 +8,7 @@ import {
   Result,
   Schema,
   String as Str,
+  Struct,
 } from 'effect'
 import { Command, Component, Head, UiSchema } from 'effect/ui'
 import { Html, HtmlCommand } from 'effect/ui/html'
@@ -118,17 +119,24 @@ const MeasureFormProps = Schema.Struct({
 
 // The form over the sheets as they are now, its day's own, and what was typed over it. The day is the date's
 // once that one has come, until then the one on screen. What was typed stays on its day, and follows the date to
-// one without a sheet
+// one without a sheet. A field left empty where the sheet has nothing is as it was
 const formNow = (model: Model, { route, view: { days, today } }: typeof MeasureFormProps.Type) => {
   const date = model.date ?? Order.min(Order.String)(route.search.day ?? today, today)
   const day = hasCome(date, today) ? date : model.day
   const sheet = entryOn(days, day)
+  const typed: TypedSheet = Struct.omit(
+    model.typed,
+    Arr.filter(
+      PARTS,
+      (part) => sheet?.[part] === undefined && Str.trim(model.typed[part] ?? '') === ''
+    )
+  )
   const isTypedHere = sheet === null || (model.isTypedHere && day === model.day)
   return {
-    form: { ...model, date, day, isTypedHere },
+    form: { ...model, date, day, typed, isTypedHere },
     sheet,
     // A day that has its own sheet shows its own values
-    typed: isTypedHere ? model.typed : {},
+    typed: isTypedHere ? typed : {},
   }
 }
 
