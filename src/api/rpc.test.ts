@@ -1,5 +1,6 @@
 import { describe, expect, layer } from '@effect/vitest'
 import {
+  Clock,
   Context,
   Effect,
   FileSystem,
@@ -502,6 +503,14 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         yield* parts(client, ['goals', 'game'])
         expect(yield* leads).toBe(true)
         yield* parts(client, [])
+      })
+    )
+
+    test.effect('says when the goals were read', () =>
+      Effect.gen(function* () {
+        const before = yield* Clock.currentTimeMillis
+        const { at } = yield* run(client, (api) => api.Goals())
+        expect(at).toBeGreaterThanOrEqual(before)
       })
     )
 
