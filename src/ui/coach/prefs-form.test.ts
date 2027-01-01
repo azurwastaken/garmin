@@ -120,6 +120,8 @@ describe('the coach in the settings', () => {
       yield* play.expect(Locator.text('Où recevoir les messages\u00A0?')).toBeAbsent()
       yield* play.click(radio(/^Rappels/u))
       yield* play.expect(frequency).toExist()
+      // A change leaves the focus where it is
+      yield* play.expect(radio(/^Rappels/u)).toBeFocused()
       yield* play.expect(IN_APP).toBeChecked()
       assert.deepStrictEqual(called, [])
       yield* play.click(SAVE)
@@ -155,6 +157,7 @@ describe('the coach in the settings', () => {
       yield* play.expect(Locator.attr('aria-invalid')).toHaveCount(1)
       yield* play.type(to, '07:00')
       yield* play.expect(alert).toBeAbsent()
+      yield* play.expect(to).toBeFocused()
       yield* play.expect(Locator.attr('aria-invalid')).toBeAbsent()
       yield* play.type(from, '')
       yield* play.click(SAVE)
@@ -169,6 +172,7 @@ describe('the coach in the settings', () => {
       yield* play.expect(address).toHaveAttribute('aria-invalid', 'true')
       // An address typed is still there when one comes back to it
       yield* play.type(address, 'https://ntfy.example/mon-coach')
+      yield* play.expect(address).toBeFocused()
       yield* play.click(IN_APP)
       yield* play.click(NTFY)
       yield* play.expect(address).toHaveValue('https://ntfy.example/mon-coach')
