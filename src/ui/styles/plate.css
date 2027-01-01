@@ -26,13 +26,6 @@
 .plate-form > h2 + :is(.plate-film, .plate-note, .plate-changed) {
   margin-top: 12px;
 }
-/* (more precise than what Refuge says of two columns side by side) */
-@media (min-width: 740px) {
-  :is(.plate-slim, .plate-paper, .plate-ways),
-  main .with-pane.plate > .card {
-    gap: 16px;
-  }
-}
 /* Alone on its page, no wider than one reads; two of them, one over the other on a phone */
 .plate-slim {
   max-width: 760px;
@@ -60,11 +53,6 @@
 .plate-figures {
   display: grid;
   gap: 12px;
-}
-@media (min-width: 740px) {
-  .plate-figures {
-    gap: 16px;
-  }
 }
 .plate-figures > .game-stat > span {
   min-width: 0;
@@ -116,8 +104,11 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+/* Wider, the parts of a card a little further apart (more precise than what Refuge says of two
+   columns side by side) */
 @media (min-width: 740px) {
-  .plate-product {
+  :is(.plate-slim, .plate-paper, .plate-ways, .plate-figures, .plate-product),
+  main .with-pane.plate > .card {
     gap: 16px;
   }
 }
