@@ -152,6 +152,9 @@
   .coach-prefs[data-off] {
     max-width: 680px;
   }
+  .coach-notice {
+    padding-inline: 20px;
+  }
 }
 @media (min-width: 1024px) {
   .coach-prefs {

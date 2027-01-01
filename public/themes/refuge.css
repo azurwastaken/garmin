@@ -381,6 +381,10 @@
 :root .coach-prefs .back {
   color: var(--link);
 }
+/* Beside the coach's other links, which are underlined */
+:root .coach-prefs .back {
+  text-decoration: underline;
+}
 /* The coach's figures in its own voice, underlined in gold: each opens its page */
 :root .coach-words a {
   color: var(--title);

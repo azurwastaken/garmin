@@ -1164,6 +1164,21 @@ layer(Project.layer)((test) => {
       })
     )
 
+    test.effect(
+      'underlines the way back from the coach’s choices, as their other links, in Refuge',
+      () =>
+        Effect.gen(function* () {
+          const { css } = yield* Project
+          expect(
+            pipe(
+              overridesOf(css.refuge),
+              Arr.filter((d) => d.within.at(-1) === ':root .coach-prefs .back'),
+              Arr.map((d) => `${d.property}: ${d.value}`)
+            )
+          ).toStrictEqual(['text-decoration: underline'])
+        })
+    )
+
     test.effect('ticks a box under the pointer only, never over its check', () =>
       Effect.gen(function* () {
         const { shared } = yield* Project
