@@ -68,7 +68,7 @@ export const GuidedPage = Html.component({
   view: (h) => {
     const { goal, action } = h.props.route.search
     const settings = Option.getOrUndefined(AsyncResult.value(h.queries.settings))
-    return h.main.class('seance-page').children(
+    return h.main.children(
       Option.isNone(AsyncResult.value(h.queries.goals)) && TitleAlone(h, TITLE),
       lastRead(h, h.queries.goals, 'La séance ne se charge pas.', (view) =>
         pipe(

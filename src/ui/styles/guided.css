@@ -1,11 +1,5 @@
 /* A guided session: its clock and what it is made of, side by side once both have their width, one under
    the other before; then its minutes */
-.guided-grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: 12px;
-}
 .guided,
 .guided-end,
 .guided-form,
@@ -16,15 +10,33 @@
   align-content: start;
   gap: 12px;
 }
+.guided {
+  gap: 16px;
+}
+.guided section {
+  margin: 0;
+}
+.guided-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 12px;
+}
 /* Never narrower than its time: two hours of it in the widest figures have the other card under it */
 .guided-clock {
-  flex: 1 1 328px;
+  flex: 1.35 1 328px;
   grid-template-columns: 1fr;
 }
+/* It starts from less than its least width, so that the two share the line at 1.35 to 1 */
 .guided-side {
-  flex: 1 1 288px;
+  flex: 1 1 243px;
+  min-width: min(288px, 100%);
 }
-:is(.guided-clock, .guided-side, .guided-end) > * {
+.guided-end {
+  max-width: 760px;
+}
+/* Spaced by the gap. What is no paragraph keeps the space every title has under it */
+:is(.guided-clock, .guided-side, .guided-end) > :is(h2, p, ul) {
   margin: 0;
 }
 .guided-title {
@@ -34,12 +46,14 @@
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.guided-time {
+.guided-clock > .guided-time {
+  margin-top: 12px;
   color: var(--ink);
   font-size: clamp(56px, 8vw, 88px);
   letter-spacing: -0.04em;
 }
-.guided-time.small {
+.guided-clock > .guided-time.small {
+  margin-top: 0;
   font-size: 28px;
   text-align: center;
 }
@@ -52,7 +66,7 @@
 .guided-breath {
   display: grid;
   place-items: center;
-  min-height: 192px;
+  min-height: 180px;
   text-align: center;
 }
 .guided-breath > * {
@@ -76,13 +90,26 @@
   color: var(--ink);
   font: var(--voice-weight) 32px/1.1 var(--voice);
 }
+.guided-form textarea {
+  min-height: 88px;
+}
 /* A second to the next: the exercise is the movement itself, « Mouvement du cercle » stops it */
 @media (prefers-reduced-motion: no-preference) {
   .guided-breath > i {
     transition: scale 1s linear;
   }
 }
+@media (min-width: 600px) {
+  .guided-end,
+  .guided-form,
+  .guided-clock,
+  .guided-side,
+  .guided-grid {
+    gap: 16px;
+  }
+}
 @media (min-width: 1024px) {
+  .guided,
   .guided-grid {
     gap: 24px;
   }

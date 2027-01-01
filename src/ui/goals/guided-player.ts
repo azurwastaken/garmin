@@ -377,7 +377,7 @@ const ClockCard = (h: H, { exercise, session, reading, moves }: Shown) => {
       .class('bar')
       .attr('aria-hidden', 'true')
       .children(h.i.style({ '--share': `${100 - (100 * reading.left) / reading.total}%` })),
-    h.p.key('line').class('dose-text').children(line),
+    h.p.key('line').class('note').children(line),
     h.div
       .key('actions')
       .class('coach-actions')
@@ -413,7 +413,7 @@ const SideCard = (h: H, { exercise, session, reading, moves }: Shown) => {
     isReady &&
       isBreath &&
       h.p
-        .class('dose-text')
+        .class('note')
         .children(
           `Chaque nombre indique une durée en secondes. ${CYCLES[session.cycle ?? 4].planned}`
         ),
@@ -458,7 +458,7 @@ const Done = (
   h.p.class('kicker').children(Icon(h, 'timer', 16), words.kicker),
   h.h2.ref(Title).attr('tabindex', '-1').class('guided-title').children(words.title),
   Stat(h, { label: 'Temps de pratique', value: clockWords(reading.worked), unit: null }),
-  session.rest > 0 && h.p.class('dose-text').children('La pause du milieu est exclue.'),
+  session.rest > 0 && h.p.class('note').children('La pause du milieu est exclue.'),
 ]
 
 interface FormShown {
@@ -489,7 +489,7 @@ const Form = (h: H, exercise: Exercise, form: FormShown) => {
           .on('input', ({ value }) => PlayerMessage.UpdatedMinutes({ typed: value }))
       ),
       form.before > 0 &&
-        h.p.class('dose-text').children(`Dont ${amountWords(form.before, 'min')} déjà notées.`),
+        h.p.class('note').children(`Dont ${amountWords(form.before, 'min')} déjà notées.`),
       form.journal &&
         h.label.class('dose-field').children(
           'Une phrase (facultatif)',
@@ -535,7 +535,7 @@ const FoundCard = (h: H) =>
     .children(
       h.span.class('dose-emblem').children(Icon(h, 'rotate-ccw', 20)),
       h.div(
-        h.strong('Séance retrouvée'),
+        h.strong.class('dose-name').children('Séance retrouvée'),
         h.span('Le minuteur est en pause. Reprends quand tu veux.')
       )
     )
