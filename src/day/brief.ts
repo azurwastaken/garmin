@@ -198,10 +198,16 @@ const nightLine = (input: BriefInput): Line | null => {
 
 const ILL = 'Tu es malade, le repos passe avant tout.'
 
-// Rest is said once: under an illness the decision goes to what can be done
+const isFullRest = (line: Line | null) => line?.[0] === `${FULL_REST}.`
+
+// Rest is said once: an illness leaves out a complete rest, and a decision goes to what can be done
 const restOnce = (lines: ReadonlyArray<Line>) =>
   Arr.some(lines, ([first]) => first === ILL)
-    ? Arr.map(lines, (line) => Arr.filter(line, (span) => span !== REST_ADVISED))
+    ? pipe(
+        lines,
+        Arr.filter((line) => !isFullRest(line)),
+        Arr.map((line) => Arr.filter(line, (span) => span !== REST_ADVISED))
+      )
     : lines
 
 const statusLine = (status: StatusPeriod | null): Line | null => {
@@ -438,8 +444,7 @@ const ASKED: ReadonlySet<MomentKind> = new Set(['action', 'meal', 'thing'])
 const allDoneLine = (moments: ReadonlyArray<Moment>, said: Line | null): Line | null => {
   const isLeft = Arr.some(moments, ({ kind, state }) => kind !== 'bed' && LEFT.has(state))
   const isAsked = Arr.some(moments, ({ kind }) => ASKED.has(kind))
-  const isRest = said?.[0] === `${FULL_REST}.`
-  return isLeft || (isRest && !isAsked) ? null : ['Tout est fait pour aujourd’hui.']
+  return isLeft || (isFullRest(said) && !isAsked) ? null : ['Tout est fait pour aujourd’hui.']
 }
 
 // Before the bedtime, the bedtime; past it, what is left of the night

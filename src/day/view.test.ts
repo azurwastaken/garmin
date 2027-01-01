@@ -1586,6 +1586,17 @@ describe('a rest in the home’s words, and a session kept against it', () => {
     ['the afternoon before a race', { races }, `${RACE} Repos conseillé. ${dated}`],
     ['without an end', ill(), `${ILL} ${open}`],
     ['without an end, before a race', { races, ...ill() }, `${RACE} Repos conseillé. ${open}`],
+    ['no session, the morning', { clock: '07:42', ...inCalendar() }, ILL],
+    [
+      'no session, the morning before a race',
+      { clock: '07:42', races, ...inCalendar() },
+      `${ILL} ${RACE}`,
+    ],
+    [
+      'no session, the afternoon before a race',
+      { races, ...inCalendar() },
+      `${RACE} Repos complet aujourd’hui.`,
+    ],
     [
       'without an end, two to put off',
       { ...inCalendar(RUN, LIFT, EASY), ...ill() },
@@ -1611,7 +1622,7 @@ describe('a rest in the home’s words, and a session kept against it', () => {
     expect(Arr.join(said({ ...view.brief, action: null }), ' ')).toBe(`Bonjour. ${sentences}`)
   })
 
-  // One to three sessions in a day, every free day, one or none, a red light or an illness, before an
+  // None to three sessions in a day, every free day, one or none, a red light or an illness, before an
   // answer and after any
   test('says the rest once and names each session once, whatever the day', () => {
     const days = Arr.filter(
@@ -1620,9 +1631,9 @@ describe('a rest in the home’s words, and a session kept against it', () => {
         [[]] as ReadonlyArray<MorningInputs['planned']>,
         (all, one) => [...all, ...Arr.map(all, (some) => [...some, one])]
       ),
-      ({ length }) => length > 0 && length <= 3
+      ({ length }) => length <= 3
     )
-    expect(days).toHaveLength(25)
+    expect(days).toHaveLength(26)
     for (const today of days) {
       // The one free day comes after the illness's end, or it would be none
       for (const week of [[], busyBut(3), busyBut()]) {
@@ -1671,12 +1682,16 @@ describe('a rest in the home’s words, and a session kept against it', () => {
     expect(linesOf(view)).toStrictEqual([`Sortie longue · ${detail}`])
   })
 
-  // The only session moved and nothing left of the afternoon: a complete rest stands alone, unless
-  // something the day asked was done. Any other day without a session says it is over as before
+  // The only session moved and nothing left of the afternoon: a complete rest stands alone, or the
+  // illness that says it, unless something the day asked was done. Any other day without a session says
+  // it is over as before
   const REST = 'Repos complet aujourd’hui.'
   const OVER = 'Tout est fait pour aujourd’hui.'
   const moved = { ...RUN, id: 33, day: TOMORROW }
   const coffee = { day: DAY, kind: 'espresso' as const, mg: 63, note: null, clock: '08:10' }
+  const played = {
+    goals: [goalView(pianoGoal({ ticks: [{ action: PLAY, day: DAY }] }), knownOn(DAY))],
+  }
   test.for<[string, Partial<Situation>, ReadonlyArray<string>]>([
     ['nothing', {}, [REST]],
     [
@@ -1689,17 +1704,19 @@ describe('a rest in the home’s words, and a session kept against it', () => {
       },
       [REST],
     ],
-    ['nothing, ill', { ...ill(addDays(DAY, 2)), readings: readings() }, [ILL, REST]],
+    ['nothing, ill', { ...ill(addDays(DAY, 2)), readings: readings() }, [ILL]],
+    [
+      'nothing, on a trip',
+      { statuses: [{ from: DAY, kind: 'travel', note: '' }] },
+      ['Tu es en voyage.', REST],
+    ],
     [
       'a thing to remember',
       { things: [{ ...CHICKEN, done: instantOf(at('10:00')) }] },
       [REST, OVER],
     ],
-    [
-      'an action',
-      { goals: [goalView(pianoGoal({ ticks: [{ action: PLAY, day: DAY }] }), knownOn(DAY))] },
-      [REST, OVER],
-    ],
+    ['an action', played, [REST, OVER]],
+    ['an action, ill', { ...ill(addDays(DAY, 2)), ...played }, [ILL, OVER]],
     [
       'the dinner, noted early',
       {
