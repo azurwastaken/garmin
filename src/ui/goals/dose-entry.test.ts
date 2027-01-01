@@ -421,6 +421,33 @@ test.effect('takes a double tap for one, whatever its second falls on', () => {
   }).pipe(over(layer))
 })
 
+test.effect(
+  'leaves what comes up from under its question out of a double tap on « Valider »',
+  () => {
+    const { layer } = networkOf()
+    const row = HtmlLocator.role('group', { name: 'Jouer, 45 min' })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      yield* play.click(more)
+      yield* play.type(other, '30')
+      yield* play.click(button('Valider'))
+      // Its question gone, the next action is under the finger: the page takes no tap (styles/dose.css)
+      yield* play.expect(other).toBeAbsent()
+      yield* play.expect(row).toHaveAttribute('data-settling', '')
+      yield* TestClock.adjust('399 millis')
+      yield* play.expect(row).toHaveAttribute('data-settling', '')
+      yield* TestClock.adjust('1 millis')
+      yield* play.expect(row).toHaveAttribute('data-settling', false)
+      // « Annuler » and « Fait » move nothing else: the next action may be noted at once
+      for (const tapped of [undo, whole]) {
+        yield* play.click(tapped)
+        yield* play.expect(row).toHaveAttribute('data-settling', false)
+        yield* aMoment
+      }
+    }).pipe(over(layer))
+  }
+)
+
 describe('what was written of a day not read again', () => {
   test.effect('stays, and the focus with it, while the next reading is late, then cut', () => {
     const { network, layer } = networkOf()

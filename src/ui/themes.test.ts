@@ -1163,6 +1163,21 @@ layer(Project.layer)((test) => {
     )
 
     test.effect(
+      'gives the page no tap while an action’s row may get the second of a double one',
+      () =>
+        Effect.map(Project, ({ shared }) => {
+          // Its question gone, « Court » of the next action is where « Valider » was (goals/dose-entry.ts)
+          expect(
+            pipe(
+              declarations(shared),
+              Arr.filter((d) => Str.includes(d.within.at(-1) ?? '', '[data-settling]')),
+              Arr.map((d) => [Arr.join(d.within, ' › '), d.property, d.value])
+            )
+          ).toStrictEqual([['main:has(.dose-today[data-settling])', 'pointer-events', 'none']])
+        })
+    )
+
+    test.effect(
       'draws the switch, the tick, the bars and the current page in a contrast theme',
       () =>
         Effect.gen(function* () {

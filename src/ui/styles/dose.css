@@ -89,6 +89,11 @@ a.dose-name:hover {
 .dose-commands > .dose-hint {
   margin: 0;
 }
+/* « Valider » takes its question away, and what was under it comes up: the second of a double tap is not
+   for the next action, nor for a day */
+main:has(.dose-today[data-settling]) {
+  pointer-events: none;
+}
 /* A field and its button, the button on the field's line */
 .dose-pair {
   display: flex;

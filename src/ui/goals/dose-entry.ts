@@ -51,9 +51,8 @@ const StageJson = UiSchema.TaggedEnum({
 const DayAmountJson = Schema.Struct({ day: Schema.String, amount: Schema.NullOr(Schema.Finite) })
 type DayAmount = typeof DayAmountJson.Type
 
-// Where the focus is in the row: in what goes once the day is noted or taken back, or in the question;
-// null: anywhere else, where a late answer or a reading leaves it
-const FocusJson = Schema.NullOr(Schema.Literals(['day', 'question']))
+// A place of the row: what goes once the day is noted or taken back, or the question; null: neither
+const PlaceJson = Schema.NullOr(Schema.Literals(['day', 'question']))
 
 const DoseEntryMessage = UiSchema.TaggedEnum({
   ClickedAmount: { amount: Schema.Finite },
@@ -63,7 +62,7 @@ const DoseEntryMessage = UiSchema.TaggedEnum({
   SubmittedTyped: {},
   SucceededWrite: {},
   FailedWrite: { reason: Schema.String },
-  MovedFocus: { to: FocusJson },
+  MovedFocus: { to: PlaceJson },
   FoundSession: { left: Schema.NullOr(LeftJson) },
   // The day read again; was: as it was read before
   SawDay: { was: DayAmountJson },
@@ -291,14 +290,15 @@ const DoseEntryNoDeps = Html.component({
     stage: StageJson,
     // The write under way, shown at once; null for its amount: taken back
     pending: Schema.NullOr(DayAmountJson),
-    // A write or the cross was tapped a moment ago: the second of a double tap may come
-    tapped: Schema.Boolean,
+    // Where a write or the cross was tapped a moment ago: the second of a double tap may come
+    tapped: PlaceJson,
     // Today's amount as it was written here, until the day is read again
     written: Schema.NullOr(Schema.Struct({ amount: Schema.NullOr(Schema.Finite) })),
     error: Schema.NullOr(Schema.String),
     // What was just done, for a screen reader; shown when it is about another day than the one drawn
     said: Schema.Struct({ words: Schema.String, shown: Schema.Boolean }),
-    focus: FocusJson,
+    // Where it is, null for anywhere else, where a late answer or a reading leaves it
+    focus: PlaceJson,
     left: Schema.NullOr(LeftJson),
   }),
   message: DoseEntryMessage,
@@ -309,7 +309,7 @@ const DoseEntryNoDeps = Html.component({
     $.set({
       stage: StageJson.Idle(),
       pending: null,
-      tapped: false,
+      tapped: null,
       written: null,
       error: null,
       said: { words: '', shown: false },
@@ -326,9 +326,9 @@ const DoseEntryNoDeps = Html.component({
     const asked = askedDay(stage, today)
     // One write at a time, and a double tap is one: its second falls on what takes the place of the first,
     // as « Annuler » over the end of « Court », or over the cross
-    const isHeld = pending !== null || tapped
+    const isHeld = pending !== null || tapped !== null
     // The day's amount, or null to take it back. The stage stays under it, for the case it is refused
-    const write = (day: string, amount: number | null) => {
+    const write = (day: string, amount: number | null, place: 'day' | 'question') => {
       const tick = {
         id: goal,
         action,
@@ -338,7 +338,7 @@ const DoseEntryNoDeps = Html.component({
       }
       return $.evolve({
         pending: { day, amount },
-        tapped: true,
+        tapped: place,
         error: null,
         said: silently,
       }).run(
@@ -387,8 +387,8 @@ const DoseEntryNoDeps = Html.component({
       )
     }
     return DoseEntryMessage.match(message, {
-      ClickedAmount: ({ amount }) => (isHeld ? $.model : write(asked, amount)),
-      ClickedUndo: () => (isHeld ? $.model : write(today, null)),
+      ClickedAmount: ({ amount }) => (isHeld ? $.model : write(asked, amount, 'day')),
+      ClickedUndo: () => (isHeld ? $.model : write(today, null, 'day')),
       ToggledMore: () => {
         if (isHeld) {
           return $.model
@@ -396,7 +396,7 @@ const DoseEntryNoDeps = Html.component({
         return stage._tag === 'More'
           ? $.evolve({
               stage: StageJson.Idle(),
-              tapped: known !== null,
+              tapped: known === null ? null : 'day',
               error: null,
               said: silently,
             }).run(
@@ -419,7 +419,7 @@ const DoseEntryNoDeps = Html.component({
         }
         return Result.match(amountTyped(stage.typed, otherWords(unit)), {
           onFailure: (error) => $.evolve({ error }),
-          onSuccess: (amount) => write(asked, amount),
+          onSuccess: (amount) => write(asked, amount, 'question'),
         })
       },
       SucceededWrite: () => (pending === null ? $.model : answered(pending)),
@@ -438,7 +438,7 @@ const DoseEntryNoDeps = Html.component({
         }
         return refused.run(stage._tag === 'More' ? focusField : focusFirst)
       },
-      Settled: () => $.evolve({ tapped: false }),
+      Settled: () => $.evolve({ tapped: null }),
       MovedFocus: ({ to }) => $.evolve({ focus: to }),
       FoundSession: ({ left }) => $.evolve({ left }),
       SawDay: ({ was }) => {
@@ -482,7 +482,12 @@ const DoseEntryNoDeps = Html.component({
     const asks = !isWriting && isAsking(stage, amount)
     return h.div
       .class('dose-today')
-      .attrs({ role: 'group', 'aria-label': words })
+      .attrs({
+        role: 'group',
+        'aria-label': words,
+        // Its question gone, the page takes no tap until a double one is over (styles/dose.css)
+        'data-settling': model.tapped === 'question' ? '' : undefined,
+      })
       .children(
         Name(h, { words, detail, href }),
         ...(amount === null
