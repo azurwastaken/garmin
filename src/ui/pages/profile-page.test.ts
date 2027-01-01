@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer, String as Str } from 'effect'
+import { Array as Arr, Effect, Layer, Schema, String as Str } from 'effect'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
+import { Html } from 'effect/ui/html'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
@@ -13,6 +14,7 @@ import type { Feature } from '../../features.ts'
 import type { Facts } from '../../profile/fact.ts'
 import { App } from '../app.ts'
 import { goalsTrackerOf, WALKING } from '../goals/testing.ts'
+import { Icon } from '../kit/icons.ts'
 import {
   BATCH,
   BREAK,
@@ -93,17 +95,55 @@ const goTo = (url: string) => Effect.flatMap(Router.Router, (router) => router.n
 const back = Effect.flatMap(Router.Router, (router) => router.back)
 const urlNow = Effect.map(Router.Router, (router) => router.location().url)
 
+// Each theme, its name and its icon, in the order of the page
+const THEMES = [
+  { category: 'schedule', name: 'Emploi du temps', icon: 'calendar-days' },
+  { category: 'equipment', name: 'Matériel', icon: 'dumbbell' },
+  { category: 'nutrition', name: 'Alimentation', icon: 'utensils' },
+  { category: 'training', name: 'Entraînement', icon: 'activity' },
+  { category: 'goals', name: 'Objectifs', icon: 'flag' },
+  { category: 'health', name: 'Santé', icon: 'heart-pulse' },
+  { category: 'learned', name: 'Ce que j’ai appris', icon: 'sprout' },
+] as const
+// These icons as the app draws them, then a line's pencil and its bin
+const Icons = Html.component({
+  name: 'Icons',
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    h.div.children(
+      Arr.map([...THEMES, { icon: 'pencil' }, { icon: 'trash-2' }] as const, ({ icon }) =>
+        Icon(h, icon)
+      )
+    ),
+})
+const drawingsIn = (
+  play: {
+    readonly root: { readonly all: (locator: Locator.Locator) => ReadonlyArray<TestHost.TestNode> }
+  },
+  locator: Locator.Locator
+) =>
+  Arr.map(play.root.all(Locator.inside(locator, Locator.tag('path'))), (node) =>
+    node._tag === 'Element' ? node.attrs['d'] : undefined
+  )
+
 describe('À mon sujet', () => {
   test.effect('says what is kept by category, the first one open, the latest first', () =>
     Effect.gen(function* () {
       const play = yield* open
       yield* play.expect(lead).toHaveText('Voici ce que le coach peut utiliser pour te répondre.')
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Mémoire', level: 1 })).toExist()
       assert.strictEqual(play.root.head().title, 'À mon sujet · Health')
       yield* play
         .expect(main)
         .toHaveText(
-          /Mémoire.*Rappels.*À mon sujet.*Par thème.*Ajouter.*Emploi du temps.*2.*Je travaille au bureau le mardi\..*Moi · 12 nov\..*Je réserve le vendredi matin pour étudier\..*Moi · 6 nov\..*Matériel.*1.*Alimentation.*1.*Claude · confirmé · 28 oct\..*Objectifs.*1.*Moi · 10 oct\. 2025.*Ce que le coach utilise.*adapter les réponses et les objectifs\. Tu peux/su
+          /^Mémoire.*Voici ce que.*Rappels.*À mon sujet.*Par thème.*Ajouter.*Emploi du temps.*2.*Je travaille au bureau le mardi\..*Moi · 12 nov\.Je réserve le vendredi matin pour étudier\..*Moi · 6 nov\.Matériel.*1.*Alimentation.*1.*Claude · confirmé · 28 oct\..*Objectifs.*1.*Moi · 10 oct\. 2025.*Ce que le coach utilise.*adapter les réponses et les objectifs\. Tu peux les modifier ou les effacer à tout moment\..*Les propositions en attente restent à part\. Les rappels datés ont leur propre onglet\.$/su
         )
+      // No theme without anything
+      yield* play.expect(fold('Entraînement')).toBeAbsent()
       yield* play.expect(link(`Modifier «\u00A0${OFFICE.text}\u00A0»`)).toExist()
       // In a category that is closed
       yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toBeAbsent()
@@ -113,6 +153,9 @@ describe('À mon sujet', () => {
       yield* play
         .expect(Locator.inside(tabs, link('À mon sujet')))
         .toHaveAttribute('aria-current', 'page')
+      yield* play
+        .expect(Locator.inside(tabs, link('Rappels')))
+        .toHaveAttribute('aria-current', false)
       yield* play
         .expect(Locator.inside(Locator.className('strip'), link('Mémoire')))
         .toHaveAttribute('aria-current', 'true')
@@ -130,8 +173,63 @@ describe('À mon sujet', () => {
       yield* play.fire(fold('Emploi du temps'), 'toggle', { open: false })
       yield* play.expect(office).toBeAbsent()
       yield* play.expect(mat).toExist()
+      // Nor does another page change them
+      yield* goTo('/memoire')
+      yield* play.expect(reminders).toExist()
+      yield* back
+      yield* play.expect(mat).toExist()
+      yield* play.expect(office).toBeAbsent()
     }).pipe(over(appAt(LIST, KEPT).layer))
   )
+
+  test.effect('opens the first theme by itself, and the next one once it holds nothing', () =>
+    Effect.gen(function* () {
+      const play = yield* open
+      // What the browser says of a fold it finds open, which the owner did not touch
+      yield* play.fire(fold('Emploi du temps'), 'toggle', { open: true })
+      yield* follow(play, link(`Effacer «\u00A0${OFFICE.text}\u00A0»`))
+      yield* play.click(button('Effacer'))
+      yield* play.expect(said).toHaveText('Information effacée.')
+      yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
+    }).pipe(over(appAt(LIST, [MAT, OFFICE]).layer))
+  )
+
+  test.effect('has the themes in their order, each under its name and its icon', () => {
+    const facts = Arr.map(THEMES, ({ category }, n) => ({
+      ...OFFICE,
+      id: instantOf(n),
+      category,
+      source: 'experiment' as const,
+    }))
+    return Effect.gen(function* () {
+      const play = yield* open
+      const drawings = drawingsIn(yield* HtmlPlay.make(Icons, {}), Locator.tag('div'))
+      const heads = inMain(Locator.tag('summary'))
+      assert.deepStrictEqual(
+        Arr.map(play.root.all(heads), (head) => Locator.textOf(head)),
+        Arr.map(THEMES, ({ name }) => `${name}1`)
+      )
+      assert.deepStrictEqual(drawingsIn(play, heads), Arr.take(drawings, THEMES.length))
+      const line = Locator.inside(fold('Emploi du temps'), Locator.tag('li'))
+      assert.deepStrictEqual(drawingsIn(play, line), Arr.drop(drawings, THEMES.length))
+      // They say nothing by themselves
+      assert.isTrue(
+        Arr.every(
+          play.root.all(inMain(Locator.tag('svg'))),
+          (icon) => icon._tag === 'Element' && icon.attrs['aria-hidden'] === 'true'
+        )
+      )
+      // What a trial showed
+      yield* play.expect(line).toHaveText(/Essai · 12 nov\./u)
+      // The question before one goes has its theme's
+      yield* follow(play, link(`Effacer «\u00A0${OFFICE.text}\u00A0»`))
+      yield* play.expect(heading('Effacer cette information ?')).toExist()
+      assert.deepStrictEqual(
+        drawingsIn(play, inMain(Locator.className('kicker'))),
+        Arr.take(drawings, 1)
+      )
+    }).pipe(over(appAt(LIST, facts).layer))
+  })
 
   test.effect('one proposal at a time, the oldest first, kept as it is', () => {
     const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
@@ -141,7 +239,7 @@ describe('À mon sujet', () => {
       yield* play
         .expect(sheet)
         .toHaveText(
-          /Proposition de Claude.*2 à lire.*Matériel · 15 nov\..*J’ai une plaque de cuisson\..*Le coach pourra s’en servir seulement si tu la gardes\..*Garder.*Modifier.*Effacer/su
+          /Proposition de Claude.*2 à lire.*Matériel · 15 nov\.J’ai une plaque de cuisson\..*Le coach pourra s’en servir seulement si tu la gardes\..*Garder.*Modifier.*Effacer/su
         )
       yield* play.click(button('Garder'))
       yield* play.expect(said).toHaveText('Information gardée dans « Matériel ».')
@@ -151,7 +249,9 @@ describe('À mon sujet', () => {
       yield* play.expect(link(`Modifier «\u00A0${OFFICE.text}\u00A0»`)).toBeAbsent()
       yield* play
         .expect(main)
-        .toHaveText(/J’ai une plaque de cuisson\..*Claude · confirmé · 17 nov\./su)
+        .toHaveText(
+          /À mon sujet.*Information gardée dans.*Dernière.*J’ai une plaque de cuisson\..*Claude · confirmé · 17 nov\./su
+        )
       yield* play.expect(lead).toHaveText('Il te reste une proposition de Claude à relire.')
       yield* play.expect(sheet).toHaveText(/Dernière.*Emploi du temps · 16 nov\..*Le mercredi/su)
       yield* play.click(button('Garder'))
@@ -255,10 +355,12 @@ describe('À mon sujet', () => {
       yield* play.expect(heading('Modifier la proposition')).toExist()
       yield* play.expect(lead).toHaveText('Tu choisis ce que le coach peut retenir.')
       yield* play.expect(field).toHaveValue(HOB.text)
+      yield* play.expect(theme).toHaveValue('equipment')
+      yield* play.expect(sheet).toBeAbsent()
       yield* play
         .expect(main)
         .toHaveText(
-          /Proposée par Claude.*27 \/ 300.*En la gardant, tu autorises le coach à utiliser cette version\..*Modifier et garder.*Annuler/su
+          /Proposée par Claude.*27 \/ 300.*En la gardant, tu autorises le coach à utiliser cette version\..*Modifier et garder.*Annuler.*Ce que le coach utilise/su
         )
       yield* play.type(field, 'Je cuisine au gaz.')
       yield* play.change(theme, 'nutrition')
@@ -267,10 +369,12 @@ describe('À mon sujet', () => {
       assert.strictEqual(yield* urlNow, LIST)
       yield* follow(play, Locator.inside(sheet, link('Effacer')))
       yield* play.expect(heading('Effacer cette proposition ?')).toExist()
+      yield* play.expect(lead).toHaveText('Tu choisis ce que le coach peut retenir.')
+      yield* play.expect(sheet).toBeAbsent()
       yield* play
         .expect(main)
         .toHaveText(
-          /Emploi du temps.*«\s?Le mercredi, ma pause est plus longue à midi\.\s?».*La proposition disparaîtra sans être ajoutée à ta mémoire\./su
+          /Emploi du temps.*Effacer cette proposition \?.*«\s?Le mercredi, ma pause est plus longue à midi\.\s?».*La proposition disparaîtra sans être ajoutée à ta mémoire\..*Annuler.*Effacer.*Ce que le coach utilise/su
         )
       yield* play.expect(button('Annuler')).toBeFocused()
       yield* play.click(button('Effacer'))
@@ -289,12 +393,26 @@ describe('À mon sujet', () => {
       const play = yield* open
       yield* follow(play, link('Ajouter'))
       yield* play.expect(heading('Ajouter une information')).toExist()
+      yield* play.expect(lead).toHaveText('Tu choisis ce que le coach peut retenir.')
       yield* play.expect(field).toBeFocused()
+      yield* play.expect(field).toHaveAttributes({
+        rows: '4',
+        maxlength: '300',
+        placeholder: 'Par exemple, je travaille chez moi le vendredi.',
+        'aria-invalid': false,
+      })
       yield* play.expect(theme).toHaveValue('schedule')
+      assert.deepStrictEqual(
+        Arr.map(play.root.all(Locator.inside(theme, Locator.tag('option'))), (option) => [
+          option._tag === 'Element' && option.attrs['value'],
+          Locator.textOf(option),
+        ]),
+        Arr.map(THEMES, ({ category, name }) => [category, name])
+      )
       yield* play
         .expect(main)
         .toHaveText(
-          /À mon sujet.*0 \/ 300.*Le coach pourra en tenir compte dans ses réponses\..*Ajouter.*Annuler/su
+          /Ajouter une information.*Thème.*Emploi du temps.*Information.*À mon sujet.*0 \/ 300.*Le coach pourra en tenir compte dans ses réponses\..*Ajouter.*Annuler.*Ce que le coach utilise/su
         )
       yield* play.change(theme, 'training')
       yield* play.type(field, '  Je cours le matin.\n')
@@ -302,11 +420,14 @@ describe('À mon sujet', () => {
       yield* play.expect(said).toHaveText('Information ajoutée dans « Entraînement ».')
       yield* follow(play, link('Modifier «\u00A0Je cours le matin.\u00A0»'))
       yield* play.expect(heading('Modifier l’information')).toExist()
-      yield* play.expect(main).toHaveText(/Ajout le 17 nov\. · Moi.*Enregistrer/su)
+      yield* play
+        .expect(main)
+        .toHaveText(/Information.*À mon sujet.*18 \/ 300.*Ajout le 17 nov\. · Moi.*Enregistrer/su)
       yield* play.expect(said).toBeAbsent()
       yield* play.type(field, 'Je cours le soir.')
       yield* play.click(button('Enregistrer'))
       yield* play.expect(said).toHaveText('Information modifiée.')
+      yield* play.fire(fold('Matériel'), 'toggle', { open: true })
       yield* follow(play, link('Effacer «\u00A0Je cours le soir.\u00A0»'))
       yield* play.expect(heading('Effacer cette information ?')).toExist()
       yield* play
@@ -317,6 +438,8 @@ describe('À mon sujet', () => {
       yield* play.click(button('Effacer'))
       yield* play.expect(said).toHaveText('Information effacée.')
       yield* play.expect(link('Effacer «\u00A0Je cours le soir.\u00A0»')).toBeAbsent()
+      // The themes that were open are
+      yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
     }).pipe(over(appAt(LIST, KEPT).layer))
   )
 
@@ -453,7 +576,7 @@ describe('À mon sujet', () => {
       yield* play
         .expect(main)
         .toHaveText(
-          /À mon sujet.*Rien en mémoire pour l’instant.*Tu peux préciser tes horaires, le matériel que tu as chez toi ou ce qui t’aide à tenir une habitude\..*Ajouter une information/su
+          /Rappels.*À mon sujet.*À mon sujet.*Rien en mémoire pour l’instant.*Tu peux préciser tes horaires, le matériel que tu as chez toi ou ce qui t’aide à tenir une habitude\..*Ajouter une information/su
         )
       const alone = yield* open.pipe(over(appAt(LIST, [HOB]).layer))
       yield* alone.expect(lead).toHaveText('Il te reste une proposition de Claude à relire.')
