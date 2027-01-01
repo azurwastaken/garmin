@@ -204,15 +204,16 @@ const AppNoDeps = Html.component({
 }).make({
   init: ($) => ({ route: $.props.route, next: null, pressed: false }),
   update: {
-    // A search change (a period, a filter) redraws its page in place. Another page shows in one go,
-    // once it has its data: its tab is lit at the click, nothing moves, and no click is lost, as
-    // each would be under the pictures of a view transition
-    ChangedRoute: ($, { route, pressed }) => {
-      const isShown = AppRoute.printPath($.model.route) === AppRoute.printPath(route)
-      return $.evolve(isShown ? { route, next: null, pressed } : { next: route, pressed }).run(
-        Arrive.make({ isShown }).pipe(Command.map(() => AppMessage.PreparedPage({ route })))
-      )
-    },
+    // A search change (a period, a filter) redraws its page in place, once it is known not to come
+    // back to a form that is done (Arrive). Another page shows in one go, once it has its data: its
+    // tab is lit at the click, nothing moves, and no click is lost, as each would be under the
+    // pictures of a view transition
+    ChangedRoute: ($, { route, pressed }) =>
+      $.evolve({ next: route, pressed }).run(
+        Arrive.make({
+          isShown: AppRoute.printPath($.model.route) === AppRoute.printPath(route),
+        }).pipe(Command.map(() => AppMessage.PreparedPage({ route })))
+      ),
     // Unless another was asked for since
     PreparedPage: ($, { route }) =>
       $.model.next !== null && AppRoute.print($.model.next) === AppRoute.print(route)

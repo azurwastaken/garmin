@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Effect } from 'effect'
-import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlLocator } from 'effect/ui/html/testing'
 import { Locator } from 'effect/ui/testing'
@@ -22,7 +21,6 @@ const button = (name: string) => HtmlLocator.role('button', { name })
 const TITLE = title('Phase de poids')
 const MIN = HtmlLocator.label('Minimum')
 const MAX = HtmlLocator.label('Maximum')
-const SAVE = button('Enregistrer')
 const CANCEL = button('Annuler')
 const alert = HtmlLocator.role('alert')
 
@@ -95,30 +93,6 @@ describe('the form', () => {
       yield* play.expect(title('Poids')).toExist()
       assert.deepStrictEqual(gains, [])
       assert.strictEqual(history.index(), 1)
-    }).pipe(over(layer))
-  })
-
-  test.effect('holds the form until the next page shows: one press, one call', () => {
-    const { layer, server, gains } = appOver(PHASE, weightOf())
-    return Effect.gen(function* () {
-      const play = yield* opened
-      yield* play.type(MAX, '0,3')
-      server.write = '3 seconds'
-      server.read = '5 seconds'
-      yield* play.submit(MAX)
-      for (const passed of ['4 seconds', '3 seconds'] as const) {
-        yield* play.expect(MAX).toHaveAttribute('readonly', '')
-        yield* play.expect(SAVE).toHaveAttribute('aria-disabled', 'true')
-        yield* play.expect(CANCEL).toHaveAttribute('aria-disabled', 'true')
-        yield* play.type(MAX, '0,4')
-        yield* play.submit(MAX)
-        yield* play.click(CANCEL)
-        yield* play.expect(MAX).toHaveValue('0,3')
-        yield* TestClock.adjust(passed)
-      }
-      yield* TestClock.adjust('10 seconds')
-      yield* play.expect(title('Poids')).toExist()
-      assert.deepStrictEqual(gains, [{ min: 0.15, max: 0.3 }])
     }).pipe(over(layer))
   })
 

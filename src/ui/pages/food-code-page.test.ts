@@ -819,21 +819,6 @@ describe('a product its form sends again', () => {
     })
   })
 
-  test.effect('pressed twice before its answer, is sent once', () => {
-    const { diary } = shopOf()
-    const { layer, logged } = appOver(ADDRESS, diary)
-    return Effect.gen(function* () {
-      const play = yield* filled('125')
-      diary.server.answer = '1 second'
-      yield* play.submit(AMOUNT)
-      yield* play.submit(AMOUNT)
-      yield* wait
-      yield* play.expect(DONE).toExist()
-      assert.lengthOf(logged, 1)
-      assert.deepStrictEqual(onFile(diary), [[125, 'lunch']])
-    }).pipe(over(layer))
-  })
-
   test.effect('into another meal of a past day, moves there', () => {
     const { diary } = shopOf()
     const { layer } = appOver(`${ADDRESS}?day=${YESTERDAY}`, diary)

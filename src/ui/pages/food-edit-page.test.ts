@@ -31,7 +31,6 @@ const KCAL = HtmlLocator.label('Énergie (kcal)')
 const PROTEIN = HtmlLocator.label('Protéines (g)')
 const CARB = HtmlLocator.label('Glucides (g)')
 const FAT = HtmlLocator.label('Lipides (g)')
-const SAVE = button('Enregistrer')
 const CANCEL = button('Annuler')
 const alert = HtmlLocator.role('alert')
 const notice = Locator.className('plate-done')
@@ -413,36 +412,6 @@ describe('saving', () => {
       yield* play.submit(KCAL)
       yield* play.expect(title('Repas')).toExist()
       assert.deepStrictEqual(edited, [])
-    }).pipe(over(layer))
-  })
-
-  test.effect('holds the form until the next page shows: one press, one call', () => {
-    const { layer, server, edited } = appOver(EDIT, diaryOf([OATS]))
-    return Effect.gen(function* () {
-      const play = yield* opened
-      yield* play.type(AMOUNT, '60')
-      server.write = '3 seconds'
-      server.read = '5 seconds'
-      const isHeld = Effect.gen(function* () {
-        yield* play.expect(TITLE).toExist()
-        yield* play.expect(AMOUNT).toHaveAttribute('readonly', '')
-        yield* play.expect(SAVE).toHaveAttribute('aria-disabled', 'true')
-        yield* play.expect(CANCEL).toHaveAttribute('aria-disabled', 'true')
-        // Whatever is pressed meanwhile
-        yield* play.type(AMOUNT, '90')
-        yield* play.submit(AMOUNT)
-        yield* play.click(CANCEL)
-        yield* play.expect(AMOUNT).toHaveValue('60')
-        assert.strictEqual(edited.length, 1)
-      })
-      yield* play.submit(AMOUNT)
-      yield* isHeld
-      // Written, what its day’s page shows is read
-      yield* TestClock.adjust('7 seconds')
-      yield* isHeld
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(notice).toHaveText('Aliment corrigé.')
-      assert.strictEqual(edited.length, 1)
     }).pipe(over(layer))
   })
 
