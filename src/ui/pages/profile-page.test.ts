@@ -1104,15 +1104,60 @@ describe('À mon sujet', () => {
         yield* Effect.forEach(steps, (step) => does[step])
         yield* TestClock.adjust('1 second')
         yield* play.expect(to).toExist()
+        const before = play.root.frames().length
         yield* router[by]
         // The facts may still be read
         yield* TestClock.adjust('1 second')
         yield* play.expect(heading('Par thème')).toExist()
+        // Nor for a moment
+        assert.notInclude(
+          Arr.join(Arr.drop(play.root.frames(), before), ''),
+          'Tu choisis ce que le coach peut retenir.'
+        )
         yield* play.expect(said).toBeAbsent()
         yield* play.expect(held).toBeAbsent()
         assert.strictEqual(yield* urlNow, LIST)
         assert.strictEqual(router.location().index, index)
         assert.lengthOf(tracker.called, 1)
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect(
+    'forms done one after the other each give their entry to the list, an hour later',
+    () => {
+      const { tracker, layer } = appAt(LIST, KEPT)
+      return Effect.gen(function* () {
+        const play = yield* open
+        const adds = (text: string) =>
+          Effect.gen(function* () {
+            yield* follow(play, more)
+            yield* play.type(field, text)
+            yield* play.click(button('Ajouter'))
+          })
+        yield* adds('Je cours le matin.')
+        yield* play.expect(said).toExist()
+        // Two more, their page gone before it reads again: in the entry of the first, then in one of its own
+        yield* back
+        yield* play.expect(more).toExist()
+        tracker.state.reading = 1000
+        yield* Effect.forEach(['Je lis le soir.', 'Je marche à midi.'], (text) =>
+          Effect.gen(function* () {
+            yield* adds(text)
+            yield* goTo('/memoire')
+            yield* play.expect(reminders).toExist()
+            yield* goTo(LIST)
+            yield* TestClock.adjust('1 hour')
+          })
+        )
+        const urls = yield* Effect.forEach(Arr.range(1, 5), () =>
+          Effect.gen(function* () {
+            yield* back
+            yield* TestClock.adjust('1 second')
+            return yield* urlNow
+          })
+        )
+        assert.deepStrictEqual(urls, ['/memoire', LIST, LIST, '/memoire', LIST])
       }).pipe(over(layer))
     }
   )
