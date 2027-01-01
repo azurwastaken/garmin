@@ -165,6 +165,7 @@ const FORMS = [
     ],
     opener: link('Ajouter'),
     sends: 'Ajouter',
+    did: 'Information ajoutée dans « Entraînement ».',
     ...WRITING,
   },
   {
@@ -180,6 +181,7 @@ const FORMS = [
     ],
     opener: link(`Modifier «\u00A0${MAT.text}\u00A0»`),
     sends: 'Enregistrer',
+    did: 'Information modifiée.',
     ...WRITING,
   },
   {
@@ -195,6 +197,7 @@ const FORMS = [
     ],
     opener: Locator.inside(sheet, link('Modifier')),
     sends: 'Modifier et garder',
+    did: 'Information gardée dans « Entraînement ».',
     ...WRITING,
   },
   {
@@ -209,6 +212,7 @@ const FORMS = [
     ],
     opener: link(`Effacer «\u00A0${MAT.text}\u00A0»`),
     sends: 'Effacer',
+    did: 'Information effacée.',
     ...ASKING,
   },
   {
@@ -223,6 +227,7 @@ const FORMS = [
     ],
     opener: Locator.inside(sheet, link('Effacer')),
     sends: 'Effacer',
+    did: 'Proposition effacée.',
     ...ASKING,
   },
 ]
@@ -847,64 +852,116 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
-  // « Rappels », a second to load
-  const Memory = () => Effect.delay(Effect.succeed({ at: MEMORY_AT, things: [] }), '1 second')
+  // « Rappels » pressed, then Back while it still loads: nothing has changed
+  const calls = { Memory: () => Effect.never }
+  const turned = (play: Playing) =>
+    Effect.gen(function* () {
+      const pressed = inMain(link('Rappels'))
+      const all = () => [
+        ...shownIn(play),
+        Locator.textOf(play.root.get(main)),
+        play.root.all(held).length,
+      ]
+      const before = all()
+      yield* play.focus(pressed)
+      yield* goTo('/memoire')
+      yield* play.expect(reminders).toBeAbsent()
+      yield* back
+      yield* play.expect(pressed).toBeFocused()
+      assert.deepStrictEqual(all(), before)
+    })
 
   test.effect('goes on as it was when Back comes before the other page shows', () => {
-    const { tracker, layer } = appAt(LIST, [...KEPT, HOB], { calls: { Memory } })
+    const { tracker, layer } = appAt(LIST, [...KEPT, HOB], { calls })
     return Effect.gen(function* () {
       const play = yield* open
-      const turned = Effect.gen(function* () {
-        yield* goTo('/memoire')
-        yield* play.expect(reminders).toBeAbsent()
-        yield* back
-      })
       yield* play.fire(fold('Matériel'), 'toggle', { open: true })
-      yield* follow(play, link('Ajouter'))
-      // A refusal stays too
-      yield* play.click(button('Ajouter'))
-      yield* turned
-      yield* play.expect(alert).toHaveText('Écris une information avant de l’enregistrer.')
-      yield* play.expect(field).toBeFocused()
+      yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
+      yield* turned(play)
       tracker.state.after = 1000
+      tracker.state.cut = true
+      yield* play.click(button('Garder'))
+      yield* play.expect(held).toHaveCount(1)
+      yield* turned(play)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(refused).toHaveCount(1)
+      yield* turned(play)
+      // A form left while it is sent
+      tracker.state.cut = false
+      yield* follow(play, link('Ajouter'))
+      yield* play.change(theme, 'training')
       yield* play.type(field, 'Je cours le matin.')
       yield* play.click(button('Ajouter'))
-      yield* turned
-      yield* play.expect(button('Ajouter')).toBeFocused()
-      yield* play.expect(field).toHaveValue('Je cours le matin.')
-      yield* play.expect(held).toHaveCount(4)
-      // And on the list, its form left
       yield* back
-      yield* turned
-      yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
+      yield* play.expect(link('Ajouter')).toBeFocused()
       yield* play.expect(held).toHaveCount(1)
+      yield* turned(play)
       yield* TestClock.adjust('1 second')
-      yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
+      yield* play.expect(said).toHaveText('Information ajoutée dans « Entraînement ».')
+      yield* turned(play)
       assert.strictEqual(yield* urlNow, LIST)
     }).pipe(over(layer))
   })
 
-  test.effect('puts the list in place of a form done, and says so, when that Back comes', () => {
-    const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT, { calls: { Memory } })
+  test.effect.each(FORMS)(
+    '« $title » goes on when Back comes before another page shows, or the list says what it did',
+    ({ opener, sends, controls, fill, did }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB], { calls })
+      return Effect.gen(function* () {
+        const play = yield* open
+        const router = yield* Router.Router
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+        tracker.state.after = 500
+        tracker.state.cut = true
+        // « Garder » under way, then refused
+        yield* play.click(button('Garder'))
+        yield* follow(play, opener)
+        const { index } = router.location()
+        yield* fill(play)
+        yield* play.expect(held).toHaveCount(2)
+        yield* turned(play)
+        yield* TestClock.adjust('500 millis')
+        yield* play.expect(held).toBeAbsent()
+        yield* turned(play)
+        const typed = typedIn(play)
+        yield* play.click(button(sends))
+        yield* play.expect(held).toHaveCount(controls)
+        yield* turned(play)
+        yield* TestClock.adjust('500 millis')
+        yield* play.expect(refused).toHaveCount(1)
+        yield* turned(play)
+        // Done while the other page loads
+        tracker.state.cut = false
+        yield* play.click(button(sends))
+        yield* goTo('/memoire')
+        yield* TestClock.adjust('500 millis')
+        yield* play.expect(said).toHaveText(did)
+        yield* play.expect(held).toBeAbsent()
+        yield* play.expect(wrong).toBeAbsent()
+        assert.deepStrictEqual(typedIn(play), typed)
+        yield* back
+        yield* play.expect(heading('Par thème')).toExist()
+        yield* play.expect(said).toHaveText(did)
+        yield* play.expect(said).toBeFocused()
+        assert.strictEqual(yield* urlNow, LIST)
+        assert.strictEqual(router.location().index, index)
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect('a form done while another page loads stays whole, and says what it did', () => {
+    const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT, { calls })
     return Effect.gen(function* () {
       const play = yield* open
-      const router = yield* Router.Router
-      const { index } = router.location()
-      tracker.state.after = 300
-      yield* play.change(theme, 'training')
       yield* play.type(field, 'Je cours le matin.')
+      yield* play.expect(main).toHaveText(/18 \/ 300/u)
+      const shown = shownIn(play)
+      tracker.state.after = 500
       yield* play.click(button('Ajouter'))
       yield* goTo('/memoire')
-      yield* TestClock.adjust('300 millis')
-      yield* play.expect(said).toHaveText('Information ajoutée dans « Entraînement ».')
-      yield* play.expect(held).toBeAbsent()
-      yield* play.expect(reminders).toBeAbsent()
-      yield* back
-      yield* play.expect(link('Modifier «\u00A0Je cours le matin.\u00A0»')).toExist()
-      yield* play.expect(said).toHaveText('Information ajoutée dans « Entraînement ».')
-      yield* play.expect(said).toBeFocused()
-      assert.strictEqual(yield* urlNow, LIST)
-      assert.strictEqual(router.location().index, index)
+      yield* TestClock.adjust('500 millis')
+      yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
+      assert.deepStrictEqual(shownIn(play), shown)
     }).pipe(over(layer))
   })
 
