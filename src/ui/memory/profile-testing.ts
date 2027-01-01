@@ -29,7 +29,7 @@ const waiting = (n: number, category: FactCategory, text: string, added_on: stri
   confirmed: false,
 })
 
-const READING = kept(1, 'goals', 'Je veux finir un roman par mois.', '2025-10-10')
+export const READING = kept(1, 'goals', 'Je veux finir un roman par mois.', '2025-10-10')
 export const BATCH = kept(
   2,
   'nutrition',
@@ -46,6 +46,8 @@ export const FRIDAY = kept(
 )
 export const OFFICE = kept(5, 'schedule', 'Je travaille au bureau le mardi.', '2026-11-12')
 export const KEPT: Facts = [READING, BATCH, MAT, FRIDAY, OFFICE]
+// The oldest that waits, since the year before
+export const DISH = waiting(10, 'nutrition', 'Je goûte un nouveau plat par semaine.', '2025-12-20')
 export const HOB = waiting(11, 'equipment', 'J’ai une plaque de cuisson.', '2026-11-15')
 export const BREAK = waiting(
   12,
