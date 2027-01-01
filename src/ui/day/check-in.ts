@@ -85,6 +85,10 @@ const leftSaid = (actions: ReadonlyArray<Moment>) => {
   return Arr.every(left, isBegun) ? 'À compléter' : `${left.length} à cocher`
 }
 
+// Neither an action to tick nor the journal: the times are all it has, on its sheet
+export const isTimesAlone = ({ view, features }: Pick<Arranged, 'features' | 'view'>) =>
+  view.check_in.actions.length === 0 && !features.includes('journal')
+
 // Where its address leads, and the focus: its title, else the whole of it. « Dis-moi » holds a
 // hidden `autofocus`, which would win over the address's own
 const landing = (stage: CheckInStage) => ({
@@ -92,6 +96,9 @@ const landing = (stage: CheckInStage) => ({
   tabindex: '-1',
   autofocus: stage === 'asked' ? '' : undefined,
 })
+
+const Title = <M>(h: Html.H<M>, stage: CheckInStage) =>
+  h.h2.attrs(landing(stage)).children('Bilan du soir')
 
 const Sheet = <M>(h: Html.H<M>, { view, stage }: Pick<Arranged, 'stage' | 'view'>) => {
   const { part, check_in } = view
@@ -107,7 +114,7 @@ const Sheet = <M>(h: Html.H<M>, { view, stage }: Pick<Arranged, 'stage' | 'view'
             .children(Icon(h, 'moon-star', 16), part === 'night' ? 'Cette nuit' : 'Ce soir'),
           h.p.class('sub').children(leftSaid(actions))
         ),
-      h.h2.attrs(landing(stage)).children('Bilan du soir'),
+      Title(h, stage),
       MomentRows(h, actions, day)
     )
 }
@@ -138,40 +145,49 @@ const Time = <M>(
     )
 
 // The night's bed and tomorrow's session, each when it is known; without one, no rest is said
-export const ComingTimes = <M>(
-  h: Html.H<M>,
-  { today, tonight, check_in: { day, next } }: Pick<DayView, 'check_in' | 'today' | 'tonight'>
-) =>
-  (tonight !== null || next !== null) &&
-  h.div.class('card').children(
-    tonight !== null &&
-      Time(h, {
-        icon: 'bed-double',
-        name: 'Coucher prévu',
-        when: bedWhen(tonight.from, day !== today),
-        figure: tonight.from,
-      }),
-    next !== null &&
-      Time(h, {
-        icon: sportIcon(next.sport ?? ''),
-        name: next.name,
-        when: 'Demain',
-        figure: next.minutes === null ? null : minutesSaid(next.minutes),
-      })
+export const ComingTimes = <M>(h: Html.H<M>, page: Arranged) => {
+  const { today, tonight, check_in } = page.view
+  const { day, next } = check_in
+  const isAlone = isTimesAlone(page)
+  return (
+    (tonight !== null || next !== null) &&
+    h.div.class(isAlone ? 'card check-in-sheet' : 'card').children(
+      isAlone && Title(h, page.stage),
+      tonight !== null &&
+        Time(h, {
+          icon: 'bed-double',
+          name: 'Coucher prévu',
+          when: bedWhen(tonight.from, day !== today),
+          figure: tonight.from,
+        }),
+      next !== null &&
+        Time(h, {
+          icon: sportIcon(next.sport ?? ''),
+          name: next.name,
+          when: 'Demain',
+          figure: next.minutes === null ? null : minutesSaid(next.minutes),
+        })
+    )
   )
+}
 
-// The whole of it; in the letter, the times are beside it (home-thread.ts)
+// The whole of it; in the letter, the times are beside it unless they are alone (home-thread.ts)
 export const CheckInSection = <M>(
   h: Html.H<M>,
-  { view, features, stage }: Arranged,
+  page: Arranged,
   { times }: { readonly times: boolean }
 ) => {
+  const { view, features, stage } = page
   const { day, actions, ask } = view.check_in
+  const hasNote = features.includes('journal')
   return (
     isShown(stage) &&
     h.section
       .class('check-in')
-      .attrs({ 'aria-label': 'Bilan du soir', ...(actions.length === 0 && landing(stage)) })
+      .attrs({
+        'aria-label': 'Bilan du soir',
+        ...(actions.length === 0 && hasNote && landing(stage)),
+      })
       .children(
         h.div
           .class('check-in-todo')
@@ -182,8 +198,8 @@ export const CheckInSection = <M>(
         h.div
           .class('check-in-coming')
           .children(
-            times && ComingTimes(h, view),
-            features.includes('journal') && EveningNote(h, { key: `note ${day}`, props: { day } })
+            times && ComingTimes(h, page),
+            hasNote && EveningNote(h, { key: `note ${day}`, props: { day } })
           )
       )
   )

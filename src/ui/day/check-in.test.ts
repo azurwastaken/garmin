@@ -108,6 +108,7 @@ const link = HtmlLocator.role('link', { name: 'Bilan du soir' })
 const section = HtmlLocator.role('region', { name: 'Bilan du soir' })
 const sheet = Locator.className('check-in-sheet')
 const time = Locator.className('check-in-time')
+const aside = HtmlLocator.role('complementary', { name: 'Où tu en es' })
 const WHOLE = button('Fait (45 min)')
 
 // Each arrangement, and where it lists an action to tick
@@ -158,19 +159,36 @@ describe('where it stands', () => {
 
   // Past midnight the bed planned is the night's under way, maybe behind: nothing to come
   test.effect.each([
-    { clock: '20:40', day: DAY, title: 'À venir' },
-    { clock: '00:10', day: TUESDAY, title: 'Cette nuit' },
-  ])(
-    'has its times beside the letter, with nothing else to say there: $title',
-    ({ clock, day, title }) => {
-      const view = viewAt(clock, day, [], { readings: readings(null), night: null })
-      const aside = HtmlLocator.role('complementary', { name: 'Où tu en es' })
+    { clock: '20:40', day: DAY, title: 'À venir', goals: [], features: ['today', 'journal'] },
+    { clock: '20:40', day: DAY, title: 'À venir', goals: [piano()], features: ['today', 'goals'] },
+    { clock: '00:10', day: TUESDAY, title: 'Cette nuit', goals: [], features: ['journal'] },
+  ] as const)(
+    'has its times beside the letter: $title',
+    ({ clock, day, title, goals, features }) => {
+      const view = viewAt(clock, day, goals, { readings: readings(null), night: null })
       return Effect.gen(function* () {
         const play = yield* HtmlPlay.make(HomePage, {})
         yield* play.expect(Locator.inside(aside, heading(title))).toExist()
         yield* play.expect(Locator.inside(aside, time)).toHaveCount(1)
         yield* play.expect(time).toHaveCount(1)
-      }).pipe(over(pageOf(view, { home: 'thread', features: ['today'] }).layer))
+      }).pipe(over(pageOf(view, { home: 'thread', features }).layer))
+    }
+  )
+
+  test.effect.each(['thread', 'dial', 'board'] as const)(
+    'has them under its title, where its link leads, when they are all it has: %s',
+    (home) => {
+      const title = Locator.inside(sheet, heading('Bilan du soir'))
+      const view = viewAt('14:00', DAY, [], { readings: readings(null), night: null })
+      return Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(HomePage, { bilan: DAY })
+        yield* play.expect(title).toHaveAttributes({ id: 'bilan', tabindex: '-1', autofocus: '' })
+        yield* play.expect(section).toHaveAttributes({ id: false, tabindex: false })
+        yield* play.expect(Locator.inside(sheet, time)).toHaveCount(1)
+        yield* play.expect(time).toHaveCount(1)
+        // Nothing is left to say beside the letter: no empty column
+        yield* play.expect(aside).toBeAbsent()
+      }).pipe(over(pageOf(view, { home, features: ['today'] }).layer))
     }
   )
 

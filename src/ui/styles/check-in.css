@@ -39,6 +39,13 @@
   margin: 16px 0;
   scroll-margin-block: 96px;
 }
+/* Over the times alone, it stays a title: not a card's label */
+.check-in-sheet > h2:first-child {
+  margin-top: 0;
+  color: var(--ink);
+  font: 640 20px/1.2 var(--sans);
+  letter-spacing: -0.015em;
+}
 .check-in-sheet > .day-moments {
   margin: 0;
   border-top: 1px solid var(--line);

@@ -5,7 +5,7 @@ import type { DayView, Moment } from '../../day/day.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
-import { CheckInLink, CheckInSection, ComingTimes, isShown } from './check-in.ts'
+import { CheckInLink, CheckInSection, ComingTimes, isShown, isTimesAlone } from './check-in.ts'
 import type { Arranged } from './check-in.ts'
 import { DoseRow } from './dose-row.ts'
 import {
@@ -145,7 +145,7 @@ const Now = <M>(h: Html.H<M>, page: Arranged, now: ReadonlyArray<Moment>) => {
       view.brief.lines.length > 0 && CoachWords(h, view),
       PainQuestion(h, view),
       SayField(h, view),
-      CheckInSection(h, page, { times: false }),
+      CheckInSection(h, page, { times: isTimesAlone(page) }),
       watch && h.div.class('thread-act loose').children(Act(h, view, [])),
       NowCard(h, watch ? { ...view, brief: { ...view.brief, action: null } } : view, now)
     )
@@ -189,7 +189,7 @@ const FigureLink = <M>(h: Html.H<M>, figure: Figure) =>
 
 export const HomeThread = <M>(h: Html.H<M>, page: Arranged) => {
   const { view, features, stage, asking } = page
-  const times = isShown(stage) && ComingTimes(h, view)
+  const times = isShown(stage) && !isTimesAlone(page) && ComingTimes(h, page)
   const { timed, free: all } = dayOf(view)
   const behind = (moment: Moment) => moment.state === 'done' || moment.state === 'missed'
   // A session missed is behind, with or without its hour
