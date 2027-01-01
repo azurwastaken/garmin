@@ -28,16 +28,15 @@ const goal = messageOf(
   { reason: 'priority', goal: PIANO, action: playing(), rate: { done: 3, due: 5 }, left: 2 },
   'drafts'
 )
-const draft = messageOf(
-  {
-    reason: 'morning',
-    light: 'red',
-    day: DAY,
-    session: { id: 31, kind: 'quality', minutes: 50, name: 'Seuil' },
-    move_to: MORROW,
-  },
-  'drafts'
-)
+const red = {
+  reason: 'morning',
+  light: 'red',
+  day: DAY,
+  session: { id: 31, kind: 'quality', minutes: 50, name: 'Seuil' },
+  move_to: MORROW,
+} as const
+const draft = messageOf(red, 'drafts')
+const session = messageOf(red, 'nudge')
 
 // A server holding these messages: closed, one is there no more. `called`: each close and each move
 const serverOf = (
@@ -188,15 +187,19 @@ describe('the coach’s messages', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('close behind the page they lead to, without a word', () => {
-    const { called, layer } = serverOf([evening])
+  test.effect.each([
+    { message: evening, link: 'Ouvrir le bilan' },
+    { message: goal, link: 'Voir mon objectif' },
+    { message: session, link: 'Revoir la séance' },
+  ])('close behind the page they lead to, without a word: $link', ({ message, link }) => {
+    const { called, layer } = serverOf([message])
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.click(HtmlLocator.role('link', { name: 'Ouvrir le bilan' }))
+      yield* play.click(HtmlLocator.role('link', { name: link }))
       yield* TestClock.adjust('2 seconds')
       yield* play.expect(card).toBeAbsent()
       yield* play.expect(CLOSED).toBeAbsent()
-      assert.deepStrictEqual(called, [{ reason: 'evening' }])
+      assert.deepStrictEqual(called, [{ reason: message.reason }])
     }).pipe(over(layer))
   })
 
