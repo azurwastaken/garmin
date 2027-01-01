@@ -8,7 +8,7 @@ import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
 import type { Instant } from '../../caffeine/intake.ts'
 import { DecidedJson, leavesNoTrace } from '../../experiments/experiment.ts'
 import type { ExperimentInput } from '../../experiments/experiment.ts'
-import type { ExperimentsView } from '../../experiments/experiments.ts'
+import type { ExperimentsView, ExperimentView } from '../../experiments/experiments.ts'
 import type { Idea } from '../../experiments/ideas.ts'
 import type { Move } from '../../experiments/linked.ts'
 import type { State } from '../../experiments/state.ts'
@@ -66,7 +66,7 @@ const ExperimentsMessage = UiSchema.TaggedEnum({
   Followed: { said: Schema.String },
   Failed: { of: Schema.String, reason: Schema.String, isRefused: Schema.Boolean },
   Reread: { id: InstantSchema, experiments: Json<ExperimentsView['experiments']>() },
-  Moved: {},
+  Moved: { left: Schema.optional(InstantSchema) },
 })
 type Message = typeof ExperimentsMessage.Type
 type H = Html.H<Message>
@@ -123,6 +123,14 @@ const writingOf = (call: Model['write'], of: string): Writing => ({
   pending: call._tag === 'Sent',
   error: call._tag === 'Failed' && call.of === of ? call.reason : null,
 })
+
+// Why the last write of a trial was refused. One cut was not: it may have been done all the same
+const refusalOf = (write: Model['write'], id: Instant) =>
+  write._tag === 'Failed' && write.of === id && write.isRefused ? write.reason : null
+
+// Refused since another decision came first
+const isTooLate = ({ write, fresh }: Model, { id, state }: ExperimentView) =>
+  state.kind === 'decided' && fresh?.id !== id && refusalOf(write, id) !== null
 
 const ToNew = (h: H) =>
   h.a
@@ -261,8 +269,8 @@ const Over = (
     state.kind === 'decided'
       ? Decided(h, trial, {
           note: state.note,
-          // A call cut may have decided of it all the same
-          refusal: model.write._tag === 'Failed' && model.write.isRefused ? writing.error : null,
+          isTooLate: isTooLate(model, trial),
+          refusal: model.fresh?.id === id ? refusalOf(model.write, id) : null,
           follow,
         })
       : ToDecide(h, state.result, {
@@ -398,7 +406,7 @@ const ExperimentsPageNoDeps = Html.component({
   restore: ({ proposal, notes }) => ({ ...BLANK, proposal, notes }),
 }).make({
   init: () => BLANK,
-  onPropsChange: () => ExperimentsMessage.Moved(),
+  onPropsChange: (_, { route }) => ExperimentsMessage.Moved({ left: route.search.trial }),
   update: ($, message) => {
     const { model, props } = $
     const { search } = props.route
@@ -543,7 +551,16 @@ const ExperimentsPageNoDeps = Html.component({
         )
         return isOffered || !isStill(id) ? model : $.run(focusTitle)
       },
-      Moved: () => $.evolve({ visit: model.visit + 1 }),
+      // That a decision came too late is said until one leaves its trial
+      Moved: ({ left }) =>
+        $.evolve({
+          visit: model.visit + 1,
+          write: Option.exists(AsyncResult.value($.queries.experiments), ({ experiments }) =>
+            Arr.some(experiments, (one) => one.id === left && isTooLate(model, one))
+          )
+            ? CallJson.Idle()
+            : model.write,
+        }),
     })
   },
   head: ({ model, props, queries }) => [

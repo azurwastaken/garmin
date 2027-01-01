@@ -124,6 +124,9 @@ export const createdExperiment = (
   return Result.succeed({ next: [...experiments, experiment], answer: experiment })
 }
 
+// What refuses a second decision, and what the page says of one taken here after it
+export const TOO_LATE = 'Une décision a déjà été prise pour cet essai.'
+
 // Kept once its last day is over; dropped at any time, and out of the file when that leaves no trace
 export const decidedExperiment = (
   current: ExperimentList | null,
@@ -138,7 +141,7 @@ export const decidedExperiment = (
     Result.fromOption(() => 'Cet essai n’existe plus.'),
     Result.flatMap((one) => {
       if (one.decision !== null) {
-        return Result.fail('Cet essai est déjà décidé.')
+        return Result.fail(TOO_LATE)
       }
       if (to === 'kept' && on <= lastDayOf(one)) {
         const from = withYear(shortDate, addDays(lastDayOf(one), 1), on)

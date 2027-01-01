@@ -1160,7 +1160,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
         expect(yield* call('decide_experiment', { id, ...kept })).toMatchObject({
           isError: true,
-          message: 'Cet essai est déjà décidé.',
+          message: 'Une décision a déjà été prise pour cet essai.',
         })
       })
     )

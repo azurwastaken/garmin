@@ -107,7 +107,7 @@ describe('a decision', () => {
 
   test('is taken once, of a trial that is there', () => {
     expect(decided('dropped', '2026-12-01', trialOf(dropped('2026-11-20')))).toStrictEqual(
-      Result.fail('Cet essai est déjà décidé.')
+      Result.fail('Une décision a déjà été prise pour cet essai.')
     )
     expect(
       decidedExperiment([other], COFFEE, { to: 'dropped', note: null }, noon('2026-11-20'))

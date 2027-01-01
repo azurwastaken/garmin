@@ -53,6 +53,10 @@ const said = Locator.inside(main, HtmlLocator.role('status'))
 const alert = HtmlLocator.role('alert')
 const erased = Locator.className('trial-status')
 const note = field('Note (facultative)')
+// The card of a decision: recorded, or refused since another came first
+const decision = Locator.className('trial-side')
+const RECORDED = 'Décision enregistréeVoir les essais décidés'
+const TOO_LATE = 'Une décision a déjà été prise pour cet essai.Voir les essais décidés'
 // In a fold the browser opens by itself (the test host does not)
 const ask = HtmlLocator.role('button', { name: 'Demander trois idées', hidden: true })
 const asking = HtmlLocator.role('button', { name: 'Claude cherche…', hidden: true })
@@ -85,6 +89,7 @@ const PIANO_KEPT = { today: '2026-11-30', trials: [PLAYED], goals: [pianoOn('202
 const CUT = new RpcClientError.RpcClientError({
   reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
 })
+const FULL = new Refused({ status: 500, message: 'Le disque est plein.' })
 
 // Once a press can no longer be the second of a double one
 const aMoment = TestClock.adjust('500 millis')
@@ -746,15 +751,17 @@ describe('ExperimentsPage', () => {
           there: trialOf(),
           status: 'Décision enregistrée.',
           says: 'Tu as choisi de garder ce changement.',
+          card: RECORDED,
         },
         // Dropped on the phone before it
         {
           there: trialOf({ decision: { to: 'dropped', on: '2026-11-30', note: null } }),
           status: '',
           says: 'Tu as abandonné ce changement aujourd’hui.',
+          card: TOO_LATE,
         },
       ],
-      ({ there, status, says }) => {
+      ({ there, status, says, card }) => {
         const answered = Latch.makeUnsafe()
         const { phone, layer } = trialsAppOf({
           today: '2026-11-30',
@@ -777,6 +784,7 @@ describe('ExperimentsPage', () => {
           assert.strictEqual(address(), hrefOf(soon.id))
           yield* router.back
           yield* play.expect(lead).toHaveText(says)
+          yield* play.expect(decision).toHaveText(card)
         }).pipe(over(layer('/essais')))
       }
     )
@@ -974,6 +982,7 @@ describe('ExperimentsPage', () => {
       const { play, router, follow } = yield* opened
       yield* play.click(button('Garder'))
       yield* follow(link('Voir les essais décidés'), '/essais?view=decided')
+      yield* play.expect(title('Essais décidés')).toExist()
       yield* router.back
       yield* aMoment
       yield* play.click(button('Modifier l’objectif'))
@@ -1192,14 +1201,14 @@ describe('ExperimentsPage', () => {
   })
 
   test.effect('says a write refused beside its trial alone, and sends the next one', () => {
+    const read: Experiment = {
+      ...later('2026-09-07', 'Lire le soir', '2026-09-01'),
+      decision: { to: 'dropped', on: '2026-09-10', note: null },
+    }
     const { called, layer } = trialsAppOf({
       today: '2026-11-30',
-      trials: [WALKED, trialOf()],
-      waits: {
-        DecideExperiment: [
-          Effect.fail(new Refused({ status: 500, message: 'Le disque est plein.' })),
-        ],
-      },
+      trials: [WALKED, trialOf(), read],
+      waits: { DecideExperiment: [Effect.fail(FULL)] },
     })
     return Effect.gen(function* () {
       const { play, router } = yield* opened
@@ -1213,6 +1222,10 @@ describe('ExperimentsPage', () => {
         .toExist()
       yield* play.expect(button('Garder')).toExist()
       yield* play.expect(alert).toBeAbsent()
+      yield* router.navigate(hrefOf(read.id))
+      yield* play.expect(decision).toHaveText(RECORDED)
+      yield* router.back
+      yield* play.expect(button('Garder')).toExist()
       yield* router.back
       yield* play.expect(alert).toHaveText('Le disque est plein.')
       yield* play.click(button('Garder'))
@@ -1227,11 +1240,15 @@ describe('ExperimentsPage', () => {
       [
         {
           today: '2026-11-30',
-          there: [trialOf({ decision: { to: 'dropped', on: '2026-11-30', note: null } })],
+          there: [
+            trialOf({ decision: { to: 'dropped', on: '2026-11-30', note: 'Dur le lundi.' } }),
+          ],
           waits: {},
           taps: ['Garder'],
           says: 'Tu as abandonné ce changement aujourd’hui.',
-          why: 'Cet essai est déjà décidé.',
+          paper: 'Abandonné · 14 jours',
+          why: 'Une décision a déjà été prise pour cet essai.',
+          card: 'Une décision a déjà été prise pour cet essai.Dur le lundi.Voir les essais décidés',
         },
         // Decided here, its answer lost: nothing was refused
         {
@@ -1240,7 +1257,9 @@ describe('ExperimentsPage', () => {
           waits: { DecideExperiment: [Effect.fail(CUT)] },
           taps: ['Garder'],
           says: 'Tu as gardé ce changement aujourd’hui.',
+          paper: 'Gardé · 14 jours',
           why: null,
+          card: RECORDED,
         },
         // Deleted: nothing is left to say it beside
         {
@@ -1249,17 +1268,23 @@ describe('ExperimentsPage', () => {
           waits: {},
           taps: ['Supprimer cet essai', 'Supprimer'],
           says: 'Essaie un seul changement à la fois.',
+          paper: 'Ton premier essai',
           why: null,
+          card: null,
         },
       ],
-      ({ today, there, waits, taps, says, why }) => {
+      ({ today, there, waits, taps, says, paper, why, card }) => {
         const { phone, layer } = trialsAppOf({ today, trials: [trialOf()], waits })
         return Effect.gen(function* () {
           const { play } = yield* opened
           phone(there)
           yield* Effect.forEach(taps, (name) => play.click(button(name)))
           yield* play.expect(lead).toHaveText(says)
+          yield* play.expect(kicker).toHaveText(paper)
           yield* why === null ? play.expect(alert).toBeAbsent() : play.expect(alert).toHaveText(why)
+          yield* card === null
+            ? play.expect(decision).toBeAbsent()
+            : play.expect(decision).toHaveText(card)
           yield* play.expect(said).toHaveText('')
           // What was pressed is gone: the title takes the focus
           yield* play.expect(title('Essais')).toBeFocused()
@@ -1268,10 +1293,33 @@ describe('ExperimentsPage', () => {
     )
   )
 
+  test.effect('says that another decision came first until one leaves the trial', () => {
+    const { phone, layer } = trialsAppOf({
+      today: '2026-11-30',
+      trials: [trialOf()],
+      waits: { DecideExperiment: [Effect.fail(FULL)] },
+    })
+    return Effect.gen(function* () {
+      const { play, router, follow } = yield* opened
+      yield* play.click(button('Garder'))
+      yield* play.expect(alert).toHaveText('Le disque est plein.')
+      // Whatever the press was refused for
+      phone([trialOf({ decision: { to: 'dropped', on: '2026-11-30', note: null } })])
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(decision).toHaveText(TOO_LATE)
+      yield* follow(link('Voir les essais décidés'), '/essais?view=decided')
+      yield* play.expect(title('Essais décidés')).toExist()
+      yield* router.back
+      yield* play.expect(decision).toHaveText(RECORDED)
+    }).pipe(over(layer('/essais')))
+  })
+
   test.effect('says why a goal was not changed, once deleted or changed on another device', () =>
     Effect.forEach(
       [
-        { goals: [], why: 'Cet objectif n’existe plus.', follows: false },
+        { goals: [], waits: {}, why: 'Cet objectif n’existe plus.', follows: false },
+        // Cut, and nothing left to try again: the server answers since
+        { goals: [], waits: { AdaptAction: [Effect.fail(CUT)] }, why: null, follows: false },
         // Another method, its one action after lunch already: « Modifier l’objectif » leads to the goal
         {
           goals: [
@@ -1280,12 +1328,13 @@ describe('ExperimentsPage', () => {
               method: methodOf([playing({ id: SING, cue: 'après le déjeuner' })]),
             },
           ],
+          waits: {},
           why: 'Cette action n’est plus dans la méthode suivie.',
           follows: true,
         },
       ],
-      ({ goals, why, follows }) => {
-        const { phoneGoals, layer } = trialsAppOf(PIANO_KEPT)
+      ({ goals, waits, why, follows }) => {
+        const { phoneGoals, layer } = trialsAppOf({ ...PIANO_KEPT, waits })
         return Effect.gen(function* () {
           const { play } = yield* opened
           yield* play.click(button('Garder'))
@@ -1295,7 +1344,8 @@ describe('ExperimentsPage', () => {
           yield* follows
             ? play.expect(link('Modifier l’objectif')).toExist()
             : play.expect(text('Pour la suite')).toBeAbsent()
-          yield* play.expect(alert).toHaveText(why)
+          yield* why === null ? play.expect(alert).toBeAbsent() : play.expect(alert).toHaveText(why)
+          yield* play.expect(text('Décision enregistrée')).toExist()
           yield* play.expect(title('Essais')).toBeFocused()
         }).pipe(over(layer('/essais')))
       }
@@ -1305,9 +1355,7 @@ describe('ExperimentsPage', () => {
   test.effect('says a goal change refused beside its buttons, which keep the focus', () => {
     const { layer } = trialsAppOf({
       ...PIANO_KEPT,
-      waits: {
-        AdaptAction: [Effect.fail(new Refused({ status: 500, message: 'Le disque est plein.' }))],
-      },
+      waits: { AdaptAction: [Effect.fail(FULL)] },
     })
     return Effect.gen(function* () {
       const { play } = yield* opened

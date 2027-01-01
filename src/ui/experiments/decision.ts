@@ -2,6 +2,7 @@ import { Html as HtmlUi } from 'effect/ui/html'
 import type { Html } from 'effect/ui/html'
 
 import type { Instant } from '../../caffeine/intake.ts'
+import { TOO_LATE } from '../../experiments/experiment.ts'
 import type { Decision } from '../../experiments/experiment.ts'
 import type { ExperimentView } from '../../experiments/experiments.ts'
 import type { Move } from '../../experiments/linked.ts'
@@ -189,7 +190,9 @@ export const Decided = <M>(
   trial: ExperimentView,
   props: {
     readonly note: string | null
-    // Why a write of it here was refused: another device came first
+    // The one taken here came after it, and was refused
+    readonly isTooLate: boolean
+    // Why its goal was not changed, the goal gone
     readonly refusal: string | null
     readonly follow: Follow<M> | null
   }
@@ -198,7 +201,7 @@ export const Decided = <M>(
     .key('decision')
     .class('card trial-part')
     .children(
-      Status(h, 'circle-check', 'Décision enregistrée'),
+      props.isTooLate ? ErrorLine(h, TOO_LATE) : Status(h, 'circle-check', 'Décision enregistrée'),
       props.note !== null && Text(h, props.note),
       props.follow === null ? ErrorLine(h, props.refusal) : FollowUp(h, trial, props.follow),
       ViewLink(h, {
