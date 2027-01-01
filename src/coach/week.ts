@@ -873,9 +873,9 @@ const volumeOf = (activities: ReadonlyArray<WeekActivity>, week: string): Array<
       ) ?? 0
     return {
       week: monday,
-      run_h: hoursOf((sport) => sportFamily(sport) === 'running'),
+      run_h: hoursOf(isRun),
       bike_h: hoursOf(isBike),
-      other_h: hoursOf((sport) => sportFamily(sport) !== 'running' && !isBike(sport)),
+      other_h: hoursOf((sport) => !isRun(sport) && !isBike(sport)),
     }
   })
 
