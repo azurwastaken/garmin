@@ -272,6 +272,29 @@ describe('the form', () => {
       yield* play.click(ERASE_ALL)
       yield* play.click(KEEP)
       shows(play, ['76', ...Arr.drop(NONE, 1)])
+      // There from then on, noted again or not
+      server.sheets = [{ day: TODAY, hips: 95 }]
+      yield* play.click(SAVE)
+      shows(play, ['76', ...Arr.drop(Arr.dropRight(NONE, 1), 1), '95'])
+      server.refusal = null
+      yield* play.click(SAVE)
+      yield* play.expect(notice).toExist()
+      assert.deepStrictEqual(server.sheets, [{ day: TODAY, hips: 95, waist: 76 }])
+    }).pipe(over(layer))
+  })
+
+  test.effect('is of the day it was asked to erase, whatever today becomes', () => {
+    const { layer, server } = appOver(NOTE, weightOf({ sheets: [LATEST] }))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(ERASE)
+      server.today = TOMORROW
+      server.refusal = 'boom'
+      yield* play.click(ERASE_ALL)
+      yield* play.click(KEEP)
+      yield* play.expect(DAY).toHaveAttribute('max', TOMORROW)
+      yield* play.expect(DAY).toHaveValue(TODAY)
+      yield* play.expect(ERASE).toExist()
     }).pipe(over(layer))
   })
 

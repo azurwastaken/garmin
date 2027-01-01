@@ -94,7 +94,7 @@ const StageJson = UiSchema.TaggedEnum({
 type Stage = typeof StageJson.Type
 
 const ModelJson = Schema.Struct({
-  // The date as it is typed, null until something is: the day it opens on, whatever today becomes
+  // The date as it is typed. Null, the day it opens on: today, whatever that becomes until something is pressed
   date: Schema.NullOr(Schema.String),
   // The day on screen, and whether what was typed shows there
   day: Schema.String,
@@ -179,6 +179,8 @@ export const MeasureForm = Html.component({
     }
     const typing = (change: Partial<Model>) =>
       $.set(formNow({ ...form, ...change, stage: StageJson.Typing() }, $.props).form)
+    // What is pressed is so of the form as it is shown
+    const at = (stage: Stage) => $.set({ ...form, stage })
     const leave = Leave.make({ from: route, to: AppRoute.Measurements.href() }).pipe(Command.asNoop)
     return MeasureMessage.match(message, {
       ChoseDate: (chosen) => typing({ date: chosen.date }),
@@ -186,12 +188,12 @@ export const MeasureForm = Html.component({
       Submitted: () =>
         Result.match(sheetTyped({ day: form.date, typed }, view), {
           onFailure: ({ field, words }) =>
-            $.evolve({ stage: StageJson.Wrong({ field, words }) }).run(focusField(field)),
+            at(StageJson.Wrong({ field, words })).run(focusField(field)),
           onSuccess: (change) =>
             // Left as it was: nothing to write
             Equal.equals(change, {})
               ? $.run(leave)
-              : $.evolve({ stage: StageJson.Sending() }).run(
+              : at(StageJson.Sending()).run(
                   SaveMeasurements.make({ day: form.date, change }).pipe(
                     Command.match({
                       onSuccess: () => MeasureMessage.Saved(),
@@ -201,7 +203,7 @@ export const MeasureForm = Html.component({
                   )
                 ),
         }),
-      PressedCancel: () => $.evolve({ stage: StageJson.Left() }).run(leave),
+      PressedCancel: () => at(StageJson.Left()).run(leave),
       Saved: () =>
         $.run(
           GoTo.make({
@@ -210,11 +212,9 @@ export const MeasureForm = Html.component({
             replace: true,
           }).pipe(Command.asNoop)
         ),
-      Failed: ({ reason }) => $.evolve({ stage: StageJson.Refused({ words: reason }) }),
-      PressedErase: () =>
-        sheet === null ? $.model : $.evolve({ stage: StageJson.Erasing({ was: sheet }) }),
-      KeptSheet: () =>
-        $.evolve({ stage: StageJson.Typing() }).run(HtmlCommand.focus(Erase, silent)),
+      Failed: ({ reason }) => at(StageJson.Refused({ words: reason })),
+      PressedErase: () => (sheet === null ? $.model : at(StageJson.Erasing({ was: sheet }))),
+      KeptSheet: () => at(StageJson.Typing()).run(HtmlCommand.focus(Erase, silent)),
     })
   },
   head: ({ model }) => [Head.title(titleOf(model.stage))],
