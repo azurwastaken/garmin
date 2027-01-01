@@ -486,6 +486,8 @@ describe('À mon sujet', () => {
       yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', 'true')
       // What is typed meanwhile would go with the form
       yield* play.expect(field).toHaveAttribute('readonly', '')
+      yield* play.expect(theme).toBeDisabled()
+      yield* play.expect(button('Annuler')).toHaveAttribute('aria-disabled', 'true')
       yield* goTo(`${LIST}?form=edit&id=${encodeURIComponent(MAT.id)}`)
       yield* play.expect(field).toBeFocused()
       yield* play.expect(field).toHaveAttribute('readonly', false)
@@ -571,6 +573,8 @@ describe('À mon sujet', () => {
         yield* follow(play, erase)
         tracker.state.after = 1000
         yield* play.click(button('Effacer'))
+        yield* play.expect(button('Effacer')).toHaveAttribute('aria-disabled', 'true')
+        yield* play.expect(button('Annuler')).toHaveAttribute('aria-disabled', 'true')
         yield* play.click(button('Effacer'))
         yield* play.click(button('Annuler'))
         yield* play.expect(heading('Effacer cette proposition ?')).toExist()
