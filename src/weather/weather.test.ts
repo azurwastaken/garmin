@@ -243,7 +243,7 @@ describe('the place on the server', () => {
       assert.strictEqual(yield* fs.readFileString(file), exact)
       assert.deepStrictEqual(asked, [])
       assert.match(Arr.join(said, '\n'), /weather\.json/u)
-      assert.notMatch(Arr.join(said, '\n'), /52/u)
+      assert.notMatch(Arr.join(said, '\n'), /52\.5|13\.4/u)
     }).pipe(over(NodeServices.layer))
   )
 

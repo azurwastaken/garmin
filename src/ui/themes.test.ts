@@ -1724,6 +1724,14 @@ layer(Project.layer)((test) => {
       })
     )
 
+    test.effect('keeps the line of the weather’s card for a reader while it says nothing', () =>
+      Effect.gen(function* () {
+        const { at } = yield* sheet
+        // Taken out of the page, its first words would be told to nobody
+        expect(at(undefined, '.weather-status:empty', 'display')).not.toBe('none')
+      })
+    )
+
     test.effect.each(SHEETS)('writes no text under 13px on a phone, with $theme', ({ theme }) =>
       Effect.gen(function* () {
         const { css, shared } = yield* Project

@@ -296,7 +296,7 @@ describe('the weather of the outings in the settings', () => {
     }
   )
 
-  test.effect('stays on, its zone kept, when turning it off fails', () => {
+  test.effect('stays on, its zone kept, when turning it off fails, said until one went', () => {
     const { server, layer } = worldOf({ place: PARIS, refuses: true, way: '1 second' })
     return Effect.gen(function* () {
       const s = yield* HtmlPlay.make(WeatherCard, {})
@@ -442,9 +442,12 @@ describe('the weather of the outings in the settings', () => {
       const s = yield* HtmlPlay.make(WeatherCard, {})
       const line = s.root.get(status)
       server.down = true
+      yield* s.focus(toggle)
       yield* s.click(toggle)
       yield* s.expect(HtmlLocator.role('alert')).toExist()
       yield* s.expect(status).toHaveText(UNSAVED)
+      // Who uses a keyboard is still on the switch, whatever line came above it
+      yield* s.expect(toggle).toBeFocused()
       const words = s.root.get(said)
       yield* s.click(toggle)
       yield* s.expect(status).toHaveText(UNSAVED)
