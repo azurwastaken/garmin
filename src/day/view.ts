@@ -26,6 +26,7 @@ import { partOf } from './day.ts'
 import type { DayGarmin, DayGoal, DayNight, DayRace, DayView, Energy } from './day.ts'
 import { momentsOf } from './moments.ts'
 import type { ActionToday, SessionToDo } from './moments.ts'
+import { outingOf } from './outing.ts'
 import { painAskOf } from './pain-ask.ts'
 import { weekOf } from './week.ts'
 
@@ -457,11 +458,12 @@ export const dayViewOf = (input: DayInput): DayView => {
   const verdict = todayOn ? morning.verdict : null
   // Nothing from the watch yet: the programme's proposal, which nobody chose, is no session of the day
   const noWatch = nothingFromTheWatch({ garmin: input.garmin, verdict, sleep_s })
+  const sessions = todayOn ? sessionsOf(morning, !noWatch) : []
   const { moments, anytime } = momentsOf({
     at,
     wake: wake === null ? null : { clock: wake, sleep_s },
     activities,
-    sessions: todayOn ? sessionsOf(morning, !noWatch) : [],
+    sessions,
     meals: input.food === null ? null : mealsOf(input.food.eaten),
     ...caffeineOf(input.caffeine),
     things: input.things ?? [],
@@ -511,5 +513,6 @@ export const dayViewOf = (input: DayInput): DayView => {
     garmin: input.garmin,
     notes: input.notes,
     ask_pain: todayOn ? painAsked(input, activities) : null,
+    outing: outingOf({ part, status: morning.status, race, sessions, anytime }),
   }
 }

@@ -38,7 +38,7 @@ interface Sky {
   readonly air: Hours | null
 }
 
-interface WeatherLine {
+export interface WeatherLine {
   readonly parts: ReadonlyArray<string>
   // From then on (epoch ms), no longer to be shown
   readonly until: number

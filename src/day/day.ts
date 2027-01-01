@@ -7,6 +7,7 @@ import type { Slug } from '../races/slug.ts'
 import type { HomeDay, Night } from '../stats.ts'
 import type { Light } from '../today.ts'
 
+import type { Outing } from './outing.ts'
 import type { PainAsk } from './pain-ask.ts'
 
 // The home page's day, as one call says it (views.ts's `day`): the coach's words, the day's
@@ -193,6 +194,8 @@ export interface DayView {
   readonly notes: HomeDay['notes']
   // After a session run with a pain, how it is now; null otherwise (pain-ask.ts)
   readonly ask_pain: PainAsk | null
+  // The run or the walk still to do outside today, and the weather for it; null: none to do
+  readonly outing: Outing | null
 }
 
 // The part of the day of a wall clock (HH:MM)
