@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Layer } from 'effect'
+import type { Duration } from 'effect'
 import { TestClock } from 'effect/testing'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -13,6 +14,7 @@ import type { Feature } from '../../features.ts'
 import { DEFAULT_PREFS } from '../../proactive/prefs.ts'
 import type { CoachPrefs } from '../../proactive/prefs.ts'
 import type { CoachView } from '../../proactive/proactive.ts'
+import { PATHS } from '../kit/icons.ts'
 import { SettingsPage } from '../pages/settings-page.ts'
 import { apiOf } from '../testing.ts'
 
@@ -35,12 +37,17 @@ const coachOf = (
     readonly view?: Partial<CoachView>
     readonly browser?: Browser
     readonly answer?: NotificationPermission
+    // How long the browser takes to say what it has: the choices are there after a tenth of a second
+    readonly reads?: Duration.Input
     // The browser fails at whatever it is asked but its question
     readonly fails?: boolean
+    // Why the server keeps nothing
+    readonly refuses?: string
   } = {}
 ) => {
   const called: Array<unknown> = []
   const { answer = 'granted', fails = false, features = ['today', 'goals'] } = options
+  const { reads = 0, refuses } = options
   let browser = options.browser ?? BrowserJson.Off()
   let view: CoachView = {
     prefs: { ...DEFAULT_PREFS, ...prefs },
@@ -54,28 +61,33 @@ const coachOf = (
       called.push(call)
       return done()
     })
+  const keeps = (call: unknown, next: () => CoachView) =>
+    Effect.suspend(() => {
+      called.push(call)
+      if (refuses !== undefined) {
+        return Effect.fail(new Refused({ status: 400, message: refuses }))
+      }
+      view = next()
+      return Effect.void
+    })
   const failing = Effect.fail(new PushFailed({ message: 'Ce navigateur n’a pas pu.' }))
   const layer = Layer.mergeAll(
     apiOf({
       Settings: () => Effect.succeed({ theme: 'classic', features }),
-      Coach: () => Effect.sync(() => view),
-      SaveCoach: (next) =>
-        asked(next, () => {
-          view = { ...view, prefs: next }
-        }).pipe(Effect.delay('1 second')),
+      Coach: () => Effect.sync(() => view).pipe(Effect.delay('100 millis')),
+      SaveCoach: (prefs) => keeps(prefs, () => ({ ...view, prefs })).pipe(Effect.delay('1 second')),
       PushKey: () => asked('key', () => 'the-key'),
       AddDevice: ({ endpoint }) =>
-        asked(['add', endpoint], () => {
-          view = { ...view, devices: [...view.devices, endpoint] }
-        }),
+        keeps(['add', endpoint], () => ({ ...view, devices: [...view.devices, endpoint] })),
       RemoveDevice: ({ endpoint }) =>
-        asked(['remove', endpoint], () => {
-          view = { ...view, devices: Arr.filter(view.devices, (one) => one !== endpoint) }
-        }),
+        keeps(['remove', endpoint], () => ({
+          ...view,
+          devices: Arr.filter(view.devices, (one) => one !== endpoint),
+        })),
     }),
     Layer.succeed(PushBrowser, {
-      read: Effect.sync(() => browser),
-      ask: asked('ask', () => answer),
+      read: Effect.sync(() => browser).pipe(Effect.delay(reads)),
+      ask: asked('ask', () => answer).pipe(Effect.tap(() => Effect.sleep('500 millis'))),
       subscribe: (key) =>
         Effect.andThen(
           asked(['subscribe', key], () => {
@@ -99,9 +111,12 @@ const NTFY = radio(/^Mon serveur ntfy/u)
 const button = (name: string) => HtmlLocator.role('button', { name })
 const SAVE = button('Enregistrer')
 const ASK = button('Demander l’autorisation')
+const ON = Locator.text('Notifications activées sur cet appareil.')
 const STOP = button('Désactiver les notifications')
 const NOTICE = HtmlLocator.role('heading', { name: 'Par où passent les alertes\u00A0?', level: 3 })
 const SAVED = Locator.text('Réglages enregistrés.')
+const WHEN = Locator.and(Locator.tag('summary'), Locator.text('Quand peut-il me prévenir\u00A0?'))
+const QUIET = Locator.text('Heures calmes en cours.')
 const MAXIMUM = HtmlLocator.role('combobox', { name: /^Maximum de messages par jour/u })
 const alert = HtmlLocator.role('alert')
 const opened = Effect.gen(function* () {
@@ -115,27 +130,61 @@ describe('the coach in the settings', () => {
     const { called, layer } = coachOf()
     return Effect.gen(function* () {
       const play = yield* opened
+      const form = Locator.className('coach-prefs')
       const frequency = HtmlLocator.role('heading', { name: 'Fréquence', level: 3 })
+      assert.deepStrictEqual(
+        Arr.map(play.root.all(HtmlLocator.role('heading', { level: 2 })), Locator.textOf),
+        ['L’apparence', 'Ce que Health suit pour toi', 'Le coach', 'Ton compte']
+      )
       yield* play.expect(radio(/^Coupé/u)).toBeChecked()
+      yield* play
+        .expect(Locator.text('Le coach est coupé. Tu peux toujours ouvrir le bilan du soir.'))
+        .toExist()
+      // Its first sheet alone, no wider than it reads
+      yield* play.expect(form).toHaveAttribute('data-off', 'true')
       yield* play.expect(frequency).toBeAbsent()
       yield* play.expect(Locator.text('Où recevoir les messages\u00A0?')).toBeAbsent()
+      yield* play.expect(WHEN).toBeAbsent()
       yield* play.click(radio(/^Rappels/u))
+      yield* play
+        .expect(Locator.text('Choisis quand et comment le coach peut te prévenir.'))
+        .toExist()
+      yield* play.expect(form).toHaveAttribute('data-off', false)
       yield* play.expect(frequency).toExist()
+      yield* play
+        .expect(form)
+        .toHaveText(
+          /^Le coach.+Fréquence.+Où recevoir les messages.+EnregistrerRetour à ma journée$/u
+        )
+      yield* play.expect(QUIET).toBeAbsent()
       // A change leaves the focus where it is
       yield* play.expect(radio(/^Rappels/u)).toBeFocused()
       yield* play.expect(IN_APP).toBeChecked()
+      // Nobody relays what stays in the app
+      yield* play.expect(NOTICE).toBeAbsent()
       assert.deepStrictEqual(called, [])
       yield* play.click(SAVE)
-      yield* TestClock.adjust('2 seconds')
+      yield* play.click(SAVE)
+      yield* play.expect(SAVE).toHaveAttribute('aria-disabled', 'true')
+      yield* TestClock.adjust('1 second')
       assert.deepStrictEqual(called, [{ ...DEFAULT_PREFS, mode: 'nudge' }])
+      // Kept, and being read again: never back to what it was meanwhile
+      yield* play.expect(radio(/^Rappels/u)).toBeChecked()
+      yield* TestClock.adjust('1 second')
       yield* play.expect(Locator.and(HtmlLocator.role('status'), SAVED)).toExist()
       yield* play.expect(SAVE).toBeFocused()
       // Gone at the next change
-      yield* play.click(radio(/^Coupé/u))
+      yield* play.click(radio(/^Brouillons/u))
       yield* play.expect(SAVED).toBeAbsent()
       yield* play.click(SAVE)
       yield* TestClock.adjust('2 seconds')
-      assert.deepStrictEqual(called[1], DEFAULT_PREFS)
+      yield* play.click(radio(/^Coupé/u))
+      yield* play.click(SAVE)
+      yield* TestClock.adjust('2 seconds')
+      assert.deepStrictEqual(called.slice(1), [{ ...DEFAULT_PREFS, mode: 'drafts' }, DEFAULT_PREFS])
+      yield* play
+        .expect(HtmlLocator.role('link', { name: 'Retour à ma journée' }))
+        .toHaveAttribute('href', '/')
     }).pipe(over(layer))
   })
 
@@ -165,7 +214,16 @@ describe('the coach in the settings', () => {
       yield* play.expect(from).toBeFocused()
       yield* play.expect(from).toHaveAttribute('aria-invalid', 'true')
       yield* play.type(from, '21:00')
+      yield* play.expect(address).toBeAbsent()
       yield* play.click(NTFY)
+      yield* play
+        .expect(
+          Locator.text(
+            'Choisis une adresse que tu contrôles. Le serveur recevra le contenu des messages.'
+          )
+        )
+        .toExist()
+      yield* play.expect(address).toHaveAttribute('placeholder', 'https://ntfy.example/mon-coach')
       yield* play.type(address, 'mon-coach')
       yield* play.click(SAVE)
       yield* play.expect(alert).toHaveText('Indique une adresse complète pour ntfy.')
@@ -174,6 +232,7 @@ describe('the coach in the settings', () => {
       // An address typed is still there when one comes back to it
       yield* play.type(address, 'https://ntfy.example/mon-coach')
       yield* play.expect(address).toBeFocused()
+      yield* play.expect(Locator.attr('aria-invalid')).toBeAbsent()
       yield* play.click(IN_APP)
       yield* play.click(NTFY)
       yield* play.expect(address).toHaveValue('https://ntfy.example/mon-coach')
@@ -192,16 +251,81 @@ describe('the coach in the settings', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('shows the address on file, and keeps it', () => {
-    const way = { kind: 'ntfy', address: 'https://ntfy.example/mon-coach' } as const
-    const { called, layer } = coachOf({ mode: 'nudge', way })
+  test.effect('says what each choice does, in order, with its icon', () => {
+    const { layer } = coachOf({ mode: 'nudge' })
     return Effect.gen(function* () {
       const play = yield* opened
-      const address = HtmlLocator.label('Adresse de ton serveur ntfy')
-      yield* play.expect(address).toHaveValue(way.address)
+      const choices = [
+        ['bell-off', 'Coupé', 'Aucun message du coach.'],
+        ['bell', 'Rappels', 'Le coach te prévient quand une action demande ton attention.'],
+        [
+          'notebook-pen',
+          'Brouillons',
+          'Le coach prépare aussi des changements. Tu confirmes chacun d’eux.',
+        ],
+        [
+          'inbox',
+          'Dans l’app',
+          'Les messages restent dans l’app. Aucun envoi vers un service externe.',
+        ],
+        [
+          'smartphone',
+          'Notifications sur cet appareil',
+          'Les alertes passent par le service de notification de ton appareil.',
+        ],
+        ['send', 'Mon serveur ntfy', 'Les messages sont envoyés à l’adresse de ton serveur.'],
+      ] as const
+      assert.deepStrictEqual(
+        Arr.map(play.root.all(Locator.className('coach-option')), Locator.textOf),
+        Arr.map(choices, ([, name, about]) => `${name}${about}`)
+      )
+      for (const [icon, name, about] of choices) {
+        const said = Locator.text(`${name}${about}`)
+        yield* play.expect(Locator.inside(said, Locator.attr('d', PATHS[icon]))).toExist()
+      }
+      // The arrows move among the radios of one name, each of them behind its drawn dot. The first
+      // group's name is its sheet's title already
+      for (const [legend, look, name] of [
+        ['Le coach', 'sr-only', 'coach-mode'],
+        ['Où recevoir les messages\u00A0?', 'card-title', 'coach-way'],
+      ] as const) {
+        const group = HtmlLocator.role('group', { name: legend })
+        const hidden = Locator.and(Locator.attr('name', name), Locator.className('sr-only'))
+        yield* play.expect(Locator.inside(group, hidden)).toHaveCount(3)
+        yield* play.expect(Locator.inside(group, Locator.className('coach-dot'))).toHaveCount(3)
+        const named = Locator.and(Locator.tag('legend'), Locator.className(look))
+        yield* play.expect(Locator.inside(group, named)).toExist()
+      }
+    }).pipe(over(layer))
+  })
+
+  test.effect('shows what is on file, and keeps it', () => {
+    const address = 'https://ntfy.example/mon-coach'
+    const prefs: CoachPrefs = {
+      mode: 'drafts',
+      max_per_day: 4,
+      quiet_from: '21:30',
+      quiet_to: '06:45',
+      way: { kind: 'ntfy', address },
+    }
+    const { called, layer } = coachOf(prefs)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.expect(radio(/^Brouillons/u)).toBeChecked()
+      yield* play.expect(MAXIMUM).toHaveValue('4')
+      yield* play.expect(NTFY).toBeChecked()
+      for (const [label, type, value] of [
+        ['Silence de', 'time', '21:30'],
+        ['Jusqu’à', 'time', '06:45'],
+        ['Adresse de ton serveur ntfy', 'url', address],
+      ] as const) {
+        const field = HtmlLocator.label(label)
+        yield* play.expect(field).toHaveValue(value)
+        yield* play.expect(field).toHaveAttribute('type', type)
+      }
       yield* play.click(SAVE)
       yield* TestClock.adjust('2 seconds')
-      assert.deepStrictEqual(called, [{ ...DEFAULT_PREFS, mode: 'nudge', way }])
+      assert.deepStrictEqual(called, [prefs])
     }).pipe(over(layer))
   })
 
@@ -214,6 +338,31 @@ describe('the coach in the settings', () => {
       yield* play.click(SAVE)
       yield* TestClock.adjust('2 seconds')
       assert.deepStrictEqual(called, [{ ...DEFAULT_PREFS, max_per_day: 3 }])
+    }).pipe(over(layer))
+  })
+
+  test.effect('says what the server refuses, which can be tried again as it was changed', () => {
+    const refuses = 'coach.json ne se lit pas.'
+    const browser = BrowserJson.On({ endpoint: HERE })
+    const { called, layer } = coachOf(PUSH, { browser, refuses, view: { devices: [HERE] } })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(radio(/^Brouillons/u))
+      yield* play.click(SAVE)
+      yield* TestClock.adjust('2 seconds')
+      yield* play.expect(alert).toHaveText(refuses)
+      yield* play.expect(SAVED).toBeAbsent()
+      yield* play.expect(SAVE).toBeFocused()
+      yield* play.click(SAVE)
+      yield* TestClock.adjust('2 seconds')
+      const prefs = { ...DEFAULT_PREFS, ...PUSH, mode: 'drafts' }
+      assert.deepStrictEqual(called, [prefs, prefs])
+      // Nor are the notifications taken off
+      yield* play.click(STOP)
+      yield* play.expect(alert).toBeAbsent()
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(alert).toHaveText(refuses)
+      yield* play.expect(ON).toExist()
     }).pipe(over(layer))
   })
 
@@ -236,7 +385,15 @@ describe('the coach in the settings', () => {
     return Effect.gen(function* () {
       const play = yield* opened
       const none = Locator.text('Avec cette limite, aucun message ne sera envoyé.')
-      yield* play.expect(Locator.text('Heures calmes en cours.')).toExist()
+      yield* play.expect(QUIET).toExist()
+      yield* play
+        .expect(Locator.text('Heure de Paris. Les heures calmes peuvent passer minuit.'))
+        .toExist()
+      assert.deepStrictEqual(
+        Arr.map(play.root.all(Locator.inside(MAXIMUM, Locator.tag('option'))), Locator.textOf),
+        ['0 · Aucun message', '1', '2', '3', '4', '5']
+      )
+      yield* play.expect(Locator.attr('value', '0')).toHaveText('0 · Aucun message')
       yield* play.expect(none).toBeAbsent()
       yield* play.change(MAXIMUM, '0')
       yield* play.expect(none).toExist()
@@ -278,8 +435,9 @@ describe('the coach in the settings', () => {
     const { layer } = coachOf({ mode: 'nudge' }, { features })
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.expect(Locator.text('Quand peut-il me prévenir\u00A0?')).toExist()
+      yield* play.expect(WHEN).toExist()
       yield* play.expect(Locator.text(says)).toExist()
+      yield* play.expect(Locator.text('Un même rappel ne revient pas dans la journée.')).toExist()
     }).pipe(over(layer))
   })
 
@@ -290,6 +448,7 @@ describe('the coach in the settings', () => {
     }).pipe(Layer.provideMerge(TestHost.layer()))
     return Effect.gen(function* () {
       const play = yield* opened
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Le coach', level: 2 })).toExist()
       yield* play.expect(alert).toHaveText('Les réglages du coach ne se chargent pas.')
     }).pipe(over(layer))
   })
@@ -311,14 +470,27 @@ describe('notifications on this device', () => {
       const play = yield* opened
       yield* play.click(ON_DEVICE)
       yield* play.expect(NOTICE).toExist()
+      for (const words of [
+        'Avant d’activer',
+        'Les notifications chiffrées passent par un service de relais, par exemple celui d’Apple ou de Google. Ce service peut voir quand elles sont envoyées. Leur contenu peut aussi s’afficher sur ton écran verrouillé.',
+        'Si tu continues, ton navigateur te demandera ton autorisation. Tu peux aussi garder les messages dans l’app.',
+      ]) {
+        yield* play.expect(Locator.text(words)).toExist()
+      }
       // Nothing would take them yet
       yield* play.expect(SAVE).toBeAbsent()
       assert.deepStrictEqual(called, [])
       yield* play.click(ASK)
+      yield* play.click(ASK)
+      yield* play.expect(ASK).toHaveAttribute('aria-disabled', 'true')
       yield* TestClock.adjust('1 second')
       assert.deepStrictEqual(called, ['ask', 'key', ['subscribe', 'the-key'], ['add', HERE]])
-      yield* play.expect(Locator.text('Notifications activées sur cet appareil.')).toExist()
+      yield* play.expect(ON).toExist()
       yield* play.expect(STOP).toBeFocused()
+      // Still on after a look at another way
+      yield* play.click(IN_APP)
+      yield* play.click(ON_DEVICE)
+      yield* play.expect(ON).toExist()
       yield* play.click(SAVE)
       yield* TestClock.adjust('2 seconds')
       assert.deepStrictEqual(called[4], { ...DEFAULT_PREFS, ...PUSH })
@@ -348,7 +520,7 @@ describe('notifications on this device', () => {
       yield* play.expect(told).toExist()
       // Chosen again, they can be asked for again
       yield* play.click(ON_DEVICE)
-      yield* play.expect(told).toBeAbsent()
+      yield* play.expect(Locator.text('Autorisation refusée.')).toBeAbsent()
       yield* play.expect(NOTICE).toExist()
     }).pipe(over(layer))
   })
@@ -370,6 +542,7 @@ describe('notifications on this device', () => {
     const { called, layer } = coachOf({ mode: 'nudge' }, { fails: true })
     return Effect.gen(function* () {
       const play = yield* opened
+      yield* play.change(MAXIMUM, '3')
       yield* play.click(ON_DEVICE)
       yield* play.click(ASK)
       yield* TestClock.adjust('1 second')
@@ -383,6 +556,12 @@ describe('notifications on this device', () => {
       yield* play.expect(IN_APP).toBeChecked()
       yield* play.expect(IN_APP).toBeFocused()
       yield* play.expect(alert).toBeAbsent()
+      // Chosen, and nothing more: it is kept with its own button
+      yield* TestClock.adjust('2 seconds')
+      assert.lengthOf(called, 6)
+      yield* play.click(SAVE)
+      yield* TestClock.adjust('2 seconds')
+      assert.deepStrictEqual(called[6], { ...DEFAULT_PREFS, mode: 'nudge', max_per_day: 3 })
     }).pipe(over(layer))
   })
 
@@ -392,7 +571,8 @@ describe('notifications on this device', () => {
       const play = yield* opened
       yield* play.click(ASK)
       yield* TestClock.adjust('1 second')
-      yield* play.expect(Locator.text('Autorisation refusée.')).toExist()
+      // Alone: the messages do not stay in the app
+      yield* play.expect(Locator.text('Autorisation refusée.', { exact: true })).toExist()
       yield* play.expect(ON_DEVICE).toBeChecked()
       yield* play.expect(ON_DEVICE).toBeFocused()
       yield* play.click(SAVE)
@@ -431,20 +611,43 @@ describe('notifications on this device', () => {
     }
   )
 
-  test.effect('that no browser has here leave the app, and the phone that has them', () => {
-    const { layer } = coachOf(PUSH, {
-      browser: BrowserJson.Never(),
-      view: { devices: [PHONE] },
-    })
+  test.effect('that no browser takes never keep the coach from being turned off', () => {
+    const { called, layer } = coachOf(PUSH)
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play
-        .expect(Locator.text('Les notifications ne passent pas ici.', { exact: false }))
-        .toExist()
-      yield* play.expect(ASK).toBeAbsent()
-      yield* play.expect(SAVE).toExist()
-      yield* play.click(button('Rester dans l’app'))
-      yield* play.expect(IN_APP).toBeChecked()
+      yield* play.expect(SAVE).toBeAbsent()
+      yield* play.click(radio(/^Coupé/u))
+      yield* play.click(SAVE)
+      yield* TestClock.adjust('2 seconds')
+      assert.deepStrictEqual(called, [{ ...DEFAULT_PREFS, way: PUSH.way }])
     }).pipe(over(layer))
   })
+
+  test.effect.each([
+    { read: 'before', reads: '0 millis' },
+    { read: 'after', reads: '500 millis' },
+  ] as const)(
+    'that no browser has here leave the app, and the phone that has them: read $read the choices',
+    ({ reads }) => {
+      const { layer } = coachOf(PUSH, {
+        browser: BrowserJson.Never(),
+        reads,
+        view: { devices: [PHONE] },
+      })
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* play
+          .expect(
+            Locator.text(
+              'Les notifications ne passent pas ici. Sur iPhone, elles passent par Health ajouté à l’écran d’accueil depuis Safari.'
+            )
+          )
+          .toExist()
+        yield* play.expect(ASK).toBeAbsent()
+        yield* play.expect(SAVE).toExist()
+        yield* play.click(button('Rester dans l’app'))
+        yield* play.expect(IN_APP).toBeChecked()
+      }).pipe(over(layer))
+    }
+  )
 })
