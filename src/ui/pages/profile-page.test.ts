@@ -604,18 +604,50 @@ describe('À mon sujet', () => {
     }).pipe(over(appAt(LIST, KEPT, { calls: { Profile } }).layer))
   })
 
-  test.effect('one write at a time: an answer that comes late never closes another form', () => {
+  test.effect('one write at a time: nothing else is sent nor left, whatever is shown', () => {
+    const { tracker, layer } = appAt(`${LIST}?form=add`, [...KEPT, HOB])
+    return Effect.gen(function* () {
+      const play = yield* open
+      // Each says that it is held, and does nothing
+      const held = Effect.fnUntraced(function* (names: ReadonlyArray<string>) {
+        const shown = yield* urlNow
+        yield* Effect.forEach(names, (name) =>
+          Effect.andThen(
+            play.expect(button(name)).toHaveAttribute('aria-disabled', 'true'),
+            play.click(button(name))
+          )
+        )
+        assert.strictEqual(yield* urlNow, shown)
+        assert.lengthOf(tracker.called, 1)
+      })
+      tracker.state.after = 1000
+      yield* play.type(field, 'Je cours le matin.')
+      yield* play.click(button('Ajouter'))
+      // What is typed meanwhile would go with the form
+      yield* play.expect(field).toHaveAttribute('readonly', '')
+      yield* play.expect(theme).toBeDisabled()
+      yield* held(['Ajouter', 'Annuler'])
+      yield* goTo(LIST)
+      yield* held(['Garder'])
+      yield* follow(play, Locator.inside(sheet, link('Modifier')))
+      yield* held(['Modifier et garder', 'Annuler'])
+      yield* goTo(`${LIST}?form=erase&id=${encodeURIComponent(HOB.id)}`)
+      yield* held(['Annuler', 'Effacer'])
+      // Its answer leaves the question as it is, and free
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(heading('Effacer cette proposition ?')).toExist()
+      yield* play.expect(said).toBeAbsent()
+      yield* play.expect(button('Effacer')).toHaveAttribute('aria-disabled', false)
+    }).pipe(over(layer))
+  })
+
+  test.effect('an answer that comes late never closes another form', () => {
     const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT)
     return Effect.gen(function* () {
       const play = yield* open
       tracker.state.after = 1000
       yield* play.type(field, 'Je cours le matin.')
       yield* play.click(button('Ajouter'))
-      yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', 'true')
-      // What is typed meanwhile would go with the form
-      yield* play.expect(field).toHaveAttribute('readonly', '')
-      yield* play.expect(theme).toBeDisabled()
-      yield* play.expect(button('Annuler')).toHaveAttribute('aria-disabled', 'true')
       yield* goTo(`${LIST}?form=edit&id=${encodeURIComponent(MAT.id)}`)
       yield* play.expect(field).toBeFocused()
       yield* play.expect(field).toHaveAttribute('readonly', false)
@@ -637,7 +669,7 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('a refusal that comes late leaves the next form its focus', () => {
+  test.effect('a refusal that comes late leaves a form its focus, and is said on the list', () => {
     const { tracker, layer } = appAt(LIST, KEPT)
     return Effect.gen(function* () {
       const play = yield* open
@@ -651,6 +683,11 @@ describe('À mon sujet', () => {
       yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', false)
       yield* play.expect(alert).toBeAbsent()
       yield* play.expect(field).toBeFocused()
+      yield* play.type(field, MAT.text)
+      yield* play.click(button('Ajouter'))
+      yield* goTo(LIST)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(alert).toHaveText('Cette information est déjà dans ta mémoire.')
     }).pipe(over(layer))
   })
 
