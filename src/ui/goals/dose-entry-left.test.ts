@@ -233,6 +233,43 @@ describe('an entry left open', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('erased and left, goes with the day drawn', () => {
+    const { called, server, layer } = serverOf()
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(EVENING)
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(more)
+      yield* play.type(other, '30')
+      yield* play.type(other, '')
+      server.today = NEXT
+      yield* TestClock.adjust('10 hours')
+      yield* play.type(other, '20')
+      yield* play.click(button('Valider'))
+      assert.deepStrictEqual(called, [NEXT])
+    }).pipe(over(layer))
+  })
+
+  test.effect('erased the morning after, asks nothing: « Fait » is for that morning', () => {
+    const { server, layer } = serverOf()
+    const forTheEvening = field('Autre durée (min), jeudi 24 décembre')
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(EVENING)
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(more)
+      yield* play.type(other, '30')
+      // Noted from another device
+      server.goal = noted(TODAY, 20)
+      server.today = NEXT
+      yield* TestClock.adjust('10 hours')
+      yield* play.type(forTheEvening, '')
+      yield* play.expect(forTheEvening).toExist()
+      yield* play.click(button('Fait (45 min)'))
+      assert.strictEqual(amountOn(server, NEXT), 45)
+      assert.strictEqual(amountOn(server, TODAY), 20)
+      yield* play.expect(forTheEvening).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
   test.effect('takes a button under a question for the day it asks about', () => {
     const { called, server, layer } = serverOf({ writes: '1 second' })
     const whole = button('Fait (45 min)')
@@ -419,6 +456,28 @@ describe('a question under a day already noted', () => {
       yield* TestClock.adjust('1 millis')
       yield* play.click(button('Annuler'))
       assert.deepStrictEqual(called, [TODAY])
+    }).pipe(over(layer))
+  })
+
+  test.effect('keeps its field, its day and the focus while what is typed is erased', () => {
+    const { server, layer } = serverOf({ today: EVE })
+    return Effect.gen(function* () {
+      const play = yield* leftOverNight(server)
+      yield* play.focus(forEve)
+      yield* play.type(forEve, '')
+      yield* play.expect(forEve).toBeFocused()
+      // Noted otherwise meanwhile, from another device
+      server.goal = noted(TODAY, 20)
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(state).toHaveText('Sauvé · 20 minLa journée compte.')
+      yield* play.expect(forEve).toBeFocused()
+      yield* play.click(button('Annuler'))
+      yield* play.expect(state).toBeAbsent()
+      yield* play.type(forEve, '30')
+      yield* aMoment
+      yield* play.click(button('Valider'))
+      assert.strictEqual(amountOn(server, EVE), 30)
+      assert.isNull(amountOn(server, TODAY))
     }).pipe(over(layer))
   })
 

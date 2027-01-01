@@ -36,13 +36,15 @@ import { notedSaid, notedWords, otherWords } from './words.ts'
 //   nothing;
 // - the next day, once it is read. A write on its way is for its own day, and so is what is typed.
 // What is typed stays until an amount of its day is written here, that very one is read, or it is closed
-// by hand. The focus goes from what is gone to what takes its place. The row of days, the count and the
-// lantern say the last reading: the row is ahead of them from its own write to the next one, no longer.
+// by hand. Erased, its field stays to be typed in again, for the same day until the day turns; it asks
+// nothing meanwhile: « Fait » is for today. The focus goes from what is gone to what takes its place. The
+// row of days, the count and the lantern say the last reading: the row is ahead of them from its own write
+// to the next one, no longer.
 
 const StageJson = UiSchema.TaggedEnum({
   Idle: {},
-  // « … » is open; the day what is typed is for
-  More: { day: Schema.String, typed: Schema.String },
+  // « … » is open; the day it is for once something is typed in it, null until then: the day drawn
+  More: { day: Schema.NullOr(Schema.String), typed: Schema.String },
 })
 
 // So much of a day; null: nothing
@@ -100,14 +102,16 @@ const focusUndo = HtmlCommand.focus(Undo, silent, inPlace)
 // Brought into view: it may be under the edge of a phone
 const focusField = HtmlCommand.focus(Field, silent)
 
-// « … » opened by hand and still empty asks nothing: it goes with the day drawn, and folds once that day
-// is noted
 type Stage = typeof StageJson.Type
 type Asked = Extract<Stage, { readonly _tag: 'More' }>
-const isTyped = (stage: Stage): stage is Asked => stage._tag === 'More' && stage.typed !== ''
-const askedDay = (stage: Stage, today: string) => (isTyped(stage) ? stage.day : today)
+// « … » with nothing in it asks nothing: what is written is for the day drawn
+const askedDay = (stage: Stage, today: string) =>
+  stage._tag === 'More' && stage.typed !== '' ? (stage.day ?? today) : today
+// Never typed in, it folds once the day drawn is noted. Typed in, it stays, for its own day, though it is
+// erased: another amount may come
+const isBegun = (stage: Stage): stage is Asked => stage._tag === 'More' && stage.day !== null
 const isAsking = (stage: Stage, amount: number | null): stage is Asked =>
-  stage._tag === 'More' && (amount === null || isTyped(stage))
+  stage._tag === 'More' && (amount === null || isBegun(stage))
 // The day holds the very amount a question asks for
 const isAnswered = (stage: Stage, { day, amount }: DayAmount) =>
   stage._tag === 'More' &&
@@ -242,7 +246,7 @@ const More = (
 ) => {
   const { unit, today, pending, session } = options
   const other = `${otherWords(unit)} (${unit})`
-  const day = askedDay(stage, today)
+  const day = stage.day ?? today
   return h.div
     .key('more')
     .class('dose-commands')
@@ -374,7 +378,7 @@ const DoseEntryNoDeps = Html.component({
               shown: false,
             }
       // The question it answers goes; what is typed stays once today is taken back
-      const isOver = asked === day && (amount !== null || !isTyped(stage))
+      const isOver = asked === day && (amount !== null || !isBegun(stage))
       const next = isOver ? StageJson.Idle() : stage
       const kept = day === today ? { amount } : written
       // One about another day stays in view while it is written
@@ -400,13 +404,15 @@ const DoseEntryNoDeps = Html.component({
               ...(known === null ? [] : [Settle.make(), focusUndo])
             )
           : $.evolve({
-              stage: StageJson.More({ day: today, typed: '' }),
+              stage: StageJson.More({ day: null, typed: '' }),
               error: null,
               said: silently,
             })
       },
       UpdatedTyped: ({ typed }) =>
-        stage._tag === 'More' ? $.evolve({ stage: { ...stage, day: asked, typed } }) : $.model,
+        stage._tag === 'More'
+          ? $.evolve({ stage: { ...stage, day: stage.day ?? today, typed } })
+          : $.model,
       SubmittedTyped: () => {
         if (stage._tag !== 'More' || isHeld) {
           return $.model
@@ -443,7 +449,10 @@ const DoseEntryNoDeps = Html.component({
         if (was.day === today && before === now) {
           return $.evolve({ written: null })
         }
-        const next = isAnswered(stage, { day: today, amount: now }) ? StageJson.Idle() : stage
+        // Left empty, it goes with the day that turns
+        const isLeft = was.day !== today && stage._tag === 'More' && stage.typed === ''
+        const turned = isLeft ? { ...stage, day: null } : stage
+        const next = isAnswered(stage, { day: today, amount: now }) ? StageJson.Idle() : turned
         return $.evolve({ stage: next, written: null, error: null, said: silently }).run(
           ...refocused(next, now, (before === null) !== (now === null))
         )
