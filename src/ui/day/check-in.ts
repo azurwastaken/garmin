@@ -145,7 +145,10 @@ const Time = <M>(
     )
 
 // The night's bed and tomorrow's session, each when it is known; without one, no rest is said
-export const ComingTimes = <M>(h: Html.H<M>, page: Arranged) => {
+export const ComingTimes = <M>(
+  h: Html.H<M>,
+  page: Pick<Arranged, 'features' | 'stage' | 'view'>
+) => {
   const { today, tonight, check_in } = page.view
   const { day, next } = check_in
   const isAlone = isTimesAlone(page)
@@ -186,7 +189,7 @@ export const CheckInSection = <M>(
       .class('check-in')
       .attrs({
         'aria-label': 'Bilan du soir',
-        ...(actions.length === 0 && hasNote && landing(stage)),
+        ...(actions.length === 0 && !isTimesAlone(page) && landing(stage)),
       })
       .children(
         h.div
