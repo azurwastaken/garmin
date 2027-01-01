@@ -418,6 +418,11 @@ test.effect('takes a double tap for one, whatever its second falls on', () => {
     network.writes = 'good'
     yield* play.click(button('Valider'))
     yield* play.expect(alert).toHaveText('Refusé.')
+    yield* aMoment
+    // « … » stays too: closed by it, the row takes the next tap at once
+    yield* play.click(more)
+    yield* play.click(whole)
+    yield* play.expect(state).toHaveText('Fait · 45 minCible atteinte')
   }).pipe(over(layer))
 })
 
