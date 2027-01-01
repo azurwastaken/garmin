@@ -219,7 +219,7 @@ export interface ShownWeek {
   readonly rate: Rate
 }
 
-const isKnown = ({ state }: ActionDay) => state !== 'unknown' && state !== 'before'
+export const isKnown = ({ state }: ActionDay) => state !== 'unknown' && state !== 'before'
 
 // In a row, the misses past the days still due are free, the oldest first; a row that asks for nothing
 // keeps its misses, since nothing was judged

@@ -85,7 +85,10 @@ const CAUSE_DAYS = 28
 
 // The causes said of an action as it is now, over the last 28 days, the most said first, then in the
 // order they are offered. A day done since, away or excused counts no more
-export const causesOf = ({ goal, method, known }: Judged, action: Action): ReadonlyArray<Cause> => {
+export const causesOf = (
+  { goal, method, known }: Pick<Judged, 'goal' | 'known' | 'method'>,
+  action: Action
+): ReadonlyArray<Cause> => {
   const from = addDays(known.today, -CAUSE_DAYS)
   const span = { from: action.from > from ? action.from : from, to: known.today }
   const days = Arr.map(daysOf(formsOf(method, action), goal.ticks, known, span), atHome(known))
@@ -141,7 +144,7 @@ export const momentOf = (cue: string): Moment | null => {
 }
 
 // The moments offered to an action, in this order
-const MOMENT_CUES: ReadonlyArray<readonly [Moment, string]> = [
+export const MOMENT_CUES: ReadonlyArray<readonly [Moment, string]> = [
   ['noon', 'après le déjeuner'],
   ['evening', 'après le dîner'],
   ['morning', 'après le petit-déjeuner'],

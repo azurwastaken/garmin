@@ -26,7 +26,7 @@ it and write workouts to your watch.
 | 📅  | **The week as a coach reads it.** The seven days as blocks: done, planned, missed, added. The hours against your usual ones, and one change for next week, moved on the watch's calendar once you say yes.                                                                                                                                                                                                                                                                                                                                                                                         |
 | ⚖️  | **Withings weigh-ins too.** Connect a Withings scale once (OAuth): its weight, fat, muscle, water, bone mass and visceral fat land in the same `body` table every hour, on a loop of their own.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 🚴  | **Activities sent to Strava.** Connect Strava once (OAuth, the upload right only): each activity's own FIT file goes there minutes after the watch synced, the breathing and meditation sessions kept off, which Garmin Connect's own link can't do.                                                                                                                                                                                                                                                                                                                                               |
-| 🤖  | **An MCP for Claude.** 67 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, your food diary, your blood tests, what you must remember, your goals, how far you have come, your seasons, and read-only SQL on everything.                               |
+| 🤖  | **An MCP for Claude.** 70 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, your food diary, your blood tests, what you must remember, your goals, how far you have come, your seasons, what you try on yourself, and read-only SQL on everything.     |
 | 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                                                                                                                                                                                                                                 |
 | 🍽️  | **A food diary in ten seconds.** A photo of the plate or of the label, or a sentence: Claude names each food, its weight and its values per 100 g, the app does the arithmetic, you correct and add. What is left of the day's target, and the usual foods in one tap.                                                                                                                                                                                                                                                                                                                             |
 | 🩸  | **Blood tests, read with you.** The lab's PDF or its photos, copied line by line and checked by you before anything is kept: what is out of the lab's range, what really changed since the last test (past the marker's normal variation), what can distort it (a hard session, an illness, biotin) and what to ask the doctor. Never a diagnosis.                                                                                                                                                                                                                                                 |
@@ -155,8 +155,8 @@ what you ate against the day's target; `nutrition_today` gives it to Claude. Onl
 
 ## 📸 Let Claude read a photo or a lab report (optional)
 
-« Dis-moi », the food diary, the blood tests and the goals can ask Claude. The app runs Claude Code,
-Anthropic's own program, signed in with your own Claude subscription: no API key, no price per
+« Dis-moi », the food diary, the blood tests, the goals and the trials can ask Claude. The app runs
+Claude Code, Anthropic's own program, signed in with your own Claude subscription: no API key, no price per
 photo, the limits of your plan. Anthropic keeps every right on it, so the image does not carry it:
 your server fetches it.
 
@@ -178,8 +178,9 @@ Nothing leaves before you press a button, and the sentence beside it says what d
 the photo, your goals and, for a question, how they go, your nights, sessions, meals, weight, pains,
 an illness or an injury noted, and notes (« Dis-moi »), a photo or what you wrote (the diary), the
 report (a blood test, with your name if it is on it), a test's values and what can distort them (its
-reading), a goal, its figures and its methods (the plans). Claude only proposes: what it read is
-shown, corrected and saved by you. The app keeps neither the photo nor the PDF. Anthropic keeps an
+reading), a goal, its figures and its methods (the plans), your nights and your caffeine as counts
+and averages, your goals, their actions and why some were missed, your trials (the ideas of a trial).
+Claude only proposes: what it read is shown, corrected and saved by you. The app keeps neither the photo nor the PDF. Anthropic keeps an
 exchange 30 days, or 5 years when your account allows training
 ([its page](https://code.claude.com/docs/en/data-usage),
 [the setting](https://claude.ai/settings/data-privacy-controls)). Each question is a program of its
@@ -211,7 +212,7 @@ apps you allowed and revokes any of them. You can also pass the app's password a
 token: `--header "Authorization: Bearer <password>"`.
 
 A tool of an optional part is listed only while that part is on (see below): 18 tools on a fresh
-install, 67 tools with everything on.
+install, 70 tools with everything on.
 
 The server tells every client who it serves (a staff for one endurance athlete), to reply in
 French on Paris time, to read before it writes and to agree with you before any write to Garmin
@@ -220,13 +221,13 @@ or a plan, and where a morning or a weekly review starts. Each tool's descriptio
 topics follow the parts that are on, like the tools.
 
 <details>
-<summary><b>The 67 tools</b></summary>
+<summary><b>The 70 tools</b></summary>
 
 **Your data (read-only)**
 
 - `guide`: the long reference texts, one topic per call: the data model and SQL tips, the
   workouts, the sync, and the topics of the parts that are on (the morning, sleep, nutrition,
-  supplements, strength, races, goals, the progression, caffeine, pains).
+  supplements, strength, races, goals, the progression, the experiments, caffeine, pains).
 - `list_activities` (a page at a time: `limit` and `offset`), `get_activity` (laps, zones, km
   splits; the route's polyline if asked), `compare_runs`.
 - `morning_check`: the home page's morning, the same answer: the night's verdict (green,
@@ -361,6 +362,16 @@ topics follow the parts that are on, like the tools.
 - `save_season` (`data/seasons.json`): a season of 4 to 16 weeks agreed with you, its dates, its
   goals in front, its races and milestones, a note, and what you keep of it once it is over.
 
+**What you try on yourself** (`data/experiments.json`, the results worked out from the days at each
+read)
+
+- `experiments`: each trial, one change kept for some weeks and the measure it is judged by, and
+  where it is: to come, under way (how many days are measured, never what they say), over (the days before
+  against its own, the gap, and whether it passes the measure's threshold), or decided.
+- `save_experiment`: a trial agreed with you: what changes, what it is to tell, its measure, its days
+  and those before it. One at a time, and nothing of it changes afterwards.
+- `decide_experiment`: what you decide of it: kept once it is over, or dropped, with a note.
+
 **Your races** (files in `data/races/`, read on each call)
 
 - `add_race`: a target race from its GPX (a track or a route; without altitudes, they are read
@@ -462,6 +473,7 @@ one. A part that is off has no page, no link, no MCP tool, no REST route and no 
 | `memory`    | `/memoire`, its box and what is due on the home page, the memory tools                                                                      |
 | `goals`     | `/objectifs`, the day's actions on the home page, the goal tools                                                                            |
 | `game`      | `/progression`: the levels, the records, the feats and the seasons, the home page's lantern, `progression`, `seasons`, `save_season`        |
+| `experiments` | `/essais`, one change tried on yourself for some weeks, the experiment tools                                                                |
 
 The home page comes in three arrangements, over the same day: a **board** (every figure at a glance),
 a **dial** (24 hours as a clock, the thing to do now at its centre) and a **thread** (the coach's words,
@@ -615,6 +627,7 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `goals.json`                               | the goals, their methods, ticks and values (read on each request, not in SQL)           | `/objectifs`, the MCP   |
 | `seasons.json`                             | the seasons, and what was kept of each (read on each request, not in SQL)               | `/progression`, the MCP |
 | `weather.json`                             | where the weather of a run is asked for, to 0.05°, or `null`: off (not in the backups)  | `/settings`             |
+| `experiments.json`                         | the trials on yourself, what was decided of each (read on each request, not in SQL)     | `/essais`, the MCP      |
 | `connect/calendar/YYYY-MM.json`            | a month of the Garmin calendar (scheduled workouts)                                     | sync                    |
 | `journal/YYYY/<instant>.json`              | one note of your journal                                                                | `log_note`              |
 | `caffeine/YYYY/<instant>.json`             | one drink with caffeine (time, kind, mg, note), from the MCP or the app                 | the MCP                 |
@@ -778,6 +791,10 @@ src/
                         (achievements.ts), a season (season.ts), its races and milestones (bosses.ts)
                         and its review (season-report.ts), all without I/O; the /progression page's
                         view (game.ts), seasons.ts (the file)
+  experiments/          a trial and its form (experiment.ts), what its measure says of some days
+                        (reading.ts), where it is and its result (state.ts), what it would move in a
+                        goal (linked.ts), the question to Claude (ideas.ts), all without I/O;
+                        experiments.ts (the file, the page's view)
   yazio/                Yazio's food diary: Yazio's answers and the day files (diary.ts, without I/O),
                         its API (client.ts), the session's tokens (session.ts), the loop (sync.ts)
   nutrition/            the nutrition plan (plan.ts), the day's type (day-type.ts), the weight
@@ -805,7 +822,7 @@ src/
 
 Five places, each with its pages: the day (`/`, `/memoire`), the sport (`/semaine`, `/activities`,
 `/runs`, `/renfo`), the meals (`/repas`, `/nutrition`, `/cafe`), the health (`/sleep`, `/body`,
-`/bilans`, `/analyses`) and what is ahead (`/objectifs`, `/progression`, `/races`,
+`/bilans`, `/analyses`) and what is ahead (`/objectifs`, `/progression`, `/essais`, `/races`,
 `/projections`). A bar at the bottom of a phone, a rail on a tablet, a sidebar on a desk. A page
 opens on one sentence and the figure that matters; what explains it is drawn below, the rest
 folded.
@@ -888,6 +905,14 @@ folded.
 - `/progression/bilan`: a season that is over: what was held of each goal in front, before and after
   a change of method, what came of its races and milestones, its records, and what you keep of it in
   your own words. Claude drafts them on a button that says what leaves, and nothing is kept unread.
+- `/essais`: one change tried on yourself, judged by one of your measures (sleep, HRV, resting heart
+  rate, steps, weight, a goal).
+  - What changes, what it is to tell, its days and those it is compared to: all of it chosen before
+    the first day, by hand or from three ideas asked of Claude.
+  - Under way, the days measured and nothing else; once over, the days before against its own, the gap
+    beside the measure's threshold and how many days each side holds, the days ill left out.
+  - Kept or dropped by you, with a note. Kept, the action of its goal can take the moment tried, after
+    a yes. The trials decided stay on the page.
 - `/races`, `/races/$slug`: the races you prepare, a GPX upload, then one race:
   - Its course in 3D on its relief (MapLibre, no basemap vendor), colored by grade, with a flight
     along it; on IGN's aerial photos (Satellite, the default) or the relief tinted by altitude.

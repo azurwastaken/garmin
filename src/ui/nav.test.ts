@@ -23,7 +23,7 @@ describe('the navigation', () => {
       ['Sport', ['Semaine', 'Séances', 'Tendances', 'Renfo']],
       ['Repas', ['Repas', 'Poids', 'Café']],
       ['Santé', ['Sommeil', 'Corps', 'Bilans', 'Analyses']],
-      ['Cap', ['Objectifs', 'Progression', 'Courses', 'Projections']],
+      ['Cap', ['Objectifs', 'Progression', 'Essais', 'Courses', 'Projections']],
     ])
     expect(Arr.map(SETTINGS, (page) => page.href)).toStrictEqual([
       '/settings',
@@ -48,6 +48,7 @@ describe('the navigation', () => {
     { features: ['blood'], place: ['Santé', ['Sommeil', 'Bilans']], href: '/sleep' },
     { features: ['goals'], place: ['Cap', ['Objectifs', 'Projections']], href: '/objectifs' },
     { features: ['game'], place: ['Cap', ['Progression', 'Projections']], href: '/progression' },
+    { features: ['experiments'], place: ['Cap', ['Essais', 'Projections']], href: '/essais' },
     { features: ['races'], place: ['Cap', ['Courses', 'Projections']], href: '/races' },
     { features: ['nutrition'], place: ['Repas', ['Repas', 'Poids']], href: '/repas' },
     { features: ['caffeine'], place: ['Repas', ['Café']], href: '/cafe' },
@@ -91,6 +92,7 @@ describe('the navigation', () => {
     expect(placeAt('/repas')).toBe('meals')
     expect(placeAt('/cafe')).toBe('meals')
     expect(placeAt('/objectifs')).toBe('ahead')
+    expect(placeAt('/essais?view=decided')).toBe('ahead')
     expect(placeAt('/races/marathon-de-paris-2027')).toBe('ahead')
     expect(placeAt('/projections')).toBe('ahead')
     expect(placeAt('/semaine?week=2026-12-14')).toBe('sport')

@@ -219,6 +219,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'create_course',
           'create_workout',
           'daily_readiness',
+          'decide_experiment',
           'delete_blood_test',
           'delete_caffeine',
           'delete_course',
@@ -228,6 +229,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'delete_note',
           'delete_status',
           'delete_workout',
+          'experiments',
           'find_exercises',
           'get_activity',
           'get_race',
@@ -253,6 +255,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'planned_workouts',
           'progression',
           'remember',
+          'save_experiment',
           'save_goal',
           'save_milestone',
           'save_season',
@@ -480,6 +483,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           expect(texts['progression']).toContain(steps)
         }
         expect(texts['progression']).toContain('(28 to 112 days, both included, none of another')
+        expect(texts['experiments']).toContain('10 before and 7 during for the others')
         expect(yield* call('guide', { topic: 'everything' })).toMatchObject(refusal)
         // The models ship once, in guide, never in a description
         const shipped = Arr.join(
@@ -1085,6 +1089,79 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
         expect(ticked.status).toBe(400)
         expect(yield* json(ticked)).toMatchObject({ message: 'Un jour à venir ne se coche pas.' })
+      })
+    )
+  })
+
+  describe('the experiment tools', () => {
+    const trial = {
+      title: 'Lire avant de dormir',
+      intervention: 'Je lis dix minutes avant de dormir.',
+      hypothesis: 'Est-ce que je dormirai mieux ?',
+      measure: { metric: 'sleep_score' },
+      days: 14,
+      baseline_days: 28,
+    }
+
+    test.effect('give counts alone before the last day is over, and write a decision once', () =>
+      Effect.gen(function* () {
+        const today = yield* parisToday
+        const input = { ...trial, from: today }
+        // Nine nights cannot tell of a score
+        expect(yield* call('save_experiment', { ...input, days: 9 })).toMatchObject(refusal)
+        const saved = yield* call('save_experiment', input)
+        const { id } = saved.data as { id: string }
+        const nobody = { metric: 'goal_volume', goal: id }
+        expect(yield* call('save_experiment', { ...input, measure: nobody })).toMatchObject({
+          isError: true,
+          message: 'Choisis un objectif ouvert, avec une méthode en cours.',
+        })
+        expect(saved.data).toStrictEqual({ id, ...input, decision: null })
+        const none = { before: 0, during: 0 }
+        expect((yield* call('experiments', {})).data).toStrictEqual({
+          today,
+          next_day: addDays(today, 14),
+          experiments: [
+            {
+              id,
+              ...input,
+              to: addDays(today, 13),
+              state: { kind: 'running', day: 1, measured: none, missing: null },
+              goal_title: null,
+              move: null,
+            },
+          ],
+        })
+        expect(yield* call('decide_experiment', { id, to: 'kept' })).toMatchObject({
+          isError: true,
+          message: expect.stringMatching(/^Tu pourras décider à partir du /u),
+        })
+        // Over REST, the trial in the path. The day it was saved: nothing is left of it
+        const dropped = yield* request(`/api/experiments/${id}/decision`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: yield* encodeJson({ to: 'dropped' }),
+        })
+        expect(yield* json(dropped)).toMatchObject({
+          decision: { to: 'dropped', on: today, note: null },
+        })
+        expect(yield* json(yield* request('/api/experiments'))).toMatchObject({ experiments: [] })
+
+        yield* put('experiments.json', [
+          { id, ...trial, from: addDays(today, -14), decision: null },
+        ])
+        const result = { kind: 'too_few', measured: none, ill: none }
+        expect((yield* call('experiments', {})).data).toMatchObject({
+          experiments: [{ to: addDays(today, -1), state: { kind: 'over', result } }],
+        })
+        const kept = { to: 'kept', note: 'Je continue.' }
+        expect((yield* call('decide_experiment', { id, ...kept })).data).toMatchObject({
+          decision: { ...kept, on: today },
+        })
+        expect(yield* call('decide_experiment', { id, ...kept })).toMatchObject({
+          isError: true,
+          message: 'Une décision a déjà été prise pour cet essai.',
+        })
       })
     )
   })
@@ -2151,6 +2228,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             expect((yield* call('guide', { topic: 'caffeine' })).isError).toBe(false)
             expect(yield* call('guide', { topic: 'sleep' })).toMatchObject(refusal)
             expect(yield* call('guide', { topic: 'pains' })).toMatchObject(refusal)
+            expect(yield* call('guide', { topic: 'experiments' })).toMatchObject(refusal)
             // The data model names the writes that are on, and none that is off
             const writes = yield* firstLine
             expect(writes).toContain('log_caffeine')

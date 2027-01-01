@@ -113,6 +113,16 @@ const brokenFile = (file: string) =>
     )
   )
 
+const TRIAL = {
+  title: 'Lire avant de dormir',
+  intervention: 'Je lis dix minutes avant de dormir.',
+  hypothesis: 'Est-ce que je dormirai mieux ?',
+  measure: { metric: 'sleep_score' },
+  from: '2026-11-16',
+  days: 14,
+  baseline_days: 28,
+} as const
+
 // The real clock: what is logged is logged now, and shown today
 layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })((test) => {
   describe.for([
@@ -441,6 +451,38 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
     )
 
     test.effect(
+      'saves a trial, refuses one on its days, then drops it; asks nothing unmeasured',
+      () =>
+        Effect.gen(function* () {
+          yield* parts(client, ['experiments'])
+          const empty = yield* run(client, (api) => api.Experiments())
+          const { today } = empty
+          expect(empty).toStrictEqual({
+            today,
+            next_day: today,
+            experiments: [],
+            goals: [],
+            leaves: ['tes données de sommeil'],
+            assistant: false,
+          })
+          const input = { ...TRIAL, from: today }
+          const saved = yield* run(client, (api) => api.SaveExperiment(input))
+          expect(saved).toStrictEqual({ id: saved.id, ...input, decision: null })
+          const again = yield* run(client, (api) => Effect.flip(api.SaveExperiment(input)))
+          expect(again).toMatchObject({
+            status: 400,
+            message: expect.stringMatching(/^Essaie un seul changement à la fois\./u),
+          })
+          const asked = yield* run(client, (api) => Effect.flip(api.ProposeExperiments()))
+          expect(asked.message).toBe('Il manque des mesures pour comparer les deux périodes.')
+          const { id } = saved
+          yield* run(client, (api) => api.DecideExperiment({ id, to: 'dropped', note: null }))
+          expect((yield* run(client, (api) => api.Experiments())).experiments).toStrictEqual([])
+          yield* parts(client, [])
+        })
+    )
+
+    test.effect(
       'refuses the writes and the questions to Claude of a part turned off, before anything',
       () =>
         Effect.gen(function* () {
@@ -477,6 +519,10 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
               Effect.flip(api.SaveSeason({ id: null, season: { name: 'Hiver' } })),
               Effect.flip(api.DeleteSeason({ id })),
               Effect.flip(api.DraftSeasonReview({ id })),
+              Effect.flip(api.Experiments()),
+              Effect.flip(api.SaveExperiment(TRIAL)),
+              Effect.flip(api.DecideExperiment({ id, to: 'kept', note: null })),
+              Effect.flip(api.ProposeExperiments()),
             ])
           )
           expect(Arr.map(refused, (refusal) => refusal.message)).toStrictEqual([
@@ -488,6 +534,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             ...Arr.replicate('La partie Objectifs est éteinte. Rallume-la dans les Réglages.', 5),
             'La partie Mémoire est éteinte. Rallume-la dans les Réglages.',
             ...Arr.replicate('La partie Progression est éteinte. Rallume-la dans les Réglages.', 6),
+            ...Arr.replicate('La partie Essais est éteinte. Rallume-la dans les Réglages.', 4),
           ])
         })
     )

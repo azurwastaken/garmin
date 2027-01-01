@@ -17,6 +17,7 @@ import { AnalysesPage } from './pages/analyses-page.ts'
 import { BloodPage } from './pages/blood-page.ts'
 import { BodyPage } from './pages/body-page.ts'
 import { CaffeinePage } from './pages/caffeine-page.ts'
+import { ExperimentsPage } from './pages/experiments-page.ts'
 import { FoodPage } from './pages/food-page.ts'
 import { Backfill, GarminLogout, GarminPage, WithingsLogout } from './pages/garmin-page.ts'
 import { GoalsPage } from './pages/goals-page.ts'
@@ -46,6 +47,7 @@ import { GetCaffeine } from './queries/get-caffeine.ts'
 import { GetConnections } from './queries/get-connections.ts'
 import { GetDashboard } from './queries/get-dashboard.ts'
 import { GetDay } from './queries/get-day.ts'
+import { GetExperiments } from './queries/get-experiments.ts'
 import { GetFoodDay } from './queries/get-food-day.ts'
 import { GetGoals } from './queries/get-goals.ts'
 import { GetMemory } from './queries/get-memory.ts'
@@ -98,6 +100,7 @@ export const prepare = (settings: SettingsJson) =>
     Season: (route) => [Router.page(SeasonPage, { route })],
     SeasonReview: (route) => [Router.page(SeasonReviewPage, { route })],
     Guided: (route) => [Router.page(GuidedPage, { route })],
+    Experiments: (route) => [Router.page(ExperimentsPage, { route })],
     Projections: () => [Router.page(ProjectionsPage)],
     Analyses: (route) => [Router.page(AnalysesPage, { route })],
     Body: (route) => [Router.page(BodyPage, { route })],
@@ -132,6 +135,7 @@ export const PagesLayer = Layer.mergeAll(
   GetConnections.layer,
   GetDashboard.layer,
   GetDay.layer,
+  GetExperiments.layer,
   GetFoodDay.layer,
   GetGoals.layer,
   GetMemory.layer,

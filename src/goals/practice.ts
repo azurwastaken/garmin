@@ -33,13 +33,16 @@ const minutesIn = (dose: Pick<Dose, 'unit'> | null, amount: number | null): numb
 // next one took over, when what is read from the data is the next one's
 const lastOf = (until: string, { check }: Action) => (check === null ? addDays(until, 1) : until)
 
-// Every time of a goal, the oldest first
-export const timesOf = ({ goal, known }: Read): ReadonlyArray<Time> =>
+// Every time of a goal, the oldest first; formsIn: how the forms of its actions are read
+export const timesOf = (
+  { goal, known }: Read,
+  formsIn: typeof formsOf = formsOf
+): ReadonlyArray<Time> =>
   pipe(
     spansOf(goal),
     Arr.flatMap(({ method, until }) =>
       Arr.flatMap(method.actions, (action) => {
-        const forms = formsOf(method, action)
+        const forms = formsIn(method, action)
         const last = goal.state.kind === 'open' ? known.today : goal.state.on
         const to = until === null ? last : lastOf(until, action)
         const span = { from: Arr.headNonEmpty(forms).action.from, to }

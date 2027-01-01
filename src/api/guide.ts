@@ -16,6 +16,9 @@ import {
   STANDARD_COFFEE_MG,
 } from '../caffeine/kinetics.ts'
 import { HIGH_MG, MIN_NIGHTS } from '../caffeine/sleep.ts'
+import { LEAST } from '../experiments/experiment.ts'
+import type { Metric } from '../experiments/experiment.ts'
+import { GAUGES } from '../experiments/reading.ts'
 import type { Feature } from '../features.ts'
 import { clock } from '../format.ts'
 import {
@@ -103,6 +106,10 @@ const WRITES: ReadonlyArray<Piece> = [
     "save_goal, save_milestone, start_method, adapt_action and log_goal write the user's goals, their milestones, methods, ticks and values"
   ),
   within(['game'], "save_season writes the user's seasons, what is kept of each included"),
+  within(
+    ['experiments'],
+    'save_experiment saves an experiment agreed with the user and decide_experiment writes what they decided of it'
+  ),
   within(['nutrition'], 'set_nutrition_plan writes the nutrition plan agreed with the user'),
   within(['nutrition'], 'set_supplements writes the supplements the user takes'),
   within(
@@ -174,6 +181,10 @@ Tables and views:
   ),
   within(['goals'], '\n- the goals are not in SQL: goals (file data/goals.json).'),
   within(['game'], '\n- the seasons are not in SQL: seasons (file data/seasons.json).'),
+  within(
+    ['experiments'],
+    '\n- the experiments are not in SQL: experiments (file data/experiments.json).'
+  ),
   within(
     ['nutrition'],
     "\n- the nutrition plan is not in SQL: nutrition_plan, and nutrition_today for a day's target and the weight trend against it (file data/nutrition/plan.json)."
@@ -281,6 +292,18 @@ seasons without id: head: the season under way, else the next one, else the last
 - choices: what a season may take, by ref: the goals, the races, the milestones; until: a race's own day, the day a milestone was reached or its goal closed, null while open. What is added must be open on the season's first day, and a milestone have a date (day); what a season already had stays, whatever became of it.
 seasons with an id, once it is over: focus; held, for each goal in front something was asked of: rate, the times held (done) out of those asked (due) over the season, each week read as for habit_anchored, no week making up for another, the days left at the end asked their share; unit: sessions when every action had a length in minutes, days when there was one action at a time, else times; changes: for each action of the last method followed, as of that method's own last day in the season (the goal's, once it is closed), its last change made after the first day, the two forms each over its last 14 days, before as it was asked on the first of them, after as on the last, when both can be told; another short version, step or check alone is no change, and is told beside one (what came after a change was not caused by it; more held of less asked is no progress). bosses. records: a goal's best week or longest session, a lift's heaviest load, reached in the season over an earlier, lesser one; a week counts by its Monday.`
 
+const { points, minutes, ms, bpm, steps, kg_a_week, percent, minutes_a_week, times_a_week } =
+  Rec.map(GAUGES, ({ least }) => least)
+const leastSaid = (metric: Metric) =>
+  `${LEAST[metric].before} before and ${LEAST[metric].during} during`
+
+const EXPERIMENTS = `An experiment (data/experiments.json) is one change tried on oneself over some days, judged by one measure against the days right before: title, intervention (what changes), hypothesis (what it is to tell), measure, from, days, baseline_days. One at a time. All of it is fixed as it is saved, and nothing is compared before its last day is over: until then its state gives counts alone. Never work its averages out on the way, with sql or another tool, nor say how it is going: what one sees then decides when one stops. No result is stored: it is worked out from the days at each read, so that a day put right later puts it right; the decision stays. Both periods are read the same way, over days that are over. The days of an illness are left out of both (ill), never those of a trip, nor of an injury but for a goal that needs the body. before and during are rounded once; gap is their difference.
+- sleep_score, sleep_h (in minutes), hrv, resting_hr: the average. A day has the night after it, the row of the next morning in daily: what changes on a day touches that night, not the one before.
+- steps: the average, a day without one left out. weight_slope: the slope of the first weigh-in of each day (Theil-Sen).
+- goal_adherence: the times done of those asked, each day by the method and the form it had, the day of a change as any other. goal_volume: what was given a week, in minutes, or in times once one of them had none. An action read from the night (bedtime, sleep_h) has the night after its day here too, and a day one of the actions has no data for is not counted. A goal asked less grows more regular without more being done: asked says so (less, more; null: the same, or more of one and less of another), by its times a week, its doses, their short versions and the bar of its checks (a later bedtime, fewer steps), never by an action made easier in words alone: read its volume too.
+The least measures: ${leastSaid('sleep_score')} for sleep_score, sleep_h, hrv and weight_slope, ${leastSaid('steps')} for the others; under it on a side, too_few. The threshold: ${points} points of sleep_score, ${minutes} min, ${ms} ms, ${bpm} bpm, ${steps} steps, ${kg_a_week} kg a week, ${percent} points of goal_adherence, ${minutes_a_week} min or ${times_a_week} time a week. says: keep, a gap of the threshold or more on the better side (more; less of resting_hr); drop, on the other; inconclusive, under it, and always for the weight, where neither side is better by itself. The threshold is the least gap worth a habit, never a proof nor a cause: where nothing changes, nights alone pass the sleep score's on the good side about one time in five over 14 days, one in seven over 28. Say « associated with », and ask what else changed. A reference that holds the days of an earlier experiment mixes both.
+The user decides: kept from the day after the last one, dropped at any time. move: on the day one is kept, judged by an open goal of a single action, when its words name one alone of the moments the app offers, that action and what adapt_action would write; null else.`
+
 const CAFFEINE = `Estimates, not measurements: caffeine left = Σ mg · 0.5^(hours since / ${HALF_LIFE_H}), with EFSA 2015's mean adult half-life of ${HALF_LIFE_H} h (anyone's own lies between ~2 and ~10 h). EFSA 2015's limits for a healthy adult: ${DAY_LIMIT_MG} mg a day, ${DOSE_LIMIT_MG} mg at once. Bedtime is tonight's from sleep_insights (its plan's tonight; bedtime_source kind 'tonight'), else ${clock(DEFAULT_BEDTIME_MIN)} in Paris while the nights are too few (kind 'default', with sleep_insights' reason). cutoff: the latest a standard ${STANDARD_COFFEE_MG} mg coffee is down to ${BEDTIME_LEFT_MG} mg at bedtime (bedtime − ${HALF_LIFE_H} h·log2(${STANDARD_COFFEE_MG}/${BEDTIME_LEFT_MG})), for a coffee alone; one_more: the same with what the body already holds counted, what the web app shows as "dernier café", null once it is behind now or when what is drunk already leaves more than ${BEDTIME_LEFT_MG} mg; rule_cutoff: Gardiner et al. 2023's meta-analysis, coffee at least ${RULE_HOURS} h before bed. Instants are UTC (at, time), each with its Paris clock (clock).
 log_caffeine: a drink with caffeine the user had ("un double expresso à 15h"): its kind, and its time when it was not just now. It is written to its own file in data/caffeine/ and shows on the web app's Café card and /cafe page. mg defaults to the kind's: ${Arr.join(
   Arr.map(DRINK_KINDS, (kind) => `${kind} ${DRINKS[kind].mg ?? '(give mg)'}`),
@@ -382,6 +405,7 @@ export const GUIDE_TOPICS = [
   'races',
   'goals',
   'progression',
+  'experiments',
   'caffeine',
   'pains',
   'blood',
@@ -423,6 +447,9 @@ const piecesOf = (topic: GuideTopic, on: ReadonlyArray<Feature>): ReadonlyArray<
     }
     case 'progression': {
       return [within(['game'], PROGRESSION), within(['game'], SEASONS)]
+    }
+    case 'experiments': {
+      return [within(['experiments'], EXPERIMENTS)]
     }
     case 'caffeine': {
       return [within(['caffeine'], CAFFEINE)]

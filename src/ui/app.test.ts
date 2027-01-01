@@ -122,7 +122,7 @@ describe('App', () => {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       assert.strictEqual(play.root.head().title, 'Réglages · Health')
       yield* play.expect(Locator.className('place-link')).toHaveCount(4)
-      yield* play.expect(HtmlLocator.role('switch')).toHaveCount(12)
+      yield* play.expect(HtmlLocator.role('switch')).toHaveCount(13)
       yield* play.expect(placeIn('day')).toHaveAttribute('href', '/')
       yield* play.expect(placeIn('meals')).toBeAbsent()
       // What lies ahead keeps the core's projections; the races open it on theirs
