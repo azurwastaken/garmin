@@ -223,7 +223,7 @@ export const MeasureForm = Html.component({
           }),
           h.p.class('kicker').children('En centimètres'),
           h.p.class('note').children('Renseigne seulement les mesures que tu as prises.'),
-          h.div.class('plate-fields').children(
+          h.div.class('dose-fields').children(
             Arr.map(PARTS, (part) =>
               FormField(h, {
                 label: PART_NAMES[part],

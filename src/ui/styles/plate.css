@@ -44,14 +44,8 @@
 }
 
 /* The figures, two by two */
-.plate-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: 12px;
-}
 @media (max-width: 359px) {
-  .plate-fields {
+  .plate-form .dose-fields {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -122,7 +122,7 @@ export const PhaseForm = Html.component({
         h.h2('Prise de poids'),
         h.p.class('kicker').children('Variation prévue en kg par semaine'),
         h.div
-          .class('plate-fields')
+          .class('dose-fields')
           .children(field('min', 'Minimum', min), field('max', 'Maximum', max)),
         h.p.class('note').children('La tendance sera comparée à cet intervalle.'),
         FormEnd(h, {

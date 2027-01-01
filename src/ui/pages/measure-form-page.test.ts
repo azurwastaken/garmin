@@ -49,7 +49,7 @@ const NAMES = [
   'Cuisse droite',
   'Hanches',
 ]
-const FIELDS = Locator.inside(Locator.className('plate-fields'), Locator.tag('label'))
+const FIELDS = Locator.inside(Locator.className('dose-fields'), Locator.tag('label'))
 const shows = (play: Play, values: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     assert.deepStrictEqual(

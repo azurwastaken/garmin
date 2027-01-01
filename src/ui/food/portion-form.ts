@@ -171,7 +171,7 @@ export const PortionForm = Html.component({
             ),
           h.p.class('kicker').children(basisOf(known)),
           h.div
-            .class('plate-fields')
+            .class('dose-fields')
             .children(
               Arr.map(FIGURES, ({ figure, name: label, unit }) =>
                 field(figure, `${label} (${unit})`)
