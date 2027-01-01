@@ -64,6 +64,16 @@ describe('the clock of a session', () => {
     expect(at(27)).toStrictEqual({ part: 'rest', total: 300, left: 30, worked: 1350 })
     expect(at(27.5)).toStrictEqual({ part: 'work', total: 2700, left: 1350, worked: 1350 })
     expect(at(50)).toStrictEqual({ part: 'work', total: 2700, left: 0, worked: 2700 })
+    // A work as long as its pause is not over with it
+    const five = freshOf(5, { rest: REST })
+    expect(
+      after(five, [
+        ['start', 0],
+        ['look', 8 * MIN],
+      ])
+    ).toStrictEqual(
+      StageJson.Running({ started: T0, part: 'work', since: T0 + 7.5 * MIN, done: 2.5 * MIN })
+    )
   })
 
   test('counts nothing while it is held, in the work or in the pause', () => {
@@ -200,6 +210,16 @@ describe('a session kept', () => {
     expect(taken('2026-12-25T07:00:00.000Z')).toStrictEqual(over)
     // The second night is not the first
     expect(at('2026-12-26T01:00:00.000Z')?._tag).toBe('Ended')
+    // Held in its pause: the first half of its work, never what the pause had run
+    const resting = kept(StageJson.Paused({ started, part: 'rest', done: MIN }))
+    expect(foundOf(resting, SINCE, Date.parse('2026-12-25T04:00:00.000Z'))?.stage).toStrictEqual(
+      endedAt(22.5 * MIN, started)
+    )
+    // Over before its night ended, it stays as it was, with the total it was sent with
+    const sent = endedAt(20 * MIN, started, 20)
+    expect(foundOf(kept(sent), SINCE, Date.parse('2026-12-25T07:00:00.000Z'))?.stage).toStrictEqual(
+      sent
+    )
   })
 
   test('is not found once its day is out of reach: its action begun again since, or a fortnight gone by', () => {

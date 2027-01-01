@@ -184,6 +184,13 @@ describe('a guided session', () => {
         )
       yield* play.expect(link('Retour')).toHaveAttribute('href', goalHref(PIANO))
       yield* play.expect(said).toHaveText('')
+      // Nothing was found: nothing says so
+      yield* play.expect(found).toBeAbsent()
+      // Its pause, put off and on again
+      for (const on of [false, true]) {
+        yield* play.click(toggle(/^Pause à mi-parcours/u))
+        yield* play.expect(toggle(/^Pause à mi-parcours/u)).toBeChecked(on)
+      }
       yield* play.click(button('Commencer'))
       yield* TestClock.adjust('10 minutes')
       yield* play.expect(clock).toHaveText(`Concentration${todo}35:00Temps restantPauseArrêter`)
@@ -192,6 +199,7 @@ describe('a guided session', () => {
         .toHaveText('Pendant la séanceSignal sonoreÀ la fin de chaque étapeTravail effectué 10:00')
       assert.isTrue(device.awake)
       yield* play.expect(said).toHaveText(`Concentration. ${todo}`)
+      yield* play.focus(button('Arrêter'))
       yield* TestClock.adjust('13 minutes')
       yield* play
         .expect(clock)
@@ -204,7 +212,11 @@ describe('a guided session', () => {
         .expect(Locator.inside(bar, Locator.tag('i')))
         .toHaveAttribute('style', '--share:10%')
       yield* play.expect(said).toHaveText('Pause du milieu. Cinq minutes pour souffler.')
+      assert.isTrue(device.awake)
+      // The focus is where it was, a button come before it
+      yield* play.expect(button('Arrêter')).toBeFocused()
       yield* play.click(button('Passer la pause'))
+      yield* play.expect(button('Pause')).toBeFocused()
       yield* play.expect(timer).toHaveText('22:30')
       yield* TestClock.adjust('1350 seconds')
       yield* play
@@ -220,6 +232,7 @@ describe('a guided session', () => {
       yield* play.expect(minutes).toHaveAttribute('inputmode', 'decimal')
       yield* play.expect(minutes).toHaveAttribute('autocomplete', 'off')
       yield* play.expect(sentence).toHaveAttribute('maxlength', '500')
+      yield* play.expect(sentence).toHaveAttribute('placeholder', 'Ce que je retiens…')
       yield* play.type(sentence, ' La main gauche suit. ')
       const { reads } = journal
       yield* play.click(note)
@@ -252,6 +265,8 @@ describe('a guided session', () => {
         .expect(Locator.className('dose-action'))
         .toHaveText('Séance retrouvéeLe minuteur est en pause. Reprends quand tu veux.')
       yield* again.expect(clock).toHaveText('Concentration35:00Minuteur en pause.ReprendreArrêter')
+      // A page loaded gives the focus to nothing
+      yield* again.expect(button('Reprendre')).toBeFocused(false)
       yield* TestClock.adjust('5 minutes')
       yield* again.expect(timer).toHaveText('35:00')
       yield* again.expect(said).toHaveText('')
@@ -272,6 +287,9 @@ describe('a guided session', () => {
       yield* play.click(button('Commencer'))
       yield* TestClock.adjust('5 minutes')
       yield* play.click(sound)
+      // A choice under way leaves the focus on its switch, and is nothing found
+      yield* play.expect(sound).toBeFocused()
+      yield* play.expect(found).toBeAbsent()
       const again = yield* HtmlPlay.make(GuidedPage, { route })
       yield* again.expect(sound).toBeChecked()
       yield* again.click(sound)
@@ -328,9 +346,10 @@ describe('a guided session', () => {
       yield* play.expect(heading('Séance écourtée')).toBeFocused()
       yield* play.click(note)
       yield* play.expect(minutes).toBeFocused()
-      yield* play.type(minutes, '5')
+      // The most a day has
+      yield* play.type(minutes, '1440')
       yield* play.click(note)
-      yield* play.expect(heading('5 min · Jouer')).toBeFocused()
+      yield* play.expect(heading('1\u202F440 min · Jouer')).toBeFocused()
     }).pipe(over(layer))
   })
 
@@ -548,6 +567,32 @@ describe('the minutes of a guided session', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('notes what was typed in its sentence, the journal turned off since', () => {
+    const { layer, tracker, journal } = hostOf(PLAYING, { kept })
+    const exercise = {
+      kind: 'focus',
+      name: 'Jouer',
+      goal: PIANO,
+      action: PLAY,
+      what: null,
+      dose: DOSE,
+      since: '2026-11-16',
+      days: [],
+    } as const
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(EVENING)
+      const play = yield* HtmlPlay.make(GuidedPlayer, { exercise, today: TODAY, journal: true })
+      yield* play.type(sentence, 'Lent.')
+      // Turned off in another window, the settings read again
+      play.root.setProps({ exercise, today: TODAY, journal: false })
+      yield* play.expect(sentence).toBeAbsent()
+      yield* play.click(note)
+      yield* play.expect(end).toHaveText('Séance notée20 min · JouerLent.Retour')
+      assert.deepStrictEqual(tracker.called, [tickOf(20)])
+      assert.deepStrictEqual(journal.notes, [{ day: TODAY, text: 'Lent.' }])
+    }).pipe(over(layer))
+  })
+
   // A journal that refuses its first sentence
   const refusing = () => {
     const first = cutFirst(1)
@@ -722,6 +767,7 @@ describe('the minutes of a guided session', () => {
       yield* play.click(button('Arrêter'))
       yield* play.click(button('Arrêter ici'))
       yield* play.expect(note).toHaveAttribute('aria-disabled', false)
+      yield* play.expect(minutes).toHaveAttribute('readonly', false)
       yield* play.click(note)
       // Held with its button: what is typed meanwhile would not be what is written
       yield* play.expect(minutes).toHaveAttribute('readonly', '')
@@ -839,6 +885,7 @@ describe('the minutes of a guided session', () => {
         yield* play.type(minutes, typed)
         yield* play.click(note)
         yield* play.expect(alert).toHaveText('Indique les minutes effectuées.')
+        yield* play.expect(minutes).toHaveValue(typed)
       }
       yield* play.click(leave)
       assert.isFalse(device.store.has(KEY))
@@ -878,8 +925,8 @@ describe('a guided session in two windows', () => {
       yield* TestClock.adjust('5 minutes')
       const two = yield* HtmlPlay.make(GuidedPage, { route })
       yield* two.expect(found).toExist()
-      // The first one sees it held within the second
-      yield* TestClock.adjust('1 second')
+      // The first one sees it held at its next look, a quarter of a second later
+      yield* TestClock.adjust('250 millis')
       yield* one.expect(Locator.text('Minuteur en pause.')).toExist()
       yield* one.expect(timer).toHaveText('40:00')
       // Held, or asking, it sees it taken up as well
@@ -1069,6 +1116,7 @@ describe('a breathing', () => {
             Locator.attr('aria-pressed', 'true')
           )
           yield* play.expect(cycles).toHaveText('4 · 4 · 4 · 4')
+          yield* play.expect(toggle(/^Mouvement du cercle/u)).toBeChecked()
           yield* play.click(button('5 · 5'))
           yield* play.expect(cycles).toHaveText('5 · 5')
           yield* play
@@ -1085,6 +1133,11 @@ describe('a breathing', () => {
             .expect(clock)
             .toHaveText(
               'RespirationInspire, bloque, expire, bloque.Inspire3 s02:07Temps restantPauseArrêter'
+            )
+          yield* play
+            .expect(side)
+            .toHaveText(
+              'Pendant la séanceMouvement du cercleLa consigne reste toujours écrite.Signal sonoreÀ chaque changement de phase'
             )
           // Its phase is read out as it changes, its seconds are not
           yield* play.expect(phase).toHaveText('Inspire')
@@ -1107,7 +1160,9 @@ describe('a breathing', () => {
       yield* again.expect(button('Commencer')).toExist()
       yield* again.click(button('5 · 5'))
       yield* again.click(button('Commencer'))
-      yield* TestClock.adjust('119 seconds')
+      yield* TestClock.adjust('5 seconds')
+      yield* again.expect(phase).toHaveText('Expire')
+      yield* TestClock.adjust('114 seconds')
       yield* again.expect(timer).toHaveText('00:01')
       yield* TestClock.adjust('1 second')
       yield* again.expect(heading('Séance terminée')).toExist()
