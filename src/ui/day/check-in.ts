@@ -132,7 +132,7 @@ const Time = <M>(
   time: {
     readonly icon: IconName
     readonly name: string
-    readonly when: string
+    readonly when: string | null
     readonly figure: string | null
   }
 ) =>
@@ -140,18 +140,21 @@ const Time = <M>(
     .class('check-in-time')
     .children(
       h.span.class('dose-emblem').children(Icon(h, time.icon, 20)),
-      h.div.children(h.strong(time.name), h.small(time.when)),
+      h.div.children(h.strong(time.name), time.when !== null && h.small(time.when)),
       time.figure !== null && h.b(time.figure)
     )
 
-// The night's bed and tomorrow's session, each when it is known; without one, no rest is said
+// The night's bed and tomorrow's session, each when it is known; without one, no rest is said. What the
+// title over them says already is not said again
 export const ComingTimes = <M>(
   h: Html.H<M>,
-  page: Pick<Arranged, 'features' | 'stage' | 'view'>
+  page: Pick<Arranged, 'features' | 'stage' | 'view'>,
+  title?: string
 ) => {
   const { today, tonight, check_in } = page.view
   const { day, next } = check_in
   const isAlone = isTimesAlone(page)
+  const unsaid = (when: string) => (when === title ? null : when)
   return (
     (tonight !== null || next !== null) &&
     h.div.class(isAlone ? 'card check-in-sheet' : 'card').children(
@@ -160,7 +163,7 @@ export const ComingTimes = <M>(
         Time(h, {
           icon: 'bed-double',
           name: 'Coucher prévu',
-          when: bedWhen(tonight.from, day !== today),
+          when: unsaid(bedWhen(tonight.from, day !== today)),
           figure: tonight.from,
         }),
       next !== null &&

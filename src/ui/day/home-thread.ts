@@ -190,7 +190,9 @@ const FigureLink = <M>(h: Html.H<M>, figure: Figure) =>
 
 export const HomeThread = <M>(h: Html.H<M>, page: Arranged) => {
   const { view, features, stage, asking } = page
-  const times = isShown(stage) && !isTimesAlone(page) && ComingTimes(h, page)
+  // Past midnight, nothing of the check-in's day is to come
+  const title = view.check_in.day === view.today ? 'À venir' : 'Cette nuit'
+  const times = isShown(stage) && !isTimesAlone(page) && ComingTimes(h, page, title)
   const { timed, free: all } = dayOf(view)
   const behind = (moment: Moment) => moment.state === 'done' || moment.state === 'missed'
   // A session missed is behind, with or without its hour
@@ -236,10 +238,7 @@ export const HomeThread = <M>(h: Html.H<M>, page: Arranged) => {
           .class('pane thread-pane')
           .attr('aria-label', 'Où tu en es')
           .children(
-            times !== false &&
-              h.section
-                .class('check-in-aside')
-                .children(h.h2(view.check_in.day === view.today ? 'À venir' : 'Cette nuit'), times),
+            times !== false && h.section.class('check-in-aside').children(h.h2(title), times),
             figures.length > 0 &&
               h.ul
                 .class('thread-figures')
