@@ -93,6 +93,8 @@ describe('the form', () => {
         'Glucides 37,7 g',
         'Lipides 4,6 g',
       ])
+      // A plain list: read out at each key, it would talk over the typing
+      yield* play.expect(Locator.inside(PAGE, HtmlLocator.role('status'))).toBeAbsent()
       yield* play.type(AMOUNT, '60')
       yield* play.submit(AMOUNT)
       yield* play.expect(notice).toHaveText('Aliment corrigé.')

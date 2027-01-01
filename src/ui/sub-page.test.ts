@@ -25,6 +25,7 @@ const field = (name: string) => HtmlLocator.label(name)
 const alert = HtmlLocator.role('alert')
 const AMOUNT = field('Quantité mangée (g)')
 const DIGITS = field('Chiffres sous les barres')
+const page = Locator.tag('main')
 
 const CODE = Result.getOrThrow(codeTyped('2012345678903'))
 const PRODUCT = {
@@ -71,18 +72,20 @@ const FORMS = [
   },
   {
     of: 'a product added',
-    url: SCAN,
+    // A past day, whose meal is asked
+    url: `${SCAN}?day=${YESTERDAY}`,
     server: diary,
     fill: (play: Play) =>
       Effect.gen(function* () {
         yield* play.type(DIGITS, CODE)
         yield* play.submit(DIGITS)
+        yield* play.click(HtmlLocator.role('radio', { name: 'Déjeuner' }))
         yield* play.type(AMOUNT, '125')
       }),
     send: button('Ajouter au repas'),
     call: 'LogFood',
     figures: 5,
-    to: '/repas?said=added',
+    to: `/repas?day=${YESTERDAY}&said=added`,
   },
   {
     of: 'the bounds of a gain',
@@ -120,7 +123,54 @@ const FORMS = [
 const ELSEWHERE = '/activities'
 const slow: Calls = { Activities: () => Effect.never }
 
+// Each of what is found there, one after the other
+const eachOf = (play: Play, found: Locator.Locator) =>
+  Arr.map(play.root.all(found), (_, index) =>
+    Locator.make(`${found.description}, number ${index}`, (root) =>
+      Arr.take(Arr.drop(found.all(root), index), 1)
+    )
+  )
+
 describe('a form', () => {
+  test.effect.each(FORMS)(
+    'on its way is sent once, and changes nothing whatever is pressed or typed on its page: $of',
+    ({ url, server, fill, send, call }) => {
+      let calls = 0
+      const { layer, history } = appOver(
+        url,
+        server({
+          [call]: () =>
+            Effect.suspend(() => {
+              calls += 1
+              return Effect.never
+            }),
+        })
+      )
+      const radio = Locator.attr('type', 'radio')
+      // The one chosen has no press of its own
+      const unchosen = Locator.make('a radio not chosen', (root) =>
+        Arr.filter(radio.all(root), ({ props }) => props?.['checked'] === false)
+      )
+      const fields = Locator.and(Locator.tag('input'), Locator.not(radio))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* fill(play)
+        yield* play.click(send)
+        const was = drawn(play, page)
+        const buttons = eachOf(play, Locator.inside(page, Locator.tag('button')))
+        for (const control of [...buttons, ...eachOf(play, Locator.inside(page, unchosen))]) {
+          yield* play.click(control)
+        }
+        for (const control of eachOf(play, Locator.inside(page, fields))) {
+          yield* play.type(control, '1')
+        }
+        assert.deepStrictEqual(drawn(play, page), was)
+        assert.strictEqual(calls, 1)
+        assert.deepStrictEqual(history.entries(), [url])
+      }).pipe(over(layer))
+    }
+  )
+
   test.effect.each(FORMS)(
     'answered on the way elsewhere moves nobody, and goes on if Back comes before that page: $of',
     ({ url, server, fill, send, to }) => {
@@ -221,7 +271,7 @@ test.effect.each(FORMS)(
 )
 
 describe('a form of figures', () => {
-  const form = Locator.inside(Locator.tag('main'), Locator.tag('form'))
+  const form = Locator.inside(page, Locator.tag('form'))
   // All but a date's
   const figures = Locator.inside(form, Locator.and(Locator.tag('input'), Locator.attr('inputmode')))
 
@@ -244,7 +294,6 @@ describe('a form of figures', () => {
 })
 
 describe('a page', () => {
-  const page = Locator.tag('main')
   const title = Locator.tag('h1')
 
   test.effect.each([
