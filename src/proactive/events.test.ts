@@ -40,7 +40,8 @@ const factsAt = (
 const wordOf = (event: CoachEvent) => {
   switch (event.reason) {
     case 'morning': {
-      return `morning: ${event.light}, ${event.session.name}, ${event.move_to ?? 'no day'}`
+      const beside = event.alone ? '' : ', beside another'
+      return `morning: ${event.light}, ${event.session.name}, ${event.move_to ?? 'no day'}${beside}`
     }
     case 'priority': {
       const { action, left, rate } = event
@@ -97,7 +98,7 @@ describe('the morning’s', () => {
     [
       'orange, an easy run then strength',
       { readings: ORANGE, planned: [EASY, RENFO] },
-      ['morning: orange, Renfo A, no day'],
+      ['morning: orange, Renfo A, no day, beside another'],
     ],
     [
       'red, a hard session',
@@ -109,7 +110,24 @@ describe('the morning’s', () => {
     [
       'red, a hard session then strength',
       { readings: RED, planned: [HARD, RENFO] },
-      [`morning: red, Seuil 3×10, ${TUESDAY}`, `morning: red, Renfo A, ${WEDNESDAY}`],
+      [
+        `morning: red, Seuil 3×10, ${TUESDAY}, beside another`,
+        `morning: red, Renfo A, ${WEDNESDAY}, beside another`,
+      ],
+    ],
+    [
+      'red, a hard session beside the programme’s own',
+      { readings: RED, planned: [HARD], morning: PROPOSAL },
+      [`morning: red, Seuil 3×10, ${TUESDAY}, beside another`],
+    ],
+    [
+      'red, a hard session once the strength is done',
+      {
+        readings: RED,
+        planned: [RENFO, HARD],
+        activities: [activity(1, '07:00', { sport: 'strength_training', minutes: 40 })],
+      },
+      [`morning: red, Seuil 3×10, ${TUESDAY}`],
     ],
     [
       'red, no day free for it',

@@ -132,6 +132,7 @@ describe('a message of the coach', () => {
     day: DAY,
     session: { id: 31, kind: 'quality', minutes: 50, name: 'Seuil' },
     move_to: addDays(DAY, 1),
+    alone: true,
   } as const
   const morning = messageOf(red, 'nudge')
   const draft = messageOf(red, 'drafts')

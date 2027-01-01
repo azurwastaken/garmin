@@ -37,6 +37,7 @@ const red = {
   day: DAY,
   session: { id: 31, kind: 'quality', minutes: 50, name: 'Seuil' },
   move_to: MORROW,
+  alone: true,
 } as const
 const draft = messageOf(red, 'drafts')
 // The evening of the day it is of, its session in the calendar; `kept`: once its owner keeps it today
@@ -62,7 +63,11 @@ const noonWith = (planned: MorningInputs['planned'], kept: number | null = null)
     kept,
   })
 const ofTwo = messageOf(
-  { ...red, session: { id: 11, kind: 'long', minutes: 75, name: 'Sortie longue' } },
+  {
+    ...red,
+    session: { id: 11, kind: 'long', minutes: 75, name: 'Sortie longue' },
+    alone: false,
+  },
   'drafts'
 )
 const session = messageOf(red, 'nudge')
@@ -282,6 +287,24 @@ describe('the coach’s messages', () => {
       }).pipe(over(layer))
     }
   )
+
+  test.effect('say which of two sessions has moved', () => {
+    const { layer } = serverOf([ofTwo], {
+      theme: 'refuge',
+      day: noonWith([RUN, LIFT]),
+      after: noonWith([LIFT, { ...RUN, id: 33, day: MORROW }]),
+    })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(CONFIRM)
+      yield* TestClock.adjust('4 seconds')
+      yield* play
+        .expect(queue)
+        .toHaveText('Séance déplacée · mardi 8 décembreSortie longue · 1 h 15')
+      yield* play.expect(Locator.text('Report conseillé · demain')).toBeAbsent()
+      yield* play.expect(SECOND).toHaveCount(1)
+    }).pipe(over(layer))
+  })
 
   test.effect('take away what was done with the last of them', () => {
     const { layer } = serverOf([draft, evening])

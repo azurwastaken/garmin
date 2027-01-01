@@ -30,7 +30,7 @@ type Act =
       readonly to: string
       readonly confirm: string
       readonly keep: string
-      readonly done: string
+      readonly done: { readonly title: string; readonly text: string }
     }
 
 export interface CoachMessage {
@@ -49,20 +49,25 @@ const lengthSaid = (before: string, minutes: number | null) =>
 
 // Red, and the decision names a day: the move, ready. Else the week's page, which says what to do
 const morningMessage = (event: MorningEvent, mode: Speaks): Omit<CoachMessage, 'reason'> => {
-  const { day, light, move_to: to, session } = event
+  const { alone, day, light, move_to: to, session } = event
   const { id, kind, minutes, name } = session
+  const named = `${sessionName(name)}${lengthSaid(' · ', minutes)}`
   return mode === 'drafts' && to !== null
     ? {
         title: 'Brouillon du coach',
         text: `Tu peux décaler la ${sessionSaid(kind)} prévue aujourd’hui.`,
         act: {
           kind: 'draft',
-          session: `${sessionName(name)}${lengthSaid(' · ', minutes)}`,
+          session: named,
           move: { schedule_id: id, name, from: day, to },
           to: Str.capitalize(longDay(to)),
           confirm: `Confirmer ${weekdayName(to)}`,
           keep: 'Garder aujourd’hui',
-          done: `Séance déplacée · ${longDay(to)}`,
+          done: {
+            title: `Séance déplacée · ${longDay(to)}`,
+            // Beside another one left today: which of them has moved
+            text: alone ? 'Tu as confirmé le brouillon du coach.' : named,
+          },
         },
       }
     : {

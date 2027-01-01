@@ -14,6 +14,7 @@ const morning = (extra: Partial<MorningEvent> = {}): MorningEvent => ({
   day: DAY,
   session: { id: 7, name: 'Seuil 3×10', kind: 'quality', minutes: 50 },
   move_to: null,
+  alone: true,
   ...extra,
 })
 const TUESDAY = '2026-12-08'
@@ -52,8 +53,16 @@ describe('the morning’s', () => {
         to: 'Mardi 8 décembre',
         confirm: 'Confirmer mardi',
         keep: 'Garder aujourd’hui',
-        done: 'Séance déplacée · mardi 8 décembre',
+        done: {
+          title: 'Séance déplacée · mardi 8 décembre',
+          text: 'Tu as confirmé le brouillon du coach.',
+        },
       },
+    })
+    // Beside another one left today, once moved: which of them it was
+    expect(messageOf({ ...moved, alone: false }, 'drafts').act).toMatchObject({
+      session: 'Seuil 3×10 · 50\u00A0min',
+      done: { title: 'Séance déplacée · mardi 8 décembre', text: 'Seuil 3×10 · 50\u00A0min' },
     })
     expect(messageOf(moved, 'nudge').act.kind).toBe('link')
     expect(messageOf(morning({ light: 'red' }), 'drafts').act.kind).toBe('link')

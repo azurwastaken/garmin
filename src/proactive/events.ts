@@ -24,6 +24,8 @@ export interface MorningEvent {
   readonly day: string
   readonly session: Pick<MorningSession, 'kind' | 'minutes' | 'name'> & { readonly id: number }
   readonly move_to: string | null
+  // No other session is left today
+  readonly alone: boolean
 }
 
 // A goal in front whose week needs each of the days left, today first
@@ -58,7 +60,8 @@ const morningEvents = (facts: CoachFacts): ReadonlyArray<MorningEvent> => {
     return []
   }
   const { light } = verdict
-  return Arr.flatMap(leftOf(morning), ({ session: { id, kind, minutes, name }, decided }) =>
+  const left = leftOf(morning)
+  return Arr.flatMap(left, ({ session: { id, kind, minutes, name }, decided }) =>
     id === null || decided === undefined || decided.action === 'do'
       ? []
       : [
@@ -68,6 +71,7 @@ const morningEvents = (facts: CoachFacts): ReadonlyArray<MorningEvent> => {
             day,
             session: { id, kind, minutes, name },
             move_to: decided.move_to,
+            alone: left.length === 1,
           },
         ]
   )

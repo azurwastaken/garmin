@@ -19,6 +19,8 @@ import { MoveWorkout, reasonOf } from './move-form.ts'
 // The coach's messages over the day, one at a time (src/proactive/words.ts): each leads to what it speaks
 // of, or holds a change that only its own button applies. Closed or followed, it is over for today.
 
+const DoneJson = Schema.Struct({ title: Schema.String, text: Schema.String })
+
 // The call goes on when its link leaves the page
 export class CloseMessage extends UiRpc.CommandService<CloseMessage>()('coach/CloseMessage', {
   group: WebRpcs,
@@ -48,7 +50,7 @@ const QueueMessage = UiSchema.TaggedEnum({
   ClickedClose: ClosingJson.fields,
   ClickedMove: {},
   SucceededClose: {},
-  SucceededMove: { reason: ReasonJson, done: Schema.String },
+  SucceededMove: { reason: ReasonJson, done: DoneJson },
   Failed: { of: ReasonJson, why: Schema.String },
   Arrived: {},
 })
@@ -122,7 +124,7 @@ export const CoachQueue = Html.component({
   name: 'CoachQueue',
   props: Schema.Struct({ messages: Json<DayView['coach']>() }),
   // done: the change applied, said over what comes next until another message is closed
-  model: Schema.Struct({ stage: StageJson, done: Schema.NullOr(Schema.String) }),
+  model: Schema.Struct({ stage: StageJson, done: Schema.NullOr(DoneJson) }),
   message: QueueMessage,
   restore: false,
 }).make({
@@ -195,8 +197,8 @@ export const CoachQueue = Html.component({
               .ref(Told)
               .class('said-done')
               .attrs({ role: 'status', tabindex: '-1' })
-              .children(Icon(h, 'circle-check', 18), done),
-            h.p.class('sub').children('Tu as confirmé le brouillon du coach.')
+              .children(Icon(h, 'circle-check', 18), done.title),
+            h.p.class('sub').children(done.text)
           ),
       first !== undefined &&
         h.section
