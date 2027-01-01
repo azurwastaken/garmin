@@ -7,11 +7,10 @@ import { HtmlLocator } from 'effect/ui/html/testing'
 import { Locator } from 'effect/ui/testing'
 
 import { over } from '../../test/over.ts'
-import { Refused } from '../api/rpcs.ts'
 import { codeTyped } from '../food/code.ts'
 
 import { appOver, diaryOf, OATS, opened, TODAY, YESTERDAY, YOGHURT } from './food/testing.ts'
-import { LATEST, weightOf } from './nutrition/testing.ts'
+import { BEFORE, LATEST, weightOf } from './nutrition/testing.ts'
 import { drawn } from './testing.ts'
 
 // What holds of every page opened from another, over each of them: one title, and a form that waits for
@@ -25,6 +24,8 @@ const field = (name: string) => HtmlLocator.label(name)
 const alert = HtmlLocator.role('alert')
 const AMOUNT = field('Quantité mangée (g)')
 const DIGITS = field('Chiffres sous les barres')
+const SAVE = button('Enregistrer')
+const CANCEL = button('Annuler')
 const page = Locator.tag('main')
 
 const CODE = Result.getOrThrow(codeTyped('2012345678903'))
@@ -45,28 +46,49 @@ const PART = `${LIST}/waist`
 
 const diary = (calls: Calls) =>
   diaryOf([OATS, YOGHURT], {}, { FindProduct: () => Effect.succeed(PRODUCT), ...calls })
-const weight = (calls: Calls) => weightOf({ sheets: [LATEST] }, calls)
+const weight = (calls: Calls) => weightOf({ sheets: [LATEST, BEFORE] }, calls)
 
-// Each form: how it is filled, then sent, the call it makes, how many figures it asks for, and where it goes
-// once answered
+// A made-up server, and how the form over it is filled
+const filled =
+  <Server>(
+    server: (calls: Calls) => Server,
+    fill: (play: Play, given: Server) => ReturnType<Play['type']>
+  ) =>
+  (calls: Calls) => {
+    const given = server(calls)
+    return { ...given, fill: (play: Play) => fill(play, given) }
+  }
+
+// Each form: how it is filled, then sent, how many figures it asks for, and where it goes once answered
 const FORMS = [
   {
     of: 'a food put right',
     url: EDIT,
-    server: diary,
-    fill: (play: Play) => play.type(AMOUNT, '60'),
-    send: button('Enregistrer'),
-    call: 'EditFood',
+    server: filled(diary, (play) => play.type(AMOUNT, '60')),
+    send: SAVE,
+    figures: 5,
+    to: '/repas?said=edited',
+  },
+  {
+    of: 'a food changed in another window',
+    url: EDIT,
+    server: filled(diary, (play, { server }) =>
+      Effect.gen(function* () {
+        yield* play.type(AMOUNT, '60')
+        server.rows = [{ ...OATS, amount: 80, kcal: 304 }, YOGHURT]
+        yield* play.click(SAVE)
+        yield* play.type(AMOUNT, '70')
+      })
+    ),
+    send: SAVE,
     figures: 5,
     to: '/repas?said=edited',
   },
   {
     of: 'a meal copied',
     url: AGAIN,
-    server: diary,
-    fill: () => Effect.void,
+    server: filled(diary, () => Effect.void),
     send: button('Refaire ce repas'),
-    call: 'RepeatMeal',
     figures: 0,
     to: '/repas?said=repeated&meal=breakfast',
   },
@@ -74,54 +96,81 @@ const FORMS = [
     of: 'a product added',
     // A past day, whose meal is asked
     url: `${SCAN}?day=${YESTERDAY}`,
-    server: diary,
-    fill: (play: Play) =>
+    server: filled(diary, (play) =>
       Effect.gen(function* () {
         yield* play.type(DIGITS, CODE)
         yield* play.submit(DIGITS)
         yield* play.click(HtmlLocator.role('radio', { name: 'Déjeuner' }))
         yield* play.type(AMOUNT, '125')
-      }),
+      })
+    ),
     send: button('Ajouter au repas'),
-    call: 'LogFood',
     figures: 5,
     to: `/repas?day=${YESTERDAY}&said=added`,
   },
   {
     of: 'the bounds of a gain',
     url: PHASE,
-    server: weight,
-    fill: (play: Play) => play.type(field('Maximum'), '0,3'),
-    send: button('Enregistrer'),
-    call: 'SetGain',
+    server: filled(weight, (play) =>
+      Effect.gen(function* () {
+        yield* play.type(field('Minimum'), '0,1')
+        yield* play.type(field('Maximum'), '0,3')
+      })
+    ),
+    send: SAVE,
     figures: 2,
     to: '/nutrition',
   },
   {
     of: 'a sheet saved',
     url: SHEET,
-    server: weight,
-    fill: (play: Play) => play.type(field('Taille'), '76'),
-    send: button('Enregistrer'),
-    call: 'SaveMeasurements',
+    server: filled(weight, (play) =>
+      Effect.gen(function* () {
+        yield* play.type(field('Jour'), BEFORE.day)
+        yield* play.type(field('Taille'), '76')
+      })
+    ),
+    send: SAVE,
     figures: 8,
     to: `${LIST}?said=saved`,
   },
+] as const
+
+// What a form asks in its place, before it erases: « Annuler » gives the form back
+const QUESTIONS = [
   {
     of: 'a sheet erased',
     url: SHEET,
-    server: weight,
-    fill: (play: Play) => play.click(button('Effacer les mesures du 28 décembre')),
+    server: filled(weight, (play) => play.click(button('Effacer les mesures du 28 décembre'))),
     send: button('Effacer les 8 mesures'),
-    call: 'EraseMeasurements',
-    figures: 0,
+    to: `${LIST}?day=${LATEST.day}&said=erased`,
+  },
+  {
+    of: 'a sheet changed in another window, erased',
+    url: SHEET,
+    server: filled(weight, (play, { server }) =>
+      Effect.gen(function* () {
+        yield* play.click(button('Effacer les mesures du 28 décembre'))
+        server.sheets = [{ day: LATEST.day, waist: 76, hips: 95 }, BEFORE]
+        yield* play.click(button('Effacer les 8 mesures'))
+      })
+    ),
+    send: button('Effacer les 2 mesures'),
     to: `${LIST}?day=${LATEST.day}&said=erased`,
   },
 ] as const
+const SENT = [...FORMS, ...QUESTIONS]
 
 // Another page, whose data never come: the form stays on screen a second (PATIENCE of app.ts)
 const ELSEWHERE = '/activities'
 const slow: Calls = { Activities: () => Effect.never }
+
+// What the page shows, but what is wrong with what was sent
+const wrong = Locator.and(alert, Locator.className('error'))
+const shown = (play: Play) => {
+  const said = drawn(play, wrong)
+  return Arr.filter(drawn(play, page), (line) => !Arr.contains(said, line))
+}
 
 // Each of what is found there, one after the other
 const eachOf = (play: Play, found: Locator.Locator) =>
@@ -132,20 +181,10 @@ const eachOf = (play: Play, found: Locator.Locator) =>
   )
 
 describe('a form', () => {
-  test.effect.each(FORMS)(
+  test.effect.each(SENT)(
     'on its way is sent once, and changes nothing whatever is pressed or typed on its page: $of',
-    ({ url, server, fill, send, call }) => {
-      let calls = 0
-      const { layer, history } = appOver(
-        url,
-        server({
-          [call]: () =>
-            Effect.suspend(() => {
-              calls += 1
-              return Effect.never
-            }),
-        })
-      )
+    ({ url, server: of, send }) => {
+      const { layer, history, server, fill } = appOver(url, of({}))
       const radio = Locator.attr('type', 'radio')
       // The one chosen has no press of its own
       const unchosen = Locator.make('a radio not chosen', (root) =>
@@ -155,8 +194,11 @@ describe('a form', () => {
       return Effect.gen(function* () {
         const play = yield* opened
         yield* fill(play)
-        yield* play.click(send)
         const was = drawn(play, page)
+        const { writes } = server
+        server.write = '1 hour'
+        yield* play.click(send)
+        assert.deepStrictEqual(drawn(play, page), was)
         const buttons = eachOf(play, Locator.inside(page, Locator.tag('button')))
         for (const control of [...buttons, ...eachOf(play, Locator.inside(page, unchosen))]) {
           yield* play.click(control)
@@ -165,23 +207,50 @@ describe('a form', () => {
           yield* play.type(control, '1')
         }
         assert.deepStrictEqual(drawn(play, page), was)
-        assert.strictEqual(calls, 1)
+        assert.strictEqual(server.writes, writes + 1)
         assert.deepStrictEqual(history.entries(), [url])
       }).pipe(over(layer))
     }
   )
 
-  test.effect.each(FORMS)(
+  test.effect.each(SENT)(
+    'answered, stays as it was until the next page shows, pressed again in vain: $of',
+    ({ url, server: of, send, to }) => {
+      const { layer, history, server, fill } = appOver(url, of({}))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* fill(play)
+        const was = drawn(play, page)
+        const { writes } = server
+        server.write = '1 second'
+        // Longer than a form, then a page, waits for its data
+        server.read = '1 minute'
+        yield* play.click(send)
+        for (const _ of Arr.range(1, 30)) {
+          if (Arr.isReadonlyArrayNonEmpty(play.root.all(send))) {
+            assert.deepStrictEqual(drawn(play, page), was)
+            yield* play.expect(send).toHaveAttribute('aria-disabled', 'true')
+            yield* play.click(send)
+          }
+          yield* TestClock.adjust('500 millis')
+        }
+        yield* play.expect(send).toBeAbsent()
+        assert.strictEqual(server.writes, writes + 1)
+        assert.deepStrictEqual(history.entries(), [to])
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect.each(SENT)(
     'answered on the way elsewhere moves nobody, and goes on if Back comes before that page: $of',
-    ({ url, server, fill, send, to }) => {
-      const given = server(slow)
-      const { layer, history } = appOver(url, given)
+    ({ url, server: of, send, to }) => {
+      const { layer, history, server, fill } = appOver(url, of(slow))
       const at = () => history.entries()[history.index()]
       return Effect.gen(function* () {
         const play = yield* opened
         const router = yield* Router.Router
-        given.server.write = '200 millis'
         yield* fill(play)
+        server.write = '200 millis'
         yield* play.click(send)
         yield* router.navigate(ELSEWHERE)
         yield* TestClock.adjust('400 millis')
@@ -194,91 +263,120 @@ describe('a form', () => {
     }
   )
 
-  test.effect.each(FORMS)(
-    'refused, it says why and is sent again by the next press, the focus on it: $of',
-    ({ url, server, fill, send, call }) => {
-      let calls = 0
-      const { layer } = appOver(
-        url,
-        server({
-          [call]: () =>
-            Effect.suspend(() => {
-              calls += 1
-              return calls === 1
-                ? Effect.fail(new Refused({ status: 500, message: 'boom' }))
-                : Effect.never
-            }),
-        })
-      )
+  test.effect.each(SENT)(
+    'refused, it says why, the rest as it was, and is sent again by the next press: $of',
+    ({ url, server: of, send }) => {
+      const { layer, server, fill } = appOver(url, of({}))
       return Effect.gen(function* () {
         const play = yield* opened
         yield* fill(play)
-        yield* play.expect(alert).toBeAbsent()
+        const was = drawn(play, page)
+        const { writes } = server
+        server.refusal = 'boom'
         yield* play.click(send)
-        yield* play.expect(alert).toHaveText('boom')
+        yield* play.expect(wrong).toHaveText('boom')
         yield* play.expect(send).toBeFocused()
+        assert.deepStrictEqual(shown(play), was)
+        server.write = '1 hour'
         yield* play.click(send)
-        yield* play.expect(alert).toBeAbsent()
         yield* play.expect(send).toHaveAttribute('aria-disabled', 'true')
         yield* play.expect(send).toBeFocused()
-        assert.strictEqual(calls, 2)
+        assert.deepStrictEqual(drawn(play, page), was)
+        assert.strictEqual(server.writes, writes + 2)
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect.each(SENT)(
+    'is left as it was by Back before another page shows, to be sent: $of',
+    ({ url, server: of, send, to }) => {
+      const { layer, history, fill } = appOver(url, of(slow))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        const router = yield* Router.Router
+        yield* fill(play)
+        const was = drawn(play, page)
+        yield* router.navigate(ELSEWHERE)
+        yield* TestClock.adjust('400 millis')
+        yield* router.back
+        yield* TestClock.adjust('5 seconds')
+        assert.deepStrictEqual(drawn(play, page), was)
+        yield* play.click(send)
+        yield* play.expect(send).toBeAbsent()
+        assert.strictEqual(history.entries()[history.index()], to)
       }).pipe(over(layer))
     }
   )
 
   test.effect.each(FORMS)(
-    'is left as it was by Back before another page shows, to be sent: $of',
-    ({ url, server, fill, send, to }) => {
-      const { layer, history } = appOver(url, server(slow))
+    'left while it is sent, is come back to as it was, to be sent again: $of',
+    ({ url, server: of, send }) => {
+      const { layer, server, fill } = appOver(url, of(slow))
       return Effect.gen(function* () {
         const play = yield* opened
         const router = yield* Router.Router
         yield* fill(play)
-        yield* router.navigate(ELSEWHERE)
-        yield* TestClock.adjust('400 millis')
-        yield* router.back
-        yield* TestClock.adjust('5 seconds')
+        const was = drawn(play, page)
+        server.write = '1 hour'
         yield* play.click(send)
+        yield* router.navigate(ELSEWHERE)
+        yield* TestClock.adjust('2 seconds')
         yield* play.expect(send).toBeAbsent()
-        // What was typed went with it: a form left as it was goes back, and says nothing
-        assert.strictEqual(history.entries()[history.index()], to)
+        yield* router.back
+        yield* play.expect(send).toHaveAttribute('aria-disabled', false)
+        assert.deepStrictEqual(drawn(play, page), was)
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect.each(FORMS)(
+    'left by « Annuler », sends nothing and stays as it was until the next page shows: $of',
+    ({ url, server: of, send }) => {
+      const { layer, server, fill } = appOver(url, of({}))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* fill(play)
+        const was = drawn(play, page)
+        const { writes } = server
+        // What the page before shows is read again on the way
+        yield* TestClock.adjust('2 minutes')
+        server.read = '1 minute'
+        yield* play.click(CANCEL)
+        assert.deepStrictEqual(drawn(play, page), was)
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(send).toBeAbsent()
+        assert.strictEqual(server.writes, writes)
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect.each(QUESTIONS)(
+    'asked before it erases, is given back by « Annuler », nothing sent: $of',
+    ({ url, server: of, send }) => {
+      const { layer, server, fill } = appOver(url, of({}))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* fill(play)
+        const { writes } = server
+        yield* play.click(CANCEL)
+        yield* play.expect(send).toBeAbsent()
+        yield* play.expect(SAVE).toExist()
+        assert.strictEqual(server.writes, writes)
       }).pipe(over(layer))
     }
   )
 })
 
-test.effect.each(FORMS)(
-  '« Annuler » of a form sends nothing: $of',
-  ({ url, server, fill, call }) => {
-    let calls = 0
-    const { layer } = appOver(
-      url,
-      server({
-        [call]: () =>
-          Effect.suspend(() => {
-            calls += 1
-            return Effect.never
-          }),
-      })
-    )
-    return Effect.gen(function* () {
-      const play = yield* opened
-      yield* fill(play)
-      yield* play.click(button('Annuler'))
-      assert.strictEqual(calls, 0)
-    }).pipe(over(layer))
-  }
-)
-
 describe('a form of figures', () => {
+  const ASKED = Arr.filter(FORMS, ({ figures: count }) => count > 0)
   const form = Locator.inside(page, Locator.tag('form'))
   // All but a date's
   const figures = Locator.inside(form, Locator.and(Locator.tag('input'), Locator.attr('inputmode')))
 
-  test.effect.each(Arr.filter(FORMS, ({ figures: count }) => count > 0))(
+  test.effect.each(ASKED)(
     'asks for numbers alone, and says itself what is wrong with them: $of',
-    ({ url, server, fill, figures: count }) => {
-      const { layer } = appOver(url, server({}))
+    ({ url, server: of, figures: count }) => {
+      const { layer, fill } = appOver(url, of({}))
       return Effect.gen(function* () {
         const play = yield* opened
         yield* fill(play)
@@ -288,6 +386,51 @@ describe('a form of figures', () => {
         }
         // Without it, the browser would stop the press before the form is heard
         yield* play.expect(form).toHaveAttribute('novalidate', '')
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect.each(ASKED)(
+    'keeps in each field what was typed there, whatever is typed in the others: $of',
+    ({ url, server: of }) => {
+      const { layer, fill } = appOver(url, of({}))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* fill(play)
+        const fields = eachOf(play, figures)
+        const typed = Arr.map(fields, (_, index) => String(index + 1))
+        for (const [one, value] of Arr.zip(fields, typed)) {
+          yield* play.type(one, value)
+        }
+        assert.deepStrictEqual(
+          Arr.map(play.root.all(figures), ({ props }) => props?.['value']),
+          typed
+        )
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect.each(ASKED)(
+    'wrong, marks the first that is, the rest as it was typed, and is not sent: $of',
+    ({ url, server: of, send }) => {
+      const { layer, server, fill } = appOver(url, of({}))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* fill(play)
+        const fields = eachOf(play, figures)
+        for (const one of fields) {
+          yield* play.type(one, 'x')
+        }
+        const was = drawn(play, page)
+        const { writes } = server
+        yield* play.click(send)
+        yield* play.expect(wrong).toExist()
+        assert.deepStrictEqual(shown(play), was)
+        assert.deepStrictEqual(
+          Arr.map(play.root.all(figures), ({ attrs }) => attrs?.['aria-invalid']),
+          Arr.map(fields, (_, index) => (index === 0 ? 'true' : undefined))
+        )
+        assert.strictEqual(server.writes, writes)
       }).pipe(over(layer))
     }
   )

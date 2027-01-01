@@ -123,8 +123,9 @@ export const OLDEST: Entry = {
 type Calls = Parameters<typeof apiOf>[0]
 type Sent<Tag extends keyof Calls> = Parameters<NonNullable<Calls[Tag]>>[0]
 
-// Its sheets, its plan, its food, how long a read and a write take and whether it reads at all change as a
-// test says; a call of the test's own takes the place of its answer
+// Its sheets, its plan, its food, how long a read and a write take, whether it reads at all and what it
+// refuses a write with change as a test says, its writes counted; a call of the test's own takes the place of
+// its answer
 export const weightOf = (
   initial: {
     readonly sheets?: ReadonlyArray<Entry>
@@ -143,7 +144,19 @@ export const weightOf = (
     read: Duration.Input
     write: Duration.Input
     down: boolean
-  } = { sheets: [], plan: TURNING, food: [], read: 0, write: 0, down: false, ...initial }
+    refusal: string | null
+    writes: number
+  } = {
+    sheets: [],
+    plan: TURNING,
+    food: [],
+    read: 0,
+    write: 0,
+    down: false,
+    refusal: null,
+    writes: 0,
+    ...initial,
+  }
 
   const answered = <A>(read: () => A) =>
     Effect.suspend(() =>
@@ -151,13 +164,15 @@ export const weightOf = (
         ? Effect.fail(new Refused({ status: 500, message: 'The server could not answer.' }))
         : Effect.delay(Effect.sync(read), server.read)
     )
-  const written = <A>(change: () => Result.Result<A, string>) =>
-    Effect.suspend(() =>
-      Result.match(change(), {
+  const written = <A>(change: () => Result.Result<A, string>) => {
+    server.writes += 1
+    return Effect.suspend(() =>
+      Result.match(server.refusal === null ? change() : Result.fail(server.refusal), {
         onFailure: (message) => Effect.fail(new Refused({ status: 400, message })),
         onSuccess: Effect.succeed,
       })
     ).pipe(Effect.delay(server.write))
+  }
   // The sheets' file changed by the core
   const filed = <A>({ next, answer }: Changed<ReadonlyArray<Entry>, A>) => {
     server.sheets = next

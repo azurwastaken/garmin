@@ -116,8 +116,9 @@ const rowOf = (day: string, { nutrients, ...item }: FoodItem): FoodEntry => ({
   fat_g: nutrients?.fat_g ?? null,
 })
 
-// Its rows, its today, the meal of its clock, how long a read and a write take and whether it reads at
-// all change as a test says; a call of the test's own takes the place of its answer
+// Its rows, its today, the meal of its clock, how long a read and a write take, whether it reads at all and
+// what it refuses a write with change as a test says, its writes counted; a call of the test's own takes the
+// place of its answer
 export const diaryOf = (
   initial: ReadonlyArray<FoodEntry>,
   view: Partial<FoodDayView> = {},
@@ -134,20 +135,32 @@ export const diaryOf = (
     read: Duration.Input
     write: Duration.Input
     down: boolean
-  } = { rows: initial, today: TODAY, meal: 'lunch', read: 0, write: 0, down: false }
+    refusal: string | null
+    writes: number
+  } = {
+    rows: initial,
+    today: TODAY,
+    meal: 'lunch',
+    read: 0,
+    write: 0,
+    down: false,
+    refusal: null,
+    writes: 0,
+  }
 
   const isOwn = (row: FoodEntry, day: string) => row.day === day && isInstant(row.id)
   // A day's file changed by the core, at noon in Paris; Yazio's foods are in none
   const written = <A>(
     day: string,
     change: (file: DayFile) => Result.Result<Changed<DayFile, A>, string>
-  ) =>
-    Effect.suspend(() => {
+  ) => {
+    server.writes += 1
+    return Effect.suspend(() => {
       const items = Arr.map(
         Arr.filter(server.rows, (row) => isOwn(row, day)),
         itemOf
       )
-      const result = change({ day, items })
+      const result = server.refusal === null ? change({ day, items }) : Result.fail(server.refusal)
       if (Result.isFailure(result)) {
         return Effect.fail(new Refused({ status: 400, message: result.failure }))
       }
@@ -158,6 +171,7 @@ export const diaryOf = (
       ]
       return Effect.succeed(answer)
     }).pipe(Effect.delay(server.write))
+  }
   const noon = (day: string) => ({ clock: '12:00', at: Date.parse(`${day}T11:00:00.000Z`) })
 
   const layer = apiOf({
