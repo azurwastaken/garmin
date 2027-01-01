@@ -8,6 +8,8 @@ import { DeleteFact, SaveFact } from './commands.ts'
 // Back never opens a form of « À mon sujet » that is done. The page puts the list in its entry of the history,
 // but the browser lets one change only the entry one is at: that of a form left while it is sent, for the list
 // or for another page, is changed once it is come back to. What waits for that outlives the page.
+// shortcut: it goes once the browser loads another page again, after which Back opens the form with its words; keep
+// which are done in the browser's storage if that is ever met
 
 // The writes of the forms. They follow the router, which the tests of one page do without: so the app gives them
 // beside PagesLayer, not in it
