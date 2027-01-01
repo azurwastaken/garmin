@@ -292,8 +292,8 @@ caffeine_vs_sleep: each night fully tracked (from the second day after the first
 // What a pinned pain's kind and when mean
 const MORNING = `morning_check: the home page's « Ce matin », one answer for the web and the MCP. Its parts: verdict (today's night against the 28 nights before: HRV and resting HR each off its normal once past its limit, the larger of a floor (4 ms, 3 bpm) and one SD; green with both in, orange with one off, a measure missing or Garmin's recovery over 12 h, red with both off; no-night before the sync, too-few under 7 nights), sleep (the sleep analysis's plan: last night, the 7-night debt, tonight's bedtime), pains (body map, the last ${PAIN_DAYS} days, worst ${PAIN_CAP}/10 or more; zone by the anatomy model's region: lower_limb, trunk (the back, the neck, the chest, the abdomen) or unloaded (the head and the arms, which a run does not load), unknown counts as lower_limb; trend: its latest note against the one before it), status (the heaviest period active: ill, injured, travel, holiday), today and tomorrow (the calendar, typed as the nutrition plan types a day; each session easy, quality, long or strength, done once a session of its sport is; tomorrow.blocked: an illness or an injury covers that day), strength (the programme's session, its moves).
 The decision, per session still to do, the first rule that matches (rule is its id), the day's action the heaviest (do < lighten < swap_easy < rest):
-- ill: rest, moved to the next free day after the illness (any illness; the symptoms are not recorded).
-- red: rest, moved to the next free day.
+- ill: rest, to move to the next free day after the illness (any illness; the symptoms are not recorded).
+- red: rest, to move to the next free day.
 - injured-run: no run (rest, not moved).
 - pain-stop: a lower-limb pain at ${PAIN_STOP}/10 or more on its latest report: no run (Silbernagel 2007's ceiling).
 - injured-strength: lighten, sparing the region of the pains noted; with none noted, ask the athlete what to avoid before loading.
@@ -306,7 +306,7 @@ The decision, per session still to do, the first rule that matches (rule is its 
 - A head or arm pain changes no run; it lightens strength like any other (pain-strength).
 - plan: do.
 Every run done with a lower-limb, back or trunk pain carries the stop cue (stop past ${PAIN_CAP}/10). why: the status, the winning rules' lines, then every pain of ${PAIN_CAP}/10 or more whatever rule won. sessions[].lighter: the lightened strength session exercise by exercise (sets kept, swapped with their regression and why), the session player's.
-The next free day: within ${MOVE_WITHIN_DAYS} days, nothing planned (one workout a day: two sessions moved get two days), no illness or injury, never the day before a quality or long session; a quality or long session never the day after one either, and strength min_hours_apart (rounded up to days) from another strength session. An easy session is skipped, not moved. Nothing planned: rest (an easy outing at most). Sources and thresholds: src/morning/decision.ts.`
+move_to, the next free day, is advice: the session stays on its day until move_workout moves it. The next free day: within ${MOVE_WITHIN_DAYS} days, nothing planned (one workout a day: two sessions moved get two days), no illness or injury, never the day before a quality or long session; a quality or long session never the day after one either, and strength min_hours_apart (rounded up to days) from another strength session. An easy session is skipped, not moved. Nothing planned: rest (an easy outing at most). Sources and thresholds: src/morning/decision.ts.`
 
 // What nutrition_today and schedule_strength do with a status period, while today is on
 const NUTRITION_PERIOD = `

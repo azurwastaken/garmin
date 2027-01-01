@@ -468,6 +468,11 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(texts['supplements']).toContain('checked against their adult upper limit (EFSA)')
         expect(texts['pains']).toContain('vive = sharp')
         expect(texts['sync']).toContain('the next hourly run')
+        // A day the morning names is advice: read there, no session has moved
+        expect(texts['morning']).toContain(
+          'the session stays on its day until move_workout moves it'
+        )
+        expect(texts['morning']).not.toContain('rest, moved')
         // The thresholds of the code itself
         for (const steps of [
           '5, 10, 18, 26, 36, 50, 66, 84, 100',
