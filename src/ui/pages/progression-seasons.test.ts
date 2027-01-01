@@ -282,6 +282,14 @@ describe('the others', () => {
     }).pipe(page())
   )
 
+  test.effect('leave those after the next folded once the next one was saved', () =>
+    Effect.gen(function* () {
+      const play = yield* shown({ season: LAKE.id, said: 'changed' })
+      yield* play.expect(editOf('Retour au lac')).toHaveAttribute('autofocus', '')
+      yield* play.expect(editOf('Sur les sentiers')).toBeAbsent()
+    }).pipe(page())
+  )
+
   test.effect('open on one that is over', () =>
     Effect.gen(function* () {
       const play = yield* shown({ season: SPRING.id, said: 'changed' })

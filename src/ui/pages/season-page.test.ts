@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Deferred, Effect, Layer, Option } from 'effect'
+import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -823,19 +824,49 @@ describe('leaving', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('moves nobody with a save answered once one has left its form', () => {
+  // Two minutes on the form, the page before is read again: the app keeps the form on screen meanwhile
+  const later = (calls: Calls = {}) => {
+    let isBack = false
+    const { history, layer } = at('/progression', {
+      Progression: () => Effect.suspend(() => (isBack ? Effect.never : Effect.succeed(VIEW))),
+      ...calls,
+    })
+    const back = Effect.gen(function* () {
+      yield* TestClock.adjust('2 minutes')
+      isBack = true
+      yield* (yield* Router.Router).back
+    })
+    return { history, layer, back }
+  }
+
+  test.effect('moves nobody with a deletion answered once Back has left its form', () => {
     const answer = Deferred.makeUnsafe<Season>()
-    const { history, layer } = at('/progression', { SaveSeason: () => Deferred.await(answer) })
+    const { history, layer, back } = later({ DeleteSeason: () => Deferred.await(answer) })
     return Effect.gen(function* () {
       const play = yield* opened
       const router = yield* Router.Router
       yield* router.navigate(`${FORM}?${query(WINTER.id)}`)
-      yield* play.submit(name)
-      yield* router.back
+      yield* play.click(button('Supprimer la saison'))
+      yield* play.click(Locator.inside(removal, button('Supprimer la saison')))
+      yield* back
       yield* Deferred.succeed(answer, WINTER)
-      yield* play.expect(title('Progression')).toExist()
+      yield* play.expect(title('La saison a été supprimée.')).toExist()
       assert.deepStrictEqual(history.entries(), ['/progression', `${FORM}?${query(WINTER.id)}`])
       assert.strictEqual(history.index(), 0)
+    }).pipe(over(layer))
+  })
+
+  test.effect('moves nobody with « Annuler » pressed once Back has left its form', () => {
+    const { history, layer, back } = later()
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* router.navigate('/progression?said=changed')
+      yield* router.navigate(`${FORM}?${query(WINTER.id)}`)
+      yield* back
+      yield* play.click(button('Annuler'))
+      yield* play.expect(title('Modifier la saison')).toExist()
+      assert.strictEqual(history.index(), 1)
     }).pipe(over(layer))
   })
 
