@@ -317,6 +317,8 @@ describe('an entry left open', () => {
       yield* play.click(short)
       server.today = NEXT
       yield* TestClock.adjust('5 minutes')
+      // « Annuler » is gone with that day, its write still on its way
+      yield* play.expect(button('Fait (45 min)')).toBeFocused()
       yield* play.focus(other)
       yield* TestClock.adjust('5 minutes')
       yield* play.expect(said).toHaveText('Jeudi 24 décembre. 10 min')
