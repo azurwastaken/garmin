@@ -16,9 +16,14 @@ export const REST_ADVISED = 'Repos conseillé. '
 // As its row names it
 const nameOf = ({ name }: Named) => quoted(sessionName(name))
 
-// A session kept today against the advice, by its kind beside another
-const stillPlanned = (kept: Named, others: ReadonlyArray<Named>) =>
-  `Ta ${Arr.isReadonlyArrayEmpty(others) ? 'séance' : sessionSaid(kept.kind)} est toujours prévue aujourd’hui. Le repos reste conseillé.`
+// A session kept today against the advice: by its kind beside another, by its name when they are of the
+// same kind
+const stillPlanned = (kept: Named, others: ReadonlyArray<Named>) => {
+  const mine = Arr.some(others, ({ kind }) => kind === kept.kind)
+    ? `La séance ${nameOf(kept)}`
+    : `Ta ${Arr.isReadonlyArrayEmpty(others) ? 'séance' : sessionSaid(kept.kind)}`
+  return `${mine} est toujours prévue aujourd’hui. Le repos reste conseillé.`
+}
 
 // « Tu peux reporter « Sortie longue » à demain et sauter « Footing ». »
 const canDo = (sessions: ReadonlyArray<SessionDecision>, today: string) => {

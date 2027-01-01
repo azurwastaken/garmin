@@ -1338,6 +1338,13 @@ describe('a rest in the home’s words, and a session kept against it', () => {
       ],
     ],
     [
+      'the first of two of one kind',
+      inCalendar(THRESHOLD, HILLS),
+      14,
+      'La séance «\u00A0Seuil 3×10\u00A0» est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux reporter «\u00A0Côtes courtes\u00A0» au jeudi 10 décembre.',
+      ['Seuil 3×10 · 50 min', 'Côtes courtes · Report conseillé · jeudi 10 décembre'],
+    ],
+    [
       'none, one to move beside an easy one',
       inCalendar(RUN, EASY),
       null,
