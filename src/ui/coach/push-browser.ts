@@ -36,8 +36,7 @@ export interface PushBrowserService {
   readonly unsubscribe: Effect.Effect<void, PushFailed>
 }
 
-const canPush = () =>
-  'serviceWorker' in navigator && 'PushManager' in globalThis && 'Notification' in globalThis
+const canPush = () => 'PushManager' in globalThis && 'Notification' in globalThis
 
 const current = Effect.gen(function* () {
   const registration = yield* step(() => navigator.serviceWorker.getRegistration())
