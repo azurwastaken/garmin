@@ -116,6 +116,10 @@
   --hill: #d9b47c;
   /* Over the golden lake where a phone veils it */
   --honey: #ffbe70;
+  /* The home's lantern: its flame, its heart, its rays */
+  --flame: var(--honey);
+  --flame-heart: var(--accent);
+  --flame-ray: var(--accent);
   --horizon: linear-gradient(var(--dusk), var(--hill) 62%, var(--page));
   --lake-wide: url('/themes/refuge/dawn-wide.webp');
   --lake-square: url('/themes/refuge/dawn-square.webp');

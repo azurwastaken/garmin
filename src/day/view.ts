@@ -57,6 +57,7 @@ export interface DayInput {
   readonly caffeine: CaffeineToday | null
   readonly things: Things | null
   readonly goals: ReadonlyArray<GoalView> | null
+  readonly lantern: DayView['lantern']
   readonly races: ReadonlyArray<ListedRace> | null
 }
 
@@ -498,6 +499,7 @@ export const dayViewOf = (input: DayInput): DayView => {
       garmin: input.garmin,
       tomorrow: todayOn ? tomorrowOf(morning, input.facts.planned) : null,
       streak: streakOfGoals(open),
+      lit: input.lantern !== null,
     }),
     moments,
     anytime,
@@ -512,6 +514,7 @@ export const dayViewOf = (input: DayInput): DayView => {
     }),
     race,
     goals: Arr.map(open, goalOf),
+    lantern: input.lantern,
     status: morning.status,
     garmin: input.garmin,
     notes: input.notes,

@@ -1,4 +1,5 @@
 import type { Instant } from '../caffeine/intake.ts'
+import type { Lantern } from '../game/lantern.ts'
 import type { ActionDay } from '../goals/adherence.ts'
 import type { Dose } from '../goals/goal.ts'
 import type { SessionKind } from '../morning/decision.ts'
@@ -188,6 +189,8 @@ export interface DayView {
   readonly race: DayRace | null
   // The open ones
   readonly goals: ReadonlyArray<DayGoal>
+  // null: the part `game` is off, or nothing feeds it
+  readonly lantern: Lantern | null
   // Ill, injured, away
   readonly status: StatusPeriod | null
   readonly garmin: DayGarmin

@@ -15,6 +15,7 @@ import {
   UnwellButton,
 } from './hello.ts'
 import { LakeCards } from './home-lake.ts'
+import { LanternFigure } from './lantern.ts'
 
 // The home page as a board, for whoever likes their data: everything at a glance. A compact head
 // (the hello, the coach's words with the one thing to do beside them), the day as a band of 24
@@ -45,6 +46,7 @@ export const HomeBoard = <M>(
   theme: Theme
 ) => [
   Head(h, view),
+  LanternFigure(h, view.lantern),
   // Refuge composes its own under the lake: the programme and the reminders on paper
   ...(theme === 'refuge'
     ? [LakeCards(h, { key: 'lake', props: { features } })]

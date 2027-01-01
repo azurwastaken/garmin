@@ -67,6 +67,8 @@ export interface BriefInput {
   readonly tomorrow: Tomorrow | null
   // The longest run of days an action of an open goal was kept, from five
   readonly streak: { readonly text: string; readonly days: number } | null
+  // The home's lantern stands under these words: it says the days in a row
+  readonly lit: boolean
 }
 
 export interface Tomorrow {
@@ -512,8 +514,8 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
     nothingFromTheWatch(input) && (input.part === 'afternoon' || input.part === 'evening')
       ? [CONNECT, ...lines]
       : lines
-  // A streak only where there is room for it, never beside an illness or the night (at night, or
-  // once the bed is now)
+  // A streak only where there is room for it, never beside an illness, the lantern or the night (at
+  // night, or once the bed is now)
   const night = input.part === 'night' || isNow(input.moments, 'bed')
   return night || input.status?.kind === 'ill'
     ? asked
@@ -522,7 +524,7 @@ const linesOf = (input: BriefInput): ReadonlyArray<Line | null> => {
           Arr.filter(asked, (line) => line !== null),
           3
         ),
-        streakLine(input.streak),
+        input.lit ? null : streakLine(input.streak),
       ]
 }
 

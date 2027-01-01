@@ -47,6 +47,10 @@
   --day-ink: #8f3f08;
   --day-tint: #f7efe9;
   --day-on: #ffffff;
+  /* The home's lantern: its flame, its heart, its rays */
+  --flame: var(--day);
+  --flame-heart: color-mix(in srgb, var(--day) 24%, white);
+  --flame-ray: var(--day-ink);
   --sport: #255b9c;
   --sport-ink: #255b9c;
   --sport-tint: #edf1f6;

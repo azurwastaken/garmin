@@ -16,6 +16,7 @@ import {
   Status,
   UnwellButton,
 } from './hello.ts'
+import { LanternFigure } from './lantern.ts'
 import { momentVerb } from './moment-look.ts'
 import { dayOf, MomentMark } from './moments-list.ts'
 import { figuresOf, goalsSaid, pastSaid } from './thread-words.ts'
@@ -202,6 +203,7 @@ export const HomeThread = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArr
       h.div.class('thread-column').children(
         h.header.class('hello').children(Greeting(h, view)),
         Status(h, view),
+        LanternFigure(h, view.lantern),
         h.ol
           .class('thread')
           .attr('aria-label', 'Le fil du jour')

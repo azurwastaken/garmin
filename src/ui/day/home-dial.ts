@@ -7,6 +7,7 @@ import type { Feature } from '../../features.ts'
 import { DayCards } from './day-cards.ts'
 import { DayDial } from './dial-turner.ts'
 import { Hello, Journal, UnwellButton } from './hello.ts'
+import { LanternFigure } from './lantern.ts'
 import { dayOf, DoneFold, MomentRows } from './moments-list.ts'
 
 // The home page as a dial: the coach's words, the day in the hand with the one thing to do now, the
@@ -46,6 +47,7 @@ const Thread = <M>(h: Html.H<M>, view: DayView) => {
 
 export const HomeDial = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Feature>) => [
   ...Hello(h, view),
+  LanternFigure(h, view.lantern),
   h.div
     .class('day-board')
     .children(DayDial(h, { key: view.today, props: { view } }), Thread(h, view)),

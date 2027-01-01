@@ -1,6 +1,7 @@
-import { Array as Arr, String as Str } from 'effect'
+import { Array as Arr, Effect, String as Str } from 'effect'
 
 import { addDays, earlierDay, mondayOf, nightBefore } from '../days.ts'
+import { Database } from '../db.ts'
 import { fmt, numberWord } from '../format.ts'
 import {
   daysIn,
@@ -16,6 +17,7 @@ import { awayDays, restingDays } from '../goals/facts.ts'
 import { formsOf, spansOf } from '../goals/goal.ts'
 import { timesOf } from '../goals/practice.ts'
 import type { StatusPeriod } from '../morning/status.ts'
+import { Statuses } from '../morning/statuses.ts'
 
 // The lantern of the home: how many days were held in a row up to today, worked out again at each read.
 // It is never put out: a day missed leaves its ember.
@@ -141,3 +143,27 @@ export const litDays = (reads: LanternReads): ReadonlyArray<DayState> => {
   }
   return Arr.map(daysIn(span), stateOn)
 }
+
+// goals null, meals false: their part is off; nothing feeds the lantern when both are
+export const lantern = Effect.fnUntraced(function* (from: {
+  readonly wall: Wall
+  readonly goals: ReadonlyArray<Read> | null
+  readonly meals: boolean
+}) {
+  const { wall, goals, meals } = from
+  if (goals === null && !meals) {
+    return null
+  }
+  const { sql } = yield* Database
+  const noted = meals
+    ? yield* sql<{ day: string }>`SELECT day FROM food UNION SELECT day FROM meals`
+    : []
+  return lanternOf(
+    litDays({
+      wall,
+      goals: goals ?? [],
+      meals: new Set(Arr.map(noted, ({ day }) => day)),
+      statuses: yield* Statuses.use((service) => service.list),
+    })
+  )
+})

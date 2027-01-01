@@ -447,7 +447,7 @@ one. A part that is off has no page, no link, no MCP tool, no REST route and no 
 | `blood`     | `/bilans`, the blood tests and their tools                                                                                                  |
 | `memory`    | `/memoire`, its box and what is due on the home page, the memory tools                                                                      |
 | `goals`     | `/objectifs`, the day's actions on the home page, the goal tools                                                                            |
-| `game`      | `/progression`: the levels, the records, the feats and the seasons, `progression`, `seasons`, `save_season`                                 |
+| `game`      | `/progression`: the levels, the records, the feats and the seasons, the home page's lantern, `progression`, `seasons`, `save_season`        |
 
 The home page comes in three arrangements, over the same day: a **board** (every figure at a glance),
 a **dial** (24 hours as a clock, the thing to do now at its centre) and a **thread** (the coach's words,

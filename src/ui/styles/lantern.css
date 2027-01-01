@@ -1,0 +1,39 @@
+/* The lantern of the home, beside its sentence: its flame, its heart and its rays are each theme's tokens */
+.lantern {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 144px;
+  margin: 0;
+}
+.lantern-lamp {
+  flex: none;
+  width: 38%;
+  max-width: 168px;
+  color: var(--ink);
+}
+.lantern-lamp stop {
+  stop-color: var(--flame);
+}
+.lantern-lamp stop.ray {
+  stop-color: var(--flame-ray);
+}
+.lantern-lamp .body {
+  fill: var(--flame);
+}
+.lantern-lamp .heart {
+  fill: var(--flame-heart);
+}
+.lantern-lamp .edge {
+  stroke: var(--flame);
+}
+.lantern-lamp .ray {
+  stroke: var(--flame-ray);
+}
+.lantern > figcaption {
+  max-width: 15ch;
+  color: var(--ink);
+  font: var(--voice-weight) clamp(24px, 3vw, 34px) / 1.1 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  text-wrap: balance;
+}
