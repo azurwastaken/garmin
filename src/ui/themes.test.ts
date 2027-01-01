@@ -1160,7 +1160,7 @@ layer(Project.layer)((test) => {
             ),
             Arr.map((d) => `${Arr.join(d.within, ' › ')} { ${d.property}: ${d.value} }`)
           )
-        ).toStrictEqual(['.coach-message > p { max-width: 38em }'])
+        ).toStrictEqual(['@media (min-width: 760px) › .coach-message > p { max-width: 38em }'])
       })
     )
 

@@ -21,10 +21,6 @@
   gap: 8px;
   border-inline-start: 4px solid var(--place-ink);
 }
-/* As wide as the cards under it, its lines as long as they read */
-.coach-message > p {
-  max-width: 38em;
-}
 .coach-message-head {
   display: flex;
   align-items: center;
@@ -142,6 +138,10 @@
   .coach-queue,
   .coach-prefs {
     --beat: 16px;
+  }
+  /* As wide as the cards under it, its lines as long as they read */
+  .coach-message > p {
+    max-width: 38em;
   }
   .coach-prefs:not([data-off]) {
     grid-template-columns: minmax(0, 1.35fr) minmax(288px, 1fr);
