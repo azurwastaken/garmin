@@ -189,7 +189,7 @@ export const Decided = <M>(
   trial: ExperimentView,
   props: {
     readonly note: string | null
-    // Why a decision taken here was refused: another device's came first
+    // Why a write of it here was refused: another device came first
     readonly refusal: string | null
     readonly follow: Follow<M> | null
   }
