@@ -55,11 +55,15 @@ const prefsOf = ({ way, address, ...rest }: Draft): CoachPrefs => ({
   way: way === 'ntfy' ? { kind: way, address } : { kind: way },
 })
 
+const FieldJson = Schema.Literals(['address', 'quiet_from', 'quiet_to'])
+type Field = typeof FieldJson.Type
+
 const SaveJson = UiSchema.TaggedEnum({
   Idle: {},
   Saving: {},
   Saved: {},
-  Failed: { reason: Schema.String },
+  // field: the one to put right, null for what the server or the browser refused
+  Failed: { field: Schema.NullOr(FieldJson), reason: Schema.String },
 })
 
 const PrefsMessage = UiSchema.TaggedEnum({
@@ -337,7 +341,7 @@ const PushState = (h: H, browser: Browser) => {
   }
 }
 
-const Frequency = (h: H, draft: Draft, quiet: boolean) => {
+const Frequency = (h: H, draft: Draft, quiet: boolean, wrong: Field | null) => {
   const changed = (some: Partial<Draft>) => PrefsMessage.Changed({ draft: { ...draft, ...some } })
   return h.div.class('card').children(
     h.h3('Fréquence'),
@@ -369,7 +373,11 @@ const Frequency = (h: H, draft: Draft, quiet: boolean) => {
         'Silence de',
         h.input
           .ref(From)
-          .attrs({ type: 'time', name: 'quiet_from' })
+          .attrs({
+            type: 'time',
+            name: 'quiet_from',
+            'aria-invalid': wrong === 'quiet_from' ? 'true' : undefined,
+          })
           .value(draft.quiet_from)
           .on('input', ({ value }) => changed({ quiet_from: value }))
       ),
@@ -377,7 +385,11 @@ const Frequency = (h: H, draft: Draft, quiet: boolean) => {
         'Jusqu’à',
         h.input
           .ref(To)
-          .attrs({ type: 'time', name: 'quiet_to' })
+          .attrs({
+            type: 'time',
+            name: 'quiet_to',
+            'aria-invalid': wrong === 'quiet_to' ? 'true' : undefined,
+          })
           .value(draft.quiet_to)
           .on('input', ({ value }) => changed({ quiet_to: value }))
       )
@@ -387,7 +399,19 @@ const Frequency = (h: H, draft: Draft, quiet: boolean) => {
   )
 }
 
-const Way = (h: H, draft: Draft, browser: Browser, failed: CoachView['failed']) =>
+const Way = (
+  h: H,
+  draft: Draft,
+  {
+    browser,
+    failed,
+    wrong,
+  }: {
+    readonly browser: Browser
+    readonly failed: CoachView['failed']
+    readonly wrong: Field | null
+  }
+) =>
   h.div.class('card').children(
     Options(h, {
       name: 'coach-way',
@@ -401,7 +425,11 @@ const Way = (h: H, draft: Draft, browser: Browser, failed: CoachView['failed']) 
         'Adresse de ton serveur ntfy',
         h.input
           .ref(Address)
-          .attrs({ type: 'url', placeholder: 'https://ntfy.example/mon-coach' })
+          .attrs({
+            type: 'url',
+            placeholder: 'https://ntfy.example/mon-coach',
+            'aria-invalid': wrong === 'address' ? 'true' : undefined,
+          })
           .value(draft.address)
           .on('input', ({ value }) => PrefsMessage.Changed({ draft: { ...draft, address: value } }))
       ),
@@ -471,9 +499,9 @@ export const CoachPrefsForm = Html.component({
                 Command.afterRefetch(REFETCH_BUDGET)
               )
             )
-          : $.evolve({ save: SaveJson.Failed({ reason: lacking.message }) }).run(
-              FOCUS[lacking.field]
-            )
+          : $.evolve({
+              save: SaveJson.Failed({ field: lacking.field, reason: lacking.message }),
+            }).run(FOCUS[lacking.field])
       },
       // What was changed while it was on its way is kept, and still to be saved
       SucceededSave: () =>
@@ -510,7 +538,7 @@ export const CoachPrefsForm = Html.component({
       },
       Failed: ({ reason }) =>
         $.evolve({
-          save: SaveJson.Failed({ reason }),
+          save: SaveJson.Failed({ field: null, reason }),
           browser: browser._tag === 'Asking' ? BrowserJson.Off() : browser,
         }),
     })
@@ -524,6 +552,7 @@ export const CoachPrefsForm = Html.component({
         ]),
       onSuccess: ({ value: { prefs, quiet, devices, failed } }) => {
         const { save } = model
+        const wrong = save._tag === 'Failed' ? save.field : null
         const draft = model.draft ?? draftOf(prefs)
         const isOff = draft.mode === 'off'
         // Known to the server too, or it is to be asked for again
@@ -561,10 +590,10 @@ export const CoachPrefsForm = Html.component({
                     h.p.class('sub').children('Un même rappel ne revient pas dans la journée.'),
                   ])
               ),
-              !isOff && Frequency(h, draft, quiet)
+              !isOff && Frequency(h, draft, quiet, wrong)
             ),
             h.div.children(
-              !isOff && Way(h, draft, browser, failed),
+              !isOff && Way(h, draft, { browser, failed, wrong }),
               ErrorLine(h, save._tag === 'Failed' ? save.reason : null),
               save._tag === 'Saved' && Status(h, 'circle-check', 'Réglages enregistrés.'),
               h.div.class('coach-actions').children(
