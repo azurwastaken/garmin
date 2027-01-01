@@ -12,6 +12,7 @@ import { instantOf } from '../../caffeine/intake.ts'
 import type { Feature } from '../../features.ts'
 import type { Facts } from '../../profile/fact.ts'
 import { App } from '../app.ts'
+import { goalsTrackerOf, WALKING } from '../goals/testing.ts'
 import {
   BATCH,
   BREAK,
@@ -571,4 +572,52 @@ describe('À mon sujet', () => {
       }).pipe(over(layer))
     }
   )
+
+  test.effect('has « Dis-moi » name what is kept once a first fact is', () => {
+    const box = { about: false }
+    const SayBox = () =>
+      Effect.sync(() => ({ assistant: true, features: ['memory' as const], about: box.about }))
+    const { layer } = appAt(`${LIST}?form=add`, [], { calls: { SayBox } })
+    return Effect.gen(function* () {
+      const play = yield* open
+      const note = Locator.className('ask-sent')
+      yield* play.press('/')
+      yield* play.type(HtmlLocator.role('textbox', { name: 'Dis-moi' }), 'je peux courir ?')
+      yield* play
+        .expect(note)
+        .toHaveText(/^Ta question, tes séances et ce que tu as noté partent chez Claude\./u)
+      yield* play.type(field, 'Je cours le matin.')
+      box.about = true
+      yield* play.click(button('Ajouter'))
+      yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
+      yield* play
+        .expect(note)
+        .toHaveText(/ce que tu gardes à ton sujet \(santé comprise\) partent chez Claude\./u)
+    }).pipe(over(layer))
+  })
+
+  test.effect('has the goals say what is kept leaves, once a first fact is', () => {
+    const box = { about: false }
+    const goals = goalsTrackerOf([WALKING])
+    const Goals = () => Effect.map(goals.calls.Goals(), (view) => ({ ...view, about: box.about }))
+    const { layer } = appAt('/objectifs', [], { calls: { ...goals.calls, Goals } })
+    const note = Locator.className('ask-sent')
+    return Effect.gen(function* () {
+      const play = yield* open
+      yield* play
+        .expect(note)
+        .toHaveText(
+          /^Ton objectif, ses chiffres, ta méthode et celles déjà essayées, avec ton suivi, partent/u
+        )
+      yield* goTo(`${LIST}?form=add`)
+      yield* play.type(field, 'Je cours le matin.')
+      box.about = true
+      yield* play.click(button('Ajouter'))
+      yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
+      yield* goTo('/objectifs')
+      yield* play
+        .expect(note)
+        .toHaveText(/avec ton suivi et ce que tu gardes à ton sujet \(sauf la santé\), partent/u)
+    }).pipe(over(layer))
+  })
 })
