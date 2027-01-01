@@ -118,6 +118,9 @@ const first = Locator.make('the first of the buttons', (root) =>
   )
 )
 
+// From one tap to the next, when the two are not a double one
+const aMoment = TestClock.adjust('400 millis')
+
 const sessionLink = (name: string) => HtmlLocator.role('link', { name })
 const SESSION = AppRoute.Guided.href({ search: { goal: PIANO, action: PLAY } })
 
@@ -204,6 +207,7 @@ describe('the entry of a dose', () => {
       yield* play.expect(said).toHaveText('Fait. 45 min')
       yield* play.expect(button('Annuler')).toBeFocused()
       yield* play.expect(button('Fait (45 min)')).toBeAbsent()
+      yield* aMoment
       yield* play.click(button('Annuler'))
       yield* play.expect(state).toBeAbsent()
       yield* play.expect(said).toHaveText('Saisie annulée.')
@@ -312,6 +316,7 @@ describe('the entry of a dose', () => {
       yield* play.expect(said).toHaveText('')
       yield* play.expect(button('Annuler')).toHaveAttribute('aria-disabled', 'true')
       yield* play.expect(button('Annuler')).toBeFocused()
+      yield* aMoment
       yield* play.click(button('Annuler'))
       yield* TestClock.adjust('1 second')
       assert.lengthOf(tracker.called, 1)
@@ -387,6 +392,35 @@ const networkOf = () => {
   return { network, calls, elsewhere, layer }
 }
 
+test.effect('takes a double tap for one, whatever its second falls on', () => {
+  const { network, layer } = networkOf()
+  const short = button('Court (10 min)')
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(Page, PROPS)
+    // « Annuler » comes over the end of « Court »
+    yield* play.click(short)
+    yield* TestClock.adjust('399 millis')
+    yield* play.click(undo)
+    yield* play.expect(state).toHaveText('Sauvé · 10 minLa journée compte.')
+    yield* TestClock.adjust('1 millis')
+    yield* play.click(undo)
+    // « … » and the end of « Court » come under « Annuler »
+    yield* play.click(more)
+    yield* play.expect(more).toHaveAttribute('aria-expanded', 'false')
+    yield* play.click(short)
+    yield* play.expect(state).toBeAbsent()
+    yield* aMoment
+    // « Valider » stays once refused
+    yield* play.click(more)
+    yield* play.type(other, '30')
+    network.writes = 'refused'
+    yield* play.click(button('Valider'))
+    network.writes = 'good'
+    yield* play.click(button('Valider'))
+    yield* play.expect(alert).toHaveText('Refusé.')
+  }).pipe(over(layer))
+})
+
 describe('what was written of a day not read again', () => {
   test.effect('stays, and the focus with it, while the next reading is late, then cut', () => {
     const { network, layer } = networkOf()
@@ -404,6 +438,7 @@ describe('what was written of a day not read again', () => {
       yield* play.expect(said).toHaveText('Saisie annulée.')
       yield* play.expect(state).toBeAbsent()
       yield* play.expect(whole).toBeFocused()
+      yield* aMoment
       yield* play.click(button('Court (10 min)'))
       yield* play.expect(state).toHaveText('Sauvé · 10 minLa journée compte.')
       yield* play.expect(undo).toBeFocused()
@@ -440,6 +475,7 @@ describe('what was written of a day not read again', () => {
       network.reads = 'cut'
       yield* play.click(whole)
       network.writes = 'refused'
+      yield* aMoment
       yield* play.click(undo)
       yield* play.expect(alert).toHaveText('Refusé.')
       yield* play.expect(state).toHaveText('Fait · 45 minCible atteinte')
@@ -456,6 +492,7 @@ describe('what was written of a day not read again', () => {
       network.reads = 'good'
       network.writes = 'refused'
       network.answers = '6 minutes'
+      yield* aMoment
       yield* play.click(undo)
       yield* elsewhere(20)
       yield* TestClock.adjust('6 minutes')
@@ -647,6 +684,7 @@ describe('a reading that changes the row', () => {
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Page, PROPS)
       yield* play.click(whole)
+      yield* aMoment
       yield* play.click(undo)
       yield* again
       yield* play.expect(said).toHaveText('Saisie annulée.')

@@ -235,6 +235,7 @@ describe('the days of an action with a dose', () => {
       yield* play.expect(button('Descendre à 40 min')).toExist()
       yield* play.click(button('Court (10 min)'))
       yield* play.expect(advice).toBeAbsent()
+      yield* TestClock.adjust('1 second')
       yield* play.click(button('Annuler'))
       yield* play.expect(button('Descendre à 40 min')).toExist()
     }).pipe(over(layer))

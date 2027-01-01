@@ -159,6 +159,8 @@ const elsewhere = field('Dis-moi')
 const state = Locator.className('dose-complete')
 const said = HtmlLocator.role('status')
 const alert = HtmlLocator.role('alert')
+// From one tap to the next, when the two are not a double one
+const aMoment = TestClock.adjust('400 millis')
 
 describe('an entry left open', () => {
   test.effect(
@@ -251,6 +253,7 @@ describe('an entry left open', () => {
       yield* play
         .expect(field('Autre durée (min), jeudi 24 décembre'))
         .toHaveAttribute('readonly', '')
+      yield* aMoment
       yield* play.click(whole)
       yield* play.click(more)
       yield* play.click(button('Valider'))
@@ -340,6 +343,7 @@ describe('a question under a day already noted', () => {
         yield* play.click(button('Annuler'))
         yield* play.expect(state).toBeAbsent()
         yield* play.expect(other).toHaveValue('20')
+        yield* aMoment
         yield* play.click(button('Valider'))
         assert.strictEqual(amountOn(server, TODAY), 20)
       }).pipe(over(layer))
@@ -380,6 +384,7 @@ describe('a question under a day already noted', () => {
       yield* play.click(button('Annuler'))
       yield* play.expect(state).toBeAbsent()
       server.writes = '1 second'
+      yield* aMoment
       yield* play.click(button('Valider'))
       // « Annuler » is gone with what it took back
       yield* play.expect(button('Fait (45 min)')).toBeFocused()
