@@ -268,6 +268,23 @@ describe('a screen applied', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('the first one of a goal whose action is longer than a title', () => {
+    const method = PLAYING.method && {
+      ...PLAYING.method,
+      actions: Arr.map(PLAYING.method.actions, (action) => ({
+        ...action,
+        text: Str.repeat('Jouer lentement ', 10),
+      })),
+    }
+    const { layer, onFile } = appOf(to('apercu'), { blocks: null, goal: { ...PLAYING, method } })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(button('Appliquer cet écran'))
+      yield* play.expect(said).toHaveText('Écran appliqué.')
+      assert.strictEqual(onFile()?.blocks[0]?.kind, 'session')
+    }).pipe(over(layer))
+  })
+
   test.effect('over another that came meanwhile, writes nothing and asks', () => {
     const { layer, onFile, sent, elsewhere } = appOf(to('ordre'))
     return Effect.gen(function* () {

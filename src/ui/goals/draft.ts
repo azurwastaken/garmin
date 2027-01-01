@@ -25,6 +25,7 @@ import {
   MAX_LINES,
   offered,
   SeriesJson,
+  TITLE_LENGTH,
 } from '../../goals/screen.ts'
 import type { Answer, Block, Blocks, Figure, Kind, Line } from '../../goals/screen.ts'
 import type { ScreenView } from '../../goals/screens.ts'
@@ -94,13 +95,24 @@ export const kindsOf = (around: Around): ReadonlyArray<Kind> =>
 
 const FIRST_FIGURES: ReadonlyArray<Figure> = ['regularity_7d', 'volume_7d', 'weeks_held']
 
+// An action's words as a title, which holds fewer: cut after the last word that fits whole
+const titleFrom = (text: string) =>
+  text.length <= TITLE_LENGTH
+    ? text
+    : pipe(
+        text,
+        Str.takeLeft(TITLE_LENGTH + 1),
+        Str.replace(/\s+\S*$/u, ''),
+        Str.takeLeft(TITLE_LENGTH)
+      )
+
 // A new block of a kind, to be changed
 export const blankOf = (kind: Kind, around: Around): Form => {
   const can = offered(around)
   switch (kind) {
     case 'session': {
       const [action] = timedIn(around)
-      return { kind, title: action?.text ?? '', action: action?.id ?? '', prompt: '' }
+      return { kind, title: titleFrom(action?.text ?? ''), action: action?.id ?? '', prompt: '' }
     }
     case 'figures': {
       return {

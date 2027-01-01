@@ -46,7 +46,8 @@ export const MAX_FIGURES = 4
 // The answers a question shows
 export const MAX_SHOWN = 60
 
-const TitleJson = Text(80)
+export const TITLE_LENGTH = 80
+const TitleJson = Text(TITLE_LENGTH)
 const FiguresJson = Schema.Array(FigureJson).check(
   Schema.isBetweenLength(1, MAX_FIGURES),
   Schema.isUnique()
@@ -167,8 +168,12 @@ const put = (current: Screens | null, screen: Screen): Screens => [
 ]
 
 // The action a session starts: its own, else, once its method was closed or replaced, the present one that
-// reads the same; none reads the same: its own, that left
-const presentOf = ({ method, ...goal }: Goal, was: Instant): Instant => {
+// reads the same; none reads the same: its own, that left. Of a method replaced the day it began nothing is
+// kept: the session's title, which begins as its action's words, stands for them
+const presentOf = (
+  { method, ...goal }: Goal,
+  { action: was, title }: { readonly action: Instant; readonly title: string }
+): Instant => {
   const now = method?.actions ?? []
   const isOwn = (action: Action) => action.id === was
   return pipe(
@@ -177,6 +182,7 @@ const presentOf = ({ method, ...goal }: Goal, was: Instant): Instant => {
       pipe(
         Arr.flatMap(methodsOf({ method: null, ...goal }), ({ actions }) => actions),
         Arr.findFirst(isOwn),
+        Option.orElseSome(() => ({ text: title, cue: '' })),
         Option.flatMap(({ text, cue }) => {
           const alike = Arr.filter(now, (action) => isSameText(action.text, text))
           return Option.orElse(
@@ -196,7 +202,7 @@ export const isTimed = (action: Action) => action.check === null && isSession(ac
 // The blocks as they stand today: each session on the present action
 export const standing = (goal: Goal, blocks: Blocks): Blocks =>
   Arr.map(blocks, (block) =>
-    block.kind === 'session' ? { ...block, action: presentOf(goal, block.action) } : block
+    block.kind === 'session' ? { ...block, action: presentOf(goal, block) } : block
   )
 
 // was: the blocks the draft began from, null when there were none; to null: back to the app's own card

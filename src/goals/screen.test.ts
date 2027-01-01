@@ -21,7 +21,7 @@ import {
   takenUp,
 } from './screen.ts'
 import type { Block, Blocks, Idea, Screens } from './screen.ts'
-import { methodOf, pianoGoal, PLAY, playing, SING } from './testing.ts'
+import { DOSE, methodOf, pianoGoal, PLAY, playing, SING } from './testing.ts'
 
 // A made-up screen: the piano's
 
@@ -222,6 +222,15 @@ describe('standing', () => {
     expect(actionsOf(standing(kept, [session]))).toStrictEqual([kept.method?.actions[1]?.id])
     const gone = withMethod(open(GOAL), plan('Chanter'), AT)
     expect(standing(gone, [session])).toStrictEqual([session])
+  })
+
+  // Replaced the very day it began, a method leaves no trace: the words of its actions go with it
+  test('its method replaced the day it began, the session goes to the action it is named after', () => {
+    const play = { text: 'Jouer', cue: 'le soir', per_week: 3, check: null, dose: DOSE }
+    const began = Date.parse('2026-10-05T18:00:00.000Z')
+    const again = withMethod(open(GOAL), { name: 'Autre', why: null, actions: [play] }, began)
+    expect(again.past).toStrictEqual([])
+    expect(actionsOf(standing(again, [session]))).toStrictEqual([again.method?.actions[0]?.id])
   })
 })
 

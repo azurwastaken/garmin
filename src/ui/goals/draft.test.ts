@@ -147,6 +147,18 @@ describe('what a goal can have', () => {
     )
   })
 
+  // An action takes 200 characters, a title 80: a longer one is a block no call takes
+  test('an action longer than a title gives one that fits, cut after a word', () => {
+    const text =
+      'Travailler la main gauche seule, lentement, au métronome, puis les deux mains ensemble'
+    const [first] = firstBlocks(around({ method: methodOf([playing({ text })]) }))
+    expect(first).toMatchObject({
+      title: 'Travailler la main gauche seule, lentement, au métronome, puis les deux mains',
+    })
+    const unbroken = around({ method: methodOf([playing({ text: Str.repeat('a', 90) })]) })
+    expect(blankOf('session', unbroken).title).toHaveLength(80)
+  })
+
   test('without an action in minutes, no session, and no volume to choose', () => {
     const walking = around({ method: methodOf([WALKING]) })
     expect(kindsOf(walking)).not.toContain('session')
