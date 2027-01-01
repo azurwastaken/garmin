@@ -15,6 +15,8 @@ import type { Home } from '../../features.ts'
 import { PIANO, playing } from '../../goals/testing.ts'
 import { messageOf } from '../../proactive/words.ts'
 import { dashboardOf } from '../day/testing.ts'
+import { PATHS } from '../kit/icons.ts'
+import type { IconName } from '../kit/icons.ts'
 import { HomePage } from '../pages/home-page.ts'
 import { deviceOf } from '../strength/testing.ts'
 import { apiOf } from '../testing.ts'
@@ -38,7 +40,8 @@ const red = {
 const draft = messageOf(red, 'drafts')
 const session = messageOf(red, 'nudge')
 
-// A server holding these messages: closed, one is there no more. `called`: each close and each move
+// A server holding these messages: closed, one is there no more. `called`: each close and each move. Its
+// answer can be interrupted, which the page's own call cannot: a test that fails then ends at once
 const serverOf = (
   coach: DayView['coach'],
   options: { readonly home?: Home; readonly refuses?: string } = {}
@@ -54,7 +57,7 @@ const serverOf = (
       }
       done()
       return Effect.void
-    }).pipe(Effect.delay('1 second'))
+    }).pipe(Effect.delay('1 second'), Effect.interruptible)
   const layer = Layer.mergeAll(
     apiOf({
       Settings: () => Effect.succeed({ theme: 'classic', home, features: ['today', 'goals'] }),
@@ -74,11 +77,18 @@ const serverOf = (
   return { called, layer, nowHas }
 }
 
-const card = Locator.className('coach-message')
+const queue = Locator.className('coach-queue')
+const card = HtmlLocator.role('region', { name: 'Message du coach' })
 const button = (name: string) => HtmlLocator.role('button', { name })
 const title = (name: string) =>
   Locator.inside(card, HtmlLocator.role('heading', { name, level: 2 }))
 const cross = button('Fermer ce message')
+// The draft's two buttons, the first one leading
+const CONFIRM = Locator.and(Locator.className('primary'), button('Confirmer mardi'))
+const KEEP = button('Garder aujourd’hui')
+// The line over the title, with its icon
+const kicker = (line: string, icon: IconName) =>
+  Locator.inside(Locator.text(line, { exact: true }), Locator.attr('d', PATHS[icon]))
 const CLOSED = Locator.text('Message fermé.')
 const DONE = Locator.text('Tu as confirmé le brouillon du coach.')
 const TEXT = Locator.text('Il te reste «\u00A0Jouer\u00A0» à cocher aujourd’hui.')
@@ -97,7 +107,8 @@ describe('the coach’s messages', () => {
         const play = yield* opened
         yield* play.expect(card).toHaveCount(1)
         yield* play.expect(title('Brouillon du coach')).toExist()
-        yield* play.expect(Locator.text('Coach · 1 sur 2')).toExist()
+        yield* play.expect(kicker('Coach · 1 sur 2', 'notebook-pen')).toExist()
+        yield* play.expect(Locator.inside(cross, Locator.attr('d', PATHS.x))).toExist()
         yield* play.click(cross)
         yield* play.click(cross)
         yield* play.expect(cross).toHaveAttribute('aria-disabled', 'true')
@@ -123,22 +134,34 @@ describe('the coach’s messages', () => {
       const { called, layer } = serverOf([draft, goal, evening])
       return Effect.gen(function* () {
         const play = yield* opened
+        const change = Locator.className('coach-change')
+        yield* play.expect(kicker('Coach · 1 sur 3', 'notebook-pen')).toExist()
+        yield* play.expect(change).toHaveText('Seuilaujourd’hui → mardi 8 décembre')
+        yield* play.expect(Locator.inside(change, Locator.tag('s'))).toHaveText('aujourd’hui')
         yield* play.expect(Locator.text('La séance ne change qu’après ta confirmation.')).toExist()
-        yield* play.expect(button('Garder aujourd’hui')).toExist()
         assert.deepStrictEqual(called, [])
-        yield* play.click(button('Confirmer mardi'))
-        yield* play.click(button('Confirmer mardi'))
+        yield* play.click(CONFIRM)
+        yield* play.click(CONFIRM)
+        // All its buttons are held meanwhile, and the focus stays on the one pressed
+        yield* play
+          .expect(Locator.inside(card, Locator.attr('aria-disabled', 'true')))
+          .toHaveCount(3)
+        yield* play.expect(CONFIRM).toBeFocused()
         yield* TestClock.adjust('2 seconds')
-        yield* play.expect(Locator.text('Séance déplacée · mardi 8 décembre')).toBeFocused()
-        yield* play.expect(DONE).toExist()
+        const moved = Locator.text('Séance déplacée · mardi 8 décembre')
+        yield* play.expect(Locator.and(HtmlLocator.role('status'), moved)).toBeFocused()
         yield* TestClock.adjust('2 seconds')
         assert.deepStrictEqual(called, [
           { schedule_id: 31, name: 'Seuil', from: DAY, to: MORROW },
           { reason: 'morning' },
         ])
-        // The next one right under it, which is no message itself; closed, it takes both away
-        yield* play.expect(card).toHaveCount(1)
-        yield* play.expect(title('Objectif de la semaine')).toExist()
+        // A plain card with these words alone, over the next one; closed, that one takes both away
+        yield* play.expect(Locator.className('coach-message')).toHaveCount(1)
+        yield* play
+          .expect(queue)
+          .toHaveText(
+            /^Séance déplacée · mardi 8 décembreTu as confirmé le brouillon du coach\.Coach · 1 sur 2Obj/u
+          )
         yield* play.click(cross)
         yield* TestClock.adjust('2 seconds')
         yield* play.expect(DONE).toBeAbsent()
@@ -147,11 +170,23 @@ describe('the coach’s messages', () => {
     }
   )
 
+  test.effect('leave the session where it is with the draft’s other button', () => {
+    const { called, layer } = serverOf([draft, evening])
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(KEEP)
+      yield* TestClock.adjust('2 seconds')
+      assert.deepStrictEqual(called, [{ reason: 'morning' }])
+      yield* play.expect(DONE).toBeAbsent()
+      yield* play.expect(title('Bilan du soir')).toBeFocused()
+    }).pipe(over(layer))
+  })
+
   test.effect('take away what was done with the last of them', () => {
     const { layer } = serverOf([draft, evening])
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.click(button('Confirmer mardi'))
+      yield* play.click(CONFIRM)
       yield* TestClock.adjust('4 seconds')
       yield* play.expect(DONE).toExist()
       yield* play.click(cross)
@@ -167,19 +202,22 @@ describe('the coach’s messages', () => {
     const { called, layer, nowHas } = serverOf([draft], { refuses })
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.click(button('Confirmer mardi'))
+      yield* play.click(CONFIRM)
       yield* TestClock.adjust('2 seconds')
       yield* play.expect(HtmlLocator.role('alert')).toHaveText(refuses)
-      yield* play.expect(button('Confirmer mardi')).toBeFocused()
-      yield* play.click(button('Confirmer mardi'))
+      yield* play.expect(CONFIRM).toBeFocused()
+      yield* play.click(CONFIRM)
       yield* TestClock.adjust('2 seconds')
       const move = { schedule_id: 31, name: 'Seuil', from: DAY, to: MORROW }
       assert.deepStrictEqual(called, [move, move])
       yield* play.click(cross)
       yield* TestClock.adjust('2 seconds')
-      yield* play.expect(HtmlLocator.role('alert')).toHaveText(refuses)
       assert.deepStrictEqual(called[2], { reason: 'morning' })
-      // Five minutes later the evening's has come in its place
+      // Five minutes later the evening's has come behind it, then in its place
+      nowHas([draft, evening])
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(kicker('Coach · 1 sur 2', 'notebook-pen')).toExist()
+      yield* play.expect(HtmlLocator.role('alert')).toHaveText(refuses)
       nowHas([evening])
       yield* TestClock.adjust('5 minutes')
       yield* play.expect(title('Bilan du soir')).toExist()
@@ -188,14 +226,22 @@ describe('the coach’s messages', () => {
   })
 
   test.effect.each([
-    { message: evening, link: 'Ouvrir le bilan' },
-    { message: goal, link: 'Voir mon objectif' },
-    { message: session, link: 'Revoir la séance' },
-  ])('close behind the page they lead to, without a word: $link', ({ message, link }) => {
+    { message: evening, icon: 'moon-star', link: 'Ouvrir le bilan' },
+    { message: goal, icon: 'target', link: 'Voir mon objectif' },
+    { message: session, icon: 'activity', link: 'Revoir la séance' },
+  ] as const)('close behind the page they lead to, without a word: $link', (shown) => {
+    const { message, icon, link } = shown
     const { called, layer } = serverOf([message])
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.click(HtmlLocator.role('link', { name: link }))
+      // Alone, it is not counted; and nothing in it speaks of a change
+      yield* play.expect(kicker('Coach', icon)).toExist()
+      assert.deepStrictEqual(Arr.map(play.root.all(card), Locator.textOf), [
+        `Coach${message.title}${message.text}${link}Fermer`,
+      ])
+      yield* play.click(
+        Locator.and(Locator.className('cta'), HtmlLocator.role('link', { name: link }))
+      )
       yield* TestClock.adjust('2 seconds')
       yield* play.expect(card).toBeAbsent()
       yield* play.expect(CLOSED).toBeAbsent()

@@ -4,7 +4,7 @@ import type { Html } from 'effect/ui/html'
 // one path on a 24 by 24 grid. Decorative: the words beside an icon, or its control's label, say
 // what it means. Drawn in the text's colour.
 
-const PATHS = {
+export const PATHS = {
   sun: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41',
   sunrise:
     'M12 3v6M16 17a4 4 0 0 0-8 0M19.07 9.93l-1.41 1.41M2 17h2M20 17h2M22 21H2M4.93 9.93l1.41 1.41M9 6l3-3 3 3',

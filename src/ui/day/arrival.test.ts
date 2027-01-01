@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Layer, Option } from 'effect'
+import type { Duration } from 'effect'
 import { Router } from 'effect/ui'
 import { BrowserHost, BrowserRouter } from 'effect/ui/html'
 
+import { Refused } from '../../api/rpcs.ts'
 import type { DayView } from '../../day/day.ts'
 import { DAY, viewAt } from '../../day/testing.ts'
+import { addDays } from '../../days.ts'
 import type { Home } from '../../features.ts'
 import type { Goal } from '../../goals/goal.ts'
 import { methodOf, pianoGoal, playing } from '../../goals/testing.ts'
@@ -18,8 +21,8 @@ import { apiOf } from '../testing.ts'
 import { dashboardOf } from './testing.ts'
 
 // The app in the framework's own browser host, over its own router: where the link to the evening's
-// check-in leaves the focus, and what Back does; where a message of the coach leaves it, once closed. A
-// Play runs neither
+// check-in leaves the focus, and what Back does; where a message of the coach leaves it, once closed, and
+// what becomes of both when the page is left. A Play runs neither
 
 interface Shown {
   readonly home: Home
@@ -28,8 +31,11 @@ interface Shown {
   readonly coach?: DayView['coach']
   // What the coach has to say after each action ticked, in turn
   readonly ticks?: ReadonlyArray<DayView['coach']>
+  // How long a message takes to be closed
+  readonly closing?: Duration.Input
 }
 const appAt = ({ home, clock, goals = [pianoGoal()], ...shown }: Shown, container: Element) => {
+  const { closing = 0 } = shown
   let coach = shown.coach ?? []
   let ticks = shown.ticks ?? []
   return BrowserHost.mount(App, Router.props(AppRoute), container).pipe(
@@ -42,7 +48,9 @@ const appAt = ({ home, clock, goals = [pianoGoal()], ...shown }: Shown, containe
         CloseMessage: (closed) =>
           Effect.sync(() => {
             coach = Arr.filter(coach, ({ reason }) => reason !== closed.reason)
-          }),
+          }).pipe(Effect.delay(closing)),
+        MoveWorkout: () => Effect.void,
+        Week: () => Effect.fail(new Refused({ status: 400, message: 'Pas ici.' })),
         TickAction: () =>
           Effect.sync(() => {
             coach = Option.getOrElse(Arr.head(ticks), () => coach)
@@ -76,6 +84,7 @@ const follow = (container: Element, link: string) => {
 }
 
 const LINK = `a[href="/?bilan=${DAY}#bilan"]`
+const TO_DAY = '.place-link[href="/"]'
 const title = () => document.querySelector('h2#bilan')
 
 describe('an arrival on the evening’s check-in', () => {
@@ -103,10 +112,9 @@ describe('an arrival on the evening’s check-in', () => {
 
   test.live('in the evening, from another page, leaves the focus where it was', () =>
     Effect.gen(function* () {
-      const toDay = '.place-link[href="/"]'
-      const app = { home: 'dial', clock: '20:40', shown: toDay } as const
+      const app = { home: 'dial', clock: '20:40', shown: TO_DAY } as const
       const container = yield* arrive('/introuvable', app)
-      follow(container, toDay)
+      follow(container, TO_DAY)
       yield* until(() => title() !== null)
       // Its time to move it, if it did
       yield* Effect.sleep('50 millis')
@@ -118,19 +126,19 @@ describe('an arrival on the evening’s check-in', () => {
 
 describe('a message of the coach', () => {
   const evening = messageOf({ reason: 'evening', day: DAY, actions: ['Jouer'] }, 'nudge')
-  const morning = messageOf(
-    {
-      reason: 'morning',
-      light: 'orange',
-      day: DAY,
-      session: { id: 31, kind: 'quality', minutes: 50, name: 'Seuil' },
-      move_to: null,
-    },
-    'nudge'
-  )
+  const red = {
+    reason: 'morning',
+    light: 'red',
+    day: DAY,
+    session: { id: 31, kind: 'quality', minutes: 50, name: 'Seuil' },
+    move_to: addDays(DAY, 1),
+  } as const
+  const morning = messageOf(red, 'nudge')
+  const draft = messageOf(red, 'drafts')
   const CROSS = '.coach-message .icon-button'
   const focused = () => document.activeElement?.textContent
-  const told = () => document.querySelector('.coach-queue [role=status]')?.textContent
+  // Said, not seen
+  const told = () => document.querySelector('.coach-queue > .sr-only[role=status]')?.textContent
 
   // On to what comes next on that page: the section's title, or the page's own without any
   test.live.each([
@@ -146,6 +154,9 @@ describe('a message of the coach', () => {
     ({ next, ...app }) =>
       Effect.gen(function* () {
         const container = yield* arrive('/', { ...app, coach: [morning, evening], shown: CROSS })
+        // Right under the page's own title, over all the others
+        const [, first] = container.querySelectorAll('main :is(h1, h2)')
+        assert.strictEqual(first?.textContent, morning.title)
         follow(container, CROSS)
         yield* until(() => focused() === evening.title)
         assert.strictEqual(focused(), evening.title)
@@ -184,6 +195,51 @@ describe('a message of the coach', () => {
       yield* Effect.sleep('50 millis')
       assert.strictEqual(told(), '')
       assert.strictEqual(document.activeElement, container.querySelector(box))
+    })
+  )
+
+  test.live('a draft confirmed is said until the page is left, and no more on the way back', () =>
+    Effect.gen(function* () {
+      const app = { home: 'dial', clock: '14:00', coach: [draft], shown: TO_DAY } as const
+      const container = yield* arrive('/introuvable', app)
+      const has = (part: string) => container.querySelector(part) !== null
+      follow(container, TO_DAY)
+      yield* until(() => has('.coach-message .primary'))
+      follow(container, '.coach-message .primary')
+      yield* until(() => has('.coach-queue .said-done') && !has('.coach-message'))
+      assert.isTrue(has('.coach-queue .said-done'))
+      history.back()
+      yield* until(() => !has('.coach-queue'))
+      history.forward()
+      yield* until(() => has('.coach-queue'))
+      assert.isTrue(has('.coach-queue'))
+      assert.isFalse(has('.coach-queue .said-done'))
+    })
+  )
+
+  test.live('is closed behind the page it leads to, though that one came first', () =>
+    Effect.gen(function* () {
+      const link = '.coach-message a[href="/semaine"]'
+      const container = yield* arrive('/', {
+        home: 'dial',
+        clock: '20:40',
+        coach: [morning],
+        closing: '100 millis',
+        shown: link,
+      })
+      const has = (part: string) => container.querySelector(part) !== null
+      // The check-in is on this page too, and is not where this one leads
+      let isCheckIn = false
+      title()?.addEventListener('focus', () => {
+        isCheckIn = true
+      })
+      follow(container, link)
+      yield* until(() => !has('.coach-queue'))
+      assert.isFalse(isCheckIn)
+      history.back()
+      yield* until(() => has('.coach-queue') && !has('.coach-message'))
+      assert.isTrue(has('.coach-queue'))
+      assert.isFalse(has('.coach-message'))
     })
   )
 
