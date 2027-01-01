@@ -996,12 +996,16 @@ describe('À mon sujet', () => {
         // The themes behind it too, seen once it is left
         yield* play.click(button('Annuler'))
         yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
-        // Done while the other page loads
+        // Answered, then done while the other page loads
         yield* follow(play, opener)
         const { index } = router.location()
         yield* fill(play)
         tracker.state.cut = false
+        tracker.state.reading = 500
         yield* play.click(button(sends))
+        yield* TestClock.adjust('500 millis')
+        yield* play.expect(held).toHaveCount(controls)
+        yield* turned(play)
         yield* goTo('/memoire')
         yield* TestClock.adjust('500 millis')
         yield* play.expect(said).toHaveText(did)
@@ -1039,6 +1043,201 @@ describe('À mon sujet', () => {
         yield* play.expect(said).toHaveText(did)
         yield* play.expect(held).toBeAbsent()
         assert.deepStrictEqual(shownIn(play), shown)
+      }).pipe(over(layer))
+    }
+  )
+
+  // Each way a form may be left before the page gives its entry to the list, and how it is come back to
+  const loading = { to: reminders, by: 'back' } as const
+  const within = { to: heading('Par thème'), reading: 0 } as const
+  test.effect.each(
+    Arr.flatMap(
+      [
+        {
+          when: 'done while another page loads',
+          steps: ['send', 'leave'],
+          reading: 0,
+          ...loading,
+        },
+        {
+          when: 'done, the list not read again',
+          steps: ['send', 'leave'],
+          reading: 2000,
+          ...loading,
+        },
+        {
+          when: 'sent once another page is asked for',
+          steps: ['leave', 'send'],
+          reading: 0,
+          ...loading,
+        },
+        {
+          when: 'sent, come back to, then left again',
+          steps: ['send', 'leave', 'back', 'leave'],
+          reading: 2000,
+          ...loading,
+        },
+        { when: 'done once left by its tab', steps: ['send', 'list'], by: 'back', ...within },
+        { when: 'done once left by Back', steps: ['send', 'back'], by: 'forward', ...within },
+      ] as const,
+      (way) => Arr.map(FORMS, (form) => ({ ...way, ...form }))
+    )
+  )(
+    '« $title » $when: come back to, its entry shows the list, never the form again',
+    ({ steps, reading, to, by, opener, sends, fill }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB], { calls })
+      return Effect.gen(function* () {
+        const play = yield* open
+        const router = yield* Router.Router
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+        yield* follow(play, opener)
+        const { index } = router.location()
+        yield* fill(play)
+        tracker.state.after = 500
+        tracker.state.reading = reading
+        const does = {
+          send: play.click(button(sends)),
+          leave: goTo('/memoire'),
+          list: goTo(LIST),
+          back,
+        }
+        yield* Effect.forEach(steps, (step) => does[step])
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(to).toExist()
+        yield* router[by]
+        // The facts may still be read
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(heading('Par thème')).toExist()
+        yield* play.expect(said).toBeAbsent()
+        yield* play.expect(held).toBeAbsent()
+        assert.strictEqual(yield* urlNow, LIST)
+        assert.strictEqual(router.location().index, index)
+        assert.lengthOf(tracker.called, 1)
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect.each(FORMS)(
+    '« $title » refused while another page loads is found again as it was',
+    ({ title, opener, sends, fill }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB], { calls })
+      return Effect.gen(function* () {
+        const play = yield* open
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+        yield* follow(play, opener)
+        yield* fill(play)
+        yield* play.expect(heading(title)).toExist()
+        const shown = shownIn(play)
+        tracker.state.after = 500
+        tracker.state.cut = true
+        yield* play.click(button(sends))
+        yield* goTo('/memoire')
+        yield* TestClock.adjust('500 millis')
+        yield* play.expect(refused).toHaveCount(1)
+        yield* TestClock.adjust('500 millis')
+        yield* play.expect(reminders).toExist()
+        yield* back
+        yield* play.expect(heading(title)).toExist()
+        yield* play.expect(held).toBeAbsent()
+        assert.deepStrictEqual(shownIn(play), shown)
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect.each(FORMS)(
+    '« $title » is found again as it was, whatever form was done before it',
+    ({ title, opener, fill }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+      return Effect.gen(function* () {
+        const play = yield* open
+        const router = yield* Router.Router
+        const adds = (text: string) =>
+          Effect.gen(function* () {
+            yield* follow(play, more)
+            yield* play.type(field, text)
+            yield* play.click(button('Ajouter'))
+          })
+        // Added too, but its page went before it read again
+        const leaves = (text: string) =>
+          Effect.gen(function* () {
+            yield* adds(text)
+            yield* goTo('/memoire')
+            yield* play.expect(reminders).toExist()
+          })
+        const filled = Effect.gen(function* () {
+          yield* TestClock.adjust('1 second')
+          yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+          yield* follow(play, opener)
+          yield* fill(play)
+          yield* play.expect(heading(title)).toExist()
+        })
+        // In the entry of one done, which the list had
+        yield* adds('Je cours le matin.')
+        yield* play.expect(said).toExist()
+        yield* back
+        yield* filled
+        yield* returned(play)
+        yield* play.click(button('Annuler'))
+        // In that of one left while it is sent
+        tracker.state.after = 2000
+        yield* adds('Je lis le soir.')
+        yield* back
+        yield* filled
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(held).toBeAbsent()
+        yield* returned(play)
+        yield* play.click(button('Annuler'))
+        // After one that the list has not: it has its entry once come back to, all the same
+        tracker.state.after = 0
+        tracker.state.reading = 1000
+        const index = router.location().index + 1
+        yield* leaves('Je marche à midi.')
+        yield* goTo(LIST)
+        yield* filled
+        yield* returned(play)
+        yield* Effect.forEach(Arr.range(1, 3), () => back)
+        yield* play.expect(heading('Par thème')).toExist()
+        assert.deepStrictEqual([router.location().index, yield* urlNow], [index, LIST])
+        // Over one that the list has not
+        yield* leaves('Je dors tôt.')
+        yield* router.retry({ _tag: 'Go', index })
+        yield* filled
+        yield* returned(play)
+      }).pipe(over(layer))
+    }
+  )
+
+  // Those with words
+  test.effect.each(
+    Arr.flatMap(['Forward', 'a jump from the same one opened since'] as const, (by) =>
+      Arr.map(Arr.take(FORMS, 3), (form) => ({ by, ...form }))
+    )
+  )(
+    '« $title » opened again by $by while it is sent keeps what is typed then',
+    ({ by, opener, sends, fill }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+      return Effect.gen(function* () {
+        const play = yield* open
+        const router = yield* Router.Router
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+        yield* follow(play, opener)
+        const { index } = router.location()
+        yield* fill(play)
+        tracker.state.after = 1000
+        yield* play.click(button(sends))
+        yield* by === 'Forward' ? back : goTo(LIST)
+        yield* play.expect(heading('Par thème')).toExist()
+        if (by !== 'Forward') {
+          yield* follow(play, opener)
+        }
+        yield* router.retry({ _tag: 'Go', index })
+        yield* play.expect(field).toBeFocused()
+        yield* play.type(field, 'Je lis le soir.')
+        const typed = typedIn(play)
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(held).toBeAbsent()
+        assert.deepStrictEqual(typedIn(play), typed)
+        yield* returned(play)
       }).pipe(over(layer))
     }
   )

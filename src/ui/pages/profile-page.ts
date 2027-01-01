@@ -10,6 +10,7 @@ import type { Fact, FactCategory, Facts, FactWords } from '../../profile/fact.ts
 import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { DeleteFact, KeepFact, SaveFact } from '../memory/commands.ts'
+import { FormsLayer } from '../memory/done-form.ts'
 import {
   Add,
   Bin,
@@ -79,7 +80,8 @@ const back = ({ form, id }: Asked) => {
   }
   return HtmlCommand.focus((form === 'edit' ? Pencil : Bin).at(id), silent)
 }
-// The list in place of the form, in its history entry; nothing once another page was asked for
+// The list in place of the form, in its history entry; nothing once another page was asked for: of a form
+// done, done-form.ts sees to it
 const leave = (route: typeof ProfileRoute.Type) =>
   Router.patchSearch(AppRoute, route, { form: undefined, id: undefined }).pipe(Command.asNoop)
 
@@ -327,5 +329,5 @@ const ProfilePageNoDeps = Html.component({
 })
 
 export const ProfilePage = ProfilePageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(DeleteFact.layer, KeepFact.layer, SaveFact.layer))
+  Component.provide(Layer.mergeAll(FormsLayer, KeepFact.layer))
 )
