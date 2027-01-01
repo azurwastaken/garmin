@@ -18,7 +18,8 @@ const posted = (request: HttpClientRequest.HttpClientRequest) =>
     ),
     Effect.timeoutOrElse({ duration: '10 seconds', orElse: () => Effect.succeed(NO_ANSWER) }),
     Effect.orElseSucceed(() => NO_ANSWER),
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: 'error' }),
+    // Not followed, its status kept: with 'error', fetch throws as if nothing had answered
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: 'manual' }),
     // Nothing of the app's own tracing goes with it
     Effect.provideService(HttpClient.TracerPropagationEnabled, false)
   )

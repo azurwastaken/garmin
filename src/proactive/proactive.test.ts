@@ -102,16 +102,21 @@ const coachOver = (
   const client = HttpClient.make((request, url) =>
     Effect.gen(function* () {
       const init = yield* Effect.serviceOption(FetchHttpClient.RequestInit)
+      const redirect = Option.getOrUndefined(init)?.redirect
       const { body, headers, method } = request
       asked.push({
         url: url.href,
         method,
         headers: { ...headers },
         body: body._tag === 'Uint8Array' ? Uint8Array.from(body.body) : new Uint8Array(),
-        redirect: Option.getOrUndefined(init)?.redirect,
+        redirect,
       })
       yield* reached.open
       const code = yield* answer(request)
+      // As fetch does: told to refuse a redirect, it throws and its status is lost
+      if (redirect === 'error' && code >= 300 && code < 400) {
+        yield* down(request)
+      }
       return HttpClientResponse.fromWeb(request, new Response(null, { status: code }))
     })
   )
@@ -302,7 +307,7 @@ describe('to an ntfy server', () => {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'content-length': `${bytes.length}` },
           body: bytes,
-          redirect: 'error',
+          redirect: 'manual',
         },
       ])
       expect(yield* wentOf).toStrictEqual([{ reason: 'evening', kind: 'accepted' }])
@@ -429,7 +434,7 @@ describe('by a browser’s notifications', () => {
           // From 20:04 to 22:00, the quiet hours
           ttl: '6960',
         },
-        redirect: 'error',
+        redirect: 'manual',
       }
       expect(
         Arr.map(asked, ({ body: _, headers: { authorization: __, ...headers }, ...rest }) => ({
