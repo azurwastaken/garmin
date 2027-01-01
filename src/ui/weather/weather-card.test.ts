@@ -346,6 +346,7 @@ describe('the weather of the outings in the settings', () => {
       server.refuses = false
       yield* s.click(toggle)
       yield* s.expect(status).toHaveText(UNSAVED)
+      yield* s.expect(toggle).toBeChecked()
       asked[1]?.found({ coords: EXACT })
       yield* s.expect(zone).toExist()
       yield* s.expect(status).toHaveText(UNSAVED)
@@ -371,16 +372,19 @@ describe('the weather of the outings in the settings', () => {
   })
 
   test.effect('says its last news alone: a refusal after a failed save', () => {
-    const { asked, layer } = worldOf({ refuses: true })
+    const { asked, layer } = worldOf({ place: PARIS, refuses: true, way: '1 second' })
     return Effect.gen(function* () {
       const s = yield* HtmlPlay.make(WeatherCard, {})
       yield* s.click(toggle)
-      asked[0]?.found({ coords: EXACT })
-      yield* s.expect(status).toHaveText(UNSAVED)
       yield* s.click(toggle)
+      yield* TestClock.adjust('2 seconds')
+      yield* s.expect(status).toHaveText(UNSAVED)
       // Its ten seconds are over
-      asked[1]?.refused({ code: 3 })
+      asked[0]?.refused({ code: 3 })
       yield* s.expect(status).toHaveText(REFUSED)
+      // The server still has the place: a switch drawn off would hide it
+      yield* s.expect(toggle).toBeChecked()
+      yield* s.expect(zone).toExist()
     }).pipe(over(layer))
   })
 

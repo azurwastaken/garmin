@@ -20,6 +20,7 @@ import { over } from '../../test/over.ts'
 
 import air from './answers/air.json' with { type: 'json' }
 import forecast from './answers/forecast.json' with { type: 'json' }
+import { KEPT_MS } from './line.ts'
 import { roundedPlace } from './place.ts'
 import { Weather } from './weather.ts'
 
@@ -28,6 +29,8 @@ const READ_AT = Date.parse('2027-01-01T02:13:24Z')
 const BERLIN = roundedPlace({ latitude: 52.52, longitude: 13.41 })
 const WHOLE = ['3 prochaines heures', '5 °C', 'Pluie 5 %', 'Vent 17 km/h', 'Air bon']
 const LAST = ['3 prochaines heures', '4 °C', 'Pluie 3 %', 'Vent 16 km/h', 'Air moyen']
+// The place, its figures or their names, in no line of the log
+const PLACED = /52[.,]5|13[.,]4|latitude|longitude/u
 
 interface Answer {
   readonly status: number
@@ -136,8 +139,9 @@ describe('the weather asked of Open-Meteo', () => {
         assert.deepStrictEqual(yield* Effect.all([read, read], { concurrency: 2 }), [WHOLE, WHOLE])
         assert.strictEqual(asked.length, 4)
         yield* TestClock.adjust('179 minutes')
-        // The same answer, over the three hours that follow now
-        assert.deepStrictEqual(yield* read, LAST)
+        // The same answer, over the three hours that follow now, until its own three are over
+        const line = yield* Weather.use((weather) => weather.line)
+        assert.deepStrictEqual(line, { parts: LAST, until: READ_AT + KEPT_MS })
         yield* TestClock.adjust('2 minutes')
         // Too old by now: asked again by who reads the day, not by a timer, nor with the place
         assert.deepStrictEqual(yield* kept, BERLIN)
@@ -171,27 +175,36 @@ describe('the weather asked of Open-Meteo', () => {
           Arr.join(said, '\n'),
           new RegExp(`no weather from https://\\S+${fails}: .*503`, 'u')
         )
-        assert.notMatch(Arr.join(said, '\n'), /52[.,]5|13[.,]4|latitude|longitude/u)
+        assert.notMatch(Arr.join(said, '\n'), PLACED)
       }).pipe(over(NodeServices.layer))
     )
   }
 
-  for (const [what, answer] of [
-    // In its head, then in its body: a second for the two
-    ['too slow', { status: 200, body: null, after: '600 millis' }],
-    ['not in its shape', { status: 200, body: { hourly: 'soon' } }],
+  // In its head, then in its body: a second for the two
+  const late: Answer = { status: 200, body: null, after: '600 millis' }
+  for (const [what, fails, answer, left] of [
+    ['an air too slow', 'air-quality', late, Arr.take(WHOLE, 4)],
+    ['a forecast too slow', 'forecast', late, ['3 prochaines heures', 'Air bon']],
+    [
+      'an air not in its shape',
+      'air-quality',
+      { status: 200, body: { latitude: 52.5, hourly: 'soon' } },
+      Arr.take(WHOLE, 4),
+    ],
   ] as const) {
-    test.effect(`leaves out an answer ${what} alone, a second waited at most`, () =>
+    test.effect(`leaves out ${what} alone, a second waited at most`, () =>
       Effect.gen(function* () {
-        const { reading, told, started } = yield* world
+        const { reading, said, told, started } = yield* world
         yield* Effect.gen(function* () {
           yield* set(BERLIN)
           // The other takes nearly all of its second
-          told.answer = (url) => (isAir(url) ? answer : { ...good(url), after: '900 millis' })
+          told.answer = (url) =>
+            Str.endsWith(fails)(url) ? answer : { ...good(url), after: '900 millis' }
           const reader = yield* reading
           yield* TestClock.adjust('1 second')
-          assert.deepStrictEqual(yield* Fiber.join(reader), Arr.take(WHOLE, 4))
+          assert.deepStrictEqual(yield* Fiber.join(reader), left)
         }).pipe(over(started))
+        assert.notMatch(Arr.join(said, '\n'), PLACED)
       }).pipe(over(NodeServices.layer))
     )
   }
@@ -219,6 +232,10 @@ describe('the place on the server', () => {
         yield* set(BERLIN)
         assert.deepStrictEqual(yield* read, WHOLE)
         assert.strictEqual(asked.length, 4)
+        // Another place over it, as a second tab does: nothing is left of the first
+        yield* set(roundedPlace({ latitude: 48.8566, longitude: 2.3522 }))
+        yield* read
+        assert.strictEqual(asked.length, 6)
         // Read while it is forgotten, the place is not kept by that reader either
         yield* Effect.all([set(null), read], { concurrency: 2 })
         assert.isNull(yield* read)
@@ -243,7 +260,7 @@ describe('the place on the server', () => {
       assert.strictEqual(yield* fs.readFileString(file), exact)
       assert.deepStrictEqual(asked, [])
       assert.match(Arr.join(said, '\n'), /weather\.json/u)
-      assert.notMatch(Arr.join(said, '\n'), /52\.5|13\.4/u)
+      assert.notMatch(Arr.join(said, '\n'), PLACED)
     }).pipe(over(NodeServices.layer))
   )
 

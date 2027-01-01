@@ -20,11 +20,12 @@ const FINE = {
   temperature_2m: next(11.4, 15, 18),
   precipitation_probability: next(5, 19.6, 10),
   wind_speed_10m: next(9.4, 3, 2),
+  european_aqi: next(12, 20, 3),
 }
 const skyOf = (fields: Readonly<Record<string, ReadonlyArray<number | null>>>) => ({
   read_at: TEN,
   forecast: { time: hours, ...FINE, ...fields },
-  air: { time: hours, european_aqi: next(12, 20, 3), ...fields },
+  air: { time: hours, ...FINE, ...fields },
 })
 const said = (fields: Readonly<Record<string, ReadonlyArray<number | null>>>) =>
   lineOf(skyOf(fields), TEN + 60_000)?.parts
@@ -102,6 +103,8 @@ describe('the line of the three hours to come', () => {
     // High alone: the birch, first of the six, and the olive, with the most grains
     const high = { birch_pollen: next(120, 0, 0), olive_pollen: next(0, 0, 450) }
     expect(said({ ...high, grass_pollen: next(0, 300, 0) })?.[5]).toBe('Pollen très élevé')
+    // One whose hours are not all there is not told
+    expect(said({ ...high, grass_pollen: next(0, 300, null) })?.[5]).toBe('Pollen élevé')
   })
 
   test.for(Rec.keys(FINE))('leaves out %s alone once one of its hours is missing', (field) => {
