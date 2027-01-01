@@ -352,30 +352,33 @@ describe('a guided session', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('leaves it there when its note is refused, and has it again once it is back', () => {
-    const first = cutFirst(2)
-    const { layer } = hostOf(PLAYING, {
-      kept: overOn(TODAY),
-      calls: ({ TickAction }) => ({
-        TickAction: (tick) => Effect.delay(first(TickAction(tick)), '1 second'),
-      }),
-    })
-    return Effect.gen(function* () {
-      yield* TestClock.setTime(EVENING)
-      const play = yield* HtmlPlay.make(Tab, { at: 'session' })
-      yield* play.click(note)
-      yield* play.focus(elsewhere)
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(alert).toHaveText('Coupé.')
-      yield* play.expect(elsewhere).toBeFocused()
-      // A click gives it back to the page
-      yield* play.click(note)
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(minutes).toBeFocused()
-    }).pipe(over(layer))
-  })
+  test.effect(
+    'leaves the focus elsewhere when its note is refused, and has it again once it is back',
+    () => {
+      const first = cutFirst(2)
+      const { layer } = hostOf(PLAYING, {
+        kept: overOn(TODAY),
+        calls: ({ TickAction }) => ({
+          TickAction: (tick) => Effect.delay(first(TickAction(tick)), '1 second'),
+        }),
+      })
+      return Effect.gen(function* () {
+        yield* TestClock.setTime(EVENING)
+        const play = yield* HtmlPlay.make(Tab, { at: 'session' })
+        yield* play.click(note)
+        yield* play.focus(elsewhere)
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(alert).toHaveText('Coupé.')
+        yield* play.expect(elsewhere).toBeFocused()
+        // A click gives it back to the page
+        yield* play.click(note)
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(minutes).toBeFocused()
+      }).pipe(over(layer))
+    }
+  )
 
-  test.effect('leaves it there when another window holds its clock', () => {
+  test.effect('leaves the focus elsewhere when another window holds its clock', () => {
     const { layer } = hostOf()
     return Effect.gen(function* () {
       yield* TestClock.setTime(NOON)
