@@ -57,14 +57,19 @@ const pictureOf = (video: HTMLVideoElement, pen: CanvasRenderingContext2D): Pict
 const codesOf = (video: HTMLVideoElement) =>
   Stream.unwrap(
     Effect.gen(function* () {
-      video.srcObject = yield* camera
+      const film = yield* camera
+      video.srcObject = film
       yield* played(() => video.play())
       const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
       const look = Effect.sync(() => {
         const picture = pen === null ? null : pictureOf(video, pen)
         return picture === null ? null : codeIn(picture)
       })
-      return Stream.fromEffectSchedule(look, Schedule.spaced('120 millis'))
+      // Taken back by the browser or the system while it films: there is no film any more
+      const ended = Stream.fromEventListener(film.getVideoTracks()[0] ?? video, 'ended').pipe(
+        Stream.flatMap(() => Stream.fail(new NoCamera()))
+      )
+      return Stream.merge(Stream.fromEffectSchedule(look, Schedule.spaced('120 millis')), ended)
     })
   )
 

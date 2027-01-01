@@ -110,6 +110,18 @@ describe('the camera', () => {
     })
   })
 
+  test.live('taken back while it films: no film, said once', () => {
+    withCamera(() => Promise.resolve(open()))
+    return Effect.gen(function* () {
+      const { seen, fiber, video } = yield* shown
+      yield* until(() => video.srcObject !== null)
+      films[0]?.getVideoTracks()[0]?.dispatchEvent(new Event('ended'))
+      yield* Fiber.join(fiber)
+      assert.deepStrictEqual(seen, [{ kind: 'blind' }])
+      assert.deepStrictEqual(live(), [false])
+    })
+  })
+
   test.live('refused, absent or unknown to the browser: no film, said once', () =>
     Effect.gen(function* () {
       withCamera(() => Promise.reject(new DOMException('Permission denied', 'NotAllowedError')))
