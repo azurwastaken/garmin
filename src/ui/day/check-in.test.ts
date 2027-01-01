@@ -396,6 +396,21 @@ describe('its words', () => {
     }
   )
 
+  test.effect('count what is left of two actions, begun or not', () => {
+    const left = Locator.inside(Locator.className('check-in-head'), Locator.className('sub'))
+    const begun = pianoGoal({ ticks: [{ action: PLAY, day: DAY, amount: 5 }] })
+    const pageWith = (goals: ReadonlyArray<Goal>) =>
+      HtmlPlay.make(HomePage, {}).pipe(over(pageOf(viewAt('20:40', DAY, goals)).layer))
+    return Effect.gen(function* () {
+      // One begun under its short version, the other not: not all of it is to complete
+      const half = yield* pageWith([begun, singing()])
+      yield* half.expect(left).toHaveText('2 à cocher')
+      // One done: what is left alone is counted
+      const one = yield* pageWith([piano('k'), singing()])
+      yield* one.expect(left).toHaveText('1 à cocher')
+    })
+  })
+
   test.effect('say tomorrow’s session, its minutes when they are known', () =>
     Effect.gen(function* () {
       const last = (minutes: number | null) => {
