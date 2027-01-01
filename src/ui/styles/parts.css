@@ -256,6 +256,18 @@ a.card {
 .status.wait {
   color: var(--warning-ink);
 }
+/* What was just done, or stands so for now, after its icon */
+.said-done {
+  display: flex;
+  gap: 8px;
+  color: var(--ink);
+  font: 530 15px/1.45 var(--sans);
+}
+.said-done > .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--place-ink);
+}
 .error,
 [role='alert'] {
   color: var(--critical);

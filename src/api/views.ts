@@ -9,7 +9,7 @@ import { plannedOn, readWeek } from '../coach/read.ts'
 import { moveRefusal, weekOf } from '../coach/week.ts'
 import type { WeekInputs } from '../coach/week.ts'
 import type { DayGarmin } from '../day/day.ts'
-import { dayViewOf, strengthToday } from '../day/view.ts'
+import { dayViewOf, eveningOf, strengthToday } from '../day/view.ts'
 import { addDays, daysBetween, mondayOf, parisToday, parisWall } from '../days.ts'
 import { Database } from '../db.ts'
 import type { Feature } from '../features.ts'
@@ -35,6 +35,7 @@ import { Statuses } from '../morning/statuses.ts'
 import { Nutrition } from '../nutrition/nutrition.ts'
 import { OAuth } from '../oauth/oauth.ts'
 import type { GrantView } from '../oauth/oauth.ts'
+import { Proactive } from '../proactive/proactive.ts'
 import { runArea } from '../races/area.ts'
 import { Areas } from '../races/areas.ts'
 import { totals } from '../races/course.ts'
@@ -172,10 +173,18 @@ export const day = Effect.gen(function* () {
     'goals',
     Goals.use((service) => service.viewsAndReads)
   )
+  const views = goals?.views ?? null
+  const races = yield* when(
+    'races',
+    Races.use((service) => service.list)
+  )
+  const today_on = on('today')
+  const evening = eveningOf(at, today_on ? plan : null)
+  const { morning } = board
   const view = dayViewOf({
     at,
-    today_on: on('today'),
-    morning: board.morning,
+    today_on,
+    morning,
     sleep_plan: plan,
     night: board.night,
     sleep_usual_s: sleep.usual.sleep_s,
@@ -204,7 +213,17 @@ export const day = Effect.gen(function* () {
       'memory',
       Memory.use((memory) => memory.list)
     ),
-    goals: goals?.views ?? null,
+    goals: views,
+    evening: {
+      day: evening,
+      goals:
+        evening === today
+          ? views
+          : yield* when(
+              'goals',
+              Goals.use((service) => service.viewsOn(evening))
+            ),
+    },
     // Goals that do not read: no lantern, rather than one that forgets them
     lantern:
       on('goals') && goals === null
@@ -213,10 +232,11 @@ export const day = Effect.gen(function* () {
             'game',
             lantern({ wall, goals: goals?.reads ?? null, meals: on('nutrition') })
           ),
-    races: yield* when(
-      'races',
-      Races.use((races) => races.list)
+    races,
+    coach: yield* Proactive.use((coach) =>
+      coach.queue({ at, today_on, morning, goals: views, races })
     ),
+    kept: yield* Proactive.use((coach) => coach.kept(at)),
   })
   // Open-Meteo is asked only for a run or a walk left outside
   return view.outing === null

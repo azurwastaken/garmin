@@ -66,7 +66,7 @@ const trying = (from: string, extra: Partial<Challenge> = {}): ReadonlyArray<Cha
   },
 ]
 
-const QUESTION = 'Pourquoi as-tu sauté une séance ?'
+const QUESTION = 'Pourquoi as-tu sauté une séance\u00A0?'
 const question = heading(QUESTION, 4)
 const answered = Locator.className('coach-answer')
 const said = Locator.inside(answered, Locator.attr('tabindex'))

@@ -7,6 +7,8 @@ import type { DayView } from '../../day/day.ts'
 import { minuteOf } from '../../days.ts'
 import { DEFAULT_THEME, homeOf } from '../../features.ts'
 import type { Feature, Home } from '../../features.ts'
+import { StatusDay } from '../../morning/status.ts'
+import { besideCheckIn, checkInStage, isShown } from '../day/check-in.ts'
 import { sunOf } from '../day/dial.ts'
 import { HomeBoard } from '../day/home-board.ts'
 import { HomeDial } from '../day/home-dial.ts'
@@ -27,6 +29,8 @@ const ARRANGED = { dial: HomeDial, thread: HomeThread, board: HomeBoard } satisf
 
 export const HomePage = Html.component({
   name: 'HomePage',
+  // The day whose check-in the address opens
+  props: Schema.Struct({ bilan: Schema.optional(StatusDay) }),
   model: Schema.Struct({}),
   message: Schema.Never,
   queries: {
@@ -57,10 +61,14 @@ export const HomePage = Html.component({
             .class('sky')
             .attr('aria-hidden', 'true')
             .onMount(PaintSky(sun)),
-        ...lastRead(h, h.queries.day, 'Ta journée ne se charge pas.', (view) => [
-          ...ARRANGED[home](h, view, features, theme),
-          view.garmin.connected && WatchLine(h, { key: 'watch' }),
-        ])
+        ...lastRead(h, h.queries.day, 'Ta journée ne se charge pas.', (read) => {
+          const stage = checkInStage(read, features, h.props.bilan)
+          const beside = besideCheckIn(read, isShown(stage))
+          return [
+            ...ARRANGED[home](h, { ...beside, features, theme, stage }),
+            read.garmin.connected && WatchLine(h, { key: 'watch' }),
+          ]
+        })
       )
   },
 })

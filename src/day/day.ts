@@ -1,13 +1,15 @@
 import type { Instant } from '../caffeine/intake.ts'
 import type { Lantern } from '../game/lantern.ts'
-import type { ActionDay } from '../goals/adherence.ts'
+import type { ActionAdherence, ActionDay } from '../goals/adherence.ts'
 import type { Dose } from '../goals/goal.ts'
 import type { SessionKind } from '../morning/decision.ts'
 import type { StatusPeriod } from '../morning/status.ts'
+import type { CoachMessage } from '../proactive/words.ts'
 import type { Slug } from '../races/slug.ts'
 import type { HomeDay, Night } from '../stats.ts'
 import type { Light } from '../today.ts'
 
+import type { Tomorrow } from './brief.ts'
 import type { Outing } from './outing.ts'
 import type { PainAsk } from './pain-ask.ts'
 
@@ -168,6 +170,23 @@ export interface DayGarmin {
   readonly last_ok: string | null
 }
 
+// The evening's check-in: what its day still asks, and what comes next
+export interface CheckIn {
+  // The day it speaks of: past midnight, the one that ends
+  readonly day: string
+  // The goals' actions ticked by hand that this day asks, the done ones too
+  readonly actions: ReadonlyArray<Moment>
+  // Why the week was lost, when it is to be asked
+  readonly ask: {
+    readonly goal: Instant
+    readonly row: Pick<ActionAdherence, 'action' | 'days'>
+    // The day undone it is about
+    readonly day: string
+  } | null
+  // Tomorrow's main session; null: none, or nobody can say
+  readonly next: Tomorrow['session']
+}
+
 export interface DayView {
   // Now, epoch ms
   readonly at: number
@@ -202,6 +221,9 @@ export interface DayView {
   readonly ask_pain: PainAsk | null
   // The run or the walk still to do outside today, and the weather for it; null: none to do
   readonly outing: Outing | null
+  readonly check_in: CheckIn
+  // What the coach said today and still holds, one shown at a time (src/proactive/)
+  readonly coach: ReadonlyArray<CoachMessage>
 }
 
 // The part of the day of a wall clock (HH:MM)

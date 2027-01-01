@@ -34,14 +34,15 @@ export interface JsonFiles<A> {
   ) => Effect.Effect<B, ChangeRefused | Unreadable>
 }
 
-// The files of one part, under DATA_DIR (`file` is relative to it), one lock for all of them
-export const jsonFiles = <A, I>(
-  schema: Schema.Codec<A, I>
+const filesIn = <A, I>(
+  schema: Schema.Codec<A, I>,
+  directory: (path: Path.Path) => Config.Config<string>,
+  modes: Parameters<typeof writeAtomic>[3]
 ): Effect.Effect<JsonFiles<A>, ConfigError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const dataDir = yield* Config.String('DATA_DIR')
+    const dataDir = yield* directory(path)
     const lock = yield* Semaphore.make(1)
     const codec = Schema.fromJsonString(schema)
     const decode = Schema.decodeUnknownEffect(codec)
@@ -73,7 +74,7 @@ export const jsonFiles = <A, I>(
             return yield* new ChangeRefused({ message: changed.failure })
           }
           yield* encode(changed.success.next).pipe(
-            Effect.flatMap((json) => writeAtomic(fs, path.join(dataDir, file), `${json}\n`)),
+            Effect.flatMap((json) => writeAtomic(fs, path.join(dataDir, file), `${json}\n`, modes)),
             Effect.orDie
           )
           return changed.success.answer
@@ -82,3 +83,19 @@ export const jsonFiles = <A, I>(
 
     return { read, update }
   })
+
+// The files of one part, under DATA_DIR (`file` is relative to it), one lock for all of them
+export const jsonFiles = <A, I>(schema: Schema.Codec<A, I>) =>
+  filesIn(schema, () => Config.String('DATA_DIR'), {})
+
+// The same beside the password, for its owner's eyes alone: what lets one speak in their name
+export const secretFiles = <A, I>(schema: Schema.Codec<A, I>) =>
+  filesIn(
+    schema,
+    (path) =>
+      Config.String('PASSWORD_PATH').pipe(
+        Config.withDefault(path.join('.tokens', 'password')),
+        Config.map(path.dirname)
+      ),
+    { mode: 0o600, dirMode: 0o700 }
+  )

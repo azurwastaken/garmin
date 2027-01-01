@@ -1,8 +1,8 @@
 import { Array as Arr, Number as Num, Option, Order, Result, String as Str, pipe } from 'effect'
 
 import type { Instant } from '../caffeine/intake.ts'
-import { lengthWords } from '../day/words.ts'
-import { addDays, minuteOf, mondayOf } from '../days.ts'
+import { EVENING, lengthWords } from '../day/words.ts'
+import { addDays, mondayOf } from '../days.ts'
 import { fmt, numberWord, plural } from '../format.ts'
 import { clocksIn } from '../memory/clocks.ts'
 import { fold } from '../words.ts'
@@ -119,12 +119,14 @@ const MOMENT_WORDS: ReadonlyArray<readonly [Moment, RegExp]> = [
   ['morning', /\bcafe\b|\breveil|\blever\b/u],
 ]
 
+// Until when each one lasts; the evening's, when it is late for one more
+const UNTIL: Record<Moment, string> = { morning: '11:00', noon: '17:00', evening: EVENING }
+
 const clockMoment = (clock: string): Moment => {
-  const minute = minuteOf(clock)
-  if (minute < 11 * 60) {
+  if (clock < UNTIL.morning) {
     return 'morning'
   }
-  return minute < 17 * 60 ? 'noon' : 'evening'
+  return clock < UNTIL.noon ? 'noon' : 'evening'
 }
 
 // The moment a cue names, by its clock first, then by its words; null: it names none
@@ -141,6 +143,13 @@ export const momentOf = (cue: string): Moment | null => {
     ),
     Option.getOrNull
   )
+}
+
+// When the moment a cue names is over, never before a clock it says; one that names none has the day
+export const cueOver = (cue: string): string => {
+  const until = UNTIL[momentOf(cue) ?? 'evening']
+  const said = Option.getOrNull(Arr.head(clocksIn(fold(cue), [])))
+  return said === null || said.clock < until ? until : said.clock
 }
 
 // The moments offered to an action, in this order

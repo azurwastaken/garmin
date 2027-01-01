@@ -381,8 +381,13 @@
 :root :where(a:not([class])) {
   color: var(--link);
 }
-:root :is(.lake-more, .session-weekly, .renfo-map, .player-switch, .game-link) {
+:root :is(.lake-more, .session-weekly, .renfo-map, .player-switch, .game-link),
+:root .coach-prefs .back {
   color: var(--link);
+}
+/* Beside the coach's other links, which are underlined */
+:root .coach-prefs .back {
+  text-decoration: underline;
 }
 /* The coach's figures in its own voice, underlined in gold: each opens its page */
 :root .coach-words a {
@@ -1038,6 +1043,15 @@
     display: none;
   }
 }
+/* On the page's own ground, over the picture */
+@media (min-width: 760px) {
+  :root .board-coach {
+    width: fit-content;
+    padding: 8px 16px;
+    border-radius: var(--round-3);
+    background: var(--page);
+  }
+}
 /* The coach's mark before its words */
 @media (min-width: 1024px) {
   :root .board-coach > .coach-words {
@@ -1094,6 +1108,11 @@
 :root .day-board > .thread {
   padding: var(--sheet);
 }
+/* The evening's check-in first on a phone, then the dial on its card */
+:root .day-board:has(> .check-in)::before,
+:root .day-board > .check-in ~ .dial {
+  grid-area: 2 / 1;
+}
 :root .home > .journal {
   margin: 0;
 }
@@ -1122,6 +1141,10 @@
 :root :is(.thread-goals, .thread-pane > .journal.journal) {
   padding-block: 0;
 }
+/* Its title nearer its own card than the one above */
+:root .check-in-aside {
+  margin-top: 12px;
+}
 :root .thread-column > .thread {
   padding-block: 4px;
 }
@@ -1145,11 +1168,16 @@
     margin-bottom: 20px;
   }
 }
-/* On a tablet the paper is longer than the dial: the first cards go under the dial, beside it */
+/* On a tablet the paper is longer than the dial: the first cards go under the dial, beside it, all of
+   them a row lower under a message of the coach */
 @media (min-width: 760px) and (max-width: 1139px) {
   :root .home[data-home='dial'] {
+    --row: 3;
     grid-template-columns: minmax(0, 372px) minmax(0, 1fr);
     grid-auto-flow: row dense;
+  }
+  :root .home[data-home='dial']:has(> .coach-queue > .card) {
+    --row: 4;
   }
   :root .home[data-home='dial'] > :is(.day-board, .day-cards) {
     display: contents;
@@ -1159,10 +1187,20 @@
   }
   :root .day-board::before,
   :root .dial {
-    grid-area: 3 / 1;
+    grid-area: var(--row) / 1;
   }
   :root .day-board > .thread {
-    grid-area: 3 / 2 / span 3;
+    grid-area: var(--row) / 2 / span 3;
+  }
+  :root .day-board:has(> .check-in)::before,
+  :root .day-board > .check-in ~ .dial {
+    grid-area: var(--row) / 1;
+  }
+  :root .day-board > .check-in {
+    grid-area: var(--row) / 2;
+  }
+  :root .day-board > .check-in ~ .thread {
+    grid-area: calc(var(--row) + 1) / 2 / span 3;
   }
   /* A row lower, under the lantern */
   :root .home:has(> .lantern) .day-board::before,
@@ -1172,22 +1210,27 @@
   }
 }
 @media (min-width: 1024px) {
-  /* The day at one side; at the other what has no hour, the figures, the goals and the journal */
+  /* The day at one side; at the other what has no hour, the figures, the goals and the journal. Over
+     both, a message of the coach and a status, each on a row */
   :root .thread-page {
+    --row: 2;
     grid-template-rows: repeat(7, auto) 1fr;
     grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
   }
   :root :is(.thread-column, .thread-pane) {
     display: contents;
   }
-  :root .thread-page :is(.hello, .status-period) {
+  :root .thread-page:is(:has(.status-period), :has(.coach-queue > .card)) {
+    --row: 3;
+  }
+  :root .thread-page:has(.status-period):has(.coach-queue > .card) {
+    --row: 4;
+  }
+  :root .thread-page :is(.hello, .coach-queue, .status-period) {
     grid-column: 1 / -1;
   }
   :root .thread-column > .thread {
-    grid-area: 2 / 1 / -1;
-  }
-  :root .thread-page:has(.status-period) .thread-column > .thread {
-    grid-row-start: 3;
+    grid-area: var(--row) / 1 / -1;
   }
   :root .thread-column > :is(.thread-free, .thread-nothing, .unwell),
   :root .thread-pane > * {
@@ -1206,6 +1249,14 @@
   :root .day-board {
     grid-template-columns: minmax(0, 372px) minmax(0, 1fr);
     align-items: stretch;
+  }
+  /* The evening's check-in beside the dial's card, the paper under both */
+  :root .day-board:has(> .check-in)::before,
+  :root .day-board > .check-in ~ .dial {
+    grid-area: 1 / 1;
+  }
+  :root .day-board > .check-in ~ .thread {
+    grid-area: 2 / 1 / auto / -1;
   }
   :root .day-board > .thread:has(> .day-timed) {
     display: grid;
@@ -1502,7 +1553,7 @@
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
 }
-:root :is(.card, .hud-panel:not(.hud-map)) {
+:root :is(.card, .hud-panel:not(.hud-map), .coach-notice) {
   padding: var(--sheet);
 }
 /* Folds alone on their card: a row's height when they are closed */
@@ -2432,6 +2483,8 @@
     :is(
       .lake-programme,
       .lake-reminders,
+      .check-in-sheet,
+      .coach-notice,
       .day-board > .thread,
       .card.thread-act,
       .tip,

@@ -24,6 +24,7 @@ test('names one, two or three in a sentence', () => {
   expect(namesSaid(['Withings'])).toBe('Withings')
   expect(namesSaid(['Withings', 'Strava'])).toBe('Withings et Strava')
   expect(namesSaid(['Withings', 'Strava', 'Yazio'])).toBe('Withings, Strava et Yazio')
+  expect(namesSaid(['un bilan', 'un objectif'], 'ou')).toBe('un bilan ou un objectif')
 })
 
 describe('a clock in a sentence', () => {

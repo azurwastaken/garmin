@@ -26,6 +26,7 @@ import { Meals } from '../meals/meals.ts'
 import { Memory } from '../memory/memory.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { OAuth } from '../oauth/oauth.ts'
+import { Proactive } from '../proactive/proactive.ts'
 import { say } from '../say/say.ts'
 import { originOf } from '../server/request.ts'
 import { Settings } from '../settings.ts'
@@ -89,6 +90,13 @@ export const Handlers = WebRpcs.toLayer({
   SetWeatherPlace: ({ place }) => refusing(Weather.use((weather) => weather.setPlace(place))),
   EndStatus: (key) => refusing(Views.endStatus(key)),
   SetStatus: (status) => refusing(inToday(Views.setStatus(status))),
+
+  Coach: () => refusing(Proactive.use((coach) => coach.view)),
+  SaveCoach: (prefs) => refusing(Proactive.use((coach) => coach.save(prefs))),
+  PushKey: () => refusing(Proactive.use((coach) => coach.pushKey)),
+  AddDevice: (device) => refusing(Proactive.use((coach) => coach.addDevice(device))),
+  RemoveDevice: ({ endpoint }) => refusing(Proactive.use((coach) => coach.removeDevice(endpoint))),
+  CloseMessage: (closing) => refusing(Proactive.use((coach) => coach.close(closing))),
 
   Connections: (_, options) => refusing(Views.connections(siteOf(options))),
   GarminLogin: (credentials) => refusing(Views.garminLogin(credentials)),

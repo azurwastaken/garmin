@@ -7,6 +7,8 @@ import { StatusLine, statusKey, Unwell } from '../home/status-line.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
+import { CheckInLink } from './check-in.ts'
+import type { Arranged } from './check-in.ts'
 import { PainAskCard } from './pain-ask.ts'
 
 // What every arrangement of the home page says first, the day and the coach's words, and last, the
@@ -69,11 +71,17 @@ export const Status = <M>(h: Html.H<M>, view: DayView) =>
 export const UnwellButton = <M>(h: Html.H<M>, view: DayView) =>
   view.status === null && Unwell(h, { key: `unwell ${view.today}`, props: { today: view.today } })
 
-export const Hello = <M>(h: Html.H<M>, view: DayView) => [
+export const Hello = <M>(h: Html.H<M>, { view, stage }: Pick<Arranged, 'view' | 'stage'>) => [
   h.header.class('hello').children(Greeting(h, view)),
   h.div
     .class('coach')
-    .children(CoachWords(h, view), PainQuestion(h, view), SayField(h, view), Status(h, view)),
+    .children(
+      CoachWords(h, view),
+      PainQuestion(h, view),
+      SayField(h, view),
+      CheckInLink(h, { view, stage }),
+      Status(h, view)
+    ),
 ]
 
 // What was noted in the last two weeks, folded

@@ -86,6 +86,10 @@ export class Goals extends Context.Service<
       { readonly views: ReadonlyArray<GoalView>; readonly reads: ReadonlyArray<Read> },
       Unreadable | SqlError.SqlError
     >
+    // The same as of a day gone by: at 00:30, the evening before is not over
+    readonly viewsOn: (
+      day: string
+    ) => Effect.Effect<ReadonlyArray<GoalView>, Unreadable | SqlError.SqlError>
     // The same, with what the app knows of their days alone, whatever parts are on
     readonly reads: Effect.Effect<ReadonlyArray<Read>, Unreadable | SqlError.SqlError>
     readonly create: (input: GoalInput) => Effect.Effect<Goal, Refusal>
@@ -159,11 +163,12 @@ export class Goals extends Context.Service<
       // The metrics of the parts on: the meals' are off with nutrition
       const metricsOn = Effect.map(settings.get, (now) => metricsOf(now.features))
 
-      // The goals and what the app knows of the days of each, from the oldest method's first one
-      const seenWith = Effect.fnUntraced(function* (metrics: ReadonlyArray<Metric>) {
+      // The goals and what the app knows of the days of each, from the oldest method's first one:
+      // as of the day given, else of today
+      const seenWith = Effect.fnUntraced(function* (metrics: ReadonlyArray<Metric>, day?: string) {
         const goals = (yield* files.read(FILE)) ?? []
         const at = yield* Clock.currentTimeMillis
-        const today = parisWall(at).day
+        const today = day ?? parisWall(at).day
         const span = factsSpan(goals, today)
         const [facts, sessions] = yield* Effect.all([
           factsBetween(span, metrics),
@@ -181,13 +186,18 @@ export class Goals extends Context.Service<
         })
         return { at, goals, metrics, knownOf }
       })
-      const seen = Effect.flatMap(metricsOn, seenWith)
+      const seenOn = (day?: string) =>
+        Effect.flatMap(metricsOn, (metrics) => seenWith(metrics, day))
+      const seen = seenOn()
+      const viewsOn = (day?: string) =>
+        Effect.map(seenOn(day), ({ goals, knownOf }) => goalViews(goals, knownOf))
 
       const orRefused = <A>(result: Result.Result<A, string>) =>
         Effect.mapError(Effect.fromResult(result), (message) => new ChangeRefused({ message }))
 
       return {
-        views: Effect.map(seen, ({ goals, knownOf }) => goalViews(goals, knownOf)),
+        views: viewsOn(),
+        viewsOn,
         viewsAndReads: Effect.map(seen, ({ goals, knownOf }) => ({
           views: goalViews(goals, knownOf),
           reads: readsOf(goals, knownOf),

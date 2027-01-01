@@ -5,6 +5,9 @@ import { homeOf } from '../features.ts'
 import type { SettingsJson } from '../features.ts'
 
 import { GetCatalog } from './catalog.ts'
+import { MoveWorkout } from './coach/move-form.ts'
+import { CoachPrefsForm, hasCoach, SaveCoach, TurnOff, TurnOn } from './coach/prefs-form.ts'
+import { CloseMessage } from './coach/queue.ts'
 import { BoardTiles } from './day/board-tiles.ts'
 import { LakeCards } from './day/home-lake.ts'
 import { FollowSync, SyncNow } from './garmin/sync.ts'
@@ -44,6 +47,7 @@ import { GetAnalyses } from './queries/get-analyses.ts'
 import { GetBlood } from './queries/get-blood.ts'
 import { GetBodyHistory } from './queries/get-body-history.ts'
 import { GetCaffeine } from './queries/get-caffeine.ts'
+import { GetCoach } from './queries/get-coach.ts'
 import { GetConnections } from './queries/get-connections.ts'
 import { GetDashboard } from './queries/get-dashboard.ts'
 import { GetDay } from './queries/get-day.ts'
@@ -78,11 +82,12 @@ import { AskPlace, SetWeatherPlace } from './weather/weather-card.ts'
 export const prepare = (settings: SettingsJson) =>
   Router.prefetch(AppRoute, {
     Home: () => [
-      Router.page(HomePage),
+      Router.page(HomePage, {}),
       ...(homeOf(settings) === 'board'
         ? [
             Router.page(settings.theme === 'refuge' ? LakeCards : BoardTiles, {
               features: settings.features,
+              checking: false,
             }),
           ]
         : []),
@@ -114,7 +119,12 @@ export const prepare = (settings: SettingsJson) =>
     Caffeine: () => [Router.page(CaffeinePage)],
     Garmin: (route) => [Router.page(GarminPage, { route })],
     Access: () => [Router.page(AccessPage)],
-    Settings: () => [Router.page(SettingsPage)],
+    Settings: () => [
+      Router.page(SettingsPage),
+      ...(hasCoach(settings.features)
+        ? [Router.page(CoachPrefsForm, { features: settings.features })]
+        : []),
+    ],
     Password: () => [],
     Login: () => [],
     Setup: () => [],
@@ -132,6 +142,7 @@ export const PagesLayer = Layer.mergeAll(
   GetBodyHistory.layer,
   GetCaffeine.layer,
   GetCatalog.layer,
+  GetCoach.layer,
   GetConnections.layer,
   GetDashboard.layer,
   GetDay.layer,
@@ -159,13 +170,18 @@ export const PagesLayer = Layer.mergeAll(
   AreaDownloadLayer,
   AskPlace.layer,
   Backfill.layerStarted,
+  CloseMessage.layerStaying,
   DeleteSession.layer,
   FollowSync.layer,
   GarminLogout.layer,
+  MoveWorkout.layer,
   RevokeAccess.layer,
+  SaveCoach.layer,
   SaveSettings.layer,
   SetGoalState.layer,
   SetWeatherPlace.layerForgetting,
   SyncNow.layerStarted,
+  TurnOff.layer,
+  TurnOn.layer,
   WithingsLogout.layer
 )

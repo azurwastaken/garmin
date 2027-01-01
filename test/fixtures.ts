@@ -424,19 +424,45 @@ export const nights = (today: string) =>
     { discard: true }
   )
 
-// An easy run in the watch's calendar that day
-export const planned = Effect.fnUntraced(function* (day: string) {
-  yield* put(`connect/calendar/${Str.slice(day, 0, 7)}.json`, {
-    calendarItems: [{ id: 1, itemType: 'workout', title: 'Footing', date: day, workoutId: 9 }],
+interface Entry {
+  readonly id: number
+  readonly day: string
+  readonly name: string
+  readonly sport?: string
+  readonly minutes?: number
+}
+
+// The watch's calendar of a month, whole, each session with a workout of its own
+export const calendar = Effect.fnUntraced(function* (
+  month: string,
+  sessions: ReadonlyArray<Entry>
+) {
+  yield* put(`connect/calendar/${month}.json`, {
+    calendarItems: Arr.map(sessions, ({ day, id, name }) => ({
+      id,
+      itemType: 'workout',
+      title: name,
+      date: day,
+      workoutId: id,
+    })),
   })
-  yield* put('connect/workouts/9.json', {
-    workoutId: 9,
-    workoutName: 'Footing',
-    sportType: { sportTypeKey: 'running' },
-    estimatedDurationInSecs: 1800,
-    workoutSegments: [],
-  })
+  yield* Effect.forEach(
+    sessions,
+    ({ id, minutes = 30, name, sport = 'running' }) =>
+      put(`connect/workouts/${id}.json`, {
+        workoutId: id,
+        workoutName: name,
+        sportType: { sportTypeKey: sport },
+        estimatedDurationInSecs: minutes * 60,
+        workoutSegments: [],
+      }),
+    { discard: true }
+  )
 })
+
+// An easy run in it that day
+export const planned = (day: string) =>
+  calendar(Str.slice(day, 0, 7), [{ id: 1, day, name: 'Footing' }])
 
 // A few entries of data/anatomy/structures.json, as the asset writes them (with its `source`)
 const vastus = (side: 'left' | 'right') => ({

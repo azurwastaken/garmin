@@ -8,6 +8,7 @@ import {
   Layer,
   Option,
   Path,
+  pipe,
   Schema,
   String as Str,
 } from 'effect'
@@ -25,6 +26,7 @@ import { Settings } from '../settings.ts'
 import { GoalsJson } from './goal.ts'
 import type { Plan } from './goal.ts'
 import { Goals } from './goals.ts'
+import type { GoalView } from './plans.ts'
 import { pianoGoal, PLAY } from './testing.ts'
 
 // The goals' store over a temporary data/, SQLite, the status periods and a fake `claude`
@@ -139,6 +141,37 @@ layer(goalsOver(signedIn))('Goals', (test) => {
         service.tick(goal.id, { action: walking ?? goal.id, day: '2026-12-27', done: true })
       )
       expect(Exit.isFailure(refused)).toBe(true)
+    })
+  )
+
+  test.effect('says a day gone by as it still was: at 00:30, the evening before is not over', () =>
+    Effect.gen(function* () {
+      const service = yield* Goals
+      const goal = yield* newGoal
+      const started = yield* service.start(goal.id, planNamed('Dix pages'))
+      // The last two days of its action
+      const lastDays = (views: ReadonlyArray<GoalView>) =>
+        pipe(
+          Arr.filter(views, ({ id }) => id === goal.id),
+          Arr.flatMap(({ followed }) => followed?.adherence.actions ?? []),
+          Arr.flatMap(({ days }) => Arr.takeRight(days, 2)),
+          Arr.map(({ day, state }) => `${day} ${state}`)
+        )
+      yield* TestClock.setTime(Date.parse('2026-12-25T23:30:00.000Z'))
+      expect(lastDays(yield* service.views)).toStrictEqual(['2026-12-25 missed', '2026-12-26 open'])
+      expect(lastDays(yield* service.viewsOn('2026-12-25'))).toStrictEqual([
+        '2026-12-24 before',
+        '2026-12-25 open',
+      ])
+      yield* service.tick(goal.id, {
+        action: started.method?.actions[0]?.id ?? goal.id,
+        day: '2026-12-25',
+        done: true,
+      })
+      expect(lastDays(yield* service.viewsOn('2026-12-25'))).toStrictEqual([
+        '2026-12-24 before',
+        '2026-12-25 kept',
+      ])
     })
   )
 

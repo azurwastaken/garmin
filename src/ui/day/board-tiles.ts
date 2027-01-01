@@ -30,6 +30,8 @@ import {
   toTick,
   weightAgainst,
 } from './board-words.ts'
+import { besideCheckIn } from './check-in.ts'
+import type { Arranged } from './check-in.ts'
 import { DoseRow } from './dose-row.ts'
 import { Bar, energyFigure, GoalTag, proteinSaid, raceSaid, share } from './figures.ts'
 import { momentWhen } from './moment-look.ts'
@@ -310,7 +312,11 @@ const GoalsTile = <M>(h: Html.H<M>, goals: ReadonlyArray<DayGoal>) =>
 // What has a box today, still to do first; the rest is in the memory
 const SHOWN_TICKS = 5
 
-const TicksTile = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Feature>) => {
+const TicksTile = <M>(
+  h: Html.H<M>,
+  { view, asking }: Pick<Arranged, 'asking' | 'view'>,
+  features: ReadonlyArray<Feature>
+) => {
   const all = toTick([...view.moments, ...view.anytime])
   const left = Arr.filter(all, (moment) => moment.state !== 'done').length
   return (
@@ -326,9 +332,8 @@ const TicksTile = <M>(h: Html.H<M>, view: DayView, features: ReadonlyArray<Featu
         size: 'tall',
       },
       [
-        left === 0
-          ? Figure(h, 'Tout', 'est coché')
-          : Figure(h, fmt(left), left > 1 ? 'restent' : 'reste'),
+        left > 0 && Figure(h, fmt(left), left > 1 ? 'restent' : 'reste'),
+        left === 0 && !asking && Figure(h, 'Tout', 'est coché'),
         h.ul.class('board-ticks').children(
           Arr.map(
             Arr.take(all, SHOWN_TICKS),
@@ -371,7 +376,11 @@ export const Waiting = <M>(h: Html.H<M>, connected: boolean) =>
 
 export const BoardTiles = Html.component({
   name: 'BoardTiles',
-  props: Schema.Struct({ features: Schema.Array(Schema.Literals(FEATURES)) }),
+  // checking: the evening's check-in is open and has the goals' actions (check-in.ts)
+  props: Schema.Struct({
+    features: Schema.Array(Schema.Literals(FEATURES)),
+    checking: Schema.Boolean,
+  }),
   model: Schema.Struct({}),
   message: Schema.Never,
   queries: {
@@ -388,10 +397,12 @@ export const BoardTiles = Html.component({
   update: ($) => $.model,
   view: (h) => {
     const { features } = h.props
-    const view = Option.getOrUndefined(AsyncResult.value(h.queries.day))
-    if (view === undefined) {
+    const day = Option.getOrUndefined(AsyncResult.value(h.queries.day))
+    if (day === undefined) {
       return h.section.class('board-tiles')
     }
+    const beside = besideCheckIn(day, h.props.checking)
+    const { view } = beside
     const read = Option.getOrUndefined(AsyncResult.value(h.queries.dashboard))
     const nutrition = Option.getOrUndefined(AsyncResult.value(h.queries.nutrition))
     const nights = read?.dashboard.nights ?? []
@@ -404,7 +415,7 @@ export const BoardTiles = Html.component({
         night !== null && NightTile(h, night, nights),
         ReadyTile(h, night?.readiness ?? null, read?.dashboard.morning.sleep.debt_h ?? null),
         night !== null && HrvTile(h, night, nights),
-        TicksTile(h, view, features),
+        TicksTile(h, beside, features),
         LoadTile(h, view.week.load, read?.dashboard.weeks ?? []),
         night !== null && RestingTile(h, night, nights),
         nutrition !== undefined && WeightTile(h, nutrition),

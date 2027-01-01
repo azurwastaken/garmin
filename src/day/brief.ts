@@ -6,7 +6,7 @@ import { fmt, hours, numberWord } from '../format.ts'
 import type { PainTrend } from '../journal/history.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
-import { KIND_LABEL, PAIN_STOP } from '../morning/decision.ts'
+import { FULL_REST, KIND_LABEL, PAIN_STOP } from '../morning/decision.ts'
 import type { SessionKind } from '../morning/decision.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import { proteinLags } from '../nutrition/plan.ts'
@@ -24,12 +24,13 @@ import type {
   Part,
   Span,
 } from './day.ts'
+import { REST_ADVISED } from './rest.ts'
 import type { WeekActivity } from './week.ts'
 import { minutesSaid } from './words.ts'
 
 // The coach's words at the top of the home page, without I/O: a hello, one to three short
 // sentences, the one thing to do now. Facts first, then what to do; figures that have a page are
-// spans with their link. The morning's decision is said as it is, never reworded.
+// spans with their link. The morning's decision comes in its words (view.ts).
 
 export interface BriefInput {
   readonly part: Part
@@ -37,8 +38,8 @@ export interface BriefInput {
   readonly verdict: Verdict | null
   // Last night's sleep
   readonly sleep_s: number | null
-  // The morning's decision.text; null while the part `today` is off
-  readonly decision: string | null
+  // The morning's, as the home says it; null while the part `today` is off
+  readonly decision: Line | null
   readonly status: StatusPeriod | null
   // The morning's pains, the worst now first
   readonly pains: ReadonlyArray<{
@@ -73,6 +74,7 @@ export interface BriefInput {
 
 export interface Tomorrow {
   readonly session: {
+    readonly name: string
     readonly kind: SessionKind
     readonly sport: string | null
     readonly minutes: number | null
@@ -196,22 +198,32 @@ const nightLine = (input: BriefInput): Line | null => {
   }
 }
 
+const ILL = 'Tu es malade, le repos passe avant tout.'
+
+const isFullRest = (line: Line | null) => line?.[0] === `${FULL_REST}.`
+
+// Rest is said once: an illness leaves out a complete rest, and a decision goes to what can be done
+const restOnce = (lines: ReadonlyArray<Line>) =>
+  Arr.some(lines, ([first]) => first === ILL)
+    ? pipe(
+        lines,
+        Arr.filter((line) => !isFullRest(line)),
+        Arr.map((line) => Arr.filter(line, (span) => span !== REST_ADVISED))
+      )
+    : lines
+
 const statusLine = (status: StatusPeriod | null): Line | null => {
   if (status === null) {
     return null
   }
   const said: Record<StatusPeriod['kind'], string> = {
-    ill: 'Tu es malade, le repos passe avant tout.',
+    ill: ILL,
     injured: 'Tu te remets d’une blessure.',
     travel: 'Tu es en voyage.',
     holiday: 'Tu es en vacances.',
   }
   return [said[status.kind]]
 }
-
-// The morning's decision as it is, with a full stop
-const decisionLine = (decision: string | null): Line | null =>
-  decision === null ? null : [Str.endsWith('.')(decision) ? decision : `${decision}.`]
 
 const TREND: Record<BriefInput['pains'][number]['trend'], string> = {
   worse: ', et ça monte',
@@ -426,10 +438,16 @@ const racePlanLine = ({ race, status, pains }: BriefInput): Line | null => {
 
 const LEFT: ReadonlySet<Moment['state']> = new Set(['now', 'ahead', 'late'])
 
-const allDoneLine = (moments: ReadonlyArray<Moment>): Line | null =>
-  Arr.some(moments, (moment) => moment.kind !== 'bed' && LEFT.has(moment.state))
-    ? null
-    : ['Tout est fait pour aujourd’hui.']
+// What a day asks: a wake or a coffee is only noted
+const ASKED: ReadonlySet<MomentKind> = new Set(['action', 'meal', 'thing'])
+
+// Once nothing is left: what the day asked is done. A complete rest that asked nothing stands alone; a
+// session done is said in its place
+const allDoneLine = (moments: ReadonlyArray<Moment>, said: Line | null): Line | null => {
+  const isLeft = Arr.some(moments, ({ kind, state }) => kind !== 'bed' && LEFT.has(state))
+  const isAsked = Arr.some(moments, ({ kind }) => ASKED.has(kind))
+  return isLeft || (isFullRest(said) && !isAsked) ? null : ['Tout est fait pour aujourd’hui.']
+}
 
 // Before the bedtime, the bedtime; past it, what is left of the night
 const nightLines = (bed: BriefInput['bed']): ReadonlyArray<Line | null> => {
@@ -534,14 +552,15 @@ const afternoonLines = (input: BriefInput, decision: Line | null): ReadonlyArray
   if (isNow(moments, 'session')) {
     return [decision, painLine(input)]
   }
+  const said = doneLine(input.activities) ?? decision
   return [
     nowLine(input, decision),
     statusLine(input.status),
-    doneLine(input.activities) ?? decision,
+    said,
     // A meal now has said the energy first
     isNow(moments, 'meal') ? null : energyLine(input.energy, input.part),
     // Nothing from the watch is not a day done
-    nothingFromTheWatch(input) ? null : allDoneLine(moments),
+    nothingFromTheWatch(input) ? null : allDoneLine(moments, said),
   ]
 }
 
@@ -566,9 +585,7 @@ const eveningLines = (input: BriefInput, decision: Line | null): ReadonlyArray<L
 const partLines = (input: BriefInput): ReadonlyArray<Line | null> => {
   const { part, moments } = input
   // Without anything from the watch, the morning decides on nothing
-  const decision = nothingFromTheWatch(input)
-    ? null
-    : (racePlanLine(input) ?? decisionLine(input.decision))
+  const decision = nothingFromTheWatch(input) ? null : (racePlanLine(input) ?? input.decision)
   switch (part) {
     case 'morning': {
       const pain = painLine(input)
@@ -664,9 +681,11 @@ export const briefOf = (given: BriefInput): Brief => {
   const input = raceRun(given) ? { ...given, race: null } : given
   return {
     hello: HELLO[input.part],
-    lines: Arr.take(
-      Arr.filter(linesOf(input), (line): line is Line => line !== null),
-      3
+    lines: restOnce(
+      Arr.take(
+        Arr.filter(linesOf(input), (line): line is Line => line !== null),
+        3
+      )
     ),
     action: actionOf(input),
   }

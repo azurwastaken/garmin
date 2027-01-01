@@ -23,6 +23,7 @@ import { Memory } from './memory/memory.ts'
 import { Statuses } from './morning/statuses.ts'
 import { Nutrition } from './nutrition/nutrition.ts'
 import { OAuth } from './oauth/oauth.ts'
+import { Proactive } from './proactive/proactive.ts'
 import { Areas } from './races/areas.ts'
 import { Races } from './races/races.ts'
 import { Terrain } from './races/terrain.ts'
@@ -84,12 +85,12 @@ export const Yazio = YazioSync.layer.pipe(
 // All the server runs: Garmin, Withings, Strava, Yazio, the MCP's and the web pages' queries, the
 // journal, the memory, the caffeine tracker, the meal log, the races (their files, the elevation tiles, and the
 // map areas downloaded from IGN), the life goals (their metrics follow the parts on, Claude
-// proposes their plans), the seasons over them, the trials on oneself, the nutrition plan and the
-// weight trend, the strength programme, its sessions and logbook, the status periods, the anatomy
-// model of the body map, the password and the MCP's OAuth server, and Claude, asked through Claude
-// Code on the owner's subscription (off without its token). A layer is built once however many parts
-// use it: Storage is one SQLite connection, the only writer.
-export const Services = Seasons.layer.pipe(
+// proposes their plans), the seasons over them, the trials on oneself, the coach that speaks first, the
+// nutrition plan and the weight trend, the strength programme, its sessions and logbook, the status
+// periods, the anatomy model of the body map, the password and the MCP's OAuth server, and Claude, asked
+// through Claude Code on the owner's subscription (off without its token). A layer is built once however
+// many parts use it: Storage is one SQLite connection, the only writer.
+export const Services = Layer.mergeAll(Seasons.layer, Proactive.layer).pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       Reader.layer,
@@ -137,12 +138,13 @@ export const Services = Seasons.layer.pipe(
 export const App = Services.pipe(Layer.provideMerge(Platform))
 
 // The background jobs: the Garmin and Withings syncs every hour, Yazio's every 30 minutes (each
-// ingests what it wrote), the sends to Strava every 10 minutes, and the ingest of data/ every 5
-// minutes for what lands there otherwise (an export's backfill)
+// ingests what it wrote), the sends to Strava every 10 minutes, the ingest of data/ every 5
+// minutes for what lands there otherwise (an export's backfill), and the coach's look every 15
 export const Jobs = Layer.mergeAll(
   GarminSync.scheduler,
   WithingsSync.scheduler,
   StravaSync.scheduler,
   YazioSync.scheduler,
-  Ingest.scheduler
+  Ingest.scheduler,
+  Proactive.scheduler
 )

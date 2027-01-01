@@ -134,7 +134,16 @@ const askedDay = (
   return nudge?.kind === 'ask' && nudge.day !== answered?.day ? nudge.day : null
 }
 
-const Ask = (h: H, action: Action, pending: boolean, error: string | null) => {
+const Ask = (
+  h: H,
+  action: Action,
+  props: {
+    readonly about: string | undefined
+    readonly pending: boolean
+    readonly error: string | null
+  }
+) => {
+  const { about, pending, error } = props
   const question = askWords(action)
   const answer = (why: Answer['why']) =>
     h.button
@@ -145,7 +154,8 @@ const Ask = (h: H, action: Action, pending: boolean, error: string | null) => {
     .class('coach-ask')
     .attrs({ role: 'group', 'aria-label': question })
     .children(
-      h.h4.ref(Question).attr('tabindex', '-1').children(question),
+      (about === undefined ? h.h4 : h.h2).ref(Question).attr('tabindex', '-1').children(question),
+      about !== undefined && h.p.class('sub').children(about),
       h.div
         .class('coach-chips')
         .children(
@@ -276,6 +286,8 @@ const ActionNudgeNoDeps = Html.component({
     row: Json<Pick<ActionAdherence, 'action' | 'days'>>(),
     nudge: Json<AboutAction | null>(),
     today: Schema.String,
+    // Away from its goal's card, the question is a title of the page, over the day it is about
+    about: Schema.optional(Schema.String),
   }),
   model: ModelJson,
   message: ActionNudgeMessage,
@@ -354,7 +366,7 @@ const ActionNudgeNoDeps = Html.component({
   },
   onPropsChange: () => ActionNudgeMessage.SawDays(),
   view: (h, model) => {
-    const { row, nudge, today } = h.props
+    const { row, nudge, today, about } = h.props
     const { action } = row
     const { answered, open, compared, error } = model
     const isAsked = askedDay(nudge, answered, model.pending) !== null
@@ -366,7 +378,7 @@ const ActionNudgeNoDeps = Html.component({
     return h.div
       .class('coach-nudge')
       .children(
-        isAsked && Ask(h, action, pending, errorAt('Answer')),
+        isAsked && Ask(h, action, { about, pending, error: errorAt('Answer') }),
         !isAsked && answered !== null && AnswerLine(h, answered, pending),
         !isAsked &&
           nudge?.kind === 'lever' &&

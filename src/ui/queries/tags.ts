@@ -24,6 +24,8 @@ export const GoalsTag = Query.Tag('goals')
 export const SeasonsTag = Query.Tag('seasons')
 // The trials on oneself, and what was decided of them
 export const ExperimentsTag = Query.Tag('experiments')
+// The coach's choices, and what it said
+export const CoachTag = Query.Tag('coach')
 // The status periods (ill, injured, away) the morning reads
 export const StatusTag = Query.Tag('status')
 // Where the run's weather is asked for

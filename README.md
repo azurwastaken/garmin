@@ -32,6 +32,8 @@ it and write workouts to your watch.
 | 🩸  | **Blood tests, read with you.** The lab's PDF or its photos, copied line by line and checked by you before anything is kept: what is out of the lab's range, what really changed since the last test (past the marker's normal variation), what can distort it (a hard session, an illness, biotin) and what to ask the doctor. Never a diagnosis.                                                                                                                                                                                                                                                 |
 | 🧠  | **A box for what must not be forgotten.** A line, a thing: « dentiste mardi 14h » gets its date by itself, what is due today or late comes up on the home page, the rest is found by a search.                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 🎯  | **Goals, and whether they hold.** Write what you want to change: Claude proposes three methods, you take one. An action can have a dose, and a short version for the bad days (45 minutes, 10 at least). The app measures it day by day, from your own data when it can (steps, bedtime, meals logged), else from what you tick, note or time, counts the weeks held in a row, and says to keep going, to ask a little more or less, to adapt the weakest action or to try another method.                                                                                                         |
+| 🌙  | **An evening check-in.** From six in the evening, what is left of the day on one sheet: the goals' actions to tick, their short version, the timer. Then why the week was lost, asked at most once a week; when to go to bed and what tomorrow holds; a sentence for the journal, if you want. Past midnight it still speaks of the day that ends.                                                                                                                                                                                                                                                 |
+| 🔔  | **A coach that speaks first, if you let it.** Off until you turn it on. A reminder when the morning's check changes the day's session, when a goal you put in front has no day left to spare, when something is left to tick in the evening; or a draft it prepares, the session moved to another day, that your tap alone applies. So many a day and no more, silent at night: in the app, as a notification, or to your own ntfy server.                                                                                                                                                         |
 | 🏔️  | **How far you have come, domain by domain.** A level from 1 to 10 for each goal, for your endurance, your strength and your recovery, each on its own, worked out from the days recorded, with what the next one asks in a sentence. Your records, and six rare feats that no click earns.                                                                                                                                                                                                                                                                                                         |
 | 🧩  | **One API, two faces.** One list of tools serves the MCP (`/mcp`) and REST with its OpenAPI document (`/api`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 🫀  | **A 3D body map.** Click a 3D anatomical model (the whole body, head to toes) exactly where it hurts: the pain goes to your journal with its structure, and Claude reads it back (`body_history`) to triage it.                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -199,6 +201,31 @@ and keeps the answer three hours. The rounded place, a generic name and the serv
 Open-Meteo sees, kept 90 days in its logs ([its terms](https://open-meteo.com/en/terms)). The figures
 are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), the air and the pollen from
 [Copernicus (CAMS)](https://atmosphere.copernicus.eu/).
+
+## 🔔 Let the coach speak first (optional)
+
+« Le coach », in `/settings`, off at first and there once the morning's check or the goals are on.
+Every 15 minutes the app works out what is worth a word now, says it once, and writes that it did
+before anything leaves: a server that stops loses a message, and never sends one twice. You choose
+how many a day, the quiet hours, and by which way:
+
+- **In the app**: the message waits on the home page. Nothing leaves.
+- **Notifications on this device**: each browser is asked on its own, under a note that says who
+  relays them. The words leave sealed for that browser (Web Push); Apple's, Google's or Mozilla's
+  relay sees when one leaves and from which server, never what it says. It also reads the message's
+  `TTL`, the time it may be kept, which can tell when your quiet hours begin, and this software's
+  public page, the contact it asks for. On an iPhone, Health must be on the home screen, added from
+  Safari.
+- **Your own [ntfy](https://docs.ntfy.sh) server**: the whole address of a topic
+  (`https://ntfy.example/my-coach`, with `?auth=…` when it asks for a login). It reads the words,
+  and is never told where the app is.
+
+A message holds the morning's colour, a session's kind and length, or an action's own words and its
+count: never a measure, a pain, an illness or a note. The choices, the browsers and the key that
+signs are in `coach.json`, beside the password (0600); when and how each message went, never its
+words, in `data/proactive-log.json`, for seven days, the morning's with its session's number in the
+calendar and whether you kept it that day. « Coupé » forgets the browsers too: the way out for a lost
+phone.
 
 ## 🤖 Connect Claude
 
@@ -477,7 +504,8 @@ one. A part that is off has no page, no link, no MCP tool, no REST route and no 
 
 The home page comes in three arrangements, over the same day: a **board** (every figure at a glance),
 a **dial** (24 hours as a clock, the thing to do now at its centre) and a **thread** (the coach's words,
-then the day from top to bottom).
+then the day from top to bottom). In the evening and at night each has the same check-in in it; by day
+it is a link away, and Back closes it.
 
 Seven themes. Three are always dark: `refuge` (the default: a lake among the firs under every page's
 head, what is planned and what is noted on beige paper), `aurora` (the polar night, wide thin

@@ -4,7 +4,10 @@ import { anatomyCatalog } from '../../test/fixtures.ts'
 import { instantOf } from '../caffeine/intake.ts'
 import type { CaffeineToday } from '../caffeine/kinetics.ts'
 import { addDays } from '../days.ts'
+import type { Goal } from '../goals/goal.ts'
+import { goalViews } from '../goals/plans.ts'
 import type { GoalView } from '../goals/plans.ts'
+import { knownOn } from '../goals/testing.ts'
 import type { NoteBody } from '../journal/note.ts'
 import type { Things } from '../memory/thing.ts'
 import { morningOf } from '../morning/morning.ts'
@@ -13,11 +16,13 @@ import type { StatusPeriod } from '../morning/status.ts'
 import { eatenOn } from '../nutrition/eaten.ts'
 import type { FoodEntry } from '../nutrition/eaten.ts'
 import type { ListedRace } from '../races/races.ts'
+import { SlugSchema } from '../races/slug.ts'
 import type { Plan } from '../sleep-insights.ts'
 import type { Night } from '../stats.ts'
 import type { Reading } from '../today.ts'
 
-import type { DayGarmin } from './day.ts'
+import type { DayGarmin, DayView } from './day.ts'
+import { dayViewOf, eveningOf } from './view.ts'
 import type { DayInput } from './view.ts'
 import type { WeekActivity, WeekPlanned } from './week.ts'
 
@@ -173,6 +178,19 @@ export const caffeine = (extra: Partial<CaffeineToday> = {}): CaffeineToday => (
   ...extra,
 })
 
+export const raceOn = (date: string): ListedRace => ({
+  _tag: 'Race',
+  slug: SlugSchema.make('ronde'),
+  name: 'Ronde des Cratères',
+  date,
+  km: 26.3,
+  d_plus: 1100,
+  d_minus: 1100,
+  km_effort: 37,
+  planned: true,
+  predicted_s: 10_560,
+})
+
 export const connected: DayGarmin = {
   connected: true,
   trouble: null,
@@ -195,6 +213,7 @@ export interface Situation {
   readonly caffeine?: CaffeineToday | null
   readonly things?: Things | null
   readonly goals?: ReadonlyArray<GoalView> | null
+  readonly evening?: DayInput['evening']
   readonly races?: ReadonlyArray<ListedRace> | null
   readonly garmin?: DayGarmin
   readonly scale?: boolean
@@ -203,12 +222,15 @@ export interface Situation {
   readonly pain_notes?: DayInput['pain_notes']
 }
 
+// The evening of the day itself, its goals as they are, unless said
+const eveningIn = ({ evening, goals = null }: Situation): DayInput['evening'] =>
+  evening ?? { day: DAY, goals }
+
 // The whole day's input of a situation: the morning decided by the real morningOf over it
 export const dayInput = (situation: Situation): DayInput => {
   const plan = situation.plan ?? planned()
   const lastNight = situation.night === undefined ? night() : situation.night
   const activities = situation.activities ?? []
-  const today = Arr.filter(situation.planned ?? [], (row) => row.day === DAY)
   const morning = morningOf({
     day: DAY,
     readings: situation.readings ?? readings(),
@@ -217,7 +239,7 @@ export const dayInput = (situation: Situation): DayInput => {
     painNotes: situation.pains ?? [],
     catalog: Arr.isReadonlyArrayEmpty(situation.pains ?? []) ? null : anatomyCatalog,
     statuses: situation.statuses ?? [],
-    planned: Arr.map(today, (row, index) => ({ ...row, id: index + 1 })),
+    planned: Arr.map(situation.planned ?? [], (row, index) => ({ ...row, id: index + 1 })),
     done: Arr.filter(activities, (done) => done.day === DAY),
     z4FloorBpm: 160,
     strength: null,
@@ -253,6 +275,29 @@ export const dayInput = (situation: Situation): DayInput => {
     things: situation.things ?? null,
     goals: situation.goals ?? null,
     lantern: null,
+    evening: eveningIn(situation),
+    coach: [],
+    kept: null,
     races: situation.races ?? null,
   }
+}
+
+// The home's day at an instant, its goals read as of that day and as of its evening, as views.ts
+// reads them
+export const viewAt = (
+  clock: string,
+  day: string,
+  goals: ReadonlyArray<Goal>,
+  situation: Partial<Situation> = {}
+): DayView => {
+  const input = dayInput({ clock: '12:00', ...situation })
+  const instant = at(clock, day)
+  const evening = eveningOf(instant, input.today_on ? input.sleep_plan : null)
+  const on = (one: string) => goalViews(goals, () => knownOn(one))
+  return dayViewOf({
+    ...input,
+    at: instant,
+    goals: on(day),
+    evening: { day: evening, goals: on(evening) },
+  })
 }

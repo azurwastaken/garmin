@@ -205,7 +205,7 @@ export interface SessionDecision {
 
 export interface Decision {
   readonly action: Action
-  // The line the home page shows and Claude says
+  // The line Claude says, and the home but for a day of rest, which it says in its own words (day/rest.ts)
   readonly text: string
   readonly why: ReadonlyArray<string>
   readonly sessions: ReadonlyArray<SessionDecision>
@@ -217,6 +217,10 @@ export const KIND_LABEL: Record<SessionKind, string> = {
   long: 'sortie longue',
   strength: 'renfo',
 }
+
+// « ta séance de renfo »: the same in a sentence
+export const sessionSaid = (kind: SessionKind) =>
+  kind === 'strength' ? 'séance de renfo' : KIND_LABEL[kind]
 
 const isRun = (sport: string | null) => sport !== null && /running/u.test(sport)
 
@@ -358,7 +362,7 @@ const restText = (
     return said('Repos, saute cette séance facile')
   }
   if (rule === 'ill' && input.status?.to === undefined) {
-    return said('Repos, décale-la une fois guéri')
+    return said('Repos, décale-la quand tu iras mieux')
   }
   const to = nextFreeDay(ahead, session.kind, input.strengthDaysApart)
   return to === null
@@ -483,13 +487,16 @@ const ruleWhy = (
   }
 }
 
+// A day of rest with no session in it, a red light's or an illness's
+export const FULL_REST = 'Repos complet aujourd’hui'
+
 // Nothing (left) to do today: what the day is
 const freeDayText = (input: DecisionInput, pain: PainLevel): string => {
   if (input.done > 0) {
     return 'Séance du jour faite, place à la récupération'
   }
   if (input.status?.kind === 'ill' || input.light === 'red') {
-    return 'Repos complet aujourd’hui'
+    return FULL_REST
   }
   if (input.status?.kind === 'injured' || pain === 'stop') {
     return 'Rien de prévu, repos sans course'

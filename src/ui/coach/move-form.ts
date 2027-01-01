@@ -29,7 +29,7 @@ const MoveFormMessage = UiSchema.TaggedEnum({
 })
 
 // The server's own words when it refused. No answer is no refusal: Garmin may have moved it
-const reasonOf = (error: Parameters<typeof failureOf>[0]) =>
+export const reasonOf = (error: Parameters<typeof failureOf>[0]) =>
   error._tag === 'Refused'
     ? error.message
     : `${failureOf(error)} Regarde la semaine avant de recommencer, la séance a pu bouger.`

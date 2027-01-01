@@ -1145,6 +1145,40 @@ layer(Project.layer)((test) => {
       })
     )
 
+    test.effect('gives a message of the coach the width of the cards, and short lines', () =>
+      Effect.gen(function* () {
+        const { css, shared } = yield* Project
+        // A width of its own would end it beside the edge of the cards under it
+        expect(
+          pipe(
+            declarations(Arr.join([shared, ...Rec.values(css)], '\n')),
+            Arr.filter(
+              (d) =>
+                Str.endsWith(d.property, 'width') &&
+                /\.coach-(?:message|queue)\b/u.test(d.within.at(-1) ?? '') &&
+                !Str.startsWith(d.property, 'border')
+            ),
+            Arr.map((d) => `${Arr.join(d.within, ' › ')} { ${d.property}: ${d.value} }`)
+          )
+        ).toStrictEqual(['@media (min-width: 760px) › .coach-message > p { max-width: 38em }'])
+      })
+    )
+
+    test.effect(
+      'underlines the way back from the coach’s choices, as their other links, in Refuge',
+      () =>
+        Effect.gen(function* () {
+          const { css } = yield* Project
+          expect(
+            pipe(
+              overridesOf(css.refuge),
+              Arr.filter((d) => d.within.at(-1) === ':root .coach-prefs .back'),
+              Arr.map((d) => `${d.property}: ${d.value}`)
+            )
+          ).toStrictEqual(['text-decoration: underline'])
+        })
+    )
+
     test.effect('ticks a box under the pointer only, never over its check', () =>
       Effect.gen(function* () {
         const { shared } = yield* Project

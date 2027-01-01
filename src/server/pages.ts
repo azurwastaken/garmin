@@ -16,8 +16,8 @@ import { Assets, clientDir } from './assets.ts'
 // ui/client.ts; and, for any other GET, the build's static files (the scripts, the themes, the
 // fonts, the icons).
 
-// Every page of the app: no indexing, a phone's home-screen app (no service worker: health data
-// is never cached offline)
+// Every page of the app: no indexing, a phone's home-screen app (its service worker only shows
+// the coach's notifications: health data is never cached offline)
 const HEAD = Arr.join(
   [
     '<meta charset="utf-8">',

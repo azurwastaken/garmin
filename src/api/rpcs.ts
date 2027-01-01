@@ -40,6 +40,9 @@ import { BOX_LENGTH, MAX_TEXT } from '../memory/thing.ts'
 import type { Thing } from '../memory/thing.ts'
 import { Monday, StatusDay, StatusJson, StatusKindSchema } from '../morning/status.ts'
 import type { Rewritten, StatusPeriod } from '../morning/status.ts'
+import { ClosingJson } from '../proactive/log.ts'
+import { CoachPrefsJson, DeviceJson } from '../proactive/prefs.ts'
+import type { CoachView } from '../proactive/proactive.ts'
 import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
 import type { Said } from '../say/said.ts'
@@ -145,6 +148,14 @@ export class WebRpcs extends RpcGroup.make(
     success: Json<StatusPeriod>(),
     error: Refused,
   }),
+
+  // The coach that speaks first: its choices, the browsers that take its messages, and one of its messages closed
+  Rpc.make('Coach', { success: Json<CoachView>(), error: Refused }),
+  Rpc.make('SaveCoach', { payload: CoachPrefsJson, error: Refused }),
+  Rpc.make('PushKey', { success: Schema.String, error: Refused }),
+  Rpc.make('AddDevice', { payload: DeviceJson, error: Refused }),
+  Rpc.make('RemoveDevice', { payload: { endpoint: Text(2000) }, error: Refused }),
+  Rpc.make('CloseMessage', { payload: ClosingJson, error: Refused }),
 
   // The connection page: Garmin's session and its syncs, Withings, Strava, Yazio
   Rpc.make('Connections', { success: Json<ConnectionsView>(), error: Refused }),
