@@ -541,4 +541,34 @@ describe('À mon sujet', () => {
       assert.strictEqual(yield* urlNow, LIST)
     }).pipe(over(layer))
   })
+
+  test.effect(
+    'holds its buttons while it sends, and gives the focus back to what opened it',
+    () => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+      return Effect.gen(function* () {
+        const play = yield* open
+        const erase = Locator.inside(sheet, link('Effacer'))
+        yield* follow(play, erase)
+        yield* play.expect(heading('Effacer cette proposition ?')).toExist()
+        assert.strictEqual(play.root.head().title, 'Effacer cette proposition ? · Health')
+        yield* play.click(button('Annuler'))
+        yield* play.expect(erase).toBeFocused()
+        yield* follow(play, link('Ajouter'))
+        yield* play.expect(heading('Ajouter une information')).toExist()
+        assert.strictEqual(play.root.head().title, 'Ajouter une information · Health')
+        yield* play.click(button('Annuler'))
+        yield* play.expect(link('Ajouter')).toBeFocused()
+        yield* follow(play, erase)
+        tracker.state.after = 1000
+        yield* play.click(button('Effacer'))
+        yield* play.click(button('Effacer'))
+        yield* play.click(button('Annuler'))
+        yield* play.expect(heading('Effacer cette proposition ?')).toExist()
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(said).toHaveText('Proposition effacée.')
+        assert.deepStrictEqual(tracker.called, [['DeleteFact', { id: HOB.id }]])
+      }).pipe(over(layer))
+    }
+  )
 })
