@@ -127,6 +127,29 @@ layer(TestLayer, { excludeTestServices: true })('Stats', (test) => {
   )
 })
 
+layer(TestLayer, { excludeTestServices: true })('Stats, an ultra', (test) => {
+  test.effect('is a run on every page', () =>
+    Effect.gen(function* () {
+      const today = yield* parisToday
+      yield* put('fit/2026/44.fit', fitRun({ start: `${today}T06:12:40Z` }))
+      yield* put(
+        'connect/activities/2026/44.json',
+        apiSummary(44, {
+          activityType: { typeId: 181, typeKey: 'ultra_run' },
+          startTimeLocal: `${today} 07:12:40`,
+          startTimeGMT: `${today} 06:12:40`,
+        })
+      )
+      yield* Ingest.use((ingest) => ingest.run())
+      const stats = yield* Stats
+
+      expect((yield* stats.dashboard()).weeks.at(-1)).toMatchObject({ run_h: 0.3, other_h: 0 })
+      expect((yield* stats.runs(26)).weeks.at(-1)).toMatchObject({ runs: 1, distance_km: 3.6 })
+      expect(yield* stats.activity(44)).toMatchObject({ sport: 'ultra_run', on_foot: true })
+    })
+  )
+})
+
 layer(TestLayer, { excludeTestServices: true })('Stats, the morning', (test) => {
   test.effect("reads today's plan, energy and journal", () =>
     Effect.gen(function* () {

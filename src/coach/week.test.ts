@@ -502,6 +502,12 @@ describe('weekOf', () => {
     ])
   })
 
+  test('counts an ultra in the distance, like any run', () => {
+    const ultra = run(day(1), { sport: 'ultra_run', minutes: 480, km: 60 })
+    const week = weekOf(inputsOf({ activities: [...HISTORY, run(day(0), { km: 8 }), ultra] }))
+    expect(week.figures[1]).toMatchObject({ key: 'distance', value: 68 })
+  })
+
   test('says how far a week still going is, not that it is under its usual', () => {
     const week = weekOf(inputsOf({ activities: [...HISTORY, run(day(0))] }))
     expect(week.figures[0]).toStrictEqual({

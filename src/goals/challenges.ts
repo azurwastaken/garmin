@@ -46,8 +46,8 @@ type Standing =
   | { readonly state: 'expired' | 'won'; readonly over: string }
 
 // whole: only the times done to their whole length count; open: its days that can still be done, today
-// until it is; before: the seven days before it, null when too few of them say something, or when they
-// were counted another way
+// until it is, or its night is read; before: the seven days before it, null when too few of them say
+// something, or when they were counted another way
 export type ChallengeSeen = Challenge &
   Standing & {
     readonly until: string

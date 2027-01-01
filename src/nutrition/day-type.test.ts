@@ -41,6 +41,7 @@ describe('isEndurance', () => {
         'running trail_running treadmill_running virtual_run ultra_run',
         'walking casual_walking indoor_walk hiking rucking snow_shoe_ws',
         'cycling road_biking gravel_cycling indoor_cycling virtual_ride e_bike_fitness cyclocross',
+        'e_enduro_mtb bmx indoor_bike',
         'lap_swimming open_water_swimming rowing_v2 indoor_rowing',
         'elliptical indoor_cardio stair_climbing floor_climbing multi_sport',
         'cross_country_skiing_ws skate_skiing_ws',

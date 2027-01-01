@@ -222,7 +222,8 @@ export interface Week {
 }
 
 const sumOf = (values: ReadonlyArray<number | null>) => Num.sumAll(present(values))
-const isOnFoot = (sport: string) => /running|walking/u.test(sport) || sport === 'hiking'
+const isOnFoot = (sport: string) =>
+  sportFamily(sport) === 'running' || /walking/u.test(sport) || sport === 'hiking'
 const isBike = (sport: string) => /cycling|biking/u.test(sport)
 
 // The first of a list by an order

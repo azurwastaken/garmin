@@ -113,12 +113,17 @@ describe('a challenge', () => {
     const check = { metric: 'bedtime', before: '23:00' } as const
     const bed = methodOf([playing({ per_week: 7, dose: null, check })])
     // Asleep at 23:30, thirty minutes too late
-    const late = (day: string) => ({ facts: new Map([['bedtime', new Map([[day, 690]])]]) })
+    const late = (...days: ReadonlyArray<string>) => ({
+      facts: new Map([['bedtime', new Map(Arr.map(days, (day) => [day, 690] as const))]]),
+    })
     const nights = (today: string, more = {}) => seen(today, '', { method: bed }, more)
     expect(nights(MONDAY, late(MONDAY))).toMatchObject({ rate: { done: 0, due: 6 }, open: 6 })
     // Nothing known of the three nights since, nor yet of the last one
     expect(nights('2026-12-24')).toMatchObject({ rate: { done: 0, due: 4 }, open: 4 })
     expect(nights('2026-12-24', late('2026-12-24'))).toMatchObject({ open: 3 })
+    // Lost, and still under way on its last day
+    const week = daysIn({ from: MONDAY, to: '2026-12-27' })
+    expect(nights('2026-12-27', late(...week))).toMatchObject({ state: 'active', open: 0 })
     // Steps can still be walked today
     const walk = methodOf([playing({ dose: null, check: { metric: 'steps', at_least: 8000 } })])
     const few = { facts: new Map([['steps', new Map([[MONDAY, 3000]])]]) }
