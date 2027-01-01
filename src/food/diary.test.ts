@@ -227,6 +227,24 @@ layer(testLayer(Diary.layer.pipe(Layer.provideMerge(Storage))))('Diary', (test) 
       expect(yield* send(80)).toMatchObject({ day, foods: [{ id, time: `${day} 08:10:00` }] })
       expect(yield* tabled(day)).toMatchObject([{ id, meal: 'breakfast', amount: 80 }])
       expect(yield* tabled(later)).toStrictEqual([])
+      // Into another meal, at its usual hour: that day is past
+      const foods = [{ name: OATS.name, ...portionOf(80) }] as const
+      const moved = { day, foods: [{ id, meal: 'dinner', time: `${day} 20:00:00` }] }
+      expect(yield* diary.log({ id, meal: 'dinner', foods })).toMatchObject(moved)
+    })
+  )
+
+  // Their clocks are not the same: the phone's drew one, the server's the other
+  test.effect('never takes another product under that id for the one its form sends', () =>
+    Effect.gen(function* () {
+      const [day, later] = ['2026-10-22', '2026-10-23']
+      const diary = yield* Diary
+      const id = noted(day)
+      yield* on(day)
+      yield* diary.log({ id, foods: [{ ...OATS, name: 'Skyr' }] })
+      yield* on(later)
+      expect(yield* sendOf(diary, id)(50)).toMatchObject({ day: later, foods: [{ id }] })
+      expect(yield* tabled(day)).toMatchObject([{ id, name: 'Skyr' }])
     })
   )
 
@@ -239,6 +257,9 @@ layer(testLayer(Diary.layer.pipe(Layer.provideMerge(Storage))))('Diary', (test) 
         const diary = yield* Diary
         const id = noted(day)
         yield* sendOf(diary, id)(50)
+        // A removal refused removes nothing
+        yield* Effect.flip(diary.remove({ day: '2026-12-21', id }))
+        expect(yield* sendOf(diary, id)(80)).toMatchObject({ foods: [{ id, amount: 80 }] })
         yield* diary.remove({ day, id })
         const refused = yield* Effect.flip(sendOf(diary, id)(50))
         expect([refused._tag, refused.message]).toStrictEqual([
