@@ -7,6 +7,7 @@ import { addDays } from '../days.ts'
 import { goalView } from '../goals/testing.ts'
 import { bodyHistory } from '../journal/history.ts'
 import type { Thing } from '../memory/thing.ts'
+import type { MorningInputs } from '../morning/morning.ts'
 import { bodyLead } from '../ui/body/words.ts'
 
 import { painSubject } from './brief.ts'
@@ -1247,6 +1248,46 @@ describe('the evening’s last words', () => {
     expect(said(dayViewOf(dayInput({ clock: '19:10', things: [long] })).brief)[1]).toBe(
       'Une chose à ne pas oublier maintenant.'
     )
+  })
+})
+
+// The long run of a red Monday, by the calendar's id, advised on Tuesday
+describe('a session kept today against the morning’s advice', () => {
+  const RED = readings({ hrv: 31, resting_hr: 62 })
+  const RUN = { ...session('Sortie longue', { minutes: 75 }), id: 11 }
+  const keeping = (kept: number | null, situation: Partial<Situation>) =>
+    dayViewOf({ ...dayInput({ clock: '12:30', readings: RED, ...situation }), kept })
+  const linesOf = (view: ReturnType<typeof keeping>) =>
+    Arr.flatMap([...view.moments, ...view.anytime], ({ detail, kind, title }) =>
+      kind === 'session' ? [`${title} · ${detail}`] : []
+    )
+  const inCalendar = (...planned: MorningInputs['planned']) => ({ morning: { planned } })
+
+  // Another advice has come since, which has no answer
+  test.for<[string, Partial<Situation>, string, string]>([
+    [
+      'the light orange',
+      { readings: readings({ hrv: 31 }) },
+      'Remplace par 30 min en facile.',
+      '30 min en facile',
+    ],
+    ['the light green', { readings: readings() }, 'Fais la séance prévue.', '1 h 15'],
+    [
+      'an illness until further notice',
+      { statuses: [{ from: DAY, kind: 'ill', note: 'Rhume' }] },
+      'Repos, décale-la une fois guéri.',
+      'Repos conseillé',
+    ],
+    [
+      'an illness until tonight',
+      { statuses: [{ from: DAY, to: DAY, kind: 'ill', note: 'Rhume' }] },
+      'Repos, décale à demain.',
+      'Report conseillé · demain',
+    ],
+  ])('says the morning’s own once it is no longer that rest: %s', ([, situation, text, detail]) => {
+    const view = keeping(11, { ...inCalendar(RUN), ...situation })
+    expect(said(view.brief)).toContain(text)
+    expect(linesOf(view)).toStrictEqual([`Sortie longue · ${detail}`])
   })
 })
 

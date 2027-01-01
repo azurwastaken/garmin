@@ -131,7 +131,7 @@ describe('the coach’s messages', () => {
         yield* play.click(cross)
         yield* play.expect(cross).toHaveAttribute('aria-disabled', 'true')
         yield* TestClock.adjust('2 seconds')
-        assert.deepStrictEqual(called, [{ reason: 'morning' }])
+        assert.deepStrictEqual(called, [{ reason: 'morning', keeps: 31 }])
         // The next one takes the focus, by its title
         yield* play.expect(card).toHaveCount(1)
         yield* play.expect(title('Bilan du soir')).toBeFocused()
@@ -193,7 +193,7 @@ describe('the coach’s messages', () => {
       const play = yield* opened
       yield* play.click(KEEP)
       yield* TestClock.adjust('2 seconds')
-      assert.deepStrictEqual(called, [{ reason: 'morning' }])
+      assert.deepStrictEqual(called, [{ reason: 'morning', keeps: 31 }])
       yield* play.expect(DONE).toBeAbsent()
       yield* play.expect(title('Bilan du soir')).toBeFocused()
     }).pipe(over(layer))
@@ -256,7 +256,7 @@ describe('the coach’s messages', () => {
       assert.deepStrictEqual(called, [move, move])
       yield* play.click(cross)
       yield* TestClock.adjust('2 seconds')
-      assert.deepStrictEqual(called[2], { reason: 'morning' })
+      assert.deepStrictEqual(called[2], { reason: 'morning', keeps: 31 })
       // Five minutes later the evening's has come behind it, then in its place
       nowHas([draft, evening])
       yield* TestClock.adjust('5 minutes')
@@ -290,6 +290,17 @@ describe('the coach’s messages', () => {
       yield* play.expect(card).toBeAbsent()
       yield* play.expect(CLOSED).toBeAbsent()
       assert.deepStrictEqual(called, [{ reason: message.reason }])
+    }).pipe(over(layer))
+  })
+
+  // It proposes nothing: closed, it says nothing of its session
+  test.effect('are only closed when they are reminders', () => {
+    const { called, layer } = serverOf([session])
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(button('Fermer'))
+      yield* TestClock.adjust('2 seconds')
+      assert.deepStrictEqual(called, [{ reason: 'morning' }])
     }).pipe(over(layer))
   })
 

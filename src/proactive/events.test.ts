@@ -2,7 +2,7 @@ import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { instantOf } from '../caffeine/intake.ts'
-import { at, DAY, dayInput, raceOn, readings, session } from '../day/testing.ts'
+import { activity, at, DAY, dayInput, raceOn, readings, session } from '../day/testing.ts'
 import type { Situation } from '../day/testing.ts'
 import { dayViewOf } from '../day/view.ts'
 import { addDays } from '../days.ts'
@@ -105,6 +105,12 @@ describe('the morning’s', () => {
       [`morning: red, Seuil 3×10, ${TUESDAY}`],
     ],
     ['red, an easy run', { readings: RED, planned: [EASY] }, ['morning: red, Footing, no day']],
+    // In the calendar's order, a day for each
+    [
+      'red, a hard session then strength',
+      { readings: RED, planned: [HARD, RENFO] },
+      [`morning: red, Seuil 3×10, ${TUESDAY}`, `morning: red, Renfo A, ${WEDNESDAY}`],
+    ],
     [
       'red, no day free for it',
       {
@@ -125,19 +131,7 @@ describe('the morning’s', () => {
       {
         readings: RED,
         planned: [HARD],
-        activities: [
-          {
-            id: 1,
-            day: DAY,
-            clock: '07:00',
-            name: null,
-            sport: 'running',
-            minutes: 50,
-            elapsed_minutes: 50,
-            km: 9,
-            z45_minutes: 20,
-          },
-        ],
+        activities: [activity(1, '07:00', { minutes: 50, z45_minutes: 20 })],
       },
       [],
     ],

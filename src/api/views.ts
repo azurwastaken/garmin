@@ -179,7 +179,6 @@ export const day = Effect.gen(function* () {
   const today_on = on('today')
   const evening = eveningOf(at, today_on ? plan : null)
   const { morning } = board
-  const told = { at, today_on, morning, goals, races }
   return dayViewOf({
     at,
     today_on,
@@ -215,8 +214,8 @@ export const day = Effect.gen(function* () {
     goals,
     evening: { day: evening, goals: evening === today ? goals : yield* goalsOn(evening) },
     races,
-    coach: yield* Proactive.use((coach) => coach.queue(told)),
-    kept: yield* Proactive.use((coach) => coach.kept(told)),
+    coach: yield* Proactive.use((coach) => coach.queue({ at, today_on, morning, goals, races })),
+    kept: yield* Proactive.use((coach) => coach.kept(at)),
   })
 })
 

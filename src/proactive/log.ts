@@ -4,12 +4,12 @@ import { InstantSchema } from '../caffeine/intake.ts'
 import type { Instant } from '../caffeine/intake.ts'
 import { parisWall } from '../days.ts'
 
-import type { CoachEvent, MorningEvent, Reason } from './events.ts'
+import type { CoachEvent, Reason } from './events.ts'
 import { isQuiet } from './prefs.ts'
 import type { CoachPrefs } from './prefs.ts'
 
-// What the coach said (data/proactive-log.json), and what it may still say today, without I/O: when, why
-// and how it went, never a word of it.
+// What the coach said (data/proactive-log.json), and what it may still say today, without I/O: when, why,
+// how it went and how it was closed, never a word of it.
 
 // sending: claimed, and not known to have left; accepted by the server it was given to, which is not read
 const WentJson = Schema.Union([
@@ -24,8 +24,11 @@ export const ReasonJson = Schema.Literals(['evening', 'morning', 'priority'])
 const EntryJson = Schema.Struct({
   at: InstantSchema,
   reason: ReasonJson,
+  // The morning's: the calendar's id of its session; none in an entry older than this key
+  session: Schema.optionalKey(Schema.Int),
   went: WentJson,
-  closed: Schema.Boolean,
+  // kept: its session stays today, the move its draft proposed declined
+  closed: Schema.Union([Schema.Boolean, Schema.Literal('kept')]),
 })
 type Entry = typeof EntryJson.Type
 export const CoachLogJson = Schema.Array(EntryJson)
@@ -47,7 +50,7 @@ export interface Speaking {
 export const speaks = (prefs: CoachPrefs, at: number) =>
   prefs.mode !== 'off' && prefs.max_per_day > 0 && !isQuiet(prefs, parisWall(at).clock)
 
-const saidToday = ({ log, at }: Speaking) =>
+const saidToday = ({ log, at }: Pick<Speaking, 'at' | 'log'>) =>
   Arr.filter(log, (entry) => wallOf(entry).day === parisWall(at).day)
 
 // The goal's message said from then on is fresh enough for the evening's, from 20:00, to add nothing
@@ -71,43 +74,63 @@ export const dueOf = (
     : Option.none()
 }
 
+// The morning's message stays with the session it was said of, never the next one's
+const isOf = ({ reason, session }: Entry, event: CoachEvent) =>
+  reason === event.reason && (event.reason !== 'morning' || session === event.session.id)
+
 // Those said today that still hold and were not closed: the app's queue
 export const queueOf = (
   events: ReadonlyArray<CoachEvent>,
   now: Speaking
 ): ReadonlyArray<CoachEvent> =>
   speaks(now.prefs, now.at)
-    ? Arr.filter(events, ({ reason }) =>
-        Arr.some(saidToday(now), (entry) => entry.reason === reason && !entry.closed)
+    ? Arr.filter(events, (event) =>
+        Arr.some(saidToday(now), (entry) => entry.closed === false && isOf(entry, event))
       )
     : []
 
-// The session its owner keeps today: the draft that proposed to move it was closed, by « Garder
-// aujourd’hui » or its cross; null: none
-export const keptOf = (morning: Option.Option<MorningEvent>, now: Speaking): number | null =>
+// The session its owner keeps today, by the calendar's id, whatever the coach was set to since; null: none
+export const keptOf = (now: Pick<Speaking, 'at' | 'log'>): number | null =>
   pipe(
-    morning,
-    Option.filter(
-      ({ move_to: to, reason }) =>
-        to !== null &&
-        now.prefs.mode === 'drafts' &&
-        Arr.some(saidToday(now), (entry) => entry.reason === reason && entry.closed)
-    ),
-    Option.map(({ session }) => session.id),
+    saidToday(now),
+    Arr.findFirst((entry) => entry.closed === 'kept'),
+    Option.flatMapNullishOr(({ session }) => session),
     Option.getOrNull
   )
 
 // Written before it leaves, the entries too old taken away
-export const claimed = (log: CoachLog, said: Omit<Entry, 'closed'>): CoachLog => [
-  ...Arr.filter(log, ({ at }) => Date.parse(said.at) - Date.parse(at) < KEPT_DAYS * DAY_MS),
-  { ...said, closed: false },
+export const claimed = (
+  log: CoachLog,
+  event: CoachEvent,
+  { at: now, went }: Pick<Entry, 'at' | 'went'>
+): CoachLog => [
+  ...Arr.filter(log, ({ at }) => Date.parse(now) - Date.parse(at) < KEPT_DAYS * DAY_MS),
+  {
+    at: now,
+    reason: event.reason,
+    ...(event.reason === 'morning' ? { session: event.session.id } : {}),
+    went,
+    closed: false,
+  },
 ]
 
 export const settled = (log: CoachLog, { at, went }: Pick<Entry, 'at' | 'went'>): CoachLog =>
   Arr.map(log, (entry) => (entry.at === at ? { ...entry, went } : entry))
 
-export const closed = (log: CoachLog, reason: Reason): CoachLog =>
-  Arr.map(log, (entry) => (entry.reason === reason ? { ...entry, closed: true } : entry))
+// keeps: the session that stays today, its draft declined. The answer is of that one alone: a window left
+// open may hold the draft of another
+export const ClosingJson = Schema.Struct({
+  reason: ReasonJson,
+  keeps: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+})
+export type Closing = typeof ClosingJson.Type
+
+export const closed = (log: CoachLog, { keeps, reason }: Closing): CoachLog =>
+  Arr.map(log, (entry) =>
+    entry.reason === reason && (keeps === undefined || keeps === entry.session)
+      ? { ...entry, closed: keeps === undefined ? true : 'kept' }
+      : entry
+  )
 
 // A message that did not get through; status: the answer's, null without one
 export interface Failure {

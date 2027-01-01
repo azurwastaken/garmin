@@ -1,10 +1,10 @@
 import { layer } from '@effect/vitest'
-import { Array as Arr, Effect, Latch, Layer, Option } from 'effect'
+import { Array as Arr, Effect, Latch, Layer } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
 import { TestClock } from 'effect/testing'
 import { describe, expect, test } from 'vitest'
 
-import { dailyFile, nights, planned, put, testLayer } from '../../test/fixtures.ts'
+import { calendar, dailyFile, nights, put, testLayer } from '../../test/fixtures.ts'
 import { over } from '../../test/over.ts'
 import { Jobs, Services } from '../app.ts'
 import { instantOf } from '../caffeine/intake.ts'
@@ -27,6 +27,7 @@ import {
 } from '../goals/testing.ts'
 import { Ingest } from '../ingest.ts'
 import type { CoachFacts } from '../proactive/events.ts'
+import type { Closing } from '../proactive/log.ts'
 import { DEFAULT_PREFS } from '../proactive/prefs.ts'
 import { Proactive } from '../proactive/proactive.ts'
 import { Settings } from '../settings.ts'
@@ -150,7 +151,7 @@ layer(testLayer(Services, Layer.succeed(HttpClient.HttpClient, ntfy)))(
         expect(yield* said).toMatchObject([
           { reason: 'evening', text: 'Il te reste «\u00A0Lire\u00A0» à cocher aujourd’hui.' },
         ])
-        yield* coach.close('evening')
+        yield* coach.close({ reason: 'evening' })
         expect(yield* said).toStrictEqual([])
       })
     )
@@ -182,35 +183,159 @@ layer(testLayer(Services, Layer.succeed(HttpClient.HttpClient, ntfy)))(
   }
 )
 
-layer(testLayer(Services))('a session the morning advises moving', (it) => {
-  it.effect('is said as planned once its draft is closed, in the evening too', () =>
+// A red Monday the 7th of December with two sessions in the calendar, each advised on a day of its own
+layer(testLayer(Services))('the answer to the morning’s draft', (it) => {
+  const MONDAY = '2026-12-07'
+  const TUESDAY = '2026-12-08'
+  const RUN = { id: 11, day: MONDAY, name: 'Sortie longue', minutes: 75 }
+  const LIFT = { id: 12, day: MONDAY, name: 'Renfo B', sport: 'strength_training', minutes: 35 }
+  // On its new day it is another entry of the calendar
+  const MOVED = { ...RUN, id: 33, day: TUESDAY }
+
+  // The two measures of that night off their normal
+  const redNight = (today: string) => {
+    const night = dailyFile(today)
+    return put(`connect/daily/2026/${today}.json`, {
+      ...night,
+      stats: { ...night.stats, restingHeartRate: 70 },
+      sleep: { ...night.sleep, avgOvernightHrv: 30, restingHeartRate: 70 },
+      hrv: { hrvSummary: { ...night.hrv.hrvSummary, lastNightAvg: 30 } },
+    })
+  }
+  const ingested = Ingest.use((ingest) => ingest.run())
+  const inCalendar = (...sessions: Parameters<typeof calendar>[1]) =>
+    Effect.andThen(calendar('2026-12', sessions), ingested)
+  const closing = (closed: Closing) => Proactive.use((coach) => coach.close(closed))
+  const KEEP = closing({ reason: 'morning', keeps: RUN.id })
+  // What the page closes once a move is made
+  const CLOSE = closing({ reason: 'morning' })
+  const turnedOff = Proactive.use((coach) => coach.save({ ...DEFAULT_PREFS, mode: 'off' }))
+  const LOG = 'proactive-log.json'
+  // As the version before wrote it
+  const entryBefore = (closed: boolean) =>
+    put(LOG, [{ at: `${MONDAY}T07:00:00.000Z`, reason: 'morning', went: { kind: 'app' }, closed }])
+
+  // 08:00 in Paris, the coach's draft of the run on the home
+  const morning = Effect.gen(function* () {
+    yield* at(`${MONDAY}T07:00:00Z`)
+    yield* withParts('today')
+    yield* nights(MONDAY)
+    yield* redNight(MONDAY)
+    yield* put(LOG, [])
+    yield* inCalendar(RUN, LIFT)
+    const coach = yield* Proactive
+    yield* coach.save({ ...DEFAULT_PREFS, mode: 'drafts' })
+    yield* coach.look
+  })
+  // The home: each session's line, the coach's messages
+  const home = Effect.map(day, ({ anytime, coach }) => ({
+    lines: Arr.flatMap(anytime, ({ detail, kind, title }) =>
+      kind === 'session' ? [`${title} · ${detail}`] : []
+    ),
+    coach: Arr.map(coach, ({ title }) => title),
+  }))
+
+  const NONE: ReadonlyArray<string> = []
+  const ADVISED = {
+    lines: [
+      'Sortie longue · Report conseillé · demain',
+      'Renfo B · Report conseillé · mercredi 9 décembre',
+    ],
+    coach: NONE,
+  }
+  const KEPT = {
+    lines: ['Sortie longue · 1 h 15', 'Renfo B · Report conseillé · mercredi 9 décembre'],
+    coach: NONE,
+  }
+  const APPLIED = {
+    lines: ['Renfo B · Report conseillé · mercredi 9 décembre'],
+    coach: NONE,
+  }
+  const ERASED = {
+    lines: ['Renfo B · Report conseillé · demain'],
+    coach: NONE,
+  }
+  // The calendar once the run has moved, and what the page does after
+  const MOVE = inCalendar(LIFT, MOVED)
+  const CONFIRM = Effect.andThen(MOVE, CLOSE)
+  it.effect.each([
+    {
+      name: 'none yet',
+      play: Effect.void,
+      expected: { ...ADVISED, coach: ['Brouillon du coach'] },
+    },
+    { name: 'kept', play: KEEP, expected: KEPT },
+    { name: 'kept from two windows', play: Effect.andThen(KEEP, KEEP), expected: KEPT },
+    {
+      name: 'kept, then the calendar’s order changed',
+      play: Effect.andThen(KEEP, inCalendar({ ...LIFT, id: 5 }, RUN)),
+      expected: {
+        ...KEPT,
+        lines: ['Renfo B · Report conseillé · demain', 'Sortie longue · 1 h 15'],
+      },
+    },
+    { name: 'kept, then the coach off', play: Effect.andThen(KEEP, turnedOff), expected: KEPT },
+    { name: 'moved', play: CONFIRM, expected: APPLIED },
+    { name: 'moved, the answer lost on its way', play: MOVE, expected: APPLIED },
+    {
+      name: 'moved in a window, then kept in another',
+      play: Effect.andThen(CONFIRM, KEEP),
+      expected: APPLIED,
+    },
+    {
+      name: 'kept in a window, then moved in another',
+      play: Effect.andThen(KEEP, CONFIRM),
+      expected: APPLIED,
+    },
+    { name: 'none, and erased on Garmin', play: inCalendar(LIFT), expected: ERASED },
+    {
+      name: 'kept, then erased on Garmin',
+      play: Effect.andThen(KEEP, inCalendar(LIFT)),
+      expected: ERASED,
+    },
+    { name: 'none, and the coach off', play: turnedOff, expected: ADVISED },
+    { name: 'open in the version before', play: entryBefore(false), expected: ADVISED },
+    { name: 'closed in the version before', play: entryBefore(true), expected: ADVISED },
+  ])('is of its own session: $name', ({ expected, play }) =>
     Effect.gen(function* () {
-      const coach = yield* Proactive
-      const detail = Effect.map(
-        day,
-        ({ anytime }) =>
-          Arr.findFirst(anytime, ({ kind }) => kind === 'session').pipe(Option.getOrThrow).detail
-      )
-      // Monday the 7th at 08:00, in Paris: the night's two measures off their normal
-      yield* at('2026-12-07T07:00:00Z')
-      yield* withParts('today')
-      yield* nights('2026-12-07')
-      const night = dailyFile('2026-12-07')
-      yield* put('connect/daily/2026/2026-12-07.json', {
-        ...night,
-        stats: { ...night.stats, restingHeartRate: 70 },
-        sleep: { ...night.sleep, avgOvernightHrv: 30, restingHeartRate: 70 },
-        hrv: { hrvSummary: { ...night.hrv.hrvSummary, lastNightAvg: 30 } },
+      yield* morning
+      yield* play
+      expect(yield* home).toStrictEqual(expected)
+      // Nothing is said for it, and it is all there a quarter of an hour later
+      yield* at(`${MONDAY}T07:15:00Z`)
+      yield* Proactive.use((coach) => coach.look)
+      expect(yield* home).toStrictEqual(expected)
+    })
+  )
+
+  it.effect('is the day’s own: the same session, red again the day after', () =>
+    Effect.gen(function* () {
+      yield* morning
+      yield* KEEP
+      yield* nights(TUESDAY)
+      yield* redNight(MONDAY)
+      yield* redNight(TUESDAY)
+      yield* inCalendar({ ...RUN, day: TUESDAY })
+      yield* at(`${TUESDAY}T07:00:00Z`)
+      yield* Proactive.use((coach) => coach.look)
+      expect(yield* home).toStrictEqual({
+        lines: ['Sortie longue · Report conseillé · demain'],
+        coach: ['Brouillon du coach'],
       })
-      yield* planned('2026-12-07', 'Seuil')
-      yield* Ingest.use((ingest) => ingest.run())
-      yield* coach.save({ ...DEFAULT_PREFS, mode: 'drafts' })
-      yield* coach.look
-      expect(yield* detail).toBe('Report conseillé · demain')
-      yield* coach.close('morning')
-      expect(yield* detail).toBe('30 min')
-      yield* at('2026-12-07T19:30:00Z')
-      expect(yield* detail).toBe('30 min')
+    })
+  )
+
+  it.effect('leaves the evening’s check-in to the calendar', () =>
+    Effect.gen(function* () {
+      const evening = Effect.andThen(at(`${MONDAY}T19:30:00Z`), day)
+      yield* morning
+      expect((yield* evening).check_in.next).toBeNull()
+      yield* KEEP
+      const kept = yield* evening
+      expect(kept.check_in.next).toBeNull()
+      expect(kept.brief.lines).toStrictEqual([['Demain, repos.']])
+      yield* MOVE
+      expect((yield* evening).check_in.next).toMatchObject({ name: 'Sortie longue', minutes: 75 })
     })
   )
 })

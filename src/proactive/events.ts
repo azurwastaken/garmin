@@ -16,8 +16,8 @@ import type { Light } from '../today.ts'
 // What is worth a word right now, without I/O: the day's facts and the clock in, events out, in the order
 // they are said. Nothing here knows what was sent, nor what the owner chose.
 
-// The morning's light holds back a session of the calendar still to do; move_to: the day it goes to,
-// when the decision names one
+// The morning's light holds back a session of the calendar still to do, one event each; move_to: the
+// day it goes to, when the decision names one
 export interface MorningEvent {
   readonly reason: 'morning'
   readonly light: Exclude<Light, 'green'>
@@ -51,23 +51,25 @@ export type CoachFacts = Pick<DayInput, 'at' | 'goals' | 'morning' | 'races' | '
 const isRaceDay = ({ morning, races }: Pick<CoachFacts, 'morning' | 'races'>) =>
   raceOf(races ?? [], morning.day)?.days === 0
 
-export const morningEvent = (facts: CoachFacts): Option.Option<MorningEvent> => {
+const morningEvents = (facts: CoachFacts): ReadonlyArray<MorningEvent> => {
   const { morning, today_on: todayOn } = facts
   const { day, verdict } = morning
   if (!todayOn || verdict.kind !== 'judged' || verdict.light === 'green' || isRaceDay(facts)) {
-    return Option.none()
+    return []
   }
   const { light } = verdict
-  return Arr.findFirst(leftOf(morning), ({ session: { id, kind, minutes, name }, decided }) =>
+  return Arr.flatMap(leftOf(morning), ({ session: { id, kind, minutes, name }, decided }) =>
     id === null || decided === undefined || decided.action === 'do'
-      ? Option.none()
-      : Option.some({
-          reason: 'morning' as const,
-          light,
-          day,
-          session: { id, kind, minutes, name },
-          move_to: decided.move_to,
-        })
+      ? []
+      : [
+          {
+            reason: 'morning' as const,
+            light,
+            day,
+            session: { id, kind, minutes, name },
+            move_to: decided.move_to,
+          },
+        ]
   )
 }
 
@@ -126,13 +128,12 @@ export const eventsOf = (facts: CoachFacts): ReadonlyArray<CoachEvent> => {
   const asked = Arr.filter(open, ({ needs_body: body }) => !(body && status === 'injured'))
   const lateOf = (some: ReadonlyArray<GoalView>) => Arr.filter(rowsOf(some), isLate(clock))
   const isEvening = clock >= EVENING
-  const events: ReadonlyArray<Option.Option<CoachEvent>> = [
-    isEvening ? Option.none() : morningEvent(facts),
+  const others: ReadonlyArray<Option.Option<CoachEvent>> = [
     priorityEvent(lateOf(Arr.filter(asked, ({ priority }) => priority === 'focus'))),
     // One late is enough to speak; the message then counts what the check-in does
     isEvening && lateOf(asked).length > 0
       ? eveningEvent(day, Arr.filter(rowsOf(open), isToTick))
       : Option.none(),
   ]
-  return Arr.getSomes(events)
+  return [...(isEvening ? [] : morningEvents(facts)), ...Arr.getSomes(others)]
 }

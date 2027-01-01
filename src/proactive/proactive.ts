@@ -23,8 +23,8 @@ import { Settings } from '../settings.ts'
 import { Stats } from '../stats.ts'
 import { AppRoute } from '../ui/routes.ts'
 
-import { eventsOf, morningEvent } from './events.ts'
-import type { CoachEvent, CoachFacts, Reason } from './events.ts'
+import { eventsOf } from './events.ts'
+import type { CoachEvent, CoachFacts } from './events.ts'
 import {
   claimed,
   closed,
@@ -36,7 +36,7 @@ import {
   settled,
   speaks,
 } from './log.ts'
-import type { CoachLog, Failure, Went } from './log.ts'
+import type { Closing, CoachLog, Failure, Went } from './log.ts'
 import { CoachPrefsJson, DEFAULT_PREFS, DeviceJson, isQuiet, lackingOf } from './prefs.ts'
 import type { CoachPrefs, Device } from './prefs.ts'
 import { isGone, sendNtfy, sendPush, together } from './send.ts'
@@ -90,11 +90,11 @@ export class Proactive extends Context.Service<
     readonly pushKey: Effect.Effect<string, ChangeRefused | Unreadable>
     readonly addDevice: (device: Device) => Effect.Effect<void, ChangeRefused | Unreadable>
     readonly removeDevice: (endpoint: string) => Effect.Effect<void, ChangeRefused | Unreadable>
-    readonly close: (reason: Reason) => Effect.Effect<void, ChangeRefused | Unreadable>
+    readonly close: (closing: Closing) => Effect.Effect<void, ChangeRefused | Unreadable>
     // What was said today and still holds; none when a file does not read
     readonly queue: (facts: CoachFacts) => Effect.Effect<ReadonlyArray<CoachMessage>>
     // The calendar's id of the session kept today against the draft's move; null: none
-    readonly kept: (facts: CoachFacts) => Effect.Effect<number | null>
+    readonly kept: (at: number) => Effect.Effect<number | null>
     // One look: what is due leaves, once
     readonly look: Effect.Effect<void>
   }
@@ -204,14 +204,14 @@ export class Proactive extends Context.Service<
         }
         const { way } = now.prefs
         const leaves = way.kind === 'ntfy' || (way.kind === 'push' && now.devices.length > 0)
-        const said = { at: instantOf(at), reason: due.value.reason }
+        const claim = instantOf(at)
         // On file before it leaves: a stop from here on loses it, and never sends it twice
         yield* changeLog((log) =>
-          claimed(log, { ...said, went: { kind: leaves ? 'sending' : 'app' } })
+          claimed(log, due.value, { at: claim, went: { kind: leaves ? 'sending' : 'app' } })
         )
         if (leaves) {
           const went: Went = yield* sent(due.value, now, at)
-          yield* changeLog((log) => settled(log, { at: said.at, went }))
+          yield* changeLog((log) => settled(log, { at: claim, went }))
         }
       }).pipe(
         Effect.catchCause((cause) => Effect.logWarning('the coach could not look', cause)),
@@ -263,7 +263,7 @@ export class Proactive extends Context.Service<
             ...file,
             devices: Arr.filter(file.devices, (device) => device.endpoint !== endpoint),
           })),
-        close: (reason) => changeLog((log) => closed(log, reason)),
+        close: (closing) => changeLog((log) => closed(log, closing)),
         queue: (facts) =>
           Effect.gen(function* () {
             const { prefs } = yield* read
@@ -278,12 +278,12 @@ export class Proactive extends Context.Service<
               Effect.as(Effect.logWarning('the day leaves the coach out', error), [])
             )
           ),
-        // Files that do not read are told by `queue`, and the advice stands
-        kept: (facts) =>
-          Effect.gen(function* () {
-            const { prefs } = yield* read
-            return keptOf(morningEvent(facts), { prefs, log: yield* readLog, at: facts.at })
-          }).pipe(Effect.orElseSucceed(() => null)),
+        // A log that does not read is told by `queue`, and the advice stands
+        kept: (at) =>
+          readLog.pipe(
+            Effect.map((log) => keptOf({ log, at })),
+            Effect.orElseSucceed(() => null)
+          ),
         look,
       })
     })

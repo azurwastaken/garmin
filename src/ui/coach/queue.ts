@@ -5,7 +5,8 @@ import { Html, HtmlCommand } from 'effect/ui/html'
 import { Json, WebRpcs } from '../../api/rpcs.ts'
 import type { DayView } from '../../day/day.ts'
 import type { Reason } from '../../proactive/events.ts'
-import { ReasonJson } from '../../proactive/log.ts'
+import { ClosingJson, ReasonJson } from '../../proactive/log.ts'
+import type { Closing } from '../../proactive/log.ts'
 import type { CoachMessage } from '../../proactive/words.ts'
 import { ErrorLine, held } from '../goals/parts.ts'
 import { Icon } from '../kit/icons.ts'
@@ -44,7 +45,7 @@ const SHOWN = StageJson.Shown({ refused: null })
 
 const QueueMessage = UiSchema.TaggedEnum({
   Followed: { reason: ReasonJson },
-  ClickedClose: { reason: ReasonJson },
+  ClickedClose: ClosingJson.fields,
   ClickedMove: {},
   SucceededClose: {},
   SucceededMove: { reason: ReasonJson, done: Schema.String },
@@ -86,19 +87,19 @@ const leaving = (reason: Reason) =>
     Command.match({ onSuccess: () => Component.noop, onFailure: () => Component.noop })
   )
 
+// A draft closed by its other button or its cross leaves its session where it is
+const closingOf = ({ act, reason }: CoachMessage): Closing =>
+  act.kind === 'draft' ? { reason, keeps: act.move.schedule_id } : { reason }
+
 const Actions = <M>(
   h: Html.H<M>,
-  { act, reason }: CoachMessage,
+  { act }: CoachMessage,
   busy: boolean,
-  on: {
-    readonly followed: (reason: Reason) => M
-    readonly closed: (reason: Reason) => M
-    readonly moved: M
-  }
+  on: { readonly followed: M; readonly closed: M; readonly moved: M }
 ) =>
   h.div.class('coach-actions').children(
     act.kind === 'link'
-      ? h.a.class('cta').attr('href', act.href).on('click', on.followed(reason)).children(act.label)
+      ? h.a.class('cta').attr('href', act.href).on('click', on.followed).children(act.label)
       : h.button
           .class('primary')
           .attrs({ type: 'button', 'aria-disabled': held(busy) })
@@ -107,7 +108,7 @@ const Actions = <M>(
     h.button
       .class('link')
       .attrs({ type: 'button', 'aria-disabled': held(busy) })
-      .on('click', on.closed(reason))
+      .on('click', on.closed)
       .children(act.kind === 'link' ? 'Fermer' : act.keep)
   )
 
@@ -131,14 +132,15 @@ export const CoachQueue = Html.component({
     return QueueMessage.match(message, {
       Followed: ({ reason }) =>
         reason === 'evening' ? $.run(leaving(reason), FocusCheckIn.make()) : $.run(leaving(reason)),
-      ClickedClose: ({ reason }) =>
+      ClickedClose: ({ _tag, ...closing }) =>
         isBusy
           ? $.model
           : $.evolve({ stage: StageJson.Busy() }).run(
-              CloseMessage.make({ reason }).pipe(
+              CloseMessage.make(closing).pipe(
                 Command.match({
                   onSuccess: () => QueueMessage.SucceededClose(),
-                  onFailure: (error) => QueueMessage.Failed({ of: reason, why: failureOf(error) }),
+                  onFailure: (error) =>
+                    QueueMessage.Failed({ of: closing.reason, why: failureOf(error) }),
                 }),
                 Command.afterRefetch(REFETCH_BUDGET)
               )
@@ -216,7 +218,7 @@ export const CoachQueue = Html.component({
                   'aria-label': 'Fermer ce message',
                   'aria-disabled': held(busy),
                 })
-                .on('click', QueueMessage.ClickedClose({ reason: first.reason }))
+                .on('click', QueueMessage.ClickedClose(closingOf(first)))
                 .children(Icon(h, 'x', 18))
             ),
             h.h2.ref(Title).attr('tabindex', '-1').children(first.title),
@@ -224,8 +226,8 @@ export const CoachQueue = Html.component({
             Change(h, first.act),
             ErrorLine(h, refused?.of === first.reason ? refused.why : null),
             Actions(h, first, busy, {
-              followed: (reason) => QueueMessage.Followed({ reason }),
-              closed: (reason) => QueueMessage.ClickedClose({ reason }),
+              followed: QueueMessage.Followed({ reason: first.reason }),
+              closed: QueueMessage.ClickedClose(closingOf(first)),
               moved: QueueMessage.ClickedMove(),
             })
           )

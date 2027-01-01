@@ -534,12 +534,17 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
       Effect.gen(function* () {
         const LOG = 'proactive-log.json'
         const at = '2026-12-07T19:04:00.000Z'
-        yield* put(LOG, [{ at, reason: 'evening', went: { kind: 'app' }, closed: false }])
+        const said = { at, went: { kind: 'app' }, closed: false }
+        yield* put(LOG, [
+          { ...said, reason: 'morning', session: 31 },
+          { ...said, reason: 'evening' },
+        ])
         yield* run(client, (api) => api.CloseMessage({ reason: 'evening' }))
+        yield* run(client, (api) => api.CloseMessage({ reason: 'morning', keeps: 31 }))
         const path = yield* Path.Path
         const fs = yield* FileSystem.FileSystem
         const text = yield* fs.readFileString(path.join(yield* dataDir, LOG))
-        expect(text).toContain('"closed":true')
+        expect(text).toMatch(/"session":31,.*"closed":"kept"\},.*"evening",.*"closed":true\}/u)
       })
     )
 

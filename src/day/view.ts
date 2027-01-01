@@ -106,8 +106,12 @@ export const strengthToday = (morning: Morning) =>
     Option.getOrNull
   )
 
-// Kept today by its owner, the move the coach proposed declined (DayInput's `kept`)
-const isKept = ({ id }: MorningSession, kept: number | null) => kept !== null && id === kept
+type Left = ReturnType<typeof leftOf>[number]
+
+// Kept today by its owner, the move the coach proposed declined (DayInput's `kept`), and the light still
+// red: any other advice has come since, and has no answer
+const isKept = ({ decided, session }: Left, kept: DayInput['kept']) =>
+  kept !== null && session.id === kept && decided?.rule === 'red'
 
 // A session's few words of its own, as the morning decided it (its minutes those it is left with):
 // the brief says the decision whole
@@ -142,13 +146,14 @@ const sessionDetail = (decided: SessionDecision, minutes: number | null, today: 
 const sessionsOf = ({ kept, morning }: DayInput, proposal: boolean): Array<SessionToDo> =>
   Arr.map(
     Arr.filter(leftOf(morning), ({ session }) => proposal || session.from !== 'proposal'),
-    ({ session, decided }): SessionToDo => {
+    (left): SessionToDo => {
+      const { decided, session } = left
       const minutes =
         decided?.action === 'swap_easy'
           ? Math.min(session.minutes ?? EASY_SWAP_MIN, EASY_SWAP_MIN)
           : session.minutes
       const said =
-        decided !== undefined && isKept(session, kept)
+        decided !== undefined && isKept(left, kept)
           ? { ...decided, action: 'do' as const }
           : decided
       return {
@@ -412,7 +417,7 @@ const tomorrowOf = ({ facts, kept, morning }: DayInput): Tomorrow | null => {
   const tomorrow = addDays(morning.day, 1)
   const isAdvised = Arr.some(
     leftOf(morning),
-    ({ session, decided }) => decided?.move_to === tomorrow && !isKept(session, kept)
+    (left) => left.decided?.move_to === tomorrow && !isKept(left, kept)
   )
   if (morning.tomorrow.blocked || isAdvised) {
     return null

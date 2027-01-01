@@ -238,7 +238,7 @@ describe('in the app alone', () => {
       yield* looksAt('20:04')
       expect(yield* coach.queue(FACTS)).toMatchObject([{ reason: 'evening', text: TEXT }])
       expect(yield* wentOf).toStrictEqual([{ reason: 'evening', kind: 'app' }])
-      yield* coach.close('evening')
+      yield* coach.close({ reason: 'evening' })
       expect(yield* coach.queue(FACTS)).toStrictEqual([])
       yield* looksAt('20:19')
       expect(yield* wentOf).toHaveLength(1)
@@ -573,6 +573,43 @@ describe('by a browser’s notifications', () => {
   })
 })
 
+describe('a session kept today against its draft', () => {
+  const TWO = dayInput({
+    clock: '08:00',
+    readings: readings({ hrv: 31, resting_hr: 62 }),
+    planned: [
+      session('Sortie longue', { minutes: 75 }),
+      session('Renfo B', { sport: 'strength_training', minutes: 35 }),
+    ],
+  }).morning
+
+  test.effect(
+    'is so by its own id until midnight, the coach off too, and nothing more leaves',
+    () => {
+      const { asked, layer } = coachOver(status(200), { morning: TWO })
+      return Effect.gen(function* () {
+        const coach = yield* Proactive
+        const facts = { ...FACTS, at: at('08:00'), morning: TWO }
+        yield* coach.save(chosen(NTFY, { mode: 'drafts' }))
+        yield* looksAt('08:00')
+        expect(yield* textOf('log')).toBe(
+          '[{"at":"2026-12-07T07:00:00.000Z","reason":"morning","session":1,"went":{"kind":"accepted"},"closed":false}]\n'
+        )
+        expect(yield* coach.queue(facts)).toHaveLength(1)
+        expect(yield* coach.kept(at('08:00'))).toBeNull()
+        yield* coach.close({ reason: 'morning', keeps: 1 })
+        expect(yield* textOf('log')).toContain('"closed":"kept"}]')
+        expect(yield* coach.queue(facts)).toStrictEqual([])
+        yield* looksAt('08:15')
+        expect(asked).toHaveLength(1)
+        yield* coach.save(chosen(NTFY, { mode: 'off' }))
+        expect(yield* coach.kept(at('23:59'))).toBe(1)
+        expect(yield* coach.kept(at('00:00', addDays(DAY, 1)))).toBeNull()
+      }).pipe(over(layer))
+    }
+  )
+})
+
 describe('what it keeps', () => {
   const PHONE = 'https://relay.example/phone'
 
@@ -643,6 +680,7 @@ describe('what it keeps', () => {
       yield* looksAt('20:04')
       expect(asked).toStrictEqual([])
       expect(yield* coach.queue(FACTS)).toStrictEqual([])
+      expect(yield* coach.kept(FACTS.at)).toBeNull()
       // The look, then the home
       const unread = expect.stringContaining(`${file} ne se lit pas`)
       expect(logged).toStrictEqual([unread, unread])

@@ -208,8 +208,9 @@ how many a day, the quiet hours, and by which way:
 A message holds the morning's colour, a session's kind and length, or an action's own words and its
 count: never a measure, a pain, an illness or a note. The choices, the browsers and the key that
 signs are in `coach.json`, beside the password (0600); when and how each message went, never its
-words, in `data/proactive-log.json`, for seven days. « Coupé » forgets the browsers too: the way out
-for a lost phone.
+words, in `data/proactive-log.json`, for seven days, the morning's with its session's number in the
+calendar and whether you kept it that day. « Coupé » forgets the browsers too: the way out for a lost
+phone.
 
 ## 🤖 Connect Claude
 

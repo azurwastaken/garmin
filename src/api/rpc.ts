@@ -86,7 +86,7 @@ export const Handlers = WebRpcs.toLayer({
   PushKey: () => refusing(Proactive.use((coach) => coach.pushKey)),
   AddDevice: (device) => refusing(Proactive.use((coach) => coach.addDevice(device))),
   RemoveDevice: ({ endpoint }) => refusing(Proactive.use((coach) => coach.removeDevice(endpoint))),
-  CloseMessage: ({ reason }) => refusing(Proactive.use((coach) => coach.close(reason))),
+  CloseMessage: (closing) => refusing(Proactive.use((coach) => coach.close(closing))),
 
   Connections: (_, options) => refusing(Views.connections(siteOf(options))),
   GarminLogin: (credentials) => refusing(Views.garminLogin(credentials)),

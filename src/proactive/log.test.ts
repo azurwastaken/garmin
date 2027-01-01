@@ -9,8 +9,9 @@ import { addDays, mondayOf, parisWall } from '../days.ts'
 import type { Goal } from '../goals/goal.ts'
 import { goalViews } from '../goals/plans.ts'
 import { knownOn, methodOf, pianoGoal, playing, PLAY, SING, ticksFrom } from '../goals/testing.ts'
+import type { MorningInputs } from '../morning/morning.ts'
 
-import { eventsOf, morningEvent } from './events.ts'
+import { eventsOf } from './events.ts'
 import type { CoachEvent, Reason } from './events.ts'
 import { claimed, closed, dueOf, keptOf, lastFailure, queueOf, settled, speaks } from './log.ts'
 import type { CoachLog, Went } from './log.ts'
@@ -45,7 +46,7 @@ const saying = (
   Option.match(dueOf(events, { prefs, log, at: instant }), {
     onNone: (): readonly [CoachLog, CoachEvent | null] => [log, null],
     onSome: (event): readonly [CoachLog, CoachEvent | null] => [
-      claimed(log, { at: instantOf(instant), reason: event.reason, went: { kind: 'app' } }),
+      claimed(log, event, { at: instantOf(instant), went: { kind: 'app' } }),
       event,
     ],
   })
@@ -258,8 +259,8 @@ describe('the app’s queue', () => {
   })
 
   test('has nothing of a message closed, in the quiet hours, or once off', () => {
-    expect(reasonsAt('20:19', goals, closed(log, 'evening'))).toStrictEqual([])
-    expect(reasonsAt('20:19', goals, closed(log, 'morning'))).toStrictEqual(['evening'])
+    expect(reasonsAt('20:19', goals, closed(log, { reason: 'evening' }))).toStrictEqual([])
+    expect(reasonsAt('20:19', goals, closed(log, { reason: 'morning' }))).toStrictEqual(['evening'])
     expect(reasonsAt('22:00', goals)).toStrictEqual([])
     expect(reasonsAt('20:19', goals, log, { ...PREFS, mode: 'off' })).toStrictEqual([])
     expect(reasonsAt('20:19', goals, log, { ...PREFS, max_per_day: 0 })).toStrictEqual([])
@@ -273,49 +274,86 @@ describe('the app’s queue', () => {
   })
 })
 
-describe('the session kept today', () => {
-  const RED = {
-    clock: '08:00',
-    readings: readings({ hrv: 31, resting_hr: 62 }),
-    planned: [session('Seuil', { kind: 'quality' })],
+// A red Monday with two sessions, each advised on a day of its own, by the calendar's ids
+describe('the morning’s message', () => {
+  const RUN = { ...session('Sortie longue', { kind: 'long', minutes: 75 }), id: 11 }
+  const LIFT = {
+    ...session('Renfo B', { sport: 'strength_training', kind: 'strength', minutes: 35 }),
+    id: 12,
   }
   const DRAFTS: CoachPrefs = { ...PREFS, mode: 'drafts' }
-  const told = (log: CoachLog, clock: string, reason: Reason) =>
-    claimed(log, { at: instantOf(at(clock, MONDAY)), reason, went: { kind: 'app' } })
-  const log = told(told([], '07:34', 'morning'), '07:49', 'priority')
-  const KEPT = closed(log, 'morning')
-  test.for<
+  const INSTANT = at('07:34', MONDAY)
+  const eventsOn = (planned: MorningInputs['planned'], instant = INSTANT) =>
+    eventsAt(instant, [], { readings: RED.readings, morning: { planned } })
+  const [log] = saying([], eventsOn([RUN, LIFT]), { prefs: DRAFTS, instant: INSTANT })
+  // The sessions its messages are of, with these in the calendar
+  const shown = (planned: MorningInputs['planned'], now = log, instant = INSTANT) =>
+    Arr.map(
+      queueOf(eventsOn(planned, instant), { prefs: DRAFTS, log: now, at: instant }),
+      (event) => (event.reason === 'morning' ? event.session.name : event.reason)
+    )
+  // Moved, it is another entry of the calendar
+  const MOVED = { ...RUN, id: 33, day: TUESDAY }
+
+  test('is of the first session alone, and says none of the second once that one has its answer', () => {
+    const entry = { at: instantOf(INSTANT), reason: 'morning', session: 11, went: { kind: 'app' } }
+    expect(log).toStrictEqual([{ ...entry, closed: false }])
+    const instant = at('07:49', MONDAY)
+    for (const [now, planned] of [
+      [log, [RUN, LIFT]],
+      [closed(log, { reason: 'morning', keeps: 11 }), [RUN, LIFT]],
+      [closed(log, { reason: 'morning' }), [LIFT, MOVED]],
+      [log, [LIFT]],
+    ] as const) {
+      const events = eventsOn(planned, instant)
+      expect(events).not.toStrictEqual([])
+      expect(saying(now, events, { prefs: DRAFTS, instant })).toStrictEqual([now, null])
+    }
+  })
+
+  test.for<[string, ReadonlyArray<string>, Parameters<typeof shown>]>([
+    ['as it was said', ['Sortie longue'], [[RUN, LIFT]]],
+    ['the calendar’s order changed', ['Sortie longue'], [[LIFT, RUN]]],
+    ['moved, the answer lost on its way', [], [[LIFT, MOVED]]],
+    ['erased on Garmin', [], [[LIFT]]],
+    ['the other one gone', ['Sortie longue'], [[RUN]]],
     [
-      string,
-      { clock?: string; day?: string; situation?: Situation; prefs?: CoachPrefs; log?: CoachLog },
-      number | null,
-    ]
-  >([
-    ['is the one whose draft was closed', {}, 1],
-    ['is still so in the evening, and in the quiet hours', { clock: '22:30' }, 1],
-    ['is none before an answer', { log }, null],
-    ['is none when another message was closed', { log: closed(log, 'priority') }, null],
-    ['is none of a reminder closed, which proposes nothing', { prefs: PREFS }, null],
-    ['is none once the coach is off', { prefs: { ...PREFS, mode: 'off' } }, null],
-    ['is none the next day', { day: TUESDAY }, null],
+      'written by the version before',
+      [],
+      [[RUN, LIFT], Arr.map(log, ({ session: _, ...entry }) => entry)],
+    ],
+    ['the next day', [], [[RUN, LIFT], log, at('08:00', TUESDAY)]],
+  ])('stays with its session: %s', ([, names, given]) => {
+    expect(shown(...given)).toStrictEqual(names)
+  })
+
+  const KEPT = closed(log, { reason: 'morning', keeps: 11 })
+  test.for<[string, CoachLog, number | null, number?]>([
+    ['before an answer', log, null],
+    ['once the draft was declined', KEPT, 11],
+    ['declined from two windows', closed(KEPT, { reason: 'morning', keeps: 11 }), 11],
+    ['in the evening, and in the quiet hours', KEPT, 11, at('22:30', MONDAY)],
+    ['the next day', KEPT, null, at('00:00', TUESDAY)],
+    // Followed, or a reminder, which proposes nothing
+    ['closed without an answer', closed(log, { reason: 'morning' }), null],
+    ['moved from another window since', closed(KEPT, { reason: 'morning' }), null],
     [
-      'is none that had no day to go to',
-      { situation: { ...RED, planned: [session('Footing')] } },
+      'written by the version before',
+      closed(
+        Arr.map(log, ({ session: _, ...entry }) => entry),
+        { reason: 'morning', keeps: 11 }
+      ),
       null,
     ],
-    ['is none once it has moved', { situation: { ...RED, planned: [] } }, null],
-  ])(
-    '%s',
-    ([
-      ,
-      { clock = '08:00', day = MONDAY, situation = RED, prefs = DRAFTS, log: now = KEPT },
-      id,
-    ]) => {
-      const instant = at(clock, day)
-      const facts = { ...dayInput(situation), at: instant }
-      expect(keptOf(morningEvent(facts), { prefs, log: now, at: instant })).toBe(id)
-    }
-  )
+  ])('keeps its session today: %s', ([, now, id, instant = INSTANT]) => {
+    expect(keptOf({ log: now, at: instant })).toBe(id)
+  })
+
+  // Left open since the day before, a window still holds the draft of that day's session
+  test('takes no answer of another session’s', () => {
+    expect(closed(log, { reason: 'morning', keeps: 7 })).toStrictEqual(log)
+    expect(shown([RUN, LIFT], KEPT)).toStrictEqual([])
+  })
 })
 
 describe('what is kept', () => {
@@ -329,8 +367,9 @@ describe('what is kept', () => {
 
   test('is seven days, the older ones taken away when one is added', () => {
     const old = [entry(TUESDAY, 'evening'), entry(addDays(MONDAY, 2), 'morning')]
-    const { closed: _, ...added } = entry(addDays(MONDAY, 8), 'priority')
-    expect(claimed(old, added)).toStrictEqual([old[1], { ...added, closed: false }])
+    const added = entry(addDays(MONDAY, 8), 'evening')
+    const event = { reason: 'evening', day: addDays(MONDAY, 8), actions: ['Jouer'] } as const
+    expect(claimed(old, event, added)).toStrictEqual([old[1], added])
   })
 
   test('is how each one went, in its own entry', () => {
