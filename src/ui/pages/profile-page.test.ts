@@ -105,9 +105,14 @@ const held = inMain(
     )
   )
 )
-// « Information » refused for its words, then a write refused by the server
+// « Information » refused for its words, then a refusal the page says: not the app's « Pas à jour… »
 const wrong = Locator.attr('aria-invalid')
-const refused = Locator.and(alert, Locator.text('Le serveur ne répond pas.'))
+const refused = Locator.make('a refusal', (root) =>
+  Arr.filter(
+    Locator.all(root, alert),
+    (node) => !Str.startsWith('Pas à jour')(Locator.textOf(node))
+  )
+)
 // The theme and the words of the form, when one is shown
 const typedIn = (play: Playing) =>
   Arr.map([...play.root.all(theme), ...play.root.all(field)], (node) => HtmlLocator.value(node))
@@ -496,6 +501,14 @@ describe('À mon sujet', () => {
         yield* toggled(true)
         yield* play.expect(said).toHaveText('Information gardée dans « Emploi du temps ».')
         yield* play.expect(said).toBeFocused()
+        // A form closed with its fact, its refusal said on the list
+        yield* follow(play, link(`Modifier «\u00A0${OFFICE.text}\u00A0»`))
+        tracker.state.facts = [FRIDAY, MAT]
+        yield* play.click(button('Enregistrer'))
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(mat).toExist()
+        yield* toggled(false)
+        yield* play.expect(alert).toHaveText(GONE)
       }).pipe(over(layer))
     }
   )
@@ -750,6 +763,15 @@ describe('À mon sujet', () => {
       yield* goTo(LIST)
       yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
       yield* play.expect(alert).toBeAbsent()
+      // Its fact gone from another device, and the page a second to read it
+      yield* follow(play, link(`Modifier «\u00A0${MAT.text}\u00A0»`))
+      yield* play.change(theme, 'training')
+      yield* play.type(field, 'Je cours le matin.')
+      tracker.state.facts = Arr.filter(KEPT, (fact) => fact !== MAT)
+      tracker.state.reading = 1000
+      yield* play.click(button('Enregistrer'))
+      yield* play.expect(alert).toHaveText(GONE)
+      assert.deepStrictEqual(typedIn(play), ['training', 'Je cours le matin.'])
     }).pipe(over(layer))
   })
 
@@ -1069,7 +1091,7 @@ describe('À mon sujet', () => {
   )
 
   test.effect.each(FORMS)(
-    '« $title » names the page, takes the focus and gives it back, whatever was sent before',
+    '« $title » names the page, takes the focus and gives it back, no refusal left from before',
     ({ title, opener, first }) => {
       const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
       return Effect.gen(function* () {
@@ -1083,6 +1105,7 @@ describe('À mon sujet', () => {
             assert.strictEqual(play.root.head().title, `${title} · Health`)
             yield* back
             yield* play.expect(opener).toBeFocused()
+            yield* play.expect(refused).toBeAbsent()
           })
         yield* play.click(button('Garder'))
         yield* play.expect(said).toHaveText('Information gardée dans « Matériel ».')
