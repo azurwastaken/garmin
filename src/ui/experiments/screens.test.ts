@@ -31,7 +31,9 @@ const IDEAS: ReadonlyArray<Idea> = Arr.map(['un', 'deux', 'trois'], (title) => (
   days: 14,
 }))
 
-const shown = (search: Search, trials = ALL, ideas = IDEAS) => screenOf(search, trials, ideas)
+// The ideas came once the first two were decided
+const shown = (search: Search, trials = ALL, ideas = IDEAS) =>
+  screenOf(search, trials, { ideas, among: [FORMER.id, OLDEST.id] })
 const trial = (one: ExperimentView, ...others: ReadonlyArray<ExperimentView>) => ({
   kind: 'trial',
   trial: one,
@@ -73,8 +75,10 @@ describe('an address of its own', () => {
 
   test('shows what /essais does when it has nothing to show', () => {
     expect(shown({ view: 'ideas' }, [FORMER], [])).toStrictEqual(shown({}, [FORMER]))
-    // One saved since they came: nothing more is asked of them
+    // One saved since they came, decided or not: nothing more is asked of them
     expect(shown({ view: 'ideas' }, [FORMER, NEXT])).toStrictEqual(shown({}, [FORMER, NEXT]))
+    const since = { ...NEXT, state: decidedOn('dropped', '2026-12-01') }
+    expect(shown({ view: 'ideas' }, [FORMER, since])).toStrictEqual(shown({}, [FORMER, since]))
     expect(shown({ view: 'decided' }, [NOW])).toStrictEqual(shown({}, [NOW]))
     expect(shown({ trial: PLAY }, [NOW])).toStrictEqual(shown({}, [NOW]))
     expect(shown({ trial: PLAY }, [])).toStrictEqual(start(false))

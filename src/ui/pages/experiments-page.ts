@@ -18,7 +18,7 @@ import { DecideExperiment, ProposeExperiments, SaveExperiment } from '../experim
 import { Decided, Ending, EndLine, KeepOn, ToDecide } from '../experiments/decision.ts'
 import type { Writing } from '../experiments/decision.ts'
 import { screenOf, titleOf } from '../experiments/screens.ts'
-import type { Screen, Search } from '../experiments/screens.ts'
+import type { Proposal, Screen, Search } from '../experiments/screens.ts'
 import { TrialForm } from '../experiments/trial-form.ts'
 import {
   Comparison,
@@ -77,8 +77,8 @@ const IDEAS = 'ideas'
 const formOf = ({ view, idea }: Search, visit: number) => `${view ?? ''} ${idea ?? 0} ${visit}`
 
 const ModelJson = Schema.Struct({
-  // Until one is saved
-  ideas: Json<ReadonlyArray<Idea>>(),
+  // Until a trial is saved
+  proposal: Json<Proposal>(),
   // As typed, by trial: one left for another keeps its own
   notes: Schema.Record(Schema.String, Schema.String),
   // The trial whose end is being asked
@@ -96,7 +96,7 @@ const ModelJson = Schema.Struct({
 })
 type Model = typeof ModelJson.Type
 const BLANK: Model = {
-  ideas: [],
+  proposal: { ideas: [], among: [] },
   notes: {},
   ending: null,
   fresh: null,
@@ -339,7 +339,7 @@ const Title = Html.ref('Title', 'h1')
 const silent = () => Component.noop
 
 const Loaded = (h: H, view: ExperimentsView, model: Model, search: Search) => {
-  const screen = screenOf(search, view.experiments, model.ideas)
+  const screen = screenOf(search, view.experiments, model.proposal)
   const { lead, body } = drawn(h, view, model, screen, formOf(search, model.visit))
   // Said to a screen reader anywhere; a trial erased, shown on the start too: nothing else tells it
   const isShown = screen.kind === 'start' && model.fresh === null && model.said !== ''
@@ -374,7 +374,7 @@ const ExperimentsPageNoDeps = Html.component({
   queries: { experiments: { query: GetExperiments, args: () => ({}) } },
   // Back from another page, or a reload: what Claude proposed and what was typed alone. The rest may have
   // changed since, and a call under way was cut
-  restore: ({ ideas, notes }) => ({ ...BLANK, ideas, notes }),
+  restore: ({ proposal, notes }) => ({ ...BLANK, proposal, notes }),
 }).make({
   init: () => BLANK,
   onPropsChange: () => ExperimentsMessage.Moved(),
@@ -411,20 +411,28 @@ const ExperimentsPageNoDeps = Html.component({
             ),
       // Dropped once the page no longer shows the start: another view, or a trial saved meanwhile
       Proposed: ({ ideas }) =>
-        Option.exists(
-          AsyncResult.value($.queries.experiments),
-          ({ experiments }) => screenOf(search, experiments, model.ideas).kind === 'start'
-        )
-          ? $.evolve({ ideas, asked: CallJson.Idle() }).run(
-              Router.patchSearch(
-                AppRoute,
-                props.route,
-                { view: 'ideas' },
-                { history: 'push' }
-              ).pipe(Command.asNoop),
-              focusTitle
-            )
-          : $.evolve({ asked: CallJson.Idle() }),
+        Option.match(
+          Option.filter(
+            AsyncResult.value($.queries.experiments),
+            ({ experiments }) => screenOf(search, experiments, model.proposal).kind === 'start'
+          ),
+          {
+            onNone: () => $.evolve({ asked: CallJson.Idle() }),
+            onSome: ({ experiments }) =>
+              $.evolve({
+                proposal: { ideas, among: Arr.map(experiments, ({ id }) => id) },
+                asked: CallJson.Idle(),
+              }).run(
+                Router.patchSearch(
+                  AppRoute,
+                  props.route,
+                  { view: 'ideas' },
+                  { history: 'push' }
+                ).pipe(Command.asNoop),
+                focusTitle
+              ),
+          }
+        ),
       Submitted: ({ input }) =>
         $.evolve({ said: '', write: CallJson.Sent() }).run(
           SaveExperiment.make(input).pipe(
@@ -437,7 +445,11 @@ const ExperimentsPageNoDeps = Html.component({
         ),
       // In place of its form, for Back not to open it again, unless one left it meanwhile
       Saved: ({ id, form: its }) =>
-        $.evolve({ ideas: [], said: 'Ton essai est enregistré.', write: CallJson.Idle() }).run(
+        $.evolve({
+          proposal: BLANK.proposal,
+          said: 'Ton essai est enregistré.',
+          write: CallJson.Idle(),
+        }).run(
           ...(form === its ? [at({ view: undefined, idea: undefined, trial: id }), focusTitle] : [])
         ),
       TypedNote: ({ id, note }) => $.evolve({ notes: { ...model.notes, [id]: note } }),
@@ -504,7 +516,7 @@ const ExperimentsPageNoDeps = Html.component({
       Option.match(AsyncResult.value(queries.experiments), {
         onNone: () => 'Essais',
         onSome: ({ experiments }) =>
-          titleOf(screenOf(props.route.search, experiments, model.ideas)),
+          titleOf(screenOf(props.route.search, experiments, model.proposal)),
       })
     ),
   ],

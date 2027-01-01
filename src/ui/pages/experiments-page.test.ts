@@ -736,7 +736,9 @@ describe('ExperimentsPage', () => {
   })
 
   test.effect('reloaded, shows the ideas until a trial is saved', () => {
-    const { layer } = trialsAppOf({ today: '2026-11-15' })
+    // Asked once another was kept
+    const walked = { ...WALKED, decision: { to: 'kept' as const, on: '2026-10-19', note: null } }
+    const { layer } = trialsAppOf({ today: '2026-11-15', trials: [walked] })
     const tab = Router.memoryHistory('/essais')
     return Effect.gen(function* () {
       yield* Effect.gen(function* () {
@@ -821,6 +823,31 @@ describe('ExperimentsPage', () => {
       }
     )
   )
+
+  test.effect('reloaded over the ideas, lets them go once their trial is decided elsewhere', () => {
+    const tab = Router.memoryHistory('/essais')
+    const saved = instant('2026-11-15T11:00:00.000Z')
+    return Effect.gen(function* () {
+      yield* Effect.gen(function* () {
+        const { play, router } = yield* opened
+        yield* play.click(ask)
+        yield* play.expect(title('Les idées de Claude')).toExist()
+        yield* router.navigate('/essais?view=new&idea=1')
+        yield* play.click(button('Enregistrer l’essai'))
+        yield* play.expect(title('Essais')).toBeFocused()
+        yield* router.back
+      }).pipe(over(trialsAppOf({ today: '2026-11-15' }).layer('/essais', tab)))
+      // Kept on the phone since, then the tab reloaded
+      const kept = trialOf({ id: saved, decision: { to: 'kept', on: '2026-11-30', note: null } })
+      yield* Effect.gen(function* () {
+        const { play, address } = yield* opened
+        assert.strictEqual(address(), '/essais?view=ideas')
+        yield* play.expect(title('Essais')).toExist()
+        yield* play.expect(lead).toHaveText('Essaie un seul changement à la fois.')
+        yield* play.expect(link('Préparer cet essai')).toBeAbsent()
+      }).pipe(over(trialsAppOf({ today: '2026-12-01', trials: [kept] }).layer('/essais', tab)))
+    })
+  })
 
   test.effect('reloaded, asks no more of a goal than of a trial kept before', () => {
     const { layer } = trialsAppOf(PIANO_KEPT)

@@ -1,5 +1,6 @@
 import { Array as Arr, Option, Order } from 'effect'
 
+import type { Instant } from '../../caffeine/intake.ts'
 import type { ExperimentView } from '../../experiments/experiments.ts'
 import type { Idea } from '../../experiments/ideas.ts'
 import type { AppRoute } from '../routes.ts'
@@ -7,6 +8,12 @@ import type { AppRoute } from '../routes.ts'
 // Which of the page's five views an address shows, without I/O
 
 export type Search = Extract<AppRoute, { readonly _tag: 'Experiments' }>['search']
+
+// Claude's ideas, and the trials there were as they came
+export type Proposal = {
+  readonly ideas: ReadonlyArray<Idea>
+  readonly among: ReadonlyArray<Instant>
+}
 
 export type Screen =
   | { readonly kind: 'start'; readonly hasDecided: boolean }
@@ -28,7 +35,7 @@ const byFirstDay = Order.mapInput(Order.String, (one: ExperimentView) => one.fro
 export const screenOf = (
   { view, idea, trial }: Search,
   all: ReadonlyArray<ExperimentView>,
-  ideas: ReadonlyArray<Idea>
+  { ideas, among }: Proposal
 ): Screen => {
   const trials = Arr.sort(all, byFirstDay)
   const open = Arr.filter(trials, ({ state }) => state.kind !== 'decided')
@@ -37,8 +44,8 @@ export const screenOf = (
   if (view === 'new') {
     return { kind: 'new', idea: Option.getOrNull(Arr.get(ideas, (idea ?? 0) - 1)) }
   }
-  // Asked for while no trial is open, they hold until one is saved, wherever it was
-  if (view === 'ideas' && ideas.length > 0 && open.length === 0) {
+  // They come while no trial is open, and hold until one is saved: on any device, decided since or not
+  if (view === 'ideas' && ideas.length > 0 && Arr.every(all, ({ id }) => Arr.contains(among, id))) {
     return { kind: 'ideas', ideas }
   }
   if (view === 'decided' && hasDecided) {
