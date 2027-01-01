@@ -115,7 +115,7 @@ describe('the limits', () => {
 describe('a proposal', () => {
   const facts = claudes(claudes(mine([], 'Un'), 'J’ai un tapis.'), 'J’ai deux haltères.', LATER)
 
-  test('waits, the oldest first, and is not among what is kept', () => {
+  test('waits once, the oldest first, and is not among what is kept', () => {
     expect(Arr.map(keptOf(facts), (fact) => fact.text)).toStrictEqual(['Un'])
     // One more goes behind the one being read, which « Garder » would keep
     expect(Arr.map(waitingOf(facts), (fact) => fact.text)).toStrictEqual([

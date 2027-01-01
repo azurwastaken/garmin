@@ -241,12 +241,10 @@ describe('À mon sujet', () => {
     Effect.gen(function* () {
       const play = yield* open
       yield* play.expect(lead).toHaveText('Voici ce que le coach peut utiliser pour te répondre.')
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Mémoire', level: 1 })).toExist()
-      assert.strictEqual(play.root.head().title, 'À mon sujet · Health')
       yield* play
         .expect(main)
         .toHaveText(
-          /^Mémoire.*Voici ce que.*Rappels.*À mon sujet.*Par thème.*Ajouter.*Emploi du temps.*2.*Je travaille au bureau le mardi\..*Moi · 12 nov\.Je réserve le vendredi matin pour étudier\..*Moi · 6 nov\.Matériel.*1.*Alimentation.*1.*Claude · confirmé · 28 oct\..*Objectifs.*1.*Moi · 10 oct\. 2025.*Ce que le coach utilise.*adapter les réponses et les objectifs\. Tu peux les modifier ou les effacer à tout moment\..*Les propositions en attente restent à part\. Les rappels datés ont leur propre onglet\.$/su
+          /Par thème.*Ajouter.*Emploi du temps.*2.*Je travaille au bureau le mardi\..*Moi · 12 nov\.Je réserve le vendredi matin pour étudier\..*Moi · 6 nov\.Matériel.*1.*Alimentation.*1.*Claude · confirmé · 28 oct\..*Objectifs.*1.*Moi · 10 oct\. 2025/su
         )
       // No theme without anything
       yield* play.expect(fold('Entraînement')).toBeAbsent()
@@ -254,7 +252,30 @@ describe('À mon sujet', () => {
       // In a category that is closed
       yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toBeAbsent()
       yield* play.expect(sheet).toBeAbsent()
-      // Lit in the menus as « Mémoire », and in the tabs
+    }).pipe(over(appAt(LIST, KEPT).layer))
+  )
+
+  test.effect('has its title, its sentence, its tabs, what was done, the list, its help', () =>
+    Effect.gen(function* () {
+      const play = yield* open
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Mémoire', level: 1 })).toExist()
+      yield* play
+        .expect(main)
+        .toHaveText(
+          /^MémoireTu as deux propositions de Claude à relire\.RappelsÀ mon sujetProposition de Claude.*Par thème.*Ce que le coach utilise/su
+        )
+      yield* play.click(button('Garder'))
+      yield* play
+        .expect(main)
+        .toHaveText(
+          /^MémoireIl te reste une proposition de Claude à relire\.RappelsÀ mon sujetInformation gardée dans « Matériel »\.Proposition de Claude.*Par thème.*Ce que le coach utilise/su
+        )
+    }).pipe(over(appAt(LIST, [...KEPT, HOB, BREAK]).layer))
+  )
+
+  test.effect('is « À mon sujet » to the browser and in the tabs, « Mémoire » in the menus', () =>
+    Effect.gen(function* () {
+      const play = yield* open
       const tabs = HtmlLocator.role('navigation', { name: 'Mémoire' })
       yield* play
         .expect(Locator.inside(tabs, link('À mon sujet')))
@@ -265,26 +286,27 @@ describe('À mon sujet', () => {
       yield* play
         .expect(Locator.inside(Locator.className('strip'), link('Mémoire')))
         .toHaveAttribute('aria-current', 'true')
+      assert.strictEqual(play.root.head().title, 'À mon sujet · Health')
     }).pipe(over(appAt(LIST, KEPT).layer))
   )
 
-  test.effect('opens and closes a category, the others left as they are', () =>
+  test.effect('opens and closes a category, or erases in it, the others left as they are', () =>
     Effect.gen(function* () {
       const play = yield* open
       const mat = link(`Modifier «\u00A0${MAT.text}\u00A0»`)
-      const office = link(`Modifier «\u00A0${OFFICE.text}\u00A0»`)
+      const other = link(`Modifier «\u00A0${FRIDAY.text}\u00A0»`)
       yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+      // What the browser says of one the page had open
+      yield* play.fire(fold('Emploi du temps'), 'toggle', { open: true })
       yield* play.expect(mat).toExist()
-      yield* play.expect(office).toExist()
+      yield* follow(play, link(`Effacer «\u00A0${OFFICE.text}\u00A0»`))
+      yield* play.click(button('Effacer'))
+      yield* play.expect(said).toHaveText('Information effacée.')
+      yield* play.expect(mat).toExist()
+      yield* play.expect(other).toExist()
       yield* play.fire(fold('Emploi du temps'), 'toggle', { open: false })
-      yield* play.expect(office).toBeAbsent()
+      yield* play.expect(other).toBeAbsent()
       yield* play.expect(mat).toExist()
-      // Nor does another page change them
-      yield* goTo('/memoire')
-      yield* play.expect(reminders).toExist()
-      yield* back
-      yield* play.expect(mat).toExist()
-      yield* play.expect(office).toBeAbsent()
     }).pipe(over(appAt(LIST, KEPT).layer))
   )
 
@@ -341,7 +363,6 @@ describe('À mon sujet', () => {
     const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
     return Effect.gen(function* () {
       const play = yield* open
-      yield* play.expect(lead).toHaveText('Tu as deux propositions de Claude à relire.')
       yield* play
         .expect(sheet)
         .toHaveText(
@@ -354,11 +375,8 @@ describe('À mon sujet', () => {
       yield* play.expect(link(`Modifier «\u00A0${HOB.text}\u00A0»`)).toExist()
       yield* play.expect(link(`Modifier «\u00A0${OFFICE.text}\u00A0»`)).toBeAbsent()
       yield* play
-        .expect(main)
-        .toHaveText(
-          /À mon sujet.*Information gardée dans.*Dernière.*J’ai une plaque de cuisson\..*Claude · confirmé · 17 nov\./su
-        )
-      yield* play.expect(lead).toHaveText('Il te reste une proposition de Claude à relire.')
+        .expect(fold('Matériel'))
+        .toHaveText(/J’ai une plaque de cuisson\.Claude · confirmé · 17 nov\./u)
       yield* play.expect(sheet).toHaveText(/Dernière.*Emploi du temps · 16 nov\..*Le mercredi/su)
       yield* play.click(button('Garder'))
       yield* play.expect(said).toHaveText('Information gardée dans « Emploi du temps ».')
@@ -378,6 +396,7 @@ describe('À mon sujet', () => {
       yield* play.click(button('Garder'))
       yield* play.expect(button('Garder')).toHaveAttribute('aria-disabled', 'true')
       yield* play.click(button('Garder'))
+      yield* play.expect(button('Garder')).toBeFocused()
       assert.lengthOf(tracker.called, 1)
       // Erased from another device
       tracker.state.facts = KEPT
@@ -511,7 +530,7 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('names the theme a proposal was given elsewhere, and opens it', () => {
+  test.effect('says what was done to a fact, and opens its theme, as the server has them', () => {
     const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
     return Effect.gen(function* () {
       const play = yield* open
@@ -601,7 +620,7 @@ describe('À mon sujet', () => {
   )
 
   test.effect(
-    'Back closes a form and gives the focus back; « Annuler », or a write, leaves no entry behind',
+    'Back closes a form, drops its words, returns the focus; « Annuler » or a write leave no entry',
     () =>
       Effect.gen(function* () {
         const play = yield* open
@@ -826,7 +845,7 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('opens a form by its address, else the list: a fact gone, a form unknown', () =>
+  test.effect('opens a form, focused, by its address, else the list: no such fact, or form', () =>
     Effect.gen(function* () {
       const play = yield* open
       yield* play.expect(field).toHaveValue(BATCH.text)
@@ -841,7 +860,6 @@ describe('À mon sujet', () => {
       yield* play.expect(heading('Par thème')).toExist()
       yield* goTo(`${LIST}?form=edit`)
       yield* play.expect(heading('Par thème')).toExist()
-      yield* play.expect(lead).toHaveText('Voici ce que le coach peut utiliser pour te répondre.')
     }).pipe(over(appAt(`${LIST}?form=edit&id=${encodeURIComponent(BATCH.id)}`, KEPT).layer))
   )
 

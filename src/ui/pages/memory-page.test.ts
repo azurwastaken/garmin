@@ -380,7 +380,7 @@ describe('MemoryPage', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('is the first of two tabs, each with its address, though it does not load', () => {
+  test.effect('is the first of two linked tabs under its title, loaded or not', () => {
     const { layer } = page(THINGS, {
       Memory: () => later(Effect.fail(new Refused({ status: 500, message: 'Indisponible.' }))),
     })
