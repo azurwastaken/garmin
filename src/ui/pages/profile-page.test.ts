@@ -194,7 +194,7 @@ describe('À mon sujet', () => {
     }).pipe(over(appAt(LIST, [MAT, OFFICE]).layer))
   )
 
-  test.effect('has the themes in their order, each under its name and its icon', () => {
+  test.effect('has the themes in order, each named, its icon silent, a trial as « Essai »', () => {
     const facts = Arr.map(THEMES, ({ category }, n) => ({
       ...OFFICE,
       id: instantOf(n),
@@ -482,7 +482,7 @@ describe('À mon sujet', () => {
       }).pipe(over(appAt('/memoire', KEPT).layer))
   )
 
-  test.effect('says what keeps it from being saved, and keeps what was typed', () => {
+  test.effect('says why it is not saved, for that try alone, and keeps what was typed', () => {
     const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT)
     return Effect.gen(function* () {
       const play = yield* open
@@ -628,7 +628,7 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('opens on a form by its own address, and on the list once its fact is gone', () =>
+  test.effect('opens a form by its address, else the list: a fact gone, a form unknown', () =>
     Effect.gen(function* () {
       const play = yield* open
       yield* play.expect(field).toHaveValue(BATCH.text)
