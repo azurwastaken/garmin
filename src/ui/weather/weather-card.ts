@@ -32,6 +32,8 @@ const WeatherCardMessage = UiSchema.TaggedEnum({
 // Firefox where it was turned off)
 export class AskPlace extends Command.Service<AskPlace>()('weather/AskPlace', {
   success: WeatherCardMessage,
+  // Asked again, the answer to the question before is no answer to this one
+  mode: 'switch',
 }) {
   static readonly layer = this.toLayer(() =>
     Effect.callback<Place | null>((resume) => {

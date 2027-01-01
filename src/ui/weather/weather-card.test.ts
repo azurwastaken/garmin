@@ -178,6 +178,22 @@ describe('the weather of the outings in the settings', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('asked again, waits for its new answer, whatever becomes of the first', () => {
+    const { server, asked, layer } = worldOf()
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s.click(toggle)
+      yield* s.click(toggle)
+      yield* s.click(toggle)
+      // The first one's ten seconds are over
+      asked[0]?.refused({ code: 3 })
+      yield* s.expect(status).toHaveText('')
+      asked[1]?.found({ coords: EXACT })
+      yield* s.expect(zone).toExist()
+      assert.deepStrictEqual(server.sent, [null, PARIS])
+    }).pipe(over(layer))
+  })
+
   test.effect(
     'turned off before the answer to its place, then left at once: off all the same',
     () => {
