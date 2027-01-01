@@ -1,4 +1,4 @@
-import { fmt, shortDate, signed, withYear } from '../../format.ts'
+import { fmt, shortDate, signed, unbroken, withYear } from '../../format.ts'
 import { aimOf } from '../../nutrition/plan.ts'
 import type { DayType, Gain, NutritionPlan, Phase } from '../../nutrition/plan.ts'
 import { MIN_SLOPE_SPAN_DAYS, MIN_SLOPE_WEIGH_INS } from '../../nutrition/trend.ts'
@@ -14,8 +14,8 @@ export const DAY_LABEL: Record<DayType, string> = {
   long: 'Sortie longue',
 }
 
-// 31 janvier, with the year when it is not this one's
-export const dateSaid = (day: string, today: string) => withYear(shortDate, day, today)
+// 31 janvier, on one line, with the year when it is not this one's
+export const dateSaid = (day: string, today: string) => unbroken(withYear(shortDate, day, today))
 
 export const kg = (value: number, digits = 1) => `${fmt(value, digits)}\u00A0kg`
 

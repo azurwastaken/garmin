@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, String as Str } from 'effect'
+import { TestClock } from 'effect/testing'
+import { Router } from 'effect/ui'
 import { HtmlLocator } from 'effect/ui/html/testing'
 import { Locator } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import type { Entry } from '../../nutrition/measure.ts'
-import { appOver, opened } from '../food/testing.ts'
+import { appOver, follow, opened } from '../food/testing.ts'
 import { BEFORE, LATEST, OLDEST, weightOf } from '../nutrition/testing.ts'
 
 // The body's measurements, through the whole app: the last sheet, a part over time, what was just done
@@ -131,6 +133,27 @@ describe('the last sheet', () => {
       yield* play.expect(notice).toHaveText(says)
       yield* play.expect(notice).toHaveAttributes({ role: 'status', tabindex: '-1', autofocus: '' })
       yield* play.expect(lead).toHaveText('14 décembre · En cm')
+    }).pipe(over(layer))
+  })
+
+  test.effect('says it once: neither Back nor the way forward brings it again', () => {
+    const { layer, history } = appOver(LIST, weightOf({ sheets: [BEFORE] }))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* router.navigate(`${LIST}?said=saved`)
+      yield* play.expect(notice).toExist()
+      for (const way of [-1, 1]) {
+        history.go(way)
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(notice).toBeAbsent()
+      }
+      assert.strictEqual(history.index(), 1)
+      yield* follow(play, link(/^Taille/u))
+      yield* play.expect(title('Taille')).toExist()
+      yield* router.back
+      yield* play.expect(title('Mensurations')).toExist()
+      yield* play.expect(notice).toBeAbsent()
     }).pipe(over(layer))
   })
 

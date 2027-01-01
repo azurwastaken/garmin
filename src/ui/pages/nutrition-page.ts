@@ -88,12 +88,12 @@ const Hero = <M>(h: Html.H<M>, view: NutritionView) => {
           : [
               h.div.class('weight-figure').children(
                 h.p.class('hero').children(fmt(mean, 1), h.small('kg')),
-                h.p
-                  .class('weight-figure-words')
-                  .children(
-                    h.span('moyenne sur 7 jours, '),
-                    h.span(unbroken(toTarget(mean, target)))
-                  ),
+                h.p.class('weight-figure-words').children(
+                  h.span('moyenne sur 7 jours,'),
+                  // Where the line may break: inside either, it never does
+                  ' ',
+                  h.span(unbroken(toTarget(mean, target)))
+                ),
                 // A gain's paper says it
                 view.phase?.kind !== 'surplus' &&
                   h.span.class('status', status.tone).children(status.label)

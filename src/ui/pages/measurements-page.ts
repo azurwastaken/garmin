@@ -91,18 +91,20 @@ const Marks = <M>(h: Html.H<M>) =>
 export const MeasurementsPage = Html.component({
   name: 'MeasurementsPage',
   props: Schema.Struct({ route: AppRoute.subset(['Measurements']) }),
-  model: Schema.Struct({}),
+  // Come back to, what was just done is said no more
+  model: Schema.Struct({ isBack: Schema.Boolean }),
   message: Schema.Never,
   queries: { measurements: { query: GetMeasurements, args: () => ({}) } },
+  restore: () => ({ isBack: true }),
 }).make({
-  init: () => ({}),
+  init: () => ({ isBack: false }),
   update: ($) => $.model,
   head: () => [Head.title(TITLE)],
-  view: (h) =>
+  view: (h, { isBack }) =>
     h.main.children(
       Option.isNone(AsyncResult.value(h.queries.measurements)) && TitleAlone(h, TITLE),
       lastRead(h, h.queries.measurements, NOT_LOADED, (view) => {
-        const done = doneWords(h.props.route.search, view.today)
+        const done = isBack ? null : doneWords(h.props.route.search, view.today)
         const [last] = view.days
         const words = last === undefined ? null : sheetWords(view, last)
         return [

@@ -71,7 +71,7 @@ describe('a sheet as typed', () => {
       typed: EMPTIED,
       field: 'waist',
       words:
-        'Utilise «\u00A0Effacer les mesures du 28 décembre\u00A0» pour retirer toute la fiche.',
+        'Utilise «\u00A0Effacer les mesures du 28\u00A0décembre\u00A0» pour retirer toute la fiche.',
     },
   ])('says what is wrong on its field: $of', ({ day, typed, field, words }) => {
     expect(sheetTyped({ day, typed }, VIEW)).toStrictEqual(Result.fail({ field, words }))

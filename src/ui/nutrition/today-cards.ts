@@ -48,7 +48,7 @@ const Gaining = <M>(h: Html.H<M>, { status, plan, phase, trend }: NutritionView,
         .children(
           Stat(h, { label: 'Tendance', value: signed(trend.kg_per_week, 2), unit: 'kg / sem.' })
         )
-    : h.p('Il manque encore des pesées pour estimer le rythme.'),
+    : h.p.class('dose-text').children('Il manque encore des pesées pour estimer le rythme.'),
   h.p.class('note').children(`Intervalle du plan · ${gainWords(gain)}`),
 ]
 

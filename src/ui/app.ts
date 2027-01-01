@@ -294,7 +294,9 @@ const AppNoDeps = Html.component({
             Nutrition: (route) => NutritionPage(h, { key, props: { route } }),
             Phase: (route) => PhasePage(h, { key, props: { route } }),
             Proteins: () => ProteinsPage(h, { key }),
-            Measurements: (route) => MeasurementsPage(h, { key, props: { route } }),
+            // By what was just done too, as the day's foods
+            Measurements: (route) =>
+              MeasurementsPage(h, { key: `${key} ${route.search.said ?? ''}`, props: { route } }),
             // By its day too: what is typed for one is never another's
             MeasureForm: (route) =>
               MeasureFormPage(h, { key: AppRoute.print(route), props: { route } }),

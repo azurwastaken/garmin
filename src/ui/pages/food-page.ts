@@ -19,11 +19,12 @@ import { AppRoute, foodHref } from '../routes.ts'
 import { Done } from '../sub-page.ts'
 
 // The food diary of a day (?day=, today by default; a day to come shows today): what was just done on
-// a page under it (?said=), once; what is left of its target in one sentence and a ring, today's target and where it comes from, the way to add (a
-// sentence, a photo, the foods eaten often, by hand), its four meals. Beside them, from 1024px,
-// today's supplements to tick, a day of meal ideas (open while nothing is noted), the week, and
-// folded the supplements' nutrients and how it counts. Another day is its diary and its week
-// alone. The nutrition part's: the weight, its plan and its peak are /nutrition's.
+// a page under it (?said=), once; what is left of its target in one sentence and a ring, today's
+// target and where it comes from, the way to add (a sentence, a photo, the foods eaten often, by
+// hand), its four meals. Beside them, from 1024px, today's supplements to tick, a day of meal ideas
+// (open while nothing is noted), the week, and folded the supplements' nutrients and how it counts.
+// Another day is its diary and its week alone. The nutrition part's: the weight, its plan and its peak
+// are /nutrition's.
 
 // The day shown between the one before and the one after; back to today from another
 const DayNav = <M>(h: Html.H<M>, { day, today }: FoodDayView) =>
