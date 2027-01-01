@@ -1,6 +1,6 @@
 import { Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Head, UiSchema } from 'effect/ui'
+import { Head, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { FoodDayView } from '../../api/views.ts'
@@ -8,25 +8,23 @@ import { addDays } from '../../days.ts'
 import { longDay, unbroken, withYear } from '../../format.ts'
 import { AddFood } from '../food/add-food.ts'
 import { DayHero } from '../food/day-foods.ts'
-import { foodLead } from '../food/words.ts'
+import { copiedWords, foodLead } from '../food/words.ts'
 import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { WeekCard } from '../nutrition/eaten-section.ts'
 import { IdeasSection } from '../nutrition/ideas-section.ts'
 import { NutrientsFold, SupplementsToday } from '../nutrition/supplements-section.ts'
 import { GetFoodDay } from '../queries/get-food-day.ts'
-import { AppRoute } from '../routes.ts'
+import { AppRoute, foodHref } from '../routes.ts'
+import { Done } from '../sub-page.ts'
 
-// The food diary of a day (?day=, today by default; a day to come shows today): what is left of its
-// target in one sentence and a ring, today's target and where it comes from, the way to add (a
-// sentence, a photo, the foods eaten often, by hand), its four meals. Beside them, from 1024px,
-// today's supplements to tick, a day of meal ideas (open while nothing is noted), the week, and
-// folded the supplements' nutrients and how it counts. Another day is its diary and its week
-// alone. The nutrition part's: the weight, its plan and its peak are /nutrition's.
-
-// A day's page: today's has no ?day=
-const hrefOf = (day: string, today: string) =>
-  day === today ? AppRoute.Food.href() : AppRoute.Food.href({ search: { day } })
+// The food diary of a day (?day=, today by default; a day to come shows today): what was just done on
+// a page under it (?said=), once; what is left of its target in one sentence and a ring, today's
+// target and where it comes from, the way to add (a sentence, a photo, the foods eaten often, by
+// hand), its four meals. Beside them, from 1024px, today's supplements to tick, a day of meal ideas
+// (open while nothing is noted), the week, and folded the supplements' nutrients and how it counts.
+// Another day is its diary and its week alone. The nutrition part's: the weight, its plan and its peak
+// are /nutrition's.
 
 // The day shown between the one before and the one after; back to today from another
 const DayNav = <M>(h: Html.H<M>, { day, today }: FoodDayView) =>
@@ -38,7 +36,7 @@ const DayNav = <M>(h: Html.H<M>, { day, today }: FoodDayView) =>
       h.a
         .class('icon-button')
         .attrs({
-          href: hrefOf(addDays(day, -1), today),
+          href: foodHref(addDays(day, -1), today),
           'aria-label': day === today ? 'Hier' : 'Veille',
         })
         .children(Icon(h, 'chevron-left', 20)),
@@ -48,9 +46,9 @@ const DayNav = <M>(h: Html.H<M>, { day, today }: FoodDayView) =>
       day < today &&
         h.a
           .class('icon-button')
-          .attrs({ href: hrefOf(addDays(day, 1), today), 'aria-label': 'Lendemain' })
+          .attrs({ href: foodHref(addDays(day, 1), today), 'aria-label': 'Lendemain' })
           .children(Icon(h, 'chevron-right', 20)),
-      day < today && h.a.attr('href', hrefOf(today, today)).children('Aujourd’hui')
+      day < today && h.a.attr('href', foodHref(today, today)).children('Aujourd’hui')
     )
 
 // How the page counts, folded at its end
@@ -77,11 +75,28 @@ const FoodPageMessage = UiSchema.TaggedEnum({
   ToggledIdeas: { open: Schema.Boolean, unasked: Schema.Boolean },
 })
 
+const ModelJson = Schema.Struct({
+  // The ideas as the reader left them; null: open while nothing is noted today
+  ideasOpen: Schema.NullOr(Schema.Boolean),
+  // What was just done, in words
+  said: Schema.NullOr(Schema.String),
+})
+
+// What the address says was just done; a copy that names no meal says nothing
+const saidOf = ({ said, meal }: Extract<AppRoute, { readonly _tag: 'Food' }>['search']) => {
+  if (said === 'edited') {
+    return 'Aliment corrigé.'
+  }
+  if (said === 'added') {
+    return 'Aliment ajouté.'
+  }
+  return said === 'repeated' && meal !== undefined ? copiedWords(meal) : null
+}
+
 const Loaded = (
   h: Html.H<typeof FoodPageMessage.Type>,
   view: FoodDayView,
-  // The ideas as the reader left them; null: open while nothing is noted today
-  ideasOpen: boolean | null
+  { ideasOpen, said }: typeof ModelJson.Type
 ) => {
   const isToday = view.day === view.today
   return [
@@ -94,6 +109,7 @@ const Loaded = (
           h.p.class('lead').children(unbroken(foodLead(view.eaten, view.target, isToday)))
         )
       ),
+    said !== null && Done(h, said),
     h.div.class('with-pane').children(
       h.div.class('food-main').children(
         // Another day with nothing noted has nothing to weigh: the sentence says it
@@ -109,6 +125,7 @@ const Loaded = (
             recents: view.recents,
             assistant: view.assistant,
             eaten: view.eaten,
+            again: view.again,
           },
         })
       ),
@@ -133,7 +150,7 @@ const Loaded = (
 export const FoodPage = Html.component({
   name: 'FoodPage',
   props: Schema.Struct({ route: AppRoute.subset(['Food']) }),
-  model: Schema.Struct({ ideasOpen: Schema.NullOr(Schema.Boolean) }),
+  model: ModelJson,
   message: FoodPageMessage,
   queries: {
     food: {
@@ -144,8 +161,10 @@ export const FoodPage = Html.component({
       },
     },
   },
+  // Said once: Back does not bring it again
+  restore: (model) => UiStruct.evolve(model, { said: null }),
 }).make({
-  init: () => ({ ideasOpen: null }),
+  init: ($) => ({ ideasOpen: null, said: saidOf($.props.route.search) }),
   update: {
     ToggledIdeas: ($, { open, unasked }) => $.evolve({ ideasOpen: open === unasked ? null : open }),
   },
@@ -155,7 +174,7 @@ export const FoodPage = Html.component({
     h.main.children(
       Option.isNone(AsyncResult.value(h.queries.food)) && TitleAlone(h, 'Repas'),
       lastRead(h, h.queries.food, 'Le journal des repas ne se charge pas.', (value) =>
-        Loaded(h, value, model.ideasOpen)
+        Loaded(h, value, model)
       )
     ),
 })

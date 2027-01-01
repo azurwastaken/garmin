@@ -1,8 +1,9 @@
-/* --- /nutrition: the weight as a trend, beside it the plan --- */
+/* --- /nutrition: the weight as a trend, beside it the plan and the last weigh-in --- */
 .weight-page section {
   margin-top: 0;
 }
-/* Before 1024px, one column in the order of importance: the trend, the plan, the folds */
+/* Before 1024px, one column in the order of importance: the trend, the plan, the last weigh-in, the
+   folds */
 @media (max-width: 1023px) {
   .weight-page {
     gap: 24px;
@@ -17,8 +18,11 @@
   .weight-plan {
     order: 1;
   }
-  .weight-page .folds {
+  .weight-last {
     order: 2;
+  }
+  .weight-page .folds {
+    order: 3;
     margin-top: 0;
   }
 }
@@ -44,8 +48,9 @@
 .weight-figure .hero {
   margin: 0;
 }
+/* Beside the figure when its line holds there; else under it, in two when it must */
 .weight-figure-words {
-  flex: 1 1 12em;
+  flex: 1 1 auto;
   margin: 0;
   color: var(--ink-2);
   font-size: 15px;

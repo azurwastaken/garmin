@@ -90,6 +90,7 @@ describe('the navigation', () => {
     expect(placeAt('/analyses?days=365')).toBe('health')
     expect(placeAt('/body')).toBe('health')
     expect(placeAt('/repas')).toBe('meals')
+    expect(placeAt('/nutrition/mensurations/noter?day=2026-12-14')).toBe('meals')
     expect(placeAt('/cafe')).toBe('meals')
     expect(placeAt('/objectifs')).toBe('ahead')
     expect(placeAt('/essais?view=decided')).toBe('ahead')

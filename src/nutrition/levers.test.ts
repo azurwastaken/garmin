@@ -1,8 +1,10 @@
 import { Array as Arr, Option, String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
+import type { ProteinDays } from './eaten.ts'
 import { leversOf, leverWindows } from './levers.ts'
 import type { Lever, LeverFacts } from './levers.ts'
+import { GAIN } from './testing.ts'
 
 // Made-up facts: no real health data in the repository
 
@@ -24,13 +26,18 @@ const FACTS: LeverFacts = {
   nights: nights(28),
 }
 
-const WEIGHT = { kg: 70, from: '2026-11-11', to: TODAY }
-const TARGET = { base_kcal: 1900, protein_g: 130 }
+// In a deficit, at 70 kg, nothing noted of what was eaten
+const DEFICIT = { kind: 'deficit', from: '2026-11-19', to: '2027-01-31' } as const
+const GIVEN = {
+  target: { base_kcal: 1900, protein_g: 130 },
+  weight: { kg: 70, from: '2026-11-11', to: TODAY },
+  phase: DEFICIT,
+  protein: { ...WINDOWS.days, noted: 0, mean_g: null },
+}
+type Given = Omit<Parameters<typeof leversOf>[0], 'facts' | 'windows'>
 
-const levers = (
-  facts: Partial<LeverFacts> = {},
-  weight: Parameters<typeof leversOf>[0]['weight'] = WEIGHT
-) => leversOf({ facts: { ...FACTS, ...facts }, windows: WINDOWS, target: TARGET, weight })
+const levers = (facts: Partial<LeverFacts> = {}, given: Partial<Given> = {}) =>
+  leversOf({ facts: { ...FACTS, ...facts }, windows: WINDOWS, ...GIVEN, ...given })
 
 const lever = (key: Lever['key'], ...args: Parameters<typeof levers>) => {
   const found = Option.getOrUndefined(
@@ -64,7 +71,7 @@ describe('the levers', () => {
       measured: { value: 16, unit: 'jours sans séance', from: '2026-10-27', to: '2026-11-23' },
       kcal_per_day: null,
       text: expect.stringMatching(
-        /^16 jours sans séance sur 28\. Sans séance, la cible est ta base, 1 900 kcal\. .*environ 39 g/u
+        /^16 jours sans séance sur 28\. Sans séance, la cible est ta base, 1 900 kcal\. 300 kcal de trop ces jours-là font environ 39 g de graisse\.$/u
       ),
     })
   })
@@ -95,37 +102,93 @@ describe('the levers', () => {
     })
   })
 
+  // At a weight of today's
+  const at = (kg: number, given: Partial<Given> = {}): Partial<Given> => ({
+    weight: { kg, from: TODAY, to: TODAY },
+    ...given,
+  })
+
   test('judges the plan’s protein per kg: room under 1.8 g/kg, above past 2.2, none without a weight', () => {
     // 130 g: 1.8 g/kg at 72.2 kg, under it a kg heavier
-    expect(lever('protein', {}, { kg: 72.2, from: TODAY, to: TODAY })).toMatchObject({
+    expect(lever('protein', {}, at(72.2))).toMatchObject({
       status: 'fine',
       measured: { value: 1.8, unit: 'g/kg', from: TODAY, to: TODAY },
       text: expect.stringContaining('dans la fourchette'),
     })
-    const under = lever('protein', {}, { kg: 73.2, from: TODAY, to: TODAY })
+    const under = lever('protein', {}, at(73.2))
     expect(under).toMatchObject({ status: 'room', measured: { value: 1.78 } })
     expect(under.text).toContain('sous la fourchette')
     expect(under.text).not.toContain('Vise le haut')
     // In the range up to 2.2 g/kg, with the advice; past it, above the range and no advice to eat more
-    const top = lever('protein', {}, { kg: 59, from: TODAY, to: TODAY })
+    const top = lever('protein', {}, at(59))
     expect(top).toMatchObject({ status: 'fine', measured: { value: 2.2 } })
     expect(top.text).toContain('dans la fourchette')
     expect(top.text).toContain('Vise le haut les jours durs')
-    const above = lever('protein', {}, { kg: 58.9, from: TODAY, to: TODAY })
+    const above = lever('protein', {}, at(58.9))
     expect(above).toMatchObject({ status: 'fine', measured: { value: 2.21 } })
     expect(above.text).toContain('au-dessus de la fourchette')
     expect(above.text).not.toContain('Vise le haut')
-    expect(lever('protein', {}, null)).toMatchObject({ status: 'no-data', measured: null })
+    expect(lever('protein', {}, { weight: null })).toMatchObject({
+      status: 'no-data',
+      measured: null,
+    })
+  })
+
+  // Twelve days noted, 96 g on average
+  const EATEN: ProteinDays = { ...WINDOWS.days, noted: 12, mean_g: 96 }
+
+  test('judges the protein on what was eaten, once enough days are noted', () => {
+    expect(lever('protein', {}, at(68.2, { phase: GAIN, protein: EATEN }))).toMatchObject({
+      status: 'room',
+      // The days of the meals, not those of the weight
+      measured: { value: 1.41, unit: 'g/kg', from: '2026-10-27', to: '2026-11-23' },
+      text: 'Tu manges 96 g de protéines par jour en moyenne (12 jours notés), 1,41 g/kg : sous la fourchette qui construit le muscle (1,6 à 2,2 g/kg, soit 109 à 150 g pour 68,2 kg).',
+    })
+    // The plan's 130 g would be over the range's foot
+    const few = at(68.2, { protein: { ...EATEN, noted: 6, mean_g: null } })
+    expect(lever('protein', {}, few)).toMatchObject({
+      status: 'fine',
+      measured: { value: 1.91, from: TODAY, to: TODAY },
+      text: expect.stringMatching(/^Le plan prévoit 130 g de protéines, 1,91 g\/kg : dans /u),
+    })
+  })
+
+  test.for([
+    [GAIN, 'qui construit le muscle (1,6 à 2,2 g/kg, soit 112 à 154 g pour 70 kg)'],
+    [DEFICIT, 'qui garde le muscle en déficit (1,8 à 2,2 g/kg, soit 126 à 154 g pour 70 kg)'],
+    [
+      { ...DEFICIT, kind: 'maintenance' },
+      'qui garde le muscle (1,8 à 2,2 g/kg, soit 126 à 154 g pour 70 kg)',
+    ],
+    [null, 'qui garde le muscle (1,8 à 2,2 g/kg, soit 126 à 154 g pour 70 kg)'],
+  ] as const)('the range of the protein is the phase’s: %o', ([phase, words]) => {
+    expect(lever('protein', {}, { phase }).text).toContain(`dans la fourchette ${words}.`)
+  })
+
+  test('counts no kcal to lose in a gain', () => {
+    const gaining = levers({ running_km: 80, steps: [8000] }, { phase: GAIN })
+    expect(Arr.map(gaining, (each) => each.key)).toStrictEqual([
+      'rest-days',
+      'batch-cooking',
+      'frozen-veg',
+      'snack',
+      'protein',
+      'strength',
+      'sleep',
+    ])
+    // Enough km, enough steps: nothing to burn is asked, they stay
+    expect(levers({}, { phase: GAIN })).toHaveLength(9)
   })
 
   test('wants 2 strength sessions a week over the weeks given', () => {
     expect(lever('strength', { strength_sessions: 16 })).toMatchObject({
       status: 'fine',
       measured: { value: 16, unit: 'séances', from: '2026-09-28', to: '2026-11-22' },
+      text: '16 séances de renforcement en 8 semaines, pour 16 attendues : 2 par semaine gardent le muscle, c’est tenu.',
     })
     expect(lever('strength', { strength_sessions: 15 })).toMatchObject({
       status: 'room',
-      text: expect.stringMatching(/^15 séances de renforcement en 8 semaines, pour 16 attendues/u),
+      text: '15 séances de renforcement en 8 semaines, pour 16 attendues : 2 par semaine gardent le muscle.',
     })
   })
 
@@ -201,7 +264,7 @@ describe('the levers', () => {
     const short = leversOf({
       facts: { ...FACTS, active_days: 4, strength_sessions: 4, running_km: 48 },
       windows: fortnight,
-      target: TARGET,
+      ...GIVEN,
       weight: null,
     })
     expect(
@@ -219,7 +282,7 @@ describe('the levers', () => {
   test('ranks room first, then untracked, then fine, then no-data, the biggest effect first', () => {
     const ranked = levers(
       { strength_sessions: 0, running_km: 80, steps: [8_000], nights: nights(28, null) },
-      null
+      { weight: null }
     )
     expect(Arr.map(ranked, (each) => [each.key, each.status])).toStrictEqual([
       // running 150 kcal a day, steps 100, strength none

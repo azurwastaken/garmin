@@ -5,13 +5,21 @@ import { addDays } from '../days.ts'
 
 import { peakWeight } from './peak.ts'
 import type { PeakWeight } from './peak.ts'
-import { DEFAULT_PLAN } from './plan.ts'
+import { DEFAULT_PLAN, phaseOn } from './plan.ts'
+import { TURNING } from './testing.ts'
 import { dailyWeighIns } from './trend.ts'
 
 // Made-up weigh-ins: no real health data in the repository
 
 const TODAY = '2026-11-24'
-const DEFICIT = { kind: 'deficit', to: '2027-01-31' } as const
+const deficit = (to: string) => ({ kind: 'deficit', from: '2026-11-19', to }) as const
+const DEFICIT = deficit('2027-01-31')
+// A plan of its deficit alone
+const losing = (target_kg: number, min = 0.3, max = 0.5) => ({
+  target_kg,
+  loss_kg_per_week: { min, max },
+  phases: [DEFICIT],
+})
 
 const weighIns = (rows: ReadonlyArray<readonly [day: string, kg: number, fat: number | null]>) =>
   dailyWeighIns(
@@ -21,12 +29,14 @@ const weighIns = (rows: ReadonlyArray<readonly [day: string, kg: number, fat: nu
       weight_kg,
       body_fat_pct,
       muscle_mass_kg: null,
+      source: null,
     }))
   )
 
-// `count` weigh-ins at 80 kg and 20 % fat, the last today
-const steady = (count: number, fat: number | null = 20) =>
-  weighIns(Array.from({ length: count }, (_, index) => [addDays(TODAY, -index), 80, fat] as const))
+// `count` weigh-ins at a weight and a fat %, the last `today`
+const weighed = (count: number, kg: number, fat: number | null, today: string) =>
+  weighIns(Array.from({ length: count }, (_, index) => [addDays(today, -index), kg, fat] as const))
+const steady = (count: number, fat: number | null = 20) => weighed(count, 80, fat, TODAY)
 
 // The plan's target, from a window with a weigh-in
 const targetOf = (result: PeakWeight) => {
@@ -41,7 +51,7 @@ const peak = (
   overrides: Partial<Parameters<typeof peakWeight>[0]> = {}
 ) =>
   peakWeight({
-    plan: { target_kg: 75, loss_kg_per_week: { min: 0.3, max: 0.5 } },
+    plan: losing(75),
     phase: DEFICIT,
     weighIns: rows,
     today: TODAY,
@@ -121,65 +131,96 @@ describe('peakWeight', () => {
   })
 
   test('calls a goal reached inside its range or under it, and dated a step above', () => {
-    const at = (kg: number) =>
-      targetOf(
-        peak(steady(3), {
-          plan: { target_kg: kg, loss_kg_per_week: DEFAULT_PLAN.loss_kg_per_week },
-        })
-      )
+    const at = (kg: number) => targetOf(peak(steady(3), { plan: losing(kg) }))
     expect(at(80)).toMatchObject({ kind: 'reached', gap_kg: { min: 0, max: 0 } })
     expect(at(81)).toMatchObject({ kind: 'reached' })
     expect(at(79.99)).toMatchObject({ kind: 'dated', gap_kg: { min: 0.01, max: 0.01 } })
     // 65 kg at 11.4 % is 57.59 kg lean: its peak is 63.99–66.2 kg, and 65 kg sits inside it
-    const inside = peakWeight({
-      plan: DEFAULT_PLAN,
-      phase: DEFICIT,
-      weighIns: weighIns([
-        [TODAY, 65, 11.4],
-        ['2026-11-23', 65, 11.4],
-        ['2026-11-22', 65, 11.4],
-      ]),
-      today: TODAY,
+    expect(peak(weighed(3, 65, 11.4, TODAY), { plan: DEFAULT_PLAN })).toMatchObject({
+      kind: 'estimated',
+      peak: { kind: 'reached' },
     })
-    expect(inside).toMatchObject({ kind: 'estimated', peak: { kind: 'reached' } })
   })
 
   test('gives no date without a pace, and no slowest date when the slowest loss is 0', () => {
-    expect(
-      targetOf(peak(steady(3), { plan: { target_kg: 75, loss_kg_per_week: { min: 0, max: 0 } } }))
-    ).toMatchObject({ kind: 'no-pace', gap_kg: { min: 5, max: 5 } })
-    expect(
-      targetOf(peak(steady(3), { plan: { target_kg: 75, loss_kg_per_week: { min: 0, max: 0.5 } } }))
-    ).toMatchObject({ kind: 'dated', fastest: { weeks: 10 }, slowest: null })
+    expect(targetOf(peak(steady(3), { plan: losing(75, 0, 0) }))).toMatchObject({
+      kind: 'no-pace',
+      gap_kg: { min: 5, max: 5 },
+    })
+    expect(targetOf(peak(steady(3), { plan: losing(75, 0) }))).toMatchObject({
+      kind: 'dated',
+      fastest: { weeks: 10 },
+      slowest: null,
+    })
   })
 
   test('places both dates, only the fastest or neither in the deficit, and nowhere outside one', () => {
     // 1 kg: at 0.5 kg a week 14 days, at 0.3 kg a week 23.3 days, 24 rounded up
-    const by = (phase: Parameters<typeof peakWeight>[0]['phase']) =>
-      targetOf(
-        peak(steady(3), {
-          plan: { target_kg: 79, loss_kg_per_week: { min: 0.3, max: 0.5 } },
-          phase,
-        })
-      )
-    expect(by({ kind: 'deficit', to: '2026-12-18' })).toMatchObject({
+    const by = (phase: Parameters<typeof peakWeight>[0]['phase'], plan = losing(79)) =>
+      targetOf(peak(steady(3), { plan, phase }))
+    expect(by(deficit('2026-12-18'))).toMatchObject({
       fastest: { weeks: 2, by: '2026-12-08' },
       slowest: { weeks: 3.3, by: '2026-12-18' },
       deficit: 'within',
     })
-    expect(by({ kind: 'deficit', to: '2026-12-17' })).toMatchObject({ deficit: 'fastest-only' })
-    expect(by({ kind: 'deficit', to: '2026-12-08' })).toMatchObject({ deficit: 'fastest-only' })
-    expect(by({ kind: 'deficit', to: '2026-12-07' })).toMatchObject({ deficit: 'after' })
+    expect(by(deficit('2026-12-17'))).toMatchObject({ deficit: 'fastest-only' })
+    expect(by(deficit('2026-12-08'))).toMatchObject({ deficit: 'fastest-only' })
+    expect(by(deficit('2026-12-07'))).toMatchObject({ deficit: 'after' })
     // No slowest date (no slowest loss): only the fastest can fit, never both
-    expect(
-      targetOf(
-        peak(steady(3), {
-          plan: { target_kg: 79, loss_kg_per_week: { min: 0, max: 0.5 } },
-          phase: { kind: 'deficit', to: '2026-12-08' },
-        })
-      )
-    ).toMatchObject({ slowest: null, deficit: 'fastest-only' })
-    expect(by({ kind: 'maintenance', to: '2027-04-04' })).toMatchObject({ deficit: null })
-    expect(by(null)).toMatchObject({ deficit: null })
+    expect(by(deficit('2026-12-08'), losing(79, 0))).toMatchObject({
+      slowest: null,
+      deficit: 'fastest-only',
+    })
+    // The loss dates it in a maintenance and out of every phase too
+    const undated = { kind: 'dated', way: 'down', pace: { min: 0.3, max: 0.5 }, deficit: null }
+    expect(by({ kind: 'maintenance', from: TODAY, to: '2027-04-04' })).toMatchObject(undated)
+    expect(by(null)).toMatchObject(undated)
+  })
+
+  // A plan that turns, weighed three times at 18,5 % fat: its long-term range is under 65 kg
+  const turning = (kg: number, today: string) =>
+    peakWeight({
+      plan: TURNING,
+      phase: phaseOn(TURNING.phases, today),
+      weighIns: weighed(3, kg, 18.5, today),
+      today,
+    })
+
+  test('dates the target of a gain by the gain, and the long-term range by nothing', () => {
+    const estimated = turning(68.2, '2026-12-28')
+    expect(targetOf(estimated)).toStrictEqual({
+      kind: 'dated',
+      way: 'up',
+      kg: { min: 70, max: 70 },
+      gap_kg: { min: 1.8, max: 1.8 },
+      pace: { min: 0.15, max: 0.25 },
+      // 1.8 kg at 0.25 then at 0.15 kg a week
+      fastest: { weeks: 7.2, by: '2027-02-17' },
+      slowest: { weeks: 12, by: '2027-03-22' },
+      deficit: null,
+    })
+    expect(estimated).toMatchObject({ peak: { kind: 'no-pace', way: 'down' } })
+  })
+
+  test('calls the target of a gain reached from its weight on', () => {
+    expect(targetOf(turning(69.99, '2026-12-28'))).toMatchObject({ kind: 'dated' })
+    expect(targetOf(turning(70, '2026-12-28'))).toMatchObject({ kind: 'reached', way: 'up' })
+    expect(targetOf(turning(70.3, '2026-12-28'))).toMatchObject({ kind: 'reached' })
+  })
+
+  test('holds it in the maintenance after, without a date, then turns with the next deficit', () => {
+    expect(targetOf(turning(69.5, '2027-05-20'))).toMatchObject({
+      kind: 'no-pace',
+      way: 'up',
+      kg: { min: 70, max: 70 },
+      gap_kg: { min: 0.5, max: 0.5 },
+    })
+    expect(targetOf(turning(70.4, '2027-05-20'))).toMatchObject({ kind: 'reached' })
+    expect(targetOf(turning(70.4, '2027-07-20'))).toMatchObject({
+      kind: 'dated',
+      way: 'down',
+      kg: { min: 68, max: 68 },
+      pace: { min: 0.3, max: 0.5 },
+    })
   })
 })

@@ -4,13 +4,14 @@ import { Command, Component, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { SeasonsView } from '../../game/seasons.ts'
-import { Nowhere } from '../game/parts.ts'
+import { PROGRESSION } from '../game/parts.ts'
 import { SeasonForm } from '../game/season-form.ts'
 import { SAID } from '../game/season-words.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { GoTo, Leave } from '../leave.ts'
 import { GetSeasons } from '../queries/get-seasons.ts'
 import { AppRoute } from '../routes.ts'
+import { Nowhere } from '../sub-page.ts'
 
 // A season's form: a new one's, or the one its address names. Done, it gives its place in the history to the
 // page that shows what became of it. The game part's (see features.ts).
@@ -30,8 +31,7 @@ const everyOf = ({ head, ahead, past }: SeasonsView) => [
   ...past,
 ]
 
-const goTo = (from: AppRoute, to: string) =>
-  GoTo.make({ from, to, replace: true }).pipe(Command.asNoop)
+const goTo = (to: string) => GoTo.make({ to }).pipe(Command.asNoop)
 
 const SeasonPageNoDeps = Html.component({
   name: 'SeasonPage',
@@ -44,10 +44,10 @@ const SeasonPageNoDeps = Html.component({
 }).make({
   init: () => ({ isDeleted: false }),
   update: {
-    Saved: ($, { href }) => $.run(goTo($.props.route, href)),
+    Saved: ($, { href }) => $.run(goTo(href)),
     Deleted: ($) =>
       $.evolve({ isDeleted: true }).run(
-        goTo($.props.route, AppRoute.Progression.href({ search: { said: 'deleted' } }))
+        goTo(AppRoute.Progression.href({ search: { said: 'deleted' } }))
       ),
     Left: ($) =>
       $.run(
@@ -62,16 +62,16 @@ const SeasonPageNoDeps = Html.component({
       Option.isNone(AsyncResult.value(h.queries.seasons)) && TitleAlone(h, title),
       lastRead(h, h.queries.seasons, 'Les saisons ne se chargent pas.', (view) => {
         if (isDeleted) {
-          return Nowhere(h, SAID.deleted, null)
+          return Nowhere(h, { title: SAID.deleted, lead: null, home: PROGRESSION })
         }
         const every = everyOf(view)
         const season = Option.getOrNull(Arr.findFirst(every, (one) => one.id === id))
         if (id !== undefined && season === null) {
-          return Nowhere(
-            h,
-            'Saison introuvable',
-            'Pas de saison à cette adresse. Elle a peut-être été supprimée.'
-          )
+          return Nowhere(h, {
+            title: 'Saison introuvable',
+            lead: 'Pas de saison à cette adresse. Elle a peut-être été supprimée.',
+            home: PROGRESSION,
+          })
         }
         return [
           h.header

@@ -26,9 +26,9 @@ it and write workouts to your watch.
 | 📅  | **The week as a coach reads it.** The seven days as blocks: done, planned, missed, added. The hours against your usual ones, and one change for next week, moved on the watch's calendar once you say yes.                                                                                                                                                                                                                                                                                                                                                                                         |
 | ⚖️  | **Withings weigh-ins too.** Connect a Withings scale once (OAuth): its weight, fat, muscle, water, bone mass and visceral fat land in the same `body` table every hour, on a loop of their own.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 🚴  | **Activities sent to Strava.** Connect Strava once (OAuth, the upload right only): each activity's own FIT file goes there minutes after the watch synced, the breathing and meditation sessions kept off, which Garmin Connect's own link can't do.                                                                                                                                                                                                                                                                                                                                               |
-| 🤖  | **An MCP for Claude.** 70 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, your food diary, your blood tests, what you must remember, your goals, how far you have come, what you tell about yourself, your seasons, what you try on yourself, and read-only SQL on everything.     |
+| 🤖  | **An MCP for Claude.** 75 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your measurements, your supplements, the strength programme and its sessions, your caffeine, your meals, your food diary, your blood tests, what you must remember, your goals, how far you have come, what you tell about yourself, your seasons, what you try on yourself, and read-only SQL on everything.     |
 | 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                                                                                                                                                                                                                                 |
-| 🍽️  | **A food diary in ten seconds.** A photo of the plate or of the label, or a sentence: Claude names each food, its weight and its values per 100 g, the app does the arithmetic, you correct and add. What is left of the day's target, and the usual foods in one tap.                                                                                                                                                                                                                                                                                                                             |
+| 🍽️  | **A food diary in ten seconds.** A photo of the plate or of the label, or a sentence: Claude names each food, its weight and its values per 100 g, the app does the arithmetic, you correct and add. Or a pack's bar code: its values from Open Food Facts, for you to check. What is left of the day's target, and the usual foods in one tap.                                                                                                                                                                                                                                                    |
 | 🩸  | **Blood tests, read with you.** The lab's PDF or its photos, copied line by line and checked by you before anything is kept: what is out of the lab's range, what really changed since the last test (past the marker's normal variation), what can distort it (a hard session, an illness, biotin) and what to ask the doctor. Never a diagnosis.                                                                                                                                                                                                                                                 |
 | 🧠  | **A box for what must not be forgotten.** A line, a thing: « dentiste mardi 14h » gets its date by itself, what is due today or late comes up on the home page, the rest is found by a search.                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 🎯  | **Goals, and whether they hold.** Write what you want to change: Claude proposes three methods, you take one. An action can have a dose, and a short version for the bad days (45 minutes, 10 at least). The app measures it day by day, from your own data when it can (steps, bedtime, meals logged), else from what you tick, note or time, counts the weeks held in a row, and says to keep going, to ask a little more or less, to adapt the weakest action or to try another method.                                                                                                         |
@@ -241,7 +241,7 @@ apps you allowed and revokes any of them. You can also pass the app's password a
 token: `--header "Authorization: Bearer <password>"`.
 
 A tool of an optional part is listed only while that part is on (see below): 18 tools on a fresh
-install, 70 tools with everything on.
+install, 75 tools with everything on.
 
 The server tells every client who it serves (a staff for one endurance athlete), to reply in
 French on Paris time, to read before it writes and to agree with you before any write to Garmin
@@ -250,7 +250,7 @@ or a plan, and where a morning or a weekly review starts. Each tool's descriptio
 topics follow the parts that are on, like the tools.
 
 <details>
-<summary><b>The 70 tools</b></summary>
+<summary><b>The 75 tools</b></summary>
 
 **Your data (read-only)**
 
@@ -423,8 +423,9 @@ read)
 
 - `nutrition_plan`, `set_nutrition_plan`: the plan agreed with Claude: the kcal of a day without a
   session in a deficit and in maintenance, carbs per hour during a long run, protein a day, the
-  weekly loss aimed for and when to call it stalled, the target weight, the phases (deficit,
-  maintenance). Without the file, the plan of 2026-12-27.
+  weekly loss aimed for and when to call it stalled, the deficits' target weight, the phases:
+  deficit, maintenance, or a gain with its own kcal, weekly gain and target. Without the file, the
+  plan of 2026-12-27.
 - `nutrition_today`: today's, or another day's (`day`: tomorrow's long run), type (from what was
   done, else planned) and its target: that base, plus what each session burns beyond rest, the
   watch's figure once it is done, an estimate from your last ones of that sport before; the phase,
@@ -432,10 +433,13 @@ read)
   track, too fast, slow, stalled or not enough weigh-ins;
   the status period that covers the day, if any. Then the day's supplements by moment and each nutrient's daily average against its EFSA upper
   limit; the peak weight (the last 14 days' lean mass at 10–13 % body fat, and the range under the
-  scale's ±5 points of error) and the plan's target, each with its gap and dates at the plan's pace;
+  scale's ±5 points of error) and the day's target, each with its gap and dates at the pace under way;
   the levers, ranked, each with its number and window from your data; what you ate that day, by meal,
-  and over the week, from the app's own diary and Yazio's; and a day of meal ideas for the target (CIQUAL's kcal and
+  and over the week, from the app's own diary and Yazio's, and the mean of the protein eaten over the
+  28 days before, once 7 of them are noted whole enough; and a day of meal ideas for the target (CIQUAL's kcal and
   protein, the portions scaled to within 5 %, at least the protein).
+- `measurements`, `log_measurement`: the body's, in centimetres, noted by hand, one entry a day at
+  most: each part against the last time it was taken. Kept in `data/measurements.json`.
 - `supplements`, `set_supplements`: the supplements you take, the whole list at once: brand,
   dose and moments (breakfast, lunch, dinner, bedtime, with a run), contents per serving, daily or
   every N days, start and stop.
@@ -501,7 +505,7 @@ one. A part that is off has no page, no link, no MCP tool, no REST route and no 
 | `sleep`     | the sleep page's advice and meals, `/analyses`, `sleep_insights`, `log_meal`, `delete_meal`                                                 |
 | `caffeine`  | `/cafe`, the coffees on the day, the caffeine tools, caffeine on `/analyses`                                                                |
 | `races`     | `/races`, the 3D maps, the race and course tools, the race on `/projections`                                                                |
-| `nutrition` | `/repas`, the food diary (a photo, a sentence, Yazio), `/nutrition`, the food, nutrition and supplement tools, the weight on `/projections` |
+| `nutrition` | `/repas`, the food diary (a photo, a sentence, a bar code, Yazio), `/nutrition`, the food, nutrition, measurement and supplement tools, the weight on `/projections` |
 | `strength`  | `/renfo`, the session player, the strength tools                                                                                            |
 | `blood`     | `/bilans`, the blood tests and their tools                                                                                                  |
 | `memory`    | `/memoire`, its box and what is due on the home page, what the coach may keep about you, the memory tools                                   |
@@ -629,6 +633,8 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
   - Logging out ends every browser's session, a copied cookie included.
 - **Throttling.** Wrong passwords are limited to 10 a minute per client, 60 a minute in all, and
   2 checks at a time.
+- **A bar code** is read in the browser: the camera's film never leaves it. The server asks Open Food
+  Facts for the product with the code alone, once you press the button, and logs neither.
 - **Every answer** refuses a POST from another site (CSRF), and carries
   `frame-ancestors 'none'`, `nosniff`, HSTS and `no-store`.
 - **OAuth 2.1 for MCP clients.**
@@ -672,6 +678,7 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `connect/workouts/<workoutId>.json`        | a workout's steps                                                                       | sync                    |
 | `races/<slug>.gpx`, `.json`, `.plan.json`  | a race's course, its facts, its plan (read on each request, not in SQL)                 | `add_race`              |
 | `nutrition/plan.json`                      | the nutrition plan (read on each request, not in SQL)                                   | the MCP                 |
+| `measurements.json`                        | the body's measurements (read on each request, not in SQL)                              | `/nutrition`, the MCP   |
 | `strength/program.json`                    | the strength programme (read on each request, not in SQL)                               | the MCP                 |
 | `strength/log/YYYY/<instant>.json`         | one session followed in the session player: each set's reps, kg, seconds, feel          | the web app             |
 | `strength/machines.json`                   | each machine's settings (seat, pin) and load step (not in SQL)                          | the web app             |
@@ -810,8 +817,10 @@ src/
   assistant/            a question to Claude, on the owner's subscription: the files it carries
                         (attachment.ts), what Claude Code is given and what it prints
                         (claude-code.ts), both without I/O; the program's run (assistant.ts)
-  food/                 the app's own food diary: a helping and its day (food.ts), the question to
-                        Claude (reading.ts), both without I/O; diary.ts (the writer)
+  food/                 the app's own food diary: a helping and its day (food.ts), a form's portion
+                        (portion.ts), a bar code and its product (code.ts, product.ts), the
+                        question to Claude (reading.ts), all without I/O; diary.ts (the writer),
+                        products.ts (Open Food Facts)
   blood/                the markers, their units, normal variation and alert limits (markers.ts), a
                         test read by rules (analysis.ts), the two questions to Claude (reading.ts),
                         all without I/O; blood.ts (the file, the context from the app's data)
@@ -838,7 +847,8 @@ src/
   nutrition/            the nutrition plan (plan.ts), the day's type (day-type.ts), the weight
                         trend (trend.ts), the supplements (supplements.ts), the peak weight
                         (peak.ts) and its levers (levers.ts), the meal ideas (ideas.ts), what was
-                        eaten (eaten.ts), all without I/O; nutrition.ts (the files, the view)
+                        eaten (eaten.ts), a sheet of measurements (measure.ts), all without I/O;
+                        nutrition.ts (the files, the view), measurements.ts (the file)
   strength/             the strength programme (program.ts), the week's placement (schedule.ts),
                         the sets from Connect and FIT (sets.ts), the history (history.ts), the
                         pain rule (pain.ts), a session as a workout (workout.ts), the next loads
@@ -894,7 +904,12 @@ folded.
     the protein, the carbs and the fat, and the carbs per hour during a run.
   - A photo, a sentence, a usual food or figures typed by hand: each food is shown with its grams and
     its values, corrected, then added to a meal. A weight guessed by eye says so.
-  - The day by meal, the app's own foods deletable, and the last 7 days, a day not logged as a dash.
+  - A pack's bar code, filmed or typed: its values for 100 g from
+    [Open Food Facts](https://world.openfoodfacts.org)
+    ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)), one the pack does not give left for you
+    to copy from its label, then the amount eaten.
+  - The day by meal, the app's own foods corrected (the amount, the values for 100 g) or deleted, a
+    past day's meal copied into today's, and the last 7 days, a day not logged as a dash.
   - Today's supplements by moment, the every-N-days ones with their next dose, and each
     nutrient's daily average against its upper limit (over it said in words).
   - Ideas for today: a breakfast, a lunch in a box, a snack and a dinner (no oven),
@@ -1046,10 +1061,13 @@ folded.
   - The programme's sessions with the phase's doses, tempo, load, next load and muscles.
 - `/nutrition`: the weight, over 90 days or a year.
   - The weight trend against the plan (on track, too fast, slow, stalled, not enough weigh-ins),
-    and the phase with its end.
-  - Each weigh-in, its 7-day mean and the deficit's corridor.
+    and the phase with its end; in a gain, its interval, which can be changed there.
+  - Each weigh-in, its 7-day mean and the corridor of the deficit or of the gain.
+  - The last weigh-in; the protein eaten a day over 28 days; the body's measurements, a sheet a day,
+    each part against the last time it was taken.
   - The peak weight: a range from the lean mass, with the scale's error, the gap and the dates at
-    the plan's pace, the plan's target as the near step, the 10 % floor; and the ranked levers.
+    the pace under way, the day's target as the near step (a gain's own until a deficit begins), the
+    10 % floor; and the ranked levers.
   - Fat and muscle mass.
 - `/cafe`: caffeine: today's card and its curve to bedtime, 30 days of mg and of last coffees
   against the cut-off; the nights compared once there are 10 a side are on `/analyses` (here while

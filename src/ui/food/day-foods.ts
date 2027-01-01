@@ -9,24 +9,22 @@ import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
 import type { Eaten, FoodEntry } from '../../nutrition/eaten.ts'
 import type { DayTarget, DayType } from '../../nutrition/plan.ts'
 import { Icon } from '../kit/icons.ts'
+import { AppRoute } from '../routes.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
-import { macrosOf, ringOf, targetWords } from './words.ts'
+import { macrosOf, ringOf, targetWords, unitSaid } from './words.ts'
 import { DeleteFood } from './writes.ts'
 
 // A day of the food diary (/repas): what is left of its target as a ring, its macros as bars, and
-// its four meals, each with its foods and the way to add to it. The app's own foods are deleted
-// here; Yazio's are its own to change.
+// its four meals, each with its foods and the way to add to it, a past one's into today's too. The
+// app's own foods are put right on a page of their own and deleted here; Yazio's are its own to
+// change.
 
 // An entry's amount: 150 g, 1,5 portion; none for a whole food
-export const amountOf = ({ amount, unit }: Pick<FoodEntry, 'amount' | 'unit'>) => {
-  if (amount === null) {
-    return null
-  }
-  return unit === 'portion'
-    ? `${fmt(amount, 1)}\u00A0portion${amount < 2 ? '' : 's'}`
-    : Str.trim(`${fmt(amount)}\u00A0${unit ?? ''}`)
-}
+export const amountOf = ({ amount, unit }: Pick<FoodEntry, 'amount' | 'unit'>) =>
+  amount === null
+    ? null
+    : Str.trim(`${fmt(amount, unit === 'portion' ? 1 : 0)}\u00A0${unitSaid(unit, amount) ?? ''}`)
 
 // A total, « au moins » when one of its foods does not give it
 const atLeast = (eaten: Pick<Eaten, 'partial'>, nutrient: Eaten['partial'][number]) =>
@@ -82,14 +80,27 @@ const DayFoodsMessage = UiSchema.TaggedEnum({
 // A meal's « Ajouter »: the adding above takes it
 const DayFoodsEvents = UiSchema.TaggedEnum({ AddedTo: { meal: Meal } })
 
-const FoodLine = (h: Html.H<typeof DayFoodsMessage.Type>, entry: FoodEntry, pending: boolean) => {
+const FoodLine = (
+  h: Html.H<typeof DayFoodsMessage.Type>,
+  entry: FoodEntry,
+  { pending, leads }: { readonly pending: boolean; readonly leads: boolean }
+) => {
   const amount = amountOf(entry)
-  const { id } = entry
+  const { id, day } = entry
   return h.li.key(id).children(
     h.div.class('line-main').children(entry.name, amount !== null && h.small(amount)),
     h.div.class('line-side').children(
       h.span(unbroken(`${fmt(entry.kcal)} kcal`)),
       // The app's own foods are keyed by an instant; Yazio's are its own to change
+      leads &&
+        isInstant(id) &&
+        h.a
+          .class('icon-button')
+          .attrs({
+            href: AppRoute.FoodEdit.href({ params: { day, id } }),
+            'aria-label': `Corriger : ${entry.name}`,
+          })
+          .children(Icon(h, 'pencil', 18)),
       isInstant(id) &&
         h.button
           .attrs({ type: 'button', 'aria-label': `Supprimer : ${entry.name}` })
@@ -111,7 +122,13 @@ export const INTO = {
 
 const DayFoodsNoDeps = Html.component({
   name: 'DayFoods',
-  props: Schema.Struct({ day: Schema.String, eaten: Json<Eaten>() }),
+  props: Schema.Struct({
+    day: Schema.String,
+    today: Schema.String,
+    eaten: Json<Eaten>(),
+    // Whether its foods and its meals lead to their own pages: not from a list that would be lost
+    leads: Schema.Boolean,
+  }),
   model: Schema.Struct({ pending: Schema.Boolean, error: Schema.NullOr(Schema.String) }),
   message: DayFoodsMessage,
   events: DayFoodsEvents,
@@ -140,7 +157,8 @@ const DayFoodsNoDeps = Html.component({
   },
   // The four meals, those with nothing noted too: each one is where its foods are added
   view: (h, model) => {
-    const { eaten } = h.props
+    const { day, today, eaten, leads } = h.props
+    const { pending } = model
     return h.section.class('card food-meals').children(
       h.h2('Ta journée'),
       model.error !== null && h.p.class('error').attr('role', 'alert').children(model.error),
@@ -166,12 +184,24 @@ const DayFoodsNoDeps = Html.component({
               h.ul
                 .class('lines')
                 .attr('aria-label', MEAL_LABELS[kind])
-                .children(Arr.map(meal.entries, (entry) => FoodLine(h, entry, model.pending))),
-            h.button
-              .attrs({ type: 'button', 'aria-label': `Ajouter un aliment ${INTO[kind]}` })
-              .class('food-add-to')
-              .on('click', DayFoodsMessage.ClickedAdd({ meal: kind }))
-              .children(Icon(h, 'plus', 18), 'Ajouter')
+                .children(Arr.map(meal.entries, (entry) => FoodLine(h, entry, { pending, leads }))),
+            h.div.class('food-meal-ways').children(
+              h.button
+                .attrs({ type: 'button', 'aria-label': `Ajouter un aliment ${INTO[kind]}` })
+                .class('food-add-to')
+                .on('click', DayFoodsMessage.ClickedAdd({ meal: kind }))
+                .children(Icon(h, 'plus', 18), 'Ajouter'),
+              leads &&
+                day < today &&
+                meal !== undefined &&
+                h.a
+                  .class('food-add-to')
+                  .attrs({
+                    href: AppRoute.FoodAgain.href({ params: { day, meal: kind } }),
+                    'aria-label': `Refaire ce repas : ${MEAL_LABELS[kind]}`,
+                  })
+                  .children(Icon(h, 'repeat-2', 18), 'Refaire ce repas')
+            )
           )
       })
     )

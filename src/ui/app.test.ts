@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Deferred, Effect, Layer, Option, String as Str, pipe } from 'effect'
+import { Array as Arr, Deferred, Effect, Layer, Option, Stream, String as Str, pipe } from 'effect'
 import { RpcClientError } from 'effect/rpc'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
@@ -232,6 +232,32 @@ describe('App', () => {
       yield* Deferred.succeed(answered, true)
       yield* play.expect(title('Tendances')).toExist()
       assert.strictEqual(play.root.head().title, 'Tendances · Health')
+    }).pipe(
+      over(
+        appAt(
+          '/projections',
+          { theme: 'classic', features: [] },
+          { Runs: () => Deferred.await(answered).pipe(Effect.andThen(refused)) }
+        )
+      )
+    )
+  })
+
+  // Once it has, the browser shows it from its top, reads its title and gives the focus to what asks for it
+  test.effect('has settled once the page asked for shows, not before', () => {
+    const answered = Deferred.makeUnsafe<true>()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const router = yield* Router.Router
+      const settledAt = Stream.runHead(router.settled).pipe(
+        Effect.map(Option.map(({ location }) => location.url))
+      )
+      yield* router.navigate('/runs')
+      yield* play.expect(placeIn('sport')).toHaveAttribute('aria-current', 'true')
+      assert.deepStrictEqual(yield* settledAt, Option.some('/projections'))
+      yield* Deferred.succeed(answered, true)
+      yield* play.expect(title('Tendances')).toExist()
+      assert.deepStrictEqual(yield* settledAt, Option.some('/runs'))
     }).pipe(
       over(
         appAt(
@@ -507,13 +533,25 @@ describe('App', () => {
     }).pipe(over(appAt(url, { theme: 'classic', features: [on] })))
   )
 
-  test.effect.each(['/repas', '/bilans', '/memoire', '/objectifs', '/progression'])(
-    'answers %s as not found while its part is off',
-    (url) =>
-      Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-        yield* play.expect(HtmlLocator.role('heading', { name: 'Page introuvable' })).toExist()
-      }).pipe(over(appAt(url, { theme: 'classic', features: [] })))
+  test.effect.each([
+    '/repas',
+    '/repas/2026-12-20/aliment/2026-12-20T07%3A10%3A00.000Z',
+    '/repas/2026-12-20/refaire/lunch',
+    '/repas/code',
+    '/nutrition/phase',
+    '/nutrition/proteines',
+    '/nutrition/mensurations',
+    '/nutrition/mensurations/noter',
+    '/nutrition/mensurations/waist',
+    '/bilans',
+    '/memoire',
+    '/objectifs',
+    '/progression',
+  ])('answers %s as not found while its part is off', (url) =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Page introuvable' })).toExist()
+    }).pipe(over(appAt(url, { theme: 'classic', features: [] })))
   )
 
   test.effect.each([

@@ -1,4 +1,4 @@
-import { describe, expect, layer } from '@effect/vitest'
+import { describe, expect, layer, test } from '@effect/vitest'
 import {
   Clock,
   Context,
@@ -7,6 +7,7 @@ import {
   Layer,
   Option,
   Path,
+  Result,
   Schema,
   Array as Arr,
   String as Str,
@@ -18,11 +19,14 @@ import { dataDir, put, rows, sql, testLayer } from '../../test/fixtures.ts'
 import { fakeGarmin, json } from '../../test/garmin.ts'
 import { over } from '../../test/over.ts'
 import { Services } from '../app.ts'
-import { InstantSchema } from '../caffeine/intake.ts'
-import { addDays } from '../days.ts'
+import { instantOf, InstantSchema } from '../caffeine/intake.ts'
+import { addDays, parisToday } from '../days.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
-import { PLAN_PATH } from '../nutrition/plan.ts'
+import { codeTyped } from '../food/code.ts'
+import type { Change, Entry } from '../nutrition/measure.ts'
+import { DEFAULT_PLAN, PLAN_PATH } from '../nutrition/plan.ts'
+import { GAIN } from '../nutrition/testing.ts'
 import { DEFAULT_PREFS } from '../proactive/prefs.ts'
 import type { CoachPrefs } from '../proactive/prefs.ts'
 import { Profile } from '../profile/profile.ts'
@@ -36,14 +40,29 @@ import { WebRpcs } from './rpcs.ts'
 // process, as the server's own render calls them, and over /rpc, as the browser does.
 const App = testLayer(
   Layer.merge(Services, Settings.layer),
-  // Nothing is asked of the outside but Yazio's tokens, against one password
+  // Nothing is asked of the outside but Yazio's tokens, against one password, and a product by its code
   fakeGarmin(({ url, body }) => {
+    if (url.hostname === 'world.openfoodfacts.org') {
+      return url.pathname === '/api/v3.6/product/2012345678903'
+        ? json({ product: { product_name: 'Yaourt nature' } })
+        : json({ status: 'failure' }, { status: 404 })
+    }
     expect(url.href).toBe('https://yzapi.yazio.com/v15/oauth/token')
     return Str.includes('"yazio-password"')(body)
       ? json({ access_token: 'access', refresh_token: 'refresh', expires_in: 172_800 })
       : json({ error: 'invalid_grant' }, { status: 400 })
   }).layer
 )
+
+// The plan's file, for the time of a test
+const planned = (content: string | object) =>
+  Effect.acquireRelease(put(PLAN_PATH, content), () =>
+    Effect.andThen(dataDir, (dir) =>
+      Effect.flatMap(Effect.all([FileSystem.FileSystem, Path.Path]), ([fs, path]) =>
+        Effect.orDie(fs.remove(path.join(dir, PLAN_PATH)))
+      )
+    )
+  )
 
 // /rpc as the server answers it, over the app's services
 class Server extends Context.Service<Server, (request: Request) => Promise<Response>>()(
@@ -70,6 +89,10 @@ class Server extends Context.Service<Server, (request: Request) => Promise<Respo
 const HOST = 'health.test'
 
 const decodeInstant = Schema.decodeUnknownEffect(InstantSchema)
+
+// Made-up codes: a product Open Food Facts has, and one it does not
+const YOGHURT = Result.getOrThrow(codeTyped('2012345678903'))
+const NO_PRODUCT = Result.getOrThrow(codeTyped('20123451'))
 
 // The browser's client, its fetch answered by the server's handler
 const overHttp = RpcClient.make(WebRpcs).pipe(
@@ -125,6 +148,42 @@ const TRIAL = {
   days: 14,
   baseline_days: 28,
 } as const
+
+// Read by its call's own schema before anything is done: what cannot be reaches no file
+describe('what the calls of the meals and of the body take', () => {
+  const day = '2026-05-03'
+  const portion = {
+    nutrients: { kcal: 380, carb_g: 65, protein_g: 12, fat_g: 8 },
+    quantity: { amount: 50, per: 100, unit: 'g' },
+  }
+  const edit = {
+    day,
+    id: `${day}T08:00:00.000Z`,
+    was: { amount: 50, unit: 'g', nutrients: null },
+    portion,
+  }
+  const oats = { name: 'Flocons d’avoine', ...portion }
+  test.for<[string, object, object]>([
+    // One food's id, and the diary's
+    ['LogFood', { foods: [oats, oats] }, { id: edit.id, foods: [oats] }],
+    ['LogFood', { id: 'a-food-of-yazio' }, { id: edit.id, foods: [oats] }],
+    // The id of a food of Yazio's, which is in no file of the diary
+    ['EditFood', { id: 'a-food-of-yazio' }, edit],
+    [
+      'EditFood',
+      { portion: { ...portion, quantity: { ...portion.quantity, amount: 5001 } } },
+      edit,
+    ],
+    ['RepeatMeal', { meal: 'brunch' }, { day, meal: 'lunch' }],
+    ['FindProduct', { code: '2012345678904' }, { code: '2012345678903' }],
+    ['SetGain', { gain: { min: 0.25, max: 0.15 } }, { gain: { min: 0.15, max: 0.25 } }],
+    ['SaveMeasurements', { change: { waist: 770 } }, { day, change: { waist: 77 } }],
+    ['EraseMeasurements', { was: { day } }, { was: { day, waist: 77 } }],
+  ])('%s refuses %o', ([call, wrong, payload]) => {
+    const takes = Schema.is(WebRpcs.requests.get(call)?.payloadSchema ?? Schema.Never)
+    expect([takes(payload), takes({ ...payload, ...wrong })]).toStrictEqual([true, false])
+  })
+})
 
 // The real clock: what is logged is logged now, and shown today
 layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })((test) => {
@@ -394,6 +453,158 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
     )
 
     test.effect(
+      'puts a food right, shows it on its day and gives it back changed; copies a past meal',
+      () =>
+        Effect.gen(function* () {
+          yield* parts(client, ['nutrition'])
+          const oats = (amount: number) => ({
+            nutrients: { kcal: 380, carb_g: 65, protein_g: 12, fat_g: 8 },
+            quantity: { amount, per: 100, unit: 'g' as const },
+          })
+          const { today } = yield* run(client, (api) => api.FoodDay({}))
+          const day = addDays(today, -1)
+          const logged = yield* run(client, (api) =>
+            api.LogFood({
+              day,
+              meal: 'breakfast',
+              foods: [{ name: 'Flocons d’avoine', ...oats(50) }],
+            })
+          )
+          const id = yield* decodeInstant(logged.foods[0]?.id)
+          const was = {
+            amount: 50,
+            unit: 'g',
+            nutrients: { kcal: 190, carb_g: 32.5, protein_g: 6, fat_g: 4 },
+          }
+          const edit = (amount: number) =>
+            run(client, (api) => api.EditFood({ day, id, was, portion: oats(amount) }))
+          expect(yield* edit(80)).toMatchObject({
+            kind: 'corrected',
+            saved: { id, amount: 80, nutrients: { kcal: 304, protein_g: 9.6 } },
+            replaced: was,
+          })
+          expect(yield* edit(60)).toMatchObject({ kind: 'changed', food: { id, amount: 80 } })
+          const past = yield* run(client, (api) => api.FoodDay({ day }))
+          expect(past.eaten).toMatchObject({ kcal: 304, protein_g: 10 })
+          expect(Arr.last(past.days)).toMatchObject({ value: { day, kcal: 304 } })
+
+          const page = yield* run(client, (api) => api.FoodDay({}))
+          expect(page.again).toStrictEqual({
+            breakfast: day,
+            lunch: null,
+            snack: null,
+            dinner: null,
+          })
+          const repeat = run(client, (api) => api.RepeatMeal({ day, meal: 'breakfast' }))
+          const copied = yield* repeat
+          expect(copied).toMatchObject({
+            day: today,
+            foods: [{ name: 'Flocons d’avoine', meal: 'breakfast', amount: 80 }],
+          })
+          expect(yield* Effect.flip(repeat)).toMatchObject({
+            _tag: 'Refused',
+            status: 400,
+            message: 'Ces aliments sont déjà notés aujourd’hui pour ce repas.',
+          })
+          const copy = yield* decodeInstant(copied.foods[0]?.id)
+          yield* run(client, (api) => api.DeleteFood({ day: today, id: copy }))
+          yield* run(client, (api) => api.DeleteFood({ day, id }))
+          expect(yield* Effect.flip(edit(80))).toMatchObject({
+            _tag: 'Refused',
+            message: 'Cet aliment n’est plus dans le journal de ce jour.',
+          })
+          yield* parts(client, [])
+        })
+    )
+
+    test.effect(
+      'adds a product once however often its form sends it, and says it was removed',
+      () =>
+        Effect.gen(function* () {
+          yield* parts(client, ['nutrition'])
+          const { today } = yield* run(client, (api) => api.FoodDay({}))
+          const day = addDays(today, -1)
+          const id = instantOf(yield* Clock.currentTimeMillis)
+          const send = (amount: number) =>
+            run(client, (api) =>
+              api.LogFood({
+                id,
+                day,
+                meal: 'lunch',
+                foods: [
+                  {
+                    name: 'Yaourt nature',
+                    nutrients: { kcal: 62, carb_g: 4.7, protein_g: 4.1, fat_g: 3 },
+                    quantity: { amount, per: 100, unit: 'g' },
+                  },
+                ],
+              })
+            )
+          yield* send(125)
+          expect(yield* send(150)).toMatchObject({ day, foods: [{ id, amount: 150 }] })
+          const page = yield* run(client, (api) => api.FoodDay({ day }))
+          expect(page.eaten).toMatchObject({ kcal: 93 })
+          yield* run(client, (api) => api.DeleteFood({ day, id }))
+          expect(yield* Effect.flip(send(125))).toMatchObject({
+            _tag: 'Refused',
+            status: 404,
+            message: 'Cet aliment n’est plus dans le journal de ce jour.',
+          })
+          yield* parts(client, [])
+        })
+    )
+
+    test.effect('changes the bounds of the gain under way, and nothing without one', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['nutrition'])
+        const gain = { min: 0.1, max: 0.2 }
+        expect(yield* run(client, (api) => Effect.flip(api.SetGain({ gain })))).toMatchObject({
+          _tag: 'Refused',
+          status: 400,
+          message: 'Aucune prise de poids n’est en cours. Elle se convient avec le coach.',
+        })
+        const today = yield* parisToday
+        const under = { ...GAIN, from: today, to: addDays(today, 30) }
+        yield* planned({ ...DEFAULT_PLAN, phases: [under] })
+        expect(yield* run(client, (api) => api.SetGain({ gain }))).toStrictEqual({
+          ...DEFAULT_PLAN,
+          phases: [{ ...under, gain_kg_per_week: gain }],
+        })
+        yield* parts(client, [])
+      }).pipe(Effect.scoped)
+    )
+
+    test.effect('lays a change over a day of measurements, and erases the sheet shown alone', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['nutrition'])
+        const day = '2026-05-03'
+        const save = (change: Change) => run(client, (api) => api.SaveMeasurements({ day, change }))
+        const erase = (was: Entry) => run(client, (api) => api.EraseMeasurements({ was }))
+        const first = { day, waist: 78 }
+        expect(yield* save({ waist: 78 })).toStrictEqual(first)
+        const entry = { ...first, hips: 95 }
+        expect(yield* save({ hips: 95 })).toStrictEqual(entry)
+        expect((yield* run(client, (api) => api.Measurements())).days).toStrictEqual([entry])
+        expect(yield* erase(first)).toStrictEqual({ kind: 'changed', entry })
+        expect(yield* erase(entry)).toStrictEqual({ kind: 'erased' })
+        expect((yield* run(client, (api) => api.Measurements())).days).toStrictEqual([])
+        expect(yield* save({ waist: null })).toBeNull()
+        yield* parts(client, [])
+      })
+    )
+
+    test.effect('finds the product of a code, or none', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['nutrition'])
+        const found = yield* run(client, (api) =>
+          Effect.all([api.FindProduct({ code: YOGHURT }), api.FindProduct({ code: NO_PRODUCT })])
+        )
+        expect(found).toMatchObject([{ code: YOGHURT, name: 'Yaourt nature', unit: 'g' }, null])
+        yield* parts(client, [])
+      })
+    )
+
+    test.effect(
       'saves a blood test, shows it with its levels, deletes it; reads nothing without Claude',
       () =>
         Effect.gen(function* () {
@@ -502,6 +713,20 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
               Effect.flip(api.ReadFood({ text: 'une banane', photo: null })),
               Effect.flip(api.LogFood({ meal: 'lunch', foods: [banana] })),
               Effect.flip(
+                api.EditFood({
+                  day,
+                  id,
+                  was: { amount: 120, unit: 'g', nutrients: null },
+                  portion: banana,
+                })
+              ),
+              Effect.flip(api.RepeatMeal({ day, meal: 'lunch' })),
+              Effect.flip(api.FindProduct({ code: YOGHURT })),
+              Effect.flip(api.SetGain({ gain: { min: 0.1, max: 0.2 } })),
+              Effect.flip(api.Measurements()),
+              Effect.flip(api.SaveMeasurements({ day, change: { waist: 77 } })),
+              Effect.flip(api.EraseMeasurements({ was: { day, waist: 77 } })),
+              Effect.flip(
                 api.ReadBlood({
                   files: [{ media_type: 'application/pdf', bytes: new Uint8Array([37, 80]) }],
                 })
@@ -535,8 +760,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             ])
           )
           expect(Arr.map(refused, (refusal) => refusal.message)).toStrictEqual([
-            'La partie Nutrition est éteinte. Rallume-la dans les Réglages.',
-            'La partie Nutrition est éteinte. Rallume-la dans les Réglages.',
+            ...Arr.replicate('La partie Nutrition est éteinte. Rallume-la dans les Réglages.', 9),
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
@@ -718,7 +942,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
     test.effect('leaves a part whose file is broken out of the day, the rest kept', () =>
       Effect.gen(function* () {
         yield* parts(client, ['today', 'nutrition'])
-        yield* brokenFile(PLAN_PATH)
+        yield* planned('{ not json')
         const day = yield* run(client, (api) => api.Day())
         expect(day.energy).toBeNull()
         expect(day.garmin.connected).toBe(false)

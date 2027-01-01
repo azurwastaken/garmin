@@ -3,6 +3,7 @@ import { Brand, Array as Arr, Option, Order } from 'effect'
 import { addDays, daysBetween } from '../days.ts'
 import { mean, round } from '../numbers.ts'
 
+import { aimOf } from './plan.ts'
 import type { NutritionPlan, Phase } from './plan.ts'
 
 // The weight trend, without I/O: one weigh-in a day, its 7-day mean, the mean's slope over the
@@ -15,14 +16,11 @@ export interface BodyRow {
   readonly weight_kg: number
   readonly body_fat_pct: number | null
   readonly muscle_mass_kg: number | null
+  // The scale it comes from, as withings/measures.ts and Garmin name it
+  readonly source: string | null
 }
 
-export interface WeighIn {
-  readonly day: string
-  readonly weight_kg: number
-  readonly body_fat_pct: number | null
-  readonly muscle_mass_kg: number | null
-}
+export type WeighIn = Omit<BodyRow, 'time'>
 
 // Weigh-ins, one a day in day order: only dailyWeighIns makes one
 export type DailyWeighIns = ReadonlyArray<WeighIn> & Brand.Brand<'DailyWeighIns'>
@@ -142,22 +140,25 @@ export const statusOf = (
   if (phase === null) {
     return 'no-phase'
   }
-  if (phase.kind === 'maintenance') {
+  const aim = aimOf(plan, phase)
+  if (aim === null) {
     return 'maintenance'
   }
   if (trend.kind === 'too-few') {
     return 'too-few'
   }
-  const loss = -trend.kg_per_week
-  if (loss > plan.loss_kg_per_week.max) {
+  const pace = aim.way === 'up' ? trend.kg_per_week : -trend.kg_per_week
+  if (pace > aim.pace.max) {
     return 'too-fast'
   }
-  if (loss >= plan.loss_kg_per_week.min) {
+  if (pace >= aim.pace.min) {
     return 'on-track'
   }
-  return loss < plan.stall_kg_per_week && daysBetween(phase.from, today) >= plan.stall_after_days
-    ? 'stalled'
-    : 'slow'
+  const isStalled =
+    aim.way === 'down' &&
+    pace < plan.stall_kg_per_week &&
+    daysBetween(phase.from, today) >= plan.stall_after_days
+  return isStalled ? 'stalled' : 'slow'
 }
 
 export interface WeightDay {
@@ -181,26 +182,42 @@ export const weightDays = (
   to: string
 ): Array<WeightDay> => {
   const byDay = new Map(Arr.map(weighIns, (weighIn) => [weighIn.day, weighIn]))
-  const anchored = Arr.flatMap(plan.phases, (phase) => {
-    const anchor = phase.kind === 'deficit' ? meanOn(weighIns, phase.from) : null
-    return anchor === null ? [] : [{ phase, anchor }]
+  // From the phase's first mean, the pace either way; the least first
+  const corridors = Arr.flatMap(plan.phases, (phase) => {
+    const aim = aimOf(plan, phase)
+    const anchor = aim === null ? null : meanOn(weighIns, phase.from)
+    if (aim === null || anchor === null) {
+      return []
+    }
+    const { min, max } = aim.pace
+    return [
+      {
+        phase,
+        anchor,
+        perWeek: aim.way === 'up' ? ([min, max] as const) : ([-max, -min] as const),
+      },
+    ]
   })
   return Arr.map(daysOf(from, to), (day) => {
     const weighIn = byDay.get(day)
-    const deficit = Option.getOrUndefined(
-      Arr.findFirst(anchored, ({ phase }) => phase.from <= day && day <= phase.to)
+    const [lo, hi] = Option.match(
+      Arr.findFirst(corridors, ({ phase }) => phase.from <= day && day <= phase.to),
+      {
+        onNone: () => [null, null] as const,
+        onSome: ({ phase, anchor, perWeek: [least, most] }) => {
+          const weeks = daysBetween(phase.from, day) / 7
+          return [round(anchor + least * weeks, 2), round(anchor + most * weeks, 2)] as const
+        },
+      }
     )
-    const weeks = deficit === undefined ? 0 : daysBetween(deficit.phase.from, day) / 7
     return {
       day,
       weight_kg: weighIn?.weight_kg ?? null,
       body_fat_pct: weighIn?.body_fat_pct ?? null,
       muscle_mass_kg: weighIn?.muscle_mass_kg ?? null,
       mean: round(meanOn(weighIns, day), 2),
-      lo:
-        deficit === undefined ? null : round(deficit.anchor - plan.loss_kg_per_week.max * weeks, 2),
-      hi:
-        deficit === undefined ? null : round(deficit.anchor - plan.loss_kg_per_week.min * weeks, 2),
+      lo,
+      hi,
     }
   })
 }

@@ -1,0 +1,264 @@
+/* --- The pages under /repas and /nutrition (sub-page.ts). A meal: a food's figures in a form, beside them
+   what its amount holds (food/portion-form.ts); a past one on its sheet, to copy
+   (pages/food-again-page.ts); a pack's bar code, filmed or typed (pages/food-code-page.ts). The weight: a
+   gain's bounds (nutrition/phase-form.ts), the protein eaten (pages/proteins-page.ts), the body's
+   measurements (nutrition/measure-form.ts, pages/measurements-page.ts). On /repas and /nutrition
+   themselves, the ways there, and what was just done --- */
+
+/* A card of parts one under the other, as far apart everywhere */
+:is(.plate-form, .plate-portion, .plate-paper, .plate-ways) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  margin: 0;
+}
+:is(.plate-form, .plate-portion, .plate-paper, .plate-ways) > :is(h2:first-child, *) + * {
+  margin-top: 0;
+}
+:is(.plate-form, .plate-paper, .plate-ways, .plate-lost) .kicker {
+  margin: 0;
+}
+:is(.plate-form, .plate-paper) > h2 {
+  overflow-wrap: anywhere;
+}
+/* The film, and what is said under a food's name, a little clear of the title */
+.plate-form > h2 + :is(.plate-film, .plate-note, .plate-changed) {
+  margin-top: 12px;
+}
+/* Alone on its page, no wider than one reads; two of them, one over the other on a phone */
+.plate-slim {
+  max-width: 760px;
+}
+@media (max-width: 1023px) {
+  .plate {
+    gap: 12px;
+  }
+}
+
+/* The figures, one under the other on the narrowest */
+@media (max-width: 359px) {
+  .plate-form .dose-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.plate-form input[aria-invalid='true'] {
+  border-color: var(--critical);
+}
+.plate-form > .error {
+  font: 540 15px/1.45 var(--sans);
+}
+
+/* A list of figures, a line each */
+.plate-figures {
+  display: grid;
+  gap: 12px;
+}
+.plate-figures > .game-stat > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What is said beside its mark: a value that is missing, what leaves, what has changed, what was just
+   done, what waits */
+.plate-note,
+.plate-changed,
+.plate-done,
+.plate-wait {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+:is(.plate-note, .plate-changed, .plate-done, .plate-wait) > .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--place-ink);
+}
+.plate-changed {
+  gap: 12px;
+}
+.plate-form > .plate-changed h3 {
+  margin-bottom: 4px;
+  font: 600 16px/1.45 var(--sans);
+}
+.plate-done {
+  margin-bottom: 16px;
+  color: var(--ink);
+  font: 530 15px/1.45 var(--sans);
+}
+/* What was typed for another day, under the buttons of a sheet left as it was */
+.plate-wait {
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--round-2);
+  background: var(--wash);
+}
+.plate-wait strong {
+  display: block;
+  margin-bottom: 4px;
+  font: 600 15px/1.45 var(--sans);
+}
+/* What was typed before, between two hairlines */
+.plate-lost {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+
+/* What a sheet says in one phrase, in the voice */
+.plate-paper > h2 {
+  font: var(--voice-weight) clamp(28px, 3vw, 36px)/1.08 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  text-wrap: balance;
+}
+
+/* A product to check: for which meal, its form, whose figures they are */
+.plate-product {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+/* Wider, the parts of a card a little further apart (more precise than what Refuge says of two
+   columns side by side) */
+@media (min-width: 740px) {
+  :is(.plate-slim, .plate-paper, .plate-ways, .plate-figures, .plate-product),
+  main .with-pane.plate > .card {
+    gap: 16px;
+  }
+}
+
+/* The camera's film, and over it the frame to hold the bars in */
+.plate-film {
+  position: relative;
+  height: 188px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--round-2);
+  background: var(--wash);
+}
+.plate-film > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.plate-film::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: min(100% - 20px, 304px);
+  height: 120px;
+  margin: auto;
+  border: 2px solid var(--place-ink);
+}
+/* The digits read, over what leaves: no room taken before */
+.plate-read:not(:empty) {
+  margin-bottom: 8px;
+}
+
+/* Why there is no product, beside its disc */
+.plate-stamp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* (more precise than what a theme says of a title, which is in its voice) */
+.plate-slim > .plate-stamp > div > h2:first-child {
+  color: var(--ink);
+  font: 590 17px/1.35 var(--sans);
+  letter-spacing: -0.015em;
+}
+
+/* A title, its mark at the end of its line */
+.plate-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.plate-title > h2 {
+  margin: 0;
+}
+
+/* The pages under one, a line each: its name, and under it what is there */
+.plate-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plate-rows > li + li {
+  border-top: 1px solid var(--line);
+}
+.plate-rows a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 56px;
+  padding-block: 12px;
+  color: var(--ink);
+  font: 560 16px/1.4 var(--sans);
+  text-decoration: none;
+}
+.plate-rows a > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plate-rows a:hover > span {
+  text-decoration: underline;
+}
+.plate-rows small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font: 440 14px/1.43 var(--sans);
+}
+.plate-rows .note {
+  margin: 0;
+  padding-block: 12px;
+}
+/* A list under a title, a little clear of it */
+h2 + :is(.plate-figures, .plate-rows) {
+  padding-top: 12px;
+}
+.plate-paper > h2 + .plate-figures {
+  padding-top: 16px;
+}
+:is(.plate-title, .plate-rows a) > .icon {
+  flex: none;
+}
+
+/* What takes a whole sheet away, under a line */
+.plate-rule {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+/* A card's buttons; the way back among them and the way on under them are words and their mark,
+   underlined under the pointer */
+.plate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.plate-link,
+:is(.plate-actions, .plate-form, .plate-rule) > button.link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  color: var(--link, var(--ink));
+  font: 560 15px/1.4 var(--sans);
+  text-align: left;
+  text-decoration: none;
+}
+:is(.plate-link, :is(.plate-actions, .plate-form, .plate-rule) > button.link):hover {
+  text-decoration: underline;
+}
+.plate-rule > button.link {
+  color: var(--ink-2);
+}
+.plate-actions > button.plate-erase {
+  color: var(--critical);
+}

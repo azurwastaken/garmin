@@ -28,6 +28,7 @@ import {
   WINTER,
 } from '../game/testing-seasons.ts'
 import { VIEW } from '../game/testing.ts'
+import { Visits } from '../leave.ts'
 import { AppRoute, seasonHref } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
@@ -43,7 +44,7 @@ const at = (url: string, calls: Calls = {}, history = Router.memoryHistory(url))
   return {
     history,
     layer: Layer.mergeAll(
-      Router.memory({ routes: AppRoute, history }),
+      Visits.layer.pipe(Layer.provideMerge(Router.memory({ routes: AppRoute, history }))),
       apiOf({
         Settings: () =>
           Effect.succeed({
@@ -703,6 +704,7 @@ describe('deleting', () => {
         Locator.inside(Locator.className('season-kill'), button('Supprimer la saison'))
       )
       yield* play.expect(title('La saison a été supprimée.')).toExist()
+      yield* play.expect(Locator.className('lead')).toBeAbsent()
       yield* play.expect(title('Saison introuvable')).toBeAbsent()
     }).pipe(
       alone(

@@ -16,13 +16,14 @@ import type { NUTRITION_SPANS } from '../api/periods.ts'
 import { addDays, earlierDay, parisToday } from '../days.ts'
 import { Database } from '../db.ts'
 import { writeAtomic } from '../files.ts'
+import { ChangeRefused } from '../json-files.ts'
 import { median } from '../numbers.ts'
 import { KEPT_OFF } from '../strava/upload.ts'
 
 import { dayType } from './day-type.ts'
 import type { Classified, PlannedSession } from './day-type.ts'
-import { EATEN_DAYS, eatenDays, eatenOn } from './eaten.ts'
-import type { Eaten, EatenDay, FoodEntry } from './eaten.ts'
+import { eatenDays, eatenOn, proteinDays } from './eaten.ts'
+import type { Eaten, EatenDay, FoodEntry, ProteinDays } from './eaten.ts'
 import { dayIdeas } from './ideas.ts'
 import type { DayIdeas } from './ideas.ts'
 import { leversOf, leverWindows } from './levers.ts'
@@ -37,8 +38,9 @@ import {
   PLAN_PATH,
   phaseOn,
   targetFor,
+  withGain,
 } from './plan.ts'
-import type { DayTarget, NutritionPlan, Phase } from './plan.ts'
+import type { DayTarget, Gain, NutritionPlan, Phase } from './plan.ts'
 import { kcalOfSessions } from './session-kcal.ts'
 import type { MeasuredSession, PricedSession } from './session-kcal.ts'
 import { NO_SUPPLEMENTS, SupplementsJson, SUPPLEMENTS_PATH, supplementsOn } from './supplements.ts'
@@ -62,6 +64,8 @@ export interface NutritionToday {
   readonly eaten: Eaten
   // The week up to today, oldest first
   readonly eaten_days: ReadonlyArray<EatenDay>
+  // The protein eaten over the 28 days before it
+  readonly protein: ProteinDays
   readonly phase: Phase | null
   readonly trend: Trend
   readonly status: Status
@@ -110,7 +114,7 @@ export const nutritionView = (input: {
   readonly supplements: ReadonlyArray<Supplement>
   readonly facts: LeverFacts
   readonly windows: LeverWindows
-  // The week's diary up to today, in the order logged
+  // The diary from the windows' 28 days up to today, in the order logged
   readonly food: ReadonlyArray<FoodEntry>
 }): NutritionView => {
   const { plan, today, span, weighIns, over, done, burn } = input
@@ -128,12 +132,16 @@ export const nutritionView = (input: {
     type: day.type,
     sessions: kcalOfSessions({ done, planned, before: burn.before, resting_kcal }),
   })
+  const protein = proteinDays(input.food, input.windows.days, (on) =>
+    baseOn(plan, phaseOn(plan.phases, on))
+  )
   return {
     today,
     day,
     target,
     eaten: eatenOn(input.food, today),
     eaten_days: eatenDays(input.food, today),
+    protein,
     phase,
     trend,
     status: statusOf(plan, phase, trend, today),
@@ -145,6 +153,8 @@ export const nutritionView = (input: {
       windows: input.windows,
       target,
       weight: proteinWeight(peak, latest),
+      phase,
+      protein,
     }),
     ideas: dayIdeas(target),
     span,
@@ -287,6 +297,8 @@ export class Nutrition extends Context.Service<
       NutritionError
     >
     readonly setPlan: (plan: NutritionPlan) => Effect.Effect<NutritionPlan, NutritionError>
+    // The bounds of the gain under way, in the plan as it is
+    readonly setGain: (gain: Gain) => Effect.Effect<NutritionPlan, ChangeRefused | NutritionError>
     // The supplements' file, none without one; saved: whether the file exists
     readonly supplements: Effect.Effect<Supplements & { readonly saved: boolean }, NutritionError>
     readonly setSupplements: (
@@ -308,7 +320,8 @@ export class Nutrition extends Context.Service<
       const path = yield* Path.Path
       const database = yield* Database
       const dataDir = yield* Config.String('DATA_DIR')
-      const lock = yield* Semaphore.make(1)
+      // One change of these files at a time
+      const alone = (yield* Semaphore.make(1)).withPermits(1)
 
       // Its file, relative to data/, names it in the message
       const broken = (file: string, why: string) =>
@@ -332,12 +345,10 @@ export class Nutrition extends Context.Service<
           )
         )
 
-      // A file of data/ replaced whole, one write at a time
+      // A file of data/ replaced whole
       const writeJson = (file: string, value: unknown) =>
         encodeIndented(value).pipe(
-          Effect.flatMap((text) =>
-            lock.withPermits(1)(writeAtomic(fs, path.join(dataDir, file), `${text}\n`))
-          ),
+          Effect.flatMap((text) => writeAtomic(fs, path.join(dataDir, file), `${text}\n`)),
           Effect.mapError((error) => broken(file, error.message))
         )
 
@@ -349,7 +360,16 @@ export class Nutrition extends Context.Service<
       const setPlan = Effect.fn('Nutrition.setPlan')(function* (next: NutritionPlan) {
         yield* writeJson(PLAN_PATH, next)
         return next
-      })
+      }, alone)
+
+      const setGain = Effect.fn('Nutrition.setGain')(function* (gain: Gain) {
+        const today = yield* parisToday
+        const next = yield* Effect.fromResult(withGain((yield* plan).plan, gain, today)).pipe(
+          Effect.mapError((message) => new ChangeRefused({ message }))
+        )
+        yield* writeJson(PLAN_PATH, next)
+        return next
+      }, alone)
 
       const supplements = Effect.map(
         readJson(SUPPLEMENTS_PATH, decodeSupplements, NO_SUPPLEMENTS),
@@ -359,7 +379,7 @@ export class Nutrition extends Context.Service<
       const setSupplements = Effect.fn('Nutrition.setSupplements')(function* (next: Supplements) {
         yield* writeJson(SUPPLEMENTS_PATH, next)
         return next
-      })
+      }, alone)
 
       const view = Effect.fn('Nutrition.view')(function* (span: NutritionSpan, day?: string) {
         const now = yield* parisToday
@@ -371,7 +391,7 @@ export class Nutrition extends Context.Service<
           -6
         )
         const rows = yield* database.sql<BodyRow>`
-          SELECT time, day, weight_kg, body_fat_pct, muscle_mass_kg FROM body
+          SELECT time, day, weight_kg, body_fat_pct, muscle_mass_kg, source FROM body
           WHERE weight_kg IS NOT NULL AND day >= ${since} AND day <= ${today} ORDER BY time`
         const { done, planned } = yield* sessionsOn(today).pipe(
           Effect.provideService(Database, database)
@@ -382,7 +402,7 @@ export class Nutrition extends Context.Service<
         const burn = yield* burnFactsOn(known).pipe(Effect.provideService(Database, database))
         const food = yield* database.sql<FoodEntry>`
           SELECT day, id, time, meal, name, amount, unit, kcal, carb_g, protein_g, fat_g FROM food
-          WHERE day BETWEEN ${addDays(today, 1 - EATEN_DAYS)} AND ${today} ORDER BY time, id`
+          WHERE day BETWEEN ${windows.days.from} AND ${today} ORDER BY time, id`
         return nutritionView({
           plan: current,
           today,
@@ -400,7 +420,7 @@ export class Nutrition extends Context.Service<
         })
       })
 
-      return Nutrition.of({ plan, setPlan, supplements, setSupplements, view })
+      return Nutrition.of({ plan, setPlan, setGain, supplements, setSupplements, view })
     })
   )
 }

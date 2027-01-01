@@ -457,6 +457,7 @@ describe('a lift against the weight', () => {
         weight_kg,
         body_fat_pct: null,
         muscle_mass_kg: null,
+        source: null,
       }))
     )
   const DEADLIFT = 'DEADLIFT/BARBELL_DEADLIFT'

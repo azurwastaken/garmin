@@ -1213,7 +1213,7 @@ describe('À mon sujet', () => {
         yield* goTo(LIST)
         yield* filled
         yield* returned(play)
-        yield* Effect.forEach(Arr.range(1, 3), () => back)
+        yield* Effect.forEach(Arr.range(1, 3), () => Effect.andThen(back, TestHost.settle))
         yield* play.expect(heading('Par thème')).toExist()
         assert.deepStrictEqual([router.location().index, yield* urlNow], [index, LIST])
         // Over one that the list has not

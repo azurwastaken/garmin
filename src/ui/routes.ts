@@ -11,12 +11,16 @@ import {
 import { InstantSchema } from '../caffeine/intake.ts'
 import type { Instant } from '../caffeine/intake.ts'
 import type { Feature } from '../features.ts'
+import { MEAL_KINDS } from '../meals/meal.ts'
 import { Monday, StatusDay } from '../morning/status.ts'
+import { PARTS } from '../nutrition/measure.ts'
 import { EXERCISE_IDS } from '../strength/lighter.ts'
 
 // What was just done of a season, for the page one is sent to
 export const SaidJson = Schema.Literals(['created', 'changed', 'deleted'])
 export type Said = typeof SaidJson.Type
+
+const Meal = Schema.Literals(MEAL_KINDS)
 
 // The app's pages: one route a page, its params and search decoded here. A search value that
 // does not decode is dropped from the URL; a default is never printed.
@@ -117,9 +121,42 @@ export const AppRoute = Route.union({
       q: Schema.optional(Schema.Trim.check(Schema.isBetweenLength(1, 80))),
     },
   }),
-  Food: Route.make('/repas', { search: { day: Schema.optional(StatusDay) } }),
+  // A day's foods, and what was just done of them; meal: the one copied into today's
+  Food: Route.make('/repas', {
+    search: {
+      day: Schema.optional(StatusDay),
+      said: Schema.optional(Schema.Literals(['edited', 'repeated', 'added'])),
+      meal: Schema.optional(Meal),
+    },
+  }),
+  // A food of a day put right; a meal of a past day copied into today's
+  FoodEdit: Route.make('/repas/:day/aliment/:id', {
+    params: { day: StatusDay, id: InstantSchema },
+  }),
+  FoodAgain: Route.make('/repas/:day/refaire/:meal', { params: { day: StatusDay, meal: Meal } }),
+  // A food added by its bar code: to a past day, to the meal chosen; else now, to the clock's
+  FoodCode: Route.make('/repas/code', {
+    search: { day: Schema.optional(StatusDay), meal: Schema.optional(Meal) },
+  }),
   Nutrition: Route.make('/nutrition', {
     search: { days: withDefault(Schema.Literals(NUTRITION_SPANS), 90) },
+  }),
+  // The gain under way put right; the protein eaten these weeks
+  Phase: Route.make('/nutrition/phase'),
+  Proteins: Route.make('/nutrition/proteines'),
+  // The body's measurements, and what was just done of a day's; the sheet of a day, today's when left out;
+  // a part over time
+  Measurements: Route.make('/nutrition/mensurations', {
+    search: {
+      day: Schema.optional(StatusDay),
+      said: Schema.optional(Schema.Literals(['saved', 'erased', 'erased-one'])),
+    },
+  }),
+  MeasureForm: Route.make('/nutrition/mensurations/noter', {
+    search: { day: Schema.optional(StatusDay) },
+  }),
+  Measurement: Route.make('/nutrition/mensurations/:part', {
+    params: { part: Schema.Literals(PARTS) },
   }),
   Caffeine: Route.make('/cafe'),
   Garmin: Route.make('/garmin', {
@@ -159,12 +196,24 @@ export const BOSSES_ID = 'boss'
 export const bossesHref = (season: Instant) =>
   `${AppRoute.Season.href({ search: { id: season, boss: true } })}#${BOSSES_ID}`
 
+// A day's foods, today's without its date; said: what was just done of one
+export const foodHref = (day: string, today: string, said?: 'edited') =>
+  AppRoute.Food.href({ search: { day: day === today ? undefined : day, said } })
+
 // The page that stands for one under it, in its place's list
 export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
   Profile: 'Memory',
   Season: 'Progression',
   SeasonReview: 'Progression',
   Guided: 'Goals',
+  FoodEdit: 'Food',
+  FoodAgain: 'Food',
+  FoodCode: 'Food',
+  Phase: 'Nutrition',
+  Proteins: 'Nutrition',
+  Measurements: 'Nutrition',
+  MeasureForm: 'Nutrition',
+  Measurement: 'Nutrition',
 }
 
 // The home on a day's check-in: the link goes to its title and gives it the focus
@@ -192,7 +241,15 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   StrengthExercises: 'strength',
   StrengthMoves: 'strength',
   Food: 'nutrition',
+  FoodEdit: 'nutrition',
+  FoodAgain: 'nutrition',
+  FoodCode: 'nutrition',
   Nutrition: 'nutrition',
+  Phase: 'nutrition',
+  Proteins: 'nutrition',
+  Measurements: 'nutrition',
+  MeasureForm: 'nutrition',
+  Measurement: 'nutrition',
   Caffeine: 'caffeine',
 }
 

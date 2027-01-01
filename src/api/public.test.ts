@@ -247,7 +247,9 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'log_food',
           'log_goal',
           'log_meal',
+          'log_measurement',
           'log_note',
+          'measurements',
           'memories',
           'morning_check',
           'move_workout',
@@ -341,6 +343,11 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         })
         expect(inputOf('plan_race').required).toStrictEqual(['slug', 'segments'])
         // A pinned pain, as the body map writes it: plain JSON Schema the model can fill
+        expect(Rec.keys(inputOf('log_food').properties ?? {})).toStrictEqual([
+          'day',
+          'meal',
+          'foods',
+        ])
         const body = inputOf('log_note').properties?.['body'] as {
           properties: Record<string, unknown>
           required: Array<string>
@@ -366,6 +373,14 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           openWorldHint: false,
         })
         expect(inputOf('set_nutrition_plan').required).toContain('phases')
+        expect(hintsOf('measurements')).toMatchObject({ readOnlyHint: true })
+        // It takes a value away when told to, and the same call twice leaves the same sheet
+        expect(hintsOf('log_measurement')).toMatchObject({
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: true,
+          openWorldHint: false,
+        })
         expect(hintsOf('supplements')).toMatchObject({ readOnlyHint: true })
         expect(hintsOf('set_supplements')).toMatchObject({
           readOnlyHint: false,
@@ -469,6 +484,8 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(texts['data_model']).toMatch(/^Data: the user's Garmin history/u)
         expect(texts['data_model']).toContain('SQLite tips:')
         expect(texts['nutrition']).toContain('The nutrition plan (data/nutrition/plan.json')
+        expect(texts['nutrition']).toContain('the middle of gain_kg_per_week × 7700 / 7')
+        expect(texts['nutrition']).toContain('7 such days')
         expect(texts['strength']).toContain('The strength programme (data/strength/program.json')
         expect(texts['races']).toContain("Strava's 2017 GAP curve")
         expect(texts['caffeine']).toContain("EFSA 2015's mean adult half-life")
@@ -1677,6 +1694,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'peak',
           'period',
           'phase',
+          'protein',
           'status',
           'supplements',
           'target',
@@ -1693,10 +1711,50 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(data).toMatchObject({
           eaten: { day: today, logged: false, meals: [] },
           eaten_days: { length: 7 },
+          protein: { from: addDays(today, -28), to: addDays(today, -1), noted: 0, mean_g: null },
           ideas: { kind: 'day', meals: [{ slot: 'breakfast' }, {}, {}, { slot: 'dinner' }] },
           peak: { kind: 'no-weigh-in' },
           supplements: { moments: [], items: [], totals: { nutrients: [] } },
         })
+      })
+    )
+  })
+
+  describe('the measurements', () => {
+    test.effect('are noted by day, each part told against its own last time', () =>
+      Effect.gen(function* () {
+        const today = yield* parisToday
+        const before = addDays(today, -14)
+        yield* call('log_measurement', { day: before, waist: 78.44, hips: 95 })
+        expect(yield* call('log_measurement', { waist: 77, hips: null })).toMatchObject({
+          isError: false,
+          data: { day: today, waist: 77 },
+        })
+        const read = yield* call('measurements', {})
+        expect(read.data).toStrictEqual({
+          today,
+          days: [
+            { day: today, waist: 77 },
+            { day: before, waist: 78.4, hips: 95 },
+          ],
+          parts: [
+            {
+              part: 'waist',
+              latest: { day: today, cm: 77 },
+              before: { day: before, cm: 78.4, change_cm: -1.4 },
+            },
+            { part: 'hips', latest: { day: before, cm: 95 }, before: null },
+          ],
+        })
+        expect(yield* json(yield* request('/api/measurements'))).toStrictEqual(read.data)
+
+        expect(yield* call('log_measurement', { waist: 775 })).toMatchObject(refusal)
+        expect(yield* call('log_measurement', { day: addDays(today, 1), waist: 77 })).toMatchObject(
+          { isError: true, message: 'Un jour à venir ne se note pas encore.' }
+        )
+        // A day left with none goes
+        expect((yield* call('log_measurement', { waist: null })).data).toBeNull()
+        expect((yield* call('measurements', {})).data).toMatchObject({ days: [{ day: before }] })
       })
     )
   })
@@ -2080,6 +2138,32 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           })
           expect((yield* eaten).eaten).toMatchObject({ kcal: 200, partial: ['protein_g'] })
         })
+    )
+
+    // Only the form of a product sends its food again
+    test.effect('logs what it is told twice as two foods, and answers its day and its foods', () =>
+      Effect.gen(function* () {
+        const skyr = {
+          name: 'Skyr',
+          grams: 150,
+          per_100g: { kcal: 63, protein: 10, carb: 4, fat: 0.2 },
+        }
+        const today = yield* parisToday
+        const log = Effect.map(
+          call('log_food', { meal: 'lunch', foods: [skyr] }),
+          ({ data }) => data as { day: string; foods: ReadonlyArray<{ id: string }> }
+        )
+        const answers = yield* Effect.all([log, log])
+        expect(Arr.map(answers, Rec.keys)).toStrictEqual([
+          ['day', 'foods'],
+          ['day', 'foods'],
+        ])
+        const ids = Arr.flatMap(answers, ({ foods }) => Arr.map(foods, ({ id }) => id))
+        expect(new Set(ids).size).toBe(2)
+        for (const id of ids) {
+          expect(yield* call('delete_food', { day: today, id })).toMatchObject({ isError: false })
+        }
+      })
     )
   })
 

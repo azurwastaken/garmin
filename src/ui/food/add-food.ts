@@ -3,6 +3,7 @@ import { Command, Component, Mount, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
+import type { FoodDayView } from '../../api/views.ts'
 import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
 import {
   eaten,
@@ -15,7 +16,7 @@ import {
 } from '../../food/food.ts'
 import type { Helping, TypedHelping } from '../../food/food.ts'
 import { fmt, unbroken } from '../../format.ts'
-import { MEAL_KINDS, MEAL_LABELS } from '../../meals/meal.ts'
+import { MEAL_KINDS } from '../../meals/meal.ts'
 import type { MealKind } from '../../meals/meal.ts'
 import type { Eaten } from '../../nutrition/eaten.ts'
 import { AskNote } from '../assistant/ask-note.ts'
@@ -25,6 +26,9 @@ import { Icon } from '../kit/icons.ts'
 import { Api, failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { amountOf, DayFoods, INTO } from './day-foods.ts'
+import { MealChoice } from './meal-choice.ts'
+import { Ways } from './ways.ts'
+import { theMeal } from './words.ts'
 import { DeleteFood, LogFood } from './writes.ts'
 
 // Adding to the food diary (/repas): a photo or a sentence that Claude reads, a recent food, or a
@@ -32,7 +36,7 @@ import { DeleteFood, LogFood } from './writes.ts'
 // the grams recompute from the values read. On today's page, with no list being made, a recent is
 // added at its tap, with « Annuler ». A list goes with the day shown and its meal: the one chosen
 // for it (a meal's own « Ajouter » below chooses it too), else the clock's as the server last said
-// it. The day's meals are drawn under it.
+// it. The other ways to a meal, then the day's meals, are drawn under it.
 
 // A photo is made this small before it leaves, which also drops the place the phone wrote in it
 const PHOTO_EDGE = 1568
@@ -112,13 +116,6 @@ class ReadFoods extends Command.Service<ReadFoods>()('food/ReadFoods', {
         )
     })
   )
-}
-
-const SHORT_MEALS: Record<MealKind, string> = {
-  breakfast: 'Petit-déj',
-  lunch: 'Déjeuner',
-  snack: 'Collation',
-  dinner: 'Dîner',
 }
 
 const NOTHING_READ = 'Rien à manger trouvé là-dessus.'
@@ -287,21 +284,7 @@ const Draft = (h: Html.H<Message>, model: Model, meal: MealKind | null) => {
         .class('lines')
         .attr('aria-label', 'À ajouter')
         .children(Arr.map(model.draft, (line) => DraftLine(h, line))),
-      h.fieldset.class('food-meal').children(
-        h.legend('Pour quel repas'),
-        h.div.class('food-meal-choices').children(
-          Arr.map(MEAL_KINDS, (kind) =>
-            h.label.key(kind).children(
-              h.input
-                .attrs({ type: 'radio', name: 'food-meal' })
-                .class('sr-only')
-                .checked(meal === kind)
-                .on('change', AddFoodMessage.SelectedMeal({ meal: kind })),
-              SHORT_MEALS[kind]
-            )
-          )
-        )
-      ),
+      MealChoice(h, meal, (chosen) => AddFoodMessage.SelectedMeal({ meal: chosen })),
       h.div.class('food-draft-end').children(
         h.p(totalOf(helpings)),
         h.button
@@ -368,7 +351,7 @@ const ChosenMeal = (h: Html.H<Message>, model: Model) =>
   model.meal !== null &&
   model.draft.length === 0 &&
   h.p.class('food-for').children(
-    h.span(`Pour le ${Str.toLowerCase(MEAL_LABELS[model.meal])}`),
+    h.span(`Pour ${theMeal(model.meal)}`),
     h.button
       .attrs({ type: 'button', 'aria-label': 'Laisser l’heure choisir le repas' })
       .class('icon-button')
@@ -457,6 +440,7 @@ const AddFoodNoDeps = Html.component({
     assistant: Schema.Boolean,
     // The day's foods, drawn by meal under the adding
     eaten: Json<Eaten>(),
+    again: Json<FoodDayView['again']>(),
   }),
   model: AddFoodModel,
   message: AddFoodMessage,
@@ -620,9 +604,13 @@ const AddFoodNoDeps = Html.component({
     })
   },
   // Asking, the meal chosen, the list being made, what was just added, the recents, by hand;
-  // then the day's meals
-  view: (h, model) =>
-    h.div.class('food-adding').children(
+  // then the other ways, and the day's meals
+  view: (h, model) => {
+    const { day, today, eaten, again, recents, assistant } = h.props
+    const meal = model.meal ?? h.props.meal
+    // What leads to another page waits for the list, or for what Claude reads, which it would lose
+    const leads = model.draft.length === 0 && !model.reading
+    return h.div.class('food-adding').children(
       h.section.class('food-add').children(
         // Drawn again on each meal's « Ajouter », and only then: a line removed never moves the page
         model.asks === 0
@@ -633,18 +621,20 @@ const AddFoodNoDeps = Html.component({
               .onMount(ShowAsked())
               .children('Ajouter'),
         ChosenMeal(h, model),
-        Ask(h, model, h.props.assistant),
-        model.draft.length > 0 && Draft(h, model, model.meal ?? h.props.meal),
+        Ask(h, model, assistant),
+        model.draft.length > 0 && Draft(h, model, meal),
         Added(h, model),
-        Recents(h, h.props.recents, model.pending),
+        Recents(h, recents, model.pending),
         ByHand(h, model)
       ),
+      leads && Ways(h, { day, today, meal, chosen: model.meal, again }),
       DayFoods(h, {
-        key: h.props.day,
-        props: { day: h.props.day, eaten: h.props.eaten },
-        onEmit: { AddedTo: ({ meal }) => AddFoodMessage.AddedTo({ meal }) },
+        key: day,
+        props: { day, today, eaten, leads },
+        onEmit: { AddedTo: (added) => AddFoodMessage.AddedTo({ meal: added.meal }) },
       })
-    ),
+    )
+  },
 })
 
 export const AddFood = AddFoodNoDeps.pipe(

@@ -13,8 +13,10 @@ import type { Experiment } from '../experiments/experiment.ts'
 import type { ExperimentsView } from '../experiments/experiments.ts'
 import type { Idea } from '../experiments/ideas.ts'
 import { SettingsJson } from '../features.ts'
-import { HelpingJson, MAX_FOODS } from '../food/food.ts'
-import type { Helping } from '../food/food.ts'
+import { CodeSchema } from '../food/code.ts'
+import { HeldJson, HelpingJson, MAX_FOODS, PortionJson } from '../food/food.ts'
+import type { Corrected, Helping } from '../food/food.ts'
+import type { Product } from '../food/product.ts'
 import type { GameView } from '../game/game.ts'
 import { SeasonEditJson } from '../game/season.ts'
 import type { Season } from '../game/season.ts'
@@ -45,6 +47,10 @@ import { CoachPrefsJson, DeviceJson } from '../proactive/prefs.ts'
 import type { CoachView } from '../proactive/proactive.ts'
 import { FactCategoryJson, MAX_FACT } from '../profile/fact.ts'
 import type { Fact } from '../profile/fact.ts'
+import { ChangeJson, EntryJson } from '../nutrition/measure.ts'
+import type { Entry, Erased, MeasurementsView } from '../nutrition/measure.ts'
+import { GainJson } from '../nutrition/plan.ts'
+import type { NutritionPlan } from '../nutrition/plan.ts'
 import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
 import type { Said } from '../say/said.ts'
@@ -253,6 +259,27 @@ export class WebRpcs extends RpcGroup.make(
     success: Json<NutritionView>(),
     error: Refused,
   }),
+  // The two bounds of the gain under way, in kg a week: the plan as it is then
+  Rpc.make('SetGain', {
+    payload: { gain: GainJson },
+    success: Json<NutritionPlan>(),
+    error: Refused,
+  }),
+  // The body's measurements: the days noted, and each part against the last time it was taken
+  Rpc.make('Measurements', { success: Json<MeasurementsView>(), error: Refused }),
+  // What changes of a day's sheet, the rest as it was: the sheet as written; null: nothing is left of it
+  Rpc.make('SaveMeasurements', {
+    payload: { day: StatusDay, change: ChangeJson },
+    success: Json<Entry | null>(),
+    error: Refused,
+  }),
+  // The sheet that was shown, erased. Changed elsewhere since, it is given back as it is now, and
+  // nothing is erased
+  Rpc.make('EraseMeasurements', {
+    payload: { was: EntryJson },
+    success: Json<Erased>(),
+    error: Refused,
+  }),
   // The /repas page: a day's foods (today by default, and for a day to come), the week, the recents
   Rpc.make('FoodDay', {
     payload: { day: opt(StatusDay) },
@@ -265,14 +292,40 @@ export class WebRpcs extends RpcGroup.make(
     success: Json<ReadonlyArray<{ readonly helping: Helping; readonly guessed: boolean }>>(),
     error: Refused,
   }),
-  // A meal's foods into the app's own diary: the foods as written, and their day
+  // A meal's foods into the app's own diary: the foods as written, and their day. id: one food's, drawn
+  // by the form that sends it: sent again, it is that food put right, and a 404 once it was removed
   Rpc.make('LogFood', {
-    payload: {
+    payload: Schema.Struct({
       day: opt(StatusDay),
       meal: opt(MealJson.fields.kind),
+      id: opt(InstantSchema),
       foods: Schema.NonEmptyArray(HelpingJson).check(Schema.isMaxLength(MAX_FOODS)),
-    },
+    }).check(
+      Schema.makeFilter(
+        ({ id, foods }) => id === undefined || foods.length === 1 || 'an id is one food’s'
+      )
+    ),
     success: Json<{ readonly day: string; readonly foods: ReadonlyArray<FoodItem> }>(),
+    error: Refused,
+  }),
+  // A food of the app's own diary put right: its amount and its figures, from what the page had of it.
+  // Changed elsewhere since, it is given back as it is now, and nothing is written
+  Rpc.make('EditFood', {
+    payload: { day: StatusDay, id: InstantSchema, was: HeldJson, portion: PortionJson },
+    success: Json<Corrected>(),
+    error: Refused,
+  }),
+  // The foods of a past meal copied into today's: the foods as written, and their day
+  Rpc.make('RepeatMeal', {
+    payload: { day: StatusDay, meal: MealJson.fields.kind },
+    success: Json<{ readonly day: string; readonly foods: ReadonlyArray<FoodItem> }>(),
+    error: Refused,
+  }),
+  // The product of a bar code, asked of Open Food Facts by its digits alone: nothing is kept; null: they
+  // have none
+  Rpc.make('FindProduct', {
+    payload: { code: CodeSchema },
+    success: Json<Product | null>(),
     error: Refused,
   }),
   // A food of the app's own diary removed (one of Yazio's has no instant for its id)

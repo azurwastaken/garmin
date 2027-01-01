@@ -1,8 +1,12 @@
 import { Effect, Schema, Stream } from 'effect'
 import type { HttpClientResponse } from 'effect/http'
 
-// An HTTP answer's body, read with a cap and a deadline, for the Garmin, Withings, Strava and Yazio
-// clients: each maps BodyError to its own error
+// An HTTP answer's body, read with a cap and a deadline, for the clients of the outside services:
+// each maps BodyError to its own error
+
+// What those the user has no account with are told of who asks: a generic client name, no contact
+// details in the requests
+export const AGENT = 'Health/1.0'
 
 export class BodyError extends Schema.TaggedError<BodyError>()('BodyError', {
   message: Schema.String,

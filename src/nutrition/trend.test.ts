@@ -5,6 +5,7 @@ import { addDays } from '../days.ts'
 
 import { DEFAULT_PLAN } from './plan.ts'
 import type { Phase } from './plan.ts'
+import { GAIN, TURNING } from './testing.ts'
 import { dailyWeighIns, meanOn, slopePerWeek, statusOf, trendOf, weightDays } from './trend.ts'
 import type { BodyRow, Trend } from './trend.ts'
 
@@ -16,6 +17,7 @@ const row = (day: string, weight_kg: number, hour = '06'): BodyRow => ({
   weight_kg,
   body_fat_pct: 18.8,
   muscle_mass_kg: 54.9,
+  source: 'WITHINGS',
 })
 
 // A weigh-in every `every` days from `from`, losing `perWeek` kg a week from 71
@@ -29,15 +31,17 @@ const series = (from: string, days: number, perWeek: number, every = 1) =>
 const deficit: Phase = { kind: 'deficit', from: START, to: '2027-01-31' }
 
 describe('dailyWeighIns', () => {
-  test('keeps the morning’s weigh-in of each day, in day order', () => {
+  test('keeps the morning’s weigh-in of each day with its scale, in day order', () => {
     const weighIns = dailyWeighIns([
       row('2026-11-18', 71.1),
-      row('2026-11-17', 72.4, '18'),
+      { ...row('2026-11-17', 72.4, '18'), source: 'MANUAL' },
       row('2026-11-17', 71.8),
     ])
-    expect(Arr.map(weighIns, (weighIn) => [weighIn.day, weighIn.weight_kg])).toStrictEqual([
-      ['2026-11-17', 71.8],
-      ['2026-11-18', 71.1],
+    expect(
+      Arr.map(weighIns, ({ day, weight_kg, source }) => [day, weight_kg, source])
+    ).toStrictEqual([
+      ['2026-11-17', 71.8, 'WITHINGS'],
+      ['2026-11-18', 71.1, 'WITHINGS'],
     ])
   })
 })
@@ -173,12 +177,25 @@ describe('statusOf', () => {
     ).toBe('stalled')
   })
 
+  test.for([
+    [0.14, 'slow'],
+    [0.15, 'on-track'],
+    [0.25, 'on-track'],
+    [0.26, 'too-fast'],
+    // Never stalled, however old: to gain nothing, or to lose, is slow
+    [0, 'slow'],
+    [-0.3, 'slow'],
+  ] as const)('judges a gain of %d kg a week by its own bounds: %s', ([gain, status]) => {
+    expect(statusOf(TURNING, GAIN, measured(-gain), '2027-03-01')).toBe(status)
+  })
+
   test('says when there is no deficit to judge, or too few weigh-ins', () => {
     expect(statusOf(plan, null, measured(0.4), START)).toBe('no-phase')
     const maintenance: Phase = { kind: 'maintenance', from: '2027-02-01', to: '2027-04-11' }
     expect(statusOf(plan, maintenance, measured(0.9), '2027-02-10')).toBe('maintenance')
     const few: Trend = { kind: 'too-few', from: START, to: START, weigh_ins: 1 }
     expect(statusOf(plan, deficit, few, START)).toBe('too-few')
+    expect(statusOf(TURNING, GAIN, few, GAIN.from)).toBe('too-few')
   })
 })
 
@@ -218,6 +235,24 @@ describe('weightDays', () => {
       false,
       false,
     ])
+  })
+
+  test('draws it rising in a gain, each phase its own', () => {
+    const weighIns = dailyWeighIns([
+      row('2026-08-31', 70),
+      row('2026-09-01', 70),
+      row('2026-12-19', 68),
+      row('2026-12-20', 68),
+    ])
+    const bands = (from: string, to: string) =>
+      Arr.map(weightDays(TURNING, weighIns, from, to), ({ lo, hi }) => [lo, hi])
+    expect(bands('2026-12-19', '2027-01-03')).toMatchObject({
+      0: [null, null],
+      1: [68, 68],
+      // Two weeks of 0.15 to 0.25 kg
+      15: [68.3, 68.5],
+    })
+    expect(bands('2026-09-15', '2026-09-15')).toStrictEqual([[69, 69.4]])
   })
 
   test('draws no corridor without a mean on the deficit’s first day', () => {

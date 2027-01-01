@@ -13,7 +13,8 @@
 		?X-Content-Type-Options nosniff
 		?X-Frame-Options DENY
 		?Referrer-Policy same-origin
-		Permissions-Policy "camera=(), microphone=(), payment=()"
+		# The camera reads a pack's bar code, in the app's own pages
+		Permissions-Policy "camera=(self), microphone=(), payment=()"
 		-Server
 	}
 

@@ -72,6 +72,7 @@ const nutritionOf = (nutrition: NutritionToday) => ({
     : 'rien de noté',
   weight_kg: nutrition.latest?.weight_kg ?? null,
   kg_per_week: nutrition.trend.kind === 'measured' ? nutrition.trend.kg_per_week : null,
+  phase: nutrition.phase?.kind ?? null,
   trend: nutrition.status,
 })
 

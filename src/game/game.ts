@@ -109,7 +109,7 @@ const strengthRead = Effect.fnUntraced(function* (today: string) {
   const done = yield* Strength.use((service) => service.done)
   const weighIns = dailyWeighIns(
     yield* sql<BodyRow>`
-      SELECT time, day, weight_kg, body_fat_pct, muscle_mass_kg FROM body
+      SELECT time, day, weight_kg, body_fat_pct, muscle_mass_kg, source FROM body
       WHERE weight_kg IS NOT NULL ORDER BY time`
   )
   const periods = yield* Statuses.use((service) => service.list)

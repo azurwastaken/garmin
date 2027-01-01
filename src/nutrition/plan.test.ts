@@ -1,14 +1,18 @@
-import { Array as Arr, Schema } from 'effect'
+import { Array as Arr, Result, Schema, Struct } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import {
+  aimOf,
   baseOn,
   DEFAULT_PLAN,
   FormerPlanJson,
   NutritionPlanJson,
   phaseOn,
   targetFor,
+  targetOn,
+  withGain,
 } from './plan.ts'
+import { GAIN, TURNING } from './testing.ts'
 
 const decode = Schema.decodeUnknownResult(NutritionPlanJson)
 const refused = (plan: unknown) => decode(plan)._tag === 'Failure'
@@ -43,10 +47,17 @@ describe('the nutrition plan', () => {
     expect(phaseOn(DEFAULT_PLAN.phases, '2027-04-12')).toBeNull()
   })
 
-  test('takes the base of the phase, the maintenance’s outside every phase', () => {
-    expect(baseOn(DEFAULT_PLAN, { kind: 'deficit' })).toBe(1900)
-    expect(baseOn(DEFAULT_PLAN, { kind: 'maintenance' })).toBe(2170)
-    expect(baseOn(DEFAULT_PLAN, null)).toBe(2170)
+  test.for([
+    ['2026-10-31', 1900],
+    // The eve of the gain, its first day and its last
+    ['2026-12-19', 2170],
+    ['2026-12-20', 2390],
+    ['2027-04-30', 2390],
+    ['2027-05-01', 2170],
+    // Outside every phase
+    ['2027-07-05', 2170],
+  ] as const)('on %s the base is %i kcal: the phase’s, a gain’s its own', ([day, kcal]) => {
+    expect(baseOn(TURNING, phaseOn(TURNING.phases, day))).toBe(kcal)
   })
 
   test('adds what the sessions burn to the base, and carbs during the run on a long day only', () => {
@@ -65,6 +76,87 @@ describe('the nutrition plan', () => {
       kcal: 2170,
       run_carbs_g_per_h: { min: 40, max: 60 },
     })
+  })
+})
+
+describe('a gain in the plan', () => {
+  const planned = (gain: object) => ({ ...TURNING, phases: [gain] })
+
+  test('reads with its own kcal, pace and target, beside the other phases', () => {
+    expect(decode(structuredClone(TURNING))).toMatchObject({ _tag: 'Success', success: TURNING })
+    expect(refused(planned({ ...GAIN, label: 'Une course' }))).toBe(false)
+  })
+
+  test.for(['base_kcal', 'gain_kg_per_week', 'target_kg'] as const)(
+    'is refused without its %s',
+    (key) => {
+      expect(refused(planned(Struct.omit(GAIN, [key])))).toBe(true)
+    }
+  )
+
+  test.for([
+    [0.01, 0.99, false],
+    [0, 0.25, true],
+    [0.25, 0.15, true],
+    // 0,2, 0,15 and 0,25 without their comma
+    [0.15, 2, true],
+    [0.15, 15, true],
+    [0.15, 25, true],
+  ] as const)('of %d to %d kg a week is refused: %s', ([min, max, isRefused]) => {
+    expect(refused(planned({ ...GAIN, gain_kg_per_week: { min, max } }))).toBe(isRefused)
+  })
+
+  test('is in order and on its days as any phase', () => {
+    expect(refused(planned({ ...GAIN, to: '2026-12-19' }))).toBe(true)
+    expect(refused({ ...TURNING, phases: [GAIN, { ...GAIN, from: GAIN.to }] })).toBe(true)
+  })
+
+  test.for([
+    // Before every phase, then the deficit, the maintenance after it, up to the eve of the gain
+    ['2026-08-31', 68, 'down'],
+    ['2026-09-01', 68, 'down'],
+    ['2026-12-19', 68, 'down'],
+    // The gain, the maintenance that holds it, the days of nothing after
+    ['2026-12-20', 70, 'up'],
+    ['2027-04-30', 70, 'up'],
+    ['2027-05-01', 70, 'up'],
+    ['2027-07-09', 70, 'up'],
+    // Until a deficit begins
+    ['2027-07-10', 68, 'down'],
+  ] as const)('on %s the weight aimed at is %i kg, %s', ([day, kg, way]) => {
+    expect(targetOn(TURNING, day)).toStrictEqual({ kg, way })
+  })
+
+  test('a plan without one aims at its own target every day', () => {
+    expect(targetOn(DEFAULT_PLAN, '2026-12-28')).toStrictEqual({ kg: 68, way: 'down' })
+    expect(targetOn(DEFAULT_PLAN, '2027-03-01')).toStrictEqual({ kg: 68, way: 'down' })
+  })
+
+  test('each phase goes its way at its pace; to hold, or nothing agreed, is none', () => {
+    const aimAt = (day: string) => aimOf(TURNING, phaseOn(TURNING.phases, day))
+    expect(aimAt('2026-10-01')).toStrictEqual({ way: 'down', pace: { min: 0.3, max: 0.5 } })
+    expect(aimAt('2026-12-28')).toStrictEqual({ way: 'up', pace: { min: 0.15, max: 0.25 } })
+    expect(aimAt('2026-12-01')).toBeNull()
+    expect(aimAt('2027-07-05')).toBeNull()
+  })
+
+  test('has its bounds alone changed, while it is under way', () => {
+    const gain_kg_per_week = { min: 0.1, max: 0.2 }
+    const next = { ...GAIN, from: '2027-10-01', to: '2028-03-31' }
+    const plan = { ...TURNING, phases: [...TURNING.phases, next] }
+    expect(withGain(plan, gain_kg_per_week, GAIN.from)).toStrictEqual(
+      Result.succeed({
+        ...plan,
+        phases: Arr.map(plan.phases, (phase) =>
+          phase === GAIN ? { ...GAIN, gain_kg_per_week } : phase
+        ),
+      })
+    )
+    for (const day of ['2026-12-19', '2027-05-01']) {
+      expect(withGain(TURNING, gain_kg_per_week, day)).toStrictEqual(
+        Result.fail('Aucune prise de poids n’est en cours. Elle se convient avec le coach.')
+      )
+    }
   })
 })
 

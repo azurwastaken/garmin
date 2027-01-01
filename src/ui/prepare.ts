@@ -22,16 +22,23 @@ import { BloodPage } from './pages/blood-page.ts'
 import { BodyPage } from './pages/body-page.ts'
 import { CaffeinePage } from './pages/caffeine-page.ts'
 import { ExperimentsPage } from './pages/experiments-page.ts'
+import { FoodAgainPage } from './pages/food-again-page.ts'
+import { FoodEditPage } from './pages/food-edit-page.ts'
 import { FoodPage } from './pages/food-page.ts'
 import { Backfill, GarminLogout, GarminPage, WithingsLogout } from './pages/garmin-page.ts'
 import { GoalsPage } from './pages/goals-page.ts'
 import { GuidedPage } from './pages/guided-page.ts'
 import { HomePage } from './pages/home-page.ts'
+import { MeasureFormPage } from './pages/measure-form-page.ts'
+import { MeasurementPage } from './pages/measurement-page.ts'
+import { MeasurementsPage } from './pages/measurements-page.ts'
 import { MemoryPage } from './pages/memory-page.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
 import { ProfilePage } from './pages/profile-page.ts'
+import { PhasePage } from './pages/phase-page.ts'
 import { ProgressionPage } from './pages/progression-page.ts'
 import { ProjectionsPage } from './pages/projections-page.ts'
+import { ProteinsPage } from './pages/proteins-page.ts'
 import { RacePage } from './pages/race-page.ts'
 import { RacesPage } from './pages/races-page.ts'
 import { RunsPage } from './pages/runs-page.ts'
@@ -56,6 +63,7 @@ import { GetDay } from './queries/get-day.ts'
 import { GetExperiments } from './queries/get-experiments.ts'
 import { GetFoodDay } from './queries/get-food-day.ts'
 import { GetGoals } from './queries/get-goals.ts'
+import { GetMeasurements } from './queries/get-measurements.ts'
 import { GetMemory } from './queries/get-memory.ts'
 import { GetNutrition } from './queries/get-nutrition.ts'
 import { GetProfile } from './queries/get-profile.ts'
@@ -78,7 +86,7 @@ import { AppRoute } from './routes.ts'
 import { AskPlace, SetWeatherPlace } from './weather/weather-card.ts'
 
 // What a page reads, asked for as soon as the pointer is on its tab: the app waits for it a moment
-// (PATIENCE of app.ts), so that it shows whole rather than empty then full. The framework finds it
+// (PATIENCE of leave.ts), so that it shows whole rather than empty then full. The framework finds it
 // in the page's first view, before any data: a part that shows once they are there and reads more
 // is named beside its page, as the board's figures are. Nothing is asked for a page opened from a
 // long list (a session, a muscle's moves): the pointer going down it would ask for each.
@@ -119,7 +127,15 @@ export const prepare = (settings: SettingsJson) =>
     StrengthExercises: () => [Router.page(StrengthExercisesPage)],
     StrengthMoves: () => [],
     Food: (route) => [Router.page(FoodPage, { route })],
+    FoodEdit: (route) => [Router.page(FoodEditPage, { route })],
+    FoodAgain: (route) => [Router.page(FoodAgainPage, { route })],
+    FoodCode: () => [],
     Nutrition: (route) => [Router.page(NutritionPage, { route })],
+    Phase: (route) => [Router.page(PhasePage, { route })],
+    Proteins: () => [Router.page(ProteinsPage)],
+    Measurements: (route) => [Router.page(MeasurementsPage, { route })],
+    MeasureForm: (route) => [Router.page(MeasureFormPage, { route })],
+    Measurement: (route) => [Router.page(MeasurementPage, { route })],
     Caffeine: () => [Router.page(CaffeinePage)],
     Garmin: (route) => [Router.page(GarminPage, { route })],
     Access: () => [Router.page(AccessPage)],
@@ -153,6 +169,7 @@ export const PagesLayer = Layer.mergeAll(
   GetExperiments.layer,
   GetFoodDay.layer,
   GetGoals.layer,
+  GetMeasurements.layer,
   GetMemory.layer,
   GetNutrition.layer,
   GetProfile.layer,

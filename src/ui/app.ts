@@ -7,6 +7,7 @@ import { DEFAULT_THEME } from '../features.ts'
 import type { SettingsJson, Theme } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
+import { Arrive } from './leave.ts'
 import { GetLight } from './light.ts'
 import { FactFormsLayer } from './memory/done-form.ts'
 import { iconOf, pageColorOf, placeOf, placesOf, SETTINGS } from './nav.ts'
@@ -19,19 +20,27 @@ import { BloodPage } from './pages/blood-page.ts'
 import { BodyPage } from './pages/body-page.ts'
 import { CaffeinePage } from './pages/caffeine-page.ts'
 import { ExperimentsPage } from './pages/experiments-page.ts'
+import { FoodAgainPage } from './pages/food-again-page.ts'
+import { FoodCodePage } from './pages/food-code-page.ts'
+import { FoodEditPage } from './pages/food-edit-page.ts'
 import { FoodPage } from './pages/food-page.ts'
 import { GarminPage } from './pages/garmin-page.ts'
 import { GoalsPage } from './pages/goals-page.ts'
 import { GuidedPage } from './pages/guided-page.ts'
 import { HomePage } from './pages/home-page.ts'
 import { LoginPage } from './pages/login-page.ts'
+import { MeasureFormPage } from './pages/measure-form-page.ts'
+import { MeasurementPage } from './pages/measurement-page.ts'
+import { MeasurementsPage } from './pages/measurements-page.ts'
 import { MemoryPage } from './pages/memory-page.ts'
 import { NotFound } from './pages/not-found.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
 import { PasswordPage } from './pages/password-page.ts'
 import { ProfilePage } from './pages/profile-page.ts'
+import { PhasePage } from './pages/phase-page.ts'
 import { ProgressionPage } from './pages/progression-page.ts'
 import { ProjectionsPage } from './pages/projections-page.ts'
+import { ProteinsPage } from './pages/proteins-page.ts'
 import { RacePage } from './pages/race-page.ts'
 import { RacesPage } from './pages/races-page.ts'
 import { RunsPage } from './pages/runs-page.ts'
@@ -56,14 +65,10 @@ import { SayBox } from './say/say-box.ts'
 // does not show them. The settings choose the stylesheet and which optional pages exist.
 
 const AppMessage = UiSchema.TaggedEnum({
-  ChangedRoute: { route: AppRoute },
+  ChangedRoute: { route: AppRoute, pressed: Schema.Boolean },
   // What the page reads is there (prepare.ts), or was waited for long enough
   PreparedPage: { route: AppRoute },
 })
-
-// How long the page before stays, the next one's tab lit, while its data come: past it the next one
-// shows, its waiting state in it
-const PATIENCE = '1 second'
 
 // The settings as last read: a read that fails (the server restarting) leaves the look and the
 // places as they are
@@ -184,36 +189,39 @@ const SayButton = <M>(h: Html.H<M>, theme: Theme) =>
 const AppNoDeps = Html.component({
   name: 'App',
   props: Schema.Struct({ route: AppRoute }),
-  // The page shown, and the one asked for until it takes its place
-  model: Schema.Struct({ route: AppRoute, next: Schema.NullOr(AppRoute) }),
+  // The page shown, and the one asked for until it takes its place. pressed: the last one asked for was by a
+  // link, not by Back, a reload or its address: what a page may then start alone, as the camera
+  model: Schema.Struct({
+    route: AppRoute,
+    next: Schema.NullOr(AppRoute),
+    pressed: Schema.Boolean,
+  }),
   message: AppMessage,
   queries: {
     settings: { query: GetSettings, args: () => ({}) },
     light: { query: GetLight, args: () => ({}) },
   },
 }).make({
-  init: ($) => ({ route: $.props.route, next: null }),
+  init: ($) => ({ route: $.props.route, next: null, pressed: false }),
   update: {
     // A search change (a period, a filter) redraws its page in place. Another page shows in one go,
     // once it has its data: its tab is lit at the click, nothing moves, and no click is lost, as
     // each would be under the pictures of a view transition
-    ChangedRoute: ($, { route }) =>
-      AppRoute.printPath($.model.route) === AppRoute.printPath(route)
-        ? { route, next: null }
-        : $.evolve({ next: route }).run(
-            Router.awaitPrefetch(AppRoute, route, { timeout: PATIENCE }).pipe(
-              Command.map(() => AppMessage.PreparedPage({ route }))
-            )
-          ),
+    ChangedRoute: ($, { route, pressed }) => {
+      const isShown = AppRoute.printPath($.model.route) === AppRoute.printPath(route)
+      return $.evolve(isShown ? { route, next: null, pressed } : { next: route, pressed }).run(
+        Arrive.make({ isShown }).pipe(Command.map(() => AppMessage.PreparedPage({ route })))
+      )
+    },
     // Unless another was asked for since
     PreparedPage: ($, { route }) =>
       $.model.next !== null && AppRoute.print($.model.next) === AppRoute.print(route)
-        ? { route, next: null }
+        ? $.evolve({ route, next: null })
         : $.model,
   },
   subscriptions: ({ model, queries }) => [
-    Router.subscription(AppRoute, model.next ?? model.route, (route) =>
-      AppMessage.ChangedRoute({ route })
+    Router.subscription(AppRoute, model.next ?? model.route, (route, { action }) =>
+      AppMessage.ChangedRoute({ route, pressed: action === 'push' })
     ),
     model.next !== null && Router.unsettled,
     prepare(settingsOf(queries.settings)),
@@ -239,7 +247,7 @@ const AppNoDeps = Html.component({
       ...(color === undefined ? [] : [HtmlHead.meta({ name: 'theme-color', content: color })]),
     ]
   },
-  view: (h, { route, next }) => {
+  view: (h, { route, next, pressed }) => {
     const { features, theme } = settingsOf(h.queries.settings)
     const feature = FEATURE_OF[route._tag]
     const key = AppRoute.printPath(route)
@@ -277,8 +285,24 @@ const AppNoDeps = Html.component({
             StrengthSession: (route) => StrengthSessionPage(h, { key, props: { route } }),
             StrengthExercises: () => StrengthExercisesPage(h, { key }),
             StrengthMoves: (route) => StrengthMovesPage(h, { key, props: { route } }),
-            Food: (route) => FoodPage(h, { key, props: { route } }),
+            // By what was just done too: said of that entry alone
+            Food: (route) =>
+              FoodPage(h, { key: `${key} ${route.search.said ?? ''}`, props: { route } }),
+            FoodEdit: (route) => FoodEditPage(h, { key, props: { route } }),
+            FoodAgain: (route) => FoodAgainPage(h, { key, props: { route } }),
+            // By its address whole: a code read for one day's meal is never another's
+            FoodCode: (route) =>
+              FoodCodePage(h, { key: AppRoute.print(route), props: { route, pressed } }),
             Nutrition: (route) => NutritionPage(h, { key, props: { route } }),
+            Phase: (route) => PhasePage(h, { key, props: { route } }),
+            Proteins: () => ProteinsPage(h, { key }),
+            // By what was just done too, as the day's foods
+            Measurements: (route) =>
+              MeasurementsPage(h, { key: `${key} ${route.search.said ?? ''}`, props: { route } }),
+            // By its day too: what is typed for one is never another's
+            MeasureForm: (route) =>
+              MeasureFormPage(h, { key: AppRoute.print(route), props: { route } }),
+            Measurement: (route) => MeasurementPage(h, { key, props: { route } }),
             Caffeine: () => CaffeinePage(h, { key }),
             Garmin: (route) => GarminPage(h, { key, props: { route } }),
             Access: () => AccessPage(h, { key }),
@@ -351,5 +375,5 @@ const AppNoDeps = Html.component({
 })
 
 export const App = AppNoDeps.pipe(
-  Component.provide(Layer.mergeAll(FactFormsLayer, GetLight.layer, PagesLayer))
+  Component.provide(Layer.mergeAll(FactFormsLayer, GetLight.layer, PagesLayer, Arrive.layer))
 )

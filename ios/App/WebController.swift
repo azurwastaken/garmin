@@ -184,6 +184,17 @@ extension WebController: WKUIDelegate {
     return nil
   }
 
+  /// The camera, for this site's pages alone (a pack's bar code): iOS's own question is enough
+  func webView(
+    _: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin, initiatedBy _: WKFrameInfo, type: WKMediaCaptureType
+  ) async -> WKPermissionDecision {
+    var page = URLComponents()
+    page.scheme = origin.protocol
+    page.host = origin.host
+    page.port = origin.port == 0 ? nil : origin.port
+    return type == .camera && page.url.map(server.holds) == true ? .grant : .deny
+  }
+
   func webView(_: WKWebView, runJavaScriptConfirmPanelWithMessage question: String, initiatedByFrame _: WKFrameInfo) async -> Bool {
     await withCheckedContinuation { answer in
       let alert = UIAlertController(title: nil, message: question, preferredStyle: .alert)

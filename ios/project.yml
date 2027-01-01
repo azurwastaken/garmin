@@ -86,7 +86,7 @@ targets:
         INAlternativeAppNames:
           - INAlternativeAppName: Refuge
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: Pour photographier un repas dans « Dis-moi ».
+        NSCameraUsageDescription: Pour photographier un repas dans « Dis-moi » ou lire un code-barres.
         # Asked by the site's settings, which round the position before it leaves the phone
         NSLocationWhenInUseUsageDescription: Pour afficher la météo de tes sorties, Health envoie ta position approximative à Open-Meteo.
         # A long press on a page's picture offers to keep it

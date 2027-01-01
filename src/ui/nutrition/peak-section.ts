@@ -11,7 +11,6 @@ import {
   RUNNER_BODY_FAT_PCT,
 } from '../../nutrition/peak.ts'
 import type { Goal } from '../../nutrition/peak.ts'
-import type { NutritionPlan, Phase } from '../../nutrition/plan.ts'
 
 import { kg } from './words.ts'
 
@@ -20,28 +19,23 @@ import { kg } from './words.ts'
 const range = (low: number, high: number) =>
   low === high ? kg(low) : `${fmt(low, 1)} à ${kg(high)}`
 
-// What a goal is measured against: the plan's pace, today's phase and the phases after it
-interface Pace {
-  readonly loss: NutritionPlan['loss_kg_per_week']
-  readonly phase: Phase | null
-  readonly phases: ReadonlyArray<Phase>
-}
-
-// When a goal comes at the plan's pace, and whether before the deficit ends; after it, the phase
+// When a goal comes at the pace under way, and whether before the deficit ends; after it, the phase
 // that follows names when
-const goalLines = (goal: Goal, { loss, phase, phases }: Pace): Array<string> => {
+const goalLines = (
+  goal: Goal,
+  { phase, plan: { phases } }: Pick<NutritionView, 'phase' | 'plan'>
+): Array<string> => {
   switch (goal.kind) {
     case 'reached': {
       return ['Atteint.']
     }
     case 'no-pace': {
       return [
-        `Encore ${range(goal.gap_kg.min, goal.gap_kg.max)} ; le plan ne prévoit pas de perte.`,
+        `Encore ${range(goal.gap_kg.min, goal.gap_kg.max)} ; le plan ne prévoit pas de ${goal.way === 'up' ? 'prise' : 'perte'}.`,
       ]
     }
     case 'dated': {
-      const { fastest, slowest } = goal
-      const { min, max } = loss
+      const { fastest, slowest, pace } = goal
       const when =
         slowest === null
           ? `au plus tôt le ${fullDate(fastest.by)}`
@@ -51,7 +45,7 @@ const goalLines = (goal: Goal, { loss, phase, phases }: Pace): Array<string> => 
           ? `${fmt(fastest.weeks, 1)} semaines au moins`
           : `${fmt(fastest.weeks, 1)} à ${fmt(slowest.weeks, 1)} semaines`
       const lines = [
-        `Encore ${range(goal.gap_kg.min, goal.gap_kg.max)} : ${weeks} à ${fmt(min, 2)}–${fmt(max, 2)} kg par semaine, ${when}.`,
+        `Encore ${range(goal.gap_kg.min, goal.gap_kg.max)} : ${weeks} à ${fmt(pace.min, 2)}–${fmt(pace.max, 2)} kg par semaine, ${when}.`,
       ]
       if (goal.deficit === null || phase === null) {
         return lines
@@ -94,13 +88,12 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
           .children(unbroken(`Aucune pesée du ${fullDate(peak.from)} au ${fullDate(peak.to)}.`))
       )
   }
-  const pace = { loss: view.plan.loss_kg_per_week, phase: view.phase, phases: view.plan.phases }
   const target = h.p
     .class('note')
     .children(
-      h.b(unbroken(`Cible proche du plan : ${kg(view.plan.target_kg, 1)}`)),
+      h.b(unbroken(`Cible proche du plan : ${kg(peak.target.kg.min, 1)}`)),
       unbroken(
-        ` (moyenne actuelle ${kg(peak.weight_kg)}). ${Arr.join(goalLines(peak.target, pace), ' ')}`
+        ` (moyenne actuelle ${kg(peak.weight_kg)}). ${Arr.join(goalLines(peak.target, view), ' ')}`
       )
     )
   if (peak.kind === 'too-few') {
@@ -139,7 +132,7 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
             `La balance mesure la graisse par impédance, à ±${BIA_ERROR_POINTS} points près : avec cette erreur, la fourchette va de ${kg(peak.bia_kg.min)} à ${kg(peak.bia_kg.max)}. Une fourchette, pas un chiffre.`
           )
         ),
-      h.p.class('note').children(unbroken(Arr.join(goalLines(goal, pace), ' '))),
+      h.p.class('note').children(unbroken(Arr.join(goalLines(goal, view), ' '))),
       target,
       h.p
         .class('note muted')

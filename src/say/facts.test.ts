@@ -5,6 +5,9 @@ import { instantOf } from '../caffeine/intake.ts'
 import { dayInput } from '../day/testing.ts'
 import { goalView, knownOn, methodOf, pianoGoal, playing, ticksFrom } from '../goals/testing.ts'
 import type { Thing } from '../memory/thing.ts'
+import { todayOf } from '../nutrition/nutrition.ts'
+import { GAIN } from '../nutrition/testing.ts'
+import { WEIGHT } from '../ui/day/testing.ts'
 
 import { factsOf, MAX_BYTES } from './facts.ts'
 
@@ -83,6 +86,15 @@ describe('the facts of the day', () => {
     expect(factsOf({ ...nothing, goals: [over, piano, bare] })).toContain(
       '"goals":[{"title":"Apprendre le piano","actions":[{"action":"Jouer, 45 min","last_7_days":{"done":4,"due":5}}],"next_step":"Apprendre la main gauche"},{"title":"Lire","actions":[],"next_step":null}]'
     )
+  })
+
+  // A pace and a status alone would read as a loss's
+  test('says which phase the weight is in, and when it is in none', () => {
+    const weighed = todayOf({ ...WEIGHT, status: 'on-track' })
+    const factsIn = (phase: typeof weighed.phase) =>
+      factsOf({ ...nothing, nutrition: { ...weighed, phase } })
+    expect(factsIn(GAIN)).toContain('"phase":"surplus","trend":"on-track"')
+    expect(factsIn(null)).toContain('"phase":null,"trend":"on-track"')
   })
 
   test('leaves the goals out before the morning and the load, never past the bound', () => {

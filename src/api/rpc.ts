@@ -15,6 +15,7 @@ import {
 import { FEATURE_LABELS } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { Diary } from '../food/diary.ts'
+import { Products } from '../food/products.ts'
 import { foodQuestion, readHelpings } from '../food/reading.ts'
 import { game } from '../game/game.ts'
 import { Seasons } from '../game/seasons.ts'
@@ -25,6 +26,8 @@ import { Journal } from '../journal/log.ts'
 import { Meals } from '../meals/meals.ts'
 import { Memory } from '../memory/memory.ts'
 import { Statuses } from '../morning/statuses.ts'
+import { Measurements } from '../nutrition/measurements.ts'
+import { Nutrition } from '../nutrition/nutrition.ts'
 import { OAuth } from '../oauth/oauth.ts'
 import { Proactive } from '../proactive/proactive.ts'
 import type { Asker } from '../profile/about.ts'
@@ -42,7 +45,7 @@ import { YazioSession } from '../yazio/session.ts'
 import { loginYazio, YazioSync } from '../yazio/sync.ts'
 
 import { Refused, WebRpcs } from './rpcs.ts'
-import { BadRequest, refusalOf } from './tool.ts'
+import { BadRequest, NotFound, refusalOf } from './tool.ts'
 import * as Views from './views.ts'
 
 // The web pages' calls, answered over the app's services: at /rpc for the browser (see layer),
@@ -136,10 +139,27 @@ export const Handlers = WebRpcs.toLayer({
   DeleteMeal: ({ time }) => refusing(Meals.use((meals) => meals.remove(time))),
 
   Nutrition: ({ span }) => refusing(Views.nutrition(span)),
+  SetGain: ({ gain }) =>
+    refusing(inNutrition(Nutrition.use((nutrition) => nutrition.setGain(gain)))),
+  Measurements: () => refusing(inNutrition(Measurements.use((service) => service.view))),
+  SaveMeasurements: (sheet) =>
+    refusing(inNutrition(Measurements.use((service) => service.log(sheet)))),
+  EraseMeasurements: ({ was }) =>
+    refusing(inNutrition(Measurements.use((service) => service.erase(was)))),
   FoodDay: ({ day }) => refusing(Views.foodDay(day)),
   ReadFood: (asked) =>
     refusing(inNutrition(Effect.map(askClaude(foodQuestion(asked)), readHelpings))),
-  LogFood: (input) => refusing(inNutrition(Diary.use((diary) => diary.log(input)))),
+  LogFood: (input) =>
+    refusing(
+      inNutrition(Diary.use((diary) => diary.log(input))).pipe(
+        Effect.catchTag('FoodRemoved', ({ message }) => Effect.fail(new NotFound({ message })))
+      )
+    ),
+  EditFood: ({ day, id, was, portion }) =>
+    refusing(inNutrition(Diary.use((diary) => diary.edit({ day, id }, { was, portion })))),
+  RepeatMeal: (from) => refusing(inNutrition(Diary.use((diary) => diary.repeat(from)))),
+  FindProduct: ({ code }) =>
+    refusing(inNutrition(Products.use((products) => products.byCode(code)))),
   DeleteFood: (key) => refusing(inNutrition(Diary.use((diary) => diary.remove(key)))),
 
   Strength: ({ variant }) => refusing(Views.strength(variant)),

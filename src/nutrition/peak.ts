@@ -3,7 +3,8 @@ import { Array as Arr } from 'effect'
 import { addDays } from '../days.ts'
 import { mean, round } from '../numbers.ts'
 
-import type { NutritionPlan, Phase } from './plan.ts'
+import { aimOf, targetOn } from './plan.ts'
+import type { Aim, NutritionPlan, Phase } from './plan.ts'
 import type { DailyWeighIns } from './trend.ts'
 
 // The peak weight, without I/O: the lean mass of the last 14 days' weigh-ins (weight × (1 − fat %))
@@ -29,17 +30,19 @@ interface Range {
 // date at all); after: even the fastest comes after it
 type DeficitFit = 'within' | 'fastest-only' | 'after'
 
-export type Goal = { readonly kg: Range; readonly gap_kg: Range } &
-  // The weight is inside the range or under it
+export type Goal = { readonly kg: Range; readonly gap_kg: Range; readonly way: Aim['way'] } &
+  // The weight is inside the range or past it
   (
     | { readonly kind: 'reached' }
-    // The plan aims at no loss: no date at any pace
+    // Nothing under way goes there: no date at any pace
     | { readonly kind: 'no-pace' }
     | {
         readonly kind: 'dated'
-        // At the plan's fastest loss, to the range's near end
+        // The pace it was dated with, in kg a week
+        readonly pace: Range
+        // At the plan's fastest, to the range's near end
         readonly fastest: { readonly weeks: number; readonly by: string }
-        // At its slowest, to the far end; null when its slowest loss is 0
+        // At its slowest, to the far end; null when its slowest is 0
         readonly slowest: { readonly weeks: number; readonly by: string } | null
         // Where the dates fall against the current deficit phase's end; null outside one
         readonly deficit: DeficitFit | null
@@ -78,8 +81,6 @@ export type PeakWeight = { readonly from: string; readonly to: string } & (
     }
 )
 
-type Loss = NutritionPlan['loss_kg_per_week']
-
 // Whole days to cover `weeks`, rounded up: a goal takes at least that long (a float's last digit
 // never adds a day)
 const daysFor = (weeks: number) => Math.ceil(Number((weeks * 7).toFixed(6)))
@@ -92,34 +93,39 @@ const deficitFit = (fastest: string, slowest: string | null, end: string): Defic
   return slowest !== null && slowest <= end ? 'within' : 'fastest-only'
 }
 
-// How far `weight` is from a range and when the plan's pace gets there, from today
+// How far `weight` is from a range and when what is under way gets there, from today: a loss is never
+// dated by a gain, nor a gain by a loss
 const goalOf = (
-  kg: Range,
+  { kg, way }: Pick<Goal, 'kg' | 'way'>,
   weight: number,
-  loss: Loss,
+  aim: Aim,
   phase: Pick<Phase, 'kind' | 'to'> | null,
   today: string
 ): Goal => {
+  const [near, far] =
+    way === 'up' ? [kg.min - weight, kg.max - weight] : [weight - kg.max, weight - kg.min]
   const gap = {
-    min: round(Math.max(0, weight - kg.max), 2) ?? 0,
-    max: round(Math.max(0, weight - kg.min), 2) ?? 0,
+    min: round(Math.max(0, near), 2) ?? 0,
+    max: round(Math.max(0, far), 2) ?? 0,
   }
+  const goal = { kg, gap_kg: gap, way }
   if (gap.min === 0) {
-    return { kind: 'reached', kg, gap_kg: gap }
+    return { kind: 'reached', ...goal }
   }
-  if (loss.max === 0) {
-    return { kind: 'no-pace', kg, gap_kg: gap }
+  const { pace } = aim
+  if (aim.way !== way || pace.max === 0) {
+    return { kind: 'no-pace', ...goal }
   }
   const at = (gapKg: number, kgPerWeek: number) => {
     const weeks = gapKg / kgPerWeek
     return { weeks: round(weeks, 1) ?? 0, by: addDays(today, daysFor(weeks)) }
   }
-  const fastest = at(gap.min, loss.max)
-  const slowest = loss.min === 0 ? null : at(gap.max, loss.min)
+  const fastest = at(gap.min, pace.max)
+  const slowest = pace.min === 0 ? null : at(gap.max, pace.min)
   return {
     kind: 'dated',
-    kg,
-    gap_kg: gap,
+    ...goal,
+    pace,
     fastest,
     slowest,
     deficit:
@@ -133,9 +139,9 @@ const atFat = (leanKg: number, fatPct: number) => leanKg / (1 - fatPct / 100)
 // The peak weight from the last 14 days' weigh-ins, and the plan's target, each with its gap and
 // the dates the plan's pace gives
 export const peakWeight = (input: {
-  readonly plan: Pick<NutritionPlan, 'target_kg' | 'loss_kg_per_week'>
+  readonly plan: Pick<NutritionPlan, 'loss_kg_per_week' | 'phases' | 'target_kg'>
   // Today's phase
-  readonly phase: Pick<Phase, 'kind' | 'to'> | null
+  readonly phase: Phase | null
   readonly weighIns: DailyWeighIns
   readonly today: string
 }): PeakWeight => {
@@ -149,17 +155,14 @@ export const peakWeight = (input: {
   const withFat = Arr.flatMap(window, ({ weight_kg, body_fat_pct }) =>
     body_fat_pct === null ? [] : [{ weight_kg, fat: body_fat_pct }]
   )
+  // Out of a gain the plan's loss dates them, in a maintenance too
+  const aim = aimOf(plan, phase) ?? { way: 'down', pace: plan.loss_kg_per_week }
+  const { kg, way } = targetOn(plan, today)
   const known = {
     from,
     to: today,
     weight_kg: weight,
-    target: goalOf(
-      { min: plan.target_kg, max: plan.target_kg },
-      weight,
-      plan.loss_kg_per_week,
-      phase,
-      today
-    ),
+    target: goalOf({ kg: { min: kg, max: kg }, way }, weight, aim, phase, today),
     weigh_ins: { all: window.length, with_fat: withFat.length },
   }
   if (withFat.length < MIN_LEAN_WEIGH_INS) {
@@ -182,6 +185,6 @@ export const peakWeight = (input: {
       min: round(atFat(lean - leanShift, RUNNER_BODY_FAT_PCT.min), 2) ?? 0,
       max: round(atFat(lean + leanShift, RUNNER_BODY_FAT_PCT.max), 2) ?? 0,
     },
-    peak: goalOf(peakKg, weight, plan.loss_kg_per_week, phase, today),
+    peak: goalOf({ kg: peakKg, way: 'down' }, weight, aim, phase, today),
   }
 }

@@ -7,6 +7,7 @@ import { Blood } from './blood/blood.ts'
 import { Caffeine } from './caffeine/caffeine.ts'
 import { Experiments } from './experiments/experiments.ts'
 import { Diary } from './food/diary.ts'
+import { Products } from './food/products.ts'
 import { Seasons } from './game/seasons.ts'
 import { GarminApi } from './garmin/api.ts'
 import { GarminCourses } from './garmin/courses.ts'
@@ -21,6 +22,7 @@ import { Platform } from './main.ts'
 import { Meals } from './meals/meals.ts'
 import { Memory } from './memory/memory.ts'
 import { Statuses } from './morning/statuses.ts'
+import { Measurements } from './nutrition/measurements.ts'
 import { Nutrition } from './nutrition/nutrition.ts'
 import { OAuth } from './oauth/oauth.ts'
 import { Proactive } from './proactive/proactive.ts'
@@ -114,6 +116,10 @@ export const Services = Layer.mergeAll(Seasons.layer, Proactive.layer).pipe(
       Settings.layer,
       // The exercises' animations, fetched from Garmin's catalog once and kept in data/demos
       DemoMedia.layer,
+      // The products of the bar codes, asked of Open Food Facts
+      Products.layer,
+      // The body's measurements, noted by hand
+      Measurements.layer,
       // The weather of the day's run, asked of Open-Meteo once it is turned on
       Weather.layer
     )
