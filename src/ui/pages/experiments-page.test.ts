@@ -13,7 +13,7 @@ import { instantOf } from '../../caffeine/intake.ts'
 import type { Instant } from '../../caffeine/intake.ts'
 import type { Experiment, ExperimentList } from '../../experiments/experiment.ts'
 import { COFFEE, trialOf } from '../../experiments/testing.ts'
-import { DOSE, methodOf, PIANO, PLAY, playing } from '../../goals/testing.ts'
+import { DOSE, methodOf, PIANO, PLAY, playing, SING } from '../../goals/testing.ts'
 import { App } from '../app.ts'
 import { pianoOn, trialsAppOf } from '../experiments/testing.ts'
 import { AppRoute } from '../routes.ts'
@@ -1268,19 +1268,39 @@ describe('ExperimentsPage', () => {
     )
   )
 
-  test.effect('says why a goal was not changed, once it is deleted on another device', () => {
-    const { phoneGoals, layer } = trialsAppOf(PIANO_KEPT)
-    return Effect.gen(function* () {
-      const { play } = yield* opened
-      yield* play.click(button('Garder'))
-      yield* aMoment
-      phoneGoals([])
-      yield* play.click(button('Modifier l’objectif'))
-      yield* play.expect(text('Pour la suite')).toBeAbsent()
-      yield* play.expect(alert).toHaveText('Cet objectif n’existe plus.')
-      yield* play.expect(title('Essais')).toBeFocused()
-    }).pipe(over(layer('/essais')))
-  })
+  test.effect('says why a goal was not changed, once deleted or changed on another device', () =>
+    Effect.forEach(
+      [
+        { goals: [], why: 'Cet objectif n’existe plus.', follows: false },
+        // Another method, its one action after lunch already: « Modifier l’objectif » leads to the goal
+        {
+          goals: [
+            {
+              ...pianoOn('2026-11-30'),
+              method: methodOf([playing({ id: SING, cue: 'après le déjeuner' })]),
+            },
+          ],
+          why: 'Cette action n’est plus dans la méthode suivie.',
+          follows: true,
+        },
+      ],
+      ({ goals, why, follows }) => {
+        const { phoneGoals, layer } = trialsAppOf(PIANO_KEPT)
+        return Effect.gen(function* () {
+          const { play } = yield* opened
+          yield* play.click(button('Garder'))
+          yield* aMoment
+          phoneGoals(goals)
+          yield* play.click(button('Modifier l’objectif'))
+          yield* follows
+            ? play.expect(link('Modifier l’objectif')).toExist()
+            : play.expect(text('Pour la suite')).toBeAbsent()
+          yield* play.expect(alert).toHaveText(why)
+          yield* play.expect(title('Essais')).toBeFocused()
+        }).pipe(over(layer('/essais')))
+      }
+    )
+  )
 
   test.effect('says a goal change refused beside its buttons, which keep the focus', () => {
     const { layer } = trialsAppOf({
