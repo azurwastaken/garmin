@@ -283,7 +283,7 @@ describe('a page', () => {
   ]
 
   test.effect.each(PAGES)(
-    'has one title, over what says it waits for its data, then over them: $url',
+    'has one title, the tab’s too, over what says it waits for its data, then over them: $url',
     ({ url, name, server }) => {
       const given = server({})
       given.server.read = '5 seconds'
@@ -291,6 +291,7 @@ describe('a page', () => {
       return Effect.gen(function* () {
         const play = yield* opened
         assert.deepStrictEqual(drawn(play, page), [name, 'Chargement…'])
+        assert.strictEqual(play.root.head().title, `${name} · Health`)
         yield* TestClock.adjust('5 seconds')
         yield* play.expect(Locator.text('Chargement…')).toBeAbsent()
         assert.deepStrictEqual(drawn(play, title), [name])

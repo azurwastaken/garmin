@@ -703,6 +703,7 @@ describe('deleting', () => {
         Locator.inside(Locator.className('season-kill'), button('Supprimer la saison'))
       )
       yield* play.expect(title('La saison a été supprimée.')).toExist()
+      yield* play.expect(Locator.className('lead')).toBeAbsent()
       yield* play.expect(title('Saison introuvable')).toBeAbsent()
     }).pipe(
       alone(

@@ -66,6 +66,7 @@ const FILMING = title('Code-barres')
 const TYPING = title('Saisir le code')
 const CHECK = button('Vérifier le produit')
 const PAGE = Locator.tag('main')
+const FORM = Locator.inside(PAGE, Locator.tag('form'))
 // What the search sends, said before it does
 const LEAVES =
   '‹shield› La recherche envoie uniquement le code à Open Food Facts. L’image reste sur cet appareil.'
@@ -195,6 +196,8 @@ describe('the camera', () => {
       yield* play
         .expect(DIGITS)
         .toHaveAttributes({ inputmode: 'numeric', autocomplete: 'off', maxlength: '24' })
+      // What is wrong with them is said by the page, not by the browser
+      yield* play.expect(FORM).toHaveAttribute('novalidate', '')
     }).pipe(over(layer))
   })
 })
@@ -270,6 +273,13 @@ describe('the code', () => {
       const play = yield* opened
       yield* search(play, '2012345678904')
       yield* play.expect(alert).toHaveText('Ce code n’est pas valide. Vérifie les chiffres.')
+      assert.deepStrictEqual(drawn(play, FORM), [
+        'Chiffres sous les barres ‹2012345678904›',
+        LEAVES,
+        'Ce code n’est pas valide. Vérifie les chiffres.',
+        '‹check› Rechercher',
+        '‹arrow-left› Annuler',
+      ])
       yield* play.expect(DIGITS).toHaveAttribute('aria-invalid', 'true')
       yield* play.expect(DIGITS).toBeFocused()
       yield* play.expect(DIGITS).toHaveValue('2012345678904')
