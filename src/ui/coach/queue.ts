@@ -187,9 +187,7 @@ export const CoachQueue = Html.component({
         .class('sr-only')
         .attr('role', 'status')
         .children(
-          stage._tag === 'Closed' &&
-            first === undefined &&
-            h.span.onMount(FocusOnward()).children('Message fermé.')
+          stage._tag === 'Closed' && h.span.onMount(FocusOnward()).children('Message fermé.')
         ),
       done !== null &&
         h.div
