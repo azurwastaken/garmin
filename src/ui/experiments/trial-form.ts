@@ -52,6 +52,10 @@ const focusOn = (field: Field) => [
   HtmlCommand.focus(Choice.at(field), silent),
 ]
 
+// A goal no longer offered, closed since or its part turned off, is none chosen
+const withOffered = (typed: TypedExperiment, goals: ExperimentsView['goals']) =>
+  Arr.some(goals, ({ id }) => id === typed.goal) ? typed : { ...typed, goal: '' }
+
 const typedOf = (idea: Idea | null, from: string): TypedExperiment => ({
   title: idea?.title ?? '',
   intervention: idea?.intervention ?? '',
@@ -97,7 +101,7 @@ export const TrialForm = Html.component({
       : undefined,
   update: ($, message) => {
     const { typed, reference, isSent } = $.model
-    const { pending } = $.props
+    const { pending, view } = $.props
     // What comes of a save on its way is said, whatever is typed meanwhile
     const typedOn = { lacking: null, isSent: isSent && pending }
     return TrialFormMessage.match(message, {
@@ -112,7 +116,7 @@ export const TrialForm = Html.component({
       Submitted: () =>
         pending
           ? $.model
-          : Result.match(experimentTyped(typed), {
+          : Result.match(experimentTyped(withOffered(typed, view.goals)), {
               onFailure: (lacking) =>
                 $.evolve({
                   lacking,
@@ -207,7 +211,7 @@ export const TrialForm = Html.component({
                   ['', 'Choisis un objectif'],
                   ...Arr.map(view.goals, ({ id, title }) => [id, title] as const),
                 ],
-                typed.goal,
+                withOffered(typed, view.goals).goal,
                 changed('goal')
               ),
             input('from', 'Premier jour', { type: 'date' }),

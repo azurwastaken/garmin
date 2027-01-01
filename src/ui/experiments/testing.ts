@@ -100,6 +100,8 @@ export const trialsAppOf = (given: {
   readonly view?: Partial<ExperimentsView>
   // What the first of these calls waits for, or is refused by, then the second
   readonly waits?: Partial<Record<Asked, ReadonlyArray<Wait>>>
+  // What another page waits for
+  readonly goalsWait?: Effect.Effect<void>
 }) => {
   const { today, score = 78, view, waits } = given
   let trials = given.trials ?? []
@@ -130,7 +132,11 @@ export const trialsAppOf = (given: {
     Settings: () =>
       Effect.succeed({ theme: 'classic', features: ['experiments', 'goals', 'sleep'] }),
     // Another page, to come back from
-    Goals: () => Effect.fail(new Refused({ status: 500, message: 'Not in this test.' })),
+    Goals: () =>
+      Effect.andThen(
+        given.goalsWait ?? Effect.void,
+        Effect.fail(new Refused({ status: 500, message: 'Not in this test.' }))
+      ),
     Experiments: () =>
       Effect.sync(() => {
         const reads = readsOn(today, {
@@ -171,8 +177,9 @@ export const trialsAppOf = (given: {
   }
   return {
     called,
-    layer: (url: string) =>
-      Layer.mergeAll(Router.memory({ routes: AppRoute, url }), apiOf(calls)).pipe(
+    // The same history given twice: the tab reloaded
+    layer: (url: string, history = Router.memoryHistory(url)) =>
+      Layer.mergeAll(Router.memory({ routes: AppRoute, history }), apiOf(calls)).pipe(
         Layer.provideMerge(TestHost.layer())
       ),
   }

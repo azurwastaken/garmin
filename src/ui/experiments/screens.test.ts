@@ -67,12 +67,14 @@ describe('an address of its own', () => {
   })
 
   test('shows the ideas, or the trials decided, the last begun first', () => {
-    expect(shown({ view: 'ideas' })).toStrictEqual({ kind: 'ideas', ideas: IDEAS })
+    expect(shown({ view: 'ideas' }, [FORMER])).toStrictEqual({ kind: 'ideas', ideas: IDEAS })
     expect(shown({ view: 'decided' })).toStrictEqual({ kind: 'decided', trials: [FORMER, OLDEST] })
   })
 
   test('shows what /essais does when it has nothing to show', () => {
-    expect(shown({ view: 'ideas' }, ALL, [])).toStrictEqual(shown({}))
+    expect(shown({ view: 'ideas' }, [FORMER], [])).toStrictEqual(shown({}, [FORMER]))
+    // One saved since they came: nothing more is asked of them
+    expect(shown({ view: 'ideas' }, [FORMER, NEXT])).toStrictEqual(shown({}, [FORMER, NEXT]))
     expect(shown({ view: 'decided' }, [NOW])).toStrictEqual(shown({}, [NOW]))
     expect(shown({ trial: PLAY }, [NOW])).toStrictEqual(shown({}, [NOW]))
     expect(shown({ trial: PLAY }, [])).toStrictEqual(start(false))
@@ -81,7 +83,7 @@ describe('an address of its own', () => {
   test('has a title for each view', () => {
     const titles = Arr.map(
       [{}, { trial: PLAY }, { view: 'new' }, { view: 'ideas' }, { view: 'decided' }] as const,
-      (search) => titleOf(shown(search))
+      (search) => titleOf(shown(search, [FORMER]))
     )
     expect(titles).toStrictEqual([
       'Essais',

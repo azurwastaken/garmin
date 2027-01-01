@@ -6,7 +6,7 @@ import { Locator } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import type { Idea } from '../../experiments/ideas.ts'
-import { PIANO } from '../../goals/testing.ts'
+import { PIANO, SING } from '../../goals/testing.ts'
 
 import { IDEAS, trialsAppOf } from './testing.ts'
 import { TrialForm } from './trial-form.ts'
@@ -129,6 +129,19 @@ describe('TrialForm', () => {
         .toHaveText('Du 16 nov. au 13 déc., à comparer à la période du 19 oct. au 15 nov.')
       yield* play.type(field('Premier jour'), '')
       yield* play.expect(compared).toBeAbsent()
+    }).pipe(over(layer('/essais')))
+  })
+
+  test.effect('takes a goal no longer offered for none chosen', () => {
+    const { layer } = trialsAppOf({ today: TODAY })
+    return Effect.gen(function* () {
+      assert.ok(PLAY !== undefined)
+      const play = yield* formOf(PLAY, [{ id: SING, title: 'Chanter juste' }])
+      yield* play.expect(choice('Objectif')).toHaveValue('')
+      yield* play.click(save)
+      yield* play.expect(alert).toHaveText('Choisis un objectif.')
+      yield* play.expect(choice('Objectif')).toBeFocused()
+      assert.deepStrictEqual(play.root.emitted, [])
     }).pipe(over(layer('/essais')))
   })
 

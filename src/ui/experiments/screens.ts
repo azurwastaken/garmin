@@ -37,7 +37,8 @@ export const screenOf = (
   if (view === 'new') {
     return { kind: 'new', idea: Option.getOrNull(Arr.get(ideas, (idea ?? 0) - 1)) }
   }
-  if (view === 'ideas' && ideas.length > 0) {
+  // Asked for while no trial is open, they hold until one is saved, wherever it was
+  if (view === 'ideas' && ideas.length > 0 && open.length === 0) {
     return { kind: 'ideas', ideas }
   }
   if (view === 'decided' && hasDecided) {

@@ -1,6 +1,6 @@
 import { Array as Arr, Effect, Layer, Option, Schema, String as Str } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Command, Component, Head, Router, UiSchema, UiStruct } from 'effect/ui'
+import { Command, Component, Head, Router, UiSchema } from 'effect/ui'
 import { Html, HtmlCommand } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
@@ -60,6 +60,7 @@ const ExperimentsMessage = UiSchema.TaggedEnum({
   ClickedChange: { id: InstantSchema, move: Json<Move>() },
   Followed: { said: Schema.String },
   Failed: { of: Schema.String, reason: Schema.String, isRefused: Schema.Boolean },
+  Moved: {},
 })
 type Message = typeof ExperimentsMessage.Type
 type H = Html.H<Message>
@@ -72,8 +73,8 @@ const CallJson = UiSchema.TaggedEnum({
   Failed: { of: Schema.String, reason: Schema.String, isRefused: Schema.Boolean },
 })
 const IDEAS = 'ideas'
-// Each idea has a form of its own
-const formOf = ({ view, idea }: Search) => `${view ?? ''} ${idea ?? 0}`
+// Each idea has a form of its own, and each visit: one opened again holds other words
+const formOf = ({ view, idea }: Search, visit: number) => `${view ?? ''} ${idea ?? 0} ${visit}`
 
 const ModelJson = Schema.Struct({
   // Until one is saved
@@ -88,10 +89,22 @@ const ModelJson = Schema.Struct({
   ),
   // What was just done
   said: Schema.String,
+  // The changes of address so far
+  visit: Schema.Int,
   asked: CallJson,
   write: CallJson,
 })
 type Model = typeof ModelJson.Type
+const BLANK: Model = {
+  ideas: [],
+  notes: {},
+  ending: null,
+  fresh: null,
+  said: '',
+  visit: 0,
+  asked: CallJson.Idle(),
+  write: CallJson.Idle(),
+}
 
 // Once decided, the goal's change or the next trial's « Garder » may come in the place of the button: the
 // page writes nothing more until a press there can no longer be the second of a double one
@@ -138,7 +151,8 @@ const Start = (h: H, view: ExperimentsView, { pending, error }: Writing, hasDeci
     h.section.class('card trial-part').children(
       h.h2('Besoin d’une idée\u00A0?'),
       Text(h, 'Claude peut te proposer trois essais à partir de tes habitudes.'),
-      Fold(h, { icon: 'sparkles', words: 'Avec Claude' }, [
+      // Open on what one waits for, and on why it did not come: one may have been elsewhere meanwhile
+      Fold(h, { icon: 'sparkles', words: 'Avec Claude', open: pending || error !== null }, [
         h.div.class('coach-claude').children(
           AskNote(h, {
             assistant: view.assistant,
@@ -324,7 +338,7 @@ const silent = () => Component.noop
 
 const Loaded = (h: H, view: ExperimentsView, model: Model, search: Search) => {
   const screen = screenOf(search, view.experiments, model.ideas)
-  const { lead, body } = drawn(h, view, model, screen, formOf(search))
+  const { lead, body } = drawn(h, view, model, screen, formOf(search, model.visit))
   // Said to a screen reader anywhere; a trial erased, shown on the start too: nothing else tells it
   const isShown = screen.kind === 'start' && model.fresh === null && model.said !== ''
   return [
@@ -356,23 +370,16 @@ const ExperimentsPageNoDeps = Html.component({
   model: ModelJson,
   message: ExperimentsMessage,
   queries: { experiments: { query: GetExperiments, args: () => ({}) } },
-  // Back brings the ideas and the notes, never a write under way
-  restore: (model) =>
-    UiStruct.evolve(model, { said: '', asked: CallJson.Idle(), write: CallJson.Idle() }),
+  // Back from another page, or a reload: what Claude proposed and what was typed alone. The rest may have
+  // changed since, and a call under way was cut
+  restore: ({ ideas, notes }) => ({ ...BLANK, ideas, notes }),
 }).make({
-  init: () => ({
-    ideas: [],
-    notes: {},
-    ending: null,
-    fresh: null,
-    said: '',
-    asked: CallJson.Idle(),
-    write: CallJson.Idle(),
-  }),
+  init: () => BLANK,
+  onPropsChange: () => ExperimentsMessage.Moved(),
   update: ($, message) => {
     const { model, props } = $
     const { search } = props.route
-    const form = formOf(search)
+    const form = formOf(search, model.visit)
     const isSent = model.write._tag === 'Sent'
     const at = (patch: Router.SearchPatch<typeof props.route>) =>
       Router.patchSearch(AppRoute, props.route, patch).pipe(Command.asNoop)
@@ -390,8 +397,8 @@ const ExperimentsPageNoDeps = Html.component({
         model.asked._tag === 'Sent'
           ? model
           : $.evolve({ said: '', asked: CallJson.Sent() }).run(
-              // The start has other addresses, of ideas or a trial since gone: its own first, for the
-              // answer to tell whether one went elsewhere
+              // The start has other addresses, of ideas or a trial since gone: its own first, where Back
+              // leads from the ideas
               at({ view: undefined, trial: undefined }),
               ProposeExperiments.make().pipe(
                 Command.match({
@@ -400,9 +407,12 @@ const ExperimentsPageNoDeps = Html.component({
                 })
               )
             ),
-      // Dropped, once one went to another view
+      // Dropped once the page no longer shows the start: another view, or a trial saved meanwhile
       Proposed: ({ ideas }) =>
-        search.view === undefined && search.trial === undefined
+        Option.exists(
+          AsyncResult.value($.queries.experiments),
+          ({ experiments }) => screenOf(search, experiments, []).kind === 'start'
+        )
           ? $.evolve({ ideas, asked: CallJson.Idle() }).run(
               Router.patchSearch(
                 AppRoute,
@@ -484,6 +494,7 @@ const ExperimentsPageNoDeps = Html.component({
           said,
         }).run(...(isStill(model.fresh?.id) ? [focusTitle] : [])),
       Failed: (failure) => $.evolve(failure.of === IDEAS ? { asked: failure } : { write: failure }),
+      Moved: () => $.evolve({ visit: model.visit + 1 }),
     })
   },
   head: ({ model, props, queries }) => [
