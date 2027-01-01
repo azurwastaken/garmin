@@ -235,7 +235,7 @@ describe('the decision table', () => {
       { status: { kind: 'ill', from: DAY }, sessions: [long], ahead: week({}, 8) },
       'rest',
       'ill',
-      'Repos, décale-la une fois guéri',
+      'Repos, décale-la quand tu iras mieux',
     ],
     [
       'injured, a run',

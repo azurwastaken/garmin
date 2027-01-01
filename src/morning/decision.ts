@@ -362,7 +362,7 @@ const restText = (
     return said('Repos, saute cette séance facile')
   }
   if (rule === 'ill' && input.status?.to === undefined) {
-    return said('Repos, décale-la une fois guéri')
+    return said('Repos, décale-la quand tu iras mieux')
   }
   const to = nextFreeDay(ahead, session.kind, input.strengthDaysApart)
   return to === null
