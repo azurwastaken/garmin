@@ -1145,6 +1145,25 @@ layer(Project.layer)((test) => {
       })
     )
 
+    test.effect('gives a message of the coach the width of the cards, and short lines', () =>
+      Effect.gen(function* () {
+        const { css, shared } = yield* Project
+        // A width of its own would end it beside the edge of the cards under it
+        expect(
+          pipe(
+            declarations(Arr.join([shared, ...Rec.values(css)], '\n')),
+            Arr.filter(
+              (d) =>
+                Str.endsWith(d.property, 'width') &&
+                Str.includes(d.within.at(-1) ?? '', '.coach-message') &&
+                !Str.startsWith(d.property, 'border')
+            ),
+            Arr.map((d) => `${Arr.join(d.within, ' › ')} { ${d.property}: ${d.value} }`)
+          )
+        ).toStrictEqual(['.coach-message > p { max-width: 38em }'])
+      })
+    )
+
     test.effect('ticks a box under the pointer only, never over its check', () =>
       Effect.gen(function* () {
         const { shared } = yield* Project

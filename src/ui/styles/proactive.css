@@ -19,8 +19,11 @@
 }
 .coach-queue > .coach-message {
   gap: 8px;
-  max-width: 760px;
   border-inline-start: 4px solid var(--place-ink);
+}
+/* As wide as the cards under it, its lines as long as they read */
+.coach-message > p {
+  max-width: 38em;
 }
 .coach-message-head {
   display: flex;
