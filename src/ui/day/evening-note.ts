@@ -98,7 +98,7 @@ const EveningNoteNoDeps = Html.component({
           .ref(Saved)
           .attrs({ role: 'status', tabindex: '-1' })
           .children(
-            h.p.class('said-done').children(Icon(h, 'check', 18), 'Note ajoutée au journal'),
+            h.p.class('said-done').children(Icon(h, 'circle-check', 18), 'Note ajoutée au journal'),
             h.p.class('dose-text').children(stage.text)
           )
       )

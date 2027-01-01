@@ -303,7 +303,7 @@ const PushState = (h: H, browser: Browser) => {
   switch (browser._tag) {
     case 'On': {
       return [
-        Status(h, 'check', 'Notifications activées sur cet appareil.'),
+        Status(h, 'circle-check', 'Notifications activées sur cet appareil.'),
         h.div
           .class('coach-actions')
           .children(
@@ -566,7 +566,7 @@ export const CoachPrefsForm = Html.component({
             h.div.children(
               !isOff && Way(h, draft, browser, failed),
               ErrorLine(h, save._tag === 'Failed' ? save.reason : null),
-              save._tag === 'Saved' && Status(h, 'check', 'Réglages enregistrés.'),
+              save._tag === 'Saved' && Status(h, 'circle-check', 'Réglages enregistrés.'),
               h.div.class('coach-actions').children(
                 !nowhere &&
                   h.button

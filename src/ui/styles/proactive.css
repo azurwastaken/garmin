@@ -1,6 +1,7 @@
 /* --- The coach that speaks first: its messages over the day (ui/coach/queue.ts), its choices in the settings
    (ui/coach/prefs-form.ts) --- */
 .coach-queue {
+  --beat: 12px;
   display: grid;
   gap: 12px;
 }
@@ -10,13 +11,14 @@
 }
 .coach-queue > .card {
   display: grid;
-  gap: 8px;
+  gap: var(--beat);
 }
 .coach-queue > .card,
 .coach-queue > .card > :not(.coach-message-head) {
   margin: 0;
 }
-.coach-message {
+.coach-queue > .coach-message {
+  gap: 8px;
   max-width: 760px;
   border-inline-start: 4px solid var(--place-ink);
 }
@@ -54,15 +56,15 @@
   --beat: 12px;
   display: grid;
   grid-column: 1 / -1;
-  gap: 16px;
+  gap: var(--beat);
   min-width: 0;
 }
-.coach-prefs .card > * + * {
+.coach-prefs .card > :not(:first-child) {
   margin-top: var(--beat);
 }
 .coach-prefs > div {
   display: grid;
-  gap: 16px;
+  gap: var(--beat);
   align-content: start;
   min-width: 0;
 }
@@ -119,7 +121,7 @@
   background: var(--page);
 }
 :checked + .coach-dot {
-  border-color: var(--accent);
+  border: 2px solid var(--accent);
   background: var(--accent);
   box-shadow: inset 0 0 0 3px var(--surface);
 }
@@ -137,6 +139,7 @@
   background: var(--wash);
 }
 @media (min-width: 760px) {
+  .coach-queue,
   .coach-prefs {
     --beat: 16px;
   }
@@ -145,5 +148,10 @@
   }
   .coach-prefs[data-off] {
     max-width: 680px;
+  }
+}
+@media (min-width: 1024px) {
+  .coach-prefs {
+    column-gap: 24px;
   }
 }

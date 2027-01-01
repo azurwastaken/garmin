@@ -199,6 +199,10 @@
   border-top: 1px solid var(--ink);
   background: none;
 }
+/* Its words keep clear of the edge beside them */
+:root .coach-queue > .coach-message {
+  padding-inline-start: 16px;
+}
 :root .card > :is(h2, h3):first-child,
 :root .card-title {
   display: flex;

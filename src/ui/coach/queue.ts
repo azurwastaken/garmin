@@ -195,7 +195,7 @@ export const CoachQueue = Html.component({
               .ref(Told)
               .class('said-done')
               .attrs({ role: 'status', tabindex: '-1' })
-              .children(Icon(h, 'check', 18), done),
+              .children(Icon(h, 'circle-check', 18), done),
             h.p.class('sub').children('Tu as confirmé le brouillon du coach.')
           ),
       first !== undefined &&
