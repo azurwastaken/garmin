@@ -4,12 +4,14 @@ import { addDays, daysBetween, mondayOf, parisMinutesFromNoon } from '../days.ts
 import { fmt, hours, plural } from '../format.ts'
 import { mean, round } from '../numbers.ts'
 
-import type { DayTarget } from './plan.ts'
+import type { ProteinDays } from './eaten.ts'
+import type { DayTarget, Phase } from './plan.ts'
 
 // The levers toward the peak weight, without I/O: each with its number from the user's own data
 // over its window, its expected effect when it is energy, and a plain French sentence; the ones
-// the data shows room on first. They do not read what was eaten (eaten.ts, an optional diary): a
-// lever on the meals is untracked rather than pretend to measure a gap.
+// the data shows room on first. Of what was eaten (eaten.ts, an optional diary) they read the
+// proteins, once enough days are noted: the other levers on the meals are untracked rather than
+// pretend to measure a gap.
 
 // Running, a kcal a km: the coach's figure (about 1 kcal per kg of body weight per km)
 const KCAL_PER_KM = 75
@@ -17,9 +19,17 @@ const KCAL_PER_KM = 75
 const KCAL_PER_KG_FAT = 7700
 // Km a week of a first marathon plan: Hal Higdon's Novice 1, its first week and its peak
 const MARATHON_PLAN_KM = { start: 24, peak: 64 }
-// Protein in a deficit to keep the lean mass (g a kg of body weight): ISSN 2017 (Jäger et al.),
-// 1.4–2.0 g/kg for athletes and more in a deficit
-const PROTEIN_G_PER_KG = { min: 1.8, max: 2.2 }
+// Protein (g a kg of body weight), and what it does, by the phase: ISSN 2017 (Jäger et al.), 1.4–2.0
+// g/kg for athletes and more in a deficit; to gain, 1.6 and up to 2.2 to be sure (Morton 2018,
+// Iraki 2019)
+const PROTEIN: Record<
+  Phase['kind'],
+  { readonly min: number; readonly max: number; readonly does: string }
+> = {
+  deficit: { min: 1.8, max: 2.2, does: 'garde le muscle en déficit' },
+  maintenance: { min: 1.8, max: 2.2, does: 'garde le muscle' },
+  surplus: { min: 1.6, max: 2.2, does: 'construit le muscle' },
+}
 // Strength sessions a week: ACSM, resistance training two days a week at least
 const STRENGTH_PER_WEEK = 2
 // Steps a day, and what 2 000 more burn: the coach's figures
@@ -80,6 +90,17 @@ export interface LeverFacts {
     readonly sleep_s: number | null
     readonly sleep_start: string | null
   }>
+}
+
+interface LeverInput {
+  readonly facts: LeverFacts
+  readonly windows: LeverWindows
+  readonly target: Pick<DayTarget, 'protein_g' | 'base_kcal'>
+  // The weight protein is per kg of, with the days it is the mean of
+  readonly weight: { readonly kg: number; readonly from: string; readonly to: string } | null
+  // Today's phase
+  readonly phase: Phase | null
+  readonly protein: ProteinDays
 }
 
 const LEVER_KEYS = [
@@ -144,7 +165,7 @@ const restDaysLever = (activeDays: number, days: Window, baseKcal: number): Leve
     status: 'untracked',
     measured: { value: rest, unit: 'jours sans séance', ...days },
     kcal_per_day: null,
-    text: `${plural(rest, 'jour')} sans séance sur ${daysIn(days)}. Sans séance, la cible est ta base, ${fmt(baseKcal)} kcal. ${REST_DAY_OVER_KCAL} kcal de trop ces jours-là effacent environ ${fmt((REST_DAY_OVER_KCAL / KCAL_PER_KG_FAT) * 1000)} g de graisse perdue.`,
+    text: `${plural(rest, 'jour')} sans séance sur ${daysIn(days)}. Sans séance, la cible est ta base, ${fmt(baseKcal)} kcal. ${REST_DAY_OVER_KCAL} kcal de trop ces jours-là font environ ${fmt((REST_DAY_OVER_KCAL / KCAL_PER_KG_FAT) * 1000)} g de graisse.`,
   }
 }
 
@@ -184,39 +205,47 @@ const SNACK_LEVER: Lever = {
   text: `Une collation vers ${SNACK_WINDOW_H.from}–${SNACK_WINDOW_H.to} h (un fruit, un skyr, 2 carrés de chocolat noir), prise sur la part du dîner et pas en plus des kcal du jour : elle coupe la fringale du soir. Puis un dîner léger, au moins ${DINNER_BEFORE_BED_H} h avant le coucher conseillé ce soir (carte Café).`,
 }
 
-// Where a protein per kg falls against PROTEIN_G_PER_KG
-const placeOf = (perKg: number) => {
-  if (perKg < PROTEIN_G_PER_KG.min) {
+// Where a protein per kg falls against a range
+const placeOf = (perKg: number, { min, max }: { readonly min: number; readonly max: number }) => {
+  if (perKg < min) {
     return 'sous'
   }
-  return perKg > PROTEIN_G_PER_KG.max ? 'au-dessus de' : 'dans'
+  return perKg > max ? 'au-dessus de' : 'dans'
 }
 
-// The plan's protein per kg of the weight (intake is not read: it judges the plan's target);
-// room under PROTEIN_G_PER_KG.min, fine in it or above it (more is no lever); no-data without a
-// weight
-const proteinLever = (
-  weight: { readonly kg: number; readonly from: string; readonly to: string } | null,
-  proteinG: number
-): Lever => {
+// What the protein eaten makes per kg of the weight, or the plan's while too few days are noted: room
+// under the phase's range, fine in it or above it (more is no lever); no-data without a weight
+const proteinLever = ({ weight, phase, protein, target }: LeverInput): Lever => {
   if (weight === null) {
     return {
       key: 'protein',
       status: 'no-data',
       measured: null,
       kcal_per_day: null,
-      text: `Aucune pesée : les ${fmt(proteinG)} g de protéines du plan ne se rapportent à aucun poids.`,
+      text: `Aucune pesée : les ${fmt(target.protein_g)} g de protéines du plan ne se rapportent à aucun poids.`,
     }
   }
-  const perKg = round(proteinG / weight.kg, 2) ?? 0
-  const range = `${fmt(PROTEIN_G_PER_KG.min, 1)} à ${fmt(PROTEIN_G_PER_KG.max, 1)} g/kg, soit ${fmt(PROTEIN_G_PER_KG.min * weight.kg)} à ${fmt(PROTEIN_G_PER_KG.max * weight.kg)} g pour ${fmt(weight.kg, 1)} kg`
-  const place = placeOf(perKg)
+  const { said, grams, from, to } =
+    protein.mean_g === null
+      ? {
+          said: `Le plan prévoit ${fmt(target.protein_g)} g de protéines`,
+          grams: target.protein_g,
+          ...weight,
+        }
+      : {
+          said: `Tu manges ${fmt(protein.mean_g)} g de protéines par jour en moyenne (${protein.noted} jours notés)`,
+          grams: protein.mean_g,
+          ...protein,
+        }
+  const range = PROTEIN[phase?.kind ?? 'maintenance']
+  const perKg = round(grams / weight.kg, 2) ?? 0
+  const place = placeOf(perKg, range)
   return {
     key: 'protein',
     status: place === 'sous' ? 'room' : 'fine',
-    measured: { value: perKg, unit: 'g/kg', from: weight.from, to: weight.to },
+    measured: { value: perKg, unit: 'g/kg', from, to },
     kcal_per_day: null,
-    text: `Le plan prévoit ${fmt(proteinG)} g de protéines, ${fmt(perKg, 2)} g/kg : ${place} la fourchette qui garde le muscle en déficit (${range}).${place === 'dans' ? ' Vise le haut les jours durs.' : ''}`,
+    text: `${said}, ${fmt(perKg, 2)} g/kg : ${place} la fourchette qui ${range.does} (${fmt(range.min, 1)} à ${fmt(range.max, 1)} g/kg, soit ${fmt(range.min * weight.kg)} à ${fmt(range.max * weight.kg)} g pour ${fmt(weight.kg, 1)} kg).${place === 'dans' ? ' Vise le haut les jours durs.' : ''}`,
   }
 }
 
@@ -230,7 +259,7 @@ const strengthLever = (sessions: number, weeks: Window): Lever => {
     status: room ? 'room' : 'fine',
     measured: { value: sessions, unit: 'séances', ...weeks },
     kcal_per_day: null,
-    text: `${plural(sessions, 'séance')} de renforcement en ${fmt(count)} semaines, pour ${fmt(needed)} attendues : ${STRENGTH_PER_WEEK} par semaine gardent le muscle pendant le déficit${room ? '' : ', c’est tenu'}.`,
+    text: `${plural(sessions, 'séance')} de renforcement en ${fmt(count)} semaines, pour ${fmt(needed)} attendues : ${STRENGTH_PER_WEEK} par semaine gardent le muscle${room ? '' : ', c’est tenu'}.`,
   }
 }
 
@@ -342,26 +371,24 @@ const ranked = Order.combine(
 )
 
 // The ten levers, ranked by status (room, untracked, fine, no-data), then by their effect's max
-// (none counts 0), then in LEVER_KEYS order (the order they are built in: the sort is stable)
-export const leversOf = (input: {
-  readonly facts: LeverFacts
-  readonly windows: LeverWindows
-  readonly target: Pick<DayTarget, 'protein_g' | 'base_kcal'>
-  // The weight protein is per kg of, with the days it is the mean of
-  readonly weight: { readonly kg: number; readonly from: string; readonly to: string } | null
-}): Array<Lever> => {
-  const { facts, windows, target } = input
+// (none counts 0), then in LEVER_KEYS order (the order they are built in: the sort is stable). In a
+// gain, those that count kcal to lose are left out
+export const leversOf = (input: LeverInput): Array<Lever> => {
+  const { facts, windows, target, phase } = input
   const levers = [
     restDaysLever(facts.active_days, windows.days, target.base_kcal),
     BREAKFAST_LEVER,
     BATCH_COOKING_LEVER,
     FROZEN_VEG_LEVER,
     SNACK_LEVER,
-    proteinLever(input.weight, target.protein_g),
+    proteinLever(input),
     strengthLever(facts.strength_sessions, windows.weeks),
     runningLever(facts.running_km, windows.weeks),
     stepsLever(facts.steps, windows.days),
     sleepLever(facts.nights, windows.nights),
   ]
-  return Arr.sort(levers, ranked)
+  return Arr.sort(
+    Arr.filter(levers, (lever) => phase?.kind !== 'surplus' || lever.kcal_per_day === null),
+    ranked
+  )
 }

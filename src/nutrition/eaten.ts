@@ -1,8 +1,9 @@
-import { Array as Arr, Number as Num, Struct, pipe } from 'effect'
+import { Array as Arr, Number as Num, Record as Rec, Struct, pipe } from 'effect'
 
 import { addDays } from '../days.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
+import { mean, round } from '../numbers.ts'
 import type { FoodRow } from '../tables.ts'
 
 // What the user ate, from the food table (the app's own diary and Yazio's, see food/food.ts and
@@ -84,3 +85,36 @@ export const eatenDays = (
   Arr.makeBy(EATEN_DAYS, (index) =>
     Struct.omit(eatenOn(entries, addDays(today, index - (EATEN_DAYS - 1))), ['meals'])
   )
+
+// Under so many days noted, no mean: it would speak of a few meals
+export const PROTEIN_DAYS = 7
+
+export interface ProteinDays {
+  readonly from: string
+  readonly to: string
+  // The days that count
+  readonly noted: number
+  // Null under PROTEIN_DAYS of them
+  readonly mean_g: number | null
+}
+
+// The protein eaten a day, over the days of a window noted whole enough: each food gives its own, and
+// the kcal reach half of the day's base. A breakfast alone is not a day
+export const proteinDays = (
+  entries: ReadonlyArray<FoodEntry>,
+  { from, to }: { readonly from: string; readonly to: string },
+  baseOf: (day: string) => number
+): ProteinDays => {
+  const counted = pipe(
+    entries,
+    Arr.filter(({ day }) => from <= day && day <= to),
+    Arr.groupBy(({ day }) => day),
+    Rec.toEntries,
+    Arr.flatMap(([day, foods]) => {
+      const { kcal, protein_g, partial } = totalsOf(foods)
+      return Arr.contains(partial, 'protein_g') || kcal < baseOf(day) / 2 ? [] : [protein_g]
+    })
+  )
+  const noted = counted.length
+  return { from, to, noted, mean_g: noted < PROTEIN_DAYS ? null : round(mean(counted), 0) }
+}

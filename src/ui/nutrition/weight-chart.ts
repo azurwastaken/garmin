@@ -238,7 +238,7 @@ export const WeightChart = Html.component({
               ? h.svgText
                   .class('weight-label')
                   .attrs({ x: String(shape.left), y: String(shape.bottom - 6) })
-                  .children(`Ta cible, ${kg(target)}, plus bas`)
+                  .children(`Ta cible, ${kg(target)}, plus ${target > shape.hi ? 'haut' : 'bas'}`)
               : [
                   line('weight-target', shape.target.y),
                   h.svgText

@@ -1,4 +1,4 @@
-import { Schema, SchemaGetter, Array as Arr, Number as Num, Option, Struct } from 'effect'
+import { Schema, SchemaGetter, Array as Arr, Number as Num, Option, Result, Struct } from 'effect'
 
 // The nutrition plan agreed with the coach, without I/O: data/nutrition/plan.json (the source of
 // truth, as every file of data/), read on each request and never copied into SQLite, as the races.
@@ -12,6 +12,7 @@ export const Text = (max: number) =>
 export const Between = (min: number, max: number) =>
   Schema.Finite.check(Schema.isGreaterThanOrEqualTo(min), Schema.isLessThanOrEqualTo(max))
 const Kcal = Schema.Int.check(Schema.isBetween({ minimum: 500, maximum: 6000 }))
+const Kg = Between(30, 250)
 const Range = (min: number, max: number) =>
   Schema.Struct({ min: Between(min, max), max: Between(min, max) }).check(
     Schema.makeFilter((range) => range.min <= range.max || 'min ≤ max')
@@ -22,14 +23,31 @@ export type DayType = (typeof DAY_TYPES)[number]
 
 export const PLAN_PATH = 'nutrition/plan.json'
 
-const PhaseJson = Schema.Struct({
-  kind: Schema.Literals(['deficit', 'maintenance']),
+const SPAN = {
   from: Day,
   // Its last day, included
   to: Day,
   // What ends it (a race)
   label: Schema.optionalKey(Text(120)),
-}).check(Schema.makeFilter((phase) => phase.from <= phase.to || 'phase : from ≤ to'))
+}
+const inOrder = Schema.makeFilter(
+  (phase: { readonly from: string; readonly to: string }) =>
+    phase.from <= phase.to || 'phase : from ≤ to'
+)
+// The gain aimed for, in kg a week: under one, so that a comma lost (« 015 ») never passes
+export const GainJson = Range(0.01, 0.99)
+export type Gain = typeof GainJson.Type
+const PhaseJson = Schema.Union([
+  Schema.Struct({ kind: Schema.Literals(['deficit', 'maintenance']), ...SPAN }).check(inOrder),
+  // A gain has its own kcal, pace and target
+  Schema.Struct({
+    kind: Schema.Literal('surplus'),
+    ...SPAN,
+    base_kcal: Kcal,
+    gain_kg_per_week: GainJson,
+    target_kg: Kg,
+  }).check(inOrder),
+])
 
 export const NutritionPlanJson = Schema.Struct({
   agreed: Day.annotate({ description: 'The day it was agreed, YYYY-MM-DD' }),
@@ -48,9 +66,10 @@ export const NutritionPlanJson = Schema.Struct({
     description: 'Below this loss (kg a week), stalled once the phase is stall_after_days old',
   }),
   stall_after_days: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 365 })),
-  target_kg: Between(30, 250),
+  target_kg: Kg.annotate({ description: 'The weight the deficits aim at; a surplus has its own' }),
   phases: Schema.Array(PhaseJson).annotate({
-    description: 'deficit or maintenance, from and to (included), in date order, never overlapping',
+    description:
+      'deficit, maintenance or surplus (a gain: with its own base_kcal, gain_kg_per_week and target_kg), from and to (included), in date order, never overlapping',
   }),
 }).check(
   Schema.makeFilter(
@@ -104,10 +123,61 @@ export const phaseOn = (phases: ReadonlyArray<Phase>, day: string): Phase | null
 
 // kcal a day without a session asks in a phase: the maintenance's outside every phase, where no
 // deficit was agreed
-export const baseOn = (
-  plan: Pick<NutritionPlan, 'base_kcal'>,
-  phase: Pick<Phase, 'kind'> | null
-): number => plan.base_kcal[phase?.kind ?? 'maintenance']
+export const baseOn = (plan: Pick<NutritionPlan, 'base_kcal'>, phase: Phase | null): number =>
+  phase?.kind === 'surplus' ? phase.base_kcal : plan.base_kcal[phase?.kind ?? 'maintenance']
+
+// Which way a phase takes the weight, and how fast (kg a week)
+export interface Aim {
+  readonly way: 'down' | 'up'
+  readonly pace: { readonly min: number; readonly max: number }
+}
+
+// Null where the weight is to hold, or nothing is agreed
+export const aimOf = (
+  plan: Pick<NutritionPlan, 'loss_kg_per_week'>,
+  phase: Phase | null
+): Aim | null => {
+  if (phase?.kind === 'surplus') {
+    return { way: 'up', pace: phase.gain_kg_per_week }
+  }
+  return phase?.kind === 'deficit' ? { way: 'down', pace: plan.loss_kg_per_week } : null
+}
+
+export interface Target {
+  readonly kg: number
+  readonly way: Aim['way']
+}
+
+// The weight aimed at on a day: the last gain's, until a deficit begins, so that the maintenance after
+// it holds what was reached; else the plan's
+export const targetOn = (
+  plan: Pick<NutritionPlan, 'phases' | 'target_kg'>,
+  day: string
+): Target => {
+  const last = Option.getOrNull(
+    Arr.findLast(plan.phases, ({ kind, from }) => kind !== 'maintenance' && from <= day)
+  )
+  return last?.kind === 'surplus'
+    ? { kg: last.target_kg, way: 'up' }
+    : { kg: plan.target_kg, way: 'down' }
+}
+
+// The plan with the bounds of the gain under way changed, or why not, in French
+export const withGain = (
+  plan: NutritionPlan,
+  gain: Gain,
+  today: string
+): Result.Result<NutritionPlan, string> => {
+  const under = phaseOn(plan.phases, today)
+  return under?.kind === 'surplus'
+    ? Result.succeed({
+        ...plan,
+        phases: Arr.map(plan.phases, (phase) =>
+          phase === under ? { ...under, gain_kg_per_week: gain } : phase
+        ),
+      })
+    : Result.fail('Aucune prise de poids n’est en cours. Elle se convient avec le coach.')
+}
 
 export interface SessionKcal {
   // Null for a planned session that does not say

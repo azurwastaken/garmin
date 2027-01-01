@@ -15,6 +15,9 @@ export const fmt = (value: number | null | undefined, digits = 0) =>
         Str.replace('-', '−')
       )
 
+// +0,2, −1, 0: a change, its rise marked too
+export const signed = (value: number, digits = 0) => `${value > 0 ? '+' : ''}${fmt(value, digits)}`
+
 // −48 %, +3,5 %: a small one keeps its tenth
 export const percentSaid = (percent: number, signed: boolean) => {
   const size = Math.abs(percent)

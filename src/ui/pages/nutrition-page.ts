@@ -7,6 +7,8 @@ import { NUTRITION_SPANS } from '../../api/periods.ts'
 import { dayLabel, fmt, fullDate, unbroken } from '../../format.ts'
 import type { NutritionView } from '../../nutrition/nutrition.ts'
 import { LEAN_WINDOW_DAYS } from '../../nutrition/peak.ts'
+import { aimOf, targetOn } from '../../nutrition/plan.ts'
+import type { Target } from '../../nutrition/plan.ts'
 import { MIN_SLOPE_SPAN_DAYS, MIN_SLOPE_WEIGH_INS } from '../../nutrition/trend.ts'
 import { LineChart } from '../charts/line-chart.ts'
 import { shortDay } from '../charts/shared.ts'
@@ -44,27 +46,29 @@ const summaryOf = (view: NutritionView) => {
         : `dernière pesée ${kg(latest.weight_kg)} le ${dayLabel(latest.day)}`,
       lastMean === null ? null : `moyenne sur 7 jours ${kg(lastMean)}`,
       `tendance : ${trendLine(view.trend)}`,
-      `statut : ${statusText(view.status, view.plan).label}`,
+      `statut : ${statusText(view.status, view.plan, view.phase).label}`,
     ],
     Arr.filter((part) => part !== null),
     Arr.join(', ')
   )
 }
 
-// What is left to the plan's target, from the mean
-const toTarget = (mean: number, target: number) => {
-  const gap = mean - target
-  if (Math.abs(gap) < 0.05) {
-    return `pile sur ta cible de ${kg(target, 1)}`
+// What is left to the day's target from the mean, or by how much it is past it
+const toTarget = (mean: number, target: Target) => {
+  const goal = kg(target.kg, 1)
+  const left = target.way === 'up' ? target.kg - mean : mean - target.kg
+  if (Math.abs(left) < 0.05) {
+    return `pile sur ta cible de ${goal}`
   }
-  return gap > 0
-    ? `encore ${kg(gap)} jusqu’à ${kg(target, 1)}`
-    : `${kg(-gap)} sous ta cible de ${kg(target, 1)}`
+  return left > 0
+    ? `encore ${kg(left)} jusqu’à ${goal}`
+    : `${kg(-left)} ${target.way === 'up' ? 'au-dessus de' : 'sous'} ta cible de ${goal}`
 }
 
 const Hero = <M>(h: Html.H<M>, view: NutritionView) => {
   const mean = lastMeanOf(view)
-  const status = statusText(view.status, view.plan)
+  const status = statusText(view.status, view.plan, view.phase)
+  const target = targetOn(view.plan, view.today)
   return (
     h.section
       // Nothing to draw: the empty block alone, no card around it
@@ -81,21 +85,21 @@ const Hero = <M>(h: Html.H<M>, view: NutritionView) => {
                 )
               )
           : [
-              h.div
-                .class('weight-figure')
-                .children(
-                  h.p.class('hero').children(fmt(mean, 1), h.small('kg')),
-                  h.p
-                    .class('weight-figure-words')
-                    .children(
-                      h.span('moyenne sur 7 jours, '),
-                      h.span(unbroken(toTarget(mean, view.plan.target_kg)))
-                    ),
+              h.div.class('weight-figure').children(
+                h.p.class('hero').children(fmt(mean, 1), h.small('kg')),
+                h.p
+                  .class('weight-figure-words')
+                  .children(
+                    h.span('moyenne sur 7 jours, '),
+                    h.span(unbroken(toTarget(mean, target)))
+                  ),
+                // A gain's paper says it
+                view.phase?.kind !== 'surplus' &&
                   h.span.class('status', status.tone).children(status.label)
-                ),
+              ),
               WeightChart(h, {
                 key: `weight ${view.span}`,
-                props: { days: view.days, target: view.plan.target_kg },
+                props: { days: view.days, target: target.kg },
               }),
               h.ul
                 .class('weight-legend')
@@ -172,8 +176,8 @@ const Peak = <M>(h: Html.H<M>, view: NutritionView) =>
   )
 
 const Method = <M>(h: Html.H<M>, view: NutritionView) => {
-  const { trend, latest, plan } = view
-  const loss = plan.loss_kg_per_week
+  const { trend, latest, plan, phase } = view
+  const { way, pace } = aimOf(plan, phase) ?? { way: 'down', pace: plan.loss_kg_per_week }
   return h.details.children(
     h.summary('Comment c’est calculé'),
     h.p(
@@ -183,10 +187,10 @@ const Method = <M>(h: Html.H<M>, view: NutritionView) => {
     ),
     h.p(
       unbroken(
-        `En déficit, la bande part de ta moyenne au début de la phase et descend de ${fmt(loss.min, 2)} à ${fmt(loss.max, 2)} kg par semaine, le rythme convenu.`
+        `En ${way === 'up' ? 'prise de poids' : 'déficit'}, la bande part de ta moyenne au début de la phase et ${way === 'up' ? 'monte' : 'descend'} de ${fmt(pace.min, 2)} à ${fmt(pace.max, 2)} kg par semaine, le rythme convenu.`
       )
     ),
-    h.p(unbroken(statusText(view.status, plan).advice)),
+    h.p(unbroken(statusText(view.status, plan, phase).advice)),
     h.p(
       latest === null
         ? 'Aucune pesée.'
@@ -227,16 +231,15 @@ export const NutritionPage = Html.component({
   view: (h) => {
     const span = h.props.route.search.days
     const result = h.queries.nutrition
+    const view = AsyncResult.isSuccess(result) ? result.value : null
     return h.main(
       h.div.class('page-head').children(
         h.div(
           h.h1('Poids'),
-          AsyncResult.isSuccess(result) &&
+          view !== null &&
             h.p
               .class('lead')
-              .children(
-                unbroken(weightLead(result.value.status, result.value.trend, result.value.plan))
-              )
+              .children(unbroken(weightLead(view.status, view.trend, view.plan, view.phase)))
         ),
         h.nav
           .class('periods')

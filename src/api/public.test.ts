@@ -1552,6 +1552,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           'peak',
           'period',
           'phase',
+          'protein',
           'status',
           'supplements',
           'target',
@@ -1568,6 +1569,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
         expect(data).toMatchObject({
           eaten: { day: today, logged: false, meals: [] },
           eaten_days: { length: 7 },
+          protein: { from: addDays(today, -28), to: addDays(today, -1), noted: 0, mean_g: null },
           ideas: { kind: 'day', meals: [{ slot: 'breakfast' }, {}, {}, { slot: 'dinner' }] },
           peak: { kind: 'no-weigh-in' },
           supplements: { moments: [], items: [], totals: { nutrients: [] } },

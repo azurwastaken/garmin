@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Layer } from 'effect'
+import { Array as Arr, Effect, Layer } from 'effect'
 import { HtmlLocator, HtmlPlay, ssr } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
@@ -12,6 +12,7 @@ import { leverWindows } from '../../nutrition/levers.ts'
 import { nutritionView } from '../../nutrition/nutrition.ts'
 import type { NutritionView } from '../../nutrition/nutrition.ts'
 import { DEFAULT_PLAN } from '../../nutrition/plan.ts'
+import { TURNING } from '../../nutrition/testing.ts'
 import { dailyWeighIns } from '../../nutrition/trend.ts'
 import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
@@ -22,26 +23,28 @@ import { NutritionPage } from './nutrition-page.ts'
 
 const TODAY = '2026-12-10'
 
-// A weigh-in every other day for four weeks, losing 0.4 kg a week
-const WEIGH_INS = dailyWeighIns(
-  Array.from({ length: 15 }, (_, index) => {
-    const day = addDays(TODAY, -2 * (14 - index))
-    return {
-      time: `${day}T06:00:00.000Z`,
-      day,
-      weight_kg: 72 - (0.4 / 7) * 2 * index,
-      body_fat_pct: 18,
-      muscle_mass_kg: 55,
-    }
-  })
-)
+// A weigh-in every other day for five weeks, up to a day and its weight, at a pace in kg a week
+const weighed = (until: string, kg: number, perWeek: number) =>
+  dailyWeighIns(
+    Arr.makeBy(18, (index) => {
+      const day = addDays(until, -2 * index)
+      return {
+        time: `${day}T06:00:00.000Z`,
+        day,
+        weight_kg: kg - (perWeek / 7) * 2 * index,
+        body_fat_pct: 18,
+        muscle_mass_kg: 55,
+        source: 'WITHINGS',
+      }
+    })
+  )
 
 const viewOf = (change: Partial<Parameters<typeof nutritionView>[0]> = {}): NutritionView =>
   nutritionView({
     plan: DEFAULT_PLAN,
     today: TODAY,
     span: 90,
-    weighIns: WEIGH_INS,
+    weighIns: weighed(TODAY, 70.4, -0.4),
     over: false,
     done: [],
     planned: [],
@@ -59,6 +62,10 @@ const viewOf = (change: Partial<Parameters<typeof nutritionView>[0]> = {}): Nutr
     food: [],
     ...change,
   })
+
+// The same on a day of the plan that turns
+const viewIn = (today: string, weighIns: ReturnType<typeof dailyWeighIns>) =>
+  viewOf({ plan: TURNING, today, weighIns, windows: leverWindows(today) })
 
 // The page at a span, over what the server answers for it
 const pageOf = (answer: Effect.Effect<NutritionView, Refused>, days: 90 | 365 = 90) => {
@@ -182,6 +189,127 @@ describe('NutritionPage', () => {
       // Today's meals, ideas and supplements are /repas'
       yield* play.expect(Locator.text('Idées pour aujourd’hui')).toBeAbsent()
       yield* play.expect(Locator.text('À prendre aujourd’hui')).toBeAbsent()
+    })
+  )
+
+  test.effect('in a gain, says its pace and its bounds on the paper, toward its own target', () =>
+    Effect.gen(function* () {
+      const view = viewIn('2027-01-24', weighed('2027-01-24', 69.4, 0.2))
+      const play = yield* pageOf(Effect.succeed(view)).play
+      yield* play
+        .expect(Locator.className('lead'))
+        .toHaveText('Tu prends 200 g par semaine, c’est ce que tu visais.')
+      yield* play
+        .expect(Locator.className('weight-figure-words'))
+        .toHaveText('moyenne sur 7 jours, encore 0,7 kg jusqu’à 70 kg')
+      // The paper says how it goes: the hero does not say it twice
+      yield* play
+        .expect(Locator.inside(Locator.className('weight-hero'), Locator.className('status')))
+        .toBeAbsent()
+      yield* play
+        .expect(Locator.className('weight-plan'))
+        .toHaveText(
+          'Prise de poidsDans le rythmeTendance +0,2 kg / sem.Intervalle du plan · +0,15 à +0,25 kg par semaineJusqu’au 30 avril, encore 97 jours.Ensuite, maintien du 1er mai au 30 juin.Vers 70 kg. Convenu le 20 décembre 2026 avec le coach.'
+        )
+      yield* play.expect(Locator.text('70\u00A0kg, ta cible')).toExist()
+      yield* play
+        .expect(
+          Locator.attr('aria-label', /tendance : \+0,2 kg \/ semaine, statut : Dans le rythme$/u)
+        )
+        .toExist()
+    })
+  )
+
+  test.effect('in a gain, folds when its target comes, and how its band climbs', () =>
+    Effect.gen(function* () {
+      const view = viewIn('2027-01-24', weighed('2027-01-24', 69.4, 0.2))
+      const play = yield* pageOf(Effect.succeed(view)).play
+      yield* play
+        .expect(Locator.className('weight-peak-levers'))
+        .toHaveText(/Encore [0-9,]+ à [0-9,]+ kg ; le plan ne prévoit pas de perte\./u)
+      yield* play
+        .expect(Locator.className('weight-peak-levers'))
+        .toHaveText(
+          /Cible proche du plan : 70 kg \(moyenne actuelle 69,2 kg\)\. Encore 0,8 kg : 3,1 à 5,1 semaines à 0,15–0,25 kg par semaine, entre le 15 février 2027 et le 1er mars 2027\./u
+        )
+      yield* play
+        .expect(Locator.className('folds'))
+        .toHaveText(
+          /En prise de poids, la bande part de ta moyenne au début de la phase et monte de 0,15 à 0,25 kg par semaine, le rythme convenu\.Entre 0,15 et 0,25 kg pris par semaine, continue ainsi\./u
+        )
+    })
+  )
+
+  test.effect('in a gain not weighed enough yet, says so where its pace will be', () =>
+    Effect.gen(function* () {
+      const view = viewIn('2026-12-28', weighed('2026-12-28', 68.2, 0.2))
+      const play = yield* pageOf(Effect.succeed(view)).play
+      yield* play
+        .expect(Locator.className('weight-plan'))
+        .toHaveText(
+          /^Prise de poidsTendance à venirIl manque encore des pesées pour estimer le rythme\.Intervalle du plan/u
+        )
+      yield* play
+        .expect(Locator.className('weight-plan'))
+        .toHaveText(/Jusqu’au 30 avril 2027, encore 124 jours\./u)
+    })
+  )
+
+  test.effect('tells a weight under its target and one over it, in a gain as in a deficit', () =>
+    Effect.gen(function* () {
+      const cases = [
+        ['2027-01-24', 70.4, 0.2, 'moyenne sur 7 jours, 0,3 kg au-dessus de ta cible de 70 kg'],
+        ['2026-10-20', 67.7, -0.4, 'moyenne sur 7 jours, 0,1 kg sous ta cible de 68 kg'],
+      ] as const
+      for (const [day, kg, perWeek, words] of cases) {
+        const view = viewIn(day, weighed(day, kg, perWeek))
+        const play = yield* pageOf(Effect.succeed(view)).play
+        yield* play.expect(Locator.className('weight-figure-words')).toHaveText(words)
+      }
+    })
+  )
+
+  test.effect('holds the gain’s target in the maintenance after it, the deficits’ before it', () =>
+    Effect.gen(function* () {
+      const after = yield* pageOf(
+        Effect.succeed(viewIn('2027-05-20', weighed('2027-05-20', 69.5, 0)))
+      ).play
+      yield* after
+        .expect(Locator.className('weight-plan'))
+        .toHaveText(
+          'Le planMaintien jusqu’au 30 juin, encore 42 jours.Ensuite, déficit du 10 juillet au 31 août.Vers 70 kg. Convenu le 20 décembre 2026 avec le coach.'
+        )
+      yield* after
+        .expect(Locator.className('weight-figure-words'))
+        .toHaveText('moyenne sur 7 jours, encore 0,5 kg jusqu’à 70 kg')
+      yield* after
+        .expect(Locator.className('weight-peak-levers'))
+        .toHaveText(
+          /70 kg \(moyenne actuelle 69,5 kg\)\. Encore 0,5 kg ; le plan ne prévoit pas de prise\./u
+        )
+
+      const before = yield* pageOf(
+        Effect.succeed(viewIn('2026-12-19', weighed('2026-12-19', 69.5, 0)))
+      ).play
+      yield* before
+        .expect(Locator.className('weight-plan'))
+        .toHaveText(
+          /^Le planMaintien jusqu’au 19 décembre, encore 1 jour\.Ensuite, prise de poids du 20 décembre au 30 avril 2027\.Vers 68 kg, à 0,3 à 0,5 kg de moins par semaine en déficit\./u
+        )
+      yield* before
+        .expect(Locator.className('weight-figure-words'))
+        .toHaveText('moyenne sur 7 jours, encore 1,5 kg jusqu’à 68 kg')
+    })
+  )
+
+  test.effect('says on which side a target too far to draw is', () =>
+    Effect.gen(function* () {
+      const gain = viewIn('2027-01-24', weighed('2027-01-24', 64, 0.2))
+      const climbing = yield* pageOf(Effect.succeed(gain)).play
+      yield* climbing.expect(Locator.text('Ta cible, 70\u00A0kg, plus haut')).toExist()
+      const loss = viewOf({ plan: { ...DEFAULT_PLAN, target_kg: 60 } })
+      const falling = yield* pageOf(Effect.succeed(loss)).play
+      yield* falling.expect(Locator.text('Ta cible, 60\u00A0kg, plus bas')).toExist()
     })
   )
 

@@ -2,11 +2,12 @@ import { String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { DEFAULT_PLAN } from '../../nutrition/plan.ts'
+import { GAIN } from '../../nutrition/testing.ts'
 import type { Status, Trend } from '../../nutrition/trend.ts'
 
-import { statusText, weightLead } from './words.ts'
+import { gainWords, statusText, weightLead } from './words.ts'
 
-const PLAN = { stall_after_days: 21 }
+const DEFICIT = { kind: 'deficit', from: '2026-11-19', to: '2027-01-31' } as const
 
 const measured = (kg_per_week: number): Trend => ({
   kind: 'measured',
@@ -53,7 +54,29 @@ describe('weightLead', () => {
     ],
     ['no-phase', -0.4, 'Tu perds 400 g par semaine. Aucune phase du plan ne couvre aujourd’hui.'],
   ])('%s at %d kg a week', ([status, kg, sentence]) => {
-    expect(said(weightLead(status, measured(kg), PLAN))).toBe(sentence)
+    expect(said(weightLead(status, measured(kg), DEFAULT_PLAN, DEFICIT))).toBe(sentence)
+  })
+
+  test.for<[Status, number, string]>([
+    ['on-track', 0.2, 'Tu prends 200 g par semaine, c’est ce que tu visais.'],
+    [
+      'too-fast',
+      0.34,
+      'Tu prends 340 g par semaine, plus vite que prévu. Mange un peu moins les jours faciles.',
+    ],
+    ['slow', 0.08, 'Tu prends 80 g par semaine, un peu moins que visé. Ça avance quand même.'],
+    [
+      'slow',
+      0.03,
+      'Ton poids est stable, le plan vise plutôt une prise. Ça se rattrape, un jour à la fois.',
+    ],
+    [
+      'slow',
+      -0.2,
+      'Tu perds 200 g par semaine, le plan vise plutôt une prise. Ça se rattrape, un jour à la fois.',
+    ],
+  ])('in a gain, %s at %d kg a week', ([status, kg, sentence]) => {
+    expect(said(weightLead(status, measured(kg), DEFAULT_PLAN, GAIN))).toBe(sentence)
   })
 
   test('asks for weigh-ins before it speaks of a trend', () => {
@@ -61,7 +84,8 @@ describe('weightLead', () => {
       weightLead(
         'too-few',
         { kind: 'too-few', from: '2026-12-10', to: '2026-12-24', weigh_ins: 2 },
-        PLAN
+        DEFAULT_PLAN,
+        DEFICIT
       )
     ).toBe(
       'Pas encore assez de pesées pour une tendance. Pèse-toi le matin, plusieurs fois par semaine.'
@@ -82,12 +106,45 @@ describe('statusText', () => {
 
   // A weight that rises is slow too: the advice says the fact, never « ça avance »
   test('says a slow trend as it is, under the plan’s target', () => {
-    expect(said(statusText('slow', DEFAULT_PLAN).advice)).toBe(
+    expect(said(statusText('slow', DEFAULT_PLAN, DEFICIT).advice)).toBe(
       'Moins de 0,3 kg perdus par semaine, sous la cible du plan.'
     )
   })
 
-  test.for(statuses)('joins no two clauses with a colon, %s', (status) => {
-    expect(statusText(status, DEFAULT_PLAN).advice).not.toMatch(/ : /u)
+  // Nothing of a loss, and too fast is no danger: never `bad`
+  test('speaks of a gain in its own words, by its own bounds', () => {
+    const inGain = (status: Status) => {
+      const { label, tone, advice } = statusText(status, DEFAULT_PLAN, GAIN)
+      return [label, tone, said(advice)]
+    }
+    expect(inGain('on-track')).toStrictEqual([
+      'Dans le rythme',
+      'good',
+      'Entre 0,15 et 0,25 kg pris par semaine, continue ainsi.',
+    ])
+    expect(inGain('too-fast')).toStrictEqual([
+      'Trop vite',
+      'wait',
+      'Plus de 0,25 kg par semaine, le surplus part surtout en graisse. Mange un peu moins les jours faciles.',
+    ])
+    expect(inGain('slow')).toStrictEqual([
+      'Trop lent',
+      'wait',
+      'Moins de 0,15 kg pris par semaine, sous la cible du plan.',
+    ])
+    expect(statusText('too-few', DEFAULT_PLAN, GAIN)).toStrictEqual({
+      ...statusText('too-few', DEFAULT_PLAN, DEFICIT),
+      label: 'Tendance à venir',
+    })
   })
+
+  test.for(statuses)('joins no two clauses with a colon, %s', (status) => {
+    for (const phase of [DEFICIT, GAIN]) {
+      expect(statusText(status, DEFAULT_PLAN, phase).advice).not.toMatch(/ : /u)
+    }
+  })
+})
+
+test('a gain is said by its two bounds, each with its sign', () => {
+  expect(said(gainWords(GAIN.gain_kg_per_week))).toBe('+0,15 à +0,25 kg par semaine')
 })

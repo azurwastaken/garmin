@@ -70,6 +70,7 @@ export const WEIGHT = nutritionView({
         weight_kg: 72 - 0.1 * index,
         body_fat_pct: null,
         muscle_mass_kg: null,
+        source: null,
       }
     })
   ),

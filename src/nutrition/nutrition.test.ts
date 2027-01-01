@@ -1,5 +1,6 @@
 import { expect, layer } from '@effect/vitest'
 import { DateTime, Effect, Layer, String as Str, Array as Arr, Option } from 'effect'
+import { TestClock } from 'effect/testing'
 import { describe, test } from 'vitest'
 
 import { fitRun, put, rows, sql, testLayer } from '../../test/fixtures.ts'
@@ -20,6 +21,7 @@ import {
 } from './nutrition.ts'
 import { DEFAULT_PLAN, PLAN_PATH } from './plan.ts'
 import { SUPPLEMENTS_PATH } from './supplements.ts'
+import { GAIN, TURNING } from './testing.ts'
 import { dailyWeighIns } from './trend.ts'
 
 const TestLayer = testLayer(Nutrition.layer.pipe(Layer.provideMerge(Storage)))
@@ -84,6 +86,7 @@ describe('nutritionView', () => {
           weight_kg: 71,
           body_fat_pct: null,
           muscle_mass_kg: null,
+          source: null,
         }))
       ),
     })
@@ -128,6 +131,7 @@ describe('nutritionView', () => {
           weight_kg: 72,
           body_fat_pct: null,
           muscle_mass_kg: null,
+          source: null,
         },
       ]),
     })
@@ -181,6 +185,18 @@ describe('the day’s target', () => {
     ).toContain('2 170 kcal')
   })
 
+  test.for([
+    // The eve, the first day and the last, then the maintenance after
+    ['2026-12-19', 2170],
+    ['2026-12-20', 2390],
+    ['2027-04-30', 2390],
+    ['2027-05-01', 2170],
+  ] as const)('on %s starts from %i kcal: a gain has its own', ([today, base]) => {
+    const view = nutritionView({ ...QUIET, plan: TURNING, today, done: [run] })
+    expect(view.target).toMatchObject({ base_kcal: base, sessions: { length: 1 } })
+    expect(view.target.kcal).toBeGreaterThan(base)
+  })
+
   test('takes a day of the base as the rest of one no watch measured', () => {
     // 48 minutes of 1 900 kcal: 63
     expect(nutritionView({ ...QUIET, done: [run] }).target.kcal).toBe(2200)
@@ -197,6 +213,55 @@ describe('the day’s target', () => {
       day: { type: 'easy', from: 'done' },
       target: { kcal: 2200, sessions: { length: 1 } },
     })
+  })
+})
+
+describe('the proteins eaten', () => {
+  // A deficit of 1,900 kcal since before the 28 days
+  const losing = { kind: 'deficit', from: '2026-10-01', to: '2027-01-31' } as const
+  const LOSING = { ...QUIET, plan: { ...DEFAULT_PLAN, phases: [losing] } }
+  // A meal of 20 g of protein on each of the seven days before 24 November, and on the day itself
+  const meals = (kcal: number) =>
+    Arr.makeBy(8, (index) => {
+      const day = addDays('2026-11-17', index)
+      return entry({ day, time: `${day} 12:40:00`, meal: 'lunch', kcal, protein_g: 20 })
+    })
+
+  test('are read over the 28 days before, and the lever with them', () => {
+    const view = nutritionView({
+      ...LOSING,
+      food: meals(1000),
+      weighIns: dailyWeighIns([
+        {
+          time: '2026-11-24T06:00:00.000Z',
+          day: '2026-11-24',
+          weight_kg: 70,
+          body_fat_pct: null,
+          muscle_mass_kg: null,
+          source: null,
+        },
+      ]),
+    })
+    expect(view.protein).toStrictEqual({
+      from: '2026-10-27',
+      to: '2026-11-23',
+      noted: 7,
+      mean_g: 20,
+    })
+    expect(
+      Option.getOrUndefined(Arr.findFirst(view.levers, (lever) => lever.key === 'protein'))?.text
+    ).toMatch(/^Tu manges 20 g de protéines par jour en moyenne \(7 jours notés\)/u)
+  })
+
+  test('count a day from half of its base, whatever was run since', () => {
+    const run = { sport: 'running', minutes: 48, km: 8, z45_minutes: 0, calories: 660 }
+    // 950 of 1,900: the day's whole target would ask 1,250
+    expect(nutritionView({ ...LOSING, food: meals(950), done: [run] }).protein.noted).toBe(7)
+    expect(nutritionView({ ...LOSING, food: meals(949) }).protein.noted).toBe(0)
+    // On the gain's own base, 2,390, from the 20th on: the three days before it alone
+    const gaining = { ...GAIN, from: '2026-11-20' }
+    const turned = { ...LOSING.plan, phases: [{ ...losing, to: '2026-11-19' }, gaining] }
+    expect(nutritionView({ ...LOSING, plan: turned, food: meals(1000) }).protein.noted).toBe(3)
   })
 })
 
@@ -370,7 +435,7 @@ layer(TestLayer, { excludeTestServices: true })('Nutrition', (test) => {
           lo: Number((71.5 - 0.5 * weeks).toFixed(2)),
           hi: Number((71.5 - 0.3 * weeks).toFixed(2)),
         })
-        expect(view.latest).toMatchObject({ day: today, weight_kg: 69.5 })
+        expect(view.latest).toMatchObject({ day: today, weight_kg: 69.5, source: 'INDEX_SCALE' })
       })
   )
 
@@ -427,8 +492,17 @@ layer(TestLayer, { excludeTestServices: true })('Nutrition', (test) => {
       yield* putDay(today, 350)
       yield* putDay(addDays(today, -6), 500)
       yield* putDay(addDays(today, -7), 700)
+      // The 28 days of the proteins, enough to count each: the first of them, the one before it
+      yield* putDay(addDays(today, -28), 2000)
+      yield* putDay(addDays(today, -29), 2000)
       yield* Ingest.use((ingest) => ingest.run())
       const view = yield* Nutrition.use((nutrition) => nutrition.view(90))
+      expect(view.protein).toStrictEqual({
+        from: addDays(today, -28),
+        to: addDays(today, -1),
+        noted: 1,
+        mean_g: null,
+      })
       expect(view.eaten).toMatchObject({
         day: today,
         logged: true,
@@ -554,6 +628,49 @@ layer(TestLayer)('the levers’ facts and the supplements’ file', (test) => {
         yield* put(PLAN_PATH, { ...DEFAULT_PLAN, base_kcal: { deficit: 1900 } })
         const { message } = yield* Effect.flip(nutrition.plan)
         expect(message).toContain('["base_kcal"]["maintenance"]')
+      })
+  )
+
+  test.effect('the bounds of the gain under way change alone, in the plan as it is', () =>
+    Effect.gen(function* () {
+      const nutrition = yield* Nutrition
+      yield* TestClock.setTime(Date.parse('2026-12-28T12:00:00.000Z'))
+      const gain_kg_per_week = { min: 0.1, max: 0.2 }
+      const changed = {
+        ...TURNING,
+        phases: Arr.map(TURNING.phases, (phase) =>
+          phase === GAIN ? { ...GAIN, gain_kg_per_week } : phase
+        ),
+      }
+      yield* nutrition.setPlan(TURNING)
+      expect(yield* nutrition.setGain(gain_kg_per_week)).toStrictEqual(changed)
+      expect(yield* nutrition.plan).toStrictEqual({ plan: changed, saved: true })
+      // A plan agreed at the same time is not lost under the one it was read from
+      const next = { ...TURNING, agreed: '2026-12-28' }
+      yield* Effect.all([nutrition.setGain({ min: 0.2, max: 0.3 }), nutrition.setPlan(next)], {
+        concurrency: 'unbounded',
+      })
+      expect(yield* nutrition.plan).toStrictEqual({ plan: next, saved: true })
+    })
+  )
+
+  test.effect(
+    'without a gain under way no bound is written, nor over a file that does not read',
+    () =>
+      Effect.gen(function* () {
+        const nutrition = yield* Nutrition
+        yield* TestClock.setTime(Date.parse('2026-12-19T12:00:00.000Z'))
+        yield* nutrition.setPlan(TURNING)
+        const bounds = { min: 0.1, max: 0.2 }
+        expect(yield* Effect.flip(nutrition.setGain(bounds))).toMatchObject({
+          _tag: 'ChangeRefused',
+          message: 'Aucune prise de poids n’est en cours. Elle se convient avec le coach.',
+        })
+        expect(yield* nutrition.plan).toStrictEqual({ plan: TURNING, saved: true })
+        yield* put(PLAN_PATH, '{"agreed": ""}')
+        expect(yield* Effect.flip(nutrition.setGain(bounds))).toMatchObject({
+          _tag: 'NutritionError',
+        })
       })
   )
 

@@ -1,5 +1,6 @@
-import { fmt } from '../../format.ts'
-import type { NutritionPlan, DayType } from '../../nutrition/plan.ts'
+import { fmt, signed } from '../../format.ts'
+import { aimOf } from '../../nutrition/plan.ts'
+import type { DayType, Gain, NutritionPlan, Phase } from '../../nutrition/plan.ts'
 import { MIN_SLOPE_SPAN_DAYS, MIN_SLOPE_WEIGH_INS } from '../../nutrition/trend.ts'
 import type { Status, Trend } from '../../nutrition/trend.ts'
 
@@ -13,34 +14,46 @@ export const DAY_LABEL: Record<DayType, string> = {
 }
 
 export const kg = (value: number, digits = 1) => `${fmt(value, digits)}\u00A0kg`
-const perWeek = (value: number) => `${fmt(value, 2)} kg / semaine`
 
-// The status as words too, never as a color alone, with the plan's own thresholds
+// A gain's interval: « +0,15 à +0,25 kg par semaine »
+export const gainWords = ({ min, max }: Gain) => `+${fmt(min, 2)} à +${kg(max, 2)} par semaine`
+
+// The status as words too, never as a color alone, with the thresholds of today's phase. A gain too
+// fast is no danger, as a loss is
 export const statusText = (
   status: Status,
-  plan: NutritionPlan
+  plan: NutritionPlan,
+  phase: Phase | null
 ): { readonly label: string; readonly tone: 'good' | 'wait' | 'bad'; readonly advice: string } => {
-  const { min, max } = plan.loss_kg_per_week
+  const aim = aimOf(plan, phase)
+  const gaining = aim?.way === 'up'
+  const { min, max } = aim?.pace ?? plan.loss_kg_per_week
   switch (status) {
     case 'on-track': {
       return {
-        label: 'Dans la cible',
+        label: gaining ? 'Dans le rythme' : 'Dans la cible',
         tone: 'good',
-        advice: `Entre ${fmt(min, 2)} et ${fmt(max, 2)} kg perdus par semaine, continue ainsi.`,
+        advice: `Entre ${fmt(min, 2)} et ${fmt(max, 2)} kg ${gaining ? 'pris' : 'perdus'} par semaine, continue ainsi.`,
       }
     }
     case 'too-fast': {
-      return {
-        label: 'Perte trop rapide',
-        tone: 'bad',
-        advice: `Plus de ${fmt(max, 2)} kg par semaine, tu risques de perdre du muscle et de te blesser. Mange un peu plus les jours faciles.`,
-      }
+      return gaining
+        ? {
+            label: 'Trop vite',
+            tone: 'wait',
+            advice: `Plus de ${fmt(max, 2)} kg par semaine, le surplus part surtout en graisse. Mange un peu moins les jours faciles.`,
+          }
+        : {
+            label: 'Perte trop rapide',
+            tone: 'bad',
+            advice: `Plus de ${fmt(max, 2)} kg par semaine, tu risques de perdre du muscle et de te blesser. Mange un peu plus les jours faciles.`,
+          }
     }
     case 'slow': {
       return {
-        label: 'Plus lent que la cible',
+        label: gaining ? 'Trop lent' : 'Plus lent que la cible',
         tone: 'wait',
-        advice: `Moins de ${fmt(min, 2)} kg perdus par semaine, sous la cible du plan.`,
+        advice: `Moins de ${fmt(min, 2)} kg ${gaining ? 'pris' : 'perdus'} par semaine, sous la cible du plan.`,
       }
     }
     case 'stalled': {
@@ -52,7 +65,7 @@ export const statusText = (
     }
     case 'too-few': {
       return {
-        label: 'Pas assez de pesées',
+        label: gaining ? 'Tendance à venir' : 'Pas assez de pesées',
         tone: 'wait',
         advice: `Il faut au moins ${MIN_SLOPE_WEIGH_INS} pesées et ${MIN_SLOPE_SPAN_DAYS} jours de moyennes sur 7 jours dans la phase pour une tendance fiable. Pèse-toi le matin, plusieurs fois par semaine.`,
       }
@@ -75,9 +88,7 @@ export const statusText = (
 }
 
 export const trendLine = (trend: Trend) =>
-  trend.kind === 'measured'
-    ? `${trend.kg_per_week > 0 ? '+' : ''}${perWeek(trend.kg_per_week)}`
-    : 'pas assez de pesées'
+  trend.kind === 'measured' ? `${signed(trend.kg_per_week, 2)} kg / semaine` : 'pas assez de pesées'
 
 // A pace as said: 280 g, 1 kg, 1,2 kg; rounded to 10 g before the unit is chosen, so 996 g is 1 kg
 const paceOf = (kgPerWeek: number) => {
@@ -92,7 +103,8 @@ const STABLE_KG_PER_WEEK = 0.05
 export const weightLead = (
   status: Status,
   trend: Trend,
-  plan: Pick<NutritionPlan, 'stall_after_days'>
+  plan: Pick<NutritionPlan, 'stall_after_days'>,
+  phase: Phase | null
 ) => {
   if (trend.kind !== 'measured') {
     return 'Pas encore assez de pesées pour une tendance. Pèse-toi le matin, plusieurs fois par semaine.'
@@ -102,19 +114,20 @@ export const weightLead = (
     Math.abs(change) < STABLE_KG_PER_WEEK
       ? 'Ton poids est stable'
       : `Tu ${change < 0 ? 'perds' : 'prends'} ${paceOf(change)} par semaine`
-  // Stable or gaining, while the plan wants a loss: no « ça avance »
-  const losing = change <= -STABLE_KG_PER_WEEK
+  const gaining = phase?.kind === 'surplus'
+  // Stable, or the other way than the plan's: no « ça avance »
+  const ahead = (gaining ? change : -change) >= STABLE_KG_PER_WEEK
   switch (status) {
     case 'on-track': {
       return `${pace}, c’est ce que tu visais.`
     }
     case 'too-fast': {
-      return `${pace}, plus vite que prévu. Mange un peu plus les jours faciles, pour garder ton muscle.`
+      return `${pace}, plus vite que prévu. Mange un peu ${gaining ? 'moins les jours faciles' : 'plus les jours faciles, pour garder ton muscle'}.`
     }
     case 'slow': {
-      return losing
+      return ahead
         ? `${pace}, un peu moins que visé. Ça avance quand même.`
-        : `${pace}, le plan vise plutôt une perte. Ça se rattrape, un jour à la fois.`
+        : `${pace}, le plan vise plutôt une ${gaining ? 'prise' : 'perte'}. Ça se rattrape, un jour à la fois.`
     }
     case 'stalled': {
       return `${pace}, après plus de ${plan.stall_after_days} jours de déficit. C’est le moment d’en parler avec le coach.`
