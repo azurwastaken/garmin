@@ -23,10 +23,11 @@ export const percentSaid = (percent: number, signed: boolean) => {
 }
 
 // Names as said in a sentence: « Withings », « Withings et Strava », « Withings, Strava et Yazio »
-export const namesSaid = (names: ReadonlyArray<string>) =>
+export const namesSaid = (names: ReadonlyArray<string>, link = 'et') =>
   Arr.matchRight(names, {
     onEmpty: () => '',
-    onNonEmpty: (init, last) => (init.length === 0 ? last : `${Arr.join(init, ', ')} et ${last}`),
+    onNonEmpty: (init, last) =>
+      init.length === 0 ? last : `${Arr.join(init, ', ')} ${link} ${last}`,
   })
 
 // A count and its word, with an s past one

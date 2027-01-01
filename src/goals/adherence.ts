@@ -263,6 +263,13 @@ export interface CalendarWeek extends ShownWeek {
 // It has all it asks: nothing more to do of it
 export const isHeld = ({ done, due }: Rate) => due > 0 && done >= due
 
+// Whether its week still asks for it on the last of its days
+export const isAsked = ({
+  days,
+  this_week: week,
+}: Pick<ActionAdherence, 'days' | 'this_week'>): boolean =>
+  Option.exists(Arr.last(days), ({ state }) => state === 'open') && !isHeld(week.rate)
+
 // Amounts added up, against what was asked, in the dose's unit
 export interface Volume {
   readonly done: number

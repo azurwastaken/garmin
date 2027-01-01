@@ -7,7 +7,7 @@ import { addDays } from '../days.ts'
 import { daysIn, judgedOf } from './adherence.ts'
 import type { Judged, Known } from './adherence.ts'
 import type { Action, Dose, Goal, Method, SkipReason } from './goal.ts'
-import { causesOf, frontOf, leverOf, momentOf, skipAskOf } from './levers.ts'
+import { causesOf, cueOver, frontOf, leverOf, momentOf, skipAskOf } from './levers.ts'
 import type { Front, Lever } from './levers.ts'
 import {
   DOSE,
@@ -182,6 +182,25 @@ describe('the moment a cue names', () => {
     ['quand je pose mes clés', null],
   ] as const)('%s: %s', ([cue, expected]) => {
     expect(momentOf(cue)).toBe(expected)
+  })
+
+  test.for([
+    ['après le café', '11:00'],
+    ['à 8h', '11:00'],
+    ['après le déjeuner', '17:00'],
+    ['à midi', '17:00'],
+    ['à 11 h 30', '17:00'],
+    ['à 14h', '17:00'],
+    ['après le dîner', '20:00'],
+    ['au coucher', '20:00'],
+    ['le soir', '20:00'],
+    // Never before the clock it says
+    ['à 21 h', '21:00'],
+    ['à 22h30', '22:30'],
+    // It names none: the day is its own
+    ['quand je pose mes clés', '20:00'],
+  ] as const)('%s: over at %s', ([cue, expected]) => {
+    expect(cueOver(cue)).toBe(expected)
   })
 })
 

@@ -231,7 +231,6 @@ export const dayInput = (situation: Situation): DayInput => {
   const plan = situation.plan ?? planned()
   const lastNight = situation.night === undefined ? night() : situation.night
   const activities = situation.activities ?? []
-  const today = Arr.filter(situation.planned ?? [], (row) => row.day === DAY)
   const morning = morningOf({
     day: DAY,
     readings: situation.readings ?? readings(),
@@ -240,7 +239,7 @@ export const dayInput = (situation: Situation): DayInput => {
     painNotes: situation.pains ?? [],
     catalog: Arr.isReadonlyArrayEmpty(situation.pains ?? []) ? null : anatomyCatalog,
     statuses: situation.statuses ?? [],
-    planned: Arr.map(today, (row, index) => ({ ...row, id: index + 1 })),
+    planned: Arr.map(situation.planned ?? [], (row, index) => ({ ...row, id: index + 1 })),
     done: Arr.filter(activities, (done) => done.day === DAY),
     z4FloorBpm: 160,
     strength: null,

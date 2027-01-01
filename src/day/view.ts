@@ -4,7 +4,7 @@ import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import type { CaffeineToday } from '../caffeine/kinetics.ts'
 import { addDays, daysBetween, minuteOf, parisInstant, parisWall } from '../days.ts'
 import { clock, hours, longDay, sessionName } from '../format.ts'
-import { isDone, isHeld } from '../goals/adherence.ts'
+import { isAsked, isDone } from '../goals/adherence.ts'
 import { amountWords } from '../goals/goal.ts'
 import type { Dose } from '../goals/goal.ts'
 import type { GoalView } from '../goals/plans.ts'
@@ -87,7 +87,7 @@ const playerOf = (
 }
 
 // Today's sessions not done yet, each with the morning's decision, which reads them in that order
-const leftOf = (morning: Morning) =>
+export const leftOf = (morning: Morning) =>
   Arr.map(
     Arr.filter(morning.today.sessions, (session) => !session.done),
     (session, index) => ({ session, decided: morning.decision.sessions[index] })
@@ -219,8 +219,7 @@ const actionsOf = (
         pipe(
           Arr.last(days),
           Option.filter(
-            ({ day, state }) =>
-              day === today && (isDone(state) || (state === 'open' && !isHeld(this_week.rate)))
+            ({ day, state }) => day === today && (isDone(state) || isAsked({ days, this_week }))
           ),
           Option.match({
             onNone: () => [],
@@ -253,7 +252,7 @@ const goalOf = (goal: GoalView): DayGoal => {
 
 const byDate = Order.mapInput(Order.String, (race: DayRace) => race.date)
 
-const raceOf = (races: ReadonlyArray<ListedRace>, today: string): DayRace | null =>
+export const raceOf = (races: ReadonlyArray<ListedRace>, today: string): DayRace | null =>
   pipe(
     races,
     Arr.flatMap((race): Array<DayRace> =>

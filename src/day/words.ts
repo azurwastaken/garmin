@@ -19,6 +19,9 @@ export const lengthWords = (minutes: number) => Str.replace(/ 00$/u, '')(minutes
 // Minutes in a day
 export const DAY = 24 * 60
 
+// The evening: a session left is not one to start any more, and what is left to tick is said
+export const EVENING = '20:00'
+
 // Where the day starts, in minutes after midnight: a bedtime past midnight is the evening's
 const DAWN = 5 * 60
 

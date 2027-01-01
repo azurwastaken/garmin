@@ -13,7 +13,7 @@ import { AppRoute, goalHref } from '../ui/routes.ts'
 
 import type { DoseToday, Moment, MomentKind, MomentPlace, MomentState } from './day.ts'
 import type { WeekActivity } from './week.ts'
-import { dayMinute, dayOrder, minutesSaid } from './words.ts'
+import { dayMinute, dayOrder, EVENING, minutesSaid } from './words.ts'
 
 // The day's moments, without I/O: what was done, what is late, what comes, each at its hour when it
 // has one, and the one that is now (nowOf). Every list is the caller's: a part of the app that is
@@ -89,8 +89,8 @@ export interface MomentsInput {
 const NEAR_BEFORE = 120
 const NEAR_AFTER = 30
 const BED_BEFORE = 90
-// 20:00 on the day's axis: past it, a session left is not one to start
-const SESSION_UNTIL = dayMinute('20:00')
+// On the day's axis: past it, a session left is not one to start
+const SESSION_UNTIL = dayMinute(EVENING)
 
 // What nowOf reads of a moment; open: it can be now (a session the morning does not rest, the
 // meal whose window it is and not noted)
