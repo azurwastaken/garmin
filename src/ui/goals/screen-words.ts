@@ -9,6 +9,7 @@ import type { GoalView } from '../../goals/plans.ts'
 import type { Figure, Kind, Series } from '../../goals/screen.ts'
 import { share } from '../day/figures.ts'
 import type { IconName } from '../kit/icons.ts'
+import type { ScreenSaid } from '../routes.ts'
 
 import { dated, estimateWords, reaches } from './coach-words.ts'
 import { percentWords, withUnit } from './words.ts'
@@ -41,6 +42,15 @@ export const SERIES: Readonly<Record<Series, string>> = {
   regularity: 'Régularité',
   volume: 'Volume',
   measure: 'Mesure',
+}
+
+// What was just done to a goal's screen, from where it is arranged
+export const SAID: Readonly<
+  Record<ScreenSaid, { readonly words: string; readonly icon: IconName }>
+> = {
+  applied: { words: 'Écran appliqué.', icon: 'circle-check' },
+  replaced: { words: 'Écran remplacé.', icon: 'circle-check' },
+  changed: { words: 'Cet écran a changé ailleurs.', icon: 'circle-alert' },
 }
 
 type Counted = Pick<GoalView, 'by' | 'measure' | 'pace'>
