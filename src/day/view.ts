@@ -1,4 +1,4 @@
-import { Array as Arr, DateTime, Option, Order, Result, String as Str, pipe } from 'effect'
+import { Array as Arr, DateTime, Option, Order, String as Str, pipe } from 'effect'
 
 import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import type { CaffeineToday } from '../caffeine/kinetics.ts'
@@ -28,6 +28,7 @@ import { actionMoment, momentsOf } from './moments.ts'
 import type { ActionToday, SessionToDo } from './moments.ts'
 import { painAskOf } from './pain-ask.ts'
 import { restSaid } from './rest.ts'
+import type { Rested } from './rest.ts'
 import { weekOf } from './week.ts'
 import { minutesSaid } from './words.ts'
 
@@ -170,13 +171,18 @@ const sessionsOf = ({ kept, morning }: DayInput, proposal: boolean): Array<Sessi
     }
   )
 
-// The morning's decision as the home says it: a rest in the home's words, anything else in its own
+// The morning's decision as the home says it: a red light's rest or an illness's, which are every
+// session's, in the home's words, anything else in its own
 const decisionOf = ({ kept, morning }: DayInput) => {
-  const [[mine], others] = Arr.partition(leftOf(morning), (left) =>
-    isKept(left, kept) ? Result.succeed(left.session) : Result.fail(left.decided)
-  )
-  const advised = Arr.filter(others, (decided) => decided !== undefined)
-  return restSaid(mine, advised, morning.day) ?? [`${morning.decision.text}.`]
+  const rested = Arr.flatMap(leftOf(morning), (left): ReadonlyArray<Rested> => {
+    const { decided } = left
+    return decided?.rule === 'red' || decided?.rule === 'ill'
+      ? [{ ...decided, kept: isKept(left, kept) }]
+      : []
+  })
+  return Arr.isReadonlyArrayEmpty(rested)
+    ? [`${morning.decision.text}.`]
+    : restSaid(rested, morning)
 }
 
 // What makes a day hard

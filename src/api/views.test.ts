@@ -215,18 +215,20 @@ layer(testLayer(Services))('the answer to the morning’s draft', (it) => {
   const entryBefore = (closed: boolean) =>
     put(LOG, [{ at: `${MONDAY}T07:00:00.000Z`, reason: 'morning', went: { kind: 'app' }, closed }])
 
-  // 08:00 in Paris, the coach's draft of the run on the home
-  const morning = Effect.gen(function* () {
-    yield* at(`${MONDAY}T07:00:00Z`)
-    yield* withParts('today')
-    yield* nights(MONDAY)
-    yield* redNight(MONDAY)
-    yield* put(LOG, [])
-    yield* inCalendar(RUN, LIFT)
-    const coach = yield* Proactive
-    yield* coach.save({ ...DEFAULT_PREFS, mode: 'drafts' })
-    yield* coach.look
-  })
+  // 08:00 in Paris, the coach's draft of the first one on the home
+  const morningWith = (...sessions: Parameters<typeof calendar>[1]) =>
+    Effect.gen(function* () {
+      yield* at(`${MONDAY}T07:00:00Z`)
+      yield* withParts('today')
+      yield* nights(MONDAY)
+      yield* redNight(MONDAY)
+      yield* put(LOG, [])
+      yield* inCalendar(...sessions)
+      const coach = yield* Proactive
+      yield* coach.save({ ...DEFAULT_PREFS, mode: 'drafts' })
+      yield* coach.look
+    })
+  const morning = morningWith(RUN, LIFT)
   // The home: its decision, each session's line, the coach's messages
   const home = Effect.map(day, ({ anytime, brief, coach }) => ({
     decision: Arr.join(Option.getOrThrow(Arr.last(brief.lines)) as ReadonlyArray<string>, ''),
@@ -313,6 +315,32 @@ layer(testLayer(Services))('the answer to the morning’s draft', (it) => {
       // Nothing is said for it, and it is all there a quarter of an hour later
       yield* at(`${MONDAY}T07:15:00Z`)
       yield* Proactive.use((coach) => coach.look)
+      expect(yield* home).toStrictEqual(expected)
+    })
+  )
+
+  // The only session of the day
+  it.effect.each([
+    {
+      name: 'moved, the only one of the day',
+      today: [RUN],
+      play: Effect.andThen(inCalendar(MOVED), CLOSE),
+      expected: { decision: 'Repos complet aujourd’hui.', lines: NONE, coach: NONE },
+    },
+    {
+      name: 'the draft closed, and the only one of the day still there',
+      today: [RUN],
+      play: CLOSE,
+      expected: {
+        decision: 'Repos conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain.',
+        lines: ['Sortie longue · Report conseillé · demain'],
+        coach: NONE,
+      },
+    },
+  ])('is of one alone: $name', ({ expected, play, today }) =>
+    Effect.gen(function* () {
+      yield* morningWith(...today)
+      yield* play
       expect(yield* home).toStrictEqual(expected)
     })
   )

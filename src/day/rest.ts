@@ -2,62 +2,88 @@ import { Array as Arr, Result } from 'effect'
 
 import { addDays } from '../days.ts'
 import { longDay, namesSaid, quoted, sessionName } from '../format.ts'
-import { sessionSaid } from '../morning/decision.ts'
+import { KIND_LABEL, sessionSaid } from '../morning/decision.ts'
 import type { SessionDecision } from '../morning/decision.ts'
+import type { Morning } from '../morning/morning.ts'
 
-// What the home says of a rest the morning advises, without I/O: its sentences are all here. The
-// morning's own (decision.ts) is left to those who say it as it is.
+// What the home says of a day the morning rests whole (a red light, an illness), without I/O: its
+// sentences are all here, put together by what each session left can do. The morning's own (decision.ts)
+// is left to those who say it as it is.
 
-type Named = Pick<SessionDecision, 'name' | 'kind'>
+// One of today's sessions left; kept: its owner keeps it today against the advice
+export interface Rested extends Pick<SessionDecision, 'kind' | 'move_to' | 'name'> {
+  readonly kept: boolean
+}
+type Sessions = ReadonlyArray<Rested>
+type Today = Pick<Morning, 'day' | 'status'>
 
 // Before what can be done; an illness said above it says the rest already (brief.ts)
 export const REST_ADVISED = 'Repos conseillé. '
 
 // As its row names it
-const nameOf = ({ name }: Named) => quoted(sessionName(name))
+const nameOf = ({ name }: Rested) => quoted(sessionName(name))
 
-// A session kept today against the advice: by its kind beside another, by its name when they are of the
-// same kind
-const stillPlanned = (kept: Named, others: ReadonlyArray<Named>) => {
+// A session kept: by its kind beside another, by its name when they are of the same kind
+const stillPlanned = (kept: Rested, others: Sessions) => {
   const mine = Arr.some(others, ({ kind }) => kind === kept.kind)
     ? `La séance ${nameOf(kept)}`
     : `Ta ${Arr.isReadonlyArrayEmpty(others) ? 'séance' : sessionSaid(kept.kind)}`
   return `${mine} est toujours prévue aujourd’hui. Le repos reste conseillé.`
 }
 
-// « Tu peux reporter « Sortie longue » à demain et sauter « Footing ». »
-const canDo = (sessions: ReadonlyArray<SessionDecision>, today: string) => {
-  const [moved, skipped] = Arr.partition(sessions, (session) => {
-    const to = session.move_to
-    return to === null
-      ? Result.fail(session)
-      : Result.succeed(
-          `${nameOf(session)} ${to === addDays(today, 1) ? 'à demain' : `au ${longDay(to)}`}`
-        )
-  })
-  const ways = [
-    ...(Arr.isReadonlyArrayEmpty(moved) ? [] : [`reporter ${namesSaid(moved)}`]),
-    ...(Arr.isReadonlyArrayEmpty(skipped) ? [] : [`sauter ${namesSaid(Arr.map(skipped, nameOf))}`]),
-  ]
-  // An easy one is skipped for what it is, any other for want of a day
-  const why = Arr.some(skipped, ({ kind }) => kind !== 'easy')
-    ? ', aucun jour libre sûr cette semaine'
-    : ''
-  return `Tu peux ${namesSaid(ways)}${why}.`
+// What one put off waits for: the day the morning names, or the end of an illness that has none yet;
+// null: it is skipped
+const whenOf = ({ kind, move_to: to }: Rested, { day, status }: Today) => {
+  if (to !== null) {
+    return to === addDays(day, 1) ? 'à demain' : `au ${longDay(to)}`
+  }
+  const isOpen = status?.kind === 'ill' && status.to === undefined
+  return isOpen && kind !== 'easy' ? 'quand tu iras mieux' : null
 }
 
-// The sentence of today's sessions left, `kept` the one that stays against the advice; null: no answer
-// yet and nothing that can move, the morning's own words say it
-export const restSaid = (
-  kept: Named | undefined,
-  others: ReadonlyArray<SessionDecision>,
-  today: string
-): ReadonlyArray<string> | null => {
-  if (kept !== undefined) {
-    const still = stillPlanned(kept, others)
-    return [Arr.isReadonlyArrayEmpty(others) ? still : `${still} ${canDo(others, today)}`]
+// « pour le renfo »: those without a day by their kinds, when these tell them from the others left
+const whose = (full: Sessions, left: Sessions) => {
+  const isOnlyOne = ({ kind }: Rested) => Arr.filter(left, (one) => one.kind === kind).length === 1
+  const kinds = Arr.map(
+    full,
+    ({ kind }) => `pour ${kind === 'strength' ? 'le' : 'la'} ${KIND_LABEL[kind]}`
+  )
+  return Arr.every(full, isOnlyOne) ? ` ${namesSaid(kinds, 'ni')}` : ''
+}
+
+// « Tu peux reporter « Sortie longue » à demain et sauter « Footing ». »
+const canDo = (others: Sessions, left: Sessions, today: Today) => {
+  const [putOff, skipped] = Arr.partition(others, (session) => {
+    const when = whenOf(session, today)
+    return when === null ? Result.fail(session) : Result.succeed({ name: nameOf(session), when })
+  })
+  // Those that wait for the same thing say it once
+  const waits = Arr.map([...Map.groupBy(putOff, ({ when }) => when)], ([when, same]) => {
+    const names = Arr.map(same, ({ name }) => name)
+    return `${namesSaid(names)} ${when}`
+  })
+  const ways = [
+    ...(Arr.isReadonlyArrayEmpty(waits) ? [] : [`reporter ${namesSaid(waits)}`]),
+    ...(Arr.isReadonlyArrayEmpty(skipped) ? [] : [`sauter ${namesSaid(Arr.map(skipped, nameOf))}`]),
+  ]
+  const can = `Tu peux ${Arr.join(ways, putOff.length > 1 ? ', et ' : ' et ')}.`
+  // An easy one is skipped for what it is, any other for want of a day
+  const full = Arr.filter(skipped, ({ kind }) => kind !== 'easy')
+  if (Arr.isReadonlyArrayEmpty(full)) {
+    return can
   }
-  return Arr.some(others, ({ move_to }) => move_to !== null)
-    ? [REST_ADVISED, canDo(others, today)]
-    : null
+  const which = full.length < others.length ? whose(full, left) : ''
+  return `${can} Aucun autre créneau ne convient cette semaine${which}.`
+}
+
+// What is said of the sessions left, in the calendar's order
+export const restSaid = (left: Sessions, today: Today): ReadonlyArray<string> => {
+  const [[kept], others] = Arr.partition(left, (session) =>
+    session.kept ? Result.succeed(session) : Result.fail(session)
+  )
+  if (kept === undefined) {
+    return [REST_ADVISED, canDo(others, left, today)]
+  }
+  const still = stillPlanned(kept, others)
+  return [Arr.isReadonlyArrayEmpty(others) ? still : `${still} ${canDo(others, left, today)}`]
 }

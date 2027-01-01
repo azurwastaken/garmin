@@ -205,7 +205,7 @@ export interface SessionDecision {
 
 export interface Decision {
   readonly action: Action
-  // The line Claude says, and the home but for a rest, which it says in its own words (day/rest.ts)
+  // The line Claude says, and the home but for a day of rest, which it says in its own words (day/rest.ts)
   readonly text: string
   readonly why: ReadonlyArray<string>
   readonly sessions: ReadonlyArray<SessionDecision>

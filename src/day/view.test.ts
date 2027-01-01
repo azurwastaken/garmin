@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { anatomyCatalog } from '../../test/fixtures.ts'
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
+import { quoted, sessionName } from '../format.ts'
 import { goalView } from '../goals/testing.ts'
 import { bodyHistory } from '../journal/history.ts'
 import type { Thing } from '../memory/thing.ts'
@@ -112,7 +113,7 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
     [
       'Bonjour.',
       'Tu as dormi 7 h 21, mais ton corps demande du repos.',
-      'Repos, saute cette séance facile.',
+      'Repos conseillé. Tu peux sauter «\u00A0Footing 45’\u00A0».',
     ],
   ],
   [
@@ -141,7 +142,11 @@ const CASES: ReadonlyArray<readonly [string, Situation, ReadonlyArray<string>]> 
       statuses: [{ from: '2026-12-06', kind: 'ill', note: 'Rhume' }],
       planned: [session('Footing 45’')],
     },
-    ['Bonjour.', 'Tu es malade, le repos passe avant tout.', 'Repos, saute cette séance facile.'],
+    [
+      'Bonjour.',
+      'Tu es malade, le repos passe avant tout.',
+      'Tu peux sauter «\u00A0Footing 45’\u00A0».',
+    ],
   ],
   [
     'injured',
@@ -1261,12 +1266,14 @@ describe('a rest in the home’s words, and a session kept against it', () => {
   // Two hard ones, never on two days that follow; the first with the day Garmin's plan put in its name
   const THRESHOLD = { ...session('Seuil 3×10 - lun 07/12', { minutes: 50 }), id: 14 }
   const HILLS = { ...session('Côtes courtes', { minutes: 40 }), id: 15 }
-  // A run each day after tomorrow: one free day in the week, the first session's
-  const FULL = Arr.makeBy(6, (index) => ({
-    ...session('Footing'),
-    id: 20 + index,
-    day: addDays(DAY, 2 + index),
-  }))
+  const TOMORROW = addDays(DAY, 1)
+  // A run on every day of the week to come but these, in days from now
+  const busyBut = (...free: ReadonlyArray<number>) =>
+    Arr.map(Arr.difference(Arr.range(1, 7), free), (offset) => ({
+      ...session('Footing'),
+      id: 20 + offset,
+      day: addDays(DAY, offset),
+    }))
   const keeping = (kept: number | null, situation: Partial<Situation>) =>
     dayViewOf({ ...dayInput({ clock: '12:30', readings: RED, ...situation }), kept })
   const linesOf = (view: ReturnType<typeof keeping>) =>
@@ -1359,34 +1366,106 @@ describe('a rest in the home’s words, and a session kept against it', () => {
       ['Sortie longue · 1 h 15', 'Footing · Repos conseillé'],
     ],
     [
-      'none, one to move beside one without a free day',
-      inCalendar(RUN, LIFT, ...FULL),
+      'none, two to move beside an easy one',
+      inCalendar(RUN, LIFT, EASY),
       null,
-      'Repos conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain et sauter «\u00A0Renfo B\u00A0», aucun jour libre sûr cette semaine.',
+      'Repos conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain et «\u00A0Renfo B\u00A0» au mercredi 9 décembre, et sauter «\u00A0Footing\u00A0».',
+      [
+        'Sortie longue · Report conseillé · demain',
+        'Renfo B · Report conseillé · mercredi 9 décembre',
+        'Footing · Repos conseillé',
+      ],
+    ],
+    // No day is left: why it is skipped, and for which when the sentence has another
+    [
+      'none, one to move beside one without a free day',
+      inCalendar(RUN, LIFT, ...busyBut(1)),
+      null,
+      'Repos conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain et sauter «\u00A0Renfo B\u00A0». Aucun autre créneau ne convient cette semaine pour le renfo.',
       ['Sortie longue · Report conseillé · demain', 'Renfo B · Repos conseillé'],
     ],
     [
       'the one to move beside one without a free day',
-      inCalendar(RUN, LIFT, ...FULL),
+      inCalendar(RUN, LIFT, ...busyBut(1)),
       11,
-      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux sauter «\u00A0Renfo B\u00A0», aucun jour libre sûr cette semaine.',
+      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux sauter «\u00A0Renfo B\u00A0». Aucun autre créneau ne convient cette semaine.',
       ['Sortie longue · 1 h 15', 'Renfo B · Repos conseillé'],
     ],
-    // The morning's own words
     [
-      'none, and nothing to move',
-      inCalendar(EASY, LIFT, { ...EASY, id: 19, day: addDays(DAY, 1) }, ...FULL),
+      'none, one to move beside a hard one without a free day',
+      inCalendar(RUN, THRESHOLD, ...busyBut(1)),
       null,
-      'Footing : repos, saute cette séance facile · Renfo B : repos, saute-la, aucun jour libre sûr cette semaine.',
+      'Repos conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain et sauter «\u00A0Seuil 3×10\u00A0». Aucun autre créneau ne convient cette semaine pour la séance de qualité.',
+      ['Sortie longue · Report conseillé · demain', 'Seuil 3×10 · Repos conseillé'],
+    ],
+    // Its kind would not say which of the two
+    [
+      'none, one to move beside one of its kind without a free day',
+      inCalendar(THRESHOLD, HILLS, ...busyBut(1)),
+      null,
+      'Repos conseillé. Tu peux reporter «\u00A0Seuil 3×10\u00A0» à demain et sauter «\u00A0Côtes courtes\u00A0». Aucun autre créneau ne convient cette semaine.',
+      ['Seuil 3×10 · Report conseillé · demain', 'Côtes courtes · Repos conseillé'],
+    ],
+    [
+      'the first of one kind with one without a free day, beside another to move',
+      inCalendar(THRESHOLD, RUN, HILLS, ...busyBut(1, 4)),
+      14,
+      'La séance «\u00A0Seuil 3×10\u00A0» est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» au vendredi 11 décembre et sauter «\u00A0Côtes courtes\u00A0». Aucun autre créneau ne convient cette semaine.',
+      [
+        'Seuil 3×10 · 50 min',
+        'Sortie longue · Report conseillé · vendredi 11 décembre',
+        'Côtes courtes · Repos conseillé',
+      ],
+    ],
+    [
+      'none, an easy one',
+      inCalendar(EASY),
+      null,
+      'Repos conseillé. Tu peux sauter «\u00A0Footing\u00A0».',
+      ['Footing · Repos conseillé'],
+    ],
+    [
+      'none, one without a free day',
+      inCalendar(LIFT, ...busyBut()),
+      null,
+      'Repos conseillé. Tu peux sauter «\u00A0Renfo B\u00A0». Aucun autre créneau ne convient cette semaine.',
+      ['Renfo B · Repos conseillé'],
+    ],
+    [
+      'none, two without a free day',
+      inCalendar(RUN, LIFT, ...busyBut()),
+      null,
+      'Repos conseillé. Tu peux sauter «\u00A0Sortie longue\u00A0» et «\u00A0Renfo B\u00A0». Aucun autre créneau ne convient cette semaine.',
+      ['Sortie longue · Repos conseillé', 'Renfo B · Repos conseillé'],
+    ],
+    [
+      'none, an easy one beside one without a free day',
+      inCalendar(EASY, LIFT, ...busyBut()),
+      null,
+      'Repos conseillé. Tu peux sauter «\u00A0Footing\u00A0» et «\u00A0Renfo B\u00A0». Aucun autre créneau ne convient cette semaine pour le renfo.',
       ['Footing · Repos conseillé', 'Renfo B · Repos conseillé'],
+    ],
+    [
+      'none, an easy one beside two without a free day',
+      inCalendar(RUN, EASY, LIFT, ...busyBut()),
+      null,
+      'Repos conseillé. Tu peux sauter «\u00A0Sortie longue\u00A0», «\u00A0Footing\u00A0» et «\u00A0Renfo B\u00A0». Aucun autre créneau ne convient cette semaine pour la sortie longue ni pour le renfo.',
+      ['Sortie longue · Repos conseillé', 'Footing · Repos conseillé', 'Renfo B · Repos conseillé'],
     ],
     // Another entry of the calendar once moved
     [
       'moved since from another window',
-      inCalendar(LIFT, { ...RUN, id: 33, day: addDays(DAY, 1) }),
+      inCalendar(LIFT, { ...RUN, id: 33, day: TOMORROW }),
       11,
       'Repos conseillé. Tu peux reporter «\u00A0Renfo B\u00A0» au mercredi 9 décembre.',
       ['Renfo B · Report conseillé · mercredi 9 décembre'],
+    ],
+    [
+      'the only one, moved since',
+      inCalendar({ ...RUN, id: 33, day: TOMORROW }),
+      11,
+      'Repos complet aujourd’hui.',
+      [],
     ],
     [
       'erased since on Garmin',
@@ -1426,21 +1505,44 @@ describe('a rest in the home’s words, and a session kept against it', () => {
       'Ton tendon rotulien droit est à 3 sur 10.',
       kept,
     ])
+    // Without an end either, a trip is no illness to get over
+    const none = said(keeping(null, { ...inCalendar(LIFT, ...busyBut()), statuses }).brief)
+    expect(none).toStrictEqual([
+      'Bonjour.',
+      'Tu es en voyage.',
+      'Repos conseillé. Tu peux sauter «\u00A0Renfo B\u00A0». Aucun autre créneau ne convient cette semaine.',
+    ])
   })
 
-  // An illness says the rest: the decision goes to its moves, unless a race has taken its place
-  const ill = (to: string) => ({
-    statuses: [{ from: DAY, to, kind: 'ill' as const, note: 'Rhume' }],
+  // An illness says the rest: the decision goes to what can be done, unless a race has taken its place
+  const ill = (to?: string) => ({
+    statuses: [
+      { from: DAY, kind: 'ill' as const, note: 'Rhume', ...(to === undefined ? {} : { to }) },
+    ],
   })
-  const moves =
+  const ILL = 'Tu es malade, le repos passe avant tout.'
+  const RACE = 'Demain, Ronde des Cratères, 26,3 km.'
+  const races = [raceOn(TOMORROW)]
+  const dated =
     'Tu peux reporter «\u00A0Sortie longue\u00A0» au jeudi 10 décembre et sauter «\u00A0Footing\u00A0».'
+  const open =
+    'Tu peux reporter «\u00A0Sortie longue\u00A0» quand tu iras mieux et sauter «\u00A0Footing\u00A0».'
   test.for<[string, Partial<Situation>, string]>([
-    ['the morning', { clock: '07:42' }, `Tu es malade, le repos passe avant tout. ${moves}`],
-    ['the afternoon', {}, `Tu es malade, le repos passe avant tout. ${moves}`],
+    ['the morning', { clock: '07:42' }, `${ILL} ${dated}`],
+    ['the afternoon', {}, `${ILL} ${dated}`],
+    ['the morning before a race', { clock: '07:42', races }, `${ILL} ${RACE} ${dated}`],
+    ['the afternoon before a race', { races }, `${RACE} Repos conseillé. ${dated}`],
+    ['without an end', ill(), `${ILL} ${open}`],
+    ['without an end, before a race', { races, ...ill() }, `${RACE} Repos conseillé. ${open}`],
     [
-      'the afternoon before a race',
-      { races: [raceOn(addDays(DAY, 1))] },
-      `Demain, Ronde des Cratères, 26,3 km. Repos conseillé. ${moves}`,
+      'without an end, two to put off',
+      { ...inCalendar(RUN, LIFT, EASY), ...ill() },
+      `${ILL} Tu peux reporter «\u00A0Sortie longue\u00A0» et «\u00A0Renfo B\u00A0» quand tu iras mieux, et sauter «\u00A0Footing\u00A0».`,
+    ],
+    [
+      'an end past the week',
+      ill(addDays(DAY, 8)),
+      `${ILL} Tu peux sauter «\u00A0Sortie longue\u00A0» et «\u00A0Footing\u00A0». Aucun autre créneau ne convient cette semaine pour la sortie longue.`,
     ],
   ])('says the rest once, an illness over it: %s', ([, situation, sentences]) => {
     const view = keeping(null, {
@@ -1450,6 +1552,38 @@ describe('a rest in the home’s words, and a session kept against it', () => {
       ...situation,
     })
     expect(Arr.join(said({ ...view.brief, action: null }), ' ')).toBe(`Bonjour. ${sentences}`)
+  })
+
+  // One to three sessions in a day, every free day, one or none, a red light or an illness, before an
+  // answer and after any
+  test('says the rest once and names each session once, whatever the day', () => {
+    const days = Arr.filter(
+      Arr.reduce(
+        [RUN, LIFT, EASY, THRESHOLD, HILLS],
+        [[]] as ReadonlyArray<MorningInputs['planned']>,
+        (all, one) => [...all, ...Arr.map(all, (some) => [...some, one])]
+      ),
+      ({ length }) => length > 0 && length <= 3
+    )
+    expect(days).toHaveLength(25)
+    for (const today of days) {
+      for (const week of [[], busyBut(1), busyBut()]) {
+        for (const status of [{}, ill(addDays(DAY, 2)), ill()]) {
+          for (const kept of [null, ...Arr.map(today, ({ id }) => id)]) {
+            const view = keeping(kept, { ...inCalendar(...today, ...week), ...status })
+            const text = Arr.join(said({ ...view.brief, action: null }), ' ')
+            const times = (what: RegExp | string) => Str.split(text, what).length - 1
+            expect(times(/repos/iu), text).toBe(1)
+            for (const { id, name } of today) {
+              const named = times(quoted(sessionName(name)))
+              // The one kept goes by its kind, or by its name
+              const isSaid = id === kept && times('toujours prévue') === 1
+              expect(isSaid ? Math.max(named, 1) : named, `${name}: ${text}`).toBe(1)
+            }
+          }
+        }
+      }
+    }
   })
 
   // Another advice has come since, which has no answer
@@ -1462,9 +1596,9 @@ describe('a rest in the home’s words, and a session kept against it', () => {
     ],
     ['the light green', { readings: readings() }, 'Fais la séance prévue.', '1 h 15'],
     [
-      'an illness until further notice',
-      { statuses: [{ from: DAY, kind: 'ill', note: 'Rhume' }] },
-      'Repos, décale-la une fois guéri.',
+      'an illness without an end',
+      ill(),
+      'Tu peux reporter «\u00A0Sortie longue\u00A0» quand tu iras mieux.',
       'Repos conseillé',
     ],
     [
