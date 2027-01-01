@@ -1,8 +1,9 @@
-import { Array as Arr, Schema } from 'effect'
+import { Array as Arr, Clock, Effect, Schema } from 'effect'
 import { Command, Component, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
+import { instantOf, InstantSchema } from '../../caffeine/intake.ts'
 import { PortionJson } from '../../food/food.ts'
 import { knownOfProduct } from '../../food/product.ts'
 import type { Product } from '../../food/product.ts'
@@ -21,15 +22,27 @@ import { LogFood } from './writes.ts'
 const Meal = Schema.Literals(MEAL_KINDS)
 
 const ProductMessage = UiSchema.TaggedEnum({
+  DrewId: { id: InstantSchema },
   Portioned: { portion: PortionJson },
   Touched: {},
   Cancelled: {},
   SelectedMeal: { meal: Meal },
   Logged: {},
-  Failed: { reason: Schema.String },
+  Failed: { reason: Schema.String, isRemoved: Schema.Boolean },
 })
 
 const ProductFormEvents = UiSchema.TaggedEnum({ Added: {}, Left: {} })
+
+// The food's id, drawn as the form opens and kept with its words: however it is sent again, it is the
+// same food, put right (withFoods of food.ts). Drawn at the press, it would be missing where the form is
+// sent once another page is asked for: what the router gives back of it is what it held then
+const DrawId = Command.make(
+  'DrawId',
+  {},
+  Effect.fnUntraced(function* () {
+    return ProductMessage.DrewId({ id: instantOf(yield* Clock.currentTimeMillis) })
+  })
+)
 
 const Credit = <M>(h: Html.H<M>, { code }: Product) => {
   const elsewhere = (href: string, name: string) =>
@@ -54,32 +67,42 @@ const ProductFormNoDeps = Html.component({
     // The one chosen before, if any
     meal: Schema.NullOr(Meal),
   }),
-  model: Schema.Struct({ meal: Schema.NullOr(Meal), sent: SentJson }),
+  model: Schema.Struct({
+    id: Schema.NullOr(InstantSchema),
+    meal: Schema.NullOr(Meal),
+    sent: SentJson,
+  }),
   message: ProductMessage,
   events: ProductFormEvents,
   restore: (model) => ({ ...model, sent: SentJson.Typing() }),
 }).make({
-  init: ($) => ({ meal: $.props.meal, sent: SentJson.Typing() }),
+  init: ($) => $.set({ id: null, meal: $.props.meal, sent: SentJson.Typing() }).run(DrawId.make()),
   update: ($, message) => {
     const { product, day } = $.props
-    const { meal, sent } = $.model
+    const { id, meal, sent } = $.model
     // While it is on its way, only what it answers changes anything
     if (sent._tag === 'Sending' && !Arr.contains(['Logged', 'Failed'], message._tag)) {
       return $.model
     }
     return ProductMessage.match(message, {
+      DrewId: ({ id: drawn }) => $.evolve({ id: id ?? drawn }),
       Portioned: ({ portion }) =>
         day !== null && meal === null
           ? $.evolve({ sent: SentJson.Refused({ words: 'Choisis le repas.' }) }).run(focusMeals)
           : $.evolve({ sent: SentJson.Sending() }).run(
               LogFood.make({
                 foods: [{ name: product.name, ...portion }],
+                ...(id === null ? {} : { id }),
                 ...(day === null ? {} : { day }),
                 ...(meal === null ? {} : { meal }),
               }).pipe(
                 Command.match({
                   onSuccess: () => ProductMessage.Logged(),
-                  onFailure: (error) => ProductMessage.Failed({ reason: failureOf(error) }),
+                  onFailure: (error) =>
+                    ProductMessage.Failed({
+                      reason: failureOf(error),
+                      isRemoved: error._tag === 'Refused' && error.status === 404,
+                    }),
                 })
               )
             ),
@@ -88,7 +111,13 @@ const ProductFormNoDeps = Html.component({
       SelectedMeal: ({ meal: chosen }) => $.evolve({ meal: chosen, sent: SentJson.Typing() }),
       // It is held until the day shows
       Logged: () => $.emit(ProductFormEvents.Added()),
-      Failed: ({ reason }) => $.evolve({ sent: SentJson.Refused({ words: reason }) }),
+      // Once that is said, one more press adds it, as another food
+      Failed: ({ reason, isRemoved }) => {
+        const refused = SentJson.Refused({ words: reason })
+        return isRemoved
+          ? $.evolve({ id: null, sent: refused }).run(DrawId.make())
+          : $.evolve({ sent: refused })
+      },
     })
   },
   view: (h, { meal, sent }) => {

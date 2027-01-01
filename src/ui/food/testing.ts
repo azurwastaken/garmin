@@ -1,5 +1,6 @@
 import { Array as Arr, Effect, Layer, Order, Result } from 'effect'
 import type { Duration } from 'effect'
+import { RpcClientError } from 'effect/rpc'
 import { Router } from 'effect/ui'
 import { HtmlPlay } from 'effect/ui/html/testing'
 import { TestHost } from 'effect/ui/testing'
@@ -9,6 +10,7 @@ import { Refused } from '../../api/rpcs.ts'
 import type { FoodDayView } from '../../api/views.ts'
 import { isInstant } from '../../caffeine/intake.ts'
 import {
+  FOOD_GONE,
   foodOf,
   portionEaten,
   withCorrection,
@@ -89,6 +91,11 @@ export const BANANA = entry({
   fat_g: 0.3,
 })
 
+// A cut network
+export const CUT = new RpcClientError.RpcClientError({
+  reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
+})
+
 // An easy run still to do
 const TARGET = {
   kcal: 1900,
@@ -116,9 +123,10 @@ const rowOf = (day: string, { nutrients, ...item }: FoodItem): FoodEntry => ({
   fat_g: nutrients?.fat_g ?? null,
 })
 
-// Its rows, its today, the meal of its clock, how long a read and a write take, whether it reads at all and
-// what it refuses a write with change as a test says, its writes counted; a call of the test's own takes the
-// place of its answer
+// Its rows, its today, the meal of its clock, how long a read and a write take, then the answer of a
+// write on file, whether that answer is lost on its way, whether it reads at all and what it refuses a
+// write with change as a test says, its writes counted; a call of the test's own takes the place of its
+// answer
 export const diaryOf = (
   initial: ReadonlyArray<FoodEntry>,
   view: Partial<FoodDayView> = {},
@@ -134,6 +142,8 @@ export const diaryOf = (
     meal: FoodDayView['meal']
     read: Duration.Input
     write: Duration.Input
+    answer: Duration.Input
+    isLost: boolean
     down: boolean
     refusal: string | null
     writes: number
@@ -143,6 +153,8 @@ export const diaryOf = (
     meal: 'lunch',
     read: 0,
     write: 0,
+    answer: 0,
+    isLost: false,
     down: false,
     refusal: null,
     writes: 0,
@@ -170,7 +182,11 @@ export const diaryOf = (
         ...Arr.map(next.items, (item) => rowOf(day, item)),
       ]
       return Effect.succeed(answer)
-    }).pipe(Effect.delay(server.write))
+    }).pipe(
+      Effect.delay(server.write),
+      Effect.tap(() => Effect.sleep(server.answer)),
+      Effect.tap(() => (server.isLost ? Effect.fail(CUT) : Effect.void))
+    )
   }
   const noon = (day: string) => ({ clock: '12:00', at: Date.parse(`${day}T11:00:00.000Z`) })
 
@@ -219,11 +235,14 @@ export const diaryOf = (
       }).pipe((read) => Effect.suspend(() => Effect.delay(read, server.read))),
     LogFood: (input) => {
       logged.push(input)
+      if (input.id !== undefined && Arr.contains(deleted, input.id)) {
+        return Effect.fail(new Refused({ status: 404, message: FOOD_GONE }))
+      }
       const day = input.day ?? server.today
       const { clock, at } = noon(day)
       const when = { day, clock, meal: input.meal ?? 'lunch' }
       return Effect.map(
-        written(day, (file) => Result.succeed(withFoods(file, { when, at, foods: input.foods }))),
+        written(day, (file) => Result.succeed(withFoods(file, { ...input, when, at }))),
         (foods) => ({ day, foods })
       )
     },

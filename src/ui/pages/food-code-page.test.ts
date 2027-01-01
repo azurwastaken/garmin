@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Result } from 'effect'
-import { RpcClientError } from 'effect/rpc'
+import type { RpcClientError } from 'effect/rpc'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlLocator } from 'effect/ui/html/testing'
@@ -9,11 +9,12 @@ import { Locator } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
+import { instantOf } from '../../caffeine/intake.ts'
 import { codeTyped } from '../../food/code.ts'
 import type { Code } from '../../food/code.ts'
 import type { Product } from '../../food/product.ts'
 import { ReadCodes } from '../food/read-codes.ts'
-import { appOver, diaryOf, follow, OATS, opened, YESTERDAY } from '../food/testing.ts'
+import { appOver, CUT, diaryOf, follow, OATS, opened, YESTERDAY } from '../food/testing.ts'
 import { drawn } from '../testing.ts'
 
 // A food added by its bar code, through the whole app: when the camera films, the digits typed, what the
@@ -300,10 +301,6 @@ describe('the code', () => {
   })
 
   const DOWN = 'Open Food Facts ne répond pas. Réessaie dans un moment.'
-  // A cut network
-  const CUT = new RpcClientError.RpcClientError({
-    reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
-  })
   test.effect.each([
     {
       name: 'not theirs',
@@ -441,6 +438,7 @@ describe('the product', () => {
       yield* play.expect(Locator.className('plate-done')).toHaveText('Aliment ajouté.')
       assert.deepStrictEqual(logged, [
         {
+          id: instantOf(0),
           foods: [
             {
               name: 'Yaourt nature',
@@ -652,6 +650,272 @@ describe('the product', () => {
       yield* play.expect(title('Repas')).toExist()
       assert.strictEqual(history.index(), 0)
       assert.deepStrictEqual(logged, [])
+    }).pipe(over(layer))
+  })
+})
+
+// One form is one food, however it is sent again; the clock goes on between two presses, as it does
+describe('a product its form sends again', () => {
+  type Diary = ReturnType<typeof shopOf>['diary']
+  const DONE = Locator.className('plate-done')
+  const REPAS = title('Repas')
+  const wait = TestClock.adjust('2 seconds')
+
+  // What is on file of the yoghurt
+  const onFile = ({ server }: Diary) =>
+    Arr.filterMap(server.rows, ({ name, amount, meal }) =>
+      name === PRODUCT.name ? Result.succeed([amount, meal] as const) : Result.failVoid
+    )
+  const filled = (amount: string) =>
+    Effect.gen(function* () {
+      const play = yield* opened
+      yield* search(play, YOGHURT)
+      yield* play.type(AMOUNT, amount)
+      yield* wait
+      return play
+    })
+  // Pressed, and on file before its answer comes
+  const unanswered = (play: Play, { server }: Diary) =>
+    Effect.suspend(() => {
+      server.answer = '1 hour'
+      return play.submit(AMOUNT)
+    })
+  const lost = (play: Play, { server }: Diary) =>
+    Effect.gen(function* () {
+      server.isLost = true
+      yield* play.submit(AMOUNT)
+      yield* play.expect(alert).toHaveText('Le serveur ne répond pas.')
+      server.isLost = false
+    })
+  const added = (play: Play, { server }: Diary) =>
+    Effect.gen(function* () {
+      server.answer = 0
+      yield* play.submit(AMOUNT)
+      yield* play.expect(DONE).toHaveText('Aliment ajouté.')
+    })
+  const left = (play: Play, to: 'back' | 'repas') =>
+    Effect.gen(function* () {
+      const router = yield* Router.Router
+      yield* wait
+      yield* to === 'back' ? router.back : router.navigate('/repas')
+      yield* play.expect(REPAS).toExist()
+      yield* wait
+    })
+
+  // The first press, until its form is there again, and the page it was opened from, if any. isLoaded: the
+  // page after it is loaded again by the browser, which leaves the app nothing but its history, then Back
+  const WAY = { from: null, isLoaded: false } as const
+  const back = Effect.flatMap(Router.Router, (router) => router.back)
+  const WAYS = [
+    { ...WAY, when: 'its answer lost', sent: lost },
+    {
+      ...WAY,
+      when: 'its answer lost, then refused',
+      sent: (play: Play, diary: Diary) =>
+        Effect.gen(function* () {
+          yield* lost(play, diary)
+          diary.server.refusal = 'boom'
+          yield* play.submit(AMOUNT)
+          yield* play.expect(alert).toHaveText('boom')
+          diary.server.refusal = null
+        }),
+    },
+    {
+      ...WAY,
+      when: 'left before its answer, then Back',
+      sent: (play: Play, diary: Diary) =>
+        Effect.gen(function* () {
+          yield* unanswered(play, diary)
+          yield* left(play, 'repas')
+          yield* back
+        }),
+    },
+    {
+      ...WAY,
+      when: 'left by Back before its answer, then forward',
+      from: '/repas',
+      sent: (play: Play, diary: Diary) =>
+        Effect.gen(function* () {
+          yield* unanswered(play, diary)
+          yield* left(play, 'back')
+          yield* (yield* Router.Router).forward
+        }),
+    },
+    {
+      ...WAY,
+      when: 'sent while another page was on its way, then Back',
+      sent: (play: Play, diary: Diary) =>
+        Effect.gen(function* () {
+          const router = yield* Router.Router
+          diary.server.read = '900 millis'
+          yield* router.navigate('/repas')
+          yield* unanswered(play, diary)
+          yield* wait
+          yield* play.expect(REPAS).toExist()
+          diary.server.read = 0
+          yield* router.back
+        }),
+    },
+    {
+      ...WAY,
+      when: 'left before its answer, the page after loaded again, then Back',
+      sent: (play: Play, diary: Diary) =>
+        Effect.gen(function* () {
+          yield* unanswered(play, diary)
+          yield* left(play, 'repas')
+        }),
+      isLoaded: true,
+    },
+    {
+      ...WAY,
+      when: 'answered while another page was on its way, that page loaded again, then Back',
+      sent: (play: Play, diary: Diary) =>
+        Effect.gen(function* () {
+          const router = yield* Router.Router
+          diary.server.read = '900 millis'
+          diary.server.answer = '100 millis'
+          yield* play.submit(AMOUNT)
+          yield* router.navigate('/repas')
+          yield* wait
+          yield* play.expect(REPAS).toExist()
+          diary.server.read = 0
+        }),
+      isLoaded: true,
+    },
+  ] as const
+
+  test.effect.each(WAYS)('is the same food, its amount put right: $when', (way) => {
+    const { from, sent, isLoaded } = way
+    const { diary } = shopOf()
+    const { layer, history, logged } = appOver(from ?? ADDRESS, diary)
+    const sentAgain = (play: Play) =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(onFile(diary), [[125, 'lunch']])
+        yield* play.expect(AMOUNT).toHaveValue('125')
+        yield* play.type(AMOUNT, '150')
+        yield* added(play, diary)
+        assert.deepStrictEqual(onFile(diary), [[150, 'lunch']])
+        // One id, whichever press
+        assert.strictEqual(new Set(Arr.map(logged, ({ id }) => id)).size, 1)
+      })
+    return Effect.gen(function* () {
+      yield* Effect.gen(function* () {
+        if (from !== null) {
+          yield* (yield* Router.Router).navigate(ADDRESS)
+        }
+        const play = yield* filled('125')
+        yield* sent(play, diary)
+        if (!isLoaded) {
+          yield* sentAgain(play)
+        }
+      }).pipe(over(layer))
+      if (isLoaded) {
+        yield* Effect.gen(function* () {
+          const play = yield* opened
+          yield* back
+          yield* sentAgain(play)
+        }).pipe(over(appOver(ADDRESS, diary, history).layer))
+      }
+    })
+  })
+
+  test.effect('pressed twice before its answer, is sent once', () => {
+    const { diary } = shopOf()
+    const { layer, logged } = appOver(ADDRESS, diary)
+    return Effect.gen(function* () {
+      const play = yield* filled('125')
+      diary.server.answer = '1 second'
+      yield* play.submit(AMOUNT)
+      yield* play.submit(AMOUNT)
+      yield* wait
+      yield* play.expect(DONE).toExist()
+      assert.lengthOf(logged, 1)
+      assert.deepStrictEqual(onFile(diary), [[125, 'lunch']])
+    }).pipe(over(layer))
+  })
+
+  test.effect('into another meal of a past day, moves there', () => {
+    const { diary } = shopOf()
+    const { layer } = appOver(`${ADDRESS}?day=${YESTERDAY}`, diary)
+    const meal = (name: string) => HtmlLocator.role('radio', { name })
+    return Effect.gen(function* () {
+      const play = yield* filled('125')
+      yield* play.click(meal('Déjeuner'))
+      yield* unanswered(play, diary)
+      yield* left(play, 'repas')
+      assert.deepStrictEqual(onFile(diary), [[125, 'lunch']])
+      yield* back
+      yield* play.click(meal('Dîner'))
+      yield* added(play, diary)
+      assert.deepStrictEqual(onFile(diary), [[125, 'dinner']])
+    }).pipe(over(layer))
+  })
+
+  test.effect('is two foods from two forms, one after the other', () => {
+    const { diary } = shopOf()
+    const { layer } = appOver('/repas', diary)
+    return Effect.gen(function* () {
+      const router = yield* Router.Router
+      yield* router.navigate(ADDRESS)
+      const play = yield* filled('125')
+      yield* added(play, diary)
+      yield* follow(play, link('Code-barres'))
+      yield* play.click(button('Saisir le code'))
+      yield* search(play, YOGHURT)
+      yield* play.type(AMOUNT, '125')
+      yield* added(play, diary)
+      assert.deepStrictEqual(onFile(diary), [
+        [125, 'lunch'],
+        [125, 'lunch'],
+      ])
+    }).pipe(over(layer))
+  })
+
+  test.effect('is two foods from two tabs, each put right by its own form', () => {
+    const { diary } = shopOf()
+    const tab = () => over(appOver(ADDRESS, diary).layer)
+    return Effect.gen(function* () {
+      const one = yield* filled('125')
+      yield* Effect.gen(function* () {
+        const other = yield* filled('200')
+        yield* lost(one, diary)
+        yield* lost(other, diary)
+        assert.deepStrictEqual(onFile(diary), [
+          [125, 'lunch'],
+          [200, 'lunch'],
+        ])
+        yield* one.type(AMOUNT, '130')
+        yield* added(one, diary)
+        yield* other.type(AMOUNT, '210')
+        yield* added(other, diary)
+        assert.deepStrictEqual(onFile(diary), [
+          [130, 'lunch'],
+          [210, 'lunch'],
+        ])
+      }).pipe(tab())
+    }).pipe(tab())
+  })
+
+  test.effect('removed since, does not come back unsaid: one more press adds it as another', () => {
+    const { diary } = shopOf()
+    const { layer, deleted } = appOver(ADDRESS, diary)
+    return Effect.gen(function* () {
+      const play = yield* filled('125')
+      yield* unanswered(play, diary)
+      yield* left(play, 'repas')
+      diary.server.answer = 0
+      yield* play.click(button('Supprimer : Yaourt nature'))
+      assert.lengthOf(deleted, 1)
+      yield* wait
+      yield* back
+      yield* play.submit(AMOUNT)
+      yield* play.expect(alert).toHaveText('Cet aliment n’est plus dans le journal de ce jour.')
+      yield* play.expect(AMOUNT).toHaveValue('125')
+      assert.deepStrictEqual(onFile(diary), [])
+      // The other one too, however often it is sent
+      yield* lost(play, diary)
+      yield* added(play, diary)
+      assert.deepStrictEqual(onFile(diary), [[125, 'lunch']])
     }).pipe(over(layer))
   })
 })
