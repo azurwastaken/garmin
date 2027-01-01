@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect } from 'effect'
-import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlLocator } from 'effect/ui/html/testing'
 import { Locator } from 'effect/ui/testing'
@@ -175,61 +174,6 @@ describe('a copy refused', () => {
 })
 
 describe('leaving', () => {
-  test.effect('holds both buttons until the next page shows: one press, one call', () => {
-    const { layer, server, repeated } = appOver(ADDRESS, diaryOf([YOGHURT]))
-    return Effect.gen(function* () {
-      const play = yield* opened
-      yield* play.expect(AGAIN).toExist()
-      server.write = '3 seconds'
-      server.read = '5 seconds'
-      const isHeld = Effect.gen(function* () {
-        yield* play.expect(AGAIN).toHaveAttribute('aria-disabled', 'true')
-        yield* play.submit(AGAIN)
-        yield* play.click(button('Annuler'))
-        yield* play.expect(title('Petit-déjeuner')).toExist()
-        assert.strictEqual(repeated.length, 1)
-      })
-      yield* play.submit(AGAIN)
-      yield* isHeld
-      // On its way to today's page, which waits for its own data
-      yield* TestClock.adjust('3500 millis')
-      yield* isHeld
-      yield* TestClock.adjust('10 seconds')
-      yield* play.expect(notice).toHaveText('Petit-déjeuner recopié pour aujourd’hui.')
-    }).pipe(over(layer))
-  })
-
-  test.effect('left while it is sent, it is ready to be sent again by the way forward', () => {
-    let calls = 0
-    const cut = diaryOf(
-      [YOGHURT],
-      {},
-      {
-        RepeatMeal: () =>
-          Effect.suspend(() => {
-            calls += 1
-            return calls === 1
-              ? Effect.never
-              : Effect.fail(new Refused({ status: 500, message: 'boom' }))
-          }),
-      }
-    )
-    const { layer, history } = appOver('/repas', cut)
-    return Effect.gen(function* () {
-      const play = yield* opened
-      const router = yield* Router.Router
-      yield* router.navigate(ADDRESS)
-      yield* play.submit(AGAIN)
-      yield* play.expect(AGAIN).toHaveAttribute('aria-disabled', 'true')
-      yield* router.back
-      yield* play.expect(title('Repas')).toExist()
-      history.go(1)
-      yield* play.expect(AGAIN).toHaveAttribute('aria-disabled', false)
-      yield* play.submit(AGAIN)
-      yield* play.expect(alert).toHaveText('boom')
-    }).pipe(over(layer))
-  })
-
   test.effect('goes back to the page before, else to the meal’s day', () => {
     const { layer, history } = appOver('/repas', diaryOf([YOGHURT]))
     const alone = appOver(ADDRESS, diaryOf([YOGHURT]))

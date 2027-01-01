@@ -596,27 +596,6 @@ describe('the product', () => {
 
   const ADD = button('Ajouter au repas')
 
-  test.effect('is added once however often it is pressed, until the next page shows', () => {
-    const { diary } = shopOf()
-    const { layer, server, logged } = appOver(ADDRESS, diary)
-    server.write = '2 seconds'
-    server.read = '5 seconds'
-    return Effect.gen(function* () {
-      const play = yield* opened
-      yield* search(play, YOGHURT)
-      yield* play.type(AMOUNT, '125')
-      yield* play.submit(AMOUNT)
-      // On its way, then added and its day not there yet
-      for (const passed of ['2500 millis', '5 seconds'] as const) {
-        yield* play.submit(AMOUNT)
-        yield* play.expect(ADD).toHaveAttribute('aria-disabled', 'true')
-        yield* TestClock.adjust(passed)
-      }
-      yield* play.expect(title('Repas')).toExist()
-      assert.strictEqual(logged.length, 1)
-    }).pipe(over(layer))
-  })
-
   test.effect('is added once when a meal is tapped while it is sent', () => {
     const { diary } = shopOf()
     const { layer, server, logged } = appOver(`${ADDRESS}?day=${YESTERDAY}`, diary)
@@ -657,27 +636,6 @@ describe('the product', () => {
       yield* play.expect(ADD).toHaveAttribute('aria-disabled', false)
       yield* play.type(AMOUNT, '120')
       yield* play.expect(alert).toBeAbsent()
-    }).pipe(over(layer))
-  })
-
-  test.effect('left while it is sent, it comes back with what was typed, to be sent again', () => {
-    const { diary } = shopOf()
-    const { layer, server } = appOver(`${ADDRESS}?day=${YESTERDAY}`, diary)
-    return Effect.gen(function* () {
-      const play = yield* opened
-      const router = yield* Router.Router
-      yield* search(play, YOGHURT)
-      yield* play.click(HtmlLocator.role('radio', { name: 'Dîner' }))
-      yield* play.type(AMOUNT, '125')
-      server.write = '1 minute'
-      yield* play.submit(AMOUNT)
-      yield* router.navigate('/repas')
-      yield* play.expect(title('Repas')).toExist()
-      yield* router.back
-      yield* play.expect(title('Vérifie le produit')).toExist()
-      yield* play.expect(AMOUNT).toHaveValue('125')
-      yield* play.expect(HtmlLocator.role('radio', { name: 'Dîner' })).toBeChecked()
-      yield* play.expect(ADD).toHaveAttribute('aria-disabled', false)
     }).pipe(over(layer))
   })
 

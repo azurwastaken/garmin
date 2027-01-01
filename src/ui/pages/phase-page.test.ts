@@ -139,22 +139,6 @@ describe('the form', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('keeps what was typed for the way forward, ready to be sent', () => {
-    const { layer, history } = appOver('/nutrition', weightOf({}, { SetGain: () => Effect.never }))
-    return Effect.gen(function* () {
-      const play = yield* opened
-      const router = yield* Router.Router
-      yield* router.navigate(PHASE)
-      yield* play.type(MAX, '0,3')
-      yield* play.submit(MAX)
-      yield* router.back
-      yield* play.expect(title('Poids')).toExist()
-      history.go(1)
-      yield* play.expect(MAX).toHaveValue('0,3')
-      yield* play.expect(SAVE).toHaveAttribute('aria-disabled', false)
-    }).pipe(over(layer))
-  })
-
   test.effect('goes back by « Annuler », nothing sent, else to the weight', () => {
     const { layer, history, gains } = appOver('/nutrition', weightOf())
     const alone = appOver(PHASE, weightOf())

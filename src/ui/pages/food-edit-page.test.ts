@@ -562,44 +562,6 @@ describe('leaving', () => {
       yield* play.expect(notice).toBeAbsent()
     }).pipe(over(layer))
   })
-
-  test.effect(
-    'keeps what was typed for the way forward, a call cut on the way ready to be sent',
-    () => {
-      let calls = 0
-      const { layer, history } = appOver(
-        '/repas',
-        diaryOf(
-          [OATS],
-          {},
-          {
-            EditFood: () =>
-              Effect.suspend(() => {
-                calls += 1
-                return calls === 1
-                  ? Effect.never
-                  : Effect.fail(new Refused({ status: 500, message: 'boom' }))
-              }),
-          }
-        )
-      )
-      return Effect.gen(function* () {
-        const play = yield* opened
-        const router = yield* Router.Router
-        yield* router.navigate(EDIT)
-        yield* play.type(AMOUNT, '60')
-        yield* play.submit(AMOUNT)
-        yield* play.expect(SAVE).toHaveAttribute('aria-disabled', 'true')
-        yield* router.back
-        yield* play.expect(title('Repas')).toExist()
-        history.go(1)
-        yield* play.expect(AMOUNT).toHaveValue('60')
-        yield* play.expect(SAVE).toHaveAttribute('aria-disabled', false)
-        yield* play.submit(AMOUNT)
-        yield* play.expect(alert).toHaveText('boom')
-      }).pipe(over(layer))
-    }
-  )
 })
 
 describe('an address that leads to no food', () => {

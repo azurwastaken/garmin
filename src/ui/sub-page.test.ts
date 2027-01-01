@@ -201,9 +201,11 @@ describe('a form', () => {
         assert.deepStrictEqual(drawn(play, page), was)
         const buttons = eachOf(play, Locator.inside(page, Locator.tag('button')))
         for (const control of [...buttons, ...eachOf(play, Locator.inside(page, unchosen))]) {
+          yield* play.expect(control).toHaveAttribute('aria-disabled', 'true')
           yield* play.click(control)
         }
         for (const control of eachOf(play, Locator.inside(page, fields))) {
+          yield* play.expect(control).toHaveAttribute('readonly', '')
           yield* play.type(control, '1')
         }
         assert.deepStrictEqual(drawn(play, page), was)
@@ -317,6 +319,7 @@ describe('a form', () => {
         const router = yield* Router.Router
         yield* fill(play)
         const was = drawn(play, page)
+        const { writes } = server
         server.write = '1 hour'
         yield* play.click(send)
         yield* router.navigate(ELSEWHERE)
@@ -325,6 +328,8 @@ describe('a form', () => {
         yield* router.back
         yield* play.expect(send).toHaveAttribute('aria-disabled', false)
         assert.deepStrictEqual(drawn(play, page), was)
+        yield* play.click(send)
+        assert.strictEqual(server.writes, writes + 2)
       }).pipe(over(layer))
     }
   )
