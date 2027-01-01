@@ -481,7 +481,9 @@ export const CoachPrefsForm = Html.component({
         $.evolve({
           draft: next,
           save: SaveJson.Idle(),
-          browser: browser._tag === 'Refused' ? BrowserJson.Off() : browser,
+          // Refused stays said until the way changes
+          browser:
+            browser._tag === 'Refused' && next.way !== draft.way ? BrowserJson.Off() : browser,
         }),
       Submitted: () => {
         if (save._tag === 'Saving') {

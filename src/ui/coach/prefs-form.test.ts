@@ -101,6 +101,7 @@ const ASK = button('Demander l’autorisation')
 const STOP = button('Désactiver les notifications')
 const NOTICE = HtmlLocator.role('heading', { name: 'Par où passent les alertes\u00A0?', level: 3 })
 const SAVED = Locator.text('Réglages enregistrés.')
+const MAXIMUM = HtmlLocator.role('combobox', { name: /^Maximum de messages par jour/u })
 const alert = HtmlLocator.role('alert')
 const opened = Effect.gen(function* () {
   const play = yield* HtmlPlay.make(SettingsPage, {})
@@ -232,10 +233,7 @@ describe('the coach in the settings', () => {
       const none = Locator.text('Avec cette limite, aucun message ne sera envoyé.')
       yield* play.expect(Locator.text('Heures calmes en cours.')).toExist()
       yield* play.expect(none).toBeAbsent()
-      yield* play.change(
-        HtmlLocator.role('combobox', { name: /^Maximum de messages par jour/u }),
-        '0'
-      )
+      yield* play.change(MAXIMUM, '0')
       yield* play.expect(none).toExist()
       yield* play.click(SAVE)
       yield* TestClock.adjust('2 seconds')
@@ -329,6 +327,9 @@ describe('notifications on this device', () => {
       yield* play.expect(told).toExist()
       yield* play.expect(IN_APP).toBeChecked()
       yield* play.expect(IN_APP).toBeFocused()
+      // Still true while the way stays
+      yield* play.change(MAXIMUM, '3')
+      yield* play.expect(told).toExist()
       // Chosen again, they can be asked for again
       yield* play.click(ON_DEVICE)
       yield* play.expect(told).toBeAbsent()
