@@ -1,6 +1,7 @@
 import { Array as Arr, Number as Num, Option, Schema, String as Str } from 'effect'
 
 import type { Code } from './code.ts'
+import { MAX_NAME } from './food.ts'
 import type { Known } from './portion.ts'
 
 // A product of Open Food Facts, without I/O: what is read of their answer (version 3.6), and what the
@@ -70,8 +71,6 @@ const unitOfPer = (per: string | null | undefined) => {
   }
   return per === '100ml' ? 'ml' : null
 }
-
-const MAX_NAME = 200
 
 export const productOf = (code: Code, { product }: typeof AnswerJson.Type): Product | null => {
   if (product === undefined || product === null) {

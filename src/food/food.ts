@@ -43,7 +43,8 @@ export const Per100gJson = Schema.Struct({
   )
 )
 
-const Name = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200))
+export const MAX_NAME = 200
+const Name = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MAX_NAME))
 
 export const ReadFoodJson = Schema.Struct({
   name: Name,
@@ -202,7 +203,7 @@ export const helpingTyped = (fields: TypedHelping): Result.Result<Helping, strin
     return refused(`écris ${UNIT_WORDS[fields.of?.unit ?? 'g']}.`)
   }
   const helping: Helping = {
-    name: Str.slice(name, 0, 200),
+    name: Str.slice(name, 0, MAX_NAME),
     nutrients: { kcal, carb_g: carb, protein_g: protein, fat_g: fat },
     quantity: quantityOf(amount, fields.of),
   }
