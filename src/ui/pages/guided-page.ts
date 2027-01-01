@@ -85,46 +85,46 @@ export const GuidedPage = Html.component({
   head: () => [Head.title(TITLE)],
   view: (h, { came }) => {
     const { goal, action } = h.props.route.search
+    const { goals } = h.queries
     const settings = Option.getOrUndefined(AsyncResult.value(h.queries.settings))
     // Only an up to date reading says that its action is gone, and it stands while the next one is on its
-    // way; one from before the page came, or the last one once the next has failed, may be older than the action
+    // way, or once that one is cut; one from before the page came may be older than the action
+    const isSettled = AsyncResult.isSuccess(goals) && !goals.waiting
     const read = pipe(
-      h.queries.goals,
-      AsyncResult.flatMap((view, { waiting, timestamp }) =>
-        Option.match(
+      goals,
+      AsyncResult.flatMap((view, { timestamp }) => {
+        const isUpToDate = isSettled || (came !== null && timestamp >= came - MINUTE)
+        const session =
           goal === undefined && action === undefined
             ? Option.some(BREATHING)
-            : sessionOf(view, goal ?? '', action ?? ''),
-          {
-            onNone: () =>
-              waiting && (came === null || timestamp < came - MINUTE)
-                ? AsyncResult.initial(true)
-                : AsyncResult.fail('gone' as const),
-            onSome: (session) => AsyncResult.success({ ...session, today: view.today }),
-          }
-        )
-      )
+            : sessionOf(view, goal ?? '', action ?? '')
+        return isUpToDate || Option.isSome(session)
+          ? AsyncResult.success({ session, today: view.today })
+          : AsyncResult.initial(true)
+      })
     )
-    if (Option.contains(AsyncResult.error(read), 'gone')) {
-      return h.main.children(Gone(h))
-    }
     return h.main.children(
       Option.isNone(AsyncResult.value(read)) && TitleAlone(h, TITLE),
-      lastRead(h, read, 'La séance ne se charge pas.', ({ exercise, about, today }) => [
-        h.header
-          .key('head')
-          .class('page-head')
-          .children(h.div(h.h1(exercise.name), h.p.class('lead').children(about))),
-        GuidedPlayer(h, {
-          // Another action is another session
-          key: exercise.kind === 'breathing' ? 'free' : exercise.action,
-          props: {
-            exercise,
-            today,
-            journal: settings?.features.includes('journal') ?? false,
-          },
-        }),
-      ])
+      lastRead(h, read, 'La séance ne se charge pas.', ({ session, today }) =>
+        Option.match(session, {
+          onNone: () => [Gone(h)],
+          onSome: ({ exercise, about }) => [
+            h.header
+              .key('head')
+              .class('page-head')
+              .children(h.div(h.h1(exercise.name), h.p.class('lead').children(about))),
+            GuidedPlayer(h, {
+              // Another action is another session
+              key: exercise.kind === 'breathing' ? 'free' : exercise.action,
+              props: {
+                exercise,
+                today,
+                journal: settings?.features.includes('journal') ?? false,
+              },
+            }),
+          ],
+        })
+      )
     )
   },
 })

@@ -4,7 +4,7 @@ import { Array as Arr, Effect, Layer, Schema } from 'effect'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { Html } from 'effect/ui/html'
-import { HtmlLocator, HtmlPlay, TestMediaQueries } from 'effect/ui/html/testing'
+import { HtmlLocator, HtmlPlay, ssr, TestMediaQueries } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
@@ -544,26 +544,26 @@ describe('a guided session', () => {
     })
     return Effect.gen(function* () {
       yield* TestClock.setTime(NOON)
-      const play = yield* HtmlPlay.make(GuidedPage, { route })
+      const play = yield* HtmlPlay.make(Tab, { at: 'session' })
       // There when the goals were last read
       cut = true
       yield* TestClock.adjust('5 minutes')
       yield* play.expect(alert).toHaveText('Pas à jour, la dernière lecture a échoué.')
       yield* play.expect(button('Commencer')).toExist()
+      // Its goal closed when they were, two minutes before this page came: it may be open again since
       cut = false
       yield* tracker.calls.SetGoalState({ id: PIANO, to: 'reached' })
-      yield* TestClock.adjust('5 minutes')
-      yield* play.expect(gone).toHaveText(GONE)
-      // Its goal opened again from elsewhere, which this page cannot read
+      play.root.setProps({ at: 'goals' })
+      yield* play.expect(alert).toBeAbsent()
       cut = true
-      yield* tracker.calls.SetGoalState({ id: PIANO, to: 'open' })
-      yield* TestClock.adjust('5 minutes')
+      yield* TestClock.adjust('2 minutes')
+      play.root.setProps({ at: 'session' })
       yield* play.expect(gone).toBeAbsent()
       yield* play.expect(heading('Séance guidée')).toExist()
       yield* play.expect(alert).toHaveText('La séance ne se charge pas.')
       cut = false
       yield* TestClock.adjust('5 minutes')
-      yield* play.expect(button('Commencer')).toExist()
+      yield* play.expect(gone).toHaveText(GONE)
       yield* play.expect(alert).toBeAbsent()
     }).pipe(over(layer))
   })
@@ -612,6 +612,50 @@ describe('a guided session', () => {
       yield* tracker.calls.SetGoalState({ id: PIANO, to: 'open' })
       yield* TestClock.adjust('5 minutes')
       yield* play.expect(button('Commencer')).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('keeps it under a reading that is cut, and while the next one is on its way', () => {
+    let network: 'good' | 'cut' | 'slow' = 'good'
+    const { layer, tracker } = hostOf(PLAYING, {
+      calls: ({ Goals }) => ({
+        Goals: () =>
+          network === 'cut'
+            ? Effect.fail(CUT)
+            : Effect.delay(Goals(), network === 'slow' ? '3 seconds' : 0),
+      }),
+    })
+    const back = link('Retour aux objectifs')
+    const stale = 'Pas à jour, la dernière lecture a échoué.'
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOON)
+      yield* tracker.calls.SetGoalState({ id: PIANO, to: 'reached' })
+      const play = yield* HtmlPlay.make(GuidedPage, { route })
+      yield* play.focus(back)
+      // Its goal opened again from elsewhere, which this page cannot read yet
+      yield* tracker.calls.SetGoalState({ id: PIANO, to: 'open' })
+      network = 'cut'
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(alert).toHaveText(stale)
+      yield* play.expect(gone).toHaveText(GONE)
+      yield* play.expect(back).toBeFocused()
+      network = 'slow'
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(alert).toHaveText(stale)
+      yield* play.expect(back).toBeFocused()
+      yield* TestClock.adjust('3 seconds')
+      yield* play.expect(button('Commencer')).toExist()
+      yield* play.expect(alert).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('is said by the server already', () => {
+    const { layer, tracker } = hostOf()
+    return Effect.gen(function* () {
+      yield* tracker.calls.SetGoalState({ id: PIANO, to: 'reached' })
+      const { html, adopted } = yield* ssr(GuidedPage, { route })
+      assert.include(html, 'Séance introuvable')
+      assert.include(adopted, '/GuidedPage')
     }).pipe(over(layer))
   })
 
