@@ -386,6 +386,14 @@ describe('À mon sujet', () => {
       const drawings = yield* drawn
       const line = Locator.inside(fold('Emploi du temps'), Locator.tag('li'))
       assert.deepStrictEqual(drawingsIn(play, line), Arr.drop(drawings, THEMES.length))
+      // In this order: its words, whose it is, the two
+      assert.deepStrictEqual(
+        Arr.filter(
+          Arr.map(Locator.elements(play.root.get(line)), ({ tag }) => tag),
+          (tag) => Arr.contains(['p', 'small', 'a'], tag)
+        ),
+        ['p', 'small', 'a', 'a']
+      )
       const kicker = inMain(Locator.className('kicker'))
       yield* Effect.forEach(THEMES, ({ name }, n) =>
         Effect.gen(function* () {
