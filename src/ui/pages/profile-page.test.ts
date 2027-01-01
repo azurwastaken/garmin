@@ -375,7 +375,7 @@ describe('À mon sujet', () => {
     }).pipe(over(appAt(LIST, TRIED).layer))
   )
 
-  test.effect('a sheet says its theme, its day, how many wait, what keeping it allows', () =>
+  test.effect('says in letters how many wait, and a sheet its theme, its day, what it allows', () =>
     Effect.gen(function* () {
       const play = yield* open
       const says = (count: string, told: string) =>
