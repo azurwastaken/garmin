@@ -488,6 +488,28 @@ describe('saving', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('sends it again, and says it saved, when its answer was lost', () => {
+    const { layer, server, saved } = appOver(NOTE, weightOf())
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.type(WAIST, '76')
+      // Written, but its answer never came
+      server.sheets = [{ day: TODAY, waist: 76 }]
+      server.refusal = 'boom'
+      yield* play.click(SAVE)
+      yield* play.expect(alert).toHaveText('boom')
+      yield* play.expect(ERASE).toExist()
+      yield* play.expect(WAIST).toHaveValue('76')
+      server.refusal = null
+      yield* play.click(SAVE)
+      yield* play.expect(notice).toHaveText('Mesures enregistrées.')
+      assert.deepStrictEqual(saved, [
+        { day: TODAY, change: { waist: 76 } },
+        { day: TODAY, change: { waist: 76 } },
+      ])
+    }).pipe(over(layer))
+  })
+
   test.effect('goes to the measurements from a form opened by its own address', () => {
     const { layer, history } = appOver(NOTE, weightOf())
     return Effect.gen(function* () {
