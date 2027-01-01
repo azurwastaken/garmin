@@ -166,20 +166,21 @@ describe('the form', () => {
   test.effect(
     'stays as it was while its date is empty or to come, and for the same one again',
     () => {
-      const { layer, saved } = appOver(NOTE, weightOf({ sheets: [LATEST] }))
+      const { layer, saved } = appOver(NOTE, weightOf({ sheets: [LATEST, BEFORE] }))
       return Effect.gen(function* () {
         const play = yield* opened
+        yield* play.type(DAY, BEFORE.day)
         yield* play.type(WAIST, '76')
         const was = Arr.drop(pageOf(play), 3)
         // A date is typed a figure at a time
-        for (const day of ['', TOMORROW, TODAY]) {
+        for (const day of ['', TOMORROW, BEFORE.day]) {
           yield* play.type(DAY, day)
           yield* play.expect(DAY).toHaveValue(day)
           assert.deepStrictEqual(Arr.drop(pageOf(play), 3), was)
         }
         yield* play.submit(WAIST)
         yield* play.expect(notice).toExist()
-        assert.deepStrictEqual(saved, [{ day: TODAY, change: { waist: 76 } }])
+        assert.deepStrictEqual(saved, [{ day: BEFORE.day, change: { waist: 76 } }])
       }).pipe(over(layer))
     }
   )
@@ -214,6 +215,27 @@ describe('the form', () => {
       yield* play.click(SAVE)
       yield* play.expect(notice).toExist()
       assert.deepStrictEqual(server.sheets, [{ day: FREE, hips: 95, waist: 76 }])
+    }).pipe(over(layer))
+  })
+
+  test.effect('keeps what it took to a date noted while another page was shown', () => {
+    const { layer, history, saved, server } = appOver(LIST, weightOf())
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* router.navigate(NOTE)
+      yield* play.type(WAIST, '76')
+      yield* play.type(DAY, FREE)
+      yield* router.back
+      yield* play.expect(title('Mensurations')).toExist()
+      server.sheets = [{ day: FREE, hips: 95 }]
+      yield* TestClock.adjust('2 minutes')
+      history.go(1)
+      yield* play.expect(HIPS).toHaveValue('95')
+      yield* play.expect(WAIST).toHaveValue('76')
+      yield* play.click(SAVE)
+      yield* play.expect(notice).toExist()
+      assert.deepStrictEqual(saved, [{ day: FREE, change: { waist: 76 } }])
     }).pipe(over(layer))
   })
 
@@ -305,9 +327,9 @@ describe('the form', () => {
       // On the sheet it comes from, then where there was none
       yield* play.type(HIPS, '')
       yield* play.type(DAY, FREE)
-      yield* play.type(LEFT_ARM, '30')
-      yield* play.type(LEFT_ARM, '')
       yield* play.type(WAIST, '76')
+      yield* play.type(LEFT_ARM, '30')
+      yield* play.type(LEFT_ARM, ' ')
       // Noted in another window
       server.sheets = [LATEST, { day: FREE, left_arm: 31, hips: 95 }]
       server.refusal = 'boom'
@@ -338,16 +360,22 @@ describe('the form', () => {
       yield* TestClock.adjust('2 seconds')
       yield* play.expect(DAY).toHaveValue(TOMORROW)
       shows(play, NONE)
+      server.read = 0
+      const comeBackOn = (today: string) =>
+        Effect.gen(function* () {
+          yield* router.back
+          yield* play.expect(title('Mensurations')).toExist()
+          server.today = today
+          yield* TestClock.adjust('2 minutes')
+          history.go(1)
+          yield* play.expect(DAY).toHaveAttribute('max', today)
+        })
+      yield* comeBackOn('2026-12-30')
+      yield* play.expect(DAY).toHaveValue('2026-12-30')
       // Of that day from then on
       yield* play.type(WAIST, '76')
-      yield* router.back
-      yield* play.expect(title('Mensurations')).toExist()
-      server.today = '2026-12-30'
-      server.read = 0
-      yield* TestClock.adjust('2 minutes')
-      history.go(1)
-      yield* play.expect(DAY).toHaveAttribute('max', server.today)
-      yield* play.expect(DAY).toHaveValue(TOMORROW)
+      yield* comeBackOn('2026-12-31')
+      yield* play.expect(DAY).toHaveValue('2026-12-30')
       yield* play.expect(WAIST).toHaveValue('76')
     }).pipe(over(layer))
   })
