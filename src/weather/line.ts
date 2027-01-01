@@ -26,13 +26,13 @@ const AHEAD = 3
 export const ASKED_HOURS = 7
 
 // An answer: a list a field, one value an hour, `time` its instants (epoch seconds)
-const HoursJson = Schema.Struct({
+export const HoursJson = Schema.Struct({
   hourly: Schema.Record(Schema.String, Schema.Array(Schema.NullOr(Schema.Finite))),
 })
 type Hours = (typeof HoursJson.Type)['hourly']
 
 // What was read and when; null: that call failed
-interface Sky {
+export interface Sky {
   readonly read_at: number
   readonly forecast: Hours | null
   readonly air: Hours | null

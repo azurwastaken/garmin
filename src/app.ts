@@ -34,6 +34,7 @@ import { DemoMedia } from './strength/demo-media.ts'
 import { Logbook } from './strength/logbook.ts'
 import { Strength } from './strength/strength.ts'
 import { Tools } from './tools.ts'
+import { Weather } from './weather/weather.ts'
 import { WithingsSession } from './withings/session.ts'
 import { WithingsSync } from './withings/sync.ts'
 import { YazioSession } from './yazio/session.ts'
@@ -106,7 +107,9 @@ export const Services = Seasons.layer.pipe(
       // The theme and the optional features
       Settings.layer,
       // The exercises' animations, fetched from Garmin's catalog once and kept in data/demos
-      DemoMedia.layer
+      DemoMedia.layer,
+      // The weather of the day's run, asked of Open-Meteo once it is turned on
+      Weather.layer
     )
   ),
   Layer.provideMerge(Garmin),
