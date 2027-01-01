@@ -28,6 +28,7 @@ import { actionMoment, momentsOf } from './moments.ts'
 import type { ActionToday, SessionToDo } from './moments.ts'
 import { painAskOf } from './pain-ask.ts'
 import { weekOf } from './week.ts'
+import { minutesSaid } from './words.ts'
 
 // The home page's day put together from what the services read, without I/O (views.ts's `day`
 // reads them). A part of the app that is off comes as null and gives nothing.
@@ -111,7 +112,7 @@ const isKept = ({ id }: MorningSession, kept: number | null) => kept !== null &&
 // A session's few words of its own, as the morning decided it (its minutes those it is left with):
 // the brief says the decision whole
 const sessionDetail = (decided: SessionDecision, minutes: number | null, today: string) => {
-  const lasting = minutes === null ? null : `${Math.round(minutes)} min`
+  const lasting = minutes === null ? null : minutesSaid(minutes)
   switch (decided.action) {
     case 'rest': {
       const to = decided.move_to

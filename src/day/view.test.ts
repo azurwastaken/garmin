@@ -1301,6 +1301,7 @@ describe('a session’s own words', () => {
   })
   test.for([
     ['as planned', { clock: '07:42', planned: [session('Footing 45’')] }, '45 min'],
+    ['an hour and more', { clock: '07:42', planned: [session('Vélo', { minutes: 75 })] }, '1 h 15'],
     [
       'in easy for a pain',
       { clock: '07:42', pains: [pain(3)], planned: [session('Footing')] },
