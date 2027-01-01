@@ -1,4 +1,4 @@
-import { Effect, Equal, Ref, Schema } from 'effect'
+import { Effect, Equal, Ref, Schema, Stream } from 'effect'
 import { Command, Router } from 'effect/ui'
 
 import { AppRoute } from './routes.ts'
@@ -29,7 +29,8 @@ export class Leave extends Command.Service<Leave>()('ui/Leave', {
   )
 }
 
-// On to another; replace: in its place, so that Back never opens what is done
+// On to another; replace: in its place, so that Back never opens what is done. Back may come before the other
+// page shows: this one, still on screen, goes on then
 export class GoTo extends Command.Service<GoTo>()('ui/GoTo', {
   args: { from: AppRoute, to: Schema.String, replace: Schema.Boolean },
 }) {
@@ -38,9 +39,11 @@ export class GoTo extends Command.Service<GoTo>()('ui/GoTo', {
       Router.Router,
       (router) =>
         ({ from, to, replace }) =>
-          isAt(router.location(), from)
-            ? Effect.asVoid(router.navigate(to, { replace }))
-            : Effect.void
+          router.changes.pipe(
+            Stream.filter((here) => isAt(here, from)),
+            Stream.runHead,
+            Effect.andThen(router.navigate(to, { replace }))
+          )
     )
   )
 }
