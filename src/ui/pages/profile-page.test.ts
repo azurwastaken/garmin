@@ -116,12 +116,14 @@ const refused = Locator.make('a refusal', (root) =>
 // The theme and the words of the form, when one is shown
 const typedIn = (play: Playing) =>
   Arr.map([...play.root.all(theme), ...play.root.all(field)], (node) => HtmlLocator.value(node))
-// The page's name to the browser, the tab lit, what it says but for what a write said, what is typed in it
+// The page's name to the browser, the tab lit, where its links lead (a theme's only while it is open), what it
+// says but for what a write said, what is typed in it
 const shownIn = (play: Playing) => [
   play.root.head().title,
   ...Arr.map(play.root.all(inMain(Locator.attr('aria-current', 'page'))), (node) =>
     Locator.textOf(node)
   ),
+  ...Arr.map(play.root.all(inMain(HtmlLocator.role('link'))), ({ attrs }) => attrs?.['href']),
   Arr.reduce(
     [...play.root.all(alert), ...play.root.all(said)],
     Locator.textOf(play.root.get(main)),
@@ -147,12 +149,14 @@ const TRIED = Arr.map(THEMES, ({ category }, n) => ({
   category,
   source: 'experiment' as const,
 }))
-// What takes the list's place: where the focus goes in it, how many controls it has, how it is filled
+// What takes the list's place: where the focus goes in it, how many controls it has, how it is filled, then the
+// pencil of a line whose theme is open once it is done
 const WRITING = {
   first: field,
   controls: 4,
   fill: (play: Playing) =>
     Effect.andThen(play.change(theme, 'training'), play.type(field, 'Je cours le matin.')),
+  line: link('Modifier «\u00A0Je cours le matin.\u00A0»'),
 }
 const ASKING = { first: button('Annuler'), controls: 2, fill: () => Effect.void }
 const FIELDS = ['Thème', ...Arr.map(THEMES, ({ name }) => name), 'Information']
@@ -218,6 +222,7 @@ const FORMS = [
     opener: link(`Effacer «\u00A0${MAT.text}\u00A0»`),
     sends: 'Effacer',
     did: 'Information effacée.',
+    line: link(`Modifier «\u00A0${OFFICE.text}\u00A0»`),
     ...ASKING,
   },
   {
@@ -233,6 +238,7 @@ const FORMS = [
     opener: Locator.inside(sheet, link('Effacer')),
     sends: 'Effacer',
     did: 'Proposition effacée.',
+    line: link(`Modifier «\u00A0${MAT.text}\u00A0»`),
     ...ASKING,
   },
 ]
@@ -927,7 +933,7 @@ describe('À mon sujet', () => {
 
   test.effect.each(FORMS)(
     '« $title » goes on when Back comes before another page shows, or the list says what it did',
-    ({ opener, sends, controls, fill, did }) => {
+    ({ opener, sends, controls, fill, did, line }) => {
       const { tracker, layer } = appAt(LIST, [...KEPT, HOB], { calls })
       return Effect.gen(function* () {
         const play = yield* open
@@ -938,7 +944,6 @@ describe('À mon sujet', () => {
         // « Garder » under way, then refused
         yield* play.click(button('Garder'))
         yield* follow(play, opener)
-        const { index } = router.location()
         yield* fill(play)
         yield* play.expect(held).toHaveCount(2)
         yield* turned(play)
@@ -952,7 +957,13 @@ describe('À mon sujet', () => {
         yield* TestClock.adjust('500 millis')
         yield* play.expect(refused).toHaveCount(1)
         yield* turned(play)
+        // The themes behind it too, seen once it is left
+        yield* play.click(button('Annuler'))
+        yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
         // Done while the other page loads
+        yield* follow(play, opener)
+        const { index } = router.location()
+        yield* fill(play)
         tracker.state.cut = false
         yield* play.click(button(sends))
         yield* goTo('/memoire')
@@ -962,7 +973,7 @@ describe('À mon sujet', () => {
         yield* play.expect(wrong).toBeAbsent()
         assert.deepStrictEqual(typedIn(play), typed)
         yield* back
-        yield* play.expect(heading('Par thème')).toExist()
+        yield* play.expect(line).toExist()
         yield* play.expect(said).toHaveText(did)
         yield* play.expect(said).toBeFocused()
         assert.strictEqual(yield* urlNow, LIST)
@@ -1150,9 +1161,10 @@ describe('À mon sujet', () => {
         yield* play.expect(button(sends)).toBeFocused()
         assert.deepStrictEqual(shownIn(play), shown)
         assert.lengthOf(tracker.called, 1)
-        // Left, the focus is on what opened it, in its theme still open
+        // Left, the focus is on what opened it, the themes as they were
         yield* play.click(button('Annuler'))
         yield* play.expect(opener).toBeFocused()
+        yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
         yield* play.expect(refused).toBeAbsent()
         yield* play.expect(held).toBeAbsent()
       }).pipe(over(layer))
@@ -1200,6 +1212,7 @@ describe('À mon sujet', () => {
         // The themes too
         yield* play.click(button('Annuler'))
         yield* play.expect(opener).toBeFocused()
+        yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
       }).pipe(over(layer))
     }
   )
