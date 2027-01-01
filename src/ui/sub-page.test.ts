@@ -7,10 +7,14 @@ import { HtmlLocator } from 'effect/ui/html/testing'
 import { Locator } from 'effect/ui/testing'
 
 import { over } from '../../test/over.ts'
+import { instantOf } from '../caffeine/intake.ts'
 import { codeTyped } from '../food/code.ts'
 
 import { appOver, diaryOf, OATS, opened, TODAY, YESTERDAY, YOGHURT } from './food/testing.ts'
+import { LAKE, TODAY as SEASONS_TODAY, WINTER } from './game/testing-seasons.ts'
+import { seasonsOf } from './game/testing-server.ts'
 import { BEFORE, LATEST, weightOf } from './nutrition/testing.ts'
+import { AppRoute, seasonHref } from './routes.ts'
 import { drawn } from './testing.ts'
 
 // What holds of every page opened from another, over each of them: one title, and a form that waits for
@@ -161,6 +165,32 @@ const QUESTIONS = [
 ] as const
 const SENT = [...FORMS, ...QUESTIONS]
 
+// The form of a season, and what it asks under it before it deletes
+const SEASONS = [
+  {
+    of: 'a season created',
+    url: AppRoute.Season.href(),
+    server: filled(seasonsOf, (play) => play.type(field('Nom'), 'Un bel automne')),
+    send: button('Créer la saison'),
+    to: seasonHref(instantOf(Date.parse(`${SEASONS_TODAY}T09:00:00.000Z`)), 'created'),
+  },
+  {
+    of: 'a season changed',
+    url: AppRoute.Season.href({ search: { id: WINTER.id } }),
+    server: filled(seasonsOf, (play) => play.type(field('Nom'), 'Grand hiver')),
+    send: SAVE,
+    to: '/progression?said=changed',
+  },
+  {
+    of: 'a season deleted',
+    url: AppRoute.Season.href({ search: { id: LAKE.id } }),
+    server: filled(seasonsOf, (play) => play.click(button('Supprimer la saison'))),
+    send: Locator.inside(Locator.className('season-kill'), button('Supprimer la saison')),
+    to: '/progression?said=deleted',
+  },
+] as const
+const DONE = [...SENT, ...SEASONS]
+
 // Another page, whose data never come: the form stays on screen a second (PATIENCE of app.ts)
 const ELSEWHERE = '/activities'
 const slow: Calls = { Activities: () => Effect.never }
@@ -171,6 +201,10 @@ const shown = (play: Play) => {
   const said = drawn(play, wrong)
   return Arr.filter(drawn(play, page), (line) => !Arr.contains(said, line))
 }
+
+// A button that is not held
+const ready = (at: Locator.Locator) =>
+  Locator.and(at, Locator.not(Locator.attr('aria-disabled', 'true')))
 
 // Each of what is found there, one after the other
 const eachOf = (play: Play, found: Locator.Locator) =>
@@ -243,7 +277,7 @@ describe('a form', () => {
     }
   )
 
-  test.effect.each(SENT)(
+  test.effect.each(DONE)(
     'answered on the way elsewhere moves nobody, and goes on if Back comes before that page: $of',
     ({ url, server: of, send, to }) => {
       const { layer, history, server, fill } = appOver(url, of(slow))
@@ -256,7 +290,8 @@ describe('a form', () => {
         yield* play.click(send)
         yield* router.navigate(ELSEWHERE)
         yield* TestClock.adjust('400 millis')
-        yield* play.expect(send).toHaveAttribute('aria-disabled', 'true')
+        // Held, or gone with the season it deleted
+        yield* play.expect(ready(send)).toBeAbsent()
         assert.strictEqual(at(), ELSEWHERE)
         yield* router.back
         yield* play.expect(send).toBeAbsent()
@@ -289,7 +324,7 @@ describe('a form', () => {
     }
   )
 
-  test.effect.each(SENT)(
+  test.effect.each(DONE)(
     'is left as it was by Back before another page shows, to be sent: $of',
     ({ url, server: of, send, to }) => {
       const { layer, history, fill } = appOver(url, of(slow))
@@ -310,17 +345,27 @@ describe('a form', () => {
     }
   )
 
-  test.effect.each(FORMS)(
-    'left while it is sent, is come back to as it was, to be sent again: $of',
-    ({ url, server: of, send }) => {
-      const { layer, server, fill } = appOver(url, of(slow))
+  // What a question asked in the form's place is not: Back gives the form
+  test.effect.each(
+    Arr.flatMap(
+      [
+        { when: 'not answered', write: '1 hour', refusal: null },
+        { when: 'refused', write: '200 millis', refusal: 'boom' },
+      ] as const,
+      (way) => Arr.map([...FORMS, ...SEASONS], (form) => ({ ...way, ...form }))
+    )
+  )(
+    'left while it is sent, is come back to as it was, to be sent again, $when: $of',
+    ({ write, refusal, url, server: of, send, to }) => {
+      const { layer, history, server, fill } = appOver(url, of(slow))
       return Effect.gen(function* () {
         const play = yield* opened
         const router = yield* Router.Router
         yield* fill(play)
         const was = drawn(play, page)
         const { writes } = server
-        server.write = '1 hour'
+        server.write = write
+        server.refusal = refusal
         yield* play.click(send)
         yield* router.navigate(ELSEWHERE)
         yield* TestClock.adjust('2 seconds')
@@ -328,8 +373,12 @@ describe('a form', () => {
         yield* router.back
         yield* play.expect(send).toHaveAttribute('aria-disabled', false)
         assert.deepStrictEqual(drawn(play, page), was)
+        server.write = 0
+        server.refusal = null
         yield* play.click(send)
+        yield* play.expect(send).toBeAbsent()
         assert.strictEqual(server.writes, writes + 2)
+        assert.strictEqual(history.entries()[history.index()], to)
       }).pipe(over(layer))
     }
   )
