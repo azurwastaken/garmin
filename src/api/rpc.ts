@@ -26,6 +26,7 @@ import { Settings } from '../settings.ts'
 import { StravaSession } from '../strava/session.ts'
 import { StravaSync } from '../strava/sync.ts'
 import { Logbook } from '../strength/logbook.ts'
+import { Weather } from '../weather/weather.ts'
 import { WithingsSession } from '../withings/session.ts'
 import { WithingsSync } from '../withings/sync.ts'
 import { YazioSession } from '../yazio/session.ts'
@@ -77,6 +78,8 @@ export const Handlers = WebRpcs.toLayer({
 
   Dashboard: () => refusing(Views.dashboard),
   Day: () => refusing(Views.day),
+  WeatherPlace: () => refusing(Weather.use((weather) => weather.place)),
+  SetWeatherPlace: ({ place }) => refusing(Weather.use((weather) => weather.setPlace(place))),
   EndStatus: (key) => refusing(Views.endStatus(key)),
   SetStatus: (status) => refusing(inToday(Views.setStatus(status))),
 

@@ -50,6 +50,7 @@ import type { LogSource } from '../strength/log.ts'
 import { Strength } from '../strength/strength.ts'
 import { Tools } from '../tools.ts'
 import { projections as projectionsTo } from '../vision/projections.ts'
+import { Weather } from '../weather/weather.ts'
 import { withingsStatus } from '../withings/sync.ts'
 import { yazioStatus } from '../yazio/sync.ts'
 
@@ -165,7 +166,7 @@ export const day = Effect.gen(function* () {
   const { plan } = sleep.insights
   const board = yield* stats.dashboard({ sleepPlan: plan, strength: on('strength') })
   const withings = yield* withingsStatus
-  return dayViewOf({
+  const view = dayViewOf({
     at,
     today_on: on('today'),
     morning: board.morning,
@@ -206,6 +207,13 @@ export const day = Effect.gen(function* () {
       Races.use((races) => races.list)
     ),
   })
+  // Open-Meteo is asked only for a run or a walk left outside
+  return view.outing === null
+    ? view
+    : {
+        ...view,
+        outing: { ...view.outing, weather: yield* Weather.use((service) => service.line) },
+      }
 })
 
 // Why a period overlapping another of its kind is refused, said for the page (the store's words

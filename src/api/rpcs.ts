@@ -40,6 +40,7 @@ import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
 import type { Said } from '../say/said.ts'
 import { ExerciseId, LOG_SOURCES, SessionLogJson } from '../strength/log.ts'
+import { PlaceJson } from '../weather/place.ts'
 import type { FoodItem } from '../yazio/diary.ts'
 import type { YazioLoginResult } from '../yazio/sync.ts'
 
@@ -115,6 +116,13 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('Dashboard', { success: Json<DashboardView>(), error: Refused }),
   // The new home page: the whole day, its words, its moments, its week
   Rpc.make('Day', { success: Json<DayView>(), error: Refused }),
+  // Where the run's weather is asked for, rounded by the browser (weather/place.ts); null: off, and
+  // set to null, forgotten
+  Rpc.make('WeatherPlace', { success: Schema.NullOr(PlaceJson), error: Refused }),
+  Rpc.make('SetWeatherPlace', {
+    payload: { place: Schema.NullOr(PlaceJson) },
+    error: Refused,
+  }),
   // « Je ne me sens pas bien » and the like: a status period, as the MCP's set_status writes it,
   // with the period of its key it rewrote (« Annuler » puts that one back)
   Rpc.make('SetStatus', {
