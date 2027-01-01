@@ -372,8 +372,8 @@ const ExperimentsPageNoDeps = Html.component({
   model: ModelJson,
   message: ExperimentsMessage,
   queries: { experiments: { query: GetExperiments, args: () => ({}) } },
-  // Back from another page, or a reload: what Claude proposed and what was typed alone. The rest may have
-  // changed since, and a call under way was cut
+  // Back from another page, reloaded there or not: what Claude proposed and what was typed alone. The rest
+  // may have changed since, and a call under way was cut
   restore: ({ proposal, notes }) => ({ ...BLANK, proposal, notes }),
 }).make({
   init: () => BLANK,

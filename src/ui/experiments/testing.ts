@@ -177,7 +177,9 @@ export const trialsAppOf = (given: {
   }
   return {
     called,
-    // The same history given twice: the tab reloaded
+    // What another device writes, seen here at the next reading
+    phone: keepTrials,
+    // The same history given twice: the tab reloaded on another page (on this one, the server draws it)
     layer: (url: string, history = Router.memoryHistory(url)) =>
       Layer.mergeAll(Router.memory({ routes: AppRoute, history }), apiOf(calls)).pipe(
         Layer.provideMerge(TestHost.layer())

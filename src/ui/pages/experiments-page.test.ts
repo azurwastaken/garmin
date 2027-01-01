@@ -11,7 +11,7 @@ import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
 import type { Instant } from '../../caffeine/intake.ts'
-import type { Experiment } from '../../experiments/experiment.ts'
+import type { Experiment, ExperimentList } from '../../experiments/experiment.ts'
 import { COFFEE, trialOf } from '../../experiments/testing.ts'
 import { DOSE, methodOf, PIANO, PLAY, playing } from '../../goals/testing.ts'
 import { App } from '../app.ts'
@@ -51,6 +51,7 @@ const kicker = Locator.className('kicker')
 const main = Locator.tag('main')
 const said = Locator.inside(main, HtmlLocator.role('status'))
 const alert = HtmlLocator.role('alert')
+const erased = Locator.className('trial-status')
 const note = field('Note (facultative)')
 // In a fold the browser opens by itself (the test host does not)
 const ask = HtmlLocator.role('button', { name: 'Demander trois idées', hidden: true })
@@ -88,6 +89,15 @@ const written = Effect.fnUntraced(function* (play: Effect.Success<typeof opened>
   yield* play.type(field('Ce que je vais changer'), 'Je lis dix minutes.')
   yield* play.type(field('Ce que je veux vérifier'), 'Est-ce que je dormirai mieux ?')
   yield* play.click(button('Enregistrer l’essai'))
+})
+
+// The first of Claude's ideas, as it is
+const taken = Effect.fnUntraced(function* ({ play, router }: Effect.Success<typeof opened>) {
+  yield* play.click(ask)
+  yield* play.expect(title('Les idées de Claude')).toExist()
+  yield* router.navigate('/essais?view=new&idea=1')
+  yield* play.click(button('Enregistrer l’essai'))
+  yield* play.expect(title('Essais')).toBeFocused()
 })
 
 describe('ExperimentsPage', () => {
@@ -132,6 +142,7 @@ describe('ExperimentsPage', () => {
           yield* answered.open
           yield* play.expect(title('Les idées de Claude')).toBeFocused()
           assert.strictEqual(address(), '/essais?view=ideas')
+          assert.strictEqual(play.root.head().title, 'Les idées de Claude · Health')
           yield* play.expect(link('Préparer cet essai')).toHaveCount(3)
           yield* router.back
           assert.strictEqual(address(), '/essais')
@@ -177,17 +188,29 @@ describe('ExperimentsPage', () => {
   test.effect('lets the ideas go once one is saved: Back shows the trial', () => {
     const { layer } = trialsAppOf({ today: '2026-11-15' })
     return Effect.gen(function* () {
-      const { play, router, address } = yield* opened
-      yield* play.click(ask)
-      yield* play.expect(title('Les idées de Claude')).toExist()
-      yield* router.navigate('/essais?view=new&idea=1')
-      yield* play.click(button('Enregistrer l’essai'))
-      yield* play.expect(title('Essais')).toBeFocused()
+      const app = yield* opened
+      const { play, router, address } = app
+      yield* taken(app)
       yield* router.back
       assert.strictEqual(address(), '/essais?view=ideas')
       yield* play.expect(title('Essais')).toExist()
       yield* play.expect(lead).toHaveText('Ton essai est enregistré.')
       yield* play.expect(link('Préparer cet essai')).toBeAbsent()
+    }).pipe(over(layer('/essais')))
+  })
+
+  test.effect('lets the ideas go for good once one is saved: deleted, Back shows the start', () => {
+    const { layer } = trialsAppOf({ today: '2026-11-15' })
+    return Effect.gen(function* () {
+      const app = yield* opened
+      const { play, router, address } = app
+      yield* taken(app)
+      yield* play.click(button('Supprimer cet essai'))
+      yield* play.click(button('Supprimer'))
+      yield* play.expect(erased).toHaveText('Essai supprimé.')
+      yield* router.back
+      assert.strictEqual(address(), '/essais?view=ideas')
+      yield* play.expect(kicker).toHaveText('Ton premier essai')
     }).pipe(over(layer('/essais')))
   })
 
@@ -214,6 +237,29 @@ describe('ExperimentsPage', () => {
         Arr.map(called, ([call]) => call),
         ['ProposeExperiments', 'SaveExperiment']
       )
+    }).pipe(over(layer('/essais')))
+  })
+
+  test.effect('shows a trial saved though one left the page before its answer', () => {
+    const { phone, layer } = trialsAppOf({
+      today: '2026-11-15',
+      waits: { SaveExperiment: [Effect.never] },
+    })
+    return Effect.gen(function* () {
+      const { play, router, address } = yield* opened
+      yield* play.click(ask)
+      yield* play.expect(title('Les idées de Claude')).toExist()
+      yield* router.navigate('/essais?view=new&idea=1')
+      yield* play.click(button('Enregistrer l’essai'))
+      // The server kept it all the same
+      phone([trialOf()])
+      yield* router.navigate('/objectifs')
+      yield* play.expect(title('Objectifs')).toExist()
+      yield* router.back
+      yield* play.expect(field('Nom de l’essai')).toHaveValue('Lire le soir')
+      yield* router.back
+      assert.strictEqual(address(), '/essais?view=ideas')
+      yield* play.expect(lead).toHaveText('Ton essai est enregistré.')
     }).pipe(over(layer('/essais')))
   })
 
@@ -442,6 +488,28 @@ describe('ExperimentsPage', () => {
       yield* play.expect(lead).toHaveText('Ton essai est enregistré.')
       yield* play.expect(link('Préparer cet essai')).toBeAbsent()
       assert.strictEqual(address(), '/essais')
+    }).pipe(over(layer('/essais')))
+  })
+
+  test.effect('drops the ideas that come once a trial is saved on another device', () => {
+    const answered = Latch.makeUnsafe()
+    const { phone, layer } = trialsAppOf({
+      today: '2026-11-30',
+      waits: { ProposeExperiments: [answered.await] },
+    })
+    return Effect.gen(function* () {
+      const { play, address } = yield* opened
+      yield* play.click(ask)
+      phone([trialOf()])
+      yield* TestClock.adjust('5 minutes')
+      yield* play.focus(button('Garder'))
+      yield* answered.open
+      yield* play.expect(button('Garder')).toBeFocused()
+      assert.strictEqual(address(), '/essais')
+      // Deleted there: they are to be asked again
+      phone([])
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(ask).toHaveAttribute('aria-disabled', false)
     }).pipe(over(layer('/essais')))
   })
 
@@ -735,7 +803,45 @@ describe('ExperimentsPage', () => {
     }).pipe(over(layer('/essais')))
   })
 
-  test.effect('reloaded, shows the ideas until a trial is saved', () => {
+  test.effect(
+    'shows the ideas until a trial is saved on another device, decided since or not',
+    () => {
+      const { phone, layer } = trialsAppOf({ today: '2026-11-30' })
+      const decided = (to: 'dropped' | 'kept') =>
+        trialOf({ decision: { to, on: '2026-11-30', note: null } })
+      const steps: ReadonlyArray<readonly [ExperimentList, Locator.Locator]> = [
+        [[], text('Rien n’est encore enregistré.')],
+        [[trialOf()], button('Garder')],
+        [[decided('kept')], text('Ton prochain essai')],
+        // Deleted, nothing is left of it
+        [[], text('Rien n’est encore enregistré.')],
+        [[decided('dropped')], text('Ton prochain essai')],
+      ]
+      return Effect.gen(function* () {
+        const { play, router, address } = yield* opened
+        const away = Effect.gen(function* () {
+          yield* router.navigate('/objectifs')
+          yield* play.expect(title('Objectifs')).toExist()
+          yield* TestClock.adjust('2 minutes')
+          yield* router.back
+        })
+        yield* play.click(ask)
+        // Read again in front of one, or on the way back
+        yield* Effect.forEach([TestClock.adjust('5 minutes'), away], (read) =>
+          Effect.forEach(steps, ([trials, shown]) =>
+            Effect.gen(function* () {
+              phone(trials)
+              yield* read
+              yield* play.expect(shown).toExist()
+              assert.strictEqual(address(), '/essais?view=ideas')
+            })
+          )
+        )
+      }).pipe(over(layer('/essais')))
+    }
+  )
+
+  test.effect('reloaded on another page, Back finds the ideas until a trial is saved', () => {
     // Asked once another was kept
     const walked = { ...WALKED, decision: { to: 'kept' as const, on: '2026-10-19', note: null } }
     const { layer } = trialsAppOf({ today: '2026-11-15', trials: [walked] })
@@ -745,51 +851,56 @@ describe('ExperimentsPage', () => {
         const { play, router } = yield* opened
         yield* play.click(ask)
         yield* play.expect(title('Les idées de Claude')).toExist()
-        yield* router.navigate('/essais?view=new&idea=1')
-        yield* router.back
+        yield* router.navigate('/objectifs')
       }).pipe(over(layer('/essais', tab)))
       yield* Effect.gen(function* () {
         const { play, router } = yield* opened
+        yield* router.back
         yield* play.expect(link('Préparer cet essai')).toHaveCount(3)
         yield* router.navigate('/essais?view=new&idea=1')
         yield* play.click(button('Enregistrer l’essai'))
         yield* play.expect(title('Essais')).toBeFocused()
-        yield* router.back
+        yield* router.navigate('/objectifs')
       }).pipe(over(layer('/essais', tab)))
-      const { play, address } = yield* opened.pipe(over(layer('/essais', tab)))
-      assert.strictEqual(address(), '/essais?view=ideas')
-      yield* play.expect(lead).toHaveText('Ton essai est enregistré.')
-      yield* play.expect(link('Préparer cet essai')).toBeAbsent()
+      // Kept on the phone since
+      const kept = trialOf({
+        id: instant('2026-11-15T11:00:00.000Z'),
+        decision: { to: 'kept', on: '2026-11-30', note: null },
+      })
+      yield* Effect.gen(function* () {
+        const { play, address } = yield* opened
+        // Two entries at once: the ideas as they were before it
+        tab.go(-2)
+        yield* play.expect(kicker).toHaveText('Ton prochain essai')
+        assert.strictEqual(address(), '/essais?view=ideas')
+      }).pipe(
+        over(trialsAppOf({ today: '2026-12-01', trials: [walked, kept] }).layer('/essais', tab))
+      )
     })
   })
 
-  test.effect('reloaded over the ideas, gives the start once their trial is erased', () => {
+  test.effect('gives the start once a trial shown in place of the ideas is deleted', () => {
     const { layer } = trialsAppOf({ today: '2026-11-15' })
     const tab = Router.memoryHistory('/essais')
     return Effect.gen(function* () {
-      yield* Effect.gen(function* () {
-        const { play, router } = yield* opened
-        yield* play.click(ask)
-        yield* play.expect(title('Les idées de Claude')).toExist()
-        yield* router.navigate('/essais?view=new&idea=1')
-        yield* play.click(button('Enregistrer l’essai'))
-        yield* play.expect(title('Essais')).toBeFocused()
-        yield* router.back
-      }).pipe(over(layer('/essais', tab)))
-      // The tab reloaded: the ideas back, hidden behind the trial saved from them, then erased
-      yield* Effect.gen(function* () {
-        const { play, address } = yield* opened
-        yield* play.click(button('Supprimer cet essai'))
-        yield* play.click(button('Supprimer'))
-        yield* play.expect(title('Essais')).toBeFocused()
-        yield* play.expect(Locator.className('trial-status')).toHaveText('Essai supprimé.')
-        yield* play.expect(link('Préparer cet essai')).toBeAbsent()
-        assert.strictEqual(address(), '/essais')
-      }).pipe(over(layer('/essais', tab)))
-    })
+      const app = yield* opened
+      const { play, router, address } = app
+      yield* taken(app)
+      yield* router.navigate('/objectifs')
+      yield* play.expect(title('Objectifs')).toExist()
+      // Two entries at once: the ideas as they were before it
+      tab.go(-2)
+      yield* play.expect(lead).toHaveText('Ton essai est enregistré.')
+      yield* play.click(button('Supprimer cet essai'))
+      yield* play.click(button('Supprimer'))
+      yield* play.expect(title('Essais')).toBeFocused()
+      yield* play.expect(erased).toHaveText('Essai supprimé.')
+      yield* play.expect(link('Préparer cet essai')).toBeAbsent()
+      assert.strictEqual(address(), '/essais')
+    }).pipe(over(layer('/essais', tab)))
   })
 
-  test.effect('reloaded over the ideas, gives a trial decided its own page', () =>
+  test.effect('gives a trial shown in place of the ideas its own page once decided', () =>
     Effect.forEach(
       [
         { today: '2026-11-30', taps: ['Garder'], says: 'Tu as choisi de garder ce changement.' },
@@ -807,12 +918,12 @@ describe('ExperimentsPage', () => {
             const { play, router } = yield* opened
             yield* play.click(ask)
             yield* play.expect(title('Les idées de Claude')).toExist()
-            yield* router.navigate('/essais?view=new')
-            yield* router.back
+            yield* router.navigate('/objectifs')
           }).pipe(over(trialsAppOf({ today: '2026-11-15' }).layer('/essais', tab)))
-          // A trial saved on the phone since, shown in their place
+          // Saved on the phone since, the tab reloaded on the other page
           yield* Effect.gen(function* () {
-            const { play, address } = yield* opened
+            const { play, router, address } = yield* opened
+            yield* router.back
             assert.strictEqual(address(), '/essais?view=ideas')
             yield* Effect.forEach(taps, (name) => play.click(button(name)))
             // Its own address before the answer
@@ -836,48 +947,22 @@ describe('ExperimentsPage', () => {
     )
   )
 
-  test.effect('reloaded over the ideas, lets them go once their trial is decided elsewhere', () => {
-    const tab = Router.memoryHistory('/essais')
-    const saved = instant('2026-11-15T11:00:00.000Z')
-    return Effect.gen(function* () {
-      yield* Effect.gen(function* () {
-        const { play, router } = yield* opened
-        yield* play.click(ask)
-        yield* play.expect(title('Les idées de Claude')).toExist()
-        yield* router.navigate('/essais?view=new&idea=1')
-        yield* play.click(button('Enregistrer l’essai'))
-        yield* play.expect(title('Essais')).toBeFocused()
-        yield* router.back
-      }).pipe(over(trialsAppOf({ today: '2026-11-15' }).layer('/essais', tab)))
-      // Kept on the phone since, then the tab reloaded
-      const kept = trialOf({ id: saved, decision: { to: 'kept', on: '2026-11-30', note: null } })
-      yield* Effect.gen(function* () {
-        const { play, address } = yield* opened
-        assert.strictEqual(address(), '/essais?view=ideas')
-        yield* play.expect(title('Essais')).toExist()
-        yield* play.expect(lead).toHaveText('Essaie un seul changement à la fois.')
-        yield* play.expect(link('Préparer cet essai')).toBeAbsent()
-      }).pipe(over(trialsAppOf({ today: '2026-12-01', trials: [kept] }).layer('/essais', tab)))
-    })
-  })
-
-  test.effect('reloaded, asks no more of a goal than of a trial kept before', () => {
+  test.effect('back from another page, asks no more of a goal than of a trial kept before', () => {
     const { layer } = trialsAppOf(PIANO_KEPT)
-    const tab = Router.memoryHistory('/essais')
     return Effect.gen(function* () {
-      yield* Effect.gen(function* () {
-        const { play, router, follow } = yield* opened
-        yield* play.click(button('Garder'))
-        yield* follow(link('Voir les essais décidés'), '/essais?view=decided')
-        yield* router.back
-        yield* aMoment
-        yield* play.click(button('Modifier l’objectif'))
-        yield* play.expect(said).toHaveText('Ton objectif a été mis à jour.')
-      }).pipe(over(layer('/essais', tab)))
-      const { play } = yield* opened.pipe(over(layer('/essais', tab)))
+      const { play, router, follow } = yield* opened
+      yield* play.click(button('Garder'))
+      yield* follow(link('Voir les essais décidés'), '/essais?view=decided')
+      yield* router.back
+      yield* aMoment
+      yield* play.click(button('Modifier l’objectif'))
+      yield* play.expect(said).toHaveText('Ton objectif a été mis à jour.')
+      yield* router.navigate('/objectifs')
+      yield* play.expect(title('Objectifs')).toExist()
+      yield* router.back
       yield* play.expect(lead).toHaveText('Tu as gardé ce changement aujourd’hui.')
       yield* play.expect(text('Pour la suite')).toBeAbsent()
-    })
+    }).pipe(over(layer('/essais')))
   })
 
   test.effect('moves the goal’s action to the moment kept, once one says so', () => {
