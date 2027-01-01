@@ -351,6 +351,20 @@ describe('saving', () => {
       }
     }).pipe(over(layer))
   })
+
+  test.effect('forgets what was typed once left by « Annuler »', () => {
+    const { layer, history } = appOver(LIST, weightOf({ sheets: [LATEST] }))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* router.navigate(NOTE)
+      yield* play.type(WAIST, '76')
+      yield* play.click(CANCEL)
+      yield* play.expect(title('Mensurations')).toExist()
+      history.go(1)
+      yield* play.expect(WAIST).toHaveValue('77')
+    }).pipe(over(layer))
+  })
 })
 
 describe('erasing a day', () => {

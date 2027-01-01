@@ -85,6 +85,8 @@ const StageJson = UiSchema.TaggedEnum({
   // On its way, until the next page shows
   Sending: {},
   Refused: { words: Schema.String },
+  // By « Annuler »
+  Left: {},
   // Whether to erase the sheet of the day
   Erasing: { was: Json<Entry>() },
 })
@@ -132,8 +134,12 @@ export const MeasureForm = Html.component({
   }),
   model: ModelJson,
   message: MeasureMessage,
-  // Back brings what was typed, ready to be sent again
-  restore: (model) => ({ ...model, stage: StageJson.Typing() }),
+  // Back brings what was typed, ready to be sent again, but what « Annuler » gave up
+  restore: (model) => ({
+    ...model,
+    typed: model.stage._tag === 'Left' ? {} : model.typed,
+    stage: StageJson.Typing(),
+  }),
 }).make({
   init: ($) => {
     const { route, view } = $.props
@@ -182,7 +188,7 @@ export const MeasureForm = Html.component({
                   )
                 ),
         }),
-      PressedCancel: () => $.run(leave),
+      PressedCancel: () => $.evolve({ stage: StageJson.Left() }).run(leave),
       Saved: () =>
         $.run(
           GoTo.make({
