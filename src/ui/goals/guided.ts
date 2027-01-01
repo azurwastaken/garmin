@@ -179,10 +179,11 @@ export const readingOf = (session: Session, now: number): Reading => {
 }
 
 // The minutes to propose for its day, which holds `noted` already: a tick is a day's total. Those chosen
-// once the work is whole, else the whole ones; none under one
+// once the work is whole, as they were written (to the ten-thousandth, six whole ms), else the whole
+// ones; none under one
 export const minutesOf = ({ work }: Length, done: number, noted: number): number | null => {
   const minutes = done >= work ? work / MINUTE : Math.floor(done / MINUTE)
-  return minutes < 1 ? null : Num.round(noted + minutes, 2)
+  return minutes < 1 ? null : Num.round(noted + minutes, 4)
 }
 
 // --- What the browser keeps

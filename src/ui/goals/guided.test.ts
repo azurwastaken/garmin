@@ -154,6 +154,8 @@ describe('the clock of a session', () => {
     expect(minutesOf(half, MIN, 0)).toBe(1)
     // Over what its day holds: a tick is the day's total
     expect(minutesOf(half, 22.5 * MIN, 2.01)).toBe(24.51)
+    // Never a hair under its target, which a whole session reaches
+    expect(minutesOf(freshOf(8.3333), 8.3333 * MIN, 0)).toBe(8.3333)
   })
 })
 

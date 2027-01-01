@@ -404,6 +404,35 @@ describe('a guided session', () => {
     }).pipe(over(layer))
   })
 
+  // 8,2 minutes are 492 seconds, which the machine multiplies into 491.99999999999994; 8,21 are
+  // 492,6, of which the clock shows the whole ones
+  test.effect.each([
+    { target: 8.2, words: '8,2 min' },
+    { target: 8.21, words: '8,21 min' },
+  ])('says its length and its pause in whole seconds: $words', ({ target, words }) => {
+    const { layer } = hostOf(playingWith({ dose: { ...DOSE, target, short: 1 } }))
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOON)
+      const play = yield* HtmlPlay.make(GuidedPage, { route })
+      yield* play
+        .expect(
+          Locator.inside(
+            HtmlLocator.role('group', { name: 'Durée' }),
+            Locator.attr('aria-pressed', 'true')
+          )
+        )
+        .toHaveText(words)
+      yield* play.expect(timer).toHaveText('08:12')
+      // Chosen again
+      yield* play.click(button('1 min'))
+      yield* play.click(button(words))
+      yield* play.expect(timer).toHaveText('08:12')
+      yield* play.click(button('Commencer'))
+      yield* TestClock.adjust('247 seconds')
+      yield* play.expect(Locator.text('Puis reprendre pour 04:06.')).toExist()
+    }).pipe(over(layer))
+  })
+
   test.effect('has its sound allowed by whatever tap takes it up', () => {
     const { layer, device } = hostOf(BRIEF)
     return Effect.gen(function* () {

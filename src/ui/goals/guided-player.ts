@@ -209,10 +209,13 @@ const CYCLES = {
 // What a page holds about one session, beside it: the next one begins without
 const BLANK = { found: false, typed: null, sentence: '', write: WriteJson.Idle() }
 const BEFORE = { chime: false, moves: null, stage: StageJson.Ready() }
+// In whole milliseconds: 8,2 minutes are 492 000, which the multiplication makes 491 999,99…
+const workOf = (minutes: number) => Math.round(minutes * MINUTE)
+
 const beforeOf = (exercise: Exercise): Session =>
   exercise.kind === 'breathing'
     ? { ...BEFORE, ...CYCLES[4].over, rest: 0 }
-    : { ...BEFORE, work: exercise.dose.target * MINUTE, rest: REST, cycle: null }
+    : { ...BEFORE, work: workOf(exercise.dose.target), rest: REST, cycle: null }
 
 const keyOf = (exercise: Exercise) =>
   sessionKey(exercise.kind === 'breathing' ? null : exercise.action)
@@ -261,7 +264,7 @@ const wordsOf = (exercise: Exercise, session: Session, { part, worked }: Reading
     return {
       kicker: 'Pause du milieu',
       title: 'Cinq minutes pour souffler.',
-      line: `Puis reprendre pour ${clockWords(session.work / 1000 - worked)}.`,
+      line: `Puis reprendre pour ${clockWords(Math.floor(session.work / 1000) - worked)}.`,
     }
   }
   const { _tag } = session.stage
@@ -396,8 +399,8 @@ const SideCard = (h: H, { exercise, session, reading, moves }: Shown) => {
   const isBreath = exercise.kind === 'breathing'
   const minutes = (value: number) => ({
     words: amountWords(value, 'min'),
-    on: session.work === value * MINUTE,
-    over: { work: value * MINUTE },
+    on: session.work === workOf(value),
+    over: { work: workOf(value) },
   })
   const cycle = (value: Cycle) => ({
     words: CYCLES[value].shown,
