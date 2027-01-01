@@ -88,7 +88,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: Pour photographier un repas dans « Dis-moi ».
         # Asked by the site's settings, which round the position before it leaves the phone
-        NSLocationWhenInUseUsageDescription: Pour la météo de tes sorties, à quelques kilomètres près.
+        NSLocationWhenInUseUsageDescription: Pour afficher la météo de tes sorties, Health envoie ta position approximative à Open-Meteo.
         # A long press on a page's picture offers to keep it
         NSPhotoLibraryAddUsageDescription: Pour garder une image d’une page dans tes photos.
         BGTaskSchedulerPermittedIdentifiers: [$(APP_ID).round]
