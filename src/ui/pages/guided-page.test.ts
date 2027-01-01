@@ -593,6 +593,28 @@ describe('a guided session', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('keeps its card, and the focus on its link, while the goals are read again', () => {
+    const { layer, tracker } = hostOf(PLAYING, {
+      calls: ({ Goals }) => ({ Goals: () => Effect.delay(Goals(), '1 second') }),
+    })
+    const back = link('Retour aux objectifs')
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOON)
+      yield* tracker.calls.SetGoalState({ id: PIANO, to: 'reached' })
+      const play = yield* HtmlPlay.make(Tab, { at: 'goals' })
+      // Read half a minute before: up to date, no other reading on its way
+      yield* TestClock.adjust('30 seconds')
+      play.root.setProps({ at: 'session' })
+      yield* play.focus(back)
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(back).toBeFocused()
+      // Its goal opened again from elsewhere: the next reading says so
+      yield* tracker.calls.SetGoalState({ id: PIANO, to: 'open' })
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(button('Commencer')).toExist()
+    }).pipe(over(layer))
+  })
+
   test.effect.each([
     { of: 'an action gone', goal: PLAYING, search: { goal: PIANO, action: PIANO } },
     { of: 'an action counted in pages', goal: playingWith({ dose: { ...DOSE, unit: 'pages' } }) },

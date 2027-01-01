@@ -1,12 +1,13 @@
-import { Array as Arr, Option, Schema, pipe } from 'effect'
+import { Array as Arr, Clock, Effect, Option, Schema, pipe } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Head } from 'effect/ui'
+import { Command, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { GoalsView } from '../../api/views.ts'
 import { doseOf } from '../../goals/goal.ts'
 import { GuidedPlayer } from '../goals/guided-player.ts'
 import type { Exercise } from '../goals/guided-player.ts'
+import { MINUTE } from '../goals/guided.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetGoals } from '../queries/get-goals.ts'
 import { GetSettings } from '../queries/get-settings.ts'
@@ -61,33 +62,44 @@ const Gone = <M>(h: Html.H<M>) =>
       h.a.class('cta small').attr('href', AppRoute.Goals.href()).children('Retour aux objectifs')
     )
 
+const GuidedPageMessage = UiSchema.TaggedEnum({ Came: { at: Schema.Finite } })
+
+const Come = Command.make('Come', {}, () =>
+  Effect.map(Clock.currentTimeMillis, (at) => GuidedPageMessage.Came({ at }))
+)
+
 export const GuidedPage = Html.component({
   name: 'GuidedPage',
   props: Schema.Struct({ route: AppRoute.subset(['Guided']) }),
-  model: Schema.Struct({}),
-  message: Schema.Never,
+  // When the page came: a reading already a minute old then (GetGoals's staleTime) was not up to date
+  model: Schema.Struct({ came: Schema.NullOr(Schema.Finite) }),
+  message: GuidedPageMessage,
+  restore: false,
   queries: {
     goals: { query: GetGoals, args: () => ({}) },
     settings: { query: GetSettings, args: () => ({}) },
   },
 }).make({
-  init: () => ({}),
-  update: ($) => $.model,
+  init: ($) => $.set({ came: null }).run(Come.make()),
+  update: (_, { at }) => ({ came: at }),
   head: () => [Head.title(TITLE)],
-  view: (h) => {
+  view: (h, { came }) => {
     const { goal, action } = h.props.route.search
     const settings = Option.getOrUndefined(AsyncResult.value(h.queries.settings))
-    // Only an up to date reading says that its action is gone: while the next one is on its way, or once it
-    // failed, the last one may be older than the action
+    // Only an up to date reading says that its action is gone, and it stands while the next one is on its
+    // way; one from before the page came, or the last one once the next has failed, may be older than the action
     const read = pipe(
       h.queries.goals,
-      AsyncResult.flatMap((view, { waiting }) =>
+      AsyncResult.flatMap((view, { waiting, timestamp }) =>
         Option.match(
           goal === undefined && action === undefined
             ? Option.some(BREATHING)
             : sessionOf(view, goal ?? '', action ?? ''),
           {
-            onNone: () => (waiting ? AsyncResult.initial(true) : AsyncResult.fail('gone' as const)),
+            onNone: () =>
+              waiting && (came === null || timestamp < came - MINUTE)
+                ? AsyncResult.initial(true)
+                : AsyncResult.fail('gone' as const),
             onSome: (session) => AsyncResult.success({ ...session, today: view.today }),
           }
         )
