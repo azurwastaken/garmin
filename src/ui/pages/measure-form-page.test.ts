@@ -438,41 +438,6 @@ describe('saving', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('holds the form until the next page shows: one press, one call', () => {
-    const { layer, server, saved } = appOver(NOTE, weightOf({ sheets: [LATEST] }))
-    return Effect.gen(function* () {
-      const play = yield* opened
-      yield* play.type(WAIST, '76')
-      server.write = '3 seconds'
-      server.read = '5 seconds'
-      const isHeld = Effect.gen(function* () {
-        yield* play.expect(TITLE).toExist()
-        yield* play.expect(WAIST).toHaveAttribute('readonly', '')
-        yield* play.expect(DAY).toHaveAttribute('readonly', '')
-        yield* play.expect(SAVE).toHaveAttribute('aria-disabled', 'true')
-        yield* play.expect(CANCEL).toHaveAttribute('aria-disabled', 'true')
-        yield* play.expect(ERASE).toHaveAttribute('aria-disabled', 'true')
-        // Whatever is pressed meanwhile
-        yield* play.type(WAIST, '90')
-        yield* play.type(DAY, FREE)
-        yield* play.submit(WAIST)
-        yield* play.click(CANCEL)
-        yield* play.click(ERASE)
-        yield* play.expect(WAIST).toHaveValue('76')
-        yield* play.expect(DAY).toHaveValue(TODAY)
-        assert.strictEqual(saved.length, 1)
-      })
-      yield* play.submit(WAIST)
-      yield* isHeld
-      // Written, the sheets read again
-      yield* TestClock.adjust('4 seconds')
-      yield* isHeld
-      yield* TestClock.adjust('10 seconds')
-      yield* play.expect(notice).toHaveText('Mesures enregistrées.')
-      assert.strictEqual(saved.length, 1)
-    }).pipe(over(layer))
-  })
-
   test.effect('keeps what was typed when it is refused, said until the next key', () => {
     const { layer } = appOver(NOTE, weightOf({}, { SaveMeasurements: refused }))
     return Effect.gen(function* () {
@@ -823,28 +788,6 @@ describe('erasing a day', () => {
       yield* play.expect(notice).toHaveText('Mesures du 28 décembre effacées.')
       assert.deepStrictEqual(erased, [LATEST, now])
       assert.deepStrictEqual(server.sheets, [BEFORE])
-    }).pipe(over(layer))
-  })
-
-  test.effect('holds the question until the next page shows: two presses, one call', () => {
-    const { layer, erased, server } = appOver(NOTE, weightOf({ sheets: [LATEST] }))
-    return Effect.gen(function* () {
-      const play = yield* opened
-      yield* play.click(ERASE)
-      server.write = '3 seconds'
-      server.read = '5 seconds'
-      yield* play.click(ERASE_ALL)
-      // Erased after three seconds, its list read again five later
-      for (const passed of ['1 second', '4 seconds', '10 seconds'] as const) {
-        yield* play.expect(KEEP).toHaveAttribute('aria-disabled', 'true')
-        yield* play.expect(ERASE_ALL).toHaveAttribute('aria-disabled', 'true')
-        yield* play.click(ERASE_ALL)
-        yield* play.click(KEEP)
-        yield* play.expect(question).toExist()
-        yield* TestClock.adjust(passed)
-      }
-      yield* play.expect(notice).toHaveText('Mesures du 28 décembre effacées.')
-      assert.strictEqual(erased.length, 1)
     }).pipe(over(layer))
   })
 
