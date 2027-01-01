@@ -348,10 +348,6 @@ const wallClock = (iso: string | null) =>
     Option.getOrNull
   )
 
-// Until 05:00 the night is still the evening before's
-const nightBefore = ({ day, clock }: { readonly day: string; readonly clock: string }) =>
-  clock < '05:00' ? addDays(day, -1) : day
-
 // The night's bed and wake as instants (the plan counts from noon), so that a night the clocks
 // change is as long as it is
 const nightInstants = (plan: Extract<Plan, { kind: 'plan' }>, at: number) => {

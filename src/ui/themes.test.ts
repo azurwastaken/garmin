@@ -1253,35 +1253,34 @@ layer(Project.layer)((test) => {
       })
     )
 
-    test.effect('lowers the whole day under the lantern, on the rows of Refuge’s tablet', () =>
-      Effect.map(Project, ({ css }) => {
-        const lit = ':root .home:has(> .lantern) '
-        const rows = pipe(
-          declarations(css.refuge),
-          Arr.filter(
-            (d) =>
-              d.within[0] === '@media (min-width: 760px) and (max-width: 1139px)' &&
-              /^grid-(?:area|row-start)$/u.test(d.property)
-          ),
-          Arr.flatMap((d) =>
-            Arr.map(selectorsOf(d.within.at(-1) ?? ''), (part) => ({
-              part,
-              row: Number.parseInt(d.value, 10),
-            }))
+    test.effect(
+      'lowers the whole day a row under the lantern, and one under the coach, on a tablet',
+      () =>
+        Effect.map(Project, ({ css }) => {
+          const tablet = Arr.filter(
+            declarations(css.refuge),
+            (d) => d.within[0] === '@media (min-width: 760px) and (max-width: 1139px)'
           )
-        )
-        const [under, alone] = [
-          Arr.filter(rows, ({ part }) => Str.startsWith(part, lit)),
-          Arr.filter(rows, ({ part }) => !Str.startsWith(part, lit)),
-        ]
-        expect(alone).not.toHaveLength(0)
-        expect(under).toStrictEqual(
-          Arr.map(alone, ({ part, row }) => ({
-            part: Str.replace(part, ':root ', lit),
-            row: row + 1,
-          }))
-        )
-      })
+          const home = ":root .home[data-home='dial']"
+          const coach = ':has(> .coach-queue > .card)'
+          expect(
+            pipe(
+              tablet,
+              Arr.filter((d) => d.property === '--row'),
+              Arr.map((d) => [d.within.at(-1), d.value])
+            )
+          ).toStrictEqual([
+            [home, '3'],
+            [`${home}:is(:has(> .lantern), ${coach})`, '4'],
+            [`${home}:has(> .lantern)${coach}`, '5'],
+          ])
+          // No part of the day has a row of its own, that would stay where it is
+          const rows = Arr.filter(tablet, (d) => /^grid-(?:area|row)/u.test(d.property))
+          expect(rows).not.toHaveLength(0)
+          for (const { value, within } of rows) {
+            expect(Str.includes(value, 'var(--row)'), within.at(-1)).toBe(true)
+          }
+        })
     )
 
     test.effect('finds the pages’ classes and properties', () =>

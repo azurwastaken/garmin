@@ -196,6 +196,7 @@ describe('what its days come to', () => {
           weight_kg: 72 - (index < 28 ? before * index : before * 28 + during * (index - 28)),
           body_fat_pct: null,
           muscle_mass_kg: null,
+          source: null,
         }))
       ),
     })

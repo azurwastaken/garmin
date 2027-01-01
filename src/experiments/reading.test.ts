@@ -143,6 +143,7 @@ describe('a day', () => {
           weight_kg,
           body_fat_pct: null,
           muscle_mass_kg: null,
+          source: null,
         }))
       ),
     })

@@ -75,6 +75,8 @@ const coachOf = (
   const layer = Layer.mergeAll(
     apiOf({
       Settings: () => Effect.succeed({ theme: 'classic', features }),
+      // Above it, with « Aujourd’hui » on
+      WeatherPlace: () => Effect.succeed(null),
       Coach: () => Effect.sync(() => view).pipe(Effect.delay('100 millis')),
       SaveCoach: (prefs) => keeps(prefs, () => ({ ...view, prefs })).pipe(Effect.delay('1 second')),
       PushKey: () => asked('key', () => 'the-key'),
@@ -150,7 +152,13 @@ describe('the coach in the settings', () => {
       const frequency = HtmlLocator.role('heading', { name: 'Fréquence', level: 3 })
       assert.deepStrictEqual(
         Arr.map(play.root.all(HtmlLocator.role('heading', { level: 2 })), Locator.textOf),
-        ['L’apparence', 'Ce que Health suit pour toi', 'Le coach', 'Ton compte']
+        [
+          'L’apparence',
+          'Ce que Health suit pour toi',
+          'Météo des sorties',
+          'Le coach',
+          'Ton compte',
+        ]
       )
       yield* play.expect(radio(/^Coupé/u)).toBeChecked()
       yield* play

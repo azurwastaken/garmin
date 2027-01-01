@@ -12,6 +12,7 @@ import { vi } from 'vitest'
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import type { Feature } from '../../features.ts'
+import { DEFAULT_PREFS } from '../../proactive/prefs.ts'
 import { roundedPlace } from '../../weather/place.ts'
 import type { Place } from '../../weather/place.ts'
 import { App } from '../app.ts'
@@ -90,6 +91,8 @@ const worldOf = ({
   })
   const layer = apiOf({
     Settings: () => Effect.succeed({ theme: 'refuge', features }),
+    // Under it, in the settings
+    Coach: () => Effect.succeed({ prefs: DEFAULT_PREFS, quiet: false, devices: [], failed: null }),
     SaveSettings: (next) => Effect.succeed(next),
     WeatherPlace: () =>
       Effect.andThen(
@@ -487,7 +490,7 @@ describe('the weather of the outings in the settings', () => {
     })
   )
 
-  test.effect('has one title over its four states, each whole, the account after it', () => {
+  test.effect('has one title over its four states, each whole, the coach after it', () => {
     const { server, asked, layer } = worldOf()
     return Effect.gen(function* () {
       const s = yield* HtmlPlay.make(SettingsPage, {})
@@ -496,7 +499,7 @@ describe('the weather of the outings in the settings', () => {
         yield* s.expect(title).toHaveCount(1)
       })
       yield* stands('', TO_ASK)
-      yield* s.expect(HtmlLocator.role('main')).toHaveText(/Copernicus \(CAMS\)\s*Ton compte/u)
+      yield* s.expect(HtmlLocator.role('main')).toHaveText(/Copernicus \(CAMS\)\s*Le coach/u)
       yield* s.click(toggle)
       asked[0]?.refused({ code: 1 })
       yield* stands(REFUSED, TO_ASK)

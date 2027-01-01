@@ -4,7 +4,15 @@ import { WebRpcs } from '../../api/rpcs.ts'
 import { Api } from '../rpc.ts'
 
 import { SettingsTag } from './get-settings.ts'
-import { FoodTag, GarminTag, GoalsTag, MealsTag, ProfileTag, SeasonsTag, StatusTag } from './tags.ts'
+import {
+  FoodTag,
+  GarminTag,
+  GoalsTag,
+  MealsTag,
+  ProfileTag,
+  SeasonsTag,
+  StatusTag,
+} from './tags.ts'
 
 // The life goals as of today: what the watch, the meals and the foods bring, the status periods (a
 // day ill is not judged), the season under way that puts some in front and the parts on (the metrics

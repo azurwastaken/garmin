@@ -1169,15 +1169,18 @@
   }
 }
 /* On a tablet the paper is longer than the dial: the first cards go under the dial, beside it, all of
-   them a row lower under a message of the coach */
+   them a row lower under the lantern, and under a message of the coach */
 @media (min-width: 760px) and (max-width: 1139px) {
   :root .home[data-home='dial'] {
     --row: 3;
     grid-template-columns: minmax(0, 372px) minmax(0, 1fr);
     grid-auto-flow: row dense;
   }
-  :root .home[data-home='dial']:has(> .coach-queue > .card) {
+  :root .home[data-home='dial']:is(:has(> .lantern), :has(> .coach-queue > .card)) {
     --row: 4;
+  }
+  :root .home[data-home='dial']:has(> .lantern):has(> .coach-queue > .card) {
+    --row: 5;
   }
   :root .home[data-home='dial'] > :is(.day-board, .day-cards) {
     display: contents;
@@ -1201,12 +1204,6 @@
   }
   :root .day-board > .check-in ~ .thread {
     grid-area: calc(var(--row) + 1) / 2 / span 3;
-  }
-  /* A row lower, under the lantern */
-  :root .home:has(> .lantern) .day-board::before,
-  :root .home:has(> .lantern) .dial,
-  :root .home:has(> .lantern) .day-board > .thread {
-    grid-row-start: 4;
   }
 }
 @media (min-width: 1024px) {
