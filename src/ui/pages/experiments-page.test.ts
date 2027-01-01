@@ -81,6 +81,11 @@ const PLAYED = trialOf({
 })
 const PIANO_KEPT = { today: '2026-11-30', trials: [PLAYED], goals: [pianoOn('2026-11-30')] }
 
+// A call whose answer does not come
+const CUT = new RpcClientError.RpcClientError({
+  reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
+})
+
 // Once a press can no longer be the second of a double one
 const aMoment = TestClock.adjust('500 millis')
 
@@ -362,13 +367,10 @@ describe('ExperimentsPage', () => {
   })
 
   test.effect('puts what the server refuses on the first day, a cut call on no field', () => {
-    const cut = new RpcClientError.RpcClientError({
-      reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
-    })
     const { called, layer } = trialsAppOf({
       today: '2026-11-15',
       trials: [trialOf()],
-      waits: { SaveExperiment: [Effect.void, Effect.fail(cut), Effect.void] },
+      waits: { SaveExperiment: [Effect.void, Effect.fail(CUT), Effect.void] },
     })
     return Effect.gen(function* () {
       const { play } = yield* opened
@@ -1200,6 +1202,50 @@ describe('ExperimentsPage', () => {
       assert.strictEqual(called.length, 2)
     }).pipe(over(layer('/essais')))
   })
+
+  test.effect('shows a trial as another device left it, and why a press here came too late', () =>
+    Effect.forEach(
+      [
+        {
+          today: '2026-11-30',
+          there: [trialOf({ decision: { to: 'dropped', on: '2026-11-30', note: null } })],
+          waits: {},
+          taps: ['Garder'],
+          says: 'Tu as abandonné ce changement aujourd’hui.',
+          why: 'Cet essai est déjà décidé.',
+        },
+        // Decided here, its answer lost: nothing was refused
+        {
+          today: '2026-11-30',
+          there: [trialOf({ decision: { to: 'kept', on: '2026-11-30', note: null } })],
+          waits: { DecideExperiment: [Effect.fail(CUT)] },
+          taps: ['Garder'],
+          says: 'Tu as gardé ce changement aujourd’hui.',
+          why: null,
+        },
+        // Deleted: nothing is left to say it beside
+        {
+          today: '2026-11-15',
+          there: [],
+          waits: {},
+          taps: ['Supprimer cet essai', 'Supprimer'],
+          says: 'Essaie un seul changement à la fois.',
+          why: null,
+        },
+      ],
+      ({ today, there, waits, taps, says, why }) => {
+        const { phone, layer } = trialsAppOf({ today, trials: [trialOf()], waits })
+        return Effect.gen(function* () {
+          const { play } = yield* opened
+          phone(there)
+          yield* Effect.forEach(taps, (name) => play.click(button(name)))
+          yield* play.expect(lead).toHaveText(says)
+          yield* why === null ? play.expect(alert).toBeAbsent() : play.expect(alert).toHaveText(why)
+          yield* play.expect(said).toHaveText('')
+        }).pipe(over(layer('/essais')))
+      }
+    )
+  )
 
   test.effect('says each of two trials saved in a row', () => {
     const second = Latch.makeUnsafe()

@@ -253,7 +253,12 @@ const Over = (
       : null
   const side = h.div.class('trial-part trial-side').children(
     state.kind === 'decided'
-      ? Decided(h, trial, state.note, follow)
+      ? Decided(h, trial, {
+          note: state.note,
+          // A call cut may have decided of it all the same
+          refusal: model.write._tag === 'Failed' && model.write.isRefused ? writing.error : null,
+          follow,
+        })
       : ToDecide(h, state.result, {
           ...writing,
           note: model.notes[id],

@@ -187,16 +187,20 @@ const FollowUp = <M>(h: Html.H<M>, { move }: ExperimentView, props: Follow<M>) =
 export const Decided = <M>(
   h: Html.H<M>,
   trial: ExperimentView,
-  note: string | null,
-  follow: Follow<M> | null
+  props: {
+    readonly note: string | null
+    // Why a decision taken here was refused: another device's came first
+    readonly refusal: string | null
+    readonly follow: Follow<M> | null
+  }
 ) =>
   h.section
     .key('decision')
     .class('card trial-part')
     .children(
       Status(h, 'circle-check', 'Décision enregistrée'),
-      note !== null && Text(h, note),
-      follow !== null && FollowUp(h, trial, follow),
+      props.note !== null && Text(h, props.note),
+      props.follow === null ? ErrorLine(h, props.refusal) : FollowUp(h, trial, props.follow),
       ViewLink(h, {
         icon: 'history',
         words: 'Voir les essais décidés',
