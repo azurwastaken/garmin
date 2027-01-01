@@ -444,7 +444,7 @@ describe('À mon sujet', () => {
   )
 
   test.effect(
-    'Back closes a form and gives the focus back; « Annuler » leaves no entry behind',
+    'Back closes a form and gives the focus back; « Annuler », or a write, leaves no entry behind',
     () =>
       Effect.gen(function* () {
         const play = yield* open
@@ -467,6 +467,12 @@ describe('À mon sujet', () => {
         assert.strictEqual(yield* urlNow, LIST)
         assert.strictEqual(router.location().index, index)
         yield* play.expect(pencil).toBeFocused()
+        yield* follow(play, pencil)
+        yield* play.type(field, 'Je réserve le vendredi.')
+        yield* play.click(button('Enregistrer'))
+        yield* play.expect(said).toHaveText('Information modifiée.')
+        yield* back
+        assert.strictEqual(yield* urlNow, LIST)
         yield* back
         yield* back
         assert.strictEqual(yield* urlNow, '/memoire')
@@ -551,6 +557,15 @@ describe('À mon sujet', () => {
       yield* back
       yield* play.expect(field).toHaveValue('Je cours le matin.')
       yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', false)
+      // Nor one whose form was left first
+      yield* play.click(button('Ajouter'))
+      yield* goTo(LIST)
+      yield* goTo('/memoire')
+      yield* play.expect(reminders).toExist()
+      yield* back
+      yield* play.expect(heading('Par thème')).toExist()
+      yield* follow(play, link('Ajouter'))
+      yield* play.type(field, 'Je cours le matin.')
       yield* play.click(button('Ajouter'))
       yield* TestClock.adjust('1 second')
       yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
@@ -570,6 +585,11 @@ describe('À mon sujet', () => {
     const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT, { calls: { Memory } })
     return Effect.gen(function* () {
       const play = yield* open
+      // A refusal stays too
+      yield* play.click(button('Ajouter'))
+      yield* goTo('/memoire')
+      yield* back
+      yield* play.expect(alert).toHaveText('Écris une information avant de l’enregistrer.')
       tracker.state.after = 1000
       yield* play.type(field, 'Je cours le matin.')
       yield* play.click(button('Ajouter'))
@@ -587,6 +607,8 @@ describe('À mon sujet', () => {
     const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT, { calls: { Memory } })
     return Effect.gen(function* () {
       const play = yield* open
+      const router = yield* Router.Router
+      const { index } = router.location()
       tracker.state.after = 300
       yield* play.type(field, 'Je cours le matin.')
       yield* play.click(button('Ajouter'))
@@ -599,6 +621,7 @@ describe('À mon sujet', () => {
       yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
       yield* play.expect(said).toBeFocused()
       assert.strictEqual(yield* urlNow, LIST)
+      assert.strictEqual(router.location().index, index)
     }).pipe(over(layer))
   })
 
@@ -606,7 +629,13 @@ describe('À mon sujet', () => {
     Effect.gen(function* () {
       const play = yield* open
       yield* play.expect(field).toHaveValue(BATCH.text)
+      // Where the browser puts the focus as the page comes
+      yield* play.expect(field).toHaveAttribute('autofocus', '')
       yield* play.expect(main).toHaveText(/Ajout le 28 oct\. · Claude · confirmé/su)
+      yield* goTo(`${LIST}?form=erase&id=${encodeURIComponent(BATCH.id)}`)
+      yield* play.expect(button('Annuler')).toHaveAttribute('autofocus', '')
+      yield* goTo(`${LIST}?form=other&id=${encodeURIComponent(BATCH.id)}`)
+      yield* play.expect(heading('Par thème')).toExist()
       yield* goTo(`${LIST}?form=erase&id=2020-01-01T00:00:00.000Z`)
       yield* play.expect(heading('Par thème')).toExist()
       yield* goTo(`${LIST}?form=edit`)
