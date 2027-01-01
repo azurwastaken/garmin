@@ -34,6 +34,7 @@ import { Statuses } from '../morning/statuses.ts'
 import { Nutrition } from '../nutrition/nutrition.ts'
 import { OAuth } from '../oauth/oauth.ts'
 import type { GrantView } from '../oauth/oauth.ts'
+import { Proactive } from '../proactive/proactive.ts'
 import { runArea } from '../races/area.ts'
 import { Areas } from '../races/areas.ts'
 import { totals } from '../races/course.ts'
@@ -171,11 +172,17 @@ export const day = Effect.gen(function* () {
       Goals.use((goals) => goals.viewsOn(one))
     )
   const goals = yield* goalsOn(today)
-  const evening = eveningOf(at, on('today') ? plan : null)
+  const races = yield* when(
+    'races',
+    Races.use((service) => service.list)
+  )
+  const today_on = on('today')
+  const evening = eveningOf(at, today_on ? plan : null)
+  const { morning } = board
   return dayViewOf({
     at,
-    today_on: on('today'),
-    morning: board.morning,
+    today_on,
+    morning,
     sleep_plan: plan,
     night: board.night,
     sleep_usual_s: sleep.usual.sleep_s,
@@ -206,10 +213,8 @@ export const day = Effect.gen(function* () {
     ),
     goals,
     evening: { day: evening, goals: evening === today ? goals : yield* goalsOn(evening) },
-    races: yield* when(
-      'races',
-      Races.use((races) => races.list)
-    ),
+    races,
+    coach: yield* Proactive.use((coach) => coach.queue({ at, today_on, morning, goals, races })),
   })
 })
 

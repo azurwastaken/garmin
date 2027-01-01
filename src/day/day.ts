@@ -3,6 +3,7 @@ import type { ActionAdherence, ActionDay } from '../goals/adherence.ts'
 import type { Dose } from '../goals/goal.ts'
 import type { SessionKind } from '../morning/decision.ts'
 import type { StatusPeriod } from '../morning/status.ts'
+import type { CoachMessage } from '../proactive/words.ts'
 import type { Slug } from '../races/slug.ts'
 import type { HomeDay, Night } from '../stats.ts'
 import type { Light } from '../today.ts'
@@ -212,6 +213,8 @@ export interface DayView {
   // After a session run with a pain, how it is now; null otherwise (pain-ask.ts)
   readonly ask_pain: PainAsk | null
   readonly check_in: CheckIn
+  // What the coach said today and still holds, one shown at a time (src/proactive/)
+  readonly coach: ReadonlyArray<CoachMessage>
 }
 
 // The part of the day of a wall clock (HH:MM)

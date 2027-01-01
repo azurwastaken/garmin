@@ -15,7 +15,7 @@ import {
 
 import { testLayer } from '../test/fixtures.ts'
 
-import { ChangeRefused, jsonFiles, Unreadable } from './json-files.ts'
+import { ChangeRefused, jsonFiles, secretFiles, Unreadable } from './json-files.ts'
 import type { Changed, JsonFiles } from './json-files.ts'
 
 const ListJson = Schema.Struct({ items: Schema.Array(Schema.NonEmptyString) })
@@ -24,11 +24,21 @@ type List = typeof ListJson.Type
 // The files of one part, and where they are, as a service would hold them
 class Lists extends Context.Service<
   Lists,
-  { readonly files: JsonFiles<List>; readonly dataDir: string }
+  {
+    readonly files: JsonFiles<List>
+    readonly secrets: JsonFiles<List>
+    readonly dataDir: string
+    readonly passwordPath: string
+  }
 >()('test/Lists') {
   static readonly layer = Layer.effect(
     Lists,
-    Effect.all({ files: jsonFiles(ListJson), dataDir: Config.String('DATA_DIR') })
+    Effect.all({
+      files: jsonFiles(ListJson),
+      secrets: secretFiles(ListJson),
+      dataDir: Config.String('DATA_DIR'),
+      passwordPath: Config.String('PASSWORD_PATH'),
+    })
   )
 }
 
@@ -140,6 +150,20 @@ layer(testLayer(Lists.layer))('jsonFiles', (test) => {
       const exit = yield* Effect.exit(list.update('checked.json', adding('')))
       expect(Exit.hasDies(exit)).toBe(true)
       expect(yield* list.read('checked.json')).toStrictEqual({ items: ['skyr'] })
+    })
+  )
+
+  test.effect('keeps a secret beside the password, for its owner alone', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { passwordPath, secrets } = yield* Lists
+      const folder = path.dirname(passwordPath)
+      const modeOf = (file: string) => Effect.map(fs.stat(file), ({ mode }) => mode & 0o777)
+      yield* secrets.update('secret.json', adding('skyr'))
+      expect(yield* secrets.read('secret.json')).toStrictEqual({ items: ['skyr'] })
+      expect(yield* modeOf(path.join(folder, 'secret.json'))).toBe(0o600)
+      expect(yield* modeOf(folder)).toBe(0o700)
     })
   )
 

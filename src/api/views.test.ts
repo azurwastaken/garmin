@@ -1,10 +1,12 @@
 import { layer } from '@effect/vitest'
-import { Array as Arr, Effect } from 'effect'
+import { Array as Arr, Effect, Latch, Layer } from 'effect'
+import { HttpClient, HttpClientResponse } from 'effect/http'
 import { TestClock } from 'effect/testing'
 import { describe, expect, test } from 'vitest'
 
 import { nights, testLayer } from '../../test/fixtures.ts'
-import { Services } from '../app.ts'
+import { over } from '../../test/over.ts'
+import { Jobs, Services } from '../app.ts'
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
 import type { Feature } from '../features.ts'
@@ -24,7 +26,11 @@ import {
   ticksFrom,
 } from '../goals/testing.ts'
 import { Ingest } from '../ingest.ts'
+import type { CoachFacts } from '../proactive/events.ts'
+import { DEFAULT_PREFS } from '../proactive/prefs.ts'
+import { Proactive } from '../proactive/proactive.ts'
 import { Settings } from '../settings.ts'
+import { Stats } from '../stats.ts'
 
 import { day, dayGarminOf, goalsOver } from './views.ts'
 import type { SyncRunView } from './views.ts'
@@ -68,25 +74,30 @@ describe('the day’s Garmin', () => {
   })
 })
 
-layer(testLayer(Services))('the evening’s check-in', (it) => {
-  const at = (instant: string) => TestClock.setTime(Date.parse(instant))
-  const withParts = (...features: ReadonlyArray<Feature>) =>
-    Settings.use((settings) => settings.set({ theme: 'refuge', features }))
+const at = (instant: string) => TestClock.setTime(Date.parse(instant))
+const withParts = (...features: ReadonlyArray<Feature>) =>
+  Settings.use((settings) => settings.set({ theme: 'refuge', features }))
+// « Lire », every day
+const toRead = Effect.fnUntraced(function* (cue: string) {
+  const goals = yield* Goals
+  const { id } = yield* goals.create({ title: 'Lire plus', why: null, by: null, measure: null })
+  return yield* goals.start(id, {
+    name: 'Dix pages',
+    why: null,
+    actions: [{ text: 'Lire', cue, per_week: 7, check: null }],
+  })
+})
 
+layer(testLayer(Services))('the evening’s check-in', (it) => {
   it.effect('has the goals of the day before past midnight, until up for good', () =>
     Effect.gen(function* () {
-      const goals = yield* Goals
       // Monday the 7th at 10:00, in Paris
       yield* at('2026-12-07T09:00:00Z')
       yield* withParts('goals')
-      const { id } = yield* goals.create({ title: 'Lire plus', why: null, by: null, measure: null })
-      const { method } = yield* goals.start(id, {
-        name: 'Dix pages',
-        why: null,
-        actions: [{ text: 'Lire', cue: 'au lit', per_week: 7, check: null }],
-      })
+      const { id, method } = yield* toRead('au lit')
       yield* at('2026-12-07T23:30:00Z')
-      yield* goals.tick(id, { action: method?.actions[0]?.id ?? id, day: '2026-12-07', done: true })
+      const action = method?.actions[0]?.id ?? id
+      yield* Goals.use((goals) => goals.tick(id, { action, day: '2026-12-07', done: true }))
       const night = yield* day
       expect(night).toMatchObject({ today: '2026-12-08', anytime: [{ state: 'now' }] })
       expect(night.check_in).toMatchObject({ day: '2026-12-07', actions: [{ state: 'done' }] })
@@ -103,6 +114,73 @@ layer(testLayer(Services))('the evening’s check-in', (it) => {
     })
   )
 })
+
+// Another server, which takes what it is sent
+const sent: Array<string> = []
+const reached = Latch.makeUnsafe()
+const ntfy = HttpClient.make((request, url) =>
+  Effect.gen(function* () {
+    sent.push(url.href)
+    yield* reached.open
+    return HttpClientResponse.fromWeb(request, new Response(null, { status: 200 }))
+  })
+)
+layer(testLayer(Services, Layer.succeed(HttpClient.HttpClient, ntfy)))(
+  'the coach over the day',
+  (it) => {
+    it.effect('looks by itself, and is on the home until it is closed', () =>
+      Effect.gen(function* () {
+        const coach = yield* Proactive
+        const said = Effect.map(day, (view) => view.coach)
+        // Monday the 7th at 19:50, in Paris
+        yield* at('2026-12-07T18:50:00Z')
+        yield* withParts('goals')
+        yield* toRead('après le dîner')
+        yield* coach.save({
+          ...DEFAULT_PREFS,
+          mode: 'nudge',
+          way: { kind: 'ntfy', address: 'https://ntfy.example/mon-coach' },
+        })
+        expect(yield* said).toStrictEqual([])
+        yield* Effect.gen(function* () {
+          yield* TestClock.adjust('15 minutes')
+          yield* reached.await
+        }).pipe(over(Jobs))
+        expect(sent).toStrictEqual(['https://ntfy.example/'])
+        expect(yield* said).toMatchObject([
+          { reason: 'evening', text: 'Il te reste «\u00A0Lire\u00A0» à cocher aujourd’hui.' },
+        ])
+        yield* coach.close('evening')
+        expect(yield* said).toStrictEqual([])
+      })
+    )
+
+    it.effect('is given what the home has read, without the parts that are off', () => {
+      const given: Array<CoachFacts> = []
+      const queue = (facts: CoachFacts) =>
+        Effect.sync(() => {
+          given.push(facts)
+          return []
+        })
+      return Effect.gen(function* () {
+        yield* at('2026-12-08T09:00:00Z')
+        const now = { at: Date.parse('2026-12-08T09:00:00Z') }
+        const morning = yield* Stats.use((stats) =>
+          stats.morning('2026-12-08', { strength: false })
+        )
+        yield* withParts('goals')
+        const { goals } = yield* day
+        yield* withParts('today', 'races')
+        yield* day
+        expect(goals).toHaveLength(1)
+        expect(given).toMatchObject([
+          { ...now, morning, today_on: false, goals: [{ title: 'Lire plus' }], races: null },
+          { ...now, morning, today_on: true, goals: null, races: [] },
+        ])
+      }).pipe(over(Layer.mock(Proactive, { queue })))
+    })
+  }
+)
 
 describe('the goals over a week', () => {
   const ID = instantOf(Date.parse('2026-12-01T08:00:00.000Z'))

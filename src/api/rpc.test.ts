@@ -22,6 +22,8 @@ import { addDays } from '../days.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
 import { PLAN_PATH } from '../nutrition/plan.ts'
+import { DEFAULT_PREFS } from '../proactive/prefs.ts'
+import type { CoachPrefs } from '../proactive/prefs.ts'
 import { SlugSchema } from '../races/slug.ts'
 import { Settings } from '../settings.ts'
 
@@ -500,6 +502,45 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           )
           yield* parts(client, [])
         })
+    )
+
+    test.effect('keeps what the owner chose of the coach, and the browsers it speaks to', () =>
+      Effect.gen(function* () {
+        const coach = run(client, (api) => api.Coach())
+        expect(yield* coach).toMatchObject({ prefs: DEFAULT_PREFS, devices: [], failed: null })
+        const prefs: CoachPrefs = { ...DEFAULT_PREFS, mode: 'nudge', way: { kind: 'push' } }
+        const equal = { ...prefs, quiet_to: prefs.quiet_from }
+        const refused = yield* run(client, (api) => Effect.flip(api.SaveCoach(equal)))
+        expect(refused).toMatchObject({
+          _tag: 'Refused',
+          status: 400,
+          message: 'Choisis deux horaires différents.',
+        })
+        yield* run(client, (api) => api.SaveCoach(prefs))
+
+        const key = yield* run(client, (api) => api.PushKey())
+        expect(key).toMatch(/^B[\w-]{86}$/u)
+        const endpoint = 'https://relay.example/phone'
+        const keys = { p256dh: new Uint8Array(65), auth: new Uint8Array(16) }
+        yield* run(client, (api) => api.AddDevice({ endpoint, keys }))
+        expect(yield* coach).toMatchObject({ prefs, devices: [endpoint] })
+        yield* run(client, (api) => api.RemoveDevice({ endpoint }))
+        expect((yield* coach).devices).toStrictEqual([])
+        yield* run(client, (api) => api.SaveCoach(DEFAULT_PREFS))
+      })
+    )
+
+    test.effect('closes one of the coach’s messages', () =>
+      Effect.gen(function* () {
+        const LOG = 'proactive-log.json'
+        const at = '2026-12-07T19:04:00.000Z'
+        yield* put(LOG, [{ at, reason: 'evening', went: { kind: 'app' }, closed: false }])
+        yield* run(client, (api) => api.CloseMessage({ reason: 'evening' }))
+        const path = yield* Path.Path
+        const fs = yield* FileSystem.FileSystem
+        const text = yield* fs.readFileString(path.join(yield* dataDir, LOG))
+        expect(text).toContain('"closed":true')
+      })
     )
 
     test.effect('leaves a part whose file is broken out of the day, the rest kept', () =>

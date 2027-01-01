@@ -60,6 +60,7 @@ export interface DayInput {
   // The day whose evening it is (eveningOf), and the goals as of it
   readonly evening: { readonly day: string; readonly goals: ReadonlyArray<GoalView> | null }
   readonly races: ReadonlyArray<ListedRace> | null
+  readonly coach: DayView['coach']
 }
 
 // The player of the programme's session, lightened as the morning lightens it; null for a
@@ -569,5 +570,6 @@ export const dayViewOf = (input: DayInput): DayView => {
     notes: input.notes,
     ask_pain: todayOn ? painAsked(input, activities) : null,
     check_in: checkInOf(input.evening, { today, hard, race, tomorrow }),
+    coach: input.coach,
   }
 }
