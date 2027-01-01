@@ -115,7 +115,7 @@ const STABLE_KG_PER_WEEK = 0.05
 export const weightLead = (
   status: Status,
   trend: Trend,
-  plan: Pick<NutritionPlan, 'stall_after_days'>,
+  plan: Pick<NutritionPlan, 'loss_kg_per_week' | 'stall_after_days'>,
   phase: Phase | null
 ) => {
   if (trend.kind !== 'measured') {
@@ -126,7 +126,7 @@ export const weightLead = (
     Math.abs(change) < STABLE_KG_PER_WEEK
       ? 'Ton poids est stable'
       : `Tu ${change < 0 ? 'perds' : 'prends'} ${paceOf(change)} par semaine`
-  const gaining = phase?.kind === 'surplus'
+  const gaining = aimOf(plan, phase)?.way === 'up'
   // Stable, or the other way than the plan's: no « ça avance »
   const ahead = (gaining ? change : -change) >= STABLE_KG_PER_WEEK
   switch (status) {
