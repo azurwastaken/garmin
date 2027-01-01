@@ -99,7 +99,7 @@ const goalOf = (
   { kg, way }: Pick<Goal, 'kg' | 'way'>,
   weight: number,
   aim: Aim,
-  phase: Phase | null,
+  phase: Pick<Phase, 'kind' | 'to'> | null,
   today: string
 ): Goal => {
   const [near, far] =
