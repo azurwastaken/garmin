@@ -407,6 +407,21 @@ describe('a question under a day already noted', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('closed by its cross tapped twice, leaves what is noted', () => {
+    const { called, server, layer } = serverOf({ today: EVE })
+    return Effect.gen(function* () {
+      const play = yield* leftOverNight(server)
+      yield* play.click(close)
+      yield* TestClock.adjust('399 millis')
+      // « Annuler » came in the place of the cross
+      yield* play.click(button('Annuler'))
+      assert.lengthOf(called, 0)
+      yield* TestClock.adjust('1 millis')
+      yield* play.click(button('Annuler'))
+      assert.deepStrictEqual(called, [TODAY])
+    }).pipe(over(layer))
+  })
+
   test.effect('is closed by its cross, what is noted staying', () => {
     const { called, server, layer } = serverOf({ today: EVE })
     return Effect.gen(function* () {

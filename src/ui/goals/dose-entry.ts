@@ -287,7 +287,7 @@ const DoseEntryNoDeps = Html.component({
     stage: StageJson,
     // The write under way, shown at once; null for its amount: taken back
     pending: Schema.NullOr(DayAmountJson),
-    // It was tapped a moment ago, answered since or not: the second of a double tap may come
+    // A write or the cross was tapped a moment ago: the second of a double tap may come
     tapped: Schema.Boolean,
     // Today's amount as it was written here, until the day is read again
     written: Schema.NullOr(Schema.Struct({ amount: Schema.NullOr(Schema.Finite) })),
@@ -321,7 +321,7 @@ const DoseEntryNoDeps = Html.component({
     const silently = { words: '', shown: false }
     const asked = askedDay(stage, today)
     // One write at a time, and a double tap is one: its second falls on what takes the place of the first,
-    // as « Annuler » over the end of « Court »
+    // as « Annuler » over the end of « Court », or over the cross
     const isHeld = pending !== null || tapped
     // The day's amount, or null to take it back. The stage stays under it, for the case it is refused
     const write = (day: string, amount: number | null) => {
@@ -390,9 +390,14 @@ const DoseEntryNoDeps = Html.component({
           return $.model
         }
         return stage._tag === 'More'
-          ? $.evolve({ stage: StageJson.Idle(), error: null, said: silently }).run(
-              // Under « Fait », the cross goes with the question it closes
-              ...(known === null ? [] : [focusUndo])
+          ? $.evolve({
+              stage: StageJson.Idle(),
+              tapped: known !== null,
+              error: null,
+              said: silently,
+            }).run(
+              // Under « Fait », the cross goes with the question it closes: « Annuler » takes its place
+              ...(known === null ? [] : [Settle.make(), focusUndo])
             )
           : $.evolve({
               stage: StageJson.More({ day: today, typed: '' }),
