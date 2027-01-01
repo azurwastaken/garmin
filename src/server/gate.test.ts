@@ -1,5 +1,17 @@
+import * as NodeServices from '@effect/platform-node/NodeServices'
 import { describe, expect, layer, test } from '@effect/vitest'
-import { Cause, Context, Effect, Layer, Logger, Record as Rec, String as Str, Option } from 'effect'
+import {
+  Cause,
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Logger,
+  Option,
+  Path,
+  Record as Rec,
+  String as Str,
+} from 'effect'
 import type { Scope } from 'effect'
 import { HttpEffect, HttpRouter, HttpServerRequest, HttpServerResponse } from 'effect/http'
 
@@ -457,6 +469,20 @@ describe('the gate', () => {
       })
     )
   })
+})
+
+// Its header goes over every answer of the app's
+layer(NodeServices.layer)('the server in front', (test) => {
+  test.effect('leaves the camera to the app’s own pages, and nothing else to any', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const caddy = yield* fs.readFileString(
+        yield* path.fromFileUrl(new URL('../../deploy/Caddyfile', import.meta.url))
+      )
+      expect(caddy).toContain('Permissions-Policy "camera=(self), microphone=(), payment=()"')
+    })
+  )
 })
 
 describe('what the routes read from a request', () => {

@@ -26,6 +26,7 @@ import { Icon } from '../kit/icons.ts'
 import { Api, failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { amountOf, DayFoods, INTO } from './day-foods.ts'
+import { MealChoice } from './meal-choice.ts'
 import { Ways } from './ways.ts'
 import { theMeal } from './words.ts'
 import { DeleteFood, LogFood } from './writes.ts'
@@ -115,13 +116,6 @@ class ReadFoods extends Command.Service<ReadFoods>()('food/ReadFoods', {
         )
     })
   )
-}
-
-const SHORT_MEALS: Record<MealKind, string> = {
-  breakfast: 'Petit-déj',
-  lunch: 'Déjeuner',
-  snack: 'Collation',
-  dinner: 'Dîner',
 }
 
 const NOTHING_READ = 'Rien à manger trouvé là-dessus.'
@@ -290,21 +284,7 @@ const Draft = (h: Html.H<Message>, model: Model, meal: MealKind | null) => {
         .class('lines')
         .attr('aria-label', 'À ajouter')
         .children(Arr.map(model.draft, (line) => DraftLine(h, line))),
-      h.fieldset.class('food-meal').children(
-        h.legend('Pour quel repas'),
-        h.div.class('food-meal-choices').children(
-          Arr.map(MEAL_KINDS, (kind) =>
-            h.label.key(kind).children(
-              h.input
-                .attrs({ type: 'radio', name: 'food-meal' })
-                .class('sr-only')
-                .checked(meal === kind)
-                .on('change', AddFoodMessage.SelectedMeal({ meal: kind })),
-              SHORT_MEALS[kind]
-            )
-          )
-        )
-      ),
+      MealChoice(h, meal, (chosen) => AddFoodMessage.SelectedMeal({ meal: chosen })),
       h.div.class('food-draft-end').children(
         h.p(totalOf(helpings)),
         h.button
@@ -647,7 +627,7 @@ const AddFoodNoDeps = Html.component({
         Recents(h, recents, model.pending),
         ByHand(h, model)
       ),
-      leads && Ways(h, { day, today, meal, again }),
+      leads && Ways(h, { day, today, meal, chosen: model.meal, again }),
       DayFoods(h, {
         key: day,
         props: { day, today, eaten, leads },

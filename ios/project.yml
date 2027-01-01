@@ -86,7 +86,7 @@ targets:
         INAlternativeAppNames:
           - INAlternativeAppName: Refuge
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: Pour photographier un repas dans « Dis-moi ».
+        NSCameraUsageDescription: Pour photographier un repas dans « Dis-moi » ou lire un code-barres.
         # A long press on a page's picture offers to keep it
         NSPhotoLibraryAddUsageDescription: Pour garder une image d’une page dans tes photos.
         BGTaskSchedulerPermittedIdentifiers: [$(APP_ID).round]

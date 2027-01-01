@@ -34,6 +34,7 @@ const SAVE = button('Enregistrer')
 const CANCEL = button('Annuler')
 const alert = HtmlLocator.role('alert')
 const notice = Locator.className('plate-done')
+const MISSING = Locator.text('Il manque')
 const TITLE = title('Corriger un aliment')
 
 const addressOf = (id: string, day = TODAY) => `/repas/${day}/aliment/${encodeURIComponent(id)}`
@@ -156,7 +157,7 @@ describe('the form', () => {
       yield* play.expect(FAT).toHaveValue('')
       assert.strictEqual(linesOf(play, PORTION)[3], 'Lipides – g')
       // A macro may stay so
-      yield* play.expect(Locator.className('plate-missing')).toBeAbsent()
+      yield* play.expect(MISSING).toBeAbsent()
       yield* play.type(AMOUNT, '250')
       yield* play.submit(AMOUNT)
       yield* play.expect(notice).toExist()
@@ -173,7 +174,7 @@ describe('the form', () => {
     return Effect.gen(function* () {
       const play = yield* opened
       yield* play
-        .expect(Locator.className('plate-missing'))
+        .expect(MISSING)
         .toHaveText('Il manque l’énergie. Recopie les valeurs de l’étiquette.')
       yield* play.type(PROTEIN, '12')
       yield* play.submit(AMOUNT)

@@ -74,7 +74,9 @@ const Lost = (h: H, typed: TypedPortion, known: Known) => {
         Icon(h, 'history', 18),
         h.div(
           h.h3('Cet aliment a changé entre-temps.'),
-          h.p('Voici ses valeurs actuelles. Ta saisie n’a pas été enregistrée.')
+          h.p
+            .class('dose-text')
+            .children('Voici ses valeurs actuelles. Ta saisie n’a pas été enregistrée.')
         )
       ),
     h.div.class('plate-lost').children(
@@ -160,7 +162,7 @@ export const PortionForm = Html.component({
           h.h2(name),
           lost === null
             ? missing !== null &&
-                h.p.class('plate-missing').children(Icon(h, 'circle-alert', 18), missing)
+                h.p.class('note plate-note').children(Icon(h, 'circle-alert', 18), missing)
             : Lost(h, lost, known),
           quantity !== null &&
             field(

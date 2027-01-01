@@ -18,6 +18,7 @@ import { BloodPage } from './pages/blood-page.ts'
 import { BodyPage } from './pages/body-page.ts'
 import { CaffeinePage } from './pages/caffeine-page.ts'
 import { FoodAgainPage } from './pages/food-again-page.ts'
+import { FoodCodePage } from './pages/food-code-page.ts'
 import { FoodEditPage } from './pages/food-edit-page.ts'
 import { FoodPage } from './pages/food-page.ts'
 import { GarminPage } from './pages/garmin-page.ts'
@@ -54,7 +55,7 @@ import { SayBox } from './say/say-box.ts'
 // does not show them. The settings choose the stylesheet and which optional pages exist.
 
 const AppMessage = UiSchema.TaggedEnum({
-  ChangedRoute: { route: AppRoute },
+  ChangedRoute: { route: AppRoute, pressed: Schema.Boolean },
   // What the page reads is there (prepare.ts), or was waited for long enough
   PreparedPage: { route: AppRoute },
 })
@@ -182,23 +183,28 @@ const SayButton = <M>(h: Html.H<M>, theme: Theme) =>
 const AppNoDeps = Html.component({
   name: 'App',
   props: Schema.Struct({ route: AppRoute }),
-  // The page shown, and the one asked for until it takes its place
-  model: Schema.Struct({ route: AppRoute, next: Schema.NullOr(AppRoute) }),
+  // The page shown, and the one asked for until it takes its place. pressed: the last one asked for was by a
+  // link, not by Back, a reload or its address: what a page may then start alone, as the camera
+  model: Schema.Struct({
+    route: AppRoute,
+    next: Schema.NullOr(AppRoute),
+    pressed: Schema.Boolean,
+  }),
   message: AppMessage,
   queries: {
     settings: { query: GetSettings, args: () => ({}) },
     light: { query: GetLight, args: () => ({}) },
   },
 }).make({
-  init: ($) => ({ route: $.props.route, next: null }),
+  init: ($) => ({ route: $.props.route, next: null, pressed: false }),
   update: {
     // A search change (a period, a filter) redraws its page in place. Another page shows in one go,
     // once it has its data: its tab is lit at the click, nothing moves, and no click is lost, as
     // each would be under the pictures of a view transition
-    ChangedRoute: ($, { route }) =>
+    ChangedRoute: ($, { route, pressed }) =>
       AppRoute.printPath($.model.route) === AppRoute.printPath(route)
-        ? { route, next: null }
-        : $.evolve({ next: route }).run(
+        ? { route, next: null, pressed }
+        : $.evolve({ next: route, pressed }).run(
             Router.awaitPrefetch(AppRoute, route, { timeout: PATIENCE }).pipe(
               Command.map(() => AppMessage.PreparedPage({ route }))
             )
@@ -206,12 +212,12 @@ const AppNoDeps = Html.component({
     // Unless another was asked for since
     PreparedPage: ($, { route }) =>
       $.model.next !== null && AppRoute.print($.model.next) === AppRoute.print(route)
-        ? { route, next: null }
+        ? $.evolve({ route, next: null })
         : $.model,
   },
   subscriptions: ({ model, queries }) => [
-    Router.subscription(AppRoute, model.next ?? model.route, (route) =>
-      AppMessage.ChangedRoute({ route })
+    Router.subscription(AppRoute, model.next ?? model.route, (route, { action }) =>
+      AppMessage.ChangedRoute({ route, pressed: action === 'push' })
     ),
     model.next !== null && Router.unsettled,
     prepare(settingsOf(queries.settings)),
@@ -237,7 +243,7 @@ const AppNoDeps = Html.component({
       ...(color === undefined ? [] : [HtmlHead.meta({ name: 'theme-color', content: color })]),
     ]
   },
-  view: (h, { route, next }) => {
+  view: (h, { route, next, pressed }) => {
     const { features, theme } = settingsOf(h.queries.settings)
     const feature = FEATURE_OF[route._tag]
     const key = AppRoute.printPath(route)
@@ -277,6 +283,9 @@ const AppNoDeps = Html.component({
               FoodPage(h, { key: `${key} ${route.search.said ?? ''}`, props: { route } }),
             FoodEdit: (route) => FoodEditPage(h, { key, props: { route } }),
             FoodAgain: (route) => FoodAgainPage(h, { key, props: { route } }),
+            // By its address whole: a code read for one day's meal is never another's
+            FoodCode: (route) =>
+              FoodCodePage(h, { key: AppRoute.print(route), props: { route, pressed } }),
             Nutrition: (route) => NutritionPage(h, { key, props: { route } }),
             Caffeine: () => CaffeinePage(h, { key }),
             Garmin: (route) => GarminPage(h, { key, props: { route } }),

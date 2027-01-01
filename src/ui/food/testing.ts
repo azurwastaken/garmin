@@ -251,15 +251,17 @@ export const diaryOf = (
   }
 }
 
-// The whole app over a diary, at an address, its history to read
-export const appOver = (url: string, diary: ReturnType<typeof diaryOf>) => {
-  const history = Router.memoryHistory(url)
-  return {
-    ...diary,
-    history,
-    layer: Layer.merge(diary.layer, Router.memory({ routes: AppRoute, history })),
-  }
-}
+// The whole app over a diary, at an address, its history to read; or over the history of one closed since,
+// what its pages kept lost with it
+export const appOver = (
+  url: string,
+  diary: ReturnType<typeof diaryOf>,
+  history = Router.memoryHistory(url)
+) => ({
+  ...diary,
+  history,
+  layer: Layer.merge(diary.layer, Router.memory({ routes: AppRoute, history })),
+})
 export const opened = HtmlPlay.make(App, Router.props(AppRoute))
 
 // A link pressed: where it leads, as the browser would

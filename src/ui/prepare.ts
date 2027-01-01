@@ -107,6 +107,7 @@ export const prepare = (settings: SettingsJson) =>
     Food: (route) => [Router.page(FoodPage, { route })],
     FoodEdit: (route) => [Router.page(FoodEditPage, { route })],
     FoodAgain: (route) => [Router.page(FoodAgainPage, { route })],
+    FoodCode: () => [],
     Nutrition: (route) => [Router.page(NutritionPage, { route })],
     Caffeine: () => [Router.page(CaffeinePage)],
     Garmin: (route) => [Router.page(GarminPage, { route })],

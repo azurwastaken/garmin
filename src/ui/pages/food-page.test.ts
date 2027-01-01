@@ -702,6 +702,24 @@ describe('what leads to a page of its own', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('is a bar code’s, for the day shown, its meal only once one is chosen', () => {
+    const { layer } = diaryOf([OATS])
+    const code = Locator.inside(ways, link('Code-barres'))
+    return Effect.gen(function* () {
+      const today = yield* page()
+      // To the meal of the clock, when it is added
+      yield* today.expect(code).toHaveAttribute('href', '/repas/code')
+      yield* today.click(button('Ajouter un aliment au dîner'))
+      yield* today.expect(code).toHaveAttribute('href', '/repas/code?meal=dinner')
+      const past = yield* page(YESTERDAY)
+      yield* past.expect(code).toHaveAttribute('href', `/repas/code?day=${YESTERDAY}`)
+      yield* past.click(button('Ajouter un aliment au petit-déjeuner'))
+      yield* past
+        .expect(code)
+        .toHaveAttribute('href', `/repas/code?day=${YESTERDAY}&meal=breakfast`)
+    }).pipe(over(layer))
+  })
+
   test.effect('is a meal to do again on a past day, each that has foods; today’s never', () => {
     const { layer } = diaryOf([YOGHURT, BANANA, OATS])
     const again = link(/^Refaire ce repas/u)
@@ -726,6 +744,7 @@ describe('what was just done', () => {
 
   test.effect.each([
     { url: '/repas?said=edited', says: 'Aliment corrigé.' },
+    { url: '/repas?said=added', says: 'Aliment ajouté.' },
     {
       url: '/repas?said=repeated&meal=breakfast',
       says: 'Petit-déjeuner recopié pour aujourd’hui.',

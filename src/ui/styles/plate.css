@@ -1,7 +1,7 @@
 /* --- What one does of a meal on a page of its own, under /repas: a food's figures in a form, beside them
    what its amount holds (food/portion-form.ts); a past meal on its sheet, to copy
-   (pages/food-again-page.ts). On /repas itself, the way there (food/ways.ts), and what was just done
-   (sub-page.ts) --- */
+   (pages/food-again-page.ts); a pack's bar code, filmed or typed (pages/food-code-page.ts). On /repas
+   itself, the way there (food/ways.ts), and what was just done (sub-page.ts) --- */
 
 /* A card of parts one under the other, as far apart everywhere */
 :is(.plate-form, .plate-portion, .plate-paper, .plate-ways) {
@@ -20,9 +20,13 @@
 :is(.plate-form, .plate-paper) > h2 {
   overflow-wrap: anywhere;
 }
+/* The film, and what is said under a food's name, a little clear of the title */
+.plate-form > h2 + :is(.plate-film, .plate-note, .plate-changed) {
+  margin-top: 12px;
+}
 /* (more precise than what Refuge says of two columns side by side) */
 @media (min-width: 740px) {
-  :is(.plate-paper, .plate-ways),
+  :is(.plate-slim, .plate-paper, .plate-ways),
   .with-pane.plate > .card:is(.plate-form, .plate-portion) {
     gap: 16px;
   }
@@ -52,6 +56,9 @@
 .plate-form input[aria-invalid='true'] {
   border-color: var(--critical);
 }
+.plate-form > .error {
+  font: 540 15px/1.45 var(--sans);
+}
 
 /* A list of figures, a line each, its first a little clear of the title */
 .plate-figures {
@@ -69,31 +76,31 @@
   overflow-wrap: anywhere;
 }
 
-/* What is said beside its mark: a value that is missing, what has changed, what was just done */
-.plate-missing,
+/* What is said beside its mark: a value that is missing, what leaves, what has changed, what was just
+   done */
+.plate-note,
 .plate-changed,
 .plate-done {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  color: var(--ink);
-  font: 530 15px/1.45 var(--sans);
 }
-:is(.plate-missing, .plate-changed, .plate-done) > .icon {
+:is(.plate-note, .plate-changed, .plate-done) > .icon {
   flex: none;
   margin-top: 2px;
   color: var(--place-ink);
 }
 .plate-changed {
   gap: 12px;
-  font-weight: 440;
 }
-.plate-changed h3 {
+.plate-form > .plate-changed h3 {
   margin-bottom: 4px;
   font: 600 16px/1.45 var(--sans);
 }
 .plate-done {
   margin-bottom: 16px;
+  color: var(--ink);
+  font: 530 15px/1.45 var(--sans);
 }
 /* What was typed before, between two hairlines */
 .plate-lost {
@@ -109,6 +116,60 @@
   text-wrap: balance;
 }
 
+/* A product to check: for which meal, its form, whose figures they are */
+.plate-product {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@media (min-width: 740px) {
+  .plate-product {
+    gap: 16px;
+  }
+}
+
+/* The camera's film, and over it the frame to hold the bars in */
+.plate-film {
+  position: relative;
+  height: 188px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--round-2);
+  background: var(--wash);
+}
+.plate-film > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.plate-film::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: min(100% - 20px, 304px);
+  height: 120px;
+  margin: auto;
+  border: 2px solid var(--place-ink);
+}
+/* The digits read, over what leaves: no room taken before */
+.plate-read:not(:empty) {
+  margin-bottom: 8px;
+}
+
+/* Why there is no product, beside its disc */
+.plate-stamp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* (more precise than what a theme says of a title, which is in its voice) */
+.plate-slim > .plate-stamp > div > h2:first-child {
+  color: var(--ink);
+  font: 590 17px/1.35 var(--sans);
+  letter-spacing: -0.015em;
+}
+
 /* A card's buttons; the way back among them and the way on under them are words and their mark,
    underlined under the pointer */
 .plate-actions {
@@ -118,7 +179,7 @@
   gap: 8px 12px;
 }
 .plate-link,
-.plate-actions > button.link {
+:is(.plate-actions, .plate-form) > button.link {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -128,6 +189,6 @@
   font: 560 15px/1.4 var(--sans);
   text-decoration: none;
 }
-:is(.plate-link, .plate-actions > button.link):hover {
+:is(.plate-link, :is(.plate-actions, .plate-form) > button.link):hover {
   text-decoration: underline;
 }

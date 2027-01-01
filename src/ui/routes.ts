@@ -104,7 +104,7 @@ export const AppRoute = Route.union({
   Food: Route.make('/repas', {
     search: {
       day: Schema.optional(StatusDay),
-      said: Schema.optional(Schema.Literals(['edited', 'repeated'])),
+      said: Schema.optional(Schema.Literals(['edited', 'repeated', 'added'])),
       meal: Schema.optional(Meal),
     },
   }),
@@ -113,6 +113,10 @@ export const AppRoute = Route.union({
     params: { day: StatusDay, id: InstantSchema },
   }),
   FoodAgain: Route.make('/repas/:day/refaire/:meal', { params: { day: StatusDay, meal: Meal } }),
+  // A food added by its bar code: to a past day, to the meal chosen; else now, to the clock's
+  FoodCode: Route.make('/repas/code', {
+    search: { day: Schema.optional(StatusDay), meal: Schema.optional(Meal) },
+  }),
   Nutrition: Route.make('/nutrition', {
     search: { days: withDefault(Schema.Literals(NUTRITION_SPANS), 90) },
   }),
@@ -164,6 +168,7 @@ export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
   SeasonReview: 'Progression',
   FoodEdit: 'Food',
   FoodAgain: 'Food',
+  FoodCode: 'Food',
 }
 
 // The optional part of the app a page belongs to (see features.ts): not found while it is off
@@ -186,6 +191,7 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   Food: 'nutrition',
   FoodEdit: 'nutrition',
   FoodAgain: 'nutrition',
+  FoodCode: 'nutrition',
   Nutrition: 'nutrition',
   Caffeine: 'caffeine',
 }

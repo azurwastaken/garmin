@@ -28,7 +28,7 @@ it and write workouts to your watch.
 | 🚴  | **Activities sent to Strava.** Connect Strava once (OAuth, the upload right only): each activity's own FIT file goes there minutes after the watch synced, the breathing and meditation sessions kept off, which Garmin Connect's own link can't do.                                                                                                                                                                                                                                                                                                                                               |
 | 🤖  | **An MCP for Claude.** 67 tools: list and compare runs, the morning's verdict and what to do today, the days you are ill, injured or away, sleep advice, training load, the planned workouts, your notes, the pains pinned on the body map, your races and their plans, the nutrition plan, the weight trend and the peak weight, your supplements, the strength programme and its sessions, your caffeine, your meals, your food diary, your blood tests, what you must remember, your goals, how far you have come, your seasons, and read-only SQL on everything.                               |
 | 🏃  | **Workouts on the watch.** Claude creates, schedules, moves and deletes structured workouts: paces like `"6'05/km"`, HR in bpm, repeat groups, strength circuits from Garmin's catalog. Every write has a dry run.                                                                                                                                                                                                                                                                                                                                                                                 |
-| 🍽️  | **A food diary in ten seconds.** A photo of the plate or of the label, or a sentence: Claude names each food, its weight and its values per 100 g, the app does the arithmetic, you correct and add. What is left of the day's target, and the usual foods in one tap.                                                                                                                                                                                                                                                                                                                             |
+| 🍽️  | **A food diary in ten seconds.** A photo of the plate or of the label, or a sentence: Claude names each food, its weight and its values per 100 g, the app does the arithmetic, you correct and add. Or a pack's bar code: its values from Open Food Facts, for you to check. What is left of the day's target, and the usual foods in one tap.                                                                                                                                                                                                                                                    |
 | 🩸  | **Blood tests, read with you.** The lab's PDF or its photos, copied line by line and checked by you before anything is kept: what is out of the lab's range, what really changed since the last test (past the marker's normal variation), what can distort it (a hard session, an illness, biotin) and what to ask the doctor. Never a diagnosis.                                                                                                                                                                                                                                                 |
 | 🧠  | **A box for what must not be forgotten.** A line, a thing: « dentiste mardi 14h » gets its date by itself, what is due today or late comes up on the home page, the rest is found by a search.                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 🎯  | **Goals, and whether they hold.** Write what you want to change: Claude proposes three methods, you take one. An action can have a dose, and a short version for the bad days (45 minutes, 10 at least). The app measures it day by day, from your own data when it can (steps, bedtime, meals logged), else from what you tick, note or time, counts the weeks held in a row, and says to keep going, to ask a little more or less, to adapt the weakest action or to try another method.                                                                                                         |
@@ -568,6 +568,8 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
   - Logging out ends every browser's session, a copied cookie included.
 - **Throttling.** Wrong passwords are limited to 10 a minute per client, 60 a minute in all, and
   2 checks at a time.
+- **A bar code** is read in the browser: the camera's film never leaves it. The server asks Open Food
+  Facts for the product with the code alone, once you press the button, and logs neither.
 - **Every answer** refuses a POST from another site (CSRF), and carries
   `frame-ancestors 'none'`, `nosniff`, HSTS and `no-store`.
 - **OAuth 2.1 for MCP clients.**
@@ -744,8 +746,10 @@ src/
   assistant/            a question to Claude, on the owner's subscription: the files it carries
                         (attachment.ts), what Claude Code is given and what it prints
                         (claude-code.ts), both without I/O; the program's run (assistant.ts)
-  food/                 the app's own food diary: a helping and its day (food.ts), the question to
-                        Claude (reading.ts), both without I/O; diary.ts (the writer)
+  food/                 the app's own food diary: a helping and its day (food.ts), a form's portion
+                        (portion.ts), a bar code and its product (code.ts, product.ts), the
+                        question to Claude (reading.ts), all without I/O; diary.ts (the writer),
+                        products.ts (Open Food Facts)
   blood/                the markers, their units, normal variation and alert limits (markers.ts), a
                         test read by rules (analysis.ts), the two questions to Claude (reading.ts),
                         all without I/O; blood.ts (the file, the context from the app's data)
@@ -821,6 +825,10 @@ folded.
     the protein, the carbs and the fat, and the carbs per hour during a run.
   - A photo, a sentence, a usual food or figures typed by hand: each food is shown with its grams and
     its values, corrected, then added to a meal. A weight guessed by eye says so.
+  - A pack's bar code, filmed or typed: its values for 100 g from
+    [Open Food Facts](https://world.openfoodfacts.org)
+    ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)), one the pack does not give left for you
+    to copy from its label, then the amount eaten.
   - The day by meal, the app's own foods corrected (the amount, the values for 100 g) or deleted, a
     past day's meal copied into today's, and the last 7 days, a day not logged as a dash.
   - Today's supplements by moment, the every-N-days ones with their next dose, and each

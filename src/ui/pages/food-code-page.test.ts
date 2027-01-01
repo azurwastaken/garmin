@@ -1,0 +1,554 @@
+// @vitest-environment happy-dom
+import { assert, describe, it as test } from '@effect/vitest'
+import { Array as Arr, Effect, Result } from 'effect'
+import { RpcClientError } from 'effect/rpc'
+import { TestClock } from 'effect/testing'
+import { Router } from 'effect/ui'
+import { HtmlLocator } from 'effect/ui/html/testing'
+import { Locator } from 'effect/ui/testing'
+
+import { over } from '../../../test/over.ts'
+import { Refused } from '../../api/rpcs.ts'
+import { codeTyped } from '../../food/code.ts'
+import type { Code } from '../../food/code.ts'
+import type { Product } from '../../food/product.ts'
+import { ReadCodes } from '../food/read-codes.ts'
+import { appOver, diaryOf, follow, OATS, opened, YESTERDAY } from '../food/testing.ts'
+
+// A food added by its bar code, through the whole app: when the camera films, the digits typed, what the
+// search comes to, the product checked and added. The camera's own life is read-codes.ts's
+
+const YOGHURT = Result.getOrThrow(codeTyped('2012345678903'))
+const OTHER = Result.getOrThrow(codeTyped('20123451'))
+const NUTRIENTS = { kcal: 62, protein_g: 4.1, carb_g: 4.7, fat_g: 3 }
+const PRODUCT: Product = {
+  code: YOGHURT,
+  name: 'Yaourt nature',
+  unit: 'g',
+  nutrients: NUTRIENTS,
+}
+
+// The diary, and an Open Food Facts that has the yoghurt alone, unless a test says
+const shopOf = (
+  find: (code: Code) => Effect.Effect<Product | null, Refused | RpcClientError.RpcClientError> = (
+    code
+  ) => Effect.succeed(code === YOGHURT ? PRODUCT : null),
+  calls: Parameters<typeof diaryOf>[2] = {}
+) => {
+  const asked: Array<Code> = []
+  const diary = diaryOf(
+    [OATS],
+    {},
+    {
+      FindProduct: ({ code }) => {
+        asked.push(code)
+        return find(code)
+      },
+      ...calls,
+    }
+  )
+  return { asked, diary }
+}
+
+const title = (name: string) => HtmlLocator.role('heading', { name, level: 1 })
+const button = (name: string) => HtmlLocator.role('button', { name })
+const link = (name: string) => HtmlLocator.role('link', { name })
+const alert = HtmlLocator.role('alert')
+const status = HtmlLocator.role('status')
+const field = (name: string) => HtmlLocator.label(name)
+const DIGITS = field('Chiffres sous les barres')
+const BLIND = Locator.text('La caméra n’est pas disponible')
+const AMOUNT = field('Quantité mangée (g)')
+const LEAD = Locator.className('lead')
+const FILM = Locator.tag('video')
+const FILMING = title('Code-barres')
+const TYPING = title('Saisir le code')
+const CHECK = button('Vérifier le produit')
+
+const read = (code: Code) => ({ kind: 'read' as const, code })
+
+type Play = Effect.Success<typeof opened>
+// The digits typed and searched
+const search = (play: Play, digits: string) =>
+  Effect.gen(function* () {
+    yield* play.type(DIGITS, digits)
+    yield* play.submit(DIGITS)
+  })
+
+const ADDRESS = '/repas/code'
+
+describe('the camera', () => {
+  // The typed code, nothing said
+  const isTyped = (play: Play) =>
+    Effect.gen(function* () {
+      yield* play.expect(TYPING).toExist()
+      yield* play.expect(DIGITS).toHaveValue('')
+      yield* play.expect(FILM).toBeAbsent()
+      yield* play.expect(BLIND).toBeAbsent()
+    })
+
+  test.effect('films after a press, and never again by Back, forward or a reload', () => {
+    const { diary } = shopOf()
+    const { layer, history } = appOver('/repas', diary)
+    // The app opened again where its history is, with nothing of what its pages kept
+    const again = () => over(appOver('/repas', diary, history).layer)
+    return Effect.gen(function* () {
+      yield* Effect.gen(function* () {
+        const play = yield* opened
+        const router = yield* Router.Router
+        yield* follow(play, link('Code-barres'))
+        yield* play.expect(FILMING).toExist()
+        yield* play.expectMount(FILM, ReadCodes())
+        assert.strictEqual(play.root.head().title, 'Code-barres · Health')
+        yield* router.back
+        yield* play.expect(title('Repas')).toExist()
+        yield* router.forward
+        yield* isTyped(play)
+        assert.strictEqual(play.root.head().title, 'Saisir le code · Health')
+        yield* router.back
+        yield* play.expect(title('Repas')).toExist()
+      }).pipe(over(layer))
+      yield* Effect.gen(function* () {
+        const play = yield* opened
+        const router = yield* Router.Router
+        yield* play.expect(title('Repas')).toExist()
+        yield* router.forward
+        yield* isTyped(play)
+      }).pipe(again())
+      yield* Effect.flatMap(opened, isTyped).pipe(again())
+      assert.strictEqual(history.entries()[history.index()], ADDRESS)
+    })
+  })
+
+  test.effect(
+    'opened by its address, it is the typed code; pressed twice at once, one film',
+    () => {
+      const { diary } = shopOf()
+      const { layer } = appOver(ADDRESS, diary)
+      return Effect.gen(function* () {
+        const play = yield* opened
+        const router = yield* Router.Router
+        yield* isTyped(play)
+        yield* router.navigate('/repas')
+        yield* play.expect(title('Repas')).toExist()
+        yield* Effect.all([follow(play, link('Code-barres')), follow(play, link('Code-barres'))])
+        yield* play.expect(FILMING).toExist()
+        yield* play.expect(FILM).toHaveCount(1)
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect('goes on over another page tapped by mistake, then Back', () => {
+    const { diary } = shopOf()
+    const { layer } = appOver('/repas', diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* follow(play, link('Code-barres'))
+      yield* play.mounted(ReadCodes, read(YOGHURT))
+      // Its foods take their time: the camera's page is still there
+      diary.server.read = '10 seconds'
+      yield* router.navigate(`/repas?day=${YESTERDAY}`)
+      yield* router.back
+      yield* TestClock.adjust('2 seconds')
+      yield* play.expect(FILMING).toExist()
+      yield* play.expect(FILM).toExist()
+      yield* play.expect(status).toHaveText(`Code lu : ${YOGHURT}`)
+    }).pipe(over(layer))
+  })
+
+  test.effect('without it, the code is typed, and why is said', () => {
+    const { diary } = shopOf()
+    const { layer } = appOver('/repas', diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* follow(play, link('Code-barres'))
+      yield* play.mounted(ReadCodes, { kind: 'blind' })
+      yield* play.expect(TYPING).toBeFocused()
+      yield* play.expect(FILM).toBeAbsent()
+      yield* play.expect(BLIND).toHaveText('La caméra n’est pas disponible. Saisis le code.')
+    }).pipe(over(layer))
+  })
+})
+
+describe('the code', () => {
+  test.effect('is searched once read, the film let go at once', () => {
+    const { diary, asked } = shopOf((code) =>
+      Effect.as(Effect.sleep('3 seconds'), code === YOGHURT ? PRODUCT : null)
+    )
+    const { layer } = appOver('/repas', diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* follow(play, link('Code-barres'))
+      yield* play.expect(status).toHaveText('')
+      yield* play.expect(CHECK).toHaveAttribute('aria-disabled', 'true')
+      yield* play.click(CHECK)
+      yield* play.expect(FILMING).toExist()
+      assert.deepStrictEqual(asked, [])
+
+      yield* play.mounted(ReadCodes, read(OTHER))
+      yield* play.mounted(ReadCodes, read(YOGHURT))
+      yield* play.expect(status).toHaveText(`Code lu : ${YOGHURT}`)
+      yield* play.expect(CHECK).toHaveAttribute('aria-disabled', false)
+      yield* play.click(CHECK)
+      yield* play.expect(FILM).toBeAbsent()
+      yield* play.expect(LEAD).toHaveText('Recherche en cours…')
+      yield* play.expect(FILMING).toBeFocused()
+      const searching = play.root.get(FILMING)
+      yield* TestClock.adjust('3 seconds')
+      const checking = title('Vérifie le produit')
+      yield* play.expect(checking).toBeFocused()
+      // Another title: one that had the focus already would not be read
+      assert.notStrictEqual(play.root.get(checking), searching)
+      yield* play.expect(LEAD).toHaveText(`Open Food Facts · ${YOGHURT}`)
+      assert.deepStrictEqual(asked, [YOGHURT])
+    }).pipe(over(layer))
+  })
+
+  test.effect('is typed from the film, its digits kept, and said to leave alone', () => {
+    const { diary } = shopOf()
+    const { layer } = appOver('/repas', diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const note = Locator.className('note')
+      yield* follow(play, link('Code-barres'))
+      yield* play
+        .expect(note)
+        .toHaveText(
+          'La recherche envoie uniquement le code à Open Food Facts. L’image reste sur cet appareil.'
+        )
+      yield* play.mounted(ReadCodes, read(OTHER))
+      yield* play.click(button('Saisir le code'))
+      yield* play.expect(TYPING).toBeFocused()
+      yield* play.expect(DIGITS).toHaveValue(OTHER)
+      yield* play.expect(BLIND).toBeAbsent()
+      yield* play
+        .expect(note)
+        .toHaveText(
+          'La recherche envoie uniquement le code à Open Food Facts. L’image reste sur cet appareil.'
+        )
+    }).pipe(over(layer))
+  })
+
+  test.effect('that is none is said on its field, its digits kept, and asked of nobody', () => {
+    const { diary, asked } = shopOf()
+    const { layer } = appOver(ADDRESS, diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* search(play, '2012345678904')
+      yield* play.expect(alert).toHaveText('Ce code n’est pas valide. Vérifie les chiffres.')
+      yield* play.expect(DIGITS).toHaveAttribute('aria-invalid', 'true')
+      yield* play.expect(DIGITS).toBeFocused()
+      yield* play.expect(DIGITS).toHaveValue('2012345678904')
+      yield* play.type(DIGITS, '201234567890')
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.expect(DIGITS).toHaveAttribute('aria-invalid', false)
+      yield* play.submit(DIGITS)
+      yield* play.expect(alert).toHaveText('Saisis les 8 ou 13 chiffres du code.')
+      assert.deepStrictEqual(asked, [])
+      yield* search(play, '2 012345 678903')
+      yield* play.expect(title('Vérifie le produit')).toExist()
+      assert.deepStrictEqual(asked, [YOGHURT])
+    }).pipe(over(layer))
+  })
+
+  const DOWN = 'Open Food Facts ne répond pas. Réessaie dans un moment.'
+  // A cut network
+  const CUT = new RpcClientError.RpcClientError({
+    reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
+  })
+  test.effect.each([
+    {
+      name: 'not theirs',
+      find: () => Effect.succeed(null),
+      says: 'Produit introuvable',
+      why: 'Aucune fiche pour ce code dans Open Food Facts.',
+    },
+    {
+      name: 'refused',
+      find: () => Effect.fail(new Refused({ status: 400, message: DOWN })),
+      says: 'Recherche impossible',
+      why: DOWN,
+    },
+    {
+      name: 'not answered',
+      find: () => Effect.fail(CUT),
+      says: 'Recherche hors ligne',
+      why: 'Le produit n’a pas pu être vérifié. Réessaie avec une connexion.',
+    },
+  ])('a search $name says why, and gives the digits back', ({ find, says, why }) => {
+    const { diary } = shopOf(find)
+    const { layer, logged, history } = appOver('/repas', diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* follow(play, link('Code-barres'))
+      yield* play.click(button('Saisir le code'))
+      yield* search(play, OTHER)
+      yield* play.expect(FILMING).toBeFocused()
+      yield* play.expect(LEAD).toHaveText('Aucun aliment ajouté')
+      yield* play.expect(HtmlLocator.role('heading', { name: says, level: 2 })).toExist()
+      yield* play.expect(Locator.className('dose-text')).toHaveText(OTHER)
+      yield* play.expect(Locator.text(why)).toExist()
+      yield* play.click(button('Vérifier le code'))
+      yield* play.expect(TYPING).toBeFocused()
+      yield* play.expect(DIGITS).toHaveValue(OTHER)
+      yield* play.submit(DIGITS)
+      yield* play.click(button('Retour aux repas'))
+      yield* play.expect(title('Repas')).toExist()
+      assert.deepStrictEqual(logged, [])
+      assert.strictEqual(history.index(), 0)
+    }).pipe(over(layer))
+  })
+
+  test.effect('left while it is searched: nobody is moved by the answer', () => {
+    const { diary } = shopOf(() => Effect.as(Effect.sleep('3 seconds'), PRODUCT))
+    const { layer } = appOver('/repas', diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* follow(play, link('Code-barres'))
+      yield* play.mounted(ReadCodes, read(YOGHURT))
+      yield* play.click(CHECK)
+      yield* play.click(button('Annuler'))
+      yield* play.expect(title('Repas')).toExist()
+      yield* TestClock.adjust('3 seconds')
+      yield* play.expect(title('Repas')).toExist()
+      // Come back to, its digits are there, to be searched by a press
+      yield* router.forward
+      yield* play.expect(TYPING).toExist()
+      yield* play.expect(DIGITS).toHaveValue(YOGHURT)
+    }).pipe(over(layer))
+  })
+
+  test.effect('of one day and meal is never another’s', () => {
+    const { diary } = shopOf()
+    const { layer } = appOver(`${ADDRESS}?day=${YESTERDAY}&meal=lunch`, diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* search(play, YOGHURT)
+      yield* play.type(AMOUNT, '125')
+      yield* router.navigate(`${ADDRESS}?day=${YESTERDAY}&meal=dinner`)
+      yield* play.expect(AMOUNT).toBeAbsent()
+      yield* play.expect(FILM).toExist()
+      yield* router.navigate(`${ADDRESS}?day=2026-12-08&meal=dinner`)
+      yield* play.expect(AMOUNT).toBeAbsent()
+    }).pipe(over(layer))
+  })
+})
+
+describe('the product', () => {
+  test.effect('is added by the amount eaten, to today’s meal of now, and the day says so', () => {
+    const { diary } = shopOf()
+    const { layer, logged, history } = appOver('/repas', diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* follow(play, link('Code-barres'))
+      yield* play.mounted(ReadCodes, read(YOGHURT))
+      yield* play.click(CHECK)
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Yaourt nature', level: 2 })).toExist()
+      yield* play.expect(AMOUNT).toHaveValue('')
+      yield* play.expect(field('Énergie (kcal)')).toHaveValue('62')
+      yield* play.expect(HtmlLocator.role('group', { name: 'Pour quel repas' })).toBeAbsent()
+      yield* play.submit(AMOUNT)
+      yield* play.expect(alert).toHaveText('Précise la quantité mangée.')
+      assert.deepStrictEqual(logged, [])
+      yield* play.type(AMOUNT, '125')
+      yield* play.click(button('Ajouter au repas'))
+      yield* play.expect(title('Repas')).toExist()
+      yield* play.expect(Locator.className('plate-done')).toHaveText('Aliment ajouté.')
+      assert.deepStrictEqual(logged, [
+        {
+          foods: [
+            {
+              name: 'Yaourt nature',
+              nutrients: NUTRIENTS,
+              quantity: { amount: 125, per: 100, unit: 'g' },
+            },
+          ],
+        },
+      ])
+      assert.deepStrictEqual(history.entries(), ['/repas', '/repas?said=added'])
+    }).pipe(over(layer))
+  })
+
+  test.effect('goes to the day and the meal it was opened for', () => {
+    const { diary } = shopOf()
+    const { layer, logged, history } = appOver(`/repas?day=${YESTERDAY}`, diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(button('Ajouter un aliment au dîner'))
+      yield* follow(play, link('Code-barres'))
+      yield* play.mounted(ReadCodes, read(YOGHURT))
+      yield* play.click(CHECK)
+      yield* play.type(AMOUNT, '125')
+      yield* play.expect(HtmlLocator.role('group', { name: 'Pour quel repas' })).toBeAbsent()
+      yield* play.submit(AMOUNT)
+      yield* play.expect(title('Repas')).toExist()
+      assert.deepStrictEqual(
+        Arr.map(logged, ({ day, meal }) => ({ day, meal })),
+        [{ day: YESTERDAY, meal: 'dinner' }]
+      )
+      assert.deepStrictEqual(history.entries(), [
+        `/repas?day=${YESTERDAY}`,
+        `/repas?day=${YESTERDAY}&said=added`,
+      ])
+    }).pipe(over(layer))
+  })
+
+  test.effect('on a past day without a meal, asks which one before it is added', () => {
+    const { diary } = shopOf()
+    const { layer, logged } = appOver(`${ADDRESS}?day=${YESTERDAY}`, diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* search(play, YOGHURT)
+      const meal = (name: string) => HtmlLocator.role('radio', { name })
+      yield* play.expect(HtmlLocator.role('group', { name: 'Pour quel repas' })).toExist()
+      yield* play.type(AMOUNT, '125')
+      yield* play.submit(AMOUNT)
+      yield* play.expect(alert).toHaveText('Choisis le repas.')
+      yield* play.expect(meal('Petit-déj')).toBeFocused()
+      assert.deepStrictEqual(logged, [])
+      yield* play.click(meal('Collation'))
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.expect(AMOUNT).toHaveValue('125')
+      yield* play.submit(AMOUNT)
+      yield* play.expect(title('Repas')).toExist()
+      assert.deepStrictEqual(
+        Arr.map(logged, ({ day, meal: into }) => ({ day, meal: into })),
+        [{ day: YESTERDAY, meal: 'snack' }]
+      )
+    }).pipe(over(layer))
+  })
+
+  test.effect('without all its figures, they are asked for, never taken for 0', () => {
+    const drink: Product = {
+      ...PRODUCT,
+      unit: 'ml',
+      nutrients: { kcal: 42, protein_g: null, carb_g: 0, fat_g: null },
+    }
+    const { diary } = shopOf(() => Effect.succeed(drink))
+    const { layer, logged } = appOver(ADDRESS, diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* search(play, YOGHURT)
+      yield* play
+        .expect(Locator.text('Il manque'))
+        .toHaveText('Il manque les protéines et les lipides. Recopie les valeurs de l’étiquette.')
+      yield* play.expect(Locator.text('Pour 100\u00A0ml')).toExist()
+      const proteins = field('Protéines (g)')
+      yield* play.expect(proteins).toHaveValue('')
+      yield* play.expect(field('Glucides (g)')).toHaveValue('0')
+      const amount = field('Quantité mangée (ml)')
+      yield* play.type(amount, '330')
+      yield* play.submit(amount)
+      yield* play.expect(alert).toHaveText('Complète les valeurs à partir de l’étiquette.')
+      yield* play.expect(proteins).toBeFocused()
+      assert.deepStrictEqual(logged, [])
+      yield* play.type(proteins, '0,2')
+      yield* play.type(field('Lipides (g)'), '0')
+      yield* play.submit(amount)
+      yield* play.expect(title('Repas')).toExist()
+      assert.deepStrictEqual(
+        Arr.flatMap(logged, ({ foods }) => foods),
+        [
+          {
+            name: 'Yaourt nature',
+            nutrients: { kcal: 42, protein_g: 0.2, carb_g: 0, fat_g: 0 },
+            quantity: { amount: 330, per: 100, unit: 'ml' },
+          },
+        ]
+      )
+    }).pipe(over(layer))
+  })
+
+  test.effect('names where it comes from, its page and its licence linked', () => {
+    const { diary } = shopOf()
+    const { layer } = appOver(ADDRESS, diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* search(play, YOGHURT)
+      yield* play
+        .expect(Locator.text('Fiche d’Open Food Facts, sous licence ODbL.'))
+        .toHaveText('Fiche d’Open Food Facts, sous licence ODbL.')
+      yield* play
+        .expect(link('Open Food Facts'))
+        .toHaveAttribute('href', `https://world.openfoodfacts.org/product/${YOGHURT}`)
+      yield* play
+        .expect(link('ODbL'))
+        .toHaveAttribute('href', 'https://opendatacommons.org/licenses/odbl/1-0/')
+    }).pipe(over(layer))
+  })
+
+  const ADD = button('Ajouter au repas')
+
+  test.effect('is added once however often it is pressed', () => {
+    const { diary } = shopOf()
+    const { layer, server, logged } = appOver(ADDRESS, diary)
+    server.write = '2 seconds'
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* search(play, YOGHURT)
+      yield* play.type(AMOUNT, '125')
+      yield* play.submit(AMOUNT)
+      yield* play.submit(AMOUNT)
+      yield* play.expect(ADD).toHaveAttribute('aria-disabled', 'true')
+      yield* TestClock.adjust('2 seconds')
+      yield* play.expect(title('Repas')).toExist()
+      assert.strictEqual(logged.length, 1)
+    }).pipe(over(layer))
+  })
+
+  test.effect('refused, it says why until something is typed again, and keeps what was', () => {
+    const { diary } = shopOf(undefined, {
+      LogFood: () => Effect.fail(new Refused({ status: 400, message: 'Ce jour est à venir.' })),
+    })
+    const { layer } = appOver(`${ADDRESS}?day=2026-12-11&meal=lunch`, diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* search(play, YOGHURT)
+      yield* play.type(AMOUNT, '125')
+      yield* play.submit(AMOUNT)
+      yield* play.expect(alert).toHaveText('Ce jour est à venir.')
+      yield* play.expect(AMOUNT).toHaveValue('125')
+      yield* play.expect(ADD).toHaveAttribute('aria-disabled', false)
+      yield* play.type(AMOUNT, '120')
+      yield* play.expect(alert).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('left while it is sent, it comes back with what was typed, to be sent again', () => {
+    const { diary } = shopOf()
+    const { layer, server } = appOver(ADDRESS, diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* search(play, YOGHURT)
+      yield* play.type(AMOUNT, '125')
+      server.write = '1 minute'
+      yield* play.submit(AMOUNT)
+      yield* router.navigate('/repas')
+      yield* play.expect(title('Repas')).toExist()
+      yield* router.back
+      yield* play.expect(title('Vérifie le produit')).toExist()
+      yield* play.expect(AMOUNT).toHaveValue('125')
+      yield* play.expect(ADD).toHaveAttribute('aria-disabled', false)
+    }).pipe(over(layer))
+  })
+
+  test.effect('left, it goes back to where the code was asked for, nothing added', () => {
+    const { diary } = shopOf()
+    const { layer, logged, history } = appOver('/repas', diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* follow(play, link('Code-barres'))
+      yield* play.mounted(ReadCodes, read(YOGHURT))
+      yield* play.click(CHECK)
+      yield* play.type(AMOUNT, '125')
+      yield* play.click(button('Annuler'))
+      yield* play.expect(title('Repas')).toExist()
+      assert.strictEqual(history.index(), 0)
+      assert.deepStrictEqual(logged, [])
+    }).pipe(over(layer))
+  })
+})

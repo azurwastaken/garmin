@@ -86,6 +86,9 @@ const saidOf = ({ said, meal }: Extract<AppRoute, { readonly _tag: 'Food' }>['se
   if (said === 'edited') {
     return 'Aliment corrigé.'
   }
+  if (said === 'added') {
+    return 'Aliment ajouté.'
+  }
   return said === 'repeated' && meal !== undefined ? copiedWords(meal) : null
 }
 
