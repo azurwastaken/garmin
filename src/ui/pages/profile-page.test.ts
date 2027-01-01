@@ -1188,14 +1188,14 @@ describe('À mon sujet', () => {
         // Its buttons wait, its fields are its own
         yield* play.expect(held).toHaveCount(2)
         const shown = shownIn(play)
-        yield* play.click(button(sends))
         yield* play.click(button('Annuler'))
+        yield* play.click(button(sends))
         tracker.state.facts = [...facts, HOB]
         yield* TestClock.adjust('1 second')
         yield* play.expect(held).toBeAbsent()
         yield* play.expect(alert).toBeAbsent()
         assert.deepStrictEqual(shownIn(play), shown)
-        yield* play.expect(button('Annuler')).toBeFocused()
+        yield* play.expect(button(sends)).toBeFocused()
         assert.lengthOf(tracker.called, 1)
         // The themes too
         yield* play.click(button('Annuler'))
