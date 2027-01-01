@@ -123,8 +123,8 @@ export const OLDEST: Entry = {
 type Calls = Parameters<typeof apiOf>[0]
 type Sent<Tag extends keyof Calls> = Parameters<NonNullable<Calls[Tag]>>[0]
 
-// Its sheets, its plan, its food, how long a read and a write take, whether it reads at all and what it
-// refuses a write with change as a test says, its writes counted; a call of the test's own takes the place of
+// Its sheets, its plan, its food, its today, how long a read and a write take, whether it reads at all and what
+// it refuses a write with change as a test says, its writes counted; a call of the test's own takes the place of
 // its answer
 export const weightOf = (
   initial: {
@@ -141,6 +141,7 @@ export const weightOf = (
     sheets: ReadonlyArray<Entry>
     plan: NutritionPlan
     food: ReadonlyArray<FoodEntry>
+    today: string
     read: Duration.Input
     write: Duration.Input
     down: boolean
@@ -150,6 +151,7 @@ export const weightOf = (
     sheets: [],
     plan: TURNING,
     food: [],
+    today: TODAY,
     read: 0,
     write: 0,
     down: false,
@@ -183,18 +185,18 @@ export const weightOf = (
     Settings: () => Effect.succeed({ theme: 'paper' as const, features: ['nutrition' as const] }),
     Nutrition: ({ span }) =>
       answered(() =>
-        viewOn(TODAY, {
+        viewOn(server.today, {
           plan: server.plan,
           span,
-          weighIns: weighed(TODAY, 68.2, 0.2),
+          weighIns: weighed(server.today, 68.2, 0.2),
           food: server.food,
         })
       ),
-    Measurements: () => answered(() => measurementsView(server.sheets, TODAY)),
+    Measurements: () => answered(() => measurementsView(server.sheets, server.today)),
     SetGain: ({ gain }) => {
       gains.push(gain)
       return written(() =>
-        Result.map(withGain(server.plan, gain, TODAY), (plan) => {
+        Result.map(withGain(server.plan, gain, server.today), (plan) => {
           server.plan = plan
           return plan
         })
@@ -203,7 +205,7 @@ export const weightOf = (
     SaveMeasurements: (input) => {
       saved.push(input)
       return written(() =>
-        Result.map(withMeasures(server.sheets, { ...input, today: TODAY }), filed)
+        Result.map(withMeasures(server.sheets, { ...input, today: server.today }), filed)
       )
     },
     EraseMeasurements: ({ was }) => {

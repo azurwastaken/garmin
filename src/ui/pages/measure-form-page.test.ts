@@ -8,7 +8,6 @@ import { Locator } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
-import { measurementsView } from '../../nutrition/measure.ts'
 import type { Entry } from '../../nutrition/measure.ts'
 import { appOver, follow, opened } from '../food/testing.ts'
 import { BEFORE, LATEST, OLDEST, TODAY, weightOf } from '../nutrition/testing.ts'
@@ -20,6 +19,7 @@ const LIST = '/nutrition/mensurations'
 const NOTE = `${LIST}/noter`
 // No sheet on that day
 const FREE = '2026-12-20'
+const TOMORROW = '2026-12-29'
 
 const title = (name: string) => HtmlLocator.role('heading', { name, level: 1 })
 const button = (name: string) => HtmlLocator.role('button', { name })
@@ -172,7 +172,7 @@ describe('the form', () => {
         yield* play.type(WAIST, '76')
         const was = Arr.drop(pageOf(play), 3)
         // A date is typed a figure at a time
-        for (const day of ['', '2026-12-29', TODAY]) {
+        for (const day of ['', TOMORROW, TODAY]) {
           yield* play.type(DAY, day)
           yield* play.expect(DAY).toHaveValue(day)
           assert.deepStrictEqual(Arr.drop(pageOf(play), 3), was)
@@ -233,30 +233,79 @@ describe('the form', () => {
   })
 
   test.effect('is of the date it shows, once that one has come', () => {
-    let today = TODAY
-    const { layer, history, saved } = appOver(
-      LIST,
-      weightOf({}, { Measurements: () => Effect.sync(() => measurementsView([LATEST], today)) })
-    )
+    const { layer, history, saved, server } = appOver(LIST, weightOf({ sheets: [LATEST] }))
     return Effect.gen(function* () {
       const play = yield* opened
       const router = yield* Router.Router
       yield* router.navigate(NOTE)
       yield* play.type(WAIST, '76')
-      yield* play.type(DAY, '2026-12-29')
+      yield* play.type(DAY, TOMORROW)
       yield* router.back
       yield* play.expect(title('Mensurations')).toExist()
-      today = '2026-12-29'
+      server.today = TOMORROW
       yield* TestClock.adjust('2 minutes')
       history.go(1)
-      yield* play.expect(DAY).toHaveAttribute('max', today)
+      yield* play.expect(DAY).toHaveAttribute('max', TOMORROW)
+      const own = ['76', ...Arr.drop(NONE, 1)]
+      shows(play, own)
+      yield* play.expect(Locator.text('Effacer les mesures')).toBeAbsent()
+      // Emptied, it leaves that day's on screen
+      yield* play.type(DAY, '')
+      shows(play, own)
+      yield* play.type(DAY, TOMORROW)
       yield* play.submit(WAIST)
-      assert.deepStrictEqual(saved, [{ day: today, change: { waist: 76 } }])
+      assert.deepStrictEqual(saved, [{ day: TOMORROW, change: { waist: 76 } }])
+    }).pipe(over(layer))
+  })
+
+  test.effect('gives back what was typed once the sheet of its date is gone', () => {
+    const { layer, server } = appOver(NOTE, weightOf({ sheets: [LATEST] }))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.type(DAY, FREE)
+      yield* play.type(WAIST, '76')
+      yield* play.type(DAY, TODAY)
+      yield* play.click(ERASE)
+      // Erased, its answer lost
+      server.sheets = []
+      server.refusal = 'boom'
+      yield* play.click(ERASE_ALL)
+      yield* play.click(KEEP)
+      shows(play, ['76', ...Arr.drop(NONE, 1)])
+    }).pipe(over(layer))
+  })
+
+  test.effect('is of today, whatever today becomes, until something is typed', () => {
+    const { layer, history, server } = appOver(LIST, weightOf({ sheets: [LATEST] }))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      // The page before left open at night, then a slow network
+      server.today = TOMORROW
+      server.read = '3 seconds'
+      yield* TestClock.adjust('8 hours')
+      yield* follow(play, link('Noter ou corriger des mesures'))
+      yield* TestClock.adjust('2 seconds')
+      yield* play.expect(DAY).toHaveValue(TODAY)
+      yield* TestClock.adjust('2 seconds')
+      yield* play.expect(DAY).toHaveValue(TOMORROW)
+      shows(play, NONE)
+      // Of that day from then on
+      yield* play.type(WAIST, '76')
+      yield* router.back
+      yield* play.expect(title('Mensurations')).toExist()
+      server.today = '2026-12-30'
+      server.read = 0
+      yield* TestClock.adjust('2 minutes')
+      history.go(1)
+      yield* play.expect(DAY).toHaveAttribute('max', server.today)
+      yield* play.expect(DAY).toHaveValue(TOMORROW)
+      yield* play.expect(WAIST).toHaveValue('76')
     }).pipe(over(layer))
   })
 
   test.effect('starts from today at the address of a day to come', () => {
-    const { layer } = appOver(`${NOTE}?day=2026-12-29`, weightOf({ sheets: [LATEST] }))
+    const { layer } = appOver(`${NOTE}?day=${TOMORROW}`, weightOf({ sheets: [LATEST] }))
     return Effect.gen(function* () {
       const play = yield* opened
       yield* play.expect(DAY).toHaveValue(TODAY)
@@ -402,9 +451,11 @@ describe('saving', () => {
       const router = yield* Router.Router
       yield* router.navigate(NOTE)
       yield* play.type(WAIST, '76')
+      yield* play.type(DAY, FREE)
       yield* play.click(CANCEL)
       yield* play.expect(title('Mensurations')).toExist()
       history.go(1)
+      yield* play.expect(DAY).toHaveValue(TODAY)
       yield* play.expect(WAIST).toHaveValue('77')
     }).pipe(over(layer))
   })

@@ -93,17 +93,44 @@ const StageJson = UiSchema.TaggedEnum({
 type Stage = typeof StageJson.Type
 
 const ModelJson = Schema.Struct({
-  // The date as it is typed, and the day whose sheet is shown: the last one typed that has come
-  date: Schema.String,
+  // The date as it is typed, null until something is: the day it opens on, whatever today becomes
+  date: Schema.NullOr(Schema.String),
+  // The day on screen, and whether what was typed shows there
   day: Schema.String,
-  // What was touched, and whether that day shows it
   typed: Json<TypedSheet>(),
   isTypedHere: Schema.Boolean,
   stage: StageJson,
 })
+type Model = typeof ModelJson.Type
 
-// It follows the date to a day without a sheet; one that has its own shows its own values
-const typedHere = ({ typed, isTypedHere }: typeof ModelJson.Type) => (isTypedHere ? typed : {})
+const OPENED: Model = {
+  date: null,
+  day: '',
+  typed: {},
+  isTypedHere: false,
+  stage: StageJson.Typing(),
+}
+
+const MeasureFormProps = Schema.Struct({
+  route: AppRoute.subset(['MeasureForm']),
+  view: Json<MeasurementsView>(),
+})
+
+// The form over the sheets as they are now, its day's own, and what was typed over it. The day is the date's
+// once that one has come, until then the one on screen. What was typed stays on its day, and follows the date to
+// one without a sheet
+const formNow = (model: Model, { route, view: { days, today } }: typeof MeasureFormProps.Type) => {
+  const date = model.date ?? Order.min(Order.String)(route.search.day ?? today, today)
+  const day = hasCome(date, today) ? date : model.day
+  const sheet = entryOn(days, day)
+  const isTypedHere = sheet === null || (model.isTypedHere && day === model.day)
+  return {
+    form: { ...model, date, day, isTypedHere },
+    sheet,
+    // A day that has its own sheet shows its own values
+    typed: isTypedHere ? model.typed : {},
+  }
+}
 
 const MeasureMessage = UiSchema.TaggedEnum({
   ChoseDate: { date: Schema.String },
@@ -127,54 +154,29 @@ const titleOf = (stage: Stage) => (stage._tag === 'Erasing' ? 'Mensurations' : '
 
 export const MeasureForm = Html.component({
   name: 'MeasureForm',
-  props: Schema.Struct({
-    route: AppRoute.subset(['MeasureForm']),
-    view: Json<MeasurementsView>(),
-  }),
+  props: MeasureFormProps,
   model: ModelJson,
   message: MeasureMessage,
   // Back brings what was typed, ready to be sent again, but what « Annuler » gave up
-  restore: (model) => ({
-    ...model,
-    typed: model.stage._tag === 'Left' ? {} : model.typed,
-    stage: StageJson.Typing(),
-  }),
+  restore: (model) =>
+    model.stage._tag === 'Left' ? OPENED : { ...model, stage: StageJson.Typing() },
 }).make({
-  init: ($) => {
-    const { route, view } = $.props
-    const day = Order.min(Order.String)(route.search.day ?? view.today, view.today)
-    return { date: day, day, typed: {}, isTypedHere: false, stage: StageJson.Typing() }
-  },
+  init: () => OPENED,
   update: ($, message) => {
     const { route, view } = $.props
-    const { date, day, stage } = $.model
+    const { form, sheet, typed } = formNow($.model, $.props)
     // While it is on its way, only what it answers changes anything
-    if (stage._tag === 'Sending' && !Arr.contains(['Saved', 'Failed'], message._tag)) {
+    if (form.stage._tag === 'Sending' && !Arr.contains(['Saved', 'Failed'], message._tag)) {
       return $.model
     }
-    const sheet = entryOn(view.days, day)
-    const typed = typedHere($.model)
+    const typing = (change: Partial<Model>) =>
+      $.set(formNow({ ...form, ...change, stage: StageJson.Typing() }, $.props).form)
     const leave = Leave.make({ from: route, to: AppRoute.Measurements.href() }).pipe(Command.asNoop)
     return MeasureMessage.match(message, {
-      // Empty or to come, it leaves the sheet that is there; so does the same one again
-      ChoseDate: (chosen) => {
-        const typing = { date: chosen.date, stage: StageJson.Typing() }
-        return hasCome(chosen.date, view.today) && chosen.date !== day
-          ? $.evolve({
-              ...typing,
-              day: chosen.date,
-              isTypedHere: entryOn(view.days, chosen.date) === null,
-            })
-          : $.evolve(typing)
-      },
-      Typed: ({ part, value }) =>
-        $.evolve({
-          typed: { ...typed, [part]: value },
-          isTypedHere: true,
-          stage: StageJson.Typing(),
-        }),
+      ChoseDate: (chosen) => typing({ date: chosen.date }),
+      Typed: ({ part, value }) => typing({ typed: { ...typed, [part]: value }, isTypedHere: true }),
       Submitted: () =>
-        Result.match(sheetTyped({ day: date, typed }, view), {
+        Result.match(sheetTyped({ day: form.date, typed }, view), {
           onFailure: ({ field, words }) =>
             $.evolve({ stage: StageJson.Wrong({ field, words }) }).run(focusField(field)),
           onSuccess: (change) =>
@@ -182,7 +184,7 @@ export const MeasureForm = Html.component({
             Equal.equals(change, {})
               ? $.run(leave)
               : $.evolve({ stage: StageJson.Sending() }).run(
-                  SaveMeasurements.make({ day: date, change }).pipe(
+                  SaveMeasurements.make({ day: form.date, change }).pipe(
                     Command.match({
                       onSuccess: () => MeasureMessage.Saved(),
                       onFailure: (error) => MeasureMessage.Failed({ reason: failureOf(error) }),
@@ -211,7 +213,8 @@ export const MeasureForm = Html.component({
   view: (h, model) => {
     const { route, view } = h.props
     const { today } = view
-    const { date, day, stage } = model
+    const { form, sheet, typed } = formNow(model, h.props)
+    const { date, day, stage } = form
     const head = PageHead(h, titleOf(stage), 'Une seule fiche par jour')
     if (stage._tag === 'Erasing') {
       return h.div.children(
@@ -223,8 +226,6 @@ export const MeasureForm = Html.component({
         })
       )
     }
-    const sheet = entryOn(view.days, day)
-    const typed = typedHere(model)
     const isHeld = stage._tag === 'Sending'
     const isWrong = (field: Field) => stage._tag === 'Wrong' && stage.field === field
     return h.div.children(
