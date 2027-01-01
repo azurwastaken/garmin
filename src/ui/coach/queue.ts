@@ -95,7 +95,7 @@ const Actions = <M>(
     readonly moved: M
   }
 ) =>
-  h.div.class('coach-acts').children(
+  h.div.class('coach-actions').children(
     act.kind === 'link'
       ? h.a.class('cta').attr('href', act.href).on('click', on.followed(reason)).children(act.label)
       : h.button
@@ -112,9 +112,12 @@ const Actions = <M>(
 
 const Change = <M>(h: Html.H<M>, act: CoachMessage['act']) =>
   act.kind === 'draft' && [
-    h.p
+    h.div
       .class('coach-change')
-      .children(h.strong(act.session), h.strong(h.s('aujourd’hui'), ` → ${act.to}`)),
+      .children(
+        h.p.class('sub').children(act.session),
+        h.strong(h.s('aujourd’hui'), ` → ${act.to}`)
+      ),
     h.p.class('sub').children('La séance ne change qu’après ta confirmation.'),
   ]
 
@@ -186,9 +189,8 @@ export const CoachQueue = Html.component({
       done !== null &&
         h.div
           .key('done')
-          .class('card coach-message')
+          .class('card')
           .children(
-            h.p.class('kicker').children(Icon(h, 'notebook-pen', 18), 'Coach'),
             h.p
               .ref(Told)
               .class('said-done')
@@ -220,7 +222,7 @@ export const CoachQueue = Html.component({
                 .children(Icon(h, 'x', 18))
             ),
             h.h2.ref(Title).attr('tabindex', '-1').children(first.title),
-            h.p(first.text),
+            h.p.class('dose-text').children(first.text),
             Change(h, first.act),
             ErrorLine(h, refused?.of === first.reason ? refused.why : null),
             Actions(h, first, busy, {

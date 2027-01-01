@@ -107,16 +107,8 @@
 .check-in-note > .dose-fold {
   border-top: 0;
 }
-.check-in-saved {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.check-in-note .said-done {
   margin-bottom: 12px;
-  color: var(--ink);
-  font: 530 15px/1.45 var(--sans);
-}
-.check-in-saved > .icon {
-  color: var(--good);
 }
 .check-in-aside > h2 {
   margin: 0 0 12px;

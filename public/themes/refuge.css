@@ -377,7 +377,8 @@
 :root :where(a:not([class])) {
   color: var(--link);
 }
-:root :is(.lake-more, .session-weekly, .renfo-map, .player-switch, .game-link) {
+:root :is(.lake-more, .session-weekly, .renfo-map, .player-switch, .game-link),
+:root .coach-prefs .back {
   color: var(--link);
 }
 /* The coach's figures in its own voice, underlined in gold: each opens its page */
@@ -1159,11 +1160,16 @@
     margin-bottom: 20px;
   }
 }
-/* On a tablet the paper is longer than the dial: the first cards go under the dial, beside it */
+/* On a tablet the paper is longer than the dial: the first cards go under the dial, beside it, all of
+   them a row lower under a message of the coach */
 @media (min-width: 760px) and (max-width: 1139px) {
   :root .home[data-home='dial'] {
+    --row: 3;
     grid-template-columns: minmax(0, 372px) minmax(0, 1fr);
     grid-auto-flow: row dense;
+  }
+  :root .home[data-home='dial']:has(> .coach-queue > .card) {
+    --row: 4;
   }
   :root .home[data-home='dial'] > :is(.day-board, .day-cards) {
     display: contents;
@@ -1173,39 +1179,44 @@
   }
   :root .day-board::before,
   :root .dial {
-    grid-area: 3 / 1;
+    grid-area: var(--row) / 1;
   }
   :root .day-board > .thread {
-    grid-area: 3 / 2 / span 3;
+    grid-area: var(--row) / 2 / span 3;
   }
   :root .day-board:has(> .check-in)::before,
   :root .day-board > .check-in ~ .dial {
-    grid-area: 3 / 1;
+    grid-area: var(--row) / 1;
   }
   :root .day-board > .check-in {
-    grid-area: 3 / 2;
+    grid-area: var(--row) / 2;
   }
   :root .day-board > .check-in ~ .thread {
-    grid-area: 4 / 2 / span 3;
+    grid-area: calc(var(--row) + 1) / 2 / span 3;
   }
 }
 @media (min-width: 1024px) {
-  /* The day at one side; at the other what has no hour, the figures, the goals and the journal */
+  /* The day at one side; at the other what has no hour, the figures, the goals and the journal. Over
+     both, a message of the coach and a status, each on a row */
   :root .thread-page {
+    --row: 2;
     grid-template-rows: repeat(7, auto) 1fr;
     grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
   }
   :root :is(.thread-column, .thread-pane) {
     display: contents;
   }
-  :root .thread-page :is(.hello, .status-period) {
+  :root .thread-page:is(:has(.status-period), :has(.coach-queue > .card)) {
+    --row: 3;
+  }
+  :root .thread-page:has(.status-period):has(.coach-queue > .card) {
+    --row: 4;
+  }
+  :root .thread-page :is(.hello, .coach-queue, .status-period) {
     grid-column: 1 / -1;
   }
   :root .thread-column > .thread {
-    grid-area: 2 / 1 / -1;
-  }
-  :root .thread-page:has(.status-period) .thread-column > .thread {
-    grid-row-start: 3;
+    grid-area: var(--row) / 1 / -1;
   }
   :root .thread-column > :is(.thread-free, .thread-nothing, .unwell),
   :root .thread-pane > * {

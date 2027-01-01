@@ -81,6 +81,7 @@ const title = (name: string) =>
   Locator.inside(card, HtmlLocator.role('heading', { name, level: 2 }))
 const cross = button('Fermer ce message')
 const CLOSED = Locator.text('Message fermé.')
+const DONE = Locator.text('Tu as confirmé le brouillon du coach.')
 const TEXT = Locator.text('Il te reste «\u00A0Jouer\u00A0» à cocher aujourd’hui.')
 const opened = Effect.gen(function* () {
   const play = yield* HtmlPlay.make(HomePage, {})
@@ -130,18 +131,18 @@ describe('the coach’s messages', () => {
         yield* play.click(button('Confirmer mardi'))
         yield* TestClock.adjust('2 seconds')
         yield* play.expect(Locator.text('Séance déplacée · mardi 8 décembre')).toBeFocused()
-        yield* play.expect(Locator.text('Tu as confirmé le brouillon du coach.')).toExist()
+        yield* play.expect(DONE).toExist()
         yield* TestClock.adjust('2 seconds')
         assert.deepStrictEqual(called, [
           { schedule_id: 31, name: 'Seuil', from: DAY, to: MORROW },
           { reason: 'morning' },
         ])
-        // The next one right under it; closed, it takes both away
-        yield* play.expect(card).toHaveCount(2)
+        // The next one right under it, which is no message itself; closed, it takes both away
+        yield* play.expect(card).toHaveCount(1)
         yield* play.expect(title('Objectif de la semaine')).toExist()
         yield* play.click(cross)
         yield* TestClock.adjust('2 seconds')
-        yield* play.expect(card).toHaveCount(1)
+        yield* play.expect(DONE).toBeAbsent()
         yield* play.expect(title('Bilan du soir')).toBeFocused()
       }).pipe(over(layer))
     }
@@ -153,9 +154,10 @@ describe('the coach’s messages', () => {
       const play = yield* opened
       yield* play.click(button('Confirmer mardi'))
       yield* TestClock.adjust('4 seconds')
-      yield* play.expect(card).toHaveCount(2)
+      yield* play.expect(DONE).toExist()
       yield* play.click(cross)
       yield* TestClock.adjust('2 seconds')
+      yield* play.expect(DONE).toBeAbsent()
       yield* play.expect(card).toBeAbsent()
       yield* play.expect(CLOSED).toExist()
     }).pipe(over(layer))

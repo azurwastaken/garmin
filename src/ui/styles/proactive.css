@@ -1,14 +1,23 @@
 /* --- The coach that speaks first: its messages over the day (ui/coach/queue.ts), its choices in the settings
    (ui/coach/prefs-form.ts) --- */
+.coach-queue {
+  display: grid;
+  gap: 12px;
+}
 /* Nothing to say, or closed: what a reader is told of it takes no place */
 .coach-queue:not(:has(> .card)) {
   display: contents;
 }
-.coach-message {
+.coach-queue > .card {
   display: grid;
   gap: 8px;
-  max-width: 760px;
+}
+.coach-queue > .card,
+.coach-queue > .card > :not(.coach-message-head) {
   margin: 0;
+}
+.coach-message {
+  max-width: 760px;
   border-inline-start: 4px solid var(--place-ink);
 }
 .coach-message-head {
@@ -19,41 +28,37 @@
   margin-block: -8px;
 }
 :is(.coach-message, .coach-notice) .kicker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.coach-message h2 {
+  min-height: 0;
   margin: 0;
 }
 .coach-change {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 4px 12px;
-  padding-block: 12px;
-  border-block: 1px solid var(--line);
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .coach-change s {
   color: var(--ink-2);
-  font-weight: 440;
 }
-.coach-acts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
+:is(.coach-queue, .coach-prefs) .sub {
+  font-size: 14px;
 }
-.said-done {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink);
+:is(.coach-queue, .coach-prefs) .coach-actions > .link {
+  padding: 0;
 }
+/* As wide as the page, whatever its columns */
 .coach-prefs {
+  --beat: 12px;
   display: grid;
+  grid-column: 1 / -1;
   gap: 16px;
   min-width: 0;
+}
+.coach-prefs .card > * + * {
+  margin-top: var(--beat);
 }
 .coach-prefs > div {
   display: grid;
@@ -66,14 +71,6 @@
   margin: 0;
   padding: 0;
   border: 0;
-}
-/* A card's own title, the same whether it names a list of radios or not */
-.coach-legend,
-.coach-prefs .card h3 {
-  margin: 0;
-  color: var(--ink);
-  font: var(--voice-weight) clamp(24px, 2vw, 28px) / 1.2 var(--voice);
-  letter-spacing: var(--voice-spacing);
 }
 .coach-legend {
   padding: 0 0 8px;
@@ -117,7 +114,7 @@
 .coach-dot {
   width: 20px;
   height: 20px;
-  border: 2px solid var(--muted);
+  border: 1.5px solid var(--muted);
   border-radius: 50%;
   background: var(--page);
 }
@@ -131,23 +128,18 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   align-items: end;
-  margin-top: 12px;
 }
 .coach-notice {
   display: grid;
-  gap: 12px;
-  margin-top: 16px;
+  gap: var(--beat);
   padding: 16px;
   border-radius: var(--round-3);
   background: var(--wash);
 }
-.coach-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-}
 @media (min-width: 760px) {
+  .coach-prefs {
+    --beat: 16px;
+  }
   .coach-prefs:not([data-off]) {
     grid-template-columns: minmax(0, 1.35fr) minmax(288px, 1fr);
   }

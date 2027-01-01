@@ -235,7 +235,7 @@ const Options = <V extends string>(
   group: {
     readonly name: string
     readonly legend: string
-    // The group's own title says it already
+    // The sheet's own title says it already
     readonly titled?: boolean
     readonly options: ReadonlyArray<OptionOf<V>>
     readonly value: V
@@ -243,7 +243,9 @@ const Options = <V extends string>(
   }
 ) =>
   h.fieldset.class('coach-options').children(
-    h.legend.class(group.titled === true ? 'sr-only' : 'coach-legend').children(group.legend),
+    h.legend
+      .class(group.titled === true ? 'sr-only' : 'card-title coach-legend')
+      .children(group.legend),
     Arr.map(group.options, ({ value, icon, name, about }) =>
       h.label
         .key(value)
@@ -260,16 +262,9 @@ const Options = <V extends string>(
     )
   )
 
-// The group in the page, its head as the others'
-const Group = <C extends View.Children<Message>>(h: H, lead: string | null, inside: C) =>
-  h.section
-    .class('settings-group')
-    .children(
-      h.div
-        .class('group-head')
-        .children(h.h2('Le coach'), lead !== null && h.p.class('sub').children(lead)),
-      ...inside
-    )
+// The choices are not there yet, or never: their first sheet alone
+const Waiting = <C extends View.Children<Message>>(h: H, inside: C) =>
+  h.section.class('card').children(h.h2('Le coach'), ...inside)
 
 const StayInApp = (h: H) =>
   h.button
@@ -282,16 +277,18 @@ const StayInApp = (h: H) =>
 const Notice = (h: H, asking: boolean) =>
   h.div.class('coach-notice').children(
     h.p.class('kicker').children(Icon(h, 'shield-check', 18), 'Avant d’activer'),
-    h.h3('Par où passent les alertes ?'),
-    h.p(
-      'Les notifications chiffrées passent par un service de relais, par exemple celui d’Apple ou de Google. Ce service peut voir quand elles sont envoyées. Leur contenu peut aussi s’afficher sur ton écran verrouillé.'
-    ),
+    h.h3.class('card-title').children('Par où passent les alertes\u00A0?'),
+    h.p
+      .class('dose-text')
+      .children(
+        'Les notifications chiffrées passent par un service de relais, par exemple celui d’Apple ou de Google. Ce service peut voir quand elles sont envoyées. Leur contenu peut aussi s’afficher sur ton écran verrouillé.'
+      ),
     h.p
       .class('sub')
       .children(
         'Si tu continues, ton navigateur te demandera ton autorisation. Tu peux aussi garder les messages dans l’app.'
       ),
-    h.div.class('coach-acts').children(
+    h.div.class('coach-actions').children(
       h.button
         .class('primary')
         .attrs({ type: 'button', 'aria-disabled': held(asking) })
@@ -307,12 +304,16 @@ const PushState = (h: H, browser: Browser) => {
     case 'On': {
       return [
         Status(h, 'check', 'Notifications activées sur cet appareil.'),
-        h.button
-          .ref(Stop)
-          .class('secondary')
-          .attr('type', 'button')
-          .on('click', PrefsMessage.ClickedStop())
-          .children('Désactiver les notifications'),
+        h.div
+          .class('coach-actions')
+          .children(
+            h.button
+              .ref(Stop)
+              .class('link')
+              .attr('type', 'button')
+              .on('click', PrefsMessage.ClickedStop())
+              .children('Désactiver les notifications')
+          ),
       ]
     }
     case 'Never': {
@@ -322,7 +323,7 @@ const PushState = (h: H, browser: Browser) => {
           'info',
           'Les notifications ne passent pas ici. Sur iPhone, elles passent par Health ajouté à l’écran d’accueil depuis Safari.'
         ),
-        StayInApp(h),
+        h.div.class('coach-actions').children(StayInApp(h)),
       ]
     }
     case 'Asking':
@@ -390,29 +391,26 @@ const Way = (h: H, draft: Draft, browser: Browser, failed: CoachView['failed']) 
   h.div.class('card').children(
     Options(h, {
       name: 'coach-way',
-      legend: 'Où recevoir les messages ?',
+      legend: 'Où recevoir les messages\u00A0?',
       options: WAYS,
       value: draft.way,
       picked: (way) => PrefsMessage.Changed({ draft: { ...draft, way } }),
     }),
-    draft.way === 'ntfy' &&
-      h.div.children(
-        h.label.class('dose-field').children(
-          'Adresse de ton serveur ntfy',
-          h.input
-            .ref(Address)
-            .attrs({ type: 'url', placeholder: 'https://ntfy.example/mon-coach' })
-            .value(draft.address)
-            .on('input', ({ value }) =>
-              PrefsMessage.Changed({ draft: { ...draft, address: value } })
-            )
-        ),
-        h.p
-          .class('sub')
-          .children(
-            'Choisis une adresse que tu contrôles. Le serveur recevra le contenu des messages.'
-          )
+    draft.way === 'ntfy' && [
+      h.label.class('dose-field').children(
+        'Adresse de ton serveur ntfy',
+        h.input
+          .ref(Address)
+          .attrs({ type: 'url', placeholder: 'https://ntfy.example/mon-coach' })
+          .value(draft.address)
+          .on('input', ({ value }) => PrefsMessage.Changed({ draft: { ...draft, address: value } }))
       ),
+      h.p
+        .class('sub')
+        .children(
+          'Choisis une adresse que tu contrôles. Le serveur recevra le contenu des messages.'
+        ),
+    ],
     draft.way === 'push' && PushState(h, browser),
     browser._tag === 'Refused' &&
       Status(
@@ -519,9 +517,9 @@ export const CoachPrefsForm = Html.component({
   },
   view: (h, model) =>
     AsyncResult.match(h.queries.coach, {
-      onInitial: () => Group(h, null, [h.div.class('skeleton')]),
+      onInitial: () => Waiting(h, [h.div.class('skeleton')]),
       onFailure: () =>
-        Group(h, null, [
+        Waiting(h, [
           h.p.attr('role', 'alert').children('Les réglages du coach ne se chargent pas.'),
         ]),
       onSuccess: ({ value: { prefs, quiet, devices, failed } }) => {
@@ -534,16 +532,21 @@ export const CoachPrefsForm = Html.component({
             ? BrowserJson.Off()
             : model.browser
         const nowhere = !isOff && draft.way === 'push' && devices.length === 0
-        const lead = isOff
-          ? 'Le coach est coupé. Tu peux toujours ouvrir le bilan du soir.'
-          : 'Choisis quand et comment le coach peut te prévenir.'
-        const form = h.form
+        return h.form
           .class('coach-prefs')
           .attrs({ novalidate: '', 'data-off': isOff ? 'true' : undefined })
           .on('submit', PrefsMessage.Submitted())
           .children(
             h.div.children(
               h.div.class('card').children(
+                h.h2('Le coach'),
+                h.p
+                  .class('dose-text')
+                  .children(
+                    isOff
+                      ? 'Le coach est coupé. Tu peux toujours ouvrir le bilan du soir.'
+                      : 'Choisis quand et comment le coach peut te prévenir.'
+                  ),
                 Options(h, {
                   name: 'coach-mode',
                   legend: 'Le coach',
@@ -553,8 +556,8 @@ export const CoachPrefsForm = Html.component({
                   picked: (mode) => PrefsMessage.Changed({ draft: { ...draft, mode } }),
                 }),
                 !isOff &&
-                  Fold(h, { icon: null, words: 'Quand peut-il me prévenir ?' }, [
-                    h.p(reasonsSaid(h.props.features)),
+                  Fold(h, { icon: null, words: 'Quand peut-il me prévenir\u00A0?' }, [
+                    h.p.class('dose-text').children(reasonsSaid(h.props.features)),
                     h.p.class('sub').children('Un même rappel ne revient pas dans la journée.'),
                   ])
               ),
@@ -564,20 +567,19 @@ export const CoachPrefsForm = Html.component({
               !isOff && Way(h, draft, browser, failed),
               ErrorLine(h, save._tag === 'Failed' ? save.reason : null),
               save._tag === 'Saved' && Status(h, 'check', 'Réglages enregistrés.'),
-              h.div.class('coach-acts').children(
+              h.div.class('coach-actions').children(
                 !nowhere &&
                   h.button
                     .class('primary')
                     .attrs({ type: 'submit', 'aria-disabled': held(save._tag === 'Saving') })
                     .children(Icon(h, 'check', 18), 'Enregistrer'),
                 h.a
-                  .class('coach-back')
+                  .class('back')
                   .attr('href', AppRoute.Home.href())
                   .children(Icon(h, 'arrow-left', 18), 'Retour à ma journée')
               )
             )
           )
-        return Group(h, lead, [form])
       },
     }),
 })

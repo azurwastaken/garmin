@@ -99,7 +99,7 @@ const button = (name: string) => HtmlLocator.role('button', { name })
 const SAVE = button('Enregistrer')
 const ASK = button('Demander l’autorisation')
 const STOP = button('Désactiver les notifications')
-const NOTICE = HtmlLocator.role('heading', { name: 'Par où passent les alertes ?', level: 3 })
+const NOTICE = HtmlLocator.role('heading', { name: 'Par où passent les alertes\u00A0?', level: 3 })
 const SAVED = Locator.text('Réglages enregistrés.')
 const alert = HtmlLocator.role('alert')
 const opened = Effect.gen(function* () {
@@ -116,7 +116,7 @@ describe('the coach in the settings', () => {
       const frequency = HtmlLocator.role('heading', { name: 'Fréquence', level: 3 })
       yield* play.expect(radio(/^Coupé/u)).toBeChecked()
       yield* play.expect(frequency).toBeAbsent()
-      yield* play.expect(Locator.text('Où recevoir les messages ?')).toBeAbsent()
+      yield* play.expect(Locator.text('Où recevoir les messages\u00A0?')).toBeAbsent()
       yield* play.click(radio(/^Rappels/u))
       yield* play.expect(frequency).toExist()
       yield* play.expect(IN_APP).toBeChecked()
@@ -269,7 +269,7 @@ describe('the coach in the settings', () => {
     const { layer } = coachOf({ mode: 'nudge' }, { features })
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.expect(Locator.text('Quand peut-il me prévenir ?')).toExist()
+      yield* play.expect(Locator.text('Quand peut-il me prévenir\u00A0?')).toExist()
       yield* play.expect(Locator.text(says)).toExist()
     }).pipe(over(layer))
   })

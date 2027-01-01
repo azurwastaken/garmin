@@ -34,7 +34,7 @@
 .coach-upcoming {
   justify-content: space-between;
 }
-:is(.coach-actions, .coach-chips) > button:is(.primary, .secondary) {
+:is(.coach-actions, .coach-chips) > :is(a.cta, button.primary, button.secondary) {
   min-height: 44px;
   padding: 0 16px;
   font: 550 15px/1.35 var(--sans);
@@ -432,7 +432,7 @@
   }
 }
 @container dose (max-width: 320px) {
-  :is(.coach-actions, .coach-chips) > button:is(.primary, .secondary) {
+  :is(.coach-actions, .coach-chips) > :is(a.cta, button.primary, button.secondary) {
     padding: 0 12px;
     font-size: 14px;
   }
