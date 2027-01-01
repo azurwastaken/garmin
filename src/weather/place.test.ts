@@ -35,6 +35,7 @@ describe('the place the weather is asked for', () => {
     const exact: Place = { latitude: 48.8566, longitude: 2.3522 }
     expect(isPlace(exact)).toBe(false)
     expect(isPlace({ latitude: 91, longitude: 0 })).toBe(false)
+    expect(isPlace({ latitude: 0, longitude: 181 })).toBe(false)
     expect(isPlace({ latitude: 48.85, longitude: 2.35 })).toBe(true)
   })
 
@@ -45,5 +46,6 @@ describe('the place the weather is asked for', () => {
     expect(zoneSaid(roundedPlace({ latitude: -33.8688, longitude: -73.98 }))).toBe(
       '33,85° S · 74° O'
     )
+    expect(zoneSaid(roundedPlace({ latitude: 0.5, longitude: 0.2 }))).toBe('0,5° N · 0,2° E')
   })
 })

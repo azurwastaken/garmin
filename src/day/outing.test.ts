@@ -1,3 +1,4 @@
+// cspell:ignore interieur -- typed without its accent, as the name of a session may be
 import { describe, expect, test } from 'vitest'
 
 import type { ListedRace } from '../races/races.ts'
@@ -41,9 +42,11 @@ const cases: ReadonlyArray<readonly [string, Partial<Situation>, Outing['kind'] 
   ['strength alone', { planned: [STRENGTH] }, none],
   ['a ride', { planned: [session('Vélo', { sport: 'cycling' })] }, none],
   ['a sport nobody named', { planned: [session('Sortie', { sport: null })] }, none],
+  ['a treadmill, by its sport', { planned: [session('30', { sport: 'treadmill_running' })] }, none],
   ['a run on a treadmill, by its name', { planned: [session('Tapis 30 min')] }, none],
   ['a run indoors, by its name', { planned: [session('Footing en salle')] }, none],
   ['a run inside, by its name', { planned: [session('Footing en INTÉRIEUR')] }, none],
+  ['a run inside, its accent left out', { planned: [session('Footing interieur')] }, none],
   ['a run indoors, by its sport', { planned: [session('30', { sport: 'indoor_running' })] }, none],
   ['a virtual run', { planned: [session('30', { sport: 'virtual_run' })] }, none],
   ['the run done', { clock: '10:00', activities: [activity(1, '08:00')] }, none],

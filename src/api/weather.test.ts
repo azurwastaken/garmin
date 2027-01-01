@@ -58,6 +58,13 @@ layer(testLayer(Layer.merge(Services, Settings.layer), openMeteo))(
         expect(asked).toHaveLength(2)
         yield* api.SetWeatherPlace({ place: null })
         expect((yield* api.Day()).outing).toStrictEqual({ kind: 'run', weather: null })
+        // Forgotten all the same with « Aujourd’hui » off, which asks nothing
+        yield* api.SetWeatherPlace({ place: BERLIN })
+        yield* api.SaveSettings({ theme: 'refuge', features: [] })
+        expect((yield* api.Day()).outing).toBeNull()
+        yield* api.SetWeatherPlace({ place: null })
+        expect(yield* api.WeatherPlace()).toBeNull()
+        expect(asked).toHaveLength(2)
       })
     )
   }
