@@ -101,7 +101,8 @@ const held = inMain(
     )
   )
 )
-// A write refused by the server
+// « Information » refused for its words, then a write refused by the server
+const wrong = Locator.attr('aria-invalid')
 const refused = Locator.and(alert, Locator.text('Le serveur ne répond pas.'))
 // The theme and the words of the form, when one is shown
 const typedIn = (play: Playing) =>
@@ -126,6 +127,90 @@ const THEMES = [
   { category: 'health', name: 'Santé', icon: 'heart-pulse' },
   { category: 'learned', name: 'Ce que j’ai appris', icon: 'sprout' },
 ] as const
+// What takes the list's place: where the focus goes in it, how many controls it has, how it is filled
+const WRITING = {
+  first: field,
+  controls: 4,
+  fill: (play: Playing) =>
+    Effect.andThen(play.change(theme, 'training'), play.type(field, 'Je cours le matin.')),
+}
+const ASKING = { first: button('Annuler'), controls: 2, fill: () => Effect.void }
+const FIELDS = ['Thème', ...Arr.map(THEMES, ({ name }) => name), 'Information']
+const FORMS = [
+  {
+    title: 'Ajouter une information',
+    says: [
+      'Ajouter une information',
+      ...FIELDS,
+      'À mon sujet',
+      '0 / 300',
+      'Le coach pourra en tenir compte dans ses réponses.',
+      'Ajouter',
+      'Annuler',
+    ],
+    opener: link('Ajouter'),
+    sends: 'Ajouter',
+    ...WRITING,
+  },
+  {
+    title: 'Modifier l’information',
+    says: [
+      'Modifier l’information',
+      ...FIELDS,
+      'À mon sujet',
+      '23 / 300',
+      'Ajout le 4 nov. · Moi',
+      'Enregistrer',
+      'Annuler',
+    ],
+    opener: link(`Modifier «\u00A0${MAT.text}\u00A0»`),
+    sends: 'Enregistrer',
+    ...WRITING,
+  },
+  {
+    title: 'Modifier la proposition',
+    says: [
+      'Modifier la proposition',
+      ...FIELDS,
+      'Proposée par Claude',
+      '27 / 300',
+      'En la gardant, tu autorises le coach à utiliser cette version.',
+      'Modifier et garder',
+      'Annuler',
+    ],
+    opener: Locator.inside(sheet, link('Modifier')),
+    sends: 'Modifier et garder',
+    ...WRITING,
+  },
+  {
+    title: 'Effacer cette information ?',
+    says: [
+      'Matériel',
+      'Effacer cette information ?',
+      '« J’ai un tapis chez moi. »',
+      'Le coach ne pourra plus utiliser cette information. Tes rappels resteront en place.',
+      'Annuler',
+      'Effacer',
+    ],
+    opener: link(`Effacer «\u00A0${MAT.text}\u00A0»`),
+    sends: 'Effacer',
+    ...ASKING,
+  },
+  {
+    title: 'Effacer cette proposition ?',
+    says: [
+      'Matériel',
+      'Effacer cette proposition ?',
+      '« J’ai une plaque de cuisson. »',
+      'La proposition disparaîtra sans être ajoutée à ta mémoire.',
+      'Annuler',
+      'Effacer',
+    ],
+    opener: Locator.inside(sheet, link('Effacer')),
+    sends: 'Effacer',
+    ...ASKING,
+  },
+]
 // These icons as the app draws them, then a line's pencil and its bin
 const Icons = Html.component({
   name: 'Icons',
@@ -411,8 +496,6 @@ describe('À mon sujet', () => {
       yield* play.expect(tab).toBeFocused()
       // A form whose fact is gone closes: its refusal is said on the list
       yield* follow(play, Locator.inside(sheet, link('Modifier')))
-      // Not the refusal said before it opened
-      yield* play.expect(alert).toBeAbsent()
       tracker.state.facts = KEPT
       yield* play.click(button('Modifier et garder'))
       yield* play.expect(heading('Par thème')).toExist()
@@ -457,31 +540,14 @@ describe('À mon sujet', () => {
     return Effect.gen(function* () {
       const play = yield* open
       yield* follow(play, Locator.inside(sheet, link('Modifier')))
-      yield* play.expect(heading('Modifier la proposition')).toExist()
-      yield* play.expect(lead).toHaveText('Tu choisis ce que le coach peut retenir.')
       yield* play.expect(field).toHaveValue(HOB.text)
       yield* play.expect(theme).toHaveValue('equipment')
-      yield* play.expect(sheet).toBeAbsent()
-      yield* play
-        .expect(main)
-        .toHaveText(
-          /Proposée par Claude.*27 \/ 300.*En la gardant, tu autorises le coach à utiliser cette version\..*Modifier et garder.*Annuler.*Ce que le coach utilise/su
-        )
       yield* play.type(field, 'Je cuisine au gaz.')
       yield* play.change(theme, 'nutrition')
       yield* play.click(button('Modifier et garder'))
       yield* play.expect(said).toHaveText('Information gardée dans « Alimentation ».')
       assert.strictEqual(yield* urlNow, LIST)
       yield* follow(play, Locator.inside(sheet, link('Effacer')))
-      yield* play.expect(heading('Effacer cette proposition ?')).toExist()
-      yield* play.expect(lead).toHaveText('Tu choisis ce que le coach peut retenir.')
-      yield* play.expect(sheet).toBeAbsent()
-      yield* play
-        .expect(main)
-        .toHaveText(
-          /Emploi du temps.*Effacer cette proposition \?.*«\s?Le mercredi, ma pause est plus longue à midi\.\s?».*La proposition disparaîtra sans être ajoutée à ta mémoire\..*Annuler.*Effacer.*Ce que le coach utilise/su
-        )
-      yield* play.expect(button('Annuler')).toBeFocused()
       yield* play.click(button('Effacer'))
       yield* play.expect(said).toHaveText('Proposition effacée.')
       yield* play.expect(said).toBeFocused()
@@ -493,58 +559,44 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('adds one, changes it, erases it', () =>
+  test.effect(
+    'a new one is empty, on the first of all the themes, four lines, an example, 300 characters',
+    () =>
+      Effect.gen(function* () {
+        const play = yield* open
+        assert.deepStrictEqual(typedIn(play), ['schedule', ''])
+        yield* play.expect(field).toHaveAttributes({
+          rows: '4',
+          maxlength: '300',
+          placeholder: 'Par exemple, je travaille chez moi le vendredi.',
+        })
+        assert.deepStrictEqual(
+          Arr.map(play.root.all(Locator.inside(theme, Locator.tag('option'))), (option) => [
+            option._tag === 'Element' && option.attrs['value'],
+            Locator.textOf(option),
+          ]),
+          Arr.map(THEMES, ({ category, name }) => [category, name])
+        )
+      }).pipe(over(appAt(`${LIST}?form=add`, KEPT).layer))
+  )
+
+  test.effect('adds one, changes it, erases it, each said until a form opens', () =>
     Effect.gen(function* () {
       const play = yield* open
       yield* follow(play, link('Ajouter'))
-      yield* play.expect(heading('Ajouter une information')).toExist()
-      yield* play.expect(lead).toHaveText('Tu choisis ce que le coach peut retenir.')
-      yield* play.expect(field).toBeFocused()
-      yield* play.expect(field).toHaveAttributes({
-        rows: '4',
-        maxlength: '300',
-        placeholder: 'Par exemple, je travaille chez moi le vendredi.',
-        'aria-invalid': false,
-      })
-      yield* play.expect(theme).toHaveValue('schedule')
-      assert.deepStrictEqual(
-        Arr.map(play.root.all(Locator.inside(theme, Locator.tag('option'))), (option) => [
-          option._tag === 'Element' && option.attrs['value'],
-          Locator.textOf(option),
-        ]),
-        Arr.map(THEMES, ({ category, name }) => [category, name])
-      )
-      yield* play
-        .expect(main)
-        .toHaveText(
-          /Ajouter une information.*Thème.*Emploi du temps.*Information.*À mon sujet.*0 \/ 300.*Le coach pourra en tenir compte dans ses réponses\..*Ajouter.*Annuler.*Ce que le coach utilise/su
-        )
       yield* play.change(theme, 'training')
       yield* play.type(field, '  Je cours le matin.\n')
       yield* play.click(button('Ajouter'))
       yield* play.expect(said).toHaveText('Information ajoutée dans « Entraînement ».')
       yield* follow(play, link('Modifier «\u00A0Je cours le matin.\u00A0»'))
-      yield* play.expect(heading('Modifier l’information')).toExist()
-      yield* play
-        .expect(main)
-        .toHaveText(/Information.*À mon sujet.*18 \/ 300.*Ajout le 17 nov\. · Moi.*Enregistrer/su)
       yield* play.expect(said).toBeAbsent()
       yield* play.type(field, 'Je cours le soir.')
       yield* play.click(button('Enregistrer'))
       yield* play.expect(said).toHaveText('Information modifiée.')
-      yield* play.fire(fold('Matériel'), 'toggle', { open: true })
       yield* follow(play, link('Effacer «\u00A0Je cours le soir.\u00A0»'))
-      yield* play.expect(heading('Effacer cette information ?')).toExist()
-      yield* play
-        .expect(main)
-        .toHaveText(
-          /Le coach ne pourra plus utiliser cette information\. Tes rappels resteront en place\./su
-        )
       yield* play.click(button('Effacer'))
       yield* play.expect(said).toHaveText('Information effacée.')
       yield* play.expect(link('Effacer «\u00A0Je cours le soir.\u00A0»')).toBeAbsent()
-      // The themes that were open are
-      yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
     }).pipe(over(appAt(LIST, KEPT).layer))
   )
 
@@ -585,20 +637,27 @@ describe('À mon sujet', () => {
   )
 
   test.effect('says why it is not saved, for that try alone, and keeps what was typed', () => {
-    const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT)
+    const { tracker, layer } = appAt(LIST, KEPT)
     return Effect.gen(function* () {
       const play = yield* open
+      yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+      yield* follow(play, link('Ajouter'))
+      yield* play.expect(field).toHaveValue('')
+      yield* play.expect(wrong).toBeAbsent()
+      yield* play.change(theme, 'training')
       yield* play.type(field, '  ')
       yield* play.click(button('Ajouter'))
       yield* play.expect(alert).toHaveText('Écris une information avant de l’enregistrer.')
       yield* play.expect(field).toHaveAttribute('aria-invalid', 'true')
       yield* play.expect(field).toBeFocused()
+      assert.deepStrictEqual(typedIn(play), ['training', '  '])
       assert.lengthOf(tracker.called, 0)
       yield* play.type(field, Str.toUpperCase(MAT.text))
       yield* play.expect(alert).toBeAbsent()
       yield* play.click(button('Ajouter'))
       yield* play.expect(alert).toHaveText('Cette information est déjà dans ta mémoire.')
       yield* play.expect(field).toHaveValue(Str.toUpperCase(MAT.text))
+      yield* play.expect(main).toHaveText(/23 \/ 300/u)
       // Said of that try alone: not on the way back from another page, nor on the list
       yield* goTo('/memoire')
       yield* play.expect(reminders).toExist()
@@ -608,7 +667,7 @@ describe('À mon sujet', () => {
       yield* play.click(button('Ajouter'))
       yield* play.expect(alert).toExist()
       yield* goTo(LIST)
-      yield* play.expect(heading('Par thème')).toExist()
+      yield* play.expect(link(`Modifier «\u00A0${MAT.text}\u00A0»`)).toExist()
       yield* play.expect(alert).toBeAbsent()
     }).pipe(over(layer))
   })
@@ -630,8 +689,6 @@ describe('À mon sujet', () => {
       yield* play
         .expect(main)
         .toHaveText(/dans ses réponses\..*Le serveur ne répond pas\..*Annuler/su)
-      yield* play.expect(field).toHaveAttribute('aria-invalid', false)
-      yield* play.expect(button('Ajouter')).toBeFocused()
       tracker.state.cut = false
       yield* play.click(button('Ajouter'))
       yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
@@ -833,93 +890,179 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('one write at a time: nothing else is sent nor left, whatever is shown', () => {
-    const { tracker, layer } = appAt(`${LIST}?form=add`, [...KEPT, HOB])
-    return Effect.gen(function* () {
-      const play = yield* open
-      // Each says that it is held, and does nothing
-      const held = Effect.fnUntraced(function* (names: ReadonlyArray<string>) {
-        const shown = yield* urlNow
-        yield* Effect.forEach(names, (name) =>
-          Effect.andThen(
-            play.expect(button(name)).toHaveAttribute('aria-disabled', 'true'),
-            play.click(button(name))
+  test.effect.each(FORMS)(
+    '« $title » says what it is for, between the tabs and what the coach uses',
+    ({ says, opener }) =>
+      Effect.gen(function* () {
+        const play = yield* open
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+        yield* follow(play, opener)
+        yield* play
+          .expect(main)
+          .toHaveText(
+            Arr.join(
+              [
+                'Mémoire',
+                'Tu choisis ce que le coach peut retenir.',
+                'Rappels',
+                'À mon sujet',
+                ...says,
+                'Ce que le coach utilise',
+                'Tes informations enregistrées peuvent servir à adapter les réponses et les objectifs. Tu peux les modifier ou les effacer à tout moment.',
+                'Les propositions en attente restent à part. Les rappels datés ont leur propre onglet.',
+              ],
+              ''
+            )
           )
-        )
-        assert.strictEqual(yield* urlNow, shown)
+      }).pipe(over(appAt(LIST, [...KEPT, HOB]).layer))
+  )
+
+  test.effect.each(FORMS)(
+    '« $title » names the page, takes the focus and gives it back, whatever was sent before',
+    ({ title, opener, first }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
+      return Effect.gen(function* () {
+        const play = yield* open
+        const entered = (waiting: number) =>
+          Effect.gen(function* () {
+            yield* follow(play, opener)
+            yield* play.expect(first).toBeFocused()
+            yield* play.expect(held).toHaveCount(waiting)
+            yield* play.expect(refused).toBeAbsent()
+            assert.strictEqual(play.root.head().title, `${title} · Health`)
+            yield* back
+            yield* play.expect(opener).toBeFocused()
+          })
+        yield* play.click(button('Garder'))
+        yield* play.expect(said).toHaveText('Information gardée dans « Matériel ».')
+        yield* entered(0)
+        tracker.state.after = 1000
+        tracker.state.cut = true
+        yield* play.click(button('Garder'))
+        // Its buttons wait, its fields are its own
+        yield* entered(2)
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(refused).toHaveCount(1)
+        yield* entered(0)
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect.each(FORMS)(
+    '« $title » is held whole while it is sent, and as it was once refused',
+    ({ opener, sends, controls, fill }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+      return Effect.gen(function* () {
+        const play = yield* open
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+        yield* follow(play, opener)
+        yield* fill(play)
+        yield* play.expect(held).toBeAbsent()
+        const shown = shownIn(play)
+        tracker.state.after = 1000
+        tracker.state.cut = true
+        yield* play.click(button(sends))
+        yield* play.expect(held).toHaveCount(controls)
+        yield* play.expect(wrong).toBeAbsent()
+        yield* play.expect(button(sends)).toBeFocused()
+        assert.deepStrictEqual(shownIn(play), shown)
+        // Pressed meanwhile, neither does anything
+        yield* play.click(button('Annuler'))
+        yield* play.click(button(sends))
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(refused).toHaveCount(1)
+        yield* play.expect(held).toBeAbsent()
+        yield* play.expect(wrong).toBeAbsent()
+        yield* play.expect(button(sends)).toBeFocused()
+        assert.deepStrictEqual(shownIn(play), shown)
         assert.lengthOf(tracker.called, 1)
-      })
-      tracker.state.after = 1000
-      yield* play.type(field, 'Je cours le matin.')
-      yield* play.click(button('Ajouter'))
-      // What is typed meanwhile would go with the form
-      yield* play.expect(field).toHaveAttribute('readonly', '')
-      yield* play.expect(theme).toBeDisabled()
-      yield* held(['Ajouter', 'Annuler'])
-      yield* goTo(LIST)
-      yield* held(['Garder'])
-      yield* follow(play, Locator.inside(sheet, link('Modifier')))
-      yield* held(['Modifier et garder', 'Annuler'])
-      yield* goTo(`${LIST}?form=erase&id=${encodeURIComponent(HOB.id)}`)
-      yield* held(['Annuler', 'Effacer'])
-      // Its answer leaves the question as it is, and free
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(heading('Effacer cette proposition ?')).toExist()
-      yield* play.expect(said).toBeAbsent()
-      yield* play.expect(button('Effacer')).toHaveAttribute('aria-disabled', false)
-    }).pipe(over(layer))
-  })
+        // Left, the focus is on what opened it, in its theme still open
+        yield* play.click(button('Annuler'))
+        yield* play.expect(opener).toBeFocused()
+        yield* play.expect(refused).toBeAbsent()
+        yield* play.expect(held).toBeAbsent()
+      }).pipe(over(layer))
+    }
+  )
 
-  test.effect('an answer that comes late never closes another form', () => {
-    const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT)
-    return Effect.gen(function* () {
-      const play = yield* open
-      tracker.state.after = 1000
-      yield* play.type(field, 'Je cours le matin.')
-      yield* play.click(button('Ajouter'))
-      yield* goTo(`${LIST}?form=edit&id=${encodeURIComponent(MAT.id)}`)
-      yield* play.expect(field).toBeFocused()
-      yield* play.expect(field).toHaveAttribute('readonly', false)
-      yield* play.expect(theme).toBeDisabled(false)
-      yield* play.type(field, 'J’ai deux tapis.')
-      // Held until the first is answered
-      yield* play.click(button('Enregistrer'))
-      assert.lengthOf(tracker.called, 1)
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(field).toHaveValue('J’ai deux tapis.')
-      yield* play.expect(said).toBeAbsent()
-      yield* play.click(button('Enregistrer'))
-      // Left by Back, its answer is said on the list
-      yield* goTo(LIST)
-      yield* play.expect(said).toBeAbsent()
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(said).toHaveText('Information modifiée.')
-      yield* play.expect(said).toBeFocused()
-      assert.lengthOf(tracker.called, 2)
-    }).pipe(over(layer))
-  })
+  test.effect.each(
+    Arr.flatMap(
+      [
+        { end: 'answer', facts: KEPT },
+        // Erased from another device
+        { end: 'refusal', facts: Arr.filter(KEPT, (fact) => fact !== OFFICE) },
+      ],
+      (late) => Arr.map(FORMS, (form) => ({ ...late, ...form }))
+    )
+  )(
+    '« $title » waits for the write under way, whose $end leaves it as it is',
+    ({ facts, opener, first, sends, fill }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+      return Effect.gen(function* () {
+        const play = yield* open
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+        tracker.state.after = 1000
+        yield* follow(play, link(`Modifier «\u00A0${OFFICE.text}\u00A0»`))
+        yield* play.change(theme, 'goals')
+        yield* play.click(button('Enregistrer'))
+        yield* back
+        yield* play.expect(heading('Par thème')).toExist()
+        yield* follow(play, opener)
+        yield* play.expect(wrong).toBeAbsent()
+        yield* fill(play)
+        yield* play.expect(first).toBeFocused()
+        // Its buttons wait, its fields are its own
+        yield* play.expect(held).toHaveCount(2)
+        const shown = shownIn(play)
+        yield* play.click(button(sends))
+        yield* play.click(button('Annuler'))
+        tracker.state.facts = [...facts, HOB]
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(held).toBeAbsent()
+        yield* play.expect(alert).toBeAbsent()
+        assert.deepStrictEqual(shownIn(play), shown)
+        yield* play.expect(button('Annuler')).toBeFocused()
+        assert.lengthOf(tracker.called, 1)
+        // The themes too
+        yield* play.click(button('Annuler'))
+        yield* play.expect(opener).toBeFocused()
+      }).pipe(over(layer))
+    }
+  )
 
-  test.effect('a refusal that comes late leaves a form its focus, and is said on the list', () => {
-    const { tracker, layer } = appAt(LIST, KEPT)
-    return Effect.gen(function* () {
-      const play = yield* open
-      tracker.state.after = 1000
-      yield* follow(play, link(`Effacer «\u00A0${OFFICE.text}\u00A0»`))
-      yield* play.click(button('Effacer'))
-      yield* goTo(`${LIST}?form=add`)
-      yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', 'true')
-      tracker.state.facts = Arr.filter(KEPT, (fact) => fact !== OFFICE)
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(button('Ajouter')).toHaveAttribute('aria-disabled', false)
-      yield* play.expect(alert).toBeAbsent()
-      yield* play.expect(field).toBeFocused()
-      yield* play.type(field, MAT.text)
-      yield* play.click(button('Ajouter'))
-      yield* goTo(LIST)
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(alert).toHaveText('Cette information est déjà dans ta mémoire.')
-    }).pipe(over(layer))
-  })
+  test.effect(
+    'left while it is sent, a form gives the focus back and has its end said on the list',
+    () => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+      return Effect.gen(function* () {
+        const play = yield* open
+        const pencil = link(`Modifier «\u00A0${OFFICE.text}\u00A0»`)
+        tracker.state.after = 1000
+        yield* follow(play, pencil)
+        yield* play.change(theme, 'training')
+        yield* play.click(button('Enregistrer'))
+        yield* back
+        yield* play.expect(pencil).toBeFocused()
+        yield* play.click(button('Garder'))
+        yield* play.expect(said).toBeAbsent()
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(said).toHaveText('Information modifiée.')
+        yield* play.expect(said).toBeFocused()
+        assert.lengthOf(tracker.called, 1)
+        // Its theme alone open
+        yield* play.expect(pencil).toExist()
+        yield* play.expect(link(`Modifier «\u00A0${FRIDAY.text}\u00A0»`)).toBeAbsent()
+        yield* follow(play, pencil)
+        yield* play.click(button('Enregistrer'))
+        yield* back
+        // Erased from another device
+        tracker.state.facts = Arr.filter(KEPT, (fact) => fact !== OFFICE)
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(alert).toHaveText(GONE)
+        yield* play.expect(tab).toBeFocused()
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect('says what was erased though Back, then Forward, came before the answer', () => {
     const { tracker, layer } = appAt(LIST, KEPT)
@@ -939,46 +1082,6 @@ describe('À mon sujet', () => {
       assert.strictEqual(yield* urlNow, LIST)
     }).pipe(over(layer))
   })
-
-  test.effect(
-    'holds its buttons while it sends, and gives the focus back to what opened it',
-    () => {
-      const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
-      return Effect.gen(function* () {
-        const play = yield* open
-        const erase = Locator.inside(sheet, link('Effacer'))
-        yield* follow(play, erase)
-        yield* play.expect(heading('Effacer cette proposition ?')).toExist()
-        assert.strictEqual(play.root.head().title, 'Effacer cette proposition ? · Health')
-        yield* play.click(button('Annuler'))
-        yield* play.expect(erase).toBeFocused()
-        yield* follow(play, link('Ajouter'))
-        yield* play.expect(heading('Ajouter une information')).toExist()
-        assert.strictEqual(play.root.head().title, 'Ajouter une information · Health')
-        yield* play.click(button('Annuler'))
-        yield* play.expect(link('Ajouter')).toBeFocused()
-        const amend = Locator.inside(sheet, link('Modifier'))
-        yield* follow(play, amend)
-        yield* play.click(button('Annuler'))
-        yield* play.expect(amend).toBeFocused()
-        const bin = link(`Effacer «\u00A0${OFFICE.text}\u00A0»`)
-        yield* follow(play, bin)
-        yield* play.click(button('Annuler'))
-        yield* play.expect(bin).toBeFocused()
-        yield* follow(play, erase)
-        tracker.state.after = 1000
-        yield* play.click(button('Effacer'))
-        yield* play.expect(button('Effacer')).toHaveAttribute('aria-disabled', 'true')
-        yield* play.expect(button('Annuler')).toHaveAttribute('aria-disabled', 'true')
-        yield* play.click(button('Effacer'))
-        yield* play.click(button('Annuler'))
-        yield* play.expect(heading('Effacer cette proposition ?')).toExist()
-        yield* TestClock.adjust('1 second')
-        yield* play.expect(said).toHaveText('Proposition effacée.')
-        assert.deepStrictEqual(tracker.called, [['DeleteFact', { id: HOB.id }]])
-      }).pipe(over(layer))
-    }
-  )
 
   test.effect('gives the focus back to the first « Ajouter une information »', () =>
     Effect.gen(function* () {
