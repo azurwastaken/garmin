@@ -599,6 +599,7 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `blood.json`                               | the blood tests, each with Claude's reading if asked (read on each request, not in SQL) | `/bilans`, the MCP      |
 | `memory.json`                              | the things to remember, their dates, done or not (read on each request, not in SQL)     | `/memoire`, the MCP     |
 | `goals.json`                               | the goals, their methods, ticks and values (read on each request, not in SQL)           | `/objectifs`, the MCP   |
+| `screens.json`                             | the goals' own screens, what is ticked and answered in them (read on each request)      | `/objectifs`            |
 | `seasons.json`                             | the seasons, and what was kept of each (read on each request, not in SQL)               | `/progression`, the MCP |
 | `connect/calendar/YYYY-MM.json`            | a month of the Garmin calendar (scheduled workouts)                                     | sync                    |
 | `journal/YYYY/<instant>.json`              | one note of your journal                                                                | `log_note`              |
@@ -756,7 +757,8 @@ src/
                         days (challenges.ts), where the pace leads (pace.ts), the one thing to say
                         (nudge.ts), the views and the questions to Claude (plans.ts), the times it
                         was practised (practice.ts), all without I/O; what the data say of a day
-                        (facts.ts), goals.ts (the file)
+                        (facts.ts), goals.ts (the file); a goal's own screen (screen.ts) and
+                        what it counts (numbers.ts), screens.ts (its file)
   game/                 a level a domain (ranks.ts), the records (records.ts), the feats
                         (achievements.ts), a season (season.ts), its races and milestones (bosses.ts)
                         and its review (season-report.ts), all without I/O; the /progression page's
@@ -838,6 +840,9 @@ folded.
     was asked, the weeks held in a row, a step up or down when its days allow it.
   - The measure, how the method held over 28 days and what to do about it: keep it, adapt one
     action, or change it for one of three proposed or one written by hand; what was already tried.
+  - Or a screen of its own over that card, for a goal that is not sport: eight blocks at most, in
+    the order you put them (the next session, figures, weeks, milestones, lines to tick, a question,
+    a note). Claude can propose one, looked at before it is applied.
 - `/runs`: running over 26 or 52 weeks, or all of it.
   - Volume: km per week and the time per HR zone.
   - Each run's pace, and the longest run.

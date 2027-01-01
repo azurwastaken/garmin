@@ -109,6 +109,8 @@ const serverOf = (start: Partial<Server> = {}, store: Readonly<Record<string, st
             assistant: true,
             progression: false,
             season: null,
+            screens: { kind: 'read' as const, screens: [] },
+            at: 0,
           })),
           server.reads
         )

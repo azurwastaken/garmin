@@ -27,6 +27,8 @@ import {
 import type { DayNote, Goal, Plan } from '../goals/goal.ts'
 import type { Replaced } from '../goals/goals.ts'
 import type { ActionVariant } from '../goals/plans.ts'
+import { AnsweringJson, BlocksJson, LineTickJson } from '../goals/screen.ts'
+import type { Blocks, Idea } from '../goals/screen.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import type { JournalNote } from '../journal/note.ts'
 import { MealJson } from '../meals/meal.ts'
@@ -394,6 +396,34 @@ export class WebRpcs extends RpcGroup.make(
   Rpc.make('ProposeVariants', {
     payload: { id: InstantSchema, action: InstantSchema },
     success: Json<ReadonlyArray<ActionVariant>>(),
+    error: Refused,
+  }),
+
+  // The screen of a goal in place of the one the page began from, null for the app's own card. Null: done;
+  // blocks: they came meanwhile, and nothing is written
+  Rpc.make('ArrangeScreen', {
+    payload: {
+      goal: InstantSchema,
+      was: Schema.NullOr(BlocksJson),
+      to: Schema.NullOr(BlocksJson),
+    },
+    success: Json<Blocks | null>(),
+    error: Refused,
+  }),
+  Rpc.make('TickLine', {
+    payload: { goal: InstantSchema, ...LineTickJson.fields },
+    success: Schema.Null,
+    error: Refused,
+  }),
+  Rpc.make('AnswerQuestion', {
+    payload: { goal: InstantSchema, ...AnsweringJson.fields },
+    success: Schema.Null,
+    error: Refused,
+  }),
+  // What it could hold, asked of Claude, nothing saved
+  Rpc.make('ProposeScreen', {
+    payload: { goal: InstantSchema },
+    success: Json<ReadonlyArray<Idea>>(),
     error: Refused,
   }),
 

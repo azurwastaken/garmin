@@ -25,6 +25,7 @@ import type { ActionAdherence, ShownWeek } from '../goals/adherence.ts'
 import { metricsOf } from '../goals/facts.ts'
 import { Goals } from '../goals/goals.ts'
 import type { GoalView } from '../goals/plans.ts'
+import { Screens } from '../goals/screens.ts'
 import { bodyHistory } from '../journal/history.ts'
 import { Memory } from '../memory/memory.ts'
 import { PAIN_CAP } from '../morning/decision.ts'
@@ -423,12 +424,16 @@ export type RacesView = Effect.Success<typeof races>
 // can propose plans (the server's sign-in)
 export const goals = Effect.gen(function* () {
   const { features } = yield* Settings.use((settings) => settings.get)
+  const seen = yield* Goals.use((service) => service.seen)
   return {
-    today: yield* parisToday,
-    goals: yield* Goals.use((service) => service.views),
+    today: parisWall(seen.at).day,
+    goals: Arr.map(seen.goals, ({ view }) => view),
     metrics: metricsOf(features),
     progression: features.includes('game'),
     season: yield* Seasons.use((service) => service.tag),
+    // What a goal shows over its card, and when all this was read, for the ids a page gives
+    screens: yield* Screens.use((service) => service.views(seen)),
+    at: seen.at,
     assistant: Option.isSome(yield* Assistant),
   }
 })

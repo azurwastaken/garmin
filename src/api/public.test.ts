@@ -879,6 +879,8 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           goals: Array<{ id: string }>
         }
         expect(read).toMatchObject({ today, metrics: expect.arrayContaining(['bedtime']) })
+        // And no more: a goal's own screen is not for Claude to read
+        expect(Rec.keys(read)).toStrictEqual(['today', 'metrics', 'goals'])
         expect(Arr.findFirst(read.goals, (goal) => goal.id === id)).toMatchObject(
           Option.some({ followed: { name: 'Le soir', verdict: { kind: 'early' } } })
         )

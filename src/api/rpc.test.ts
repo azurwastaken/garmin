@@ -21,6 +21,7 @@ import { InstantSchema } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
 import { FEATURES } from '../features.ts'
 import type { Feature } from '../features.ts'
+import type { Blocks } from '../goals/screen.ts'
 import { PLAN_PATH } from '../nutrition/plan.ts'
 import { SlugSchema } from '../races/slug.ts'
 import { Settings } from '../settings.ts'
@@ -392,6 +393,12 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
               Effect.flip(
                 api.StartChallenge({ id, action: id, lever: 'move_slot', idea: 'Le matin.' })
               ),
+              Effect.flip(api.ArrangeScreen({ goal: id, was: null, to: null })),
+              Effect.flip(api.TickLine({ goal: id, line: id, done: true })),
+              Effect.flip(
+                api.AnswerQuestion({ goal: id, question: id, day, text: 'x', was: null })
+              ),
+              Effect.flip(api.ProposeScreen({ goal: id })),
               Effect.flip(api.Remember({ text: 'appeler le kiné demain' })),
               Effect.flip(api.Progression()),
               Effect.flip(api.Seasons()),
@@ -407,11 +414,44 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
-            ...Arr.replicate('La partie Objectifs est éteinte. Rallume-la dans les Réglages.', 5),
+            ...Arr.replicate('La partie Objectifs est éteinte. Rallume-la dans les Réglages.', 9),
             'La partie Mémoire est éteinte. Rallume-la dans les Réglages.',
             ...Arr.replicate('La partie Progression est éteinte. Rallume-la dans les Réglages.', 6),
           ])
         })
+    )
+
+    test.effect('arranges the screen of a goal, one of its blocks a later version’s', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['goals'])
+        const at = (n: number) => decodeInstant(`2026-05-03T08:00:00.00${n}Z`)
+        const [list, line, asked, later] = yield* Effect.all([at(1), at(2), at(3), at(4)])
+        const input = { title: 'Lire', why: null, by: null, measure: null }
+        const { id: goal } = yield* run(client, (api) => api.CreateGoal(input))
+        const blocks: Blocks = [
+          { id: list, kind: 'list', title: 'Avant', lines: [{ id: line, text: 'Choisir' }] },
+          { id: asked, kind: 'question', title: 'Et ensuite ?', cadence: 'daily' },
+          { id: later, kind: 'other', raw: { id: later, kind: 'timer', every: 3 } },
+        ]
+        const arrange = (was: Blocks | null, to: Blocks | null) =>
+          run(client, (api) => api.ArrangeScreen({ goal, was, to }))
+        expect(yield* arrange(null, blocks)).toBeNull()
+        yield* run(client, (api) => api.TickLine({ goal, line, done: true }))
+        const day = '2026-05-03'
+        const answer = { question: asked, day, text: 'Un roman' }
+        yield* run(client, (api) => api.AnswerQuestion({ goal, ...answer, was: null }))
+        const { screens } = yield* run(client, (api) => api.Goals())
+        const arranged = { goal, shown: true, blocks, done: [line], answers: [answer] }
+        expect(screens).toMatchObject({
+          kind: 'read',
+          screens: expect.arrayContaining([expect.objectContaining(arranged)]),
+        })
+        // From blocks that are no longer there: nothing is written, and those that are come back
+        expect(yield* arrange(Arr.take(blocks, 1), null)).toStrictEqual(blocks)
+        expect(yield* arrange(blocks, null)).toBeNull()
+        yield* run(client, (api) => api.SetGoalState({ id: goal, to: 'dropped' }))
+        yield* parts(client, [])
+      })
     )
 
     test.effect('leads from the goals to the levels while they are on', () =>
