@@ -4,11 +4,11 @@ import { Command, Component, Head, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import type { SeasonsView } from '../../game/seasons.ts'
-import { GoTo, Leave } from '../game/commands.ts'
 import { Nowhere } from '../game/parts.ts'
 import { SeasonForm } from '../game/season-form.ts'
 import { SAID } from '../game/season-words.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
+import { GoTo, Leave } from '../leave.ts'
 import { GetSeasons } from '../queries/get-seasons.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -30,7 +30,8 @@ const everyOf = ({ head, ahead, past }: SeasonsView) => [
   ...past,
 ]
 
-const goTo = (href: string) => GoTo.make({ href }).pipe(Command.asNoop)
+const goTo = (from: AppRoute, to: string) =>
+  GoTo.make({ from, to, replace: true }).pipe(Command.asNoop)
 
 const SeasonPageNoDeps = Html.component({
   name: 'SeasonPage',
@@ -43,12 +44,15 @@ const SeasonPageNoDeps = Html.component({
 }).make({
   init: () => ({ isDeleted: false }),
   update: {
-    Saved: ($, { href }) => $.run(goTo(href)),
+    Saved: ($, { href }) => $.run(goTo($.props.route, href)),
     Deleted: ($) =>
       $.evolve({ isDeleted: true }).run(
-        goTo(AppRoute.Progression.href({ search: { said: 'deleted' } }))
+        goTo($.props.route, AppRoute.Progression.href({ search: { said: 'deleted' } }))
       ),
-    Left: ($) => $.run(Leave.make().pipe(Command.asNoop)),
+    Left: ($) =>
+      $.run(
+        Leave.make({ from: $.props.route, to: AppRoute.Progression.href() }).pipe(Command.asNoop)
+      ),
   },
   head: ({ props }) => [Head.title(titleOf(props.route.search.id))],
   view: (h, { isDeleted }) => {

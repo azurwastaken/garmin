@@ -38,8 +38,7 @@ import { SeasonPage } from './season-page.ts'
 type Calls = Parameters<typeof apiOf>[0]
 
 // The whole of it at an address, its history to read
-const at = (url: string, calls: Calls = {}) => {
-  const history = Router.memoryHistory(url)
+const at = (url: string, calls: Calls = {}, history = Router.memoryHistory(url)) => {
   return {
     history,
     layer: Layer.mergeAll(
@@ -58,6 +57,24 @@ const at = (url: string, calls: Calls = {}) => {
   }
 }
 const FORM = '/progression/saison'
+// A browser that goes back in its own time: its moves wait for `moved`
+const slow = (url: string) => {
+  const history = Router.memoryHistory(url)
+  let waiting: ReadonlyArray<number> = []
+  return {
+    history: {
+      ...history,
+      go: (delta: number) => {
+        waiting = [...waiting, delta]
+      },
+    },
+    moved: () => {
+      const moves = waiting
+      waiting = []
+      Arr.forEach(moves, (delta) => history.go(delta))
+    },
+  }
+}
 const alone = (seasons: Partial<SeasonsView> = {}, calls: Calls = {}) =>
   over(at(FORM, { Seasons: () => Effect.succeed({ ...SEASONS, ...seasons }), ...calls }).layer)
 
@@ -784,6 +801,39 @@ describe('leaving', () => {
       yield* play.expect(title('Progression')).toExist()
       // Its list still open, its line asking for nothing
       yield* play.expect(saved).toHaveAttribute('autofocus', false)
+    }).pipe(over(layer))
+  })
+
+  test.effect('goes back once, « Annuler » pressed twice before the browser moves', () => {
+    const browser = slow('/progression')
+    const { history, layer } = at('/progression', {}, browser.history)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* router.navigate('/progression?said=changed')
+      yield* router.navigate(`${FORM}?${query(WINTER.id)}`)
+      yield* play.expect(title('Modifier la saison')).toExist()
+      yield* play.click(button('Annuler'))
+      yield* play.click(button('Annuler'))
+      browser.moved()
+      yield* play.expect(title('Progression')).toExist()
+      assert.strictEqual(history.index(), 1)
+    }).pipe(over(layer))
+  })
+
+  test.effect('moves nobody with a save answered once one has left its form', () => {
+    const answer = Deferred.makeUnsafe<Season>()
+    const { history, layer } = at('/progression', { SaveSeason: () => Deferred.await(answer) })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* router.navigate(`${FORM}?${query(WINTER.id)}`)
+      yield* play.submit(name)
+      yield* router.back
+      yield* Deferred.succeed(answer, WINTER)
+      yield* play.expect(title('Progression')).toExist()
+      assert.deepStrictEqual(history.entries(), ['/progression', `${FORM}?${query(WINTER.id)}`])
+      assert.strictEqual(history.index(), 0)
     }).pipe(over(layer))
   })
 
