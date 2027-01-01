@@ -225,6 +225,11 @@ describe('where it stands', () => {
       )
       yield* bare.expect(title).toBeAbsent()
       yield* bare.expect(section).toHaveAttributes(landing)
+      // Over its times alone, open by itself: the same
+      const times = yield* HtmlPlay.make(HomePage, {}).pipe(
+        over(pageOf(viewAt('20:40', DAY, []), { features: ['today'] }).layer)
+      )
+      yield* times.expect(title).toHaveAttributes({ ...landing, autofocus: false })
     })
   )
 
