@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Layer, Option, Schema } from 'effect'
+import type { Duration } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
+import { RpcClientError } from 'effect/rpc'
 import { TestClock } from 'effect/testing'
 import { Html } from 'effect/ui/html'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
@@ -41,7 +43,8 @@ const Page = Html.component({
     const row = view?.goals[0]?.followed?.adherence.actions[0]
     const day = row?.days.at(-1)
     return h.div.children(
-      row !== undefined &&
+      view !== undefined &&
+        row !== undefined &&
         day !== undefined &&
         day.dose !== null &&
         DoseEntry(h, {
@@ -58,7 +61,7 @@ const Page = Html.component({
               state: day.state,
               since: row.since,
               ease: h.props.ease,
-              at: 0,
+              at: view.at,
             },
           },
         })
@@ -67,6 +70,11 @@ const Page = Html.component({
 })
 
 type Calls = NonNullable<Parameters<typeof apiOf>[0]>
+
+// A call whose answer never comes
+const CUT = new RpcClientError.RpcClientError({
+  reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
+})
 
 const entryOf = (
   goal: Goal = PLAYING,
@@ -336,38 +344,50 @@ describe('the entry of a dose', () => {
   })
 })
 
-describe('what was written of a day not read again', () => {
-  const whole = button('Fait (45 min)')
-  const undo = button('Annuler')
+const whole = button('Fait (45 min)')
+const undo = button('Annuler')
 
-  // The goals over a network that slows down or breaks, another device beside it
-  const networkOf = () => {
-    const network: { reads: 'good' | 'slow' | 'cut'; refuses: boolean } = {
-      reads: 'good',
-      refuses: false,
-    }
-    const { calls } = goalsTrackerOf([PLAYING])
-    const refused = (message: string) => Effect.fail(new Refused({ status: 400, message }))
-    const elsewhere = (amount: number | null) =>
-      calls.TickAction({
-        id: PIANO,
-        action: PLAY,
-        day: TODAY,
-        done: amount !== null,
-        ...(amount === null ? {} : { amount }),
-      })
-    const { layer } = entryOf(PLAYING, {
-      calls: {
-        Goals: () =>
-          network.reads === 'cut'
-            ? refused('Coupé.')
-            : Effect.delay(calls.Goals(), network.reads === 'slow' ? '30 seconds' : 0),
-        TickAction: (tick) => (network.refuses ? refused('Refusé.') : calls.TickAction(tick)),
-      },
+// The goals over a network that slows down or breaks, another device beside it
+const networkOf = () => {
+  const network: {
+    reads: 'good' | 'slow' | 'cut'
+    // lost: written, its answer alone
+    writes: 'good' | 'refused' | 'lost'
+    // How long a write waits for its answer
+    answers: Duration.Input
+  } = { reads: 'good', writes: 'good', answers: 0 }
+  const { calls } = goalsTrackerOf([PLAYING])
+  const refused = (message: string) => Effect.fail(new Refused({ status: 400, message }))
+  const elsewhere = (amount: number | null) =>
+    calls.TickAction({
+      id: PIANO,
+      action: PLAY,
+      day: TODAY,
+      done: amount !== null,
+      ...(amount === null ? {} : { amount }),
     })
-    return { network, calls, elsewhere, layer }
-  }
+  const { layer } = entryOf(PLAYING, {
+    calls: {
+      Goals: () =>
+        network.reads === 'cut'
+          ? refused('Coupé.')
+          : Effect.delay(calls.Goals(), network.reads === 'slow' ? '30 seconds' : 0),
+      TickAction: (tick) => {
+        const { writes, answers } = network
+        if (writes === 'refused') {
+          return Effect.delay(refused('Refusé.'), answers)
+        }
+        const written = calls.TickAction(tick)
+        return writes === 'lost'
+          ? Effect.andThen(written, Effect.delay(Effect.fail(CUT), answers))
+          : written
+      },
+    },
+  })
+  return { network, calls, elsewhere, layer }
+}
 
+describe('what was written of a day not read again', () => {
   test.effect('stays, and the focus with it, while the next reading is late, then cut', () => {
     const { network, layer } = networkOf()
     return Effect.gen(function* () {
@@ -419,11 +439,28 @@ describe('what was written of a day not read again', () => {
       const play = yield* HtmlPlay.make(Page, PROPS)
       network.reads = 'cut'
       yield* play.click(whole)
-      network.refuses = true
+      network.writes = 'refused'
       yield* play.click(undo)
       yield* play.expect(alert).toHaveText('Refusé.')
       yield* play.expect(state).toHaveText('Fait · 45 minCible atteinte')
       yield* play.expect(undo).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('gives way to what is read while taking it back is refused', () => {
+    const { network, elsewhere, layer } = networkOf()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      network.reads = 'cut'
+      yield* play.click(whole)
+      network.reads = 'good'
+      network.writes = 'refused'
+      network.answers = '6 minutes'
+      yield* play.click(undo)
+      yield* elsewhere(20)
+      yield* TestClock.adjust('6 minutes')
+      yield* play.expect(alert).toHaveText('Refusé.')
+      yield* play.expect(state).toHaveText('Sauvé · 20 minLa journée compte.')
     }).pipe(over(layer))
   })
 
@@ -461,6 +498,168 @@ describe('what was written of a day not read again', () => {
       const play = yield* HtmlPlay.make(Page, PROPS)
       yield* play.click(whole)
       yield* play.expect(state).toHaveText('Sauvé · 20 minLa journée compte.')
+    }).pipe(over(layer))
+  })
+})
+
+describe('a reading that changes the row', () => {
+  // Read each five minutes, and that takes thirty seconds on a slow network
+  const again = TestClock.adjust('6 minutes')
+
+  test.effect('gives the focus to what takes the place of what it takes away', () => {
+    const { elsewhere, layer } = networkOf()
+    const read = (amount: number | null) => Effect.andThen(elsewhere(amount), again)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      yield* read(20)
+      yield* play.focus(undo)
+      yield* read(null)
+      yield* play.expect(whole).toBeFocused()
+      yield* play.focus(button('Court (10 min)'))
+      yield* read(20)
+      yield* play.expect(undo).toBeFocused()
+      // « … » still empty folds under an amount
+      yield* read(null)
+      yield* play.click(more)
+      yield* play.focus(other)
+      yield* read(45)
+      yield* play.expect(other).toBeAbsent()
+      yield* play.expect(undo).toBeFocused()
+      // The cross goes with its question
+      yield* read(null)
+      yield* play.type(other, '30')
+      yield* read(45)
+      yield* play.focus(button('Fermer la saisie'))
+      yield* read(30)
+      yield* play.expect(other).toBeAbsent()
+      yield* play.expect(undo).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('leaves it on what stays, and out of the row', () => {
+    const { network, elsewhere, layer } = networkOf()
+    const read = (amount: number | null) => Effect.andThen(elsewhere(amount), again)
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, { ...PROPS, href: '/objectifs' })
+      const name = HtmlLocator.role('link', { name: 'Jouer, 45 min' })
+      yield* read(20)
+      yield* play.expect(undo).toBeFocused(false)
+      // Gone from each part of it to the name of its goal
+      for (const { from, amount } of [
+        { from: undo, amount: null },
+        { from: whole, amount: 20 },
+      ]) {
+        yield* play.focus(from)
+        yield* play.focus(name)
+        yield* read(amount)
+        yield* play.expect(name).toBeFocused()
+      }
+      yield* read(null)
+      yield* play.click(more)
+      yield* play.focus(other)
+      yield* play.focus(name)
+      yield* read(20)
+      yield* play.expect(name).toBeFocused()
+      yield* read(null)
+      yield* play.type(other, '30')
+      yield* play.focus(other)
+      yield* read(20)
+      yield* play.expect(state).toExist()
+      yield* play.expect(other).toBeFocused()
+      yield* play.focus(button('Fermer la saisie'))
+      yield* read(15)
+      yield* play.expect(button('Fermer la saisie')).toBeFocused()
+      // Taken back here already, whatever is read while it is written
+      network.writes = 'lost'
+      network.answers = '6 minutes'
+      yield* play.click(undo)
+      yield* play.focus(button('Court (10 min)'))
+      yield* again
+      yield* play.expect(said).toHaveText('Saisie annulée.')
+      yield* play.expect(button('Court (10 min)')).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('answers the write whose answer was lost', () => {
+    const { network, elsewhere, layer } = networkOf()
+    const aMinute = TestClock.adjust('1 minute')
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      network.reads = 'slow'
+      network.writes = 'lost'
+      yield* play.click(whole)
+      yield* play.expect(alert).toHaveText('Le serveur ne répond pas.')
+      yield* play.expect(whole).toBeFocused()
+      yield* aMinute
+      yield* play.expect(state).toHaveText('Fait · 45 minCible atteinte')
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.expect(undo).toBeFocused()
+
+      // A question goes with its amount
+      yield* elsewhere(null)
+      yield* again
+      yield* play.click(more)
+      yield* play.type(other, '30')
+      yield* play.click(button('Valider'))
+      yield* play.expect(alert).toHaveText('Le serveur ne répond pas.')
+      yield* play.expect(other).toBeFocused()
+      yield* aMinute
+      yield* play.expect(state).toHaveText('Sauvé · 30 minLa journée compte.')
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.expect(other).toBeAbsent()
+      yield* play.expect(undo).toBeFocused()
+
+      // Not one typed since
+      yield* elsewhere(null)
+      yield* again
+      yield* play.click(more)
+      yield* play.type(other, '30')
+      yield* play.click(button('Valider'))
+      yield* play.type(other, '35')
+      yield* aMinute
+      yield* play.expect(state).toHaveText('Sauvé · 30 minLa journée compte.')
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.expect(other).toHaveValue('35')
+      yield* play.expect(other).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('answers it too when it comes before the write is given up', () => {
+    const { network, layer } = networkOf()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      network.writes = 'lost'
+      network.answers = '6 minutes'
+      yield* play.click(more)
+      yield* play.type(other, '30')
+      yield* play.click(button('Valider'))
+      yield* again
+      yield* play.expect(state).toHaveText('Sauvé · 30 minLa journée compte.')
+      yield* play.expect(said).toHaveText('Sauvé. 30 min')
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.expect(other).toBeAbsent()
+      yield* play.expect(undo).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('ends what was said of the row before it, one that changes nothing does not', () => {
+    const { network, elsewhere, layer } = networkOf()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      yield* play.click(whole)
+      yield* play.click(undo)
+      yield* again
+      yield* play.expect(said).toHaveText('Saisie annulée.')
+      yield* elsewhere(45)
+      yield* again
+      yield* play.expect(said).toHaveText('')
+      network.writes = 'refused'
+      yield* play.click(undo)
+      yield* again
+      yield* play.expect(alert).toHaveText('Refusé.')
+      yield* elsewhere(20)
+      yield* again
+      yield* play.expect(alert).toBeAbsent()
     }).pipe(over(layer))
   })
 })

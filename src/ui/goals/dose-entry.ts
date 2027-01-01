@@ -25,12 +25,32 @@ import { notedSaid, notedWords, otherWords } from './words.ts'
 // or its short version, « … » opens another amount and the way to its session (guided-player.ts); once
 // something is noted, what it makes of the day and the way to take it back. A session left in this
 // browser is said until its minutes are noted.
+//
+// What the row says of today is the last thing it knows:
+// - its own write from the tap on, one at a time, and once it is answered until the day is read again;
+// - refused or never answered, what it said before, and why, until the next tap or a reading that
+//   changes it: one that reads what was asked is its answer;
+// - what is read, whoever wrote it: another device, its row of days, « Dis-moi », Claude. A write's end
+//   has the day read anew, so a reading that comes after it began after it; late or cut, it changes
+//   nothing;
+// - the next day, once it is read. A write on its way is for its own day, and so is what is typed.
+// What is typed stays until an amount of its day is written here, that very one is read, or it is closed
+// by hand. The focus goes from what is gone to what takes its place. The row of days, the count and the
+// lantern say the last reading: the row is ahead of them from its own write to the next one, no longer.
 
 const StageJson = UiSchema.TaggedEnum({
   Idle: {},
   // « … » is open; the day what is typed is for
   More: { day: Schema.String, typed: Schema.String },
 })
+
+// So much of a day; null: nothing
+const DayAmountJson = Schema.Struct({ day: Schema.String, amount: Schema.NullOr(Schema.Finite) })
+type DayAmount = typeof DayAmountJson.Type
+
+// Where the focus is in the row: in what goes once the day is noted or taken back, or in the question;
+// null: anywhere else, where a late answer or a reading leaves it
+const FocusJson = Schema.NullOr(Schema.Literals(['day', 'question']))
 
 const DoseEntryMessage = UiSchema.TaggedEnum({
   ClickedAmount: { amount: Schema.Finite },
@@ -40,10 +60,10 @@ const DoseEntryMessage = UiSchema.TaggedEnum({
   SubmittedTyped: {},
   SucceededWrite: {},
   FailedWrite: { reason: Schema.String },
-  MovedFocus: { away: Schema.Boolean },
+  MovedFocus: { to: FocusJson },
   FoundSession: { left: Schema.NullOr(LeftJson) },
-  // The day read again
-  SawDay: {},
+  // The day read again; was: as it was read before
+  SawDay: { was: DayAmountJson },
 })
 type H = Html.H<typeof DoseEntryMessage.Type>
 
@@ -72,10 +92,19 @@ const focusUndo = HtmlCommand.focus(Undo, silent, inPlace)
 // Brought into view: it may be under the edge of a phone
 const focusField = HtmlCommand.focus(Field, silent)
 
-// « … » opened by hand and still empty asks nothing: it goes with the day drawn
-type Asked = Extract<typeof StageJson.Type, { readonly _tag: 'More' }>
-const askedDay = (stage: typeof StageJson.Type, today: string) =>
-  stage._tag === 'More' && stage.typed !== '' ? stage.day : today
+// « … » opened by hand and still empty asks nothing: it goes with the day drawn, and folds once that day
+// is noted
+type Stage = typeof StageJson.Type
+type Asked = Extract<Stage, { readonly _tag: 'More' }>
+const isTyped = (stage: Stage): stage is Asked => stage._tag === 'More' && stage.typed !== ''
+const askedDay = (stage: Stage, today: string) => (isTyped(stage) ? stage.day : today)
+const isAsking = (stage: Stage, amount: number | null): stage is Asked =>
+  stage._tag === 'More' && (amount === null || isTyped(stage))
+// The day holds the very amount a question asks for
+const isAnswered = (stage: Stage, { day, amount }: DayAmount) =>
+  stage._tag === 'More' &&
+  stage.day === day &&
+  Result.getOrUndefined(amountTyped(stage.typed, '')) === amount
 
 const Name = (
   h: H,
@@ -112,6 +141,8 @@ const Noted = (
   return h.div
     .key('noted')
     .class('dose-state')
+    .on('focusin', DoseEntryMessage.MovedFocus({ to: 'day' }))
+    .on('focusout', DoseEntryMessage.MovedFocus({ to: null }))
     .children(
       h.div
         .class('dose-complete')
@@ -166,6 +197,8 @@ const Buttons = (h: H, { asked, ease }: DoseToday, model: Asking) => {
   return h.div
     .key('controls')
     .class('dose-controls')
+    .on('focusin', DoseEntryMessage.MovedFocus({ to: 'day' }))
+    .on('focusout', DoseEntryMessage.MovedFocus({ to: null }))
     .children(
       button(ease === null ? whole : short)
         .ref(First)
@@ -205,6 +238,8 @@ const More = (
   return h.div
     .key('more')
     .class('dose-commands')
+    .on('focusin', DoseEntryMessage.MovedFocus({ to: 'question' }))
+    .on('focusout', DoseEntryMessage.MovedFocus({ to: null }))
     .children(
       session !== null && SessionLink(h, session, SESSION.new),
       h.form
@@ -243,16 +278,13 @@ const DoseEntryNoDeps = Html.component({
   model: Schema.Struct({
     stage: StageJson,
     // The write under way, shown at once; null for its amount: taken back
-    pending: Schema.NullOr(
-      Schema.Struct({ day: Schema.String, amount: Schema.NullOr(Schema.Finite) })
-    ),
+    pending: Schema.NullOr(DayAmountJson),
     // Today's amount as it was written here, until the day is read again
     written: Schema.NullOr(Schema.Struct({ amount: Schema.NullOr(Schema.Finite) })),
     error: Schema.NullOr(Schema.String),
     // What was just done, for a screen reader; shown when it is about another day than the one drawn
     said: Schema.Struct({ words: Schema.String, shown: Schema.Boolean }),
-    // The focus went elsewhere in the page: a late answer leaves it there
-    away: Schema.Boolean,
+    focus: FocusJson,
     left: Schema.NullOr(LeftJson),
   }),
   message: DoseEntryMessage,
@@ -266,14 +298,15 @@ const DoseEntryNoDeps = Html.component({
       written: null,
       error: null,
       said: { words: '', shown: false },
-      away: false,
+      focus: null,
       left: null,
     }),
   update: ($, message) => {
     const { goal, action, today, dose } = $.props
-    const { stage, pending, written } = $.model
+    const { stage, pending, written, focus } = $.model
     const { unit } = dose.asked
-    const isNoted = (written ?? dose).amount !== null
+    // What the row says of today, but for a write on its way
+    const { amount: known } = written ?? dose
     const silently = { words: '', shown: false }
     const asked = askedDay(stage, today)
     // The day's amount, or null to take it back. The stage stays under it, for the case it is refused
@@ -293,7 +326,40 @@ const DoseEntryNoDeps = Html.component({
           })
         ),
         // « Annuler » is there once today is noted, by this write or before
-        amount === null || (day !== today && !isNoted) ? focusFirst : focusUndo
+        amount === null || (day !== today && known === null) ? focusFirst : focusUndo
+      )
+    }
+    // The focus goes from what is gone to « Annuler », or to the first button. next, amount: what the row
+    // says now; isTurned: « Annuler » took the place of the buttons, or they of it
+    const refocused = (next: Stage, amount: number | null, isTurned: boolean) => {
+      const asks = isAsking(next, amount)
+      // Under an amount, a question goes with its cross
+      const isGone = focus === 'question' ? !asks : isTurned || (amount !== null && !asks)
+      return focus !== null && isGone ? [amount === null ? focusFirst : focusUndo] : []
+    }
+    // What was asked is written
+    const answered = ({ day, amount }: DayAmount) => {
+      // Another day is judged by its own dose, not by today's
+      const said =
+        amount !== null && day !== today
+          ? {
+              words: `${Str.capitalize(longDay(day))}. ${amountWords(amount, unit)}`,
+              shown: true,
+            }
+          : {
+              words:
+                amount === null
+                  ? 'Saisie annulée.'
+                  : notedSaid(reachedBy(dose.asked, amount) ?? 'open', amount, unit),
+              shown: false,
+            }
+      // The question it answers goes; what is typed stays once today is taken back
+      const isOver = asked === day && (amount !== null || !isTyped(stage))
+      const next = isOver ? StageJson.Idle() : stage
+      const kept = day === today ? { amount } : written
+      // One about another day stays in view while it is written
+      return $.evolve({ stage: next, pending: null, written: kept, said }).run(
+        ...refocused(next, (kept ?? dose).amount, false)
       )
     }
     return DoseEntryMessage.match(message, {
@@ -307,7 +373,7 @@ const DoseEntryNoDeps = Html.component({
         return stage._tag === 'More'
           ? $.evolve({ stage: StageJson.Idle(), error: null, said: silently }).run(
               // Under « Fait », the cross goes with the question it closes
-              ...(isNoted ? [focusUndo] : [])
+              ...(known === null ? [] : [focusUndo])
             )
           : $.evolve({
               stage: StageJson.More({ day: today, typed: '' }),
@@ -326,38 +392,15 @@ const DoseEntryNoDeps = Html.component({
           onSuccess: (amount) => write(stage, asked, amount),
         })
       },
-      SucceededWrite: () => {
-        if (pending === null) {
-          return $.model
-        }
-        const { day, amount } = pending
-        // Another day is judged by its own dose, not by today's
-        const said =
-          amount !== null && day !== today
-            ? {
-                words: `${Str.capitalize(longDay(day))}. ${amountWords(amount, unit)}`,
-                shown: true,
-              }
-            : {
-                words:
-                  amount === null
-                    ? 'Saisie annulée.'
-                    : notedSaid(reachedBy(dose.asked, amount) ?? 'open', amount, unit),
-                shown: false,
-              }
-        // The question it answers goes; any stays once today is taken back
-        const asking = stage._tag === 'More' && stage.typed !== '' && amount === null
-        return $.evolve({
-          stage: asking ? stage : StageJson.Idle(),
-          pending: null,
-          written: day === today ? { amount } : written,
-          said,
-        })
-      },
+      SucceededWrite: () => (pending === null ? $.model : answered(pending)),
       // The way back to where it was asked from, what was typed still there
       FailedWrite: ({ reason }) => {
+        // Read so while it was on its way: its answer alone was lost
+        if (pending?.day === today && pending.amount === known) {
+          return answered(pending)
+        }
         const refused = $.evolve({ pending: null, error: reason })
-        if ($.model.away) {
+        if (focus === null) {
           return refused
         }
         if (pending?.amount === null) {
@@ -365,12 +408,25 @@ const DoseEntryNoDeps = Html.component({
         }
         return refused.run(stage._tag === 'More' ? focusField : focusFirst)
       },
-      MovedFocus: ({ away }) => $.evolve({ away }),
+      MovedFocus: ({ to }) => $.evolve({ focus: to }),
       FoundSession: ({ left }) => $.evolve({ left }),
-      SawDay: () => $.evolve({ written: null }),
+      SawDay: ({ was }) => {
+        // A write on its way stays over what is read
+        const shownOf = (read: DayAmount) => (pending?.day === read.day ? pending : read).amount
+        const before = shownOf({ ...was, ...written })
+        const now = shownOf({ day: today, amount: dose.amount })
+        if (was.day === today && before === now) {
+          return $.evolve({ written: null })
+        }
+        const next = isAnswered(stage, { day: today, amount: now }) ? StageJson.Idle() : stage
+        return $.evolve({ stage: next, written: null, error: null, said: silently }).run(
+          ...refocused(next, now, (before === null) !== (now === null))
+        )
+      },
     })
   },
-  onPropsChange: () => DoseEntryMessage.SawDay(),
+  onPropsChange: (_props, { today, dose }) =>
+    DoseEntryMessage.SawDay({ was: { day: today, amount: dose.amount } }),
   subscriptions: ({ props: { action, dose } }) => [
     dose.asked.unit === 'min' && Subscription.make('session', [action, dose.since], sessionLeft),
   ],
@@ -389,12 +445,10 @@ const DoseEntryNoDeps = Html.component({
       mine === null || amount === null ? dose.state : (reachedBy(dose.asked, amount) ?? 'open')
     const words = actionWords(text, dose.asked)
     // Today noted meanwhile from its row of days: what was typed stays
-    const asks = stage._tag === 'More' && !isWriting && (amount === null || stage.typed !== '')
+    const asks = !isWriting && isAsking(stage, amount)
     return h.div
       .class('dose-today')
       .attrs({ role: 'group', 'aria-label': words })
-      .on('focusin', () => DoseEntryMessage.MovedFocus({ away: false }))
-      .on('focusout', ({ within }) => DoseEntryMessage.MovedFocus({ away: !within }))
       .children(
         Name(h, { words, detail, href }),
         ...(amount === null
