@@ -11,12 +11,15 @@ import {
 import { InstantSchema } from '../caffeine/intake.ts'
 import type { Instant } from '../caffeine/intake.ts'
 import type { Feature } from '../features.ts'
+import { MEAL_KINDS } from '../meals/meal.ts'
 import { Monday, StatusDay } from '../morning/status.ts'
 import { EXERCISE_IDS } from '../strength/lighter.ts'
 
 // What was just done of a season, for the page one is sent to
 export const SaidJson = Schema.Literals(['created', 'changed', 'deleted'])
 export type Said = typeof SaidJson.Type
+
+const Meal = Schema.Literals(MEAL_KINDS)
 
 // The app's pages: one route a page, its params and search decoded here. A search value that
 // does not decode is dropped from the URL; a default is never printed.
@@ -97,7 +100,19 @@ export const AppRoute = Route.union({
       q: Schema.optional(Schema.Trim.check(Schema.isBetweenLength(1, 80))),
     },
   }),
-  Food: Route.make('/repas', { search: { day: Schema.optional(StatusDay) } }),
+  // A day's foods, and what was just done of them; meal: the one copied into today's
+  Food: Route.make('/repas', {
+    search: {
+      day: Schema.optional(StatusDay),
+      said: Schema.optional(Schema.Literals(['edited', 'repeated'])),
+      meal: Schema.optional(Meal),
+    },
+  }),
+  // A food of a day put right; a meal of a past day copied into today's
+  FoodEdit: Route.make('/repas/:day/aliment/:id', {
+    params: { day: StatusDay, id: InstantSchema },
+  }),
+  FoodAgain: Route.make('/repas/:day/refaire/:meal', { params: { day: StatusDay, meal: Meal } }),
   Nutrition: Route.make('/nutrition', {
     search: { days: withDefault(Schema.Literals(NUTRITION_SPANS), 90) },
   }),
@@ -139,10 +154,16 @@ export const BOSSES_ID = 'boss'
 export const bossesHref = (season: Instant) =>
   `${AppRoute.Season.href({ search: { id: season, boss: true } })}#${BOSSES_ID}`
 
+// A day's foods, today's without its date; said: what was just done of one
+export const foodHref = (day: string, today: string, said?: 'edited') =>
+  AppRoute.Food.href({ search: { day: day === today ? undefined : day, said } })
+
 // The page that stands for one under it, in its place's list
 export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
   Season: 'Progression',
   SeasonReview: 'Progression',
+  FoodEdit: 'Food',
+  FoodAgain: 'Food',
 }
 
 // The optional part of the app a page belongs to (see features.ts): not found while it is off
@@ -163,6 +184,8 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   StrengthExercises: 'strength',
   StrengthMoves: 'strength',
   Food: 'nutrition',
+  FoodEdit: 'nutrition',
+  FoodAgain: 'nutrition',
   Nutrition: 'nutrition',
   Caffeine: 'caffeine',
 }

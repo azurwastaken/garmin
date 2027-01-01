@@ -1,10 +1,10 @@
-import { Array as Arr, Number as Num, Record as Rec, Result, String as Str } from 'effect'
+import { Array as Arr, Number as Num, Record as Rec, Result, Schema, String as Str } from 'effect'
 
 import { namesSaid } from '../format.ts'
 import { fieldNumber, typedNumber } from '../numbers.ts'
 
-import { inPortion, portionRefusal, unitOf } from './food.ts'
-import type { Held, Portion, PortionField, Unit, Wrong } from './food.ts'
+import { inPortion, PORTION_FIELDS, portionRefusal, unitOf } from './food.ts'
+import type { Held, Portion, Unit, Wrong } from './food.ts'
 
 // The form of a portion, without I/O: an entry of the diary put right, or a product completed. Its
 // figures are shown for 100 g, 100 ml or one portion, to 0.1, which the diary does not keep: a field
@@ -17,7 +17,8 @@ export type Macro = Exclude<Figure, 'kcal'>
 const MACROS = ['protein', 'carb', 'fat'] as const
 
 // The form's fields, as typed
-export type TypedPortion = Readonly<Record<PortionField, string>>
+export const TypedPortionJson = Schema.Record(Schema.Literals(PORTION_FIELDS), Schema.String)
+export type TypedPortion = typeof TypedPortionJson.Type
 
 // What a form starts from: an entry's figures are those of its own amount; a product's are for 100
 // of its unit, its amount still to say (null). No quantity: the figures are the whole food's
@@ -46,7 +47,7 @@ export const knownOf = ({ amount, nutrients, unit }: Held): Known => {
 }
 
 // How many of a unit the form shows its figures for
-export const shownPer = (unit: Unit) => (unit === 'portion' ? 1 : 100)
+const shownPer = (unit: Unit) => (unit === 'portion' ? 1 : 100)
 
 // What a figure of `known` is multiplied by to be shown
 const scaleOf = ({ quantity }: Known) =>

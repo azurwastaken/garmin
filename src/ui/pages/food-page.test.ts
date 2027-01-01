@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer, String as Str } from 'effect'
-import type { Duration } from 'effect'
+import { Array as Arr, Effect, String as Str } from 'effect'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
@@ -9,29 +8,26 @@ import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
-import type { FoodDayView } from '../../api/views.ts'
-import { eaten } from '../../food/food.ts'
-import type { Helping } from '../../food/food.ts'
-import { eatenDays, eatenOn } from '../../nutrition/eaten.ts'
 import type { FoodEntry } from '../../nutrition/eaten.ts'
-import { dayIdeas } from '../../nutrition/ideas.ts'
 import { supplementsOn } from '../../nutrition/supplements.ts'
 import type { Supplement } from '../../nutrition/supplements.ts'
-import { App } from '../app.ts'
+import {
+  appOver,
+  BANANA,
+  diaryOf,
+  entry,
+  OATS,
+  opened,
+  SKYR,
+  TODAY,
+  YESTERDAY,
+  YOGHURT,
+} from '../food/testing.ts'
 import { AppRoute } from '../routes.ts'
-import { apiOf } from '../testing.ts'
 
 import { FoodPage } from './food-page.ts'
 
 // The /repas page on a test host, over a made-up diary the fake server writes into
-
-const TODAY = '2026-12-10'
-
-const SKYR: Helping = {
-  name: 'Skyr',
-  nutrients: { kcal: 63, carb_g: 4, protein_g: 11, fat_g: null },
-  quantity: { amount: 150, per: 100, unit: 'g' },
-}
 
 // A food of Yazio's diary it no longer knows: no kcal
 const UNKNOWN: FoodEntry = {
@@ -81,110 +77,12 @@ const SUPPLEMENTS: ReadonlyArray<Supplement> = [
   },
 ]
 
-// An easy run still to do
-const TARGET = {
-  kcal: 1900,
-  base_kcal: 1590,
-  sessions: [{ sport: 'running', kcal: 310, estimated: true }],
-  protein_g: 130,
-  run_carbs_g_per_h: null,
-}
-
-type Calls = Parameters<typeof apiOf>[0]
-type Logged = Parameters<NonNullable<Calls['LogFood']>>[0]
-
-// The fake server: the diary's rows, what was logged and deleted; ReadFood as the test says. Its
-// today, the meal of its clock, how long a write takes and whether it reads at all change as a
-// test says
-const diaryOf = (
-  initial: ReadonlyArray<FoodEntry>,
-  view: Partial<FoodDayView> = {},
-  calls: Calls = {}
-) => {
-  let rows = initial
-  const logged: Array<Logged> = []
-  const deleted: Array<string> = []
-  const server: {
-    today: string
-    meal: FoodDayView['meal']
-    write: Duration.Input
-    down: boolean
-  } = {
-    today: TODAY,
-    meal: 'lunch',
-    write: 0,
-    down: false,
-  }
-  const layer = apiOf({
-    FoodDay: ({ day = server.today }) =>
-      Effect.suspend(() =>
-        server.down
-          ? Effect.fail(new Refused({ status: 500, message: 'The server could not answer.' }))
-          : Effect.succeed({
-              today: server.today,
-              day,
-              meal: day === server.today ? server.meal : null,
-              target: TARGET,
-              type: 'easy',
-              eaten: eatenOn(rows, day),
-              days: eatenDays(rows, day),
-              recents: [SKYR],
-              again: { breakfast: null, lunch: null, snack: null, dinner: null },
-              assistant: true,
-              // Today's alone, none recorded unless a test says
-              supplements: day === server.today ? supplementsOn([], day) : null,
-              ideas: day === server.today ? dayIdeas(TARGET) : null,
-              ...view,
-            })
-      ),
-    LogFood: (input) =>
-      Effect.sync(() => {
-        logged.push(input)
-        const day = input.day ?? server.today
-        const foods = Arr.map(input.foods, (helping, index) => ({
-          id: `${day}T11:0${rows.length + index}:00.000Z`,
-          time: `${day} 12:00:00`,
-          meal: input.meal ?? 'lunch',
-          ...eaten(helping),
-        }))
-        rows = [
-          ...rows,
-          ...Arr.map(foods, ({ nutrients, ...food }) => ({
-            day,
-            ...food,
-            kcal: nutrients.kcal,
-            carb_g: nutrients.carb_g,
-            protein_g: nutrients.protein_g,
-            fat_g: nutrients.fat_g,
-          })),
-        ]
-        return { day, foods }
-      }).pipe(Effect.delay(server.write)),
-    // The page reads nothing of the food deleted
-    DeleteFood: ({ day, id }) =>
-      Effect.sync(() => {
-        deleted.push(id)
-        rows = Arr.filter(rows, (row) => row.id !== id)
-        return {
-          id,
-          time: `${day} 12:00:00`,
-          meal: 'lunch',
-          name: '',
-          amount: null,
-          unit: null,
-          nutrients: null,
-        }
-      }),
-    ...calls,
-  })
-  return { logged, deleted, server, layer: layer.pipe(Layer.provideMerge(TestHost.layer())) }
-}
-
 const page = (day?: string) =>
   HtmlPlay.make(FoodPage, { route: AppRoute.Food({ search: day === undefined ? {} : { day } }) })
 
 const button = (name: string | RegExp) => HtmlLocator.role('button', { name })
 const list = (name: string) => HtmlLocator.role('list', { name })
+const link = (name: string | RegExp) => HtmlLocator.role('link', { name })
 const said = HtmlLocator.label('Ce que tu as mangé')
 
 // A food typed by hand into the list (« Saisir à la main » is closed on the test host)
@@ -573,13 +471,7 @@ describe('FoodPage', () => {
   )
 
   test.effect('neither moves nor takes the focus again when Back brings the page back', () => {
-    const { layer } = diaryOf(
-      [],
-      {},
-      {
-        Settings: () => Effect.succeed({ theme: 'paper' as const, features: ['nutrition'] }),
-      }
-    )
+    const { layer } = appOver('/repas', diaryOf([]))
     // How many times a meal's « Ajouter » brought the adding into view, by the app's log
     const asked = (play: {
       readonly root: Pick<Effect.Success<ReturnType<typeof page>>['root'], 'log'>
@@ -588,7 +480,7 @@ describe('FoodPage', () => {
         Str.includes(' MountStarted ShowAsked')(line)
       ).length
     return Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const play = yield* opened
       const router = yield* Router.Router
       yield* play.click(button('Ajouter un aliment au dîner'))
       yield* play.click(button(/^Skyr/u))
@@ -599,7 +491,7 @@ describe('FoodPage', () => {
       yield* router.back
       yield* play.expect(button('Ajouter un aliment au dîner')).toExist()
       assert.strictEqual(asked(play), 1)
-    }).pipe(over(Layer.merge(layer, Router.memory({ routes: AppRoute, url: '/repas' }))))
+    }).pipe(over(layer))
   })
 
   test.effect(
@@ -745,6 +637,131 @@ describe('FoodPage', () => {
         )
       // Every meal is there to be added to
       yield* play.expect(button(/^Ajouter un aliment/u)).toHaveCount(4)
+    }).pipe(over(layer))
+  })
+})
+
+describe('what leads to a page of its own', () => {
+  const pencils = link(/^Corriger : /u)
+  const ways = Locator.className('plate-ways')
+
+  test.effect('is a pencil on the app’s own foods alone, none while a list is being made', () => {
+    const { layer } = diaryOf([UNKNOWN, OATS])
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play
+        .expect(pencils)
+        .toHaveAttribute('href', `/repas/${TODAY}/aliment/${encodeURIComponent(OATS.id)}`)
+      yield* play.expect(pencils).toHaveCount(1)
+      yield* play.expect(ways).toExist()
+      // Any of them would lose the list
+      yield* byHand(play, 'Pomme', '78')
+      yield* play.expect(pencils).toBeAbsent()
+      yield* play.expect(ways).toBeAbsent()
+      yield* play.click(button('Retirer : Pomme'))
+      yield* play.expect(pencils).toHaveCount(1)
+      yield* play.expect(ways).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('waits for what Claude is reading', () => {
+    const { layer } = diaryOf(
+      [OATS],
+      {},
+      { ReadFood: () => Effect.as(Effect.sleep('5 seconds'), []) }
+    )
+    return Effect.gen(function* () {
+      const play = yield* page()
+      yield* play.type(said, 'un verre d’eau')
+      yield* play.submit(said)
+      yield* play.expect(pencils).toBeAbsent()
+      yield* play.expect(ways).toBeAbsent()
+      yield* TestClock.adjust('5 seconds')
+      yield* play.expect(pencils).toExist()
+      yield* play.expect(ways).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('is the last day the meal was noted, the clock’s meal or the one chosen', () => {
+    const rice = entry({ day: '2026-12-07', meal: 'dinner', name: 'Riz' })
+    const { layer, server } = diaryOf([rice, YOGHURT, BANANA, OATS])
+    server.meal = 'breakfast'
+    return Effect.gen(function* () {
+      const play = yield* page()
+      const again = Locator.inside(ways, link('Reprendre un repas'))
+      yield* play.expect(again).toHaveAttribute('href', `/repas/${YESTERDAY}/refaire/breakfast`)
+      yield* play.click(button('Ajouter un aliment au dîner'))
+      yield* play.expect(again).toHaveAttribute('href', '/repas/2026-12-07/refaire/dinner')
+      // Never noted before today
+      yield* play.click(button('Ajouter un aliment à la collation'))
+      yield* play.expect(Locator.className('food-for')).toHaveText('Pour la collation')
+      yield* play.expect(again).toBeAbsent()
+      yield* play
+        .expect(Locator.inside(ways, link('Voir le poids et les mesures')))
+        .toHaveAttribute('href', '/nutrition')
+    }).pipe(over(layer))
+  })
+
+  test.effect('is a meal to do again on a past day, each that has foods; today’s never', () => {
+    const { layer } = diaryOf([YOGHURT, BANANA, OATS])
+    const again = link(/^Refaire ce repas/u)
+    return Effect.gen(function* () {
+      const past = yield* page(YESTERDAY)
+      yield* past.expect(again).toHaveCount(1)
+      yield* past
+        .expect(link('Refaire ce repas : Petit-déjeuner'))
+        .toHaveAttribute('href', `/repas/${YESTERDAY}/refaire/breakfast`)
+      // Into today’s only, from its own page, whatever the meal chosen
+      yield* past.click(button('Ajouter un aliment au petit-déjeuner'))
+      yield* past.expect(ways).toExist()
+      yield* past.expect(link('Reprendre un repas')).toBeAbsent()
+      const today = yield* page()
+      yield* today.expect(again).toBeAbsent()
+    }).pipe(over(layer))
+  })
+})
+
+describe('what was just done', () => {
+  const notice = Locator.className('plate-done')
+
+  test.effect.each([
+    { url: '/repas?said=edited', says: 'Aliment corrigé.' },
+    {
+      url: '/repas?said=repeated&meal=breakfast',
+      says: 'Petit-déjeuner recopié pour aujourd’hui.',
+    },
+    { url: '/repas?said=repeated&meal=snack', says: 'Collation recopiée pour aujourd’hui.' },
+  ])('is said under the head, asking for the focus: $says', ({ url, says }) => {
+    const { layer } = appOver(url, diaryOf([]))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.expect(notice).toHaveText(says)
+      yield* play.expect(notice).toHaveAttributes({ role: 'status', tabindex: '-1', autofocus: '' })
+    }).pipe(over(layer))
+  })
+
+  test.effect('is nothing when the copy names no meal', () => {
+    const { layer } = appOver('/repas?said=repeated', diaryOf([]))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.expect(HtmlLocator.role('heading', { name: 'Repas', level: 1 })).toExist()
+      yield* play.expect(notice).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('is said of its own day alone, and once: Back does not bring it again', () => {
+    const { layer } = appOver(`/repas?day=${YESTERDAY}&said=edited`, diaryOf([]))
+    const day = Locator.className('food-day-name')
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* play.expect(notice).toExist()
+      yield* router.navigate('/repas?day=2026-12-08')
+      yield* play.expect(day).toHaveText('mardi 8 décembre')
+      yield* play.expect(notice).toBeAbsent()
+      yield* router.back
+      yield* play.expect(day).toHaveText('mercredi 9 décembre')
+      yield* play.expect(notice).toBeAbsent()
     }).pipe(over(layer))
   })
 })

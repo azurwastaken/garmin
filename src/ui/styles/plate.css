@@ -1,0 +1,133 @@
+/* --- What one does of a meal on a page of its own, under /repas: a food's figures in a form, beside them
+   what its amount holds (food/portion-form.ts); a past meal on its sheet, to copy
+   (pages/food-again-page.ts). On /repas itself, the way there (food/ways.ts), and what was just done
+   (sub-page.ts) --- */
+
+/* A card of parts one under the other, as far apart everywhere */
+:is(.plate-form, .plate-portion, .plate-paper, .plate-ways) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  margin: 0;
+}
+:is(.plate-form, .plate-portion, .plate-paper, .plate-ways) > :is(h2:first-child, *) + * {
+  margin-top: 0;
+}
+:is(.plate-form, .plate-paper, .plate-lost) .kicker {
+  margin: 0;
+}
+:is(.plate-form, .plate-paper) > h2 {
+  overflow-wrap: anywhere;
+}
+/* (more precise than what Refuge says of two columns side by side) */
+@media (min-width: 740px) {
+  :is(.plate-paper, .plate-ways),
+  .with-pane.plate > .card:is(.plate-form, .plate-portion) {
+    gap: 16px;
+  }
+}
+/* Alone on its page, no wider than one reads; two of them, one over the other on a phone */
+.plate-slim {
+  max-width: 760px;
+}
+@media (max-width: 1023px) {
+  .plate {
+    gap: 12px;
+  }
+}
+
+/* The figures, two by two */
+.plate-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+@media (max-width: 359px) {
+  .plate-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.plate-form input[aria-invalid='true'] {
+  border-color: var(--critical);
+}
+
+/* A list of figures, a line each, its first a little clear of the title */
+.plate-figures {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+@media (min-width: 740px) {
+  .plate-figures {
+    gap: 16px;
+  }
+}
+.plate-figures > .game-stat > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What is said beside its mark: a value that is missing, what has changed, what was just done */
+.plate-missing,
+.plate-changed,
+.plate-done {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ink);
+  font: 530 15px/1.45 var(--sans);
+}
+:is(.plate-missing, .plate-changed, .plate-done) > .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--place-ink);
+}
+.plate-changed {
+  gap: 12px;
+  font-weight: 440;
+}
+.plate-changed h3 {
+  margin-bottom: 4px;
+  font: 600 16px/1.45 var(--sans);
+}
+.plate-done {
+  margin-bottom: 16px;
+}
+/* What was typed before, between two hairlines */
+.plate-lost {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+
+/* A past meal: its foods in one phrase, in the voice */
+.plate-paper > h2 {
+  margin-bottom: 4px;
+  font: var(--voice-weight) clamp(28px, 3vw, 36px)/1.08 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  text-wrap: balance;
+}
+
+/* A card's buttons; the way back among them and the way on under them are words and their mark,
+   underlined under the pointer */
+.plate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.plate-link,
+.plate-actions > button.link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  color: var(--link, var(--ink));
+  font: 560 15px/1.4 var(--sans);
+  text-decoration: none;
+}
+:is(.plate-link, .plate-actions > button.link):hover {
+  text-decoration: underline;
+}

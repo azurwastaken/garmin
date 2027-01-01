@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html'
 
 import { unbroken } from '../../format.ts'
 import type { SeasonReport } from '../../game/season-report.ts'
-import { Nowhere } from '../game/parts.ts'
+import { PROGRESSION } from '../game/parts.ts'
 import { BossResults, HeldGoals, SeasonRecords } from '../game/season-figures.ts'
 import { ReviewCard } from '../game/season-review.ts'
 import { SeasonSheet } from '../game/season-sheet.ts'
@@ -13,6 +13,7 @@ import { reviewLead, SAID } from '../game/season-words.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetSeasonReview } from '../queries/get-season-review.ts'
 import { AppRoute } from '../routes.ts'
+import { Nowhere } from '../sub-page.ts'
 
 // A season that is over: what it comes to, in a sentence, then its sheet and its goals beside what one keeps
 // of it, its tests and its records. The game part's (see features.ts).
@@ -20,7 +21,11 @@ import { AppRoute } from '../routes.ts'
 const TITLE = 'Bilan de saison'
 
 const Lost = <M>(h: Html.H<M>) =>
-  Nowhere(h, 'Bilan introuvable', 'Pas de saison terminée à cette adresse.')
+  Nowhere(h, {
+    title: 'Bilan introuvable',
+    lead: 'Pas de saison terminée à cette adresse.',
+    home: PROGRESSION,
+  })
 
 const Loaded = <M>(
   h: Html.H<M>,

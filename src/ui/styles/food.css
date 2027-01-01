@@ -429,6 +429,15 @@
   background: var(--place-tint);
 }
 
+.food-meal-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+a.food-add-to {
+  text-decoration: none;
+}
+
 /* The week beside: a day a row, its kcal as a bar */
 .food-week-days {
   display: grid;

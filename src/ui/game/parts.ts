@@ -5,6 +5,7 @@ import type { Metric } from '../../game/ranks.ts'
 import { Glyph, Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
+import type { Home } from '../sub-page.ts'
 
 // The small parts the /progression page's views share, and the pages under it (styles/game.css)
 
@@ -21,18 +22,8 @@ export const Stat = <M>(h: Html.H<M>, { label, value, unit }: Metric, icon?: Ico
 // The words of a link or of a button that leads further
 export const further = <M>(h: Html.H<M>, words: string) => [words, Icon(h, 'arrow-right', 17)]
 
-// A page at an address with nothing left to show, and the way back
-export const Nowhere = <M>(h: Html.H<M>, title: string, lead: string | null) => [
-  h.a
-    .key('back')
-    .class('back')
-    .attr('href', AppRoute.Progression.href())
-    .children(Icon(h, 'chevron-left', 20), 'Progression'),
-  h.header
-    .key('head')
-    .class('page-head')
-    .children(h.div(h.h1(title), lead !== null && h.p.class('lead').children(lead))),
-]
+// Where the seasons' pages go back to
+export const PROGRESSION: Home = { href: AppRoute.Progression.href(), name: 'Progression' }
 
 // Twenty rays, one of five longer
 const RAYS = Arr.makeBy(20, (ray) => ({

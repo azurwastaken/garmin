@@ -141,6 +141,8 @@ const PATHS = {
   repeat: 'M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3',
   history: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2',
   'move-right': 'M18 8l4 4-4 4M2 12h20',
+  'arrow-left': 'M12 19l-7-7 7-7M19 12H5',
+  'repeat-2': 'M2 9l3-3 3 3M13 18H7a2 2 0 0 1-2-2V6M22 15l-3 3-3-3M11 6h6a2 2 0 0 1 2 2v10',
 } as const
 
 export type IconName = keyof typeof PATHS

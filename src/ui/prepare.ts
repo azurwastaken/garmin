@@ -17,6 +17,8 @@ import { AnalysesPage } from './pages/analyses-page.ts'
 import { BloodPage } from './pages/blood-page.ts'
 import { BodyPage } from './pages/body-page.ts'
 import { CaffeinePage } from './pages/caffeine-page.ts'
+import { FoodAgainPage } from './pages/food-again-page.ts'
+import { FoodEditPage } from './pages/food-edit-page.ts'
 import { FoodPage } from './pages/food-page.ts'
 import { Backfill, GarminLogout, GarminPage, WithingsLogout } from './pages/garmin-page.ts'
 import { GoalsPage } from './pages/goals-page.ts'
@@ -103,6 +105,8 @@ export const prepare = (settings: SettingsJson) =>
     StrengthExercises: () => [Router.page(StrengthExercisesPage)],
     StrengthMoves: () => [],
     Food: (route) => [Router.page(FoodPage, { route })],
+    FoodEdit: (route) => [Router.page(FoodEditPage, { route })],
+    FoodAgain: (route) => [Router.page(FoodAgainPage, { route })],
     Nutrition: (route) => [Router.page(NutritionPage, { route })],
     Caffeine: () => [Router.page(CaffeinePage)],
     Garmin: (route) => [Router.page(GarminPage, { route })],

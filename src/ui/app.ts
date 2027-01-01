@@ -17,6 +17,8 @@ import { AnalysesPage } from './pages/analyses-page.ts'
 import { BloodPage } from './pages/blood-page.ts'
 import { BodyPage } from './pages/body-page.ts'
 import { CaffeinePage } from './pages/caffeine-page.ts'
+import { FoodAgainPage } from './pages/food-again-page.ts'
+import { FoodEditPage } from './pages/food-edit-page.ts'
 import { FoodPage } from './pages/food-page.ts'
 import { GarminPage } from './pages/garmin-page.ts'
 import { GoalsPage } from './pages/goals-page.ts'
@@ -270,7 +272,11 @@ const AppNoDeps = Html.component({
             StrengthSession: (route) => StrengthSessionPage(h, { key, props: { route } }),
             StrengthExercises: () => StrengthExercisesPage(h, { key }),
             StrengthMoves: (route) => StrengthMovesPage(h, { key, props: { route } }),
-            Food: (route) => FoodPage(h, { key, props: { route } }),
+            // By what was just done too: said of that entry alone
+            Food: (route) =>
+              FoodPage(h, { key: `${key} ${route.search.said ?? ''}`, props: { route } }),
+            FoodEdit: (route) => FoodEditPage(h, { key, props: { route } }),
+            FoodAgain: (route) => FoodAgainPage(h, { key, props: { route } }),
             Nutrition: (route) => NutritionPage(h, { key, props: { route } }),
             Caffeine: () => CaffeinePage(h, { key }),
             Garmin: (route) => GarminPage(h, { key, props: { route } }),

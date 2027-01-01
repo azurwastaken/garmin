@@ -821,7 +821,8 @@ folded.
     the protein, the carbs and the fat, and the carbs per hour during a run.
   - A photo, a sentence, a usual food or figures typed by hand: each food is shown with its grams and
     its values, corrected, then added to a meal. A weight guessed by eye says so.
-  - The day by meal, the app's own foods deletable, and the last 7 days, a day not logged as a dash.
+  - The day by meal, the app's own foods corrected (the amount, the values for 100 g) or deleted, a
+    past day's meal copied into today's, and the last 7 days, a day not logged as a dash.
   - Today's supplements by moment, the every-N-days ones with their next dose, and each
     nutrient's daily average against its upper limit (over it said in words).
   - Ideas for today: a breakfast, a lunch for the office microwave, a snack and a dinner (no oven),

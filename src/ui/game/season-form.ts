@@ -22,6 +22,7 @@ import { orNull } from '../goals/path.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute, BOSSES_ID, seasonHref } from '../routes.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
+import { FormField } from '../sub-page.ts'
 
 import { bossKey } from './bosses.ts'
 import { DeleteSeason, SaveSeason } from './commands.ts'
@@ -137,19 +138,15 @@ const SeasonInput = (
   { typed, stage, error }: Model
 ) => {
   const { field, label, attrs } = props
-  return h.label.class('dose-field').children(
+  return FormField(h, {
     label,
-    h.input
-      .ref(Field.at(field))
-      .attrs({
-        ...attrs,
-        required: '',
-        readonly: isBusy(stage) ? '' : undefined,
-        'aria-invalid': error?.field === field ? 'true' : undefined,
-      })
-      .value(typed[field])
-      .on('input', ({ value }) => FormMessage.Typed({ field, value }))
-  )
+    value: typed[field],
+    ref: Field.at(field),
+    attrs: { ...attrs, required: '' },
+    isHeld: isBusy(stage),
+    isWrong: error?.field === field,
+    typed: (value) => FormMessage.Typed({ field, value }),
+  })
 }
 
 const Info = (h: H, model: Model) => {

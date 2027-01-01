@@ -1,10 +1,14 @@
-import { Array as Arr, Number as Num } from 'effect'
+import { Array as Arr, Number as Num, String as Str } from 'effect'
 
-import { fmt } from '../../format.ts'
+import { fmt, namesSaid } from '../../format.ts'
+import { MEAL_LABELS } from '../../meals/meal.ts'
+import type { MealKind } from '../../meals/meal.ts'
 import type { Eaten } from '../../nutrition/eaten.ts'
 import { proteinLags } from '../../nutrition/plan.ts'
 import type { DayTarget, DayType } from '../../nutrition/plan.ts'
 import { DAY_LABEL } from '../nutrition/words.ts'
+import { AppRoute } from '../routes.ts'
+import type { Home } from '../sub-page.ts'
 
 // What /repas says of a day, in the coach's words, and the figures its ring and bars draw. A total
 // one of the foods does not give is at least what it shows, so what is left of it is about.
@@ -117,3 +121,26 @@ export const macrosOf = (day: Day, target: DayTarget): ReadonlyArray<Macro> => {
     { name: 'Lipides', said: `${grams('fat_g')}\u00A0g`, share: fat },
   ]
 }
+
+// What an amount is counted in, as it is said: g, ml, portion, portions
+export const unitSaid = (unit: string | null, amount: number) =>
+  unit === 'portion' && amount >= 2 ? 'portions' : unit
+
+// « le petit-déjeuner », « la collation »
+export const theMeal = (meal: MealKind) =>
+  `${meal === 'snack' ? 'la' : 'le'} ${Str.toLowerCase(MEAL_LABELS[meal])}`
+
+// Where the pages of a food and of a meal go back to
+export const DIARY: Home = { href: AppRoute.Food.href(), name: 'Repas' }
+
+// A meal just copied: « Petit-déjeuner recopié pour aujourd’hui. »
+export const copiedWords = (meal: MealKind) =>
+  `${MEAL_LABELS[meal]} ${meal === 'snack' ? 'recopiée' : 'recopié'} pour aujourd’hui.`
+
+// The foods of a meal in one phrase: « Yaourt nature et banane »; an acronym keeps its capitals
+export const foodsSaid = (names: ReadonlyArray<string>) =>
+  namesSaid(
+    Arr.map(names, (name, index) =>
+      index > 0 && /^\p{Lu}\p{Ll}/u.test(name) ? Str.uncapitalize(name) : name
+    )
+  )

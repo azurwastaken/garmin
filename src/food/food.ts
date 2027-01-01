@@ -129,6 +129,7 @@ export type Helping = typeof HelpingJson.Type
 const HELD = ['amount', 'nutrients', 'unit'] as const
 export const HeldJson = FoodItemJson.mapFields(Struct.pick(HELD))
 export type Held = typeof HeldJson.Type
+export const heldOf = (food: Held): Held => Struct.pick(food, HELD)
 
 // A day of the app's diary (its foods' ids are instants)
 export const DayFileJson = Schema.Struct({ day: StatusDay, items: Schema.Array(FoodItemJson) })
@@ -438,15 +439,21 @@ export type Corrected =
   | { readonly kind: 'corrected'; readonly saved: FoodItem; readonly replaced: FoodItem }
   | { readonly kind: 'changed'; readonly food: FoodItem }
 
+// A food holding `to`, its amount kept when none was asked
+export const putRight = <A extends Held>(food: A, to: Held): A => ({
+  ...food,
+  ...(to.amount === null ? { nutrients: to.nutrients } : to),
+})
+
 // The day's file with that food holding `to` where it held `was`, its name, its hour, its meal and
-// its place kept, and its amount when none was asked; the same file when the food has changed
+// its place kept; the same file when the food has changed
 export const withCorrection = (
   current: DayFile | null,
   { id, was, to }: { readonly id: Instant; readonly was: Held; readonly to: Held }
 ): Result.Result<Changed<DayFile, Corrected>, string> =>
   Result.map(foodIn(current, id), ({ file, food }) => {
-    const saved = { ...food, ...(to.amount === null ? { nutrients: to.nutrients } : to) }
-    if (!Equal.equals(food, saved) && !Equal.equals(Struct.pick(food, HELD), was)) {
+    const saved = putRight(food, to)
+    if (!Equal.equals(food, saved) && !Equal.equals(heldOf(food), was)) {
       return { next: file, answer: { kind: 'changed', food } }
     }
     return {
