@@ -62,8 +62,10 @@ import { GetStrengthLibrary } from './queries/get-strength-library.ts'
 import { GetStrengthMoves } from './queries/get-strength-moves.ts'
 import { GetStrengthRun } from './queries/get-strength-run.ts'
 import { GetStrength } from './queries/get-strength.ts'
+import { GetWeatherPlace } from './queries/get-weather-place.ts'
 import { GetWeek } from './queries/get-week.ts'
 import { AppRoute } from './routes.ts'
+import { AskPlace, SetWeatherPlace } from './weather/weather-card.ts'
 
 // What a page reads, asked for as soon as the pointer is on its tab: the app waits for it a moment
 // (PATIENCE of app.ts), so that it shows whole rather than empty then full. The framework finds it
@@ -146,8 +148,10 @@ export const PagesLayer = Layer.mergeAll(
   GetStrengthMoves.layer,
   GetStrengthRun.layer,
   GetToday.layer,
+  GetWeatherPlace.layer,
   GetWeek.layer,
   AreaDownloadLayer,
+  AskPlace.layer,
   Backfill.layerStarted,
   DeleteSession.layer,
   FollowSync.layer,
@@ -155,6 +159,7 @@ export const PagesLayer = Layer.mergeAll(
   RevokeAccess.layer,
   SaveSettings.layer,
   SetGoalState.layer,
+  SetWeatherPlace.layerForgetting,
   SyncNow.layerStarted,
   WithingsLogout.layer
 )

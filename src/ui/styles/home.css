@@ -71,7 +71,7 @@
   flex: none;
   margin-top: 2px;
 }
-/* Who gives the figures: 44px under a finger, a line no higher for it */
+/* Who gives the figures, here and in the settings: 44px under a finger, a line no higher for it */
 .weather-source {
   display: inline-flex;
   align-items: center;

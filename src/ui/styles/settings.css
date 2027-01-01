@@ -9,6 +9,10 @@
 .settings-page > .page-head {
   margin-bottom: 0;
 }
+/* Its first words, narrower than the theme has a page's */
+main.settings-page > .page-head .lead {
+  max-width: 31em;
+}
 .settings-group {
   display: grid;
   gap: 16px;
@@ -281,6 +285,49 @@
       width 160ms,
       height 160ms;
   }
+}
+
+/* The weather of the outings (ui/weather/weather-card.ts): what leaves, its switch, who gives it */
+.settings-group > .weather-card {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+  margin: 0;
+}
+.weather-card > p {
+  max-width: 31em;
+  margin: 0;
+  text-wrap: pretty;
+}
+.weather-card > .note {
+  font: 440 14px/1.43 var(--sans);
+}
+.weather-status {
+  display: flex;
+  gap: 8px;
+}
+/* Said nothing, it stays for a reader, out of the flow: a row would keep its two gaps */
+.weather-status:empty {
+  position: absolute;
+}
+.weather-status .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--place-ink);
+}
+.weather-status .error {
+  font: 500 15px/1.5 var(--sans);
+  text-wrap: wrap;
+}
+.weather-credits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 20px 24px;
+  padding: 20px 0 8px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font: 500 14px/24px var(--sans);
 }
 
 /* The account's pages: rows that lead on */

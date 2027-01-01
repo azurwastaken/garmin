@@ -13,6 +13,7 @@ import {
   MemoryTag,
   StatusTag,
   StrengthTag,
+  WeatherTag,
 } from './tags.ts'
 
 // The new home page: the whole day in one call, read again after every write that changes it (a
@@ -32,5 +33,6 @@ export class GetDay extends UiRpc.QueryService<GetDay>()('day/GetDay', {
     StatusTag,
     JournalTag,
     StrengthTag,
+    WeatherTag,
   ],
 }) {}

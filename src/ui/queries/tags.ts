@@ -24,6 +24,8 @@ export const GoalsTag = Query.Tag('goals')
 export const SeasonsTag = Query.Tag('seasons')
 // The status periods (ill, injured, away) the morning reads
 export const StatusTag = Query.Tag('status')
+// Where the run's weather is asked for
+export const WeatherTag = Query.Tag('weather')
 // A map area's download
 export const AreaTag = Query.Tag('area')
 // The applications allowed on the MCP

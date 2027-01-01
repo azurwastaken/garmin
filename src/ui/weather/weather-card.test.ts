@@ -1,0 +1,355 @@
+// @vitest-environment happy-dom
+import { assert, describe, it as test } from '@effect/vitest'
+import { Effect, Layer, Schema } from 'effect'
+import type { Duration } from 'effect'
+import { TestClock } from 'effect/testing'
+import { Query, UiSchema } from 'effect/ui'
+import { Html } from 'effect/ui/html'
+import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
+import { Locator, TestHost } from 'effect/ui/testing'
+import { vi } from 'vitest'
+
+import { over } from '../../../test/over.ts'
+import { Refused } from '../../api/rpcs.ts'
+import type { Feature } from '../../features.ts'
+import { roundedPlace } from '../../weather/place.ts'
+import type { Place } from '../../weather/place.ts'
+import { SettingsPage } from '../pages/settings-page.ts'
+import { GetDay } from '../queries/get-day.ts'
+import { apiOf } from '../testing.ts'
+
+import { SetWeatherPlace, WeatherCard } from './weather-card.ts'
+
+const EXACT = { latitude: 48.8566, longitude: 2.3522 }
+const PARIS = roundedPlace(EXACT)
+
+const toggle = HtmlLocator.role('switch', { name: /^Météo sur l’accueil/u })
+const status = HtmlLocator.role('status')
+const toast = Locator.className('toast')
+const REFUSED = 'Position indisponible. Vérifie que la localisation est autorisée, puis réessaie.'
+const UNSAVED = 'Les réglages n’ont pas pu être enregistrés.'
+const leave = HtmlLocator.role('button', { name: 'Tourner la page' })
+const zone = Locator.text('Zone utilisée · 48,85° N · 2,35° E')
+const title = HtmlLocator.role('heading', { name: 'Météo des sorties' })
+const said = Locator.inside(status, Locator.className('error'))
+
+type Found = (found: { readonly coords: object }) => void
+type Refuse = (reason: object) => void
+
+// The browser, whose answer waits for the test's, and the server, `way` from it: what is cut before it
+// gets there never does
+const worldOf = ({
+  place = null,
+  refuses = false,
+  features = ['today'],
+  way = '0 millis',
+}: {
+  readonly place?: Place | null
+  readonly refuses?: boolean
+  readonly features?: ReadonlyArray<Feature>
+  readonly way?: Duration.Input
+} = {}) => {
+  const server = { place, refuses, down: false, sent: [] as Array<Place | null> }
+  const refused = Effect.fail(new Refused({ status: 500, message: 'plein' }))
+  const asked: Array<{ readonly found: Found; readonly refused: Refuse; readonly how: object }> = []
+  vi.stubGlobal('navigator', {
+    geolocation: {
+      getCurrentPosition: (found: Found, refused: Refuse, how: object) =>
+        void asked.push({ found, refused, how }),
+    },
+  })
+  const layer = apiOf({
+    Settings: () => Effect.succeed({ theme: 'refuge', features }),
+    SaveSettings: (next) => Effect.succeed(next),
+    WeatherPlace: () =>
+      Effect.suspend(() => (server.down ? refused : Effect.succeed(server.place))),
+    SetWeatherPlace: ({ place: next }) =>
+      Effect.sleep(way).pipe(
+        Effect.andThen(
+          Effect.suspend(() => {
+            if (server.refuses || server.down) {
+              return refused
+            }
+            server.sent.push(next)
+            server.place = next
+            return Effect.void
+          })
+        ),
+        Effect.andThen(Effect.sleep(way))
+      ),
+  }).pipe(Layer.provideMerge(TestHost.layer()))
+  return { server, asked, layer }
+}
+
+const PageMessage = UiSchema.TaggedEnum({ Left: {} })
+// The card in a page that can be left
+const Page = Html.component({
+  name: 'LeftPage',
+  model: Schema.Struct({ isHere: Schema.Boolean }),
+  message: PageMessage,
+}).make({
+  init: () => ({ isHere: true }),
+  update: ($) => $.evolve({ isHere: false }),
+  view: (h, { isHere }) =>
+    h.div.children(
+      h.button
+        .attrs({ type: 'button' })
+        .on('click', PageMessage.Left())
+        .children('Tourner la page'),
+      isHere && WeatherCard(h, { key: 'card' })
+    ),
+})
+
+describe('the weather of the outings in the settings', () => {
+  test.effect('asks at a tap alone, sends the rounded place, then says its zone', () => {
+    const { server, asked, layer } = worldOf()
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s.expect(toggle).toBeChecked(false)
+      yield* s.expect(Locator.text('La localisation sera demandée à l’activation.')).toExist()
+      assert.strictEqual(asked.length, 0)
+      yield* s.click(toggle)
+      yield* s.expect(toggle).toBeChecked()
+      assert.strictEqual(asked.length, 1)
+      assert.deepStrictEqual(asked[0]?.how, { timeout: 10_000 })
+      assert.deepStrictEqual(server.sent, [])
+      asked[0]?.found({ coords: { ...EXACT, accuracy: 12 } })
+      yield* s.expect(zone).toExist()
+      yield* s.expect(toggle).toBeChecked()
+      assert.deepStrictEqual(server.sent, [PARIS])
+    }).pipe(over(layer))
+  })
+
+  test.effect(
+    'stays off and says so when the browser gives no position, until the next tap',
+    () => {
+      const { server, asked, layer } = worldOf()
+      return Effect.gen(function* () {
+        const s = yield* HtmlPlay.make(WeatherCard, {})
+        yield* s.expect(status).toHaveText('')
+        yield* s.click(toggle)
+        asked[0]?.refused({ code: 1 })
+        yield* s.expect(status).toHaveText(REFUSED)
+        yield* s.expect(toggle).toBeChecked(false)
+        assert.deepStrictEqual(server.sent, [])
+        assert.strictEqual(asked.length, 1)
+        yield* s.click(toggle)
+        yield* s.expect(status).toHaveText('')
+        assert.strictEqual(asked.length, 2)
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect('says the same in a browser that has no geolocation at all', () => {
+    const { server, layer } = worldOf()
+    vi.stubGlobal('navigator', {})
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s.click(toggle)
+      yield* s.expect(status).toHaveText(REFUSED)
+      yield* s.expect(toggle).toBeChecked(false)
+      assert.deepStrictEqual(server.sent, [])
+    }).pipe(over(layer))
+  })
+
+  test.effect('is turned off at once, its place forgotten on the server', () => {
+    const { server, layer } = worldOf({ place: PARIS, way: '1 second' })
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s.expect(zone).toExist()
+      yield* s.click(toggle)
+      yield* s.expect(toggle).toBeChecked(false)
+      yield* s.expect(zone).toBeAbsent()
+      yield* TestClock.adjust('2 seconds')
+      yield* s.expect(toggle).toBeChecked(false)
+      assert.isNull(server.place)
+    }).pipe(over(layer))
+  })
+
+  test.effect('turned off before the position is found, sends no place', () => {
+    const { server, asked, layer } = worldOf()
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s.click(toggle)
+      yield* s.click(toggle)
+      asked[0]?.found({ coords: EXACT })
+      yield* s.expect(toggle).toBeChecked(false)
+      assert.deepStrictEqual(server.sent, [null])
+    }).pipe(over(layer))
+  })
+
+  test.effect(
+    'turned off before the answer to its place, then left at once: off all the same',
+    () => {
+      const { server, asked, layer } = worldOf({ way: '1 second' })
+      return Effect.gen(function* () {
+        const s = yield* HtmlPlay.make(Page, {})
+        yield* s.click(toggle)
+        asked[0]?.found({ coords: EXACT })
+        yield* s.expect(zone).toExist()
+        yield* TestClock.adjust('1500 millis')
+        assert.deepStrictEqual(server.sent, [PARIS])
+        yield* s.click(toggle)
+        yield* s.click(leave)
+        yield* s.expect(toggle).toBeAbsent()
+        yield* TestClock.adjust('2 seconds')
+        assert.deepStrictEqual(server.sent, [PARIS, null])
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect('stays on, its zone kept, when turning it off fails', () => {
+    const { layer } = worldOf({ place: PARIS, refuses: true })
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s.focus(toggle)
+      yield* s.click(toggle)
+      yield* s.expect(status).toHaveText(UNSAVED)
+      yield* s.expect(Locator.inside(status, Locator.className('icon'))).toBeAbsent()
+      yield* s.expect(toggle).toBeChecked()
+      yield* s.expect(zone).toExist()
+      yield* s.expect(toggle).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says a failed save until one went, not until the next tap', () => {
+    const { server, asked, layer } = worldOf({ refuses: true, way: '1 second' })
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s.click(toggle)
+      asked[0]?.found({ coords: EXACT })
+      yield* s.expect(zone).toExist()
+      yield* TestClock.adjust('2 seconds')
+      yield* s.expect(status).toHaveText(UNSAVED)
+      yield* s.expect(toggle).toBeChecked(false)
+      server.refuses = false
+      yield* s.click(toggle)
+      yield* s.expect(status).toHaveText(UNSAVED)
+      asked[1]?.found({ coords: EXACT })
+      yield* s.expect(zone).toExist()
+      yield* s.expect(status).toHaveText(UNSAVED)
+      yield* TestClock.adjust('2 seconds')
+      yield* s.expect(status).toHaveText('')
+      assert.deepStrictEqual(server.sent, [PARIS])
+    }).pipe(over(layer))
+  })
+
+  test.effect('says its last news alone: a refusal after a failed save', () => {
+    const { asked, layer } = worldOf({ refuses: true })
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s.click(toggle)
+      asked[0]?.found({ coords: EXACT })
+      yield* s.expect(status).toHaveText(UNSAVED)
+      yield* s.click(toggle)
+      asked[1]?.refused({ code: 1 })
+      yield* s.expect(status).toHaveText(REFUSED)
+    }).pipe(over(layer))
+  })
+
+  test.effect('says its last news alone: a failed save after a refusal', () => {
+    const { asked, layer } = worldOf({ place: PARIS, refuses: true, way: '1 second' })
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s.click(toggle)
+      yield* s.click(toggle)
+      asked[0]?.refused({ code: 1 })
+      yield* s.expect(status).toHaveText(REFUSED)
+      yield* TestClock.adjust('2 seconds')
+      yield* s.expect(status).toHaveText(UNSAVED)
+    }).pipe(over(layer))
+  })
+
+  test.effect('says its failed save by its switch alone, whatever is saved after it', () => {
+    const { layer } = worldOf({ place: PARIS, refuses: true })
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(SettingsPage, {})
+      yield* s.click(toggle)
+      yield* s.expect(toast).toBeAbsent()
+      yield* s.click(HtmlLocator.role('switch', { name: /^Journal/u }))
+      yield* s.expect(toast).toHaveText('Enregistré.')
+      yield* TestClock.adjust('3 seconds')
+      yield* s.expect(toast).toBeAbsent()
+      yield* s.expect(Locator.className('error')).toHaveText(UNSAVED)
+    }).pipe(over(layer))
+  })
+
+  test.effect('tells a reader in one line that stays, the server away then back', () => {
+    const { server, layer } = worldOf({ place: PARIS })
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      const line = s.root.get(status)
+      server.down = true
+      yield* s.click(toggle)
+      yield* s.expect(HtmlLocator.role('alert')).toExist()
+      yield* s.expect(status).toHaveText(UNSAVED)
+      const words = s.root.get(said)
+      yield* s.click(toggle)
+      yield* s.expect(status).toHaveText(UNSAVED)
+      assert.notStrictEqual(s.root.get(said), words)
+      assert.strictEqual(s.root.get(status), line)
+      server.down = false
+      yield* s.click(toggle)
+      yield* s.expect(HtmlLocator.role('alert')).toBeAbsent()
+      yield* s.expect(status).toHaveText('')
+      assert.strictEqual(s.root.get(status), line)
+    }).pipe(over(layer))
+  })
+
+  test.effect('ends on the way to the day, and on who gives the figures, each by its link', () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      for (const [name, href] of [
+        ['Ouvrir «\u00A0Aujourd’hui\u00A0»', '/'],
+        ['Open-Meteo', 'https://open-meteo.com/'],
+        ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'],
+        ['Copernicus (CAMS)', 'https://atmosphere.copernicus.eu/'],
+      ] as const) {
+        yield* s.expect(HtmlLocator.role('link', { name })).toHaveAttribute('href', href)
+      }
+      yield* s
+        .expect(Locator.className('weather-credits'))
+        .toHaveText('Open-Meteo · CC BY 4.0Air et pollen · Copernicus (CAMS)')
+    }).pipe(over(worldOf().layer))
+  )
+
+  test.effect('has the day read again, whose line it is', () =>
+    Effect.sync(() => {
+      assert.isTrue(Query.invalidatesEntry(SetWeatherPlace.make({ place: null }), GetDay, {}))
+    })
+  )
+
+  test.effect('has one title over its four states', () => {
+    const { server, asked, layer } = worldOf()
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(SettingsPage, {})
+      yield* s.expect(title).toHaveCount(1)
+      yield* s.click(toggle)
+      asked[0]?.refused({ code: 1 })
+      yield* s.expect(Locator.text(REFUSED)).toExist()
+      yield* s.expect(title).toHaveCount(1)
+      yield* s.click(toggle)
+      asked[1]?.found({ coords: EXACT })
+      yield* s.expect(zone).toExist()
+      yield* s.expect(title).toHaveCount(1)
+      server.refuses = true
+      yield* s.click(toggle)
+      yield* s.expect(Locator.text(UNSAVED)).toExist()
+      yield* s.expect(title).toHaveCount(1)
+    }).pipe(over(layer))
+  })
+
+  for (const [features, count] of [
+    [['today'], 1],
+    [['goals'], 0],
+  ] as const) {
+    test.effect(`is ${count === 1 ? 'in' : 'out of'} the settings with ${features[0]} on`, () =>
+      Effect.gen(function* () {
+        const s = yield* HtmlPlay.make(SettingsPage, {})
+        yield* s.expect(HtmlLocator.role('heading', { name: 'Réglages' })).toExist()
+        yield* s.expect(toggle).toHaveCount(count)
+        yield* s.expect(title).toHaveCount(count)
+      }).pipe(over(worldOf({ features }).layer))
+    )
+  }
+})

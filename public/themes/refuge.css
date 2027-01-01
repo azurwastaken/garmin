@@ -2324,7 +2324,7 @@
   :root .settings-page > .settings-group:has(.switch-board) {
     grid-area: 2 / 1;
   }
-  :root .settings-page > .settings-group:has(.settings-links) {
+  :root .settings-page > .settings-group:has(:is(.settings-links, .weather-card)) {
     grid-column: 1 / -1;
   }
   :root .settings-group .settings-links {

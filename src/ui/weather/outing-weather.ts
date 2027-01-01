@@ -29,8 +29,10 @@ const inOneLine = (parts: ReadonlyArray<string>) =>
 // Who gives the figures: their licence asks for a link beside them
 const SOURCES = {
   'Open-Meteo': 'https://open-meteo.com/',
+  'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/',
+  'Copernicus (CAMS)': 'https://atmosphere.copernicus.eu/',
 } as const
-const WeatherSource = <M>(h: Html.H<M>, name: keyof typeof SOURCES) =>
+export const WeatherSource = <M>(h: Html.H<M>, name: keyof typeof SOURCES) =>
   h.a
     .class('weather-source')
     .attrs({ href: SOURCES[name], target: '_blank', rel: 'noopener noreferrer' })

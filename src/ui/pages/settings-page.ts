@@ -22,6 +22,7 @@ import type { PlaceKey } from '../nav.ts'
 import { GetSettings, SettingsTag } from '../queries/get-settings.ts'
 import { AppRoute } from '../routes.ts'
 import { Api, REFETCH_BUDGET } from '../rpc.ts'
+import { WeatherCard } from '../weather/weather-card.ts'
 
 // The settings, the most fun first: how the app looks, what it follows, then the account. Each
 // change is saved at once, and the page says how the save went.
@@ -473,6 +474,7 @@ export const SettingsPage = Html.component({
               )
             )
           ),
+          settings.features.includes('today') && WeatherCard(h, { key: 'weather' }),
           h.section.class('settings-group').children(
             h.div.class('group-head').children(h.h2('Ton compte')),
             h.ul.class('group-body', 'card', 'settings-links').children(
