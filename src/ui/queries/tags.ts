@@ -22,6 +22,8 @@ export const RacesTag = Query.Tag('races')
 export const GoalsTag = Query.Tag('goals')
 // The seasons on file
 export const SeasonsTag = Query.Tag('seasons')
+// The coach's choices, and what it said
+export const CoachTag = Query.Tag('coach')
 // The status periods (ill, injured, away) the morning reads
 export const StatusTag = Query.Tag('status')
 // A map area's download

@@ -15,6 +15,7 @@ import { dayViewOf } from '../day/view.ts'
 import { parisInstant } from '../days.ts'
 import type { SettingsJson } from '../features.ts'
 import type { GameView } from '../game/game.ts'
+import { DEFAULT_PREFS } from '../proactive/prefs.ts'
 
 import { App } from './app.ts'
 import { dashboardOf, WEIGHT } from './day/testing.ts'
@@ -35,6 +36,8 @@ const appAt = (url: string, initial: SettingsJson, calls: Parameters<typeof apiO
     apiOf({
       Settings: () => Effect.sync(() => settings),
       SaveSettings: (next) => Effect.sync(() => (settings = next)),
+      Coach: () =>
+        Effect.succeed({ prefs: DEFAULT_PREFS, quiet: false, devices: [], failed: null }),
       Runs: refused,
       Progression: refused,
       Seasons: refused,

@@ -2,6 +2,7 @@ import { Array as Arr } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import type { DayView, Moment } from '../../day/day.ts'
+import { CoachQueue } from '../coach/queue.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
 
@@ -206,6 +207,7 @@ export const HomeThread = <M>(h: Html.H<M>, page: Arranged) => {
     h.div.class('thread-page').children(
       h.div.class('thread-column').children(
         h.header.class('hello').children(...Greeting(h, view), CheckInLink(h, page)),
+        CoachQueue(h, { key: 'coach', props: { messages: view.coach } }),
         Status(h, view),
         h.ol
           .class('thread')

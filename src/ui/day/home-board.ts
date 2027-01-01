@@ -1,5 +1,7 @@
 import type { Html } from 'effect/ui/html'
 
+import { CoachQueue } from '../coach/queue.ts'
+
 import { DayBand } from './board-day.ts'
 import { BoardTiles } from './board-tiles.ts'
 import { CheckInLink, CheckInSection, isShown } from './check-in.ts'
@@ -43,6 +45,7 @@ export const HomeBoard = <M>(h: Html.H<M>, page: Arranged) => {
   const checking = isShown(stage)
   return [
     Head(h, page),
+    CoachQueue(h, { key: 'coach', props: { messages: view.coach } }),
     CheckInSection(h, page, { times: true }),
     // Refuge composes its own under the lake: the programme and the reminders on paper
     ...(theme === 'refuge'

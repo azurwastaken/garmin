@@ -15,6 +15,7 @@ import {
   Theme,
   THEMES,
 } from '../../features.ts'
+import { CoachPrefsForm, hasCoach } from '../coach/prefs-form.ts'
 import { Icon } from '../kit/icons.ts'
 import type { IconName } from '../kit/icons.ts'
 import { TitleAlone } from '../last-read.ts'
@@ -473,6 +474,8 @@ export const SettingsPage = Html.component({
               )
             )
           ),
+          hasCoach(settings.features) &&
+            CoachPrefsForm(h, { key: 'coach', props: { features: settings.features } }),
           h.section.class('settings-group').children(
             h.div.class('group-head').children(h.h2('Ton compte')),
             h.ul.class('group-body', 'card', 'settings-links').children(

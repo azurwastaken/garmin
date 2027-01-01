@@ -28,7 +28,7 @@ const LibraryChoice = Schema.String.check(Schema.isPattern(/^[a-z-]{1,40}$/u))
 
 // oxlint-disable-next-line eslint/no-redeclare -- one name for the schema and its type
 export const AppRoute = Route.union({
-  // The evening's check-in of a day, opened by hand
+  // The evening's check-in of a day, opened by hand; the coach's message leads there too
   Home: Route.make('/', { search: { bilan: Schema.optional(StatusDay) } }),
   Memory: Route.make('/memoire'),
   // The coach's week, of a Monday (this one when left out)

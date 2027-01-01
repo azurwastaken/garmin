@@ -1,6 +1,8 @@
 import { Array as Arr } from 'effect'
 import type { Html } from 'effect/ui/html'
 
+import { CoachQueue } from '../coach/queue.ts'
+
 import { CheckInSection } from './check-in.ts'
 import type { Arranged } from './check-in.ts'
 import { DayCards } from './day-cards.ts'
@@ -48,6 +50,7 @@ export const HomeDial = <M>(h: Html.H<M>, page: Arranged) => {
   const { view, features, asking } = page
   return [
     ...Hello(h, page),
+    CoachQueue(h, { key: 'coach', props: { messages: view.coach } }),
     h.div
       .class('day-board')
       .children(

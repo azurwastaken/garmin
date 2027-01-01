@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Layer } from 'effect'
+import { Array as Arr, Effect, Layer } from 'effect'
 import { Router } from 'effect/ui'
 import { BrowserHost, BrowserRouter } from 'effect/ui/html'
 
+import type { DayView } from '../../day/day.ts'
 import { DAY, viewAt } from '../../day/testing.ts'
 import type { Home } from '../../features.ts'
+import type { Goal } from '../../goals/goal.ts'
 import { pianoGoal } from '../../goals/testing.ts'
+import { messageOf } from '../../proactive/words.ts'
 import { App } from '../app.ts'
 import { AppRoute } from '../routes.ts'
 import { deviceOf } from '../strength/testing.ts'
@@ -15,35 +18,45 @@ import { apiOf } from '../testing.ts'
 import { dashboardOf } from './testing.ts'
 
 // The app in the framework's own browser host, over its own router: where the link to the evening's
-// check-in leaves the focus, and what Back does. A Play runs neither
+// check-in leaves the focus, and what Back does; where a message of the coach leaves it, once closed. A
+// Play runs neither
 
-const appAt = (home: Home, clock: string, container: Element) =>
-  BrowserHost.mount(App, Router.props(AppRoute), container).pipe(
+interface Shown {
+  readonly home: Home
+  readonly clock: string
+  readonly goals?: ReadonlyArray<Goal>
+  readonly coach?: DayView['coach']
+}
+const appAt = ({ home, clock, goals = [pianoGoal()], ...shown }: Shown, container: Element) => {
+  let coach = shown.coach ?? []
+  return BrowserHost.mount(App, Router.props(AppRoute), container).pipe(
     Layer.provide([
       BrowserRouter.layer({ routes: AppRoute }),
       apiOf({
         Settings: () => Effect.succeed({ theme: 'classic', home, features: ['today', 'goals'] }),
-        Day: () => Effect.sync(() => viewAt(clock, DAY, [pianoGoal()])),
+        Day: () => Effect.sync(() => ({ ...viewAt(clock, DAY, goals), coach })),
         Dashboard: () => Effect.sync(dashboardOf),
+        CloseMessage: (closed) =>
+          Effect.sync(() => {
+            coach = Arr.filter(coach, ({ reason }) => reason !== closed.reason)
+          }),
       }),
       deviceOf().layer,
     ])
   )
+}
 
 // Rather than a time that is long enough: two seconds at most
 const until = (isSo: () => boolean) =>
   Effect.sleep('5 millis').pipe(Effect.repeat({ until: isSo, times: 400 }))
 
 // The app live on an address, once `shown` is on its page; the element it is in
-const arrive = Effect.fnUntraced(function* (
-  address: string,
-  app: { home: Home; clock: string; shown: string }
-) {
+const arrive = Effect.fnUntraced(function* (address: string, app: Shown & { shown: string }) {
   history.replaceState(null, '', address)
   const container = document.createElement('div')
   document.body.append(container)
   yield* Effect.addFinalizer(() => Effect.sync(() => container.remove()))
-  yield* Layer.build(appAt(app.home, app.clock, container))
+  yield* Layer.build(appAt(app, container))
   yield* until(() => container.querySelector(app.shown) !== null)
   return container
 })
@@ -90,6 +103,65 @@ describe('an arrival on the evening’s check-in', () => {
       yield* Effect.sleep('50 millis')
       assert.isNotNull(title())
       assert.notStrictEqual(document.activeElement, title())
+    })
+  )
+})
+
+describe('a message of the coach', () => {
+  const evening = messageOf({ reason: 'evening', day: DAY, actions: ['Jouer'] }, 'nudge')
+  const morning = messageOf(
+    {
+      reason: 'morning',
+      light: 'orange',
+      day: DAY,
+      session: { id: 31, kind: 'quality', minutes: 50, name: 'Seuil' },
+      move_to: null,
+    },
+    'nudge'
+  )
+  const CROSS = '.coach-message .icon-button'
+  const focused = () => document.activeElement?.textContent
+  const told = () => document.querySelector('.coach-queue [role=status]')?.textContent
+
+  // On to what comes next on that page: the section's title, or the page's own without any
+  test.live.each([
+    { home: 'dial', clock: '20:40', next: 'Bilan du soir' },
+    { home: 'thread', clock: '20:40', next: 'Bilan du soir' },
+    { home: 'board', clock: '20:40', next: 'Bilan du soir' },
+    { home: 'dial', clock: '14:00', next: 'Jouer' },
+    { home: 'thread', clock: '14:00', next: 'Quand tu veux' },
+    { home: 'thread', clock: '14:00', goals: [], next: 'Bonjour.' },
+    { home: 'board', clock: '14:00', next: 'Ta nuit' },
+  ] as const)(
+    'closed, gives the focus to the next title: $home at $clock, « $next »',
+    ({ next, ...app }) =>
+      Effect.gen(function* () {
+        const container = yield* arrive('/', { ...app, coach: [morning, evening], shown: CROSS })
+        follow(container, CROSS)
+        yield* until(() => focused() === evening.title)
+        assert.strictEqual(focused(), evening.title)
+        assert.isNotNull(document.activeElement?.closest('.coach-message'))
+        assert.strictEqual(told(), '')
+        follow(container, CROSS)
+        yield* until(() => told() !== '')
+        assert.strictEqual(told(), 'Message fermé.')
+        assert.strictEqual(focused(), next)
+        // Else a browser gives a title no focus, whatever this one says
+        assert.strictEqual(document.activeElement?.getAttribute('tabindex'), '-1')
+      })
+  )
+
+  test.live('leads to the check-in’s title, on its own address too', () =>
+    Effect.gen(function* () {
+      const link = `.coach-message ${LINK}`
+      const app = { home: 'dial', clock: '14:00', coach: [evening], shown: link } as const
+      const container = yield* arrive(`/?bilan=${DAY}#bilan`, app)
+      yield* until(() => document.activeElement === title())
+      follow(container, link)
+      yield* until(() => container.querySelector(link) === null)
+      yield* until(() => document.activeElement === title())
+      assert.isNotNull(title())
+      assert.strictEqual(document.activeElement, title())
     })
   )
 })
