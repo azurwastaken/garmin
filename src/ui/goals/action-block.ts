@@ -251,7 +251,7 @@ const Dosed = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek, dose: Dose) =>
           detail: `${action.per_week} fois par semaine · ${Str.capitalize(action.cue)}`,
           href: null,
           today,
-          dose: { asked: dose, amount, state, ease: null },
+          dose: { asked: dose, since: row.since, amount, state, ease: null },
         },
       }),
       Measures(h, block, week),

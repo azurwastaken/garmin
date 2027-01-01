@@ -213,7 +213,7 @@ const actionsOf = (
   Arr.flatMap(open, (goal) =>
     Arr.flatMap(
       goal.followed?.adherence.actions ?? [],
-      ({ action, days, this_week }): Array<ActionToday> =>
+      ({ action, since, days, this_week }): Array<ActionToday> =>
         pipe(
           Arr.last(days),
           Option.filter(
@@ -230,7 +230,13 @@ const actionsOf = (
                 detail: dose === null ? action.cue : `${goal.title} · ${action.cue}`,
                 done: isDone(state),
                 by_hand: action.check === null,
-                dose: dose && { asked: dose, amount, state, ease: hard && easeWords(hard, dose) },
+                dose: dose && {
+                  asked: dose,
+                  since,
+                  amount,
+                  state,
+                  ease: hard && easeWords(hard, dose),
+                },
               },
             ],
           })

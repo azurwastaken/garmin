@@ -51,9 +51,11 @@ export type MomentState = 'done' | 'late' | 'now' | 'ahead' | 'missed'
 export type MomentPlace = 'day' | 'sport' | 'meals' | 'health' | 'ahead'
 
 // The dose of a goal's action today: what a time of it asks, how much of it is noted and what that
-// makes of the day; ease: on a hard day, why its short version is enough
+// makes of the day; since: the first day it can be noted for; ease: on a hard day, why its short
+// version is enough
 export interface DoseToday extends Pick<ActionDay, 'amount' | 'state'> {
   readonly asked: Dose
+  readonly since: string
   readonly ease: string | null
 }
 

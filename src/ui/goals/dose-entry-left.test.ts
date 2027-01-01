@@ -4,7 +4,6 @@ import { Array as Arr, Effect, Layer, Option, Result, Schema } from 'effect'
 import type { Duration } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { TestClock } from 'effect/testing'
-import { UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -14,46 +13,35 @@ import { Refused } from '../../api/rpcs.ts'
 import { dayNoteOf, METRICS, openOf, withTick } from '../../goals/goal.ts'
 import type { Goal, Tick } from '../../goals/goal.ts'
 import { GetGoals } from '../queries/get-goals.ts'
-import { Device } from '../strength/device.ts'
 import { deviceOf } from '../strength/testing.ts'
 import { apiOf } from '../testing.ts'
 
 import { DoseEntry } from './dose-entry.ts'
 import { PIANO, PLAY, PLAYING, TODAY, viewOf } from './testing.ts'
-import { timerKey } from './timer.ts'
 
-// The entry of a dose left open for a night, its page left while it writes, another tab beside it, and
-// an answer that comes late: « Jouer », 45 minutes and 10 on a bad day
+// The entry of a dose left open for a night, its day noted from another device meanwhile, and an answer
+// that comes late: « Jouer », 45 minutes and 10 on a bad day
 
 const EVE = '2026-12-23'
 const NEXT = '2026-12-25'
 
-const PageMessage = UiSchema.TaggedEnum({ Turned: {} })
-
-// The entry as a page of the app has it: « Tourner la page » leaves it, then comes back, and a field
-// of another part stands beside it
+// The entry of a page, a field of another part beside it
 const Page = Html.component({
   name: 'LeftPage',
   props: Schema.Struct({}),
-  model: Schema.Struct({ isHere: Schema.Boolean }),
-  message: PageMessage,
+  model: Schema.Struct({}),
+  message: Schema.Never,
   queries: { goals: { query: GetGoals, args: () => ({}) } },
 }).make({
-  init: () => ({ isHere: true }),
-  update: ($, message) =>
-    PageMessage.match(message, { Turned: () => $.evolve({ isHere: !$.model.isHere }) }),
-  view: (h, { isHere }) => {
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) => {
     const view = Option.getOrUndefined(AsyncResult.value(h.queries.goals))
     const row = view?.goals[0]?.followed?.adherence.actions[0]
     const day = row?.days.at(-1)
     return h.div.children(
-      h.button
-        .attrs({ type: 'button' })
-        .on('click', PageMessage.Turned())
-        .children('Tourner la page'),
       h.input.attrs({ type: 'text', 'aria-label': 'Dis-moi' }),
-      isHere &&
-        row !== undefined &&
+      row !== undefined &&
         day !== undefined &&
         day.dose !== null &&
         DoseEntry(h, {
@@ -64,7 +52,13 @@ const Page = Html.component({
             detail: row.action.cue,
             href: null,
             today: day.day,
-            dose: { asked: day.dose, amount: day.amount, state: day.state, ease: null },
+            dose: {
+              asked: day.dose,
+              amount: day.amount,
+              state: day.state,
+              since: row.since,
+              ease: null,
+            },
           },
         })
     )
@@ -76,18 +70,16 @@ interface Server {
   goal: Goal
   today: string
   refuses: boolean
-  // How long a write, then a read, takes
+  // How long a write takes
   writes: Duration.Input
-  reads: Duration.Input
 }
 
-const serverOf = (start: Partial<Server> = {}, store: Readonly<Record<string, string>> = {}) => {
+const serverOf = (start: Partial<Server> = {}) => {
   const server: Server = {
     goal: PLAYING,
     today: TODAY,
     refuses: false,
     writes: '0 millis',
-    reads: '0 millis',
     ...start,
   }
   const called: Array<string> = []
@@ -97,22 +89,16 @@ const serverOf = (start: Partial<Server> = {}, store: Readonly<Record<string, st
     return Effect.succeed({ saved: goal, replaced })
   }
   const refused = (message: string) => Effect.fail(new Refused({ status: 400, message }))
-  const { device, layer } = deviceOf({ store })
   const api = apiOf({
     Goals: () =>
-      Effect.suspend(() =>
-        Effect.delay(
-          Effect.sync(() => ({
-            today: server.today,
-            goals: [viewOf(server.goal, { today: server.today })],
-            metrics: METRICS,
-            assistant: true,
-            progression: false,
-            season: null,
-          })),
-          server.reads
-        )
-      ),
+      Effect.sync(() => ({
+        today: server.today,
+        goals: [viewOf(server.goal, { today: server.today })],
+        metrics: METRICS,
+        assistant: true,
+        progression: false,
+        season: null,
+      })),
     TickAction: ({ id: _id, ...tick }) =>
       Effect.suspend(() => {
         called.push(tick.day)
@@ -134,8 +120,7 @@ const serverOf = (start: Partial<Server> = {}, store: Readonly<Record<string, st
   return {
     server,
     called,
-    device,
-    layer: Layer.mergeAll(api.pipe(Layer.provideMerge(TestHost.layer())), layer),
+    layer: Layer.mergeAll(api.pipe(Layer.provideMerge(TestHost.layer())), deviceOf().layer),
   }
 }
 
@@ -153,21 +138,18 @@ const amountOn = ({ goal }: Server, day: string) =>
   )
 
 const at = (clock: string) => Date.parse(`${clock}:00.000Z`)
-const NOON = at(`${TODAY}T11:00`)
 const EVENING = at(`${TODAY}T20:00`)
-const minutesAfter = (start: number, minutes: number) => start + minutes * 60_000
-const started = (start: number) => ({ [timerKey(PLAY)]: String(start) })
 
 const button = (name: string) => HtmlLocator.role('button', { name })
 const more = button('Autre durée ou minuteur')
 const close = button('Fermer la saisie')
-const turn = button('Tourner la page')
 const field = (name: string) => HtmlLocator.role('textbox', { name })
 const other = field('Autre durée (min)')
 const forEve = field('Autre durée (min), mercredi 23 décembre')
 const elsewhere = field('Dis-moi')
 const state = Locator.className('dose-complete')
-const timer = HtmlLocator.role('timer')
+const said = HtmlLocator.role('status')
+const alert = HtmlLocator.role('alert')
 
 describe('an entry left open', () => {
   test.effect(
@@ -224,125 +206,36 @@ describe('an entry left open', () => {
       assert.deepStrictEqual(called, [TODAY])
     }).pipe(over(layer))
   })
-})
 
-describe('a timer', () => {
-  const START = at(`${TODAY}T09:00`)
-
-  for (const { name, after, away } of [
-    { name: 'its page left before it is answered', after: '100 millis', away: '10 minutes' },
-    {
-      name: 'its page left before the goals are read again',
-      after: '300 millis',
-      away: '10 minutes',
-    },
-    { name: 'the next page drawn before it is answered', after: '100 millis', away: '0 millis' },
-  ] as const) {
-    test.effect(`stopped, never goes on, ${name}`, () => {
-      const { called, server, device, layer } = serverOf({}, started(START))
-      return Effect.gen(function* () {
-        yield* TestClock.setTime(minutesAfter(START, 20))
-        const play = yield* HtmlPlay.make(Page, {})
-        server.writes = '200 millis'
-        server.reads = '800 millis'
-        yield* play.click(button('Terminer'))
-        yield* TestClock.adjust(after)
-        yield* play.click(turn)
-        yield* TestClock.adjust(away)
-        yield* play.click(turn)
-        yield* TestClock.adjust('2 seconds')
-        yield* play.expect(timer).toBeAbsent()
-        yield* play.expect(state).toHaveText('Sauvé · 20 minLa journée compte.')
-        assert.isFalse(device.store.has(timerKey(PLAY)))
-        assert.lengthOf(called, 1)
-      }).pipe(over(layer))
-    })
-  }
-
-  test.effect('goes on in a browser that keeps nothing, its minutes written the same', () => {
-    const { server, layer } = serverOf()
-    const forgetful = Layer.effect(
-      Device,
-      Effect.map(Device, (device) => ({ ...device, write: () => Effect.void }))
-    )
+  test.effect('takes a button under a question for the day it asks about', () => {
+    const { called, server, layer } = serverOf({ writes: '1 second' })
+    const whole = button('Fait (45 min)')
     return Effect.gen(function* () {
-      yield* TestClock.setTime(START)
+      yield* TestClock.setTime(EVENING)
       const play = yield* HtmlPlay.make(Page, {})
       yield* play.click(more)
-      yield* play.click(button('Démarrer le minuteur'))
-      yield* TestClock.adjust('20 minutes')
-      yield* play.expect(timer).toHaveText('20:00')
-      yield* play.click(button('Terminer'))
-      assert.strictEqual(amountOn(server, TODAY), 20)
-    }).pipe(over(forgetful.pipe(Layer.provideMerge(layer))))
-  })
-
-  test.effect('stopped, says its minutes until the goals are read again', () => {
-    const { server, layer } = serverOf({}, started(START))
-    return Effect.gen(function* () {
-      yield* TestClock.setTime(minutesAfter(START, 20))
-      const play = yield* HtmlPlay.make(Page, {})
-      server.reads = '2 seconds'
-      yield* play.click(button('Terminer'))
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(state).toHaveText('Sauvé · 20 minLa journée compte.')
-    }).pipe(over(layer))
-  })
-
-  test.effect('goes on in its tab when a duration is typed in another', () => {
-    const { device, server, layer } = serverOf()
-    return Effect.gen(function* () {
-      yield* TestClock.setTime(START)
-      const second = yield* HtmlPlay.make(Page, {})
-      const play = yield* HtmlPlay.make(Page, {})
-      yield* play.click(more)
-      yield* play.click(button('Démarrer le minuteur'))
-      yield* second.click(more)
-      yield* second.type(other, '30')
-      yield* second.click(button('Valider'))
-      assert.strictEqual(amountOn(server, TODAY), 30)
-      assert.isTrue(device.store.has(timerKey(PLAY)))
-    }).pipe(over(layer))
-  })
-
-  test.effect('goes on in its tab when « … » is closed in another', () => {
-    const { device, layer } = serverOf()
-    return Effect.gen(function* () {
-      yield* TestClock.setTime(START)
-      const second = yield* HtmlPlay.make(Page, {})
-      const play = yield* HtmlPlay.make(Page, {})
-      yield* play.click(more)
-      yield* play.click(button('Démarrer le minuteur'))
-      yield* TestClock.adjust('20 minutes')
-      yield* second.click(more)
-      yield* second.click(more)
-      assert.isTrue(device.store.has(timerKey(PLAY)))
-      yield* play.click(turn)
-      yield* play.click(turn)
-      yield* play.expect(timer).toHaveText('20:00')
-    }).pipe(over(layer))
-  })
-
-  test.effect('leaves its minutes in the field until they are written, whatever is tapped', () => {
-    // From half past eleven to half past midnight
-    const start = at(`${EVE}T22:30`)
-    const { server, layer } = serverOf({ writes: '1 second', refuses: true }, started(start))
-    return Effect.gen(function* () {
-      yield* TestClock.setTime(minutesAfter(start, 60))
-      const play = yield* HtmlPlay.make(Page, {})
-      yield* play.click(button('Terminer'))
-      // Held, its field with it: an answer never erases what was typed meanwhile
-      yield* play.expect(forEve).toHaveAttribute('readonly', '')
+      yield* play.type(other, '30')
+      server.today = NEXT
+      yield* TestClock.adjust('5 hours')
+      yield* play.click(whole)
+      yield* play.expect(whole).toBeFocused()
+      // Today is not what is being written. All of it is held meanwhile: what is typed is never erased
+      yield* play.expect(state).toBeAbsent()
+      yield* play.expect(whole).toHaveAttribute('aria-disabled', 'true')
       yield* play.expect(more).toHaveAttribute('aria-disabled', 'true')
+      yield* play.expect(button('Valider')).toHaveAttribute('aria-disabled', 'true')
+      yield* play
+        .expect(field('Autre durée (min), jeudi 24 décembre'))
+        .toHaveAttribute('readonly', '')
+      yield* play.click(whole)
       yield* play.click(more)
-      yield* TestClock.adjust('1 second')
-      yield* play.expect(forEve).toHaveValue('60')
-      yield* play.expect(forEve).toHaveAttribute('readonly', false)
-      server.refuses = false
       yield* play.click(button('Valider'))
       yield* TestClock.adjust('1 second')
-      yield* play.expect(forEve).toBeAbsent()
-      assert.strictEqual(amountOn(server, EVE), 60)
+      // The amount alone: what that day asked is not known here, its own mark says how it stands
+      yield* play.expect(said).toHaveText('Jeudi 24 décembre. 45 min')
+      yield* play.expect(said).toHaveAttribute('class', 'dose-hint')
+      assert.deepStrictEqual(called, [TODAY])
+      assert.strictEqual(amountOn(server, TODAY), 45)
     }).pipe(over(layer))
   })
 })
@@ -351,39 +244,49 @@ describe('a question under a day already noted', () => {
   test.effect(
     'keeps the minutes refused once today is taken back, to put them in its place',
     () => {
-      const start = at(`${TODAY}T09:00`)
-      const { server, device, layer } = serverOf(
-        { goal: noted(TODAY, 45), refuses: true },
-        started(start)
-      )
+      const { server, layer } = serverOf({ refuses: true })
       return Effect.gen(function* () {
-        yield* TestClock.setTime(minutesAfter(start, 20))
+        yield* TestClock.setTime(EVENING)
         const play = yield* HtmlPlay.make(Page, {})
-        yield* play.click(button('Terminer'))
+        yield* play.click(more)
+        yield* play.type(other, '20')
+        yield* play.click(button('Valider'))
+        yield* play.expect(alert).toHaveText('Refusé.')
+        yield* play.expect(other).toBeFocused()
+        // Noted from another device
+        server.goal = noted(TODAY, 45)
+        yield* TestClock.adjust('5 minutes')
         yield* play.expect(state).toExist()
         yield* play.expect(other).toHaveValue('20')
         server.refuses = false
         yield* play.click(button('Annuler'))
         yield* play.expect(state).toBeAbsent()
         yield* play.expect(other).toHaveValue('20')
-        assert.isTrue(device.store.has(timerKey(PLAY)))
         yield* play.click(button('Valider'))
         assert.strictEqual(amountOn(server, TODAY), 20)
-        assert.isFalse(device.store.has(timerKey(PLAY)))
       }).pipe(over(layer))
     }
   )
 
-  // A timer forgotten the evening before: how long it was is asked at noon
-  const forgotten = started(at(`${EVE}T19:00`))
+  // Fifty minutes typed on Wednesday evening and left there; on Thursday, 45 noted from another device
+  const leftOverNight = (server: Server) =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(at(`${EVE}T20:00`))
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(more)
+      yield* play.type(other, '50')
+      server.today = TODAY
+      server.goal = noted(TODAY, 45)
+      yield* TestClock.adjust('5 hours')
+      yield* play.expect(state).toHaveText('Fait · 45 minCible atteinte')
+      yield* play.expect(forEve).toHaveValue('50')
+      return play
+    })
 
   test.effect('about another day, stays once today is taken back', () => {
-    const { server, layer } = serverOf({ goal: noted(TODAY, 45) }, forgotten)
+    const { server, layer } = serverOf({ today: EVE })
     return Effect.gen(function* () {
-      yield* TestClock.setTime(NOON)
-      const play = yield* HtmlPlay.make(Page, {})
-      yield* play.click(button('Terminer'))
-      yield* play.type(forEve, '50')
+      const play = yield* leftOverNight(server)
       yield* play.click(button('Annuler'))
       yield* play.expect(state).toBeAbsent()
       yield* play.expect(forEve).toHaveValue('50')
@@ -392,13 +295,9 @@ describe('a question under a day already noted', () => {
   })
 
   test.effect('is closed by its cross, what is noted staying', () => {
-    const { called, layer } = serverOf({ goal: noted(TODAY, 45) }, forgotten)
+    const { called, server, layer } = serverOf({ today: EVE })
     return Effect.gen(function* () {
-      yield* TestClock.setTime(NOON)
-      const play = yield* HtmlPlay.make(Page, {})
-      yield* play.expect(close).toBeAbsent()
-      yield* play.click(button('Terminer'))
-      yield* play.expect(forEve).toExist()
+      const play = yield* leftOverNight(server)
       yield* play.expect(more).toBeAbsent()
       yield* play.click(close)
       yield* play.expect(forEve).toBeAbsent()
@@ -410,13 +309,9 @@ describe('a question under a day already noted', () => {
   })
 
   test.effect('written late, leaves the focus where it went meanwhile', () => {
-    const { server, layer } = serverOf({ goal: noted(TODAY, 45) }, forgotten)
+    const { server, layer } = serverOf({ today: EVE, writes: '1 second' })
     return Effect.gen(function* () {
-      yield* TestClock.setTime(NOON)
-      const play = yield* HtmlPlay.make(Page, {})
-      yield* play.click(button('Terminer'))
-      yield* play.type(forEve, '50')
-      server.writes = '1 second'
+      const play = yield* leftOverNight(server)
       yield* play.click(button('Valider'))
       yield* play.expect(button('Annuler')).toBeFocused()
       yield* play.expect(close).toHaveAttribute('aria-disabled', 'true')
@@ -424,6 +319,7 @@ describe('a question under a day already noted', () => {
       yield* TestClock.adjust('1 second')
       yield* play.expect(forEve).toBeAbsent()
       yield* play.expect(elsewhere).toBeFocused()
+      assert.strictEqual(amountOn(server, EVE), 50)
     }).pipe(over(layer))
   })
 })
@@ -435,7 +331,7 @@ test.effect('a write refused late leaves the focus where it went meanwhile', () 
     yield* play.click(button('Court (10 min)'))
     yield* play.focus(elsewhere)
     yield* TestClock.adjust('1 second')
-    yield* play.expect(HtmlLocator.role('alert')).toHaveText('Refusé.')
+    yield* play.expect(alert).toHaveText('Refusé.')
     yield* play.expect(elsewhere).toBeFocused()
   }).pipe(over(layer))
 })

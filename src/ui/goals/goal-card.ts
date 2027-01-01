@@ -594,7 +594,7 @@ const GoalCardNoDeps = Html.component({
           .key('form')
           .class('dose-box dose-whole')
           .children(h.h3.ref(Title).attr('tabindex', '-1').children(form.title), form.fields),
-      // It keeps its folds and its timer while a form is in its place
+      // It keeps its folds while a form is in its place
       h.div
         .key('whole')
         .class('dose-box dose-whole')

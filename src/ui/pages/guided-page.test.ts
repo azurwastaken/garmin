@@ -549,11 +549,16 @@ describe('the minutes of a guided session', () => {
       yield* TestClock.setTime(EVENING)
       const play = yield* HtmlPlay.make(Tab, { at: 'session' })
       yield* play.click(note)
+      // Its goal's card, drawn before the answer
       play.root.setProps({ at: 'goals' })
-      yield* play.expect(heading('Objectifs')).toExist()
+      yield* play.expect(link('Noter la séance')).toExist()
       yield* TestClock.adjust('2 seconds')
       assert.deepStrictEqual(tracker.called, [tickOf(20)])
       assert.isFalse(device.store.has(KEY))
+      yield* play.expect(link('Noter la séance')).toBeAbsent()
+      yield* play
+        .expect(Locator.className('dose-complete'))
+        .toHaveText('Sauvé · 20 minLa journée compte.')
     }).pipe(over(layer))
   })
 
@@ -564,7 +569,7 @@ describe('the minutes of a guided session', () => {
       const play = yield* HtmlPlay.make(Tab, { at: 'session' })
       yield* play.click(note)
       play.root.setProps({ at: 'goals' })
-      yield* play.expect(heading('Objectifs')).toExist()
+      yield* play.expect(link('Noter la séance')).toExist()
       play.root.setProps({ at: 'session' })
       yield* play.expect(minutes).toHaveValue('20')
       // Answered under it

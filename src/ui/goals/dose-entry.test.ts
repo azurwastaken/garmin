@@ -11,12 +11,13 @@ import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
 import type { Goal } from '../../goals/goal.ts'
 import { GetGoals } from '../queries/get-goals.ts'
+import { AppRoute } from '../routes.ts'
 import { deviceOf } from '../strength/testing.ts'
 import { apiOf } from '../testing.ts'
 
 import { DoseEntry } from './dose-entry.ts'
-import { goalsTrackerOf, PIANO, PLAY, PLAYING, TODAY } from './testing.ts'
-import { timerKey } from './timer.ts'
+import { keptOf, MINUTE, sessionKey, StageJson } from './guided.ts'
+import { goalsTrackerOf, heldOn, PIANO, PLAY, PLAYING, TODAY } from './testing.ts'
 
 // The day's entry of an action with a dose, over a goal kept by the core's own functions: « Jouer »,
 // 45 minutes and 10 on a bad day, on Thursday 24 December 2026
@@ -50,7 +51,13 @@ const Page = Html.component({
             detail: row.action.cue,
             href: h.props.href,
             today: day.day,
-            dose: { asked: day.dose, amount: day.amount, state: day.state, ease: h.props.ease },
+            dose: {
+              asked: day.dose,
+              amount: day.amount,
+              state: day.state,
+              since: row.since,
+              ease: h.props.ease,
+            },
           },
         })
     )
@@ -100,6 +107,80 @@ const first = Locator.make('the first of the buttons', (root) =>
     1
   )
 )
+
+const sessionLink = (name: string) => HtmlLocator.role('link', { name })
+const SESSION = AppRoute.Guided.href({ search: { goal: PIANO, action: PLAY } })
+
+// Of 45 minutes and no pause, as its page leaves it in the browser
+const begunAt = (started: number) =>
+  keptOf({
+    work: 45 * MINUTE,
+    rest: 0,
+    cycle: null,
+    chime: false,
+    moves: null,
+    stage: StageJson.Running({ started, part: 'work', done: 0, since: started }),
+  }) ?? ''
+
+describe('the session of an action', () => {
+  test.effect('opens from « … »', () => {
+    const { layer } = entryOf()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      yield* play.expect(sessionLink('Démarrer le minuteur')).toBeAbsent()
+      yield* play.click(more)
+      yield* play.expect(sessionLink('Démarrer le minuteur')).toHaveAttribute('href', SESSION)
+      yield* play.expect(HtmlLocator.role('link')).toHaveCount(1)
+    }).pipe(over(layer))
+  })
+
+  test.effect('left in this browser, is said by its row, its day noted or not', () => {
+    const kept = { store: { [sessionKey(PLAY)]: begunAt(NOON) } }
+    const rowAt = (minutes: number, goal: Goal = PLAYING) =>
+      Effect.andThen(TestClock.setTime(NOON + minutes * MINUTE), HtmlPlay.make(Page, PROPS)).pipe(
+        over(entryOf(goal, kept).layer)
+      )
+    return Effect.gen(function* () {
+      const held = yield* rowAt(10)
+      yield* held.expect(sessionLink('Reprendre la séance')).toHaveAttribute('href', SESSION)
+      yield* held.click(button('Autre durée'))
+      yield* held.expect(sessionLink('Démarrer le minuteur')).toBeAbsent()
+      const ended = yield* rowAt(60)
+      yield* ended.expect(sessionLink('Noter la séance')).toHaveAttribute('href', SESSION)
+      const second = yield* rowAt(10, noted(20))
+      yield* second.expect(sessionLink('Reprendre la séance')).toExist()
+    })
+  })
+
+  test.effect('is followed by its row, whatever becomes of it meanwhile', () => {
+    const { layer, device } = entryOf()
+    const session = HtmlLocator.role('link')
+    const aSecond = TestClock.adjust('1 second')
+    // A minute to five in the morning
+    const early = Date.parse(`${TODAY}T03:59:00.000Z`)
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(early)
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      yield* play.expect(session).toBeAbsent()
+      // Held in another window, until its night ends
+      device.store.set(sessionKey(PLAY), heldOn('2026-12-23'))
+      yield* aSecond
+      yield* play.expect(session).toHaveText('Reprendre la séance')
+      yield* TestClock.adjust('1 minute')
+      yield* play.expect(session).toHaveText('Noter la séance')
+      // Another one begun, until its clock ends
+      device.store.set(sessionKey(PLAY), begunAt(early))
+      yield* aSecond
+      yield* play.expect(session).toHaveText('Reprendre la séance')
+      yield* TestClock.adjust('45 minutes')
+      yield* play.expect(session).toHaveText('Noter la séance')
+      // Noted, or left without being noted
+      device.store.delete(sessionKey(PLAY))
+      yield* aSecond
+      yield* play.expect(session).toBeAbsent()
+    }).pipe(over(layer))
+  })
+})
 
 describe('the entry of a dose', () => {
   test.effect('notes the whole dose with one tap, says it once, and takes it back', () => {
@@ -180,150 +261,6 @@ describe('the entry of a dose', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('counts the time on from a page to the next, then notes its whole minutes', () => {
-    const { layer, tracker, device } = entryOf()
-    return Effect.gen(function* () {
-      yield* TestClock.setTime(NOON)
-      const play = yield* HtmlPlay.make(Page, PROPS)
-      yield* play.click(more)
-      yield* play.click(button('Démarrer le minuteur'))
-      yield* play.expect(said).toHaveText('Minuteur démarré.')
-      yield* play.expect(button('Terminer')).toBeFocused()
-      yield* play.expect(button('Fait (45 min)')).toBeAbsent()
-      assert.strictEqual(device.store.get(timerKey(PLAY)), String(NOON))
-      yield* TestClock.adjust('754 seconds')
-      yield* play.expect(HtmlLocator.role('timer')).toHaveText('12:34')
-
-      // The same browser, another page: the timer never stopped
-      const next = yield* HtmlPlay.make(Page, PROPS)
-      yield* next.expect(HtmlLocator.role('timer')).toHaveText('12:34')
-      yield* next.click(button('Terminer'))
-      yield* next.expect(state).toHaveText('Sauvé · 12 minLa journée compte.')
-      assert.isFalse(device.store.has(timerKey(PLAY)))
-      assert.deepStrictEqual(tracker.called, [
-        ['TickAction', { id: PIANO, action: PLAY, day: TODAY, done: true, amount: 12 }],
-      ])
-    }).pipe(over(layer))
-  })
-
-  test.effect('asks for the time when the timer cannot say it: too short, or left on', () => {
-    const { layer, tracker, device } = entryOf()
-    return Effect.gen(function* () {
-      yield* TestClock.setTime(NOON)
-      const play = yield* HtmlPlay.make(Page, PROPS)
-      yield* play.click(more)
-      yield* play.click(button('Démarrer le minuteur'))
-      yield* TestClock.adjust('30 seconds')
-      yield* play.click(button('Terminer'))
-      const short = 'Moins d’une minute. Indique une durée en minutes.'
-      yield* play.expect(said).toHaveText(short)
-      yield* play
-        .expect(Locator.inside(Locator.className('dose-commands'), Locator.text(short)))
-        .toExist()
-      yield* play.expect(other).toBeFocused()
-      assert.isFalse(device.store.has(timerKey(PLAY)))
-      assert.lengthOf(tracker.called, 0)
-
-      // Started the evening before, and forgotten: what is typed is for that day
-      const late = entryOf(PLAYING, {
-        store: { [timerKey(PLAY)]: String(Date.parse('2026-12-23T19:00:00.000Z')) },
-      })
-      const forgotten = yield* HtmlPlay.make(Page, PROPS).pipe(over(late.layer))
-      yield* forgotten.expect(HtmlLocator.role('timer')).toHaveText('16:00:30')
-      yield* forgotten.click(button('Terminer'))
-      yield* forgotten
-        .expect(said)
-        .toHaveText('Plus de quatre heures. Indique une durée en minutes.')
-      yield* forgotten.type(field('Autre durée (min), mercredi 23 décembre'), '50')
-      yield* forgotten.click(button('Valider'))
-      // The amount alone: what that day asked is not known here, its own mark says how it stands
-      yield* forgotten.expect(said).toHaveText('Mercredi 23 décembre. 50 min')
-      yield* forgotten.expect(said).toHaveAttribute('class', 'dose-hint')
-      yield* forgotten.expect(button('Fait (45 min)')).toBeFocused()
-      assert.deepStrictEqual(late.tracker.called, [
-        ['TickAction', { id: PIANO, action: PLAY, day: '2026-12-23', done: true, amount: 50 }],
-      ])
-    }).pipe(over(layer))
-  })
-
-  test.effect('takes a button under a question for the day it asks about', () => {
-    const { layer, tracker } = entryOf(PLAYING, {
-      store: { [timerKey(PLAY)]: String(Date.parse('2026-12-23T19:00:00.000Z')) },
-    })
-    return Effect.gen(function* () {
-      yield* TestClock.setTime(NOON)
-      const play = yield* HtmlPlay.make(Page, PROPS)
-      yield* play.click(button('Terminer'))
-      yield* play.expect(field('Autre durée (min), mercredi 23 décembre')).toExist()
-      yield* play.click(button('Fait (45 min)'))
-      yield* play.expect(said).toHaveText('Mercredi 23 décembre. 45 min')
-      yield* play.expect(state).toBeAbsent()
-      assert.deepStrictEqual(tracker.called, [
-        ['TickAction', { id: PIANO, action: PLAY, day: '2026-12-23', done: true, amount: 45 }],
-      ])
-    }).pipe(over(layer))
-  })
-
-  test.effect(
-    'writes a timer begun before midnight on its own day, and nothing else meanwhile',
-    () => {
-      const tracker = goalsTrackerOf([PLAYING])
-      const { layer } = entryOf(PLAYING, {
-        store: { [timerKey(PLAY)]: String(Date.parse('2026-12-23T22:30:00.000Z')) },
-        calls: {
-          ...tracker.calls,
-          TickAction: (payload) => Effect.delay(tracker.calls.TickAction(payload), '1 second'),
-        },
-      })
-      return Effect.gen(function* () {
-        yield* TestClock.setTime(Date.parse('2026-12-23T23:30:00.000Z'))
-        const play = yield* HtmlPlay.make(Page, PROPS)
-        yield* play.click(button('Terminer'))
-        // Today is not what is being written
-        yield* play.expect(state).toBeAbsent()
-        yield* play.click(button('Fait (45 min)'))
-        yield* play.click(button('Démarrer le minuteur'))
-        yield* play.click(button('Valider'))
-        yield* TestClock.adjust('1 second')
-        yield* play.expect(HtmlLocator.role('timer')).toBeAbsent()
-        yield* play.expect(said).toHaveText('Mercredi 23 décembre. 60 min')
-        assert.deepStrictEqual(tracker.called, [
-          ['TickAction', { id: PIANO, action: PLAY, day: '2026-12-23', done: true, amount: 60 }],
-        ])
-      }).pipe(over(layer))
-    }
-  )
-
-  test.effect('keeps what was measured when the server refuses it, and says why', () => {
-    const { layer, device } = entryOf(PLAYING, {
-      calls: {
-        TickAction: () => Effect.fail(new Refused({ status: 400, message: 'Pas ce jour-là.' })),
-      },
-    })
-    return Effect.gen(function* () {
-      yield* TestClock.setTime(NOON)
-      const play = yield* HtmlPlay.make(Page, PROPS)
-      yield* play.click(more)
-      yield* play.click(button('Démarrer le minuteur'))
-      yield* TestClock.adjust('20 minutes')
-      yield* play.click(button('Terminer'))
-      yield* play.expect(alert).toHaveText('Pas ce jour-là.')
-      yield* play.expect(other).toHaveValue('20')
-      yield* play.expect(other).toBeFocused()
-      yield* play.expect(state).toBeAbsent()
-
-      // The page read again before it is written: the time is still there
-      const again = yield* HtmlPlay.make(Page, PROPS)
-      yield* again.expect(HtmlLocator.role('timer')).toHaveText('20:00')
-
-      // Closed by hand, it is given up
-      yield* play.click(more)
-      yield* play.expect(other).toBeAbsent()
-      yield* play.expect(alert).toBeAbsent()
-      assert.isFalse(device.store.has(timerKey(PLAY)))
-    }).pipe(over(layer))
-  })
-
   test.effect('gives the focus back to the control a refusal brings back', () => {
     const refusing = (goal: Goal) =>
       entryOf(goal, {
@@ -382,17 +319,17 @@ describe('the entry of a dose', () => {
       },
       ticks: [],
     }
-    const { layer } = entryOf(reading, { store: { [timerKey(PLAY)]: String(NOON) } })
+    const { layer } = entryOf(reading, { store: { [sessionKey(PLAY)]: begunAt(NOON) } })
     return Effect.gen(function* () {
       yield* TestClock.setTime(NOON + 60_000)
       const play = yield* HtmlPlay.make(Page, { ...PROPS, href: '/objectifs' })
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Jouer, 20 pages' }))
         .toHaveAttribute('href', '/objectifs')
-      yield* play.expect(HtmlLocator.role('timer')).toBeAbsent()
+      yield* play.expect(sessionLink('Reprendre la séance')).toBeAbsent()
       yield* play.click(button('Autre quantité'))
       yield* play.expect(field('Autre quantité (pages)')).toExist()
-      yield* play.expect(button('Démarrer le minuteur')).toBeAbsent()
+      yield* play.expect(sessionLink('Démarrer le minuteur')).toBeAbsent()
     }).pipe(over(layer))
   })
 })

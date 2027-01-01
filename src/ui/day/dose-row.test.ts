@@ -14,9 +14,10 @@ import { addDays } from '../../days.ts'
 import { FEATURES } from '../../features.ts'
 import type { Home, Theme } from '../../features.ts'
 import { reachedBy } from '../../goals/adherence.ts'
-import { GOAL, PIANO, PLAY, READ, READING } from '../goals/testing.ts'
-import { timerKey } from '../goals/timer.ts'
+import { sessionKey } from '../goals/guided.ts'
+import { GOAL, heldOn, PIANO, PLAY, READ, READING } from '../goals/testing.ts'
 import { HomePage } from '../pages/home-page.ts'
+import { AppRoute } from '../routes.ts'
 import { deviceOf } from '../strength/testing.ts'
 import { apiOf } from '../testing.ts'
 
@@ -55,7 +56,12 @@ const playing = (dose: Pick<DoseToday, 'amount' | 'state'>, until: Until): Momen
   ...actionOf({
     id: 'action play',
     title: 'Jouer',
-    tick: { of: 'action', goal: PIANO, action: PLAY, dose: { asked: ASKED, ease: null, ...dose } },
+    tick: {
+      of: 'action',
+      goal: PIANO,
+      action: PLAY,
+      dose: { asked: ASKED, since: '2026-11-16', ease: null, ...dose },
+    },
   }),
   state: dose.state === 'open' ? until : 'done',
 })
@@ -188,14 +194,17 @@ describe('an action with a dose on the home', () => {
     })
   }
 
-  test.effect('starts over once it is counted in another unit, its timer gone', () => {
-    const { server, layer } = homeOf('thread', 'classic', 'ahead', { [timerKey(PLAY)]: '1' })
+  test.effect('starts over once it is counted in another unit, its session not said', () => {
+    const store = { [sessionKey(PLAY)]: heldOn(DAY) }
+    const { server, layer } = homeOf('thread', 'classic', 'ahead', store)
     const asked = { unit: 'pages', target: 20, short: 5, step: 5 }
+    const left = HtmlLocator.role('link', { name: 'Reprendre la séance' })
     return Effect.gen(function* () {
-      yield* TestClock.adjust('12 minutes')
       const play = yield* HtmlPlay.make(HomePage, {})
-      yield* play.expect(button('Terminer')).toExist()
-      const dose = { asked, ease: null, ...OPEN }
+      yield* play
+        .expect(left)
+        .toHaveAttribute('href', AppRoute.Guided.href({ search: { goal: PIANO, action: PLAY } }))
+      const dose = { asked, since: '2026-11-16', ease: null, ...OPEN }
       const tick = { of: 'action', goal: PIANO, action: PLAY, dose } as const
       server.view = {
         ...server.view,
@@ -203,7 +212,7 @@ describe('an action with a dose on the home', () => {
       }
       yield* putAway('2 minutes')
       yield* play.expect(button('Fait (20 pages)')).toExist()
-      yield* play.expect(button('Terminer')).toBeAbsent()
+      yield* play.expect(left).toBeAbsent()
     }).pipe(over(layer))
   })
 

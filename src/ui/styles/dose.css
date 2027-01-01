@@ -63,7 +63,7 @@ a.dose-name:hover {
   gap: 6px;
   margin-top: 12px;
 }
-:is(.dose-controls, .dose-running, .dose-suggestion) > button:is(.primary, .secondary) {
+:is(.dose-controls, .dose-suggestion) > button:is(.primary, .secondary) {
   min-height: 44px;
   padding: 0 12px;
   font: 570 14px/1.2 var(--sans);
@@ -108,8 +108,7 @@ a.dose-name:hover {
   width: 100%;
 }
 
-/* The timer under way, then what was noted: what it is on the left, what to do on the right */
-.dose-running,
+/* What was noted: what it is on the left, what to do on the right */
 .dose-state {
   display: flex;
   flex-wrap: wrap;
@@ -118,19 +117,10 @@ a.dose-name:hover {
   gap: 8px;
   margin-top: 12px;
 }
-.dose-running > span,
 .dose-complete {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.dose-running time {
-  color: var(--ink);
-  font: 500 32px/1 var(--figure);
-  font-variant-numeric: tabular-nums;
-}
-.dose-running > span > svg {
-  color: var(--place-ink);
 }
 .dose-complete b {
   display: block;
@@ -408,7 +398,7 @@ h3 + .dose-inside {
 .dose-suggestion > .error {
   width: 100%;
 }
-.dose-one:has(:is(.dose-running, .dose-state)) > .dose-suggestion {
+.dose-one:has(.dose-state) > .dose-suggestion {
   display: none;
 }
 
@@ -612,7 +602,7 @@ li.dose-home {
     align-items: center;
     gap: 0 16px;
   }
-  .dose-today > :is(.dose-controls, .dose-running, .dose-state) {
+  .dose-today > :is(.dose-controls, .dose-state) {
     grid-column: 2;
     grid-row: 1;
     margin-top: 0;

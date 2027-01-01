@@ -236,6 +236,20 @@ export const foundOf = (kept: string | null, since: string | null, now: number):
     : { ...session, stage }
 }
 
+// What a session left still asks for: to be taken up, or its minutes noted; null when nothing is left of it
+export const LeftJson = Schema.Literals(['held', 'over'])
+export const leftOf = (
+  kept: string | null,
+  since: string,
+  now: number
+): typeof LeftJson.Type | null => {
+  const session = foundOf(kept, since, now)
+  if (session === null) {
+    return null
+  }
+  return session.stage._tag === 'Ended' ? 'over' : 'held'
+}
+
 // --- The breath
 
 const PHASES = {

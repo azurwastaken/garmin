@@ -10,9 +10,13 @@ import { Refused } from '../../api/rpcs.ts'
 import type { GoalsView } from '../../api/views.ts'
 import type { Instant } from '../../caffeine/intake.ts'
 import type { Goal } from '../../goals/goal.ts'
+import { DOSE } from '../../goals/testing.ts'
+import { sessionKey } from '../goals/guided.ts'
 import {
   GOAL,
   goalsTrackerOf,
+  overOn,
+  PIANO,
   PLAY,
   PLAYING,
   READ,
@@ -24,6 +28,7 @@ import {
   WALKING,
 } from '../goals/testing.ts'
 import { AppRoute } from '../routes.ts'
+import { deviceOf } from '../strength/testing.ts'
 import { apiOf } from '../testing.ts'
 
 import { GoalsPage } from './goals-page.ts'
@@ -93,6 +98,23 @@ describe('GoalsPage', () => {
       yield* play.expect(folded('Rouvrir')).toExist()
       yield* play.expect(alert).toBeAbsent()
     }).pipe(over(layer))
+  })
+
+  test.effect('says the session left in this browser until its action begins again', () => {
+    const { layer, tracker } = page([PLAYING])
+    const kept = deviceOf({ store: { [sessionKey(PLAY)]: overOn('2026-12-23') } }).layer
+    const left = HtmlLocator.role('link', { name: 'Noter la séance' })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(`${TODAY}T07:00:00.000Z`))
+      const play = yield* pageOf()
+      yield* play.expect(left).toExist()
+      // Its cue changed from another window: the days before are no longer this action's
+      const to = { text: 'Jouer', cue: 'après le déjeuner', per_week: 5, check: null, dose: DOSE }
+      yield* tracker.calls.AdaptAction({ id: PIANO, action: PLAY, to })
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(text('Après le déjeuner')).toExist()
+      yield* play.expect(left).toBeAbsent()
+    }).pipe(over(Layer.merge(layer, kept)))
   })
 
   test.effect('counts what is left of the week as the days are noted', () => {

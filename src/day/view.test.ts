@@ -1078,7 +1078,12 @@ describe('a goal’s action with a dose, today', () => {
         title: 'Étudier',
         detail: 'Finance quantitative · Après le café',
         state,
-        tick: { of: 'action', goal: ID, action: ID, dose: { asked: DOSE, ease: null, ...dose } },
+        tick: {
+          of: 'action',
+          goal: ID,
+          action: ID,
+          dose: { asked: DOSE, since: '2026-11-02', ease: null, ...dose },
+        },
       },
     })
   })
