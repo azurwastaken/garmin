@@ -129,6 +129,7 @@ const diaryOf = (
               eaten: eatenOn(rows, day),
               days: eatenDays(rows, day),
               recents: [SKYR],
+              again: { breakfast: null, lunch: null, snack: null, dinner: null },
               assistant: true,
               // Today's alone, none recorded unless a test says
               supplements: day === server.today ? supplementsOn([], day) : null,

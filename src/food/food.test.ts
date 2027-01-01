@@ -2,10 +2,12 @@ import { describe, expect, test } from '@effect/vitest'
 import { Array as Arr, Result, Schema } from 'effect'
 
 import { instantOf } from '../caffeine/intake.ts'
+import type { MealKind } from '../meals/meal.ts'
 import type { FoodRow } from '../tables.ts'
 
 import {
   eaten,
+  foodOf,
   helpingOf,
   helpingTyped,
   HelpingJson,
@@ -16,10 +18,12 @@ import {
   ReadFoodJson,
   recentHelpings,
   typedOf,
+  withCorrection,
   withFoods,
+  withMeal,
   withoutFood,
 } from './food.ts'
-import type { Helping, TypedHelping } from './food.ts'
+import type { DayFile, Food, Held, Helping, TypedHelping } from './food.ts'
 import { foodQuestion, readHelpings } from './reading.ts'
 
 const per100g = { kcal: 63, carb: 4, protein: 10, fat: 0.2 }
@@ -311,6 +315,159 @@ describe('the day file', () => {
       Result.fail('Cet aliment n’est plus dans le journal de ce jour.')
     )
     expect(Result.isFailure(withoutFood(null, instantOf(at)))).toBe(true)
+  })
+})
+
+describe('a food put right', () => {
+  const at = Date.parse('2026-12-28T07:10:00.000Z')
+  const when = { day: '2026-12-28', clock: '08:10', meal: 'breakfast' as const }
+  const oats = helpingOf({
+    name: 'Flocons d’avoine',
+    grams: 50,
+    per_100g: { kcal: 380, carb: 65, protein: 12, fat: 8 },
+  })
+  const { next: day } = withFoods(null, { when, at, foods: [skyr, oats, skyr] })
+  const id = instantOf(at + 1)
+  const held = (grams: number, kcal: number): Held => ({
+    amount: grams,
+    unit: 'g',
+    nutrients: { kcal, carb_g: 52, protein_g: 9.6, fat_g: 6.4 },
+  })
+  const was: Held = {
+    amount: 50,
+    unit: 'g',
+    nutrients: { kcal: 190, carb_g: 32.5, protein_g: 6, fat_g: 4 },
+  }
+  const EIGHTY = held(80, 304)
+  const correct = (file: DayFile | null, from: Held, to: Held) =>
+    withCorrection(file, { id, was: from, to })
+
+  test('changes its amount and its figures, nothing else of it nor of the others', () => {
+    const { next, answer } = Result.getOrThrow(correct(day, was, EIGHTY))
+    const saved = {
+      id,
+      time: '2026-12-28 08:10:00',
+      meal: 'breakfast',
+      name: 'Flocons d’avoine',
+      ...EIGHTY,
+    }
+    expect(next).toStrictEqual({ day: day.day, items: [day.items[0], saved, day.items[2]] })
+    expect(answer).toStrictEqual({ kind: 'corrected', saved, replaced: day.items[1] })
+  })
+
+  // A second press, an answer lost: the same is asked again
+  test('sent twice, it is made once, and the second answers as the first', () => {
+    const first = Result.getOrThrow(correct(day, was, EIGHTY))
+    expect(correct(first.next, was, EIGHTY)).toStrictEqual(Result.succeed(first))
+  })
+
+  test('changed in another window, it stays as it is now, and is given back', () => {
+    const { next } = Result.getOrThrow(correct(day, was, EIGHTY))
+    expect(correct(next, was, held(60, 228))).toStrictEqual(
+      Result.succeed({ next, answer: { kind: 'changed', food: next.items[1] } })
+    )
+  })
+
+  test('without an amount asked, the one on file stays', () => {
+    const cups = { ...was, amount: 2, unit: 'cup' }
+    const file = { ...day, items: Arr.map(day.items, (item) => ({ ...item, ...cups })) }
+    const whole = { ...EIGHTY, amount: null, unit: null }
+    expect(Result.getOrThrow(correct(file, cups, whole)).next.items[1]).toMatchObject({
+      amount: 2,
+      unit: 'cup',
+      nutrients: EIGHTY.nutrients,
+    })
+  })
+
+  test.for<[string, DayFile | null]>([
+    ['no file', null],
+    ['deleted meanwhile', { ...day, items: Arr.take(day.items, 1) }],
+  ])('%s: refused as the bin refuses', ([, file]) => {
+    expect(correct(file, was, EIGHTY)).toStrictEqual(
+      Result.fail('Cet aliment n’est plus dans le journal de ce jour.')
+    )
+  })
+})
+
+describe('a meal copied', () => {
+  const at = Date.parse('2026-12-28T07:10:00.000Z')
+  const when = { day: '2026-12-28', clock: '08:10', meal: 'breakfast' as const }
+  const row = (fields: Partial<FoodRow>): FoodRow => ({
+    day: '2026-12-27',
+    id: '2026-12-27T07:30:00.000Z',
+    time: '2026-12-27 08:30:00',
+    meal: 'breakfast',
+    name: 'Yaourt nature',
+    amount: 125,
+    unit: 'g',
+    kcal: 77.5,
+    carb_g: 5.9,
+    protein_g: 4.9,
+    fat_g: null,
+    ...fields,
+  })
+  const yoghurt = foodOf(row({}))
+  const banana = foodOf(row({ name: 'Banane', amount: 100, kcal: 89, fat_g: 0.3 }))
+  const copied = (
+    current: DayFile | null,
+    foods: ReadonlyArray<Food>,
+    meal: MealKind = when.meal
+  ) => withMeal(current, { when: { ...when, meal }, at, foods })
+  const ALREADY = Result.fail('Ces aliments sont déjà notés aujourd’hui pour ce repas.')
+  const names = (file: DayFile) => Arr.map(file.items, (item) => item.name)
+
+  test('a row is its food, unknown figures kept unknown', () => {
+    expect(yoghurt).toStrictEqual({
+      name: 'Yaourt nature',
+      amount: 125,
+      unit: 'g',
+      nutrients: { kcal: 77.5, carb_g: 5.9, protein_g: 4.9, fat_g: null },
+    })
+    expect(foodOf(row({ kcal: null, amount: null, unit: null })).nutrients).toBeNull()
+  })
+
+  test('goes into today’s meal, now, each food with an id of its own', () => {
+    const { next, answer } = Result.getOrThrow(copied(null, [yoghurt, banana]))
+    const filed = { time: '2026-12-28 08:10:00', meal: 'breakfast' }
+    expect(answer).toStrictEqual([
+      { id: instantOf(at), ...filed, ...yoghurt },
+      { id: instantOf(at + 1), ...filed, ...banana },
+    ])
+    expect(next).toStrictEqual({ day: '2026-12-28', items: answer })
+  })
+
+  test('a second time, it is there already, whatever the capitals of its names', () => {
+    const { next } = Result.getOrThrow(copied(null, [yoghurt, banana]))
+    expect(copied(next, [yoghurt, banana])).toStrictEqual(ALREADY)
+    expect(copied(next, [{ ...banana, name: 'BANANE ' }, yoghurt])).toStrictEqual(ALREADY)
+  })
+
+  test('with one of its foods there, or another amount of one, the whole meal is copied', () => {
+    const { next } = Result.getOrThrow(copied(null, [yoghurt]))
+    expect(names(Result.getOrThrow(copied(next, [yoghurt, banana])).next)).toStrictEqual([
+      'Yaourt nature',
+      'Yaourt nature',
+      'Banane',
+    ])
+    const pot = { ...yoghurt, amount: 250 }
+    expect(names(Result.getOrThrow(copied(next, [pot])).next)).toHaveLength(2)
+  })
+
+  test('two of the same are two: with one there, both are copied', () => {
+    const egg = { ...banana, name: 'Œuf', amount: 1, unit: 'portion' }
+    const one = Result.getOrThrow(copied(null, [egg]))
+    const three = Result.getOrThrow(copied(one.next, [egg, egg]))
+    expect(three.next.items).toHaveLength(3)
+    expect(copied(three.next, [egg, egg])).toStrictEqual(ALREADY)
+  })
+
+  test('the same foods at another meal today are another meal', () => {
+    const { next } = Result.getOrThrow(copied(null, [yoghurt], 'snack'))
+    expect(Result.getOrThrow(copied(next, [yoghurt])).next.items).toHaveLength(2)
+  })
+
+  test('nothing to copy is refused', () => {
+    expect(copied(null, [])).toStrictEqual(Result.fail('Ce repas n’a plus d’aliment à copier.'))
   })
 })
 

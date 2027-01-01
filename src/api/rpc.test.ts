@@ -303,6 +303,71 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
     )
 
     test.effect(
+      'puts a food right, shows it on its day and gives it back changed; copies a past meal',
+      () =>
+        Effect.gen(function* () {
+          yield* parts(client, ['nutrition'])
+          const oats = (amount: number) => ({
+            nutrients: { kcal: 380, carb_g: 65, protein_g: 12, fat_g: 8 },
+            quantity: { amount, per: 100, unit: 'g' as const },
+          })
+          const { today } = yield* run(client, (api) => api.FoodDay({}))
+          const day = addDays(today, -1)
+          const logged = yield* run(client, (api) =>
+            api.LogFood({
+              day,
+              meal: 'breakfast',
+              foods: [{ name: 'Flocons d’avoine', ...oats(50) }],
+            })
+          )
+          const id = yield* decodeInstant(logged.foods[0]?.id)
+          const was = {
+            amount: 50,
+            unit: 'g',
+            nutrients: { kcal: 190, carb_g: 32.5, protein_g: 6, fat_g: 4 },
+          }
+          const edit = (amount: number) =>
+            run(client, (api) => api.EditFood({ day, id, was, portion: oats(amount) }))
+          expect(yield* edit(80)).toMatchObject({
+            kind: 'corrected',
+            saved: { id, amount: 80, nutrients: { kcal: 304, protein_g: 9.6 } },
+            replaced: was,
+          })
+          expect(yield* edit(60)).toMatchObject({ kind: 'changed', food: { id, amount: 80 } })
+          const past = yield* run(client, (api) => api.FoodDay({ day }))
+          expect(past.eaten).toMatchObject({ kcal: 304, protein_g: 10 })
+          expect(Arr.last(past.days)).toMatchObject({ value: { day, kcal: 304 } })
+
+          const page = yield* run(client, (api) => api.FoodDay({}))
+          expect(page.again).toStrictEqual({
+            breakfast: day,
+            lunch: null,
+            snack: null,
+            dinner: null,
+          })
+          const repeat = run(client, (api) => api.RepeatMeal({ day, meal: 'breakfast' }))
+          const copied = yield* repeat
+          expect(copied).toMatchObject({
+            day: today,
+            foods: [{ name: 'Flocons d’avoine', meal: 'breakfast', amount: 80 }],
+          })
+          expect(yield* Effect.flip(repeat)).toMatchObject({
+            _tag: 'Refused',
+            status: 400,
+            message: 'Ces aliments sont déjà notés aujourd’hui pour ce repas.',
+          })
+          const copy = yield* decodeInstant(copied.foods[0]?.id)
+          yield* run(client, (api) => api.DeleteFood({ day: today, id: copy }))
+          yield* run(client, (api) => api.DeleteFood({ day, id }))
+          expect(yield* Effect.flip(edit(80))).toMatchObject({
+            _tag: 'Refused',
+            message: 'Cet aliment n’est plus dans le journal de ce jour.',
+          })
+          yield* parts(client, [])
+        })
+    )
+
+    test.effect(
       'saves a blood test, shows it with its levels, deletes it; reads nothing without Claude',
       () =>
         Effect.gen(function* () {
@@ -379,6 +444,15 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
               Effect.flip(api.ReadFood({ text: 'une banane', photo: null })),
               Effect.flip(api.LogFood({ meal: 'lunch', foods: [banana] })),
               Effect.flip(
+                api.EditFood({
+                  day,
+                  id,
+                  was: { amount: 120, unit: 'g', nutrients: null },
+                  portion: banana,
+                })
+              ),
+              Effect.flip(api.RepeatMeal({ day, meal: 'lunch' })),
+              Effect.flip(
                 api.ReadBlood({
                   files: [{ media_type: 'application/pdf', bytes: new Uint8Array([37, 80]) }],
                 })
@@ -402,8 +476,7 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             ])
           )
           expect(Arr.map(refused, (refusal) => refusal.message)).toStrictEqual([
-            'La partie Nutrition est éteinte. Rallume-la dans les Réglages.',
-            'La partie Nutrition est éteinte. Rallume-la dans les Réglages.',
+            ...Arr.replicate('La partie Nutrition est éteinte. Rallume-la dans les Réglages.', 4),
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',

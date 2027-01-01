@@ -9,8 +9,8 @@ import { CaffeineIntakeJson, ClockSchema, InstantSchema, Mg } from '../caffeine/
 import type { CaffeineIntake } from '../caffeine/intake.ts'
 import type { DayView } from '../day/day.ts'
 import { SettingsJson } from '../features.ts'
-import { HelpingJson, MAX_FOODS } from '../food/food.ts'
-import type { Helping } from '../food/food.ts'
+import { HeldJson, HelpingJson, MAX_FOODS, PortionJson } from '../food/food.ts'
+import type { Corrected, Helping } from '../food/food.ts'
 import type { GameView } from '../game/game.ts'
 import { SeasonEditJson } from '../game/season.ts'
 import type { Season } from '../game/season.ts'
@@ -242,6 +242,19 @@ export class WebRpcs extends RpcGroup.make(
       meal: opt(MealJson.fields.kind),
       foods: Schema.NonEmptyArray(HelpingJson).check(Schema.isMaxLength(MAX_FOODS)),
     },
+    success: Json<{ readonly day: string; readonly foods: ReadonlyArray<FoodItem> }>(),
+    error: Refused,
+  }),
+  // A food of the app's own diary put right: its amount and its figures, from what the page had of it.
+  // Changed elsewhere since, it is given back as it is now, and nothing is written
+  Rpc.make('EditFood', {
+    payload: { day: StatusDay, id: InstantSchema, was: HeldJson, portion: PortionJson },
+    success: Json<Corrected>(),
+    error: Refused,
+  }),
+  // The foods of a past meal copied into today's: the foods as written, and their day
+  Rpc.make('RepeatMeal', {
+    payload: { day: StatusDay, meal: MealJson.fields.kind },
     success: Json<{ readonly day: string; readonly foods: ReadonlyArray<FoodItem> }>(),
     error: Refused,
   }),

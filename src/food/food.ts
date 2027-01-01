@@ -1,5 +1,6 @@
 import {
   Array as Arr,
+  Equal,
   Number as Num,
   Option,
   Order,
@@ -7,6 +8,7 @@ import {
   Result,
   Schema,
   String as Str,
+  Struct,
   pipe,
 } from 'effect'
 
@@ -18,14 +20,15 @@ import type { MealKind } from '../meals/meal.ts'
 import { StatusDay } from '../morning/status.ts'
 import { fieldNumber, typedNumber } from '../numbers.ts'
 import type { FoodRow } from '../tables.ts'
-import { fold } from '../words.ts'
+import { fold, isSameText } from '../words.ts'
 import { FoodItemJson } from '../yazio/diary.ts'
 import type { FoodItem } from '../yazio/diary.ts'
 
 // The app's own food diary, without I/O, for the server and the browser alike: what a helping holds,
 // as Claude read it or as typed, when it was eaten, the foods eaten often, and one file per day in
-// data/food/YYYY/ (the source of truth, beside Yazio's days, of the food table). Claude reads a
-// food's values per 100 g and its weight; the arithmetic is here.
+// data/food/YYYY/ (the source of truth, beside Yazio's days, of the food table), its foods added, put
+// right, copied from a past meal and removed. Claude reads a food's values per 100 g and its weight;
+// the arithmetic is here.
 
 // What Claude reads of a food: its values per 100 g (or 100 ml). A label rounds each of the three
 // macros to 0.5 g, so they can print 101.5 g together
@@ -52,43 +55,24 @@ export const ReadFoodJson = Schema.Struct({
 export type ReadFood = typeof ReadFoodJson.Type
 
 const UNITS = ['g', 'ml', 'portion'] as const
-type Unit = (typeof UNITS)[number]
+export type Unit = (typeof UNITS)[number]
 
 const inRange = (minimum: number, maximum: number) => (value: number) =>
   Num.between(value, { minimum, maximum })
 
-// A helping's figures, refused in French; null when they can be
-const helpingRefusal = (helping: Pick<Helping, 'nutrients' | 'quantity'>): string | null => {
-  const { nutrients, quantity } = helping
-  const macros = [nutrients.carb_g, nutrients.protein_g, nutrients.fat_g]
-  if (quantity !== null && !Arr.every([quantity.amount, quantity.per], inRange(0.1, 5000))) {
-    return 'la quantité va de 0,1 à 5 000.'
-  }
-  if (
-    !inRange(0, 10_000)(nutrients.kcal) ||
-    !Arr.every(macros, (g) => g === null || inRange(0, 1000)(g))
-  ) {
-    return 'ces valeurs ne sont pas possibles.'
-  }
-  if (quantity === null || quantity.unit === 'portion') {
-    return null
-  }
-  // Figures kept to 0.1 may each be off by 0.05: 2.4 g of oil hold 21.6 kcal
-  if (nutrients.kcal > 9 * quantity.per + 0.05) {
-    return `pas plus de 900 kcal pour 100 ${quantity.unit}.`
-  }
-  return Num.sumAll(Arr.map(macros, (g) => g ?? 0)) > 1.02 * quantity.per + 0.15
-    ? `pas plus de 102 g de macros pour 100 ${quantity.unit}.`
-    : null
+// The fields of a portion, from the top of its form down
+export const PORTION_FIELDS = ['amount', 'kcal', 'protein', 'carb', 'fat'] as const
+export type PortionField = (typeof PORTION_FIELDS)[number]
+
+// What is wrong, in French, and the field it is about
+export interface Wrong {
+  readonly field: PortionField
+  readonly words: string
 }
 
-// The foods one write logs: the call's limit, and the list's, which says it before sending
-export const MAX_FOODS = 50
-
-// A helping as the diary takes it: the nutrients are those of `per` units, `amount` what was eaten;
-// no quantity: the figures are the whole food's. What is not known stays null, never 0
-export const HelpingJson = Schema.Struct({
-  name: Name,
+// What was eaten of a food: the nutrients are those of `per` units, `amount` what was eaten; no
+// quantity: the figures are the whole food's. What is not known stays null, never 0
+const AnyPortion = Schema.Struct({
   nutrients: Schema.Struct({
     kcal: Schema.Finite,
     carb_g: Schema.NullOr(Schema.Finite),
@@ -98,16 +82,60 @@ export const HelpingJson = Schema.Struct({
   quantity: Schema.NullOr(
     Schema.Struct({ amount: Schema.Finite, per: Schema.Finite, unit: Schema.Literals(UNITS) })
   ),
-}).check(Schema.makeFilter((helping) => helpingRefusal(helping) ?? true))
+})
+export type Portion = typeof AnyPortion.Type
+
+// A portion's figures, refused on the first field that is wrong; null when they can be
+export const portionRefusal = ({ nutrients, quantity }: Portion): Wrong | null => {
+  if (quantity !== null && !Arr.every([quantity.amount, quantity.per], inRange(0.1, 5000))) {
+    return { field: 'amount', words: 'la quantité va de 0,1 à 5 000.' }
+  }
+  const macros = [
+    ['protein', nutrients.protein_g],
+    ['carb', nutrients.carb_g],
+    ['fat', nutrients.fat_g],
+  ] as const
+  const impossible = inRange(0, 10_000)(nutrients.kcal)
+    ? Option.map(
+        Arr.findFirst(macros, ([, g]) => g !== null && !inRange(0, 1000)(g)),
+        ([field]) => field
+      )
+    : Option.some('kcal' as const)
+  if (Option.isSome(impossible)) {
+    return { field: impossible.value, words: 'ces valeurs ne sont pas possibles.' }
+  }
+  if (quantity === null || quantity.unit === 'portion') {
+    return null
+  }
+  // Figures kept to 0.1 may each be off by 0.05: 2.4 g of oil hold 21.6 kcal
+  if (nutrients.kcal > 9 * quantity.per + 0.05) {
+    return { field: 'kcal', words: `pas plus de 900 kcal pour 100 ${quantity.unit}.` }
+  }
+  return Num.sumAll(Arr.map(macros, ([, g]) => g ?? 0)) > 1.02 * quantity.per + 0.15
+    ? { field: 'protein', words: `pas plus de 102 g de macros pour 100 ${quantity.unit}.` }
+    : null
+}
+const possible = Schema.makeFilter((portion: Portion) => portionRefusal(portion)?.words ?? true)
+
+// The foods one write logs: the call's limit, and the list's, which says it before sending
+export const MAX_FOODS = 50
+
+// A portion, and a helping as the diary takes it: a portion and its food's name
+export const PortionJson = AnyPortion.check(possible)
+export const HelpingJson = Schema.Struct({ name: Name, ...AnyPortion.fields }).check(possible)
 export type Helping = typeof HelpingJson.Type
+
+// What an entry of the diary holds: its amount and the totals of that amount
+const HELD = ['amount', 'nutrients', 'unit'] as const
+export const HeldJson = FoodItemJson.mapFields(Struct.pick(HELD))
+export type Held = typeof HeldJson.Type
 
 // A day of the app's diary (its foods' ids are instants)
 export const DayFileJson = Schema.Struct({ day: StatusDay, items: Schema.Array(FoodItemJson) })
 export type DayFile = typeof DayFileJson.Type
 
-type Added = Pick<FoodItem, 'name' | 'amount' | 'unit'> & {
-  readonly nutrients: NonNullable<FoodItem['nutrients']>
-}
+// A food of a day, before it has its id, its hour and its meal
+export type Food = Held & Pick<FoodItem, 'name'>
 
 export const helpingOf = (food: Pick<ReadFood, 'name' | 'grams' | 'per_100g'>): Helping => ({
   name: food.name,
@@ -177,8 +205,8 @@ export const helpingTyped = (fields: TypedHelping): Result.Result<Helping, strin
     nutrients: { kcal, carb_g: carb, protein_g: protein, fat_g: fat },
     quantity: quantityOf(amount, fields.of),
   }
-  const refusal = helpingRefusal(helping)
-  return refusal === null ? Result.succeed(helping) : refused(refusal)
+  const refusal = portionRefusal(helping)
+  return refusal === null ? Result.succeed(helping) : refused(refusal.words)
 }
 
 // The amount typed against the figures' own: the whole food's figures are those of its amount
@@ -189,26 +217,26 @@ const quantityOf = (amount: number | null, of: TypedHelping['of']): Helping['qua
   return of === null ? { amount, per: amount, unit: 'g' } : { amount, per: of.per, unit: of.unit }
 }
 
-const tenth = (value: number | null, times: number) =>
-  value === null ? null : Num.round(value * times, 1)
+// A figure given for `per` units, in the amount eaten, to 0.1 as Yazio's; the whole food's as it is
+export const inPortion = (value: number, quantity: Portion['quantity']) =>
+  Num.round(quantity === null ? value : (value * quantity.amount) / quantity.per, 1)
 
-// What the helping eaten holds, to 0.1 as Yazio's: always from the figures read, never from a
-// rounded result
-export const eaten = (helping: Helping): Added => {
-  const { nutrients, quantity } = helping
-  const times = quantity === null ? 1 : quantity.amount / quantity.per
+// What a portion holds: always from the figures read, never from a rounded result
+export const portionEaten = ({ nutrients, quantity }: Portion) => {
+  const macro = (value: number | null) => (value === null ? null : inPortion(value, quantity))
   return {
-    name: helping.name,
     amount: quantity?.amount ?? null,
     unit: quantity?.unit ?? null,
     nutrients: {
-      kcal: Num.round(nutrients.kcal * times, 1),
-      carb_g: tenth(nutrients.carb_g, times),
-      protein_g: tenth(nutrients.protein_g, times),
-      fat_g: tenth(nutrients.fat_g, times),
+      kcal: inPortion(nutrients.kcal, quantity),
+      carb_g: macro(nutrients.carb_g),
+      protein_g: macro(nutrients.protein_g),
+      fat_g: macro(nutrients.fat_g),
     },
   }
 }
+
+export const eaten = (helping: Helping) => ({ name: helping.name, ...portionEaten(helping) })
 
 // 4, 4, 9 kcal a gram of carbs, protein and fat: more than 25 % and 30 kcal apart, the figures are
 // worth a look (alcohol, 7 kcal a gram, is the usual reason). True when a macro is missing
@@ -261,8 +289,19 @@ export const momentOf = (
 
 const isHelping = Schema.is(HelpingJson)
 
-const unitOf = (unit: string | null) =>
+export const unitOf = (unit: string | null) =>
   Option.getOrUndefined(Arr.findFirst(UNITS, (known) => known === unit))
+
+// A row of the food table as the food it is; without its kcal, its file gave no figure at all
+export const foodOf = (row: FoodRow): Food => ({
+  name: row.name,
+  amount: row.amount,
+  unit: row.unit,
+  nutrients:
+    row.kcal === null
+      ? null
+      : { kcal: row.kcal, carb_g: row.carb_g, protein_g: row.protein_g, fat_g: row.fat_g },
+})
 
 // A row of the food table as a helping of its own portion; none when its figures cannot be one
 // (no kcal, a quick entry's unit, figures past a helping's bounds)
@@ -327,38 +366,101 @@ export const recentHelpings = (
 // Its file, relative to data/
 export const diaryPath = (day: string) => `food/${Str.slice(day, 0, 4)}/${day}.json`
 
+// Foods going into a meal of a day, at a clock; at (epoch ms): when they are written
+export interface Filing<A> {
+  readonly when: { readonly day: string; readonly clock: string; readonly meal: MealKind }
+  readonly at: number
+  readonly foods: ReadonlyArray<A>
+}
+
 // The day's file with the foods added, each with an id of its own (the first free instants from
 // `at`), at the clock and in the meal said; the answer: the foods as written
-export const withFoods = (
+const filed = (
   current: DayFile | null,
-  added: {
-    readonly when: { readonly day: string; readonly clock: string; readonly meal: MealKind }
-    readonly at: number
-    readonly foods: ReadonlyArray<Helping>
-  }
+  { when, at, foods }: Filing<Food>
 ): Changed<DayFile, ReadonlyArray<FoodItem>> => {
   const items = current?.items ?? []
-  const ids = freeInstants(new Set(Arr.map(items, (item) => item.id)), added.at, added.foods.length)
-  const foods = Arr.map(Arr.zip(added.foods, ids), ([helping, id]) => ({
+  const ids = freeInstants(new Set(Arr.map(items, (item) => item.id)), at, foods.length)
+  const added = Arr.map(Arr.zip(foods, ids), ([food, id]) => ({
     id,
-    time: `${added.when.day} ${added.when.clock}:00`,
-    meal: added.when.meal,
-    ...eaten(helping),
+    time: `${when.day} ${when.clock}:00`,
+    meal: when.meal,
+    ...food,
   }))
-  return { next: { day: added.when.day, items: [...items, ...foods] }, answer: foods }
+  return { next: { day: when.day, items: [...items, ...added] }, answer: added }
 }
+
+export const withFoods = (
+  current: DayFile | null,
+  filing: Filing<Helping>
+): Changed<DayFile, ReadonlyArray<FoodItem>> =>
+  filed(current, { ...filing, foods: Arr.map(filing.foods, eaten) })
+
+const isSamePortion = (one: Food, other: Food) =>
+  isSameText(one.name, other.name) && one.amount === other.amount && one.unit === other.unit
+
+// A past meal copied into the day's: refused without a food, or when that meal already has as many
+// of each (a second press, a second window, an answer lost)
+export const withMeal = (
+  current: DayFile | null,
+  filing: Filing<Food>
+): Result.Result<Changed<DayFile, ReadonlyArray<FoodItem>>, string> => {
+  const { foods, when } = filing
+  if (foods.length === 0) {
+    return Result.fail('Ce repas n’a plus d’aliment à copier.')
+  }
+  const there = Arr.filter(current?.items ?? [], (item) => item.meal === when.meal)
+  const isThere = Arr.every(foods, (food) => {
+    const count = (list: ReadonlyArray<Food>) =>
+      Arr.filter(list, (one) => isSamePortion(one, food)).length
+    return count(there) >= count(foods)
+  })
+  return isThere
+    ? Result.fail('Ces aliments sont déjà notés aujourd’hui pour ce repas.')
+    : Result.succeed(filed(current, filing))
+}
+
+// A food of the day, by its id
+const foodIn = (current: DayFile | null, id: Instant) =>
+  Result.fromOption(
+    Option.flatMap(Option.fromNullOr(current), (file) =>
+      Option.map(
+        Arr.findFirst(file.items, (item) => item.id === id),
+        (food) => ({ file, food })
+      )
+    ),
+    () => 'Cet aliment n’est plus dans le journal de ce jour.'
+  )
+
+// What became of a correction. replaced: the food with what the page had of it, so that a second
+// press answers as the first; changed: put right in another window since, the food as it is now
+export type Corrected =
+  | { readonly kind: 'corrected'; readonly saved: FoodItem; readonly replaced: FoodItem }
+  | { readonly kind: 'changed'; readonly food: FoodItem }
+
+// The day's file with that food holding `to` where it held `was`, its name, its hour, its meal and
+// its place kept, and its amount when none was asked; the same file when the food has changed
+export const withCorrection = (
+  current: DayFile | null,
+  { id, was, to }: { readonly id: Instant; readonly was: Held; readonly to: Held }
+): Result.Result<Changed<DayFile, Corrected>, string> =>
+  Result.map(foodIn(current, id), ({ file, food }) => {
+    const saved = { ...food, ...(to.amount === null ? { nutrients: to.nutrients } : to) }
+    if (!Equal.equals(food, saved) && !Equal.equals(Struct.pick(food, HELD), was)) {
+      return { next: file, answer: { kind: 'changed', food } }
+    }
+    return {
+      next: { ...file, items: Arr.map(file.items, (item) => (item.id === id ? saved : item)) },
+      answer: { kind: 'corrected', saved, replaced: { ...food, ...was } },
+    }
+  })
 
 // The day's file without the food of that id; the answer: the food removed
 export const withoutFood = (
   current: DayFile | null,
   id: Instant
-): Result.Result<Changed<DayFile, FoodItem>, string> => {
-  const food = Arr.findFirst(current?.items ?? [], (item) => item.id === id)
-  if (current === null || Option.isNone(food)) {
-    return Result.fail('Cet aliment n’est plus dans le journal de ce jour.')
-  }
-  return Result.succeed({
-    next: { day: current.day, items: Arr.filter(current.items, (item) => item.id !== id) },
-    answer: food.value,
-  })
-}
+): Result.Result<Changed<DayFile, FoodItem>, string> =>
+  Result.map(foodIn(current, id), ({ file, food }) => ({
+    next: { ...file, items: Arr.filter(file.items, (item) => item.id !== id) },
+    answer: food,
+  }))

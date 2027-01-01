@@ -116,6 +116,9 @@ export const Handlers = WebRpcs.toLayer({
   ReadFood: (asked) =>
     refusing(inNutrition(Effect.map(askClaude(foodQuestion(asked)), readHelpings))),
   LogFood: (input) => refusing(inNutrition(Diary.use((diary) => diary.log(input)))),
+  EditFood: ({ day, id, was, portion }) =>
+    refusing(inNutrition(Diary.use((diary) => diary.edit({ day, id }, { was, portion })))),
+  RepeatMeal: (from) => refusing(inNutrition(Diary.use((diary) => diary.repeat(from)))),
   DeleteFood: (key) => refusing(inNutrition(Diary.use((diary) => diary.remove(key)))),
 
   Strength: ({ variant }) => refusing(Views.strength(variant)),

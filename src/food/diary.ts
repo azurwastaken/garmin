@@ -1,9 +1,8 @@
-import { Clock, Context, Effect, Layer, Result } from 'effect'
-import type { Array as Arr } from 'effect'
+import { Array as Arr, Clock, Context, Effect, Layer, Record as Rec, Result } from 'effect'
 import type { SqlError } from 'effect/sql'
 
 import type { Instant } from '../caffeine/intake.ts'
-import { addDays, parisToday } from '../days.ts'
+import { addDays, parisToday, parisWall } from '../days.ts'
 import { Database } from '../db.ts'
 import { Ingest } from '../ingest.ts'
 import { ChangeRefused, jsonFiles } from '../json-files.ts'
@@ -12,12 +11,23 @@ import type { MealKind } from '../meals/meal.ts'
 import type { FoodRow } from '../tables.ts'
 import type { FoodItem } from '../yazio/diary.ts'
 
-import { DayFileJson, diaryPath, momentOf, recentHelpings, withFoods, withoutFood } from './food.ts'
-import type { Helping } from './food.ts'
+import {
+  DayFileJson,
+  diaryPath,
+  foodOf,
+  momentOf,
+  portionEaten,
+  recentHelpings,
+  withCorrection,
+  withFoods,
+  withMeal,
+  withoutFood,
+} from './food.ts'
+import type { Corrected, Held, Helping, Portion } from './food.ts'
 
 // The app's own food diary's writer (/repas, the MCP's log_food and delete_food): the foods of a
 // meal written to their day's file in data/food/, then ingested into the food table, as Yazio's
-// days are. The recents read the whole table, Yazio's foods too.
+// days are. The recents and a meal copied read the whole table, Yazio's foods too.
 
 // The recents: the foods of these last days, this many of them
 const RECENT_DAYS = 60
@@ -36,19 +46,40 @@ interface FoodKey {
   readonly id: Instant
 }
 
+// A meal of a day
+interface MealKey {
+  readonly day: string
+  readonly meal: MealKind
+}
+
+// The foods as written, and their day
+interface Logged {
+  readonly day: string
+  readonly foods: ReadonlyArray<FoodItem>
+}
+
+// No meal noted yet
+const NEVER = { breakfast: null, lunch: null, snack: null, dinner: null }
+
 export class Diary extends Context.Service<
   Diary,
   {
-    // The foods as written, and their day
-    readonly log: (
-      input: LogInput
-    ) => Effect.Effect<
-      { readonly day: string; readonly foods: ReadonlyArray<FoodItem> },
-      ChangeRefused | Unreadable
-    >
+    readonly log: (input: LogInput) => Effect.Effect<Logged, ChangeRefused | Unreadable>
+    // A food's amount and figures put right. was: what the page had of it, compared under the file's
+    // lock
+    readonly edit: (
+      key: FoodKey,
+      change: { readonly was: Held; readonly portion: Portion }
+    ) => Effect.Effect<Corrected, ChangeRefused | Unreadable>
+    // The foods of a past meal, Yazio's too, into today's same meal, now
+    readonly repeat: (
+      from: MealKey
+    ) => Effect.Effect<Logged, ChangeRefused | Unreadable | SqlError.SqlError>
     // The food removed; one of Yazio's is in no file of this diary
     readonly remove: (key: FoodKey) => Effect.Effect<FoodItem, ChangeRefused | Unreadable>
     readonly recents: Effect.Effect<ReadonlyArray<Helping>, SqlError.SqlError>
+    // The last day before today each meal was noted
+    readonly lastDays: Effect.Effect<Readonly<Record<MealKind, string | null>>, SqlError.SqlError>
   }
 >()('health/Diary') {
   static readonly layer = Layer.effect(
@@ -79,6 +110,31 @@ export class Diary extends Context.Service<
         return { day: when.success.day, foods }
       })
 
+      const edit = Effect.fn('Diary.edit')(function* (
+        { day, id }: FoodKey,
+        { was, portion }: { readonly was: Held; readonly portion: Portion }
+      ) {
+        const answer = yield* files.update(diaryPath(day), (current) =>
+          withCorrection(current, { id, was, to: portionEaten(portion) })
+        )
+        yield* reingest
+        return answer
+      })
+
+      const repeat = Effect.fn('Diary.repeat')(function* ({ day, meal }: MealKey) {
+        const at = yield* Clock.currentTimeMillis
+        const now = parisWall(at)
+        // None from today on: today's own meal would be copied onto itself
+        const rows = yield* sql<FoodRow>`
+          SELECT day, id, time, meal, name, amount, unit, kcal, carb_g, protein_g, fat_g FROM food
+          WHERE day = ${day} AND meal = ${meal} AND day < ${now.day} ORDER BY time, id`
+        const foods = yield* files.update(diaryPath(now.day), (current) =>
+          withMeal(current, { when: { ...now, meal }, at, foods: Arr.map(rows, foodOf) })
+        )
+        yield* reingest
+        return { day: now.day, foods }
+      })
+
       const remove = Effect.fn('Diary.remove')(function* (key: FoodKey) {
         const food = yield* files.update(diaryPath(key.day), (current) =>
           withoutFood(current, key.id)
@@ -95,7 +151,14 @@ export class Diary extends Context.Service<
         return recentHelpings(rows, RECENT_COUNT)
       })
 
-      return Diary.of({ log, remove, recents })
+      const lastDays = Effect.gen(function* () {
+        const today = yield* parisToday
+        const rows = yield* sql<MealKey>`
+          SELECT meal, max(day) AS day FROM food WHERE day < ${today} GROUP BY meal`
+        return { ...NEVER, ...Rec.fromEntries(Arr.map(rows, ({ meal, day }) => [meal, day])) }
+      })
+
+      return Diary.of({ log, edit, repeat, remove, recents, lastDays })
     })
   )
 }
