@@ -27,6 +27,8 @@ import { Memory } from '../memory/memory.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { OAuth } from '../oauth/oauth.ts'
 import { Proactive } from '../proactive/proactive.ts'
+import type { Asker } from '../profile/about.ts'
+import { Profile } from '../profile/profile.ts'
 import { say } from '../say/say.ts'
 import { originOf } from '../server/request.ts'
 import { Settings } from '../settings.ts'
@@ -76,6 +78,10 @@ const inGoals = inPart('goals')
 const inGame = inPart('game')
 const inMemory = inPart('memory')
 const inToday = inPart('today')
+
+// What goes with a question of what the owner keeps about themselves: nothing its button did not say
+const toldOf = (asker: Asker, said: boolean | undefined) =>
+  said === true ? Profile.use((profile) => profile.told(asker)) : Effect.succeed([])
 
 // The site as the caller names it: the request's Host, which the server's own render passes on
 const siteOf = (options: { readonly headers: Headers.Headers }) => originOf(options.headers.host)
@@ -174,9 +180,22 @@ export const Handlers = WebRpcs.toLayer({
     refusing(inGoals(Goals.use((goals) => goals.setMilestone(id, change)))),
   StartChallenge: ({ id, ...asked }) =>
     refusing(inGoals(Goals.use((goals) => goals.challenge(id, asked)))),
-  ProposePlans: ({ id }) => refusing(inGoals(Goals.use((goals) => goals.propose(id)))),
-  ProposeVariants: ({ id, action }) =>
-    refusing(inGoals(Goals.use((goals) => goals.vary(id, action)))),
+  ProposePlans: ({ id, about }) =>
+    refusing(
+      inGoals(
+        Effect.flatMap(toldOf('plans', about), (told) =>
+          Goals.use((goals) => goals.propose(id, told))
+        )
+      )
+    ),
+  ProposeVariants: ({ id, action, about }) =>
+    refusing(
+      inGoals(
+        Effect.flatMap(toldOf('plans', about), (told) =>
+          Goals.use((goals) => goals.vary(id, action, told))
+        )
+      )
+    ),
 
   Progression: () => refusing(inGame(game)),
   Seasons: () => refusing(inGame(Seasons.use((seasons) => seasons.view))),
@@ -212,8 +231,19 @@ export const Handlers = WebRpcs.toLayer({
     refusing(inMemory(Memory.use((memory) => memory.change(id, edit)))),
   ForgetThings: ({ ids }) => refusing(inMemory(Memory.use((memory) => memory.forget(ids)))),
 
+  Profile: () => refusing(inMemory(Views.profile)),
+  KeepFact: ({ id }) => refusing(inMemory(Profile.use((profile) => profile.accept(id)))),
+  SaveFact: ({ id, ...words }) =>
+    refusing(
+      inMemory(
+        Profile.use((profile) => (id === null ? profile.add(words) : profile.save(id, words)))
+      )
+    ),
+  DeleteFact: ({ id }) => refusing(inMemory(Profile.use((profile) => profile.erase(id)))),
+
   SayBox: () => refusing(Views.sayBox),
-  Say: (asked) => refusing(say(asked)),
+  Say: ({ about, ...asked }) =>
+    refusing(Effect.flatMap(toldOf('answers', about), (told) => say({ ...asked, told }))),
   // The two « Annuler » of what was just said: they work whatever the parts since
   DeleteStatus: (key) => refusing(Statuses.use((statuses) => statuses.remove(key))),
   DeleteNote: ({ time }) => refusing(Journal.use((journal) => journal.remove(time))),

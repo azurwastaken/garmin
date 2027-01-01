@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Schema, Tuple } from 'effect'
 import { Rpc, RpcGroup } from 'effect/rpc'
 
 import { FilesJson, PhotoJson } from '../assistant/attachment.ts'
@@ -43,6 +43,8 @@ import type { Rewritten, StatusPeriod } from '../morning/status.ts'
 import { ClosingJson } from '../proactive/log.ts'
 import { CoachPrefsJson, DeviceJson } from '../proactive/prefs.ts'
 import type { CoachView } from '../proactive/proactive.ts'
+import { FactCategoryJson, MAX_FACT } from '../profile/fact.ts'
+import type { Fact } from '../profile/fact.ts'
 import type { AreaProgress } from '../races/areas.ts'
 import { SlugSchema } from '../races/slug.ts'
 import type { Said } from '../say/said.ts'
@@ -68,6 +70,7 @@ import type {
   LoginAnswer,
   MemoryView,
   NutritionView,
+  ProfileView,
   ProjectionsView,
   RacesView,
   RaceView,
@@ -108,6 +111,10 @@ const FoodAsked = Schema.Union([
   Schema.Struct({ text: FoodSaid, photo: Schema.NullOr(PhotoJson) }),
   Schema.Struct({ text: Schema.Null, photo: PhotoJson }),
 ])
+
+// What the sentence beside a button said of what the owner keeps about themselves: true, it goes with the
+// question; left out, as by a page opened before it could be said, none of it does
+const About = { about: opt(Schema.Boolean) }
 
 // A race's course or a past run's track, whose map area is downloaded
 const AreaTarget = Schema.Union([
@@ -409,13 +416,13 @@ export class WebRpcs extends RpcGroup.make(
   }),
   // Three plans asked of Claude, nothing saved
   Rpc.make('ProposePlans', {
-    payload: { id: InstantSchema },
+    payload: { id: InstantSchema, ...About },
     success: Json<ReadonlyArray<Plan>>(),
     error: Refused,
   }),
   // Three variants of one action asked of Claude, nothing saved
   Rpc.make('ProposeVariants', {
-    payload: { id: InstantSchema, action: InstantSchema },
+    payload: { id: InstantSchema, action: InstantSchema, ...About },
     success: Json<ReadonlyArray<ActionVariant>>(),
     error: Refused,
   }),
@@ -564,11 +571,35 @@ export class WebRpcs extends RpcGroup.make(
     error: Refused,
   }),
 
+  // The /memoire/profil page: what the coach may use of its owner, and what Claude proposes, kept as it was
+  // read, written (a new one without an id) or erased
+  Rpc.make('Profile', { success: Json<ProfileView>(), error: Refused }),
+  Rpc.make('KeepFact', {
+    payload: { id: InstantSchema },
+    success: Json<Fact>(),
+    error: Refused,
+  }),
+  Rpc.make('SaveFact', {
+    // A maximum only: emptied, the core says why
+    payload: { id: Schema.NullOr(InstantSchema), category: FactCategoryJson, text: Text(MAX_FACT) },
+    success: Json<Fact>(),
+    error: Refused,
+  }),
+  Rpc.make('DeleteFact', {
+    payload: { id: InstantSchema },
+    success: Json<Fact>(),
+    error: Refused,
+  }),
+
   // « Dis-moi », the field for anything: whether Claude reads and which parts are on, then what was
   // said or photographed sorted in drafts (nothing saved), and the undo its drafts need beside the
   // others': a note's and a status period's (SetStatus writes the period)
   Rpc.make('SayBox', { success: Json<SayBoxView>(), error: Refused }),
-  Rpc.make('Say', { payload: FoodAsked, success: Json<Said>(), error: Refused }),
+  Rpc.make('Say', {
+    payload: FoodAsked.mapMembers(Tuple.map(Schema.fieldsAssign(About))),
+    success: Json<Said>(),
+    error: Refused,
+  }),
   Rpc.make('DeleteStatus', {
     payload: { from: StatusDay, kind: StatusKindSchema },
     success: Json<StatusPeriod>(),

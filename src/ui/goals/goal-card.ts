@@ -42,8 +42,9 @@ import {
 // words, its end. A form takes the place of all that, which waits under it as it was. Every write goes
 // through the API; the goals then read again and come back in its props.
 
-const LEAVES =
-  'Ton objectif, ses chiffres, ta méthode et celles déjà essayées, avec ton suivi, partent chez Anthropic.'
+// about: something of « À mon sujet » goes with them (Profile.told('plans'))
+const leavesOf = (about: boolean) =>
+  `Ton objectif, ses chiffres, ta méthode et celles déjà essayées, avec ton suivi${about ? ' et ce que tu gardes à ton sujet (sauf la santé)' : ''}, partent chez Anthropic.`
 const WITHOUT =
   'Pour proposer ici, Health a besoin de ton abonnement Claude. En attendant, demande des méthodes à Claude dans son app, il les écrit ici une fois que tu es d’accord.'
 
@@ -328,6 +329,7 @@ const Change = (
   props: {
     readonly today: string
     readonly assistant: boolean
+    readonly about: boolean
     readonly plans: ReadonlyArray<Plan> | null
     readonly asking: boolean
     readonly pending: boolean
@@ -349,7 +351,11 @@ const Change = (
         .disabled(!props.assistant || props.asking || props.pending)
         .on('click', GoalCardMessage.ClickedPropose())
         .children(props.asking ? 'Claude cherche…' : 'Proposer trois méthodes'),
-      AskNote(h, { assistant: props.assistant, leaves: LEAVES, without: WITHOUT }),
+      AskNote(h, {
+        assistant: props.assistant,
+        leaves: leavesOf(props.about),
+        without: WITHOUT,
+      }),
       ErrorAt(h, props.error, 'ask'),
       props.plans !== null && Plans(h, props.plans, props.pending || props.asking),
       ErrorAt(h, props.error, 'plans')
@@ -393,6 +399,7 @@ const GoalCardNoDeps = Html.component({
     today: Schema.String,
     metrics: Json<ReadonlyArray<Metric>>(),
     assistant: Schema.Boolean,
+    about: Schema.Boolean,
     // The one under way, when it puts this goal in front
     season: Json<SeasonTag | null>(),
     // For its milestones (path.ts)
@@ -479,7 +486,7 @@ const GoalCardNoDeps = Html.component({
         asking || busy
           ? $.model
           : $.evolve({ asking: true, error: null }).run(
-              ProposePlans.make({ id }).pipe(
+              ProposePlans.make({ id, about: $.props.about }).pipe(
                 Command.match({
                   onSuccess: (plans) => GoalCardMessage.SucceededProposePlans({ plans }),
                   onFailure: (error) =>
@@ -527,7 +534,7 @@ const GoalCardNoDeps = Html.component({
     })
   },
   view: (h, model) => {
-    const { goal, at, today, metrics, assistant, season, asked, progression } = h.props
+    const { goal, at, today, metrics, assistant, about, season, asked, progression } = h.props
     const { pending, error, notice } = model
     const { followed, measure } = goal
     const verdict = followed?.verdict ?? null
@@ -537,6 +544,7 @@ const GoalCardNoDeps = Html.component({
     const change = Change(h, goal, {
       today,
       assistant,
+      about,
       plans: model.plans,
       asking: model.asking,
       pending,
@@ -647,7 +655,7 @@ const GoalCardNoDeps = Html.component({
                     .children(
                       FormsFold(h, { forms: followed.forms, actions, today }),
                       Variants(h, {
-                        props: { goal: goal.id, actions, assistant },
+                        props: { goal: goal.id, actions, assistant, about },
                         onEmit: { Applied: () => GoalCardMessage.AppliedVariant() },
                       })
                     )

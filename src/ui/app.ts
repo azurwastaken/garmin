@@ -8,6 +8,7 @@ import type { SettingsJson, Theme } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
 import { GetLight } from './light.ts'
+import { FactFormsLayer } from './memory/done-form.ts'
 import { iconOf, pageColorOf, placeOf, placesOf, SETTINGS } from './nav.ts'
 import type { Page, Place, PlaceKey } from './nav.ts'
 import { AccessPage } from './pages/access-page.ts'
@@ -28,6 +29,7 @@ import { MemoryPage } from './pages/memory-page.ts'
 import { NotFound } from './pages/not-found.ts'
 import { NutritionPage } from './pages/nutrition-page.ts'
 import { PasswordPage } from './pages/password-page.ts'
+import { ProfilePage } from './pages/profile-page.ts'
 import { ProgressionPage } from './pages/progression-page.ts'
 import { ProjectionsPage } from './pages/projections-page.ts'
 import { RacePage } from './pages/race-page.ts'
@@ -248,6 +250,7 @@ const AppNoDeps = Html.component({
         : AppRoute.match(route, {
             Home: ({ search }) => HomePage(h, { key, props: { bilan: search.bilan } }),
             Memory: () => MemoryPage(h, { key }),
+            Profile: (route) => ProfilePage(h, { key, props: { route } }),
             Week: (route) => WeekPage(h, { key, props: { route } }),
             Activities: (route) => ActivitiesPage(h, { key, props: { route } }),
             Activity: (route) => ActivityPage(h, { key, props: { route } }),
@@ -347,4 +350,6 @@ const AppNoDeps = Html.component({
   },
 })
 
-export const App = AppNoDeps.pipe(Component.provide(Layer.mergeAll(GetLight.layer, PagesLayer)))
+export const App = AppNoDeps.pipe(
+  Component.provide(Layer.mergeAll(FactFormsLayer, GetLight.layer, PagesLayer))
+)

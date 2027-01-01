@@ -36,6 +36,7 @@ import { Nutrition } from '../nutrition/nutrition.ts'
 import { OAuth } from '../oauth/oauth.ts'
 import type { GrantView } from '../oauth/oauth.ts'
 import { Proactive } from '../proactive/proactive.ts'
+import { Profile } from '../profile/profile.ts'
 import { runArea } from '../races/area.ts'
 import { Areas } from '../races/areas.ts'
 import { totals } from '../races/course.ts'
@@ -470,6 +471,8 @@ export const goals = Effect.gen(function* () {
     progression: features.includes('game'),
     season: yield* Seasons.use((service) => service.tag),
     assistant: Option.isSome(yield* Assistant),
+    // Whether these questions carry what the owner keeps about themselves
+    about: Arr.isReadonlyArrayNonEmpty(yield* Profile.use((profile) => profile.told('plans'))),
   }
 })
 export type GoalsView = Effect.Success<typeof goals>
@@ -590,6 +593,17 @@ export const memory = Effect.gen(function* () {
   }
 })
 export type MemoryView = Effect.Success<typeof memory>
+
+// The /memoire/profil page: what is kept of the owner and what Claude proposes, today, by which a date of
+// another year says it, and the parts on, which say what the coach uses it for
+export const profile = Effect.gen(function* () {
+  return {
+    today: yield* parisToday,
+    facts: yield* Profile.use((service) => service.all),
+    features: (yield* Settings.use((settings) => settings.get)).features,
+  }
+})
+export type ProfileView = Effect.Success<typeof profile>
 
 type WeekGoals = NonNullable<WeekInputs['goals']>
 
@@ -781,6 +795,8 @@ export const sayBox = Effect.gen(function* () {
   return {
     assistant: Option.isSome(yield* Assistant),
     features: (yield* Settings.use((settings) => settings.get)).features,
+    // Whether a question carries what the owner keeps about themselves
+    about: Arr.isReadonlyArrayNonEmpty(yield* Profile.use((service) => service.told('answers'))),
   }
 })
 export type SayBoxView = Effect.Success<typeof sayBox>

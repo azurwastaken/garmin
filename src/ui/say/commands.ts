@@ -140,16 +140,22 @@ export class PreparePhoto extends Command.Service<PreparePhoto>()('say/PreparePh
 
 // What was said, sorted by Claude on the server: nothing is saved
 export class AskSay extends Command.Service<AskSay>()('say/AskSay', {
-  args: { asked: Schema.Finite, text: Schema.String, photo: Schema.NullOr(PhotoJson) },
+  args: {
+    asked: Schema.Finite,
+    text: Schema.String,
+    photo: Schema.NullOr(PhotoJson),
+    // Said beside the button: what is kept of the reader goes with a question
+    about: Schema.Boolean,
+  },
   success: SayBoxMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const api = yield* Api
-      return ({ asked, text, photo }) =>
+      return ({ asked, text, photo, about }) =>
         (photo === null
-          ? api.Say({ text, photo })
-          : api.Say({ text: Str.isNonEmpty(Str.trim(text)) ? text : null, photo })
+          ? api.Say({ text, photo, about })
+          : api.Say({ text: Str.isNonEmpty(Str.trim(text)) ? text : null, photo, about })
         ).pipe(
           Effect.match({
             onSuccess: (said) => SayBoxMessage.SortedSaid({ asked, ...said }),

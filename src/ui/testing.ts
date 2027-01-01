@@ -18,7 +18,7 @@ interface Payload {
 
 // What the app's frame asks around every page: its say field, with nothing on unless a test says so
 const FRAME = {
-  SayBox: () => Effect.succeed({ assistant: false, features: [] }),
+  SayBox: () => Effect.succeed({ assistant: false, features: [], about: false }),
 }
 
 // The pages' client for a test: the calls it expects, each answered by a function of its payload;

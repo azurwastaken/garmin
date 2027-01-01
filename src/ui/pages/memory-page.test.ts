@@ -380,6 +380,32 @@ describe('MemoryPage', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('is the first of two linked tabs under its title, loaded or not', () => {
+    const { layer } = page(THINGS, {
+      Memory: () => later(Effect.fail(new Refused({ status: 500, message: 'Indisponible.' }))),
+    })
+    const main = Locator.tag('main')
+    const reminders = HtmlLocator.role('link', { name: 'Rappels' })
+    const other = HtmlLocator.role('link', { name: 'À mon sujet' })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MemoryPage, {}).pipe(over(page().layer))
+      yield* play.expect(reminders).toHaveAttribute('aria-current', 'page')
+      yield* play.expect(other).toHaveAttribute('aria-current', false)
+      // Between its sentence and its box
+      yield* play
+        .expect(main)
+        .toHaveText(/^Mémoire.*Une chose en retard.*Rappels.*À mon sujet.*À retenir/su)
+      yield* Effect.gen(function* () {
+        const failed = yield* HtmlPlay.make(MemoryPage, {})
+        yield* failed.expect(main).toHaveText(/^Mémoire.*Rappels.*À mon sujet.*Chargement…$/su)
+        yield* TestClock.adjust('1 second')
+        yield* failed.expect(main).toHaveText(/^Mémoire.*Rappels.*À mon sujet.*ne se charge pas/su)
+        yield* failed.expect(reminders).toHaveAttribute('href', '/memoire')
+        yield* failed.expect(other).toHaveAttribute('href', '/memoire/profil')
+      }).pipe(over(layer))
+    }).pipe(Effect.scoped)
+  })
+
   test.effect('keeps what is typed, and the rows, when a read again fails', () => {
     const tracker = memoryTrackerOf(THINGS)
     let reads = 0

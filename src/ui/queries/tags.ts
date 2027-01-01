@@ -15,6 +15,8 @@ export const JournalTag = Query.Tag('journal')
 export const BloodTag = Query.Tag('blood')
 // The things to remember
 export const MemoryTag = Query.Tag('memory')
+// What is known of the owner for good, that a question carries
+export const ProfileTag = Query.Tag('profile')
 // The strength logbook and the machines' settings
 export const StrengthTag = Query.Tag('strength')
 export const RacesTag = Query.Tag('races')

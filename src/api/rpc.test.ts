@@ -25,6 +25,7 @@ import type { Feature } from '../features.ts'
 import { PLAN_PATH } from '../nutrition/plan.ts'
 import { DEFAULT_PREFS } from '../proactive/prefs.ts'
 import type { CoachPrefs } from '../proactive/prefs.ts'
+import { Profile } from '../profile/profile.ts'
 import { SlugSchema } from '../races/slug.ts'
 import { Settings } from '../settings.ts'
 
@@ -515,6 +516,12 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
                 api.StartChallenge({ id, action: id, lever: 'move_slot', idea: 'Le matin.' })
               ),
               Effect.flip(api.Remember({ text: 'appeler le kiné demain' })),
+              Effect.flip(api.Profile()),
+              Effect.flip(api.KeepFact({ id })),
+              Effect.flip(
+                api.SaveFact({ id: null, category: 'equipment', text: 'J’ai un tapis.' })
+              ),
+              Effect.flip(api.DeleteFact({ id })),
               Effect.flip(api.Progression()),
               Effect.flip(api.Seasons()),
               Effect.flip(api.SeasonReview({ id })),
@@ -534,11 +541,38 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             'La partie Bilans sanguins est éteinte. Rallume-la dans les Réglages.',
             ...Arr.replicate('La partie Objectifs est éteinte. Rallume-la dans les Réglages.', 5),
-            'La partie Mémoire est éteinte. Rallume-la dans les Réglages.',
+            ...Arr.replicate('La partie Mémoire est éteinte. Rallume-la dans les Réglages.', 5),
             ...Arr.replicate('La partie Progression est éteinte. Rallume-la dans les Réglages.', 6),
             ...Arr.replicate('La partie Essais est éteinte. Rallume-la dans les Réglages.', 4),
           ])
         })
+    )
+
+    test.effect('keeps what the page adds and what Claude proposed, corrects and erases', () =>
+      Effect.gen(function* () {
+        yield* parts(client, ['memory'])
+        const mat = { category: 'equipment', text: 'J’ai un tapis.' } as const
+        const { id } = yield* Profile.use((profile) =>
+          profile.propose({ category: 'nutrition', text: 'Je cuisine le dimanche.' })
+        )
+        yield* run(client, (api) =>
+          Effect.gen(function* () {
+            const facts = Effect.map(api.Profile(), (view) => view.facts)
+            expect(yield* facts).toMatchObject([{ id, confirmed: false }])
+            yield* api.KeepFact({ id })
+            const added = yield* api.SaveFact({ id: null, ...mat })
+            expect(yield* facts).toMatchObject([
+              { id, source: 'claude', confirmed: true },
+              { ...mat, source: 'user', confirmed: true },
+            ])
+            yield* api.SaveFact({ id: added.id, ...mat, text: 'J’ai deux tapis.' })
+            yield* api.DeleteFact({ id })
+            expect(yield* facts).toMatchObject([{ id: added.id, text: 'J’ai deux tapis.' }])
+            yield* api.DeleteFact({ id: added.id })
+            expect(yield* facts).toStrictEqual([])
+          })
+        )
+      })
     )
 
     test.effect('leads from the goals to the levels while they are on', () =>

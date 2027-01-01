@@ -8,7 +8,7 @@ import { SNACK_WINDOW_H } from '../../nutrition/levers.ts'
 
 const SLOT_LABEL: Record<Slot, string> = {
   breakfast: 'Petit-déjeuner',
-  lunch: 'Déjeuner au bureau',
+  lunch: 'Déjeuner',
   snack: `Collation ${SNACK_WINDOW_H.from}–${SNACK_WINDOW_H.to} h`,
   dinner: 'Dîner',
 }
@@ -36,9 +36,7 @@ export const IdeasSection = <M>(
         h.summary(h.h2('Idées pour aujourd’hui')),
         h.p
           .class('sub')
-          .children(
-            'Une journée à ta cible, sans four. Le déjeuner tient dans une boîte pour le micro-ondes du bureau.'
-          ),
+          .children('Une journée à ta cible, sans four. Le déjeuner tient dans une boîte.'),
         ideas.kind === 'none'
           ? h.p.class('note').children('Aucune combinaison du catalogue ne tient ta cible du jour.')
           : [

@@ -1,0 +1,150 @@
+/* --- /memoire/profil: what the coach may count on. A proposal on its sheet of paper, then what is
+   kept, a fold a theme; a form takes their place, what the coach does with it all beside --- */
+.profile-board,
+.profile-main,
+.profile-card,
+.profile-help {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+}
+/* The tabs of « Mémoire », then what was just done or refused, away from what follows */
+:is(.memory-page, .profile-page) > .game-tabs,
+.game-tabs ~ :is(.profile-said, .error) {
+  margin-bottom: 16px;
+}
+/* The gaps alone part a card's lines, whatever a card gives what follows its title */
+.profile-page .card,
+.profile-page .profile-card :is(h2, p, blockquote, .dose-field) {
+  margin: 0;
+}
+.profile-page :is(h2, p, blockquote) {
+  overflow-wrap: anywhere;
+}
+/* What it is on the left, its number or what to do on the right */
+.profile-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.profile-row > span {
+  display: flex;
+}
+.profile-page small {
+  color: var(--ink-2);
+  font: 440 14px/1.43 var(--sans);
+}
+/* A proposal: its theme close over its words, in the voice as what a sheet of paper says */
+.profile-told {
+  display: grid;
+  gap: 4px;
+}
+.profile-sheet h2 {
+  max-width: 37ch;
+  font: var(--voice-weight) clamp(23px, 2.1vw, 30px) / 1.16 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  text-wrap: pretty;
+}
+.profile-sheet > .coach-actions {
+  column-gap: 20px;
+}
+.profile-card > .cta {
+  justify-self: start;
+}
+/* The themes: how many things beside the chevron, and each thing close to its own line */
+.profile-topics > .profile-row {
+  margin-bottom: 4px;
+}
+.profile-page summary > small {
+  flex: 1;
+  padding-right: 4px;
+  font-weight: 500;
+  text-align: right;
+}
+.profile-page .dose-inside {
+  padding: 0 0 8px;
+}
+.profile-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-facts > li + li {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.profile-facts p {
+  color: var(--ink);
+  font: 490 16px/1.45 var(--sans);
+}
+.profile-card > blockquote {
+  color: var(--ink);
+  font: var(--voice-weight) 23px/1.3 var(--voice);
+}
+.profile-card textarea {
+  width: 100%;
+  line-height: 1.45;
+}
+.profile-said {
+  display: flex;
+  gap: 8px;
+  color: var(--ink);
+  font: 530 15px/1.45 var(--sans);
+}
+.profile-said > .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--place-ink);
+}
+.game-tabs ~ .error,
+.profile-card > .error {
+  font: 540 15px/1.45 var(--sans);
+}
+.profile-help {
+  max-width: 38em;
+  padding: 12px 4px;
+}
+.profile-help > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.profile-page .profile-help h3 {
+  color: var(--ink);
+  font: 590 17px/1.35 var(--sans);
+}
+@media (max-width: 359px) {
+  .profile-sheet > .coach-actions {
+    column-gap: 8px;
+  }
+}
+@media (min-width: 740px) {
+  .profile-board,
+  .profile-main,
+  .profile-card,
+  .profile-help {
+    gap: 16px;
+  }
+  .profile-board {
+    grid-template-columns: minmax(0, 1.35fr) minmax(288px, 1fr);
+    align-items: start;
+  }
+  .profile-help {
+    padding: 20px 8px;
+  }
+}
+@media (min-width: 1100px) {
+  .profile-board {
+    gap: 24px;
+  }
+  :is(.memory-page, .profile-page) > .game-tabs,
+  .game-tabs ~ :is(.profile-said, .error) {
+    margin-bottom: 24px;
+  }
+}
+/* --- end /memoire/profil --- */

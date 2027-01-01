@@ -46,7 +46,7 @@ const opened = Effect.gen(function* () {
   return play
 })
 
-const asked: [string, unknown] = ['ProposeVariants', { id: PIANO, action: PLAY }]
+const asked: [string, unknown] = ['ProposeVariants', { id: PIANO, action: PLAY, about: false }]
 const phone = button('Demander trois variantes : Téléphone hors de la chambre')
 
 // READING, whose phone action `leaves` from elsewhere, seen five minutes later
@@ -105,6 +105,22 @@ describe('three variants of an action', () => {
       )
     })
   )
+
+  test.effect('say that what is kept of the reader leaves too, once something is', () => {
+    const { layer, tracker } = cardOf(PLAYING, { view: { about: true } })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play
+        .expect(Locator.inside(claude, text('partent chez Anthropic')))
+        .toHaveText(
+          /ta prochaine étape, ce que Health te propose d’essayer et ce que tu gardes à ton sujet \(sauf la santé\) partent chez Anthropic\./u
+        )
+      yield* play.click(ask)
+      assert.deepStrictEqual(tracker.called, [
+        ['ProposeVariants', { id: PIANO, action: PLAY, about: true }],
+      ])
+    }).pipe(over(layer))
+  })
 
   test.effect('are asked for once it is said what leaves, then wait to be chosen', () => {
     const { layer, tracker } = slowly(PLAYING)
@@ -326,7 +342,9 @@ describe('three variants of an action', () => {
         .toHaveText('Trois variantes de Claude, « Téléphone hors de la chambre »')
       yield* play.click(button('Annuler'))
       yield* play.expect(phone).toBeFocused()
-      assert.deepStrictEqual(tracker.called, [['ProposeVariants', { id: GOAL, action: PHONE }]])
+      assert.deepStrictEqual(tracker.called, [
+        ['ProposeVariants', { id: GOAL, action: PHONE, about: false }],
+      ])
     }).pipe(over(layer))
   })
 

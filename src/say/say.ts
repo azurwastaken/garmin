@@ -11,6 +11,8 @@ import { Memory } from '../memory/memory.ts'
 import { boardOf } from '../memory/thing.ts'
 import { Statuses } from '../morning/statuses.ts'
 import { Nutrition, todayOf } from '../nutrition/nutrition.ts'
+import { withAbout } from '../profile/about.ts'
+import type { KeptFact } from '../profile/fact.ts'
 import { Settings } from '../settings.ts'
 import { Stats } from '../stats.ts'
 import { Tools } from '../tools.ts'
@@ -63,6 +65,8 @@ const factsNow = Effect.fnUntraced(function* (
 export const say = Effect.fn('say')(function* (input: {
   readonly text: string | null
   readonly photo: Photo | null
+  // What goes of its owner with a question; what is only sorted goes without
+  readonly told: ReadonlyArray<KeptFact>
 }) {
   const text = input.text ?? ''
   const { features } = yield* Settings.use((settings) => settings.get)
@@ -74,7 +78,8 @@ export const say = Effect.fn('say')(function* (input: {
   )
   const tracked = trackedOf(goals ?? [])
   const facts = asking ? yield* factsNow(features, goals, at) : null
-  const answer = yield* askClaude(sayQuestion({ text, photo: input.photo, tracked, facts, at }))
+  const question = sayQuestion({ text, photo: input.photo, tracked, facts, at })
+  const answer = yield* askClaude(withAbout(question, asking ? input.told : []))
   const catalog = Arr.contains(features, 'body')
     ? yield* Anatomy.use((anatomy) => readableCatalog(anatomy))
     : null

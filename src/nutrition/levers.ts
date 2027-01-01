@@ -33,15 +33,11 @@ const LATE_BEDTIME = 750
 const LATE_NIGHTS_MAX_SHARE = 1 / 7
 // An illustration of a day over its target: a dessert or a drink
 const REST_DAY_OVER_KCAL = 300
-// The running coaches' 10 % rule, kept for the knee
+// The running coaches' 10 % rule
 const MAX_WEEKLY_INCREASE = 0.1
 // CIQUAL (ANSES): a croissant about 240 kcal, a pain au chocolat about 290; a 150 g skyr, a fruit
 // and 30 g of oats about 290: swapping a two-pastry breakfast saves about 200 to 300 kcal a day
 const BREAKFAST_SWAP_KCAL = { min: 200, max: 300 }
-// The user's week: lunch at the office 4 days, with a microwave and a fridge; cooking twice, 45 min
-// each, Sunday and Wednesday evening
-const OFFICE_DAYS_PER_WEEK = 4
-const COOKING_SESSIONS = { count: 2, minutes: 45 }
 // The coach's: plain frozen vegetables in the pan, a little olive oil, about 8 min; legumes 2 to 3
 // times a week in place of pasta
 const FROZEN_VEG_PAN_MIN = 8
@@ -154,16 +150,16 @@ const BREAKFAST_LEVER: Lever = {
   status: 'untracked',
   measured: null,
   kcal_per_day: BREAKFAST_SWAP_KCAL,
-  text: `Viennoiseries au petit-déjeuner, et l’alcool : un skyr, un fruit et des flocons d’avoine à la place font environ ${BREAKFAST_SWAP_KCAL.min} à ${BREAKFAST_SWAP_KCAL.max} kcal de moins par jour, avec plus de protéines.`,
+  text: `Si ton petit-déjeuner est fait de viennoiseries : un skyr, un fruit et des flocons d’avoine à la place font environ ${BREAKFAST_SWAP_KCAL.min} à ${BREAKFAST_SWAP_KCAL.max} kcal de moins par jour, avec plus de protéines.`,
 }
 
-// Cooking for one more at dinner, the next day's office lunch: untracked
+// Cooking for one more at dinner, the next day's lunch: untracked
 const BATCH_COOKING_LEVER: Lever = {
   key: 'batch-cooking',
   status: 'untracked',
   measured: null,
   kcal_per_day: null,
-  text: `L’invité mystère : les soirs où tu cuisines (${COOKING_SESSIONS.count} × ${COOKING_SESSIONS.minutes} min, le dimanche et le mercredi), fais une portion de plus, mise en boîte au frigo pour le déjeuner du lendemain au bureau, au micro-ondes. Ce sont ${COOKING_SESSIONS.count} de tes ${OFFICE_DAYS_PER_WEEK} déjeuners au bureau déjà prêts et dosés, sans cuisiner plus.`,
+  text: 'L’invité mystère : les soirs où tu cuisines, fais une portion de plus, mise en boîte au frigo pour le déjeuner du lendemain. C’est un déjeuner déjà prêt et dosé, sans cuisiner plus.',
 }
 
 // Plain frozen vegetables, and legumes in place of pasta: untracked
@@ -241,7 +237,7 @@ const runningLever = (km: number, weeks: Window): Lever => {
   const room = perWeek < MARATHON_PLAN_KM.start
   const measured = { value: perWeek, unit: 'km/sem.', ...weeks }
   const plan = `un premier plan marathon (Higdon Novice 1) part de ${MARATHON_PLAN_KM.start} km et monte à ${MARATHON_PLAN_KM.peak}`
-  const ramp = `en montant de ${fmt(MAX_WEEKLY_INCREASE * 100)} % par semaine au plus, pour le genou`
+  const ramp = `en montant de ${fmt(MAX_WEEKLY_INCREASE * 100)} % par semaine au plus`
   if (!room) {
     return {
       key: 'running',

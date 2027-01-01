@@ -88,7 +88,7 @@ const boxOf = (said: Partial<SaidGoals>, goals: ReadonlyArray<Goal> = GOALS) => 
   const tracked = trackedOf(Arr.map(goals, (goal) => viewOf(goal)))
   const drafts = Arr.getSuccesses(goalDrafts({ goals: [], values: [], ...said }, tracked, TODAY))
   const layer = apiOf({
-    SayBox: () => Effect.succeed({ assistant: true, features: ['goals'] }),
+    SayBox: () => Effect.succeed({ assistant: true, features: ['goals'], about: false }),
     Say: () => Effect.succeed({ drafts, answer: null, dropped: [], at: NOON }),
     TickAction: tracker.calls.TickAction,
     NoteValue: tracker.calls.NoteValue,

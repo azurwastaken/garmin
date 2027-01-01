@@ -4,7 +4,7 @@ import { WebRpcs } from '../../api/rpcs.ts'
 import { Api } from '../rpc.ts'
 
 import { SettingsTag } from './get-settings.ts'
-import { GarminTag, GoalsTag, MealsTag, SeasonsTag, StatusTag } from './tags.ts'
+import { GarminTag, GoalsTag, MealsTag, ProfileTag, SeasonsTag, StatusTag } from './tags.ts'
 
 // The life goals as of today: what the watch and the meals bring, the status periods (a day ill
 // is not judged), the season under way that puts some in front and the parts on (the metrics a
@@ -15,5 +15,5 @@ export class GetGoals extends UiRpc.QueryService<GetGoals>()('goals/GetGoals', {
   tag: 'Goals',
   staleTime: '1 minute',
   refetchInterval: '5 minutes',
-  tags: [GoalsTag, GarminTag, MealsTag, StatusTag, SeasonsTag, SettingsTag],
+  tags: [GoalsTag, GarminTag, MealsTag, StatusTag, SeasonsTag, SettingsTag, ProfileTag],
 }) {}

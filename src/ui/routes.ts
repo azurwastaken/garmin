@@ -31,6 +31,13 @@ export const AppRoute = Route.union({
   // The evening's check-in of a day, opened by hand; the coach's message leads there too
   Home: Route.make('/', { search: { bilan: Schema.optional(StatusDay) } }),
   Memory: Route.make('/memoire'),
+  // Its second tab, what is known of its owner: a form, or the question before a fact goes, by the address
+  Profile: Route.make('/memoire/profil', {
+    search: {
+      form: Schema.optional(Schema.Literals(['add', 'edit', 'erase'])),
+      id: Schema.optional(InstantSchema),
+    },
+  }),
   // The coach's week, of a Monday (this one when left out)
   Week: Route.make('/semaine', { search: { week: Schema.optional(Monday) } }),
   Activities: Route.make('/activities', {
@@ -154,6 +161,7 @@ export const bossesHref = (season: Instant) =>
 
 // The page that stands for one under it, in its place's list
 export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
+  Profile: 'Memory',
   Season: 'Progression',
   SeasonReview: 'Progression',
   Guided: 'Goals',
@@ -174,6 +182,7 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   SeasonReview: 'game',
   Experiments: 'experiments',
   Memory: 'memory',
+  Profile: 'memory',
   // The nights' analysis, the sleep part's; its café section with the caffeine part too
   Analyses: 'sleep',
   Body: 'body',

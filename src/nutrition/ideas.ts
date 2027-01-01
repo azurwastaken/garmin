@@ -4,10 +4,9 @@ import { round } from '../numbers.ts'
 
 import type { DayTarget } from './plan.ts'
 
-// Meal ideas for a day's target, without I/O: a small catalogue of breakfasts, lunches (in a box,
-// warmed in the office microwave), snacks and dinners (air fryer, microwave, two hobs: no oven),
-// each in grams of foods whose kcal and protein are CIQUAL's; a day is one of each, its portions
-// scaled to the kcal target. The user's no: broccoli, cauliflower, cucumber, salad in winter.
+// Meal ideas for a day's target, without I/O: a small catalogue of breakfasts, lunches (in a box),
+// snacks and dinners, none of them with an oven, each in grams of foods whose kcal and protein are
+// CIQUAL's; a day is one of each, its portions scaled to the kcal target.
 
 // Per 100 g, from the ANSES CIQUAL 2020 table (cooked where it is eaten cooked), rounded: from
 // knowledge of the table, whose downloads were down when these were written
@@ -198,7 +197,7 @@ export const RECIPES: ReadonlyArray<Recipe> = [
   },
   {
     slot: 'dinner',
-    name: 'Saumon à l’air fryer, pommes de terre et haricots verts',
+    name: 'Saumon à la poêle, pommes de terre et haricots verts',
     ingredients: [
       ['salmon', 130],
       ['potato', 250],

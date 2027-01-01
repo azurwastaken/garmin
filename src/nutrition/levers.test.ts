@@ -81,7 +81,7 @@ describe('the levers', () => {
     const untracked = { status: 'untracked', measured: null, kcal_per_day: null }
     expect(lever('batch-cooking')).toMatchObject({
       ...untracked,
-      text: expect.stringMatching(/2 × 45 min.*2 de tes 4 déjeuners au bureau/u),
+      text: 'L’invité mystère : les soirs où tu cuisines, fais une portion de plus, mise en boîte au frigo pour le déjeuner du lendemain. C’est un déjeuner déjà prêt et dosé, sans cuisiner plus.',
     })
     expect(lever('frozen-veg')).toMatchObject({
       ...untracked,
@@ -144,7 +144,7 @@ describe('the levers', () => {
     // 10 km a week: 14 km short, 150 kcal a day
     expect(lever('running', { running_km: 80 })).toMatchObject({
       kcal_per_day: { min: 150, max: 150 },
-      text: expect.stringContaining('au plus, pour le genou'),
+      text: expect.stringMatching(/en montant de 10 % par semaine au plus\.$/u),
     })
   })
 

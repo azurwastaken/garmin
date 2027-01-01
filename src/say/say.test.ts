@@ -110,7 +110,11 @@ layer(
           yield* TestClock.setTime(AT)
           const api = yield* client
           yield* api.SaveSettings({ theme: 'classic', features: FEATURES })
-          expect(yield* api.SayBox()).toStrictEqual({ assistant: true, features: FEATURES })
+          expect(yield* api.SayBox()).toStrictEqual({
+            assistant: true,
+            features: FEATURES,
+            about: false,
+          })
 
           const said = yield* api.Say({
             text: 'un œuf, un café, mal au dos, enrhumé, rappeler le garage lundi',

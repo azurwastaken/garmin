@@ -204,7 +204,7 @@ describe('App', () => {
           '/settings',
           { theme: 'classic', features: ['memory'] },
           {
-            SayBox: () => Effect.succeed({ assistant: true, features: ['memory'] }),
+            SayBox: () => Effect.succeed({ assistant: true, features: ['memory'], about: false }),
             Say: () =>
               Effect.succeed({
                 drafts: [{ kind: 'thing', text: 'acheter du pain' }],

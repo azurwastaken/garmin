@@ -51,6 +51,8 @@ import { Statuses } from '../morning/statuses.ts'
 import { Nutrition, todayOf } from '../nutrition/nutrition.ts'
 import { NutritionPlanJson } from '../nutrition/plan.ts'
 import { SupplementsJson } from '../nutrition/supplements.ts'
+import { CATEGORY_LABELS, FactCategoryJson, MAX_FACT } from '../profile/fact.ts'
+import { Profile } from '../profile/profile.ts'
 import { FactsInputSchema, MAX_GPX_BYTES, PlanInputSchema, SlugSchema } from '../races/race.ts'
 import { Races } from '../races/races.ts'
 import { MAX_ROWS, Reader } from '../reader.ts'
@@ -819,6 +821,89 @@ const deleteMemory = tool(
       Effect.map(
         Memory.use((memory) => memory.forget([id])),
         ([deleted]) => ({ deleted })
+      ),
+  }
+)
+
+// --- What the user keeps about themselves, for good: what waits for them is never read here
+
+const FactId = InstantSchema.annotate({ description: 'The fact (profile, save_profile_fact)' })
+const CATEGORY_LIST = Arr.join(
+  Arr.map(FactCategoryJson.literals, (category) => `${category} (${CATEGORY_LABELS[category]})`),
+  ', '
+)
+
+const profileTool = tool(
+  {
+    name: 'profile',
+    title: 'Read what the user keeps about themselves',
+    description:
+      'What the user keeps in the app about themselves, for good (data/profile.json): their week, the equipment they have, how they eat and train, what they aim for, their health, what worked for them. Read it before advising on any of these, and count on it. Only what they kept is here: a fact you proposed shows once they keep it. Returns facts, the oldest first: each with id, category, text, source (user, claude or experiment) and added_on, the day it was kept.',
+    method: 'GET',
+    path: '/profile',
+    tags: ['memory'],
+    readOnly: true,
+    openWorld: false,
+    feature: 'memory',
+  },
+  {
+    handler: () =>
+      Effect.map(
+        Profile.use((profile) => profile.kept),
+        (facts) => ({ facts })
+      ),
+  }
+)
+
+const saveProfileFact = tool(
+  {
+    name: 'save_profile_fact',
+    title: 'Propose a lasting fact about the user',
+    description:
+      'Propose one lasting fact the user told you about themselves: their working days, their equipment, a taste, a habit, a limit, what works for them. One short sentence in French, as they would say it. It waits in the app, in « Mémoire », until the user keeps it, and nothing reads it before: tell them so. Never what will pass, never a thing to do (remember), never a password. Refused: what is kept or waits already, in the same words. Returns proposal, as it waits.',
+    method: 'POST',
+    path: '/profile',
+    tags: ['memory'],
+    readOnly: false,
+    openWorld: false,
+    feature: 'memory',
+  },
+  {
+    input: Schema.Struct({
+      category: FactCategoryJson.annotate({ description: `Its theme: ${CATEGORY_LIST}` }),
+      text: Schema.String.annotate({
+        description: `The sentence, ${MAX_FACT} characters at most, e.g. « J’ai deux haltères et un tapis chez moi. »`,
+      }),
+    }),
+    handler: (words) =>
+      Effect.map(
+        Profile.use((profile) => profile.propose(words)),
+        (proposal) => ({ proposal })
+      ),
+  }
+)
+
+const deleteProfileFact = tool(
+  {
+    name: 'delete_profile_fact',
+    title: 'Erase a fact about the user',
+    description:
+      'Erase for good one fact the user no longer wants kept about them, named by its id (profile), or one you proposed by mistake (save_profile_fact). Their reminders stay. Returns deleted, the fact as it was.',
+    method: 'DELETE',
+    path: '/profile/{id}',
+    tags: ['memory'],
+    readOnly: false,
+    destructive: true,
+    idempotent: true,
+    openWorld: false,
+    feature: 'memory',
+  },
+  {
+    input: Schema.Struct({ id: FactId }),
+    handler: ({ id }) =>
+      Effect.map(
+        Profile.use((profile) => profile.erase(id)),
+        (deleted) => ({ deleted })
       ),
   }
 )
@@ -1838,7 +1923,7 @@ const scheduleStrength = tool(
       ),
       variant: opt(
         Schema.Literals(['gym', 'maison']).annotate({
-          description: 'maison: the home variants (a weekend at the parents’); default gym',
+          description: 'maison: the home variants (a week without a gym); default gym',
         })
       ),
       dry_run: opt(
@@ -2109,8 +2194,7 @@ const createCourse = tool(
         description: "A race's slug, or a .gpx file of data/ (data/gpx/…, data/races/…)",
       }),
       name: Schema.String.check(Schema.isPattern(/\S/u)).annotate({
-        description:
-          'The course\'s name on Connect and the watch, e.g. "Boucle des parents 4,6 km"',
+        description: 'The course\'s name on Connect and the watch, e.g. "Boucle du parc 4,6 km"',
       }),
       activity: Schema.Literals(COURSE_ACTIVITIES),
       dry_run: opt(
@@ -2192,6 +2276,9 @@ const all = [
   memoriesTool,
   changeMemory,
   deleteMemory,
+  profileTool,
+  saveProfileFact,
+  deleteProfileFact,
   setStatus,
   statusTool,
   deleteStatus,
@@ -2249,6 +2336,7 @@ export const INSTRUCTIONS = `You are the staff of one endurance athlete (coach, 
 - Read before you write: check the data (and sync_status when it looks stale) before advising.
 - Agree with the athlete before any write to Garmin (workouts, courses: use dry_run to show what would change) or to a plan (nutrition, supplements, strength, races, a goal's method, a season): show it, and write it once they say yes. Writes to the journal, the memory, caffeine, meals, foods and a goal's days log what the athlete just told you.
 - When they say something to remember and remember is listed, keep it in their words, and say back the date it was given, or that it has none.
+- What they keep about themselves is in profile, when it is listed: read it before advising on their week, their meals, their training or a goal. Something lasting they tell you about themselves goes in with save_profile_fact: it waits until they keep it, say so.
 - A blood test, when log_blood_test is listed: show the athlete the lines you read from the lab's report, and save them only once they have checked them; then read blood_tests and give its levels, changes and notes as they are, and what to ask the doctor. Never a diagnosis.
 - A morning starts with morning_check when it is listed, the home page's own verdict and decision: give its decision.text as it is, then its why; go deeper (those listed of sleep_insights, body_history and caffeine_today) only when asked. When the athlete says they are ill, injured or away, set_status when it is listed. Without morning_check, a morning starts with daily_readiness and planned_workouts, then those listed of sleep_insights, journal (or body_history) and caffeine_today.
 - Move a session only after a yes, with move_workout (to the day the decision names, when it names one).

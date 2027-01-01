@@ -160,8 +160,8 @@ const partsOn = (features: ReadonlyArray<Feature>) => (feature: Feature) =>
   Arr.contains(features, feature)
 
 // What a question carries besides its words: the facts of the parts that are on (say/facts.ts),
-// the week's sessions and load always
-const askedOf = (photo: boolean, features: ReadonlyArray<Feature>) => {
+// the week's sessions and load always, and what is kept of the reader once something is
+const askedOf = (photo: boolean, { about, features }: Omit<Box, 'assistant'>) => {
   const on = partsOn(features)
   return AND.format([
     'Ta question',
@@ -172,19 +172,20 @@ const askedOf = (photo: boolean, features: ReadonlyArray<Feature>) => {
     ...(on('today') ? ['une maladie ou une blessure notée'] : []),
     ...(on('today') && on('body') ? ['tes douleurs'] : []),
     ...(on('memory') ? ['ce que tu as noté'] : []),
+    ...(about ? ['ce que tu gardes à ton sujet (santé comprise)'] : []),
     ...(on('goals') ? ['tes objectifs'] : []),
   ])
 }
 
 // What leaves for Claude, true to the case, before anything is sent
-export const leavesOf = (text: string, photo: boolean, features: ReadonlyArray<Feature>) => {
+export const leavesOf = (text: string, photo: boolean, box: Omit<Box, 'assistant'>) => {
   if (isQuestion(text)) {
-    return `${askedOf(photo, features)} partent chez Claude.`
+    return `${askedOf(photo, box)} partent chez Claude.`
   }
   const sent = [
     ...(photo && Str.trim(text) === '' ? [] : ['ce que tu écris']),
     ...(photo ? ['ta photo'] : []),
-    ...(partsOn(features)('goals') ? ['la liste de tes objectifs'] : []),
+    ...(partsOn(box.features)('goals') ? ['la liste de tes objectifs'] : []),
   ]
   return `${Str.capitalize(AND.format(sent))} ${sent.length > 1 ? 'partent' : 'part'} chez Claude.`
 }
@@ -669,6 +670,8 @@ const Sorted = (
 interface Box {
   readonly assistant: boolean
   readonly features: ReadonlyArray<Feature>
+  // Something of « À mon sujet » goes with a question (Profile.told('answers'))
+  readonly about: boolean
 }
 
 const PHOTO_INPUT = 'say-file'
@@ -841,7 +844,7 @@ const Field = (h: Html.H<SayMessage>, model: Model, box: Box) => {
           h.div.class('say-note').children(
             AskNote(h, {
               assistant: true,
-              leaves: leavesOf(model.text, model.photo !== null, box.features),
+              leaves: leavesOf(model.text, model.photo !== null, box),
               without: NO_CLAUDE,
             })
           )
@@ -919,6 +922,9 @@ export const restored = (model: Model): Model => ({
   state: model.state._tag === 'Reading' ? WRITING : model.state,
 })
 
+const boxOf = (read: AsyncResult.AsyncResult<Box, unknown>): Box =>
+  AsyncResult.isSuccess(read) ? read.value : { assistant: false, features: [], about: false }
+
 const SayBoxNoDeps = Html.component({
   name: 'SayBox',
   model: ModelJson,
@@ -974,6 +980,7 @@ const SayBoxNoDeps = Html.component({
               asked: model.asked + 1,
               text: model.text,
               photo: model.photo?.photo ?? null,
+              about: boxOf($.queries.box).about,
             })
           )
     }
@@ -1148,9 +1155,7 @@ const SayBoxNoDeps = Html.component({
     ),
   ],
   view: (h, model) => {
-    const box: Box = AsyncResult.isSuccess(h.queries.box)
-      ? h.queries.box.value
-      : { assistant: false, features: [] }
+    const box = boxOf(h.queries.box)
     return h.div(
       h.div
         .attrs({ id: 'say', role: 'dialog', 'aria-labelledby': 'say-title' })

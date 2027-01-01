@@ -153,7 +153,7 @@ export const PeakCard = <M>(h: Html.H<M>, view: NutritionView) => {
 
 const LEVER_TITLE: Record<LeverKey, string> = {
   'rest-days': 'Jours de repos',
-  breakfast: 'Petit-déjeuner et alcool',
+  breakfast: 'Petit-déjeuner',
   'batch-cooking': 'L’invité mystère',
   'frozen-veg': 'Surgelés et légumineuses',
   snack: 'Collation de fin d’après-midi',
