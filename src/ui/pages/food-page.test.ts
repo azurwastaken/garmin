@@ -843,6 +843,24 @@ describe('what was just done', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('is still said once the ideas are opened, which Back gives as they were left', () => {
+    const { layer } = appOver('/repas?said=edited', diaryOf([OATS]))
+    const ideas = Locator.inside(Locator.className('food-ideas'), Locator.tag('details'))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      const isOpen = () => play.root.all(ideas)[0]?.props?.['open']
+      assert.strictEqual(isOpen(), false)
+      yield* play.fire(ideas, 'toggle', { open: true })
+      yield* play.expect(notice).toExist()
+      yield* router.navigate(`/repas?day=${YESTERDAY}`)
+      yield* play.expect(ideas).toBeAbsent()
+      yield* router.back
+      yield* play.expect(notice).toBeAbsent()
+      assert.strictEqual(isOpen(), true)
+    }).pipe(over(layer))
+  })
+
   test.effect('is said of its own day alone, and once: Back does not bring it again', () => {
     const { layer } = appOver(`/repas?day=${YESTERDAY}&said=edited`, diaryOf([]))
     const day = Locator.className('food-day-name')
