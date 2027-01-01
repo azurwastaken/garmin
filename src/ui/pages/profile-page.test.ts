@@ -427,7 +427,10 @@ describe('À mon sujet', () => {
       yield* play.type(field, 'Je cours le soir.')
       yield* play.click(button('Enregistrer'))
       yield* play.expect(said).toHaveText('Information modifiée.')
+      // Said until a form opens: what the browser says of the theme it opened, then one more opened
+      yield* play.fire(fold('Entraînement'), 'toggle', { open: true })
       yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+      yield* play.expect(said).toHaveText('Information modifiée.')
       yield* follow(play, link('Effacer «\u00A0Je cours le soir.\u00A0»'))
       yield* play.expect(heading('Effacer cette information ?')).toExist()
       yield* play
