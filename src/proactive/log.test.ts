@@ -113,6 +113,15 @@ describe('a day’s looks', () => {
     ])
     const raised = said(Arr.map(looks, (look) => ({ ...look, prefs: three })))
     expect(Arr.last(raised)).toStrictEqual(Option.some('20:04 evening: Étudier, Lire'))
+    const one = { ...PREFS, max_per_day: 1 as const }
+    expect(said(Arr.map(looks, (look) => ({ ...look, prefs: one })))).toStrictEqual([
+      '07:19 -',
+      '07:34 morning',
+      '07:49 -',
+      '11:04 -',
+      '11:19 -',
+      '20:04 -',
+    ])
     // Off, or a ceiling of none
     for (const prefs of [
       { ...PREFS, mode: 'off' as const },

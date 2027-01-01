@@ -2,6 +2,7 @@ import * as NodeServices from '@effect/platform-node/NodeServices'
 import { describe, expect, it as test } from '@effect/vitest'
 import {
   Array as Arr,
+  Cause,
   Config,
   ConfigProvider,
   Effect,
@@ -9,6 +10,7 @@ import {
   FileSystem,
   Latch,
   Layer,
+  Logger,
   Option,
   Path,
   Result,
@@ -83,7 +85,8 @@ interface Day {
   readonly races?: ReadonlyArray<ListedRace>
 }
 
-// asked: what the server was sent, `reached` open from its first call on; mornings: each one read
+// asked: what the server was sent, `reached` open from its first call on; mornings: each one read; logged:
+// what this app's own log says
 const coachOver = (
   answer: Answer,
   {
@@ -94,6 +97,10 @@ const coachOver = (
   }: Day = {}
 ) => {
   const asked: Array<Sent> = []
+  const logged: Array<string> = []
+  const logger = Logger.make(({ cause, message }) => {
+    logged.push(`${String(message)} ${Cause.pretty(cause)}`)
+  })
   const reached = Latch.makeUnsafe()
   const mornings: Array<{ readonly day: string; readonly strength: boolean | undefined }> = []
   // A part that is off is never read
@@ -160,9 +167,10 @@ const coachOver = (
       Layer.mergeAll(Aead.layerWebCrypto, Kdf.layerWebCrypto, KeyAgreement.layerWebCrypto)
     ),
     Layer.provideMerge(SecureRandom.layerWebCrypto),
-    Layer.provideMerge(NodeServices.layer)
+    Layer.provideMerge(NodeServices.layer),
+    Layer.provideMerge(Logger.layer([logger]))
   )
-  return { asked, reached, mornings, layer }
+  return { asked, logged, reached, mornings, layer }
 }
 
 const APP: Way = { kind: 'app' }
@@ -249,16 +257,19 @@ describe('in the app alone', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('the day is read only while it may speak', () => {
-    const { mornings, layer } = coachOver(status(200))
+  test.effect('the day is read only while it may speak, and its own log too', () => {
+    const { logged, mornings, layer } = coachOver(status(200))
     return Effect.gen(function* () {
       const coach = yield* Proactive
+      // Which would say that it does not read
+      yield* written('log', 'cut sho')
       yield* looksAt('20:04')
       yield* coach.save(chosen(APP, { max_per_day: 0 }))
       yield* looksAt('20:19')
       yield* coach.save(chosen(APP))
       yield* looksAt('22:00')
       expect(mornings).toStrictEqual([])
+      expect(logged).toStrictEqual([])
       yield* looksAt('21:59')
       expect(mornings).toHaveLength(1)
     }).pipe(over(layer))
@@ -285,11 +296,12 @@ describe('in the app alone', () => {
   })
 
   test.effect('goals that do not read leave the morning its message', () => {
-    const { layer } = coachOver(status(200), { morning: RED, goals: null })
+    const { logged, layer } = coachOver(status(200), { morning: RED, goals: null })
     return Effect.gen(function* () {
       yield* Proactive.use((coach) => coach.save(chosen(APP)))
       yield* looksAt('08:00')
       expect(yield* wentOf).toStrictEqual([{ reason: 'morning', kind: 'app' }])
+      expect(logged).toStrictEqual([expect.stringContaining('goals.json ne se lit pas')])
     }).pipe(over(layer))
   })
 })
@@ -310,7 +322,10 @@ describe('to an ntfy server', () => {
           redirect: 'manual',
         },
       ])
-      expect(yield* wentOf).toStrictEqual([{ reason: 'evening', kind: 'accepted' }])
+      // Never a word of it, nor where it went
+      expect(yield* textOf('log')).toBe(
+        '[{"at":"2026-12-07T19:04:00.000Z","reason":"evening","went":{"kind":"accepted"},"closed":false}]\n'
+      )
       expect(yield* view).toMatchObject({ failed: null })
     }).pipe(over(layer))
   })
@@ -320,7 +335,7 @@ describe('to an ntfy server', () => {
     { name: 'sent elsewhere', answer: status(302), code: 302 },
     { name: 'without an answer', answer: down, code: null },
   ])('$name, it is not tried again, and the settings say so', ({ answer, code }) => {
-    const { asked, layer } = coachOver(answer)
+    const { asked, logged, layer } = coachOver(answer)
     return Effect.gen(function* () {
       const coach = yield* lookedBy(NTFY)
       expect(asked).toHaveLength(1)
@@ -331,6 +346,8 @@ describe('to an ntfy server', () => {
       // The app has no server to blame
       yield* coach.save(chosen(APP))
       expect(yield* coach.view).toMatchObject({ failed: null })
+      // And nothing of it is in the app's own log: an address there could hold a login
+      expect(logged).toStrictEqual([])
     }).pipe(over(layer))
   })
 
@@ -407,11 +424,13 @@ const browserAt = Effect.fnUntraced(function* (endpoint: string) {
   return { device, opened }
 })
 
-// What a relay reads of the one who sends: RFC 8292's claims, and the key that signed them
+// What a relay reads of the one who sends: RFC 8292's token, its header and its claims, and the key that
+// signed it
 const signedOf = ({ headers }: Sent) => {
-  const [, claims = '', key = ''] =
-    /^vapid t=[^.]+\.([^.]+)\.[^,]+, k=(.+)$/u.exec(headers.authorization ?? '') ?? []
-  return { claims: Result.getOrThrow(Base64Url.decodeString(claims)), key }
+  const [, header = '', claims = '', key = ''] =
+    /^vapid t=([^.]+)\.([^.]+)\.[^,]+, k=(.+)$/u.exec(headers.authorization ?? '') ?? []
+  const read = (part: string) => Result.getOrThrow(Base64Url.decodeString(part))
+  return { header: read(header), claims: read(claims), key }
 }
 
 describe('by a browser’s notifications', () => {
@@ -447,9 +466,10 @@ describe('by a browser’s notifications', () => {
       ])
       // The software's public page, twelve hours: nothing of who runs it, nor where
       const rest = `"exp":${at('20:04') / 1000 + 43_200},"sub":"https://github.com/vafanassieff/health"}`
+      const header = '{"alg":"ES256","typ":"JWT"}'
       expect(Arr.map(asked, signedOf)).toStrictEqual([
-        { claims: `{"aud":"https://relay.example",${rest}`, key },
-        { claims: `{"aud":"https://other.example",${rest}`, key },
+        { header, claims: `{"aud":"https://relay.example",${rest}`, key },
+        { header, claims: `{"aud":"https://other.example",${rest}`, key },
       ])
       const words = `{"title":"Bilan du soir","text":"${TEXT}","href":"/?bilan=${DAY}#bilan"}`
       const read = yield* Effect.forEach(Arr.zip([phone, tablet], asked), ([browser, one]) =>
@@ -511,22 +531,43 @@ describe('by a browser’s notifications', () => {
     }).pipe(over(layer))
   })
 
-  test.effect('a draft is confirmed in the app alone: its message leads to the home', () => {
+  // One allowed once is on file until it is taken off, or the coach turned off
+  test.effect.each([
+    { way: APP, urls: [] },
+    { way: NTFY, urls: ['https://ntfy.example/'] },
+  ])('one still on file is sent nothing by another way: $way.kind', ({ way, urls }) => {
+    const { asked, layer } = coachOver(status(201))
+    return Effect.gen(function* () {
+      const coach = yield* Proactive
+      yield* coach.pushKey
+      yield* coach.addDevice((yield* browserAt('https://relay.example/phone')).device)
+      yield* lookedBy(way)
+      expect(Arr.map(asked, ({ url }) => url)).toStrictEqual(urls)
+    }).pipe(over(layer))
+  })
+
+  // Confirmed in the app alone: its message leads to the home
+  test.effect.each([
+    {
+      mode: 'drafts',
+      title: 'Brouillon du coach',
+      href: '/',
+      act: { kind: 'draft', move: { from: DAY, to: addDays(DAY, 1) } },
+    },
+    { mode: 'nudge', title: 'Séance du jour', href: '/semaine', act: { kind: 'link' } },
+  ] as const)('a draft leaves for who asked for them: $mode', ({ act, href, mode, title }) => {
     const { asked, layer } = coachOver(status(201), { morning: RED })
     return Effect.gen(function* () {
       const coach = yield* Proactive
       const phone = yield* browserAt('https://relay.example/phone')
       yield* coach.pushKey
       yield* coach.addDevice(phone.device)
-      yield* coach.save(chosen(PUSH, { mode: 'drafts' }))
+      yield* coach.save(chosen(PUSH, { mode }))
       yield* looksAt('08:00')
       const [message] = yield* coach.queue({ ...FACTS, at: at('08:00'), morning: RED })
-      expect(message?.act).toMatchObject({
-        kind: 'draft',
-        move: { from: DAY, to: addDays(DAY, 1) },
-      })
+      expect(message).toMatchObject({ title, act })
       expect(yield* Effect.forEach(asked, phone.opened)).toStrictEqual([
-        `{"title":"Brouillon du coach","text":"${message?.text ?? ''}","href":"/"}`,
+        `{"title":"${title}","text":"${message?.text ?? ''}","href":"${href}"}`,
       ])
     }).pipe(over(layer))
   })
@@ -591,10 +632,10 @@ describe('what it keeps', () => {
   })
 
   test.effect.each([
-    { which: 'choices' as const, text: 'cut sho' },
-    { which: 'log' as const, text: '[{"reason":"evening"}]' },
-  ])('silences it when it does not read, and stays as it was: $which', ({ which, text }) => {
-    const { asked, layer } = coachOver(status(200))
+    { which: 'choices' as const, file: 'coach.json', text: 'cut sho' },
+    { which: 'log' as const, file: 'proactive-log.json', text: '[{"reason":"evening"}]' },
+  ])('silences it when it does not read, and stays as it was: $file', ({ file, which, text }) => {
+    const { asked, logged, layer } = coachOver(status(200))
     return Effect.gen(function* () {
       const coach = yield* Proactive
       yield* coach.save(chosen(NTFY))
@@ -602,6 +643,9 @@ describe('what it keeps', () => {
       yield* looksAt('20:04')
       expect(asked).toStrictEqual([])
       expect(yield* coach.queue(FACTS)).toStrictEqual([])
+      // The look, then the home
+      const unread = expect.stringContaining(`${file} ne se lit pas`)
+      expect(logged).toStrictEqual([unread, unread])
       expect(yield* Effect.flip(coach.view)).toMatchObject({ _tag: 'Unreadable' })
       expect(yield* textOf(which)).toBe(text)
     }).pipe(over(layer))
