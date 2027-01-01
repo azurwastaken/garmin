@@ -266,13 +266,15 @@ describe('the change of an action', () => {
     ])
   })
 
-  test('tells the side before by what it asked on the first of its days', () => {
+  test('tells the side before by what it asked on the first of its days, after on its last', () => {
     const minutes = Arr.map(heldWeeks(FIVES), (tick) => ({ ...tick, amount: 7 }))
     const low = { ...DOSE, short: 5 }
-    // Its short version lowered a week before the move: that week alone was held with it
+    // Its short version lowered a week before the move: that week alone was held with it. The
+    // fifteen minutes it asked before that fortnight are not said
     const eased = methodOf([{ ...LUNCH, dose: low }], {
       former: [
-        { ...COFFEE, until: '2026-11-29' },
+        { ...COFFEE, dose: { ...DOSE, short: 15 }, until: '2026-11-15' },
+        { ...COFFEE, from: '2026-11-16', until: '2026-11-29' },
         { ...COFFEE, from: '2026-11-30', dose: low },
       ],
     })
@@ -282,6 +284,18 @@ describe('the change of an action', () => {
       {
         before: { dose: { short: 10 }, rate: { done: 5, due: 10 } },
         after: { dose: { short: 5 }, rate: { done: 10, due: 10 } },
+      },
+    ])
+    // Moved, then its short version lowered alone on the 12th of January: after, the one of its
+    // last day
+    const lower = playing({ from: '2027-01-12', cue: LUNCH.cue, dose: low })
+    const later = methodOf([lower], { former: [COFFEE, { ...LUNCH, until: '2027-01-11' }] })
+    expect(
+      Arr.flatMap(reported({ ticks, method: later }).held, ({ changes: some }) => some)
+    ).toMatchObject([
+      {
+        before: { dose: { short: 10 }, rate: { done: 6, due: 10 } },
+        after: { dose: { short: 5 }, rate: { done: 8, due: 10 } },
       },
     ])
   })
