@@ -28,8 +28,8 @@ const goTo = (url: string) =>
 test.effect('come back to before another page shows, it is the one that was never left', () =>
   Effect.gen(function* () {
     const router = yield* Router.Router
-    const { here } = yield* Visits
-    const form = yield* here
+    const { here, shown } = yield* Visits
+    const form = yield* Ref.get(shown)
     yield* router.navigate('/activities')
     assert.notStrictEqual(yield* here, form)
     yield* router.back
@@ -55,20 +55,37 @@ test.effect('left and opened again, it is another, of which a late answer says n
   }).pipe(over(at(FORM)))
 )
 
-test.effect('left and done since, it is found by Back, unless another took its place', () =>
+// The form at the second entry, done once another page shows, then come back to
+const doneSince = Effect.gen(function* () {
+  const { here, done } = yield* Visits
+  yield* goTo(FORM)
+  const form = yield* here
+  yield* goTo('/activities')
+  yield* Ref.update(done, HashMap.set(form, '/nutrition'))
+  yield* (yield* Router.Router).back
+  return form
+})
+
+test.effect('left and done since, it is found by Back', () =>
+  Effect.gen(function* () {
+    const { here } = yield* Visits
+    const form = yield* doneSince
+    assert.strictEqual(yield* here, form)
+  }).pipe(over(at('/')))
+)
+
+test.effect.each([
+  { by: 'another page', url: '/activities' },
+  { by: 'a place in the page before', url: '/#plan' },
+])('left and done since, it is found no more once its entry is taken by $by', ({ url }) =>
   Effect.gen(function* () {
     const router = yield* Router.Router
-    const { here, done } = yield* Visits
-    yield* goTo(FORM)
-    const form = yield* here
-    yield* goTo('/activities')
-    yield* Ref.update(done, HashMap.set(form, '/nutrition'))
-    yield* router.back
-    assert.strictEqual(yield* here, form)
+    const { here } = yield* Visits
+    const form = yield* doneSince
     // A link of the page before, come back to, adds its entry there
     yield* router.back
     yield* shows
-    yield* router.navigate('/#plan')
+    yield* router.navigate(url)
     assert.strictEqual(router.location().index, 1)
     assert.notStrictEqual(yield* here, form)
   }).pipe(over(at('/')))

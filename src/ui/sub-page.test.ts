@@ -179,7 +179,7 @@ const QUESTIONS = [
 ] as const
 const SENT = [...FORMS, ...QUESTIONS]
 
-// The form of a season, and what it asks under it before it deletes
+// The form of a season
 const SEASONS = [
   {
     of: 'a season created',
@@ -197,16 +197,17 @@ const SEASONS = [
     says: 'De 4 à 16 semaines',
     to: '/progression?said=changed',
   },
-  {
-    of: 'a season deleted',
-    url: AppRoute.Season.href({ search: { id: LAKE.id } }),
-    server: filled(seasonsOf, (play) => play.click(button('Supprimer la saison'))),
-    send: Locator.inside(Locator.className('season-kill'), button('Supprimer la saison')),
-    says: 'De 4 à 16 semaines',
-    to: '/progression?said=deleted',
-  },
 ] as const
-const DONE = [...SENT, ...SEASONS]
+// What it asks under it before it deletes: both go with the season
+const DELETED = {
+  of: 'a season deleted',
+  url: AppRoute.Season.href({ search: { id: LAKE.id } }),
+  server: filled(seasonsOf, (play) => play.click(button('Supprimer la saison'))),
+  send: Locator.inside(Locator.className('season-kill'), button('Supprimer la saison')),
+  says: 'De 4 à 16 semaines',
+  to: '/progression?said=deleted',
+} as const
+const DONE = [...SENT, ...SEASONS, DELETED]
 
 // Another page, whose data never come: the form stays on screen a second (PATIENCE of leave.ts)
 const ELSEWHERE = '/activities'
@@ -266,7 +267,7 @@ describe('a form', () => {
     }
   )
 
-  test.effect.each(SENT)(
+  test.effect.each([...SENT, ...SEASONS])(
     'answered, stays as it was until the next page shows, pressed again in vain: $of',
     ({ url, server: of, send, to }) => {
       const { layer, history, server, fill } = appOver(url, of({}))
@@ -275,16 +276,14 @@ describe('a form', () => {
         yield* fill(play)
         const was = drawn(play, page)
         const { writes } = server
+        // Answered after a second, it waits ten for data a minute away, then the next page waits one
         server.write = '1 second'
-        // Longer than a form, then a page, waits for its data
         server.read = '1 minute'
         yield* play.click(send)
-        for (const _ of Arr.range(1, 30)) {
-          if (Arr.isReadonlyArrayNonEmpty(play.root.all(send))) {
-            assert.deepStrictEqual(drawn(play, page), was)
-            yield* play.expect(send).toHaveAttribute('aria-disabled', 'true')
-            yield* play.click(send)
-          }
+        for (const _ of Arr.range(1, 24)) {
+          assert.deepStrictEqual(drawn(play, page), was)
+          yield* play.expect(send).toHaveAttribute('aria-disabled', 'true')
+          yield* play.click(send)
           yield* TestClock.adjust('500 millis')
         }
         yield* play.expect(send).toBeAbsent()
@@ -520,7 +519,7 @@ describe('a form', () => {
         { when: 'not answered', write: '1 hour', refusal: null },
         { when: 'refused', write: '200 millis', refusal: 'boom' },
       ] as const,
-      (way) => Arr.map([...FORMS, ...SEASONS], (form) => ({ ...way, ...form }))
+      (way) => Arr.map([...FORMS, ...SEASONS, DELETED], (form) => ({ ...way, ...form }))
     )
   )(
     'left while it is sent, is come back to as it was, to be sent again, $when: $of',
