@@ -14,6 +14,7 @@ import type { Feature } from '../../features.ts'
 import type { Action, Goal } from '../../goals/goal.ts'
 import { DOSE } from '../../goals/testing.ts'
 import { bodyHistory } from '../../journal/history.ts'
+import { GuidedPlayer } from '../goals/guided-player.ts'
 import { sessionKey } from '../goals/guided.ts'
 import { goalsTrackerOf, heldOn, overOn, PIANO, PLAY, PLAYING, TODAY } from '../goals/testing.ts'
 import { GetBodyHistory } from '../queries/get-body-history.ts'
@@ -46,7 +47,7 @@ const playingWith = (over: Partial<Action>): Goal => ({
 const BRIEF = playingWith({ dose: { ...DOSE, target: 3, short: 1 } })
 
 type Calls = NonNullable<Parameters<typeof apiOf>[0]>
-type Writes = Required<Pick<Calls, 'LogNote' | 'TickAction'>>
+type Writes = Required<Pick<Calls, 'Goals' | 'LogNote' | 'TickAction'>>
 
 const CUT = new Refused({ status: 500, message: 'Coupé.' })
 
@@ -88,6 +89,7 @@ const hostOf = (
   ).pipe(Layer.provide(layer))
   const journal = { notes: Arr.empty<unknown>(), reads: 0 }
   const writes: Writes = {
+    Goals: tracker.calls.Goals,
     TickAction: tracker.calls.TickAction,
     LogNote: (note) =>
       Effect.sync(() => {
@@ -156,8 +158,7 @@ const elsewhere = button('Ailleurs')
 const clock = Locator.className('guided-clock')
 const side = Locator.className('guided-side')
 const end = Locator.className('guided-end')
-const barOf = (card: Locator.Locator) =>
-  Locator.inside(Locator.inside(card, Locator.className('bar')), Locator.tag('i'))
+const bar = Locator.inside(clock, Locator.className('bar'))
 
 const ELSEWHERE = 'Cette séance a déjà été notée ou quittée dans une autre fenêtre.'
 const tickOf = (amount: number, day = TODAY) =>
@@ -197,7 +198,11 @@ describe('a guided session', () => {
         .toHaveText(
           'Pause du milieuCinq minutes pour souffler.04:30Puis reprendre pour 22:30.PausePasser la pauseArrêter'
         )
-      yield* play.expect(barOf(clock)).toHaveAttribute('style', '--share:10%')
+      // Its time says as much
+      yield* play.expect(bar).toHaveAttribute('aria-hidden', 'true')
+      yield* play
+        .expect(Locator.inside(bar, Locator.tag('i')))
+        .toHaveAttribute('style', '--share:10%')
       yield* play.expect(said).toHaveText('Pause du milieu. Cinq minutes pour souffler.')
       yield* play.click(button('Passer la pause'))
       yield* play.expect(timer).toHaveText('22:30')
@@ -211,6 +216,10 @@ describe('a guided session', () => {
       yield* play.expect(leave).toHaveAttribute('href', goalHref(PIANO))
       assert.isFalse(device.awake)
       yield* play.expect(minutes).toHaveValue('45')
+      // A phone’s figures, and no more than the journal takes
+      yield* play.expect(minutes).toHaveAttribute('inputmode', 'decimal')
+      yield* play.expect(minutes).toHaveAttribute('autocomplete', 'off')
+      yield* play.expect(sentence).toHaveAttribute('maxlength', '500')
       yield* play.type(sentence, ' La main gauche suit. ')
       const { reads } = journal
       yield* play.click(note)
@@ -221,6 +230,8 @@ describe('a guided session', () => {
       assert.deepStrictEqual(journal.notes, [{ day: TODAY, text: 'La main gauche suit.' }])
       assert.isAbove(journal.reads, reads)
       assert.isFalse(device.store.has(KEY))
+      // Silent until told otherwise
+      assert.deepStrictEqual(device.beeps, [])
     }).pipe(over(layer))
   })
 
@@ -243,6 +254,7 @@ describe('a guided session', () => {
       yield* again.expect(clock).toHaveText('Concentration35:00Minuteur en pause.ReprendreArrêter')
       yield* TestClock.adjust('5 minutes')
       yield* again.expect(timer).toHaveText('35:00')
+      yield* again.expect(said).toHaveText('')
       assert.isFalse(device.awake)
       yield* again.click(button('Reprendre'))
       yield* again.expect(found).toBeAbsent()
@@ -250,6 +262,31 @@ describe('a guided session', () => {
       yield* again.expect(timer).toHaveText('34:00')
     }).pipe(over(layer))
   })
+
+  test.effect('keeps what is chosen while it runs, and still says that it was found', () => {
+    const { layer } = hostOf()
+    const sound = toggle(/^Signal sonore/u)
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOON)
+      const play = yield* HtmlPlay.make(GuidedPage, { route })
+      yield* play.click(button('Commencer'))
+      yield* TestClock.adjust('5 minutes')
+      yield* play.click(sound)
+      const again = yield* HtmlPlay.make(GuidedPage, { route })
+      yield* again.expect(sound).toBeChecked()
+      yield* again.click(sound)
+      yield* again.expect(sound).toBeChecked(false)
+      yield* again.expect(found).toExist()
+      yield* again.expect(timer).toHaveText('40:00')
+    }).pipe(over(layer))
+  })
+
+  // What the browser kept brings it back, not what the page showed
+  test.effect('starts over with « Back »', () =>
+    Effect.sync(() => {
+      assert.isFalse(GuidedPlayer.definition.restore)
+    })
+  )
 
   test.effect('is another session at another address', () => {
     const { layer } = hostOf()
@@ -311,6 +348,43 @@ describe('a guided session', () => {
       yield* play.focus(elsewhere)
       yield* TestClock.adjust('1 second')
       yield* play.expect(heading('3 min · Jouer')).toExist()
+      yield* play.expect(elsewhere).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('leaves it there when its note is refused, and has it again once it is back', () => {
+    const first = cutFirst(2)
+    const { layer } = hostOf(PLAYING, {
+      kept: overOn(TODAY),
+      calls: ({ TickAction }) => ({
+        TickAction: (tick) => Effect.delay(first(TickAction(tick)), '1 second'),
+      }),
+    })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(EVENING)
+      const play = yield* HtmlPlay.make(Tab, { at: 'session' })
+      yield* play.click(note)
+      yield* play.focus(elsewhere)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(alert).toHaveText('Coupé.')
+      yield* play.expect(elsewhere).toBeFocused()
+      yield* play.focus(sentence)
+      yield* play.click(note)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(minutes).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('leaves it there when another window holds its clock', () => {
+    const { layer } = hostOf()
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(NOON)
+      const play = yield* HtmlPlay.make(Tab, { at: 'session' })
+      yield* play.click(button('Commencer'))
+      yield* play.focus(elsewhere)
+      yield* HtmlPlay.make(GuidedPage, { route })
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(Locator.text('Minuteur en pause.')).toExist()
       yield* play.expect(elsewhere).toBeFocused()
     }).pipe(over(layer))
   })
@@ -415,6 +489,7 @@ describe('a guided session', () => {
     { of: 'an action counted in pages', goal: playingWith({ dose: { ...DOSE, unit: 'pages' } }) },
     { of: 'an action without a length', goal: playingWith({ dose: null }) },
     { of: 'a goal alone', goal: PLAYING, search: { goal: PIANO } },
+    { of: 'an action alone', goal: PLAYING, search: { action: PLAY } },
   ])('is not there for $of', ({ goal, search = { goal: PIANO, action: PLAY } }) =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(GuidedPage, { route: AppRoute.Guided({ search }) })
@@ -435,6 +510,7 @@ describe('the minutes of a guided session', () => {
       yield* play.expect(sentence).toBeAbsent()
       yield* play.click(note)
       yield* play.expect(end).toHaveText('Séance notée20 min · JouerRetour')
+      yield* play.expect(Locator.inside(end, Locator.className('dose-text'))).toBeAbsent()
       assert.deepStrictEqual(tracker.called, [tickOf(20)])
       assert.deepStrictEqual(journal.notes, [])
     }).pipe(over(layer))
@@ -559,6 +635,27 @@ describe('the minutes of a guided session', () => {
       yield* play
         .expect(Locator.className('dose-complete'))
         .toHaveText('Sauvé · 20 minLa journée compte.')
+    }).pipe(over(layer))
+  })
+
+  test.effect('says it is noted once the goals are read again', () => {
+    let reads = 0
+    const { layer } = hostOf(PLAYING, {
+      kept,
+      calls: ({ Goals }) => ({
+        Goals: () => {
+          reads += 1
+          return reads === 1 ? Goals() : Effect.delay(Goals(), '1 second')
+        },
+      }),
+    })
+    return Effect.gen(function* () {
+      yield* TestClock.setTime(EVENING)
+      const play = yield* HtmlPlay.make(GuidedPage, { route })
+      yield* play.click(note)
+      yield* play.expect(note).toHaveAttribute('aria-disabled', 'true')
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(heading('20 min · Jouer')).toExist()
     }).pipe(over(layer))
   })
 

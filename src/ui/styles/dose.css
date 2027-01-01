@@ -1,5 +1,5 @@
 /* --- An action of a goal. First its dose of the day, the same on the home and on its goal's card
-   (goals/dose-entry.ts): what it asks, its two buttons, another amount and the timer, then what was
+   (goals/dose-entry.ts): what it asks, its two buttons, another amount and its session, then what was
    noted. Then the rest of the card. Its own width decides its lines, not the screen's: a phone's
    sheet, a tile of the board, a page's column --- */
 .dose-box {
@@ -382,7 +382,7 @@ h3 + .dose-inside {
   width: 12px;
   height: 12px;
 }
-/* A step of its dose to take or leave, out of the way of a timer */
+/* A step of its dose to take or leave, out of the way of what is noted */
 .dose-suggestion {
   display: flex;
   flex-wrap: wrap;

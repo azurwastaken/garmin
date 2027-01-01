@@ -58,6 +58,8 @@ describe('the clock of a session', () => {
         T0 + minutes * MIN
       )
     expect(at(22)).toStrictEqual({ part: 'work', total: 2700, left: 1380, worked: 1320 })
+    // A second counts once it is whole
+    expect(at(22 + 0.9 / 60)).toStrictEqual(at(22))
     expect(at(22.5)).toStrictEqual({ part: 'rest', total: 300, left: 300, worked: 1350 })
     expect(at(27)).toStrictEqual({ part: 'rest', total: 300, left: 30, worked: 1350 })
     expect(at(27.5)).toStrictEqual({ part: 'work', total: 2700, left: 1350, worked: 1350 })
@@ -151,7 +153,7 @@ describe('the clock of a session', () => {
     expect(minutesOf(half, 59_999, 20)).toBeNull()
     expect(minutesOf(half, MIN, 0)).toBe(1)
     // Over what its day holds: a tick is the day's total
-    expect(minutesOf(half, 22.5 * MIN, 20.1)).toBe(42.6)
+    expect(minutesOf(half, 22.5 * MIN, 2.01)).toBe(24.51)
   })
 })
 

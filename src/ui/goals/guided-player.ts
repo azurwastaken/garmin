@@ -337,7 +337,7 @@ const Breathing = (h: H, cycle: Cycle, worked: number, moves: boolean) => {
     .key('breath')
     .class('guided-breath')
     .children(
-      h.i.attr('aria-hidden', 'true').style({ '--size': `${moves ? 0.65 + 0.35 * size : 1}` }),
+      h.i.style({ '--size': `${moves ? 0.65 + 0.35 * size : 1}` }),
       h.div(
         h.strong.attr('aria-live', 'polite').children(word),
         h.span.attr('aria-hidden', 'true').children(`${left} s`)
@@ -611,6 +611,8 @@ const GuidedPlayerNoDeps = Html.component({
     const key = keyOf(exercise)
     const act = (move: Move, over = session) => Act.make({ key, kept, session: over, move })
     const unlessAway = <A>(focus: A) => ($.model.away ? [] : [focus])
+    const refused = (reason: string, over: Partial<typeof $.model>) =>
+      $.evolve({ ...over, write: WriteJson.Refused({ reason }) }).run(...unlessAway(focusMinutes))
     return PlayerMessage.match(message, {
       Found: (seen) =>
         $.evolve({ ...seen, session: seen.session ?? session, found: seen.session !== null }),
@@ -639,7 +641,7 @@ const GuidedPlayerNoDeps = Html.component({
         const next = { ...session, ...over }
         return $.evolve({ session: next }).run(
           ...(session.stage._tag === 'Ready' ? [] : [act('look', next)]),
-          ...(over.chime === true ? [UnlockSound.make()] : [])
+          UnlockSound.make()
         )
       },
       ChangedReducedMotion: ({ reduced }) => $.evolve({ reduced }),
@@ -668,7 +670,7 @@ const GuidedPlayerNoDeps = Html.component({
                 action: exercise.action,
                 day,
                 amount,
-                sentence: $.props.journal && sentence !== '' ? sentence : null,
+                sentence: sentence === '' ? null : sentence,
                 kept: isWritten ? [kept, null] : [kept],
                 sent,
               }).pipe(
@@ -688,14 +690,8 @@ const GuidedPlayerNoDeps = Html.component({
       SucceededNote: ({ amount }) =>
         $.evolve({ kept: null, write: WriteJson.Noted({ amount }) }).run(...unlessAway(focusTitle)),
       // What to send again is what was sent, or what its day holds since: no longer what was typed
-      FailedNote: ({ reason }) =>
-        $.evolve({ typed: null, write: WriteJson.Refused({ reason }) }).run(
-          ...unlessAway(focusMinutes)
-        ),
-      FoundElsewhere: (before) =>
-        $.evolve({ ...before, write: WriteJson.Refused({ reason: ELSEWHERE }) }).run(
-          ...unlessAway(focusMinutes)
-        ),
+      FailedNote: ({ reason }) => refused(reason, { typed: null }),
+      FoundElsewhere: (before) => refused(ELSEWHERE, before),
       MovedFocus: ({ away }) => $.evolve({ away }),
     })
   },
