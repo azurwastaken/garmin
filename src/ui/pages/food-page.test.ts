@@ -24,6 +24,7 @@ import {
   YOGHURT,
 } from '../food/testing.ts'
 import { AppRoute } from '../routes.ts'
+import { drawn } from '../testing.ts'
 
 import { FoodPage } from './food-page.ts'
 
@@ -699,6 +700,13 @@ describe('what leads to a page of its own', () => {
       yield* play
         .expect(Locator.inside(ways, link('Voir le poids et les mesures')))
         .toHaveAttribute('href', '/nutrition')
+      yield* play.click(button('Ajouter un aliment au dîner'))
+      assert.deepStrictEqual(drawn(play, ways), [
+        'Ajouter un repas',
+        '‹scan-barcode› Code-barres',
+        '‹repeat-2› Reprendre un repas',
+        '‹scale› Voir le poids et les mesures',
+      ])
     }).pipe(over(layer))
   })
 
@@ -726,6 +734,20 @@ describe('what leads to a page of its own', () => {
     return Effect.gen(function* () {
       const past = yield* page(YESTERDAY)
       yield* past.expect(again).toHaveCount(1)
+      assert.deepStrictEqual(Arr.take(drawn(past, Locator.className('food-meal-block')), 12), [
+        'Petit-déjeuner',
+        '167 kcal',
+        'Yaourt nature125 g',
+        '78 kcal',
+        '‹pencil›',
+        '‹trash-2›',
+        'Banane100 g',
+        '89 kcal',
+        '‹pencil›',
+        '‹trash-2›',
+        '‹plus› Ajouter',
+        '‹repeat-2› Refaire ce repas',
+      ])
       yield* past
         .expect(link('Refaire ce repas : Petit-déjeuner'))
         .toHaveAttribute('href', `/repas/${YESTERDAY}/refaire/breakfast`)
@@ -754,7 +776,7 @@ describe('what was just done', () => {
     const { layer } = appOver(url, diaryOf([]))
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.expect(notice).toHaveText(says)
+      assert.deepStrictEqual(drawn(play, notice), [`‹circle-check› ${says}`])
       yield* play.expect(notice).toHaveAttributes({ role: 'status', tabindex: '-1', autofocus: '' })
     }).pipe(over(layer))
   })

@@ -11,6 +11,7 @@ import { Refused } from '../../api/rpcs.ts'
 import type { Entry } from '../../nutrition/measure.ts'
 import { appOver, follow, opened } from '../food/testing.ts'
 import { BEFORE, LATEST, OLDEST, TODAY, weightOf } from '../nutrition/testing.ts'
+import { drawn } from '../testing.ts'
 
 // A day's sheet of measurements, through the whole app: its form, what becomes of it, its erasing
 
@@ -37,6 +38,7 @@ const ERASE = button('Effacer les mesures du 28 décembre')
 const ERASE_ALL = button('Effacer les 8 mesures')
 
 type Play = Effect.Success<typeof opened>
+const pageOf = (play: Play) => drawn(play, Locator.tag('main'))
 
 // The eight fields, in the order they are asked
 const NAMES = [
@@ -73,7 +75,16 @@ describe('the form', () => {
       yield* follow(play, link('Noter des mesures'))
       yield* play.expect(TITLE).toExist()
       assert.strictEqual(play.root.head().title, 'Noter les mesures · Health')
-      yield* play.expect(Locator.className('lead')).toHaveText('Une seule fiche par jour')
+      assert.deepStrictEqual(pageOf(play), [
+        'Noter les mesures',
+        'Une seule fiche par jour',
+        'Jour',
+        'En centimètres',
+        'Renseigne seulement les mesures que tu as prises.',
+        ...NAMES,
+        '‹check› Enregistrer',
+        '‹arrow-left› Annuler',
+      ])
       yield* play.expect(DAY).toHaveValue(TODAY)
       yield* play.expect(DAY).toHaveAttributes({ type: 'date', max: TODAY })
       yield* shows(play, NONE)
@@ -98,6 +109,10 @@ describe('the form', () => {
     return Effect.gen(function* () {
       const play = yield* opened
       yield* shows(play, ['77', '93', '111', '30,5', '31', '53,5', '54,5', '94'])
+      assert.deepStrictEqual(Arr.takeRight(pageOf(play), 2), [
+        '‹arrow-left› Annuler',
+        '‹trash-2› Effacer les mesures du 28 décembre',
+      ])
       yield* play.type(WAIST, '76,5')
       yield* play.type(HIPS, '')
       // Noted meanwhile in another window
@@ -316,8 +331,8 @@ describe('saving', () => {
 })
 
 describe('erasing a day', () => {
-  const ASKED =
-    '28 décembre 2026Effacer les 8 mesures du 28 décembre ?Seules les mensurations de ce jour seront effacées. Tes pesées et les autres dates resteront intactes.'
+  const ALONE =
+    'Seules les mensurations de ce jour seront effacées. Tes pesées et les autres dates resteront intactes.'
 
   test.effect('asks in the form’s place, then gives it back as it was typed', () => {
     const { layer, erased } = appOver(NOTE, weightOf({ sheets: [LATEST] }))
@@ -327,13 +342,25 @@ describe('erasing a day', () => {
       yield* play.click(ERASE)
       yield* play.expect(title('Mensurations')).toExist()
       assert.strictEqual(play.root.head().title, 'Mensurations · Health')
-      yield* play.expect(Locator.className('lead')).toHaveText('Une seule fiche par jour')
       // The values on file, not those typed
-      yield* play
-        .expect(question)
-        .toHaveText(
-          `${ASKED}Mesures concernéesTaille 77 cmPoitrine 93 cmÉpaules 111 cmBras gauche 30,5 cmBras droit 31 cmCuisse gauche 53,5 cmCuisse droite 54,5 cmHanches 94 cmAnnulerEffacer les 8 mesures`
-        )
+      assert.deepStrictEqual(pageOf(play), [
+        'Mensurations',
+        'Une seule fiche par jour',
+        '‹calendar-days› 28 décembre 2026',
+        'Effacer les 8 mesures du 28 décembre ?',
+        ALONE,
+        'Mesures concernées',
+        'Taille 77 cm',
+        'Poitrine 93 cm',
+        'Épaules 111 cm',
+        'Bras gauche 30,5 cm',
+        'Bras droit 31 cm',
+        'Cuisse gauche 53,5 cm',
+        'Cuisse droite 54,5 cm',
+        'Hanches 94 cm',
+        'Annuler',
+        '‹trash-2› Effacer les 8 mesures',
+      ])
       yield* play
         .expect(HtmlLocator.role('group', { name: 'Effacer les 8 mesures du 28 décembre ?' }))
         .toExist()
@@ -390,11 +417,18 @@ describe('erasing a day', () => {
         .expect(Locator.inside(question, alert))
         .toHaveText('Cette fiche a changé entre-temps. Voici ses valeurs actuelles.')
       // Laid out, without their fold
-      yield* play
-        .expect(question)
-        .toHaveText(
-          /^28 décembre 2026Effacer les 2 mesures du 28 décembre \?.*Taille 76 cmHanches 95 cmAnnulerEffacer les 2 mesures$/u
-        )
+      assert.deepStrictEqual(pageOf(play), [
+        'Mensurations',
+        'Une seule fiche par jour',
+        '‹calendar-days› 28 décembre 2026',
+        'Effacer les 2 mesures du 28 décembre ?',
+        '‹history› Cette fiche a changé entre-temps. Voici ses valeurs actuelles.',
+        ALONE,
+        'Taille 76 cm',
+        'Hanches 95 cm',
+        'Annuler',
+        '‹trash-2› Effacer les 2 mesures',
+      ])
       yield* play.expect(Locator.tag('details')).toBeAbsent()
       yield* play.expect(KEEP).toBeFocused()
       assert.deepStrictEqual(server.sheets, [now, BEFORE])

@@ -11,6 +11,7 @@ import { Refused } from '../../api/rpcs.ts'
 import { DEFAULT_PLAN } from '../../nutrition/plan.ts'
 import { appOver, follow, opened } from '../food/testing.ts'
 import { weightOf } from '../nutrition/testing.ts'
+import { drawn } from '../testing.ts'
 
 // The bounds of the gain under way put right, through the whole app
 
@@ -33,12 +34,17 @@ describe('the form', () => {
       yield* follow(play, HtmlLocator.role('link', { name: 'Modifier la phase' }))
       yield* play.expect(TITLE).toExist()
       assert.strictEqual(play.root.head().title, 'Phase de poids · Health')
-      yield* play.expect(Locator.className('lead')).toHaveText('Modifier la phase du plan')
-      yield* play
-        .expect(Locator.className('plate-form'))
-        .toHaveText(
-          'Prise de poidsVariation prévue en kg par semaineMinimumMaximumLa tendance sera comparée à cet intervalle.EnregistrerAnnuler'
-        )
+      assert.deepStrictEqual(drawn(play, Locator.tag('main')), [
+        'Phase de poids',
+        'Modifier la phase du plan',
+        'Prise de poids',
+        'Variation prévue en kg par semaine',
+        'Minimum',
+        'Maximum',
+        'La tendance sera comparée à cet intervalle.',
+        '‹check› Enregistrer',
+        '‹arrow-left› Annuler',
+      ])
       yield* play.expect(MIN).toHaveValue('0,15')
       yield* play.expect(MAX).toHaveValue('0,25')
       yield* play.type(MAX, '0,3')

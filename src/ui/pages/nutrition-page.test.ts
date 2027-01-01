@@ -15,7 +15,7 @@ import { TURNING } from '../../nutrition/testing.ts'
 import { dailyWeighIns } from '../../nutrition/trend.ts'
 import { eatenBefore, LATEST, viewOn, weighed } from '../nutrition/testing.ts'
 import { AppRoute } from '../routes.ts'
-import { apiOf } from '../testing.ts'
+import { apiOf, drawn } from '../testing.ts'
 
 import { NutritionPage } from './nutrition-page.ts'
 
@@ -177,11 +177,16 @@ describe('NutritionPage', () => {
       yield* play
         .expect(Locator.inside(Locator.className('weight-hero'), Locator.className('status')))
         .toBeAbsent()
-      yield* play
-        .expect(Locator.className('weight-plan'))
-        .toHaveText(
-          'Prise de poidsDans le rythmeTendance +0,2 kg / sem.Intervalle du plan · +0,15 à +0,25 kg par semaineJusqu’au 30 avril, encore 97 jours.Ensuite, maintien du 1er mai au 30 juin.Vers 70 kg. Convenu le 20 décembre 2026 avec le coach.Modifier la phase'
-        )
+      assert.deepStrictEqual(drawn(play, Locator.className('weight-plan')), [
+        '‹scale› Prise de poids',
+        'Dans le rythme',
+        'Tendance +0,2 kg / sem.',
+        'Intervalle du plan · +0,15 à +0,25 kg par semaine',
+        'Jusqu’au 30 avril, encore 97 jours.',
+        'Ensuite, maintien du 1er mai au 30 juin.',
+        'Vers 70 kg. Convenu le 20 décembre 2026 avec le coach.',
+        '‹pencil› Modifier la phase',
+      ])
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Modifier la phase' }))
         .toHaveAttribute('href', '/nutrition/phase')
@@ -381,11 +386,14 @@ describe('the last weigh-in', () => {
         90,
         measured({ day: '2026-12-04', waist: 77, hips: 94 })
       ).play
-      yield* play
-        .expect(card)
-        .toHaveText(
-          'Dernière pesée9 décembre · WithingsPoids 68,2 kgMasse grasse 18,5 %Mensurations 2 mesures · 4 décembreProtéines 12 jours de repas notés'
-        )
+      assert.deepStrictEqual(drawn(play, card), [
+        'Dernière pesée',
+        '9 décembre · Withings',
+        'Poids 68,2 kg',
+        'Masse grasse 18,5 %',
+        'Mensurations 2 mesures · 4 décembre‹chevron-right›',
+        'Protéines 12 jours de repas notés‹chevron-right›',
+      ])
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Mensurations 2 mesures · 4 décembre' }))
         .toHaveAttribute('href', '/nutrition/mensurations')

@@ -19,6 +19,7 @@ import {
   YESTERDAY,
   YOGHURT,
 } from '../food/testing.ts'
+import { drawn } from '../testing.ts'
 
 // A food of the diary put right, through the whole app: its form, what becomes of it, the ways out of it
 
@@ -50,6 +51,7 @@ const linesOf = ({ root }: Shown, part: Locator.Locator) =>
   )
 const PORTION = Locator.className('plate-portion')
 const LOST = Locator.className('plate-lost')
+const PAGE = Locator.tag('main')
 
 // 80 g of them now, put right in another window
 const ELSEWHERE = { ...OATS, amount: 80, kcal: 304, carb_g: 52, protein_g: 9.6, fat_g: 6.4 }
@@ -63,30 +65,40 @@ describe('the form', () => {
       yield* follow(play, link('Corriger : Flocons d’avoine'))
       yield* play.expect(TITLE).toExist()
       assert.strictEqual(play.root.head().title, 'Corriger un aliment · Health')
-      yield* play.expect(Locator.className('lead')).toHaveText('Petit-déjeuner · Aujourd’hui')
-      yield* play
-        .expect(HtmlLocator.role('heading', { name: 'Flocons d’avoine', level: 2 }))
-        .toExist()
+      assert.deepStrictEqual(drawn(play, PAGE), [
+        'Corriger un aliment',
+        'Petit-déjeuner · Aujourd’hui',
+        'Flocons d’avoine',
+        'Quantité mangée (g)',
+        'Pour 100 g',
+        'Énergie (kcal)',
+        'Protéines (g)',
+        'Glucides (g)',
+        'Lipides (g)',
+        '‹check› Enregistrer',
+        '‹arrow-left› Annuler',
+        'Pour ta portion',
+        'Énergie 190 kcal',
+        'Protéines 6 g',
+        'Glucides 32,5 g',
+        'Lipides 4 g',
+        'Les valeurs suivent la quantité mangée.',
+      ])
       yield* play.expect(AMOUNT).toHaveValue('50')
       // For 100 g, from what 50 g hold
       yield* play.expect(KCAL).toHaveValue('380')
       yield* play.expect(PROTEIN).toHaveValue('12')
       yield* play.expect(CARB).toHaveValue('65')
       yield* play.expect(FAT).toHaveValue('8')
+      // The portion's follow the amount, to the tenth
+      yield* play.type(AMOUNT, '58')
       assert.deepStrictEqual(linesOf(play, PORTION), [
-        'Énergie 190 kcal',
-        'Protéines 6 g',
-        'Glucides 32,5 g',
-        'Lipides 4 g',
+        'Énergie 220,4 kcal',
+        'Protéines 7 g',
+        'Glucides 37,7 g',
+        'Lipides 4,6 g',
       ])
-      // They follow the amount
       yield* play.type(AMOUNT, '60')
-      assert.deepStrictEqual(linesOf(play, PORTION), [
-        'Énergie 228 kcal',
-        'Protéines 7,2 g',
-        'Glucides 39 g',
-        'Lipides 4,8 g',
-      ])
       yield* play.submit(AMOUNT)
       yield* play.expect(notice).toHaveText('Aliment corrigé.')
       yield* play
@@ -142,6 +154,7 @@ describe('the form', () => {
         yield* play
           .expect(Locator.inside(form, Locator.tag('input')))
           .toHaveCount(field === null ? 4 : 5)
+        yield* play.expect(Locator.text('Les valeurs suivent')).toHaveCount(field === null ? 0 : 1)
         if (field !== null) {
           yield* play.expect(HtmlLocator.label(field)).toExist()
         }
@@ -173,9 +186,10 @@ describe('the form', () => {
     const { layer, edited } = appOver(EDIT, diaryOf([unknown]))
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play
-        .expect(MISSING)
-        .toHaveText('Il manque l’énergie. Recopie les valeurs de l’étiquette.')
+      assert.include(
+        drawn(play, PAGE),
+        '‹circle-alert› Il manque l’énergie. Recopie les valeurs de l’étiquette.'
+      )
       yield* play.type(PROTEIN, '12')
       yield* play.submit(AMOUNT)
       yield* play.expect(alert).toHaveText('Complète les valeurs à partir de l’étiquette.')
@@ -236,19 +250,37 @@ describe('a food changed in another window', () => {
       yield* play.expect(AMOUNT).toHaveValue('80')
       yield* play.expect(KCAL).toHaveValue('380')
       yield* play.expect(FAT).toHaveValue('')
-      assert.deepStrictEqual(linesOf(play, PORTION), [
-        'Énergie 304 kcal',
-        'Protéines 9,6 g',
-        'Glucides 52 g',
-        'Lipides – g',
-      ])
-      yield* play.expect(LOST).toHaveText(/^Revoir ma saisie.*Pour 100\s?g/u)
-      assert.deepStrictEqual(linesOf(play, LOST), [
+      yield* play
+        .expect(Locator.inside(LOST, Locator.tag('details')))
+        .toHaveAttribute('open', false)
+      assert.deepStrictEqual(drawn(play, PAGE), [
+        'Corriger un aliment',
+        'Petit-déjeuner · Aujourd’hui',
+        'Flocons d’avoine',
+        '‹history›',
+        'Cet aliment a changé entre-temps.',
+        'Voici ses valeurs actuelles. Ta saisie n’a pas été enregistrée.',
+        'Revoir ma saisie',
         'Quantité mangée 60 g',
+        'Pour 100 g',
         'Énergie 375 kcal',
         'Protéines 12 g',
         'Glucides 65 g',
         'Lipides 7 g',
+        'Quantité mangée (g)',
+        'Pour 100 g',
+        'Énergie (kcal)',
+        'Protéines (g)',
+        'Glucides (g)',
+        'Lipides (g)',
+        '‹check› Enregistrer',
+        '‹arrow-left› Annuler',
+        'Pour ta portion',
+        'Énergie 304 kcal',
+        'Protéines 9,6 g',
+        'Glucides 52 g',
+        'Lipides – g',
+        'Les valeurs suivent la quantité mangée.',
       ])
       assert.strictEqual(edited.length, 1)
       assert.deepStrictEqual(history.entries(), [EDIT])
@@ -280,6 +312,34 @@ describe('a food changed in another window', () => {
       assert.strictEqual(linesOf(play, LOST)[0], 'Quantité mangée 70 g')
     }).pipe(over(layer))
   })
+
+  test.effect.each([
+    { of: 'portions', unit: 'portion', amount: 1, typed: ['Quantité mangée 2 portions'] },
+    { of: 'whole', unit: null, amount: null, typed: [] },
+  ])(
+    'gives what was typed as the food is counted, what was left unknown too: $of',
+    ({ unit, amount, typed }) => {
+      const soup = entry({ name: 'Soupe', unit, amount, kcal: 90, fat_g: null })
+      const { layer, server } = appOver(addressOf(soup.id), diaryOf([soup]))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        if (unit !== null) {
+          yield* play.type(HtmlLocator.label('Quantité mangée (portions)'), '2')
+        }
+        yield* play.type(KCAL, '95')
+        server.rows = [{ ...soup, kcal: 100 }]
+        yield* play.submit(KCAL)
+        yield* play.expect(alert).toExist()
+        assert.deepStrictEqual(linesOf(play, LOST), [
+          ...typed,
+          'Énergie 95 kcal',
+          'Protéines 10 g',
+          'Glucides 10 g',
+          'Lipides – g',
+        ])
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect('is gone, maybe: its day, read again, says so', () => {
     const { layer, server, edited } = appOver(EDIT, diaryOf([OATS]))

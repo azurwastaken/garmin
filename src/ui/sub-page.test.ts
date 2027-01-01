@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Effect, Result } from 'effect'
+import { Array as Arr, Effect, Result } from 'effect'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { HtmlLocator } from 'effect/ui/html/testing'
@@ -40,7 +40,8 @@ const diary = (calls: Calls) =>
   diaryOf([OATS, YOGHURT], {}, { FindProduct: () => Effect.succeed(PRODUCT), ...calls })
 const weight = (calls: Calls) => weightOf({ sheets: [LATEST] }, calls)
 
-// Each form: how it is filled, then sent, the call it makes, and where it goes once answered
+// Each form: how it is filled, then sent, the call it makes, how many figures it asks for, and where it goes
+// once answered
 const FORMS = [
   {
     of: 'a food put right',
@@ -49,6 +50,7 @@ const FORMS = [
     fill: (play: Play) => play.type(AMOUNT, '60'),
     send: button('Enregistrer'),
     call: 'EditFood',
+    figures: 5,
     to: '/repas?said=edited',
   },
   {
@@ -58,6 +60,7 @@ const FORMS = [
     fill: () => Effect.void,
     send: button('Refaire ce repas'),
     call: 'RepeatMeal',
+    figures: 0,
     to: '/repas?said=repeated&meal=breakfast',
   },
   {
@@ -72,6 +75,7 @@ const FORMS = [
       }),
     send: button('Ajouter au repas'),
     call: 'LogFood',
+    figures: 5,
     to: '/repas?said=added',
   },
   {
@@ -81,6 +85,7 @@ const FORMS = [
     fill: (play: Play) => play.type(field('Maximum'), '0,3'),
     send: button('Enregistrer'),
     call: 'SetGain',
+    figures: 2,
     to: '/nutrition',
   },
   {
@@ -90,6 +95,7 @@ const FORMS = [
     fill: (play: Play) => play.type(field('Taille'), '76'),
     send: button('Enregistrer'),
     call: 'SaveMeasurements',
+    figures: 8,
     to: '/nutrition/mensurations?said=saved',
   },
   {
@@ -99,6 +105,7 @@ const FORMS = [
     fill: (play: Play) => play.click(button('Effacer les mesures du 28 décembre')),
     send: button('Effacer les 8 mesures'),
     call: 'EraseMeasurements',
+    figures: 0,
     to: `/nutrition/mensurations?day=${LATEST.day}&said=erased`,
   },
 ] as const
@@ -178,6 +185,29 @@ describe('a form', () => {
         yield* play.expect(send).toBeAbsent()
         // What was typed went with it: a form left as it was goes back, and says nothing
         assert.strictEqual(history.entries()[history.index()], to)
+      }).pipe(over(layer))
+    }
+  )
+})
+
+describe('a form of figures', () => {
+  const form = Locator.inside(Locator.tag('main'), Locator.tag('form'))
+  // All but a date's
+  const figures = Locator.inside(form, Locator.and(Locator.tag('input'), Locator.attr('inputmode')))
+
+  test.effect.each(Arr.filter(FORMS, ({ figures: count }) => count > 0))(
+    'asks for numbers alone, and says itself what is wrong with them: $of',
+    ({ url, server, fill, figures: count }) => {
+      const { layer } = appOver(url, server({}))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* fill(play)
+        yield* play.expect(figures).toHaveCount(count)
+        for (const one of play.root.all(figures)) {
+          assert.deepInclude(one.attrs, { inputmode: 'decimal', autocomplete: 'off' })
+        }
+        // Without it, the browser would stop the press before the form is heard
+        yield* play.expect(form).toHaveAttribute('novalidate', '')
       }).pipe(over(layer))
     }
   )

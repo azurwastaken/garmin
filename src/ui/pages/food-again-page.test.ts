@@ -20,6 +20,7 @@ import {
   YESTERDAY,
   YOGHURT,
 } from '../food/testing.ts'
+import { drawn } from '../testing.ts'
 
 // A past meal copied into today's, through the whole app: what it lists, what becomes of it, its refusals
 
@@ -44,22 +45,17 @@ describe('a past meal', () => {
       yield* follow(play, link('Reprendre un repas'))
       yield* play.expect(title('Petit-déjeuner')).toExist()
       assert.strictEqual(play.root.head().title, 'Petit-déjeuner · Health')
-      yield* play.expect(Locator.className('lead')).toHaveText('Mercredi 9 décembre')
-      yield* play
-        .expect(Locator.inside(PAPER, Locator.className('kicker')))
-        .toHaveText('Hier · 8 h 30')
-      yield* play
-        .expect(HtmlLocator.role('heading', { name: 'Yaourt nature et banane', level: 2 }))
-        .toExist()
-      assert.deepStrictEqual(
-        Arr.map(play.root.all(Locator.inside(PAPER, Locator.className('game-stat'))), (line) =>
-          Locator.textOf(line)
-        ),
-        ['Yaourt nature 125 g', 'Banane 100 g']
-      )
-      yield* play
-        .expect(Locator.inside(PAPER, Locator.className('note')))
-        .toHaveText('Copier les mêmes quantités dans le petit-déjeuner d’aujourd’hui.')
+      assert.deepStrictEqual(drawn(play, Locator.tag('main')), [
+        'Petit-déjeuner',
+        'Mercredi 9 décembre',
+        '‹history› Hier · 8 h 30',
+        'Yaourt nature et banane',
+        'Yaourt nature 125 g',
+        'Banane 100 g',
+        'Copier les mêmes quantités dans le petit-déjeuner d’aujourd’hui.',
+        '‹repeat-2› Refaire ce repas',
+        '‹arrow-left› Annuler',
+      ])
       yield* play.submit(AGAIN)
       yield* play.expect(notice).toHaveText('Petit-déjeuner recopié pour aujourd’hui.')
       assert.deepStrictEqual(repeated, [{ day: YESTERDAY, meal: 'breakfast' }])

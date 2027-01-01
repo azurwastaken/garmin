@@ -7,6 +7,7 @@ import { Locator } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import { appOver, opened } from '../food/testing.ts'
 import { eatenBefore, TODAY, weightOf } from '../nutrition/testing.ts'
+import { drawn } from '../testing.ts'
 
 // The proteins eaten over the 28 days before today, through the whole app
 
@@ -25,12 +26,16 @@ describe('the proteins', () => {
       yield* play.expect(HtmlLocator.role('heading', { name: 'Protéines', level: 1 })).toExist()
       assert.strictEqual(play.root.head().title, 'Protéines · Health')
       // Today, not over yet, is left out
-      yield* play.expect(Locator.className('lead')).toHaveText('Du 30 novembre au 27 décembre')
-      yield* play
-        .expect(paper)
-        .toHaveText(
-          `Les 28 derniers joursMoyenne des jours notésMoyenne par jour 96 g12 jours de repas notés. Les 16 autres jours ne comptent pas dans la moyenne.${COUNTS}`
-        )
+      assert.deepStrictEqual(drawn(play, Locator.tag('main')), [
+        'Protéines',
+        'Du 30 novembre au 27 décembre',
+        '‹utensils› Les 28 derniers jours',
+        'Moyenne des jours notés',
+        'Moyenne par jour 96 g',
+        '12 jours de repas notés. Les 16 autres jours ne comptent pas dans la moyenne.',
+        'Une journée compte si les protéines sont indiquées pour chaque aliment et si le total atteint au moins 50 % des calories prévues hors séance.',
+        '‹arrow-left› Retour au poids',
+      ])
       yield* play
         .expect(HtmlLocator.role('link', { name: 'Retour au poids' }))
         .toHaveAttribute('href', '/nutrition')

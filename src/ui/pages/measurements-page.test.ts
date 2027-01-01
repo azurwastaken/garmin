@@ -10,6 +10,7 @@ import { over } from '../../../test/over.ts'
 import type { Entry } from '../../nutrition/measure.ts'
 import { appOver, follow, opened } from '../food/testing.ts'
 import { BEFORE, LATEST, OLDEST, weightOf } from '../nutrition/testing.ts'
+import { drawn } from '../testing.ts'
 
 // The body's measurements, through the whole app: the last sheet, a part over time, what was just done
 
@@ -20,7 +21,7 @@ const title = (name: string) => HtmlLocator.role('heading', { name, level: 1 })
 const link = (name: string | RegExp) => HtmlLocator.role('link', { name })
 const lead = Locator.className('lead')
 const notice = Locator.className('plate-done')
-const cards = Locator.className('card')
+const PAGE = Locator.tag('main')
 const rows = Locator.inside(Locator.className('plate-rows'), Locator.tag('a'))
 
 interface Shown {
@@ -32,8 +33,11 @@ const textsOf = ({ root }: Shown, at: Locator.Locator) =>
 const linksOf = ({ root }: Shown, at: Locator.Locator) =>
   Arr.map(root.all(at), (node) => [textOf(node), node.attrs?.['href']])
 
-const MARKS =
-  'RepèresEn centimètres, une saisie par jour. Chaque côté est suivi séparément.Retour au poids'
+const MARKS = [
+  'Repères',
+  'En centimètres, une saisie par jour. Chaque côté est suivi séparément.',
+  '‹arrow-left› Retour au poids',
+]
 
 describe('the last sheet', () => {
   test.effect('asks for a first one while there is none, however small', () => {
@@ -42,10 +46,14 @@ describe('the last sheet', () => {
       const play = yield* opened
       yield* play.expect(title('Mensurations')).toExist()
       assert.strictEqual(play.root.head().title, 'Mensurations · Health')
-      yield* play.expect(lead).toHaveText('Aucune mesure pour le moment.')
-      assert.deepStrictEqual(textsOf(play, cards), [
-        'Première saisieTu peux commencer par une seule mesure.Noter des mesures',
-        MARKS,
+      assert.deepStrictEqual(drawn(play, PAGE), [
+        'Mensurations',
+        'Aucune mesure pour le moment.',
+        'Première saisie',
+        '‹ruler›',
+        'Tu peux commencer par une seule mesure.',
+        '‹plus› Noter des mesures',
+        ...MARKS,
       ])
       yield* play.expect(link('Noter des mesures')).toHaveAttribute('href', NOTE)
       yield* play.expect(link('Retour au poids')).toHaveAttribute('href', '/nutrition')
@@ -61,20 +69,39 @@ describe('the last sheet', () => {
     const { layer } = appOver(LIST, weightOf({ sheets: [BEFORE, LATEST, OLDEST] }))
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.expect(lead).toHaveText('28 décembre · Écart avec le 14 décembre en cm')
-      assert.deepStrictEqual(linksOf(play, rows), [
-        ['Taille 77 cm · −1 cm', `${LIST}/waist`],
-        ['Poitrine 93 cm · +1 cm', `${LIST}/chest`],
-        ['Épaules 111 cm · 0 cm', `${LIST}/shoulders`],
-        ['Bras gauche 30,5 cm · +0,5 cm', `${LIST}/left_arm`],
-        ['Bras droit 31 cm · 0 cm', `${LIST}/right_arm`],
-        ['Cuisse gauche 53,5 cm · +0,5 cm', `${LIST}/left_thigh`],
-        ['Cuisse droite 54,5 cm · +0,5 cm', `${LIST}/right_thigh`],
-        ['Hanches 94 cm · 0 cm', `${LIST}/hips`],
+      assert.deepStrictEqual(drawn(play, PAGE), [
+        'Mensurations',
+        '28 décembre · Écart avec le 14 décembre en cm',
+        'Tes mesures',
+        '‹ruler›',
+        'Taille 77 cm · −1 cm‹chevron-right›',
+        'Poitrine 93 cm · +1 cm‹chevron-right›',
+        'Épaules 111 cm · 0 cm‹chevron-right›',
+        'Bras gauche 30,5 cm · +0,5 cm‹chevron-right›',
+        'Bras droit 31 cm · 0 cm‹chevron-right›',
+        'Cuisse gauche 53,5 cm · +0,5 cm‹chevron-right›',
+        'Cuisse droite 54,5 cm · +0,5 cm‹chevron-right›',
+        'Hanches 94 cm · 0 cm‹chevron-right›',
+        '‹pencil› Noter ou corriger des mesures',
+        ...MARKS,
       ])
-      yield* play.expect(HtmlLocator.role('heading', { name: 'Tes mesures', level: 2 })).toExist()
+      assert.deepStrictEqual(
+        Arr.map(linksOf(play, rows), ([, href]) => href),
+        Arr.map(
+          [
+            'waist',
+            'chest',
+            'shoulders',
+            'left_arm',
+            'right_arm',
+            'left_thigh',
+            'right_thigh',
+            'hips',
+          ],
+          (part) => `${LIST}/${part}`
+        )
+      )
       yield* play.expect(link('Noter ou corriger des mesures')).toHaveAttribute('href', NOTE)
-      assert.strictEqual(textsOf(play, cards)[1], MARKS)
     }).pipe(over(layer))
   })
 
@@ -130,9 +157,12 @@ describe('the last sheet', () => {
     const { layer } = appOver(`${LIST}?${query}`, weightOf({ sheets: [BEFORE] }))
     return Effect.gen(function* () {
       const play = yield* opened
-      yield* play.expect(notice).toHaveText(says)
       yield* play.expect(notice).toHaveAttributes({ role: 'status', tabindex: '-1', autofocus: '' })
-      yield* play.expect(lead).toHaveText('14 décembre · En cm')
+      assert.deepStrictEqual(Arr.take(drawn(play, PAGE), 3), [
+        'Mensurations',
+        '14 décembre · En cm',
+        `‹circle-check› ${says}`,
+      ])
     }).pipe(over(layer))
   })
 
@@ -191,14 +221,23 @@ describe('a part over time', () => {
       const play = yield* opened
       yield* play.expect(title('Taille')).toExist()
       assert.strictEqual(play.root.head().title, 'Taille · Health')
-      yield* play.expect(lead).toHaveText('Mensurations')
-      yield* play.expect(paper).toHaveText('Évolution77 cm−1 cm depuis le 14 décembre')
-      // Each to its sheet, today's without its day
-      assert.deepStrictEqual(linksOf(play, rows), [
-        ['28 décembre 77 cm', NOTE],
-        ['14 décembre 78 cm', `${NOTE}?day=2026-12-14`],
-        ['30 novembre 77,5 cm', `${NOTE}?day=2026-11-30`],
+      assert.deepStrictEqual(drawn(play, PAGE), [
+        'Taille',
+        'Mensurations',
+        '‹ruler› Évolution',
+        '77 cm',
+        '−1 cm depuis le 14 décembre',
+        'Mesures',
+        '28 décembre 77 cm‹pencil›',
+        '14 décembre 78 cm‹pencil›',
+        '30 novembre 77,5 cm‹pencil›',
+        '‹arrow-left› Toutes les mesures',
       ])
+      // Each to its sheet, today's without its day
+      assert.deepStrictEqual(
+        Arr.map(linksOf(play, rows), ([, href]) => href),
+        [NOTE, `${NOTE}?day=2026-12-14`, `${NOTE}?day=2026-11-30`]
+      )
       yield* play.expect(link('Toutes les mesures')).toHaveAttribute('href', LIST)
     }).pipe(over(layer))
   })
