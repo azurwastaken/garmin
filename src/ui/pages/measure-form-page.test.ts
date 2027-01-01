@@ -197,6 +197,25 @@ describe('the form', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('keeps what it took to a date noted meanwhile, its save refused', () => {
+    const { layer, server } = appOver(NOTE, weightOf())
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.type(WAIST, '76')
+      yield* play.type(DAY, FREE)
+      // Noted meanwhile in another window
+      server.sheets = [{ day: FREE, hips: 95 }]
+      server.refusal = 'boom'
+      yield* play.click(SAVE)
+      yield* play.expect(HIPS).toHaveValue('95')
+      yield* play.expect(WAIST).toHaveValue('76')
+      server.refusal = null
+      yield* play.click(SAVE)
+      yield* play.expect(notice).toExist()
+      assert.deepStrictEqual(server.sheets, [{ day: FREE, hips: 95, waist: 76 }])
+    }).pipe(over(layer))
+  })
+
   test.effect('is another one at another day’s address', () => {
     const { layer } = appOver(NOTE, weightOf({ sheets: [BEFORE] }))
     return Effect.gen(function* () {

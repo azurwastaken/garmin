@@ -96,15 +96,14 @@ const ModelJson = Schema.Struct({
   // The date as it is typed, and the day whose sheet is shown: the last one typed that has come
   date: Schema.String,
   day: Schema.String,
-  // What was touched, and whether it was on that day, since it was chosen
+  // What was touched, and whether that day shows it
   typed: Json<TypedSheet>(),
   isTypedHere: Schema.Boolean,
   stage: StageJson,
 })
 
 // It follows the date to a day without a sheet; one that has its own shows its own values
-const typedHere = ({ typed, isTypedHere }: typeof ModelJson.Type, sheet: Entry | null) =>
-  sheet === null || isTypedHere ? typed : {}
+const typedHere = ({ typed, isTypedHere }: typeof ModelJson.Type) => (isTypedHere ? typed : {})
 
 const MeasureMessage = UiSchema.TaggedEnum({
   ChoseDate: { date: Schema.String },
@@ -154,14 +153,18 @@ export const MeasureForm = Html.component({
       return $.model
     }
     const sheet = entryOn(view.days, day)
-    const typed = typedHere($.model, sheet)
+    const typed = typedHere($.model)
     const leave = Leave.make({ from: route, to: AppRoute.Measurements.href() }).pipe(Command.asNoop)
     return MeasureMessage.match(message, {
       // Empty or to come, it leaves the sheet that is there; so does the same one again
       ChoseDate: (chosen) => {
         const typing = { date: chosen.date, stage: StageJson.Typing() }
         return hasCome(chosen.date, view.today) && chosen.date !== day
-          ? $.evolve({ ...typing, day: chosen.date, isTypedHere: false })
+          ? $.evolve({
+              ...typing,
+              day: chosen.date,
+              isTypedHere: entryOn(view.days, chosen.date) === null,
+            })
           : $.evolve(typing)
       },
       Typed: ({ part, value }) =>
@@ -221,7 +224,7 @@ export const MeasureForm = Html.component({
       )
     }
     const sheet = entryOn(view.days, day)
-    const typed = typedHere(model, sheet)
+    const typed = typedHere(model)
     const isHeld = stage._tag === 'Sending'
     const isWrong = (field: Field) => stage._tag === 'Wrong' && stage.field === field
     return h.div.children(
