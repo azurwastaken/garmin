@@ -5,7 +5,7 @@ import { anatomyCatalog } from '../../test/fixtures.ts'
 import { instantOf } from '../caffeine/intake.ts'
 import { addDays } from '../days.ts'
 import { quoted, sessionName } from '../format.ts'
-import { goalView } from '../goals/testing.ts'
+import { goalView, knownOn, pianoGoal, PLAY } from '../goals/testing.ts'
 import { bodyHistory } from '../journal/history.ts'
 import type { Thing } from '../memory/thing.ts'
 import type { MorningInputs } from '../morning/morning.ts'
@@ -1670,6 +1670,64 @@ describe('a rest in the home’s words, and a session kept against it', () => {
     expect(said(view.brief)).toContain(text)
     expect(linesOf(view)).toStrictEqual([`Sortie longue · ${detail}`])
   })
+
+  // The only session moved and nothing left of the afternoon: a complete rest stands alone, unless
+  // something the day asked was done. Any other day without a session says it is over as before
+  const REST = 'Repos complet aujourd’hui.'
+  const OVER = 'Tout est fait pour aujourd’hui.'
+  const moved = { ...RUN, id: 33, day: TOMORROW }
+  const coffee = { day: DAY, kind: 'espresso' as const, mg: 63, note: null, clock: '08:10' }
+  test.for<[string, Partial<Situation>, ReadonlyArray<string>]>([
+    ['nothing', {}, [REST]],
+    [
+      'nothing but a coffee',
+      {
+        caffeine: caffeine({
+          intakes: [{ ...coffee, time: instantOf(at(coffee.clock)) }],
+          one_more: null,
+        }),
+      },
+      [REST],
+    ],
+    ['nothing, ill', { ...ill(addDays(DAY, 2)), readings: readings() }, [ILL, REST]],
+    [
+      'a thing to remember',
+      { things: [{ ...CHICKEN, done: instantOf(at('10:00')) }] },
+      [REST, OVER],
+    ],
+    [
+      'an action',
+      { goals: [goalView(pianoGoal({ ticks: [{ action: PLAY, day: DAY }] }), knownOn(DAY))] },
+      [REST, OVER],
+    ],
+    [
+      'the dinner, noted early',
+      {
+        clock: '17:45',
+        food: food([{ meal: 'dinner', time: `${DAY} 17:30:00`, kcal: 2300, protein_g: 128 }]),
+      },
+      [REST, OVER],
+    ],
+    [
+      'a session the morning counts for none',
+      {
+        activities: [activity(1, '10:00', { sport: 'breathwork', minutes: 10 })],
+        morning: { planned: [moved], done: [] },
+      },
+      ['Séance faite, 10 min d’activité.', OVER],
+    ],
+    [
+      'nothing, on a green light',
+      { readings: readings() },
+      ['Rien de prévu, repos ou sortie libre facile.', OVER],
+    ],
+  ])(
+    'says a complete rest alone, unless something was done that day: %s',
+    ([, situation, lines]) => {
+      const view = keeping(null, { ...inCalendar(moved), ...situation })
+      expect(said({ ...view.brief, action: null })).toStrictEqual(['Bonjour.', ...lines])
+    }
+  )
 })
 
 describe('a pain that rises or falls', () => {

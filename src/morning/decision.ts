@@ -487,13 +487,16 @@ const ruleWhy = (
   }
 }
 
+// A day of rest with no session in it, a red light's or an illness's
+export const FULL_REST = 'Repos complet aujourd’hui'
+
 // Nothing (left) to do today: what the day is
 const freeDayText = (input: DecisionInput, pain: PainLevel): string => {
   if (input.done > 0) {
     return 'Séance du jour faite, place à la récupération'
   }
   if (input.status?.kind === 'ill' || input.light === 'red') {
-    return 'Repos complet aujourd’hui'
+    return FULL_REST
   }
   if (input.status?.kind === 'injured' || pain === 'stop') {
     return 'Rien de prévu, repos sans course'

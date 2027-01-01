@@ -6,7 +6,7 @@ import { fmt, hours, numberWord } from '../format.ts'
 import type { PainTrend } from '../journal/history.ts'
 import { MEAL_KINDS } from '../meals/meal.ts'
 import type { MealKind } from '../meals/meal.ts'
-import { KIND_LABEL, PAIN_STOP } from '../morning/decision.ts'
+import { FULL_REST, KIND_LABEL, PAIN_STOP } from '../morning/decision.ts'
 import type { SessionKind } from '../morning/decision.ts'
 import type { StatusPeriod } from '../morning/status.ts'
 import { proteinLags } from '../nutrition/plan.ts'
@@ -430,10 +430,17 @@ const racePlanLine = ({ race, status, pains }: BriefInput): Line | null => {
 
 const LEFT: ReadonlySet<Moment['state']> = new Set(['now', 'ahead', 'late'])
 
-const allDoneLine = (moments: ReadonlyArray<Moment>): Line | null =>
-  Arr.some(moments, (moment) => moment.kind !== 'bed' && LEFT.has(moment.state))
-    ? null
-    : ['Tout est fait pour aujourd’hui.']
+// What a day asks: a wake or a coffee is only noted
+const ASKED: ReadonlySet<MomentKind> = new Set(['action', 'meal', 'thing'])
+
+// Once nothing is left: what the day asked is done. A complete rest that asked nothing stands alone; a
+// session done is said in its place
+const allDoneLine = (moments: ReadonlyArray<Moment>, said: Line | null): Line | null => {
+  const isLeft = Arr.some(moments, ({ kind, state }) => kind !== 'bed' && LEFT.has(state))
+  const isAsked = Arr.some(moments, ({ kind }) => ASKED.has(kind))
+  const isRest = said?.[0] === `${FULL_REST}.`
+  return isLeft || (isRest && !isAsked) ? null : ['Tout est fait pour aujourd’hui.']
+}
 
 // Before the bedtime, the bedtime; past it, what is left of the night
 const nightLines = (bed: BriefInput['bed']): ReadonlyArray<Line | null> => {
@@ -538,14 +545,15 @@ const afternoonLines = (input: BriefInput, decision: Line | null): ReadonlyArray
   if (isNow(moments, 'session')) {
     return [decision, painLine(input)]
   }
+  const said = doneLine(input.activities) ?? decision
   return [
     nowLine(input, decision),
     statusLine(input.status),
-    doneLine(input.activities) ?? decision,
+    said,
     // A meal now has said the energy first
     isNow(moments, 'meal') ? null : energyLine(input.energy, input.part),
     // Nothing from the watch is not a day done
-    nothingFromTheWatch(input) ? null : allDoneLine(moments),
+    nothingFromTheWatch(input) ? null : allDoneLine(moments, said),
   ]
 }
 
