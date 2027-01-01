@@ -1155,7 +1155,7 @@ layer(Project.layer)((test) => {
             Arr.filter(
               (d) =>
                 Str.endsWith(d.property, 'width') &&
-                Str.includes(d.within.at(-1) ?? '', '.coach-message') &&
+                /\.coach-(?:message|queue)\b/u.test(d.within.at(-1) ?? '') &&
                 !Str.startsWith(d.property, 'border')
             ),
             Arr.map((d) => `${Arr.join(d.within, ' › ')} { ${d.property}: ${d.value} }`)
