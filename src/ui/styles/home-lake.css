@@ -11,7 +11,7 @@
 .lake .lake-pair > * {
   margin: 0;
 }
-.lake > [role='alert'] {
+.lake > :is([role='alert'], .weather) {
   grid-column: 1 / -1;
 }
 
@@ -279,6 +279,9 @@ a.lake-title::after {
   .lake {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: auto auto 1fr;
+  }
+  .lake:has(> .weather:not(:empty)) {
+    grid-template-rows: auto auto auto 1fr;
   }
   .lake > :is(.lake-metrics, .board-waiting) {
     grid-column: 1 / -1;

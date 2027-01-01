@@ -54,6 +54,39 @@
   align-content: start;
   margin-top: -8px;
 }
+/* The weather for the run or the walk left, on the page's ground above what is planned */
+.weather {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 0;
+  font: 500 15px/24px var(--sans);
+  text-wrap: pretty;
+}
+.weather:empty {
+  display: none;
+}
+.weather .icon {
+  flex: none;
+  margin-top: 2px;
+}
+/* Who gives the figures: 44px under a finger, a line no higher for it */
+.weather-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: -10px;
+  color: var(--ink);
+  font-weight: 550;
+  white-space: nowrap;
+  text-decoration-color: var(--place-ink);
+}
+/* As drawn, round the 44px box; the a beats a theme's own ring */
+a.weather-source:focus-visible {
+  outline: 2px solid var(--place-ink);
+  outline-offset: 1px;
+}
 /* « Dis-moi » under the words: a field that is a button, calm over the sky; from 1200px the
    sidebar has its own */
 .home-say {

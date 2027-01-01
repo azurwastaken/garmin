@@ -13,6 +13,7 @@ import { GetDashboard } from '../queries/get-dashboard.ts'
 import { GetDay } from '../queries/get-day.ts'
 import { GetNutrition } from '../queries/get-nutrition.ts'
 import { AppRoute } from '../routes.ts'
+import { OutingWeather } from '../weather/outing-weather.ts'
 
 import { Spark } from './board-marks.ts'
 import { LoadTile, Waiting, WeightTile } from './board-tiles.ts'
@@ -364,6 +365,7 @@ export const LakeCards = Html.component({
             .children(
               Arr.map(metricsOf(view.night, nights, debt_h), (metric) => MetricLink(h, metric))
             ),
+      OutingWeather(h, { key: 'weather' }),
       Programme(h, view),
       h.div
         .class('lake-beside')

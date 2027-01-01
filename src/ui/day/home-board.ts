@@ -2,6 +2,7 @@ import type { Html } from 'effect/ui/html'
 
 import type { DayView } from '../../day/day.ts'
 import type { Feature, Theme } from '../../features.ts'
+import { OutingWeather } from '../weather/outing-weather.ts'
 
 import { DayBand } from './board-day.ts'
 import { BoardTiles } from './board-tiles.ts'
@@ -49,6 +50,7 @@ export const HomeBoard = <M>(
   ...(theme === 'refuge'
     ? [LakeCards(h, { key: 'lake', props: { features } })]
     : [
+        OutingWeather(h, { key: 'weather' }),
         DayBand(h, { key: 'band', props: { view } }),
         BoardTiles(h, { key: 'tiles', props: { features } }),
         UnwellButton(h, view),

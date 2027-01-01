@@ -5,6 +5,7 @@ import type { DayView, Moment } from '../../day/day.ts'
 import type { Feature } from '../../features.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute } from '../routes.ts'
+import { OutingWeather } from '../weather/outing-weather.ts'
 
 import { DoseRow } from './dose-row.ts'
 import {
@@ -143,6 +144,7 @@ const Now = <M>(h: Html.H<M>, view: DayView, now: ReadonlyArray<Moment>) => {
       view.brief.lines.length > 0 && CoachWords(h, view),
       PainQuestion(h, view),
       SayField(h, view),
+      OutingWeather(h, { key: 'weather' }),
       watch && h.div.class('thread-act loose').children(Act(h, view, [])),
       NowCard(h, watch ? { ...view, brief: { ...view.brief, action: null } } : view, now)
     )

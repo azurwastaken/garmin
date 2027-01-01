@@ -1713,6 +1713,7 @@ layer(Project.layer)((test) => {
           Number.parseInt(at(undefined, '.settings-button', 'height'), 10)
         ).toBeGreaterThanOrEqual(44)
         expect(at(undefined, '.say-button', 'width')).toBe('var(--bar)')
+        expect(at(undefined, '.weather-source', 'min-height')).toBe('44px')
       })
     )
 

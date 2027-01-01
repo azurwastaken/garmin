@@ -3,6 +3,7 @@ import type { Html } from 'effect/ui/html'
 
 import type { DayView } from '../../day/day.ts'
 import type { Feature } from '../../features.ts'
+import { OutingWeather } from '../weather/outing-weather.ts'
 
 import { DayCards } from './day-cards.ts'
 import { DayDial } from './dial-turner.ts'
@@ -23,6 +24,7 @@ const Thread = <M>(h: Html.H<M>, view: DayView) => {
     .class('thread')
     .children(
       h.h2('Ta journée'),
+      OutingWeather(h, { key: 'weather' }),
       timed.length > 0 &&
         h.div
           .class('day-timed')
