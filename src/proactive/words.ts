@@ -1,3 +1,4 @@
+import { String as Str } from 'effect'
 import type { Array as Arr } from 'effect'
 
 import { lengthWords } from '../day/words.ts'
@@ -47,23 +48,22 @@ const LIGHT: Record<Exclude<Light, 'green'>, string> = { orange: 'orange', red: 
 const sessionSaid = (kind: SessionKind) =>
   kind === 'strength' ? 'séance de renfo' : KIND_LABEL[kind]
 
-const lastingSaid = (minutes: number | null) =>
-  minutes === null ? '' : ` de ${unbroken(lengthWords(minutes))}`
+const lengthSaid = (before: string, minutes: number | null) =>
+  minutes === null ? '' : `${before}${unbroken(lengthWords(minutes))}`
 
 // Red, and the decision names a day: the move, ready. Else the week's page, which says what to do
 const morningMessage = (event: MorningEvent, mode: Speaks): Omit<CoachMessage, 'reason'> => {
   const { day, light, move_to: to, session } = event
   const { id, kind, minutes, name } = session
-  const lit = `Ton bilan du matin est ${LIGHT[light]}.`
   return mode === 'drafts' && to !== null
     ? {
         title: 'Brouillon du coach',
-        text: `${lit} Tu peux décaler la ${sessionSaid(kind)} prévue aujourd’hui.`,
+        text: `Tu peux décaler la ${sessionSaid(kind)} prévue aujourd’hui.`,
         act: {
           kind: 'draft',
-          session: sessionName(name),
+          session: `${sessionName(name)}${lengthSaid(' · ', minutes)}`,
           move: { schedule_id: id, name, from: day, to },
-          to: longDay(to),
+          to: Str.capitalize(longDay(to)),
           confirm: `Confirmer ${weekdayName(to)}`,
           keep: 'Garder aujourd’hui',
           done: `Séance déplacée · ${longDay(to)}`,
@@ -71,7 +71,7 @@ const morningMessage = (event: MorningEvent, mode: Speaks): Omit<CoachMessage, '
       }
     : {
         title: 'Séance du jour',
-        text: `${lit} Une ${sessionSaid(kind)}${lastingSaid(minutes)} est prévue aujourd’hui.`,
+        text: `Ton bilan du matin est ${LIGHT[light]}. Une ${sessionSaid(kind)}${lengthSaid(' de ', minutes)} est prévue aujourd’hui.`,
         act: { kind: 'link', label: 'Revoir la séance', href: AppRoute.Week.href() },
       }
 }

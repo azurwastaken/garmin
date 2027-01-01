@@ -45,9 +45,6 @@
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
-.coach-change s {
-  color: var(--ink-2);
-}
 :is(.coach-queue, .coach-prefs) .sub {
   font-size: 14px;
 }

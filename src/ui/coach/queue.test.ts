@@ -136,8 +136,7 @@ describe('the coach’s messages', () => {
         const play = yield* opened
         const change = Locator.className('coach-change')
         yield* play.expect(kicker('Coach · 1 sur 3', 'notebook-pen')).toExist()
-        yield* play.expect(change).toHaveText('Seuilaujourd’hui → mardi 8 décembre')
-        yield* play.expect(Locator.inside(change, Locator.tag('s'))).toHaveText('aujourd’hui')
+        yield* play.expect(change).toHaveText('Seuil · 50 minMardi 8 décembre')
         yield* play.expect(Locator.text('La séance ne change qu’après ta confirmation.')).toExist()
         assert.deepStrictEqual(called, [])
         yield* play.click(CONFIRM)

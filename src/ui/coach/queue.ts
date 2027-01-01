@@ -113,12 +113,7 @@ const Actions = <M>(
 
 const Change = <M>(h: Html.H<M>, act: CoachMessage['act']) =>
   act.kind === 'draft' && [
-    h.div
-      .class('coach-change')
-      .children(
-        h.p.class('sub').children(act.session),
-        h.strong(h.s('aujourd’hui'), ` → ${act.to}`)
-      ),
+    h.div.class('coach-change').children(h.p.class('sub').children(act.session), h.strong(act.to)),
     h.p.class('sub').children('La séance ne change qu’après ta confirmation.'),
   ]
 

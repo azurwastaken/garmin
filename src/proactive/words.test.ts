@@ -44,12 +44,12 @@ describe('the morning’s', () => {
     expect(messageOf(moved, 'drafts')).toStrictEqual({
       reason: 'morning',
       title: 'Brouillon du coach',
-      text: 'Ton bilan du matin est rouge. Tu peux décaler la séance de qualité prévue aujourd’hui.',
+      text: 'Tu peux décaler la séance de qualité prévue aujourd’hui.',
       act: {
         kind: 'draft',
-        session: 'Seuil 3×10',
+        session: 'Seuil 3×10 · 50\u00A0min',
         move: { schedule_id: 7, name: 'Seuil 3×10', from: DAY, to: TUESDAY },
-        to: 'mardi 8 décembre',
+        to: 'Mardi 8 décembre',
         confirm: 'Confirmer mardi',
         keep: 'Garder aujourd’hui',
         done: 'Séance déplacée · mardi 8 décembre',
@@ -59,8 +59,8 @@ describe('the morning’s', () => {
     expect(messageOf(morning({ light: 'red' }), 'drafts').act.kind).toBe('link')
   })
 
-  test('says a session as the app does, and moves it by its own name', () => {
-    const session = { ...morning().session, name: 'Seuil - lun. 07/12 - 3×10' }
+  test('says a session as the app does, without a length it does not know, and moves it by its own name', () => {
+    const session = { ...morning().session, name: 'Seuil - lun. 07/12 - 3×10', minutes: null }
     const { act } = messageOf(morning({ session, move_to: TUESDAY }), 'drafts')
     expect(act).toMatchObject({ session: 'Seuil · 3×10', move: { name: session.name } })
   })
