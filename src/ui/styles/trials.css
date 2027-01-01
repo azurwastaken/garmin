@@ -142,6 +142,13 @@ main .trial-body :is(.cta, .primary, .secondary) {
   text-align: right;
 }
 
+/* What the figures lack, or how to read them: lines short enough to read */
+.trial-comparison > .dose-text,
+.trial-comparison .dose-inside > p {
+  max-width: 31em;
+  text-wrap: pretty;
+}
+
 /* A trial a line, the whole of it its link */
 .trial-rows {
   margin: 0;

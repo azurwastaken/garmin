@@ -186,7 +186,7 @@ export const Comparison = <M>(
   const few = tooFewOf(metric, triedDays(trial), result.measured)
   return h.section
     .key('comparison')
-    .class('card trial-part')
+    .class('card trial-part trial-comparison')
     .children(
       ...(result.kind === 'compared'
         ? Figures(h, trial, result, today)
