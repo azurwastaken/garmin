@@ -917,6 +917,33 @@ describe('À mon sujet', () => {
     }).pipe(Effect.scoped)
   )
 
+  test.effect('has nothing at all once the last one goes, sent, refused or done', () => {
+    const { tracker, layer } = appAt(LIST, [HOB])
+    const nothing =
+      /^MémoireQue veux-tu que le coach garde en tête \?RappelsÀ mon sujet.*À mon sujetRien en mémoire pour l’instantTu peux préciser tes horaires, le matériel que tu as chez toi ou ce qui t’aide à tenir une habitude\.Ajouter une informationCe que le coach utilise/u
+    return Effect.gen(function* () {
+      const play = yield* open
+      // Erased from another device
+      tracker.state.facts = []
+      yield* play.click(button('Garder'))
+      yield* play.expect(alert).toHaveText(GONE)
+      yield* play.expect(main).toHaveText(nothing)
+      yield* follow(play, link('Ajouter une information'))
+      yield* play.type(field, 'Je cours le matin.')
+      tracker.state.after = 1000
+      yield* play.click(button('Ajouter'))
+      // Left before its answer
+      yield* back
+      yield* play.expect(main).toHaveText(nothing)
+      yield* TestClock.adjust('1 second')
+      yield* follow(play, link('Effacer «\u00A0Je cours le matin.\u00A0»'))
+      yield* play.click(button('Effacer'))
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(said).toHaveText('Information effacée.')
+      yield* play.expect(main).toHaveText(nothing)
+    }).pipe(over(layer))
+  })
+
   test.effect('is the memory part’s, and names the goals only while they are on', () =>
     Effect.gen(function* () {
       const off = yield* open.pipe(over(appAt(LIST, KEPT, { features: ['goals'] }).layer))
