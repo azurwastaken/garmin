@@ -62,6 +62,8 @@ export class SetWeatherPlace extends UiRpc.CommandService<SetWeatherPlace>()(
     mode: 'switch',
     invalidates: () => [WeatherTag],
     optimistic: ({ place }) => [GetWeatherPlace.patch({}, () => place)],
+    // What a save confirmed stands, without a read that may fail
+    writes: (_, { place }) => [GetWeatherPlace.set({}, place)],
   }
 ) {
   static readonly layerForgetting = this.toLayer(

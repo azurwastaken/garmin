@@ -49,7 +49,7 @@ const worldOf = ({
   readonly features?: ReadonlyArray<Feature>
   readonly way?: Duration.Input
 } = {}) => {
-  const server = { place, refuses, down: false, sent: [] as Array<Place | null> }
+  const server = { place, refuses, down: false, unread: false, sent: [] as Array<Place | null> }
   const refused = Effect.fail(new Refused({ status: 500, message: 'plein' }))
   const asked: Array<{ readonly found: Found; readonly refused: Refuse; readonly how: object }> = []
   vi.stubGlobal('navigator', {
@@ -62,7 +62,7 @@ const worldOf = ({
     Settings: () => Effect.succeed({ theme: 'refuge', features }),
     SaveSettings: (next) => Effect.succeed(next),
     WeatherPlace: () =>
-      Effect.suspend(() => (server.down ? refused : Effect.succeed(server.place))),
+      Effect.suspend(() => (server.down || server.unread ? refused : Effect.succeed(server.place))),
     SetWeatherPlace: ({ place: next }) =>
       Effect.sleep(way).pipe(
         Effect.andThen(
@@ -247,6 +247,21 @@ describe('the weather of the outings in the settings', () => {
       yield* TestClock.adjust('2 seconds')
       yield* s.expect(status).toHaveText('')
       assert.deepStrictEqual(server.sent, [PARIS])
+    }).pipe(over(layer))
+  })
+
+  test.effect('shows what was saved, though the place no longer reads after it', () => {
+    const { server, asked, layer } = worldOf()
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s.click(toggle)
+      server.unread = true
+      asked[0]?.found({ coords: EXACT })
+      yield* s.expect(toggle).toBeChecked()
+      yield* s.expect(zone).toExist()
+      yield* s.click(toggle)
+      yield* s.expect(toggle).toBeChecked(false)
+      assert.deepStrictEqual(server.sent, [PARIS, null])
     }).pipe(over(layer))
   })
 
