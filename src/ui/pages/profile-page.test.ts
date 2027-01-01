@@ -753,6 +753,7 @@ describe('À mon sujet', () => {
       yield* goTo(`${LIST}?form=edit&id=${encodeURIComponent(MAT.id)}`)
       yield* play.expect(field).toBeFocused()
       yield* play.expect(field).toHaveAttribute('readonly', false)
+      yield* play.expect(theme).toBeDisabled(false)
       yield* play.type(field, 'J’ai deux tapis.')
       // Held until the first is answered
       yield* play.click(button('Enregistrer'))
