@@ -1352,18 +1352,45 @@ describe('ExperimentsPage', () => {
     )
   )
 
+  test.effect(
+    'says under the decision that its goal is gone, until one opens the trial again',
+    () => {
+      const { phoneGoals, layer } = trialsAppOf(PIANO_KEPT)
+      return Effect.gen(function* () {
+        const { play, follow } = yield* opened
+        yield* play.click(button('Garder'))
+        yield* aMoment
+        phoneGoals([])
+        yield* play.click(button('Modifier l’objectif'))
+        yield* play.expect(kicker).toHaveText('Gardé · 14 jours')
+        yield* play
+          .expect(decision)
+          .toHaveText('Décision enregistréeCet objectif n’existe plus.Voir les essais décidés')
+        yield* follow(link('Voir les essais décidés'), '/essais?view=decided')
+        yield* follow(link(/^Le dernier café/u), hrefOf(COFFEE))
+        yield* play.expect(kicker).toHaveText('Gardé · 14 jours')
+        yield* play.expect(decision).toHaveText(RECORDED)
+      }).pipe(over(layer('/essais')))
+    }
+  )
+
   test.effect('says a goal change refused beside its buttons, which keep the focus', () => {
     const { layer } = trialsAppOf({
       ...PIANO_KEPT,
       waits: { AdaptAction: [Effect.fail(FULL)] },
     })
     return Effect.gen(function* () {
-      const { play } = yield* opened
+      const { play, follow } = yield* opened
       yield* play.click(button('Garder'))
       yield* aMoment
       yield* play.click(button('Modifier l’objectif'))
       yield* play.expect(alert).toHaveText('Le disque est plein.')
       yield* play.expect(button('Modifier l’objectif')).toBeFocused()
+      // Opened again, they are there to press, and no more is said of it
+      yield* follow(link('Voir les essais décidés'), '/essais?view=decided')
+      yield* follow(link(/^Le dernier café/u), hrefOf(COFFEE))
+      yield* play.expect(button('Modifier l’objectif')).toExist()
+      yield* play.expect(alert).toBeAbsent()
     }).pipe(over(layer('/essais')))
   })
 
