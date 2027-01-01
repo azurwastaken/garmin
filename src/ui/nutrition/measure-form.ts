@@ -37,13 +37,16 @@ export type TypedSheet = Partial<Readonly<Record<Part, string>>>
 const FieldJson = Schema.Literals(['day', ...PARTS])
 type Field = typeof FieldJson.Type
 
+// A sheet is of a day that has come
+const hasCome = (date: string, today: string) => date !== '' && date <= today
+
 // What a sheet as typed changes of its day's, or the first thing wrong with it: its date, a value from the
 // top, then that nothing would be left
 export const sheetTyped = (
   { day, typed }: { readonly day: string; readonly typed: TypedSheet },
   { days, today }: Pick<MeasurementsView, 'days' | 'today'>
 ): Result.Result<Change, { readonly field: Field; readonly words: string }> => {
-  if (day === '' || day > today) {
+  if (!hasCome(day, today)) {
     return Result.fail({
       field: 'day',
       words: `Choisis une date au plus tard le ${fullDate(today)}.`,
@@ -88,7 +91,8 @@ const StageJson = UiSchema.TaggedEnum({
 type Stage = typeof StageJson.Type
 
 const ModelJson = Schema.Struct({
-  // '' while the date is empty
+  // The date as it is typed, and the day whose sheet is shown: the last one typed that has come
+  date: Schema.String,
   day: Schema.String,
   // What was touched, and whether it was on that day, since it was chosen
   typed: Json<TypedSheet>(),
@@ -101,7 +105,7 @@ const typedHere = ({ typed, isTypedHere }: typeof ModelJson.Type, sheet: Entry |
   sheet === null || isTypedHere ? typed : {}
 
 const MeasureMessage = UiSchema.TaggedEnum({
-  ChoseDay: { day: Schema.String },
+  ChoseDate: { date: Schema.String },
   Typed: { part: Schema.Literals(PARTS), value: Schema.String },
   Submitted: {},
   PressedCancel: {},
@@ -134,11 +138,11 @@ export const MeasureForm = Html.component({
   init: ($) => {
     const { route, view } = $.props
     const day = Order.min(Order.String)(route.search.day ?? view.today, view.today)
-    return { day, typed: {}, isTypedHere: false, stage: StageJson.Typing() }
+    return { date: day, day, typed: {}, isTypedHere: false, stage: StageJson.Typing() }
   },
   update: ($, message) => {
     const { route, view } = $.props
-    const { day, stage } = $.model
+    const { date, day, stage } = $.model
     // While it is on its way, only what it answers changes anything
     if (stage._tag === 'Sending' && !Arr.contains(['Saved', 'Failed'], message._tag)) {
       return $.model
@@ -147,8 +151,13 @@ export const MeasureForm = Html.component({
     const typed = typedHere($.model, sheet)
     const leave = Leave.make({ from: route, to: AppRoute.Measurements.href() }).pipe(Command.asNoop)
     return MeasureMessage.match(message, {
-      ChoseDay: (chosen) =>
-        $.evolve({ day: chosen.day, isTypedHere: false, stage: StageJson.Typing() }),
+      // Empty or to come, it leaves the sheet that is there; so does the same one again
+      ChoseDate: (chosen) => {
+        const typing = { date: chosen.date, stage: StageJson.Typing() }
+        return hasCome(chosen.date, view.today) && chosen.date !== day
+          ? $.evolve({ ...typing, day: chosen.date, isTypedHere: false })
+          : $.evolve(typing)
+      },
       Typed: ({ part, value }) =>
         $.evolve({
           typed: { ...typed, [part]: value },
@@ -156,7 +165,7 @@ export const MeasureForm = Html.component({
           stage: StageJson.Typing(),
         }),
       Submitted: () =>
-        Result.match(sheetTyped({ day, typed }, view), {
+        Result.match(sheetTyped({ day: date, typed }, view), {
           onFailure: ({ field, words }) =>
             $.evolve({ stage: StageJson.Wrong({ field, words }) }).run(focusField(field)),
           onSuccess: (change) =>
@@ -193,7 +202,7 @@ export const MeasureForm = Html.component({
   view: (h, model) => {
     const { route, view } = h.props
     const { today } = view
-    const { day, stage } = model
+    const { date, day, stage } = model
     const head = PageHead(h, titleOf(stage), 'Une seule fiche par jour')
     if (stage._tag === 'Erasing') {
       return h.div.children(
@@ -219,12 +228,12 @@ export const MeasureForm = Html.component({
         .children(
           FormField(h, {
             label: 'Jour',
-            value: day,
+            value: date,
             ref: DayField,
             attrs: { type: 'date', max: today },
             isHeld,
             isWrong: isWrong('day'),
-            typed: (value) => MeasureMessage.ChoseDay({ day: value }),
+            typed: (value) => MeasureMessage.ChoseDate({ date: value }),
           }),
           h.p.class('kicker').children('En centimètres'),
           h.p.class('note').children('Renseigne seulement les mesures que tu as prises.'),

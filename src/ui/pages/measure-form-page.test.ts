@@ -150,10 +150,8 @@ describe('the form', () => {
       shows(play, own)
       yield* play.type(WAIST, '76')
       shows(play, ['76', ...Arr.drop(own, 1)])
-      for (const day of [FREE, '']) {
-        yield* play.type(DAY, day)
-        shows(play, ['76', ...Arr.drop(NONE, 1)])
-      }
+      yield* play.type(DAY, FREE)
+      shows(play, ['76', ...Arr.drop(NONE, 1)])
       // Come back to, the sheet it was typed on shows its own too
       yield* play.type(DAY, TODAY)
       shows(play, own)
@@ -163,6 +161,27 @@ describe('the form', () => {
       assert.deepStrictEqual(saved, [{ day: FREE, change: { waist: 76 } }])
     }).pipe(over(layer))
   })
+
+  test.effect(
+    'stays as it was while its date is empty or to come, and for the same one again',
+    () => {
+      const { layer, saved } = appOver(NOTE, weightOf({ sheets: [LATEST] }))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* play.type(WAIST, '76')
+        const was = Arr.drop(pageOf(play), 3)
+        // A date is typed a figure at a time
+        for (const day of ['', '2026-12-29', TODAY]) {
+          yield* play.type(DAY, day)
+          yield* play.expect(DAY).toHaveValue(day)
+          assert.deepStrictEqual(Arr.drop(pageOf(play), 3), was)
+        }
+        yield* play.submit(WAIST)
+        yield* play.expect(notice).toExist()
+        assert.deepStrictEqual(saved, [{ day: TODAY, change: { waist: 76 } }])
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect('never lays what was typed for a day over the sheet of another', () => {
     const { layer, saved } = appOver(NOTE, weightOf({ sheets: [BEFORE] }))
