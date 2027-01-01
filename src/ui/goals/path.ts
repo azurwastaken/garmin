@@ -86,7 +86,7 @@ const focusMilestone = (id: Instant | null) =>
 const NO_TEXT = 'Indique le jalon à atteindre.'
 
 // What was typed, null when nothing was
-const orNull = (value: string) => {
+export const orNull = (value: string) => {
   const text = Str.trim(value)
   return text === '' ? null : text
 }

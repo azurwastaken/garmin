@@ -210,6 +210,10 @@ describe('the season at the head', () => {
       yield* play
         .expect(link(leads))
         .toHaveAttribute('href', `/progression/bilan?id=${encodeURIComponent(SUMMER.id)}`)
+      // Opened from here, its form comes back here
+      yield* play
+        .expect(editOf('Au fil de l’été'))
+        .toHaveAttribute('href', `/progression/saison?id=${encodeURIComponent(SUMMER.id)}`)
       yield* play.expect(tests).toBeAbsent()
       yield* play.expect(link('Nouvelle saison')).toExist()
     }).pipe(

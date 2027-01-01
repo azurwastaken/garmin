@@ -254,9 +254,12 @@ const AppNoDeps = Html.component({
             Races: (route) => RacesPage(h, { key, props: { route } }),
             Race: (route) => RacePage(h, { key, props: { route } }),
             Goals: (route) => GoalsPage(h, { key, props: { route } }),
-            Progression: (route) => ProgressionPage(h, { key, props: { route } }),
-            Season: (route) => SeasonPage(h, { key, props: { route } }),
-            // By its season too: what is said or written of one is never another's
+            // By its address whole: what a save said, and the line it asked, are that entry's alone
+            Progression: (route) =>
+              ProgressionPage(h, { key: AppRoute.print(route), props: { route } }),
+            // By their season too: what is typed, said or written of one is never another's
+            Season: (route) =>
+              SeasonPage(h, { key: `${key} ${route.search.id ?? ''}`, props: { route } }),
             SeasonReview: (route) =>
               SeasonReviewPage(h, { key: `${key} ${route.search.id ?? ''}`, props: { route } }),
             Projections: () => ProjectionsPage(h, { key }),

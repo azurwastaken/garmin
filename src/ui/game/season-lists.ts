@@ -4,6 +4,7 @@ import { Html } from 'effect/ui/html'
 
 import { Json } from '../../api/rpcs.ts'
 import { InstantSchema } from '../../caffeine/intake.ts'
+import type { Instant } from '../../caffeine/intake.ts'
 import type { Season, SeasonList } from '../../game/season.ts'
 import { KnownFold } from '../goals/parts.ts'
 import { Icon } from '../kit/icons.ts'
@@ -20,6 +21,9 @@ const ListsMessage = UiSchema.TaggedEnum({
   ToggledPast: { open: Schema.Boolean },
 })
 type H = Html.H<typeof ListsMessage.Type>
+
+const holds = (seasons: SeasonList, asked: Instant | null) =>
+  Arr.some(seasons, ({ id }) => id === asked)
 
 const Row = (h: H, season: Season, isAsked: boolean) =>
   h.div
@@ -60,14 +64,17 @@ export const SeasonLists = Html.component({
     asked: Schema.NullOr(InstantSchema),
     said: Schema.NullOr(SaidJson),
   }),
-  // null: open on the season asked, and on those left once one was deleted
-  model: Schema.Struct({
-    ahead: Schema.NullOr(Schema.Boolean),
-    past: Schema.NullOr(Schema.Boolean),
-  }),
+  // Open at first on the season asked, and on those left once one was deleted
+  model: Schema.Struct({ ahead: Schema.Boolean, past: Schema.Boolean }),
   message: ListsMessage,
 }).make({
-  init: () => ({ ahead: null, past: null }),
+  init: ($) => {
+    const { ahead, past, asked, said } = $.props
+    return {
+      ahead: holds(Arr.drop(ahead, 1), asked),
+      past: said === 'deleted' || holds(past, asked),
+    }
+  },
   update: {
     ToggledAhead: ($, { open }) => $.evolve({ ahead: open }),
     ToggledPast: ($, { open }) => $.evolve({ past: open }),
@@ -75,8 +82,6 @@ export const SeasonLists = Html.component({
   view: (h, model) => {
     const { ahead, past, asked, said } = h.props
     const [next, ...later] = ahead
-    const holds = (seasons: SeasonList) => Arr.some(seasons, ({ id }) => id === asked)
-    const isLaterOpen = model.ahead ?? holds(later)
     const isDeleted = said === 'deleted'
     return h.div.class('season-lists').children(
       next !== undefined &&
@@ -91,8 +96,8 @@ export const SeasonLists = Html.component({
                 h,
                 {
                   icon: null,
-                  words: isLaterOpen ? 'Replier les saisons suivantes' : moreSeasons(later.length),
-                  open: isLaterOpen,
+                  words: model.ahead ? 'Replier les saisons suivantes' : moreSeasons(later.length),
+                  open: model.ahead,
                   toggled: (open) => ListsMessage.ToggledAhead({ open }),
                 },
                 Arr.map(later, (season) => Row(h, season, season.id === asked))
@@ -109,7 +114,7 @@ export const SeasonLists = Html.component({
                 icon: 'history',
                 words: 'Saisons passées',
                 asked: isDeleted,
-                open: model.past ?? (isDeleted || holds(past)),
+                open: model.past,
                 toggled: (open) => ListsMessage.ToggledPast({ open }),
               },
               Arr.map(past, (season) => PastRow(h, season, season.id === asked))

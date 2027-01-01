@@ -9,7 +9,7 @@ import { AskNote } from '../assistant/ask-note.ts'
 import { dated } from '../goals/coach-words.ts'
 import { ErrorLine, held, KnownFold } from '../goals/parts.ts'
 import { Icon } from '../kit/icons.ts'
-import { AppRoute } from '../routes.ts'
+import { AppRoute, seasonHref } from '../routes.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { DraftSeasonReview, SaveSeason } from './commands.ts'
@@ -313,7 +313,7 @@ const ReviewCardNoDeps = Html.component({
         h.a
           .key('back')
           .class('game-link')
-          .attr('href', AppRoute.Progression.href())
+          .attr('href', seasonHref(season.id))
           .children(further(h, 'Retour à Progression'))
       )
   },

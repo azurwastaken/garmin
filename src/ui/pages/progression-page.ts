@@ -219,9 +219,6 @@ const Headline = (h: H, hasSeason: boolean) =>
           .children(further(h, 'Nouvelle saison'))
     )
 
-const isRead = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
-  Option.isSome(AsyncResult.value(result)) || AsyncResult.isFailure(result)
-
 export const ProgressionPage = Html.component({
   name: 'ProgressionPage',
   props: Schema.Struct({ route: AppRoute.subset(['Progression']) }),
@@ -237,7 +234,8 @@ export const ProgressionPage = Html.component({
     progression: { query: GetProgression, args: () => ({}) },
     seasons: { query: GetSeasons, args: () => ({}) },
   },
-  restore: (model) => UiStruct.evolve(model, { said: null }),
+  // Come back to, it says nothing and asks no line for the focus; its lists keep their folds
+  restore: (model) => UiStruct.evolve(model, { said: null, asked: null }),
 }).make({
   init: ($) => {
     const { said, season } = $.props.route.search
@@ -248,7 +246,7 @@ export const ProgressionPage = Html.component({
   // Both reads at once: neither moves what the other shows
   view: (h, { tab, said, asked }) => {
     const { progression, seasons } = h.queries
-    if (!isRead(progression) || !isRead(seasons)) {
+    if (AsyncResult.isInitial(progression) || AsyncResult.isInitial(seasons)) {
       return h.main.children(TitleAlone(h, TITLE), h.p.class('muted').children('Chargement…'))
     }
     const levels = AsyncResult.value(progression)

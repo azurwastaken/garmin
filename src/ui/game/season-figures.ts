@@ -1,4 +1,5 @@
-import { Array as Arr, Schema } from 'effect'
+import { Array as Arr, Number as Num, Schema } from 'effect'
+import type { Ordering } from 'effect'
 import { UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
@@ -29,7 +30,7 @@ const ToggleMessage = UiSchema.TaggedEnum({ Toggled: { open: Schema.Boolean } })
 const OpenJson = Schema.Struct({ open: Schema.Boolean })
 const toggled = (open: boolean) => ToggleMessage.Toggled({ open })
 
-const TREND: Record<string, IconName> = { '-1': 'arrow-down', '0': 'minus', '1': 'arrow-up' }
+const TREND: Record<Ordering.Ordering, IconName> = { [-1]: 'arrow-down', 0: 'minus', 1: 'arrow-up' }
 
 const Held = <M>(h: Html.H<M>, goal: GoalHeld) => {
   const { done, due } = goal.rate
@@ -66,7 +67,7 @@ export const HeldGoals = Html.component({
             Stat(
               h,
               { label: 'Écart de régularité', ...pointsWords(points) },
-              TREND[Math.sign(points)]
+              TREND[Num.sign(points)]
             ),
           ])
         )

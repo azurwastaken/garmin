@@ -115,7 +115,13 @@ describe('a season that is over', () => {
       yield* play
         .expect(link(`Modifier la saison ${quoted(WINTER.name)}`))
         .toHaveAttribute('href', `/progression/saison?${query(WINTER.id)}&from=review`)
-      yield* play.expect(link('Retour à Progression')).toHaveAttribute('href', '/progression')
+      // The same address as a save's, what was done apart: those over open on it
+      yield* play
+        .expect(link('Retour à Progression'))
+        .toHaveAttribute(
+          'href',
+          `/progression?season=${encodeURIComponent(WINTER.id)}#saison-${WINTER.id}`
+        )
       yield* play.expect(Locator.className('season-notice')).toBeAbsent()
     }).pipe(read())
   )
@@ -496,6 +502,33 @@ describe('through the app', () => {
       history.go(1)
       yield* play.expect(field).toHaveValue('Voilà')
       yield* play.expect(field).toHaveAttribute('readonly', false)
+    }).pipe(over(layer))
+  })
+
+  test.effect('asks Claude again, ready, once Back then forward cut the draft on its way', () => {
+    let asked = 0
+    const { history, layer } = at('/progression', {
+      ...serverOf().calls,
+      DraftSeasonReview: () =>
+        Effect.suspend(() => {
+          asked += 1
+          return Effect.never
+        }),
+    })
+    const ask = button('Rédiger le bilan avec Claude')
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* router.navigate(`${REVIEW}?${query(WINTER.id)}`)
+      yield* play.fire(withClaude, 'toggle', { open: true })
+      yield* play.click(ask)
+      yield* play.expect(button('Claude rédige…')).toExist()
+      yield* router.back
+      yield* play.expect(title('Progression')).toExist()
+      history.go(1)
+      yield* play.expect(ask).toHaveAttribute('aria-disabled', false)
+      yield* play.click(ask)
+      assert.strictEqual(asked, 2)
     }).pipe(over(layer))
   })
 

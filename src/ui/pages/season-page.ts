@@ -35,7 +35,8 @@ const goTo = (href: string) => GoTo.make({ href }).pipe(Command.asNoop)
 const SeasonPageNoDeps = Html.component({
   name: 'SeasonPage',
   props: Schema.Struct({ route: AppRoute.subset(['Season']) }),
-  // Its season is no longer on file once deleted here: the page is on its way
+  // Its season is no longer on file once deleted here: the page is on its way. Keyed by its season
+  // (app.ts), so that it is never said of another's
   model: Schema.Struct({ isDeleted: Schema.Boolean }),
   message: SeasonPageMessage,
   queries: { seasons: { query: GetSeasons, args: () => ({}) } },
@@ -79,7 +80,6 @@ const SeasonPageNoDeps = Html.component({
               )
             ),
           SeasonForm(h, {
-            key: id ?? 'new',
             props: {
               season,
               others: Arr.filter(every, (one) => one.id !== id),

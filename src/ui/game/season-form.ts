@@ -18,6 +18,7 @@ import {
 } from '../../game/season.ts'
 import type { Choices, GoalChoice, Season, SeasonField, SeasonList } from '../../game/season.ts'
 import { ErrorLine, held, KnownFold } from '../goals/parts.ts'
+import { orNull } from '../goals/path.ts'
 import { Icon } from '../kit/icons.ts'
 import { AppRoute, BOSSES_ID, seasonHref } from '../routes.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
@@ -104,11 +105,6 @@ const NAME_ID = 'season-removal'
 
 const toggled = <A>(list: ReadonlyArray<A>, one: A): ReadonlyArray<A> =>
   Arr.contains(list, one) ? Arr.filter(list, (other) => !Equal.equals(other, one)) : [...list, one]
-
-const orNull = (value: string) => {
-  const text = Str.trim(value)
-  return text === '' ? null : text
-}
 
 interface Around {
   // null: a new one

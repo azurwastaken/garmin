@@ -27,7 +27,7 @@ import {
   WINTER,
 } from '../game/testing-seasons.ts'
 import { VIEW } from '../game/testing.ts'
-import { AppRoute } from '../routes.ts'
+import { AppRoute, seasonHref } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
 import { SeasonPage } from './season-page.ts'
@@ -313,6 +313,21 @@ describe('the goals in front', () => {
     )
   )
 
+  test.effect('keep one on file on offer once it is taken out, closed before the first day', () =>
+    Effect.gen(function* () {
+      const play = yield* shown({ id: WINTER.id })
+      yield* play.change(reading, { checked: false })
+      yield* play.expect(reading).toBeChecked(false)
+    }).pipe(
+      alone({
+        choices: {
+          ...SEASONS.choices,
+          goals: Arr.map(goals, (goal) => ({ ...goal, until: '2026-10-31' })),
+        },
+      })
+    )
+  )
+
   test.effect.each([
     { of: undefined, verb: 'créer' },
     { of: LAKE.id, verb: 'garder' },
@@ -583,6 +598,20 @@ describe('saving', () => {
       assert.deepStrictEqual(history.entries(), [leads])
     }).pipe(over(layer))
   })
+
+  test.effect('goes back to its review only once it is over, not on its last day', () => {
+    const endsToday: Season = { ...SPRING, from: '2026-10-05', to: TODAY }
+    const { history, layer } = at(`${FORM}?${query(SPRING.id)}&from=review`, {
+      Seasons: () => Effect.succeed({ ...SEASONS, head: null }),
+      SaveSeason: () => Effect.succeed(endsToday),
+    })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.submit(name)
+      yield* play.expect(title('Progression')).toExist()
+      assert.deepStrictEqual(history.entries(), ['/progression?said=changed'])
+    }).pipe(over(layer))
+  })
 })
 
 describe('deleting', () => {
@@ -669,6 +698,62 @@ describe('deleting', () => {
       )
     )
   })
+
+  test.effect('asks again, ready, for a deletion cut on its way by Back then forward', () => {
+    let calls = 0
+    const { history, layer } = at('/progression', {
+      DeleteSeason: () =>
+        Effect.suspend(() => {
+          calls += 1
+          return calls === 1 ? Effect.never : Effect.succeed(LAKE)
+        }),
+    })
+    const question = HtmlLocator.role('group', { name: `Supprimer ${quoted(LAKE.name)} ?` })
+    const confirm = Locator.inside(question, button('Supprimer la saison'))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* router.navigate(`${FORM}?${query(LAKE.id)}`)
+      yield* play.click(button('Supprimer la saison'))
+      yield* play.click(confirm)
+      yield* play.expect(confirm).toHaveAttribute('aria-disabled', 'true')
+      yield* router.back
+      yield* play.expect(title('Progression')).toExist()
+      history.go(1)
+      yield* play.expect(confirm).toHaveAttribute('aria-disabled', false)
+      yield* play.click(confirm)
+      yield* play
+        .expect(Locator.className('season-notice'))
+        .toHaveText('La saison a été supprimée.')
+      assert.strictEqual(calls, 2)
+    }).pipe(over(layer))
+  })
+
+  test.effect('says it of its own season alone, Back pressed before the next page shows', () => {
+    let isGone = false
+    const { layer } = at(`${FORM}?${query(LAKE.id)}`, {
+      // The page it leads to is still on its way
+      Progression: () => Effect.suspend(() => (isGone ? Effect.never : Effect.succeed(VIEW))),
+      DeleteSeason: () =>
+        Effect.sync(() => {
+          isGone = true
+          return PATHS
+        }),
+    })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* router.navigate(`${FORM}?${query(PATHS.id)}`)
+      yield* play.expect(name).toHaveValue(PATHS.name)
+      yield* play.click(button('Supprimer la saison'))
+      yield* play.click(
+        Locator.inside(Locator.className('season-kill'), button('Supprimer la saison'))
+      )
+      yield* router.back
+      yield* play.expect(name).toHaveValue(LAKE.name)
+      yield* play.expect(title('La saison a été supprimée.')).toBeAbsent()
+    }).pipe(over(layer))
+  })
 })
 
 describe('leaving', () => {
@@ -684,6 +769,21 @@ describe('leaving', () => {
       yield* play.expect(title('Progression')).toExist()
       yield* play.expect(Locator.className('season-notice')).toBeAbsent()
       assert.strictEqual(history.index(), 0)
+    }).pipe(over(layer))
+  })
+
+  test.effect('asks for the focus no more on the line of a save it came from', () => {
+    const { layer } = at(seasonHref(PATHS.id, 'changed'))
+    const saved = link(`Modifier la saison ${quoted(PATHS.name)}`)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      const router = yield* Router.Router
+      yield* play.expect(saved).toHaveAttribute('autofocus', '')
+      yield* router.navigate(`${FORM}?${query(LAKE.id)}`)
+      yield* play.click(button('Annuler'))
+      yield* play.expect(title('Progression')).toExist()
+      // Its list still open, its line asking for nothing
+      yield* play.expect(saved).toHaveAttribute('autofocus', false)
     }).pipe(over(layer))
   })
 
@@ -729,6 +829,37 @@ describe('leaving', () => {
       }).pipe(over(layer))
     }
   )
+})
+
+test.effect('says what was done at its address alone, come back by Back or its link', () => {
+  let saves = 0
+  const { layer } = at('/progression', {
+    SaveSeason: () =>
+      Effect.sync(() => {
+        saves += 1
+        return saves === 1 ? LAKE : PATHS
+      }),
+  })
+  const notice = Locator.className('season-notice')
+  return Effect.gen(function* () {
+    const play = yield* opened
+    const router = yield* Router.Router
+    yield* router.navigate(`${FORM}?${query(LAKE.id)}`)
+    yield* play.submit(name)
+    yield* play.expect(notice).toHaveText('La saison a été modifiée.')
+    yield* router.navigate(`${FORM}?${query(PATHS.id)}`)
+    yield* play.submit(name)
+    yield* play.expect(notice).toHaveText('La saison a été modifiée.')
+    // Back where the first one was said
+    yield* router.back
+    yield* play.expect(title('Progression')).toExist()
+    yield* play.expect(notice).toBeAbsent()
+    yield* router.navigate(seasonHref(PATHS.id, 'changed'))
+    yield* play.expect(notice).toExist()
+    // The page's own link, in the navigation
+    yield* router.navigate(AppRoute.Progression.href())
+    yield* play.expect(notice).toBeAbsent()
+  }).pipe(over(layer))
 })
 
 test.effect(
