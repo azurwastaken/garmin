@@ -36,6 +36,7 @@ export const FormsLayer = Layer.unwrap(
           router.patchSearch(route, { form: undefined, id: undefined })
         )
       )
+    // From the answer on, not once the list is read again: the page may go before
     const sent = <A, E>(write: Effect.Effect<A, E>) =>
       Effect.gen(function* () {
         const form = yield* Ref.get(entry)
