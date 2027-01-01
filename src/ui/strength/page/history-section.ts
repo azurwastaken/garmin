@@ -7,6 +7,8 @@ import type { LoggedView, StrengthView } from '../../../strength/strength.ts'
 import { StackedColumns } from '../../charts/stacked-columns.ts'
 import { Icon } from '../../kit/icons.ts'
 
+import { plannedWords } from './words.ts'
+
 // The sessions done, folded: a week's count against the target over twelve weeks, the watch's last
 // session in full, the logbook of the sessions followed here, each removable
 
@@ -99,7 +101,8 @@ export const HistorySection = <M>(
   if (history.total === 0 && view.logged.length === 0) {
     return null
   }
-  const weeksTitle = `Séances par semaine, objectif ${history.target}`
+  const done = history.weeks.at(-1)?.sessions ?? 0
+  const weeksTitle = `Séances par semaine, ${fmt(done)} sur ${plannedWords(history.target)} cette semaine`
   return h.details.class('renfo-fold').children(
     h.summary.children(
       h.h2('Historique'),

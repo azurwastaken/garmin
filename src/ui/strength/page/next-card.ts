@@ -13,7 +13,7 @@ import { AppRoute } from '../../routes.ts'
 import { firstTempoSaid, keptWhole } from '../words.ts'
 
 import { PlaceNote, Start } from './parts.ts'
-import { firstSentence, spokenDay, stripOf } from './words.ts'
+import { firstSentence, plannedWords, spokenDay, stripOf } from './words.ts'
 import type { StripDay } from './words.ts'
 
 // The page's first card, the next session with its start; then the week, its sessions done and
@@ -253,7 +253,7 @@ const Reasons = <M>(h: Html.H<M>, { weeks, program }: StrengthView) => {
 }
 
 export const WeekSection = <M>(h: Html.H<M>, view: StrengthView) => {
-  const target = view.program.sessions_per_week
+  const { target } = view.history
   const done = view.history.weeks.at(-1)?.sessions ?? 0
   const [now, coming] = view.weeks
   const missing = now.placement.missing + coming.placement.missing
@@ -265,7 +265,7 @@ export const WeekSection = <M>(h: Html.H<M>, view: StrengthView) => {
         h.div
           .class('renfo-count')
           .children(
-            h.p.class('hero').children(fmt(done), h.small(`sur ${fmt(target)}`)),
+            h.p.class('hero').children(fmt(done), h.small(`sur ${plannedWords(target)}`)),
             h.p.class('note').children(`séance${done > 1 ? 's' : ''} cette semaine`)
           ),
         h.div
@@ -286,7 +286,11 @@ export const WeekSection = <M>(h: Html.H<M>, view: StrengthView) => {
     missing > 0 &&
       h.p
         .class('renfo-warn')
-        .children(`${plural(missing, 'séance')} sans jour possible ces deux semaines.`),
+        .children(
+          missing > 1
+            ? `${fmt(missing)} séances n’ont pas pu être planifiées sur ces deux semaines.`
+            : '1 séance n’a pas pu être planifiée sur ces deux semaines.'
+        ),
     Reasons(h, view)
   )
 }

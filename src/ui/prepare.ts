@@ -34,7 +34,9 @@ import { SaveSettings, SettingsPage } from './pages/settings-page.ts'
 import { SleepPage } from './pages/sleep-page.ts'
 import { StrengthExercisesPage } from './pages/strength-exercises-page.ts'
 import { StrengthFreePage } from './pages/strength-free-page.ts'
+import { StrengthMusclesPage } from './pages/strength-muscles-page.ts'
 import { DeleteSession, StrengthPage } from './pages/strength-page.ts'
+import { StrengthWeeklyPage } from './pages/strength-weekly-page.ts'
 import { WeekPage } from './pages/week-page.ts'
 import { GetAccess } from './queries/get-access.ts'
 import { GetActivities } from './queries/get-activities.ts'
@@ -103,6 +105,8 @@ export const prepare = (settings: SettingsJson) =>
     Strength: (route) => [Router.page(StrengthPage, { route })],
     StrengthSession: () => [],
     StrengthFree: (route) => [Router.page(StrengthFreePage, { route })],
+    StrengthWeekly: (route) => [Router.page(StrengthWeeklyPage, { route })],
+    StrengthMuscles: () => [Router.page(StrengthMusclesPage)],
     StrengthExercises: () => [Router.page(StrengthExercisesPage)],
     StrengthMoves: () => [],
     Food: (route) => [Router.page(FoodPage, { route })],

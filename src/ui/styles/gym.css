@@ -125,6 +125,34 @@
     text-underline-offset: 4px;
   }
 }
+/* A muscle a row: its name and its sets, its bar under both */
+.muscles {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.muscles > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--ink-2);
+  font: 480 15px/1.35 var(--sans);
+}
+.muscles b {
+  color: var(--ink);
+  font: var(--figure-weight) 26px/1.1 var(--figure);
+  font-variant-numeric: tabular-nums;
+}
+.muscles .bar {
+  grid-column: 1 / -1;
+  height: 9px;
+}
+.muscles .bar > i {
+  background: var(--place-ink);
+}
 /* What there is to know, with its sign */
 .gym-note {
   display: flex;

@@ -286,6 +286,11 @@ export class WebRpcs extends RpcGroup.make(
   }),
   // Every exercise a free session can note, those done before first
   Rpc.make('StrengthChoices', { success: Json<StrengthChoicesView>(), error: Refused }),
+  // The strength sessions asked a week, the rest of the programme as it is
+  Rpc.make('StrengthWeekly', {
+    payload: { sessions: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 6 })) },
+    error: Refused,
+  }),
   // A session done here, into the logbook (its file, then its rows)
   Rpc.make('StrengthSave', { payload: SavedLogJson, error: Refused }),
   // A session of the logbook removed, by its time

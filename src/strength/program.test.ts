@@ -103,6 +103,12 @@ describe('the programme', () => {
     expect(refusal(withExercise({ dose: { sets: 3, load: 'x' } }))).toContain('exactement un')
   })
 
+  test('asks six sessions a week at most', () => {
+    const asking = (sessions_per_week: number) => refusal({ ...DEFAULT_PROGRAM, sessions_per_week })
+    expect(asking(6)).toBeNull()
+    expect(asking(7)).not.toBeNull()
+  })
+
   test('refuses overlapping phases, a twice-defined exercise, an unknown one in a session', () => {
     const [base, build] = DEFAULT_PROGRAM.phases
     expect(refusal({ ...DEFAULT_PROGRAM, phases: [build, base] })).toContain(

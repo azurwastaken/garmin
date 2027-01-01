@@ -207,8 +207,50 @@ layer(TestLayer)('the programme’s file', (test) => {
       const tail = '\n      "maison": null\n    }\n  ]\n}\n'
       expect(Str.slice(text, 0, head.length)).toBe(head)
       expect(Str.slice(text, -tail.length)).toBe(tail)
-      expect(yield* strength.program).toStrictEqual({ program: DEFAULT_PROGRAM, saved: true })
+      // Written down, it is the default all the same
+      expect(yield* strength.program).toStrictEqual({ program: DEFAULT_PROGRAM, saved: false })
     })
+  )
+
+  test.effect(
+    'the number of sessions a week changes alone, and makes nobody’s programme of it',
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const strength = yield* Strength
+        const file = path.join(yield* dataDir, PROGRAM_PATH)
+        yield* fs.remove(file, { force: true })
+        yield* strength.setWeekly(3)
+        expect(yield* strength.program).toStrictEqual({
+          program: { ...DEFAULT_PROGRAM, sessions_per_week: 3 },
+          saved: false,
+        })
+        // Claude's, its exercise's cue alone another: its own, before the number changes and after
+        const [first, ...others] = DEFAULT_PROGRAM.exercises
+        const own = {
+          ...DEFAULT_PROGRAM,
+          exercises:
+            first === undefined ? others : [{ ...first, cue: 'Plus lentement.' }, ...others],
+        }
+        yield* strength.setProgram(own)
+        expect((yield* strength.program).saved).toBe(true)
+        yield* strength.setWeekly(4)
+        expect(yield* strength.program).toStrictEqual({
+          program: { ...own, sessions_per_week: 4 },
+          saved: true,
+        })
+        // Two at once: both there
+        yield* Effect.all([strength.setWeekly(5), strength.setProgram(DEFAULT_PROGRAM)], {
+          concurrency: 'unbounded',
+        })
+        expect((yield* strength.program).program.exercises).toStrictEqual(DEFAULT_PROGRAM.exercises)
+        // One that does not read is left as it is
+        yield* fs.writeFileString(file, '{"agreed": ')
+        expect((yield* Effect.flip(strength.setWeekly(2)))._tag).toBe('StrengthError')
+        expect(yield* fs.readFileString(file)).toBe('{"agreed": ')
+        yield* fs.remove(file)
+      })
   )
 })
 

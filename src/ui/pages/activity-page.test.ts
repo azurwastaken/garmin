@@ -13,6 +13,7 @@ import type { AreaProgress } from '../../races/areas.ts'
 import { MapReport, ShowRaceMap } from '../map/race-map.ts'
 import type { MapScene } from '../map/race-map.ts'
 import { AppRoute } from '../routes.ts'
+import { NO_SETS } from '../strength/testing.ts'
 import { apiOf } from '../testing.ts'
 
 import {
@@ -838,6 +839,7 @@ describe('the sentences of a session', () => {
       const history = {
         target: 2,
         weeks: [],
+        sets: NO_SETS,
         total: 2,
         progressions: [
           {

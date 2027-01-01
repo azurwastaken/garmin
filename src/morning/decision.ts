@@ -62,7 +62,7 @@ export interface DecisionInput {
   readonly moves: ReadonlyArray<StrengthMove>
   // The AHEAD_DAYS days after today, in order (the 8th only says what follows the 7th)
   readonly ahead: ReadonlyArray<AheadDay>
-  // The days at least between two strength sessions (the programme's min_hours_apart, rounded up)
+  // The days at least between two strength sessions (strength/program.ts daysApart)
   readonly strengthDaysApart: number
 }
 
@@ -286,9 +286,8 @@ const painWhy = (pain: PainInput): string => {
 // The first day of the week ahead a session of `kind` can move to: nothing planned (one workout a
 // day), no illness or injury, never the day before a quality session or a long run (the strength
 // placement's rule, schedule.ts: hard days stay apart), a hard session never the day after a hard
-// day either, and strength `strengthDaysApart` days at least from another strength session (the
-// programme's min_hours_apart, as schedule.ts places it). Today counts as neither: what it held
-// rests.
+// day either, and strength `strengthDaysApart` days at least from another strength session (as
+// schedule.ts places it). Today counts as neither: what it held rests.
 export const nextFreeDay = (
   ahead: ReadonlyArray<AheadDay>,
   kind: SessionKind,

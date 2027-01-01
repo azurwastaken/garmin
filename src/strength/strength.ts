@@ -77,18 +77,22 @@ import type { ExerciseBest } from './pr.ts'
 import {
   daysApart,
   DEFAULT_PROGRAM,
+  isDefault,
   nextSession,
   phaseOn,
   placeOf,
   PROGRAM_PATH,
   sessionPlan,
   StrengthProgramJson,
+  weeklyTarget,
 } from './program.ts'
 import type { Phase, Place, Prescribed, SessionPlan, StrengthProgram, Variant } from './program.ts'
 import { placeSessions } from './schedule.ts'
 import type { WeekDay, WeekPlacement } from './schedule.ts'
 import { GYM_WARMUP, HOME_WARMUP, homeSteps, programSteps, sessionMinutes } from './steps.ts'
 import type { Step } from './steps.ts'
+import { workedByKey, weekSets } from './week-sets.ts'
+import type { WeekSets } from './week-sets.ts'
 import { sidedKeys, strengthWorkout } from './workout.ts'
 
 // The Renfo page's and the coach's answer: the programme (its file in data/, read on each request,
@@ -118,7 +122,7 @@ export interface WeekProposal {
 
 // Every session done, the watch's and the logbook's: one both have counts once
 export interface StrengthDone {
-  // The programme's sessions a week
+  // The sessions each week can hold, of those the programme asks
   readonly target: number
   // The day of each session
   readonly days: ReadonlyArray<string>
@@ -128,6 +132,8 @@ export interface StrengthDone {
 export interface StrengthHistory {
   readonly target: number
   readonly weeks: ReadonlyArray<WeekCount>
+  // This week's sets by muscle
+  readonly sets: WeekSets
   readonly total: number
   readonly progressions: ReadonlyArray<Progression>
   readonly last: LastSession | null
@@ -401,7 +407,7 @@ export interface StrengthToday {
   readonly session: string | null
   // Where it is best done; null without a session
   readonly place: Place | null
-  // The days at least between two strength sessions: the programme's min_hours_apart, rounded up
+  // The days at least between two strength sessions (program.ts daysApart)
   readonly min_days_apart: number
 }
 
@@ -879,12 +885,15 @@ const STRENGTH = 'strength_training'
 export class Strength extends Context.Service<
   Strength,
   {
-    // The programme's file, the programme of 2026-11-24 without one; saved: whether the file exists
+    // The programme's file, the programme of 2026-11-24 without one; saved: agreed with Claude, false
+    // for that default whatever its number of sessions a week
     readonly program: Effect.Effect<
       { readonly program: StrengthProgram; readonly saved: boolean },
       StrengthError
     >
     readonly setProgram: (program: StrengthProgram) => Effect.Effect<StrengthProgram, StrengthError>
+    // The sessions asked a week, the rest of the programme as it is
+    readonly setWeekly: (sessions: number) => Effect.Effect<StrengthProgram, StrengthError>
     // What a free session can note: what was done before first, then as the catalogue has them
     readonly choices: Effect.Effect<ReadonlyArray<Choice>, StrengthError | SqlError.SqlError>
     // The week of `day` (any of its days), placed and prescribed
@@ -936,7 +945,7 @@ export class Strength extends Context.Service<
         Effect.flatMap((text) =>
           Effect.mapError(decodeProgram(text), (error) => broken(error.message))
         ),
-        Effect.map((read) => ({ program: read, saved: true })),
+        Effect.map((read) => ({ program: read, saved: !isDefault(read) })),
         Effect.catchTag('PlatformError', (error) =>
           error.reason._tag === 'NotFound'
             ? Effect.succeed({ program: DEFAULT_PROGRAM, saved: false })
@@ -944,17 +953,26 @@ export class Strength extends Context.Service<
         )
       )
 
+      // Under the lock its two writers wait for
+      const write = (next: StrengthProgram) =>
+        encodeProgram(next).pipe(
+          Effect.flatMap((text) => writeAtomic(fs, file, `${text}\n`)),
+          Effect.mapBoth({ onSuccess: () => next, onFailure: (error) => broken(error.message) })
+        )
+
       const setProgram = Effect.fn('Strength.setProgram')(function* (next: StrengthProgram) {
         const unknown = unknownStructures(next, yield* readableCatalog(anatomy))
         if (unknown !== null) {
           return yield* new StrengthError({ message: unknown })
         }
-        yield* encodeProgram(next).pipe(
-          Effect.flatMap((text) => lock.withPermits(1)(writeAtomic(fs, file, `${text}\n`))),
-          Effect.mapError((error) => broken(error.message))
-        )
-        return next
+        return yield* lock.withPermits(1)(write(next))
       })
+
+      const setWeekly = Effect.fn('Strength.setWeekly')((sessions: number) =>
+        lock.withPermits(1)(
+          Effect.flatMap(program, (read) => write({ ...read.program, sessions_per_week: sessions }))
+        )
+      )
 
       // The logbook's sessions, newest first
       const loggedSessions = Effect.map(
@@ -1135,7 +1153,8 @@ export class Strength extends Context.Service<
           FROM activities WHERE sport = ${STRENGTH} ORDER BY day, id`
         const sets = yield* watchSets(current)
         const logged = yield* loggedSessions
-        const exact = exactKeysOf(catalogueOf(current))
+        const catalogue = catalogueOf(current)
+        const exact = exactKeysOf(catalogue)
         const merged = mergeLogged({ activities, sets }, logged, exact)
         const { activities: sessions } = merged
         const allSets = [...merged.watchSets, ...merged.loggedSets]
@@ -1150,12 +1169,23 @@ export class Strength extends Context.Service<
         ]
         return {
           done: {
-            target: current.sessions_per_week,
+            target: weeklyTarget(current),
             days: Arr.map(sessions, (activity) => activity.day),
             progressions: progressions(allSets, sessions, keys, nameOf),
           } satisfies StrengthDone,
           last: lastSession(allSets, sessions, nameOf),
           logged: Arr.map(logged.slice(0, 10), (session) => loggedView(session)),
+          // By muscle, the week of this Monday
+          setsOf: (week: string) => {
+            const byKey = workedByKey(current, catalogue)
+            return weekSets({
+              week,
+              logged,
+              watch: { activities: merged.activities, sets: merged.watchSets },
+              byId: (exercise) => catalogue.get(exercise)?.worked ?? null,
+              byKey: (key) => byKey.get(key) ?? null,
+            })
+          },
         }
       })
 
@@ -1164,10 +1194,11 @@ export class Strength extends Context.Service<
         today: string,
         weeks: number
       ) {
-        const { done, last, logged } = yield* allDone(current)
+        const { done, last, logged, setsOf } = yield* allDone(current)
         return {
           target: done.target,
           weeks: weeklyCounts(done.days, today, weeks),
+          sets: setsOf(mondayOf(today)),
           total: done.days.length,
           progressions: done.progressions,
           last,
@@ -1542,6 +1573,7 @@ export class Strength extends Context.Service<
       return Strength.of({
         program,
         setProgram,
+        setWeekly,
         choices,
         week,
         history,

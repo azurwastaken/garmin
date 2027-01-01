@@ -47,6 +47,7 @@ import { stravaStatus } from '../strava/sync.ts'
 import { moveLibrary } from '../strength/library.ts'
 import type { LibraryQuery } from '../strength/library.ts'
 import type { RunSource } from '../strength/log.ts'
+import { daysApart } from '../strength/program.ts'
 import { Strength } from '../strength/strength.ts'
 import { Tools } from '../tools.ts'
 import { projections as projectionsTo } from '../vision/projections.ts'
@@ -653,9 +654,12 @@ export const week = (asked: string | undefined) =>
     // The strength history's weeks run up to today's: back to the week asked, none for one to come
     const back = Math.max(daysBetween(monday, mondayOf(today)) / 7, 0)
     const target = on('strength')
-      ? yield* Strength.use((service) => service.history(back + 1)).pipe(
-          Effect.map((history) => ({
+      ? yield* Strength.use((service) =>
+          Effect.all([service.history(back + 1), service.program])
+        ).pipe(
+          Effect.map(([history, { program }]) => ({
             target: history.target,
+            days_apart: daysApart(program),
             done: Arr.findFirst(history.weeks, (count) => count.week === monday).pipe(
               Option.map((count) => count.sessions),
               Option.getOrElse(() => 0)

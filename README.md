@@ -384,19 +384,20 @@ topics follow the parts that are on, like the tools.
 **Your strength training** (the programme in `data/strength/program.json`, read on each call)
 
 - `strength_program`, `set_strength_program`: the programme agreed with Claude, sent whole: two
-  sessions a week 48 h apart, the phases tied to the races (base, the marathon build, the taper
+  sessions a week (six at most), 48 h apart when they work the same muscles, the phases tied to the races (base, the marathon build, the taper
   halving the sets, Mont-Blanc's eccentric work), each exercise's doses (sets, reps or seconds,
   tempo, load cue), its Garmin catalog key (exact, or the closest one, the real exercise named in
   the step's note), its muscles as the anatomy model's structures (checked against the model),
   its regression and a home variant, and optionally what the load is on and the first load as a
   share of the body weight. Without the file, the runner's programme of 2026-11-24.
-- `strength_history`: the sessions per week against the target, each exercise's progression
+- `strength_history`: the sessions per week against the target (what a week can hold of those
+  asked), this week's sets by muscle, each exercise's progression
   (top load, Epley's estimated 1RM, volume, seconds held), the last session's sets, and the
   logbook's last sessions: the watch's sets and the ones noted in the web app (its session player,
   a free session), which win on the same day. A set done a side at a time counts once.
 - `schedule_strength`: a week's sessions placed around its runs (never on a day an illness or an
   injury covers, never the day before a quality session or a long run, best right after the
-  quality session, 48 h apart), the pain rule (a
+  quality session, 48 h apart when they work the same muscles), the pain rule (a
   structure pinned at 3/10 or more in 14 days regresses the exercise that loads it), then pushed
   to the Garmin calendar through `create_workout`. Its dry run calls nothing on Garmin.
 
@@ -608,7 +609,7 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `connect/workouts/<workoutId>.json`        | a workout's steps                                                                       | sync                    |
 | `races/<slug>.gpx`, `.json`, `.plan.json`  | a race's course, its facts, its plan (read on each request, not in SQL)                 | `add_race`              |
 | `nutrition/plan.json`                      | the nutrition plan (read on each request, not in SQL)                                   | the MCP                 |
-| `strength/program.json`                    | the strength programme (read on each request, not in SQL)                               | the MCP                 |
+| `strength/program.json`                    | the strength programme (read on each request, not in SQL)                               | the MCP, the web app    |
 | `strength/log/YYYY/<instant>.json`         | one session of the player, or a free one: each set's reps, kg, seconds, feel            | the web app             |
 | `strength/machines.json`                   | each machine's settings (seat, pin) and load step (not in SQL)                          | the web app             |
 | `demos/<CATEGORY>/<EXERCISE>/`             | an exercise's animation from Garmin's catalog: its clips and stills, served at `/demo`  | the app                 |
@@ -926,6 +927,11 @@ folded.
   - A machine taken, or at home any exercise: another of the same muscles, done with what is there,
     stands in for the sets left of that session, at its own load; first the ones done before, never
     one that loads what hurts. The programme does not change.
+  - `/renfo/programme`: how many sessions a week, one to six, the rest of the programme as it is.
+    Two sessions keep their 48 h when they work the same muscles first; what a week cannot hold is
+    said.
+  - `/renfo/muscles`: the week's sets by muscle, one for a muscle an exercise works first, a half for
+    one it works too, easy sets left out.
   - `/renfo/libre`, a free session: an exercise after another, from the programme's and the
     library's, each with its sets, reps or seconds and load, filled from its last time; kept in the
     browser until it ends, then in the logbook.

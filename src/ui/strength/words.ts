@@ -34,6 +34,15 @@ export const setLabel = (step: Step) =>
 export const holdWords = (seconds: number) =>
   seconds >= 120 && seconds % 60 === 0 ? `${fmt(seconds / 60)} min` : `${fmt(seconds)} s`
 
+// What a number of sets is said with, halves too: « 1,5 série », « 9 séries »
+export const seriesWord = (sets: number) => (sets < 2 ? 'série' : 'séries')
+
+// The week's sets its chart leaves out
+export const unknownSetsWords = (count: number) =>
+  count > 1
+    ? `${fmt(count)} séries ne figurent pas dans le graphique. L’app ne reconnaît pas les exercices concernés.`
+    : '1\u00A0série ne figure pas dans le graphique. L’app ne reconnaît pas l’exercice concerné.'
+
 // A dose whose tempo is never parted at a line's end: « 2-0-1 », « 3-0-X », a word joiner after each
 // hyphen (no font of the themes has the no-break hyphen: another's would lie over the figures)
 export const keptWhole = (dose: string) => Str.replaceAll(/(\d)-(?=\w)/gu, '$1-\u2060')(dose)

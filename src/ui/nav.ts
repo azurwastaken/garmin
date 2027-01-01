@@ -27,6 +27,8 @@ const PLACE: Record<AppRoute['_tag'], PlaceKey | 'settings' | null> = {
   Strength: 'sport',
   StrengthSession: 'sport',
   StrengthFree: 'sport',
+  StrengthWeekly: 'sport',
+  StrengthMuscles: 'sport',
   StrengthExercises: 'sport',
   StrengthMoves: 'sport',
   Food: 'meals',

@@ -1,11 +1,11 @@
 import { Effect, Option, Schema, Array as Arr, pipe } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { Command, Head, UiRpc, UiSchema } from 'effect/ui'
+import { Command, Head, UiRpc, UiSchema, UiStruct } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
 import { InstantSchema, isInstant } from '../../caffeine/intake.ts'
-import { shortDate, unbroken } from '../../format.ts'
+import { fmt, shortDate, unbroken } from '../../format.ts'
 import type { StrengthView } from '../../strength/strength.ts'
 import { catalogState, GetCatalog } from '../catalog.ts'
 import type { CatalogState } from '../catalog.ts'
@@ -25,6 +25,7 @@ import { NextCard, WeekSection } from '../strength/page/next-card.ts'
 import { PainSection } from '../strength/page/pain-section.ts'
 import { Evidence, ProgramSection } from '../strength/page/program-section.ts'
 import { ProgressSection } from '../strength/page/progress-section.ts'
+import { VolumeSection } from '../strength/page/volume-section.ts'
 import { leadOf } from '../strength/page/words.ts'
 
 // Strength training for a runner: the next session, to follow here set after set (the session
@@ -67,6 +68,45 @@ export class DeleteSession extends UiRpc.CommandService<DeleteSession>()('streng
   invalidates: () => [StrengthTag],
 }) {}
 
+// The pages under this one, each with what it is about, then the exercises
+const Further = <M>(h: Html.H<M>, { program }: StrengthView) => {
+  const row = (href: string, title: string, about: string) =>
+    h.li.children(
+      h.a.attr('href', href).children(h.span(title, h.small(about)), Icon(h, 'chevron-right', 18))
+    )
+  // « Demandées », where a week is held to what it can hold
+  const asked = `séance${program.sessions_per_week > 1 ? 's demandées' : ' demandée'} par semaine`
+  return h.div.class('renfo-links').children(
+    h.nav
+      .class('card')
+      .attr('aria-label', 'Programme')
+      .children(
+        h.ul
+          .class('choices')
+          .children(
+            row(
+              AppRoute.StrengthWeekly.href(),
+              'Programme',
+              `${fmt(program.sessions_per_week)} ${asked}`
+            )
+          )
+      ),
+    h.nav
+      .class('row')
+      .attr('aria-label', 'Exercices')
+      .children(
+        h.a
+          .class('cta quiet')
+          .attr('href', AppRoute.StrengthExercises.href())
+          .children(Icon(h, 'play', 18), 'Les exercices en animation'),
+        h.a
+          .class('cta quiet')
+          .attr('href', AppRoute.StrengthMoves.href())
+          .children(Icon(h, 'search', 18), 'La bibliothèque')
+      )
+  )
+}
+
 const Loaded = <M>(
   h: Html.H<M>,
   options: {
@@ -80,28 +120,19 @@ const Loaded = <M>(
   const { view } = options
   return [
     h.div.class('with-pane renfo-layout').children(
-      h.div.class('renfo-main').children(
-        NextCard(h, view, options.free),
-        WeekSection(h, view),
-        ProgressSection(h, view),
-        h.nav
-          .class('row renfo-links')
-          .attr('aria-label', 'Exercices')
-          .children(
-            h.a
-              .class('cta quiet')
-              .attr('href', AppRoute.StrengthExercises.href())
-              .children(Icon(h, 'play', 18), 'Les exercices en animation'),
-            h.a
-              .class('cta quiet')
-              .attr('href', AppRoute.StrengthMoves.href())
-              .children(Icon(h, 'search', 18), 'La bibliothèque')
-          )
-      ),
+      h.div
+        .class('renfo-main')
+        .children(
+          NextCard(h, view, options.free),
+          WeekSection(h, view),
+          ProgressSection(h, view),
+          Further(h, view)
+        ),
       h.aside
         .class('pane')
-        .attr('aria-label', 'Douleurs, maison et muscles')
+        .attr('aria-label', 'Volume, douleurs, maison et muscles')
         .children(
+          VolumeSection(h, view.history.sets),
           PainSection(h, { view, bodyMap: options.bodyMap }),
           HomeSection(h, view.home),
           BodySection(h, { view, catalog: options.catalog })
@@ -112,7 +143,7 @@ const Loaded = <M>(
       .children(
         ProgramSection(h, view),
         HistorySection(h, { view, logbook: options.logbook }),
-        Evidence(h, view.program.pain_rule)
+        Evidence(h, view.program)
       ),
   ]
 }
@@ -134,7 +165,7 @@ const leadFor = (view: StrengthView) => {
     name,
     today: view.today,
     done: view.history.weeks.at(-1)?.sessions ?? 0,
-    target: view.program.sessions_per_week,
+    target: view.history.target,
     flags: view.flags.length,
   })
 }
@@ -145,6 +176,8 @@ export const StrengthPage = Html.component({
   model: Schema.Struct({
     // A free session to take up again
     free: Schema.Boolean,
+    // Whether the programme was just changed, said once
+    said: Schema.Boolean,
     // The logbook session whose removal is under way, by its time
     busy: Schema.NullOr(Schema.String),
     failed: Schema.Boolean,
@@ -159,8 +192,16 @@ export const StrengthPage = Html.component({
     settings: { query: GetSettings, args: () => ({}) },
     catalog: { query: GetCatalog, args: () => ({}) },
   },
+  // Come back to, it says nothing of what was done before
+  restore: (model) => UiStruct.evolve(model, { said: false }),
 }).make({
-  init: ($) => $.set({ free: false, busy: null, failed: false }).run(FindFree.make()),
+  init: ($) =>
+    $.set({
+      free: false,
+      said: $.props.route.search.said === 'program',
+      busy: null,
+      failed: false,
+    }).run(FindFree.make()),
   update: {
     FoundFree: ($, found) => $.evolve({ free: found.free }),
     ClickedDelete: ($, { time }) => $.run(ConfirmDelete.make({ time })),
@@ -199,6 +240,12 @@ export const StrengthPage = Html.component({
             view !== undefined && h.p.class('lead').children(unbroken(leadFor(view)))
           )
         ),
+      model.said &&
+        h.p
+          .key('said')
+          .class('status renfo-said')
+          .attr('role', 'status')
+          .children(Icon(h, 'circle-check', 18), 'Programme mis à jour.'),
       AsyncResult.match(strength, {
         onInitial: () =>
           h.div.class('skeleton').children(h.span.class('sr-only').children('Chargement…')),

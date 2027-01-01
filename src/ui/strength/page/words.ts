@@ -35,6 +35,9 @@ export const nextWords = (
     : `Séance ${next.session} ${when}, ${Str.uncapitalize(name)}.`
 }
 
+// What a week is held to: « 3 prévues »
+export const plannedWords = (target: number) => `${fmt(target)} prévue${target > 1 ? 's' : ''}`
+
 // The week against its target
 export const weekWords = (done: number, target: number) => {
   if (target <= 0) {

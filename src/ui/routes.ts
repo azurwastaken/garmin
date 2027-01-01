@@ -77,7 +77,11 @@ export const AppRoute = Route.union({
   Body: Route.make('/body', { search: { days: withDefault(Schema.Literals(BODY_PERIODS), 30) } }),
   Blood: Route.make('/bilans', { search: { day: Schema.optional(StatusDay) } }),
   Strength: Route.make('/renfo', {
-    search: { variant: withDefault(Schema.Literals(['gym', 'maison']), 'gym') },
+    search: {
+      variant: withDefault(Schema.Literals(['gym', 'maison']), 'gym'),
+      // What was just changed, said once
+      said: Schema.optional(Schema.Literal('program')),
+    },
   }),
   StrengthSession: Route.make('/renfo/seance', {
     search: {
@@ -93,6 +97,9 @@ export const AppRoute = Route.union({
   StrengthFree: Route.make('/renfo/libre', {
     search: { step: Schema.optional(Schema.Literal('add')), exercise: Schema.optional(ExerciseId) },
   }),
+  // How many sessions a week, and the sets of this one by muscle
+  StrengthWeekly: Route.make('/renfo/programme'),
+  StrengthMuscles: Route.make('/renfo/muscles'),
   StrengthExercises: Route.make('/renfo/exercices'),
   // What the exercise library is asked (see strength/library.ts)
   StrengthMoves: Route.make('/renfo/bibliotheque', {
@@ -149,6 +156,8 @@ export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
   Season: 'Progression',
   SeasonReview: 'Progression',
   StrengthFree: 'Strength',
+  StrengthWeekly: 'Strength',
+  StrengthMuscles: 'Strength',
 }
 
 // The optional part of the app a page belongs to (see features.ts): not found while it is off
@@ -167,6 +176,8 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   Strength: 'strength',
   StrengthSession: 'strength',
   StrengthFree: 'strength',
+  StrengthWeekly: 'strength',
+  StrengthMuscles: 'strength',
   StrengthExercises: 'strength',
   StrengthMoves: 'strength',
   Food: 'nutrition',

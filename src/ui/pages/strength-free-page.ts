@@ -50,6 +50,7 @@ import {
   wrongWords,
 } from '../strength/free.ts'
 import type { Block, Draft } from '../strength/free.ts'
+import { Back, PageHead, Title, ToRenfo } from '../strength/gym-parts.ts'
 import { Credit } from '../strength/movekit-credit.ts'
 import { SaveSession } from '../strength/save-session.ts'
 
@@ -194,7 +195,6 @@ const KeepEnded = Command.make('KeepEnded', { args: { draft: DraftJson } }, ({ d
 
 // --- Where the focus goes
 
-const Title = Html.ref('Title', 'h1')
 const Undo = Html.ref('Undo', 'button')
 const Bin = Html.ref('Bin', 'button')
 const Field = Html.ref('Field', 'input')
@@ -204,27 +204,6 @@ const inPlace = { preventScroll: true }
 const FIELD_OF = { sets: 'sets', full: 'sets', amount: 'amount', kg: 'kg' } as const
 
 // --- The view
-
-const PageHead = (
-  h: H,
-  head: { readonly at: string; readonly title: string; readonly lead: string }
-) =>
-  h.header
-    .key(head.at)
-    .class('page-head')
-    .children(
-      h.div(
-        h.h1.ref(Title).attrs({ tabindex: '-1', autofocus: '' }).children(head.title),
-        h.p.class('lead').children(head.lead)
-      )
-    )
-
-const Back = (h: H, words: string, to: string) =>
-  h.button
-    .attr('type', 'button')
-    .class('game-link')
-    .on('click', FreePageMessage.ClickedBack({ to }))
-    .children(Icon(h, 'arrow-left', 18), words)
 
 const Exercise = (h: H, block: Block) =>
   h.div
@@ -289,12 +268,6 @@ const nameIn = ({ draft, at }: typeof UndoJson.Type) =>
 
 const dayOf = (ms: number) => Str.capitalize(longDay(parisWall(ms).day))
 
-const BackToRenfo = (h: H) =>
-  h.a
-    .class('game-link')
-    .attr('href', AppRoute.Strength.href())
-    .children(Icon(h, 'arrow-left', 18), 'Retour au renfo')
-
 // Under way: another exercise, or its end; four hours after the last one, its end alone
 const Controls = (h: H, stage: Extract<Stage, { readonly _tag: 'Noting' | 'Saving' }>) => {
   const { draft, now } = stage
@@ -321,7 +294,7 @@ const Controls = (h: H, stage: Extract<Stage, { readonly _tag: 'Noting' | 'Savin
           .class(open ? 'secondary' : 'primary', 'small')
           .on('click', FreePageMessage.ClickedEnd())
           .children(Icon(h, 'check', 18), 'Terminer la séance'),
-      BackToRenfo(h)
+      ToRenfo(h)
     ),
   ]
 }
@@ -369,7 +342,7 @@ const Session = (h: H, stage: Stage) => {
                   ? [Icon(h, 'circle-check', 18), 'Séance notée.']
                   : stage._tag === 'Noting' && stage.said
               ),
-            ...(isNoted ? [BackToRenfo(h)] : Controls(h, stage))
+            ...(isNoted ? [ToRenfo(h)] : Controls(h, stage))
           )
         )
       ),
@@ -415,7 +388,7 @@ const List = (h: H, choices: ReadonlyArray<Choice>, text: string) => {
             )
           ),
         Credit(h),
-        Back(h, 'Retour', SESSION)
+        Back(h, 'Retour', FreePageMessage.ClickedBack({ to: SESSION }))
       ),
   ]
 }
@@ -481,7 +454,7 @@ const Sets = (h: H, choice: Choice, stage: Stage) => {
                   .attrs({ type: 'submit', 'aria-disabled': held(stage._tag !== 'Noting') })
                   .class('primary small')
                   .children(Icon(h, 'check', 18), 'Ajouter les séries'),
-                Back(h, 'Annuler', LIST)
+                Back(h, 'Annuler', FreePageMessage.ClickedBack({ to: LIST }))
               )
             )
         ),

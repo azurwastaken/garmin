@@ -313,7 +313,16 @@ p.renfo-warn {
   padding: 8px 0 16px;
 }
 .renfo-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.renfo-links > .row {
   gap: 8px;
+}
+/* Over the first card, what was just changed */
+.renfo-said {
+  margin-bottom: 16px;
 }
 .renfo-empty {
   margin-top: 16px;

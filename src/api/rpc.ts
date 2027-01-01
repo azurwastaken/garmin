@@ -26,6 +26,7 @@ import { Settings } from '../settings.ts'
 import { StravaSession } from '../strava/session.ts'
 import { StravaSync } from '../strava/sync.ts'
 import { Logbook } from '../strength/logbook.ts'
+import { Strength } from '../strength/strength.ts'
 import { WithingsSession } from '../withings/session.ts'
 import { WithingsSync } from '../withings/sync.ts'
 import { YazioSession } from '../yazio/session.ts'
@@ -125,6 +126,8 @@ export const Handlers = WebRpcs.toLayer({
   StrengthLibrary: () => refusing(Views.strengthLibrary),
   StrengthMoves: (query) => refusing(Views.strengthMoves(query)),
   StrengthChoices: () => refusing(inStrength(Views.strengthChoices)),
+  StrengthWeekly: ({ sessions }) =>
+    refusing(inStrength(Effect.asVoid(Strength.use((strength) => strength.setWeekly(sessions))))),
   StrengthSave: (log) => refusing(Effect.asVoid(Logbook.use((logbook) => logbook.save(log)))),
   StrengthDelete: ({ time }) =>
     refusing(Effect.asVoid(Logbook.use((logbook) => logbook.remove(time)))),
