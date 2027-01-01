@@ -250,12 +250,13 @@
 :root .home::before {
   background: linear-gradient(174deg, var(--sky) 72%, var(--accent) 72.1% 72.9%, transparent 73%);
 }
-/* No line where words would cross it: the thread, and the board on a narrow screen, fade */
+/* No line where words would cross it: the thread, and on a narrow screen the board and the lantern's
+   sentence, fade */
 :root .home[data-home='thread']::before {
   background: linear-gradient(var(--sky) 50%, transparent);
 }
 @media (max-width: 1023px) {
-  :root .home[data-home='board']::before {
+  :root .home:is([data-home='board'], :has(.lantern))::before {
     background: linear-gradient(var(--sky) 50%, transparent);
   }
 }

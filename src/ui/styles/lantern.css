@@ -34,6 +34,5 @@
   max-width: 15ch;
   color: var(--ink);
   font: var(--voice-weight) clamp(24px, 3vw, 34px) / 1.1 var(--voice);
-  letter-spacing: var(--voice-spacing);
   text-wrap: balance;
 }
