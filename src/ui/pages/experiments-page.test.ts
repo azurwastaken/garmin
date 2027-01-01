@@ -801,6 +801,7 @@ describe('ExperimentsPage', () => {
       ],
       ({ today, taps, says }) => {
         const tab = Router.memoryHistory('/essais')
+        const answered = Latch.makeUnsafe()
         return Effect.gen(function* () {
           yield* Effect.gen(function* () {
             const { play, router } = yield* opened
@@ -814,11 +815,22 @@ describe('ExperimentsPage', () => {
             const { play, address } = yield* opened
             assert.strictEqual(address(), '/essais?view=ideas')
             yield* Effect.forEach(taps, (name) => play.click(button(name)))
+            // Its own address before the answer
+            assert.strictEqual(address(), hrefOf(COFFEE))
+            yield* answered.open
             yield* play.expect(title('Essais')).toBeFocused()
             yield* play.expect(said).toHaveText('Décision enregistrée.')
             yield* play.expect(lead).toHaveText(says)
             assert.strictEqual(address(), hrefOf(COFFEE))
-          }).pipe(over(trialsAppOf({ today, trials: [trialOf()] }).layer('/essais', tab)))
+          }).pipe(
+            over(
+              trialsAppOf({
+                today,
+                trials: [trialOf()],
+                waits: { DecideExperiment: [answered.await] },
+              }).layer('/essais', tab)
+            )
+          )
         })
       }
     )
