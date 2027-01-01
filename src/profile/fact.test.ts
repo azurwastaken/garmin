@@ -131,7 +131,12 @@ describe('a proposal', () => {
     const tapis = Arr.getUnsafe(facts, 1)
     const { next, answer } = wellOf(accepted(facts, tapis.id, LATER))
     expect(answer).toStrictEqual({ ...tapis, confirmed: true, added_on: '2026-11-27' })
-    expect(Arr.map(keptOf(next), (fact) => fact.text)).toStrictEqual(['Un', 'J’ai un tapis.'])
+    // The last of the file, so the first of its category on the page
+    expect(Arr.map(next, (fact) => fact.text)).toStrictEqual([
+      'Un',
+      'J’ai deux haltères.',
+      'J’ai un tapis.',
+    ])
     expect(waitingOf(next)).toHaveLength(1)
     // Kept twice, from two tabs: it stays as it is
     expect(wellOf(accepted(next, tapis.id, LATER + 86_400_000)).next).toStrictEqual(next)
