@@ -146,6 +146,27 @@ describe('the form', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('goes back by « Annuler », nothing sent, else to the weight', () => {
+    const { layer, history, gains } = appOver('/nutrition', weightOf())
+    const alone = appOver(PHASE, weightOf())
+    const leave = Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.type(MAX, '0,3')
+      yield* play.click(CANCEL)
+      yield* play.expect(title('Poids')).toExist()
+    })
+    return Effect.gen(function* () {
+      yield* Effect.gen(function* () {
+        yield* (yield* Router.Router).navigate(PHASE)
+        yield* leave
+      }).pipe(over(layer))
+      assert.strictEqual(history.index(), 0)
+      yield* leave.pipe(over(alone.layer))
+      assert.deepStrictEqual(alone.history.entries(), ['/nutrition'])
+      assert.deepStrictEqual([...gains, ...alone.gains], [])
+    })
+  })
+
   test.effect('is not there without a gain under way, that the coach agrees', () => {
     const { layer } = appOver(PHASE, weightOf({ plan: DEFAULT_PLAN }))
     return Effect.gen(function* () {

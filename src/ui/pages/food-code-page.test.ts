@@ -310,6 +310,23 @@ describe('the code', () => {
     }).pipe(over(layer))
   })
 
+  test.effect.each([
+    { at: 'filmed', go: () => Effect.void },
+    { at: 'typed', go: (play: Play) => play.click(button('Saisir le code')) },
+  ])('left while it is $at: back to where it was asked for', ({ go }) => {
+    const { diary } = shopOf()
+    const { layer, history } = appOver('/repas', diary)
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* follow(play, link('Code-barres'))
+      yield* play.expect(FILM).toExist()
+      yield* go(play)
+      yield* play.click(button('Annuler'))
+      yield* play.expect(title('Repas')).toExist()
+      assert.strictEqual(history.index(), 0)
+    }).pipe(over(layer))
+  })
+
   test.effect('left while it is searched: nobody is moved by the answer', () => {
     const { diary } = shopOf(() => Effect.as(Effect.sleep('3 seconds'), PRODUCT))
     const { layer } = appOver('/repas', diary)
