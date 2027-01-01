@@ -1,5 +1,5 @@
 import { layer } from '@effect/vitest'
-import { Array as Arr, Effect, Latch, Layer } from 'effect'
+import { Array as Arr, Effect, Latch, Layer, Option } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
 import { TestClock } from 'effect/testing'
 import { describe, expect, test } from 'vitest'
@@ -227,8 +227,9 @@ layer(testLayer(Services))('the answer to the morning’s draft', (it) => {
     yield* coach.save({ ...DEFAULT_PREFS, mode: 'drafts' })
     yield* coach.look
   })
-  // The home: each session's line, the coach's messages
-  const home = Effect.map(day, ({ anytime, coach }) => ({
+  // The home: its decision, each session's line, the coach's messages
+  const home = Effect.map(day, ({ anytime, brief, coach }) => ({
+    decision: Arr.join(Option.getOrThrow(Arr.last(brief.lines)) as ReadonlyArray<string>, ''),
     lines: Arr.flatMap(anytime, ({ detail, kind, title }) =>
       kind === 'session' ? [`${title} · ${detail}`] : []
     ),
@@ -237,21 +238,28 @@ layer(testLayer(Services))('the answer to the morning’s draft', (it) => {
 
   const NONE: ReadonlyArray<string> = []
   const ADVISED = {
+    decision:
+      'Sortie longue : repos, décale à demain · Renfo B : repos, décale à mercredi 9 décembre.',
     lines: [
       'Sortie longue · Report conseillé · demain',
       'Renfo B · Report conseillé · mercredi 9 décembre',
     ],
     coach: NONE,
   }
+  const stays = (renfo: string) =>
+    `Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Renfo B : repos, décale à ${renfo}.`
   const KEPT = {
+    decision: stays('mercredi 9 décembre'),
     lines: ['Sortie longue · 1 h 15', 'Renfo B · Report conseillé · mercredi 9 décembre'],
     coach: NONE,
   }
   const APPLIED = {
+    decision: 'Repos, décale à mercredi 9 décembre.',
     lines: ['Renfo B · Report conseillé · mercredi 9 décembre'],
     coach: NONE,
   }
   const ERASED = {
+    decision: 'Repos, décale à demain.',
     lines: ['Renfo B · Report conseillé · demain'],
     coach: NONE,
   }
@@ -271,6 +279,7 @@ layer(testLayer(Services))('the answer to the morning’s draft', (it) => {
       play: Effect.andThen(KEEP, inCalendar({ ...LIFT, id: 5 }, RUN)),
       expected: {
         ...KEPT,
+        decision: stays('demain'),
         lines: ['Renfo B · Report conseillé · demain', 'Sortie longue · 1 h 15'],
       },
     },
@@ -319,6 +328,7 @@ layer(testLayer(Services))('the answer to the morning’s draft', (it) => {
       yield* at(`${TUESDAY}T07:00:00Z`)
       yield* Proactive.use((coach) => coach.look)
       expect(yield* home).toStrictEqual({
+        decision: 'Repos, décale à demain.',
         lines: ['Sortie longue · Report conseillé · demain'],
         coach: ['Brouillon du coach'],
       })

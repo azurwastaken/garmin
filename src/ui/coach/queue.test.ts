@@ -13,6 +13,7 @@ import { dayViewOf } from '../../day/view.ts'
 import { addDays } from '../../days.ts'
 import type { Home, Theme } from '../../features.ts'
 import { PIANO, playing } from '../../goals/testing.ts'
+import type { MorningInputs } from '../../morning/morning.ts'
 import { messageOf } from '../../proactive/words.ts'
 import { dashboardOf } from '../day/testing.ts'
 import { PATHS } from '../kit/icons.ts'
@@ -48,6 +49,22 @@ const redDay = (kept: number | null) =>
     }),
     kept,
   })
+// Its two sessions at noon, and the draft of the first one
+const RUN = { ...plannedSession('Sortie longue', { minutes: 75 }), id: 11 }
+const LIFT = { ...plannedSession('Renfo B', { sport: 'strength_training', minutes: 35 }), id: 12 }
+const noonWith = (planned: MorningInputs['planned'], kept: number | null = null) =>
+  dayViewOf({
+    ...dayInput({
+      clock: '12:30',
+      readings: readings({ hrv: 31, resting_hr: 62 }),
+      morning: { planned },
+    }),
+    kept,
+  })
+const ofTwo = messageOf(
+  { ...red, session: { id: 11, kind: 'long', minutes: 75, name: 'Sortie longue' } },
+  'drafts'
+)
 const session = messageOf(red, 'nudge')
 
 // A server holding these messages: closed, one is there no more, and the day is the one `after`. `called`:
@@ -222,6 +239,46 @@ describe('the coach’s messages', () => {
         yield* play.expect(Locator.text('Report conseillé')).toBeAbsent()
         yield* play.expect(Locator.text('50 min', { exact: true })).toHaveCount(1)
         yield* play.expect(moved).toBeAbsent()
+      }).pipe(over(layer))
+    }
+  )
+
+  // The first answered, the second keeps its own advice, and no message of it comes
+  const SECOND = Locator.text('Report conseillé · mercredi 9 décembre')
+  test.effect.each(['board', 'dial', 'thread'] as const)(
+    'say which of two sessions stays today: %s',
+    (home) => {
+      const { called, layer } = serverOf([ofTwo], {
+        home,
+        theme: 'refuge',
+        day: noonWith([RUN, LIFT]),
+        after: noonWith([RUN, LIFT], RUN.id),
+      })
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* play
+          .expect(
+            Locator.text(
+              'Sortie longue : repos, décale à demain · Renfo B : repos, décale à mercredi 9\u00A0décembre.'
+            )
+          )
+          .toHaveCount(1)
+        yield* play.expect(Locator.text('Report conseillé · demain')).toHaveCount(1)
+        yield* play.expect(SECOND).toHaveCount(1)
+        yield* play.click(KEEP)
+        yield* TestClock.adjust('2 seconds')
+        assert.deepStrictEqual(called, [{ reason: 'morning', keeps: 11 }])
+        yield* play
+          .expect(
+            Locator.text(
+              'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Renfo B : repos, décale à mercredi 9\u00A0décembre.'
+            )
+          )
+          .toHaveCount(1)
+        yield* play.expect(Locator.text('1 h 15', { exact: true })).toHaveCount(1)
+        yield* play.expect(Locator.text('demain')).toBeAbsent()
+        yield* play.expect(SECOND).toHaveCount(1)
+        yield* play.expect(card).toBeAbsent()
       }).pipe(over(layer))
     }
   )

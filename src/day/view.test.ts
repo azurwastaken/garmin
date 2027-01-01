@@ -1251,17 +1251,112 @@ describe('the evening’s last words', () => {
   })
 })
 
-// The long run of a red Monday, by the calendar's id, advised on Tuesday
+// Two sessions of a red Monday by the calendar's ids, the long run advised on Tuesday and the strength
+// on Wednesday
 describe('a session kept today against the morning’s advice', () => {
   const RED = readings({ hrv: 31, resting_hr: 62 })
   const RUN = { ...session('Sortie longue', { minutes: 75 }), id: 11 }
+  const LIFT = { ...session('Renfo B', { sport: 'strength_training', minutes: 35 }), id: 12 }
   const keeping = (kept: number | null, situation: Partial<Situation>) =>
     dayViewOf({ ...dayInput({ clock: '12:30', readings: RED, ...situation }), kept })
   const linesOf = (view: ReturnType<typeof keeping>) =>
     Arr.flatMap([...view.moments, ...view.anytime], ({ detail, kind, title }) =>
       kind === 'session' ? [`${title} · ${detail}`] : []
     )
+  // The sentence of the day's decision, the afternoon's first
+  const sentenceOf = ({ brief }: ReturnType<typeof keeping>) => said(brief)[1]
   const inCalendar = (...planned: MorningInputs['planned']) => ({ morning: { planned } })
+
+  test.for<[string, Partial<Situation>, number | null, string, ReadonlyArray<string>]>([
+    [
+      'the only one',
+      inCalendar(RUN),
+      11,
+      'Ta séance est toujours prévue aujourd’hui. Le repos reste conseillé.',
+      ['Sortie longue · 1 h 15'],
+    ],
+    [
+      'none, two advised',
+      inCalendar(RUN, LIFT),
+      null,
+      'Sortie longue : repos, décale à demain · Renfo B : repos, décale à mercredi 9 décembre.',
+      [
+        'Sortie longue · Report conseillé · demain',
+        'Renfo B · Report conseillé · mercredi 9 décembre',
+      ],
+    ],
+    [
+      'the first of two',
+      inCalendar(RUN, LIFT),
+      11,
+      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Renfo B : repos, décale à mercredi 9 décembre.',
+      ['Sortie longue · 1 h 15', 'Renfo B · Report conseillé · mercredi 9 décembre'],
+    ],
+    [
+      'the first of two, the order changed',
+      inCalendar(LIFT, RUN),
+      11,
+      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Renfo B : repos, décale à demain.',
+      ['Renfo B · Report conseillé · demain', 'Sortie longue · 1 h 15'],
+    ],
+    [
+      'the second of three',
+      inCalendar(RUN, LIFT, { ...session('Footing'), id: 13 }),
+      12,
+      'Ta séance de renfo est toujours prévue aujourd’hui. Le repos reste conseillé. Sortie longue : repos, décale à demain · Footing : repos, saute cette séance facile.',
+      [
+        'Sortie longue · Report conseillé · demain',
+        'Renfo B · 35 min',
+        'Footing · Repos conseillé',
+      ],
+    ],
+    // Another entry of the calendar once moved
+    [
+      'moved since from another window',
+      inCalendar(LIFT, { ...RUN, id: 33, day: addDays(DAY, 1) }),
+      11,
+      'Repos, décale à mercredi 9 décembre.',
+      ['Renfo B · Report conseillé · mercredi 9 décembre'],
+    ],
+    [
+      'erased since on Garmin',
+      inCalendar(LIFT),
+      11,
+      'Repos, décale à demain.',
+      ['Renfo B · Report conseillé · demain'],
+    ],
+    [
+      'the only one of the calendar, beside the programme’s own',
+      { morning: { planned: [RUN], ...PROPOSAL } },
+      11,
+      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Renfo A : repos, décale à mercredi 9 décembre.',
+      ['Sortie longue · 1 h 15', 'Renfo A · Report conseillé · mercredi 9 décembre'],
+    ],
+  ])('%s', ([, situation, kept, sentence, lines]) => {
+    const view = keeping(kept, situation)
+    expect(sentenceOf(view)).toBe(sentence)
+    expect(linesOf(view)).toStrictEqual(lines)
+  })
+
+  test('leaves the night, the pain and the status their words, three at most', () => {
+    const kept = 'Ta séance est toujours prévue aujourd’hui. Le repos reste conseillé.'
+    const morning = (situation: Partial<Situation>) =>
+      said(keeping(11, { clock: '07:42', ...inCalendar(RUN), ...situation }).brief)
+    const pains = [pain(3)]
+    expect(morning({ pains })).toStrictEqual([
+      'Bonjour.',
+      'Tu as dormi 7 h 21, mais ton corps demande du repos.',
+      'Ton tendon rotulien droit est à 3 sur 10.',
+      kept,
+    ])
+    const statuses = [{ from: DAY, kind: 'travel' as const, note: 'Notée' }]
+    expect(morning({ pains, statuses })).toStrictEqual([
+      'Bonjour.',
+      'Tu es en voyage.',
+      'Ton tendon rotulien droit est à 3 sur 10.',
+      kept,
+    ])
+  })
 
   // Another advice has come since, which has no answer
   test.for<[string, Partial<Situation>, string, string]>([

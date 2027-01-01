@@ -5,8 +5,7 @@ import { lengthWords } from '../day/words.ts'
 import { longDay, numberWord, quoted, sessionName, unbroken, weekdayName } from '../format.ts'
 import type { Action } from '../goals/goal.ts'
 import { isSession, outOf } from '../goals/levers.ts'
-import { KIND_LABEL } from '../morning/decision.ts'
-import type { SessionKind } from '../morning/decision.ts'
+import { sessionSaid } from '../morning/decision.ts'
 import type { Light } from '../today.ts'
 import { AppRoute, checkInHref, goalHref } from '../ui/routes.ts'
 
@@ -44,9 +43,6 @@ export interface CoachMessage {
 type Speaks = Exclude<Mode, 'off'>
 
 const LIGHT: Record<Exclude<Light, 'green'>, string> = { orange: 'orange', red: 'rouge' }
-
-const sessionSaid = (kind: SessionKind) =>
-  kind === 'strength' ? 'séance de renfo' : KIND_LABEL[kind]
 
 const lengthSaid = (before: string, minutes: number | null) =>
   minutes === null ? '' : `${before}${unbroken(lengthWords(minutes))}`

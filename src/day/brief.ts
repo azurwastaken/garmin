@@ -29,7 +29,7 @@ import { minutesSaid } from './words.ts'
 
 // The coach's words at the top of the home page, without I/O: a hello, one to three short
 // sentences, the one thing to do now. Facts first, then what to do; figures that have a page are
-// spans with their link. The morning's decision is said as it is, never reworded.
+// spans with their link. The morning's decision is said as the day has it (view.ts), never reworded.
 
 export interface BriefInput {
   readonly part: Part
@@ -37,7 +37,7 @@ export interface BriefInput {
   readonly verdict: Verdict | null
   // Last night's sleep
   readonly sleep_s: number | null
-  // The morning's decision.text; null while the part `today` is off
+  // The morning's, as the day says it; null while the part `today` is off
   readonly decision: string | null
   readonly status: StatusPeriod | null
   // The morning's pains, the worst now first
