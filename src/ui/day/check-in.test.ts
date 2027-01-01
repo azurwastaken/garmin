@@ -408,6 +408,9 @@ describe('its words', () => {
       // One done: what is left alone is counted
       const one = yield* pageWith([piano('k'), singing()])
       yield* one.expect(left).toHaveText('1 à cocher')
+      // One done, with no dose to note, the other begun: all that is left is to complete
+      const rest = yield* pageWith([begun, singing('k')])
+      yield* rest.expect(left).toHaveText('À compléter')
     })
   })
 
