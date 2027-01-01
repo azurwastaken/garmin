@@ -1,0 +1,367 @@
+/* --- A goal's own screen: its blocks on its goal's page, and the page where they are arranged --- */
+
+/* Its date and the way to arrange it, its title, what it is for */
+.screen-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.screen-head > h2 {
+  color: var(--ink);
+  font: var(--voice-weight) 28px/1.15 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  text-wrap: balance;
+}
+.screen-lead {
+  color: var(--ink-2);
+  font: 450 15px/1.5 var(--sans);
+}
+.screen-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink-2);
+  font: 480 14px/1.4 var(--sans);
+}
+.screen-line > .kicker {
+  margin: 0;
+}
+.screen-line > :last-child {
+  flex: none;
+}
+.screen-said {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font: 530 15px/1.45 var(--sans);
+}
+.screen-said > .icon {
+  color: var(--place-ink);
+}
+.goal-slot > :is(.game-link, .screen-note) {
+  margin-top: 12px;
+}
+/* The file that cannot be read, said under the goals */
+.goals-layout + .dose-text {
+  margin-top: 16px;
+}
+/* The app's card, folded under it: without what the screen's head says already */
+.goal-slot > .dose-fold {
+  margin-top: 16px;
+}
+.goal-slot > .dose-fold > .dose-inside {
+  display: none;
+}
+.goal-slot > .dose-fold:not([open]) + .goal-whole,
+.goal-slot > .dose-fold + .goal-whole .goal-story > :is(.kicker, h2) {
+  display: none;
+}
+
+/* A sentence about the screen, its icon before its first line */
+.screen-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-2);
+  font: 450 15px/1.5 var(--sans);
+}
+.screen-note > .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--place-ink);
+}
+
+/* The blocks, two by two once each has the room, in the order they were put */
+.screen-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(280px, 50% - 8px)), 1fr));
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.screen-board > .card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  margin: 0;
+}
+.screen-board > .card > * {
+  margin: 0;
+}
+.screen-board h3 {
+  overflow-wrap: anywhere;
+}
+/* Looked at before it is applied: as it will be, its controls doing nothing */
+.screen-board:disabled :is(button:disabled, .cta[aria-disabled='true']) {
+  opacity: 1;
+  cursor: default;
+}
+.screen-gone {
+  grid-column: 1 / -1;
+}
+.screen-board > .screen-next {
+  align-content: space-between;
+}
+.screen-board .screen-next h3 {
+  margin-bottom: 8px;
+  color: var(--ink);
+  font: var(--voice-weight) clamp(28px, 3vw, 36px) / 1.08 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  text-wrap: balance;
+}
+.screen-board .kicker {
+  color: var(--place-ink);
+}
+.screen-next > .cta {
+  justify-self: start;
+}
+.screen-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  gap: 20px 12px;
+}
+.screen-figures dt {
+  color: var(--ink-2);
+  font: 440 14px/1.43 var(--sans);
+}
+.screen-figures dd,
+.screen-value {
+  margin: 0;
+  color: var(--ink);
+  font: var(--figure-weight) 26px/1.05 var(--figure);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--voice-spacing);
+}
+.screen-figures dd {
+  margin-top: 4px;
+}
+.screen-bars {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  height: 112px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--line);
+}
+.screen-bars i {
+  flex: 1;
+  height: max(2px, var(--share));
+  border-radius: min(4px, var(--round-1)) min(4px, var(--round-1)) 0 0;
+  background: var(--place-ink);
+  opacity: 0.55;
+}
+.screen-bars i:last-child {
+  background: var(--accent);
+  opacity: 1;
+}
+.screen-bars i.screen-mark {
+  height: auto;
+  background: none;
+  color: var(--ink-2);
+  font: 500 14px/1.5 var(--sans);
+  text-align: center;
+  opacity: 1;
+}
+/* A list's lines and the figures to choose, closer and larger than the milestones of the app's card */
+:is(.screen-board, .screen-form) .coach-mark-line {
+  min-height: 48px;
+}
+:is(.screen-board, .screen-form) .coach-mark-line > button {
+  gap: 12px;
+  padding: 10px 0;
+  font: 540 16px/1.36 var(--sans);
+}
+/* What was answered, a day each */
+.screen-past > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  font: 480 15px/1.35 var(--sans);
+}
+.screen-past > div + div {
+  border-top: 1px solid var(--line);
+}
+:is(.screen-past, .screen-figures) {
+  margin: 0;
+}
+.screen-past dt {
+  color: var(--ink-2);
+}
+.screen-past dd {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.screen-answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.screen-answer > button {
+  justify-self: start;
+}
+/* Why a block stays though it left the screen */
+.screen-why {
+  color: var(--critical);
+  font: 500 15px/1.5 var(--sans);
+}
+.screen-text {
+  color: var(--ink);
+  font: var(--voice-weight) 23px/1.22 var(--voice);
+  letter-spacing: var(--voice-spacing);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Arranging it: what to do on the left, what it leads to on the right from 1024px */
+.screen-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+@media (min-width: 1024px) {
+  .screen-panes {
+    grid-template-columns: minmax(0, 1.35fr) minmax(288px, 1fr);
+    gap: 24px;
+  }
+}
+.screen-slim {
+  max-width: 760px;
+}
+.screen-page .card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
+}
+.screen-page .card > * {
+  margin: 0;
+}
+.screen-page .card :is(.primary, .secondary, .cta) {
+  justify-self: start;
+  min-height: 44px;
+}
+.screen-page > .screen-board {
+  margin-top: 16px;
+}
+/* A refusal stays over the bar: the page goes on under it, and nothing of its foot is held there */
+.screen-page:has(> .failed) {
+  padding-bottom: 48px;
+}
+.screen-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.screen-rows > li + li {
+  border-top: 1px solid var(--line);
+}
+.screen-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.screen-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 56px;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 560 16px/1.4 var(--sans);
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.screen-pick small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font: 440 14px/1.43 var(--sans);
+}
+.screen-pick > .icon {
+  flex: none;
+}
+/* A later version's block, that no pencil opens: its line takes the focus, and shows it */
+.screen-later {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0;
+  font: 560 15px/1.5 var(--sans);
+  overflow-wrap: anywhere;
+}
+.screen-later:focus-visible {
+  outline: 2px solid var(--place-ink);
+  outline-offset: 3px;
+}
+.screen-moves {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+}
+.screen-moves > * {
+  width: 44px;
+  height: 44px;
+}
+@media (max-width: 599px) {
+  .screen-row {
+    display: grid;
+    gap: 0;
+    padding: 4px 0;
+  }
+}
+.screen-loss {
+  padding: 12px;
+  border-radius: var(--round-2);
+  background: var(--wash);
+}
+/* The blocks on file, when others came meanwhile, and the draft's own under them */
+.screen-now {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.screen-now > * {
+  margin: 0;
+}
+.screen-now + .screen-now {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.screen-page > .kicker {
+  margin-block: 16px;
+}
+@media (min-width: 1024px) {
+  .screen-page > .kicker {
+    margin-block: 24px;
+  }
+}
+.screen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.screen-choice {
+  justify-content: space-between;
+}
+.screen-form textarea,
+.screen-answer textarea {
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+}

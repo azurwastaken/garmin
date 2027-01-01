@@ -44,6 +44,7 @@ import { ProteinsPage } from './pages/proteins-page.ts'
 import { RacePage } from './pages/race-page.ts'
 import { RacesPage } from './pages/races-page.ts'
 import { RunsPage } from './pages/runs-page.ts'
+import { ScreenPage } from './pages/screen-page.ts'
 import { SeasonPage } from './pages/season-page.ts'
 import { SeasonReviewPage } from './pages/season-review-page.ts'
 import { SettingsPage } from './pages/settings-page.ts'
@@ -267,8 +268,11 @@ const AppNoDeps = Html.component({
             Sleep: (route) => SleepPage(h, { key, props: { route } }),
             Races: (route) => RacesPage(h, { key, props: { route } }),
             Race: (route) => RacePage(h, { key, props: { route } }),
-            Goals: (route) => GoalsPage(h, { key, props: { route } }),
-            // By its address whole: what a save said, and the line it asked, are that entry's alone
+            // By their address whole: what a save said, and the line it asked, are that entry's alone
+            Goals: (route) => GoalsPage(h, { key: AppRoute.print(route), props: { route } }),
+            // One for a goal, whatever the part of it: what is arranged stays from one to the next
+            Screen: (route) =>
+              ScreenPage(h, { key: `screen ${route.params.goal}`, props: { route } }),
             Progression: (route) =>
               ProgressionPage(h, { key: AppRoute.print(route), props: { route } }),
             // By their season too: what is typed, said or written of one is never another's

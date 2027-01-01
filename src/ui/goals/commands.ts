@@ -135,3 +135,45 @@ export class NoteSession extends Command.Service<NoteSession>()('goals/NoteSessi
     })
   )
 }
+
+// A goal's own screen: how it is arranged, what is noted in it, and what is asked of Claude for it, which
+// changes nothing
+
+// Written to its end, the page left meanwhile or not: what one arranged or wrote is not cut half way
+const lasting =
+  <Asked, A, E, R>(call: (asked: Asked) => Effect.Effect<A, E, R>) =>
+  (asked: Asked) =>
+    call(asked).pipe(UiRpc.wrap, Effect.uninterruptible)
+
+export class ArrangeScreen extends UiRpc.CommandService<ArrangeScreen>()('goals/ArrangeScreen', {
+  group: WebRpcs,
+  client: Api,
+  tag: 'ArrangeScreen',
+  invalidates: () => [GoalsTag],
+}) {
+  static readonly layerLasting = this.toLayer(Effect.map(Api, (api) => lasting(api.ArrangeScreen)))
+}
+
+export class TickLine extends UiRpc.CommandService<TickLine>()('goals/TickLine', {
+  group: WebRpcs,
+  client: Api,
+  tag: 'TickLine',
+  invalidates: () => [GoalsTag],
+}) {}
+
+export class AnswerQuestion extends UiRpc.CommandService<AnswerQuestion>()('goals/AnswerQuestion', {
+  group: WebRpcs,
+  client: Api,
+  tag: 'AnswerQuestion',
+  invalidates: () => [GoalsTag],
+}) {
+  static readonly layerLasting = this.toLayer(Effect.map(Api, (api) => lasting(api.AnswerQuestion)))
+}
+
+export class ProposeScreen extends UiRpc.CommandService<ProposeScreen>()('goals/ProposeScreen', {
+  group: WebRpcs,
+  client: Api,
+  tag: 'ProposeScreen',
+  invalidates: () => [],
+  mode: 'switch',
+}) {}

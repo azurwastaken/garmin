@@ -113,6 +113,8 @@ export const prepare = (settings: SettingsJson) =>
     Races: (route) => [Router.page(RacesPage, { route })],
     Race: (route) => [Router.page(RacePage, { route })],
     Goals: (route) => [Router.page(GoalsPage, { route })],
+    // Opened from the goals' page: what it reads is there
+    Screen: () => [],
     Progression: (route) => [Router.page(ProgressionPage, { route })],
     Season: (route) => [Router.page(SeasonPage, { route })],
     SeasonReview: (route) => [Router.page(SeasonReviewPage, { route })],

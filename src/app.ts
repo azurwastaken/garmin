@@ -16,6 +16,7 @@ import { GarminSession } from './garmin/session.ts'
 import { GarminSync } from './garmin/sync.ts'
 import { GarminWorkouts } from './garmin/workouts.ts'
 import { Goals } from './goals/goals.ts'
+import { Screens } from './goals/screens.ts'
 import { Ingest, Storage } from './ingest.ts'
 import { Journal } from './journal/log.ts'
 import { Platform } from './main.ts'
@@ -93,7 +94,7 @@ export const Yazio = YazioSync.layer.pipe(
 // periods, the anatomy model of the body map, the password and the MCP's OAuth server, and Claude, asked
 // through Claude Code on the owner's subscription (off without its token). A layer is built once however
 // many parts use it: Storage is one SQLite connection, the only writer.
-export const Services = Layer.mergeAll(Seasons.layer, Proactive.layer).pipe(
+export const Services = Layer.mergeAll(Seasons.layer, Proactive.layer, Screens.layer).pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       Reader.layer,

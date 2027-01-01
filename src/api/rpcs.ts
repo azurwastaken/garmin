@@ -11,7 +11,7 @@ import type { DayView } from '../day/day.ts'
 import { DecidedJson, ExperimentInputJson, NoteJson } from '../experiments/experiment.ts'
 import type { Experiment } from '../experiments/experiment.ts'
 import type { ExperimentsView } from '../experiments/experiments.ts'
-import type { Idea } from '../experiments/ideas.ts'
+import type { Idea as ExperimentIdea } from '../experiments/ideas.ts'
 import { SettingsJson } from '../features.ts'
 import { CodeSchema } from '../food/code.ts'
 import { HeldJson, HelpingJson, MAX_FOODS, PortionJson } from '../food/food.ts'
@@ -33,6 +33,8 @@ import {
 import type { DayNote, Goal, Plan } from '../goals/goal.ts'
 import type { Replaced } from '../goals/goals.ts'
 import type { ActionVariant } from '../goals/plans.ts'
+import { AnsweringJson, BlocksJson, LineTickJson } from '../goals/screen.ts'
+import type { Blocks, Idea as BlockIdea } from '../goals/screen.ts'
 import { JournalNoteJson, NoteBodyJson } from '../journal/note.ts'
 import type { JournalNote } from '../journal/note.ts'
 import { MealJson } from '../meals/meal.ts'
@@ -480,6 +482,34 @@ export class WebRpcs extends RpcGroup.make(
     error: Refused,
   }),
 
+  // The screen of a goal in place of the one the page began from, null for the app's own card. Null: done;
+  // blocks: they came meanwhile, and nothing is written
+  Rpc.make('ArrangeScreen', {
+    payload: {
+      goal: InstantSchema,
+      was: Schema.NullOr(BlocksJson),
+      to: Schema.NullOr(BlocksJson),
+    },
+    success: Json<Blocks | null>(),
+    error: Refused,
+  }),
+  Rpc.make('TickLine', {
+    payload: { goal: InstantSchema, ...LineTickJson.fields },
+    success: Schema.Null,
+    error: Refused,
+  }),
+  Rpc.make('AnswerQuestion', {
+    payload: { goal: InstantSchema, ...AnsweringJson.fields },
+    success: Schema.Null,
+    error: Refused,
+  }),
+  // What it could hold, asked of Claude, nothing saved
+  Rpc.make('ProposeScreen', {
+    payload: { goal: InstantSchema },
+    success: Json<ReadonlyArray<BlockIdea>>(),
+    error: Refused,
+  }),
+
   // The /progression page: the levels, the records and the feats, worked out from the days
   Rpc.make('Progression', { success: Json<GameView>(), error: Refused }),
   // Its seasons: the one at the head as it stands, the others, what a season may take
@@ -521,7 +551,10 @@ export class WebRpcs extends RpcGroup.make(
     error: Refused,
   }),
   // Nothing saved
-  Rpc.make('ProposeExperiments', { success: Json<ReadonlyArray<Idea>>(), error: Refused }),
+  Rpc.make('ProposeExperiments', {
+    success: Json<ReadonlyArray<ExperimentIdea>>(),
+    error: Refused,
+  }),
 
   // The /projections page: where the last weeks lead by the next race, and the load where the
   // planned sessions take it

@@ -24,6 +24,21 @@ interface Session {
   readonly about: string
 }
 
+// What to do, as the goal's own screen says it of this action
+const promptOf = ({ screens }: GoalsView, goalId: string, actionId: string) =>
+  pipe(
+    screens.kind === 'read' ? screens.screens : [],
+    Arr.findFirst(({ goal, shown }) => shown && goal === goalId),
+    Option.flatMap(({ blocks }) =>
+      Arr.findFirst(blocks ?? [], (block) =>
+        block.kind === 'session' && block.action === actionId
+          ? Option.fromNullOr(block.prompt)
+          : Option.none()
+      )
+    ),
+    Option.getOrNull
+  )
+
 // The action the address names, when its goal is open and it is ticked by hand and counted in minutes
 const sessionOf = (view: GoalsView, goalId: string, actionId: string): Option.Option<Session> =>
   Option.gen(function* () {
@@ -38,7 +53,7 @@ const sessionOf = (view: GoalsView, goalId: string, actionId: string): Option.Op
             name: action.text,
             goal: goal.id,
             action: action.id,
-            what: goal.next_step ?? null,
+            what: promptOf(view, goalId, actionId) ?? goal.next_step ?? null,
             dose,
             since,
             days,

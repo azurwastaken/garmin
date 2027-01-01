@@ -519,7 +519,7 @@
 :root :is(button.secondary, a.secondary, a.cta.quiet):hover:not(:disabled) {
   background: var(--wash);
 }
-:root button.primary:disabled {
+:root button.primary:disabled:not(.screen-board *) {
   background: var(--wash);
   color: var(--muted);
   opacity: 1;

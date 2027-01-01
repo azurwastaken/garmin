@@ -3,7 +3,7 @@ import type { Html } from 'effect/ui/html'
 
 import { addDays, mondayOf } from '../../days.ts'
 import { dayLabel, spanWords, unbroken } from '../../format.ts'
-import { isDone, weeksOf } from '../../goals/adherence.ts'
+import { isDone, lastDaysRow } from '../../goals/adherence.ts'
 import type {
   ActionAdherence,
   DoseAdvice,
@@ -267,8 +267,7 @@ const Dosed = <M>(h: Html.H<M>, block: Block<M>, week: ShownWeek, dose: Dose) =>
 const NO_WEEK: ShownWeek = { days: [], rate: { done: 0, due: 0 } }
 
 export const ActionBlock = <M>(h: Html.H<M>, block: Block<M>) => {
-  const { action, days } = block.row
-  const dose = doseOf(action)
-  const week = Option.getOrElse(Arr.last(weeksOf(action.per_week, days)), () => NO_WEEK)
+  const dose = doseOf(block.row.action)
+  const week = Option.getOrElse(lastDaysRow(block.row), () => NO_WEEK)
   return dose === null ? Compact(h, block, week) : Dosed(h, block, week, dose)
 }

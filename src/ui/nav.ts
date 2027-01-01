@@ -46,6 +46,7 @@ const PLACE: Record<AppRoute['_tag'], PlaceKey | 'settings' | null> = {
   Analyses: 'health',
   Goals: 'ahead',
   Guided: 'ahead',
+  Screen: 'ahead',
   Progression: 'ahead',
   Season: 'ahead',
   SeasonReview: 'ahead',

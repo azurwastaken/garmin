@@ -107,6 +107,7 @@ const serverOf = (start: Partial<Server> = {}) => {
               about: false,
               progression: false,
               season: null,
+              screens: { kind: 'read' as const, screens: [] },
             })
       ),
     TickAction: ({ id: _id, ...tick }) =>

@@ -26,6 +26,7 @@ import type { ActionAdherence, ShownWeek } from '../goals/adherence.ts'
 import { metricsOf } from '../goals/facts.ts'
 import { Goals } from '../goals/goals.ts'
 import type { GoalView } from '../goals/plans.ts'
+import { Screens } from '../goals/screens.ts'
 import { bodyHistory } from '../journal/history.ts'
 import { Memory } from '../memory/memory.ts'
 import { PAIN_CAP } from '../morning/decision.ts'
@@ -172,9 +173,10 @@ export const day = Effect.gen(function* () {
   const withings = yield* withingsStatus
   const goals = yield* when(
     'goals',
-    Goals.use((service) => service.viewsAndReads)
+    Goals.use((service) => service.seen)
   )
-  const views = goals?.views ?? null
+  const views = goals === null ? null : Arr.map(goals.goals, (one) => one.view)
+  const reads = goals === null ? null : Arr.map(goals.goals, ({ read }) => read)
   const races = yield* when(
     'races',
     Races.use((service) => service.list)
@@ -229,10 +231,7 @@ export const day = Effect.gen(function* () {
     lantern:
       on('goals') && goals === null
         ? null
-        : yield* when(
-            'game',
-            lantern({ wall, goals: goals?.reads ?? null, meals: on('nutrition') })
-          ),
+        : yield* when('game', lantern({ wall, goals: reads, meals: on('nutrition') })),
     races,
     coach: yield* Proactive.use((coach) =>
       coach.queue({ at, today_on, morning, goals: views, races })
@@ -465,13 +464,16 @@ export type RacesView = Effect.Success<typeof races>
 // whether Claude can propose plans (the server's sign-in)
 export const goals = Effect.gen(function* () {
   const { features } = yield* Settings.use((settings) => settings.get)
+  const seen = yield* Goals.use((service) => service.seen)
   return {
-    at: yield* Clock.currentTimeMillis,
-    today: yield* parisToday,
-    goals: yield* Goals.use((service) => service.views),
+    today: parisWall(seen.at).day,
+    goals: Arr.map(seen.goals, ({ view }) => view),
     metrics: metricsOf(features),
     progression: features.includes('game'),
     season: yield* Seasons.use((service) => service.tag),
+    // What a goal shows over its card, and when all this was read, for the ids a page gives
+    screens: yield* Screens.use((service) => service.views(seen)),
+    at: seen.at,
     assistant: Option.isSome(yield* Assistant),
     // Whether these questions carry what the owner keeps about themselves
     about: Arr.isReadonlyArrayNonEmpty(yield* Profile.use((profile) => profile.told('plans'))),

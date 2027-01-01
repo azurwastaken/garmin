@@ -23,6 +23,7 @@ import { GarminSync } from '../garmin/sync.ts'
 import type { SyncOutcome, SyncWait } from '../garmin/sync.ts'
 import { buildWorkout, findExercises, WorkoutSchema } from '../garmin/workout-builder.ts'
 import { GarminWorkouts } from '../garmin/workouts.ts'
+import { metricsOf } from '../goals/facts.ts'
 import {
   AdaptedActionJson,
   AmountJson,
@@ -71,7 +72,7 @@ import { guideOn, SYNC_NOW_MAX_S, SYNC_NOW_TIMEOUT_S } from './guide.ts'
 import { SLEEP_PERIODS } from './periods.ts'
 import { BadRequest, Day, NotFound, tool } from './tool.ts'
 import type { Tool, ToolFailures, ToolServices } from './tool.ts'
-import { bodyHistoryOf, goals as goalsView } from './views.ts'
+import { bodyHistoryOf } from './views.ts'
 
 // The Garmin data and the watch's workouts: each tool an MCP tool (its name) and an OpenAPI
 // operation (under /api). A tool of an optional part of the app (see features.ts) carries its
@@ -1290,7 +1291,13 @@ const goalsTool = tool(
   },
   {
     handler: () =>
-      Effect.map(goalsView, ({ today, metrics, goals }) => ({ today, metrics, goals })),
+      Effect.all({
+        today: parisToday,
+        metrics: Settings.use((settings) =>
+          Effect.map(settings.get, ({ features }) => metricsOf(features))
+        ),
+        goals: Goals.use((goals) => goals.views),
+      }),
   }
 )
 

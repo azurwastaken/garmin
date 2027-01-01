@@ -245,7 +245,7 @@ export const marksSaid = (marks: Marks) =>
 // Where the pace leads
 
 // An estimate: 62 h, never to the minute from an hour up
-const estimateWords = (amount: number, unit: string) =>
+export const estimateWords = (amount: number, unit: string) =>
   unit === 'min' && amount >= 60
     ? `${fmt(Math.round(amount / 60))} h`
     : amountWords(Math.round(amount), unit)
@@ -256,14 +256,20 @@ type Aimed = Pick<GoalView, 'pace' | 'by' | 'measure'>
 const insideWords = (label: string) =>
   /^\p{Lu}[\p{Lu}\d]/u.test(label) ? label : Str.uncapitalize(label)
 
+// Whether so much of a measure is its target or past it
+export const reaches = (
+  { start, target }: Pick<NonNullable<Aimed['measure']>, 'start' | 'target'>,
+  amount: number
+) => (target >= start ? amount >= target : amount <= target)
+
 // The measure on that day, or its target once the trend goes past it
 const measureWords = (
   { amount, unit }: { readonly amount: number; readonly unit: string },
   measure: NonNullable<Aimed['measure']>,
   day: string
 ) => {
-  const { label, start, target } = measure
-  const isPast = target >= start ? amount >= target : amount <= target
+  const { label, target } = measure
+  const isPast = reaches(measure, amount)
   const when = `${isPast ? 'avant le' : 'le'} ${day}.`
   return {
     figure: withUnit(isPast ? target : amount, unit),

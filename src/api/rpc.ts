@@ -22,6 +22,7 @@ import { Seasons } from '../game/seasons.ts'
 import { GarminLogin } from '../garmin/login.ts'
 import { GarminSync } from '../garmin/sync.ts'
 import { Goals } from '../goals/goals.ts'
+import { Screens } from '../goals/screens.ts'
 import { Journal } from '../journal/log.ts'
 import { Meals } from '../meals/meals.ts'
 import { Memory } from '../memory/memory.ts'
@@ -216,6 +217,14 @@ export const Handlers = WebRpcs.toLayer({
         )
       )
     ),
+
+  ArrangeScreen: ({ goal, ...to }) =>
+    refusing(inGoals(Screens.use((screens) => screens.arrange(goal, to)))),
+  TickLine: ({ goal, ...tick }) =>
+    refusing(inGoals(Screens.use((screens) => screens.tick(goal, tick)))),
+  AnswerQuestion: ({ goal, ...given }) =>
+    refusing(inGoals(Screens.use((screens) => screens.answer(goal, given)))),
+  ProposeScreen: ({ goal }) => refusing(inGoals(Screens.use((screens) => screens.propose(goal)))),
 
   Progression: () => refusing(inGame(game)),
   Seasons: () => refusing(inGame(Seasons.use((seasons) => seasons.view))),

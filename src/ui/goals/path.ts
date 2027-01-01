@@ -14,8 +14,7 @@ import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 import { markDate, marksSaid, marksWords, paceWords } from './coach-words.ts'
 import { EditGoal, SetMilestone } from './commands.ts'
-import { DayDot } from './day-dot.ts'
-import { ErrorLine, Fold, held, KnownFold } from './parts.ts'
+import { ErrorLine, Fold, held, KnownFold, Mark } from './parts.ts'
 
 // Where a goal leads, one line of its card (styles/coach.css): what its pace comes to, the next thing
 // to do, and the first results on the way. Ticking one, changing it and taking it away are three
@@ -110,8 +109,8 @@ const addedTo = (before: ReadonlyArray<Milestone>, after: ReadonlyArray<Mileston
   )
 
 // Once one is gone, the one that takes its place, else the last one left
-const besides = (milestones: ReadonlyArray<Milestone>, gone: Instant) => {
-  const [before, after] = Arr.span(milestones, ({ id }) => id !== gone)
+export const besides = (list: ReadonlyArray<{ readonly id: Instant }>, gone: Instant) => {
+  const [before, after] = Arr.span(list, ({ id }) => id !== gone)
   return pipe(
     Arr.get(after, 1),
     Option.orElse(() => Arr.last(before)),
@@ -294,19 +293,13 @@ const MilestoneLine = (
     .key('line')
     .class('coach-mark-line')
     .children(
-      h.button
-        .attrs({
-          type: 'button',
-          'aria-pressed': `${props.done}`,
-          'aria-disabled': held(props.pending),
-        })
-        .on('click', PathMessage.ClickedMark({ milestone: id, done: !props.done }))
-        .children(
-          DayDot(h, props.done ? 'kept' : 'open'),
-          h.span(text),
-          by !== null &&
-            h.small(' ', h.time.attr('datetime', by).children(markDate(by, props.today)))
-        ),
+      Mark(h, {
+        words: text,
+        by: by === null ? null : { day: by, said: markDate(by, props.today) },
+        done: props.done,
+        pending: props.pending,
+        clicked: PathMessage.ClickedMark({ milestone: id, done: !props.done }),
+      }),
       props.isFree &&
         PencilButton(h, {
           ref: Pencil.at(id),

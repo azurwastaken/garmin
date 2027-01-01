@@ -9,10 +9,12 @@ import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
 import { Refused } from '../../api/rpcs.ts'
+import { instantOf } from '../../caffeine/intake.ts'
 import { addDays } from '../../days.ts'
 import type { Feature } from '../../features.ts'
 import type { Action, Goal } from '../../goals/goal.ts'
-import { DOSE } from '../../goals/testing.ts'
+import { numbersOf } from '../../goals/numbers.ts'
+import { DOSE, knownOn } from '../../goals/testing.ts'
 import { bodyHistory } from '../../journal/history.ts'
 import { GuidedPlayer } from '../goals/guided-player.ts'
 import { sessionKey } from '../goals/guided.ts'
@@ -699,6 +701,39 @@ describe('a guided session', () => {
       yield* play.expect(gone).toHaveText(GONE)
     }).pipe(over(hostOf(goal).layer))
   )
+})
+
+describe('what to do in a guided session', () => {
+  // As the goal's own screen says it, once it shows one: else its next step
+  for (const [name, shown, prompt, todo] of [
+    ['the block that starts it says it', true, 'Le début, lentement.', 'Le début, lentement.'],
+    ['a block that says nothing leaves it to the next step', true, null, 'La page deux.'],
+    ['so does a screen put away', false, 'Le début, lentement.', 'La page deux.'],
+  ] as const) {
+    test.effect(name, () => {
+      const id = instantOf(Date.parse('2026-12-01T09:00:00.000Z'))
+      const block = { id, kind: 'session', title: 'Au piano', action: PLAY, prompt } as const
+      const numbers = numbersOf({ goal: PLAYING, known: knownOn(TODAY) }, null)
+      const screen = { goal: PIANO, shown, blocks: [block], done: [], answers: [], numbers }
+      const { layer } = hostOf(
+        { ...PLAYING, next_step: 'La page deux.' },
+        {
+          calls: ({ Goals }) => ({
+            Goals: () =>
+              Effect.map(Goals(), (view) => ({
+                ...view,
+                screens: { kind: 'read' as const, screens: [screen] },
+              })),
+          }),
+        }
+      )
+      return Effect.gen(function* () {
+        yield* TestClock.setTime(NOON)
+        const play = yield* HtmlPlay.make(Tab, { at: 'session' })
+        yield* play.expect(clock).toHaveText(new RegExp(`^Concentration${todo}45:00`, 'u'))
+      }).pipe(over(layer))
+    })
+  }
 })
 
 describe('the minutes of a guided session', () => {

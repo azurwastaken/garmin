@@ -8,13 +8,14 @@ import { InstantSchema } from '../../caffeine/intake.ts'
 import { unbroken } from '../../format.ts'
 import type { GoalView } from '../../goals/plans.ts'
 import { SetGoalState } from '../goals/commands.ts'
-import { GoalCard } from '../goals/goal-card.ts'
 import { NewGoal } from '../goals/goal-form.ts'
+import { GoalSlot } from '../goals/goal-slot.ts'
 import { closedWords, goalsLead, monthWords, shortWords, triedWords } from '../goals/words.ts'
 import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { GetGoals } from '../queries/get-goals.ts'
-import { AppRoute, goalId } from '../routes.ts'
+import { AppRoute } from '../routes.ts'
+import type { ScreenSaid } from '../routes.ts'
 import { failureOf, REFETCH_BUDGET } from '../rpc.ts'
 
 // The life goals, list and detail: from 1024px the open goals listed beside the one shown, on a
@@ -38,7 +39,14 @@ type H = Html.H<typeof GoalsPageMessage.Type>
 interface Asked {
   readonly goal?: string | undefined
   readonly milestones?: string | undefined
+  readonly said?: ScreenSaid | undefined
 }
+
+// The screen of a goal, null when it can have none
+const screenIn = ({ screens }: GoalsView, goal: string) =>
+  screens.kind === 'lost'
+    ? null
+    : Option.getOrNull(Arr.findFirst(screens.screens, (one) => one.goal === goal))
 
 // The goal shown beside the list: the one chosen, or asked by the address, while it is open, else the
 // first, else a new one
@@ -104,7 +112,7 @@ const Loaded = (
     readonly error: string | null
     readonly selected: string | null
   },
-  { goal, milestones }: Asked
+  { goal, milestones, said }: Asked
 ) => {
   const open = Arr.filter(view.goals, (goal) => goal.state.kind === 'open')
   const closed = Arr.filter(view.goals, (goal) => goal.state.kind !== 'open')
@@ -137,26 +145,18 @@ const Loaded = (
         open.length > 0 && List(h, open, shown),
         h.div.class('goal-detail').children(
           Arr.map(open, (one) =>
-            h.div
-              .key(one.id)
-              .attr('id', goalId(one.id))
-              .class('goal-slot', one.id === shown && 'on')
-              .children(
-                GoalCard(h, {
-                  key: one.id,
-                  props: {
-                    goal: one,
-                    at: view.at,
-                    today: view.today,
-                    metrics: view.metrics,
-                    assistant: view.assistant,
-                    about: view.about,
-                    season: view.season?.goals.includes(one.id) === true ? view.season : null,
-                    asked: one.id === milestones,
-                    progression: view.progression,
-                  },
-                })
-              )
+            GoalSlot(h, {
+              key: one.id,
+              props: {
+                goal: one,
+                screen: screenIn(view, one.id),
+                view,
+                on: one.id === shown,
+                named: one.id === goal,
+                asked: one.id === milestones,
+                said: one.id === goal ? (said ?? null) : null,
+              },
+            })
           ),
           h.div
             .key(NEW)
@@ -178,6 +178,8 @@ const Loaded = (
                 .children(Arr.map(closed, (goal) => ClosedRow(h, goal, view.today, model.pending)))
             )
       ),
+    view.screens.kind === 'lost' &&
+      h.p.key('lost').class('dose-text').children(view.screens.reason),
     model.error !== null &&
       h.p.key('error').class('error').attr('role', 'alert').children(model.error),
   ]

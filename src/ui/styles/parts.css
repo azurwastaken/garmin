@@ -347,7 +347,7 @@ button.link {
   cursor: pointer;
 }
 /* Held for the time of a write; aria-disabled when it is to take the focus meanwhile */
-button:is(:disabled, [aria-disabled='true']) {
+:is(button, a):is(:disabled, [aria-disabled='true']) {
   opacity: 0.55;
   cursor: progress;
 }

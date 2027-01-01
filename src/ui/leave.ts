@@ -132,3 +132,20 @@ export class GoTo extends Command.Service<GoTo>()('ui/GoTo', { args: { to: Schem
     })
   )
 }
+
+// On to the next step of a page kept over several addresses; replace: in the place of this one. Pressed once one
+// is on the way already, it moves nobody
+export class Onward extends Command.Service<Onward>()('ui/Onward', {
+  args: { from: AppRoute, to: Schema.String, replace: Schema.Boolean },
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Router.Router,
+      (router) =>
+        ({ from, to, replace }) =>
+          Equal.equals(router.location().route, from)
+            ? Effect.asVoid(router.navigate(to, { replace }))
+            : Effect.void
+    )
+  )
+}

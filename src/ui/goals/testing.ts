@@ -365,10 +365,11 @@ export const goalsTrackerOf = (initial: GoalList, over: Partial<GoalsView> = {})
   const view = (at: number): GoalsView => ({
     at,
     today: TODAY,
-    goals: goalViews(goals, () => ({ ...known, today: over.today ?? TODAY })),
+    goals: [...goalViews(goals, () => ({ ...known, today: over.today ?? TODAY }))],
     metrics: METRICS,
     progression: false,
     season: null,
+    screens: { kind: 'read', screens: [] },
     assistant: true,
     about: false,
     ...over,
