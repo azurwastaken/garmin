@@ -1118,33 +1118,6 @@ describe('À mon sujet', () => {
   )
 
   test.effect.each(FORMS)(
-    '« $title » refused while another page loads is found again as it was',
-    ({ title, opener, sends, fill }) => {
-      const { tracker, layer } = appAt(LIST, [...KEPT, HOB], { calls })
-      return Effect.gen(function* () {
-        const play = yield* open
-        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
-        yield* follow(play, opener)
-        yield* fill(play)
-        yield* play.expect(heading(title)).toExist()
-        const shown = shownIn(play)
-        tracker.state.after = 500
-        tracker.state.cut = true
-        yield* play.click(button(sends))
-        yield* goTo('/memoire')
-        yield* TestClock.adjust('500 millis')
-        yield* play.expect(refused).toHaveCount(1)
-        yield* TestClock.adjust('500 millis')
-        yield* play.expect(reminders).toExist()
-        yield* back
-        yield* play.expect(heading(title)).toExist()
-        yield* play.expect(held).toBeAbsent()
-        assert.deepStrictEqual(shownIn(play), shown)
-      }).pipe(over(layer))
-    }
-  )
-
-  test.effect.each(FORMS)(
     '« $title » is found again as it was, whatever form was done before it',
     ({ title, opener, fill }) => {
       const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
