@@ -42,6 +42,8 @@ const DoseEntryMessage = UiSchema.TaggedEnum({
   FailedWrite: { reason: Schema.String },
   MovedFocus: { away: Schema.Boolean },
   FoundSession: { left: Schema.NullOr(LeftJson) },
+  // The day read again
+  SawDay: {},
 })
 type H = Html.H<typeof DoseEntryMessage.Type>
 
@@ -240,10 +242,16 @@ const DoseEntryNoDeps = Html.component({
   }),
   model: Schema.Struct({
     stage: StageJson,
-    // The write under way, shown at once; null for its amount: taken back
+    // The write under way, shown at once; null for its amount: taken back. read: today's, as it was read then
     pending: Schema.NullOr(
-      Schema.Struct({ day: Schema.String, amount: Schema.NullOr(Schema.Finite) })
+      Schema.Struct({
+        day: Schema.String,
+        amount: Schema.NullOr(Schema.Finite),
+        read: Schema.NullOr(Schema.Finite),
+      })
     ),
+    // Today's amount as it was written here, while the reading after it is late or cut
+    written: Schema.NullOr(Schema.Struct({ amount: Schema.NullOr(Schema.Finite) })),
     error: Schema.NullOr(Schema.String),
     // What was just done, for a screen reader; shown when it is about another day than the one drawn
     said: Schema.Struct({ words: Schema.String, shown: Schema.Boolean }),
@@ -259,6 +267,7 @@ const DoseEntryNoDeps = Html.component({
     $.set({
       stage: StageJson.Idle(),
       pending: null,
+      written: null,
       error: null,
       said: { words: '', shown: false },
       away: false,
@@ -266,8 +275,9 @@ const DoseEntryNoDeps = Html.component({
     }),
   update: ($, message) => {
     const { goal, action, today, dose } = $.props
-    const { stage, pending } = $.model
+    const { stage, pending, written } = $.model
     const { unit } = dose.asked
+    const isNoted = (written ?? dose).amount !== null
     const silently = { words: '', shown: false }
     const asked = askedDay(stage, today)
     // The day's amount, or null to take it back. The stage stays under it, for the case it is refused
@@ -279,7 +289,8 @@ const DoseEntryNoDeps = Html.component({
         done: amount !== null,
         ...(amount === null ? {} : { amount }),
       }
-      return $.evolve({ stage: over, pending: { day, amount }, error: null, said: silently }).run(
+      const sent = { day, amount, read: dose.amount }
+      return $.evolve({ stage: over, pending: sent, error: null, said: silently }).run(
         TickAction.make(tick).pipe(
           Command.match({
             onSuccess: () => DoseEntryMessage.SucceededWrite(),
@@ -288,7 +299,7 @@ const DoseEntryNoDeps = Html.component({
           Command.afterRefetch(REFETCH_BUDGET)
         ),
         // « Annuler » is there once today is noted, by this write or before
-        amount === null || (day !== today && dose.amount === null) ? focusFirst : focusUndo
+        amount === null || (day !== today && !isNoted) ? focusFirst : focusUndo
       )
     }
     return DoseEntryMessage.match(message, {
@@ -302,7 +313,7 @@ const DoseEntryNoDeps = Html.component({
         return stage._tag === 'More'
           ? $.evolve({ stage: StageJson.Idle(), error: null, said: silently }).run(
               // Under « Fait », the cross goes with the question it closes
-              ...(dose.amount === null ? [] : [focusUndo])
+              ...(isNoted ? [focusUndo] : [])
             )
           : $.evolve({
               stage: StageJson.More({ day: today, typed: '' }),
@@ -325,7 +336,7 @@ const DoseEntryNoDeps = Html.component({
         if (pending === null) {
           return $.model
         }
-        const { day, amount } = pending
+        const { day, amount, read } = pending
         // Another day is judged by its own dose, not by today's
         const said =
           amount !== null && day !== today
@@ -342,7 +353,12 @@ const DoseEntryNoDeps = Html.component({
               }
         // The question it answers goes; any stays once today is taken back
         const asking = stage._tag === 'More' && stage.typed !== '' && amount === null
-        return $.evolve({ stage: asking ? stage : StageJson.Idle(), pending: null, said })
+        return $.evolve({
+          stage: asking ? stage : StageJson.Idle(),
+          pending: null,
+          written: day === today && dose.amount === read ? { amount } : written,
+          said,
+        })
       },
       // The way back to where it was asked from, what was typed still there
       FailedWrite: ({ reason }) => {
@@ -357,8 +373,10 @@ const DoseEntryNoDeps = Html.component({
       },
       MovedFocus: ({ away }) => $.evolve({ away }),
       FoundSession: ({ left }) => $.evolve({ left }),
+      SawDay: () => $.evolve({ written: null }),
     })
   },
+  onPropsChange: () => DoseEntryMessage.SawDay(),
   subscriptions: ({ props: { action, dose } }) => [
     dose.asked.unit === 'min' && Subscription.make('session', [action, dose.since], sessionLeft),
   ],
@@ -369,14 +387,15 @@ const DoseEntryNoDeps = Html.component({
     // One left is said by the row itself
     const timer = dose.asked.unit === 'min' && left === null
     const pending = model.pending !== null
-    const writing = model.pending?.day === today ? model.pending : null
-    const amount = writing === null ? dose.amount : writing.amount
+    const isWriting = model.pending?.day === today
+    // What this row wrote of today, over what was read of it
+    const mine = isWriting ? model.pending : model.written
+    const { amount } = mine ?? dose
     const state =
-      writing === null || amount === null ? dose.state : (reachedBy(dose.asked, amount) ?? 'open')
+      mine === null || amount === null ? dose.state : (reachedBy(dose.asked, amount) ?? 'open')
     const words = actionWords(text, dose.asked)
     // Today noted meanwhile from its row of days: what was typed stays
-    const asks =
-      stage._tag === 'More' && writing === null && (amount === null || stage.typed !== '')
+    const asks = stage._tag === 'More' && !isWriting && (amount === null || stage.typed !== '')
     return h.div
       .class('dose-today')
       .attrs({ role: 'group', 'aria-label': words })

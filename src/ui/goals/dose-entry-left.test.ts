@@ -70,6 +70,8 @@ interface Server {
   goal: Goal
   today: string
   refuses: boolean
+  // It reads nothing to whoever asks
+  cut: boolean
   // How long a write takes
   writes: Duration.Input
 }
@@ -79,6 +81,7 @@ const serverOf = (start: Partial<Server> = {}) => {
     goal: PLAYING,
     today: TODAY,
     refuses: false,
+    cut: false,
     writes: '0 millis',
     ...start,
   }
@@ -91,14 +94,18 @@ const serverOf = (start: Partial<Server> = {}) => {
   const refused = (message: string) => Effect.fail(new Refused({ status: 400, message }))
   const api = apiOf({
     Goals: () =>
-      Effect.sync(() => ({
-        today: server.today,
-        goals: [viewOf(server.goal, { today: server.today })],
-        metrics: METRICS,
-        assistant: true,
-        progression: false,
-        season: null,
-      })),
+      Effect.suspend(() =>
+        server.cut
+          ? refused('Coupé.')
+          : Effect.succeed({
+              today: server.today,
+              goals: [viewOf(server.goal, { today: server.today })],
+              metrics: METRICS,
+              assistant: true,
+              progression: false,
+              season: null,
+            })
+      ),
     TickAction: ({ id: _id, ...tick }) =>
       Effect.suspend(() => {
         called.push(tick.day)
@@ -234,6 +241,7 @@ describe('an entry left open', () => {
       // The amount alone: what that day asked is not known here, its own mark says how it stands
       yield* play.expect(said).toHaveText('Jeudi 24 décembre. 45 min')
       yield* play.expect(said).toHaveAttribute('class', 'dose-hint')
+      yield* play.expect(state).toBeAbsent()
       assert.deepStrictEqual(called, [TODAY])
       assert.strictEqual(amountOn(server, TODAY), 45)
     }).pipe(over(layer))
@@ -291,6 +299,21 @@ describe('a question under a day already noted', () => {
       yield* play.expect(state).toBeAbsent()
       yield* play.expect(forEve).toHaveValue('50')
       assert.isNull(amountOn(server, TODAY))
+    }).pipe(over(layer))
+  })
+
+  test.effect('is answered under today taken back, though that is not read again', () => {
+    const { server, layer } = serverOf({ today: EVE })
+    return Effect.gen(function* () {
+      const play = yield* leftOverNight(server)
+      server.cut = true
+      yield* play.click(button('Annuler'))
+      yield* play.expect(state).toBeAbsent()
+      yield* play.click(button('Valider'))
+      yield* play.expect(forEve).toBeAbsent()
+      // « Annuler » is gone with what it took back
+      yield* play.expect(button('Fait (45 min)')).toBeFocused()
+      assert.strictEqual(amountOn(server, EVE), 50)
     }).pipe(over(layer))
   })
 

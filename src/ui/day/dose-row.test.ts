@@ -7,6 +7,7 @@ import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
+import { Refused } from '../../api/rpcs.ts'
 import type { DayView, DoseToday, Moment } from '../../day/day.ts'
 import { DAY, dayInput } from '../../day/testing.ts'
 import { dayViewOf } from '../../day/view.ts'
@@ -88,7 +89,7 @@ const homeOf = (
   until: Until = 'ahead',
   store: Readonly<Record<string, string>> = {}
 ) => {
-  const server = { view: viewOf(OPEN, until) }
+  const server = { view: viewOf(OPEN, until), isCut: false }
   const called: Array<Ticked> = []
   return {
     server,
@@ -101,7 +102,12 @@ const homeOf = (
             home,
             features: Arr.filter(FEATURES, (feature) => feature !== 'nutrition'),
           }),
-        Day: () => Effect.sync(() => server.view),
+        Day: () =>
+          Effect.suspend(() =>
+            server.isCut
+              ? Effect.fail(new Refused({ status: 500, message: 'Coupé.' }))
+              : Effect.succeed(server.view)
+          ),
         Dashboard: () => Effect.sync(dashboardOf),
         TickAction: (payload) =>
           Effect.sync(() => {
@@ -193,6 +199,23 @@ describe('an action with a dose on the home', () => {
       }).pipe(over(layer))
     })
   }
+
+  test.effect('keeps what it wrote, and the focus, though the day is not read again', () => {
+    const { server, layer } = homeOf('dial', 'classic')
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(HomePage, {})
+      server.isCut = true
+      yield* play.click(button('Fait (45 min)'))
+      yield* TestClock.adjust('1 second')
+      yield* play
+        .expect(HtmlLocator.role('alert'))
+        .toHaveText('Pas à jour, la dernière lecture a échoué.')
+      yield* play
+        .expect(Locator.className('dose-complete'))
+        .toHaveText('Fait · 45 minCible atteinte')
+      yield* play.expect(button('Annuler')).toBeFocused()
+    }).pipe(over(layer))
+  })
 
   test.effect('starts over once it is counted in another unit, its session not said', () => {
     const store = { [sessionKey(PLAY)]: heldOn(DAY) }

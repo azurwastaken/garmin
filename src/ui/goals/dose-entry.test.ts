@@ -12,6 +12,7 @@ import { Refused } from '../../api/rpcs.ts'
 import type { Goal } from '../../goals/goal.ts'
 import { GetGoals } from '../queries/get-goals.ts'
 import { AppRoute } from '../routes.ts'
+import { REFETCH_BUDGET } from '../rpc.ts'
 import { deviceOf } from '../strength/testing.ts'
 import { apiOf } from '../testing.ts'
 
@@ -330,6 +331,112 @@ describe('the entry of a dose', () => {
       yield* play.click(button('Autre quantité'))
       yield* play.expect(field('Autre quantité (pages)')).toExist()
       yield* play.expect(sessionLink('Démarrer le minuteur')).toBeAbsent()
+    }).pipe(over(layer))
+  })
+})
+
+describe('what was written of a day not read again', () => {
+  const whole = button('Fait (45 min)')
+  const undo = button('Annuler')
+
+  // The goals over a network that slows down or breaks, another device beside it
+  const networkOf = () => {
+    const network: { reads: 'good' | 'slow' | 'cut'; refuses: boolean } = {
+      reads: 'good',
+      refuses: false,
+    }
+    const { calls } = goalsTrackerOf([PLAYING])
+    const refused = (message: string) => Effect.fail(new Refused({ status: 400, message }))
+    const elsewhere = (amount: number | null) =>
+      calls.TickAction({
+        id: PIANO,
+        action: PLAY,
+        day: TODAY,
+        done: amount !== null,
+        ...(amount === null ? {} : { amount }),
+      })
+    const { layer } = entryOf(PLAYING, {
+      calls: {
+        Goals: () =>
+          network.reads === 'cut'
+            ? refused('Coupé.')
+            : Effect.delay(calls.Goals(), network.reads === 'slow' ? '30 seconds' : 0),
+        TickAction: (tick) => (network.refuses ? refused('Refusé.') : calls.TickAction(tick)),
+      },
+    })
+    return { network, calls, elsewhere, layer }
+  }
+
+  test.effect('stays, and the focus with it, while the next reading is late, then cut', () => {
+    const { network, layer } = networkOf()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      network.reads = 'slow'
+      yield* play.click(whole)
+      yield* TestClock.adjust(REFETCH_BUDGET)
+      yield* play.expect(said).toHaveText('Fait. 45 min')
+      yield* play.expect(state).toHaveText('Fait · 45 minCible atteinte')
+      yield* play.expect(undo).toBeFocused()
+      yield* TestClock.adjust('30 seconds')
+      network.reads = 'cut'
+      yield* play.click(undo)
+      yield* play.expect(said).toHaveText('Saisie annulée.')
+      yield* play.expect(state).toBeAbsent()
+      yield* play.expect(whole).toBeFocused()
+      yield* play.click(button('Court (10 min)'))
+      yield* play.expect(state).toHaveText('Sauvé · 10 minLa journée compte.')
+      yield* play.expect(undo).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('stays when taking it back is refused', () => {
+    const { network, layer } = networkOf()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      network.reads = 'cut'
+      yield* play.click(whole)
+      network.refuses = true
+      yield* play.click(undo)
+      yield* play.expect(alert).toHaveText('Refusé.')
+      yield* play.expect(state).toHaveText('Fait · 45 minCible atteinte')
+      yield* play.expect(undo).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('gives way to what is read next, noted or taken back from elsewhere', () => {
+    const { network, elsewhere, layer } = networkOf()
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      network.reads = 'cut'
+      yield* play.click(whole)
+      network.reads = 'good'
+      for (const { amount, words } of [
+        { amount: 20, words: 'Sauvé · 20 minLa journée compte.' },
+        { amount: 6, words: 'En cours · 6 minEncore 4 min pour sauver le jour.' },
+      ]) {
+        yield* elsewhere(amount)
+        yield* TestClock.adjust('5 minutes')
+        yield* play.expect(state).toHaveText(words)
+      }
+      yield* elsewhere(null)
+      yield* TestClock.adjust('5 minutes')
+      yield* play.expect(state).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('is not said over another amount read since it was sent', () => {
+    const { calls, elsewhere } = networkOf()
+    // Another device writes once this one has, before the day is read again
+    const { layer } = entryOf(PLAYING, {
+      calls: {
+        Goals: calls.Goals,
+        TickAction: (tick) => Effect.tap(calls.TickAction(tick), () => elsewhere(20)),
+      },
+    })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, PROPS)
+      yield* play.click(whole)
+      yield* play.expect(state).toHaveText('Sauvé · 20 minLa journée compte.')
     }).pipe(over(layer))
   })
 })
