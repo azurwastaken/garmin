@@ -310,7 +310,7 @@ const DoseEntryNoDeps = Html.component({
     const silently = { words: '', shown: false }
     const asked = askedDay(stage, today)
     // The day's amount, or null to take it back. The stage stays under it, for the case it is refused
-    const write = (over: typeof stage, day: string, amount: number | null) => {
+    const write = (day: string, amount: number | null) => {
       const tick = {
         id: goal,
         action,
@@ -318,7 +318,7 @@ const DoseEntryNoDeps = Html.component({
         done: amount !== null,
         ...(amount === null ? {} : { amount }),
       }
-      return $.evolve({ stage: over, pending: { day, amount }, error: null, said: silently }).run(
+      return $.evolve({ pending: { day, amount }, error: null, said: silently }).run(
         TickAction.make(tick).pipe(
           Command.match({
             onSuccess: () => DoseEntryMessage.SucceededWrite(),
@@ -363,9 +363,9 @@ const DoseEntryNoDeps = Html.component({
       )
     }
     return DoseEntryMessage.match(message, {
-      // One write at a time: a double tap never sends two
-      ClickedAmount: ({ amount }) => (pending === null ? write(stage, asked, amount) : $.model),
-      ClickedUndo: () => (pending === null ? write(stage, today, null) : $.model),
+      // One write at a time: a tap while one is on its way sends nothing
+      ClickedAmount: ({ amount }) => (pending === null ? write(asked, amount) : $.model),
+      ClickedUndo: () => (pending === null ? write(today, null) : $.model),
       ToggledMore: () => {
         if (pending !== null) {
           return $.model
@@ -389,7 +389,7 @@ const DoseEntryNoDeps = Html.component({
         }
         return Result.match(amountTyped(stage.typed, otherWords(unit)), {
           onFailure: (error) => $.evolve({ error }),
-          onSuccess: (amount) => write(stage, asked, amount),
+          onSuccess: (amount) => write(asked, amount),
         })
       },
       SucceededWrite: () => (pending === null ? $.model : answered(pending)),
