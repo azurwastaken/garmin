@@ -368,7 +368,7 @@ describe('a guided session', () => {
       yield* TestClock.adjust('1 second')
       yield* play.expect(alert).toHaveText('Coupé.')
       yield* play.expect(elsewhere).toBeFocused()
-      yield* play.focus(sentence)
+      // A click gives it back to the page
       yield* play.click(note)
       yield* TestClock.adjust('1 second')
       yield* play.expect(minutes).toBeFocused()

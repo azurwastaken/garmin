@@ -1013,4 +1013,18 @@ describe('a form in place of the card', () => {
       yield* play.expect(heading('Lire, 20 min', 3)).toExist()
     }).pipe(over(layer))
   })
+
+  test.effect('leaves what was typed under it', () => {
+    const { layer } = cardOf(HOLDING)
+    const other = HtmlLocator.role('textbox', { name: 'Autre durée (min)' })
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Page, {})
+      yield* play.click(button('Autre durée ou minuteur'))
+      yield* play.type(other, '50')
+      yield* play.click(settings)
+      yield* play.expect(other).toBeAbsent()
+      yield* play.click(button('Annuler'))
+      yield* play.expect(other).toHaveValue('50')
+    }).pipe(over(layer))
+  })
 })

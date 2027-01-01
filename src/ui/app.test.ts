@@ -19,6 +19,7 @@ import type { GameView } from '../game/game.ts'
 import { App } from './app.ts'
 import { dashboardOf, WEIGHT } from './day/testing.ts'
 import { ENDURANCE, VIEW } from './game/testing.ts'
+import { goalsTrackerOf } from './goals/testing.ts'
 import { AT, THINGS } from './memory/testing.ts'
 import { AppRoute } from './routes.ts'
 import { apiOf } from './testing.ts'
@@ -287,30 +288,35 @@ describe('App', () => {
     )
   })
 
-  test.effect('asks for a page once, as the pointer reaches its tab', () => {
+  test.effect.each([
+    { url: '/memoire', name: 'Mémoire' },
+    { url: '/objectifs/seance', name: 'Respirer' },
+  ])('asks for a page once, as the pointer reaches its link: $name', ({ url, name }) => {
     let asked = 0
+    const counted = <A, E>(answer: Effect.Effect<A, E>) =>
+      Effect.suspend(() => {
+        asked += 1
+        return answer
+      })
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       const router = yield* Router.Router
       yield* play.expect(title('Réglages')).toExist()
       assert.strictEqual(asked, 0)
-      yield* router.intent('/memoire')
+      yield* router.intent(url)
       yield* play.expect(title('Réglages')).toExist()
       assert.strictEqual(asked, 1)
-      yield* router.navigate('/memoire')
-      yield* play.expect(title('Mémoire')).toExist()
+      yield* router.navigate(url)
+      yield* play.expect(title(name)).toExist()
       assert.strictEqual(asked, 1)
     }).pipe(
       over(
         appAt(
           '/settings',
-          { theme: 'classic', features: ['memory'] },
+          { theme: 'classic', features: ['goals', 'memory'] },
           {
-            Memory: () =>
-              Effect.sync(() => {
-                asked += 1
-                return { at: AT, things: THINGS }
-              }),
+            Goals: () => counted(goalsTrackerOf([]).calls.Goals()),
+            Memory: () => counted(Effect.succeed({ at: AT, things: THINGS })),
           }
         )
       )
