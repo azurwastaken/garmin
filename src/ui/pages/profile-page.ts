@@ -1,4 +1,4 @@
-import { Array as Arr, Layer, Option, Result, Schema } from 'effect'
+import { Array as Arr, Option, Result, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Head, Router, UiSchema, UiStruct } from 'effect/ui'
 import { Html, HtmlCommand } from 'effect/ui/html'
@@ -10,7 +10,6 @@ import type { Fact, FactCategory, Facts, FactWords } from '../../profile/fact.ts
 import { Icon } from '../kit/icons.ts'
 import { lastRead, TitleAlone } from '../last-read.ts'
 import { DeleteFact, KeepFact, SaveFact } from '../memory/commands.ts'
-import { FormsLayer } from '../memory/done-form.ts'
 import {
   Add,
   Bin,
@@ -199,7 +198,7 @@ const Loaded = (h: H, view: ProfileView, model: Model) => {
       ),
   ]
 }
-const ProfilePageNoDeps = Html.component({
+export const ProfilePage = Html.component({
   name: 'ProfilePage',
   props: Schema.Struct({ route: ProfileRoute }),
   model: ModelJson,
@@ -327,7 +326,3 @@ const ProfilePageNoDeps = Html.component({
     )
   },
 })
-
-export const ProfilePage = ProfilePageNoDeps.pipe(
-  Component.provide(Layer.mergeAll(FormsLayer, KeepFact.layer))
-)

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer, Schema, String as Str } from 'effect'
+import { Array as Arr, Effect, Layer, Scheduler, Schema, Scope, String as Str } from 'effect'
 import { TestClock } from 'effect/testing'
 import { Router } from 'effect/ui'
 import { Html } from 'effect/ui/html'
@@ -1266,6 +1266,21 @@ describe('À mon sujet', () => {
       yield* alone.expect(main).toHaveText(/peuvent servir à adapter les réponses\. Tu peux/su)
     }).pipe(Effect.scoped)
   )
+
+  // What a page gives itself is built after it is drawn once the browser has no time left: « Chargement… » first,
+  // its facts there though
+  test.effect('shows in one go from another page, however busy the browser', () => {
+    const { layer } = appAt('/memoire', KEPT)
+    return Effect.gen(function* () {
+      // Never closed: as short of time, it would not end
+      const play = yield* Scope.provide(open, yield* Scope.make())
+      yield* play.expect(reminders).toExist()
+      const before = play.root.frames().length
+      yield* goTo(LIST)
+      yield* play.expect(heading('Par thème')).toExist()
+      assert.lengthOf(Arr.drop(play.root.frames(), before), 1)
+    }).pipe(Effect.provideService(Scheduler.MaxOpsBeforeYield, 5), over(layer))
+  })
 
   test.effect('has its title and its tabs, loaded or not, and says when it does not load', () => {
     const Profile = () =>

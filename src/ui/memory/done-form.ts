@@ -9,18 +9,24 @@ import { DeleteFact, SaveFact } from './commands.ts'
 // but the browser lets one change only the entry one is at: that of a form left while it is sent, for the list
 // or for another page, is changed once it is come back to. What waits for that outlives the page.
 
-// The writes of the forms
-export const FormsLayer = Layer.unwrap(
+// The writes of the forms. They follow the router, which the tests of one page do without: so the app gives them
+// beside PagesLayer, not in it
+export const FactFormsLayer = Layer.unwrap(
   Effect.gen(function* () {
     const api = yield* Api
     const router = yield* Router.Router
-    // The entry the page is at, whatever was asked for since; none once it is gone
+    // The entry the page is at, whatever was asked for since; none once another page shows
     const entry = yield* Ref.make<Router.Location | null>(null)
     yield* router.changes.pipe(
       Stream.filter(({ route }) => route._tag === 'Profile'),
-      Stream.changesWith((before, here) => before.index === here.index),
+      Stream.merge(
+        router.settled.pipe(
+          Stream.filter(({ location }) => location.route._tag !== 'Profile'),
+          Stream.as(null)
+        )
+      ),
+      Stream.changesWith((before, here) => before?.index === here?.index),
       Stream.runForEach((here) => Ref.set(entry, here)),
-      Effect.ensuring(Ref.set(entry, null)),
       Effect.forkScoped
     )
     // The list in place of a form left, the first time its entry is come back to

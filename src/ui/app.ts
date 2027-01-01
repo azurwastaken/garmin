@@ -8,6 +8,7 @@ import type { SettingsJson, Theme } from '../features.ts'
 
 import { Icon } from './kit/icons.ts'
 import { GetLight } from './light.ts'
+import { FactFormsLayer } from './memory/done-form.ts'
 import { iconOf, pageColorOf, placeOf, placesOf, SETTINGS } from './nav.ts'
 import type { Page, Place, PlaceKey } from './nav.ts'
 import { AccessPage } from './pages/access-page.ts'
@@ -342,4 +343,6 @@ const AppNoDeps = Html.component({
   },
 })
 
-export const App = AppNoDeps.pipe(Component.provide(Layer.mergeAll(GetLight.layer, PagesLayer)))
+export const App = AppNoDeps.pipe(
+  Component.provide(Layer.mergeAll(FactFormsLayer, GetLight.layer, PagesLayer))
+)

@@ -11,6 +11,7 @@ import { FollowSync, SyncNow } from './garmin/sync.ts'
 import { SetGoalState } from './goals/commands.ts'
 import { AreaDownloadLayer } from './map/area-download.ts'
 import { GetToday } from './map/today.ts'
+import { KeepFact } from './memory/commands.ts'
 import { AccessPage, RevokeAccess } from './pages/access-page.ts'
 import { ActivitiesPage } from './pages/activities-page.ts'
 import { AnalysesPage } from './pages/analyses-page.ts'
@@ -156,6 +157,7 @@ export const PagesLayer = Layer.mergeAll(
   DeleteSession.layer,
   FollowSync.layer,
   GarminLogout.layer,
+  KeepFact.layer,
   RevokeAccess.layer,
   SaveSettings.layer,
   SetGoalState.layer,

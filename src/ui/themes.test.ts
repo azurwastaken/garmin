@@ -1216,7 +1216,7 @@ layer(Project.layer)((test) => {
           Arr.sortBy(Order.String)
         )
         // By the app, and by the box that every page shares, closed at first
-        expect(given).toStrictEqual(['GetLight', 'GetSayBox', 'PagesLayer'])
+        expect(given).toStrictEqual(['FactFormsLayer', 'GetLight', 'GetSayBox', 'PagesLayer'])
       })
     )
 
