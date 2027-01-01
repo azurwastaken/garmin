@@ -21,7 +21,7 @@ import { PAIN_CAP } from '../morning/decision.ts'
 import { restingOn } from '../morning/status.ts'
 import type { Resting, StatusPeriod } from '../morning/status.ts'
 import { mean, present, round } from '../numbers.ts'
-import { isStrength, sportFamily } from '../nutrition/day-type.ts'
+import { isRun, isStrength, sportFamily } from '../nutrition/day-type.ts'
 import type { DoneSession, PlannedSession } from '../nutrition/day-type.ts'
 import { SLEEP_MIN_H } from '../nutrition/levers.ts'
 
@@ -222,8 +222,7 @@ export interface Week {
 }
 
 const sumOf = (values: ReadonlyArray<number | null>) => Num.sumAll(present(values))
-const isOnFoot = (sport: string) =>
-  sportFamily(sport) === 'running' || /walking/u.test(sport) || sport === 'hiking'
+const isOnFoot = (sport: string) => isRun(sport) || /walking/u.test(sport) || sport === 'hiking'
 const isBike = (sport: string) => /cycling|biking/u.test(sport)
 
 // The first of a list by an order

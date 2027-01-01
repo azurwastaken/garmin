@@ -67,6 +67,7 @@ describe('a session done', () => {
     ['cycling', 'e_bike_fitness'],
     ['cycling', 'indoor_cycling'],
     ['cycling', 'e_enduro_mtb'],
+    ['cycling', 'indoor_bike'],
     ['swimming', 'lap_swimming'],
     ['cardio_training', 'indoor_cardio'],
     ['strength_training', 'strength_training'],

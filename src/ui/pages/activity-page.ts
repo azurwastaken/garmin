@@ -715,7 +715,7 @@ export const ActivityPage = Html.component({
         (minute) => minute - firstMinute
       )
       // Slower than this, a stop rather than a pace: 15 min/km running, 30 walking or hiking
-      const slowest = Str.includes(a.sport, 'running') ? 900 : 1800
+      const slowest = /running|_run$/u.test(a.sport) ? 900 : 1800
       const hasHr = Arr.some(a.minutes, (m) => m.hr !== null)
       const onEmit = {
         Hovered: ({ index }: { readonly index: number | null }) =>

@@ -397,6 +397,29 @@ describe('ActivityPage', () => {
     }).pipe(over(hostOf([], Effect.succeed(run))))
   )
 
+  test.effect('leaves out of an ultra’s pace a minute slower than 15 min/km, as a run’s', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ActivityPage, { route })
+      yield* play.focus(chart('FC'))
+      yield* play.press('Home')
+      yield* play.press('ArrowRight')
+      yield* play.expect(Locator.text('1 min : 134')).toExist()
+      yield* play.expect(Locator.text('1 min : 16:40')).toBeAbsent()
+      yield* play.blur(chart('FC'))
+    }).pipe(
+      over(
+        hostOf(
+          [],
+          Effect.succeed({
+            ...run,
+            sport: 'ultra_run',
+            minutes: Arr.map(minutes, (m) => (m.minute === 1 ? { ...m, pace_s: 1000 } : m)),
+          })
+        )
+      )
+    )
+  )
+
   test.effect('shows a ride with a speed, and only the charts it has data for', () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ActivityPage, { route })

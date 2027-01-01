@@ -410,15 +410,14 @@ export interface SleepView {
 
 // SQL the statements below share, interpolated into them as it is written here
 // As `sportFamily` has it (nutrition/day-type.ts): ultra_run, virtual_run too
-const RUN = Statement.literal(`(sport LIKE '%running%' OR sport GLOB '*_run')`)
+const RUNNING = `(sport LIKE '%running%' OR sport GLOB '*_run')`
+const RUN = Statement.literal(RUNNING)
 const BIKE = Statement.literal(`(sport LIKE '%cycling%' OR sport LIKE '%biking%')`)
 // Garmin gives no moving time to some sports (climbing): their elapsed time then
 const TIME = Statement.literal(`coalesce(CASE WHEN moving_s > 0 THEN moving_s END, elapsed_s, 0)`)
 
 // Running, walking (casual_walking, speed_walking too), hiking: a pace rather than a speed
-const ON_FOOT = Statement.literal(
-  `(sport LIKE '%running%' OR sport GLOB '*_run' OR sport LIKE '%walking%' OR sport = 'hiking')`
-)
+const ON_FOOT = Statement.literal(`(${RUNNING} OR sport LIKE '%walking%' OR sport = 'hiking')`)
 // Seconds per km over the moving time, as the pages' durations (Connect's avg_speed is over the
 // timer's time, stops included): distance / duration = pace on every page
 const PACE =

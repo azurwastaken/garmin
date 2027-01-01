@@ -153,7 +153,7 @@ export const sportFamily = (sport: string): string =>
 export const isRun = (sport: string | null) => sport !== null && sportFamily(sport) === 'running'
 export const isStrength = (sport: string | null) => sport === 'strength_training'
 
-// Garmin's aerobic sports: those families, and the others on foot, on a machine or on skis
+// Garmin's aerobic sports beside those families: on foot, rowing, machines, skis, a multisport
 const AEROBIC =
   /walk|hiking|rucking|snow_shoe|rowing|elliptical|stair|floor_climbing|cross_country|skate_skiing|multi_sport/u
 export const isEndurance = (sport: string) =>
