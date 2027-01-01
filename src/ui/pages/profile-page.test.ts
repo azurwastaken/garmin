@@ -58,6 +58,7 @@ const appAt = (
   }
 }
 const open = HtmlPlay.make(App, Router.props(AppRoute))
+type Playing = Effect.Success<typeof open>
 
 const main = Locator.tag('main')
 const lead = Locator.className('lead')
@@ -82,10 +83,7 @@ const fold = (title: string) =>
     )
   )
 // A link as the browser follows it: its address, a new entry of the history
-const follow = (
-  play: { readonly root: { readonly get: (locator: Locator.Locator) => TestHost.TestNode } },
-  locator: Locator.Locator
-) =>
+const follow = (play: Playing, locator: Locator.Locator) =>
   Effect.suspend(() => {
     const node = play.root.get(locator)
     assert(node._tag === 'Element')
@@ -94,6 +92,29 @@ const follow = (
 const goTo = (url: string) => Effect.flatMap(Router.Router, (router) => router.navigate(url))
 const back = Effect.flatMap(Router.Router, (router) => router.back)
 const urlNow = Effect.map(Router.Router, (router) => router.location().url)
+
+// What says that it is held: a button, « Information », « Thème »
+const held = inMain(
+  Locator.make('what is held', (root) =>
+    Arr.filter(Locator.elements(root), ({ attrs }) =>
+      Arr.some(['aria-disabled', 'readonly', 'disabled'], (name) => attrs?.[name] !== undefined)
+    )
+  )
+)
+// A write refused by the server
+const refused = Locator.and(alert, Locator.text('Le serveur ne répond pas.'))
+// The theme and the words of the form, when one is shown
+const typedIn = (play: Playing) =>
+  Arr.map([...play.root.all(theme), ...play.root.all(field)], (node) => HtmlLocator.value(node))
+// What the page says but for what a write said, then what is typed in it
+const shownIn = (play: Playing) => [
+  Arr.reduce(
+    [...play.root.all(alert), ...play.root.all(said)],
+    Locator.textOf(play.root.get(main)),
+    (text, node) => Str.replace(Locator.textOf(node), '')(text)
+  ),
+  ...typedIn(play),
+]
 
 // Each theme, its name and its icon, in the order of the page
 const THEMES = [
@@ -283,6 +304,90 @@ describe('À mon sujet', () => {
     }).pipe(over(layer))
   })
 
+  test.effect(
+    'a theme opened or closed leaves « Garder » held and what is said, which leave it as it is',
+    () => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
+      return Effect.gen(function* () {
+        const play = yield* open
+        const mat = link(`Modifier «\u00A0${MAT.text}\u00A0»`)
+        // One the owner opens or closes, then what the browser says of one the page has open
+        const toggled = (isOpen: boolean) =>
+          Effect.andThen(
+            play.fire(fold('Matériel'), 'toggle', { open: isOpen }),
+            play.fire(fold('Emploi du temps'), 'toggle', { open: true })
+          )
+        yield* toggled(true)
+        yield* play.expect(held).toBeAbsent()
+        tracker.state.after = 1000
+        yield* play.click(button('Garder'))
+        // Pressed again, it changes nothing
+        yield* play.click(button('Garder'))
+        yield* play.expect(mat).toExist()
+        yield* toggled(false)
+        yield* play.expect(held).toHaveCount(1)
+        yield* toggled(true)
+        // Erased from another device
+        tracker.state.facts = [...KEPT, BREAK]
+        yield* TestClock.adjust('1 second')
+        yield* play.expect(mat).toExist()
+        yield* toggled(false)
+        yield* play.expect(alert).toHaveText(GONE)
+        yield* play.expect(tab).toBeFocused()
+        yield* play.expect(held).toBeAbsent()
+        // The next one, a form opened then left meanwhile
+        yield* play.click(button('Garder'))
+        yield* follow(play, link('Ajouter'))
+        yield* back
+        yield* play.expect(heading('Par thème')).toExist()
+        yield* toggled(true)
+        yield* play.expect(held).toHaveCount(1)
+        yield* TestClock.adjust('1 second')
+        yield* toggled(true)
+        yield* play.expect(said).toHaveText('Information gardée dans « Emploi du temps ».')
+        yield* play.expect(said).toBeFocused()
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect.each([
+    { list: 'the themes', facts: KEPT },
+    { list: '« Rien en mémoire »', facts: [] },
+  ])('$list and the sheet stay whole, whatever is sent, refused or done', ({ facts }) => {
+    const { tracker, layer } = appAt(LIST, [...facts, HOB, BREAK])
+    return Effect.gen(function* () {
+      const play = yield* open
+      const bin = Locator.inside(sheet, link('Effacer'))
+      yield* play.expect(sheet).toExist()
+      const shown = shownIn(play)
+      tracker.state.after = 1000
+      tracker.state.cut = true
+      yield* play.click(button('Garder'))
+      yield* play.expect(held).toHaveCount(1)
+      assert.deepStrictEqual(shownIn(play), shown)
+      // A form opened then left
+      yield* follow(play, bin)
+      yield* back
+      yield* play.expect(bin).toBeFocused()
+      yield* play.expect(held).toHaveCount(1)
+      assert.deepStrictEqual(shownIn(play), shown)
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(refused).toHaveCount(1)
+      assert.deepStrictEqual(shownIn(play), shown)
+      tracker.state.cut = false
+      yield* follow(play, bin)
+      yield* play.click(button('Effacer'))
+      yield* TestClock.adjust('1 second')
+      yield* play.expect(said).toHaveText('Proposition effacée.')
+      const done = shownIn(play)
+      // As it is once a form was opened, then left
+      yield* follow(play, bin)
+      yield* back
+      yield* play.expect(bin).toBeFocused()
+      assert.deepStrictEqual(shownIn(play), done)
+    }).pipe(over(layer))
+  })
+
   test.effect('a refusal takes the focus to the tab only when what was pressed is gone', () => {
     const { tracker, layer } = appAt(LIST, [...KEPT, HOB, BREAK])
     return Effect.gen(function* () {
@@ -427,10 +532,7 @@ describe('À mon sujet', () => {
       yield* play.type(field, 'Je cours le soir.')
       yield* play.click(button('Enregistrer'))
       yield* play.expect(said).toHaveText('Information modifiée.')
-      // Said until a form opens: what the browser says of the theme it opened, then one more opened
-      yield* play.fire(fold('Entraînement'), 'toggle', { open: true })
       yield* play.fire(fold('Matériel'), 'toggle', { open: true })
-      yield* play.expect(said).toHaveText('Information modifiée.')
       yield* follow(play, link('Effacer «\u00A0Je cours le soir.\u00A0»'))
       yield* play.expect(heading('Effacer cette information ?')).toExist()
       yield* play
