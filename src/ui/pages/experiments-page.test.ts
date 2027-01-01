@@ -401,6 +401,29 @@ describe('ExperimentsPage', () => {
     }).pipe(over(layer('/essais')))
   })
 
+  test.effect('drops the new ideas that come while one reads those of before', () => {
+    const answered = Latch.makeUnsafe()
+    const { layer } = trialsAppOf({
+      today: '2026-11-15',
+      waits: { ProposeExperiments: [Effect.void, answered.await] },
+    })
+    return Effect.gen(function* () {
+      const { play, router, address } = yield* opened
+      yield* play.click(ask)
+      yield* play.expect(title('Les idées de Claude')).toBeFocused()
+      yield* router.back
+      yield* play.click(ask)
+      yield* play.expect(asking).toExist()
+      yield* router.forward
+      yield* play.focus(link('Retour aux essais'))
+      yield* answered.open
+      yield* play.expect(link('Retour aux essais')).toBeFocused()
+      yield* router.back
+      assert.strictEqual(address(), '/essais')
+      yield* play.expect(ask).toHaveAttribute('aria-disabled', false)
+    }).pipe(over(layer('/essais')))
+  })
+
   test.effect('drops the ideas that come once a trial of one’s own is saved, Back or not', () => {
     const answered = Latch.makeUnsafe()
     const { layer } = trialsAppOf({

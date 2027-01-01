@@ -413,7 +413,7 @@ const ExperimentsPageNoDeps = Html.component({
       Proposed: ({ ideas }) =>
         Option.exists(
           AsyncResult.value($.queries.experiments),
-          ({ experiments }) => screenOf(search, experiments, []).kind === 'start'
+          ({ experiments }) => screenOf(search, experiments, model.ideas).kind === 'start'
         )
           ? $.evolve({ ideas, asked: CallJson.Idle() }).run(
               Router.patchSearch(
