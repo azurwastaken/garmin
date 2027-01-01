@@ -90,15 +90,15 @@ type Stage = typeof StageJson.Type
 const ModelJson = Schema.Struct({
   // '' while the date is empty
   day: Schema.String,
-  // What was touched, and the day it was typed on
+  // What was touched, and whether it was on that day, since it was chosen
   typed: Json<TypedSheet>(),
-  typedOn: Schema.String,
+  isTypedHere: Schema.Boolean,
   stage: StageJson,
 })
 
-// It follows the date to a day without a sheet; one that has its own shows that one
-const typedHere = ({ day, typed, typedOn }: typeof ModelJson.Type, sheet: Entry | null) =>
-  sheet === null || day === typedOn ? typed : {}
+// It follows the date to a day without a sheet; one that has its own shows its own values
+const typedHere = ({ typed, isTypedHere }: typeof ModelJson.Type, sheet: Entry | null) =>
+  sheet === null || isTypedHere ? typed : {}
 
 const MeasureMessage = UiSchema.TaggedEnum({
   ChoseDay: { day: Schema.String },
@@ -134,7 +134,7 @@ export const MeasureForm = Html.component({
   init: ($) => {
     const { route, view } = $.props
     const day = Order.min(Order.String)(route.search.day ?? view.today, view.today)
-    return { day, typed: {}, typedOn: day, stage: StageJson.Typing() }
+    return { day, typed: {}, isTypedHere: false, stage: StageJson.Typing() }
   },
   update: ($, message) => {
     const { route, view } = $.props
@@ -147,9 +147,14 @@ export const MeasureForm = Html.component({
     const typed = typedHere($.model, sheet)
     const leave = Leave.make({ from: route, to: AppRoute.Measurements.href() }).pipe(Command.asNoop)
     return MeasureMessage.match(message, {
-      ChoseDay: (chosen) => $.evolve({ day: chosen.day, stage: StageJson.Typing() }),
+      ChoseDay: (chosen) =>
+        $.evolve({ day: chosen.day, isTypedHere: false, stage: StageJson.Typing() }),
       Typed: ({ part, value }) =>
-        $.evolve({ typed: { ...typed, [part]: value }, typedOn: day, stage: StageJson.Typing() }),
+        $.evolve({
+          typed: { ...typed, [part]: value },
+          isTypedHere: true,
+          stage: StageJson.Typing(),
+        }),
       Submitted: () =>
         Result.match(sheetTyped({ day, typed }, view), {
           onFailure: ({ field, words }) =>

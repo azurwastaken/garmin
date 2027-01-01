@@ -99,25 +99,27 @@ export const EraseSheet = Html.component({
       .attrs({ role: 'group', 'aria-labelledby': QUESTION })
       .children(
         h.p.class('kicker').children(Icon(h, 'calendar-days', 16), fullDate(was.day)),
+        isChanged && [
+          h.p
+            .class('plate-note')
+            .attr('role', 'alert')
+            .children(
+              Icon(h, 'circle-alert', 18),
+              h.span
+                .class('note')
+                .children('Cette fiche a changé entre-temps. Voici ses valeurs actuelles.')
+            ),
+          Values(h, was),
+        ],
         h.h2
           .attr('id', QUESTION)
           .children(`${asked} du ${dateSaid(was.day, h.props.today)}\u00A0?`),
-        isChanged &&
-          h.p
-            .class('note plate-note')
-            .attr('role', 'alert')
-            .children(
-              Icon(h, 'history', 18),
-              'Cette fiche a changé entre-temps. Voici ses valeurs actuelles.'
-            ),
         h.p
           .class('dose-text')
           .children(
             'Seules les mensurations de ce jour seront effacées. Tes pesées et les autres dates resteront intactes.'
           ),
-        isChanged
-          ? Values(h, was)
-          : Fold(h, { icon: null, words: 'Mesures concernées' }, [Values(h, was)]),
+        !isChanged && Fold(h, { icon: null, words: 'Mesures concernées' }, [Values(h, was)]),
         ErrorLine(h, sent._tag === 'Refused' ? sent.words : null),
         h.div.class('plate-actions').children(
           h.button

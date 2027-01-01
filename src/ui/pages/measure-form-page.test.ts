@@ -142,6 +142,28 @@ describe('the form', () => {
     }).pipe(over(layer))
   })
 
+  test.effect('takes to a date without a sheet what was typed alone, never over another’s', () => {
+    const own = ['77', '93', '111', '30,5', '31', '53,5', '54,5', '94']
+    const { layer, saved } = appOver(NOTE, weightOf({ sheets: [LATEST] }))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      shows(play, own)
+      yield* play.type(WAIST, '76')
+      shows(play, ['76', ...Arr.drop(own, 1)])
+      for (const day of [FREE, '']) {
+        yield* play.type(DAY, day)
+        shows(play, ['76', ...Arr.drop(NONE, 1)])
+      }
+      // Come back to, the sheet it was typed on shows its own too
+      yield* play.type(DAY, TODAY)
+      shows(play, own)
+      yield* play.type(DAY, FREE)
+      yield* play.submit(WAIST)
+      yield* play.expect(notice).toExist()
+      assert.deepStrictEqual(saved, [{ day: FREE, change: { waist: 76 } }])
+    }).pipe(over(layer))
+  })
+
   test.effect('never lays what was typed for a day over the sheet of another', () => {
     const { layer, saved } = appOver(NOTE, weightOf({ sheets: [BEFORE] }))
     return Effect.gen(function* () {
@@ -395,19 +417,20 @@ describe('erasing a day', () => {
       yield* play.click(ERASE)
       server.sheets = [now, BEFORE]
       yield* play.click(ERASE_ALL)
+      // Announced as an alert, in a note's colour: nothing has failed
       yield* play
-        .expect(Locator.inside(question, alert))
+        .expect(Locator.inside(Locator.inside(question, alert), Locator.attr('class', 'note')))
         .toHaveText('Cette fiche a changé entre-temps. Voici ses valeurs actuelles.')
       // Laid out, without their fold
       assert.deepStrictEqual(pageOf(play), [
         'Mensurations',
         'Une seule fiche par jour',
         '‹calendar-days› 28 décembre 2026',
-        'Effacer les 2 mesures du 28 décembre ?',
-        '‹history› Cette fiche a changé entre-temps. Voici ses valeurs actuelles.',
-        ALONE,
+        '‹circle-alert› Cette fiche a changé entre-temps. Voici ses valeurs actuelles.',
         'Taille 76 cm',
         'Hanches 95 cm',
+        'Effacer les 2 mesures du 28 décembre ?',
+        ALONE,
         'Annuler',
         '‹trash-2› Effacer les 2 mesures',
       ])
