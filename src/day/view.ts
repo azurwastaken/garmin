@@ -2,7 +2,7 @@ import { Array as Arr, DateTime, Option, Order, String as Str, pipe } from 'effe
 
 import { SHORT_NIGHT_H } from '../caffeine/kinetics.ts'
 import type { CaffeineToday } from '../caffeine/kinetics.ts'
-import { addDays, daysBetween, minuteOf, parisInstant, parisWall } from '../days.ts'
+import { addDays, daysBetween, minuteOf, nightBefore, parisInstant, parisWall } from '../days.ts'
 import { clock, hours, longDay, sessionName } from '../format.ts'
 import { isDone, isHeld } from '../goals/adherence.ts'
 import { amountWords } from '../goals/goal.ts'
@@ -310,8 +310,7 @@ const wallClock = (iso: string | null) =>
 // The night's bed and wake as instants (the plan counts from noon): the night of the evening before
 // until 05:00, so that a night the clocks change is as long as it is
 const nightInstants = (plan: Extract<Plan, { kind: 'plan' }>, at: number) => {
-  const wall = parisWall(at)
-  const evening = wall.clock < '05:00' ? addDays(wall.day, -1) : wall.day
+  const evening = nightBefore(parisWall(at))
   const instant = (minutes: number) =>
     parisInstant(minutes >= 720 ? addDays(evening, 1) : evening, clock(minutes))
   return Option.all([instant(plan.tonight.bed_min), instant(plan.tonight.wake_min)])

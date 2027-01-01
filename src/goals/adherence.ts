@@ -367,7 +367,7 @@ export const streakOf = (states: ReadonlyArray<DayState>): number => {
 }
 
 // The days shown: two weeks, the shape a habit takes
-const SHOWN_DAYS = 14
+export const SHOWN_DAYS = 14
 
 // since: the first day of the present run, its dose alone changed after it; streak: over every day of
 // it; `days`: its last SHOWN_DAYS; now: what the data say today; week_volume: over the last 7 of its

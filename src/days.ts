@@ -66,6 +66,10 @@ export const parisWall = (at: number) => {
   }
 }
 
+// The day an hour belongs to: until 05:00, the one before
+export const nightBefore = ({ day, clock }: { readonly day: string; readonly clock: string }) =>
+  clock < '05:00' ? addDays(day, -1) : day
+
 // Minutes after midnight of an HH:MM
 export const minuteOf = (clock: string) =>
   Number(Str.slice(clock, 0, 2)) * 60 + Number(Str.slice(clock, 3, 5))
