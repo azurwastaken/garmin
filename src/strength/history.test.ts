@@ -1,7 +1,14 @@
 import { Array as Arr, String as Str } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { epley, lastSession, progressions, sessionIdOf, weeklyCounts } from './history.ts'
+import {
+  epley,
+  lastSession,
+  progressions,
+  sessionIdOf,
+  weeklyCounts,
+  withSides,
+} from './history.ts'
 import type { SetRow, StrengthActivity } from './history.ts'
 import { painFlags, workedStructures } from './pain.ts'
 
@@ -25,7 +32,7 @@ const set = (
   duration_s: number | null = null
 ): SetRow => {
   const [category = null, exercise_name = null] = key === null ? [] : Str.split(key, '/')
-  return { activity_id, idx, category, exercise_name, reps, weight_kg, duration_s }
+  return { activity_id, idx, category, exercise_name, reps, weight_kg, duration_s, side: null }
 }
 
 const SPLIT = 'LUNGE/DUMBBELL_BULGARIAN_SPLIT_SQUAT'
@@ -91,6 +98,49 @@ describe('the history', () => {
     expect(Arr.map(found[1]?.points ?? [], (p) => p.seconds)).toStrictEqual([20, 25])
   })
 
+  test('counts an exercise done a side at a time by its side, never each side as a set', () => {
+    const sides = Arr.flatMap([0, 1, 2], (index) => [
+      { ...set(1, 2 * index, SPLIT, 10, 12), side: 'left' as const },
+      { ...set(1, 2 * index + 1, SPLIT, index === 2 ? 8 : 10, 12), side: 'right' as const },
+    ])
+    const point = (sets: ReadonlyArray<SetRow>) =>
+      progressions(sets, [activity(1, '2026-11-30')], [SPLIT], names)[0]?.points[0]
+    // Every repetition lifted its load
+    expect(point(sides)).toMatchObject({ sets: 3, reps: 30, volume_kg: 696 })
+    // Stopped after a left side
+    expect(point(Arr.take(sides, 3))).toMatchObject({ sets: 2, reps: 20 })
+  })
+
+  test('the watch’s rows take the sides of what the app sends it a side at a time, and of no other', () => {
+    const sent = (row: SetRow) => ({
+      ...row,
+      name: null,
+      workout_name: 'Renfo A - lun 30/11 - Lourd et lent',
+    })
+    const rows = [
+      sent(set(1, 0, SPLIT, 10, 12)),
+      sent(set(1, 1, 'SQUAT/GOBLET_SQUAT', 10, 16)),
+      sent(set(1, 2, SPLIT, 10, 12)),
+      sent(set(1, 3, SPLIT, 8, 12)),
+      // Another session starts on the left again
+      sent(set(2, 0, SPLIT, 10, 12)),
+      sent(set(2, 1, null, 10, null)),
+      // A workout of the user's own has the sets it says
+      { ...set(3, 0, SPLIT, 10, 12), name: 'Musculation', workout_name: 'Jambes' },
+      { ...set(3, 1, SPLIT, 10, 12), name: 'Musculation', workout_name: null },
+    ]
+    expect(Arr.map(withSides(rows, new Set([SPLIT])), ({ side }) => side)).toStrictEqual([
+      'left',
+      null,
+      'right',
+      'left',
+      'left',
+      null,
+      null,
+      null,
+    ])
+  })
+
   test('takes a lift missed, or without a load, for no load at all', () => {
     const sets = [
       set(1, 0, SPLIT, 5, 100),
@@ -121,6 +171,25 @@ describe('the history', () => {
       ['exercice non reconnu', 1],
     ])
     expect(lastSession([], [], names)).toBeNull()
+  })
+
+  test('says the last session’s sets in words, a side never a set, and keeps the side of each row', () => {
+    const sides = Arr.flatMap([0, 1, 2], (index) => [
+      { ...set(1, 2 * index, SPLIT, 10, 12), side: 'left' as const },
+      { ...set(1, 2 * index + 1, SPLIT, 10, 12), side: 'right' as const },
+    ])
+    const sets = [...sides, set(1, 6, PLANK, null, 8, 29.6)]
+    const last = lastSession(sets, [activity(1, '2026-11-30')], names)
+    expect(Arr.map(last?.exercises ?? [], (e) => e.summary)).toStrictEqual([
+      '3 × 10 à 12 kg par côté',
+      '30 s à 8 kg',
+    ])
+    expect(last?.exercises[0]?.sets[1]).toStrictEqual({
+      side: 'right',
+      reps: 10,
+      weight_kg: 12,
+      duration_s: null,
+    })
   })
 
   test('reads the programme session from the workout the watch ran', () => {

@@ -67,6 +67,7 @@ const inGoals = inPart('goals')
 const inGame = inPart('game')
 const inMemory = inPart('memory')
 const inToday = inPart('today')
+const inStrength = inPart('strength')
 
 // The site as the caller names it: the request's Host, which the server's own render passes on
 const siteOf = (options: { readonly headers: Headers.Headers }) => originOf(options.headers.host)
@@ -123,6 +124,7 @@ export const Handlers = WebRpcs.toLayer({
     refusing(Views.strengthRun(source, id, variant, light ?? null)),
   StrengthLibrary: () => refusing(Views.strengthLibrary),
   StrengthMoves: (query) => refusing(Views.strengthMoves(query)),
+  StrengthChoices: () => refusing(inStrength(Views.strengthChoices)),
   StrengthSave: (log) => refusing(Effect.asVoid(Logbook.use((logbook) => logbook.save(log)))),
   StrengthDelete: ({ time }) =>
     refusing(Effect.asVoid(Logbook.use((logbook) => logbook.remove(time)))),

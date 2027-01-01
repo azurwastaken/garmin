@@ -35,6 +35,8 @@ export interface Step {
   readonly logged: boolean
   // A drill's animation (a set's is its exercise's)
   readonly demo: Demo | null
+  // The session's own exercise, when this set is done with another
+  readonly stands_for?: string
 }
 
 // From one side to the other: the time to turn round
@@ -124,7 +126,7 @@ type Work = Pick<
   'id' | 'name' | 'cue' | 'sets' | 'reps' | 'seconds' | 'per_side' | 'tempo' | 'rest_s'
 >
 
-const workSteps = (exercise: Work, set: number, round: number | null, rest: number) =>
+export const workSteps = (exercise: Work, set: number, round: number | null, rest: number) =>
   Arr.map(sidesOf(exercise.per_side), (side): Step => ({
     key: `${exercise.id}-${round ?? 0}-${set}${side === null ? '' : `-${side}`}`,
     block: 'main',

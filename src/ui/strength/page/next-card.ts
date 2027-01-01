@@ -88,8 +88,15 @@ const Places = <M>(h: Html.H<M>, variant: Variant) =>
       )
     )
 
+// A session of one's own, or the one left open in this browser
+const FreeLink = <M>(h: Html.H<M>, isOpen: boolean) =>
+  h.a
+    .class('cta quiet')
+    .attr('href', AppRoute.StrengthFree.href())
+    .children(Icon(h, 'plus', 18), isOpen ? 'Reprendre la séance libre' : 'Séance libre')
+
 // The next session: when, its name, how long, where and its start, its exercises at a glance
-export const NextCard = <M>(h: Html.H<M>, view: StrengthView) => {
+export const NextCard = <M>(h: Html.H<M>, view: StrengthView, free: boolean) => {
   const { next } = view
   if (next === null) {
     return h.section
@@ -98,7 +105,7 @@ export const NextCard = <M>(h: Html.H<M>, view: StrengthView) => {
         h.p.class('renfo-when').children('Rien de prévu'),
         h.h2('Pas de séance ces deux semaines'),
         h.p.class('note').children('Une séance à la maison se lance quand tu veux, juste à côté.'),
-        h.div.class('renfo-go').children(Places(h, view.variant))
+        h.div.class('renfo-go').children(Places(h, view.variant), FreeLink(h, free))
       )
   }
   const found = nextPlan(view)
@@ -135,7 +142,8 @@ export const NextCard = <M>(h: Html.H<M>, view: StrengthView) => {
           id: next.session,
           variant: view.variant,
           label: 'Commencer',
-        })
+        }),
+      FreeLink(h, free)
     ),
     next.session !== null && PlaceNote(h, place, { short: true }),
     found !== null &&

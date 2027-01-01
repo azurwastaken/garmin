@@ -61,7 +61,7 @@ const GarminKeyJson = Schema.Struct({
       `${key.category}/${key.exercise_name} : pas dans le catalogue Garmin (find_exercises)`
   )
 )
-export type GarminKey = typeof GarminKeyJson.Type
+type GarminKey = typeof GarminKeyJson.Type
 
 // One phase's dose: sets of reps or of seconds (exactly one), the tempo, the load in words
 const DoseJson = Schema.Struct({
@@ -679,10 +679,14 @@ export interface SessionPlan {
 }
 
 // An exercise's dose for a phase: its own for that phase, else the base one
-const doseFor = (exercise: Exercise, phase: Phase): Dose =>
+const doseFor = (exercise: Exercise, phase: Pick<Phase, 'doses'>): Dose =>
   phase.doses === 'base' ? exercise.dose : (exercise.by_phase?.[phase.doses] ?? exercise.dose)
 
-const prescribe = (exercise: Exercise, phase: Phase, variant: Variant): Prescribed => {
+export const prescribe = (
+  exercise: Exercise,
+  phase: Pick<Phase, 'doses' | 'volume'>,
+  variant: Variant
+): Prescribed => {
   const dose = doseFor(exercise, phase)
   const home = variant === 'maison' ? exercise.maison : null
   const load = home?.load ?? dose.load

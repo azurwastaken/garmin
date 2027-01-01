@@ -49,7 +49,7 @@ export const unbroken = (text: string) =>
   pipe(
     text,
     Str.replaceAll(
-      /(\d) (h|kcal|kg|mg|g|min|km|ms|m|bpm|%|fois|jours?|nuits?|semaines?|mois|ans?)(?!\p{L})/gu,
+      /(\d) (h|kcal|kg|mg|g|min|km|ms|m|s|bpm|%|fois|jours?|nuits?|semaines?|mois|ans?)(?!\p{L})/gu,
       '$1\u00A0$2'
     ),
     Str.replaceAll(

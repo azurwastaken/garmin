@@ -1,7 +1,7 @@
 import { Effect, Layer, Option, Schema, Stream, Record as Rec } from 'effect'
 
 import type { Step } from '../../strength/steps.ts'
-import type { RunExercise, SessionRun } from '../../strength/strength.ts'
+import type { Choice, RunExercise, SessionRun } from '../../strength/strength.ts'
 
 import { Device } from './device.ts'
 
@@ -104,6 +104,9 @@ export const exerciseOf = (
   muscles: 'Quadriceps, fessiers',
   regression: 'Sans charge.',
   harder: 'Sur une jambe.',
+  needs: 'Deux haltères',
+  per_side: false,
+  video: null,
   best: null,
   machine: null,
   flag: null,
@@ -123,6 +126,34 @@ export const exerciseOf = (
     ...exercise.advice,
   },
 })
+
+// What a free session notes: with a bar, a dumbbell a hand and a side at a time, held
+export const ROW: Choice = {
+  id: 'barbell_bent_over_row',
+  name: 'Tirage à la barre',
+  needs: 'Barre',
+  equipment: 'barbell',
+  one_side: false,
+  held: false,
+  last: null,
+}
+export const LUNGE: Choice = {
+  ...ROW,
+  id: 'dumbbell_reverse_lunge',
+  name: 'Fente arrière avec haltères',
+  needs: 'Deux haltères',
+  equipment: 'dumbbell',
+  one_side: true,
+  last: { sets: 4, amount: 8, weight_kg: 12.5 },
+}
+export const PLANK: Choice = {
+  ...ROW,
+  id: 'plank',
+  name: 'Planche',
+  needs: 'Poids du corps',
+  equipment: 'bodyweight',
+  held: true,
+}
 
 // A warm-up drill of 30 s, then two sets of squats with dumbbells
 export const SESSION: SessionRun = {
@@ -158,4 +189,5 @@ export const SESSION: SessionRun = {
     }),
   ],
   exercises: { squat: exerciseOf({ id: 'squat', name: 'Squat gobelet' }) },
+  replacements: {},
 }

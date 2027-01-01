@@ -88,7 +88,7 @@ export class Logbook extends Context.Service<
               log.source === input.source &&
               log.session === input.session &&
               log.variant === input.variant &&
-              log.sets.length <= input.sets.length
+              (input.source === 'free' || log.sets.length <= input.sets.length)
           )
         })
 

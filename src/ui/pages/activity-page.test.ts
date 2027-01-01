@@ -879,12 +879,20 @@ describe('the sentences of a session', () => {
             {
               key: null,
               name: 'Fente bulgare',
-              sets: [
-                { reps: 10, weight_kg: 12, duration_s: 40 },
-                { reps: 10, weight_kg: 12.5, duration_s: 42 },
-              ],
+              summary: '2 × 10 à 12 kg par côté',
+              sets: Arr.map(['left', 'right', 'left', 'right'] as const, (side) => ({
+                side,
+                reps: 10,
+                weight_kg: 12,
+                duration_s: 40,
+              })),
             },
-            { key: null, name: 'Gainage', sets: [{ reps: null, weight_kg: null, duration_s: 30 }] },
+            {
+              key: null,
+              name: 'Gainage',
+              summary: '30 s',
+              sets: [{ side: null, reps: null, weight_kg: null, duration_s: 30 }],
+            },
           ],
         },
         logged,
@@ -892,11 +900,8 @@ describe('the sentences of a session', () => {
       assert.deepStrictEqual(exercisesOf({ history, logged }, 31, '2026-03-14'), {
         from: 'watch',
         exercises: [
-          {
-            name: 'Fente bulgare',
-            summary: '10\u00A0×\u00A012\u00A0kg, 10\u00A0×\u00A012,5\u00A0kg',
-          },
-          { name: 'Gainage', summary: '30\u00A0s' },
+          { name: 'Fente bulgare', summary: '2 × 10 à 12 kg par côté' },
+          { name: 'Gainage', summary: '30 s' },
         ],
       })
       assert.deepStrictEqual(exercisesOf({ history, logged }, 30, '2026-03-10'), {

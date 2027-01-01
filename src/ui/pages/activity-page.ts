@@ -29,7 +29,6 @@ import { GetActivity } from '../queries/get-activity.ts'
 import { GetSettings } from '../queries/get-settings.ts'
 import { GetStrength } from '../queries/get-strength.ts'
 import { AppRoute } from '../routes.ts'
-import { watchSetSaid } from '../strength/words.ts'
 
 import { Fact, sportIcon, timeSaid } from './activities-page.ts'
 
@@ -479,10 +478,7 @@ export const exercisesOf = (
   if (last?.activity.id === id) {
     return {
       from: 'watch',
-      exercises: Arr.map(last.exercises, (exercise) => ({
-        name: exercise.name,
-        summary: Arr.join(Arr.map(exercise.sets, watchSetSaid), ', '),
-      })),
+      exercises: Arr.map(last.exercises, ({ name, summary }) => ({ name, summary })),
     }
   }
   const kept = Arr.flatMap(progressions, (progression) =>
@@ -536,7 +532,7 @@ const StrengthDone = Html.component({
                         .key(String(index))
                         .children(
                           h.span.class('line-main').children(exercise.name),
-                          h.span.class('line-side').children(exercise.summary)
+                          h.span.class('line-side').children(unbroken(exercise.summary))
                         )
                     )
                   ),

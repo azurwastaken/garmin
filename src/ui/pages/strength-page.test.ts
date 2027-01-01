@@ -8,6 +8,7 @@ import { Locator, TestHost } from 'effect/ui/testing'
 import { over } from '../../../test/over.ts'
 import type { Catalog } from '../../anatomy/catalog.ts'
 import { Refused } from '../../api/rpcs.ts'
+import type { Instant } from '../../caffeine/intake.ts'
 import type { Feature } from '../../features.ts'
 import { painFlags, workedStructures } from '../../strength/pain.ts'
 import { DEFAULT_PROGRAM, phaseOn, placeOf, sessionPlan } from '../../strength/program.ts'
@@ -18,6 +19,8 @@ import { AttachBodyScene, BodySceneMessage } from '../body/body-scene.ts'
 import { GetCatalog } from '../catalog.ts'
 import { AppRoute } from '../routes.ts'
 import { Device } from '../strength/device.ts'
+import { KeptDraft, withBlock, written } from '../strength/free.ts'
+import type { Block } from '../strength/free.ts'
 import { apiOf } from '../testing.ts'
 
 import { StrengthPage } from './strength-page.ts'
@@ -115,12 +118,20 @@ const HISTORY: StrengthHistory = {
       {
         key: 'LUNGE/DUMBBELL_BULGARIAN_SPLIT_SQUAT',
         name: 'Fente bulgare',
-        sets: [
-          { reps: 10, weight_kg: 12, duration_s: 40 },
-          { reps: 10, weight_kg: 12.5, duration_s: 42 },
-        ],
+        summary: '2 × 10 à 12 kg par côté',
+        sets: Arr.map(['left', 'right', 'left', 'right'] as const, (side) => ({
+          side,
+          reps: 10,
+          weight_kg: 12,
+          duration_s: 40,
+        })),
       },
-      { key: null, name: 'Gainage', sets: [{ reps: null, weight_kg: null, duration_s: 30 }] },
+      {
+        key: null,
+        name: 'Gainage',
+        summary: '30 s',
+        sets: [{ side: null, reps: null, weight_kg: null, duration_s: 30 }],
+      },
     ],
   },
   logged: [],
@@ -146,6 +157,20 @@ const LOGGED: ReadonlyArray<LoggedView> = [
     volume_kg: 0,
   },
 ]
+
+// A free session of one exercise, as this browser keeps it
+const PLANK: Block = {
+  at: '2026-12-10T17:00:00.000Z' as Instant,
+  exercise: 'plank',
+  name: 'Planche',
+  equipment: 'bodyweight',
+  one_side: false,
+  sets: 3,
+  reps: null,
+  seconds: 30,
+  weight_kg: null,
+}
+const DRAFT = withBlock(null, PLANK)
 
 // The page's answer as the server builds it, from the programme's own helpers
 const viewOf = (variant: Variant, change: Partial<StrengthView> = {}): StrengthView => {
@@ -216,6 +241,8 @@ interface Setup {
   readonly catalog?: Effect.Effect<Catalog | null>
   // The user's answer to the browser's question
   readonly confirm?: boolean
+  // What this browser keeps of a free session
+  readonly kept?: string | null
   readonly remove?: Effect.Effect<void, Refused>
   readonly variant?: Variant
 }
@@ -251,6 +278,7 @@ const pageOf = (setup: Setup = {}) => {
     }),
     Layer.succeed(Device, {
       ...Device.defaultValue(),
+      read: () => Effect.succeed(setup.kept ?? null),
       confirm: (question) =>
         Effect.sync(() => {
           asked.questions.push(question)
@@ -334,6 +362,31 @@ describe('StrengthPage', () => {
         .toExist()
       // Its exercises at a glance
       yield* play.expect(Locator.inside(next, Locator.className('renfo-moves'))).toExist()
+    })
+  )
+
+  test.effect('leads to a session of one’s own, beside the next one or without any', () =>
+    Effect.gen(function* () {
+      const play = yield* pageOf().play
+      yield* play
+        .expect(Locator.inside(next, link('Séance libre')))
+        .toHaveAttribute('href', '/renfo/libre')
+      const nothing = yield* pageOf({
+        strength: (variant) => Effect.succeed(viewOf(variant, { next: null })),
+      }).play
+      yield* nothing.expect(Locator.inside(next, link('Séance libre'))).toExist()
+      yield* nothing.expect(Locator.inside(next, link('Commencer'))).toBeAbsent()
+    })
+  )
+
+  test.effect.each([
+    { name: 'open', kept: KeptDraft.Open({ draft: DRAFT }), said: 'Reprendre la séance libre' },
+    { name: 'emptied', kept: KeptDraft.Open({ draft: null }), said: 'Séance libre' },
+    { name: 'in the logbook', kept: KeptDraft.Ended({ draft: DRAFT }), said: 'Séance libre' },
+  ])('takes up again the free session of this browser while it is open: $name', ({ kept, said }) =>
+    Effect.gen(function* () {
+      const play = yield* pageOf({ kept: written(kept) }).play
+      yield* play.expect(Locator.inside(next, link(said))).toExist()
     })
   )
 
@@ -518,11 +571,24 @@ describe('StrengthPage', () => {
         .toExist()
       yield* play
         .expect(holding(Locator.inside(last, Locator.tag('li')), Locator.text('Fente bulgare')))
-        .toHaveText('Fente bulgare10 × 12 kg · 10 × 12,5 kg')
+        .toHaveText('Fente bulgare2 × 10 à 12 kg par côté')
       yield* play
         .expect(holding(Locator.inside(last, Locator.tag('li')), Locator.text('Gainage')))
         .toHaveText('Gainage30 s')
       yield* play.expect(Locator.className('renfo-empty')).toBeAbsent()
+    })
+  )
+
+  test.effect('never says of a session followed here, or brought in, that it is the watch’s', () =>
+    Effect.gen(function* () {
+      const { last } = HISTORY
+      const here = last && { ...last, activity: { ...last.activity, id: -1, minutes: null } }
+      const play = yield* pageOf({
+        strength: (variant) =>
+          Effect.succeed(viewOf(variant, { history: { ...HISTORY, last: here } })),
+      }).play
+      const title = Locator.inside(Locator.className('renfo-last'), Locator.tag('h3'))
+      yield* play.expect(title).toHaveText('Dernière séance, mardi 8 décembre')
     })
   )
 
@@ -581,6 +647,18 @@ describe('StrengthPage', () => {
       yield* play.expect(HtmlLocator.role('alert')).toBeAbsent()
     })
   )
+
+  test.effect('says no length of a free session noted in one go', () => {
+    const [first] = LOGGED
+    assert.isDefined(first)
+    const logged = [{ ...first, title: 'Séance libre', source: 'free' as const, minutes: null }]
+    return Effect.gen(function* () {
+      const play = yield* pageOf({ logged }).play
+      yield* play
+        .expect(Locator.inside(Locator.className('renfo-logbook'), Locator.tag('small')))
+        .toHaveText('720 kg soulevés')
+    })
+  })
 
   test.effect('keeps the session when the user says no', () =>
     Effect.gen(function* () {

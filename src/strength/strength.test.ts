@@ -4,12 +4,23 @@ import { describe, expect, test } from 'vitest'
 
 import { anatomyCatalog, dataDir, testLayer } from '../../test/fixtures.ts'
 import { Anatomy } from '../anatomy/anatomy.ts'
+import type { Instant } from '../caffeine/intake.ts'
 import { Storage } from '../ingest.ts'
 import { Statuses } from '../morning/statuses.ts'
 
+import type { DoneSet } from './loads.ts'
+import type { LoggedSet, SessionLog } from './log.ts'
 import { Logbook } from './logbook.ts'
 import { DEFAULT_PROGRAM, PROGRAM_PATH } from './program.ts'
-import { proposalOf, proposeWeek, Strength, unknownStructures, weekDayOf } from './strength.ts'
+import {
+  lastOf,
+  proposalOf,
+  proposeWeek,
+  Strength,
+  unknownStructures,
+  weekDayOf,
+} from './strength.ts'
+import { WITH_BENCH_PRESS } from './testing.ts'
 
 const PAIN = [{ structure: 'rectus_femoris_r', day: '2026-11-22', pain: 3 }]
 
@@ -71,6 +82,37 @@ describe('the week’s proposal', () => {
       sets: 3,
       reps: 12,
     })
+  })
+})
+
+describe('what a free session starts from', () => {
+  const at = (side: DoneSet['side'], reps = 8, weight_kg = 12): DoneSet => ({
+    reps,
+    weight_kg,
+    seconds: null,
+    effort: null,
+    side,
+  })
+  const last = (sets: ReadonlyArray<DoneSet>, day = '2026-12-07') =>
+    lastOf([{ day, sets }], '2026-12-13')
+
+  test('the last time’s sets, a side never one, its top load and what was done at it', () => {
+    const sides = Arr.flatMap([1, 2, 3], () => [at('left'), at('right')])
+    expect(last(sides)).toStrictEqual({ sets: 3, amount: 8, weight_kg: 12 })
+    expect(last(Arr.take(sides, 3))?.sets).toBe(2)
+    // Hevy's: a row a set
+    expect(last(Arr.makeBy(4, () => at(null)))?.sets).toBe(4)
+    expect(last([at(null, 10, 10), at(null, 6, 14), at(null, 0, 16)])).toStrictEqual({
+      sets: 2,
+      amount: 6,
+      weight_kg: 14,
+    })
+  })
+
+  test('nothing after ninety days, nor without a last time', () => {
+    expect(last([at(null)], '2026-09-14')?.sets).toBe(1)
+    expect(last([at(null)], '2026-09-13')).toBeNull()
+    expect(lastOf([], '2026-12-13')).toBeNull()
   })
 })
 
@@ -166,6 +208,112 @@ layer(TestLayer)('the programme’s file', (test) => {
       expect(Str.slice(text, 0, head.length)).toBe(head)
       expect(Str.slice(text, -tail.length)).toBe(tail)
       expect(yield* strength.program).toStrictEqual({ program: DEFAULT_PROGRAM, saved: true })
+    })
+  )
+})
+
+layer(TestLayer)('one movement, whatever the id it was noted under', (test) => {
+  // Three sets of ten
+  const noted = (
+    time: string,
+    { exercise, name, weight_kg }: Pick<LoggedSet, 'exercise' | 'name' | 'weight_kg'>
+  ): SessionLog => ({
+    time: time as Instant,
+    finished: time as Instant,
+    source: 'free',
+    session: 'libre',
+    title: 'Séance libre',
+    variant: null,
+    sets: Arr.map([1, 2, 3], (set) => ({
+      exercise,
+      name,
+      set,
+      side: null,
+      reps: 10,
+      weight_kg,
+      seconds: null,
+      effort: null,
+      target_reps: null,
+      target_seconds: null,
+      target_kg: null,
+      equipment: weight_kg === null ? 'bodyweight' : 'barbell',
+    })),
+  })
+  const lineOf = (line: string) =>
+    Effect.map(
+      Strength.use((strength) => strength.history(12)),
+      ({ progressions }) => Arr.filter(progressions, ({ key }) => key === line)
+    )
+
+  test.effect('done freely, then in the programme: its line, and the next load', () =>
+    Effect.gen(function* () {
+      const strength = yield* Strength
+      const logbook = yield* Logbook
+      const pressed = {
+        exercise: 'barbell_bench_press',
+        name: 'Développé couché à la barre',
+        weight_kg: 60,
+      }
+      yield* logbook.save(noted('1969-12-22T17:00:00.000Z', pressed))
+      yield* logbook.save(noted('1969-12-29T17:00:00.000Z', pressed))
+      // What was done comes first, from its last time
+      const last = { sets: 3, amount: 10, weight_kg: 60 }
+      const firstChoice = Effect.map(strength.choices, ([first]) => [first?.id, first?.last])
+      expect(yield* firstChoice).toStrictEqual(['barbell_bench_press', last])
+      const before = yield* lineOf('BENCH_PRESS/BARBELL_BENCH_PRESS')
+      expect(Arr.map(before, ({ name, points }) => [name, points.length])).toStrictEqual([
+        ['Développé couché à la barre', 2],
+      ])
+      yield* strength.setProgram(WITH_BENCH_PRESS)
+      const after = yield* lineOf('BENCH_PRESS/BARBELL_BENCH_PRESS')
+      expect(Arr.map(after, ({ name }) => name)).toStrictEqual(['Développé couché'])
+      expect(after[0]?.points).toStrictEqual(before[0]?.points)
+      expect(yield* firstChoice).toStrictEqual(['developpe_couche', last])
+      const run = yield* strength.run('program', 'A', 'gym', null)
+      expect(run?.exercises['developpe_couche']?.advice.last).toStrictEqual({
+        day: '1969-12-29',
+        summary: '3 × 10 à 60 kg',
+      })
+    })
+  )
+
+  test.effect('what stands in for an exercise has its own load, and the reserve asked for', () =>
+    Effect.gen(function* () {
+      const strength = yield* Strength
+      const logbook = yield* Logbook
+      yield* logbook.save(
+        noted('1969-12-24T17:00:00.000Z', {
+          exercise: 'dumbbell_bench_press',
+          name: 'Développé couché aux haltères',
+          weight_kg: 20,
+        })
+      )
+      yield* strength.setProgram(WITH_BENCH_PRESS)
+      const run = yield* strength.run('program', 'A', 'gym', null)
+      const replacements = run?.replacements['developpe_couche']
+      expect(replacements).toMatchObject({ groups: ['Pectoraux'], spared: false })
+      expect(replacements?.offers[0]).toMatchObject({
+        id: 'dumbbell_bench_press',
+        needs: 'Deux haltères',
+        load: '3 répétitions en réserve',
+        // Its ten repetitions reached, a step up
+        advice: { kg: 22, last: { day: '1969-12-24', summary: '3 × 10 à 20 kg' } },
+      })
+    })
+  )
+
+  test.effect('a home session’s copy of the programme’s, which no key of Garmin names', () =>
+    Effect.gen(function* () {
+      const logbook = yield* Logbook
+      const split = { name: 'Fente bulgare, pied arrière sur une chaise', weight_kg: null }
+      yield* logbook.save(
+        noted('1969-12-20T17:00:00.000Z', { ...split, exercise: 'chair_split_squat' })
+      )
+      yield* logbook.save(
+        noted('1969-12-27T17:00:00.000Z', { ...split, exercise: 'split_squat_maison' })
+      )
+      const line = yield* lineOf('JARVIS/SPLIT_SQUAT_MAISON')
+      expect(Arr.map(line, ({ points }) => points.length)).toStrictEqual([2])
     })
   )
 })

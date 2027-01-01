@@ -89,6 +89,24 @@ const overHttp = RpcClient.make(WebRpcs).pipe(
 
 const inProcess = RpcTest.makeClient(WebRpcs).pipe(over(Rpc.Handlers))
 
+const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
+
+// A call as anything may write one to /rpc, whatever the pages can say: whether it is answered
+const isAnswered = Effect.fnUntraced(function* (tag: string, payload: object) {
+  const handler = yield* Server
+  const body = yield* encodeJson({ _tag: 'Request', id: '1', tag, payload, headers: [] })
+  const response = yield* Effect.promise(() =>
+    handler(
+      new Request(`https://${HOST}/rpc`, {
+        method: 'POST',
+        headers: { host: HOST, 'content-type': 'application/ndjson' },
+        body: `${body}\n`,
+      })
+    )
+  )
+  return Str.includes('"exit":{"_tag":"Success"')(yield* Effect.promise(() => response.text()))
+})
+
 type Client = Effect.Success<typeof overHttp>
 type EitherClient = Effect.Effect<
   Client,
@@ -616,6 +634,50 @@ layer(Server.layer.pipe(Layer.provideMerge(App)), { excludeTestServices: true })
           api.Access().pipe(RpcClient.withHeaders({ host: 'localhost:3000' }))
         )
         expect(passed.mcp).toBe('http://localhost:3000/mcp')
+      })
+    )
+  })
+
+  describe('the sources of a session of strength', () => {
+    const SOURCES = ['program', 'home', 'free', 'hevy']
+    const log = (source: string, minute: number) => ({
+      time: `2026-11-30T18:0${minute}:00.000Z`,
+      finished: `2026-11-30T18:0${minute}:30.000Z`,
+      source,
+      session: 'A',
+      title: 'Séance',
+      variant: null,
+      sets: [
+        {
+          exercise: 'wall_sit',
+          name: 'Chaise contre le mur',
+          set: 1,
+          side: null,
+          reps: null,
+          weight_kg: null,
+          seconds: 45,
+          effort: null,
+          target_reps: null,
+          target_seconds: null,
+          target_kg: null,
+          equipment: 'bodyweight',
+        },
+      ],
+    })
+
+    test.effect('two to follow, three to save: an import’s has its own call', () =>
+      Effect.gen(function* () {
+        const followed = yield* Effect.filter(SOURCES, (source) =>
+          isAnswered('StrengthRun', { source, id: 'A', variant: 'gym' })
+        )
+        expect(followed).toStrictEqual(['program', 'home'])
+        const saved = yield* Effect.filter(SOURCES, (source: string, minute: number) =>
+          isAnswered('StrengthSave', log(source, minute))
+        )
+        expect(saved).toStrictEqual(['program', 'home', 'free'])
+        expect(
+          yield* rows(sql`SELECT source FROM strength_log ORDER BY session_time`)
+        ).toStrictEqual([{ source: 'program' }, { source: 'home' }, { source: 'free' }])
       })
     )
   })

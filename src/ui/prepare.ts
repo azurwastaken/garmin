@@ -33,6 +33,7 @@ import { SeasonReviewPage } from './pages/season-review-page.ts'
 import { SaveSettings, SettingsPage } from './pages/settings-page.ts'
 import { SleepPage } from './pages/sleep-page.ts'
 import { StrengthExercisesPage } from './pages/strength-exercises-page.ts'
+import { StrengthFreePage } from './pages/strength-free-page.ts'
 import { DeleteSession, StrengthPage } from './pages/strength-page.ts'
 import { WeekPage } from './pages/week-page.ts'
 import { GetAccess } from './queries/get-access.ts'
@@ -58,6 +59,7 @@ import { GetSeasonReview } from './queries/get-season-review.ts'
 import { GetSeasons } from './queries/get-seasons.ts'
 import { GetSettings } from './queries/get-settings.ts'
 import { GetSleep } from './queries/get-sleep.ts'
+import { GetStrengthChoices } from './queries/get-strength-choices.ts'
 import { GetStrengthLibrary } from './queries/get-strength-library.ts'
 import { GetStrengthMoves } from './queries/get-strength-moves.ts'
 import { GetStrengthRun } from './queries/get-strength-run.ts'
@@ -100,6 +102,7 @@ export const prepare = (settings: SettingsJson) =>
     Blood: (route) => [Router.page(BloodPage, { route })],
     Strength: (route) => [Router.page(StrengthPage, { route })],
     StrengthSession: () => [],
+    StrengthFree: (route) => [Router.page(StrengthFreePage, { route })],
     StrengthExercises: () => [Router.page(StrengthExercisesPage)],
     StrengthMoves: () => [],
     Food: (route) => [Router.page(FoodPage, { route })],
@@ -142,6 +145,7 @@ export const PagesLayer = Layer.mergeAll(
   GetSettings.layer,
   GetSleep.layer,
   GetStrength.layer,
+  GetStrengthChoices.layer,
   GetStrengthLibrary.layer,
   GetStrengthMoves.layer,
   GetStrengthRun.layer,

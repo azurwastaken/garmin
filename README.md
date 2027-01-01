@@ -392,8 +392,8 @@ topics follow the parts that are on, like the tools.
   share of the body weight. Without the file, the runner's programme of 2026-11-24.
 - `strength_history`: the sessions per week against the target, each exercise's progression
   (top load, Epley's estimated 1RM, volume, seconds held), the last session's sets, and the
-  logbook's last sessions: the watch's sets and the ones typed in the web app's session player,
-  the player's winning on the same day.
+  logbook's last sessions: the watch's sets and the ones noted in the web app (its session player,
+  a free session), which win on the same day. A set done a side at a time counts once.
 - `schedule_strength`: a week's sessions placed around its runs (never on a day an illness or an
   injury covers, never the day before a quality session or a long run, best right after the
   quality session, 48 h apart), the pain rule (a
@@ -609,7 +609,7 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `races/<slug>.gpx`, `.json`, `.plan.json`  | a race's course, its facts, its plan (read on each request, not in SQL)                 | `add_race`              |
 | `nutrition/plan.json`                      | the nutrition plan (read on each request, not in SQL)                                   | the MCP                 |
 | `strength/program.json`                    | the strength programme (read on each request, not in SQL)                               | the MCP                 |
-| `strength/log/YYYY/<instant>.json`         | one session followed in the session player: each set's reps, kg, seconds, feel          | the web app             |
+| `strength/log/YYYY/<instant>.json`         | one session of the player, or a free one: each set's reps, kg, seconds, feel            | the web app             |
 | `strength/machines.json`                   | each machine's settings (seat, pin) and load step (not in SQL)                          | the web app             |
 | `demos/<CATEGORY>/<EXERCISE>/`             | an exercise's animation from Garmin's catalog: its clips and stills, served at `/demo`  | the app                 |
 | `nutrition/supplements.json`               | the supplements taken (read on each request, not in SQL)                                | the MCP                 |
@@ -646,9 +646,10 @@ Tables and views:
   stride's four measures), `WITHOUT ROWID`.
 - `strength_sets`: a strength session's active sets in order: the exercise as Garmin's catalog
   keys, reps, weight, duration; Garmin Connect's (as corrected there) over the FIT file's.
-- `strength_log`: the sets of the sessions followed in the web app's session player, one file a
-  session in `data/strength/log/`: the exercise, the set and side, reps, kg (each hand's for
-  dumbbells), seconds, how it felt (easy, right, hard), and what was advised.
+- `strength_log`: the sets of the sessions noted in the web app (its session player, a free
+  session), one file a session in `data/strength/log/`: the exercise really done, the set and side,
+  reps, kg (each hand's for dumbbells), seconds, how it felt (easy, right, hard), and what was
+  advised.
 - `daily`: one row per day.
   - Recovery: sleep (times, stages, score), overnight HRV and its status, resting HR, body
     battery.
@@ -771,12 +772,13 @@ src/
                         the sets from Connect and FIT (sets.ts), the history (history.ts), the
                         pain rule (pain.ts), a session as a workout (workout.ts), the next loads
                         (loads.ts), the home sessions with a chair (home.ts), a session as the
-                        player's steps (steps.ts), the logbook's files and rows (log.ts), the
-                        exercises' demonstrations (demos.ts, animated.ts, studio-types.ts,
-                        studio-moves.ts), all without I/O; strength.ts (the programme's file, the
-                        week, the page's view, the player's session), logbook.ts (the logbook's
-                        and machines' files), demo-media.ts (the animations fetched from Garmin
-                        and kept)
+                        player's steps (steps.ts), the logbook's files and rows (log.ts), every
+                        movement once and what can stand in for it (catalogue.ts), the muscle
+                        groups (muscles.ts), the exercises' demonstrations (demos.ts, animated.ts,
+                        studio-types.ts, studio-moves.ts), all without I/O; strength.ts (the
+                        programme's file, the week, the page's view, the player's session),
+                        logbook.ts (the logbook's and machines' files), demo-media.ts (the
+                        animations fetched from Garmin and kept)
   anatomy/              the body map's model: its catalog, search and checks (catalog.ts), the
                         files in DATA_DIR/anatomy served read-only (anatomy.ts)
 ```
@@ -921,6 +923,12 @@ folded.
     − and +, how it felt (easy, right, hard), the rest counted down with three beeps and the next
     set under it; per side, left then right. The load moves set by set with the last one, the
     screen stays on, a reload resumes the session; the end goes to the logbook, with a note.
+  - A machine taken, or at home any exercise: another of the same muscles, done with what is there,
+    stands in for the sets left of that session, at its own load; first the ones done before, never
+    one that loads what hurts. The programme does not change.
+  - `/renfo/libre`, a free session: an exercise after another, from the programme's and the
+    library's, each with its sets, reps or seconds and load, filled from its last time; kept in the
+    browser until it ends, then in the logbook.
   - Each exercise shown done in 3D: Garmin Connect's animation whenever Garmin has the movement (a
     3D model, five angles to choose from, looping without sound), a close variant with a note under
     it of what to do differently (dumbbells for the bar, the chair, one leg, the knee bent); else,
@@ -946,7 +954,8 @@ folded.
     [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`strength/movekit.json`, a selection
     of its fields, rewritten by `scripts/movekit.mjs <release tag>`). Its videos are not under that
     licence: the app embeds and keeps none, and links to the page that plays each. 80 exercises are
-    shown in the app too, by the same movement's Garmin animation or mannequin.
+    shown in the app too, by the same movement's Garmin animation or mannequin. The same data name
+    what stands in for an exercise in the player and what a free session notes.
   - The next load of each exercise, by double progression: every set at the reps without a hard
     one, one step up (a bar's 2.5 kg, a dumbbell's 2, a machine's 5 or its own step); a set two
     reps short, one step down; else the same. New reps are carried by the estimated 1RM and the

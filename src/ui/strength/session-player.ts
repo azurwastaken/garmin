@@ -9,28 +9,37 @@ import {
   Option,
   String as Str,
 } from 'effect'
-import { Command, Component, Router, Subscription, UiRpc, UiSchema } from 'effect/ui'
-import { Html } from 'effect/ui/html'
+import { Command, Component, Router, Subscription, UiSchema } from 'effect/ui'
+import { Html, HtmlCommand } from 'effect/ui/html'
 
-import { Json, WebRpcs } from '../../api/rpcs.ts'
+import { Json } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
 import { duration, fmt, plural, unbroken } from '../../format.ts'
 import { clipUrl } from '../../strength/demos.ts'
 import { PLACE_LABEL } from '../../strength/dose.ts'
 import { lightSearch } from '../../strength/lighter.ts'
-import { EFFORT_LABEL, EFFORTS, EQUIPMENT_LABEL, setsSummary } from '../../strength/loads.ts'
+import {
+  EFFORT_LABEL,
+  EFFORTS,
+  EQUIPMENT_LABEL,
+  setCount,
+  setsSummary,
+} from '../../strength/loads.ts'
 import { bestRecords } from '../../strength/pr.ts'
 import type { SetRecord } from '../../strength/pr.ts'
+import type { Step } from '../../strength/steps.ts'
 import type { RunExercise, SessionRun } from '../../strength/strength.ts'
 import { Icon } from '../kit/icons.ts'
-import { StrengthTag } from '../queries/tags.ts'
 import { AppRoute } from '../routes.ts'
-import { Api, failureOf } from '../rpc.ts'
+import { failureOf } from '../rpc.ts'
 
 import { Demonstration } from './demo-view.ts'
 import { Device } from './device.ts'
 import { MachineNote } from './machine-note.ts'
 import { Move3D } from './move-3d.ts'
+import { MoveVideoLink } from './move-video-link.ts'
+import { Credit } from './movekit-credit.ts'
+import { asRun, canReplace, isFirstReplaced, offersOf, replace } from './replace.ts'
 import {
   addRest,
   advance,
@@ -56,6 +65,7 @@ import {
   volumeOf,
 } from './run.ts'
 import type { RecordMark } from './run.ts'
+import { SaveSession } from './save-session.ts'
 import { Stepper } from './stepper.ts'
 import {
   doneLabel,
@@ -79,7 +89,8 @@ import {
 // counts down, the next step under it; timed holds and drills count down too, three beeps before
 // the end. The load moves set by set with how the last one went (loads.ts's nextSetKg). The run
 // survives a reload (this browser's storage) and keeps the screen on; at the end the session goes
-// to the logbook (data/strength/log/).
+// to the logbook (data/strength/log/). A machine taken, the sets left of its exercise are done with
+// another (replace.ts): all of it reads the session as this run does it.
 //
 // The run is a state machine without I/O (run.ts). Every move that needs the time takes it from
 // the clock through a command, and a subscription ticks while a step or a rest is under way, so
@@ -131,6 +142,9 @@ const SessionPlayerMessage = UiSchema.TaggedEnum({
   UpdatedReps: { reps: Schema.NullOr(Schema.Finite) },
   ClickedEffort: { effort: Schema.Literals(EFFORTS) },
   UpdatedNote: { note: Schema.String },
+  ClickedReplace: {},
+  ClickedKeep: {},
+  ChoseReplacement: { id: Schema.String },
   ClickedSave: {},
   SucceededSaveSession: {},
   FailedSaveSession: { reason: Schema.String },
@@ -237,14 +251,6 @@ const ConfirmLeave = Command.make(
   })
 )
 
-// The session into the logbook: the Renfo page and the next loads read again
-class SaveSession extends UiRpc.CommandService<SaveSession>()('strength/SaveSession', {
-  group: WebRpcs,
-  client: Api,
-  tag: 'StrengthSave',
-  invalidates: () => [StrengthTag],
-}) {}
-
 // A clock that ticks four times a second
 const ticks = Stream.tick('250 millis').pipe(
   Stream.mapEffect(() => Clock.currentTimeMillis),
@@ -276,6 +282,8 @@ const Def = Html.component({
     left: Schema.Boolean,
     // The session as it was first saved: read again since, its bests may count its own sets
     asSaved: Schema.NullOr(Json<SessionRun>()),
+    // The step whose other exercises are shown, by its key: any move of the run leaves them
+    choosing: Schema.NullOr(Schema.String),
   }),
   message: SessionPlayerMessage,
   // The storage is what brings a run back, on Back as on a reload
@@ -283,6 +291,20 @@ const Def = Html.component({
 })
 
 type Model = typeof Def.model.Type
+
+// The session as this run does it
+const sessionOf = (props: { readonly session: SessionRun }, { asSaved, run }: Model) =>
+  asRun(asSaved ?? props.session, run)
+
+// Where the focus goes when what the set is done with changes: the list's title, back to what opened
+// it, or the name of the exercise chosen
+const SwapTitle = Html.ref('SwapTitle', 'h1')
+const Swap = Html.ref('Swap', 'button')
+const Name = Html.ref('Name', 'h1')
+const silent = () => Component.noop
+const focusSwapTitle = HtmlCommand.focus(SwapTitle, silent)
+const focusSwap = HtmlCommand.focus(Swap, silent)
+const focusName = HtmlCommand.focus(Name, silent)
 
 // --- The view
 
@@ -434,9 +456,10 @@ const EndRecords = <M>(
   )
 
 const Summary = Def.fragment((h, model: Model) => {
-  const session = model.asSaved ?? h.props.session
+  const session = sessionOf(h.props, model)
   const { run } = model
   const logged = loggedSets(session, run.entries)
+  const sets = setCount(logged)
   const volume = volumeOf(logged)
   const started = startedMs(run)
   const changes = loadChanges(logged, session.exercises)
@@ -446,7 +469,7 @@ const Summary = Def.fragment((h, model: Model) => {
   return h.div.class('player player-summary').children(
     h.p.class('kicker').children('Terminé'),
     h.h1.class('as-is').children(session.title),
-    h.p.class('lead').children(summaryWords(logged.length, changes, told)),
+    h.p.class('lead').children(summaryWords(sets, changes, told)),
     h.dl
       .class('facts player-totals')
       .children(
@@ -456,10 +479,7 @@ const Summary = Def.fragment((h, model: Model) => {
             .class('value')
             .children(started === null ? '–' : duration(Math.max(0, model.now - started) / 1000))
         ),
-        h.div(
-          h.dt.class('label').children('Séries'),
-          h.dd.class('value').children(fmt(logged.length))
-        ),
+        h.div(h.dt.class('label').children('Séries'), h.dd.class('value').children(fmt(sets))),
         volume > 0 &&
           h.div(
             h.dt.class('label').children('Volume'),
@@ -470,20 +490,16 @@ const Summary = Def.fragment((h, model: Model) => {
       h.ul.class('lines player-done').children(
         // A fixed list: an exercise may come back in a circuit
         Arr.map(byExercise(logged), (exercise, index) =>
-          h.li.key(String(index)).children(
-            h.span.class('line-main').children(
-              exercise.name,
-              h.small(
-                setsSummary(
-                  exercise.sets,
-                  Arr.some(exercise.sets, (set) => set.side !== null)
-                )
-              )
-            ),
-            changes.heavier.includes(exercise.name) &&
-              !told.includes(exercise.name) &&
-              h.span.class('tag').children('Plus lourd')
-          )
+          h.li
+            .key(String(index))
+            .children(
+              h.span
+                .class('line-main')
+                .children(exercise.name, h.small(setsSummary(exercise.sets))),
+              changes.heavier.includes(exercise.name) &&
+                !told.includes(exercise.name) &&
+                h.span.class('tag').children('Plus lourd')
+            )
         )
       ),
     records.length > 0 && EndRecords(h, records),
@@ -549,8 +565,20 @@ const RestRecord = <M>(h: Html.H<M>, { step, exercise, set, record }: RecordMark
     )
 }
 
+// How a step's exercise is done: its film's page when nothing of the app's shows it
+const Shown = <M>(
+  h: Html.H<M>,
+  { step, exercise }: { readonly step: Step; readonly exercise: RunExercise | undefined },
+  compact = false
+) => {
+  const url = exercise?.video ?? null
+  return url === null
+    ? Demonstration(h, { demo: exercise?.demo ?? step.demo, name: step.name, compact })
+    : MoveVideoLink(h, { url, name: step.name })
+}
+
 const Rest = Def.fragment((h, model: Model, mark: RecordMark | null) => {
-  const session = model.asSaved ?? h.props.session
+  const session = sessionOf(h.props, model)
   const { run } = model
   const step = session.steps[run.index]
   const next = session.steps[run.index + 1]
@@ -570,26 +598,24 @@ const Rest = Def.fragment((h, model: Model, mark: RecordMark | null) => {
         mark !== null && RestRecord(h, mark)
       ),
     next !== undefined &&
-      h.section.class('player-next').children(
-        h.h2.class('player-block').children('À suivre'),
-        h.p.class('player-next-name').children(next.name),
-        h.p
-          .class('note')
-          .children(
-            unbroken(
-              `${setLabel(next)} · ${targetLabel(next, nextExercise)}${
-                next.logged && nextExercise !== undefined && nextExercise.advice.step_kg !== null
-                  ? ` · ${loadLabel(nextExercise, run.kg[next.exercise] ?? null)}`
-                  : ''
-              }`
-            )
-          ),
-        Demonstration(h, {
-          demo: nextExercise?.demo ?? next.demo,
-          name: next.name,
-          compact: true,
-        })
-      ),
+      h.section
+        .class('player-next')
+        .children(
+          h.h2.class('player-block').children('À suivre'),
+          h.p.class('player-next-name').children(next.name),
+          h.p
+            .class('note')
+            .children(
+              unbroken(
+                `${setLabel(next)} · ${targetLabel(next, nextExercise)}${
+                  next.logged && nextExercise !== undefined && nextExercise.advice.step_kg !== null
+                    ? ` · ${loadLabel(nextExercise, run.kg[next.exercise] ?? null)}`
+                    : ''
+                }`
+              )
+            ),
+          Shown(h, { step: next, exercise: nextExercise }, true)
+        ),
     // The one action of the screen, at the thumb
     h.div.class('player-actions').children(
       h.button
@@ -602,18 +628,24 @@ const Rest = Def.fragment((h, model: Model, mark: RecordMark | null) => {
 })
 
 // What a set holds folded: why its load (`loaded`, a set with one to put on), easier, harder, the
-// muscles
-const More = <M>(h: Html.H<M>, exercise: RunExercise, loaded: boolean) =>
-  h.details
+// muscles. What stands in for an exercise has no easier version, and is MoveKit's to credit
+const More = <M>(h: Html.H<M>, exercise: RunExercise, loaded: boolean) => {
+  const isStandIn = exercise.regression === null
+  const [withLoad, without] = isStandIn
+    ? ['La charge, les muscles', 'Les muscles']
+    : ['La charge, plus facile, plus dur', 'Plus facile, plus dur, muscles']
+  return h.details
     .class('player-more')
     .children(
-      h.summary(loaded ? 'La charge, plus facile, plus dur' : 'Plus facile, plus dur, muscles'),
+      h.summary(loaded ? withLoad : without),
       loaded && h.p.class('note').children(h.strong('La charge.'), ` ${exercise.advice.why}`),
-      h.p.class('note').children(h.strong('Plus facile.'), ` ${exercise.regression}`),
+      !isStandIn && h.p.class('note').children(h.strong('Plus facile.'), ` ${exercise.regression}`),
       exercise.harder !== null &&
         h.p.class('note').children(h.strong('Plus dur.'), ` ${exercise.harder}`),
-      h.p.class('note').children(h.strong('Muscles.'), ` ${exercise.muscles}`)
+      h.p.class('note').children(h.strong('Muscles.'), ` ${exercise.muscles}`),
+      isStandIn && Credit(h)
     )
+}
 
 // Why the exercise is not done as prescribed: the morning's lighter version, else the pain rule
 const SwapWarning = <M>(h: Html.H<M>, exercise: RunExercise) => {
@@ -640,12 +672,70 @@ const SwapWarning = <M>(h: Html.H<M>, exercise: RunExercise) => {
     )
 }
 
+const REPLACED = 'Remplacé pour cette séance.'
+
+// At the gym what is missing is the machine
+const SWAP = {
+  gym: { ask: 'Machine prise ?', choose: 'Remplacer cet exercice' },
+  maison: { ask: 'Remplacer l’exercice', choose: 'Choisis un autre exercice' },
+} as const
+const swapWords = ({ variant }: SessionRun) => SWAP[variant ?? 'maison']
+
+// What the set can be done with instead, in its place: the exercises for the same muscles with what
+// there is
+const SwapList = Def.fragment((h, model: Model, asked: string) => {
+  const session = sessionOf(h.props, model)
+  const { groups, offers, spared } = offersOf(session, model.run)
+  const { ask, choose } = swapWords(session)
+  return h.div.class('player-swap').children(
+    h.h1.ref(SwapTitle).class('player-name').attr('tabindex', '-1').children(ask),
+    h.p.class('lead').children(asked),
+    h.section.class('card', 'gym-card').children(
+      groups.length > 0 &&
+        h.p
+          .class('kicker')
+          .children(
+            Icon(h, 'dumbbell', 16),
+            h.span(
+              `${Arr.join(groups, ', ')} · ${groups.length > 1 ? 'Mêmes groupes musculaires' : 'Même groupe musculaire'}`
+            )
+          ),
+      h.h2(choose),
+      h.p.class('dose-text').children('Le changement vaut pour cette séance uniquement.'),
+      offers.length > 0
+        ? h.ul.class('choices').children(
+            Arr.map(offers, ({ id, name, needs }) =>
+              h.li.key(id).children(
+                h.button
+                  .attr('type', 'button')
+                  .on('click', SessionPlayerMessage.ChoseReplacement({ id }))
+                  .children(h.span(name, ' ', h.small(needs)), Icon(h, 'arrow-left-right', 18))
+              )
+            )
+          )
+        : h.p
+            .class('gym-note')
+            .children(
+              Icon(h, 'info', 18),
+              spared
+                ? 'Les autres exercices chargent une zone douloureuse.'
+                : 'Aucun autre exercice compatible avec ton matériel.'
+            ),
+      h.button
+        .attr('type', 'button')
+        .class('game-link')
+        .on('click', SessionPlayerMessage.ClickedKeep())
+        .children(Icon(h, 'chevron-left', 18), 'Garder cet exercice')
+    )
+  )
+})
+
 const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<typeof currentOf>>) => {
-  const session = model.asSaved ?? h.props.session
+  const session = sessionOf(h.props, model)
   const { run } = model
   const { step, exercise, timed, target, entry } = current
   // For the machine's settings, as read last: they may be written while a run goes on
-  const latest = h.props.session.exercises[step.exercise]
+  const latest = asRun(h.props.session, run).exercises[step.exercise]
   const running = run.clockFrom !== null
   const left = running ? secondsLeft(session, run, model.now) : target
   // The tempo in words where it is done, its figures there when no words say them
@@ -663,13 +753,22 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
         .on('click', SessionPlayerMessage.ClickedStartClock())
         .children(Icon(h, 'play', 20), `Démarrer ${holdWords(target)}`)
   return h.div.class('player-set').children(
-    Demonstration(h, { demo: exercise?.demo ?? step.demo, name: step.name }),
+    Shown(h, current),
     h.div.class('player-figures').children(
       h.p.class('player-block').children(setLabel(step)),
-      h.h1.class('player-name', 'as-is').children(step.name),
+      h.h1.ref(Name).class('player-name', 'as-is').attr('tabindex', '-1').children(step.name),
       h.p.class('player-target').children(targetLabel(step, exercise, { tempo: said === null })),
       said !== null && h.p.class('note player-tempo').children(Str.capitalize(said)),
       exercise !== undefined && SwapWarning(h, exercise),
+      step.stands_for !== undefined &&
+        h.p.class('status').children(Icon(h, 'circle-check', 17), REPLACED),
+      canReplace(session, run) &&
+        h.button
+          .ref(Swap)
+          .attr('type', 'button')
+          .class('game-link')
+          .on('click', SessionPlayerMessage.ClickedReplace())
+          .children(Icon(h, 'arrow-left-right', 18), swapWords(session).ask),
       timed && Ring(h, left, target, 'Temps restant'),
       step.logged &&
         exercise !== undefined &&
@@ -746,6 +845,35 @@ const Work = Def.fragment((h, model: Model, current: NonNullable<ReturnType<type
   )
 })
 
+// Where the run is: a rest, what the set can be done with instead once asked for, else the set
+const Now = Def.fragment(
+  (
+    h,
+    model: Model,
+    at: {
+      readonly session: SessionRun
+      readonly current: NonNullable<ReturnType<typeof currentOf>>
+      readonly mark: RecordMark | null
+    }
+  ) => {
+    const { step } = at.current
+    if (model.run.phase === 'rest') {
+      return Rest(h, model, at.mark)
+    }
+    return model.choosing === step.key && canReplace(at.session, model.run)
+      ? SwapList(h, model, step.name)
+      : Work(h, model, at.current)
+  }
+)
+
+// What comes into the line a screen reader says: a record, else an exercise replaced
+const saidOf = (session: SessionRun, step: Step, mark: RecordMark | null) => {
+  if (mark !== null) {
+    return recordSaid(mark.step, mark.exercise, mark.record)
+  }
+  return isFirstReplaced(session, step) ? REPLACED : ''
+}
+
 const SessionPlayerNoDeps = Def.make({
   init: ($) =>
     $.set({
@@ -758,25 +886,31 @@ const SessionPlayerNoDeps = Def.make({
       sounded: '',
       left: false,
       asSaved: null,
+      choosing: null,
     }).run(RestorePlayer.make()),
   update: ($, message) => {
     // Once a save was tried, the session it was saved as: read again, it may count this very run.
     // shortcut: after a reload, or when the watch's copy comes in before the first save, what was
     // asked is the next session's; keep it with each set if that ever misleads
-    const session = $.model.asSaved ?? $.props.session
+    const asked = $.model.asSaved ?? $.props.session
     const { run } = $.model
+    const session = asRun(asked, run)
     // The run moved: kept in this browser too, until it is in the logbook
     const moved = (next: Run, now = $.model.now) =>
       $.model.restored && $.model.saving !== 'saved'
         ? $.evolve({ run: next, now }).run(KeepRun.make({ value: kept(next) }))
         : $.evolve({ run: next, now })
     const forgotten = () =>
-      $.evolve({ run: fresh($.props.session), saving: 'idle', error: null, asSaved: null }).run(
-        KeepRun.make({ value: null })
-      )
+      $.evolve({
+        run: fresh($.props.session),
+        saving: 'idle',
+        error: null,
+        asSaved: null,
+        choosing: null,
+      }).run(KeepRun.make({ value: null }))
     return SessionPlayerMessage.match(message, {
       CompletedRestorePlayer: ({ stored, sound, now }) =>
-        $.evolve({ run: restored(stored, session), restored: true, sound, now }),
+        $.evolve({ run: restored(stored, asked), restored: true, sound, now }),
       CompletedReadClock: ({ tap, now }) => {
         const current = currentOf(session, run)
         switch (tap) {
@@ -818,7 +952,7 @@ const SessionPlayerNoDeps = Def.make({
             const note = Str.trim(run.note)
             return run.started === null || sets.length === 0 || $.model.saving === 'saving'
               ? $.evolve({ now })
-              : $.evolve({ saving: 'saving', error: null, asSaved: session, now }).run(
+              : $.evolve({ saving: 'saving', error: null, asSaved: asked, now }).run(
                   SaveSession.make({
                     time: run.started,
                     finished: instantOf(Math.max(now, Date.parse(run.started))),
@@ -892,6 +1026,20 @@ const SessionPlayerNoDeps = Def.make({
             effort: currentOf(session, run)?.entry.effort === effort ? null : effort,
           })
         ),
+      ClickedReplace: () =>
+        $.evolve({ choosing: session.steps[run.index]?.key ?? null }).run(focusSwapTitle),
+      ClickedKeep: () => $.evolve({ choosing: null }).run(focusSwap),
+      ChoseReplacement: ({ id }) =>
+        Option.match(
+          Arr.findFirst(offersOf(session, run).offers, (offered) => offered.id === id),
+          {
+            onNone: () => $.evolve({ choosing: null }),
+            onSome: (by) =>
+              moved(replace(session, run, by))
+                .evolve({ choosing: null })
+                .run(focusName),
+          }
+        ),
       UpdatedNote: ({ note }) => moved({ ...run, note }),
       SucceededSaveSession: () => $.evolve({ saving: 'saved' }).run(KeepRun.make({ value: null })),
       FailedSaveSession: ({ reason }) => $.evolve({ saving: 'failed', error: reason }),
@@ -908,7 +1056,7 @@ const SessionPlayerNoDeps = Def.make({
     ]
   },
   view: (h, model) => {
-    const session = model.asSaved ?? h.props.session
+    const session = sessionOf(h.props, model)
     const { run } = model
     const current = currentOf(session, run)
     if (run.phase === 'overview' || current === undefined) {
@@ -946,14 +1094,14 @@ const SessionPlayerNoDeps = Def.make({
           .on('click', SessionPlayerMessage.ClickedEnd())
           .children('Finir')
       ),
-      run.phase === 'rest' ? Rest(h, model, mark) : Work(h, model, current),
-      // There from the first step to the last, empty but for a record: a screen reader says what
-      // comes into it, not what it is mounted with
+      Now(h, model, { session, current, mark }),
+      // There from the first step to the last, empty but for what just happened: a screen reader says
+      // what comes into it, not what it is mounted with
       h.p
         .key('said')
         .class('sr-only')
         .attr('role', 'status')
-        .children(mark === null ? '' : recordSaid(mark.step, mark.exercise, mark.record)),
+        .children(saidOf(session, current.step, mark)),
       h.p
         .class('player-restart')
         .children(

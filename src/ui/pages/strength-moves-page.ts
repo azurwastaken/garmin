@@ -11,6 +11,7 @@ import { AppRoute } from '../routes.ts'
 import { Demonstration } from '../strength/demo-view.ts'
 import { foundWords, workedWords } from '../strength/exercises.ts'
 import { MoveVideoLink } from '../strength/move-video-link.ts'
+import { Credit } from '../strength/movekit-credit.ts'
 
 // The exercise library: MoveKit's open data (strength/library.ts), by muscle, equipment and name,
 // what is asked kept in the address. The app's own animation when it has the movement; its video a
@@ -114,21 +115,6 @@ const Found = <M>(h: Html.H<M>, { count, moves }: NonNullable<MoveLibrary['found
     ),
   count > 0 && h.ul.class('library-moves').children(Arr.map(moves, (move) => Move(h, move))),
 ]
-
-// The data's licence asks for its author, its name and what was changed
-const Credit = <M>(h: Html.H<M>) => {
-  const Source = (href: string, label: string) =>
-    h.a.attrs({ href, target: '_blank', rel: 'noopener noreferrer' }).children(label)
-  return h.p
-    .class('note', 'muted', 'library-credit')
-    .children(
-      'Données : ',
-      Source('https://movekit.com', 'MoveKit'),
-      ', ',
-      Source('https://creativecommons.org/licenses/by/4.0/deed.fr', 'CC BY 4.0'),
-      ', abrégées. Les vidéos restent sur leur site.'
-    )
-}
 
 export const StrengthMovesPage = Html.component({
   name: 'StrengthMovesPage',

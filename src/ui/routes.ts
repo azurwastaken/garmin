@@ -13,6 +13,7 @@ import type { Instant } from '../caffeine/intake.ts'
 import type { Feature } from '../features.ts'
 import { Monday, StatusDay } from '../morning/status.ts'
 import { EXERCISE_IDS } from '../strength/lighter.ts'
+import { ExerciseId } from '../strength/log.ts'
 
 // What was just done of a season, for the page one is sent to
 export const SaidJson = Schema.Literals(['created', 'changed', 'deleted'])
@@ -88,6 +89,10 @@ export const AppRoute = Route.union({
       regress: Schema.optional(Schema.String.check(Schema.isPattern(EXERCISE_IDS))),
     },
   }),
+  // A session noted freely: what it holds, the list an exercise is added from, then its sets
+  StrengthFree: Route.make('/renfo/libre', {
+    search: { step: Schema.optional(Schema.Literal('add')), exercise: Schema.optional(ExerciseId) },
+  }),
   StrengthExercises: Route.make('/renfo/exercices'),
   // What the exercise library is asked (see strength/library.ts)
   StrengthMoves: Route.make('/renfo/bibliotheque', {
@@ -143,6 +148,7 @@ export const bossesHref = (season: Instant) =>
 export const UNDER: Partial<Record<AppRoute['_tag'], AppRoute['_tag']>> = {
   Season: 'Progression',
   SeasonReview: 'Progression',
+  StrengthFree: 'Strength',
 }
 
 // The optional part of the app a page belongs to (see features.ts): not found while it is off
@@ -160,6 +166,7 @@ export const FEATURE_OF: Partial<Record<AppRoute['_tag'], Feature>> = {
   Blood: 'blood',
   Strength: 'strength',
   StrengthSession: 'strength',
+  StrengthFree: 'strength',
   StrengthExercises: 'strength',
   StrengthMoves: 'strength',
   Food: 'nutrition',

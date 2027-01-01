@@ -1,7 +1,8 @@
 // node scripts/movekit.mjs <release tag> > src/strength/movekit.json: the exercise library's data
 // (strength/library.ts), from MoveKit's open exercise database (github.com/movekit-dev/
 // exercise-database, data/ only, CC BY 4.0). Kept per exercise: its French name, aliases and one
-// line of how-to, its English name, its muscles, equipment and level. One exercise a line, so a
+// line of how-to, its English name, its muscles, equipment and level, the pattern of its movement,
+// whether it is done one side at a time, held, or with two implements. One exercise a line, so a
 // new release reads as a diff. Its videos and stills are not under that licence: no address of one
 // is kept.
 const tag = process.argv[2]
@@ -25,6 +26,28 @@ const slug = (name) => name.toLowerCase().replaceAll(' ', '-')
 const labels = (names) =>
   Object.fromEntries(Object.entries(names).map(([name, label]) => [slug(name), label]))
 
+// Done one side at a time by their own steps (« finish the set on one side before switching »,
+// « swap arms »), though `isUnilateral` says no
+const ONE_SIDE = new Set([
+  'bayesian-curl',
+  'bodyweight-hip-abduction',
+  'cable-hip-abduction',
+  'cable-supinating-row',
+  'eccentric-calf-lowers',
+  'fire-hydrants',
+  'quadruped-bent-knee-hip-extension',
+  'slider-adductor-slide',
+  'standing-cable-hip-abduction',
+])
+// Called static, yet counted in repetitions
+const REPEATED = new Set([
+  'hang-clean',
+  'hang-power-clean',
+  'hang-snatch',
+  'l-sit-pull-up',
+  'side-plank-lateral-raise',
+])
+
 const exercises = catalog.exercises
   .map((exercise) => {
     const { name, aliases, description } = french.exercises[exercise.slug]
@@ -38,6 +61,10 @@ const exercises = catalog.exercises
       secondary: exercise.secondaryMuscles.map(slug),
       equipment: exercise.equipment.map(slug),
       level: exercise.difficulty,
+      pattern: exercise.movementPattern.map(slug),
+      one_side: exercise.isUnilateral || ONE_SIDE.has(exercise.slug),
+      held: exercise.forceType === 'static' && !REPEATED.has(exercise.slug),
+      pair: exercise.implementsNeeded === 2,
     }
   })
   .toSorted((a, b) => (a.slug < b.slug ? -1 : 1))

@@ -1,4 +1,4 @@
-import { Array as Arr, String as Str, pipe } from 'effect'
+import { Array as Arr, String as Str } from 'effect'
 import type { Html } from 'effect/ui/html'
 
 import { dayLabel, fmt, longDay, unbroken } from '../../../format.ts'
@@ -6,7 +6,6 @@ import type { LastSession } from '../../../strength/history.ts'
 import type { LoggedView, StrengthView } from '../../../strength/strength.ts'
 import { StackedColumns } from '../../charts/stacked-columns.ts'
 import { Icon } from '../../kit/icons.ts'
-import { watchSetSaid } from '../words.ts'
 
 // The sessions done, folded: a week's count against the target over twelve weeks, the watch's last
 // session in full, the logbook of the sessions followed here, each removable
@@ -19,6 +18,16 @@ export interface LogbookState<M> {
   readonly onDelete: (time: string) => M | undefined
 }
 
+// « 41 min · 720 kg soulevés », each when there is one
+const factsOf = ({ minutes, volume_kg }: LoggedView) =>
+  Arr.join(
+    [
+      ...(minutes === null ? [] : [`${fmt(minutes)} min`]),
+      ...(volume_kg > 0 ? [`${fmt(volume_kg)} kg soulevés`] : []),
+    ],
+    ' · '
+  )
+
 const Logbook = <M>(h: Html.H<M>, logged: ReadonlyArray<LoggedView>, state: LogbookState<M>) =>
   h.div.class('renfo-logbook').children(
     h.h3('Carnet'),
@@ -28,9 +37,7 @@ const Logbook = <M>(h: Html.H<M>, logged: ReadonlyArray<LoggedView>, state: Logb
         h.li.key(session.time).children(
           h.div.class('line-main').children(
             h.strong(`${Str.capitalize(dayLabel(session.day))}, ${session.title}`),
-            h.small(
-              `${fmt(session.minutes)} min${session.volume_kg > 0 ? ` · ${fmt(session.volume_kg)} kg soulevés` : ''}`
-            ),
+            h.small(factsOf(session)),
             // A fixed list: an exercise may come back later in the session
             h.ul
               .class('renfo-sets')
@@ -63,7 +70,10 @@ const Logbook = <M>(h: Html.H<M>, logged: ReadonlyArray<LoggedView>, state: Logb
 
 const LastWatch = <M>(h: Html.H<M>, last: LastSession) =>
   h.div.class('renfo-last').children(
-    h.h3(`Dernière séance sur la montre, ${longDay(last.activity.day)}`),
+    // A session of the logbook has no activity of the watch's
+    h.h3(
+      `Dernière séance${last.activity.id > 0 ? ' sur la montre' : ''}, ${longDay(last.activity.day)}`
+    ),
     h.p
       .class('note')
       .children(
@@ -75,14 +85,7 @@ const LastWatch = <M>(h: Html.H<M>, last: LastSession) =>
     h.ul.class('lines').children(
       Arr.map(last.exercises, (exercise) =>
         // Its sets under its name, every row alike whatever their number
-        h.li(
-          h.span
-            .class('line-main')
-            .children(
-              exercise.name,
-              h.small(pipe(exercise.sets, Arr.map(watchSetSaid), Arr.join(' · ')))
-            )
-        )
+        h.li(h.span.class('line-main').children(exercise.name, h.small(unbroken(exercise.summary))))
       )
     )
   )

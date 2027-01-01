@@ -2,13 +2,12 @@ import { Array as Arr } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { adviseLoad, cueKg, equipmentOf, nextSetKg, reserveOf, setsSummary } from './loads.ts'
-import type { DoneExercise, Effort, LoadInput } from './loads.ts'
+import type { DoneExercise, DoneSet, Effort, LoadInput } from './loads.ts'
 
 const input = (patch: Partial<LoadInput>): LoadInput => ({
   reps: 10,
   seconds: null,
   load: 'RPE 7 : 3 répétitions en réserve',
-  per_side: false,
   equipment: 'machine',
   step_kg: 5,
   history: [],
@@ -30,6 +29,7 @@ const session = (day: string, sets: ReadonlyArray<Done>): DoneExercise => ({
     weight_kg: set[1],
     seconds: null,
     effort: set[2] ?? null,
+    side: null,
   })),
 })
 
@@ -202,8 +202,8 @@ describe('the next load', () => {
           {
             day: 'd',
             sets: [
-              { reps: null, weight_kg: null, seconds: 40, effort: 'easy' },
-              { reps: null, weight_kg: null, seconds: 40, effort: 'easy' },
+              { reps: null, weight_kg: null, seconds: 40, effort: 'easy', side: null },
+              { reps: null, weight_kg: null, seconds: 40, effort: 'easy', side: null },
             ],
           },
         ],
@@ -224,26 +224,33 @@ describe('the next load', () => {
   })
 
   test('says a session’s sets in words, a pair of sides once', () => {
+    const at12 = (side: DoneSet['side'], reps: number): DoneSet => ({
+      reps,
+      weight_kg: 12,
+      seconds: null,
+      effort: null,
+      side,
+    })
+    const even = [at12('left', 10), at12('right', 10), at12('left', 8), at12('right', 8)]
+    expect(setsSummary(even)).toBe('10 à 12 kg, 8 à 12 kg par côté')
+    // One side short of the other, or alone: each said, neither a set more
+    const sides = [at12('left', 10), at12('right', 10), at12('left', 10), at12('right', 8)]
+    expect(setsSummary(sides)).toBe('2 × 10 à 12 kg côté gauche · 10 à 12 kg, 8 à 12 kg côté droit')
+    expect(setsSummary(Arr.take(sides, 3))).toBe(
+      '2 × 10 à 12 kg côté gauche · 10 à 12 kg côté droit'
+    )
+    expect(setsSummary(Arr.take(sides, 1))).toBe('10 à 12 kg côté gauche')
     expect(
-      setsSummary(
-        [
-          { reps: 10, weight_kg: 12, seconds: null, effort: null },
-          { reps: 10, weight_kg: 12, seconds: null, effort: null },
-          { reps: 8, weight_kg: 12, seconds: null, effort: null },
-          { reps: 8, weight_kg: 12, seconds: null, effort: null },
-        ],
-        true
-      )
-    ).toBe('10 à 12 kg, 8 à 12 kg par côté')
-    expect(
-      setsSummary(
-        [
-          { reps: null, weight_kg: null, seconds: 45, effort: null },
-          { reps: null, weight_kg: null, seconds: 45, effort: null },
-          { reps: 10, weight_kg: 22.5, seconds: null, effort: null },
-        ],
-        false
-      )
+      setsSummary([
+        { reps: null, weight_kg: null, seconds: 45, effort: null, side: null },
+        { reps: null, weight_kg: null, seconds: 45, effort: null, side: null },
+        { ...at12(null, 10), weight_kg: 22.5 },
+      ])
     ).toBe('2 × 45 s, 10 à 22,5 kg')
+  })
+  test('a hold says its load, a set the watch says nothing of a dash', () => {
+    const held = { reps: null, weight_kg: 20, seconds: 45, effort: null, side: null }
+    expect(setsSummary([held, held, { ...held, weight_kg: null }])).toBe('2 × 45 s à 20 kg, 45 s')
+    expect(setsSummary([{ ...held, weight_kg: null, seconds: null }])).toBe('–')
   })
 })

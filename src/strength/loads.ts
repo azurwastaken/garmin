@@ -50,7 +50,7 @@ export const STEP_KG: Record<Equipment, number | null> = {
 }
 
 // The kg typed for dumbbells is each hand's
-const perHand = (equipment: Equipment) => equipment === 'dumbbell'
+export const perHand = (equipment: Equipment) => equipment === 'dumbbell'
 
 // The load cue's words, each with the equipment it names
 const CUE_WORDS: ReadonlyArray<readonly [RegExp, Equipment]> = [
@@ -129,12 +129,27 @@ export const EFFORT_LABEL: Record<Effort, string> = {
   hard: 'Dur',
 }
 
+// A set done, or one side of it: done a side at a time, it is two rows, the left and the right
 export interface DoneSet {
+  readonly side: 'left' | 'right' | null
   readonly reps: number | null
   readonly weight_kg: number | null
   readonly seconds: number | null
   readonly effort: Effort | null
 }
+
+export const SIDE_LABEL = { left: 'côté gauche', right: 'côté droit' } as const
+
+// What rows add up to, those of one side by the side that has the most: a side is never a set
+export const totalOf = <Row extends Pick<DoneSet, 'side'>>(
+  rows: ReadonlyArray<Row>,
+  worth: (row: Row) => number
+) => {
+  const on = (side: DoneSet['side']) =>
+    Num.sumAll(Arr.flatMap(rows, (row) => (row.side === side ? [worth(row)] : [])))
+  return on(null) + Math.max(on('left'), on('right'))
+}
+export const setCount = (rows: ReadonlyArray<Pick<DoneSet, 'side'>>) => totalOf(rows, () => 1)
 
 // One session of an exercise: its day and its sets in order
 export interface DoneExercise {
@@ -167,15 +182,31 @@ const floorTo = (kg: number, step: number) => Num.round(Math.floor(kg / step + 1
 
 const epley = (kg: number, reps: number) => kg * (1 + reps / 30)
 
-// A session's sets in words: "3 × 10 à 20 kg", "10, 8 à 22,5 kg", "3 × 30 s"; per side, a pair of
-// sets counted once
-export const setsSummary = (sets: ReadonlyArray<DoneSet>, perSide: boolean): string => {
+// A session's sets in words: "3 × 10 à 20 kg", "10 à 22,5 kg, 8 à 22,5 kg", "3 × 30 s"; a side at a
+// time, "3 × 10 à 12 kg par côté", or what each did when they differ
+export const setsSummary = (sets: ReadonlyArray<DoneSet>): string => {
+  const on = (side: DoneSet['side']) => rowsSaid(Arr.filter(sets, (set) => set.side === side))
+  const left = on('left')
+  const parts =
+    left === on('right')
+      ? [[left, 'par côté']]
+      : [
+          [left, SIDE_LABEL.left],
+          [on('right'), SIDE_LABEL.right],
+        ]
+  return pipe(
+    [[on(null)], ...parts],
+    Arr.filter(([said]) => said !== ''),
+    Arr.map(Arr.join(' ')),
+    Arr.join(' · ')
+  )
+}
+
+const rowsSaid = (sets: ReadonlyArray<DoneSet>) => {
   const groups: Array<{ what: string; count: number }> = []
   for (const set of sets) {
-    const what =
-      set.reps === null
-        ? `${set.seconds ?? 0} s`
-        : `${set.reps}${set.weight_kg !== null && set.weight_kg > 0 ? ` à ${kgLabel(set.weight_kg)}` : ''}`
+    const amount = set.reps ?? (set.seconds === null ? '–' : `${set.seconds} s`)
+    const what = `${amount}${set.weight_kg !== null && set.weight_kg > 0 ? ` à ${kgLabel(set.weight_kg)}` : ''}`
     const current = groups.at(-1)
     if (current?.what === what) {
       current.count += 1
@@ -183,16 +214,11 @@ export const setsSummary = (sets: ReadonlyArray<DoneSet>, perSide: boolean): str
       groups.push({ what, count: 1 })
     }
   }
-  const halve = perSide && Arr.every(groups, (group) => group.count % 2 === 0)
-  const text = pipe(
+  return pipe(
     groups,
-    Arr.map(({ what, count }) => {
-      const n = halve ? count / 2 : count
-      return n === 1 ? what : `${n} × ${what}`
-    }),
+    Arr.map(({ what, count }) => (count === 1 ? what : `${count} × ${what}`)),
     Arr.join(', ')
   )
-  return halve ? `${text} par côté` : text
 }
 
 const median = (values: ReadonlyArray<number>) => {
@@ -200,12 +226,14 @@ const median = (values: ReadonlyArray<number>) => {
   return sorted[Math.floor((sorted.length - 1) / 2)] ?? 0
 }
 
+// A last time older than this is no start: nothing says it can still be lifted
+export const STALE_DAYS = 90
+
 export interface LoadInput {
   // The prescription: reps or seconds, its load cue
   readonly reps: number | null
   readonly seconds: number | null
   readonly load: string
-  readonly per_side: boolean
   readonly equipment: Equipment
   // The user's own step for this machine, else the equipment's
   readonly step_kg: number | null
@@ -274,7 +302,7 @@ export const adviseLoad = (input: LoadInput): LoadAdvice => {
         ? null
         : {
             day: input.history[0].day,
-            summary: setsSummary(input.history[0].sets, input.per_side),
+            summary: setsSummary(input.history[0].sets),
           },
   }
   if (step === null) {

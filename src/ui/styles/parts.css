@@ -256,6 +256,20 @@ a.card {
 .status.wait {
   color: var(--warning-ink);
 }
+/* With a sign of its own in the place of the dot */
+.status:has(> .icon) {
+  align-items: start;
+  color: var(--ink);
+  font: 530 15px/1.45 var(--sans);
+}
+.status:has(> .icon)::before {
+  display: none;
+}
+.status > .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--place-ink);
+}
 .error,
 [role='alert'] {
   color: var(--critical);
@@ -335,7 +349,8 @@ button.link {
   cursor: pointer;
 }
 /* Held for the time of a write; aria-disabled when it is to take the focus meanwhile */
-button:is(:disabled, [aria-disabled='true']) {
+button:is(:disabled, [aria-disabled='true']),
+a[aria-disabled='true'] {
   opacity: 0.55;
   cursor: progress;
 }

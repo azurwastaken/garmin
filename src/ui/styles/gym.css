@@ -1,0 +1,168 @@
+/* --- The gym beside its programme: another exercise in the place of one (strength/session-player.ts)
+   and the free session (pages/strength-free-page.ts) --- */
+
+/* A card whose parts stand a step apart */
+.gym-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+}
+@media (min-width: 600px) {
+  .gym-card {
+    gap: 16px;
+  }
+}
+.gym-card > :is(h2:first-child, *) + * {
+  margin-top: 0;
+}
+.gym-card > .kicker {
+  margin: 0;
+}
+.gym-card > :is(button.primary, button.secondary, a.cta) {
+  justify-self: start;
+}
+.gym-card [aria-invalid='true'] {
+  border-color: var(--critical);
+}
+/* One column, no wider than it reads well */
+.gym-slim {
+  max-width: 760px;
+}
+/* Two cards, one under the other until there is room beside */
+@media (max-width: 1023px) {
+  .gym-pair {
+    gap: 12px;
+  }
+}
+.gym-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+@media (max-width: 359px) {
+  .gym-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.gym-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+/* What a session holds: an exercise a row, what takes it out at its end */
+.gym-sets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gym-sets > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 12px;
+  color: var(--ink);
+  font: 440 14px/1.43 var(--sans);
+  overflow-wrap: anywhere;
+}
+.gym-sets > li + li {
+  border-top: 1px solid var(--line);
+}
+.gym-sets > li:first-child {
+  padding-top: 0;
+}
+.gym-sets > li:last-child {
+  padding-bottom: 0;
+}
+.gym-sets > li > .game-link {
+  flex: none;
+}
+
+/* A choice a row: what it is, what it asks for under it, what the tap does at its end */
+.choices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.choices > li + li {
+  border-top: 1px solid var(--line);
+}
+.choices :is(button, a) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 560 16px/1.4 var(--sans);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.choices span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.choices small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font: 440 14px/1.43 var(--sans);
+}
+.choices .icon {
+  flex: none;
+}
+@media (hover: hover) {
+  .choices :is(button, a):hover > span {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+/* What there is to know, with its sign */
+.gym-note {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  max-width: 48em;
+  color: var(--ink-2);
+  font: 440 14px/1.43 var(--sans);
+}
+.gym-note > .icon {
+  flex: none;
+  color: var(--place-ink);
+}
+
+/* --- The player: under what a set asks, the way to another exercise, then the list in its place. What
+   takes the focus there stands clear of the bar over it --- */
+.player-figures > .status {
+  margin-top: 12px;
+}
+.player-figures > .game-link {
+  margin-top: 4px;
+}
+.player-swap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 760px;
+}
+.player-swap > h1 {
+  margin-top: 16px;
+}
+.player-swap > .card {
+  margin-top: 16px;
+}
+.player :is(.player-name, .game-link) {
+  scroll-margin-block: 100px;
+}
+@media (min-width: 1024px) {
+  .player-swap {
+    margin-inline: auto;
+  }
+}

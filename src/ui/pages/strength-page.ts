@@ -16,6 +16,7 @@ import { StrengthTag } from '../queries/tags.ts'
 import { AppRoute } from '../routes.ts'
 import { Api } from '../rpc.ts'
 import { Device } from '../strength/device.ts'
+import { FREE_KEY, keptIn } from '../strength/free.ts'
 import { BodySection } from '../strength/page/body-section.ts'
 import { HistorySection } from '../strength/page/history-section.ts'
 import type { LogbookState } from '../strength/page/history-section.ts'
@@ -34,11 +35,22 @@ import { leadOf } from '../strength/page/words.ts'
 // MCP's set_strength_program); schedule_strength pushes the week to the watch.
 
 const StrengthPageMessage = UiSchema.TaggedEnum({
+  FoundFree: { free: Schema.Boolean },
   ClickedDelete: { time: InstantSchema },
   CompletedConfirmDelete: { time: InstantSchema, confirmed: Schema.Boolean },
   SucceededDeleteSession: {},
   FailedDeleteSession: {},
 })
+
+// Whether a free session is open in this browser, asked each time the page shows
+const FindFree = Command.make('FindFree', {}, () =>
+  Effect.flatMap(Device, (device) => device.read(FREE_KEY)).pipe(
+    Effect.map((stored) => {
+      const kept = keptIn(stored, null)
+      return StrengthPageMessage.FoundFree({ free: kept._tag === 'Open' && kept.draft !== null })
+    })
+  )
+)
 
 // The browser's own question, before a session leaves the logbook
 const ConfirmDelete = Command.make('ConfirmDelete', { args: { time: InstantSchema } }, ({ time }) =>
@@ -59,6 +71,7 @@ const Loaded = <M>(
   h: Html.H<M>,
   options: {
     readonly view: StrengthView
+    readonly free: boolean
     readonly catalog: CatalogState
     readonly bodyMap: boolean
     readonly logbook: LogbookState<M>
@@ -68,7 +81,7 @@ const Loaded = <M>(
   return [
     h.div.class('with-pane renfo-layout').children(
       h.div.class('renfo-main').children(
-        NextCard(h, view),
+        NextCard(h, view, options.free),
         WeekSection(h, view),
         ProgressSection(h, view),
         h.nav
@@ -130,6 +143,8 @@ export const StrengthPage = Html.component({
   name: 'StrengthPage',
   props: Schema.Struct({ route: AppRoute.subset(['Strength']) }),
   model: Schema.Struct({
+    // A free session to take up again
+    free: Schema.Boolean,
     // The logbook session whose removal is under way, by its time
     busy: Schema.NullOr(Schema.String),
     failed: Schema.Boolean,
@@ -145,8 +160,9 @@ export const StrengthPage = Html.component({
     catalog: { query: GetCatalog, args: () => ({}) },
   },
 }).make({
-  init: () => ({ busy: null, failed: false }),
+  init: ($) => $.set({ free: false, busy: null, failed: false }).run(FindFree.make()),
   update: {
+    FoundFree: ($, found) => $.evolve({ free: found.free }),
     ClickedDelete: ($, { time }) => $.run(ConfirmDelete.make({ time })),
     CompletedConfirmDelete: ($, { time, confirmed }) =>
       confirmed
@@ -190,6 +206,7 @@ export const StrengthPage = Html.component({
         onSuccess: ({ value }) =>
           Loaded(h, {
             view: value,
+            free: model.free,
             catalog: catalogState(h.queries.catalog),
             bodyMap: AsyncResult.isSuccess(settings) && settings.value.features.includes('body'),
             logbook: {

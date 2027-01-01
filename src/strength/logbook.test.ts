@@ -18,7 +18,7 @@ import { Storage } from '../ingest.ts'
 import { Statuses } from '../morning/statuses.ts'
 
 import { lightSets } from './lighter.ts'
-import type { SessionLog } from './log.ts'
+import type { LoggedSet, SessionLog } from './log.ts'
 import { Logbook } from './logbook.ts'
 import { Strength } from './strength.ts'
 
@@ -158,6 +158,14 @@ layer(TestLayer)('Logbook', (test) => {
       const one = session('1969-12-29T18:00:00.000Z')
       yield* logbook.save({ ...one, sets: [...one.sets, ...one.sets] })
       expect((yield* logbook.save(one)).time).toBe('1969-12-29T18:00:00.001Z')
+      // A free one may have lost an exercise since: sent again, it is the same session
+      const free: SessionLog = {
+        ...session('1969-12-28T18:00:00.000Z'),
+        source: 'free',
+        session: 'libre',
+      }
+      yield* logbook.save({ ...free, sets: [...free.sets, ...free.sets] })
+      expect((yield* logbook.save(free)).time).toBe(free.time)
 
       yield* put('strength/log/1969/1969-12-30T18-00-00.000Z.json', '{')
       const beside = yield* logbook.save(session('1969-12-30T18:00:00.000Z'))
@@ -214,6 +222,90 @@ layer(TestLayer)('Strength.run', (test) => {
         expect(light?.exercises['romanian_deadlift']?.swap).toBeNull()
         expect(full?.exercises['step_down']?.swap).toBeNull()
       })
+  )
+})
+
+// The split squat, three sets a side: whoever wrote them, a side is never read as a set
+layer(TestLayer)('An exercise done a side at a time, read back', (test) => {
+  const KEY = 'LUNGE/DUMBBELL_BULGARIAN_SPLIT_SQUAT'
+  const set = (number: number, side: LoggedSet['side'], reps: number, kg: number): LoggedSet => ({
+    exercise: 'split_squat',
+    name: 'Fente bulgare',
+    set: number,
+    side,
+    reps,
+    weight_kg: kg,
+    seconds: null,
+    effort: null,
+    target_reps: null,
+    target_seconds: null,
+    target_kg: null,
+    equipment: 'dumbbell',
+  })
+  const noted = (time: string, log: Partial<SessionLog>): SessionLog => ({
+    ...session(time),
+    finished: time as Instant,
+    title: 'Séance',
+    ...log,
+  })
+  const read = Effect.gen(function* () {
+    const strength = yield* Strength
+    const run = yield* strength.run('program', 'A', 'gym', null)
+    const { last, logged, progressions } = yield* strength.history(12)
+    const points = Arr.findFirst(progressions, ({ key }) => key === KEY)
+    return {
+      last: run?.exercises['split_squat']?.advice.last?.summary,
+      noted: logged[0]?.exercises[0]?.summary,
+      shown: last?.exercises[0]?.summary,
+      point: Option.getOrUndefined(Option.flatMap(points, (each) => Arr.last(each.points))),
+    }
+  })
+
+  test.effect('on the watch, in the player, in a free session', () =>
+    Effect.gen(function* () {
+      const logbook = yield* Logbook
+      yield* rows(sql`INSERT INTO activities (id, sport, start_time, start_local, day, workout_name)
+        VALUES (1, 'strength_training', '1969-12-20T17:00:00Z', '1969-12-20T18:00:00', '1969-12-20',
+          'Renfo A - sam 20/12 - Lourd et lent')`)
+      yield* Effect.forEach([0, 1, 2, 3, 4, 5], (idx) =>
+        rows(sql`INSERT INTO strength_sets
+          (activity_id, idx, category, exercise_name, reps, weight_kg, duration_s, source)
+          VALUES (1, ${idx}, 'LUNGE', 'DUMBBELL_BULGARIAN_SPLIT_SQUAT', 10, 12, 48, 'fit')`)
+      )
+      const watch = yield* read
+      expect([watch.last, watch.shown]).toStrictEqual([
+        '3 × 10 à 12 kg par côté',
+        '3 × 10 à 12 kg par côté',
+      ])
+      expect(watch.point).toMatchObject({ sets: 3, reps: 30, seconds: 144 })
+
+      const sides = Arr.flatMap([1, 2, 3], (number) => [
+        set(number, 'left', 10, 12),
+        set(number, 'right', number === 3 ? 8 : 10, 12),
+      ])
+      yield* logbook.save(
+        noted('1969-12-27T18:00:00.000Z', {
+          source: 'program',
+          session: 'A',
+          variant: 'gym',
+          sets: sides,
+        })
+      )
+      const player = yield* read
+      const said = '3 × 10 à 12 kg côté gauche · 2 × 10 à 12 kg, 8 à 12 kg côté droit'
+      expect([player.last, player.noted, player.shown]).toStrictEqual([said, said, said])
+      expect(player.point).toMatchObject({ sets: 3, reps: 30 })
+
+      // Whole sets of it are sets, whatever the programme does a side at a time
+      const whole = Arr.map([1, 2, 3, 4], (number) => set(number, null, 10, 16))
+      yield* logbook.save(
+        noted('1969-12-29T18:00:00.000Z', { source: 'free', session: 'libre', sets: whole })
+      )
+      const free = yield* read
+      const four = '4 × 10 à 16 kg'
+      expect([free.last, free.noted, free.shown]).toStrictEqual([four, four, four])
+      expect(free.point).toMatchObject({ sets: 4, reps: 40 })
+    })
   )
 })
 
