@@ -261,7 +261,7 @@ export const MeasureForm = Html.component({
                 label: PART_NAMES[part],
                 value: typed[part] ?? fieldNumber(sheet?.[part] ?? null),
                 ref: PartField.at(part),
-                attrs: { inputmode: 'decimal', autocomplete: 'off' },
+                attrs: { inputmode: 'decimal' },
                 isHeld,
                 isWrong: isWrong(part),
                 typed: (value) => MeasureMessage.Typed({ part, value }),

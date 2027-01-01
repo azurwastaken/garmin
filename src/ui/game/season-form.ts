@@ -162,7 +162,6 @@ const Info = (h: H, model: Model) => {
         attrs: {
           type: 'text',
           maxlength: '120',
-          autocomplete: 'off',
           placeholder: 'Par exemple, Retour au lac',
         },
       },

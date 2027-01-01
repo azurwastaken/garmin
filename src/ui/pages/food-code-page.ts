@@ -167,7 +167,7 @@ const Typing = (h: H, { typed, blind, error }: Extract<Scan, { readonly at: 'typ
         label: 'Chiffres sous les barres',
         value: typed,
         ref: Digits,
-        attrs: { inputmode: 'numeric', autocomplete: 'off', maxlength: '24' },
+        attrs: { inputmode: 'numeric', maxlength: '24' },
         isHeld: false,
         isWrong: error !== null,
         typed: (text) => happened({ kind: 'typed', text }),

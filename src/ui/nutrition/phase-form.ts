@@ -109,7 +109,7 @@ export const PhaseForm = Html.component({
         label,
         value,
         ref: BoundField.at(bound),
-        attrs: { inputmode: 'decimal', autocomplete: 'off' },
+        attrs: { inputmode: 'decimal' },
         isHeld,
         isWrong: stage._tag === 'Wrong' && stage.field === bound,
         typed: (typed) => PhaseMessage.Typed({ bound, value: typed }),

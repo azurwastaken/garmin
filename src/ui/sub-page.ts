@@ -84,6 +84,8 @@ export const FormField = <M>(
     h.input
       .ref(field.ref)
       .attrs({
+        // What the browser puts back once the page is alive, nobody hears
+        autocomplete: 'off',
         ...field.attrs,
         readonly: field.isHeld ? '' : undefined,
         'aria-invalid': field.isWrong ? 'true' : undefined,

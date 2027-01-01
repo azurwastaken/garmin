@@ -148,7 +148,7 @@ export const PortionForm = Html.component({
         label,
         value: typed[of],
         ref: Field.at(of),
-        attrs: { inputmode: 'decimal', autocomplete: 'off' },
+        attrs: { inputmode: 'decimal' },
         isHeld,
         isWrong: wrong?.field === of,
         typed: (value) => PortionFormMessage.Typed({ field: of, value }),

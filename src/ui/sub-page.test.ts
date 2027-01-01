@@ -387,10 +387,26 @@ describe('a form of figures', () => {
         yield* fill(play)
         yield* play.expect(figures).toHaveCount(count)
         for (const one of play.root.all(figures)) {
-          assert.deepInclude(one.attrs, { inputmode: 'decimal', autocomplete: 'off' })
+          assert.deepInclude(one.attrs, { inputmode: 'decimal' })
         }
         // Without it, the browser would stop the press before the form is heard
         yield* play.expect(form).toHaveAttribute('novalidate', '')
+      }).pipe(over(layer))
+    }
+  )
+
+  // Back from another site, the browser fills a field in once the page is alive, and tells nobody: the date
+  // typed stood over another day's sheet
+  test.effect.each(ASKED)(
+    'has the browser put nothing back in its fields: $of',
+    ({ url, server: of }) => {
+      const { layer, fill } = appOver(url, of({}))
+      const typed = Locator.and(Locator.tag('input'), Locator.not(Locator.attr('type', 'radio')))
+      const refilled = Locator.and(typed, Locator.not(Locator.attr('autocomplete', 'off')))
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* fill(play)
+        yield* play.expect(Locator.inside(form, refilled)).toBeAbsent()
       }).pipe(over(layer))
     }
   )
