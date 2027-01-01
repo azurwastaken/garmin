@@ -153,7 +153,9 @@ describe('GoalsPage', () => {
       yield* play.expect(slot('Lire tous les soirs')).toHaveAttribute('id', `objectif-${GOAL}`)
       yield* play.expect(slot('Marcher après le déjeuner')).toHaveAttribute('class', 'goal-slot')
       yield* play.expect(button('Ajouter mon premier jalon')).toBeAbsent()
-      yield* play.expect(Locator.attr('autofocus')).toBeAbsent()
+      // And where the focus goes, back from « Mon écran » too
+      yield* play.expect(slot('Lire tous les soirs')).toHaveAttribute('autofocus', '')
+      yield* play.expect(Locator.attr('autofocus')).toHaveCount(1)
     }).pipe(over(layer))
   })
 
@@ -378,7 +380,7 @@ describe('GoalsPage', () => {
       const result = yield* ssr(GoalsPage, { route: AppRoute.Goals({ search: {} }) })
       assert.include(result.html, 'Lire tous les soirs')
       assert.include(result.html, 'Atteint le 30 novembre')
-      assert.include(result.adopted, `/GoalsPage/GoalCard[${GOAL}]`)
+      assert.include(result.adopted, `/GoalsPage/GoalSlot[${GOAL}]/GoalCard[]`)
     }).pipe(over(layer))
   })
 })
