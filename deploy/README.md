@@ -216,7 +216,9 @@ healthy, it starts the previous image again (by its ID, retagged `health-app:rol
   `backup()`, checked with `integrity_check`, run as uid 1000 so no root-owned `-shm` is ever left
   beside the live database);
 - `data/` without `terrain/`, `ortho/` and `demos/`: the map tiles are downloaded again from IGN,
-  by the race and activity pages, and the exercises' animations from Garmin by the session player;
+  by the race and activity pages, and the exercises' animations from Garmin by the session player.
+  Nor `weather.json`, the place the weather is asked for: once turned off it is kept nowhere, and
+  after a restore it is off;
 - `session/` (the password, the tokens), `.env`, `withings.env`, `strava.env` and `claude.env`.
 
 `backup.sh --dry-run` prints what it would do. The backups live on the same disk: copy them

@@ -12,7 +12,8 @@ The site in a full-screen web view, and around it what a site cannot do on an iP
 The pages stay the site's: nothing is drawn twice. The app asks for the server's address once, signs
 in with the site's own login page, and keeps the session in the phone's Keychain, where its
 extensions read it. It talks to that server, and asks [Open-Meteo](https://open-meteo.com) for
-Paris's weather (CC BY 4.0), telling it nothing else.
+Paris's weather (CC BY 4.0), telling it nothing else. The phone's position is asked by the site's own
+settings alone, for the weather of a run, and rounded there before it leaves the phone.
 
 ## Where things are
 

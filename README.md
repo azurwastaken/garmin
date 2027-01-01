@@ -185,6 +185,20 @@ exchange 30 days, or 5 years when your account allows training
 [the setting](https://claude.ai/settings/data-privacy-controls)). Each question is a program of its
 own, without a tool nor the app's files, stopped after 2 minutes.
 
+## ⛅ The weather of a run (optional)
+
+With a run or a walk still to do outside, the home page can say the three hours ahead: temperature,
+rain, wind, air, and the pollen once it is high. Turn it on in `/settings` (« Météo sur l'accueil »,
+with the `today` part on): that tap alone asks the browser where you are, and the page rounds the
+position to 0.05°, a few kilometres, before anything leaves the device. The server keeps that point,
+out of its backups, until you turn it off.
+
+It asks [Open-Meteo](https://open-meteo.com) (no key, no commercial use) when the home page is opened,
+and keeps the answer three hours. The rounded place, a generic name and the server's address are all
+Open-Meteo sees, kept 90 days in its logs ([its terms](https://open-meteo.com/en/terms)). The figures
+are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), the air and the pollen from
+[Copernicus (CAMS)](https://atmosphere.copernicus.eu/).
+
 ## 🤖 Connect Claude
 
 ```sh
@@ -600,6 +614,7 @@ GarminWorkouts.use((workouts) => workouts.library({ limit: 10 })).pipe(
 | `memory.json`                              | the things to remember, their dates, done or not (read on each request, not in SQL)     | `/memoire`, the MCP     |
 | `goals.json`                               | the goals, their methods, ticks and values (read on each request, not in SQL)           | `/objectifs`, the MCP   |
 | `seasons.json`                             | the seasons, and what was kept of each (read on each request, not in SQL)               | `/progression`, the MCP |
+| `weather.json`                             | where the weather of a run is asked for, to 0.05°, or `null`: off (not in the backups)  | `/settings`             |
 | `connect/calendar/YYYY-MM.json`            | a month of the Garmin calendar (scheduled workouts)                                     | sync                    |
 | `journal/YYYY/<instant>.json`              | one note of your journal                                                                | `log_note`              |
 | `caffeine/YYYY/<instant>.json`             | one drink with caffeine (time, kind, mg, note), from the MCP or the app                 | the MCP                 |
@@ -732,6 +747,8 @@ src/
   day/                  the day of the home page: its moments (moments.ts), the week around it
                         (week.ts), the coach's words (brief.ts), put together (view.ts), all
                         without I/O
+  weather/              the weather of a run: a place to 0.05° (place.ts), the three hours ahead in
+                        words (line.ts), both without I/O; weather.ts (Open-Meteo, the place's file)
   coach/                the week as a coach reads it (week.ts, without I/O), its queries and its move
   say/                  « Dis-moi »: what Claude is told and may answer, what it understood turned
                         into cards, then into the journal, the meals, the memory, the goals
@@ -806,6 +823,7 @@ folded.
     ticked from here or noted with their dose, the bedtime; from the evening on, the night to come.
   - What is left to eat, the night, the week's hours, the next race and the open goals, each to its
     page.
+  - The weather of the three hours ahead, for a run or a walk still to do outside (once turned on).
   - The status period, ended by « C'est fini »; the journal when it has notes; when the watch was
     last read, and the tap that reads it again.
 - « Dis-moi », on every page (the `/` key opens it): a sentence, a photo or a question. Claude sorts
@@ -974,7 +992,8 @@ folded.
 - `/garmin`: the connection, the login, sync now, the whole history, and the last syncs; the
   Withings and Strava connections, and Yazio's with the `nutrition` part.
 - `/access`: the apps allowed on the MCP, each revocable.
-- `/settings`: the home page's arrangement, the theme, and the optional parts turned on or off.
+- `/settings`: the home page's arrangement, the theme, the optional parts turned on or off, and the
+  weather of a run.
 - `/setup`, `/login`, `/password`: the app's password.
 
 </details>
