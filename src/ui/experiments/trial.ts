@@ -192,9 +192,7 @@ export const Comparison = <M>(
         ? Figures(h, trial, result, today)
         : [h.h2(few.title), Text(h, few.text)]),
       isIll && Status(h, 'calendar-days', illWords(result.ill)),
-      result.kind === 'compared' &&
-        result.asked !== null &&
-        Status(h, METRICS[metric].icon, askedWords(result.asked)),
+      result.kind === 'compared' && result.asked !== null && Sub(h, askedWords(result.asked)),
       result.kind === 'compared' &&
         Fold(h, { icon: null, words: 'Comment lire le résultat', open: isIll }, [
           ...Arr.map(howWords(metric, result, triedDays(trial)), (words) => Text(h, words)),

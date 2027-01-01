@@ -251,23 +251,25 @@ const Over = (
           later: ExperimentsMessage.Followed({ said: 'Ton objectif reste inchangé.' }),
         }
       : null
+  const side = h.div.class('trial-part trial-side').children(
+    state.kind === 'decided'
+      ? Decided(h, trial, state.note, follow)
+      : ToDecide(h, state.result, {
+          ...writing,
+          note: model.notes[id],
+          typed: (note) => ExperimentsMessage.TypedNote({ id, note }),
+          decided: (to) => ExperimentsMessage.ClickedDecision({ id, to }),
+        }),
+    state.kind === 'over' && Links(h, screen),
+    state.kind === 'over' && Others(h, screen, today)
+  )
+  const figures = Comparison(h, trial, state.result, today)
+  // On a phone too, what its goal asked is read before one decides
+  const isAsked = state.result.kind === 'compared' && state.result.asked !== null
   return [
-    h.div.class('trial-grid trial-results').children(
-      Cover(h, trial, today),
-      h.div.class('trial-part trial-side').children(
-        state.kind === 'decided'
-          ? Decided(h, trial, state.note, follow)
-          : ToDecide(h, state.result, {
-              ...writing,
-              note: model.notes[id],
-              typed: (note) => ExperimentsMessage.TypedNote({ id, note }),
-              decided: (to) => ExperimentsMessage.ClickedDecision({ id, to }),
-            }),
-        state.kind === 'over' && Links(h, screen),
-        state.kind === 'over' && Others(h, screen, today)
-      ),
-      Comparison(h, trial, state.result, today)
-    ),
+    h.div
+      .class('trial-grid trial-results')
+      .children(Cover(h, trial, today), ...(isAsked ? [figures, side] : [side, figures])),
     state.kind === 'decided' && ToStart(h),
   ]
 }

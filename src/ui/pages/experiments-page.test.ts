@@ -565,22 +565,34 @@ describe('ExperimentsPage', () => {
     )
   )
 
-  test.effect('says under the figures the days ill, then what the goal asked', () => {
-    // Four times a week since the trial's first day, five before it
-    const method = methodOf([playing({ from: '2026-11-16', per_week: 4 })], {
-      former: [{ ...playing(), until: '2026-11-15' }],
-    })
-    const goals = [{ ...pianoOn('2026-11-30'), method }]
-    const { layer } = trialsAppOf({ ...PIANO_KEPT, goals, ill: ['2026-11-20'] })
-    return Effect.gen(function* () {
-      const { play } = yield* opened
-      yield* play
-        .expect(main)
-        .toHaveText(
-          /points1 jour de maladie écarté pendant l’essai\.Ton objectif demandait moins pendant l’essai qu’avant\.Comment lire/u
-        )
-    }).pipe(over(layer('/essais')))
-  })
+  test.effect(
+    'says under the figures the days ill, then what the goal asked, before one decides',
+    () => {
+      // Four times a week since the trial's first day, five before it
+      const method = methodOf([playing({ from: '2026-11-16', per_week: 4 })], {
+        former: [{ ...playing(), until: '2026-11-15' }],
+      })
+      const goals = [{ ...pianoOn('2026-11-30'), method }]
+      const ill = ['2026-11-20']
+      return Effect.gen(function* () {
+        yield* Effect.gen(function* () {
+          const { play } = yield* opened
+          yield* play
+            .expect(main)
+            .toHaveText(
+              /points1 jour de maladie écarté pendant l’essai\.Ton objectif demandait moins pendant l’essai qu’avant\.Comment lire.*Ta décision/u
+            )
+          yield* play.expect(text('Ton objectif demandait')).toHaveAttribute('class', 'trial-sub')
+        }).pipe(over(trialsAppOf({ ...PIANO_KEPT, goals, ill }).layer('/essais')))
+        // Nothing to read first
+        yield* Effect.gen(function* () {
+          const { play } = yield* opened
+          yield* play.expect(main).toHaveText(/Ta décision.*points1 jour de maladie.*Comment lire/u)
+          yield* play.expect(text('Ton objectif demandait')).toBeAbsent()
+        }).pipe(over(trialsAppOf({ ...PIANO_KEPT, ill }).layer('/essais')))
+      })
+    }
+  )
 
   test.effect('draws a bar for what is out of 100 alone', () => {
     const { layer } = trialsAppOf({
