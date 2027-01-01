@@ -13,6 +13,8 @@ type Call = 'getRegistration' | 'register' | 'requestPermission' | 'subscribe' |
 interface Had {
   // A subscription, from another day
   readonly made: boolean
+  // Blocked in its settings, or refused on another day
+  readonly blocked?: boolean
   // An iPhone's page out of its home screen has the workers alone; a page without https, none
   readonly lacks?: 'Notification' | 'PushManager' | 'serviceWorker'
   // The call it says no to, or a subscription without its keys
@@ -20,7 +22,7 @@ interface Had {
 }
 
 // A browser with these. `called`: what it was asked, in order
-const browserOf = ({ lacks, made, refuses }: Had) => {
+const browserOf = ({ blocked = false, lacks, made, refuses }: Had) => {
   const called: Array<unknown> = []
   let registered = made
   const answer = <A>(call: Call, value: A, ...said: ReadonlyArray<unknown>) => {
@@ -44,7 +46,10 @@ const browserOf = ({ lacks, made, refuses }: Had) => {
   }
   const own = {
     PushManager: {},
-    Notification: { requestPermission: () => answer('requestPermission', 'granted') },
+    Notification: {
+      permission: blocked ? 'denied' : 'default',
+      requestPermission: () => answer('requestPermission', 'granted'),
+    },
   }
   for (const [name, value] of Rec.toEntries(own)) {
     if (name !== lacks) {
@@ -71,16 +76,25 @@ describe('this browser', () => {
   test.effect.each([
     { made: true, is: BrowserJson.On({ endpoint: ENDPOINT }) },
     { made: false, is: BrowserJson.Off() },
+    // Whatever it kept, it shows none
+    { made: true, blocked: true, is: BrowserJson.Blocked() },
+    { made: false, blocked: true, is: BrowserJson.Blocked() },
     { made: false, lacks: 'PushManager', is: BrowserJson.Never() },
     { made: false, lacks: 'Notification', is: BrowserJson.Never() },
     { made: false, lacks: 'serviceWorker', is: BrowserJson.Never() },
     { made: true, refuses: 'getRegistration', is: BrowserJson.Never() },
-  ] as const)('is $is._tag: made $made, lacks $lacks, refuses $refuses', ({ is, ...had }) =>
-    Effect.gen(function* () {
-      browserOf(had)
-      const { read } = yield* PushBrowser
-      assert.deepStrictEqual(yield* read, is)
-    })
+    // Nothing to allow where none can pass
+    { made: false, blocked: true, lacks: 'serviceWorker', is: BrowserJson.Never() },
+  ] as const)(
+    'is $is._tag: made $made, blocked $blocked, lacks $lacks, refuses $refuses',
+    ({ is, ...had }) =>
+      Effect.gen(function* () {
+        const called = browserOf(had)
+        const { read } = yield* PushBrowser
+        assert.deepStrictEqual(yield* read, is)
+        // Read, never asked
+        assert.notDeepInclude(called, ['requestPermission'])
+      })
   )
 
   test.effect.each([

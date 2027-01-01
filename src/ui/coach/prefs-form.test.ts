@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
 import { Array as Arr, Effect, Layer } from 'effect'
-import type { Duration } from 'effect'
 import { TestClock } from 'effect/testing'
-import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
+import { HtmlLocator, HtmlPlay, TestGlobalEvents } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
@@ -29,7 +28,8 @@ const PHONE = 'https://relay.example/phone'
 const keys = { p256dh: new Uint8Array(65), auth: new Uint8Array(16) }
 const PUSH = { mode: 'nudge', way: { kind: 'push' } } as const
 
-// A server with these choices on file, and a browser that gives this answer. `called`: what each was asked, in order
+// A server with these choices on file, and a browser that gives this answer. `called`: what each was asked, in
+// order; `becomes`: what is changed in the browser's own settings meanwhile
 const coachOf = (
   prefs: Partial<CoachPrefs> = {},
   options: {
@@ -37,8 +37,6 @@ const coachOf = (
     readonly view?: Partial<CoachView>
     readonly browser?: Browser
     readonly answer?: NotificationPermission
-    // How long the browser takes to say what it has: the choices are there after a tenth of a second
-    readonly reads?: Duration.Input
     // The browser fails at whatever it is asked but its question
     readonly fails?: boolean
     // Why the server keeps nothing
@@ -47,8 +45,11 @@ const coachOf = (
 ) => {
   const called: Array<unknown> = []
   const { answer = 'granted', fails = false, features = ['today', 'goals'] } = options
-  const { reads = 0, refuses } = options
+  const { refuses } = options
   let browser = options.browser ?? BrowserJson.Off()
+  const becomes = (next: Browser) => {
+    browser = next
+  }
   let view: CoachView = {
     prefs: { ...DEFAULT_PREFS, ...prefs },
     quiet: false,
@@ -86,13 +87,16 @@ const coachOf = (
         })),
     }),
     Layer.succeed(PushBrowser, {
-      read: Effect.sync(() => browser).pipe(Effect.delay(reads)),
-      ask: asked('ask', () => answer).pipe(Effect.tap(() => Effect.sleep('500 millis'))),
+      read: Effect.sync(() => browser),
+      ask: asked('ask', () => {
+        if (answer === 'denied') {
+          becomes(BrowserJson.Blocked())
+        }
+        return answer
+      }).pipe(Effect.tap(() => Effect.sleep('500 millis'))),
       subscribe: (key) =>
         Effect.andThen(
-          asked(['subscribe', key], () => {
-            browser = BrowserJson.On({ endpoint: HERE })
-          }),
+          asked(['subscribe', key], () => becomes(BrowserJson.On({ endpoint: HERE }))),
           fails ? failing : Effect.succeed({ endpoint: HERE, keys })
         ),
       unsubscribe: Effect.andThen(
@@ -100,8 +104,8 @@ const coachOf = (
         fails ? failing : Effect.void
       ),
     })
-  ).pipe(Layer.provideMerge(TestHost.layer()))
-  return { called, layer }
+  ).pipe(Layer.provideMerge(Layer.merge(TestHost.layer(), TestGlobalEvents.layer)))
+  return { becomes, called, layer }
 }
 
 const radio = (name: RegExp) => HtmlLocator.role('radio', { name })
@@ -113,7 +117,12 @@ const SAVE = button('Enregistrer')
 const ASK = button('Demander l’autorisation')
 const ON = Locator.text('Notifications activées sur cet appareil.')
 const STOP = button('Désactiver les notifications')
+const STAY = button('Rester dans l’app')
 const NOTICE = HtmlLocator.role('heading', { name: 'Par où passent les alertes\u00A0?', level: 3 })
+const BLOCKED = HtmlLocator.role('heading', {
+  name: 'Notifications bloquées dans ce navigateur.',
+  level: 3,
+})
 const SAVED = Locator.text('Réglages enregistrés.')
 const WHEN = Locator.and(Locator.tag('summary'), Locator.text('Quand peut-il me prévenir\u00A0?'))
 const QUIET = Locator.text('Heures calmes en cours.')
@@ -124,6 +133,13 @@ const opened = Effect.gen(function* () {
   yield* TestClock.adjust('1 second')
   return play
 })
+
+// The page left for another tab and shown again; or never hidden, the site's settings over it
+const shownAgain = TestHost.setVisible(false).pipe(
+  Effect.andThen(TestHost.setVisible(true)),
+  Effect.andThen(TestHost.settle)
+)
+const inFrontAgain = Effect.andThen(TestGlobalEvents.fire('window', 'focus'), TestHost.settle)
 
 describe('the coach in the settings', () => {
   test.effect('is off at first, and changes with its button alone', () => {
@@ -515,13 +531,15 @@ describe('notifications on this device', () => {
       yield* play.expect(told).toExist()
       yield* play.expect(IN_APP).toBeChecked()
       yield* play.expect(IN_APP).toBeFocused()
-      // Still true while the way stays
+      // Still true while the way stays, and read again
       yield* play.change(MAXIMUM, '3')
+      yield* shownAgain
       yield* play.expect(told).toExist()
-      // Chosen again, they can be asked for again
+      // Chosen again, the browser would not even ask
       yield* play.click(ON_DEVICE)
       yield* play.expect(Locator.text('Autorisation refusée.')).toBeAbsent()
-      yield* play.expect(NOTICE).toExist()
+      yield* play.expect(NOTICE).toBeAbsent()
+      yield* play.expect(BLOCKED).toExist()
     }).pipe(over(layer))
   })
 
@@ -552,7 +570,7 @@ describe('notifications on this device', () => {
       yield* play.click(ASK)
       yield* TestClock.adjust('1 second')
       assert.lengthOf(called, 6)
-      yield* play.click(button('Rester dans l’app'))
+      yield* play.click(STAY)
       yield* play.expect(IN_APP).toBeChecked()
       yield* play.expect(IN_APP).toBeFocused()
       yield* play.expect(alert).toBeAbsent()
@@ -566,7 +584,10 @@ describe('notifications on this device', () => {
   })
 
   test.effect('refused here while a phone has them, the choice stays', () => {
-    const { called, layer } = coachOf(PUSH, { answer: 'denied', view: { devices: [PHONE] } })
+    const { becomes, called, layer } = coachOf(PUSH, {
+      answer: 'denied',
+      view: { devices: [PHONE] },
+    })
     return Effect.gen(function* () {
       const play = yield* opened
       yield* play.click(ASK)
@@ -578,6 +599,122 @@ describe('notifications on this device', () => {
       yield* play.click(SAVE)
       yield* TestClock.adjust('2 seconds')
       assert.deepStrictEqual(called, ['ask', { ...DEFAULT_PREFS, ...PUSH }])
+      // Allowed since in the site's settings, it is no longer refused
+      becomes(BrowserJson.Off())
+      yield* shownAgain
+      yield* play.expect(Locator.text('Autorisation refusée.')).toBeAbsent()
+      yield* play.expect(NOTICE).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('blocked here already, say how to allow them, and ask for nothing', () => {
+    const { called, layer } = coachOf({ mode: 'nudge' }, { browser: BrowserJson.Blocked() })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.expect(BLOCKED).toBeAbsent()
+      yield* play.click(ON_DEVICE)
+      yield* play.expect(BLOCKED).toExist()
+      // In the place of who relays them: under the ways, over what ends the form. Nothing would take them
+      yield* play
+        .expect(Locator.className('coach-prefs'))
+        .toHaveText(
+          /à l’adresse de ton serveur\.Notifications bloquées dans ce navigateur\.Pour les recevoir ici, autorise les notifications dans les réglages du site\.Rester dans l’appRetour à ma journée$/u
+        )
+      // The other ways can still be chosen
+      yield* play.click(NTFY)
+      yield* play.expect(NTFY).toBeChecked()
+      yield* play.expect(BLOCKED).toBeAbsent()
+      yield* play.click(ON_DEVICE)
+      yield* play.click(STAY)
+      yield* play.expect(IN_APP).toBeChecked()
+      yield* play.expect(IN_APP).toBeFocused()
+      // Chosen, and nothing more: it is kept with its own button
+      yield* TestClock.adjust('2 seconds')
+      assert.deepStrictEqual(called, [])
+      yield* play.click(SAVE)
+      yield* TestClock.adjust('2 seconds')
+      assert.deepStrictEqual(called, [{ ...DEFAULT_PREFS, mode: 'nudge' }])
+    }).pipe(over(layer))
+  })
+
+  test.effect('blocked here while a phone has them, change nothing by themselves', () => {
+    const { called, layer } = coachOf(PUSH, {
+      browser: BrowserJson.Blocked(),
+      view: { devices: [PHONE] },
+    })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.expect(BLOCKED).toExist()
+      yield* play.expect(ON_DEVICE).toBeChecked()
+      yield* play.change(MAXIMUM, '3')
+      assert.deepStrictEqual(called, [])
+      yield* play.click(SAVE)
+      yield* TestClock.adjust('2 seconds')
+      assert.deepStrictEqual(called, [{ ...DEFAULT_PREFS, ...PUSH, max_per_day: 3 }])
+    }).pipe(over(layer))
+  })
+
+  test.effect.each([
+    { back: 'its tab', comes: shownAgain },
+    { back: 'its window', comes: inFrontAgain },
+  ])('allowed since in the site’s settings, can be asked for once back on $back', ({ comes }) => {
+    const { becomes, called, layer } = coachOf(
+      { mode: 'nudge' },
+      { browser: BrowserJson.Blocked() }
+    )
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(ON_DEVICE)
+      yield* play.focus(STAY)
+      becomes(BrowserJson.Off())
+      yield* play.expect(BLOCKED).toExist()
+      yield* comes
+      yield* play.expect(BLOCKED).toBeAbsent()
+      yield* play.expect(NOTICE).toExist()
+      // The way out is the same, and not the button that is now before it
+      yield* play.expect(STAY).toBeFocused()
+      // By their own button alone, however often it is come back to, and nothing is kept
+      yield* comes
+      yield* play.expect(ON_DEVICE).toBeChecked()
+      assert.deepStrictEqual(called, [])
+    }).pipe(over(layer))
+  })
+
+  test.effect(
+    'blocked since in the site’s settings, say so once back, and the choice stays',
+    () => {
+      const { becomes, called, layer } = coachOf(PUSH, {
+        browser: BrowserJson.On({ endpoint: HERE }),
+        view: { devices: [HERE, PHONE] },
+      })
+      return Effect.gen(function* () {
+        const play = yield* opened
+        yield* play.expect(ON).toExist()
+        becomes(BrowserJson.Blocked())
+        // Nothing is read on the way out
+        yield* TestHost.setVisible(false)
+        yield* TestHost.settle
+        yield* play.expect(ON).toExist()
+        yield* shownAgain
+        yield* play.expect(BLOCKED).toExist()
+        yield* play.expect(ON).toBeAbsent()
+        yield* play.expect(ON_DEVICE).toBeChecked()
+        assert.deepStrictEqual(called, [])
+      }).pipe(over(layer))
+    }
+  )
+
+  test.effect('are not read again over the browser’s own question', () => {
+    const { called, layer } = coachOf({ mode: 'nudge' })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.click(ON_DEVICE)
+      yield* play.click(ASK)
+      yield* inFrontAgain
+      yield* play.expect(ASK).toHaveAttribute('aria-disabled', 'true')
+      yield* play.click(ASK)
+      yield* TestClock.adjust('1 second')
+      assert.deepStrictEqual(called, ['ask', 'key', ['subscribe', 'the-key'], ['add', HERE]])
     }).pipe(over(layer))
   })
 
@@ -623,31 +760,21 @@ describe('notifications on this device', () => {
     }).pipe(over(layer))
   })
 
-  test.effect.each([
-    { read: 'before', reads: '0 millis' },
-    { read: 'after', reads: '500 millis' },
-  ] as const)(
-    'that no browser has here leave the app, and the phone that has them: read $read the choices',
-    ({ reads }) => {
-      const { layer } = coachOf(PUSH, {
-        browser: BrowserJson.Never(),
-        reads,
-        view: { devices: [PHONE] },
-      })
-      return Effect.gen(function* () {
-        const play = yield* opened
-        yield* play
-          .expect(
-            Locator.text(
-              'Les notifications ne passent pas ici. Sur iPhone, elles passent par Health ajouté à l’écran d’accueil depuis Safari.'
-            )
+  test.effect('that no browser has here leave the app, and the phone that has them', () => {
+    const { layer } = coachOf(PUSH, { browser: BrowserJson.Never(), view: { devices: [PHONE] } })
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play
+        .expect(
+          Locator.text(
+            'Les notifications ne passent pas ici. Sur iPhone, elles passent par Health ajouté à l’écran d’accueil depuis Safari.'
           )
-          .toExist()
-        yield* play.expect(ASK).toBeAbsent()
-        yield* play.expect(SAVE).toExist()
-        yield* play.click(button('Rester dans l’app'))
-        yield* play.expect(IN_APP).toBeChecked()
-      }).pipe(over(layer))
-    }
-  )
+        )
+        .toExist()
+      yield* play.expect(ASK).toBeAbsent()
+      yield* play.expect(SAVE).toExist()
+      yield* play.click(STAY)
+      yield* play.expect(IN_APP).toBeChecked()
+    }).pipe(over(layer))
+  })
 })

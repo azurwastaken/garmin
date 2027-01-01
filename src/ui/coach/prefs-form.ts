@@ -2,7 +2,7 @@ import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, UiRpc, UiSchema } from 'effect/ui'
 import type { View } from 'effect/ui'
-import { Html, HtmlCommand } from 'effect/ui/html'
+import { Html, HtmlCommand, HtmlSubscription } from 'effect/ui/html'
 
 import { WebRpcs } from '../../api/rpcs.ts'
 import { Feature } from '../../features.ts'
@@ -70,6 +70,7 @@ const PrefsMessage = UiSchema.TaggedEnum({
   Changed: { draft: DraftJson },
   Submitted: {},
   SucceededSave: {},
+  CameBack: {},
   ReadBrowser: { browser: BrowserJson },
   ClickedAsk: {},
   ClickedStay: {},
@@ -270,8 +271,10 @@ const Options = <V extends string>(
 const Waiting = <C extends View.Children<Message>>(h: H, inside: C) =>
   h.section.class('card').children(h.h2('Le coach'), ...inside)
 
+// The same button whatever is said over it: it keeps the focus
 const StayInApp = (h: H) =>
   h.button
+    .key('stay')
     .class('link')
     .attr('type', 'button')
     .on('click', PrefsMessage.ClickedStay())
@@ -301,6 +304,18 @@ const Notice = (h: H, asking: boolean) =>
       StayInApp(h)
     )
   )
+
+// In its place once the browser has them blocked: only its own settings can allow them
+const Blocked = (h: H) =>
+  h.div
+    .class('coach-notice')
+    .children(
+      h.h3.class('card-title').children('Notifications bloquées dans ce navigateur.'),
+      h.p
+        .class('dose-text')
+        .children('Pour les recevoir ici, autorise les notifications dans les réglages du site.'),
+      h.div.class('coach-actions').children(StayInApp(h))
+    )
 
 // What the browser is to the notifications, under their choice
 const PushState = (h: H, browser: Browser) => {
@@ -333,6 +348,9 @@ const PushState = (h: H, browser: Browser) => {
     case 'Asking':
     case 'Off': {
       return Notice(h, browser._tag === 'Asking')
+    }
+    case 'Blocked': {
+      return Blocked(h)
     }
     case 'Refused':
     case 'Unread': {
@@ -464,15 +482,12 @@ export const CoachPrefsForm = Html.component({
   queries: { coach: { query: GetCoach, args: () => ({}) } },
   restore: false,
 }).make({
-  init: ($) =>
-    $.set({ draft: null, save: SaveJson.Idle(), browser: BrowserJson.Unread() }).run(
-      ReadBrowser.make()
-    ),
+  init: () => ({ draft: null, save: SaveJson.Idle(), browser: BrowserJson.Unread() }),
   update: ($, message) => {
     const { browser, save } = $.model
     const kept = Option.getOrUndefined(AsyncResult.value($.queries.coach))
     if (kept === undefined) {
-      return message._tag === 'ReadBrowser' ? $.evolve({ browser: message.browser }) : $.model
+      return $.model
     }
     const draft = $.model.draft ?? draftOf(kept.prefs)
     const inApp: Draft = { ...draft, way: 'app' }
@@ -481,9 +496,9 @@ export const CoachPrefsForm = Html.component({
         $.evolve({
           draft: next,
           save: SaveJson.Idle(),
-          // Refused stays said until the way changes
+          // Refused stays said until the way changes: it is not to be asked again
           browser:
-            browser._tag === 'Refused' && next.way !== draft.way ? BrowserJson.Off() : browser,
+            browser._tag === 'Refused' && next.way !== draft.way ? BrowserJson.Blocked() : browser,
         }),
       Submitted: () => {
         if (save._tag === 'Saving') {
@@ -508,7 +523,12 @@ export const CoachPrefsForm = Html.component({
       // What was changed while it was on its way is kept, and still to be saved
       SucceededSave: () =>
         save._tag === 'Saving' ? $.evolve({ draft: null, save: SaveJson.Saved() }) : $.model,
-      ReadBrowser: ({ browser: read }) => $.evolve({ browser: read }),
+      CameBack: () => $.run(ReadBrowser.make()),
+      // Not over its own question, nor over the no it was just told
+      ReadBrowser: ({ browser: read }) =>
+        browser._tag === 'Asking' || (browser._tag === 'Refused' && read._tag === 'Blocked')
+          ? $.model
+          : $.evolve({ browser: read }),
       ClickedAsk: () =>
         browser._tag === 'Asking'
           ? $.model
@@ -545,6 +565,17 @@ export const CoachPrefsForm = Html.component({
         }),
     })
   },
+  // The browser is read once the choices are there, then each time the page is come back to: its settings may
+  // allow them by then, or block them. Some open over a page that is never hidden
+  subscriptions: ({ queries }) =>
+    AsyncResult.isSuccess(queries.coach)
+      ? [
+          HtmlSubscription.onVisibility((visible) =>
+            visible ? PrefsMessage.CameBack() : undefined
+          ),
+          HtmlSubscription.onWindow('focus', PrefsMessage.CameBack()),
+        ]
+      : [],
   view: (h, model) =>
     AsyncResult.match(h.queries.coach, {
       onInitial: () => Waiting(h, [h.div.class('skeleton')]),
