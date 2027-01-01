@@ -1,4 +1,5 @@
 import { Effect, Result } from 'effect'
+import { RpcClientError } from 'effect/rpc'
 
 import { Refused } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
@@ -55,17 +56,26 @@ export const BREAK = waiting(
 
 type Calls = NonNullable<Parameters<typeof apiOf>[0]>
 
-// The facts behind the page's writes, each call kept in order; `after`: how long an answer takes
+// What the browser says of a link that is cut, in its own words
+const CUT = new RpcClientError.RpcClientError({
+  reason: new RpcClientError.RpcClientDefect({ message: 'Failed to fetch', cause: null }),
+})
+
+// The facts behind the page's writes, each call kept in order; `after`: how long an answer takes; `cut`: none
+// comes
 export const profileTrackerOf = (
   initial: Facts,
   options: { readonly features?: ReadonlyArray<Feature> } = {}
 ) => {
-  const state = { facts: initial, after: 0 }
+  const state = { facts: initial, after: 0, cut: false }
   const called: Array<readonly [string, unknown]> = []
   const answer = <A>(tag: string, payload: unknown, change: () => FactChange<A>) =>
     Effect.gen(function* () {
       called.push([tag, payload])
       yield* Effect.sleep(state.after)
+      if (state.cut) {
+        return yield* CUT
+      }
       const changed = change()
       if (Result.isFailure(changed)) {
         return yield* new Refused({ status: 400, message: changed.failure })
@@ -75,11 +85,15 @@ export const profileTrackerOf = (
     })
   const calls = {
     Profile: () =>
-      Effect.sync(() => ({
-        today: '2026-11-17',
-        facts: state.facts,
-        features: options.features ?? ['memory', 'goals'],
-      })),
+      Effect.suspend(() =>
+        state.cut
+          ? Effect.fail(CUT)
+          : Effect.succeed({
+              today: '2026-11-17',
+              facts: state.facts,
+              features: options.features ?? ['memory', 'goals'],
+            })
+      ),
     KeepFact: (payload: Parameters<NonNullable<Calls['KeepFact']>>[0]) =>
       answer('KeepFact', payload, () => accepted(state.facts, payload.id, AT)),
     SaveFact: (payload: Parameters<NonNullable<Calls['SaveFact']>>[0]) =>

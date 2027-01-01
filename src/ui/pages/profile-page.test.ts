@@ -488,6 +488,52 @@ describe('À mon sujet', () => {
       yield* play.click(button('Ajouter'))
       yield* play.expect(alert).toHaveText('Cette information est déjà dans ta mémoire.')
       yield* play.expect(field).toHaveValue(Str.toUpperCase(MAT.text))
+      // Said of that try alone: not on the way back from another page, nor on the list
+      yield* goTo('/memoire')
+      yield* play.expect(reminders).toExist()
+      yield* back
+      yield* play.expect(field).toHaveValue(Str.toUpperCase(MAT.text))
+      yield* play.expect(alert).toBeAbsent()
+      yield* play.click(button('Ajouter'))
+      yield* play.expect(alert).toExist()
+      yield* goTo(LIST)
+      yield* play.expect(heading('Par thème')).toExist()
+      yield* play.expect(alert).toBeAbsent()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says why beside what was pressed, which may be pressed again', () => {
+    const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+    return Effect.gen(function* () {
+      const play = yield* open
+      tracker.state.cut = true
+      // Over the sheet, which may be gone
+      yield* play.click(button('Garder'))
+      yield* play
+        .expect(main)
+        .toHaveText(/À mon sujet.*Le serveur ne répond pas\..*Proposition de Claude/su)
+      // Over the buttons of a form, its words not at fault
+      yield* follow(play, link('Ajouter'))
+      yield* play.type(field, 'Je cours le matin.')
+      yield* play.click(button('Ajouter'))
+      yield* play
+        .expect(main)
+        .toHaveText(/dans ses réponses\..*Le serveur ne répond pas\..*Annuler/su)
+      yield* play.expect(field).toHaveAttribute('aria-invalid', false)
+      yield* play.expect(button('Ajouter')).toBeFocused()
+      tracker.state.cut = false
+      yield* play.click(button('Ajouter'))
+      yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
+      // And over those of the question
+      yield* follow(play, Locator.inside(sheet, link('Effacer')))
+      tracker.state.cut = true
+      yield* play.click(button('Effacer'))
+      yield* play
+        .expect(main)
+        .toHaveText(/à ta mémoire\..*Le serveur ne répond pas\..*Annuler.*Effacer/su)
+      tracker.state.cut = false
+      yield* play.click(button('Effacer'))
+      yield* play.expect(said).toHaveText('Proposition effacée.')
     }).pipe(over(layer))
   })
 
@@ -602,6 +648,26 @@ describe('À mon sujet', () => {
       yield* play.expect(inMain(link('Rappels'))).toHaveAttribute('href', '/memoire')
       yield* play.expect(inMain(link('À mon sujet'))).toHaveAttribute('aria-current', 'page')
     }).pipe(over(appAt(LIST, KEPT, { calls: { Profile } }).layer))
+  })
+
+  test.effect('reads again once back in front, and keeps what it has when that fails', () => {
+    const { tracker, layer } = appAt(LIST, [...KEPT, HOB])
+    // Out of sight for as long as what it read is good
+    const away = Effect.andThen(TestHost.setVisible(false), TestClock.adjust('1 minute'))
+    return Effect.gen(function* () {
+      const play = yield* open
+      yield* away
+      tracker.state.facts = [...KEPT, HOB, BREAK]
+      yield* TestHost.setVisible(true)
+      // One more goes behind the one being read
+      yield* play.expect(sheet).toHaveText(/2 à lire.*J’ai une plaque de cuisson\./su)
+      yield* away
+      tracker.state.cut = true
+      yield* TestHost.setVisible(true)
+      yield* play.expect(alert).toHaveText('Pas à jour, la dernière lecture a échoué.')
+      yield* play.expect(heading('Mémoire')).toHaveCount(1)
+      yield* play.expect(sheet).toHaveText(/2 à lire/u)
+    }).pipe(over(layer))
   })
 
   test.effect('one write at a time: nothing else is sent nor left, whatever is shown', () => {
