@@ -239,7 +239,7 @@ layer(testLayer(Services))('the answer to the morning’s draft', (it) => {
   const NONE: ReadonlyArray<string> = []
   const ADVISED = {
     decision:
-      'Sortie longue : repos, décale à demain · Renfo B : repos, décale à mercredi 9 décembre.',
+      'Repos conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain et «\u00A0Renfo B\u00A0» au mercredi 9 décembre.',
     lines: [
       'Sortie longue · Report conseillé · demain',
       'Renfo B · Report conseillé · mercredi 9 décembre',
@@ -247,19 +247,19 @@ layer(testLayer(Services))('the answer to the morning’s draft', (it) => {
     coach: NONE,
   }
   const stays = (renfo: string) =>
-    `Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Renfo B : repos, décale à ${renfo}.`
+    `Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux reporter «\u00A0Renfo B\u00A0» ${renfo}.`
   const KEPT = {
-    decision: stays('mercredi 9 décembre'),
+    decision: stays('au mercredi 9 décembre'),
     lines: ['Sortie longue · 1 h 15', 'Renfo B · Report conseillé · mercredi 9 décembre'],
     coach: NONE,
   }
   const APPLIED = {
-    decision: 'Repos, décale à mercredi 9 décembre.',
+    decision: 'Repos conseillé. Tu peux reporter «\u00A0Renfo B\u00A0» au mercredi 9 décembre.',
     lines: ['Renfo B · Report conseillé · mercredi 9 décembre'],
     coach: NONE,
   }
   const ERASED = {
-    decision: 'Repos, décale à demain.',
+    decision: 'Repos conseillé. Tu peux reporter «\u00A0Renfo B\u00A0» à demain.',
     lines: ['Renfo B · Report conseillé · demain'],
     coach: NONE,
   }
@@ -279,7 +279,7 @@ layer(testLayer(Services))('the answer to the morning’s draft', (it) => {
       play: Effect.andThen(KEEP, inCalendar({ ...LIFT, id: 5 }, RUN)),
       expected: {
         ...KEPT,
-        decision: stays('demain'),
+        decision: stays('à demain'),
         lines: ['Renfo B · Report conseillé · demain', 'Sortie longue · 1 h 15'],
       },
     },
@@ -328,7 +328,7 @@ layer(testLayer(Services))('the answer to the morning’s draft', (it) => {
       yield* at(`${TUESDAY}T07:00:00Z`)
       yield* Proactive.use((coach) => coach.look)
       expect(yield* home).toStrictEqual({
-        decision: 'Repos, décale à demain.',
+        decision: 'Repos conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain.',
         lines: ['Sortie longue · Report conseillé · demain'],
         coach: ['Brouillon du coach'],
       })

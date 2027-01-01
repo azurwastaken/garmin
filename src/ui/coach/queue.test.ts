@@ -264,7 +264,7 @@ describe('the coach’s messages', () => {
         yield* play
           .expect(
             Locator.text(
-              'Sortie longue : repos, décale à demain · Renfo B : repos, décale à mercredi 9\u00A0décembre.'
+              'Repos conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain et «\u00A0Renfo B\u00A0» au mercredi 9\u00A0décembre.'
             )
           )
           .toHaveCount(1)
@@ -276,7 +276,7 @@ describe('the coach’s messages', () => {
         yield* play
           .expect(
             Locator.text(
-              'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Renfo B : repos, décale à mercredi 9\u00A0décembre.'
+              'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux reporter «\u00A0Renfo B\u00A0» au mercredi 9\u00A0décembre.'
             )
           )
           .toHaveCount(1)
@@ -301,6 +301,13 @@ describe('the coach’s messages', () => {
       yield* play
         .expect(queue)
         .toHaveText('Séance déplacée · mardi 8 décembreSortie longue · 1 h 15')
+      yield* play
+        .expect(
+          Locator.text(
+            'Repos conseillé. Tu peux reporter «\u00A0Renfo B\u00A0» au mercredi 9\u00A0décembre.'
+          )
+        )
+        .toHaveCount(1)
       yield* play.expect(Locator.text('Report conseillé · demain')).toBeAbsent()
       yield* play.expect(SECOND).toHaveCount(1)
     }).pipe(over(layer))

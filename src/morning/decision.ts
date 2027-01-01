@@ -205,7 +205,7 @@ export interface SessionDecision {
 
 export interface Decision {
   readonly action: Action
-  // The line the home page shows and Claude says
+  // The line Claude says, and the home but for a rest, which it says in its own words (day/rest.ts)
   readonly text: string
   readonly why: ReadonlyArray<string>
   readonly sessions: ReadonlyArray<SessionDecision>
@@ -507,22 +507,18 @@ const freeDayText = (input: DecisionInput, pain: PainLevel): string => {
 // A session's name inside the day's line, whose own « · » parts the sessions
 const nameInLine = (name: string) => Str.replaceAll(sessionName(name), ' · ', ', ')
 
-// Each session's own text, under its name
-export const namedTexts = (sessions: ReadonlyArray<SessionDecision>) =>
-  Arr.join(
-    Arr.map(
-      sessions,
-      (session) => `${nameInLine(session.name)} : ${Str.uncapitalize(session.text)}`
-    ),
-    ' · '
-  )
-
 // The day's line: one text for every session, else each session's own
 const dayText = (sessions: ReadonlyArray<SessionDecision>) => {
   const texts = Arr.dedupe(Arr.map(sessions, (session) => session.text))
   const [only] = texts
   if (texts.length > 1 || only === undefined) {
-    return namedTexts(sessions)
+    return Arr.join(
+      Arr.map(
+        sessions,
+        (session) => `${nameInLine(session.name)} : ${Str.uncapitalize(session.text)}`
+      ),
+      ' · '
+    )
   }
   return only === 'Fais la séance prévue' && sessions.length > 1 ? 'Fais les séances prévues' : only
 }

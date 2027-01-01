@@ -9,7 +9,7 @@ import { amountWords } from '../goals/goal.ts'
 import type { Dose } from '../goals/goal.ts'
 import type { GoalView } from '../goals/plans.ts'
 import type { Things } from '../memory/thing.ts'
-import { EASY_SWAP_MIN, namedTexts, sessionSaid } from '../morning/decision.ts'
+import { EASY_SWAP_MIN } from '../morning/decision.ts'
 import type { SessionDecision } from '../morning/decision.ts'
 import type { Morning, MorningSession } from '../morning/morning.ts'
 import type { Eaten } from '../nutrition/eaten.ts'
@@ -27,6 +27,7 @@ import type { CheckIn, DayGarmin, DayGoal, DayNight, DayRace, DayView, Energy } 
 import { actionMoment, momentsOf } from './moments.ts'
 import type { ActionToday, SessionToDo } from './moments.ts'
 import { painAskOf } from './pain-ask.ts'
+import { restSaid } from './rest.ts'
 import { weekOf } from './week.ts'
 import { minutesSaid } from './words.ts'
 
@@ -169,25 +170,14 @@ const sessionsOf = ({ kept, morning }: DayInput, proposal: boolean): Array<Sessi
     }
   )
 
-const stillPlanned = (session: string) =>
-  `Ta ${session} est toujours prévue aujourd’hui. Le repos reste conseillé.`
-
-// The morning's decision as the day says it. A session kept against it is said to be still there, by its
-// kind once another one is left, whose own advice stays
-const decisionOf = ({ kept, morning }: DayInput) =>
-  pipe(
-    leftOf(morning),
-    Arr.partition((left) => (isKept(left, kept) ? Result.succeed(left) : Result.fail(left))),
-    ([[mine], others]) => {
-      if (mine === undefined) {
-        return morning.decision.text
-      }
-      const advised = Arr.flatMapNullishOr(others, ({ decided }) => decided)
-      return Arr.isReadonlyArrayEmpty(advised)
-        ? stillPlanned('séance')
-        : `${stillPlanned(sessionSaid(mine.session.kind))} ${namedTexts(advised)}`
-    }
+// The morning's decision as the home says it: a rest in the home's words, anything else in its own
+const decisionOf = ({ kept, morning }: DayInput) => {
+  const [[mine], others] = Arr.partition(leftOf(morning), (left) =>
+    isKept(left, kept) ? Result.succeed(left.session) : Result.fail(left.decided)
   )
+  const advised = Arr.filter(others, (decided) => decided !== undefined)
+  return restSaid(mine, advised, morning.day) ?? [`${morning.decision.text}.`]
+}
 
 // What makes a day hard
 type HardDay =

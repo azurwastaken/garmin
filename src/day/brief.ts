@@ -24,12 +24,13 @@ import type {
   Part,
   Span,
 } from './day.ts'
+import { REST_ADVISED } from './rest.ts'
 import type { WeekActivity } from './week.ts'
 import { minutesSaid } from './words.ts'
 
 // The coach's words at the top of the home page, without I/O: a hello, one to three short
 // sentences, the one thing to do now. Facts first, then what to do; figures that have a page are
-// spans with their link. The morning's decision is said as the day has it (view.ts), never reworded.
+// spans with their link. The morning's decision comes in its words (view.ts).
 
 export interface BriefInput {
   readonly part: Part
@@ -37,8 +38,8 @@ export interface BriefInput {
   readonly verdict: Verdict | null
   // Last night's sleep
   readonly sleep_s: number | null
-  // The morning's, as the day says it; null while the part `today` is off
-  readonly decision: string | null
+  // The morning's, as the home says it; null while the part `today` is off
+  readonly decision: Line | null
   readonly status: StatusPeriod | null
   // The morning's pains, the worst now first
   readonly pains: ReadonlyArray<{
@@ -195,22 +196,26 @@ const nightLine = (input: BriefInput): Line | null => {
   }
 }
 
+const ILL = 'Tu es malade, le repos passe avant tout.'
+
+// Rest is said once: under an illness the decision goes to what can be done
+const restOnce = (lines: ReadonlyArray<Line>) =>
+  Arr.some(lines, ([first]) => first === ILL)
+    ? Arr.map(lines, (line) => Arr.filter(line, (span) => span !== REST_ADVISED))
+    : lines
+
 const statusLine = (status: StatusPeriod | null): Line | null => {
   if (status === null) {
     return null
   }
   const said: Record<StatusPeriod['kind'], string> = {
-    ill: 'Tu es malade, le repos passe avant tout.',
+    ill: ILL,
     injured: 'Tu te remets d’une blessure.',
     travel: 'Tu es en voyage.',
     holiday: 'Tu es en vacances.',
   }
   return [said[status.kind]]
 }
-
-// The morning's decision as it is, with a full stop
-const decisionLine = (decision: string | null): Line | null =>
-  decision === null ? null : [Str.endsWith('.')(decision) ? decision : `${decision}.`]
 
 const TREND: Record<BriefInput['pains'][number]['trend'], string> = {
   worse: ', et ça monte',
@@ -565,9 +570,7 @@ const eveningLines = (input: BriefInput, decision: Line | null): ReadonlyArray<L
 const partLines = (input: BriefInput): ReadonlyArray<Line | null> => {
   const { part, moments } = input
   // Without anything from the watch, the morning decides on nothing
-  const decision = nothingFromTheWatch(input)
-    ? null
-    : (racePlanLine(input) ?? decisionLine(input.decision))
+  const decision = nothingFromTheWatch(input) ? null : (racePlanLine(input) ?? input.decision)
   switch (part) {
     case 'morning': {
       const pain = painLine(input)
@@ -663,9 +666,11 @@ export const briefOf = (given: BriefInput): Brief => {
   const input = raceRun(given) ? { ...given, race: null } : given
   return {
     hello: HELLO[input.part],
-    lines: Arr.take(
-      Arr.filter(linesOf(input), (line): line is Line => line !== null),
-      3
+    lines: restOnce(
+      Arr.take(
+        Arr.filter(linesOf(input), (line): line is Line => line !== null),
+        3
+      )
     ),
     action: actionOf(input),
   }

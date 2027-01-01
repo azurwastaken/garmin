@@ -1251,12 +1251,22 @@ describe('the evening’s last words', () => {
   })
 })
 
-// Two sessions of a red Monday by the calendar's ids, the long run advised on Tuesday and the strength
-// on Wednesday
-describe('a session kept today against the morning’s advice', () => {
+// The sessions of a red Monday by the calendar's ids: the first to move is advised on Tuesday, the next
+// on a day of its own
+describe('a rest in the home’s words, and a session kept against it', () => {
   const RED = readings({ hrv: 31, resting_hr: 62 })
   const RUN = { ...session('Sortie longue', { minutes: 75 }), id: 11 }
   const LIFT = { ...session('Renfo B', { sport: 'strength_training', minutes: 35 }), id: 12 }
+  const EASY = { ...session('Footing'), id: 13 }
+  // Two hard ones, never on two days that follow; the first with the day Garmin's plan put in its name
+  const THRESHOLD = { ...session('Seuil 3×10 - lun 07/12', { minutes: 50 }), id: 14 }
+  const HILLS = { ...session('Côtes courtes', { minutes: 40 }), id: 15 }
+  // A run each day after tomorrow: one free day in the week, the first session's
+  const FULL = Arr.makeBy(6, (index) => ({
+    ...session('Footing'),
+    id: 20 + index,
+    day: addDays(DAY, 2 + index),
+  }))
   const keeping = (kept: number | null, situation: Partial<Situation>) =>
     dayViewOf({ ...dayInput({ clock: '12:30', readings: RED, ...situation }), kept })
   const linesOf = (view: ReturnType<typeof keeping>) =>
@@ -1269,6 +1279,13 @@ describe('a session kept today against the morning’s advice', () => {
 
   test.for<[string, Partial<Situation>, number | null, string, ReadonlyArray<string>]>([
     [
+      'none, one to move',
+      inCalendar(RUN),
+      null,
+      'Repos conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain.',
+      ['Sortie longue · Report conseillé · demain'],
+    ],
+    [
       'the only one',
       inCalendar(RUN),
       11,
@@ -1279,7 +1296,7 @@ describe('a session kept today against the morning’s advice', () => {
       'none, two advised',
       inCalendar(RUN, LIFT),
       null,
-      'Sortie longue : repos, décale à demain · Renfo B : repos, décale à mercredi 9 décembre.',
+      'Repos conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain et «\u00A0Renfo B\u00A0» au mercredi 9 décembre.',
       [
         'Sortie longue · Report conseillé · demain',
         'Renfo B · Report conseillé · mercredi 9 décembre',
@@ -1289,47 +1306,93 @@ describe('a session kept today against the morning’s advice', () => {
       'the first of two',
       inCalendar(RUN, LIFT),
       11,
-      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Renfo B : repos, décale à mercredi 9 décembre.',
+      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux reporter «\u00A0Renfo B\u00A0» au mercredi 9 décembre.',
       ['Sortie longue · 1 h 15', 'Renfo B · Report conseillé · mercredi 9 décembre'],
     ],
     [
       'the first of two, the order changed',
       inCalendar(LIFT, RUN),
       11,
-      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Renfo B : repos, décale à demain.',
+      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux reporter «\u00A0Renfo B\u00A0» à demain.',
       ['Renfo B · Report conseillé · demain', 'Sortie longue · 1 h 15'],
     ],
     [
       'the second of three',
-      inCalendar(RUN, LIFT, { ...session('Footing'), id: 13 }),
+      inCalendar(RUN, LIFT, EASY),
       12,
-      'Ta séance de renfo est toujours prévue aujourd’hui. Le repos reste conseillé. Sortie longue : repos, décale à demain · Footing : repos, saute cette séance facile.',
+      'Ta séance de renfo est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain et sauter «\u00A0Footing\u00A0».',
       [
         'Sortie longue · Report conseillé · demain',
         'Renfo B · 35 min',
         'Footing · Repos conseillé',
       ],
     ],
+    [
+      'none, two of one kind',
+      inCalendar(THRESHOLD, HILLS),
+      null,
+      'Repos conseillé. Tu peux reporter «\u00A0Seuil 3×10\u00A0» à demain et «\u00A0Côtes courtes\u00A0» au jeudi 10 décembre.',
+      [
+        'Seuil 3×10 · Report conseillé · demain',
+        'Côtes courtes · Report conseillé · jeudi 10 décembre',
+      ],
+    ],
+    [
+      'none, one to move beside an easy one',
+      inCalendar(RUN, EASY),
+      null,
+      'Repos conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain et sauter «\u00A0Footing\u00A0».',
+      ['Sortie longue · Report conseillé · demain', 'Footing · Repos conseillé'],
+    ],
+    [
+      'the one to move beside an easy one',
+      inCalendar(RUN, EASY),
+      11,
+      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux sauter «\u00A0Footing\u00A0».',
+      ['Sortie longue · 1 h 15', 'Footing · Repos conseillé'],
+    ],
+    [
+      'none, one to move beside one without a free day',
+      inCalendar(RUN, LIFT, ...FULL),
+      null,
+      'Repos conseillé. Tu peux reporter «\u00A0Sortie longue\u00A0» à demain et sauter «\u00A0Renfo B\u00A0», aucun jour libre sûr cette semaine.',
+      ['Sortie longue · Report conseillé · demain', 'Renfo B · Repos conseillé'],
+    ],
+    [
+      'the one to move beside one without a free day',
+      inCalendar(RUN, LIFT, ...FULL),
+      11,
+      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux sauter «\u00A0Renfo B\u00A0», aucun jour libre sûr cette semaine.',
+      ['Sortie longue · 1 h 15', 'Renfo B · Repos conseillé'],
+    ],
+    // The morning's own words
+    [
+      'none, and nothing to move',
+      inCalendar(EASY, LIFT, { ...EASY, id: 19, day: addDays(DAY, 1) }, ...FULL),
+      null,
+      'Footing : repos, saute cette séance facile · Renfo B : repos, saute-la, aucun jour libre sûr cette semaine.',
+      ['Footing · Repos conseillé', 'Renfo B · Repos conseillé'],
+    ],
     // Another entry of the calendar once moved
     [
       'moved since from another window',
       inCalendar(LIFT, { ...RUN, id: 33, day: addDays(DAY, 1) }),
       11,
-      'Repos, décale à mercredi 9 décembre.',
+      'Repos conseillé. Tu peux reporter «\u00A0Renfo B\u00A0» au mercredi 9 décembre.',
       ['Renfo B · Report conseillé · mercredi 9 décembre'],
     ],
     [
       'erased since on Garmin',
       inCalendar(LIFT),
       11,
-      'Repos, décale à demain.',
+      'Repos conseillé. Tu peux reporter «\u00A0Renfo B\u00A0» à demain.',
       ['Renfo B · Report conseillé · demain'],
     ],
     [
       'the only one of the calendar, beside the programme’s own',
       { morning: { planned: [RUN], ...PROPOSAL } },
       11,
-      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Renfo A : repos, décale à mercredi 9 décembre.',
+      'Ta sortie longue est toujours prévue aujourd’hui. Le repos reste conseillé. Tu peux reporter «\u00A0Renfo A\u00A0» au mercredi 9 décembre.',
       ['Sortie longue · 1 h 15', 'Renfo A · Report conseillé · mercredi 9 décembre'],
     ],
   ])('%s', ([, situation, kept, sentence, lines]) => {
@@ -1358,6 +1421,30 @@ describe('a session kept today against the morning’s advice', () => {
     ])
   })
 
+  // An illness says the rest: the decision goes to its moves, unless a race has taken its place
+  const ill = (to: string) => ({
+    statuses: [{ from: DAY, to, kind: 'ill' as const, note: 'Rhume' }],
+  })
+  const moves =
+    'Tu peux reporter «\u00A0Sortie longue\u00A0» au jeudi 10 décembre et sauter «\u00A0Footing\u00A0».'
+  test.for<[string, Partial<Situation>, string]>([
+    ['the morning', { clock: '07:42' }, `Tu es malade, le repos passe avant tout. ${moves}`],
+    ['the afternoon', {}, `Tu es malade, le repos passe avant tout. ${moves}`],
+    [
+      'the afternoon before a race',
+      { races: [raceOn(addDays(DAY, 1))] },
+      `Demain, Ronde des Cratères, 26,3 km. Repos conseillé. ${moves}`,
+    ],
+  ])('says the rest once, an illness over it: %s', ([, situation, sentences]) => {
+    const view = keeping(null, {
+      ...inCalendar(RUN, EASY),
+      ...ill(addDays(DAY, 2)),
+      readings: readings(),
+      ...situation,
+    })
+    expect(Arr.join(said({ ...view.brief, action: null }), ' ')).toBe(`Bonjour. ${sentences}`)
+  })
+
   // Another advice has come since, which has no answer
   test.for<[string, Partial<Situation>, string, string]>([
     [
@@ -1375,11 +1462,11 @@ describe('a session kept today against the morning’s advice', () => {
     ],
     [
       'an illness until tonight',
-      { statuses: [{ from: DAY, to: DAY, kind: 'ill', note: 'Rhume' }] },
-      'Repos, décale à demain.',
+      ill(DAY),
+      'Tu peux reporter «\u00A0Sortie longue\u00A0» à demain.',
       'Report conseillé · demain',
     ],
-  ])('says the morning’s own once it is no longer that rest: %s', ([, situation, text, detail]) => {
+  ])('says nothing of it once it is no longer that rest: %s', ([, situation, text, detail]) => {
     const view = keeping(11, { ...inCalendar(RUN), ...situation })
     expect(said(view.brief)).toContain(text)
     expect(linesOf(view)).toStrictEqual([`Sortie longue · ${detail}`])
