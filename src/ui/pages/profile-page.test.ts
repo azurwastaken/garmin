@@ -560,6 +560,14 @@ describe('À mon sujet', () => {
         assert.strictEqual(play.root.head().title, 'Ajouter une information · Health')
         yield* play.click(button('Annuler'))
         yield* play.expect(link('Ajouter')).toBeFocused()
+        const amend = Locator.inside(sheet, link('Modifier'))
+        yield* follow(play, amend)
+        yield* play.click(button('Annuler'))
+        yield* play.expect(amend).toBeFocused()
+        const bin = link(`Effacer «\u00A0${OFFICE.text}\u00A0»`)
+        yield* follow(play, bin)
+        yield* play.click(button('Annuler'))
+        yield* play.expect(bin).toBeFocused()
         yield* follow(play, erase)
         tracker.state.after = 1000
         yield* play.click(button('Effacer'))
@@ -571,6 +579,16 @@ describe('À mon sujet', () => {
         assert.deepStrictEqual(tracker.called, [['DeleteFact', { id: HOB.id }]])
       }).pipe(over(layer))
     }
+  )
+
+  test.effect('gives the focus back to the first « Ajouter une information »', () =>
+    Effect.gen(function* () {
+      const play = yield* open
+      const first = link('Ajouter une information')
+      yield* follow(play, first)
+      yield* play.click(button('Annuler'))
+      yield* play.expect(first).toBeFocused()
+    }).pipe(over(appAt(LIST, []).layer))
   )
 
   test.effect('has « Dis-moi » name what is kept once a first fact is', () => {
