@@ -6,6 +6,7 @@ import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
 
 import { over } from '../../../test/over.ts'
+import { Refused } from '../../api/rpcs.ts'
 import { instantOf } from '../../caffeine/intake.ts'
 import { at } from '../../day/testing.ts'
 import type { Feature } from '../../features.ts'
@@ -279,6 +280,17 @@ describe('the coach in the settings', () => {
       const play = yield* opened
       yield* play.expect(Locator.text('Quand peut-il me prévenir\u00A0?')).toExist()
       yield* play.expect(Locator.text(says)).toExist()
+    }).pipe(over(layer))
+  })
+
+  test.effect('says when its choices do not load', () => {
+    const layer = apiOf({
+      Settings: () => Effect.succeed({ theme: 'classic', features: ['goals'] }),
+      Coach: () => Effect.fail(new Refused({ status: 400, message: 'coach.json ne se lit pas.' })),
+    }).pipe(Layer.provideMerge(TestHost.layer()))
+    return Effect.gen(function* () {
+      const play = yield* opened
+      yield* play.expect(alert).toHaveText('Les réglages du coach ne se chargent pas.')
     }).pipe(over(layer))
   })
 
