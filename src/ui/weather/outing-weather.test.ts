@@ -28,6 +28,7 @@ const unsaid = dayViewOf(dayInput({ clock: '10:00', planned: [session('Sortie fa
 const run: DayView = { ...unsaid, outing: { kind: 'run', weather } }
 
 const line = Locator.className('weather')
+const icon = Locator.inside(line, Locator.className('icon'))
 const SAID =
   'Pour courir · 3 prochaines heures · 11 °C · Pluie 20 % · Vent 9 km/h · Air bon · Pollen élevé · Open-Meteo'
 // A walk's, to the character: no break inside a part, one after each dot
@@ -61,8 +62,10 @@ describe('the line of the weather', () => {
         .toHaveAttribute('href', 'https://open-meteo.com/')
       yield* s.mounted(WatchClock, UNTIL - 1)
       yield* s.expect(line).toHaveText(SAID)
+      yield* s.expect(icon).toExist()
       yield* s.mounted(WatchClock, UNTIL)
       yield* s.expect(line).toHaveText('')
+      yield* s.expect(icon).toBeAbsent()
     }).pipe(over(dayOf(run).layer))
   )
 
@@ -109,11 +112,11 @@ describe('the line of the weather', () => {
       Nutrition: () => Effect.never,
     }).pipe(Layer.provideMerge(TestHost.layer()))
 
-  for (const [home, theme] of [
-    ['board', 'refuge'],
-    ['board', 'classic'],
-    ['dial', 'refuge'],
-    ['thread', 'refuge'],
+  for (const [home, theme, where] of [
+    ['board', 'refuge', /Open-Meteo\s*Au programme/u],
+    ['board', 'classic', /Open-Meteo\s*0369/u],
+    ['dial', 'refuge', /Ta journée\s*Pour courir/u],
+    ['thread', 'refuge', /Dis-moi[^·]*Pour courir/u],
   ] as const) {
     test.effect(`is there once on the home page, ${home} under ${theme}`, () =>
       Effect.gen(function* () {
@@ -121,6 +124,7 @@ describe('the line of the weather', () => {
         const s = yield* HtmlPlay.make(HomePage, {})
         yield* s.expect(line).toHaveCount(1)
         yield* s.expect(line).toHaveText(SAID)
+        yield* s.expect(HtmlLocator.role('main')).toHaveText(where)
       }).pipe(over(homeOf(home, theme, run)))
     )
   }

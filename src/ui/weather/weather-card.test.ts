@@ -3,7 +3,7 @@ import { assert, describe, it as test } from '@effect/vitest'
 import { Effect, Layer, Schema } from 'effect'
 import type { Duration } from 'effect'
 import { TestClock } from 'effect/testing'
-import { Query, UiSchema } from 'effect/ui'
+import { Query, Router, UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing'
 import { Locator, TestHost } from 'effect/ui/testing'
@@ -14,8 +14,10 @@ import { Refused } from '../../api/rpcs.ts'
 import type { Feature } from '../../features.ts'
 import { roundedPlace } from '../../weather/place.ts'
 import type { Place } from '../../weather/place.ts'
+import { App } from '../app.ts'
 import { SettingsPage } from '../pages/settings-page.ts'
 import { GetDay } from '../queries/get-day.ts'
+import { AppRoute } from '../routes.ts'
 import { apiOf } from '../testing.ts'
 
 import { SetWeatherPlace, WeatherCard } from './weather-card.ts'
@@ -32,6 +34,7 @@ const leave = HtmlLocator.role('button', { name: 'Tourner la page' })
 const zone = Locator.text('Zone utilisée · 48,85° N · 2,35° E')
 const title = HtmlLocator.role('heading', { name: 'Météo des sorties' })
 const said = Locator.inside(status, Locator.className('error'))
+const icon = Locator.inside(status, Locator.className('icon'))
 
 type Found = (found: { readonly coords: object }) => void
 type Refuse = (reason: object) => void
@@ -106,6 +109,9 @@ describe('the weather of the outings in the settings', () => {
     return Effect.gen(function* () {
       const s = yield* HtmlPlay.make(WeatherCard, {})
       yield* s.expect(toggle).toBeChecked(false)
+      yield* s
+        .expect(Locator.className('weather-card'))
+        .toHaveText(/à Open-Meteo une position arrondie à 0,05° près.*toutes les trois heures/u)
       yield* s.expect(Locator.text('La localisation sera demandée à l’activation.')).toExist()
       assert.strictEqual(asked.length, 0)
       yield* s.click(toggle)
@@ -114,8 +120,9 @@ describe('the weather of the outings in the settings', () => {
       assert.deepStrictEqual(asked[0]?.how, { timeout: 10_000 })
       assert.deepStrictEqual(server.sent, [])
       asked[0]?.found({ coords: { ...EXACT, accuracy: 12 } })
-      yield* s.expect(zone).toExist()
-      yield* s.expect(toggle).toBeChecked()
+      yield* s
+        .expect(HtmlLocator.role('switch', { name: /Zone utilisée · 48,85° N · 2,35° E$/u }))
+        .toBeChecked()
       assert.deepStrictEqual(server.sent, [PARIS])
     }).pipe(over(layer))
   })
@@ -130,12 +137,17 @@ describe('the weather of the outings in the settings', () => {
         yield* s.click(toggle)
         asked[0]?.refused({ code: 1 })
         yield* s.expect(status).toHaveText(REFUSED)
+        yield* s.expect(icon).toExist()
         yield* s.expect(toggle).toBeChecked(false)
         assert.deepStrictEqual(server.sent, [])
         assert.strictEqual(asked.length, 1)
         yield* s.click(toggle)
         yield* s.expect(status).toHaveText('')
         assert.strictEqual(asked.length, 2)
+        // Turned off meanwhile, a « no » is no news
+        yield* s.click(toggle)
+        asked[1]?.refused({ code: 1 })
+        yield* s.expect(status).toHaveText('')
       }).pipe(over(layer))
     }
   )
@@ -176,6 +188,35 @@ describe('the weather of the outings in the settings', () => {
       yield* s.expect(toggle).toBeChecked(false)
       assert.deepStrictEqual(server.sent, [null])
     }).pipe(over(layer))
+  })
+
+  test.effect('turned off while its place is on its way, cuts it before it gets there', () => {
+    const { server, asked, layer } = worldOf({ way: '1 second' })
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s.click(toggle)
+      asked[0]?.found({ coords: EXACT })
+      yield* s.expect(zone).toExist()
+      yield* s.click(toggle)
+      yield* TestClock.adjust('5 seconds')
+      assert.deepStrictEqual(server.sent, [null])
+    }).pipe(over(layer))
+  })
+
+  test.effect('is off again once one comes back to a page left while the browser was asked', () => {
+    const { server, asked, layer } = worldOf()
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const router = yield* Router.Router
+      yield* s.click(toggle)
+      yield* s.expect(toggle).toBeChecked()
+      yield* router.navigate('/nulle-part')
+      yield* s.expect(toggle).toBeAbsent()
+      asked[0]?.found({ coords: EXACT })
+      yield* router.back
+      yield* s.expect(toggle).toBeChecked(false)
+      assert.deepStrictEqual(server.sent, [])
+    }).pipe(over(Layer.provideMerge(Router.memory({ routes: AppRoute, url: '/settings' }), layer)))
   })
 
   test.effect('asked again, waits for its new answer, whatever becomes of the first', () => {
@@ -221,10 +262,22 @@ describe('the weather of the outings in the settings', () => {
       yield* s.focus(toggle)
       yield* s.click(toggle)
       yield* s.expect(status).toHaveText(UNSAVED)
-      yield* s.expect(Locator.inside(status, Locator.className('icon'))).toBeAbsent()
+      yield* s.expect(icon).toBeAbsent()
       yield* s.expect(toggle).toBeChecked()
       yield* s.expect(zone).toExist()
       yield* s.expect(toggle).toBeFocused()
+    }).pipe(over(layer))
+  })
+
+  test.effect('has no switch while the place does not read', () => {
+    const { server, layer } = worldOf()
+    server.down = true
+    return Effect.gen(function* () {
+      const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s
+        .expect(HtmlLocator.role('alert'))
+        .toHaveText('La météo des sorties ne se charge pas.')
+      yield* s.expect(toggle).toBeAbsent()
     }).pipe(over(layer))
   })
 
@@ -347,13 +400,17 @@ describe('the weather of the outings in the settings', () => {
   test.effect('ends on the way to the day, and on who gives the figures, each by its link', () =>
     Effect.gen(function* () {
       const s = yield* HtmlPlay.make(WeatherCard, {})
+      yield* s
+        .expect(HtmlLocator.role('link', { name: 'Ouvrir «\u00A0Aujourd’hui\u00A0»' }))
+        .toHaveAttribute('href', '/')
       for (const [name, href] of [
-        ['Ouvrir «\u00A0Aujourd’hui\u00A0»', '/'],
         ['Open-Meteo', 'https://open-meteo.com/'],
         ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'],
         ['Copernicus (CAMS)', 'https://atmosphere.copernicus.eu/'],
       ] as const) {
-        yield* s.expect(HtmlLocator.role('link', { name })).toHaveAttribute('href', href)
+        yield* s
+          .expect(HtmlLocator.role('link', { name }))
+          .toHaveAttributes({ href, target: '_blank', rel: 'noopener noreferrer' })
       }
       yield* s
         .expect(Locator.className('weather-credits'))
@@ -374,7 +431,12 @@ describe('the weather of the outings in the settings', () => {
       yield* s.expect(title).toHaveCount(1)
       yield* s.click(toggle)
       asked[0]?.refused({ code: 1 })
-      yield* s.expect(Locator.text(REFUSED)).toExist()
+      // Each part in its place, the account after them all
+      yield* s
+        .expect(HtmlLocator.role('main'))
+        .toHaveText(
+          /Météo des sorties.*Position indisponible.*Météo sur l’accueil.*Ouvrir.*CC BY.*Ton compte/u
+        )
       yield* s.expect(title).toHaveCount(1)
       yield* s.click(toggle)
       asked[1]?.found({ coords: EXACT })
