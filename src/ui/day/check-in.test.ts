@@ -253,6 +253,22 @@ describe('where it stands', () => {
     })
   )
 
+  test.effect('leaves out what is not known, and the sentence while the journal is off', () => {
+    const view = viewAt('20:40', DAY, [piano()], NEW_WATCH)
+    const coming = Locator.className('check-in-coming')
+    return Effect.gen(function* () {
+      const known = yield* HtmlPlay.make(HomePage, {}).pipe(
+        over(pageOf(view, { home: 'dial' }).layer)
+      )
+      // Neither a bed nor a session: the sentence's card alone
+      yield* known.expect(Locator.inside(coming, Locator.className('card'))).toHaveCount(1)
+      const off = yield* HtmlPlay.make(HomePage, {}).pipe(
+        over(pageOf(view, { home: 'dial', features: ['goals'] }).layer)
+      )
+      yield* off.expect(Locator.className('check-in-note')).toBeAbsent()
+    })
+  })
+
   test.effect('leaves nothing of itself on a page with nothing to put in it', () =>
     Effect.gen(function* () {
       for (const clock of ['14:00', '20:40']) {
@@ -473,9 +489,14 @@ describe('what it writes', () => {
     })
 
     test.effect('is written once it is sent, with the evening’s day', () => {
-      const { layer, written } = pageOf(viewAt('00:30', TUESDAY, [piano()]))
+      const view = viewAt('00:30', TUESDAY, [piano()])
+      const line = { time: '2026-12-07T23:30:00.000Z', day: DAY, where: null, body: null }
+      const noted = { ...view, notes: [{ ...line, text: 'Une belle séance' }] }
+      const { layer, written } = pageOf(view, { after: noted })
       return Effect.gen(function* () {
         const play = yield* unfolded
+        // The call's own limit
+        yield* play.expect(field).toHaveAttribute('maxlength', '2000')
         yield* play.click(add)
         yield* play
           .expect(Locator.inside(note, HtmlLocator.role('alert')))
@@ -488,6 +509,10 @@ describe('what it writes', () => {
         // A second press while it leaves sends nothing more
         yield* play.click(add)
         yield* play.expect(add).toHaveAttribute('aria-disabled', 'true')
+        yield* play
+          .expect(Locator.inside(note, button('Passer')))
+          .toHaveAttribute('aria-disabled', 'true')
+        yield* play.expect(field).toHaveAttribute('readonly', '')
         yield* play.click(add)
         yield* TestClock.adjust('1 second')
         assert.deepStrictEqual(written, [{ day: DAY, text: 'Une belle séance' }])
@@ -495,6 +520,8 @@ describe('what it writes', () => {
           .expect(Locator.inside(note, HtmlLocator.role('status')))
           .toHaveText('Note ajoutée au journalUne belle séance')
         yield* play.expect(Locator.inside(note, HtmlLocator.role('status'))).toBeFocused()
+        // The day read again: the journal beside has it
+        yield* play.expect(Locator.className('journal')).toExist()
       }).pipe(over(layer))
     })
 
