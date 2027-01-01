@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { assert, describe, it as test } from '@effect/vitest'
-import { Array as Arr, Effect, Layer } from 'effect'
+import { Array as Arr, Effect, Layer, Option } from 'effect'
 import { Router } from 'effect/ui'
 import { BrowserHost, BrowserRouter } from 'effect/ui/html'
 
@@ -8,7 +8,7 @@ import type { DayView } from '../../day/day.ts'
 import { DAY, viewAt } from '../../day/testing.ts'
 import type { Home } from '../../features.ts'
 import type { Goal } from '../../goals/goal.ts'
-import { pianoGoal } from '../../goals/testing.ts'
+import { methodOf, pianoGoal, playing } from '../../goals/testing.ts'
 import { messageOf } from '../../proactive/words.ts'
 import { App } from '../app.ts'
 import { AppRoute } from '../routes.ts'
@@ -26,9 +26,12 @@ interface Shown {
   readonly clock: string
   readonly goals?: ReadonlyArray<Goal>
   readonly coach?: DayView['coach']
+  // What the coach has to say after each action ticked, in turn
+  readonly ticks?: ReadonlyArray<DayView['coach']>
 }
 const appAt = ({ home, clock, goals = [pianoGoal()], ...shown }: Shown, container: Element) => {
   let coach = shown.coach ?? []
+  let ticks = shown.ticks ?? []
   return BrowserHost.mount(App, Router.props(AppRoute), container).pipe(
     Layer.provide([
       BrowserRouter.layer({ routes: AppRoute }),
@@ -39,6 +42,12 @@ const appAt = ({ home, clock, goals = [pianoGoal()], ...shown }: Shown, containe
         CloseMessage: (closed) =>
           Effect.sync(() => {
             coach = Arr.filter(coach, ({ reason }) => reason !== closed.reason)
+          }),
+        TickAction: () =>
+          Effect.sync(() => {
+            coach = Option.getOrElse(Arr.head(ticks), () => coach)
+            ticks = Arr.drop(ticks, 1)
+            return { saved: pianoGoal(), replaced: null }
           }),
       }),
       deviceOf().layer,
@@ -149,6 +158,33 @@ describe('a message of the coach', () => {
         // Else a browser gives a title no focus, whatever this one says
         assert.strictEqual(document.activeElement?.getAttribute('tabindex'), '-1')
       })
+  )
+
+  test.live('gone by itself after one was closed, says nothing and leaves the focus', () =>
+    Effect.gen(function* () {
+      // Without a dose, its box stays in its place; held while it is written
+      const box = '.check-in .tick:not([disabled])'
+      const container = yield* arrive('/', {
+        home: 'dial',
+        clock: '20:40',
+        goals: [pianoGoal({ method: methodOf([playing({ dose: null })]) })],
+        coach: [morning],
+        ticks: [[evening], []],
+        shown: CROSS,
+      })
+      const isShown = (link: string) => container.querySelector(link) !== null
+      follow(container, CROSS)
+      yield* until(() => told() === 'Message fermé.')
+      follow(container, box)
+      yield* until(() => isShown(CROSS) && isShown(box))
+      // The last action ticked: the evening's has nothing left to say, and goes
+      follow(container, box)
+      yield* until(() => !isShown(CROSS) && isShown(box))
+      // Its time to move the focus, if it did
+      yield* Effect.sleep('50 millis')
+      assert.strictEqual(told(), '')
+      assert.strictEqual(document.activeElement, container.querySelector(box))
+    })
   )
 
   test.live('leads to the check-in’s title, on its own address too', () =>

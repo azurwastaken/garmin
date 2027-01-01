@@ -49,6 +49,7 @@ const QueueMessage = UiSchema.TaggedEnum({
   SucceededClose: {},
   SucceededMove: { reason: ReasonJson, done: Schema.String },
   Failed: { of: ReasonJson, why: Schema.String },
+  Arrived: {},
 })
 
 const Title = Html.ref('Title', 'h2')
@@ -170,8 +171,12 @@ export const CoachQueue = Html.component({
       SucceededMove: ({ reason, done }) =>
         $.evolve({ stage: SHOWN, done }).run(focusTold, leaving(reason)),
       Failed: (refused) => $.evolve({ stage: StageJson.Shown({ refused }) }),
+      // « Message fermé. » was of the one before: gone by itself, this one moves no focus
+      Arrived: () => ($.model.stage._tag === 'Closed' ? $.evolve({ stage: SHOWN }) : $.model),
     })
   },
+  onPropsChange: ({ messages }) =>
+    Arr.isReadonlyArrayEmpty(messages) ? undefined : QueueMessage.Arrived(),
   view: (h, { stage, done }) => {
     const { messages } = h.props
     const [first] = messages
