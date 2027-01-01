@@ -990,21 +990,30 @@ describe('À mon sujet', () => {
     }
   )
 
-  test.effect('a form done while another page loads stays whole, and says what it did', () => {
-    const { tracker, layer } = appAt(`${LIST}?form=add`, KEPT, { calls })
-    return Effect.gen(function* () {
-      const play = yield* open
-      yield* play.type(field, 'Je cours le matin.')
-      yield* play.expect(main).toHaveText(/18 \/ 300/u)
-      const shown = shownIn(play)
-      tracker.state.after = 500
-      yield* play.click(button('Ajouter'))
-      yield* goTo('/memoire')
-      yield* TestClock.adjust('500 millis')
-      yield* play.expect(said).toHaveText('Information ajoutée dans « Emploi du temps ».')
-      assert.deepStrictEqual(shownIn(play), shown)
-    }).pipe(over(layer))
-  })
+  test.effect.each(FORMS)(
+    '« $title » done while another page loads stays whole, and says what it did',
+    ({ opener, sends, controls, fill, did }) => {
+      const { tracker, layer } = appAt(LIST, [...KEPT, HOB], { calls })
+      return Effect.gen(function* () {
+        const play = yield* open
+        yield* play.fire(fold('Matériel'), 'toggle', { open: true })
+        yield* follow(play, opener)
+        yield* fill(play)
+        yield* play.expect(held).toBeAbsent()
+        const shown = shownIn(play)
+        // A write waits ten seconds for the page to read again: its fact is there still
+        tracker.state.reading = 11_000
+        yield* play.click(button(sends))
+        yield* play.expect(held).toHaveCount(controls)
+        yield* TestClock.adjust('9500 millis')
+        yield* goTo('/memoire')
+        yield* TestClock.adjust('500 millis')
+        yield* play.expect(said).toHaveText(did)
+        yield* play.expect(held).toBeAbsent()
+        assert.deepStrictEqual(shownIn(play), shown)
+      }).pipe(over(layer))
+    }
+  )
 
   test.effect('opens a form, focused, by its address, else the list: no such fact, or form', () =>
     Effect.gen(function* () {
